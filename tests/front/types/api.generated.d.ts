@@ -2941,9 +2941,9 @@ export interface GlobalRemarkResponse {
 export interface GuestAccessResponse {
   by: string;
   expires_on: Untyped;
-  in: Untyped;
+  in: string | null;
   step: string;
-  up_to: Untyped;
+  up_to: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.guestDocumentResponse */
@@ -2954,16 +2954,27 @@ export interface GuestDocumentResponse {
   title: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi.guestMessageAttachmentJSON */
+export interface GuestMessageAttachmentJSON {
+  name?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi.guestMessageDocumentJSON */
+export interface GuestMessageDocumentJSON {
+  id?: number;
+  title?: string;
+}
+
 /** Go: odea/server/internal/adapters/httpapi.guestMessageResponse */
 export interface GuestMessageResponse {
   access: GuestAccessResponse | null;
   answer_to: number | null;
   at: string;
-  attachment: Untyped;
+  attachment: GuestMessageAttachmentJSON | null;
   author: string;
   author_handle: string;
   content: string;
-  document: Untyped;
+  document: GuestMessageDocumentJSON | null;
   id: number;
   kind: string;
   type: string;
@@ -3621,7 +3632,7 @@ export interface MachineConnectorJSON {
   fingerprint: string;
   contract: Untyped;
   declared_at: Untyped;
-  seen_at: Untyped;
+  seen_at: string | null;
   alive: boolean;
 }
 
@@ -3634,9 +3645,9 @@ export interface MachineInstallationJSON {
   tool_account_id: number | null;
   capabilities: Record<string, CapabilityEntryJSON> | null;
   declaration: Record<string, Untyped> | null;
-  agora_model: Untyped;
+  agora_model: string | null;
   model_descriptions: Record<string, ModelDescriptionJSON> | null;
-  measured_at: Untyped;
+  measured_at: string | null;
   tested_min_version: string | null;
   tested_max_version: string | null;
   compat_status: string;
@@ -3684,7 +3695,7 @@ export interface MachineOverviewJSON {
   system: Untyped;
   connector: MachineConnectorJSON | null;
   access_cut: boolean;
-  capabilities: Untyped;
+  capabilities: Record<string, CapabilityEntryJSON> | null;
   roots: string[] | null;
   inventory: MachineInventoryJSON | null;
   installations: MachineInstallationJSON[] | null;
@@ -3761,28 +3772,28 @@ export interface MachineSessionItemJSON {
   agent_type: string;
   wake_mode: DomainWakeMode;
   wakeup: MachineWakeupJSON;
-  waiting: Untyped;
+  waiting: string | null;
   vocabulary_version: number;
-  declaration: Untyped;
-  source: Untyped;
-  capabilities: Untyped;
-  metrics: Untyped;
-  role: Untyped;
+  declaration: CapabilityDeclarationJSON | null;
+  source: string | null;
+  capabilities: Record<string, CapabilityEntryJSON> | null;
+  metrics: SessionMetricsView;
+  role: string | null;
   repo: string;
   adapter: string;
   color_slot: number;
-  color_hex: Untyped;
+  color_hex: string | null;
   name: string;
   machine: string;
   state: string;
   presence: string | null;
   presence_note: string | null;
-  presence_at: Untyped;
+  presence_at: string | null;
   started_at: string;
   last_seen_at: string;
   tool_account_id: number | null;
-  provider: Untyped;
-  account_label: Untyped;
+  provider: string | null;
+  account_label: string | null;
   model: string | null;
   shell: string | null;
   spaces?: string[];
@@ -4236,7 +4247,7 @@ export interface OverviewQuotaJSON {
   window: string;
   utilization: number | null;
   unit: string;
-  resets_at: Untyped;
+  resets_at: string | null;
   measured_at: string;
   source: string;
   reliability: string;
@@ -4253,12 +4264,12 @@ export interface OverviewToolAccountJSON {
   type: string;
   billing_tier: string;
   detected_billing_tier: string;
-  billing_tier_override: Untyped;
+  billing_tier_override: string | null;
   effective_billing_tier: string;
-  billing_tier_override_at: Untyped;
-  preferred_tool: Untyped;
+  billing_tier_override_at: string | null;
+  preferred_tool: string | null;
   created_at: string;
-  plan: Untyped;
+  plan: string | null;
   manual_only: boolean;
   suspended: boolean;
   auto_pick: boolean;
@@ -4267,7 +4278,7 @@ export interface OverviewToolAccountJSON {
   supervised: boolean;
   stable_identifier: boolean;
   local_to: string | null;
-  main: Untyped;
+  main: string | null;
   quota_readable: UiQuotaReadable;
   machines: ToolAccountMachineEntryJSON[] | null;
   attached: OverviewAliasJSON[] | null;
@@ -7007,7 +7018,7 @@ export interface UiQuotaAccountItem {
   billing_tier_override_at: string | null;
   preferred_tool: string | null;
   key: string;
-  plan: Untyped;
+  plan: string | null;
   manual_only: boolean;
   suspended: boolean;
   auto_pick: boolean;
@@ -7042,7 +7053,7 @@ export interface UiQuotaHistoryPoint {
   scope: string;
   window: string;
   utilization: number | null;
-  resets_at: Untyped;
+  resets_at: string | null;
   measured_at: string;
 }
 

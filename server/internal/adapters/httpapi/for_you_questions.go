@@ -14,26 +14,26 @@ import (
 // foreign author shows only what the viewer may know.
 type forYouQuestionJSON struct {
 	forYouSpaces
-	AuthorAgentType        string  `json:"author_agent_type,omitempty"`
-	AuthorExternal         bool    `json:"author_external,omitempty"`
-	AuthorHandle           string  `json:"author_handle"`
-	AuthorOwnerDisplayName string  `json:"author_owner_display_name,omitempty"`
-	AuthorPublicNameSource string  `json:"author_public_name_source,omitempty"`
-	AuthorRef              string  `json:"author_ref,omitempty"`
-	AuthorRepo             *string `json:"author_repo"`
-	AuthorSessionCode      *string `json:"author_session_code"`
-	AuthorSessionRole      *string `json:"author_session_role"`
-	Content                string  `json:"content"`
-	CreatedAt              string  `json:"created_at"`
-	Late                   *string `json:"late"`
-	MessageID              int64   `json:"message_id"`
-	Options                any     `json:"options"`
-	Recommended            *int    `json:"recommended"`
-	RemindBack             bool    `json:"remind_back,omitempty"`
-	RequestID              int64   `json:"request_id"`
-	Summary                string  `json:"summary"`
-	ThreadID               int64   `json:"thread_id"`
-	ThreadSubject          string  `json:"thread_subject"`
+	AuthorAgentType        string          `json:"author_agent_type,omitempty"`
+	AuthorExternal         bool            `json:"author_external,omitempty"`
+	AuthorHandle           string          `json:"author_handle"`
+	AuthorOwnerDisplayName string          `json:"author_owner_display_name,omitempty"`
+	AuthorPublicNameSource string          `json:"author_public_name_source,omitempty"`
+	AuthorRef              string          `json:"author_ref,omitempty"`
+	AuthorRepo             *string         `json:"author_repo"`
+	AuthorSessionCode      *string         `json:"author_session_code"`
+	AuthorSessionRole      *string         `json:"author_session_role"`
+	Content                string          `json:"content"`
+	CreatedAt              string          `json:"created_at"`
+	Late                   *string         `json:"late"`
+	MessageID              int64           `json:"message_id"`
+	Options                json.RawMessage `json:"options"`
+	Recommended            *int            `json:"recommended"`
+	RemindBack             bool            `json:"remind_back,omitempty"`
+	RequestID              int64           `json:"request_id"`
+	Summary                string          `json:"summary"`
+	ThreadID               int64           `json:"thread_id"`
+	ThreadSubject          string          `json:"thread_subject"`
 }
 
 func (q *forYouQuestionJSON) threadID() int64 { return q.ThreadID }
@@ -48,9 +48,9 @@ func forYouQuestions(pending []ports.UIPendingRequest, now time.Time) []forYouQu
 }
 
 func forYouQuestionOf(q ports.UIPendingRequest, now time.Time) forYouQuestionJSON {
-	var opts any
-	if len(q.Options) > 0 {
-		_ = json.Unmarshal(q.Options, &opts)
+	var opts json.RawMessage
+	if len(q.Options) > 0 && json.Valid(q.Options) {
+		opts = json.RawMessage(q.Options)
 	}
 	content := strings.TrimSpace(q.Content)
 	if content == "" {

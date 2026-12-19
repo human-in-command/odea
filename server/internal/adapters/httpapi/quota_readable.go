@@ -43,9 +43,9 @@ func accountMachineToJSON(name string, p, caps map[string]any) uiQuotaMachineIte
 	}
 	return uiQuotaMachineItem{
 		Machine:   name,
-		Tools:     tools,
-		SeenAt:    firstNonNil(p, "seen_at", "vu_le"),
-		Error:     firstNonNil(p, "error", "erreur"),
+		Tools:     rawJSONOrNull(tools),
+		SeenAt:    rawJSONOrNull(firstNonNil(p, "seen_at", "vu_le")),
+		Error:     rawJSONOrNull(firstNonNil(p, "error", "erreur")),
 		ErrorCode: errCodeVal,
 		State:     normalizeAccountMachineState(firstMapString(p, "state", "etat")),
 	}

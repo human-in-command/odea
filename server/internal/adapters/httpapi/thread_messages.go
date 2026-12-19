@@ -209,7 +209,7 @@ func messageRefTexts(items []messageItemResponse) []string {
 		if it.Summary != nil && *it.Summary != "" {
 			refTexts = append(refTexts, *it.Summary)
 		}
-		refTexts = appendOptionRefTexts(refTexts, it.Options)
+		refTexts = appendOptionRefTexts(refTexts, rawJSONOrNull(it.Options))
 	}
 	return refTexts
 }

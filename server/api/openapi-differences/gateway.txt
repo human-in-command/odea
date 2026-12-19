@@ -48,3 +48,9 @@ POST /api/v3/gateway/messages $.thread_id: field missing from spec
 POST /api/v3/gateway/messages $: spec lists no required keys, the code requires some
 route missing from spec: GET /api/v3/gateway/me
 route missing from spec: POST /api/v3/gateway/ask
+GET /api/v3/gateway/thread $.messages[].attachment: nullable in code, not in spec
+GET /api/v3/gateway/thread $.messages[].document: nullable in code, not in spec
+GET /api/v3/gateway/wait $.messages[].attachment: nullable in code, not in spec
+GET /api/v3/gateway/wait $.messages[].document: nullable in code, not in spec
+POST /api/v3/gateway/activate $.messages[].attachment: nullable in code, not in spec
+POST /api/v3/gateway/activate $.messages[].document: nullable in code, not in spec

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"time"
 
@@ -208,29 +209,34 @@ func (refs *textRefsResponse) add(viewerUserID int64, row textRefRow) {
 	}
 }
 
-// appendOptionRefTexts collects option labels from a JSON-unmarshaled question options
-// slice ([]any or []string) so references inside option texts are resolved alongside the body.
-func appendOptionRefTexts(dst []string, raw any) []string {
-	switch opts := raw.(type) {
-	case []string:
-		for _, s := range opts {
+// appendOptionRefTexts collects option labels from JSON question options so
+// references inside option texts are resolved alongside the body.
+func appendOptionRefTexts(dst []string, raw json.RawMessage) []string {
+	if len(raw) == 0 {
+		return dst
+	}
+	var items []json.RawMessage
+	if json.Unmarshal(raw, &items) != nil {
+		return dst
+	}
+	for _, item := range items {
+		var s string
+		if json.Unmarshal(item, &s) == nil {
 			if s != "" {
 				dst = append(dst, s)
 			}
+			continue
 		}
-	case []any:
-		for _, item := range opts {
-			switch v := item.(type) {
-			case string:
-				if v != "" {
-					dst = append(dst, v)
-				}
-			case map[string]any:
-				for _, field := range []string{"label", "text", "title"} {
-					if s, ok := v[field].(string); ok && s != "" {
-						dst = append(dst, s)
-						break
-					}
+		var o struct {
+			Label string `json:"label"`
+			Text  string `json:"text"`
+			Title string `json:"title"`
+		}
+		if json.Unmarshal(item, &o) == nil {
+			for _, field := range []string{o.Label, o.Text, o.Title} {
+				if field != "" {
+					dst = append(dst, field)
+					break
 				}
 			}
 		}

@@ -59,9 +59,9 @@ func newQuotaAccountEntry(s quotaAccountScan, caps quotaCaps) *uiQuotaAccountIte
 	} else if pl, _ := caps["provider_libelle"].(string); strings.TrimSpace(pl) != "" {
 		provLabel = pl
 	}
-	var planVal any
+	var planVal *string
 	if p, _ := caps["plan"].(string); strings.TrimSpace(p) != "" {
-		planVal = p
+		planVal = &p
 	}
 	detectedTier := domain.NormalizeBillingTier(domain.BillingTier(s.billingTier), s.typ)
 	effectiveTier := domain.EffectiveBillingTier(detectedTier, domain.BillingTier(s.billingTierOverride))
@@ -356,7 +356,7 @@ func (rt *Router) handleUIQuotasHistory(w http.ResponseWriter, r *http.Request) 
 			Scope:         scope,
 			Window:        normalizeQuotaWindow(windowName),
 			Utilization:   util,
-			ResetsAt:      formatTimePtr(resetsAt),
+			ResetsAt:      nullableTimeStr(resetsAt),
 			MeasuredAt:    measuredAt.UTC().Format(time.RFC3339Nano),
 		})
 	}
