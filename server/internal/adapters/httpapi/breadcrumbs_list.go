@@ -20,12 +20,12 @@ const (
 // breadcrumbResponse is one breadcrumb on the wire. Fields follow the sorted
 // JSON names, the order the former map encoder used.
 type breadcrumbResponse struct {
-	CreatedAt string  `json:"created_at"`
-	From      *string `json:"from"`
-	ID        int64   `json:"id"`
-	Kind      string  `json:"kind"`
-	Line      string  `json:"line"`
-	ThreadID  *int64  `json:"thread_id"`
+	CreatedAt string                `json:"created_at"`
+	From      *string               `json:"from"`
+	ID        int64                 `json:"id"`
+	Kind      domain.BreadcrumbKind `json:"kind"`
+	Line      string                `json:"line"`
+	ThreadID  *int64                `json:"thread_id"`
 }
 
 // breadcrumbsPageResponse is a page of breadcrumbs.

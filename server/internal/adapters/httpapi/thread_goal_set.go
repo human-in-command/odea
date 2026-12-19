@@ -11,17 +11,17 @@ import (
 // threadGoalResultResponse is a thread goal after a set or confirm call. Fields
 // follow the sorted JSON names, the order the former map encoder used.
 type threadGoalResultResponse struct {
-	Confirmed       bool    `json:"confirmed"`
-	Goal            string  `json:"goal"`
-	GoalDate        string  `json:"goal_date"`
-	GoalReviewedAt  string  `json:"goal_reviewed_at"`
-	GoalReviewedBy  *string `json:"goal_reviewed_by"`
-	GoalStale       bool    `json:"goal_stale"`
-	Hint            string  `json:"hint,omitempty"`
-	ID              int64   `json:"id"`
-	State           string  `json:"state"`
-	Subject         string  `json:"subject"`
-	SystemMessageID int64   `json:"system_message_id"`
+	Confirmed       bool               `json:"confirmed"`
+	Goal            string             `json:"goal"`
+	GoalDate        string             `json:"goal_date"`
+	GoalReviewedAt  string             `json:"goal_reviewed_at"`
+	GoalReviewedBy  *string            `json:"goal_reviewed_by"`
+	GoalStale       bool               `json:"goal_stale"`
+	Hint            string             `json:"hint,omitempty"`
+	ID              int64              `json:"id"`
+	State           domain.ThreadState `json:"state"`
+	Subject         string             `json:"subject"`
+	SystemMessageID int64              `json:"system_message_id"`
 }
 
 func threadGoalResultJSON(res domain.ThreadGoalResult, includeHint bool) threadGoalResultResponse {
@@ -33,7 +33,7 @@ func threadGoalResultJSON(res domain.ThreadGoalResult, includeHint bool) threadG
 		GoalReviewedAt:  reviewedAt.Format(time.RFC3339Nano),
 		GoalReviewedBy:  optionalString(res.ReviewedBy),
 		ID:              res.ThreadID,
-		State:           res.State,
+		State:           domain.ThreadState(res.State),
 		Subject:         res.Subject,
 		SystemMessageID: res.SystemMessageID,
 	}

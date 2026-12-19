@@ -42,7 +42,7 @@ func (rt *Router) handleUploadAttachment(w http.ResponseWriter, r *http.Request)
 	if att.MessageID != nil {
 		msg := attachmentUploadMessage{ID: *att.MessageID}
 		if disp := strings.TrimSpace(r.URL.Query().Get("display")); disp != "" {
-			msg.Display = disp
+			msg.Display = domain.MessageDisplay(disp)
 		}
 		resp.Message = &msg
 	}

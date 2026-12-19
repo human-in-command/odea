@@ -196,3 +196,101 @@ func AllStarterStates() []StarterState {
 
 // Valid reports whether s is one of the closed list.
 func (s StarterState) Valid() bool { return inList(s, AllStarterStates()) }
+
+// UsageWindowName is a named time window for the UI usage endpoint.
+type UsageWindowName string
+
+// Usage window names.
+const (
+	UsageWindow15m UsageWindowName = "15m"
+	UsageWindow1h  UsageWindowName = "1h"
+	UsageWindow6h  UsageWindowName = "6h"
+	UsageWindow24h UsageWindowName = "24h"
+	UsageWindow7d  UsageWindowName = "7d"
+)
+
+// AllUsageWindowNames returns every usage window name.
+func AllUsageWindowNames() []UsageWindowName {
+	return []UsageWindowName{
+		UsageWindow15m,
+		UsageWindow1h,
+		UsageWindow6h,
+		UsageWindow24h,
+		UsageWindow7d,
+	}
+}
+
+// Valid reports whether w is one of the closed list.
+func (w UsageWindowName) Valid() bool { return inList(w, AllUsageWindowNames()) }
+
+// WelcomeAccess is how the caller can access the welcome sheet.
+type WelcomeAccess string
+
+// Welcome access modes.
+const (
+	WelcomeAccessAPI     WelcomeAccess = "api"
+	WelcomeAccessCommand WelcomeAccess = "command"
+)
+
+// AllWelcomeAccesses returns every welcome access mode.
+func AllWelcomeAccesses() []WelcomeAccess {
+	return []WelcomeAccess{WelcomeAccessAPI, WelcomeAccessCommand}
+}
+
+// Valid reports whether a is one of the closed list.
+func (a WelcomeAccess) Valid() bool { return inList(a, AllWelcomeAccesses()) }
+
+// WakeupSource is where a session's wakeup status comes from.
+type WakeupSource string
+
+// Wakeup sources.
+const (
+	WakeupSourceConnector   WakeupSource = "connector"
+	WakeupSourceDeclaration WakeupSource = "declaration"
+	WakeupSourceEnded       WakeupSource = "ended"
+)
+
+// AllWakeupSources returns every wakeup source.
+func AllWakeupSources() []WakeupSource {
+	return []WakeupSource{
+		WakeupSourceConnector,
+		WakeupSourceDeclaration,
+		WakeupSourceEnded,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s WakeupSource) Valid() bool { return inList(s, AllWakeupSources()) }
+
+// QuotaUnit is the measurement unit of a quota window.
+type QuotaUnit string
+
+// Quota units.
+const (
+	QuotaUnitAmount  QuotaUnit = "amount"
+	QuotaUnitPercent QuotaUnit = "percent"
+)
+
+// AllQuotaUnits returns every quota unit.
+func AllQuotaUnits() []QuotaUnit {
+	return []QuotaUnit{QuotaUnitAmount, QuotaUnitPercent}
+}
+
+// Valid reports whether u is one of the closed list.
+func (u QuotaUnit) Valid() bool { return inList(u, AllQuotaUnits()) }
+
+// CapabilitiesSource is where a session's capability declaration originates.
+type CapabilitiesSource string
+
+// Capabilities sources.
+const (
+	CapabilitiesSourceConnector CapabilitiesSource = "connector"
+)
+
+// AllCapabilitiesSources returns every capabilities source.
+func AllCapabilitiesSources() []CapabilitiesSource {
+	return []CapabilitiesSource{CapabilitiesSourceConnector}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s CapabilitiesSource) Valid() bool { return inList(s, AllCapabilitiesSources()) }

@@ -32,8 +32,8 @@ type attachmentUploadResponse struct {
 }
 
 type attachmentUploadMessage struct {
-	ID      int64  `json:"id"`
-	Display string `json:"display,omitempty"`
+	ID      int64                 `json:"id"`
+	Display domain.MessageDisplay `json:"display,omitempty"`
 }
 
 type attachmentListResponse struct {

@@ -105,7 +105,7 @@ func (rt *Router) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		Launchers:       buildUsageNamedGroups(acc.launcherAgg, nil, false, maxUsageGroups),
 		QuotaDeltas:     quotaDeltas,
 		Now:             now.Format(time.RFC3339Nano),
-		Window:          win.Name,
+		Window:          domain.UsageWindowName(win.Name),
 		Since:           since.Format(time.RFC3339Nano),
 		Until:           until.Format(time.RFC3339Nano),
 		CustomRange:     customRange,
