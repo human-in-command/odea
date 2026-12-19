@@ -2008,8 +2008,6 @@ paths:
                         reason:
                           anyOf:
                           - type: string
-                            enum:
-                            - tool_not_declared
                           - type: 'null'
                         taken: {}
                         tool: {}
