@@ -230,7 +230,6 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 	}
 }
 
-// nullableBillingTier exposes a typed billing tier as a string, or nil when unset.
 // uiSessionEndReasonPtr converts a nullable end_reason column string into
 // the typed *apiv3.SessionEndReason wire field.
 func uiSessionEndReasonPtr(raw *string) *apiv3.SessionEndReason {
@@ -241,6 +240,7 @@ func uiSessionEndReasonPtr(raw *string) *apiv3.SessionEndReason {
 	return &r
 }
 
+// nullableBillingTier exposes a typed billing tier as a string, or nil when unset.
 func nullableBillingTier(t domain.BillingTier) any {
 	if t == "" {
 		return nil
