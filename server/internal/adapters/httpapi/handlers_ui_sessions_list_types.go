@@ -6,6 +6,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 // Typed JSON contract of GET /api/v3/ui/sessions. Every struct mirrors the exact
@@ -97,54 +98,54 @@ type uiSessionTakeoverOf struct {
 
 // uiSessionItem is one row of the "sessions" list (keys and order preserved).
 type uiSessionItem struct {
-	Usage               *uiSessionUsage       `json:"usage"`
-	ID                  int64                 `json:"id"`
-	Code                string                `json:"code"`
-	Role                *string               `json:"role"`
-	DisplayName         string                `json:"display_name"`
-	Agent               string                `json:"agent"`
-	Handle              string                `json:"handle"`
-	Machine             string                `json:"machine"`
-	AgentType           string                `json:"agent_type"`
-	Repo                string                `json:"repo"`
-	Spaces              []string              `json:"spaces"`
-	AllSpaces           bool                  `json:"all_spaces"`
-	HasFolder           bool                  `json:"has_folder"`
-	Tool                string                `json:"tool"`
-	ToolAccountID       *int64                `json:"tool_account_id"`
-	Provider            *string               `json:"provider"`
-	AccountLabel        *string               `json:"account_label"`
-	BillingTier         *string               `json:"billing_tier"`
-	Waiting             any                   `json:"waiting"`
-	Model               *string               `json:"model"`
-	Effort              *uiSessionEffort      `json:"effort"`
-	Level               *string               `json:"level"`
-	RequestedLevel      *string               `json:"requested_level"`
-	HotEffort           bool                  `json:"hot_effort"`
-	RequestedEffort     *uiSessionActionRef   `json:"requested_effort"`
-	Origin              uiSessionOrigin       `json:"origin"`
-	Threads             uiSessionThreads      `json:"threads"`
-	NoOpenThread        bool                  `json:"no_open_thread"`
-	LastActivity        uiSessionLastActivity `json:"last_activity"`
-	LastSeenAt          string                `json:"last_seen_at"`
-	LastPulseAt         *string               `json:"last_pulse_at"`
-	WaitingUntil        any                   `json:"waiting_until"`
-	State               string                `json:"state"`
-	Answer              *uiSessionAnswer      `json:"answer"`
-	DeliveryBlocked     *string               `json:"delivery_blocked"`
-	StartedAt           string                `json:"started_at"`
-	EndedAt             *string               `json:"ended_at"`
-	EndReason           *string               `json:"end_reason"`
-	End                 uiSessionEndPolicy    `json:"end"`
-	RequestedEnd        *uiSessionActionRef   `json:"requested_end"`
-	Resume              any                   `json:"resume"`
-	Metrics             any                   `json:"metrics"`
-	CompactionRequested *uiSessionActionRef   `json:"compaction_requested"`
-	Presence            any                   `json:"presence"`
-	PresenceNote        any                   `json:"presence_note"`
-	PresenceAt          *string               `json:"presence_at"`
-	Handoff             *uiSessionHandoff     `json:"handoff"`
-	TakeoverOf          *uiSessionTakeoverOf  `json:"takeover_of"`
+	Usage               *uiSessionUsage         `json:"usage"`
+	ID                  int64                   `json:"id"`
+	Code                string                  `json:"code"`
+	Role                *string                 `json:"role"`
+	DisplayName         string                  `json:"display_name"`
+	Agent               string                  `json:"agent"`
+	Handle              string                  `json:"handle"`
+	Machine             string                  `json:"machine"`
+	AgentType           string                  `json:"agent_type"`
+	Repo                string                  `json:"repo"`
+	Spaces              []string                `json:"spaces"`
+	AllSpaces           bool                    `json:"all_spaces"`
+	HasFolder           bool                    `json:"has_folder"`
+	Tool                string                  `json:"tool"`
+	ToolAccountID       *int64                  `json:"tool_account_id"`
+	Provider            *string                 `json:"provider"`
+	AccountLabel        *string                 `json:"account_label"`
+	BillingTier         *string                 `json:"billing_tier"`
+	Waiting             any                     `json:"waiting"`
+	Model               *string                 `json:"model"`
+	Effort              *uiSessionEffort        `json:"effort"`
+	Level               *string                 `json:"level"`
+	RequestedLevel      *string                 `json:"requested_level"`
+	HotEffort           bool                    `json:"hot_effort"`
+	RequestedEffort     *uiSessionActionRef     `json:"requested_effort"`
+	Origin              uiSessionOrigin         `json:"origin"`
+	Threads             uiSessionThreads        `json:"threads"`
+	NoOpenThread        bool                    `json:"no_open_thread"`
+	LastActivity        uiSessionLastActivity   `json:"last_activity"`
+	LastSeenAt          string                  `json:"last_seen_at"`
+	LastPulseAt         *string                 `json:"last_pulse_at"`
+	WaitingUntil        any                     `json:"waiting_until"`
+	State               string                  `json:"state"`
+	Answer              *uiSessionAnswer        `json:"answer"`
+	DeliveryBlocked     *string                 `json:"delivery_blocked"`
+	StartedAt           string                  `json:"started_at"`
+	EndedAt             *string                 `json:"ended_at"`
+	EndReason           *apiv3.SessionEndReason `json:"end_reason"`
+	End                 uiSessionEndPolicy      `json:"end"`
+	RequestedEnd        *uiSessionActionRef     `json:"requested_end"`
+	Resume              any                     `json:"resume"`
+	Metrics             any                     `json:"metrics"`
+	CompactionRequested *uiSessionActionRef     `json:"compaction_requested"`
+	Presence            any                     `json:"presence"`
+	PresenceNote        any                     `json:"presence_note"`
+	PresenceAt          *string                 `json:"presence_at"`
+	Handoff             *uiSessionHandoff       `json:"handoff"`
+	TakeoverOf          *uiSessionTakeoverOf    `json:"takeover_of"`
 }
 
 // uiSessionsListResponse is the top-level GET /api/v3/ui/sessions payload.

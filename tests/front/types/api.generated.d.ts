@@ -393,6 +393,9 @@ export interface ApiHealthResponseJSON {
   not_covered: string[] | null;
 }
 
+/** Go: odea/shared/apiv3.SessionEndReason */
+export type Apiv3SessionEndReason = 'detached' | 'expired' | 'failed' | 'handoff' | 'hibernated' | 'restarted' | 'session_left' | 'stop_requested' | 'token_revoked';
+
 /** Go: odea/server/internal/app.UISelfDoc */
 export interface AppUISelfDoc {
   version: string;
@@ -1583,7 +1586,7 @@ export interface DeclareSessionResponseJSON {
 export interface DeleteSessionResponseJSON {
   session_id: number;
   ended_at: Untyped;
-  end_reason: Untyped;
+  end_reason: Apiv3SessionEndReason | null;
   reason: Untyped;
 }
 
@@ -7257,7 +7260,7 @@ export interface UiSessionItem {
   delivery_blocked: string | null;
   started_at: string;
   ended_at: string | null;
-  end_reason: string | null;
+  end_reason: Apiv3SessionEndReason | null;
   end: UiSessionEndPolicy;
   requested_end: UiSessionActionRef | null;
   resume: Untyped;

@@ -24,14 +24,7 @@ import { duration, timePart } from './activity-pure.js';
 import { toggleSelection, shownState, selectionState, endException, shortenedThreads,
   contextTooLarge, ALERT_THRESHOLD, contextGauge, workGauge, ringLevel, maxText } from './sessions-pure.js';
 
-export const END_KEYS = {
-  detached: 'ss.fin_ended',
-  expired: 'ss.fin_expired',
-  restarted: 'ss.fin_relaunched',
-  token_revoked: 'ss.fin_revoked',
-};
-
-export const endLabel = (reason) => (END_KEYS[reason] ? tp(END_KEYS[reason]) : reason || tp('ss.fin_ended'));
+export { END_KEYS, endLabel } from './sessions-pure.js';
 
 export const V2_STATE = {
   get ecoute() { return SESSION_STATE.ecoute; },
