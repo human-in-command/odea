@@ -315,7 +315,7 @@ func installationAccountInputs(accounts []rawInstallationAccount) []app.Installa
 			accType = strings.TrimSpace(a.Type)
 		}
 		var models []any
-		if len(a.Models) > 0 {
+		if a.Models != nil {
 			models = make([]any, 0, len(a.Models))
 			for _, raw := range a.Models {
 				var v any

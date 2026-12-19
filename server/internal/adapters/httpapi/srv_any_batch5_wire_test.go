@@ -103,4 +103,32 @@ func TestSrvAnyBatch5WireParity(t *testing.T) {
 			t.Fatalf("got %s, want %s", got, want)
 		}
 	})
+
+	t.Run("installationAccountInputs preserves nil, empty slice, and two items", func(t *testing.T) {
+		in := []rawInstallationAccount{
+			{AccountKey: "nil-models", Models: nil},
+			{AccountKey: "empty-models", Models: []json.RawMessage{}},
+			{AccountKey: "two-models", Models: []json.RawMessage{
+				json.RawMessage(`"claude-sonnet"`),
+				json.RawMessage(`{"id":"claude-opus","rank":1}`),
+			}},
+		}
+		out := installationAccountInputs(in)
+		if len(out) != 3 {
+			t.Fatalf("len = %d, want 3", len(out))
+		}
+		if out[0].Models != nil {
+			t.Fatalf("out[0].Models = %#v, want nil", out[0].Models)
+		}
+		if out[1].Models == nil || len(out[1].Models) != 0 {
+			t.Fatalf("out[1].Models = %#v, want non-nil empty slice", out[1].Models)
+		}
+		if len(out[2].Models) != 2 || out[2].Models[0] != "claude-sonnet" {
+			t.Fatalf("out[2].Models = %#v, want 2 decoded items", out[2].Models)
+		}
+		m1, ok := out[2].Models[1].(map[string]any)
+		if !ok || m1["id"] != "claude-opus" || m1["rank"] != float64(1) {
+			t.Fatalf("out[2].Models[1] = %#v, want map with id and rank", out[2].Models[1])
+		}
+	})
 }
