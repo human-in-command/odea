@@ -240,7 +240,7 @@ type apiHealthResponseJSON struct {
 	CanWrite       bool     `json:"can_write"`
 	FakeClock      bool     `json:"fake_clock"`
 	WriteCheckedAt string   `json:"write_checked_at"`
-	WriteError     any      `json:"write_error"`
+	WriteError     *string  `json:"write_error"`
 	NotCovered     []string `json:"not_covered"`
 }
 
@@ -290,12 +290,12 @@ func (rt *Router) handleAPIHealth(w http.ResponseWriter, r *http.Request) {
 	}
 	nowStr := now.Format(time.RFC3339Nano)
 	checkedAtStr := writeCheckedAt.UTC().Format(time.RFC3339Nano)
-	var writeErr any
+	var writeErr *string
 	if !canWrite {
 		if writeErrStr != "" {
-			writeErr = writeErrStr
+			writeErr = &writeErrStr
 		} else {
-			writeErr = "readiness check failed"
+			writeErr = ptrOf("readiness check failed")
 		}
 	}
 	WriteJSON(w, httpStatus, apiHealthResponseJSON{
@@ -324,19 +324,19 @@ func (rt *Router) handleAPINotFound(w http.ResponseWriter, r *http.Request) {
 }
 
 type enrollmentJSON struct {
-	UserCode     string `json:"user_code"`
-	Machine      string `json:"machine"`
-	Account      string `json:"account"`
-	Kind         string `json:"kind"`
-	State        string `json:"state"`
-	RequestedIP  any    `json:"requested_ip"`
-	RequestedAt  string `json:"requested_at"`
-	ExpiresAt    string `json:"expires_at"`
-	ExpiresInS   int    `json:"expires_in_s"`
-	PollsCount   int    `json:"polls_count"`
-	DecidedAt    any    `json:"decided_at"`
-	DecidedBy    string `json:"decided_by"`
-	DecisionNote string `json:"decision_note"`
+	UserCode     string  `json:"user_code"`
+	Machine      string  `json:"machine"`
+	Account      string  `json:"account"`
+	Kind         string  `json:"kind"`
+	State        string  `json:"state"`
+	RequestedIP  *string `json:"requested_ip"`
+	RequestedAt  string  `json:"requested_at"`
+	ExpiresAt    string  `json:"expires_at"`
+	ExpiresInS   int     `json:"expires_in_s"`
+	PollsCount   int     `json:"polls_count"`
+	DecidedAt    *string `json:"decided_at"`
+	DecidedBy    string  `json:"decided_by"`
+	DecisionNote string  `json:"decision_note"`
 }
 
 func enrollmentToJSON(e domain.Enrollment, now time.Time) enrollmentJSON {
@@ -350,12 +350,12 @@ func enrollmentToJSON(e domain.Enrollment, now time.Time) enrollmentJSON {
 		Account:      e.Account,
 		Kind:         e.Kind,
 		State:        e.State,
-		RequestedIP:  nullableString(e.RequestedIP),
+		RequestedIP:  nullableStrPtr(e.RequestedIP),
 		RequestedAt:  e.RequestedAt.UTC().Format(time.RFC3339Nano),
 		ExpiresAt:    e.ExpiresAt.UTC().Format(time.RFC3339Nano),
 		ExpiresInS:   expiresIn,
 		PollsCount:   e.PollsCount,
-		DecidedAt:    nullableTime(e.DecidedAt),
+		DecidedAt:    nullableTimeStr(e.DecidedAt),
 		DecidedBy:    e.DecidedBy,
 		DecisionNote: e.DecisionNote,
 	}
@@ -371,10 +371,10 @@ type machineRecordJSON struct {
 	ActiveSessions int                        `json:"active_sessions"`
 	CreatedAt      string                     `json:"created_at"`
 	Retired        bool                       `json:"retired"`
-	RetiredAt      any                        `json:"retired_at"`
-	ActiveToken    any                        `json:"active_token"`
+	RetiredAt      *string                    `json:"retired_at"`
+	ActiveToken    *adminMachineTokenJSON     `json:"active_token"`
 	Identities     []adminMachineIdentityJSON `json:"identities"`
-	MergedInto     any                        `json:"merged_into"`
+	MergedInto     *string                    `json:"merged_into"`
 	Mine           *bool                      `json:"mine,omitempty"`
 }
 
@@ -389,7 +389,7 @@ func machineToJSON(m domain.Machine) machineRecordJSON {
 		ActiveSessions: m.ActiveSession,
 		CreatedAt:      m.CreatedAt.UTC().Format(time.RFC3339Nano),
 		Retired:        m.RetiredAt != nil,
-		RetiredAt:      nullableTime(m.RetiredAt),
+		RetiredAt:      nullableTimeStr(m.RetiredAt),
 		ActiveToken:    nil,
 		Identities:     []adminMachineIdentityJSON{},
 		MergedInto:     nil,
@@ -404,7 +404,7 @@ type sessionJSON struct {
 	Name          string          `json:"name"`
 	AgentType     string          `json:"agent_type"`
 	Adapter       string          `json:"adapter"`
-	SessionKey    any             `json:"session_key"`
+	SessionKey    *string         `json:"session_key"`
 	PID           *int            `json:"pid"`
 	Machine       string          `json:"machine"`
 	Repo          string          `json:"repo"`
@@ -430,7 +430,7 @@ func sessionToJSON(s domain.SessionDetail) sessionJSON {
 		Name:          s.AgentName,
 		AgentType:     s.AgentType,
 		Adapter:       s.Adapter,
-		SessionKey:    nullableString(s.SessionKey),
+		SessionKey:    nullableStrPtr(s.SessionKey),
 		PID:           s.PID,
 		Machine:       s.MachineName,
 		Repo:          s.Repo,

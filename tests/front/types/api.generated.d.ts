@@ -224,6 +224,15 @@ export interface AdminMachineIdentityJSON {
   last_seen_at: Untyped;
 }
 
+/** Go: odea/server/internal/adapters/httpapi.adminMachineTokenJSON */
+export interface AdminMachineTokenJSON {
+  issued_at: string;
+  issued_via: string;
+  last_used_at: Untyped;
+  uses_count: number;
+  last_ip: string | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi.adminRefusalsResponseJSON */
 export interface AdminRefusalsResponseJSON {
   items: AuthRefusalEntryJSON[] | null;
@@ -334,9 +343,9 @@ export interface AlertJSON {
   reason: string;
   diff: DomainSheetDiffEntry[] | null;
   created_at: string;
-  resolved_at: Untyped;
-  resolved_by: Untyped;
-  resolution: Untyped;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  resolution: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.announcementOpenJSON */
@@ -397,7 +406,7 @@ export interface ApiHealthResponseJSON {
   can_write: boolean;
   fake_clock: boolean;
   write_checked_at: string;
-  write_error: Untyped;
+  write_error: string | null;
   not_covered: string[] | null;
 }
 
@@ -706,18 +715,18 @@ export interface AvailabilityItemJSON {
   agent: AvailabilityAgentJSON;
   team: AvailabilityTeamJSON;
   direction: string;
-  expires_at: Untyped;
+  expires_at: string | null;
   active: boolean;
   granted_at: string;
-  updated_at: Untyped;
+  updated_at: string | null;
   liaison: AvailabilityLiaisonJSON | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.availabilityLiaisonJSON */
 export interface AvailabilityLiaisonJSON {
   session_id: number;
-  code: Untyped;
-  role: Untyped;
+  code: string | null;
+  role: string | null;
   open: boolean;
 }
 
@@ -731,7 +740,7 @@ export interface AvailabilityTeamJSON {
 /** Go: odea/server/internal/adapters/httpapi.availabilityWithLaunchJSON */
 export interface AvailabilityWithLaunchJSON {
   availability: AvailabilityItemJSON;
-  launch: Untyped;
+  launch: LaunchResultJSON | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.blockAttachmentResponse */
@@ -2097,6 +2106,23 @@ export type DomainRequesterKind = 'agent' | 'human' | 'operator';
 /** Go: odea/server/internal/domain.RequestsMeasure */
 export type DomainRequestsMeasure = 'measured' | 'not_reported';
 
+/** Go: odea/server/internal/domain.ServiceExposure */
+export interface DomainServiceExposure {
+  public: boolean;
+  auth_required: boolean;
+  bind_scope: string;
+  endpoints: string[] | null;
+  notes: string;
+}
+
+/** Go: odea/server/internal/domain.ServiceExposureAudit */
+export interface DomainServiceExposureAudit {
+  dangerous_gap: boolean;
+  severity: string;
+  code: string;
+  summary: string;
+}
+
 /** Go: odea/server/internal/domain.SessionCacheEfficiency */
 export interface DomainSessionCacheEfficiency {
   prompt_tokens: number;
@@ -2454,9 +2480,37 @@ export interface DriftJSON {
   summary: string;
   details: Untyped;
   detected_at: string;
-  resolved_at: Untyped;
-  resolved_by: Untyped;
-  resolution: Untyped;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  resolution: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi.driftPushItemJSON */
+export interface DriftPushItemJSON {
+  id: number;
+  repository_id: number;
+  machine_id: number;
+  machine: string;
+  fingerprint: string;
+  kind: string;
+  subject: string;
+  summary: string;
+  details: Untyped;
+  detected_at: string;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  resolution: string | null;
+  display_name: string;
+  drift_id: number;
+  status: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi.driftPushNoDriftJSON */
+export interface DriftPushNoDriftJSON {
+  repository_id: number | null;
+  drift_id: number | null;
+  fingerprint: string;
+  status: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.enrollResponseJSON */
@@ -2486,12 +2540,12 @@ export interface EnrollmentJSON {
   account: string;
   kind: string;
   state: string;
-  requested_ip: Untyped;
+  requested_ip: string | null;
   requested_at: string;
   expires_at: string;
   expires_in_s: number;
   polls_count: number;
-  decided_at: Untyped;
+  decided_at: string | null;
   decided_by: string;
   decision_note: string;
 }
@@ -2558,6 +2612,18 @@ export interface EraseMessageJSON {
 export interface ExternalMarkJSON {
   name: string;
   team: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi.externalServiceJSON */
+export interface ExternalServiceJSON {
+  id: number;
+  public_name: string;
+  description: string;
+  audience_kind: string;
+  audience_target: string;
+  state: string;
+  published_at: string | null;
+  own: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.feedbackTelemetryJSON */
@@ -2785,7 +2851,7 @@ export interface ForYouProjectAlertJSON {
   new_author?: Untyped;
   actor_label: string;
   reason: string;
-  diff: Untyped;
+  diff: DomainSheetDiffEntry[] | null;
   dispute_at?: Untyped;
   created_at: string;
 }
@@ -3814,10 +3880,10 @@ export interface MachineRecordJSON {
   active_sessions: number;
   created_at: string;
   retired: boolean;
-  retired_at: Untyped;
-  active_token: Untyped;
+  retired_at: string | null;
+  active_token: AdminMachineTokenJSON | null;
   identities: AdminMachineIdentityJSON[] | null;
-  merged_into: Untyped;
+  merged_into: string | null;
   mine?: boolean;
 }
 
@@ -3911,7 +3977,7 @@ export interface MandateHistoryJSON {
   active: boolean;
   granted_at: string;
   granted_by: string;
-  revoked_at: Untyped;
+  revoked_at: string | null;
   revoked_by: string | null;
 }
 
@@ -3922,8 +3988,8 @@ export interface MandateJSON {
   exceptions: string;
   granted_at: string;
   granted_by: string;
-  revoked_at: Untyped;
-  revoked_by: Untyped;
+  revoked_at: string | null;
+  revoked_by: string | null;
   active: boolean;
 }
 
@@ -4389,6 +4455,30 @@ export interface OverviewToolAccountJSON {
   declaration: Record<string, Untyped> | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi.ownServiceJSON */
+export interface OwnServiceJSON {
+  id: number;
+  repository_id: number;
+  repository_display_name: string;
+  public_name: string;
+  description: string;
+  audience_kind: string;
+  audience_target: string;
+  state: string;
+  exposure: DomainServiceExposure | null;
+  exposure_measured_at: string | null;
+  exposure_measured_by: string | null;
+  exposure_audit: DomainServiceExposureAudit | null;
+  created_at: string;
+  created_by: string;
+  updated_at: string;
+  published_at: string | null;
+  published_by: string | null;
+  withdrawn_at: string | null;
+  withdrawn_by: string | null;
+  own: boolean;
+}
+
 /** Go: odea/server/internal/adapters/httpapi.participantJSON */
 export interface ParticipantJSON {
   id: number;
@@ -4581,7 +4671,7 @@ export interface PresenceJSON {
   machine: string;
   path: string;
   role: string;
-  archived_at: Untyped;
+  archived_at: string | null;
   updated_at: string;
   updated_by: string;
   measured: DomainMeasuredPresence | null;
@@ -4620,10 +4710,10 @@ export interface ProjectSummaryJSON {
   status: string;
   project_key: string | null;
   current_version: number;
-  modified_at: Untyped;
-  verified_at: Untyped;
+  modified_at: string | null;
+  verified_at: string | null;
   stale: boolean;
-  mark: Untyped;
+  mark: string | null;
   open_drifts_count: number;
   spaces: string[] | null;
   all_spaces: boolean;
@@ -4642,13 +4732,13 @@ export interface ProjectViewJSON {
   display_name: string;
   status: string;
   current_version: number;
-  modified_at: Untyped;
-  verified_at: Untyped;
-  verified_by: Untyped;
-  mark: Untyped;
-  mark_reason: Untyped;
-  mark_at: Untyped;
-  mark_by: Untyped;
+  modified_at: string | null;
+  verified_at: string | null;
+  verified_by: string | null;
+  mark: string | null;
+  mark_reason: string | null;
+  mark_at: string | null;
+  mark_by: string | null;
   merged_into_id: number | null;
   created_at: string;
   updated_at: string;
@@ -4872,6 +4962,9 @@ export interface PulseZCodeSessionLimitsJSON {
   expire_after_h: number;
 }
 
+/** Go: odea/server/internal/adapters/httpapi.pushDriftsItem */
+export type PushDriftsItem = DriftPushItemJSON | DriftPushNoDriftJSON;
+
 /** Go: odea/server/internal/adapters/httpapi.pushDriftsPayload */
 export interface PushDriftsPayload {
   machine: string;
@@ -4879,7 +4972,7 @@ export interface PushDriftsPayload {
   deduplicated: number;
   ignored: number;
   recorded: number;
-  items: Untyped[] | null;
+  items: PushDriftsItem[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.putPermissionResponseJSON */
@@ -5300,9 +5393,12 @@ export interface ServedWelcomeResponseJSON {
   served_at: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi.serviceItemJSON */
+export type ServiceItemJSON = ExternalServiceJSON | OwnServiceJSON;
+
 /** Go: odea/server/internal/adapters/httpapi.servicesPayload */
 export interface ServicesPayload {
-  items: Untyped[] | null;
+  items: ServiceItemJSON[] | null;
   count: number;
 }
 
@@ -5363,7 +5459,7 @@ export interface SessionJSON {
   name: string;
   agent_type: string;
   adapter: string;
-  session_key: Untyped;
+  session_key: string | null;
   pid: number | null;
   machine: string;
   repo: string;
@@ -6087,8 +6183,8 @@ export interface ThreadSheetItemJSON {
   can_manage: boolean;
   showable_outside: boolean;
   needs_human_approval: boolean;
-  decided_at: Untyped;
-  decided_by: Untyped;
+  decided_at: string | null;
+  decided_by: string | null;
   sheet: DomainShowableSheet;
 }
 
@@ -6284,7 +6380,7 @@ export interface UiActivityListResponse {
 /** Go: odea/server/internal/adapters/httpapi.uiActivityPartyJSON */
 export interface UiActivityPartyJSON {
   name: string;
-  owner: Untyped;
+  owner: string | null;
   public_name_source?: string;
 }
 
@@ -7558,7 +7654,7 @@ export interface UiTeamAgentItemJSON {
   is_mine: boolean;
   owner: UiTeamAgentOwnerJSON;
   direction: string;
-  expires_at: Untyped;
+  expires_at: string | null;
   listening: boolean;
   opening: boolean;
   public_name_source?: string;
@@ -8118,7 +8214,7 @@ export interface Routes {
   'POST /api/v3/requests/{message_id}/take': TakeAnnouncementPayload;
   'POST /api/v3/requests/{message_id}/withdraw': WithdrawPayload;
   'POST /api/v3/requests/{request_id}/status': UpdateRequestStatusPayload;
-  'POST /api/v3/services': Untyped;
+  'POST /api/v3/services': ServiceItemJSON;
   'POST /api/v3/sessions': DeclareSessionResponseJSON;
   'POST /api/v3/sessions/launch': LaunchResultJSON;
   'POST /api/v3/sessions/me/deliver': DeliverTaskResponseJSON;
@@ -8245,8 +8341,8 @@ export interface Routes {
   'POST /api/v3/ui/requests/{message_id}/release': ReleaseAnnouncementPayload;
   'POST /api/v3/ui/requests/{message_id}/take': TakeAnnouncementPayload;
   'POST /api/v3/ui/requests/{request_id}/{action}': RequestActionJSON;
-  'POST /api/v3/ui/services': Untyped;
-  'POST /api/v3/ui/services/{service_id}/publish': Untyped;
+  'POST /api/v3/ui/services': ServiceItemJSON;
+  'POST /api/v3/ui/services/{service_id}/publish': ServiceItemJSON;
   'POST /api/v3/ui/sessions/handoffs': UiHandoffBatchResponse;
   'POST /api/v3/ui/sessions/launch': LaunchResultJSON;
   'POST /api/v3/ui/sessions/spawn': LaunchResultJSON;
@@ -8348,7 +8444,7 @@ export interface Routes {
   'PUT /api/v3/projects/{repo_id}/presences/{machine}': ProjectViewJSON;
   'PUT /api/v3/projects/{repo_id}/presences/{machine}/measured': ProjectViewJSON;
   'PUT /api/v3/projects/{repo_id}/sheet': ProjectViewJSON;
-  'PUT /api/v3/services/{service_id}/exposure': Untyped;
+  'PUT /api/v3/services/{service_id}/exposure': ServiceItemJSON;
   'PUT /api/v3/threads/{thread_id}/access': ThreadAccessSetResponse;
   'PUT /api/v3/threads/{thread_id}/goal': ThreadGoalResultResponse;
   'PUT /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': ReactionResultJSON;

@@ -120,7 +120,7 @@ func TestBuildUIForYouJSONPendingRequestParity(t *testing.T) {
 
 	// Enrollment carries requested_ip for the alert banner.
 	enrs := out.Enrollments
-	if len(enrs) != 1 || enrs[0].RequestedIP != "192.168.1.40" {
+	if len(enrs) != 1 || enrs[0].RequestedIP == nil || *enrs[0].RequestedIP != "192.168.1.40" {
 		t.Fatalf("enrollment requested_ip = %v, want 192.168.1.40", enrs[0].RequestedIP)
 	}
 

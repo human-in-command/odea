@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"time"
 
 	"odea/server/internal/domain"
@@ -32,18 +33,18 @@ type handoffsTelemetryJSON struct {
 }
 
 type handoffRecentJSON struct {
-	ID                 int64      `json:"id"`
-	SessionID          int64      `json:"session_id"`
-	AgentID            int64      `json:"agent_id"`
-	State              string     `json:"state"`
+	ID                 int64                `json:"id"`
+	SessionID          int64                `json:"session_id"`
+	AgentID            int64                `json:"agent_id"`
+	State              string               `json:"state"`
 	RequesterKind      domain.RequesterKind `json:"requester_kind"`
-	RequesterHandle    string     `json:"requester_handle"`
-	EndMode            string     `json:"end_mode"`
-	Reason             string     `json:"reason"`
-	RequestedAt        time.Time  `json:"requested_at"`
-	DepositedAt        *time.Time `json:"deposited_at,omitempty"`
-	DoneAt             *time.Time `json:"done_at,omitempty"`
-	SuccessorSessionID *int64     `json:"successor_session_id,omitempty"`
+	RequesterHandle    string               `json:"requester_handle"`
+	EndMode            string               `json:"end_mode"`
+	Reason             string               `json:"reason"`
+	RequestedAt        time.Time            `json:"requested_at"`
+	DepositedAt        *time.Time           `json:"deposited_at,omitempty"`
+	DoneAt             *time.Time           `json:"done_at,omitempty"`
+	SuccessorSessionID *int64               `json:"successor_session_id,omitempty"`
 }
 
 type arbitrationTelemetryJSON struct {
@@ -68,16 +69,16 @@ type arbitrationToolCountJSON struct {
 }
 
 type arbitrationRecentJSON struct {
-	ID              int64     `json:"id"`
-	OwnerUserID     int64     `json:"owner_user_id"`
-	Kind            string    `json:"kind"`
-	RequestedLevel  string    `json:"requested_level"`
-	ChosenTool      string    `json:"chosen_tool"`
-	ChosenModel     string    `json:"chosen_model"`
-	AccountProvider string    `json:"account_provider"`
-	Reason          string    `json:"reason"`
-	QuotaSnapshot   any       `json:"quota_snapshot"`
-	CreatedAt       time.Time `json:"created_at"`
+	ID              int64           `json:"id"`
+	OwnerUserID     int64           `json:"owner_user_id"`
+	Kind            string          `json:"kind"`
+	RequestedLevel  string          `json:"requested_level"`
+	ChosenTool      string          `json:"chosen_tool"`
+	ChosenModel     string          `json:"chosen_model"`
+	AccountProvider string          `json:"account_provider"`
+	Reason          string          `json:"reason"`
+	QuotaSnapshot   json.RawMessage `json:"quota_snapshot"`
+	CreatedAt       time.Time       `json:"created_at"`
 }
 
 type feedbackTelemetryJSON struct {
