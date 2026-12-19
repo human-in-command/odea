@@ -1,6 +1,9 @@
 package httpapi
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // derefStrPtr is shared by the UI handlers of several files (quotas, pulse,
 // machines, content…): it lives here, in one small named file, not in whichever
@@ -27,10 +30,34 @@ func nullableStrPtr(s string) *string {
 
 // nullableTimeStr is the typed twin of nullableTime: nil stays nil, otherwise
 // the RFC3339Nano text, so dates on the wire keep their exact text form.
+// nullableTimeStr is the typed twin of nullableTime: nil stays nil, otherwise
+// the RFC3339Nano text, so dates on the wire keep their exact text form.
 func nullableTimeStr(t *time.Time) *string {
 	if t == nil {
 		return nil
 	}
 	s := t.UTC().Format(time.RFC3339Nano)
 	return &s
+}
+
+// canonicalRawJSON decodes raw JSON into any and re-encodes it, preserving
+// alphabetical map key order, compact whitespace, and float64 formatting;
+// invalid, empty, or JSON-null input returns nil so omitempty fields stay
+// absent instead of rendering "null".
+func canonicalRawJSON(raw []byte) json.RawMessage {
+	if len(raw) == 0 {
+		return nil
+	}
+	var v any
+	if json.Unmarshal(raw, &v) != nil {
+		return nil
+	}
+	if v == nil {
+		return nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	return json.RawMessage(b)
 }

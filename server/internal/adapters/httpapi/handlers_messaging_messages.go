@@ -241,7 +241,7 @@ func (rt *Router) recipientsStatusToJSONForViewer(ctx context.Context, list []do
 			Line:              line,
 			SessionsOpen:      r.SessionsOpen,
 			SessionsListening: r.SessionsListening,
-			LastSeenAt:        nullableTime(r.LastSeenAt),
+			LastSeenAt:        nullableTimeStr(r.LastSeenAt),
 		})
 	}
 	return out

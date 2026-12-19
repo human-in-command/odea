@@ -133,6 +133,8 @@ type uiUserPresence struct {
 	Online     bool    `json:"online"`
 }
 
+func (*uiUserPresence) isThreadDetailPresence() {}
+
 // buildPresence derives the public presence object from a last-activity time
 // and the number of live streams.
 func buildPresence(lastSeen time.Time, streams int, now time.Time) *uiUserPresence {

@@ -64,6 +64,28 @@ func AllHumanSecretStates() []HumanSecretState {
 // Valid reports whether s is one of the closed list.
 func (s HumanSecretState) Valid() bool { return inList(s, AllHumanSecretStates()) }
 
+// MessageSecretState is the lifecycle state of a message secret as reported on
+// the wire: pending while it can be delivered, erased once it has been erased.
+// It is distinct from HumanSecretState, which is the database-side lifecycle.
+type MessageSecretState string
+
+// Message secret states as reported on the wire.
+const (
+	MessageSecretStatePending = "pending"
+	MessageSecretStateErased  = "erased"
+)
+
+// AllMessageSecretStates returns every wire-reported message secret state.
+func AllMessageSecretStates() []MessageSecretState {
+	return []MessageSecretState{
+		MessageSecretStatePending,
+		MessageSecretStateErased,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s MessageSecretState) Valid() bool { return inList(s, AllMessageSecretStates()) }
+
 // GatewayPermission is the capability mode of a guest gateway.
 type GatewayPermission string
 
