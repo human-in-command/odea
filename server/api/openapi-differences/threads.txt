@@ -3469,3 +3469,17 @@ route missing from spec: POST /api/v3/ui/threads/{thread_id}/requests
 route missing from spec: POST /api/v3/ui/threads/{thread_id}/secrets/{secret_id}/reveal
 route missing from spec: POST /api/v3/ui/threads/{thread_id}/sessions
 route missing from spec: PUT /api/v3/ui/threads/{thread_id}/goal
+GET /api/v3/threads/{thread_id}/requests $.items[].event: nullable in code, not in spec
+POST /api/v3/threads $.closed_by: nullable in code, not in spec
+POST /api/v3/threads $.closed_by: type differs (code string, spec object)
+POST /api/v3/threads $.closed_reason: nullable in code, not in spec
+POST /api/v3/threads/{thread_id}/close $.closed_by: nullable in code, not in spec
+POST /api/v3/threads/{thread_id}/close $.closed_by: type differs (code string, spec object)
+POST /api/v3/threads/{thread_id}/close $.closed_reason: nullable in code, not in spec
+POST /api/v3/threads/{thread_id}/messages $.message.event: nullable in code, not in spec
+POST /api/v3/threads/{thread_id}/reopen $.closed_by: nullable in code, not in spec
+POST /api/v3/threads/{thread_id}/reopen $.closed_by: type differs (code string, spec object)
+POST /api/v3/threads/{thread_id}/reopen $.closed_reason: nullable in code, not in spec
+POST /api/v3/ui/threads $.closed_by: nullable in code, not in spec
+POST /api/v3/ui/threads $.closed_by: type differs (code string, spec object)
+POST /api/v3/ui/threads $.closed_reason: nullable in code, not in spec

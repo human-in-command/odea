@@ -128,33 +128,30 @@ type messageExtraNeeds struct {
 	handles, bareNames []string
 }
 
+func decodeCanonicalRawSlice(raw []byte) []json.RawMessage {
+	if len(raw) == 0 {
+		return []json.RawMessage{}
+	}
+	var items []json.RawMessage
+	if json.Unmarshal(raw, &items) != nil || items == nil {
+		return []json.RawMessage{}
+	}
+	out := make([]json.RawMessage, 0, len(items))
+	for _, it := range items {
+		out = append(out, canonicalRawJSON(it))
+	}
+	return out
+}
+
 // decodeMessageExtraJSON decodes the JSON columns of a message's extras, with
 // the empty defaults the wire shape needs.
 func decodeMessageExtraJSON(ex *messageExtra, evRaw, secRaw, optRaw, evtRaw []byte) {
-	if len(evRaw) > 0 {
-		_ = json.Unmarshal(evRaw, &ex.evidence)
-	}
-	if ex.evidence == nil {
-		ex.evidence = []any{}
-	}
-	if len(secRaw) > 0 {
-		_ = json.Unmarshal(secRaw, &ex.secretLike)
-	}
-	if ex.secretLike == nil {
-		ex.secretLike = []any{}
-	}
-	if len(optRaw) > 0 {
-		var parsed any
-		if json.Unmarshal(optRaw, &parsed) == nil {
-			ex.options = parsed
-		}
-	}
+	ex.evidence = decodeCanonicalRawSlice(evRaw)
+	ex.secretLike = decodeCanonicalRawSlice(secRaw)
+	ex.options = canonicalRawJSON(optRaw)
 	if len(evtRaw) > 0 {
 		ex.eventDataRaw = append([]byte(nil), evtRaw...)
-		var parsed any
-		if json.Unmarshal(evtRaw, &parsed) == nil {
-			ex.eventData = parsed
-		}
+		ex.eventData = canonicalRawJSON(evtRaw)
 	}
 }
 
@@ -256,9 +253,9 @@ func (rt *Router) loadMessageSecrets(ctx context.Context, threadID int64, d *mes
 			var erasedReason *string
 			var expiresAt time.Time
 			if sRows.Scan(&mid, &recCnt, &gotCnt, &erasedAt, &erasedReason, &expiresAt) == nil {
-				st := "pending"
+				st := domain.HumanSecretState(domain.HumanSecretStateAvailable)
 				if erasedAt != nil {
-					st = "erased"
+					st = domain.HumanSecretStateDestroyed
 				}
 				sObj := messageSecretResponse{
 					ErasedAt:   nullableTimeStr(erasedAt),
