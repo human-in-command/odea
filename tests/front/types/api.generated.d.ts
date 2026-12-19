@@ -3291,6 +3291,15 @@ export interface LaunchMachineBlockerJSON {
   reason_code: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi.launchOfferAccountJSON */
+export interface LaunchOfferAccountJSON {
+  is_default: boolean;
+  label: string;
+  models: string[] | null;
+  provider: string;
+  tool_account_id: number;
+}
+
 /** Go: odea/server/internal/adapters/httpapi.launchOfferJSON */
 export interface LaunchOfferJSON {
   installation_id: number;
@@ -3304,7 +3313,7 @@ export interface LaunchOfferJSON {
   repository_details: LaunchRepoJSON[] | null;
   provider?: string;
   account_label?: string;
-  accounts?: Untyped;
+  accounts?: LaunchOfferAccountJSON[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi.launchOffersResponseJSON */
@@ -3496,7 +3505,7 @@ export interface LevelsPanelSessionJSON {
   name: string;
   model: string;
   effort: string;
-  level: Untyped;
+  level: string | null;
   requested_level: Untyped;
 }
 
@@ -5152,7 +5161,7 @@ export interface ServicesPayload {
 /** Go: odea/server/internal/adapters/httpapi.sessionAnswerView */
 export interface SessionAnswerView {
   reason: string;
-  until: Untyped;
+  until: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.sessionCapabilitiesResponse */
@@ -7145,7 +7154,7 @@ export interface UiSessionItem {
   waiting: Untyped;
   model: string | null;
   effort: UiSessionEffort | null;
-  level: Untyped;
+  level: string | null;
   requested_level: string | null;
   hot_effort: boolean;
   requested_effort: UiSessionActionRef | null;
