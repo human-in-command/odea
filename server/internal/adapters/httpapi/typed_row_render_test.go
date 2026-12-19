@@ -25,7 +25,10 @@ type renderCase struct {
 	legacy   string // the data the former writer stored; "" when it stored none
 	content  string
 	causedBy string
-	kind     string // overrides the kind the typed event reports, for lines whose kind is fixed by the writer
+	// raw marks a line the screens never had a sentence for: both shapes show the
+	// server's text, unchanged.
+	raw  bool
+	kind string // overrides the kind the typed event reports, for lines whose kind is fixed by the writer
 	// improved marks a line the former writer left without data: it showed the
 	// server's English text, and the typed line is now translated by the screen.
 	improved bool
@@ -69,7 +72,7 @@ func renderRows() []renderCase {
 			legacy: `{"by":"credit_exhausted","session":"a@m#x","provider":"anthropic","reset_cycle":"c1","paused":true,"window":"5h","utilization":98,"resets_at":"2026-12-19T15:00:00Z"}`, content: "Credit paused for a@m#x (anthropic 5h at 98%)."},
 		{name: "invited credit suspended", typed: domain.InvitedEvent{Cause: domain.InviteCauseCreditExhausted, Credit: &domain.CreditExhaustedDetail{Session: "a@m#x", Provider: "anthropic", Suspended: true}},
 			legacy: `{"by":"credit_exhausted","session":"a@m#x","provider":"anthropic","suspended":true}`, content: "Subscription suspended: messages for a@m#x wait (anthropic)."},
-		{name: "invited credit moved", typed: domain.CreditMovedLineEvent("a@m#x", "anthropic", "codex", "m1", "turn_cut"),
+		{name: "invited credit moved", raw: true, typed: domain.CreditMovedLineEvent("a@m#x", "anthropic", "codex", "m1", "turn_cut"),
 			legacy: `{"by":"credit_moved","session":"a@m#x","provider":"anthropic","tool":"codex","model":"m1"}`, content: "Moved a@m#x from anthropic to codex/m1 (suspended)."},
 		{name: "invited zdr", typed: domain.InvitedEvent{Cause: domain.InviteCauseZDR, ZDR: &domain.ZDRDetail{Subscription: "anthropic", Label: "Claude Code"}},
 			legacy: `{"by":"zdr","subscription":"anthropic","label":"Claude Code","client":false}`, content: "Claude Code is not ZDR: talk freely."},
@@ -79,9 +82,9 @@ func renderRows() []renderCase {
 			legacy: `{"by":"handoff","handoff_id":3,"predecessor_session_id":7,"trigger":"manual","requested_by":"human","requester":"Louis","reason":"a harder task","stage":"note_deposited","predecessor":"a@m#abcde"}`, content: "handoff: note deposited"},
 		{name: "invited handoff done", typed: domain.InvitedEvent{Cause: domain.InviteCauseHandoff, Handoff: &domain.HandoffDetail{HandoffID: 3, PredecessorSessionID: 7, SuccessorSessionID: 8, Trigger: "auto", Context: &ctxUsed, Threshold: &thr, Predecessor: "a@m#abcde", Successor: "a@m#fghij"}},
 			legacy: `{"by":"handoff","handoff_id":3,"predecessor_session_id":7,"successor_session_id":8,"trigger":"auto","context":505000,"threshold":500000,"predecessor":"a@m#abcde","invited":"a@m#fghij"}`, content: "handoff: a@m#abcde handed over to a@m#fghij"},
-		{name: "turn cut wait", typed: domain.TurnCutWaitEvent("anthropic", "a@m#x"),
+		{name: "turn cut wait", raw: true, typed: domain.TurnCutWaitEvent("anthropic", "a@m#x"),
 			legacy: `{"by":"turn_cut_wait","session":"a@m#x","provider":"anthropic"}`, content: "Usage limit reached for a@m#x (anthropic): waiting until 15:00 UTC, then it resumes."},
-		{name: "auto handoffs suspended", typed: domain.AutoHandoffSuspendedEvent(5, 3),
+		{name: "auto handoffs suspended", raw: true, typed: domain.AutoHandoffSuspendedEvent(5, 3),
 			legacy: `{"session_id":5,"abandoned_auto":3}`, content: domain.HandoffLineAutoSuspended("a@m#x", 3), kind: "launch_failed"},
 		{name: "wake stopped on close", typed: domain.WakeEvent{HasNumber: true, Number: 2, Reason: "thread_closed", What: domain.WakeWhatStop},
 			legacy: `{"what":"stopped","n":2,"reason":"thread_closed"}`, content: "Wake-up #2 stopped (thread_closed)."},
@@ -89,7 +92,7 @@ func renderRows() []renderCase {
 			legacy: `{"what":"occurrence","n":1,"text":"check","who":"a@m","delivered_to":2,"next_fire_at":"2026-12-20T10:00:00Z"}`, content: "Wake-up #1 (set by a@m): check"},
 		{name: "wake set", typed: domain.WakeEvent{Actor: agent("a@m"), Cadence: "once", HasNumber: true, Number: 1, Text: "check", What: domain.WakeWhatSet, NextFireAt: "2026-12-20T10:00:00Z"},
 			content: "Wakeup #1 scheduled for 2026-12-20T10:00:00Z.", improved: true},
-		{name: "wake turn cut resume", typed: domain.TurnCutResumeEvent("The usage limit of a@m#x (anthropic) is lifted: resume the work your last turn left unfinished."),
+		{name: "wake turn cut resume", raw: true, typed: domain.TurnCutResumeEvent("The usage limit of a@m#x (anthropic) is lifted: resume the work your last turn left unfinished."),
 			legacy: `{"by":"turn_cut_resume","session":"a@m#x","provider":"anthropic"}`, content: "The usage limit of a@m#x (anthropic) is lifted: resume the work your last turn left unfinished."},
 		{name: "goal", typed: domain.GoalEvent{Actor: agent("a@m"), Goal: "ship", Previous: "plan"},
 			legacy: `{"goal":"ship","but":"ship","qui":"a@m","ancien":"plan","old":"plan"}`, content: "Thread goal set: ship"},
@@ -132,7 +135,7 @@ func renderRows() []renderCase {
 			legacy: `{"session":"a@m#x","minutes":5}`, content: "Session a@m#x has no open thread left and will be terminated in 5 min."},
 		{name: "end requested", improved: true, typed: domain.EndRequestedEvent{Action: 9, Actor: sys, Reason: "no open thread left", Session: "a@m#x"},
 			legacy: `{"session":"a@m#x","action":9,"reason":"no open thread left"}`, content: "End requested for a@m#x (no open thread left, action #9)."},
-		{name: "end failed", typed: domain.OrphanEndFailedEvent(9, "timeout"),
+		{name: "end failed", raw: true, typed: domain.OrphanEndFailedEvent(9, "timeout"),
 			legacy: `{"action":9,"reason":"timeout"}`, content: "Session termination failed (action #9): timeout"},
 		{name: "closed cold", improved: true, typed: domain.ClosedColdEvent{Days: 30, HasDays: true, Reason: "cold", ThreadID: 5},
 			legacy: `{"reason":"cold"}`, content: "Thread closed automatically after inactivity."},
@@ -251,6 +254,9 @@ func TestTypedRowsRenderLikeTheLegacyRows(t *testing.T) {
 		for _, locale := range []string{"fr", "en"} {
 			if typed.Text[locale] == "" {
 				t.Errorf("%s [%s]: the typed row renders nothing", c.name, locale)
+			}
+			if c.raw && typed.Text[locale] != c.content {
+				t.Errorf("%s [%s]: expected the server text %q, got %q", c.name, locale, c.content, typed.Text[locale])
 			}
 			same := typed.Text[locale] == legacy.Text[locale]
 			switch {
