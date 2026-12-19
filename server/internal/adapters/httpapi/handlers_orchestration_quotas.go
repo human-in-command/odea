@@ -212,21 +212,21 @@ type modelSelectionChoiceJSON struct {
 }
 
 type modelSelectionFallbackJSON struct {
-	Model       string   `json:"model"`
-	Effort      string   `json:"effort"`
-	Tool        string   `json:"tool"`
-	ToolAccount string   `json:"tool_account"`
-	Provider    string   `json:"provider"`
-	Rank        int      `json:"rank"`
-	Slug        string   `json:"slug"`
-	Role        string   `json:"role"`
-	Filling     *float64 `json:"filling"`
+	Model       string           `json:"model"`
+	Effort      string           `json:"effort"`
+	Tool        string           `json:"tool"`
+	ToolAccount string           `json:"tool_account"`
+	Provider    string           `json:"provider"`
+	Rank        int              `json:"rank"`
+	Slug        string           `json:"slug"`
+	Role        domain.ModelRole `json:"role"`
+	Filling     *float64         `json:"filling"`
 }
 
 type modelSelectionLevelEntryJSON struct {
 	Rank        int                           `json:"rank"`
 	Slug        string                        `json:"slug"`
-	Role        string                        `json:"role"`
+	Role        domain.ModelRole              `json:"role"`
 	Saturated   bool                          `json:"saturated"`
 	Explanation string                        `json:"explanation"`
 	Candidates  []modelSelectionCandidateJSON `json:"candidates"`
@@ -262,7 +262,7 @@ func renderModelSelectionLevelEntry(lv app.ModelSelectionLevelView) modelSelecti
 	entry := modelSelectionLevelEntryJSON{
 		Rank:        lv.Rank,
 		Slug:        lv.Slug,
-		Role:        lv.Role,
+		Role:        domain.ModelRole(lv.Role),
 		Saturated:   lv.Saturated,
 		Explanation: lv.Explanation,
 		Candidates:  candidates,
@@ -296,7 +296,7 @@ func renderModelSelectionLevelEntry(lv app.ModelSelectionLevelView) modelSelecti
 			Provider:    lv.Fallback.Model.Account,
 			Rank:        lv.Fallback.Model.Rank,
 			Slug:        fbRole,
-			Role:        fbRole,
+			Role:        domain.ModelRole(fbRole),
 			Filling:     lv.Fallback.Filling,
 		}
 	}

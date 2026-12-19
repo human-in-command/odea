@@ -76,11 +76,11 @@ func (rt *Router) handleRepositoryEndCheck(w http.ResponseWriter, r *http.Reques
 }
 
 type setSessionEffortResponseJSON struct {
-	ID        int64  `json:"id"`
-	ActionID  int64  `json:"action_id"`
-	State     string `json:"state"`
-	SessionID int64  `json:"session_id"`
-	Reasoning string `json:"reasoning"`
+	ID        int64              `json:"id"`
+	ActionID  int64              `json:"action_id"`
+	State     domain.ActionState `json:"state"`
+	SessionID int64              `json:"session_id"`
+	Reasoning string             `json:"reasoning"`
 }
 
 func (rt *Router) handleSetSessionEffort(w http.ResponseWriter, r *http.Request) {
@@ -105,7 +105,7 @@ func (rt *Router) handleSetSessionEffort(w http.ResponseWriter, r *http.Request)
 	WriteJSON(w, http.StatusOK, setSessionEffortResponseJSON{
 		ID:        act.ID,
 		ActionID:  act.ID,
-		State:     act.State,
+		State:     domain.ActionState(act.State),
 		SessionID: sessionID,
 		Reasoning: body.Reasoning,
 	})
@@ -414,12 +414,12 @@ func (rt *Router) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Re
 }
 
 type deliverTaskResponseJSON struct {
-	Status              string      `json:"status"`
-	ThreadID            int64       `json:"thread_id"`
-	MessageID           int64       `json:"message_id"`
-	Message             messageJSON `json:"message"`
-	Termination         *actionJSON `json:"termination,omitempty"`
-	TerminationActionID *int64      `json:"termination_action_id,omitempty"`
+	Status              domain.TaskDeliveryStatus `json:"status"`
+	ThreadID            int64                     `json:"thread_id"`
+	MessageID           int64                     `json:"message_id"`
+	Message             messageJSON               `json:"message"`
+	Termination         *actionJSON               `json:"termination,omitempty"`
+	TerminationActionID *int64                    `json:"termination_action_id,omitempty"`
 }
 
 func (rt *Router) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
@@ -445,7 +445,7 @@ func (rt *Router) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp := deliverTaskResponseJSON{
-		Status:    res.Status,
+		Status:    domain.TaskDeliveryStatus(res.Status),
 		ThreadID:  res.ThreadID,
 		MessageID: res.Message.ID,
 		Message:   messageToJSON(res.Message, actor),
@@ -460,10 +460,10 @@ func (rt *Router) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
 }
 
 type terminateSessionResponseJSON struct {
-	Action    actionJSON `json:"action"`
-	ActionID  int64      `json:"action_id"`
-	SessionID int64      `json:"session_id"`
-	Mode      string     `json:"mode"`
+	Action    actionJSON           `json:"action"`
+	ActionID  int64                `json:"action_id"`
+	SessionID int64                `json:"session_id"`
+	Mode      domain.TerminateMode `json:"mode"`
 }
 
 func (rt *Router) handleTerminateSession(w http.ResponseWriter, r *http.Request) {
@@ -490,7 +490,7 @@ func (rt *Router) handleTerminateSession(w http.ResponseWriter, r *http.Request)
 		var p struct {
 			Mode string `json:"mode"`
 		}
-		if json.Unmarshal(act.Parameters, &p) == nil && p.Mode == domain.TerminateModeAgoraOnly {
+		if json.Unmarshal(act.Parameters, &p) == nil && domain.TerminateMode(p.Mode) == domain.TerminateModeAgoraOnly {
 			mode = domain.TerminateModeAgoraOnly
 		}
 	}

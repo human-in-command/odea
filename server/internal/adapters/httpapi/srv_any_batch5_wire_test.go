@@ -178,7 +178,7 @@ func TestSrvAnyBatch4DocumentsWireParity(t *testing.T) {
 		if string(gotDetail) != "[]" {
 			t.Fatalf("proposal detail secret_like = %s, want []", gotDetail)
 		}
-		nonEmpty := proposalResponse{SecretLike: []string{"clef-a","clef b"}}
+		nonEmpty := proposalResponse{SecretLike: []string{"clef-a", "clef b"}}
 		gotNonEmpty, err := json.Marshal(nonEmpty.SecretLike)
 		if err != nil {
 			t.Fatal(err)

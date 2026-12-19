@@ -788,7 +788,7 @@ func TestTerminateAuthZAndAgoraSeulMode(t *testing.T) {
 	}
 	var params map[string]any
 	_ = json.Unmarshal(deadAct.Parameters, &params)
-	if params["mode"] != domain.TerminateModeAgoraOnly {
+	if params["mode"] != string(domain.TerminateModeAgoraOnly) {
 		t.Fatalf("expected mode=%q, got %v", domain.TerminateModeAgoraOnly, params["mode"])
 	}
 	if sessRepo.closed[300] != apiv3.SessionEndStopRequested {

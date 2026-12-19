@@ -627,7 +627,7 @@ func TestWave1Lot1A_TerminateAuthZAndAgoraSeul(t *testing.T) {
 		} `json:"action"`
 	}
 	_ = json.Unmarshal(raw, &termOut)
-	if termOut.Mode != domain.TerminateModeProcess || termOut.Action.State != domain.ActionStateRequested {
+	if termOut.Mode != string(domain.TerminateModeProcess) || termOut.Action.State != domain.ActionStateRequested {
 		t.Fatalf("expected process/requested termination, got %s", string(raw))
 	}
 
@@ -649,7 +649,7 @@ func TestWave1Lot1A_TerminateAuthZAndAgoraSeul(t *testing.T) {
 	}, h.opHeaders)
 	assertHTTPCode(t, resp, raw, http.StatusAccepted, "")
 	_ = json.Unmarshal(raw, &termOut)
-	if termOut.Mode != domain.TerminateModeAgoraOnly || termOut.Action.State != domain.ActionStateDone {
+	if termOut.Mode != string(domain.TerminateModeAgoraOnly) || termOut.Action.State != domain.ActionStateDone {
 		t.Fatalf("expected agora_seul/done termination, got %s", string(raw))
 	}
 	var endedAt *time.Time

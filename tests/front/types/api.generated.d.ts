@@ -956,7 +956,7 @@ export interface CheckSheetPayload {
 export interface ClaimDeliveryResponseJSON {
   ok: boolean;
   session_id: number;
-  deliverer: string;
+  deliverer: DomainDeliverer;
   claimed_at: string;
 }
 
@@ -999,7 +999,7 @@ export interface ConnectorAckEntryJSON {
   session_id: number;
   taken: boolean;
   cursor?: string;
-  code?: string;
+  code?: DomainConnectorAckCode;
   cause?: string;
 }
 
@@ -1143,7 +1143,7 @@ export interface DecidePermissionResponseJSON {
   id: number;
   request_id: string;
   state: DomainPermissionRequestState;
-  decision: string | null;
+  decision: DomainPermissionDecision | null;
   reason: string | null;
   decided_at: string | null;
 }
@@ -1617,7 +1617,7 @@ export interface DeleteWakeupPayload {
 
 /** Go: odea/server/internal/adapters/httpapi.deliverTaskResponseJSON */
 export interface DeliverTaskResponseJSON {
-  status: string;
+  status: DomainTaskDeliveryStatus;
   thread_id: number;
   message_id: number;
   message: MessageJSON;
@@ -1984,8 +1984,14 @@ export type DomainDeckFeedbackState = 'filed' | 'modified' | 'open';
 /** Go: odea/server/internal/domain.DeckNature */
 export type DomainDeckNature = 'decide' | 'read';
 
+/** Go: odea/server/internal/domain.Deliverer */
+export type DomainDeliverer = 'connector';
+
 /** Go: odea/server/internal/domain.DocumentAudience */
 export type DomainDocumentAudience = 'agents' | 'human';
+
+/** Go: odea/server/internal/domain.EnrollmentState */
+export type DomainEnrollmentState = 'approved' | 'delivered' | 'expired' | 'pending' | 'rejected';
 
 /** Go: odea/server/internal/domain.ForYouItemState */
 export type DomainForYouItemState = 'filed' | 'modified' | 'new' | 'open';
@@ -2052,6 +2058,9 @@ export interface DomainMeasuredPresence {
 /** Go: odea/server/internal/domain.MessageDisplay */
 export type DomainMessageDisplay = 'inline' | 'large';
 
+/** Go: odea/server/internal/domain.ModelRole */
+export type DomainModelRole = 'agent' | 'coordinator' | 'expert' | 'helper' | 'no one else';
+
 /** Go: odea/server/internal/domain.NewcomerGuide */
 export interface DomainNewcomerGuide {
   steps: DomainGuideStep[] | null;
@@ -2072,6 +2081,9 @@ export interface DomainOutputSchema {
   additionalProperties?: boolean;
   enum?: Untyped[];
 }
+
+/** Go: odea/server/internal/domain.PermissionDecision */
+export type DomainPermissionDecision = 'allow' | 'deny';
 
 /** Go: odea/server/internal/domain.PermissionRequestState */
 export type DomainPermissionRequestState = 'allowed' | 'answered_elsewhere' | 'denied' | 'expired' | 'open' | 'withdrawn';
@@ -2192,6 +2204,12 @@ export interface DomainShowableSheet {
 export interface DomainTaskContract {
   output_schema: DomainOutputSchema;
 }
+
+/** Go: odea/server/internal/domain.TaskDeliveryStatus */
+export type DomainTaskDeliveryStatus = 'blocked' | 'delivered';
+
+/** Go: odea/server/internal/domain.TerminateMode */
+export type DomainTerminateMode = 'agora_seul' | 'none' | 'process';
 
 /** Go: odea/server/internal/domain.ThreadClosedReason */
 export type DomainThreadClosedReason = 'operator' | 'voluntary';
@@ -3309,7 +3327,7 @@ export interface InstallationJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.installationVerifyResponseJSON */
 export interface InstallationVerifyResponseJSON {
-  state: string;
+  state: DomainEnrollmentState;
   linked?: string;
   merged_into?: string;
 }
@@ -4271,7 +4289,7 @@ export interface ModelSelectionFallbackJSON {
   provider: string;
   rank: number;
   slug: string;
-  role: string;
+  role: DomainModelRole;
   filling: number | null;
 }
 
@@ -4279,7 +4297,7 @@ export interface ModelSelectionFallbackJSON {
 export interface ModelSelectionLevelEntryJSON {
   rank: number;
   slug: string;
-  role: string;
+  role: DomainModelRole;
   saturated: boolean;
   explanation: string;
   candidates: ModelSelectionCandidateJSON[] | null;
@@ -4671,7 +4689,7 @@ export interface PendingParticipantJSON {
 export interface PermissionAnswerResponseJSON {
   request_id: string;
   state: DomainPermissionRequestState;
-  decision: string | null;
+  decision: DomainPermissionDecision | null;
   reason: string | null;
   input_sha256: string | null;
   decided_at: string | null;
@@ -5795,7 +5813,7 @@ export interface TerminateSessionResponseJSON {
   action: ActionJSON;
   action_id: number;
   session_id: number;
-  mode: string;
+  mode: DomainTerminateMode;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.textRefDocument */
