@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // threadDecisionResponse is one decision on the wire. Fields follow the
@@ -15,7 +17,7 @@ type threadDecisionResponse struct {
 	Author      *string                 `json:"author"`
 	CreatedAt   string                  `json:"created_at"`
 	ID          int64                   `json:"id"`
-	Kind        string                  `json:"kind"`
+	Kind        domain.DecisionKind     `json:"kind"`
 	MessageID   *int64                  `json:"message_id"`
 	SaidBy      *decisionSaidByResponse `json:"said_by"`
 	SaidByHuman bool                    `json:"said_by_human"`
@@ -84,7 +86,7 @@ func threadDecisionToJSON(r threadDecisionRow) threadDecisionResponse {
 		Author:      decisionAuthorHandle(r),
 		CreatedAt:   r.CreatedAt.UTC().Format(time.RFC3339Nano),
 		ID:          r.ID,
-		Kind:        r.Kind,
+		Kind:        domain.DecisionKind(r.Kind),
 		MessageID:   r.MessageID,
 		SaidBy:      decisionSaidBy(r),
 		SaidByHuman: r.SaidByHuman,

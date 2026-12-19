@@ -26,9 +26,9 @@ type threadPinSetJSON struct {
 }
 
 type threadPinMarkJSON struct {
-	Kind  string `json:"kind"`
-	Note  any    `json:"note"`
-	Since string `json:"since"`
+	Kind  string  `json:"kind"`
+	Note  *string `json:"note"`
+	Since string  `json:"since"`
 }
 
 type threadUnpinnedJSON struct {

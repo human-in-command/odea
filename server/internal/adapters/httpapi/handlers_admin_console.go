@@ -78,12 +78,12 @@ type adminConsoleOrganizationJSON struct {
 }
 
 type adminConsoleMachineJSON struct {
-	Name       string `json:"name"`
-	OwnerLogin string `json:"owner_login"`
-	OwnerName  string `json:"owner_name"`
-	Online     bool   `json:"online"`
-	Retired    bool   `json:"retired"`
-	LastSeenAt any    `json:"last_seen_at"`
+	Name       string  `json:"name"`
+	OwnerLogin string  `json:"owner_login"`
+	OwnerName  string  `json:"owner_name"`
+	Online     bool    `json:"online"`
+	Retired    bool    `json:"retired"`
+	LastSeenAt *string `json:"last_seen_at"`
 }
 
 func (rt *Router) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Request) {
@@ -140,7 +140,7 @@ func (rt *Router) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Requ
 			OwnerName:  m.OwnerName,
 			Online:     m.Online,
 			Retired:    m.Retired,
-			LastSeenAt: formatTimePtr(m.LastSeenAt),
+			LastSeenAt: nullableTimeStr(m.LastSeenAt),
 		})
 	}
 
