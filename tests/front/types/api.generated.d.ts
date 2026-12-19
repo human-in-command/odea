@@ -3576,6 +3576,17 @@ export interface MachineBrowseResponse {
   truncated: Untyped;
 }
 
+/** Go: odea/server/internal/adapters/httpapi.machineChoiceItem */
+export interface MachineChoiceItem {
+  decided_at: string;
+  decided_by: string;
+  id: number;
+  key: string;
+  kind: string;
+  machine: string;
+  state: string;
+}
+
 /** Go: odea/server/internal/adapters/httpapi.machineChoiceJSON */
 export interface MachineChoiceJSON {
   machine: string;
@@ -3583,6 +3594,13 @@ export interface MachineChoiceJSON {
   key: string;
   state: string;
   decided_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi.machineChoicesResponse */
+export interface MachineChoicesResponse {
+  choices: Record<string, Record<string, Record<string, string> | null> | null> | null;
+  count: number;
+  items: MachineChoiceItem[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.machineConnectorJSON */
@@ -3628,6 +3646,13 @@ export interface MachineJSON {
   name: string;
   kind: string;
   online: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi.machineLaunchesElsewhereResponse */
+export interface MachineLaunchesElsewhereResponse {
+  id: number;
+  launches_elsewhere: boolean;
+  machine: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.machineMergedJSON */
@@ -6064,6 +6089,13 @@ export interface ToolAccountViewJSON {
   installations: InstallationJSON[] | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi.toolAccountWeightResponse */
+export interface ToolAccountWeightResponse {
+  account_id: number;
+  provider: string;
+  weight: DomainLaunchWeight;
+}
+
 /** Go: odea/server/internal/adapters/httpapi.toolConnectionSavedJSON */
 export interface ToolConnectionSavedJSON {
   tool: string;
@@ -7006,15 +7038,6 @@ export interface UiQuotaWindowItem {
   machine: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiQuotasDegradedResponse */
-export interface UiQuotasDegradedResponse {
-  now: string;
-  accounts: UiQuotaAccountItem[] | null;
-  tool_accounts: UiQuotaAccountItem[] | null;
-  items: UiQuotaAccountItem[] | null;
-  scopes: Untyped[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.uiQuotasForecastItem */
 export interface UiQuotasForecastItem {
   tool_account_id: number;
@@ -7735,7 +7758,7 @@ export interface Routes {
   'GET /api/v3/ui/launch': LaunchOffersResponseJSON;
   'GET /api/v3/ui/logins': UiLoginsResponse;
   'GET /api/v3/ui/machines': ListUIMachinesResponseJSON;
-  'GET /api/v3/ui/machines/choices': Record<string, Untyped> | null;
+  'GET /api/v3/ui/machines/choices': MachineChoicesResponse;
   'GET /api/v3/ui/me': UiMeResponse;
   'GET /api/v3/ui/me/display': Record<string, Untyped> | null;
   'GET /api/v3/ui/messages/{message_id}/thread': UiMessageThreadResponse;
@@ -7746,7 +7769,7 @@ export interface Routes {
   'GET /api/v3/ui/people': UiPeopleResponse;
   'GET /api/v3/ui/projects': ProjectListPayload;
   'GET /api/v3/ui/projects/{repo_id}': ProjectViewJSON;
-  'GET /api/v3/ui/quotas': UiQuotasDegradedResponse | UiQuotasResponse;
+  'GET /api/v3/ui/quotas': UiQuotasResponse;
   'GET /api/v3/ui/quotas/forecast': UiQuotasForecastResponse;
   'GET /api/v3/ui/quotas/history': UiQuotaHistoryResponse;
   'GET /api/v3/ui/recent': UiRecentResponse;
@@ -8068,7 +8091,7 @@ export interface Routes {
   'POST /api/v3/ui/tool-accounts/{account_id}/marks': ToolAccountMarksResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool': UiSetPreferredToolResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/suspended': UiSetSuspendedResponse;
-  'POST /api/v3/ui/tool-accounts/{account_id}/weight': Record<string, Untyped> | null;
+  'POST /api/v3/ui/tool-accounts/{account_id}/weight': ToolAccountWeightResponse;
   'PUT /api/v3/connector/activity': ConnectorActivityResponseJSON;
   'PUT /api/v3/connector/choices': ConnectorChoicesResponseJSON;
   'PUT /api/v3/connector/installations': ConnectorInstallationsResponseJSON;
@@ -8086,7 +8109,7 @@ export interface Routes {
   'PUT /api/v3/threads/{thread_id}/access': ThreadAccessSetResponse;
   'PUT /api/v3/threads/{thread_id}/goal': ThreadGoalResultResponse;
   'PUT /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': ReactionResultJSON;
-  'PUT /api/v3/ui/machines/{id}/launches-elsewhere': Record<string, Untyped> | null;
+  'PUT /api/v3/ui/machines/{id}/launches-elsewhere': MachineLaunchesElsewhereResponse;
   'PUT /api/v3/ui/me/display': Record<string, Untyped> | null;
   'PUT /api/v3/ui/model-selection/levels': ModelSelectionViewJSON;
   'PUT /api/v3/ui/network/color': NetworkColorJSON;
