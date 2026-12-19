@@ -4,14 +4,15 @@ package httpapi
 // line the same event used to be (flat legacy JSON). The corpus scripts replay
 // old rows only; this test builds, for each event the writers emit, the typed
 // row and the legacy row of the same event, normalizes both the way the messages
-// endpoint does, renders both with the web renderer in French and in English,
-// and compares the strings. It needs node and skips without it; it opens no
-// database.
+// endpoint does, is rendered by the web renderer in French and in English, and the
+// strings compared. The server half is this file; the screen half is
+// tests/front/typed-rows.test.mjs, which renders the fixture written here. No
+// database is opened.
 
 import (
 	"bytes"
 	"encoding/json"
-	"os/exec"
+	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -164,55 +165,6 @@ func renderRows() []renderCase {
 	}
 }
 
-// renderedRows is what the web renderer shows for each row, in both languages.
-type renderedRow struct {
-	Text map[string]string `json:"text"`
-	Who  map[string]any    `json:"who"`
-}
-
-func nodeRender(t *testing.T, rows []map[string]any) []renderedRow {
-	t.Helper()
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("node is not installed")
-	}
-	_, file, _, _ := runtime.Caller(0)
-	root := filepath.Join(filepath.Dir(file), "..", "..", "..", "..")
-	script := `
-import { pathToFileURL } from 'node:url';
-import { join } from 'node:path';
-import { readFileSync } from 'node:fs';
-const root = process.argv[1];
-const i18n = await import(pathToFileURL(join(root, 'web/js/i18n-pure.js')).href);
-const events = await import(pathToFileURL(join(root, 'web/js/events-pure.js')).href);
-const rows = JSON.parse(readFileSync(0, 'utf8'));
-const out = rows.map((row) => {
-  const res = { text: {}, who: {} };
-  for (const locale of ['fr', 'en']) {
-    i18n.setAppLanguage(locale);
-    const r = events.eventRendering({ id: 1, kind: 'system', event: row.event || undefined, event_data: row.event_data, content: row.content || '' });
-    res.text[locale] = r ? r.texte : row.content;
-    res.who[locale] = r ? r.qui : null;
-  }
-  return res;
-});
-process.stdout.write(JSON.stringify(out));
-`
-	in, _ := json.Marshal(rows)
-	cmd := exec.Command(node, "--input-type=module", "-e", script, root)
-	cmd.Stdin = bytes.NewReader(in)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("node renderer: %v\n%s", err, stderr.String())
-	}
-	var out []renderedRow
-	if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
-		t.Fatalf("renderer output: %v", err)
-	}
-	return out
-}
-
 // wireRow is the message the web client receives for a stored row.
 func wireRow(t *testing.T, event string, raw []byte, content, causedBy string) map[string]any {
 	t.Helper()
@@ -234,10 +186,25 @@ func wireRow(t *testing.T, event string, raw []byte, content, causedBy string) m
 	return row
 }
 
-func TestTypedRowsRenderLikeTheLegacyRows(t *testing.T) {
-	cases := renderRows()
-	var rows []map[string]any
-	for _, c := range cases {
+// typedRowsFixture is the data the screen test (tests/front/typed-rows.test.mjs)
+// renders: for each case the wire row of the typed line and of the legacy line.
+const typedRowsFixture = "../../../../tests/front/fixtures/typed-rows.json"
+
+type fixtureCase struct {
+	Name     string         `json:"name"`
+	Improved bool           `json:"improved,omitempty"`
+	Raw      bool           `json:"raw,omitempty"`
+	Content  string         `json:"content"`
+	Typed    map[string]any `json:"typed"`
+	Legacy   map[string]any `json:"legacy"`
+}
+
+// The typed and the legacy line of each event go through normalizeSystemEvent to
+// the same event name, and the rows the screen test renders are exactly the ones
+// computed here: rewrite the fixture with UPDATE_TYPED_ROWS=1.
+func TestTypedRowsMatchTheLegacyRowsOnTheServer(t *testing.T) {
+	var fixture []fixtureCase
+	for _, c := range renderRows() {
 		kind, raw, err := domain.EncodeThreadEvent(c.typed)
 		if err != nil {
 			t.Fatalf("%s: encode: %v", c.name, err)
@@ -245,44 +212,36 @@ func TestTypedRowsRenderLikeTheLegacyRows(t *testing.T) {
 		if c.kind != "" {
 			kind = domain.EventKind(c.kind)
 		}
-		rows = append(rows, wireRow(t, string(kind), raw, c.content, c.causedBy))
-		rows = append(rows, wireRow(t, string(kind), []byte(c.legacy), c.content, c.causedBy))
-	}
-	rendered := nodeRender(t, rows)
-	for i, c := range cases {
-		typed, legacy := rendered[2*i], rendered[2*i+1]
-		for _, locale := range []string{"fr", "en"} {
-			if typed.Text[locale] == "" {
-				t.Errorf("%s [%s]: the typed row renders nothing", c.name, locale)
-			}
-			if c.raw && typed.Text[locale] != c.content {
-				t.Errorf("%s [%s]: expected the server text %q, got %q", c.name, locale, c.content, typed.Text[locale])
-			}
-			same := typed.Text[locale] == legacy.Text[locale]
-			switch {
-			case c.improved && same:
-				t.Errorf("%s [%s]: marked improved but renders as before; drop the flag", c.name, locale)
-			case !c.improved && !same:
-				t.Errorf("%s [%s]: the typed row reads differently\n typed : %q\n legacy: %q", c.name, locale, typed.Text[locale], legacy.Text[locale])
-			}
+		typed := wireRow(t, string(kind), raw, c.content, c.causedBy)
+		legacy := wireRow(t, string(kind), []byte(c.legacy), c.content, c.causedBy)
+		if !c.improved && !c.raw && typed["event"] != legacy["event"] {
+			t.Errorf("%s: event %q (typed) != %q (legacy)", c.name, typed["event"], legacy["event"])
 		}
+		fixture = append(fixture, fixtureCase{Name: c.name, Improved: c.improved, Raw: c.raw, Content: c.content, Typed: typed, Legacy: legacy})
+	}
+	got, err := json.MarshalIndent(fixture, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = append(got, '\n')
+	_, file, _, _ := runtime.Caller(0)
+	path := filepath.Join(filepath.Dir(file), typedRowsFixture)
+	if os.Getenv("UPDATE_TYPED_ROWS") != "" {
+		if err := os.WriteFile(path, got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(want, got) {
+		t.Fatal("tests/front/fixtures/typed-rows.json is stale: run UPDATE_TYPED_ROWS=1 go test -run TestTypedRowsMatch ./internal/adapters/httpapi")
 	}
 }
 
-func TestReopenedWithoutReasonRendersLikeBefore(t *testing.T) {
+func TestReopenedWithoutReasonWritesLikeBefore(t *testing.T) {
 	event, raw, err := domain.ReopenedLine(domain.HumanEventActor("louis@agora"), "")
 	if err != nil || event != "reopened" || raw != nil {
 		t.Fatalf("ReopenedLine without reason = %q %s %v", event, raw, err)
-	}
-	rows := []map[string]any{
-		wireRow(t, event, raw, "Thread reopened by operator.", "louis@agora"),
-		wireRow(t, "reopened", nil, "Thread reopened by operator.", "louis@agora"),
-	}
-	out := nodeRender(t, rows)
-	for _, l := range []string{"fr", "en"} {
-		if out[0].Text[l] != out[1].Text[l] {
-			t.Errorf("[%s] %q != %q", l, out[0].Text[l], out[1].Text[l])
-		}
 	}
 }
 
