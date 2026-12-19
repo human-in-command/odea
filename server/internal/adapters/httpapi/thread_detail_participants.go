@@ -37,11 +37,11 @@ type detailSessionFields struct {
 	level          *string
 	requestedLevel *string
 	warningCode    *string
-	state          any
+	state          *string
 	answer         *sessionAnswerView
-	activity       any
+	activity       *sessionActivityView
 	inTurn         *bool
-	presence       any
+	presence       threadDetailPresence
 	presenceNote   *string
 	presenceAt     *string
 }
@@ -293,7 +293,9 @@ func (b *detailParticipantsBuilder) sessionFields(p domain.ThreadParticipant, id
 	f.requestedLevel = nullableStrPtr(b.requestedLevels[*p.SessionID])
 	var inTurn *bool
 	if si.presence != nil {
-		f.presence = nullableString(si.presence.Presence)
+		if si.presence.Presence != "" {
+			f.presence = presenceString(si.presence.Presence)
+		}
 		f.presenceNote = nullableStrPtr(si.presence.PresenceNote)
 		f.presenceAt = nullableTimeStr(si.presence.PresenceAt)
 		inTurn = si.presence.InTurn
@@ -303,7 +305,7 @@ func (b *detailParticipantsBuilder) sessionFields(p domain.ThreadParticipant, id
 		LastSeenAt: &si.lastSeenAt, Presence: si.presence,
 		HasDisconnection: si.hasDisconnection, DeliveryBlocked: si.deliveryBlocked,
 	}, b.deliveryStates[*p.SessionID]))
-	f.state = answer.State
+	f.state = ptrOf(answer.State)
 	f.answer = sessionAnswerJSON(answer)
 	activity, actInTurn := buildSessionActivityView(b.now, si.endedAt, si.presence, si.caps)
 	f.activity = activity
@@ -353,7 +355,9 @@ func (rt *Router) addHumanPresence(ctx context.Context, viewerUserID, threadID i
 			continue
 		}
 		uid := *parts[i].UserID
-		parts[i].Presence = pres[uid]
+		if p := pres[uid]; p != nil {
+			parts[i].Presence = p
+		}
 		var lmPtr *time.Time
 		if at, hasMsg := lastMsgs[uid]; hasMsg {
 			lmPtr = &at

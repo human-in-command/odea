@@ -58,13 +58,23 @@ type threadDetailResponse struct {
 	Wakeups            []threadWakeupResponse            `json:"wakeups"`
 }
 
+// threadDetailPresence is the presence of a thread participant: either a
+// presenceString for a session or *uiUserPresence for a human.
+type threadDetailPresence interface {
+	isThreadDetailPresence()
+}
+
+type presenceString string
+
+func (presenceString) isThreadDetailPresence() {}
+
 // threadDetailParticipantResponse is one participant of a thread. The fields
 // display_name to ref only appear for a foreign agent (display_name also for
 // an agent with a display name), account_label, provider and tool_account_id
 // for an own session, and user_id and the last message fields for a human.
 type threadDetailParticipantResponse struct {
 	AccountLabel      string                          `json:"account_label,omitempty"`
-	Activity          any                             `json:"activity"`
+	Activity          *sessionActivityView            `json:"activity"`
 	AddedBy           *string                         `json:"added_by"`
 	AgentType         string                          `json:"agent_type"`
 	Answer            *sessionAnswerView              `json:"answer"`
@@ -79,16 +89,16 @@ type threadDetailParticipantResponse struct {
 	InTurn            *bool                           `json:"in_turn"`
 	IsMine            bool                            `json:"is_mine"`
 	JoinedAt          string                          `json:"joined_at"`
-	LastMessageAt     any                             `json:"last_message_at,omitempty"`
-	LastMessageSinceS any                             `json:"last_message_since_s,omitempty"`
+	LastMessageAt     *string                         `json:"last_message_at,omitempty"`
+	LastMessageSinceS *int64                          `json:"last_message_since_s,omitempty"`
 	Launch            *string                         `json:"launch"`
-	Level             any                             `json:"level"`
+	Level             *string                         `json:"level"`
 	Machine           *string                         `json:"machine"`
 	Metrics           sessionMetricsView              `json:"metrics"`
 	Model             *string                         `json:"model"`
 	Name              string                          `json:"name"`
 	OwnerDisplayName  string                          `json:"owner_display_name,omitempty"`
-	Presence          any                             `json:"presence"`
+	Presence          threadDetailPresence            `json:"presence"`
 	PresenceAt        *string                         `json:"presence_at"`
 	PresenceNote      *string                         `json:"presence_note"`
 	Provider          string                          `json:"provider,omitempty"`
@@ -102,7 +112,7 @@ type threadDetailParticipantResponse struct {
 	SessionEndedAt    *string                         `json:"session_ended_at"`
 	SessionID         *int64                          `json:"session_id"`
 	SessionRole       *string                         `json:"session_role"`
-	State             any                             `json:"state"`
+	State             *string                         `json:"state"`
 	TakeoverOf        *string                         `json:"takeover_of"`
 	ToolAccountID     *int64                          `json:"tool_account_id,omitempty"`
 	UserID            *int64                          `json:"user_id,omitempty"`
@@ -118,7 +128,7 @@ type threadWakeupResponse struct {
 	EndReason          *string `json:"end_reason"`
 	EndsAt             string  `json:"ends_at"`
 	FinishedAt         *string `json:"finished_at"`
-	FinishedLabel      any     `json:"finished_label"`
+	FinishedLabel      *string `json:"finished_label"`
 	FireCount          int     `json:"fire_count"`
 	FirstAtTime        string  `json:"first_at_time"`
 	IntervalSeconds    *int    `json:"interval_seconds"`
@@ -128,7 +138,7 @@ type threadWakeupResponse struct {
 	MaxFires           int     `json:"max_fires"`
 	MaxTimes           int     `json:"max_times"`
 	NextAt             *string `json:"next_at"`
-	NextLabel          any     `json:"next_label"`
+	NextLabel          *string `json:"next_label"`
 	Number             int64   `json:"number"`
 	SetBy              *string `json:"set_by"`
 	SetBySession       *string `json:"set_by_session"`

@@ -86,10 +86,12 @@ func buildMachineOpenSessionItem(
 		HasAccount:       hasAccount,
 		Deliverer:        sr.Deliverer,
 	})
-	var capsAny any = caps
+	var capsMap map[string]json.RawMessage
 	if declObj != nil {
 		// Its connector did speak: what is left unsaid is not its absence.
-		capsAny = rewriteCapabilityReasonNotDeclared(caps)
+		capsMap = rewriteCapabilityReasonNotDeclared(caps)
+	} else {
+		capsMap = capsToRawMap(caps)
 	}
 	return machineSessionItemJSON{
 		SessionID:         sr.SessionID,
@@ -102,7 +104,7 @@ func buildMachineOpenSessionItem(
 		VocabularyVersion: 2,
 		Declaration:       declObj,
 		Source:            sourceVal,
-		Capabilities:      capsAny,
+		Capabilities:      capsMap,
 		Metrics: buildSessionMetricsView(now, SessionMetricsInput{
 			Model:          sr.Model,
 			AgentType:      sr.AgentType,
@@ -117,7 +119,7 @@ func buildMachineOpenSessionItem(
 			LastSeenAt:     &sr.LastSeenAt,
 			DeclaredModels: lookupDeclaredModelsForSession(instRes.instModels, mr.ID, sr.AgentType),
 		}),
-		Role:          nullableString(sr.Role),
+		Role:          nullableStrPtr(sr.Role),
 		Repo:          sr.Repo,
 		Adapter:       sr.Adapter,
 		ColorSlot:     slotIdx,
@@ -127,18 +129,18 @@ func buildMachineOpenSessionItem(
 		State:         liveState,
 		Presence:      presVal,
 		PresenceNote:  presNote,
-		PresenceAt:    nullableTime(presAt),
+		PresenceAt:    nullableTimeStr(presAt),
 		StartedAt:     sr.StartedAt.UTC().Format(time.RFC3339Nano),
 		LastSeenAt:    sr.LastSeenAt.UTC().Format(time.RFC3339Nano),
 		ToolAccountID: sr.ToolAccountID,
-		Provider:      nullableString(sr.AccountProvider),
-		AccountLabel:  nullableString(sr.AccountLabel),
+		Provider:      nullableStrPtr(sr.AccountProvider),
+		AccountLabel:  nullableStrPtr(sr.AccountLabel),
 		Model:         sr.Model,
 		Shell:         sr.Shell,
 	}
 }
 
-func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) any {
+func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) map[string]capabilityEntryJSON {
 	defaultCaps := map[string]capabilityEntryJSON{
 		"odea/host.fs.browse": {
 			State:  "no",

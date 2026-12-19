@@ -144,41 +144,42 @@ func resolveMissingCapabilityKindFromRaw(key, reason string, missingKinds, missi
 	return inferMissingCapabilityKind(reason)
 }
 
-func rewriteCapabilityReasonNotDeclared(caps any) any {
-	b, err := json.Marshal(caps)
-	if err != nil {
-		return caps
+func capsToRawMap(caps map[string]capabilityEntryJSON) map[string]json.RawMessage {
+	if caps == nil {
+		return nil
 	}
-	var m map[string]json.RawMessage
-	if json.Unmarshal(b, &m) != nil || m == nil {
-		return caps
+	out := make(map[string]json.RawMessage, len(caps))
+	for cid, entry := range caps {
+		if b, err := json.Marshal(entry); err == nil {
+			out[cid] = b
+		}
 	}
-	changed := false
-	for cid, rawEntry := range m {
-		var e map[string]json.RawMessage
-		if json.Unmarshal(rawEntry, &e) != nil || e == nil {
-			continue
-		}
-		var code string
-		if json.Unmarshal(e["reason_code"], &code) != nil || code != string(domain.NoticeNoActiveConnector) {
-			continue
-		}
-		e["reason_code"] = json.RawMessage(`"` + string(domain.NoticeNotDeclared) + `"`)
-		nb, err := json.Marshal(e)
+	return out
+}
+
+func rewriteCapabilityReasonNotDeclared(caps map[string]capabilityEntryJSON) map[string]json.RawMessage {
+	if caps == nil {
+		return nil
+	}
+	out := make(map[string]json.RawMessage, len(caps))
+	for cid, entry := range caps {
+		b, err := json.Marshal(entry)
 		if err != nil {
 			continue
 		}
-		m[cid] = nb
-		changed = true
+		if entry.ReasonCode != nil && *entry.ReasonCode == string(domain.NoticeNoActiveConnector) {
+			var e map[string]json.RawMessage
+			if json.Unmarshal(b, &e) == nil && e != nil {
+				e["reason_code"] = json.RawMessage(`"` + string(domain.NoticeNotDeclared) + `"`)
+				if nb, err := json.Marshal(e); err == nil {
+					out[cid] = nb
+					continue
+				}
+			}
+		}
+		out[cid] = b
 	}
-	if !changed {
-		return caps
-	}
-	out, err := json.Marshal(m)
-	if err != nil {
-		return caps
-	}
-	return json.RawMessage(out)
+	return out
 }
 
 type installationModelJSON struct {
@@ -196,7 +197,7 @@ type overviewQuotaJSON struct {
 	Window      string   `json:"window"`
 	Utilization *float64 `json:"utilization"`
 	Unit        string   `json:"unit"`
-	ResetsAt    any      `json:"resets_at"`
+	ResetsAt    *string  `json:"resets_at"`
 	MeasuredAt  string   `json:"measured_at"`
 	Source      string   `json:"source"`
 	Reliability string   `json:"reliability"`
@@ -228,12 +229,12 @@ type overviewToolAccountJSON struct {
 	Type                  string                        `json:"type"`
 	BillingTier           string                        `json:"billing_tier"`
 	DetectedBillingTier   string                        `json:"detected_billing_tier"`
-	BillingTierOverride   any                           `json:"billing_tier_override"`
+	BillingTierOverride   *string                       `json:"billing_tier_override"`
 	EffectiveBillingTier  string                        `json:"effective_billing_tier"`
-	BillingTierOverrideAt any                           `json:"billing_tier_override_at"`
-	PreferredTool         any                           `json:"preferred_tool"`
+	BillingTierOverrideAt *string                       `json:"billing_tier_override_at"`
+	PreferredTool         *string                       `json:"preferred_tool"`
 	CreatedAt             string                        `json:"created_at"`
-	Plan                  any                           `json:"plan"`
+	Plan                  *string                       `json:"plan"`
 	ManualOnly            bool                          `json:"manual_only"`
 	Suspended             bool                          `json:"suspended"`
 	AutoPick              bool                          `json:"auto_pick"`
@@ -242,7 +243,7 @@ type overviewToolAccountJSON struct {
 	Supervised            bool                          `json:"supervised"`
 	StableIdentifier      bool                          `json:"stable_identifier"`
 	LocalTo               *string                       `json:"local_to"`
-	Main                  any                           `json:"main"`
+	Main                  *string                       `json:"main"`
 	QuotaReadable         uiQuotaReadable               `json:"quota_readable"`
 	Machines              []toolAccountMachineEntryJSON `json:"machines"`
 	Attached              []overviewAliasJSON           `json:"attached"`
@@ -265,38 +266,38 @@ type machineWakeupJSON struct {
 }
 
 type machineSessionItemJSON struct {
-	SessionID         int64             `json:"session_id"`
-	Code              string            `json:"code"`
-	Handle            string            `json:"handle"`
-	AgentType         string            `json:"agent_type"`
-	WakeMode          domain.WakeMode   `json:"wake_mode"`
-	Wakeup            machineWakeupJSON `json:"wakeup"`
-	Waiting           any               `json:"waiting"`
-	VocabularyVersion int               `json:"vocabulary_version"`
-	Declaration       any               `json:"declaration"`
-	Source            any               `json:"source"`
-	Capabilities      any               `json:"capabilities"`
-	Metrics           any               `json:"metrics"`
-	Role              any               `json:"role"`
-	Repo              string            `json:"repo"`
-	Adapter           string            `json:"adapter"`
-	ColorSlot         int               `json:"color_slot"`
-	ColorHex          any               `json:"color_hex"`
-	Name              string            `json:"name"`
-	Machine           string            `json:"machine"`
-	State             string            `json:"state"`
-	Presence          *string           `json:"presence"`
-	PresenceNote      *string           `json:"presence_note"`
-	PresenceAt        any               `json:"presence_at"`
-	StartedAt         string            `json:"started_at"`
-	LastSeenAt        string            `json:"last_seen_at"`
-	ToolAccountID     *int64            `json:"tool_account_id"`
-	Provider          any               `json:"provider"`
-	AccountLabel      any               `json:"account_label"`
-	Model             *string           `json:"model"`
-	Shell             *string           `json:"shell"`
-	Spaces            *[]string         `json:"spaces,omitempty"`
-	AllSpaces         *bool             `json:"all_spaces,omitempty"`
+	SessionID         int64                      `json:"session_id"`
+	Code              string                     `json:"code"`
+	Handle            string                     `json:"handle"`
+	AgentType         string                     `json:"agent_type"`
+	WakeMode          domain.WakeMode            `json:"wake_mode"`
+	Wakeup            machineWakeupJSON          `json:"wakeup"`
+	Waiting           *string                    `json:"waiting"`
+	VocabularyVersion int                        `json:"vocabulary_version"`
+	Declaration       *capabilityDeclarationJSON `json:"declaration"`
+	Source            *string                    `json:"source"`
+	Capabilities      map[string]json.RawMessage `json:"capabilities"`
+	Metrics           sessionMetricsView         `json:"metrics"`
+	Role              *string                    `json:"role"`
+	Repo              string                     `json:"repo"`
+	Adapter           string                     `json:"adapter"`
+	ColorSlot         int                        `json:"color_slot"`
+	ColorHex          *string                    `json:"color_hex"`
+	Name              string                     `json:"name"`
+	Machine           string                     `json:"machine"`
+	State             string                     `json:"state"`
+	Presence          *string                    `json:"presence"`
+	PresenceNote      *string                    `json:"presence_note"`
+	PresenceAt        *string                    `json:"presence_at"`
+	StartedAt         string                     `json:"started_at"`
+	LastSeenAt        string                     `json:"last_seen_at"`
+	ToolAccountID     *int64                     `json:"tool_account_id"`
+	Provider          *string                    `json:"provider"`
+	AccountLabel      *string                    `json:"account_label"`
+	Model             *string                    `json:"model"`
+	Shell             *string                    `json:"shell"`
+	Spaces            *[]string                  `json:"spaces,omitempty"`
+	AllSpaces         *bool                      `json:"all_spaces,omitempty"`
 }
 
 func setSessionItemSpaces(item *machineSessionItemJSON, set domain.SpaceSet) {
@@ -358,7 +359,7 @@ type machineConnectorJSON struct {
 	Fingerprint string          `json:"fingerprint"`
 	Contract    json.RawMessage `json:"contract"`
 	DeclaredAt  json.RawMessage `json:"declared_at"`
-	SeenAt      any             `json:"seen_at"`
+	SeenAt      *string         `json:"seen_at"`
 	Alive       bool            `json:"alive"`
 }
 
@@ -370,9 +371,9 @@ type machineInstallationJSON struct {
 	ToolAccountID     *int64                          `json:"tool_account_id"`
 	Capabilities      map[string]capabilityEntryJSON  `json:"capabilities"`
 	Declaration       map[string]json.RawMessage      `json:"declaration"`
-	AgoraModel        any                             `json:"agora_model"`
+	AgoraModel        *string                         `json:"agora_model"`
 	ModelDescriptions map[string]modelDescriptionJSON `json:"model_descriptions"`
-	MeasuredAt        any                             `json:"measured_at"`
+	MeasuredAt        *string                         `json:"measured_at"`
 	TestedMinVersion  *string                         `json:"tested_min_version"`
 	TestedMaxVersion  *string                         `json:"tested_max_version"`
 	CompatStatus      string                          `json:"compat_status"`
@@ -395,23 +396,23 @@ type machineRepositoryJSON struct {
 }
 
 type machineOverviewJSON struct {
-	ID                  int64                     `json:"id"`
-	Machine             string                    `json:"machine"`
-	Mine                bool                      `json:"mine"`
-	Kind                string                    `json:"kind"`
-	System              any                       `json:"system"`
-	Connector           *machineConnectorJSON     `json:"connector"`
-	AccessCut           bool                      `json:"access_cut"`
-	Capabilities        any                       `json:"capabilities"`
-	Roots               []string                  `json:"roots"`
-	Inventory           *machineInventoryJSON     `json:"inventory"`
-	Installations       []machineInstallationJSON `json:"installations"`
-	Sessions            []machineSessionItemJSON  `json:"sessions"`
-	Repositories        []machineRepositoryJSON   `json:"repositories"`
-	MissingRepositories int                       `json:"missing_repositories"`
-	RepositoriesToCheck int                       `json:"repositories_to_check"`
-	ToConfirm           int                       `json:"to_confirm"`
-	ToolAccounts        []int64                   `json:"tool_accounts"`
-	Owner               *string                   `json:"owner,omitempty"`
-	LaunchesElsewhere   *bool                     `json:"launches_elsewhere,omitempty"`
+	ID                  int64                          `json:"id"`
+	Machine             string                         `json:"machine"`
+	Mine                bool                           `json:"mine"`
+	Kind                string                         `json:"kind"`
+	System              json.RawMessage                `json:"system"`
+	Connector           *machineConnectorJSON          `json:"connector"`
+	AccessCut           bool                           `json:"access_cut"`
+	Capabilities        map[string]capabilityEntryJSON `json:"capabilities"`
+	Roots               []string                       `json:"roots"`
+	Inventory           *machineInventoryJSON          `json:"inventory"`
+	Installations       []machineInstallationJSON      `json:"installations"`
+	Sessions            []machineSessionItemJSON       `json:"sessions"`
+	Repositories        []machineRepositoryJSON        `json:"repositories"`
+	MissingRepositories int                            `json:"missing_repositories"`
+	RepositoriesToCheck int                            `json:"repositories_to_check"`
+	ToConfirm           int                            `json:"to_confirm"`
+	ToolAccounts        []int64                        `json:"tool_accounts"`
+	Owner               *string                        `json:"owner,omitempty"`
+	LaunchesElsewhere   *bool                          `json:"launches_elsewhere,omitempty"`
 }

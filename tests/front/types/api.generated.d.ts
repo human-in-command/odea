@@ -350,14 +350,14 @@ export interface AlertJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.announcementOpenJSON */
 export interface AnnouncementOpenJSON {
-  state: string;
+  state: DomainAnnouncementState;
   team_id: number | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.announcementReleasedJSON */
 export interface AnnouncementReleasedJSON {
-  state: string;
-  released_at: Untyped;
+  state: DomainAnnouncementState;
+  released_at: string | null;
   team: AnnouncementTeamJSON;
   mine: boolean;
 }
@@ -384,7 +384,7 @@ export interface AnnouncementTakenBySession {
 
 /** Go: odea/server/internal/adapters/httpapi.announcementTakenJSON */
 export interface AnnouncementTakenJSON {
-  state: string;
+  state: DomainAnnouncementState;
   taken_by: string;
   taken_at: string;
   team: AnnouncementTeamJSON;
@@ -1827,6 +1827,9 @@ export interface DomainAccountQuotaDelta {
   weighted_total?: number;
 }
 
+/** Go: odea/server/internal/domain.AnnouncementState */
+export type DomainAnnouncementState = 'active' | 'done' | 'stopped' | 'withdrawn';
+
 /** Go: odea/server/internal/domain.AttachedDocSummary */
 export interface DomainAttachedDocSummary {
   id: number;
@@ -2376,6 +2379,9 @@ export interface DomainWelcomeRequestItem {
   received_mode: DomainWakeMode | null;
 }
 
+/** Go: odea/server/internal/domain.WelcomeRequestState */
+export type DomainWelcomeRequestState = 'done' | 'in_progress' | 'pending' | 'received';
+
 /** Go: odea/server/internal/domain.WelcomeRequestThread */
 export interface DomainWelcomeRequestThread {
   id: number;
@@ -2605,7 +2611,7 @@ export interface EraseMessageJSON {
 /** Go: odea/server/internal/adapters/httpapi.externalMarkJSON */
 export interface ExternalMarkJSON {
   name: string;
-  team: Untyped;
+  team: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.externalServiceJSON */
@@ -3078,9 +3084,9 @@ export interface GlobalRemarkResponse {
 export interface GuestAccessResponse {
   by: string;
   expires_on: Untyped;
-  in: Untyped;
+  in: string | null;
   step: string;
-  up_to: Untyped;
+  up_to: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.guestDocumentResponse */
@@ -3091,16 +3097,27 @@ export interface GuestDocumentResponse {
   title: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi.guestMessageAttachmentJSON */
+export interface GuestMessageAttachmentJSON {
+  name?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi.guestMessageDocumentJSON */
+export interface GuestMessageDocumentJSON {
+  id?: number;
+  title?: string;
+}
+
 /** Go: odea/server/internal/adapters/httpapi.guestMessageResponse */
 export interface GuestMessageResponse {
   access: GuestAccessResponse | null;
   answer_to: number | null;
   at: string;
-  attachment: Untyped;
+  attachment: GuestMessageAttachmentJSON | null;
   author: string;
   author_handle: string;
   content: string;
-  document: Untyped;
+  document: GuestMessageDocumentJSON | null;
   id: number;
   kind: string;
   type: string;
@@ -3513,7 +3530,7 @@ export interface LaunchUnavailableOfferJSON {
 export interface LeaveThreadPayload {
   thread_id: number;
   removed: string;
-  reason: Untyped;
+  reason: string | null;
   system_message_id: number;
 }
 
@@ -3682,9 +3699,9 @@ export interface ListSessionsResponseJSON {
 /** Go: odea/server/internal/adapters/httpapi.listThreadsPayload */
 export interface ListThreadsPayload {
   items: ThreadListItemResponse[] | null;
-  total: Untyped;
+  total: number | null;
   has_more: boolean;
-  next_cursor: Untyped;
+  next_cursor: string | null;
   thresholds: ThreadThresholdsJSON;
 }
 
@@ -3768,7 +3785,7 @@ export interface MachineConnectorJSON {
   fingerprint: string;
   contract: Untyped;
   declared_at: Untyped;
-  seen_at: Untyped;
+  seen_at: string | null;
   alive: boolean;
 }
 
@@ -3781,9 +3798,9 @@ export interface MachineInstallationJSON {
   tool_account_id: number | null;
   capabilities: Record<string, CapabilityEntryJSON> | null;
   declaration: Record<string, Untyped> | null;
-  agora_model: Untyped;
+  agora_model: string | null;
   model_descriptions: Record<string, ModelDescriptionJSON> | null;
-  measured_at: Untyped;
+  measured_at: string | null;
   tested_min_version: string | null;
   tested_max_version: string | null;
   compat_status: string;
@@ -3831,7 +3848,7 @@ export interface MachineOverviewJSON {
   system: Untyped;
   connector: MachineConnectorJSON | null;
   access_cut: boolean;
-  capabilities: Untyped;
+  capabilities: Record<string, CapabilityEntryJSON> | null;
   roots: string[] | null;
   inventory: MachineInventoryJSON | null;
   installations: MachineInstallationJSON[] | null;
@@ -3908,28 +3925,28 @@ export interface MachineSessionItemJSON {
   agent_type: string;
   wake_mode: DomainWakeMode;
   wakeup: MachineWakeupJSON;
-  waiting: Untyped;
+  waiting: string | null;
   vocabulary_version: number;
-  declaration: Untyped;
-  source: Untyped;
-  capabilities: Untyped;
-  metrics: Untyped;
-  role: Untyped;
+  declaration: CapabilityDeclarationJSON | null;
+  source: string | null;
+  capabilities: Record<string, Untyped> | null;
+  metrics: SessionMetricsView;
+  role: string | null;
   repo: string;
   adapter: string;
   color_slot: number;
-  color_hex: Untyped;
+  color_hex: string | null;
   name: string;
   machine: string;
   state: string;
   presence: string | null;
   presence_note: string | null;
-  presence_at: Untyped;
+  presence_at: string | null;
   started_at: string;
   last_seen_at: string;
   tool_account_id: number | null;
-  provider: Untyped;
-  account_label: Untyped;
+  provider: string | null;
+  account_label: string | null;
   model: string | null;
   shell: string | null;
   spaces?: string[];
@@ -4001,6 +4018,22 @@ export interface MessageAttachmentResponse {
   name: string;
   size: number;
   type: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi.messageAuthor */
+export type MessageAuthor = AgentIdentityResponse | MessageAuthorFallbackJSON;
+
+/** Go: odea/server/internal/adapters/httpapi.messageAuthorFallbackJSON */
+export interface MessageAuthorFallbackJSON {
+  handle: string;
+  name: string;
+  machine: string;
+  agent_type: string;
+  repo: string;
+  session_id: number | null;
+  session_code: string | null;
+  session_role: string | null;
+  display_name?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.messageDeliveryResponse */
@@ -4096,26 +4129,26 @@ export interface MessageJSON {
   id: number;
   thread_id: number;
   kind: string;
-  author: Untyped;
+  author: MessageAuthor;
   author_agent: number | null;
   author_session: number | null;
   content: string;
-  summary: Untyped;
+  summary: string | null;
   reply_to: number | null;
   reply_to_defaulted: boolean;
   options: Untyped;
   recommended: number | null;
-  event: Untyped;
+  event: string | null;
   carrier: boolean;
   files: MessageFileJSON[] | null;
   created_at: string;
   deleted: boolean;
-  deleted_at: Untyped;
-  deleted_by: Untyped;
-  deleted_reason: Untyped;
+  deleted_at: string | null;
+  deleted_by: string | null;
+  deleted_reason: string | null;
   hidden: boolean;
-  hidden_at: Untyped;
-  hidden_by: Untyped;
+  hidden_at: string | null;
+  hidden_by: string | null;
   reactions: ReactionGroupJSON[] | null;
   external?: ExternalMarkJSON;
   event_data?: Untyped;
@@ -4161,7 +4194,7 @@ export interface MessagesPageResponse {
   reactions: Record<string, ReactionGroupJSON[] | null> | null;
   reads_from: number;
   received_upto: number | null;
-  refs?: Untyped;
+  refs?: TextRefsResponse;
   secrets?: Record<string, MessageSecretResponse>;
   total: number;
 }
@@ -4248,26 +4281,26 @@ export interface MyRequestItemJSON {
   id: number;
   thread_id: number;
   kind: string;
-  author: Untyped;
+  author: MessageAuthor;
   author_agent: number | null;
   author_session: number | null;
   content: string;
-  summary: Untyped;
+  summary: string | null;
   reply_to: number | null;
   reply_to_defaulted: boolean;
   options: Untyped;
   recommended: number | null;
-  event: Untyped;
+  event: string | null;
   carrier: boolean;
   files: MessageFileJSON[] | null;
   created_at: string;
   deleted: boolean;
-  deleted_at: Untyped;
-  deleted_by: Untyped;
-  deleted_reason: Untyped;
+  deleted_at: string | null;
+  deleted_by: string | null;
+  deleted_reason: string | null;
   hidden: boolean;
-  hidden_at: Untyped;
-  hidden_by: Untyped;
+  hidden_at: string | null;
+  hidden_by: string | null;
   reactions: ReactionGroupJSON[] | null;
   external?: ExternalMarkJSON;
   event_data?: Untyped;
@@ -4383,7 +4416,7 @@ export interface OverviewQuotaJSON {
   window: string;
   utilization: number | null;
   unit: string;
-  resets_at: Untyped;
+  resets_at: string | null;
   measured_at: string;
   source: string;
   reliability: string;
@@ -4400,12 +4433,12 @@ export interface OverviewToolAccountJSON {
   type: string;
   billing_tier: string;
   detected_billing_tier: string;
-  billing_tier_override: Untyped;
+  billing_tier_override: string | null;
   effective_billing_tier: string;
-  billing_tier_override_at: Untyped;
-  preferred_tool: Untyped;
+  billing_tier_override_at: string | null;
+  preferred_tool: string | null;
   created_at: string;
-  plan: Untyped;
+  plan: string | null;
   manual_only: boolean;
   suspended: boolean;
   auto_pick: boolean;
@@ -4414,7 +4447,7 @@ export interface OverviewToolAccountJSON {
   supervised: boolean;
   stable_identifier: boolean;
   local_to: string | null;
-  main: Untyped;
+  main: string | null;
   quota_readable: UiQuotaReadable;
   machines: ToolAccountMachineEntryJSON[] | null;
   attached: OverviewAliasJSON[] | null;
@@ -4451,12 +4484,12 @@ export interface ParticipantJSON {
   id: number;
   agent_id: number;
   session_id: number | null;
-  handle: Untyped;
-  ref: Untyped;
-  session_code: Untyped;
-  session_role: Untyped;
+  handle: string | null;
+  ref: string | null;
+  session_code: string | null;
+  session_role: string | null;
   name: string;
-  machine: Untyped;
+  machine: string | null;
   agent_type: string;
   role: string;
   joined_at: string;
@@ -5065,7 +5098,7 @@ export interface RecipientStatusJSON {
   line: string;
   sessions_open: number;
   sessions_listening: number;
-  last_seen_at: Untyped;
+  last_seen_at: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.reconnectCancelJSON */
@@ -5266,14 +5299,14 @@ export interface RequestStatusJSON {
   message_id: number;
   agent_id: number;
   session_id: number | null;
-  session_code: Untyped;
+  session_code: string | null;
   recipient: string;
   line: string;
-  state: string;
-  started_at: Untyped;
+  state: DomainWelcomeRequestState;
+  started_at: string | null;
   eta_minutes: number | null;
-  done_at: Untyped;
-  result: Untyped;
+  done_at: string | null;
+  result: string | null;
   ref?: string;
   public_name_source?: string;
   owner_display_name?: string;
@@ -5821,7 +5854,7 @@ export interface ThreadDetailMandateResponse {
 /** Go: odea/server/internal/adapters/httpapi.threadDetailParticipantResponse */
 export interface ThreadDetailParticipantResponse {
   account_label?: string;
-  activity: Untyped;
+  activity: SessionActivityView | null;
   added_by: string | null;
   agent_type: string;
   answer: SessionAnswerView | null;
@@ -5836,16 +5869,16 @@ export interface ThreadDetailParticipantResponse {
   in_turn: boolean | null;
   is_mine: boolean;
   joined_at: string;
-  last_message_at?: Untyped;
-  last_message_since_s?: Untyped;
+  last_message_at?: string;
+  last_message_since_s?: number;
   launch: string | null;
-  level: Untyped;
+  level: string | null;
   machine: string | null;
   metrics: SessionMetricsView;
   model: string | null;
   name: string;
   owner_display_name?: string;
-  presence: Untyped;
+  presence: ThreadDetailPresence;
   presence_at: string | null;
   presence_note: string | null;
   provider?: string;
@@ -5859,12 +5892,15 @@ export interface ThreadDetailParticipantResponse {
   session_ended_at: string | null;
   session_id: number | null;
   session_role: string | null;
-  state: Untyped;
+  state: string | null;
   takeover_of: string | null;
   tool_account_id?: number;
   user_id?: number;
   warning_code: string | null;
 }
+
+/** Go: odea/server/internal/adapters/httpapi.threadDetailPresence */
+export type ThreadDetailPresence = UiUserPresence | string;
 
 /** Go: odea/server/internal/adapters/httpapi.threadDetailResponse */
 export interface ThreadDetailResponse {
@@ -5961,11 +5997,11 @@ export interface ThreadJSON {
   id: number;
   type: string;
   subject: string;
-  goal: Untyped;
+  goal: string | null;
   goal_stale: boolean;
-  goal_date: Untyped;
-  goal_reviewed_at: Untyped;
-  goal_reviewed_by: Untyped;
+  goal_date: string | null;
+  goal_reviewed_at: string | null;
+  goal_reviewed_by: string | null;
   goal_messages_since: number;
   state: string;
   scope: string;
@@ -5975,12 +6011,12 @@ export interface ThreadJSON {
   created_at: string;
   last_message_id: number | null;
   last_activity_at: string;
-  closed_at: Untyped;
-  closed_by: Untyped;
-  closed_reason: Untyped;
-  conclusion: Untyped;
-  reopened_at: Untyped;
-  archived_at: Untyped;
+  closed_at: string | null;
+  closed_by: string | null;
+  closed_reason: string | null;
+  conclusion: string | null;
+  reopened_at: string | null;
+  archived_at: string | null;
   refers_to: number | null;
   participants: ParticipantJSON[] | null;
   hint?: string;
@@ -6207,7 +6243,7 @@ export interface ThreadWakeupResponse {
   end_reason: string | null;
   ends_at: string;
   finished_at: string | null;
-  finished_label: Untyped;
+  finished_label: string | null;
   fire_count: number;
   first_at_time: string;
   interval_seconds: number | null;
@@ -6217,7 +6253,7 @@ export interface ThreadWakeupResponse {
   max_fires: number;
   max_times: number;
   next_at: string | null;
-  next_label: Untyped;
+  next_label: string | null;
   number: number;
   set_by: string | null;
   set_by_session: string | null;
@@ -7212,7 +7248,7 @@ export interface UiQuotaAccountItem {
   billing_tier_override_at: string | null;
   preferred_tool: string | null;
   key: string;
-  plan: Untyped;
+  plan: string | null;
   manual_only: boolean;
   suspended: boolean;
   auto_pick: boolean;
@@ -7247,7 +7283,7 @@ export interface UiQuotaHistoryPoint {
   scope: string;
   window: string;
   utilization: number | null;
-  resets_at: Untyped;
+  resets_at: string | null;
   measured_at: string;
 }
 
@@ -7884,26 +7920,26 @@ export interface WakeupJSON {
   first_fire_at: string;
   first_at_time: string;
   interval_seconds: number | null;
-  days: Untyped;
+  days: string | null;
   ends_at: string;
-  next_fire_at: Untyped;
-  next_at: Untyped;
-  next_label: Untyped;
+  next_fire_at: string | null;
+  next_at: string | null;
+  next_label: string | null;
   fire_count: number;
   times: number;
   max_times: number;
   max_fires: number;
   cadence: string;
   end_label: string;
-  finished_label: Untyped;
-  last_fired_at: Untyped;
-  last_at_time: Untyped;
-  set_by: Untyped;
+  finished_label: string | null;
+  last_fired_at: string | null;
+  last_at_time: string | null;
+  set_by: string | null;
   set_at: string;
   set_on: string;
   state: string;
-  end_reason: Untyped;
-  finished_at: Untyped;
+  end_reason: string | null;
+  finished_at: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.wakeupPreviewJSON */

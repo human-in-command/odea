@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"odea/server/internal/app"
@@ -13,9 +14,9 @@ import (
 // event data.
 type messageExtra struct {
 	replyToDefaulted bool
-	evidence         []any
-	secretLike       []any
-	options          any
+	evidence         []json.RawMessage
+	secretLike       []json.RawMessage
+	options          json.RawMessage
 	recommended      *int
 	deletedAt        *time.Time
 	deletedBy        *string
@@ -25,7 +26,7 @@ type messageExtra struct {
 	withdrawnAt      *time.Time
 	forAgent         *int64
 	forSession       *int64
-	eventData        any
+	eventData        json.RawMessage
 	eventDataRaw     []byte
 	display          *string
 }
@@ -164,9 +165,18 @@ func (rt *Router) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 	rt.shareHandoffLines(ctx, actor.UserID, items)
 	if names := rt.sessionNames(ctx, threadID, sessionRefs); len(names) > 0 {
 		for i := range items {
-			if data, ok := items[i].EventData.(eventData); ok && items[i].Kind == domain.MessageKindSystem {
-				items[i].EventData = domain.NameSessions(data, names)
+			if items[i].Kind != domain.MessageKindSystem {
+				continue
 			}
+			var data map[string]any
+			if json.Unmarshal(items[i].EventData, &data) != nil {
+				continue
+			}
+			b, err := json.Marshal(domain.NameSessions(data, names))
+			if err != nil {
+				continue
+			}
+			items[i].EventData = canonicalRawJSON(b)
 		}
 	}
 
