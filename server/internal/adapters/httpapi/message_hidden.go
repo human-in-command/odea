@@ -24,7 +24,7 @@ type messageHiddenResponse struct {
 	HiddenAt   *string                `json:"hidden_at"`
 	HiddenBy   *string                `json:"hidden_by"`
 	ID         int64                  `json:"id"`
-	Kind       string                 `json:"kind"`
+	Kind       domain.MessageKind     `json:"kind"`
 	ReplyTo    *int64                 `json:"reply_to"`
 	Summary    *string                `json:"summary"`
 	ThreadID   int64                  `json:"thread_id"`
@@ -118,7 +118,7 @@ func (rt *Router) handleSetMessageHidden(w http.ResponseWriter, r *http.Request,
 		HiddenAt:   optionalTimeString(target.archivedAt),
 		HiddenBy:   target.archivedBy,
 		ID:         messageID,
-		Kind:       target.kind,
+		Kind:       domain.MessageKind(target.kind),
 		ReplyTo:    target.replyTo,
 		Summary:    target.summary,
 		ThreadID:   threadID,

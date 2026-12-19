@@ -29,10 +29,10 @@ type CompactActionResult struct {
 	Type        string
 	State       string
 	SessionID   int64
-	Lane        any
-	Reason      any
-	HumanLine   any
-	Percentage  any
+	Lane        *string
+	Reason      *string
+	HumanLine   *string
+	Percentage  *int
 	RequestedAt time.Time
 	Created     bool
 }
@@ -128,7 +128,7 @@ func (s *UIService) GetReconnect(ctx context.Context, actor domain.Actor, stream
 type compactActionPayload struct {
 	reasonVal  string
 	humanLine  string
-	pct        any
+	pct        *int
 	paramsJSON []byte
 }
 
@@ -139,22 +139,27 @@ func buildCompactActionPayload(sess ports.CompactSessionRow, rawReason string) (
 	} else if nameVal == "" {
 		nameVal = sess.AgentName
 	}
-	var pct any
+	var pct *int
 	humanLine := fmt.Sprintf("Compaction requested for session %s: type /compact in the session.", nameVal)
 	if sess.ContextUsed != nil && sess.ContextMax != nil && *sess.ContextMax > 0 {
 		p := (*sess.ContextUsed * 100) / *sess.ContextMax
-		pct = p
+		pct = &p
 		humanLine = fmt.Sprintf("Session %s is approaching %d%% of its context: type /compact in the session.", nameVal, p)
 	}
 	reasonVal := strings.TrimSpace(rawReason)
 	if reasonVal == "" {
 		reasonVal = "manual compaction requested"
 	}
-	paramsJSON, err := json.Marshal(map[string]any{
-		"lane":       "human",
-		"reason":     reasonVal,
-		"human_line": humanLine,
-		"percentage": pct,
+	paramsJSON, err := json.Marshal(struct {
+		Lane       string `json:"lane"`
+		Reason     string `json:"reason"`
+		HumanLine  string `json:"human_line"`
+		Percentage *int   `json:"percentage"`
+	}{
+		Lane:       "human",
+		Reason:     reasonVal,
+		HumanLine:  humanLine,
+		Percentage: pct,
 	})
 	if err != nil {
 		return compactActionPayload{}, fmt.Errorf("marshal compact action parameters: %w", err)
@@ -191,7 +196,12 @@ func (s *UIService) RequestSessionCompact(ctx context.Context, actor domain.Acto
 		return CompactActionResult{}, err
 	}
 	if existing != nil {
-		var p map[string]any
+		var p struct {
+			Lane       *string `json:"lane"`
+			Reason     *string `json:"reason"`
+			HumanLine  *string `json:"human_line"`
+			Percentage *int    `json:"percentage"`
+		}
 		if len(existing.Parameters) > 0 {
 			_ = json.Unmarshal(existing.Parameters, &p)
 		}
@@ -200,10 +210,10 @@ func (s *UIService) RequestSessionCompact(ctx context.Context, actor domain.Acto
 			Type:        existing.Type,
 			State:       existing.State,
 			SessionID:   sessionID,
-			Lane:        p["lane"],
-			Reason:      p["reason"],
-			HumanLine:   p["human_line"],
-			Percentage:  p["percentage"],
+			Lane:        p.Lane,
+			Reason:      p.Reason,
+			HumanLine:   p.HumanLine,
+			Percentage:  p.Percentage,
 			RequestedAt: existing.RequestedAt.UTC(),
 			Created:     false,
 		}, nil
@@ -228,14 +238,15 @@ func (s *UIService) RequestSessionCompact(ctx context.Context, actor domain.Acto
 	if err != nil {
 		return CompactActionResult{}, err
 	}
+	laneVal := "human"
 	return CompactActionResult{
 		ID:          actID,
 		Type:        domain.ActionTypeSessionCompact,
 		State:       "requested",
 		SessionID:   sessionID,
-		Lane:        "human",
-		Reason:      payload.reasonVal,
-		HumanLine:   payload.humanLine,
+		Lane:        &laneVal,
+		Reason:      &payload.reasonVal,
+		HumanLine:   &payload.humanLine,
 		Percentage:  payload.pct,
 		RequestedAt: now,
 		Created:     true,

@@ -41,7 +41,7 @@ func TestAuthFactorsJSONContract(t *testing.T) {
 		t.Fatalf("passkey JSON changed:\n got %s\nwant %s", raw, want)
 	}
 
-	resp := uiAuthFactorsResponse{Items: []any{code, pk}, PasskeysAvailable: true, Domain: "odea.example"}
+	resp := uiAuthFactorsResponse{Items: []uiAuthFactorItem{code, pk}, PasskeysAvailable: true, Domain: "odea.example"}
 	raw, err = json.Marshal(resp)
 	if err != nil {
 		t.Fatalf("marshal answer: %v", err)

@@ -26,10 +26,10 @@ type capabilityDeclarationJSON struct {
 // sessionWakeupSummaryJSON is the push wakeup status of a session. All fields
 // are always present.
 type sessionWakeupSummaryJSON struct {
-	Mode   string `json:"mode"`
-	Reason string `json:"reason"`
-	Source string `json:"source"`
-	Yes    bool   `json:"yes"`
+	Mode   domain.WakeMode     `json:"mode"`
+	Reason string              `json:"reason"`
+	Source domain.WakeupSource `json:"source"`
+	Yes    bool                `json:"yes"`
 }
 
 // sessionUsageSummaryJSON is the token usage summary of a session. at is null
@@ -52,12 +52,12 @@ type sessionEffortSummaryJSON struct {
 // sessionQuotaWindowJSON is one quota window measurement for a session's
 // attached tool account. resets_at and utilization are null when unset.
 type sessionQuotaWindowJSON struct {
-	MeasuredAt  string   `json:"measured_at"`
-	ResetsAt    *string  `json:"resets_at"`
-	Scope       string   `json:"scope"`
-	Unit        string   `json:"unit"`
-	Utilization *float64 `json:"utilization"`
-	Window      string   `json:"window"`
+	MeasuredAt  string           `json:"measured_at"`
+	ResetsAt    *string          `json:"resets_at"`
+	Scope       string           `json:"scope"`
+	Unit        domain.QuotaUnit `json:"unit"`
+	Utilization *float64         `json:"utilization"`
+	Window      string           `json:"window"`
 }
 
 // sessionQuotaSummaryJSON is the quota summary of a session's tool account.
@@ -101,7 +101,7 @@ type sessionCapabilitiesResponse struct {
 	Metrics           sessionMetricsView             `json:"metrics"`
 	Quota             *sessionQuotaSummaryJSON       `json:"quota"`
 	SessionID         int64                          `json:"session_id"`
-	Source            *string                        `json:"source"`
+	Source            *domain.CapabilitiesSource     `json:"source"`
 	Usage             *sessionUsageSummaryJSON       `json:"usage"`
 	VocabularyVersion int                            `json:"vocabulary_version"`
 	Waiting           *string                        `json:"waiting"`

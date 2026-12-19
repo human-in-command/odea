@@ -12,7 +12,7 @@ import (
 // context fields (spaces, all_spaces, context_projects, awaits_me, my_wakeup)
 // are filled after the item is built, once the contexts are loaded.
 type threadListItemResponse struct {
-	Access               string                          `json:"access"`
+	Access               domain.ThreadAccess             `json:"access"`
 	AllSpaces            bool                            `json:"all_spaces"`
 	AwaitsMe             bool                            `json:"awaits_me"`
 	BackgroundJobAgents  []string                        `json:"background_job_agents"`
@@ -20,7 +20,7 @@ type threadListItemResponse struct {
 	CreatedAt            string                          `json:"created_at"`
 	CreatedBy            *agentIdentityResponse          `json:"created_by"`
 	Dimmed               bool                            `json:"dimmed"`
-	Entry                string                          `json:"entry"`
+	Entry                domain.ThreadEntry              `json:"entry"`
 	Goal                 *string                         `json:"goal"`
 	GoalDate             *string                         `json:"goal_date"`
 	GoalMessagesSince    int                             `json:"goal_messages_since"`
@@ -34,7 +34,7 @@ type threadListItemResponse struct {
 	LastDeparture        *string                         `json:"last_departure"`
 	LastMessageAuthor    *string                         `json:"last_message_author"`
 	LastMessageID        *int64                          `json:"last_message_id"`
-	LastMessageKind      *string                         `json:"last_message_kind"`
+	LastMessageKind      *domain.MessageKind             `json:"last_message_kind"`
 	LastMessageSilent    bool                            `json:"last_message_silent"`
 	LastVisibleMessageID *int64                          `json:"last_visible_message_id"`
 	Mandate              threadMandateResponse           `json:"mandate"`
@@ -51,20 +51,20 @@ type threadListItemResponse struct {
 	RefersTo             *int64                          `json:"refers_to"`
 	Scope                string                          `json:"scope"`
 	Spaces               []string                        `json:"spaces"`
-	State                string                          `json:"state"`
+	State                domain.ThreadState              `json:"state"`
 	Subject              string                          `json:"subject"`
 	Team                 *threadTeamResponse             `json:"team"`
 	TeamVisibility       *string                         `json:"team_visibility"`
-	Tier                 string                          `json:"tier"`
-	Type                 string                          `json:"type"`
+	Tier                 domain.ThreadTier               `json:"tier"`
+	Type                 domain.ThreadType               `json:"type"`
 	WorkingAgents        []string                        `json:"working_agents"`
 	WorkingVia           *string                         `json:"working_via"`
 }
 
 // threadMandateResponse is the mandate of a thread; holder is always null.
 type threadMandateResponse struct {
-	Holder *string `json:"holder"`
-	Mode   string  `json:"mode"`
+	Holder *string                  `json:"holder"`
+	Mode   domain.ThreadMandateMode `json:"mode"`
 }
 
 // threadMarkResponse is the pin or mark the viewer set on a thread.
@@ -192,4 +192,12 @@ func (p *threadListParticipantResponse) setOwnedSessionQuadruplet(toolAccountID 
 // threadMarkToJSON renders the viewer's pin or mark on a thread.
 func threadMarkToJSON(kind string, note *string, pinnedAt time.Time) *threadMarkResponse {
 	return &threadMarkResponse{Kind: kind, Note: note, Since: pinnedAt.UTC().Format(time.RFC3339Nano)}
+}
+
+func nullableMessageKindPtr(s string) *domain.MessageKind {
+	if s == "" {
+		return nil
+	}
+	k := domain.MessageKind(s)
+	return &k
 }

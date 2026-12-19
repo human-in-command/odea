@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
@@ -27,32 +28,32 @@ type adminThreadClosePendingJSON struct {
 }
 
 type adminThreadClosedJSON struct {
-	ID              int64   `json:"id"`
-	Subject         string  `json:"subject"`
-	Goal            *string `json:"goal"`
-	State           string  `json:"state"`
-	ClosedAt        string  `json:"closed_at"`
-	ClosedReason    string  `json:"closed_reason"`
-	Conclusion      *string `json:"conclusion"`
-	SystemMessageID int64   `json:"system_message_id"`
+	ID              int64                     `json:"id"`
+	Subject         string                    `json:"subject"`
+	Goal            *string                   `json:"goal"`
+	State           domain.ThreadState        `json:"state"`
+	ClosedAt        string                    `json:"closed_at"`
+	ClosedReason    domain.ThreadClosedReason `json:"closed_reason"`
+	Conclusion      *string                   `json:"conclusion"`
+	SystemMessageID int64                     `json:"system_message_id"`
 }
 
 type adminThreadReopenedJSON struct {
-	ID              int64   `json:"id"`
-	Subject         string  `json:"subject"`
-	Goal            *string `json:"goal"`
-	State           string  `json:"state"`
-	ReopenedAt      string  `json:"reopened_at"`
-	SystemMessageID int64   `json:"system_message_id"`
+	ID              int64              `json:"id"`
+	Subject         string             `json:"subject"`
+	Goal            *string            `json:"goal"`
+	State           domain.ThreadState `json:"state"`
+	ReopenedAt      string             `json:"reopened_at"`
+	SystemMessageID int64              `json:"system_message_id"`
 }
 
 type adminThreadRenamedJSON struct {
-	ID              int64   `json:"id"`
-	Subject         string  `json:"subject"`
-	Goal            *string `json:"goal"`
-	State           string  `json:"state"`
-	Renamed         bool    `json:"renamed"`
-	SystemMessageID *int64  `json:"system_message_id,omitempty"`
+	ID              int64              `json:"id"`
+	Subject         string             `json:"subject"`
+	Goal            *string            `json:"goal"`
+	State           domain.ThreadState `json:"state"`
+	Renamed         bool               `json:"renamed"`
+	SystemMessageID *int64             `json:"system_message_id,omitempty"`
 }
 
 func (rt *Router) handleAdminCloseThread(w http.ResponseWriter, r *http.Request) {
@@ -109,9 +110,9 @@ func (rt *Router) handleAdminCloseThread(w http.ResponseWriter, r *http.Request)
 		ID:              res.ThreadID,
 		Subject:         res.Subject,
 		Goal:            res.Goal,
-		State:           "closed",
+		State:           domain.ThreadStateClosed,
 		ClosedAt:        res.ClosedAt.Format(time.RFC3339Nano),
-		ClosedReason:    "operator",
+		ClosedReason:    domain.ThreadClosedReasonOperator,
 		Conclusion:      res.Conclusion,
 		SystemMessageID: res.SystemMessageID,
 	})
@@ -151,7 +152,7 @@ func (rt *Router) handleAdminReopenThread(w http.ResponseWriter, r *http.Request
 		ID:              res.ThreadID,
 		Subject:         res.Subject,
 		Goal:            res.Goal,
-		State:           "open",
+		State:           domain.ThreadStateOpen,
 		ReopenedAt:      res.ReopenedAt.Format(time.RFC3339Nano),
 		SystemMessageID: res.SystemMessageID,
 	})
@@ -188,7 +189,7 @@ func (rt *Router) handleAdminRenameThread(w http.ResponseWriter, r *http.Request
 			ID:      res.ThreadID,
 			Subject: res.Subject,
 			Goal:    res.Goal,
-			State:   res.State,
+			State:   domain.ThreadState(res.State),
 			Renamed: false,
 		})
 		return
@@ -200,7 +201,7 @@ func (rt *Router) handleAdminRenameThread(w http.ResponseWriter, r *http.Request
 		ID:              res.ThreadID,
 		Subject:         res.Subject,
 		Goal:            res.Goal,
-		State:           res.State,
+		State:           domain.ThreadState(res.State),
 		Renamed:         true,
 		SystemMessageID: &systemMessageID,
 	})

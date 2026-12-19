@@ -164,7 +164,7 @@ func (rt *Router) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusCreated, blockCreatedResponse{
 		ID:         blk.ID,
 		DocumentID: blk.DeckID,
-		Type:       blk.Type,
+		Type:       domain.BlockType(blk.Type),
 		Position:   blk.Position,
 		Round:      blk.Round,
 		Version:    blk.Version,
