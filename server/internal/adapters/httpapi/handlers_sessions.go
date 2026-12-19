@@ -307,10 +307,17 @@ func (rt *Router) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 }
 
 type deleteSessionResponseJSON struct {
-	SessionID int64 `json:"session_id"`
-	EndedAt   any   `json:"ended_at"`
-	EndReason any   `json:"end_reason"`
-	Reason    any   `json:"reason"`
+	SessionID int64                   `json:"session_id"`
+	EndedAt   any                     `json:"ended_at"`
+	EndReason *apiv3.SessionEndReason `json:"end_reason"`
+	Reason    any                     `json:"reason"`
+}
+
+func nullableSessionEndReason(r apiv3.SessionEndReason) *apiv3.SessionEndReason {
+	if r == "" {
+		return nil
+	}
+	return &r
 }
 
 func (rt *Router) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
@@ -337,7 +344,7 @@ func (rt *Router) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, deleteSessionResponseJSON{
 		SessionID: closed.ID,
 		EndedAt:   nullableTime(closed.EndedAt),
-		EndReason: nullableString(string(closed.EndReason)),
+		EndReason: nullableSessionEndReason(closed.EndReason),
 		Reason:    nullableString(strings.TrimSpace(body.Reason)),
 	})
 }

@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 type uiSessionBuildContext struct {
@@ -202,7 +203,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 		DeliveryBlocked: sr.DelivBlocked,
 		StartedAt:       sr.StartedAt.UTC().Format(time.RFC3339Nano),
 		EndedAt:         usageTimeStrPtr(sr.EndedAt),
-		EndReason:       sr.EndReason,
+		EndReason:       uiSessionEndReasonPtr(sr.EndReason),
 		End:             buildUISessionEndPolicy(sr, isSpawned, sr.Deliverer),
 		RequestedEnd:    reqEndVal,
 		Metrics: buildSessionMetricsView(bCtx.now, SessionMetricsInput{
@@ -230,6 +231,16 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 }
 
 // nullableBillingTier exposes a typed billing tier as a string, or nil when unset.
+// uiSessionEndReasonPtr converts a nullable end_reason column string into
+// the typed *apiv3.SessionEndReason wire field.
+func uiSessionEndReasonPtr(raw *string) *apiv3.SessionEndReason {
+	if raw == nil || *raw == "" {
+		return nil
+	}
+	r := apiv3.SessionEndReason(*raw)
+	return &r
+}
+
 func nullableBillingTier(t domain.BillingTier) any {
 	if t == "" {
 		return nil

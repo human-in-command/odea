@@ -6,6 +6,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 // Typed JSON contract of GET /api/v3/ui/sessions. Every struct mirrors the exact
@@ -133,9 +134,9 @@ type uiSessionItem struct {
 	Answer              *uiSessionAnswer      `json:"answer"`
 	DeliveryBlocked     *string               `json:"delivery_blocked"`
 	StartedAt           string                `json:"started_at"`
-	EndedAt             *string               `json:"ended_at"`
-	EndReason           *string               `json:"end_reason"`
-	End                 uiSessionEndPolicy    `json:"end"`
+	EndedAt             *string                 `json:"ended_at"`
+	EndReason           *apiv3.SessionEndReason `json:"end_reason"`
+	End                 uiSessionEndPolicy      `json:"end"`
 	RequestedEnd        *uiSessionActionRef   `json:"requested_end"`
 	Resume              any                   `json:"resume"`
 	Metrics             any                   `json:"metrics"`
