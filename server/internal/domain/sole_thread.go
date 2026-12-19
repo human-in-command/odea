@@ -39,17 +39,13 @@ func RemainingAloneParticipant(participants []SoleThreadParticipant) *SoleThread
 		return nil
 	}
 	p := participants[0]
-	if isHumanAgentType(p.AgentType) || p.SessionID == nil || p.SessionEndedAt != nil {
+	if IsHumanAgentType(p.AgentType) || p.SessionID == nil || p.SessionEndedAt != nil {
 		return nil
 	}
 	cp := p
 	return &cp
 }
 
-func isHumanAgentType(agentType string) bool {
-	t := strings.ToLower(strings.TrimSpace(agentType))
-	return t == "human" || t == "humain"
-}
 
 // FormatThreadBreadcrumbLine builds a bounded breadcrumb line referencing threadID
 // and subject, truncating only the subject with an ellipsis if needed to fit within

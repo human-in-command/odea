@@ -159,7 +159,7 @@ type DeliverySessionState struct {
 	MachineID    int64
 	OwnerUserID  int64
 	Code         string
-	WakeMode     string
+	WakeMode     WakeMode
 	Deliverer    string
 	HeldAt       *time.Time // delivery stopped: the session is being switched to another subscription
 	Suspended    bool       // delivery stopped: the session draws on a suspended subscription

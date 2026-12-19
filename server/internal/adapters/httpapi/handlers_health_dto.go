@@ -409,7 +409,7 @@ type sessionJSON struct {
 	Machine       string          `json:"machine"`
 	Repo          string          `json:"repo"`
 	Role          string          `json:"role"`
-	WakeMode      string          `json:"wake_mode"`
+	WakeMode      domain.WakeMode `json:"wake_mode"`
 	RelaunchState string          `json:"relaunch_state"`
 	StartedAt     string          `json:"started_at"`
 	LastSeenAt    string          `json:"last_seen_at"`

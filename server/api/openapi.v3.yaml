@@ -16775,7 +16775,7 @@ components:
             state:
               type: string
               enum:
-              - back
+              - returned
               - expected
               - silent
         has_note: {}
@@ -16831,7 +16831,7 @@ components:
             state:
               type: string
               enum:
-              - back
+              - returned
               - expected
               - silent
         has_note: {}

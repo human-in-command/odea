@@ -109,8 +109,8 @@ func (r *SessionRepo) CreateSession(ctx context.Context, s domain.Session) (doma
 		contractParam = s.TaskContract
 	}
 	wakeMode := s.WakeMode
-	if wakeMode != "push" && wakeMode != "poll" {
-		wakeMode = "poll"
+	if !wakeMode.Valid() {
+		wakeMode = domain.WakeModePoll
 	}
 
 	var (

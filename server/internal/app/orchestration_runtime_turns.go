@@ -64,7 +64,7 @@ type parsedConnectorAck struct {
 	sessionID int64
 	msgCur    int64
 	bcCur     int64
-	wakeMode  string
+	wakeMode  domain.WakeMode
 }
 
 // parseConnectorAcks deduplicates valid acks by session_id (largest

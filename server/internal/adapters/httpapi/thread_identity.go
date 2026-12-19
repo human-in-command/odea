@@ -53,12 +53,11 @@ func isForeignOwner(viewerUserID, ownerUserID int64) bool {
 }
 
 func isHumanAgentType(t string) bool {
-	return t == "human"
+	return domain.IsHumanAgentType(t)
 }
 
 func isGatewayParticipant(agentType, machine, handle string) bool {
-	switch strings.ToLower(strings.TrimSpace(agentType)) {
-	case "guest", "invite", "gateway":
+	if domain.IsGuestAgentType(agentType) {
 		return true
 	}
 	if strings.EqualFold(strings.TrimSpace(machine), "gateway") {

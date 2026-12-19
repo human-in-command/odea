@@ -97,7 +97,7 @@ func buildMachineOpenSessionItem(
 		Handle:            sr.Handle,
 		AgentType:         sr.AgentType,
 		WakeMode:          sr.WakeMode,
-		Wakeup:            machineWakeupJSON{Mode: sr.WakeMode, Source: "declaration", Yes: hasDeliverer, Reason: wakeupReason},
+		Wakeup:            machineWakeupJSON{Mode: string(sr.WakeMode), Source: "declaration", Yes: hasDeliverer, Reason: wakeupReason},
 		Waiting:           nil,
 		VocabularyVersion: 2,
 		Declaration:       declObj,

@@ -40,6 +40,76 @@ func TestNamedTypesValid(t *testing.T) {
 	if !MessageKind("request").Valid() || MessageKind("event").Valid() {
 		t.Fatal("MessageKind.Valid")
 	}
+	if !AgentNature("tool").Valid() || AgentNature("bot").Valid() {
+		t.Fatal("AgentNature.Valid")
+	}
+	if !GatewayState("to_activate").Valid() || GatewayState("pending").Valid() {
+		t.Fatal("GatewayState.Valid")
+	}
+	if !ForYouItemState("filed").Valid() || ForYouItemState("closed").Valid() {
+		t.Fatal("ForYouItemState.Valid")
+	}
+	if !TeamRequestState("accepted").Valid() || TeamRequestState("pending").Valid() {
+		t.Fatal("TeamRequestState.Valid")
+	}
+	if !AnnouncementState("stopped").Valid() || AnnouncementState("paused").Valid() {
+		t.Fatal("AnnouncementState.Valid")
+	}
+	if !WelcomeRequestState("in_progress").Valid() || WelcomeRequestState("failed").Valid() {
+		t.Fatal("WelcomeRequestState.Valid")
+	}
+	if !HandoffReturnState("returned").Valid() || HandoffReturnState("back").Valid() {
+		t.Fatal("HandoffReturnState.Valid")
+	}
+	if !PermissionRequestState("answered_elsewhere").Valid() || PermissionRequestState("closed").Valid() {
+		t.Fatal("PermissionRequestState.Valid")
+	}
+	if !PulseState("alive_busy").Valid() || PulseState("idle").Valid() {
+		t.Fatal("PulseState.Valid")
+	}
+	if !EnrollRepoState("linked").Valid() || EnrollRepoState("missing").Valid() {
+		t.Fatal("EnrollRepoState.Valid")
+	}
+	if !ToolAccountState("excluded").Valid() || ToolAccountState("active").Valid() {
+		t.Fatal("ToolAccountState.Valid")
+	}
+	if !ToolAccountMode("manual_only").Valid() || ToolAccountMode("disabled").Valid() {
+		t.Fatal("ToolAccountMode.Valid")
+	}
+	if !CapabilityAnswerState("yes").Valid() || CapabilityAnswerState("maybe").Valid() {
+		t.Fatal("CapabilityAnswerState.Valid")
+	}
+	if !ConnectorHealthState("degraded").Valid() || ConnectorHealthState("offline").Valid() {
+		t.Fatal("ConnectorHealthState.Valid")
+	}
+	if !EnrollmentState("delivered").Valid() || EnrollmentState("done").Valid() {
+		t.Fatal("EnrollmentState.Valid")
+	}
+	if !StarterState("ready").Valid() || StarterState("busy").Valid() {
+		t.Fatal("StarterState.Valid")
+	}
+	// AgentTypeNature classifies every agent_type into its closed nature.
+	natureCases := []struct {
+		raw  string
+		want AgentNature
+	}{
+		{"human", AgentNatureHuman},
+		{"humain", AgentNatureHuman},
+		{" Human ", AgentNatureHuman},
+		{"guest", AgentNatureGuest},
+		{"invite", AgentNatureGuest},
+		{"gateway", AgentNatureGuest},
+		{"application", AgentNatureApplication},
+		{"app", AgentNatureApplication},
+		{"claude-code", AgentNatureTool},
+		{"gemini", AgentNatureTool},
+		{"", AgentNatureTool},
+	}
+	for _, tc := range natureCases {
+		if got := AgentTypeNature(tc.raw); got != tc.want {
+			t.Fatalf("AgentTypeNature(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
+	}
 	// A value already stored converts and is kept as is.
 	if got := ThreadState("legacy"); string(got) != "legacy" {
 		t.Fatalf("conversion changed the value: %q", got)

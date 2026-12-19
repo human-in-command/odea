@@ -367,7 +367,7 @@ func (s *MessagingService) checkPostBlindWrite(txCtx context.Context, actor doma
 	switch {
 	case part == nil:
 		how = "you are not a participant: no deliverer delivers this thread to you"
-	case live.WakeMode == "push":
+	case live.WakeMode == domain.WakeModePush:
 		how = "session declared in push mode without an active deliverer: treated as polling"
 	default:
 		how = fmt.Sprintf("session in %s mode: nothing delivers this thread to you, it must be read", live.WakeMode)

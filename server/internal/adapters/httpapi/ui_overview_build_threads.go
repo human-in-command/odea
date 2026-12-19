@@ -352,7 +352,7 @@ func (rt *Router) loadOverviewHumanPresence(ctx context.Context, thList []overvi
 // foreign non-human authors get a resolved public name.
 func buildOverviewLast3Entry(userID int64, r overviewLast3Row, l3Pub map[int64]domain.PublicAgentName) uiOverviewLast3 {
 	isForeign := isForeignOwner(userID, r.authorOwner)
-	isExternal := isForeign || r.aType == "invite" || r.aType == "guest"
+	isExternal := isForeign || domain.IsGuestAgentType(r.aType)
 	codeVal := r.aCode
 	authorName := r.aName
 	var pubSrc *string

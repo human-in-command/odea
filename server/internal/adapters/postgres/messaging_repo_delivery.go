@@ -189,7 +189,7 @@ type recipientSessionRow struct {
 	id              int64
 	agentID         int64
 	code            string
-	wakeMode        string
+	wakeMode        domain.WakeMode
 	lastSeenAt      time.Time
 	endedAt         *time.Time
 	deliveryBlocked string
@@ -398,7 +398,7 @@ func (r *MessagingRepo) recipientClassifier(outages map[recipientOutageKey]strin
 		if sr.deliveryBlocked != "" {
 			return "unreachable", "delivery blocked: " + sr.deliveryBlocked
 		}
-		if sr.wakeMode != "push" {
+		if sr.wakeMode != domain.WakeModePush {
 			return "unreachable", "polling session (reads on its own schedule)"
 		}
 		if !sr.lastSeenAt.Before(cutoff) {

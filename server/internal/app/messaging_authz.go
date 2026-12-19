@@ -43,7 +43,7 @@ func (t resolvedTarget) displayRef() string {
 }
 
 func isHumanAgentType(agentType string) bool {
-	return strings.EqualFold(agentType, "human")
+	return domain.IsHumanAgentType(agentType)
 }
 
 // CanReadThread reports whether actor may read threadID under the exact

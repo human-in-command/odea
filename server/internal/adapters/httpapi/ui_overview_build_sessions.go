@@ -345,7 +345,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) uiO
 	presVal, presNote, lastPulseAt, inTurn := b.sessionPresenceFields(sr, presPtr, isOwned)
 	wakeMode := sr.wakeMode
 	if wakeMode == "" {
-		wakeMode = "push"
+		wakeMode = domain.WakeModePush
 	}
 	vf := b.sessionViewerFields(sr, isOwned, inTurn)
 	sessLiaisons := b.availData.liaisonsBySession[sr.id]

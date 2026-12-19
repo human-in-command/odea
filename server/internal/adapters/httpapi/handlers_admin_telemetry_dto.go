@@ -36,7 +36,7 @@ type handoffRecentJSON struct {
 	SessionID          int64      `json:"session_id"`
 	AgentID            int64      `json:"agent_id"`
 	State              string     `json:"state"`
-	RequesterKind      string     `json:"requester_kind"`
+	RequesterKind      domain.RequesterKind `json:"requester_kind"`
 	RequesterHandle    string     `json:"requester_handle"`
 	EndMode            string     `json:"end_mode"`
 	Reason             string     `json:"reason"`

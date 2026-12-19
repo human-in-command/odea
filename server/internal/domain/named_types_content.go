@@ -137,3 +137,51 @@ func AllGatewayProposalWireStates() []GatewayProposalWireState {
 
 // Valid reports whether s is one of the closed list.
 func (s GatewayProposalWireState) Valid() bool { return inList(s, AllGatewayProposalWireStates()) }
+
+// GatewayState is the lifecycle state of a guest gateway.
+type GatewayState string
+
+// Gateway lifecycle states.
+const (
+	GatewayStateActive     GatewayState = "active"
+	GatewayStateExpired    GatewayState = "expired"
+	GatewayStateRevoked    GatewayState = "revoked"
+	GatewayStateToActivate GatewayState = "to_activate"
+)
+
+// AllGatewayStates returns every gateway lifecycle state.
+func AllGatewayStates() []GatewayState {
+	return []GatewayState{
+		GatewayStateActive,
+		GatewayStateExpired,
+		GatewayStateRevoked,
+		GatewayStateToActivate,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s GatewayState) Valid() bool { return inList(s, AllGatewayStates()) }
+
+// ForYouItemState is the state of a card in the "For You" inbox.
+type ForYouItemState string
+
+// For You item states.
+const (
+	ForYouItemStateNew      ForYouItemState = "new"
+	ForYouItemStateModified ForYouItemState = "modified"
+	ForYouItemStateFiled    ForYouItemState = "filed"
+	ForYouItemStateOpen     ForYouItemState = "open"
+)
+
+// AllForYouItemStates returns every For You item state.
+func AllForYouItemStates() []ForYouItemState {
+	return []ForYouItemState{
+		ForYouItemStateNew,
+		ForYouItemStateModified,
+		ForYouItemStateFiled,
+		ForYouItemStateOpen,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s ForYouItemState) Valid() bool { return inList(s, AllForYouItemStates()) }

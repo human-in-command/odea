@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"odea/server/internal/domain"
 )
@@ -162,8 +161,7 @@ func (rt *Router) loadRelevantThreadNodes(ctx context.Context, reqTIDs, openSess
 			// An ancestor thread pulled in by the recursive arm may have no participant row.
 			continue
 		}
-		normType := strings.ToLower(strings.TrimSpace(*agentType))
-		if normType == "human" || normType == "humain" {
+		if domain.IsHumanAgentType(*agentType) {
 			// Humans never carry the working state: only agent participants get a key.
 			continue
 		}

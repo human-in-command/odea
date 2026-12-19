@@ -3,6 +3,8 @@ package ports
 import (
 	"context"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // CreateAgentFeedbackParams holds validated fields for inserting an agent_feedback entry.
@@ -40,7 +42,7 @@ type AdminHandoffRecentRow struct {
 	SessionID          int64
 	AgentID            int64
 	State              string
-	RequesterKind      string
+	RequesterKind      domain.RequesterKind
 	RequesterHandle    string
 	EndMode            string
 	Reason             string

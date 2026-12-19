@@ -23,8 +23,8 @@ type WelcomeSessionInfo struct {
 	ID             int64      `json:"id"`
 	Code           string     `json:"code"`
 	Role           *string    `json:"role"`
-	WakeMode       string     `json:"wake_mode"`
-	EffectiveMode  string     `json:"effective_mode"`
+	WakeMode       WakeMode   `json:"wake_mode"`
+	EffectiveMode  WakeMode   `json:"effective_mode"`
 	Adapter        string     `json:"adapter"`
 	OS             *string    `json:"os"`
 	Shell          *string    `json:"shell"`
@@ -124,7 +124,7 @@ type WelcomeRequestItem struct {
 	State        string               `json:"state"` // "pending" | "received" | "in_progress" | "done"
 	ETAMinutes   *int                 `json:"eta_minutes"`
 	ReceivedAt   *time.Time           `json:"received_at"`
-	ReceivedMode *string              `json:"received_mode"`
+	ReceivedMode *WakeMode            `json:"received_mode"`
 }
 
 // WelcomeRequests holds the requests waiting on the session.

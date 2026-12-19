@@ -31,7 +31,11 @@ func IsAutoCloseEvent(event string) bool {
 // their own: people, guests and the application interface. They never count as
 // an agent present in a thread.
 func NonAgentTypes() []string {
-	return []string{"human", "humain", "guest", "invite", "application"}
+	return []string{
+		string(AgentNatureHuman), "humain",
+		string(AgentNatureGuest), "invite",
+		string(AgentNatureApplication),
+	}
 }
 
 // SessionPresence: one agent session that took part in a thread.

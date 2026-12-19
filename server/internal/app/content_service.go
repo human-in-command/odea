@@ -103,7 +103,7 @@ func (s *ContentService) DeriveGatewayCode(salt string) (string, bool) {
 // RecomputeGatewayCode returns the clear-text activation code for a pending
 // gateway when it can be verified against gw.CodeHash.
 func (s *ContentService) RecomputeGatewayCode(gw domain.GatewayRecord, now time.Time) (string, bool) {
-	if gw.State(now) != "to_activate" {
+	if gw.State(now) != domain.GatewayStateToActivate {
 		return "", false
 	}
 	if code, ok := s.DeriveGatewayCode(gw.Salt); ok && SHA256Hex(code) == gw.CodeHash {

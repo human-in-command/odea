@@ -328,10 +328,10 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 	} else {
 		hasDeliverer = pr.Deliverer != nil && *pr.Deliverer == "connector"
 		effMode, wakeupReason = "poll", "no active push deliverer"
-		if hasDeliverer && pr.WakeMode == "push" {
+		if hasDeliverer && pr.WakeMode == domain.WakeModePush {
 			effMode, wakeupReason = "push", "delivered by connector"
 		}
-		wakeupMode = pr.WakeMode
+		wakeupMode = string(pr.WakeMode)
 		wakeupSource = "declaration"
 		pf = extractPulsePresence(presPtr, sctx.isOwned)
 	}

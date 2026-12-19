@@ -269,7 +269,7 @@ type machineSessionItemJSON struct {
 	Code              string            `json:"code"`
 	Handle            string            `json:"handle"`
 	AgentType         string            `json:"agent_type"`
-	WakeMode          string            `json:"wake_mode"`
+	WakeMode          domain.WakeMode   `json:"wake_mode"`
 	Wakeup            machineWakeupJSON `json:"wakeup"`
 	Waiting           any               `json:"waiting"`
 	VocabularyVersion int               `json:"vocabulary_version"`

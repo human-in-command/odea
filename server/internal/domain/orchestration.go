@@ -147,7 +147,7 @@ type Action struct {
 	TargetSessionID      *int64
 	TargetInstallationID *int64
 	TargetToolAccountID  *int64
-	RequesterKind        string
+	RequesterKind        RequesterKind
 	RequesterAgentID     *int64
 	RequesterSessionID   *int64
 	RequesterHandle      string
@@ -167,7 +167,7 @@ type Handoff struct {
 	SessionID          int64
 	AgentID            int64
 	State              string
-	RequesterKind      string
+	RequesterKind      RequesterKind
 	RequesterAgentID   *int64
 	RequesterSessionID *int64
 	RequesterHandle    string

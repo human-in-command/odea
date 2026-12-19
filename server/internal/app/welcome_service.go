@@ -188,15 +188,15 @@ func (s *SessionService) applyWelcomeExtras(detail domain.SessionDetail, extras 
 
 // welcomeEffectiveMode deduces the effective wake-up mode: the session's
 // wake_mode if a deliverer beat within the pulse window, else "poll".
-func welcomeEffectiveMode(detail domain.SessionDetail, extras ports.WelcomeSessionExtras, now time.Time) string {
-	effectiveMode := "poll"
+func welcomeEffectiveMode(detail domain.SessionDetail, extras ports.WelcomeSessionExtras, now time.Time) domain.WakeMode {
+	effectiveMode := domain.WakeModePoll
 	if extras.Deliverer != nil && *extras.Deliverer != "" && extras.DelivererAt != nil {
 		if now.Sub(*extras.DelivererAt).Seconds() <= domain.WelcomePulseWindowSec {
 			effectiveMode = detail.WakeMode
 		}
 	}
-	if effectiveMode != "push" && effectiveMode != "poll" {
-		effectiveMode = "poll"
+	if !effectiveMode.Valid() {
+		effectiveMode = domain.WakeModePoll
 	}
 	return effectiveMode
 }

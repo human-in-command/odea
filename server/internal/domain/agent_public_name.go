@@ -20,22 +20,12 @@ const (
 
 // IsHumanAgentType reports whether t identifies a human participant agent.
 func IsHumanAgentType(t string) bool {
-	switch strings.ToLower(strings.TrimSpace(t)) {
-	case "human", "humain":
-		return true
-	default:
-		return false
-	}
+	return AgentTypeNature(t) == AgentNatureHuman
 }
 
 // IsGuestAgentType reports whether t identifies a code-gateway guest agent.
 func IsGuestAgentType(t string) bool {
-	switch strings.ToLower(strings.TrimSpace(t)) {
-	case "guest", "invite":
-		return true
-	default:
-		return false
-	}
+	return AgentTypeNature(t) == AgentNatureGuest
 }
 
 // FormatPublicAgentRef formats the opaque reference for an agent ID.
@@ -70,12 +60,10 @@ func ParsePublicAgentRef(raw string) (int64, bool) {
 // non-guest coding agent, or empty when no tool suffix applies.
 func PublicAgentToolLabel(agentType string) string {
 	t := strings.ToLower(strings.TrimSpace(agentType))
-	switch t {
-	case "", "app", "application", "human", "humain", "guest", "invite":
+	if t == "" || AgentTypeNature(t) != AgentNatureTool {
 		return ""
-	default:
-		return ToolDisplayName(t)
 	}
+	return ToolDisplayName(t)
 }
 
 // PublicAgentNameInput holds the non-private inputs allowed when deriving an
