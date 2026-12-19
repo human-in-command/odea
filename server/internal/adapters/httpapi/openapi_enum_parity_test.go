@@ -205,7 +205,7 @@ func TestOpenAPIResponseEnumFields(t *testing.T) {
 		"handlers_content_gateways_dto.go":        1,
 		"handlers_content_guests_dto.go":          4,
 		"handlers_content_proposals_dto.go":       0,
-		"handlers_health_dto.go":                  3,
+		"handlers_health_dto.go":                  2,
 		"handlers_installation_enrollment.go":     1,
 		"handlers_machines_dto.go":                5,
 		"handlers_messaging_dto.go":               6,
@@ -216,7 +216,7 @@ func TestOpenAPIResponseEnumFields(t *testing.T) {
 		"handlers_orchestration_quotas.go":        2,
 		"handlers_orchestration_runtime.go":       2,
 		"handlers_pulse_dto.go":                   0,
-		"handlers_sessions.go":                    2,
+		"handlers_sessions.go":                    1,
 		"handlers_ui_actions_types.go":            3,
 		"handlers_ui_availabilities_read.go":      1,
 		"handlers_ui_boot.go":                     1,
@@ -230,7 +230,7 @@ func TestOpenAPIResponseEnumFields(t *testing.T) {
 		"handlers_ui_thread_settings.go":          1,
 		"levels_panel.go":                         0,
 		"thread_detail_dto.go":                    9,
-		"thread_messages_dto.go":                  2,
+		"thread_messages_dto.go":                  1,
 		"welcome_sheet_data.go":                   7,
 	}
 	byFile := map[string][]webcontract.PlainEnumField{}

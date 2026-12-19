@@ -42,9 +42,9 @@ func TestSessionEndReasonWireParity(t *testing.T) {
 			}
 			newPayload := deleteSessionResponseJSON{
 				SessionID: 42,
-				EndedAt:   nullableTime(&at),
+				EndedAt:   nullableTimeStr(&at),
 				EndReason: nullableSessionEndReason(tc.reason),
-				Reason:    nullableString("manual stop"),
+				Reason:    nullableStrPtr("manual stop"),
 			}
 			oldBytes, err := json.Marshal(oldPayload)
 			if err != nil {

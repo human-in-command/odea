@@ -221,14 +221,14 @@ export interface AdminMachineIdentityJSON {
   repo: string;
   sessions_open: number;
   sessions_listening: number;
-  last_seen_at: Untyped;
+  last_seen_at: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.adminMachineTokenJSON */
 export interface AdminMachineTokenJSON {
   issued_at: string;
   issued_via: string;
-  last_used_at: Untyped;
+  last_used_at: string | null;
   uses_count: number;
   last_ip: string | null;
 }
@@ -1591,9 +1591,9 @@ export interface DeclareSessionResponseJSON {
   adapter: string;
   wake_mode: DomainWakeMode;
   role: string;
-  relaunch_state: string;
+  relaunch_state: DomainRelaunchState;
   relaunch_of: number | null;
-  relaunch_of_code: Untyped;
+  relaunch_of_code: string | null;
   repository_id: number | null;
   identity: DeclareSessionIdentityJSON;
   ignored?: DomainSessionIgnoredField[];
@@ -1602,9 +1602,9 @@ export interface DeclareSessionResponseJSON {
 /** Go: odea/server/internal/adapters/httpapi.deleteSessionResponseJSON */
 export interface DeleteSessionResponseJSON {
   session_id: number;
-  ended_at: Untyped;
+  ended_at: string | null;
   end_reason: Apiv3SessionEndReason | null;
-  reason: Untyped;
+  reason: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.deleteWakeupPayload */
@@ -2865,12 +2865,12 @@ export interface ForYouProjectAlertJSON {
   kind: string;
   base_version: number | null;
   new_version: number | null;
-  base_author?: Untyped;
-  new_author?: Untyped;
+  base_author?: string;
+  new_author?: string;
   actor_label: string;
   reason: string;
   diff: DomainSheetDiffEntry[] | null;
-  dispute_at?: Untyped;
+  dispute_at?: string;
   created_at: string;
 }
 
@@ -3706,7 +3706,7 @@ export interface ListAdminMachinesResponseJSON {
   machines: MachineRecordJSON[] | null;
   total: number;
   has_more: boolean;
-  next_cursor: Untyped;
+  next_cursor: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.listSessionsResponseJSON */
@@ -4116,7 +4116,7 @@ export interface MessageItemResponse {
   deleted_by: string | null;
   deleted_reason: string | null;
   delivery?: MessageDeliveryResponse;
-  display?: string;
+  display?: DomainMessageDisplay;
   event?: string;
   event_data?: Untyped;
   evidence: Untyped[] | null;
@@ -5483,15 +5483,15 @@ export interface SessionJSON {
   repo: string;
   role: string;
   wake_mode: DomainWakeMode;
-  relaunch_state: string;
+  relaunch_state: DomainRelaunchState;
   started_at: string;
   last_seen_at: string;
   task_contract?: Untyped;
   deliverer?: Untyped;
-  measured_at?: Untyped;
-  presence?: Untyped;
-  presence_note?: Untyped;
-  presence_at?: Untyped;
+  measured_at?: string;
+  presence?: DomainPresenceState;
+  presence_note?: string;
+  presence_at?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.sessionLaunchedItemJSON */
@@ -5663,9 +5663,9 @@ export interface SheetVersionJSON {
   preflight_issues: DomainPreflightIssue[] | null;
   restored_from: number | null;
   created_at: string;
-  author_agent_id?: Untyped;
-  author_session_id?: Untyped;
-  author_machine?: Untyped;
+  author_agent_id?: number;
+  author_session_id?: number;
+  author_machine?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.silentSessionJSON */

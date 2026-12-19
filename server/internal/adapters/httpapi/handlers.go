@@ -351,7 +351,7 @@ func (rt *Router) loadAdminMachineActiveTokens(ctx context.Context, machineIDs [
 				activeTokens[machID] = &adminMachineTokenJSON{
 					IssuedAt:   issuedAt.UTC().Format(time.RFC3339Nano),
 					IssuedVia:  issuedVia,
-					LastUsedAt: nullableTime(lastUsedAt),
+					LastUsedAt: nullableTimeStr(lastUsedAt),
 					UsesCount:  usesCount,
 					LastIP:     lastIP,
 				}
@@ -409,7 +409,7 @@ func (rt *Router) loadAdminMachineIdentities(ctx context.Context, machineIDs []i
 					Repo:              repo,
 					SessionsOpen:      sessOpen,
 					SessionsListening: sessListening,
-					LastSeenAt:        nullableTime(lastSeen),
+					LastSeenAt:        nullableTimeStr(lastSeen),
 				})
 			}
 		}
@@ -506,10 +506,10 @@ func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Req
 		for i, s := range list {
 			if cm, ok := metaByID[s.ID]; ok {
 				items[i].Deliverer, _ = json.Marshal(cm.deliverer)
-				items[i].MeasuredAt, _ = json.Marshal(nullableTime(cm.measuredAt))
+				items[i].MeasuredAt = cm.measuredAt
 			} else {
 				items[i].Deliverer = json.RawMessage("null")
-				items[i].MeasuredAt = json.RawMessage("null")
+				items[i].MeasuredAt = nil
 			}
 		}
 	}

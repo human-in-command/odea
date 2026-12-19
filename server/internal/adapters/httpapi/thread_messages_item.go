@@ -53,7 +53,7 @@ func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRef
 	}
 	d.applyEvent(actor, m, ex, &item, sessionRefs)
 	if ex.display != nil && *ex.display != "" {
-		item.Display = *ex.display
+		item.Display = domain.MessageDisplay(*ex.display)
 	}
 	if dlv, ok := d.delivery[strconv.FormatInt(m.ID, 10)]; ok {
 		item.Delivery = &dlv

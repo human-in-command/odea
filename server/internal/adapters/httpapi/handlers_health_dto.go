@@ -397,28 +397,28 @@ func machineToJSON(m domain.Machine) machineRecordJSON {
 }
 
 type sessionJSON struct {
-	ID            int64           `json:"id"`
-	SessionID     int64           `json:"session_id"`
-	Code          string          `json:"code"`
-	Handle        string          `json:"handle"`
-	Name          string          `json:"name"`
-	AgentType     string          `json:"agent_type"`
-	Adapter       string          `json:"adapter"`
-	SessionKey    *string         `json:"session_key"`
-	PID           *int            `json:"pid"`
-	Machine       string          `json:"machine"`
-	Repo          string          `json:"repo"`
-	Role          string          `json:"role"`
-	WakeMode      domain.WakeMode `json:"wake_mode"`
-	RelaunchState string          `json:"relaunch_state"`
-	StartedAt     string          `json:"started_at"`
-	LastSeenAt    string          `json:"last_seen_at"`
-	TaskContract  json.RawMessage `json:"task_contract,omitempty"`
-	Deliverer     json.RawMessage `json:"deliverer,omitempty"`
-	MeasuredAt    json.RawMessage `json:"measured_at,omitempty"`
-	Presence      json.RawMessage `json:"presence,omitempty"`
-	PresenceNote  json.RawMessage `json:"presence_note,omitempty"`
-	PresenceAt    json.RawMessage `json:"presence_at,omitempty"`
+	ID            int64                 `json:"id"`
+	SessionID     int64                 `json:"session_id"`
+	Code          string                `json:"code"`
+	Handle        string                `json:"handle"`
+	Name          string                `json:"name"`
+	AgentType     string                `json:"agent_type"`
+	Adapter       string                `json:"adapter"`
+	SessionKey    *string               `json:"session_key"`
+	PID           *int                  `json:"pid"`
+	Machine       string                `json:"machine"`
+	Repo          string                `json:"repo"`
+	Role          string                `json:"role"`
+	WakeMode      domain.WakeMode       `json:"wake_mode"`
+	RelaunchState domain.RelaunchState  `json:"relaunch_state"`
+	StartedAt     string                `json:"started_at"`
+	LastSeenAt    string                `json:"last_seen_at"`
+	TaskContract  json.RawMessage       `json:"task_contract,omitempty"`
+	Deliverer     json.RawMessage       `json:"deliverer,omitempty"`
+	MeasuredAt    *time.Time            `json:"measured_at,omitempty"`
+	Presence      *domain.PresenceState `json:"presence,omitempty"`
+	PresenceNote  *string               `json:"presence_note,omitempty"`
+	PresenceAt    *time.Time            `json:"presence_at,omitempty"`
 }
 
 func sessionToJSON(s domain.SessionDetail) sessionJSON {
@@ -436,7 +436,7 @@ func sessionToJSON(s domain.SessionDetail) sessionJSON {
 		Repo:          s.Repo,
 		Role:          s.Role,
 		WakeMode:      s.WakeMode,
-		RelaunchState: s.RelaunchState,
+		RelaunchState: domain.RelaunchState(s.RelaunchState),
 		StartedAt:     s.StartedAt.UTC().Format(time.RFC3339Nano),
 		LastSeenAt:    s.LastSeenAt.UTC().Format(time.RFC3339Nano),
 	}

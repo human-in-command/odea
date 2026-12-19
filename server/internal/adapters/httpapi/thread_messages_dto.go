@@ -20,7 +20,7 @@ type messageItemResponse struct {
 	DeletedBy        *string                    `json:"deleted_by"`
 	DeletedReason    *string                    `json:"deleted_reason"`
 	Delivery         *messageDeliveryResponse   `json:"delivery,omitempty"`
-	Display          string                     `json:"display,omitempty"`
+	Display          domain.MessageDisplay      `json:"display,omitempty"`
 	Event            string                     `json:"event,omitempty"`
 	EventData        json.RawMessage            `json:"event_data,omitempty"`
 	Evidence         []json.RawMessage          `json:"evidence"`
