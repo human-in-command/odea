@@ -253,9 +253,9 @@ func (rt *Router) loadMessageSecrets(ctx context.Context, threadID int64, d *mes
 			var erasedReason *string
 			var expiresAt time.Time
 			if sRows.Scan(&mid, &recCnt, &gotCnt, &erasedAt, &erasedReason, &expiresAt) == nil {
-				st := domain.HumanSecretState(domain.HumanSecretStateAvailable)
+				st := domain.MessageSecretState(domain.MessageSecretStatePending)
 				if erasedAt != nil {
-					st = domain.HumanSecretStateDestroyed
+					st = domain.MessageSecretStateErased
 				}
 				sObj := messageSecretResponse{
 					ErasedAt:   nullableTimeStr(erasedAt),

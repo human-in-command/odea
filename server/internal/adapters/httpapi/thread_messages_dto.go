@@ -70,12 +70,12 @@ type messageFileResponse struct {
 // messageSecretResponse is the metadata of a secret entrusted in a message;
 // never the plaintext.
 type messageSecretResponse struct {
-	ErasedAt   *string                 `json:"erased_at"`
-	ExpiresAt  string                  `json:"expires_at"`
-	Reason     *string                 `json:"reason"`
-	Received   int                     `json:"received"`
-	Recipients int                     `json:"recipients"`
-	State      domain.HumanSecretState `json:"state"`
+	ErasedAt   *string                   `json:"erased_at"`
+	ExpiresAt  string                    `json:"expires_at"`
+	Reason     *string                   `json:"reason"`
+	Received   int                       `json:"received"`
+	Recipients int                       `json:"recipients"`
+	State      domain.MessageSecretState `json:"state"`
 }
 
 // messageDeliveryResponse is the delivery of one of the operator's messages:

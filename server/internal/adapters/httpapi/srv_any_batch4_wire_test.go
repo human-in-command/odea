@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"encoding/json"
 	"testing"
 
@@ -220,6 +221,63 @@ func TestSrvAnyBatch4WireParity(t *testing.T) {
 		want := `{"state":"online","last_seen_at":"2026-12-19T10:00:00Z","since_s":42,"online":true}`
 		if string(got) != want {
 			t.Fatalf("human presence = %s, want %s", got, want)
+		}
+	})
+
+	t.Run("messageSecretResponse state stays pending/erased on the wire", func(t *testing.T) {
+		pending := messageSecretResponse{
+			ErasedAt:   nil,
+			ExpiresAt:  "2026-12-19T11:00:00Z",
+			Received:   1,
+			Recipients: 2,
+			State:      domain.MessageSecretStatePending,
+		}
+		got, err := json.Marshal(pending)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := `{"erased_at":null,"expires_at":"2026-12-19T11:00:00Z","reason":null,"received":1,"recipients":2,"state":"pending"}`
+		if string(got) != want {
+			t.Fatalf("pending secret = %s, want %s", got, want)
+		}
+
+		erased := messageSecretResponse{
+			ErasedAt:   ptrOf("2026-12-19T10:30:00Z"),
+			ExpiresAt:  "2026-12-19T11:00:00Z",
+			Reason:     ptrOf("timeout"),
+			Received:   1,
+			Recipients: 2,
+			State:      domain.MessageSecretStateErased,
+		}
+		got, err = json.Marshal(erased)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want = `{"erased_at":"2026-12-19T10:30:00Z","expires_at":"2026-12-19T11:00:00Z","reason":"timeout","received":1,"recipients":2,"state":"erased"}`
+		if string(got) != want {
+			t.Fatalf("erased secret = %s, want %s", got, want)
+		}
+	})
+
+	t.Run("canonicalRawJSON treats JSON null as absent on omitempty fields", func(t *testing.T) {
+		got := canonicalRawJSON([]byte(`null`))
+		if got != nil {
+			t.Fatalf("canonicalRawJSON(null) = %v, want nil", got)
+		}
+
+		item := messageItemResponse{
+			ID:        1,
+			ThreadID:  2,
+			Kind:      domain.MessageKindMessage,
+			Content:   "hi",
+			EventData: got,
+		}
+		marshalled, err := json.Marshal(item)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(marshalled, []byte(`"event_data"`)) {
+			t.Fatalf("event_data should be omitted when null, got %s", marshalled)
 		}
 	})
 }
