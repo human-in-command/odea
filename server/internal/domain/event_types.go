@@ -251,6 +251,8 @@ const (
 	RemoveCauseTeam         RemoveCause = "team"
 	RemoveCauseDeparture    RemoveCause = "departure"
 	RemoveCauseSystem       RemoveCause = "system"
+	RemoveCauseSessionEnded RemoveCause = "session_ended"
+	RemoveCauseMuted        RemoveCause = "muted"
 	RemoveCauseGateway      RemoveCause = "gateway"
 )
 
@@ -258,7 +260,8 @@ const (
 func (c RemoveCause) Valid() bool {
 	switch c {
 	case RemoveCauseRequested, RemoveCauseLeftSelf, RemoveCauseAvailability,
-		RemoveCauseTeam, RemoveCauseDeparture, RemoveCauseSystem, RemoveCauseGateway:
+		RemoveCauseTeam, RemoveCauseDeparture, RemoveCauseSystem,
+		RemoveCauseSessionEnded, RemoveCauseMuted, RemoveCauseGateway:
 		return true
 	default:
 		return false

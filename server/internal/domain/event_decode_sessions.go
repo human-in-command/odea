@@ -8,26 +8,27 @@ import (
 
 func decodeLaunchEvent(raw json.RawMessage, content, causedBy string) (LaunchEvent, error) {
 	var r struct {
-		Action      flexInt64 `json:"action"`
-		Actor       flexActor `json:"actor"`
-		AltBy       string    `json:"par"`
-		AltModel    string    `json:"modele"`
-		AltReason   string    `json:"raisonnement"`
-		AltTool     string    `json:"outil"`
-		AltWhere    string    `json:"ou"`
-		AltWho      string    `json:"qui"`
-		By          string    `json:"by"`
-		Isolation   string    `json:"isolation"`
-		Machine     string    `json:"machine"`
-		Mode        string    `json:"mode"`
-		Model       string    `json:"model"`
-		ModelSource string    `json:"model_source"`
-		Reasoning   string    `json:"reasoning"`
-		Requester   string    `json:"requester"`
-		Role        string    `json:"role"`
-		Tool        string    `json:"tool"`
-		Where       string    `json:"where"`
-		Who         string    `json:"who"`
+		Action         flexInt64 `json:"action"`
+		Actor          flexActor `json:"actor"`
+		AltBy          string    `json:"par"`
+		AltModel       string    `json:"modele"`
+		AltModelSource string    `json:"modele_source"`
+		AltReason      string    `json:"raisonnement"`
+		AltTool        string    `json:"outil"`
+		AltWhere       string    `json:"ou"`
+		AltWho         string    `json:"qui"`
+		By             string    `json:"by"`
+		Isolation      string    `json:"isolation"`
+		Machine        string    `json:"machine"`
+		Mode           string    `json:"mode"`
+		Model          string    `json:"model"`
+		ModelSource    string    `json:"model_source"`
+		Reasoning      string    `json:"reasoning"`
+		Requester      string    `json:"requester"`
+		Role           string    `json:"role"`
+		Tool           string    `json:"tool"`
+		Where          string    `json:"where"`
+		Who            string    `json:"who"`
 	}
 	if !isEmptyJSON(raw) {
 		if err := json.Unmarshal(raw, &r); err != nil {
@@ -42,7 +43,7 @@ func decodeLaunchEvent(raw json.RawMessage, content, causedBy string) (LaunchEve
 		Machine:     r.Machine,
 		Mode:        r.Mode,
 		Model:       firstNonEmpty(r.Model, r.AltModel),
-		ModelSource: r.ModelSource,
+		ModelSource: firstNonEmpty(r.ModelSource, r.AltModelSource),
 		Reasoning:   firstNonEmpty(r.Reasoning, r.AltReason),
 		Role:        r.Role,
 		Tool:        firstNonEmpty(r.Tool, r.AltTool),
@@ -64,6 +65,7 @@ func decodeLaunchDoneEvent(raw json.RawMessage, content string) (LaunchDoneEvent
 	var r struct {
 		Action        flexInt64 `json:"action"`
 		AltSilent     *int      `json:"muette"`
+		AltTool       string    `json:"outil"`
 		AltWhere      string    `json:"ou"`
 		Machine       string    `json:"machine"`
 		SilentSeconds *int      `json:"silent_seconds"`
@@ -84,7 +86,7 @@ func decodeLaunchDoneEvent(raw json.RawMessage, content string) (LaunchDoneEvent
 		ActionRaw:     r.Action.Raw,
 		Machine:       r.Machine,
 		SilentSeconds: silent,
-		Tool:          r.Tool,
+		Tool:          firstNonEmpty(r.Tool, r.AltTool),
 		Where:         firstNonEmpty(r.Where, r.AltWhere),
 	}
 	if ev.Machine == "" {

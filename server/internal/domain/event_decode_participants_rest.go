@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"strings"
 
 	"odea/server/internal/domain/eventlegacy"
 )
@@ -86,6 +87,7 @@ func decodeRemovedEvent(raw json.RawMessage, content, causedBy string) (RemovedE
 		Auto        bool   `json:"auto"`
 		Cause       string `json:"cause"`
 		Creator     string `json:"creator"`
+		EndReason   string `json:"end_reason"`
 		Exited      bool   `json:"exited"`
 		LeftSelf    bool   `json:"left_self"`
 		MandateLift bool   `json:"mandate_lifted"`
@@ -113,7 +115,7 @@ func decodeRemovedEvent(raw json.RawMessage, content, causedBy string) (RemovedE
 	ev := RemovedEvent{
 		Actor:         resolveActor(r.Actor, r.By, r.AltBy, r.AltWho, r.Who),
 		Auto:          r.Auto,
-		Cause:         parseRemoveCause(firstNonEmpty(r.Cause, r.AltBy, r.By), r.LeftSelf || r.AltLeftSelf),
+		Cause:         parseRemoveCause(r.Cause, firstNonEmpty(r.AltBy, r.By), r.LeftSelf || r.AltLeftSelf),
 		Creator:       firstNonEmpty(r.Creator, r.AltCreator),
 		Exited:        r.Exited || r.AltExited,
 		LeftSelf:      r.LeftSelf || r.AltLeftSelf,
@@ -123,6 +125,9 @@ func decodeRemovedEvent(raw json.RawMessage, content, causedBy string) (RemovedE
 		Removed:       firstNonEmpty(r.AltRemoved, r.Removed, r.Target),
 		Team:          firstNonEmpty(r.AltTeam, r.Team),
 		ThirdParty:    r.ThirdParty || r.AltThird,
+	}
+	if er := SessionEndReason(strings.TrimSpace(r.EndReason)); er.Valid() {
+		ev.EndReason = er
 	}
 	if ev.Removed == "" {
 		if who, rem, ok := eventlegacy.ParseRemovedGoLine(content); ok {
@@ -146,32 +151,50 @@ func decodeRemovedEvent(raw json.RawMessage, content, causedBy string) (RemovedE
 	return ev, ev.Required()
 }
 
-func parseRemoveCause(raw string, leftSelf bool) RemoveCause {
-	switch raw {
+func parseRemoveCauseTag(raw string) (RemoveCause, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "availability", "disposition":
-		return RemoveCauseAvailability
+		return RemoveCauseAvailability, true
 	case "team", "equipe":
-		return RemoveCauseTeam
+		return RemoveCauseTeam, true
 	case "departure", "organization", "depart":
-		return RemoveCauseDeparture
+		return RemoveCauseDeparture, true
 	case "system", "systeme":
-		return RemoveCauseSystem
+		return RemoveCauseSystem, true
+	case "session_ended", "session_terminee":
+		return RemoveCauseSessionEnded, true
+	case "muted", "sourdine":
+		return RemoveCauseMuted, true
 	case "left_self":
-		return RemoveCauseLeftSelf
+		return RemoveCauseLeftSelf, true
+	case "requested":
+		return RemoveCauseRequested, true
 	default:
-		if leftSelf {
-			return RemoveCauseLeftSelf
-		}
-		return RemoveCauseRequested
+		return "", false
 	}
+}
+
+func parseRemoveCause(rawCause, rawBy string, leftSelf bool) RemoveCause {
+	if c, ok := parseRemoveCauseTag(rawCause); ok {
+		return c
+	}
+	if c, ok := parseRemoveCauseTag(rawBy); ok {
+		return c
+	}
+	if leftSelf {
+		return RemoveCauseLeftSelf
+	}
+	return RemoveCauseRequested
 }
 
 func decodeLeftEvent(raw json.RawMessage, content, causedBy string) (LeftEvent, error) {
 	var r struct {
+		AltBy      string      `json:"par"`
 		AltCreator string      `json:"createur"`
 		AltReason  string      `json:"raison"`
 		AltWho     flexLeftWho `json:"qui"`
 		Auto       bool        `json:"auto"`
+		By         string      `json:"by"`
 		Creator    string      `json:"creator"`
 		MandateLft bool        `json:"mandate_lifted"`
 		MandatLft  bool        `json:"mandat_leve"`
@@ -183,16 +206,19 @@ func decodeLeftEvent(raw json.RawMessage, content, causedBy string) (LeftEvent, 
 			return LeftEvent{}, err
 		}
 	}
+	who := firstNonEmpty(r.AltWho.Name, r.Who)
 	ev := LeftEvent{
+		Actor:         resolveActor(flexActor{}, r.By, r.AltBy, who),
 		Auto:          r.Auto,
 		Creator:       firstNonEmpty(r.Creator, r.AltCreator),
 		MandateLifted: r.MandateLft || r.MandatLft,
 		Reason:        firstNonEmpty(r.AltReason, r.Reason),
-		Who:           firstNonEmpty(r.AltWho.Name, r.Who),
+		Who:           who,
+		WhoDetail:     r.AltWho.Detail,
 	}
 	if !ev.Auto && ev.Who == "" {
-		if who, reason, ok := eventlegacy.ParseLeftLine(content); ok {
-			ev.Who = eventlegacy.CleanActor(who)
+		if parsedWho, reason, ok := eventlegacy.ParseLeftLine(content); ok {
+			ev.Who = eventlegacy.CleanActor(parsedWho)
 			if ev.Reason == "" {
 				ev.Reason = reason
 			}
@@ -200,6 +226,9 @@ func decodeLeftEvent(raw json.RawMessage, content, causedBy string) (LeftEvent, 
 	}
 	if !ev.Auto && ev.Who == "" {
 		ev.Who = causedBy
+	}
+	if ev.Actor.Name == "" && ev.Who != "" {
+		ev.Actor.Name = ev.Who
 	}
 	return ev, ev.Required()
 }

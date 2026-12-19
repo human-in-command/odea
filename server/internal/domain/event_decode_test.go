@@ -156,3 +156,129 @@ func TestDecodeThreadEventActorOperateurAndFailures(t *testing.T) {
 		t.Fatalf("expected ErrIncompleteEvent for scheduled wake prose, got %v", err)
 	}
 }
+
+func TestDecodeRemovedCauseAndUnknownPreservesBy(t *testing.T) {
+	t.Parallel()
+
+	t.Run("session_ended from legacy session_terminee", func(t *testing.T) {
+		ev, err := DecodeThreadEvent("removed", json.RawMessage(`{"auto":true,"cause":"session_terminee","par":"systeme","retire":"a@m#C29"}`), "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		re := ev.(RemovedEvent)
+		if re.Cause != RemoveCauseSessionEnded || re.Actor.Kind != EventActorSystem || re.Removed != "a@m#C29" {
+			t.Fatalf("got %+v", re)
+		}
+	})
+
+	t.Run("session_ended canonical", func(t *testing.T) {
+		ev, err := DecodeThreadEvent("removed", json.RawMessage(`{"cause":"session_ended","removed":"a@m#C29"}`), "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if ev.(RemovedEvent).Cause != RemoveCauseSessionEnded {
+			t.Fatalf("got %+v", ev)
+		}
+	})
+
+	t.Run("muted from legacy sourdine", func(t *testing.T) {
+		ev, err := DecodeThreadEvent("removed", json.RawMessage(`{"cause":"sourdine","par":"systeme","quitte":true,"retire":"a@m#C12"}`), "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		re := ev.(RemovedEvent)
+		if re.Cause != RemoveCauseMuted || re.Actor.Kind != EventActorSystem || !re.LeftSelf {
+			t.Fatalf("got %+v", re)
+		}
+	})
+
+	t.Run("muted canonical", func(t *testing.T) {
+		ev, err := DecodeThreadEvent("removed", json.RawMessage(`{"cause":"muted","removed":"a@m#C12"}`), "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if ev.(RemovedEvent).Cause != RemoveCauseMuted {
+			t.Fatalf("got %+v", ev)
+		}
+	})
+
+	t.Run("unknown cause with par systeme never erases par nor rejects", func(t *testing.T) {
+		ev, err := DecodeThreadEvent("removed", json.RawMessage(`{"cause":"future_reason","par":"systeme","retire":"a@m#C1"}`), "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		re := ev.(RemovedEvent)
+		if re.Actor.Kind != EventActorSystem || re.Cause != RemoveCauseSystem {
+			t.Fatalf("got %+v, want system actor and system cause", re)
+		}
+	})
+
+	t.Run("unknown cause with par depart preserves departure cause", func(t *testing.T) {
+		ev, err := DecodeThreadEvent("removed", json.RawMessage(`{"cause":"future_reason","par":"depart","retire":"a@m#C1"}`), "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		re := ev.(RemovedEvent)
+		if re.Cause != RemoveCauseDeparture {
+			t.Fatalf("got %+v, want departure cause", re)
+		}
+	})
+
+	t.Run("unknown cause with par humain preserves human actor", func(t *testing.T) {
+		ev, err := DecodeThreadEvent("removed", json.RawMessage(`{"cause":"future_reason","par":"humain","qui":"louis@m","retire":"a@m#C1"}`), "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		re := ev.(RemovedEvent)
+		if re.Actor.Kind != EventActorHuman || re.Actor.Name != "louis@m" || re.Cause != RemoveCauseRequested {
+			t.Fatalf("got %+v, want human actor and requested cause", re)
+		}
+	})
+
+	t.Run("end_reason decoded on removed", func(t *testing.T) {
+		ev, err := DecodeThreadEvent("removed", json.RawMessage(`{"par":"systeme","cause":"session_terminee","end_reason":"stop_requested","retire":"a@m#C1"}`), "", "")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if ev.(RemovedEvent).EndReason != "stop_requested" {
+			t.Fatalf("got %+v", ev)
+		}
+	})
+}
+
+func TestDecodeRetainedScreenFields(t *testing.T) {
+	t.Parallel()
+
+	leftEv, err := DecodeThreadEvent("left", json.RawMessage(`{"auto":false,"par":"agent","qui":{"code":"C22","color_slot":1,"color_hex":"#112233","handle":"a@m","nom":"a@m#C22 Role","repo":"odea","role":"Role"},"raison":"done"}`), "", "")
+	if err != nil {
+		t.Fatalf("left decode: %v", err)
+	}
+	le := leftEv.(LeftEvent)
+	if le.Actor.Kind != EventActorAgent || le.WhoDetail == nil || le.WhoDetail.Code != "C22" || le.WhoDetail.Repo != "odea" || le.WhoDetail.ColorHex != "#112233" || le.WhoDetail.ColorSlot == nil || *le.WhoDetail.ColorSlot != 1 {
+		t.Fatalf("left got %+v (detail=%+v)", le, le.WhoDetail)
+	}
+
+	coldEv, err := DecodeThreadEvent("closed_cold", json.RawMessage(`{"fil":129,"jours":"xxx"}`), "", "")
+	if err != nil {
+		t.Fatalf("closed_cold decode: %v", err)
+	}
+	if coldEv.(ClosedColdEvent).DaysText != "xxx" {
+		t.Fatalf("closed_cold got %+v", coldEv)
+	}
+
+	launchEv, err := DecodeThreadEvent("launch", json.RawMessage(`{"qui":"op@a","modele_source":"demande"}`), "", "")
+	if err != nil {
+		t.Fatalf("launch decode: %v", err)
+	}
+	if launchEv.(LaunchEvent).ModelSource != "demande" {
+		t.Fatalf("launch got %+v", launchEv)
+	}
+
+	doneEv, err := DecodeThreadEvent("launch_done", json.RawMessage(`{"machine":"m1","outil":"claude"}`), "", "")
+	if err != nil {
+		t.Fatalf("launch_done decode: %v", err)
+	}
+	if doneEv.(LaunchDoneEvent).Tool != "claude" {
+		t.Fatalf("launch_done got %+v", doneEv)
+	}
+}

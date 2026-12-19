@@ -75,8 +75,9 @@ func (a *flexActor) UnmarshalJSON(b []byte) error {
 }
 
 type flexLeftWho struct {
-	Name string
-	Set  bool
+	Detail *LeftWhoDetail
+	Name   string
+	Set    bool
 }
 
 func (w *flexLeftWho) UnmarshalJSON(b []byte) error {
@@ -91,13 +92,49 @@ func (w *flexLeftWho) UnmarshalJSON(b []byte) error {
 		return nil
 	}
 	var obj struct {
-		Name string `json:"nom"`
+		Code       string `json:"code"`
+		ColorHex   string `json:"color_hex"`
+		ColorSlot  *int   `json:"color_slot"`
+		FrenchName string `json:"nom"`
+		Handle     string `json:"handle"`
+		Name       string `json:"name"`
+		Repo       string `json:"repo"`
+		Role       string `json:"role"`
 	}
 	if err := json.Unmarshal(b, &obj); err != nil {
 		return err
 	}
-	w.Name = strings.TrimSpace(obj.Name)
-	w.Set = w.Name != ""
+	name := firstNonEmpty(obj.FrenchName, obj.Name)
+	w.Name = name
+	w.Detail = &LeftWhoDetail{
+		Code:      strings.TrimSpace(obj.Code),
+		ColorHex:  strings.TrimSpace(obj.ColorHex),
+		ColorSlot: obj.ColorSlot,
+		Handle:    strings.TrimSpace(obj.Handle),
+		Name:      name,
+		Repo:      strings.TrimSpace(obj.Repo),
+		Role:      strings.TrimSpace(obj.Role),
+	}
+	w.Set = w.Name != "" || w.Detail.Handle != ""
+	return nil
+}
+
+type flexOptString struct {
+	Set bool
+	Val string
+}
+
+func (s *flexOptString) UnmarshalJSON(b []byte) error {
+	s.Set = true
+	t := bytes.TrimSpace(b)
+	if len(t) == 0 || bytes.Equal(t, []byte("null")) {
+		return nil
+	}
+	var v string
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	s.Val = strings.TrimSpace(v)
 	return nil
 }
 

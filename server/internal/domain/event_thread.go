@@ -70,7 +70,7 @@ func (e ClosedEvent) Required() error {
 // ClosedColdEvent records automatic thread closure after inactivity.
 type ClosedColdEvent struct {
 	Days     int    `json:"days"`
-	DaysText string `json:"-"`
+	DaysText string `json:"days_text,omitempty"`
 	HasDays  bool   `json:"-"`
 	Reason   string `json:"reason,omitempty"`
 	ThreadID int64  `json:"thread_id,omitempty"`

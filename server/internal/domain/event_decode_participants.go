@@ -135,8 +135,8 @@ type rawInvitedPayload struct {
 	Inviter       string                 `json:"inviter"`
 	Label         string                 `json:"label"`
 	Machine       string                 `json:"machine"`
-	Model         string                 `json:"model"`
-	ModelAlt      string                 `json:"modele"`
+	Model         flexOptString          `json:"model"`
+	ModelAlt      flexOptString          `json:"modele"`
 	Paused        bool                   `json:"paused"`
 	Pending       string                 `json:"pending"`
 	Predecessor   string                 `json:"predecessor"`
@@ -145,8 +145,8 @@ type rawInvitedPayload struct {
 	ProviderLabel string                 `json:"provider_libelle"`
 	Reason        string                 `json:"reason"`
 	ReasonCode    string                 `json:"reason_code"`
-	Reasoning     string                 `json:"reasoning"`
-	ReasoningAlt  string                 `json:"raisonnement"`
+	Reasoning     flexOptString          `json:"reasoning"`
+	ReasoningAlt  flexOptString          `json:"raisonnement"`
 	Refusals      []ChainRefusal         `json:"refusals"`
 	RequestedBy   string                 `json:"requested_by"`
 	Requester     string                 `json:"requester"`
@@ -285,8 +285,8 @@ func buildHandoffDetail(r rawInvitedPayload) *HandoffDetail {
 	if threshVal == nil {
 		threshVal = r.Threshold
 	}
-	model := firstNonEmpty(r.ModelAlt, r.Model)
-	reasoning := firstNonEmpty(r.ReasoningAlt, r.Reasoning)
+	model := firstNonEmpty(r.ModelAlt.Val, r.Model.Val)
+	reasoning := firstNonEmpty(r.ReasoningAlt.Val, r.Reasoning.Val)
 	return &HandoffDetail{
 		AccountSwitch:        r.AccountSwitch,
 		ActionID:             r.ActionID,
@@ -297,12 +297,12 @@ func buildHandoffDetail(r rawInvitedPayload) *HandoffDetail {
 		HandoffID:            r.HandoffID,
 		Hibernated:           r.Hibernated,
 		Model:                model,
-		ModelSet:             r.ModelAlt != "" || r.Model != "",
+		ModelSet:             r.ModelAlt.Set || r.Model.Set,
 		Predecessor:          firstNonEmpty(r.AltPred, r.Predecessor),
 		PredecessorSessionID: r.PredSessID,
 		Reason:               firstNonEmpty(r.Reason, r.AltReason),
 		Reasoning:            reasoning,
-		ReasoningSet:         r.ReasoningAlt != "" || r.Reasoning != "",
+		ReasoningSet:         r.ReasoningAlt.Set || r.Reasoning.Set,
 		RequestedBy:          r.RequestedBy,
 		Requester:            r.Requester,
 		Stage:                r.Stage,
@@ -334,17 +334,13 @@ func decodeInvitedStandard(r rawInvitedPayload, content, causedBy string) (Invit
 		Reason:   firstNonEmpty(r.AltReason, r.Reason),
 		Refusals: r.Refusals,
 	}
-	if r.History.IsBool {
-		b := r.History.Bool
-		ev.HistoryBool = &b
-	}
 	if cause == InviteCauseCreditMoved {
 		if r.CreditMoved != nil {
 			ev.CreditMoved = r.CreditMoved
 		} else {
 			ev.CreditMoved = &CreditMovedDetail{
 				CreditReason: r.AltCreditWhy,
-				Model:        firstNonEmpty(r.Model, r.ModelAlt),
+				Model:        firstNonEmpty(r.Model.Val, r.ModelAlt.Val),
 				Provider:     r.Provider,
 				Session:      r.Session,
 				Tool:         firstNonEmpty(r.Tool, r.ToolAlt),

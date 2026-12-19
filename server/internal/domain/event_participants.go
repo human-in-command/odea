@@ -124,7 +124,6 @@ type InvitedEvent struct {
 	Gateway     *GatewayEventDetail    `json:"gateway,omitempty"`
 	Handoff     *HandoffDetail         `json:"handoff,omitempty"`
 	History     string                 `json:"history,omitempty"`
-	HistoryBool *bool                  `json:"-"`
 	Invitee     string                 `json:"invitee,omitempty"`
 	Pending     InvitePendingState     `json:"pending,omitempty"`
 	Provider    string                 `json:"provider,omitempty"`
@@ -213,6 +212,7 @@ type RemovedEvent struct {
 	Auto          bool                `json:"auto,omitempty"`
 	Cause         RemoveCause         `json:"cause"`
 	Creator       string              `json:"creator,omitempty"`
+	EndReason     SessionEndReason    `json:"end_reason,omitempty"`
 	Exited        bool                `json:"exited,omitempty"`
 	Gateway       *GatewayEventDetail `json:"gateway,omitempty"`
 	LeftSelf      bool                `json:"left_self,omitempty"`
@@ -235,11 +235,11 @@ func (e RemovedEvent) Required() error {
 	if strings.TrimSpace(e.Removed) == "" {
 		return ErrIncompleteEvent
 	}
-	if e.LeftSelf || e.Exited {
+	if e.LeftSelf || e.Exited || e.Actor.Kind == EventActorSystem {
 		return nil
 	}
 	switch e.Cause {
-	case RemoveCauseSystem, RemoveCauseDeparture, RemoveCauseTeam:
+	case RemoveCauseSystem, RemoveCauseSessionEnded, RemoveCauseMuted, RemoveCauseDeparture, RemoveCauseTeam:
 		return nil
 	case RemoveCauseAvailability:
 		if strings.TrimSpace(e.Team) == "" {
@@ -254,13 +254,26 @@ func (e RemovedEvent) Required() error {
 	}
 }
 
+// LeftWhoDetail carries the display and tint fields of a voluntary departure actor.
+type LeftWhoDetail struct {
+	Code      string `json:"code,omitempty"`
+	ColorHex  string `json:"color_hex,omitempty"`
+	ColorSlot *int   `json:"color_slot,omitempty"`
+	Handle    string `json:"handle,omitempty"`
+	Name      string `json:"name,omitempty"`
+	Repo      string `json:"repo,omitempty"`
+	Role      string `json:"role,omitempty"`
+}
+
 // LeftEvent records a participant leaving a thread voluntarily or automatically.
 type LeftEvent struct {
-	Auto          bool   `json:"auto,omitempty"`
-	Creator       string `json:"creator,omitempty"`
-	MandateLifted bool   `json:"mandate_lifted,omitempty"`
-	Reason        string `json:"reason,omitempty"`
-	Who           string `json:"who,omitempty"`
+	Actor         EventActor     `json:"actor,omitempty"`
+	Auto          bool           `json:"auto,omitempty"`
+	Creator       string         `json:"creator,omitempty"`
+	MandateLifted bool           `json:"mandate_lifted,omitempty"`
+	Reason        string         `json:"reason,omitempty"`
+	Who           string         `json:"who,omitempty"`
+	WhoDetail     *LeftWhoDetail `json:"who_detail,omitempty"`
 }
 
 func (LeftEvent) Kind() EventKind { return EventKindLeft }
@@ -268,7 +281,8 @@ func (LeftEvent) threadEvent()    {}
 
 // Required verifies that LeftEvent is automatic or names who left.
 func (e LeftEvent) Required() error {
-	if e.Auto || strings.TrimSpace(e.Who) != "" {
+	if e.Auto || strings.TrimSpace(e.Who) != "" ||
+		(e.WhoDetail != nil && (strings.TrimSpace(e.WhoDetail.Name) != "" || strings.TrimSpace(e.WhoDetail.Handle) != "")) {
 		return nil
 	}
 	return ErrIncompleteEvent
