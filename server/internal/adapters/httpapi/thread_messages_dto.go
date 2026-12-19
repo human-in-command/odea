@@ -21,9 +21,9 @@ type messageItemResponse struct {
 	DeletedReason    *string                    `json:"deleted_reason"`
 	Delivery         *messageDeliveryResponse   `json:"delivery,omitempty"`
 	Display          domain.MessageDisplay      `json:"display,omitempty"`
-	Event            string                     `json:"event,omitempty"`
+	Event            domain.MessageEvent        `json:"event,omitempty"`
 	EventData        json.RawMessage            `json:"event_data,omitempty"`
-	Evidence         []json.RawMessage          `json:"evidence"`
+	Evidence         []messageEvidenceJSON      `json:"evidence"`
 	External         *messageExternalResponse   `json:"external,omitempty"`
 	Files            []messageFileResponse      `json:"files"`
 	For              *agentIdentityResponse     `json:"for"`
@@ -32,7 +32,7 @@ type messageItemResponse struct {
 	HiddenBy         *string                    `json:"hidden_by"`
 	ID               int64                      `json:"id"`
 	Kind             domain.MessageKind         `json:"kind"`
-	Options          json.RawMessage            `json:"options"`
+	Options          []string                   `json:"options"`
 	Reactions        []reactionGroupJSON        `json:"reactions"`
 	Recommended      *int                       `json:"recommended"`
 	RemovedAt        *string                    `json:"removed_at"`
@@ -40,10 +40,20 @@ type messageItemResponse struct {
 	ReplyToDefaulted bool                       `json:"reply_to_defaulted"`
 	Request          *messageRequestResponse    `json:"request"`
 	Secret           *messageSecretResponse     `json:"secret,omitempty"`
-	SecretLike       []json.RawMessage          `json:"secret_like"`
+	SecretLike       []string                   `json:"secret_like"`
 	Summary          *string                    `json:"summary"`
 	ThreadID         int64                      `json:"thread_id"`
 	WithdrawnAt      *string                    `json:"withdrawn_at"`
+}
+
+// messageEvidenceJSON is a command evidence block attached to a message.
+type messageEvidenceJSON struct {
+	Command   string  `json:"command,omitempty"`
+	ExitCode  *int    `json:"exit_code,omitempty"`
+	Host      string  `json:"host,omitempty"`
+	Output    *string `json:"output,omitempty"`
+	RanAt     *string `json:"ran_at,omitempty"`
+	Truncated *bool   `json:"truncated,omitempty"`
 }
 
 // messageAttachmentResponse is the attachment of a message; deck_id is absent
@@ -96,7 +106,7 @@ type messageExternalResponse struct {
 // and recipients carry the same list.
 type messageRequestResponse struct {
 	Announcement *announcementResponse `json:"announcement,omitempty"`
-	Options      json.RawMessage       `json:"options,omitempty"`
+	Options      []string              `json:"options,omitempty"`
 	Recipients   []requestStatusJSON   `json:"recipients"`
 	Recommended  *int                  `json:"recommended,omitempty"`
 	Statuses     []requestStatusJSON   `json:"statuses"`

@@ -138,7 +138,7 @@ func (rw rawWakeup) toJSON(viewerUserID int64, now time.Time, agentsMap map[int6
 		SetBy:              nullableStrPtr(setBy),
 		SetBySession:       nullableStrPtr(setBySess),
 		SetOn:              rw.setAt.UTC().Format(time.RFC3339Nano),
-		State:              rw.state,
+		State:              domain.WakeupState(rw.state),
 		ThreadID:           rw.tid,
 		Times:              rw.fireCount,
 	}

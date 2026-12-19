@@ -86,12 +86,12 @@ func buildMachineOpenSessionItem(
 		HasAccount:       hasAccount,
 		Deliverer:        sr.Deliverer,
 	})
-	var capsMap map[string]json.RawMessage
+	var capsMap map[string]capabilityEntryJSON
 	if declObj != nil {
 		// Its connector did speak: what is left unsaid is not its absence.
 		capsMap = rewriteCapabilityReasonNotDeclared(caps)
 	} else {
-		capsMap = capsToRawMap(caps)
+		capsMap = caps
 	}
 	return machineSessionItemJSON{
 		SessionID:         sr.SessionID,
@@ -143,10 +143,10 @@ func buildMachineOpenSessionItem(
 func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) map[string]capabilityEntryJSON {
 	defaultCaps := map[string]capabilityEntryJSON{
 		"odea/host.fs.browse": {
-			State:  "no",
-			Kind:   string(apiv3.CapabilityUnavailable),
-			Reason: json.RawMessage("null"), ReasonCode: ptrOf(string(domain.NoticeNoConnectorHost)),
-			Level: "machine",
+			State:      domain.CapabilityAnswerNo,
+			Kind:       string(apiv3.CapabilityUnavailable),
+			ReasonCode: ptrOf(string(domain.NoticeNoConnectorHost)),
+			Level:      domain.CapabilityLevelMachine,
 		},
 	}
 	if machDecl == nil {
@@ -238,8 +238,8 @@ func buildInventoryToolsJSON(
 			Tool:          tName,
 			State:         st,
 			Installed:     installed,
-			Version:       tm["version"],
-			SourceVersion: tm["source_version"],
+			Version:       decodeJSONStringPtr(tm["version"]),
+			SourceVersion: decodeJSONStringPtr(tm["source_version"]),
 			Family:        toolFamilyName(tName),
 			Level:         instRes.instLevelByTool[tName],
 			Deprecated:    false,
@@ -305,9 +305,9 @@ func buildInventoryAccountsJSON(invRaw map[string]json.RawMessage) []inventoryAc
 		}
 		invAccounts = append(invAccounts, inventoryAccountJSON{
 			Provider:         stringFromRawMap(am, "provider", "fournisseur"),
-			Label:            lbl,
+			Label:            decodeJSONStringPtr(lbl),
 			State:            normalizeInventoryState(stringFromRawMap(am, "state", "etat")),
-			StableIdentifier: stabID,
+			StableIdentifier: decodeJSONStringPtr(stabID),
 		})
 	}
 	return invAccounts

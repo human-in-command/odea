@@ -179,7 +179,7 @@ func TestWorkerServiceIntegration(t *testing.T) {
 		`, wakeupID).Scan(&state, &fireCount, &nextFireAt, &lastMsgID, &finishedAt); err != nil {
 			t.Fatalf("query wakeup: %v", err)
 		}
-		if state != domain.WakeupStateDone {
+		if state != string(domain.WakeupStateDone) {
 			t.Fatalf("wakeup state = %q, want %q", state, domain.WakeupStateDone)
 		}
 		if fireCount != 1 || nextFireAt != nil || lastMsgID == nil || finishedAt == nil {
@@ -230,7 +230,7 @@ func TestWorkerServiceIntegration(t *testing.T) {
 		if err := pool.QueryRow(ctx, `SELECT state, fire_count, next_fire_at FROM wakeups WHERE id = $1`, wakeupID).Scan(&state, &fireCount, &nextFire); err != nil {
 			t.Fatalf("query wakeup after tick 1: %v", err)
 		}
-		if state != domain.WakeupStateActive || fireCount != 1 || nextFire == nil || !nextFire.Equal(baseNow.Add(5*time.Minute)) {
+		if state != string(domain.WakeupStateActive) || fireCount != 1 || nextFire == nil || !nextFire.Equal(baseNow.Add(5*time.Minute)) {
 			t.Fatalf("after tick 1: state=%q count=%d next=%v", state, fireCount, nextFire)
 		}
 
@@ -243,7 +243,7 @@ func TestWorkerServiceIntegration(t *testing.T) {
 		if err := pool.QueryRow(ctx, `SELECT state, fire_count, next_fire_at FROM wakeups WHERE id = $1`, wakeupID).Scan(&state, &fireCount, &nextFire); err != nil {
 			t.Fatalf("query wakeup after tick 2: %v", err)
 		}
-		if state != domain.WakeupStateDone || fireCount != 2 || nextFire != nil {
+		if state != string(domain.WakeupStateDone) || fireCount != 2 || nextFire != nil {
 			t.Fatalf("after tick 2: state=%q count=%d next=%v, want done/2/nil", state, fireCount, nextFire)
 		}
 		clk.Set(baseNow)

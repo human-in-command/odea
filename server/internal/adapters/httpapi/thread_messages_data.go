@@ -128,17 +128,25 @@ type messageExtraNeeds struct {
 	handles, bareNames []string
 }
 
-func decodeCanonicalRawSlice(raw []byte) []json.RawMessage {
+func decodeEvidenceSlice(raw []byte) []messageEvidenceJSON {
 	if len(raw) == 0 {
-		return []json.RawMessage{}
+		return []messageEvidenceJSON{}
 	}
 	var items []json.RawMessage
 	if json.Unmarshal(raw, &items) != nil || items == nil {
-		return []json.RawMessage{}
+		return []messageEvidenceJSON{}
 	}
-	out := make([]json.RawMessage, 0, len(items))
+	out := make([]messageEvidenceJSON, 0, len(items))
 	for _, it := range items {
-		out = append(out, canonicalRawJSON(it))
+		var ev messageEvidenceJSON
+		if json.Unmarshal(it, &ev) == nil && (ev.Command != "" || ev.Host != "" || ev.Output != nil) {
+			out = append(out, ev)
+			continue
+		}
+		var s string
+		if json.Unmarshal(it, &s) == nil && s != "" {
+			out = append(out, messageEvidenceJSON{Command: s})
+		}
 	}
 	return out
 }
@@ -146,9 +154,9 @@ func decodeCanonicalRawSlice(raw []byte) []json.RawMessage {
 // decodeMessageExtraJSON decodes the JSON columns of a message's extras, with
 // the empty defaults the wire shape needs.
 func decodeMessageExtraJSON(ex *messageExtra, evRaw, secRaw, optRaw, evtRaw []byte) {
-	ex.evidence = decodeCanonicalRawSlice(evRaw)
-	ex.secretLike = decodeCanonicalRawSlice(secRaw)
-	ex.options = canonicalRawJSON(optRaw)
+	ex.evidence = decodeEvidenceSlice(evRaw)
+	ex.secretLike = decodeStringSlice(secRaw)
+	ex.options = decodeOptionsSlice(optRaw)
 	if len(evtRaw) > 0 {
 		ex.eventDataRaw = append([]byte(nil), evtRaw...)
 		ex.eventData = canonicalRawJSON(evtRaw)

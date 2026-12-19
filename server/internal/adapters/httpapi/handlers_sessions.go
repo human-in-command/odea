@@ -82,7 +82,7 @@ type declareSessionIdentityJSON struct {
 type declareSessionResponseJSON struct {
 	SessionID      int64                         `json:"session_id"`
 	Code           string                        `json:"code"`
-	Outcome        string                        `json:"outcome"`
+	Outcome        domain.SessionStartOutcome    `json:"outcome"`
 	Adapter        string                        `json:"adapter"`
 	WakeMode       domain.WakeMode               `json:"wake_mode"`
 	Role           string                        `json:"role"`
@@ -145,7 +145,7 @@ func (rt *Router) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 	resp := declareSessionResponseJSON{
 		SessionID:      res.Session.ID,
 		Code:           res.Session.Code,
-		Outcome:        res.Outcome,
+		Outcome:        domain.SessionStartOutcome(res.Outcome),
 		Adapter:        res.Session.Adapter,
 		WakeMode:       res.Session.WakeMode,
 		Role:           res.Session.Role,

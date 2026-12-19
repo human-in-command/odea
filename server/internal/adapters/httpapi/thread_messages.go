@@ -14,9 +14,9 @@ import (
 // event data.
 type messageExtra struct {
 	replyToDefaulted bool
-	evidence         []json.RawMessage
-	secretLike       []json.RawMessage
-	options          json.RawMessage
+	evidence         []messageEvidenceJSON
+	secretLike       []string
+	options          []string
 	recommended      *int
 	deletedAt        *time.Time
 	deletedBy        *string
@@ -219,7 +219,7 @@ func messageRefTexts(items []messageItemResponse) []string {
 		if it.Summary != nil && *it.Summary != "" {
 			refTexts = append(refTexts, *it.Summary)
 		}
-		refTexts = appendOptionRefTexts(refTexts, it.Options)
+		refTexts = append(refTexts, it.Options...)
 	}
 	return refTexts
 }

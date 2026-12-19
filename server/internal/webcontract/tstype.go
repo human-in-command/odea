@@ -181,6 +181,13 @@ func (r *Renderer) ownShape(t types.Type) (tsType, bool) {
 	}
 	if fn := method(named, declareMethod); fn != nil {
 		if text, ok := r.declared(fn); ok {
+			if named.TypeArgs().Len() == 1 && strings.Contains(text, "%s") {
+				inner := r.expr(named.TypeArgs().At(0))
+				if text == "%s | null" {
+					return tsType{text: inner.text, null: true}, true
+				}
+				return tsType{text: fmt.Sprintf(text, inner.elem())}, true
+			}
 			return tsType{text: text}, true
 		}
 		return r.fail("%s.%s must return a constant string", named, declareMethod), true

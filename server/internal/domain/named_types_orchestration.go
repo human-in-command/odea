@@ -252,3 +252,41 @@ func AllWaitRejectedCodes() []WaitRejectedCode {
 
 // Valid reports whether c is one of the closed list.
 func (c WaitRejectedCode) Valid() bool { return inList(c, AllWaitRejectedCodes()) }
+
+// HealthStatus is the overall status reported by GET /api/v3/health.
+type HealthStatus string
+
+// Health statuses.
+const (
+	HealthStatusOK       HealthStatus = "ok"
+	HealthStatusDegraded HealthStatus = "degraded"
+)
+
+// AllHealthStatuses returns every health status.
+func AllHealthStatuses() []HealthStatus {
+	return []HealthStatus{HealthStatusOK, HealthStatusDegraded}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s HealthStatus) Valid() bool { return inList(s, AllHealthStatuses()) }
+
+// LaunchModelSource is how a launched session's model was chosen.
+type LaunchModelSource string
+
+// Launch model sources.
+const (
+	LaunchModelSourceAgora       LaunchModelSource = "agora"
+	LaunchModelSourceArbitration LaunchModelSource = "arbitration"
+	LaunchModelSourceRequested   LaunchModelSource = "requested"
+	LaunchModelSourceTool        LaunchModelSource = "tool"
+)
+
+// AllLaunchModelSources returns every launch model source.
+func AllLaunchModelSources() []LaunchModelSource {
+	return []LaunchModelSource{
+		LaunchModelSourceAgora, LaunchModelSourceArbitration, LaunchModelSourceRequested, LaunchModelSourceTool,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s LaunchModelSource) Valid() bool { return inList(s, AllLaunchModelSources()) }

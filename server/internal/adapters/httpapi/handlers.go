@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -505,10 +504,10 @@ func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Req
 		}
 		for i, s := range list {
 			if cm, ok := metaByID[s.ID]; ok {
-				items[i].Deliverer, _ = json.Marshal(cm.deliverer)
+				items[i].Deliverer = optPtr(cm.deliverer)
 				items[i].MeasuredAt = cm.measuredAt
 			} else {
-				items[i].Deliverer = json.RawMessage("null")
+				items[i].Deliverer = optNull[string]()
 				items[i].MeasuredAt = nil
 			}
 		}

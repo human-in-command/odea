@@ -343,7 +343,7 @@ func leaveRemainingRows(allParts, leavingRows []domain.ThreadParticipant, agentI
 
 func leaveCoversCreator(th domain.Thread, ident resolvedActorIdentity, leavingMode string, leavingRows []domain.ThreadParticipant, agentStillPresent bool) bool {
 	for _, p := range leavingRows {
-		if p.Role == domain.ParticipantRoleCreator {
+		if p.Role == string(domain.ParticipantRoleCreator) {
 			return true
 		}
 	}

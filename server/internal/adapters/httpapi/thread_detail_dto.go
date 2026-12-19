@@ -1,11 +1,13 @@
 package httpapi
 
+import "odea/server/internal/domain"
+
 // threadDetailResponse is a thread on the wire. Fields follow the sorted JSON
 // names, the order the former map encoder used. The context fields (spaces,
 // all_spaces, context_projects, awaits_me, my_wakeup) come from the thread's
 // derived context.
 type threadDetailResponse struct {
-	Access             string                            `json:"access"`
+	Access             domain.ThreadAccess               `json:"access"`
 	AccessEditable     bool                              `json:"access_editable"`
 	AccessReason       *string                           `json:"access_reason"`
 	AllSpaces          bool                              `json:"all_spaces"`
@@ -14,7 +16,7 @@ type threadDetailResponse struct {
 	ClosedAt           *string                           `json:"closed_at"`
 	ClosedBy           *string                           `json:"closed_by"`
 	ClosedByCreator    *bool                             `json:"closed_by_creator"`
-	ClosedReason       *string                           `json:"closed_reason"`
+	ClosedReason       *domain.ThreadClosedReason        `json:"closed_reason"`
 	Conclusion         *string                           `json:"conclusion"`
 	ContextProjects    []string                          `json:"context_projects"`
 	CreatedAt          string                            `json:"created_at"`
@@ -46,14 +48,14 @@ type threadDetailResponse struct {
 	ReopenedAt         *string                           `json:"reopened_at"`
 	Scope              string                            `json:"scope"`
 	Spaces             []string                          `json:"spaces"`
-	State              string                            `json:"state"`
+	State              domain.ThreadState                `json:"state"`
 	Subject            string                            `json:"subject"`
 	SystemMessageID    *int64                            `json:"system_message_id,omitempty"`
 	Team               *threadTeamResponse               `json:"team"`
 	TeamVisibility     *string                           `json:"team_visibility"`
-	Tier               string                            `json:"tier"`
+	Tier               domain.ThreadTier                 `json:"tier"`
 	Tints              threadTintsResponse               `json:"tints"`
-	Type               string                            `json:"type"`
+	Type               domain.ThreadType                 `json:"type"`
 	VisibleTo          []string                          `json:"visible_to"`
 	Wakeups            []threadWakeupResponse            `json:"wakeups"`
 }
@@ -107,7 +109,7 @@ type threadDetailParticipantResponse struct {
 	Ref               string                          `json:"ref,omitempty"`
 	Repo              *string                         `json:"repo"`
 	RequestedLevel    *string                         `json:"requested_level"`
-	Role              string                          `json:"role"`
+	Role              domain.ParticipantRole          `json:"role"`
 	SessionCode       *string                         `json:"session_code"`
 	SessionEndedAt    *string                         `json:"session_ended_at"`
 	SessionID         *int64                          `json:"session_id"`
@@ -121,31 +123,31 @@ type threadDetailParticipantResponse struct {
 
 // threadWakeupResponse is one wakeup set on a thread.
 type threadWakeupResponse struct {
-	Body               string  `json:"body"`
-	Cadence            string  `json:"cadence"`
-	Days               *string `json:"days"`
-	EndLabel           string  `json:"end_label"`
-	EndReason          *string `json:"end_reason"`
-	EndsAt             string  `json:"ends_at"`
-	FinishedAt         *string `json:"finished_at"`
-	FinishedLabel      *string `json:"finished_label"`
-	FireCount          int     `json:"fire_count"`
-	FirstAtTime        string  `json:"first_at_time"`
-	IntervalSeconds    *int    `json:"interval_seconds"`
-	LastAtTime         *string `json:"last_at_time"`
-	LastDeliveredAt    *string `json:"last_delivered_at"`
-	LastDeliveredCount *int    `json:"last_delivered_count"`
-	MaxFires           int     `json:"max_fires"`
-	MaxTimes           int     `json:"max_times"`
-	NextAt             *string `json:"next_at"`
-	NextLabel          *string `json:"next_label"`
-	Number             int64   `json:"number"`
-	SetBy              *string `json:"set_by"`
-	SetBySession       *string `json:"set_by_session"`
-	SetOn              string  `json:"set_on"`
-	State              string  `json:"state"`
-	ThreadID           int64   `json:"thread_id"`
-	Times              int     `json:"times"`
+	Body               string             `json:"body"`
+	Cadence            string             `json:"cadence"`
+	Days               *string            `json:"days"`
+	EndLabel           string             `json:"end_label"`
+	EndReason          *string            `json:"end_reason"`
+	EndsAt             string             `json:"ends_at"`
+	FinishedAt         *string            `json:"finished_at"`
+	FinishedLabel      *string            `json:"finished_label"`
+	FireCount          int                `json:"fire_count"`
+	FirstAtTime        string             `json:"first_at_time"`
+	IntervalSeconds    *int               `json:"interval_seconds"`
+	LastAtTime         *string            `json:"last_at_time"`
+	LastDeliveredAt    *string            `json:"last_delivered_at"`
+	LastDeliveredCount *int               `json:"last_delivered_count"`
+	MaxFires           int                `json:"max_fires"`
+	MaxTimes           int                `json:"max_times"`
+	NextAt             *string            `json:"next_at"`
+	NextLabel          *string            `json:"next_label"`
+	Number             int64              `json:"number"`
+	SetBy              *string            `json:"set_by"`
+	SetBySession       *string            `json:"set_by_session"`
+	SetOn              string             `json:"set_on"`
+	State              domain.WakeupState `json:"state"`
+	ThreadID           int64              `json:"thread_id"`
+	Times              int                `json:"times"`
 }
 
 // threadGuestResponse is a guest (gateway) on a thread; presence is null until it is activated.
@@ -190,16 +192,16 @@ type threadHandoffResponse struct {
 // threadCallerResponse says whether the caller takes part in the thread, as
 // which role and from which message.
 type threadCallerResponse struct {
-	Participant bool    `json:"participant"`
-	ReadsFrom   *int64  `json:"reads_from"`
-	Role        *string `json:"role"`
+	Participant bool                    `json:"participant"`
+	ReadsFrom   *int64                  `json:"reads_from"`
+	Role        *domain.ParticipantRole `json:"role"`
 }
 
 // threadDetailMandateResponse is the mandate of a thread.
 type threadDetailMandateResponse struct {
-	Holder *agentIdentityResponse `json:"holder"`
-	Mode   string                 `json:"mode"`
-	Since  *string                `json:"since"`
+	Holder *agentIdentityResponse   `json:"holder"`
+	Mode   domain.ThreadMandateMode `json:"mode"`
+	Since  *string                  `json:"since"`
 }
 
 // threadTintsResponse is the colour slots of the repos of a thread; takeovers is always empty.

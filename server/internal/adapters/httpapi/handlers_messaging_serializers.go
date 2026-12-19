@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"time"
 
@@ -106,7 +105,7 @@ func messageToJSON(m domain.Message, actor domain.Actor) messageJSON {
 
 func messageToJSONForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]agentIdentityRow, sessMap map[int64]sessionRuntimeRow, threadTeamName string) messageJSON {
 	authorObj, externalMark, deletedBy := messageAuthorForViewer(m, actor, agentsMap, sessMap, threadTeamName)
-	parsedOpts := canonicalRawJSON(m.Options)
+	parsedOpts := decodeOptionsSlice(m.Options)
 	msgContent := m.Content
 	if m.Kind == domain.MessageKindSystem {
 		msgContent = domain.SanitizeSystemText(m.Content, masksForSystemMessage(m, nil, actor.UserID, agentsMap, sessMap))
@@ -125,7 +124,7 @@ func messageToJSONForViewer(m domain.Message, actor domain.Actor, agentsMap map[
 		ReplyToDefaulted: m.ReplyToDefaulted,
 		Options:          parsedOpts,
 		Recommended:      m.Recommended,
-		Event:            nullableStrPtr(m.Event),
+		Event:            (*domain.MessageEvent)(nullableStrPtr(m.Event)),
 		Carrier:          m.Carrier,
 		Files:            messageFilesToJSON(m.Files),
 		CreatedAt:        m.CreatedAt.UTC().Format(time.RFC3339Nano),
@@ -232,7 +231,7 @@ func messageExternalMark(ident agentIdentityRow, actor domain.Actor, threadTeamN
 	}
 }
 
-func messageRequestForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]agentIdentityRow, parsedOpts json.RawMessage) *messageRequestJSON {
+func messageRequestForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]agentIdentityRow, parsedOpts []string) *messageRequestJSON {
 	if m.Kind != domain.MessageKindRequest {
 		return nil
 	}

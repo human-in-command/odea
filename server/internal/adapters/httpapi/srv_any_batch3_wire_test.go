@@ -130,8 +130,8 @@ func TestSrvAnyBatch3WireParity(t *testing.T) {
 		}
 
 		caps := map[string]capabilityEntryJSON{
-			"rewritten": {State: "no", Kind: "unavailable", Reason: json.RawMessage(`"offline"`), ReasonCode: ptrOf(string(domain.NoticeNoActiveConnector)), Level: "session"},
-			"untouched": {State: "yes", Kind: "available", Reason: json.RawMessage(`null`), Level: "machine"},
+			"rewritten": {State: domain.CapabilityAnswerNo, Kind: "unavailable", Reason: ptrOf("offline"), ReasonCode: ptrOf(string(domain.NoticeNoActiveConnector)), Level: domain.CapabilityLevelSession},
+			"untouched": {State: domain.CapabilityAnswerYes, Kind: "available", Level: domain.CapabilityLevelMachine},
 		}
 		wantBytes, err := json.Marshal(legacyRewrite(caps))
 		if err != nil {
