@@ -219,3 +219,6 @@ route missing from spec: GET /api/v3/admin/overview
 route missing from spec: GET /api/v3/admin/telemetry/functional
 route missing from spec: PATCH /api/v3/admin/feedback/{id}
 route missing from spec: POST /api/v3/admin/threads/{thread_id}/goal/confirm
+GET /api/v3/admin/machines $.items[].active_token.rotated_at: field missing from code
+GET /api/v3/admin/machines $.items[].active_token: nullable in code, not in spec
+GET /api/v3/admin/machines $.items[].active_token: spec lists no required keys, the code requires some

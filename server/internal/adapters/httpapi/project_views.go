@@ -26,13 +26,13 @@ type projectViewJSON struct {
 	DisplayName           string                  `json:"display_name"`
 	Status                string                  `json:"status"`
 	CurrentVersion        int                     `json:"current_version"`
-	ModifiedAt            any                     `json:"modified_at"`
-	VerifiedAt            any                     `json:"verified_at"`
-	VerifiedBy            any                     `json:"verified_by"`
-	Mark                  any                     `json:"mark"`
-	MarkReason            any                     `json:"mark_reason"`
-	MarkAt                any                     `json:"mark_at"`
-	MarkBy                any                     `json:"mark_by"`
+	ModifiedAt            *string                 `json:"modified_at"`
+	VerifiedAt            *string                 `json:"verified_at"`
+	VerifiedBy            *string                 `json:"verified_by"`
+	Mark                  *string                 `json:"mark"`
+	MarkReason            *string                 `json:"mark_reason"`
+	MarkAt                *string                 `json:"mark_at"`
+	MarkBy                *string                 `json:"mark_by"`
 	MergedIntoID          *int64                  `json:"merged_into_id"`
 	CreatedAt             string                  `json:"created_at"`
 	UpdatedAt             string                  `json:"updated_at"`
@@ -95,7 +95,7 @@ type mandateHistoryJSON struct {
 	Active     bool    `json:"active"`
 	GrantedAt  string  `json:"granted_at"`
 	GrantedBy  string  `json:"granted_by"`
-	RevokedAt  any     `json:"revoked_at"`
+	RevokedAt  *string `json:"revoked_at"`
 	RevokedBy  *string `json:"revoked_by"`
 }
 
@@ -124,23 +124,23 @@ type machineJSON struct {
 }
 
 type forYouProjectAlertJSON struct {
-	ID             int64           `json:"id"`
-	RepositoryID   int64           `json:"repository_id"`
-	RepositoryKey  string          `json:"repository_key"`
-	RepositoryName string          `json:"repository_name"`
-	DisplayName    string          `json:"display_name"`
-	Spaces         *[]string       `json:"spaces,omitempty"`
-	AllSpaces      *bool           `json:"all_spaces,omitempty"`
-	Kind           string          `json:"kind"`
-	BaseVersion    *int            `json:"base_version"`
-	NewVersion     *int            `json:"new_version"`
-	BaseAuthor     json.RawMessage `json:"base_author,omitempty"`
-	NewAuthor      json.RawMessage `json:"new_author,omitempty"`
-	ActorLabel     string          `json:"actor_label"`
-	Reason         string          `json:"reason"`
-	Diff           any             `json:"diff"`
-	DisputeAt      json.RawMessage `json:"dispute_at,omitempty"`
-	CreatedAt      string          `json:"created_at"`
+	ID             int64                   `json:"id"`
+	RepositoryID   int64                   `json:"repository_id"`
+	RepositoryKey  string                  `json:"repository_key"`
+	RepositoryName string                  `json:"repository_name"`
+	DisplayName    string                  `json:"display_name"`
+	Spaces         *[]string               `json:"spaces,omitempty"`
+	AllSpaces      *bool                   `json:"all_spaces,omitempty"`
+	Kind           string                  `json:"kind"`
+	BaseVersion    *int                    `json:"base_version"`
+	NewVersion     *int                    `json:"new_version"`
+	BaseAuthor     json.RawMessage         `json:"base_author,omitempty"`
+	NewAuthor      json.RawMessage         `json:"new_author,omitempty"`
+	ActorLabel     string                  `json:"actor_label"`
+	Reason         string                  `json:"reason"`
+	Diff           []domain.SheetDiffEntry `json:"diff"`
+	DisputeAt      json.RawMessage         `json:"dispute_at,omitempty"`
+	CreatedAt      string                  `json:"created_at"`
 }
 
 // rawJSONOrNull marshals a pointer or optional value preserving the
@@ -224,7 +224,7 @@ func (rt *Router) buildProjectMandateHistoryJSON(ctx context.Context, repository
 		out = append(out, mandateHistoryJSON{
 			ID: row.ID, Scope: row.Scope, Exceptions: row.Exceptions,
 			Active: row.RevokedAt == nil, GrantedAt: row.GrantedAt.UTC().Format(time.RFC3339Nano),
-			GrantedBy: row.GrantedBy, RevokedAt: nullableTime(row.RevokedAt), RevokedBy: row.RevokedBy,
+			GrantedBy: row.GrantedBy, RevokedAt: nullableTimeStr(row.RevokedAt), RevokedBy: row.RevokedBy,
 		})
 	}
 	return out
@@ -352,8 +352,8 @@ func (rt *Router) populateMissingProjectAlertKeys(ctx context.Context, list []ap
 	}
 }
 
-func (rt *Router) loadProjectAlertDiffs(ctx context.Context, projectAlerts []ports.UIProjectAlert) map[int64]any {
-	alertDiffs := make(map[int64]any)
+func (rt *Router) loadProjectAlertDiffs(ctx context.Context, projectAlerts []ports.UIProjectAlert) map[int64][]domain.SheetDiffEntry {
+	alertDiffs := make(map[int64][]domain.SheetDiffEntry)
 	if rt.deps.Projects == nil || len(projectAlerts) == 0 {
 		return alertDiffs
 	}
@@ -369,7 +369,7 @@ func (rt *Router) loadProjectAlertDiffs(ctx context.Context, projectAlerts []por
 		if len(raw) == 0 {
 			continue
 		}
-		var parsed any
+		var parsed []domain.SheetDiffEntry
 		if json.Unmarshal(raw, &parsed) == nil {
 			alertDiffs[id] = parsed
 		}
@@ -389,13 +389,13 @@ func buildForYouProjectAlertFromService(it app.ForYouAlert, repoKey string) forY
 		BaseVersion: a.BaseVersion, NewVersion: a.NewVersion,
 		BaseAuthor: rawJSONOrNull(it.BaseAuthor), NewAuthor: rawJSONOrNull(it.NewAuthor),
 		ActorLabel: a.ActorLabel, Reason: a.Reason, Diff: diff,
-		DisputeAt: rawJSONOrNull(formatOptionalTime(a.DisputeAt)), CreatedAt: a.CreatedAt.UTC().Format(time.RFC3339Nano),
+		DisputeAt: rawJSONOrNull(nullableTimeStr(a.DisputeAt)), CreatedAt: a.CreatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 
-func buildForYouProjectAlertFallback(a ports.UIProjectAlert, diffVal any) forYouProjectAlertJSON {
+func buildForYouProjectAlertFallback(a ports.UIProjectAlert, diffVal []domain.SheetDiffEntry) forYouProjectAlertJSON {
 	if diffVal == nil {
-		diffVal = []any{}
+		diffVal = []domain.SheetDiffEntry{}
 	}
 	spaces := nonNilStrings(a.Spaces)
 	allSpaces := a.AllSpaces
@@ -429,9 +429,9 @@ func projectViewToJSON(pv app.ProjectView) projectViewJSON {
 		m := mandateToJSON(*pv.Mandate)
 		mandateView = &m
 	}
-	var modifiedAt any
+	var modifiedAt *string
 	if pv.Sheet != nil {
-		modifiedAt = pv.Sheet.CreatedAt.UTC().Format(time.RFC3339Nano)
+		modifiedAt = ptrOf(pv.Sheet.CreatedAt.UTC().Format(time.RFC3339Nano))
 	}
 	out := projectViewJSON{
 		ID:              r.ID,
@@ -445,12 +445,12 @@ func projectViewToJSON(pv app.ProjectView) projectViewJSON {
 		Status:          r.Status,
 		CurrentVersion:  r.CurrentVersion,
 		ModifiedAt:      modifiedAt,
-		VerifiedAt:      formatOptionalTime(r.VerifiedAt),
-		VerifiedBy:      nullableStringJSON(r.VerifiedBy),
-		Mark:            nullableStringJSON(r.Mark),
-		MarkReason:      nullableStringJSON(r.MarkReason),
-		MarkAt:          formatOptionalTime(r.MarkAt),
-		MarkBy:          nullableStringJSON(r.MarkBy),
+		VerifiedAt:      nullableTimeStr(r.VerifiedAt),
+		VerifiedBy:      nullableStrPtr(r.VerifiedBy),
+		Mark:            nullableStrPtr(r.Mark),
+		MarkReason:      nullableStrPtr(r.MarkReason),
+		MarkAt:          nullableTimeStr(r.MarkAt),
+		MarkBy:          nullableStrPtr(r.MarkBy),
 		MergedIntoID:    r.MergedIntoID,
 		CreatedAt:       r.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:       r.UpdatedAt.UTC().Format(time.RFC3339Nano),
