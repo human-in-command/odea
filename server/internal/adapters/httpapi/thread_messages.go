@@ -14,8 +14,8 @@ import (
 // event data.
 type messageExtra struct {
 	replyToDefaulted bool
-	evidence         []json.RawMessage
-	secretLike       []json.RawMessage
+	evidence         []messageEvidenceJSON
+	secretLike       []string
 	options          json.RawMessage
 	recommended      *int
 	deletedAt        *time.Time

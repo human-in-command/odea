@@ -234,7 +234,7 @@ func buildOverviewToolAccounts(now time.Time, snap app.MachinesOverviewSnapshot,
 			Provider:              ta.Provider,
 			ProviderLabel:         provLabel,
 			Label:                 ta.Label,
-			Type:                  ta.Type,
+			Type:                  domain.ToolAccountType(ta.Type),
 			BillingTier:           string(effectiveTier),
 			DetectedBillingTier:   string(detectedTier),
 			BillingTierOverride:   nullableStrPtr(string(ta.BillingTierOverride)),
@@ -347,8 +347,7 @@ func buildToolAccountMachineEntry(ta ports.OverviewToolAccountRow, mn string, pm
 		entry.Error = &v
 	}
 	if ec := domain.ExtractMachineErrorCode(decodeDeclarationObject(pm), decodeDeclarationObject(decl)); ec != "" {
-		code := string(ec)
-		entry.ErrorCode = &code
+		entry.ErrorCode = &ec
 	}
 	return entry, st
 }

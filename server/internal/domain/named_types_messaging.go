@@ -307,6 +307,84 @@ func AllThreadMandateModes() []ThreadMandateMode {
 // Valid reports whether m is one of the closed list.
 func (m ThreadMandateMode) Valid() bool { return inList(m, AllThreadMandateModes()) }
 
+// ParticipantRole is the role of a participant in a thread.
+type ParticipantRole string
+
+// AllParticipantRoles returns every thread participant role.
+func AllParticipantRoles() []ParticipantRole {
+	return []ParticipantRole{ParticipantRoleCreator, ParticipantRoleMember}
+}
+
+// Valid reports whether r is one of the closed list.
+func (r ParticipantRole) Valid() bool { return inList(r, AllParticipantRoles()) }
+
+// WakeupState is the lifecycle state of a thread wakeup.
+type WakeupState string
+
+// AllWakeupStates returns every wakeup lifecycle state.
+func AllWakeupStates() []WakeupState {
+	return []WakeupState{WakeupStateActive, WakeupStateDone, WakeupStateWithdrawn, WakeupStateStopped}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s WakeupState) Valid() bool { return inList(s, AllWakeupStates()) }
+
+// MessageEvent is the kind of a system event carried by a thread message.
+type MessageEvent string
+
+// Message system events.
+const (
+	MessageEventBlockRemark      MessageEvent = "block_remark"
+	MessageEventBlockStatus      MessageEvent = "block_status"
+	MessageEventClosed           MessageEvent = "closed"
+	MessageEventClosedCold       MessageEvent = "closed_cold"
+	MessageEventDocument         MessageEvent = "document"
+	MessageEventDocumentRemark   MessageEvent = "document_remark"
+	MessageEventEffort           MessageEvent = "effort"
+	MessageEventEndDone          MessageEvent = "end_done"
+	MessageEventEndFailed        MessageEvent = "end_failed"
+	MessageEventEndRequested     MessageEvent = "end_requested"
+	MessageEventEndWarned        MessageEvent = "end_warned"
+	MessageEventGoal             MessageEvent = "goal"
+	MessageEventInvited          MessageEvent = "invited"
+	MessageEventJoined           MessageEvent = "joined"
+	MessageEventLaunch           MessageEvent = "launch"
+	MessageEventLaunchDone       MessageEvent = "launch_done"
+	MessageEventLaunchFailed     MessageEvent = "launch_failed"
+	MessageEventLeft             MessageEvent = "left"
+	MessageEventMandate          MessageEvent = "mandate"
+	MessageEventOpened           MessageEvent = "opened"
+	MessageEventQuestionClosed   MessageEvent = "question_closed"
+	MessageEventRemoved          MessageEvent = "removed"
+	MessageEventRenamed          MessageEvent = "renamed"
+	MessageEventReopened         MessageEvent = "reopened"
+	MessageEventRequestWithdrawn MessageEvent = "request_withdrawn"
+	MessageEventStepAdded        MessageEvent = "step_added"
+	MessageEventStepRemoved      MessageEvent = "step_removed"
+	MessageEventStepStatus       MessageEvent = "step_status"
+	MessageEventWaitingTurn      MessageEvent = "waiting_turn"
+	MessageEventWake             MessageEvent = "wake"
+)
+
+// AllMessageEvents returns every system message event.
+func AllMessageEvents() []MessageEvent {
+	return []MessageEvent{
+		MessageEventBlockRemark, MessageEventBlockStatus, MessageEventClosed,
+		MessageEventClosedCold, MessageEventDocument, MessageEventDocumentRemark,
+		MessageEventEffort, MessageEventEndDone, MessageEventEndFailed,
+		MessageEventEndRequested, MessageEventEndWarned, MessageEventGoal,
+		MessageEventInvited, MessageEventJoined, MessageEventLaunch,
+		MessageEventLaunchDone, MessageEventLaunchFailed, MessageEventLeft,
+		MessageEventMandate, MessageEventOpened, MessageEventQuestionClosed,
+		MessageEventRemoved, MessageEventRenamed, MessageEventReopened,
+		MessageEventRequestWithdrawn, MessageEventStepAdded, MessageEventStepRemoved,
+		MessageEventStepStatus, MessageEventWaitingTurn, MessageEventWake,
+	}
+}
+
+// Valid reports whether e is one of the closed list.
+func (e MessageEvent) Valid() bool { return inList(e, AllMessageEvents()) }
+
 // inList reports whether v is one of the listed values.
 func inList[T comparable](v T, all []T) bool {
 	for _, a := range all {

@@ -379,7 +379,7 @@ func (s *MessagingService) addInviteParticipant(txCtx context.Context, th domain
 		ThreadID:  th.ID,
 		AgentID:   target.agentID,
 		SessionID: target.sessionID,
-		Role:      domain.ParticipantRoleMember,
+		Role:      string(domain.ParticipantRoleMember),
 		JoinedAt:  now,
 		AddedBy:   &inviter.agentID,
 		ReadsFrom: readsFrom,

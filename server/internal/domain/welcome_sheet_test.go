@@ -59,7 +59,9 @@ func TestWelcomeSheetAllBlocksCommandMode(t *testing.T) {
 	now := time.Date(2026, 12, 7, 14, 30, 0, 0, time.UTC)
 	d := baseTestWelcomeData(now)
 	presAt := now.Add(-10 * time.Minute)
-	d.Session.Presence = ptrStr("busy")
+	pres := PresenceState("busy")
+	d.Session.Presence = &pres
+	modelSrc := LaunchModelSourceRequested
 	d.Session.PresenceNote = ptrStr("running tests")
 	d.Session.PresenceAt = &presAt
 	d.Birth = WelcomeBirth{
@@ -68,7 +70,7 @@ func TestWelcomeSheetAllBlocksCommandMode(t *testing.T) {
 		Signer:      "lead@workstation",
 		Thread:      &WelcomeBirthThread{ID: 77, Subject: "Release checklist", Participant: true},
 		Model:       ptrStr("claude-sonnet-4-5"),
-		ModelSource: ptrStr("requested"),
+		ModelSource: &modelSrc,
 	}
 	d.Gaps = WelcomeGaps{
 		Tool: "claude-code",

@@ -13,10 +13,10 @@ import (
 func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRefs map[string]string, reactionsMap map[string][]reactionGroupJSON) messageItemResponse {
 	ex := d.extras[m.ID]
 	if ex.evidence == nil {
-		ex.evidence = []json.RawMessage{}
+		ex.evidence = []messageEvidenceJSON{}
 	}
 	if ex.secretLike == nil {
-		ex.secretLike = []json.RawMessage{}
+		ex.secretLike = []string{}
 	}
 	author, external, deletedBy := d.author(actor, m, ex)
 
@@ -53,7 +53,7 @@ func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRef
 	}
 	d.applyEvent(actor, m, ex, &item, sessionRefs)
 	if ex.display != nil && *ex.display != "" {
-		item.Display = *ex.display
+		item.Display = domain.MessageDisplay(*ex.display)
 	}
 	if dlv, ok := d.delivery[strconv.FormatInt(m.ID, 10)]; ok {
 		item.Delivery = &dlv
@@ -168,7 +168,7 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 	raw := messageRawEventData(m, ex)
 	if m.Kind != domain.MessageKindSystem {
 		if m.Event != "" {
-			item.Event = m.Event
+			item.Event = domain.MessageEvent(m.Event)
 		}
 		if raw != nil {
 			item.EventData = raw
@@ -191,7 +191,7 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 	if normEvent == "" {
 		return
 	}
-	item.Event = normEvent
+	item.Event = domain.MessageEvent(normEvent)
 	if normData != nil {
 		data := sanitizeSystemEventDataWithMasks(normData, masks)
 		item.EventData = rawJSONOrNull(data)

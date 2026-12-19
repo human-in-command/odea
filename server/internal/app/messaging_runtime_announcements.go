@@ -312,7 +312,7 @@ func (s *MessagingService) openAnnouncementLiaisonThread(
 		ThreadID:  thread.ID,
 		AgentID:   volunteer.agentID,
 		SessionID: volunteer.sessionID,
-		Role:      domain.ParticipantRoleCreator,
+		Role:      string(domain.ParticipantRoleCreator),
 		JoinedAt:  now,
 		AddedBy:   &volunteer.agentID,
 	}); err != nil {
@@ -322,7 +322,7 @@ func (s *MessagingService) openAnnouncementLiaisonThread(
 		ThreadID:  thread.ID,
 		AgentID:   *msg.AuthorAgent,
 		SessionID: msg.AuthorSession,
-		Role:      domain.ParticipantRoleMember,
+		Role:      string(domain.ParticipantRoleMember),
 		JoinedAt:  now,
 		AddedBy:   &volunteer.agentID,
 	}); err != nil {

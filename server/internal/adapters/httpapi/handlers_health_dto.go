@@ -234,14 +234,14 @@ func (rt *Router) handleReadyz(w http.ResponseWriter, r *http.Request) {
 }
 
 type apiHealthResponseJSON struct {
-	Status         string   `json:"status"`
-	ServerTime     string   `json:"server_time"`
-	Version        string   `json:"version"`
-	CanWrite       bool     `json:"can_write"`
-	FakeClock      bool     `json:"fake_clock"`
-	WriteCheckedAt string   `json:"write_checked_at"`
-	WriteError     *string  `json:"write_error"`
-	NotCovered     []string `json:"not_covered"`
+	Status         domain.HealthStatus `json:"status"`
+	ServerTime     string              `json:"server_time"`
+	Version        string              `json:"version"`
+	CanWrite       bool                `json:"can_write"`
+	FakeClock      bool                `json:"fake_clock"`
+	WriteCheckedAt string              `json:"write_checked_at"`
+	WriteError     *string             `json:"write_error"`
+	NotCovered     []string            `json:"not_covered"`
 }
 
 func (rt *Router) handleAPIHealth(w http.ResponseWriter, r *http.Request) {
@@ -271,17 +271,17 @@ func (rt *Router) handleAPIHealth(w http.ResponseWriter, r *http.Request) {
 	}
 
 	now := rt.deps.Clock.Now().UTC()
-	status := "ok"
+	status := domain.HealthStatusOK
 	httpStatus := http.StatusOK
 	if deep && rt.deps.ReadyCheck != nil {
 		if err := rt.deps.ReadyCheck(r.Context()); err != nil {
-			status = "degraded"
+			status = domain.HealthStatusDegraded
 			httpStatus = http.StatusServiceUnavailable
 		}
 	}
 	canWrite, writeCheckedAt, writeErrStr := rt.probeDBWrite(r.Context(), now, deep)
 	if !canWrite {
-		status = "degraded"
+		status = domain.HealthStatusDegraded
 		httpStatus = http.StatusServiceUnavailable
 	}
 	ver := rt.deps.Version
@@ -324,19 +324,19 @@ func (rt *Router) handleAPINotFound(w http.ResponseWriter, r *http.Request) {
 }
 
 type enrollmentJSON struct {
-	UserCode     string  `json:"user_code"`
-	Machine      string  `json:"machine"`
-	Account      string  `json:"account"`
-	Kind         string  `json:"kind"`
-	State        string  `json:"state"`
-	RequestedIP  *string `json:"requested_ip"`
-	RequestedAt  string  `json:"requested_at"`
-	ExpiresAt    string  `json:"expires_at"`
-	ExpiresInS   int     `json:"expires_in_s"`
-	PollsCount   int     `json:"polls_count"`
-	DecidedAt    *string `json:"decided_at"`
-	DecidedBy    string  `json:"decided_by"`
-	DecisionNote string  `json:"decision_note"`
+	UserCode     string                 `json:"user_code"`
+	Machine      string                 `json:"machine"`
+	Account      string                 `json:"account"`
+	Kind         string                 `json:"kind"`
+	State        domain.EnrollmentState `json:"state"`
+	RequestedIP  *string                `json:"requested_ip"`
+	RequestedAt  string                 `json:"requested_at"`
+	ExpiresAt    string                 `json:"expires_at"`
+	ExpiresInS   int                    `json:"expires_in_s"`
+	PollsCount   int                    `json:"polls_count"`
+	DecidedAt    *string                `json:"decided_at"`
+	DecidedBy    string                 `json:"decided_by"`
+	DecisionNote string                 `json:"decision_note"`
 }
 
 func enrollmentToJSON(e domain.Enrollment, now time.Time) enrollmentJSON {
@@ -349,7 +349,7 @@ func enrollmentToJSON(e domain.Enrollment, now time.Time) enrollmentJSON {
 		Machine:      e.MachineName,
 		Account:      e.Account,
 		Kind:         e.Kind,
-		State:        e.State,
+		State:        domain.EnrollmentState(e.State),
 		RequestedIP:  nullableStrPtr(e.RequestedIP),
 		RequestedAt:  e.RequestedAt.UTC().Format(time.RFC3339Nano),
 		ExpiresAt:    e.ExpiresAt.UTC().Format(time.RFC3339Nano),
@@ -397,28 +397,28 @@ func machineToJSON(m domain.Machine) machineRecordJSON {
 }
 
 type sessionJSON struct {
-	ID            int64           `json:"id"`
-	SessionID     int64           `json:"session_id"`
-	Code          string          `json:"code"`
-	Handle        string          `json:"handle"`
-	Name          string          `json:"name"`
-	AgentType     string          `json:"agent_type"`
-	Adapter       string          `json:"adapter"`
-	SessionKey    *string         `json:"session_key"`
-	PID           *int            `json:"pid"`
-	Machine       string          `json:"machine"`
-	Repo          string          `json:"repo"`
-	Role          string          `json:"role"`
-	WakeMode      domain.WakeMode `json:"wake_mode"`
-	RelaunchState string          `json:"relaunch_state"`
-	StartedAt     string          `json:"started_at"`
-	LastSeenAt    string          `json:"last_seen_at"`
-	TaskContract  json.RawMessage `json:"task_contract,omitempty"`
-	Deliverer     json.RawMessage `json:"deliverer,omitempty"`
-	MeasuredAt    json.RawMessage `json:"measured_at,omitempty"`
-	Presence      json.RawMessage `json:"presence,omitempty"`
-	PresenceNote  json.RawMessage `json:"presence_note,omitempty"`
-	PresenceAt    json.RawMessage `json:"presence_at,omitempty"`
+	ID            int64                              `json:"id"`
+	SessionID     int64                              `json:"session_id"`
+	Code          string                             `json:"code"`
+	Handle        string                             `json:"handle"`
+	Name          string                             `json:"name"`
+	AgentType     string                             `json:"agent_type"`
+	Adapter       string                             `json:"adapter"`
+	SessionKey    *string                            `json:"session_key"`
+	PID           *int                               `json:"pid"`
+	Machine       string                             `json:"machine"`
+	Repo          string                             `json:"repo"`
+	Role          string                             `json:"role"`
+	WakeMode      domain.WakeMode                    `json:"wake_mode"`
+	RelaunchState domain.RelaunchState               `json:"relaunch_state"`
+	StartedAt     string                             `json:"started_at"`
+	LastSeenAt    string                             `json:"last_seen_at"`
+	TaskContract  json.RawMessage                    `json:"task_contract,omitempty"`
+	Deliverer     optionalNull[string]               `json:"deliverer,omitzero"`
+	MeasuredAt    optionalNull[string]               `json:"measured_at,omitzero"`
+	Presence      optionalNull[domain.PresenceState] `json:"presence,omitzero"`
+	PresenceNote  optionalNull[string]               `json:"presence_note,omitzero"`
+	PresenceAt    optionalNull[string]               `json:"presence_at,omitzero"`
 }
 
 func sessionToJSON(s domain.SessionDetail) sessionJSON {
@@ -436,7 +436,7 @@ func sessionToJSON(s domain.SessionDetail) sessionJSON {
 		Repo:          s.Repo,
 		Role:          s.Role,
 		WakeMode:      s.WakeMode,
-		RelaunchState: s.RelaunchState,
+		RelaunchState: domain.RelaunchState(s.RelaunchState),
 		StartedAt:     s.StartedAt.UTC().Format(time.RFC3339Nano),
 		LastSeenAt:    s.LastSeenAt.UTC().Format(time.RFC3339Nano),
 	}

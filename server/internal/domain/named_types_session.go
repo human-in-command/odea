@@ -336,3 +336,100 @@ func AllCapabilitiesSources() []CapabilitiesSource {
 
 // Valid reports whether s is one of the closed list.
 func (s CapabilitiesSource) Valid() bool { return inList(s, AllCapabilitiesSources()) }
+
+// CapabilityLevel is the scope level at which a capability is declared.
+type CapabilityLevel string
+
+// Capability levels.
+const (
+	CapabilityLevelSession      CapabilityLevel = "session"
+	CapabilityLevelInstallation CapabilityLevel = "installation"
+	CapabilityLevelTool         CapabilityLevel = "tool"
+	CapabilityLevelToolAccount  CapabilityLevel = "tool_account"
+	CapabilityLevelProvider     CapabilityLevel = "provider"
+	CapabilityLevelMachine      CapabilityLevel = "machine"
+)
+
+// AllCapabilityLevels returns every capability level.
+func AllCapabilityLevels() []CapabilityLevel {
+	return []CapabilityLevel{
+		CapabilityLevelSession, CapabilityLevelInstallation, CapabilityLevelTool,
+		CapabilityLevelToolAccount, CapabilityLevelProvider, CapabilityLevelMachine,
+	}
+}
+
+// Valid reports whether l is one of the closed list.
+func (l CapabilityLevel) Valid() bool { return inList(l, AllCapabilityLevels()) }
+
+// ToolAccountType is the billing/auth kind of a tool account.
+type ToolAccountType string
+
+// Tool account types.
+const (
+	ToolAccountTypeAPI          ToolAccountType = "api"
+	ToolAccountTypeSubscription ToolAccountType = "subscription"
+)
+
+// AllToolAccountTypes returns every tool account type.
+func AllToolAccountTypes() []ToolAccountType {
+	return []ToolAccountType{ToolAccountTypeAPI, ToolAccountTypeSubscription}
+}
+
+// Valid reports whether t is one of the closed list.
+func (t ToolAccountType) Valid() bool { return inList(t, AllToolAccountTypes()) }
+
+// WelcomeBirthKind describes how a session originated in the welcome sheet.
+type WelcomeBirthKind string
+
+// Welcome birth kinds.
+const (
+	WelcomeBirthLaunched  WelcomeBirthKind = "launched"
+	WelcomeBirthManual    WelcomeBirthKind = "manual"
+	WelcomeBirthResumed   WelcomeBirthKind = "resumed"
+	WelcomeBirthSuccessor WelcomeBirthKind = "successor"
+)
+
+// AllWelcomeBirthKinds returns every welcome birth kind.
+func AllWelcomeBirthKinds() []WelcomeBirthKind {
+	return []WelcomeBirthKind{
+		WelcomeBirthLaunched, WelcomeBirthManual, WelcomeBirthResumed, WelcomeBirthSuccessor,
+	}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k WelcomeBirthKind) Valid() bool { return inList(k, AllWelcomeBirthKinds()) }
+
+// CapabilityStaleKind is the kind of an outdated instruction file reported by the connector.
+type CapabilityStaleKind string
+
+// Stale item kinds.
+const (
+	CapabilityStaleSkill CapabilityStaleKind = "skill"
+	CapabilityStaleGuide CapabilityStaleKind = "guide"
+)
+
+// AllCapabilityStaleKinds returns every stale item kind.
+func AllCapabilityStaleKinds() []CapabilityStaleKind {
+	return []CapabilityStaleKind{CapabilityStaleSkill, CapabilityStaleGuide}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k CapabilityStaleKind) Valid() bool { return inList(k, AllCapabilityStaleKinds()) }
+
+// SessionStartOutcome is the outcome of a POST /api/v3/sessions declaration.
+type SessionStartOutcome string
+
+// Session start outcomes.
+const (
+	SessionOutcomeAttached SessionStartOutcome = "attached"
+	SessionOutcomeCreated  SessionStartOutcome = "created"
+	SessionOutcomeResumed  SessionStartOutcome = "resumed"
+)
+
+// AllSessionStartOutcomes returns every session start outcome.
+func AllSessionStartOutcomes() []SessionStartOutcome {
+	return []SessionStartOutcome{SessionOutcomeAttached, SessionOutcomeCreated, SessionOutcomeResumed}
+}
+
+// Valid reports whether o is one of the closed list.
+func (o SessionStartOutcome) Valid() bool { return inList(o, AllSessionStartOutcomes()) }

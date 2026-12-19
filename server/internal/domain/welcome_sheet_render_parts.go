@@ -22,7 +22,7 @@ func renderWelcomeBirthLaunched(b WelcomeBirth, role string, cmd bool, sid int64
 			txt += ", where you already are"
 		}
 	}
-	if mod := welcomeModelText(b.Model, b.ModelSource); mod != "" {
+	if mod := welcomeModelText(b.Model, (*string)(b.ModelSource)); mod != "" {
 		txt += ", " + mod
 	}
 	if role != "" {

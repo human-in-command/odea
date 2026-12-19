@@ -17,18 +17,18 @@ import (
 type adminMachineTokenJSON struct {
 	IssuedAt   string  `json:"issued_at"`
 	IssuedVia  string  `json:"issued_via"`
-	LastUsedAt any     `json:"last_used_at"`
+	LastUsedAt *string `json:"last_used_at"`
 	UsesCount  int64   `json:"uses_count"`
 	LastIP     *string `json:"last_ip"`
 }
 
 type adminMachineIdentityJSON struct {
-	Name              string `json:"name"`
-	AgentType         string `json:"agent_type"`
-	Repo              string `json:"repo"`
-	SessionsOpen      int    `json:"sessions_open"`
-	SessionsListening int    `json:"sessions_listening"`
-	LastSeenAt        any    `json:"last_seen_at"`
+	Name              string  `json:"name"`
+	AgentType         string  `json:"agent_type"`
+	Repo              string  `json:"repo"`
+	SessionsOpen      int     `json:"sessions_open"`
+	SessionsListening int     `json:"sessions_listening"`
+	LastSeenAt        *string `json:"last_seen_at"`
 }
 
 type listAdminMachinesResponseJSON struct {
@@ -36,7 +36,7 @@ type listAdminMachinesResponseJSON struct {
 	Machines   []machineRecordJSON `json:"machines"`
 	Total      int                 `json:"total"`
 	HasMore    bool                `json:"has_more"`
-	NextCursor any                 `json:"next_cursor"`
+	NextCursor *string             `json:"next_cursor"`
 }
 
 type listMachinesResponseJSON struct {
@@ -82,13 +82,13 @@ type declareSessionIdentityJSON struct {
 type declareSessionResponseJSON struct {
 	SessionID      int64                         `json:"session_id"`
 	Code           string                        `json:"code"`
-	Outcome        string                        `json:"outcome"`
+	Outcome        domain.SessionStartOutcome    `json:"outcome"`
 	Adapter        string                        `json:"adapter"`
 	WakeMode       domain.WakeMode               `json:"wake_mode"`
 	Role           string                        `json:"role"`
-	RelaunchState  string                        `json:"relaunch_state"`
+	RelaunchState  domain.RelaunchState          `json:"relaunch_state"`
 	RelaunchOf     *int64                        `json:"relaunch_of"`
-	RelaunchOfCode any                           `json:"relaunch_of_code"`
+	RelaunchOfCode *string                       `json:"relaunch_of_code"`
 	RepositoryID   *int64                        `json:"repository_id"`
 	Identity       declareSessionIdentityJSON    `json:"identity"`
 	Ignored        *[]domain.SessionIgnoredField `json:"ignored,omitempty"`
@@ -145,13 +145,13 @@ func (rt *Router) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 	resp := declareSessionResponseJSON{
 		SessionID:      res.Session.ID,
 		Code:           res.Session.Code,
-		Outcome:        res.Outcome,
+		Outcome:        domain.SessionStartOutcome(res.Outcome),
 		Adapter:        res.Session.Adapter,
 		WakeMode:       res.Session.WakeMode,
 		Role:           res.Session.Role,
-		RelaunchState:  res.Session.RelaunchState,
+		RelaunchState:  domain.RelaunchState(res.Session.RelaunchState),
 		RelaunchOf:     res.RelaunchOf,
-		RelaunchOfCode: nullableString(res.RelaunchOfCode),
+		RelaunchOfCode: nullableStrPtr(res.RelaunchOfCode),
 		RepositoryID:   res.RepositoryID,
 		Identity: declareSessionIdentityJSON{
 			Handle:    res.Session.Handle(),
@@ -284,9 +284,13 @@ func (rt *Router) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 	if rt.deps.Orchestration != nil {
 		presMap := rt.deps.Orchestration.GetSessionPresences(r.Context(), []int64{updated.ID})
 		if p, ok := presMap[updated.ID]; ok {
-			resp.Presence, _ = json.Marshal(nullableString(p.Presence))
-			resp.PresenceNote, _ = json.Marshal(nullableString(p.PresenceNote))
-			resp.PresenceAt, _ = json.Marshal(nullableTime(p.PresenceAt))
+			if p.Presence != "" {
+				resp.Presence = optValue(domain.PresenceState(p.Presence))
+			} else {
+				resp.Presence = optNull[domain.PresenceState]()
+			}
+			resp.PresenceNote = optPtr(nullableStrPtr(p.PresenceNote))
+			resp.PresenceAt = optPtr(nullableTimeStr(p.PresenceAt))
 		}
 	}
 	if rt.deps.EventBus != nil && (in.HasPresence || in.HasPresenceNote || in.HasRole) {
@@ -308,9 +312,9 @@ func (rt *Router) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 
 type deleteSessionResponseJSON struct {
 	SessionID int64                   `json:"session_id"`
-	EndedAt   any                     `json:"ended_at"`
+	EndedAt   *string                 `json:"ended_at"`
 	EndReason *apiv3.SessionEndReason `json:"end_reason"`
-	Reason    any                     `json:"reason"`
+	Reason    *string                 `json:"reason"`
 }
 
 func nullableSessionEndReason(r apiv3.SessionEndReason) *apiv3.SessionEndReason {
@@ -343,9 +347,9 @@ func (rt *Router) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 	}
 	WriteJSON(w, http.StatusOK, deleteSessionResponseJSON{
 		SessionID: closed.ID,
-		EndedAt:   nullableTime(closed.EndedAt),
+		EndedAt:   nullableTimeStr(closed.EndedAt),
 		EndReason: nullableSessionEndReason(closed.EndReason),
-		Reason:    nullableString(strings.TrimSpace(body.Reason)),
+		Reason:    nullableStrPtr(strings.TrimSpace(body.Reason)),
 	})
 }
 

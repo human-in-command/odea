@@ -125,7 +125,7 @@ func messageToJSONForViewer(m domain.Message, actor domain.Actor, agentsMap map[
 		ReplyToDefaulted: m.ReplyToDefaulted,
 		Options:          parsedOpts,
 		Recommended:      m.Recommended,
-		Event:            nullableStrPtr(m.Event),
+		Event:            (*domain.MessageEvent)(nullableStrPtr(m.Event)),
 		Carrier:          m.Carrier,
 		Files:            messageFilesToJSON(m.Files),
 		CreatedAt:        m.CreatedAt.UTC().Format(time.RFC3339Nano),
