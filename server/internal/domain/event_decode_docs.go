@@ -350,28 +350,34 @@ func decodeBlockStatusEvent(raw json.RawMessage, content, causedBy string) (Bloc
 		Title:      firstNonEmpty(r.AltTitle, r.Title),
 	}
 	if ev.Actor.Name == "" || ev.Excerpt == "" {
-		if actor, excerpt, label, block, title, ok := eventlegacy.ParseBlockStatusLine(content); ok {
-			if ev.Actor.Name == "" {
-				ev.Actor.Name = eventlegacy.CleanActor(actor)
-			}
-			if ev.Excerpt == "" {
-				ev.Excerpt = eventlegacy.CleanQuoted(excerpt)
-			}
-			if ev.Label == "" {
-				ev.Label = label
-			}
-			if ev.BlockID == 0 {
-				if n, err := strconv.ParseInt(block, 10, 64); err == nil {
-					ev.BlockID = n
-				}
-			}
-			if ev.Title == "" {
-				ev.Title = eventlegacy.CleanQuoted(title)
-			}
-		}
+		applyBlockStatusProse(&ev, content)
 	}
 	applyCausedBy(&ev.Actor, causedBy)
 	return ev, ev.Required()
+}
+
+func applyBlockStatusProse(ev *BlockStatusEvent, content string) {
+	actor, excerpt, label, block, title, ok := eventlegacy.ParseBlockStatusLine(content)
+	if !ok {
+		return
+	}
+	if ev.Actor.Name == "" {
+		ev.Actor.Name = eventlegacy.CleanActor(actor)
+	}
+	if ev.Excerpt == "" {
+		ev.Excerpt = eventlegacy.CleanQuoted(excerpt)
+	}
+	if ev.Label == "" {
+		ev.Label = label
+	}
+	if ev.BlockID == 0 {
+		if n, err := strconv.ParseInt(block, 10, 64); err == nil {
+			ev.BlockID = n
+		}
+	}
+	if ev.Title == "" {
+		ev.Title = eventlegacy.CleanQuoted(title)
+	}
 }
 
 func decodeBlockRemarkEvent(raw json.RawMessage, content, causedBy string) (BlockRemarkEvent, error) {
@@ -415,25 +421,31 @@ func decodeBlockRemarkEvent(raw json.RawMessage, content, causedBy string) (Bloc
 		Title:      firstNonEmpty(r.AltTitle, r.Title),
 	}
 	if ev.Actor.Name == "" || ev.Excerpt == "" {
-		if actor, excerpt, block, title, ok := eventlegacy.ParseBlockRemarkLine(content); ok {
-			if ev.Actor.Name == "" {
-				ev.Actor.Name = eventlegacy.CleanActor(actor)
-			}
-			if ev.Excerpt == "" {
-				ev.Excerpt = eventlegacy.CleanQuoted(excerpt)
-			}
-			if ev.BlockID == 0 {
-				if n, err := strconv.ParseInt(block, 10, 64); err == nil {
-					ev.BlockID = n
-				}
-			}
-			if ev.Title == "" {
-				ev.Title = eventlegacy.CleanQuoted(title)
-			}
-		}
+		applyBlockRemarkProse(&ev, content)
 	}
 	applyCausedBy(&ev.Actor, causedBy)
 	return ev, ev.Required()
+}
+
+func applyBlockRemarkProse(ev *BlockRemarkEvent, content string) {
+	actor, excerpt, block, title, ok := eventlegacy.ParseBlockRemarkLine(content)
+	if !ok {
+		return
+	}
+	if ev.Actor.Name == "" {
+		ev.Actor.Name = eventlegacy.CleanActor(actor)
+	}
+	if ev.Excerpt == "" {
+		ev.Excerpt = eventlegacy.CleanQuoted(excerpt)
+	}
+	if ev.BlockID == 0 {
+		if n, err := strconv.ParseInt(block, 10, 64); err == nil {
+			ev.BlockID = n
+		}
+	}
+	if ev.Title == "" {
+		ev.Title = eventlegacy.CleanQuoted(title)
+	}
 }
 
 func decodeDocumentRemarkEvent(raw json.RawMessage, content, causedBy string) (DocumentRemarkEvent, error) {

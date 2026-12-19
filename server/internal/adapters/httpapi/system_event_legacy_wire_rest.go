@@ -100,13 +100,13 @@ func projectLegacyNoticeAndDoc(d eventData, ev domain.ThreadEvent) {
 		setLegacyStr(d, "libelle", e.Label)
 		setLegacyStr(d, "statut", e.StatusRaw)
 		setLegacyStr(d, "titre", e.Title)
-		setLegacyIntOrAlias(d, "bloc", "block", int(e.BlockID))
+		setLegacyInt64OrAlias(d, "bloc", "block", e.BlockID)
 		setLegacyInt64(d, "document", e.DocumentID)
 	case domain.BlockRemarkEvent:
 		setLegacyStr(d, "qui", e.Actor.Name)
 		setLegacyStr(d, "extrait", e.Excerpt)
 		setLegacyStr(d, "titre", e.Title)
-		setLegacyIntOrAlias(d, "bloc", "block", int(e.BlockID))
+		setLegacyInt64OrAlias(d, "bloc", "block", e.BlockID)
 		setLegacyInt64(d, "document", e.DocumentID)
 	case domain.DocumentRemarkEvent:
 		setLegacyStr(d, "qui", e.Actor.Name)
@@ -253,14 +253,16 @@ func projectLegacyDocument(d eventData, e domain.DocumentEvent) {
 	setLegacyBool(d, "fini", e.Done)
 	setLegacyBool(d, "supprime", e.Deleted)
 	setLegacyBool(d, "range", e.Filed)
-	if e.ArchiveAction == domain.DocumentArchiveActionArchive {
+	switch e.ArchiveAction {
+	case domain.DocumentArchiveActionArchive:
 		setLegacyStr(d, "archive_doc", "archiver")
-	} else if e.ArchiveAction == domain.DocumentArchiveActionRestore {
+	case domain.DocumentArchiveActionRestore:
 		setLegacyStr(d, "archive_doc", "restaurer")
 	}
-	if e.PinAction == domain.DocumentPinActionPin {
+	switch e.PinAction {
+	case domain.DocumentPinActionPin:
 		setLegacyStr(d, "epingle_doc", "epingler")
-	} else if e.PinAction == domain.DocumentPinActionUnpin {
+	case domain.DocumentPinActionUnpin:
 		setLegacyStr(d, "epingle_doc", "desepingler")
 	}
 }

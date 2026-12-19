@@ -35,30 +35,36 @@ func decodeRequestWithdrawnEvent(raw json.RawMessage, content, causedBy string) 
 		RequestID: reqID,
 	}
 	if ev.Actor.Name == "" {
-		if who, id, reason, ok := eventlegacy.ParseReqWithdrawnGoLine(content); ok {
-			ev.Actor.Name = eventlegacy.CleanActor(who)
-			if ev.RequestID == 0 {
-				if num, err := strconv.ParseInt(id, 10, 64); err == nil {
-					ev.RequestID = num
-				}
-			}
-			if ev.Reason == "" {
-				ev.Reason = reason
-			}
-		} else if id, who, reason, ok := eventlegacy.ParseReqWithdrawnForeignLine(content); ok {
-			if ev.RequestID == 0 {
-				if num, err := strconv.ParseInt(id, 10, 64); err == nil {
-					ev.RequestID = num
-				}
-			}
-			ev.Actor.Name = eventlegacy.CleanActor(who)
-			if ev.Reason == "" {
-				ev.Reason = reason
-			}
-		}
+		applyRequestWithdrawnProse(&ev, content)
 	}
 	applyCausedBy(&ev.Actor, causedBy)
 	return ev, ev.Required()
+}
+
+func applyRequestWithdrawnProse(ev *RequestWithdrawnEvent, content string) {
+	if who, id, reason, ok := eventlegacy.ParseReqWithdrawnGoLine(content); ok {
+		ev.Actor.Name = eventlegacy.CleanActor(who)
+		if ev.RequestID == 0 {
+			if num, err := strconv.ParseInt(id, 10, 64); err == nil {
+				ev.RequestID = num
+			}
+		}
+		if ev.Reason == "" {
+			ev.Reason = reason
+		}
+		return
+	}
+	if id, who, reason, ok := eventlegacy.ParseReqWithdrawnForeignLine(content); ok {
+		if ev.RequestID == 0 {
+			if num, err := strconv.ParseInt(id, 10, 64); err == nil {
+				ev.RequestID = num
+			}
+		}
+		ev.Actor.Name = eventlegacy.CleanActor(who)
+		if ev.Reason == "" {
+			ev.Reason = reason
+		}
+	}
 }
 
 func decodeQuestionClosedEvent(raw json.RawMessage, content, causedBy string) (QuestionClosedEvent, error) {
