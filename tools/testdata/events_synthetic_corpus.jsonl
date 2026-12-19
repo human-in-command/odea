@@ -1,0 +1,70 @@
+{"id": 1, "event": "document", "event_data": null, "content": "Document \"Architecture notes\" deposited by api-core-gemini@host-a", "caused_by": ""}
+{"id": 2, "event": "document", "event_data": null, "content": "api-core-gemini@host-a updated \"Architecture notes\" (v2)", "caused_by": ""}
+{"id": 3, "event": "document", "event_data": null, "content": "api-core-gemini@host-a added 3 files to \"Review deck\"", "caused_by": ""}
+{"id": 4, "event": "document", "event_data": null, "content": "Deck \"Sprint review\" opened by api-core-gemini@host-a", "caused_by": ""}
+{"id": 5, "event": "document", "event_data": null, "content": "operator-a@host-a sent feedback on \"Sprint review\" (2 kept, 1 rejected) — odea deck read 1 2", "caused_by": ""}
+{"id": 6, "event": "document", "event_data": null, "content": "Some unstructured document notice", "caused_by": ""}
+{"id": 7, "event": "document", "event_data": {"qui": "api-core-claude@host-a", "title": "Spec", "work": true}, "content": "Document « Spec » deposited by api-core-claude@host-a", "caused_by": ""}
+{"id": 8, "event": "opened", "event_data": null, "content": "Thread opened: Weekly sync", "caused_by": "api-core-gemini@host-a"}
+{"id": 9, "event": "goal", "event_data": {"goal": "Ship parity"}, "content": "Thread goal set: Ship parity", "caused_by": "operator@host-a"}
+{"id": 10, "event": "renamed", "event_data": {"old": "Old name", "new": "New name"}, "content": "Thread renamed to \"New name\" by operator.", "caused_by": "operator@host-a"}
+{"id": 11, "event": "renamed", "event_data": {"qui": "operator@host-a", "acces": "libre"}, "content": "operator@host-a set the thread to open-access", "caused_by": ""}
+{"id": 12, "event": "reopened", "event_data": {"reason": "Need follow-up"}, "content": "Thread reopened: Need follow-up", "caused_by": "operator@host-a"}
+{"id": 13, "event": "reopened", "event_data": null, "content": "Thread reopened.", "caused_by": "operator@host-a"}
+{"id": 14, "event": "left", "event_data": null, "content": "api-core-gemini@host-a left the thread — reason: done", "caused_by": ""}
+{"id": 15, "event": "invited", "event_data": null, "content": "worker-claude@host-b joined the thread.", "caused_by": "api-core-gemini@host-a"}
+{"id": 16, "event": "removed", "event_data": null, "content": "api-core-gemini@host-a removed worker-claude@host-b from the thread.", "caused_by": ""}
+{"id": 17, "event": "removed", "event_data": {"by": "availability", "removed": "worker-claude@host-b", "team": "core", "owner": "operator"}, "content": "worker-claude@host-b is no longer available to team core (availability expired).", "caused_by": ""}
+{"id": 18, "event": "removed", "event_data": {"by": "gateway", "who": "guest-1", "stage": "expired", "never_joined": true}, "content": "Guest gateway \"guest-1\" expired before the guest joined.", "caused_by": ""}
+{"id": 19, "event": "invited", "event_data": {"by": "gateway", "who": "guest-1", "stage": "soon"}, "content": "Guest gateway \"guest-1\" expires in 15 min.", "caused_by": ""}
+{"id": 20, "event": "wake", "event_data": {"what": "occurrence", "n": 2, "text": "Check status", "who": "operator@host-a"}, "content": "Wake-up #2 (set by operator@host-a): Check status", "caused_by": ""}
+{"id": 21, "event": "wake", "event_data": null, "content": "Wakeup #3 withdrawn.", "caused_by": "operator@host-a"}
+{"id": 22, "event": "wake", "event_data": null, "content": "⏰ Wake-up #5 set by operator@host-a: Check the CI — every hour", "caused_by": ""}
+{"id": 23, "event": "block_status", "event_data": null, "content": "operator@host-a marked \"Intro paragraph\": Kept (block 1 of \"Spec\")", "caused_by": ""}
+{"id": 24, "event": "question_closed", "event_data": {"request_id": 42}, "content": "Question #42 closed by operator@host-a: obsolete", "caused_by": ""}
+{"id": 25, "event": "request_withdrawn", "event_data": null, "content": "api-core-gemini@host-a withdrew request #99 — reason: superseded", "caused_by": ""}
+{"id": 26, "event": "launch_failed", "event_data": {"action": 7, "reason": "timeout", "machine": "host-a"}, "content": "Spawn #7 failed on host-a: timeout.", "caused_by": ""}
+{"id": 27, "event": "closed", "event_data": null, "content": "Thread closed by operator@host-a. Conclusion: shipped", "caused_by": ""}
+{"id": 28, "event": "fermeture", "event_data": null, "content": "Thread closed by chef@h, not its creator (absent). Conclusion: delivered", "caused_by": ""}
+{"id": 29, "event": "closed_cold", "event_data": null, "content": "Thread closed after no message for 21 d (inactivity).", "caused_by": ""}
+{"id": 30, "event": "fermeture_froid", "event_data": null, "content": "Thread closed: no message for 14 d.", "caused_by": ""}
+{"id": 31, "event": "renommage", "event_data": null, "content": "Thread renamed by chef@h : « Old title » → « New title »", "caused_by": ""}
+{"id": 32, "event": "launch", "event_data": null, "content": "Spawn requested by operator@host-a: action #4, role \"dev\"", "caused_by": ""}
+{"id": 33, "event": "launch_done", "event_data": null, "content": "Session spawned on host-b (claude)", "caused_by": ""}
+{"id": 34, "event": "lancement_echec", "event_data": null, "content": "Spawn #9 failed on host-c: quota exhausted.", "caused_by": ""}
+{"id": 35, "event": "end_requested", "event_data": null, "content": "Termination requested by operator@host-a for session abcde (action #12)", "caused_by": ""}
+{"id": 36, "event": "end_failed", "event_data": null, "content": "Termination of session abcde failed: busy (action #13)", "caused_by": ""}
+{"id": 37, "event": "mandat", "event_data": null, "content": "Mandate: cheffe@h now speaks for the team", "caused_by": ""}
+{"id": 38, "event": "block_remark", "event_data": null, "content": "operator@host-a wrote a remark on \"Intro\" (block 2 of \"Spec\")", "caused_by": ""}
+{"id": 39, "event": "document_remarque", "event_data": null, "content": "chef@h wrote a remark on « Plan »", "caused_by": ""}
+{"id": 40, "event": "closed", "event_data": {"qui": "structured@h", "conclusion": "real conclusion"}, "content": "Thread closed by prose@host-a. Conclusion: prose conclusion", "caused_by": ""}
+{"id": 41, "event": "opened", "event_data": {"par": "agent", "qui": "user-a", "avec": ["user-a@host-a", "Role A"]}, "content": "user-a opened the thread with user-a@host-a", "caused_by": ""}
+{"id": 42, "event": "goal", "event_data": {"par": "agent", "qui": "user-a", "ancien": "See what happens…", "but": "Deliver the lot."}, "content": "user-a replaced the goal", "caused_by": ""}
+{"id": 43, "event": "invited", "event_data": {"attente": "posee", "invite": "agent-8@host-b « Scribe »", "qui": "user-a"}, "content": "Scribe invited by user-a — pending:", "caused_by": ""}
+{"id": 44, "event": "invited", "event_data": {"par": "credit_epuise", "session": "agent-7@host-a « Role A »", "provider": "anthropic", "utilisation": 100}, "content": "Session blocked on exhausted credit", "caused_by": ""}
+{"id": 45, "event": "invited", "event_data": {"par": "relais", "ancienne": "agent-9@host-b « Role C »", "releve": "agent-9@host-b#code-a", "auto": true}, "content": "Session handover", "caused_by": ""}
+{"id": 46, "event": "joined", "event_data": {"par": "humain", "qui": "user-a@host-a"}, "content": "user-a@host-a came on their own", "caused_by": ""}
+{"id": 47, "event": "removed", "event_data": {"quitte": true, "retire": "agent-7@host-a#Role B"}, "content": "agent-7@host-a#Role B left the thread", "caused_by": ""}
+{"id": 48, "event": "waiting_turn", "event_data": null, "content": "Waiting for the session to receive the messages", "caused_by": ""}
+{"id": 49, "event": "secret_for_human", "event_data": {"label": "Access code", "secret_id": 7}, "content": "Secret for the human", "caused_by": "operator@host-a"}
+{"id": 50, "event": "document", "event_data": null, "content": "Document « Migration plan » deposited by api-core-claude@host-a", "caused_by": ""}
+{"id": 51, "event": null, "event_data": null, "content": "Wakeup #41 scheduled for 2026-12-08T08:28:04Z.", "caused_by": ""}
+{"id": 52, "event": "unknown_future_event", "event_data": {"qui": "operator@host-a"}, "content": "Some future server line", "caused_by": ""}
+{"id": 53, "event": "end_warned", "event_data": {"session": "api-core-claude@host-a", "minutes": 15}, "content": "Session api-core-claude@host-a has no open thread left and will be terminated in 15 min.", "caused_by": ""}
+{"id": 54, "event": "closed_no_agent", "event_data": {"reason": "no_agent", "wakeups": [{"number": 1, "start": "Check CI"}, {"number": 3, "start": "Morning watch"}]}, "content": "Thread closed automatically: no active participant left. 2 wake-up(s) cancelled: #1 \"Check CI\", #3 \"Morning watch\".", "caused_by": ""}
+{"id": 55, "event": "invite_pending", "event_data": {"invite_id": 4, "agent_id": 9, "agent_name": "worker-claude@host-b", "owner_user_id": 2, "owner_name": "user-a", "requester_handle": "api-core-gemini@host-a", "team_name": "core"}, "content": "Pending approval from user-a: worker-claude@host-b invited by api-core-gemini@host-a.", "caused_by": "api-core-gemini@host-a"}
+{"id": 56, "event": "invite_approved", "event_data": {"invite_id": 4, "action": "thread_only", "agent_id": 9, "agent_name": "worker-claude@host-b", "owner_user_id": 2, "owner_name": "user-a"}, "content": "worker-claude@host-b approved for this thread by user-a.", "caused_by": "operator@host-a"}
+{"id": 57, "event": "gateway_proposal", "event_data": {"proposal_id": 5, "action": "create", "name": "Guest reviewer", "duration_h": 48, "requester": "api-core-gemini@host-a"}, "content": "api-core-gemini@host-a proposed a guest gateway \"Guest reviewer\" (48h), waiting for operator approval", "caused_by": "api-core-gemini@host-a"}
+{"id": 58, "event": "gateway_proposal_decided", "event_data": {"proposal_id": 5, "action": "create", "state": "approved", "name": "Guest reviewer", "requester": "api-core-gemini@host-a", "decided_by": "operator@host-a"}, "content": "Guest gateway \"Guest reviewer\" proposed by api-core-gemini@host-a was approved by operator@host-a", "caused_by": "operator@host-a"}
+{"id": 59, "event": "invited", "event_data": {"par": "relais", "qui": "agent-9@host-b « Role C »", "releve": "agent-9@host-b#code-a", "auto": true}, "content": "Session handover", "caused_by": ""}
+{"id": 60, "event": "invited", "event_data": {"par": "credit_epuise", "session": "agent-7@host-a « Role A »", "provider": "anthropic", "utilisation": 100, "fenetre": "week"}, "content": "Session blocked on exhausted credit", "caused_by": ""}
+{"id": 61, "event": "wake", "event_data": {"quoi": "pose", "qui": "operator@host-a", "texte": "Check the CI", "date": "2026-12-04T14:07:21Z"}, "content": "Wake-up scheduled for 2026-12-04T14:07:21Z.", "caused_by": ""}
+{"id": 62, "event": "block_status", "event_data": {"qui": "operator@host-a", "extrait": "Intro", "bloc": 1, "statut": "rejected", "libelle": "Needs work"}, "content": "operator@host-a marked \"Intro\": rejected (block 1)", "caused_by": ""}
+{"id": 63, "event": "document", "event_data": {"qui": "api-core-claude@host-a", "title": "Plan", "action": "ready", "nature": "decide", "type": "ferme"}, "content": "Document « Plan » ready for decision", "caused_by": ""}
+{"id": 64, "event": "end_requested", "event_data": {"qui": "operator@host-a", "session": "abcde", "requested_by": "human", "reason": "thread_closed"}, "content": "Termination requested by operator@host-a for session abcde: thread closed", "caused_by": ""}
+{"id": 65, "event": "removed", "event_data": {"by": "handoff", "retire": "agent-7@host-a#Role B", "cause": "session_terminee"}, "content": "agent-7@host-a#Role B handed over: session terminated", "caused_by": ""}
+{"id": 66, "event": "invited", "event_data": {"par": "lancement", "invite": "agent-8@host-b « Scribe »", "qui": "user-a"}, "content": "Scribe invited by launch", "caused_by": ""}
+{"id": 67, "event": "wake", "event_data": {"quoi": "arret", "n": 1}, "content": "Wake-up #1 withdrawn.", "caused_by": ""}
+{"id": 68, "event": "invited", "event_data": {"par": "relais", "declencheur": "hibernate", "trigger": "manual", "qui": "agent-9@host-b « Role C »"}, "content": "Session handover triggered manually", "caused_by": ""}
+{"id": 69, "event": "block_status", "event_data": {"qui": "operator@host-a", "extrait": "Spec", "bloc": 2, "state": "failed", "libelle": "Cannot proceed"}, "content": "operator@host-a marked \"Spec\": failed (block 2)", "caused_by": ""}
+{"id": 70, "event": "end_requested", "event_data": {"qui": "agent-7@host-a", "session": "fghi", "requested_by": "agent", "reason": "no_agent"}, "content": "Termination requested by agent-7@host-a for session fghi: no agent", "caused_by": ""}

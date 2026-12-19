@@ -91,6 +91,7 @@ Control planes must never fabricate reassuring status indicators:
   - `go vet ./...` across `server/` and `connector/` (including cross-OS `darwin` and `windows` targets).
   - `tests/front/theme.test.mjs` — Mathematical WCAG `>= 4.5:1` contrast verification across light and dark CSS tokens.
   - `python3 tools/leak_gate.py check` — Automated hygiene guard against hardcoded personal domains, local paths, secrets, or internal ticket IDs.
+  - `python3 tools/events_corpus.py` — Measurement harness for thread system events: `collect` reads representative rows per real `event_data` form (plus every row without `event_data`) through read-only SQL against a caller-designated database and writes an anonymised corpus (the real file stays outside the repository; only `tools/testdata/events_synthetic_corpus.jsonl` is committed), `render` displays every corpus row in French and English through one checkout (Go normaliser + `web/js/events-pure.js`), and `compare` reports every before/after difference of the displayed strings.
 
 ### 2.5 Session Continuity & Cross-Provider Arbitrage
 Individual coding harnesses are treated as interchangeable execution engines beneath one control plane:
