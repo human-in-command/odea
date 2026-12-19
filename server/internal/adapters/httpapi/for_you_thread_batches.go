@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"odea/server/internal/domain"
@@ -179,10 +178,7 @@ func (rt *Router) loadThreadExcerpts(ctx context.Context, actor domain.Actor, id
 
 // excerptOf shows a message excerpt; a foreign agent keeps only a public name.
 func excerptOf(r excerptRow, viewerID int64, pub map[int64]domain.PublicAgentName) forYouExcerpt {
-	var evtData json.RawMessage
-	if len(r.evtRaw) > 0 && json.Valid(r.evtRaw) {
-		evtData = json.RawMessage(r.evtRaw)
-	}
+	evtData := canonicalRawJSON(r.evtRaw)
 	isForeign := isForeignOwner(viewerID, r.ownerUID)
 	isGuest := isGatewayParticipant(r.aType, "", r.author)
 	out := forYouExcerpt{

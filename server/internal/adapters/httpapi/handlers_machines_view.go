@@ -61,10 +61,7 @@ func (rt *Router) buildMachineOverviewJSON(
 	)
 	sOut := rt.buildMachineOpenSessionsJSON(ctx, mr, now, detail.OpenSessions, instRes, idx.accountCaps)
 
-	var sysObj json.RawMessage
-	if len(mr.System) > 0 && json.Valid(mr.System) {
-		sysObj = json.RawMessage(mr.System)
-	}
+	sysObj := canonicalRawJSON(mr.System)
 	capsObj := buildMachineCapabilitiesJSON(machDecl)
 
 	machAccountIDs := idx.accountIDsByMachine[mr.Name]

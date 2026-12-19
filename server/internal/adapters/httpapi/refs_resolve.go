@@ -227,15 +227,16 @@ func appendOptionRefTexts(dst []string, raw json.RawMessage) []string {
 			}
 			continue
 		}
-		var o struct {
-			Label string `json:"label"`
-			Text  string `json:"text"`
-			Title string `json:"title"`
-		}
-		if json.Unmarshal(item, &o) == nil {
-			for _, field := range []string{o.Label, o.Text, o.Title} {
-				if field != "" {
-					dst = append(dst, field)
+		var obj map[string]json.RawMessage
+		if json.Unmarshal(item, &obj) == nil && obj != nil {
+			for _, field := range []string{"label", "text", "title"} {
+				rawVal, exists := obj[field]
+				if !exists {
+					continue
+				}
+				var val string
+				if json.Unmarshal(rawVal, &val) == nil && val != "" {
+					dst = append(dst, val)
 					break
 				}
 			}
