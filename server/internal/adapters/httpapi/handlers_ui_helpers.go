@@ -71,26 +71,33 @@ func decodeOptionsSlice(raw []byte) []string {
 			continue
 		}
 		var obj struct {
-			Label string `json:"label"`
+			Label *string `json:"label"`
 		}
-		if json.Unmarshal(it, &obj) == nil && obj.Label != "" {
-			out = append(out, strings.TrimSpace(obj.Label))
+		if json.Unmarshal(it, &obj) == nil && obj.Label != nil {
+			out = append(out, strings.TrimSpace(*obj.Label))
 		}
 	}
 	return out
 }
 
-// decodeStringSlice decodes a JSON array of strings, returning a non-nil empty
-// slice when raw is empty, null, or invalid.
+// decodeStringSlice decodes a JSON array of strings per element, returning a
+// non-nil empty slice when raw is empty, null, or invalid.
 func decodeStringSlice(raw []byte) []string {
 	if len(raw) == 0 {
 		return []string{}
 	}
-	var items []string
+	var items []json.RawMessage
 	if json.Unmarshal(raw, &items) != nil || items == nil {
 		return []string{}
 	}
-	return items
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		var s string
+		if json.Unmarshal(it, &s) == nil {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // derefStrPtr is shared by the UI handlers of several files (quotas, pulse,

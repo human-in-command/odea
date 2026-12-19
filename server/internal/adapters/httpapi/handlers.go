@@ -505,10 +505,10 @@ func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Req
 		for i, s := range list {
 			if cm, ok := metaByID[s.ID]; ok {
 				items[i].Deliverer = optPtr(cm.deliverer)
-				items[i].MeasuredAt = cm.measuredAt
+				items[i].MeasuredAt = optPtr(nullableTimeStr(cm.measuredAt))
 			} else {
 				items[i].Deliverer = optNull[string]()
-				items[i].MeasuredAt = nil
+				items[i].MeasuredAt = optNull[string]()
 			}
 		}
 	}

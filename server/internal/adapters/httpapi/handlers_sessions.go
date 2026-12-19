@@ -285,13 +285,12 @@ func (rt *Router) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 		presMap := rt.deps.Orchestration.GetSessionPresences(r.Context(), []int64{updated.ID})
 		if p, ok := presMap[updated.ID]; ok {
 			if p.Presence != "" {
-				ps := domain.PresenceState(p.Presence)
-				resp.Presence = &ps
+				resp.Presence = optValue(domain.PresenceState(p.Presence))
+			} else {
+				resp.Presence = optNull[domain.PresenceState]()
 			}
-			if p.PresenceNote != "" {
-				resp.PresenceNote = &p.PresenceNote
-			}
-			resp.PresenceAt = p.PresenceAt
+			resp.PresenceNote = optPtr(nullableStrPtr(p.PresenceNote))
+			resp.PresenceAt = optPtr(nullableTimeStr(p.PresenceAt))
 		}
 	}
 	if rt.deps.EventBus != nil && (in.HasPresence || in.HasPresenceNote || in.HasRole) {

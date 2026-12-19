@@ -138,8 +138,9 @@ func decodeEvidenceSlice(raw []byte) []messageEvidenceJSON {
 	}
 	out := make([]messageEvidenceJSON, 0, len(items))
 	for _, it := range items {
+		var obj map[string]json.RawMessage
 		var ev messageEvidenceJSON
-		if json.Unmarshal(it, &ev) == nil && (ev.Command != "" || ev.Host != "" || ev.Output != nil) {
+		if json.Unmarshal(it, &obj) == nil && obj != nil && json.Unmarshal(it, &ev) == nil {
 			out = append(out, ev)
 			continue
 		}

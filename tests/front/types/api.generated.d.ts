@@ -5537,10 +5537,10 @@ export interface SessionJSON {
   last_seen_at: string;
   task_contract?: Untyped;
   deliverer?: string | null;
-  measured_at?: string;
-  presence?: DomainPresenceState;
-  presence_note?: string;
-  presence_at?: string;
+  measured_at?: string | null;
+  presence?: DomainPresenceState | null;
+  presence_note?: string | null;
+  presence_at?: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.sessionLaunchedItemJSON */
