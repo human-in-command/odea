@@ -143,25 +143,33 @@ func decodeClosedEvent(raw json.RawMessage, content, causedBy string) (ClosedEve
 		Unanswered: unans,
 	}
 	if ev.Actor.Name == "" || ev.Conclusion == "" {
-		if who, concl, ok := eventlegacy.ParseClosedLine(content); ok {
-			if ev.Actor.Name == "" {
-				ev.Actor.Name = eventlegacy.CleanActor(who)
-			}
-			if ev.Conclusion == "" {
-				ev.Conclusion = concl
-			}
-		} else if who, ok := eventlegacy.ParseClosedShortLine(content); ok {
-			if ev.Actor.Name == "" {
-				ev.Actor.Name = eventlegacy.CleanActor(who)
-			}
-		} else if rest, ok := eventlegacy.CutLit(content, "Thread closed:"); ok && eventlegacy.TrimProse(rest) != "" {
-			if ev.Conclusion == "" {
-				ev.Conclusion = eventlegacy.TrimProse(rest)
-			}
-		}
+		applyClosedProse(&ev, content)
 	}
 	applyCausedBy(&ev.Actor, causedBy)
 	return ev, ev.Required()
+}
+
+func applyClosedProse(ev *ClosedEvent, content string) {
+	if who, concl, ok := eventlegacy.ParseClosedLine(content); ok {
+		if ev.Actor.Name == "" {
+			ev.Actor.Name = eventlegacy.CleanActor(who)
+		}
+		if ev.Conclusion == "" {
+			ev.Conclusion = concl
+		}
+		return
+	}
+	if who, ok := eventlegacy.ParseClosedShortLine(content); ok {
+		if ev.Actor.Name == "" {
+			ev.Actor.Name = eventlegacy.CleanActor(who)
+		}
+		return
+	}
+	if rest, ok := eventlegacy.CutLit(content, "Thread closed:"); ok && eventlegacy.TrimProse(rest) != "" {
+		if ev.Conclusion == "" {
+			ev.Conclusion = eventlegacy.TrimProse(rest)
+		}
+	}
 }
 
 func decodeClosedColdEvent(raw json.RawMessage, content string) (ClosedColdEvent, error) {
@@ -278,30 +286,36 @@ func decodeRenamedEvent(raw json.RawMessage, content, causedBy string) (RenamedE
 		Session:   firstNonEmpty(r.Session),
 	}
 	if ev.Actor.Name == "" || (ev.Session == "" && (ev.Old == "" || ev.New == "")) {
-		if who, oldT, newT, ok := eventlegacy.ParseRenamedThreadLine(content); ok {
-			if ev.Actor.Name == "" {
-				ev.Actor.Name = eventlegacy.CleanActor(who)
-			}
-			if ev.Old == "" {
-				ev.Old = eventlegacy.CleanQuoted(oldT)
-			}
-			if ev.New == "" {
-				ev.New = eventlegacy.CleanQuoted(newT)
-			}
-		} else if sess, role, who, ok := eventlegacy.ParseRenamedSessionLine(content); ok {
-			if ev.Session == "" {
-				ev.Session = sess
-			}
-			if ev.Role == "" {
-				ev.Role = eventlegacy.CleanQuoted(role)
-			}
-			if ev.Actor.Name == "" {
-				ev.Actor.Name = eventlegacy.CleanActor(who)
-			}
-		}
+		applyRenamedProse(&ev, content)
 	}
 	applyCausedBy(&ev.Actor, causedBy)
 	return ev, ev.Required()
+}
+
+func applyRenamedProse(ev *RenamedEvent, content string) {
+	if who, oldT, newT, ok := eventlegacy.ParseRenamedThreadLine(content); ok {
+		if ev.Actor.Name == "" {
+			ev.Actor.Name = eventlegacy.CleanActor(who)
+		}
+		if ev.Old == "" {
+			ev.Old = eventlegacy.CleanQuoted(oldT)
+		}
+		if ev.New == "" {
+			ev.New = eventlegacy.CleanQuoted(newT)
+		}
+		return
+	}
+	if sess, role, who, ok := eventlegacy.ParseRenamedSessionLine(content); ok {
+		if ev.Session == "" {
+			ev.Session = sess
+		}
+		if ev.Role == "" {
+			ev.Role = eventlegacy.CleanQuoted(role)
+		}
+		if ev.Actor.Name == "" {
+			ev.Actor.Name = eventlegacy.CleanActor(who)
+		}
+	}
 }
 
 func decodeMandateEvent(raw json.RawMessage, content, causedBy string) (MandateEvent, error) {

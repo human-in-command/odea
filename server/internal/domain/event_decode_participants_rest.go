@@ -134,25 +134,33 @@ func decodeRemovedEvent(raw json.RawMessage, content, causedBy string) (RemovedE
 		ev.EndReason = er
 	}
 	if ev.Removed == "" {
-		if who, rem, ok := eventlegacy.ParseRemovedGoLine(content); ok {
-			if ev.Actor.Name == "" {
-				ev.Actor.Name = eventlegacy.CleanActor(who)
-			}
-			ev.Removed = eventlegacy.CleanActor(rem)
-		} else if rem, who, ok := eventlegacy.ParseRemovedForeignLine(content); ok {
-			ev.Removed = eventlegacy.CleanActor(rem)
-			if ev.Actor.Name == "" {
-				ev.Actor.Name = eventlegacy.CleanActor(who)
-			}
-		} else if rem, ok := eventlegacy.ParseRemovedSysLine(content); ok {
-			ev.Removed = eventlegacy.CleanActor(rem)
-			if ev.Cause == RemoveCauseRequested {
-				ev.Cause = RemoveCauseSystem
-			}
-		}
+		applyRemovedProse(&ev, content)
 	}
 	applyCausedBy(&ev.Actor, causedBy)
 	return ev, ev.Required()
+}
+
+func applyRemovedProse(ev *RemovedEvent, content string) {
+	if who, rem, ok := eventlegacy.ParseRemovedGoLine(content); ok {
+		if ev.Actor.Name == "" {
+			ev.Actor.Name = eventlegacy.CleanActor(who)
+		}
+		ev.Removed = eventlegacy.CleanActor(rem)
+		return
+	}
+	if rem, who, ok := eventlegacy.ParseRemovedForeignLine(content); ok {
+		ev.Removed = eventlegacy.CleanActor(rem)
+		if ev.Actor.Name == "" {
+			ev.Actor.Name = eventlegacy.CleanActor(who)
+		}
+		return
+	}
+	if rem, ok := eventlegacy.ParseRemovedSysLine(content); ok {
+		ev.Removed = eventlegacy.CleanActor(rem)
+		if ev.Cause == RemoveCauseRequested {
+			ev.Cause = RemoveCauseSystem
+		}
+	}
 }
 
 func parseRemoveCauseTag(raw string) (RemoveCause, bool) {
