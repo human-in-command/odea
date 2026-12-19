@@ -108,7 +108,7 @@ func installationCodeDefect(raw string) string {
 type installationVerifyResponseJSON struct {
 	State      string  `json:"state"`
 	Linked     *string `json:"linked,omitempty"`
-	MergedInto any     `json:"merged_into,omitempty"`
+	MergedInto *string `json:"merged_into,omitempty"`
 }
 
 type installationEnrollResponseJSON struct {
@@ -192,7 +192,7 @@ func (rt *Router) handleVerifyEnrollInstallation(w http.ResponseWriter, r *http.
 		linked := res.Linked
 		resp.Linked = &linked
 	case "retired":
-		resp.MergedInto = nullableString(res.MergedInto)
+		resp.MergedInto = nullableStrPtr(res.MergedInto)
 	}
 	WriteJSON(w, http.StatusOK, resp)
 }

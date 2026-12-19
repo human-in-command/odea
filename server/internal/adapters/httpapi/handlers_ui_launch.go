@@ -36,10 +36,19 @@ type launchRepoJSON struct {
 	AllSpaces bool     `json:"all_spaces"`
 }
 
+type launchUnavailableOfferJSON struct {
+	Deprecated bool   `json:"deprecated,omitempty"`
+	Family     string `json:"family,omitempty"`
+	Level      string `json:"level,omitempty"`
+	Machine    string `json:"machine,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	Tool       string `json:"tool,omitempty"`
+}
+
 type launchOffersResponseJSON struct {
-	Active      bool              `json:"active"`
-	Offers      []launchOfferJSON `json:"offers"`
-	Unavailable []any             `json:"unavailable"`
+	Active      bool                         `json:"active"`
+	Offers      []launchOfferJSON            `json:"offers"`
+	Unavailable []launchUnavailableOfferJSON `json:"unavailable"`
 	// MachinesWithoutOffer: connected machines that offer no launch, with
 	// why (no agent installed / no accepted tool) — never "no machine" (#1039).
 	MachinesWithoutOffer []launchMachineBlockerJSON `json:"machines_without_offer,omitempty"`
@@ -297,7 +306,7 @@ func (rt *Router) handleUIGetLaunchOffers(w http.ResponseWriter, r *http.Request
 	WriteJSON(w, http.StatusOK, launchOffersResponseJSON{
 		Active:               true,
 		Offers:               offers,
-		Unavailable:          []any{},
+		Unavailable:          []launchUnavailableOfferJSON{},
 		MachinesWithoutOffer: withoutOffer,
 		HasThread:            hasThread,
 	})
@@ -326,7 +335,7 @@ func (rt *Router) handleUIGetThreadLaunch(w http.ResponseWriter, r *http.Request
 	WriteJSON(w, http.StatusOK, launchOffersResponseJSON{
 		Active:               true,
 		Offers:               offers,
-		Unavailable:          []any{},
+		Unavailable:          []launchUnavailableOfferJSON{},
 		MachinesWithoutOffer: withoutOffer,
 		HasThread:            hasThread,
 	})
