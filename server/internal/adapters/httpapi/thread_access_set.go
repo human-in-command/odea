@@ -13,9 +13,9 @@ import (
 // threadAccessSetResponse is a thread after an access change. Fields follow
 // the sorted JSON names, the order the former map encoder used.
 type threadAccessSetResponse struct {
-	Access  string `json:"access"`
-	Changed bool   `json:"changed"`
-	ID      int64  `json:"id"`
+	Access  domain.ThreadAccess `json:"access"`
+	Changed bool                `json:"changed"`
+	ID      int64               `json:"id"`
 }
 
 func (rt *Router) handleSetThreadAccess(w http.ResponseWriter, r *http.Request) {
@@ -64,14 +64,14 @@ func (rt *Router) handleSetThreadAccess(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if current == acc {
-		WriteJSON(w, http.StatusOK, threadAccessSetResponse{Access: acc, ID: threadID})
+		WriteJSON(w, http.StatusOK, threadAccessSetResponse{Access: domain.ThreadAccess(acc), ID: threadID})
 		return
 	}
 	if _, err := rt.deps.DB.Exec(r.Context(), `UPDATE threads SET access = $1 WHERE id = $2`, acc, threadID); err != nil {
 		WriteError(w, r, rt.deps.Logger, fmt.Errorf("update thread access %d: %w", threadID, err))
 		return
 	}
-	WriteJSON(w, http.StatusOK, threadAccessSetResponse{Access: acc, Changed: true, ID: threadID})
+	WriteJSON(w, http.StatusOK, threadAccessSetResponse{Access: domain.ThreadAccess(acc), Changed: true, ID: threadID})
 }
 
 // normalizeAccessMode maps the accepted spellings to "free" or "invitation".

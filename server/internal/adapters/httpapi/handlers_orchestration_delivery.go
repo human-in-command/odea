@@ -62,10 +62,10 @@ type connectorWaitSessionPageJSON struct {
 }
 
 type connectorWaitRejectedJSON struct {
-	SessionID int64  `json:"session_id"`
-	Code      string `json:"code"`
-	Cause     string `json:"cause"`
-	Successor *int64 `json:"successor,omitempty"`
+	SessionID int64                   `json:"session_id"`
+	Code      domain.WaitRejectedCode `json:"code"`
+	Cause     string                  `json:"cause"`
+	Successor *int64                  `json:"successor,omitempty"`
 }
 
 type connectorWaitResponseJSON struct {
@@ -155,7 +155,7 @@ func (rt *Router) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
 	for _, rej := range res.Rejected {
 		entry := connectorWaitRejectedJSON{
 			SessionID: rej.SessionID,
-			Code:      rej.Code,
+			Code:      domain.WaitRejectedCode(rej.Code),
 			Cause:     rej.Cause,
 		}
 		if rej.Successor != nil {

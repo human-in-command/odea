@@ -108,6 +108,7 @@ func successSchema(op map[string]any) any {
 // specShape is a schema reduced to what the comparison reads.
 type specShape struct {
 	nullable   bool
+	hasEnum    bool
 	kind       string // object, array, map, string, number, boolean or "" when unknown
 	props      map[string]any
 	required   map[string]bool
@@ -154,6 +155,14 @@ func (s *Spec) merge(node any, out *specShape, depth int) {
 		out.nullable = true
 	}
 	s.mergeType(m, out)
+	if enum, ok := m["enum"].([]any); ok {
+		for _, v := range enum {
+			if _, isStr := v.(string); isStr {
+				out.hasEnum = true
+				break
+			}
+		}
+	}
 	mergeMembers(m, out)
 }
 

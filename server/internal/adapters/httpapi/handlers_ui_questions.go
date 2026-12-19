@@ -56,12 +56,12 @@ type questionRemindJSON struct {
 }
 
 type requestActionJSON struct {
-	OK           bool   `json:"ok"`
-	RequestID    int64  `json:"request_id"`
-	ThreadID     int64  `json:"thread_id"`
-	Taken        bool   `json:"taken"`
-	Announcement any    `json:"announcement"`
-	TakeID       *int64 `json:"take_id,omitempty"`
+	OK           bool                  `json:"ok"`
+	RequestID    int64                 `json:"request_id"`
+	ThreadID     int64                 `json:"thread_id"`
+	Taken        bool                  `json:"taken"`
+	Announcement *announcementResponse `json:"announcement"`
+	TakeID       *int64                `json:"take_id,omitempty"`
 }
 
 func (rt *Router) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request) {

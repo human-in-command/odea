@@ -257,24 +257,24 @@ func (rt *Router) warnDeckFeedbackReaders(ctx context.Context, actor domain.Acto
 // follow the sorted JSON names, the order the former map encoder used.
 // message_id is null when the action posted no thread message.
 type deckFeedbackActionResponse struct {
-	Action     string   `json:"action"`
-	Comment    string   `json:"comment"`
-	DocumentID int64    `json:"document_id"`
-	MessageID  *int64   `json:"message_id"`
-	Resuming   bool     `json:"resuming"`
-	State      string   `json:"state"`
-	ThreadID   int64    `json:"thread_id"`
-	Woken      []string `json:"woken"`
+	Action     domain.DeckFeedbackAction  `json:"action"`
+	Comment    domain.DeckFeedbackComment `json:"comment"`
+	DocumentID int64                      `json:"document_id"`
+	MessageID  *int64                     `json:"message_id"`
+	Resuming   bool                       `json:"resuming"`
+	State      domain.DeckFeedbackState   `json:"state"`
+	ThreadID   int64                      `json:"thread_id"`
+	Woken      []string                   `json:"woken"`
 }
 
 func deckFeedbackActionToJSON(action string, deckID, threadID int64, messageID *int64, comment string, woken []string) deckFeedbackActionResponse {
-	state := "filed"
+	state := domain.DeckFeedbackStateFiled
 	if action == "send" {
-		state = "open"
+		state = domain.DeckFeedbackStateOpen
 	}
 	return deckFeedbackActionResponse{
-		Action:     action,
-		Comment:    comment,
+		Action:     domain.DeckFeedbackAction(action),
+		Comment:    domain.DeckFeedbackComment(comment),
 		DocumentID: deckID,
 		MessageID:  messageID,
 		Resuming:   action == "send",

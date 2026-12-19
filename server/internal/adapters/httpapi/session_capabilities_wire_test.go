@@ -256,7 +256,7 @@ func TestCapabilitiesDeclarationAndResponseWire(t *testing.T) {
 	resp := sessionCapabilitiesResponse{
 		AgentType: "claude", Capabilities: caps, Code: "vdp9y", Declaration: declObj,
 		Effort: nil, Handle: "a@m", Launched: []sessionLaunchedItemJSON{}, Metrics: metrics,
-		Quota: nil, SessionID: 7, Source: srcVal, Usage: nil, VocabularyVersion: 2,
+		Quota: nil, SessionID: 7, Source: capabilitiesSourcePtr(srcVal), Usage: nil, VocabularyVersion: 2,
 		Waiting: nil, WakeMode: "push", Wakeup: wakeup,
 	}
 	formerResp := map[string]any{
