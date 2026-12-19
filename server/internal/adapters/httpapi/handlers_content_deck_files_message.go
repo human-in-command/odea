@@ -59,7 +59,11 @@ func groupDeckFileEvent(rawEventData []byte, createdAt, now time.Time, in deckFi
 		return nil, 0, false, nil
 	}
 	prevCount := 0
-	if rawCount, ok := prevData["fichiers"]; ok {
+	rawCount, ok := prevData["files"]
+	if !ok {
+		rawCount, ok = prevData["fichiers"]
+	}
+	if ok {
 		var f float64
 		if json.Unmarshal(rawCount, &f) == nil && f >= 1 {
 			prevCount = int(f)
@@ -71,7 +75,11 @@ func groupDeckFileEvent(rawEventData []byte, createdAt, now time.Time, in deckFi
 	}
 	newCount := prevCount + 1
 	var blocs []int64
-	if rawBlocksField, ok := prevData["blocs"]; ok {
+	rawBlocksField, ok := prevData["blocks"]
+	if !ok {
+		rawBlocksField, ok = prevData["blocs"]
+	}
+	if ok {
 		var rawBlocs []json.RawMessage
 		if json.Unmarshal(rawBlocksField, &rawBlocs) == nil {
 			for _, b := range rawBlocs {
@@ -115,7 +123,10 @@ func groupDeckFileEvent(rawEventData []byte, createdAt, now time.Time, in deckFi
 // lastDeckFileAt is when the previous file message was last touched: its
 // "dernier" stamp when it holds a readable one, else the message creation time.
 func lastDeckFileAt(prevData map[string]json.RawMessage, createdAt time.Time) time.Time {
-	raw, ok := prevData["dernier"]
+	raw, ok := prevData["last_at"]
+	if !ok {
+		raw, ok = prevData["dernier"]
+	}
 	if !ok {
 		return createdAt.UTC()
 	}
@@ -143,8 +154,8 @@ func lastDeckFileMessage(ctx context.Context, tx pgx.Tx, threadID, causedByAgent
 		  AND event = 'document'
 		  AND deleted_at IS NULL
 		  AND caused_by_agent = $2
-		  AND event_data ? 'fichiers'
-		  AND event_data->>'document' = $3
+		  AND (event_data ? 'fichiers' OR event_data ? 'files')
+		  AND COALESCE(event_data->>'document_id', event_data->>'document') = $3
 		ORDER BY id DESC
 		LIMIT 1
 		FOR UPDATE

@@ -15,6 +15,8 @@ func decodeJoinedEvent(raw json.RawMessage, content, causedBy string) (JoinedEve
 		AgentID     int64          `json:"agent_id"`
 		ApprovedBy  int64          `json:"approved_by"`
 		Because     string         `json:"because"`
+		ByAgentID   int64          `json:"by_agent_id"`
+		BySessionID int64          `json:"by_session_id"`
 		Cause       string         `json:"cause"`
 		Invited     string         `json:"invited"`
 		Participant string         `json:"participant"`
@@ -62,6 +64,8 @@ func decodeJoinedEvent(raw json.RawMessage, content, causedBy string) (JoinedEve
 		AgentID:     r.AgentID,
 		ApprovedBy:  r.ApprovedBy,
 		Because:     r.Because,
+		ByAgentID:   r.ByAgentID,
+		BySessionID: r.BySessionID,
 		Cause:       cause,
 		History:     r.History.Text,
 		Participant: participant,
@@ -189,8 +193,13 @@ func parseRemoveCause(rawCause, rawBy string, leftSelf bool) RemoveCause {
 
 func decodeLeftEvent(raw json.RawMessage, content, causedBy string) (LeftEvent, error) {
 	var r struct {
+		Actor      flexActor   `json:"actor"`
+		AgentID    int64       `json:"agent_id"`
 		AltBy      string      `json:"par"`
 		AltCreator string      `json:"createur"`
+		CreatorAID int64       `json:"creator_agent_id"`
+		CreatorSID int64       `json:"creator_session_id"`
+		SessionID  int64       `json:"session_id"`
 		AltReason  string      `json:"raison"`
 		AltWho     flexLeftWho `json:"qui"`
 		Auto       bool        `json:"auto"`
@@ -208,13 +217,17 @@ func decodeLeftEvent(raw json.RawMessage, content, causedBy string) (LeftEvent, 
 	}
 	who := firstNonEmpty(r.AltWho.Name, r.Who)
 	ev := LeftEvent{
-		Actor:         resolveActor(flexActor{}, r.By, r.AltBy, who),
-		Auto:          r.Auto,
-		Creator:       firstNonEmpty(r.Creator, r.AltCreator),
-		MandateLifted: r.MandateLft || r.MandatLft,
-		Reason:        firstNonEmpty(r.AltReason, r.Reason),
-		Who:           who,
-		WhoDetail:     r.AltWho.Detail,
+		Actor:            resolveActor(r.Actor, r.By, r.AltBy, who),
+		AgentID:          r.AgentID,
+		Auto:             r.Auto,
+		CreatorAgentID:   r.CreatorAID,
+		CreatorSessionID: r.CreatorSID,
+		SessionID:        r.SessionID,
+		Creator:          firstNonEmpty(r.Creator, r.AltCreator),
+		MandateLifted:    r.MandateLft || r.MandatLft,
+		Reason:           firstNonEmpty(r.AltReason, r.Reason),
+		Who:              who,
+		WhoDetail:        r.AltWho.Detail,
 	}
 	if !ev.Auto && ev.Who == "" {
 		if parsedWho, reason, ok := eventlegacy.ParseLeftLine(content); ok {

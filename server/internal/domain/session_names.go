@@ -10,6 +10,7 @@ var sessionFields = map[string]bool{
 	"qui": true, "who": true, "session": true, "invite": true, "invited": true,
 	"releve": true, "successor": true, "ancienne": true, "predecessor": true,
 	"requester": true, "requester_handle": true, "retire": true, "par_qui": true, "avec": true,
+	"invitee": true, "participant": true, "removed": true, "creator": true,
 }
 
 // SessionRefsIn returns, by reference handle#code, the code of every session
@@ -36,6 +37,12 @@ func NameSessions(data map[string]any, names map[string]string) map[string]any {
 }
 
 func mapSessionRefs(data map[string]any, replace func(ref, code string) string) map[string]any {
+	return mapSessionRefsUnder(data, "", replace)
+}
+
+// mapSessionRefsUnder walks one object of the data; inside the typed shape of an
+// event, the actor's name designates a session as the top-level fields do.
+func mapSessionRefsUnder(data map[string]any, parent string, replace func(ref, code string) string) map[string]any {
 	var value func(v any) any
 	value = func(v any) any {
 		switch t := v.(type) {
@@ -54,8 +61,13 @@ func mapSessionRefs(data map[string]any, replace func(ref, code string) string) 
 	}
 	out := make(map[string]any, len(data))
 	for k, v := range data {
-		if sessionFields[k] {
-			v = value(v)
+		switch nested := v.(type) {
+		case map[string]any:
+			v = mapSessionRefsUnder(nested, k, replace)
+		default:
+			if sessionFields[k] || (parent == "actor" && k == "name") {
+				v = value(v)
+			}
 		}
 		out[k] = v
 	}

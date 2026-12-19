@@ -158,9 +158,10 @@ func IsQuietSystemEvent(event string, eventData []byte) bool {
 		return false
 	}
 	var data struct {
-		By any `json:"by"`
+		By    any `json:"by"`
+		Cause any `json:"cause"`
 	}
-	return json.Unmarshal(eventData, &data) == nil && data.By == ThreadZDREvent
+	return json.Unmarshal(eventData, &data) == nil && (data.By == ThreadZDREvent || data.Cause == ThreadZDREvent)
 }
 
 // WithoutLoneQuietItems holds back quiet lines while nothing else is to be delivered.

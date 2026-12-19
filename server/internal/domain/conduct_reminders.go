@@ -278,7 +278,7 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 	case "renamed":
 		return hasAny("session", "access", "acces")
 	case "document":
-		return hasAny("files", "fichiers", "archive_doc", "pin_doc", "epingle_doc", "version")
+		return hasAny("files", "fichiers", "archive_doc", "pin_doc", "epingle_doc", "archive_action", "pin_action", "version")
 	case "block_status":
 		return hasAny("block", "bloc", "block_id")
 	case "block_remark":
@@ -298,11 +298,13 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 		}
 		return false
 	case "invited":
-		if hasAny("successor", "handoff", "handoff_id", "successor_session_id", "releve", "provider", "provider_label", "provider_libelle") {
+		if hasAny("successor", "handoff", "handoff_id", "successor_session_id", "releve", "provider", "provider_label", "provider_libelle", "credit") {
 			return true
 		}
-		if by, _ := data["by"].(string); by == "handoff" || by == "credit_exhausted" {
-			return true
+		for _, key := range []string{"by", "cause"} {
+			if tag, _ := data[key].(string); tag == "handoff" || tag == "credit_exhausted" {
+				return true
+			}
 		}
 		return false
 	default:

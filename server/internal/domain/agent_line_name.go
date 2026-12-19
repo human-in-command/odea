@@ -106,9 +106,29 @@ type EntryLineSpeaker struct {
 var lineSpeakerFields = []struct{ field, agentKey, sessionKey string }{
 	{"who", "agent_id", "session_id"},
 	{"invite", "agent_id", "session_id"},
+	{"invitee", "agent_id", "session_id"},
+	{"participant", "agent_id", "session_id"},
+	{"removed", "agent_id", "session_id"},
+	{"retire", "agent_id", "session_id"},
 	{"by", "by_agent_id", "by_session_id"},
 	{"qui", "by_agent_id", "by_session_id"},
+	{"actor.name", "by_agent_id", "by_session_id"},
 	{"creator", "creator_agent_id", "creator_session_id"},
+}
+
+// lineFieldString reads one field of a line's event data, a dotted path reaching
+// into a nested object (`actor.name`).
+func lineFieldString(data map[string]any, path string) (string, bool) {
+	cur := any(data)
+	for _, part := range strings.Split(path, ".") {
+		m, ok := cur.(map[string]any)
+		if !ok {
+			return "", false
+		}
+		cur = m[part]
+	}
+	s, ok := cur.(string)
+	return s, ok
 }
 
 // EntryLineSpeakers reads the agents a line names, field by field: an agent is not
@@ -124,7 +144,7 @@ func EntryLineSpeakers(eventData []byte) []EntryLineSpeaker {
 	}
 	out := make([]EntryLineSpeaker, 0, 2)
 	for _, spec := range lineSpeakerFields {
-		if _, named := parsed[spec.field].(string); !named {
+		if _, named := lineFieldString(parsed, spec.field); !named {
 			continue
 		}
 		agentID, ok := eventPositiveID(parsed, spec.agentKey)
@@ -162,8 +182,8 @@ func StoredLineRoles(eventData []byte) map[string]string {
 		return nil
 	}
 	out := make(map[string]string, len(parsed))
-	for _, key := range []string{"who", "qui", "invite", "by", "creator"} {
-		s, ok := parsed[key].(string)
+	for _, key := range []string{"who", "qui", "invite", "invitee", "participant", "removed", "retire", "by", "actor.name", "creator"} {
+		s, ok := lineFieldString(parsed, key)
 		if !ok {
 			continue
 		}

@@ -248,7 +248,7 @@ func isAgentIDEventKey(key string) bool {
 
 func isBareAgentNameEventKey(key string) bool {
 	switch strings.ToLower(strings.TrimSpace(key)) {
-	case "agent", "agent_name":
+	case "agent", "agent_name", "removed", "retire", "invitee", "participant":
 		return true
 	default:
 		return false

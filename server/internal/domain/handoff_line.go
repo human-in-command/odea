@@ -102,17 +102,31 @@ var handoffLineShared = []string{
 
 // IsHandoffLine reports whether the data of a system line is a handoff's.
 func IsHandoffLine(data map[string]any) bool {
-	return data["by"] == "handoff" || data["par"] == "relais"
+	return data["by"] == "handoff" || data["par"] == "relais" || data["cause"] == "handoff"
 }
 
 // HandoffLineID is the handoff a line is about, 0 when the line does not say.
 func HandoffLineID(data map[string]any) int64 {
+	if nested, ok := data["handoff"].(map[string]any); ok {
+		if id, ok := lineID(nested, "handoff_id"); ok {
+			return id
+		}
+	}
 	id, _ := lineID(data, "handoff_id", "relais_id")
 	return id
 }
 
+// handoffDetailShared are the fields of a typed handoff detail anyone in the
+// thread reads.
+var handoffDetailShared = []string{
+	"stage", "hibernated", "predecessor", "predecessor_session_id", "successor", "successor_session_id",
+}
+
 // SharedHandoffLine keeps of a handoff line what anyone in the thread reads.
 func SharedHandoffLine(data map[string]any) (content string, shared map[string]any) {
+	if detail, ok := data["handoff"].(map[string]any); ok {
+		return sharedTypedHandoffLine(detail)
+	}
 	shared = make(map[string]any, len(handoffLineShared))
 	for _, k := range handoffLineShared {
 		if v, ok := data[k]; ok {
@@ -155,4 +169,31 @@ func HandoffNoteDepositedContent(predecessor string, hibernated bool) string {
 // HandoffLaunchRequestedContent is the text of a successor-launch line.
 func HandoffLaunchRequestedContent(predecessor string) string {
 	return fmt.Sprintf("handoff: successor launched for %s", predecessor)
+}
+
+// sharedTypedHandoffLine keeps of a typed handoff line what anyone in the thread reads.
+func sharedTypedHandoffLine(detail map[string]any) (content string, shared map[string]any) {
+	kept := make(map[string]any, len(handoffDetailShared))
+	for _, k := range handoffDetailShared {
+		if v, ok := detail[k]; ok {
+			kept[k] = v
+		}
+	}
+	shared = map[string]any{"cause": string(InviteCauseHandoff), "handoff": kept}
+	text := func(key string) string {
+		if v, _ := kept[key].(string); v != "" {
+			return v
+		}
+		return "a session"
+	}
+	pred := text("predecessor")
+	switch stage, _ := kept["stage"].(string); stage {
+	case HandoffLineStageNoteDeposited:
+		hib, _ := kept["hibernated"].(bool)
+		return HandoffNoteDepositedContent(pred, hib), shared
+	case HandoffLineStageLaunchRequested:
+		return HandoffLaunchRequestedContent(pred), shared
+	default:
+		return HandoffLineContent(pred, text("successor")), shared
+	}
 }

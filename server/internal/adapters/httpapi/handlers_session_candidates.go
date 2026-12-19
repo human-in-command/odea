@@ -92,12 +92,30 @@ func parseGuestMessageMeta(rows []ports.GuestMessageMetaRow) map[int64]guestMess
 // guestGatewayAccess reads the access step off a gateway event, or returns nil
 // when the event was not raised by a gateway.
 func guestGatewayAccess(evtData map[string]json.RawMessage) *guestAccessResponse {
-	if evtData == nil || (rawMapString(evtData, "par") != "passerelle" && rawMapString(evtData, "by") != "gateway") {
+	if evtData == nil {
 		return nil
+	}
+	typed := rawMapString(evtData, "cause") == "gateway"
+	if !typed && rawMapString(evtData, "par") != "passerelle" && rawMapString(evtData, "by") != "gateway" {
+		return nil
+	}
+	var nested struct {
+		Deadline json.RawMessage `json:"deadline"`
+		Step     string          `json:"step"`
+	}
+	var actor struct {
+		Name string `json:"name"`
+	}
+	if typed {
+		_ = json.Unmarshal(evtData["gateway"], &nested)
+		_ = json.Unmarshal(evtData["actor"], &actor)
 	}
 	step := rawMapString(evtData, "etape")
 	if step == "" {
 		step = rawMapString(evtData, "stage")
+	}
+	if step == "" {
+		step = nested.Step
 	}
 	if step == "entree" {
 		step = "entry"
@@ -106,11 +124,16 @@ func guestGatewayAccess(evtData map[string]json.RawMessage) *guestAccessResponse
 	if by == "" {
 		by = rawMapString(evtData, "who")
 	}
+	if by == "" {
+		by = actor.Name
+	}
 	var expiresOn json.RawMessage
 	if raw, ok := evtData["expire_le"]; ok && len(raw) > 0 && string(raw) != "null" {
 		expiresOn = raw
 	} else if raw, ok := evtData["deadline"]; ok && len(raw) > 0 && string(raw) != "null" {
 		expiresOn = raw
+	} else if len(nested.Deadline) > 0 && string(nested.Deadline) != "null" {
+		expiresOn = nested.Deadline
 	}
 	return &guestAccessResponse{Step: step, By: by, ExpiresOn: expiresOn}
 }

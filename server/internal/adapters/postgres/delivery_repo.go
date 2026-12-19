@@ -19,7 +19,7 @@ const notSilentSystemMessageSQL = `
 		      AND m.event_data IS NOT NULL
 		      AND (
 		          (m.event = 'renamed' AND m.event_data ?| ARRAY['session', 'access', 'acces'])
-		          OR (m.event = 'document' AND m.event_data ?| ARRAY['files', 'fichiers', 'archive_doc', 'pin_doc', 'epingle_doc', 'version'])
+		          OR (m.event = 'document' AND m.event_data ?| ARRAY['files', 'fichiers', 'archive_doc', 'pin_doc', 'epingle_doc', 'archive_action', 'pin_action', 'version'])
 		          OR (m.event = 'block_status' AND m.event_data ?| ARRAY['block', 'bloc', 'block_id'])
 		          OR (m.event = 'block_remark' AND m.event_data ?| ARRAY['block', 'bloc', 'block_id'])
 		          OR (m.event = 'document_remark' AND m.event_data ?| ARRAY['document', 'document_id'])
@@ -30,9 +30,10 @@ const notSilentSystemMessageSQL = `
 		          OR (m.event = 'invited' AND (
 		              m.event_data ?| ARRAY[
 		                  'successor', 'handoff', 'handoff_id', 'successor_session_id',
-		                  'releve', 'provider', 'provider_label', 'provider_libelle'
+		                  'releve', 'provider', 'provider_label', 'provider_libelle', 'credit'
 		              ]
-		              OR m.event_data->>'by' IN ('handoff', 'credit_exhausted')
+		              OR COALESCE(m.event_data->>'by', '') IN ('handoff', 'credit_exhausted')
+		              OR COALESCE(m.event_data->>'cause', '') IN ('handoff', 'credit_exhausted')
 		          ))
 		      )
 		  )
