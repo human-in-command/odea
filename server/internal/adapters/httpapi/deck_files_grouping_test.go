@@ -188,14 +188,14 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	}
 	var ev1 map[string]any
 	_ = json.Unmarshal(evRaw, &ev1)
-	if ev1["par"] != "agent" {
-		t.Fatalf("expected par='agent' for session actor, got %v", ev1["par"])
+	if actor, _ := ev1["actor"].(map[string]any); actor["kind"] != "agent" {
+		t.Fatalf("expected an agent actor for session actor, got %v", ev1["actor"])
 	}
-	if ev1["qui"] != "worker" {
-		t.Fatalf("expected qui='worker', got %v", ev1["qui"])
+	if actor, _ := ev1["actor"].(map[string]any); actor["name"] != "worker" {
+		t.Fatalf("expected actor name 'worker', got %v", ev1["actor"])
 	}
-	if int(ev1["fichiers"].(float64)) != 1 {
-		t.Fatalf("expected fichiers=1, got %v", ev1["fichiers"])
+	if int(ev1["files"].(float64)) != 1 {
+		t.Fatalf("expected files=1, got %v", ev1["files"])
 	}
 
 	// (b) 2nd file within 5 minutes groups in place into the same system pill.
@@ -221,11 +221,11 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	}
 	var ev2 map[string]any
 	_ = json.Unmarshal(evRaw, &ev2)
-	if int(ev2["fichiers"].(float64)) != 2 {
-		t.Fatalf("expected fichiers=2 after grouping, got %v", ev2["fichiers"])
+	if int(ev2["files"].(float64)) != 2 {
+		t.Fatalf("expected files=2 after grouping, got %v", ev2["files"])
 	}
-	if ev2["par"] != "agent" {
-		t.Fatalf("expected par='agent' after grouping, got %v", ev2["par"])
+	if actor, _ := ev2["actor"].(map[string]any); actor["kind"] != "agent" {
+		t.Fatalf("expected an agent actor after grouping, got %v", ev2["actor"])
 	}
 	if !strings.Contains(content2, "2 files") {
 		t.Fatalf("expected updated content to mention '2 files', got %q", content2)
@@ -288,8 +288,8 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	}
 	var opEv map[string]any
 	_ = json.Unmarshal(evRaw, &opEv)
-	if opEv["par"] != "humain" {
-		t.Fatalf("expected par='humain' for operator actor, got %v", opEv["par"])
+	if actor, _ := opEv["actor"].(map[string]any); actor["kind"] != "human" {
+		t.Fatalf("expected a human actor for operator actor, got %v", opEv["actor"])
 	}
 
 	// (d) in_deck flag on serialized message attachments.

@@ -339,7 +339,7 @@ func uniquePositiveThreadIDs(ids ...int64) []int64 {
 	return out
 }
 
-func formatSpawnRefusalMessage(role, machine, tool, model, reason, reasonCode string, details map[string]any, targetThreadID, originThreadID int64) (string, []byte) {
+func formatSpawnRefusalMessage(role, machine, tool, model, reason, reasonCode string, details map[string]any, targetThreadID, originThreadID int64) (string, domain.LaunchFailedEvent) {
 	role = strings.TrimSpace(role)
 	machine = strings.TrimSpace(machine)
 	tool = strings.TrimSpace(tool)
@@ -377,29 +377,26 @@ func formatSpawnRefusalMessage(role, machine, tool, model, reason, reasonCode st
 		content = fmt.Sprintf("Session launch refused: %s", reason)
 	}
 
-	evMap := map[string]any{
-		"kind":             "spawn_refused",
-		"role":             role,
-		"machine":          machine,
-		"tool":             tool,
-		"model":            model,
-		"reason":           reason,
-		"raison":           reason,
-		"target_thread_id": targetThreadID,
-		"origin_thread_id": originThreadID,
-	}
-	if reasonCode != "" {
-		evMap["reason_code"] = reasonCode
+	ev := domain.LaunchFailedEvent{
+		Machine:        machine,
+		Model:          model,
+		OriginThreadID: originThreadID,
+		Reason:         reason,
+		ReasonCode:     reasonCode,
+		RefusalKind:    "spawn_refused",
+		Role:           role,
+		TargetThreadID: targetThreadID,
+		Tool:           tool,
 	}
 	// Structured refusal details the interface writes its sentence from
 	// (#1039): only the display facts, never identifiers.
-	for _, k := range []string{"repository", "path", "label", "provider", "window", "resets_at"} {
-		if v, ok := details[k].(string); ok && strings.TrimSpace(v) != "" {
-			evMap[k] = v
-		}
+	text := func(k string) string {
+		v, _ := details[k].(string)
+		return strings.TrimSpace(v)
 	}
-	evData, _ := json.Marshal(evMap)
-	return content, evData
+	ev.Label, ev.Path, ev.Provider = text("label"), text("path"), text("provider")
+	ev.Repository, ev.ResetsAt = text("repository"), text("resets_at")
+	return content, ev
 }
 
 func (s *OrchestrationService) notifySpawnRefusal(
@@ -416,7 +413,11 @@ func (s *OrchestrationService) notifySpawnRefusal(
 		return
 	}
 	now := s.clock.Now().UTC()
-	content, evData := formatSpawnRefusalMessage(role, machine, tool, model, reason, reasonCode, details, targetThreadID, originThreadID)
+	content, refusal := formatSpawnRefusalMessage(role, machine, tool, model, reason, reasonCode, details, targetThreadID, originThreadID)
+	_, evData, evErr := domain.EncodeEventFields(refusal)
+	if evErr != nil {
+		return
+	}
 
 	type posted struct {
 		threadID int64
@@ -464,7 +465,7 @@ func (s *OrchestrationService) notifySpawnRefusal(
 	}
 }
 
-func formatSpawnFailureMessage(act domain.Action, reason, reasonCode string) (string, []byte) {
+func formatSpawnFailureMessage(act domain.Action, reason, reasonCode string) (string, domain.LaunchFailedEvent) {
 	var params struct {
 		Tool           string `json:"tool"`
 		Model          string `json:"model"`
@@ -482,6 +483,9 @@ func formatSpawnFailureMessage(act domain.Action, reason, reasonCode string) (st
 	role := strings.TrimSpace(params.Role)
 	targetThreadID, originThreadID := extractSpawnActionThreads(act)
 
+	if strings.TrimSpace(reason) == "" {
+		reason = "spawn failed"
+	}
 	verb := "failed"
 	if act.State == domain.ActionStateRejected {
 		verb = "rejected"
@@ -502,22 +506,21 @@ func formatSpawnFailureMessage(act domain.Action, reason, reasonCode string) (st
 	}
 
 	content := fmt.Sprintf("Session launch %s (%s): %s", verb, strings.Join(meta, ", "), reason)
-	evMap := map[string]any{
-		"kind":             "spawn_refused",
-		"action":           act.ID,
-		"state":            act.State,
-		"reason":           reason,
-		"raison":           reason,
-		"role":             role,
-		"machine":          machine,
-		"tool":             tool,
-		"model":            model,
-		"target_thread_id": targetThreadID,
-		"origin_thread_id": originThreadID,
+	state := domain.LaunchFailureStateFailed
+	if act.State == domain.ActionStateRejected {
+		state = domain.LaunchFailureStateRejected
 	}
-	if reasonCode != "" {
-		evMap["reason_code"] = reasonCode
+	return content, domain.LaunchFailedEvent{
+		Action:         act.ID,
+		Machine:        machine,
+		Model:          model,
+		OriginThreadID: originThreadID,
+		Reason:         reason,
+		ReasonCode:     reasonCode,
+		RefusalKind:    "spawn_refused",
+		Role:           role,
+		State:          state,
+		TargetThreadID: targetThreadID,
+		Tool:           tool,
 	}
-	evData, _ := json.Marshal(evMap)
-	return content, evData
 }

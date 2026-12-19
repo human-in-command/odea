@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -10,17 +9,6 @@ import (
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
-
-// documentArchiveEvent is the event data of a thread system message that
-// records archiving or restoring a document.
-type documentArchiveEvent struct {
-	ArchiveDoc string `json:"archive_doc"`
-	Document   int64  `json:"document"`
-	ThreadID   int64  `json:"fil"`
-	By         string `json:"par"`
-	ActorName  string `json:"qui"`
-	Title      string `json:"titre"`
-}
 
 func (rt *Router) handleArchiveDocument(w http.ResponseWriter, r *http.Request) {
 	rt.handleDocumentArchiveToggle(w, r, true)
@@ -60,24 +48,23 @@ func (rt *Router) handleDocumentArchiveToggle(w http.ResponseWriter, r *http.Req
 	now := rt.deps.Clock.Now().UTC()
 	var archAt *time.Time
 	var archBy *string
-	opVal := "restaurer"
+	archiveAction := domain.DocumentArchiveActionRestore
 	msgText := fmt.Sprintf("%s restored %q", whoName, doc.Title)
 	if archive {
 		archAt = &now
 		archBy = &whoName
-		opVal = "archiver"
+		archiveAction = domain.DocumentArchiveActionArchive
 		msgText = fmt.Sprintf("%s archived %q", whoName, doc.Title)
 	}
-	rawEventData, err := json.Marshal(documentArchiveEvent{
-		ArchiveDoc: opVal,
-		Document:   docID,
-		ThreadID:   threadID,
-		By:         "humain",
-		ActorName:  whoName,
-		Title:      doc.Title,
+	_, rawEventData, err := domain.EncodeEventFields(domain.DocumentEvent{
+		Actor:         domain.HumanEventActor(whoName),
+		ArchiveAction: archiveAction,
+		DocumentID:    docID,
+		ThreadID:      threadID,
+		Title:         doc.Title,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("marshal document archive event: %w", err))
+		WriteError(w, r, rt.deps.Logger, fmt.Errorf("encode document archive event: %w", err))
 		return
 	}
 	mid, err := rt.deps.Content.ArchiveDocument(r.Context(), threadID, docID, archAt, archBy, app.DocumentSystemEvent{

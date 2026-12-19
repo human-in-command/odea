@@ -26,9 +26,10 @@ func (r *ContentRepo) AppendThreadMessage(
 	content string,
 	viewingDoc *int64,
 	event *string,
+	eventData json.RawMessage,
 	now time.Time,
 ) (int64, error) {
-	return r.AppendThreadMessageWithReply(ctx, thread, kind, authorAgent, authorSession, causedByAgent, causedBySession, content, nil, viewingDoc, event, now)
+	return r.AppendThreadMessageWithReply(ctx, thread, kind, authorAgent, authorSession, causedByAgent, causedBySession, content, nil, viewingDoc, event, eventData, now)
 }
 
 func (r *ContentRepo) AppendThreadMessageWithReply(
@@ -43,6 +44,7 @@ func (r *ContentRepo) AppendThreadMessageWithReply(
 	replyTo *int64,
 	viewingDoc *int64,
 	event *string,
+	eventData json.RawMessage,
 	now time.Time,
 ) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
@@ -59,12 +61,12 @@ func (r *ContentRepo) AppendThreadMessageWithReply(
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			author_agent, author_session, caused_by_agent, caused_by_session,
-			content, reply_to, viewing_doc, event, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			content, reply_to, viewing_doc, event, event_data, created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 		RETURNING id
 	`, thread.ID, thread.OwnerUserID, thread.TeamID, kind,
 		authorAgent, authorSession, causedByAgent, causedBySession,
-		content, validReplyTo, viewingDoc, event, now,
+		content, validReplyTo, viewingDoc, event, systemMessageEventDataBytes(eventData), now,
 	).Scan(&msgID)
 	if err != nil {
 		return 0, fmt.Errorf("insert thread message in thread %d: %w", thread.ID, err)

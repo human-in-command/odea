@@ -46,48 +46,48 @@ type HandoffSetup struct {
 	Effort string
 }
 
-// HandoffEventData builds the data of the handoff line of a thread: what
+// HandoffEventData builds the detail of the handoff line of a thread: what
 // started the handoff, what changes, and the reason. What is not known is
-// left out.
-func HandoffEventData(h Handoff, requester string, before, after HandoffSetup, creditSwitch bool) map[string]any {
-	out := map[string]any{
-		"by":                     "handoff",
-		"handoff_id":             h.ID,
-		"predecessor_session_id": h.SessionID,
-		"trigger":                h.TriggerKind,
+// left out. The caller adds the stage, the predecessor and the successor.
+func HandoffEventData(h Handoff, requester string, before, after HandoffSetup, creditSwitch bool) HandoffDetail {
+	out := HandoffDetail{
+		HandoffID:            h.ID,
+		PredecessorSessionID: h.SessionID,
+		Trigger:              h.TriggerKind,
 	}
 	switch {
 	case creditSwitch:
-		out["account_switch"] = true
+		out.AccountSwitch = true
 	case h.TriggerKind == HandoffTriggerAuto, h.TriggerKind == HandoffTriggerHibernate:
 		if h.TriggerContext != nil && h.TriggerThreshold != nil {
-			out["context"] = *h.TriggerContext
-			out["threshold"] = *h.TriggerThreshold
+			ctx, threshold := *h.TriggerContext, *h.TriggerThreshold
+			out.Context = &ctx
+			out.Threshold = &threshold
 		}
 	default:
 		if h.RequesterKind == RequesterKindAgent || h.RequesterKind == RequesterKindHuman {
-			out["requested_by"] = string(h.RequesterKind)
+			out.RequestedBy = string(h.RequesterKind)
 			// The session that asked for its own handoff needs no name.
 			if requester != "" && (h.RequesterSessionID == nil || *h.RequesterSessionID != h.SessionID) {
-				out["requester"] = requester
+				out.Requester = requester
 			}
 		}
 		if reason := strings.Join(strings.Fields(h.Reason), " "); reason != "" {
-			out["reason"] = truncateRunes(reason, HandoffReasonMax)
+			out.Reason = truncateRunes(reason, HandoffReasonMax)
 		}
 	}
-	changes := map[string]any{}
+	changes := map[string][2]string{}
 	if before.Tool != "" && after.Tool != "" && !strings.EqualFold(before.Tool, after.Tool) {
-		changes["tool"] = []string{before.Tool, after.Tool}
+		changes["tool"] = [2]string{before.Tool, after.Tool}
 	}
 	if before.Model != "" && after.Model != "" && CanonicalModelID(before.Model) != CanonicalModelID(after.Model) {
-		changes["model"] = []string{before.Model, after.Model}
+		changes["model"] = [2]string{before.Model, after.Model}
 	}
 	if before.Effort != "" && after.Effort != "" && !strings.EqualFold(before.Effort, after.Effort) {
-		changes["effort"] = []string{before.Effort, after.Effort}
+		changes["effort"] = [2]string{before.Effort, after.Effort}
 	}
 	if len(changes) > 0 {
-		out["changes"] = changes
+		out.Changes = changes
 	}
 	return out
 }

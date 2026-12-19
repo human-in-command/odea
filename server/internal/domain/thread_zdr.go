@@ -136,19 +136,13 @@ func (n ThreadZDRNotice) Line() string {
 	return fmt.Sprintf("%s is not ZDR: talk freely, without the client's confidential data.", n.Label)
 }
 
-// EventData is the event data of the line.
-func (n ThreadZDRNotice) EventData() []byte {
-	data := map[string]any{
-		"by":           ThreadZDREvent,
-		"subscription": n.Subscription,
-		"label":        n.Label,
-		"client":       n.Client,
-	}
+// Event is the thread event of the line.
+func (n ThreadZDRNotice) Event() InvitedEvent {
+	detail := &ZDRDetail{Client: n.Client, Label: n.Label, Subscription: n.Subscription}
 	if n.Client {
-		data["sessions"] = n.Sessions
+		detail.Sessions = n.Sessions
 	}
-	raw, _ := json.Marshal(data)
-	return raw
+	return InvitedEvent{Cause: InviteCauseZDR, ZDR: detail}
 }
 
 // IsQuietSystemEvent reports a system line that reaches an agent with its next message,

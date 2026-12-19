@@ -23,19 +23,19 @@ func formatDeckFileAdditionContent(whoName string, count int, deckTitle string) 
 	return fmt.Sprintf("%s added %d files to %q", whoName, count, deckTitle)
 }
 
-// deckFileEvent is the event data of a thread message that reports files added
-// to a deck. Fields follow the sorted JSON names, the order the former map
-// encoder used.
-type deckFileEvent struct {
-	Blocs    []int64 `json:"blocs"`
-	Dernier  string  `json:"dernier"`
-	Document int64   `json:"document"`
-	Fichiers int     `json:"fichiers"`
-	Fil      int64   `json:"fil"`
-	Par      string  `json:"par"`
-	Qui      string  `json:"qui"`
-	Titre    string  `json:"titre"`
-	Travail  bool    `json:"travail"`
+// deckFilesEvent is the typed event of a thread message that reports files
+// added to a deck.
+func deckFilesEvent(in deckFileGroupInput, blocks []int64, count int, now time.Time) domain.DocumentEvent {
+	return domain.DocumentEvent{
+		Actor:      domain.NamedEventActor(in.by, in.whoName),
+		Blocks:     blocks,
+		Deck:       true,
+		DocumentID: in.deckID,
+		Files:      count,
+		LastAt:     now.Format(time.RFC3339Nano),
+		ThreadID:   in.threadID,
+		Title:      in.title,
+	}
 }
 
 // deckFileGroupInput is what a file addition says about itself when it is
@@ -91,31 +91,9 @@ func groupDeckFileEvent(rawEventData []byte, createdAt, now time.Time, in deckFi
 		}
 	}
 	blocs = append(blocs, in.blockID)
-	ev := deckFileEvent{
-		Blocs:    blocs,
-		Dernier:  now.Format(time.RFC3339Nano),
-		Document: in.deckID,
-		Fichiers: newCount,
-		Fil:      in.threadID,
-		Par:      in.by,
-		Qui:      in.whoName,
-		Titre:    in.title,
-		Travail:  true,
-	}
-	evRaw, err := json.Marshal(ev)
+	_, updatedRaw, err := domain.EncodeEventFields(deckFilesEvent(in, blocs, newCount, now))
 	if err != nil {
-		return nil, 0, false, fmt.Errorf("marshal grouped deck event fields: %w", err)
-	}
-	var evFields map[string]json.RawMessage
-	if err := json.Unmarshal(evRaw, &evFields); err != nil {
-		return nil, 0, false, fmt.Errorf("unmarshal grouped deck event fields: %w", err)
-	}
-	for k, v := range evFields {
-		prevData[k] = v
-	}
-	updatedRaw, err := json.Marshal(prevData)
-	if err != nil {
-		return nil, 0, false, fmt.Errorf("marshal grouped deck event_data: %w", err)
+		return nil, 0, false, fmt.Errorf("encode grouped deck event: %w", err)
 	}
 	return updatedRaw, newCount, true, nil
 }
@@ -233,17 +211,9 @@ func (rt *Router) upsertDeckFileAdditionMessage(
 		}
 	}
 
-	eventData := deckFileEvent{
-		Blocs:    []int64{blockID},
-		Dernier:  now.Format(time.RFC3339Nano),
-		Document: deckID,
-		Fichiers: 1,
-		Fil:      th.ID,
-		Par:      by,
-		Qui:      whoName,
-		Titre:    deckTitle,
-		Travail:  true,
-	}
+	eventData := deckFilesEvent(deckFileGroupInput{
+		by: by, whoName: whoName, title: deckTitle, deckID: deckID, threadID: th.ID, blockID: blockID,
+	}, []int64{blockID}, 1, now)
 	content := formatDeckFileAdditionContent(whoName, 1, deckTitle)
 	msgID, err := rt.insertDeckSystemMessage(ctx, tx, th, causedByAgent, content, eventData, now)
 	if err != nil {

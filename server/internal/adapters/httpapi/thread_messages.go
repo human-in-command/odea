@@ -164,7 +164,7 @@ func (rt *Router) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 	rt.shareHandoffLines(ctx, actor.UserID, items)
 	if names := rt.sessionNames(ctx, threadID, sessionRefs); len(names) > 0 {
 		for i := range items {
-			if data, ok := items[i].EventData.(map[string]any); ok && items[i].Kind == domain.MessageKindSystem {
+			if data, ok := items[i].EventData.(eventData); ok && items[i].Kind == domain.MessageKindSystem {
 				items[i].EventData = domain.NameSessions(data, names)
 			}
 		}

@@ -12,12 +12,12 @@ import (
 func (rt *Router) shareHandoffLines(ctx context.Context, viewerUserID int64, items []messageItemResponse) {
 	type line struct {
 		item *messageItemResponse
-		data map[string]any
+		data eventData
 	}
 	var lines []line
 	var ids []int64
 	for i := range items {
-		data, ok := items[i].EventData.(map[string]any)
+		data, ok := items[i].EventData.(eventData)
 		if !ok || items[i].Kind != domain.MessageKindSystem || !domain.IsHandoffLine(data) {
 			continue
 		}

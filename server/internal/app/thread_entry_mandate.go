@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -369,13 +368,13 @@ func (s *MessagingService) TakeThreadMandate(ctx context.Context, actor domain.A
 		holderLabel = fmt.Sprintf("session#%d", actor.SessionID)
 	}
 	sysText := fmt.Sprintf("%s took the thread mandate: %s", holderLabel, line)
-	eventDataJSON, err := json.Marshal(map[string]any{
-		"holder":         holderLabel,
-		"human_spoke_at": spokeAt.Format(time.RFC3339),
-		"line":           line,
+	_, eventDataJSON, err := domain.EncodeEventFields(domain.MandateEvent{
+		Actor:        domain.AgentEventActor(holderLabel),
+		HumanSpokeAt: spokeAt.Format(time.RFC3339),
+		Line:         line,
 	})
 	if err != nil {
-		return TakeThreadMandateResult{}, fmt.Errorf("marshal mandate event data: %w", err)
+		return TakeThreadMandateResult{}, err
 	}
 
 	params := ports.TakeThreadMandateTxParams{

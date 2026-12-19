@@ -156,7 +156,13 @@ func (s *UIService) CloseUIQuestion(ctx context.Context, actor domain.Actor, req
 	}
 
 	now := s.clock.Now().UTC()
-	evData, _ := json.Marshal(map[string]any{"request_id": requestID})
+	_, evData, err := domain.EncodeEventFields(domain.QuestionClosedEvent{
+		Actor:     domain.EventActorOf(actor, humanHandle),
+		RequestID: requestID,
+	})
+	if err != nil {
+		return CloseUIQuestionResult{}, err
+	}
 	sysMsgID, alreadyResolved, err := s.repo.CloseUIQuestionTx(ctx, ports.CloseUIQuestionTxParams{
 		RequestID:         requestID,
 		ThreadID:          q.ThreadID,

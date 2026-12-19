@@ -13,7 +13,7 @@ import (
 
 // handoffEventData gathers what a handoff system line in a thread says: who
 // asked, and what the successor runs on compared with the predecessor.
-func (s *OrchestrationService) handoffEventData(ctx context.Context, h domain.Handoff, old domain.SessionDetail) map[string]any {
+func (s *OrchestrationService) handoffEventData(ctx context.Context, h domain.Handoff, old domain.SessionDetail) domain.HandoffDetail {
 	requester := h.RequesterHandle
 	if h.RequesterSessionID != nil && *h.RequesterSessionID != h.SessionID && s.sessions != nil {
 		if rs, err := s.sessions.GetSessionByID(ctx, *h.RequesterSessionID); err == nil {
@@ -50,13 +50,14 @@ func (s *OrchestrationService) postHandoffNoteDepositedLinesTx(
 	now time.Time,
 ) ([]domain.HandoffTransferredThread, error) {
 	predLabel := handoffPredecessorLabel(sess)
-	evData := s.handoffEventData(txCtx, h, sess)
-	evData["stage"] = domain.HandoffLineStageNoteDeposited
-	evData["predecessor"] = predLabel
-	if hibernated {
-		evData["hibernated"] = true
+	detail := s.handoffEventData(txCtx, h, sess)
+	detail.Stage = domain.HandoffLineStageNoteDeposited
+	detail.Predecessor = predLabel
+	detail.Hibernated = hibernated
+	_, raw, err := domain.EncodeEventFields(domain.InvitedEvent{Cause: domain.InviteCauseHandoff, Handoff: &detail})
+	if err != nil {
+		return nil, err
 	}
-	raw, _ := json.Marshal(evData)
 	content := domain.HandoffNoteDepositedContent(predLabel, hibernated)
 	return s.repo.PostHandoffStageLines(txCtx, sess.ID, content, raw, now)
 }
@@ -69,13 +70,16 @@ func (s *OrchestrationService) postHandoffLaunchRequestedLinesTx(
 	now time.Time,
 ) ([]domain.HandoffTransferredThread, error) {
 	predLabel := handoffPredecessorLabel(sess)
-	evData := s.handoffEventData(txCtx, h, sess)
-	evData["stage"] = domain.HandoffLineStageLaunchRequested
-	evData["predecessor"] = predLabel
+	detail := s.handoffEventData(txCtx, h, sess)
+	detail.Stage = domain.HandoffLineStageLaunchRequested
+	detail.Predecessor = predLabel
 	if launchActionID > 0 {
-		evData["action_id"] = launchActionID
+		detail.ActionID = launchActionID
 	}
-	raw, _ := json.Marshal(evData)
+	_, raw, err := domain.EncodeEventFields(domain.InvitedEvent{Cause: domain.InviteCauseHandoff, Handoff: &detail})
+	if err != nil {
+		return nil, err
+	}
 	content := domain.HandoffLaunchRequestedContent(predLabel)
 	return s.repo.PostHandoffStageLines(txCtx, sess.ID, content, raw, now)
 }

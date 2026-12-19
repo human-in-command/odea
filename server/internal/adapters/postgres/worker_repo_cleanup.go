@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
 
@@ -174,15 +175,19 @@ func (r *WorkerRepo) ExpireAvailability(ctx context.Context, av ports.WorkerExpi
 		return nil, false, fmt.Errorf("lift mandate for expired availability %d: %w", av.ID, err)
 	}
 
-	evData, _ := json.Marshal(map[string]any{
-		"by":      "availability",
-		"removed": av.AgentName,
-		"team":    av.TeamName,
-		"owner":   av.OwnerName,
+	removedEvent, evData, err := domain.EncodeEventFields(domain.RemovedEvent{
+		Actor:   domain.SystemEventActor(),
+		Cause:   domain.RemoveCauseAvailability,
+		Owner:   av.OwnerName,
+		Removed: av.AgentName,
+		Team:    av.TeamName,
 	})
+	if err != nil {
+		return nil, false, err
+	}
 	content := fmt.Sprintf("%s is no longer available to team %s (availability expired).", av.AgentName, av.TeamName)
 	for _, tid := range tids {
-		if _, _, err := r.InsertSystemMessage(ctx, tid, content, "removed", evData, nil, nil, now); err != nil {
+		if _, _, err := r.InsertSystemMessage(ctx, tid, content, removedEvent, evData, nil, nil, now); err != nil {
 			return nil, false, err
 		}
 	}

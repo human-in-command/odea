@@ -70,6 +70,7 @@ type ContentRepository interface {
 		content string,
 		viewingDoc *int64,
 		event *string,
+		eventData json.RawMessage,
 		now time.Time,
 	) (int64, error)
 	AppendThreadSystemMessage(

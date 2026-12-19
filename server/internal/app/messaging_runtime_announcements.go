@@ -93,7 +93,14 @@ func (s *MessagingService) WithdrawRequest(ctx context.Context, actor domain.Act
 		}
 		withdrawnByHandle = ident.handle
 		aid := ident.agentID
-		var txErr error
+		event, eventData, txErr := domain.EncodeEventFields(domain.RequestWithdrawnEvent{
+			Actor:     domain.EventActorOf(actor, ident.handle),
+			Reason:    reason,
+			RequestID: messageID,
+		})
+		if txErr != nil {
+			return txErr
+		}
 		sysMsg, txErr = s.repo.CreateMessage(txCtx, domain.Message{
 			ThreadID:        th.ID,
 			OwnerUserID:     th.OwnerUserID,
@@ -102,7 +109,8 @@ func (s *MessagingService) WithdrawRequest(ctx context.Context, actor domain.Act
 			CausedByAgent:   &aid,
 			CausedBySession: ident.sessionID,
 			Content:         fmt.Sprintf("%s withdrew request #%d — reason: %s", ident.handle, messageID, reason),
-			Event:           "request_withdrawn",
+			Event:           event,
+			EventData:       eventData,
 			CreatedAt:       now,
 		})
 		if txErr != nil {
@@ -340,6 +348,10 @@ func (s *MessagingService) openAnnouncementLiaisonThread(
 	}); err != nil {
 		return domain.Thread{}, nil, err
 	}
+	openedEvent, openedData, err := domain.EncodeEventFields(domain.OpenedEvent{Actor: domain.AgentEventActor(volunteer.handle)})
+	if err != nil {
+		return domain.Thread{}, nil, err
+	}
 	sysMsg, err := s.repo.CreateMessage(ctx, domain.Message{
 		ThreadID:        thread.ID,
 		OwnerUserID:     thread.OwnerUserID,
@@ -348,7 +360,8 @@ func (s *MessagingService) openAnnouncementLiaisonThread(
 		CausedByAgent:   &volunteer.agentID,
 		CausedBySession: volunteer.sessionID,
 		Content:         fmt.Sprintf("Thread opened: %s", thread.Subject),
-		Event:           "opened",
+		Event:           openedEvent,
+		EventData:       openedData,
 		CreatedAt:       now,
 	})
 	if err != nil {

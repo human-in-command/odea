@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -12,20 +11,6 @@ import (
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
-
-// deckLifecycleEvent is the event data of a thread system message that records
-// archiving, restoring, pinning or unpinning a deck. Exactly one of
-// archive_doc or epingle_doc is set depending on the gesture.
-type deckLifecycleEvent struct {
-	ArchiveDoc string `json:"archive_doc,omitempty"`
-	Document   int64  `json:"document"`
-	PinDoc     string `json:"epingle_doc,omitempty"`
-	ThreadID   int64  `json:"fil"`
-	By         string `json:"par"`
-	ActorName  string `json:"qui"`
-	Title      string `json:"titre"`
-	Work       bool   `json:"travail"`
-}
 
 func (rt *Router) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 	actor, _ := ActorFromContext(r.Context())
@@ -144,17 +129,16 @@ func (rt *Router) handleRestoreDeck(w http.ResponseWriter, r *http.Request) {
 	}
 
 	now := rt.deps.Clock.Now().UTC()
-	rawEventData, err := json.Marshal(deckLifecycleEvent{
-		ArchiveDoc: "restaurer",
-		Document:   deckID,
-		ThreadID:   threadID,
-		By:         "humain",
-		ActorName:  whoName,
-		Title:      deck.Title,
-		Work:       true,
+	_, rawEventData, err := domain.EncodeEventFields(domain.DocumentEvent{
+		Actor:         domain.HumanEventActor(whoName),
+		ArchiveAction: domain.DocumentArchiveActionRestore,
+		Deck:          true,
+		DocumentID:    deckID,
+		ThreadID:      threadID,
+		Title:         deck.Title,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("marshal deck restore event: %w", err))
+		WriteError(w, r, rt.deps.Logger, fmt.Errorf("encode deck restore event: %w", err))
 		return
 	}
 	mid, err := rt.deps.Content.ArchiveDeck(r.Context(), threadID, deckID, nil, nil, app.DeckSystemEvent{
@@ -224,25 +208,24 @@ func (rt *Router) handleDeckPinToggle(w http.ResponseWriter, r *http.Request, pi
 	now := rt.deps.Clock.Now().UTC()
 	var pinAt *time.Time
 	var pinBy *string
-	epingleVal := "desepingler"
+	pinAction := domain.DocumentPinActionUnpin
 	msgText := fmt.Sprintf("%s unpinned %q", whoName, deck.Title)
 	if pin {
 		pinAt = &now
 		pinBy = &whoName
-		epingleVal = "epingler"
+		pinAction = domain.DocumentPinActionPin
 		msgText = fmt.Sprintf("%s pinned %q", whoName, deck.Title)
 	}
-	rawEventData, err := json.Marshal(deckLifecycleEvent{
-		Document:  deckID,
-		PinDoc:    epingleVal,
-		ThreadID:  threadID,
-		By:        "humain",
-		ActorName: whoName,
-		Title:     deck.Title,
-		Work:      true,
+	_, rawEventData, err := domain.EncodeEventFields(domain.DocumentEvent{
+		Actor:      domain.HumanEventActor(whoName),
+		Deck:       true,
+		DocumentID: deckID,
+		PinAction:  pinAction,
+		ThreadID:   threadID,
+		Title:      deck.Title,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("marshal deck pin event: %w", err))
+		WriteError(w, r, rt.deps.Logger, fmt.Errorf("encode deck pin event: %w", err))
 		return
 	}
 	mid, err := rt.deps.Content.PinDeck(r.Context(), deckID, threadID, pinAt, pinBy, app.DeckSystemEvent{
@@ -379,17 +362,16 @@ func (rt *Router) applyDeckArchive(ctx context.Context, p deckArchiveParams) (*i
 	if err := rt.deps.Content.CanEditDeck(ctx, p.Actor, p.Deck.OwnerAgent); err != nil {
 		return nil, err
 	}
-	rawEventData, err := json.Marshal(deckLifecycleEvent{
-		ArchiveDoc: "archiver",
-		Document:   p.DeckID,
-		ThreadID:   p.ThreadID,
-		By:         "humain",
-		ActorName:  p.WhoName,
-		Title:      p.Deck.Title,
-		Work:       true,
+	_, rawEventData, err := domain.EncodeEventFields(domain.DocumentEvent{
+		Actor:         domain.HumanEventActor(p.WhoName),
+		ArchiveAction: domain.DocumentArchiveActionArchive,
+		Deck:          true,
+		DocumentID:    p.DeckID,
+		ThreadID:      p.ThreadID,
+		Title:         p.Deck.Title,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("marshal deck archive event: %w", err)
+		return nil, fmt.Errorf("encode deck archive event: %w", err)
 	}
 	mid, err := rt.deps.Content.ArchiveDeck(ctx, p.ThreadID, p.DeckID, &p.Now, &p.WhoName, app.DeckSystemEvent{
 		CausedByAgent: p.ActorAgentID,

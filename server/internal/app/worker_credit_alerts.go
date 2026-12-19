@@ -4,7 +4,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -36,7 +35,10 @@ func (s *WorkerService) postCreditAlert(
 	now time.Time,
 ) (int, []pendingThreadEvent) {
 	sess, provider, suspendedAt := c.sess, c.provider, c.suspendedAt
-	content, evData, resetKey, threadIDs := creditAlertContent(c, heldThreadIDs, now)
+	content, evData, resetKey, threadIDs, evErr := creditAlertContent(c, heldThreadIDs, now)
+	if evErr != nil {
+		return 0, nil
+	}
 	var (
 		posted int
 		events []pendingThreadEvent
@@ -84,14 +86,10 @@ func (s *WorkerService) postCreditAlert(
 
 // creditAlertContent builds the alert line, event data, dedupe reset key and
 // target threads for a credit alert.
-func creditAlertContent(c creditBlockedSession, heldThreadIDs []int64, now time.Time) (string, []byte, string, []int64) {
+func creditAlertContent(c creditBlockedSession, heldThreadIDs []int64, now time.Time) (string, []byte, string, []int64, error) {
 	sess, provider, window, suspendedAt, project := c.sess, c.provider, c.window, c.suspendedAt, c.project
 	label := fmt.Sprintf("%s@%s#%s", sess.AgentName, sess.MachineName, sess.Code)
-	evMap := map[string]any{
-		"by":       "credit_exhausted",
-		"session":  label,
-		"provider": provider,
-	}
+	detail := &domain.CreditExhaustedDetail{Provider: provider, Session: label}
 	var resetKey, content string
 	threadIDs := sess.WaitingThreadIDs
 	if len(threadIDs) == 0 {
@@ -103,17 +101,17 @@ func creditAlertContent(c creditBlockedSession, heldThreadIDs []int64, now time.
 		if sess.WaitingSince == nil {
 			content = fmt.Sprintf("Subscription suspended: %s stays on %s, no other subscription takes it.", label, provider)
 		}
-		evMap["suspended"] = true
+		detail.Suspended = true
 		threadIDs = heldThreadIDs
 	} else {
 		resetKey = now.UTC().Format("2006-01-02")
 		if window.ResetsAt != nil {
 			// Providers report the same reset a few instants apart from one measure to the next.
 			resetKey = window.ResetsAt.UTC().Round(time.Hour).Format(time.RFC3339)
-			evMap["resets_at"] = window.ResetsAt.UTC().Format(time.RFC3339)
+			detail.ResetsAt = window.ResetsAt.UTC().Format(time.RFC3339)
 		}
-		evMap["reset_cycle"] = resetKey
-		evMap["paused"] = true
+		detail.ResetCycle = resetKey
+		detail.Paused = true
 		util := domain.WallThreshold
 		if window.Utilization != nil {
 			util = *window.Utilization
@@ -131,15 +129,15 @@ func creditAlertContent(c creditBlockedSession, heldThreadIDs []int64, now time.
 				label, provider, window.WindowName, util,
 			)
 		}
-		evMap["window"] = window.WindowName
-		evMap["utilization"] = util
+		detail.Window = window.WindowName
+		detail.Utilization = util
 	}
 	if project.ClientZDR {
 		content += " " + domain.ClientZDRWaits
-		evMap["client_zdr"] = true
+		detail.ClientZDR = true
 	}
-	evData, _ := json.Marshal(evMap)
-	return content, evData, resetKey, threadIDs
+	_, evData, err := domain.EncodeEventFields(domain.InvitedEvent{Cause: domain.InviteCauseCreditExhausted, Credit: detail})
+	return content, evData, resetKey, threadIDs, err
 }
 
 func creditAlertEphemeralKey(sessionID, threadID int64, provider, resetKey string) string {

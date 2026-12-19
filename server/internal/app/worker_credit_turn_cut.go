@@ -7,7 +7,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -100,10 +99,20 @@ func (s *WorkerService) applyTurnCut(ctx context.Context, c creditBlockedSession
 // postTurnCutLines posts one system line per thread, once per cut and thread. The
 // event "wake" is delivered to the session like a wake-up; any other is information.
 func (s *WorkerService) postTurnCutLines(ctx context.Context, c creditBlockedSession, by, cutKey, content string, threads []int64, event string, now time.Time) []pendingThreadEvent {
-	evData, _ := json.Marshal(map[string]any{"by": by, "session": fmt.Sprintf("%s@%s#%s", c.sess.AgentName, c.sess.MachineName, c.sess.Code), "provider": c.provider})
-	msgEvent := event
-	if event != "wake" {
-		msgEvent = "invited"
+	sessionLabel := fmt.Sprintf("%s@%s#%s", c.sess.AgentName, c.sess.MachineName, c.sess.Code)
+	var lineEvent domain.ThreadEvent
+	if event == "wake" {
+		// Delivered to the session like a wake-up: the line is the occurrence.
+		lineEvent = domain.WakeEvent{Cause: by, HasNumber: true, Text: content, What: domain.WakeWhatOccurrence}
+	} else {
+		lineEvent = domain.InvitedEvent{
+			Cause:  domain.InviteCauseCreditExhausted,
+			Credit: &domain.CreditExhaustedDetail{Paused: true, Provider: c.provider, Reason: by, Session: sessionLabel},
+		}
+	}
+	msgEvent, evData, encErr := domain.EncodeEventFields(lineEvent)
+	if encErr != nil {
+		return nil
 	}
 	var events []pendingThreadEvent
 	for _, tid := range threads {
@@ -142,9 +151,17 @@ func (s *WorkerService) postMovedLinesTx(txCtx context.Context, c creditBlockedS
 	}
 	label := fmt.Sprintf("%s@%s#%s", c.sess.AgentName, c.sess.MachineName, c.sess.Code)
 	content := fmt.Sprintf("Moved %s from %s to %s/%s (%s).", label, c.provider, targetTool, targetModel, c.cause.Label())
-	evData, _ := json.Marshal(map[string]any{"by": "credit_moved", "session": label, "provider": c.provider, "tool": targetTool, "model": targetModel})
+	event, evData, err := domain.EncodeEventFields(domain.InvitedEvent{
+		Cause: domain.InviteCauseCreditMoved,
+		CreditMoved: &domain.CreditMovedDetail{
+			CreditReason: string(c.cause), Model: targetModel, Provider: c.provider, Session: label, Tool: targetTool,
+		},
+	})
+	if err != nil {
+		return err
+	}
 	for _, tid := range creditLineThreads(c.sess) {
-		if _, _, err := s.repo.InsertSystemMessage(txCtx, tid, strings.TrimSpace(content), "invited", evData, nil, nil, now); err != nil {
+		if _, _, err := s.repo.InsertSystemMessage(txCtx, tid, strings.TrimSpace(content), event, evData, nil, nil, now); err != nil {
 			return err
 		}
 	}
@@ -198,14 +215,18 @@ func (s *WorkerService) endDuplicateRelaunchSession(ctx context.Context, c credi
 			return txErr
 		}
 		if sess.LaunchOriginThreadID != nil {
-			evData, _ := json.Marshal(map[string]any{
-				"session": label,
-				"action":  act.ID,
-				"reason":  "relaunched_in_thread",
+			endEvent, evData, encErr := domain.EncodeEventFields(domain.EndRequestedEvent{
+				Action:  act.ID,
+				Actor:   domain.SystemEventActor(),
+				Reason:  "relaunched_in_thread",
+				Session: label,
 			})
+			if encErr != nil {
+				return encErr
+			}
 			content := fmt.Sprintf("End requested for %s: the same work was launched again in thread #%d (action #%d).",
 				label, *sess.LaunchOriginThreadID, act.ID)
-			if _, _, txErr = s.repo.InsertSystemMessage(txCtx, *sess.LaunchOriginThreadID, content, "end_requested", evData, nil, nil, now); txErr != nil {
+			if _, _, txErr = s.repo.InsertSystemMessage(txCtx, *sess.LaunchOriginThreadID, content, endEvent, evData, nil, nil, now); txErr != nil {
 				return txErr
 			}
 		}

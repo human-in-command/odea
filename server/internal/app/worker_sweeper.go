@@ -211,8 +211,13 @@ func (s *WorkerService) sweepThreadFreshness(ctx context.Context, now time.Time)
 				return err
 			}
 			closed = true
-			evData, _ := json.Marshal(map[string]any{"reason": "cold"})
-			_, _, err = s.repo.InsertSystemMessage(txCtx, th.ID, "Thread closed automatically after inactivity.", "closed_cold", evData, nil, nil, now)
+			coldEvent, evData, err := domain.EncodeEventFields(domain.ClosedColdEvent{
+				Days: int(s.cfg.ColdCloseAfter.Hours() / 24), HasDays: true, Reason: "cold", ThreadID: th.ID,
+			})
+			if err != nil {
+				return err
+			}
+			_, _, err = s.repo.InsertSystemMessage(txCtx, th.ID, "Thread closed automatically after inactivity.", coldEvent, evData, nil, nil, now)
 			return err
 		})
 		if err != nil {
@@ -372,9 +377,14 @@ func (s *WorkerService) failOrphanAction(ctx context.Context, act ports.WorkerOr
 		failed = true
 		if isLaunchActionType(act.Type) {
 			if act.OriginThreadID != nil {
-				evData, _ := json.Marshal(map[string]any{"action": act.ID, "reason": reason})
+				failEvent, evData, err := domain.EncodeEventFields(domain.LaunchFailedEvent{
+					Action: act.ID, Reason: reason, State: domain.LaunchFailureStateFailed,
+				})
+				if err != nil {
+					return err
+				}
 				content := fmt.Sprintf("Session launch failed (action #%d): %s", act.ID, reason)
-				_, _, err = s.repo.InsertSystemMessage(txCtx, *act.OriginThreadID, content, "launch_failed", evData, nil, nil, now)
+				_, _, err = s.repo.InsertSystemMessage(txCtx, *act.OriginThreadID, content, failEvent, evData, nil, nil, now)
 				if err != nil {
 					return err
 				}
@@ -387,9 +397,14 @@ func (s *WorkerService) failOrphanAction(ctx context.Context, act ports.WorkerOr
 				return err
 			}
 			if act.OriginThreadID != nil {
-				evData, _ := json.Marshal(map[string]any{"action": act.ID, "reason": reason})
+				endEvent, evData, err := domain.EncodeEventFields(domain.EndFailedEvent{
+					Action: act.ID, Reason: reason, Session: fmt.Sprintf("action #%d", act.ID),
+				})
+				if err != nil {
+					return err
+				}
 				content := fmt.Sprintf("Session termination failed (action #%d): %s", act.ID, reason)
-				_, _, err = s.repo.InsertSystemMessage(txCtx, *act.OriginThreadID, content, "end_failed", evData, nil, nil, now)
+				_, _, err = s.repo.InsertSystemMessage(txCtx, *act.OriginThreadID, content, endEvent, evData, nil, nil, now)
 				return err
 			}
 		}

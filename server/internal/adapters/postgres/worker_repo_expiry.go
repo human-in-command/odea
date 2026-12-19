@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"time"
 
@@ -146,10 +145,15 @@ func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess p
 	if sess.Role != "" {
 		label = fmt.Sprintf("%s (%s)", label, sess.Role)
 	}
-	data, _ := json.Marshal(map[string]any{
-		"who":    label,
-		"reason": "session_expired",
+	leftEvent, data, err := domain.EncodeEventFields(domain.LeftEvent{
+		AgentID:   sess.AgentID,
+		Reason:    "session_expired",
+		SessionID: sess.SessionID,
+		Who:       label,
 	})
+	if err != nil {
+		return nil, err
+	}
 	content := fmt.Sprintf("%s left the thread (session expired after inactivity).", label)
 	var openTids []int64
 	for _, tid := range tids {
@@ -160,7 +164,7 @@ func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess p
 		if state != domain.ThreadStateOpen {
 			continue
 		}
-		if _, ok, err := r.InsertSystemMessage(ctx, tid, content, "left", data, &sess.AgentID, &sess.SessionID, now); err != nil {
+		if _, ok, err := r.InsertSystemMessage(ctx, tid, content, leftEvent, data, &sess.AgentID, &sess.SessionID, now); err != nil {
 			return nil, err
 		} else if ok {
 			openTids = append(openTids, tid)

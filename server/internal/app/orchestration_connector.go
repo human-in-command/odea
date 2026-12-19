@@ -348,7 +348,11 @@ func (s *OrchestrationService) postSpawnFailureMessagesInTx(txCtx context.Contex
 		return nil, nil
 	}
 	reason := extractActionFailureReason(in, payload)
-	content, evData := formatSpawnFailureMessage(updated, reason, extractActionReasonCode(payload))
+	content, failure := formatSpawnFailureMessage(updated, reason, extractActionReasonCode(payload))
+	_, evData, evErr := domain.EncodeEventFields(failure)
+	if evErr != nil {
+		return nil, evErr
+	}
 	var postedFailures []postedActionFailure
 	for _, tid := range notifyThreads {
 		mid, pErr := s.repo.PostThreadSystemMessage(txCtx, tid, content, "launch_failed", evData, now)

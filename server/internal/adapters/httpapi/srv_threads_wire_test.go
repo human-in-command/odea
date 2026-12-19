@@ -1,8 +1,6 @@
 package httpapi
 
 import (
-	"bytes"
-	"encoding/json"
 	"testing"
 )
 
@@ -63,18 +61,6 @@ func TestSrvThreadsRenameWireParity(t *testing.T) {
 			assertSameJSONValue(t, tc.name, beforeResp, afterResp)
 			if b, a := wireBytes(t, beforeResp), wireBytes(t, afterResp); b != a {
 				t.Errorf("%s: response bytes mismatch:\nbefore: %s\n after: %s", tc.name, b, a)
-			}
-
-			beforeEvt, err := json.Marshal(map[string]any{"old": tc.old, "new": tc.new})
-			if err != nil {
-				t.Fatal(err)
-			}
-			afterEvt, err := json.Marshal(threadRenameEventData{New: tc.new, Old: tc.old})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !bytes.Equal(beforeEvt, afterEvt) {
-				t.Errorf("%s: event bytes mismatch:\nbefore: %s\n after: %s", tc.name, beforeEvt, afterEvt)
 			}
 		})
 	}

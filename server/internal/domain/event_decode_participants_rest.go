@@ -88,9 +88,15 @@ func decodeRemovedEvent(raw json.RawMessage, content, causedBy string) (RemovedE
 		AltRemoved  string `json:"retire"`
 		AltTeam     string `json:"equipe"`
 		AltThird    bool   `json:"tiers"`
+		AgentID     int64  `json:"agent_id"`
 		Auto        bool   `json:"auto"`
+		ByAgentID   int64  `json:"by_agent_id"`
+		BySessionID int64  `json:"by_session_id"`
 		Cause       string `json:"cause"`
 		Creator     string `json:"creator"`
+		CreatorAID  int64  `json:"creator_agent_id"`
+		CreatorSID  int64  `json:"creator_session_id"`
+		SessionID   int64  `json:"session_id"`
 		EndReason   string `json:"end_reason"`
 		Exited      bool   `json:"exited"`
 		LeftSelf    bool   `json:"left_self"`
@@ -117,18 +123,24 @@ func decodeRemovedEvent(raw json.RawMessage, content, causedBy string) (RemovedE
 		return ev, ev.Required()
 	}
 	ev := RemovedEvent{
-		Actor:         resolveActor(r.Actor, r.By, r.AltBy, r.AltWho, r.Who),
-		Auto:          r.Auto,
-		Cause:         parseRemoveCause(r.Cause, firstNonEmpty(r.AltBy, r.By), r.LeftSelf || r.AltLeftSelf),
-		Creator:       firstNonEmpty(r.Creator, r.AltCreator),
-		Exited:        r.Exited || r.AltExited,
-		LeftSelf:      r.LeftSelf || r.AltLeftSelf,
-		MandateLifted: r.MandateLift || r.MandatLift,
-		Owner:         firstNonEmpty(r.AltOwner, r.Owner),
-		Reason:        firstNonEmpty(r.AltReason, r.Reason),
-		Removed:       firstNonEmpty(r.AltRemoved, r.Removed, r.Target),
-		Team:          firstNonEmpty(r.AltTeam, r.Team),
-		ThirdParty:    r.ThirdParty || r.AltThird,
+		Actor:            resolveActor(r.Actor, r.By, r.AltBy, r.AltWho, r.Who),
+		AgentID:          r.AgentID,
+		Auto:             r.Auto,
+		ByAgentID:        r.ByAgentID,
+		BySessionID:      r.BySessionID,
+		CreatorAgentID:   r.CreatorAID,
+		CreatorSessionID: r.CreatorSID,
+		SessionID:        r.SessionID,
+		Cause:            parseRemoveCause(r.Cause, firstNonEmpty(r.AltBy, r.By), r.LeftSelf || r.AltLeftSelf),
+		Creator:          firstNonEmpty(r.Creator, r.AltCreator),
+		Exited:           r.Exited || r.AltExited,
+		LeftSelf:         r.LeftSelf || r.AltLeftSelf,
+		MandateLifted:    r.MandateLift || r.MandatLift,
+		Owner:            firstNonEmpty(r.AltOwner, r.Owner),
+		Reason:           firstNonEmpty(r.AltReason, r.Reason),
+		Removed:          firstNonEmpty(r.AltRemoved, r.Removed, r.Target),
+		Team:             firstNonEmpty(r.AltTeam, r.Team),
+		ThirdParty:       r.ThirdParty || r.AltThird,
 	}
 	if er := SessionEndReason(strings.TrimSpace(r.EndReason)); er.Valid() {
 		ev.EndReason = er

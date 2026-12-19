@@ -77,7 +77,7 @@ func TestParticipantIdentityFieldsRoundTrip(t *testing.T) {
 	}
 	rem := RemovedEvent{
 		Actor: EventActor{Kind: EventActorAgent, Name: "a@m"}, Cause: RemoveCauseRequested, Removed: "b@m",
-		Creator: "c@m",
+		AgentID: 2, SessionID: 22, ByAgentID: 1, BySessionID: 11, Creator: "c@m", CreatorAgentID: 3, CreatorSessionID: 33,
 	}
 	left := LeftEvent{Actor: EventActor{Kind: EventActorAgent, Name: "b@m"}, Who: "b@m", AgentID: 2, SessionID: 22, Creator: "c@m", CreatorAgentID: 3, CreatorSessionID: 33}
 	joined := JoinedEvent{Actor: EventActor{Kind: EventActorAgent, Name: "a@m"}, Cause: JoinCauseRequested, Participant: "b@m", AgentID: 2, SessionID: 22, ByAgentID: 1, BySessionID: 11}

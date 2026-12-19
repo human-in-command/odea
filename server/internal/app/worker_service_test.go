@@ -297,7 +297,7 @@ func TestWorkerServiceIntegration(t *testing.T) {
 		var msgCount int
 		if err := pool.QueryRow(ctx, `
 			SELECT COUNT(*) FROM messages
-			WHERE thread_id = $1 AND event = 'removed' AND event_data->>'by' = 'gateway' AND event_data->>'stage' = 'expired'
+			WHERE thread_id = $1 AND event = 'removed' AND event_data->>'cause' = 'gateway' AND event_data->'gateway'->>'step' = 'expired'
 		`, fx.threadID).Scan(&msgCount); err != nil {
 			t.Fatalf("count gateway expiry lines: %v", err)
 		}

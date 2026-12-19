@@ -296,15 +296,18 @@ func (s *WorkerService) sweepPendingInvitations(ctx context.Context, now time.Ti
 			}
 			expired = true
 			if inv.ThreadState != domain.ThreadStateArchived {
-				evData, _ := json.Marshal(map[string]any{
-					"by":       inv.InvitedByKind,
-					"who":      inv.InvitedByLabel,
-					"invitee":  inv.AgentHandle,
-					"agent_id": inv.AgentID,
-					"pending":  "expired",
+				invEvent, evData, encErr := domain.EncodeEventFields(domain.InvitedEvent{
+					Actor:   domain.NamedEventActor(inv.InvitedByKind, inv.InvitedByLabel),
+					AgentID: inv.AgentID,
+					Cause:   domain.InviteCauseRequested,
+					Invitee: inv.AgentHandle,
+					Pending: domain.InvitePendingStateExpired,
 				})
+				if encErr != nil {
+					return encErr
+				}
 				content := fmt.Sprintf("Pending invitation for %s expired without a session.", inv.AgentHandle)
-				_, _, err = s.repo.InsertSystemMessage(txCtx, inv.ThreadID, content, "invited", evData, nil, nil, now)
+				_, _, err = s.repo.InsertSystemMessage(txCtx, inv.ThreadID, content, invEvent, evData, nil, nil, now)
 			}
 			return err
 		})

@@ -279,7 +279,7 @@ func TestDocReviewNotify_ValidateReadWithAndWithoutRemark(t *testing.T) {
 	if err := json.Unmarshal(rawEventData, &evData); err != nil {
 		t.Fatalf("unmarshal event_data: %v", err)
 	}
-	if evData["retours"] != true || evData["fini"] != true {
+	if evData["feedback"] != true || evData["done"] != true {
 		t.Fatalf("system message event_data missing retours/fini: %v", evData)
 	}
 	evs := e.bus.take()
