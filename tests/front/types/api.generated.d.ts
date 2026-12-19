@@ -1125,10 +1125,10 @@ export interface CreateWakeupPayload {
 export interface DecidePermissionResponseJSON {
   id: number;
   request_id: string;
-  state: string;
-  decision: Untyped;
-  reason: Untyped;
-  decided_at: Untyped;
+  state: DomainPermissionRequestState;
+  decision: string | null;
+  reason: string | null;
+  decided_at: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.decisionCreatedResponse */
@@ -2014,6 +2014,9 @@ export interface DomainOutputSchema {
   enum?: Untyped[];
 }
 
+/** Go: odea/server/internal/domain.PermissionRequestState */
+export type DomainPermissionRequestState = 'allowed' | 'answered_elsewhere' | 'denied' | 'expired' | 'open' | 'withdrawn';
+
 /** Go: odea/server/internal/domain.PreflightIssue */
 export interface DomainPreflightIssue {
   field: string;
@@ -2101,6 +2104,9 @@ export interface DomainShowableSheet {
 export interface DomainTaskContract {
   output_schema: DomainOutputSchema;
 }
+
+/** Go: odea/server/internal/domain.ToolAccountMode */
+export type DomainToolAccountMode = 'active' | 'manual_only' | 'suspended';
 
 /** Go: odea/server/internal/domain.ToolCacheEfficiency */
 export interface DomainToolCacheEfficiency {
@@ -3398,18 +3404,18 @@ export interface LevelsPanelAccountJSON {
   provider: string;
   label: string;
   order: number | null;
-  state: string;
-  billing_tier: string;
+  state: DomainToolAccountMode;
+  billing_tier: DomainBillingTier;
   weight: DomainLaunchWeight;
   filling: number | null;
   pace: number | null;
   trend_24h: number | null;
   history: (number | null)[] | null;
   used: number | null;
-  resets_at: Untyped;
-  retry_at: Untyped;
+  resets_at: string | null;
+  retry_at: string | null;
   retry_attempt: number;
-  retry_reason: Untyped;
+  retry_reason: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.levelsPanelCandidateJSON */
@@ -3418,7 +3424,7 @@ export interface LevelsPanelCandidateJSON {
   model: string;
   effort: string;
   provider: string;
-  billing_tier: string;
+  billing_tier: DomainBillingTier;
   selected: boolean;
   eligible: boolean;
   saturated: boolean;
@@ -3426,9 +3432,9 @@ export interface LevelsPanelCandidateJSON {
   reason: string;
   filling: number | null;
   pace: number | null;
-  retry_at: Untyped;
+  retry_at: string | null;
   retry_attempt: number;
-  retry_reason: Untyped;
+  retry_reason: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.levelsPanelChoiceItemJSON */
@@ -3529,7 +3535,7 @@ export interface LevelsPanelSessionJSON {
   model: string;
   effort: string;
   level: string | null;
-  requested_level: Untyped;
+  requested_level: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.listAdminMachinesResponseJSON */
@@ -4456,11 +4462,11 @@ export interface PendingParticipantJSON {
 /** Go: odea/server/internal/adapters/httpapi.permissionAnswerResponseJSON */
 export interface PermissionAnswerResponseJSON {
   request_id: string;
-  state: string;
-  decision: Untyped;
-  reason: Untyped;
-  input_sha256: Untyped;
-  decided_at: Untyped;
+  state: DomainPermissionRequestState;
+  decision: string | null;
+  reason: string | null;
+  input_sha256: string | null;
+  decided_at: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.postMessagePayload */
@@ -4787,7 +4793,7 @@ export interface PutPermissionResponseJSON {
   ok: boolean;
   id: number;
   request_id: string;
-  state: string;
+  state: DomainPermissionRequestState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.putToolAccountsResponseJSON */
@@ -6126,11 +6132,11 @@ export interface ToolAccountWeightResponse {
 export interface ToolConnectionSavedJSON {
   tool: string;
   state: string;
-  since: Untyped;
-  expires_on: Untyped;
+  since: string | null;
+  expires_on: string | null;
   reconnect: boolean;
-  reason: Untyped;
-  source: Untyped;
+  reason: string | null;
+  source: string | null;
   pending: number | null;
   updated_at: string;
 }

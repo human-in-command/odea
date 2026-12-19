@@ -370,15 +370,15 @@ func (rt *Router) handleConnectorChoices(w http.ResponseWriter, r *http.Request)
 }
 
 type toolConnectionSavedJSON struct {
-	Tool      string `json:"tool"`
-	State     string `json:"state"`
-	Since     any    `json:"since"`
-	ExpiresOn any    `json:"expires_on"`
-	Reconnect bool   `json:"reconnect"`
-	Reason    any    `json:"reason"`
-	Source    any    `json:"source"`
-	Pending   *int   `json:"pending"`
-	UpdatedAt string `json:"updated_at"`
+	Tool      string  `json:"tool"`
+	State     string  `json:"state"`
+	Since     *string `json:"since"`
+	ExpiresOn *string `json:"expires_on"`
+	Reconnect bool    `json:"reconnect"`
+	Reason    *string `json:"reason"`
+	Source    *string `json:"source"`
+	Pending   *int    `json:"pending"`
+	UpdatedAt string  `json:"updated_at"`
 }
 
 type putToolConnectionsResponseJSON struct {
@@ -440,11 +440,11 @@ func (rt *Router) handleConnectorToolConnections(w http.ResponseWriter, r *http.
 		out = append(out, toolConnectionSavedJSON{
 			Tool:      tc.Tool,
 			State:     tc.State,
-			Since:     nullableTime(tc.Since),
-			ExpiresOn: nullableTime(tc.ExpiresOn),
+			Since:     nullableTimeStr(tc.Since),
+			ExpiresOn: nullableTimeStr(tc.ExpiresOn),
 			Reconnect: tc.Reconnect,
-			Reason:    nullableString(tc.Reason),
-			Source:    nullableString(tc.Source),
+			Reason:    nullableStrPtr(tc.Reason),
+			Source:    nullableStrPtr(tc.Source),
 			Pending:   tc.Pending,
 			UpdatedAt: tc.UpdatedAt.UTC().Format(time.RFC3339Nano),
 		})

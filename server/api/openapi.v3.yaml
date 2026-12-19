@@ -1554,10 +1554,12 @@ paths:
                 type: object
                 properties:
                   decision:
-                    type: string
-                    enum:
-                    - allow
-                    - deny
+                    anyOf:
+                    - type: string
+                      enum:
+                      - allow
+                      - deny
+                    - type: 'null'
                   expires_on: {}
                   input_sha256: {}
                   reason: {}
@@ -2004,9 +2006,11 @@ paths:
                           - reopen
                           - update
                         reason:
-                          type: string
-                          enum:
-                          - tool_not_declared
+                          anyOf:
+                          - type: string
+                            enum:
+                            - tool_not_declared
+                          - type: 'null'
                         taken: {}
                         tool: {}
         4XX:
@@ -9560,10 +9564,12 @@ paths:
                 type: object
                 properties:
                   decision:
-                    type: string
-                    enum:
-                    - allow
-                    - deny
+                    anyOf:
+                    - type: string
+                      enum:
+                      - allow
+                      - deny
+                    - type: 'null'
                   id: {}
                   state:
                     type: string
