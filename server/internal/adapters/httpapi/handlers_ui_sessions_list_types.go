@@ -115,8 +115,8 @@ type uiSessionItem struct {
 	ToolAccountID       *int64                  `json:"tool_account_id"`
 	Provider            *string                 `json:"provider"`
 	AccountLabel        *string                 `json:"account_label"`
-	BillingTier         *string                 `json:"billing_tier"`
-	Waiting             any                     `json:"waiting"`
+	BillingTier         *domain.BillingTier     `json:"billing_tier"`
+	Waiting             *bool                   `json:"waiting"`
 	Model               *string                 `json:"model"`
 	Effort              *uiSessionEffort        `json:"effort"`
 	Level               *string                 `json:"level"`
@@ -129,8 +129,8 @@ type uiSessionItem struct {
 	LastActivity        uiSessionLastActivity   `json:"last_activity"`
 	LastSeenAt          string                  `json:"last_seen_at"`
 	LastPulseAt         *string                 `json:"last_pulse_at"`
-	WaitingUntil        any                     `json:"waiting_until"`
-	State               string                  `json:"state"`
+	WaitingUntil        *string                 `json:"waiting_until"`
+	State               domain.SessionState     `json:"state"`
 	Answer              *uiSessionAnswer        `json:"answer"`
 	DeliveryBlocked     *string                 `json:"delivery_blocked"`
 	StartedAt           string                  `json:"started_at"`
@@ -138,46 +138,55 @@ type uiSessionItem struct {
 	EndReason           *apiv3.SessionEndReason `json:"end_reason"`
 	End                 uiSessionEndPolicy      `json:"end"`
 	RequestedEnd        *uiSessionActionRef     `json:"requested_end"`
-	Resume              any                     `json:"resume"`
-	Metrics             any                     `json:"metrics"`
+	Resume              *uiSessionResume        `json:"resume"`
+	Metrics             *sessionMetricsView     `json:"metrics"`
 	CompactionRequested *uiSessionActionRef     `json:"compaction_requested"`
-	Presence            any                     `json:"presence"`
-	PresenceNote        any                     `json:"presence_note"`
+	Presence            *domain.PresenceState   `json:"presence"`
+	PresenceNote        *string                 `json:"presence_note"`
 	PresenceAt          *string                 `json:"presence_at"`
 	Handoff             *uiSessionHandoff       `json:"handoff"`
 	TakeoverOf          *uiSessionTakeoverOf    `json:"takeover_of"`
 }
 
-// uiSessionsListResponse is the top-level GET /api/v3/ui/sessions payload.
-type uiSessionsListResponse struct {
-	Sessions       []uiSessionItem `json:"sessions"`
-	Open           int             `json:"open"`
-	Ended          int             `json:"ended"`
-	EndedSinceDays int             `json:"ended_since_days"`
-	Active         bool            `json:"active"`
-	AutoHandoff    any             `json:"auto_handoff"`
+// uiSessionResume describes how a stopped session can be resumed.
+type uiSessionResume struct {
+	Key  *string `json:"key,omitempty"`
+	Tool *string `json:"tool,omitempty"`
 }
 
-// sessionBillingTierPtr exposes a typed billing tier as a string, nil when unset.
-func sessionBillingTierPtr(t domain.BillingTier) *string {
+// uiSessionsListResponse is the top-level GET /api/v3/ui/sessions payload.
+type uiSessionsListResponse struct {
+	Sessions       []uiSessionItem              `json:"sessions"`
+	Open           int                          `json:"open"`
+	Ended          int                          `json:"ended"`
+	EndedSinceDays int                          `json:"ended_since_days"`
+	Active         bool                         `json:"active"`
+	AutoHandoff    *autoHandoffSettingsResponse `json:"auto_handoff"`
+}
+
+// sessionBillingTierPtr exposes a typed billing tier, nil when unset.
+func sessionBillingTierPtr(t domain.BillingTier) *domain.BillingTier {
 	if t == "" {
 		return nil
 	}
-	v := string(t)
+	v := t
 	return &v
 }
 
 // sessionPresenceFields extracts the presence-related fields of a session row.
-func buildUISessionPresenceFields(presPtr *ports.SessionPresence) (*bool, *time.Time, any, any, *time.Time) {
+func buildUISessionPresenceFields(presPtr *ports.SessionPresence) (*bool, *time.Time, *domain.PresenceState, *string, *time.Time) {
 	if presPtr == nil {
 		return nil, nil, nil, nil, nil
 	}
-	var presVal, presNote any
+	var presVal *domain.PresenceState
+	var presNote *string
 	if presPtr.Presence != "" {
-		presVal = presPtr.Presence
+		pv := domain.PresenceState(presPtr.Presence)
+		presVal = &pv
 	}
 	if presPtr.PresenceNote != "" {
-		presNote = presPtr.PresenceNote
+		pn := presPtr.PresenceNote
+		presNote = &pn
 	}
 	return presPtr.InTurn, presPtr.LastPulseAt, presVal, presNote, presPtr.PresenceAt
 }

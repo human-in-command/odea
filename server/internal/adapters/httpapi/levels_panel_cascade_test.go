@@ -74,14 +74,14 @@ func TestLevelsPanelToJSONExposesCascadeAndBackoffMetadata(t *testing.T) {
 	if len(cands) != 2 {
 		t.Fatalf("expected 2 candidates, got %d", len(cands))
 	}
-	if cands[0].BillingTier != "free" || cands[0].Eligible != false || cands[0].RetryAt == nil || cands[0].RetryAttempt != 2 || cands[0].RetryReason != "HTTP 503" {
+	if cands[0].BillingTier != "free" || cands[0].Eligible != false || cands[0].RetryAt == nil || cands[0].RetryAttempt != 2 || cands[0].RetryReason == nil || *cands[0].RetryReason != "HTTP 503" {
 		t.Fatalf("unexpected paused candidate: %+v", cands[0])
 	}
 	if cands[1].BillingTier != "paid" || cands[1].Selected != true || cands[1].Eligible != true || cands[1].Overridden != true {
 		t.Fatalf("unexpected selected candidate: %+v", cands[1])
 	}
 	accs := raw.Accounts
-	if accs[0].RetryAt == nil || accs[0].RetryAttempt != 2 || accs[0].RetryReason != "HTTP 503" {
+	if accs[0].RetryAt == nil || accs[0].RetryAttempt != 2 || accs[0].RetryReason == nil || *accs[0].RetryReason != "HTTP 503" {
 		t.Fatalf("unexpected account retry metadata: %+v", accs[0])
 	}
 }

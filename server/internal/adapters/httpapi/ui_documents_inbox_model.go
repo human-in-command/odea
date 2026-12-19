@@ -299,9 +299,9 @@ func sortDeckInboxItems(items []deckInboxItem) {
 }
 
 func (it deckInboxItem) toJSON() deckInboxItemJSON {
-	var commentVal *string
+	var commentVal *domain.DeckInboxComment
 	if it.comment != nil && *it.comment != "" {
-		v := *it.comment
+		v := domain.DeckInboxComment(*it.comment)
 		commentVal = &v
 	}
 	var pinnedByVal *string
@@ -333,30 +333,30 @@ func (it deckInboxItem) toJSON() deckInboxItemJSON {
 		OriginThreadID:      originThreadID,
 		OriginThreadSubject: originThreadSubject,
 		IsOrigin:            it.row.IsOrigin,
-		AccessMode:          accessMode,
+		AccessMode:          domain.DeckAccessMode(accessMode),
 		AttachedThreads:     attachedJSON,
 		AttachedCount:       attachedCount,
 		Title:               it.row.Title,
-		Nature:              it.row.Nature,
-		Audience:            it.row.Audience,
+		Nature:              domain.DeckNature(it.row.Nature),
+		Audience:            domain.DeckAudience(it.row.Audience),
 		DeckState:           it.row.DeckState,
 		Round:               it.row.Round,
 		ToReview:            it.toReview,
 		Blocks:              it.row.LiveBlocks,
 		ActivityAt:          it.activityAt.UTC().Format(time.RFC3339Nano),
-		SeenAt:              nullableTime(it.row.SeenAt),
+		SeenAt:              nullableTimeStr(it.row.SeenAt),
 		News:                it.news.toJSON(),
-		State:               it.state,
+		State:               domain.ForYouItemState(it.state),
 		Comment:             commentVal,
-		OpenedAt:            nullableTime(it.row.OpenedAt),
-		FiledAt:             nullableTime(it.row.FiledAt),
-		ArchivedAt:          nullableTime(it.row.ArchivedAt),
+		OpenedAt:            nullableTimeStr(it.row.OpenedAt),
+		FiledAt:             nullableTimeStr(it.row.FiledAt),
+		ArchivedAt:          nullableTimeStr(it.row.ArchivedAt),
 		Pinned:              it.row.PinnedAt != nil,
-		PinnedAt:            nullableTime(it.row.PinnedAt),
+		PinnedAt:            nullableTimeStr(it.row.PinnedAt),
 		PinnedBy:            pinnedByVal,
 		Author:              it.row.Author,
-		AuthorRole:          nullableString(it.row.AuthorRole),
-		ThreadState:         it.row.ThreadState,
+		AuthorRole:          nullableStrPtr(it.row.AuthorRole),
+		ThreadState:         domain.ThreadState(it.row.ThreadState),
 		CreatedAt:           it.row.CreatedAt.UTC().Format(time.RFC3339Nano),
 		VersionMax:          versionMax,
 		Resuming:            it.resuming,

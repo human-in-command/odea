@@ -89,40 +89,40 @@ type levelsPanelChoiceJSON struct {
 }
 
 type levelsPanelCandidateJSON struct {
-	Tool         string   `json:"tool"`
-	Model        string   `json:"model"`
-	Effort       string   `json:"effort"`
-	Provider     string   `json:"provider"`
-	BillingTier  string   `json:"billing_tier"`
-	Selected     bool     `json:"selected"`
-	Eligible     bool     `json:"eligible"`
-	Saturated    bool     `json:"saturated"`
-	Overridden   bool     `json:"overridden"`
-	Reason       string   `json:"reason"`
-	Filling      *float64 `json:"filling"`
-	Pace         *float64 `json:"pace"`
-	RetryAt      any      `json:"retry_at"`
-	RetryAttempt int      `json:"retry_attempt"`
-	RetryReason  any      `json:"retry_reason"`
+	Tool         string             `json:"tool"`
+	Model        string             `json:"model"`
+	Effort       string             `json:"effort"`
+	Provider     string             `json:"provider"`
+	BillingTier  domain.BillingTier `json:"billing_tier"`
+	Selected     bool               `json:"selected"`
+	Eligible     bool               `json:"eligible"`
+	Saturated    bool               `json:"saturated"`
+	Overridden   bool               `json:"overridden"`
+	Reason       string             `json:"reason"`
+	Filling      *float64           `json:"filling"`
+	Pace         *float64           `json:"pace"`
+	RetryAt      *string            `json:"retry_at"`
+	RetryAttempt int                `json:"retry_attempt"`
+	RetryReason  *string            `json:"retry_reason"`
 }
 
 type levelsPanelAccountJSON struct {
-	ID           int64               `json:"id"`
-	Provider     string              `json:"provider"`
-	Label        string              `json:"label"`
-	Order        *int                `json:"order"`
-	State        string              `json:"state"`
-	BillingTier  string              `json:"billing_tier"`
-	Weight       domain.LaunchWeight `json:"weight"`
-	Filling      *float64            `json:"filling"`
-	Pace         *float64            `json:"pace"`
-	Trend24h     *float64            `json:"trend_24h"`
-	History      []*float64          `json:"history"`
-	Used         *float64            `json:"used"`
-	ResetsAt     any                 `json:"resets_at"`
-	RetryAt      any                 `json:"retry_at"`
-	RetryAttempt int                 `json:"retry_attempt"`
-	RetryReason  any                 `json:"retry_reason"`
+	ID           int64                  `json:"id"`
+	Provider     string                 `json:"provider"`
+	Label        string                 `json:"label"`
+	Order        *int                   `json:"order"`
+	State        domain.ToolAccountMode `json:"state"`
+	BillingTier  domain.BillingTier     `json:"billing_tier"`
+	Weight       domain.LaunchWeight    `json:"weight"`
+	Filling      *float64               `json:"filling"`
+	Pace         *float64               `json:"pace"`
+	Trend24h     *float64               `json:"trend_24h"`
+	History      []*float64             `json:"history"`
+	Used         *float64               `json:"used"`
+	ResetsAt     *string                `json:"resets_at"`
+	RetryAt      *string                `json:"retry_at"`
+	RetryAttempt int                    `json:"retry_attempt"`
+	RetryReason  *string                `json:"retry_reason"`
 }
 
 type levelsPanelLaunchJSON struct {
@@ -147,7 +147,7 @@ type levelsPanelHandoffJSON struct {
 	ID        int64                      `json:"id"`
 	At        string                     `json:"at"`
 	Name      string                     `json:"name"`
-	Trigger   string                     `json:"trigger"`
+	Trigger   domain.HandoffTrigger      `json:"trigger"`
 	From      levelsPanelModelEffortJSON `json:"from"`
 	To        levelsPanelModelEffortJSON `json:"to"`
 	ThreadID  *int64                     `json:"thread_id"`
@@ -155,13 +155,13 @@ type levelsPanelHandoffJSON struct {
 }
 
 type levelsPanelSessionJSON struct {
-	ID             int64  `json:"id"`
-	Code           string `json:"code"`
-	Name           string `json:"name"`
-	Model          string `json:"model"`
-	Effort         string `json:"effort"`
+	ID             int64   `json:"id"`
+	Code           string  `json:"code"`
+	Name           string  `json:"name"`
+	Model          string  `json:"model"`
+	Effort         string  `json:"effort"`
 	Level          *string `json:"level"`
-	RequestedLevel any    `json:"requested_level"`
+	RequestedLevel *string `json:"requested_level"`
 }
 
 type levelsPanelModelJSON struct {
@@ -201,7 +201,7 @@ func levelsPanelLevelsJSON(view app.LevelsPanelView) []levelsPanelLevelJSON {
 				Model:        c.ModelID,
 				Effort:       c.Effort,
 				Provider:     c.Provider,
-				BillingTier:  string(c.BillingTier),
+				BillingTier:  c.BillingTier,
 				Selected:     c.Selected,
 				Eligible:     c.Eligible,
 				Saturated:    c.Saturated,
@@ -209,9 +209,9 @@ func levelsPanelLevelsJSON(view app.LevelsPanelView) []levelsPanelLevelJSON {
 				Reason:       c.Reason,
 				Filling:      c.Filling,
 				Pace:         c.Pace,
-				RetryAt:      formatTimePtr(c.RetryAt),
+				RetryAt:      nullableTimeStr(c.RetryAt),
 				RetryAttempt: c.RetryAttempt,
-				RetryReason:  nullableString(c.RetryReason),
+				RetryReason:  nullableStrPtr(c.RetryReason),
 			})
 		}
 		levels = append(levels, levelsPanelLevelJSON{
@@ -238,18 +238,18 @@ func levelsPanelAccountsJSON(view app.LevelsPanelView) []levelsPanelAccountJSON 
 			Provider:     a.Provider,
 			Label:        a.Label,
 			Order:        order,
-			State:        a.State,
-			BillingTier:  string(a.BillingTier),
+			State:        domain.ToolAccountMode(a.State),
+			BillingTier:  a.BillingTier,
 			Weight:       a.Weight,
 			Filling:      a.Filling,
 			Pace:         a.Pace,
 			Trend24h:     a.Trend24h,
 			History:      a.History,
 			Used:         a.Used,
-			ResetsAt:     formatTimePtr(a.ResetsAt),
-			RetryAt:      formatTimePtr(a.RetryAt),
+			ResetsAt:     nullableTimeStr(a.ResetsAt),
+			RetryAt:      nullableTimeStr(a.RetryAt),
 			RetryAttempt: a.RetryAttempt,
-			RetryReason:  nullableString(a.RetryReason),
+			RetryReason:  nullableStrPtr(a.RetryReason),
 		})
 	}
 	return accounts
@@ -287,7 +287,7 @@ func levelsPanelHandoffsJSON(view app.LevelsPanelView, visible func(sessionID *i
 			ID:        h.HandoffID,
 			At:        h.At.UTC().Format(time.RFC3339Nano),
 			Name:      h.Name,
-			Trigger:   h.Trigger,
+			Trigger:   domain.HandoffTrigger(h.Trigger),
 			From:      levelsPanelModelEffortJSON{Model: h.FromModel, Effort: h.FromEffort},
 			To:        levelsPanelModelEffortJSON{Model: h.ToModel, Effort: h.ToEffort},
 			ThreadID:  h.ThreadID,
@@ -310,7 +310,7 @@ func levelsPanelSessionsJSON(view app.LevelsPanelView, visible func(sessionID *i
 			Model:          s.Model,
 			Effort:         s.Effort,
 			Level:          resolvedSessionLevelPtr(s.Tool, &s.Model, s.Effort, view.Choices, view.Overrides),
-			RequestedLevel: nullableString(s.RequestedLevel),
+			RequestedLevel: nullableStrPtr(s.RequestedLevel),
 		})
 	}
 	return sessions

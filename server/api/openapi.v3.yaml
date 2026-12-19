@@ -1554,10 +1554,12 @@ paths:
                 type: object
                 properties:
                   decision:
-                    type: string
-                    enum:
-                    - allow
-                    - deny
+                    anyOf:
+                    - type: string
+                      enum:
+                      - allow
+                      - deny
+                    - type: 'null'
                   expires_on: {}
                   input_sha256: {}
                   reason: {}
@@ -2004,9 +2006,9 @@ paths:
                           - reopen
                           - update
                         reason:
-                          type: string
-                          enum:
-                          - tool_not_declared
+                          anyOf:
+                          - type: string
+                          - type: 'null'
                         taken: {}
                         tool: {}
         4XX:
@@ -9560,10 +9562,12 @@ paths:
                 type: object
                 properties:
                   decision:
-                    type: string
-                    enum:
-                    - allow
-                    - deny
+                    anyOf:
+                    - type: string
+                      enum:
+                      - allow
+                      - deny
+                    - type: 'null'
                   id: {}
                   state:
                     type: string
@@ -14488,6 +14492,22 @@ components:
         subject: {}
     AutoHandoffPayload:
       type: object
+      required:
+      - active
+      - default
+      - max
+      - min
+      - on_unavailable
+      - proposed
+      - threshold
+      - today
+      - tools
+      - wakeups_paused
+      - warm_hibernate_context_min
+      - warm_hibernate_enabled
+      - warm_hibernate_fallback_requests
+      - warm_hibernate_fallback_tokens
+      - warm_hibernate_idle_minutes
       properties:
         active: {}
         default: {}
@@ -21966,6 +21986,7 @@ components:
               type: object
         presence:
           type: string
+          nullable: true
           enum:
           - available
           - away
@@ -21983,6 +22004,7 @@ components:
           $ref: '#/components/schemas/SessionActionPayload'
         resume:
           type: object
+          nullable: true
           properties:
             key:
               type: object
@@ -22029,7 +22051,9 @@ components:
       properties:
         active: {}
         auto_handoff:
-          $ref: '#/components/schemas/AutoHandoffPayload'
+          anyOf:
+          - $ref: '#/components/schemas/AutoHandoffPayload'
+          - type: 'null'
         ended: {}
         ended_since_days: {}
         now: {}

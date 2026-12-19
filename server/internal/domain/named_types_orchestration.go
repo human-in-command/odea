@@ -99,6 +99,68 @@ func AllPulseStates() []PulseState {
 // Valid reports whether s is one of the closed list.
 func (s PulseState) Valid() bool { return inList(s, AllPulseStates()) }
 
+// CompatStatus is the compatibility status of an observed tool version.
+type CompatStatus string
+
+// AllCompatStatuses returns every installation compatibility status.
+func AllCompatStatuses() []CompatStatus {
+	return []CompatStatus{
+		CompatStatusSupported,
+		CompatStatusUntestedNewer,
+		CompatStatusUnsupportedOlder,
+		CompatStatusUnknown,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s CompatStatus) Valid() bool { return inList(s, AllCompatStatuses()) }
+
+// QuotaReliability is the reliability level of a quota window reading.
+type QuotaReliability string
+
+// Assumed reliability value (official and observed live in free_backoff.go).
+const QuotaReliabilityAssumed = "assumed"
+
+// AllQuotaReliabilities returns every quota reliability level.
+func AllQuotaReliabilities() []QuotaReliability {
+	return []QuotaReliability{
+		QuotaReliabilityOfficial,
+		QuotaReliabilityObserved,
+		QuotaReliabilityAssumed,
+	}
+}
+
+// Valid reports whether r is one of the closed list.
+func (r QuotaReliability) Valid() bool { return inList(r, AllQuotaReliabilities()) }
+
+// ReconnectStep is the step of an interactive tool reconnection flow.
+type ReconnectStep string
+
+// Reconnect flow steps.
+const (
+	ReconnectStepLink      = "link"
+	ReconnectStepCode      = "code"
+	ReconnectStepDone      = "done"
+	ReconnectStepFailed    = "failed"
+	ReconnectStepExpired   = "expired"
+	ReconnectStepCancelled = "cancelled"
+)
+
+// AllReconnectSteps returns every reconnect flow step.
+func AllReconnectSteps() []ReconnectStep {
+	return []ReconnectStep{
+		ReconnectStepLink,
+		ReconnectStepCode,
+		ReconnectStepDone,
+		ReconnectStepFailed,
+		ReconnectStepExpired,
+		ReconnectStepCancelled,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s ReconnectStep) Valid() bool { return inList(s, AllReconnectSteps()) }
+
 // ChoiceKind is the kind of a machine configuration choice.
 type ChoiceKind string
 
