@@ -106,6 +106,15 @@ func TestNamedTypesValid(t *testing.T) {
 	if !ProposalState("withdrawn").Valid() || ProposalState("pending").Valid() {
 		t.Fatal("ProposalState.Valid")
 	}
+	if !CompatStatus("supported").Valid() || CompatStatus("broken").Valid() {
+		t.Fatal("CompatStatus.Valid")
+	}
+	if !QuotaReliability("assumed").Valid() || QuotaReliability("guessed").Valid() {
+		t.Fatal("QuotaReliability.Valid")
+	}
+	if !ReconnectStep("link").Valid() || ReconnectStep("pending").Valid() {
+		t.Fatal("ReconnectStep.Valid")
+	}
 	// AgentTypeNature classifies every agent_type into its closed nature and
 	// preserves legacy IsHumanAgentType, IsGuestAgentType, and PublicAgentToolLabel.
 	natureCases := []struct {

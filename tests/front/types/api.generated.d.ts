@@ -23,7 +23,7 @@ export interface ActionJSON {
   parameters: Untyped;
   result: Untyped;
   requested_at: string;
-  finished_at: Untyped;
+  finished_at: string | null;
   thread_id?: number;
   brief_message_id?: number;
   tool?: string;
@@ -3028,17 +3028,17 @@ export interface HandoffJSON {
   state: string;
   requester_kind: DomainRequesterKind;
   requester_handle: string;
-  reason: Untyped;
-  handoff_note: Untyped;
+  reason: string | null;
+  handoff_note: string | null;
   action_id: number | null;
   successor_session_id: number | null;
   trigger_kind: string;
   requested_at: string;
-  due_at: Untyped;
-  deposited_at: Untyped;
-  done_at: Untyped;
-  abandoned_at: Untyped;
-  seen_at: Untyped;
+  due_at: string | null;
+  deposited_at: string | null;
+  done_at: string | null;
+  abandoned_at: string | null;
+  seen_at: string | null;
   feedback?: HandoffFeedbackJSON;
 }
 
@@ -3113,9 +3113,9 @@ export interface InstallationAccountJSON {
   max_slots: number | null;
   available_slots: number | null;
   available: boolean | null;
-  status: Untyped;
+  status: string | null;
   warm: boolean | null;
-  measured_at: Untyped;
+  measured_at: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.installationEnrollResponseJSON */
@@ -3133,12 +3133,12 @@ export interface InstallationJSON {
   machine_id: number;
   machine: string;
   tool: string;
-  version: Untyped;
+  version: string | null;
   tool_account_id: number | null;
   capabilities: Untyped;
-  measured_at: Untyped;
-  tested_min_version: Untyped;
-  tested_max_version: Untyped;
+  measured_at: string | null;
+  tested_min_version: string | null;
+  tested_max_version: string | null;
   compat_status: string;
   accounts?: InstallationAccountJSON[];
 }
@@ -4859,11 +4859,11 @@ export interface QuotaWindowJSON {
   window: string;
   window_name: string;
   utilization: number | null;
-  resets_at: Untyped;
+  resets_at: string | null;
   measured_at: string;
   source: string;
   reliability: string;
-  machine: Untyped;
+  machine: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.reactionGroupJSON */
@@ -4958,14 +4958,14 @@ export interface ReconnectStreamJSON {
   machine_id: number;
   tool: string;
   step: string;
-  url: Untyped;
-  user_code: Untyped;
+  url: string | null;
+  user_code: string | null;
   awaiting_code: boolean;
-  code: Untyped;
-  message: Untyped;
+  code: string | null;
+  message: string | null;
   created_at: string;
   updated_at: string;
-  finished_at: Untyped;
+  finished_at: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.reconnectViewJSON */
@@ -5047,7 +5047,7 @@ export interface RepositoryEndCheckAskJSON {
 export interface RepositoryEndCheckNoAskJSON {
   ask: boolean;
   reason: string;
-  question: Untyped;
+  question: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.requestActionJSON */
@@ -6078,8 +6078,8 @@ export interface ToolAccountSavedJSON {
   provider: string;
   label: string;
   quotas: QuotaWindowJSON[] | null;
-  next_read_at: Untyped;
-  error: Untyped;
+  next_read_at: string | null;
+  error: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.toolAccountScopeJSON */
@@ -6094,12 +6094,12 @@ export interface ToolAccountViewJSON {
   provider: string;
   label: string;
   type: string;
-  billing_tier: string;
-  detected_billing_tier: string;
-  billing_tier_override: Untyped;
-  effective_billing_tier: string;
-  billing_tier_override_at: Untyped;
-  preferred_tool: Untyped;
+  billing_tier: DomainBillingTier;
+  detected_billing_tier: DomainBillingTier;
+  billing_tier_override: DomainBillingTier | null;
+  effective_billing_tier: DomainBillingTier;
+  billing_tier_override_at: string | null;
+  preferred_tool: string | null;
   key: string;
   manual_only: boolean;
   suspended: boolean;
