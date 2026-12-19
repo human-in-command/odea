@@ -329,7 +329,7 @@ type sleepingEndInput struct {
 	SessionID          int64
 	Reason             string
 	CancelReason       string
-	RequesterKind      string
+	RequesterKind      domain.RequesterKind
 	RequesterAgentID   *int64
 	RequesterSessionID *int64
 	RequesterHandle    string
@@ -442,7 +442,7 @@ func (s *OrchestrationService) EndSleepingSession(ctx context.Context, sessionID
 		SessionID:       sess.ID,
 		Reason:          reason,
 		CancelReason:    sleepCancelReason(handle, reason),
-		RequesterKind:   "operator",
+		RequesterKind:   domain.RequesterKindOperator,
 		RequesterHandle: handle,
 		OriginThreadID:  originThreadID,
 		ParentActionID:  parentActionID,

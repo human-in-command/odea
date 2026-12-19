@@ -119,7 +119,7 @@ func buildDeclaredModelsMapFromRaw(machineID int64, rows []ports.InstallationDec
 	return out
 }
 
-func buildSessionWakeupSummary(wakeMode string, endedAt *time.Time, deliverer *string, caps map[string]capabilityEntryJSON) sessionWakeupSummaryJSON {
+func buildSessionWakeupSummary(wakeMode domain.WakeMode, endedAt *time.Time, deliverer *string, caps map[string]capabilityEntryJSON) sessionWakeupSummaryJSON {
 	hasDeliverer := endedAt == nil && deliverer != nil && *deliverer == "connector"
 	wakeSource := "declaration"
 	wakeReason := "no active push deliverer"
@@ -147,7 +147,7 @@ func buildSessionWakeupSummary(wakeMode string, endedAt *time.Time, deliverer *s
 		}
 	}
 	return sessionWakeupSummaryJSON{
-		Mode:   wakeMode,
+		Mode:   string(wakeMode),
 		Reason: wakeReason,
 		Source: wakeSource,
 		Yes:    wakeYes,

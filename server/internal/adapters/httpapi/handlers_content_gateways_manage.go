@@ -159,8 +159,7 @@ func isPersonalAgentSession(actor domain.Actor) bool {
 	if actor.Kind != domain.ActorSession || actor.SessionID <= 0 || actor.UserID <= 0 || actor.GatewayID != 0 {
 		return false
 	}
-	switch strings.ToLower(strings.TrimSpace(actor.AgentType)) {
-	case "guest", "gateway", "invite":
+	if domain.IsGatewayAgentType(actor.AgentType) {
 		return false
 	}
 	return true

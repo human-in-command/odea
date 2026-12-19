@@ -53,7 +53,7 @@ type gatewayResponse struct {
 	RevokedBy    *string      `json:"revoked_by"`
 	RevokedOn    *string      `json:"revoked_on"`
 	SeenOn       *string      `json:"seen_on"`
-	State        string       `json:"state"`
+	State        domain.GatewayState `json:"state"`
 	ThreadID     int64        `json:"thread_id"`
 	ToSend       optionalText `json:"to_send,omitzero"`
 }

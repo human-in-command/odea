@@ -90,33 +90,7 @@ func isSubset(sub, of map[string]bool) bool {
 	return true
 }
 
-// untypedStateLists are the `state` lists of objects that have no named type in
-// domain yet. Each one leaves this list when its type is added to the cases above.
-var untypedStateLists = []map[string]bool{
-	setOf("open", "allowed", "denied", "expired", "answered_elsewhere", "withdrawn"),
-	setOf("exists", "free", "linked"),
-	setOf("new", "modified", "filed", "open"),
-	setOf("detected", "confirmed", "excluded", "absent"),
-	setOf("yes", "no"),
-	setOf("connected", "disconnected", "unknown", "degraded"),
-	setOf("pending", "approved", "rejected", "delivered", "expired"),
-	setOf("active", "expired", "revoked", "to_activate"),
-	setOf("expected", "back", "silent"),
-	setOf("ready", "unavailable"),
-	setOf("open", "accepted", "rejected", "withdrawn"),
-	setOf("active", "done", "stopped", "withdrawn"),
-	setOf("active", "suspended", "manual_only"),
-	setOf("alive_idle", "alive_busy"),
-	setOf("pending", "received", "in_progress", "done"),
-}
-
-func setOf(values ...string) map[string]bool {
-	out := make(map[string]bool, len(values))
-	for _, v := range values {
-		out[v] = true
-	}
-	return out
-}
+// Every state list in OpenAPI now has a named type in domain.
 
 // enumParity binds one OpenAPI property name to the closed lists that may fill it.
 // exact: every enum of the property carries exactly the single list. Otherwise the
@@ -156,10 +130,18 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		// `operation` also names the card operations of a message; only the block
 		// lists (versions, and the edit/archive subset of proposals) are bound here.
 		{property: "operation", minEnums: 2, lists: []map[string]bool{valuesOf(domain.AllBlockVersionOperations())}},
-		{property: "state", minEnums: 10, closedUniverse: true, lists: append([]map[string]bool{
+		{property: "state", minEnums: 10, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllThreadStates()), valuesOf(domain.AllActionStates()),
 			valuesOf(domain.AllHandoffStates()), valuesOf(domain.AllSessionStates()),
-		}, untypedStateLists...)},
+			valuesOf(domain.AllPermissionRequestStates()), valuesOf(domain.AllEnrollRepoStates()),
+			valuesOf(domain.AllForYouItemStates()), valuesOf(domain.AllToolAccountStates()),
+			valuesOf(domain.AllCapabilityAnswerStates()), valuesOf(domain.AllConnectorHealthStates()),
+			valuesOf(domain.AllEnrollmentStates()), valuesOf(domain.AllGatewayStates()),
+			valuesOf(domain.AllHandoffReturnStates()), valuesOf(domain.AllStarterStates()),
+			valuesOf(domain.AllTeamRequestStates()), valuesOf(domain.AllAnnouncementStates()),
+			valuesOf(domain.AllToolAccountModes()), valuesOf(domain.AllPulseStates()),
+			valuesOf(domain.AllWelcomeRequestStates()),
+		}},
 	}
 	for _, c := range cases {
 		var enums []map[string]bool

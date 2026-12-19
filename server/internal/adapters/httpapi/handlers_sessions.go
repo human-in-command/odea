@@ -84,7 +84,7 @@ type declareSessionResponseJSON struct {
 	Code           string                        `json:"code"`
 	Outcome        string                        `json:"outcome"`
 	Adapter        string                        `json:"adapter"`
-	WakeMode       string                        `json:"wake_mode"`
+	WakeMode       domain.WakeMode               `json:"wake_mode"`
 	Role           string                        `json:"role"`
 	RelaunchState  string                        `json:"relaunch_state"`
 	RelaunchOf     *int64                        `json:"relaunch_of"`

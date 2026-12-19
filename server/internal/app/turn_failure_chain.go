@@ -117,7 +117,7 @@ func chainRetryRequest(
 		sel:            launchSelection{},
 	}
 	reqActor := domain.Actor{UserID: actor.UserID, Kind: domain.ActorOperator}
-	if failedAct.RequesterKind == "agent" {
+	if failedAct.RequesterKind == domain.RequesterKindAgent {
 		reqActor.Kind = domain.ActorSession
 		reqActor.SessionID = deref(failedAct.RequesterSessionID)
 		reqActor.AgentID = deref(failedAct.RequesterAgentID)

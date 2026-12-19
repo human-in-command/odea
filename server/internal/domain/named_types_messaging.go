@@ -33,8 +33,8 @@ type WakeMode string
 
 // Wake modes.
 const (
-	WakeModePush = "push"
-	WakeModePoll = "poll"
+	WakeModePush WakeMode = "push"
+	WakeModePoll WakeMode = "poll"
 )
 
 // AllWakeModes returns every wake mode.
@@ -48,9 +48,9 @@ type RequesterKind string
 
 // Requester kinds.
 const (
-	RequesterKindAgent    = "agent"
-	RequesterKindHuman    = "human"
-	RequesterKindOperator = "operator"
+	RequesterKindAgent    RequesterKind = "agent"
+	RequesterKindHuman    RequesterKind = "human"
+	RequesterKindOperator RequesterKind = "operator"
 )
 
 // AllRequesterKinds returns every requester kind.
@@ -71,6 +71,78 @@ func AllMessageKinds() []MessageKind {
 
 // Valid reports whether k is one of the closed list.
 func (k MessageKind) Valid() bool { return inList(k, AllMessageKinds()) }
+
+// TeamRequestState is the state of a team join request.
+type TeamRequestState string
+
+// Team join request states.
+const (
+	TeamRequestStateOpen      TeamRequestState = "open"
+	TeamRequestStateAccepted  TeamRequestState = "accepted"
+	TeamRequestStateRejected  TeamRequestState = "rejected"
+	TeamRequestStateWithdrawn TeamRequestState = "withdrawn"
+)
+
+// AllTeamRequestStates returns every team join request state.
+func AllTeamRequestStates() []TeamRequestState {
+	return []TeamRequestState{
+		TeamRequestStateOpen,
+		TeamRequestStateAccepted,
+		TeamRequestStateRejected,
+		TeamRequestStateWithdrawn,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s TeamRequestState) Valid() bool { return inList(s, AllTeamRequestStates()) }
+
+// AnnouncementState is the state of a thread announcement.
+type AnnouncementState string
+
+// Announcement states.
+const (
+	AnnouncementStateActive    AnnouncementState = "active"
+	AnnouncementStateDone      AnnouncementState = "done"
+	AnnouncementStateStopped   AnnouncementState = "stopped"
+	AnnouncementStateWithdrawn AnnouncementState = "withdrawn"
+)
+
+// AllAnnouncementStates returns every announcement state.
+func AllAnnouncementStates() []AnnouncementState {
+	return []AnnouncementState{
+		AnnouncementStateActive,
+		AnnouncementStateDone,
+		AnnouncementStateStopped,
+		AnnouncementStateWithdrawn,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s AnnouncementState) Valid() bool { return inList(s, AllAnnouncementStates()) }
+
+// WelcomeRequestState is the delivery state of a request on a welcome sheet.
+type WelcomeRequestState string
+
+// Welcome request states.
+const (
+	WelcomeRequestStatePending    WelcomeRequestState = "pending"
+	WelcomeRequestStateReceived   WelcomeRequestState = "received"
+	WelcomeRequestStateInProgress WelcomeRequestState = "in_progress"
+	WelcomeRequestStateDone       WelcomeRequestState = "done"
+)
+
+// AllWelcomeRequestStates returns every welcome request state.
+func AllWelcomeRequestStates() []WelcomeRequestState {
+	return []WelcomeRequestState{
+		WelcomeRequestStatePending,
+		WelcomeRequestStateReceived,
+		WelcomeRequestStateInProgress,
+		WelcomeRequestStateDone,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s WelcomeRequestState) Valid() bool { return inList(s, AllWelcomeRequestStates()) }
 
 // inList reports whether v is one of the listed values.
 func inList[T comparable](v T, all []T) bool {

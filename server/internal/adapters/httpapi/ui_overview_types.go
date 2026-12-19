@@ -1,6 +1,10 @@
 package httpapi
 
-import "strings"
+import (
+	"strings"
+
+	"odea/server/internal/domain"
+)
 
 // Typed payload of GET /api/v3/ui/overview (the Network view). It replaces the
 // former map[string]any tree one object at a time; every struct below pins the
@@ -96,7 +100,7 @@ type uiOverviewSession struct {
 	Waiting          *bool                      `json:"waiting"`
 	StartedAt        string                     `json:"started_at"`
 	EndedAt          *string                    `json:"ended_at"`
-	WakeMode         string                     `json:"wake_mode"`
+	WakeMode         domain.WakeMode            `json:"wake_mode"`
 	LastPulseAt      *string                    `json:"last_pulse_at"`
 	WaitingUntil     *string                    `json:"waiting_until"`
 	LastSeenAt       string                     `json:"last_seen_at"`

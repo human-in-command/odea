@@ -64,7 +64,7 @@ type OrchestrationRepository interface {
 	// requester, thread and role whose chain is still alive (#1007 C): a launch
 	// requested or in progress, or a finished one whose session is open and has
 	// not finished its first turn.
-	FindAliveChainLaunch(ctx context.Context, requesterKind string, requesterAgentID, requesterSessionID *int64, threadID int64, role string, now time.Time) (domain.Action, bool, error)
+	FindAliveChainLaunch(ctx context.Context, requesterKind domain.RequesterKind, requesterAgentID, requesterSessionID *int64, threadID int64, role string, now time.Time) (domain.Action, bool, error)
 	AttachSessionToSpawnAction(ctx context.Context, actionID, sessionID int64) (bool, error)
 	LinkAvailabilityLiaison(ctx context.Context, availabilityID, sessionID int64) error
 	AutoJoinSpawnedSession(ctx context.Context, threadID, agentID, sessionID int64, addedBy *int64, briefMessageID int64, systemContent string, eventData []byte, now time.Time) (bool, int64, error)
@@ -127,7 +127,7 @@ type OrchestrationRepository interface {
 	SetTurnFailureBlockage(ctx context.Context, sessionID int64, cause, kind string, now time.Time) error
 	ClearTurnBlockage(ctx context.Context, sessionID int64) error
 	FetchUndeliveredItems(ctx context.Context, st domain.DeliverySessionState, afterMsgID, afterBCID int64, limit int) ([]domain.DeliveryItem, error)
-	AdvanceDeliveryCursor(ctx context.Context, sessionID int64, msgCursor, bcCursor int64, mode string, now time.Time) (int64, int64, error)
+	AdvanceDeliveryCursor(ctx context.Context, sessionID int64, msgCursor, bcCursor int64, mode domain.WakeMode, now time.Time) (int64, int64, error)
 	CreateTurnWait(ctx context.Context, sessionID, threadID, lineID int64, messageIDs []int64, since, now time.Time) (domain.TurnWait, error)
 	GetTurnWait(ctx context.Context, sessionID, lineID int64) (domain.TurnWait, error)
 	MarkTurnWaitDelivered(ctx context.Context, sessionID, lineID int64, now time.Time) (bool, error)

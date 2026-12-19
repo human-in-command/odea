@@ -15,7 +15,7 @@ type actionJSON struct {
 	TargetSessionID      *int64                      `json:"target_session_id"`
 	TargetInstallationID *int64                      `json:"target_installation_id"`
 	TargetToolAccountID  *int64                      `json:"target_tool_account_id"`
-	RequesterKind        string                      `json:"requester_kind"`
+	RequesterKind        domain.RequesterKind        `json:"requester_kind"`
 	RequesterHandle      string                      `json:"requester_handle"`
 	OriginThreadID       *int64                      `json:"origin_thread_id"`
 	Depth                int                         `json:"depth"`
@@ -68,7 +68,7 @@ type handoffJSON struct {
 	SessionID          int64                `json:"session_id"`
 	AgentID            int64                `json:"agent_id"`
 	State              string               `json:"state"`
-	RequesterKind      string               `json:"requester_kind"`
+	RequesterKind      domain.RequesterKind `json:"requester_kind"`
 	RequesterHandle    string               `json:"requester_handle"`
 	Reason             any                  `json:"reason"`
 	HandoffNote        any                  `json:"handoff_note"`

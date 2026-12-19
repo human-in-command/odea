@@ -65,8 +65,8 @@ func HandoffEventData(h Handoff, requester string, before, after HandoffSetup, c
 			out["threshold"] = *h.TriggerThreshold
 		}
 	default:
-		if h.RequesterKind == "agent" || h.RequesterKind == "human" {
-			out["requested_by"] = h.RequesterKind
+		if h.RequesterKind == RequesterKindAgent || h.RequesterKind == RequesterKindHuman {
+			out["requested_by"] = string(h.RequesterKind)
 			// The session that asked for its own handoff needs no name.
 			if requester != "" && (h.RequesterSessionID == nil || *h.RequesterSessionID != h.SessionID) {
 				out["requester"] = requester

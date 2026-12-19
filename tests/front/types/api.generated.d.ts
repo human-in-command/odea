@@ -15,7 +15,7 @@ export interface ActionJSON {
   target_session_id: number | null;
   target_installation_id: number | null;
   target_tool_account_id: number | null;
-  requester_kind: string;
+  requester_kind: DomainRequesterKind;
   requester_handle: string;
   origin_thread_id: number | null;
   depth: number;
@@ -1569,7 +1569,7 @@ export interface DeclareSessionResponseJSON {
   code: string;
   outcome: string;
   adapter: string;
-  wake_mode: string;
+  wake_mode: DomainWakeMode;
   role: string;
   relaunch_state: string;
   relaunch_of: number | null;
@@ -1934,6 +1934,9 @@ export interface DomainConnectorIncident {
   created_at: string;
 }
 
+/** Go: odea/server/internal/domain.GatewayState */
+export type DomainGatewayState = 'active' | 'expired' | 'revoked' | 'to_activate';
+
 /** Go: odea/server/internal/domain.GuideAgent */
 export interface DomainGuideAgent {
   machine_id: number;
@@ -2038,6 +2041,9 @@ export interface DomainRepoMachineSummary {
   online: boolean;
 }
 
+/** Go: odea/server/internal/domain.RequesterKind */
+export type DomainRequesterKind = 'agent' | 'human' | 'operator';
+
 /** Go: odea/server/internal/domain.RequestsMeasure */
 export type DomainRequestsMeasure = 'measured' | 'not_reported';
 
@@ -2122,6 +2128,9 @@ export interface DomainUsageReasoningSlice {
   requests: number;
   bars: [number, number, number, number, number][] | null;
 }
+
+/** Go: odea/server/internal/domain.WakeMode */
+export type DomainWakeMode = 'poll' | 'push';
 
 /** Go: odea/server/internal/domain.WelcomeAskHuman */
 export interface DomainWelcomeAskHuman {
@@ -2264,7 +2273,7 @@ export interface DomainWelcomeRequestItem {
   state: string;
   eta_minutes: number | null;
   received_at: string | null;
-  received_mode: string | null;
+  received_mode: DomainWakeMode | null;
 }
 
 /** Go: odea/server/internal/domain.WelcomeRequestThread */
@@ -2285,8 +2294,8 @@ export interface DomainWelcomeSessionInfo {
   id: number;
   code: string;
   role: string | null;
-  wake_mode: string;
-  effective_mode: string;
+  wake_mode: DomainWakeMode;
+  effective_mode: DomainWakeMode;
   adapter: string;
   os: string | null;
   shell: string | null;
@@ -2895,7 +2904,7 @@ export interface GatewayResponse {
   revoked_by: string | null;
   revoked_on: string | null;
   seen_on: string | null;
-  state: string;
+  state: DomainGatewayState;
   thread_id: number;
   to_send?: string | null;
 }
@@ -3000,7 +3009,7 @@ export interface HandoffJSON {
   session_id: number;
   agent_id: number;
   state: string;
-  requester_kind: string;
+  requester_kind: DomainRequesterKind;
   requester_handle: string;
   reason: Untyped;
   handoff_note: Untyped;
@@ -3022,7 +3031,7 @@ export interface HandoffRecentJSON {
   session_id: number;
   agent_id: number;
   state: string;
-  requester_kind: string;
+  requester_kind: DomainRequesterKind;
   requester_handle: string;
   end_mode: string;
   reason: string;
@@ -3747,7 +3756,7 @@ export interface MachineSessionItemJSON {
   code: string;
   handle: string;
   agent_type: string;
-  wake_mode: string;
+  wake_mode: DomainWakeMode;
   wakeup: MachineWakeupJSON;
   waiting: Untyped;
   vocabulary_version: number;
@@ -4690,7 +4699,7 @@ export interface PulseSessionJSON {
   role: Untyped;
   state: string;
   in_turn: boolean | null;
-  wake_mode: string;
+  wake_mode: DomainWakeMode;
   effective_mode: string;
   wakeup: PulseWakeupJSON;
   adapter: string;
@@ -5202,7 +5211,7 @@ export interface SessionCapabilitiesResponse {
   usage: SessionUsageSummaryJSON | null;
   vocabulary_version: number;
   waiting: string | null;
-  wake_mode: string;
+  wake_mode: DomainWakeMode;
   wakeup: SessionWakeupSummaryJSON;
 }
 
@@ -5232,7 +5241,7 @@ export interface SessionJSON {
   machine: string;
   repo: string;
   role: string;
-  wake_mode: string;
+  wake_mode: DomainWakeMode;
   relaunch_state: string;
   started_at: string;
   last_seen_at: string;
@@ -6592,7 +6601,7 @@ export interface UiOverviewSession {
   waiting: boolean | null;
   started_at: string;
   ended_at: string | null;
-  wake_mode: string;
+  wake_mode: DomainWakeMode;
   last_pulse_at: string | null;
   waiting_until: string | null;
   last_seen_at: string;

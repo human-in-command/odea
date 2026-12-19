@@ -121,7 +121,7 @@ type declareSessionIdentity struct {
 	cleanRoot   string
 	cleanCWD    string
 	sessionKey  string
-	wakeMode    string
+	wakeMode    domain.WakeMode
 }
 
 func validateDeclareSessionInput(actor domain.Actor, in DeclareSessionInput) (declareSessionIdentity, error) {
@@ -157,7 +157,7 @@ func validateDeclareSessionInput(actor domain.Actor, in DeclareSessionInput) (de
 	repo := domain.NormalizeRepositorySlug(in.Repo)
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
-		if strings.EqualFold(agentType, "application") {
+		if domain.AgentTypeNature(agentType) == domain.AgentNatureApplication {
 			return declareSessionIdentity{}, domain.InvalidInput(
 				apiv3.CodeIncompleteIdentity,
 				"An application session must declare an explicit name.",
@@ -200,17 +200,17 @@ func validateDeclareSessionInput(actor domain.Actor, in DeclareSessionInput) (de
 	}, nil
 }
 
-func declareWakeMode(rawWakeMode, agentType, adapter string) string {
+func declareWakeMode(rawWakeMode, agentType, adapter string) domain.WakeMode {
 	switch strings.ToLower(strings.TrimSpace(rawWakeMode)) {
 	case "poussee", "push":
-		return "push"
+		return domain.WakeModePush
 	case "sondage", "poll":
-		return "poll"
+		return domain.WakeModePoll
 	default:
-		if agentType == "application" || adapter == "poll" || adapter == "sondage" || adapter == "api" {
-			return "poll"
+		if domain.AgentTypeNature(agentType) == domain.AgentNatureApplication || adapter == "poll" || adapter == "sondage" || adapter == "api" {
+			return domain.WakeModePoll
 		}
-		return "push"
+		return domain.WakeModePush
 	}
 }
 

@@ -290,7 +290,7 @@ func (r *lot1aOrchRepo) ListOpenSessionsForArbitration(context.Context, int64) (
 	return nil, nil
 }
 
-func (r *lot1aOrchRepo) FindAliveChainLaunch(_ context.Context, _ string, _, _ *int64, _ int64, _ string, _ time.Time) (domain.Action, bool, error) {
+func (r *lot1aOrchRepo) FindAliveChainLaunch(_ context.Context, _ domain.RequesterKind, _, _ *int64, _ int64, _ string, _ time.Time) (domain.Action, bool, error) {
 	if r.aliveChainLaunch != nil {
 		return *r.aliveChainLaunch, true, nil
 	}
@@ -382,11 +382,11 @@ func (r *lot1aSessionRepo) ListWelcomeOpenThreads(context.Context, int64, int64,
 	return nil, nil
 }
 
-func (r *lot1aSessionRepo) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, string, time.Time) ([]domain.WelcomeRequestItem, int, error) {
+func (r *lot1aSessionRepo) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeRequestItem, int, error) {
 	return nil, 0, nil
 }
 
-func (r *lot1aSessionRepo) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, string, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
+func (r *lot1aSessionRepo) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
 	return nil, 0, nil
 }
 
@@ -765,11 +765,11 @@ func (r *stubSessionRepo) ListWelcomeOpenThreads(context.Context, int64, int64, 
 	return nil, nil
 }
 
-func (r *stubSessionRepo) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, string, time.Time) ([]domain.WelcomeRequestItem, int, error) {
+func (r *stubSessionRepo) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeRequestItem, int, error) {
 	return nil, 0, nil
 }
 
-func (r *stubSessionRepo) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, string, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
+func (r *stubSessionRepo) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
 	return nil, 0, nil
 }
 
@@ -819,11 +819,11 @@ func (r *turnFailureSessions) ListWelcomeOpenThreads(context.Context, int64, int
 	return nil, nil
 }
 
-func (r *turnFailureSessions) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, string, time.Time) ([]domain.WelcomeRequestItem, int, error) {
+func (r *turnFailureSessions) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeRequestItem, int, error) {
 	return nil, 0, nil
 }
 
-func (r *turnFailureSessions) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, string, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
+func (r *turnFailureSessions) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
 	return nil, 0, nil
 }
 
@@ -873,11 +873,11 @@ func (r *sessionRefStubRepo) ListWelcomeOpenThreads(context.Context, int64, int6
 	return nil, nil
 }
 
-func (r *sessionRefStubRepo) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, string, time.Time) ([]domain.WelcomeRequestItem, int, error) {
+func (r *sessionRefStubRepo) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeRequestItem, int, error) {
 	return nil, 0, nil
 }
 
-func (r *sessionRefStubRepo) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, string, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
+func (r *sessionRefStubRepo) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
 	return nil, 0, nil
 }
 

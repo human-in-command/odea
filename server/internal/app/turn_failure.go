@@ -172,7 +172,7 @@ func (s *OrchestrationService) ReportTurnFailure(ctx context.Context, actor doma
 					termAct, txErr := s.repo.CreateAction(txCtx, domain.Action{
 						Type:            domain.ActionTypeSessionTerminate,
 						TargetSessionID: &sess.ID,
-						RequesterKind:   "operator",
+						RequesterKind:   domain.RequesterKindOperator,
 						RequesterHandle: "Odea",
 						OriginThreadID:  act.OriginThreadID,
 						ParentActionID:  &act.ID,

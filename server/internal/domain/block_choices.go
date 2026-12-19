@@ -80,7 +80,7 @@ func BlockAsksDecision(b Block) bool {
 // BlockCommentedByHuman reports whether a human left a remark on the block.
 func BlockCommentedByHuman(b Block) bool {
 	for _, rm := range b.Remarks {
-		if strings.EqualFold(rm.Author.AgentType, "human") {
+		if IsHumanAgentType(rm.Author.AgentType) {
 			return true
 		}
 	}
@@ -145,7 +145,7 @@ func DeckDoneTally(d Deck) *string {
 	open := 0
 	count := func(remarks []BlockRemark) {
 		for _, rm := range remarks {
-			if rm.ResolvedAt == nil && strings.EqualFold(rm.Author.AgentType, "human") {
+			if rm.ResolvedAt == nil && IsHumanAgentType(rm.Author.AgentType) {
 				open++
 			}
 		}

@@ -1,6 +1,10 @@
 package httpapi
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"odea/server/internal/domain"
+)
 
 // sessionCapabilitiesSummaryJSON is the capability summary of a participant:
 // the declared keys, and the reason of each absent one. Both are always
@@ -101,6 +105,6 @@ type sessionCapabilitiesResponse struct {
 	Usage             *sessionUsageSummaryJSON       `json:"usage"`
 	VocabularyVersion int                            `json:"vocabulary_version"`
 	Waiting           *string                        `json:"waiting"`
-	WakeMode          string                         `json:"wake_mode"`
+	WakeMode          domain.WakeMode                `json:"wake_mode"`
 	Wakeup            sessionWakeupSummaryJSON       `json:"wakeup"`
 }

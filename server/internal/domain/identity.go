@@ -201,7 +201,7 @@ type Session struct {
 	Role          string
 	SessionKey    string
 	Adapter       string
-	WakeMode      string
+	WakeMode      WakeMode
 	StartedAt     time.Time
 	LastSeenAt    time.Time
 	EndedAt       *time.Time

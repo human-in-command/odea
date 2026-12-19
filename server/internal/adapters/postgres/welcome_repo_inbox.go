@@ -13,7 +13,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-func (r *SessionRepo) ListAndMarkWelcomeRequests(ctx context.Context, agentID, sessionID int64, limit int, effectiveMode string, now time.Time) ([]domain.WelcomeRequestItem, int, error) {
+func (r *SessionRepo) ListAndMarkWelcomeRequests(ctx context.Context, agentID, sessionID int64, limit int, effectiveMode domain.WakeMode, now time.Time) ([]domain.WelcomeRequestItem, int, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	if limit <= 0 {
 		limit = domain.WelcomeShownMarks
@@ -174,7 +174,7 @@ func loadWelcomeRequests(ctx context.Context, q Querier, agentID, sessionID int6
 	return raw, msgIDs, nil
 }
 
-func markWelcomeRequestsReceived(ctx context.Context, q Querier, msgIDs []int64, sessionID, agentID int64, now time.Time, effectiveMode string) error {
+func markWelcomeRequestsReceived(ctx context.Context, q Querier, msgIDs []int64, sessionID, agentID int64, now time.Time, effectiveMode domain.WakeMode) error {
 	// Mark listed requests as received (first receipt wins).
 	if len(msgIDs) > 0 {
 		_, err := q.Exec(ctx, `
@@ -195,7 +195,7 @@ func markWelcomeRequestsReceived(ctx context.Context, q Querier, msgIDs []int64,
 	return nil
 }
 
-func buildWelcomeRequestItems(raw []welcomeRequestRaw, now time.Time, effectiveMode string) []domain.WelcomeRequestItem {
+func buildWelcomeRequestItems(raw []welcomeRequestRaw, now time.Time, effectiveMode domain.WakeMode) []domain.WelcomeRequestItem {
 	out := make([]domain.WelcomeRequestItem, 0, len(raw))
 	for _, rr := range raw {
 		if rr.item.ReceivedAt == nil {
@@ -217,7 +217,7 @@ func buildWelcomeRequestItems(raw []welcomeRequestRaw, now time.Time, effectiveM
 	return out
 }
 
-func (r *SessionRepo) ListAndMarkWelcomeBreadcrumbs(ctx context.Context, agentID, sessionID int64, limit int, effectiveMode string, now time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
+func (r *SessionRepo) ListAndMarkWelcomeBreadcrumbs(ctx context.Context, agentID, sessionID int64, limit int, effectiveMode domain.WakeMode, now time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	if limit <= 0 {
 		limit = domain.WelcomeShownMarks
