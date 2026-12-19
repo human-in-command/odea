@@ -13,7 +13,7 @@ Subcommands:
 
 - ``collect``: read-only SQL through ``psql`` selecting one representative
   row per real form (sorted ``event_data`` keys plus the closed-list
-  values of ``by``/``par``/``etape``/``quoi``/``stage``/``what``) plus
+  values of ``by``, ``par``, ``etape``, ``cause``, ``trigger``...) plus
   every row without ``event_data``, then anonymise and write JSONL.
 - ``anonymise``: the same anonymisation applied to an existing raw JSONL
   corpus (pure transform, no database).
@@ -180,7 +180,7 @@ class Anonymiser:
     def tokenise(text: str, keep_words: bool = False) -> str:
         def repl(m: re.Match) -> str:
             word = m.group(0)
-            if keep_words and word.lower() in STRUCTURAL_WORDS:
+            if keep_words and (word.lower() in STRUCTURAL_WORDS or re.fullmatch(r"v\d{1,4}", word)):
                 return word
             mixed = any(c.isalpha() for c in word) or "_" in word or "-" in word
             if mixed:
@@ -312,10 +312,16 @@ def write_jsonl(path: Path, rows: list[dict]) -> None:
 # --- collect: read-only representatives, through psql -------------------------
 
 _CLOSED_LIST_KEYS = ("by", "par", "etape", "quoi", "stage", "what")
+# Keys that may also hold free text: only a closed-list value makes a new form.
+_MIXED_KEYS = ("action", "cause", "declencheur", "nature", "reason",
+               "requested_by", "state", "trigger")
+_CLOSED_SQL = ", ".join("'%s'" % value for value in sorted(CLOSED_LIST_VALUES))
 _FORM_EXPR = " || '|' || ".join(
     ["coalesce((select string_agg(k, ',' order by k) "
      "from jsonb_object_keys(coalesce(m.event_data, '{}'::jsonb)) k), '')"]
     + ["coalesce(m.event_data->>'%s', '')" % key for key in _CLOSED_LIST_KEYS]
+    + ["case when m.event_data->>'%s' in (%s) then m.event_data->>'%s' else '' end"
+       % (key, _CLOSED_SQL, key) for key in _MIXED_KEYS]
 )
 _HANDLE_EXPR = (
     "case when a.id is null then null else a.name || '@' || mac.name || "

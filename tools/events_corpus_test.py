@@ -292,6 +292,13 @@ class TestAnonymise(unittest.TestCase):
         self.assertEqual(out[0]["event_data"]["date"], "2026-12-04")
         self.assertIn("2026-12-04", out[0]["content"])
 
+    def test_document_update_keeps_its_version_marker(self) -> None:
+        out = ec.anonymise_rows([{
+            "id": 1, "event": "document", "event_data": None,
+            "content": 'agent-9@host-a updated "Quarterly plan v2" (v12)', "caused_by": "",
+        }])
+        self.assertRegex(out[0]["content"], r'^agent-1@machine-1 updated "x+ x+ xx" \(v12\)$')
+
 
 class TestCollectSql(unittest.TestCase):
     def test_sql_is_read_only_representatives_plus_no_data(self) -> None:
