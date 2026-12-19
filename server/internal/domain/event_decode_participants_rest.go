@@ -1,0 +1,279 @@
+package domain
+
+import (
+	"encoding/json"
+
+	"odea/server/internal/domain/eventlegacy"
+)
+
+func decodeJoinedEvent(raw json.RawMessage, content, causedBy string) (JoinedEvent, error) {
+	var r struct {
+		rawGatewayFields
+		Action      flexInt64      `json:"action"`
+		Agent       string         `json:"agent"`
+		AgentID     int64          `json:"agent_id"`
+		ApprovedBy  int64          `json:"approved_by"`
+		Because     string         `json:"because"`
+		Cause       string         `json:"cause"`
+		Invited     string         `json:"invited"`
+		Participant string         `json:"participant"`
+		Provider    string         `json:"provider"`
+		Reason      string         `json:"reason"`
+		Refusals    []ChainRefusal `json:"refusals"`
+		Session     string         `json:"session"`
+		SessionID   int64          `json:"session_id"`
+	}
+	if !isEmptyJSON(raw) {
+		if err := json.Unmarshal(raw, &r); err != nil {
+			return JoinedEvent{}, err
+		}
+	}
+	if r.AltBy == "passerelle" || r.By == "gateway" || r.Cause == string(JoinCauseGateway) {
+		actor, guest, gw := decodeGatewayDetail(r.rawGatewayFields, content, true)
+		if guest == "" {
+			guest = r.Participant
+		}
+		ev := JoinedEvent{Actor: actor, Cause: JoinCauseGateway, Gateway: gw, Participant: guest}
+		return ev, ev.Required()
+	}
+	cause := JoinCauseRequested
+	if r.By == "launch" || r.AltBy == "lancement" || r.Cause == string(JoinCauseLaunch) {
+		cause = JoinCauseLaunch
+	}
+	participant := firstNonEmpty(r.Participant, r.AltWho)
+	if participant == "" && cause == JoinCauseLaunch {
+		participant = r.Invited
+	}
+	if participant == "" {
+		participant = firstNonEmpty(r.Who, r.Session, r.Agent)
+	}
+	if participant == "" {
+		if who, ok := eventlegacy.ParseJoinedLine(content); ok {
+			participant = eventlegacy.CleanActor(who)
+		}
+	}
+	if participant == "" {
+		participant = causedBy
+	}
+	ev := JoinedEvent{
+		Action:      r.Action.Value,
+		Actor:       resolveActor(r.Actor, r.By, r.AltBy, r.Who),
+		AgentID:     r.AgentID,
+		ApprovedBy:  r.ApprovedBy,
+		Because:     r.Because,
+		Cause:       cause,
+		History:     r.History.Text,
+		Participant: participant,
+		Provider:    r.Provider,
+		Reason:      r.Reason,
+		Refusals:    r.Refusals,
+		SessionID:   r.SessionID,
+	}
+	return ev, ev.Required()
+}
+
+func decodeRemovedEvent(raw json.RawMessage, content, causedBy string) (RemovedEvent, error) {
+	var r struct {
+		rawGatewayFields
+		AltCreator  string `json:"createur"`
+		AltExited   bool   `json:"sortie"`
+		AltLeftSelf bool   `json:"quitte"`
+		AltOwner    string `json:"proprietaire"`
+		AltReason   string `json:"raison"`
+		AltRemoved  string `json:"retire"`
+		AltTeam     string `json:"equipe"`
+		AltThird    bool   `json:"tiers"`
+		Auto        bool   `json:"auto"`
+		Cause       string `json:"cause"`
+		Creator     string `json:"creator"`
+		Exited      bool   `json:"exited"`
+		LeftSelf    bool   `json:"left_self"`
+		MandateLift bool   `json:"mandate_lifted"`
+		MandatLift  bool   `json:"mandat_leve"`
+		Owner       string `json:"owner"`
+		Reason      string `json:"reason"`
+		Removed     string `json:"removed"`
+		Target      string `json:"target"`
+		Team        string `json:"team"`
+		ThirdParty  bool   `json:"third_party"`
+	}
+	if !isEmptyJSON(raw) {
+		if err := json.Unmarshal(raw, &r); err != nil {
+			return RemovedEvent{}, err
+		}
+	}
+	if r.AltBy == "passerelle" || r.By == "gateway" || r.Cause == string(RemoveCauseGateway) {
+		actor, guest, gw := decodeGatewayDetail(r.rawGatewayFields, content, false)
+		if guest == "" {
+			guest = firstNonEmpty(r.Removed, r.AltRemoved)
+		}
+		ev := RemovedEvent{Actor: actor, Cause: RemoveCauseGateway, Gateway: gw, Removed: guest}
+		return ev, ev.Required()
+	}
+	ev := RemovedEvent{
+		Actor:         resolveActor(r.Actor, r.By, r.AltBy, r.AltWho, r.Who),
+		Auto:          r.Auto,
+		Cause:         parseRemoveCause(firstNonEmpty(r.Cause, r.AltBy, r.By), r.LeftSelf || r.AltLeftSelf),
+		Creator:       firstNonEmpty(r.Creator, r.AltCreator),
+		Exited:        r.Exited || r.AltExited,
+		LeftSelf:      r.LeftSelf || r.AltLeftSelf,
+		MandateLifted: r.MandateLift || r.MandatLift,
+		Owner:         firstNonEmpty(r.AltOwner, r.Owner),
+		Reason:        firstNonEmpty(r.AltReason, r.Reason),
+		Removed:       firstNonEmpty(r.AltRemoved, r.Removed, r.Target),
+		Team:          firstNonEmpty(r.AltTeam, r.Team),
+		ThirdParty:    r.ThirdParty || r.AltThird,
+	}
+	if ev.Removed == "" {
+		if who, rem, ok := eventlegacy.ParseRemovedGoLine(content); ok {
+			if ev.Actor.Name == "" {
+				ev.Actor.Name = eventlegacy.CleanActor(who)
+			}
+			ev.Removed = eventlegacy.CleanActor(rem)
+		} else if rem, who, ok := eventlegacy.ParseRemovedForeignLine(content); ok {
+			ev.Removed = eventlegacy.CleanActor(rem)
+			if ev.Actor.Name == "" {
+				ev.Actor.Name = eventlegacy.CleanActor(who)
+			}
+		} else if rem, ok := eventlegacy.ParseRemovedSysLine(content); ok {
+			ev.Removed = eventlegacy.CleanActor(rem)
+			if ev.Cause == RemoveCauseRequested {
+				ev.Cause = RemoveCauseSystem
+			}
+		}
+	}
+	applyCausedBy(&ev.Actor, causedBy)
+	return ev, ev.Required()
+}
+
+func parseRemoveCause(raw string, leftSelf bool) RemoveCause {
+	switch raw {
+	case "availability", "disposition":
+		return RemoveCauseAvailability
+	case "team", "equipe":
+		return RemoveCauseTeam
+	case "departure", "organization", "depart":
+		return RemoveCauseDeparture
+	case "system", "systeme":
+		return RemoveCauseSystem
+	case "left_self":
+		return RemoveCauseLeftSelf
+	default:
+		if leftSelf {
+			return RemoveCauseLeftSelf
+		}
+		return RemoveCauseRequested
+	}
+}
+
+func decodeLeftEvent(raw json.RawMessage, content, causedBy string) (LeftEvent, error) {
+	var r struct {
+		AltCreator string      `json:"createur"`
+		AltReason  string      `json:"raison"`
+		AltWho     flexLeftWho `json:"qui"`
+		Auto       bool        `json:"auto"`
+		Creator    string      `json:"creator"`
+		MandateLft bool        `json:"mandate_lifted"`
+		MandatLft  bool        `json:"mandat_leve"`
+		Reason     string      `json:"reason"`
+		Who        string      `json:"who"`
+	}
+	if !isEmptyJSON(raw) {
+		if err := json.Unmarshal(raw, &r); err != nil {
+			return LeftEvent{}, err
+		}
+	}
+	ev := LeftEvent{
+		Auto:          r.Auto,
+		Creator:       firstNonEmpty(r.Creator, r.AltCreator),
+		MandateLifted: r.MandateLft || r.MandatLft,
+		Reason:        firstNonEmpty(r.AltReason, r.Reason),
+		Who:           firstNonEmpty(r.AltWho.Name, r.Who),
+	}
+	if !ev.Auto && ev.Who == "" {
+		if who, reason, ok := eventlegacy.ParseLeftLine(content); ok {
+			ev.Who = eventlegacy.CleanActor(who)
+			if ev.Reason == "" {
+				ev.Reason = reason
+			}
+		}
+	}
+	if !ev.Auto && ev.Who == "" {
+		ev.Who = causedBy
+	}
+	return ev, ev.Required()
+}
+
+func decodeInvitePendingEvent(raw json.RawMessage) (InvitePendingEvent, error) {
+	var ev InvitePendingEvent
+	if !isEmptyJSON(raw) {
+		if err := json.Unmarshal(raw, &ev); err != nil {
+			return InvitePendingEvent{}, err
+		}
+	}
+	return ev, ev.Required()
+}
+
+func decodeInviteApprovedEvent(raw json.RawMessage) (InviteApprovedEvent, error) {
+	var r struct {
+		Action      string `json:"action"`
+		AgentID     int64  `json:"agent_id"`
+		AgentName   string `json:"agent_name"`
+		Direction   string `json:"direction"`
+		InviteID    int64  `json:"invite_id"`
+		OwnerName   string `json:"owner_name"`
+		OwnerUserID int64  `json:"owner_user_id"`
+		Reason      string `json:"reason"`
+		TeamName    string `json:"team_name"`
+	}
+	if !isEmptyJSON(raw) {
+		if err := json.Unmarshal(raw, &r); err != nil {
+			return InviteApprovedEvent{}, err
+		}
+	}
+	ev := InviteApprovedEvent{
+		ActionRaw:   r.Action,
+		AgentID:     r.AgentID,
+		AgentName:   r.AgentName,
+		Direction:   r.Direction,
+		InviteID:    r.InviteID,
+		OwnerName:   r.OwnerName,
+		OwnerUserID: r.OwnerUserID,
+		Reason:      r.Reason,
+		TeamName:    r.TeamName,
+	}
+	if a := InviteApprovalAction(r.Action); a.Valid() {
+		ev.Action = a
+	}
+	return ev, ev.Required()
+}
+
+func decodeInviteRefusedEvent(raw json.RawMessage) (InviteRefusedEvent, error) {
+	var ev InviteRefusedEvent
+	if !isEmptyJSON(raw) {
+		if err := json.Unmarshal(raw, &ev); err != nil {
+			return InviteRefusedEvent{}, err
+		}
+	}
+	return ev, ev.Required()
+}
+
+func decodeGatewayProposalEvent(raw json.RawMessage) (GatewayProposalEvent, error) {
+	var ev GatewayProposalEvent
+	if !isEmptyJSON(raw) {
+		if err := json.Unmarshal(raw, &ev); err != nil {
+			return GatewayProposalEvent{}, err
+		}
+	}
+	return ev, ev.Required()
+}
+
+func decodeGatewayProposalDecidedEvent(raw json.RawMessage) (GatewayProposalDecidedEvent, error) {
+	var ev GatewayProposalDecidedEvent
+	if !isEmptyJSON(raw) {
+		if err := json.Unmarshal(raw, &ev); err != nil {
+			return GatewayProposalDecidedEvent{}, err
+		}
+	}
+	return ev, ev.Required()
+}
