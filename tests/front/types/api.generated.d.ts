@@ -1629,7 +1629,7 @@ export interface DeliverTaskResponseJSON {
 export interface DeliveryAuthorJSON {
   name: string;
   agent_type: string;
-  handle: Untyped;
+  handle: string | null;
   display_name?: string;
   external?: boolean;
   public_name_source?: string;
@@ -1642,7 +1642,7 @@ export interface DeliveryAuthorJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.deliveryBreadcrumbFromJSON */
 export interface DeliveryBreadcrumbFromJSON {
-  handle?: Untyped;
+  handle?: string;
   external?: boolean;
   public_name_source?: string;
   owner_display_name?: string;
