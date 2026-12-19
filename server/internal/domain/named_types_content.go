@@ -185,3 +185,118 @@ func AllForYouItemStates() []ForYouItemState {
 
 // Valid reports whether s is one of the closed list.
 func (s ForYouItemState) Valid() bool { return inList(s, AllForYouItemStates()) }
+
+// BlockType is the kind of a deck block.
+type BlockType string
+
+// Block types.
+const (
+	BlockTypeAttachment BlockType = "attachment"
+	BlockTypeSection    BlockType = "section"
+	BlockTypeText       BlockType = "text"
+)
+
+// AllBlockTypes returns every block type.
+func AllBlockTypes() []BlockType {
+	return []BlockType{BlockTypeAttachment, BlockTypeSection, BlockTypeText}
+}
+
+// Valid reports whether t is one of the closed list.
+func (t BlockType) Valid() bool { return inList(t, AllBlockTypes()) }
+
+// DeckNature is whether a deck asks for a decision or only reading.
+type DeckNature string
+
+// Deck natures.
+const (
+	DeckNatureDecide DeckNature = "decide"
+	DeckNatureRead   DeckNature = "read"
+)
+
+// AllDeckNatures returns every deck nature.
+func AllDeckNatures() []DeckNature {
+	return []DeckNature{DeckNatureDecide, DeckNatureRead}
+}
+
+// Valid reports whether n is one of the closed list.
+func (n DeckNature) Valid() bool { return inList(n, AllDeckNatures()) }
+
+// DocumentAudience is who a document or deck is aimed at.
+type DocumentAudience string
+
+// Document audiences.
+const (
+	DocumentAudienceAgents DocumentAudience = "agents"
+	DocumentAudienceHuman  DocumentAudience = "human"
+)
+
+// AllDocumentAudiences returns every document audience.
+func AllDocumentAudiences() []DocumentAudience {
+	return []DocumentAudience{DocumentAudienceAgents, DocumentAudienceHuman}
+}
+
+// Valid reports whether a is one of the closed list.
+func (a DocumentAudience) Valid() bool { return inList(a, AllDocumentAudiences()) }
+
+// DeckFeedbackAction is the action taken in a deck feedback request.
+type DeckFeedbackAction string
+
+// Deck feedback actions.
+const (
+	DeckFeedbackActionSend     DeckFeedbackAction = "send"
+	DeckFeedbackActionValidate DeckFeedbackAction = "validate"
+)
+
+// AllDeckFeedbackActions returns every deck feedback action.
+func AllDeckFeedbackActions() []DeckFeedbackAction {
+	return []DeckFeedbackAction{DeckFeedbackActionSend, DeckFeedbackActionValidate}
+}
+
+// Valid reports whether a is one of the closed list.
+func (a DeckFeedbackAction) Valid() bool { return inList(a, AllDeckFeedbackActions()) }
+
+// DeckFeedbackComment is the review comment code of a deck feedback response.
+type DeckFeedbackComment string
+
+// Deck feedback comments.
+const (
+	DeckFeedbackCommentAutomatic DeckFeedbackComment = "automatic"
+	DeckFeedbackCommentDecided   DeckFeedbackComment = "decided"
+	DeckFeedbackCommentRead      DeckFeedbackComment = "read"
+	DeckFeedbackCommentUnopened  DeckFeedbackComment = "unopened"
+)
+
+// AllDeckFeedbackComments returns every deck feedback comment code.
+func AllDeckFeedbackComments() []DeckFeedbackComment {
+	return []DeckFeedbackComment{
+		DeckFeedbackCommentAutomatic,
+		DeckFeedbackCommentDecided,
+		DeckFeedbackCommentRead,
+		DeckFeedbackCommentUnopened,
+	}
+}
+
+// Valid reports whether c is one of the closed list.
+func (c DeckFeedbackComment) Valid() bool { return inList(c, AllDeckFeedbackComments()) }
+
+// DeckFeedbackState is the state of a deck after feedback.
+type DeckFeedbackState string
+
+// Deck feedback states.
+const (
+	DeckFeedbackStateFiled    DeckFeedbackState = "filed"
+	DeckFeedbackStateModified DeckFeedbackState = "modified"
+	DeckFeedbackStateOpen     DeckFeedbackState = "open"
+)
+
+// AllDeckFeedbackStates returns every deck feedback state.
+func AllDeckFeedbackStates() []DeckFeedbackState {
+	return []DeckFeedbackState{
+		DeckFeedbackStateFiled,
+		DeckFeedbackStateModified,
+		DeckFeedbackStateOpen,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s DeckFeedbackState) Valid() bool { return inList(s, AllDeckFeedbackStates()) }

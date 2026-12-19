@@ -204,7 +204,7 @@ func TestBlockResponsesWireUnchanged(t *testing.T) {
 	assertSameWire(t, "block created",
 		map[string]any{"id": blk.ID, "document_id": blk.DeckID, "type": blk.Type, "position": blk.Position,
 			"round": blk.Round, "version": blk.Version, "block": blkJSON},
-		blockCreatedResponse{ID: blk.ID, DocumentID: blk.DeckID, Type: blk.Type, Position: blk.Position,
+		blockCreatedResponse{ID: blk.ID, DocumentID: blk.DeckID, Type: domain.BlockType(blk.Type), Position: blk.Position,
 			Round: blk.Round, Version: blk.Version, Block: blkJSON})
 	for _, woken := range [][]string{{}, {"agent-a"}} {
 		assertSameWire(t, "block status",

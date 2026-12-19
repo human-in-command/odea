@@ -44,11 +44,11 @@ type machineMergedJSON struct {
 }
 
 type machineChoiceJSON struct {
-	Machine   string `json:"machine"`
-	Kind      string `json:"kind"`
-	Key       string `json:"key"`
-	State     string `json:"state"`
-	DecidedAt string `json:"decided_at"`
+	Machine   string             `json:"machine"`
+	Kind      domain.ChoiceKind  `json:"kind"`
+	Key       string             `json:"key"`
+	State     domain.ChoiceState `json:"state"`
+	DecidedAt string             `json:"decided_at"`
 }
 
 type machineProjectDismissedJSON struct {
@@ -176,9 +176,9 @@ func (rt *Router) handleUISetMachineChoice(w http.ResponseWriter, r *http.Reques
 	}
 	WriteJSON(w, http.StatusOK, machineChoiceJSON{
 		Machine:   res.Machine,
-		Kind:      res.Kind,
+		Kind:      domain.ChoiceKind(res.Kind),
 		Key:       res.Key,
-		State:     res.State,
+		State:     domain.ChoiceState(res.State),
 		DecidedAt: res.DecidedAt.Format(time.RFC3339Nano),
 	})
 }

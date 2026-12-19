@@ -65,11 +65,11 @@ type joinRequestCreatedJSON struct {
 }
 
 type threadJoinRejectedJSON struct {
-	OK         bool   `json:"ok"`
-	ThreadID   int64  `json:"thread_id"`
-	RejectedID int64  `json:"rejected_id"`
-	Warned     string `json:"warned"`
-	Reason     any    `json:"reason"`
+	OK         bool    `json:"ok"`
+	ThreadID   int64   `json:"thread_id"`
+	RejectedID int64   `json:"rejected_id"`
+	Warned     string  `json:"warned"`
+	Reason     *string `json:"reason"`
 }
 
 type servedWelcomeJSON struct {
@@ -158,7 +158,7 @@ func (rt *Router) handleRejectJoinRequest(w http.ResponseWriter, r *http.Request
 		ThreadID:   res.ThreadID,
 		RejectedID: res.RejectedID,
 		Warned:     res.Warned,
-		Reason:     nullableString(res.Reason),
+		Reason:     nullableStrPtr(res.Reason),
 	})
 }
 

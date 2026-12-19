@@ -26,16 +26,16 @@ type activityMachineJSON struct {
 type activitySessionJSON struct {
 	ID            int64                 `json:"id"`
 	Code          string                `json:"code"`
-	Role          any                   `json:"role"`
+	Role          *string               `json:"role"`
 	Agent         string                `json:"agent"`
 	Tool          string                `json:"tool"`
 	Repo          string                `json:"repo"`
 	Spaces        []string              `json:"spaces"`
 	AllSpaces     bool                  `json:"all_spaces"`
-	Activity      any                   `json:"activity"`
+	Activity      *sessionActivityView  `json:"activity"`
 	Tokens        *activityTokensJSON   `json:"tokens"`
 	InTurn        bool                  `json:"in_turn"`
-	LastMessageAt any                   `json:"last_message_at"`
+	LastMessageAt *string               `json:"last_message_at"`
 	LastHour      *activityLastHourJSON `json:"last_hour"`
 	WhyNot        *activityWhyNotJSON   `json:"why_not,omitempty"`
 }
@@ -74,7 +74,7 @@ type activityHistoryResponseJSON struct {
 type activityHistorySessionJSON struct {
 	ID      int64                      `json:"id"`
 	Code    string                     `json:"code"`
-	Role    any                        `json:"role"`
+	Role    *string                    `json:"role"`
 	Agent   string                     `json:"agent"`
 	Tool    string                     `json:"tool"`
 	Machine string                     `json:"machine"`
@@ -173,7 +173,7 @@ func buildActivitySessionEntry(
 	entry := activitySessionJSON{
 		ID:            ar.SessionID,
 		Code:          ar.Code,
-		Role:          nullableString(ar.Role),
+		Role:          nullableStrPtr(ar.Role),
 		Agent:         ar.AgentName,
 		Tool:          ar.AgentType,
 		Repo:          repoVal,
@@ -182,7 +182,7 @@ func buildActivitySessionEntry(
 		Activity:      actObj,
 		Tokens:        buildActivityTokensJSON(ar, isOwned),
 		InTurn:        inTurn,
-		LastMessageAt: nullableTime(lastMsgPtr),
+		LastMessageAt: nullableTimeStr(lastMsgPtr),
 		LastHour:      buildActivityLastHourJSON(ar.SessionID, isOwned, hourMap),
 	}
 	if isOwned {
@@ -344,7 +344,7 @@ func buildActivityHistorySessionJSON(hs app.ActivityHistorySession, baseStart ti
 	return activityHistorySessionJSON{
 		ID:      hs.ID,
 		Code:    hs.Code,
-		Role:    nullableString(hs.Role),
+		Role:    nullableStrPtr(hs.Role),
 		Agent:   hs.Agent,
 		Tool:    hs.Tool,
 		Machine: hs.Machine,

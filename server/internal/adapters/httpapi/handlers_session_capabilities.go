@@ -86,7 +86,7 @@ func (rt *Router) handleGetSessionCapabilities(w http.ResponseWriter, r *http.Re
 		Metrics:           metricsView,
 		Quota:             buildSessionQuotaSummary(snap.HasAccount, snap.Account, snap.Quotas),
 		SessionID:         row.SessionID,
-		Source:            sourceVal,
+		Source:            capabilitiesSourcePtr(sourceVal),
 		Usage:             buildSessionUsageSummary(row),
 		VocabularyVersion: 2,
 		Waiting:           nil,
@@ -147,11 +147,19 @@ func buildSessionWakeupSummary(wakeMode domain.WakeMode, endedAt *time.Time, del
 		}
 	}
 	return sessionWakeupSummaryJSON{
-		Mode:   string(wakeMode),
+		Mode:   wakeMode,
 		Reason: wakeReason,
-		Source: wakeSource,
+		Source: domain.WakeupSource(wakeSource),
 		Yes:    wakeYes,
 	}
+}
+
+func capabilitiesSourcePtr(s *string) *domain.CapabilitiesSource {
+	if s == nil {
+		return nil
+	}
+	v := domain.CapabilitiesSource(*s)
+	return &v
 }
 
 func buildSessionUsageSummary(row ports.SessionCapabilitiesRow) *sessionUsageSummaryJSON {
@@ -200,7 +208,7 @@ func buildSessionQuotaSummary(hasAccount bool, acc ports.SessionToolAccountSumma
 				MeasuredAt:  q.MeasuredAt.UTC().Format(time.RFC3339Nano),
 				ResetsAt:    nullableTimeStr(q.ResetsAt),
 				Scope:       normSc,
-				Unit:        quotaUnit(normW),
+				Unit:        domain.QuotaUnit(quotaUnit(normW)),
 				Utilization: q.Utilization,
 				Window:      normW,
 			},

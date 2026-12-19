@@ -98,7 +98,7 @@ func (rt *Router) handleAttachDeck(w http.ResponseWriter, r *http.Request) {
 		TargetThreadID:      res.TargetThreadID,
 		AccessMode:          res.AccessMode,
 		EffectiveAccessMode: res.EffectiveAccessMode,
-		Audience:            res.Audience,
+		Audience:            domain.DocumentAudience(res.Audience),
 		Already:             res.AlreadyAttached,
 		MessageID:           res.MessageID,
 		AttachedThreads:     attachedJSON,

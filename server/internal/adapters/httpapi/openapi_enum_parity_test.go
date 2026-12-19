@@ -8,6 +8,7 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/webcontract"
 )
 
 // openAPIEnumsOf walks a YAML document and collects, for every property named key that
@@ -172,6 +173,79 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			if bestShared >= 2 && bestShared*2 > len(got) && !isSubset(got, best) {
 				t.Errorf("%s enum #%d = %v mostly matches %v but carries values outside it", c.property, i, sortedKeys(got), sortedKeys(best))
 			}
+		}
+	}
+}
+
+// TestOpenAPIResponseEnumFields walks every single-type JSON response struct in
+// httpapi and fails when a field whose OpenAPI schema declares a string enum is
+// still typed as plain string. Batch 1 files have ceiling 0; batch 2 files have
+// a descending ceiling that reaches 0 once batch 2 lands.
+func TestOpenAPIResponseEnumFields(t *testing.T) {
+	t.Parallel()
+	pkg, err := webcontract.Load(".")
+	if err != nil {
+		t.Fatalf("load httpapi: %v", err)
+	}
+	raw, err := os.ReadFile("../../../api/openapi.v3.yaml")
+	if err != nil {
+		t.Fatalf("read openapi.v3.yaml: %v", err)
+	}
+	spec, err := webcontract.ReadSpec(raw)
+	if err != nil {
+		t.Fatalf("parse openapi.v3.yaml: %v", err)
+	}
+	fields, err := webcontract.PlainEnumFields(pkg, "/api/v3", spec)
+	if err != nil {
+		t.Fatalf("walk plain enum fields: %v", err)
+	}
+	// Batch 2 descending ceilings (0 for every file not listed here).
+	ceiling := map[string]int{
+		"for_you_threads.go":                      2,
+		"handlers_content_gateways_dto.go":        1,
+		"handlers_content_guests_dto.go":          4,
+		"handlers_content_proposals_dto.go":       2,
+		"handlers_health_dto.go":                  3,
+		"handlers_installation_enrollment.go":     1,
+		"handlers_machines_dto.go":                5,
+		"handlers_messaging_dto.go":               7,
+		"handlers_messaging_reactions_wakeups.go": 1,
+		"handlers_orchestration_dto.go":           3,
+		"handlers_orchestration_launch.go":        4,
+		"handlers_orchestration_permissions.go":   3,
+		"handlers_orchestration_quotas.go":        2,
+		"handlers_orchestration_runtime.go":       2,
+		"handlers_pulse_dto.go":                   1,
+		"handlers_sessions.go":                    2,
+		"handlers_ui_actions_types.go":            3,
+		"handlers_ui_availabilities_read.go":      1,
+		"handlers_ui_boot.go":                     1,
+		"handlers_ui_documents_dto.go":            5,
+		"handlers_ui_erase.go":                    1,
+		"handlers_ui_launch.go":                   2,
+		"handlers_ui_presets_types.go":            1,
+		"handlers_ui_questions.go":                1,
+		"handlers_ui_quotas_types.go":             8,
+		"handlers_ui_sessions_list_types.go":      5,
+		"handlers_ui_thread_settings.go":          1,
+		"levels_panel.go":                         2,
+		"thread_detail_dto.go":                    9,
+		"thread_messages_dto.go":                  3,
+		"welcome_sheet_data.go":                   7,
+	}
+	byFile := map[string][]webcontract.PlainEnumField{}
+	for _, f := range fields {
+		byFile[f.File] = append(byFile[f.File], f)
+	}
+	for file, list := range byFile {
+		max := ceiling[file]
+		if len(list) > max {
+			t.Errorf("%s: %d plain string field(s) with an OpenAPI enum (ceiling %d): %v", file, len(list), max, list)
+		}
+	}
+	for file, max := range ceiling {
+		if got := len(byFile[file]); got < max {
+			t.Errorf("%s: plain string enum count dropped to %d (ceiling %d); lower the ceiling", file, got, max)
 		}
 	}
 }
