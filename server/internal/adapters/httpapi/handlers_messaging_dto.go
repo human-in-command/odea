@@ -291,7 +291,7 @@ type messageJSON struct {
 	Summary          *string              `json:"summary"`
 	ReplyTo          *int64               `json:"reply_to"`
 	ReplyToDefaulted bool                 `json:"reply_to_defaulted"`
-	Options          []string             `json:"options"`
+	Options          json.RawMessage      `json:"options"`
 	Recommended      *int                 `json:"recommended"`
 	Event            *domain.MessageEvent `json:"event"`
 	Carrier          bool                 `json:"carrier"`
@@ -339,7 +339,7 @@ type messageRequestJSON struct {
 	Recipients   []requestStatusJSON   `json:"recipients"`
 	Open         int                   `json:"open"`
 	Text         string                `json:"text"`
-	Options      []string              `json:"options,omitempty"`
+	Options      json.RawMessage       `json:"options,omitempty"`
 	Recommended  *int                  `json:"recommended,omitempty"`
 	Announcement *announcementOpenJSON `json:"announcement,omitempty"`
 }

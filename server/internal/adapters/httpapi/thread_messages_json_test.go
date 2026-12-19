@@ -30,9 +30,9 @@ func messagesPageFixture() (*messagesPageData, []domain.Message, domain.Actor) {
 	d := &messagesPageData{
 		agentsMap: agents, sessMap: sessions,
 		extras: map[int64]messageExtra{
-			1: {evidence: []messageEvidenceJSON{{Command: "ls", Host: "m1"}}, options: []string{"yes", "no"}, recommended: ip(0), display: s("shown")},
+			1: {evidence: []messageEvidenceJSON{{Command: "ls", Host: "m1"}}, options: json.RawMessage(`["yes","no"]`), recommended: ip(0), display: s("shown")},
 			2: {deletedAt: &at2, deletedBy: s("x@m9"), deletedReason: s("oops"), hiddenAt: &at2, hiddenBy: s("louis"), withdrawnAt: &at2, replyToDefaulted: true},
-			3: {options: []string{"a", "b"}, recommended: ip(1), forAgent: i64(own), forSession: &sess},
+			3: {options: json.RawMessage(`["a","b"]`), recommended: ip(1), forAgent: i64(own), forSession: &sess},
 			5: {eventData: json.RawMessage(`{"k":"v"}`)},
 			6: {eventData: json.RawMessage(`{"z":1}`)},
 		},

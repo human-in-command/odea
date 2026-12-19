@@ -32,7 +32,7 @@ type messageItemResponse struct {
 	HiddenBy         *string                    `json:"hidden_by"`
 	ID               int64                      `json:"id"`
 	Kind             domain.MessageKind         `json:"kind"`
-	Options          []string                   `json:"options"`
+	Options          json.RawMessage            `json:"options"`
 	Reactions        []reactionGroupJSON        `json:"reactions"`
 	Recommended      *int                       `json:"recommended"`
 	RemovedAt        *string                    `json:"removed_at"`
@@ -106,7 +106,7 @@ type messageExternalResponse struct {
 // and recipients carry the same list.
 type messageRequestResponse struct {
 	Announcement *announcementResponse `json:"announcement,omitempty"`
-	Options      []string              `json:"options,omitempty"`
+	Options      json.RawMessage       `json:"options,omitempty"`
 	Recipients   []requestStatusJSON   `json:"recipients"`
 	Recommended  *int                  `json:"recommended,omitempty"`
 	Statuses     []requestStatusJSON   `json:"statuses"`

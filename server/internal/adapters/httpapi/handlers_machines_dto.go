@@ -144,16 +144,40 @@ func resolveMissingCapabilityKindFromRaw(key, reason string, missingKinds, missi
 	return inferMissingCapabilityKind(reason)
 }
 
-func rewriteCapabilityReasonNotDeclared(caps map[string]capabilityEntryJSON) map[string]capabilityEntryJSON {
+func capsToRawMap(caps map[string]capabilityEntryJSON) map[string]json.RawMessage {
 	if caps == nil {
 		return nil
 	}
-	out := make(map[string]capabilityEntryJSON, len(caps))
+	out := make(map[string]json.RawMessage, len(caps))
 	for cid, entry := range caps {
-		if entry.ReasonCode != nil && *entry.ReasonCode == string(domain.NoticeNoActiveConnector) {
-			entry.ReasonCode = ptrOf(string(domain.NoticeNotDeclared))
+		if b, err := json.Marshal(entry); err == nil {
+			out[cid] = b
 		}
-		out[cid] = entry
+	}
+	return out
+}
+
+func rewriteCapabilityReasonNotDeclared(caps map[string]capabilityEntryJSON) map[string]json.RawMessage {
+	if caps == nil {
+		return nil
+	}
+	out := make(map[string]json.RawMessage, len(caps))
+	for cid, entry := range caps {
+		b, err := json.Marshal(entry)
+		if err != nil {
+			continue
+		}
+		if entry.ReasonCode != nil && *entry.ReasonCode == string(domain.NoticeNoActiveConnector) {
+			var e map[string]json.RawMessage
+			if json.Unmarshal(b, &e) == nil && e != nil {
+				e["reason_code"] = json.RawMessage(`"` + string(domain.NoticeNotDeclared) + `"`)
+				if nb, err := json.Marshal(e); err == nil {
+					out[cid] = nb
+					continue
+				}
+			}
+		}
+		out[cid] = b
 	}
 	return out
 }
@@ -242,38 +266,38 @@ type machineWakeupJSON struct {
 }
 
 type machineSessionItemJSON struct {
-	SessionID         int64                          `json:"session_id"`
-	Code              string                         `json:"code"`
-	Handle            string                         `json:"handle"`
-	AgentType         string                         `json:"agent_type"`
-	WakeMode          domain.WakeMode                `json:"wake_mode"`
-	Wakeup            machineWakeupJSON              `json:"wakeup"`
-	Waiting           *string                        `json:"waiting"`
-	VocabularyVersion int                            `json:"vocabulary_version"`
-	Declaration       *capabilityDeclarationJSON     `json:"declaration"`
-	Source            *string                        `json:"source"`
-	Capabilities      map[string]capabilityEntryJSON `json:"capabilities"`
-	Metrics           sessionMetricsView             `json:"metrics"`
-	Role              *string                        `json:"role"`
-	Repo              string                         `json:"repo"`
-	Adapter           string                         `json:"adapter"`
-	ColorSlot         int                            `json:"color_slot"`
-	ColorHex          *string                        `json:"color_hex"`
-	Name              string                         `json:"name"`
-	Machine           string                         `json:"machine"`
-	State             string                         `json:"state"`
-	Presence          *string                        `json:"presence"`
-	PresenceNote      *string                        `json:"presence_note"`
-	PresenceAt        *string                        `json:"presence_at"`
-	StartedAt         string                         `json:"started_at"`
-	LastSeenAt        string                         `json:"last_seen_at"`
-	ToolAccountID     *int64                         `json:"tool_account_id"`
-	Provider          *string                        `json:"provider"`
-	AccountLabel      *string                        `json:"account_label"`
-	Model             *string                        `json:"model"`
-	Shell             *string                        `json:"shell"`
-	Spaces            *[]string                      `json:"spaces,omitempty"`
-	AllSpaces         *bool                          `json:"all_spaces,omitempty"`
+	SessionID         int64                      `json:"session_id"`
+	Code              string                     `json:"code"`
+	Handle            string                     `json:"handle"`
+	AgentType         string                     `json:"agent_type"`
+	WakeMode          domain.WakeMode            `json:"wake_mode"`
+	Wakeup            machineWakeupJSON          `json:"wakeup"`
+	Waiting           *string                    `json:"waiting"`
+	VocabularyVersion int                        `json:"vocabulary_version"`
+	Declaration       *capabilityDeclarationJSON `json:"declaration"`
+	Source            *string                    `json:"source"`
+	Capabilities      map[string]json.RawMessage `json:"capabilities"`
+	Metrics           sessionMetricsView         `json:"metrics"`
+	Role              *string                    `json:"role"`
+	Repo              string                     `json:"repo"`
+	Adapter           string                     `json:"adapter"`
+	ColorSlot         int                        `json:"color_slot"`
+	ColorHex          *string                    `json:"color_hex"`
+	Name              string                     `json:"name"`
+	Machine           string                     `json:"machine"`
+	State             string                     `json:"state"`
+	Presence          *string                    `json:"presence"`
+	PresenceNote      *string                    `json:"presence_note"`
+	PresenceAt        *string                    `json:"presence_at"`
+	StartedAt         string                     `json:"started_at"`
+	LastSeenAt        string                     `json:"last_seen_at"`
+	ToolAccountID     *int64                     `json:"tool_account_id"`
+	Provider          *string                    `json:"provider"`
+	AccountLabel      *string                    `json:"account_label"`
+	Model             *string                    `json:"model"`
+	Shell             *string                    `json:"shell"`
+	Spaces            *[]string                  `json:"spaces,omitempty"`
+	AllSpaces         *bool                      `json:"all_spaces,omitempty"`
 }
 
 func setSessionItemSpaces(item *machineSessionItemJSON, set domain.SpaceSet) {

@@ -2930,7 +2930,7 @@ export interface ForYouQuestionJSON {
   created_at: string;
   late: string | null;
   message_id: number;
-  options: string[] | null;
+  options: Untyped;
   recommended: number | null;
   remind_back?: boolean;
   request_id: number;
@@ -3986,7 +3986,7 @@ export interface MachineSessionItemJSON {
   vocabulary_version: number;
   declaration: CapabilityDeclarationJSON | null;
   source: string | null;
-  capabilities: Record<string, CapabilityEntryJSON> | null;
+  capabilities: Record<string, Untyped> | null;
   metrics: SessionMetricsView;
   role: string | null;
   repo: string;
@@ -4177,7 +4177,7 @@ export interface MessageItemResponse {
   hidden_by: string | null;
   id: number;
   kind: string;
-  options: string[] | null;
+  options: Untyped;
   reactions: ReactionGroupJSON[] | null;
   recommended: number | null;
   removed_at: string | null;
@@ -4203,7 +4203,7 @@ export interface MessageJSON {
   summary: string | null;
   reply_to: number | null;
   reply_to_defaulted: boolean;
-  options: string[] | null;
+  options: Untyped;
   recommended: number | null;
   event: DomainMessageEvent | null;
   carrier: boolean;
@@ -4228,7 +4228,7 @@ export interface MessageRequestJSON {
   recipients: RequestStatusJSON[] | null;
   open: number;
   text: string;
-  options?: string[];
+  options?: Untyped;
   recommended?: number;
   announcement?: AnnouncementOpenJSON;
 }
@@ -4236,7 +4236,7 @@ export interface MessageRequestJSON {
 /** Go: odea/server/internal/adapters/httpapi.messageRequestResponse */
 export interface MessageRequestResponse {
   announcement?: AnnouncementResponse;
-  options?: string[];
+  options?: Untyped;
   recipients: RequestStatusJSON[] | null;
   recommended?: number;
   statuses: RequestStatusJSON[] | null;
@@ -4355,7 +4355,7 @@ export interface MyRequestItemJSON {
   summary: string | null;
   reply_to: number | null;
   reply_to_defaulted: boolean;
-  options: string[] | null;
+  options: Untyped;
   recommended: number | null;
   event: DomainMessageEvent | null;
   carrier: boolean;

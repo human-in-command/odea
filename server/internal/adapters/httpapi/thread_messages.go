@@ -16,7 +16,7 @@ type messageExtra struct {
 	replyToDefaulted bool
 	evidence         []messageEvidenceJSON
 	secretLike       []string
-	options          []string
+	options          json.RawMessage
 	recommended      *int
 	deletedAt        *time.Time
 	deletedBy        *string
@@ -219,7 +219,7 @@ func messageRefTexts(items []messageItemResponse) []string {
 		if it.Summary != nil && *it.Summary != "" {
 			refTexts = append(refTexts, *it.Summary)
 		}
-		refTexts = append(refTexts, it.Options...)
+		refTexts = appendOptionRefTexts(refTexts, it.Options)
 	}
 	return refTexts
 }

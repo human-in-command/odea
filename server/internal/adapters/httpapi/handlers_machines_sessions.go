@@ -86,12 +86,12 @@ func buildMachineOpenSessionItem(
 		HasAccount:       hasAccount,
 		Deliverer:        sr.Deliverer,
 	})
-	var capsMap map[string]capabilityEntryJSON
+	var capsMap map[string]json.RawMessage
 	if declObj != nil {
 		// Its connector did speak: what is left unsaid is not its absence.
 		capsMap = rewriteCapabilityReasonNotDeclared(caps)
 	} else {
-		capsMap = caps
+		capsMap = capsToRawMap(caps)
 	}
 	return machineSessionItemJSON{
 		SessionID:         sr.SessionID,

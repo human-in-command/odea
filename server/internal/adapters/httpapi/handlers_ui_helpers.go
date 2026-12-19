@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"encoding/json"
-	"strings"
 	"time"
 )
 
@@ -51,33 +50,6 @@ func decodeJSONStringPtr(raw json.RawMessage) *string {
 		return nil
 	}
 	return s
-}
-
-// decodeOptionsSlice decodes stored request options (strings or {label} objects)
-// into []string, returning nil for empty, null, or invalid JSON.
-func decodeOptionsSlice(raw []byte) []string {
-	if len(raw) == 0 {
-		return nil
-	}
-	var items []json.RawMessage
-	if json.Unmarshal(raw, &items) != nil || items == nil {
-		return nil
-	}
-	out := make([]string, 0, len(items))
-	for _, it := range items {
-		var s string
-		if json.Unmarshal(it, &s) == nil {
-			out = append(out, s)
-			continue
-		}
-		var obj struct {
-			Label *string `json:"label"`
-		}
-		if json.Unmarshal(it, &obj) == nil && obj.Label != nil {
-			out = append(out, strings.TrimSpace(*obj.Label))
-		}
-	}
-	return out
 }
 
 // decodeStringSlice decodes a JSON array of strings per element, returning a

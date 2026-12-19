@@ -157,7 +157,7 @@ func decodeEvidenceSlice(raw []byte) []messageEvidenceJSON {
 func decodeMessageExtraJSON(ex *messageExtra, evRaw, secRaw, optRaw, evtRaw []byte) {
 	ex.evidence = decodeEvidenceSlice(evRaw)
 	ex.secretLike = decodeStringSlice(secRaw)
-	ex.options = decodeOptionsSlice(optRaw)
+	ex.options = canonicalRawJSON(optRaw)
 	if len(evtRaw) > 0 {
 		ex.eventDataRaw = append([]byte(nil), evtRaw...)
 		ex.eventData = canonicalRawJSON(evtRaw)

@@ -87,26 +87,6 @@ func TestBatch8WireParity(t *testing.T) {
 		}
 	})
 
-	t.Run("options byte-for-byte with old canonicalRawJSON", func(t *testing.T) {
-		for _, in := range [][]byte{
-			nil,
-			[]byte("null"),
-			[]byte("[]"),
-			[]byte(`["yes","A < B & C"]`),
-		} {
-			want, _ := json.Marshal(canonicalRawJSON(in))
-			got, _ := json.Marshal(decodeOptionsSlice(in))
-			if string(got) != string(want) {
-				t.Fatalf("options(%s) = %s, want %s", in, got, want)
-			}
-		}
-		// Legacy {label} object still reads into []string
-		gotObj, _ := json.Marshal(decodeOptionsSlice([]byte(`["yes",{"label":"no"}]`)))
-		if string(gotObj) != `["yes","no"]` {
-			t.Fatalf("legacy label object = %s, want [\"yes\",\"no\"]", gotObj)
-		}
-	})
-
 	t.Run("secret_like byte-for-byte with old decodeCanonicalRawSlice", func(t *testing.T) {
 		for _, in := range [][]byte{
 			nil,
