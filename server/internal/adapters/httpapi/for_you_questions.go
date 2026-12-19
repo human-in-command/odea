@@ -48,10 +48,7 @@ func forYouQuestions(pending []ports.UIPendingRequest, now time.Time) []forYouQu
 }
 
 func forYouQuestionOf(q ports.UIPendingRequest, now time.Time) forYouQuestionJSON {
-	var opts json.RawMessage
-	if len(q.Options) > 0 && json.Valid(q.Options) {
-		opts = json.RawMessage(q.Options)
-	}
+	opts := canonicalRawJSON(q.Options)
 	content := strings.TrimSpace(q.Content)
 	if content == "" {
 		content = strings.TrimSpace(q.Summary)

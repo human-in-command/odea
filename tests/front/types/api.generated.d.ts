@@ -3794,7 +3794,7 @@ export interface MachineSessionItemJSON {
   vocabulary_version: number;
   declaration: CapabilityDeclarationJSON | null;
   source: string | null;
-  capabilities: Record<string, CapabilityEntryJSON> | null;
+  capabilities: Record<string, Untyped> | null;
   metrics: SessionMetricsView;
   role: string | null;
   repo: string;
