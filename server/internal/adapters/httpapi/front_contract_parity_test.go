@@ -125,7 +125,7 @@ func TestFrontContractEnrollmentIncludesDecidedAt(t *testing.T) {
 		DecidedAt:   &decided,
 		DecidedBy:   "admin",
 	}, now)
-	if got.DecidedAt != decided.UTC().Format(time.RFC3339Nano) {
+	if got.DecidedAt == nil || *got.DecidedAt != decided.UTC().Format(time.RFC3339Nano) {
 		t.Fatalf("decided_at=%v, want %s", got.DecidedAt, decided.UTC().Format(time.RFC3339Nano))
 	}
 

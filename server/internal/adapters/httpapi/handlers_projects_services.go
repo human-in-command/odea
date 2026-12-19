@@ -29,7 +29,7 @@ func (rt *Router) handleListServices(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	items := make([]any, 0, len(list))
+	items := make([]serviceItemJSON, 0, len(list))
 	for _, s := range list {
 		items = append(items, serviceToJSON(s))
 	}
@@ -114,7 +114,7 @@ func (rt *Router) handleListPublishedServicesCollector(w http.ResponseWriter, r 
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	items := make([]any, 0, len(list))
+	items := make([]serviceItemJSON, 0, len(list))
 	for _, s := range list {
 		items = append(items, serviceToJSON(s))
 	}
@@ -161,16 +161,22 @@ func (rt *Router) handleWriteServiceExposure(w http.ResponseWriter, r *http.Requ
 	WriteJSON(w, http.StatusOK, serviceToJSON(svc))
 }
 
-type externalServiceJSON struct {
-	ID             int64  `json:"id"`
-	PublicName     string `json:"public_name"`
-	Description    string `json:"description"`
-	AudienceKind   string `json:"audience_kind"`
-	AudienceTarget string `json:"audience_target"`
-	State          string `json:"state"`
-	PublishedAt    any    `json:"published_at"`
-	Own            bool   `json:"own"`
+type serviceItemJSON interface {
+	isServiceItemJSON()
 }
+
+type externalServiceJSON struct {
+	ID             int64   `json:"id"`
+	PublicName     string  `json:"public_name"`
+	Description    string  `json:"description"`
+	AudienceKind   string  `json:"audience_kind"`
+	AudienceTarget string  `json:"audience_target"`
+	State          string  `json:"state"`
+	PublishedAt    *string `json:"published_at"`
+	Own            bool    `json:"own"`
+}
+
+func (externalServiceJSON) isServiceItemJSON() {}
 
 type ownServiceJSON struct {
 	ID                    int64                        `json:"id"`
@@ -182,27 +188,29 @@ type ownServiceJSON struct {
 	AudienceTarget        string                       `json:"audience_target"`
 	State                 string                       `json:"state"`
 	Exposure              *domain.ServiceExposure      `json:"exposure"`
-	ExposureMeasuredAt    any                          `json:"exposure_measured_at"`
-	ExposureMeasuredBy    any                          `json:"exposure_measured_by"`
+	ExposureMeasuredAt    *string                      `json:"exposure_measured_at"`
+	ExposureMeasuredBy    *string                      `json:"exposure_measured_by"`
 	ExposureAudit         *domain.ServiceExposureAudit `json:"exposure_audit"`
 	CreatedAt             string                       `json:"created_at"`
 	CreatedBy             string                       `json:"created_by"`
 	UpdatedAt             string                       `json:"updated_at"`
-	PublishedAt           any                          `json:"published_at"`
-	PublishedBy           any                          `json:"published_by"`
-	WithdrawnAt           any                          `json:"withdrawn_at"`
-	WithdrawnBy           any                          `json:"withdrawn_by"`
+	PublishedAt           *string                      `json:"published_at"`
+	PublishedBy           *string                      `json:"published_by"`
+	WithdrawnAt           *string                      `json:"withdrawn_at"`
+	WithdrawnBy           *string                      `json:"withdrawn_by"`
 	Own                   bool                         `json:"own"`
 }
 
+func (ownServiceJSON) isServiceItemJSON() {}
+
 type servicesPayload struct {
-	Items []any `json:"items"`
-	Count int   `json:"count"`
+	Items []serviceItemJSON `json:"items"`
+	Count int               `json:"count"`
 }
 
 // -- JSON serializers --------------------------------------------------------
 
-func serviceToJSON(s domain.PublishedService) any {
+func serviceToJSON(s domain.PublishedService) serviceItemJSON {
 	if s.External {
 		return externalServiceJSON{
 			ID:             s.ID,
@@ -211,7 +219,7 @@ func serviceToJSON(s domain.PublishedService) any {
 			AudienceKind:   s.AudienceKind,
 			AudienceTarget: s.AudienceTarget,
 			State:          s.State,
-			PublishedAt:    formatOptionalTime(s.PublishedAt),
+			PublishedAt:    nullableTimeStr(s.PublishedAt),
 			Own:            false,
 		}
 	}
@@ -225,16 +233,16 @@ func serviceToJSON(s domain.PublishedService) any {
 		AudienceTarget:        s.AudienceTarget,
 		State:                 s.State,
 		Exposure:              s.Exposure,
-		ExposureMeasuredAt:    formatOptionalTime(s.ExposureMeasuredAt),
-		ExposureMeasuredBy:    nullableStringJSON(s.ExposureMeasuredBy),
+		ExposureMeasuredAt:    nullableTimeStr(s.ExposureMeasuredAt),
+		ExposureMeasuredBy:    nullableStrPtr(s.ExposureMeasuredBy),
 		ExposureAudit:         s.ExposureAudit,
 		CreatedAt:             s.CreatedAt.UTC().Format(time.RFC3339Nano),
 		CreatedBy:             s.CreatedBy,
 		UpdatedAt:             s.UpdatedAt.UTC().Format(time.RFC3339Nano),
-		PublishedAt:           formatOptionalTime(s.PublishedAt),
-		PublishedBy:           nullableStringJSON(s.PublishedBy),
-		WithdrawnAt:           formatOptionalTime(s.WithdrawnAt),
-		WithdrawnBy:           nullableStringJSON(s.WithdrawnBy),
+		PublishedAt:           nullableTimeStr(s.PublishedAt),
+		PublishedBy:           nullableStrPtr(s.PublishedBy),
+		WithdrawnAt:           nullableTimeStr(s.WithdrawnAt),
+		WithdrawnBy:           nullableStrPtr(s.WithdrawnBy),
 		Own:                   true,
 	}
 }

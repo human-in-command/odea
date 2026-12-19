@@ -454,7 +454,7 @@ func assembleAdminMachines(list []domain.Machine, activeTokens map[int64]*adminM
 			obj.Identities = idents
 		}
 		if target, ok := mergedInto[m.ID]; ok && target != "" {
-			obj.MergedInto = target
+			obj.MergedInto = &target
 		}
 		items = append(items, obj)
 	}
