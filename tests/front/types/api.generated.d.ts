@@ -818,7 +818,7 @@ export interface BlockResponse {
   previous_verdict?: BlockPreviousVerdictResponse;
   remarks: RemarkResponse[] | null;
   round: number;
-  secret_like: Untyped[] | null;
+  secret_like: string[] | null;
   section: number | null;
   status: string | null;
   thread_id: number;
@@ -1718,7 +1718,7 @@ export interface DocumentDetailResponse {
   created_at: string;
   archived_at: string | null;
   archived_by: string | null;
-  secret_like: Untyped[] | null;
+  secret_like: string[] | null;
   content?: string;
   human_state: DocumentHumanState;
   refs?: TextRefsResponse;
@@ -1748,7 +1748,7 @@ export interface DocumentListItemResponse {
   created_at: string;
   archived_at: string | null;
   archived_by: string | null;
-  secret_like: Untyped[] | null;
+  secret_like: string[] | null;
   content?: string;
   audience_human: string | null;
   remarks: number;
@@ -1788,7 +1788,7 @@ export interface DocumentReplaceResponse {
   created_at: string;
   archived_at: string | null;
   archived_by: string | null;
-  secret_like: Untyped[] | null;
+  secret_like: string[] | null;
   content?: string;
   unchanged: boolean;
   line?: DocumentMessageLine;
@@ -1809,7 +1809,7 @@ export interface DocumentResponse {
   created_at: string;
   archived_at: string | null;
   archived_by: string | null;
-  secret_like: Untyped[] | null;
+  secret_like: string[] | null;
   content?: string;
 }
 
@@ -1990,8 +1990,14 @@ export type DomainDocumentAudience = 'agents' | 'human';
 /** Go: odea/server/internal/domain.ForYouItemState */
 export type DomainForYouItemState = 'filed' | 'modified' | 'new' | 'open';
 
+/** Go: odea/server/internal/domain.GatewayAllowedAction */
+export type DomainGatewayAllowedAction = 'ask' | 'deposit a document' | 'read' | 'wait' | 'write';
+
 /** Go: odea/server/internal/domain.GatewayState */
 export type DomainGatewayState = 'active' | 'expired' | 'revoked' | 'to_activate';
+
+/** Go: odea/server/internal/domain.GuestMessageAuthorKind */
+export type DomainGuestMessageAuthorKind = 'agent' | 'guest' | 'human' | 'system';
 
 /** Go: odea/server/internal/domain.GuideAgent */
 export interface DomainGuideAgent {
@@ -3137,13 +3143,13 @@ export interface GuestMessageResponse {
   content: string;
   document: GuestMessageDocumentJSON | null;
   id: number;
-  kind: string;
+  kind: DomainGuestMessageAuthorKind;
   type: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.guestViewResponse */
 export interface GuestViewResponse {
-  allowed: string[] | null;
+  allowed: DomainGatewayAllowedAction[] | null;
   closed: boolean;
   documents: GuestDocumentResponse[] | null;
   documents_total: number;
@@ -4818,7 +4824,7 @@ export interface ProposalDetailResponse {
   operation: string;
   reason: string | null;
   result_version: number | null;
-  secret_like: Untyped[] | null;
+  secret_like: string[] | null;
   stale: boolean;
   state: string;
   thread_id: number;
@@ -4847,7 +4853,7 @@ export interface ProposalResponse {
   operation: string;
   reason: string | null;
   result_version: number | null;
-  secret_like: Untyped[] | null;
+  secret_like: string[] | null;
   state: string;
   thread_id: number;
 }
@@ -5232,7 +5238,7 @@ export interface RemarkResponse {
   resolved_at: string | null;
   resolved_by: string | null;
   round: number;
-  secret_like: Untyped[] | null;
+  secret_like: string[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.removeParticipantPayload */

@@ -50,7 +50,7 @@ func applyGuestMessageMeta(view *guestViewResponse, metaMap map[int64]guestMessa
 		if gm.author != "" {
 			m.Author = gm.author
 		}
-		m.Kind = gm.kind
+		m.Kind = domain.GuestMessageAuthorKind(gm.kind)
 		m.AnswerTo = gm.replyTo
 		m.Access = guestGatewayAccess(gm.evtData)
 	}

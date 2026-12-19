@@ -190,6 +190,12 @@ func TestNamedTypesValid(t *testing.T) {
 	if !CapabilitiesSource("connector").Valid() || CapabilitiesSource("manual").Valid() {
 		t.Fatal("CapabilitiesSource.Valid")
 	}
+	if !GuestMessageAuthorKind("guest").Valid() || GuestMessageAuthorKind("bot").Valid() {
+		t.Fatal("GuestMessageAuthorKind.Valid")
+	}
+	if !GatewayAllowedAction("deposit a document").Valid() || GatewayAllowedAction("delete").Valid() {
+		t.Fatal("GatewayAllowedAction.Valid")
+	}
 	// AgentTypeNature classifies every agent_type into its closed nature and
 	// preserves legacy IsHumanAgentType, IsGuestAgentType, and PublicAgentToolLabel.
 	natureCases := []struct {

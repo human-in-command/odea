@@ -36,26 +36,26 @@ func (o optionalText) MarshalJSON() ([]byte, error) {
 // the order the former map encoder used. code, doc, doc_link, link and to_send
 // are absent until the entry link is set, and then hold either the value or null.
 type gatewayResponse struct {
-	ActivatedAt  *string      `json:"activated_at"`
-	Code         optionalText `json:"code,omitzero"`
-	CreatedAt    string       `json:"created_at"`
-	CreatedBy    string       `json:"created_by"`
-	Doc          optionalText `json:"doc,omitzero"`
-	DocLink      optionalText `json:"doc_link,omitzero"`
-	ExpiresOn    string       `json:"expires_on"`
-	HistoryScope string       `json:"history_scope"`
-	ID           int64        `json:"id"`
-	Link         optionalText `json:"link,omitzero"`
-	Listening    bool         `json:"listening"`
-	Name         string       `json:"name"`
-	Permissions  string       `json:"permissions"`
-	ReadUpTo     *int64       `json:"read_up_to"`
-	RevokedBy    *string      `json:"revoked_by"`
-	RevokedOn    *string      `json:"revoked_on"`
-	SeenOn       *string      `json:"seen_on"`
-	State        domain.GatewayState `json:"state"`
-	ThreadID     int64        `json:"thread_id"`
-	ToSend       optionalText `json:"to_send,omitzero"`
+	ActivatedAt  *string                    `json:"activated_at"`
+	Code         optionalText               `json:"code,omitzero"`
+	CreatedAt    string                     `json:"created_at"`
+	CreatedBy    string                     `json:"created_by"`
+	Doc          optionalText               `json:"doc,omitzero"`
+	DocLink      optionalText               `json:"doc_link,omitzero"`
+	ExpiresOn    string                     `json:"expires_on"`
+	HistoryScope domain.GatewayHistoryScope `json:"history_scope"`
+	ID           int64                      `json:"id"`
+	Link         optionalText               `json:"link,omitzero"`
+	Listening    bool                       `json:"listening"`
+	Name         string                     `json:"name"`
+	Permissions  domain.GatewayPermission   `json:"permissions"`
+	ReadUpTo     *int64                     `json:"read_up_to"`
+	RevokedBy    *string                    `json:"revoked_by"`
+	RevokedOn    *string                    `json:"revoked_on"`
+	SeenOn       *string                    `json:"seen_on"`
+	State        domain.GatewayState        `json:"state"`
+	ThreadID     int64                      `json:"thread_id"`
+	ToSend       optionalText               `json:"to_send,omitzero"`
 }
 
 func gatewayToJSON(gw domain.GatewayRecord, now time.Time) gatewayResponse {
@@ -65,8 +65,8 @@ func gatewayToJSON(gw domain.GatewayRecord, now time.Time) gatewayResponse {
 		Name:         gw.Name,
 		State:        gw.State(now),
 		Listening:    isGuestListening(gw.ID),
-		HistoryScope: gw.HistoryScope(),
-		Permissions:  gw.NormalizedPermissions(),
+		HistoryScope: domain.GatewayHistoryScope(gw.HistoryScope()),
+		Permissions:  domain.GatewayPermission(gw.NormalizedPermissions()),
 		ReadUpTo:     gw.ReadUpTo,
 		CreatedBy:    gw.CreatedBy,
 		CreatedAt:    gw.CreatedAt.UTC().Format(time.RFC3339Nano),

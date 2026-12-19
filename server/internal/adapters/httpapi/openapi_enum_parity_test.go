@@ -202,8 +202,8 @@ func TestOpenAPIResponseEnumFields(t *testing.T) {
 	// Batch 2 descending ceilings (0 for every file not listed here).
 	ceiling := map[string]int{
 		"for_you_threads.go":                      2,
-		"handlers_content_gateways_dto.go":        1,
-		"handlers_content_guests_dto.go":          4,
+		"handlers_content_gateways_dto.go":        0,
+		"handlers_content_guests_dto.go":          0,
 		"handlers_content_proposals_dto.go":       0,
 		"handlers_health_dto.go":                  3,
 		"handlers_installation_enrollment.go":     1,

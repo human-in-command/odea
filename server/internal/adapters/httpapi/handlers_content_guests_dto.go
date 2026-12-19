@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/app"
+	"odea/server/internal/domain"
 )
 
 func sanitizeGuestJSONHandle(authorKind, handle, author string) string {
@@ -54,17 +55,17 @@ type guestMessageDocumentJSON struct {
 // guestMessageResponse is one message of the guest view. attachment, document
 // and answer_to are null unless the message metadata fills them.
 type guestMessageResponse struct {
-	Access       *guestAccessResponse        `json:"access"`
-	AnswerTo     *int64                      `json:"answer_to"`
-	At           string                      `json:"at"`
-	Attachment   *guestMessageAttachmentJSON `json:"attachment"`
-	Author       string                      `json:"author"`
-	AuthorHandle string                      `json:"author_handle"`
-	Content      string                      `json:"content"`
-	Document     *guestMessageDocumentJSON   `json:"document"`
-	ID           int64                       `json:"id"`
-	Kind         string                      `json:"kind"`
-	Type         string                      `json:"type"`
+	Access       *guestAccessResponse          `json:"access"`
+	AnswerTo     *int64                        `json:"answer_to"`
+	At           string                        `json:"at"`
+	Attachment   *guestMessageAttachmentJSON   `json:"attachment"`
+	Author       string                        `json:"author"`
+	AuthorHandle string                        `json:"author_handle"`
+	Content      string                        `json:"content"`
+	Document     *guestMessageDocumentJSON     `json:"document"`
+	ID           int64                         `json:"id"`
+	Kind         domain.GuestMessageAuthorKind `json:"kind"`
+	Type         domain.MessageKind            `json:"type"`
 }
 
 type guestDocumentResponse struct {
@@ -78,25 +79,25 @@ type guestDocumentResponse struct {
 // names, the order the former map encoder used. token and header appear only on
 // the activation answer.
 type guestViewResponse struct {
-	Allowed        []string                `json:"allowed"`
-	Closed         bool                    `json:"closed"`
-	Documents      []guestDocumentResponse `json:"documents"`
-	DocumentsTotal int                     `json:"documents_total"`
-	DocumentsCut   bool                    `json:"documents_cut,omitempty"`
-	ExpiresOn      string                  `json:"expires_on"`
-	Gateway        int64                   `json:"gateway"`
-	Header         *string                 `json:"header,omitempty"`
-	Help           string                  `json:"help"`
-	HistoryScope   string                  `json:"history_scope"`
-	Last           int64                   `json:"last"`
-	Messages       []guestMessageResponse  `json:"messages"`
-	MoreRemaining  bool                    `json:"more_remaining"`
-	Name           string                  `json:"name"`
-	Older          bool                    `json:"older"`
-	Permissions    string                  `json:"permissions"`
-	Subject        string                  `json:"subject"`
-	Thread         int64                   `json:"thread"`
-	Token          *string                 `json:"token,omitempty"`
+	Allowed        []domain.GatewayAllowedAction `json:"allowed"`
+	Closed         bool                          `json:"closed"`
+	Documents      []guestDocumentResponse       `json:"documents"`
+	DocumentsTotal int                           `json:"documents_total"`
+	DocumentsCut   bool                          `json:"documents_cut,omitempty"`
+	ExpiresOn      string                        `json:"expires_on"`
+	Gateway        int64                         `json:"gateway"`
+	Header         *string                       `json:"header,omitempty"`
+	Help           string                        `json:"help"`
+	HistoryScope   domain.GatewayHistoryScope    `json:"history_scope"`
+	Last           int64                         `json:"last"`
+	Messages       []guestMessageResponse        `json:"messages"`
+	MoreRemaining  bool                          `json:"more_remaining"`
+	Name           string                        `json:"name"`
+	Older          bool                          `json:"older"`
+	Permissions    domain.GatewayPermission      `json:"permissions"`
+	Subject        string                        `json:"subject"`
+	Thread         int64                         `json:"thread"`
+	Token          *string                       `json:"token,omitempty"`
 }
 
 func guestViewToJSON(v app.GuestView) guestViewResponse {
@@ -108,8 +109,8 @@ func guestViewToJSON(v app.GuestView) guestViewResponse {
 		}
 		msgs = append(msgs, guestMessageResponse{
 			ID:           m.ID,
-			Kind:         authorKind,
-			Type:         m.Kind,
+			Kind:         domain.GuestMessageAuthorKind(authorKind),
+			Type:         domain.MessageKind(m.Kind),
 			Author:       m.Author,
 			AuthorHandle: sanitizeGuestJSONHandle(authorKind, m.AuthorHandle, m.Author),
 			Content:      m.Content,
@@ -125,6 +126,11 @@ func guestViewToJSON(v app.GuestView) guestViewResponse {
 			At:     d.CreatedAt.UTC().Format(time.RFC3339Nano),
 		})
 	}
+	rawAllowed := v.Gateway.AllowedActions()
+	allowed := make([]domain.GatewayAllowedAction, len(rawAllowed))
+	for i, a := range rawAllowed {
+		allowed[i] = domain.GatewayAllowedAction(a)
+	}
 	return guestViewResponse{
 		Gateway:        v.Gateway.ID,
 		Thread:         v.Thread.ID,
@@ -132,9 +138,9 @@ func guestViewToJSON(v app.GuestView) guestViewResponse {
 		Name:           v.Gateway.Name,
 		Closed:         v.Thread.State != "open",
 		ExpiresOn:      v.Gateway.ExpiresAt.UTC().Format(time.RFC3339Nano),
-		Permissions:    v.Gateway.NormalizedPermissions(),
-		Allowed:        v.Gateway.AllowedActions(),
-		HistoryScope:   v.Gateway.HistoryScope(),
+		Permissions:    domain.GatewayPermission(v.Gateway.NormalizedPermissions()),
+		Allowed:        allowed,
+		HistoryScope:   domain.GatewayHistoryScope(v.Gateway.HistoryScope()),
 		Older:          v.Gateway.SinceMessageID != nil,
 		Help:           "Guest gateway: this thread only. Use X-Odea-Passerelle header.",
 		Messages:       msgs,

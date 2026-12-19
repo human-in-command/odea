@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"strings"
 	"time"
 
@@ -40,7 +39,7 @@ type blockResponse struct {
 	PreviousVerdict *blockPreviousVerdictResponse `json:"previous_verdict,omitempty"`
 	Remarks         []remarkResponse              `json:"remarks"`
 	Round           int                           `json:"round"`
-	SecretLike      []json.RawMessage             `json:"secret_like"`
+	SecretLike      []string                      `json:"secret_like"`
 	Section         *int64                        `json:"section"`
 	Status          *string                       `json:"status"`
 	ThreadID        int64                         `json:"thread_id"`
@@ -157,7 +156,7 @@ func blockToJSON(b domain.Block) blockResponse {
 		ArchivedAt:    archivedAt,
 		Remarks:       remarks,
 		OpenProposals: openProposalIDs,
-		SecretLike:    []json.RawMessage{},
+		SecretLike:    []string{},
 	}
 }
 
