@@ -8,6 +8,7 @@
 
 import { renderHandoffEvent } from './handoff-events-pure.js';
 import { tp } from './i18n-pure.js';
+import { endLabel } from './sessions-pure.js';
 import { failureReason, isStructuredSpawnRefusal, renderSpawnRefusal } from './spawn-refusal-pure.js';
 import { becauseNote, chainNote, creditProvider, creditResumption, creditWait, creditWindow, entryReason, readableName, sessionName, zdrSessions, zdrSubscription } from './events-shared-pure.js';
 
@@ -39,7 +40,7 @@ export function gatewayRendering(event, d) {
 function withdrawalText(d) {
   const who = readableName(d.retire);
   if (d.quitte) return tp('ev.left_thread', { qui: who });
-  if (d.par === 'systeme') return tp('ev.left_thread_session_ended', { qui: who });
+  if (d.par === 'systeme') return tp('ev.left_thread_session_ended', { qui: who, raison: endLabel(d.end_reason) });
   if (d.par === 'depart') return tp('ev.left_thread_org_departure', { qui: who });
   if (d.par === 'equipe') return tp('ev.left_thread_team_removal', { qui: who });
   if (d.par === 'disposition') return tp('ev.no_longer_available_to', { qui: who, equipe: d.equipe });

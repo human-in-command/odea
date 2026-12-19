@@ -518,3 +518,27 @@ export function limitTo(lines, max, expanded) {
   return expanded || l.length <= max + 1 ? { visibles: l, reste: 0 }
     : { visibles: l.slice(0, max), reste: l.length - max };
 }
+
+/** @type {Record<string, string>} */
+export const END_KEYS = {
+  stop_requested: 'ss.fin_stopped',
+  handoff: 'ss.fin_handoff',
+  hibernated: 'ss.fin_hibernated',
+  session_left: 'ss.fin_left',
+  failed: 'ss.fin_failed',
+  expired: 'ss.fin_expired',
+  token_revoked: 'ss.fin_revoked',
+  detached: 'ss.fin_ended',
+  restarted: 'ss.fin_relaunched',
+};
+
+/**
+ * Translated label for a closed-list `end_reason` code; `detached`, null, and unknown
+ * values fall back to the generic "ended" label.
+ * @param {string | null | undefined} reason
+ * @returns {string}
+ */
+export const endLabel = (reason) => {
+  const key = typeof reason === 'string' && Object.hasOwn(END_KEYS, reason) ? END_KEYS[reason] : 'ss.fin_ended';
+  return tp(key);
+};
