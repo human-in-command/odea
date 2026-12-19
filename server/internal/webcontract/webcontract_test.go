@@ -252,6 +252,23 @@ func TestGenerateRequiresADeclaredShapeForACustomMarshaler(t *testing.T) {
 	}
 }
 
+func TestGenerateGenericOptionalNull(t *testing.T) {
+	src := "type opt[T any] struct{ set bool; v *T }\n" +
+		"func (o opt[T]) IsZero() bool { return !o.set }\n" +
+		"func (o opt[T]) MarshalJSON() ([]byte, error) { return nil, nil }\n" +
+		"func (opt[T]) WebContractType() string { return \"%s | null\" }\n" +
+		"type reply struct{ S opt[string] `json:\"s,omitzero\"`; N opt[int] `json:\"n,omitzero\"` }\n"
+	out, err := generate(t, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"  s?: string | null;", "  n?: number | null;"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("generic optionalNull missing %q:\n%s", want, out)
+		}
+	}
+}
+
 func TestGenerateIsStableAndSorted(t *testing.T) {
 	decls := "type reply struct{ B b `json:\"b\"`; A a `json:\"a\"` }\n" +
 		"type b struct{ X int `json:\"x\"` }\n" +

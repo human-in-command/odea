@@ -382,7 +382,7 @@ func buildMachineConnectorAndInventory(
 		Version:     stringFromRawMap(co, "version"),
 		Fingerprint: stringFromRawMap(co, "fingerprint", "empreinte"),
 		Contract:    contractRaw,
-		DeclaredAt:  declaredAtRaw,
+		DeclaredAt:  decodeJSONStringPtr(declaredAtRaw),
 		SeenAt:      nullableTimeStr(maxMeasuredAt),
 		Alive:       alive,
 	}

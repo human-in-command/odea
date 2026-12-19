@@ -117,7 +117,7 @@ func TestLevelFallbackIsStated(t *testing.T) {
 	if got := MentionHandoffChoice(&HandoffChoice{Level: "expert", Fallback: f}); !strings.HasPrefix(got, "level expert requested, advanced obtained") {
 		t.Errorf("handoff mention = %q", got)
 	}
-	for _, kind := range []string{"launched", "successor"} {
+	for _, kind := range []WelcomeBirthKind{WelcomeBirthLaunched, WelcomeBirthSuccessor} {
 		sheet := RenderWelcomeSheet(WelcomeData{Birth: WelcomeBirth{Kind: kind, LevelFallback: f}}, time.Now())
 		if !strings.Contains(sheet, want) {
 			t.Errorf("%s welcome sheet must state the fallback:\n%s", kind, sheet)

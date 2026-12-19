@@ -221,14 +221,14 @@ export interface AdminMachineIdentityJSON {
   repo: string;
   sessions_open: number;
   sessions_listening: number;
-  last_seen_at: Untyped;
+  last_seen_at: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.adminMachineTokenJSON */
 export interface AdminMachineTokenJSON {
   issued_at: string;
   issued_via: string;
-  last_used_at: Untyped;
+  last_used_at: string | null;
   uses_count: number;
   last_ip: string | null;
 }
@@ -400,7 +400,7 @@ export interface AnnouncementTeamJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.apiHealthResponseJSON */
 export interface ApiHealthResponseJSON {
-  status: string;
+  status: DomainHealthStatus;
   server_time: string;
   version: string;
   can_write: boolean;
@@ -409,6 +409,9 @@ export interface ApiHealthResponseJSON {
   write_error: string | null;
   not_covered: string[] | null;
 }
+
+/** Go: odea/shared/apiv3.QuotaReadCode */
+export type Apiv3QuotaReadCode = 'auth_failed' | 'no_endpoint' | 'no_machine' | 'no_recent_rate_limit' | 'rate_limited' | 'read_failed' | 'unmeasured';
 
 /** Go: odea/shared/apiv3.SessionEndReason */
 export type Apiv3SessionEndReason = 'detached' | 'expired' | 'failed' | 'handoff' | 'hibernated' | 'restarted' | 'session_left' | 'stop_requested' | 'token_revoked';
@@ -935,11 +938,11 @@ export interface CapabilityDeclarationJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.capabilityEntryJSON */
 export interface CapabilityEntryJSON {
-  state: string;
+  state: DomainCapabilityAnswerState;
   kind: string;
-  reason: Untyped;
+  reason: string | null;
   reason_code: string | null;
-  level: string;
+  level: DomainCapabilityLevel;
   via?: string;
   reliability?: string;
   precision?: string;
@@ -1587,13 +1590,13 @@ export interface DeclareSessionIdentityJSON {
 export interface DeclareSessionResponseJSON {
   session_id: number;
   code: string;
-  outcome: string;
+  outcome: DomainSessionStartOutcome;
   adapter: string;
   wake_mode: DomainWakeMode;
   role: string;
-  relaunch_state: string;
+  relaunch_state: DomainRelaunchState;
   relaunch_of: number | null;
-  relaunch_of_code: Untyped;
+  relaunch_of_code: string | null;
   repository_id: number | null;
   identity: DeclareSessionIdentityJSON;
   ignored?: DomainSessionIgnoredField[];
@@ -1602,9 +1605,9 @@ export interface DeclareSessionResponseJSON {
 /** Go: odea/server/internal/adapters/httpapi.deleteSessionResponseJSON */
 export interface DeleteSessionResponseJSON {
   session_id: number;
-  ended_at: Untyped;
+  ended_at: string | null;
   end_reason: Apiv3SessionEndReason | null;
-  reason: Untyped;
+  reason: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.deleteWakeupPayload */
@@ -1854,6 +1857,15 @@ export interface DomainCacheGapBucket {
 /** Go: odea/server/internal/domain.CapabilitiesSource */
 export type DomainCapabilitiesSource = 'connector';
 
+/** Go: odea/server/internal/domain.CapabilityAnswerState */
+export type DomainCapabilityAnswerState = 'no' | 'yes';
+
+/** Go: odea/server/internal/domain.CapabilityLevel */
+export type DomainCapabilityLevel = 'installation' | 'machine' | 'provider' | 'session' | 'tool' | 'tool_account';
+
+/** Go: odea/server/internal/domain.CapabilityStaleKind */
+export type DomainCapabilityStaleKind = 'guide' | 'skill';
+
 /** Go: odea/server/internal/domain.ChoiceKind */
 export type DomainChoiceKind = 'tool' | 'tool_account';
 
@@ -2036,6 +2048,12 @@ export interface DomainGuideTool {
   doc_url: string;
 }
 
+/** Go: odea/server/internal/domain.HealthStatus */
+export type DomainHealthStatus = 'degraded' | 'ok';
+
+/** Go: odea/server/internal/domain.LaunchModelSource */
+export type DomainLaunchModelSource = 'agora' | 'arbitration' | 'requested' | 'tool';
+
 /** Go: odea/server/internal/domain.LaunchWeight */
 export type DomainLaunchWeight = 'less' | 'more' | 'normal';
 
@@ -2057,6 +2075,9 @@ export interface DomainMeasuredPresence {
 
 /** Go: odea/server/internal/domain.MessageDisplay */
 export type DomainMessageDisplay = 'inline' | 'large';
+
+/** Go: odea/server/internal/domain.MessageEvent */
+export type DomainMessageEvent = 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'goal' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
 
 /** Go: odea/server/internal/domain.ModelRole */
 export type DomainModelRole = 'agent' | 'coordinator' | 'expert' | 'helper' | 'no one else';
@@ -2081,6 +2102,9 @@ export interface DomainOutputSchema {
   additionalProperties?: boolean;
   enum?: Untyped[];
 }
+
+/** Go: odea/server/internal/domain.ParticipantRole */
+export type DomainParticipantRole = 'creator' | 'member';
 
 /** Go: odea/server/internal/domain.PermissionDecision */
 export type DomainPermissionDecision = 'allow' | 'deny';
@@ -2182,6 +2206,9 @@ export interface DomainSessionIgnoredField {
   why: string;
 }
 
+/** Go: odea/server/internal/domain.SessionStartOutcome */
+export type DomainSessionStartOutcome = 'attached' | 'created' | 'resumed';
+
 /** Go: odea/server/internal/domain.SheetDiffEntry */
 export interface DomainSheetDiffEntry {
   field: string;
@@ -2229,6 +2256,9 @@ export type DomainThreadType = 'closed';
 /** Go: odea/server/internal/domain.ToolAccountMode */
 export type DomainToolAccountMode = 'active' | 'manual_only' | 'suspended';
 
+/** Go: odea/server/internal/domain.ToolAccountType */
+export type DomainToolAccountType = 'api' | 'subscription';
+
 /** Go: odea/server/internal/domain.ToolCacheEfficiency */
 export interface DomainToolCacheEfficiency {
   tool: string;
@@ -2274,6 +2304,9 @@ export type DomainWakeMode = 'poll' | 'push';
 /** Go: odea/server/internal/domain.WakeupSource */
 export type DomainWakeupSource = 'connector' | 'declaration' | 'ended';
 
+/** Go: odea/server/internal/domain.WakeupState */
+export type DomainWakeupState = 'active' | 'done' | 'stopped' | 'withdrawn';
+
 /** Go: odea/server/internal/domain.WelcomeAccess */
 export type DomainWelcomeAccess = 'api' | 'command';
 
@@ -2285,19 +2318,22 @@ export interface DomainWelcomeAskHuman {
 
 /** Go: odea/server/internal/domain.WelcomeBirth */
 export interface DomainWelcomeBirth {
-  kind: string;
+  kind: DomainWelcomeBirthKind;
   action?: number;
   signer?: string;
   thread?: DomainWelcomeBirthThread;
   brief_message_id?: number;
   model?: string;
-  model_source?: string;
+  model_source?: DomainLaunchModelSource;
   level_fallback?: DomainLevelFallback;
   previous?: string;
   first_thread?: number;
   relaunch_of?: number;
   name?: string;
 }
+
+/** Go: odea/server/internal/domain.WelcomeBirthKind */
+export type DomainWelcomeBirthKind = 'launched' | 'manual' | 'resumed' | 'successor';
 
 /** Go: odea/server/internal/domain.WelcomeBirthThread */
 export interface DomainWelcomeBirthThread {
@@ -2415,7 +2451,7 @@ export interface DomainWelcomeRequestItem {
   external?: boolean;
   created_at: string;
   ago: string;
-  state: string;
+  state: DomainWelcomeRequestState;
   eta_minutes: number | null;
   received_at: string | null;
   received_mode: DomainWakeMode | null;
@@ -2450,15 +2486,15 @@ export interface DomainWelcomeSessionInfo {
   started_at: string;
   relaunch_of: number | null;
   relaunch_of_code: string | null;
-  relaunch_state: string;
-  presence: string | null;
+  relaunch_state: DomainRelaunchState;
+  presence: DomainPresenceState | null;
   presence_note: string | null;
   presence_at: string | null;
 }
 
 /** Go: odea/server/internal/domain.WelcomeStaleItem */
 export interface DomainWelcomeStaleItem {
-  kind: string;
+  kind: DomainCapabilityStaleKind;
   path: string;
   repository?: string;
   lines: number[] | null;
@@ -2581,7 +2617,7 @@ export interface EnrollmentJSON {
   machine: string;
   account: string;
   kind: string;
-  state: string;
+  state: DomainEnrollmentState;
   requested_ip: string | null;
   requested_at: string;
   expires_at: string;
@@ -2889,12 +2925,12 @@ export interface ForYouProjectAlertJSON {
   kind: string;
   base_version: number | null;
   new_version: number | null;
-  base_author?: Untyped;
-  new_author?: Untyped;
+  base_author?: string;
+  new_author?: string;
   actor_label: string;
   reason: string;
   diff: DomainSheetDiffEntry[] | null;
-  dispute_at?: Untyped;
+  dispute_at?: string;
   created_at: string;
 }
 
@@ -3335,9 +3371,9 @@ export interface InstallationVerifyResponseJSON {
 /** Go: odea/server/internal/adapters/httpapi.inventoryAccountJSON */
 export interface InventoryAccountJSON {
   provider: string;
-  label: Untyped;
+  label: string | null;
   state: string;
-  stable_identifier: Untyped;
+  stable_identifier: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.inventoryRootJSON */
@@ -3352,8 +3388,8 @@ export interface InventoryToolJSON {
   tool: string;
   state: string;
   installed: boolean;
-  version: Untyped;
-  source_version: Untyped;
+  version: string | null;
+  source_version: string | null;
   family: string;
   level: number;
   deprecated: boolean;
@@ -3730,7 +3766,7 @@ export interface ListAdminMachinesResponseJSON {
   machines: MachineRecordJSON[] | null;
   total: number;
   has_more: boolean;
-  next_cursor: Untyped;
+  next_cursor: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.listSessionsResponseJSON */
@@ -3826,7 +3862,7 @@ export interface MachineConnectorJSON {
   version: string;
   fingerprint: string;
   contract: Untyped;
-  declared_at: Untyped;
+  declared_at: string | null;
   seen_at: string | null;
   alive: boolean;
 }
@@ -4085,6 +4121,16 @@ export interface MessageDeliveryResponse {
   remis: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi.messageEvidenceJSON */
+export interface MessageEvidenceJSON {
+  command?: string;
+  exit_code?: number;
+  host?: string;
+  output?: string;
+  ran_at?: string;
+  truncated?: boolean;
+}
+
 /** Go: odea/server/internal/adapters/httpapi.messageExternalResponse */
 export interface MessageExternalResponse {
   name: string;
@@ -4140,10 +4186,10 @@ export interface MessageItemResponse {
   deleted_by: string | null;
   deleted_reason: string | null;
   delivery?: MessageDeliveryResponse;
-  display?: string;
-  event?: string;
+  display?: DomainMessageDisplay;
+  event?: DomainMessageEvent;
   event_data?: Untyped;
-  evidence: Untyped[] | null;
+  evidence: MessageEvidenceJSON[] | null;
   external?: MessageExternalResponse;
   files: MessageFileResponse[] | null;
   for: AgentIdentityResponse | null;
@@ -4160,7 +4206,7 @@ export interface MessageItemResponse {
   reply_to_defaulted: boolean;
   request: MessageRequestResponse | null;
   secret?: MessageSecretResponse;
-  secret_like: Untyped[] | null;
+  secret_like: string[] | null;
   summary: string | null;
   thread_id: number;
   withdrawn_at: string | null;
@@ -4180,7 +4226,7 @@ export interface MessageJSON {
   reply_to_defaulted: boolean;
   options: Untyped;
   recommended: number | null;
-  event: string | null;
+  event: DomainMessageEvent | null;
   carrier: boolean;
   files: MessageFileJSON[] | null;
   created_at: string;
@@ -4332,7 +4378,7 @@ export interface MyRequestItemJSON {
   reply_to_defaulted: boolean;
   options: Untyped;
   recommended: number | null;
-  event: string | null;
+  event: DomainMessageEvent | null;
   carrier: boolean;
   files: MessageFileJSON[] | null;
   created_at: string;
@@ -4472,7 +4518,7 @@ export interface OverviewToolAccountJSON {
   provider: string;
   provider_label: string;
   label: string;
-  type: string;
+  type: DomainToolAccountType;
   billing_tier: string;
   detected_billing_tier: string;
   billing_tier_override: string | null;
@@ -4533,7 +4579,7 @@ export interface ParticipantJSON {
   name: string;
   machine: string | null;
   agent_type: string;
-  role: string;
+  role: DomainParticipantRole;
   joined_at: string;
   reads_from: number;
   display_name?: string;
@@ -5507,15 +5553,15 @@ export interface SessionJSON {
   repo: string;
   role: string;
   wake_mode: DomainWakeMode;
-  relaunch_state: string;
+  relaunch_state: DomainRelaunchState;
   started_at: string;
   last_seen_at: string;
   task_contract?: Untyped;
-  deliverer?: Untyped;
-  measured_at?: Untyped;
-  presence?: Untyped;
-  presence_note?: Untyped;
-  presence_at?: Untyped;
+  deliverer?: string | null;
+  measured_at?: string | null;
+  presence?: DomainPresenceState | null;
+  presence_note?: string | null;
+  presence_at?: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.sessionLaunchedItemJSON */
@@ -5687,9 +5733,9 @@ export interface SheetVersionJSON {
   preflight_issues: DomainPreflightIssue[] | null;
   restored_from: number | null;
   created_at: string;
-  author_agent_id?: Untyped;
-  author_session_id?: Untyped;
-  author_machine?: Untyped;
+  author_agent_id?: number;
+  author_session_id?: number;
+  author_machine?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.silentSessionJSON */
@@ -5862,7 +5908,7 @@ export interface ThreadAccessSetResponse {
 export interface ThreadCallerResponse {
   participant: boolean;
   reads_from: number | null;
-  role: string | null;
+  role: DomainParticipantRole | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.threadDecisionListResponse */
@@ -5889,7 +5935,7 @@ export interface ThreadDecisionResponse {
 /** Go: odea/server/internal/adapters/httpapi.threadDetailMandateResponse */
 export interface ThreadDetailMandateResponse {
   holder: AgentIdentityResponse | null;
-  mode: string;
+  mode: DomainThreadMandateMode;
   since: string | null;
 }
 
@@ -5929,7 +5975,7 @@ export interface ThreadDetailParticipantResponse {
   ref?: string;
   repo: string | null;
   requested_level: string | null;
-  role: string;
+  role: DomainParticipantRole;
   session_code: string | null;
   session_ended_at: string | null;
   session_id: number | null;
@@ -5955,7 +6001,7 @@ export interface ThreadDetailResponse {
   closed_at: string | null;
   closed_by: string | null;
   closed_by_creator: boolean | null;
-  closed_reason: string | null;
+  closed_reason: DomainThreadClosedReason | null;
   conclusion: string | null;
   context_projects: string[] | null;
   created_at: string;
@@ -5992,9 +6038,9 @@ export interface ThreadDetailResponse {
   system_message_id?: number;
   team: ThreadTeamResponse | null;
   team_visibility: string | null;
-  tier: string;
+  tier: DomainThreadTier;
   tints: ThreadTintsResponse;
-  type: string;
+  type: DomainThreadType;
   visible_to: string[] | null;
   wakeups: ThreadWakeupResponse[] | null;
 }
@@ -6037,7 +6083,7 @@ export interface ThreadHandoffResponse {
 /** Go: odea/server/internal/adapters/httpapi.threadJSON */
 export interface ThreadJSON {
   id: number;
-  type: string;
+  type: DomainThreadType;
   subject: string;
   goal: string | null;
   goal_stale: boolean;
@@ -6055,7 +6101,7 @@ export interface ThreadJSON {
   last_activity_at: string;
   closed_at: string | null;
   closed_by: string | null;
-  closed_reason: string | null;
+  closed_reason: DomainThreadClosedReason | null;
   conclusion: string | null;
   reopened_at: string | null;
   archived_at: string | null;
@@ -6300,7 +6346,7 @@ export interface ThreadWakeupResponse {
   set_by: string | null;
   set_by_session: string | null;
   set_on: string;
-  state: string;
+  state: DomainWakeupState;
   thread_id: number;
   times: number;
 }
@@ -6311,7 +6357,7 @@ export interface ToolAccountMachineEntryJSON {
   tools: string[] | null;
   seen_at: string | null;
   error: string | null;
-  error_code: string | null;
+  error_code: Apiv3QuotaReadCode | null;
   state: string;
   attached: boolean;
 }
@@ -7985,7 +8031,7 @@ export interface WakeupJSON {
   set_by: string | null;
   set_at: string;
   set_on: string;
-  state: string;
+  state: DomainWakeupState;
   end_reason: string | null;
   finished_at: string | null;
 }

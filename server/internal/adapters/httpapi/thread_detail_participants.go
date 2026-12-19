@@ -90,7 +90,7 @@ func (b *detailParticipantsBuilder) participants(sorted []domain.ThreadParticipa
 			meParticipant = true
 			isExact := p.SessionID != nil && *p.SessionID == b.actor.SessionID
 			if isExact || !callerExactSessionMatch {
-				callerMe = threadCallerResponse{Participant: true, ReadsFrom: ptrOf(p.ReadsFrom), Role: ptrOf(p.Role)}
+				callerMe = threadCallerResponse{Participant: true, ReadsFrom: ptrOf(p.ReadsFrom), Role: ptrOf(domain.ParticipantRole(p.Role))}
 				if isExact {
 					callerExactSessionMatch = true
 				}
@@ -157,7 +157,7 @@ func (b *detailParticipantsBuilder) participant(p domain.ThreadParticipant) (thr
 		ReadsFrom:      p.ReadsFrom,
 		Repo:           &repo,
 		RequestedLevel: sess.requestedLevel,
-		Role:           p.Role,
+		Role:           domain.ParticipantRole(p.Role),
 		SessionCode:    sess.code,
 		SessionEndedAt: sess.endedAt,
 		SessionID:      p.SessionID,

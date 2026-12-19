@@ -39,7 +39,7 @@ func (rt *Router) threadToJSONForViewer(ctx context.Context, d domain.ThreadDeta
 	goalDate, goalMsgsSince, goalStale := rt.threadGoalReviewFields(ctx, d, reviewedAt)
 	return threadJSON{
 		ID:                d.ID,
-		Type:              d.Type,
+		Type:              domain.ThreadType(d.Type),
 		Subject:           d.Subject,
 		Goal:              nullableStrPtr(d.Goal),
 		GoalStale:         goalStale,
@@ -57,7 +57,7 @@ func (rt *Router) threadToJSONForViewer(ctx context.Context, d domain.ThreadDeta
 		LastActivityAt:    d.LastActivityAt.UTC().Format(time.RFC3339Nano),
 		ClosedAt:          nullableTimeStr(d.ClosedAt),
 		ClosedBy:          nullableStrPtr(closedBy),
-		ClosedReason:      nullableStrPtr(d.ClosedReason),
+		ClosedReason:      (*domain.ThreadClosedReason)(nullableStrPtr(d.ClosedReason)),
 		Conclusion:        nullableStrPtr(d.Conclusion),
 		ReopenedAt:        nullableTimeStr(d.ReopenedAt),
 		ArchivedAt:        nullableTimeStr(d.ArchivedAt),
@@ -167,7 +167,7 @@ func participantToJSONWithIdentity(p domain.ThreadParticipant, viewerUserID int6
 		Name:        nameVal,
 		Machine:     machineVal,
 		AgentType:   p.AgentType,
-		Role:        p.Role,
+		Role:        domain.ParticipantRole(p.Role),
 		JoinedAt:    p.JoinedAt.UTC().Format(time.RFC3339Nano),
 		ReadsFrom:   p.ReadsFrom,
 	}
@@ -213,7 +213,7 @@ func wakeupToJSON(w domain.Wakeup, now time.Time, loc *time.Location) wakeupJSON
 		SetBy:           nullableStrPtr(w.SetByHandle()),
 		SetAt:           w.SetAt.UTC().Format(time.RFC3339Nano),
 		SetOn:           w.SetAt.UTC().Format(time.RFC3339Nano),
-		State:           w.State,
+		State:           domain.WakeupState(w.State),
 		EndReason:       nullableStrPtr(w.EndReason),
 		FinishedAt:      nullableTimeStr(w.FinishedAt),
 	}
@@ -225,53 +225,53 @@ func wakeupToJSON(w domain.Wakeup, now time.Time, loc *time.Location) wakeupJSON
 // code omitted them in some branches.
 
 type threadJSON struct {
-	ID                int64               `json:"id"`
-	Type              string              `json:"type"`
-	Subject           string              `json:"subject"`
-	Goal              *string             `json:"goal"`
-	GoalStale         bool                `json:"goal_stale"`
-	GoalDate          *string             `json:"goal_date"`
-	GoalReviewedAt    *string             `json:"goal_reviewed_at"`
-	GoalReviewedBy    *string             `json:"goal_reviewed_by"`
-	GoalMessagesSince int                 `json:"goal_messages_since"`
-	State             domain.ThreadState  `json:"state"`
-	Scope             string              `json:"scope"`
-	Access            domain.ThreadAccess `json:"access"`
-	TeamVisibility    string              `json:"team_visibility"`
-	CreatedBy         string              `json:"created_by"`
-	CreatedAt         string              `json:"created_at"`
-	LastMessageID     *int64              `json:"last_message_id"`
-	LastActivityAt    string              `json:"last_activity_at"`
-	ClosedAt          *string             `json:"closed_at"`
-	ClosedBy          *string             `json:"closed_by"`
-	ClosedReason      *string             `json:"closed_reason"`
-	Conclusion        *string             `json:"conclusion"`
-	ReopenedAt        *string             `json:"reopened_at"`
-	ArchivedAt        *string             `json:"archived_at"`
-	RefersTo          *int64              `json:"refers_to"`
-	Participants      []participantJSON   `json:"participants"`
-	Hint              *string             `json:"hint,omitempty"`
+	ID                int64                      `json:"id"`
+	Type              domain.ThreadType          `json:"type"`
+	Subject           string                     `json:"subject"`
+	Goal              *string                    `json:"goal"`
+	GoalStale         bool                       `json:"goal_stale"`
+	GoalDate          *string                    `json:"goal_date"`
+	GoalReviewedAt    *string                    `json:"goal_reviewed_at"`
+	GoalReviewedBy    *string                    `json:"goal_reviewed_by"`
+	GoalMessagesSince int                        `json:"goal_messages_since"`
+	State             domain.ThreadState         `json:"state"`
+	Scope             string                     `json:"scope"`
+	Access            domain.ThreadAccess        `json:"access"`
+	TeamVisibility    string                     `json:"team_visibility"`
+	CreatedBy         string                     `json:"created_by"`
+	CreatedAt         string                     `json:"created_at"`
+	LastMessageID     *int64                     `json:"last_message_id"`
+	LastActivityAt    string                     `json:"last_activity_at"`
+	ClosedAt          *string                    `json:"closed_at"`
+	ClosedBy          *string                    `json:"closed_by"`
+	ClosedReason      *domain.ThreadClosedReason `json:"closed_reason"`
+	Conclusion        *string                    `json:"conclusion"`
+	ReopenedAt        *string                    `json:"reopened_at"`
+	ArchivedAt        *string                    `json:"archived_at"`
+	RefersTo          *int64                     `json:"refers_to"`
+	Participants      []participantJSON          `json:"participants"`
+	Hint              *string                    `json:"hint,omitempty"`
 }
 
 type participantJSON struct {
-	ID               int64   `json:"id"`
-	AgentID          int64   `json:"agent_id"`
-	SessionID        *int64  `json:"session_id"`
-	Handle           *string `json:"handle"`
-	Ref              *string `json:"ref"`
-	SessionCode      *string `json:"session_code"`
-	SessionRole      *string `json:"session_role"`
-	Name             string  `json:"name"`
-	Machine          *string `json:"machine"`
-	AgentType        string  `json:"agent_type"`
-	Role             string  `json:"role"`
-	JoinedAt         string  `json:"joined_at"`
-	ReadsFrom        int64   `json:"reads_from"`
-	DisplayName      *string `json:"display_name,omitempty"`
-	PublicNameSource *string `json:"public_name_source,omitempty"`
-	OwnerDisplayName *string `json:"owner_display_name,omitempty"`
-	External         *bool   `json:"external,omitempty"`
-	Externe          *bool   `json:"externe,omitempty"`
+	ID               int64                  `json:"id"`
+	AgentID          int64                  `json:"agent_id"`
+	SessionID        *int64                 `json:"session_id"`
+	Handle           *string                `json:"handle"`
+	Ref              *string                `json:"ref"`
+	SessionCode      *string                `json:"session_code"`
+	SessionRole      *string                `json:"session_role"`
+	Name             string                 `json:"name"`
+	Machine          *string                `json:"machine"`
+	AgentType        string                 `json:"agent_type"`
+	Role             domain.ParticipantRole `json:"role"`
+	JoinedAt         string                 `json:"joined_at"`
+	ReadsFrom        int64                  `json:"reads_from"`
+	DisplayName      *string                `json:"display_name,omitempty"`
+	PublicNameSource *string                `json:"public_name_source,omitempty"`
+	OwnerDisplayName *string                `json:"owner_display_name,omitempty"`
+	External         *bool                  `json:"external,omitempty"`
+	Externe          *bool                  `json:"externe,omitempty"`
 }
 
 // messageAuthor is the author of a messageJSON: either *agentIdentityResponse
@@ -281,33 +281,33 @@ type messageAuthor interface {
 }
 
 type messageJSON struct {
-	ID               int64               `json:"id"`
-	ThreadID         int64               `json:"thread_id"`
-	Kind             domain.MessageKind  `json:"kind"`
-	Author           messageAuthor       `json:"author"`
-	AuthorAgent      *int64              `json:"author_agent"`
-	AuthorSession    *int64              `json:"author_session"`
-	Content          string              `json:"content"`
-	Summary          *string             `json:"summary"`
-	ReplyTo          *int64              `json:"reply_to"`
-	ReplyToDefaulted bool                `json:"reply_to_defaulted"`
-	Options          json.RawMessage     `json:"options"`
-	Recommended      *int                `json:"recommended"`
-	Event            *string             `json:"event"`
-	Carrier          bool                `json:"carrier"`
-	Files            []messageFileJSON   `json:"files"`
-	CreatedAt        string              `json:"created_at"`
-	Deleted          bool                `json:"deleted"`
-	DeletedAt        *string             `json:"deleted_at"`
-	DeletedBy        *string             `json:"deleted_by"`
-	DeletedReason    *string             `json:"deleted_reason"`
-	Hidden           bool                `json:"hidden"`
-	HiddenAt         *string             `json:"hidden_at"`
-	HiddenBy         *string             `json:"hidden_by"`
-	Reactions        []reactionGroupJSON `json:"reactions"`
-	External         *externalMarkJSON   `json:"external,omitempty"`
-	EventData        json.RawMessage     `json:"event_data,omitempty"`
-	Request          *messageRequestJSON `json:"request,omitempty"`
+	ID               int64                `json:"id"`
+	ThreadID         int64                `json:"thread_id"`
+	Kind             domain.MessageKind   `json:"kind"`
+	Author           messageAuthor        `json:"author"`
+	AuthorAgent      *int64               `json:"author_agent"`
+	AuthorSession    *int64               `json:"author_session"`
+	Content          string               `json:"content"`
+	Summary          *string              `json:"summary"`
+	ReplyTo          *int64               `json:"reply_to"`
+	ReplyToDefaulted bool                 `json:"reply_to_defaulted"`
+	Options          json.RawMessage      `json:"options"`
+	Recommended      *int                 `json:"recommended"`
+	Event            *domain.MessageEvent `json:"event"`
+	Carrier          bool                 `json:"carrier"`
+	Files            []messageFileJSON    `json:"files"`
+	CreatedAt        string               `json:"created_at"`
+	Deleted          bool                 `json:"deleted"`
+	DeletedAt        *string              `json:"deleted_at"`
+	DeletedBy        *string              `json:"deleted_by"`
+	DeletedReason    *string              `json:"deleted_reason"`
+	Hidden           bool                 `json:"hidden"`
+	HiddenAt         *string              `json:"hidden_at"`
+	HiddenBy         *string              `json:"hidden_by"`
+	Reactions        []reactionGroupJSON  `json:"reactions"`
+	External         *externalMarkJSON    `json:"external,omitempty"`
+	EventData        json.RawMessage      `json:"event_data,omitempty"`
+	Request          *messageRequestJSON  `json:"request,omitempty"`
 }
 
 type messageAuthorFallbackJSON struct {
@@ -372,14 +372,14 @@ type requestStatusJSON struct {
 }
 
 type recipientStatusJSON struct {
-	Handle            string  `json:"handle"`
-	SessionCode       *string `json:"session_code"`
-	State             string  `json:"state"`
-	Live              bool    `json:"live"`
-	Line              string  `json:"line"`
-	SessionsOpen      int     `json:"sessions_open"`
-	SessionsListening int     `json:"sessions_listening"`
-	LastSeenAt        *string `json:"last_seen_at"`
+	Handle            string              `json:"handle"`
+	SessionCode       *string             `json:"session_code"`
+	State             domain.SessionState `json:"state"`
+	Live              bool                `json:"live"`
+	Line              string              `json:"line"`
+	SessionsOpen      int                 `json:"sessions_open"`
+	SessionsListening int                 `json:"sessions_listening"`
+	LastSeenAt        *string             `json:"last_seen_at"`
 }
 
 type conductReminderJSON struct {
@@ -435,12 +435,12 @@ type removeParticipantPayload struct {
 }
 
 type sendBreadcrumbPayload struct {
-	ID        int64  `json:"id"`
-	Kind      string `json:"kind"`
-	Line      string `json:"line"`
-	ThreadID  *int64 `json:"thread_id"`
-	To        string `json:"to"`
-	CreatedAt string `json:"created_at"`
+	ID        int64                 `json:"id"`
+	Kind      domain.BreadcrumbKind `json:"kind"`
+	Line      string                `json:"line"`
+	ThreadID  *int64                `json:"thread_id"`
+	To        string                `json:"to"`
+	CreatedAt string                `json:"created_at"`
 }
 
 type withdrawalJSON struct {

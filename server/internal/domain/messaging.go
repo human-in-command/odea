@@ -33,8 +33,8 @@ const (
 
 // Thread participant roles.
 const (
-	ParticipantRoleCreator = "creator"
-	ParticipantRoleMember  = "member"
+	ParticipantRoleCreator ParticipantRole = "creator"
+	ParticipantRoleMember  ParticipantRole = "member"
 )
 
 // Message kinds.
@@ -53,10 +53,10 @@ const (
 
 // Wakeup lifecycle states.
 const (
-	WakeupStateActive    = "active"
-	WakeupStateDone      = "done"
-	WakeupStateWithdrawn = "withdrawn"
-	WakeupStateStopped   = "stopped"
+	WakeupStateActive    WakeupState = "active"
+	WakeupStateDone      WakeupState = "done"
+	WakeupStateWithdrawn WakeupState = "withdrawn"
+	WakeupStateStopped   WakeupState = "stopped"
 )
 
 // Breadcrumb kinds.

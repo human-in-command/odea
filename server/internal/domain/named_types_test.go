@@ -239,4 +239,34 @@ func TestNamedTypesValid(t *testing.T) {
 	if got := ThreadState("legacy"); string(got) != "legacy" {
 		t.Fatalf("conversion changed the value: %q", got)
 	}
+	if !ParticipantRole("creator").Valid() || ParticipantRole("owner").Valid() {
+		t.Fatal("ParticipantRole.Valid")
+	}
+	if !WakeupState("withdrawn").Valid() || WakeupState("paused").Valid() {
+		t.Fatal("WakeupState.Valid")
+	}
+	if !MessageEvent("question_closed").Valid() || MessageEvent("other").Valid() {
+		t.Fatal("MessageEvent.Valid")
+	}
+	if !CapabilityLevel("tool_account").Valid() || CapabilityLevel("org").Valid() {
+		t.Fatal("CapabilityLevel.Valid")
+	}
+	if !ToolAccountType("subscription").Valid() || ToolAccountType("free").Valid() {
+		t.Fatal("ToolAccountType.Valid")
+	}
+	if !WelcomeBirthKind("successor").Valid() || WelcomeBirthKind("clone").Valid() {
+		t.Fatal("WelcomeBirthKind.Valid")
+	}
+	if !CapabilityStaleKind("guide").Valid() || CapabilityStaleKind("doc").Valid() {
+		t.Fatal("CapabilityStaleKind.Valid")
+	}
+	if !SessionStartOutcome("resumed").Valid() || SessionStartOutcome("failed").Valid() {
+		t.Fatal("SessionStartOutcome.Valid")
+	}
+	if !HealthStatus("degraded").Valid() || HealthStatus("down").Valid() {
+		t.Fatal("HealthStatus.Valid")
+	}
+	if !LaunchModelSource("arbitration").Valid() || LaunchModelSource("default").Valid() {
+		t.Fatal("LaunchModelSource.Valid")
+	}
 }
