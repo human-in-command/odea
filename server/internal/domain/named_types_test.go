@@ -115,6 +115,12 @@ func TestNamedTypesValid(t *testing.T) {
 	if !ReconnectStep("link").Valid() || ReconnectStep("pending").Valid() {
 		t.Fatal("ReconnectStep.Valid")
 	}
+	if !PresenceState("available").Valid() || PresenceState("offline").Valid() {
+		t.Fatal("PresenceState.Valid")
+	}
+	if !RelaunchState("restarted").Valid() || RelaunchState("pending").Valid() {
+		t.Fatal("RelaunchState.Valid")
+	}
 	// AgentTypeNature classifies every agent_type into its closed nature and
 	// preserves legacy IsHumanAgentType, IsGuestAgentType, and PublicAgentToolLabel.
 	natureCases := []struct {

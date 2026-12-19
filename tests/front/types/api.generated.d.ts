@@ -2026,6 +2026,9 @@ export interface DomainPreflightIssue {
   suggestion: string;
 }
 
+/** Go: odea/server/internal/domain.PresenceState */
+export type DomainPresenceState = 'available' | 'away' | 'busy';
+
 /** Go: odea/server/internal/domain.ProjectActivity */
 export interface DomainProjectActivity {
   score: number;
@@ -2036,6 +2039,9 @@ export interface DomainProjectActivity {
   last_activity_at: string | null;
 }
 
+/** Go: odea/server/internal/domain.PulseState */
+export type DomainPulseState = 'alive_busy' | 'alive_idle';
+
 /** Go: odea/server/internal/domain.ReferenceEntry */
 export interface DomainReferenceEntry {
   topic: string;
@@ -2043,6 +2049,9 @@ export interface DomainReferenceEntry {
   target_display_name: string;
   note: string;
 }
+
+/** Go: odea/server/internal/domain.RelaunchState */
+export type DomainRelaunchState = 'none' | 'parallel' | 'question' | 'restarted';
 
 /** Go: odea/server/internal/domain.RepoMachineSummary */
 export interface DomainRepoMachineSummary {
@@ -4673,19 +4682,19 @@ export interface PulseAgentItemJSON {
 /** Go: odea/server/internal/adapters/httpapi.pulseAnswerJSON */
 export interface PulseAnswerJSON {
   reason: string;
-  until: Untyped;
+  until: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.pulseDeliveryBlockedJSON */
 export interface PulseDeliveryBlockedJSON {
   reason: string;
-  since: Untyped;
+  since: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.pulseDisconnectionJSON */
 export interface PulseDisconnectionJSON {
   text: string;
-  since: Untyped;
+  since: string | null;
   tool: string;
   machine: string;
 }
@@ -4708,7 +4717,7 @@ export interface PulseResponseJSON {
   items: PulseAgentItemJSON[] | null;
   total: number;
   has_more: boolean;
-  next_cursor: Untyped;
+  next_cursor: string | null;
   machines: PulseMachineJSON[] | null;
   window_s: number;
   expire_after_h: number;
@@ -4719,7 +4728,7 @@ export interface PulseResponseJSON {
 export interface PulseSessionJSON {
   session_id: number;
   code: string;
-  role: Untyped;
+  role: string | null;
   state: string;
   in_turn: boolean | null;
   wake_mode: DomainWakeMode;
@@ -4729,22 +4738,22 @@ export interface PulseSessionJSON {
   session_key: string;
   started_at: string;
   last_seen_at: string;
-  last_pulse_at: Untyped;
-  pulse_state: Untyped;
-  waiting_until: Untyped;
-  deliverer: Untyped;
-  last_read_at: Untyped;
+  last_pulse_at: string | null;
+  pulse_state: DomainPulseState | null;
+  waiting_until: string | null;
+  deliverer: string | null;
+  last_read_at: string | null;
   threads_listened: number;
-  relaunch_of: Untyped;
-  relaunch_state: string;
-  relaunch_of_code: Untyped;
+  relaunch_of: number | null;
+  relaunch_state: DomainRelaunchState;
+  relaunch_of_code: string | null;
   pid: number | null;
   cwd: string | null;
-  presence: Untyped;
-  presence_note: Untyped;
-  presence_at: Untyped;
-  metrics: Untyped;
-  end: Untyped;
+  presence: DomainPresenceState | null;
+  presence_note: string | null;
+  presence_at: string | null;
+  metrics: SessionMetricsView | null;
+  end: string | null;
   disconnection: PulseDisconnectionJSON | null;
   delivery_blocked: PulseDeliveryBlockedJSON | null;
   answer: PulseAnswerJSON | null;
@@ -7260,8 +7269,8 @@ export interface UiSessionItem {
   tool_account_id: number | null;
   provider: string | null;
   account_label: string | null;
-  billing_tier: string | null;
-  waiting: Untyped;
+  billing_tier: DomainBillingTier | null;
+  waiting: boolean | null;
   model: string | null;
   effort: UiSessionEffort | null;
   level: string | null;
@@ -7274,7 +7283,7 @@ export interface UiSessionItem {
   last_activity: UiSessionLastActivity;
   last_seen_at: string;
   last_pulse_at: string | null;
-  waiting_until: Untyped;
+  waiting_until: string | null;
   state: string;
   answer: UiSessionAnswer | null;
   delivery_blocked: string | null;
@@ -7283,11 +7292,11 @@ export interface UiSessionItem {
   end_reason: Apiv3SessionEndReason | null;
   end: UiSessionEndPolicy;
   requested_end: UiSessionActionRef | null;
-  resume: Untyped;
-  metrics: Untyped;
+  resume: UiSessionResume | null;
+  metrics: SessionMetricsView | null;
   compaction_requested: UiSessionActionRef | null;
-  presence: Untyped;
-  presence_note: Untyped;
+  presence: DomainPresenceState | null;
+  presence_note: string | null;
   presence_at: string | null;
   handoff: UiSessionHandoff | null;
   takeover_of: UiSessionTakeoverOf | null;
@@ -7314,6 +7323,12 @@ export interface UiSessionResponse {
   passkeys: boolean;
   setup_required: boolean;
   user: UiSessionUser | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi.uiSessionResume */
+export interface UiSessionResume {
+  key?: string;
+  tool?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiSessionTakeoverOf */
@@ -7364,7 +7379,7 @@ export interface UiSessionsListResponse {
   ended: number;
   ended_since_days: number;
   active: boolean;
-  auto_handoff: Untyped;
+  auto_handoff: AutoHandoffSettingsResponse | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiSetAutoPickResponse */

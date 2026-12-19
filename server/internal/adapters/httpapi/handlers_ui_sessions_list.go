@@ -198,7 +198,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 		},
 		LastSeenAt:      sr.LastSeenAt.UTC().Format(time.RFC3339Nano),
 		LastPulseAt:     usageTimeStrPtr(lastPulseAt),
-		State:           liveState,
+		State:           domain.SessionState(liveState),
 		Answer:          uiSessionAnswerFrom(answer),
 		DeliveryBlocked: sr.DelivBlocked,
 		StartedAt:       sr.StartedAt.UTC().Format(time.RFC3339Nano),
@@ -206,7 +206,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 		EndReason:       uiSessionEndReasonPtr(sr.EndReason),
 		End:             buildUISessionEndPolicy(sr, isSpawned, sr.Deliverer),
 		RequestedEnd:    reqEndVal,
-		Metrics: buildSessionMetricsView(bCtx.now, SessionMetricsInput{
+		Metrics: ptrOf(buildSessionMetricsView(bCtx.now, SessionMetricsInput{
 			Model:          sr.Model,
 			AgentType:      sr.AgentType,
 			ContextUsed:    sr.CtxUsed,
@@ -220,7 +220,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 			InTurn:         inTurn,
 			LastSeenAt:     &sr.LastSeenAt,
 			DeclaredModels: lookupDeclaredModelsForSession(bCtx.declaredModels, sr.MachineID, sr.AgentType),
-		}),
+		})),
 		CompactionRequested: compReqVal,
 		Presence:            presVal,
 		PresenceNote:        presNote,
