@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 const (
@@ -25,7 +27,7 @@ type forYouCompactionJSON struct {
 	Requester   *string            `json:"requester"`
 	SessionCode string             `json:"session_code"`
 	SessionRole *string            `json:"session_role"`
-	State       string             `json:"state"`
+	State       domain.ActionState `json:"state"`
 	Type        string             `json:"type"`
 	Why         *string            `json:"why"`
 
@@ -111,7 +113,7 @@ func (rt *Router) forYouCompactions(ctx context.Context, userID int64, now time.
 			Requester:   optionalString(cr.requesterHandle),
 			SessionCode: cr.sCode,
 			SessionRole: cr.sRole,
-			State:       cr.actState,
+			State:       domain.ActionState(cr.actState),
 			Type:        cr.actType,
 			Why:         why,
 			session:     cr.sessID,

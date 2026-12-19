@@ -241,7 +241,7 @@ func (rt *Router) recipientsStatusToJSONForViewer(ctx context.Context, list []do
 			Line:              line,
 			SessionsOpen:      r.SessionsOpen,
 			SessionsListening: r.SessionsListening,
-			LastSeenAt:        nullableTime(r.LastSeenAt),
+			LastSeenAt:        nullableTimeStr(r.LastSeenAt),
 		})
 	}
 	return out
@@ -389,7 +389,7 @@ func (rt *Router) handleListThreadRequests(w http.ResponseWriter, r *http.Reques
 		Items:      items,
 		Total:      page.Total,
 		HasMore:    page.HasMore,
-		NextCursor: nullableString(page.NextCursor),
+		NextCursor: nullableStrPtr(page.NextCursor),
 	})
 }
 
@@ -459,7 +459,7 @@ type threadRequestsPayload struct {
 	Items      []messageJSON `json:"items"`
 	Total      int           `json:"total"`
 	HasMore    bool          `json:"has_more"`
-	NextCursor any           `json:"next_cursor"`
+	NextCursor *string       `json:"next_cursor"`
 }
 
 type updateRequestStatusRequestJSON struct {

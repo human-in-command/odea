@@ -45,7 +45,7 @@ type blockResponse struct {
 	Status          *string                       `json:"status"`
 	ThreadID        int64                         `json:"thread_id"`
 	Title           *string                       `json:"title"`
-	Type            string                        `json:"type"`
+	Type            domain.BlockType              `json:"type"`
 	Version         int                           `json:"version"`
 }
 
@@ -134,7 +134,7 @@ func blockToJSON(b domain.Block) blockResponse {
 		ThreadID:      b.ThreadID,
 		Position:      b.Position,
 		Round:         b.Round,
-		Type:          b.Type,
+		Type:          domain.BlockType(b.Type),
 		Content:       b.Content,
 		Heading:       sectionTitle,
 		Title:         sectionTitle,
@@ -191,13 +191,13 @@ type blockVersionsResponse struct {
 // blockCreatedResponse is POST .../decks/{id}/blocks: the new block, with its
 // identifiers repeated at the top level.
 type blockCreatedResponse struct {
-	Block      blockResponse `json:"block"`
-	DocumentID int64         `json:"document_id"`
-	ID         int64         `json:"id"`
-	Position   int           `json:"position"`
-	Round      int           `json:"round"`
-	Type       string        `json:"type"`
-	Version    int           `json:"version"`
+	Block      blockResponse    `json:"block"`
+	DocumentID int64            `json:"document_id"`
+	ID         int64            `json:"id"`
+	Position   int              `json:"position"`
+	Round      int              `json:"round"`
+	Type       domain.BlockType `json:"type"`
+	Version    int              `json:"version"`
 }
 
 // blockChangedResponse is the answer of a change to one block (status): the

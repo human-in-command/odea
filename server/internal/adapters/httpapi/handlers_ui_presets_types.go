@@ -15,7 +15,7 @@ type uiPresetsListResponse struct {
 	Items      []uiPreset `json:"items"`
 	Total      int        `json:"total"`
 	HasMore    bool       `json:"has_more"`
-	NextCursor any        `json:"next_cursor"`
+	NextCursor *string    `json:"next_cursor"`
 }
 
 // uiPresetDeleteResponse answers a preset deletion; deleted and removed both

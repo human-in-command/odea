@@ -160,3 +160,95 @@ func AllReconnectSteps() []ReconnectStep {
 
 // Valid reports whether s is one of the closed list.
 func (s ReconnectStep) Valid() bool { return inList(s, AllReconnectSteps()) }
+
+// ChoiceKind is the kind of a machine configuration choice.
+type ChoiceKind string
+
+// Choice kinds beyond the untyped constants in zdr.go.
+const (
+	ChoiceKindTool        ChoiceKind = "tool"
+	ChoiceKindToolAccount ChoiceKind = "tool_account"
+)
+
+// AllChoiceKinds returns every choice kind.
+func AllChoiceKinds() []ChoiceKind {
+	return []ChoiceKind{
+		ChoiceKindRepository,
+		ChoiceKindRoot,
+		ChoiceKindTool,
+		ChoiceKindToolAccount,
+		ChoiceKindTrustedRoot,
+	}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k ChoiceKind) Valid() bool { return inList(k, AllChoiceKinds()) }
+
+// ChoiceState is the operator decision on a machine configuration item.
+type ChoiceState string
+
+// AllChoiceStates returns every choice state.
+func AllChoiceStates() []ChoiceState {
+	return []ChoiceState{ChoiceStateConfirmed, ChoiceStateExcluded}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s ChoiceState) Valid() bool { return inList(s, AllChoiceStates()) }
+
+// ConnectorAckCode is the rejection reason code for a connector metrics/activity entry.
+type ConnectorAckCode string
+
+// Connector acknowledgment rejection codes.
+const (
+	ConnectorAckCapabilityNotForConnector ConnectorAckCode = "capability_not_for_connector"
+	ConnectorAckCapabilityUndeclared      ConnectorAckCode = "capability_undeclared"
+	ConnectorAckEmptyReport               ConnectorAckCode = "empty_report"
+	ConnectorAckInvalidField              ConnectorAckCode = "invalid_field"
+	ConnectorAckOtherMachine              ConnectorAckCode = "other_machine"
+	ConnectorAckSessionEnded              ConnectorAckCode = "session_ended"
+	ConnectorAckToolExcluded              ConnectorAckCode = "tool_excluded"
+	ConnectorAckUnknownSession            ConnectorAckCode = "unknown_session"
+)
+
+// AllConnectorAckCodes returns every connector acknowledgment rejection code.
+func AllConnectorAckCodes() []ConnectorAckCode {
+	return []ConnectorAckCode{
+		ConnectorAckCapabilityNotForConnector,
+		ConnectorAckCapabilityUndeclared,
+		ConnectorAckEmptyReport,
+		ConnectorAckInvalidField,
+		ConnectorAckOtherMachine,
+		ConnectorAckSessionEnded,
+		ConnectorAckToolExcluded,
+		ConnectorAckUnknownSession,
+	}
+}
+
+// Valid reports whether c is one of the closed list.
+func (c ConnectorAckCode) Valid() bool { return inList(c, AllConnectorAckCodes()) }
+
+// WaitRejectedCode is the reason a connector wait rejected a session cursor.
+type WaitRejectedCode string
+
+// Wait rejection codes.
+const (
+	WaitRejectedEnded         WaitRejectedCode = "ended"
+	WaitRejectedFutureCursor  WaitRejectedCode = "future_cursor"
+	WaitRejectedInvalidCursor WaitRejectedCode = "invalid_cursor"
+	WaitRejectedUnclaimed     WaitRejectedCode = "unclaimed"
+	WaitRejectedUnknown       WaitRejectedCode = "unknown"
+)
+
+// AllWaitRejectedCodes returns every wait rejection code.
+func AllWaitRejectedCodes() []WaitRejectedCode {
+	return []WaitRejectedCode{
+		WaitRejectedEnded,
+		WaitRejectedFutureCursor,
+		WaitRejectedInvalidCursor,
+		WaitRejectedUnclaimed,
+		WaitRejectedUnknown,
+	}
+}
+
+// Valid reports whether c is one of the closed list.
+func (c WaitRejectedCode) Valid() bool { return inList(c, AllWaitRejectedCodes()) }

@@ -28,6 +28,9 @@ type agentIdentityResponse struct {
 	ToolAccountID    *int64  `json:"tool_account_id,omitempty"`
 }
 
+func (*agentIdentityResponse) isMessageAuthor()       {}
+func (*agentIdentityResponse) isAnnouncementTakenBy() {}
+
 // toResponse is the agent as its own owner sees it.
 func (a agentIdentityRow) toResponse() *agentIdentityResponse {
 	out := &agentIdentityResponse{

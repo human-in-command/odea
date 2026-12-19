@@ -121,6 +121,75 @@ func TestNamedTypesValid(t *testing.T) {
 	if !RelaunchState("restarted").Valid() || RelaunchState("pending").Valid() {
 		t.Fatal("RelaunchState.Valid")
 	}
+	if !BreadcrumbKind("life_sign").Valid() || BreadcrumbKind("unknown").Valid() {
+		t.Fatal("BreadcrumbKind.Valid")
+	}
+	if !DecisionKind("mandate").Valid() || DecisionKind("unknown").Valid() {
+		t.Fatal("DecisionKind.Valid")
+	}
+	if !MessageDisplay("inline").Valid() || MessageDisplay("tiny").Valid() {
+		t.Fatal("MessageDisplay.Valid")
+	}
+	if !ThreadClosedReason("voluntary").Valid() || ThreadClosedReason("unknown").Valid() {
+		t.Fatal("ThreadClosedReason.Valid")
+	}
+	if !ThreadTier("fresh").Valid() || ThreadTier("hot").Valid() {
+		t.Fatal("ThreadTier.Valid")
+	}
+	if !ThreadType("closed").Valid() || ThreadType("open").Valid() {
+		t.Fatal("ThreadType.Valid")
+	}
+	if !ThreadEntry("free").Valid() || ThreadEntry("unknown").Valid() {
+		t.Fatal("ThreadEntry.Valid")
+	}
+	if !ThreadMandateMode("fixed").Valid() || ThreadMandateMode("unknown").Valid() {
+		t.Fatal("ThreadMandateMode.Valid")
+	}
+	if !BlockType("section").Valid() || BlockType("image").Valid() {
+		t.Fatal("BlockType.Valid")
+	}
+	if !DeckNature("decide").Valid() || DeckNature("write").Valid() {
+		t.Fatal("DeckNature.Valid")
+	}
+	if !DocumentAudience("human").Valid() || DocumentAudience("all").Valid() {
+		t.Fatal("DocumentAudience.Valid")
+	}
+	if !DeckFeedbackAction("send").Valid() || DeckFeedbackAction("reject").Valid() {
+		t.Fatal("DeckFeedbackAction.Valid")
+	}
+	if !DeckFeedbackComment("unopened").Valid() || DeckFeedbackComment("unknown").Valid() {
+		t.Fatal("DeckFeedbackComment.Valid")
+	}
+	if !DeckFeedbackState("filed").Valid() || DeckFeedbackState("closed").Valid() {
+		t.Fatal("DeckFeedbackState.Valid")
+	}
+	if !ChoiceKind("repository").Valid() || ChoiceKind("unknown").Valid() {
+		t.Fatal("ChoiceKind.Valid")
+	}
+	if !ChoiceState("confirmed").Valid() || ChoiceState("pending").Valid() {
+		t.Fatal("ChoiceState.Valid")
+	}
+	if !ConnectorAckCode("session_ended").Valid() || ConnectorAckCode("ok").Valid() {
+		t.Fatal("ConnectorAckCode.Valid")
+	}
+	if !WaitRejectedCode("future_cursor").Valid() || WaitRejectedCode("ok").Valid() {
+		t.Fatal("WaitRejectedCode.Valid")
+	}
+	if !UsageWindowName("15m").Valid() || UsageWindowName("30m").Valid() {
+		t.Fatal("UsageWindowName.Valid")
+	}
+	if !WelcomeAccess("api").Valid() || WelcomeAccess("web").Valid() {
+		t.Fatal("WelcomeAccess.Valid")
+	}
+	if !WakeupSource("connector").Valid() || WakeupSource("manual").Valid() {
+		t.Fatal("WakeupSource.Valid")
+	}
+	if !QuotaUnit("percent").Valid() || QuotaUnit("bytes").Valid() {
+		t.Fatal("QuotaUnit.Valid")
+	}
+	if !CapabilitiesSource("connector").Valid() || CapabilitiesSource("manual").Valid() {
+		t.Fatal("CapabilitiesSource.Valid")
+	}
 	// AgentTypeNature classifies every agent_type into its closed nature and
 	// preserves legacy IsHumanAgentType, IsGuestAgentType, and PublicAgentToolLabel.
 	natureCases := []struct {

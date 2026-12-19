@@ -136,7 +136,7 @@ type adminRefusalsResponseJSON struct {
 	Items      []authRefusalEntryJSON `json:"items"`
 	Total      int64                  `json:"total"`
 	HasMore    bool                   `json:"has_more"`
-	NextCursor any                    `json:"next_cursor"`
+	NextCursor *string                `json:"next_cursor"`
 }
 
 func (rt *Router) handleAdminRefusals(w http.ResponseWriter, r *http.Request) {
@@ -207,9 +207,9 @@ func (rt *Router) handleAdminRefusals(w http.ResponseWriter, r *http.Request) {
 	}
 
 	hasMore := int64(offset+len(items)) < total
-	var nextCursor any
+	var nextCursor *string
 	if hasMore {
-		nextCursor = strconv.Itoa(offset + len(items))
+		nextCursor = ptrOf(strconv.Itoa(offset + len(items)))
 	}
 	WriteJSON(w, http.StatusOK, adminRefusalsResponseJSON{
 		Items:      items,
@@ -235,7 +235,7 @@ type adminWriteRefusalsResponseJSON struct {
 	Items      []writeRefusalEntryJSON `json:"items"`
 	Total      int64                   `json:"total"`
 	HasMore    bool                    `json:"has_more"`
-	NextCursor any                     `json:"next_cursor"`
+	NextCursor *string                 `json:"next_cursor"`
 }
 
 func (rt *Router) handleAdminWriteRefusals(w http.ResponseWriter, r *http.Request) {
@@ -322,9 +322,9 @@ func (rt *Router) handleAdminWriteRefusals(w http.ResponseWriter, r *http.Reques
 	}
 
 	hasMore := int64(offset+len(items)) < total
-	var nextCursor any
+	var nextCursor *string
 	if hasMore {
-		nextCursor = strconv.Itoa(offset + len(items))
+		nextCursor = ptrOf(strconv.Itoa(offset + len(items)))
 	}
 	WriteJSON(w, http.StatusOK, adminWriteRefusalsResponseJSON{
 		Items:      items,

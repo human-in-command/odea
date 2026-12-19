@@ -42,13 +42,17 @@ func nullableTimeStr(t *time.Time) *string {
 
 // canonicalRawJSON decodes raw JSON into any and re-encodes it, preserving
 // alphabetical map key order, compact whitespace, and float64 formatting;
-// invalid or empty input returns nil (which encodes as null).
+// invalid, empty, or JSON-null input returns nil so omitempty fields stay
+// absent instead of rendering "null".
 func canonicalRawJSON(raw []byte) json.RawMessage {
 	if len(raw) == 0 {
 		return nil
 	}
 	var v any
 	if json.Unmarshal(raw, &v) != nil {
+		return nil
+	}
+	if v == nil {
 		return nil
 	}
 	b, err := json.Marshal(v)
