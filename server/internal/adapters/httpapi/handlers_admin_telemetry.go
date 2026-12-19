@@ -358,11 +358,9 @@ func (rt *Router) queryArbitrationTelemetry(ctx context.Context) arbitrationTele
 		byTool = append(byTool, arbitrationToolCountJSON{ChosenTool: tl.Key, Count: tl.Count})
 	}
 	for _, row := range data.Recent {
-		var quota any
+		quota := json.RawMessage("{}")
 		if len(row.RawQuota) > 0 && json.Valid(row.RawQuota) {
 			quota = json.RawMessage(row.RawQuota)
-		} else {
-			quota = struct{}{}
 		}
 		recent = append(recent, arbitrationRecentJSON{
 			ID:              row.ID,

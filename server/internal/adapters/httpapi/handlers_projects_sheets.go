@@ -394,8 +394,8 @@ func (rt *Router) handleUIListThreadSheets(w http.ResponseWriter, r *http.Reques
 			CanManage:          it.CanManage,
 			ShowableOutside:    it.ShowableOutside,
 			NeedsHumanApproval: it.NeedsHumanApproval,
-			DecidedAt:          formatOptionalTime(it.DecidedAt),
-			DecidedBy:          nullableStringJSON(it.DecidedBy),
+			DecidedAt:          nullableTimeStr(it.DecidedAt),
+			DecidedBy:          nullableStrPtr(it.DecidedBy),
 			Sheet:              it.Sheet,
 		})
 	}
@@ -457,9 +457,9 @@ type alertJSON struct {
 	Reason       string                  `json:"reason"`
 	Diff         []domain.SheetDiffEntry `json:"diff"`
 	CreatedAt    string                  `json:"created_at"`
-	ResolvedAt   any                     `json:"resolved_at"`
-	ResolvedBy   any                     `json:"resolved_by"`
-	Resolution   any                     `json:"resolution"`
+	ResolvedAt   *string                 `json:"resolved_at"`
+	ResolvedBy   *string                 `json:"resolved_by"`
+	Resolution   *string                 `json:"resolution"`
 }
 
 type checkSheetPayload struct {
@@ -506,8 +506,8 @@ type threadSheetItemJSON struct {
 	CanManage          bool                 `json:"can_manage"`
 	ShowableOutside    bool                 `json:"showable_outside"`
 	NeedsHumanApproval bool                 `json:"needs_human_approval"`
-	DecidedAt          any                  `json:"decided_at"`
-	DecidedBy          any                  `json:"decided_by"`
+	DecidedAt          *string              `json:"decided_at"`
+	DecidedBy          *string              `json:"decided_by"`
 	Sheet              domain.ShowableSheet `json:"sheet"`
 }
 
@@ -562,8 +562,8 @@ func alertToJSON(a domain.RepositoryAlert) alertJSON {
 		Reason:       a.Reason,
 		Diff:         a.Diff,
 		CreatedAt:    a.CreatedAt.UTC().Format(time.RFC3339Nano),
-		ResolvedAt:   formatOptionalTime(a.ResolvedAt),
-		ResolvedBy:   nullableStringJSON(a.ResolvedBy),
-		Resolution:   nullableStringJSON(a.Resolution),
+		ResolvedAt:   nullableTimeStr(a.ResolvedAt),
+		ResolvedBy:   nullableStrPtr(a.ResolvedBy),
+		Resolution:   nullableStrPtr(a.Resolution),
 	}
 }
