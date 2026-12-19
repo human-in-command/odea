@@ -88,27 +88,44 @@ func TestNamedTypesValid(t *testing.T) {
 	if !StarterState("ready").Valid() || StarterState("busy").Valid() {
 		t.Fatal("StarterState.Valid")
 	}
-	// AgentTypeNature classifies every agent_type into its closed nature.
+	// AgentTypeNature classifies every agent_type into its closed nature and
+	// preserves legacy IsHumanAgentType, IsGuestAgentType, and PublicAgentToolLabel.
 	natureCases := []struct {
-		raw  string
-		want AgentNature
+		raw       string
+		want      AgentNature
+		wantHuman bool
+		wantGuest bool
+		wantLabel string
 	}{
-		{"human", AgentNatureHuman},
-		{"humain", AgentNatureHuman},
-		{" Human ", AgentNatureHuman},
-		{"guest", AgentNatureGuest},
-		{"invite", AgentNatureGuest},
-		{"gateway", AgentNatureGuest},
-		{"application", AgentNatureApplication},
-		{"app", AgentNatureApplication},
-		{"claude-code", AgentNatureTool},
-		{"gemini", AgentNatureTool},
-		{"", AgentNatureTool},
+		{"guest", AgentNatureGuest, false, true, ""},
+		{"invite", AgentNatureGuest, false, true, ""},
+		{"gateway", AgentNatureTool, false, false, ToolDisplayName("gateway")},
+		{"app", AgentNatureApplication, false, false, ""},
+		{"application", AgentNatureApplication, false, false, ""},
+		{"human", AgentNatureHuman, true, false, ""},
+		{"humain", AgentNatureHuman, true, false, ""},
+		{" HUMAN ", AgentNatureHuman, true, false, ""},
+		{"Guest", AgentNatureGuest, false, true, ""},
+		{"claude-code", AgentNatureTool, false, false, ToolDisplayName("claude-code")},
+		{"gemini", AgentNatureTool, false, false, ToolDisplayName("gemini")},
+		{"", AgentNatureTool, false, false, ""},
 	}
 	for _, tc := range natureCases {
 		if got := AgentTypeNature(tc.raw); got != tc.want {
 			t.Fatalf("AgentTypeNature(%q) = %q, want %q", tc.raw, got, tc.want)
 		}
+		if got := IsHumanAgentType(tc.raw); got != tc.wantHuman {
+			t.Fatalf("IsHumanAgentType(%q) = %v, want %v", tc.raw, got, tc.wantHuman)
+		}
+		if got := IsGuestAgentType(tc.raw); got != tc.wantGuest {
+			t.Fatalf("IsGuestAgentType(%q) = %v, want %v", tc.raw, got, tc.wantGuest)
+		}
+		if got := PublicAgentToolLabel(tc.raw); got != tc.wantLabel {
+			t.Fatalf("PublicAgentToolLabel(%q) = %q, want %q", tc.raw, got, tc.wantLabel)
+		}
+	}
+	if !IsGatewayAgentType("gateway") || !IsGatewayAgentType("guest") || !IsGatewayAgentType("invite") || IsGatewayAgentType("claude-code") {
+		t.Fatal("IsGatewayAgentType mismatch")
 	}
 	// A value already stored converts and is kept as is.
 	if got := ThreadState("legacy"); string(got) != "legacy" {

@@ -399,7 +399,7 @@ func (u UnreceivedMessage) FormatLineForViewer(viewerUserID int64) string {
 	}
 	isForeign := viewerUserID > 0 && u.AuthorOwnerUserID > 0 && u.AuthorOwnerUserID != viewerUserID
 	isHuman := IsHumanAgentType(u.AuthorType)
-	isGuest := IsGuestAgentType(u.AuthorType) || strings.EqualFold(u.AuthorMachine, "gateway")
+	isGuest := IsGatewayAgentType(u.AuthorType) || strings.EqualFold(u.AuthorMachine, "gateway")
 	who := u.AuthorName
 	if isForeign && !isHuman && !isGuest {
 		if pub := strings.TrimSpace(u.AuthorPublicName); pub != "" {

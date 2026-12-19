@@ -57,7 +57,7 @@ func isHumanAgentType(t string) bool {
 }
 
 func isGatewayParticipant(agentType, machine, handle string) bool {
-	if domain.IsGuestAgentType(agentType) {
+	if domain.IsGatewayAgentType(agentType) {
 		return true
 	}
 	if strings.EqualFold(strings.TrimSpace(machine), "gateway") {
