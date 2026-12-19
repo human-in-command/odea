@@ -88,6 +88,24 @@ func TestNamedTypesValid(t *testing.T) {
 	if !StarterState("ready").Valid() || StarterState("busy").Valid() {
 		t.Fatal("StarterState.Valid")
 	}
+	if !DeckAccessMode("edit").Valid() || DeckAccessMode("write").Valid() {
+		t.Fatal("DeckAccessMode.Valid")
+	}
+	if !DeckNature("decide").Valid() || DeckNature("draft").Valid() {
+		t.Fatal("DeckNature.Valid")
+	}
+	if !DeckAudience("agents").Valid() || DeckAudience("all").Valid() {
+		t.Fatal("DeckAudience.Valid")
+	}
+	if !DeckInboxComment("automatic").Valid() || DeckInboxComment("other").Valid() {
+		t.Fatal("DeckInboxComment.Valid")
+	}
+	if !ProposalOperation("archive").Valid() || ProposalOperation("add").Valid() {
+		t.Fatal("ProposalOperation.Valid")
+	}
+	if !ProposalState("withdrawn").Valid() || ProposalState("pending").Valid() {
+		t.Fatal("ProposalState.Valid")
+	}
 	// AgentTypeNature classifies every agent_type into its closed nature and
 	// preserves legacy IsHumanAgentType, IsGuestAgentType, and PublicAgentToolLabel.
 	natureCases := []struct {

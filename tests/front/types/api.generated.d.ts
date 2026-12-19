@@ -1296,7 +1296,7 @@ export interface DeckInboxItemJSON {
   origin_thread_subject: string;
   is_origin: boolean;
   access_mode: string;
-  attached_threads: Untyped;
+  attached_threads: DeckThreadLinkResponse[] | null;
   attached_count: number;
   title: string;
   nature: string;
@@ -1306,18 +1306,18 @@ export interface DeckInboxItemJSON {
   to_review: number;
   blocks: number;
   activity_at: string;
-  seen_at: Untyped;
+  seen_at: string | null;
   news: DeckNewsJSON;
-  state: string;
+  state: DomainForYouItemState;
   comment: string | null;
-  opened_at: Untyped;
-  filed_at: Untyped;
-  archived_at: Untyped;
+  opened_at: string | null;
+  filed_at: string | null;
+  archived_at: string | null;
   pinned: boolean;
-  pinned_at: Untyped;
+  pinned_at: string | null;
   pinned_by: string | null;
   author: string;
-  author_role: Untyped;
+  author_role: string | null;
   thread_state: string;
   created_at: string;
   version_max: number;
@@ -1337,7 +1337,7 @@ export interface DeckInboxPageJSON {
   items: DeckInboxItemJSON[] | null;
   total: number;
   has_more: boolean;
-  next_cursor: Untyped;
+  next_cursor: string | null;
   counts: DeckViewCountsJSON;
 }
 
@@ -1936,6 +1936,9 @@ export interface DomainConnectorIncident {
   occurred_at: string;
   created_at: string;
 }
+
+/** Go: odea/server/internal/domain.ForYouItemState */
+export type DomainForYouItemState = 'filed' | 'modified' | 'new' | 'open';
 
 /** Go: odea/server/internal/domain.GatewayState */
 export type DomainGatewayState = 'active' | 'expired' | 'revoked' | 'to_activate';
