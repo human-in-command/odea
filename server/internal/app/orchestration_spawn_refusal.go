@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 
@@ -416,6 +417,7 @@ func (s *OrchestrationService) notifySpawnRefusal(
 	content, refusal := formatSpawnRefusalMessage(role, machine, tool, model, reason, reasonCode, details, targetThreadID, originThreadID)
 	_, evData, evErr := domain.EncodeEventFields(refusal)
 	if evErr != nil {
+		s.warnSpawnRefusal("spawn refusal line not written", targetThreadID, evErr)
 		return
 	}
 
@@ -428,6 +430,7 @@ func (s *OrchestrationService) notifySpawnRefusal(
 		for _, tid := range notifyThreads {
 			mid, err := s.repo.PostThreadSystemMessage(postCtx, tid, content, "launch_failed", evData, now)
 			if err != nil {
+				s.warnSpawnRefusal("spawn refusal line not written", tid, err)
 				continue
 			}
 			if mid > 0 {
@@ -523,4 +526,13 @@ func formatSpawnFailureMessage(act domain.Action, reason, reasonCode string) (st
 		TargetThreadID: targetThreadID,
 		Tool:           tool,
 	}
+}
+
+// warnSpawnRefusal logs a refusal line that could not be written: the refusal
+// itself is already answered, so the failure is only reported.
+func (s *OrchestrationService) warnSpawnRefusal(msg string, threadID int64, err error) {
+	if s.logger == nil {
+		return
+	}
+	s.logger.Warn(msg, slog.Int64("thread_id", threadID), slog.String("error", err.Error()))
 }

@@ -12,6 +12,11 @@ import (
 
 // notSilentSystemMessageSQL excludes silent system events (matching
 // domain.IsSilentSystemEvent) from push delivery and pending inbox counts.
+//
+// The "by" and "cause" tests are wrapped in COALESCE so a typed invited line, which
+// has no "by", does not turn the whole NOT(...) into NULL. The delivery rule that
+// the former NULL gave by accident is written out instead: an invited line with no
+// "by", a missing or "requested" cause and no "pending" is not delivered.
 const notSilentSystemMessageSQL = `
 		  AND (m.event IS NULL OR m.event <> 'waiting_turn')
 		  AND NOT (
@@ -30,10 +35,15 @@ const notSilentSystemMessageSQL = `
 		          OR (m.event = 'invited' AND (
 		              m.event_data ?| ARRAY[
 		                  'successor', 'handoff', 'handoff_id', 'successor_session_id',
-		                  'releve', 'provider', 'provider_label', 'provider_libelle', 'credit'
+		                  'releve', 'provider', 'provider_label', 'provider_libelle', 'credit', 'credit_moved'
 		              ]
 		              OR COALESCE(m.event_data->>'by', '') IN ('handoff', 'credit_exhausted')
-		              OR COALESCE(m.event_data->>'cause', '') IN ('handoff', 'credit_exhausted')
+		              OR COALESCE(m.event_data->>'cause', '') IN ('handoff', 'credit_exhausted', 'credit_moved')
+		              OR (
+		                  NOT (m.event_data ? 'by')
+		                  AND COALESCE(m.event_data->>'cause', 'requested') = 'requested'
+		                  AND NOT (m.event_data ? 'pending')
+		              )
 		          ))
 		      )
 		  )

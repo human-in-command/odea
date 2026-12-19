@@ -205,6 +205,7 @@ const (
 	InviteCauseHandoff         InviteCause = "handoff"
 	InviteCauseCreditExhausted InviteCause = "credit_exhausted"
 	InviteCauseCreditMoved     InviteCause = "credit_moved"
+	InviteCauseTurnCutWait     InviteCause = "turn_cut_wait"
 	InviteCauseZDR             InviteCause = "zdr"
 	InviteCauseWakeFailed      InviteCause = "wake_failed"
 	InviteCauseGateway         InviteCause = "gateway"
@@ -214,7 +215,7 @@ const (
 func (c InviteCause) Valid() bool {
 	switch c {
 	case InviteCauseRequested, InviteCauseLaunch, InviteCauseHandoff,
-		InviteCauseCreditExhausted, InviteCauseCreditMoved, InviteCauseZDR,
+		InviteCauseCreditExhausted, InviteCauseCreditMoved, InviteCauseTurnCutWait, InviteCauseZDR,
 		InviteCauseWakeFailed, InviteCauseGateway:
 		return true
 	default:

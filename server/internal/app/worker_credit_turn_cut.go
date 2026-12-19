@@ -103,15 +103,13 @@ func (s *WorkerService) postTurnCutLines(ctx context.Context, c creditBlockedSes
 	var lineEvent domain.ThreadEvent
 	if event == "wake" {
 		// Delivered to the session like a wake-up: the line is the occurrence.
-		lineEvent = domain.WakeEvent{Cause: by, HasNumber: true, Text: content, What: domain.WakeWhatOccurrence}
+		lineEvent = domain.TurnCutResumeEvent(content)
 	} else {
-		lineEvent = domain.InvitedEvent{
-			Cause:  domain.InviteCauseCreditExhausted,
-			Credit: &domain.CreditExhaustedDetail{Paused: true, Provider: c.provider, Reason: by, Session: sessionLabel},
-		}
+		lineEvent = domain.TurnCutWaitEvent(c.provider, sessionLabel)
 	}
 	msgEvent, evData, encErr := domain.EncodeEventFields(lineEvent)
 	if encErr != nil {
+		s.logger.Warn("turn cut line not written", slog.Int64("session_id", c.sess.SessionID), slog.String("cause", by), slog.String("error", encErr.Error()))
 		return nil
 	}
 	var events []pendingThreadEvent
@@ -128,7 +126,11 @@ func (s *WorkerService) postTurnCutLines(ctx context.Context, c creditBlockedSes
 			msgID, inserted, txErr = s.repo.InsertSystemMessage(txCtx, tid, content, msgEvent, evData, nil, nil, now)
 			return txErr
 		})
-		if err != nil || !inserted {
+		if err != nil {
+			s.logger.Warn("turn cut line not written", slog.Int64("session_id", c.sess.SessionID), slog.Int64("thread_id", tid), slog.String("cause", by), slog.String("error", err.Error()))
+			continue
+		}
+		if !inserted {
 			continue
 		}
 		payload := map[string]any{"thread_id": tid, "message_id": msgID, "session_id": c.sess.SessionID, "provider": c.provider}
@@ -151,12 +153,7 @@ func (s *WorkerService) postMovedLinesTx(txCtx context.Context, c creditBlockedS
 	}
 	label := fmt.Sprintf("%s@%s#%s", c.sess.AgentName, c.sess.MachineName, c.sess.Code)
 	content := fmt.Sprintf("Moved %s from %s to %s/%s (%s).", label, c.provider, targetTool, targetModel, c.cause.Label())
-	event, evData, err := domain.EncodeEventFields(domain.InvitedEvent{
-		Cause: domain.InviteCauseCreditMoved,
-		CreditMoved: &domain.CreditMovedDetail{
-			CreditReason: string(c.cause), Model: targetModel, Provider: c.provider, Session: label, Tool: targetTool,
-		},
-	})
+	event, evData, err := domain.EncodeEventFields(domain.CreditMovedLineEvent(label, c.provider, targetTool, targetModel, string(c.cause)))
 	if err != nil {
 		return err
 	}

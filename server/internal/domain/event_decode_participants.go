@@ -196,6 +196,9 @@ func decodeInvitedEvent(raw json.RawMessage, content, causedBy string) (InvitedE
 	}
 	if r.AltBy == "passerelle" || r.By == "gateway" || r.AltCause == string(InviteCauseGateway) {
 		actor, guest, gw := decodeGatewayDetail(r.rawGatewayFields, content, false)
+		if guest == "" {
+			guest = r.Invitee
+		}
 		ev := InvitedEvent{Actor: actor, Cause: InviteCauseGateway, Gateway: gw, Invitee: guest}
 		return ev, ev.Required()
 	}
@@ -208,6 +211,11 @@ func decodeInvitedEvent(raw json.RawMessage, content, causedBy string) (InvitedE
 func decodeInvitedSpecialCause(r rawInvitedPayload) (InvitedEvent, bool) {
 	causeTag := firstNonEmpty(r.AltCause, r.AltBy, r.By)
 	switch causeTag {
+	case string(InviteCauseTurnCutWait):
+		if r.Credit != nil {
+			return InvitedEvent{Cause: InviteCauseTurnCutWait, Credit: r.Credit}, true
+		}
+		return InvitedEvent{Cause: InviteCauseTurnCutWait, Credit: &CreditExhaustedDetail{Provider: r.Provider, Session: r.Session}}, true
 	case "credit_exhausted", "credit_epuise":
 		if r.Credit != nil {
 			return InvitedEvent{Cause: InviteCauseCreditExhausted, Credit: r.Credit}, true

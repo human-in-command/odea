@@ -211,14 +211,7 @@ func (s *UIService) AdminReopenThread(ctx context.Context, actor domain.Actor, t
 	if reason != "" {
 		sysText = "Thread reopened by operator: " + reason
 	}
-	lineReason := reason
-	if lineReason == "" {
-		lineReason = domain.ReopenedNoReason
-	}
-	_, evData, err := domain.EncodeEventFields(domain.ReopenedEvent{
-		Actor:  domain.EventActorOf(actor, actor.Handle()),
-		Reason: lineReason,
-	})
+	_, evData, err := domain.ReopenedLine(domain.EventActorOf(actor, actor.Handle()), reason)
 	if err != nil {
 		return AdminReopenThreadResult{}, err
 	}

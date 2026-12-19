@@ -88,17 +88,7 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 		}
 		sinceStr := p.createdAt.UTC().Format("2006-01-02 15:04")
 		content := fmt.Sprintf("%s joined: invitation from %s pending since %s%s", inviteRef, p.invitedByLabel, sinceStr, historyNote)
-		acceptedEvent := domain.InvitedEvent{
-			Actor:     domain.NamedEventActor(p.invitedByKind, p.invitedByLabel),
-			AgentID:   agentID,
-			Cause:     domain.InviteCauseRequested,
-			Invitee:   inviteRef,
-			Pending:   domain.InvitePendingStateAccepted,
-			SessionID: sessionID,
-		}
-		if !p.includeHistory {
-			acceptedEvent.History = "without history"
-		}
+		acceptedEvent := domain.PendingInviteAcceptedEvent(p.invitedByKind, p.invitedByLabel, inviteRef, agentID, sessionID, p.includeHistory)
 		event, evRaw, err := domain.EncodeEventFields(acceptedEvent)
 		if err != nil {
 			return accepted, fmt.Errorf("encode pending invitation accepted message for thread %d: %w", p.threadID, err)

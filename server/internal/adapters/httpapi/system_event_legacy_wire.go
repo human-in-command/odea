@@ -186,6 +186,11 @@ func projectLegacyInvited(d eventData, e domain.InvitedEvent) {
 		projectLegacyGateway(d, e.Actor.Name, e.Invitee, e.Gateway)
 	case domain.InviteCauseCreditExhausted:
 		projectLegacyInvitedCredit(d, e.Credit)
+	case domain.InviteCauseTurnCutWait:
+		if e.Credit != nil {
+			setLegacyStr(d, "session", e.Credit.Session)
+			setLegacyStr(d, "provider", e.Credit.Provider)
+		}
 	case domain.InviteCauseZDR:
 		d["par"] = domain.ThreadZDREvent
 		if e.ZDR != nil {

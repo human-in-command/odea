@@ -388,18 +388,11 @@ func (s *WorkerService) warnGatewayRow(ctx context.Context, gw ports.WorkerGatew
 	if posted {
 		return 0, nil, nil
 	}
-	soonEvent, evData, err := domain.EncodeEventFields(domain.InvitedEvent{
-		Actor: domain.EventActor{Kind: domain.EventActorGateway, Name: gw.Name},
-		Cause: domain.InviteCauseGateway,
-		Gateway: &domain.GatewayEventDetail{
-			Deadline: deadlineStr, GatewayID: gw.ID, Step: domain.GatewayStepSoon,
-		},
-		Invitee: gw.Name,
-	})
+	mins := max(1, int(math.Round(remaining.Minutes())))
+	soonEvent, evData, err := domain.EncodeEventFields(domain.GatewaySoonEvent(gw.ID, gw.Name, deadlineStr, mins))
 	if err != nil {
 		return 0, nil, err
 	}
-	mins := max(1, int(math.Round(remaining.Minutes())))
 	content := fmt.Sprintf("Guest gateway %q expires in %d min.", gw.Name, mins)
 	var msgID int64
 	var inserted bool

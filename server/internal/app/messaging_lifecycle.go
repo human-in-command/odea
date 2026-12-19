@@ -475,14 +475,7 @@ func (s *MessagingService) postReopenThreadMessage(txCtx context.Context, th dom
 	if reason != "" {
 		content = fmt.Sprintf("Thread reopened: %s", reason)
 	}
-	lineReason := reason
-	if lineReason == "" {
-		lineReason = domain.ReopenedNoReason
-	}
-	reopenedEvent, reopenedData, err := domain.EncodeEventFields(domain.ReopenedEvent{
-		Actor:  domain.EventActorOf(actor, ident.handle),
-		Reason: lineReason,
-	})
+	reopenedEvent, reopenedData, err := domain.ReopenedLine(domain.EventActorOf(actor, ident.handle), reason)
 	if err != nil {
 		return updated, err
 	}

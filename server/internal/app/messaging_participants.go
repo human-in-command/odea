@@ -400,7 +400,7 @@ func (s *MessagingService) addInviteParticipant(txCtx context.Context, th domain
 			ByAgentID:   inviter.agentID,
 			BySessionID: lineSessionID(inviter.sessionID),
 			Cause:       domain.InviteCauseRequested,
-			Invitee:     domain.EventName(inviteRef),
+			Invitee:     inviteRef,
 			Reason:      reason,
 			SessionID:   lineSessionID(target.sessionID),
 		})

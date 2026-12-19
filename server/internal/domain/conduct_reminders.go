@@ -298,11 +298,11 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 		}
 		return false
 	case "invited":
-		if hasAny("successor", "handoff", "handoff_id", "successor_session_id", "releve", "provider", "provider_label", "provider_libelle", "credit") {
+		if hasAny("successor", "handoff", "handoff_id", "successor_session_id", "releve", "provider", "provider_label", "provider_libelle", "credit", "credit_moved") {
 			return true
 		}
 		for _, key := range []string{"by", "cause"} {
-			if tag, _ := data[key].(string); tag == "handoff" || tag == "credit_exhausted" {
+			if tag, _ := data[key].(string); tag == "handoff" || tag == "credit_exhausted" || tag == "credit_moved" {
 				return true
 			}
 		}

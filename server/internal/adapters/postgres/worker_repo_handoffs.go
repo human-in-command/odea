@@ -202,9 +202,7 @@ func (r *WorkerRepo) maybeExcludeAfterRepeatedAbandons(ctx context.Context, sess
 // autoHandoffBreakerLine is the thread line that says automatic handoffs stop.
 func autoHandoffBreakerLine(sessionID int64, label string, abandoned int) (string, string, []byte, error) {
 	content := domain.HandoffLineAutoSuspended(label, abandoned)
-	event, data, err := domain.EncodeEventFields(domain.LaunchFailedEvent{
-		AbandonedAuto: abandoned, Reason: content, SessionID: sessionID,
-	})
+	event, data, err := domain.EncodeEventFields(domain.AutoHandoffSuspendedEvent(sessionID, abandoned))
 	return content, event, data, err
 }
 

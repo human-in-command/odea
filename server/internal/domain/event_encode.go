@@ -15,26 +15,14 @@ func EncodeEventFields(ev ThreadEvent) (event string, data []byte, err error) {
 	return string(kind), raw, nil
 }
 
-// UnknownEventName stands for a name no one could give: a typed line always
-// names who it speaks of, and a write never fails for want of a name.
-const UnknownEventName = "unknown"
-
-// EventName is name trimmed, or UnknownEventName when it is blank.
-func EventName(name string) string {
-	if name = strings.TrimSpace(name); name != "" {
-		return name
-	}
-	return UnknownEventName
-}
-
 // AgentEventActor is an agent or session named by its handle.
 func AgentEventActor(name string) EventActor {
-	return EventActor{Kind: EventActorAgent, Name: EventName(name)}
+	return EventActor{Kind: EventActorAgent, Name: strings.TrimSpace(name)}
 }
 
 // HumanEventActor is a person named by their display name.
 func HumanEventActor(name string) EventActor {
-	return EventActor{Kind: EventActorHuman, Name: EventName(name)}
+	return EventActor{Kind: EventActorHuman, Name: strings.TrimSpace(name)}
 }
 
 // SystemEventActorName is how a line names Odea itself.
@@ -57,9 +45,15 @@ func EventActorOf(actor Actor, name string) EventActor {
 	return AgentEventActor(name)
 }
 
-// ReopenedNoReason is the reason a reopened line carries when nobody gave one:
-// the line always names a reason.
-const ReopenedNoReason = "no reason given"
+// ReopenedLine is the (event, event_data) pair of a reopened line. A reopening
+// nobody gave a reason for keeps no event data, as it always did: the screen then
+// shows the line's own text.
+func ReopenedLine(actor EventActor, reason string) (string, []byte, error) {
+	if strings.TrimSpace(reason) == "" {
+		return string(EventKindReopened), nil, nil
+	}
+	return EncodeEventFields(ReopenedEvent{Actor: actor, Reason: reason})
+}
 
 // WakeCadenceLabel describes how often a wake-up fires, for its thread line.
 func WakeCadenceLabel(intervalSeconds *int, days string) string {
@@ -82,7 +76,7 @@ func NamedEventActor(kind, name string) EventActor {
 	if !ok {
 		k = EventActorAgent
 	}
-	return EventActor{Kind: k, Name: EventName(name)}
+	return EventActor{Kind: k, Name: strings.TrimSpace(name)}
 }
 
 // ChainRefusalsOf is the refusals of a launch chain as a thread line carries them.

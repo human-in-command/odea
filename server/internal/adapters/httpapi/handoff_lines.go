@@ -50,7 +50,8 @@ func (rt *Router) shareHandoffLines(ctx context.Context, viewerUserID int64, ite
 	}
 	for _, l := range lines {
 		if !own[domain.HandoffLineID(l.data)] {
-			l.item.Content, l.item.EventData = domain.SharedHandoffLine(l.data)
+			content, shared := domain.SharedHandoffLine(l.data)
+			l.item.Content, l.item.EventData = content, eventData(shared)
 		}
 	}
 }

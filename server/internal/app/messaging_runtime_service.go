@@ -410,7 +410,7 @@ func (s *MessagingService) createLeaveSystemMessageInTx(txCtx context.Context, a
 		MandateLifted:  coversMandate,
 		Reason:         reason,
 		SessionID:      lineSessionID(ident.sessionID),
-		Who:            domain.EventName(ident.handle),
+		Who:            ident.handle,
 	}
 	event, evData, err := domain.EncodeEventFields(leftEvent)
 	if err != nil {

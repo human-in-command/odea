@@ -145,12 +145,16 @@ func (e InvitedEvent) Required() error {
 	switch e.Cause {
 	case InviteCauseGateway:
 		return e.Gateway.complete(e.Actor.Name, e.Invitee, false)
+	case InviteCauseTurnCutWait:
+		return requireSession(e.Credit != nil, func() string { return e.Credit.Session })
 	case InviteCauseCreditExhausted:
 		if e.Credit == nil || strings.TrimSpace(e.Credit.Session) == "" ||
 			(strings.TrimSpace(e.Credit.ProviderLabel) == "" && strings.TrimSpace(e.Credit.Provider) == "") {
 			return ErrIncompleteEvent
 		}
 		return nil
+	case InviteCauseCreditMoved:
+		return requireSession(e.CreditMoved != nil, func() string { return e.CreditMoved.Session })
 	case InviteCauseZDR:
 		if e.ZDR == nil || strings.TrimSpace(e.ZDR.Label) == "" {
 			return ErrIncompleteEvent
@@ -416,4 +420,12 @@ func (e GatewayProposalDecidedEvent) Required() error {
 		return nil
 	}
 	return ErrIncompleteEvent
+}
+
+// requireSession checks that a detail exists and names its session.
+func requireSession(present bool, session func() string) error {
+	if !present || strings.TrimSpace(session()) == "" {
+		return ErrIncompleteEvent
+	}
+	return nil
 }

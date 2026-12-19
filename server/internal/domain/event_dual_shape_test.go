@@ -230,3 +230,18 @@ func TestTeamThreadSystemLineReadsBothShapes(t *testing.T) {
 }
 
 func containsBytes(b []byte, s string) bool { return strings.Contains(string(b), s) }
+
+func TestSilentLinesOfTheTypedShape(t *testing.T) {
+	for name, ev := range map[string]ThreadEvent{
+		"credit moved":  CreditMovedLineEvent("a@m#x", "anthropic", "codex", "m", "turn_cut"),
+		"turn cut wait": TurnCutWaitEvent("anthropic", "a@m#x"),
+	} {
+		kind, raw, err := EncodeThreadEvent(ev)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !IsSilentSystemEvent(string(kind), raw) {
+			t.Errorf("%s: not silent: %s", name, raw)
+		}
+	}
+}

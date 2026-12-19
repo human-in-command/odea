@@ -136,7 +136,7 @@ func (s *MessagingService) postJoinThreadMessage(txCtx context.Context, th domai
 		Actor:       domain.EventActorOf(actor, me.handle),
 		AgentID:     me.agentID,
 		Cause:       domain.JoinCauseRequested,
-		Participant: domain.EventName(me.handle),
+		Participant: me.handle,
 		Reason:      reason,
 	}
 	if me.sessionID != nil && *me.sessionID > 0 {

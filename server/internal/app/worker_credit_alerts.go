@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -37,6 +38,7 @@ func (s *WorkerService) postCreditAlert(
 	sess, provider, suspendedAt := c.sess, c.provider, c.suspendedAt
 	content, evData, resetKey, threadIDs, evErr := creditAlertContent(c, heldThreadIDs, now)
 	if evErr != nil {
+		s.logger.Warn("credit alert not written", slog.Int64("session_id", sess.SessionID), slog.String("provider", provider), slog.String("error", evErr.Error()))
 		return 0, nil
 	}
 	var (
@@ -66,7 +68,11 @@ func (s *WorkerService) postCreditAlert(
 			msgID, inserted, txErr = s.repo.InsertSystemMessage(txCtx, tid, content, "invited", evData, &sess.AgentID, &sess.SessionID, now)
 			return txErr
 		})
-		if err != nil || !inserted {
+		if err != nil {
+			s.logger.Warn("credit alert not written", slog.Int64("session_id", sess.SessionID), slog.Int64("thread_id", tid), slog.String("error", err.Error()))
+			continue
+		}
+		if !inserted {
 			continue
 		}
 		posted++

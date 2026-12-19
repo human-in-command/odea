@@ -397,9 +397,7 @@ func (s *WorkerService) failOrphanAction(ctx context.Context, act ports.WorkerOr
 				return err
 			}
 			if act.OriginThreadID != nil {
-				endEvent, evData, err := domain.EncodeEventFields(domain.EndFailedEvent{
-					Action: act.ID, Reason: reason, Session: fmt.Sprintf("action #%d", act.ID),
-				})
+				endEvent, evData, err := domain.EncodeEventFields(domain.OrphanEndFailedEvent(act.ID, reason))
 				if err != nil {
 					return err
 				}

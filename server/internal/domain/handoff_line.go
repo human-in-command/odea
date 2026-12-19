@@ -125,7 +125,7 @@ var handoffDetailShared = []string{
 // SharedHandoffLine keeps of a handoff line what anyone in the thread reads.
 func SharedHandoffLine(data map[string]any) (content string, shared map[string]any) {
 	if detail, ok := data["handoff"].(map[string]any); ok {
-		return sharedTypedHandoffLine(detail)
+		return sharedTypedHandoffLine(data, detail)
 	}
 	shared = make(map[string]any, len(handoffLineShared))
 	for _, k := range handoffLineShared {
@@ -171,8 +171,10 @@ func HandoffLaunchRequestedContent(predecessor string) string {
 	return fmt.Sprintf("handoff: successor launched for %s", predecessor)
 }
 
-// sharedTypedHandoffLine keeps of a typed handoff line what anyone in the thread reads.
-func sharedTypedHandoffLine(detail map[string]any) (content string, shared map[string]any) {
+// sharedTypedHandoffLine keeps of a typed handoff line what anyone in the thread
+// reads: the typed detail and, until the screens read the typed shape, the legacy
+// keys the wire carries next to it.
+func sharedTypedHandoffLine(data, detail map[string]any) (content string, shared map[string]any) {
 	kept := make(map[string]any, len(handoffDetailShared))
 	for _, k := range handoffDetailShared {
 		if v, ok := detail[k]; ok {
@@ -180,6 +182,11 @@ func sharedTypedHandoffLine(detail map[string]any) (content string, shared map[s
 		}
 	}
 	shared = map[string]any{"cause": string(InviteCauseHandoff), "handoff": kept}
+	for _, k := range handoffLineShared {
+		if v, ok := data[k]; ok {
+			shared[k] = v
+		}
+	}
 	text := func(key string) string {
 		if v, _ := kept[key].(string); v != "" {
 			return v
