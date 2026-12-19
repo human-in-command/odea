@@ -351,7 +351,8 @@ func (rt *Router) handleListMyRequests(w http.ResponseWriter, r *http.Request) {
 			ForMe:      mine != nil,
 		}
 		if mine != nil {
-			item.Mine = requestStatusToJSONForViewer(*mine, actor.UserID, agentsMap)
+			rs := requestStatusToJSONForViewer(*mine, actor.UserID, agentsMap)
+			item.Mine = &rs
 		}
 		items = append(items, item)
 	}
@@ -360,7 +361,7 @@ func (rt *Router) handleListMyRequests(w http.ResponseWriter, r *http.Request) {
 		Items:      items,
 		Total:      page.Total,
 		HasMore:    page.HasMore,
-		NextCursor: nullableString(page.NextCursor),
+		NextCursor: nullableStrPtr(page.NextCursor),
 	})
 }
 
@@ -455,12 +456,12 @@ type myRequestItemJSON struct {
 	messageJSON
 	Thread  myRequestThreadJSON  `json:"thread"`
 	Request myRequestSummaryJSON `json:"request"`
-	Mine    any                  `json:"mine"`
+	Mine    *requestStatusJSON   `json:"mine"`
 }
 
 type myRequestsPayload struct {
 	Items      []myRequestItemJSON `json:"items"`
 	Total      int                 `json:"total"`
 	HasMore    bool                `json:"has_more"`
-	NextCursor any                 `json:"next_cursor"`
+	NextCursor *string             `json:"next_cursor"`
 }
