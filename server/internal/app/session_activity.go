@@ -21,13 +21,15 @@ type ActivitySnapshot struct {
 
 // ActivityHistorySlice holds one aggregated time-step bucket for a session.
 type ActivityHistorySlice struct {
-	Index            int
-	WorkingSeconds   int
-	InputTokens      int64
-	OutputTokens     int64
-	CacheReadTokens  int64
-	CacheWriteTokens int64
-	Requests         int
+	Index              int
+	WorkingSeconds     int
+	InputTokens        int64
+	OutputTokens       int64
+	CacheReadTokens    int64
+	CacheWriteTokens   int64
+	CacheWriteReported bool
+	Requests           int
+	RequestsReported   bool
 }
 
 // ActivityHistorySession holds a session's metadata and sorted activity slices.
@@ -143,8 +145,14 @@ func (s *SessionService) GetActivityHistory(
 		sl.InputTokens += row.InputTokens
 		sl.OutputTokens += row.OutputTokens
 		sl.CacheReadTokens += row.CacheReadTokens
-		sl.CacheWriteTokens += row.CacheWriteTokens
-		sl.Requests += row.Requests
+		if row.CacheWriteTokens != nil {
+			sl.CacheWriteTokens += *row.CacheWriteTokens
+			sl.CacheWriteReported = true
+		}
+		if row.Requests != nil {
+			sl.Requests += *row.Requests
+			sl.RequestsReported = true
+		}
 	}
 
 	return buildOrderedHistorySessions(sessOrder, bySess), baseStart, nil

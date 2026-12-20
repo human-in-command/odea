@@ -258,12 +258,14 @@ func nullableBillingTier(t domain.BillingTier) any {
 // sums the four counters; absent counters stay null. A nil value means nothing is measured,
 // so the context gauge ("metrics") keeps its own, separate meaning.
 type uiSessionUsage struct {
-	Input      *int64 `json:"input"`
-	Output     *int64 `json:"output"`
-	CacheRead  *int64 `json:"cache_read"`
-	CacheWrite *int64 `json:"cache_write"`
-	Tokens     int64  `json:"tokens"`
-	Requests   *int   `json:"requests"`
+	Input             *int64             `json:"input"`
+	Output            *int64             `json:"output"`
+	CacheRead         *int64             `json:"cache_read"`
+	CacheWrite        *int64             `json:"cache_write"`
+	CacheWriteMeasure apiv3.MeasureState `json:"cache_write_measure"`
+	Tokens            int64              `json:"tokens"`
+	Requests          *int               `json:"requests"`
+	RequestsMeasure   apiv3.MeasureState `json:"requests_measure"`
 }
 
 // buildUISessionUsage exposes the cumulative token counters of a session when at least
@@ -280,12 +282,14 @@ func buildUISessionUsage(sr ports.UISessionListRow) *uiSessionUsage {
 		}
 	}
 	return &uiSessionUsage{
-		Input:      sr.TokensInput,
-		Output:     sr.TokensOutput,
-		CacheRead:  sr.TokensCacheRead,
-		CacheWrite: sr.TokensCacheWrite,
-		Tokens:     tokens,
-		Requests:   sr.TokensRequests,
+		Input:             sr.TokensInput,
+		Output:            sr.TokensOutput,
+		CacheRead:         sr.TokensCacheRead,
+		CacheWrite:        sr.TokensCacheWrite,
+		CacheWriteMeasure: apiv3.MeasureStateOf(sr.TokensCacheWrite != nil),
+		Tokens:            tokens,
+		Requests:          sr.TokensRequests,
+		RequestsMeasure:   apiv3.MeasureStateOf(sr.TokensRequests != nil),
 	}
 }
 
