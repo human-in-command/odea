@@ -1,0 +1,286 @@
+package domain
+
+import (
+	"slices"
+	"strings"
+	"unicode/utf8"
+)
+
+// Pure lookup methods over an immutable ModelCatalog snapshot.
+
+// Provider returns the ProviderSpec for provider (case-insensitive).
+func (c *ModelCatalog) Provider(name string) (ProviderSpec, bool) {
+	if c == nil {
+		return ProviderSpec{}, false
+	}
+	spec, ok := c.Providers[strings.ToLower(strings.TrimSpace(name))]
+	return spec, ok
+}
+
+// KnownProvider reports whether provider exists in the active catalog.
+func (c *ModelCatalog) KnownProvider(name string) bool {
+	_, ok := c.Provider(name)
+	return ok
+}
+
+// ProviderDisplayName returns the catalog display name for provider, falling back
+// to title-casing the first rune for unknown providers.
+func (c *ModelCatalog) ProviderDisplayName(provider string) string {
+	trimmed := strings.TrimSpace(provider)
+	if trimmed == "" {
+		return ""
+	}
+	if p, ok := c.Provider(trimmed); ok && p.DisplayName != "" {
+		return p.DisplayName
+	}
+	first, size := utf8.DecodeRuneInString(trimmed)
+	return strings.ToUpper(string(first)) + trimmed[size:]
+}
+
+// CautionFactor returns the quota caution multiplier configured for provider,
+// defaulting to DefaultCaution when unset.
+func (c *ModelCatalog) CautionFactor(provider string) float64 {
+	if p, ok := c.Provider(provider); ok && p.CautionFactor > 0 {
+		return p.CautionFactor
+	}
+	return DefaultCaution
+}
+
+// PrimaryQuotaWindow returns the primary quota window metadata for provider,
+// or false when the provider has no measurable primary quota window.
+func (c *ModelCatalog) PrimaryQuotaWindow(provider string) (CatalogQuotaWindow, bool) {
+	p, ok := c.Provider(provider)
+	if !ok || p.PrimaryQuotaWindow == nil {
+		return CatalogQuotaWindow{}, false
+	}
+	return *p.PrimaryQuotaWindow, true
+}
+
+// NormalizeToolAlias maps a tool name or alias to its canonical tool identifier.
+func (c *ModelCatalog) NormalizeToolAlias(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || c == nil {
+		return trimmed
+	}
+	if canonical, ok := c.toolAliases[strings.ToLower(trimmed)]; ok {
+		return canonical
+	}
+	return trimmed
+}
+
+// Tool returns the ToolSpec for a canonical tool name or alias.
+func (c *ModelCatalog) Tool(name string) (ToolSpec, bool) {
+	if c == nil {
+		return ToolSpec{}, false
+	}
+	norm := strings.ToLower(c.NormalizeToolAlias(name))
+	spec, ok := c.Tools[norm]
+	return spec, ok
+}
+
+// ProviderOfTool returns the native provider slug of tool (alias-aware).
+func (c *ModelCatalog) ProviderOfTool(tool string) string {
+	if t, ok := c.Tool(tool); ok {
+		return t.NativeProvider
+	}
+	return ""
+}
+
+// ToolDisplayName returns the human-readable name for tool, falling back to
+// the trimmed input or "the tool" when blank.
+func (c *ModelCatalog) ToolDisplayName(tool string) string {
+	if t, ok := c.Tool(tool); ok && t.DisplayName != "" {
+		return t.DisplayName
+	}
+	if trimmed := strings.TrimSpace(tool); trimmed != "" {
+		return trimmed
+	}
+	return "the tool"
+}
+
+// ToolSupportsIsolation reports whether tool supports worktree spawn isolation.
+func (c *ModelCatalog) ToolSupportsIsolation(tool string) bool {
+	t, ok := c.Tool(tool)
+	return ok && t.SupportsWorktreeIsolation
+}
+
+// ToolAcceptsReasoning reports whether reasoning is accepted by tool.
+func (c *ModelCatalog) ToolAcceptsReasoning(tool, reasoning string) bool {
+	r := strings.TrimSpace(reasoning)
+	if r == "" {
+		return true
+	}
+	if !isValidReasoningToken(r) {
+		return false
+	}
+	t, ok := c.Tool(tool)
+	if !ok {
+		return false
+	}
+	if t.AcceptsAnyEffort {
+		return true
+	}
+	return slices.Contains(t.AcceptedEfforts, strings.ToLower(r))
+}
+
+func isValidReasoningToken(r string) bool {
+	if len(r) == 0 || len(r) > 40 {
+		return false
+	}
+	for i := 0; i < len(r); i++ {
+		ch := r[i]
+		isAlnum := (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')
+		if isAlnum || ch == '_' || (i > 0 && ch == '-') {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// AllowedReconnectHosts returns a copy of the allowed HTTPS reconnect hostnames
+// for tool, or nil if the tool does not support interactive reconnect.
+func (c *ModelCatalog) AllowedReconnectHosts(tool string) []string {
+	t, ok := c.Tool(tool)
+	if !ok || len(t.ReconnectHosts) == 0 {
+		return nil
+	}
+	return append([]string(nil), t.ReconnectHosts...)
+}
+
+// DefaultToolOrder returns the ordered list of multi-provider tools from
+// lightest to heaviest when a subscription has no preferred tool.
+func (c *ModelCatalog) DefaultToolOrder() []string {
+	if c == nil || len(c.defaultToolOrder) == 0 {
+		return nil
+	}
+	return append([]string(nil), c.defaultToolOrder...)
+}
+
+// CanonicalModelID strips wrapper paths, vendor prefixes configured in the
+// catalog, and colon-delimited version suffixes, returning lowercase.
+func (c *ModelCatalog) CanonicalModelID(modelID string) string {
+	s := BareModelID(modelID)
+	if i := strings.IndexByte(s, ':'); i >= 0 {
+		s = s[:i]
+	}
+	if c == nil {
+		return s
+	}
+	for _, prefix := range c.CanonicalPrefixes {
+		if i := strings.Index(s, prefix); i > 0 {
+			s = s[i:]
+			break
+		}
+	}
+	return s
+}
+
+// Model looks up a concrete model by canonical ID or alias (case-insensitive).
+func (c *ModelCatalog) Model(modelID string) (string, ModelSpec, bool) {
+	if c == nil {
+		return "", ModelSpec{}, false
+	}
+	key := strings.ToLower(strings.TrimSpace(modelID))
+	if key == "" {
+		return "", ModelSpec{}, false
+	}
+	if canonical, ok := c.modelAliases[key]; ok {
+		if spec, exists := c.Models[canonical]; exists {
+			return canonical, spec, true
+		}
+	}
+	return "", ModelSpec{}, false
+}
+
+// MatchFamily returns the first non-disabled ModelFamilySpec whose prefix
+// matches the normalized bare model identifier without hitting any exclusion.
+func (c *ModelCatalog) MatchFamily(modelID string) (ModelFamilySpec, bool) {
+	if c == nil {
+		return ModelFamilySpec{}, false
+	}
+	bare := BareModelID(modelID)
+	if bare == "" {
+		return ModelFamilySpec{}, false
+	}
+	for _, fam := range c.Families {
+		if !strings.HasPrefix(bare, fam.Prefix) {
+			continue
+		}
+		excluded := false
+		for _, sub := range fam.ExcludeSubstrings {
+			if strings.Contains(bare, sub) {
+				excluded = true
+				break
+			}
+		}
+		if !excluded {
+			return fam, true
+		}
+	}
+	return ModelFamilySpec{}, false
+}
+
+// OfferModelAllowed reports whether modelID may be offered on provider according
+// to the provider's configured offer_policy.
+func (c *ModelCatalog) OfferModelAllowed(provider, modelID string) bool {
+	m := strings.ToLower(strings.TrimSpace(modelID))
+	if m == "" {
+		return false
+	}
+	provKey := strings.ToLower(strings.TrimSpace(provider))
+	p, ok := c.Provider(provKey)
+	if !ok || p.OfferPolicy == nil {
+		return true
+	}
+	pol := p.OfferPolicy
+	switch pol.Mode {
+	case OfferPolicyAny:
+		return true
+	case OfferPolicyFreeSuffixOrRouter:
+		if pol.RequiredPrefix != "" && !strings.HasPrefix(m, pol.RequiredPrefix) {
+			return false
+		}
+		return (pol.FreeSuffix != "" && strings.HasSuffix(m, pol.FreeSuffix)) ||
+			(pol.FreeRouter != "" && m == pol.FreeRouter)
+	case OfferPolicyWhitelist:
+		return c.offerWhitelistSet[provKey][m]
+	case OfferPolicyRequireProviderPrefix:
+		return pol.RequiredPrefix != "" && strings.HasPrefix(m, pol.RequiredPrefix) && len(m) > len(pol.RequiredPrefix)
+	case OfferPolicyRequireEndpointPrefix:
+		i := strings.IndexByte(m, '/')
+		return i > 0 && !strings.HasSuffix(m, "/")
+	default:
+		return true
+	}
+}
+
+// ScopesForModel returns the quota scopes applicable to (tool, modelID, provider)
+// ordered from account-wide ("") to model/family scope.
+func (c *ModelCatalog) ScopesForModel(tool, modelID, provider string) []string {
+	prov := strings.ToLower(strings.TrimSpace(provider))
+	if prov == "" {
+		prov = c.ProviderOfTool(tool)
+	}
+	bare := BareModelID(modelID)
+	if _, spec, ok := c.Model(bare); ok {
+		if scope, has := spec.QuotaScopes[prov]; has {
+			if scope == "" {
+				return []string{""}
+			}
+			return []string{"", scope}
+		}
+	}
+	if fam, ok := c.MatchFamily(bare); ok {
+		if scope, has := fam.QuotaScopes[prov]; has {
+			if scope == "" {
+				return []string{""}
+			}
+			return []string{"", scope}
+		}
+	}
+	if p, ok := c.Provider(prov); ok && p.DefaultScope != "" {
+		return []string{"", p.DefaultScope}
+	}
+	return []string{""}
+}
