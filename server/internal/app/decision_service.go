@@ -53,7 +53,7 @@ func (s *MessagingService) CreateDecisionParity(
 	th domain.ThreadSummary,
 	in CreateDecisionParityInput,
 ) (CreateDecisionParityResult, error) {
-	if err := checkDecisionThreadState(th, in.ThreadID); err != nil {
+	if err := CheckDecisionThreadState(th, in.ThreadID); err != nil {
 		return CreateDecisionParityResult{}, err
 	}
 	rawSaidBy := strings.TrimSpace(in.SaidBy)
@@ -97,7 +97,8 @@ func (s *MessagingService) CreateDecisionParity(
 	}, nil
 }
 
-func checkDecisionThreadState(th domain.ThreadSummary, threadID int64) error {
+// CheckDecisionThreadState refuses creating decisions in archived or closed threads.
+func CheckDecisionThreadState(th domain.ThreadSummary, threadID int64) error {
 	if th.State == domain.ThreadStateArchived {
 		return domain.Conflict(
 			apiv3.CodeThreadArchived,

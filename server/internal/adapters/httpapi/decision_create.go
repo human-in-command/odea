@@ -74,6 +74,10 @@ func (rt *Router) handleCreateDecision(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
+	if err := app.CheckDecisionThreadState(th, threadID); err != nil {
+		WriteError(w, r, rt.deps.Logger, err)
+		return
+	}
 	actorAgentID, actorSessionID, authorName, err := rt.lookupDeckActor(r.Context(), actor)
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)

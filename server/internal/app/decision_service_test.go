@@ -48,6 +48,14 @@ func TestCreateDecisionParity(t *testing.T) {
 	clk := ports.NewFakeClock(time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC))
 	th := domain.ThreadSummary{ID: 10, State: domain.ThreadStateOpen}
 
+	t.Run("rejects archived and closed thread states", func(t *testing.T) {
+		for _, state := range []string{domain.ThreadStateArchived, domain.ThreadStateClosed} {
+			if err := CheckDecisionThreadState(domain.ThreadSummary{ID: 10, State: state}, 10); !errors.Is(err, domain.ErrConflict) {
+				t.Fatalf("CheckDecisionThreadState(%s) err = %v, want ErrConflict", state, err)
+			}
+		}
+	})
+
 	t.Run("requires mandate holder for said_by_human", func(t *testing.T) {
 		other := int64(99)
 		repo := &stubDecisionRepo{mandateInfo: ports.ThreadMandateSpeakerInfo{MandateHolder: &other}}
