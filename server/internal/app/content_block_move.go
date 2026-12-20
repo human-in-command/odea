@@ -88,7 +88,7 @@ func checkMoveTarget(target ports.BlockMoveTarget, in MoveBlockInput) error {
 	if target.BlkArchived != nil {
 		return domain.Conflict(apiv3.CodeBlockArchived, "Cannot move an archived block.", "Restore the block first.")
 	}
-	if in.WithBlocks && target.BlkType != "section" {
+	if in.WithBlocks && target.BlkType != string(domain.BlockTypeSection) {
 		return domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"with_blocks is only valid for a section block.",
@@ -286,5 +286,5 @@ func (s *ContentService) persistBlockMove(
 }
 
 func isLiveSectionOrderRow(row ports.BlockOrderRow) bool {
-	return row.BlkType == "section" && !row.Archived
+	return row.BlkType == string(domain.BlockTypeSection) && !row.Archived
 }

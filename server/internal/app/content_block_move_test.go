@@ -107,8 +107,8 @@ func TestMoveBlock(t *testing.T) {
 		selfID := int64(1)
 		err := svc.MoveBlock(context.Background(), op, 10, 1, 7, nil, MoveBlockInput{Version: 1, After: &selfID})
 		var ref *domain.Refusal
-		if !errors.As(err, &ref) || ref.Status != 400 {
-			t.Fatalf("expected 400 refusal, got %v", err)
+		if !errors.As(err, &ref) || ref.Status != 422 {
+			t.Fatalf("expected 422 refusal, got %v", err)
 		}
 		if repo.inserted {
 			t.Fatal("expected no persistence on invalid target")
