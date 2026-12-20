@@ -105,6 +105,9 @@ func TestSpacesCRUDAndPropagationIntegration(t *testing.T) {
 		}
 		resp, raw := rtJSON(t, h.srv, http.MethodPost, "/api/v3/ui/projects", body, h.opHeaders)
 		mustStatus(t, resp, raw, http.StatusCreated)
+		if allSpaces && !strings.Contains(string(raw), `"spaces":[]`) {
+			t.Fatalf("create project with all_spaces=true must keep \"spaces\":[] in JSON, got %s", string(raw))
+		}
 		var out struct {
 			ID        int64    `json:"id"`
 			Spaces    []string `json:"spaces"`
