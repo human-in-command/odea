@@ -8,8 +8,8 @@ import (
 
 // The choices sent to the server, held against its rules (v3fake).
 func TestChoicesFollowServerContract(t *testing.T) {
-	body := choicesRequest(map[string]map[string]string{"outils": {"claude-code": "confirme"},
-		"racines": {"/a": "exclu"}, "comptes": {}, "depots": {"/a/b": "confirme"}, "racines_confiance": {}})
+	body := map[string]map[string]string{"tools": {"claude-code": "confirmed"},
+		"roots": {"/a": "excluded"}, "tool_accounts": {}, "repositories": {"/a/b": "confirmed"}, "trusted_roots": {}}
 	sent := map[string]any{}
 	for kind, states := range body {
 		m := map[string]any{}

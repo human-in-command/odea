@@ -142,7 +142,7 @@ func TestDetectEvaluatesCompatibilityAndToolsViewExposesIt(t *testing.T) {
 	}
 	c := &Connector{
 		Tools:         []contract.Tool{tool},
-		states:        map[string]string{"claude-code": "confirme"},
+		states:        map[string]string{"claude-code": "confirmed"},
 		installations: map[string]*contract.Installation{},
 		Journal:       func(string) {},
 	}

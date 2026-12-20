@@ -12,8 +12,8 @@ func TestRepositoryChoices(t *testing.T) {
 	cfg := pyjson.O("machine", "demo", "depots", pyjson.O(
 		`C:\Src\W`, "confirme", "/h/a", "exclu", "/h/b", "confirme", "/h/c", "detecte"))
 	ch := ReadChoices(servedConfig(cfg))
-	if len(ch["depots"]) != 3 || ch["depots"][`c:\src\w`] != "confirme" {
-		t.Fatalf("depots lus : %v", ch["depots"])
+	if len(ch["repositories"]) != 3 || ch["repositories"][`c:\src\w`] != "confirmed" {
+		t.Fatalf("repositories read : %v", ch["repositories"])
 	}
 	c := &Connector{}
 	c.ApplyConfig(servedConfig(cfg))

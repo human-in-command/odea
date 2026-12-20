@@ -574,3 +574,22 @@ func TestCatalogModelsBuiltinListFollowsTheVibeVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestReadTokensWithCacheWriteFalse(t *testing.T) {
+	t.Parallel()
+	a := &Agent{convs: map[string]*conversation{}}
+	c := &conversation{
+		Key:    "vibe-cw-1",
+		Job:    "vibe-cw-1",
+		Folder: t.TempDir(),
+		Tokens: &tokens{Input: 100, Output: 20, CacheRead: 50, Requests: 1},
+	}
+	a.convs[c.Key] = c
+	tok, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c.Key})
+	if err != nil || tok == nil {
+		t.Fatalf("ReadTokens: %+v err=%v", tok, err)
+	}
+	if tok.WithCacheWrite || tok.CacheWrite != 0 {
+		t.Fatalf("vibe does not report cache writes, expected WithCacheWrite=false, got %+v", *tok)
+	}
+}

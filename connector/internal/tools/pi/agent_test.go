@@ -242,7 +242,7 @@ func TestLaunchTurnAndReadings(t *testing.T) {
 	if err != nil || tk == nil {
 		t.Fatalf("ReadTokens: %v %v", tk, err)
 	}
-	if tk.Input != 2031 || tk.Output != 303 || tk.CacheRead != 3840 || !tk.WithRequests || tk.Requests != 4 {
+	if tk.Input != 2031 || tk.Output != 303 || tk.CacheRead != 3840 || !tk.WithCacheWrite || tk.CacheWrite != 0 || !tk.WithRequests || tk.Requests != 4 {
 		t.Fatalf("tokens: %+v", tk)
 	}
 	ctx, err := a.ReadContext(s)

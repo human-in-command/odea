@@ -340,9 +340,9 @@ func TestExcludedToolSessionsComeBack(t *testing.T) {
 		l.File = file
 		l.ToolState = func(string) string {
 			if excluded {
-				return "exclu"
+				return "excluded"
 			}
-			return "confirme"
+			return "confirmed"
 		}
 		return l
 	}

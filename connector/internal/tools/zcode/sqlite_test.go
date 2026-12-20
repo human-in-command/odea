@@ -223,3 +223,40 @@ func TestReadMetricImmutableFallback(t *testing.T) {
 		t.Errorf("le repli stable devait se taire, %d lignes :\n%s", len(l2), stillThere)
 	}
 }
+
+func TestReadTokensWithCacheWriteZero(t *testing.T) {
+	base := filepath.Join(t.TempDir(), "zcode-cw.db")
+	db, err := sql.Open("sqlite", base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		"CREATE TABLE model_usage (session_id TEXT, model TEXT, provider TEXT," +
+			" input_tokens INT, cache_read_input_tokens INT, cache_creation_input_tokens INT," +
+			" output_tokens INT, started_at INT, variant TEXT)",
+		"INSERT INTO model_usage VALUES ('s-cw', 'm', 'p', 100, 40, 0, 10, 1, 'high')",
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = db.Close()
+
+	tok, err := readTokens(mustOpenSQLite(t, base), "s-cw")
+	if err != nil || tok == nil {
+		t.Fatalf("readTokens: %+v err=%v", tok, err)
+	}
+	if !tok.WithCacheWrite || tok.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=true with CacheWrite=0, got %+v", *tok)
+	}
+}
+
+func mustOpenSQLite(t *testing.T, path string) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	return db
+}

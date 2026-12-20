@@ -219,31 +219,27 @@ const (
 	RelaunchStateRestarted = apiv3.RelaunchStateRestarted
 )
 
-// UsageWindowName is a named time window for the UI usage endpoint.
-type UsageWindowName string
+// UsageWindowName aliases apiv3.UsageWindowName so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type UsageWindowName = apiv3.UsageWindowName
 
 // Usage window names.
 const (
-	UsageWindow15m UsageWindowName = "15m"
-	UsageWindow1h  UsageWindowName = "1h"
-	UsageWindow6h  UsageWindowName = "6h"
-	UsageWindow24h UsageWindowName = "24h"
-	UsageWindow7d  UsageWindowName = "7d"
+	UsageWindow15m    = apiv3.UsageWindow15m
+	UsageWindow1h     = apiv3.UsageWindow1h
+	UsageWindow5h     = apiv3.UsageWindow5h
+	UsageWindow24h    = apiv3.UsageWindow24h
+	UsageWindow7d     = apiv3.UsageWindow7d
+	UsageWindow30d    = apiv3.UsageWindow30d
+	UsageWindow90d    = apiv3.UsageWindow90d
+	UsageWindowAll    = apiv3.UsageWindowAll
+	UsageWindowCustom = apiv3.UsageWindowCustom
 )
 
 // AllUsageWindowNames returns every usage window name.
 func AllUsageWindowNames() []UsageWindowName {
-	return []UsageWindowName{
-		UsageWindow15m,
-		UsageWindow1h,
-		UsageWindow6h,
-		UsageWindow24h,
-		UsageWindow7d,
-	}
+	return apiv3.AllUsageWindowNames()
 }
-
-// Valid reports whether w is one of the closed list.
-func (w UsageWindowName) Valid() bool { return inList(w, AllUsageWindowNames()) }
 
 // WelcomeAccess is how the caller can access the welcome sheet.
 type WelcomeAccess string
