@@ -258,9 +258,9 @@ func ReactionNotificationLine(who, emoji string, messageID int64, content string
 
 // RoleHolderSummary identifies the open session currently holding a role.
 type RoleHolderSummary struct {
-	SessionID int64  `json:"session_id"`
 	Code      string `json:"code"`
 	Role      string `json:"role"`
+	SessionID int64  `json:"session_id"`
 }
 
 // SessionIgnoredField records a field that was accepted with a warning/override

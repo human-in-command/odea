@@ -189,12 +189,12 @@ type deliveryThreadRefJSON struct {
 
 type deliveryBreadcrumbFromJSON struct {
 	Handle           optionalNull[string] `json:"handle,omitzero"`
-	External         *bool   `json:"external,omitempty"`
-	PublicNameSource *string `json:"public_name_source,omitempty"`
-	OwnerDisplayName *string `json:"owner_display_name,omitempty"`
-	Ref              *string `json:"ref,omitempty"`
-	Name             *string `json:"name,omitempty"`
-	DisplayName      *string `json:"display_name,omitempty"`
+	External         *bool                `json:"external,omitempty"`
+	PublicNameSource *string              `json:"public_name_source,omitempty"`
+	OwnerDisplayName *string              `json:"owner_display_name,omitempty"`
+	Ref              *string              `json:"ref,omitempty"`
+	Name             *string              `json:"name,omitempty"`
+	DisplayName      *string              `json:"display_name,omitempty"`
 }
 
 type deliveryBreadcrumbJSON struct {
@@ -347,7 +347,6 @@ func deliveryMessageItem(it domain.DeliveryItem) deliveryItemJSON {
 		Author: deliveryAuthorForItem(it),
 	}
 	if it.AuthorExternal {
-		from.Handle = optNull[string]()
 		external := true
 		msg.External = &external
 	}

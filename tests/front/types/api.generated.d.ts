@@ -427,22 +427,22 @@ export interface AppCapabilityDefinition {
 
 /** Go: odea/server/internal/app.ServerCapabilities */
 export interface AppServerCapabilities {
-  version: number;
-  contract: number;
-  capabilities: AppCapabilityDefinition[] | null;
   api_version: string;
-  server_version: string;
-  features: AppServerCapabilitiesFeatures;
   auth: string[] | null;
+  capabilities: AppCapabilityDefinition[] | null;
+  contract: number;
+  features: AppServerCapabilitiesFeatures;
+  server_version: string;
+  version: number;
 }
 
 /** Go: odea/server/internal/app.ServerCapabilitiesFeatures */
 export interface AppServerCapabilitiesFeatures {
   enrollment: boolean;
-  sessions: boolean;
-  welcome: boolean;
   machines: boolean;
   metrics: boolean;
+  sessions: boolean;
+  welcome: boolean;
 }
 
 /** Go: odea/server/internal/app.UISelfDoc */
@@ -1674,7 +1674,7 @@ export interface DeliveryAuthorJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.deliveryBreadcrumbFromJSON */
 export interface DeliveryBreadcrumbFromJSON {
-  handle?: string;
+  handle?: string | null;
   external?: boolean;
   public_name_source?: string;
   owner_display_name?: string;
@@ -2212,9 +2212,9 @@ export type DomainRequestsMeasure = 'measured' | 'not_reported';
 
 /** Go: odea/server/internal/domain.RoleHolderSummary */
 export interface DomainRoleHolderSummary {
-  session_id: number;
   code: string;
   role: string;
+  session_id: number;
 }
 
 /** Go: odea/server/internal/domain.ServiceExposure */
@@ -5609,7 +5609,7 @@ export interface SessionJSON {
   relaunch_state: DomainRelaunchState;
   started_at: string;
   last_seen_at: string;
-  task_contract?: DomainTaskContract;
+  task_contract?: Untyped;
   deliverer?: string | null;
   measured_at?: string | null;
   presence?: DomainPresenceState | null;
@@ -7445,9 +7445,9 @@ export interface UiQuotaHistoryResponse {
 /** Go: odea/server/internal/adapters/httpapi.uiQuotaMachineItem */
 export interface UiQuotaMachineItem {
   machine: string;
-  tools: string[] | null;
-  seen_at: string | null;
-  error: string | null;
+  tools: Untyped;
+  seen_at: Untyped;
+  error: Untyped;
   error_code: Apiv3QuotaReadCode | null;
   state: DomainToolAccountState;
   attached: boolean;

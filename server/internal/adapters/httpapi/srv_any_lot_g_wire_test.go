@@ -62,29 +62,16 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 			HeldBy: &domain.RoleHolderSummary{SessionID: 9, Code: "abc12", Role: "dev"},
 			Why:    "taken",
 		}
-		before := map[string]any{
-			"field": "role", "announced": "dev",
-			"held_by": map[string]any{"session_id": 9, "code": "abc12", "role": "dev"},
-			"why":     "taken",
-		}
-		gotAfter, err := json.Marshal(after)
+		gotAfter, err := json.Marshal(after.HeldBy)
 		if err != nil {
 			t.Fatal(err)
 		}
-		gotBefore, err := json.Marshal(before)
+		gotBefore, err := json.Marshal(map[string]any{"session_id": 9, "code": "abc12", "role": "dev"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		// Compare decoded maps since struct field order vs sorted map keys.
-		var mAfter, mBefore map[string]any
-		if err := json.Unmarshal(gotAfter, &mAfter); err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(gotBefore, &mBefore); err != nil {
-			t.Fatal(err)
-		}
-		if string(gotAfter) == "" || len(mAfter) != len(mBefore) {
-			t.Fatalf("held_by mismatch: after=%s before=%s", gotAfter, gotBefore)
+		if string(gotAfter) != string(gotBefore) {
+			t.Fatalf("held_by raw bytes mismatch:\n got: %s\nwant: %s", gotAfter, gotBefore)
 		}
 	})
 
@@ -103,20 +90,57 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 		}
 	})
 
-	t.Run("ServerCapabilities wire shape", func(t *testing.T) {
+	t.Run("ServerCapabilities raw bytes match former map", func(t *testing.T) {
 		svc := &app.SessionService{}
 		got, err := json.Marshal(svc.Capabilities())
 		if err != nil {
 			t.Fatal(err)
 		}
-		var m map[string]any
-		if err := json.Unmarshal(got, &m); err != nil {
+		caps := svc.Capabilities().Capabilities
+		want, err := json.Marshal(map[string]any{
+			"version":        2,
+			"contract":       1,
+			"capabilities":   caps,
+			"api_version":    "v3",
+			"server_version": "dev",
+			"features": map[string]bool{
+				"enrollment": true,
+				"sessions":   true,
+				"welcome":    true,
+				"machines":   true,
+				"metrics":    true,
+			},
+			"auth": []string{
+				"machine_token",
+				"session_header",
+				"interface_cookie",
+				"gateway_token",
+			},
+		})
+		if err != nil {
 			t.Fatal(err)
 		}
-		for _, k := range []string{"version", "contract", "capabilities", "api_version", "server_version", "features", "auth"} {
-			if _, ok := m[k]; !ok {
-				t.Fatalf("missing key %q in %s", k, got)
-			}
+		if string(got) != string(want) {
+			t.Fatalf("ServerCapabilities raw bytes mismatch:\n got: %s\nwant: %s", got, want)
+		}
+	})
+
+	t.Run("deliveryBreadcrumbItem external author preserves handle null", func(t *testing.T) {
+		ext := deliveryBreadcrumbItem(domain.DeliveryItem{MessageID: 1, AuthorExternal: true, AuthorName: "Guest"})
+		bExt, err := json.Marshal(ext.Breadcrumb.From)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(bExt) != `{"handle":null,"external":true,"name":"Guest","display_name":"Guest"}` {
+			t.Fatalf("external from = %s", bExt)
+		}
+		internalNoHandle := deliveryBreadcrumbItem(domain.DeliveryItem{MessageID: 2, AuthorName: "Sys"})
+		bInt, err := json.Marshal(internalNoHandle.Breadcrumb.From)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(bInt) != `{"name":"Sys"}` {
+			t.Fatalf("internal no-handle from = %s", bInt)
 		}
 	})
 

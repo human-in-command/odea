@@ -368,21 +368,21 @@ var capabilityCatalog = []CapabilityDefinition{
 // ServerCapabilitiesFeatures lists feature flags exposed on GET /api/v3/capabilities.
 type ServerCapabilitiesFeatures struct {
 	Enrollment bool `json:"enrollment"`
-	Sessions   bool `json:"sessions"`
-	Welcome    bool `json:"welcome"`
 	Machines   bool `json:"machines"`
 	Metrics    bool `json:"metrics"`
+	Sessions   bool `json:"sessions"`
+	Welcome    bool `json:"welcome"`
 }
 
 // ServerCapabilities is the GET /api/v3/capabilities response payload.
 type ServerCapabilities struct {
-	Version       int                        `json:"version"`
-	Contract      int                        `json:"contract"`
-	Capabilities  []CapabilityDefinition     `json:"capabilities"`
 	APIVersion    string                     `json:"api_version"`
-	ServerVersion string                     `json:"server_version"`
-	Features      ServerCapabilitiesFeatures `json:"features"`
 	Auth          []string                   `json:"auth"`
+	Capabilities  []CapabilityDefinition     `json:"capabilities"`
+	Contract      int                        `json:"contract"`
+	Features      ServerCapabilitiesFeatures `json:"features"`
+	ServerVersion string                     `json:"server_version"`
+	Version       int                        `json:"version"`
 }
 
 func (s *SessionService) Capabilities() ServerCapabilities {
