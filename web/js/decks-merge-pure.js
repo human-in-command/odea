@@ -89,8 +89,8 @@ export function mergeConflict(known, refusal) {
  */
 export function isDeckLine(m) {
   return !!m && m.kind === 'system' && m.event === 'document'
-    && !!(m.event_data && (m.event_data.travail || m.event_data.fichiers || m.event_data.action === 'ready'))
-    && !m.event_data.archive_doc && !m.event_data.epingle_doc;
+    && !!(m.event_data && (m.event_data.deck || m.event_data.files || m.event_data.action === 'ready'))
+    && !m.event_data.archive_action && !m.event_data.pin_action;
 }
 
 
@@ -132,8 +132,8 @@ export function deckRoundTabs(doc, latestRoundOverride = null, roundsOverride = 
  */
 export function lineDocument(m, docList) {
   if (!isDeckLine(m)) return null;
-  if (m.event_data.document) return m.event_data.document;
-  const sameOnes = (docList || []).filter((d) => d.title === m.event_data.titre);
+  if (m.event_data.document_id) return m.event_data.document_id;
+  const sameOnes = (docList || []).filter((d) => d.title === m.event_data.title);
   const same = sameOnes.find((d) => d.created_at === m.created_at);
   if (same) return same.id;
   return sameOnes.length ? sameOnes[sameOnes.length - 1].id : null;

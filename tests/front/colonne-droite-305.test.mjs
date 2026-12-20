@@ -63,16 +63,7 @@ describe('pastille système discrète pour les retours envoyés au fil', () => {
     const r = eventRendering({
       kind: 'system',
       event: 'document',
-      event_data: {
-        par: 'humain',
-        qui: 'Emma',
-        titre: 'Audit de la colonne de droite',
-        document: 1069,
-        fil: 42,
-        travail: true,
-        retours: true,
-        resume: '1 remarque',
-      },
+      event_data: { actor: { name: 'Emma' }, title: 'Audit de la colonne de droite', deck: true, feedback: true, summary: '1 remarque', document_id: 1069, thread_id: 42 },
     });
     assert.equal(r.famille, 'document');
     assert.equal(r.qui, 'Emma');

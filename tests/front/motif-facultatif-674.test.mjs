@@ -28,17 +28,17 @@ const phrase = (event, data, extra) => E.eventRendering(evt(event, data, extra))
 // -- closing without a conclusion ---------------------------------------------
 
 cas('fermeture : sans conclusion, « Emma a fermé le fil »', () => {
-  assert.equal(phrase('closed', { par: 'operateur', qui: 'Emma', conclusion: null }),
+  assert.equal(phrase('closed', { actor: { name: 'Emma' }, par: 'operateur', conclusion: null }),
     'Emma a fermé le fil');
-  assert.equal(phrase('closed', { par: 'operateur', qui: 'Emma', conclusion: '' }),
+  assert.equal(phrase('closed', { actor: { name: 'Emma' }, par: 'operateur', conclusion: '' }),
     'Emma a fermé le fil');
-  assert.equal(phrase('closed', { par: 'operateur', qui: 'Emma' }),
+  assert.equal(phrase('closed', { actor: { name: 'Emma' }, par: 'operateur' }),
     'Emma a fermé le fil');
 });
 
 cas('fermeture : avec conclusion, le texte d’avant (régression)', () => {
   assert.equal(
-    phrase('closed', { par: 'operateur', qui: 'Emma', conclusion: 'Travail terminé.' }),
+    phrase('closed', { actor: { name: 'Emma' }, par: 'operateur', conclusion: 'Travail terminé.' }),
     'Emma a fermé le fil — conclusion : « Travail terminé. »');
 });
 
@@ -46,15 +46,14 @@ cas('fermeture : avec conclusion, le texte d’avant (régression)', () => {
 
 cas('départ : sans raison, « Emma a quitté le fil »', () => {
   const d = D.departureOf(evt('left',
-    { qui: { nom: 'Emma', handle: 'emma@host' }, auto: false }));
+    { who: 'Emma', who_detail: { name: 'Emma', handle: 'emma@host' }, auto: false }));
   assert.equal(d.raison, null);
   assert.equal(D.departureText(d), 'Emma a quitté le fil');
 });
 
 cas('départ : avec raison, le texte d’avant (régression)', () => {
   const d = D.departureOf(evt('left',
-    { qui: { nom: 'Emma', handle: 'emma@host' }, raison: 'ma part est faite',
-      auto: false }));
+    { who: 'Emma', who_detail: { name: 'Emma', handle: 'emma@host' }, reason: 'ma part est faite', auto: false }));
   assert.equal(d.raison, 'ma part est faite');
   assert.equal(D.departureText(d), 'Emma a quitté le fil — raison : ma part est faite');
 });

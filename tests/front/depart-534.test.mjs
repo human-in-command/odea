@@ -1,6 +1,6 @@
 // Pure unit tests: leaving a thread with a reason, and the visible departure — the
 // mandatory reason (200 characters at most, counter), reading a departure message
-// (`event: "depart"`, `event_data: {qui, raison, auto}`), its text in the thread
+// (`event: "left"`, `event_data: { who, who_detail, reason, auto }`), its text in the thread
 // and in previews, its color (the slot of the session's repository), and what is
 // not one (automatic departures, ordinary system lines). departure-pure.js: neither
 // DOM nor network.
@@ -24,9 +24,9 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
 }
 
-const qui = { handle: 'nomad-control-claude@p52', nom: 'Nomade', role: 'Nomade', color_slot: 2 };
+const qui = { handle: 'nomad-control-claude@p52', name: 'Nomade', role: 'Nomade', color_slot: 2 };
 const depart = (x) => ({ id: 9, kind: 'event', event: 'left', created_at: '2026-10-09T20:00:00Z',
-  content: 'Nomade a quitté le fil', event_data: { qui, raison: 'ma part est faite', auto: false }, ...x });
+  content: 'Nomade a quitté le fil', event_data: { who: 'Nomade', who_detail: qui, reason: 'ma part est faite', auto: false }, ...x });
 
 // -- the reason -------------------------------------------------------------------------
 
@@ -65,11 +65,11 @@ cas('départ : quel que soit le `kind` porté (systeme ou event)', () => {
 });
 
 cas('départ automatique (auto: true) : pas un départ visible, sa ligne reste', () => {
-  assert.equal(D.departureOf(depart({ event_data: { qui, raison: null, auto: true, cause: 'session terminée' } })), null);
+  assert.equal(D.departureOf(depart({ event_data: { who: 'Nomade', who_detail: qui, reason: null, auto: true } })), null);
 });
 
 cas('lignes ordinaires : null (retrait par l’interface, session terminée, autre événement, message)', () => {
-  assert.equal(D.departureOf({ kind: 'system', event: 'removed', event_data: { par: 'systeme', retire: 'x' } }), null);
+  assert.equal(D.departureOf({ kind: 'system', event: 'removed', event_data: { removed: 'x', cause: 'system' } }), null);
   assert.equal(D.departureOf({ kind: 'system', event: 'joined', event_data: {} }), null);
   assert.equal(D.departureOf({ kind: 'message', content: 'bonjour' }), null);
   assert.equal(D.departureOf(null), null);
@@ -77,14 +77,14 @@ cas('lignes ordinaires : null (retrait par l’interface, session terminée, aut
 
 cas('départ d’avant (`retrait` avec `quitte`, sans raison) : sa ligne système reste', () => {
   assert.equal(D.departureOf({ kind: 'system', event: 'removed', created_at: 't',
-    event_data: { quitte: true, retire: 'scribe', par: 'agent' } }), null);
+    event_data: { removed: 'scribe', left_self: true, par: 'agent' } }), null);
 });
 
 cas('nom : `nom`, sinon le rôle, sinon « dépôt · code », sinon le handle court', () => {
-  assert.equal(D.departureOf(depart({ event_data: { qui: { role: 'R' }, raison: 'r' } })).nom, 'R');
-  assert.equal(D.departureOf(depart({ event_data: { qui: { code: 'janeh', repo: 'nomad-control' }, raison: 'r' } })).nom,
+  assert.equal(D.departureOf(depart({ event_data: { who_detail: { role: 'R' }, reason: 'r' } })).nom, 'R');
+  assert.equal(D.departureOf(depart({ event_data: { who_detail: { code: 'janeh', repo: 'nomad-control' }, reason: 'r' } })).nom,
     'nomad-control · janeh');
-  assert.equal(D.departureOf(depart({ event_data: { qui: { handle: 'abc-claude@p52' }, raison: 'r' } })).nom, 'abc-claude');
+  assert.equal(D.departureOf(depart({ event_data: { who_detail: { handle: 'abc-claude@p52' }, reason: 'r' } })).nom, 'abc-claude');
 });
 
 cas('texte : « X a quitté le fil — raison : … », ou sans raison', () => {
@@ -94,7 +94,7 @@ cas('texte : « X a quitté le fil — raison : … », ou sans raison', () => {
 
 cas('aperçu (Pour toi) : un extrait qui porte l’événement', () => {
   const x = { auteur: 'x', extrait: 'Nomade a quitté le fil', event: 'left',
-    event_data: { qui, raison: 'ma part est faite', auto: false }, age_min: 3 };
+    event_data: { who: 'Nomade', who_detail: qui, reason: 'ma part est faite', auto: false }, age_min: 3 };
   assert.equal(D.departureText(D.departureOf(x)), 'Nomade a quitté le fil — raison : ma part est faite');
 });
 

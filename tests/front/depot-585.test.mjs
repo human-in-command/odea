@@ -78,22 +78,21 @@ const ligne = (data, extra = {}) => ({ id: 9536, thread_id: 143, kind: 'system',
   content: 'texte du serveur', created_at: '2026-10-09T21:36:00Z', event_data: data, ...extra });
 
 test('la ligne regroupée : reconnue, cliquable vers le document de travail', () => {
-  const m = ligne({ par: 'agent', qui: 'expert-agora#k3', titre: 'Maquettes', document: 1, fichiers: 2,
-    blocs: [76, 77], dernier: '2026-10-09T21:36:30Z' });
+  const m = ligne({ actor: { name: 'expert-agora#k3' }, title: 'Maquettes', files: 2, document_id: 1, blocks: [76, 77], last_at: '2026-10-09T21:36:30Z' });
   assert.equal(T.isFilesLine(m), true);
   assert.equal(T.isDeckLine(m), true); // leads to the document, like its opening
   assert.equal(D.isDepositLine(m), false); // not a deposited Markdown document
   assert.equal(T.lineDocument(m, []), 1);
   // the opening and the deposit of a document are not this line
-  assert.equal(T.isFilesLine(ligne({ travail: true, titre: 'Maquettes', qui: 'x', document: 1 })), false);
-  assert.equal(D.isDepositLine(ligne({ titre: 'Notes', qui: 'x' })), true);
+  assert.equal(T.isFilesLine(ligne({ actor: { name: 'x' }, title: 'Maquettes', deck: true, document_id: 1 })), false);
+  assert.equal(D.isDepositLine(ligne({ actor: { name: 'x' }, title: 'Notes' })), true);
 });
 
 test('les lignes regroupées encore extensibles se relisent', () => {
   const t0 = Date.parse('2026-10-09T21:40:00Z');
-  const recente = ligne({ titre: 'M', qui: 'x', document: 1, fichiers: 2, blocs: [1, 2], dernier: '2026-10-09T21:38:00Z' });
-  const vieille = ligne({ titre: 'M', qui: 'x', document: 1, fichiers: 1, blocs: [3], dernier: '2026-10-09T21:20:00Z' }, { id: 9000 });
-  const autre = ligne({ travail: true, titre: 'M', qui: 'x', document: 1 }, { id: 9001, created_at: '2026-10-09T21:39:00Z' });
+  const recente = ligne({ actor: { name: 'x' }, title: 'M', files: 2, document_id: 1, blocks: [1, 2], last_at: '2026-10-09T21:38:00Z' });
+  const vieille = ligne({ actor: { name: 'x' }, title: 'M', files: 1, document_id: 1, blocks: [3], last_at: '2026-10-09T21:20:00Z' }, { id: 9000 });
+  const autre = ligne({ actor: { name: 'x' }, title: 'M', deck: true, document_id: 1 }, { id: 9001, created_at: '2026-10-09T21:39:00Z' });
   assert.deepEqual(T.linesToReread([recente, vieille, autre], t0), [9536]);
 });
 

@@ -191,7 +191,7 @@ export function openingRef(documentId, deckId) {
 export function threadLineSign(m) {
   const d = m && m.event_data;
   if (d && (d.nature === 'lire' || d.nature === 'read')) return tp('msg.to_read');
-  if (d && (d.nature === 'trancher' || d.nature === 'decide' || d.travail || d.fichiers)) return tp('msg.to_decide');
+  if (d && (d.nature === 'trancher' || d.nature === 'decide' || d.deck || d.files)) return tp('msg.to_decide');
   return tp('msg.to_read');
 }
 
@@ -624,28 +624,28 @@ export function eraseRefusal(e) {
  */
 export function isDepositLine(m) {
   const d = m && m.event_data;
-  return !!m && m.kind === 'system' && m.event === 'document' && !!d && !!d.titre
-    && !d.travail && !d.supprime && !d.fichiers && !d.archive_doc && !d.epingle_doc;
+  return !!m && m.kind === 'system' && m.event === 'document' && !!d && !!d.title
+    && !d.deck && !d.deleted && !d.files && !d.archive_action && !d.pin_action;
 }
 
 /**
- * The silent line of an archiving or restoring: `event_data.archive_doc` is `archiver` or
- * `restaurer`. It is not a deposit, even when it carries a title.
+ * The silent line of an archiving or restoring: `event_data.archive_action` is `archive` or
+ * `restore`. It is not a deposit, even when it carries a title.
  */
 export function isArchiveLine(m) {
-  const g = m && m.event_data && m.event_data.archive_doc;
+  const g = m && m.event_data && m.event_data.archive_action;
   return !!m && m.kind === 'system' && m.event === 'document'
-    && (g === 'archiver' || g === 'restaurer');
+    && (g === 'archive' || g === 'restore');
 }
 
 /**
- * The silent line of a pinning or unpinning: `event_data.epingle_doc` is `epingler` or
- * `desepingler`.
+ * The silent line of a pinning or unpinning: `event_data.pin_action` is `pin` or
+ * `unpin`.
  */
 export function isPinLine(m) {
-  const g = m && m.event_data && m.event_data.epingle_doc;
+  const g = m && m.event_data && m.event_data.pin_action;
   return !!m && m.kind === 'system' && m.event === 'document'
-    && (g === 'epingler' || g === 'desepingler');
+    && (g === 'pin' || g === 'unpin');
 }
 
 /**
@@ -656,8 +656,8 @@ export function isPinLine(m) {
  */
 export function depositDocument(m, docList) {
   if (!isDepositLine(m)) return null;
-  if (m.event_data.document) return m.event_data.document;
-  const sameOnes = (docList || []).filter((d) => d.title === m.event_data.titre);
+  if (m.event_data.document_id) return m.event_data.document_id;
+  const sameOnes = (docList || []).filter((d) => d.title === m.event_data.title);
   const same = sameOnes.find((d) => d.created_at === m.created_at);
   if (same) return same.id;
   const before = sameOnes.filter((d) => d.created_at <= m.created_at)
@@ -873,13 +873,13 @@ export function threadLineDocumentStatus(m, index) {
   if (!index || !m || m.event !== 'document') return null;
   const d = m.event_data || {};
   let l = null;
-  if (d.document != null) {
-    const id = Number(d.document);
-    l = (d.travail || d.fichiers)
+  if (d.document_id != null) {
+    const id = Number(d.document_id);
+    l = (d.deck || d.files)
       ? (index.parTravail.get(id) || index.parDoc.get(id))
       : (index.parDoc.get(id) || index.parTravail.get(id));
   }
-  if (!l && d.titre) l = index.parTitre.get(d.titre) || null;
+  if (!l && d.title) l = index.parTitre.get(d.title) || null;
   if (!l) return index.complet ? { regle: true, libelle: tp('docs.st_deleted'), classe: 'archive' } : null;
   const natureKind = lineNature(l);
   if (l.archived_at) return { regle: true, libelle: tp('core.palier_archive'), classe: 'archive', nature: natureKind };

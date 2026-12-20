@@ -12,23 +12,23 @@
  * The `event_data` of a handoff lifecycle system line.
  * @typedef {object} HandoffEventData
  * @property {string} [stage]
- * @property {string} [ancienne]
  * @property {string} [predecessor]
- * @property {string} [releve]
- * @property {string} [invited]
+ * @property {string} [successor]
  * @property {boolean} [hibernated]
  * @property {string} [requested_by]
  * @property {string} [requester]
  * @property {string} [reason]
  * @property {Record.<string, [string, string]>} [changes]
  * @property {boolean} [account_switch]
- * @property {string} [outil]
- * @property {string} [modele]
- * @property {string} [raisonnement]
- * @property {string} [arbitrage]
- * @property {string} [declencheur]
- * @property {number} [contexte]
- * @property {number} [seuil]
+ * @property {string} [tool]
+ * @property {string} [model]
+ * @property {boolean} [model_set]
+ * @property {string} [reasoning]
+ * @property {boolean} [reasoning_set]
+ * @property {string} [arbitration]
+ * @property {string} [trigger]
+ * @property {number} [context]
+ * @property {number} [threshold]
  */
 
 /**
@@ -66,16 +66,16 @@ function handoffExtraSuffix(d, includeChanges) {
   const parts = [
     d.account_switch ? tp('ev.account_switch') : autoHandoffMention(d),
     ...(includeChanges ? handoffChangeParts(d) : []),
-    'outil' in d && d.outil ? tp('ev.tool_of', { outil: d.outil }) : null,
-    'modele' in d ? tp('ev.model_of', { modele: d.modele || tp('ev.tool_default_short') }) : null,
-    'raisonnement' in d ? tp('ev.effort_of', { effort: d.raisonnement || tp('ev.tool_default_short') }) : null,
-    d.arbitrage ? tp('ev.arbitration', { trace: d.arbitrage }) : null,
+    d.tool ? tp('ev.tool_of', { outil: d.tool }) : null,
+    d.model || d.model_set ? tp('ev.model_of', { modele: d.model || tp('ev.tool_default_short') }) : null,
+    d.reasoning || d.reasoning_set ? tp('ev.effort_of', { effort: d.reasoning || tp('ev.tool_default_short') }) : null,
+    d.arbitration ? tp('ev.arbitration', { trace: d.arbitration }) : null,
   ].filter(Boolean);
   return parts.map((x) => tp('ev.sep') + x).join('');
 }
 
 /**
- * Renders an `invited` handoff system line (`par === 'relais'` or `by === 'handoff'`).
+ * Renders the handoff detail of an `invited` system line (`cause === 'handoff'`).
  * Returns `{ famille, ton, qui, texte }`. Pure.
  */
 /**
@@ -84,7 +84,7 @@ function handoffExtraSuffix(d, includeChanges) {
  * @returns {HandoffEventView}
  */
 export function renderHandoffEvent(d, readableName) {
-  const prev = String(d.ancienne || d.predecessor || '');
+  const prev = String(d.predecessor || '');
 
   if (d.stage === 'note_deposited') {
     const who = readableName(prev);
@@ -110,7 +110,7 @@ export function renderHandoffEvent(d, readableName) {
   }
 
   // Completed takeover (legacy rows and Stage 3): session keeps its name once.
-  const next = String(d.releve || d.invited || '');
+  const next = String(d.successor || '');
   const same = readableName(next) === readableName(prev);
   const who = same ? readableName(next) : readableName(prev.includes('«') ? prev : next.split('#')[0]);
   const suffix = handoffReasonSuffix(d, readableName) + handoffExtraSuffix(d, true);

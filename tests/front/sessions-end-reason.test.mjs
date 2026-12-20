@@ -73,7 +73,7 @@ test('endLabel translates all 9 codes, null, and unknown in FR and EN', () => {
 });
 
 test('thread removal line translates end_reason in FR and EN without raw codes', () => {
-  const base = { par: 'systeme', retire: 'odea-gemini@sentinel#aa4aj' };
+  const base = { cause: 'system', removed: 'odea-gemini@sentinel#aa4aj' };
   withLang('fr', () => {
     for (const [code, want] of Object.entries(EXPECTED_FR)) {
       const rendered = LIFECYCLE_RENDERERS.removed({ ...base, end_reason: code });

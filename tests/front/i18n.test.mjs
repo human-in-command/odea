@@ -257,7 +257,7 @@ test('block_status events handle canonical English status keys and localize defa
   const E = await import(STATIC + 'js/events-pure.js');
   const mk = (statut, libelle) => ({
     kind: 'system', event: 'block_status',
-    event_data: { bloc: 1, document: 2, extrait: 'Intro', libelle, par: 'human', qui: 'Emma', statut },
+    event_data: { actor: { name: 'Emma' }, excerpt: 'Intro', label: libelle, block_id: 1, document_id: 2, status: statut },
   });
   try {
     I.setAppLanguage('fr');
