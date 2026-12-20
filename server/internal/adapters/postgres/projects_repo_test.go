@@ -343,7 +343,7 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 
 	// Guest querying /api/v3/threads/{id}/sheets MUST receive 0 sheets.
 	st, gsMap, raw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/sheets", extThreadID), map[string]string{
-		"X-Odea-Passerelle": rawGWTok,
+		"X-Odea-Gateway": rawGWTok,
 	}, nil)
 	if st != http.StatusOK {
 		t.Fatalf("guest GET sheets: status=%d raw=%s", st, raw)

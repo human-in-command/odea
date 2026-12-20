@@ -11,7 +11,7 @@ import { $, h } from './core.js';
 import { DA } from './network-style.js';
 import { G5 } from './network-g5-pure.js';
 import { G5_CAMERA } from './network-g5-facts.js';
-import { LINK_OP, forgetPalette, paletteScene } from './network.js';
+import { LINK_OP, forgetPalette, paletteScene } from './network-palette.js';
 import { activateNode, onLinkClick, onLinkHover, onNodeHover, screenTarget } from './network-pointer.js';
 import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-switch.js';
 import { backgroundTexture } from './network-textures.js';

@@ -195,7 +195,7 @@ func (s *AuthService) resolveGatewayActor(ctx context.Context, creds AuthCredent
 			return domain.Actor{}, true, domain.Unauthorized(
 				apiv3.CodeUnknownToken,
 				"The provided gateway token is not recognized.",
-				"Verify X-Odea-Passerelle or request a new gateway access.",
+				"Verify X-Odea-Gateway or request a new gateway access.",
 			)
 		}
 		return domain.Actor{}, true, fmt.Errorf("resolve gateway token: %w", err)

@@ -9,6 +9,7 @@ package opencode
 
 import (
 	"odea/connector/internal/contract"
+	"odea/connector/internal/tools/turnspine"
 )
 
 // tokens: the persisted total of a conversation.
@@ -36,14 +37,14 @@ func (a *Agent) noteResult(c *conversation, r Result, output string) {
 	}
 	a.Mu.Lock()
 	key := turnKey(c.SpinePersisted()) // a live turn names itself; a readopted one was named by the base
-	steered, errs := map[string][]string(nil), ""
+	steered, errs := turnspine.Hands{}, ""
 	if ev := c.SpinePersisted(); ev != nil {
-		steered, errs = ev.Steered, ev.Errors
+		steered, errs = turnspine.HandsOf(ev), ev.Errors
 	}
 	if key == "" {
 		key, steered, errs = c.settling, c.settlingSteered, c.settlingErrs
 	}
-	c.settling, c.settlingSteered, c.settlingErrs = "", nil, ""
+	c.settling, c.settlingSteered, c.settlingErrs = "", turnspine.Hands{}, ""
 	conv := c.SpineKey()
 	a.Mu.Unlock()
 	a.finishSteers(conv, key, steered, output)
