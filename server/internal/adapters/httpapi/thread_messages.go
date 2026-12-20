@@ -44,7 +44,6 @@ type messagesPageData struct {
 	announcementsByMsg map[int64]announcementResponse
 	delivery           map[string]messageDeliveryResponse
 	threadTeamName     string
-	mask               handleMask // the handles written as text, as the viewer may read them
 }
 
 // messagePageIDs are the ids a page of messages needs resolved.
@@ -146,13 +145,6 @@ func (rt *Router) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 		rt.loadMessageFiles(ctx, msgIDs, d)
 		timer.mark("message_files")
 		rt.loadMessageExtras(ctx, actor, threadID, msgIDs, d)
-		var hiders []string
-		for _, ex := range d.extras {
-			if ex.hiddenBy != nil {
-				hiders = append(hiders, *ex.hiddenBy)
-			}
-		}
-		d.mask = rt.handleMaskFor(ctx, actor.UserID, hiders...)
 		timer.mark("message_extras")
 		rt.loadMessageSecrets(ctx, threadID, d)
 		timer.mark("secrets")

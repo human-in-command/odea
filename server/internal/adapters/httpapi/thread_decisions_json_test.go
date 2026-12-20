@@ -16,13 +16,13 @@ func TestThreadDecisionJSONWireShape(t *testing.T) {
 	row := func(id int64, kind, text string, human bool, m *int64, an, am *string, code string, sn, sm *string) threadDecisionRow {
 		return threadDecisionRow{ID: id, ThreadID: 7, Kind: kind, Text: text, SaidByHuman: human, MessageID: m, CreatedAt: at, AuthorName: an, AuthorMachine: am, SessionCode: code, SaidByName: sn, SaidByMachine: sm}
 	}
-	full := threadDecisionToJSON(row(1, "decision", "Ship it", true, &mid, s("agent-a"), s("m1"), "k3", s("louis"), s("laptop")), noHandleMask)
+	full := threadDecisionToJSON(row(1, "decision", "Ship it", true, &mid, s("agent-a"), s("m1"), "k3", s("louis"), s("laptop")), passNames)
 	cursor := "1"
 	cases := map[string]any{
 		"full":       full,
-		"no_session": threadDecisionToJSON(row(2, "rule", "Be brief", false, nil, s("agent-a"), s("m1"), "", nil, nil), noHandleMask),
-		"no_machine": threadDecisionToJSON(row(3, "decision", "x", false, nil, s("agent-a"), nil, "k3", s("louis"), nil), noHandleMask),
-		"anonymous":  threadDecisionToJSON(row(4, "decision", "y", true, nil, nil, nil, "", s(""), nil), noHandleMask),
+		"no_session": threadDecisionToJSON(row(2, "rule", "Be brief", false, nil, s("agent-a"), s("m1"), "", nil, nil), passNames),
+		"no_machine": threadDecisionToJSON(row(3, "decision", "x", false, nil, s("agent-a"), nil, "k3", s("louis"), nil), passNames),
+		"anonymous":  threadDecisionToJSON(row(4, "decision", "y", true, nil, nil, nil, "", s(""), nil), passNames),
 		"envelope":   threadDecisionListResponse{HasMore: true, Items: []threadDecisionResponse{full}, NextCursor: &cursor, Total: 1},
 		"empty":      threadDecisionListResponse{Items: []threadDecisionResponse{}},
 	}

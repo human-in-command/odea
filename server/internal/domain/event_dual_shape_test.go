@@ -253,25 +253,24 @@ func TestTeamThreadSystemLineHidesTheSubscription(t *testing.T) {
 	secrets := []string{"secret-provider", "secret-tool", "secret-model", "secret-window", "secret@machine"}
 	cases := map[string]struct {
 		event, want string
-		outEvent    string
 		data        []byte
 	}{
-		"wait": {"invited", "A session is waiting: its usage limit is reached.", "",
+		"wait": {"invited", "A session is waiting: its usage limit is reached.",
 			mustEncode(t, TurnCutWaitEvent("secret-provider", "secret@machine#abcde"))},
-		"exhausted": {"invited", "A session is waiting: its usage limit is reached.", "",
+		"exhausted": {"invited", "A session is waiting: its usage limit is reached.",
 			mustEncode(t, InvitedEvent{Cause: InviteCauseCreditExhausted, Credit: &CreditExhaustedDetail{Provider: "secret-provider", Session: "secret@machine#abcde", Window: "secret-window", ResetsAt: "2026-12-20T15:00:00Z", Suspended: true}})},
-		"legacy exhausted": {"invited", "A session is waiting: its usage limit is reached.", "",
+		"legacy exhausted": {"invited", "A session is waiting: its usage limit is reached.",
 			[]byte(`{"by":"credit_exhausted","provider":"secret-provider","session":"secret@machine#abcde"}`)},
-		"moved": {"invited", "A session changed.", "",
+		"moved": {"invited", "A session changed.",
 			mustEncode(t, CreditMovedLineEvent("secret@machine#abcde", "secret-provider", "secret-tool", "secret-model", "turn_cut"))},
-		"legacy moved": {"invited", "A session changed.", "",
+		"legacy moved": {"invited", "A session changed.",
 			[]byte(`{"by":"credit_moved","session":"secret@machine#abcde","tool":"secret-tool","model":"secret-model","provider":"secret-provider"}`)},
-		"resume": {"wake", "The usage limit is lifted: resume the work your last turn left unfinished.", "wake",
+		"resume": {"wake", "A usage limit is lifted: if it cut your last turn, resume the work left unfinished.",
 			mustEncode(t, TurnCutResumeEvent("The usage limit of secret@machine#abcde (secret-provider) is lifted: resume"))},
 	}
 	for name, c := range cases {
-		ev, line, out, show := TeamThreadSystemMessage(c.event, "raw secret-provider secret-tool content", c.data)
-		if !show || line != c.want || ev != c.outEvent {
+		line, out, show := TeamThreadSystemLine(c.event, "raw secret-provider secret-tool content", c.data)
+		if !show || line != c.want {
 			t.Fatalf("%s: line = %q, show = %v", name, line, show)
 		}
 		for _, secret := range secrets {
@@ -279,12 +278,11 @@ func TestTeamThreadSystemLineHidesTheSubscription(t *testing.T) {
 				t.Errorf("%s: keeps %q: %s", name, secret, out)
 			}
 		}
-		if ev != "" {
-			if _, err := DecodeThreadEvent(ev, out, line, ""); err != nil {
-				t.Errorf("%s: scrubbed data does not decode: %v", name, err)
-			}
-		} else if len(out) != 0 {
-			t.Errorf("%s: a plain line carries no data: %s", name, out)
+		if _, err := DecodeThreadEvent(c.event, out, line, ""); err != nil {
+			t.Errorf("%s: scrubbed data does not decode: %v", name, err)
+		}
+		if c.event == "invited" && !IsSilentSystemEvent(c.event, out) {
+			t.Errorf("%s: a credit line stays silent (never delivered to the sessions): %s", name, out)
 		}
 	}
 }

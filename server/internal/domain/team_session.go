@@ -67,6 +67,9 @@ func TeamThreadSystemLine(event, content string, data []byte) (line string, line
 	case "launch_done", "end_warned", "end_requested", "end_failed":
 		return "", nil, false
 	case "invited":
+		if line, out, ok := teamCreditLine(d); ok {
+			return line, out, true
+		}
 		session, sessionID, ok := wakeFailedSession(d)
 		if !ok {
 			break
@@ -86,7 +89,7 @@ func TeamThreadSystemLine(event, content string, data []byte) (line string, line
 		return label + " can no longer be woken, its messages wait: " + reason, out, true
 	}
 	if event == "wake" && jsonText(d["cause"]) == "turn_cut_resume" {
-		text := "The usage limit is lifted: resume the work your last turn left unfinished."
+		text := "A usage limit is lifted: if it cut your last turn, resume the work left unfinished."
 		_, out, err := EncodeThreadEvent(TurnCutResumeEvent(text))
 		if err != nil {
 			return "", nil, false
@@ -100,28 +103,6 @@ func jsonText(raw json.RawMessage) string {
 	var s string
 	_ = json.Unmarshal(raw, &s)
 	return s
-}
-
-// TeamThreadSystemMessage is TeamThreadSystemLine for the message to write: it also says the
-// event the line is stored under. A credit line (usage limit, suspension, move to another
-// tool) is reduced to a plain line, with no event data: the session waits, or it changed.
-func TeamThreadSystemMessage(event, content string, data []byte) (outEvent, line string, lineData []byte, show bool) {
-	if event == "invited" {
-		var d map[string]json.RawMessage
-		_ = json.Unmarshal(data, &d)
-		cause := jsonText(d["cause"])
-		if cause == "" {
-			cause = jsonText(d["by"])
-		}
-		switch cause {
-		case string(InviteCauseTurnCutWait), string(InviteCauseCreditExhausted), "credit_epuise":
-			return "", "A session is waiting: its usage limit is reached.", nil, true
-		case string(InviteCauseCreditMoved):
-			return "", "A session changed.", nil, true
-		}
-	}
-	line, lineData, show = TeamThreadSystemLine(event, content, data)
-	return event, line, lineData, show
 }
 
 // wakeFailedSession reads the session of a wake-failed alert, in the legacy flat
@@ -146,4 +127,28 @@ func wakeFailedSession(d map[string]json.RawMessage) (session string, sessionID 
 	var id flexInt64
 	_ = json.Unmarshal(d["session_id"], &id)
 	return text(d["session"]), id.Value, true
+}
+
+// teamCreditLine reduces a credit line (usage limit, suspension, move to another tool) to
+// the fact, keeping its typed shape: the session waits, or the session changed. No
+// subscription, tool, model, window nor time is left.
+func teamCreditLine(d map[string]json.RawMessage) (line string, lineData []byte, ok bool) {
+	cause := jsonText(d["cause"])
+	if cause == "" {
+		cause = jsonText(d["by"])
+	}
+	var ev InvitedEvent
+	switch cause {
+	case string(InviteCauseTurnCutWait), string(InviteCauseCreditExhausted), "credit_epuise":
+		line, ev = "A session is waiting: its usage limit is reached.", TurnCutWaitEvent("", "A session")
+	case string(InviteCauseCreditMoved):
+		line, ev = "A session changed.", CreditMovedLineEvent("A session", "", "", "", "")
+	default:
+		return "", nil, false
+	}
+	_, out, err := EncodeThreadEvent(ev)
+	if err != nil {
+		return "", nil, false
+	}
+	return line, out, true
 }

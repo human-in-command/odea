@@ -6,9 +6,12 @@ import (
 )
 
 // handleMask is the name a viewer may read for a handle written as text (`name@machine`,
-// with or without `#session`): an agent that belongs to someone else shows only its public
-// name; any other text is returned unchanged.
+// with or without `#session`).
 type handleMask func(handle string) string
+
+// agentNamer is the name a viewer may read for an agent known by its id; `handle` is what
+// the record says of it.
+type agentNamer func(agentID int64, handle string) string
 
 func noHandleMask(handle string) string { return handle }
 
@@ -18,75 +21,69 @@ func handleBase(handle string) string {
 	return base
 }
 
-// maskerOf (pure): the mask that replaces a handle (with or without its session code) by
-// the public name given for its `name@machine`.
-func maskerOf(publicNames map[string]string) handleMask {
-	if len(publicNames) == 0 {
-		return noHandleMask
+// nameOnly is a handle with neither machine nor session: what shows when nothing says whose
+// the agent is.
+func nameOnly(handle string) string {
+	if name, _, found := strings.Cut(handleBase(handle), "@"); found && name != "" {
+		return name
 	}
-	return func(handle string) string {
-		if public, ok := publicNames[handleBase(handle)]; ok {
-			return public
+	return handle
+}
+
+// shownByPublicName: the viewer reads this agent by its public name only.
+func shownByPublicName(viewerUserID int64, a agentIdentityRow) bool {
+	return isForeignOwner(viewerUserID, a.OwnerUserID) && !isHumanAgentType(a.AgentType) &&
+		!isGatewayParticipant(a.AgentType, a.Machine, a.Handle)
+}
+
+// namerFromRows (pure): the agents of someone else show by their public name; an agent whose
+// row is missing shows by its name alone.
+func namerFromRows(viewerUserID int64, rows map[int64]agentIdentityRow) agentNamer {
+	return func(agentID int64, handle string) string {
+		if agentID <= 0 {
+			return handle
+		}
+		row, ok := rows[agentID]
+		if !ok {
+			return nameOnly(handle)
+		}
+		if shownByPublicName(viewerUserID, row) {
+			return row.publicNameForForeign()
 		}
 		return handle
 	}
 }
 
-// handleMaskFor reads, among the given handles, those that name an agent that belongs to
-// someone else, and builds the mask that shows them by their public name. A handle that
-// also names one of the viewer's own agents, a human or a guest is left as it is.
-func (rt *Router) handleMaskFor(ctx context.Context, viewerUserID int64, handles ...string) handleMask {
-	if rt.deps.DB == nil || viewerUserID <= 0 {
-		return noHandleMask
-	}
-	wanted := map[string]bool{}
-	var list []string
-	for _, h := range handles {
-		base := handleBase(h)
-		if base == "" || !strings.Contains(base, "@") || wanted[base] {
-			continue
+// maskFromRows (pure): the same for a handle written as text, looked up among the agents
+// already loaded for the page. A `name@machine` that none of them bears shows by its name
+// alone; a text that is no handle is left as it is.
+func maskFromRows(viewerUserID int64, rows map[int64]agentIdentityRow) handleMask {
+	return func(handle string) string {
+		base := handleBase(handle)
+		if !strings.Contains(base, "@") {
+			return handle
 		}
-		wanted[base] = true
-		list = append(list, base)
-	}
-	if len(list) == 0 {
-		return noHandleMask
-	}
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT a.id, a.name || '@' || m.name
-		FROM agents a
-		JOIN machines m ON m.id = a.machine_id
-		WHERE a.name || '@' || m.name = ANY($1::text[])
-	`, list)
-	if err != nil {
-		return noHandleMask
-	}
-	defer rows.Close()
-	idsByHandle := map[string][]int64{}
-	for rows.Next() {
-		var id int64
-		var handle string
-		if rows.Scan(&id, &handle) == nil {
-			idsByHandle[handle] = append(idsByHandle[handle], id)
-		}
-	}
-	rows.Close()
-	public := map[string]string{}
-	for handle, ids := range idsByHandle {
-		masked, all := "", true
-		for _, id := range ids {
-			m := rt.maskAgentHandleForViewer(ctx, viewerUserID, id, handle)
-			if m == handle {
-				all = false
-				break
+		var public string
+		for _, row := range rows {
+			if row.Handle != base {
+				continue
 			}
-			masked = m
+			if !shownByPublicName(viewerUserID, row) {
+				return handle
+			}
+			public = row.publicNameForForeign()
 		}
-		if all && masked != "" {
-			public[handle] = masked
+		if public == "" {
+			return nameOnly(handle)
 		}
+		return public
 	}
-	return maskerOf(public)
+}
+
+// agentNamerFor loads the agents once and builds their namer.
+func (rt *Router) agentNamerFor(ctx context.Context, viewerUserID int64, agentIDs ...int64) agentNamer {
+	rows, _ := rt.lookupAgentIdentities(ctx, viewerUserID, agentIDs, nil)
+	return namerFromRows(viewerUserID, rows)
 }
 
 // maskedPtr: the masked text of an optional handle.
