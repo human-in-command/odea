@@ -496,7 +496,7 @@
       "event_data": {
         "actor": {
           "kind": "human",
-          "name": "louis@agora"
+          "name": "louis@odea"
         },
         "conclusion": "done"
       }
@@ -525,7 +525,7 @@
       "event_data": {
         "actor": {
           "kind": "human",
-          "name": "louis@agora"
+          "name": "louis@odea"
         },
         "reason": "more work"
       }
@@ -540,7 +540,7 @@
       "event_data": {
         "actor": {
           "kind": "human",
-          "name": "louis@agora"
+          "name": "louis@odea"
         },
         "new": "B",
         "old": "A"
@@ -572,7 +572,7 @@
       "event_data": {
         "actor": {
           "kind": "human",
-          "name": "louis@agora"
+          "name": "louis@odea"
         },
         "request_id": 5
       }
@@ -677,7 +677,7 @@
       "event": "gateway_proposal_decided",
       "event_data": {
         "action": "create",
-        "decided_by": "louis@agora",
+        "decided_by": "louis@odea",
         "gateway_id": 4,
         "name": "Guest",
         "proposal_id": 6,

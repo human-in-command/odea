@@ -287,7 +287,7 @@ func (c *Connector) DeclarationBody() *pyjson.Object {
 					break
 				}
 				depL = append(depL, pyjson.O("name", l.Name, "path", l.Path,
-					"source", words.Wire(words.RepositorySource, l.Source), "to_approve", l.ToApprove))
+					"source", l.Source, "to_approve", l.ToApprove))
 			}
 			t := c.tool(name)
 			toolAccounts := accountsByTool[name]

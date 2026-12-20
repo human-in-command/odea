@@ -26,7 +26,7 @@ func (rt *Router) ensureHumanAgent(ctx context.Context, actor domain.Actor) (int
 		LIMIT 1
 	`, actor.UserID).Scan(&agentID, &agentName, &machName)
 	if err == nil {
-		return agentID, agentName + "@" + machName, nil
+		return agentID, domain.FormatHumanHandle(agentName), nil
 	}
 	if !isNoRows(err) {
 		return 0, "", fmt.Errorf("lookup human agent: %w", err)
@@ -41,7 +41,7 @@ func (rt *Router) ensureHumanAgent(ctx context.Context, actor domain.Actor) (int
 		LIMIT 1
 	`, actor.UserID).Scan(&machID, &machName)
 	if isNoRows(err) {
-		machName = "agora"
+		machName = domain.HumanAddressSuffix
 		err = rt.deps.DB.QueryRow(ctx, `
 			INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface)
 			VALUES ($1, $2, 'application', TRUE, TRUE)
@@ -68,5 +68,5 @@ func (rt *Router) ensureHumanAgent(ctx context.Context, actor domain.Actor) (int
 	if err != nil {
 		return 0, "", fmt.Errorf("ensure human agent: %w", err)
 	}
-	return agentID, agentName + "@" + machName, nil
+	return agentID, domain.FormatHumanHandle(agentName), nil
 }

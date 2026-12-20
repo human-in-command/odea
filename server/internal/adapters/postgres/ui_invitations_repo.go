@@ -295,7 +295,7 @@ func (r *UIRepo) insertInvitedUserAndAgent(ctx context.Context, now time.Time, u
 	var ifaceMachID int64
 	if err := q.QueryRow(ctx, `
 		INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface, created_at)
-		VALUES ($1, 'agora', 'application', FALSE, TRUE, $2)
+		VALUES ($1, 'odea', 'application', FALSE, TRUE, $2)
 		ON CONFLICT (owner_user_id, name) DO UPDATE SET is_interface = TRUE
 		RETURNING id
 	`, uid, now).Scan(&ifaceMachID); err != nil {

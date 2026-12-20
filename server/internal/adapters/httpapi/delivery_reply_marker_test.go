@@ -17,7 +17,7 @@ func TestDeliveryItemToJSON_ReplyAndAnsweredRequest(t *testing.T) {
 		MessageKind:   domain.MessageKindMessage,
 		Content:       "Go ahead.",
 		CreatedAt:     time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC),
-		AuthorHandle:  "owner@agora",
+		AuthorHandle:  "owner@odea",
 		AuthorName:    "owner",
 		AuthorType:    "human",
 	}

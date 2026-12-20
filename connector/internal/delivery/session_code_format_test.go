@@ -45,9 +45,9 @@ func TestNormalizeAndFormatForSessionCode(t *testing.T) {
 	}
 
 	m.Code = ""
-	m.Author = "human@agora"
+	m.Author = "human@odea"
 	gotHuman := FormatFor(m, false, false, "commande", false)
-	wantHuman := "[Odea thread 7 · msg 42] human@agora\nhello"
+	wantHuman := "[Odea thread 7 · msg 42] human@odea\nhello"
 	if gotHuman != wantHuman {
 		t.Errorf("FormatFor(no code) = %q, want %q", gotHuman, wantHuman)
 	}

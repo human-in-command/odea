@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // Typed JSON contract of GET /api/v3/ui/usage. Every field mirrors the exact
@@ -13,18 +14,20 @@ import (
 
 // uiUsageTotals is the "totals" object of the usage response.
 type uiUsageTotals struct {
-	Sessions   int              `json:"sessions"`
-	Open       int              `json:"open"`
-	Tokens     int64            `json:"tokens"`
-	Requests   int64            `json:"requests"`
-	Engines    map[string]int64 `json:"engines"`
-	Input      int64            `json:"input"`
-	Output     int64            `json:"output"`
-	CacheRead  int64            `json:"cache_read"`
-	CacheWrite int64            `json:"cache_write"`
+	Sessions          int                `json:"sessions"`
+	Open              int                `json:"open"`
+	Tokens            int64              `json:"tokens"`
+	Requests          int64              `json:"requests"`
+	RequestsMeasure   apiv3.MeasureState `json:"requests_measure"`
+	Engines           map[string]int64   `json:"engines"`
+	Input             int64              `json:"input"`
+	Output            int64              `json:"output"`
+	CacheRead         int64              `json:"cache_read"`
+	CacheWrite        int64              `json:"cache_write"`
+	CacheWriteMeasure apiv3.MeasureState `json:"cache_write_measure"`
 }
 
-// uiUsageSessionItem is one row of the "sessions" list (40 keys, key order preserved).
+// uiUsageSessionItem is one row of the "sessions" list (41 keys, key order preserved).
 type uiUsageSessionItem struct {
 	ID         int64    `json:"id"`
 	Code       *string  `json:"code"`
@@ -47,28 +50,29 @@ type uiUsageSessionItem struct {
 	Provider      string                 `json:"provider"`
 	AccountLabel  *string                `json:"account_label"`
 	// Effective billing tier of the session's tool account, null without one
-	BillingTier   *domain.BillingTier `json:"billing_tier"`
-	QuotaSharePct *float64            `json:"quota_share_pct"`
-	Messages      int64               `json:"messages"`
-	MessagesTotal int64               `json:"messages_total"`
-	Launcher      *string             `json:"launcher"`
-	ThreadID      *int64              `json:"thread_id"`
-	ThreadSubject *string             `json:"thread_subject"`
-	Tokens        int64               `json:"tokens"`
-	Input         int64               `json:"input"`
-	Output        int64               `json:"output"`
-	CacheRead     int64               `json:"cache_read"`
-	CacheWrite    int64               `json:"cache_write"`
+	BillingTier       *domain.BillingTier `json:"billing_tier"`
+	QuotaSharePct     *float64            `json:"quota_share_pct"`
+	Messages          int64               `json:"messages"`
+	MessagesTotal     int64               `json:"messages_total"`
+	Launcher          *string             `json:"launcher"`
+	ThreadID          *int64              `json:"thread_id"`
+	ThreadSubject     *string             `json:"thread_subject"`
+	Tokens            int64               `json:"tokens"`
+	Input             int64               `json:"input"`
+	Output            int64               `json:"output"`
+	CacheRead         int64               `json:"cache_read"`
+	CacheWrite        int64               `json:"cache_write"`
+	CacheWriteMeasure apiv3.MeasureState  `json:"cache_write_measure"`
 	// Current context window usage of the session from session_metrics, when known
 	ContextUsed *int `json:"context_used"`
 	// Maximum context window size of the session from session_metrics, when known
-	ContextMax      *int                   `json:"context_max"`
-	ContextNature   *string                `json:"context_nature"`
-	Requests        int64                  `json:"requests"`
-	RequestsMeasure domain.RequestsMeasure `json:"requests_measure"`
-	Open            bool                   `json:"open"`
-	StartedAt       string                 `json:"started_at"`
-	EndedAt         *string                `json:"ended_at"`
+	ContextMax      *int               `json:"context_max"`
+	ContextNature   *string            `json:"context_nature"`
+	Requests        int64              `json:"requests"`
+	RequestsMeasure apiv3.MeasureState `json:"requests_measure"`
+	Open            bool               `json:"open"`
+	StartedAt       string             `json:"started_at"`
+	EndedAt         *string            `json:"ended_at"`
 	// [bar, input, output, cache read, cache write], the empty bars left out
 	Bars            [][5]int64                     `json:"bars"`
 	CacheEfficiency *domain.SessionCacheEfficiency `json:"cache_efficiency"`
@@ -76,31 +80,34 @@ type uiUsageSessionItem struct {
 
 // uiUsageNamedGroup is one "repositories" or "launchers" entry.
 type uiUsageNamedGroup struct {
-	Name     string `json:"name"`
-	Sessions int    `json:"sessions"`
-	Tokens   int64  `json:"tokens"`
-	Requests int64  `json:"requests"`
-	Color    *int   `json:"color"`
+	Name            string             `json:"name"`
+	Sessions        int                `json:"sessions"`
+	Tokens          int64              `json:"tokens"`
+	Requests        int64              `json:"requests"`
+	RequestsMeasure apiv3.MeasureState `json:"requests_measure"`
+	Color           *int               `json:"color"`
 }
 
 // uiUsageThreadGroup is one "threads" entry.
 type uiUsageThreadGroup struct {
-	ID       int64  `json:"id"`
-	Subject  string `json:"subject"`
-	Sessions int    `json:"sessions"`
-	Tokens   int64  `json:"tokens"`
-	Requests int64  `json:"requests"`
-	Color    *int   `json:"color"`
+	ID              int64              `json:"id"`
+	Subject         string             `json:"subject"`
+	Sessions        int                `json:"sessions"`
+	Tokens          int64              `json:"tokens"`
+	Requests        int64              `json:"requests"`
+	RequestsMeasure apiv3.MeasureState `json:"requests_measure"`
+	Color           *int               `json:"color"`
 }
 
 // uiUsageModelGroup is one "models" entry.
 type uiUsageModelGroup struct {
-	Name      string  `json:"name"`
-	Reasoning *string `json:"reasoning"`
-	Sessions  int     `json:"sessions"`
-	Tokens    int64   `json:"tokens"`
-	Requests  int64   `json:"requests"`
-	Color     *int    `json:"color"`
+	Name            string             `json:"name"`
+	Reasoning       *string            `json:"reasoning"`
+	Sessions        int                `json:"sessions"`
+	Tokens          int64              `json:"tokens"`
+	Requests        int64              `json:"requests"`
+	RequestsMeasure apiv3.MeasureState `json:"requests_measure"`
+	Color           *int               `json:"color"`
 }
 
 // uiUsageResponse is the top-level GET /api/v3/ui/usage payload (16 keys).

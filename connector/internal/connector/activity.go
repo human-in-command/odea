@@ -49,7 +49,11 @@ func (a *SessionActivity) View() *pyjson.Object {
 		o.Set("activity", act)
 	}
 	if t := a.Tokens; t != nil {
-		tk := pyjson.O("input", t.Input, "output", t.Output, "cache_read", t.CacheRead, "cache_write", t.CacheWrite)
+		tk := pyjson.O("input", t.Input, "output", t.Output, "cache_read", t.CacheRead)
+		// Keep sending non-zero cache_write until every tool adapter sets WithCacheWrite.
+		if t.WithCacheWrite || t.CacheWrite > 0 {
+			tk.Set("cache_write", t.CacheWrite)
+		}
 		if t.WithRequests {
 			tk.Set("requests", t.Requests)
 		}
@@ -160,7 +164,7 @@ func (c *Connector) sendActivities(readOnes []*SessionActivity, opened map[strin
 	for i, a := range batch {
 		views[i] = a.View()
 	}
-	r, err := c.call("PUT", "/api/v3/connector/activity", pyjson.O("sessions", views))
+	raw, r, err := c.callRaw("PUT", "/api/v3/connector/activity", pyjson.O("sessions", views))
 	if err != nil {
 		if ok, code := isAgora(err); ok && code == 404 {
 			c.silentActivity = now.Add(SilentActivityS)
@@ -169,19 +173,13 @@ func (c *Connector) sendActivities(readOnes []*SessionActivity, opened map[strin
 		}
 		return err
 	}
-	refusal := map[string]*pyjson.Object{}
-	for _, x := range pyjson.List(pyjson.Obj(r).Get("sessions")) {
-		xo := pyjson.Obj(x)
-		if xo != nil && !pyjson.Truthy(xo.Get("taken")) {
-			refusal[pyjson.Str(xo.Get("session_id"))] = xo
-		}
-	}
+	refusal := decodeActivityAckRefusals(raw, r)
 	// A refusal is not retried at each round: at the next change, or after
 	// RepeatS, like a send.
 	for _, a := range batch {
 		k := pyjson.Str(a.SessionID)
 		if x, ok := refusal[k]; ok {
-			c.Journal(fmt.Sprintf("activity for session %s refused: %s (%s)", k, pyjson.Str(x.Get("code")), pyjson.Str(x.Get("reason"))))
+			c.Journal(fmt.Sprintf("activity for session %s refused: %s (%s)", k, x.code, x.reason))
 		}
 		c.activities[k] = activitySend{a, now}
 	}

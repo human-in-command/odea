@@ -293,7 +293,11 @@ func loadSanitizeAgentMeta(ctx context.Context, q Querier, uniqueIDs []int64) (m
 	for rows.Next() {
 		var am systemMsgAgentMeta
 		if rows.Scan(&am.id, &am.name, &am.machine, &am.agentType, &am.ownerID, &am.ownerName) == nil {
-			am.handle = am.name + "@" + am.machine
+			if domain.IsHumanAgentType(am.agentType) {
+				am.handle = domain.FormatHumanHandle(am.name)
+			} else {
+				am.handle = am.name + "@" + am.machine
+			}
 			metaByID[am.id] = am
 		}
 	}

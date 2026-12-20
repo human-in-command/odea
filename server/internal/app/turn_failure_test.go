@@ -316,6 +316,21 @@ func TestReportTurnFailureSetsSessionState(t *testing.T) {
 			t.Fatalf("state cause must be hint then cause: %+v", repo.blockage)
 		}
 	})
+
+	t.Run("quota: the line says wait or relaunch elsewhere", func(t *testing.T) {
+		svc, repo := newEnv(true)
+		in := TurnFailureInput{SessionKey: "key", Cause: "Free usage limit reached", Kind: "quota", FirstTurn: true}
+		if _, err := svc.ReportTurnFailure(ctx, conn, in); err != nil {
+			t.Fatal(err)
+		}
+		if len(repo.sysMsgs) != 1 || !strings.Contains(repo.sysMsgs[0].content, domain.QuotaHint) {
+			t.Fatalf("the line must carry the quota hint: %+v", repo.sysMsgs)
+		}
+		if len(repo.blockage) != 1 || !strings.HasPrefix(repo.blockage[0].cause, strings.TrimSpace(domain.QuotaHint)) ||
+			!strings.Contains(repo.blockage[0].cause, "Free usage limit reached") {
+			t.Fatalf("state cause must be hint then cause: %+v", repo.blockage)
+		}
+	})
 }
 
 func TestReportTurnSuccessClearsOnlyTurnState(t *testing.T) {

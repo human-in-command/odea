@@ -236,7 +236,7 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 		       CASE
 		         WHEN aa.id IS NULL THEN ''
 		         WHEN gw.id IS NOT NULL THEN gw.name
-		         WHEN aa.agent_type IN ('human', 'humain') THEN aa.name || '@agora'
+		         WHEN aa.agent_type IN ('human', 'humain') THEN aa.name || '@odea'
 		         WHEN am.owner_user_id = $1 OR am.owner_user_id IS NULL THEN COALESCE(aa.name || '@' || am.name, aa.name)
 		         ELSE aa.name
 		       END,

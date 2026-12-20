@@ -118,12 +118,7 @@ func (s *OrchestrationService) ReportTurnFailure(ctx context.Context, actor doma
 		// report that carries a kind sets it: an older connector sends
 		// none and keeps today's behaviour (never a success to clear it).
 		if known && in.Kind != "" {
-			stateCause := cause
-			if kind == apiv3.TurnFailureModelGone {
-				// the state carries what to do, before the cause
-				stateCause = strings.TrimSpace(domain.ModelGoneHint) + " " + cause
-			}
-			if txErr := s.repo.SetTurnFailureBlockage(txCtx, sess.ID, stateCause, string(kind), now); txErr != nil {
+			if txErr := s.repo.SetTurnFailureBlockage(txCtx, sess.ID, blockageCause(cause, kind), string(kind), now); txErr != nil {
 				return txErr
 			}
 			// A session that worked and was cut by a limit is said by the relay,
@@ -292,11 +287,27 @@ func (s *OrchestrationService) ReportTurnFailure(ctx context.Context, actor doma
 	return TurnFailureResult{Said: len(posted) > 0}, nil
 }
 
-// failureLine: the cause line plus, for a withdrawn model, what to do.
+// blockageCause: the state carries what to do, before the cause, for a
+// withdrawn model or a reached usage limit.
+func blockageCause(cause string, kind apiv3.TurnFailureKind) string {
+	switch kind {
+	case apiv3.TurnFailureModelGone:
+		return strings.TrimSpace(domain.ModelGoneHint) + " " + cause
+	case apiv3.TurnFailureQuota:
+		return strings.TrimSpace(domain.QuotaHint) + " " + cause
+	}
+	return cause
+}
+
+// failureLine: the cause line plus, for a withdrawn model or a reached usage
+// limit, what to do.
 func failureLine(cause, tool, machine string, signIn bool, kind apiv3.TurnFailureKind) string {
 	line := domain.TurnFailureLine(cause, tool, machine, signIn)
 	if kind == apiv3.TurnFailureModelGone {
 		line += domain.ModelGoneHint
+	}
+	if kind == apiv3.TurnFailureQuota {
+		line += domain.QuotaHint
 	}
 	return line
 }

@@ -71,14 +71,6 @@ func validateEnrollMachineName(rawMachine string) (string, error) {
 	if refusal != nil {
 		return "", refusal
 	}
-	if strings.EqualFold(machineName, "agora") {
-		return "", domain.InvalidInput(
-			apiv3.CodeInvalidMachine,
-			"Machine name 'agora' is reserved for the internal web interface.",
-			"Choose a different machine name.",
-			apiv3.FieldProblem{Name: "machine", Problem: "is reserved"},
-		)
-	}
 	return machineName, nil
 }
 

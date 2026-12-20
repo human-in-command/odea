@@ -23,7 +23,7 @@ function cas(nom, f) {
 const fils = [
   { id: 1, subject: 'Un', series: [1, 0, 2], recent: 2, messages: 3,
     sessions: [{ code: 'aaa', messages: 2, recent: 2, series: [0, 0, 2] }],
-    humans: [{ handle: 'emma@agora', messages: 1, recent: 0, series: [1, 0, 0] }] },
+    humans: [{ handle: 'emma@odea', messages: 1, recent: 0, series: [1, 0, 0] }] },
   { id: 2, subject: 'Deux', series: [0, 3, 0], recent: 0, messages: 3,
     sessions: [{ code: 'aaa', messages: 1, recent: 0, series: [0, 1, 0] },
                { code: 'bbb', messages: 2, recent: 0, series: [0, 2, 0] }],
@@ -33,7 +33,7 @@ const fils = [
 cas('serieActeur : la somme des séries de ses traits, tranche par tranche', () => {
   assert.deepEqual(R.actorSeries(fils, 3, { code: 'aaa' }), [0, 1, 2]);
   assert.deepEqual(R.actorSeries(fils, 3, { code: 'bbb' }), [0, 2, 0]);
-  assert.deepEqual(R.actorSeries(fils, 3, { handle: 'emma@agora' }), [1, 0, 0]);
+  assert.deepEqual(R.actorSeries(fils, 3, { handle: 'emma@odea' }), [1, 0, 0]);
 });
 
 cas('serieActeur : null sans trait qui porte de série (place laissée vide)', () => {
@@ -46,7 +46,7 @@ cas('serieActeur : null sans trait qui porte de série (place laissée vide)', (
 cas('filPrincipal : le fil où il a le plus écrit récemment, puis sur la période', () => {
   assert.equal(R.mainThread(fils, { code: 'aaa' }).id, 1);
   assert.equal(R.mainThread(fils, { code: 'bbb' }).id, 2);
-  assert.equal(R.mainThread(fils, { handle: 'emma@agora' }).id, 1);
+  assert.equal(R.mainThread(fils, { handle: 'emma@odea' }).id, 1);
   assert.equal(R.mainThread(fils, { code: 'zzz' }), null);
 });
 

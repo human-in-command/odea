@@ -42,6 +42,7 @@ type requestIdentityResponse struct {
 	Name        string  `json:"name"`
 	SessionCode *string `json:"session_code"`
 	SessionRole *string `json:"session_role"`
+	agentID     int64
 }
 
 type requestAnswerResponse struct {
@@ -74,6 +75,7 @@ type requestStatusResponse struct {
 	Result     *string                    `json:"result"`
 	StartedAt  *string                    `json:"started_at"`
 	State      domain.WelcomeRequestState `json:"state"`
+	agentID    int64
 }
 
 // requestRow is the stored request and the identities around it.
@@ -100,6 +102,8 @@ type requestRow struct {
 	answeredByType  *string
 	answeredByCode  *string
 	answeredByRole  *string
+	authorID        int64
+	answeredByID    int64
 }
 
 func (rt *Router) handleGetRequest(w http.ResponseWriter, r *http.Request) {
@@ -135,7 +139,9 @@ func (rt *Router) handleGetRequest(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, buildRequestDetail(messageID, row, statuses))
+	detail := buildRequestDetail(messageID, row, statuses)
+	namer := rt.agentNamerFor(r.Context(), actor.UserID, requestAgentIDs(detail)...)
+	WriteJSON(w, http.StatusOK, maskRequestDetail(detail, namer))
 }
 
 func (rt *Router) loadRequestRow(ctx context.Context, messageID int64) (requestRow, error) {
@@ -146,7 +152,8 @@ func (rt *Router) loadRequestRow(ctx context.Context, messageID int64) (requestR
 		       m.withdrawn_reason, m.withdrawn_at, m.created_at,
 		       au.name, aum.name,
 		       au.agent_type, aus.code, aus.role,
-		       aa.agent_type, ans.code, ans.role
+		       aa.agent_type, ans.code, ans.role,
+		       COALESCE(au.id, 0), COALESCE(aa.id, 0)
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
 		LEFT JOIN agents au ON au.id = m.author_agent
@@ -170,6 +177,7 @@ func (rt *Router) loadRequestRow(ctx context.Context, messageID int64) (requestR
 		&q.authorName, &q.authorMach,
 		&q.authorType, &q.authorCode, &q.authorRole,
 		&q.answeredByType, &q.answeredByCode, &q.answeredByRole,
+		&q.authorID, &q.answeredByID,
 	)
 	if isNoRows(err) {
 		return q, domain.NotFound(
@@ -210,7 +218,7 @@ func (rt *Router) checkRequestReadable(ctx context.Context, actor domain.Actor, 
 func (rt *Router) loadRequestStatuses(ctx context.Context, messageID int64) (requestStatusesResponse, error) {
 	out := requestStatusesResponse{Statuses: []requestStatusResponse{}}
 	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT rs.received_at, rs.started_at, rs.done_at, rs.eta_minutes, rs.result, a.name, m.name, COALESCE(rsess.code, '')
+		SELECT rs.received_at, rs.started_at, rs.done_at, rs.eta_minutes, rs.result, a.name, m.name, COALESCE(rsess.code, ''), rs.agent_id
 		FROM request_statuses rs
 		JOIN agents a ON a.id = rs.agent_id
 		JOIN machines m ON m.id = a.machine_id
@@ -229,8 +237,9 @@ func (rt *Router) loadRequestStatuses(ctx context.Context, messageID int64) (req
 			etaMin                        *int
 			result                        *string
 			name, mach, code              string
+			agentID                       int64
 		)
-		if err := rows.Scan(&receivedAt, &startedAt, &doneAt, &etaMin, &result, &name, &mach, &code); err != nil {
+		if err := rows.Scan(&receivedAt, &startedAt, &doneAt, &etaMin, &result, &name, &mach, &code, &agentID); err != nil {
 			return out, fmt.Errorf("scan request status: %w", err)
 		}
 		state := requestRecipientState(receivedAt, startedAt, doneAt)
@@ -252,6 +261,7 @@ func (rt *Router) loadRequestStatuses(ctx context.Context, messageID int64) (req
 			Result:     result,
 			StartedAt:  optionalTimeString(startedAt),
 			State:      state,
+			agentID:    agentID,
 		})
 	}
 	out.Recipients = out.Statuses
@@ -274,7 +284,7 @@ func requestRecipientState(receivedAt, startedAt, doneAt *time.Time) domain.Welc
 func buildRequestDetail(messageID int64, q requestRow, statuses requestStatusesResponse) requestDetailResponse {
 	return requestDetailResponse{
 		Answer:      buildRequestAnswer(q),
-		Author:      requestIdentity(q.authorName, q.authorMach, q.authorType, q.authorCode, q.authorRole),
+		Author:      withAgentID(requestIdentity(q.authorName, q.authorMach, q.authorType, q.authorCode, q.authorRole), q.authorID),
 		Content:     q.content,
 		CreatedAt:   q.createdAt.UTC().Format(time.RFC3339Nano),
 		ID:          messageID,
@@ -321,7 +331,7 @@ func buildRequestAnswer(q requestRow) *requestAnswerResponse {
 	}
 	ans := &requestAnswerResponse{
 		AnsweredAt: q.answeredAt.UTC().Format(time.RFC3339Nano),
-		AnsweredBy: requestIdentity(q.answeredByName, q.answeredByMach, q.answeredByType, q.answeredByCode, q.answeredByRole),
+		AnsweredBy: withAgentID(requestIdentity(q.answeredByName, q.answeredByMach, q.answeredByType, q.answeredByCode, q.answeredByRole), q.answeredByID),
 		Options:    opts,
 	}
 	if q.answerText != nil {
@@ -343,7 +353,7 @@ func buildRequestRemoval(q requestRow) *requestRemovalResponse {
 
 // requestIdentity renders an agent identity carrying the handle, session code
 // and session role, or nil when the agent is unknown. Human agents live under
-// the @agora pseudo-machine.
+// the @odea pseudo-machine.
 func requestIdentity(name, machine, agentType, code, role *string) *requestIdentityResponse {
 	if name == nil {
 		return nil
@@ -351,7 +361,7 @@ func requestIdentity(name, machine, agentType, code, role *string) *requestIdent
 	handle := *name
 	switch {
 	case agentType != nil && (*agentType == "human" || *agentType == "humain"):
-		handle += "@agora"
+		handle = domain.FormatHumanHandle(*name)
 	case machine != nil:
 		handle += "@" + *machine
 	}
@@ -363,4 +373,68 @@ func requestIdentity(name, machine, agentType, code, role *string) *requestIdent
 		out.SessionRole = role
 	}
 	return out
+}
+
+func withAgentID(id *requestIdentityResponse, agentID int64) *requestIdentityResponse {
+	if id != nil {
+		id.agentID = agentID
+	}
+	return id
+}
+
+// requestAgentIDs: the agents a request detail names.
+func requestAgentIDs(d requestDetailResponse) []int64 {
+	var out []int64
+	if d.Author != nil {
+		out = append(out, d.Author.agentID)
+	}
+	if d.Answer != nil && d.Answer.AnsweredBy != nil {
+		out = append(out, d.Answer.AnsweredBy.agentID)
+	}
+	for _, s := range d.Request.Statuses {
+		out = append(out, s.agentID)
+	}
+	return out
+}
+
+// maskRequestDetail (pure): the request as the viewer may read it — the author, the
+// recipients and the author of the answer shown by their public name when they belong to
+// someone else (no machine, no session).
+func maskRequestDetail(d requestDetailResponse, name agentNamer) requestDetailResponse {
+	d.Author = maskRequestIdentity(d.Author, name)
+	if d.Answer != nil {
+		a := *d.Answer
+		a.AnsweredBy = maskRequestIdentity(a.AnsweredBy, name)
+		d.Answer = &a
+	}
+	d.Request = maskRequestStatuses(d.Request, name)
+	return d
+}
+
+func maskRequestIdentity(id *requestIdentityResponse, name agentNamer) *requestIdentityResponse {
+	if id == nil {
+		return nil
+	}
+	shown := name(id.agentID, id.Handle)
+	if shown == id.Handle {
+		return id
+	}
+	out := *id
+	out.Handle, out.Name, out.SessionCode, out.SessionRole = shown, shown, nil, nil
+	return &out
+}
+
+func maskRequestStatuses(s requestStatusesResponse, name agentNamer) requestStatusesResponse {
+	masked := make([]requestStatusResponse, len(s.Statuses))
+	lines := make([]string, len(s.Statuses))
+	for i, st := range s.Statuses {
+		if shown := name(st.agentID, st.Recipient); shown != st.Recipient {
+			st.Recipient = shown
+			st.Line = formatRequestStatusLine(shown, string(st.State), st.EtaMinutes, st.Result)
+		}
+		masked[i], lines[i] = st, st.Line
+	}
+	s.Statuses, s.Recipients = masked, masked
+	s.Text = strings.Join(lines, "\n")
+	return s
 }

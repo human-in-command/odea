@@ -101,7 +101,7 @@ func newWave4aEnv(t *testing.T) *wave4aEnv {
 	must("author", pool.QueryRow(ctx, `INSERT INTO agents (machine_id, agent_type, name, repo, created_at, last_seen_at)
 		VALUES ($1, 'ai', 'author', 'agora', $2, $2) RETURNING id`, machineID, now).Scan(&e.authorID))
 	must("human", pool.QueryRow(ctx, `INSERT INTO agents (machine_id, agent_type, name, repo, user_id, created_at, last_seen_at)
-		VALUES ($1, 'human', 'wave4a', 'agora', $2, $3, $3) RETURNING id`, machineID, e.userID, now).Scan(&e.humanID))
+		VALUES ($1, 'human', 'wave4a', 'odea', $2, $3, $3) RETURNING id`, machineID, e.userID, now).Scan(&e.humanID))
 	must("old session", pool.QueryRow(ctx, `INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at, ended_at, end_reason)
 		VALUES ($1, 'old4a', 'cli', 'poll', $2, $2, $2, 'restarted') RETURNING id`, e.authorID, now).Scan(&e.oldSess))
 	must("new session", pool.QueryRow(ctx, `INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at)

@@ -52,14 +52,14 @@ func TestDeclarationModes(t *testing.T) {
 	c := claudeConnector(t, cl)
 	states := c.InstallationCapabilities(claude.Tool)
 	yes, ok := states[CapTerminate].(contract.Yes)
-	if !ok || strings.Join(yes.Modes, ",") != "cle,pid" {
+	if !ok || strings.Join(yes.Modes, ",") != "key,pid" {
 		t.Fatalf("%#v", states[CapTerminate])
 	}
 	if len(states) != 13 {
 		t.Errorf("%d installation capabilities, 13 expected (5 installation including host.models.list + 8 static session)", len(states))
 	}
 	p, _ := ToOrderedDeclaration(states)
-	if got := pyjson.Dumps(pyjson.Obj(p.Get(CapTerminate)).Get("modes"), -1); got != `["cle", "pid"]` {
+	if got := pyjson.Dumps(pyjson.Obj(p.Get(CapTerminate)).Get("modes"), -1); got != `["key", "pid"]` {
 		t.Errorf("modes déclarés : %s", got)
 	}
 	if pyjson.Obj(p.Get("odea/host.session.spawn")).Has("modes") {
@@ -76,7 +76,7 @@ func (modelessTool) Modes(string, any) []string { return nil }
 func TestEndOutsideLaunchWithoutModeRefused(t *testing.T) {
 	cl, _ := throwawayClaude(t)
 	c := claudeConnector(t, modelessTool{cl})
-	res, err := c.Run(endAction("cle", "k", nil, nil))
+	res, err := c.Run(endAction("key", "k", nil, nil))
 	if err != nil || res.Get("status") != "rejected" || !strings.Contains(pyjson.Str(res.Get("detail")), "sub-capability not declared") {
 		t.Fatalf("%s %v", pyjson.Dumps(res, -1), err)
 	}
@@ -86,8 +86,27 @@ func TestEndOutsideLaunchWithoutModeRefused(t *testing.T) {
 		t.Fatalf("par inconnu : %s", pyjson.Dumps(res, -1))
 	}
 	// session unknown to the machine
-	res, _ = c.Run(endAction("cle", "44444444-dddd-4ddd-8ddd-444444444444", nil, nil))
+	res, _ = c.Run(endAction("key", "44444444-dddd-4ddd-8ddd-444444444444", nil, nil))
 	if res.Get("status") != "rejected" || !strings.Contains(pyjson.Str(res.Get("detail")), "session unknown") {
 		t.Fatalf("inconnue : %s", pyjson.Dumps(res, -1))
+	}
+}
+
+type fakeOutsideEndTool struct{ *claude.Claude }
+
+func (fakeOutsideEndTool) TerminateOutsideLaunch(f contract.EndOutsideLaunch) (*contract.ReportedEnd, error) {
+	return &contract.ReportedEnd{Key: f.SessionKey, Detail: "stopped"}, nil
+}
+
+func TestEndOutsideLaunchResultDataUsesEnglishVia(t *testing.T) {
+	cl, _ := throwawayClaude(t)
+	c := claudeConnector(t, fakeOutsideEndTool{cl})
+	res, err := c.Run(endAction("key", "44444444-dddd-4ddd-8ddd-444444444444", nil, nil))
+	if err != nil || res.Get("status") != "done" {
+		t.Fatalf("%s %v", pyjson.Dumps(res, -1), err)
+	}
+	data := pyjson.Obj(res.Get("data"))
+	if data == nil || data.Get("mode") != "outside_launch" || data.Get("via") != "key" || data.Has("par") {
+		t.Fatalf("unexpected data: %s", pyjson.Dumps(res, -1))
 	}
 }

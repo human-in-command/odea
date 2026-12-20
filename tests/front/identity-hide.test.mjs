@@ -32,13 +32,13 @@ test('doSessionName, sessionAddress, identText, toolLabel, and textPresence neve
 
 test('doSessionName and sessionAddress preserve object identity behavior', () => {
   const human = {
-    handle: 'alice@agora',
+    handle: 'alice@odea',
     name: 'alice',
     display_name: 'Alice',
     agent_type: 'human',
   };
   assert.equal(Core.doSessionName(human), 'Alice');
-  assert.equal(Core.sessionAddress(human), 'alice@agora');
+  assert.equal(Core.sessionAddress(human), 'alice@odea');
 
   const sessionAuthor = {
     handle: 'ops-claude@workstation',
@@ -60,18 +60,18 @@ test('doSessionName and sessionAddress preserve object identity behavior', () =>
 });
 
 test('hiderName handles both handle strings and identity objects', () => {
-  assert.equal(Docs.hiderName('alice@agora', 'alice@agora', 'Alice'), 'Alice');
-  assert.equal(Docs.hiderName('bob@agora', 'alice@agora', 'Alice'), 'bob');
+  assert.equal(Docs.hiderName('alice@odea', 'alice@odea', 'Alice'), 'Alice');
+  assert.equal(Docs.hiderName('bob@odea', 'alice@odea', 'Alice'), 'bob');
   assert.equal(
-    Docs.hiderName({ handle: 'alice@agora', display_name: 'Alice' }, 'alice@agora', 'Alice'),
+    Docs.hiderName({ handle: 'alice@odea', display_name: 'Alice' }, 'alice@odea', 'Alice'),
     'Alice',
   );
   assert.equal(
-    Docs.hiderName({ handle: 'bob@agora', display_name: 'Bob' }, 'alice@agora', 'Alice'),
+    Docs.hiderName({ handle: 'bob@odea', display_name: 'Bob' }, 'alice@odea', 'Alice'),
     'Bob',
   );
   assert.equal(
-    Docs.hiderName({ handle: 'carol@agora' }, 'alice@agora', 'Alice'),
+    Docs.hiderName({ handle: 'carol@odea' }, 'alice@odea', 'Alice'),
     'carol',
   );
   assert.ok(Docs.hiderName(null).length > 0);

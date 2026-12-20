@@ -145,6 +145,7 @@ func buildMachineInstallationsAndRepos(
 			Version:           inst.Version,
 			State:             domain.ToolAccountState(instState),
 			ToolAccountID:     inst.ToolAccountID,
+			CredentialMissing: instState != "absent" && domain.InstallationMissingCredential(domain.Installation{Tool: inst.Tool, ToolAccountID: inst.ToolAccountID, Capabilities: inst.Capabilities}),
 			Capabilities:      instCapsOut,
 			Declaration:       declMap,
 			AgoraModel:        nil,
