@@ -429,3 +429,30 @@ func TestParseOutputPreservesTextAcrossSteps(t *testing.T) {
 		t.Fatalf("got Steps=%d Text=%q, want Steps=2 Text=%q", r2.Steps, r2.Text, "Part two")
 	}
 }
+
+func TestReadTokensUnknownRequestsNotZero(t *testing.T) {
+	t.Parallel()
+	a := newTestAgent()
+
+	// step_finish without tokens (or pre-upgrade state) -> WithRequests: false (unknown, never 0).
+	c1 := &conversation{Record: turnspine.NewRecord("oc-req-0", "oc-req-0", "/repo", "demo", "worker", "")}
+	c1.Tokens = addSteps(nil, ParseOutput(`{"type":"step_finish","sessionID":"ses_1111111111","part":{"reason":"stop"}}`), "t1")
+	a.Convs[c1.SpineKey()] = c1
+	tok1, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c1.SpineKey()})
+	if err != nil || tok1 == nil || tok1.WithRequests || tok1.Requests != 0 {
+		t.Fatalf("expected WithRequests=false when requests unknown, got %+v err=%v", tok1, err)
+	}
+
+	// Multi-step journal with tokens -> WithRequests: true with exact count.
+	c2 := &conversation{Record: turnspine.NewRecord("oc-req-2", "oc-req-2", "/repo", "demo", "worker", "")}
+	journal := strings.Join([]string{
+		`{"type":"step_finish","sessionID":"ses_2222222222","part":{"reason":"tool-calls","tokens":{"input":10,"output":5,"cache":{"read":20,"write":4}}}}`,
+		`{"type":"step_finish","sessionID":"ses_2222222222","part":{"reason":"stop","tokens":{"input":12,"output":8,"cache":{"read":25,"write":1}}}}`,
+	}, "\n")
+	c2.Tokens = addSteps(nil, ParseOutput(journal), "t1")
+	a.Convs[c2.SpineKey()] = c2
+	tok2, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c2.SpineKey()})
+	if err != nil || tok2 == nil || !tok2.WithRequests || tok2.Requests != 2 || !tok2.WithCacheWrite || tok2.CacheWrite != 5 {
+		t.Fatalf("expected Requests=2 WithRequests=true CacheWrite=5 WithCacheWrite=true, got %+v err=%v", tok2, err)
+	}
+}

@@ -124,6 +124,7 @@ func (a *Agent) noteSession(c *conversation, info SessionInfo) {
 	}
 	t.Input, t.Output = info.Tokens.Input, info.Tokens.Output
 	t.CacheRead, t.CacheWrite = info.Tokens.CacheRead, info.Tokens.CacheWrite
+	t.WithCacheWrite = info.Tokens.WithCacheWrite
 	t.Requests = info.Requests
 	if info.Context > 0 {
 		t.Context, t.ContextAt = info.Context, nowISO()

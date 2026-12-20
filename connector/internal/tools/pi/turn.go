@@ -131,11 +131,13 @@ func PiCommand(goos, bin string, t Turn) ([]string, error) {
 // fresh input only: cached tokens are NOT inside it, they are `cacheRead`
 // apart (verified on recorded output: {input:225, cacheRead:1280}).
 type usage struct {
-	Input      int64 `json:"input"`
-	Output     int64 `json:"output"`
-	CacheRead  int64 `json:"cacheRead"`
-	CacheWrite int64 `json:"cacheWrite"`
-	Total      int64 `json:"totalTokens"`
+	Input          int64  `json:"input"`
+	Output         int64  `json:"output"`
+	CacheRead      int64  `json:"cacheRead"`
+	CacheWrite     int64  `json:"-"`
+	CacheWriteRaw  *int64 `json:"cacheWrite"`
+	WithCacheWrite bool   `json:"-"`
+	Total          int64  `json:"totalTokens"`
 }
 
 // contextTokens (pure): the context size of one LLM call, the same formula Pi
@@ -144,7 +146,11 @@ func contextTokens(u usage) int64 {
 	if u.Total > 0 {
 		return u.Total
 	}
-	return u.Input + u.Output + u.CacheRead + u.CacheWrite
+	cw := u.CacheWrite
+	if u.CacheWriteRaw != nil {
+		cw = *u.CacheWriteRaw
+	}
+	return u.Input + u.Output + u.CacheRead + cw
 }
 
 // Result: what a turn's event stream says.
