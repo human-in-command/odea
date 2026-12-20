@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // textRefsResponse is the refs object of a response: the visible targets named
@@ -47,7 +48,7 @@ type textRefDocument struct {
 // Returns nil when there are no references, no resolved targets, or the caller is a
 // non-UI session (CLI agents do not render HTML links).
 func (rt *Router) resolveTextRefs(ctx context.Context, actor domain.Actor, texts ...string) *textRefsResponse {
-	if rt.deps.DB == nil || actor.UserID <= 0 || actor.Kind == domain.ActorSession {
+	if rt.deps.UI == nil || actor.UserID <= 0 || actor.Kind == domain.ActorSession {
 		return nil
 	}
 	extracted := domain.ExtractTextRefs(texts...)
@@ -68,87 +69,20 @@ func (rt *Router) resolveTextRefs(ctx context.Context, actor domain.Actor, texts
 		docIDs = []int64{}
 	}
 
-	visSQL := userSeesThreadSQL("t", "$1")
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT 'thread' AS kind,
-		       t.id AS id,
-		       t.id AS thread_id,
-		       t.subject AS title,
-		       '' AS thread_title,
-		       '' AS author_name,
-		       '' AS agent_type,
-		       0::bigint AS owner_user_id,
-		       '' AS owner_display_name,
-		       NULL::timestamptz AS created_at
-		FROM threads t
-		WHERE t.id = ANY($2::bigint[])
-		  AND `+visSQL+`
-		UNION ALL
-		SELECT 'msg' AS kind,
-		       m.id AS id,
-		       m.thread_id AS thread_id,
-		       '' AS title,
-		       t.subject AS thread_title,
-		       COALESCE(a.name, '') AS author_name,
-		       COALESCE(a.agent_type, '') AS agent_type,
-		       COALESCE(a.user_id, mc.owner_user_id, 0) AS owner_user_id,
-		       COALESCE(NULLIF(u.display_name, ''), NULLIF(u.login, ''), '') AS owner_display_name,
-		       m.created_at AS created_at
-		FROM messages m
-		JOIN threads t ON t.id = m.thread_id
-		LEFT JOIN agents a ON a.id = m.author_agent
-		LEFT JOIN machines mc ON mc.id = a.machine_id
-		LEFT JOIN users u ON u.id = COALESCE(a.user_id, mc.owner_user_id)
-		WHERE m.id = ANY($3::bigint[])
-		  AND m.deleted_at IS NULL
-		  AND `+visSQL+`
-		UNION ALL
-		SELECT 'doc' AS kind,
-		       d.id AS id,
-		       d.thread_id AS thread_id,
-		       d.title AS title,
-		       t.subject AS thread_title,
-		       '' AS author_name,
-		       '' AS agent_type,
-		       0::bigint AS owner_user_id,
-		       '' AS owner_display_name,
-		       NULL::timestamptz AS created_at
-		FROM documents d
-		JOIN threads t ON t.id = d.thread_id
-		WHERE d.id = ANY($4::bigint[])
-		  AND `+visSQL+`
-		UNION ALL
-		SELECT CASE WHEN dt.is_origin THEN 'deck_origin' ELSE 'deck' END AS kind,
-		       dk.id AS id,
-		       dt.thread_id AS thread_id,
-		       dk.title AS title,
-		       t.subject AS thread_title,
-		       '' AS author_name,
-		       '' AS agent_type,
-		       0::bigint AS owner_user_id,
-		       '' AS owner_display_name,
-		       NULL::timestamptz AS created_at
-		FROM deck_threads dt
-		JOIN decks dk ON dk.id = dt.deck_id
-		JOIN threads t ON t.id = dt.thread_id
-		WHERE dk.id = ANY($4::bigint[])
-		  AND `+visSQL+`
-	`, actor.UserID, threadIDs, msgIDs, docIDs)
+	found, err := rt.deps.UI.ResolveTextRefs(ctx, actor.UserID, ports.UITextRefTargets{
+		ThreadIDs: threadIDs, MessageIDs: msgIDs, DocumentIDs: docIDs,
+	})
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
 
 	refs := newTextRefs()
-	for rows.Next() {
-		var row textRefRow
-		if err := rows.Scan(
-			&row.kind, &row.id, &row.threadID, &row.title, &row.threadTitle,
-			&row.authorName, &row.agentType, &row.ownerUserID, &row.ownerDisplayName, &row.createdAt,
-		); err != nil {
-			continue
-		}
-		refs.add(actor.UserID, row)
+	for _, f := range found {
+		refs.add(actor.UserID, textRefRow{
+			kind: f.Kind, title: f.Title, threadTitle: f.ThreadTitle, authorName: f.AuthorName,
+			agentType: f.AgentType, ownerDisplayName: f.OwnerDisplayName,
+			id: f.ID, threadID: f.ThreadID, ownerUserID: f.OwnerUserID, createdAt: f.CreatedAt,
+		})
 	}
 	if refs.empty() {
 		return nil

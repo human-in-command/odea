@@ -3,7 +3,6 @@ package webcontract
 import (
 	"bytes"
 	"fmt"
-	"go/ast"
 	"go/token"
 	"go/types"
 	"sort"
@@ -322,7 +321,7 @@ func (b *openAPISchemaBuilder) fieldPropertySchema(f jsonField) (bool, *yaml.Nod
 	if nullable {
 		prop = applyNull(prop)
 	}
-	if fDesc := b.comments.fieldDoc(f.pos); fDesc != "" {
+	if fDesc := b.comments.fieldDoc(f.obj); fDesc != "" {
 		prependDescription(prop, fDesc)
 	}
 	return optional, prop
@@ -442,151 +441,4 @@ func marshalNodeKey(n *yaml.Node) string {
 	_ = enc.Encode(n)
 	_ = enc.Close()
 	return buf.String()
-}
-
-// commentIndex lazily indexes Go doc comments on types and struct fields.
-type commentIndex struct {
-	root      *Package
-	indexed   map[*Package]bool
-	typeDocs  map[types.Object]string
-	fieldDocs map[token.Pos]string
-}
-
-func newCommentIndex(root *Package) *commentIndex {
-	ci := &commentIndex{
-		root:      root,
-		indexed:   map[*Package]bool{},
-		typeDocs:  map[types.Object]string{},
-		fieldDocs: map[token.Pos]string{},
-	}
-	ci.indexPkg(root)
-	return ci
-}
-
-func (ci *commentIndex) ensure(pkg *types.Package) {
-	if pkg == nil || ci.root == nil {
-		return
-	}
-	p, err := ci.root.packageFor(pkg)
-	if err != nil {
-		return
-	}
-	ci.indexPkg(p)
-}
-
-func (ci *commentIndex) indexPkg(p *Package) {
-	if p == nil || ci.indexed[p] {
-		return
-	}
-	ci.indexed[p] = true
-	for _, file := range p.Files {
-		ci.indexTypeDocs(p, file)
-		ci.indexFieldDocs(file)
-	}
-}
-
-func (ci *commentIndex) indexTypeDocs(p *Package, file *ast.File) {
-	for _, decl := range file.Decls {
-		gd, ok := decl.(*ast.GenDecl)
-		if !ok || gd.Tok != token.TYPE {
-			continue
-		}
-		for _, spec := range gd.Specs {
-			ts, ok := spec.(*ast.TypeSpec)
-			if !ok {
-				continue
-			}
-			cg := ts.Doc
-			if cg == nil && len(gd.Specs) == 1 {
-				cg = gd.Doc
-			}
-			if text := cleanDocComment(cg); text != "" {
-				if obj := p.Info.Defs[ts.Name]; obj != nil {
-					ci.typeDocs[obj] = text
-				}
-			}
-		}
-	}
-}
-
-func (ci *commentIndex) indexFieldDocs(file *ast.File) {
-	ast.Inspect(file, func(n ast.Node) bool {
-		st, ok := n.(*ast.StructType)
-		if !ok || st.Fields == nil {
-			return true
-		}
-		for _, field := range st.Fields.List {
-			text := cleanDocComment(field.Doc, field.Comment)
-			if text == "" {
-				continue
-			}
-			if len(field.Names) == 0 {
-				ci.fieldDocs[field.Type.Pos()] = text
-				continue
-			}
-			for _, name := range field.Names {
-				ci.fieldDocs[name.Pos()] = text
-			}
-		}
-		return true
-	})
-}
-
-func (ci *commentIndex) typeDoc(obj *types.TypeName) string {
-	if obj == nil {
-		return ""
-	}
-	ci.ensure(obj.Pkg())
-	return ci.typeDocs[obj]
-}
-
-func (ci *commentIndex) fieldDoc(pos token.Pos) string {
-	return ci.fieldDocs[pos]
-}
-
-// cleanDocComment turns Go comment groups into a single OpenAPI description,
-// stripping attached directive lines (//word...) and repo-specific markers.
-func cleanDocComment(groups ...*ast.CommentGroup) string {
-	var parts []string
-	for _, cg := range groups {
-		if cg == nil {
-			continue
-		}
-		for _, c := range cg.List {
-			if after, ok := strings.CutPrefix(c.Text, "//"); ok {
-				if isAttachedDirective(after) {
-					continue
-				}
-				trimmed := strings.TrimSpace(after)
-				if trimmed == "" || isRepoDirective(trimmed) {
-					continue
-				}
-				parts = append(parts, trimmed)
-				continue
-			}
-			for _, line := range strings.Split((&ast.CommentGroup{List: []*ast.Comment{c}}).Text(), "\n") {
-				trimmed := strings.TrimSpace(line)
-				if trimmed == "" || isRepoDirective(trimmed) {
-					continue
-				}
-				parts = append(parts, trimmed)
-			}
-		}
-	}
-	return strings.Join(parts, " ")
-}
-
-func isAttachedDirective(afterSlashes string) bool {
-	if afterSlashes == "" || afterSlashes[0] == ' ' || afterSlashes[0] == '\t' {
-		return false
-	}
-	return (afterSlashes[0] >= 'a' && afterSlashes[0] <= 'z') || (afterSlashes[0] >= 'A' && afterSlashes[0] <= 'Z')
-}
-
-func isRepoDirective(line string) bool {
-	lower := strings.ToLower(line)
-	return strings.HasPrefix(lower, "exception:") ||
-		strings.HasPrefix(lower, "null:") ||
-		strings.HasPrefix(lower, "odea-webcontract:") ||
-		strings.HasPrefix(lower, "typecheck-ceiling:")
 }

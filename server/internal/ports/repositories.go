@@ -13,6 +13,7 @@ type AuthRepository interface {
 	EmailAuthRepository
 	PasskeyRepository
 	AdminTelemetryRepository
+	AdminRefusalsRepository
 	CountUsers(ctx context.Context) (int64, error)
 	CreateUser(ctx context.Context, u domain.User) (domain.User, error)
 	GetUserByID(ctx context.Context, id int64) (domain.User, error)
@@ -65,6 +66,7 @@ type MachineRepository interface {
 	EnrollmentApprovalRepository
 	InstallationEnrollmentRepository
 	MachineOverviewRepository
+	AdminMachineDetailsRepository
 	RepoApprovalRepository
 	GetMachineByTokenHash(ctx context.Context, tokenHash string) (domain.Machine, domain.MachineToken, domain.User, error)
 	TouchMachineToken(ctx context.Context, tokenID int64, ip string, now time.Time) error
@@ -94,6 +96,7 @@ type SessionRepository interface {
 	SessionUsageRepository
 	SessionPulseRepository
 	SessionUIListRepository
+	ConnectorSessionMetaRepository
 	SessionSupportRepository
 	GetOrCreateAgent(ctx context.Context, machineID int64, agentType, name, repo string, now time.Time) (domain.Agent, error)
 	CreateSession(ctx context.Context, s domain.Session) (domain.Session, error)

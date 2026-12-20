@@ -227,7 +227,7 @@ func (rt *Router) computeUsageView(
 	if rt.deps.Sessions != nil && view.loadErr == nil && actor.Kind != domain.ActorSession {
 		now := rt.deps.Clock.Now().UTC()
 		if data, err := rt.deps.Sessions.GetUsageSubscriptionsData(ctx, actor.UserID, now); err == nil {
-			sub := domain.BuildUsageSubscriptions(data.Accounts, data.History, now.Add(-24*time.Hour), now)
+			sub := domain.BuildUsageSubscriptions(data.Accounts, data.History, data.Volumes, now.Add(-24*time.Hour), now)
 			view.subscriptions = &sub
 		}
 	}

@@ -509,3 +509,60 @@ func (r *SessionRepo) ListUsageCacheMinutes(
 	}
 	return out, nil
 }
+
+// ListOwnerAccountCycleVolumes sums what each queried account consumed over its
+// cycle, one entry per query in the same order. An account without activity in
+// the cycle has zero tokens and zero sessions; requests are reported only when
+// at least one minute carries them.
+func (r *SessionRepo) ListOwnerAccountCycleVolumes(ctx context.Context, ownerUserID int64, cycles []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	if len(cycles) == 0 {
+		return nil, nil
+	}
+	accounts := make([]int64, len(cycles))
+	froms := make([]time.Time, len(cycles))
+	tos := make([]time.Time, len(cycles))
+	for i, c := range cycles {
+		accounts[i], froms[i], tos[i] = c.AccountID, c.From, c.To
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT c.idx,
+		       COALESCE(SUM(am.input_tokens + am.output_tokens + am.cache_read_tokens + COALESCE(am.cache_write_tokens, 0)), 0)::bigint,
+		       COALESCE(SUM(am.requests), 0)::bigint,
+		       (COUNT(am.requests) > 0),
+		       COUNT(DISTINCT am.session_id)::bigint
+		FROM unnest($2::bigint[], $3::timestamptz[], $4::timestamptz[]) WITH ORDINALITY AS c(account_id, from_at, to_at, idx)
+		LEFT JOIN (
+			SELECT s.id, s.tool_account_id
+			FROM sessions s
+			JOIN agents a ON a.id = s.agent_id
+			JOIN machines m ON m.id = a.machine_id
+			WHERE m.owner_user_id = $1
+			  AND s.tool_account_id = ANY($2::bigint[])
+		) os ON os.tool_account_id = c.account_id
+		LEFT JOIN activity_minutes am
+		       ON am.session_id = os.id AND am.minute >= c.from_at AND am.minute < c.to_at
+		GROUP BY c.idx
+		ORDER BY c.idx
+	`, ownerUserID, accounts, froms, tos)
+	if err != nil {
+		return nil, fmt.Errorf("list owner account cycle volumes: %w", err)
+	}
+	defer rows.Close()
+	out := make([]domain.UsageCycleVolume, len(cycles))
+	for rows.Next() {
+		var idx int64
+		var v domain.UsageCycleVolume
+		if err := rows.Scan(&idx, &v.Tokens, &v.Requests, &v.RequestsReported, &v.Sessions); err != nil {
+			return nil, fmt.Errorf("scan account cycle volume: %w", err)
+		}
+		if idx < 1 || int(idx) > len(out) {
+			return nil, fmt.Errorf("account cycle volume index %d out of range", idx)
+		}
+		out[idx-1] = v
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate account cycle volumes: %w", err)
+	}
+	return out, nil
+}
