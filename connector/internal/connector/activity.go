@@ -50,7 +50,8 @@ func (a *SessionActivity) View() *pyjson.Object {
 	}
 	if t := a.Tokens; t != nil {
 		tk := pyjson.O("input", t.Input, "output", t.Output, "cache_read", t.CacheRead)
-		if t.WithCacheWrite {
+		// Keep sending non-zero cache_write until every tool adapter sets WithCacheWrite.
+		if t.WithCacheWrite || t.CacheWrite > 0 {
 			tk.Set("cache_write", t.CacheWrite)
 		}
 		if t.WithRequests {

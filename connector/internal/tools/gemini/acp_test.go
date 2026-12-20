@@ -411,10 +411,10 @@ func TestFullACPCycleLaunchMidTurnDeliveryAndTermination(t *testing.T) {
 		t.Fatalf("serveur chaud non réutilisé : prompts=%d reprises=%d", promptCount, resumeCount)
 	}
 
-	// Check the token totals (2 turns * 2000 = 4000 in, 2 * 150 = 300 out) and the
-	// direct context.
+	// Check the token totals (2 turns * 2000 = 4000 in, 2 * 100 = 200 out,
+	// OutputTokens already includes ThoughtTokens) and the direct context.
 	tok, err := a.ReadTokens(loc)
-	if err != nil || tok == nil || tok.Input != 4000 || tok.Output != 300 || tok.CacheRead != 16000 {
+	if err != nil || tok == nil || tok.Input != 4000 || tok.Output != 200 || tok.CacheRead != 16000 {
 		t.Fatalf("jetons cumulés ACP : %+v %v", tok, err)
 	}
 	cx, err := a.ReadContext(loc)
@@ -834,7 +834,7 @@ func TestACPSteeringDuringBackgroundTaskAfterFinished(t *testing.T) {
 		t.Fatalf("messages 17/18 non accusés : %v", ent)
 	}
 	tok, err := a.ReadTokens(loc)
-	if err != nil || tok == nil || tok.Input != 4000 || tok.Output != 300 {
+	if err != nil || tok == nil || tok.Input != 4000 || tok.Output != 200 || !tok.WithRequests || tok.Requests == 0 {
 		t.Fatalf("jetons des deux prompts (cédé + steering) : %+v %v", tok, err)
 	}
 }
@@ -1001,7 +1001,7 @@ func TestDoubleACPSteeringDuringBackgroundTask(t *testing.T) {
 		}
 	}
 	tok, err := a.ReadTokens(loc)
-	if err != nil || tok == nil || tok.Input != 6000 || tok.Output != 450 {
+	if err != nil || tok == nil || tok.Input != 6000 || tok.Output != 300 || !tok.WithRequests || tok.Requests == 0 {
 		t.Fatalf("jetons des 3 prompts ACP : %+v %v", tok, err)
 	}
 }
@@ -1548,11 +1548,11 @@ func TestIncrementalTokensDuringBackgroundTaskAndReconciliation(t *testing.T) {
 	}
 
 	// 3. Reconciliation at the return of session/prompt: resp.Usage is the
-	//    turn's delta (input 2500 = steps 11+12 input, output 70 = steps output,
-	//    cache_read 10600, plus thoughtTokens 15 and cache_write 5 that the
-	//    transcript does not carry). After noteACPTokens: confirmed includes
-	//    resp.Usage, lastConfirmedStep = 12, and ReadTokens returns exactly
-	//    confirmed (no double count of steps 11/12).
+	//    turn's delta (input 2500 = steps 11+12 input, output 70 = steps output
+	//    already including thoughtTokens 15, cache_read 10600, plus cache_write 5
+	//    that the transcript does not carry). After noteACPTokens: confirmed
+	//    includes resp.Usage, lastConfirmedStep = 12, and ReadTokens returns
+	//    exactly confirmed (no double count of steps 11/12).
 	a.noteACPTokens(c, &acpPromptUsage{
 		InputTokens:       2500,
 		OutputTokens:      70,
@@ -1573,13 +1573,13 @@ func TestIncrementalTokensDuringBackgroundTaskAndReconciliation(t *testing.T) {
 	if lcs != 12 {
 		t.Fatalf("lastConfirmedStep after return: %d, want 12", lcs)
 	}
-	if confirmedInput != 3500 || confirmedOutput != 285 || confirmedCacheRead != 15600 || confirmedCacheWrite != 15 {
+	if confirmedInput != 3500 || confirmedOutput != 270 || confirmedCacheRead != 15600 || confirmedCacheWrite != 15 {
 		t.Fatalf("confirmed after return: input=%d output=%d cacheRead=%d cacheWrite=%d", confirmedInput, confirmedOutput, confirmedCacheRead, confirmedCacheWrite)
 	}
 	tok3, _ := a.ReadTokens(loc)
-	// Output = 200 (turn 1) + 70 (steps) + 15 (thought) = 285; CacheWrite = 10 + 5 = 15.
+	// Output = 200 (turn 1) + 70 (steps, already includes 15 thought) = 270; CacheWrite = 10 + 5 = 15.
 	// No double count: input still 3500, cacheRead still 15600.
-	if tok3.Input != 3500 || tok3.Output != 285 || tok3.CacheRead != 15600 || tok3.CacheWrite != 15 {
+	if tok3.Input != 3500 || tok3.Output != 270 || tok3.CacheRead != 15600 || tok3.CacheWrite != 15 || !tok3.WithRequests || tok3.Requests != 3 {
 		t.Fatalf("after reconciliation (double counting?): %+v", tok3)
 	}
 
@@ -1590,7 +1590,7 @@ func TestIncrementalTokensDuringBackgroundTaskAndReconciliation(t *testing.T) {
 		`{"step_index":13,"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-12-13T10:01:00Z","tool_calls":[{"name":"run_command"}],"input_tokens":1400,"cache_read_tokens":5600,"output_tokens":50}`,
 	)
 	tok4, _ := a.ReadTokens(loc)
-	if tok4.Input != 4900 || tok4.Output != 335 || tok4.CacheRead != 21200 || tok4.CacheWrite != 15 {
+	if tok4.Input != 4900 || tok4.Output != 320 || tok4.CacheRead != 21200 || tok4.CacheWrite != 15 || !tok4.WithRequests || tok4.Requests != 4 {
 		t.Fatalf("next turn in flight: %+v", tok4)
 	}
 }
@@ -1775,5 +1775,120 @@ func TestReadTokensMonotoneAcrossTruncatedTranscript(t *testing.T) {
 	tok, _ = a.ReadTokens(loc)
 	if tok.Input != 1300 || tok.Output != 230 || tok.CacheRead != 6200 {
 		t.Fatalf("totals decreased after downward rewrite: %+v", tok)
+	}
+}
+
+// TestGeminiUsageAndRequests (issue #1332):
+//   - output is OutputTokens alone (ThoughtTokens is already included);
+//   - one request per unique step_index PLANNER_RESPONSE (a step seen twice
+//     counts once);
+//   - an interrupted turn reports in-flight steps, then reconciles on return;
+//   - a state file persisted without a request counter starts from the
+//     transcript, not from zero;
+//   - a long turn (> 128 KiB transcript) does not lose early steps.
+func TestGeminiUsageAndRequests(t *testing.T) {
+	a := trialAgent(t)
+	const (
+		job  = "gemini-1795000013-1"
+		conv = "c0ffee00-1111-2222-3333-444444444447"
+	)
+	path := a.transcriptPath(conv)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTranscript := func(lines ...string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// 1. State file without the request counter (pre-upgrade): starts from the
+	//    transcript (2 historical PLANNER_RESPONSE steps, one seen twice), not 0.
+	sid := int64(4413)
+	c := &conversation{
+		Key:          job,
+		Job:          job,
+		Conversation: conv,
+		SID:          sid,
+		Code:         "lat441d",
+		Tokens:       &geminiTokens{Input: 500, Output: 120, CacheRead: 1000, Turns: 1},
+	}
+	a.retain(c)
+	loc, no := a.LocalSession(contract.SessionRef{SessionKey: job, SessionID: &sid})
+	if no != nil {
+		t.Fatal(no)
+	}
+
+	writeTranscript(
+		`{"step_index":0,"type":"USER_MESSAGE"}`,
+		`{"step_index":1,"type":"PLANNER_RESPONSE","input_tokens":200,"cache_read_tokens":400,"output_tokens":50}`,
+		`{"step_index":1,"type":"PLANNER_RESPONSE","input_tokens":200,"cache_read_tokens":400,"output_tokens":50}`,
+		`{"step_index":2,"type":"PLANNER_RESPONSE","input_tokens":300,"cache_read_tokens":600,"output_tokens":70}`,
+	)
+	tok, err := a.ReadTokens(loc)
+	if err != nil || tok == nil {
+		t.Fatalf("ReadTokens pre-upgrade: %+v %v", tok, err)
+	}
+	if !tok.WithRequests || tok.Requests != 2 {
+		t.Fatalf("pre-upgrade requests: %+v, want 2 with WithRequests=true", tok)
+	}
+
+	// 2. Interrupted turn: step 3 is in flight, plus a >128 KiB padding line
+	//    before step 4 so the transcript exceeds 128 KiB.
+	bigPad := strings.Repeat("x", 140<<10)
+	writeTranscript(
+		`{"step_index":0,"type":"USER_MESSAGE"}`,
+		`{"step_index":1,"type":"PLANNER_RESPONSE","input_tokens":200,"cache_read_tokens":400,"output_tokens":50}`,
+		`{"step_index":2,"type":"PLANNER_RESPONSE","input_tokens":300,"cache_read_tokens":600,"output_tokens":70}`,
+		`{"step_index":3,"type":"PLANNER_RESPONSE","input_tokens":150,"cache_read_tokens":300,"output_tokens":40}`,
+		`{"step_index":4,"type":"TOOL_RESPONSE","output":"`+bigPad+`"}`,
+		`{"step_index":5,"type":"PLANNER_RESPONSE","input_tokens":160,"cache_read_tokens":320,"output_tokens":45}`,
+	)
+	a.beginACPTurn(c, 1, false, nil, 2)
+	tok, err = a.ReadTokens(loc)
+	if err != nil || tok == nil {
+		t.Fatalf("ReadTokens interrupted turn: %+v %v", tok, err)
+	}
+	if tok.Requests != 4 || tok.Input != 810 || tok.Output != 205 || tok.CacheRead != 1620 {
+		t.Fatalf("in-flight >128KB turn: %+v", tok)
+	}
+
+	// 3. Reconcile on return: OutputTokens (85) already includes ThoughtTokens (30).
+	a.noteACPTokens(c, &acpPromptUsage{
+		InputTokens:      310,
+		OutputTokens:     85,
+		ThoughtTokens:    30,
+		CachedReadTokens: 620,
+	})
+	tok, err = a.ReadTokens(loc)
+	if err != nil || tok == nil {
+		t.Fatalf("ReadTokens after reconcile: %+v %v", tok, err)
+	}
+	if tok.Requests != 4 || tok.Input != 810 || tok.Output != 205 || tok.CacheRead != 1620 {
+		t.Fatalf("after reconcile: %+v", tok)
+	}
+
+	// 4. Pre-upgrade state without persisted request counter and missing
+	//    transcript: WithRequests must stay false (unknown, never zero).
+	cMissing := &conversation{
+		Key:          "gemini-1795000014-1",
+		Job:          "gemini-1795000014-1",
+		Conversation: "c0ffee00-1111-2222-3333-444444444448",
+		SID:          4414,
+		Code:         "lat441e",
+		Tokens:       &geminiTokens{Input: 500, Output: 120, CacheRead: 1000, Turns: 1},
+	}
+	a.retain(cMissing)
+	locMissing, no := a.LocalSession(contract.SessionRef{SessionKey: cMissing.Key, SessionID: &cMissing.SID})
+	if no != nil {
+		t.Fatal(no)
+	}
+	tokMissing, err := a.ReadTokens(locMissing)
+	if err != nil || tokMissing == nil {
+		t.Fatalf("ReadTokens missing transcript: %+v %v", tokMissing, err)
+	}
+	if tokMissing.WithRequests || tokMissing.Requests != 0 {
+		t.Fatalf("missing transcript for pre-upgrade state must leave WithRequests=false: %+v", tokMissing)
 	}
 }

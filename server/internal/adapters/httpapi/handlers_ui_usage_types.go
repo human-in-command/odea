@@ -29,47 +29,53 @@ type uiUsageTotals struct {
 
 // uiUsageSessionItem is one row of the "sessions" list (41 keys, key order preserved).
 type uiUsageSessionItem struct {
-	ID                int64                          `json:"id"`
-	Code              *string                        `json:"code"`
-	Role              *string                        `json:"role"`
-	Agent             string                         `json:"agent"`
-	AgentType         string                         `json:"agent_type"`
-	Tool              string                         `json:"tool"`
-	Machine           string                         `json:"machine"`
-	Repository        string                         `json:"repository"`
-	Spaces            []string                       `json:"spaces"`
-	AllSpaces         bool                           `json:"all_spaces"`
-	Model             *string                        `json:"model"`
-	Reasoning         *string                        `json:"reasoning"`
-	ByReasoning       []domain.UsageReasoningSlice   `json:"by_reasoning"`
-	Level             *domain.CognitiveLevel         `json:"level"`
-	Engine            string                         `json:"engine"`
-	ToolAccountID     *int64                         `json:"tool_account_id"`
-	Provider          string                         `json:"provider"`
-	AccountLabel      *string                        `json:"account_label"`
-	BillingTier       *domain.BillingTier            `json:"billing_tier"`
-	QuotaSharePct     *float64                       `json:"quota_share_pct"`
-	Messages          int64                          `json:"messages"`
-	MessagesTotal     int64                          `json:"messages_total"`
-	Launcher          *string                        `json:"launcher"`
-	ThreadID          *int64                         `json:"thread_id"`
-	ThreadSubject     *string                        `json:"thread_subject"`
-	Tokens            int64                          `json:"tokens"`
-	Input             int64                          `json:"input"`
-	Output            int64                          `json:"output"`
-	CacheRead         int64                          `json:"cache_read"`
-	CacheWrite        int64                          `json:"cache_write"`
-	CacheWriteMeasure apiv3.MeasureState             `json:"cache_write_measure"`
-	ContextUsed       *int                           `json:"context_used"`
-	ContextMax        *int                           `json:"context_max"`
-	ContextNature     *string                        `json:"context_nature"`
-	Requests          int64                          `json:"requests"`
-	RequestsMeasure   domain.RequestsMeasure         `json:"requests_measure"`
-	Open              bool                           `json:"open"`
-	StartedAt         string                         `json:"started_at"`
-	EndedAt           *string                        `json:"ended_at"`
-	Bars              [][5]int64                     `json:"bars"`
-	CacheEfficiency   *domain.SessionCacheEfficiency `json:"cache_efficiency"`
+	ID         int64    `json:"id"`
+	Code       *string  `json:"code"`
+	Role       *string  `json:"role"`
+	Agent      string   `json:"agent"`
+	AgentType  string   `json:"agent_type"`
+	Tool       string   `json:"tool"`
+	Machine    string   `json:"machine"`
+	Repository string   `json:"repository"`
+	Spaces     []string `json:"spaces"`
+	AllSpaces  bool     `json:"all_spaces"`
+	Model      *string  `json:"model"`
+	Reasoning  *string  `json:"reasoning"`
+	// Per-reasoning breakdown of the session usage in the window
+	ByReasoning []domain.UsageReasoningSlice `json:"by_reasoning"`
+	// Launch intelligence level (basic, standard, advanced, expert, max), falling back to the resolved session level
+	Level         *domain.CognitiveLevel `json:"level"`
+	Engine        string                 `json:"engine"`
+	ToolAccountID *int64                 `json:"tool_account_id"`
+	Provider      string                 `json:"provider"`
+	AccountLabel  *string                `json:"account_label"`
+	// Effective billing tier of the session's tool account, null without one
+	BillingTier       *domain.BillingTier `json:"billing_tier"`
+	QuotaSharePct     *float64            `json:"quota_share_pct"`
+	Messages          int64               `json:"messages"`
+	MessagesTotal     int64               `json:"messages_total"`
+	Launcher          *string             `json:"launcher"`
+	ThreadID          *int64              `json:"thread_id"`
+	ThreadSubject     *string             `json:"thread_subject"`
+	Tokens            int64               `json:"tokens"`
+	Input             int64               `json:"input"`
+	Output            int64               `json:"output"`
+	CacheRead         int64               `json:"cache_read"`
+	CacheWrite        int64               `json:"cache_write"`
+	CacheWriteMeasure apiv3.MeasureState  `json:"cache_write_measure"`
+	// Current context window usage of the session from session_metrics, when known
+	ContextUsed *int `json:"context_used"`
+	// Maximum context window size of the session from session_metrics, when known
+	ContextMax      *int               `json:"context_max"`
+	ContextNature   *string            `json:"context_nature"`
+	Requests        int64              `json:"requests"`
+	RequestsMeasure apiv3.MeasureState `json:"requests_measure"`
+	Open            bool               `json:"open"`
+	StartedAt       string             `json:"started_at"`
+	EndedAt         *string            `json:"ended_at"`
+	// [bar, input, output, cache read, cache write], the empty bars left out
+	Bars            [][5]int64                     `json:"bars"`
+	CacheEfficiency *domain.SessionCacheEfficiency `json:"cache_efficiency"`
 }
 
 // uiUsageNamedGroup is one "repositories" or "launchers" entry.

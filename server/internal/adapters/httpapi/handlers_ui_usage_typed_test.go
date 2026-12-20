@@ -75,7 +75,7 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 			Level: usageLevelPtr("advanced"), ToolAccountID: &acc,
 			BillingTier: &tier, QuotaSharePct: &share, ThreadID: &tid,
 			CacheWriteMeasure: apiv3.MeasureNotReported,
-			RequestsMeasure:   domain.RequestsNotReported,
+			RequestsMeasure:   apiv3.MeasureNotReported,
 			Bars:              [][5]int64{{1, 2, 3, 4, 5}},
 		}},
 		Repositories: []uiUsageNamedGroup{{Name: "repo", Color: &slot}},

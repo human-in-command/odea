@@ -202,7 +202,8 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	orchestrationSvc := app.NewOrchestrationService(repos.txMgr, repos.orchestration, repos.machine, repos.session, messagingSvc, st.eventBus, clk)
 	messagingSvc.SetHibernatedHandoffWaker(orchestrationSvc)
 	orchestrationSvc.SetContentService(contentSvc)
-	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, orchestrationSvc)
+	uiSvc := app.NewUIService(repos.ui, clk, ServerVersion)
+	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, orchestrationSvc, uiSvc)
 	orchestrationSvc.SetSecretKeys(st.secretKeys)
 	orchestrationSvc.SetConductRepository(repos.conduct)
 	orchestrationSvc.SetLogger(logger)
@@ -216,7 +217,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		content:       contentSvc,
 		orchestration: orchestrationSvc,
 		projects:      app.NewProjectsService(repos.txMgr, repos.projects, clk),
-		ui:            app.NewUIService(repos.ui, clk, ServerVersion),
+		ui:            uiSvc,
 	}
 }
 

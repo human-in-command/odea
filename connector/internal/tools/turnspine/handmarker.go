@@ -1,9 +1,21 @@
 package turnspine
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"regexp"
 	"strings"
 )
+
+// handNonce: the unguessable part of a hand's name (64 random bits). Only the connector
+// that handed a batch knows its name, so a text in a message can never name a real hand.
+func handNonce() string {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		panic("hand name: no randomness available: " + err.Error()) // a name must never be predictable
+	}
+	return hex.EncodeToString(b)
+}
 
 // The marker of a hand: a line at the head of the text handed to a turn, which the
 // turn's record echoes — how a message is known to have entered.
@@ -35,9 +47,18 @@ func MarkersIn(s string) []HandSeen {
 	return out
 }
 
+// NeutralizeMarkers (pure): a text with the marker's keyword broken, so that nothing
+// written in a message can read as a hand marker.
+func NeutralizeMarkers(s string) string {
+	return strings.ReplaceAll(s, "[odea-hand:", "[odea hand:")
+}
+
 // SteerText (pure): the text handed to the running turn — the marker, the batch
 // header and the messages.
 func SteerText(hand, header string, ids, texts []string) string {
-	parts := []string{HandMarker(hand, ids), header}
-	return strings.Join(append(parts, texts...), "\n\n")
+	parts := []string{HandMarker(hand, ids), NeutralizeMarkers(header)}
+	for _, t := range texts {
+		parts = append(parts, NeutralizeMarkers(t))
+	}
+	return strings.Join(parts, "\n\n")
 }

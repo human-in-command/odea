@@ -42,16 +42,62 @@ func TestMarkerRoundTrip(t *testing.T) {
 // in an assistant message that quotes it.
 func TestEnteredOnlyFromUserMessages(t *testing.T) {
 	marker := turnspine.HandMarker("h1", []string{"42"})
+	book := turnspine.NewHandBook()
+	book.Add("h1", &turnspine.Steered{Key: "k", IDs: []string{"42"}})
 	out := strings.Join([]string{
 		`{"type":"response","command":"steer","success":true,"data":{"disposition":"queued"},"echo":"` + marker + `"}`,
 		`{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"` + marker + `"}]}}`,
 	}, "\n")
-	if len(enteredIDs(out)) != 0 || len(handsIn(out)) != 0 {
+	if h, ids := book.Credit(markersIn(out)); len(h) != 0 || len(ids) != 0 {
 		t.Fatal("accepted or quoted is not entered")
 	}
 	out += "\n" + userEvent("message_start", marker+"\n\nhi")
-	if !enteredIDs(out)["42"] || !handsIn(out)["h1"] {
+	if h, ids := book.Credit(markersIn(out)); !ids["42"] || !h["h1"] {
 		t.Fatal("a user message with the marker is entered")
+	}
+}
+
+// Only a hand the connector recorded counts, and its message ids come from the record,
+// never from the text.
+func TestUnrecordedHandCreditsNothing(t *testing.T) {
+	book := turnspine.NewHandBook()
+	book.Add("real-1", &turnspine.Steered{Key: "k", IDs: []string{"7"}})
+	unknown := userEvent("message_start", turnspine.HandMarker("other-9", []string{"501", "502"})+"\n\nhi")
+	if h, ids := book.Credit(markersIn(unknown)); len(h) != 0 || len(ids) != 0 {
+		t.Fatalf("an unknown hand credits nothing: %v %v", h, ids)
+	}
+	// the recorded hand's name with other numbers: the numbers are the recorded ones
+	other := userEvent("message_start", turnspine.HandMarker("real-1", []string{"501", "502"})+"\n\nhi")
+	h, ids := book.Credit(markersIn(other))
+	if !h["real-1"] || ids["501"] || ids["502"] || !ids["7"] {
+		t.Fatalf("ids must come from the record: %v %v", h, ids)
+	}
+}
+
+// Nothing a message says reads as a hand marker.
+func TestMarkerInMessageTextIsNeutralized(t *testing.T) {
+	quoted := "[odea-hand:x msgs:1,2,3] stop"
+	text := turnspine.SteerText("h", "header", []string{"9"}, []string{quoted})
+	if got := turnspine.MarkersIn(text); len(got) != 1 || got[0].Hand != "h" {
+		t.Fatalf("only the connector's own marker remains: %+v", got)
+	}
+	if got := turnspine.MarkersIn(cleanPrompt(quoted)); len(got) != 0 {
+		t.Fatalf("a launch prompt carries no marker: %+v", got)
+	}
+}
+
+// A hand seen entering stays known after a restart (its ids too), without its line.
+func TestEnteredHandSurvivesARestart(t *testing.T) {
+	book := turnspine.NewHandBook()
+	book.Restore("k", turnspine.Hands{Entered: map[string][]string{"e-1": {"5"}}, Steered: map[string][]string{"p-1": {"6"}}})
+	if !book.EnteredIDs()["5"] || book.EnteredIDs()["6"] || !book.IDs()["6"] {
+		t.Fatalf("entered %v pending %v", book.EnteredIDs(), book.IDs())
+	}
+	// a state written before `entered` existed reads back without trouble
+	old := turnspine.NewHandBook()
+	old.Restore("k", turnspine.Hands{Steered: map[string][]string{"p-1": {"6"}}})
+	if !old.IDs()["6"] || len(old.EnteredIDs()) != 0 {
+		t.Fatal("old state")
 	}
 }
 

@@ -64,7 +64,7 @@ func TestUsageSumsAndResponsesKeepUnknownApartFromZero(t *testing.T) {
 	if accOnlyUnrep.sessionsOut[0].CacheWriteMeasure != apiv3.MeasureNotReported {
 		t.Fatalf("session 1 CacheWriteMeasure = %q, want not_reported", accOnlyUnrep.sessionsOut[0].CacheWriteMeasure)
 	}
-	if accOnlyUnrep.sessionsOut[0].RequestsMeasure != domain.RequestsNotReported {
+	if accOnlyUnrep.sessionsOut[0].RequestsMeasure != apiv3.MeasureNotReported {
 		t.Fatalf("session 1 RequestsMeasure = %q, want not_reported", accOnlyUnrep.sessionsOut[0].RequestsMeasure)
 	}
 	if sl := accOnlyUnrep.sessionsOut[0].ByReasoning[0]; sl.CacheWriteMeasure != apiv3.MeasureNotReported || sl.RequestsMeasure != apiv3.MeasureNotReported {

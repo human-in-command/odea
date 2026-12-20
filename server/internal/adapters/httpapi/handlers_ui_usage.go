@@ -449,7 +449,7 @@ func buildUsageSessionItem(
 		ContextMax:        contextMax,
 		ContextNature:     r.ContextNature,
 		Requests:          req,
-		RequestsMeasure:   domain.RequestsMeasureOf(r.RequestsReported),
+		RequestsMeasure:   apiv3.MeasureStateOf(r.RequestsReported),
 		Open:              isOpen,
 		StartedAt:         r.StartedAt.UTC().Format(time.RFC3339Nano),
 		EndedAt:           usageTimeStrPtr(r.EndedAt),
