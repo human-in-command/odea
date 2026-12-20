@@ -468,7 +468,7 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 			ProviderLabel: ta.ProviderLabel,
 			Label:         ta.Label,
 			Type:          ta.Type,
-			BillingTier:   ta.BillingTier,
+			BillingTier:   domain.BillingTier(ta.BillingTier),
 			Tools:         ta.Tools,
 			Identifier:    ta.Identifier,
 			State:         ta.State,

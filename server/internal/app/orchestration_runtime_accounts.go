@@ -27,7 +27,7 @@ type ConnectorToolAccountInput struct {
 	ProviderLabel string
 	Label         string
 	Type          string
-	BillingTier   string
+	BillingTier   domain.BillingTier
 	Tools         []string
 	Identifier    string
 	State         string
@@ -228,7 +228,7 @@ func (s *OrchestrationService) upsertConnectorToolAccountInTx(txCtx context.Cont
 		Provider:    norm.provider,
 		Label:       norm.label,
 		Type:        norm.accType,
-		BillingTier: domain.BillingTier(strings.TrimSpace(it.BillingTier)),
+		BillingTier: domain.BillingTier(strings.TrimSpace(string(it.BillingTier))),
 		Key:         norm.key,
 	})
 	if txErr != nil {

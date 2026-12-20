@@ -77,8 +77,8 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 	tier := domain.NormalizeBillingTier(acc.BillingTier, accType)
 	var (
 		out                 domain.ToolAccount
-		billingTier         string
-		billingTierOverride *string
+		billingTier         domain.BillingTier
+		billingTierOverride *domain.BillingTier
 		preferredTool       *string
 	)
 	err := q.QueryRow(ctx, `
@@ -108,9 +108,9 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 	if err != nil {
 		return domain.ToolAccount{}, fmt.Errorf("upsert tool account %q: %w", acc.Key, err)
 	}
-	out.BillingTier = domain.NormalizeBillingTier(domain.BillingTier(billingTier), out.Type)
+	out.BillingTier = domain.NormalizeBillingTier(billingTier, out.Type)
 	if billingTierOverride != nil {
-		out.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(*billingTierOverride)))
+		out.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(string(*billingTierOverride))))
 	}
 	if preferredTool != nil {
 		out.PreferredTool = *preferredTool
@@ -159,8 +159,8 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 	for rows.Next() {
 		var (
 			ta                  domain.ToolAccount
-			billingTier         string
-			billingTierOverride string
+			billingTier         domain.BillingTier
+			billingTierOverride domain.BillingTier
 			autoPickState       string
 		)
 		if err := rows.Scan(
@@ -170,8 +170,8 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}
-		ta.BillingTier = domain.NormalizeBillingTier(domain.BillingTier(billingTier), ta.Type)
-		ta.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(billingTierOverride)))
+		ta.BillingTier = domain.NormalizeBillingTier(billingTier, ta.Type)
+		ta.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(string(billingTierOverride))))
 		ta.AutoPick = domain.EffectiveAutoPick(autoPickState, domain.EffectiveAccountBillingTier(ta))
 		out = append(out, ta)
 	}
@@ -185,8 +185,8 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 	q := QuerierFromContext(ctx, r.pool)
 	var (
 		ta                  domain.ToolAccount
-		billingTier         string
-		billingTierOverride string
+		billingTier         domain.BillingTier
+		billingTierOverride domain.BillingTier
 		autoPickState       string
 	)
 	err := q.QueryRow(ctx, `
@@ -243,8 +243,8 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		}
 		return domain.ToolAccount{}, fmt.Errorf("get tool account for owner %d provider %q: %w", ownerUserID, provider, err)
 	}
-	ta.BillingTier = domain.NormalizeBillingTier(domain.BillingTier(billingTier), ta.Type)
-	ta.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(billingTierOverride)))
+	ta.BillingTier = domain.NormalizeBillingTier(billingTier, ta.Type)
+	ta.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(string(billingTierOverride))))
 	ta.AutoPick = domain.EffectiveAutoPick(autoPickState, domain.EffectiveAccountBillingTier(ta))
 	return ta, nil
 }
