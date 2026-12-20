@@ -33,7 +33,7 @@ const (
 
 	WelcomeCommandsHeader = "Main commands (all of them: odea help):"
 	WelcomeDoubtLine      = "A command you are in doubt about: odea help <command> says what it does and who can use it; your brief may restrict it."
-	WelcomeDirectoryLine  = "  odea threads --visibles - the threads; to enter: join <thread> \"<why>\" (free) or request-join <thread> <reason>"
+	WelcomeDirectoryLine  = "  odea threads --visible - the threads; to enter: join <thread> \"<why>\" (free) or request-join <thread> <reason>"
 	WelcomeDirectoryWhen  = "For a topic that is not yours: read `odea projects`, open one or two project sheets (`odea projects show <name>`), then choose; \"nobody\" is a valid answer."
 	WelcomeProjectsLine   = "  odea projects [q] / who-handles <topic> — project directory. " + WelcomeDirectoryWhen
 	WelcomePSReminder     = "PowerShell: never text through a pipe to odea (PowerShell 5.1 turns accents into \"?\" before agora); the text in a UTF-8 file, then --file <path> - request, ask, deposit, attach, handoff-note, spawn; with write: --text-file <path>."

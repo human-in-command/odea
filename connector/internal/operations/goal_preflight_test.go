@@ -29,7 +29,7 @@ func TestThreadsAndThreadShowGoalAndAge(t *testing.T) {
 		}`),
 	)
 
-	sFils, err := g.threads(A{"all": false, "visibles": false}, nil)
+	sFils, err := g.threads(A{"all": false, "visible": false}, nil)
 	if err != nil || sFils.Code != grammar.OK {
 		t.Fatalf("fils : err=%v code=%d sortie=%s", err, sFils.Code, sFils.Text)
 	}
