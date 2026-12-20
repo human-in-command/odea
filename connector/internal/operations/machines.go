@@ -333,7 +333,7 @@ func (g *Operations) launch(a A, text *string) (Output, error) {
 	}
 	body.Set("role", a.v("role"))
 	if a.b("level") {
-		body.Set("level", words.Wire(words.LaunchLevel, a.v("level")))
+		body.Set("level", a.v("level"))
 	}
 	if a.b("repo") {
 		body.Set("repository", a.v("repo"))
@@ -354,7 +354,7 @@ func (g *Operations) launch(a A, text *string) (Output, error) {
 	// isolation (`--isolation worktree|none`), Odea's `isolation` field,
 	// which Odea checks (claude-code only).
 	if a.b("isolation") {
-		body.Set("isolation", words.Wire(words.Isolation, a.v("isolation")))
+		body.Set("isolation", a.v("isolation"))
 	}
 	setConfirmFlags(body, a)
 	// the human message approving a max launch, checked by Odea.
@@ -496,7 +496,7 @@ func (g *Operations) launch(a A, text *string) (Output, error) {
 	if len(quadExtra) > 0 {
 		targetDesc += " (" + strings.Join(quadExtra, " · ") + ")"
 	}
-	return Output{Text: "ok spawn requested (action " + s(id) + ", " + s(words.Wire(words.ActionState, pyjson.Or(act.Get("state"), "requested"))) + "): " +
+	return Output{Text: "ok spawn requested (action " + s(id) + ", " + s(pyjson.Or(act.Get("state"), "requested")) + "): " +
 		targetDesc + ", role \"" + a.s("role") + "\"; " + tail + "\n" + end,
 		Raw: raw}, nil
 }
@@ -520,7 +520,7 @@ func (g *Operations) finish(a A, _ *string) (Output, error) {
 			id = "?"
 		}
 		return Output{Text: "ok stop of spawn action " + a.s("action") + " requested (action " + s(id) + ", " +
-			s(words.Wire(words.ActionState, pyjson.Or(act.Get("state"), "requested"))) + ")", Raw: raw}, nil
+			s(pyjson.Or(act.Get("state"), "requested")) + ")", Raw: raw}, nil
 	}
 	// `session` can be a role (spaces, accents) — a path segment, not a
 	// query string: `url.PathEscape`, not `QueryEscape` (`Q`, format.go),
@@ -538,7 +538,7 @@ func (g *Operations) finish(a A, _ *string) (Output, error) {
 		id = "?"
 	}
 	return Output{Text: "ok termination of session " + a.s("session") + " requested (action " + s(id) + ", " +
-		s(words.Wire(words.ActionState, pyjson.Or(act.Get("state"), "requested"))) + ")", Raw: raw}, nil
+		s(pyjson.Or(act.Get("state"), "requested")) + ")", Raw: raw}, nil
 }
 
 // -- handing off --
@@ -572,7 +572,7 @@ func HandoffBody(a A) *pyjson.Object {
 		body.Set("reasoning", a.v("effort"))
 	}
 	if a.b("level") {
-		body.Set("level", words.Wire(words.LaunchLevel, a.v("level")))
+		body.Set("level", a.v("level"))
 	}
 	setConfirmFlags(body, a)
 	if a.b("approved_by") {

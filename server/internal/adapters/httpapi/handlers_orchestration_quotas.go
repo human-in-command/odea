@@ -137,7 +137,9 @@ func (rt *Router) handlePostConnectorOutOfCredit(w http.ResponseWriter, r *http.
 }
 
 type turnFailureResponseJSON struct {
+	// Whether a line was written in a thread
 	Said bool `json:"said"`
+	// The session had worked, report again if its wake-ups fail too
 	Wait bool `json:"wait"`
 }
 
@@ -315,8 +317,10 @@ type modelSelectionChoiceItemJSON struct {
 type modelSelectionViewJSON struct {
 	ToolAccounts []toolAccountViewJSON                   `json:"tool_accounts"`
 	Levels       map[string]modelSelectionLevelEntryJSON `json:"levels"`
-	Tiers        []modelSelectionLevelEntryJSON          `json:"tiers"`
-	Choices      []modelSelectionChoiceItemJSON          `json:"choices"`
+	// The cognitive levels with their candidates, the same entries as levels.
+	Tiers []modelSelectionLevelEntryJSON `json:"tiers"`
+	// The owner's per-level model choices (#838); model_id "" means "no model at this level".
+	Choices []modelSelectionChoiceItemJSON `json:"choices"`
 }
 
 func renderModelSelectionView(view app.ModelSelectionView) modelSelectionViewJSON {

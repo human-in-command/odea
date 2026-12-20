@@ -519,7 +519,7 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("activate gateway: status=%d body=%s", code, raw)
 	}
-	gwHdr := map[string]string{"X-Odea-Passerelle": gwActBody["token"].(string)}
+	gwHdr := map[string]string{"X-Odea-Gateway": gwActBody["token"].(string)}
 
 	clk.Advance(1 * time.Minute)
 

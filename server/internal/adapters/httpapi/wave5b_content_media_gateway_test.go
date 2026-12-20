@@ -552,7 +552,7 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		payload := fmt.Sprintf(`{"content":"reply via %s", %q: %d}`, key, key, seedMsgID)
 		req := httptest.NewRequest(http.MethodPost, "/api/v3/gateway/messages", strings.NewReader(payload))
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("X-Odea-Passerelle", gwTok)
+		req.Header.Set("X-Odea-Gateway", gwTok)
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 		if rec.Code != http.StatusCreated {

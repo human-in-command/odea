@@ -13,7 +13,7 @@ import { graph } from './network-graph.js';
 import { humKey } from './network-facts.js';
 import { layoutIslets, machineOf } from './network-pure.js';
 import { mat } from './network-render-kit.js';
-import { paletteScene } from './network.js';
+import { paletteScene } from './network-palette.js';
 import { radiusOf } from './network-sizes.js';
 import { sessionWorks } from './network-session-state.js';
 

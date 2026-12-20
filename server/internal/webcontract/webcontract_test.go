@@ -16,6 +16,7 @@ var fakeStd = map[string]string{
 	"net/http": `package http
 type ResponseWriter interface{ Write([]byte) (int, error) }
 type Request struct{}
+func (*Request) PathValue(name string) string { return "" }
 type ServeMux struct{}
 func (m *ServeMux) HandleFunc(pattern string, h func(ResponseWriter, *Request)) {}
 func (m *ServeMux) Handle(pattern string, h any) {}
@@ -356,5 +357,52 @@ func TestGenerateReadsAllFuncWithCopyAndAppend(t *testing.T) {
 	want := "export type Event = 'a' | 'legacy';"
 	if !strings.Contains(out, want) {
 		t.Fatalf("generated file misses %q:\n%s", want, out)
+	}
+}
+
+func TestGenerateCrossPackageWebContractType(t *testing.T) {
+	fset := token.NewFileSet()
+	depSrc := "package shared\n" +
+		"type Opt[T any] struct{ set bool; v *T }\n" +
+		"func (o Opt[T]) IsZero() bool { return !o.set }\n" +
+		"func (o Opt[T]) MarshalJSON() ([]byte, error) { return nil, nil }\n" +
+		"func (Opt[T]) WebContractType() string { return \"%s | null\" }\n"
+	depFile, err := parser.ParseFile(fset, "dep.go", depSrc, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	depPkg, err := Check("odea/fixture/shared", fset, []*ast.File{depFile}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	imp := &fakeImporter{fset: fset, done: map[string]*types.Package{"odea/fixture/shared": depPkg.Types}}
+	apiSrc := `package api
+import (
+	"net/http"
+	"odea/fixture/shared"
+)
+type Router struct{ mux *http.ServeMux }
+func WriteJSON(w http.ResponseWriter, status int, payload any) {}
+type reply struct{ S shared.Opt[string] ` + "`json:\"s,omitzero\"`" + ` }
+func (rt *Router) handle(w http.ResponseWriter, _ *http.Request) { WriteJSON(w, 200, reply{}) }
+func (rt *Router) routes() { rt.mux.HandleFunc("GET /api/v3/x", rt.handle) }
+`
+	apiFile, err := parser.ParseFile(fset, "api.go", apiSrc, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apiPkg, err := Check("odea/fixture/api", fset, []*ast.File{apiFile}, imp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apiPkg.deps = map[string]*Package{"odea/fixture/shared": depPkg}
+
+	out, err := Generate(apiPkg, "/api/v3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "  s?: string | null;") {
+		t.Fatalf("cross-package WebContractType not resolved:\n%s", out)
 	}
 }

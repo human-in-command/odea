@@ -252,7 +252,7 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("activate gateway: status=%d body=%s", code, raw)
 	}
-	gwHdr := map[string]string{"X-Odea-Passerelle": actBody["token"].(string)}
+	gwHdr := map[string]string{"X-Odea-Gateway": actBody["token"].(string)}
 
 	// Advance clock for post-gateway messages and documents.
 	clk.Advance(1 * time.Minute)

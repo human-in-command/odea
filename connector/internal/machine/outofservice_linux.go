@@ -54,7 +54,7 @@ func userSystemdEnv() []string {
 }
 
 // scopeAvailable: systemd-run is there, trials do not forbid systemd
-// (ODEA_SANS_SYSTEMCTL=1), and the probe — replayed before every launch,
+// (ODEA_NO_SYSTEMCTL=1), and the probe — replayed before every launch,
 // a success is never kept (#1069) — succeeded; returns its path.
 func scopeAvailable() (string, bool) {
 	if NoSystemctl() {

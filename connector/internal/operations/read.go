@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // -- read --
@@ -16,7 +15,7 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 	if a.b("all") {
 		currentState = nil
 	}
-	if a.b("visibles") {
+	if a.b("visible") {
 		return g.directory(currentState, a.b("all"))
 	}
 	r, err := g.call("GET", "/api/v3/threads"+Q(Param{"state", currentState}, Param{"limit", 200}), nil)
@@ -32,12 +31,12 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 	for _, x := range items {
 		t := pyjson.Obj(x)
 		ref := "\"" + OneLine(t.Get("subject"), 80) + "\" (#" + s(t.Get("id")) + ")"
-		if state := s(pyjson.Or(pyjson.Or(words.Wire(words.ThreadTier, t.Get("tier")), words.Wire(words.ThreadState, t.Get("state"))), "")); state != "" {
+		if state := s(pyjson.Or(pyjson.Or(t.Get("tier"), t.Get("state")), "")); state != "" {
 			ref += " " + state
 		}
 		bits := []string{ref}
 		if pyjson.Truthy(t.Get("state")) && !pyjson.Equal(t.Get("state"), "open") {
-			bits = append(bits, s(words.Wire(words.ThreadState, t.Get("state"))))
+			bits = append(bits, s(t.Get("state")))
 		}
 		pc := t.Get("participants_count")
 		if !t.Has("participants_count") {
@@ -93,12 +92,12 @@ func (g *Operations) directory(currentState any, all bool) (Output, error) {
 	for _, x := range items {
 		t := pyjson.Obj(x)
 		ref := "\"" + OneLine(t.Get("subject"), 80) + "\" (#" + s(t.Get("id")) + ")"
-		if state := s(pyjson.Or(pyjson.Or(words.Wire(words.ThreadTier, t.Get("tier")), words.Wire(words.ThreadState, t.Get("state"))), "")); state != "" {
+		if state := s(pyjson.Or(pyjson.Or(t.Get("tier"), t.Get("state")), "")); state != "" {
 			ref += " " + state
 		}
 		bits := []string{ref}
 		if pyjson.Truthy(t.Get("state")) && !pyjson.Equal(t.Get("state"), "open") {
-			bits = append(bits, s(words.Wire(words.ThreadState, t.Get("state"))))
+			bits = append(bits, s(t.Get("state")))
 		}
 		bits = append(bits, fmt.Sprintf("%d part.", len(iterable(pyjson.Or(t.Get("participants"), []any{})))))
 		if c := pyjson.Obj(orElse(t.Get("created_by"))); c.Len() > 0 {
@@ -139,14 +138,14 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	head := "\"" + s(t.Get("subject")) + "\" (#" + s(t.Get("id")) + ") — " + s(words.Wire(words.ThreadState, t.Get("state")))
+	head := "\"" + s(t.Get("subject")) + "\" (#" + s(t.Get("id")) + ") — " + s(t.Get("state"))
 	if pyjson.Truthy(t.Get("tier")) {
-		head += " (" + s(words.Wire(words.ThreadTier, t.Get("tier"))) + ")"
+		head += " (" + s(t.Get("tier")) + ")"
 	}
 	head += ", opened by " + Who(t.Get("created_by")) + " on " + HM(t.Get("created_at"))
 	mandate := pyjson.Obj(orElse(t.Get("mandate")))
 	if pyjson.Truthy(mandate.Get("holder")) {
-		head += " ; mandate: " + Who(mandate.Get("holder")) + " (" + s(words.Wire(words.MandateMode, mandate.Get("mode"))) + ")"
+		head += " ; mandate: " + Who(mandate.Get("holder")) + " (" + s(mandate.Get("mode")) + ")"
 	}
 	lines := []string{head}
 	if pyjson.Truthy(t.Get("conclusion")) {
@@ -179,7 +178,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 		p := pyjson.Obj(x)
 		n := Who(x)
 		if pyjson.Truthy(p.Get("presence")) {
-			n += " (" + s(words.Wire(words.Presence, p.Get("presence"))) + ")"
+			n += " (" + s(p.Get("presence")) + ")"
 		}
 		if pyjson.Truthy(p.Get("session_ended_at")) {
 			n += " (closed)"

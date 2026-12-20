@@ -84,7 +84,7 @@ func TestUIOverviewPayloadJSONParity(t *testing.T) {
 					"guests":      1, "series": []int{1, 0}, "recent_series": []int{0, 1},
 					"last3": []map[string]any{
 						{"id": int64(100), "author_code": "w1", "author_name": "w1", "created_at": "2026-12-15T00:00:00Z", "summary": "s"},
-						{"id": int64(101), "author_code": nil, "author_name": "ext", "created_at": "2026-12-14T00:00:00Z", "external": true, "externe": true, "excerpt": "", "public_name_source": "derived"},
+						{"id": int64(101), "author_code": nil, "author_name": "ext", "created_at": "2026-12-14T00:00:00Z", "external": true, "excerpt": "", "public_name_source": "derived"},
 					},
 					"spaces": []string{"work"}, "all_spaces": false, "context_projects": []string{"odea"}, "awaits_me": true, "my_wakeup": false,
 				},
@@ -218,7 +218,7 @@ func TestUIOverviewPayloadJSONParity(t *testing.T) {
 					Guests:     1, Series: []int{1, 0}, RecentSeries: []int{0, 1},
 					Last3: []uiOverviewLast3{
 						{ID: 100, AuthorCode: strPtr("w1"), AuthorName: "w1", CreatedAt: "2026-12-15T00:00:00Z", Summary: strPtr("s")},
-						{ID: 101, AuthorCode: nil, AuthorName: "ext", CreatedAt: "2026-12-14T00:00:00Z", External: true, Externe: true, Excerpt: strPtr(""), PublicNameSource: strPtr("derived")},
+						{ID: 101, AuthorCode: nil, AuthorName: "ext", CreatedAt: "2026-12-14T00:00:00Z", External: true, Excerpt: strPtr(""), PublicNameSource: strPtr("derived")},
 					},
 					Spaces: []string{"work"}, AllSpaces: false, ContextProjects: []string{"odea"}, AwaitsMe: true, MyWakeup: false,
 				},

@@ -202,3 +202,21 @@ func TestWelcomeServiceFullAssembly(t *testing.T) {
 		t.Fatalf("expected foreign session refusal")
 	}
 }
+
+func TestNormalizeModelSourceLegacyStoredValues(t *testing.T) {
+	cases := map[string]string{
+		"agora":       "odea",
+		"odea":        "odea",
+		"demande":     "requested",
+		"requested":   "requested",
+		"arbitrage":   "arbitration",
+		"arbitration": "arbitration",
+		"outil":       "tool",
+		"tool":        "tool",
+	}
+	for in, want := range cases {
+		if got := normalizeModelSource(in); got != want {
+			t.Errorf("normalizeModelSource(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
