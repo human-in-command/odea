@@ -378,6 +378,7 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 			DB:        pool,
 			Content:   contentSvc,
 			Messaging: msgSvc,
+			UI:        app.NewUIService(postgres.NewUIRepo(pool), clk, "test"),
 			EventBus:  bus,
 			Clock:     clk,
 			Logger:    slog.New(slog.NewTextHandler(&logBuf, nil)),

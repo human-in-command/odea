@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // -- the others --
@@ -149,7 +148,7 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 				bits[1] += " : delivery blocked: " + s(lb.Get("reason"))
 			}
 			if pyjson.Truthy(se.Get("presence")) {
-				p := s(words.Wire(words.Presence, se.Get("presence")))
+				p := s(se.Get("presence"))
 				if pyjson.Truthy(se.Get("presence_note")) {
 					p += " (" + s(se.Get("presence_note")) + ")"
 				}

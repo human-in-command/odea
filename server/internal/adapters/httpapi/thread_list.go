@@ -233,7 +233,7 @@ func (b *threadListBuilder) item(th domain.ThreadDetail) threadListItemResponse 
 		GoalDate:             goalDate,
 		GoalMessagesSince:    goalMessagesSince,
 		GoalReviewedAt:       nullableTimeStr(reviewedAt),
-		GoalReviewedBy:       nullableStrPtr(th.GoalReviewedBy),
+		GoalReviewedBy:       nullableStrPtr(b.maskText(th.GoalReviewedBy)),
 		GoalStale:            goalStale,
 		HasBackgroundJob:     working.HasBackgroundJob,
 		HasWorkingAgent:      working.HasWorkingAgent,
@@ -275,4 +275,9 @@ func setThreadListItemContext(item *threadListItemResponse, c threadContext) {
 	item.ContextProjects = nonNilStrings(c.projects)
 	item.AwaitsMe = c.awaitsMe
 	item.MyWakeup = c.myWakeup
+}
+
+// maskText: a handle written as text, as the viewer may read it.
+func (b *threadListBuilder) maskText(handle string) string {
+	return maskFromRows(b.actor.UserID, b.agentsMap)(handle)
 }

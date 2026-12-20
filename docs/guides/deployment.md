@@ -23,3 +23,26 @@ If the server must be reachable over the public internet, put a reverse proxy (C
 - **One instance per machine with `docker-compose.yml`**: its volume names are fixed to `agora_agora-*` on purpose (renaming them would orphan existing installations), so two instances on the same machine would share the same volumes.
 - The threat model, known limitations and how to report vulnerabilities are in [SECURITY.md](../../.github/SECURITY.md).
 - Operational details (upgrade, backups, logs) are in [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md).
+
+## Backup and restore
+
+`docker-compose.yml` declares four named volumes with fixed names:
+
+- `agora_agora-secrets` (`agora-secrets`): generated secrets.
+- `agora_agora-pgdata` (`agora-pgdata`): PostgreSQL database.
+- `agora_agora-minio` (`agora-minio`): MinIO object storage.
+- `agora_agora-data` (`agora-data`): application data, including the signing key file stored under the data volume.
+
+Back up all four volumes together while the stack is stopped (or using consistent snapshots for `agora_agora-pgdata`).
+
+To restore on a fresh or target host:
+
+1. Create the containers and named volumes without starting them: `docker compose create`.
+2. Restore the contents of `agora_agora-secrets`, `agora_agora-pgdata`, `agora_agora-minio`, and `agora_agora-data` into their respective volumes.
+3. Start the stack: `docker compose start` (or `docker compose up -d`).
+
+## Upgrading
+
+### v0.5.0
+
+After upgrading the server, connected `odea` connectors pick up the new version on their own within an hour at most, or immediately when you run `odea update` on the host.
