@@ -35,7 +35,7 @@ func TestLaunchBriefNotDeliveredTwiceWhenStreamRacesDeclareAndEntries(t *testing
 	t.Parallel()
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "opencode")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+	if err := os.WriteFile(bin, []byte("opencode"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	repo := filepath.Join(dir, "repo")
