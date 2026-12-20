@@ -9,7 +9,7 @@
 
 import { $ } from './core.js';
 import { DA, vault } from './network-style.js';
-import { getNetworkLayers, threadLiveliness } from './network.js';
+import { getNetworkLayers, threadLiveliness } from './network-view-state.js';
 import { LINK_OP, colorsHuman, colorsThread, paletteScene } from './network-palette.js';
 import { dashedIndex, g5LinkOpacity, g5LinkWidth, livelinessState, strokeTint, threadLineKind } from './network-pure.js';
 import { graph } from './network-graph.js';
