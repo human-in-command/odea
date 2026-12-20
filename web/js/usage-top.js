@@ -23,11 +23,12 @@ function renderHeadlineCard(model) {
     h('span', { class: 'ut-fact-val', text: f.value }),
     h('span', { class: 'ut-fact-sub', text: f.sub })));
   const extra = model.extraAffected ? h('span', { class: 'ut-extra', text: model.extraAffected }) : null;
+  const dot = h('span', { class: `ut-headline-dot is-${model.tone}`, 'aria-hidden': 'true' });
   return h('section', { class: `ut-card ut-headline is-${model.tone}` },
     h('div', { class: 'ut-head-row' },
       h('span', { class: 'ut-eyebrow', text: model.eyebrow }),
       h('span', { class: 'ut-meta', text: model.meta })),
-    h('h2', { class: 'ut-headline-title' }, h('span', { text: model.title }), extra),
+    h('h2', { class: 'ut-headline-title', title: model.titleDate || undefined }, dot, h('span', { text: model.title }), extra),
     h('div', { class: 'ut-facts' }, ...facts));
 }
 
@@ -54,7 +55,7 @@ function renderCompactPaidRow(r) {
       r.scopeWindow ? h('span', { class: 'ut-q-scope', text: r.scopeWindow }) : null),
     h('div', { class: 'ut-qc-status' },
       renderQuotaBar(r),
-      h('span', { class: `ut-q-verdict is-${r.tone}`, text: r.verdictText })));
+      h('span', { class: `ut-q-verdict is-${r.tone}`, text: r.verdictText, title: r.verdictDate || undefined })));
 }
 
 /** @param {PaidQuotaRow} r @returns {HTMLElement} */
@@ -65,9 +66,11 @@ function renderFullPaidRow(r) {
       r.scopeWindow ? h('span', { class: 'ut-q-scope', text: r.scopeWindow }) : null),
     renderQuotaBar(r),
     h('div', { class: 'ut-q-cell' },
-      h('span', { class: `ut-q-verdict is-${r.tone}`, text: r.verdictText }),
+      h('span', { class: `ut-q-verdict is-${r.tone}`, text: r.verdictText, title: r.verdictDate || undefined }),
       r.horizonSub ? h('span', { class: 'ut-q-sub', text: r.horizonSub }) : null),
-    h('div', { class: 'ut-q-cell ut-mono', text: r.resetText }),
+    h('div', { class: 'ut-q-cell', title: r.resetDate || undefined },
+      h('span', { class: 'ut-mono', text: r.resetText }),
+      r.resetDate ? h('span', { class: 'ut-q-sub', text: r.resetDate }) : null),
     h('div', { class: 'ut-q-cell' },
       h('span', { class: 'ut-q-main', text: r.reserveMain }),
       r.reserveSub ? h('span', { class: 'ut-q-sub', text: r.reserveSub }) : null),
@@ -191,7 +194,7 @@ export function renderUsageTop(container, usage, nowMs = Date.now()) {
   }
   const u = /** @type {UiUsageResponse} */ (usage);
   container.hidden = false;
-  const headlineEl = renderHeadlineCard(buildHeadlineModel(u.headline, nowMs));
+  const headlineEl = renderHeadlineCard(buildHeadlineModel(u.headline, nowMs, undefined, u.subscriptions));
   const subsEl = renderSubscriptionsCard(buildSubscriptionsModel(u.subscriptions, nowMs, undefined, quotasExpanded), u.subscriptions, nowMs);
   const handoffsEl = renderHandoffsCard(buildHandoffsModel(u.handoffs));
   const ctxCostEl = renderContextCostCard(buildContextCostModel(u.context_cost));

@@ -18,9 +18,11 @@
  */
 
 import { currentAppLanguage, normalizeLanguage, translate } from './i18n-pure.js';
-import { formatDateTime, formatDecimal, formatInteger, formatPercent, formatShortDayTime,
-  formatTokensShort, formatUsd } from './formats-pure.js';
+import { formatDateTime, formatDecimal, formatInteger, formatPercent, formatShortDayDateTime,
+  formatShortDayTime, formatTokensShort, formatUsd } from './formats-pure.js';
 import { moment } from './quota-forecast-pure.js';
+
+const IMMINENT_MS = 2 * 3600e3;
 
 /** @type {Apiv3UsageContextBucket[]} */
 const CONTEXT_BUCKET_ORDER = ['lt_100k', '100k_200k', '200k_300k', 'gt_300k'];
@@ -48,6 +50,34 @@ function msgN(base, n, lang) {
   const l = langOf(lang);
   const key = (l === 'en' ? n === 1 : Math.abs(n) <= 1) ? `${base}_one` : `${base}_many`;
   return msg(key, { n: formatInteger(n, l) }, l);
+}
+
+/** @param {string|null|undefined} iso @param {number} nowMs @param {string|null|undefined} [lang] @returns {{rel: string, date: string}|null} */
+function formatFutureHorizon(iso, nowMs, lang) {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  const l = langOf(lang);
+  const date = formatShortDayDateTime(new Date(ms), l);
+  const delta = ms - nowMs;
+  if (delta <= 0) return { rel: date, date };
+  const mins = Math.max(1, Math.round(delta / 60e3));
+  if (mins < 60) return { rel: msg('usage_top.in_minutes', { n: formatInteger(mins, l) }, l), date };
+  const hours = Math.round(delta / 3600e3);
+  if (hours < 24) return { rel: msg('usage_top.in_hours', { n: formatInteger(hours, l) }, l), date };
+  const days = Math.round(delta / (24 * 3600e3));
+  if (days < 14) return { rel: msg('usage_top.in_days', { n: formatInteger(days, l) }, l), date };
+  const weeks = Math.round(days / 7);
+  return { rel: msg('usage_top.in_weeks', { n: formatInteger(weeks, l) }, l), date };
+}
+
+/** @param {Apiv3UsagePaidQuotaWindow} w @returns {boolean} */
+function hasWindowActivity(w) {
+  const r = w.reserve;
+  if (!r) return false;
+  return (r.tokens != null && r.tokens > 0)
+    || (r.calls != null && r.calls > 0)
+    || (r.consumed_pct != null && r.consumed_pct > 0);
 }
 
 /** @param {string|null|undefined} iso @param {number} nowMs @param {string|null|undefined} [lang] @returns {string|null} */
@@ -108,26 +138,31 @@ export function hasUsageTopData(usage) {
  * @param {Apiv3UsageHeadline|null|undefined} h
  * @param {number} [nowMs]
  * @param {string|null|undefined} [lang]
+ * @param {Apiv3UsageSubscriptionsSummary|null|undefined} [subscriptions]
  */
-export function buildHeadlineModel(h, nowMs = Date.now(), lang = undefined) {
+export function buildHeadlineModel(h, nowMs = Date.now(), lang = undefined, subscriptions = undefined) {
   if (!h) return null;
   const l = langOf(lang);
   const from = formatShortDayTime(new Date(Date.parse(h.since)), l);
   const to = formatShortDayTime(new Date(Date.parse(h.until)), l);
   const account = h.primary_account_label || '';
-  const resets = formatInstant(h.resets_at, nowMs, l);
-  const full = formatInstant(h.full_at, nowMs, l);
+  const resetsH = formatFutureHorizon(h.resets_at, nowMs, l);
+  const fullH = formatFutureHorizon(h.full_at, nowMs, l);
 
   let title = '';
   let tone = 'calm';
+  /** @type {string|null} */
+  let titleDate = null;
   if (h.case === 'exhausted') {
     tone = 'bad';
-    if (account && resets) title = msg('usage_top.headline_exhausted_until', { account, resets }, l);
+    titleDate = resetsH ? resetsH.date : null;
+    if (account && resetsH) title = msg('usage_top.headline_exhausted_until', { account, resets: resetsH.rel }, l);
     else if (account) title = msg('usage_top.headline_exhausted', { account }, l);
     else title = msg('usage_top.headline_exhausted_generic', undefined, l);
   } else if (h.case === 'runs_out') {
     tone = 'warn';
-    if (account && full) title = msg('usage_top.headline_runs_out_at', { account, full }, l);
+    titleDate = fullH ? fullH.date : null;
+    if (account && fullH) title = msg('usage_top.headline_runs_out_at', { account, full: fullH.rel }, l);
     else if (account) title = msg('usage_top.headline_runs_out', { account }, l);
     else title = msg('usage_top.headline_runs_out_generic', undefined, l);
   } else if (h.case === 'insufficient') {
@@ -136,6 +171,20 @@ export function buildHeadlineModel(h, nowMs = Date.now(), lang = undefined) {
   } else {
     tone = 'calm';
     title = msg('usage_top.headline_holds', undefined, l);
+  }
+
+  if (subscriptions && Array.isArray(subscriptions.paid) && subscriptions.paid.length > 0 && (tone === 'bad' || tone === 'warn')) {
+    const paid = subscriptions.paid;
+    const primaryInactive = h.primary_account_id != null && paid.some((w) =>
+      w.tool_account_id === h.primary_account_id
+      && (!h.primary_scope || w.scope === h.primary_scope)
+      && (!h.primary_window || w.window === h.primary_window)
+      && w.verdict === 'full'
+      && !hasWindowActivity(w));
+    const activeWindows = paid.filter((w) => hasWindowActivity(w));
+    const allActiveHold = activeWindows.length > 0 && activeWindows.every((w) => HOLDING_VERDICTS.has(w.verdict));
+    if (allActiveHold) tone = 'calm';
+    else if (primaryInactive) tone = 'neutral';
   }
 
   const extraAffected = h.affected_count > 1 ? msg('usage_top.headline_affected_more', { n: h.affected_count - 1 }, l) : null;
@@ -172,6 +221,7 @@ export function buildHeadlineModel(h, nowMs = Date.now(), lang = undefined) {
     eyebrow: msg('usage_top.eyebrow_24h', { from, to }, l),
     meta: `${callsText} · ${sessionsText}`,
     title,
+    titleDate,
     extraAffected,
     facts,
   };
@@ -187,21 +237,32 @@ function buildPaidQuotaRow(w, nowMs, lang) {
   const l = langOf(lang);
   const utilPct = w.utilization != null && Number.isFinite(w.utilization) ? Math.max(0, Math.min(100, w.utilization)) : null;
   const elapsedPct = w.elapsed_pct != null && Number.isFinite(w.elapsed_pct) ? Math.max(0, Math.min(100, w.elapsed_pct)) : null;
-  const resetStr = formatInstant(w.resets_at, nowMs, l) || msg('usage_top.unknown', undefined, l);
+  const resetH = formatFutureHorizon(w.resets_at, nowMs, l);
+  const fullH = formatFutureHorizon(w.full_at, nowMs, l);
+  const resetStr = resetH ? resetH.rel : msg('usage_top.unknown', undefined, l);
+  const resetDate = resetH ? resetH.date : null;
 
   let verdictText = msg('usage_top.verdict_unknown', undefined, l);
+  /** @type {string|null} */
+  let verdictDate = null;
   let tone = 'neutral';
+  let isPressure = PRESSURE_VERDICTS.has(w.verdict);
   if (w.verdict === 'full') {
-    tone = 'bad';
-    const ret = formatInstant(w.resets_at, nowMs, l);
-    verdictText = ret ? msg('usage_top.verdict_exhausted_until', { when: ret }, l) : msg('usage_top.verdict_exhausted', undefined, l);
+    const active = hasWindowActivity(w);
+    tone = active ? 'bad' : 'neutral';
+    isPressure = active;
+    verdictDate = resetDate;
+    verdictText = resetH ? msg('usage_top.verdict_exhausted_until', { when: resetH.rel }, l) : msg('usage_top.verdict_exhausted', undefined, l);
   } else if (w.verdict === 'runs_out') {
-    tone = 'bad';
-    const when = formatInstant(w.full_at, nowMs, l) || msg('usage_top.unknown', undefined, l);
+    const fullMs = w.full_at ? Date.parse(w.full_at) : NaN;
+    tone = Number.isFinite(fullMs) && (fullMs - nowMs) < IMMINENT_MS ? 'bad' : 'warn';
+    verdictDate = fullH ? fullH.date : null;
+    const when = fullH ? fullH.rel : msg('usage_top.unknown', undefined, l);
     verdictText = msg('usage_top.verdict_runs_out', { when }, l);
   } else if (w.verdict === 'likely_runs_out') {
     tone = 'warn';
-    const when = formatInstant(w.full_at, nowMs, l) || msg('usage_top.unknown', undefined, l);
+    verdictDate = fullH ? fullH.date : null;
+    const when = fullH ? fullH.rel : msg('usage_top.unknown', undefined, l);
     verdictText = msg('usage_top.verdict_likely_runs_out', { when }, l);
   } else if (w.verdict === 'likely_holds') {
     tone = 'calm';
@@ -238,15 +299,17 @@ function buildPaidQuotaRow(w, nowMs, lang) {
   return {
     accountLabel: w.account_label,
     scopeWindow: [w.scope, w.window].filter(Boolean).join(' · '),
-    isPressure: PRESSURE_VERDICTS.has(w.verdict),
+    isPressure,
     isHolding: HOLDING_VERDICTS.has(w.verdict),
     utilPct,
     utilText: utilPct != null ? formatPercent(utilPct, 0, l) : msg('usage_top.unknown', undefined, l),
     elapsedPct,
     verdictText,
+    verdictDate,
     tone,
     horizonSub,
     resetText: resetStr,
+    resetDate,
     reserveMain,
     reserveSub,
     cacheText: formatDurationSeconds(w.cache_duration_s, l),
