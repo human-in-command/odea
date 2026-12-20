@@ -108,5 +108,5 @@ func home() string { return machine.PersonalFolder() }
 // LocalService: pointer 1 (a single implementation, in `machine`).
 func LocalService(m contract.Machine) contract.Service { return m.Service() }
 
-// WithoutActivation: ODEA_SANS_SYSTEMCTL=1 (machine.WithoutActivation).
+// WithoutActivation: ODEA_NO_SYSTEMCTL=1 (machine.WithoutActivation).
 func WithoutActivation() bool { return machine.WithoutActivation() }

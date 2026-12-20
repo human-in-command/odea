@@ -118,6 +118,7 @@ type Result struct {
 	Cwd        string
 	Text       string // last `text` event (the final answer)
 	Usage      usage  // summed over the turn's step_end events
+	Requests   int64  // one per status event carrying a usage
 	LastTool   string // last tool_call tool (activity detail)
 	LastPhase  string // last status phase (activity detail)
 	Provider   string // from the structured error / the projection fallback
@@ -194,6 +195,7 @@ func applyEvent(r *Result, ev *streamEvent) {
 		}
 		if ev.Usage != nil {
 			addUsage(&r.Usage, ev.Usage)
+			r.Requests++
 		}
 		if ev.Reason != nil {
 			applyReason(r, ev.Reason)
@@ -250,16 +252,11 @@ func addUsage(t *usage, u *usage) {
 }
 
 // facts: what the turn's event stream says, as the shared base reads it.
-// dsh reports no request counter: a reply is counted as one.
 func (r Result) facts() turnspine.Facts {
-	requests := int64(0)
-	if r.Text != "" {
-		requests = 1
-	}
 	return turnspine.Facts{
 		Tool: Tool, Settled: r.sawFinal, Outcome: r.outcome,
 		ErrMessage: r.ErrMessage, ErrStatus: r.ErrStatus,
-		Requests: requests, Text: r.Text,
+		Requests: r.Requests, Text: r.Text,
 	}
 }
 

@@ -219,6 +219,7 @@ type UIRepository interface {
 	UIQuestionsRepository
 	QuestionReminderRepository
 	UIThreadAdminRepository
+	UIForgeAliasesRepository
 	UIPresetsRepository
 	UIAccountRepository
 	UIPeopleRepository

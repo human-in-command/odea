@@ -10,7 +10,7 @@
 import { G5 } from './network-g5-pure.js';
 import { graph } from './network-graph.js';
 import { h } from './core.js';
-import { paletteScene } from './network.js';
+import { paletteScene } from './network-palette.js';
 import { quarterPlate } from './network-plates.js';
 import { tp } from './i18n-pure.js';
 

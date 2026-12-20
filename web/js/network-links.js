@@ -9,13 +9,14 @@
 
 import { $ } from './core.js';
 import { DA, vault } from './network-style.js';
-import { LINK_OP, colorTemp, colorsHuman, colorsThread, getNetworkLayers, paletteScene, threadLiveliness } from './network.js';
+import { getNetworkLayers, threadLiveliness } from './network.js';
+import { LINK_OP, colorsHuman, colorsThread, paletteScene } from './network-palette.js';
 import { dashedIndex, g5LinkOpacity, g5LinkWidth, livelinessState, strokeTint, threadLineKind } from './network-pure.js';
 import { graph } from './network-graph.js';
 import { hasActiveSharing } from './share-pure.js';
 import { humanThread } from './network-forces.js';
 import { linkShown } from './network-sieve.js';
-import { mix } from './network-render-kit.js';
+import { colorTemp, mix } from './network-render-kit.js';
 import { rendered } from './network-renders.js';
 import { sessionWorks } from './network-session-state.js';
 import { volume } from './network-sizes.js';

@@ -60,10 +60,10 @@ func derivePreviousVerdictAndContent(
 }
 
 // enrichBlocksWithPreviousVerdicts attaches previous_verdict and
-// previous_content to serialized blocks in a single batch SQL query. It writes
+// previous_content to serialized blocks in a single batch query. It writes
 // through the slice index, so the caller sees the change in its own slice.
 func (rt *Router) enrichBlocksWithPreviousVerdicts(ctx context.Context, blocks []blockResponse) {
-	if rt.deps.DB == nil || len(blocks) == 0 {
+	if rt.deps.Content == nil || len(blocks) == 0 {
 		return
 	}
 	var ids []int64
@@ -78,32 +78,23 @@ func (rt *Router) enrichBlocksWithPreviousVerdicts(ctx context.Context, blocks [
 	if len(ids) == 0 {
 		return
 	}
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT block_id, version, status, content
-		FROM block_versions
-		WHERE block_id = ANY($1)
-		ORDER BY block_id, version DESC
-	`, ids)
+	snapsByBlock, err := rt.deps.Content.ListBlockVersionSnapshots(ctx, ids)
 	if err != nil {
 		return
 	}
-	defer rows.Close()
-
-	byBlock := make(map[int64][]blockVersionSnapshot, len(ids))
-	for rows.Next() {
-		var (
-			bid int64
-			sn  blockVersionSnapshot
-		)
-		if rows.Scan(&bid, &sn.Version, &sn.Status, &sn.Content) == nil {
-			byBlock[bid] = append(byBlock[bid], sn)
-		}
-	}
 	for i := range blocks {
 		b := &blocks[i]
-		hist := byBlock[b.ID]
-		if len(hist) == 0 {
+		snaps := snapsByBlock[b.ID]
+		if len(snaps) == 0 {
 			continue
+		}
+		hist := make([]blockVersionSnapshot, len(snaps))
+		for j, s := range snaps {
+			hist[j] = blockVersionSnapshot{
+				Version: s.Version,
+				Status:  s.Status,
+				Content: s.Content,
+			}
 		}
 		prevVerdict, prevContent := derivePreviousVerdictAndContent(b.Version, derefStr(b.Status), derefStr(b.Content), hist)
 		if prevVerdict != nil {

@@ -16038,7 +16038,7 @@ components:
         mode:
           type: string
           enum:
-          - agora_only
+          - odea_only
           - launch
           - none
           - outside_launch
@@ -21190,7 +21190,7 @@ components:
               mode:
                 type: string
                 enum:
-                - agora_only
+                - odea_only
                 - launch
                 - none
                 - outside_launch
@@ -21999,7 +21999,7 @@ components:
               type: object
             mode:
               type: string
-              enum: [agora_only, none, process]
+              enum: [odea_only, none, process]
             reason_code:
               type: object
             via:
@@ -22559,7 +22559,7 @@ components:
         model_source:
           type: string
           enum:
-          - agora
+          - odea
           - arbitration
           - requested
           - tool
@@ -23404,7 +23404,7 @@ components:
           type: string
         reset_cycle:
           type: string
-        reset_paris:
+        reset_time:
           type: string
         resets_at:
           type: string

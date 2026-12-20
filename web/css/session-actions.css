@@ -36,7 +36,7 @@
 .gs-name { font-weight: 600; min-width: 12ch; }
 .gs-effet { color: var(--muted); flex: 1 1 260px; min-width: 0; }
 .gs-effet.processus, .gs-effet.process { color: var(--text); }
-.gs-effet.agora_seul, .gs-effet.agora_only { color: var(--warn); }
+.gs-effet.agora_seul, .gs-effet.odea_only { color: var(--warn); }
 .gs-effet.non, .gs-effet.none, .gs-effet.refus { color: var(--bad); }
 .gs-effet.ok { color: var(--live); }
 .gs-strip-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
