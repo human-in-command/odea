@@ -125,7 +125,6 @@ func messageToJSONForViewer(m domain.Message, actor domain.Actor, agentsMap map[
 		ReplyToDefaulted: m.ReplyToDefaulted,
 		Options:          parsedOpts,
 		Recommended:      m.Recommended,
-		Event:            (*domain.MessageEvent)(nullableStrPtr(m.Event)),
 		Carrier:          m.Carrier,
 		Files:            messageFilesToJSON(m.Files),
 		CreatedAt:        m.CreatedAt.UTC().Format(time.RFC3339Nano),
@@ -140,9 +139,6 @@ func messageToJSONForViewer(m domain.Message, actor domain.Actor, agentsMap map[
 	}
 	if externalMark != nil {
 		out.External = externalMark
-	}
-	if evtData := canonicalRawJSON(m.EventData); evtData != nil {
-		out.EventData = evtData
 	}
 	out.Request = messageRequestForViewer(m, actor, agentsMap, parsedOpts)
 	return out

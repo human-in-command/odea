@@ -184,7 +184,7 @@ func TestHandoffLineReadsTypedEvents(t *testing.T) {
 	if content != HandoffLineContent("a@m#abcde", "b@m#fghij") {
 		t.Errorf("content = %q", content)
 	}
-	detail := shared["handoff"].(map[string]any)
+	detail := encodedMap(t, shared)["handoff"].(map[string]any)
 	for _, private := range []string{"reason", "requester", "trigger", "handoff_id"} {
 		if _, leaked := detail[private]; leaked {
 			t.Errorf("shared line keeps %q", private)

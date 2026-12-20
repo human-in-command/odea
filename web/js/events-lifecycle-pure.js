@@ -10,7 +10,13 @@ import { renderHandoffEvent } from './handoff-events-pure.js';
 import { tp } from './i18n-pure.js';
 import { endLabel } from './sessions-pure.js';
 import { failureReason, isStructuredSpawnRefusal, renderSpawnRefusal } from './spawn-refusal-pure.js';
-import { PROVIDER_LABEL, actorName, becauseNote, chainNote, creditProvider, creditResumption, creditWait, creditWindow, entryReason, readableName, sessionName, zdrSessions, zdrSubscription } from './events-shared-pure.js';
+import { PROVIDER_LABEL, actorName, detail, becauseNote, chainNote, creditProvider, creditResumption, creditWait, creditWindow, entryReason, readableName, sessionName, zdrSessions, zdrSubscription } from './events-shared-pure.js';
+
+/**
+ * The data of the event named K, as the server serves it (one shape per event name).
+ * @template {keyof import('../../tests/front/types/api.generated.js').EventDataByName} K
+ * @typedef {import('../../tests/front/types/api.generated.js').EventDataByName[K]} EventDataOf
+ */
 
 
 /**
@@ -26,7 +32,7 @@ const gatewayGuest = (event, d) => String((event === 'invited' ? d.invitee : eve
 export function gatewayRendering(event, d) {
   const guest = gatewayGuest(event, d);
   const par = actorName(d) ? readableName(actorName(d)) : '';
-  const gw = d.gateway || {};
+  const gw = detail(d.gateway);
   const step = gw.step || (event === 'joined' ? 'entry' : null);
   const line = (family, tone, who, key) => ({ famille: family, ton: tone, qui: who,
     texte: tp(`ev.guest_${key}`, { qui: guest, par, dans: gw.in || '' }) });
@@ -78,6 +84,7 @@ export const closedColdDays = (d) => (d.days_text ? d.days_text : (d.days > 0 ? 
 
 /** The renderers of the thread itself (opening, goal, closing, renames), by event kind. */
 const THREAD_RENDERERS = {
+  /** @param {EventDataOf<'opened'>} d */
   opened: (d) => {
     // "Without me": opened for others, the creator does not enter.
     const link = d.outside ? tp('ev.for') : tp('ev.with');
@@ -86,6 +93,7 @@ const THREAD_RENDERERS = {
     const who = readableName(actorName(d));
     return { famille: 'fil', ton: null, qui: who, texte: tp('ev.opened_thread', { qui: who }) + forWhom };
   },
+  /** @param {EventDataOf<'goal'>} d */
   goal: (d) => {
     const who = readableName(actorName(d));
     if (d.confirmed) {
@@ -95,6 +103,7 @@ const THREAD_RENDERERS = {
     return { famille: 'fil', ton: null, qui: who,
       texte: tp(d.previous ? 'ev.goal_replaced' : 'ev.goal_set', { qui: who, but: d.goal }) };
   },
+  /** @param {EventDataOf<'closed'>} d */
   closed: (d) => {
     const who = readableName(actorName(d));
     // Conclusion proposed, not required: without it, "Emma a fermé le fil", nothing
@@ -102,10 +111,12 @@ const THREAD_RENDERERS = {
     return { famille: 'fermeture', ton: null, qui: who,
       texte: tp('ev.closed_thread', { qui: who }) + (d.conclusion ? tp('ev.conclusion', { texte: d.conclusion }) : '') };
   },
+  /** @param {EventDataOf<'closed_cold'>} d */
   closed_cold: (d) => {
     return { famille: 'echec', ton: 'warn', qui: null,
       texte: tp('ev.auto_closed', { jours: closedColdDays(d) }) };
   },
+  /** @param {EventDataOf<'closed_no_agent'>} d */
   closed_no_agent: (d) => {
     // The wake-ups the close cancelled are named, never dropped silently.
     const list = Array.isArray(d.wakeups) ? d.wakeups : [];
@@ -113,11 +124,13 @@ const THREAD_RENDERERS = {
     return { famille: 'echec', ton: 'warn', qui: null,
       texte: tp('ev.closed_no_agent') + (list.length ? tp('ev.closed_no_agent_wakeups', { n: list.length, liste: named }) : '') };
   },
+  /** @param {EventDataOf<'reopened'>} d */
   reopened: (d) => {
     const who = readableName(actorName(d));
     return { famille: 'fil', ton: null, qui: who,
       texte: d.reason ? tp('ev.reopened_thread', { qui: who, motif: d.reason }) : tp('ev.reopened_thread_bare', { qui: who }) };
   },
+  /** @param {EventDataOf<'renamed'>} d */
   renamed: (d) => {
     if (d.session) {
       const who = sessionName(d.session);
@@ -128,6 +141,7 @@ const THREAD_RENDERERS = {
     return { famille: 'fil', ton: null, qui: who,
       texte: tp('ev.thread_renamed', { qui: who, ancien: d.old, nouveau: d.new }) };
   },
+  /** @param {EventDataOf<'mandate'>} d */
   mandate: (d) => {
     const who = readableName(actorName(d));
     return { famille: 'mandat', ton: null, qui: who,
@@ -137,12 +151,14 @@ const THREAD_RENDERERS = {
 
 /** The renderers of its participants (launches, invitations, arrivals, departures, ends). */
 const PARTICIPANT_RENDERERS = {
+  /** @param {EventDataOf<'launch'>} d */
   launch: (d) => {
     const roleName = d.role ? ` ${tp('ev.quoted', { texte: d.role })}` : '';
     const who = readableName(actorName(d));
     return { famille: 'arrivee', ton: 'live', qui: who,
       texte: tp('ev.requested_session', { qui: who }) + roleName };
   },
+  /** @param {EventDataOf<'launch_done'>} d */
   launch_done: (d) => {
     return { famille: 'arrivee', ton: 'live', qui: null,
       texte: tp('ev.session_launched') + (d.machine ? tp('ev.on_machine', { machine: d.machine }) : '') };
@@ -150,6 +166,7 @@ const PARTICIPANT_RENDERERS = {
   spawn_refused: (d) => {
     return renderSpawnRefusal(d);
   },
+  /** @param {EventDataOf<'launch_failed'>} d @param {*} first */
   launch_failed: (d, first) => {
     if (isStructuredSpawnRefusal(first.event, d)) {
       return renderSpawnRefusal(d);
@@ -162,10 +179,11 @@ const PARTICIPANT_RENDERERS = {
     return { famille: 'echec', ton: 'warn', qui: null,
       texte: tp('ev.launch_failed', { suite: d.machine ? tp('ev.on_machine', { machine: d.machine }) : '', raison: d.reason }) };
   },
+  /** @param {EventDataOf<'invited'>} d */
   invited: (d) => {
     // Alert in the thread of a session blocked on exhausted credit.
     if (d.cause === 'credit_exhausted') {
-      const c = d.credit || {};
+      const c = detail(d.credit);
       const who = sessionName(c.session);
       if (c.suspended) {
         return { famille: 'echec', ton: 'warn', qui: who,
@@ -178,7 +196,7 @@ const PARTICIPANT_RENDERERS = {
         texte: tp('ev.credit_exhausted', { qui: who, fournisseur: creditProvider(c), fenetre: creditWindow(c), pct: u, reprise: resumption, suite: next }) };
     }
     if (d.cause === 'credit_moved') {
-      const m = d.credit_moved || {};
+      const m = detail(d.credit_moved);
       const who = sessionName(m.session);
       const target = m.model ? `${m.tool}/${m.model}` : String(m.tool || '');
       const key = `ev.moved_cause_${m.credit_reason}`;
@@ -188,14 +206,14 @@ const PARTICIPANT_RENDERERS = {
         texte: tp(cause ? 'ev.credit_moved' : 'ev.credit_moved_bare', parts) };
     }
     if (d.cause === 'turn_cut_wait') {
-      const c = d.credit || {};
+      const c = detail(d.credit);
       const who = sessionName(c.session);
       return { famille: 'echec', ton: 'warn', qui: who,
         texte: tp('ev.turn_cut_wait', { qui: who, fournisseur: creditProvider(c) }) };
     }
     if (d.cause === 'zdr') {
       // A client's project meets a subscription that is not ZDR (domain/thread_zdr.go).
-      const z = d.zdr || {};
+      const z = detail(d.zdr);
       return z.client
         ? { famille: 'echec', ton: 'warn', qui: null,
           texte: tp('ev.zdr_client', { qui: zdrSessions(z), abonnement: zdrSubscription(z) }) }
@@ -203,12 +221,12 @@ const PARTICIPANT_RENDERERS = {
           texte: tp('ev.zdr_talk', { abonnement: zdrSubscription(z) }) };
     }
     if (d.cause === 'wake_failed') {
-      const w = d.wake_fail || {};
+      const w = detail(d.wake_fail);
       return { famille: 'echec', ton: 'warn', qui: sessionName(w.session),
         texte: tp('ev.wake_failed', { qui: sessionName(w.session), raison: failureReason(w) }) };
     }
     if (d.cause === 'handoff') {
-      return renderHandoffEvent(d.handoff || {}, readableName);
+      return renderHandoffEvent(detail(d.handoff), readableName);
     }
     if (d.pending === 'expired') {
       return { famille: 'arrivee', ton: null, qui: null,
@@ -224,6 +242,7 @@ const PARTICIPANT_RENDERERS = {
     return { famille: 'arrivee', ton: d.pending === 'pending' ? null : 'live', qui: who,
       texte: tp('ev.invited_by', { qui: who, par: readableName(actorName(d)) }) + entryReason(d) + pendingWait };
   },
+  /** @param {EventDataOf<'joined'>} d */
   joined: (d) => {
     const who = readableName(d.participant);
     // A launched session whose launcher imposed a choice: by whom, and why.
@@ -237,24 +256,29 @@ const PARTICIPANT_RENDERERS = {
     return { famille: 'arrivee', ton: 'live', qui: who,
       texte: tp('ev.came_on_own', { qui: who }) + entryReason(d) };
   },
+  /** @param {EventDataOf<'removed'>} d */
   removed: (d) => {
     const who = readableName(d.removed);
     return { famille: 'sortie', ton: null, qui: who, texte: withdrawalText(d) };
   },
+  /** @param {EventDataOf<'left'>} d */
   left: (d) => {
     if (d.auto) return null; // automatic departure: the server's text (neutral)
     const who = readableName(leftName(d));
     return { famille: 'sortie', ton: null, qui: who,
       texte: tp('ev.left_thread', { qui: who }) + (d.reason ? tp('ev.reason_label', { raison: d.reason }) : '') };
   },
+  /** @param {EventDataOf<'end_requested'>} d */
   end_requested: (d) => {
     return { famille: 'sortie', ton: null, qui: null,
       texte: tp('ev.end_requested', { qui: readableName(actorName(d)), session: sessionName(d.session) }) };
   },
+  /** @param {EventDataOf<'end_done'>} d */
   end_done: (d) => {
     const who = sessionName(d.session);
     return { famille: 'sortie', ton: null, qui: who, texte: tp('ev.ended', { qui: who }) };
   },
+  /** @param {EventDataOf<'end_failed'>} d */
   end_failed: (d) => {
     // An end that failed before any session was known: only the action is.
     if (!d.session && d.action > 0) {

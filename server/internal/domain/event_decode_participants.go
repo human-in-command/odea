@@ -12,6 +12,7 @@ type rawGatewayFields struct {
 	AltBy       string         `json:"par"`
 	AltByWho    string         `json:"par_qui"`
 	AltDeadline string         `json:"echeance"`
+	AltExpireLe string         `json:"expire_le"`
 	AltGW       int64          `json:"passerelle"`
 	AltIn       string         `json:"dans"`
 	AltNever    *bool          `json:"jamais_entre"`
@@ -90,7 +91,7 @@ func decodeGatewayDetail(r rawGatewayFields, content string, isJoined bool) (act
 		gwID = r.GatewayID
 	}
 	detail = &GatewayEventDetail{
-		Deadline:    firstNonEmpty(r.AltDeadline, r.Deadline),
+		Deadline:    firstNonEmpty(r.AltDeadline, r.AltExpireLe, r.Deadline),
 		GatewayID:   gwID,
 		History:     r.History.Text,
 		In:          in,

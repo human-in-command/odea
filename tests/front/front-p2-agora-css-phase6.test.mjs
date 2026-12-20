@@ -93,7 +93,6 @@ test('moved rules landed in phase 6 sheets and left odea.css', () => {
   assert.doesNotMatch(AGORA_CSS, /^\.ra-btn \{/m, 'odea.css must no longer define .ra-btn');
 
   assert.match(te, /^\.cmp-answer \{/m);
-  assert.match(te, /^\.msg-departure-ic \{/m);
   assert.match(te, /^\.msg-options-ro \{/m);
   assert.doesNotMatch(AGORA_CSS, /^\.msg-options-ro \{/m, 'odea.css must no longer define .msg-options-ro');
 

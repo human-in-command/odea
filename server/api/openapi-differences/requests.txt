@@ -13,8 +13,6 @@ GET /api/v3/requests/{message_id} $.deleted_by: field missing from code
 GET /api/v3/requests/{message_id} $.deleted_reason: field missing from code
 GET /api/v3/requests/{message_id} $.delivery: field missing from code
 GET /api/v3/requests/{message_id} $.display: field missing from code
-GET /api/v3/requests/{message_id} $.event: field missing from code
-GET /api/v3/requests/{message_id} $.event_data: field missing from code
 GET /api/v3/requests/{message_id} $.evidence: field missing from code
 GET /api/v3/requests/{message_id} $.external: field missing from code
 GET /api/v3/requests/{message_id} $.for: field missing from code

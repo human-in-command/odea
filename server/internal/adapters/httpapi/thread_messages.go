@@ -176,7 +176,7 @@ func (rt *Router) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 			if err != nil {
 				continue
 			}
-			items[i].EventData = canonicalRawJSON(b)
+			items[i].EventData = servedEventData(canonicalRawJSON(b))
 		}
 	}
 

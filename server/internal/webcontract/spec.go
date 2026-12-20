@@ -237,3 +237,19 @@ func (s *Spec) mergeType(m map[string]any, out *specShape) {
 		}
 	}
 }
+
+// resolve follows the references of a schema to the schema it names.
+func (s *Spec) resolve(node any) any {
+	for depth := 0; depth < 16; depth++ {
+		m, ok := node.(map[string]any)
+		if !ok {
+			return node
+		}
+		ref, ok := m["$ref"].(string)
+		if !ok {
+			return node
+		}
+		node = s.schemas[strings.TrimPrefix(ref, "#/components/schemas/")]
+	}
+	return node
+}

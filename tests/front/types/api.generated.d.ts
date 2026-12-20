@@ -1893,6 +1893,29 @@ export type DomainAvailabilityDirection = 'both' | 'listen' | 'open';
 /** Go: odea/server/internal/domain.BillingTier */
 export type DomainBillingTier = 'free' | 'local' | 'paid';
 
+/** Go: odea/server/internal/domain.BlockDecisionStatus */
+export type DomainBlockDecisionStatus = 'discarded' | 'kept' | 'to_redo' | 'to_review';
+
+/** Go: odea/server/internal/domain.BlockRemarkEvent */
+export interface DomainBlockRemarkEvent {
+  actor: DomainEventActor;
+  block_id?: number;
+  document_id?: number;
+  excerpt: string;
+  title?: string;
+}
+
+/** Go: odea/server/internal/domain.BlockStatusEvent */
+export interface DomainBlockStatusEvent {
+  actor: DomainEventActor;
+  block_id?: number;
+  document_id?: number;
+  excerpt: string;
+  label?: string;
+  status?: DomainBlockDecisionStatus;
+  title?: string;
+}
+
 /** Go: odea/server/internal/domain.BlockType */
 export type DomainBlockType = 'attachment' | 'section' | 'text';
 
@@ -1902,6 +1925,12 @@ export interface DomainCacheGapBucket {
   uncached_tokens: number;
   cache_read_tokens: number;
   hit_rate_pct: number | null;
+}
+
+/** Go: odea/server/internal/domain.CancelledWakeupItem */
+export interface DomainCancelledWakeupItem {
+  number: number;
+  start: string;
 }
 
 /** Go: odea/server/internal/domain.CapabilitiesSource */
@@ -1919,8 +1948,38 @@ export type DomainCapabilityScope = 'installation' | 'machine' | 'session';
 /** Go: odea/server/internal/domain.CapabilityStaleKind */
 export type DomainCapabilityStaleKind = 'guide' | 'skill';
 
+/** Go: odea/server/internal/domain.ChainRefusal */
+export interface DomainChainRefusal {
+  cause?: string;
+  label?: string;
+  provider?: string;
+}
+
 /** Go: odea/server/internal/domain.ChoiceKind */
 export type DomainChoiceKind = 'tool' | 'tool_account';
+
+/** Go: odea/server/internal/domain.ClosedColdEvent */
+export interface DomainClosedColdEvent {
+  days: number;
+  days_text?: string;
+  reason?: string;
+  thread_id?: number;
+}
+
+/** Go: odea/server/internal/domain.ClosedEvent */
+export interface DomainClosedEvent {
+  actor: DomainEventActor;
+  by_creator?: boolean;
+  conclusion?: string;
+  creator?: string;
+  unanswered?: DomainUnansweredRequest[];
+}
+
+/** Go: odea/server/internal/domain.ClosedNoAgentEvent */
+export interface DomainClosedNoAgentEvent {
+  reason?: string;
+  wakeups: DomainCancelledWakeupItem[] | null;
+}
 
 /** Go: odea/server/internal/domain.CommandAgentStats */
 export interface DomainCommandAgentStats {
@@ -2034,6 +2093,33 @@ export interface DomainConnectorIncident {
   created_at: string;
 }
 
+/** Go: odea/server/internal/domain.CreditExhaustedDetail */
+export interface DomainCreditExhaustedDetail {
+  client_zdr?: boolean;
+  machine?: string;
+  paused?: boolean;
+  provider?: string;
+  provider_label?: string;
+  reason?: string;
+  reset_cycle?: string;
+  reset_paris?: string;
+  resets_at?: string;
+  session: string;
+  suspended?: boolean;
+  target_tool?: string;
+  utilization?: number;
+  window?: string;
+}
+
+/** Go: odea/server/internal/domain.CreditMovedDetail */
+export interface DomainCreditMovedDetail {
+  credit_reason?: string;
+  model?: string;
+  provider?: string;
+  session?: string;
+  tool?: string;
+}
+
 /** Go: odea/server/internal/domain.DecisionKind */
 export type DomainDecisionKind = 'close' | 'decision' | 'mandate' | 'rename' | 'reopen';
 
@@ -2055,14 +2141,98 @@ export type DomainDeckState = 'draft' | 'ready';
 /** Go: odea/server/internal/domain.Deliverer */
 export type DomainDeliverer = 'connector';
 
+/** Go: odea/server/internal/domain.DocumentAction */
+export type DomainDocumentAction = 'attach' | 'detach' | 'ready';
+
+/** Go: odea/server/internal/domain.DocumentArchiveAction */
+export type DomainDocumentArchiveAction = 'archive' | 'restore';
+
 /** Go: odea/server/internal/domain.DocumentAudience */
 export type DomainDocumentAudience = 'agents' | 'human';
+
+/** Go: odea/server/internal/domain.DocumentEvent */
+export interface DomainDocumentEvent {
+  access_mode?: string;
+  action?: DomainDocumentAction;
+  actor: DomainEventActor;
+  archive_action?: DomainDocumentArchiveAction;
+  audience?: string;
+  block_count?: number;
+  blocks?: number[];
+  deck?: boolean;
+  deck_id?: number;
+  deleted?: boolean;
+  detail?: string;
+  document_id?: number;
+  done?: boolean;
+  effective_access_mode?: string;
+  feedback?: boolean;
+  filed?: boolean;
+  files?: number;
+  last_at?: string;
+  nature?: string;
+  origin_thread_id?: number;
+  pin_action?: DomainDocumentPinAction;
+  round?: number;
+  summary?: string;
+  thread_id?: number;
+  title: string;
+  updates?: number;
+  version?: number;
+}
+
+/** Go: odea/server/internal/domain.DocumentPinAction */
+export type DomainDocumentPinAction = 'pin' | 'unpin';
+
+/** Go: odea/server/internal/domain.DocumentRemarkEvent */
+export interface DomainDocumentRemarkEvent {
+  actor: DomainEventActor;
+  document_id?: number;
+  title: string;
+}
 
 /** Go: odea/server/internal/domain.DriftKind */
 export type DomainDriftKind = 'domain' | 'k3s_namespace' | 'other' | 'port' | 'systemd_unit' | 'timer';
 
+/** Go: odea/server/internal/domain.EndDoneEvent */
+export interface DomainEndDoneEvent {
+  action?: number;
+  session: string;
+}
+
+/** Go: odea/server/internal/domain.EndFailedEvent */
+export interface DomainEndFailedEvent {
+  action?: number;
+  reason: string;
+  session?: string;
+}
+
+/** Go: odea/server/internal/domain.EndRequestedEvent */
+export interface DomainEndRequestedEvent {
+  action?: number;
+  actor: DomainEventActor;
+  comment?: string;
+  reason?: string;
+  session: string;
+}
+
+/** Go: odea/server/internal/domain.EndWarnedEvent */
+export interface DomainEndWarnedEvent {
+  minutes: number;
+  session: string;
+}
+
 /** Go: odea/server/internal/domain.EnrollmentState */
 export type DomainEnrollmentState = 'approved' | 'delivered' | 'expired' | 'pending' | 'rejected';
+
+/** Go: odea/server/internal/domain.EventActor */
+export interface DomainEventActor {
+  kind?: DomainEventActorKind;
+  name?: string;
+}
+
+/** Go: odea/server/internal/domain.EventActorKind */
+export type DomainEventActorKind = 'agent' | 'gateway' | 'human' | 'system';
 
 /** Go: odea/server/internal/domain.ForYouItemState */
 export type DomainForYouItemState = 'filed' | 'modified' | 'new' | 'open';
@@ -2070,11 +2240,58 @@ export type DomainForYouItemState = 'filed' | 'modified' | 'new' | 'open';
 /** Go: odea/server/internal/domain.GatewayAllowedAction */
 export type DomainGatewayAllowedAction = 'ask' | 'deposit a document' | 'read' | 'wait' | 'write';
 
+/** Go: odea/server/internal/domain.GatewayEventDetail */
+export interface DomainGatewayEventDetail {
+  deadline?: string;
+  gateway_id?: number;
+  history?: string;
+  in?: string;
+  never_joined?: boolean;
+  step: DomainGatewayStep;
+}
+
 /** Go: odea/server/internal/domain.GatewayPresenceState */
 export type DomainGatewayPresenceState = 'active' | 'never' | 'seen' | 'silent';
 
+/** Go: odea/server/internal/domain.GatewayProposalDecidedEvent */
+export interface DomainGatewayProposalDecidedEvent {
+  action?: string;
+  decided_by?: string;
+  gateway_id?: number;
+  name?: string;
+  proposal_id?: number;
+  reason?: string;
+  requester?: string;
+  state: DomainGatewayProposalState;
+}
+
+/** Go: odea/server/internal/domain.GatewayProposalEvent */
+export interface DomainGatewayProposalEvent {
+  action?: string;
+  duration_h?: number;
+  name?: string;
+  permissions?: string;
+  proposal_id?: number;
+  requester?: string;
+  target_gateway_id?: number;
+}
+
+/** Go: odea/server/internal/domain.GatewayProposalState */
+export type DomainGatewayProposalState = 'approved' | 'rejected';
+
 /** Go: odea/server/internal/domain.GatewayState */
 export type DomainGatewayState = 'active' | 'expired' | 'revoked' | 'to_activate';
+
+/** Go: odea/server/internal/domain.GatewayStep */
+export type DomainGatewayStep = 'code' | 'entry' | 'expired' | 'extended' | 'revoked' | 'soon';
+
+/** Go: odea/server/internal/domain.GoalEvent */
+export interface DomainGoalEvent {
+  actor: DomainEventActor;
+  confirmed?: boolean;
+  goal: string;
+  previous?: string;
+}
 
 /** Go: odea/server/internal/domain.GuestMessageAuthorKind */
 export type DomainGuestMessageAuthorKind = 'agent' | 'guest' | 'human' | 'system';
@@ -2110,23 +2327,217 @@ export interface DomainGuideTool {
   doc_url: string;
 }
 
+/** Go: odea/server/internal/domain.HandoffDetail */
+export interface DomainHandoffDetail {
+  account_switch?: boolean;
+  action_id?: number;
+  arbitration?: string;
+  auto?: boolean;
+  changes?: Record<string, [string, string]>;
+  context?: number;
+  handoff_id?: number;
+  hibernated?: boolean;
+  model?: string;
+  model_set?: boolean;
+  predecessor: string;
+  predecessor_session_id?: number;
+  reason?: string;
+  reasoning?: string;
+  reasoning_set?: boolean;
+  requested_by?: string;
+  requester?: string;
+  stage?: string;
+  successor?: string;
+  successor_session_id?: number;
+  threshold?: number;
+  tool?: string;
+  trigger?: string;
+}
+
 /** Go: odea/server/internal/domain.HealthStatus */
 export type DomainHealthStatus = 'degraded' | 'ok';
 
 /** Go: odea/server/internal/domain.HumanReadState */
 export type DomainHumanReadState = 'filed' | 'new' | 'open';
 
+/** Go: odea/server/internal/domain.InviteApprovalAction */
+export type DomainInviteApprovalAction = 'lend_team' | 'thread_only';
+
+/** Go: odea/server/internal/domain.InviteApprovedEvent */
+export interface DomainInviteApprovedEvent {
+  action?: DomainInviteApprovalAction;
+  agent_id?: number;
+  agent_name: string;
+  direction?: string;
+  invite_id?: number;
+  owner_name: string;
+  owner_user_id?: number;
+  reason?: string;
+  team_name?: string;
+}
+
+/** Go: odea/server/internal/domain.InviteCause */
+export type DomainInviteCause = 'credit_exhausted' | 'credit_moved' | 'gateway' | 'handoff' | 'launch' | 'requested' | 'turn_cut_wait' | 'wake_failed' | 'zdr';
+
+/** Go: odea/server/internal/domain.InvitePendingEvent */
+export interface DomainInvitePendingEvent {
+  agent_id?: number;
+  agent_name: string;
+  invite_id?: number;
+  owner_name: string;
+  owner_user_id?: number;
+  requester_handle: string;
+  team_name?: string;
+}
+
+/** Go: odea/server/internal/domain.InvitePendingState */
+export type DomainInvitePendingState = 'accepted' | 'expired' | 'pending';
+
+/** Go: odea/server/internal/domain.InviteRefusedEvent */
+export interface DomainInviteRefusedEvent {
+  action?: string;
+  agent_id?: number;
+  agent_name: string;
+  invite_id?: number;
+  owner_name: string;
+  owner_user_id?: number;
+  requester_handle?: string;
+}
+
 /** Go: odea/server/internal/domain.InviteStatus */
 export type DomainInviteStatus = 'pending_owner_approval' | 'waiting_for_session';
 
+/** Go: odea/server/internal/domain.InvitedEvent */
+export interface DomainInvitedEvent {
+  actor: DomainEventActor;
+  agent_id?: number;
+  auto?: boolean;
+  because?: string;
+  by_agent_id?: number;
+  by_session_id?: number;
+  cause: DomainInviteCause;
+  credit?: DomainCreditExhaustedDetail;
+  credit_moved?: DomainCreditMovedDetail;
+  gateway?: DomainGatewayEventDetail;
+  handoff?: DomainHandoffDetail;
+  history?: string;
+  invitee?: string;
+  pending?: DomainInvitePendingState;
+  provider?: string;
+  reason?: string;
+  refusals?: DomainChainRefusal[];
+  session_id?: number;
+  wake_fail?: DomainWakeFailDetail;
+  zdr?: DomainZDRDetail;
+}
+
+/** Go: odea/server/internal/domain.JoinCause */
+export type DomainJoinCause = 'gateway' | 'launch' | 'requested';
+
+/** Go: odea/server/internal/domain.JoinedEvent */
+export interface DomainJoinedEvent {
+  action?: number;
+  actor: DomainEventActor;
+  agent_id?: number;
+  approved_by?: number;
+  because?: string;
+  by_agent_id?: number;
+  by_session_id?: number;
+  cause: DomainJoinCause;
+  gateway?: DomainGatewayEventDetail;
+  history?: string;
+  participant: string;
+  provider?: string;
+  reason?: string;
+  refusals?: DomainChainRefusal[];
+  session_id?: number;
+}
+
 /** Go: odea/server/internal/domain.LaunchBlockerReason */
 export type DomainLaunchBlockerReason = 'connected_no_accepted_tool' | 'connected_no_agent';
+
+/** Go: odea/server/internal/domain.LaunchDoneEvent */
+export interface DomainLaunchDoneEvent {
+  action?: number;
+  machine?: string;
+  silent_seconds?: number;
+  tool?: string;
+  where?: string;
+}
+
+/** Go: odea/server/internal/domain.LaunchEvent */
+export interface DomainLaunchEvent {
+  action?: number;
+  actor: DomainEventActor;
+  isolation?: string;
+  machine?: string;
+  mode?: string;
+  model?: string;
+  model_source?: string;
+  reasoning?: string;
+  role?: string;
+  tool?: string;
+  where?: string;
+}
+
+/** Go: odea/server/internal/domain.LaunchFailedEvent */
+export interface DomainLaunchFailedEvent {
+  abandoned_auto?: number;
+  action?: number;
+  label?: string;
+  machine?: string;
+  model?: string;
+  origin_thread_id?: number;
+  path?: string;
+  provider?: string;
+  reason: string;
+  reason_code?: string;
+  kind?: string;
+  refusals?: DomainChainRefusal[];
+  repository?: string;
+  resets_at?: string;
+  role?: string;
+  session_id?: number;
+  sign_in?: boolean;
+  state?: DomainLaunchFailureState;
+  target_thread_id?: number;
+  tool?: string;
+}
+
+/** Go: odea/server/internal/domain.LaunchFailureState */
+export type DomainLaunchFailureState = 'failed' | 'rejected';
 
 /** Go: odea/server/internal/domain.LaunchModelSource */
 export type DomainLaunchModelSource = 'agora' | 'arbitration' | 'requested' | 'tool';
 
 /** Go: odea/server/internal/domain.LaunchWeight */
 export type DomainLaunchWeight = 'less' | 'more' | 'normal';
+
+/** Go: odea/server/internal/domain.LeftEvent */
+export interface DomainLeftEvent {
+  actor: DomainEventActor;
+  agent_id?: number;
+  auto?: boolean;
+  creator_agent_id?: number;
+  creator_session_id?: number;
+  session_id?: number;
+  creator?: string;
+  mandate_lifted?: boolean;
+  reason?: string;
+  who?: string;
+  who_detail?: DomainLeftWhoDetail;
+}
+
+/** Go: odea/server/internal/domain.LeftWhoDetail */
+export interface DomainLeftWhoDetail {
+  code?: string;
+  color_hex?: string;
+  color_slot?: number;
+  handle?: string;
+  name?: string;
+  repo?: string;
+  role?: string;
+}
 
 /** Go: odea/server/internal/domain.LevelFallback */
 export interface DomainLevelFallback {
@@ -2137,6 +2548,13 @@ export interface DomainLevelFallback {
 
 /** Go: odea/server/internal/domain.MachineKind */
 export type DomainMachineKind = 'application' | 'machine';
+
+/** Go: odea/server/internal/domain.MandateEvent */
+export interface DomainMandateEvent {
+  actor: DomainEventActor;
+  human_spoke_at?: string;
+  line?: string;
+}
 
 /** Go: odea/server/internal/domain.MeasuredPresence */
 export interface DomainMeasuredPresence {
@@ -2164,6 +2582,15 @@ export interface DomainNewcomerGuide {
   recommended: DomainGuideTool | null;
   others: DomainGuideTool[] | null;
   ask: DomainGuideTarget | null;
+}
+
+/** Go: odea/server/internal/domain.OpenedEvent */
+export interface DomainOpenedEvent {
+  actor: DomainEventActor;
+  launch?: boolean;
+  outside?: boolean;
+  thread_type?: string;
+  with?: string[];
 }
 
 /** Go: odea/server/internal/domain.OrgAccountState */
@@ -2223,6 +2650,18 @@ export type DomainProjectStatus = 'active' | 'archived';
 /** Go: odea/server/internal/domain.PulseState */
 export type DomainPulseState = 'alive_busy' | 'alive_idle';
 
+/** Go: odea/server/internal/domain.QuestionClosedEvent */
+export interface DomainQuestionClosedEvent {
+  actor: DomainEventActor;
+  request_id?: number;
+}
+
+/** Go: odea/server/internal/domain.QuestionReminderEvent */
+export interface DomainQuestionReminderEvent {
+  remind_at?: string;
+  request_id?: number;
+}
+
 /** Go: odea/server/internal/domain.QuotaForecastVerdict */
 export type DomainQuotaForecastVerdict = 'full' | 'holds' | 'likely_holds' | 'likely_runs_out' | 'runs_out' | 'unknown';
 
@@ -2240,6 +2679,48 @@ export interface DomainReferenceEntry {
 /** Go: odea/server/internal/domain.RelaunchState */
 export type DomainRelaunchState = 'none' | 'parallel' | 'question' | 'restarted';
 
+/** Go: odea/server/internal/domain.RemoveCause */
+export type DomainRemoveCause = 'availability' | 'departure' | 'gateway' | 'left_self' | 'muted' | 'requested' | 'session_ended' | 'system' | 'team';
+
+/** Go: odea/server/internal/domain.RemovedEvent */
+export interface DomainRemovedEvent {
+  actor: DomainEventActor;
+  agent_id?: number;
+  auto?: boolean;
+  by_agent_id?: number;
+  by_session_id?: number;
+  cause: DomainRemoveCause;
+  creator_agent_id?: number;
+  creator_session_id?: number;
+  session_id?: number;
+  creator?: string;
+  end_reason?: Apiv3SessionEndReason;
+  exited?: boolean;
+  gateway?: DomainGatewayEventDetail;
+  left_self?: boolean;
+  mandate_lifted?: boolean;
+  owner?: string;
+  reason?: string;
+  removed: string;
+  team?: string;
+  third_party?: boolean;
+}
+
+/** Go: odea/server/internal/domain.RenamedEvent */
+export interface DomainRenamedEvent {
+  actor: DomainEventActor;
+  new?: string;
+  old?: string;
+  role?: string;
+  session?: string;
+}
+
+/** Go: odea/server/internal/domain.ReopenedEvent */
+export interface DomainReopenedEvent {
+  actor: DomainEventActor;
+  reason?: string;
+}
+
 /** Go: odea/server/internal/domain.RepoMachineSummary */
 export interface DomainRepoMachineSummary {
   machine: string;
@@ -2248,6 +2729,13 @@ export interface DomainRepoMachineSummary {
 
 /** Go: odea/server/internal/domain.RepositoryAlertKind */
 export type DomainRepositoryAlertKind = 'conflicting_edits' | 'dispute_unanswered' | 'human_version_modified';
+
+/** Go: odea/server/internal/domain.RequestWithdrawnEvent */
+export interface DomainRequestWithdrawnEvent {
+  actor: DomainEventActor;
+  reason?: string;
+  request_id?: number;
+}
 
 /** Go: odea/server/internal/domain.RequesterKind */
 export type DomainRequesterKind = 'agent' | 'human' | 'operator';
@@ -2260,6 +2748,15 @@ export interface DomainRoleHolderSummary {
   code: string;
   role: string;
   session_id: number;
+}
+
+/** Go: odea/server/internal/domain.SecretForHumanEvent */
+export interface DomainSecretForHumanEvent {
+  actor: DomainEventActor;
+  expires_at?: string;
+  label: string;
+  secret_id: number;
+  ttl_minutes?: number;
 }
 
 /** Go: odea/server/internal/domain.ServiceExposure */
@@ -2342,6 +2839,9 @@ export type DomainThreadClosedReason = 'operator' | 'voluntary';
 /** Go: odea/server/internal/domain.ThreadEntry */
 export type DomainThreadEntry = 'availability' | 'free' | 'participant' | 'request';
 
+/** Go: odea/server/internal/domain.ThreadEvent */
+export type DomainThreadEvent = DomainBlockRemarkEvent | DomainBlockStatusEvent | DomainClosedColdEvent | DomainClosedEvent | DomainClosedNoAgentEvent | DomainDocumentEvent | DomainDocumentRemarkEvent | DomainEndDoneEvent | DomainEndFailedEvent | DomainEndRequestedEvent | DomainEndWarnedEvent | DomainGatewayProposalDecidedEvent | DomainGatewayProposalEvent | DomainGoalEvent | DomainInviteApprovedEvent | DomainInvitePendingEvent | DomainInviteRefusedEvent | DomainInvitedEvent | DomainJoinedEvent | DomainLaunchDoneEvent | DomainLaunchEvent | DomainLaunchFailedEvent | DomainLeftEvent | DomainMandateEvent | DomainOpenedEvent | DomainQuestionClosedEvent | DomainQuestionReminderEvent | DomainRemovedEvent | DomainRenamedEvent | DomainReopenedEvent | DomainRequestWithdrawnEvent | DomainSecretForHumanEvent | DomainWaitingTurnEvent | DomainWakeEvent;
+
 /** Go: odea/server/internal/domain.ThreadMandateMode */
 export type DomainThreadMandateMode = 'fixed' | 'floating';
 
@@ -2387,6 +2887,12 @@ export interface DomainToolCacheEfficiency {
   gap_over_60m: DomainCacheGapBucket;
 }
 
+/** Go: odea/server/internal/domain.UnansweredRequest */
+export interface DomainUnansweredRequest {
+  recipients?: string[];
+  request_id: number;
+}
+
 /** Go: odea/server/internal/domain.UsageReasoningSlice */
 export interface DomainUsageReasoningSlice {
   reasoning: string;
@@ -2405,8 +2911,43 @@ export type DomainUsageWindowName = '15m' | '1h' | '24h' | '6h' | '7d';
 /** Go: odea/server/internal/domain.WaitRejectedCode */
 export type DomainWaitRejectedCode = 'ended' | 'future_cursor' | 'invalid_cursor' | 'unclaimed' | 'unknown';
 
+/** Go: odea/server/internal/domain.WaitingTurnEvent */
+export interface DomainWaitingTurnEvent {
+  message_ids?: number[];
+  session?: string;
+  session_id?: number;
+  since?: string;
+}
+
+/** Go: odea/server/internal/domain.WakeEvent */
+export interface DomainWakeEvent {
+  actor: DomainEventActor;
+  cadence?: string;
+  cause?: string;
+  delivered_to?: number;
+  next_fire_at?: string;
+  number?: number;
+  reason?: string;
+  text?: string;
+  what?: DomainWakeWhat;
+}
+
+/** Go: odea/server/internal/domain.WakeFailDetail */
+export interface DomainWakeFailDetail {
+  machine?: string;
+  reason: string;
+  reason_code?: string;
+  session: string;
+  session_id?: number;
+  sign_in?: boolean;
+  tool?: string;
+}
+
 /** Go: odea/server/internal/domain.WakeMode */
 export type DomainWakeMode = 'poll' | 'push';
+
+/** Go: odea/server/internal/domain.WakeWhat */
+export type DomainWakeWhat = 'occurrence' | 'set' | 'stop';
 
 /** Go: odea/server/internal/domain.WakeupSource */
 export type DomainWakeupSource = 'connector' | 'declaration' | 'ended';
@@ -2653,6 +3194,14 @@ export interface DomainWhoHandlesResult {
   referred_by: string[] | null;
 }
 
+/** Go: odea/server/internal/domain.ZDRDetail */
+export interface DomainZDRDetail {
+  client?: boolean;
+  label: string;
+  sessions?: string[];
+  subscription?: string;
+}
+
 /** Go: odea/server/internal/domain.ZDRMark */
 export type DomainZDRMark = 'no' | 'yes';
 
@@ -2796,6 +3345,50 @@ export interface EraseMessageJSON {
   already_deleted: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi.eventDataByName */
+export interface EventDataByName {
+  block_remark: DomainBlockRemarkEvent;
+  block_status: DomainBlockStatusEvent;
+  closed: DomainClosedEvent;
+  closed_cold: DomainClosedColdEvent;
+  closed_no_agent: DomainClosedNoAgentEvent;
+  document: DomainDocumentEvent;
+  document_remark: DomainDocumentRemarkEvent;
+  end_done: DomainEndDoneEvent;
+  end_failed: DomainEndFailedEvent;
+  end_requested: DomainEndRequestedEvent;
+  end_warned: DomainEndWarnedEvent;
+  gateway_proposal: DomainGatewayProposalEvent;
+  gateway_proposal_decided: DomainGatewayProposalDecidedEvent;
+  goal: DomainGoalEvent;
+  invite_approved: DomainInviteApprovedEvent;
+  invite_pending: DomainInvitePendingEvent;
+  invite_refused: DomainInviteRefusedEvent;
+  invited: DomainInvitedEvent;
+  joined: DomainJoinedEvent;
+  launch: DomainLaunchEvent;
+  launch_done: DomainLaunchDoneEvent;
+  launch_failed: DomainLaunchFailedEvent;
+  left: DomainLeftEvent;
+  mandate: DomainMandateEvent;
+  opened: DomainOpenedEvent;
+  question_closed: DomainQuestionClosedEvent;
+  question_reminder: DomainQuestionReminderEvent;
+  removed: DomainRemovedEvent;
+  renamed: DomainRenamedEvent;
+  reopened: DomainReopenedEvent;
+  request_withdrawn: DomainRequestWithdrawnEvent;
+  secret_for_human: DomainSecretForHumanEvent;
+  waiting_turn: DomainWaitingTurnEvent;
+  wake: DomainWakeEvent;
+}
+
+/** Go: odea/server/internal/adapters/httpapi.eventDataContract */
+export interface EventDataContract {
+  by_name: EventDataByName;
+  unknown: Record<string, Untyped>;
+}
+
 /** Go: odea/server/internal/adapters/httpapi.externalMarkJSON */
 export interface ExternalMarkJSON {
   name: string;
@@ -2901,8 +3494,6 @@ export interface ForYouExcerpt {
   auteur_session_code: string | null;
   auteur_session_role: string | null;
   created_at: string;
-  event: string | null;
-  event_data: Untyped;
   excerpt: string;
   external?: boolean;
   public_name_source?: string;
@@ -4298,7 +4889,7 @@ export interface MessageItemResponse {
   delivery?: MessageDeliveryResponse;
   display?: DomainMessageDisplay;
   event?: DomainMessageEvent;
-  event_data?: Untyped;
+  event_data?: DomainThreadEvent;
   evidence: MessageEvidenceJSON[] | null;
   external?: MessageExternalResponse;
   files: MessageFileResponse[] | null;
@@ -4336,7 +4927,6 @@ export interface MessageJSON {
   reply_to_defaulted: boolean;
   options: Untyped;
   recommended: number | null;
-  event: DomainMessageEvent | null;
   carrier: boolean;
   files: MessageFileJSON[] | null;
   created_at: string;
@@ -4349,7 +4939,6 @@ export interface MessageJSON {
   hidden_by: string | null;
   reactions: ReactionGroupJSON[] | null;
   external?: ExternalMarkJSON;
-  event_data?: Untyped;
   request?: MessageRequestJSON;
 }
 
@@ -4488,7 +5077,6 @@ export interface MyRequestItemJSON {
   reply_to_defaulted: boolean;
   options: Untyped;
   recommended: number | null;
-  event: DomainMessageEvent | null;
   carrier: boolean;
   files: MessageFileJSON[] | null;
   created_at: string;
@@ -4501,7 +5089,6 @@ export interface MyRequestItemJSON {
   hidden_by: string | null;
   reactions: ReactionGroupJSON[] | null;
   external?: ExternalMarkJSON;
-  event_data?: Untyped;
   thread: MyRequestThreadJSON;
   request: MyRequestSummaryJSON;
   mine: RequestStatusJSON | null;
