@@ -2783,7 +2783,7 @@ export type DomainQuotaReliability = 'assumed' | 'observed' | 'official';
 export type DomainQuotaUnit = 'amount' | 'percent';
 
 /** Go: odea/server/internal/domain.ReconnectStep */
-export type DomainReconnectStep = 'cancelled' | 'code' | 'done' | 'expired' | 'failed' | 'link';
+export type DomainReconnectStep = 'cancelled' | 'code' | 'done' | 'expired' | 'failed' | 'link' | 'request' | 'verification';
 
 /** Go: odea/server/internal/domain.ReferenceEntry */
 export interface DomainReferenceEntry {
