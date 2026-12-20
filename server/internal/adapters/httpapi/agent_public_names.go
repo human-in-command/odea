@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"fmt"
 
 	"odea/server/internal/domain"
 )
@@ -78,32 +77,10 @@ func (rt *Router) maskAgentHandleForViewer(ctx context.Context, viewerUserID, ag
 // given agent IDs in teamID (empty map when teamID <= 0).
 func (rt *Router) lookupAgentAvailabilityRefs(ctx context.Context, teamID int64, agentIDs []int64) map[int64]string {
 	out := make(map[int64]string)
-	if rt.deps.DB == nil || teamID <= 0 || len(agentIDs) == 0 {
+	if rt.deps.UI == nil || teamID <= 0 || len(agentIDs) == 0 {
 		return out
 	}
-	now := rt.deps.Clock.Now().UTC()
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT agent_id, id
-		FROM availabilities
-		WHERE team_id = $1
-		  AND agent_id = ANY($2::bigint[])
-		  AND revoked_at IS NULL
-		  AND (expires_at IS NULL OR expires_at > $3)
-		ORDER BY id ASC
-	`, teamID, dedupePositiveIDsHTTP(agentIDs), now)
-	if err != nil {
-		return out
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var aid, avID int64
-		if rows.Scan(&aid, &avID) == nil {
-			if _, ok := out[aid]; !ok {
-				out[aid] = fmt.Sprintf("dispo:%d", avID)
-			}
-		}
-	}
-	return out
+	return rt.deps.UI.ListAgentAvailabilityRefs(ctx, teamID, agentIDs, rt.deps.Clock.Now().UTC())
 }
 
 // publicAgentRef returns "dispo:<n>" when the agent has an active team

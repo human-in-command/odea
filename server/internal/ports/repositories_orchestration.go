@@ -21,6 +21,7 @@ type OrchestrationRepository interface {
 	OrchestrationAuthzRepository
 	OrchestrationLevelRepository
 	PermissionWaitRepository
+	OrchestrationRoutingRepository
 	PermissionRequestLifecycleRepository
 	ProjectMarksRepository
 	SecretReceiptRepository

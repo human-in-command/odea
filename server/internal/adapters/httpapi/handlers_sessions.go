@@ -464,19 +464,3 @@ func assembleAdminMachines(list []domain.Machine, activeTokens map[int64]*adminM
 	}
 	return items
 }
-
-func buildAdminWriteRefusalQuery(codeFilter string, sinceTime *time.Time, limit, offset int) (string, []any, []any) {
-	where := []string{"1=1"}
-	args := make([]any, 0, 4)
-	if codeFilter != "" {
-		args = append(args, codeFilter)
-		where = append(where, fmt.Sprintf("code = $%d", len(args)))
-	}
-	if sinceTime != nil {
-		args = append(args, *sinceTime)
-		where = append(where, fmt.Sprintf("at >= $%d", len(args)))
-	}
-	whereClause := strings.Join(where, " AND ")
-	queryArgs := append(append([]any{}, args...), limit, offset)
-	return whereClause, args, queryArgs
-}
