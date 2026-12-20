@@ -248,8 +248,16 @@ func TestFirstTurnSuccessAdoptsIdAndReadsProjection(t *testing.T) {
 	if c.TurnModel != "deepseek-official/qwen4-35b-a3b" {
 		t.Fatalf("model from the projection: %q", c.TurnModel)
 	}
-	if c.Tokens == nil || c.Tokens.Input != 2031 || c.Tokens.CacheRead != 3840 || c.Tokens.Context != 6157 || c.Tokens.Window != 1000000 {
+	if c.Tokens == nil || c.Tokens.Input != 2031 || c.Tokens.CacheRead != 3840 || c.Tokens.Context != 6157 || c.Tokens.Window != 1000000 || c.Tokens.Requests != 1 {
 		t.Fatalf("tokens/context from the projection: %+v", c.Tokens)
+	}
+	loc, no := a.LocalSession(contract.SessionRef{SessionKey: c.Key})
+	if no != nil {
+		t.Fatal(no)
+	}
+	tok, err := a.ReadTokens(loc)
+	if err != nil || tok == nil || !tok.WithRequests || tok.Requests != 1 || tok.Input != 2031 || tok.Output != 303 {
+		t.Fatalf("ReadTokens: %+v err=%v", tok, err)
 	}
 }
 
