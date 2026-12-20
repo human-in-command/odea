@@ -154,8 +154,8 @@ type stepTokens struct {
 	Output    int64 `json:"output"`
 	Reasoning int64 `json:"reasoning"`
 	Cache     struct {
-		Read  int64 `json:"read"`
-		Write int64 `json:"write"`
+		Read  int64  `json:"read"`
+		Write *int64 `json:"write"`
 	} `json:"cache"`
 }
 
@@ -197,6 +197,7 @@ type Result struct {
 // turnUsage: tokens summed over the steps of a turn.
 type turnUsage struct {
 	Input, Output, CacheRead, CacheWrite, Requests int64
+	WithCacheWrite                                 bool
 }
 
 // ParseOutput (pure): the events of a turn's output, read line by line; lines
@@ -233,11 +234,16 @@ func ParseOutput(output string) Result {
 				r.Usage.Input += t.Input
 				r.Usage.Output += t.Output + t.Reasoning
 				r.Usage.CacheRead += t.Cache.Read
-				r.Usage.CacheWrite += t.Cache.Write
+				var cw int64
+				if t.Cache.Write != nil {
+					cw = *t.Cache.Write
+					r.Usage.CacheWrite += cw
+					r.Usage.WithCacheWrite = true
+				}
 				r.Usage.Requests++
 				total := t.Total
 				if total <= 0 {
-					total = t.Input + t.Output + t.Reasoning + t.Cache.Read + t.Cache.Write
+					total = t.Input + t.Output + t.Reasoning + t.Cache.Read + cw
 				}
 				if total > 0 {
 					r.Context = total

@@ -112,6 +112,7 @@
     "../../web/js/network-g5-measures-pure.js",
     "../../web/js/network-g5-perimeter-pure.js",
     "../../web/js/network-g5-pure.js",
+    "../../web/js/network-g5-sharing-pure.js",
     "../../web/js/network-g5-vault-pure.js",
     "../../web/js/network-g5-window-pure.js",
     "../../web/js/network-heat-pure.js",

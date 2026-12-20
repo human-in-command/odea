@@ -64,9 +64,9 @@ func TestActivityView(t *testing.T) {
 	if got := pyjson.Dumps(zeroMeasured.View(), -1); got != `{"session_id": 7, "tokens": {"input": 1, "output": 0, "cache_read": 0, "cache_write": 0, "requests": 0}}` {
 		t.Fatalf("zero measured: %s", got)
 	}
-	nonZeroImplicitCW := &SessionActivity{SessionID: int64(7), Tokens: &contract.Tokens{Input: 1, CacheWrite: 7}}
-	if got := pyjson.Dumps(nonZeroImplicitCW.View(), -1); got != `{"session_id": 7, "tokens": {"input": 1, "output": 0, "cache_read": 0, "cache_write": 7}}` {
-		t.Fatalf("non-zero cache_write without WithCacheWrite: %s", got)
+	nonZeroWithoutFlag := &SessionActivity{SessionID: int64(7), Tokens: &contract.Tokens{Input: 1, CacheWrite: 7}}
+	if got := pyjson.Dumps(nonZeroWithoutFlag.View(), -1); got != `{"session_id": 7, "tokens": {"input": 1, "output": 0, "cache_read": 0}}` {
+		t.Fatalf("non-zero cache_write without WithCacheWrite must be omitted: %s", got)
 	}
 }
 
