@@ -15,13 +15,13 @@ func TestComputeTokenDelta(t *testing.T) {
 		Input:      1000,
 		Output:     200,
 		CacheRead:  5000,
-		CacheWrite: 300,
+		CacheWrite: int64Ptr(300),
 		Requests:   intPtr(4),
 	})
 	if first == nil {
 		t.Fatal("expected non-nil delta on first send")
 	}
-	if first.Input != 1000 || first.Output != 200 || first.CacheRead != 5000 || first.CacheWrite != 300 {
+	if first.Input != 1000 || first.Output != 200 || first.CacheRead != 5000 || first.CacheWrite == nil || *first.CacheWrite != 300 {
 		t.Fatalf("unexpected first delta: %+v", first)
 	}
 	if first.Requests == nil || *first.Requests != 4 {
@@ -33,24 +33,34 @@ func TestComputeTokenDelta(t *testing.T) {
 		Input:      1000,
 		Output:     200,
 		CacheRead:  5000,
-		CacheWrite: 300,
+		CacheWrite: int64Ptr(300),
 		Requests:   intPtr(4),
 	}
 	inc := computeTokenDelta(prev, domain.SessionTokenBaseline{
 		Input:      1250,
 		Output:     260,
 		CacheRead:  5400,
-		CacheWrite: 300,
+		CacheWrite: int64Ptr(300),
 		Requests:   intPtr(6),
 	})
 	if inc == nil {
 		t.Fatal("expected non-nil delta on incremental send")
 	}
-	if inc.Input != 250 || inc.Output != 60 || inc.CacheRead != 400 || inc.CacheWrite != 0 {
+	if inc.Input != 250 || inc.Output != 60 || inc.CacheRead != 400 || inc.CacheWrite == nil || *inc.CacheWrite != 0 {
 		t.Fatalf("unexpected incremental delta: %+v", inc)
 	}
 	if inc.Requests == nil || *inc.Requests != 2 {
 		t.Fatalf("expected requests delta 2, got %+v", inc.Requests)
+	}
+
+	// Unreported counters stay nil rather than turning into zero.
+	unrep := computeTokenDelta(nil, domain.SessionTokenBaseline{
+		Input:     500,
+		Output:    100,
+		CacheRead: 2000,
+	})
+	if unrep == nil || unrep.CacheWrite != nil || unrep.Requests != nil {
+		t.Fatalf("expected nil CacheWrite and Requests for unreported send, got %+v", unrep)
 	}
 
 	// Counter going backwards resets baseline without crediting anything.
@@ -58,11 +68,23 @@ func TestComputeTokenDelta(t *testing.T) {
 		Input:      900,
 		Output:     200,
 		CacheRead:  5000,
-		CacheWrite: 300,
+		CacheWrite: int64Ptr(300),
 		Requests:   intPtr(4),
 	})
 	if reset != nil {
 		t.Fatalf("expected nil delta on counter decrease, got %+v", reset)
+	}
+
+	// CacheWrite going backwards resets baseline without crediting anything.
+	cwReset := computeTokenDelta(prev, domain.SessionTokenBaseline{
+		Input:      1000,
+		Output:     200,
+		CacheRead:  5000,
+		CacheWrite: int64Ptr(100),
+		Requests:   intPtr(4),
+	})
+	if cwReset != nil {
+		t.Fatalf("expected nil delta on cache_write decrease, got %+v", cwReset)
 	}
 
 	// Requests going backwards also resets baseline.
@@ -70,7 +92,7 @@ func TestComputeTokenDelta(t *testing.T) {
 		Input:      1000,
 		Output:     200,
 		CacheRead:  5000,
-		CacheWrite: 300,
+		CacheWrite: int64Ptr(300),
 		Requests:   intPtr(2),
 	})
 	if reqReset != nil {
@@ -125,10 +147,26 @@ func TestBuildActivityMinuteRecords(t *testing.T) {
 	if len(recs) != 2 {
 		t.Fatalf("expected 2 records, got %d", len(recs))
 	}
-	if !recs[0].Minute.Equal(m0) || recs[0].WorkingSeconds != 20 || recs[0].InputTokens != 0 || recs[0].Reasoning != "high" {
+	if !recs[0].Minute.Equal(m0) || recs[0].WorkingSeconds != 20 || recs[0].InputTokens != 0 || recs[0].CacheWriteTokens != nil || recs[0].Requests != nil || recs[0].Reasoning != "high" {
 		t.Fatalf("unexpected first record: %+v", recs[0])
 	}
-	if !recs[1].Minute.Equal(m1) || recs[1].WorkingSeconds != 30 || recs[1].InputTokens != 100 || recs[1].OutputTokens != 25 || recs[1].Requests != 1 || recs[1].Reasoning != "high" {
+	if !recs[1].Minute.Equal(m1) || recs[1].WorkingSeconds != 30 || recs[1].InputTokens != 100 || recs[1].OutputTokens != 25 || recs[1].CacheWriteTokens != nil || recs[1].Requests == nil || *recs[1].Requests != 1 || recs[1].Reasoning != "high" {
 		t.Fatalf("unexpected second record: %+v", recs[1])
+	}
+
+	// Measured zero (CacheWrite=0, Requests=0) stays 0 (non-nil), distinct from unreported (nil).
+	zero64 := int64(0)
+	zero := 0
+	measuredZeroRecs := buildActivityMinuteRecords(
+		42,
+		m1,
+		map[time.Time]int{m1: 15},
+		&domain.SessionTokenBaseline{Input: 100, CacheWrite: &zero64, Requests: &zero},
+		"medium",
+	)
+	if len(measuredZeroRecs) != 1 ||
+		measuredZeroRecs[0].CacheWriteTokens == nil || *measuredZeroRecs[0].CacheWriteTokens != 0 ||
+		measuredZeroRecs[0].Requests == nil || *measuredZeroRecs[0].Requests != 0 {
+		t.Fatalf("expected non-nil zero CacheWriteTokens and Requests, got %+v", measuredZeroRecs)
 	}
 }

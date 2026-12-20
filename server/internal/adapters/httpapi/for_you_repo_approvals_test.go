@@ -165,8 +165,9 @@ func TestForYouRepoApprovals(t *testing.T) {
 	resp, raw := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
-				"tool":     "claude-code",
-				"provider": "anthropic",
+				"tool":        "claude-code",
+				"provider":    "anthropic",
+				"account_key": "anthropic:foryou-test",
 				"capabilities": map[string]any{
 					"state": "confirmed",
 					"repositories": []map[string]any{
@@ -310,8 +311,9 @@ func TestForYouRepoApprovals(t *testing.T) {
 	resp, raw = rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
-				"tool":     "claude-code",
-				"provider": "anthropic",
+				"tool":        "claude-code",
+				"provider":    "anthropic",
+				"account_key": "anthropic:foryou-test",
 				"capabilities": map[string]any{
 					"state": "confirmed",
 					"repositories": []map[string]any{
