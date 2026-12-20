@@ -2139,6 +2139,7 @@ paths:
                     - exists
                     - free
                     - linked
+                    - retired
         4XX:
           description: Domain or validation refusal
           content:

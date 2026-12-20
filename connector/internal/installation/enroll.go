@@ -18,6 +18,7 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // DefaultURL: empty by default (the address comes from --url,
@@ -28,17 +29,22 @@ const DefaultURL = ""
 // through api.Request (a single point of HTTP execution, no more
 // `http.Client` copied here).
 func post(url, path string, body any) (int, map[string]any, error) {
+	status, _, out, err := postRaw(url, path, body)
+	return status, out, err
+}
+
+func postRaw(url, path string, body any) (int, []byte, map[string]any, error) {
 	b, _ := json.Marshal(body)
 	status, raw, err := api.Request("POST", strings.TrimRight(url, "/")+path, bytes.NewReader(b),
 		map[string]string{"Content-Type": "application/json"}, 30*time.Second, nil)
 	if err != nil {
-		return 0, nil, fmt.Errorf("odea unreachable at %s (%w)", url, err)
+		return 0, nil, nil, fmt.Errorf("odea unreachable at %s (%w)", url, err)
 	}
 	var out map[string]any
 	if json.Unmarshal(raw, &out) != nil {
 		out = map[string]any{"error": "reponse_illisible"}
 	}
-	return status, out, nil
+	return status, raw, out, nil
 }
 
 func field(m map[string]any, k string) string { s, _ := m[k].(string); return s }
@@ -67,6 +73,21 @@ func refusalOf(status int, body map[string]any) error {
 	return enrollmentRefusal{api.NewRefusal(status, body)}
 }
 
+func tokenResult(tok, machine, pubKey string) (string, string, string, error) {
+	if !strings.HasPrefix(tok, "agora2-") {
+		return "", "", "", errors.New("unexpected response: missing agora2- token in response")
+	}
+	return tok, machine, pubKey, nil
+}
+
+func decodeInstallationEnroll(raw []byte, rep map[string]any) (string, string, string, error) {
+	var resp apiv3.InstallationEnrollResponse
+	if len(raw) > 0 && json.Unmarshal(raw, &resp) == nil {
+		return tokenResult(resp.Token, resp.Machine, resp.PublicationKey)
+	}
+	return tokenResult(field(rep, "token"), field(rep, "machine"), field(rep, "publication_key"))
+}
+
 // ExchangeCode: the installation code against the token (only once). Returns
 // the token (to be written right away, never displayed), the name of the
 // enrolled machine and the announced Ed25519 public key ("" if missing).
@@ -75,18 +96,14 @@ func ExchangeCode(url, code, name string) (string, string, string, error) {
 	if name != "" {
 		body["machine"] = name
 	}
-	st, rep, err := post(url, "/api/v3/enroll/installation", body)
+	st, raw, rep, err := postRaw(url, "/api/v3/enroll/installation", body)
 	if err != nil {
 		return "", "", "", err
 	}
 	if st != http.StatusOK {
 		return "", "", "", refusalOf(st, rep)
 	}
-	tok := field(rep, "token")
-	if !strings.HasPrefix(tok, "agora2-") {
-		return "", "", "", errors.New("unexpected response: missing agora2- token in response")
-	}
-	return tok, field(rep, "machine"), field(rep, "publication_key"), nil
+	return decodeInstallationEnroll(raw, rep)
 }
 
 // ErrNoAccount: the short code only enrolls for a named account (the one
@@ -110,6 +127,40 @@ func TokenAccount(url, token string) string {
 	return s
 }
 
+func decodeEnrollStart(raw []byte, rep map[string]any) (device, userCode string, interval time.Duration, expired float64) {
+	var resp apiv3.EnrollResponse
+	if len(raw) > 0 && json.Unmarshal(raw, &resp) == nil {
+		interval = 5 * time.Second
+		if resp.Interval >= 1 {
+			interval = time.Duration(resp.Interval) * time.Second
+		}
+		expired = 600.0
+		if _, ok := rep["expires_in"].(float64); ok {
+			expired = float64(resp.ExpiresIn)
+		}
+		return resp.DeviceCode, resp.UserCode, interval, expired
+	}
+	device = field(rep, "device_code")
+	userCode = field(rep, "user_code")
+	interval = 5 * time.Second
+	if f, ok := rep["interval"].(float64); ok && f >= 1 {
+		interval = time.Duration(f) * time.Second
+	}
+	expired = 600.0
+	if f, ok := rep["expires_in"].(float64); ok {
+		expired = f
+	}
+	return device, userCode, interval, expired
+}
+
+func decodeEnrollToken(raw []byte, rep map[string]any) (string, string, string, error) {
+	var resp apiv3.EnrollTokenResponse
+	if len(raw) > 0 && json.Unmarshal(raw, &resp) == nil {
+		return tokenResult(resp.Token, resp.Machine, field(rep, "publication_key"))
+	}
+	return tokenResult(field(rep, "token"), field(rep, "machine"), field(rep, "publication_key"))
+}
+
 // EnrollShortCode: enrollment by short code; `dire` receives the lines to
 // show (the code to tell the user, the wait). `compte`, the account the
 // machine will belong to — Odea refuses the approval of someone else (409
@@ -118,7 +169,7 @@ func EnrollShortCode(url, name, account string, say func(string)) (string, strin
 	if account == "" {
 		return "", "", "", ErrNoAccount
 	}
-	st, rep, err := post(url, "/api/v3/enroll", map[string]any{"machine": name, "kind": "machine",
+	st, raw, rep, err := postRaw(url, "/api/v3/enroll", map[string]any{"machine": name, "kind": "machine",
 		"account": account})
 	if err != nil {
 		return "", "", "", err
@@ -126,31 +177,19 @@ func EnrollShortCode(url, name, account string, say func(string)) (string, strin
 	if st != http.StatusCreated {
 		return "", "", "", refusalOf(st, rep)
 	}
-	device := field(rep, "device_code")
-	interval := 5 * time.Second
-	if f, ok := rep["interval"].(float64); ok && f >= 1 {
-		interval = time.Duration(f) * time.Second
-	}
-	expired := 600.0
-	if f, ok := rep["expires_in"].(float64); ok {
-		expired = f
-	}
+	device, userCode, interval, expired := decodeEnrollStart(raw, rep)
 	say(fmt.Sprintf("Odea code: %s. Approve it as %s in the Enrollments view (machine %s, valid %d min; waiting for approval…)",
-		field(rep, "user_code"), account, name, int(expired)/60))
+		userCode, account, name, int(expired)/60))
 	limit := time.Now().Add(time.Duration(expired+60) * time.Second)
 	for time.Now().Before(limit) {
 		time.Sleep(interval)
-		st, rep, err := post(url, "/api/v3/enroll/token", map[string]any{"device_code": device})
+		st, raw, rep, err := postRaw(url, "/api/v3/enroll/token", map[string]any{"device_code": device})
 		if err != nil {
 			say(fmt.Sprintf("(%v; retrying in %s)", err, interval))
 			continue
 		}
 		if st == http.StatusOK {
-			tok := field(rep, "token")
-			if !strings.HasPrefix(tok, "agora2-") {
-				return "", "", "", errors.New("unexpected response: missing agora2- token in response")
-			}
-			return tok, field(rep, "machine"), field(rep, "publication_key"), nil
+			return decodeEnrollToken(raw, rep)
 		}
 		switch field(rep, "error") {
 		case "authorization_pending":

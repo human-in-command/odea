@@ -1,5 +1,7 @@
 package domain
 
+import "odea/shared/apiv3"
+
 // ChoiceKind is the kind of a machine configuration choice.
 type ChoiceKind string
 
@@ -344,22 +346,15 @@ func AllToolConnectionStates() []ToolConnectionState {
 // Valid reports whether s is one of the closed list.
 func (s ToolConnectionState) Valid() bool { return inList(s, AllToolConnectionStates()) }
 
-// EnrollmentKind is the kind of an enrollment request (machine/application).
-type EnrollmentKind string
+// EnrollmentKind aliases apiv3.EnrollmentKind so domain and httpapi share the
+// closed list defined once in shared/apiv3.
+type EnrollmentKind = apiv3.EnrollmentKind
 
 // Enrollment kinds.
 const (
-	EnrollmentKindMachine     EnrollmentKind = "machine"
-	EnrollmentKindApplication EnrollmentKind = "application"
+	EnrollmentKindMachine     = apiv3.EnrollmentKindMachine
+	EnrollmentKindApplication = apiv3.EnrollmentKindApplication
 )
-
-// AllEnrollmentKinds returns every enrollment kind.
-func AllEnrollmentKinds() []EnrollmentKind {
-	return []EnrollmentKind{EnrollmentKindMachine, EnrollmentKindApplication}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k EnrollmentKind) Valid() bool { return inList(k, AllEnrollmentKinds()) }
 
 // AgentFeedbackStatus is the triage status of an agent feedback item.
 type AgentFeedbackStatus string

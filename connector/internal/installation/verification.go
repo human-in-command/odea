@@ -10,10 +10,12 @@ package installation
 // installation code alone.
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 
 	"odea/connector/internal/words"
+	"odea/shared/apiv3"
 )
 
 // The states of a checked name.
@@ -55,6 +57,39 @@ func NameOfRetired(name, merged string) string {
 // refused: whether this name cannot be enrolled with this code.
 func (v *NameCheck) refused() bool { return v.State == NameExists || v.State == NameRetired }
 
+func derefStr(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func buildNameCheck(name, servedMachine, state, mergedInto, linked string) (*NameCheck, bool) {
+	v := &NameCheck{Machine: name, State: NameUnverifiable}
+	if servedMachine != "" {
+		v.Machine = servedMachine
+	}
+	switch words.Local(words.NameState, state) {
+	case NameFree:
+		v.State, v.Message = NameFree, fmt.Sprintf("%s: name available on Odea", v.Machine)
+		return v, true
+	case NameExists:
+		v.State = NameExists
+		v.Message = NameTaken(v.Machine)
+		return v, true
+	case NameRetired:
+		v.State, v.Merged = NameRetired, mergedInto
+		v.Message = NameOfRetired(v.Machine, v.Merged)
+		return v, true
+	case NameBound:
+		v.State, v.Bound = NameBound, linked
+		v.Machine = v.Bound
+		v.Message = fmt.Sprintf("this code reinstalls %s (its token will be replaced)", v.Bound)
+		return v, true
+	}
+	return v, false
+}
+
 // readVerification: the route's response, in words (pure).
 func readVerification(name string, status int, rep map[string]any) *NameCheck {
 	v := &NameCheck{Machine: name, State: NameUnverifiable}
@@ -62,23 +97,8 @@ func readVerification(name string, status int, rep map[string]any) *NameCheck {
 		v.Machine = m
 	}
 	if status == http.StatusOK {
-		switch words.Local(words.NameState, field(rep, "state")) {
-		case NameFree:
-			v.State, v.Message = NameFree, fmt.Sprintf("%s: name available on Odea", v.Machine)
-			return v
-		case NameExists:
-			v.State = NameExists
-			v.Message = NameTaken(v.Machine)
-			return v
-		case NameRetired:
-			v.State, v.Merged = NameRetired, field(rep, "merged_into")
-			v.Message = NameOfRetired(v.Machine, v.Merged)
-			return v
-		case NameBound:
-			v.State, v.Bound = NameBound, field(rep, "linked")
-			v.Machine = v.Bound
-			v.Message = fmt.Sprintf("this code reinstalls %s (its token will be replaced)", v.Bound)
-			return v
+		if checked, ok := buildNameCheck(name, field(rep, "machine"), field(rep, "state"), field(rep, "merged_into"), field(rep, "linked")); ok {
+			return checked
 		}
 	}
 	if w := field(rep, "why"); w != "" && status >= 400 && status < 500 && status != http.StatusNotFound {
@@ -92,13 +112,25 @@ func readVerification(name string, status int, rep map[string]any) *NameCheck {
 	return v
 }
 
+func readVerificationRaw(name string, status int, raw []byte, rep map[string]any) *NameCheck {
+	if status == http.StatusOK && len(raw) > 0 {
+		var resp apiv3.InstallationVerifyResponse
+		if json.Unmarshal(raw, &resp) == nil {
+			if checked, ok := buildNameCheck(name, field(rep, "machine"), string(resp.State), derefStr(resp.MergedInto), derefStr(resp.Linked)); ok {
+				return checked
+			}
+		}
+	}
+	return readVerification(name, status, rep)
+}
+
 // CheckName: `POST /api/v3/enroll/installation/verify` (without a token,
 // nothing is consumed).
 func CheckName(url, code, name string) *NameCheck {
-	st, rep, err := post(url, "/api/v3/enroll/installation/verify", map[string]any{"code": code, "machine": name})
+	st, raw, rep, err := postRaw(url, "/api/v3/enroll/installation/verify", map[string]any{"code": code, "machine": name})
 	if err != nil {
 		return &NameCheck{Machine: name, State: NameUnverifiable,
 			Message: "name cannot be checked: " + err.Error()}
 	}
-	return readVerification(name, st, rep)
+	return readVerificationRaw(name, st, raw, rep)
 }
