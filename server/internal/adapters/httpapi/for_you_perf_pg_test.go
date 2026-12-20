@@ -115,7 +115,6 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	mustExec(`INSERT INTO entry_requests (thread_id, agent_id, session_id, reason, created_at) VALUES ($1, $3, $4, 'join 1', $5), ($2, $6, $7, 'join 2', $5)`, th1, th2, agentF1, sessF1, now, agentF2, sessF2)
 
 	deckID := one(`INSERT INTO decks (thread_id, title, nature, audience, owner_agent, state, created_at) VALUES ($1, 'Review Deck', 'read', 'human', $2, 'ready', $3) RETURNING id`, th1, agentOwn, now)
-	mustExec(`INSERT INTO deck_threads (deck_id, thread_id, is_origin, access_mode, attached_at) VALUES ($1, $2, TRUE, 'edit', $3)`, deckID, th1, now)
 	mustExec(`INSERT INTO blocks (deck_id, thread_id, position, type, content, status, version, created_by, owner_agent, updated_by, created_at, updated_at) VALUES ($1, $2, 1, 'text', 'block body', 'to_review', 1, $3, $3, $3, $4, $4)`, deckID, th1, agentOwn, now)
 
 	repo1 := one(`INSERT INTO repositories (owner_user_id, canonical_key, display_name, current_version, created_at, updated_at) VALUES ($1, 'git.example.test/fy-op/odea', 'odea', 2, $2, $2) RETURNING id`, owner, now)
