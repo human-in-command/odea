@@ -178,7 +178,7 @@ func (r *UIRepo) EnsureHumanAgent(ctx context.Context, userID int64, userLogin s
 		LIMIT 1
 	`, userID).Scan(&agentID, &agentName, &machName)
 	if err == nil {
-		return agentID, agentName + "@" + machName, nil
+		return agentID, domain.FormatHumanHandle(agentName), nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return 0, "", fmt.Errorf("lookup human agent: %w", err)
@@ -220,5 +220,5 @@ func (r *UIRepo) EnsureHumanAgent(ctx context.Context, userID int64, userLogin s
 	if err != nil {
 		return 0, "", fmt.Errorf("ensure human agent: %w", err)
 	}
-	return agentID, agentName + "@" + machName, nil
+	return agentID, domain.FormatHumanHandle(agentName), nil
 }
