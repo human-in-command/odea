@@ -207,6 +207,7 @@ function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rI
     }
   } else if (teams.length >= 3) {
     // Distribute all teams (plus a standalone slot if present) clockwise from top+topGap/2.
+    /** @type {Array<{kind: string, team?: Record<string, any>, w: number}>} */
     const slots = teams.map((t) => ({ kind: 'team', team: t, w: Math.max(2, (t.peers || []).length) }));
     if (standalonePeers.length) {
       const midIdx = Math.floor(slots.length / 2);
