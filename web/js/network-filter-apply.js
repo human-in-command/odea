@@ -8,7 +8,8 @@
  */
 
 import { FADE_MS } from './network-birth.js';
-import { REDUCED, replayCut } from './network.js';
+import { REDUCED } from './network-palette.js';
+import { replayCut } from './network-timeline.js';
 import { fadeIsland } from './network-plates.js';
 import { fadeStep, filterCounts, heldSessions, inDisc, inWedge, keptForState, keptNodes, scheduledThreads, seatedCodes } from './network-filter-pure.js';
 import { filterKinds, networkFilter } from './network-filter.js';

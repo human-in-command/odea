@@ -428,7 +428,17 @@ func (c *Connector) AgentCall(agent, method, path string, body any, timeout time
 	return c.agentCallWithAlias(agent, "", method, path, body, timeout, session)
 }
 
+// CallRaw: like Call, also returning the raw HTTP response bytes.
+func (c *Connector) CallRaw(method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
+	return c.agentCallRaw("", "", method, path, body, timeout, session)
+}
+
 func (c *Connector) agentCallWithAlias(agent, alias, method, path string, body any, timeout time.Duration, session int64) (any, error) {
+	_, v, err := c.agentCallRaw(agent, alias, method, path, body, timeout, session)
+	return v, err
+}
+
+func (c *Connector) agentCallRaw(agent, alias, method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
 	cl := api.New(c.URL, c.theToken())
 	if agent != "" {
 		cl.Agent = agent
@@ -442,7 +452,14 @@ func (c *Connector) agentCallWithAlias(agent, alias, method, path string, body a
 	if session != 0 {
 		sess = fmt.Sprint(session)
 	}
-	return c.keepAccount(func() (any, error) { return cl.Do(method, path, body, sess) })
+	var raw []byte
+	v, err := c.keepAccount(func() (any, error) {
+		var err error
+		var val any
+		raw, val, err = cl.DoRaw(method, path, body, sess)
+		return val, err
+	})
+	return raw, v, err
 }
 
 // Download: a binary GET on behalf of the session (an attachment, `agora
@@ -493,4 +510,8 @@ func (c *Connector) DepositWithAlias(alias, path string, bytesList []byte, typ s
 
 func (c *Connector) call(method, path string, body any) (any, error) {
 	return c.Call(method, path, body, 0, 0)
+}
+
+func (c *Connector) callRaw(method, path string, body any) ([]byte, any, error) {
+	return c.CallRaw(method, path, body, 0, 0)
 }
