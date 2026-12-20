@@ -359,77 +359,101 @@ func accumulateUsageSessions(
 			RequestsReported: r.RequestsReported,
 		})
 
-		var quotaShareVal *float64
-		if share, ok := quotaShares[r.ID]; ok {
-			v := share
-			quotaShareVal = &v
-		}
-		msgCounts := snap.MessageCounts[r.ID]
-		provider := domain.ResolveUsageSessionProvider(r.AccountProvider, modelStr, r.AgentType, r.Adapter)
-		// The model's own window, resolved when the measure carries none, so the
-		// usage screen measures context against it instead of a fixed threshold (#1039).
-		contextMax := r.ContextMax
-		if contextMax == nil {
-			contextMax = resolveContextWindow(modelStr, nil, nil).Value
-		}
-
-		var levelCog *domain.CognitiveLevel
-		if levelVal != nil {
-			lv := domain.CognitiveLevel(*levelVal)
-			levelCog = &lv
-		}
-
-		acc.sessionsOut = append(acc.sessionsOut, uiUsageSessionItem{
-			ID:                r.ID,
-			Code:              usageStrPtr(r.Code),
-			Role:              usageStrPtr(r.Role),
-			Agent:             r.Agent,
-			AgentType:         r.AgentType,
-			Tool:              r.AgentType,
-			Machine:           r.Machine,
-			Repository:        r.Repo,
-			Spaces:            nonNilStrings(sessionSpaces[r.ID].Keys),
-			AllSpaces:         sessionSpaces[r.ID].AllSpaces,
-			Model:             r.Model,
-			Reasoning:         usageStrPtr(sessReasoning),
-			ByReasoning:       sessSlices,
-			Level:             levelCog,
-			Engine:            eng,
-			ToolAccountID:     r.ToolAccountID,
-			Provider:          provider,
-			AccountLabel:      usageStrPtr(r.AccountLabel),
-			BillingTier:       usageBillingTierPtr(r.BillingTier),
-			QuotaSharePct:     quotaShareVal,
-			Messages:          msgCounts.InWindow,
-			MessagesTotal:     msgCounts.Total,
-			Launcher:          launcherVal,
-			ThreadID:          threadIDVal,
-			ThreadSubject:     threadSubjVal,
-			Tokens:            tok,
-			Input:             r.InTok,
-			Output:            r.OutTok,
-			CacheRead:         r.CRTok,
-			CacheWrite:        cw,
-			CacheWriteMeasure: apiv3.MeasureStateOf(r.CacheWriteReported),
-			ContextUsed:       r.ContextUsed,
-			ContextMax:        contextMax,
-			ContextNature:     r.ContextNature,
-			Requests:          req,
-			RequestsMeasure:   domain.RequestsMeasureOf(r.RequestsReported),
-			Open:              isOpen,
-			StartedAt:         r.StartedAt.UTC().Format(time.RFC3339Nano),
-			EndedAt:           usageTimeStrPtr(r.EndedAt),
-			Bars:              sessBars,
-		})
+		acc.sessionsOut = append(acc.sessionsOut, buildUsageSessionItem(
+			r, snap, sessionSpaces, quotaShares,
+			modelStr, sessReasoning, sessSlices, sessBars,
+			eng, launcherVal, threadIDVal, threadSubjVal, levelVal,
+			tok, cw, req, isOpen,
+		))
 		last := len(acc.sessionsOut) - 1
 		if eff := domain.ComputeSessionCacheEfficiency(r.StartedAt, since, until, snap.CacheMinutes[r.ID]); eff != nil {
 			acc.sessionsOut[last].CacheEfficiency = eff
 			*toolCacheInputs = append(*toolCacheInputs, domain.ToolCacheEfficiencyInput{
 				Tool:       r.AgentType,
-				Provider:   provider,
+				Provider:   acc.sessionsOut[last].Provider,
 				Efficiency: eff,
 			})
 		}
+	}
+}
+
+func buildUsageSessionItem(
+	r ports.UsageSessionRow,
+	snap app.UIUsageSnapshot,
+	sessionSpaces map[int64]domain.SpaceSet,
+	quotaShares map[int64]float64,
+	modelStr, sessReasoning string,
+	sessSlices []domain.UsageReasoningSlice,
+	sessBars [][]int64,
+	eng string,
+	launcherVal *string,
+	threadIDVal *int64,
+	threadSubjVal *string,
+	levelVal *string,
+	tok, cw, req int64,
+	isOpen bool,
+) uiUsageSessionItem {
+	var quotaShareVal *float64
+	if share, ok := quotaShares[r.ID]; ok {
+		v := share
+		quotaShareVal = &v
+	}
+	msgCounts := snap.MessageCounts[r.ID]
+	provider := domain.ResolveUsageSessionProvider(r.AccountProvider, modelStr, r.AgentType, r.Adapter)
+	// The model's own window, resolved when the measure carries none, so the
+	// usage screen measures context against it instead of a fixed threshold (#1039).
+	contextMax := r.ContextMax
+	if contextMax == nil {
+		contextMax = resolveContextWindow(modelStr, nil, nil).Value
+	}
+
+	var levelCog *domain.CognitiveLevel
+	if levelVal != nil {
+		lv := domain.CognitiveLevel(*levelVal)
+		levelCog = &lv
+	}
+
+	return uiUsageSessionItem{
+		ID:                r.ID,
+		Code:              usageStrPtr(r.Code),
+		Role:              usageStrPtr(r.Role),
+		Agent:             r.Agent,
+		AgentType:         r.AgentType,
+		Tool:              r.AgentType,
+		Machine:           r.Machine,
+		Repository:        r.Repo,
+		Spaces:            nonNilStrings(sessionSpaces[r.ID].Keys),
+		AllSpaces:         sessionSpaces[r.ID].AllSpaces,
+		Model:             r.Model,
+		Reasoning:         usageStrPtr(sessReasoning),
+		ByReasoning:       sessSlices,
+		Level:             levelCog,
+		Engine:            eng,
+		ToolAccountID:     r.ToolAccountID,
+		Provider:          provider,
+		AccountLabel:      usageStrPtr(r.AccountLabel),
+		BillingTier:       usageBillingTierPtr(r.BillingTier),
+		QuotaSharePct:     quotaShareVal,
+		Messages:          msgCounts.InWindow,
+		MessagesTotal:     msgCounts.Total,
+		Launcher:          launcherVal,
+		ThreadID:          threadIDVal,
+		ThreadSubject:     threadSubjVal,
+		Tokens:            tok,
+		Input:             r.InTok,
+		Output:            r.OutTok,
+		CacheRead:         r.CRTok,
+		CacheWrite:        cw,
+		CacheWriteMeasure: apiv3.MeasureStateOf(r.CacheWriteReported),
+		ContextUsed:       r.ContextUsed,
+		ContextMax:        contextMax,
+		ContextNature:     r.ContextNature,
+		Requests:          req,
+		RequestsMeasure:   domain.RequestsMeasureOf(r.RequestsReported),
+		Open:              isOpen,
+		StartedAt:         r.StartedAt.UTC().Format(time.RFC3339Nano),
+		EndedAt:           usageTimeStrPtr(r.EndedAt),
+		Bars:              sessBars,
 	}
 }
 
