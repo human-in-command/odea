@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 const (
@@ -12,10 +14,10 @@ const (
 // uiGatewayPresence is the public presence object of a code gateway (guest):
 // all four keys are always on the wire, the nullable ones as null.
 type uiGatewayPresence struct {
-	State    string `json:"state"`
-	SinceS   *int64 `json:"since_s"`
-	PaceS    *int64 `json:"pace_s"`
-	ReadUpto int64  `json:"read_up_to"`
+	State    domain.GatewayPresenceState `json:"state"`
+	SinceS   *int64                      `json:"since_s"`
+	PaceS    *int64                      `json:"pace_s"`
+	ReadUpto int64                       `json:"read_up_to"`
 }
 
 func buildGatewayPresence(seenAt, prevCallAt *time.Time, readUpto int64, now time.Time) *uiGatewayPresence {
@@ -36,12 +38,12 @@ func buildGatewayPresence(seenAt, prevCallAt *time.Time, readUpto int64, now tim
 		p := int64((paceDur + time.Second/2) / time.Second)
 		paceS = &p
 	}
-	state := "silent"
+	state := domain.GatewayPresenceStateSilent
 	switch {
 	case sinceDur < gatewayActiveWindow:
-		state = "active"
+		state = domain.GatewayPresenceStateActive
 	case sinceDur < gatewaySilentWindow:
-		state = "seen"
+		state = domain.GatewayPresenceStateSeen
 	}
 	return &uiGatewayPresence{
 		State:    state,

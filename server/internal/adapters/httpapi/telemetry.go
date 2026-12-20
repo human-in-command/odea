@@ -101,9 +101,10 @@ type uiTelemetryBack struct {
 // uiTelemetryKindViewCount is one (kind, view) counter in GET /api/v3/ui/telemetry.
 // All fields are always present.
 type uiTelemetryKindViewCount struct {
-	Count int64  `json:"count"`
-	Kind  string `json:"kind"`
-	View  string `json:"view"`
+	Count int64 `json:"count"`
+	// exception: kind is a free-form front-end beacon label (client-owned), not a closed list.
+	Kind string `json:"kind"`
+	View string `json:"view"`
 }
 
 // uiTelemetryFrontServer is the front-end beacon section of GET /api/v3/ui/telemetry.
