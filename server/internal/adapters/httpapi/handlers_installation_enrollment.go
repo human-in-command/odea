@@ -172,12 +172,12 @@ func (rt *Router) handleVerifyEnrollInstallation(w http.ResponseWriter, r *http.
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	resp := apiv3.InstallationVerifyResponse{State: apiv3.EnrollRepoState(res.State)}
+	resp := apiv3.InstallationVerifyResponse{State: res.State}
 	switch res.State {
-	case "linked":
+	case domain.EnrollRepoStateLinked:
 		linked := res.Linked
 		resp.Linked = &linked
-	case "retired":
+	case domain.EnrollRepoStateRetired:
 		resp.MergedInto = nullableStrPtr(res.MergedInto)
 	}
 	WriteJSON(w, http.StatusOK, resp)

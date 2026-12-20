@@ -46,52 +46,64 @@ type ConnectorAckCode string
 
 // Connector acknowledgment rejection codes.
 const (
-	ConnectorAckCapabilityNotForConnector ConnectorAckCode = "capability_not_for_connector"
-	ConnectorAckCapabilityUndeclared      ConnectorAckCode = "capability_undeclared"
-	ConnectorAckEmptyReport               ConnectorAckCode = "empty_report"
-	ConnectorAckInvalidField              ConnectorAckCode = "invalid_field"
-	ConnectorAckOtherMachine              ConnectorAckCode = "other_machine"
-	ConnectorAckSessionEnded              ConnectorAckCode = "session_ended"
-	ConnectorAckToolExcluded              ConnectorAckCode = "tool_excluded"
-	ConnectorAckUnknownSession            ConnectorAckCode = "unknown_session"
+	ConnectorAckForeignMachine ConnectorAckCode = "foreign_machine"
+	ConnectorAckSessionEnded   ConnectorAckCode = "session_ended"
+	ConnectorAckUnknown        ConnectorAckCode = "unknown"
 )
 
 // AllConnectorAckCodes returns every connector acknowledgment rejection code.
 func AllConnectorAckCodes() []ConnectorAckCode {
 	return []ConnectorAckCode{
-		ConnectorAckCapabilityNotForConnector,
-		ConnectorAckCapabilityUndeclared,
-		ConnectorAckEmptyReport,
-		ConnectorAckInvalidField,
-		ConnectorAckOtherMachine,
+		ConnectorAckForeignMachine,
 		ConnectorAckSessionEnded,
-		ConnectorAckToolExcluded,
-		ConnectorAckUnknownSession,
+		ConnectorAckUnknown,
 	}
 }
 
 // Valid reports whether c is one of the closed list.
 func (c ConnectorAckCode) Valid() bool { return inList(c, AllConnectorAckCodes()) }
 
+// DeliveryAckCode is the rejection reason code for a connector delivery cursor acknowledgment.
+type DeliveryAckCode string
+
+// Delivery acknowledgment rejection codes.
+const (
+	DeliveryAckFutureCursor  DeliveryAckCode = "future_cursor"
+	DeliveryAckInvalidCursor DeliveryAckCode = "invalid_cursor"
+	DeliveryAckSessionEnded  DeliveryAckCode = "session_ended"
+	DeliveryAckUnknown       DeliveryAckCode = "unknown"
+)
+
+// AllDeliveryAckCodes returns every delivery acknowledgment rejection code.
+func AllDeliveryAckCodes() []DeliveryAckCode {
+	return []DeliveryAckCode{
+		DeliveryAckFutureCursor,
+		DeliveryAckInvalidCursor,
+		DeliveryAckSessionEnded,
+		DeliveryAckUnknown,
+	}
+}
+
+// Valid reports whether c is one of the closed list.
+func (c DeliveryAckCode) Valid() bool { return inList(c, AllDeliveryAckCodes()) }
+
 // WaitRejectedCode is the reason a connector wait rejected a session cursor.
 type WaitRejectedCode string
 
 // Wait rejection codes.
 const (
-	WaitRejectedEnded         WaitRejectedCode = "ended"
-	WaitRejectedFutureCursor  WaitRejectedCode = "future_cursor"
 	WaitRejectedInvalidCursor WaitRejectedCode = "invalid_cursor"
-	WaitRejectedUnclaimed     WaitRejectedCode = "unclaimed"
+	WaitRejectedNotClaimed    WaitRejectedCode = "not_claimed"
+	WaitRejectedSessionEnded  WaitRejectedCode = "session_ended"
 	WaitRejectedUnknown       WaitRejectedCode = "unknown"
 )
 
 // AllWaitRejectedCodes returns every wait rejection code.
 func AllWaitRejectedCodes() []WaitRejectedCode {
 	return []WaitRejectedCode{
-		WaitRejectedEnded,
-		WaitRejectedFutureCursor,
 		WaitRejectedInvalidCursor,
-		WaitRejectedUnclaimed,
+		WaitRejectedNotClaimed,
+		WaitRejectedSessionEnded,
 		WaitRejectedUnknown,
 	}
 }

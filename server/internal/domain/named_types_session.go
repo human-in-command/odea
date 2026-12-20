@@ -63,6 +63,9 @@ const (
 	EnrollRepoStateRetired = apiv3.EnrollRepoStateRetired
 )
 
+// AllEnrollRepoStates returns every enrollment repository state.
+func AllEnrollRepoStates() []EnrollRepoState { return apiv3.AllEnrollRepoStates() }
+
 // ToolAccountState is the choice state of a tool account.
 type ToolAccountState string
 

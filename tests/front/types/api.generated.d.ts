@@ -1073,7 +1073,7 @@ export interface ConnectorAckEntryJSON {
   session_id: number;
   taken: boolean;
   cursor?: string;
-  code?: DomainConnectorAckCode;
+  code?: DomainDeliveryAckCode;
   cause?: string;
 }
 
@@ -2154,7 +2154,7 @@ export interface DomainConductWindowReport {
 }
 
 /** Go: odea/server/internal/domain.ConnectorAckCode */
-export type DomainConnectorAckCode = 'capability_not_for_connector' | 'capability_undeclared' | 'empty_report' | 'invalid_field' | 'other_machine' | 'session_ended' | 'tool_excluded' | 'unknown_session';
+export type DomainConnectorAckCode = 'foreign_machine' | 'session_ended' | 'unknown';
 
 /** Go: odea/server/internal/domain.ConnectorIncident */
 export interface DomainConnectorIncident {
@@ -2227,6 +2227,9 @@ export type DomainDeckState = 'draft' | 'ready' | 'reviewed';
 
 /** Go: odea/server/internal/domain.Deliverer */
 export type DomainDeliverer = 'connector';
+
+/** Go: odea/server/internal/domain.DeliveryAckCode */
+export type DomainDeliveryAckCode = 'future_cursor' | 'invalid_cursor' | 'session_ended' | 'unknown';
 
 /** Go: odea/server/internal/domain.DeliveryItemKind */
 export type DomainDeliveryItemKind = 'breadcrumb' | 'message';
@@ -3083,7 +3086,7 @@ export interface DomainUsageReasoningSlice {
 export type DomainUsageWindowName = '15m' | '1h' | '24h' | '6h' | '7d';
 
 /** Go: odea/server/internal/domain.WaitRejectedCode */
-export type DomainWaitRejectedCode = 'ended' | 'future_cursor' | 'invalid_cursor' | 'unclaimed' | 'unknown';
+export type DomainWaitRejectedCode = 'invalid_cursor' | 'not_claimed' | 'session_ended' | 'unknown';
 
 /** Go: odea/server/internal/domain.WaitingTurnEvent */
 export interface DomainWaitingTurnEvent {

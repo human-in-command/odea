@@ -9,12 +9,12 @@ import (
 func TestJournalCauseIsShort(t *testing.T) {
 	const said = "the blue notebook"
 	for cause, want := range map[string]string{
-		"Authentication required. " + said:                     "sign-in needed (",
-		"Login reached its time limit " + said:                 "sign-in needed (",
-		"grok: rate limit " + said + " (HTTP 429)":             "quota or rate limit, HTTP 429 (",
-		"dial tcp: lookup x: no such host " + said:             "network failure (",
-		"context deadline exceeded " + said:                    "time limit reached (",
-		"cursor-agent: no JSON result (" + said + ") (code 1)": "no result from the tool, code 1 (",
+		"Authentication required. " + said:                                           "sign-in needed (",
+		"Login reached its time limit " + said:                                       "sign-in needed (",
+		"grok: rate limit " + said + " (HTTP 429)":                                   "quota or rate limit, HTTP 429 (",
+		"dial tcp: lookup x: no such host " + said:                                   "network failure (",
+		"context deadline exceeded " + said:                                          "time limit reached (",
+		"cursor-agent: no JSON result (" + said + ") (code 1)":                       "no result from the tool, code 1 (",
 		"launch: systemd-run: Failed to connect to bus: Connection refused (code 1)": "systemd-run failure, code 1 (",
 		// Negative: a bus failure without systemd-run in the line can come
 		// from another tool — it stays a network failure.

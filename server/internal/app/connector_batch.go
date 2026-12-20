@@ -40,11 +40,11 @@ func refuseConnectorItem(sessionID, machineID int64, guards map[int64]ports.Conn
 	g, ok := guards[sessionID]
 	switch {
 	case !ok:
-		return ConnectorSessionAck{SessionID: sessionID, Code: "unknown", Reason: "Session was not found."}, true
+		return ConnectorSessionAck{SessionID: sessionID, Code: domain.ConnectorAckUnknown, Reason: "Session was not found."}, true
 	case g.MachineID != machineID:
-		return ConnectorSessionAck{SessionID: sessionID, Code: "foreign_machine", Reason: "Session belongs to another machine."}, true
+		return ConnectorSessionAck{SessionID: sessionID, Code: domain.ConnectorAckForeignMachine, Reason: "Session belongs to another machine."}, true
 	case g.Ended:
-		return ConnectorSessionAck{SessionID: sessionID, Code: "session_ended", Reason: "Session has already ended."}, true
+		return ConnectorSessionAck{SessionID: sessionID, Code: domain.ConnectorAckSessionEnded, Reason: "Session has already ended."}, true
 	}
 	return ConnectorSessionAck{}, false
 }

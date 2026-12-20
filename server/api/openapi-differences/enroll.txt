@@ -3,8 +3,6 @@
 POST /api/v3/enroll $: spec lists no required keys, the code requires some
 POST /api/v3/enroll/installation $.token_file: field missing from code
 POST /api/v3/enroll/installation $: spec lists no required keys, the code requires some
-POST /api/v3/enroll/installation/verify $.machine: field missing from code
-POST /api/v3/enroll/installation/verify $.merged_into: field missing from spec
 POST /api/v3/enroll/installation/verify $: spec lists no required keys, the code requires some
 POST /api/v3/enroll/token $.publication_key: field missing from code
 POST /api/v3/enroll/token $.token_file: field missing from code
