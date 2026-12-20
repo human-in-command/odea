@@ -49,6 +49,10 @@ func (r *contentRemarksStubRepo) GetDeck(_ context.Context, _, _ int64, _ bool) 
 	return r.deck, nil
 }
 
+func (r *contentRemarksStubRepo) GetThreadDeckPolicy(_ context.Context, threadID int64, _ time.Time) (domain.ThreadDeckPolicy, error) {
+	return domain.ThreadDeckPolicy{ThreadID: threadID}, nil
+}
+
 func (r *contentRemarksStubRepo) ListDeckRemarkThreadIDs(_ context.Context, _ int64) ([]int64, error) {
 	return r.threadIDs, nil
 }
