@@ -3,6 +3,9 @@ package apiv3
 // OnboardingTarget is one published binary of the update manifest served by
 // GET /api/v3/onboarding/agora/versions. The connector verifies the signature,
 // the digest and the size before it installs the binary.
+//
+// Read by connectors already installed: add fields, never change the type or
+// the meaning of an existing one.
 type OnboardingTarget struct {
 	URL       string `json:"url"`
 	SHA256    string `json:"sha256"`
@@ -13,6 +16,9 @@ type OnboardingTarget struct {
 // OnboardingVersions is the update manifest served by
 // GET /api/v3/onboarding/agora/versions. Machines lists the machines a version
 // is staged for first; absent when the version is for everybody.
+//
+// Read by connectors already installed: add fields, never change the type or
+// the meaning of an existing one.
 type OnboardingVersions struct {
 	Format      int                         `json:"format"`
 	Version     string                      `json:"version"`
