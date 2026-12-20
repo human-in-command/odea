@@ -12,25 +12,10 @@ import (
 // participant. Sessions are often not linked to a repository (`repository_id` unset): a
 // lookup on the link alone reads their projects as untagged.
 
-// sessionProjectColumnsSQL / sessionProjectJoinsSQL select, for a session `s`, what
-// `scanSessionProject` reads.
-const sessionProjectColumnsSQL = `
-	s.repository_id, COALESCE(s.repo_remote, ''), COALESCE(s.repo_root, ''), COALESCE(s.cwd, ''),
-	COALESCE(spa.repo, ''), spa.machine_id, spm.owner_user_id`
-
-const sessionProjectJoinsSQL = `
-	JOIN agents spa ON spa.id = s.agent_id
-	JOIN machines spm ON spm.id = spa.machine_id`
-
 // sessionProjectRow is what a session says about where it works, and who owns its machine.
 type sessionProjectRow struct {
 	in           domain.SessionProjectInput
 	machineOwner int64
-}
-
-func (sp *sessionProjectRow) dest() []any {
-	return []any{&sp.in.RepositoryID, &sp.in.Remote, &sp.in.RepoRoot, &sp.in.CWD, &sp.in.AgentRepo,
-		&sp.in.MachineID, &sp.machineOwner}
 }
 
 // resolve gives the user's project of the session. On another user's machine (a teammate's

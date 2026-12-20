@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -57,121 +58,29 @@ type threadContext struct {
 // question addressed to them, the same rule as "For you") and whether the human set an
 // active wake-up there: the interface never hides such a thread.
 func (rt *Router) loadThreadContexts(ctx context.Context, userID int64, threadIDs []int64) map[int64]threadContext {
-	if rt.deps.DB == nil || userID <= 0 || len(threadIDs) == 0 {
+	if rt.deps.UI == nil || userID <= 0 || len(threadIDs) == 0 {
 		return make(map[int64]threadContext)
 	}
-	return rt.loadThreadContextsWith(ctx, userID, threadIDs, rt.loadProjectIndex(ctx, userID))
+	return threadContextsFromApp(rt.deps.UI.LoadThreadContexts(ctx, userID, threadIDs))
 }
 
 // loadThreadContextsWith is loadThreadContexts with a project index the caller already built
 // for this request.
 func (rt *Router) loadThreadContextsWith(ctx context.Context, userID int64, threadIDs []int64, idx *domain.ProjectIndex) map[int64]threadContext {
-	out := make(map[int64]threadContext, len(threadIDs))
-	if rt.deps.DB == nil || userID <= 0 || len(threadIDs) == 0 {
-		return out
+	if rt.deps.UI == nil || userID <= 0 || len(threadIDs) == 0 {
+		return make(map[int64]threadContext, len(threadIDs))
 	}
+	return threadContextsFromApp(rt.deps.UI.LoadThreadContextsWith(ctx, userID, threadIDs, idx))
+}
 
-	currentProjects := make(map[int64][]domain.ProjectIndexRepo)
-	historyProjects := make(map[int64][]domain.ProjectIndexRepo)
-	hasCurrent := make(map[int64]bool)
-	if rows, err := rt.deps.DB.Query(ctx, `
-		WITH src AS (
-		    SELECT tp.thread_id AS tid, tp.session_id AS sid, (s.ended_at IS NULL) AS is_current
-		    FROM thread_participants tp
-		    JOIN sessions s ON s.id = tp.session_id
-		    WHERE tp.thread_id = ANY($1::bigint[]) AND tp.session_id IS NOT NULL
-		    UNION ALL
-		    SELECT m.thread_id AS tid, m.author_session AS sid, FALSE AS is_current
-		    FROM messages m
-		    WHERE m.thread_id = ANY($1::bigint[]) AND m.author_session IS NOT NULL
-		    UNION ALL
-		    SELECT t.id AS tid, t.created_session AS sid, FALSE AS is_current
-		    FROM threads t
-		    WHERE t.id = ANY($1::bigint[]) AND t.created_session IS NOT NULL
-		),
-		dedup AS (
-		    SELECT tid, sid, bool_or(is_current) AS is_current
-		    FROM src
-		    GROUP BY tid, sid
-		)
-		SELECT dedup.tid, dedup.is_current, spa.agent_type IN ('human', 'humain'), `+sessionProjectColumnsSQL+`
-		FROM dedup
-		JOIN sessions s ON s.id = dedup.sid
-		`+sessionProjectJoinsSQL+`
-	`, threadIDs); err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var tid int64
-			var isCurrent, isHuman bool
-			var sp sessionProjectRow
-			if err := rows.Scan(append([]any{&tid, &isCurrent, &isHuman}, sp.dest()...)...); err != nil {
-				continue
-			}
-			if isCurrent && !isHuman {
-				hasCurrent[tid] = true
-			}
-			p, ok := sp.resolve(userID, idx)
-			if !ok {
-				continue
-			}
-			if isCurrent {
-				currentProjects[tid] = append(currentProjects[tid], p)
-			}
-			historyProjects[tid] = append(historyProjects[tid], p)
-		}
-	}
-
-	awaits := make(map[int64]bool)
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT DISTINCT m.thread_id
-		FROM messages m
-		JOIN threads t ON t.id = m.thread_id
-		JOIN request_statuses rs ON rs.message_id = m.id
-		JOIN agents ta ON ta.id = rs.agent_id
-		WHERE m.thread_id = ANY($1::bigint[])
-		  AND m.kind = 'request'
-		  AND m.deleted_at IS NULL
-		  AND m.withdrawn_at IS NULL
-		  AND t.state = 'open'
-		  AND rs.done_at IS NULL
-		  AND ta.agent_type IN ('human', 'humain')
-		  AND (ta.user_id = $2 OR (t.owner_user_id = $2 AND ta.user_id IS NULL))
-	`, threadIDs, userID); err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var tid int64
-			if err := rows.Scan(&tid); err == nil {
-				awaits[tid] = true
-			}
-		}
-	}
-
-	wakeups := make(map[int64]bool)
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT DISTINCT w.thread_id
-		FROM wakeups w
-		JOIN agents a ON a.id = w.set_by_agent
-		WHERE w.thread_id = ANY($1::bigint[])
-		  AND w.state = 'active'
-		  AND a.agent_type IN ('human', 'humain')
-		  AND a.user_id = $2
-	`, threadIDs, userID); err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var tid int64
-			if err := rows.Scan(&tid); err == nil {
-				wakeups[tid] = true
-			}
-		}
-	}
-
-	for _, tid := range threadIDs {
-		spaces, names := domain.DeriveThreadContext(currentProjects[tid], historyProjects[tid], hasCurrent[tid])
+func threadContextsFromApp(in map[int64]app.ThreadContext) map[int64]threadContext {
+	out := make(map[int64]threadContext, len(in))
+	for tid, tc := range in {
 		out[tid] = threadContext{
-			spaces:   spaces,
-			projects: names,
-			awaitsMe: awaits[tid],
-			myWakeup: wakeups[tid],
+			spaces:   tc.Spaces,
+			projects: tc.Projects,
+			awaitsMe: tc.AwaitsMe,
+			myWakeup: tc.MyWakeup,
 		}
 	}
 	return out
@@ -195,11 +104,9 @@ func (rt *Router) contextModeParam(r *http.Request) (string, error) {
 		return domain.SpaceKeyAll, nil
 	}
 	actor, _ := ActorFromContext(r.Context())
-	if rt.deps.DB != nil && actor.UserID > 0 {
-		var exists bool
-		if err := rt.deps.DB.QueryRow(r.Context(), `
-			SELECT EXISTS(SELECT 1 FROM spaces WHERE owner_user_id = $1 AND key = $2)
-		`, actor.UserID, mode).Scan(&exists); err != nil {
+	if rt.deps.UI != nil && actor.UserID > 0 {
+		exists, err := rt.deps.UI.UserSpaceExists(r.Context(), actor.UserID, mode)
+		if err != nil {
 			return "", fmt.Errorf("check space %q: %w", mode, err)
 		}
 		if !exists {
@@ -282,33 +189,10 @@ func (rt *Router) addOverviewSessionContexts(ctx context.Context, userID int64, 
 
 // loadOverviewSessionSpaces resolves each session's own project space set.
 func (rt *Router) loadOverviewSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet {
-	spacesBySession := make(map[int64]domain.SpaceSet, len(sessionIDs))
-	if rt.deps.DB == nil || userID <= 0 || len(sessionIDs) == 0 {
-		return spacesBySession
+	if rt.deps.UI == nil || userID <= 0 || len(sessionIDs) == 0 {
+		return make(map[int64]domain.SpaceSet, len(sessionIDs))
 	}
-	idx := rt.loadProjectIndex(ctx, userID)
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT s.id, `+sessionProjectColumnsSQL+`
-		FROM sessions s
-		`+sessionProjectJoinsSQL+`
-		WHERE s.id = ANY($1::bigint[])
-	`, sessionIDs); err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var sid int64
-			var sp sessionProjectRow
-			if err := rows.Scan(append([]any{&sid}, sp.dest()...)...); err != nil {
-				continue
-			}
-			if p, ok := sp.resolve(userID, idx); ok {
-				spacesBySession[sid] = domain.SpaceSet{
-					Keys:      domain.UnionSpaceKeys([][]string{p.Spaces}),
-					AllSpaces: p.AllSpaces,
-				}
-			}
-		}
-	}
-	return spacesBySession
+	return rt.deps.UI.LoadOverviewSessionSpaces(ctx, userID, sessionIDs)
 }
 
 // overviewSessionAffiliations lists the contexts of the threads a foreign session takes
