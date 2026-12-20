@@ -23,7 +23,8 @@ func (r *ContentRepo) GetRemarkForResolution(ctx context.Context, threadID, rema
 		SELECT r.id, r.block_id, r.deck_id, r.thread_id, r.body, r.by_agent, r.by_session, r.at,
 		       r.anchor, r.anchor_version, r.resolved_at, COALESCE(r.resolved_by, ''),
 		       COALESCE(a.name, ''), COALESCE(a.agent_type, ''),
-		       d.archived_at, d.owner_agent, b.owner_agent
+		       d.archived_at, d.owner_agent, b.owner_agent,
+		       d.thread_id, dt.is_origin, dt.access_mode
 		FROM block_remarks r
 		JOIN decks d ON d.id = r.deck_id
 		JOIN deck_threads dt ON dt.deck_id = r.deck_id AND dt.thread_id = $2
@@ -36,6 +37,7 @@ func (r *ContentRepo) GetRemarkForResolution(ctx context.Context, threadID, rema
 		&out.Remark.Anchor, &out.Remark.AnchorVersion, &out.Remark.ResolvedAt, &out.Remark.ResolvedBy,
 		&authorName, &authorType,
 		&out.DeckArchived, &out.DeckOwner, &out.BlockOwner,
+		&out.Deck.OriginID, &out.Deck.IsOrigin, &out.Deck.AccessMode,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -43,6 +45,8 @@ func (r *ContentRepo) GetRemarkForResolution(ctx context.Context, threadID, rema
 		}
 		return out, fmt.Errorf("load remark %d: %w", remarkID, err)
 	}
+	out.Deck.DeckID = out.Remark.DeckID
+	out.Deck.OwnerAgent = out.DeckOwner
 	out.Remark.Author = domain.ActorIdentity{AgentID: out.Remark.ByAgent, Name: authorName, AgentType: authorType}
 	return out, nil
 }

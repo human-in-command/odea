@@ -24,6 +24,8 @@ type ProposalDecisionTarget struct {
 	State      domain.ProposalState
 	OwnerAgent int64
 	ByAgent    int64
+	ThreadID   int64
+	Deck       LockedBlockDeck
 }
 
 // ContentProposalRepository reads proposal details and persists reject and

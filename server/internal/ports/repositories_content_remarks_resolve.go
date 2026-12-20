@@ -14,6 +14,7 @@ type RemarkResolutionTarget struct {
 	DeckArchived *time.Time
 	DeckOwner    int64
 	BlockOwner   *int64
+	Deck         LockedBlockDeck
 }
 
 // ContentRemarkResolveRepository reads remarks for resolution and updates their

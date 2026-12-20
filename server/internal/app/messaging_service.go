@@ -371,7 +371,7 @@ func (s *MessagingService) publishThreadEvent(
 			channels = append(channels, fmt.Sprintf("user_%d", uid))
 		}
 	}
-	if th.TeamID != nil && *th.TeamID > 0 {
+	if th.PublishesToTeamChannel() {
 		channels = append(channels, fmt.Sprintf("team_%d", *th.TeamID))
 	}
 

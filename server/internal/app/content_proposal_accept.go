@@ -42,9 +42,11 @@ func proposalNotFound() error {
 // block, in the canonical order (deck_threads, then decks/blocks/proposals).
 func (s *ContentService) lockProposalTarget(ctx context.Context, actor domain.Actor, threadID, proposalID int64) (ports.ProposalAcceptTarget, error) {
 	lock, lockErr := s.repo.LockProposalDeck(ctx, threadID, proposalID)
-	deckID, err := s.lockedBlockDeckEditable(ctx, actor, lock, lockErr, proposalNotFound())
-	if err != nil {
-		return ports.ProposalAcceptTarget{}, err
+	if lockErr != nil {
+		if errors.Is(lockErr, domain.ErrNotFound) {
+			return ports.ProposalAcceptTarget{}, proposalNotFound()
+		}
+		return ports.ProposalAcceptTarget{}, lockErr
 	}
 	t, err := s.repo.LoadProposalAcceptTarget(ctx, proposalID)
 	if err != nil {
@@ -52,6 +54,17 @@ func (s *ContentService) lockProposalTarget(ctx context.Context, actor domain.Ac
 			return t, proposalNotFound()
 		}
 		return t, err
+	}
+	readable, err := s.FilterReadableThreadIDs(ctx, actor, threadID, []int64{t.ThreadID})
+	if err != nil {
+		return ports.ProposalAcceptTarget{}, err
+	}
+	if !readable[t.ThreadID] {
+		return ports.ProposalAcceptTarget{}, proposalNotFound()
+	}
+	deckID, err := s.lockedBlockDeckEditable(ctx, actor, lock, nil, proposalNotFound())
+	if err != nil {
+		return ports.ProposalAcceptTarget{}, err
 	}
 	t.DeckID = deckID
 	return t, nil

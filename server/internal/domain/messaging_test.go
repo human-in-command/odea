@@ -226,3 +226,20 @@ func TestParseAgentTargetSessionCodeSuffix(t *testing.T) {
 		}
 	}
 }
+
+func TestThreadPublishesToTeamChannel(t *testing.T) {
+	t.Parallel()
+	teamID := int64(7)
+	if (Thread{TeamID: nil, TeamVisibility: "team"}).PublishesToTeamChannel() {
+		t.Fatalf("thread without team_id must not publish to team channel")
+	}
+	if !(Thread{TeamID: &teamID, TeamVisibility: ""}).PublishesToTeamChannel() {
+		t.Fatalf("default team_visibility must publish to team channel")
+	}
+	if !(Thread{TeamID: &teamID, TeamVisibility: "team"}).PublishesToTeamChannel() {
+		t.Fatalf("team_visibility=team must publish to team channel")
+	}
+	if (Thread{TeamID: &teamID, TeamVisibility: "participants"}).PublishesToTeamChannel() {
+		t.Fatalf("team_visibility=participants must not publish to team channel")
+	}
+}

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -74,4 +75,106 @@ func TestPlanCorrectionEditAndArchive(t *testing.T) {
 func isRefusalStatus(err error, status int) bool {
 	var ref *domain.Refusal
 	return errors.As(err, &ref) && ref.Status == status
+}
+
+type blockStatusStubTx struct{}
+
+func (blockStatusStubTx) WithinTx(ctx context.Context, fn func(context.Context) error) error {
+	return fn(ctx)
+}
+
+func (blockStatusStubTx) WithinTxOptions(ctx context.Context, _ ports.TxOptions, fn func(context.Context) error) error {
+	return fn(ctx)
+}
+
+type blockStatusStubRepo struct {
+	ports.ContentRepository
+	thread         domain.ThreadSummary
+	block          domain.Block
+	deck           domain.Deck
+	originHasGuest bool
+	updated        bool
+}
+
+func (r *blockStatusStubRepo) GetThreadSummary(_ context.Context, _ int64) (domain.ThreadSummary, error) {
+	return r.thread, nil
+}
+
+func (r *blockStatusStubRepo) IsUserThreadMember(_ context.Context, _, _ int64) (bool, error) {
+	return true, nil
+}
+
+func (r *blockStatusStubRepo) EnsureHumanAgent(_ context.Context, _ int64, _ string, _ time.Time) (int64, error) {
+	return 77, nil
+}
+
+func (r *blockStatusStubRepo) GetBlock(_ context.Context, _, _ int64) (domain.Block, error) {
+	return r.block, nil
+}
+
+func (r *blockStatusStubRepo) GetDeck(_ context.Context, _, _ int64, _ bool) (domain.Deck, error) {
+	return r.deck, nil
+}
+
+func (r *blockStatusStubRepo) GetThreadDeckPolicy(_ context.Context, threadID int64, _ time.Time) (domain.ThreadDeckPolicy, error) {
+	return domain.ThreadDeckPolicy{ID: threadID, HasActiveGateway: r.originHasGuest}, nil
+}
+
+func (r *blockStatusStubRepo) UpdateBlockStatus(_ context.Context, _, _ int64, _ *string, _ int, _ int64, _ *int64, _ time.Time) (domain.Block, error) {
+	r.updated = true
+	return r.block, nil
+}
+
+func TestSetBlockStatusAttachedGuards(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	clk := ports.NewFakeClock(now)
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "bob"}
+	kept := "kept"
+	choices := []domain.DeckChoice{{Key: "kept", Label: "Kept"}}
+
+	t.Run("read-only attached deck refuses verdict with 403 without updating", func(t *testing.T) {
+		t.Parallel()
+		repo := &blockStatusStubRepo{
+			thread: domain.ThreadSummary{ID: 10, State: "open"},
+			block:  domain.Block{ID: 3, DeckID: 5, Type: "text", Version: 1, Choices: choices},
+			deck:   domain.Deck{ID: 5, ThreadID: 20, OriginThreadID: 20, IsOrigin: false, AccessMode: domain.DeckAccessModeRead},
+		}
+		svc := NewContentService(blockStatusStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+		_, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
+		var ref *domain.Refusal
+		if !errors.As(err, &ref) || ref.Status != 403 || ref.Code != "deck_readonly" || repo.updated {
+			t.Fatalf("expected 403 deck_readonly without update, got err=%v updated=%v", err, repo.updated)
+		}
+	})
+
+	t.Run("edit-attached deck with active origin gateway refuses verdict with 403", func(t *testing.T) {
+		t.Parallel()
+		repo := &blockStatusStubRepo{
+			thread:         domain.ThreadSummary{ID: 10, State: "open"},
+			block:          domain.Block{ID: 3, DeckID: 5, Type: "text", Version: 1, Choices: choices},
+			deck:           domain.Deck{ID: 5, ThreadID: 20, OriginThreadID: 20, IsOrigin: false, AccessMode: domain.DeckAccessModeEdit},
+			originHasGuest: true,
+		}
+		svc := NewContentService(blockStatusStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+		_, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
+		var ref *domain.Refusal
+		if !errors.As(err, &ref) || ref.Status != 403 || ref.Code != "origin_has_guest" || repo.updated {
+			t.Fatalf("expected 403 origin_has_guest without update, got err=%v updated=%v", err, repo.updated)
+		}
+	})
+
+	t.Run("origin deck allows verdict", func(t *testing.T) {
+		t.Parallel()
+		repo := &blockStatusStubRepo{
+			thread: domain.ThreadSummary{ID: 10, State: "open"},
+			block:  domain.Block{ID: 3, DeckID: 5, Type: "text", Version: 1, Choices: choices},
+			deck:   domain.Deck{ID: 5, ThreadID: 10, OriginThreadID: 10, IsOrigin: true, AccessMode: domain.DeckAccessModeEdit},
+		}
+		svc := NewContentService(blockStatusStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+		_, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
+		if err != nil || !repo.updated {
+			t.Fatalf("expected verdict to succeed on origin deck, got err=%v updated=%v", err, repo.updated)
+		}
+	})
 }

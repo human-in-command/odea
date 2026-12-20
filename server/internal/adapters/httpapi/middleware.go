@@ -224,15 +224,6 @@ func authMiddleware(authSvc *app.AuthService, logger *slog.Logger) func(http.Han
 				return
 			}
 
-			// Signed ?token=... attachment downloads (used by <img>, <video>, <audio>
-			// tags that cannot attach X-Odea-Interface) are verified directly by the
-			// attachment handler via HMAC signature and expiry, even when the browser
-			// also sends the interface session cookie.
-			if isSignedAttachmentDownloadRequest(r) {
-				next.ServeHTTP(w, r)
-				return
-			}
-
 			creds := extractCredentials(r)
 			// Signed attachment download/preview/thumbnail requests carrying ?token=...
 			// are used by browser subresources (<img>, <a>, <video>) that send the

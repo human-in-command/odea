@@ -26,7 +26,12 @@ func (r *ContentRepo) GetThreadOwnerUserID(ctx context.Context, threadID int64) 
 func (r *ContentRepo) GetThreadWakeupOwnerAndTeam(ctx context.Context, threadID int64) (*int64, *int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var ownerUserID, teamID *int64
-	if err := q.QueryRow(ctx, `SELECT owner_user_id, team_id FROM threads WHERE id = $1`, threadID).Scan(&ownerUserID, &teamID); err != nil {
+	if err := q.QueryRow(ctx, `
+		SELECT owner_user_id,
+		       CASE WHEN COALESCE(team_visibility, 'team') = 'team' THEN team_id ELSE NULL END
+		FROM threads
+		WHERE id = $1
+	`, threadID).Scan(&ownerUserID, &teamID); err != nil {
 		return nil, nil, err
 	}
 	return ownerUserID, teamID, nil

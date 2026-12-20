@@ -127,6 +127,11 @@ func (rt *Router) handleGetRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := rt.loadThreadForDeckAction(r.Context(), actor, row.threadID, false); err != nil {
+		var ref *domain.Refusal
+		if errors.As(err, &ref) && (ref.Status == http.StatusNotFound || ref.Status == http.StatusForbidden) {
+			WriteError(w, r, rt.deps.Logger, requestNotFound(messageID))
+			return
+		}
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
@@ -144,14 +149,18 @@ func (rt *Router) handleGetRequest(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, maskRequestDetail(detail, namer))
 }
 
+func requestNotFound(messageID int64) error {
+	return domain.NotFound(
+		apiv3.CodeNotFound,
+		fmt.Sprintf("Request %d was not found.", messageID),
+		"Verify the request message identifier.",
+	)
+}
+
 func (rt *Router) loadRequestRow(ctx context.Context, messageID int64) (requestRow, error) {
 	raw, err := rt.deps.Messaging.GetRequestDetailRow(ctx, messageID)
 	if errors.Is(err, domain.ErrNotFound) {
-		return requestRow{}, domain.NotFound(
-			apiv3.CodeNotFound,
-			fmt.Sprintf("Request %d was not found.", messageID),
-			"Verify the request message identifier.",
-		)
+		return requestRow{}, requestNotFound(messageID)
 	}
 	if err != nil {
 		return requestRow{}, err
@@ -185,18 +194,17 @@ func (rt *Router) loadRequestRow(ctx context.Context, messageID int64) (requestR
 }
 
 // checkRequestReadable hides a request that predates a history-less entry of
-// the calling session into the thread.
+// the calling session into the thread, failing closed on repository errors.
 func (rt *Router) checkRequestReadable(ctx context.Context, actor domain.Actor, threadID, messageID int64) error {
 	if actor.Kind != domain.ActorSession || actor.AgentID <= 0 {
 		return nil
 	}
 	readsFrom, err := rt.deps.Messaging.GetRequestParticipantReadsFrom(ctx, threadID, actor.AgentID, actor.SessionID)
-	if err == nil && messageID < readsFrom {
-		return domain.NotFound(
-			apiv3.CodeNotFound,
-			fmt.Sprintf("Request %d predates your history-less entry into thread %d: it cannot be read.", messageID, threadID),
-			"A participant of the thread can invite you with history.",
-		)
+	if err != nil {
+		return err
+	}
+	if messageID < readsFrom {
+		return requestNotFound(messageID)
 	}
 	return nil
 }

@@ -388,17 +388,17 @@ func (r *ContentRepo) RefreshDeckNature(ctx context.Context, deckID int64) error
 	return nil
 }
 
-func (r *ContentRepo) GetRemarkDeckID(ctx context.Context, remarkID int64) (int64, error) {
+func (r *ContentRepo) GetRemarkScope(ctx context.Context, remarkID int64) (int64, int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var deckID int64
-	err := q.QueryRow(ctx, `SELECT deck_id FROM block_remarks WHERE id = $1`, remarkID).Scan(&deckID)
+	var deckID, threadID int64
+	err := q.QueryRow(ctx, `SELECT deck_id, thread_id FROM block_remarks WHERE id = $1`, remarkID).Scan(&deckID, &threadID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, domain.ErrNotFound
+			return 0, 0, domain.ErrNotFound
 		}
-		return 0, fmt.Errorf("get remark %d deck_id: %w", remarkID, err)
+		return 0, 0, fmt.Errorf("get remark %d scope: %w", remarkID, err)
 	}
-	return deckID, nil
+	return deckID, threadID, nil
 }
 
 func (r *ContentRepo) ListDecks(ctx context.Context, threadID int64, includeArchived bool, limit int) ([]domain.Deck, error) {

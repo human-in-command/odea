@@ -125,7 +125,7 @@ func (s *MessagingService) recordListMessagesReceipt(ctx context.Context, actor 
 			ev.Channel = ch
 			_ = s.bus.Publish(ctx, ch, ev)
 		}
-		if thread.TeamID != nil && *thread.TeamID > 0 {
+		if thread.PublishesToTeamChannel() {
 			ch := fmt.Sprintf("team_%d", *thread.TeamID)
 			ev.Channel = ch
 			_ = s.bus.Publish(ctx, ch, ev)

@@ -22,6 +22,6 @@ type ContentRemarkRepository interface {
 	ListDeckRemarkItems(ctx context.Context, deckID int64, threadIDs []int64, afterID int64, limit int) ([]DeckRemarkRow, error)
 	InsertDeckGlobalRemark(ctx context.Context, deckID, threadID int64, body string, byAgent int64, bySession *int64, at time.Time) (int64, int, error)
 	GetAgentIdentity(ctx context.Context, agentID int64) (domain.ActorIdentity, error)
-	GetParentBlockRemarkAnchor(ctx context.Context, remarkID, blockID int64) ([]byte, *int, bool, error)
+	GetParentBlockRemarkAnchor(ctx context.Context, remarkID, blockID int64) (int64, []byte, *int, bool, error)
 	ListOpenHumanDeckRemarks(ctx context.Context, deckID, threadID int64, humanAgentIDs []int64) ([]domain.BlockRemark, error)
 }

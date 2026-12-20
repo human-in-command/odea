@@ -69,10 +69,22 @@ func (s *ContentService) AddDeckGlobalRemark(ctx context.Context, deckID, thread
 }
 
 // ResolveParentRemarkAnchor loads the anchor of replyTo on blockID when a
-// reply did not supply its own anchor, inheriting anchorVersion when unset.
-func (s *ContentService) ResolveParentRemarkAnchor(ctx context.Context, replyTo, blockID int64, anchorVersion *int) ([]byte, *int, bool) {
-	anchor, parentVer, found, err := s.repo.GetParentBlockRemarkAnchor(ctx, replyTo, blockID)
-	if err != nil || !found {
+// reply did not supply its own anchor, inheriting anchorVersion when unset and
+// only when actor can read both the current thread and the parent remark's thread.
+func (s *ContentService) ResolveParentRemarkAnchor(ctx context.Context, actor domain.Actor, threadID, replyTo, blockID int64, anchorVersion *int) ([]byte, *int, bool) {
+	if replyTo <= 0 {
+		return nil, anchorVersion, false
+	}
+	parentThreadID, anchor, parentVer, found, err := s.repo.GetParentBlockRemarkAnchor(ctx, replyTo, blockID)
+	if err != nil || !found || parentThreadID <= 0 {
+		return nil, anchorVersion, false
+	}
+	checkIDs := []int64{parentThreadID}
+	if threadID > 0 {
+		checkIDs = append(checkIDs, threadID)
+	}
+	readable, err := s.FilterReadableThreadIDs(ctx, actor, 0, checkIDs)
+	if err != nil || !readable[parentThreadID] || (threadID > 0 && !readable[threadID]) {
 		return nil, anchorVersion, false
 	}
 	if anchorVersion == nil {

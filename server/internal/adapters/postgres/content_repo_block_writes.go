@@ -255,7 +255,7 @@ func (r *ContentRepo) LoadProposalAcceptTarget(ctx context.Context, proposalID i
 	q := QuerierFromContext(ctx, r.pool)
 	var t ports.ProposalAcceptTarget
 	err := q.QueryRow(ctx, `
-		SELECT p.block_id, p.operation, p.content, p.caption, p.version_base, p.state,
+		SELECT p.block_id, p.thread_id, p.operation, p.content, p.caption, p.version_base, p.state,
 		       b.owner_agent, b.type, b.version, b.position, b.content, b.attachment_id,
 		       b.caption, b.status, b.archived_at, d.archived_at
 		FROM block_proposals p
@@ -264,7 +264,7 @@ func (r *ContentRepo) LoadProposalAcceptTarget(ctx context.Context, proposalID i
 		WHERE p.id = $1
 		FOR UPDATE OF p, b
 	`, proposalID).Scan(
-		&t.BlockID, &t.Operation, &t.Content, &t.Caption, &t.VersionBase, &t.State,
+		&t.BlockID, &t.ThreadID, &t.Operation, &t.Content, &t.Caption, &t.VersionBase, &t.State,
 		&t.BlockOwner, &t.BlockType, &t.BlockVersion, &t.BlockPos, &t.BlockContent, &t.BlockAttach,
 		&t.BlockCaption, &t.BlockStatus, &t.BlockArchive, &t.DeckArchived,
 	)

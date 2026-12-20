@@ -132,28 +132,29 @@ func (r *ContentRepo) GetAgentIdentity(ctx context.Context, agentID int64) (doma
 	return author, nil
 }
 
-func (r *ContentRepo) GetParentBlockRemarkAnchor(ctx context.Context, remarkID, blockID int64) ([]byte, *int, bool, error) {
+func (r *ContentRepo) GetParentBlockRemarkAnchor(ctx context.Context, remarkID, blockID int64) (int64, []byte, *int, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
+		parentThreadID      int64
 		parentAnchor        []byte
 		parentAnchorVersion *int
 	)
 	err := q.QueryRow(ctx, `
-		SELECT anchor, anchor_version
+		SELECT thread_id, anchor, anchor_version
 		FROM block_remarks
 		WHERE id = $1 AND block_id = $2
-	`, remarkID, blockID).Scan(&parentAnchor, &parentAnchorVersion)
+	`, remarkID, blockID).Scan(&parentThreadID, &parentAnchor, &parentAnchorVersion)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil, false, nil
+			return 0, nil, nil, false, nil
 		}
-		return nil, nil, false, err
+		return 0, nil, nil, false, err
 	}
 	trimmed := bytes.TrimSpace(parentAnchor)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
-		return nil, nil, false, nil
+		return 0, nil, nil, false, nil
 	}
-	return trimmed, parentAnchorVersion, true, nil
+	return parentThreadID, trimmed, parentAnchorVersion, true, nil
 }
 
 func (r *ContentRepo) ListOpenHumanDeckRemarks(ctx context.Context, deckID, threadID int64, humanAgentIDs []int64) ([]domain.BlockRemark, error) {
