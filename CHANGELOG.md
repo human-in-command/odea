@@ -2,7 +2,7 @@
 
 A short, hand-written summary of each stable version. Full release notes are generated from merged pull requests when a version is tagged and published on GitHub Releases. A breaking change is flagged with `!` in its pull request title and described in a `## Breaking` section of that pull request, which the release notes then carry.
 
-## v1.0.0 — unreleased
+## v1.0.0 — 2026-12-20
 
 Odea 1.0 is the first stable line. Since v0.5.0:
 
