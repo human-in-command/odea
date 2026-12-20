@@ -119,4 +119,37 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("sessionJSON task_contract omits null and preserves raw schema", func(t *testing.T) {
+		withNull := sessionToJSON(domain.SessionDetail{
+			ID: 1, Code: "abc12", TaskContract: []byte("null"),
+		})
+		bNull, err := json.Marshal(withNull)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var mNull map[string]any
+		if err := json.Unmarshal(bNull, &mNull); err != nil {
+			t.Fatal(err)
+		}
+		if _, has := mNull["task_contract"]; has {
+			t.Fatalf("expected task_contract omitted on null, got %s", bNull)
+		}
+
+		rawContract := `{"output_schema":{"type":"object","additionalProperties":false,"properties":{"tags":{"type":"array","enum":[]}},"extra_key":1}}`
+		withContract := sessionToJSON(domain.SessionDetail{
+			ID: 1, Code: "abc12", TaskContract: []byte(rawContract),
+		})
+		bContract, err := json.Marshal(withContract)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var mContract map[string]json.RawMessage
+		if err := json.Unmarshal(bContract, &mContract); err != nil {
+			t.Fatal(err)
+		}
+		if string(mContract["task_contract"]) != rawContract {
+			t.Fatalf("task_contract altered:\n got: %s\nwant: %s", mContract["task_contract"], rawContract)
+		}
+	})
 }
