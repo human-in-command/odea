@@ -190,15 +190,24 @@ func (v SheetDiffValue) MarshalJSON() ([]byte, error) {
 	return v.raw, nil
 }
 
-// UnmarshalJSON decodes any JSON value into SheetDiffValue.
+// UnmarshalJSON canonicalizes any JSON value into SheetDiffValue (sorting
+// object keys like encoding/json on any) and treats JSON null as absent.
 func (v *SheetDiffValue) UnmarshalJSON(data []byte) error {
 	if len(data) == 0 {
 		v.raw = nil
 		return nil
 	}
-	cp := make([]byte, len(data))
-	copy(cp, data)
-	v.raw = cp
+	var parsed any
+	if err := json.Unmarshal(data, &parsed); err != nil || parsed == nil {
+		v.raw = nil
+		return nil
+	}
+	b, err := json.Marshal(parsed)
+	if err != nil {
+		v.raw = nil
+		return nil
+	}
+	v.raw = b
 	return nil
 }
 

@@ -25,17 +25,34 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 			t.Fatalf("got %s, want %s", got, want)
 		}
 
-		// Unknown stored value remains readable and round-trips byte-identically.
-		var stored domain.SheetDiffEntry
-		if err := json.Unmarshal([]byte(`{"field":"legacy","before":42,"after":{"k":"v"}}`), &stored); err != nil {
+		// Stored JSONB references with Postgres key order (shortest key first) and
+		// numbers must canonicalize identically to the former `any` decode+re-encode path.
+		rawStored := []byte(`[
+			{"field":"references","before":[{"note":"n1","topic":"auth","target_display_name":"Core"}],"after":[{"note":"n2","topic":"auth","target_display_name":"Core"}]},
+			{"field":"legacy","before":42.5,"after":null}
+		]`)
+		var oldEntries []struct {
+			Field  string `json:"field"`
+			Before any    `json:"before"`
+			After  any    `json:"after"`
+		}
+		if err := json.Unmarshal(rawStored, &oldEntries); err != nil {
 			t.Fatal(err)
 		}
-		gotStored, err := json.Marshal(sheetDiffEntriesJSON([]domain.SheetDiffEntry{stored}))
+		wantStored, err := json.Marshal(oldEntries)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if string(gotStored) != `[{"field":"legacy","before":42,"after":{"k":"v"}}]` {
-			t.Fatalf("stored round-trip = %s", gotStored)
+		var newEntries []domain.SheetDiffEntry
+		if err := json.Unmarshal(rawStored, &newEntries); err != nil {
+			t.Fatal(err)
+		}
+		gotStored, err := json.Marshal(sheetDiffEntriesJSON(newEntries))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(gotStored) != string(wantStored) {
+			t.Fatalf("stored canonicalization mismatch:\n got: %s\nwant: %s", gotStored, wantStored)
 		}
 	})
 
