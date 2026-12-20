@@ -10,25 +10,25 @@ import (
 // UsageSessionRow holds the aggregated session, agent, machine, context, and
 // token counter fields needed to assemble the UI usage screen.
 type UsageSessionRow struct {
-	ID              int64
-	Code            string
-	Role            string
-	Agent           string
-	AgentType       string
-	Machine         string
-	Repo            string
-	Adapter         string
-	ToolAccountID   *int64
-	AccountProvider string
-	AccountLabel    string
-	BillingTier     domain.BillingTier
-	Model           *string
-	Reasoning       *string
-	StartedAt       time.Time
-	EndedAt         *time.Time
-	ContextUsed     *int
-	ContextMax      *int
-	ContextNature   *string
+	ID                 int64
+	Code               string
+	Role               string
+	Agent              string
+	AgentType          string
+	Machine            string
+	Repo               string
+	Adapter            string
+	ToolAccountID      *int64
+	AccountProvider    string
+	AccountLabel       string
+	BillingTier        domain.BillingTier
+	Model              *string
+	Reasoning          *string
+	StartedAt          time.Time
+	EndedAt            *time.Time
+	ContextUsed        *int
+	ContextMax         *int
+	ContextNature      *string
 	InTok              int64
 	OutTok             int64
 	CRTok              int64
