@@ -130,7 +130,7 @@ func (rt *Router) loadRecentItems(ctx context.Context, actor domain.Actor, c rec
 		SELECT msg.id, msg.thread_id, msg.kind,
 		       COALESCE(a.id, 0),
 		       COALESCE(a.name, ''),
-		       COALESCE(CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora' ELSE a.name || '@' || m.name END, ''),
+		       COALESCE(CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END, ''),
 		       COALESCE(a.agent_type, ''),
 		       COALESCE(
 		         (a.id IS NOT NULL AND COALESCE(a.user_id, m.owner_user_id) IS NOT NULL AND COALESCE(a.user_id, m.owner_user_id) <> $1)

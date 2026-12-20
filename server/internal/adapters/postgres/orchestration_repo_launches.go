@@ -35,7 +35,7 @@ func (r *OrchestrationRepo) CreateLaunchThread(ctx context.Context, ownerUserID 
 			var machID int64
 			mErr := q.QueryRow(ctx, `
 				INSERT INTO machines (owner_user_id, name, kind, is_interface, created_at)
-				VALUES ($1, 'agora', 'application', TRUE, $2)
+				VALUES ($1, 'odea', 'application', TRUE, $2)
 				ON CONFLICT (owner_user_id, name) DO UPDATE SET is_interface = TRUE
 				RETURNING id
 			`, ownerUserID, now).Scan(&machID)
@@ -48,7 +48,7 @@ func (r *OrchestrationRepo) CreateLaunchThread(ctx context.Context, ownerUserID 
 			}
 			aErr := q.QueryRow(ctx, `
 				INSERT INTO agents (machine_id, agent_type, name, repo, user_id, created_at, last_seen_at)
-				VALUES ($1, 'human', $2, 'agora', $3, $4, $4)
+				VALUES ($1, 'human', $2, 'odea', $3, $4, $4)
 				ON CONFLICT (machine_id, name) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
 				RETURNING id
 			`, machID, login, ownerUserID, now).Scan(&creatorAgentID)
@@ -133,7 +133,7 @@ func ensureLaunchBriefHumanAgent(ctx context.Context, q Querier, actor domain.Ac
 	var machID int64
 	mErr := q.QueryRow(ctx, `
 		INSERT INTO machines (owner_user_id, name, kind, is_interface, created_at)
-		VALUES ($1, 'agora', 'application', TRUE, $2)
+		VALUES ($1, 'odea', 'application', TRUE, $2)
 		ON CONFLICT (owner_user_id, name) DO UPDATE SET is_interface = TRUE
 		RETURNING id
 	`, uid, now).Scan(&machID)
@@ -147,7 +147,7 @@ func ensureLaunchBriefHumanAgent(ctx context.Context, q Querier, actor domain.Ac
 	var authorAgentID int64
 	aErr := q.QueryRow(ctx, `
 		INSERT INTO agents (machine_id, agent_type, name, repo, user_id, created_at, last_seen_at)
-		VALUES ($1, 'human', $2, 'agora', $3, $4, $4)
+		VALUES ($1, 'human', $2, 'odea', $3, $4, $4)
 		ON CONFLICT (machine_id, name) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
 		RETURNING id
 	`, machID, login, uid, now).Scan(&authorAgentID)

@@ -25,21 +25,17 @@ export function normKey(raw) {
  * - Standalone peers (not in any of my teams) sit on the perimeter outside any team quarter,
  *   oriented toward their own shared-thread barycenter when available;
  * - The organization outer dotted ring sits at `orgR` enclosing all quarters and peers.
+ *
+ * @param {number} myCircleR
+ * @param {Record<string, any> | null | undefined} sharing
+ * @param {Array<Record<string, any>>} [extSessions]
+ * @param {{ teamAngles?: Map<*, number>, peerAngles?: Map<string, number>, r?: Partial<typeof G5> } | null} [targets]
  */
 export function layoutB2Perimeter(myCircleR, sharing, extSessions = [], targets = null) {
   const teams = Array.isArray(sharing && sharing.teams) ? sharing.teams : [];
   const standalonePeers = Array.isArray(sharing && sharing.standalonePeers) ? sharing.standalonePeers : [];
   const teamAngles = targets && targets.teamAngles instanceof Map ? targets.teamAngles : null;
   const peerAngles = targets && targets.peerAngles instanceof Map ? targets.peerAngles : null;
-
-  const peerTargetAngle = (p) => {
-    if (!peerAngles || !p) return null;
-    const byName = p.name ? peerAngles.get(normKey(p.name)) : undefined;
-    if (Number.isFinite(byName)) return byName;
-    const byHandle = p.handle ? peerAngles.get(normKey(p.handle)) : undefined;
-    if (Number.isFinite(byHandle)) return byHandle;
-    return null;
-  };
 
   // Count external sessions per normalized owner name to size satellite circles cleanly.
   const extCountByOwner = new Map();
@@ -53,15 +49,102 @@ export function layoutB2Perimeter(myCircleR, sharing, extSessions = [], targets 
   const rIn = myCircleR + r.margeQuartier;
   const baseOrbitR = rIn + satR + r.margePersonne;
 
-  const sectorGap = 0.24;
-  const topGap = 0.30;
+  const { teamSpecs, standaloneArc, standaloneSpecs } = perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rIn, baseOrbitR);
+
+  const needsTwoTiers = perimeterNeedsTwoTiers(teamSpecs, satR, baseOrbitR);
+  const rTier1 = baseOrbitR;
+  const rTier2 = needsTwoTiers ? rTier1 + satR * 2 + 20 : baseOrbitR;
+  // nobody around: the last circle is mine
+  const alone = !teams.length && !standalonePeers.length && !(extSessions || []).length;
+  const rOut = alone ? myCircleR : (needsTwoTiers ? rTier2 : baseOrbitR) + satR + r.margePersonne;
+  const orgR = sharing && sharing.organization ? rOut + r.margeOrganisation : rOut;
+
+  const arc = { satR, rTier1, rTier2, needsTwoTiers, extCountByOwner };
+  const quarters = [];
+  const satellites = [];
+  for (const spec of teamSpecs) {
+    const aMid = (spec.aStart + spec.aEnd) / 2;
+    const q = {
+      id: spec.team.id,
+      name: spec.team.name,
+      aStart: spec.aStart,
+      aEnd: spec.aEnd,
+      aMid,
+      rIn,
+      rOut,
+    };
+    quarters.push(q);
+    const rawPeers = spec.team.peers || [];
+    const orderedPeers = peerAngles && rawPeers.some((p) => Number.isFinite(peerTargetAngle(peerAngles, p)))
+      ? rawPeers
+        .map((p, idx) => {
+          const ang = peerTargetAngle(peerAngles, p);
+          return { p, idx, off: Number.isFinite(ang) ? angularDiff(ang, aMid) : 0 };
+        })
+        .sort((a, b) => (a.off - b.off) || (a.idx - b.idx))
+        .map((x) => x.p)
+      : rawPeers;
+    satellites.push(...placeArc(arc, orderedPeers, spec.aStart, spec.aEnd, spec.team.id, false));
+  }
+  if (standaloneSpecs.length) {
+    for (const spec of standaloneSpecs) {
+      satellites.push(...placeArc(arc, [spec.peer], spec.aStart, spec.aEnd, null, true));
+    }
+  } else if (standalonePeers.length && standaloneArc) {
+    satellites.push(...placeArc(arc, standalonePeers, standaloneArc.aStart, standaloneArc.aEnd, null, true));
+  }
+
+  return {
+    myCircleR,
+    rIn,
+    rOut,
+    orgR,
+    satR,
+    twoTiers: needsTwoTiers,
+    quarters,
+    satellites,
+    organization: sharing && sharing.organization ? { name: sharing.organization.name } : null,
+  };
+}
+
+const SECTOR_GAP = 0.24;
+const TOP_GAP = 0.30;
+
+/**
+ * @param {Map<string, number> | null} peerAngles
+ * @param {Record<string, any> | null | undefined} p
+ * @returns {number | null}
+ */
+function peerTargetAngle(peerAngles, p) {
+  if (!peerAngles || !p) return null;
+  const byName = p.name ? peerAngles.get(normKey(p.name)) : undefined;
+  if (Number.isFinite(byName)) return byName;
+  const byHandle = p.handle ? peerAngles.get(normKey(p.handle)) : undefined;
+  if (Number.isFinite(byHandle)) return byHandle;
+  return null;
+}
+
+/**
+ * The angular sector of each team, and of the standalone peers (one each, or one shared arc).
+ *
+ * @param {Array<Record<string, any>>} teams
+ * @param {Array<Record<string, any>>} standalonePeers
+ * @param {Map<*, number> | null} teamAngles
+ * @param {Map<string, number> | null} peerAngles
+ * @param {number} satR
+ * @param {number} rIn
+ * @param {number} baseOrbitR
+ */
+function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rIn, baseOrbitR) {
+  const sectorGap = SECTOR_GAP;
+  const topGap = TOP_GAP;
   const teamSpecs = [];
   let standaloneArc = null;
   const standaloneSpecs = [];
 
   const hasAnyTarget = Boolean(
     (teamAngles && teams.some((t) => Number.isFinite(teamAngles.get(t.id))))
-    || (peerAngles && standalonePeers.some((p) => Number.isFinite(peerTargetAngle(p)))),
+    || (peerAngles && standalonePeers.some((p) => Number.isFinite(peerTargetAngle(peerAngles, p)))),
   );
 
   if (hasAnyTarget) {
@@ -85,7 +168,7 @@ export function layoutB2Perimeter(myCircleR, sharing, extSessions = [], targets 
         kind: 'standalone',
         peer: p,
         span: singleSatSpan,
-        target: peerTargetAngle(p),
+        target: peerTargetAngle(peerAngles, p),
       });
     });
 
@@ -124,6 +207,7 @@ export function layoutB2Perimeter(myCircleR, sharing, extSessions = [], targets 
     }
   } else if (teams.length >= 3) {
     // Distribute all teams (plus a standalone slot if present) clockwise from top+topGap/2.
+    /** @type {Array<{kind: string, team?: Record<string, any>, w: number}>} */
     const slots = teams.map((t) => ({ kind: 'team', team: t, w: Math.max(2, (t.peers || []).length) }));
     if (standalonePeers.length) {
       const midIdx = Math.floor(slots.length / 2);
@@ -144,152 +228,106 @@ export function layoutB2Perimeter(myCircleR, sharing, extSessions = [], targets 
   } else if (standalonePeers.length) {
     standaloneArc = { aStart: -Math.PI / 2 + topGap, aEnd: Math.PI * 1.5 - topGap };
   }
+  return { teamSpecs, standaloneArc, standaloneSpecs };
+}
 
-  // Determine whether any quarter needs a staggered two-tier arc (> 6 people or tight arc).
+/**
+ * Whether any quarter needs a staggered two-tier arc (> 6 people or tight arc).
+ *
+ * @param {Array<{team: Record<string, any>, aStart: number, aEnd: number}>} teamSpecs
+ * @param {number} satR
+ * @param {number} baseOrbitR
+ */
+function perimeterNeedsTwoTiers(teamSpecs, satR, baseOrbitR) {
   const minAngStepBase = 2 * Math.asin(Math.min(0.95, (satR + 12) / baseOrbitR));
-  let needsTwoTiers = false;
   for (const spec of teamSpecs) {
     const n = (spec.team.peers || []).length;
-    if (n > 6) { needsTwoTiers = true; break; }
+    if (n > 6) return true;
     if (n > 1) {
       const span = spec.aEnd - spec.aStart;
       const pad = Math.min(span * 0.22, Math.asin(Math.min(0.9, (satR + 12) / baseOrbitR)));
-      if ((span - 2 * pad) / (n - 1) < minAngStepBase) { needsTwoTiers = true; break; }
+      if ((span - 2 * pad) / (n - 1) < minAngStepBase) return true;
     }
   }
+  return false;
+}
 
-  const rTier1 = baseOrbitR;
-  const rTier2 = needsTwoTiers ? rTier1 + satR * 2 + 20 : baseOrbitR;
-  // nobody around: the last circle is mine
-  const alone = !teams.length && !standalonePeers.length && !(extSessions || []).length;
-  const rOut = alone ? myCircleR : (needsTwoTiers ? rTier2 : baseOrbitR) + satR + r.margePersonne;
-  const orgR = sharing && sharing.organization ? rOut + r.margeOrganisation : rOut;
+/**
+ * @typedef {{ satR: number, rTier1: number, rTier2: number, needsTwoTiers: boolean, extCountByOwner: Map<string, number> }} ArcPlan
+ */
 
-  const placeArc = (peers, aStart, aEnd, teamId, standalone) => {
-    const out = [];
-    const n = peers.length;
-    if (!n) return out;
-    const span = aEnd - aStart;
-    const angPad = Math.min(span * 0.24, Math.asin(Math.min(0.9, (satR + 12) / rTier1)));
-    const lo = aStart + angPad;
-    const hi = aEnd - angPad;
-    const usable = Math.max(0, hi - lo);
-    const stepSingle = n > 1 ? usable / (n - 1) : Infinity;
-    const minStep = 2 * Math.asin(Math.min(0.95, (satR + 12) / rTier1));
-    const useTwo = needsTwoTiers && (n > 6 || stepSingle < minStep);
+/**
+ * @param {ArcPlan} arc
+ * @param {Record<string, any>} p
+ * @param {*} teamId
+ * @param {boolean} standalone
+ * @param {number} angle
+ * @param {number} orbitR
+ */
+function satelliteAt(arc, p, teamId, standalone, angle, orbitR) {
+  return {
+    id: p.id || `h:${p.handle}`,
+    handle: p.handle,
+    name: p.name,
+    teamId,
+    standalone,
+    angle,
+    orbitR,
+    x: Math.cos(angle) * orbitR,
+    z: Math.sin(angle) * orbitR,
+    r: arc.satR,
+    agentCount: arc.extCountByOwner.get(normKey(p.name)) || 0,
+  };
+}
 
-    if (!useTwo) {
-      for (let i = 0; i < n; i++) {
-        const angle = n === 1 ? (aStart + aEnd) / 2 : lo + (i / (n - 1)) * usable;
-        const orbitR = rTier1;
-        const p = peers[i];
-        out.push({
-          id: p.id || `h:${p.handle}`,
-          handle: p.handle,
-          name: p.name,
-          teamId,
-          standalone,
-          angle,
-          orbitR,
-          x: Math.cos(angle) * orbitR,
-          z: Math.sin(angle) * orbitR,
-          r: satR,
-          agentCount: extCountByOwner.get(normKey(p.name)) || 0,
-        });
-      }
-      return out;
-    }
+/**
+ * @param {ArcPlan} arc
+ * @param {Array<Record<string, any>>} peers
+ * @param {number} aStart
+ * @param {number} aEnd
+ * @param {*} teamId
+ * @param {boolean} standalone
+ * @returns {Array<Record<string, any>>}
+ */
+function placeArc(arc, peers, aStart, aEnd, teamId, standalone) {
+  const { satR, rTier1, rTier2, needsTwoTiers } = arc;
+  const out = [];
+  const n = peers.length;
+  if (!n) return out;
+  const span = aEnd - aStart;
+  const angPad = Math.min(span * 0.24, Math.asin(Math.min(0.9, (satR + 12) / rTier1)));
+  const lo = aStart + angPad;
+  const hi = aEnd - angPad;
+  const usable = Math.max(0, hi - lo);
+  const stepSingle = n > 1 ? usable / (n - 1) : Infinity;
+  const minStep = 2 * Math.asin(Math.min(0.95, (satR + 12) / rTier1));
+  const useTwo = needsTwoTiers && (n > 6 || stepSingle < minStep);
 
-    // Staggered two-tier arc: outer tier gets ceil(n/2), inner tier gets floor(n/2).
-    const nOuter = Math.ceil(n / 2);
-    const nInner = n - nOuter;
-    const angPad2 = Math.min(span * 0.20, Math.asin(Math.min(0.9, (satR + 10) / rTier2)));
-    const lo2 = aStart + angPad2;
-    const hi2 = aEnd - angPad2;
-    const usable2 = Math.max(0, hi2 - lo2);
-    for (let i = 0; i < nOuter; i++) {
-      const angle = nOuter === 1 ? (aStart + aEnd) / 2 : lo2 + (i / (nOuter - 1)) * usable2;
-      const p = peers[i * 2];
-      out.push({
-        id: p.id || `h:${p.handle}`,
-        handle: p.handle,
-        name: p.name,
-        teamId,
-        standalone,
-        angle,
-        orbitR: rTier2,
-        x: Math.cos(angle) * rTier2,
-        z: Math.sin(angle) * rTier2,
-        r: satR,
-        agentCount: extCountByOwner.get(normKey(p.name)) || 0,
-      });
-    }
-    for (let i = 0; i < nInner; i++) {
-      const frac = nInner === 1 ? 0.5 : (i + 0.5) / nInner;
-      const angle = lo + frac * usable;
-      const p = peers[i * 2 + 1];
-      out.push({
-        id: p.id || `h:${p.handle}`,
-        handle: p.handle,
-        name: p.name,
-        teamId,
-        standalone,
-        angle,
-        orbitR: rTier1,
-        x: Math.cos(angle) * rTier1,
-        z: Math.sin(angle) * rTier1,
-        r: satR,
-        agentCount: extCountByOwner.get(normKey(p.name)) || 0,
-      });
+  if (!useTwo) {
+    for (let i = 0; i < n; i++) {
+      const angle = n === 1 ? (aStart + aEnd) / 2 : lo + (i / (n - 1)) * usable;
+      out.push(satelliteAt(arc, peers[i], teamId, standalone, angle, rTier1));
     }
     return out;
-  };
-
-  const quarters = [];
-  const satellites = [];
-  for (const spec of teamSpecs) {
-    const aMid = (spec.aStart + spec.aEnd) / 2;
-    const q = {
-      id: spec.team.id,
-      name: spec.team.name,
-      aStart: spec.aStart,
-      aEnd: spec.aEnd,
-      aMid,
-      rIn,
-      rOut,
-    };
-    quarters.push(q);
-    const rawPeers = spec.team.peers || [];
-    const orderedPeers = peerAngles && rawPeers.some((p) => Number.isFinite(peerTargetAngle(p)))
-      ? rawPeers
-        .map((p, idx) => {
-          const ang = peerTargetAngle(p);
-          return { p, idx, off: Number.isFinite(ang) ? angularDiff(ang, aMid) : 0 };
-        })
-        .sort((a, b) => (a.off - b.off) || (a.idx - b.idx))
-        .map((x) => x.p)
-      : rawPeers;
-    satellites.push(...placeArc(orderedPeers, spec.aStart, spec.aEnd, spec.team.id, false));
-  }
-  if (standaloneSpecs.length) {
-    for (const spec of standaloneSpecs) {
-      satellites.push(...placeArc([spec.peer], spec.aStart, spec.aEnd, null, true));
-    }
-  } else if (standalonePeers.length && standaloneArc) {
-    satellites.push(...placeArc(standalonePeers, standaloneArc.aStart, standaloneArc.aEnd, null, true));
   }
 
-  return {
-    myCircleR,
-    rIn,
-    rOut,
-    orgR,
-    satR,
-    twoTiers: needsTwoTiers,
-    quarters,
-    satellites,
-    organization: sharing && sharing.organization ? { name: sharing.organization.name } : null,
-  };
+  // Staggered two-tier arc: outer tier gets ceil(n/2), inner tier gets floor(n/2).
+  const nOuter = Math.ceil(n / 2);
+  const nInner = n - nOuter;
+  const angPad2 = Math.min(span * 0.20, Math.asin(Math.min(0.9, (satR + 10) / rTier2)));
+  const lo2 = aStart + angPad2;
+  const hi2 = aEnd - angPad2;
+  const usable2 = Math.max(0, hi2 - lo2);
+  for (let i = 0; i < nOuter; i++) {
+    const angle = nOuter === 1 ? (aStart + aEnd) / 2 : lo2 + (i / (nOuter - 1)) * usable2;
+    out.push(satelliteAt(arc, peers[i * 2], teamId, standalone, angle, rTier2));
+  }
+  for (let i = 0; i < nInner; i++) {
+    const frac = nInner === 1 ? 0.5 : (i + 0.5) / nInner;
+    const angle = lo + frac * usable;
+    out.push(satelliteAt(arc, peers[i * 2 + 1], teamId, standalone, angle, rTier1));
+  }
+  return out;
 }
 
 /**

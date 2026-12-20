@@ -472,8 +472,6 @@ const FROZEN_JS_OVER_CAP = {
   'decks-pure.js': 2433,
   'documents-pure.js': 927,
   'machines-pure.js': 1406,
-  'network-g5-pure.js': 2084,
-  'network-pure.js': 2049,
 };
 
 const FROZEN_CSS_OVER_CAP = {};

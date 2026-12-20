@@ -166,7 +166,7 @@ export function toggleTracking(tid) {
 
 let handleHuman = null;
 export function setHuman(login) {
-  handleHuman = login ? `${String(login)}@agora` : null;
+  handleHuman = login ? `${String(login)}@odea` : null;
 }
 export function getHumanHandle() {
   return handleHuman;

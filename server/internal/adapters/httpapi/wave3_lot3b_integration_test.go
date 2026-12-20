@@ -129,7 +129,7 @@ func TestWave3Lot3B_GetRequestOptionsAndReadsFrom(t *testing.T) {
 
 	// Ensure human agent is in the thread and post a structured question.
 	var humanHandle string
-	if err := h.pool.QueryRow(ctx, `SELECT name || '@agora' FROM agents WHERE agent_type = 'human' AND user_id = $1 LIMIT 1`, h.ownerUserID).Scan(&humanHandle); err != nil {
+	if err := h.pool.QueryRow(ctx, `SELECT name || '@odea' FROM agents WHERE agent_type = 'human' AND user_id = $1 LIMIT 1`, h.ownerUserID).Scan(&humanHandle); err != nil {
 		// Trigger human creation via UI message first or direct insert.
 		var humanID int64
 		if err := h.pool.QueryRow(ctx, `
@@ -139,7 +139,7 @@ func TestWave3Lot3B_GetRequestOptionsAndReadsFrom(t *testing.T) {
 		`, h.machineID, h.ownerUserID).Scan(&humanID); err != nil {
 			t.Fatalf("create human agent: %v", err)
 		}
-		humanHandle = "owner@agora"
+		humanHandle = "owner@odea"
 	}
 
 	resp, raw := rtJSON(t, h.srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
@@ -253,7 +253,7 @@ func TestWave3Lot3B_UIQuestionAnswerAndCloseGuards(t *testing.T) {
 	resp, raw = rtJSON(t, h.srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Shared request for human and agent",
 		"request": map[string]any{
-			"recipients": []string{humanName + "@agora", "q-agent@workstation#" + bCode},
+			"recipients": []string{humanName + "@odea", "q-agent@workstation#" + bCode},
 		},
 	}, h.sessionHeaders(aCode))
 	mustStatus(t, resp, raw, http.StatusCreated)
@@ -285,7 +285,7 @@ func TestWave3Lot3B_UIQuestionAnswerAndCloseGuards(t *testing.T) {
 	resp, raw = rtJSON(t, h.srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content": "Another question for closed-thread check",
 		"request": map[string]any{
-			"recipients": []string{humanName + "@agora"},
+			"recipients": []string{humanName + "@odea"},
 			"additional": true,
 		},
 	}, h.sessionHeaders(aCode))
@@ -397,7 +397,7 @@ func TestWave3Lot3B_CreateDecisionGuards(t *testing.T) {
 		t.Fatalf("non-human said_by code = %q, want invalid_field; body=%s", code, string(raw))
 	}
 
-	// 4. Bare name "alice" normalizes to "alice@agora" and succeeds.
+	// 4. Bare name "alice" normalizes to "alice@odea" and succeeds.
 	resp, raw = rtJSON(t, h.srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decisions", tid), map[string]any{
 		"text":    "Use PostgreSQL 17",
 		"said_by": "alice",
@@ -413,9 +413,15 @@ func TestWave3Lot3B_CreateDecisionGuards(t *testing.T) {
 	if err := json.Unmarshal(raw, &decOut); err != nil {
 		t.Fatalf("decode decision: %v", err)
 	}
-	if !decOut.SaidByHuman || decOut.SaidBy.ID != h1ID || decOut.SaidBy.Handle != "alice@agora" {
+	if !decOut.SaidByHuman || decOut.SaidBy.ID != h1ID || decOut.SaidBy.Handle != "alice@odea" {
 		t.Fatalf("unexpected decision said_by: %+v", decOut)
 	}
+	// Legacy @agora suffix is refused (no compatibility alias).
+	resp, raw = rtJSON(t, h.srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decisions", tid), map[string]any{
+		"text":    "Legacy suffix must be rejected",
+		"said_by": "alice@agora",
+	}, h.sessionHeaders(aCode))
+	mustStatus(t, resp, raw, http.StatusUnprocessableEntity)
 
 	// 5. message_id belonging to another thread or < reads_from returns 404.
 	otherTID := h.openThread(t, "Other thread", 0, "dec-holder@workstation#"+aCode)

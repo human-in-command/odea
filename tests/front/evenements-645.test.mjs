@@ -32,7 +32,7 @@ cas('une adresse technique devient un nom d’affichage', () => {
   assert.equal(E.readableName('nomad-control-cursor-agent@nomade#Parti socialiste'), 'Parti socialiste');
   assert.equal(E.readableName('web-portal-claude@host#Conducteur du cycle « Livraison du lot du 08/10 » (Opus)'),
     'Conducteur du cycle « Livraison du lot du 08/10 » (Opus)');
-  assert.equal(E.readableName('emma@agora'), 'Emma');
+  assert.equal(E.readableName('emma@odea'), 'Emma');
   assert.equal(E.readableName('Emma'), 'Emma');
   assert.equal(E.readableName('forge-demo-cursor-agent@host'), 'forge-demo-cursor-agent');
   assert.equal(E.readableName(''), 'une session');
@@ -43,7 +43,7 @@ cas('une adresse technique devient un nom d’affichage', () => {
 
 cas('ouverture : qui, et comment', () => {
   assert.equal(phrase('opened', { actor: { name: 'Emma' }, par: 'humain' }), 'Emma a ouvert le fil');
-  assert.equal(phrase('opened', { actor: { name: 'Emma' }, with: ['emma@agora', 'Expert UX'], par: 'agent' }),
+  assert.equal(phrase('opened', { actor: { name: 'Emma' }, with: ['emma@odea', 'Expert UX'], par: 'agent' }),
     'Emma a ouvert le fil avec Emma, Expert UX');
   assert.equal(phrase('opened', { actor: { name: 'Emma' }, launch: true, par: 'agent' }),
     'Emma a ouvert le fil pour y lancer une session');
@@ -91,7 +91,7 @@ cas('lancement_echec : une ligne à part, ambre', () => {
 
 cas('invitation : lancée, relais, en attente, expirée, acceptée, simple', () => {
   assert.equal(phrase('invited',
-    { cause: 'launch', invitee: 'demo-ops-claude@host « Expert UX »', actor: { name: 'emma@agora' }, historique: true }),
+    { cause: 'launch', invitee: 'demo-ops-claude@host « Expert UX »', actor: { name: 'emma@odea' }, historique: true }),
     'Expert UX a rejoint le fil');
   assert.equal(phrase('invited',
     { cause: 'handoff', handoff: { predecessor: 'web-portal-claude@host « Conducteur du cycle »', successor: 'web-portal-claude@host#volak', auto: true } }),
@@ -196,7 +196,7 @@ cas('le nom qui ouvre la phrase porte `qui` (gras de la pastille)', () => {
   assert.equal(E.eventRendering(evt('closed_cold', { days_text: '3.2', fil: 88 })).qui, null);
   assert.equal(E.eventRendering(evt('wake', { what: 'occurrence', number: 1, text: 'x' })).qui, null);
   // The sentence stays whole: the bold part is taken from it by prefix.
-  const r = E.eventRendering(evt('joined', { participant: 'emma@agora', par: 'agent' }));
+  const r = E.eventRendering(evt('joined', { participant: 'emma@odea', par: 'agent' }));
   assert.equal(r.qui, 'Emma');
   assert.equal(r.texte.startsWith(r.qui), true);
 });
@@ -312,7 +312,7 @@ cas('un message normal, une demande : pas une ligne d’evenement', () => {
 const LANCEMENT = evt('launch', { actor: { name: 'Emma' }, action: 551, machine: 'host', ou: 'dépôt demo-ops', outil: 'claude-code', role: 'Expert UX' }, { id: 12513 });
 const LANCEMENT_FAIT = evt('launch_done', { action: 551, machine: 'host',
   ou: 'dépôt demo-ops', outil: 'claude-code' }, { id: 12514 });
-const ENTREE = evt('invited', { cause: 'launch', invitee: 'demo-ops-claude@host « Expert UX »', actor: { name: 'emma@agora' }, historique: true }, { id: 12515 });
+const ENTREE = evt('invited', { cause: 'launch', invitee: 'demo-ops-claude@host « Expert UX »', actor: { name: 'emma@odea' }, historique: true }, { id: 12515 });
 
 cas('lancement + lancée + entrée : « X a rejoint le fil — lancée par Y »', () => {
   const g = E.mergeEvents([LANCEMENT, LANCEMENT_FAIT, ENTREE]);
@@ -391,7 +391,7 @@ cas('le retrait lu d’une page entière : la carte lit sa ligne où qu’elle s
   const emma = { id: 12576, kind: 'message', content: 'Ok, pourquoi…',
     created_at: '2026-10-12T09:09:00Z' };
   const ouverture = evt('document', { actor: { name: 'demo-ops-claude@host' }, title: 'Pour toi : questions longues', deck: true, document_id: 146 }, { id: 12577 });
-  const retiree = evt('request_withdrawn', { actor: { name: 'emma@agora' }, reason: 'remplacée', request_id: 12575 },
+  const retiree = evt('request_withdrawn', { actor: { name: 'emma@odea' }, reason: 'remplacée', request_id: 12575 },
     { id: 12582 });
   const groupes = E.mergeEvents([question, emma, ouverture, retiree]);
   assert.equal(groupes.length, 4);
@@ -427,7 +427,7 @@ cas('la question en mémoire reçoit le retrait de sa ligne', () => {
   assert.equal(g.rendu.raison, 'remplacée');
   // without a reason in the line, the withdrawal stays complete
   const sobre = E.withdrawnQuestion(question, evt('request_withdrawn',
-    { actor: { name: 'emma@agora' }, request_id: 12537 }, { id: 12539, created_at: '2026-10-12T11:00:00Z' }));
+    { actor: { name: 'emma@odea' }, request_id: 12537 }, { id: 12539, created_at: '2026-10-12T11:00:00Z' }));
   assert.equal(sobre.removed_at, '2026-10-12T11:00:00Z');
   assert.equal(sobre.removal_reason, null);
 });
@@ -435,7 +435,7 @@ cas('la question en mémoire reçoit le retrait de sa ligne', () => {
 cas('une annonce retirée se dit comme une question', () => {
   const question = { id: 12560, kind: 'request', content: 'Chargement des maquettes',
     request: { announcement: { state: 'open' } }, created_at: '2026-10-12T09:00:00Z' };
-  const retiree = evt('request_withdrawn', { actor: { name: 'emma@agora' }, reason: 'doublon', request_id: 12560 },
+  const retiree = evt('request_withdrawn', { actor: { name: 'emma@odea' }, reason: 'doublon', request_id: 12560 },
     { id: 12561 });
   const g = E.mergeEvents([question, retiree]);
   assert.equal(g.length, 1);

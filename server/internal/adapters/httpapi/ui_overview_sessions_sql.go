@@ -61,7 +61,7 @@ func uiOverviewSessionsSQL() string {
 		)
 		SELECT s.id, a.id, m.id, COALESCE(m.owner_user_id, 0), COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
 		       s.code, COALESCE(s.role, ''),
-		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora' ELSE a.name || '@' || m.name END,
+		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
 		       a.name,
 		       ` + sessionRepoSQLExpr("'aucun'") + `, a.agent_type, s.started_at, s.ended_at, s.last_seen_at,
 		       s.wake_mode, s.model, s.reasoning, s.delivery_blocked,

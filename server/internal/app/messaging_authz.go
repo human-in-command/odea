@@ -293,7 +293,7 @@ func (s *MessagingService) resolveActorIdentity(ctx context.Context, actor domai
 		return resolvedActorIdentity{
 			agentID: agent.ID,
 			userID:  &uid,
-			handle:  user.Login + "@agora",
+			handle:  domain.FormatHumanHandle(user.Login),
 		}, nil
 	default:
 		return resolvedActorIdentity{}, domain.Forbidden(

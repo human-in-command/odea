@@ -263,7 +263,7 @@ func TestOpusAuditO2Integration(t *testing.T) {
 		"X-Odea-Session": sessCode,
 	}
 
-	// Create a personal thread as operator (adds operator@agora as human participant)
+	// Create a personal thread as operator (adds operator@odea as human participant)
 	// and invite the agent session.
 	resp, thResp := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Audit verification thread",

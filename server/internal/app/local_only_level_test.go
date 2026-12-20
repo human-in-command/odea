@@ -51,3 +51,28 @@ func TestLocalOnlyMachineFallsBackToBasicAtStandard(t *testing.T) {
 		t.Fatalf("line = %q, want the short sentence naming both levels", line)
 	}
 }
+
+// A level whose models are all saturated is still served by its best one, but
+// the pick states no "level unavailable" reason in Unavailable: launches that
+// read it (effort kept on a continuation, marks) are unchanged. The reason a
+// wake needs is carried apart, in SaturatedReason.
+func TestPickSaturatedBestQuotaLeavesUnavailableEmpty(t *testing.T) {
+	now := time.Date(2026, 1, 8, 12, 0, 0, 0, time.UTC)
+	b := levelsPanelBoard(now, map[string]float64{"anthropic": 100, "google": 100, "zai": 100})
+
+	// Only the saturated subscriptions are offered.
+	var offered []domain.AvailableModel
+	for _, m := range b.models {
+		if m.Account == "anthropic" {
+			offered = append(offered, m)
+		}
+	}
+	b.models = offered
+	choice, reason := b.pick(domain.StandardRank)
+	if choice == nil || reason != "saturated_best_quota" {
+		t.Fatalf("pick = %+v (%s), want a saturated best-quota pick", choice, reason)
+	}
+	if !choice.Saturated || choice.Unavailable != "" {
+		t.Fatalf("saturated pick = Saturated %v, Unavailable %q; want true and empty", choice.Saturated, choice.Unavailable)
+	}
+}
