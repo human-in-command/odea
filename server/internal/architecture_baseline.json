@@ -205,7 +205,7 @@
     "server/internal/adapters/httpapi/handlers_ui_launch.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_logins.go": 3,
     "server/internal/adapters/httpapi/handlers_ui_machine_choices.go": 1,
-    "server/internal/adapters/httpapi/handlers_ui_message_thread.go": 2,
+    "server/internal/adapters/httpapi/handlers_ui_message_thread.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_operations.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_org_admin.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_org_members.go": 0,
@@ -306,7 +306,7 @@
     "server/internal/adapters/httpapi/ui_session_batches.go": 1,
     "server/internal/adapters/httpapi/ui_session_quadruplet.go": 0,
     "server/internal/adapters/httpapi/ui_session_settings.go": 1,
-    "server/internal/adapters/httpapi/ui_thread_visible.go": 1
+    "server/internal/adapters/httpapi/ui_thread_visible.go": 0
   },
   "httpapi_sql_total": 312,
   "httpapi_untyped_maps": {
