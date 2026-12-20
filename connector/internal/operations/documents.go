@@ -6,7 +6,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // -- documents --
@@ -89,7 +88,7 @@ func (g *Operations) deposit(a A, text *string) (Output, error) {
 	}
 	body := pyjson.O("title", a.v("title"), "content", textOf(text))
 	if a.v("display") != nil {
-		body.Set("display", words.Wire(words.Display, a.v("display")))
+		body.Set("display", a.v("display"))
 	}
 	if dest != nil {
 		body.Set("audience", dest)
@@ -181,13 +180,13 @@ func (g *Operations) display(a A, _ *string) (Output, error) {
 		if err != nil {
 			return Output{}, err
 		}
-		return Output{Text: "default display: " + s(words.Wire(words.Display, r.Get("display"))), Raw: raw}, nil
+		return Output{Text: "default display: " + s(r.Get("display")), Raw: raw}, nil
 	}
-	r, raw, err := g.sending("PUT", "/api/v3/me/display", pyjson.O("display", words.Wire(words.Display, a.v("value"))))
+	r, raw, err := g.sending("PUT", "/api/v3/me/display", pyjson.O("display", a.v("value")))
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok default display: " + s(words.Wire(words.Display, r.Get("display"))), Raw: raw}, nil
+	return Output{Text: "ok default display: " + s(r.Get("display")), Raw: raw}, nil
 }
 
 // archiveMark: "(archived)" when the list carries a date.

@@ -1,12 +1,8 @@
 package httpapi
 
 import (
-	"errors"
-	"fmt"
 	"net/http"
 	"strings"
-
-	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -76,10 +72,9 @@ func (rt *Router) handleUISession(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	hasPasskeys := rt.passkeysAvailable(r)
-	if hasPasskeys {
-		var count int64
-		if err := rt.deps.DB.QueryRow(r.Context(), `SELECT COUNT(*) FROM auth_factors WHERE kind = 'passkey'`).Scan(&count); err == nil {
-			hasPasskeys = count > 0
+	if hasPasskeys && rt.deps.UI != nil {
+		if ok, err := rt.deps.UI.HasPasskeyFactors(r.Context()); err == nil {
+			hasPasskeys = ok
 		}
 	}
 	WriteJSON(w, http.StatusOK, uiSessionResponse{
@@ -104,20 +99,13 @@ func (rt *Router) handleGetDisplay(w http.ResponseWriter, r *http.Request) {
 		))
 		return
 	}
-	val := domain.MessageDisplayInline
-	var raw *string
-	var err error
-	if !strings.HasPrefix(r.URL.Path, "/api/v3/ui/") && actor.AgentID > 0 {
-		err = rt.deps.DB.QueryRow(r.Context(), `SELECT display FROM agents WHERE id = $1`, actor.AgentID).Scan(&raw)
-	} else if actor.UserID > 0 {
-		err = rt.deps.DB.QueryRow(r.Context(), `SELECT display FROM users WHERE id = $1`, actor.UserID).Scan(&raw)
-	}
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("read display preference: %w", err))
+	if !rt.ensureUIService(w, r) {
 		return
 	}
-	if raw != nil && domain.MessageDisplay(*raw).Valid() {
-		val = domain.MessageDisplay(*raw)
+	val, err := rt.deps.UI.GetDisplayPreference(r.Context(), actor, strings.HasPrefix(r.URL.Path, "/api/v3/ui/"))
+	if err != nil {
+		WriteError(w, r, rt.deps.Logger, err)
+		return
 	}
 	WriteJSON(w, http.StatusOK, uiDisplayResponse{
 		Display: val,
@@ -125,8 +113,9 @@ func (rt *Router) handleGetDisplay(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleSetDisplay(w http.ResponseWriter, r *http.Request) {
+	uiScoped := strings.HasPrefix(r.URL.Path, "/api/v3/ui/")
 	var actor domain.Actor
-	if strings.HasPrefix(r.URL.Path, "/api/v3/ui/") {
+	if uiScoped {
 		var err error
 		actor, err = rt.requireUIOperator(r)
 		if err != nil {
@@ -144,6 +133,9 @@ func (rt *Router) handleSetDisplay(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if !rt.ensureUIService(w, r) {
+		return
+	}
 	var body struct {
 		Display string `json:"display"`
 	}
@@ -151,24 +143,9 @@ func (rt *Router) handleSetDisplay(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	val := domain.MessageDisplay(strings.TrimSpace(strings.ToLower(body.Display)))
-	if !val.Valid() {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Display preference must be 'inline' or 'large'.",
-			"Send {\"display\": \"inline\"} or {\"display\": \"large\"}.",
-			apiv3.FieldProblem{Name: "display", Problem: "must be 'inline' or 'large'"},
-		))
-		return
-	}
-	var dbErr error
-	if !strings.HasPrefix(r.URL.Path, "/api/v3/ui/") && actor.AgentID > 0 {
-		_, dbErr = rt.deps.DB.Exec(r.Context(), `UPDATE agents SET display = $1 WHERE id = $2`, val, actor.AgentID)
-	} else if actor.UserID > 0 {
-		_, dbErr = rt.deps.DB.Exec(r.Context(), `UPDATE users SET display = $1 WHERE id = $2`, val, actor.UserID)
-	}
-	if dbErr != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("persist display preference: %w", dbErr))
+	val, err := rt.deps.UI.SetDisplayPreference(r.Context(), actor, uiScoped, body.Display)
+	if err != nil {
+		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, uiDisplayResponse{
