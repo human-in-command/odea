@@ -12,9 +12,6 @@ func TestNamedTypesValid(t *testing.T) {
 	if !ThreadState("open").Valid() || ThreadState("opened").Valid() {
 		t.Fatal("ThreadState.Valid")
 	}
-	if !WakeMode("poll").Valid() || WakeMode("").Valid() {
-		t.Fatal("WakeMode.Valid")
-	}
 	if !SessionState("will_not_answer").Valid() || SessionState("silent").Valid() {
 		t.Fatal("SessionState.Valid")
 	}
@@ -119,12 +116,6 @@ func TestNamedTypesValid(t *testing.T) {
 	}
 	if !ReconnectStep("link").Valid() || ReconnectStep("pending").Valid() {
 		t.Fatal("ReconnectStep.Valid")
-	}
-	if !PresenceState("available").Valid() || PresenceState("offline").Valid() {
-		t.Fatal("PresenceState.Valid")
-	}
-	if !RelaunchState("restarted").Valid() || RelaunchState("pending").Valid() {
-		t.Fatal("RelaunchState.Valid")
 	}
 	if !BreadcrumbKind("life_sign").Valid() || BreadcrumbKind("unknown").Valid() {
 		t.Fatal("BreadcrumbKind.Valid")

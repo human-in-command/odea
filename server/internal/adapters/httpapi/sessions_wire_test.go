@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"testing"
 
-	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // TestSessionsWireBytes freezes the exact JSON bytes emitted by
-// connectorSessionsResponseJSON and sessionJSON before moving Session,
-// OptionalNull, WakeMode, RelaunchState, and PresenceState to shared/apiv3.
+// ConnectorSessionsResponse and Session after moving Session, OptionalNull,
+// WakeMode, RelaunchState, and PresenceState to shared/apiv3.
 func TestSessionsWireBytes(t *testing.T) {
 	t.Parallel()
 
@@ -21,21 +21,23 @@ func TestSessionsWireBytes(t *testing.T) {
 	presAt := "2026-12-20T10:05:00Z"
 
 	cases := []struct {
-		name string
-		in   any
-		want string
+		name      string
+		in        any
+		want      string
+		roundTrip bool
 	}{
 		{
 			name: "connector_sessions_empty",
-			in: connectorSessionsResponseJSON{
+			in: apiv3.ConnectorSessionsResponse{
 				Machine:  "sentinel",
-				Sessions: []sessionJSON{},
+				Sessions: []apiv3.Session{},
 			},
-			want: `{"machine":"sentinel","sessions":[]}`,
+			want:      `{"machine":"sentinel","sessions":[]}`,
+			roundTrip: true,
 		},
 		{
 			name: "session_minimal_absent_optionals",
-			in: sessionJSON{
+			in: apiv3.Session{
 				ID:            11,
 				SessionID:     11,
 				Code:          "ab12c",
@@ -46,18 +48,19 @@ func TestSessionsWireBytes(t *testing.T) {
 				Machine:       "sentinel",
 				Repo:          "/repo",
 				Role:          "dev",
-				WakeMode:      domain.WakeModePush,
-				RelaunchState: domain.RelaunchStateNone,
+				WakeMode:      apiv3.WakeModePush,
+				RelaunchState: apiv3.RelaunchStateNone,
 				StartedAt:     "2026-12-20T09:00:00Z",
 				LastSeenAt:    "2026-12-20T10:00:00Z",
 			},
-			want: `{"id":11,"session_id":11,"code":"ab12c","handle":"agent@sentinel#ab12c","name":"agent","agent_type":"claude-code","adapter":"claude-code","session_key":null,"pid":null,"machine":"sentinel","repo":"/repo","role":"dev","wake_mode":"push","relaunch_state":"none","started_at":"2026-12-20T09:00:00Z","last_seen_at":"2026-12-20T10:00:00Z"}`,
+			want:      `{"id":11,"session_id":11,"code":"ab12c","handle":"agent@sentinel#ab12c","name":"agent","agent_type":"claude-code","adapter":"claude-code","session_key":null,"pid":null,"machine":"sentinel","repo":"/repo","role":"dev","wake_mode":"push","relaunch_state":"none","started_at":"2026-12-20T09:00:00Z","last_seen_at":"2026-12-20T10:00:00Z"}`,
+			roundTrip: true,
 		},
 		{
 			name: "session_full_with_optionals_and_unknown_enums",
-			in: connectorSessionsResponseJSON{
+			in: apiv3.ConnectorSessionsResponse{
 				Machine: "sentinel",
-				Sessions: []sessionJSON{
+				Sessions: []apiv3.Session{
 					{
 						ID:            12,
 						SessionID:     12,
@@ -71,16 +74,16 @@ func TestSessionsWireBytes(t *testing.T) {
 						Machine:       "sentinel",
 						Repo:          "/repo",
 						Role:          "worker",
-						WakeMode:      domain.WakeMode("future_wake"),
-						RelaunchState: domain.RelaunchState("future_relaunch"),
+						WakeMode:      apiv3.WakeMode("future_wake"),
+						RelaunchState: apiv3.RelaunchState("future_relaunch"),
 						StartedAt:     "2026-12-20T09:00:00Z",
 						LastSeenAt:    "2026-12-20T10:00:00Z",
 						TaskContract:  json.RawMessage(`{"type":"object"}`),
-						Deliverer:     optPtr(&deliv),
-						MeasuredAt:    optPtr(&meas),
-						Presence:      optValue(domain.PresenceState("future_presence")),
-						PresenceNote:  optPtr(&presNote),
-						PresenceAt:    optPtr(&presAt),
+						Deliverer:     apiv3.OptPtr(&deliv),
+						MeasuredAt:    apiv3.OptPtr(&meas),
+						Presence:      apiv3.OptValue(apiv3.PresenceState("future_presence")),
+						PresenceNote:  apiv3.OptPtr(&presNote),
+						PresenceAt:    apiv3.OptPtr(&presAt),
 					},
 				},
 			},
@@ -88,19 +91,20 @@ func TestSessionsWireBytes(t *testing.T) {
 		},
 		{
 			name: "session_explicit_null_optionals",
-			in: sessionJSON{
+			in: apiv3.Session{
 				ID:            13,
 				SessionID:     13,
 				Code:          "ef56g",
-				WakeMode:      domain.WakeModePoll,
-				RelaunchState: domain.RelaunchStateRestarted,
-				Deliverer:     optNull[string](),
-				MeasuredAt:    optNull[string](),
-				Presence:      optNull[domain.PresenceState](),
-				PresenceNote:  optNull[string](),
-				PresenceAt:    optNull[string](),
+				WakeMode:      apiv3.WakeModePoll,
+				RelaunchState: apiv3.RelaunchStateRestarted,
+				Deliverer:     apiv3.OptNull[string](),
+				MeasuredAt:    apiv3.OptNull[string](),
+				Presence:      apiv3.OptNull[apiv3.PresenceState](),
+				PresenceNote:  apiv3.OptNull[string](),
+				PresenceAt:    apiv3.OptNull[string](),
 			},
-			want: `{"id":13,"session_id":13,"code":"ef56g","handle":"","name":"","agent_type":"","adapter":"","session_key":null,"pid":null,"machine":"","repo":"","role":"","wake_mode":"poll","relaunch_state":"restarted","started_at":"","last_seen_at":"","deliverer":null,"measured_at":null,"presence":null,"presence_note":null,"presence_at":null}`,
+			want:      `{"id":13,"session_id":13,"code":"ef56g","handle":"","name":"","agent_type":"","adapter":"","session_key":null,"pid":null,"machine":"","repo":"","role":"","wake_mode":"poll","relaunch_state":"restarted","started_at":"","last_seen_at":"","deliverer":null,"measured_at":null,"presence":null,"presence_note":null,"presence_at":null}`,
+			roundTrip: true,
 		},
 	}
 
@@ -112,6 +116,35 @@ func TestSessionsWireBytes(t *testing.T) {
 			}
 			if string(got) != tc.want {
 				t.Fatalf("bytes changed:\n got %s\nwant %s", got, tc.want)
+			}
+			if !tc.roundTrip {
+				return
+			}
+			switch tc.in.(type) {
+			case apiv3.Session:
+				var decoded apiv3.Session
+				if err := json.Unmarshal(got, &decoded); err != nil {
+					t.Fatalf("round-trip unmarshal: %v", err)
+				}
+				remarshaled, err := json.Marshal(decoded)
+				if err != nil {
+					t.Fatalf("round-trip marshal: %v", err)
+				}
+				if string(remarshaled) != tc.want {
+					t.Fatalf("round-trip bytes changed:\n got %s\nwant %s", remarshaled, tc.want)
+				}
+			case apiv3.ConnectorSessionsResponse:
+				var decoded apiv3.ConnectorSessionsResponse
+				if err := json.Unmarshal(got, &decoded); err != nil {
+					t.Fatalf("round-trip unmarshal: %v", err)
+				}
+				remarshaled, err := json.Marshal(decoded)
+				if err != nil {
+					t.Fatalf("round-trip marshal: %v", err)
+				}
+				if string(remarshaled) != tc.want {
+					t.Fatalf("round-trip bytes changed:\n got %s\nwant %s", remarshaled, tc.want)
+				}
 			}
 		})
 	}

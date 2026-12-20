@@ -142,7 +142,7 @@ func TestReadSessionsTolerance(t *testing.T) {
 				if err != nil {
 					t.Fatalf("pyjson.Load: %v", err)
 				}
-				gotID, gotOK := sessionIDOfKey(servedSessions(parsed), tc.wantKey)
+				gotID, gotOK := sessionIDOfKey(servedSessions([]byte(tc.raw), parsed), tc.wantKey)
 				if gotOK != tc.wantFound || gotID != tc.wantID {
 					t.Fatalf("sessionIDOfKey(%q) = (%d, %v), want (%d, %v)",
 						tc.wantKey, gotID, gotOK, tc.wantID, tc.wantFound)

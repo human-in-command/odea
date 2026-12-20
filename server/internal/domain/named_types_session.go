@@ -1,5 +1,7 @@
 package domain
 
+import "odea/shared/apiv3"
+
 // SessionState is the structural state of a session as the pulse, the session
 // sheet and the delivery receipts show it. It is not the activity of the agent
 // (working, waiting, idle) nor the presence of a person (available, busy, away).
@@ -197,47 +199,28 @@ func AllStarterStates() []StarterState {
 // Valid reports whether s is one of the closed list.
 func (s StarterState) Valid() bool { return inList(s, AllStarterStates()) }
 
-// PresenceState is the self-declared presence of a running session.
-type PresenceState string
+// PresenceState aliases apiv3.PresenceState so domain and httpapi share the
+// closed list defined once in shared/apiv3.
+type PresenceState = apiv3.PresenceState
 
 // Presence states.
 const (
-	PresenceStateAvailable PresenceState = "available"
-	PresenceStateBusy      PresenceState = "busy"
-	PresenceStateAway      PresenceState = "away"
+	PresenceStateAvailable = apiv3.PresenceStateAvailable
+	PresenceStateBusy      = apiv3.PresenceStateBusy
+	PresenceStateAway      = apiv3.PresenceStateAway
 )
 
-// AllPresenceStates returns every session presence state.
-func AllPresenceStates() []PresenceState {
-	return []PresenceState{PresenceStateAvailable, PresenceStateBusy, PresenceStateAway}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s PresenceState) Valid() bool { return inList(s, AllPresenceStates()) }
-
-// RelaunchState is the relaunch status of a session in pulse.
-type RelaunchState string
+// RelaunchState aliases apiv3.RelaunchState so domain and httpapi share the
+// closed list defined once in shared/apiv3.
+type RelaunchState = apiv3.RelaunchState
 
 // Relaunch states.
 const (
-	RelaunchStateNone      RelaunchState = "none"
-	RelaunchStateParallel  RelaunchState = "parallel"
-	RelaunchStateQuestion  RelaunchState = "question"
-	RelaunchStateRestarted RelaunchState = "restarted"
+	RelaunchStateNone      = apiv3.RelaunchStateNone
+	RelaunchStateParallel  = apiv3.RelaunchStateParallel
+	RelaunchStateQuestion  = apiv3.RelaunchStateQuestion
+	RelaunchStateRestarted = apiv3.RelaunchStateRestarted
 )
-
-// AllRelaunchStates returns every session relaunch state.
-func AllRelaunchStates() []RelaunchState {
-	return []RelaunchState{
-		RelaunchStateNone,
-		RelaunchStateParallel,
-		RelaunchStateQuestion,
-		RelaunchStateRestarted,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s RelaunchState) Valid() bool { return inList(s, AllRelaunchStates()) }
 
 // UsageWindowName is a named time window for the UI usage endpoint.
 type UsageWindowName string
