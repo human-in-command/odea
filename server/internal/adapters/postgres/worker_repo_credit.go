@@ -99,8 +99,8 @@ func (r *WorkerRepo) ListOwnerToolAccounts(ctx context.Context, ownerUserID int6
 	for rows.Next() {
 		var (
 			a                   domain.ToolAccount
-			billingTier         string
-			billingTierOverride string
+			billingTier         domain.BillingTier
+			billingTierOverride domain.BillingTier
 			autoPickState       string
 		)
 		if err := rows.Scan(
@@ -111,8 +111,8 @@ func (r *WorkerRepo) ListOwnerToolAccounts(ctx context.Context, ownerUserID int6
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}
-		a.BillingTier = domain.NormalizeBillingTier(domain.BillingTier(billingTier), a.Type)
-		a.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(billingTierOverride)))
+		a.BillingTier = domain.NormalizeBillingTier(billingTier, a.Type)
+		a.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(string(billingTierOverride))))
 		a.AutoPick = domain.EffectiveAutoPick(autoPickState, domain.EffectiveAccountBillingTier(a))
 		out = append(out, a)
 	}

@@ -16,7 +16,11 @@ import (
 // initialized non-nil so they serialize as [].
 
 // uiSessionEffort is the "effort" object of a session row.
+// Level is the reasoning-effort slug the connector reported: the connector
+// owns this free text (it echoes the session's reasoning), it is not a closed
+// server list, so it stays a plain string.
 type uiSessionEffort struct {
+	// exception: connector-owned reasoning-effort slug (free text), not a closed server list.
 	Level  string `json:"level"`
 	Source string `json:"source"`
 }
@@ -52,9 +56,9 @@ type uiSessionLastActivity struct {
 // ReasonCode is a code from a closed list, never prose: the screen writes the
 // sentence, in the language of the reader.
 type uiSessionEndPolicy struct {
-	Mode       string `json:"mode"`
-	Via        string `json:"via,omitempty"`
-	ReasonCode string `json:"reason_code,omitempty"`
+	Mode       domain.SessionEndMode `json:"mode"`
+	Via        string                `json:"via,omitempty"`
+	ReasonCode string                `json:"reason_code,omitempty"`
 }
 
 // uiSessionActionRef references a pending action targeting the session.
@@ -62,7 +66,7 @@ type uiSessionActionRef struct {
 	ID          int64              `json:"id"`
 	State       domain.ActionState `json:"state"`
 	RequestedAt string             `json:"requested_at"`
-	Level       string             `json:"level,omitempty"`
+	Level       domain.EffortLevel `json:"level,omitempty"`
 }
 
 // uiSessionAnswer is why a session will not answer for now (#895): one state
@@ -119,7 +123,7 @@ type uiSessionItem struct {
 	Waiting             *bool                   `json:"waiting"`
 	Model               *string                 `json:"model"`
 	Effort              *uiSessionEffort        `json:"effort"`
-	Level               *string                 `json:"level"`
+	Level               *domain.CognitiveLevel  `json:"level"`
 	RequestedLevel      *string                 `json:"requested_level"`
 	HotEffort           bool                    `json:"hot_effort"`
 	RequestedEffort     *uiSessionActionRef     `json:"requested_effort"`

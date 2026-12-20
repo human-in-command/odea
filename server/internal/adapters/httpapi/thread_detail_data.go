@@ -90,7 +90,7 @@ func (rt *Router) loadThreadGuests(ctx context.Context, threadID int64, now time
 			Name:        name,
 			Permissions: perms,
 			SeenAt:      nullableTimeStr(seenAt),
-			State:       state,
+			State:       domain.GatewayState(state),
 		}
 		if activatedAt != nil {
 			g.Presence = buildGatewayPresence(seenAt, prevCallAt, readUpto, now)
@@ -122,7 +122,7 @@ func (rt *Router) loadHibernatedHandoffs(ctx context.Context, sessionIDs []int64
 		var st, trig string
 		var hasNote bool
 		if rows.Scan(&sid, &hid, &st, &hasNote, &trig) == nil {
-			out[sid] = threadHandoffResponse{HasNote: &hasNote, ID: &hid, State: st, Trigger: &trig}
+			out[sid] = threadHandoffResponse{HasNote: &hasNote, ID: &hid, State: domain.HandoffState(st), Trigger: &trig}
 		}
 	}
 	rows.Close()

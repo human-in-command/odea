@@ -261,8 +261,8 @@ func (r *OrchestrationRepo) aliasedToolAccount(ctx context.Context, ownerUserID 
 func (r *OrchestrationRepo) GetToolAccountByID(ctx context.Context, id int64) (domain.ToolAccount, error) {
 	var (
 		out                 domain.ToolAccount
-		billingTier         string
-		billingTierOverride *string
+		billingTier         domain.BillingTier
+		billingTierOverride *domain.BillingTier
 		preferredTool       *string
 	)
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
@@ -274,9 +274,9 @@ func (r *OrchestrationRepo) GetToolAccountByID(ctx context.Context, id int64) (d
 	if err != nil {
 		return domain.ToolAccount{}, fmt.Errorf("read tool account %d: %w", id, err)
 	}
-	out.BillingTier = domain.NormalizeBillingTier(domain.BillingTier(billingTier), out.Type)
+	out.BillingTier = domain.NormalizeBillingTier(billingTier, out.Type)
 	if billingTierOverride != nil {
-		out.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(*billingTierOverride)))
+		out.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(string(*billingTierOverride))))
 	}
 	if preferredTool != nil {
 		out.PreferredTool = *preferredTool

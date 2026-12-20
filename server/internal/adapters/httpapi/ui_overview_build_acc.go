@@ -305,7 +305,7 @@ func (rt *Router) buildOverviewThreadEntry(ot overviewThreadRow, acc *overviewTh
 	return uiOverviewThread{
 		ID:                ot.id,
 		Subject:           ot.subj,
-		State:             ot.state,
+		State:             domain.ThreadState(ot.state),
 		TeamID:            ot.teamID,
 		Members:           members,
 		HumanMembers:      humanMembers,

@@ -63,7 +63,7 @@ func (m *memIncidentRepo) ListIncidents(_ context.Context, filter domain.Inciden
 		if filter.Since != nil && inc.CreatedAt.Before(*filter.Since) {
 			continue
 		}
-		if filter.Kind != "" && inc.Kind != filter.Kind {
+		if filter.Kind != "" && string(inc.Kind) != filter.Kind {
 			continue
 		}
 		if filter.Severity != "" && inc.Severity != filter.Severity {

@@ -314,7 +314,7 @@ func sessionActivityParts(now time.Time, p ports.SessionPresence) (state, detail
 	state, turn = "unknown", "0"
 	actObj, inTurn := buildSessionActivityView(now, nil, &p, nil)
 	if actObj != nil && actObj.State != "" && !actObj.Stale {
-		state = actObj.State
+		state = string(actObj.State)
 		if actObj.Detail != nil {
 			detail = *actObj.Detail
 		}

@@ -71,7 +71,7 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 		Sessions: []uiUsageSessionItem{{
 			ID: 7, Role: usageStrPtr("dev"), Agent: "a", AgentType: "gemini",
 			Tool: "gemini", Machine: "m", Repository: "r", Spaces: []string{},
-			Level: usageStrPtr("advanced"), ToolAccountID: &acc,
+			Level: usageLevelPtr("advanced"), ToolAccountID: &acc,
 			BillingTier: &tier, QuotaSharePct: &share, ThreadID: &tid,
 			RequestsMeasure: domain.RequestsNotReported,
 			Bars:            [][5]int64{{1, 2, 3, 4, 5}},
