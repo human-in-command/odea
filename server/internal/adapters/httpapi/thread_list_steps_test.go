@@ -9,7 +9,7 @@ import (
 func TestAnnouncementToJSONSteps(t *testing.T) {
 	agent, sess, other := int64(5), int64(9), int64(10)
 	actor := domain.Actor{UserID: 1, AgentID: agent, SessionID: sess}
-	human := agentIdentityRow{AgentID: agent, OwnerUserID: 1, AgentType: "human", Handle: "louis@agora"}
+	human := agentIdentityRow{AgentID: agent, OwnerUserID: 1, AgentType: "human", Handle: "louis@odea"}
 	known := map[int64]agentIdentityRow{agent: human}
 
 	open := announcementToJSON(actor, announcementRow{msgID: 1, teamID: 2}, known, nil)

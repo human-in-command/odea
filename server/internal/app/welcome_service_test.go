@@ -93,7 +93,7 @@ func TestWelcomeServiceFullAssembly(t *testing.T) {
 	deliv := "connector"
 	delivAt := now.Add(-10 * time.Second)
 	originTID := int64(55)
-	humanHandle := "owner@agora"
+	humanHandle := "owner@odea"
 	humanName := "Owner"
 
 	repo := &welcomeMockSessionRepo{

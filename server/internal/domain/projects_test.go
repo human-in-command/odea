@@ -171,7 +171,7 @@ func TestDetectEditAlertAndExposureAuditAndGuards(t *testing.T) {
 		Title:        "Old",
 		Mission:      "Old mission",
 		AuthorKind:   "human",
-		AuthorLabel:  "owner@agora",
+		AuthorLabel:  "owner@odea",
 		CreatedAt:    now.Add(-2 * time.Hour),
 	}
 	nextAgent := RepositorySheetVersion{

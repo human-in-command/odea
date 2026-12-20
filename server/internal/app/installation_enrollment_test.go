@@ -204,8 +204,13 @@ func TestVerifyInstallationCode(t *testing.T) {
 			t.Fatalf("empty machine got (%+v, %v)", res, err)
 		}
 
-		_, err = svc(&installMachineStub{codeRec: baseRec}).VerifyInstallationCode(context.Background(), "h", "agora")
+		_, err = svc(&installMachineStub{codeRec: baseRec}).VerifyInstallationCode(context.Background(), "h", "odea")
 		assertInstallRefusal(t, err, 422, apiv3.CodeInvalidMachine)
+
+		res, err = svc(&installMachineStub{codeRec: baseRec}).VerifyInstallationCode(context.Background(), "h", "agora")
+		if err != nil || res.State != "free" {
+			t.Fatalf("agora machine got (%+v, %v), want free", res, err)
+		}
 
 		_, err = svc(&installMachineStub{codeRec: baseRec, isOwnerOp: true}).VerifyInstallationCode(context.Background(), "h", "box1")
 		assertInstallRefusal(t, err, 409, apiv3.CodeInvalidMachine)

@@ -63,7 +63,7 @@ test('un passage modifié se repère par son contexte encore là, sinon rien', (
   assert.equal(T.locate(texte, { quote: 'x', before: '', after: '' }), null);
 });
 
-const emma = { handle: 'emma@agora', name: 'emma', agent_type: 'human' };
+const emma = { handle: 'emma@odea', name: 'emma', agent_type: 'human' };
 const agent = { handle: 'sc@host', name: 'sc', agent_type: 'claude-code', session_code: 'kibat', session_role: 'Lot 634' };
 const R = (id, block, anchor, author = emma, etat = 'intact') => ({ id, block, body: `r${id}`, author, created_at: '2026-10-10T12:00:00Z',
   anchor, anchor_version: anchor ? 2 : null, anchor_state: anchor ? etat : null });
@@ -138,10 +138,10 @@ test('le nombre de remarques sous chaque titre du texte', () => {
 test('ce que l’agent relit : la ligne de odea travail lire, la citation, le texte', () => {
   const maintenant = new Date('2026-10-10T15:00:00Z');
   const r = R(12, 9, { quote: 'La base d’Odea' }, emma);
-  assert.deepEqual(T.agentView(r, maintenant), ['── remarque #12 · emma@agora · 14:00', 'sur « La base d’Odea »', 'r12']);
+  assert.deepEqual(T.agentView(r, maintenant), ['── remarque #12 · emma@odea · 14:00', 'sur « La base d’Odea »', 'r12']);
   const m = { ...R(13, 9, { quote: 'vieux' }, agent, 'modified'), created_at: '2026-10-09T08:05:00Z' };
   assert.deepEqual(T.agentView(m, maintenant), ['── remarque #13 · sc@host « Lot 634 » · 09/10 10:05', 'sur « vieux » · passage modifié', 'r13']);
-  assert.deepEqual(T.agentView(R(14, null, null), maintenant), ['── remarque #14 · emma@agora · 14:00', 'r14']);
+  assert.deepEqual(T.agentView(R(14, null, null), maintenant), ['── remarque #14 · emma@odea · 14:00', 'r14']);
 });
 
 test('l’en-tête d’une carte de passage modifié dit depuis quelle version', () => {
@@ -180,5 +180,5 @@ test('« Résolue » : le chemin du geste, la ligne repliée, ce que l’agent r
   assert.equal(T.resolvedLabel('emma', 'il y a 2 min'), 'Résolue par emma · il y a 2 min');
   assert.equal(T.resolvedLabel(null, ''), 'Résolue');
   const r = { ...R(12, 9, { quote: 'La base d’Odea' }, emma), resolved_at: '2026-10-10T14:00:00Z' };
-  assert.equal(T.agentView(r, new Date('2026-10-10T15:00:00Z'))[0], '── remarque #12 · emma@agora · 14:00 (résolue)');
+  assert.equal(T.agentView(r, new Date('2026-10-10T15:00:00Z'))[0], '── remarque #12 · emma@odea · 14:00 (résolue)');
 });
