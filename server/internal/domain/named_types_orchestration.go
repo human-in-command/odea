@@ -371,3 +371,132 @@ func AllQuotaForecastVerdicts() []QuotaForecastVerdict {
 
 // Valid reports whether v is one of the closed list.
 func (v QuotaForecastVerdict) Valid() bool { return inList(v, AllQuotaForecastVerdicts()) }
+
+// CognitiveLevel is a launch intelligence tier slug (LevelRoles). An empty
+// value means no level was resolved; unknown stored values are kept as-is.
+type CognitiveLevel string
+
+// Cognitive levels.
+const (
+	CognitiveLevelBasic    CognitiveLevel = "basic"
+	CognitiveLevelStandard CognitiveLevel = "standard"
+	CognitiveLevelAdvanced CognitiveLevel = "advanced"
+	CognitiveLevelExpert   CognitiveLevel = "expert"
+	CognitiveLevelMax      CognitiveLevel = "max"
+)
+
+// AllCognitiveLevels returns every cognitive level.
+func AllCognitiveLevels() []CognitiveLevel {
+	return []CognitiveLevel{
+		CognitiveLevelBasic, CognitiveLevelStandard, CognitiveLevelAdvanced,
+		CognitiveLevelExpert, CognitiveLevelMax,
+	}
+}
+
+// Valid reports whether l is one of the closed list.
+func (l CognitiveLevel) Valid() bool { return inList(l, AllCognitiveLevels()) }
+
+// SessionEndMode is how ending a session from the sessions list would proceed.
+type SessionEndMode string
+
+// Session end modes.
+const (
+	SessionEndModeNone      SessionEndMode = "none"
+	SessionEndModeAgoraOnly SessionEndMode = "agora_only"
+	SessionEndModeProcess   SessionEndMode = "process"
+)
+
+// AllSessionEndModes returns every session end mode.
+func AllSessionEndModes() []SessionEndMode {
+	return []SessionEndMode{
+		SessionEndModeNone, SessionEndModeAgoraOnly, SessionEndModeProcess,
+	}
+}
+
+// Valid reports whether m is one of the closed list.
+func (m SessionEndMode) Valid() bool { return inList(m, AllSessionEndModes()) }
+
+// SessionEndReasonCode is why a session can or cannot end from the sessions list.
+type SessionEndReasonCode string
+
+// Session end reason codes.
+const (
+	SessionEndReasonSessionEnded       SessionEndReasonCode = "session_ended"
+	SessionEndReasonSessionAsleep      SessionEndReasonCode = "session_asleep"
+	SessionEndReasonSessionSpawned     SessionEndReasonCode = "session_spawned"
+	SessionEndReasonProcessExternal    SessionEndReasonCode = "process_external"
+	SessionEndReasonProcessNotWakeable SessionEndReasonCode = "process_not_wakeable"
+)
+
+// AllSessionEndReasonCodes returns every session end reason code.
+func AllSessionEndReasonCodes() []SessionEndReasonCode {
+	return []SessionEndReasonCode{
+		SessionEndReasonSessionEnded, SessionEndReasonSessionAsleep,
+		SessionEndReasonSessionSpawned, SessionEndReasonProcessExternal,
+		SessionEndReasonProcessNotWakeable,
+	}
+}
+
+// Valid reports whether c is one of the closed list.
+func (c SessionEndReasonCode) Valid() bool { return inList(c, AllSessionEndReasonCodes()) }
+
+// InstallationAccountStatus is the operational status of an account bound to
+// an installation (installation_accounts.status).
+type InstallationAccountStatus string
+
+// Installation account statuses.
+const (
+	InstallationAccountStatusReady   InstallationAccountStatus = "ready"
+	InstallationAccountStatusBusy    InstallationAccountStatus = "busy"
+	InstallationAccountStatusOffline InstallationAccountStatus = "offline"
+)
+
+// AllInstallationAccountStatuses returns every installation account status.
+func AllInstallationAccountStatuses() []InstallationAccountStatus {
+	return []InstallationAccountStatus{
+		InstallationAccountStatusReady, InstallationAccountStatusBusy,
+		InstallationAccountStatusOffline,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s InstallationAccountStatus) Valid() bool { return inList(s, AllInstallationAccountStatuses()) }
+
+// DeliveryItemKind is the kind of one connector delivery item.
+type DeliveryItemKind string
+
+// Delivery item kinds.
+const (
+	DeliveryItemKindBreadcrumb DeliveryItemKind = "breadcrumb"
+	DeliveryItemKindMessage    DeliveryItemKind = "message"
+)
+
+// AllDeliveryItemKinds returns every delivery item kind.
+func AllDeliveryItemKinds() []DeliveryItemKind {
+	return []DeliveryItemKind{DeliveryItemKindBreadcrumb, DeliveryItemKindMessage}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k DeliveryItemKind) Valid() bool { return inList(k, AllDeliveryItemKinds()) }
+
+// EffectiveWakeMode is how a session is effectively woken: push or poll, or
+// on_message when it sleeps in a handoff. It extends WakeMode, it does not
+// replace the stored WakeMode (push/poll only).
+type EffectiveWakeMode string
+
+// Effective wake modes.
+const (
+	EffectiveWakeModePush      EffectiveWakeMode = "push"
+	EffectiveWakeModePoll      EffectiveWakeMode = "poll"
+	EffectiveWakeModeOnMessage EffectiveWakeMode = "on_message"
+)
+
+// AllEffectiveWakeModes returns every effective wake mode.
+func AllEffectiveWakeModes() []EffectiveWakeMode {
+	return []EffectiveWakeMode{
+		EffectiveWakeModePush, EffectiveWakeModePoll, EffectiveWakeModeOnMessage,
+	}
+}
+
+// Valid reports whether m is one of the closed list.
+func (m EffectiveWakeMode) Valid() bool { return inList(m, AllEffectiveWakeModes()) }

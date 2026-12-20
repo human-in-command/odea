@@ -290,4 +290,49 @@ func TestNamedTypesValid(t *testing.T) {
 	if !CapabilityScope("session").Valid() || CapabilityScope("org").Valid() {
 		t.Fatal("CapabilityScope.Valid")
 	}
+	if !ActivityState("working").Valid() || ActivityState("busy").Valid() {
+		t.Fatal("ActivityState.Valid")
+	}
+	if !CapabilityEntryKind("yes").Valid() || CapabilityEntryKind("no").Valid() {
+		t.Fatal("CapabilityEntryKind.Valid")
+	}
+	if !EffortLevel("xhigh").Valid() || EffortLevel("huge").Valid() {
+		t.Fatal("EffortLevel.Valid")
+	}
+	if !HumanPresenceState("online").Valid() || HumanPresenceState("available").Valid() {
+		t.Fatal("HumanPresenceState.Valid")
+	}
+	if !GatewayPresenceState("seen").Valid() || GatewayPresenceState("online").Valid() {
+		t.Fatal("GatewayPresenceState.Valid")
+	}
+	if !MachineKind("application").Valid() || MachineKind("phone").Valid() {
+		t.Fatal("MachineKind.Valid")
+	}
+	if !CognitiveLevel("expert").Valid() || CognitiveLevel("high").Valid() {
+		t.Fatal("CognitiveLevel.Valid")
+	}
+	if !SessionEndMode("agora_only").Valid() || SessionEndMode("agora_seul").Valid() {
+		t.Fatal("SessionEndMode.Valid")
+	}
+	if !SessionEndReasonCode("session_asleep").Valid() || SessionEndReasonCode("offline").Valid() {
+		t.Fatal("SessionEndReasonCode.Valid")
+	}
+	if !InstallationAccountStatus("ready").Valid() || InstallationAccountStatus("up").Valid() {
+		t.Fatal("InstallationAccountStatus.Valid")
+	}
+	if !DeliveryItemKind("breadcrumb").Valid() || DeliveryItemKind("event").Valid() {
+		t.Fatal("DeliveryItemKind.Valid")
+	}
+	if !EffectiveWakeMode("on_message").Valid() || EffectiveWakeMode("webhook").Valid() {
+		t.Fatal("EffectiveWakeMode.Valid")
+	}
+	if !BillingTier("free").Valid() || BillingTier("pro").Valid() {
+		t.Fatal("BillingTier.Valid")
+	}
+	if !GuideStepState("current").Valid() || GuideStepState("next").Valid() {
+		t.Fatal("GuideStepState.Valid")
+	}
+	if !GuideAgentState("ready").Valid() || GuideAgentState("installed").Valid() {
+		t.Fatal("GuideAgentState.Valid")
+	}
 }
