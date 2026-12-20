@@ -254,3 +254,20 @@ func shapeOf(t types.Type) goShape {
 	}
 	return out
 }
+
+// keyPresence says whether a key may be absent and whether its value may be
+// null when present, by the same rules as the generated TypeScript.
+func keyPresence(f jsonField) (optional, nullable bool) {
+	nullable = shapeOf(f.typ).nullable
+	optional = f.viaPointer
+	switch {
+	case f.omitZero:
+		optional = true
+		if isNilable(f.typ) {
+			nullable = false
+		}
+	case f.omitEmpty && omitsWhenEmpty(f.typ):
+		optional, nullable = true, false
+	}
+	return optional, nullable
+}

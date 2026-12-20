@@ -1723,7 +1723,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectorSessionsResponseJSON'
+                $ref: '#/components/schemas/Apiv3ConnectorSessionsResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3864,7 +3864,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionJSON'
+                $ref: '#/components/schemas/Apiv3Session'
   /api/v3/sessions/me/deliver:
     post:
       operationId: post_sessions_me_deliver
@@ -3920,7 +3920,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionJSON'
+                $ref: '#/components/schemas/Apiv3Session'
     patch:
       operationId: patch_sessions_session_id
       summary: Update sessions/<session_id>
@@ -3948,7 +3948,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionJSON'
+                $ref: '#/components/schemas/Apiv3Session'
         4XX:
           description: Domain or validation refusal
           content:
@@ -21079,6 +21079,20 @@ components:
           type:
             - string
             - 'null'
+    Apiv3ConnectorSessionsResponse:
+      type: object
+      required:
+        - machine
+        - sessions
+      properties:
+        machine:
+          type: string
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Session'
     Apiv3EnrollResponse:
       type: object
       required:
@@ -21212,6 +21226,85 @@ components:
             $ref: '#/components/schemas/Apiv3OnboardingTarget'
         version:
           type: string
+    Apiv3Session:
+      type: object
+      required:
+        - adapter
+        - agent_type
+        - code
+        - handle
+        - id
+        - last_seen_at
+        - machine
+        - name
+        - pid
+        - relaunch_state
+        - repo
+        - role
+        - session_id
+        - session_key
+        - started_at
+        - wake_mode
+      properties:
+        adapter:
+          type: string
+        agent_type:
+          type: string
+        code:
+          type: string
+        deliverer:
+          type: string
+        handle:
+          type: string
+        id:
+          type: integer
+        last_seen_at:
+          type: string
+        machine:
+          type: string
+        measured_at:
+          type: string
+        name:
+          type: string
+        pid:
+          type:
+            - integer
+            - 'null'
+        presence:
+          type: string
+          enum:
+            - available
+            - away
+            - busy
+        presence_at:
+          type: string
+        presence_note:
+          type: string
+        relaunch_state:
+          type: string
+          enum:
+            - none
+            - parallel
+            - question
+            - restarted
+        repo:
+          type: string
+        role:
+          type: string
+        session_id:
+          type: integer
+        session_key:
+          type:
+            - string
+            - 'null'
+        started_at:
+          type: string
+        task_contract: {}
+        wake_mode:
+          type: string
+          enum:
+            - poll
+            - push
     AppCapabilityDefinition:
       type: object
       required:
@@ -23268,20 +23361,6 @@ components:
           type: string
         sessions_ended:
           type: integer
-    ConnectorSessionsResponseJSON:
-      type: object
-      required:
-        - machine
-        - sessions
-      properties:
-        machine:
-          type: string
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/SessionJSON'
     ConnectorWaitRejectedJSON:
       type: object
       required:
@@ -31601,7 +31680,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/SessionJSON'
+            $ref: '#/components/schemas/Apiv3Session'
     ListThreadsPayload:
       type: object
       required:
@@ -36857,85 +36936,6 @@ components:
           type: string
         source:
           type: string
-    SessionJSON:
-      type: object
-      required:
-        - adapter
-        - agent_type
-        - code
-        - handle
-        - id
-        - last_seen_at
-        - machine
-        - name
-        - pid
-        - relaunch_state
-        - repo
-        - role
-        - session_id
-        - session_key
-        - started_at
-        - wake_mode
-      properties:
-        adapter:
-          type: string
-        agent_type:
-          type: string
-        code:
-          type: string
-        deliverer:
-          type: string
-        handle:
-          type: string
-        id:
-          type: integer
-        last_seen_at:
-          type: string
-        machine:
-          type: string
-        measured_at:
-          type: string
-        name:
-          type: string
-        pid:
-          type:
-            - integer
-            - 'null'
-        presence:
-          type: string
-          enum:
-            - available
-            - away
-            - busy
-        presence_at:
-          type: string
-        presence_note:
-          type: string
-        relaunch_state:
-          type: string
-          enum:
-            - none
-            - parallel
-            - question
-            - restarted
-        repo:
-          type: string
-        role:
-          type: string
-        session_id:
-          type: integer
-        session_key:
-          type:
-            - string
-            - 'null'
-        started_at:
-          type: string
-        task_contract: {description: Carries the requester's free-form output_schema JSONB.}
-        wake_mode:
-          type: string
-          enum:
-            - poll
-            - push
     SessionLaunchedItemJSON:
       description: sessionLaunchedItemJSON is one spawn/launch action initiated by a session. code, role, session_id and thread are null when unset.
       type: object
