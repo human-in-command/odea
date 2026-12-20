@@ -6,13 +6,8 @@ package words
 
 // Domains of values, named after what they describe.
 const (
-	Access       = "thread access"
-	Presence     = "presence"
-	RequestState = "request state"
-	Display      = "display"
-	Isolation    = "isolation"
-	Inventory    = "inventory state"
-	Window       = "quota window"
+	Inventory = "inventory state"
+	Window    = "quota window"
 
 	RepositorySource   = "repository source"
 	EndMode            = "end mode"
@@ -23,13 +18,8 @@ const (
 )
 
 var domains = map[string]map[string]string{
-	Access:       {"libre": "free"},
-	Presence:     {"disponible": "available", "occupee": "busy", "absente": "away"},
-	RequestState: {"en_attente": "pending", "recu": "received", "en_cours": "in_progress", "fini": "done"},
-	Display:      {"ligne": "inline", "grand": "large"},
-	Isolation:    {"aucune": "none"},
-	Inventory:    {"detecte": "detected", "confirme": "confirmed", "exclu": "excluded"},
-	Window:       {"semaine": "week"},
+	Inventory: {"detecte": "detected", "confirme": "confirmed", "exclu": "excluded"},
+	Window:    {"semaine": "week"},
 
 	RepositorySource:   {"racine": "root"},
 	EndMode:            {"hors_lancement": "outside_launch", "lancement": "launch"},

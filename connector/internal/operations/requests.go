@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // -- requests --
@@ -127,7 +126,7 @@ func (g *Operations) requests(a A, _ *string) (Output, error) {
 		if an := pyjson.Obj(req.Get("announcement")); an != nil {
 			e = AnnouncementLine(an)
 		} else if pyjson.Truthy(mine) {
-			e = "me: " + s(words.Wire(words.RequestState, mine))
+			e = "me: " + s(mine)
 		} else {
 			o := req.Get("open")
 			if !req.Has("open") {
@@ -182,7 +181,7 @@ func (g *Operations) requested(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) status(a A, _ *string) (Output, error) {
-	body := pyjson.O("state", words.Wire(words.RequestState, a.v("state")))
+	body := pyjson.O("state", a.v("state"))
 	if a.v("eta") != nil {
 		body.Set("eta_minutes", a.v("eta"))
 	}
@@ -193,7 +192,7 @@ func (g *Operations) status(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	line := pyjson.Or(pyjson.Obj(orElse(r.Get("status"))).Get("line"), words.Wire(words.RequestState, a.v("state")))
+	line := pyjson.Or(pyjson.Obj(orElse(r.Get("status"))).Get("line"), a.v("state"))
 	return Output{Text: "ok request #" + a.s("message") + " · " + OneLine(line, 200), Raw: raw}, nil
 }
 
