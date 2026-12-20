@@ -37,62 +37,8 @@
     "server/internal/adapters/httpapi/block_panels.go": {
       "github.com/jackc/pgx/v5": 1
     },
-    "server/internal/adapters/httpapi/data_marks.go": {
-      "github.com/jackc/pgx/v5": 1
-    },
     "server/internal/adapters/httpapi/handlers.go": {
       "github.com/jackc/pgx/v5/pgxpool": 1
-    },
-    "server/internal/adapters/httpapi/handlers_content_deck_context.go": {
-      "github.com/jackc/pgx/v5": 1
-    },
-    "server/internal/adapters/httpapi/handlers_content_deck_feedback.go": {
-      "github.com/jackc/pgx/v5": 1
-    },
-    "server/internal/adapters/httpapi/handlers_content_deck_files.go": {
-      "github.com/jackc/pgx/v5": 1
-    },
-    "server/internal/adapters/httpapi/handlers_content_deck_files_message.go": {
-      "github.com/jackc/pgx/v5": 1
-    },
-    "server/internal/adapters/httpapi/handlers_content_deck_reads.go": {
-      "github.com/jackc/pgx/v5": 1
-    },
-    "server/internal/adapters/httpapi/handlers_content_deck_review_exit.go": {
-      "github.com/jackc/pgx/v5": 1
-    },
-    "server/internal/adapters/httpapi/handlers_content_deck_sections.go": {
-      "github.com/jackc/pgx/v5": 1
-    },
-    "server/internal/adapters/httpapi/handlers_ui.go": {
-      "github.com/jackc/pgx/v5": 1
-    },
-    "server/internal/adapters/httpapi/handlers_ui_autohandoff.go": {
-      "github.com/jackc/pgx/v5": 0
-    },
-    "server/internal/adapters/httpapi/handlers_ui_boot.go": {
-      "github.com/jackc/pgx/v5": 0
-    },
-    "server/internal/adapters/httpapi/handlers_ui_logins.go": {
-      "github.com/jackc/pgx/v5": 1
-    },
-    "server/internal/adapters/httpapi/handlers_ui_message_thread.go": {
-      "github.com/jackc/pgx/v5": 1
-    },
-    "server/internal/adapters/httpapi/handlers_ui_presets.go": {
-      "github.com/jackc/pgx/v5": 1
-    },
-    "server/internal/adapters/httpapi/launch_weight.go": {
-      "github.com/jackc/pgx/v5": 1
-    },
-    "server/internal/adapters/httpapi/metrics_catalog.go": {
-      "github.com/jackc/pgx/v5/pgxpool": 1
-    },
-    "server/internal/adapters/httpapi/session_team_events.go": {
-      "github.com/jackc/pgx/v5": 0
-    },
-    "server/internal/adapters/httpapi/ui_machine_owned.go": {
-      "github.com/jackc/pgx/v5": 1
     }
   },
   "french_identifiers": {
@@ -307,7 +253,7 @@
     "server/internal/adapters/httpapi/ui_session_settings.go": 0,
     "server/internal/adapters/httpapi/ui_thread_visible.go": 0
   },
-  "httpapi_sql_total": 312,
+  "httpapi_sql_total": 0,
   "httpapi_untyped_maps": {
     "server/internal/adapters/httpapi/agent_public_names.go": 0,
     "server/internal/adapters/httpapi/block_panels.go": 0,
