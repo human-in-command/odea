@@ -29,7 +29,7 @@ func Generate(pkg *Package, prefix string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	r := NewRenderer(pkg.Types, declaredShapes(pkg))
+	r := NewRenderer(pkg, declaredShapes(pkg))
 	r.nullableFields = nullableCommentFields(pkg)
 	var table strings.Builder
 	table.WriteString("\n/** The response of every JSON route, keyed by its Go route pattern. */\nexport interface Routes {\n")

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -427,5 +428,37 @@ func TestCapabilityScopeMatchesCapabilitiesYAML(t *testing.T) {
 		if !seen[scope] {
 			t.Fatalf("AllCapabilityScopes contains %q which is unused in capabilities.yaml", scope)
 		}
+	}
+}
+
+func TestAllReconnectStepsMatchesMigrationCheck(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../../db/migrations/000003_connector_runtime.sql")
+	if err != nil {
+		t.Fatalf("read migration: %v", err)
+	}
+	_, after, ok := strings.Cut(string(raw), "CHECK (step IN (")
+	if !ok {
+		t.Fatal("CHECK (step IN (...) not found in 000003_connector_runtime.sql")
+	}
+	inside, _, ok := strings.Cut(after, "))")
+	if !ok {
+		t.Fatal("unterminated CHECK (step IN (...)) in 000003_connector_runtime.sql")
+	}
+	var want []string
+	for _, part := range strings.Split(inside, ",") {
+		v := strings.Trim(strings.TrimSpace(part), "'")
+		if v != "" {
+			want = append(want, v)
+		}
+	}
+	got := make([]string, len(AllReconnectSteps()))
+	for i, s := range AllReconnectSteps() {
+		got[i] = string(s)
+	}
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("AllReconnectSteps() = %v, migration CHECK = %v", got, want)
 	}
 }

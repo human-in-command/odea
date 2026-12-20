@@ -163,15 +163,13 @@ const (
 	EventActorSystem  EventActorKind = "system"
 )
 
-// Valid reports whether k is one of the four EventActorKind values.
-func (k EventActorKind) Valid() bool {
-	switch k {
-	case EventActorAgent, EventActorHuman, EventActorGateway, EventActorSystem:
-		return true
-	default:
-		return false
-	}
+// AllEventActorKinds returns every event actor kind.
+func AllEventActorKinds() []EventActorKind {
+	return []EventActorKind{EventActorAgent, EventActorHuman, EventActorGateway, EventActorSystem}
 }
+
+// Valid reports whether k is one of the four EventActorKind values.
+func (k EventActorKind) Valid() bool { return inList(k, AllEventActorKinds()) }
 
 // ParseEventActorKind maps English or legacy French actor kinds to EventActorKind.
 // The legacy "operateur" value maps to EventActorHuman.
@@ -211,17 +209,17 @@ const (
 	InviteCauseGateway         InviteCause = "gateway"
 )
 
-// Valid reports whether c is in the closed InviteCause list.
-func (c InviteCause) Valid() bool {
-	switch c {
-	case InviteCauseRequested, InviteCauseLaunch, InviteCauseHandoff,
-		InviteCauseCreditExhausted, InviteCauseCreditMoved, InviteCauseTurnCutWait, InviteCauseZDR,
-		InviteCauseWakeFailed, InviteCauseGateway:
-		return true
-	default:
-		return false
+// AllInviteCauses returns every invite cause.
+func AllInviteCauses() []InviteCause {
+	return []InviteCause{
+		InviteCauseRequested, InviteCauseLaunch, InviteCauseHandoff,
+		InviteCauseCreditExhausted, InviteCauseCreditMoved, InviteCauseTurnCutWait,
+		InviteCauseZDR, InviteCauseWakeFailed, InviteCauseGateway,
 	}
 }
+
+// Valid reports whether c is in the closed InviteCause list.
+func (c InviteCause) Valid() bool { return inList(c, AllInviteCauses()) }
 
 // JoinCause is the closed list of reasons a joined event occurred.
 type JoinCause string
@@ -232,15 +230,13 @@ const (
 	JoinCauseGateway   JoinCause = "gateway"
 )
 
-// Valid reports whether c is in the closed JoinCause list.
-func (c JoinCause) Valid() bool {
-	switch c {
-	case JoinCauseRequested, JoinCauseLaunch, JoinCauseGateway:
-		return true
-	default:
-		return false
-	}
+// AllJoinCauses returns every join cause.
+func AllJoinCauses() []JoinCause {
+	return []JoinCause{JoinCauseRequested, JoinCauseLaunch, JoinCauseGateway}
 }
+
+// Valid reports whether c is in the closed JoinCause list.
+func (c JoinCause) Valid() bool { return inList(c, AllJoinCauses()) }
 
 // RemoveCause is the closed list of reasons a removed event occurred.
 type RemoveCause string
@@ -257,17 +253,17 @@ const (
 	RemoveCauseGateway      RemoveCause = "gateway"
 )
 
-// Valid reports whether c is in the closed RemoveCause list.
-func (c RemoveCause) Valid() bool {
-	switch c {
-	case RemoveCauseRequested, RemoveCauseLeftSelf, RemoveCauseAvailability,
+// AllRemoveCauses returns every remove cause.
+func AllRemoveCauses() []RemoveCause {
+	return []RemoveCause{
+		RemoveCauseRequested, RemoveCauseLeftSelf, RemoveCauseAvailability,
 		RemoveCauseTeam, RemoveCauseDeparture, RemoveCauseSystem,
-		RemoveCauseSessionEnded, RemoveCauseMuted, RemoveCauseGateway:
-		return true
-	default:
-		return false
+		RemoveCauseSessionEnded, RemoveCauseMuted, RemoveCauseGateway,
 	}
 }
+
+// Valid reports whether c is in the closed RemoveCause list.
+func (c RemoveCause) Valid() bool { return inList(c, AllRemoveCauses()) }
 
 // GatewayStep is the closed list of guest gateway lifecycle steps.
 type GatewayStep string
@@ -281,16 +277,16 @@ const (
 	GatewayStepExpired  GatewayStep = "expired"
 )
 
-// Valid reports whether s is in the closed GatewayStep list.
-func (s GatewayStep) Valid() bool {
-	switch s {
-	case GatewayStepCode, GatewayStepRevoked, GatewayStepExtended,
-		GatewayStepEntry, GatewayStepSoon, GatewayStepExpired:
-		return true
-	default:
-		return false
+// AllGatewaySteps returns every gateway step.
+func AllGatewaySteps() []GatewayStep {
+	return []GatewayStep{
+		GatewayStepCode, GatewayStepRevoked, GatewayStepExtended,
+		GatewayStepEntry, GatewayStepSoon, GatewayStepExpired,
 	}
 }
+
+// Valid reports whether s is in the closed GatewayStep list.
+func (s GatewayStep) Valid() bool { return inList(s, AllGatewaySteps()) }
 
 // InvitePendingState is the closed list of pending invitation states on an invited event.
 type InvitePendingState string
@@ -301,15 +297,13 @@ const (
 	InvitePendingStateAccepted InvitePendingState = "accepted"
 )
 
-// Valid reports whether s is in the closed InvitePendingState list.
-func (s InvitePendingState) Valid() bool {
-	switch s {
-	case InvitePendingStatePending, InvitePendingStateExpired, InvitePendingStateAccepted:
-		return true
-	default:
-		return false
-	}
+// AllInvitePendingStates returns every pending invitation state.
+func AllInvitePendingStates() []InvitePendingState {
+	return []InvitePendingState{InvitePendingStatePending, InvitePendingStateExpired, InvitePendingStateAccepted}
 }
+
+// Valid reports whether s is in the closed InvitePendingState list.
+func (s InvitePendingState) Valid() bool { return inList(s, AllInvitePendingStates()) }
 
 // InviteApprovalAction is the closed list of invite approval actions.
 type InviteApprovalAction string
@@ -319,10 +313,13 @@ const (
 	InviteApprovalLendTeam   InviteApprovalAction = "lend_team"
 )
 
-// Valid reports whether a is in the closed InviteApprovalAction list.
-func (a InviteApprovalAction) Valid() bool {
-	return a == InviteApprovalThreadOnly || a == InviteApprovalLendTeam
+// AllInviteApprovalActions returns every invite approval action.
+func AllInviteApprovalActions() []InviteApprovalAction {
+	return []InviteApprovalAction{InviteApprovalThreadOnly, InviteApprovalLendTeam}
 }
+
+// Valid reports whether a is in the closed InviteApprovalAction list.
+func (a InviteApprovalAction) Valid() bool { return inList(a, AllInviteApprovalActions()) }
 
 // GatewayProposalState is the closed list of decided gateway proposal states.
 type GatewayProposalState string
@@ -332,10 +329,13 @@ const (
 	GatewayProposalStateRejected GatewayProposalState = "rejected"
 )
 
-// Valid reports whether s is in the closed GatewayProposalState list.
-func (s GatewayProposalState) Valid() bool {
-	return s == GatewayProposalStateApproved || s == GatewayProposalStateRejected
+// AllGatewayProposalStates returns every decided gateway proposal state.
+func AllGatewayProposalStates() []GatewayProposalState {
+	return []GatewayProposalState{GatewayProposalStateApproved, GatewayProposalStateRejected}
 }
+
+// Valid reports whether s is in the closed GatewayProposalState list.
+func (s GatewayProposalState) Valid() bool { return inList(s, AllGatewayProposalStates()) }
 
 // WakeWhat is the closed list of wake event sub-kinds.
 type WakeWhat string
@@ -346,10 +346,13 @@ const (
 	WakeWhatOccurrence WakeWhat = "occurrence"
 )
 
-// Valid reports whether w is in the closed WakeWhat list.
-func (w WakeWhat) Valid() bool {
-	return w == WakeWhatSet || w == WakeWhatStop || w == WakeWhatOccurrence
+// AllWakeWhats returns every wake event sub-kind.
+func AllWakeWhats() []WakeWhat {
+	return []WakeWhat{WakeWhatSet, WakeWhatStop, WakeWhatOccurrence}
 }
+
+// Valid reports whether w is in the closed WakeWhat list.
+func (w WakeWhat) Valid() bool { return inList(w, AllWakeWhats()) }
 
 // LaunchFailureState is the closed list of structured launch failure states.
 type LaunchFailureState string
@@ -359,10 +362,13 @@ const (
 	LaunchFailureStateRejected LaunchFailureState = "rejected"
 )
 
-// Valid reports whether s is in the closed LaunchFailureState list.
-func (s LaunchFailureState) Valid() bool {
-	return s == LaunchFailureStateFailed || s == LaunchFailureStateRejected
+// AllLaunchFailureStates returns every launch failure state.
+func AllLaunchFailureStates() []LaunchFailureState {
+	return []LaunchFailureState{LaunchFailureStateFailed, LaunchFailureStateRejected}
 }
+
+// Valid reports whether s is in the closed LaunchFailureState list.
+func (s LaunchFailureState) Valid() bool { return inList(s, AllLaunchFailureStates()) }
 
 // DocumentAction is the closed list of document lifecycle actions.
 type DocumentAction string
@@ -373,10 +379,13 @@ const (
 	DocumentActionDetach DocumentAction = "detach"
 )
 
-// Valid reports whether a is in the closed DocumentAction list.
-func (a DocumentAction) Valid() bool {
-	return a == DocumentActionReady || a == DocumentActionAttach || a == DocumentActionDetach
+// AllDocumentActions returns every document lifecycle action.
+func AllDocumentActions() []DocumentAction {
+	return []DocumentAction{DocumentActionReady, DocumentActionAttach, DocumentActionDetach}
 }
+
+// Valid reports whether a is in the closed DocumentAction list.
+func (a DocumentAction) Valid() bool { return inList(a, AllDocumentActions()) }
 
 // DocumentArchiveAction is the closed list of document archive actions.
 type DocumentArchiveAction string
@@ -386,10 +395,13 @@ const (
 	DocumentArchiveActionRestore DocumentArchiveAction = "restore"
 )
 
-// Valid reports whether a is in the closed DocumentArchiveAction list.
-func (a DocumentArchiveAction) Valid() bool {
-	return a == DocumentArchiveActionArchive || a == DocumentArchiveActionRestore
+// AllDocumentArchiveActions returns every document archive action.
+func AllDocumentArchiveActions() []DocumentArchiveAction {
+	return []DocumentArchiveAction{DocumentArchiveActionArchive, DocumentArchiveActionRestore}
 }
+
+// Valid reports whether a is in the closed DocumentArchiveAction list.
+func (a DocumentArchiveAction) Valid() bool { return inList(a, AllDocumentArchiveActions()) }
 
 // DocumentPinAction is the closed list of document pin actions.
 type DocumentPinAction string
@@ -399,10 +411,13 @@ const (
 	DocumentPinActionUnpin DocumentPinAction = "unpin"
 )
 
-// Valid reports whether a is in the closed DocumentPinAction list.
-func (a DocumentPinAction) Valid() bool {
-	return a == DocumentPinActionPin || a == DocumentPinActionUnpin
+// AllDocumentPinActions returns every document pin action.
+func AllDocumentPinActions() []DocumentPinAction {
+	return []DocumentPinAction{DocumentPinActionPin, DocumentPinActionUnpin}
 }
+
+// Valid reports whether a is in the closed DocumentPinAction list.
+func (a DocumentPinAction) Valid() bool { return inList(a, AllDocumentPinActions()) }
 
 // BlockDecisionStatus is the closed list of block review status values.
 type BlockDecisionStatus string
@@ -414,15 +429,15 @@ const (
 	BlockDecisionToReview  BlockDecisionStatus = "to_review"
 )
 
-// Valid reports whether s is in the closed BlockDecisionStatus list.
-func (s BlockDecisionStatus) Valid() bool {
-	switch s {
-	case BlockDecisionKept, BlockDecisionDiscarded, BlockDecisionToRedo, BlockDecisionToReview:
-		return true
-	default:
-		return false
+// AllBlockDecisionStatuses returns every block review status value.
+func AllBlockDecisionStatuses() []BlockDecisionStatus {
+	return []BlockDecisionStatus{
+		BlockDecisionKept, BlockDecisionDiscarded, BlockDecisionToRedo, BlockDecisionToReview,
 	}
 }
+
+// Valid reports whether s is in the closed BlockDecisionStatus list.
+func (s BlockDecisionStatus) Valid() bool { return inList(s, AllBlockDecisionStatuses()) }
 
 // ThreadEvent is the closed sum type of all typed system thread events.
 type ThreadEvent interface {
