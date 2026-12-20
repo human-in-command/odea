@@ -1,0 +1,313 @@
+package postgres
+
+import (
+	"context"
+	"time"
+
+	"odea/server/internal/ports"
+)
+
+var _ ports.ThreadDetailListRepository = (*MessagingRepo)(nil)
+
+func (r *MessagingRepo) GetUserDisplayNameOrLogin(ctx context.Context, userID int64) (string, error) {
+	var name string
+	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+				SELECT COALESCE(display_name, login) FROM users WHERE id = $1
+			`, userID).Scan(&name)
+	return name, nil
+}
+
+func (r *MessagingRepo) GetHumanAgentIDForUser(ctx context.Context, userID int64) (int64, error) {
+	var humanAgentID int64
+	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT id FROM agents
+		WHERE user_id = $1 AND agent_type IN ('human', 'humain')
+		ORDER BY id ASC LIMIT 1
+	`, userID).Scan(&humanAgentID)
+	return humanAgentID, nil
+}
+
+func (r *MessagingRepo) ListRepoColors(ctx context.Context, userID int64) ([]ports.RepoColorRow, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+				SELECT repo, slot, color FROM repo_colors WHERE owner_user_id = $1 ORDER BY repo ASC
+			`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.RepoColorRow
+	for rows.Next() {
+		var row ports.RepoColorRow
+		if err := rows.Scan(&row.Repo, &row.Slot, &row.Color); err == nil {
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) ListThreadGuestsRaw(ctx context.Context, threadID int64) ([]ports.ThreadGuestRaw, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+			SELECT name,
+			       CASE
+			         WHEN revoked_at IS NOT NULL THEN 'revoked'
+			         WHEN expires_at <= now() THEN 'expired'
+			         WHEN activated_at IS NOT NULL THEN 'active'
+			         ELSE 'to_activate'
+			       END,
+			       expires_at, activated_at, last_seen_at, previous_call_at,
+			       CASE WHEN include_history THEN 'tout' ELSE 'depuis' END,
+			       COALESCE(read_up_to, 0),
+			       COALESCE(permissions, 'read_write')
+			FROM gateways
+			WHERE thread_id = $1 AND revoked_at IS NULL
+			ORDER BY id ASC
+		`, threadID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.ThreadGuestRaw
+	for rows.Next() {
+		var row ports.ThreadGuestRaw
+		if err := rows.Scan(&row.Name, &row.State, &row.ExpiresAt, &row.ActivatedAt, &row.SeenAt, &row.PrevCallAt, &row.Hist, &row.ReadUpto, &row.Perms); err != nil {
+			continue
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) ListHibernatedHandoffs(ctx context.Context, sessionIDs []int64) ([]ports.HibernatedHandoffRaw, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+			SELECT DISTINCT ON (session_id) session_id, id, state,
+			       (handoff_note IS NOT NULL AND handoff_note <> '') AS has_note,
+			       trigger_kind
+			FROM handoffs
+			WHERE session_id = ANY($1::bigint[]) AND state = 'hibernated'
+			ORDER BY session_id, id DESC
+		`, sessionIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.HibernatedHandoffRaw
+	for rows.Next() {
+		var row ports.HibernatedHandoffRaw
+		if rows.Scan(&row.SessionID, &row.ID, &row.State, &row.HasNote, &row.Trigger) == nil {
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) ListThreadVisibleToNames(ctx context.Context, threadID int64) ([]string, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+			SELECT DISTINCT COALESCE(NULLIF(u.display_name, ''), u.login)
+			FROM users u
+			WHERE u.id IN (
+				SELECT a.user_id
+				FROM thread_participants tp
+				JOIN agents a ON a.id = tp.agent_id
+				WHERE tp.thread_id = $1 AND a.agent_type IN ('human', 'humain') AND a.user_id IS NOT NULL
+				UNION
+				SELECT m.owner_user_id
+				FROM thread_participants tp
+				JOIN agents a ON a.id = tp.agent_id
+				JOIN machines m ON m.id = a.machine_id
+				JOIN threads t ON t.id = tp.thread_id
+				JOIN availabilities av ON av.agent_id = a.id
+				                       AND av.team_id = t.team_id
+				                       AND av.liaison_session_id = tp.session_id
+				                       AND av.revoked_at IS NULL
+				                       AND (av.expires_at IS NULL OR av.expires_at > now())
+				JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = m.owner_user_id
+				WHERE tp.thread_id = $1
+				  AND a.agent_type NOT IN ('human', 'humain')
+				  AND tp.session_id IS NOT NULL
+			)
+			ORDER BY 1 ASC
+		`, threadID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	names := make([]string, 0)
+	for rows.Next() {
+		var nm string
+		if rows.Scan(&nm) == nil && nm != "" {
+			names = append(names, nm)
+		}
+	}
+	return names, nil
+}
+
+func (r *MessagingRepo) ListThreadPinsForUser(ctx context.Context, userID int64, threadIDs []int64) ([]ports.ThreadPinRow, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT thread_id, kind, note, pinned_at
+		FROM thread_pins
+		WHERE user_id = $1 AND thread_id = ANY($2::bigint[])
+	`, userID, threadIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.ThreadPinRow
+	for rows.Next() {
+		var row ports.ThreadPinRow
+		if err := rows.Scan(&row.ThreadID, &row.Kind, &row.Note, &row.PinnedAt); err == nil {
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) ListThreadMessageCounts(ctx context.Context, threadIDs []int64) ([]ports.ThreadMessageCountRow, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT thread_id,
+		       CASE WHEN author_agent IS NOT NULL AND kind != 'system' THEN author_agent ELSE 0 END,
+		       COUNT(*)
+		FROM messages
+		WHERE thread_id = ANY($1::bigint[]) AND deleted_at IS NULL AND archived_at IS NULL
+		GROUP BY 1, 2
+	`, threadIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.ThreadMessageCountRow
+	for rows.Next() {
+		var row ports.ThreadMessageCountRow
+		if err := rows.Scan(&row.ThreadID, &row.AuthorAgentID, &row.Count); err == nil {
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) ListThreadOpenRequestCounts(ctx context.Context, threadIDs []int64) ([]ports.ThreadCountRow, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT m.thread_id, COUNT(DISTINCT m.id)
+		FROM messages m
+		JOIN request_statuses rs ON rs.message_id = m.id
+		WHERE m.thread_id = ANY($1::bigint[])
+		  AND m.kind = 'request'
+		  AND m.deleted_at IS NULL
+		  AND m.withdrawn_at IS NULL
+		  AND m.answered_at IS NULL
+		  AND rs.done_at IS NULL
+		GROUP BY m.thread_id
+	`, threadIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.ThreadCountRow
+	for rows.Next() {
+		var row ports.ThreadCountRow
+		if err := rows.Scan(&row.ThreadID, &row.Count); err == nil {
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) ListThreadLastMessagesRaw(ctx context.Context, threadIDs []int64, viewerUserID int64) ([]ports.ThreadLastMessageRaw, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT t.tid, m.id, m.kind, m.author_agent,
+		       COALESCE(a.agent_type, ''), COALESCE(a.user_id, mach.owner_user_id, 0),
+		       CASE
+		         WHEN a.id IS NULL THEN NULL
+		         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora'
+		         WHEN $2::bigint > 0 AND COALESCE(a.user_id, mach.owner_user_id) IS NOT NULL AND COALESCE(a.user_id, mach.owner_user_id) <> $2 THEN a.name
+		         ELSE a.name || '@' || mach.name
+		       END
+		FROM unnest($1::bigint[]) AS t(tid)
+		JOIN LATERAL (
+		    SELECT id, kind, author_agent
+		    FROM messages
+		    WHERE thread_id = t.tid
+		      AND deleted_at IS NULL
+		      AND archived_at IS NULL
+		      AND NOT (
+		          kind = 'system'
+		          AND event = 'goal'
+		          AND (event_data->>'confirmed' = 'true' OR event_data->>'reconfirme' = 'true')
+		      )
+		    ORDER BY id DESC
+		    LIMIT 1
+		) m ON true
+		LEFT JOIN agents a ON a.id = m.author_agent
+		LEFT JOIN machines mach ON mach.id = a.machine_id
+	`, threadIDs, viewerUserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.ThreadLastMessageRaw
+	for rows.Next() {
+		var row ports.ThreadLastMessageRaw
+		if err := rows.Scan(&row.ThreadID, &row.MessageID, &row.Kind, &row.AgentID, &row.AgentType, &row.OwnerID, &row.Author); err != nil {
+			continue
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) ListThreadGoalMessageCounts(ctx context.Context, threadIDs []int64, sinceAts []time.Time) ([]ports.ThreadCountRow, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+			SELECT g.tid, COUNT(m.id)::int
+			FROM unnest($1::bigint[], $2::timestamptz[]) AS g(tid, since_at)
+			LEFT JOIN messages m
+			  ON m.thread_id = g.tid
+			 AND m.created_at > g.since_at
+			 AND m.kind <> 'system'
+			 AND m.deleted_at IS NULL
+			 AND m.archived_at IS NULL
+			GROUP BY g.tid
+		`, threadIDs, sinceAts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.ThreadCountRow
+	for rows.Next() {
+		var row ports.ThreadCountRow
+		if err := rows.Scan(&row.ThreadID, &row.Count); err == nil {
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) ListThreadNextWakeupsRaw(ctx context.Context, threadIDs []int64) ([]ports.ThreadNextWakeupRaw, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT DISTINCT ON (thread_id) thread_id, next_fire_at, body,
+		       (interval_seconds IS NOT NULL OR days IS NOT NULL) AS recurring
+		FROM wakeups
+		WHERE thread_id = ANY($1::bigint[]) AND state = 'active' AND next_fire_at IS NOT NULL
+		ORDER BY thread_id, next_fire_at ASC
+	`, threadIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.ThreadNextWakeupRaw
+	for rows.Next() {
+		var row ports.ThreadNextWakeupRaw
+		if err := rows.Scan(&row.ThreadID, &row.NextFireAt, &row.Body, &row.Recurring); err == nil {
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}

@@ -108,7 +108,7 @@ func (rt *Router) queryThreadDecisions(ctx context.Context, viewerUserID, thread
 
 func (rt *Router) queryThreadDecisionsPage(ctx context.Context, viewerUserID, threadID int64, afterID int64, limit int) ([]threadDecisionResponse, int, bool) {
 	items := make([]threadDecisionResponse, 0)
-	if rt.deps.DB == nil || threadID <= 0 {
+	if rt.deps.Messaging == nil || threadID <= 0 {
 		return items, 0, false
 	}
 	if limit <= 0 {
@@ -117,47 +117,33 @@ func (rt *Router) queryThreadDecisionsPage(ctx context.Context, viewerUserID, th
 	if limit > 500 {
 		limit = 500
 	}
-	var total int
-	_ = rt.deps.DB.QueryRow(ctx, `SELECT COUNT(*) FROM decisions WHERE thread_id = $1`, threadID).Scan(&total)
-	if total == 0 {
+	total, err := rt.deps.Messaging.CountThreadDecisions(ctx, threadID)
+	if err != nil || total == 0 {
 		return items, 0, false
 	}
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT d.id, d.thread_id, d.kind, d.text, d.said_by_human, d.message_id, d.created_at,
-		       a.name, m.name, a.agent_type, COALESCE(s.code, ''),
-		       sa.name, sm.name, COALESCE(a.id, 0), COALESCE(sa.id, 0)
-		FROM decisions d
-		LEFT JOIN agents a ON a.id = d.author_agent
-		LEFT JOIN machines m ON m.id = a.machine_id
-		LEFT JOIN sessions s ON s.id = d.session_id
-		LEFT JOIN agents sa ON sa.id = d.said_by_agent
-		LEFT JOIN machines sm ON sm.id = sa.machine_id
-		WHERE d.thread_id = $1
-		  AND ($2::bigint = 0 OR d.id > $2::bigint)
-		ORDER BY d.id ASC
-		LIMIT $3
-	`, threadID, afterID, limit+1)
+	raws, err := rt.deps.Messaging.ListThreadDecisionRows(ctx, threadID, afterID, limit+1)
 	if err != nil {
 		return items, total, false
 	}
-	defer rows.Close()
-	var loaded []threadDecisionRow
-	for rows.Next() {
-		var (
-			r          threadDecisionRow
-			authorType *string
-		)
-		if err := rows.Scan(
-			&r.ID, &r.ThreadID, &r.Kind, &r.Text, &r.SaidByHuman, &r.MessageID, &r.CreatedAt,
-			&r.AuthorName, &r.AuthorMachine, &authorType, &r.SessionCode,
-			&r.SaidByName, &r.SaidByMachine, &r.AuthorID, &r.SaidByID,
-		); err != nil {
-			continue
-		}
-		loaded = append(loaded, r)
-	}
-	ids := make([]int64, 0, 2*len(loaded))
-	for _, r := range loaded {
+	loaded := make([]threadDecisionRow, 0, len(raws))
+	ids := make([]int64, 0, 2*len(raws))
+	for _, r := range raws {
+		loaded = append(loaded, threadDecisionRow{
+			ID:            r.ID,
+			ThreadID:      r.ThreadID,
+			Kind:          r.Kind,
+			Text:          r.Text,
+			SaidByHuman:   r.SaidByHuman,
+			MessageID:     r.MessageID,
+			CreatedAt:     r.CreatedAt,
+			AuthorID:      r.AuthorID,
+			AuthorName:    r.AuthorName,
+			AuthorMachine: r.AuthorMachine,
+			SessionCode:   r.SessionCode,
+			SaidByID:      r.SaidByID,
+			SaidByName:    r.SaidByName,
+			SaidByMachine: r.SaidByMachine,
+		})
 		ids = append(ids, r.AuthorID, r.SaidByID)
 	}
 	name := rt.agentNamerFor(ctx, viewerUserID, ids...)
