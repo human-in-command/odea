@@ -14,11 +14,13 @@ import (
 type recordingShimService struct {
 	signals []string
 	payload contract.Signal
+	timeout time.Duration
 }
 
-func (r *recordingShimService) Send(command string, sig contract.Signal, _ time.Duration, _ bool) map[string]any {
+func (r *recordingShimService) Send(command string, sig contract.Signal, timeout time.Duration, _ bool) map[string]any {
 	r.signals = append(r.signals, command)
 	r.payload = sig
+	r.timeout = timeout
 	return map[string]any{"code": "ok"}
 }
 
@@ -91,6 +93,9 @@ func TestShimStatusLineSendsSignalOnlyWithRateLimits(t *testing.T) {
 	}
 	if len(svc.signals) != 1 || svc.signals[0] != contract.SignalRateLimits {
 		t.Fatalf("expected %q signal, got %v", contract.SignalRateLimits, svc.signals)
+	}
+	if svc.timeout != statusLineSignalTimeout || svc.timeout > 300*time.Millisecond {
+		t.Fatalf("expected short non-blocking statusLine timeout (%v), got %v", statusLineSignalTimeout, svc.timeout)
 	}
 }
 

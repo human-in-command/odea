@@ -183,13 +183,15 @@ func (c *Claude) ReadSessionQuotas() *contract.Quotas {
 	}
 }
 
+const statusLineSignalTimeout = 200 * time.Millisecond
+
 func (c *Claude) shimStatusLine(data map[string]any, svc contract.ShimService) int {
 	if svc != nil && len(ParseStatusLineRateLimits(data)) > 0 {
 		rl, _ := data["rate_limits"].(map[string]any)
 		svc.Send(contract.SignalRateLimits, contract.Signal{
 			Tool:       Tool,
 			RateLimits: rl,
-		}, 2*time.Second, false)
+		}, statusLineSignalTimeout, false)
 	}
 	return 0
 }
