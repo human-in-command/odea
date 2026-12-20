@@ -57,13 +57,13 @@ func TestSleepingSessionListingPG18(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle,
 				owner_user_id, handoff_note, reason, requested_at, deposited_at, trigger_kind)
-			VALUES ($1, $2, 'hibernated', 'operator', 'slp@agora', $3, 'Preserved state.', 'warm hibernate', $4, $4, 'hibernate')
+			VALUES ($1, $2, 'hibernated', 'operator', 'slp@odea', $3, 'Preserved state.', 'warm hibernate', $4, $4, 'hibernate')
 		`, sessID, agentID, ownerID, now); err != nil {
 			t.Fatalf("seed hibernated handoff %s: %v", code, err)
 		}
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state)
-			VALUES ('odea/host.session.spawn', $1, 'operator', 'slp@agora', 1, 'done')
+			VALUES ('odea/host.session.spawn', $1, 'operator', 'slp@odea', 1, 'done')
 		`, sessID); err != nil {
 			t.Fatalf("seed spawn action %s: %v", code, err)
 		}

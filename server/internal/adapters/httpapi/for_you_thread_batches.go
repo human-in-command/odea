@@ -61,7 +61,7 @@ func (rt *Router) loadLastVisibleMessages(ctx context.Context, actor domain.Acto
 		SELECT t.tid, m.id, m.kind,
 		       CASE
 		         WHEN a.id IS NULL THEN NULL
-		         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora'
+		         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea'
 		         ELSE a.name || '@' || mach.name
 		       END,
 		       COALESCE(a.id, 0),
@@ -132,7 +132,7 @@ type excerptRow struct {
 func (rt *Router) loadThreadExcerpts(ctx context.Context, actor domain.Actor, ids []int64, into map[int64][]forYouExcerpt) {
 	rows, err := rt.deps.DB.Query(ctx, `
 		SELECT t.tid,
-		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora' ELSE a.name || '@' || mach.name END,
+		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || mach.name END,
 		       a.id, a.name,
 		       COALESCE(a.user_id, mach.owner_user_id, 0),
 		       s.code, s.role, a.agent_type, `+sessionRepoSQLExpr("'aucun'")+`,

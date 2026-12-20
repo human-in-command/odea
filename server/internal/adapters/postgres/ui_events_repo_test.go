@@ -1,4 +1,4 @@
-package httpapi
+package postgres_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/testpg"
 )
 
@@ -149,7 +150,7 @@ func TestSessionAncestorTeamsMatchLegacyWalk(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := teamIDsOfSessionAncestors(ctx, pool, tc.ids)
+			got, err := postgres.NewUIRepo(pool).ListSessionAncestorTeamIDs(ctx, tc.ids)
 			if err != nil {
 				t.Fatalf("new query: %v", err)
 			}
@@ -176,7 +177,7 @@ func TestSessionAncestorTeamsMatchLegacyWalk(t *testing.T) {
 	if _, err := tx.Exec(ctx, `DROP INDEX ix_actions_state`); err != nil {
 		t.Fatalf("drop: %v", err)
 	}
-	rows, err := tx.Query(ctx, `EXPLAIN `+sessionAncestorTeamsSQL, []int64{s[3]})
+	rows, err := tx.Query(ctx, `EXPLAIN `+postgres.SessionAncestorTeamsSQL, []int64{s[3]})
 	if err != nil {
 		t.Fatalf("explain: %v", err)
 	}

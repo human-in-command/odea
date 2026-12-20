@@ -48,14 +48,16 @@ type threadDecisionRow struct {
 	SaidByHuman   bool
 	MessageID     *int64
 	CreatedAt     time.Time
+	AuthorID      int64
 	AuthorName    *string
 	AuthorMachine *string
 	SessionCode   string
+	SaidByID      int64
 	SaidByName    *string
 	SaidByMachine *string
 }
 
-func decisionAuthorHandle(r threadDecisionRow) *string {
+func decisionAuthorHandle(r threadDecisionRow, name agentNamer) *string {
 	if r.AuthorName == nil || *r.AuthorName == "" {
 		return nil
 	}
@@ -66,10 +68,11 @@ func decisionAuthorHandle(r threadDecisionRow) *string {
 			h += "#" + r.SessionCode
 		}
 	}
+	h = name(r.AuthorID, h)
 	return &h
 }
 
-func decisionSaidBy(r threadDecisionRow) *decisionSaidByResponse {
+func decisionSaidBy(r threadDecisionRow, name agentNamer) *decisionSaidByResponse {
 	if r.SaidByName == nil || *r.SaidByName == "" {
 		return nil
 	}
@@ -77,30 +80,33 @@ func decisionSaidBy(r threadDecisionRow) *decisionSaidByResponse {
 	if r.SaidByMachine != nil && *r.SaidByMachine != "" {
 		sb.Machine = *r.SaidByMachine
 		sb.Handle = *r.SaidByName + "@" + *r.SaidByMachine
+		if shown := name(r.SaidByID, sb.Handle); shown != sb.Handle {
+			sb.Name, sb.Machine, sb.Handle = shown, "", shown
+		}
 	}
 	return sb
 }
 
-func threadDecisionToJSON(r threadDecisionRow) threadDecisionResponse {
+func threadDecisionToJSON(r threadDecisionRow, name agentNamer) threadDecisionResponse {
 	return threadDecisionResponse{
-		Author:      decisionAuthorHandle(r),
+		Author:      decisionAuthorHandle(r, name),
 		CreatedAt:   r.CreatedAt.UTC().Format(time.RFC3339Nano),
 		ID:          r.ID,
 		Kind:        domain.DecisionKind(r.Kind),
 		MessageID:   r.MessageID,
-		SaidBy:      decisionSaidBy(r),
+		SaidBy:      decisionSaidBy(r, name),
 		SaidByHuman: r.SaidByHuman,
 		Text:        r.Text,
 		ThreadID:    r.ThreadID,
 	}
 }
 
-func (rt *Router) queryThreadDecisions(ctx context.Context, threadID int64, limit int) ([]threadDecisionResponse, int) {
-	items, total, _ := rt.queryThreadDecisionsPage(ctx, threadID, 0, limit)
+func (rt *Router) queryThreadDecisions(ctx context.Context, viewerUserID, threadID int64, limit int) ([]threadDecisionResponse, int) {
+	items, total, _ := rt.queryThreadDecisionsPage(ctx, viewerUserID, threadID, 0, limit)
 	return items, total
 }
 
-func (rt *Router) queryThreadDecisionsPage(ctx context.Context, threadID int64, afterID int64, limit int) ([]threadDecisionResponse, int, bool) {
+func (rt *Router) queryThreadDecisionsPage(ctx context.Context, viewerUserID, threadID int64, afterID int64, limit int) ([]threadDecisionResponse, int, bool) {
 	items := make([]threadDecisionResponse, 0)
 	if rt.deps.DB == nil || threadID <= 0 {
 		return items, 0, false
@@ -118,8 +124,8 @@ func (rt *Router) queryThreadDecisionsPage(ctx context.Context, threadID int64, 
 	}
 	rows, err := rt.deps.DB.Query(ctx, `
 		SELECT d.id, d.thread_id, d.kind, d.text, d.said_by_human, d.message_id, d.created_at,
-		       a.name, m.name, a.agent_type, COALESCE(s.code, ''),
-		       sa.name, sm.name
+		       a.name, CASE WHEN a.agent_type IN ('human', 'humain') THEN 'odea' ELSE m.name END, a.agent_type, COALESCE(s.code, ''),
+		       sa.name, CASE WHEN sa.agent_type IN ('human', 'humain') THEN 'odea' ELSE sm.name END, COALESCE(a.id, 0), COALESCE(sa.id, 0)
 		FROM decisions d
 		LEFT JOIN agents a ON a.id = d.author_agent
 		LEFT JOIN machines m ON m.id = a.machine_id
@@ -135,6 +141,7 @@ func (rt *Router) queryThreadDecisionsPage(ctx context.Context, threadID int64, 
 		return items, total, false
 	}
 	defer rows.Close()
+	var loaded []threadDecisionRow
 	for rows.Next() {
 		var (
 			r          threadDecisionRow
@@ -143,11 +150,19 @@ func (rt *Router) queryThreadDecisionsPage(ctx context.Context, threadID int64, 
 		if err := rows.Scan(
 			&r.ID, &r.ThreadID, &r.Kind, &r.Text, &r.SaidByHuman, &r.MessageID, &r.CreatedAt,
 			&r.AuthorName, &r.AuthorMachine, &authorType, &r.SessionCode,
-			&r.SaidByName, &r.SaidByMachine,
+			&r.SaidByName, &r.SaidByMachine, &r.AuthorID, &r.SaidByID,
 		); err != nil {
 			continue
 		}
-		items = append(items, threadDecisionToJSON(r))
+		loaded = append(loaded, r)
+	}
+	ids := make([]int64, 0, 2*len(loaded))
+	for _, r := range loaded {
+		ids = append(ids, r.AuthorID, r.SaidByID)
+	}
+	name := rt.agentNamerFor(ctx, viewerUserID, ids...)
+	for _, r := range loaded {
+		items = append(items, threadDecisionToJSON(r, name))
 	}
 	hasMore := len(items) > limit
 	if hasMore {
@@ -187,7 +202,7 @@ func (rt *Router) handleListThreadDecisions(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	}
-	items, total, hasMore := rt.queryThreadDecisionsPage(r.Context(), threadID, afterID, limit)
+	items, total, hasMore := rt.queryThreadDecisionsPage(r.Context(), actor.UserID, threadID, afterID, limit)
 	var nextCursor *string
 	if hasMore && len(items) > 0 {
 		c := strconv.FormatInt(items[len(items)-1].ID, 10)

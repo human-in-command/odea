@@ -70,7 +70,7 @@ func TestUsageLimitIsReported(t *testing.T) {
 	// A weekly window spent: the week.
 	long := int64(10080)
 	r2 := now.Add(48 * time.Hour).Unix()
-	if w, _ := QuotaWindow("usageLimitExceeded", []rateWindow{{UsedPercent: 100, DurationMin: &long, ResetsAt: &r2}}, now); w != "semaine" {
+	if w, _ := QuotaWindow("usageLimitExceeded", []rateWindow{{UsedPercent: 100, DurationMin: &long, ResetsAt: &r2}}, now); w != "week" {
 		t.Fatalf("weekly: %q", w)
 	}
 }

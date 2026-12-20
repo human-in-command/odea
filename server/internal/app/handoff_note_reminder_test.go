@@ -444,3 +444,7 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 		t.Fatalf("post-claim sweep = (%d, %v), want (0, nil)", n, err)
 	}
 }
+
+func (*reminderFakeRepo) GetActionByID(context.Context, int64) (domain.Action, error) {
+	return domain.Action{}, domain.ErrNotFound
+}

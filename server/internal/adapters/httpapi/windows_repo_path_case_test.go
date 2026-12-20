@@ -148,8 +148,9 @@ func TestWindowsRepoPathCaseInsensitiveLaunchPG17(t *testing.T) {
 
 	resp, raw := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{{
-			"tool":     "claude-code",
-			"provider": "anthropic",
+			"tool":        "claude-code",
+			"provider":    "anthropic",
+			"account_key": "anthropic:winpath-test",
 			"capabilities": map[string]any{
 				"state": "confirmed",
 				"repositories": []map[string]any{

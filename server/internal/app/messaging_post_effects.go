@@ -145,7 +145,7 @@ func postHumanRecipients(recipients []resolvedTarget) ([]int64, string) {
 				if rec.handle != "" {
 					firstHumanHandle = rec.handle
 				} else if rec.agentName != "" {
-					firstHumanHandle = rec.agentName + "@agora"
+					firstHumanHandle = domain.FormatHumanHandle(rec.agentName)
 				} else {
 					firstHumanHandle = "the human"
 				}

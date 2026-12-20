@@ -31,7 +31,6 @@ GET /api/v3/ui/usage $.sessions[].context_nature: field missing from spec
 GET /api/v3/ui/usage $.sessions[].messages: field missing from spec
 GET /api/v3/ui/usage $.sessions[].messages_total: field missing from spec
 GET /api/v3/ui/usage $.sessions[].quota_share_pct: field missing from spec
-GET /api/v3/ui/usage $.sessions[].requests_measure: field missing from spec
 GET /api/v3/ui/usage $.sessions[].spaces: field missing from spec
 GET /api/v3/ui/usage $.sessions[].tool: field missing from spec
 GET /api/v3/ui/usage $.sessions[].tool_account_id: field missing from spec

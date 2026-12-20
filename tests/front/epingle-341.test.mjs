@@ -23,7 +23,7 @@ test('classerCarte : les épinglés vivants ont leur section dédiée, même ran
   const c = D.classifyCard([
     l(10, { state: 'new' }),
     l(953, { pinned_at: '2026-11-26T18:52:00Z', pinned_by: 'web-portal-claude@host', audience: 'agents', state: 'open' }),
-    l(954, { pinned_at: '2026-11-26T18:50:00Z', pinned_by: 'emma@agora', state: 'filed', comment: 'read' }),
+    l(954, { pinned_at: '2026-11-26T18:50:00Z', pinned_by: 'emma@odea', state: 'filed', comment: 'read' }),
     l(11, { state: 'filed', comment: 'read' }),
     l(12, { archived_at: '2026-11-26T19:00:00Z', pinned_at: '2026-11-26T18:40:00Z' }),
   ]);
@@ -39,11 +39,11 @@ test('classerCarte : les épinglés vivants ont leur section dédiée, même ran
 
 test('fusionner, signatureCarte et cheminEpingle portent pinned_at / pinned_by', () => {
   const lignes = D.merge([], null, [
-    { id: 7, title: 'Cadre', owner: { handle: 'emma@agora' }, created_at: '2026-11-26T18:00:00Z',
-      nature: 'read', block_count: 1, pinned_at: '2026-11-26T18:10:00Z', pinned_by: 'emma@agora' },
+    { id: 7, title: 'Cadre', owner: { handle: 'emma@odea' }, created_at: '2026-11-26T18:00:00Z',
+      nature: 'read', block_count: 1, pinned_at: '2026-11-26T18:10:00Z', pinned_by: 'emma@odea' },
   ]);
   assert.equal(lignes[0].pinned_at, '2026-11-26T18:10:00Z');
-  assert.equal(lignes[0].pinned_by, 'emma@agora');
+  assert.equal(lignes[0].pinned_by, 'emma@odea');
 
   const sigAvant = D.cardSignature([{ ...lignes[0], pinned_at: null }]);
   const sigApres = D.cardSignature(lignes);
@@ -55,7 +55,7 @@ test('fusionner, signatureCarte et cheminEpingle portent pinned_at / pinned_by',
 
 test('lignes système epingle_doc : reconnues, jamais confondues avec un dépôt, et restent discrètes (Niveau 3)', () => {
   const sys = (event_data) => ({ id: 1, kind: 'system', event: 'document', event_data });
-  const epDoc = sys({ actor: { name: 'emma@agora' }, title: 'Cadre', document_id: 954, deck_id: 1204, pin_action: 'pin' });
+  const epDoc = sys({ actor: { name: 'emma@odea' }, title: 'Cadre', document_id: 954, deck_id: 1204, pin_action: 'pin' });
   const desepTr = sys({ actor: { name: 'assistant-claude@host « Assistant »' }, title: 'Plan', deck: true, document_id: 7, pin_action: 'unpin' });
 
   assert.equal(D.isPinLine(epDoc), true);

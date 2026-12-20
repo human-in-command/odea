@@ -136,7 +136,7 @@ func TestMeRequestsIntegration(t *testing.T) {
 	// 3. Create thread with sender, receiver, and operator.
 	th := client.mustJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
 		"subject":      "Request parity thread",
-		"participants": []string{"receiver@workstation", "owner@agora"},
+		"participants": []string{"receiver@workstation", "owner@odea"},
 	}, http.StatusCreated)
 	threadID := int64(th["id"].(float64))
 
@@ -150,7 +150,7 @@ func TestMeRequestsIntegration(t *testing.T) {
 	// Post a second request targeting the human operator.
 	reqMsg2 := client.mustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", threadID), s1Headers, map[string]any{
 		"content":    "Please approve release window",
-		"recipients": []string{"owner@agora"},
+		"recipients": []string{"owner@odea"},
 	}, http.StatusCreated)
 	req2ID := int64(reqMsg2["message"].(map[string]any)["id"].(float64))
 

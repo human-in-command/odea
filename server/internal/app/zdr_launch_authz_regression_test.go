@@ -887,3 +887,7 @@ func TestArbitrationBoardZDRFilteringCases(t *testing.T) {
 		t.Fatalf("pick = %+v, want anthropic ZDR model", choice)
 	}
 }
+
+func (*lot1aOrchRepo) GetActionByID(context.Context, int64) (domain.Action, error) {
+	return domain.Action{}, domain.ErrNotFound
+}

@@ -15,7 +15,7 @@ func (r *SessionRepo) ListPulseAgents(ctx context.Context, platformAdmin bool, u
 	rows, err := q.Query(ctx, `
 		SELECT a.id, m.id, COALESCE(m.owner_user_id, 0), a.name, m.name, m.kind, a.agent_type,
 		       COALESCE(NULLIF(a.repo, ''), 'aucun'), a.created_at, a.last_seen_at,
-		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora' ELSE a.name || '@' || m.name END AS handle
+		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END AS handle
 		FROM agents a
 		JOIN machines m ON m.id = a.machine_id
 		WHERE m.retired_at IS NULL

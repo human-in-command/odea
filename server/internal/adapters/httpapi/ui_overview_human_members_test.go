@@ -14,16 +14,16 @@ import (
 func TestThreadHumanEntriesFlagMember(t *testing.T) {
 	// What the per-thread pass accumulates: one entry per human who wrote in the window.
 	byID := map[int64]*uiOverviewThreadHuman{
-		7: {AgentID: 7, Handle: "stays@agora", Messages: 3, Recent: 1, Series: []int{1, 2}},
-		9: {AgentID: 9, Handle: "left@agora", Messages: 2, Recent: 0, Series: []int{2, 0}},
+		7: {AgentID: 7, Handle: "stays@odea", Messages: 3, Recent: 1, Series: []int{1, 2}},
+		9: {AgentID: 9, Handle: "left@odea", Messages: 2, Recent: 0, Series: []int{2, 0}},
 	}
-	members := []humanMemberRow{{agentID: 7, handle: "stays@agora"}, {agentID: 12, handle: "mute@agora"}}
+	members := []humanMemberRow{{agentID: 7, handle: "stays@odea"}, {agentID: 12, handle: "mute@odea"}}
 
 	got := threadHumanEntries([]int64{9, 7}, byID, members)
 
 	want := []uiOverviewThreadHuman{
-		{AgentID: 9, Handle: "left@agora", Messages: 2, Recent: 0, Series: []int{2, 0}, Member: false},
-		{AgentID: 7, Handle: "stays@agora", Messages: 3, Recent: 1, Series: []int{1, 2}, Member: true},
+		{AgentID: 9, Handle: "left@odea", Messages: 2, Recent: 0, Series: []int{2, 0}, Member: false},
+		{AgentID: 7, Handle: "stays@odea", Messages: 3, Recent: 1, Series: []int{1, 2}, Member: true},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("threads[].humans =\n%v\nwant\n%v", got, want)

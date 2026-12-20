@@ -2,7 +2,6 @@ package domain
 
 import (
 	"strings"
-	"time"
 	"unicode"
 )
 
@@ -113,38 +112,4 @@ func scanMentionName(runes []rune, from int) int {
 
 func isMentionNameRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' || r == '_' || r == '.'
-}
-
-// QuotaWindowsExhausted reports whether a subscription has an active quota
-// window at the wall. A window past its reset is empty again; a window without
-// a measure does not count as exhausted.
-func QuotaWindowsExhausted(windows []QuotaWindow, now time.Time) bool {
-	for _, w := range windows {
-		if w.Utilization == nil {
-			continue
-		}
-		if w.ResetsAt != nil && !w.ResetsAt.After(now) {
-			continue
-		}
-		if *w.Utilization >= WallThreshold {
-			return true
-		}
-	}
-	return false
-}
-
-// ToolOutOfCredit reports whether every subscription serving a tool is
-// exhausted. groups holds the quota windows of each such subscription. Without
-// any subscription serving the tool it is not out of credit: the launch checks
-// refuse that case on their own.
-func ToolOutOfCredit(groups [][]QuotaWindow, now time.Time) bool {
-	if len(groups) == 0 {
-		return false
-	}
-	for _, g := range groups {
-		if !QuotaWindowsExhausted(g, now) {
-			return false
-		}
-	}
-	return true
 }

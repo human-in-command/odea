@@ -220,7 +220,7 @@ func TestImportsOneLevel(t *testing.T) {
 	if got := Guides([]string{repo}, h); len(got) != 0 {
 		t.Errorf("deux niveaux suivis : %+v", got)
 	}
-	l := Imports("voir `@x.md` et emma@agora\n```\n@y.md\n```\n(@z.md) puis @w.md,\n")
+	l := Imports("voir `@x.md` et emma@odea\n```\n@y.md\n```\n(@z.md) puis @w.md,\n")
 	if !reflect.DeepEqual(l, []string{"w.md"}) {
 		t.Errorf("%v", l)
 	}

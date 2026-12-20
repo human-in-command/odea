@@ -208,7 +208,7 @@ func actorAuthorLabel(actor domain.Actor) string {
 		return h
 	}
 	if actor.UserLogin != "" {
-		return actor.UserLogin + "@agora"
+		return domain.FormatHumanHandle(actor.UserLogin)
 	}
 	if actor.MachineName != "" {
 		return actor.MachineName

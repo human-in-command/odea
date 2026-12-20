@@ -219,8 +219,8 @@ func TestWave1Lot1A_ZDRLaunchHandoffDepositMetrics(t *testing.T) {
 	}
 	resp, raw := rtJSON(t, h.srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
-			{"tool": "codex", "capabilities": map[string]any{"repositories": repos}},
-			{"tool": "claude-code", "capabilities": map[string]any{"repositories": repos}},
+			{"tool": "codex", "account_key": "openai:lot1a", "capabilities": map[string]any{"repositories": repos}},
+			{"tool": "claude-code", "account_key": "anthropic:lot1a", "capabilities": map[string]any{"repositories": repos}},
 		},
 	}, h.machHeaders)
 	assertHTTPCode(t, resp, raw, http.StatusOK, "")
@@ -339,7 +339,7 @@ func TestWave1Lot1A_ZDRLaunchHandoffDepositMetrics(t *testing.T) {
 	}
 	if _, err := h.pool.Exec(ctx, `
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, requested_at)
-		VALUES ('odea/host.session.spawn', $1, 'human', 'owner@agora', 1, 'done', $2)
+		VALUES ('odea/host.session.spawn', $1, 'human', 'owner@odea', 1, 'done', $2)
 	`, privSID, h.clk.now); err != nil {
 		t.Fatalf("seed spawn action for privSID: %v", err)
 	}
@@ -378,7 +378,8 @@ func TestWave1Lot1A_LaunchAuthZGuards(t *testing.T) {
 	resp, raw := rtJSON(t, h.srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
-				"tool": "claude-code",
+				"tool":        "claude-code",
+				"account_key": "anthropic:lot1a-authz",
 				"capabilities": map[string]any{
 					"repositories": []map[string]any{
 						{"name": "locked-repo", "path": "/home/dev/locked-repo", "source": "session"},

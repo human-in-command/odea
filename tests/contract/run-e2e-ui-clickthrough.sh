@@ -307,7 +307,7 @@ st, th, _ = call(
     body={
         "subject": "Release Readiness and Assets",
         "goal": "Validate UI rendering of questions, docs, decks, and PNG attachments",
-        "participants": ["admin@agora", s2_handle],
+        "participants": ["admin@odea", s2_handle],
     },
     headers=sess_hdrs(s1_id),
 )
@@ -320,7 +320,7 @@ st, qres, _ = call(
     f"/api/v3/threads/{tid}/requests",
     body={
         "content": question_text,
-        "to": ["admin@agora"],
+        "to": ["admin@odea"],
         "options": [
             {"label": "Enable canary now"},
             {"label": "Wait until tomorrow"},

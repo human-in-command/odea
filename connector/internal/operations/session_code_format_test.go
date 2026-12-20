@@ -27,8 +27,8 @@ func TestWhoCanonicalAddress(t *testing.T) {
 		},
 		{
 			name:  "human without code or role",
-			ident: pyjson.O("handle", "human@agora"),
-			want:  "human@agora",
+			ident: pyjson.O("handle", "human@odea"),
+			want:  "human@odea",
 		},
 		{
 			name:  "role without code",

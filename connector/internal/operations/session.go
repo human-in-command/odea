@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // -- my session --
@@ -453,7 +452,7 @@ func quotaLine(q *pyjson.Object) string {
 		if o == nil {
 			continue
 		}
-		b := s(words.Wire(words.Window, o.Get("window"))) + " "
+		b := s(o.Get("window")) + " "
 		n, ok := pyjson.Number(o.Get("utilization"))
 		switch {
 		case !ok:

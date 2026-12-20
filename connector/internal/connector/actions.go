@@ -14,7 +14,6 @@ import (
 	"odea/connector/internal/incidents"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // maxReportS: the bound of the replay of reportAction — beyond it, the
@@ -399,7 +398,7 @@ func (c *Connector) Run(a *pyjson.Object) (out *pyjson.Object, err error) {
 		}
 		return result("done", "effort "+level+" set on "+key+" (effective on next turn)"), nil
 	}
-	if typ == CapTerminate && pyjson.Str(words.Local(words.EndMode, p.Get("mode"))) == ModeOutsideLaunch {
+	if typ == CapTerminate && pyjson.Str(p.Get("mode")) == ModeOutsideLaunch {
 		yes, _ := e.(contract.Yes)
 		return c.terminateOutsideLaunch(a, p, name, o, yes)
 	}

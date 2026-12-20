@@ -32,7 +32,7 @@ func (r *OrchestrationRepo) UpsertInstallation(ctx context.Context, inst domain.
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		ON CONFLICT (machine_id, tool) DO UPDATE
 		SET version = EXCLUDED.version,
-		    tool_account_id = COALESCE(EXCLUDED.tool_account_id, installations.tool_account_id),
+		    tool_account_id = EXCLUDED.tool_account_id,
 		    capabilities = COALESCE(EXCLUDED.capabilities, installations.capabilities),
 		    measured_at = EXCLUDED.measured_at,
 		    tested_min_version = EXCLUDED.tested_min_version,
