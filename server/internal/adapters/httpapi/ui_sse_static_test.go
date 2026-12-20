@@ -502,6 +502,30 @@ func (f *fakeUIRepo) ListThreadParticipantEventTargets(context.Context, int64) (
 func (f *fakeUIRepo) ListSessionAncestorTeamIDs(context.Context, []int64) ([]int64, error) {
 	return nil, nil
 }
+func (f *fakeUIRepo) GetAutoHandoffSettingsRow(context.Context, int64) (ports.UIAutoHandoffSettingsRow, error) {
+	return ports.UIAutoHandoffSettingsRow{}, nil
+}
+func (f *fakeUIRepo) CountTodayAutoHandoffs(context.Context, int64, time.Time) (int64, error) {
+	return 0, nil
+}
+func (f *fakeUIRepo) UpdateAutoHandoffSettings(context.Context, int64, ports.UIAutoHandoffSettingsUpdate) error {
+	return nil
+}
+func (f *fakeUIRepo) UpdateAutoHandoffSettingsWithWakeupResumeTx(context.Context, int64, bool, ports.UIAutoHandoffSettingsUpdate, time.Time, func([]domain.PausedWakeup) []domain.WakeupResumeAction) error {
+	return nil
+}
+func (f *fakeUIRepo) ListUIQuotaAccounts(context.Context, int64) ([]ports.UIQuotaAccountRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListUIQuotaWindows(context.Context, int64) ([]ports.UIQuotaWindowRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListUIQuotaHistory(context.Context, int64, time.Time) ([]ports.UIQuotaHistoryRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListUIQuotaForecastSeries(context.Context, int64, time.Time, time.Duration) ([]ports.UIQuotaSeriesRow, error) {
+	return nil, nil
+}
 
 type memEventBus struct {
 	mu   sync.Mutex
