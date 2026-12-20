@@ -85,6 +85,18 @@ func TestCollectThreadWakeupChannelsDeduplicates(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("CollectThreadWakeupChannels = %v, want %v", got, want)
 	}
+
+	repoNoTeam := &contentSupportStubRepo{
+		ownerUserID:  &owner,
+		wakeupTeamID: nil,
+		endpoints:    []ports.ThreadParticipantEndpoint{{MachineID: 11, UserID: 3}},
+	}
+	svcNoTeam := NewContentService(nil, repoNoTeam, nil, nil, domain.SecretKeyRing{})
+	gotNoTeam := svcNoTeam.CollectThreadWakeupChannels(context.Background(), 42)
+	wantNoTeam := []string{"thread_42", "user_3", "machine_11"}
+	if !slices.Equal(gotNoTeam, wantNoTeam) {
+		t.Fatalf("CollectThreadWakeupChannels (participants-only) = %v, want %v", gotNoTeam, wantNoTeam)
+	}
 }
 
 func TestLookupDeckFeedbackAndThreadOwner(t *testing.T) {

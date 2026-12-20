@@ -108,6 +108,7 @@ type ContentBlockCorrectionRepository interface {
 type ProposalAcceptTarget struct {
 	DeckID       int64
 	BlockID      int64
+	ThreadID     int64
 	Operation    string
 	Content      *string
 	Caption      *string

@@ -402,3 +402,25 @@ func (r *ContentRepo) DecideGatewayProposal(ctx context.Context, id int64, state
 	}
 	return nil
 }
+
+// GatewayReplyTargetReadable reports whether messageID is a live message in
+// threadID visible past sinceMsgID.
+func (r *ContentRepo) GatewayReplyTargetReadable(ctx context.Context, threadID, messageID int64, sinceMsgID *int64) (bool, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	var exists bool
+	err := q.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM messages
+			WHERE id = $1
+			  AND thread_id = $2
+			  AND deleted_at IS NULL
+			  AND archived_at IS NULL
+			  AND ($3::bigint IS NULL OR id > $3)
+		)
+	`, messageID, threadID, sinceMsgID).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("check gateway reply_to %d in thread %d: %w", messageID, threadID, err)
+	}
+	return exists, nil
+}

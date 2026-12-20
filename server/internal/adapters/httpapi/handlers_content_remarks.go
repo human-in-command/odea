@@ -235,7 +235,7 @@ func (rt *Router) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 	anchorVersion := body.AnchorVersion
 	anchorResumed := false
 	if replyTo != nil && len(anchorBytes) == 0 {
-		anchorBytes, anchorVersion, anchorResumed = rt.deps.Content.ResolveParentRemarkAnchor(r.Context(), *replyTo, blockID, anchorVersion)
+		anchorBytes, anchorVersion, anchorResumed = rt.deps.Content.ResolveParentRemarkAnchor(r.Context(), actor, threadID, *replyTo, blockID, anchorVersion)
 	}
 	rm, err := rt.deps.Content.AddBlockRemark(r.Context(), actor, threadID, blockID, app.AddBlockRemarkInput{
 		Body:          body.Body,
@@ -290,5 +290,6 @@ func (rt *Router) handleRemarkResolution(w http.ResponseWriter, r *http.Request,
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
+	rt.maskActorIdentitiesForViewer(r.Context(), actor.UserID, &rm.Author)
 	WriteJSON(w, http.StatusOK, remarkResolutionResponse{Remark: remarkToJSON(rm), Already: already})
 }

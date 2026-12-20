@@ -45,6 +45,16 @@ func (s *ContentService) RejectBlockProposal(
 		}
 		return err
 	}
+	readable, err := s.FilterReadableThreadIDs(ctx, actor, threadID, []int64{target.ThreadID})
+	if err != nil {
+		return err
+	}
+	if !readable[target.ThreadID] {
+		return domain.NotFound(apiv3.CodeNotFound, "Proposal not found.", "Verify the proposal ID.")
+	}
+	if err := s.checkLockedDeckEditableInThread(ctx, actor, target.Deck); err != nil {
+		return err
+	}
 	if actor.Kind != domain.ActorOperator && actorAgentID != target.OwnerAgent {
 		return domain.Forbidden(apiv3.RefusalCode("not_owner"), "Only the block owner or a human operator can reject this proposal.", "Ask the block owner.")
 	}

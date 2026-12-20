@@ -20,9 +20,13 @@ type contentRemarksStubRepo struct {
 	insertedID       int64
 	insertedRound    int
 	agentIdentity    domain.ActorIdentity
+	parentThreadID   int64
 	parentAnchor     []byte
 	parentAnchorVer  *int
 	parentFound      bool
+	remarkScopes     map[int64][2]int64
+	block            domain.Block
+	createdRemark    bool
 	openHumanRemarks []domain.BlockRemark
 	activeGateways   []domain.GatewayRecord
 	countGotThreads  []int64
@@ -76,8 +80,24 @@ func (r *contentRemarksStubRepo) GetAgentIdentity(_ context.Context, _ int64) (d
 	return r.agentIdentity, nil
 }
 
-func (r *contentRemarksStubRepo) GetParentBlockRemarkAnchor(_ context.Context, _, _ int64) ([]byte, *int, bool, error) {
-	return r.parentAnchor, r.parentAnchorVer, r.parentFound, nil
+func (r *contentRemarksStubRepo) GetParentBlockRemarkAnchor(_ context.Context, _, _ int64) (int64, []byte, *int, bool, error) {
+	return r.parentThreadID, r.parentAnchor, r.parentAnchorVer, r.parentFound, nil
+}
+
+func (r *contentRemarksStubRepo) GetRemarkScope(_ context.Context, remarkID int64) (int64, int64, error) {
+	if sc, ok := r.remarkScopes[remarkID]; ok {
+		return sc[0], sc[1], nil
+	}
+	return 0, 0, domain.ErrNotFound
+}
+
+func (r *contentRemarksStubRepo) GetBlock(_ context.Context, _, _ int64) (domain.Block, error) {
+	return r.block, nil
+}
+
+func (r *contentRemarksStubRepo) CreateBlockRemark(_ context.Context, rm domain.BlockRemark, _ time.Time) (domain.BlockRemark, error) {
+	r.createdRemark = true
+	return rm, nil
 }
 
 func (r *contentRemarksStubRepo) ListOpenHumanDeckRemarks(_ context.Context, _, _ int64, _ []int64) ([]domain.BlockRemark, error) {
@@ -122,11 +142,13 @@ func TestAddDeckGlobalRemarkAndParentAnchor(t *testing.T) {
 		insertedID:      42,
 		insertedRound:   2,
 		agentIdentity:   domain.ActorIdentity{AgentID: 77, Name: "louis"},
+		parentThreadID:  10,
 		parentAnchor:    []byte(`{"quote":"hello"}`),
 		parentAnchorVer: &parentVer,
 		parentFound:     true,
 	}
 	svc := NewContentService(nil, repo, nil, clk, domain.SecretKeyRing{})
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 
 	res, err := svc.AddDeckGlobalRemark(context.Background(), 9, 10, "  looks good  ", 77, nil)
 	if err != nil {
@@ -142,9 +164,65 @@ func TestAddDeckGlobalRemarkAndParentAnchor(t *testing.T) {
 		t.Fatalf("expected 422 refusal on empty remark, got %v", err)
 	}
 
-	anchor, ver, resumed := svc.ResolveParentRemarkAnchor(context.Background(), 5, 11, nil)
+	anchor, ver, resumed := svc.ResolveParentRemarkAnchor(context.Background(), op, 10, 5, 11, nil)
 	if !resumed || string(anchor) != `{"quote":"hello"}` || ver == nil || *ver != 3 {
 		t.Fatalf("unexpected parent anchor resolution: resumed=%v anchor=%s ver=%v", resumed, string(anchor), ver)
+	}
+}
+
+type remarksStubTx struct{}
+
+func (remarksStubTx) WithinTx(ctx context.Context, fn func(context.Context) error) error {
+	return fn(ctx)
+}
+
+func (remarksStubTx) WithinTxOptions(ctx context.Context, _ ports.TxOptions, fn func(context.Context) error) error {
+	return fn(ctx)
+}
+
+func TestRemarkReplyScopeGuards(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	clk := ports.NewFakeClock(now)
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "bob"}
+	parentVer := 2
+
+	repo := &contentRemarksStubRepo{
+		deck:            domain.Deck{ID: 9, ThreadID: 10, OwnerAgent: 5},
+		block:           domain.Block{ID: 11, DeckID: 9, Version: 2},
+		parentThreadID:  99,
+		parentAnchor:    []byte(`{"quote":"private excerpt"}`),
+		parentAnchorVer: &parentVer,
+		parentFound:     true,
+		remarkScopes: map[int64][2]int64{
+			5: {9, 99},  // same deck, unreadable thread 99
+			6: {88, 10}, // another deck, readable thread 10
+		},
+	}
+	svc := NewContentService(remarksStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+	svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
+		return tid == 10, nil
+	})
+
+	// 1. ResolveParentRemarkAnchor must not copy anchor from unreadable thread 99.
+	anchor, ver, resumed := svc.ResolveParentRemarkAnchor(context.Background(), op, 10, 5, 11, nil)
+	if resumed || len(anchor) != 0 || ver != nil {
+		t.Fatalf("expected unreadable parent anchor to be ignored, got resumed=%v anchor=%s ver=%v", resumed, string(anchor), ver)
+	}
+
+	// 2. AddBlockRemark must return uniform 404 for unreadable, cross-deck, and missing reply_to.
+	for _, replyID := range []int64{5, 6, 999} {
+		_, err := svc.AddBlockRemark(context.Background(), op, 10, 11, AddBlockRemarkInput{
+			Body:    "reply",
+			ReplyTo: &replyID,
+		})
+		var ref *domain.Refusal
+		if !errors.As(err, &ref) || ref.Status != 404 || ref.Code != "unknown_reply_to" {
+			t.Fatalf("reply_to=%d: expected 404 unknown_reply_to, got %v", replyID, err)
+		}
+		if repo.createdRemark {
+			t.Fatalf("reply_to=%d: must not create remark on refused reply_to", replyID)
+		}
 	}
 }
 

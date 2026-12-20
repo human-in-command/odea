@@ -136,7 +136,7 @@ type ContentRepository interface {
 	GetBlock(ctx context.Context, threadID, blockID int64) (domain.Block, error)
 	// GetBlockDetail returns a block with author, enclosing section, remarks and open proposals.
 	GetBlockDetail(ctx context.Context, threadID, blockID int64) (domain.Block, error)
-	GetRemarkDeckID(ctx context.Context, remarkID int64) (int64, error)
+	GetRemarkScope(ctx context.Context, remarkID int64) (deckID, threadID int64, err error)
 	UpdateBlockStatus(
 		ctx context.Context,
 		threadID, blockID int64,
@@ -190,6 +190,7 @@ type ContentRepository interface {
 	// GetGatewayProposal locks the row for the surrounding transaction.
 	GetGatewayProposal(ctx context.Context, id int64) (domain.GatewayProposal, error)
 	DecideGatewayProposal(ctx context.Context, id int64, state, reason string, gatewayID *int64, decidedBy *int64, now time.Time) error
+	GatewayReplyTargetReadable(ctx context.Context, threadID, messageID int64, sinceMsgID *int64) (bool, error)
 	ListGatewayMessages(ctx context.Context, threadID int64, sinceMsgID *int64, afterID int64, limit int) ([]GatewayMessageRow, error)
 	// ResolveThreadHumanAgentIDs returns the human agent IDs that should receive a gateway ask request on threadID.
 	ResolveThreadHumanAgentIDs(ctx context.Context, thread domain.ThreadSummary, now time.Time) ([]int64, error)

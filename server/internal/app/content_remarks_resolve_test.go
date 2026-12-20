@@ -31,6 +31,10 @@ func (r *remarkResolveStubRepo) ReopenBlockRemark(_ context.Context, _ int64) er
 	return nil
 }
 
+func (r *remarkResolveStubRepo) GetThreadDeckPolicy(_ context.Context, threadID int64, _ time.Time) (domain.ThreadDeckPolicy, error) {
+	return domain.ThreadDeckPolicy{ID: threadID}, nil
+}
+
 func TestResolveRemark(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
@@ -40,8 +44,9 @@ func TestResolveRemark(t *testing.T) {
 		t.Parallel()
 		repo := &remarkResolveStubRepo{
 			target: ports.RemarkResolutionTarget{
-				Remark:    domain.BlockRemark{ID: 3, ByAgent: 5},
+				Remark:    domain.BlockRemark{ID: 3, ThreadID: 10, ByAgent: 5},
 				DeckOwner: 6,
+				Deck:      ports.LockedBlockDeck{DeckID: 1, OriginID: 10, IsOrigin: true, AccessMode: domain.DeckAccessModeEdit, OwnerAgent: 6},
 			},
 		}
 		svc := NewContentService(nil, repo, nil, clk, domain.SecretKeyRing{})
@@ -52,12 +57,62 @@ func TestResolveRemark(t *testing.T) {
 		}
 	})
 
+	t.Run("unreadable remark origin thread returns 404 even when already resolved", func(t *testing.T) {
+		t.Parallel()
+		resolvedAt := now.Add(-time.Hour)
+		repo := &remarkResolveStubRepo{
+			target: ports.RemarkResolutionTarget{
+				Remark:    domain.BlockRemark{ID: 3, ThreadID: 99, Body: "secret", ByAgent: 5, ResolvedAt: &resolvedAt, ResolvedBy: "alice"},
+				DeckOwner: 6,
+				Deck:      ports.LockedBlockDeck{DeckID: 1, OriginID: 99, IsOrigin: false, AccessMode: domain.DeckAccessModeEdit, OwnerAgent: 6},
+			},
+		}
+		svc := NewContentService(nil, repo, nil, clk, domain.SecretKeyRing{})
+		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
+			return tid == 10, nil
+		})
+		_, _, err := svc.ResolveRemark(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 1, "bob", 10, 3, true)
+		var ref *domain.Refusal
+		if !errors.As(err, &ref) || ref.Status != 404 {
+			t.Fatalf("expected 404 refusal, got %v", err)
+		}
+		if repo.resolved || repo.reopened {
+			t.Fatalf("expected no mutation on unreadable remark")
+		}
+	})
+
+	t.Run("read-only attached deck refuses resolve and reopen", func(t *testing.T) {
+		t.Parallel()
+		resolvedAt := now.Add(-time.Hour)
+		repo := &remarkResolveStubRepo{
+			target: ports.RemarkResolutionTarget{
+				Remark:    domain.BlockRemark{ID: 3, ThreadID: 10, ByAgent: 5, ResolvedAt: &resolvedAt, ResolvedBy: "alice"},
+				DeckOwner: 6,
+				Deck:      ports.LockedBlockDeck{DeckID: 1, OriginID: 20, IsOrigin: false, AccessMode: domain.DeckAccessModeRead, OwnerAgent: 6},
+			},
+		}
+		svc := NewContentService(nil, repo, nil, clk, domain.SecretKeyRing{})
+		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
+			return tid == 10, nil
+		})
+		_, _, err := svc.ResolveRemark(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 1, "bob", 10, 3, true)
+		var ref *domain.Refusal
+		if !errors.As(err, &ref) || ref.Status != 403 || ref.Code != "deck_readonly" {
+			t.Fatalf("expected 403 deck_readonly, got %v", err)
+		}
+		_, _, err = svc.ResolveRemark(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 1, "bob", 10, 3, false)
+		if !errors.As(err, &ref) || ref.Status != 403 || ref.Code != "deck_readonly" || repo.reopened {
+			t.Fatalf("expected 403 deck_readonly on reopen without mutation, got %v (reopened=%v)", err, repo.reopened)
+		}
+	})
+
 	t.Run("resolve, idempotent resolve, and reopen", func(t *testing.T) {
 		t.Parallel()
 		repo := &remarkResolveStubRepo{
 			target: ports.RemarkResolutionTarget{
-				Remark:    domain.BlockRemark{ID: 3, ByAgent: 5},
+				Remark:    domain.BlockRemark{ID: 3, ThreadID: 10, ByAgent: 5},
 				DeckOwner: 6,
+				Deck:      ports.LockedBlockDeck{DeckID: 1, OriginID: 10, IsOrigin: true, AccessMode: domain.DeckAccessModeEdit, OwnerAgent: 6},
 			},
 		}
 		svc := NewContentService(nil, repo, nil, clk, domain.SecretKeyRing{})

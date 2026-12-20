@@ -166,6 +166,13 @@ type Thread struct {
 	CreatorAbsent  bool
 }
 
+// PublishesToTeamChannel reports whether events for this thread may fan out
+// to the shared team channel. Participant-restricted threads stay scoped to
+// their participants.
+func (t Thread) PublishesToTeamChannel() bool {
+	return t.TeamID != nil && *t.TeamID > 0 && (t.TeamVisibility == "" || t.TeamVisibility == "team")
+}
+
 // ThreadParticipant represents an agent (and optional session) participating in a thread.
 type ThreadParticipant struct {
 	ID          int64

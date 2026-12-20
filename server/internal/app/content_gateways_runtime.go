@@ -164,7 +164,7 @@ type gatewayReplyAppender interface {
 }
 
 // PostGatewayMessage posts a message into the gateway's single assigned thread,
-// optionally replying to an existing message in that thread.
+// optionally replying to an existing readable message in that thread.
 func (s *ContentService) PostGatewayMessage(ctx context.Context, actor domain.Actor, content string, replyTo *int64) (int64, domain.GatewayRecord, error) {
 	gw, err := s.requireGatewayActor(ctx, actor)
 	if err != nil {
@@ -182,6 +182,14 @@ func (s *ContentService) PostGatewayMessage(ctx context.Context, actor domain.Ac
 			apiv3.FieldProblem{Name: "content", Problem: "must be between 1 and 32000 characters"},
 		)
 	}
+	var cleanReplyTo *int64
+	if replyTo != nil {
+		if *replyTo <= 0 || (gw.SinceMessageID != nil && *replyTo <= *gw.SinceMessageID) {
+			return 0, domain.GatewayRecord{}, gatewayReplyToNotFound(*replyTo)
+		}
+		id := *replyTo
+		cleanReplyTo = &id
+	}
 
 	now := s.clock.Now().UTC()
 	var msgID int64
@@ -197,10 +205,19 @@ func (s *ContentService) PostGatewayMessage(ctx context.Context, actor domain.Ac
 				"Ask the operator to reopen the thread if discussion must continue.",
 			)
 		}
+		if cleanReplyTo != nil {
+			ok, err := s.repo.GatewayReplyTargetReadable(txCtx, gw.ThreadID, *cleanReplyTo, gw.SinceMessageID)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return gatewayReplyToNotFound(*cleanReplyTo)
+			}
+		}
 		agentID := gw.AgentID
 		var id int64
 		if appender, ok := s.repo.(gatewayReplyAppender); ok {
-			id, err = appender.AppendThreadMessageWithReply(txCtx, thread, "message", &agentID, nil, nil, nil, body, replyTo, nil, nil, nil, now)
+			id, err = appender.AppendThreadMessageWithReply(txCtx, thread, "message", &agentID, nil, nil, nil, body, cleanReplyTo, nil, nil, nil, now)
 		} else {
 			id, err = s.repo.AppendThreadMessage(txCtx, thread, "message", &agentID, nil, nil, nil, body, nil, nil, nil, now)
 		}
@@ -215,6 +232,14 @@ func (s *ContentService) PostGatewayMessage(ctx context.Context, actor domain.Ac
 		return 0, domain.GatewayRecord{}, err
 	}
 	return msgID, gw, nil
+}
+
+func gatewayReplyToNotFound(replyToID int64) error {
+	return domain.NotFound(
+		apiv3.CodeUnknownReplyTo,
+		fmt.Sprintf("Message %d is not a message of this thread that you can read.", replyToID),
+		"Provide a valid message ID from this thread or omit reply_to.",
+	)
 }
 
 // AskGatewayQuestion submits a structured question targeted at the human participant(s)

@@ -62,23 +62,30 @@ func (s *ContentService) MoveBlock(
 }
 
 func (s *ContentService) checkLockedDeckEditableInThread(ctx context.Context, actor domain.Actor, lock ports.LockedBlockDeck) error {
+	if err := s.CanEditDeck(ctx, actor, lock.OwnerAgent); err != nil {
+		return err
+	}
+	return s.checkAttachedDeckEditableInThread(ctx, lock)
+}
+
+func (s *ContentService) checkAttachedDeckEditableInThread(ctx context.Context, lock ports.LockedBlockDeck) error {
 	var originHasActiveGW bool
-	if !lock.IsOrigin {
+	if !lock.IsOrigin && lock.OriginID > 0 {
 		gw, err := s.ThreadHasActiveGateway(ctx, lock.OriginID)
 		if err != nil {
 			return err
 		}
 		originHasActiveGW = gw
 	}
-	return s.CanEditDeckInThread(ctx, actor, domain.Deck{
-		ID:                     lock.DeckID,
-		ThreadID:               lock.OriginID,
-		OriginThreadID:         lock.OriginID,
+	if ref := domain.CanEditAttachedDeck(domain.EditAttachedDeckInput{
 		IsOrigin:               lock.IsOrigin,
 		AccessMode:             lock.AccessMode,
+		OriginThreadID:         lock.OriginID,
 		OriginHasActiveGateway: originHasActiveGW,
-		OwnerAgent:             lock.OwnerAgent,
-	})
+	}); ref != nil {
+		return ref
+	}
+	return nil
 }
 
 func checkMoveTarget(target ports.BlockMoveTarget, in MoveBlockInput) error {

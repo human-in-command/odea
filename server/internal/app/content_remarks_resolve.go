@@ -25,6 +25,16 @@ func (s *ContentService) ResolveRemark(
 		}
 		return domain.BlockRemark{}, false, err
 	}
+	readable, err := s.FilterReadableThreadIDs(ctx, actor, threadID, []int64{target.Remark.ThreadID})
+	if err != nil {
+		return domain.BlockRemark{}, false, err
+	}
+	if !readable[target.Remark.ThreadID] {
+		return domain.BlockRemark{}, false, domain.NotFound(apiv3.CodeNotFound, "Remark not found.", "Verify the remark ID.")
+	}
+	if err := s.checkAttachedDeckEditableInThread(ctx, target.Deck); err != nil {
+		return domain.BlockRemark{}, false, err
+	}
 	if target.DeckArchived != nil {
 		return domain.BlockRemark{}, false, domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first.")
 	}

@@ -53,23 +53,35 @@ func (r *ContentRepo) GetProposalDetail(ctx context.Context, threadID, proposalI
 func (r *ContentRepo) GetProposalForReject(ctx context.Context, threadID, proposalID int64) (ports.ProposalDecisionTarget, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
-		state    string
-		blkOwner int64
+		state      string
+		blkOwner   int64
+		propThread int64
+		deck       ports.LockedBlockDeck
 	)
 	err := q.QueryRow(ctx, `
-		SELECT p.state, b.owner_agent
+		SELECT p.state, b.owner_agent, p.thread_id,
+		       dt.deck_id, d.thread_id, dt.is_origin, dt.access_mode, d.owner_agent
 		FROM block_proposals p
 		JOIN blocks b ON b.id = p.block_id
+		JOIN decks d ON d.id = p.deck_id
 		JOIN deck_threads dt ON dt.deck_id = p.deck_id AND dt.thread_id = $2
 		WHERE p.id = $1
-	`, proposalID, threadID).Scan(&state, &blkOwner)
+	`, proposalID, threadID).Scan(
+		&state, &blkOwner, &propThread,
+		&deck.DeckID, &deck.OriginID, &deck.IsOrigin, &deck.AccessMode, &deck.OwnerAgent,
+	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ports.ProposalDecisionTarget{}, domain.ErrNotFound
 		}
 		return ports.ProposalDecisionTarget{}, fmt.Errorf("load proposal for reject: %w", err)
 	}
-	return ports.ProposalDecisionTarget{State: domain.ProposalState(state), OwnerAgent: blkOwner}, nil
+	return ports.ProposalDecisionTarget{
+		State:      domain.ProposalState(state),
+		OwnerAgent: blkOwner,
+		ThreadID:   propThread,
+		Deck:       deck,
+	}, nil
 }
 
 func (r *ContentRepo) RejectBlockProposal(ctx context.Context, proposalID, agentID int64, sessionID *int64, now time.Time, reason *string) error {
