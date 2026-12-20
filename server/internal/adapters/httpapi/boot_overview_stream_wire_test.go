@@ -156,7 +156,7 @@ func TestUIDocumentDetailWireUnchanged(t *testing.T) {
 		CreatedAt:  created.UTC().Format(time.RFC3339Nano),
 		ArchivedAt: nil,
 		ArchivedBy: "",
-		SecretLike: make([]json.RawMessage, 0),
+		SecretLike: make([]string, 0),
 	}
 	assertBootSameWire(t, "ui_document_own_no_blocks", beforeOwn, afterOwn)
 
@@ -213,7 +213,7 @@ func TestUIDocumentDetailWireUnchanged(t *testing.T) {
 		CreatedAt:  created.UTC().Format(time.RFC3339Nano),
 		ArchivedAt: nil,
 		ArchivedBy: "",
-		SecretLike: make([]json.RawMessage, 0),
+		SecretLike: make([]string, 0),
 		Blocks:     &emptyBlocks,
 	}
 	assertBootSameWire(t, "ui_document_foreign_empty_blocks", beforeForeign, afterForeign)

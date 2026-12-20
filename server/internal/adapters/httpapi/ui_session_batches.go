@@ -44,7 +44,7 @@ func (rt *Router) handleUITerminateSessionsBatch(w http.ResponseWriter, r *http.
 			continue
 		}
 		doneCount++
-		results = append(results, uiTerminateBatchResult{SessionID: sid, OK: true, State: res.State, ActionID: &res.ID})
+		results = append(results, uiTerminateBatchResult{SessionID: sid, OK: true, State: domain.ActionState(res.State), ActionID: &res.ID})
 	}
 	WriteJSON(w, http.StatusOK, uiTerminateBatchResponse{Results: results, Done: doneCount, Refused: refusedCount})
 }
@@ -87,7 +87,7 @@ func (rt *Router) handleUIHandoffsBatch(w http.ResponseWriter, r *http.Request) 
 			continue
 		}
 		doneCount++
-		results = append(results, uiHandoffBatchResult{SessionID: sid, OK: true, HandoffID: &h.ID, State: h.State})
+		results = append(results, uiHandoffBatchResult{SessionID: sid, OK: true, HandoffID: &h.ID, State: domain.HandoffState(h.State)})
 	}
 	WriteJSON(w, http.StatusOK, uiHandoffBatchResponse{Results: results, Done: doneCount, Refused: refusedCount})
 }
@@ -133,7 +133,7 @@ func (rt *Router) handleUIGetHandoffNote(w http.ResponseWriter, r *http.Request)
 	WriteJSON(w, http.StatusOK, uiHandoffNoteResponse{
 		ID:          handoffID,
 		SessionID:   sessionID,
-		State:       state,
+		State:       domain.HandoffState(state),
 		Body:        noteText,
 		HandoffNote: noteText,
 		DepositedAt: nilableTimeStr(depositedAt),

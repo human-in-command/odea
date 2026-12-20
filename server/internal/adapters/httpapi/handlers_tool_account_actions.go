@@ -224,10 +224,10 @@ func (rt *Router) handleUISetToolAccountBillingTier(w http.ResponseWriter, r *ht
 	}
 	WriteJSON(w, http.StatusOK, uiSetBillingTierResponse{
 		AccountID:             res.AccountID,
-		BillingTier:           string(res.EffectiveTier),
-		DetectedBillingTier:   string(res.DetectedTier),
-		BillingTierOverride:   usageStrPtr(string(res.Override)),
-		EffectiveBillingTier:  string(res.EffectiveTier),
+		BillingTier:           res.EffectiveTier,
+		DetectedBillingTier:   res.DetectedTier,
+		BillingTierOverride:   sessionBillingTierPtr(res.Override),
+		EffectiveBillingTier:  res.EffectiveTier,
 		BillingTierOverrideAt: usageTimeStrPtr(res.OverrideAt),
 	})
 }

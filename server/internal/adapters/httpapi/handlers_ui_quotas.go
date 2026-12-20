@@ -70,11 +70,11 @@ func newQuotaAccountEntry(s quotaAccountScan, caps quotaCaps) *uiQuotaAccountIte
 		Provider:              s.provider,
 		ProviderLabel:         provLabel,
 		Label:                 s.label,
-		Type:                  s.typ,
-		BillingTier:           string(effectiveTier),
-		DetectedBillingTier:   string(detectedTier),
-		BillingTierOverride:   usageStrPtr(s.billingTierOverride),
-		EffectiveBillingTier:  string(effectiveTier),
+		Type:                  domain.ToolAccountType(s.typ),
+		BillingTier:           effectiveTier,
+		DetectedBillingTier:   detectedTier,
+		BillingTierOverride:   sessionBillingTierPtr(domain.BillingTier(s.billingTierOverride)),
+		EffectiveBillingTier:  effectiveTier,
 		BillingTierOverrideAt: usageTimeStrPtr(s.billingTierOverrideAt),
 		PreferredTool:         usageStrPtr(s.pref),
 		Key:                   s.ky,
@@ -147,14 +147,14 @@ func quotaWindowCandidate(scope, windowName, source, rel string, util *float64, 
 		hasUtil:    hasUtil,
 		payload: uiQuotaWindowItem{
 			Scope:       normScope,
-			Window:      normWin,
+			Window:      domain.UsageWindowName(normWin),
 			Utilization: util,
-			Unit:        quotaUnit(normWin),
+			Unit:        domain.QuotaUnit(quotaUnit(normWin)),
 			Official:    normRel == "official",
 			ResetsAt:    usageTimeStrPtr(resetsAt),
 			MeasuredAt:  measuredAt.UTC().Format(time.RFC3339Nano),
 			Source:      source,
-			Reliability: normRel,
+			Reliability: domain.QuotaReliability(normRel),
 			Machine:     derefStrPtr(machine),
 		},
 	}
@@ -256,7 +256,7 @@ func (rt *Router) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 		entry.Windows = wins
 		entry.QuotaReadable = buildQuotaReadableJSON(anyToRawMap(acc.caps), latestMeasured, now)
 		marks := accountMarksMap[id]
-		entry.ZDR = marks.ZDR.Wire()
+		entry.ZDR = domain.ZDRMark(marks.ZDR.Wire())
 		entry.Supervised = marks.Supervised
 		enrichQuotaAccountEntry(entry, id, acc.provider, acc.capsRaw, usageSummary, now)
 		accounts = append(accounts, *entry)
@@ -354,7 +354,7 @@ func (rt *Router) handleUIQuotasHistory(w http.ResponseWriter, r *http.Request) 
 			AccountID:     accID,
 			ToolAccountID: accID,
 			Scope:         scope,
-			Window:        normalizeQuotaWindow(windowName),
+			Window:        domain.UsageWindowName(normalizeQuotaWindow(windowName)),
 			Utilization:   util,
 			ResetsAt:      nullableTimeStr(resetsAt),
 			MeasuredAt:    measuredAt.UTC().Format(time.RFC3339Nano),

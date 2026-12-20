@@ -415,3 +415,53 @@ func AllDeckFeedbackStates() []DeckFeedbackState {
 
 // Valid reports whether s is one of the closed list.
 func (s DeckFeedbackState) Valid() bool { return inList(s, AllDeckFeedbackStates()) }
+
+// GuestMessageAuthorKind is the author kind of a message in a guest view.
+type GuestMessageAuthorKind string
+
+// Guest message author kinds.
+const (
+	GuestMessageAuthorAgent  GuestMessageAuthorKind = "agent"
+	GuestMessageAuthorGuest  GuestMessageAuthorKind = "guest"
+	GuestMessageAuthorHuman  GuestMessageAuthorKind = "human"
+	GuestMessageAuthorSystem GuestMessageAuthorKind = "system"
+)
+
+// AllGuestMessageAuthorKinds returns every guest message author kind.
+func AllGuestMessageAuthorKinds() []GuestMessageAuthorKind {
+	return []GuestMessageAuthorKind{
+		GuestMessageAuthorAgent,
+		GuestMessageAuthorGuest,
+		GuestMessageAuthorHuman,
+		GuestMessageAuthorSystem,
+	}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k GuestMessageAuthorKind) Valid() bool { return inList(k, AllGuestMessageAuthorKinds()) }
+
+// GatewayAllowedAction is an action name listed in a guest view's allowed list.
+type GatewayAllowedAction string
+
+// Gateway allowed actions.
+const (
+	GatewayAllowedRead            GatewayAllowedAction = "read"
+	GatewayAllowedWrite           GatewayAllowedAction = "write"
+	GatewayAllowedAsk             GatewayAllowedAction = "ask"
+	GatewayAllowedWait            GatewayAllowedAction = "wait"
+	GatewayAllowedDepositDocument GatewayAllowedAction = "deposit a document"
+)
+
+// AllGatewayAllowedActions returns every gateway allowed action.
+func AllGatewayAllowedActions() []GatewayAllowedAction {
+	return []GatewayAllowedAction{
+		GatewayAllowedRead,
+		GatewayAllowedWrite,
+		GatewayAllowedAsk,
+		GatewayAllowedWait,
+		GatewayAllowedDepositDocument,
+	}
+}
+
+// Valid reports whether a is one of the closed list.
+func (a GatewayAllowedAction) Valid() bool { return inList(a, AllGatewayAllowedActions()) }

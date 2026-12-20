@@ -57,17 +57,17 @@ type launchOffersResponseJSON struct {
 }
 
 type launchMachineBlockerJSON struct {
-	Machine    string `json:"machine"`
-	ReasonCode string `json:"reason_code"`
+	Machine    string                     `json:"machine"`
+	ReasonCode domain.LaunchBlockerReason `json:"reason_code"`
 }
 
 type launchActionJSON struct {
-	ID          int64  `json:"id"`
-	ActionID    int64  `json:"action_id"`
-	Type        string `json:"type"`
-	State       string `json:"state"`
-	ThreadID    int64  `json:"thread_id"`
-	RequestedAt string `json:"requested_at"`
+	ID          int64              `json:"id"`
+	ActionID    int64              `json:"action_id"`
+	Type        string             `json:"type"`
+	State       domain.ActionState `json:"state"`
+	ThreadID    int64              `json:"thread_id"`
+	RequestedAt string             `json:"requested_at"`
 }
 
 func (rt *Router) queryLaunchOffers(ctx context.Context, userID int64) ([]launchOfferJSON, []launchMachineBlockerJSON, bool, error) {
@@ -403,7 +403,7 @@ func (rt *Router) handleUILaunchInThread(w http.ResponseWriter, r *http.Request)
 			ID:          res.Action.ID,
 			ActionID:    res.Action.ID,
 			Type:        res.Action.Type,
-			State:       res.Action.State,
+			State:       domain.ActionState(res.Action.State),
 			ThreadID:    threadID,
 			RequestedAt: res.Action.RequestedAt.UTC().Format(time.RFC3339Nano),
 		})

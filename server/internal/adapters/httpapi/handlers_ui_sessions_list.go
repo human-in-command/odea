@@ -297,7 +297,7 @@ func buildUISessionThreads(parts []ports.AgentThreadParticipationRow, sessionID 
 			Subject:       pr.Subject,
 			Participating: true,
 			BySession:     pr.SessionID != nil,
-			State:         pr.State,
+			State:         domain.ThreadState(pr.State),
 		}
 		if pr.State == "open" {
 			if _, dup := seenOpen[pr.ThreadID]; !dup {
@@ -333,9 +333,9 @@ func buildUISessionHandoff(sr ports.UISessionListRow) *uiSessionHandoff {
 	}
 	return &uiSessionHandoff{
 		ID:      *sr.HandoffID,
-		State:   *sr.HandoffState,
+		State:   domain.HandoffState(*sr.HandoffState),
 		HasNote: sr.HandoffHasNote != nil && *sr.HandoffHasNote,
-		Trigger: derefStrPtr(sr.HandoffTrigger),
+		Trigger: domain.HandoffTrigger(derefStrPtr(sr.HandoffTrigger)),
 		Reason:  derefStrPtr(sr.HandoffReason),
 	}
 }
@@ -379,7 +379,7 @@ func buildUISessionEndPolicy(sr ports.UISessionListRow, isSpawned bool, delivere
 func buildUISessionActionRef(ref app.UISessionsActionRef, includeLevel bool) *uiSessionActionRef {
 	out := &uiSessionActionRef{
 		ID:          ref.ID,
-		State:       ref.State,
+		State:       domain.ActionState(ref.State),
 		RequestedAt: ref.RequestedAt.UTC().Format(time.RFC3339Nano),
 	}
 	if includeLevel && ref.Level != "" {

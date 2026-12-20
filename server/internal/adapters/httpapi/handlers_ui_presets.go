@@ -46,7 +46,7 @@ func (rt *Router) handleAdminListPresets(w http.ResponseWriter, r *http.Request)
 				ID:        id,
 				Title:     title,
 				Content:   content,
-				Place:     pl,
+				Place:     domain.PresetPlace(pl),
 				CreatedAt: createdAt.UTC().Format(time.RFC3339Nano),
 				UpdatedAt: updatedAt.UTC().Format(time.RFC3339Nano),
 			})
@@ -132,7 +132,7 @@ func (rt *Router) handleAdminCreatePreset(w http.ResponseWriter, r *http.Request
 		ID:        id,
 		Title:     title,
 		Content:   content,
-		Place:     place,
+		Place:     domain.PresetPlace(place),
 		CreatedAt: createdAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt: updatedAt.UTC().Format(time.RFC3339Nano),
 	})
@@ -223,7 +223,7 @@ func (rt *Router) handleAdminPatchPreset(w http.ResponseWriter, r *http.Request)
 		ID:        presetID,
 		Title:     title,
 		Content:   content,
-		Place:     place,
+		Place:     domain.PresetPlace(place),
 		CreatedAt: createdAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt: updatedAt.UTC().Format(time.RFC3339Nano),
 	})

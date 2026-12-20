@@ -21,7 +21,7 @@ type DeliverTaskInput struct {
 
 // DeliverTaskResult holds the posted delivery message and immediate termination action.
 type DeliverTaskResult struct {
-	Status      string
+	Status      domain.TaskDeliveryStatus
 	ThreadID    int64
 	Message     domain.Message
 	Termination domain.Action

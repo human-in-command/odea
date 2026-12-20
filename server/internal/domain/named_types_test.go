@@ -190,6 +190,12 @@ func TestNamedTypesValid(t *testing.T) {
 	if !CapabilitiesSource("connector").Valid() || CapabilitiesSource("manual").Valid() {
 		t.Fatal("CapabilitiesSource.Valid")
 	}
+	if !GuestMessageAuthorKind("guest").Valid() || GuestMessageAuthorKind("bot").Valid() {
+		t.Fatal("GuestMessageAuthorKind.Valid")
+	}
+	if !GatewayAllowedAction("deposit a document").Valid() || GatewayAllowedAction("delete").Valid() {
+		t.Fatal("GatewayAllowedAction.Valid")
+	}
 	// AgentTypeNature classifies every agent_type into its closed nature and
 	// preserves legacy IsHumanAgentType, IsGuestAgentType, and PublicAgentToolLabel.
 	natureCases := []struct {
@@ -262,5 +268,26 @@ func TestNamedTypesValid(t *testing.T) {
 	}
 	if !LaunchModelSource("arbitration").Valid() || LaunchModelSource("default").Valid() {
 		t.Fatal("LaunchModelSource.Valid")
+	}
+	if !PresetPlace("for_you").Valid() || PresetPlace("inbox").Valid() {
+		t.Fatal("PresetPlace.Valid")
+	}
+	if !AvailabilityDirection("listen").Valid() || AvailabilityDirection("send").Valid() {
+		t.Fatal("AvailabilityDirection.Valid")
+	}
+	if !LaunchBlockerReason("connected_no_agent").Valid() || LaunchBlockerReason("offline").Valid() {
+		t.Fatal("LaunchBlockerReason.Valid")
+	}
+	if !AvailabilityActivityRole("announcer").Valid() || AvailabilityActivityRole("viewer").Valid() {
+		t.Fatal("AvailabilityActivityRole.Valid")
+	}
+	if !SessionAnswerReason("subscription_paused").Valid() || SessionAnswerReason("busy").Valid() {
+		t.Fatal("SessionAnswerReason.Valid")
+	}
+	if !QuotaForecastVerdict("likely_holds").Valid() || QuotaForecastVerdict("maybe").Valid() {
+		t.Fatal("QuotaForecastVerdict.Valid")
+	}
+	if !CapabilityScope("session").Valid() || CapabilityScope("org").Valid() {
+		t.Fatal("CapabilityScope.Valid")
 	}
 }

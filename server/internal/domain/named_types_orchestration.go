@@ -253,6 +253,63 @@ func AllWaitRejectedCodes() []WaitRejectedCode {
 // Valid reports whether c is one of the closed list.
 func (c WaitRejectedCode) Valid() bool { return inList(c, AllWaitRejectedCodes()) }
 
+// PermissionDecision is the owner decision recorded on a permission request.
+type PermissionDecision string
+
+// Permission decisions.
+const (
+	PermissionDecisionAllow PermissionDecision = "allow"
+	PermissionDecisionDeny  PermissionDecision = "deny"
+)
+
+// AllPermissionDecisions returns every permission decision.
+func AllPermissionDecisions() []PermissionDecision {
+	return []PermissionDecision{PermissionDecisionAllow, PermissionDecisionDeny}
+}
+
+// Valid reports whether d is one of the closed list.
+func (d PermissionDecision) Valid() bool { return inList(d, AllPermissionDecisions()) }
+
+// Deliverer is the connector that holds delivery of a session.
+type Deliverer string
+
+// Deliverers.
+const (
+	DelivererConnector Deliverer = "connector"
+)
+
+// AllDeliverers returns every deliverer.
+func AllDeliverers() []Deliverer { return []Deliverer{DelivererConnector} }
+
+// Valid reports whether d is one of the closed list.
+func (d Deliverer) Valid() bool { return inList(d, AllDeliverers()) }
+
+// ModelRole is the role of a model in the UI model selection.
+type ModelRole string
+
+// Model roles.
+const (
+	ModelRoleAgent       ModelRole = "agent"
+	ModelRoleCoordinator ModelRole = "coordinator"
+	ModelRoleExpert      ModelRole = "expert"
+	ModelRoleHelper      ModelRole = "helper"
+	ModelRoleNoOneElse   ModelRole = "no one else"
+)
+
+// AllModelRoles returns every model role.
+func AllModelRoles() []ModelRole {
+	return []ModelRole{
+		ModelRoleAgent,
+		ModelRoleCoordinator,
+		ModelRoleExpert,
+		ModelRoleHelper,
+		ModelRoleNoOneElse,
+	}
+}
+
+// Valid reports whether r is one of the closed list.
+func (r ModelRole) Valid() bool { return inList(r, AllModelRoles()) }
+
 // HealthStatus is the overall status reported by GET /api/v3/health.
 type HealthStatus string
 
@@ -290,3 +347,27 @@ func AllLaunchModelSources() []LaunchModelSource {
 
 // Valid reports whether s is one of the closed list.
 func (s LaunchModelSource) Valid() bool { return inList(s, AllLaunchModelSources()) }
+
+// QuotaForecastVerdict is the verdict of a quota forecast.
+type QuotaForecastVerdict string
+
+// Quota forecast verdicts.
+const (
+	QuotaForecastVerdictFull          QuotaForecastVerdict = QuotaFull
+	QuotaForecastVerdictRunsOut       QuotaForecastVerdict = QuotaRunsOut
+	QuotaForecastVerdictLikelyRunsOut QuotaForecastVerdict = QuotaLikelyRunsOut
+	QuotaForecastVerdictLikelyHolds   QuotaForecastVerdict = QuotaLikelyHolds
+	QuotaForecastVerdictHolds         QuotaForecastVerdict = QuotaHolds
+	QuotaForecastVerdictUnknown       QuotaForecastVerdict = QuotaUnknown
+)
+
+// AllQuotaForecastVerdicts returns every quota forecast verdict.
+func AllQuotaForecastVerdicts() []QuotaForecastVerdict {
+	return []QuotaForecastVerdict{
+		QuotaForecastVerdictFull, QuotaForecastVerdictRunsOut, QuotaForecastVerdictLikelyRunsOut,
+		QuotaForecastVerdictLikelyHolds, QuotaForecastVerdictHolds, QuotaForecastVerdictUnknown,
+	}
+}
+
+// Valid reports whether v is one of the closed list.
+func (v QuotaForecastVerdict) Valid() bool { return inList(v, AllQuotaForecastVerdicts()) }

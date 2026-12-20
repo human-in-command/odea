@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"time"
 
 	"odea/server/internal/domain"
@@ -23,7 +22,7 @@ type proposalResponse struct {
 	Operation      domain.ProposalOperation `json:"operation"`
 	Reason         *string                  `json:"reason"`
 	ResultVersion  *int                     `json:"result_version"`
-	SecretLike     []json.RawMessage        `json:"secret_like"`
+	SecretLike     []string                 `json:"secret_like"`
 	State          domain.ProposalState     `json:"state"`
 	ThreadID       int64                    `json:"thread_id"`
 }
@@ -48,7 +47,7 @@ type proposalDetailResponse struct {
 	Operation      domain.ProposalOperation `json:"operation"`
 	Reason         *string                  `json:"reason"`
 	ResultVersion  *int                     `json:"result_version"`
-	SecretLike     []json.RawMessage        `json:"secret_like"`
+	SecretLike     []string                 `json:"secret_like"`
 	Stale          bool                     `json:"stale"`
 	State          domain.ProposalState     `json:"state"`
 	ThreadID       int64                    `json:"thread_id"`
@@ -103,7 +102,7 @@ func proposalToJSON(p domain.BlockProposal) proposalResponse {
 		DecidedAt:      optionalTimeString(p.DecidedAt),
 		DecisionReason: p.DecisionReason,
 		ResultVersion:  p.ResultVersion,
-		SecretLike:     []json.RawMessage{},
+		SecretLike:     []string{},
 	}
 }
 
@@ -126,7 +125,7 @@ func proposalDetailToJSON(p domain.BlockProposal, blockVersion int, decidedBy, d
 		DecidedAt:      optionalTimeString(p.DecidedAt),
 		DecisionReason: p.DecisionReason,
 		ResultVersion:  p.ResultVersion,
-		SecretLike:     []json.RawMessage{},
+		SecretLike:     []string{},
 		BlockVersion:   blockVersion,
 		Stale:          p.State == "open" && blockVersion != p.VersionBase,
 		DecidedBy:      decidedBy,

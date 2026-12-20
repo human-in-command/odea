@@ -123,7 +123,7 @@ func (rt *Router) handleConnectorPutPermissions(w http.ResponseWriter, r *http.R
 type permissionAnswerResponseJSON struct {
 	RequestID   string                        `json:"request_id"`
 	State       domain.PermissionRequestState `json:"state"`
-	Decision    *string                       `json:"decision"`
+	Decision    *domain.PermissionDecision    `json:"decision"`
 	Reason      *string                       `json:"reason"`
 	InputSHA256 *string                       `json:"input_sha256"`
 	DecidedAt   *string                       `json:"decided_at"`
@@ -150,7 +150,7 @@ func (rt *Router) handleConnectorPermissionAnswer(w http.ResponseWriter, r *http
 	WriteJSON(w, http.StatusOK, permissionAnswerResponseJSON{
 		RequestID:   pr.RequestID,
 		State:       domain.PermissionRequestState(pr.State),
-		Decision:    nullableStrPtr(pr.Decision),
+		Decision:    decisionPtr(pr.Decision),
 		Reason:      nullableStrPtr(pr.Reason),
 		InputSHA256: nullableStrPtr(pr.InputSHA256),
 		DecidedAt:   nullableTimeStr(pr.DecidedAt),
@@ -161,7 +161,7 @@ type decidePermissionResponseJSON struct {
 	ID        int64                         `json:"id"`
 	RequestID string                        `json:"request_id"`
 	State     domain.PermissionRequestState `json:"state"`
-	Decision  *string                       `json:"decision"`
+	Decision  *domain.PermissionDecision    `json:"decision"`
 	Reason    *string                       `json:"reason"`
 	DecidedAt *string                       `json:"decided_at"`
 }
@@ -187,10 +187,18 @@ func (rt *Router) handleDecidePermission(w http.ResponseWriter, r *http.Request)
 		ID:        updated.ID,
 		RequestID: updated.RequestID,
 		State:     domain.PermissionRequestState(updated.State),
-		Decision:  nullableStrPtr(updated.Decision),
+		Decision:  decisionPtr(updated.Decision),
 		Reason:    nullableStrPtr(updated.Reason),
 		DecidedAt: nullableTimeStr(updated.DecidedAt),
 	})
+}
+
+func decisionPtr(s string) *domain.PermissionDecision {
+	if s == "" {
+		return nil
+	}
+	d := domain.PermissionDecision(s)
+	return &d
 }
 
 func (rt *Router) handleConnectorDeletePermission(w http.ResponseWriter, r *http.Request) {
