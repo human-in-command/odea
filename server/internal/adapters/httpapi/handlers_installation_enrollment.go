@@ -112,9 +112,9 @@ type installationVerifyResponseJSON struct {
 }
 
 type installationEnrollResponseJSON struct {
-	Token          string `json:"token"`
-	Machine        string `json:"machine"`
-	Kind           string `json:"kind"`
+	Token          string                `json:"token"`
+	Machine        string                `json:"machine"`
+	Kind           domain.EnrollmentKind `json:"kind"`
 	Replaced       bool   `json:"replaced"`
 	PublicationKey string `json:"publication_key"`
 }
@@ -220,7 +220,7 @@ func (rt *Router) handleEnrollInstallation(w http.ResponseWriter, r *http.Reques
 	WriteJSON(w, http.StatusOK, installationEnrollResponseJSON{
 		Token:          res.Token,
 		Machine:        res.Machine,
-		Kind:           res.Kind,
+		Kind:           domain.EnrollmentKind(res.Kind),
 		Replaced:       res.Replaced,
 		PublicationKey: rt.publishedPublicKey(),
 	})

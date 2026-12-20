@@ -57,7 +57,7 @@ type pendingInviteDecidedJSON struct {
 	OK          bool             `json:"ok"`
 	InviteID    int64            `json:"invite_id"`
 	ThreadID    int64            `json:"thread_id"`
-	State       string           `json:"state"`
+	State       domain.InvitePendingState `json:"state"`
 	Action      string           `json:"action"`
 	Direction   string           `json:"direction"`
 	Participant *participantJSON `json:"participant,omitempty"`
@@ -207,7 +207,7 @@ func (rt *Router) handleUIDecidePendingInvite(w http.ResponseWriter, r *http.Req
 		OK:        true,
 		InviteID:  res.Invite.ID,
 		ThreadID:  res.Invite.ThreadID,
-		State:     res.Invite.State,
+		State:     domain.InvitePendingState(res.Invite.State),
 		Action:    res.Action,
 		Direction: res.Direction,
 	}

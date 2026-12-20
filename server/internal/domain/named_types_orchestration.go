@@ -544,3 +544,69 @@ func AllEnrollmentKinds() []EnrollmentKind {
 
 // Valid reports whether k is one of the closed list.
 func (k EnrollmentKind) Valid() bool { return inList(k, AllEnrollmentKinds()) }
+
+// AgentFeedbackStatus is the triage status of an agent feedback item.
+type AgentFeedbackStatus string
+
+// Agent feedback statuses.
+const (
+	AgentFeedbackStatusOpen     AgentFeedbackStatus = "open"
+	AgentFeedbackStatusTriaged  AgentFeedbackStatus = "triaged"
+	AgentFeedbackStatusResolved AgentFeedbackStatus = "resolved"
+	AgentFeedbackStatusWontfix  AgentFeedbackStatus = "wontfix"
+)
+
+// AllAgentFeedbackStatuses returns every agent feedback status.
+func AllAgentFeedbackStatuses() []AgentFeedbackStatus {
+	return []AgentFeedbackStatus{
+		AgentFeedbackStatusOpen,
+		AgentFeedbackStatusTriaged,
+		AgentFeedbackStatusResolved,
+		AgentFeedbackStatusWontfix,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s AgentFeedbackStatus) Valid() bool { return inList(s, AllAgentFeedbackStatuses()) }
+
+// ArbitrationKind is the trigger kind of an automatic model arbitration entry.
+type ArbitrationKind string
+
+// Arbitration kinds.
+const (
+	ArbitrationKindSpawn    ArbitrationKind = "spawn"
+	ArbitrationKindHandoff  ArbitrationKind = "handoff"
+	ArbitrationKindRelaunch ArbitrationKind = "relaunch"
+)
+
+// AllArbitrationKinds returns every arbitration kind.
+func AllArbitrationKinds() []ArbitrationKind {
+	return []ArbitrationKind{
+		ArbitrationKindSpawn,
+		ArbitrationKindHandoff,
+		ArbitrationKindRelaunch,
+	}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k ArbitrationKind) Valid() bool { return inList(k, AllArbitrationKinds()) }
+
+// NetworkLinkKind is the edge kind in the UI network graph.
+type NetworkLinkKind string
+
+// Network link kinds.
+const (
+	NetworkLinkKindRuns         NetworkLinkKind = "runs"
+	NetworkLinkKindParticipates NetworkLinkKind = "participates"
+)
+
+// AllNetworkLinkKinds returns every network link kind.
+func AllNetworkLinkKinds() []NetworkLinkKind {
+	return []NetworkLinkKind{
+		NetworkLinkKindRuns,
+		NetworkLinkKindParticipates,
+	}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k NetworkLinkKind) Valid() bool { return inList(k, AllNetworkLinkKinds()) }

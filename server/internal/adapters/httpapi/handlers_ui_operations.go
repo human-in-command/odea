@@ -84,9 +84,9 @@ type reconnectCancelJSON struct {
 }
 
 type compactRequestJSON struct {
-	ID          int64   `json:"id"`
-	Type        string  `json:"type"`
-	State       string  `json:"state"`
+	ID          int64              `json:"id"`
+	Type        string             `json:"type"`
+	State       domain.ActionState `json:"state"`
 	SessionID   int64   `json:"session_id"`
 	Lane        *string `json:"lane"`
 	Reason      *string `json:"reason"`
@@ -367,7 +367,7 @@ func (rt *Router) handleUIRequestCompact(w http.ResponseWriter, r *http.Request)
 	WriteJSON(w, status, compactRequestJSON{
 		ID:          res.ID,
 		Type:        res.Type,
-		State:       res.State,
+		State:       domain.ActionState(res.State),
 		SessionID:   res.SessionID,
 		Lane:        res.Lane,
 		Reason:      res.Reason,

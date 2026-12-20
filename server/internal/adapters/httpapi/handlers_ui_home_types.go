@@ -1,5 +1,7 @@
 package httpapi
 
+import "odea/server/internal/domain"
+
 // Typed JSON contracts of the home-screen endpoints (logout, me, for-you, overview,
 // network, activity). Structs mirror the exact keys and nullability of the previous
 // untyped literals: pointers without omitempty render null when unset, and slices
@@ -12,21 +14,21 @@ type uiLogoutResponse struct {
 
 // uiMeOrg is one organization of GET /api/v3/ui/me.
 type uiMeOrg struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"name"`
-	Role  string `json:"role"`
-	State string `json:"state"`
+	ID    int64                  `json:"id"`
+	Name  string                 `json:"name"`
+	Role  string                 `json:"role"`
+	State domain.OrgAccountState `json:"state"`
 }
 
 // uiMeUser is the "user" block of GET /api/v3/ui/me.
 type uiMeUser struct {
-	ID            int64  `json:"id"`
-	Login         string `json:"login"`
-	DisplayName   string `json:"display_name"`
-	Email         string `json:"email"`
-	PlatformAdmin bool   `json:"platform_admin"`
-	State         string `json:"state"`
-	CreatedAt     string `json:"created_at"`
+	ID            int64                  `json:"id"`
+	Login         string                 `json:"login"`
+	DisplayName   string                 `json:"display_name"`
+	Email         string                 `json:"email"`
+	PlatformAdmin bool                   `json:"platform_admin"`
+	State         domain.OrgAccountState `json:"state"`
+	CreatedAt     string                 `json:"created_at"`
 }
 
 // uiMePreferences is the "preferences" block; the two fallback fields are
@@ -56,11 +58,11 @@ type uiMeResponse struct {
 
 // Network graph DTOs of GET /api/v3/ui/network.
 type uiNetworkMachine struct {
-	ID             int64  `json:"id"`
-	Name           string `json:"name"`
-	Kind           string `json:"kind"`
-	Online         bool   `json:"online"`
-	ActiveSessions int    `json:"active_sessions"`
+	ID             int64              `json:"id"`
+	Name           string             `json:"name"`
+	Kind           domain.MachineKind `json:"kind"`
+	Online         bool               `json:"online"`
+	ActiveSessions int                `json:"active_sessions"`
 }
 
 type uiNetworkSession struct {
@@ -77,20 +79,20 @@ type uiNetworkSession struct {
 }
 
 type uiNetworkThread struct {
-	ID             int64  `json:"id"`
-	Subject        string `json:"subject"`
-	State          string `json:"state"`
-	MessageCount   int    `json:"message_count"`
-	LastActivityAt string `json:"last_activity_at"`
+	ID             int64              `json:"id"`
+	Subject        string             `json:"subject"`
+	State          domain.ThreadState `json:"state"`
+	MessageCount   int                `json:"message_count"`
+	LastActivityAt string             `json:"last_activity_at"`
 }
 
 type uiNetworkLink struct {
-	SourceType string `json:"source_type"`
-	SourceID   int64  `json:"source_id"`
-	TargetType string `json:"target_type"`
-	TargetID   int64  `json:"target_id"`
-	Kind       string `json:"kind"`
-	Weight     int    `json:"weight"`
+	SourceType string                 `json:"source_type"`
+	SourceID   int64                  `json:"source_id"`
+	TargetType string                 `json:"target_type"`
+	TargetID   int64                  `json:"target_id"`
+	Kind       domain.NetworkLinkKind `json:"kind"`
+	Weight     int                    `json:"weight"`
 }
 
 // uiNetworkResponse is the top-level GET /api/v3/ui/network payload.
@@ -106,9 +108,9 @@ type uiNetworkResponse struct {
 // uiActivityEntry is one entry of GET /api/v3/ui/activity; Details stays any
 // (json.Unmarshal of a dynamic JSONB column: null when empty).
 type uiActivityEntry struct {
-	ID             int64  `json:"id"`
-	At             string `json:"at"`
-	ActorKind      string `json:"actor_kind"`
+	ID             int64                 `json:"id"`
+	At             string                `json:"at"`
+	ActorKind      domain.AuditActorKind `json:"actor_kind"`
 	ActorUserID    *int64 `json:"actor_user_id"`
 	ActorAgentID   *int64 `json:"actor_agent_id"`
 	ActorSessionID *int64 `json:"actor_session_id"`

@@ -377,4 +377,16 @@ func TestNamedTypesValid(t *testing.T) {
 			t.Fatalf("MessageEvent(%q).Valid = false", ev)
 		}
 	}
+	if !AgentFeedbackStatus("triaged").Valid() || AgentFeedbackStatus("closed").Valid() {
+		t.Fatal("AgentFeedbackStatus.Valid")
+	}
+	if !ArbitrationKind("handoff").Valid() || ArbitrationKind("other").Valid() {
+		t.Fatal("ArbitrationKind.Valid")
+	}
+	if !NetworkLinkKind("runs").Valid() || NetworkLinkKind("owns").Valid() {
+		t.Fatal("NetworkLinkKind.Valid")
+	}
+	if !IncidentKind("config_drift").Valid() || IncidentKind("unknown").Valid() {
+		t.Fatal("IncidentKind.Valid")
+	}
 }
