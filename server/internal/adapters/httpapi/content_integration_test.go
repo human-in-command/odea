@@ -619,7 +619,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 			t.Fatalf("new gateway to_send = %q, want it to contain doc_link %q", toSend, docLink)
 		}
 		docMD, _ := gwJSON["doc"].(string)
-		if !strings.Contains(docMD, "/api/v3/gateway/activate") || !strings.Contains(docMD, "X-Odea-Passerelle") || !strings.Contains(docMD, "wait_s") || strings.Contains(docMD, "/api/passerelle/") {
+		if !strings.Contains(docMD, "/api/v3/gateway/activate") || !strings.Contains(docMD, "X-Odea-Gateway") || !strings.Contains(docMD, "wait_s") || strings.Contains(docMD, "/api/passerelle/") {
 			t.Fatalf("new gateway doc field invalid or outdated: %q", docMD)
 		}
 
@@ -635,7 +635,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 			if docResp.StatusCode != http.StatusOK {
 				t.Fatalf("GET %s status = %d, want 200", docPath, docResp.StatusCode)
 			}
-			for _, needle := range []string{"/api/v3/gateway/activate", "X-Odea-Passerelle", "wait_s"} {
+			for _, needle := range []string{"/api/v3/gateway/activate", "X-Odea-Gateway", "wait_s"} {
 				if !strings.Contains(docBody, needle) {
 					t.Fatalf("GET %s missing %q", docPath, needle)
 				}
@@ -692,7 +692,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 			t.Fatalf("activate gateway status = %d, body = %s", respAct.StatusCode, string(rawAct))
 		}
 		gwToken := actJSON["token"].(string)
-		gwHdr := map[string]string{"X-Odea-Passerelle": gwToken}
+		gwHdr := map[string]string{"X-Odea-Gateway": gwToken}
 
 		// Re-using code is rejected with uniform 401 (anti-oracle).
 		respReuse, _, _ := doJSON(http.MethodPost, "/api/v3/gateway/activate", map[string]any{"code": code}, nil)
@@ -812,7 +812,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 		if respPagAct.StatusCode != http.StatusOK {
 			t.Fatalf("activate pagination gateway status = %d, body = %s", respPagAct.StatusCode, string(rawPagAct))
 		}
-		pagHdr := map[string]string{"X-Odea-Passerelle": pagActJSON["token"].(string)}
+		pagHdr := map[string]string{"X-Odea-Gateway": pagActJSON["token"].(string)}
 
 		for i := 1; i <= 52; i++ {
 			rMsg, _, rawM := doJSON(http.MethodPost, "/api/v3/gateway/messages", map[string]any{
