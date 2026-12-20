@@ -593,3 +593,31 @@ func TestReadTokensWithCacheWriteFalse(t *testing.T) {
 		t.Fatalf("vibe does not report cache writes, expected WithCacheWrite=false, got %+v", *tok)
 	}
 }
+
+func TestReadTokensWithRequests(t *testing.T) {
+	t.Parallel()
+	a := &Agent{convs: map[string]*conversation{}}
+
+	// Pre-upgrade / zero-request tokens -> WithRequests: false (unknown, never 0).
+	c1 := &conversation{
+		Key:    "vibe-req-0",
+		Job:    "vibe-req-0",
+		Folder: t.TempDir(),
+		Tokens: &tokens{Input: 100, Output: 20, CacheRead: 50, Turns: 1},
+	}
+	a.convs[c1.Key] = c1
+	tok1, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c1.Key})
+	if err != nil || tok1 == nil || tok1.WithRequests || tok1.Requests != 0 {
+		t.Fatalf("expected WithRequests=false when requests unknown, got %+v err=%v", tok1, err)
+	}
+
+	// export.json journal fixture -> WithRequests: true with exact step count.
+	c2 := &conversation{Key: "vibe-req-2", Job: "vibe-req-2", Folder: t.TempDir()}
+	a.convs[c2.Key] = c2
+	res := ParseExportJSON([]byte(`{"outcome":"finished","steps":2,"usage":{"input_tokens":100,"output_tokens":20,"cached_input_tokens":40,"total_tokens":120}}`))
+	c2.Tokens = addResult(nil, res, "2026-01-01T00:00:00Z")
+	tok2, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c2.Key})
+	if err != nil || tok2 == nil || !tok2.WithRequests || tok2.Requests != 2 || tok2.WithCacheWrite {
+		t.Fatalf("expected Requests=2 WithRequests=true WithCacheWrite=false, got %+v err=%v", tok2, err)
+	}
+}
