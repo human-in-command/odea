@@ -1,7 +1,5 @@
 package contract
 
-import ()
-
 // Registry: the local snapshot of a tool (Claude Code: the JSON registry of
 // its sessions). Opaque to `contract` — each tool knows its own shape and
 // retypes it itself (like CustomWelcome.ctx); named rather than a bare
