@@ -435,11 +435,12 @@ func (r *UIRepo) loadForYouProjectAlerts(ctx context.Context, userID int64) ([]p
 	return alerts, nil
 }
 
-const forYouUnseenHandoffsMax = 50
+const (
+	forYouUnseenHandoffsMax       = 50
+	forYouUnseenHandoffsScanLimit = 200
+)
 
-func (r *UIRepo) loadForYouUnseenHandoffs(ctx context.Context, userID int64, now time.Time) ([]ports.UIUnseenHandoff, error) {
-	handoffs := make([]ports.UIUnseenHandoff, 0)
-	handoffRows, err := r.q(ctx).Query(ctx, `
+const forYouUnseenHandoffsQuery = `
 		SELECT h.id, h.session_id, s.code, h.state, h.trigger_kind,
 		       h.reason, h.requested_at, h.abandoned_at, h.done_at, h.seen_at,
 		       (s.ended_at IS NOT NULL) AS session_ended,
@@ -488,9 +489,31 @@ func (r *UIRepo) loadForYouUnseenHandoffs(ctx context.Context, userID int64, now
 		LEFT JOIN sessions succ ON succ.id = h.successor_session_id
 		WHERE h.owner_user_id = $1
 		  AND h.seen_at IS NULL
-		  AND h.state IN ('abandoned', 'done')
+		  AND (
+		      (h.state = 'abandoned' AND s.ended_at IS NULL)
+		      OR (
+		          h.state = 'done'
+		          AND h.done_at IS NOT NULL
+		          AND h.done_at < $2
+		          AND h.successor_session_id IS NOT NULL
+		          AND succ.ended_at IS NULL
+		          AND NOT EXISTS (
+		              SELECT 1 FROM messages m
+		              WHERE m.author_session = h.successor_session_id
+		                AND m.kind IN ('message', 'request')
+		                AND m.deleted_at IS NULL
+		                AND m.created_at >= h.done_at
+		          )
+		      )
+		  )
 		ORDER BY h.requested_at DESC
-	`, userID)
+		LIMIT $3
+`
+
+func (r *UIRepo) loadForYouUnseenHandoffs(ctx context.Context, userID int64, now time.Time) ([]ports.UIUnseenHandoff, error) {
+	silentCutoff := now.UTC().Add(-time.Duration(domain.HandoffDefaultReturnDelayMins * float64(time.Minute)))
+	handoffs := make([]ports.UIUnseenHandoff, 0)
+	handoffRows, err := r.q(ctx).Query(ctx, forYouUnseenHandoffsQuery, userID, silentCutoff, forYouUnseenHandoffsScanLimit)
 	if err != nil {
 		return nil, fmt.Errorf("query unseen handoffs: %w", err)
 	}
