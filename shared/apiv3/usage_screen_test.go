@@ -62,6 +62,9 @@ func TestUsageScreenClosedLists(t *testing.T) {
 			t.Fatalf("UsageWindowName(%q).Valid = false", w)
 		}
 	}
+	if UsageWindowName("6h").Valid() {
+		t.Fatal("unexpected valid UsageWindowName(6h)")
+	}
 	for _, l := range AllCognitiveLevels() {
 		if !l.Valid() {
 			t.Fatalf("CognitiveLevel(%q).Valid = false", l)

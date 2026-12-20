@@ -228,7 +228,6 @@ const (
 	UsageWindow15m    = apiv3.UsageWindow15m
 	UsageWindow1h     = apiv3.UsageWindow1h
 	UsageWindow5h     = apiv3.UsageWindow5h
-	UsageWindow6h     = apiv3.UsageWindow6h
 	UsageWindow24h    = apiv3.UsageWindow24h
 	UsageWindow7d     = apiv3.UsageWindow7d
 	UsageWindow30d    = apiv3.UsageWindow30d

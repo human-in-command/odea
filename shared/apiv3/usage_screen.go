@@ -109,7 +109,6 @@ const (
 	UsageWindow15m    UsageWindowName = "15m"
 	UsageWindow1h     UsageWindowName = "1h"
 	UsageWindow5h     UsageWindowName = "5h"
-	UsageWindow6h     UsageWindowName = "6h"
 	UsageWindow24h    UsageWindowName = "24h"
 	UsageWindow7d     UsageWindowName = "7d"
 	UsageWindow30d    UsageWindowName = "30d"
@@ -124,7 +123,6 @@ func AllUsageWindowNames() []UsageWindowName {
 		UsageWindow15m,
 		UsageWindow1h,
 		UsageWindow5h,
-		UsageWindow6h,
 		UsageWindow24h,
 		UsageWindow7d,
 		UsageWindow30d,

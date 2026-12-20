@@ -22586,7 +22586,6 @@ components:
           - 15m
           - 1h
           - 5h
-          - 6h
           - 24h
           - 7d
           - 30d
@@ -22886,22 +22885,48 @@ components:
           - 'null'
         total_input_partial:
           type: boolean
+    Apiv3UsagePaidQuotaReserve:
+      type: object
+      required:
+      - calls
+      - calls_measure
+      - consumed_pct
+      - previous_cycle
+      - tokens
+      properties:
+        calls:
+          type:
+          - integer
+          - 'null'
+        calls_measure:
+          type: string
+          enum:
+          - measured
+          - not_reported
+        consumed_pct:
+          type:
+          - number
+          - 'null'
+        previous_cycle:
+          type: boolean
+        tokens:
+          type:
+          - integer
+          - 'null'
     Apiv3UsagePaidQuotaWindow:
       type: object
       required:
       - account_label
       - cache_duration_s
-      - calls
-      - calls_measure
       - elapsed_pct
       - full_at
       - full_earliest
       - full_latest
       - provider
       - recent_pace
+      - reserve
       - resets_at
       - scope
-      - tokens
       - tool_account_id
       - usual_pace
       - utilization
@@ -22914,15 +22939,6 @@ components:
           type:
           - integer
           - 'null'
-        calls:
-          type:
-          - integer
-          - 'null'
-        calls_measure:
-          type: string
-          enum:
-          - measured
-          - not_reported
         elapsed_pct:
           type:
           - number
@@ -22942,21 +22958,25 @@ components:
         provider:
           type: string
         recent_pace:
-          type: number
+          type:
+          - number
+          - 'null'
+        reserve:
+          oneOf:
+          - $ref: '#/components/schemas/Apiv3UsagePaidQuotaReserve'
+          - type: 'null'
         resets_at:
           type:
           - string
           - 'null'
         scope:
           type: string
-        tokens:
-          type:
-          - integer
-          - 'null'
         tool_account_id:
           type: integer
         usual_pace:
-          type: number
+          type:
+          - number
+          - 'null'
         utilization:
           type:
           - number
@@ -23255,7 +23275,6 @@ components:
           - 15m
           - 1h
           - 5h
-          - 6h
           - 24h
           - 7d
           - 30d

@@ -72,27 +72,37 @@ type UsageHeadline struct {
 	WakesCount          int                `json:"wakes_count"`
 }
 
+// UsagePaidQuotaReserve describes the volume consumed on a paid quota reserve
+// (the running cycle, or the previous completed cycle right after a reset).
+// Unknown measures serialize as null (never 0).
+type UsagePaidQuotaReserve struct {
+	Tokens        *int64       `json:"tokens"`
+	Calls         *int64       `json:"calls"`
+	CallsMeasure  MeasureState `json:"calls_measure"`
+	ConsumedPct   *float64     `json:"consumed_pct"`
+	PreviousCycle bool         `json:"previous_cycle"`
+}
+
 // UsagePaidQuotaWindow describes one paid subscription quota window for the
-// "What will run out, and when" block.
+// "What will run out, and when" block. RecentPace, UsualPace, and Reserve are
+// null when unknown or unmeasured (never 0 for missing data).
 type UsagePaidQuotaWindow struct {
-	ToolAccountID  int64                `json:"tool_account_id"`
-	AccountLabel   string               `json:"account_label"`
-	Provider       string               `json:"provider"`
-	Scope          string               `json:"scope"`
-	Window         string               `json:"window"`
-	Utilization    *float64             `json:"utilization"`
-	Verdict        QuotaForecastVerdict `json:"verdict"`
-	ElapsedPct     *float64             `json:"elapsed_pct"`
-	ResetsAt       *string              `json:"resets_at"`
-	FullAt         *string              `json:"full_at"`
-	FullEarliest   *string              `json:"full_earliest"`
-	FullLatest     *string              `json:"full_latest"`
-	RecentPace     float64              `json:"recent_pace"`
-	UsualPace      float64              `json:"usual_pace"`
-	Tokens         *int64               `json:"tokens"`
-	Calls          *int64               `json:"calls"`
-	CallsMeasure   MeasureState         `json:"calls_measure"`
-	CacheDurationS *int64               `json:"cache_duration_s"`
+	ToolAccountID  int64                  `json:"tool_account_id"`
+	AccountLabel   string                 `json:"account_label"`
+	Provider       string                 `json:"provider"`
+	Scope          string                 `json:"scope"`
+	Window         string                 `json:"window"`
+	Utilization    *float64               `json:"utilization"`
+	Verdict        QuotaForecastVerdict   `json:"verdict"`
+	ElapsedPct     *float64               `json:"elapsed_pct"`
+	ResetsAt       *string                `json:"resets_at"`
+	FullAt         *string                `json:"full_at"`
+	FullEarliest   *string                `json:"full_earliest"`
+	FullLatest     *string                `json:"full_latest"`
+	RecentPace     *float64               `json:"recent_pace"`
+	UsualPace      *float64               `json:"usual_pace"`
+	Reserve        *UsagePaidQuotaReserve `json:"reserve"`
+	CacheDurationS *int64                 `json:"cache_duration_s"`
 }
 
 // UsageAccountActivity summarizes one free or local account, even at zero calls

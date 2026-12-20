@@ -697,6 +697,15 @@ export interface Apiv3UsageMeasureTotals {
 /** Go: odea/shared/apiv3.UsageMetric */
 export type Apiv3UsageMetric = 'cache_read' | 'cache_write' | 'calls' | 'input' | 'output';
 
+/** Go: odea/shared/apiv3.UsagePaidQuotaReserve */
+export interface Apiv3UsagePaidQuotaReserve {
+  tokens: number | null;
+  calls: number | null;
+  calls_measure: Apiv3MeasureState;
+  consumed_pct: number | null;
+  previous_cycle: boolean;
+}
+
 /** Go: odea/shared/apiv3.UsagePaidQuotaWindow */
 export interface Apiv3UsagePaidQuotaWindow {
   tool_account_id: number;
@@ -711,11 +720,9 @@ export interface Apiv3UsagePaidQuotaWindow {
   full_at: string | null;
   full_earliest: string | null;
   full_latest: string | null;
-  recent_pace: number;
-  usual_pace: number;
-  tokens: number | null;
-  calls: number | null;
-  calls_measure: Apiv3MeasureState;
+  recent_pace: number | null;
+  usual_pace: number | null;
+  reserve: Apiv3UsagePaidQuotaReserve | null;
   cache_duration_s: number | null;
 }
 
@@ -771,7 +778,7 @@ export interface Apiv3UsageSubscriptionsSummary {
 }
 
 /** Go: odea/shared/apiv3.UsageWindowName */
-export type Apiv3UsageWindowName = '15m' | '1h' | '24h' | '30d' | '5h' | '6h' | '7d' | '90d' | 'all' | 'custom';
+export type Apiv3UsageWindowName = '15m' | '1h' | '24h' | '30d' | '5h' | '7d' | '90d' | 'all' | 'custom';
 
 /** Go: odea/shared/apiv3.WakeMode */
 export type Apiv3WakeMode = 'poll' | 'push';
