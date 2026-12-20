@@ -364,7 +364,7 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 		InTurn:          pf.inTurn,
 		WakeMode:        pr.WakeMode,
 		EffectiveMode:   effMode,
-		Wakeup:          pulseWakeupJSON{Mode: domain.EffectiveWakeMode(wakeupMode), Source: wakeupSource, Yes: hasDeliverer, Reason: wakeupReason},
+		Wakeup:          pulseWakeupJSON{Mode: domain.WakeMode(wakeupMode), Source: wakeupSource, Yes: hasDeliverer, Reason: wakeupReason},
 		Adapter:         pr.Adapter,
 		SessionKey:      sessKeyVal,
 		StartedAt:       pr.StartedAt.UTC().Format(time.RFC3339Nano),

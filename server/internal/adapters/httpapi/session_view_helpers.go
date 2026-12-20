@@ -358,7 +358,7 @@ type sessionActivityView struct {
 func buildSessionActivityView(now time.Time, endedAt *time.Time, pres *ports.SessionPresence, rawCaps []byte) (*sessionActivityView, bool) {
 	var actObj *sessionActivityView
 	if pres != nil && pres.ActivityState != "" {
-		outState := domain.NormalizeActivityState(pres.ActivityState)
+		outState := domain.ActivityState(domain.NormalizeActivityState(pres.ActivityState))
 		ageSec, stale := computeActivityAgeAndStale(now, endedAt, pres)
 		detail := nullableStrPtr(pres.ActivityDetail)
 		if stale {
