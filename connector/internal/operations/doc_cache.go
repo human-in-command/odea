@@ -123,18 +123,6 @@ func (c *BlockVersionCache) RememberSingleBlock(sessionID int64, thread, deckID,
 	c.saveLocked()
 }
 
-// LookupBlock returns the cached version entry for a block ID.
-func (c *BlockVersionCache) LookupBlock(sessionID int64, blockID string) (BlockVersionEntry, bool) {
-	if c == nil || blockID == "" {
-		return BlockVersionEntry{}, false
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	sc := c.sessionLocked(sessionID)
-	e, ok := sc.Blocks[blockID]
-	return e, ok
-}
-
 // ResolveTarget looks up a cached (thread, deckID, pos) -> (blockID, entry).
 func (c *BlockVersionCache) ResolveTarget(sessionID int64, thread, deckID, pos string) (string, BlockVersionEntry, bool) {
 	if c == nil || thread == "" || deckID == "" {

@@ -239,7 +239,6 @@ func startTurnOnFiles(argv []string, folder string, env []string, output, errs s
 	return turnspine.StartOnFiles(argv, folder, env, output, errs)
 }
 
-func readQueue(path string, max int) string   { return turnspine.ReadQueue(path, max) }
 func summary(s, fallback string) string       { return turnspine.Summary(s, fallback) }
 func endErrors(s string) string               { return turnspine.EndErrors(s) }
 func exitCode(err error) string               { return turnspine.ExitCode(err) }

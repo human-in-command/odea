@@ -63,14 +63,6 @@ func (a *Agent) noteResult(c *conversation, r Result) {
 	a.Persist()
 }
 
-// saidReply: what the log says of a turn's reply.
-func (a *Agent) saidReply(c *conversation, text string) string {
-	a.Mu.Lock()
-	since := c.SpineTurnSince()
-	a.Mu.Unlock()
-	return contract.JournalReply(text, since, a.clock())
-}
-
 // ReadTurnState: contract.ReadsTurnState.
 func (a *Agent) ReadTurnState(s *contract.LocalSession) (bool, bool, error) {
 	a.Mu.Lock()

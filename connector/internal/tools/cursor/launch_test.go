@@ -14,12 +14,6 @@ import (
 	"testing"
 )
 
-// rests: the delivery has no resume turn in flight any more. The end-of-turn
-// log line goes out before the turn's defers (eraseTurn persists the state
-// through a temporary file): without this wait, the TempDir cleanup and that write
-// cross.
-func rests(q *turnspine.Queue[*conversation]) bool { return !q.InProgress() }
-
 // cliSessionStart: the input of the sessionStart hook that cursor-agent
 // 2026.10.01 fires in -p.
 const cliSessionStart = `{"conversation_id":"` + agentKey + `","generation_id":"g","model":"auto",` +

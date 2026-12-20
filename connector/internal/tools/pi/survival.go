@@ -15,8 +15,6 @@ var errProcessExited = turnspine.ErrProcessExited
 
 func (a *Agent) concludeTurn(c *conversation) { turnspine.ConcludeTurn(a, c) }
 
-func (a *Agent) alreadyAcked(key, id string) bool { return turnspine.AlreadyAcked(&a.Core, key, id) }
-
 var (
 	_ contract.TurnsInFlight = (*Agent)(nil)
 	_ contract.ResumesTurns  = (*Agent)(nil)

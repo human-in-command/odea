@@ -61,11 +61,6 @@ func ParsePublicKey(b64 string) (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(k), nil
 }
 
-// Keys: identifier → public key, of the keys known by the binary alone.
-func Keys() map[string]ed25519.PublicKey {
-	return KeysWith()
-}
-
 // KeysWith: embedded keys + ExtraKeys + extra base64 keys.
 func KeysWith(extraOnes ...string) map[string]ed25519.PublicKey {
 	out := map[string]ed25519.PublicKey{}
