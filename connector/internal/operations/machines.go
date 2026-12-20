@@ -354,7 +354,7 @@ func (g *Operations) launch(a A, text *string) (Output, error) {
 	// isolation (`--isolation worktree|none`), Odea's `isolation` field,
 	// which Odea checks (claude-code only).
 	if a.b("isolation") {
-		body.Set("isolation", words.Wire(words.Isolation, a.v("isolation")))
+		body.Set("isolation", a.v("isolation"))
 	}
 	setConfirmFlags(body, a)
 	// the human message approving a max launch, checked by Odea.

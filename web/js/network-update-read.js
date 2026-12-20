@@ -11,7 +11,8 @@
 import { activeLayers } from './network-links.js';
 import { armedWakeup, longPeriod, permanentTags, sizeScale } from './network-pure.js';
 import { collectB2SharingModel, nodeVisibleUnderLayers } from './share-pure.js';
-import { sceneWindow, temperature, threadLiveliness, windowCleanH } from './network.js';
+import { getWindowHours, sceneWindow, threadLiveliness } from './network-view-state.js';
+import { temperature } from './network-timeline.js';
 import { graph } from './network-graph.js';
 import { humKey, sessKey } from './network-facts.js';
 import { humanThreadIdsByUser } from './human-presence-pure.js';
@@ -34,9 +35,10 @@ export function noteContext(rawOv) {
   // On a filter switch, filtered-out islands must vanish at once (no fading ghost)
   // and the crown must tighten and reframe around what remains.
   const ctxMode = overviewModes.has(rawOv) ? overviewModes.get(rawOv) : graph.contextMode;
-  const periodChanged = graph.periodH !== undefined && graph.periodH !== windowCleanH;
+  const hours = getWindowHours();
+  const periodChanged = graph.periodH !== undefined && graph.periodH !== hours;
   const contextChanged = graph.contextMode !== undefined && graph.contextMode !== ctxMode;
-  graph.periodH = windowCleanH;
+  graph.periodH = hours;
   if (!graph.dragging) graph.contextMode = ctxMode;
   const shownLayers = JSON.stringify(activeLayers(rawOv));
   if (graph.shownLayers !== undefined && graph.shownLayers !== shownLayers) graph.layersChanged = true;

@@ -198,6 +198,10 @@ const PARTICIPANT_RENDERERS = {
     if (d.cause === 'credit_moved') {
       const m = detail(d.credit_moved);
       const who = sessionName(m.session);
+      // A line shown to a team: only that the session changed.
+      if (!m.tool && !m.provider) {
+        return { famille: 'echec', ton: 'warn', qui: who, texte: tp('ev.credit_changed', { qui: who }) };
+      }
       const target = m.model ? `${m.tool}/${m.model}` : String(m.tool || '');
       const key = `ev.moved_cause_${m.credit_reason}`;
       const cause = m.credit_reason && tp(key) !== key ? tp(key) : String(m.credit_reason || '');
@@ -208,8 +212,9 @@ const PARTICIPANT_RENDERERS = {
     if (d.cause === 'turn_cut_wait') {
       const c = detail(d.credit);
       const who = sessionName(c.session);
-      return { famille: 'echec', ton: 'warn', qui: who,
-        texte: tp('ev.turn_cut_wait', { qui: who, fournisseur: creditProvider(c) }) };
+      // A line shown to a team names no subscription.
+      const text = creditProvider(c) ? tp('ev.turn_cut_wait', { qui: who, fournisseur: creditProvider(c) }) : tp('ev.turn_cut_wait_bare', { qui: who });
+      return { famille: 'echec', ton: 'warn', qui: who, texte: text };
     }
     if (d.cause === 'zdr') {
       // A client's project meets a subscription that is not ZDR (domain/thread_zdr.go).

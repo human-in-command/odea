@@ -466,7 +466,7 @@ export function createMessageCardRenderer({
     byId = byId || getMsgsById();
     if (m.kind === 'system') return pillEl({ m, membres: [m], rendu: eventRendering(m) });
     const human = m.author && m.author.agent_type === HUMAN_TYPE;
-    const mine = human && !(m.author.externe || m.author.external);
+    const mine = human && !m.author.external;
     const col = m.author && m.author.session_code
       ? sessionStyle(m.author.session_code, m.author.repo) : null;
     const lentOwner = !human && m.author ? participantOwnerLabel(m.author, null) : null;

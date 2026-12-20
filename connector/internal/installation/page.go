@@ -334,10 +334,10 @@ func Display(m contract.Machine) bool {
 }
 
 // OpenBrowser: xdg-open, open or rundll32, detached.
-// ODEA_NAVIGATEUR=aucun: nothing (the address is written on the terminal).
+// ODEA_BROWSER=none: nothing (the address is written on the terminal).
 func OpenBrowser(address string) error {
-	if config.Read().Browser == "aucun" {
-		return errors.New("browser not opened (ODEA_NAVIGATEUR=aucun)")
+	if config.Read().Browser == "none" {
+		return errors.New("browser not opened (ODEA_BROWSER=none)")
 	}
 	cmd := machine.BrowserCommand(address)
 	cmd.Stdout, cmd.Stderr = nil, nil

@@ -12,7 +12,6 @@ type agentIdentityResponse struct {
 	AgentType        string  `json:"agent_type"`
 	DisplayName      *string `json:"display_name,omitempty"`
 	External         bool    `json:"external,omitempty"`
-	Externe          bool    `json:"externe,omitempty"`
 	Handle           *string `json:"handle"`
 	Machine          *string `json:"machine"`
 	Model            *string `json:"model,omitempty"`
@@ -63,10 +62,8 @@ func (a agentIdentityRow) toJSONForViewer(viewerUserID int64) *agentIdentityResp
 		out.Machine = nil
 		out.Repo = nil
 		out.External = true
-		out.Externe = true
 	case isGuest:
 		out.External = true
-		out.Externe = true
 	default:
 		out.setOwnedAccount(a)
 	}

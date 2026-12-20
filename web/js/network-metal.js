@@ -8,7 +8,7 @@
  */
 
 import { graph } from './network-graph.js';
-import { paletteScene } from './network.js';
+import { paletteScene } from './network-palette.js';
 
 // -- Editorial PBR metallic foundation ----------------------------------------
 //
