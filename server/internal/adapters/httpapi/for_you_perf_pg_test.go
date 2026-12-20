@@ -109,8 +109,8 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	th1 := one(`INSERT INTO threads (subject, created_by, scope, team_id, state, created_at, last_activity_at) VALUES ('Team Thread 1', $3, 'team', $1, 'open', $2, $2) RETURNING id`, team1, now, humanOwn)
 	th2 := one(`INSERT INTO threads (subject, created_by, scope, team_id, state, created_at, last_activity_at) VALUES ('Team Thread 2', $3, 'team', $1, 'open', $2, $2) RETURNING id`, team2, now, humanOwn)
 	mustExec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $3, NULL, 'member', $5), ($1, $4, $6, 'member', $5), ($2, $3, NULL, 'member', $5)`, th1, th2, humanOwn, agentOwn, now, sessOwn)
-	msg1 := one(`INSERT INTO messages (thread_id, author_agent, author_session, kind, content, created_at) VALUES ($1, $2, $3, 'request', 'Please choose', $4) RETURNING id`, th1, agentF1, sessF1, now)
-	msg2 := one(`INSERT INTO messages (thread_id, author_agent, author_session, kind, content, created_at) VALUES ($1, $2, $3, 'request', 'Also check this', $4) RETURNING id`, th2, agentF2, sessF2, now)
+	msg1 := one(`INSERT INTO messages (thread_id, team_id, author_agent, author_session, kind, content, created_at) VALUES ($1, $5, $2, $3, 'request', 'Please choose', $4) RETURNING id`, th1, agentF1, sessF1, now, team1)
+	msg2 := one(`INSERT INTO messages (thread_id, team_id, author_agent, author_session, kind, content, created_at) VALUES ($1, $5, $2, $3, 'request', 'Also check this', $4) RETURNING id`, th2, agentF2, sessF2, now, team2)
 	mustExec(`INSERT INTO request_statuses (message_id, agent_id, received_at, received_mode) VALUES ($1, $3, $4, 'poll'), ($2, $3, $4, 'poll')`, msg1, msg2, humanOwn, now)
 	mustExec(`INSERT INTO entry_requests (thread_id, agent_id, session_id, reason, created_at) VALUES ($1, $3, $4, 'join 1', $5), ($2, $6, $7, 'join 2', $5)`, th1, th2, agentF1, sessF1, now, agentF2, sessF2)
 
