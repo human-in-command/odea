@@ -369,6 +369,14 @@ func confString(c contract.LocalAccount, key, fallback string) string {
 // Anthropic: the Claude subscription.
 type Anthropic struct {
 	conf *pyjson.Object
+	// SessionQuotas: optional status-line rate_limits source from the Claude
+	// adapter, used when DisableStoredLoginQuota is true.
+	SessionQuotas func() *contract.Quotas
+	// DisableStoredLoginQuota turns off reading ~/.claude/.credentials.json
+	// and calling Anthropic's usage API; quotas come from SessionQuotas only.
+	DisableStoredLoginQuota bool
+	// fetchJSON: optional HTTP JSON fetcher (tests; nil defaults to getJSON).
+	fetchJSON func(url string, headers map[string]string) (any, error)
 	// backoff: the wait after a 429 from the usage API; no call while it runs,
 	// back to the normal pace at the first success.
 	backoff Backoff
@@ -379,7 +387,11 @@ func (*Anthropic) Label() string { return "Anthropic" }
 
 func (*Anthropic) WhyNot() map[string]string { return nil }
 
-func (*Anthropic) AllMeans() map[string]contract.Means {
+func (a *Anthropic) AllMeans() map[string]contract.Means {
+	if a.DisableStoredLoginQuota {
+		return map[string]contract.Means{"odea/account.quota.read": {
+			Via: "Claude Code status line (rate_limits)", Reliability: contract.Observed}}
+	}
 	return map[string]contract.Means{"odea/account.quota.read": {
 		Via: "GET api.anthropic.com/api/oauth/usage (internal endpoint, 5h and 7d windows)", Reliability: contract.Observed}}
 }
@@ -390,18 +402,23 @@ func (a *Anthropic) fallbacks() *pyjson.Object {
 }
 
 // MachineAccounts: the subscription's account if Claude Code's credentials
-// file exists (its presence only), or if the configuration names it.
+// file exists (its presence only), or if the configuration names it. When
+// DisableStoredLoginQuota is true, an identifiable ~/.claude.json account or a
+// recent status-line snapshot also surfaces the account.
 func (a *Anthropic) MachineAccounts() ([]contract.LocalAccount, error) {
 	cc := complete(a.conf, a.fallbacks())
 	configured := a.conf != nil
-	if !configured && !machine.IsRegularFile(machine.Expand(pyjson.Str(cc.Get("identifiants")))) {
-		return nil, nil
-	}
-	return []contract.LocalAccount{{
+	acc := contract.LocalAccount{
 		Provider: "anthropic", Label: contract.Truncate(pyjson.Str(cc.Get("libelle")), 100), Type: "subscription",
 		Tools: texts(cc.Get("outils")),
 		Conf:  map[string]any{"identifiants": cc.Get("identifiants"), "config": cc.Get("config"), "url": cc.Get("url")},
-	}}, nil
+	}
+	if !configured && !machine.IsRegularFile(machine.Expand(pyjson.Str(cc.Get("identifiants")))) {
+		if !a.DisableStoredLoginQuota || (a.Identifier(acc) == "" && (a.SessionQuotas == nil || a.SessionQuotas() == nil)) {
+			return nil, nil
+		}
+	}
+	return []contract.LocalAccount{acc}, nil
 }
 
 // Identifier: `anthropic:<organizationUuid>:<accountUuid>`; "" if missing.
@@ -417,6 +434,20 @@ func (a *Anthropic) Identifier(c contract.LocalAccount) string {
 
 // ReadQuotas: the 5-hour and 7-day windows; *contract.Failure otherwise.
 func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
+	if a.DisableStoredLoginQuota {
+		if a.SessionQuotas == nil {
+			return nil, &contract.Failure{Reason: "no Claude Code status line quota source", Code: apiv3.QuotaReadNoRecentRateLimit}
+		}
+		q := a.SessionQuotas()
+		if q == nil || len(q.Windows) == 0 {
+			return nil, &contract.Failure{Reason: "no recent Claude Code status line rate limit reported", Code: apiv3.QuotaReadNoRecentRateLimit}
+		}
+		out := *q
+		if out.Reliability == "" {
+			out.Reliability = contract.Observed
+		}
+		return &out, nil
+	}
 	if r := claudeReconnection(c); r != "" {
 		return nil, &contract.Failure{Reason: r, Code: apiv3.QuotaReadAuthFailed}
 	}
@@ -435,7 +466,11 @@ func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error
 		// measurement with its age and "429").
 		return nil, &contract.Failure{Reason: Reason429, Code: apiv3.QuotaReadRateLimited}
 	}
-	body, err := getJSON(confString(c, "url", AnthropicUsage), map[string]string{
+	fetch := a.fetchJSON
+	if fetch == nil {
+		fetch = getJSON
+	}
+	body, err := fetch(confString(c, "url", AnthropicUsage), map[string]string{
 		"Authorization": "Bearer " + pyjson.Str(token), "anthropic-beta": "oauth-2025-04-20", "User-Agent": Agent})
 	token = nil
 	if err != nil {

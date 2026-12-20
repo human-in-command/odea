@@ -67,6 +67,12 @@ func (c *Claude) CatalogModels() []contract.CatalogModel {
 	if l := contract.ConfModels(c.conf); l != nil {
 		return l
 	}
+	c.mmu.Lock()
+	disabled := c.disableStoredLoginQuota
+	c.mmu.Unlock()
+	if disabled {
+		return withSettingsDefault(staticModels, c.root)
+	}
 	last, triedAt := c.modelsCache()
 	// fresh: nobody re-reads; not fresh and the last attempt is old: the API is
 	// retried (a successful read is good for one hour, a failure gives five minutes

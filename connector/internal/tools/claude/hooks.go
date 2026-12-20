@@ -6,9 +6,11 @@ package claude
 // to the tools, and contrat.Hooks for what `installation` expects from it).
 
 import (
+	"os"
 	"path/filepath"
 
 	"odea/connector/internal/hooks"
+	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
@@ -52,7 +54,18 @@ func (c *Claude) Install(binary string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return ClaudeFile(c.root).InstallHooks(ClaudeHooks(binary), ch.Backups)
+	res, err := ClaudeFile(c.root).InstallHooks(ClaudeHooks(binary), ch.Backups)
+	if err != nil {
+		return "", err
+	}
+	cmd := ""
+	if c.storedLoginQuotaDisabled() {
+		cmd = quoteBinary(binary) + " shim claude statusline"
+	}
+	if err := syncStatusLine(filepath.Join(c.root, "settings.json"), cmd, ch.Backups); err != nil {
+		return "", err
+	}
+	return res, nil
 }
 
 // Verify: contrat.Hooks — "en place", "absent", "incomplets (path)" or
@@ -62,7 +75,14 @@ func (c *Claude) Verify() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return hooks.State(ClaudeFile(c.root), ClaudeHooks(ch.Binary)), nil
+	st := hooks.State(ClaudeFile(c.root), ClaudeHooks(ch.Binary))
+	if st == "in place" && c.storedLoginQuotaDisabled() {
+		path := filepath.Join(c.root, "settings.json")
+		if statusLineNeedsInstall(path, quoteBinary(ch.Binary)+" shim claude statusline") {
+			return "incomplete (" + path + ")", nil
+		}
+	}
+	return st, nil
 }
 
 // Remove: contrat.Hooks.
@@ -71,7 +91,77 @@ func (c *Claude) Remove() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return ClaudeFile(c.root).InstallHooks(nil, ch.Backups)
+	res, err := ClaudeFile(c.root).InstallHooks(nil, ch.Backups)
+	if err != nil {
+		return "", err
+	}
+	if err := syncStatusLine(filepath.Join(c.root, "settings.json"), "", ch.Backups); err != nil {
+		return "", err
+	}
+	return res, nil
+}
+
+func statusLineNeedsInstall(path, wantCmd string) bool {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	v, err := pyjson.Load(b)
+	if err != nil {
+		return false
+	}
+	r := pyjson.Obj(v)
+	if r == nil {
+		return false
+	}
+	cur := pyjson.Obj(r.Get("statusLine"))
+	if cur == nil {
+		return r.Get("statusLine") == nil
+	}
+	cmd, _ := cur.Get("command").(string)
+	return hooks.IsOurs(cmd) && cmd != wantCmd
+}
+
+func syncStatusLine(path, wantCmd, backups string) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	v, err := pyjson.Load(b)
+	if err != nil {
+		return nil
+	}
+	r := pyjson.Obj(v)
+	if r == nil {
+		return nil
+	}
+	before := pyjson.Dumps(r, 2)
+	cur := pyjson.Obj(r.Get("statusLine"))
+	if wantCmd == "" {
+		if cur != nil {
+			if cmd, _ := cur.Get("command").(string); hooks.IsOurs(cmd) {
+				r.Del("statusLine")
+			}
+		}
+	} else {
+		if r.Get("statusLine") == nil || (cur != nil && hooks.IsOurs(pyjson.Str(cur.Get("command")))) {
+			r.Set("statusLine", pyjson.O("type", "command", "command", wantCmd))
+		}
+	}
+	after := pyjson.Dumps(r, 2)
+	if after == before {
+		return nil
+	}
+	if backups != "" {
+		if _, err := machine.Backup(path, backups); err != nil {
+			return err
+		}
+	}
+	mode := os.FileMode(0o600)
+	if st, err := os.Stat(path); err == nil {
+		mode = st.Mode().Perm()
+	}
+	return machine.WriteAtomic(path, []byte(after+"\n"), mode)
 }
 
 // OldHooks: contract.OldHooksCleaner.

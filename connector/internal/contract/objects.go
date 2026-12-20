@@ -220,8 +220,9 @@ type Signal struct {
 	// Action: the number of the spawn action the session is born from, when
 	// the connector knows it; 0 otherwise. Job: the Claude Code job
 	// (`CLAUDE_JOB_DIR`), from which the `claude` hook shim draws it.
-	Action int64
-	Job    string
+	Action     int64
+	Job        string
+	RateLimits map[string]any
 }
 
 // PermissionRequest: a permission the tool is waiting for, as the hook shim
@@ -286,6 +287,9 @@ func (s Signal) View() map[string]any {
 	}
 	if s.Job != "" {
 		o["job"] = s.Job
+	}
+	if s.RateLimits != nil {
+		o["rate_limits"] = s.RateLimits
 	}
 	return o
 }

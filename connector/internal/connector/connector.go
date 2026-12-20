@@ -251,6 +251,7 @@ func New(conf *pyjson.Object, token string, m contract.Machine, journal func(str
 	c.rules = EffectiveRules(c.rawRules, c.choices)
 	c.Tools = tools.All(m, pyjson.Obj(conf.Get("outils")), journal)
 	allowedGlobalMCPs := mcpconf.ReadAllowedGlobals(conf)
+	useClaudeStoredLogin := ClaudeStoredLoginQuota(conf)
 	c.states = map[string]string{}
 	for _, o := range c.Tools {
 		c.states[o.Name()] = ChosenState(c.choices, "tools", o.Name())
@@ -263,6 +264,9 @@ func New(conf *pyjson.Object, token string, m contract.Machine, journal func(str
 		if p, ok := o.(contract.GlobalMCPPolicy); ok {
 			p.WireAllowedGlobalMCPs(allowedGlobalMCPs)
 		}
+		if p, ok := o.(contract.StoredLoginQuotaPolicy); ok {
+			p.SetStoredLoginQuota(useClaudeStoredLogin)
+		}
 	}
 	c.Providers = providers.All(pyjson.Obj(conf.Get("comptes")), zcodeCredentials(c.Tools))
 	for _, f := range c.Providers {
@@ -271,6 +275,10 @@ func New(conf *pyjson.Object, token string, m contract.Machine, journal func(str
 		}
 		if oa, ok := f.(*providers.OpenAI); ok {
 			oa.SessionQuotas = sessionQuotasFor(c.Tools, oa.Name())
+		}
+		if an, ok := f.(*providers.Anthropic); ok {
+			an.SessionQuotas = sessionQuotasFor(c.Tools, an.Name())
+			an.DisableStoredLoginQuota = !useClaudeStoredLogin
 		}
 	}
 	c.QuotasS = QuotasS

@@ -169,3 +169,12 @@ type RepositoryApproval interface {
 type GlobalMCPPolicy interface {
 	WireAllowedGlobalMCPs(allowed []string)
 }
+
+// StoredLoginQuotaPolicy: optional, without capability: a tool that reads
+// quotas or model catalogs through a stored login on the machine receives
+// whether that stored-login reading is enabled (`claude_stored_login_quota`
+// in config.json, true by default). When false, the tool must not call any
+// remote endpoint with the stored login.
+type StoredLoginQuotaPolicy interface {
+	SetStoredLoginQuota(enabled bool)
+}

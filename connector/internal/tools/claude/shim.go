@@ -39,7 +39,7 @@ func unavailable(m contract.Machine) string {
 
 // Events: contract.Shim.
 func (*Claude) Events() []string {
-	return []string{"start", "pause", "pre-tool", "permission", "stop", "demarrer", "avant-outil"}
+	return []string{"start", "pause", "pre-tool", "permission", "stop", "statusline", "demarrer", "avant-outil"}
 }
 
 // Run: contract.Shim.
@@ -71,6 +71,8 @@ func (c *Claude) Run(evt string, stdin []byte, environ []string, svc contract.Sh
 		return c.shimPermission(data, env, svc, output)
 	case "stop":
 		return shimStop(data, env, svc, output, c.machine)
+	case "statusline":
+		return c.shimStatusLine(data, svc)
 	}
 	return 0
 }
