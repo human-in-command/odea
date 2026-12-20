@@ -366,31 +366,14 @@ func (rt *Router) manifestMachines(r *http.Request, m *onboardingManifest) []str
 	return []string{otherMachines}
 }
 
-type onboardingTargetJSON struct {
-	URL       string `json:"url"`
-	SHA256    string `json:"sha256"`
-	Size      int64  `json:"size"`
-	Signature string `json:"signature"`
-}
-
-type onboardingVersionsResponseJSON struct {
-	Format      int                             `json:"format"`
-	Version     string                          `json:"version"`
-	PublishedAt string                          `json:"published_at"`
-	KeyID       string                          `json:"key_id"`
-	PublicKey   *string                         `json:"public_key,omitempty"`
-	Machines    *[]string                       `json:"machines,omitempty"`
-	Targets     map[string]onboardingTargetJSON `json:"targets"`
-}
-
 func (rt *Router) handleOnboardingVersions(w http.ResponseWriter, r *http.Request) {
 	m, base, ok := rt.publishedManifest(w, r)
 	if !ok {
 		return
 	}
-	targets := make(map[string]onboardingTargetJSON, len(m.Targets))
+	targets := make(map[string]apiv3.OnboardingTarget, len(m.Targets))
 	for targetName, t := range m.Targets {
-		targets[targetName] = onboardingTargetJSON{
+		targets[targetName] = apiv3.OnboardingTarget{
 			URL:       onboardingBinaryURL(base, m.Version, targetName),
 			SHA256:    t.SHA256,
 			Size:      t.Size,
@@ -398,7 +381,7 @@ func (rt *Router) handleOnboardingVersions(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	resp := onboardingVersionsResponseJSON{
+	resp := apiv3.OnboardingVersions{
 		Format:      m.Format,
 		Version:     m.Version,
 		PublishedAt: m.PublishedAt,
