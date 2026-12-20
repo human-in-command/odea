@@ -17,6 +17,7 @@ import { doOpenMenu } from './session-actions.js';
 import { machineLentSummaryLine } from './layouts.js';
 import { tn, tp } from './i18n-pure.js';
 import { deprecatedMark, mergeCandidates, repoSlot, trustedRoots } from './machines-pure.js';
+import { toolConnectionStatus } from './machines-tools-pure.js';
 import { machineSessionsPath } from './sessions-pure.js';
 import { projectPath, sheetlessPath } from './repositories-pure.js';
 import { filterItems, filterVisible, focusAfter, launchesElsewhere } from './machines-view-pure.js';
@@ -113,6 +114,19 @@ export function machineState(c) {
   if (c.health === 'no_service') return h('span', { class: 'ml-state away', title: tp('machines.no_service_tip'), text: tp('machines.no_service_short') });
   return h('span', { class: 'ml-state away', title: tp('machines.nothing_declared'), text: tp('machines.nothing_yet') });
 }
+
+/** @param {{credentialMissing?: boolean, etat?: string}} o */
+function toolConnectionNodes(o) {
+  const conn = toolConnectionStatus(o);
+  if (!conn) return [];
+  return [
+    h('span', { class: 'ml-chip-state', title: tp(conn.hintKey), text: tp(conn.labelKey) }),
+    h('span', { class: 'ml-muted', text: `· ${tp(conn.hintKey)}` }),
+  ];
+}
+
+/** @param {HTMLElement} main @param {HTMLElement} right @param {HTMLElement} msg @returns {HTMLElement} */
+const safeSubRow = (main, right, msg) => h('div', { class: 'ml-sub-row' }, main, right, msg);
 
 /**
  * Creates the interactive cell, menu, and inline detail renderers bound to the Machines controller.
@@ -411,14 +425,10 @@ export function createMachineCells(ctx) {
       const msg = message();
       const prov = pairProvider(o.outil, o.account, m.accountsById);
       const stateKey = o.etat === 'excluded' ? 'machines.ignored' : o.etat === 'detected' ? 'machines.inv_to_confirm' : 'machines.used';
-      return h('div', { class: 'ml-sub-row' },
-        h('div', { class: 'ml-sub-main' },
-          toolTitle(o.outil, o.deprecie),
-          o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
-          prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null,
-          h('span', { class: `ml-chip-state ${o.etat || 'confirmed'}`, text: tp(stateKey) })),
-        h('div', { class: 'ml-sub-right' }, toolCell(c, row, msg)),
-        msg);
+      return safeSubRow(h('div', { class: 'ml-sub-main' },
+        toolTitle(o.outil, o.deprecie), o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
+        prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null, ...toolConnectionNodes(o),
+        h('span', { class: `ml-chip-state ${o.etat || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, toolCell(c, row, msg)), msg);
     }));
   }
 

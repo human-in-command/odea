@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // sessionCapabilitiesSummaryJSON is the capability summary of a participant:
@@ -33,14 +34,17 @@ type sessionWakeupSummaryJSON struct {
 }
 
 // sessionUsageSummaryJSON is the token usage summary of a session. at is null
-// when no token measurement timestamp was recorded.
+// when no token measurement timestamp was recorded; cache_write and requests
+// are null when unreported.
 type sessionUsageSummaryJSON struct {
-	At         *string `json:"at"`
-	CacheRead  int64   `json:"cache_read"`
-	CacheWrite int64   `json:"cache_write"`
-	Input      int64   `json:"input"`
-	Output     int64   `json:"output"`
-	Requests   int     `json:"requests"`
+	At                *string            `json:"at"`
+	CacheRead         int64              `json:"cache_read"`
+	CacheWrite        *int64             `json:"cache_write"`
+	CacheWriteMeasure apiv3.MeasureState `json:"cache_write_measure"`
+	Input             int64              `json:"input"`
+	Output            int64              `json:"output"`
+	Requests          *int               `json:"requests"`
+	RequestsMeasure   apiv3.MeasureState `json:"requests_measure"`
 }
 
 // sessionEffortSummaryJSON is the measured reasoning effort of a session.

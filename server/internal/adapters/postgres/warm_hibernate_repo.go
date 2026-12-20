@@ -108,7 +108,7 @@ func (r *WorkerRepo) ListWarmHibernateCandidates(ctx context.Context) ([]ports.W
 		       sm.context_used,
 		       sm.tokens_request_count,
 		       COALESCE((
-		           SELECT SUM(am.input_tokens + am.output_tokens + am.cache_write_tokens)
+		           SELECT SUM(am.input_tokens + am.output_tokens + COALESCE(am.cache_write_tokens, 0))
 		           FROM activity_minutes am
 		           WHERE am.session_id = s.id
 		             AND am.minute >= date_trunc('minute', s.started_at)

@@ -136,3 +136,19 @@ export function toolQuota(accounts, tool, machineName = '') {
   const text = retainedOnes.map((q) => `${windowName[q.window] || q.window} ${fmt(q.utilization)}\u00a0%`).join(' · ');
   return { texte: text, niveau: tier };
 }
+
+/**
+ * Connection status of a machine's tool installation: when the connector finds no
+ * readable credential on the machine (`credentialMissing`), the tool shows as not
+ * connected with the gesture that connects it.
+ * @param {{credentialMissing?: boolean, etat?: string}|null|undefined} item
+ * @returns {{notConnected: boolean, labelKey: string, hintKey: string}|null}
+ */
+export function toolConnectionStatus(item) {
+  if (!item || item.credentialMissing !== true || item.etat === 'absent') return null;
+  return {
+    notConnected: true,
+    labelKey: 'machines.tool_not_connected',
+    hintKey: 'machines.tool_connect_hint',
+  };
+}

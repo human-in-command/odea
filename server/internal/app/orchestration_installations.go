@@ -219,6 +219,11 @@ func (s *OrchestrationService) resolveInstallationLegacyAccountInTx(txCtx contex
 	}
 	var accID *int64
 	key := strings.TrimSpace(item.AccountKey)
+	if key == "" && !domain.IsKeylessProvider(prov) {
+		// No credential was reported for a provider that requires one: never
+		// create a `<provider>:default` card or bind to another machine's key.
+		return nil, nil
+	}
 	if key == "" {
 		if existingAcc, ok := s.soleProviderAccount(txCtx, actor.UserID, prov); ok {
 			id := existingAcc.ID
@@ -252,16 +257,35 @@ func (s *OrchestrationService) resolveInstallationLegacyAccountInTx(txCtx contex
 	return &id, nil
 }
 
-func (s *OrchestrationService) upsertSingleInstallationInTx(txCtx context.Context, actor domain.Actor, item InstallationItemInput, tool string, accID *int64, instAccounts []domain.InstallationAccount, now time.Time) (domain.Installation, error) {
-	var capsJSON []byte
-	if len(item.Capabilities) > 0 {
-		var err error
-		capsJSON, err = json.Marshal(item.Capabilities)
-		if err != nil {
-			return domain.Installation{}, fmt.Errorf("marshal installation capabilities: %w", err)
+func marshalInstallationCapsWithCredentialState(raw map[string]json.RawMessage, tool string, accID *int64, instAccounts []domain.InstallationAccount) ([]byte, error) {
+	missingCred := accID == nil && len(instAccounts) == 0 && !domain.IsKeylessProvider(domain.ProviderOfTool(tool))
+	if len(raw) == 0 {
+		if missingCred {
+			return []byte(`{"credential_missing":true}`), nil
 		}
-	} else {
-		capsJSON = []byte("{}")
+		return []byte("{}"), nil
+	}
+	copied := make(map[string]json.RawMessage, len(raw)+1)
+	for k, v := range raw {
+		if k == "credential_missing" {
+			continue
+		}
+		copied[k] = v
+	}
+	if missingCred {
+		copied["credential_missing"] = json.RawMessage("true")
+	}
+	b, err := json.Marshal(copied)
+	if err != nil {
+		return nil, fmt.Errorf("marshal installation capabilities: %w", err)
+	}
+	return b, nil
+}
+
+func (s *OrchestrationService) upsertSingleInstallationInTx(txCtx context.Context, actor domain.Actor, item InstallationItemInput, tool string, accID *int64, instAccounts []domain.InstallationAccount, now time.Time) (domain.Installation, error) {
+	capsJSON, err := marshalInstallationCapsWithCredentialState(item.Capabilities, tool, accID, instAccounts)
+	if err != nil {
+		return domain.Installation{}, err
 	}
 	compat := strings.TrimSpace(item.CompatStatus)
 	if compat == "" || !isValidCompatStatus(compat) {
@@ -297,6 +321,10 @@ func (s *OrchestrationService) attachInstallationAccountsInTx(txCtx context.Cont
 		return saved, nil
 	}
 	if accID == nil {
+		if err := s.repo.SyncInstallationAccounts(txCtx, saved.ID, nil); err != nil {
+			return domain.Installation{}, err
+		}
+		saved.Accounts = nil
 		return saved, nil
 	}
 	var legacyModels []byte

@@ -444,6 +444,8 @@ jobs:
           context: .
           push: false
           load: true
+          build-args: |
+            ODEA_VERSION=0.4.0
           tags: odea:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
