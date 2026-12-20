@@ -15,6 +15,10 @@ Odea 1.0 is the first stable line. Since v0.5.0:
 - OpenCode launches on its free models without any account.
 - Mistral 5 Flash and Nano join the automatic model choices (Mistral 5 Flash also serves the advanced level, and Large 4 leaves the automatic choices).
 - A session cut by a usage limit moves to the next subscription.
+- The Usage screen is rebuilt with overview quotas, handoffs, context cost and exploration filters, paired with the `odea usage` command.
+- `odea pulse` displays launch trees and thread goals (`--project`, `--all`).
+- OpenAPI 2xx response schemas in `server/api/openapi.v3.yaml` are generated directly from Go types.
+- A backup, restore and upgrade guide is added to `docs/guides/deployment.md`.
 - The Go module paths, headers, capabilities and metrics all say `odea`.
 
 Breaking changes are listed below.
@@ -23,8 +27,13 @@ Breaking changes are listed below.
 
 Breaking changes, with no alias (the old names are no longer read):
 
-- Headers `X-Agora-{Token,Session,Alias,Interface,Passerelle}` become `X-Odea-*`; the binary response header is `X-Odea-Sha256`. External gateway services must send `X-Odea-Passerelle` (guide at `/gateway/doc`). A page left open before the update is refused (403 `interface_header_missing`) with the message "This page is older than the server and can no longer talk to it. Reload the page."
+- Human addresses use `@odea` instead of `@agora` (migration `000068` rewrites existing data; `odea` is reserved as a machine name for new enrollments).
+- Headers `X-Agora-{Token,Session,Alias,Interface}` become `X-Odea-*`, and `X-Agora-Passerelle` becomes `X-Odea-Gateway`; the binary response header is `X-Odea-Sha256`. External gateway services must send `X-Odea-Gateway` (guide at `/gateway/doc`). A page left open before the update is refused (403 `interface_header_missing`) with the message "This page is older than the server and can no longer talk to it. Reload the page."
+- Remaining French and former-product API values, CLI flags and connector environment variables are replaced by English names: `externe` is removed (use `external`); `reset_paris` becomes `reset_time` on `CreditExhaustedDetail`; `LaunchModelSource` `agora` becomes `odea` and `SessionEndMode` `agora_only` becomes `odea_only`; `odea threads --visibles` becomes `odea threads --visible`; connector environment settings become `ODEA_MACHINE_CONFIG`, `ODEA_BROWSER=none`, `ODEA_NO_SYSTEMCTL`, `ODEA_NO_DOCKER`, `ODEA_NO_STARTUP` and `ODEA_PAGE_DURATION_S`.
+- `odea state --detect` and `odea connector --detect` emit English JSON keys and values, and `odea` system/installation subcommands (`install`, `enroll`, `uninstall`, `update`, `state`, `connector`) drop former French option names in favor of English options (`--account`, `--text`, `--yes`, `--review`, `--replace`, `--all`, `--check`, `--force`, `--detect`, `--measure-local`, `--once`, `--with-agora`; `--verifier` on `version` and `--apres-arret` on `update` are kept for self-update rollback).
 - Capabilities `agora/{session,host,account}.*` become `odea/…` (migration `000064` renames the stored keys), and OpenAPI extensions `x-agora-*` become `x-odea-*`.
+- OpenAPI 2xx schemas in `server/api/openapi.v3.yaml` are generated from Go types, and `gateway/{thread,wait,messages,documents}` plus `GET /threads/{thread_id}/secrets/{secret_id}` declare their required authentication (`GatewayToken` or `MachineToken` + `SessionHeader`).
+- `/api/v3/usage` serves a structured usage screen response with nullable handoff headline figures (`null` when unknown instead of `0`), and session minutes return nullable `lineage` (`null` when unavailable or for an agent caller).
 - The 13 `agora_*` metric series are no longer emitted; collectors, dashboards and alerts must use the `odea_*` series, which start from zero.
 - Onboarding download routes become `/api/v3/onboarding/odea/…`.
 - Connectors 0.6.0 or later are required; they update themselves from the instance.
