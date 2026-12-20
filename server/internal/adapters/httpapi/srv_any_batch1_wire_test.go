@@ -3,6 +3,8 @@ package httpapi
 import (
 	"encoding/json"
 	"testing"
+
+	"odea/shared/apiv3"
 )
 
 func TestSrvAnyBatch1WireParity(t *testing.T) {
@@ -116,7 +118,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 			t.Fatalf("got %s, want %s", gotMach, wantMach)
 		}
 
-		gotVer, err := json.Marshal(installationVerifyResponseJSON{State: "merged", MergedInto: ptrOf("m2")})
+		gotVer, err := json.Marshal(apiv3.InstallationVerifyResponse{State: "merged", MergedInto: ptrOf("m2")})
 		if err != nil {
 			t.Fatal(err)
 		}

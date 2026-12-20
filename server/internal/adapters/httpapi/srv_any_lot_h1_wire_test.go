@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func TestSrvAnyLotH1WireParity(t *testing.T) {
@@ -98,20 +99,20 @@ func TestSrvAnyLotH1WireParity(t *testing.T) {
 		}, `{"activity":null,"added_by":null,"agent_type":"","answer":null,"capabilities":null,"effort":null,"handle":null,"handoff":null,"hibernated":false,"in_turn":null,"is_mine":false,"joined_at":"","launch":null,"level":null,"machine":null,"metrics":null,"model":null,"name":"","presence":null,"presence_at":null,"presence_note":null,"reads_from":0,"repo":null,"requested_level":null,"role":"member","session_code":null,"session_ended_at":null,"session_id":null,"session_role":null,"state":"legacy_state","takeover_of":null,"warning_code":null}`)
 	})
 
-	t.Run("installationEnrollResponseJSON and uiNetworkMachine preserve kind including empty and unknown", func(t *testing.T) {
-		assertFrozenWire(t, "enroll_machine", installationEnrollResponseJSON{
+	t.Run("InstallationEnrollResponse and uiNetworkMachine preserve kind including empty and unknown", func(t *testing.T) {
+		assertFrozenWire(t, "enroll_machine", apiv3.InstallationEnrollResponse{
 			Token:          "tok",
 			Machine:        "pc",
-			Kind:           domain.EnrollmentKindMachine,
+			Kind:           apiv3.EnrollmentKindMachine,
 			Replaced:       false,
 			PublicationKey: "pk",
 		}, `{"token":"tok","machine":"pc","kind":"machine","replaced":false,"publication_key":"pk"}`)
 
-		assertFrozenWire(t, "enroll_empty", installationEnrollResponseJSON{},
+		assertFrozenWire(t, "enroll_empty", apiv3.InstallationEnrollResponse{},
 			`{"token":"","machine":"","kind":"","replaced":false,"publication_key":""}`)
 
-		assertFrozenWire(t, "enroll_unknown", installationEnrollResponseJSON{
-			Kind: domain.EnrollmentKind("legacy_kind"),
+		assertFrozenWire(t, "enroll_unknown", apiv3.InstallationEnrollResponse{
+			Kind: apiv3.EnrollmentKind("legacy_kind"),
 		}, `{"token":"","machine":"","kind":"legacy_kind","replaced":false,"publication_key":""}`)
 
 		assertFrozenWire(t, "network_machine", uiNetworkMachine{
