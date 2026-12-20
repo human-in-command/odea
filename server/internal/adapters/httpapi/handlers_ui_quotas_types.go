@@ -47,9 +47,12 @@ type uiQuotaReadable struct {
 
 // uiQuotaMachineItem is one declared machine of an account's capabilities.
 type uiQuotaMachineItem struct {
-	Machine   string                  `json:"machine"`
-	Tools     json.RawMessage         `json:"tools"`
-	SeenAt    json.RawMessage         `json:"seen_at"`
+	Machine string `json:"machine"`
+	// Forwarded from the connector declaration.
+	Tools json.RawMessage `json:"tools"`
+	// Forwarded from the connector declaration.
+	SeenAt json.RawMessage `json:"seen_at"`
+	// Forwarded from the connector declaration.
 	Error     json.RawMessage         `json:"error"`
 	ErrorCode *apiv3.QuotaReadCode    `json:"error_code"`
 	State     domain.ToolAccountState `json:"state"`
