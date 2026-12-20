@@ -136,13 +136,19 @@ func CheckRedirect(req *http.Request, via []*http.Request) error {
 // Do: a JSON call; returns the decoded body (nil if empty). Errors:
 // *Refusal or *Unreachable. Empty `session`: no session header.
 func (c *Client) Do(method, path string, body any, session string) (any, error) {
+	_, v, err := c.DoRaw(method, path, body, session)
+	return v, err
+}
+
+// DoRaw: like Do, also returning the raw response bytes before decoding.
+func (c *Client) DoRaw(method, path string, body any, session string) ([]byte, any, error) {
 	var data io.Reader
 	if body != nil {
 		var b bytes.Buffer
 		e := json.NewEncoder(&b)
 		e.SetEscapeHTML(false)
 		if err := e.Encode(body); err != nil {
-			return nil, &Unreachable{Reason: "unreadable body (" + fmt.Sprintf("%T", err) + ")"}
+			return nil, nil, &Unreachable{Reason: "unreadable body (" + fmt.Sprintf("%T", err) + ")"}
 		}
 		data = &b
 	}
@@ -168,14 +174,16 @@ func (c *Client) Do(method, path string, body any, session string) (any, error) 
 	statut, raw, err := Request(method, strings.TrimRight(c.URL, "/")+path, data, headers, timeout, c.Http)
 	if err != nil {
 		if errors.Is(err, ErrUnreadableAddress) {
-			return nil, &Unreachable{Reason: "unreadable Odea URL"}
+			return nil, nil, &Unreachable{Reason: "unreadable Odea URL"}
 		}
-		return nil, unreachable(err)
+		return nil, nil, unreachable(err)
 	}
 	if c.Ordered {
-		return InterpretOrdered(statut, raw)
+		v, err := InterpretOrdered(statut, raw)
+		return raw, v, err
 	}
-	return Interpret(statut, raw)
+	v, err := Interpret(statut, raw)
+	return raw, v, err
 }
 
 // InterpretOrdered: like Interpret, as pyjson values (ordered objects,

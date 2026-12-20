@@ -55,3 +55,20 @@ func TestHeadersWithoutServer(t *testing.T) {
 		t.Errorf("%v %v", err, f.seen.Header)
 	}
 }
+
+func TestDoRawMatchesDo(t *testing.T) {
+	f := &fake{}
+	c := New("http://odea.invalid:7820/", "jeton-de-test")
+	c.Ordered = true
+	c.Http = &http.Client{Transport: f}
+	raw, v, err := c.DoRaw("GET", "/api/v3/connector/sessions", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != `{"ok": true}` {
+		t.Fatalf("raw = %q, want %q", raw, `{"ok": true}`)
+	}
+	if v == nil {
+		t.Fatal("expected decoded value alongside raw bytes")
+	}
+}
