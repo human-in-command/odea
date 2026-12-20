@@ -19,8 +19,11 @@ type UsageMeasureTotals struct {
 	TotalInputPartial bool   `json:"total_input_partial"`
 }
 
-// UsageMeasureMedians holds the per-interval median across the chart window for
-// each of the five measures (`null` when no reported intervals exist).
+// UsageMeasureMedians holds, for each of the five measures, the median of the
+// intervals that have at least one call, among those where the measure is
+// known. Idle intervals are skipped, an active interval with a measured 0 counts
+// as 0, an active interval whose measure is unknown is ignored, and the value is
+// `null` when no interval is retained.
 type UsageMeasureMedians struct {
 	Calls      *float64 `json:"calls"`
 	Input      *float64 `json:"input"`

@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -20,6 +22,9 @@ type usageComputedView struct {
 	levelChoices   []domain.LevelModelChoice
 	levelOverrides []domain.UserLevelOverride
 	screen         domain.UsageScreenResult
+	// loadErr is set when the usage snapshot could not be read. Unknown must
+	// not look like "no usage": GET /api/v3/usage returns it as an error.
+	loadErr error
 }
 
 func (rt *Router) requireUsageActor(r *http.Request) (domain.Actor, error) {
@@ -180,8 +185,13 @@ func (rt *Router) computeUsageView(
 	}
 	var domainInputs []domain.UsageScreenSessionInput
 
-	if rt.deps.Sessions != nil {
-		if snap, err := rt.deps.Sessions.GetUIUsageSnapshot(ctx, actor.UserID, filters.Since, filters.Until, win); err == nil {
+	if rt.deps.Sessions == nil {
+		view.loadErr = errors.New("usage snapshot unavailable: sessions service not configured")
+	} else {
+		snap, err := rt.deps.Sessions.GetUIUsageSnapshot(ctx, actor.UserID, filters.Since, filters.Until, win)
+		if err != nil {
+			view.loadErr = fmt.Errorf("load usage snapshot: %w", err)
+		} else {
 			view.snap = snap
 			spaceQueryIDs := make([]int64, 0, len(snap.SessionIDs)+1)
 			spaceQueryIDs = append(spaceQueryIDs, snap.SessionIDs...)
@@ -310,6 +320,10 @@ func (rt *Router) handleUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := rt.computeUsageView(r.Context(), actor, contextMode, win, filters)
+	if view.loadErr != nil {
+		WriteError(w, r, rt.deps.Logger, view.loadErr)
+		return
+	}
 	sessions := make([]apiv3.UsageSessionItem, 0, len(view.screen.Sessions))
 	for _, s := range view.screen.Sessions {
 		sessions = append(sessions, s.Item)

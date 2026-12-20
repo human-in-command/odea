@@ -61,25 +61,71 @@ func TestSumUsageMeasuresPreservesUnknownAndPartial(t *testing.T) {
 	}
 }
 
-func TestComputeUsageBarMediansIgnoresUnreportedBars(t *testing.T) {
+func TestComputeUsageBarMediansSkipsIdleIntervals(t *testing.T) {
 	t.Parallel()
 
 	bars := []apiv3.UsageRhythmBar{
 		{Bar: 0, Measures: apiv3.UsageMeasureTotals{Calls: i64p(10), Input: i64p(100)}},
-		{Bar: 1, Measures: apiv3.UsageMeasureTotals{Calls: nil, Input: nil}},           // empty bar
-		{Bar: 2, Measures: apiv3.UsageMeasureTotals{Calls: i64p(0), Input: i64p(200)}}, // measured zero calls
+		{Bar: 1, Measures: apiv3.UsageMeasureTotals{}},                               // no sample: idle
+		{Bar: 2, Measures: apiv3.UsageMeasureTotals{Calls: i64p(0), Input: i64p(0)}}, // zero calls: idle
 		{Bar: 3, Measures: apiv3.UsageMeasureTotals{Calls: i64p(30), Input: i64p(300)}},
-		{Bar: 4, Measures: apiv3.UsageMeasureTotals{Calls: i64p(20), Input: i64p(400)}},
 	}
 	med := ComputeUsageBarMedians(bars)
-	if med.Calls == nil || *med.Calls != 15.0 {
-		t.Fatalf("Calls median = %v, want 15.0 (of [0, 10, 20, 30])", med.Calls)
+	if med.Calls == nil || *med.Calls != 20.0 {
+		t.Fatalf("Calls median = %v, want 20.0 (of [10, 30])", med.Calls)
 	}
-	if med.Input == nil || *med.Input != 250.0 {
-		t.Fatalf("Input median = %v, want 250.0 (of [100, 200, 300, 400])", med.Input)
+	if med.Input == nil || *med.Input != 200.0 {
+		t.Fatalf("Input median = %v, want 200.0 (of [100, 300])", med.Input)
 	}
-	if med.CacheWrite != nil {
-		t.Fatalf("CacheWrite median = %v, want nil when unreported", med.CacheWrite)
+}
+
+func TestComputeUsageBarMediansActiveMeasuredZeroCountsAsZero(t *testing.T) {
+	t.Parallel()
+
+	bars := []apiv3.UsageRhythmBar{
+		{Bar: 0, Measures: apiv3.UsageMeasureTotals{Calls: i64p(2), CacheWrite: i64p(0)}},
+		{Bar: 1, Measures: apiv3.UsageMeasureTotals{Calls: i64p(4), CacheWrite: i64p(10)}},
+	}
+	med := ComputeUsageBarMedians(bars)
+	if med.CacheWrite == nil || *med.CacheWrite != 5.0 {
+		t.Fatalf("CacheWrite median = %v, want 5.0 (of [0, 10])", med.CacheWrite)
+	}
+}
+
+func TestComputeUsageBarMediansActiveUnknownMeasureIgnored(t *testing.T) {
+	t.Parallel()
+
+	bars := []apiv3.UsageRhythmBar{
+		{Bar: 0, Measures: apiv3.UsageMeasureTotals{Calls: i64p(2), Input: i64p(100)}},
+		{Bar: 1, Measures: apiv3.UsageMeasureTotals{Calls: i64p(4), Input: nil}},
+		{Bar: 2, Measures: apiv3.UsageMeasureTotals{Calls: i64p(6), Input: i64p(300)}},
+	}
+	med := ComputeUsageBarMedians(bars)
+	if med.Input == nil || *med.Input != 200.0 {
+		t.Fatalf("Input median = %v, want 200.0 (unknown ignored)", med.Input)
+	}
+	if med.Calls == nil || *med.Calls != 4.0 {
+		t.Fatalf("Calls median = %v, want 4.0", med.Calls)
+	}
+}
+
+func TestComputeUsageBarMediansNoRetainedIntervalIsNil(t *testing.T) {
+	t.Parallel()
+
+	bars := []apiv3.UsageRhythmBar{
+		{Bar: 0, Measures: apiv3.UsageMeasureTotals{}},
+		{Bar: 1, Measures: apiv3.UsageMeasureTotals{Calls: i64p(0)}},
+		{Bar: 2, Measures: apiv3.UsageMeasureTotals{Calls: i64p(3)}},
+	}
+	med := ComputeUsageBarMedians(bars)
+	if med.Input != nil || med.CacheWrite != nil || med.CacheRead != nil || med.Output != nil {
+		t.Fatalf("unknown measures must have nil medians, got %+v", med)
+	}
+	if med.Calls == nil || *med.Calls != 3.0 {
+		t.Fatalf("Calls median = %v, want 3.0", med.Calls)
+	}
+	if got := ComputeUsageBarMedians(bars[:2]); got.Calls != nil {
+		t.Fatalf("no active interval must give nil Calls median, got %v", got.Calls)
 	}
 }
 
@@ -296,6 +342,9 @@ func TestUsageSessionVisibleToActorEnforcesSpaceIsolation(t *testing.T) {
 	}
 	if !UsageSessionVisibleToActor(sess, allSpace, true, personalSpace, SpaceKeyAll) {
 		t.Fatal("AllSpaces agent session must see personal-space session under context=all")
+	}
+	if UsageSessionVisibleToActor(sess, SpaceSet{Keys: []string{"???"}}, true, personalSpace, SpaceKeyAll) {
+		t.Fatal("agent session whose space keys are all invalid must not see everything")
 	}
 	if !UsageSessionVisibleToActor(op, SpaceSet{}, false, personalSpace, SpaceKeyAll) {
 		t.Fatal("operator visibility must not depend on caller space lookup")

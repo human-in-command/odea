@@ -106,12 +106,32 @@ func UsageMeasureValue(m apiv3.UsageMeasureTotals, metric apiv3.UsageMetric) (*i
 	}
 }
 
-// ComputeUsageBarMedians computes the per-interval median across bars for each
-// of the five canonical measures, ignoring intervals where that measure is nil.
-// When no interval reports a measure, its median is nil.
+// usageBarActive reports whether an interval counts as active: it has at least
+// one call, or, when its calls are not reported, another measure above zero.
+func usageBarActive(m apiv3.UsageMeasureTotals) bool {
+	if m.Calls != nil {
+		return *m.Calls >= 1
+	}
+	for _, v := range []*int64{m.Input, m.CacheWrite, m.CacheRead, m.Output} {
+		if v != nil && *v > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// ComputeUsageBarMedians computes, for each of the five canonical measures, the
+// median over intervals that have at least one call, among those where the
+// measure is known. Idle intervals are skipped (nights must not pull the median
+// to zero); an active interval with a measured 0 counts as 0; an active
+// interval whose measure is unknown (nil) is ignored. When no interval is
+// retained, the median is nil.
 func ComputeUsageBarMedians(bars []apiv3.UsageRhythmBar) apiv3.UsageMeasureMedians {
 	var calls, in, cw, cr, out []int64
 	for _, b := range bars {
+		if !usageBarActive(b.Measures) {
+			continue
+		}
 		if b.Measures.Calls != nil {
 			calls = append(calls, *b.Measures.Calls)
 		}
@@ -179,7 +199,9 @@ func UsageSessionVisibleToActor(actor Actor, callerSpaces SpaceSet, callerKnown 
 		}
 	}
 	if len(validKeys) == 0 {
-		return true
+		// Only a known-empty set may see everything; a non-empty set whose
+		// keys are all invalid is not a grant.
+		return len(callerSpaces.Keys) == 0
 	}
 	for _, k := range validKeys {
 		if SpaceSetVisible(targetSpaces, k) {

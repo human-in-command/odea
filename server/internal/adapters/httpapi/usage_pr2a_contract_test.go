@@ -388,3 +388,15 @@ func TestUIUsageMeasuresMatchedBySessionIDWithFilteredRow(t *testing.T) {
 		}
 	}
 }
+
+func TestUsageEndpointReturnsErrorWhenSnapshotUnavailable(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	rt := &Router{deps: Dependencies{Clock: ports.NewFakeClock(now)}, mux: http.NewServeMux()}
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
+	rec := callRouterHandler(t, rt.handleUsage, op, "/api/v3/usage?window=24h")
+	if rec.Code < http.StatusInternalServerError {
+		t.Fatalf("unavailable snapshot = %d, want a 5xx error rather than an empty screen: %s", rec.Code, rec.Body.String())
+	}
+}
