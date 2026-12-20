@@ -108,7 +108,8 @@ func (rt *Router) ping(w http.ResponseWriter, r *http.Request) { WriteJSON(w, 20
 		t.Fatal(err)
 	}
 	specPath := filepath.Join(dir, "openapi.yaml")
-	if err := os.WriteFile(specPath, []byte("openapi: 3.1.0\npaths: {}\n"), 0o644); err != nil {
+	initial := "openapi: 3.1.0\npaths:\n  /api/v3/ping:\n    get:\n      operationId: get_ping\n      responses: {}\n"
+	if err := os.WriteFile(specPath, []byte(initial), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := syncOpenAPI(dir, specPath, true); err == nil || !strings.Contains(err.Error(), "out of date") {

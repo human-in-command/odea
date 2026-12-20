@@ -34,7 +34,10 @@ func RewriteOpenAPI(pkg *Package, prefix string, raw []byte) ([]byte, error) {
 
 	root := doc.Content[0]
 	pathsNode := ensureMappingKey(root, "paths")
-	overwrittenOps := applyRoutes(pathsNode, routes, routeNodes)
+	overwrittenOps, err := applyRoutes(pathsNode, routes, routeNodes)
+	if err != nil {
+		return nil, err
+	}
 	if err := updateComponentSchemas(root, pathsNode, overwrittenOps, builder); err != nil {
 		return nil, err
 	}
@@ -52,10 +55,12 @@ func RewriteOpenAPI(pkg *Package, prefix string, raw []byte) ([]byte, error) {
 }
 
 type builtRoute struct {
-	key       string
-	method    string
-	path      string
-	responses map[int]*yaml.Node
+	pattern    string
+	key        string
+	method     string
+	path       string
+	pathParams []RoutePathParam
+	responses  map[int]*yaml.Node
 }
 
 func buildRouteNodes(routes []Route, builder *openAPISchemaBuilder) []builtRoute {
@@ -70,10 +75,12 @@ func buildRouteNodes(routes []Route, builder *openAPISchemaBuilder) []builtRoute
 			resps[resp.Status] = builder.responseSchema(resp.Types)
 		}
 		out = append(out, builtRoute{
-			key:       opKey(method, path),
-			method:    strings.ToLower(method),
-			path:      path,
-			responses: resps,
+			pattern:    r.Pattern,
+			key:        opKey(method, path),
+			method:     strings.ToLower(method),
+			path:       path,
+			pathParams: r.PathParams,
+			responses:  resps,
 		})
 	}
 	return out
@@ -83,24 +90,9 @@ func buildRouteNodes(routes []Route, builder *openAPISchemaBuilder) []builtRoute
 // next to their longest-prefix neighbors without re-sorting existing paths.
 // It returns the set of normalized operation keys whose 2xx responses were
 // written from Go types.
-func applyRoutes(pathsNode *yaml.Node, routes []Route, built []builtRoute) map[string]bool {
+func applyRoutes(pathsNode *yaml.Node, routes []Route, built []builtRoute) (map[string]bool, error) {
+	existingOps, pathNodes, opIDs, neighborSecs := indexExistingPaths(pathsNode)
 	overwritten := map[string]bool{}
-	existingOps := map[string]*yaml.Node{}
-	pathNodes := map[string]*yaml.Node{}
-	for i := 0; i+1 < len(pathsNode.Content); i += 2 {
-		p := pathsNode.Content[i].Value
-		item := pathsNode.Content[i+1]
-		if item.Kind != yaml.MappingNode {
-			continue
-		}
-		pathNodes[opKey("", p)] = item
-		for _, m := range specMethods {
-			if op, ok := mapLookup(item, m); ok && op.Kind == yaml.MappingNode {
-				existingOps[opKey(strings.ToUpper(m), p)] = op
-			}
-		}
-	}
-
 	for i, br := range built {
 		if op, ok := existingOps[br.key]; ok {
 			if len(routes[i].Responses) > 0 {
@@ -109,20 +101,60 @@ func applyRoutes(pathsNode *yaml.Node, routes []Route, built []builtRoute) map[s
 			}
 			continue
 		}
-		newOp := buildNewOperation(br)
+		if err := insertMissingRoute(pathsNode, br, len(routes[i].Responses) > 0, pathNodes, neighborSecs, opIDs); err != nil {
+			return nil, err
+		}
 		if len(routes[i].Responses) > 0 {
 			overwritten[br.key] = true
 		}
-		normPath := opKey("", br.path)
-		if pathItem, ok := pathNodes[normPath]; ok {
-			insertOperationInMethodOrder(pathItem, br.method, newOp)
+	}
+	return overwritten, nil
+}
+
+func indexExistingPaths(pathsNode *yaml.Node) (map[string]*yaml.Node, map[string]*yaml.Node, map[string]string, []routeSecurity) {
+	existingOps := map[string]*yaml.Node{}
+	pathNodes := map[string]*yaml.Node{}
+	opIDs := map[string]string{}
+	var neighborSecs []routeSecurity
+	for i := 0; i+1 < len(pathsNode.Content); i += 2 {
+		p := pathsNode.Content[i].Value
+		item := pathsNode.Content[i+1]
+		if item.Kind != yaml.MappingNode {
 			continue
 		}
-		pathItem := mappingNode(br.method, newOp)
-		insertPathNearNeighbors(pathsNode, br.path, pathItem)
-		pathNodes[normPath] = pathItem
+		pathNodes[opKey("", p)] = item
+		for _, m := range specMethods {
+			op, ok := mapLookup(item, m)
+			if !ok || op.Kind != yaml.MappingNode {
+				continue
+			}
+			existingOps[opKey(strings.ToUpper(m), p)] = op
+			if idNode, ok := mapLookup(op, "operationId"); ok && idNode.Kind == yaml.ScalarNode && idNode.Value != "" {
+				opIDs[idNode.Value] = strings.ToUpper(m) + " " + p
+			}
+			if secNode, ok := mapLookup(op, "security"); ok {
+				neighborSecs = append(neighborSecs, routeSecurity{path: p, tag: firstTag(op), security: secNode})
+			}
+		}
 	}
-	return overwritten
+	return existingOps, pathNodes, opIDs, neighborSecs
+}
+
+func insertMissingRoute(pathsNode *yaml.Node, br builtRoute, hasTyped bool, pathNodes map[string]*yaml.Node, neighborSecs []routeSecurity, opIDs map[string]string) error {
+	normPath := opKey("", br.path)
+	newOp, err := buildNewOperation(br, pathNodes[normPath], neighborSecs, opIDs)
+	if err != nil {
+		return err
+	}
+	if pathItem, ok := pathNodes[normPath]; ok {
+		insertOperationInMethodOrder(pathItem, br.method, newOp)
+		return nil
+	}
+	pathItem := mappingNode(br.method, newOp)
+	insertPathNearNeighbors(pathsNode, br.path, pathItem)
+	pathNodes[normPath] = pathItem
+	_ = hasTyped
+	return nil
 }
 
 func updateOperation2xx(op *yaml.Node, new2xx map[int]*yaml.Node) {
@@ -162,7 +194,38 @@ func updateOperation2xx(op *yaml.Node, new2xx map[int]*yaml.Node) {
 	respsNode.Content = updated
 }
 
-func buildNewOperation(br builtRoute) *yaml.Node {
+type routeSecurity struct {
+	path     string
+	tag      string
+	security *yaml.Node
+}
+
+func firstTag(op *yaml.Node) string {
+	tags, ok := mapLookup(op, "tags")
+	if !ok || tags.Kind != yaml.SequenceNode || len(tags.Content) == 0 {
+		return ""
+	}
+	return tags.Content[0].Value
+}
+
+func buildNewOperation(br builtRoute, samePathItem *yaml.Node, neighborSecs []routeSecurity, opIDs map[string]string) (*yaml.Node, error) {
+	opID := makeOperationID(br.method, br.path)
+	if owner, taken := opIDs[opID]; taken {
+		return nil, fmt.Errorf("generated operationId %q for %s collides with %s", opID, br.pattern, owner)
+	}
+	opIDs[opID] = br.pattern
+
+	tag := inferRouteTag(br.path)
+	secNode, err := resolveNeighborSecurity(br.pattern, br.path, tag, samePathItem, neighborSecs)
+	if err != nil {
+		return nil, err
+	}
+
+	paramNodes, err := buildPathParamNodes(br.pattern, br.pathParams)
+	if err != nil {
+		return nil, err
+	}
+
 	respsPairs := []*yaml.Node{}
 	if len(br.responses) == 0 {
 		respsPairs = append(respsPairs, singleQuotedStrNode("200"), mappingNode("description", strNode("Successful response")))
@@ -174,12 +237,124 @@ func buildNewOperation(br builtRoute) *yaml.Node {
 			)
 		}
 	}
-	return mappingNode(
-		"operationId", strNode(makeOperationID(br.method, br.path)),
+
+	pairs := []any{
+		"operationId", strNode(opID),
 		"summary", strNode(""),
-		"tags", sequenceNode(strNode(inferRouteTag(br.path))),
-		"responses", &yaml.Node{Kind: yaml.MappingNode, Content: respsPairs},
-	)
+		"tags", sequenceNode(strNode(tag)),
+		"security", cloneNode(secNode),
+	}
+	if len(paramNodes) > 0 {
+		pairs = append(pairs, "parameters", sequenceNode(paramNodes...))
+	}
+	pairs = append(pairs, "responses", &yaml.Node{Kind: yaml.MappingNode, Content: respsPairs})
+	return mappingNode(pairs...), nil
+}
+
+func buildPathParamNodes(route string, params []RoutePathParam) ([]*yaml.Node, error) {
+	if len(params) == 0 {
+		return nil, nil
+	}
+	out := make([]*yaml.Node, 0, len(params))
+	for _, p := range params {
+		if p.Type == "" {
+			return nil, fmt.Errorf("cannot determine type of path parameter %q for %s", p.Name, route)
+		}
+		out = append(out, mappingNode(
+			"name", strNode(p.Name),
+			"in", strNode("path"),
+			"required", boolNode(true),
+			"schema", mappingNode("type", strNode(p.Type)),
+		))
+	}
+	return out, nil
+}
+
+func resolveNeighborSecurity(route, path, tag string, samePathItem *yaml.Node, neighbors []routeSecurity) (*yaml.Node, error) {
+	if sec, ok := samePathSecurity(samePathItem); ok {
+		return sec, nil
+	}
+	if sec, ok := prefixNeighborSecurity(path, neighbors); ok {
+		return sec, nil
+	}
+	if sec, ok := tagNeighborSecurity(tag, neighbors); ok {
+		return sec, nil
+	}
+	return nil, fmt.Errorf("cannot determine default security for %s from neighboring routes", route)
+}
+
+func samePathSecurity(samePathItem *yaml.Node) (*yaml.Node, bool) {
+	if samePathItem == nil {
+		return nil, false
+	}
+	var same []*yaml.Node
+	for _, m := range specMethods {
+		if op, ok := mapLookup(samePathItem, m); ok {
+			if sec, ok := mapLookup(op, "security"); ok {
+				same = append(same, sec)
+			}
+		}
+	}
+	return dominantSecurity(same)
+}
+
+func prefixNeighborSecurity(path string, neighbors []routeSecurity) (*yaml.Node, bool) {
+	bestDepth := 0
+	for _, nb := range neighbors {
+		if d := commonPrefixDepth(nb.path, path); d > bestDepth {
+			bestDepth = d
+		}
+	}
+	if bestDepth < 3 {
+		return nil, false
+	}
+	var bestSecs []*yaml.Node
+	for _, nb := range neighbors {
+		if commonPrefixDepth(nb.path, path) == bestDepth {
+			bestSecs = append(bestSecs, nb.security)
+		}
+	}
+	return dominantSecurity(bestSecs)
+}
+
+func tagNeighborSecurity(tag string, neighbors []routeSecurity) (*yaml.Node, bool) {
+	var tagSecs []*yaml.Node
+	for _, nb := range neighbors {
+		if nb.tag == tag {
+			tagSecs = append(tagSecs, nb.security)
+		}
+	}
+	return dominantSecurity(tagSecs)
+}
+
+func dominantSecurity(nodes []*yaml.Node) (*yaml.Node, bool) {
+	if len(nodes) == 0 {
+		return nil, false
+	}
+	counts := map[string]int{}
+	byKey := map[string]*yaml.Node{}
+	for _, n := range nodes {
+		k := marshalNodeKey(n)
+		counts[k]++
+		byKey[k] = n
+	}
+	bestCount := 0
+	bestKey := ""
+	tied := false
+	for k, c := range counts {
+		switch {
+		case c > bestCount:
+			bestCount = c
+			bestKey = k
+			tied = false
+		case c == bestCount:
+			tied = true
+		}
+	}
+	if bestCount == 0 || tied {
+		return nil, false
+	}
+	return byKey[bestKey], true
 }
 
 func responseObjectNode(desc string, schema *yaml.Node) *yaml.Node {
@@ -280,147 +455,6 @@ func inferRouteTag(path string) string {
 		return "machines"
 	default:
 		return "agents"
-	}
-}
-
-// updateComponentSchemas keeps all schemas still reachable from paths (outside
-// overwritten 2xx responses), syncs QuotaReadCode if present, and appends all
-// generated response component schemas sorted by name.
-func updateComponentSchemas(root, pathsNode *yaml.Node, overwrittenOps map[string]bool, builder *openAPISchemaBuilder) error {
-	comps := ensureMappingKey(root, "components")
-	schemasNode := ensureMappingKey(comps, "schemas")
-
-	existing := map[string]*yaml.Node{}
-	existingOrder := make([]string, 0, len(schemasNode.Content)/2)
-	for i := 0; i+1 < len(schemasNode.Content); i += 2 {
-		name := schemasNode.Content[i].Value
-		existing[name] = schemasNode.Content[i+1]
-		existingOrder = append(existingOrder, name)
-	}
-
-	needed := reachableSchemaRefs(pathsNode, overwrittenOps, existing)
-	var content []*yaml.Node
-	for _, name := range existingOrder {
-		if !needed[name] {
-			continue
-		}
-		if _, generated := builder.schemas[name]; generated {
-			return fmt.Errorf("generated schema name %q collides with kept request/error schema", name)
-		}
-		val := existing[name]
-		if name == "QuotaReadCode" && len(builder.quotaReadEnum) > 0 {
-			enumItems := make([]*yaml.Node, len(builder.quotaReadEnum))
-			for i, v := range builder.quotaReadEnum {
-				enumItems[i] = strNode(v)
-			}
-			val = mappingNode("type", strNode("string"), "enum", sequenceNode(enumItems...))
-		}
-		content = append(content, strNode(name), val)
-	}
-
-	genNames := make([]string, 0, len(builder.schemas))
-	for name := range builder.schemas {
-		genNames = append(genNames, name)
-	}
-	sort.Strings(genNames)
-	for _, name := range genNames {
-		if builder.schemas[name] != nil {
-			content = append(content, strNode(name), builder.schemas[name])
-		}
-	}
-	schemasNode.Content = content
-	return nil
-}
-
-func reachableSchemaRefs(pathsNode *yaml.Node, overwrittenOps map[string]bool, existing map[string]*yaml.Node) map[string]bool {
-	seeds := map[string]bool{}
-	collectKeptRefs(pathsNode, overwrittenOps, seeds)
-	seen := map[string]bool{}
-	var stack []string
-	for name := range seeds {
-		seen[name] = true
-		stack = append(stack, name)
-	}
-	for len(stack) > 0 {
-		cur := stack[len(stack)-1]
-		stack = stack[:len(stack)-1]
-		node := existing[cur]
-		if node == nil {
-			continue
-		}
-		next := map[string]bool{}
-		collectRefs(node, next)
-		for name := range next {
-			if !seen[name] {
-				seen[name] = true
-				stack = append(stack, name)
-			}
-		}
-	}
-	return seen
-}
-
-func collectKeptRefs(pathsNode *yaml.Node, overwrittenOps map[string]bool, out map[string]bool) {
-	if pathsNode == nil || pathsNode.Kind != yaml.MappingNode {
-		return
-	}
-	for i := 0; i+1 < len(pathsNode.Content); i += 2 {
-		path := pathsNode.Content[i].Value
-		item := pathsNode.Content[i+1]
-		if item.Kind == yaml.MappingNode {
-			collectPathItemKeptRefs(path, item, overwrittenOps, out)
-		}
-	}
-}
-
-func collectPathItemKeptRefs(path string, item *yaml.Node, overwrittenOps map[string]bool, out map[string]bool) {
-	for j := 0; j+1 < len(item.Content); j += 2 {
-		method := item.Content[j].Value
-		op := item.Content[j+1]
-		key := opKey(strings.ToUpper(method), path)
-		if !overwrittenOps[key] || op.Kind != yaml.MappingNode {
-			collectRefs(op, out)
-			continue
-		}
-		collectOpKeptRefs(op, out)
-	}
-}
-
-func collectOpKeptRefs(op *yaml.Node, out map[string]bool) {
-	for k := 0; k+1 < len(op.Content); k += 2 {
-		opField := op.Content[k].Value
-		opVal := op.Content[k+1]
-		if opField != "responses" || opVal.Kind != yaml.MappingNode {
-			collectRefs(opVal, out)
-			continue
-		}
-		for r := 0; r+1 < len(opVal.Content); r += 2 {
-			if !strings.HasPrefix(opVal.Content[r].Value, "2") {
-				collectRefs(opVal.Content[r+1], out)
-			}
-		}
-	}
-}
-
-func collectRefs(node *yaml.Node, out map[string]bool) {
-	if node == nil {
-		return
-	}
-	switch node.Kind {
-	case yaml.DocumentNode, yaml.SequenceNode:
-		for _, c := range node.Content {
-			collectRefs(c, out)
-		}
-	case yaml.MappingNode:
-		for i := 0; i+1 < len(node.Content); i += 2 {
-			if node.Content[i].Value == "$ref" && node.Content[i+1].Kind == yaml.ScalarNode {
-				ref := node.Content[i+1].Value
-				if name, ok := strings.CutPrefix(ref, "#/components/schemas/"); ok {
-					out[name] = true
-				}
-			}
-			collectRefs(node.Content[i+1], out)
-		}
 	}
 }
 

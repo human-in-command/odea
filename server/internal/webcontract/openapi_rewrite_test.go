@@ -94,12 +94,17 @@ type addedReply struct {
 
 func (rt *Router) routes() {
 	rt.mux.HandleFunc("POST /api/v3/zeta", rt.zeta)
-	rt.mux.HandleFunc("POST /api/v3/alpha/added", rt.added)
+	rt.mux.HandleFunc("POST /api/v3/alpha/{id}/{slug}", rt.added)
 	rt.mux.HandleFunc("GET /api/v3/alpha", rt.alpha)
 	rt.mux.HandleFunc("GET /api/v3/file", rt.file)
 }
+func parsePositiveID(raw, field string) (int64, error) { return 1, nil }
 func (rt *Router) zeta(w http.ResponseWriter, r *http.Request)  { WriteJSON(w, 201, itemReply{}) }
-func (rt *Router) added(w http.ResponseWriter, r *http.Request) { WriteJSON(w, 200, addedReply{}) }
+func (rt *Router) added(w http.ResponseWriter, r *http.Request) {
+	_, _ = parsePositiveID(r.PathValue("id"), "id")
+	_ = r.PathValue("slug")
+	WriteJSON(w, 200, addedReply{})
+}
 func (rt *Router) alpha(w http.ResponseWriter, r *http.Request) { WriteJSON(w, 200, itemReply{}) }
 func (rt *Router) file(w http.ResponseWriter, r *http.Request)  { w.Write(nil) }
 `
@@ -115,6 +120,9 @@ paths:
       operationId: post_zeta
       summary: Create zeta
       description: Hand-written zeta description
+      security:
+        - MachineToken: []
+          SessionHeader: []
       parameters:
         - name: dry_run
           in: query
@@ -143,6 +151,9 @@ paths:
     get:
       operationId: get_alpha
       summary: Get alpha
+      security:
+        - MachineToken: []
+          SessionHeader: []
       responses:
         '200':
           description: Successful response
@@ -154,6 +165,7 @@ paths:
     get:
       operationId: get_file
       summary: Download file
+      security: []
       responses:
         '200':
           description: Binary file
@@ -204,10 +216,29 @@ func TestRewriteOpenAPIRewrites2xxAndPreservesHandWrittenSections(t *testing.T) 
 	text := string(out)
 	zetaIdx := strings.Index(text, "/api/v3/zeta:")
 	alphaIdx := strings.Index(text, "/api/v3/alpha:")
-	addedIdx := strings.Index(text, "/api/v3/alpha/added:")
+	addedIdx := strings.Index(text, "/api/v3/alpha/{id}/{slug}:")
 	fileIdx := strings.Index(text, "/api/v3/file:")
 	if zetaIdx >= alphaIdx || alphaIdx >= addedIdx || addedIdx >= fileIdx {
 		t.Fatalf("unexpected path order (zeta=%d, alpha=%d, added=%d, file=%d):\n%s", zetaIdx, alphaIdx, addedIdx, fileIdx, text)
+	}
+
+	// Verify inserted operation got path parameters (integer + string) and neighbor security.
+	addedOp := doc["paths"].(map[string]any)["/api/v3/alpha/{id}/{slug}"].(map[string]any)["post"].(map[string]any)
+	params, _ := addedOp["parameters"].([]any)
+	if len(params) != 2 {
+		t.Fatalf("added parameters = %v, want 2", params)
+	}
+	p0 := params[0].(map[string]any)
+	p1 := params[1].(map[string]any)
+	if p0["name"] != "id" || p0["in"] != "path" || p0["required"] != true || p0["schema"].(map[string]any)["type"] != "integer" {
+		t.Errorf("first path param = %v, want integer id", p0)
+	}
+	if p1["name"] != "slug" || p1["in"] != "path" || p1["required"] != true || p1["schema"].(map[string]any)["type"] != "string" {
+		t.Errorf("second path param = %v, want string slug", p1)
+	}
+	sec, _ := addedOp["security"].([]any)
+	if len(sec) != 1 || sec[0].(map[string]any)["MachineToken"] == nil {
+		t.Errorf("added security = %v, want neighbor default", addedOp["security"])
 	}
 
 	// Verify StaleResponse pruned while ErrorResponse and ZetaInput remain.
@@ -303,7 +334,28 @@ func (rt *Router) multi(w http.ResponseWriter, r *http.Request) {
 }
 `
 	pkg := fixture(t, src)
-	out, err := RewriteOpenAPI(pkg, "/api/v3", []byte("openapi: 3.1.0\npaths: {}\n"))
+	baseSpec := `openapi: 3.1.0
+paths:
+  /api/v3/events:
+    get:
+      operationId: get_events
+      tags: [agents]
+      security:
+        - MachineToken: []
+      responses:
+        '200':
+          description: ok
+  /api/v3/multi:
+    get:
+      operationId: get_multi
+      tags: [agents]
+      security:
+        - MachineToken: []
+      responses:
+        '200':
+          description: ok
+`
+	out, err := RewriteOpenAPI(pkg, "/api/v3", []byte(baseSpec))
 	if err != nil {
 		t.Fatalf("RewriteOpenAPI: %v", err)
 	}
@@ -322,5 +374,76 @@ func (rt *Router) multi(w http.ResponseWriter, r *http.Request) {
 	branches, _ := multiSchema["anyOf"].([]any)
 	if len(branches) != 2 {
 		t.Fatalf("/api/v3/multi schema = %v, want 2-branch anyOf (CardA | null)", multiSchema)
+	}
+}
+
+func TestRewriteOpenAPIFailsOnMissingParamTypeAmbiguousSecurityAndDuplicateOperationID(t *testing.T) {
+	// 1. Path parameter unread by handler fails naming the route.
+	missingParamGo := `package api
+import "net/http"
+type Router struct{ mux *http.ServeMux }
+func WriteJSON(w http.ResponseWriter, status int, payload any) {}
+func (rt *Router) routes() {
+	rt.mux.HandleFunc("GET /api/v3/items", rt.ok)
+	rt.mux.HandleFunc("GET /api/v3/items/{item_id}", rt.missingParam)
+}
+func (rt *Router) ok(w http.ResponseWriter, r *http.Request)           { WriteJSON(w, 200, struct{}{}) }
+func (rt *Router) missingParam(w http.ResponseWriter, r *http.Request) { WriteJSON(w, 200, struct{}{}) }
+`
+	neighborSpec := `openapi: 3.1.0
+paths:
+  /api/v3/items:
+    get:
+      operationId: get_items
+      tags: [agents]
+      security:
+        - MachineToken: []
+      responses: {}
+`
+	if _, err := RewriteOpenAPI(fixture(t, missingParamGo), "/api/v3", []byte(neighborSpec)); err == nil || !strings.Contains(err.Error(), "GET /api/v3/items/{item_id}") {
+		t.Fatalf("missing param err = %v, want error naming GET /api/v3/items/{item_id}", err)
+	}
+
+	// 2. Tied / missing neighbor security fails naming the route.
+	simpleGo := `package api
+import "net/http"
+type Router struct{ mux *http.ServeMux }
+func WriteJSON(w http.ResponseWriter, status int, payload any) {}
+func (rt *Router) routes() { rt.mux.HandleFunc("GET /api/v3/items/new", rt.ok) }
+func (rt *Router) ok(w http.ResponseWriter, r *http.Request) { WriteJSON(w, 200, struct{}{}) }
+`
+	tiedSpec := `openapi: 3.1.0
+paths:
+  /api/v3/items/a:
+    get:
+      operationId: get_items_a
+      tags: [agents]
+      security:
+        - MachineToken: []
+      responses: {}
+  /api/v3/items/b:
+    get:
+      operationId: get_items_b
+      tags: [agents]
+      security: []
+      responses: {}
+`
+	if _, err := RewriteOpenAPI(fixture(t, simpleGo), "/api/v3", []byte(tiedSpec)); err == nil || !strings.Contains(err.Error(), "GET /api/v3/items/new") {
+		t.Fatalf("tied security err = %v, want error naming GET /api/v3/items/new", err)
+	}
+
+	// 3. Duplicate operationId fails naming the route and operationId.
+	dupIDSpec := `openapi: 3.1.0
+paths:
+  /api/v3/items/existing:
+    get:
+      operationId: get_items_new
+      tags: [agents]
+      security:
+        - MachineToken: []
+      responses: {}
+`
+	if _, err := RewriteOpenAPI(fixture(t, simpleGo), "/api/v3", []byte(dupIDSpec)); err == nil || !strings.Contains(err.Error(), "get_items_new") || !strings.Contains(err.Error(), "GET /api/v3/items/new") {
+		t.Fatalf("duplicate operationId err = %v, want error naming get_items_new and route", err)
 	}
 }

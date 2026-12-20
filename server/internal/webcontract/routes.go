@@ -13,9 +13,10 @@ import (
 // success status (deduplicated, sorted by their Go spelling). No type means the
 // route answers something other than JSON (a file, a stream, a redirect).
 type Route struct {
-	Pattern   string
-	Types     []types.Type
-	Responses []RouteResponse
+	Pattern    string
+	Types      []types.Type
+	Responses  []RouteResponse
+	PathParams []RoutePathParam
 }
 
 // RouteResponse is one 2xx HTTP status code and the Go payload types a handler
@@ -79,7 +80,12 @@ func Routes(pkg *Package, prefix string) ([]Route, error) {
 					if errMsg != "" {
 						unresolvedStatus = append(unresolvedStatus, errMsg)
 					}
-					routes = append(routes, Route{Pattern: pattern, Types: allTypes, Responses: responses})
+					routes = append(routes, Route{
+						Pattern:    pattern,
+						Types:      allTypes,
+						Responses:  responses,
+						PathParams: f.handlerPathParams(pattern, call.Args[1]),
+					})
 				}
 			}
 			return true
