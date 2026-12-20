@@ -106,15 +106,15 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	mustExec(`INSERT INTO team_members (team_id, user_id) VALUES ($1, $3), ($1, $4), ($2, $3), ($2, $5)`, team1, team2, owner, foreignOwner1, foreignOwner2)
 	mustExec(`INSERT INTO availabilities (team_id, agent_id, direction, granted_by, granted_at) VALUES ($1, $3, 'both', $4, $6), ($2, $5, 'both', $4, $6)`, team1, team2, agentF1, foreignOwner1, agentF2, now)
 
-	th1 := one(`INSERT INTO threads (subject, scope, team_id, owner_user_id, state, created_at, last_activity_at) VALUES ('Team Thread 1', 'team', $1, $2, 'open', $3, $3) RETURNING id`, team1, owner, now)
-	th2 := one(`INSERT INTO threads (subject, scope, team_id, owner_user_id, state, created_at, last_activity_at) VALUES ('Team Thread 2', 'team', $1, $2, 'open', $3, $3) RETURNING id`, team2, owner, now)
-	mustExec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, joined_at) VALUES ($1, $3, NULL, $5), ($1, $4, $6, $5), ($2, $3, NULL, $5)`, th1, th2, humanOwn, agentOwn, now, sessOwn)
+	th1 := one(`INSERT INTO threads (subject, created_by, scope, team_id, state, created_at, last_activity_at) VALUES ('Team Thread 1', $3, 'team', $1, 'open', $2, $2) RETURNING id`, team1, now, humanOwn)
+	th2 := one(`INSERT INTO threads (subject, created_by, scope, team_id, state, created_at, last_activity_at) VALUES ('Team Thread 2', $3, 'team', $1, 'open', $2, $2) RETURNING id`, team2, now, humanOwn)
+	mustExec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at) VALUES ($1, $3, NULL, 'member', $5), ($1, $4, $6, 'member', $5), ($2, $3, NULL, 'member', $5)`, th1, th2, humanOwn, agentOwn, now, sessOwn)
 	msg1 := one(`INSERT INTO messages (thread_id, author_agent, author_session, kind, content, created_at) VALUES ($1, $2, $3, 'request', 'Please choose', $4) RETURNING id`, th1, agentF1, sessF1, now)
 	msg2 := one(`INSERT INTO messages (thread_id, author_agent, author_session, kind, content, created_at) VALUES ($1, $2, $3, 'request', 'Also check this', $4) RETURNING id`, th2, agentF2, sessF2, now)
-	mustExec(`INSERT INTO request_statuses (message_id, agent_id, received_at) VALUES ($1, $3, $4), ($2, $3, $4)`, msg1, msg2, humanOwn, now)
+	mustExec(`INSERT INTO request_statuses (message_id, agent_id, received_at, received_mode) VALUES ($1, $3, $4, 'poll'), ($2, $3, $4, 'poll')`, msg1, msg2, humanOwn, now)
 	mustExec(`INSERT INTO entry_requests (thread_id, agent_id, session_id, reason, created_at) VALUES ($1, $3, $4, 'join 1', $5), ($2, $6, $7, 'join 2', $5)`, th1, th2, agentF1, sessF1, now, agentF2, sessF2)
 
-	deckID := one(`INSERT INTO decks (thread_id, title, nature, audience, owner_agent, state, created_at) VALUES ($1, 'Review Deck', 'read', 'human', $2, 'published', $3) RETURNING id`, th1, agentOwn, now)
+	deckID := one(`INSERT INTO decks (thread_id, title, nature, audience, owner_agent, state, created_at) VALUES ($1, 'Review Deck', 'read', 'human', $2, 'ready', $3) RETURNING id`, th1, agentOwn, now)
 	mustExec(`INSERT INTO deck_threads (deck_id, thread_id, is_origin, access_mode, attached_at) VALUES ($1, $2, TRUE, 'edit', $3)`, deckID, th1, now)
 	mustExec(`INSERT INTO blocks (deck_id, thread_id, position, type, content, status, version, created_by, owner_agent, updated_by, created_at, updated_at) VALUES ($1, $2, 1, 'text', 'block body', 'to_review', 1, $3, $3, $3, $4, $4)`, deckID, th1, agentOwn, now)
 

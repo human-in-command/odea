@@ -192,9 +192,9 @@ func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 	}
 
 	// 3. Consolidated LoadDeckNewsBulk (1 query instead of 3).
-	thOwn := one(`INSERT INTO threads (subject, scope, owner_user_id, state, created_at, last_activity_at) VALUES ('Own Thread', 'personal', $1, 'open', $2, $2) RETURNING id`, owner, now)
-	thOther := one(`INSERT INTO threads (subject, scope, owner_user_id, state, created_at, last_activity_at) VALUES ('Other Thread', 'personal', $1, 'open', $2, $2) RETURNING id`, other, now)
-	deckID := one(`INSERT INTO decks (thread_id, title, nature, audience, owner_agent, state, created_at) VALUES ($1, 'Deck 1', 'read', 'human', $2, 'published', $3) RETURNING id`, thOwn, ownerAgent, now)
+	thOwn := one(`INSERT INTO threads (subject, created_by, scope, owner_user_id, state, created_at, last_activity_at) VALUES ('Own Thread', $3, 'personal', $1, 'open', $2, $2) RETURNING id`, owner, now, ownerAgent)
+	thOther := one(`INSERT INTO threads (subject, created_by, scope, owner_user_id, state, created_at, last_activity_at) VALUES ('Other Thread', $3, 'personal', $1, 'open', $2, $2) RETURNING id`, other, now, foreign1)
+	deckID := one(`INSERT INTO decks (thread_id, title, nature, audience, owner_agent, state, created_at) VALUES ($1, 'Deck 1', 'read', 'human', $2, 'ready', $3) RETURNING id`, thOwn, ownerAgent, now)
 	blk1 := one(`INSERT INTO blocks (deck_id, thread_id, position, type, content, status, version, created_by, owner_agent, updated_by, created_at, updated_at) VALUES ($1, $2, 1, 'text', 'hi', 'to_review', 1, $3, $3, $3, $4, $4) RETURNING id`, deckID, thOwn, ownerAgent, now)
 	blkSelf := one(`INSERT INTO blocks (deck_id, thread_id, position, type, content, status, version, created_by, owner_agent, updated_by, created_at, updated_at) VALUES ($1, $2, 2, 'text', 'mine', 'to_review', 1, $3, $3, $3, $4, $4) RETURNING id`, deckID, thOwn, humanOwner, now)
 	_ = blkSelf

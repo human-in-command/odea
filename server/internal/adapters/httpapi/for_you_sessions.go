@@ -156,20 +156,6 @@ func compactionNotes(paramsRaw []byte) (why, humanLine *string) {
 	return why, humanLine
 }
 
-func machineIDsOf[T any](rows []T, id func(T) int64) []int64 {
-	seen := make(map[int64]struct{}, len(rows))
-	out := make([]int64, 0, len(rows))
-	for _, r := range rows {
-		if mid := id(r); mid != 0 {
-			if _, dup := seen[mid]; !dup {
-				seen[mid] = struct{}{}
-				out = append(out, mid)
-			}
-		}
-	}
-	return out
-}
-
 func (rt *Router) declaredModelsOf(ctx context.Context, machineIDs []int64) map[machineToolKey][]DeclaredModelWindow {
 	return rt.loadInstallationDeclaredModels(ctx, machineIDs)
 }
