@@ -167,7 +167,7 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 			}
 		}
 		for i, want := range map[int]string{n: "foreign_machine", n + 1: "session_ended", n + 2: "unknown"} {
-			if acks[i].Taken || acks[i].Code != want {
+			if acks[i].Taken || string(acks[i].Code) != want {
 				t.Fatalf("round %d: ack %d = %+v, want refusal %q", round, i, acks[i], want)
 			}
 		}

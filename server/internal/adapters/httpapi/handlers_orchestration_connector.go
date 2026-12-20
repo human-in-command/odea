@@ -217,7 +217,7 @@ func sessionMetricAckEntries(acks []app.ConnectorSessionAck) []sessionMetricAckE
 			Taken:     a.Taken,
 		}
 		if !a.Taken {
-			code := domain.ConnectorAckCode(a.Code)
+			code := a.Code
 			entry.Code = &code
 			reason := a.Reason
 			entry.Reason = &reason
@@ -372,7 +372,7 @@ func activityAckEntries(acks []app.ConnectorSessionAck) []activityAckEntryJSON {
 			Taken:     a.Taken,
 		}
 		if !a.Taken {
-			code := domain.ConnectorAckCode(a.Code)
+			code := a.Code
 			entry.Code = &code
 			reason := a.Reason
 			entry.Reason = &reason

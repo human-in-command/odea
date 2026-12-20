@@ -11,7 +11,6 @@ import (
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // receive follows `_recevoir`: (signal valid and coming from the session,
@@ -195,7 +194,7 @@ func (a *Welcome) Deliver(sig contract.Signal, sid int64, name, repo string, wak
 		return no(CutDeliveryReason)
 	}
 	if wake != nil && !pyjson.Equal(wake, "push") {
-		return no("Odea set wake mode \"" + pyjson.Str(words.Wire(words.WakeMode, wake)) + "\"")
+		return no("Odea set wake mode \"" + pyjson.Str(wake) + "\"")
 	}
 	if sig.Socket == "" {
 		return no("no messaging socket in the session environment " +

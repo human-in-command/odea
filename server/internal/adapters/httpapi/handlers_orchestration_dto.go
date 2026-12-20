@@ -48,9 +48,11 @@ type launchResultJSON struct {
 	Provider       *string                     `json:"provider,omitempty"`
 	AccountLabel   *string                     `json:"account_label,omitempty"`
 	TaskContract   *domain.TaskContract        `json:"task_contract,omitempty"`
-	Warning        *string                     `json:"warning,omitempty"`
+	// What the data marks say of the thread the session joins.
+	Warning *string `json:"warning,omitempty"`
 }
 
+// Present when the requested level could not be served.
 type levelFallbackJSON struct {
 	Requested string `json:"requested"`
 	Obtained  string `json:"obtained"`

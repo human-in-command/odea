@@ -135,7 +135,7 @@ func settled(msgs []sessionMessage) bool {
 		answered[m.ID] = true
 	}
 	for _, m := range msgs {
-		if m.Role != "user" || len(turnspine.MarkersIn(m.Text)) == 0 {
+		if m.Role != "user" || !ownHand(m) {
 			continue
 		}
 		if first == "" {
@@ -153,12 +153,23 @@ func settled(msgs []sessionMessage) bool {
 	return true
 }
 
+// ownHand (pure): the message is one the connector handed over: its text opens with a hand
+// marker AND its id is the one the connector computed for that hand (messageIDFor). A line
+// in anyone's text can carry a marker, never the id the connector chose for a hand.
+func ownHand(m sessionMessage) bool {
+	if m.Role != "user" || !strings.HasPrefix(m.Text, "[odea-hand:") {
+		return false
+	}
+	ms := turnspine.MarkersIn(m.Text)
+	return len(ms) > 0 && m.ID == messageIDFor(ms[0].Hand)
+}
+
 // enteredLines (pure): the `odea_entered` lines written for the answered user messages
 // that carry a hand marker.
 func enteredLines(sid string, msgs []sessionMessage) []string {
 	var lines []string
 	for _, m := range answeredUsers(msgs) {
-		if len(turnspine.MarkersIn(m.Text)) == 0 {
+		if !ownHand(m) {
 			continue
 		}
 		b, _ := json.Marshal(map[string]any{"type": "odea_entered", "sessionID": sid, "part": map[string]string{"text": m.Text}})
@@ -173,7 +184,7 @@ func enteredLines(sid string, msgs []sessionMessage) []string {
 func lastAssistantText(msgs []sessionMessage) string {
 	lastUser := -1
 	for i, m := range msgs {
-		if m.Role == "user" && len(turnspine.MarkersIn(m.Text)) == 0 {
+		if m.Role == "user" && !ownHand(m) {
 			lastUser = i
 		}
 	}

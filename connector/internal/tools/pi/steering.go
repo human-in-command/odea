@@ -133,10 +133,7 @@ func (a *Agent) SpineWatch(c *conversation, ev *turnspine.Persisted) {
 	}
 	socket, out, errs, key := ev.Socket, ev.Output, ev.Errors, c.SpineKey()
 	a.Mu.Lock()
-	hands := make(map[string][]string, len(ev.Steered))
-	for h, ids := range ev.Steered {
-		hands[h] = append([]string(nil), ids...)
-	}
+	hands := turnspine.HandsOf(ev)
 	a.Mu.Unlock()
 	a.SpineInBackground(func() {
 		if _, err := os.Stat(socket); err != nil && a.dial == nil {
