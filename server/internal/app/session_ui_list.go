@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"odea/server/internal/domain"
@@ -30,6 +31,7 @@ type UISessionsSnapshot struct {
 	Sessions              []ports.UISessionListRow
 	SessionIDs            []int64
 	MachineIDs            []int64
+	Installations         []ports.UIInstallationRow
 	PartsByAgent          map[int64][]ports.AgentThreadParticipationRow
 	LastMsgBySession      map[int64]time.Time
 	CompactionBySess      map[int64]UISessionsActionRef
@@ -37,10 +39,12 @@ type UISessionsSnapshot struct {
 	RequestedEffortBySess map[int64]UISessionsActionRef
 	TakeoverOfBySess      map[int64]UISessionsTakeoverRef
 	SpawnedByAgora        map[int64]bool
+	RequestedLevels       map[int64]string
 }
 
 // GetUISessionsSnapshot loads visible sessions for ownerUserID and batch-loads
-// thread participations, last messages, open actions, and takeover/spawn lineage.
+// thread participations, last messages, open actions, installations, and
+// takeover/spawn lineage.
 func (s *SessionService) GetUISessionsSnapshot(ctx context.Context, ownerUserID int64) (UISessionsSnapshot, error) {
 	rows, err := s.sessions.ListUISessions(ctx, ownerUserID)
 	if err != nil {
@@ -55,14 +59,16 @@ func (s *SessionService) GetUISessionsSnapshot(ctx context.Context, ownerUserID 
 		RequestedEffortBySess: make(map[int64]UISessionsActionRef),
 		TakeoverOfBySess:      make(map[int64]UISessionsTakeoverRef),
 		SpawnedByAgora:        make(map[int64]bool),
+		RequestedLevels:       make(map[int64]string),
 	}
 	if len(rows) == 0 {
 		return snap, nil
 	}
 
-	sessionIDs, machineIDs, agentIDs := collectUISessionsIDs(rows)
+	sessionIDs, machineIDs, agentIDs, legacySpawnIDs := collectUISessionsIDs(rows)
 	snap.SessionIDs = sessionIDs
 	snap.MachineIDs = machineIDs
+	applyUISessionGoldenSpawns(&snap)
 
 	if len(agentIDs) > 0 {
 		if parts, err := s.sessions.ListAgentThreadParticipations(ctx, agentIDs); err == nil {
@@ -74,30 +80,51 @@ func (s *SessionService) GetUISessionsSnapshot(ctx context.Context, ownerUserID 
 	if lastMsgs, err := s.sessions.ListUISessionLastMessages(ctx, sessionIDs); err == nil && lastMsgs != nil {
 		snap.LastMsgBySession = lastMsgs
 	}
-	if actions, err := s.sessions.ListOpenSessionActions(ctx, sessionIDs); err == nil {
-		applyOpenSessionActions(&snap, actions)
+	if actions, err := s.sessions.ListUISessionActions(ctx, sessionIDs, legacySpawnIDs); err == nil {
+		applyUISessionActions(&snap, actions, legacySpawnIDs)
 	}
 	if takeovers, err := s.sessions.ListSessionTakeoverSources(ctx, sessionIDs); err == nil {
 		applySessionTakeovers(&snap, takeovers)
 	}
-	if spawned, err := s.sessions.ListSpawnedSessionIDs(ctx, sessionIDs); err == nil {
-		for sid, ok := range spawned {
-			if ok {
-				snap.SpawnedByAgora[sid] = true
-			}
-		}
+	if installs, err := s.sessions.ListUIInstallations(ctx, machineIDs); err == nil {
+		applyUIInstallations(&snap, installs)
 	}
 	return snap, nil
 }
 
-func collectUISessionsIDs(rows []ports.UISessionListRow) ([]int64, []int64, []int64) {
+func isUISpawnActionType(actionType string) bool {
+	switch actionType {
+	case "odea/host.session.spawn", "launch", "spawn":
+		return true
+	default:
+		return false
+	}
+}
+
+func applyUISessionGoldenSpawns(snap *UISessionsSnapshot) {
+	for _, sr := range snap.Sessions {
+		if sr.SpawnActionID == nil || !isUISpawnActionType(sr.SpawnActionType) {
+			continue
+		}
+		snap.SpawnedByAgora[sr.ID] = true
+		if lvl := domain.ParseActionLaunchLevel(sr.SpawnParameters); lvl != "" {
+			snap.RequestedLevels[sr.ID] = lvl
+		}
+	}
+}
+
+func collectUISessionsIDs(rows []ports.UISessionListRow) ([]int64, []int64, []int64, []int64) {
 	sessionIDs := make([]int64, 0, len(rows))
 	machineIDs := make([]int64, 0, len(rows))
 	agentIDs := make([]int64, 0, len(rows))
+	var legacySpawnIDs []int64
 	seenMachines := make(map[int64]struct{}, len(rows))
 	seenAgents := make(map[int64]struct{}, len(rows))
 	for _, sr := range rows {
 		sessionIDs = append(sessionIDs, sr.ID)
+		if sr.SpawnActionID == nil {
+			legacySpawnIDs = append(legacySpawnIDs, sr.ID)
+		}
 		if _, ok := seenMachines[sr.MachineID]; !ok {
 			seenMachines[sr.MachineID] = struct{}{}
 			machineIDs = append(machineIDs, sr.MachineID)
@@ -107,30 +134,84 @@ func collectUISessionsIDs(rows []ports.UISessionListRow) ([]int64, []int64, []in
 			agentIDs = append(agentIDs, sr.AgentID)
 		}
 	}
-	return sessionIDs, machineIDs, agentIDs
+	return sessionIDs, machineIDs, agentIDs, legacySpawnIDs
 }
 
-func applyOpenSessionActions(snap *UISessionsSnapshot, actions []ports.SessionOpenActionRow) {
+func applyUISessionActions(snap *UISessionsSnapshot, actions []ports.SessionOpenActionRow, legacySpawnIDs []int64) {
+	legacySet := make(map[int64]struct{}, len(legacySpawnIDs))
+	for _, id := range legacySpawnIDs {
+		legacySet[id] = struct{}{}
+	}
 	for _, a := range actions {
-		ref := UISessionsActionRef{
-			ID:          a.ID,
-			State:       a.State,
-			RequestedAt: a.RequestedAt,
+		applyLegacySpawnAction(snap, a, legacySet)
+		if !a.IsFinished {
+			applyOpenSessionAction(snap, a)
 		}
-		switch a.Type {
-		case "compact", "compacter":
-			if _, exists := snap.CompactionBySess[a.TargetSessionID]; !exists {
-				snap.CompactionBySess[a.TargetSessionID] = ref
-			}
-		case "end", "terminer":
-			if _, exists := snap.RequestedEndBySess[a.TargetSessionID]; !exists {
-				snap.RequestedEndBySess[a.TargetSessionID] = ref
-			}
-		case domain.ActionTypeSessionEffortSet, "effort":
-			if _, exists := snap.RequestedEffortBySess[a.TargetSessionID]; !exists {
-				ref.Level = extractActionEffortLevel(a.Parameters)
-				snap.RequestedEffortBySess[a.TargetSessionID] = ref
-			}
+	}
+}
+
+func applyLegacySpawnAction(snap *UISessionsSnapshot, a ports.SessionOpenActionRow, legacySet map[int64]struct{}) {
+	if _, ok := legacySet[a.TargetSessionID]; !ok || !isUISpawnActionType(a.Type) {
+		return
+	}
+	snap.SpawnedByAgora[a.TargetSessionID] = true
+	if _, exists := snap.RequestedLevels[a.TargetSessionID]; exists {
+		return
+	}
+	if lvl := domain.ParseActionLaunchLevel(a.Parameters); lvl != "" {
+		snap.RequestedLevels[a.TargetSessionID] = lvl
+	}
+}
+
+func applyOpenSessionAction(snap *UISessionsSnapshot, a ports.SessionOpenActionRow) {
+	ref := UISessionsActionRef{
+		ID:          a.ID,
+		State:       a.State,
+		RequestedAt: a.RequestedAt,
+	}
+	switch a.Type {
+	case "compact", "compacter":
+		if _, exists := snap.CompactionBySess[a.TargetSessionID]; !exists {
+			snap.CompactionBySess[a.TargetSessionID] = ref
+		}
+	case "end", "terminer":
+		if _, exists := snap.RequestedEndBySess[a.TargetSessionID]; !exists {
+			snap.RequestedEndBySess[a.TargetSessionID] = ref
+		}
+	case domain.ActionTypeSessionEffortSet, "effort":
+		if _, exists := snap.RequestedEffortBySess[a.TargetSessionID]; !exists {
+			ref.Level = extractActionEffortLevel(a.Parameters)
+			snap.RequestedEffortBySess[a.TargetSessionID] = ref
+		}
+	}
+}
+
+func applyUIInstallations(snap *UISessionsSnapshot, installs []ports.UIInstallationRow) {
+	snap.Installations = installs
+	if len(installs) == 0 {
+		return
+	}
+	type instKey struct {
+		machineID int64
+		tool      string
+	}
+	capsByKey := make(map[instKey][]byte, len(installs))
+	for _, inst := range installs {
+		k := instKey{machineID: inst.MachineID, tool: inst.Tool}
+		if _, exists := capsByKey[k]; !exists {
+			capsByKey[k] = inst.Capabilities
+		}
+	}
+	for i := range snap.Sessions {
+		if len(snap.Sessions[i].InstCaps) > 0 {
+			continue
+		}
+		k := instKey{
+			machineID: snap.Sessions[i].MachineID,
+			tool:      strings.ToLower(snap.Sessions[i].AgentType),
+		}
+		if caps, ok := capsByKey[k]; ok {
+			snap.Sessions[i].InstCaps = caps
 		}
 	}
 }

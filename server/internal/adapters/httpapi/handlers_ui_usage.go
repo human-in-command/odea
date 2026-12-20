@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/reqcache"
 	"odea/shared/apiv3"
 )
 
@@ -41,6 +42,10 @@ type usageAccumulation struct {
 }
 
 func (rt *Router) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
+	ctx, timer := newStageTimer(reqcache.WithProjectIndexes(withPublicNameCache(r.Context())))
+	r = r.WithContext(ctx)
+	defer func() { timer.logRouteIfSlow(rt.deps.Logger, "GET /api/v3/ui/usage", uiUsageSlowThreshold) }()
+
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
@@ -58,7 +63,7 @@ func (rt *Router) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	view := rt.computeUsageView(r.Context(), actor, contextMode, win, filters)
+	view := rt.computeUsageView(r.Context(), actor, contextMode, win, filters, now, timer)
 
 	acc := usageAccumulation{
 		sessionsOut: make([]uiUsageSessionItem, 0, len(view.screen.Sessions)),
@@ -130,6 +135,7 @@ func (rt *Router) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		Rhythm:          &rhythmOut,
 		Compare:         &compareOut,
 	})
+	timer.mark("write_json")
 }
 
 func (rt *Router) resolveUsageRange(r *http.Request, now time.Time) (since, until time.Time, win domain.UsageWindow, custom bool, err error) {

@@ -94,6 +94,7 @@ type SessionRepository interface {
 	SessionCapabilitiesRepository
 	SessionActivityRepository
 	SessionUsageRepository
+	SessionUsageBatchRepository
 	SessionPulseRepository
 	SessionUIListRepository
 	ConnectorSessionMetaRepository

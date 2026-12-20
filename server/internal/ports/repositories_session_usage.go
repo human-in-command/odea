@@ -37,11 +37,26 @@ type UsageSessionRow struct {
 	Requests           int64
 	// RequestsReported: the session's tool sent a request counter (or non-null minutes).
 	RequestsReported bool
+
+	// Consolidated fields populated by LoadUsageWindowBundle to avoid extra
+	// spawn-action and session-project round-trips.
+	SpawnActionID        *int64
+	SpawnActionType      string
+	SpawnRequesterHandle string
+	SpawnOriginThreadID  *int64
+	SpawnParameters      []byte
+	RepositoryID         *int64
+	RepoRemote           string
+	RepoRoot             string
+	CWD                  string
+	MachineID            int64
+	AgentRepo            string
 }
 
 // SessionSpawnActionRow holds raw spawn action metadata used to attribute
 // launcher, origin thread, and requested reasoning level to a session.
 type SessionSpawnActionRow struct {
+	SessionID       int64
 	ResultRaw       []byte
 	RequesterHandle string
 	OriginThreadID  *int64
@@ -191,4 +206,28 @@ type SessionUsageRepository interface {
 	ListSessionLineage(ctx context.Context, ownerUserID int64, sessionIDs []int64) (SessionLineageData, error)
 	GetSessionMinuteDetail(ctx context.Context, ownerUserID, sessionID int64, from, to time.Time) (SessionMinuteDetail, error)
 	ListOwnerHandoffUsage(ctx context.Context, ownerUserID int64, since, until time.Time) ([]HandoffUsageRow, error)
+}
+
+// UsageWindowBundle holds the sessions, minute-bucketed samples, and
+// cache-efficiency minutes loaded in one consolidated activity_minutes scan.
+type UsageWindowBundle struct {
+	Sessions     []UsageSessionRow
+	Samples      map[int64][]domain.UsageMinuteSample
+	CacheMinutes map[int64][]domain.UsageCacheMinute
+}
+
+// OwnerUsageAccountsAndSummary holds an owner's tool accounts (with last
+// activity timestamp and 7d working seconds) and 24h/7d usage summary
+// loaded in one consolidated query.
+type OwnerUsageAccountsAndSummary struct {
+	Accounts []UsageAccountRow
+	Summary  OwnerAccountUsageSummary
+}
+
+// SessionUsageBatchRepository provides single-scan consolidated reads for
+// the UI usage screen while preserving individual methods on
+// SessionUsageRepository.
+type SessionUsageBatchRepository interface {
+	LoadUsageWindowBundle(ctx context.Context, ownerUserID int64, since, until time.Time, stepSeconds float64, maxBar int64) (UsageWindowBundle, error)
+	LoadOwnerUsageAccountsAndSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerUsageAccountsAndSummary, error)
 }

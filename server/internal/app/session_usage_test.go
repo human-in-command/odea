@@ -28,10 +28,13 @@ type sessionUsageStubRepo struct {
 	msgCountsErr    error
 	quotaHistory    []domain.QuotaHistorySample
 	quotaHistoryErr error
+	quotaCalls      [][2]time.Time
 	accountSummary  ports.OwnerAccountUsageSummary
 	summaryErr      error
+	accounts        []ports.UsageAccountRow
 
 	spawnCalled     bool
+	spawnQueryIDs   []int64
 	threadsCalled   bool
 	samplesCalled   bool
 	msgCountsCalled bool
@@ -51,8 +54,9 @@ func (r *sessionUsageStubRepo) ListUsageSessions(context.Context, int64, time.Ti
 	return r.sessions, nil
 }
 
-func (r *sessionUsageStubRepo) ListSessionSpawnActions(context.Context, []int64) ([]ports.SessionSpawnActionRow, error) {
+func (r *sessionUsageStubRepo) ListSessionSpawnActions(_ context.Context, ids []int64) ([]ports.SessionSpawnActionRow, error) {
 	r.spawnCalled = true
+	r.spawnQueryIDs = append([]int64(nil), ids...)
 	if r.spawnActionsErr != nil {
 		return nil, r.spawnActionsErr
 	}
@@ -94,11 +98,12 @@ func (r *sessionUsageStubRepo) ListOwnerAccountCycleVolumes(context.Context, int
 	return nil, nil
 }
 
-func (r *sessionUsageStubRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
+func (r *sessionUsageStubRepo) ListOwnerQuotaHistoryInRange(_ context.Context, _ int64, since, until time.Time) ([]domain.QuotaHistorySample, error) {
+	r.quotaCalls = append(r.quotaCalls, [2]time.Time{since, until})
 	if r.quotaHistoryErr != nil {
 		return nil, r.quotaHistoryErr
 	}
-	return r.quotaHistory, nil
+	return FilterQuotaHistoryRange(r.quotaHistory, since, until), nil
 }
 
 func (r *sessionUsageStubRepo) ListOwnerAccountUsageSummary(context.Context, int64, time.Time) (ports.OwnerAccountUsageSummary, error) {
@@ -244,4 +249,124 @@ func TestGetUIUsageSnapshotBestEffortSecondaryErrors(t *testing.T) {
 }
 func (r *sessionUsageStubRepo) ListUsageCacheMinutes(context.Context, []int64, time.Time, time.Time) (map[int64][]domain.UsageCacheMinute, error) {
 	return nil, nil
+}
+
+func (r *sessionUsageStubRepo) LoadUsageWindowBundle(context.Context, int64, time.Time, time.Time, float64, int64) (ports.UsageWindowBundle, error) {
+	if r.sessionsErr != nil {
+		return ports.UsageWindowBundle{}, r.sessionsErr
+	}
+	return ports.UsageWindowBundle{
+		Sessions: r.sessions,
+		Samples:  r.samples,
+	}, nil
+}
+
+func (r *sessionUsageStubRepo) LoadOwnerUsageAccountsAndSummary(context.Context, int64, time.Time) (ports.OwnerUsageAccountsAndSummary, error) {
+	if r.summaryErr != nil {
+		return ports.OwnerUsageAccountsAndSummary{}, r.summaryErr
+	}
+	return ports.OwnerUsageAccountsAndSummary{
+		Accounts: r.accounts,
+		Summary:  r.accountSummary,
+	}, nil
+}
+
+func TestFilterQuotaHistoryRangeExactBoundariesAndUnion(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 20, 12, 0, 30, 0, time.UTC)
+	// Window [since, until] starts BEFORE now-35d and ends AFTER now (like truncated+1m).
+	since := now.Add(-40 * 24 * time.Hour)
+	until := now.Truncate(time.Minute).Add(time.Minute)
+	subSince := now.Add(-usageQuotaHistorySpan)
+	subUntil := now
+
+	samples := []domain.QuotaHistorySample{
+		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "5h", Utilization: 1, MeasuredAt: since.Add(-time.Nanosecond)},
+		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "5h", Utilization: 10, MeasuredAt: since},
+		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "5h", Utilization: 20, MeasuredAt: subSince.Add(-time.Nanosecond)},
+		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "5h", Utilization: 30, MeasuredAt: subSince},
+		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "5h", Utilization: 40, MeasuredAt: subUntil},
+		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "5h", Utilization: 50, MeasuredAt: subUntil.Add(time.Nanosecond)},
+		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "5h", Utilization: 60, MeasuredAt: until},
+		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "5h", Utilization: 70, MeasuredAt: until.Add(time.Nanosecond)},
+	}
+
+	repo := &sessionUsageStubRepo{quotaHistory: samples}
+	svc := NewSessionService(nil, repo, nil, nil, "test")
+
+	snap, sub, err := svc.GetUIUsageViewData(context.Background(), 7, since, until, domain.ParseUsageWindow("30d"), now, true)
+	if err != nil {
+		t.Fatalf("GetUIUsageViewData: %v", err)
+	}
+	if len(repo.quotaCalls) != 1 {
+		t.Fatalf("expected 1 unified quota_history query, got %d (%v)", len(repo.quotaCalls), repo.quotaCalls)
+	}
+	if !repo.quotaCalls[0][0].Equal(since) || !repo.quotaCalls[0][1].Equal(until) {
+		t.Fatalf("union range = [%v, %v], want [%v, %v]", repo.quotaCalls[0][0], repo.quotaCalls[0][1], since, until)
+	}
+	// Window [since, until] must include 10..60 (6 samples), excluding since-1ns and until+1ns.
+	if len(snap.QuotaHistory) != 6 || snap.QuotaHistory[0].Utilization != 10 || snap.QuotaHistory[5].Utilization != 60 {
+		t.Fatalf("window QuotaHistory = %+v, want utilizations 10..60", snap.QuotaHistory)
+	}
+	// Subscriptions [now-35d, now] must include 30 and 40 only (exact boundaries), excluding subSince-1ns and subUntil+1ns.
+	if sub == nil || len(sub.History) != 2 || sub.History[0].Utilization != 30 || sub.History[1].Utilization != 40 {
+		t.Fatalf("subscriptions History = %+v, want utilizations 30 and 40", sub)
+	}
+}
+
+func TestGetUIUsageSnapshotSpawnActionIDAndNullFallback(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	since := now.Add(-24 * time.Hour)
+	actID := int64(900)
+	tid1 := int64(51)
+	tid2 := int64(52)
+
+	// 1. When every session has spawn_action_id populated, ListSessionSpawnActions is skipped.
+	repoDirect := &sessionUsageStubRepo{
+		sessions: []ports.UsageSessionRow{
+			{
+				ID: 101, Agent: "a1", SpawnActionID: &actID, SpawnActionType: "odea/host.session.spawn",
+				SpawnRequesterHandle: "coord@box", SpawnOriginThreadID: &tid1, SpawnParameters: []byte(`{"level":"expert"}`),
+			},
+		},
+		threadSubjects: map[int64]string{51: "Golden thread"},
+	}
+	svcDirect := NewSessionService(nil, repoDirect, nil, nil, "test")
+	snapDirect, err := svcDirect.GetUIUsageSnapshot(context.Background(), 7, since, now, domain.ParseUsageWindow("24h"))
+	if err != nil {
+		t.Fatalf("GetUIUsageSnapshot direct: %v", err)
+	}
+	if repoDirect.spawnCalled {
+		t.Fatal("expected ListSessionSpawnActions skipped when all sessions carry spawn_action_id")
+	}
+	if snapDirect.Launches[101].Launcher != "coord" || snapDirect.ThreadSubjects[51] != "Golden thread" {
+		t.Fatalf("unexpected direct launch metadata: %+v %+v", snapDirect.Launches, snapDirect.ThreadSubjects)
+	}
+
+	// 2. A session with spawn_action_id == nil stays in Sessions and uses the fallback only for itself.
+	repoMixed := &sessionUsageStubRepo{
+		sessions: []ports.UsageSessionRow{
+			{ID: 101, Agent: "a1", SpawnActionID: &actID, SpawnActionType: "odea/host.session.spawn", SpawnRequesterHandle: "coord@box"},
+			{ID: 102, Agent: "a2", SpawnActionID: nil}, // legacy or external NULL row
+		},
+		spawnActions: []ports.SessionSpawnActionRow{
+			{SessionID: 102, RequesterHandle: "legacy@box", OriginThreadID: &tid2},
+		},
+		threadSubjects: map[int64]string{52: "Legacy thread"},
+	}
+	svcMixed := NewSessionService(nil, repoMixed, nil, nil, "test")
+	snapMixed, err := svcMixed.GetUIUsageSnapshot(context.Background(), 7, since, now, domain.ParseUsageWindow("24h"))
+	if err != nil {
+		t.Fatalf("GetUIUsageSnapshot mixed: %v", err)
+	}
+	if len(snapMixed.Sessions) != 2 {
+		t.Fatalf("expected NULL spawn_action_id session preserved, got %d sessions", len(snapMixed.Sessions))
+	}
+	if !repoMixed.spawnCalled || len(repoMixed.spawnQueryIDs) != 1 || repoMixed.spawnQueryIDs[0] != 102 {
+		t.Fatalf("expected fallback queried only for NULL session 102, got called=%v ids=%v", repoMixed.spawnCalled, repoMixed.spawnQueryIDs)
+	}
+	if snapMixed.Launches[102].Launcher != "legacy" || snapMixed.ThreadSubjects[52] != "Legacy thread" {
+		t.Fatalf("unexpected fallback launch metadata: %+v %+v", snapMixed.Launches, snapMixed.ThreadSubjects)
+	}
 }

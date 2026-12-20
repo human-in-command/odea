@@ -22,8 +22,9 @@ type sessionUIListStubRepo struct {
 	openActionsErr  error
 	takeovers       []ports.SessionTakeoverRow
 	takeoversErr    error
-	spawnedIDs      map[int64]bool
-	spawnedIDsErr   error
+	installations   []ports.UIInstallationRow
+	installationsEr error
+	lastLegacyArg   []int64
 	secondaryCalled bool
 }
 
@@ -52,8 +53,9 @@ func (r *sessionUIListStubRepo) ListUISessionLastMessages(context.Context, []int
 	return r.lastMsgs, nil
 }
 
-func (r *sessionUIListStubRepo) ListOpenSessionActions(context.Context, []int64) ([]ports.SessionOpenActionRow, error) {
+func (r *sessionUIListStubRepo) ListUISessionActions(_ context.Context, _ []int64, legacySpawnIDs []int64) ([]ports.SessionOpenActionRow, error) {
 	r.secondaryCalled = true
+	r.lastLegacyArg = legacySpawnIDs
 	if r.openActionsErr != nil {
 		return nil, r.openActionsErr
 	}
@@ -68,12 +70,12 @@ func (r *sessionUIListStubRepo) ListSessionTakeoverSources(context.Context, []in
 	return r.takeovers, nil
 }
 
-func (r *sessionUIListStubRepo) ListSpawnedSessionIDs(context.Context, []int64) (map[int64]bool, error) {
+func (r *sessionUIListStubRepo) ListUIInstallations(context.Context, []int64) ([]ports.UIInstallationRow, error) {
 	r.secondaryCalled = true
-	if r.spawnedIDsErr != nil {
-		return nil, r.spawnedIDsErr
+	if r.installationsEr != nil {
+		return nil, r.installationsEr
 	}
-	return r.spawnedIDs, nil
+	return r.installations, nil
 }
 
 func TestGetUISessionsSnapshotEmptySkipsSecondaryReads(t *testing.T) {
@@ -106,11 +108,12 @@ func TestGetUISessionsSnapshotErrorPropagates(t *testing.T) {
 func TestGetUISessionsSnapshotFullAggregation(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	act13 := int64(500)
 	repo := &sessionUIListStubRepo{
 		sessions: []ports.UISessionListRow{
-			{ID: 11, AgentID: 1, MachineID: 10, Code: "s11", Agent: "alice", StartedAt: now, LastSeenAt: now},
-			{ID: 12, AgentID: 1, MachineID: 10, Code: "s12", Agent: "alice", StartedAt: now, LastSeenAt: now},
-			{ID: 13, AgentID: 2, MachineID: 20, Code: "s13", Agent: "bob", StartedAt: now, LastSeenAt: now},
+			{ID: 11, AgentID: 1, MachineID: 10, Code: "s11", Agent: "alice", AgentType: "claude-code", StartedAt: now, LastSeenAt: now},
+			{ID: 12, AgentID: 1, MachineID: 10, Code: "s12", Agent: "alice", AgentType: "claude-code", StartedAt: now, LastSeenAt: now},
+			{ID: 13, AgentID: 2, MachineID: 20, Code: "s13", Agent: "bob", AgentType: "gemini", StartedAt: now, LastSeenAt: now, SpawnActionID: &act13, SpawnActionType: "odea/host.session.spawn", SpawnParameters: []byte(`{"level":"advanced"}`)},
 		},
 		parts: []ports.AgentThreadParticipationRow{
 			{AgentID: 1, ThreadID: 42, Subject: "Topic A", State: "open"},
@@ -128,7 +131,9 @@ func TestGetUISessionsSnapshotFullAggregation(t *testing.T) {
 			{SuccessorSessionID: 12, PrevID: 11, PrevCode: "s11", PrevName: "Lead"},
 			{SuccessorSessionID: 12, PrevID: 9, PrevCode: "s9", PrevName: "Older"},
 		},
-		spawnedIDs: map[int64]bool{13: true},
+		installations: []ports.UIInstallationRow{
+			{ID: 1, MachineID: 10, Tool: "claude-code", Capabilities: []byte(`{"present":{"odea/session.effort.set":{"via":"cli"}}}`)},
+		},
 	}
 	svc := NewSessionService(nil, repo, nil, nil, "test")
 
@@ -154,18 +159,58 @@ func TestGetUISessionsSnapshotFullAggregation(t *testing.T) {
 	if !snap.SpawnedByAgora[12] || !snap.SpawnedByAgora[13] || snap.SpawnedByAgora[11] {
 		t.Fatalf("unexpected SpawnedByAgora: %+v", snap.SpawnedByAgora)
 	}
+	if snap.RequestedLevels[13] != "advanced" {
+		t.Fatalf("expected requested level advanced for session 13, got %q", snap.RequestedLevels[13])
+	}
+	if string(snap.Sessions[0].InstCaps) == "" {
+		t.Fatal("expected InstCaps hydrated from ListUIInstallations")
+	}
+}
+
+func TestGetUISessionsSnapshotNullSpawnActionFallback(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	actGold := int64(700)
+	repo := &sessionUIListStubRepo{
+		sessions: []ports.UISessionListRow{
+			{ID: 1, AgentID: 1, MachineID: 10, Code: "g1", StartedAt: now, LastSeenAt: now, SpawnActionID: &actGold, SpawnActionType: "odea/host.session.spawn", SpawnParameters: []byte(`{"level":"expert"}`)},
+			{ID: 2, AgentID: 1, MachineID: 10, Code: "n1", StartedAt: now, LastSeenAt: now}, // SpawnActionID is nil (legacy row)
+			{ID: 3, AgentID: 1, MachineID: 10, Code: "e1", StartedAt: now, LastSeenAt: now}, // SpawnActionID is nil (external session)
+		},
+		openActions: []ports.SessionOpenActionRow{
+			{TargetSessionID: 2, ID: 400, Type: "odea/host.session.spawn", State: "done", Parameters: []byte(`{"level":"basic"}`), IsFinished: true, RequestedAt: now},
+		},
+	}
+	svc := NewSessionService(nil, repo, nil, nil, "test")
+
+	snap, err := svc.GetUISessionsSnapshot(context.Background(), 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(snap.Sessions) != 3 {
+		t.Fatalf("expected all 3 sessions preserved (including NULL spawn_action_id), got %d", len(snap.Sessions))
+	}
+	if len(repo.lastLegacyArg) != 2 || repo.lastLegacyArg[0] != 2 || repo.lastLegacyArg[1] != 3 {
+		t.Fatalf("expected only NULL spawn_action_id sessions passed to fallback, got %v", repo.lastLegacyArg)
+	}
+	if !snap.SpawnedByAgora[1] || !snap.SpawnedByAgora[2] || snap.SpawnedByAgora[3] {
+		t.Fatalf("unexpected SpawnedByAgora: %+v", snap.SpawnedByAgora)
+	}
+	if snap.RequestedLevels[1] != "expert" || snap.RequestedLevels[2] != "basic" || snap.RequestedLevels[3] != "" {
+		t.Fatalf("unexpected RequestedLevels: %+v", snap.RequestedLevels)
+	}
 }
 
 func TestGetUISessionsSnapshotBestEffortSecondaryErrors(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	repo := &sessionUIListStubRepo{
-		sessions:       []ports.UISessionListRow{{ID: 11, AgentID: 1, MachineID: 10, Code: "s11", StartedAt: now, LastSeenAt: now}},
-		partsErr:       errors.New("parts failed"),
-		lastMsgsErr:    errors.New("msgs failed"),
-		openActionsErr: errors.New("actions failed"),
-		takeoversErr:   errors.New("takeovers failed"),
-		spawnedIDsErr:  errors.New("spawned failed"),
+		sessions:        []ports.UISessionListRow{{ID: 11, AgentID: 1, MachineID: 10, Code: "s11", StartedAt: now, LastSeenAt: now}},
+		partsErr:        errors.New("parts failed"),
+		lastMsgsErr:     errors.New("msgs failed"),
+		openActionsErr:  errors.New("actions failed"),
+		takeoversErr:    errors.New("takeovers failed"),
+		installationsEr: errors.New("installations failed"),
 	}
 	svc := NewSessionService(nil, repo, nil, nil, "test")
 

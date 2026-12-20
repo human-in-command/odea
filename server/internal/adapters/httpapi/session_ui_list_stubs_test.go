@@ -18,12 +18,12 @@ func (r *f1StubSessionRepo) ListAgentThreadParticipations(context.Context, []int
 func (r *f1StubSessionRepo) ListUISessionLastMessages(context.Context, []int64) (map[int64]time.Time, error) {
 	return nil, nil
 }
-func (r *f1StubSessionRepo) ListOpenSessionActions(context.Context, []int64) ([]ports.SessionOpenActionRow, error) {
+func (r *f1StubSessionRepo) ListUISessionActions(context.Context, []int64, []int64) ([]ports.SessionOpenActionRow, error) {
 	return nil, nil
 }
 func (r *f1StubSessionRepo) ListSessionTakeoverSources(context.Context, []int64) ([]ports.SessionTakeoverRow, error) {
 	return nil, nil
 }
-func (r *f1StubSessionRepo) ListSpawnedSessionIDs(context.Context, []int64) (map[int64]bool, error) {
+func (r *f1StubSessionRepo) ListUIInstallations(context.Context, []int64) ([]ports.UIInstallationRow, error) {
 	return nil, nil
 }

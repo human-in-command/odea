@@ -12,6 +12,7 @@ import (
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/reqcache"
 	"odea/shared/apiv3"
 )
 
@@ -19,6 +20,7 @@ type usageComputedView struct {
 	snap           app.UIUsageSnapshot
 	rawList        []ports.UsageSessionRow
 	sessionSpaces  map[int64]domain.SpaceSet
+	checkedSpaces  map[int64]bool
 	levelChoices   []domain.LevelModelChoice
 	levelOverrides []domain.UserLevelOverride
 	screen         domain.UsageScreenResult
@@ -178,32 +180,90 @@ func (rt *Router) resolveUsageSessionSpaces(ctx context.Context, userID int64, s
 	return rt.loadSessionSpaces(ctx, userID, sessionIDs)
 }
 
+func (rt *Router) resolveInitialUsageSpaces(
+	ctx context.Context,
+	actor domain.Actor,
+	sessions []ports.UsageSessionRow,
+) (map[int64]domain.SpaceSet, map[int64]bool) {
+	checked := make(map[int64]bool, len(sessions)+1)
+	if rt.usageSpacesFn != nil {
+		ids := make([]int64, 0, len(sessions)+1)
+		for _, s := range sessions {
+			ids = append(ids, s.ID)
+			checked[s.ID] = true
+		}
+		if actor.Kind == domain.ActorSession && actor.SessionID > 0 {
+			ids = append(ids, actor.SessionID)
+			checked[actor.SessionID] = true
+		}
+		return rt.usageSpacesFn(ctx, actor.UserID, ids), checked
+	}
+	out := make(map[int64]domain.SpaceSet, len(sessions)+1)
+	if rt.deps.UI == nil || actor.UserID <= 0 {
+		return out, checked
+	}
+	var projRows []ports.SessionProjectRow
+	var missingIDs []int64
+	for _, s := range sessions {
+		checked[s.ID] = true
+		if s.MachineID > 0 {
+			projRows = append(projRows, ports.SessionProjectRow{
+				SessionID:    s.ID,
+				MachineOwner: actor.UserID,
+				Input: domain.SessionProjectInput{
+					RepositoryID: s.RepositoryID,
+					Remote:       s.RepoRemote,
+					RepoRoot:     s.RepoRoot,
+					CWD:          s.CWD,
+					AgentRepo:    s.AgentRepo,
+					MachineID:    s.MachineID,
+				},
+			})
+		} else {
+			missingIDs = append(missingIDs, s.ID)
+		}
+	}
+	if actor.Kind == domain.ActorSession && actor.SessionID > 0 && !checked[actor.SessionID] {
+		checked[actor.SessionID] = true
+		missingIDs = append(missingIDs, actor.SessionID)
+	}
+	if len(projRows) > 0 {
+		idx := rt.loadProjectIndex(ctx, actor.UserID)
+		out = resolveSessionSpacesFromRows(actor.UserID, idx, projRows)
+	}
+	if len(missingIDs) > 0 {
+		for sid, ss := range rt.loadSessionSpaces(ctx, actor.UserID, missingIDs) {
+			out[sid] = ss
+		}
+	}
+	return out, checked
+}
+
 func (rt *Router) computeUsageView(
 	ctx context.Context,
 	actor domain.Actor,
 	contextMode string,
 	win domain.UsageWindow,
 	filters domain.UsageQueryFilters,
+	now time.Time,
+	timer *stageTimer,
 ) usageComputedView {
 	view := usageComputedView{
 		sessionSpaces: make(map[int64]domain.SpaceSet),
+		checkedSpaces: make(map[int64]bool),
 	}
 	var domainInputs []domain.UsageScreenSessionInput
 
 	if rt.deps.Sessions == nil {
 		view.loadErr = errors.New("usage snapshot unavailable: sessions service not configured")
 	} else {
-		snap, err := rt.deps.Sessions.GetUIUsageSnapshot(ctx, actor.UserID, filters.Since, filters.Until, win)
+		snap, subData, err := rt.deps.Sessions.GetUIUsageViewData(ctx, actor.UserID, filters.Since, filters.Until, win, now, actor.Kind != domain.ActorSession)
+		timer.mark("snapshot")
 		if err != nil {
 			view.loadErr = fmt.Errorf("load usage snapshot: %w", err)
 		} else {
 			view.snap = snap
-			spaceQueryIDs := make([]int64, 0, len(snap.SessionIDs)+1)
-			spaceQueryIDs = append(spaceQueryIDs, snap.SessionIDs...)
-			if actor.Kind == domain.ActorSession && actor.SessionID > 0 {
-				spaceQueryIDs = append(spaceQueryIDs, actor.SessionID)
-			}
-			view.sessionSpaces = rt.resolveUsageSessionSpaces(ctx, actor.UserID, spaceQueryIDs)
+			view.sessionSpaces, view.checkedSpaces = rt.resolveInitialUsageSpaces(ctx, actor, snap.Sessions)
 			callerSpaces, callerKnown := view.sessionSpaces[actor.SessionID]
 
 			view.levelOverrides = rt.loadUserLevelOverridesByOwners(ctx, []int64{actor.UserID})[actor.UserID]
@@ -218,19 +278,15 @@ func (rt *Router) computeUsageView(
 			sortUsageSessions(visible)
 			view.rawList = visible
 			domainInputs = buildUsageScreenInputs(visible, snap, view.levelChoices, view.levelOverrides)
+			if subData != nil {
+				sub := domain.BuildUsageSubscriptions(subData.Accounts, subData.History, subData.Volumes, now.Add(-24*time.Hour), now)
+				view.subscriptions = &sub
+			}
+			timer.mark("spaces_and_subs")
 		}
 	}
 
 	view.screen = domain.BuildUsageScreen(win, filters, domainInputs, view.snap.RepoSlots)
-	// Subscriptions are owner-wide (accounts, paces) and cannot be bounded to
-	// spaces: an agent session never gets them.
-	if rt.deps.Sessions != nil && view.loadErr == nil && actor.Kind != domain.ActorSession {
-		now := rt.deps.Clock.Now().UTC()
-		if data, err := rt.deps.Sessions.GetUsageSubscriptionsData(ctx, actor.UserID, now); err == nil {
-			sub := domain.BuildUsageSubscriptions(data.Accounts, data.History, data.Volumes, now.Add(-24*time.Hour), now)
-			view.subscriptions = &sub
-		}
-	}
 	// Handoffs are counted for the whole owner and cannot be bounded to spaces:
 	// an agent session never gets them, so it cannot learn what its spaces hide.
 	if view.snap.HandoffsLoaded && actor.Kind != domain.ActorSession {
@@ -238,6 +294,7 @@ func (rt *Router) computeUsageView(
 		view.handoffs = &hs
 	}
 	rt.attachUsageLineage(ctx, actor, contextMode, &view)
+	timer.mark("lineage")
 	if view.loadErr == nil {
 		items := make([]apiv3.UsageSessionItem, 0, len(view.screen.Sessions))
 		for _, sess := range view.screen.Sessions {
@@ -346,6 +403,10 @@ func resolveUsageInputLaunchAndLevel(
 }
 
 func (rt *Router) handleUsage(w http.ResponseWriter, r *http.Request) {
+	ctx, timer := newStageTimer(reqcache.WithProjectIndexes(withPublicNameCache(r.Context())))
+	r = r.WithContext(ctx)
+	defer func() { timer.logRouteIfSlow(rt.deps.Logger, "GET /api/v3/usage", uiUsageSlowThreshold) }()
+
 	actor, err := rt.requireUsageActor(r)
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
@@ -362,7 +423,7 @@ func (rt *Router) handleUsage(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	view := rt.computeUsageView(r.Context(), actor, contextMode, win, filters)
+	view := rt.computeUsageView(r.Context(), actor, contextMode, win, filters, now, timer)
 	if view.loadErr != nil {
 		WriteError(w, r, rt.deps.Logger, view.loadErr)
 		return
@@ -381,6 +442,7 @@ func (rt *Router) handleUsage(w http.ResponseWriter, r *http.Request) {
 		Compare:       view.screen.Compare,
 		Sessions:      sessions,
 	})
+	timer.mark("write_json")
 }
 
 // attachUsageLineage fills the lineage of the sessions that took part in a
@@ -399,7 +461,7 @@ func (rt *Router) attachUsageLineage(ctx context.Context, actor domain.Actor, co
 	if err != nil {
 		return
 	}
-	visible := rt.lineageVisibility(ctx, actor.UserID, data, contextMode)
+	visible := rt.lineageVisibilityWithCache(ctx, actor.UserID, data, contextMode, view.sessionSpaces, view.checkedSpaces)
 	for i := range view.screen.Sessions {
 		item := &view.screen.Sessions[i].Item
 		if steps := domain.BuildUsageLineage(item.ID, data.Edges, data.Sessions, visible); steps != nil {
@@ -413,12 +475,32 @@ func (rt *Router) attachUsageLineage(ctx context.Context, actor domain.Actor, co
 // is visible under the requested context, with the same rule as the session
 // list: a session without resolved spaces is judged as unclassified.
 func (rt *Router) lineageVisibility(ctx context.Context, userID int64, data app.UsageLineageData, contextMode string) func(int64) bool {
-	ids := make([]int64, 0, len(data.Sessions))
+	return rt.lineageVisibilityWithCache(ctx, userID, data, contextMode, make(map[int64]domain.SpaceSet), make(map[int64]bool))
+}
+
+func (rt *Router) lineageVisibilityWithCache(
+	ctx context.Context,
+	userID int64,
+	data app.UsageLineageData,
+	contextMode string,
+	knownSpaces map[int64]domain.SpaceSet,
+	checkedSpaces map[int64]bool,
+) func(int64) bool {
+	var missing []int64
 	for _, s := range data.Sessions {
-		ids = append(ids, s.ID)
+		if !checkedSpaces[s.ID] {
+			missing = append(missing, s.ID)
+		}
 	}
-	spaces := rt.resolveUsageSessionSpaces(ctx, userID, ids)
+	if len(missing) > 0 {
+		for sid, ss := range rt.resolveUsageSessionSpaces(ctx, userID, missing) {
+			knownSpaces[sid] = ss
+		}
+		for _, sid := range missing {
+			checkedSpaces[sid] = true
+		}
+	}
 	return func(id int64) bool {
-		return domain.SpaceSetVisible(spaces[id], contextMode)
+		return domain.SpaceSetVisible(knownSpaces[id], contextMode)
 	}
 }
