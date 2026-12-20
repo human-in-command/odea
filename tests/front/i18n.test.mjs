@@ -445,24 +445,32 @@ test('un compteur à zéro ne dit jamais « 1 » (écrans qui disent vrai, #1039
   }
 });
 
-test('DICT has no duplicate key in FR or EN catalog', () => {
-  const source = readFileSync(fileURLToPath(new URL('../../web/js/i18n-pure.js', import.meta.url)), 'utf8');
-  const dictStart = source.indexOf('export const DICT = {');
-  const frStart = source.indexOf('  fr: {', dictStart);
-  const enStart = source.indexOf('  en: {', frStart);
-  const dictEnd = source.indexOf('\n};', enStart);
-  assert.ok(dictStart >= 0 && frStart > dictStart && enStart > frStart && dictEnd > enStart);
-  const sections = [
-    ['fr', source.slice(frStart, enStart)],
-    ['en', source.slice(enStart, dictEnd)],
-  ];
+test('DICT has no duplicate key in FR or EN catalog', async () => {
+  const { readdirSync } = await import('node:fs');
+  const files = readdirSync(STATIC + 'js')
+    .filter((f) => /^i18n-.+-pure\.js$/.test(f))
+    .sort();
+  assert.ok(files.length > 0, 'no per-screen i18n catalog modules found');
   const dups = [];
-  for (const [lang, body] of sections) {
-    const seen = new Set();
-    for (const m of body.matchAll(/^\s*'([^']+)'\s*:/gm)) {
-      const k = m[1];
-      if (seen.has(k)) dups.push(`${lang}:${k}`);
-      seen.add(k);
+  const seenFr = new Set();
+  const seenEn = new Set();
+  for (const f of files) {
+    const source = readFileSync(STATIC + 'js/' + f, 'utf8');
+    const dictStart = source.indexOf('export const TEXTS = {');
+    const frStart = source.indexOf('  fr: {', dictStart);
+    const enStart = source.indexOf('  en: {', frStart);
+    const dictEnd = source.indexOf('\n};', enStart);
+    assert.ok(dictStart >= 0 && frStart > dictStart && enStart > frStart && dictEnd > enStart, `malformed catalog in ${f}`);
+    const sections = [
+      ['fr', source.slice(frStart, enStart), seenFr],
+      ['en', source.slice(enStart, dictEnd), seenEn],
+    ];
+    for (const [lang, body, seen] of sections) {
+      for (const m of body.matchAll(/^\s*'([^']+)'\s*:/gm)) {
+        const k = m[1];
+        if (seen.has(k)) dups.push(`${lang}:${k}`);
+        seen.add(k);
+      }
     }
   }
   assert.deepEqual(dups, [], `duplicate i18n catalog key(s): ${dups.join(', ')}`);
