@@ -141,7 +141,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "kind", minEnums: 2, lists: []map[string]bool{
 			valuesOf(domain.AllAuthFactorKinds()),
 			valuesOf(domain.AllRepositoryAlertKinds()),
-			valuesOf(domain.AllEnrollmentKinds()),
+			valuesOf(apiv3.AllEnrollmentKinds()),
 			valuesOf(domain.AllMachineKinds()),
 		}},
 		{property: "level", minEnums: 6, closedUniverse: true, lists: []map[string]bool{
@@ -158,7 +158,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "state", minEnums: 10, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllThreadStates()), valuesOf(domain.AllActionStates()),
 			valuesOf(domain.AllHandoffStates()), valuesOf(domain.AllSessionStates()),
-			valuesOf(domain.AllPermissionRequestStates()), valuesOf(domain.AllEnrollRepoStates()),
+			valuesOf(domain.AllPermissionRequestStates()), valuesOf(apiv3.AllEnrollRepoStates()),
 			valuesOf(domain.AllForYouItemStates()), valuesOf(domain.AllToolAccountStates()),
 			valuesOf(domain.AllCapabilityAnswerStates()), valuesOf(domain.AllConnectorHealthStates()),
 			valuesOf(domain.AllEnrollmentStates()), valuesOf(domain.AllGatewayStates()),
