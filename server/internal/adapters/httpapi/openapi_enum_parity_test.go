@@ -131,6 +131,12 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		// `operation` also names the card operations of a message; only the block
 		// lists (versions, and the edit/archive subset of proposals) are bound here.
 		{property: "operation", minEnums: 2, lists: []map[string]bool{valuesOf(domain.AllBlockVersionOperations())}},
+		{property: "access_mode", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllDeckAccessModes())}},
+		{property: "effective_access_mode", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllDeckAccessModes())}},
+		{property: "kind", minEnums: 2, lists: []map[string]bool{
+			valuesOf(domain.AllAuthFactorKinds()),
+			valuesOf(domain.AllRepositoryAlertKinds()),
+		}},
 		{property: "state", minEnums: 10, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllThreadStates()), valuesOf(domain.AllActionStates()),
 			valuesOf(domain.AllHandoffStates()), valuesOf(domain.AllSessionStates()),
@@ -142,6 +148,9 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllTeamRequestStates()), valuesOf(domain.AllAnnouncementStates()),
 			valuesOf(domain.AllToolAccountModes()), valuesOf(domain.AllPulseStates()),
 			valuesOf(domain.AllWelcomeRequestStates()),
+			valuesOf(domain.AllHumanReadStates()),
+			valuesOf(domain.AllAvailabilityActivityStates()),
+			valuesOf(domain.AllOrgAccountStates()),
 		}},
 	}
 	for _, c := range cases {
@@ -300,5 +309,39 @@ func TestResponseClosedListFields(t *testing.T) {
 			continue
 		}
 		t.Errorf("unexplained plain string closed-list field: %s", f)
+	}
+}
+
+func TestNamedEnumsPresentInOpenAPI(t *testing.T) {
+	t.Parallel()
+	pkg, err := webcontract.Load(".")
+	if err != nil {
+		t.Fatalf("load httpapi: %v", err)
+	}
+	raw, err := os.ReadFile("../../../api/openapi.v3.yaml")
+	if err != nil {
+		t.Fatalf("read openapi.v3.yaml: %v", err)
+	}
+	spec, err := webcontract.ReadSpec(raw)
+	if err != nil {
+		t.Fatalf("parse openapi.v3.yaml: %v", err)
+	}
+	missing, err := webcontract.NamedEnumFieldsMissingSpec(pkg, "/api/v3", spec)
+	if err != nil {
+		t.Fatalf("walk named enum fields: %v", err)
+	}
+	// Pre-existing quota/orchestration enums (outside H2) whose OpenAPI schemas
+	// do not yet declare an enum list.
+	nonH2Pending := map[string]bool{
+		"QuotaReliability":      true,
+		"CapabilityAnswerState": true,
+		"ToolAccountState":      true,
+		"UsageWindowName":       true,
+	}
+	for _, m := range missing {
+		if nonH2Pending[m.TypeName] {
+			continue
+		}
+		t.Errorf("missing enum in openapi.v3.yaml: %s", m)
 	}
 }
