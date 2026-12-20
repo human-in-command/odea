@@ -347,12 +347,12 @@ func computeActivityAgeAndStale(now time.Time, endedAt *time.Time, pres *ports.S
 // sessionActivityView is the measured activity state of a session.
 // age_s, detail, reliability and since are null when unset.
 type sessionActivityView struct {
-	AgeS        *int    `json:"age_s"`
-	Detail      *string `json:"detail"`
-	Reliability *string `json:"reliability"`
-	Since       *string `json:"since"`
-	Stale       bool    `json:"stale"`
-	State       string  `json:"state"`
+	AgeS        *int                 `json:"age_s"`
+	Detail      *string              `json:"detail"`
+	Reliability *string              `json:"reliability"`
+	Since       *string              `json:"since"`
+	Stale       bool                 `json:"stale"`
+	State       domain.ActivityState `json:"state"`
 }
 
 func buildSessionActivityView(now time.Time, endedAt *time.Time, pres *ports.SessionPresence, rawCaps []byte) (*sessionActivityView, bool) {
@@ -362,7 +362,7 @@ func buildSessionActivityView(now time.Time, endedAt *time.Time, pres *ports.Ses
 		ageSec, stale := computeActivityAgeAndStale(now, endedAt, pres)
 		detail := nullableStrPtr(pres.ActivityDetail)
 		if stale {
-			outState = "unknown"
+			outState = domain.ActivityStateUnknown
 			detail = nil
 		}
 		actObj = &sessionActivityView{
