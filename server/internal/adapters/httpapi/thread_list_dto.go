@@ -69,9 +69,9 @@ type threadMandateResponse struct {
 
 // threadMarkResponse is the pin or mark the viewer set on a thread.
 type threadMarkResponse struct {
-	Kind  string  `json:"kind"`
-	Note  *string `json:"note"`
-	Since string  `json:"since"`
+	Kind  domain.ThreadMarkKind `json:"kind"`
+	Note  *string               `json:"note"`
+	Since string                `json:"since"`
 }
 
 // threadNextWakeupResponse is the next active wakeup of a thread.
@@ -191,7 +191,7 @@ func (p *threadListParticipantResponse) setOwnedSessionQuadruplet(toolAccountID 
 
 // threadMarkToJSON renders the viewer's pin or mark on a thread.
 func threadMarkToJSON(kind string, note *string, pinnedAt time.Time) *threadMarkResponse {
-	return &threadMarkResponse{Kind: kind, Note: note, Since: pinnedAt.UTC().Format(time.RFC3339Nano)}
+	return &threadMarkResponse{Kind: domain.ThreadMarkKind(kind), Note: note, Since: pinnedAt.UTC().Format(time.RFC3339Nano)}
 }
 
 func nullableMessageKindPtr(s string) *domain.MessageKind {

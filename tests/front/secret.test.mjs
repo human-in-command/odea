@@ -117,7 +117,7 @@ cas('secret_for_human event rendering in FR and EN, never undefined', () => {
     const fr = E.eventRendering({
       kind: 'system',
       event: 'secret_for_human',
-      event_data: { secret_id: 42, label: 'Temporary Keycloak password', qui: 'nexus-gemini@host', ttl_minutes: 15 },
+      event_data: { actor: { name: 'nexus-gemini@host' }, secret_id: 42, label: 'Temporary Keycloak password', ttl_minutes: 15 },
     });
     assert.equal(fr.famille, 'secret');
     assert.equal(fr.ton, 'accent');
@@ -128,7 +128,7 @@ cas('secret_for_human event rendering in FR and EN, never undefined', () => {
     const frBare = E.eventRendering({
       kind: 'system',
       event: 'secret_for_human',
-      event_data: { secret_id: 43, qui: 'ops-claude@host' },
+      event_data: { actor: { name: 'ops-claude@host' }, secret_id: 43 },
     });
     assert.equal(frBare.texte, 'ops-claude t’a confié un secret chiffré');
     assert.ok(!frBare.texte.includes('undefined'));
@@ -137,7 +137,7 @@ cas('secret_for_human event rendering in FR and EN, never undefined', () => {
     const en = E.eventRendering({
       kind: 'system',
       event: 'secret_for_human',
-      event_data: { secret_id: 42, label: 'Temporary Keycloak password', qui: 'nexus-gemini@host', ttl_minutes: 15 },
+      event_data: { actor: { name: 'nexus-gemini@host' }, secret_id: 42, label: 'Temporary Keycloak password', ttl_minutes: 15 },
     });
     assert.equal(en.texte, 'nexus-gemini entrusted an encrypted secret to you: “Temporary Keycloak password”');
     assert.ok(!en.texte.includes('undefined'));
@@ -145,7 +145,7 @@ cas('secret_for_human event rendering in FR and EN, never undefined', () => {
     const enBare = E.eventRendering({
       kind: 'system',
       event: 'secret_for_human',
-      event_data: { secret_id: 43, qui: 'ops-claude@host' },
+      event_data: { actor: { name: 'ops-claude@host' }, secret_id: 43 },
     });
     assert.equal(enBare.texte, 'ops-claude entrusted an encrypted secret to you');
     assert.ok(!enBare.texte.includes('undefined'));

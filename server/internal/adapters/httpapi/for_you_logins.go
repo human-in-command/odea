@@ -3,6 +3,8 @@ package httpapi
 import (
 	"context"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // forYouLoginJSON is an unseen sign-in from a new address. Fields follow the
@@ -21,15 +23,15 @@ type forYouLoginJSON struct {
 // forYouFactorChangeJSON is an unseen change of sign-in method: a passkey added
 // or removed.
 type forYouFactorChangeJSON struct {
-	Action  string  `json:"action"`
-	At      string  `json:"at"`
-	Browser *string `json:"browser"`
-	ID      int64   `json:"id"`
-	IP      *string `json:"ip"`
-	Kind    string  `json:"kind"`
-	Label   *string `json:"label"`
-	Origin  *string `json:"origin"`
-	Text    string  `json:"text"`
+	Action  string                `json:"action"`
+	At      string                `json:"at"`
+	Browser *string               `json:"browser"`
+	ID      int64                 `json:"id"`
+	IP      *string               `json:"ip"`
+	Kind    domain.AuthFactorKind `json:"kind"`
+	Label   *string               `json:"label"`
+	Origin  *string               `json:"origin"`
+	Text    string                `json:"text"`
 }
 
 // forYouNewLogins lists the viewer's unseen sign-ins from a new address.
@@ -77,12 +79,13 @@ func (rt *Router) forYouFactorChanges(ctx context.Context, userID int64) []forYo
 	for rows.Next() {
 		var f forYouFactorChangeJSON
 		var at time.Time
-		var label, ip, origin, browser string
-		if err := rows.Scan(&f.ID, &at, &f.Action, &f.Kind, &label, &ip, &origin, &browser); err != nil {
+		var label, ip, origin, browser, kind string
+		if err := rows.Scan(&f.ID, &at, &f.Action, &kind, &label, &ip, &origin, &browser); err != nil {
 			continue
 		}
 		f.At = at.UTC().Format(time.RFC3339Nano)
 		f.Label, f.IP, f.Origin, f.Browser = optionalString(label), optionalString(ip), optionalString(origin), optionalString(browser)
+		f.Kind = domain.AuthFactorKind(kind)
 		f.Text = factorChangeText(f.Action, label)
 		out = append(out, f)
 	}

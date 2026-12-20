@@ -281,33 +281,31 @@ type messageAuthor interface {
 }
 
 type messageJSON struct {
-	ID               int64                `json:"id"`
-	ThreadID         int64                `json:"thread_id"`
-	Kind             domain.MessageKind   `json:"kind"`
-	Author           messageAuthor        `json:"author"`
-	AuthorAgent      *int64               `json:"author_agent"`
-	AuthorSession    *int64               `json:"author_session"`
-	Content          string               `json:"content"`
-	Summary          *string              `json:"summary"`
-	ReplyTo          *int64               `json:"reply_to"`
-	ReplyToDefaulted bool                 `json:"reply_to_defaulted"`
-	Options          json.RawMessage      `json:"options"`
-	Recommended      *int                 `json:"recommended"`
-	Event            *domain.MessageEvent `json:"event"`
-	Carrier          bool                 `json:"carrier"`
-	Files            []messageFileJSON    `json:"files"`
-	CreatedAt        string               `json:"created_at"`
-	Deleted          bool                 `json:"deleted"`
-	DeletedAt        *string              `json:"deleted_at"`
-	DeletedBy        *string              `json:"deleted_by"`
-	DeletedReason    *string              `json:"deleted_reason"`
-	Hidden           bool                 `json:"hidden"`
-	HiddenAt         *string              `json:"hidden_at"`
-	HiddenBy         *string              `json:"hidden_by"`
-	Reactions        []reactionGroupJSON  `json:"reactions"`
-	External         *externalMarkJSON    `json:"external,omitempty"`
-	EventData        json.RawMessage      `json:"event_data,omitempty"`
-	Request          *messageRequestJSON  `json:"request,omitempty"`
+	ID               int64               `json:"id"`
+	ThreadID         int64               `json:"thread_id"`
+	Kind             domain.MessageKind  `json:"kind"`
+	Author           messageAuthor       `json:"author"`
+	AuthorAgent      *int64              `json:"author_agent"`
+	AuthorSession    *int64              `json:"author_session"`
+	Content          string              `json:"content"`
+	Summary          *string             `json:"summary"`
+	ReplyTo          *int64              `json:"reply_to"`
+	ReplyToDefaulted bool                `json:"reply_to_defaulted"`
+	Options          json.RawMessage     `json:"options"`
+	Recommended      *int                `json:"recommended"`
+	Carrier          bool                `json:"carrier"`
+	Files            []messageFileJSON   `json:"files"`
+	CreatedAt        string              `json:"created_at"`
+	Deleted          bool                `json:"deleted"`
+	DeletedAt        *string             `json:"deleted_at"`
+	DeletedBy        *string             `json:"deleted_by"`
+	DeletedReason    *string             `json:"deleted_reason"`
+	Hidden           bool                `json:"hidden"`
+	HiddenAt         *string             `json:"hidden_at"`
+	HiddenBy         *string             `json:"hidden_by"`
+	Reactions        []reactionGroupJSON `json:"reactions"`
+	External         *externalMarkJSON   `json:"external,omitempty"`
+	Request          *messageRequestJSON `json:"request,omitempty"`
 }
 
 type messageAuthorFallbackJSON struct {
@@ -511,7 +509,7 @@ type pendingParticipantJSON struct {
 type invitePendingPayload struct {
 	Pending           bool                   `json:"pending"`
 	PendingInvitation bool                   `json:"pending_invitation"`
-	Status            string                 `json:"status"`
+	Status            domain.InviteStatus    `json:"status"`
 	InviteID          int64                  `json:"invite_id"`
 	ThreadID          int64                  `json:"thread_id"`
 	Participant       pendingParticipantJSON `json:"participant"`
@@ -519,14 +517,14 @@ type invitePendingPayload struct {
 }
 
 type inviteOfflinePayload struct {
-	Added             bool       `json:"added"`
-	PendingInvitation bool       `json:"pending_invitation"`
-	Status            string     `json:"status"`
-	InvitationID      int64      `json:"invitation_id"`
-	ThreadID          int64      `json:"thread_id"`
-	ExpiresAt         string     `json:"expires_at"`
-	Warning           string     `json:"warning"`
-	Thread            threadJSON `json:"thread"`
+	Added             bool                `json:"added"`
+	PendingInvitation bool                `json:"pending_invitation"`
+	Status            domain.InviteStatus `json:"status"`
+	InvitationID      int64               `json:"invitation_id"`
+	ThreadID          int64               `json:"thread_id"`
+	ExpiresAt         string              `json:"expires_at"`
+	Warning           string              `json:"warning"`
+	Thread            threadJSON          `json:"thread"`
 }
 
 type inviteAddedPayload struct {

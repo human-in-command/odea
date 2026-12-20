@@ -122,6 +122,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 	}
 	cases := []enumParity{
 		{property: "billing_tier", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllBillingTiers())}},
+		{property: "closed_reason", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllThreadClosedReasons())}},
 		{property: "wake_mode", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllWakeModes())}},
 		{property: "requester_kind", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllRequesterKinds())}},
 		{property: "thread_state", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllThreadStates())}},
@@ -131,6 +132,13 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		// `operation` also names the card operations of a message; only the block
 		// lists (versions, and the edit/archive subset of proposals) are bound here.
 		{property: "operation", minEnums: 2, lists: []map[string]bool{valuesOf(domain.AllBlockVersionOperations())}},
+		{property: "access_mode", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllDeckAccessModes())}},
+		{property: "effective_access_mode", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllDeckAccessModes())}},
+		{property: "event", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllMessageEvents())}},
+		{property: "kind", minEnums: 2, lists: []map[string]bool{
+			valuesOf(domain.AllAuthFactorKinds()),
+			valuesOf(domain.AllRepositoryAlertKinds()),
+		}},
 		{property: "state", minEnums: 10, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllThreadStates()), valuesOf(domain.AllActionStates()),
 			valuesOf(domain.AllHandoffStates()), valuesOf(domain.AllSessionStates()),
@@ -142,6 +150,9 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllTeamRequestStates()), valuesOf(domain.AllAnnouncementStates()),
 			valuesOf(domain.AllToolAccountModes()), valuesOf(domain.AllPulseStates()),
 			valuesOf(domain.AllWelcomeRequestStates()),
+			valuesOf(domain.AllHumanReadStates()),
+			valuesOf(domain.AllAvailabilityActivityStates()),
+			valuesOf(domain.AllOrgAccountStates()),
 		}},
 	}
 	for _, c := range cases {
@@ -247,5 +258,92 @@ func TestOpenAPIResponseEnumFields(t *testing.T) {
 		if got := len(byFile[file]); got < max {
 			t.Errorf("%s: plain string enum count dropped to %d (ceiling %d); lower the ceiling", file, got, max)
 		}
+	}
+}
+
+// TestResponseClosedListFields walks the response structs of ALL routes under
+// /api/v3 (including routes with several response types) and fails on any
+// closed-list field name (`state`, `kind`, `status`, `level`, `access_mode`,
+// `billing_tier`, ...) still typed as plain string without a written
+// `// exception: <reason>` comment.
+func TestResponseClosedListFields(t *testing.T) {
+	t.Parallel()
+	pkg, err := webcontract.Load(".")
+	if err != nil {
+		t.Fatalf("load httpapi: %v", err)
+	}
+	fields, err := webcontract.ClosedListStringFields(pkg, "/api/v3")
+	if err != nil {
+		t.Fatalf("walk closed-list string fields: %v", err)
+	}
+	// Lot H1 and pre-existing schema-less routes exempted by name until their lots land.
+	pendingOtherLots := map[string]bool{
+		"caller_me.go":                        true,
+		"handlers_admin_console.go":           true,
+		"handlers_admin_telemetry.go":         true,
+		"handlers_admin_telemetry_dto.go":     true,
+		"handlers_auth_enrollment.go":         true,
+		"handlers_health_dto.go":              true,
+		"handlers_installation_enrollment.go": true,
+		"handlers_machines_dto.go":            true,
+		"handlers_orchestration_delivery.go":  true,
+		"handlers_orchestration_dto.go":       true,
+		"handlers_orchestration_runtime.go":   true,
+		"handlers_pulse_dto.go":               true,
+		"handlers_ui_home_types.go":           true,
+		"handlers_ui_invitations.go":          true,
+		"handlers_ui_launch.go":               true,
+		"handlers_ui_machine_choices.go":      true,
+		"handlers_ui_operations.go":           true,
+		"handlers_ui_sessions_list_types.go":  true,
+		"handlers_ui_usage_types.go":          true,
+		"incidents.go":                        true,
+		"levels_panel.go":                     true,
+		"newcomer_guide.go":                   true,
+		"presence.go":                         true,
+		"session_capabilities_dto.go":         true,
+		"session_view_helpers.go":             true,
+		"thread_detail_dto.go":                true,
+		"ui_overview_types.go":                true,
+	}
+	for _, f := range fields {
+		if pendingOtherLots[f.File] {
+			continue
+		}
+		t.Errorf("unexplained plain string closed-list field: %s", f)
+	}
+}
+
+func TestNamedEnumsPresentInOpenAPI(t *testing.T) {
+	t.Parallel()
+	pkg, err := webcontract.Load(".")
+	if err != nil {
+		t.Fatalf("load httpapi: %v", err)
+	}
+	raw, err := os.ReadFile("../../../api/openapi.v3.yaml")
+	if err != nil {
+		t.Fatalf("read openapi.v3.yaml: %v", err)
+	}
+	spec, err := webcontract.ReadSpec(raw)
+	if err != nil {
+		t.Fatalf("parse openapi.v3.yaml: %v", err)
+	}
+	missing, err := webcontract.NamedEnumFieldsMissingSpec(pkg, "/api/v3", spec)
+	if err != nil {
+		t.Fatalf("walk named enum fields: %v", err)
+	}
+	// Pre-existing quota/orchestration enums (outside H2) whose OpenAPI schemas
+	// do not yet declare an enum list.
+	nonH2Pending := map[string]bool{
+		"QuotaReliability":      true,
+		"CapabilityAnswerState": true,
+		"ToolAccountState":      true,
+		"UsageWindowName":       true,
+	}
+	for _, m := range missing {
+		if nonH2Pending[m.TypeName] {
+			continue
+		}
+		t.Errorf("missing enum in openapi.v3.yaml: %s", m)
 	}
 }

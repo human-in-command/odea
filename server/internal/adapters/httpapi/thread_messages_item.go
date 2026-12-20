@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"encoding/json"
-	"maps"
 	"strconv"
 	"time"
 
@@ -171,7 +170,7 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 			item.Event = domain.MessageEvent(m.Event)
 		}
 		if raw != nil {
-			item.EventData = raw
+			item.EventData = servedEventData(raw)
 		}
 		return
 	}
@@ -179,7 +178,7 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 	item.Content = domain.SanitizeSystemText(m.Content, masks)
 	if m.Event == "" {
 		if raw != nil {
-			item.EventData = raw
+			item.EventData = servedEventData(raw)
 		}
 		return
 	}
@@ -194,8 +193,8 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 	item.Event = domain.MessageEvent(normEvent)
 	if normData != nil {
 		data := sanitizeSystemEventDataWithMasks(normData, masks)
-		item.EventData = rawJSONOrNull(data)
-		maps.Copy(sessionRefs, domain.SessionRefsIn(data))
+		item.EventData = servedEventData(rawJSONOrNull(data))
+		domain.AddSessionRefs(sessionRefs, data)
 	}
 }
 

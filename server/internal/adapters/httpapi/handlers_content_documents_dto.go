@@ -30,11 +30,11 @@ type documentResponse struct {
 // documentHumanState is the human read state of a document: a document carries no
 // review state of its own today, so every read reports the same default.
 type documentHumanState struct {
-	Human    *string `json:"human"`
-	State    string  `json:"state"`
-	Comment  *string `json:"comment"`
-	OpenedAt *string `json:"opened_at"`
-	FiledAt  *string `json:"filed_at"`
+	Human    *string               `json:"human"`
+	State    domain.HumanReadState `json:"state"`
+	Comment  *string               `json:"comment"`
+	OpenedAt *string               `json:"opened_at"`
+	FiledAt  *string               `json:"filed_at"`
 }
 
 type documentListItemResponse struct {

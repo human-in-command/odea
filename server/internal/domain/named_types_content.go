@@ -440,28 +440,77 @@ func AllGuestMessageAuthorKinds() []GuestMessageAuthorKind {
 // Valid reports whether k is one of the closed list.
 func (k GuestMessageAuthorKind) Valid() bool { return inList(k, AllGuestMessageAuthorKinds()) }
 
-// GatewayAllowedAction is an action name listed in a guest view's allowed list.
-type GatewayAllowedAction string
+// AttachmentPreviewState is the state of an attachment preview response.
+type AttachmentPreviewState string
 
-// Gateway allowed actions.
+// Attachment preview states.
 const (
-	GatewayAllowedRead            GatewayAllowedAction = "read"
-	GatewayAllowedWrite           GatewayAllowedAction = "write"
-	GatewayAllowedAsk             GatewayAllowedAction = "ask"
-	GatewayAllowedWait            GatewayAllowedAction = "wait"
-	GatewayAllowedDepositDocument GatewayAllowedAction = "deposit a document"
+	AttachmentPreviewStateReady       AttachmentPreviewState = "ready"
+	AttachmentPreviewStateUnavailable AttachmentPreviewState = "unavailable"
 )
 
-// AllGatewayAllowedActions returns every gateway allowed action.
-func AllGatewayAllowedActions() []GatewayAllowedAction {
-	return []GatewayAllowedAction{
-		GatewayAllowedRead,
-		GatewayAllowedWrite,
-		GatewayAllowedAsk,
-		GatewayAllowedWait,
-		GatewayAllowedDepositDocument,
+// AllAttachmentPreviewStates returns every attachment preview state.
+func AllAttachmentPreviewStates() []AttachmentPreviewState {
+	return []AttachmentPreviewState{AttachmentPreviewStateReady, AttachmentPreviewStateUnavailable}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s AttachmentPreviewState) Valid() bool { return inList(s, AllAttachmentPreviewStates()) }
+
+// AttachmentPreviewKind is the kind of an attachment preview response.
+type AttachmentPreviewKind string
+
+// Attachment preview kinds.
+const (
+	AttachmentPreviewKindImage AttachmentPreviewKind = "image"
+	AttachmentPreviewKindPDF   AttachmentPreviewKind = "pdf"
+	AttachmentPreviewKindVideo AttachmentPreviewKind = "video"
+	AttachmentPreviewKindZip   AttachmentPreviewKind = "zip"
+)
+
+// AllAttachmentPreviewKinds returns every attachment preview kind.
+func AllAttachmentPreviewKinds() []AttachmentPreviewKind {
+	return []AttachmentPreviewKind{
+		AttachmentPreviewKindImage, AttachmentPreviewKindPDF,
+		AttachmentPreviewKindVideo, AttachmentPreviewKindZip,
 	}
 }
 
-// Valid reports whether a is one of the closed list.
-func (a GatewayAllowedAction) Valid() bool { return inList(a, AllGatewayAllowedActions()) }
+// Valid reports whether k is one of the closed list.
+func (k AttachmentPreviewKind) Valid() bool { return inList(k, AllAttachmentPreviewKinds()) }
+
+// DeckState is the lifecycle state of a deck.
+type DeckState string
+
+// Deck states.
+const (
+	DeckStateDraft    DeckState = "draft"
+	DeckStateReady    DeckState = "ready"
+	DeckStateReviewed DeckState = "reviewed"
+)
+
+// AllDeckStates returns every deck state.
+func AllDeckStates() []DeckState {
+	return []DeckState{DeckStateDraft, DeckStateReady, DeckStateReviewed}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s DeckState) Valid() bool { return inList(s, AllDeckStates()) }
+
+// HumanReadState is the human read state of a deck or document.
+type HumanReadState string
+
+// Human read states.
+const (
+	HumanReadStateNew   HumanReadState = "new"
+	HumanReadStateOpen  HumanReadState = "open"
+	HumanReadStateFiled HumanReadState = "filed"
+)
+
+// AllHumanReadStates returns every human read state.
+func AllHumanReadStates() []HumanReadState {
+	return []HumanReadState{HumanReadStateNew, HumanReadStateOpen, HumanReadStateFiled}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s HumanReadState) Valid() bool { return inList(s, AllHumanReadStates()) }

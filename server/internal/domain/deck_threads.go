@@ -56,9 +56,9 @@ func (p ThreadDeckPolicy) IsClosed() bool {
 // AttachedDocSummary is a compact descriptor of a document attached during
 // thread creation or session spawn, used in spawn instructions.
 type AttachedDocSummary struct {
-	ID         int64  `json:"id"`
-	Title      string `json:"title"`
-	AccessMode string `json:"access_mode"`
+	ID         int64          `json:"id"`
+	Title      string         `json:"title"`
+	AccessMode DeckAccessMode `json:"access_mode"`
 }
 
 // NormalizeDeckAccessMode validates and normalizes an attachment access mode.

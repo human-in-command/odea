@@ -335,12 +335,12 @@ func (rt *Router) handleListMyRequests(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		overallState := domain.RequestStateDone
+		overallState := domain.WelcomeRequestStateDone
 		if openCount > 0 {
 			if anyStarted {
-				overallState = domain.RequestStateInProgress
+				overallState = domain.WelcomeRequestStateInProgress
 			} else {
-				overallState = domain.RequestStatePending
+				overallState = domain.WelcomeRequestStatePending
 			}
 		}
 		item.Request = myRequestSummaryJSON{
@@ -445,11 +445,11 @@ type myRequestThreadJSON struct {
 }
 
 type myRequestSummaryJSON struct {
-	Statuses   []requestStatusJSON `json:"statuses"`
-	Recipients []requestStatusJSON `json:"recipients"`
-	Open       int                 `json:"open"`
-	State      string              `json:"state"`
-	ForMe      bool                `json:"for_me"`
+	Statuses   []requestStatusJSON        `json:"statuses"`
+	Recipients []requestStatusJSON        `json:"recipients"`
+	Open       int                        `json:"open"`
+	State      domain.WelcomeRequestState `json:"state"`
+	ForMe      bool                       `json:"for_me"`
 }
 
 type myRequestItemJSON struct {

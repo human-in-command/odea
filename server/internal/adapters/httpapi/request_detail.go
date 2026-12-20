@@ -66,14 +66,14 @@ type requestStatusesResponse struct {
 }
 
 type requestStatusResponse struct {
-	DoneAt     *string `json:"done_at"`
-	EtaMinutes *int    `json:"eta_minutes"`
-	Line       string  `json:"line"`
-	ReceivedAt *string `json:"received_at"`
-	Recipient  string  `json:"recipient"`
-	Result     *string `json:"result"`
-	StartedAt  *string `json:"started_at"`
-	State      string  `json:"state"`
+	DoneAt     *string                    `json:"done_at"`
+	EtaMinutes *int                       `json:"eta_minutes"`
+	Line       string                     `json:"line"`
+	ReceivedAt *string                    `json:"received_at"`
+	Recipient  string                     `json:"recipient"`
+	Result     *string                    `json:"result"`
+	StartedAt  *string                    `json:"started_at"`
+	State      domain.WelcomeRequestState `json:"state"`
 }
 
 // requestRow is the stored request and the identities around it.
@@ -241,7 +241,7 @@ func (rt *Router) loadRequestStatuses(ctx context.Context, messageID int64) (req
 		if code != "" {
 			recipient += "#" + code
 		}
-		line := formatRequestStatusLine(recipient, state, etaMin, result)
+		line := formatRequestStatusLine(recipient, string(state), etaMin, result)
 		lines = append(lines, line)
 		out.Statuses = append(out.Statuses, requestStatusResponse{
 			DoneAt:     optionalTimeString(doneAt),
@@ -259,16 +259,16 @@ func (rt *Router) loadRequestStatuses(ctx context.Context, messageID int64) (req
 	return out, nil
 }
 
-func requestRecipientState(receivedAt, startedAt, doneAt *time.Time) string {
+func requestRecipientState(receivedAt, startedAt, doneAt *time.Time) domain.WelcomeRequestState {
 	switch {
 	case doneAt != nil:
-		return "done"
+		return domain.WelcomeRequestStateDone
 	case startedAt != nil:
-		return "in_progress"
+		return domain.WelcomeRequestStateInProgress
 	case receivedAt != nil:
-		return "received"
+		return domain.WelcomeRequestStateReceived
 	}
-	return "pending"
+	return domain.WelcomeRequestStatePending
 }
 
 func buildRequestDetail(messageID int64, q requestRow, statuses requestStatusesResponse) requestDetailResponse {

@@ -483,7 +483,7 @@ func (rt *Router) buildSpawnInstruction(ctx context.Context, a domain.Action, pa
 			docs := make([]domain.AttachedDocSummary, 0, len(rawDocs))
 			for _, item := range rawDocs {
 				if id := int64(item.ID); id > 0 {
-					docs = append(docs, domain.AttachedDocSummary{ID: id, Title: item.Title, AccessMode: item.AccessMode})
+					docs = append(docs, domain.AttachedDocSummary{ID: id, Title: item.Title, AccessMode: domain.DeckAccessMode(item.AccessMode)})
 				}
 			}
 			instr = domain.AppendAttachedDocsToInstruction(instr, threadID, docs)

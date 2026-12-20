@@ -270,7 +270,7 @@ func TestSrvAnyBatch4WireParity(t *testing.T) {
 			ThreadID:  2,
 			Kind:      domain.MessageKindMessage,
 			Content:   "hi",
-			EventData: got,
+			EventData: servedEventData(got),
 		}
 		marshalled, err := json.Marshal(item)
 		if err != nil {

@@ -10,29 +10,50 @@ import { tp } from './i18n-pure.js';
 import { chainRefusalList } from './spawn-refusal-pure.js';
 import { dateTime } from './wakeups-display-pure.js';
 
+/**
+ * The data of the event named K, as the server serves it (one shape per event name).
+ * @template {keyof import('../../tests/front/types/api.generated.js').EventDataByName} K
+ * @typedef {import('../../tests/front/types/api.generated.js').EventDataByName[K]} EventDataOf
+ */
+
+/**
+ * A detail an event may lack, read with every key optional.
+ * @template T
+ * @param {T | undefined} v
+ * @returns {Partial<T>}
+ */
+export const detail = (v) => v || {};
+
 // The parts of a "credit exhausted" line: the subscription, the window and when it resets.
+/** @type {Record<string, string>} */
 const PROVIDER_NAMES = { anthropic: 'Claude', google: 'Gemini', zai: 'GLM', openai: 'ChatGPT' };
 
-export function creditProvider(d) {
-  return d.provider_libelle || PROVIDER_NAMES[d.provider] || d.provider;
+/**
+ * The name of a subscription's provider, as the screens say it.
+ * @param {string} provider @returns {string}
+ */
+export const PROVIDER_LABEL = (provider) => PROVIDER_NAMES[provider] || provider;
+
+export function creditProvider(c) {
+  return c.provider_label || PROVIDER_NAMES[c.provider] || c.provider;
 }
 
-export function creditWindow(d) {
-  if (d.fenetre === 'week' || d.fenetre === 'semaine') return tp('machines.week');
-  return d.fenetre || tp('ev.quota');
+export function creditWindow(c) {
+  if (c.window === 'week') return tp('machines.week');
+  return c.window || tp('ev.quota');
 }
 
 /** What a session out of credit waits for: on a client project, no other subscription. */
-export function creditWait(d) {
-  return tp(d.client_zdr ? 'ev.client_zdr_waits' : 'ev.waiting_resume');
+export function creditWait(c) {
+  return tp(c.client_zdr ? 'ev.client_zdr_waits' : 'ev.waiting_resume');
 }
 
 /** The subscription of a "not ZDR" line, and the sessions of the client's project on it. */
-export const zdrSubscription = (d) => PROVIDER_NAMES[d.subscription] || d.label;
-export const zdrSessions = (d) => (d.sessions || []).join(', ') || tp('ev.a_session');
+export const zdrSubscription = (z) => PROVIDER_NAMES[z.subscription] || z.label;
+export const zdrSessions = (z) => (z.sessions || []).join(', ') || tp('ev.a_session');
 
-export function creditResumption(d) {
-  const when = d.remise_paris || (d.resets_at ? dateTime(d.resets_at) : '');
+export function creditResumption(c) {
+  const when = c.reset_paris || (c.resets_at ? dateTime(c.resets_at) : '');
   return when ? tp('ev.resumes', { quand: when }) : '';
 }
 
@@ -70,6 +91,12 @@ export function readableName(s) {
 export const sessionName = (s) => readableName(s);
 
 /**
+ * The name an event's actor carries; '' when it names nobody.
+ * @param {any} d @returns {string}
+ */
+export const actorName = (d) => (d && d.actor && typeof d.actor.name === 'string' ? d.actor.name : '');
+
+/**
  * `event_data` of a message, always an object (the database carries JSON; an older line,
  * nothing).
  */
@@ -97,12 +124,11 @@ export function chainNote(d) {
 }
 
 /**
- * Why a participant entered (`reason`, written by the server on the arrival line, `raison` once
- * the interface has normalized it): `: …`, or nothing. An older line has no reason: the sentence
+ * Why a participant entered (`reason`, written by the server on the arrival line): `: …`, or nothing. An older line has no reason: the sentence
  * then stops after the name, and no reason is invented (#943).
  */
 export function entryReason(d) {
-  const raw = d ? (typeof d.raison === 'string' ? d.raison : d.reason) : '';
+  const raw = d ? d.reason : '';
   const reason = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : '';
   return reason ? tp('ev.entry_reason', { raison: reason }) : '';
 }

@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"odea/server/internal/domain"
@@ -39,9 +38,9 @@ func (t *forYouThreadJSON) threadID() int64 { return t.ThreadID }
 
 // forYouThreadMark is the pin or other mark the viewer put on a thread.
 type forYouThreadMark struct {
-	Kind  string  `json:"kind"`
-	Note  *string `json:"note"`
-	Since string  `json:"since"`
+	Kind  domain.ThreadMarkKind `json:"kind"`
+	Note  *string               `json:"note"`
+	Since string                `json:"since"`
 }
 
 // forYouNextWakeup is the next active wakeup of a thread.
@@ -54,17 +53,15 @@ type forYouNextWakeup struct {
 // forYouExcerpt is one of the latest messages of a thread card. A foreign
 // author shows under a public name, without session code nor repository.
 type forYouExcerpt struct {
-	Author            string          `json:"author"`
-	AuthorRepo        string          `json:"author_repo"`
-	AuthorType        string          `json:"author_type"`
-	AuteurSessionCode *string         `json:"auteur_session_code"`
-	AuteurSessionRole *string         `json:"auteur_session_role"`
-	CreatedAt         string          `json:"created_at"`
-	Event             *string         `json:"event"`
-	EventData         json.RawMessage `json:"event_data"`
-	Excerpt           string          `json:"excerpt"`
-	External          bool            `json:"external,omitempty"`
-	PublicNameSource  *string         `json:"public_name_source,omitempty"`
+	Author            string  `json:"author"`
+	AuthorRepo        string  `json:"author_repo"`
+	AuthorType        string  `json:"author_type"`
+	AuteurSessionCode *string `json:"auteur_session_code"`
+	AuteurSessionRole *string `json:"auteur_session_role"`
+	CreatedAt         string  `json:"created_at"`
+	Excerpt           string  `json:"excerpt"`
+	External          bool    `json:"external,omitempty"`
+	PublicNameSource  *string `json:"public_name_source,omitempty"`
 }
 
 // openThreadRow is one open thread of the viewer with the viewer's pin on it.
@@ -183,7 +180,7 @@ func threadCardOf(row openThreadRow, d threadCardData) forYouThreadJSON {
 		card.Excerpts = make([]forYouExcerpt, 0)
 	}
 	if row.pinKind != nil && row.pinnedAt != nil {
-		card.Mark = &forYouThreadMark{Kind: *row.pinKind, Note: row.pinNote, Since: row.pinnedAt.UTC().Format(time.RFC3339Nano)}
+		card.Mark = &forYouThreadMark{Kind: domain.ThreadMarkKind(*row.pinKind), Note: row.pinNote, Since: row.pinnedAt.UTC().Format(time.RFC3339Nano)}
 		card.Pinned = *row.pinKind == "pin"
 	}
 	if nw, ok := d.wakeups[row.id]; ok {

@@ -32,17 +32,17 @@ type uiRecentResponse struct {
 // uiRecentItem is one new message. A foreign author shows under a public name,
 // without handle and session code.
 type uiRecentItem struct {
-	AgentType        string  `json:"agent_type"`
-	At               string  `json:"at"`
-	Author           string  `json:"author"`
-	CreatedAt        string  `json:"created_at"`
-	External         bool    `json:"external"`
-	Handle           *string `json:"handle"`
-	ID               int64   `json:"id"`
-	Kind             string  `json:"kind"`
-	PublicNameSource *string `json:"public_name_source,omitempty"`
-	SessionCode      *string `json:"session_code"`
-	ThreadID         int64   `json:"thread_id"`
+	AgentType        string             `json:"agent_type"`
+	At               string             `json:"at"`
+	Author           string             `json:"author"`
+	CreatedAt        string             `json:"created_at"`
+	External         bool               `json:"external"`
+	Handle           *string            `json:"handle"`
+	ID               int64              `json:"id"`
+	Kind             domain.MessageKind `json:"kind"`
+	PublicNameSource *string            `json:"public_name_source,omitempty"`
+	SessionCode      *string            `json:"session_code"`
+	ThreadID         int64              `json:"thread_id"`
 }
 
 // uiRecentDelivery tells that a session of the viewer received a thread up to a
@@ -198,7 +198,7 @@ func recentItemOf(row recentMessageRow, pubNames map[int64]domain.PublicAgentNam
 		External:  row.external,
 		Handle:    &row.author,
 		ID:        row.id,
-		Kind:      row.kind,
+		Kind:      domain.MessageKind(row.kind),
 		ThreadID:  row.threadID,
 	}
 	if row.code != "" {

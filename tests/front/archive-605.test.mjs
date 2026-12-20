@@ -32,15 +32,15 @@ cas('le bandeau et la route', () => {
 });
 
 cas('la ligne d’archive n’est pas un dépôt', () => {
-  const md = ligne({ archive_doc: 'archiver', titre: 'Notes', qui: 'Emma', document: 41 });
-  const tr = ligne({ archive_doc: 'restaurer', titre: 'Plan', qui: 'Expert', document: 6, travail: true });
+  const md = ligne({ actor: { name: 'Emma' }, title: 'Notes', document_id: 41, archive_action: 'archive' });
+  const tr = ligne({ actor: { name: 'Expert' }, title: 'Plan', deck: true, document_id: 6, archive_action: 'restore' });
   assert.equal(D.isArchiveLine(md), true);
   assert.equal(D.isArchiveLine(tr), true);
   assert.equal(D.isDepositLine(md), false);
   assert.equal(T.isDeckLine(tr), false);
-  assert.equal(D.isDepositLine(ligne({ titre: 'Notes', qui: 'Emma' })), true);
-  assert.equal(T.isDeckLine(ligne({ titre: 'Plan', travail: true, qui: 'Expert' })), true);
-  assert.equal(D.isArchiveLine(ligne({ titre: 'Notes', archive_doc: 'autre' })), false);
+  assert.equal(D.isDepositLine(ligne({ actor: { name: 'Emma' }, title: 'Notes' })), true);
+  assert.equal(T.isDeckLine(ligne({ actor: { name: 'Expert' }, title: 'Plan', deck: true })), true);
+  assert.equal(D.isArchiveLine(ligne({ title: 'Notes', archive_action: 'autre' })), false);
 });
 
 cas('le 409 document_archive se dit en clair, un autre refus non', () => {

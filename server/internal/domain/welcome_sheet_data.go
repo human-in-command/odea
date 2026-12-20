@@ -70,8 +70,8 @@ type WelcomeInvitation struct {
 
 // WelcomeMandate describes the mandate holder on a fresh thread.
 type WelcomeMandate struct {
-	Holder string `json:"holder"`
-	Mode   string `json:"mode"`
+	Holder string            `json:"holder"`
+	Mode   ThreadMandateMode `json:"mode"`
 }
 
 // WelcomeFreshThread describes a fresh open thread in the orientation view.
@@ -174,8 +174,8 @@ type WelcomeGaps struct {
 
 // WelcomeRepoQuestion holds an actionable repository sheet question.
 type WelcomeRepoQuestion struct {
-	Kind string `json:"kind"` // "missing_sheet" | "machine_drift" | "to_review" | "disputed" | "stale"
-	Text string `json:"text"`
+	Kind WelcomeRepoQuestionKind `json:"kind"`
+	Text string                  `json:"text"`
 }
 
 // WelcomeRepository holds the compact "Your repository" summary for startup.
@@ -184,7 +184,7 @@ type WelcomeRepository struct {
 	DisplayName    string               `json:"display_name"`
 	Title          string               `json:"title"`
 	Mission        string               `json:"mission"`
-	Status         string               `json:"status"`
+	Status         ProjectStatus        `json:"status"`
 	CurrentVersion int                  `json:"current_version"`
 	ModifiedAt     *time.Time           `json:"modified_at"`
 	ModifiedDate   *string              `json:"modified_date"`

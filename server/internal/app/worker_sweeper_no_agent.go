@@ -79,5 +79,5 @@ func noAgentCloseEvent(cancelled []domain.CancelledWakeup) domain.ClosedNoAgentE
 	for _, w := range cancelled {
 		wakeups = append(wakeups, domain.CancelledWakeupItem{Number: w.Number, Start: domain.WakeupStart(w.Body)})
 	}
-	return domain.ClosedNoAgentEvent{Reason: domain.ThreadClosedReasonNoAgent, Wakeups: wakeups}
+	return domain.ClosedNoAgentEvent{Reason: string(domain.ThreadClosedReasonNoAgent), Wakeups: wakeups}
 }

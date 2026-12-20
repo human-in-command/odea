@@ -1461,6 +1461,7 @@ paths:
                     enum:
                     - allowed
                     - answered_elsewhere
+                    - cancelled
                     - denied
                     - expired
                     - open
@@ -1511,6 +1512,7 @@ paths:
                     enum:
                     - allowed
                     - answered_elsewhere
+                    - cancelled
                     - denied
                     - expired
                     - open
@@ -1569,6 +1571,7 @@ paths:
                     enum:
                     - allowed
                     - answered_elsewhere
+                    - cancelled
                     - denied
                     - expired
                     - open
@@ -9121,7 +9124,11 @@ paths:
                 type: object
                 properties:
                   login: {}
-                  state: {}
+                  state:
+                    type: string
+                    enum:
+                    - active
+                    - suspended
         4XX:
           description: Domain or validation refusal
           content:
@@ -9158,7 +9165,11 @@ paths:
                 type: object
                 properties:
                   login: {}
-                  state: {}
+                  state:
+                    type: string
+                    enum:
+                    - active
+                    - suspended
         4XX:
           description: Domain or validation refusal
           content:
@@ -9574,6 +9585,7 @@ paths:
                     enum:
                     - allowed
                     - answered_elsewhere
+                    - cancelled
                     - denied
                     - expired
                     - open
@@ -14242,6 +14254,7 @@ components:
           type: string
           enum:
           - cold
+          - no_agent
           - operator
           - voluntary
         conclusion: {}
@@ -14542,7 +14555,13 @@ components:
                 enum:
                 - announcer
                 - taker
-              state: {}
+              state:
+                type: string
+                enum:
+                - open
+                - taken
+                - released
+                - revoked
               subject: {}
               taker: {}
               thread_id: {}
@@ -16141,7 +16160,11 @@ components:
         browser: {}
         id: {}
         ip: {}
-        kind: {}
+        kind:
+          type: string
+          enum:
+          - passkey
+          - code
         label: {}
         origin: {}
         text: {}
@@ -16343,7 +16366,12 @@ components:
               display_name: {}
               dispute_at: {}
               id: {}
-              kind: {}
+              kind:
+                type: string
+                enum:
+                - dispute_unanswered
+                - human_version_modified
+                - conflicting_edits
               new_author: {}
               new_version: {}
               reason: {}
@@ -16387,10 +16415,6 @@ components:
                     author_type:
                       type: object
                     created_at:
-                      type: object
-                    event:
-                      type: object
-                    event_data:
                       type: object
                     excerpt:
                       type: object
@@ -17111,7 +17135,11 @@ components:
         opened_at:
           type: object
         state:
-          type: object
+          type: string
+          enum:
+          - new
+          - open
+          - filed
     IdentAddedPayload:
       type: object
       properties:
@@ -18097,40 +18125,6 @@ components:
           enum:
           - inline
           - large
-        event:
-          type: string
-          enum:
-          - block_remark
-          - block_status
-          - closed
-          - closed_cold
-          - document
-          - document_remark
-          - effort
-          - end_done
-          - end_failed
-          - end_requested
-          - end_warned
-          - goal
-          - invited
-          - joined
-          - launch
-          - launch_done
-          - launch_failed
-          - left
-          - mandate
-          - opened
-          - question_closed
-          - removed
-          - renamed
-          - reopened
-          - request_withdrawn
-          - step_added
-          - step_removed
-          - step_status
-          - waiting_turn
-          - wake
-        event_data: {}
         evidence:
           type: array
           items:
@@ -18266,6 +18260,7 @@ components:
           - block_status
           - closed
           - closed_cold
+          - closed_no_agent
           - document
           - document_remark
           - effort
@@ -18273,7 +18268,12 @@ components:
           - end_failed
           - end_requested
           - end_warned
+          - gateway_proposal
+          - gateway_proposal_decided
           - goal
+          - invite_approved
+          - invite_pending
+          - invite_refused
           - invited
           - joined
           - launch
@@ -18283,16 +18283,103 @@ components:
           - mandate
           - opened
           - question_closed
+          - question_reminder
           - removed
           - renamed
           - reopened
           - request_withdrawn
+          - secret_for_human
           - step_added
           - step_removed
           - step_status
           - waiting_turn
           - wake
-        event_data: {}
+        event_data:
+          $ref: '#/components/schemas/EventData'
+        evidence:
+          type: array
+          items:
+            type: object
+            properties:
+              command:
+                type: object
+              exit_code:
+                type: object
+              host:
+                type: object
+              output:
+                type: object
+              ran_at:
+                type: object
+              truncated:
+                type: object
+        external: {}
+        for: {}
+        hidden: {}
+        hidden_at: {}
+        hidden_by: {}
+        id: {}
+        kind:
+          type: string
+          enum:
+          - message
+          - request
+          - system
+        no_repository: {}
+        options: {}
+        reactions:
+          type: array
+          items:
+            type: object
+            properties:
+              count:
+                type: object
+              emoji:
+                type: object
+              label:
+                type: object
+              mine:
+                type: object
+              who:
+                type: object
+        recommended: {}
+        removal:
+          $ref: '#/components/schemas/WithdrawalPayload'
+        removal_reason: {}
+        removed_at: {}
+        reply_to: {}
+        reply_to_defaulted: {}
+        request:
+          $ref: '#/components/schemas/RequestBlockPayload'
+        secret: {}
+        secret_like: {}
+        summary: {}
+        thread_id: {}
+        viewed_doc: {}
+        viewed_doc_title: {}
+        wakeup: {}
+    MessageSentPayload:
+      type: object
+      properties:
+        answer:
+          $ref: '#/components/schemas/AnswerPayload'
+        answered_at: {}
+        attachment:
+          $ref: '#/components/schemas/PiecePayload'
+        author:
+          $ref: '#/components/schemas/StreamAuthorPayload'
+        content: {}
+        created_at: {}
+        deleted: {}
+        deleted_at: {}
+        deleted_by: {}
+        deleted_reason: {}
+        delivery: {}
+        display:
+          type: string
+          enum:
+          - inline
+          - large
         evidence:
           type: array
           items:
@@ -18942,7 +19029,7 @@ components:
       properties:
         joined: {}
         message:
-          $ref: '#/components/schemas/MessagePayload'
+          $ref: '#/components/schemas/MessageSentPayload'
         pending_delivery: {}
         pending_delivery_note: {}
         unwoken_note:
@@ -19769,40 +19856,6 @@ components:
           enum:
           - inline
           - large
-        event:
-          type: string
-          enum:
-          - block_remark
-          - block_status
-          - closed
-          - closed_cold
-          - document
-          - document_remark
-          - effort
-          - end_done
-          - end_failed
-          - end_requested
-          - end_warned
-          - goal
-          - invited
-          - joined
-          - launch
-          - launch_done
-          - launch_failed
-          - left
-          - mandate
-          - opened
-          - question_closed
-          - removed
-          - renamed
-          - reopened
-          - request_withdrawn
-          - step_added
-          - step_removed
-          - step_status
-          - waiting_turn
-          - wake
-        event_data: {}
         evidence:
           type: array
           items:
@@ -19877,40 +19930,6 @@ components:
           enum:
           - inline
           - large
-        event:
-          type: string
-          enum:
-          - block_remark
-          - block_status
-          - closed
-          - closed_cold
-          - document
-          - document_remark
-          - effort
-          - end_done
-          - end_failed
-          - end_requested
-          - end_warned
-          - goal
-          - invited
-          - joined
-          - launch
-          - launch_done
-          - launch_failed
-          - left
-          - mandate
-          - opened
-          - question_closed
-          - removed
-          - renamed
-          - reopened
-          - request_withdrawn
-          - step_added
-          - step_removed
-          - step_status
-          - waiting_turn
-          - wake
-        event_data: {}
         evidence:
           type: array
           items:
@@ -21312,6 +21331,7 @@ components:
           type: string
           enum:
           - cold
+          - no_agent
           - operator
           - voluntary
         conclusion: {}
@@ -22205,6 +22225,7 @@ components:
           type: string
           enum:
           - cold
+          - no_agent
           - operator
           - voluntary
         conclusion: {}
@@ -23223,8 +23244,14 @@ components:
           type: integer
         access_mode:
           type: string
+          enum:
+          - edit
+          - read
         effective_access_mode:
           type: string
+          enum:
+          - edit
+          - read
         audience:
           type: string
           enum:
@@ -23240,3 +23267,1024 @@ components:
             type: object
         attached_count:
           type: integer
+    BlockRemarkEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        block_id:
+          type: integer
+        document_id:
+          type: integer
+        excerpt:
+          type: string
+        title:
+          type: string
+      required:
+        - actor
+        - excerpt
+      type: object
+    BlockStatusEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        block_id:
+          type: integer
+        document_id:
+          type: integer
+        excerpt:
+          type: string
+        label:
+          type: string
+        status:
+          enum:
+            - discarded
+            - kept
+            - to_redo
+            - to_review
+          type: string
+        title:
+          type: string
+      required:
+        - actor
+        - excerpt
+      type: object
+    CancelledWakeupItem:
+      properties:
+        number:
+          type: integer
+        start:
+          type: string
+      required:
+        - number
+        - start
+      type: object
+    ChainRefusal:
+      properties:
+        cause:
+          type: string
+        label:
+          type: string
+        provider:
+          type: string
+      type: object
+    ClosedColdEvent:
+      properties:
+        days:
+          type: integer
+        days_text:
+          type: string
+        reason:
+          type: string
+        thread_id:
+          type: integer
+      required:
+        - days
+      type: object
+    ClosedEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        by_creator:
+          type: boolean
+        conclusion:
+          type: string
+        creator:
+          type: string
+        unanswered:
+          items:
+            $ref: '#/components/schemas/UnansweredRequest'
+          type: array
+      required:
+        - actor
+      type: object
+    ClosedNoAgentEvent:
+      properties:
+        reason:
+          type: string
+        wakeups:
+          allOf:
+            - items:
+                $ref: '#/components/schemas/CancelledWakeupItem'
+              type: array
+          nullable: true
+      required:
+        - wakeups
+      type: object
+    CreditExhaustedDetail:
+      properties:
+        client_zdr:
+          type: boolean
+        machine:
+          type: string
+        paused:
+          type: boolean
+        provider:
+          type: string
+        provider_label:
+          type: string
+        reason:
+          type: string
+        reset_cycle:
+          type: string
+        reset_paris:
+          type: string
+        resets_at:
+          type: string
+        session:
+          type: string
+        suspended:
+          type: boolean
+        target_tool:
+          type: string
+        utilization:
+          type: number
+        window:
+          type: string
+      required:
+        - session
+      type: object
+    CreditMovedDetail:
+      properties:
+        credit_reason:
+          type: string
+        model:
+          type: string
+        provider:
+          type: string
+        session:
+          type: string
+        tool:
+          type: string
+      type: object
+    DocumentEvent:
+      properties:
+        access_mode:
+          type: string
+        action:
+          enum:
+            - attach
+            - detach
+            - ready
+          type: string
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        archive_action:
+          enum:
+            - archive
+            - restore
+          type: string
+        audience:
+          type: string
+        block_count:
+          type: integer
+        blocks:
+          items:
+            type: integer
+          type: array
+        deck:
+          type: boolean
+        deck_id:
+          type: integer
+        deleted:
+          type: boolean
+        detail:
+          type: string
+        document_id:
+          type: integer
+        done:
+          type: boolean
+        effective_access_mode:
+          type: string
+        feedback:
+          type: boolean
+        filed:
+          type: boolean
+        files:
+          type: integer
+        last_at:
+          type: string
+        nature:
+          type: string
+        origin_thread_id:
+          type: integer
+        pin_action:
+          enum:
+            - pin
+            - unpin
+          type: string
+        round:
+          type: integer
+        summary:
+          type: string
+        thread_id:
+          type: integer
+        title:
+          type: string
+        updates:
+          type: integer
+        version:
+          type: integer
+      required:
+        - actor
+        - title
+      type: object
+    DocumentRemarkEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        document_id:
+          type: integer
+        title:
+          type: string
+      required:
+        - actor
+        - title
+      type: object
+    EndDoneEvent:
+      properties:
+        action:
+          type: integer
+        session:
+          type: string
+      required:
+        - session
+      type: object
+    EndFailedEvent:
+      properties:
+        action:
+          type: integer
+        reason:
+          type: string
+        session:
+          type: string
+      required:
+        - reason
+      type: object
+    EndRequestedEvent:
+      properties:
+        action:
+          type: integer
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        comment:
+          type: string
+        reason:
+          type: string
+        session:
+          type: string
+      required:
+        - actor
+        - session
+      type: object
+    EndWarnedEvent:
+      properties:
+        minutes:
+          type: number
+        session:
+          type: string
+      required:
+        - minutes
+        - session
+      type: object
+    EventActor:
+      properties:
+        kind:
+          enum:
+            - agent
+            - gateway
+            - human
+            - system
+          type: string
+        name:
+          type: string
+      type: object
+    EventData:
+      oneOf:
+        - $ref: '#/components/schemas/BlockRemarkEvent'
+        - $ref: '#/components/schemas/BlockStatusEvent'
+        - $ref: '#/components/schemas/ClosedColdEvent'
+        - $ref: '#/components/schemas/ClosedEvent'
+        - $ref: '#/components/schemas/ClosedNoAgentEvent'
+        - $ref: '#/components/schemas/DocumentEvent'
+        - $ref: '#/components/schemas/DocumentRemarkEvent'
+        - $ref: '#/components/schemas/EndDoneEvent'
+        - $ref: '#/components/schemas/EndFailedEvent'
+        - $ref: '#/components/schemas/EndRequestedEvent'
+        - $ref: '#/components/schemas/EndWarnedEvent'
+        - $ref: '#/components/schemas/GatewayProposalDecidedEvent'
+        - $ref: '#/components/schemas/GatewayProposalEvent'
+        - $ref: '#/components/schemas/GoalEvent'
+        - $ref: '#/components/schemas/InviteApprovedEvent'
+        - $ref: '#/components/schemas/InvitePendingEvent'
+        - $ref: '#/components/schemas/InviteRefusedEvent'
+        - $ref: '#/components/schemas/InvitedEvent'
+        - $ref: '#/components/schemas/JoinedEvent'
+        - $ref: '#/components/schemas/LaunchDoneEvent'
+        - $ref: '#/components/schemas/LaunchEvent'
+        - $ref: '#/components/schemas/LaunchFailedEvent'
+        - $ref: '#/components/schemas/LeftEvent'
+        - $ref: '#/components/schemas/MandateEvent'
+        - $ref: '#/components/schemas/OpenedEvent'
+        - $ref: '#/components/schemas/QuestionClosedEvent'
+        - $ref: '#/components/schemas/QuestionReminderEvent'
+        - $ref: '#/components/schemas/RemovedEvent'
+        - $ref: '#/components/schemas/RenamedEvent'
+        - $ref: '#/components/schemas/ReopenedEvent'
+        - $ref: '#/components/schemas/RequestWithdrawnEvent'
+        - $ref: '#/components/schemas/SecretForHumanEvent'
+        - $ref: '#/components/schemas/WaitingTurnEvent'
+        - $ref: '#/components/schemas/WakeEvent'
+        - $ref: '#/components/schemas/UnknownEventData'
+    GatewayEventDetail:
+      properties:
+        deadline:
+          type: string
+        gateway_id:
+          type: integer
+        history:
+          type: string
+        in:
+          type: string
+        never_joined:
+          type: boolean
+        step:
+          enum:
+            - code
+            - entry
+            - expired
+            - extended
+            - revoked
+            - soon
+          type: string
+      required:
+        - step
+      type: object
+    GatewayProposalDecidedEvent:
+      properties:
+        action:
+          type: string
+        decided_by:
+          type: string
+        gateway_id:
+          type: integer
+        name:
+          type: string
+        proposal_id:
+          type: integer
+        reason:
+          type: string
+        requester:
+          type: string
+        state:
+          enum:
+            - approved
+            - rejected
+          type: string
+      required:
+        - state
+      type: object
+    GatewayProposalEvent:
+      properties:
+        action:
+          type: string
+        duration_h:
+          type: integer
+        name:
+          type: string
+        permissions:
+          type: string
+        proposal_id:
+          type: integer
+        requester:
+          type: string
+        target_gateway_id:
+          type: integer
+      type: object
+    GoalEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        confirmed:
+          type: boolean
+        goal:
+          type: string
+        previous:
+          type: string
+      required:
+        - actor
+        - goal
+      type: object
+    HandoffDetail:
+      properties:
+        account_switch:
+          type: boolean
+        action_id:
+          type: integer
+        arbitration:
+          type: string
+        auto:
+          type: boolean
+        changes:
+          additionalProperties:
+            items:
+              type: string
+            type: array
+          type: object
+        context:
+          type: integer
+        handoff_id:
+          type: integer
+        hibernated:
+          type: boolean
+        model:
+          type: string
+        model_set:
+          type: boolean
+        predecessor:
+          type: string
+        predecessor_session_id:
+          type: integer
+        reason:
+          type: string
+        reasoning:
+          type: string
+        reasoning_set:
+          type: boolean
+        requested_by:
+          type: string
+        requester:
+          type: string
+        stage:
+          type: string
+        successor:
+          type: string
+        successor_session_id:
+          type: integer
+        threshold:
+          type: integer
+        tool:
+          type: string
+        trigger:
+          type: string
+      required:
+        - predecessor
+      type: object
+    InviteApprovedEvent:
+      properties:
+        action:
+          enum:
+            - lend_team
+            - thread_only
+          type: string
+        agent_id:
+          type: integer
+        agent_name:
+          type: string
+        direction:
+          type: string
+        invite_id:
+          type: integer
+        owner_name:
+          type: string
+        owner_user_id:
+          type: integer
+        reason:
+          type: string
+        team_name:
+          type: string
+      required:
+        - agent_name
+        - owner_name
+      type: object
+    InvitePendingEvent:
+      properties:
+        agent_id:
+          type: integer
+        agent_name:
+          type: string
+        invite_id:
+          type: integer
+        owner_name:
+          type: string
+        owner_user_id:
+          type: integer
+        requester_handle:
+          type: string
+        team_name:
+          type: string
+      required:
+        - agent_name
+        - owner_name
+        - requester_handle
+      type: object
+    InviteRefusedEvent:
+      properties:
+        action:
+          type: string
+        agent_id:
+          type: integer
+        agent_name:
+          type: string
+        invite_id:
+          type: integer
+        owner_name:
+          type: string
+        owner_user_id:
+          type: integer
+        requester_handle:
+          type: string
+      required:
+        - agent_name
+        - owner_name
+      type: object
+    InvitedEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        agent_id:
+          type: integer
+        auto:
+          type: boolean
+        because:
+          type: string
+        by_agent_id:
+          type: integer
+        by_session_id:
+          type: integer
+        cause:
+          enum:
+            - credit_exhausted
+            - credit_moved
+            - gateway
+            - handoff
+            - launch
+            - requested
+            - turn_cut_wait
+            - wake_failed
+            - zdr
+          type: string
+        credit:
+          $ref: '#/components/schemas/CreditExhaustedDetail'
+        credit_moved:
+          $ref: '#/components/schemas/CreditMovedDetail'
+        gateway:
+          $ref: '#/components/schemas/GatewayEventDetail'
+        handoff:
+          $ref: '#/components/schemas/HandoffDetail'
+        history:
+          type: string
+        invitee:
+          type: string
+        pending:
+          enum:
+            - accepted
+            - expired
+            - pending
+          type: string
+        provider:
+          type: string
+        reason:
+          type: string
+        refusals:
+          items:
+            $ref: '#/components/schemas/ChainRefusal'
+          type: array
+        session_id:
+          type: integer
+        wake_fail:
+          $ref: '#/components/schemas/WakeFailDetail'
+        zdr:
+          $ref: '#/components/schemas/ZDRDetail'
+      required:
+        - actor
+        - cause
+      type: object
+    JoinedEvent:
+      properties:
+        action:
+          type: integer
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        agent_id:
+          type: integer
+        approved_by:
+          type: integer
+        because:
+          type: string
+        by_agent_id:
+          type: integer
+        by_session_id:
+          type: integer
+        cause:
+          enum:
+            - gateway
+            - launch
+            - requested
+          type: string
+        gateway:
+          $ref: '#/components/schemas/GatewayEventDetail'
+        history:
+          type: string
+        participant:
+          type: string
+        provider:
+          type: string
+        reason:
+          type: string
+        refusals:
+          items:
+            $ref: '#/components/schemas/ChainRefusal'
+          type: array
+        session_id:
+          type: integer
+      required:
+        - actor
+        - cause
+        - participant
+      type: object
+    LaunchDoneEvent:
+      properties:
+        action:
+          type: integer
+        machine:
+          type: string
+        silent_seconds:
+          type: integer
+        tool:
+          type: string
+        where:
+          type: string
+      type: object
+    LaunchEvent:
+      properties:
+        action:
+          type: integer
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        isolation:
+          type: string
+        machine:
+          type: string
+        mode:
+          type: string
+        model:
+          type: string
+        model_source:
+          type: string
+        reasoning:
+          type: string
+        role:
+          type: string
+        tool:
+          type: string
+        where:
+          type: string
+      required:
+        - actor
+      type: object
+    LaunchFailedEvent:
+      properties:
+        abandoned_auto:
+          type: integer
+        action:
+          type: integer
+        kind:
+          type: string
+        label:
+          type: string
+        machine:
+          type: string
+        model:
+          type: string
+        origin_thread_id:
+          type: integer
+        path:
+          type: string
+        provider:
+          type: string
+        reason:
+          type: string
+        reason_code:
+          type: string
+        refusals:
+          items:
+            $ref: '#/components/schemas/ChainRefusal'
+          type: array
+        repository:
+          type: string
+        resets_at:
+          type: string
+        role:
+          type: string
+        session_id:
+          type: integer
+        sign_in:
+          type: boolean
+        state:
+          enum:
+            - failed
+            - rejected
+          type: string
+        target_thread_id:
+          type: integer
+        tool:
+          type: string
+      required:
+        - reason
+      type: object
+    LeftEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        agent_id:
+          type: integer
+        auto:
+          type: boolean
+        creator:
+          type: string
+        creator_agent_id:
+          type: integer
+        creator_session_id:
+          type: integer
+        mandate_lifted:
+          type: boolean
+        reason:
+          type: string
+        session_id:
+          type: integer
+        who:
+          type: string
+        who_detail:
+          $ref: '#/components/schemas/LeftWhoDetail'
+      required:
+        - actor
+      type: object
+    LeftWhoDetail:
+      properties:
+        code:
+          type: string
+        color_hex:
+          type: string
+        color_slot:
+          type: integer
+        handle:
+          type: string
+        name:
+          type: string
+        repo:
+          type: string
+        role:
+          type: string
+      type: object
+    MandateEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        human_spoke_at:
+          type: string
+        line:
+          type: string
+      required:
+        - actor
+      type: object
+    OpenedEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        launch:
+          type: boolean
+        outside:
+          type: boolean
+        thread_type:
+          type: string
+        with:
+          items:
+            type: string
+          type: array
+      required:
+        - actor
+      type: object
+    QuestionClosedEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        request_id:
+          type: integer
+      required:
+        - actor
+      type: object
+    QuestionReminderEvent:
+      properties:
+        remind_at:
+          type: string
+        request_id:
+          type: integer
+      type: object
+    RemovedEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        agent_id:
+          type: integer
+        auto:
+          type: boolean
+        by_agent_id:
+          type: integer
+        by_session_id:
+          type: integer
+        cause:
+          enum:
+            - availability
+            - departure
+            - gateway
+            - left_self
+            - muted
+            - requested
+            - session_ended
+            - system
+            - team
+          type: string
+        creator:
+          type: string
+        creator_agent_id:
+          type: integer
+        creator_session_id:
+          type: integer
+        end_reason:
+          enum:
+            - detached
+            - expired
+            - failed
+            - handoff
+            - hibernated
+            - restarted
+            - session_left
+            - stop_requested
+            - token_revoked
+          type: string
+        exited:
+          type: boolean
+        gateway:
+          $ref: '#/components/schemas/GatewayEventDetail'
+        left_self:
+          type: boolean
+        mandate_lifted:
+          type: boolean
+        owner:
+          type: string
+        reason:
+          type: string
+        removed:
+          type: string
+        session_id:
+          type: integer
+        team:
+          type: string
+        third_party:
+          type: boolean
+      required:
+        - actor
+        - cause
+        - removed
+      type: object
+    RenamedEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        new:
+          type: string
+        old:
+          type: string
+        role:
+          type: string
+        session:
+          type: string
+      required:
+        - actor
+      type: object
+    ReopenedEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        reason:
+          type: string
+      required:
+        - actor
+      type: object
+    RequestWithdrawnEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        reason:
+          type: string
+        request_id:
+          type: integer
+      required:
+        - actor
+      type: object
+    SecretForHumanEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        expires_at:
+          type: string
+        label:
+          type: string
+        secret_id:
+          type: integer
+        ttl_minutes:
+          type: integer
+      required:
+        - actor
+        - label
+        - secret_id
+      type: object
+    UnansweredRequest:
+      properties:
+        recipients:
+          items:
+            type: string
+          type: array
+        request_id:
+          type: integer
+      required:
+        - request_id
+      type: object
+    UnknownEventData:
+      additionalProperties: true
+      type: object
+    WaitingTurnEvent:
+      properties:
+        message_ids:
+          items:
+            type: integer
+          type: array
+        session:
+          type: string
+        session_id:
+          type: integer
+        since:
+          type: string
+      type: object
+    WakeEvent:
+      properties:
+        actor:
+          $ref: '#/components/schemas/EventActor'
+        cadence:
+          type: string
+        cause:
+          type: string
+        delivered_to:
+          type: integer
+        next_fire_at:
+          type: string
+        number:
+          type: integer
+        reason:
+          type: string
+        text:
+          type: string
+        what:
+          enum:
+            - occurrence
+            - set
+            - stop
+          type: string
+      required:
+        - actor
+      type: object
+    WakeFailDetail:
+      properties:
+        machine:
+          type: string
+        reason:
+          type: string
+        reason_code:
+          type: string
+        session:
+          type: string
+        session_id:
+          type: integer
+        sign_in:
+          type: boolean
+        tool:
+          type: string
+      required:
+        - reason
+        - session
+      type: object
+    ZDRDetail:
+      properties:
+        client:
+          type: boolean
+        label:
+          type: string
+        sessions:
+          items:
+            type: string
+          type: array
+        subscription:
+          type: string
+      required:
+        - label
+      type: object

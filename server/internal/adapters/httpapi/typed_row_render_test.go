@@ -1,13 +1,13 @@
 package httpapi
 
-// A thread line written today (typed JSON, #1163) must read on screen like the
-// line the same event used to be (flat legacy JSON). The corpus scripts replay
-// old rows only; this test builds, for each event the writers emit, the typed
-// row and the legacy row of the same event, normalizes both the way the messages
-// endpoint does, is rendered by the web renderer in French and in English, and the
-// strings compared. The server half is this file; the screen half is
-// tests/front/typed-rows.test.mjs, which renders the fixture written here. No
-// database is opened.
+// A thread line written today (typed JSON, #1163) and the line the same event used
+// to be (flat legacy JSON) are served to the screens as the same typed event. The
+// corpus scripts replay old rows only; this test builds, for each event the
+// writers emit, the typed row and the legacy row of the same event and normalizes
+// both the way the messages endpoint does. The server half is this file; the
+// screen half is tests/front/typed-rows.test.mjs, which renders the fixture
+// written here and compares each sentence with the one the screens showed before.
+// No database is opened.
 
 import (
 	"bytes"
@@ -140,8 +140,8 @@ func renderRows() []renderCase {
 			legacy: `{"action":9,"reason":"timeout"}`, content: "Session termination failed (action #9): timeout"},
 		{name: "closed cold", improved: true, typed: domain.ClosedColdEvent{Days: 30, HasDays: true, Reason: "cold", ThreadID: 5},
 			legacy: `{"reason":"cold"}`, content: "Thread closed automatically after inactivity."},
-		{name: "closed no agent", typed: domain.ClosedNoAgentEvent{Reason: domain.ThreadClosedReasonNoAgent, Wakeups: []domain.CancelledWakeupItem{{Number: 1, Start: "x"}}},
-			legacy: `{"reason":"` + domain.ThreadClosedReasonNoAgent + `","wakeups":[{"number":1,"start":"x"}]}`, content: "Thread closed: no agent left."},
+		{name: "closed no agent", typed: domain.ClosedNoAgentEvent{Reason: string(domain.ThreadClosedReasonNoAgent), Wakeups: []domain.CancelledWakeupItem{{Number: 1, Start: "x"}}},
+			legacy: `{"reason":"` + string(domain.ThreadClosedReasonNoAgent) + `","wakeups":[{"number":1,"start":"x"}]}`, content: "Thread closed: no agent left."},
 		{name: "waiting turn", typed: domain.WaitingTurnEvent{MessageIDs: []int64{3}, SessionID: 5, Since: "2026-12-19T10:00:00Z"},
 			legacy: `{"session_id":5,"message_ids":[3],"since":"2026-12-19T10:00:00Z"}`, content: "⏳ a@m (abcde) is busy with a turn — 1 message(s) waiting for delivery."},
 		{name: "document archived", typed: domain.DocumentEvent{Actor: human("Louis"), ArchiveAction: domain.DocumentArchiveActionArchive, Deck: true, DocumentID: 9, ThreadID: 5, Title: "Plan"},
@@ -187,21 +187,18 @@ func wireRow(t *testing.T, event string, raw []byte, content, causedBy string) m
 }
 
 // typedRowsFixture is the data the screen test (tests/front/typed-rows.test.mjs)
-// renders: for each case the wire row of the typed line and of the legacy line.
+// renders: the wire row of each case.
 const typedRowsFixture = "../../../../tests/front/fixtures/typed-rows.json"
 
 type fixtureCase struct {
-	Name     string         `json:"name"`
-	Improved bool           `json:"improved,omitempty"`
-	Raw      bool           `json:"raw,omitempty"`
-	Content  string         `json:"content"`
-	Typed    map[string]any `json:"typed"`
-	Legacy   map[string]any `json:"legacy"`
+	Name    string         `json:"name"`
+	Content string         `json:"content"`
+	Row     map[string]any `json:"row"`
 }
 
 // The typed and the legacy line of each event go through normalizeSystemEvent to
-// the same event name, and the rows the screen test renders are exactly the ones
-// computed here: rewrite the fixture with UPDATE_TYPED_ROWS=1.
+// the same event, and the rows the screen test renders are
+// exactly the ones computed here: rewrite the fixture with UPDATE_TYPED_ROWS=1.
 func TestTypedRowsMatchTheLegacyRowsOnTheServer(t *testing.T) {
 	var fixture []fixtureCase
 	for _, c := range renderRows() {
@@ -213,11 +210,13 @@ func TestTypedRowsMatchTheLegacyRowsOnTheServer(t *testing.T) {
 			kind = domain.EventKind(c.kind)
 		}
 		typed := wireRow(t, string(kind), raw, c.content, c.causedBy)
-		legacy := wireRow(t, string(kind), []byte(c.legacy), c.content, c.causedBy)
-		if !c.improved && !c.raw && typed["event"] != legacy["event"] {
-			t.Errorf("%s: event %q (typed) != %q (legacy)", c.name, typed["event"], legacy["event"])
+		if c.legacy != "" || c.improved {
+			legacy := wireRow(t, string(kind), []byte(c.legacy), c.content, c.causedBy)
+			if !c.improved && !c.raw && typed["event"] != legacy["event"] {
+				t.Errorf("%s: event %q (typed) != %q (legacy)", c.name, typed["event"], legacy["event"])
+			}
 		}
-		fixture = append(fixture, fixtureCase{Name: c.name, Improved: c.improved, Raw: c.raw, Content: c.content, Typed: typed, Legacy: legacy})
+		fixture = append(fixture, fixtureCase{Name: c.name, Content: c.content, Row: typed})
 	}
 	got, err := json.MarshalIndent(fixture, "", "  ")
 	if err != nil {
@@ -238,14 +237,14 @@ func TestTypedRowsMatchTheLegacyRowsOnTheServer(t *testing.T) {
 	}
 }
 
-func TestReopenedWithoutReasonWritesLikeBefore(t *testing.T) {
-	event, raw, err := domain.ReopenedLine(domain.HumanEventActor("louis@agora"), "")
-	if err != nil || event != "reopened" || raw != nil {
-		t.Fatalf("ReopenedLine without reason = %q %s %v", event, raw, err)
+func TestReopenedWithoutReasonKeepsItsActor(t *testing.T) {
+	event, raw, err := domain.EncodeEventFields(domain.ReopenedEvent{Actor: domain.HumanEventActor("louis@agora")})
+	if err != nil || event != "reopened" || string(raw) != `{"actor":{"kind":"human","name":"louis@agora"}}` {
+		t.Fatalf("reopened without reason = %q %s %v", event, raw, err)
 	}
 }
 
-func TestSharedHandoffLineKeepsTheLegacyKeysOfATypedRow(t *testing.T) {
+func TestSharedHandoffLineKeepsTheKeysOfATypedRow(t *testing.T) {
 	_, raw, err := domain.EncodeThreadEvent(domain.InvitedEvent{Cause: domain.InviteCauseHandoff,
 		Handoff: &domain.HandoffDetail{HandoffID: 3, Predecessor: "a@m#abcde", Successor: "a@m#fghij", PredecessorSessionID: 7, SuccessorSessionID: 8, Reason: "private"}})
 	if err != nil {
@@ -253,11 +252,17 @@ func TestSharedHandoffLineKeepsTheLegacyKeysOfATypedRow(t *testing.T) {
 	}
 	_, data := normalizeSystemEvent("invited", mustMap(t, raw), "", "")
 	content, shared := domain.SharedHandoffLine(data)
-	if shared["ancienne"] != "a@m#abcde" || shared["releve"] != "a@m#fghij" || shared["par"] != "relais" {
-		t.Errorf("legacy keys lost: %v", shared)
+	sharedRaw, err := json.Marshal(shared)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, leaked := shared["reason"]; leaked {
-		t.Errorf("private reason kept: %v", shared)
+	served := mustMap(t, sharedRaw)
+	h, _ := served["handoff"].(map[string]any)
+	if h["predecessor"] != "a@m#abcde" || h["successor"] != "a@m#fghij" || served["cause"] != "handoff" {
+		t.Errorf("keys lost: %v", served)
+	}
+	if _, leaked := h["reason"]; leaked {
+		t.Errorf("private reason kept: %v", served)
 	}
 	if content != domain.HandoffLineContent("a@m#abcde", "a@m#fghij") {
 		t.Errorf("content = %q", content)

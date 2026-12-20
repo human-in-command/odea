@@ -238,19 +238,19 @@ type presenceJSON struct {
 }
 
 type driftJSON struct {
-	ID           int64           `json:"id"`
-	RepositoryID int64           `json:"repository_id"`
-	MachineID    int64           `json:"machine_id"`
-	Machine      string          `json:"machine"`
-	Fingerprint  string          `json:"fingerprint"`
-	Kind         string          `json:"kind"`
-	Subject      string          `json:"subject"`
-	Summary      string          `json:"summary"`
-	Details      json.RawMessage `json:"details"`
-	DetectedAt   string          `json:"detected_at"`
-	ResolvedAt   *string         `json:"resolved_at"`
-	ResolvedBy   *string         `json:"resolved_by"`
-	Resolution   *string         `json:"resolution"`
+	ID           int64            `json:"id"`
+	RepositoryID int64            `json:"repository_id"`
+	MachineID    int64            `json:"machine_id"`
+	Machine      string           `json:"machine"`
+	Fingerprint  string           `json:"fingerprint"`
+	Kind         domain.DriftKind `json:"kind"`
+	Subject      string           `json:"subject"`
+	Summary      string           `json:"summary"`
+	Details      json.RawMessage  `json:"details"`
+	DetectedAt   string           `json:"detected_at"`
+	ResolvedAt   *string          `json:"resolved_at"`
+	ResolvedBy   *string          `json:"resolved_by"`
+	Resolution   *string          `json:"resolution"`
 }
 
 type mandateJSON struct {
@@ -319,7 +319,7 @@ func driftToJSON(d domain.RepositoryDrift) driftJSON {
 		MachineID:    d.MachineID,
 		Machine:      d.MachineName,
 		Fingerprint:  d.Fingerprint,
-		Kind:         d.Kind,
+		Kind:         domain.DriftKind(d.Kind),
 		Subject:      d.Subject,
 		Summary:      d.Summary,
 		Details:      rawJSONOrNull(d.Details),

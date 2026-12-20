@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -51,43 +50,28 @@ type deckFileGroupInput struct {
 
 // groupDeckFileEvent folds one more file into the event data of the previous
 // file message, when that message holds a file count, was last touched within
-// the grouping window and not in the future. It keeps every key it does not
-// own. It reports false when the new file must open a message of its own.
+// the grouping window and not in the future. The data it returns is the document
+// event re-encoded from the typed one, so only the keys of a document event
+// remain. It reports false when the new file must open a message of its own.
 func groupDeckFileEvent(rawEventData []byte, createdAt, now time.Time, in deckFileGroupInput) ([]byte, int, bool, error) {
-	var prevData map[string]json.RawMessage
-	if len(rawEventData) == 0 || json.Unmarshal(rawEventData, &prevData) != nil || prevData == nil {
+	if len(rawEventData) == 0 {
 		return nil, 0, false, nil
 	}
-	prevCount := 0
-	rawCount, ok := prevData["files"]
-	if !ok {
-		rawCount, ok = prevData["fichiers"]
+	decoded, err := domain.DecodeThreadEvent(string(domain.EventKindDocument), rawEventData, "", "")
+	prev, isDocument := decoded.(domain.DocumentEvent)
+	if !isDocument || (err != nil && !errors.Is(err, domain.ErrIncompleteEvent)) {
+		return nil, 0, false, nil
 	}
-	if ok {
-		var f float64
-		if json.Unmarshal(rawCount, &f) == nil && f >= 1 {
-			prevCount = int(f)
-		}
-	}
-	gap := now.Sub(lastDeckFileAt(prevData, createdAt))
+	prevCount := prev.Files
+	gap := now.Sub(lastDeckFileAt(prev.LastAt, createdAt))
 	if prevCount < 1 || gap < 0 || gap > deckFileGroupingWindow {
 		return nil, 0, false, nil
 	}
 	newCount := prevCount + 1
 	var blocs []int64
-	rawBlocksField, ok := prevData["blocks"]
-	if !ok {
-		rawBlocksField, ok = prevData["blocs"]
-	}
-	if ok {
-		var rawBlocs []json.RawMessage
-		if json.Unmarshal(rawBlocksField, &rawBlocs) == nil {
-			for _, b := range rawBlocs {
-				var bf float64
-				if json.Unmarshal(b, &bf) == nil && bf > 0 {
-					blocs = append(blocs, int64(bf))
-				}
-			}
+	for _, b := range prev.Blocks {
+		if b > 0 {
+			blocs = append(blocs, b)
 		}
 	}
 	blocs = append(blocs, in.blockID)
@@ -99,23 +83,15 @@ func groupDeckFileEvent(rawEventData []byte, createdAt, now time.Time, in deckFi
 }
 
 // lastDeckFileAt is when the previous file message was last touched: its
-// "dernier" stamp when it holds a readable one, else the message creation time.
-func lastDeckFileAt(prevData map[string]json.RawMessage, createdAt time.Time) time.Time {
-	raw, ok := prevData["last_at"]
-	if !ok {
-		raw, ok = prevData["dernier"]
-	}
-	if !ok {
+// last-touched stamp when it holds a readable one, else the message creation time.
+func lastDeckFileAt(lastAt string, createdAt time.Time) time.Time {
+	if lastAt == "" {
 		return createdAt.UTC()
 	}
-	var rawLast string
-	if json.Unmarshal(raw, &rawLast) != nil || rawLast == "" {
-		return createdAt.UTC()
-	}
-	if parsed, err := time.Parse(time.RFC3339Nano, rawLast); err == nil {
+	if parsed, err := time.Parse(time.RFC3339Nano, lastAt); err == nil {
 		return parsed.UTC()
 	}
-	if parsed, err := time.Parse(time.RFC3339, rawLast); err == nil {
+	if parsed, err := time.Parse(time.RFC3339, lastAt); err == nil {
 		return parsed.UTC()
 	}
 	return createdAt.UTC()

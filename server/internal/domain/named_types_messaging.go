@@ -334,52 +334,63 @@ type MessageEvent string
 
 // Message system events.
 const (
-	MessageEventBlockRemark      MessageEvent = "block_remark"
-	MessageEventBlockStatus      MessageEvent = "block_status"
-	MessageEventClosed           MessageEvent = "closed"
-	MessageEventClosedCold       MessageEvent = "closed_cold"
-	MessageEventDocument         MessageEvent = "document"
-	MessageEventDocumentRemark   MessageEvent = "document_remark"
-	MessageEventEffort           MessageEvent = "effort"
-	MessageEventEndDone          MessageEvent = "end_done"
-	MessageEventEndFailed        MessageEvent = "end_failed"
-	MessageEventEndRequested     MessageEvent = "end_requested"
-	MessageEventEndWarned        MessageEvent = "end_warned"
-	MessageEventGoal             MessageEvent = "goal"
-	MessageEventInvited          MessageEvent = "invited"
-	MessageEventJoined           MessageEvent = "joined"
-	MessageEventLaunch           MessageEvent = "launch"
-	MessageEventLaunchDone       MessageEvent = "launch_done"
-	MessageEventLaunchFailed     MessageEvent = "launch_failed"
-	MessageEventLeft             MessageEvent = "left"
-	MessageEventMandate          MessageEvent = "mandate"
-	MessageEventOpened           MessageEvent = "opened"
-	MessageEventQuestionClosed   MessageEvent = "question_closed"
-	MessageEventRemoved          MessageEvent = "removed"
-	MessageEventRenamed          MessageEvent = "renamed"
-	MessageEventReopened         MessageEvent = "reopened"
-	MessageEventRequestWithdrawn MessageEvent = "request_withdrawn"
-	MessageEventStepAdded        MessageEvent = "step_added"
-	MessageEventStepRemoved      MessageEvent = "step_removed"
-	MessageEventStepStatus       MessageEvent = "step_status"
-	MessageEventWaitingTurn      MessageEvent = "waiting_turn"
-	MessageEventWake             MessageEvent = "wake"
+	MessageEventBlockRemark            MessageEvent = "block_remark"
+	MessageEventBlockStatus            MessageEvent = "block_status"
+	MessageEventClosed                 MessageEvent = "closed"
+	MessageEventClosedCold             MessageEvent = "closed_cold"
+	MessageEventClosedNoAgent          MessageEvent = "closed_no_agent"
+	MessageEventDocument               MessageEvent = "document"
+	MessageEventDocumentRemark         MessageEvent = "document_remark"
+	MessageEventEffort                 MessageEvent = "effort"
+	MessageEventEndDone                MessageEvent = "end_done"
+	MessageEventEndFailed              MessageEvent = "end_failed"
+	MessageEventEndRequested           MessageEvent = "end_requested"
+	MessageEventEndWarned              MessageEvent = "end_warned"
+	MessageEventGatewayProposal        MessageEvent = "gateway_proposal"
+	MessageEventGatewayProposalDecided MessageEvent = "gateway_proposal_decided"
+	MessageEventGoal                   MessageEvent = "goal"
+	MessageEventInviteApproved         MessageEvent = "invite_approved"
+	MessageEventInvitePending          MessageEvent = "invite_pending"
+	MessageEventInviteRefused          MessageEvent = "invite_refused"
+	MessageEventInvited                MessageEvent = "invited"
+	MessageEventJoined                 MessageEvent = "joined"
+	MessageEventLaunch                 MessageEvent = "launch"
+	MessageEventLaunchDone             MessageEvent = "launch_done"
+	MessageEventLaunchFailed           MessageEvent = "launch_failed"
+	MessageEventLeft                   MessageEvent = "left"
+	MessageEventMandate                MessageEvent = "mandate"
+	MessageEventOpened                 MessageEvent = "opened"
+	MessageEventQuestionClosed         MessageEvent = "question_closed"
+	MessageEventQuestionReminder       MessageEvent = "question_reminder"
+	MessageEventRemoved                MessageEvent = "removed"
+	MessageEventRenamed                MessageEvent = "renamed"
+	MessageEventReopened               MessageEvent = "reopened"
+	MessageEventRequestWithdrawn       MessageEvent = "request_withdrawn"
+	MessageEventSecretForHuman         MessageEvent = "secret_for_human"
+	MessageEventStepAdded              MessageEvent = "step_added"
+	MessageEventStepRemoved            MessageEvent = "step_removed"
+	MessageEventStepStatus             MessageEvent = "step_status"
+	MessageEventWaitingTurn            MessageEvent = "waiting_turn"
+	MessageEventWake                   MessageEvent = "wake"
 )
 
-// AllMessageEvents returns every system message event.
+var legacyMessageEvents = []MessageEvent{
+	MessageEventEffort,
+	MessageEventStepAdded,
+	MessageEventStepRemoved,
+	MessageEventStepStatus,
+}
+
+// AllMessageEvents returns every system message event: AllEventKinds plus
+// historical event names still carried by older messages.
 func AllMessageEvents() []MessageEvent {
-	return []MessageEvent{
-		MessageEventBlockRemark, MessageEventBlockStatus, MessageEventClosed,
-		MessageEventClosedCold, MessageEventDocument, MessageEventDocumentRemark,
-		MessageEventEffort, MessageEventEndDone, MessageEventEndFailed,
-		MessageEventEndRequested, MessageEventEndWarned, MessageEventGoal,
-		MessageEventInvited, MessageEventJoined, MessageEventLaunch,
-		MessageEventLaunchDone, MessageEventLaunchFailed, MessageEventLeft,
-		MessageEventMandate, MessageEventOpened, MessageEventQuestionClosed,
-		MessageEventRemoved, MessageEventRenamed, MessageEventReopened,
-		MessageEventRequestWithdrawn, MessageEventStepAdded, MessageEventStepRemoved,
-		MessageEventStepStatus, MessageEventWaitingTurn, MessageEventWake,
+	kinds := AllEventKinds()
+	out := make([]MessageEvent, 0, len(kinds)+len(legacyMessageEvents))
+	for _, k := range kinds {
+		out = append(out, MessageEvent(k))
 	}
+	out = append(out, legacyMessageEvents...)
+	return out
 }
 
 // Valid reports whether e is one of the closed list.
@@ -402,6 +413,160 @@ func AllPresetPlaces() []PresetPlace {
 
 // Valid reports whether p is one of the closed list.
 func (p PresetPlace) Valid() bool { return inList(p, AllPresetPlaces()) }
+
+// ThreadMarkKind is the kind of mark a viewer puts on a thread (thread_pins.kind).
+type ThreadMarkKind string
+
+// Thread mark kinds.
+const (
+	ThreadMarkKindPin        ThreadMarkKind = "pin"
+	ThreadMarkKindWaiting    ThreadMarkKind = "waiting"
+	ThreadMarkKindBackground ThreadMarkKind = "background"
+)
+
+// AllThreadMarkKinds returns every thread mark kind.
+func AllThreadMarkKinds() []ThreadMarkKind {
+	return []ThreadMarkKind{ThreadMarkKindPin, ThreadMarkKindWaiting, ThreadMarkKindBackground}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k ThreadMarkKind) Valid() bool { return inList(k, AllThreadMarkKinds()) }
+
+// AuthFactorKind is the kind of an authentication factor change alert.
+type AuthFactorKind string
+
+// Auth factor kinds.
+const (
+	AuthFactorKindPasskey AuthFactorKind = "passkey"
+	AuthFactorKindCode    AuthFactorKind = "code"
+)
+
+// AllAuthFactorKinds returns every auth factor kind.
+func AllAuthFactorKinds() []AuthFactorKind {
+	return []AuthFactorKind{AuthFactorKindPasskey, AuthFactorKindCode}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k AuthFactorKind) Valid() bool { return inList(k, AllAuthFactorKinds()) }
+
+// InviteStatus is the status of a participant invitation outcome.
+type InviteStatus string
+
+// Invite statuses.
+const (
+	InviteStatusPendingOwnerApproval InviteStatus = "pending_owner_approval"
+	InviteStatusWaitingForSession    InviteStatus = "waiting_for_session"
+)
+
+// AllInviteStatuses returns every invite status.
+func AllInviteStatuses() []InviteStatus {
+	return []InviteStatus{InviteStatusPendingOwnerApproval, InviteStatusWaitingForSession}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s InviteStatus) Valid() bool { return inList(s, AllInviteStatuses()) }
+
+// AnnouncementWireState is the take state of an announcement on the wire.
+type AnnouncementWireState string
+
+// Announcement take states.
+const (
+	AnnouncementWireStateOpen  AnnouncementWireState = "open"
+	AnnouncementWireStateTaken AnnouncementWireState = "taken"
+)
+
+// AllAnnouncementWireStates returns every announcement take state.
+func AllAnnouncementWireStates() []AnnouncementWireState {
+	return []AnnouncementWireState{AnnouncementWireStateOpen, AnnouncementWireStateTaken}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s AnnouncementWireState) Valid() bool { return inList(s, AllAnnouncementWireStates()) }
+
+// GatewayPresenceState is the presence state of a code gateway.
+type GatewayPresenceState string
+
+// Gateway presence states.
+const (
+	GatewayPresenceStateNever  GatewayPresenceState = "never"
+	GatewayPresenceStateActive GatewayPresenceState = "active"
+	GatewayPresenceStateSeen   GatewayPresenceState = "seen"
+	GatewayPresenceStateSilent GatewayPresenceState = "silent"
+)
+
+// AllGatewayPresenceStates returns every gateway presence state.
+func AllGatewayPresenceStates() []GatewayPresenceState {
+	return []GatewayPresenceState{
+		GatewayPresenceStateNever, GatewayPresenceStateActive,
+		GatewayPresenceStateSeen, GatewayPresenceStateSilent,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s GatewayPresenceState) Valid() bool { return inList(s, AllGatewayPresenceStates()) }
+
+// AvailabilityActivityState is the state of an availability activity item.
+type AvailabilityActivityState string
+
+// Availability activity states.
+const (
+	AvailabilityActivityStateOpen     AvailabilityActivityState = "open"
+	AvailabilityActivityStateTaken    AvailabilityActivityState = "taken"
+	AvailabilityActivityStateReleased AvailabilityActivityState = "released"
+	AvailabilityActivityStateRevoked  AvailabilityActivityState = "revoked"
+)
+
+// AllAvailabilityActivityStates returns every availability activity state.
+func AllAvailabilityActivityStates() []AvailabilityActivityState {
+	return []AvailabilityActivityState{
+		AvailabilityActivityStateOpen, AvailabilityActivityStateTaken,
+		AvailabilityActivityStateReleased, AvailabilityActivityStateRevoked,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s AvailabilityActivityState) Valid() bool { return inList(s, AllAvailabilityActivityStates()) }
+
+// OrgAccountState is the state of an organization account (users.state).
+type OrgAccountState string
+
+// Org account states.
+const (
+	OrgAccountStateActive    OrgAccountState = "active"
+	OrgAccountStateSuspended OrgAccountState = "suspended"
+)
+
+// AllOrgAccountStates returns every org account state.
+func AllOrgAccountStates() []OrgAccountState {
+	return []OrgAccountState{OrgAccountStateActive, OrgAccountStateSuspended}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s OrgAccountState) Valid() bool { return inList(s, AllOrgAccountStates()) }
+
+// WelcomeRepoQuestionKind is the kind of a welcome repository question.
+type WelcomeRepoQuestionKind string
+
+// Welcome repository question kinds.
+const (
+	WelcomeRepoQuestionKindMissingSheet WelcomeRepoQuestionKind = "missing_sheet"
+	WelcomeRepoQuestionKindMachineDrift WelcomeRepoQuestionKind = "machine_drift"
+	WelcomeRepoQuestionKindToReview     WelcomeRepoQuestionKind = "to_review"
+	WelcomeRepoQuestionKindDisputed     WelcomeRepoQuestionKind = "disputed"
+	WelcomeRepoQuestionKindStale        WelcomeRepoQuestionKind = "stale"
+)
+
+// AllWelcomeRepoQuestionKinds returns every welcome repository question kind.
+func AllWelcomeRepoQuestionKinds() []WelcomeRepoQuestionKind {
+	return []WelcomeRepoQuestionKind{
+		WelcomeRepoQuestionKindMissingSheet, WelcomeRepoQuestionKindMachineDrift,
+		WelcomeRepoQuestionKindToReview, WelcomeRepoQuestionKindDisputed,
+		WelcomeRepoQuestionKindStale,
+	}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k WelcomeRepoQuestionKind) Valid() bool { return inList(k, AllWelcomeRepoQuestionKinds()) }
 
 // inList reports whether v is one of the listed values.
 func inList[T comparable](v T, all []T) bool {

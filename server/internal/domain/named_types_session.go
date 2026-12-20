@@ -551,21 +551,3 @@ func AllEffortLevels() []EffortLevel {
 
 // Valid reports whether e is one of the closed list.
 func (e EffortLevel) Valid() bool { return inList(e, AllEffortLevels()) }
-
-// MachineKind is the kind of an enrolled machine or application
-// (machines.kind, enrollments.kind).
-type MachineKind string
-
-// Machine kinds.
-const (
-	MachineKindMachine     MachineKind = "machine"
-	MachineKindApplication MachineKind = "application"
-)
-
-// AllMachineKinds returns every machine kind.
-func AllMachineKinds() []MachineKind {
-	return []MachineKind{MachineKindMachine, MachineKindApplication}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k MachineKind) Valid() bool { return inList(k, AllMachineKinds()) }

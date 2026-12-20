@@ -17,8 +17,7 @@ import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, mark
   foldedSection } from './thread.js';
 import { classifyThreads } from './thread-sections-pure.js';
 import { openNewThread } from './participants.js';
-import { previewDepartureEl, refNodes, rememberRefs, renderText } from './messages.js';
-import { departureOf } from './departure-pure.js';
+import { refNodes, rememberRefs, renderText } from './messages.js';
 import { tn, tp } from './i18n-pure.js';
 import { compareKeys, threadSignature, RESTARTS, questionAuthor as questionCardAuthor,
   readableExcerpt, forYouThreadWorking, forYouThreadBackgroundJob,
@@ -456,7 +455,6 @@ export function ptThread(f, narrow) {
   const panelG = management.panel;
   function openManagement() { closePmenu(); management.ouvrir(); }
   const latest = (f.excerpts || [])[0];
-  const departure = (f.excerpts || []).map(departureOf).find(Boolean) || null;
   // The whole card opens the thread. A text selection does not navigate, copy-paste stays
   // possible: it is measured at click, and at mousedown before it, since a click completing
   // it collapses it before the click event.
@@ -489,10 +487,7 @@ export function ptThread(f, narrow) {
     waitingLine(f, 'pt-waiting'),
     f.goal ? h('div', { class: 'pt-goal' }, h('span', { class: 'k', text: tp('pt.goal') }), f.goal)
       : h('div', { class: 'pt-goal none', text: tp('pt.no_goal') }),
-    // A voluntary departure among the last messages shows on the card (icon, session color,
-    // reason).
-    departure ? previewDepartureEl(departure, 'pt-depart') : null,
-    latest && !departureOf(latest) ? h('div', { class: 'pt-x' },
+    latest ? h('div', { class: 'pt-x' },
       h('span', { class: 'pt-xh', title: sessionAddress(excerptAuthor(latest)) }, doSessionName(excerptAuthor(latest)),
         excerptAge(latest)),
       // The excerpt as plain text (no ** nor `, no agents' line).

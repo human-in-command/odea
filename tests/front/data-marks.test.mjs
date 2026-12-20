@@ -72,7 +72,7 @@ test('legacy repository_zdr and zdr_required callers are completely removed from
 
 test('a thread says which subscription is not ZDR', () => {
   setAppLanguage('fr');
-  const sys = (d) => ({ id: 1, kind: 'system', event: 'invited', event_data: { par: 'zdr', ...d }, content: '' });
+  const sys = (d) => ({ id: 1, kind: 'system', event: 'invited', event_data: { cause: 'zdr', zdr: d }, content: '' });
   const talk = sys({ subscription: 'anthropic', label: 'Claude Code', client: false });
   assert.equal(eventRendering(talk).texte, 'Claude n’est pas ZDR : discutez librement, hors données confidentielles du client');
   assert.equal(classifyEvent(talk), null);

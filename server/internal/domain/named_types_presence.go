@@ -44,25 +44,3 @@ func AllHumanPresenceStates() []HumanPresenceState {
 
 // Valid reports whether s is one of the closed list.
 func (s HumanPresenceState) Valid() bool { return inList(s, AllHumanPresenceStates()) }
-
-// GatewayPresenceState is the seen-state of a code gateway (guest) presence.
-type GatewayPresenceState string
-
-// Gateway presence states.
-const (
-	GatewayPresenceStateNever  GatewayPresenceState = "never"
-	GatewayPresenceStateActive GatewayPresenceState = "active"
-	GatewayPresenceStateSeen   GatewayPresenceState = "seen"
-	GatewayPresenceStateSilent GatewayPresenceState = "silent"
-)
-
-// AllGatewayPresenceStates returns every gateway presence state.
-func AllGatewayPresenceStates() []GatewayPresenceState {
-	return []GatewayPresenceState{
-		GatewayPresenceStateNever, GatewayPresenceStateActive,
-		GatewayPresenceStateSeen, GatewayPresenceStateSilent,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s GatewayPresenceState) Valid() bool { return inList(s, AllGatewayPresenceStates()) }

@@ -21,7 +21,22 @@ func main() {
 	differences := flag.String("differences", "api/openapi-differences", "folder of the frozen differences between the OpenAPI file and the code, one file per domain (with -openapi)")
 	untypable := flag.String("untypable", "api/untypable-routes.txt", "frozen list of routes the program cannot type (with -openapi)")
 	report := flag.Bool("report", false, "print the current lists instead of checking them (with -openapi)")
+	emitEvents := flag.Bool("emit-event-schemas", false, "print the OpenAPI schemas of the event_data union, to paste in the hand-written file")
 	flag.Parse()
+	if *emitEvents {
+		pkg, err := webcontract.Load(*pkgDir)
+		if err == nil {
+			var text string
+			if text, err = webcontract.EmitEventSchemas(pkg); err == nil {
+				fmt.Print(text)
+			}
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "odea-webcontract:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if *openapi != "" {
 		if err := runOpenAPI(*pkgDir, *openapi, *differences, *untypable, *report); err != nil {
 			fmt.Fprintln(os.Stderr, "odea-webcontract:", err)

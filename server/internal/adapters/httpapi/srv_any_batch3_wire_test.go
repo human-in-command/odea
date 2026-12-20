@@ -75,22 +75,6 @@ func TestSrvAnyBatch3WireParity(t *testing.T) {
 		}
 	})
 
-	t.Run("excerptOf canonical event_data", func(t *testing.T) {
-		ts := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
-		ex := excerptOf(excerptRow{
-			author: "a@m1", aType: "claude", aRepo: "odea", exc: "done",
-			createdAt: ts, evtRaw: []byte(`{"z":1.0,"a":{"d":"<","c":"&"}}`),
-		}, 1, nil)
-		got, err := json.Marshal(ex.EventData)
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := `{"a":{"c":"\u0026","d":"\u003c"},"z":1}`
-		if string(got) != want {
-			t.Fatalf("event_data = %s, want %s", got, want)
-		}
-	})
-
 	t.Run("rewriteCapabilityReasonNotDeclared byte-for-byte with old encoder", func(t *testing.T) {
 		legacyRewrite := func(caps any) any {
 			b, err := json.Marshal(caps)

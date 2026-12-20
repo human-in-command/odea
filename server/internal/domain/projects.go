@@ -93,22 +93,22 @@ type ReferenceEntry struct {
 
 // ShowableSheet holds the externally showable fields of a repository sheet.
 type ShowableSheet struct {
-	Title            string   `json:"title"`
-	Mission          string   `json:"mission"`
-	Purpose          string   `json:"purpose"`
-	WhatToAsk        []string `json:"what_to_ask"`
-	Responsibilities string   `json:"responsibilities"`
-	OutOfScope       []string `json:"out_of_scope"`
-	Status           string   `json:"status,omitempty"`
+	Title            string        `json:"title"`
+	Mission          string        `json:"mission"`
+	Purpose          string        `json:"purpose"`
+	WhatToAsk        []string      `json:"what_to_ask"`
+	Responsibilities string        `json:"responsibilities"`
+	OutOfScope       []string      `json:"out_of_scope"`
+	Status           ProjectStatus `json:"status,omitempty"`
 }
 
 // PreflightIssue describes one violation detected by the anti-leak pre-flight check.
 type PreflightIssue struct {
-	Field      string `json:"field"`
-	Kind       string `json:"kind"`
-	Matched    string `json:"matched"`
-	Message    string `json:"message"`
-	Suggestion string `json:"suggestion"`
+	Field      string             `json:"field"`
+	Kind       PreflightIssueKind `json:"kind"`
+	Matched    string             `json:"matched"`
+	Message    string             `json:"message"`
+	Suggestion string             `json:"suggestion"`
 }
 
 // RepositorySheetVersion is a versioned snapshot of a repository sheet.

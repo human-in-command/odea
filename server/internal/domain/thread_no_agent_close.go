@@ -14,8 +14,8 @@ const NoAgentCloseAfter = 24 * time.Hour
 
 // Thread close reasons and events written by the server on its own.
 const (
-	ThreadClosedReasonCold    = "cold"
-	ThreadClosedReasonNoAgent = "no_agent"
+	ThreadClosedReasonCold    ThreadClosedReason = "cold"
+	ThreadClosedReasonNoAgent ThreadClosedReason = "no_agent"
 
 	ThreadEventClosedCold    = "closed_cold"
 	ThreadEventClosedNoAgent = "closed_no_agent"

@@ -25,7 +25,7 @@ func (s *ProjectsService) CheckSheet(ctx context.Context, actor domain.Actor, re
 		WhatToAsk:        in.WhatToAsk,
 		Responsibilities: in.Responsibilities,
 		OutOfScope:       in.OutOfScope,
-		Status:           in.Status,
+		Status:           domain.ProjectStatus(in.Status),
 	}
 	if ref := domain.ValidateSheetFields(sheet, in.References, in.ProjectKey, in.Reason, false); ref != nil {
 		return nil, ref
@@ -55,7 +55,7 @@ func buildShowableSheet(repo domain.Repository, in SheetWriteInput) (domain.Show
 		WhatToAsk:        in.WhatToAsk,
 		Responsibilities: in.Responsibilities,
 		OutOfScope:       in.OutOfScope,
-		Status:           status,
+		Status:           domain.ProjectStatus(status),
 	}, status
 }
 
