@@ -131,21 +131,36 @@ const DRAWINGS = {
     },
   },
   pi: {
-    // the greek letter as the only shape of the icon: a top bar over two legs
+    // the greek letter pi: a curved-hook top bar over two legs with a right foot
     forme(g, m) {
-      g.moveTo(m - 56, m - 48); g.lineTo(m + 56, m - 48); g.lineTo(m + 56, m - 28);
-      g.lineTo(m + 40, m - 28); g.lineTo(m + 40, m + 48); g.lineTo(m + 16, m + 48);
-      g.lineTo(m + 16, m - 28); g.lineTo(m - 16, m - 28); g.lineTo(m - 16, m + 48);
-      g.lineTo(m - 40, m + 48); g.lineTo(m - 40, m - 28); g.lineTo(m - 56, m - 28);
+      g.moveTo(m - 52, m - 26);
+      g.quadraticCurveTo(m - 44, m - 48, m - 20, m - 48);
+      g.lineTo(m + 52, m - 48); g.lineTo(m + 52, m - 28);
+      g.lineTo(m + 30, m - 28); g.lineTo(m + 30, m + 22);
+      g.quadraticCurveTo(m + 30, m + 32, m + 42, m + 30);
+      g.lineTo(m + 50, m + 26); g.lineTo(m + 50, m + 44);
+      g.quadraticCurveTo(m + 34, m + 52, m + 22, m + 46);
+      g.quadraticCurveTo(m + 10, m + 40, m + 10, m + 22);
+      g.lineTo(m + 10, m - 28); g.lineTo(m - 12, m - 28);
+      g.quadraticCurveTo(m - 14, m + 16, m - 24, m + 48);
+      g.lineTo(m - 44, m + 48);
+      g.quadraticCurveTo(m - 34, m + 14, m - 32, m - 28);
+      g.quadraticCurveTo(m - 40, m - 28, m - 44, m - 18);
     },
     // the letter is full: nothing is hollowed out of it
     signe() {},
     icosa(g, m) {
-      g.lineWidth = 8;
+      g.lineWidth = 7;
       g.beginPath();
-      g.moveTo(m - 46, m - 38); g.lineTo(m + 46, m - 38);
-      g.moveTo(m - 28, m - 38); g.lineTo(m - 28, m + 38);
-      g.moveTo(m + 28, m - 38); g.lineTo(m + 28, m + 38);
+      g.moveTo(m - 22, m - 12);
+      g.quadraticCurveTo(m - 17, m - 20, m - 8, m - 20);
+      g.lineTo(m + 22, m - 20);
+      g.moveTo(m - 9, m - 20);
+      g.quadraticCurveTo(m - 10, m + 6, m - 16, m + 20);
+      g.moveTo(m + 10, m - 20);
+      g.lineTo(m + 10, m + 11);
+      g.quadraticCurveTo(m + 10, m + 20, m + 18, m + 20);
+      g.lineTo(m + 22, m + 18);
       g.stroke();
     },
   },

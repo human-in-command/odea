@@ -338,7 +338,7 @@ func TestNamedTypesValid(t *testing.T) {
 	if !CognitiveLevel("expert").Valid() || CognitiveLevel("high").Valid() {
 		t.Fatal("CognitiveLevel.Valid")
 	}
-	if !SessionEndMode("agora_only").Valid() || SessionEndMode("agora_seul").Valid() {
+	if !SessionEndMode("odea_only").Valid() || SessionEndMode("agora_seul").Valid() {
 		t.Fatal("SessionEndMode.Valid")
 	}
 	if !SessionEndReasonCode("session_asleep").Valid() || SessionEndReasonCode("offline").Valid() {

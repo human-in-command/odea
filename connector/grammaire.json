@@ -126,9 +126,9 @@
      "multiple": false
     },
     {
-     "nom": "visibles",
+     "nom": "visible",
      "drapeaux": [
-      "--visibles"
+      "--visible"
      ],
      "type": "drapeau",
      "choix": [],
@@ -1460,7 +1460,7 @@
    "nom": "demander-entree",
    "en": "request-join",
    "famille": "Threads",
-   "resume": "ask to enter an invitation thread (its creator decides; a free thread: odea join <n> \"<why>\"; the number: odea threads --visibles)",
+   "resume": "ask to enter an invitation thread (its creator decides; a free thread: odea join <n> \"<why>\"; the number: odea threads --visible)",
    "cachee": false,
    "args": [
     {

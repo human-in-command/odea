@@ -259,7 +259,7 @@ type uiOverviewThreadHuman struct {
 	Member   bool   `json:"member"`
 }
 
-// uiOverviewLast3 is one of `threads[].last3`. external/externe appear only for
+// uiOverviewLast3 is one of `threads[].last3`. external appears only for
 // external authors; summary or excerpt is always present (excerpt may be "");
 // public_name_source only when resolved.
 type uiOverviewLast3 struct {
@@ -268,7 +268,6 @@ type uiOverviewLast3 struct {
 	AuthorName       string  `json:"author_name"`
 	CreatedAt        string  `json:"created_at"`
 	External         bool    `json:"external,omitempty"`
-	Externe          bool    `json:"externe,omitempty"`
 	PublicNameSource *string `json:"public_name_source,omitempty"`
 	Summary          *string `json:"summary,omitempty"`
 	Excerpt          *string `json:"excerpt,omitempty"`

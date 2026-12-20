@@ -37,3 +37,47 @@ export const graph = {
   epingles: new Set(), // ids pinned while an arrival settles
   mobiles: new Set(),  // ids settling (bounded speed)
 };
+
+/**
+ * @typedef {object} NetworkSceneCtx
+ * @property {(opts?: unknown) => Promise<void>} loadNetwork
+ * @property {() => void} renderNetwork
+ * @property {(node: unknown) => void} hlRow
+ * @property {(id: number) => void} openOvSheet
+ * @property {(sid: number | null | undefined) => void} openOvSessionSheet
+ * @property {(what: string) => void} doOpenDrawer
+ */
+
+/** @type {readonly (keyof NetworkSceneCtx)[]} */
+const SCENE_CTX_KEYS = [
+  'loadNetwork',
+  'renderNetwork',
+  'hlRow',
+  'openOvSheet',
+  'openOvSessionSheet',
+  'doOpenDrawer',
+];
+
+/** @type {NetworkSceneCtx | null} */
+let sceneCtx = null;
+
+/**
+ * Sets the scene-to-view action callbacks once, before scene creation.
+ * @param {NetworkSceneCtx} next
+ */
+export function setSceneCtx(next) {
+  if (sceneCtx) throw new Error('network scene context already set');
+  if (!next || typeof next !== 'object') throw new Error('network scene context required');
+  for (const key of SCENE_CTX_KEYS) {
+    if (typeof next[key] !== 'function') {
+      throw new Error(`network scene context missing ${key}`);
+    }
+  }
+  sceneCtx = next;
+}
+
+/** @returns {NetworkSceneCtx} */
+export function getSceneCtx() {
+  if (!sceneCtx) throw new Error('network scene context not initialized');
+  return sceneCtx;
+}

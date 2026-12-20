@@ -10,7 +10,7 @@
 import { G5, NO_REPOSITORY } from './network-g5-pure.js';
 import { graph } from './network-graph.js';
 import { liveContextMetrics } from './warm-hibernate-pure.js';
-import { paletteScene, repoColor } from './network.js';
+import { paletteScene, repoColor } from './network-palette.js';
 
 // -- the G5 layout ------------------------------------------------
 //

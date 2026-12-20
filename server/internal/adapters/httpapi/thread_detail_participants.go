@@ -190,7 +190,6 @@ func (b *detailParticipantsBuilder) participant(p domain.ThreadParticipant) (thr
 		resp.OwnerDisplayName = ident.OwnerDisplayName
 		resp.Ref = publicAgentRef(b.teamAvailRefs, p.AgentID)
 		resp.External = true
-		resp.Externe = true
 	} else if ident.DisplayName != "" {
 		resp.DisplayName = ptrOf(ident.DisplayName)
 	}
