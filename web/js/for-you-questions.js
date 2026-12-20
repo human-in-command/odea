@@ -181,8 +181,8 @@ export function ptQuestion(q, settings = {}) {
 
   async function close() {
     const comment = closeNote.value.trim();
-    const bouton = block.querySelector('.pt-close');
-    if (bouton) bouton.disabled = true;
+    const button = block.querySelector('.pt-close');
+    if (button) button.disabled = true;
     try {
       await api('POST', `/api/v3/ui/question/${encodeURIComponent(rid)}/close`,
         comment ? { comment } : null);
@@ -196,7 +196,7 @@ export function ptQuestion(q, settings = {}) {
         block.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.resolved_q') }));
         return;
       }
-      if (bouton) bouton.disabled = false;
+      if (button) button.disabled = false;
       if (e.status !== 401) clear(qstat).appendChild(errorBox(e));
       return;
     }
