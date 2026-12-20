@@ -1,7 +1,8 @@
 // Command odea-webcontract writes the TypeScript types of the web screens from
 // the Go response types of the HTTP API, or checks that the committed file is
-// up to date (-check, run by CI). With -openapi it compares the hand-written
-// OpenAPI file with the routes and response types of the code.
+// up to date (-check, run by CI). With -openapi it checks (or with -write-openapi
+// rewrites) the 2xx response schemas and missing routes of the OpenAPI file
+// from the Go routes and response types.
 package main
 
 import (
@@ -17,37 +18,11 @@ func main() {
 	pkgDir := flag.String("pkg", "internal/adapters/httpapi", "directory of the package that registers the routes")
 	out := flag.String("out", "../tests/front/types/api.generated.d.ts", "generated TypeScript file")
 	check := flag.Bool("check", false, "fail when the file differs from what the Go types produce, without writing")
-	openapi := flag.String("openapi", "", "hand-written OpenAPI file: compare it with the Go routes and response types, against the frozen lists, instead of generating")
+	openapi := flag.String("openapi", "", "OpenAPI file: check 2xx response schemas and routes against the Go code, or rewrite with -write-openapi")
 	writeOpenAPI := flag.Bool("write-openapi", false, "rewrite the OpenAPI file's 2xx response schemas and missing routes from Go types (with -openapi)")
-	checkOpenAPI := flag.Bool("check-openapi", false, "fail when the OpenAPI file differs from what -write-openapi produces, without writing (with -openapi)")
-	differences := flag.String("differences", "api/openapi-differences", "folder of the frozen differences between the OpenAPI file and the code, one file per domain (with -openapi)")
-	untypable := flag.String("untypable", "api/untypable-routes.txt", "frozen list of routes the program cannot type (with -openapi)")
-	report := flag.Bool("report", false, "print the current lists instead of checking them (with -openapi)")
-	emitEvents := flag.Bool("emit-event-schemas", false, "print the OpenAPI schemas of the event_data union, to paste in the hand-written file")
 	flag.Parse()
-	if *emitEvents {
-		pkg, err := webcontract.Load(*pkgDir)
-		if err == nil {
-			var text string
-			if text, err = webcontract.EmitEventSchemas(pkg); err == nil {
-				fmt.Print(text)
-			}
-		}
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "odea-webcontract:", err)
-			os.Exit(1)
-		}
-		return
-	}
-	if *openapi != "" && (*writeOpenAPI || *checkOpenAPI) {
-		if err := syncOpenAPI(*pkgDir, *openapi, *checkOpenAPI); err != nil {
-			fmt.Fprintln(os.Stderr, "odea-webcontract:", err)
-			os.Exit(1)
-		}
-		return
-	}
 	if *openapi != "" {
-		if err := runOpenAPI(*pkgDir, *openapi, *differences, *untypable, *report); err != nil {
+		if err := syncOpenAPI(*pkgDir, *openapi, !*writeOpenAPI); err != nil {
 			fmt.Fprintln(os.Stderr, "odea-webcontract:", err)
 			os.Exit(1)
 		}

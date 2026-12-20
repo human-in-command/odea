@@ -9,12 +9,14 @@ The server decides, the screen displays: their contract comes from the Go respon
 - Before changing the type of a value, find every place that reads it: `v, _ := x["key"].(bool)` becomes false without any error when the type changes.
 - A nil pointer stored in an `any` field is written as `null` instead of being absent.
 - A route or payload change updates `server/api/openapi.v3.yaml` in the same change.
-- `server/api/openapi.v3.yaml` stays written by hand (descriptions, parameters). CI runs
-  `cd server && go run ./cmd/odea-webcontract -openapi api/openapi.v3.yaml`: it compares the routes in both directions, then the
-  fields, requiredness and nullability of the single type each route writes. Today's differences are frozen in
-  `server/api/openapi-differences/<domain>.txt` (one file per domain: the first path segment after `/api/v3`, `ui/` ignored; the check imposes which file a line sits in, so two lots on different domains never edit the same file), and the routes the program cannot type (they answer a file, a stream or a
-  redirect) in `server/api/untypable-routes.txt`. A new difference or a new untypable route fails; so does a listed
-  line that no longer exists (delete it). The lists only shrink: fix the spec or the code, never add a line.
+- `server/api/openapi.v3.yaml` keeps hand-written operation summaries, parameters, request bodies,
+  non-2xx responses, security, and custom `x-*` extensions; its `2xx` response schemas, component
+  response schemas, and missing Go routes are generated from Go types by
+  `cd server && go run ./cmd/odea-webcontract -openapi api/openapi.v3.yaml -write-openapi` (when adding
+  a route whose neighbors disagree on `security`, declare its `security` and `summary` in
+  `server/api/openapi.v3.yaml`, then run `-write-openapi`). CI runs
+  `cd server && go run ./cmd/odea-webcontract -openapi api/openapi.v3.yaml` and fails when
+  `server/api/openapi.v3.yaml` differs from what the Go types produce.
 
 ## Generated Screen Types
 

@@ -43,6 +43,11 @@ const (
 	CreditStateWall       AccountCreditState = "wall"
 )
 
+// AllAccountCreditStates returns every valid account credit pressure state.
+func AllAccountCreditStates() []AccountCreditState {
+	return []AccountCreditState{CreditStateOK, CreditStatePreventive, CreditStateWall}
+}
+
 // ValidQuotas filters out negative or expired quota windows.
 func (a QuotaAccount) ValidQuotas() map[string]float64 {
 	out := make(map[string]float64, len(a.Quotas))
