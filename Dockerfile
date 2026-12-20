@@ -4,7 +4,7 @@
 
 ARG GO_IMAGE=golang:1.27-bookworm
 ARG RUNTIME_IMAGE=debian:bookworm-slim
-ARG ODEA_VERSION=dev
+ARG ODEA_VERSION=0.0.0-dev
 ARG WITH_PREVIEWS=1
 
 # Stage 1: cross-compile the 6 zero-CGO Go host connector binaries.
