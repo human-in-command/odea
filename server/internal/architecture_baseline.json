@@ -211,7 +211,7 @@
     "server/internal/adapters/httpapi/handlers_ui_org_members.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_people.go": 7,
     "server/internal/adapters/httpapi/handlers_ui_people_types.go": 0,
-    "server/internal/adapters/httpapi/handlers_ui_presets.go": 5,
+    "server/internal/adapters/httpapi/handlers_ui_presets.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_presets_types.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_questions.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_quotas.go": 3,

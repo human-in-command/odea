@@ -25,7 +25,7 @@ func (s *stubUIPresetsRepo) ListUIPresets(context.Context, int64) ([]ports.UIPre
 	return s.presets, nil
 }
 
-func (s *stubUIPresetsRepo) CreateUIPreset(_ context.Context, _ int64, title, content, place string, now time.Time) (ports.UIPresetRow, error) {
+func (s *stubUIPresetsRepo) CreateUIPreset(_ context.Context, _ int64, title, content string, place domain.PresetPlace, now time.Time) (ports.UIPresetRow, error) {
 	s.createCalled = true
 	return ports.UIPresetRow{
 		ID:        1,
@@ -46,7 +46,7 @@ func (s *stubUIPresetsRepo) GetUIPreset(_ context.Context, id, _ int64) (ports.U
 	return ports.UIPresetRow{}, domain.ErrNotFound
 }
 
-func (s *stubUIPresetsRepo) UpdateUIPreset(_ context.Context, id, _ int64, title, content, place string, updatedAt time.Time) error {
+func (s *stubUIPresetsRepo) UpdateUIPreset(_ context.Context, id, _ int64, title, content string, place domain.PresetPlace, updatedAt time.Time) error {
 	s.updateCalled = true
 	for i := range s.presets {
 		if s.presets[i].ID == id {
@@ -88,7 +88,7 @@ func TestUIPresetsCRUDValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreatePreset: %v", err)
 	}
-	if !repo.createCalled || created.Title != "Hello" || created.Place != "thread" {
+	if !repo.createCalled || created.Title != "Hello" || created.Place != domain.PresetPlaceThread {
 		t.Fatalf("unexpected created preset: %+v", created)
 	}
 
@@ -114,7 +114,7 @@ func TestUIPresetsCRUDValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PatchPreset place: %v", err)
 	}
-	if !repo.updateCalled || patched.Place != "for_you" {
+	if !repo.updateCalled || patched.Place != domain.PresetPlaceForYou {
 		t.Fatalf("expected updated place, got %+v", patched)
 	}
 

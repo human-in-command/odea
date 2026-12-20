@@ -27,10 +27,14 @@ func (r *UIRepo) ListUIPresets(ctx context.Context, ownerUserID int64) ([]ports.
 	defer rows.Close()
 	items := make([]ports.UIPresetRow, 0)
 	for rows.Next() {
-		var row ports.UIPresetRow
-		if err := rows.Scan(&row.ID, &row.Title, &row.Content, &row.Place, &row.CreatedAt, &row.UpdatedAt); err != nil {
+		var (
+			row   ports.UIPresetRow
+			place string
+		)
+		if err := rows.Scan(&row.ID, &row.Title, &row.Content, &place, &row.CreatedAt, &row.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scan preset: %w", err)
 		}
+		row.Place = domain.PresetPlace(place)
 		items = append(items, row)
 	}
 	if err := rows.Err(); err != nil {
@@ -39,7 +43,7 @@ func (r *UIRepo) ListUIPresets(ctx context.Context, ownerUserID int64) ([]ports.
 	return items, nil
 }
 
-func (r *UIRepo) CreateUIPreset(ctx context.Context, ownerUserID int64, title, content, place string, now time.Time) (ports.UIPresetRow, error) {
+func (r *UIRepo) CreateUIPreset(ctx context.Context, ownerUserID int64, title, content string, place domain.PresetPlace, now time.Time) (ports.UIPresetRow, error) {
 	row := ports.UIPresetRow{
 		Title:   title,
 		Content: content,
@@ -49,7 +53,7 @@ func (r *UIRepo) CreateUIPreset(ctx context.Context, ownerUserID int64, title, c
 		INSERT INTO presets (owner_user_id, title, content, place, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $5)
 		RETURNING id, created_at, updated_at
-	`, ownerUserID, title, content, place, now).Scan(&row.ID, &row.CreatedAt, &row.UpdatedAt)
+	`, ownerUserID, title, content, string(place), now).Scan(&row.ID, &row.CreatedAt, &row.UpdatedAt)
 	if err != nil {
 		return ports.UIPresetRow{}, fmt.Errorf("create preset: %w", err)
 	}
@@ -57,26 +61,30 @@ func (r *UIRepo) CreateUIPreset(ctx context.Context, ownerUserID int64, title, c
 }
 
 func (r *UIRepo) GetUIPreset(ctx context.Context, presetID, ownerUserID int64) (ports.UIPresetRow, error) {
-	row := ports.UIPresetRow{ID: presetID}
+	var (
+		row   = ports.UIPresetRow{ID: presetID}
+		place string
+	)
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT title, content, place, created_at, updated_at
 		FROM presets
 		WHERE id = $1 AND owner_user_id = $2
-	`, presetID, ownerUserID).Scan(&row.Title, &row.Content, &row.Place, &row.CreatedAt, &row.UpdatedAt)
+	`, presetID, ownerUserID).Scan(&row.Title, &row.Content, &place, &row.CreatedAt, &row.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ports.UIPresetRow{}, domain.ErrNotFound
 		}
 		return ports.UIPresetRow{}, fmt.Errorf("load preset %d: %w", presetID, err)
 	}
+	row.Place = domain.PresetPlace(place)
 	return row, nil
 }
 
-func (r *UIRepo) UpdateUIPreset(ctx context.Context, presetID, ownerUserID int64, title, content, place string, updatedAt time.Time) error {
+func (r *UIRepo) UpdateUIPreset(ctx context.Context, presetID, ownerUserID int64, title, content string, place domain.PresetPlace, updatedAt time.Time) error {
 	if _, err := r.q(ctx).Exec(ctx, `
 		UPDATE presets SET title = $1, content = $2, place = $3, updated_at = $4
 		WHERE id = $5 AND owner_user_id = $6
-	`, title, content, place, updatedAt, presetID, ownerUserID); err != nil {
+	`, title, content, string(place), updatedAt, presetID, ownerUserID); err != nil {
 		return fmt.Errorf("update preset %d: %w", presetID, err)
 	}
 	return nil

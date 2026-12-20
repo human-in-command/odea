@@ -14,10 +14,6 @@ func isValidPresetTitle(title string) bool {
 	return title != "" && len(title) <= 100 && !strings.ContainsAny(title, "\r\n")
 }
 
-func isValidPresetPlace(place string) bool {
-	return place == "thread" || place == "for_you" || place == "both"
-}
-
 // ListPresets lists prompt presets owned by the authenticated UI operator.
 func (s *UIService) ListPresets(ctx context.Context, actor domain.Actor) ([]ports.UIPresetRow, error) {
 	userID, _, err := requireUIActor(actor)
@@ -51,11 +47,11 @@ func (s *UIService) CreatePreset(ctx context.Context, actor domain.Actor, rawTit
 			apiv3.FieldProblem{Name: "content", Problem: "required"},
 		)
 	}
-	place := strings.TrimSpace(strings.ToLower(rawPlace))
+	place := domain.PresetPlace(strings.TrimSpace(strings.ToLower(rawPlace)))
 	if place == "" {
-		place = "thread"
+		place = domain.PresetPlaceThread
 	}
-	if !isValidPresetPlace(place) {
+	if !place.Valid() {
 		return ports.UIPresetRow{}, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Preset place must be 'thread', 'for_you', or 'both'.",
@@ -99,8 +95,8 @@ func (s *UIService) PatchPreset(ctx context.Context, actor domain.Actor, presetI
 		changed = true
 	}
 	if rawPlace != nil {
-		p := strings.TrimSpace(strings.ToLower(*rawPlace))
-		if !isValidPresetPlace(p) {
+		p := domain.PresetPlace(strings.TrimSpace(strings.ToLower(*rawPlace)))
+		if !p.Valid() {
 			return ports.UIPresetRow{}, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid preset place.", "Use 'thread', 'for_you', or 'both'.")
 		}
 		row.Place = p

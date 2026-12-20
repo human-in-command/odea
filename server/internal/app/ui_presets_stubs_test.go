@@ -17,13 +17,13 @@ var (
 func (s *stubToolAccountUIRepo) ListUIPresets(context.Context, int64) ([]ports.UIPresetRow, error) {
 	return nil, nil
 }
-func (s *stubToolAccountUIRepo) CreateUIPreset(context.Context, int64, string, string, string, time.Time) (ports.UIPresetRow, error) {
+func (s *stubToolAccountUIRepo) CreateUIPreset(context.Context, int64, string, string, domain.PresetPlace, time.Time) (ports.UIPresetRow, error) {
 	return ports.UIPresetRow{}, nil
 }
 func (s *stubToolAccountUIRepo) GetUIPreset(context.Context, int64, int64) (ports.UIPresetRow, error) {
 	return ports.UIPresetRow{}, domain.ErrNotFound
 }
-func (s *stubToolAccountUIRepo) UpdateUIPreset(context.Context, int64, int64, string, string, string, time.Time) error {
+func (s *stubToolAccountUIRepo) UpdateUIPreset(context.Context, int64, int64, string, string, domain.PresetPlace, time.Time) error {
 	return nil
 }
 func (s *stubToolAccountUIRepo) DeleteUIPreset(context.Context, int64, int64) (bool, error) {
@@ -33,13 +33,13 @@ func (s *stubToolAccountUIRepo) DeleteUIPreset(context.Context, int64, int64) (b
 func (s *stubMachineActionsUIRepo) ListUIPresets(context.Context, int64) ([]ports.UIPresetRow, error) {
 	return nil, nil
 }
-func (s *stubMachineActionsUIRepo) CreateUIPreset(context.Context, int64, string, string, string, time.Time) (ports.UIPresetRow, error) {
+func (s *stubMachineActionsUIRepo) CreateUIPreset(context.Context, int64, string, string, domain.PresetPlace, time.Time) (ports.UIPresetRow, error) {
 	return ports.UIPresetRow{}, nil
 }
 func (s *stubMachineActionsUIRepo) GetUIPreset(context.Context, int64, int64) (ports.UIPresetRow, error) {
 	return ports.UIPresetRow{}, domain.ErrNotFound
 }
-func (s *stubMachineActionsUIRepo) UpdateUIPreset(context.Context, int64, int64, string, string, string, time.Time) error {
+func (s *stubMachineActionsUIRepo) UpdateUIPreset(context.Context, int64, int64, string, string, domain.PresetPlace, time.Time) error {
 	return nil
 }
 func (s *stubMachineActionsUIRepo) DeleteUIPreset(context.Context, int64, int64) (bool, error) {
@@ -49,13 +49,13 @@ func (s *stubMachineActionsUIRepo) DeleteUIPreset(context.Context, int64, int64)
 func (s *stubUIOperationsRepo) ListUIPresets(context.Context, int64) ([]ports.UIPresetRow, error) {
 	return nil, nil
 }
-func (s *stubUIOperationsRepo) CreateUIPreset(context.Context, int64, string, string, string, time.Time) (ports.UIPresetRow, error) {
+func (s *stubUIOperationsRepo) CreateUIPreset(context.Context, int64, string, string, domain.PresetPlace, time.Time) (ports.UIPresetRow, error) {
 	return ports.UIPresetRow{}, nil
 }
 func (s *stubUIOperationsRepo) GetUIPreset(context.Context, int64, int64) (ports.UIPresetRow, error) {
 	return ports.UIPresetRow{}, domain.ErrNotFound
 }
-func (s *stubUIOperationsRepo) UpdateUIPreset(context.Context, int64, int64, string, string, string, time.Time) error {
+func (s *stubUIOperationsRepo) UpdateUIPreset(context.Context, int64, int64, string, string, domain.PresetPlace, time.Time) error {
 	return nil
 }
 func (s *stubUIOperationsRepo) DeleteUIPreset(context.Context, int64, int64) (bool, error) {

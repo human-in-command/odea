@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
 
@@ -14,7 +13,7 @@ func presetToJSON(row ports.UIPresetRow) uiPreset {
 		ID:        row.ID,
 		Title:     row.Title,
 		Content:   row.Content,
-		Place:     domain.PresetPlace(row.Place),
+		Place:     row.Place,
 		CreatedAt: row.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt: row.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
