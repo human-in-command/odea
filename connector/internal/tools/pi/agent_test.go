@@ -297,3 +297,43 @@ func TestGaps(t *testing.T) {
 		t.Fatalf("gaps: %+v", gaps)
 	}
 }
+
+func TestReadTokensWithCacheWriteAndRequests(t *testing.T) {
+	t.Parallel()
+	a, _ := newTestAgent(t)
+
+	// Session journal with explicit cacheWrite=0 -> WithCacheWrite: true, WithRequests: true.
+	c1 := &conversation{Record: turnspine.NewRecord("pi-cw-1", "pi-cw-1", "/repo", "demo", "worker", "")}
+	a.Convs[c1.Key] = c1
+	a.noteSession(c1, ParseSessionFile([]byte(strings.Join([]string{
+		`{"type":"session","id":"pi-cw-1","cwd":"/repo"}`,
+		`{"type":"message","message":{"role":"assistant","usage":{"input":10,"output":5,"cacheRead":20,"cacheWrite":0,"totalTokens":35},"stopReason":"stop"}}`,
+	}, "\n"))))
+	tok1, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c1.Key})
+	if err != nil || tok1 == nil || !tok1.WithCacheWrite || tok1.CacheWrite != 0 || !tok1.WithRequests || tok1.Requests != 1 {
+		t.Fatalf("expected WithCacheWrite=true CacheWrite=0 WithRequests=true Requests=1, got %+v err=%v", tok1, err)
+	}
+
+	// Session journal omitting cacheWrite -> WithCacheWrite: false.
+	c2 := &conversation{Record: turnspine.NewRecord("pi-cw-2", "pi-cw-2", "/repo", "demo", "worker", "")}
+	a.Convs[c2.Key] = c2
+	a.noteSession(c2, ParseSessionFile([]byte(strings.Join([]string{
+		`{"type":"session","id":"pi-cw-2","cwd":"/repo"}`,
+		`{"type":"message","message":{"role":"assistant","usage":{"input":10,"output":5,"cacheRead":20,"totalTokens":35},"stopReason":"stop"}}`,
+	}, "\n"))))
+	tok2, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c2.Key})
+	if err != nil || tok2 == nil || tok2.WithCacheWrite || tok2.CacheWrite != 0 || !tok2.WithRequests || tok2.Requests != 1 {
+		t.Fatalf("expected WithCacheWrite=false CacheWrite=0 WithRequests=true Requests=1, got %+v err=%v", tok2, err)
+	}
+
+	// Pre-upgrade / zero-request tokens -> WithRequests: false (unknown, never 0).
+	c3 := &conversation{
+		Record: turnspine.NewRecord("pi-req-0", "pi-req-0", "/repo", "demo", "worker", ""),
+		Tokens: &tokens{Input: 100, Output: 20, CacheRead: 50},
+	}
+	a.Convs[c3.Key] = c3
+	tok3, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c3.Key})
+	if err != nil || tok3 == nil || tok3.WithRequests || tok3.Requests != 0 {
+		t.Fatalf("expected WithRequests=false when requests unknown, got %+v err=%v", tok3, err)
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // Warm hibernation: the wake-up of a hibernated handoff, and the rules that
@@ -420,4 +421,15 @@ func (s *OrchestrationService) launchWokenSuccessor(
 // orchestration repository to the worker's warm-hibernation tick.
 func (s *OrchestrationService) GetDeliverySessionStates(ctx context.Context, sessionIDs []int64) (map[int64]domain.DeliverySessionState, error) {
 	return s.repo.GetDeliverySessionStates(ctx, sessionIDs)
+}
+
+// GetOwnerCreditAndSuspensionStates evaluates switching suspensions and quota
+// pauses for an owner's sessions from already-loaded session/installation data.
+func (s *OrchestrationService) GetOwnerCreditAndSuspensionStates(
+	ctx context.Context,
+	ownerUserID int64,
+	sessions []ports.DeliverySessionCreditInput,
+	instProvByMachineTool map[int64]map[string]string,
+) (map[int64]domain.DeliverySessionState, error) {
+	return s.repo.GetOwnerCreditAndSuspensionStates(ctx, ownerUserID, sessions, instProvByMachineTool)
 }

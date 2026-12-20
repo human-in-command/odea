@@ -103,7 +103,13 @@ func addUsage(t *usage, u *usage) {
 	t.Input += u.Input
 	t.Output += u.Output
 	t.CacheRead += u.CacheRead
-	t.CacheWrite += u.CacheWrite
+	if u.CacheWriteRaw != nil {
+		t.CacheWrite += *u.CacheWriteRaw
+		t.WithCacheWrite = true
+	} else if u.CacheWrite > 0 {
+		t.CacheWrite += u.CacheWrite
+		t.WithCacheWrite = true
+	}
 	t.Total += contextTokens(*u)
 }
 

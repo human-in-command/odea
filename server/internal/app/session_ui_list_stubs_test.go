@@ -30,13 +30,13 @@ func (m *welcomeMockSessionRepo) ListAgentThreadParticipations(context.Context, 
 func (m *welcomeMockSessionRepo) ListUISessionLastMessages(context.Context, []int64) (map[int64]time.Time, error) {
 	return nil, nil
 }
-func (m *welcomeMockSessionRepo) ListOpenSessionActions(context.Context, []int64) ([]ports.SessionOpenActionRow, error) {
+func (m *welcomeMockSessionRepo) ListUISessionActions(context.Context, []int64, []int64) ([]ports.SessionOpenActionRow, error) {
 	return nil, nil
 }
 func (m *welcomeMockSessionRepo) ListSessionTakeoverSources(context.Context, []int64) ([]ports.SessionTakeoverRow, error) {
 	return nil, nil
 }
-func (m *welcomeMockSessionRepo) ListSpawnedSessionIDs(context.Context, []int64) (map[int64]bool, error) {
+func (m *welcomeMockSessionRepo) ListUIInstallations(context.Context, []int64) ([]ports.UIInstallationRow, error) {
 	return nil, nil
 }
 
@@ -51,13 +51,13 @@ func (r *lot1aSessionRepo) ListAgentThreadParticipations(context.Context, []int6
 func (r *lot1aSessionRepo) ListUISessionLastMessages(context.Context, []int64) (map[int64]time.Time, error) {
 	return nil, nil
 }
-func (r *lot1aSessionRepo) ListOpenSessionActions(context.Context, []int64) ([]ports.SessionOpenActionRow, error) {
+func (r *lot1aSessionRepo) ListUISessionActions(context.Context, []int64, []int64) ([]ports.SessionOpenActionRow, error) {
 	return nil, nil
 }
 func (r *lot1aSessionRepo) ListSessionTakeoverSources(context.Context, []int64) ([]ports.SessionTakeoverRow, error) {
 	return nil, nil
 }
-func (r *lot1aSessionRepo) ListSpawnedSessionIDs(context.Context, []int64) (map[int64]bool, error) {
+func (r *lot1aSessionRepo) ListUIInstallations(context.Context, []int64) ([]ports.UIInstallationRow, error) {
 	return nil, nil
 }
 
@@ -72,13 +72,13 @@ func (r *sessionRefStubRepo) ListAgentThreadParticipations(context.Context, []in
 func (r *sessionRefStubRepo) ListUISessionLastMessages(context.Context, []int64) (map[int64]time.Time, error) {
 	return nil, nil
 }
-func (r *sessionRefStubRepo) ListOpenSessionActions(context.Context, []int64) ([]ports.SessionOpenActionRow, error) {
+func (r *sessionRefStubRepo) ListUISessionActions(context.Context, []int64, []int64) ([]ports.SessionOpenActionRow, error) {
 	return nil, nil
 }
 func (r *sessionRefStubRepo) ListSessionTakeoverSources(context.Context, []int64) ([]ports.SessionTakeoverRow, error) {
 	return nil, nil
 }
-func (r *sessionRefStubRepo) ListSpawnedSessionIDs(context.Context, []int64) (map[int64]bool, error) {
+func (r *sessionRefStubRepo) ListUIInstallations(context.Context, []int64) ([]ports.UIInstallationRow, error) {
 	return nil, nil
 }
 
@@ -93,13 +93,13 @@ func (r *stubSessionRepo) ListAgentThreadParticipations(context.Context, []int64
 func (r *stubSessionRepo) ListUISessionLastMessages(context.Context, []int64) (map[int64]time.Time, error) {
 	return nil, nil
 }
-func (r *stubSessionRepo) ListOpenSessionActions(context.Context, []int64) ([]ports.SessionOpenActionRow, error) {
+func (r *stubSessionRepo) ListUISessionActions(context.Context, []int64, []int64) ([]ports.SessionOpenActionRow, error) {
 	return nil, nil
 }
 func (r *stubSessionRepo) ListSessionTakeoverSources(context.Context, []int64) ([]ports.SessionTakeoverRow, error) {
 	return nil, nil
 }
-func (r *stubSessionRepo) ListSpawnedSessionIDs(context.Context, []int64) (map[int64]bool, error) {
+func (r *stubSessionRepo) ListUIInstallations(context.Context, []int64) ([]ports.UIInstallationRow, error) {
 	return nil, nil
 }
 
@@ -114,13 +114,13 @@ func (r *turnFailureSessions) ListAgentThreadParticipations(context.Context, []i
 func (r *turnFailureSessions) ListUISessionLastMessages(context.Context, []int64) (map[int64]time.Time, error) {
 	return nil, nil
 }
-func (r *turnFailureSessions) ListOpenSessionActions(context.Context, []int64) ([]ports.SessionOpenActionRow, error) {
+func (r *turnFailureSessions) ListUISessionActions(context.Context, []int64, []int64) ([]ports.SessionOpenActionRow, error) {
 	return nil, nil
 }
 func (r *turnFailureSessions) ListSessionTakeoverSources(context.Context, []int64) ([]ports.SessionTakeoverRow, error) {
 	return nil, nil
 }
-func (r *turnFailureSessions) ListSpawnedSessionIDs(context.Context, []int64) (map[int64]bool, error) {
+func (r *turnFailureSessions) ListUIInstallations(context.Context, []int64) ([]ports.UIInstallationRow, error) {
 	return nil, nil
 }
 
@@ -135,13 +135,13 @@ func (r *sessionCapsStubRepo) ListAgentThreadParticipations(context.Context, []i
 func (r *sessionCapsStubRepo) ListUISessionLastMessages(context.Context, []int64) (map[int64]time.Time, error) {
 	return nil, nil
 }
-func (r *sessionCapsStubRepo) ListOpenSessionActions(context.Context, []int64) ([]ports.SessionOpenActionRow, error) {
+func (r *sessionCapsStubRepo) ListUISessionActions(context.Context, []int64, []int64) ([]ports.SessionOpenActionRow, error) {
 	return nil, nil
 }
 func (r *sessionCapsStubRepo) ListSessionTakeoverSources(context.Context, []int64) ([]ports.SessionTakeoverRow, error) {
 	return nil, nil
 }
-func (r *sessionCapsStubRepo) ListSpawnedSessionIDs(context.Context, []int64) (map[int64]bool, error) {
+func (r *sessionCapsStubRepo) ListUIInstallations(context.Context, []int64) ([]ports.UIInstallationRow, error) {
 	return nil, nil
 }
 
@@ -156,13 +156,13 @@ func (r *sessionActivityStubRepo) ListAgentThreadParticipations(context.Context,
 func (r *sessionActivityStubRepo) ListUISessionLastMessages(context.Context, []int64) (map[int64]time.Time, error) {
 	return nil, nil
 }
-func (r *sessionActivityStubRepo) ListOpenSessionActions(context.Context, []int64) ([]ports.SessionOpenActionRow, error) {
+func (r *sessionActivityStubRepo) ListUISessionActions(context.Context, []int64, []int64) ([]ports.SessionOpenActionRow, error) {
 	return nil, nil
 }
 func (r *sessionActivityStubRepo) ListSessionTakeoverSources(context.Context, []int64) ([]ports.SessionTakeoverRow, error) {
 	return nil, nil
 }
-func (r *sessionActivityStubRepo) ListSpawnedSessionIDs(context.Context, []int64) (map[int64]bool, error) {
+func (r *sessionActivityStubRepo) ListUIInstallations(context.Context, []int64) ([]ports.UIInstallationRow, error) {
 	return nil, nil
 }
 
@@ -177,13 +177,13 @@ func (r *sessionUsageStubRepo) ListAgentThreadParticipations(context.Context, []
 func (r *sessionUsageStubRepo) ListUISessionLastMessages(context.Context, []int64) (map[int64]time.Time, error) {
 	return nil, nil
 }
-func (r *sessionUsageStubRepo) ListOpenSessionActions(context.Context, []int64) ([]ports.SessionOpenActionRow, error) {
+func (r *sessionUsageStubRepo) ListUISessionActions(context.Context, []int64, []int64) ([]ports.SessionOpenActionRow, error) {
 	return nil, nil
 }
 func (r *sessionUsageStubRepo) ListSessionTakeoverSources(context.Context, []int64) ([]ports.SessionTakeoverRow, error) {
 	return nil, nil
 }
-func (r *sessionUsageStubRepo) ListSpawnedSessionIDs(context.Context, []int64) (map[int64]bool, error) {
+func (r *sessionUsageStubRepo) ListUIInstallations(context.Context, []int64) ([]ports.UIInstallationRow, error) {
 	return nil, nil
 }
 
@@ -198,12 +198,12 @@ func (r *sessionPulseStubRepo) ListAgentThreadParticipations(context.Context, []
 func (r *sessionPulseStubRepo) ListUISessionLastMessages(context.Context, []int64) (map[int64]time.Time, error) {
 	return nil, nil
 }
-func (r *sessionPulseStubRepo) ListOpenSessionActions(context.Context, []int64) ([]ports.SessionOpenActionRow, error) {
+func (r *sessionPulseStubRepo) ListUISessionActions(context.Context, []int64, []int64) ([]ports.SessionOpenActionRow, error) {
 	return nil, nil
 }
 func (r *sessionPulseStubRepo) ListSessionTakeoverSources(context.Context, []int64) ([]ports.SessionTakeoverRow, error) {
 	return nil, nil
 }
-func (r *sessionPulseStubRepo) ListSpawnedSessionIDs(context.Context, []int64) (map[int64]bool, error) {
+func (r *sessionPulseStubRepo) ListUIInstallations(context.Context, []int64) ([]ports.UIInstallationRow, error) {
 	return nil, nil
 }

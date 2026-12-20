@@ -113,7 +113,7 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 		CacheWrite:     t.CacheWrite,
 		Requests:       t.Requests,
 		WithCacheWrite: t.WithCacheWrite,
-		WithRequests:   true,
+		WithRequests:   t.Requests > 0,
 	}, nil
 }
 

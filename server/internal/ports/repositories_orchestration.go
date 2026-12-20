@@ -7,6 +7,15 @@ import (
 	"odea/server/internal/domain"
 )
 
+// OwnerToolAccountData bundles an owner's tool accounts, quota windows, and
+// active machine installations (with installation accounts and shared
+// subscription models applied) from a single consolidated read.
+type OwnerToolAccountData struct {
+	Accounts      []domain.ToolAccount
+	Quotas        []domain.QuotaWindow
+	Installations []domain.Installation
+}
+
 // OrchestrationRepository manages durable orchestration state: tool accounts,
 // machine installations, quota windows and history, connector actions, and
 // session handoffs.
@@ -35,6 +44,7 @@ type OrchestrationRepository interface {
 	// until a moment, in one statement: false when another launch holds it.
 	ClaimAccountTrial(ctx context.Context, accountID int64, now, until time.Time) (bool, error)
 	ListToolAccountsByOwner(ctx context.Context, ownerUserID int64) ([]domain.ToolAccount, error)
+	LoadOwnerToolAccountData(ctx context.Context, ownerUserID int64) (OwnerToolAccountData, error)
 	GetToolAccountByOwnerAndProvider(ctx context.Context, ownerUserID int64, provider string) (domain.ToolAccount, error)
 	UpsertQuota(ctx context.Context, ownerUserID int64, q domain.QuotaWindow) (domain.QuotaWindow, error)
 	ListQuotasByOwner(ctx context.Context, ownerUserID int64) ([]domain.QuotaWindow, error)
@@ -121,6 +131,7 @@ type OrchestrationRepository interface {
 	ReleaseSessionDelivery(ctx context.Context, sessionID, machineID int64) error
 	GetDeliverySessionState(ctx context.Context, sessionID int64) (domain.DeliverySessionState, error)
 	GetDeliverySessionStates(ctx context.Context, sessionIDs []int64) (map[int64]domain.DeliverySessionState, error)
+	GetOwnerCreditAndSuspensionStates(ctx context.Context, ownerUserID int64, sessions []DeliverySessionCreditInput, instProvByMachineTool map[int64]map[string]string) (map[int64]domain.DeliverySessionState, error)
 	UpdateDeliveryHeartbeat(ctx context.Context, sessionID int64, blocked *string, now time.Time) error
 	// SetTurnFailureBlockage records a failed turn on the session: author
 	// 'turn'. ClearTurnBlockage clears only a 'turn' state (no-op otherwise):
@@ -170,6 +181,17 @@ type OrchestrationLevelRepository interface {
 	ListUserLevelModelChoicesByOwners(ctx context.Context, ownerUserIDs []int64) (map[int64][]domain.LevelModelChoice, error)
 	UpsertUserLevelModelChoices(ctx context.Context, ownerUserID int64, choices []domain.LevelModelChoice, resetKeys []LevelChoiceKey, now time.Time) error
 	RecordArbitrationDecision(ctx context.Context, entry domain.ArbitrationAuditEntry) error
+}
+
+// DeliverySessionCreditInput carries the session attributes needed to evaluate
+// switching suspensions and quota-exhaustion pauses without re-reading sessions.
+type DeliverySessionCreditInput struct {
+	SessionID      int64
+	MachineID      int64
+	Adapter        string
+	AgentType      string
+	Model          string
+	LinkedProvider string
 }
 
 // LevelChoiceKey identifies one per-level model choice row (#838) for reset

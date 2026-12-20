@@ -1059,3 +1059,33 @@ func TestReadTokensWithCacheWrite(t *testing.T) {
 		t.Fatalf("expected WithCacheWrite=false when omitted, got %+v err=%v", tok2, err)
 	}
 }
+
+func TestReadTokensUnknownRequestsNotZero(t *testing.T) {
+	t.Parallel()
+	a := newTestAgent()
+
+	// Pre-upgrade persisted tokens without request count -> WithRequests: false (unknown, never 0).
+	c1 := &conversation{
+		Record: turnspine.Record{Key: "grok-req-0", Job: "grok-req-0", Folder: t.TempDir()},
+		Tokens: &tokens{Input: 100, Output: 20, CacheRead: 50, Turns: 1},
+	}
+	a.Convs[c1.SpineKey()] = c1
+	tok1, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c1.SpineKey()})
+	if err != nil || tok1 == nil || tok1.WithRequests || tok1.Requests != 0 {
+		t.Fatalf("expected WithRequests=false when requests unknown, got %+v err=%v", tok1, err)
+	}
+
+	// Multi-step streaming-json journal -> WithRequests: true with exact count.
+	c2 := &conversation{Record: turnspine.Record{Key: "grok-req-2", Job: "grok-req-2", Folder: t.TempDir()}}
+	a.Convs[c2.SpineKey()] = c2
+	journal := strings.Join([]string{
+		`{"type":"usage","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":20,"cache_creation_input_tokens":3}}`,
+		`{"type":"usage","usage":{"input_tokens":12,"output_tokens":8,"cache_read_input_tokens":25,"cache_creation_input_tokens":2}}`,
+		`{"type":"end","stopReason":"end_turn"}`,
+	}, "\n")
+	a.noteResult(c2, ParseOutput(journal))
+	tok2, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c2.SpineKey()})
+	if err != nil || tok2 == nil || !tok2.WithRequests || tok2.Requests != 2 || !tok2.WithCacheWrite || tok2.CacheWrite != 5 {
+		t.Fatalf("expected Requests=2 WithRequests=true CacheWrite=5 WithCacheWrite=true, got %+v err=%v", tok2, err)
+	}
+}

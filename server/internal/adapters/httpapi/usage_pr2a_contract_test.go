@@ -90,6 +90,23 @@ func (r *pr2aStubUsageRepo) ListOwnerUsageAccounts(context.Context, int64, time.
 	return nil, nil
 }
 
+func (r *pr2aStubUsageRepo) LoadUsageWindowBundle(_ context.Context, ownerUserID int64, _, _ time.Time, _ float64, _ int64) (ports.UsageWindowBundle, error) {
+	r.queriedOwners = append(r.queriedOwners, ownerUserID)
+	return ports.UsageWindowBundle{
+		Sessions: r.sessions,
+		Samples:  r.samples,
+	}, nil
+}
+
+func (r *pr2aStubUsageRepo) LoadOwnerUsageAccountsAndSummary(context.Context, int64, time.Time) (ports.OwnerUsageAccountsAndSummary, error) {
+	return ports.OwnerUsageAccountsAndSummary{
+		Summary: ports.OwnerAccountUsageSummary{
+			ByAccount:  make(map[int64]ports.AccountUsageSummary),
+			ByProvider: make(map[string]ports.AccountUsageSummary),
+		},
+	}, nil
+}
+
 func newUsageTestRouter(repo *pr2aStubUsageRepo, now time.Time, spaces map[int64]domain.SpaceSet) *Router {
 	sessSvc := app.NewSessionService(nil, repo, nil, nil, "test")
 	return &Router{

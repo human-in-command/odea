@@ -107,7 +107,7 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	}
 	t := c.Tokens
 	return &contract.Tokens{Input: t.Input, Output: t.Output, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite,
-		Requests: t.Requests, WithCacheWrite: t.WithCacheWrite, WithRequests: true}, nil
+		Requests: t.Requests, WithCacheWrite: t.WithCacheWrite, WithRequests: t.Requests > 0}, nil
 }
 
 func (a *Agent) ReadTokensCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
