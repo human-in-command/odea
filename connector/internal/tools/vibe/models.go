@@ -9,8 +9,9 @@ package vibe
 //      (local `llamacpp` entries are omitted unless explicitly configured in
 //      Odea), with `active_model` marked as default;
 //   3. Built-in defaults (`knownWindows`: Mistral Large 4, Mistral 5 Flash and
-//      Nano with 1M context, Mistral Medium 3.5 with 256k), so the machine
-//      exposes Mistral models offline even before `config.toml` is written.
+//      Nano with 1M context, Mistral Medium 3.5 with 256k), only when the
+//      installed Vibe is known to ship them (`builtinModelsMinVersion`).
+//      Otherwise nothing is named and Vibe keeps its own default model.
 
 import (
 	"fmt"
@@ -21,7 +22,27 @@ import (
 	"strings"
 
 	"odea/connector/internal/contract"
+	"odea/shared/toolcompat"
 )
+
+// builtinModelsMinVersion: the first Vibe version measured to know the built-in
+// Mistral models without a `[[models]]` block of the user (Vibe 3.1.5 schema).
+// An older or unreadable version is never offered the built-in list: Vibe would
+// not find the model in its own `config.toml` and the launch would fail.
+const builtinModelsMinVersion = "3.1.5"
+
+// builtinModelsKnown (pure): whether this Vibe version knows the built-in list.
+func builtinModelsKnown(version string) bool {
+	have, err := toolcompat.ParseVersion(version)
+	if err != nil {
+		return false
+	}
+	min, err := toolcompat.ParseVersion(builtinModelsMinVersion)
+	if err != nil {
+		return false
+	}
+	return toolcompat.Compare(have, min) >= 0
+}
 
 const (
 	// mistralWindow1M: Mistral Large 4 context window (measured in Vibe 3.1.5
@@ -222,7 +243,8 @@ func parseTOMLInt(raw string) int {
 }
 
 // CatalogModels: contract.ModelCatalog. Machine configuration first, then
-// `$VIBE_HOME/config.toml`, then Vibe's built-in Mistral defaults.
+// `$VIBE_HOME/config.toml`, then Vibe's built-in Mistral defaults when this
+// Vibe version knows them (else none: Vibe keeps its own default).
 func (a *Agent) CatalogModels() []contract.CatalogModel {
 	if l := contract.ConfModels(a.conf); l != nil {
 		var kept []contract.CatalogModel
@@ -239,6 +261,13 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 				return l
 			}
 		}
+	}
+	bin := a.binary("")
+	if bin == "" {
+		return nil
+	}
+	if version, _ := a.cliVersionAndCaps(bin); !builtinModelsKnown(version) {
+		return nil
 	}
 	return DefaultModels()
 }
