@@ -291,6 +291,15 @@ func TestUsageSessionVisibleToActorEnforcesSpaceIsolation(t *testing.T) {
 	if !UsageSessionVisibleToActor(sess, unclassified, true, personalSpace, SpaceKeyAll) {
 		t.Fatal("unclassified agent session follows contextMode like owner")
 	}
+	if UsageSessionVisibleToActor(sess, SpaceSet{}, false, unclassified, SpaceKeyAll) {
+		t.Fatal("agent session with unknown caller spaces must fail closed")
+	}
+	if !UsageSessionVisibleToActor(sess, allSpace, true, personalSpace, SpaceKeyAll) {
+		t.Fatal("AllSpaces agent session must see personal-space session under context=all")
+	}
+	if !UsageSessionVisibleToActor(op, SpaceSet{}, false, personalSpace, SpaceKeyAll) {
+		t.Fatal("operator visibility must not depend on caller space lookup")
+	}
 }
 
 func measuresEqual(a, b apiv3.UsageMeasureTotals) bool {
@@ -306,13 +315,4 @@ func measuresEqual(a, b apiv3.UsageMeasureTotals) bool {
 		eqPtr(a.CacheRead, b.CacheRead) && a.CacheReadPartial == b.CacheReadPartial &&
 		eqPtr(a.Output, b.Output) && a.OutputPartial == b.OutputPartial &&
 		eqPtr(a.TotalInput, b.TotalInput) && a.TotalInputPartial == b.TotalInputPartial
-	if UsageSessionVisibleToActor(sess, SpaceSet{}, false, unclassified, SpaceKeyAll) {
-		t.Fatal("agent session with unknown caller spaces must fail closed")
-	}
-	if !UsageSessionVisibleToActor(sess, allSpace, true, personalSpace, SpaceKeyAll) {
-		t.Fatal("AllSpaces agent session must see personal-space session under context=all")
-	}
-	if !UsageSessionVisibleToActor(op, SpaceSet{}, false, personalSpace, SpaceKeyAll) {
-		t.Fatal("operator visibility must not depend on caller space lookup")
-	}
 }
