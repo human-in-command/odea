@@ -46,37 +46,59 @@ func WaitWriters(pid int) {
 	}
 }
 
-// StopPid: kills a process group, SIGTERM then SIGKILL.
+const stopGrace = 5 * time.Second
+
+// StopPid: kills a process group (and any detached turn descendants/scope),
+// SIGTERM then SIGKILL.
 func StopPid(pid int) error {
 	if pid <= 0 {
 		return nil
 	}
+	targets := captureTurnTargets(pid)
 	if err := syscall.Kill(-pid, syscall.SIGTERM); err != nil {
-		return syscall.Kill(pid, syscall.SIGKILL)
+		_ = syscall.Kill(pid, syscall.SIGKILL)
 	}
-	end := time.Now().Add(5 * time.Second)
+	targets.signalAll(syscall.SIGTERM, pid)
+	end := time.Now().Add(stopGrace)
 	for time.Now().Before(end) {
-		if syscall.Kill(-pid, 0) != nil {
+		if syscall.Kill(-pid, 0) != nil && !targets.anyAlive(pid) {
 			return nil
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	_ = syscall.Kill(-pid, syscall.SIGKILL)
+	targets.signalAll(syscall.SIGKILL, pid)
 	return nil
 }
 
-// StopTree: kills the turn's process tree, SIGTERM then SIGKILL.
+// StopTree: kills the turn's process tree (and any detached turn
+// descendants/scope), SIGTERM then SIGKILL.
 func StopTree(c *exec.Cmd, done <-chan struct{}) error {
 	pid := c.Process.Pid
+	targets := captureTurnTargets(pid)
 	if err := syscall.Kill(-pid, syscall.SIGTERM); err != nil {
-		return c.Process.Kill()
+		_ = c.Process.Kill()
 	}
+	targets.signalAll(syscall.SIGTERM, pid)
+	deadline := time.Now().Add(stopGrace)
 	select {
 	case <-done:
+		if !targets.anyAlive(pid) {
+			return nil
+		}
+	case <-time.After(stopGrace):
+		_ = syscall.Kill(-pid, syscall.SIGKILL)
+		targets.signalAll(syscall.SIGKILL, pid)
 		return nil
-	case <-time.After(5 * time.Second):
+	}
+	for time.Now().Before(deadline) {
+		if !targets.anyAlive(pid) {
+			return nil
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 	_ = syscall.Kill(-pid, syscall.SIGKILL)
+	targets.signalAll(syscall.SIGKILL, pid)
 	return nil
 }
 
