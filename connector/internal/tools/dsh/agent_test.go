@@ -259,6 +259,27 @@ func TestFirstTurnSuccessAdoptsIdAndReadsProjection(t *testing.T) {
 	if err != nil || tok == nil || !tok.WithRequests || tok.Requests != 1 || tok.Input != 2031 || tok.Output != 303 {
 		t.Fatalf("ReadTokens: %+v err=%v", tok, err)
 	}
+
+	// Pre-upgrade conversation persisted without a request count: WithRequests
+	// must stay false (unknown, never zero).
+	pre := testConv("dsh-1766000000-5", repo)
+	pre.Tokens = &tokens{
+		Input:     500,
+		Output:    80,
+		CacheRead: 1200,
+	}
+	a.retain(pre)
+	preLoc, preNo := a.LocalSession(contract.SessionRef{SessionKey: pre.Key})
+	if preNo != nil {
+		t.Fatal(preNo)
+	}
+	preTok, preErr := a.ReadTokens(preLoc)
+	if preErr != nil || preTok == nil {
+		t.Fatalf("ReadTokens pre-upgrade: %+v err=%v", preTok, preErr)
+	}
+	if preTok.WithRequests || preTok.Requests != 0 {
+		t.Fatalf("pre-upgrade dsh state must leave WithRequests=false: %+v", preTok)
+	}
 }
 
 func TestNodeGuardRefusesSilentNode(t *testing.T) {

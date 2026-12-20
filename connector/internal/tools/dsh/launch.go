@@ -194,6 +194,7 @@ func (a *Agent) noteSession(c *conversation, info Projection, ok bool, requests 
 	}
 	if requests > 0 {
 		t.Requests += requests
+		t.WithRequests = true
 	}
 	c.Tokens = t
 	a.Mu.Unlock()
