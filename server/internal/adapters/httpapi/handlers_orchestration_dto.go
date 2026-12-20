@@ -96,14 +96,14 @@ func installationAccountStatusPtr(s string) *domain.InstallationAccountStatus {
 }
 
 type installationAccountJSON struct {
-	ToolAccountID  int64                        `json:"tool_account_id"`
-	Models         json.RawMessage              `json:"models"`
-	MaxSlots       *int                         `json:"max_slots"`
-	AvailableSlots *int                         `json:"available_slots"`
-	Available      *bool                        `json:"available"`
+	ToolAccountID  int64                             `json:"tool_account_id"`
+	Models         json.RawMessage                   `json:"models"`
+	MaxSlots       *int                              `json:"max_slots"`
+	AvailableSlots *int                              `json:"available_slots"`
+	Available      *bool                             `json:"available"`
 	Status         *domain.InstallationAccountStatus `json:"status"`
-	Warm           *bool                        `json:"warm"`
-	MeasuredAt     *string                      `json:"measured_at"`
+	Warm           *bool                             `json:"warm"`
+	MeasuredAt     *string                           `json:"measured_at"`
 }
 
 type installationJSON struct {

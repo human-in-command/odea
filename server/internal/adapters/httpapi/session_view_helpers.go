@@ -169,14 +169,14 @@ func (rt *Router) loadAnswerReadings(ctx context.Context, sessionIDs []int64) ma
 }
 
 // deriveSessionLiveStateFull: the state to show, answer rule included.
-func deriveSessionLiveStateFull(now time.Time, in sessionLiveStateInput) string {
+func deriveSessionLiveStateFull(now time.Time, in sessionLiveStateInput) domain.SessionState {
 	return sessionAnswer(now, in).State
 }
 
 // structuralSessionLiveState: what the runtime alone says — a deliverer, a
 // heartbeat, a presence, a disconnection — before the answer rule looks at the
 // subscription and the measured progress.
-func structuralSessionLiveState(now time.Time, in sessionLiveStateInput) string {
+func structuralSessionLiveState(now time.Time, in sessionLiveStateInput) domain.SessionState {
 	d := domain.StructuralLiveStateInput{
 		EndedAt:          in.EndedAt,
 		Deliverer:        in.Deliverer,
@@ -198,7 +198,7 @@ func structuralSessionLiveState(now time.Time, in sessionLiveStateInput) string 
 	return domain.StructuralSessionLiveState(now, d)
 }
 
-func deriveSessionLiveState(now time.Time, endedAt *time.Time, deliverer *string, heartbeatAt *time.Time, pres *ports.SessionPresence) string {
+func deriveSessionLiveState(now time.Time, endedAt *time.Time, deliverer *string, heartbeatAt *time.Time, pres *ports.SessionPresence) domain.SessionState {
 	return deriveSessionLiveStateFull(now, sessionLiveStateInput{
 		EndedAt:     endedAt,
 		Deliverer:   deliverer,

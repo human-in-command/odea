@@ -115,8 +115,8 @@ type installationEnrollResponseJSON struct {
 	Token          string                `json:"token"`
 	Machine        string                `json:"machine"`
 	Kind           domain.EnrollmentKind `json:"kind"`
-	Replaced       bool   `json:"replaced"`
-	PublicationKey string `json:"publication_key"`
+	Replaced       bool                  `json:"replaced"`
+	PublicationKey string                `json:"publication_key"`
 }
 
 type connectorRevokeResponseJSON struct {

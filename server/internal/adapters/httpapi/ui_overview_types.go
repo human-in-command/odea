@@ -92,7 +92,7 @@ type uiOverviewSession struct {
 	ColorSlot        int                        `json:"color_slot"`
 	ColorHex         *string                    `json:"color_hex"`
 	Liaisons         []uiOverviewSessionLiaison `json:"liaisons"`
-	State            domain.ActivityState       `json:"state"`
+	State            domain.SessionState        `json:"state"`
 	Answer           *sessionAnswerView         `json:"answer"`
 	Hibernated       bool                       `json:"hibernated"`
 	HibernatedAt     *string                    `json:"hibernated_at"`

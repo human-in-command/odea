@@ -204,7 +204,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 		},
 		LastSeenAt:      sr.LastSeenAt.UTC().Format(time.RFC3339Nano),
 		LastPulseAt:     usageTimeStrPtr(lastPulseAt),
-		State:           domain.SessionState(liveState),
+		State:           liveState,
 		Answer:          uiSessionAnswerFrom(answer),
 		DeliveryBlocked: sr.DelivBlocked,
 		StartedAt:       sr.StartedAt.UTC().Format(time.RFC3339Nano),

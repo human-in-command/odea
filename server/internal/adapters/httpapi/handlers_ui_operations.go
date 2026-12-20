@@ -87,14 +87,14 @@ type compactRequestJSON struct {
 	ID          int64              `json:"id"`
 	Type        string             `json:"type"`
 	State       domain.ActionState `json:"state"`
-	SessionID   int64   `json:"session_id"`
-	Lane        *string `json:"lane"`
-	Reason      *string `json:"reason"`
-	HumanLine   *string `json:"human_line"`
-	Percentage  *int    `json:"percentage"`
-	RequestedAt string  `json:"requested_at"`
-	FinishedAt  *string `json:"finished_at"`
-	Result      *string `json:"result"`
+	SessionID   int64              `json:"session_id"`
+	Lane        *string            `json:"lane"`
+	Reason      *string            `json:"reason"`
+	HumanLine   *string            `json:"human_line"`
+	Percentage  *int               `json:"percentage"`
+	RequestedAt string             `json:"requested_at"`
+	FinishedAt  *string            `json:"finished_at"`
+	Result      *string            `json:"result"`
 }
 
 func (rt *Router) handleUIThreadPermissions(w http.ResponseWriter, r *http.Request) {

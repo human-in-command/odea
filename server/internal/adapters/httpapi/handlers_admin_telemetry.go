@@ -25,19 +25,19 @@ const (
 )
 
 type agentFeedbackItem struct {
-	ID          int64     `json:"id"`
-	OwnerUserID *int64    `json:"owner_user_id,omitempty"`
-	SessionID   *int64    `json:"session_id,omitempty"`
-	ActorHandle string    `json:"actor_handle"`
-	Category    string    `json:"category"`
-	Title       string    `json:"title"`
-	Detail      string    `json:"detail"`
-	Command     string    `json:"command"`
+	ID          int64                      `json:"id"`
+	OwnerUserID *int64                     `json:"owner_user_id,omitempty"`
+	SessionID   *int64                     `json:"session_id,omitempty"`
+	ActorHandle string                     `json:"actor_handle"`
+	Category    string                     `json:"category"`
+	Title       string                     `json:"title"`
+	Detail      string                     `json:"detail"`
+	Command     string                     `json:"command"`
 	ThreadID    *int64                     `json:"thread_id,omitempty"`
 	Status      domain.AgentFeedbackStatus `json:"status"`
 	TriageNote  string                     `json:"triage_note"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	CreatedAt   time.Time                  `json:"created_at"`
+	UpdatedAt   time.Time                  `json:"updated_at"`
 }
 
 func feedbackRowToJSON(row ports.AgentFeedbackRow) agentFeedbackItem {

@@ -9,12 +9,12 @@ import (
 
 // Inventory choice kinds and states used for repository approval checks.
 const (
-	ChoiceKindRepository  = "repository"
-	ChoiceKindRoot        = "root"
-	ChoiceKindTrustedRoot = "trusted_root"
+	ChoiceKindRepository    = "repository"
+	ChoiceKindRoot          = "root"
+	ChoiceKindTrustedRoot   = "trusted_root"
 	ChoiceKindRepositoryZdr = "repository_zdr"
-	ChoiceStateConfirmed  = "confirmed"
-	ChoiceStateExcluded   = "excluded"
+	ChoiceStateConfirmed    = "confirmed"
+	ChoiceStateExcluded     = "excluded"
 )
 
 // DeclaredRepo represents a repository entry declared by a host installation.

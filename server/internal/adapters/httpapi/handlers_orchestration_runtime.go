@@ -371,15 +371,15 @@ func (rt *Router) handleConnectorChoices(w http.ResponseWriter, r *http.Request)
 }
 
 type toolConnectionSavedJSON struct {
-	Tool      string                    `json:"tool"`
+	Tool      string                     `json:"tool"`
 	State     domain.ToolConnectionState `json:"state"`
-	Since     *string                   `json:"since"`
-	ExpiresOn *string                   `json:"expires_on"`
-	Reconnect bool                      `json:"reconnect"`
-	Reason    *string                   `json:"reason"`
-	Source    *string                   `json:"source"`
-	Pending   *int                      `json:"pending"`
-	UpdatedAt string                    `json:"updated_at"`
+	Since     *string                    `json:"since"`
+	ExpiresOn *string                    `json:"expires_on"`
+	Reconnect bool                       `json:"reconnect"`
+	Reason    *string                    `json:"reason"`
+	Source    *string                    `json:"source"`
+	Pending   *int                       `json:"pending"`
+	UpdatedAt string                     `json:"updated_at"`
 }
 
 type putToolConnectionsResponseJSON struct {

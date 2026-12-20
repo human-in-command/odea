@@ -60,14 +60,14 @@ type adminConsoleSystemJSON struct {
 }
 
 type adminConsoleUserJSON struct {
-	ID            int64  `json:"id"`
-	Login         string `json:"login"`
-	DisplayName   string `json:"display_name"`
+	ID            int64                  `json:"id"`
+	Login         string                 `json:"login"`
+	DisplayName   string                 `json:"display_name"`
 	PlatformAdmin bool                   `json:"platform_admin"`
 	State         domain.OrgAccountState `json:"state"`
 	MachineCount  int64                  `json:"machine_count"`
-	SessionCount  int64  `json:"session_count"`
-	CreatedAt     string `json:"created_at"`
+	SessionCount  int64                  `json:"session_count"`
+	CreatedAt     string                 `json:"created_at"`
 }
 
 type adminConsoleOrganizationJSON struct {

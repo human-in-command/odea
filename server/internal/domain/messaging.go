@@ -68,14 +68,32 @@ const (
 	BreadcrumbKindReaction   = "reaction"
 )
 
+// PendingInviteState is the closed list of states of a pending team agent
+// invite (pending_agent_invites.state).
+type PendingInviteState string
+
 // Pending team agent invite lifecycle states.
 const (
-	PendingInviteStatePending        = "pending"
-	PendingInviteStateApprovedThread = "approved_thread"
-	PendingInviteStateApprovedTeam   = "approved_team"
-	PendingInviteStateRefused        = "refused"
-	PendingInviteStateCancelled      = "cancelled"
+	PendingInviteStatePending        PendingInviteState = "pending"
+	PendingInviteStateApprovedThread PendingInviteState = "approved_thread"
+	PendingInviteStateApprovedTeam   PendingInviteState = "approved_team"
+	PendingInviteStateRefused        PendingInviteState = "refused"
+	PendingInviteStateCancelled      PendingInviteState = "cancelled"
 )
+
+// AllPendingInviteStates returns every pending team agent invite state.
+func AllPendingInviteStates() []PendingInviteState {
+	return []PendingInviteState{
+		PendingInviteStatePending,
+		PendingInviteStateApprovedThread,
+		PendingInviteStateApprovedTeam,
+		PendingInviteStateRefused,
+		PendingInviteStateCancelled,
+	}
+}
+
+// Valid reports whether s is in the closed PendingInviteState list.
+func (s PendingInviteState) Valid() bool { return inList(s, AllPendingInviteStates()) }
 
 const (
 	maxThreadGoalLen     = 300
@@ -100,7 +118,7 @@ type PendingAgentInvite struct {
 	RequesterSessionID *int64
 	RequesterHandle    string
 	Reason             string
-	State              string
+	State              PendingInviteState
 	CreatedAt          time.Time
 	DecidedAt          *time.Time
 	DecidedBy          *int64

@@ -48,10 +48,10 @@ type pulseAgentItemJSON struct {
 }
 
 type pulseWakeupJSON struct {
-	Mode   domain.WakeMode `json:"mode"`
-	Source string          `json:"source"`
-	Yes    bool            `json:"yes"`
-	Reason string          `json:"reason"`
+	Mode   domain.EffectiveWakeMode `json:"mode"`
+	Source string                   `json:"source"`
+	Yes    bool                     `json:"yes"`
+	Reason string                   `json:"reason"`
 }
 
 type pulseDisconnectionJSON struct {

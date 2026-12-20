@@ -212,13 +212,13 @@ type overviewAliasJSON struct {
 }
 
 type toolAccountMachineEntryJSON struct {
-	Machine   string               `json:"machine"`
-	Tools     []string             `json:"tools"`
-	SeenAt    *string              `json:"seen_at"`
-	Error     *string              `json:"error"`
-	ErrorCode *apiv3.QuotaReadCode   `json:"error_code"`
+	Machine   string                  `json:"machine"`
+	Tools     []string                `json:"tools"`
+	SeenAt    *string                 `json:"seen_at"`
+	Error     *string                 `json:"error"`
+	ErrorCode *apiv3.QuotaReadCode    `json:"error_code"`
 	State     domain.ToolAccountState `json:"state"`
-	Attached  bool                   `json:"attached"`
+	Attached  bool                    `json:"attached"`
 }
 
 type overviewToolAccountJSON struct {
@@ -383,16 +383,16 @@ type machineInstallationJSON struct {
 }
 
 type machineRepositoryJSON struct {
-	Key       string   `json:"key"`
-	Path      string   `json:"path"`
-	Name      string   `json:"name"`
+	Key       string                  `json:"key"`
+	Path      string                  `json:"path"`
+	Name      string                  `json:"name"`
 	Tools     []string                `json:"tools"`
 	State     domain.ToolAccountState `json:"state"`
 	Checked   bool                    `json:"checked"`
-	UnderRoot *string  `json:"under_root"`
-	Declared  bool     `json:"declared"`
-	Ignored   bool     `json:"ignored"`
-	Missing   bool     `json:"missing"`
+	UnderRoot *string                 `json:"under_root"`
+	Declared  bool                    `json:"declared"`
+	Ignored   bool                    `json:"ignored"`
+	Missing   bool                    `json:"missing"`
 }
 
 type machineOverviewJSON struct {

@@ -16,7 +16,7 @@ func TestDecideSessionAnswer(t *testing.T) {
 	cases := []struct {
 		name      string
 		in        SessionAnswerInput
-		wantState string
+		wantState SessionState
 		wantWhy   string
 	}{
 		{"a listening session answers", SessionAnswerInput{Now: now, State: "listening"}, "listening", ""},

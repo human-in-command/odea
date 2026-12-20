@@ -235,14 +235,14 @@ func (rt *Router) handleUILogin(w http.ResponseWriter, r *http.Request) {
 }
 
 type enrollResponseJSON struct {
-	UserCode     string                  `json:"user_code"`
-	DeviceCode   string                  `json:"device_code"`
-	Machine      string                  `json:"machine"`
-	Account      string                  `json:"account"`
-	Kind         domain.EnrollmentKind   `json:"kind"`
-	Interval     int                     `json:"interval"`
-	ExpiresIn    int                     `json:"expires_in"`
-	Verification string                  `json:"verification"`
+	UserCode     string                `json:"user_code"`
+	DeviceCode   string                `json:"device_code"`
+	Machine      string                `json:"machine"`
+	Account      string                `json:"account"`
+	Kind         domain.EnrollmentKind `json:"kind"`
+	Interval     int                   `json:"interval"`
+	ExpiresIn    int                   `json:"expires_in"`
+	Verification string                `json:"verification"`
 }
 
 func (rt *Router) handleEnroll(w http.ResponseWriter, r *http.Request) {
@@ -351,10 +351,10 @@ func (rt *Router) handleDenyEnrollment(w http.ResponseWriter, r *http.Request) {
 }
 
 type enrollTokenResponseJSON struct {
-	Token    string `json:"token"`
-	Machine  string `json:"machine"`
-	Kind     domain.EnrollmentKind   `json:"kind"`
-	Replaced bool   `json:"replaced"`
+	Token    string                `json:"token"`
+	Machine  string                `json:"machine"`
+	Kind     domain.EnrollmentKind `json:"kind"`
+	Replaced bool                  `json:"replaced"`
 }
 
 func (rt *Router) handleEnrollToken(w http.ResponseWriter, r *http.Request) {

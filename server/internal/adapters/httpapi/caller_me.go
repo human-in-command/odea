@@ -9,16 +9,16 @@ import (
 // callerMeResponse is the caller's identity. Fields follow the sorted JSON
 // names, the order the former map encoder used.
 type callerMeResponse struct {
-	AgentID   int64  `json:"agent_id"`
-	AgentName string `json:"agent_name"`
-	Code      string `json:"code,omitempty"`
+	AgentID   int64            `json:"agent_id"`
+	AgentName string           `json:"agent_name"`
+	Code      string           `json:"code,omitempty"`
 	Handle    string           `json:"handle"`
 	Kind      domain.ActorKind `json:"kind"`
 	Login     string           `json:"login"`
-	Machine   string `json:"machine"`
-	MachineID int64  `json:"machine_id"`
-	SessionID int64  `json:"session_id"`
-	UserID    int64  `json:"user_id"`
+	Machine   string           `json:"machine"`
+	MachineID int64            `json:"machine_id"`
+	SessionID int64            `json:"session_id"`
+	UserID    int64            `json:"user_id"`
 }
 
 func (rt *Router) handleGetMe(w http.ResponseWriter, r *http.Request) {

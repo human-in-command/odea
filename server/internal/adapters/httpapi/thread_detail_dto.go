@@ -114,7 +114,7 @@ type threadDetailParticipantResponse struct {
 	SessionEndedAt    *string                         `json:"session_ended_at"`
 	SessionID         *int64                          `json:"session_id"`
 	SessionRole       *string                         `json:"session_role"`
-	State             *domain.ActivityState           `json:"state"`
+	State             *domain.SessionState            `json:"state"`
 	TakeoverOf        *string                         `json:"takeover_of"`
 	ToolAccountID     *int64                          `json:"tool_account_id,omitempty"`
 	UserID            *int64                          `json:"user_id,omitempty"`

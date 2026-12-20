@@ -111,13 +111,13 @@ type uiActivityEntry struct {
 	ID             int64                 `json:"id"`
 	At             string                `json:"at"`
 	ActorKind      domain.AuditActorKind `json:"actor_kind"`
-	ActorUserID    *int64 `json:"actor_user_id"`
-	ActorAgentID   *int64 `json:"actor_agent_id"`
-	ActorSessionID *int64 `json:"actor_session_id"`
-	Action         string `json:"action"`
-	ObjectType     string `json:"object_type"`
-	ObjectID       *int64 `json:"object_id"`
-	Details        any    `json:"details"`
+	ActorUserID    *int64                `json:"actor_user_id"`
+	ActorAgentID   *int64                `json:"actor_agent_id"`
+	ActorSessionID *int64                `json:"actor_session_id"`
+	Action         string                `json:"action"`
+	ObjectType     string                `json:"object_type"`
+	ObjectID       *int64                `json:"object_id"`
+	Details        any                   `json:"details"`
 }
 
 // uiActivityListResponse is the top-level GET /api/v3/ui/activity payload;

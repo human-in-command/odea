@@ -72,13 +72,13 @@ type arbitrationRecentJSON struct {
 	ID              int64                  `json:"id"`
 	OwnerUserID     int64                  `json:"owner_user_id"`
 	Kind            domain.ArbitrationKind `json:"kind"`
-	RequestedLevel  string          `json:"requested_level"`
-	ChosenTool      string          `json:"chosen_tool"`
-	ChosenModel     string          `json:"chosen_model"`
-	AccountProvider string          `json:"account_provider"`
-	Reason          string          `json:"reason"`
-	QuotaSnapshot   json.RawMessage `json:"quota_snapshot"`
-	CreatedAt       time.Time       `json:"created_at"`
+	RequestedLevel  string                 `json:"requested_level"`
+	ChosenTool      string                 `json:"chosen_tool"`
+	ChosenModel     string                 `json:"chosen_model"`
+	AccountProvider string                 `json:"account_provider"`
+	Reason          string                 `json:"reason"`
+	QuotaSnapshot   json.RawMessage        `json:"quota_snapshot"`
+	CreatedAt       time.Time              `json:"created_at"`
 }
 
 type feedbackTelemetryJSON struct {

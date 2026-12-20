@@ -54,13 +54,13 @@ type invitationAcceptJSON struct {
 }
 
 type pendingInviteDecidedJSON struct {
-	OK          bool             `json:"ok"`
-	InviteID    int64            `json:"invite_id"`
-	ThreadID    int64            `json:"thread_id"`
-	State       domain.InvitePendingState `json:"state"`
-	Action      string           `json:"action"`
-	Direction   string           `json:"direction"`
-	Participant *participantJSON `json:"participant,omitempty"`
+	OK          bool                      `json:"ok"`
+	InviteID    int64                     `json:"invite_id"`
+	ThreadID    int64                     `json:"thread_id"`
+	State       domain.PendingInviteState `json:"state"`
+	Action      string                    `json:"action"`
+	Direction   string                    `json:"direction"`
+	Participant *participantJSON          `json:"participant,omitempty"`
 }
 
 func (rt *Router) handleUIPreviewInvitation(w http.ResponseWriter, r *http.Request) {
@@ -203,11 +203,15 @@ func (rt *Router) handleUIDecidePendingInvite(w http.ResponseWriter, r *http.Req
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
+	WriteJSON(w, http.StatusOK, pendingInviteDecidedToJSON(res))
+}
+
+func pendingInviteDecidedToJSON(res app.DecidePendingInviteResult) pendingInviteDecidedJSON {
 	resp := pendingInviteDecidedJSON{
 		OK:        true,
 		InviteID:  res.Invite.ID,
 		ThreadID:  res.Invite.ThreadID,
-		State:     domain.InvitePendingState(res.Invite.State),
+		State:     res.Invite.State,
 		Action:    res.Action,
 		Direction: res.Direction,
 	}
@@ -215,5 +219,5 @@ func (rt *Router) handleUIDecidePendingInvite(w http.ResponseWriter, r *http.Req
 		participant := participantToJSON(*res.Participant)
 		resp.Participant = &participant
 	}
-	WriteJSON(w, http.StatusOK, resp)
+	return resp
 }

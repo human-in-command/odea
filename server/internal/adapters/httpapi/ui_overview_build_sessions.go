@@ -382,7 +382,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) uiO
 		ColorSlot:        slot,
 		ColorHex:         colorHexVal,
 		Liaisons:         sessLiaisons,
-		State:            domain.ActivityState(liveState),
+		State:            liveState,
 		Answer:           sessionAnswerJSON(answer),
 		Hibernated:       sr.hibernated,
 		HibernatedAt:     nullableTimeStr(sr.hibernatedAt),
@@ -453,7 +453,7 @@ func (b *overviewSessionBuild) sessionPresence(sr overviewSessRow) *ports.Sessio
 // sessionLiveState computes the answer rule's verdict and updates the live-state counts. A
 // hibernated session sleeps awaiting wake-up: it is neither busy, listening nor unreachable —
 // unless its subscription cannot serve it, which the answer rule decides (#895).
-func (b *overviewSessionBuild) sessionLiveState(sr overviewSessRow, presPtr *ports.SessionPresence) (string, domain.SessionAnswer) {
+func (b *overviewSessionBuild) sessionLiveState(sr overviewSessRow, presPtr *ports.SessionPresence) (domain.SessionState, domain.SessionAnswer) {
 	_, hasOutage := b.toolOutages[toolOutageKey{
 		machineID: sr.machineID,
 		tool:      strings.ToLower(strings.TrimSpace(sr.agentType)),
