@@ -87,8 +87,8 @@ func TestHumanAddressOdeaMigration000066(t *testing.T) {
 
 	var threadID, sysMsgID, proseMsgID, reqMsgID, docID, bcID, sessID, actionID, handoffID, gwID, tokID, auditID int64
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO threads (subject, owner_user_id, created_by, goal, goal_reviewed_at, goal_reviewed_by, created_at)
-		VALUES ('Migration test', $1, $2, 'Keep @agora in goal', $3, 'alice@agora', $3) RETURNING id
+		INSERT INTO threads (subject, owner_user_id, created_by, scope, goal, goal_reviewed_at, goal_reviewed_by, created_at)
+		VALUES ('Migration test', $1, $2, 'personal', 'Keep @agora in goal', $3, 'alice@agora', $3) RETURNING id
 	`, aliceID, aliceHumanID, now).Scan(&threadID); err != nil {
 		t.Fatalf("seed thread: %v", err)
 	}
