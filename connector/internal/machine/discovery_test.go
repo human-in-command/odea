@@ -17,7 +17,7 @@ import (
 func TestNameLikePython(t *testing.T) {
 	got := Name([]string{"/a/x", "/b/x", "/c/b/x", "/d/.cache", "/e/é té", "/f/-x-", "/"}, map[string]bool{"x-2": true})
 	want := []Pair{{"x", "/a/x"}, {"b-x", "/b/x"}, {"x-3", "/c/b/x"}, {"cache", "/d/.cache"}, {"t", "/e/é té"},
-		{"f-x", "/f/-x-"}, {"racine", "/"}}
+		{"f-x", "/f/-x-"}, {"root", "/"}}
 	if len(got) != len(want) {
 		t.Fatalf("%v", got)
 	}
@@ -87,7 +87,7 @@ func TestRealPathAndDiscovery(t *testing.T) {
 	// the missing session folder gives nothing (depot_de: not a folder); `a`
 	// is already taken by the configuration
 	if len(lines) != 3 || lines[0].Source != "configuration" || lines[1].Name != "f" || lines[1].Source != "session" ||
-		lines[2].Name != "e" || lines[2].Source != "racine" {
+		lines[2].Name != "e" || lines[2].Source != "root" {
 		t.Errorf("%+v", lines)
 	}
 	l, err := ListDir(filepath.Join(d, "projets"), r, func(string) bool { return false })

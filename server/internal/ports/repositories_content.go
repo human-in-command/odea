@@ -221,5 +221,8 @@ type ContentRepository interface {
 	UIDocumentsReadRepository
 	ContentAttachmentArchiveRepository
 	ContentBlockReadRepository
+	ContentBlockMoveRepository
+	ContentProposalRepository
+	ContentRemarkResolveRepository
 	ContentWarningRepository
 }

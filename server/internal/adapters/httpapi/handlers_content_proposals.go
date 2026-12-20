@@ -111,58 +111,19 @@ func (rt *Router) maskProposalsForViewer(ctx context.Context, viewerUserID int64
 }
 
 func (rt *Router) loadProposalJSON(ctx context.Context, actor domain.Actor, threadID, proposalID int64) (proposalDetailResponse, error) {
-	var (
-		p           domain.BlockProposal
-		authorName  string
-		authorType  string
-		deciderName *string
-		blockVer    int
-		blockType   string
-		baseContent *string
-		baseCaption *string
-	)
-	err := rt.deps.DB.QueryRow(ctx, `
-		SELECT p.id, p.block_id, p.deck_id, p.thread_id, p.operation, p.content, p.caption, p.reason,
-		       p.version_base, p.state, p.by_agent, p.by_session, p.at,
-		       p.decided_by, p.decided_at, p.decision_reason, p.result_version,
-		       COALESCE(a.name, ''), COALESCE(a.agent_type, ''), ad.name,
-		       b.version, b.type, bv.content, bv.caption
-		FROM block_proposals p
-		JOIN blocks b ON b.id = p.block_id
-		JOIN deck_threads dt ON dt.deck_id = p.deck_id AND dt.thread_id = $2
-		LEFT JOIN agents a ON a.id = p.by_agent
-		LEFT JOIN agents ad ON ad.id = p.decided_by
-		LEFT JOIN block_versions bv ON bv.block_id = p.block_id AND bv.version = p.version_base
-		WHERE p.id = $1
-	`, proposalID, threadID).Scan(
-		&p.ID, &p.BlockID, &p.DeckID, &p.ThreadID, &p.Operation, &p.Content, &p.Caption, &p.Reason,
-		&p.VersionBase, &p.State, &p.ByAgent, &p.BySession, &p.At,
-		&p.DecidedBy, &p.DecidedAt, &p.DecisionReason, &p.ResultVersion,
-		&authorName, &authorType, &deciderName,
-		&blockVer, &blockType, &baseContent, &baseCaption,
-	)
+	if rt.deps.Content == nil {
+		return proposalDetailResponse{}, fmt.Errorf("content service not configured")
+	}
+	rec, err := rt.deps.Content.GetProposalDetail(ctx, actor, threadID, proposalID)
 	if err != nil {
-		if isNoRows(err) {
-			return proposalDetailResponse{}, domain.NotFound(apiv3.CodeNotFound, "Proposal not found.", "Verify the proposal ID.")
-		}
-		return proposalDetailResponse{}, fmt.Errorf("load proposal %d: %w", proposalID, err)
+		return proposalDetailResponse{}, err
 	}
-	if rt.deps.Content != nil {
-		readable, rErr := rt.deps.Content.FilterReadableThreadIDs(ctx, actor, threadID, []int64{p.ThreadID})
-		if rErr != nil {
-			return proposalDetailResponse{}, rErr
-		}
-		if !readable[p.ThreadID] {
-			return proposalDetailResponse{}, domain.NotFound(apiv3.CodeNotFound, "Proposal not found.", "Verify the proposal ID.")
-		}
-	}
-	p.Author = domain.ActorIdentity{AgentID: p.ByAgent, Name: authorName, AgentType: authorType}
-	return proposalDetailToJSON(p, blockVer, deciderName, proposalDiff(p, blockType, baseContent, baseCaption)), nil
+	return proposalDetailToJSON(rec.Proposal, rec.BlockVersion, rec.DeciderName, proposalDiff(rec.Proposal, rec.BlockType, rec.BaseContent, rec.BaseCaption)), nil
 }
 
 func (rt *Router) handleGetProposal(w http.ResponseWriter, r *http.Request) {
 	actor, _ := ActorFromContext(r.Context())
-	if rt.deps.DB == nil {
+	if rt.deps.Content == nil {
 		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
 		return
 	}
@@ -190,7 +151,7 @@ func (rt *Router) handleGetProposal(w http.ResponseWriter, r *http.Request) {
 
 func (rt *Router) handleRejectProposal(w http.ResponseWriter, r *http.Request) {
 	actor, _ := ActorFromContext(r.Context())
-	if rt.deps.DB == nil {
+	if rt.deps.Content == nil {
 		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
 		return
 	}
@@ -233,42 +194,8 @@ func (rt *Router) handleRejectProposal(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-
-	var (
-		propState string
-		blkOwner  int64
-	)
-	err = rt.deps.DB.QueryRow(r.Context(), `
-		SELECT p.state, b.owner_agent
-		FROM block_proposals p
-		JOIN blocks b ON b.id = p.block_id
-		JOIN deck_threads dt ON dt.deck_id = p.deck_id AND dt.thread_id = $2
-		WHERE p.id = $1
-	`, proposalID, threadID).Scan(&propState, &blkOwner)
-	if err != nil {
-		if isNoRows(err) {
-			WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Proposal not found.", "Verify the proposal ID."))
-			return
-		}
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("load proposal for reject: %w", err))
-		return
-	}
-	if actor.Kind != domain.ActorOperator && actorAgentID != blkOwner {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(apiv3.RefusalCode("not_owner"), "Only the block owner or a human operator can reject this proposal.", "Ask the block owner."))
-		return
-	}
-	if propState != "open" {
-		WriteError(w, r, rt.deps.Logger, domain.Conflict(apiv3.RefusalCode("proposal_closed"), "This proposal is already closed.", "Reload the proposals list."))
-		return
-	}
-
-	now := rt.deps.Clock.Now().UTC()
-	if _, err := rt.deps.DB.Exec(r.Context(), `
-		UPDATE block_proposals
-		SET state = 'rejected', decided_by = $1, decided_session = $2, decided_at = $3, decision_reason = $4
-		WHERE id = $5
-	`, actorAgentID, actorSessionID, now, reasonPtr, proposalID); err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("reject proposal %d: %w", proposalID, err))
+	if err := rt.deps.Content.RejectBlockProposal(r.Context(), actor, threadID, proposalID, actorAgentID, actorSessionID, reasonPtr); err != nil {
+		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	propJSON, err := rt.loadProposalJSON(r.Context(), actor, threadID, proposalID)
@@ -284,7 +211,7 @@ func (rt *Router) handleRejectProposal(w http.ResponseWriter, r *http.Request) {
 
 func (rt *Router) handleWithdrawProposal(w http.ResponseWriter, r *http.Request) {
 	actor, _ := ActorFromContext(r.Context())
-	if rt.deps.DB == nil {
+	if rt.deps.Content == nil {
 		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
 		return
 	}
@@ -307,41 +234,8 @@ func (rt *Router) handleWithdrawProposal(w http.ResponseWriter, r *http.Request)
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-
-	var (
-		propState string
-		byAgent   int64
-	)
-	err = rt.deps.DB.QueryRow(r.Context(), `
-		SELECT p.state, p.by_agent
-		FROM block_proposals p
-		JOIN deck_threads dt ON dt.deck_id = p.deck_id AND dt.thread_id = $2
-		WHERE p.id = $1
-	`, proposalID, threadID).Scan(&propState, &byAgent)
-	if err != nil {
-		if isNoRows(err) {
-			WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Proposal not found.", "Verify the proposal ID."))
-			return
-		}
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("load proposal for withdraw: %w", err))
-		return
-	}
-	if actorAgentID != byAgent {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(apiv3.CodeNotAuthor, "Only the proposal author can withdraw it.", "Ask the author to withdraw it."))
-		return
-	}
-	if propState != "open" {
-		WriteError(w, r, rt.deps.Logger, domain.Conflict(apiv3.RefusalCode("proposal_closed"), "This proposal is already closed.", "Reload the proposals list."))
-		return
-	}
-
-	now := rt.deps.Clock.Now().UTC()
-	if _, err := rt.deps.DB.Exec(r.Context(), `
-		UPDATE block_proposals
-		SET state = 'withdrawn', decided_by = $1, decided_session = $2, decided_at = $3
-		WHERE id = $4
-	`, actorAgentID, actorSessionID, now, proposalID); err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("withdraw proposal %d: %w", proposalID, err))
+	if err := rt.deps.Content.WithdrawBlockProposal(r.Context(), threadID, proposalID, actorAgentID, actorSessionID); err != nil {
+		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	propJSON, err := rt.loadProposalJSON(r.Context(), actor, threadID, proposalID)

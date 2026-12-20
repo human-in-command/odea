@@ -222,7 +222,7 @@ func anthropicLimitWindow(l *pyjson.Object) (string, bool) {
 	kind, _ := l.Get("kind").(string)
 	switch {
 	case group == "weekly" || strings.HasPrefix(kind, "weekly"):
-		return "semaine", true
+		return "week", true
 	case group == "five_hour" || strings.HasPrefix(kind, "five_hour"):
 		return "5h", true
 	default:
@@ -294,9 +294,9 @@ func AnthropicWindows(body any) []contract.Window {
 	}
 	if !fromLimits {
 		for _, spec := range [][3]string{
-			{"seven_day", "", "semaine"},
-			{"seven_day_opus", "opus", "semaine"},
-			{"seven_day_sonnet", "sonnet", "semaine"},
+			{"seven_day", "", "week"},
+			{"seven_day_opus", "opus", "week"},
+			{"seven_day_sonnet", "sonnet", "week"},
 		} {
 			f := pyjson.Obj(c.Get(spec[0]))
 			if p, ok := pct(f.Get("utilization")); ok && f != nil {
@@ -318,7 +318,7 @@ func ZaiWindows(snap any) ([]contract.Window, string) {
 	}
 	limits := pyjson.Obj(s.Get("limits"))
 	var out []contract.Window
-	for _, kv := range [][2]string{{"five_hour", "5h"}, {"week", "semaine"}} {
+	for _, kv := range [][2]string{{"five_hour", "5h"}, {"week", "week"}} {
 		l := pyjson.Obj(limits.Get(kv[0]))
 		if p, ok := pct(l.Get("percent")); ok && l != nil {
 			out = append(out, contract.Window{Window: kv[1], Utilization: p, ResetAt: reset(l.Get("reset_at"))})

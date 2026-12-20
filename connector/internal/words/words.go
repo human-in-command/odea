@@ -7,26 +7,11 @@ package words
 // Domains of values, named after what they describe.
 const (
 	Inventory = "inventory state"
-	Window    = "quota window"
-
-	RepositorySource   = "repository source"
-	EndMode            = "end mode"
-	EndKey             = "end key"
-	PermissionDecision = "permission decision"
-	ReconnectStep      = "reconnect step"
-	NameState          = "installation name state"
+	NameState = "installation name state"
 )
 
 var domains = map[string]map[string]string{
 	Inventory: {"detecte": "detected", "confirme": "confirmed", "exclu": "excluded"},
-	Window:    {"semaine": "week"},
-
-	RepositorySource:   {"racine": "root"},
-	EndMode:            {"hors_lancement": "outside_launch", "lancement": "launch"},
-	EndKey:             {"cle": "key", "lancement": "launch"},
-	PermissionDecision: {"autoriser": "allow", "refuser": "deny"},
-	ReconnectStep: {"demande": "request", "lien": "link", "fait": "done", "echoue": "failed",
-		"annule": "cancelled", "expire": "expired"},
 	NameState: {"libre": "free", "existe": "exists", "liee": "linked", "retiree": "retired"},
 }
 

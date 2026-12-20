@@ -28,12 +28,14 @@ type ActivitySessionRow struct {
 // ActivityHourSummary holds aggregated working seconds and token/request
 // counts over the trailing hour for a single session.
 type ActivityHourSummary struct {
-	WorkingSeconds   int
-	InputTokens      int64
-	OutputTokens     int64
-	CacheReadTokens  int64
-	CacheWriteTokens int64
-	Requests         int
+	WorkingSeconds     int
+	InputTokens        int64
+	OutputTokens       int64
+	CacheReadTokens    int64
+	CacheWriteTokens   int64
+	CacheWriteReported bool
+	Requests           int
+	RequestsReported   bool
 }
 
 // ActivityMinuteRow holds one minute-bucket row joined with session, agent,
@@ -45,8 +47,8 @@ type ActivityMinuteRow struct {
 	InputTokens      int64
 	OutputTokens     int64
 	CacheReadTokens  int64
-	CacheWriteTokens int64
-	Requests         int
+	CacheWriteTokens *int64
+	Requests         *int
 	Code             string
 	Role             string
 	Ended            bool

@@ -284,7 +284,7 @@ func limitKind(k string) bool {
 
 // QuotaWindow (pure): the Odea window and the time it comes back, for a
 // limit refusal. The spent rolling window (>= 100 %) wins; a short one is the
-// `5h`, a longer one the `semaine`. Without a measure: `5h`, retried in 5 min.
+// `5h`, a longer one the `week`. Without a measure: `5h`, retried in 5 min.
 func QuotaWindow(kind string, windows []rateWindow, now time.Time) (string, time.Time) {
 	for _, w := range windows {
 		if w.UsedPercent < 100 || w.ResetsAt == nil {
@@ -292,7 +292,7 @@ func QuotaWindow(kind string, windows []rateWindow, now time.Time) (string, time
 		}
 		name := "5h"
 		if w.DurationMin != nil && *w.DurationMin > 24*60 {
-			name = "semaine"
+			name = "week"
 		}
 		return name, time.Unix(*w.ResetsAt, 0).UTC()
 	}

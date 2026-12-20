@@ -1301,7 +1301,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectorActivityResponseJSON'
+                $ref: '#/components/schemas/Apiv3ConnectorActivityResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1370,7 +1370,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectorFoldersResponseJSON'
+                $ref: '#/components/schemas/Apiv3ConnectorFoldersResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1799,7 +1799,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionsMetricsResponseJSON'
+                $ref: '#/components/schemas/Apiv3SessionsMetricsResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -20861,24 +20861,6 @@ components:
           type: string
         session_count:
           type: integer
-    ActivityAckEntryJSON:
-      type: object
-      required:
-        - session_id
-        - taken
-      properties:
-        code:
-          type: string
-          enum:
-            - foreign_machine
-            - session_ended
-            - unknown
-        reason:
-          type: string
-        session_id:
-          type: integer
-        taken:
-          type: boolean
     ActivityHistoryResponseJSON:
       type: object
       required:
@@ -20938,9 +20920,11 @@ components:
       required:
         - cache_read
         - cache_write
+        - cache_write_measure
         - input
         - output
         - requests
+        - requests_measure
         - start
         - working_seconds
       properties:
@@ -20948,12 +20932,22 @@ components:
           type: integer
         cache_write:
           type: integer
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         input:
           type: integer
         output:
           type: integer
         requests:
           type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         start:
           type: string
         working_seconds:
@@ -20963,9 +20957,11 @@ components:
       required:
         - cache_read
         - cache_write
+        - cache_write_measure
         - input
         - output
         - requests
+        - requests_measure
         - working_s
         - working_seconds
       properties:
@@ -20973,12 +20969,24 @@ components:
           type: integer
         cache_write:
           type: integer
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         input:
           type: integer
         output:
           type: integer
         requests:
-          type: integer
+          type:
+            - integer
+            - 'null'
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         working_s:
           type: integer
         working_seconds:
@@ -21853,6 +21861,49 @@ components:
           type:
             - string
             - 'null'
+    Apiv3ActivityAckEntry:
+      type: object
+      required:
+        - session_id
+        - taken
+      properties:
+        code:
+          type: string
+          enum:
+            - foreign_machine
+            - session_ended
+            - unknown
+        reason:
+          type: string
+        session_id:
+          type: integer
+        taken:
+          type: boolean
+    Apiv3ConnectorActivityResponse:
+      type: object
+      required:
+        - sessions
+      properties:
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ActivityAckEntry'
+    Apiv3ConnectorFoldersResponse:
+      type: object
+      required:
+        - folders
+        - machine
+      properties:
+        folders:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        machine:
+          type: string
     Apiv3ConnectorSessionsResponse:
       type: object
       required:
@@ -22079,6 +22130,41 @@ components:
           enum:
             - poll
             - push
+    Apiv3SessionMetricAckEntry:
+      type: object
+      required:
+        - session_id
+        - taken
+      properties:
+        auto_handoff_triggered:
+          type: boolean
+        code:
+          type: string
+          enum:
+            - foreign_machine
+            - session_ended
+            - unknown
+        observed_compactions:
+          type: array
+          items:
+            type: integer
+        reason:
+          type: string
+        session_id:
+          type: integer
+        taken:
+          type: boolean
+    Apiv3SessionsMetricsResponse:
+      type: object
+      required:
+        - sessions
+      properties:
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3SessionMetricAckEntry'
     AppCapabilityDefinition:
       type: object
       required:
@@ -23867,17 +23953,6 @@ components:
           type: string
         server_time:
           type: string
-    ConnectorActivityResponseJSON:
-      type: object
-      required:
-        - sessions
-      properties:
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ActivityAckEntryJSON'
     ConnectorChoicesNestedJSON:
       type: object
       required:
@@ -24065,20 +24140,6 @@ components:
               - confirmed
               - excluded
         version:
-          type: string
-    ConnectorFoldersResponseJSON:
-      type: object
-      required:
-        - folders
-        - machine
-      properties:
-        folders:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        machine:
           type: string
     ConnectorInstallationsResponseJSON:
       type: object
@@ -28116,10 +28177,12 @@ components:
         - bars
         - cache_read
         - cache_write
+        - cache_write_measure
         - input
         - output
         - reasoning
         - requests
+        - requests_measure
         - tokens
       properties:
         bars:
@@ -28134,6 +28197,11 @@ components:
           type: integer
         cache_write:
           type: integer
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         input:
           type: integer
         output:
@@ -28142,6 +28210,11 @@ components:
           type: string
         requests:
           type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         tokens:
           type: integer
     DomainWaitingTurnEvent:
@@ -32761,6 +32834,8 @@ components:
             $ref: '#/components/schemas/CapabilityEntryJSON'
         compat_status:
           type: string
+        credential_missing:
+          type: boolean
         declaration:
           type:
             - object
@@ -37756,30 +37831,6 @@ components:
           type: integer
         subject:
           type: string
-    SessionMetricAckEntryJSON:
-      type: object
-      required:
-        - session_id
-        - taken
-      properties:
-        auto_handoff_triggered:
-          type: boolean
-        code:
-          type: string
-          enum:
-            - foreign_machine
-            - session_ended
-            - unknown
-        observed_compactions:
-          type: array
-          items:
-            type: integer
-        reason:
-          type: string
-        session_id:
-          type: integer
-        taken:
-          type: boolean
     SessionMetricsFailed:
       description: 'sessionMetricsFailed is the failed shape: only the eight shared keys appear.'
       type: object
@@ -37952,15 +38003,17 @@ components:
         window:
           type: string
     SessionUsageSummaryJSON:
-      description: sessionUsageSummaryJSON is the token usage summary of a session. at is null when no token measurement timestamp was recorded.
+      description: sessionUsageSummaryJSON is the token usage summary of a session. at is null when no token measurement timestamp was recorded; cache_write and requests are null when unreported.
       type: object
       required:
         - at
         - cache_read
         - cache_write
+        - cache_write_measure
         - input
         - output
         - requests
+        - requests_measure
       properties:
         at:
           type:
@@ -37969,13 +38022,27 @@ components:
         cache_read:
           type: integer
         cache_write:
-          type: integer
+          type:
+            - integer
+            - 'null'
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         input:
           type: integer
         output:
           type: integer
         requests:
-          type: integer
+          type:
+            - integer
+            - 'null'
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
     SessionWakeupSummaryJSON:
       description: sessionWakeupSummaryJSON is the push wakeup status of a session. All fields are always present.
       type: object
@@ -38130,17 +38197,6 @@ components:
           $ref: '#/components/schemas/DomainWelcomeWaiting'
         welcome:
           type: string
-    SessionsMetricsResponseJSON:
-      type: object
-      required:
-        - sessions
-      properties:
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/SessionMetricAckEntryJSON'
     SetSessionEffortResponseJSON:
       type: object
       required:
@@ -43331,10 +43387,12 @@ components:
       required:
         - cache_read
         - cache_write
+        - cache_write_measure
         - daily
         - input
         - output
         - requests
+        - requests_measure
         - sessions
         - tokens
       properties:
@@ -43342,6 +43400,11 @@ components:
           type: integer
         cache_write:
           type: integer
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         daily:
           type:
             - array
@@ -43354,6 +43417,11 @@ components:
           type: integer
         requests:
           type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         sessions:
           type: integer
         tokens:
@@ -43364,9 +43432,11 @@ components:
       required:
         - cache_read
         - cache_write
+        - cache_write_measure
         - input
         - output
         - requests
+        - requests_measure
         - sessions
         - tokens
       properties:
@@ -43374,12 +43444,22 @@ components:
           type: integer
         cache_write:
           type: integer
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         input:
           type: integer
         output:
           type: integer
         requests:
           type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         sessions:
           type: integer
         tokens:
@@ -44128,9 +44208,11 @@ components:
       required:
         - cache_read
         - cache_write
+        - cache_write_measure
         - input
         - output
         - requests
+        - requests_measure
         - tokens
       properties:
         cache_read:
@@ -44141,6 +44223,11 @@ components:
           type:
             - integer
             - 'null'
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         input:
           type:
             - integer
@@ -44153,6 +44240,11 @@ components:
           type:
             - integer
             - 'null'
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         tokens:
           type: integer
     UiSessionUser:
@@ -44605,6 +44697,7 @@ components:
         - name
         - reasoning
         - requests
+        - requests_measure
         - sessions
         - tokens
       properties:
@@ -44620,6 +44713,11 @@ components:
             - 'null'
         requests:
           type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         sessions:
           type: integer
         tokens:
@@ -44631,6 +44729,7 @@ components:
         - color
         - name
         - requests
+        - requests_measure
         - sessions
         - tokens
       properties:
@@ -44642,6 +44741,11 @@ components:
           type: string
         requests:
           type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         sessions:
           type: integer
         tokens:
@@ -44736,7 +44840,7 @@ components:
             - 6h
             - 7d
     UiUsageSessionItem:
-      description: uiUsageSessionItem is one row of the "sessions" list (40 keys, key order preserved).
+      description: uiUsageSessionItem is one row of the "sessions" list (41 keys, key order preserved).
       type: object
       required:
         - account_label
@@ -44749,6 +44853,7 @@ components:
         - cache_efficiency
         - cache_read
         - cache_write
+        - cache_write_measure
         - code
         - context_max
         - context_nature
@@ -44824,6 +44929,11 @@ components:
           type: integer
         cache_write:
           type: integer
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         code:
           type:
             - string
@@ -44936,6 +45046,7 @@ components:
         - color
         - id
         - requests
+        - requests_measure
         - sessions
         - subject
         - tokens
@@ -44948,6 +45059,11 @@ components:
           type: integer
         requests:
           type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         sessions:
           type: integer
         subject:
@@ -44960,11 +45076,13 @@ components:
       required:
         - cache_read
         - cache_write
+        - cache_write_measure
         - engines
         - input
         - open
         - output
         - requests
+        - requests_measure
         - sessions
         - tokens
       properties:
@@ -44972,6 +45090,11 @@ components:
           type: integer
         cache_write:
           type: integer
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         engines:
           type:
             - object
@@ -44986,6 +45109,11 @@ components:
           type: integer
         requests:
           type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
         sessions:
           type: integer
         tokens:

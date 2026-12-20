@@ -62,6 +62,7 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 		Auth:          authSvc,
 		Enrollment:    enrollSvc,
 		Sessions:      sessionSvc,
+		UI:            app.NewUIService(uiRepo, clk, "0.2.0-test"),
 		Ephemeral:     ephemeral,
 		PasskeyRPID:   "odea.example.test",
 		PasskeyOrigin: "https://odea.example.test",
