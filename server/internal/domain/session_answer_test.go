@@ -60,3 +60,22 @@ func TestDecideSessionAnswer(t *testing.T) {
 		t.Fatalf("a pause without a reading invents no end: %+v", got)
 	}
 }
+
+func TestSessionWarningCode(t *testing.T) {
+	cases := []struct {
+		name string
+		in   SessionWarningInput
+		want NoticeCode
+	}{
+		{"owned live without deliverer", SessionWarningInput{Owned: true}, NoticeNoPushDeliverer},
+		{"owned live with deliverer", SessionWarningInput{Owned: true, HasDeliverer: true}, ""},
+		{"hibernated without deliverer", SessionWarningInput{Owned: true, Hibernated: true}, ""},
+		{"ended without deliverer", SessionWarningInput{Owned: true, Ended: true}, ""},
+		{"foreign without deliverer", SessionWarningInput{Owned: false}, ""},
+	}
+	for _, c := range cases {
+		if got := SessionWarningCode(c.in); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}

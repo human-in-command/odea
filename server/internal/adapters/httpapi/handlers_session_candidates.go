@@ -213,10 +213,12 @@ func (rt *Router) buildCandidateSessionItems(ctx context.Context, ownerUserID, t
 		if row.Role != "" {
 			addr = handle + " « " + row.Role + " »"
 		}
-		var warningCode *string
-		if row.Deliverer == nil || strings.TrimSpace(*row.Deliverer) == "" || row.HeartbeatAt == nil || now.Sub(*row.HeartbeatAt) > 90*time.Second {
-			warningCode = ptrOf(string(domain.NoticeNoPushDeliverer))
-		}
+		hasDeliverer := row.Deliverer != nil && strings.TrimSpace(*row.Deliverer) != "" && row.HeartbeatAt != nil && now.Sub(*row.HeartbeatAt) <= domain.ConnectorPulseWindow
+		warningCode := sessionWarningCodePtr(domain.SessionWarningInput{
+			Owned:        true,
+			Hibernated:   row.Hibernated,
+			HasDeliverer: hasDeliverer,
+		})
 		sessionIDs = append(sessionIDs, row.ID)
 		sessionsOut = append(sessionsOut, candidateSessionItem{
 			Address: addr, AgentType: row.AgentType, DisplayName: dName, Handle: handle,

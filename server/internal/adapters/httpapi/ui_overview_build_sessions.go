@@ -459,10 +459,12 @@ func (b *overviewSessionBuild) sessionLiveState(sr overviewSessRow, presPtr *por
 
 // sessionWarningCode: the no-active-deliverer warning of an owned live session.
 func (b *overviewSessionBuild) sessionWarningCode(sr overviewSessRow, isOwned, hasDeliverer bool) *string {
-	if isOwned && sr.endedAt == nil && !sr.hibernated && !hasDeliverer {
-		return ptrOf(string(domain.NoticeNoPushDeliverer))
-	}
-	return nil
+	return sessionWarningCodePtr(domain.SessionWarningInput{
+		Owned:        isOwned,
+		Ended:        sr.endedAt != nil,
+		Hibernated:   sr.hibernated,
+		HasDeliverer: hasDeliverer,
+	})
 }
 
 // sessionPresenceFields extracts the presence fields of the entry.
