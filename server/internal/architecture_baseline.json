@@ -145,7 +145,7 @@
     "server/internal/adapters/httpapi/functional_metrics.go": 0,
     "server/internal/adapters/httpapi/gateway_doc.go": 0,
     "server/internal/adapters/httpapi/goal_hint.go": 0,
-    "server/internal/adapters/httpapi/handlers.go": 11,
+    "server/internal/adapters/httpapi/handlers.go": 0,
     "server/internal/adapters/httpapi/handlers_admin_console.go": 0,
     "server/internal/adapters/httpapi/handlers_admin_telemetry.go": 0,
     "server/internal/adapters/httpapi/handlers_command_usage.go": 0,
