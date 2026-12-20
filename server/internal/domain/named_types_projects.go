@@ -117,13 +117,14 @@ type SheetAuthorKind string
 
 // Sheet author kinds.
 const (
-	SheetAuthorKindHuman SheetAuthorKind = "human"
-	SheetAuthorKindAgent SheetAuthorKind = "agent"
+	SheetAuthorKindHuman  SheetAuthorKind = "human"
+	SheetAuthorKindAgent  SheetAuthorKind = "agent"
+	SheetAuthorKindImport SheetAuthorKind = "import"
 )
 
 // AllSheetAuthorKinds returns every sheet author kind.
 func AllSheetAuthorKinds() []SheetAuthorKind {
-	return []SheetAuthorKind{SheetAuthorKindHuman, SheetAuthorKindAgent}
+	return []SheetAuthorKind{SheetAuthorKindHuman, SheetAuthorKindAgent, SheetAuthorKindImport}
 }
 
 // Valid reports whether k is one of the closed list.

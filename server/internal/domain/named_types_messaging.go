@@ -334,52 +334,63 @@ type MessageEvent string
 
 // Message system events.
 const (
-	MessageEventBlockRemark      MessageEvent = "block_remark"
-	MessageEventBlockStatus      MessageEvent = "block_status"
-	MessageEventClosed           MessageEvent = "closed"
-	MessageEventClosedCold       MessageEvent = "closed_cold"
-	MessageEventDocument         MessageEvent = "document"
-	MessageEventDocumentRemark   MessageEvent = "document_remark"
-	MessageEventEffort           MessageEvent = "effort"
-	MessageEventEndDone          MessageEvent = "end_done"
-	MessageEventEndFailed        MessageEvent = "end_failed"
-	MessageEventEndRequested     MessageEvent = "end_requested"
-	MessageEventEndWarned        MessageEvent = "end_warned"
-	MessageEventGoal             MessageEvent = "goal"
-	MessageEventInvited          MessageEvent = "invited"
-	MessageEventJoined           MessageEvent = "joined"
-	MessageEventLaunch           MessageEvent = "launch"
-	MessageEventLaunchDone       MessageEvent = "launch_done"
-	MessageEventLaunchFailed     MessageEvent = "launch_failed"
-	MessageEventLeft             MessageEvent = "left"
-	MessageEventMandate          MessageEvent = "mandate"
-	MessageEventOpened           MessageEvent = "opened"
-	MessageEventQuestionClosed   MessageEvent = "question_closed"
-	MessageEventRemoved          MessageEvent = "removed"
-	MessageEventRenamed          MessageEvent = "renamed"
-	MessageEventReopened         MessageEvent = "reopened"
-	MessageEventRequestWithdrawn MessageEvent = "request_withdrawn"
-	MessageEventStepAdded        MessageEvent = "step_added"
-	MessageEventStepRemoved      MessageEvent = "step_removed"
-	MessageEventStepStatus       MessageEvent = "step_status"
-	MessageEventWaitingTurn      MessageEvent = "waiting_turn"
-	MessageEventWake             MessageEvent = "wake"
+	MessageEventBlockRemark            MessageEvent = "block_remark"
+	MessageEventBlockStatus            MessageEvent = "block_status"
+	MessageEventClosed                 MessageEvent = "closed"
+	MessageEventClosedCold             MessageEvent = "closed_cold"
+	MessageEventClosedNoAgent          MessageEvent = "closed_no_agent"
+	MessageEventDocument               MessageEvent = "document"
+	MessageEventDocumentRemark         MessageEvent = "document_remark"
+	MessageEventEffort                 MessageEvent = "effort"
+	MessageEventEndDone                MessageEvent = "end_done"
+	MessageEventEndFailed              MessageEvent = "end_failed"
+	MessageEventEndRequested           MessageEvent = "end_requested"
+	MessageEventEndWarned              MessageEvent = "end_warned"
+	MessageEventGatewayProposal        MessageEvent = "gateway_proposal"
+	MessageEventGatewayProposalDecided MessageEvent = "gateway_proposal_decided"
+	MessageEventGoal                   MessageEvent = "goal"
+	MessageEventInviteApproved         MessageEvent = "invite_approved"
+	MessageEventInvitePending          MessageEvent = "invite_pending"
+	MessageEventInviteRefused          MessageEvent = "invite_refused"
+	MessageEventInvited                MessageEvent = "invited"
+	MessageEventJoined                 MessageEvent = "joined"
+	MessageEventLaunch                 MessageEvent = "launch"
+	MessageEventLaunchDone             MessageEvent = "launch_done"
+	MessageEventLaunchFailed           MessageEvent = "launch_failed"
+	MessageEventLeft                   MessageEvent = "left"
+	MessageEventMandate                MessageEvent = "mandate"
+	MessageEventOpened                 MessageEvent = "opened"
+	MessageEventQuestionClosed         MessageEvent = "question_closed"
+	MessageEventQuestionReminder       MessageEvent = "question_reminder"
+	MessageEventRemoved                MessageEvent = "removed"
+	MessageEventRenamed                MessageEvent = "renamed"
+	MessageEventReopened               MessageEvent = "reopened"
+	MessageEventRequestWithdrawn       MessageEvent = "request_withdrawn"
+	MessageEventSecretForHuman         MessageEvent = "secret_for_human"
+	MessageEventStepAdded              MessageEvent = "step_added"
+	MessageEventStepRemoved            MessageEvent = "step_removed"
+	MessageEventStepStatus             MessageEvent = "step_status"
+	MessageEventWaitingTurn            MessageEvent = "waiting_turn"
+	MessageEventWake                   MessageEvent = "wake"
 )
 
-// AllMessageEvents returns every system message event.
+var legacyMessageEvents = []MessageEvent{
+	MessageEventEffort,
+	MessageEventStepAdded,
+	MessageEventStepRemoved,
+	MessageEventStepStatus,
+}
+
+// AllMessageEvents returns every system message event: AllEventKinds plus
+// historical event names still carried by older messages.
 func AllMessageEvents() []MessageEvent {
-	return []MessageEvent{
-		MessageEventBlockRemark, MessageEventBlockStatus, MessageEventClosed,
-		MessageEventClosedCold, MessageEventDocument, MessageEventDocumentRemark,
-		MessageEventEffort, MessageEventEndDone, MessageEventEndFailed,
-		MessageEventEndRequested, MessageEventEndWarned, MessageEventGoal,
-		MessageEventInvited, MessageEventJoined, MessageEventLaunch,
-		MessageEventLaunchDone, MessageEventLaunchFailed, MessageEventLeft,
-		MessageEventMandate, MessageEventOpened, MessageEventQuestionClosed,
-		MessageEventRemoved, MessageEventRenamed, MessageEventReopened,
-		MessageEventRequestWithdrawn, MessageEventStepAdded, MessageEventStepRemoved,
-		MessageEventStepStatus, MessageEventWaitingTurn, MessageEventWake,
+	kinds := AllEventKinds()
+	out := make([]MessageEvent, 0, len(kinds)+len(legacyMessageEvents))
+	for _, k := range kinds {
+		out = append(out, MessageEvent(k))
 	}
+	out = append(out, legacyMessageEvents...)
+	return out
 }
 
 // Valid reports whether e is one of the closed list.
@@ -427,10 +438,13 @@ type AuthFactorKind string
 // Auth factor kinds.
 const (
 	AuthFactorKindPasskey AuthFactorKind = "passkey"
+	AuthFactorKindCode    AuthFactorKind = "code"
 )
 
 // AllAuthFactorKinds returns every auth factor kind.
-func AllAuthFactorKinds() []AuthFactorKind { return []AuthFactorKind{AuthFactorKindPasskey} }
+func AllAuthFactorKinds() []AuthFactorKind {
+	return []AuthFactorKind{AuthFactorKindPasskey, AuthFactorKindCode}
+}
 
 // Valid reports whether k is one of the closed list.
 func (k AuthFactorKind) Valid() bool { return inList(k, AllAuthFactorKinds()) }

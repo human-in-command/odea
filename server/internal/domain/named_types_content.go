@@ -484,12 +484,15 @@ type DeckState string
 
 // Deck states.
 const (
-	DeckStateDraft DeckState = "draft"
-	DeckStateReady DeckState = "ready"
+	DeckStateDraft    DeckState = "draft"
+	DeckStateReady    DeckState = "ready"
+	DeckStateReviewed DeckState = "reviewed"
 )
 
 // AllDeckStates returns every deck state.
-func AllDeckStates() []DeckState { return []DeckState{DeckStateDraft, DeckStateReady} }
+func AllDeckStates() []DeckState {
+	return []DeckState{DeckStateDraft, DeckStateReady, DeckStateReviewed}
+}
 
 // Valid reports whether s is one of the closed list.
 func (s DeckState) Valid() bool { return inList(s, AllDeckStates()) }

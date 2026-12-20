@@ -318,4 +318,18 @@ func TestNamedTypesValid(t *testing.T) {
 	if !CapabilityScope("session").Valid() || CapabilityScope("org").Valid() {
 		t.Fatal("CapabilityScope.Valid")
 	}
+	if !DeckState("reviewed").Valid() || DeckState("unknown").Valid() {
+		t.Fatal("DeckState.Valid")
+	}
+	if !SheetAuthorKind("import").Valid() || SheetAuthorKind("unknown").Valid() {
+		t.Fatal("SheetAuthorKind.Valid")
+	}
+	if !AuthFactorKind("code").Valid() || !AuthFactorKind("passkey").Valid() || AuthFactorKind("sms").Valid() {
+		t.Fatal("AuthFactorKind.Valid")
+	}
+	for _, ev := range []MessageEvent{"closed_no_agent", "gateway_proposal", "gateway_proposal_decided", "invite_approved", "invite_pending", "invite_refused", "question_reminder", "secret_for_human", "effort", "step_added"} {
+		if !ev.Valid() {
+			t.Fatalf("MessageEvent(%q).Valid = false", ev)
+		}
+	}
 }

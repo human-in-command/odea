@@ -16159,6 +16159,7 @@ components:
           type: string
           enum:
           - passkey
+          - code
         label: {}
         origin: {}
         text: {}
@@ -18254,6 +18255,7 @@ components:
           - block_status
           - closed
           - closed_cold
+          - closed_no_agent
           - document
           - document_remark
           - effort
@@ -18261,7 +18263,12 @@ components:
           - end_failed
           - end_requested
           - end_warned
+          - gateway_proposal
+          - gateway_proposal_decided
           - goal
+          - invite_approved
+          - invite_pending
+          - invite_refused
           - invited
           - joined
           - launch
@@ -18271,10 +18278,12 @@ components:
           - mandate
           - opened
           - question_closed
+          - question_reminder
           - removed
           - renamed
           - reopened
           - request_withdrawn
+          - secret_for_human
           - step_added
           - step_removed
           - step_status

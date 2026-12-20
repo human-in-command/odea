@@ -71,6 +71,14 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 		if deck.State != domain.DeckState("legacy_deck_state") {
 			t.Fatalf("deckToJSON altered unknown state: got %q", deck.State)
 		}
+		reviewed := deckToJSON(domain.Deck{
+			ID: 2, ThreadID: 2, OriginThreadID: 2, Title: "D2",
+			Nature: "read", Audience: "human",
+			State: string(domain.DeckStateReviewed), Round: 1,
+		}, false)
+		if reviewed.State != domain.DeckStateReviewed {
+			t.Fatalf("deckToJSON reviewed state: got %q", reviewed.State)
+		}
 
 		empty := ""
 		docStateNull := documentHumanState{

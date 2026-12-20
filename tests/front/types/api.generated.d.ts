@@ -1879,7 +1879,7 @@ export type DomainAttachmentPreviewKind = 'image' | 'pdf' | 'video' | 'zip';
 export type DomainAttachmentPreviewState = 'ready' | 'unavailable';
 
 /** Go: odea/server/internal/domain.AuthFactorKind */
-export type DomainAuthFactorKind = 'passkey';
+export type DomainAuthFactorKind = 'code' | 'passkey';
 
 /** Go: odea/server/internal/domain.AvailabilityActivityRole */
 export type DomainAvailabilityActivityRole = 'announcer' | 'taker';
@@ -2136,7 +2136,7 @@ export type DomainDeckFeedbackState = 'filed' | 'modified' | 'open';
 export type DomainDeckNature = 'decide' | 'read';
 
 /** Go: odea/server/internal/domain.DeckState */
-export type DomainDeckState = 'draft' | 'ready';
+export type DomainDeckState = 'draft' | 'ready' | 'reviewed';
 
 /** Go: odea/server/internal/domain.Deliverer */
 export type DomainDeliverer = 'connector';
@@ -2569,7 +2569,7 @@ export interface DomainMeasuredPresence {
 export type DomainMessageDisplay = 'inline' | 'large';
 
 /** Go: odea/server/internal/domain.MessageEvent */
-export type DomainMessageEvent = 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'goal' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
+export type DomainMessageEvent = 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'closed_no_agent' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'gateway_proposal' | 'gateway_proposal_decided' | 'goal' | 'invite_approved' | 'invite_pending' | 'invite_refused' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'question_reminder' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'secret_for_human' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
 
 /** Go: odea/server/internal/domain.ModelRole */
 export type DomainModelRole = 'agent' | 'coordinator' | 'expert' | 'helper' | 'no one else';
@@ -2809,7 +2809,7 @@ export interface DomainSessionIgnoredField {
 export type DomainSessionStartOutcome = 'attached' | 'created' | 'resumed';
 
 /** Go: odea/server/internal/domain.SheetAuthorKind */
-export type DomainSheetAuthorKind = 'agent' | 'human';
+export type DomainSheetAuthorKind = 'agent' | 'human' | 'import';
 
 /** Go: odea/server/internal/domain.ShowableSheet */
 export interface DomainShowableSheet {
