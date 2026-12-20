@@ -142,10 +142,16 @@ func TestSyncStatusLineRespectsForeignCommand(t *testing.T) {
 	if statusLineNeedsInstall(path, ours) {
 		t.Fatal("statusLine should be reported as installed")
 	}
+	if !statusLineNeedsRemoval(path) {
+		t.Fatal("statusLineNeedsRemoval should be true when our statusLine is present")
+	}
 
 	// Removing our statusLine removes it cleanly.
 	if err := syncStatusLine(path, "", ""); err != nil {
 		t.Fatal(err)
+	}
+	if statusLineNeedsRemoval(path) {
+		t.Fatal("statusLineNeedsRemoval should be false after removal")
 	}
 	raw, _ := os.ReadFile(path)
 	v, _ := pyjson.Load(raw)
@@ -157,6 +163,9 @@ func TestSyncStatusLineRespectsForeignCommand(t *testing.T) {
 	foreign := `{"model": "opus", "statusLine": {"type": "command", "command": "custom-statusline"}}` + "\n"
 	if err := os.WriteFile(path, []byte(foreign), 0o600); err != nil {
 		t.Fatal(err)
+	}
+	if statusLineNeedsRemoval(path) {
+		t.Fatal("statusLineNeedsRemoval must be false for a foreign statusLine")
 	}
 	if err := syncStatusLine(path, ours, ""); err != nil {
 		t.Fatal(err)

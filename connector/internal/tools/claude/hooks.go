@@ -76,9 +76,13 @@ func (c *Claude) Verify() (string, error) {
 		return "", err
 	}
 	st := hooks.State(ClaudeFile(c.root), ClaudeHooks(ch.Binary))
-	if st == "in place" && c.storedLoginQuotaDisabled() {
+	if st == "in place" {
 		path := filepath.Join(c.root, "settings.json")
-		if statusLineNeedsInstall(path, quoteBinary(ch.Binary)+" shim claude statusline") {
+		if c.storedLoginQuotaDisabled() {
+			if statusLineNeedsInstall(path, quoteBinary(ch.Binary)+" shim claude statusline") {
+				return "incomplete (" + path + ")", nil
+			}
+		} else if statusLineNeedsRemoval(path) {
 			return "incomplete (" + path + ")", nil
 		}
 	}
@@ -101,25 +105,45 @@ func (c *Claude) Remove() (string, error) {
 	return res, nil
 }
 
-func statusLineNeedsInstall(path, wantCmd string) bool {
+func readStatusLine(path string) (hasField bool, cmd string, ok bool) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return false
+		return false, "", false
 	}
 	v, err := pyjson.Load(b)
 	if err != nil {
-		return false
+		return false, "", false
 	}
 	r := pyjson.Obj(v)
 	if r == nil {
+		return false, "", false
+	}
+	raw := r.Get("statusLine")
+	if raw == nil {
+		return false, "", true
+	}
+	cur := pyjson.Obj(raw)
+	if cur == nil {
+		return true, "", true
+	}
+	c, _ := cur.Get("command").(string)
+	return true, c, true
+}
+
+func statusLineNeedsInstall(path, wantCmd string) bool {
+	hasField, cmd, ok := readStatusLine(path)
+	if !ok {
 		return false
 	}
-	cur := pyjson.Obj(r.Get("statusLine"))
-	if cur == nil {
-		return r.Get("statusLine") == nil
+	if !hasField {
+		return true
 	}
-	cmd, _ := cur.Get("command").(string)
 	return hooks.IsOurs(cmd) && cmd != wantCmd
+}
+
+func statusLineNeedsRemoval(path string) bool {
+	hasField, cmd, ok := readStatusLine(path)
+	return ok && hasField && hooks.IsOurs(cmd)
 }
 
 func syncStatusLine(path, wantCmd, backups string) error {
