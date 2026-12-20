@@ -18,6 +18,9 @@ type stubUIForYouRepo struct {
 func (s *stubUIForYouRepo) GetForYou(context.Context, int64, bool, time.Time) (ports.UIForYouData, error) {
 	return s.data, nil
 }
+func (s *stubUIForYouRepo) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (ports.UIForYouData, error) {
+	return s.data, nil
+}
 
 type stubForYouEphemeral struct {
 	ports.EphemeralStore

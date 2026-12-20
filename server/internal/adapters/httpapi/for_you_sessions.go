@@ -53,13 +53,27 @@ type forYouContextSessionJSON struct {
 
 func (c *forYouContextSessionJSON) sessionID() int64 { return c.SessionID }
 
-// forYouCompactions lists the open compaction requests of the viewer's active
-// sessions, and the request of each session for the context list.
-func (rt *Router) forYouCompactions(ctx context.Context, userID int64, now time.Time) ([]forYouCompactionJSON, map[int64]int64) {
+// forYouSessionCards loads open compaction requests and context-measured
+// sessions for userID while reading installation declared models at most once.
+func (rt *Router) forYouSessionCards(ctx context.Context, userID int64, now time.Time) ([]forYouCompactionJSON, []forYouContextSessionJSON) {
+	compRows := rt.loadCompactionRows(ctx, userID)
+	ctxRows := rt.loadContextSessionRows(ctx, userID)
+	mids := make([]int64, 0, len(compRows)+len(ctxRows))
+	for _, r := range compRows {
+		mids = append(mids, r.Measure.MachineID)
+	}
+	for _, r := range ctxRows {
+		mids = append(mids, r.Measure.MachineID)
+	}
+	declared := rt.declaredModelsOf(ctx, dedupePositiveIDsHTTP(mids))
+	compactions, bySession := buildForYouCompactions(now, compRows, declared)
+	contextSessions := buildForYouContextSessions(now, ctxRows, declared, bySession)
+	return compactions, contextSessions
+}
+
+func buildForYouCompactions(now time.Time, list []ports.UIForYouCompactionRow, declared map[machineToolKey][]DeclaredModelWindow) ([]forYouCompactionJSON, map[int64]int64) {
 	out := make([]forYouCompactionJSON, 0)
 	bySession := make(map[int64]int64)
-	list := rt.loadCompactionRows(ctx, userID)
-	declared := rt.declaredModelsOf(ctx, machineIDsOf(list, func(r ports.UIForYouCompactionRow) int64 { return r.Measure.MachineID }))
 	for _, cr := range list {
 		bySession[cr.SessionID] = cr.ActionID
 		why, humanLine := compactionNotes(cr.ParametersRaw)
@@ -160,13 +174,8 @@ func (rt *Router) declaredModelsOf(ctx context.Context, machineIDs []int64) map[
 	return rt.loadInstallationDeclaredModels(ctx, machineIDs)
 }
 
-// forYouContextSessions lists the active sessions measuring their context
-// window, the fullest first, at most fifty; compactionBySession marks the ones
-// with a compaction already requested.
-func (rt *Router) forYouContextSessions(ctx context.Context, userID int64, now time.Time, compactionBySession map[int64]int64) []forYouContextSessionJSON {
+func buildForYouContextSessions(now time.Time, list []ports.UIForYouContextSessionRow, declared map[machineToolKey][]DeclaredModelWindow, compactionBySession map[int64]int64) []forYouContextSessionJSON {
 	out := make([]forYouContextSessionJSON, 0)
-	list := rt.loadContextSessionRows(ctx, userID)
-	declared := rt.declaredModelsOf(ctx, machineIDsOf(list, func(r ports.UIForYouContextSessionRow) int64 { return r.Measure.MachineID }))
 	type scored struct {
 		pct, ctxUsed int
 		card         forYouContextSessionJSON

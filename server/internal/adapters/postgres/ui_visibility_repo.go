@@ -104,6 +104,10 @@ func (r *UIRepo) ListAgentAvailabilityRefs(ctx context.Context, teamID int64, ag
 	return lookupAgentAvailabilityRefs(ctx, r.q(ctx), teamID, agentIDs, now)
 }
 
+func (r *UIRepo) ListAgentAvailabilityRefsByTeams(ctx context.Context, teamIDs []int64, agentIDs []int64, now time.Time) map[int64]map[int64]string {
+	return lookupAgentAvailabilityRefsByTeams(ctx, r.q(ctx), teamIDs, agentIDs, now)
+}
+
 func (r *UIRepo) GetSessionThreadReceipt(ctx context.Context, sessionID, threadID int64) (int64, error) {
 	var receiptID int64
 	err := r.q(ctx).QueryRow(ctx, `

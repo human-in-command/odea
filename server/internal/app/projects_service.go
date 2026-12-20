@@ -502,10 +502,11 @@ func (s *ProjectsService) escalateOverdueDisputes(ctx context.Context, ownerUser
 
 // ForYouAlert is an open sheet alert enriched for the owner's For You screen.
 type ForYouAlert struct {
-	Alert       domain.RepositoryAlert
-	DisplayName string
-	BaseAuthor  *string
-	NewAuthor   *string
+	Alert         domain.RepositoryAlert
+	RepositoryKey string
+	DisplayName   string
+	BaseAuthor    *string
+	NewAuthor     *string
 }
 
 // ForYouAlerts escalates overdue disputes, then lists the owner's open sheet alerts with the
@@ -518,36 +519,19 @@ func (s *ProjectsService) ForYouAlerts(ctx context.Context, userID int64) ([]For
 	if err := s.escalateOverdueDisputes(ctx, userID, now); err != nil {
 		return nil, err
 	}
-	byRepo, err := s.repo.ListOpenAlertsForOwner(ctx, userID)
+	rows, err := s.repo.ListForYouOpenAlerts(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	out := []ForYouAlert{}
-	for repoID, alerts := range byRepo {
-		repo, err := s.repo.GetRepository(ctx, repoID)
-		if err != nil {
-			return nil, err
-		}
-		if repo.MergedIntoID != nil {
-			continue
-		}
-		for _, a := range alerts {
-			item := ForYouAlert{Alert: a, DisplayName: repo.DisplayName}
-			author := func(v *int) *string {
-				if v == nil {
-					return nil
-				}
-				ver, err := s.repo.GetSheetVersion(ctx, repoID, *v)
-				if err != nil {
-					return nil
-				}
-				l := ver.AuthorLabel
-				return &l
-			}
-			item.BaseAuthor = author(a.BaseVersion)
-			item.NewAuthor = author(a.NewVersion)
-			out = append(out, item)
-		}
+	out := make([]ForYouAlert, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, ForYouAlert{
+			Alert:         row.Alert,
+			RepositoryKey: row.RepositoryKey,
+			DisplayName:   row.DisplayName,
+			BaseAuthor:    row.BaseAuthor,
+			NewAuthor:     row.NewAuthor,
+		})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if !out[i].Alert.CreatedAt.Equal(out[j].Alert.CreatedAt) {

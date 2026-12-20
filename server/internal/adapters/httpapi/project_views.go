@@ -348,6 +348,11 @@ func (rt *Router) loadForYouProjectAlerts(ctx context.Context, actor domain.Acto
 			keys[a.RepositoryID] = a.RepositoryKey
 		}
 		if list, err := rt.deps.Projects.ForYouAlerts(ctx, actor.UserID); err == nil {
+			for _, it := range list {
+				if it.RepositoryKey != "" {
+					keys[it.Alert.RepositoryID] = it.RepositoryKey
+				}
+			}
 			rt.populateMissingProjectAlertKeys(ctx, list, keys)
 			out := make([]forYouProjectAlertJSON, 0, len(list))
 			for _, it := range list {

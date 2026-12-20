@@ -42,26 +42,28 @@ func (rt *Router) loadForYouJoinRequests(ctx context.Context, userID int64, now 
 		return joinRequestsOut
 	}
 	var foreignIDs []int64
+	var teamIDs []int64
 	for _, r := range rawList {
 		own := r.OwnerUserID == nil || *r.OwnerUserID == userID
 		if !own && !domain.IsHumanAgentType(r.AgentType) && !domain.IsGuestAgentType(r.AgentType) {
 			foreignIDs = append(foreignIDs, r.AgentID)
+			if r.TeamID != nil && *r.TeamID > 0 {
+				teamIDs = append(teamIDs, *r.TeamID)
+			}
 		}
 	}
 	pubNames := rt.resolvePublicAgentNames(ctx, foreignIDs, nil)
-	availByTeam := make(map[int64]map[int64]string)
+	availByTeam := rt.lookupAgentAvailabilityRefsByTeams(ctx, teamIDs, foreignIDs)
 	for _, r := range rawList {
-		joinRequestsOut = append(joinRequestsOut, rt.buildForYouJoinRequest(ctx, userID, r, pubNames, foreignIDs, availByTeam))
+		joinRequestsOut = append(joinRequestsOut, buildForYouJoinRequest(userID, r, pubNames, availByTeam))
 	}
 	return joinRequestsOut
 }
 
-func (rt *Router) buildForYouJoinRequest(
-	ctx context.Context,
+func buildForYouJoinRequest(
 	userID int64,
 	r ports.UIForYouJoinRequestRow,
 	pubNames map[int64]domain.PublicAgentName,
-	foreignIDs []int64,
 	availByTeam map[int64]map[int64]string,
 ) forYouJoinRequestJSON {
 	own := r.OwnerUserID == nil || *r.OwnerUserID == userID
@@ -96,12 +98,7 @@ func (rt *Router) buildForYouJoinRequest(
 		}
 		ref = domain.FormatPublicAgentRef(r.AgentID)
 		if r.TeamID != nil && *r.TeamID > 0 {
-			refs, loaded := availByTeam[*r.TeamID]
-			if !loaded {
-				refs = rt.lookupAgentAvailabilityRefs(ctx, *r.TeamID, foreignIDs)
-				availByTeam[*r.TeamID] = refs
-			}
-			if avRef := refs[r.AgentID]; avRef != "" {
+			if avRef := availByTeam[*r.TeamID][r.AgentID]; avRef != "" {
 				ref = avRef
 			}
 		}

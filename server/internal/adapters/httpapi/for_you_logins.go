@@ -1,10 +1,10 @@
 package httpapi
 
 import (
-	"context"
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // forYouLoginJSON is an unseen sign-in from a new address. Fields follow the
@@ -34,16 +34,9 @@ type forYouFactorChangeJSON struct {
 	Text    string                `json:"text"`
 }
 
-// forYouNewLogins lists the viewer's unseen sign-ins from a new address.
-func (rt *Router) forYouNewLogins(ctx context.Context, userID int64) []forYouLoginJSON {
-	out := make([]forYouLoginJSON, 0)
-	if rt.deps.UI == nil {
-		return out
-	}
-	rows, err := rt.deps.UI.ListForYouNewLogins(ctx, userID)
-	if err != nil {
-		return out
-	}
+// mapForYouNewLogins maps unseen sign-ins from a new address.
+func mapForYouNewLogins(rows []ports.UIForYouLoginRow) []forYouLoginJSON {
+	out := make([]forYouLoginJSON, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, forYouLoginJSON{
 			At:      row.At.UTC().Format(time.RFC3339Nano),
@@ -59,16 +52,9 @@ func (rt *Router) forYouNewLogins(ctx context.Context, userID int64) []forYouLog
 	return out
 }
 
-// forYouFactorChanges lists the viewer's unseen passkey additions and removals.
-func (rt *Router) forYouFactorChanges(ctx context.Context, userID int64) []forYouFactorChangeJSON {
-	out := make([]forYouFactorChangeJSON, 0)
-	if rt.deps.UI == nil {
-		return out
-	}
-	rows, err := rt.deps.UI.ListForYouFactorChanges(ctx, userID)
-	if err != nil {
-		return out
-	}
+// mapForYouFactorChanges maps unseen passkey additions and removals.
+func mapForYouFactorChanges(rows []ports.UIForYouFactorChangeRow) []forYouFactorChangeJSON {
+	out := make([]forYouFactorChangeJSON, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, forYouFactorChangeJSON{
 			Action:  row.Action,

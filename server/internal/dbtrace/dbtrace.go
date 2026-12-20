@@ -13,7 +13,10 @@ import (
 type ctxKey struct{}
 
 // Counter counts the queries started under a context carrying it.
-type Counter struct{ n atomic.Int64 }
+type Counter struct {
+	n      atomic.Int64
+	parent *Counter
+}
 
 // Count returns the number of queries started so far.
 func (c *Counter) Count() int64 {
@@ -23,18 +26,20 @@ func (c *Counter) Count() int64 {
 	return c.n.Load()
 }
 
-// WithCounter returns a context that counts every query run under it.
+// WithCounter returns a context that counts every query run under it (and also
+// forwards counts to any parent counter already attached to ctx).
 func WithCounter(ctx context.Context) (context.Context, *Counter) {
-	c := &Counter{}
+	parent, _ := ctx.Value(ctxKey{}).(*Counter)
+	c := &Counter{parent: parent}
 	return context.WithValue(ctx, ctxKey{}, c), c
 }
 
 // Tracer is a pgx.QueryTracer that feeds the Counter found in the context.
 type Tracer struct{}
 
-// TraceQueryStart increments the context's counter, if any.
+// TraceQueryStart increments the context's counter (and any enclosing parent counters).
 func (Tracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
-	if c, ok := ctx.Value(ctxKey{}).(*Counter); ok {
+	for c, _ := ctx.Value(ctxKey{}).(*Counter); c != nil; c = c.parent {
 		c.n.Add(1)
 	}
 	return ctx

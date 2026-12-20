@@ -175,6 +175,9 @@ func (f *fakeUIRepo) GetUserProfile(context.Context, int64) (ports.UIUserProfile
 func (f *fakeUIRepo) GetForYou(context.Context, int64, bool, time.Time) (ports.UIForYouData, error) {
 	return f.forYou, nil
 }
+func (f *fakeUIRepo) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (ports.UIForYouData, error) {
+	return f.forYou, nil
+}
 func (f *fakeUIRepo) GetOverviewCounts(context.Context, int64, time.Time) (ports.UIOverviewCounts, error) {
 	return f.counts, nil
 }
@@ -547,25 +550,13 @@ func (f *fakeUIRepo) ListPersistedUserActivity(context.Context, []int64) (map[in
 func (f *fakeUIRepo) ListLastHumanMessages(context.Context, int64, []int64, int64) (map[int64]time.Time, error) {
 	return map[int64]time.Time{}, nil
 }
-func (f *fakeUIRepo) ListForYouDisconnections(context.Context, int64) ([]ports.UIForYouDisconnectionRow, error) {
-	return nil, nil
-}
-func (f *fakeUIRepo) ListForYouPendingAgentInvites(context.Context, int64) ([]ports.UIForYouAgentInviteRow, error) {
-	return nil, nil
-}
-func (f *fakeUIRepo) ListForYouGatewayProposals(context.Context, int64) ([]ports.UIForYouGatewayProposalRow, error) {
-	return nil, nil
+func (f *fakeUIRepo) ListForYouSimpleSections(context.Context, int64) (ports.UIForYouSimpleSections, error) {
+	return ports.UIForYouSimpleSections{}, nil
 }
 func (f *fakeUIRepo) ListForYouHandoffMeta(context.Context, []int64) (map[int64]ports.UIForYouHandoffMetaRow, error) {
 	return map[int64]ports.UIForYouHandoffMetaRow{}, nil
 }
 func (f *fakeUIRepo) ListForYouJoinRequests(context.Context, int64, time.Time) ([]ports.UIForYouJoinRequestRow, error) {
-	return nil, nil
-}
-func (f *fakeUIRepo) ListForYouNewLogins(context.Context, int64) ([]ports.UIForYouLoginRow, error) {
-	return nil, nil
-}
-func (f *fakeUIRepo) ListForYouFactorChanges(context.Context, int64) ([]ports.UIForYouFactorChangeRow, error) {
 	return nil, nil
 }
 func (f *fakeUIRepo) ListForYouOpenPermissions(context.Context, int64, time.Time) ([]ports.UIForYouPermissionRow, error) {

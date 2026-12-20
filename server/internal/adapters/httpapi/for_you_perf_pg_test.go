@@ -1,0 +1,155 @@
+package httpapi_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"odea/server/internal/adapters/httpapi"
+	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/adapters/s3"
+	"odea/server/internal/app"
+	"odea/server/internal/dbtrace"
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+)
+
+// TestForYouEndpointQueryCeilingPG17 exercises GET /api/v3/ui/for-you on a
+// populated multi-owner, multi-team, multi-repo PostgreSQL 17 database and
+// enforces a hard dbtrace.WithCounter round-trip ceiling.
+func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
+	pool := startParityPG(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	clk := ports.NewFakeClock(now)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	txMgr := postgres.NewTxManager(pool)
+	eph := postgres.NewEphemeralStore(pool, clk)
+	secretKeys, err := domain.NewEphemeralSecretKeyRing("v1")
+	if err != nil {
+		t.Fatalf("secret key ring: %v", err)
+	}
+	authRepo := postgres.NewAuthRepo(pool)
+	machRepo := postgres.NewMachineRepo(pool)
+	sessRepo := postgres.NewSessionRepo(pool)
+	gwRepo := postgres.NewGatewayRepo(pool)
+	msgRepo := postgres.NewMessagingRepo(pool)
+	contentRepo := postgres.NewContentRepo(pool)
+	orchRepo := postgres.NewOrchestrationRepo(pool)
+	projectsRepo := postgres.NewProjectsRepo(pool)
+	uiRepo := postgres.NewUIRepo(pool)
+	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
+	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, nil, clk)
+	orchSvc.SetEphemeralStore(eph)
+
+	router := httpapi.NewRouter(httpapi.Dependencies{
+		Version: "test", Clock: clk, Logger: logger, DB: pool, Ephemeral: eph,
+		Auth:          app.NewAuthService(txMgr, authRepo, machRepo, sessRepo, gwRepo, clk),
+		Enrollment:    app.NewEnrollmentService(txMgr, authRepo, machRepo, clk),
+		Machines:      app.NewMachineService(machRepo),
+		Sessions:      app.NewSessionService(txMgr, sessRepo, eph, clk, "test"),
+		Messaging:     msgSvc,
+		Content:       app.NewContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
+		Orchestration: orchSvc,
+		Projects:      app.NewProjectsService(txMgr, projectsRepo, clk),
+		UI:            app.NewUIService(uiRepo, clk, "test"),
+	})
+
+	one := func(q string, args ...any) int64 {
+		t.Helper()
+		var id int64
+		if err := pool.QueryRow(ctx, q, args...).Scan(&id); err != nil {
+			t.Fatalf("seed %q: %v", q, err)
+		}
+		return id
+	}
+	mustExec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, q, args...); err != nil {
+			t.Fatalf("exec %q: %v", q, err)
+		}
+	}
+
+	orgID := one(`INSERT INTO organizations (name, state) VALUES ('FY Perf Org', 'active') RETURNING id`)
+	owner := one(`INSERT INTO users (login, display_name, email, platform_admin, state, created_at) VALUES ('fy-op', 'FY Op', 'fy-op@example.test', TRUE, 'active', $1) RETURNING id`, now)
+	foreignOwner1 := one(`INSERT INTO users (login, display_name, email, state, created_at) VALUES ('fy-f1', 'Foreign One', 'fy-f1@example.test', 'active', $1) RETURNING id`, now)
+	foreignOwner2 := one(`INSERT INTO users (login, display_name, email, state, created_at) VALUES ('fy-f2', 'Foreign Two', 'fy-f2@example.test', 'active', $1) RETURNING id`, now)
+	mustExec(`INSERT INTO memberships (organization_id, user_id, role) VALUES ($1, $2, 'admin'), ($1, $3, 'member'), ($1, $4, 'member')`, orgID, owner, foreignOwner1, foreignOwner2)
+
+	cookie := "tok-fy-perf-ceiling"
+	mustExec(`INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at) VALUES ($1, $2, $3, $4)`, app.SHA256Hex(cookie), owner, now, now.Add(24*time.Hour))
+
+	machOwn := one(`INSERT INTO machines (name, owner_user_id, kind, is_operator, is_interface, created_at) VALUES ('op-box', $1, 'machine', FALSE, FALSE, $2) RETURNING id`, owner, now)
+	machF1 := one(`INSERT INTO machines (name, owner_user_id, kind, is_operator, is_interface, created_at) VALUES ('f1-box', $1, 'machine', FALSE, FALSE, $2) RETURNING id`, foreignOwner1, now)
+	machF2 := one(`INSERT INTO machines (name, owner_user_id, kind, is_operator, is_interface, created_at) VALUES ('f2-box', $1, 'machine', FALSE, FALSE, $2) RETURNING id`, foreignOwner2, now)
+	mustExec(`INSERT INTO installations (machine_id, tool, version, capabilities, measured_at) VALUES ($1, 'claude-code', '1.0', '{"models":[{"id":"claude-sonnet-4","context_max":200000}]}'::jsonb, $2)`, machOwn, now)
+
+	humanOwn := one(`INSERT INTO agents (machine_id, user_id, name, agent_type, repo, created_at, last_seen_at) VALUES ($1, $2, 'fy-op', 'human', '', $3, $3) RETURNING id`, machOwn, owner, now)
+	agentOwn := one(`INSERT INTO agents (machine_id, name, agent_type, repo, created_at, last_seen_at) VALUES ($1, 'claude', 'claude-code', 'odea', $2, $2) RETURNING id`, machOwn, now)
+	agentF1 := one(`INSERT INTO agents (machine_id, name, agent_type, repo, created_at, last_seen_at) VALUES ($1, 'helper1', 'claude-code', 'r1', $2, $2) RETURNING id`, machF1, now)
+	agentF2 := one(`INSERT INTO agents (machine_id, name, agent_type, repo, created_at, last_seen_at) VALUES ($1, 'helper2', 'gemini', 'r2', $2, $2) RETURNING id`, machF2, now)
+
+	sessOwn := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, model, started_at, last_seen_at) VALUES ($1, 'fyp01', 'cli', 'poll', 'claude-sonnet-4', $2, $2) RETURNING id`, agentOwn, now)
+	sessF1 := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, model, started_at, last_seen_at) VALUES ($1, 'f1s01', 'cli', 'poll', 'claude-sonnet-4', $2, $2) RETURNING id`, agentF1, now)
+	sessF2 := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, model, started_at, last_seen_at) VALUES ($1, 'f2s01', 'cli', 'poll', 'gemini-2.5-pro', $2, $2) RETURNING id`, agentF2, now)
+	mustExec(`INSERT INTO session_metrics (session_id, context_used, context_max, nature, metric_state, measured_at) VALUES ($1, 50000, 200000, 'fill', 'ok', $2)`, sessOwn, now)
+	mustExec(`INSERT INTO actions (type, state, target_session_id, requester_kind, requester_handle, depth, requested_at) VALUES ('compact', 'requested', $1, 'human', 'fy-op@odea', 1, $2)`, sessOwn, now)
+
+	team1 := one(`INSERT INTO teams (organization_id, name, created_at) VALUES ($1, 'T1', $2) RETURNING id`, orgID, now)
+	team2 := one(`INSERT INTO teams (organization_id, name, created_at) VALUES ($1, 'T2', $2) RETURNING id`, orgID, now)
+	mustExec(`INSERT INTO team_members (team_id, user_id) VALUES ($1, $3), ($1, $4), ($2, $3), ($2, $5)`, team1, team2, owner, foreignOwner1, foreignOwner2)
+	mustExec(`INSERT INTO availabilities (team_id, agent_id, direction, granted_by, granted_at) VALUES ($1, $3, 'both', $4, $6), ($2, $5, 'both', $4, $6)`, team1, team2, agentF1, foreignOwner1, agentF2, now)
+
+	th1 := one(`INSERT INTO threads (subject, scope, team_id, owner_user_id, state, created_at, last_activity_at) VALUES ('Team Thread 1', 'team', $1, $2, 'open', $3, $3) RETURNING id`, team1, owner, now)
+	th2 := one(`INSERT INTO threads (subject, scope, team_id, owner_user_id, state, created_at, last_activity_at) VALUES ('Team Thread 2', 'team', $1, $2, 'open', $3, $3) RETURNING id`, team2, owner, now)
+	mustExec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, joined_at) VALUES ($1, $3, NULL, $5), ($1, $4, $6, $5), ($2, $3, NULL, $5)`, th1, th2, humanOwn, agentOwn, now, sessOwn)
+	msg1 := one(`INSERT INTO messages (thread_id, author_agent, author_session, kind, content, created_at) VALUES ($1, $2, $3, 'request', 'Please choose', $4) RETURNING id`, th1, agentF1, sessF1, now)
+	msg2 := one(`INSERT INTO messages (thread_id, author_agent, author_session, kind, content, created_at) VALUES ($1, $2, $3, 'request', 'Also check this', $4) RETURNING id`, th2, agentF2, sessF2, now)
+	mustExec(`INSERT INTO request_statuses (message_id, agent_id, received_at) VALUES ($1, $3, $4), ($2, $3, $4)`, msg1, msg2, humanOwn, now)
+	mustExec(`INSERT INTO entry_requests (thread_id, agent_id, session_id, reason, created_at) VALUES ($1, $3, $4, 'join 1', $5), ($2, $6, $7, 'join 2', $5)`, th1, th2, agentF1, sessF1, now, agentF2, sessF2)
+
+	deckID := one(`INSERT INTO decks (thread_id, title, nature, audience, owner_agent, state, created_at) VALUES ($1, 'Review Deck', 'read', 'human', $2, 'published', $3) RETURNING id`, th1, agentOwn, now)
+	mustExec(`INSERT INTO deck_threads (deck_id, thread_id, is_origin, access_mode, attached_at) VALUES ($1, $2, TRUE, 'edit', $3)`, deckID, th1, now)
+	mustExec(`INSERT INTO blocks (deck_id, thread_id, position, type, content, status, version, created_by, owner_agent, updated_by, created_at, updated_at) VALUES ($1, $2, 1, 'text', 'block body', 'to_review', 1, $3, $3, $3, $4, $4)`, deckID, th1, agentOwn, now)
+
+	repo1 := one(`INSERT INTO repositories (owner_user_id, canonical_key, display_name, current_version, created_at, updated_at) VALUES ($1, 'git.example.test/fy-op/odea', 'odea', 2, $2, $2) RETURNING id`, owner, now)
+	repo2 := one(`INSERT INTO repositories (owner_user_id, canonical_key, display_name, current_version, created_at, updated_at) VALUES ($1, 'git.example.test/fy-op/other', 'other', 1, $2, $2) RETURNING id`, owner, now)
+	mustExec(`INSERT INTO repository_sheet_versions (repository_id, version, title, author_kind, author_label, created_at) VALUES ($1, 1, 'Odea', 'human', 'fy-op@odea', $2), ($1, 2, 'Odea', 'agent', 'claude@op-box', $2), ($3, 1, 'Other', 'human', 'fy-op@odea', $2)`, repo1, now, repo2)
+	mustExec(`INSERT INTO repository_alerts (owner_user_id, repository_id, kind, base_version, new_version, actor_label, reason, created_at) VALUES ($1, $2, 'human_version_modified', 1, 2, 'claude@op-box', 'reason 1', $4), ($1, $3, 'conflicting_edits', 1, NULL, 'claude@op-box', 'reason 2', $4)`, owner, repo1, repo2, now)
+
+	reqCtx, counter := dbtrace.WithCounter(ctx)
+	req := httptest.NewRequest(http.MethodGet, "/api/v3/ui/for-you", nil).WithContext(reqCtx)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookie})
+	req.Header.Set("X-Odea-Interface", "1")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/v3/ui/for-you = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if alerts, _ := payload["project_alerts"].([]any); len(alerts) != 2 {
+		t.Fatalf("project_alerts = %v, want 2", payload["project_alerts"])
+	}
+	if qs, _ := payload["questions"].([]any); len(qs) != 2 {
+		t.Fatalf("questions = %v, want 2", payload["questions"])
+	}
+	// With reqcache, publicNameCache, batched ForYouAlerts, batched availabilities,
+	// consolidated LoadDeckNewsBulk and simple sections, even a multi-owner/multi-team/
+	// multi-alert request stays well below 45 round trips (vs 65+ before PR1).
+	const ceiling = 45
+	t.Logf("GET /api/v3/ui/for-you db_round_trips=%d (ceiling=%d)", counter.Count(), ceiling)
+	if counter.Count() > ceiling {
+		t.Fatalf("GET /api/v3/ui/for-you issued %d queries, exceeds ceiling %d", counter.Count(), ceiling)
+	}
+}
