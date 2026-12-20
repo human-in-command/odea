@@ -3,44 +3,41 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
-	"maps"
 	"strings"
 
 	"odea/server/internal/domain"
 )
 
-// eventData is the legacy wire payload of a system event served to the web
-// client in PR 1 while the UI still reads French keys.
+// eventData is the wire payload of a system event: the typed JSON of its event.
 type eventData map[string]any
 
-// normalizeSystemEvent prepares the (event, event_data) pair for a system
-// message returned by the v3 messages endpoint so the web client's event
-// renderer receives the structured payload keys it expects.
+// normalizeSystemEvent prepares the (event, event_data) pair of a system message
+// returned by the v3 messages endpoint: the typed event, as the screens read it.
 //
 // Decoding and required-field validation run in domain.DecodeThreadEvent. If a
 // recognized event lacks a required field, normalizeSystemEvent returns
-// ("", nil) so the client falls back cleanly to raw message content.
+// ("", nil) so the client falls back cleanly to raw message content. An event
+// kind the server does not know keeps its stored data as it is.
 func normalizeSystemEvent(event string, rawEventData any, content string, causedByHandle string) (string, eventData) {
 	ev := strings.TrimSpace(event)
 	if ev == "" {
 		return "", nil
 	}
 
-	d := make(eventData)
 	var rawBytes json.RawMessage
-	if m, ok := rawEventData.(map[string]any); ok && len(m) > 0 {
-		maps.Copy(d, m)
-		if b, err := json.Marshal(m); err == nil {
+	stored, _ := rawEventData.(map[string]any)
+	if len(stored) > 0 {
+		if b, err := json.Marshal(stored); err == nil {
 			rawBytes = b
 		}
 	}
 
 	decoded, err := domain.DecodeThreadEvent(ev, rawBytes, content, causedByHandle)
 	if errors.Is(err, domain.ErrUnknownEventKind) {
-		if len(d) == 0 {
+		if len(stored) == 0 {
 			return ev, nil
 		}
-		return ev, d
+		return ev, stored
 	}
 	if err != nil {
 		return "", nil
@@ -49,12 +46,13 @@ func normalizeSystemEvent(event string, rawEventData any, content string, caused
 	if wt, ok := decoded.(domain.WaitingTurnEvent); ok && wt.Empty {
 		return string(decoded.Kind()), nil
 	}
-	if domain.ShownAsText(decoded) {
+	raw, err := json.Marshal(decoded)
+	if err != nil {
 		return "", nil
 	}
-	projectLegacyEventData(d, decoded)
-	if len(d) == 0 {
+	var typed eventData
+	if json.Unmarshal(raw, &typed) != nil || len(typed) == 0 {
 		return string(decoded.Kind()), nil
 	}
-	return string(decoded.Kind()), d
+	return string(decoded.Kind()), typed
 }

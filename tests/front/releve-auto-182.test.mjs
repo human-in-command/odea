@@ -59,23 +59,20 @@ test('étiquettes de Sessions : relève auto', () => {
 });
 
 test('la ligne du fil dit la relève automatique, sa mesure et son seuil', () => {
-  const m = { kind: 'system', event: 'invited', event_data: { par: 'relais',
-    ancienne: 'agora-claude@host#volak', releve: 'agora-claude@host#bobaj',
-    declencheur: 'auto', contexte: 312000, seuil: 300000 } };
+  const m = { kind: 'system', event: 'invited', event_data: { cause: 'handoff', handoff: { predecessor: 'agora-claude@host#volak', successor: 'agora-claude@host#bobaj', trigger: 'auto', context: 312000, threshold: 300000 } } };
   assert.equal(E.eventRendering(m).texte, 'agora-claude repart dans une session neuve · relève automatique, 312 k > 300 k');
-  const manuel = { ...m, event_data: { ...m.event_data, declencheur: undefined } };
+  const manuel = { ...m, event_data: { ...m.event_data, handoff: { ...m.event_data.handoff, trigger: undefined } } };
   assert.equal(E.eventRendering(manuel).texte, 'agora-claude repart dans une session neuve');
 });
 
 test('la ligne du fil dit le nom une fois, qui a demandé le relais, ce qui change et le motif', () => {
-  const ligne = (d) => E.eventRendering({ kind: 'system', event: 'invited', event_data: { par: 'relais',
-    ancienne: 'agora-claude@host#Assistant personnel', releve: 'agora-claude@host#Assistant personnel', ...d } }).texte;
+  const ligne = (d) => E.eventRendering({ kind: 'system', event: 'invited', event_data: { cause: 'handoff', handoff: { predecessor: 'agora-claude@host#Assistant personnel', successor: 'agora-claude@host#Assistant personnel', ...d } } }).texte;
   assert.equal(ligne({ requested_by: 'agent', reason: 'tâche plus dure', changes: { effort: ['medium', 'high'] } }),
     'Assistant personnel repart dans une session neuve, à sa demande : tâche plus dure · effort medium → high');
   assert.equal(ligne({ requested_by: 'agent', requester: 'agora-claude@host#Pilote', reason: 'contexte plein' }),
     'Assistant personnel repart dans une session neuve, à la demande de Pilote : contexte plein');
   assert.equal(ligne({ requested_by: 'human', requester: 'emma@agora' }),
     'Assistant personnel repart dans une session neuve, à la demande de Emma');
-  assert.equal(ligne({ declencheur: 'auto', account_switch: true, changes: { tool: ['claude-code', 'gemini'] } }),
+  assert.equal(ligne({ trigger: 'auto', account_switch: true, changes: { tool: ['claude-code', 'gemini'] } }),
     'Assistant personnel repart dans une session neuve · changement d’abonnement · outil claude-code → gemini');
 });

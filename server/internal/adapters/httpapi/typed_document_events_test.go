@@ -10,8 +10,8 @@ import (
 )
 
 // The document lines written by the handlers are typed JSON (#1163); the screen
-// still reads the legacy keys, which the wire projection gives back.
-func TestTypedDocumentEventsKeepTheLegacyWire(t *testing.T) {
+// wire serves them as they were stored.
+func TestTypedDocumentEventsReachTheWire(t *testing.T) {
 	human := domain.HumanEventActor("Louis")
 	cases := []struct {
 		name string
@@ -19,13 +19,13 @@ func TestTypedDocumentEventsKeepTheLegacyWire(t *testing.T) {
 		want map[string]any
 	}{
 		{"deck archived", domain.DocumentEvent{Actor: human, ArchiveAction: domain.DocumentArchiveActionArchive, Deck: true, DocumentID: 9, ThreadID: 5, Title: "Plan"},
-			map[string]any{"archive_doc": "archiver", "document": float64(9), "fil": float64(5), "qui": "Louis", "titre": "Plan", "travail": true}},
+			map[string]any{"archive_action": "archive", "document_id": float64(9), "thread_id": float64(5), "title": "Plan", "deck": true}},
 		{"deck unpinned", domain.DocumentEvent{Actor: human, Deck: true, DocumentID: 9, PinAction: domain.DocumentPinActionUnpin, ThreadID: 5, Title: "Plan"},
-			map[string]any{"epingle_doc": "desepingler", "document": float64(9), "qui": "Louis"}},
+			map[string]any{"pin_action": "unpin", "document_id": float64(9)}},
 		{"review exit", domain.DocumentEvent{Actor: human, ArchiveAction: domain.DocumentArchiveActionArchive, Deck: true, DocumentID: 9, Done: true, Feedback: true, Filed: true, Round: 2, Summary: "1 remark", ThreadID: 5, Title: "Plan"},
-			map[string]any{"fini": true, "range": true, "retours": true, "round": float64(2), "resume": "1 remark", "archive_doc": "archiver"}},
+			map[string]any{"done": true, "filed": true, "feedback": true, "round": float64(2), "summary": "1 remark", "archive_action": "archive"}},
 		{"files added", deckFilesEvent(deckFileGroupInput{by: "agent", whoName: "Zed", title: "Plan", deckID: 9, threadID: 5}, []int64{3, 4}, 2, timeForTest()),
-			map[string]any{"fichiers": float64(2), "qui": "Zed", "travail": true, "document": float64(9)}},
+			map[string]any{"files": float64(2), "deck": true, "document_id": float64(9)}},
 	}
 	for _, c := range cases {
 		kind, raw, err := domain.EncodeThreadEvent(c.ev)
@@ -36,10 +36,10 @@ func TestTypedDocumentEventsKeepTheLegacyWire(t *testing.T) {
 		if err := json.Unmarshal(raw, &stored); err != nil {
 			t.Fatal(err)
 		}
-		if _, leaked := stored["qui"]; leaked {
-			t.Errorf("%s: the stored JSON must be typed, got %s", c.name, raw)
-		}
 		_, wire := normalizeSystemEvent(string(kind), stored, "", "")
+		if actorName(wire) == "" {
+			t.Errorf("%s: no actor on the wire: %v", c.name, wire)
+		}
 		for k, want := range c.want {
 			if fmt.Sprint(wire[k]) != fmt.Sprint(want) {
 				t.Errorf("%s: wire[%q] = %v, want %v (%v)", c.name, k, wire[k], want, wire)

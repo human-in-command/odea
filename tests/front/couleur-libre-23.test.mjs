@@ -171,7 +171,7 @@ cas('les couleurs libres des dépôts, lues dans la vue Réseau', () => {
 });
 
 cas('un départ porte la couleur libre de son dépôt', () => {
-  const m = { event: 'left', created_at: 't', event_data: { qui: { name: 'N', color_slot: 2, color_hex: '#C0FFEE' }, raison: 'r' } };
+  const m = { event: 'left', created_at: 't', event_data: { who: 'N', who_detail: { name: 'N', color_slot: 2, color_hex: '#C0FFEE' }, reason: 'r' } };
   const d = D.departureOf(m);
   assert.equal(d.slot, 2);
   assert.equal(d.hex, '#c0ffee');

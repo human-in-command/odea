@@ -1,0 +1,238 @@
+{
+ "joined requested": {
+  "fr": "Alice est venu de lui-même",
+  "en": "Alice came on its own"
+ },
+ "joined launch": {
+  "fr": "abcde a rejoint le fil",
+  "en": "abcde joined the thread"
+ },
+ "left": {
+  "fr": "B a quitté le fil — raison : stepping back",
+  "en": "B left the thread — reason: stepping back"
+ },
+ "removed requested": {
+  "fr": "abcde retiré du fil par Alice",
+  "en": "abcde removed from the thread by Alice"
+ },
+ "removed session ended": {
+  "fr": "abc a quitté le fil : session partie d’elle-même",
+  "en": "abc left the thread: session left by itself"
+ },
+ "removed availability": {
+  "fr": "api n’est plus à disposition de Billing",
+  "en": "api is no longer available to Billing"
+ },
+ "removed gateway expired": {
+  "fr": "L’accès de Guest est arrivé à son terme",
+  "en": "Guest’s access has ended"
+ },
+ "invited requested": {
+  "fr": "B invité par Alice",
+  "en": "B invited by Alice"
+ },
+ "invited pending": {
+  "fr": "B invité par Alice — en attente",
+  "en": "B invited by Alice — pending"
+ },
+ "invited accepted": {
+  "fr": "abcde invité par Alice",
+  "en": "abcde invited by Alice"
+ },
+ "invited expired": {
+  "fr": "Invitation de B par Alice expirée",
+  "en": "Invitation of B by Alice expired"
+ },
+ "invited wake failed": {
+  "fr": "abcde ne peut plus être réveillée, ses messages attendent : exit status 1. Reconnectez cursor-agent sur w.",
+  "en": "abcde can no longer be woken, its messages wait: exit status 1. Sign in to cursor-agent on w again."
+ },
+ "invited credit exhausted": {
+  "fr": "x bloquée : crédit Claude épuisé (5h à 98 %, reprise 19/12 16:00) — en attente de reprise",
+  "en": "x blocked: Claude credit exhausted (5h at 98%, resumes 19/12 16:00) — waiting to resume"
+ },
+ "invited credit suspended": {
+  "fr": "x attend : abonnement Claude suspendu, ses messages partiront dès que vous le reprendrez",
+  "en": "x waits: Claude subscription suspended, its messages will be delivered once you resume it"
+ },
+ "invited credit moved": {
+  "fr": "x a été déplacée de Claude vers codex/m1 (tour coupé par une limite d’usage)",
+  "en": "x was moved from Claude to codex/m1 (turn cut by a usage limit)"
+ },
+ "invited zdr": {
+  "fr": "Claude n’est pas ZDR : discutez librement, hors données confidentielles du client",
+  "en": "Claude is not ZDR: talk freely, without the client’s confidential data"
+ },
+ "invited gateway soon": {
+  "fr": "L’accès de Guest se termine dans 5 min",
+  "en": "Guest’s access ends in 5 min"
+ },
+ "invited handoff note": {
+  "fr": "abcde a déposé sa passation, à la demande de Louis : a harder task",
+  "en": "abcde deposited its handoff note, at the request of Louis: a harder task"
+ },
+ "invited handoff done": {
+  "fr": "A repart dans une session neuve · relève automatique, 505 k > 500 k",
+  "en": "A starts again in a fresh session · automatic handoff, 505 k > 500 k"
+ },
+ "turn cut wait": {
+  "fr": "Limite d’usage atteinte pour x (Claude) : la session attend la levée de la limite, puis reprend",
+  "en": "Usage limit reached for x (Claude): the session waits for the limit to lift, then resumes"
+ },
+ "auto handoffs suspended": {
+  "fr": "Relèves automatiques suspendues après 3 tentatives échouées",
+  "en": "Automatic handoffs suspended after 3 failed attempts"
+ },
+ "wake stopped on close": {
+  "fr": "Réveil 2 arrêté : thread_closed",
+  "en": "Wake-up #2 stopped: thread_closed"
+ },
+ "wake occurrence": {
+  "fr": "Réveil 1 : check",
+  "en": "Wake-up #1: check"
+ },
+ "wake set": {
+  "fr": "Réveil 1 posé par A : check — once",
+  "en": "Wake-up #1 set by A: check — once"
+ },
+ "wake turn cut resume": {
+  "fr": "The usage limit of a@m#x (anthropic) is lifted: resume the work your last turn left unfinished.",
+  "en": "The usage limit of a@m#x (anthropic) is lifted: resume the work your last turn left unfinished."
+ },
+ "goal": {
+  "fr": "A a remplacé le but : « ship »",
+  "en": "A replaced the goal: “ship”"
+ },
+ "goal confirmed": {
+  "fr": "A a confirmé le but : « ship »",
+  "en": "A confirmed the goal: “ship”"
+ },
+ "closed with conclusion": {
+  "fr": "Louis a fermé le fil — conclusion : « done »",
+  "en": "Louis closed the thread — conclusion: “done”"
+ },
+ "closed by agent": {
+  "fr": "A a fermé le fil",
+  "en": "A closed the thread"
+ },
+ "reopened with reason": {
+  "fr": "Louis a rouvert le fil : more work",
+  "en": "Louis reopened the thread: more work"
+ },
+ "renamed": {
+  "fr": "Louis a renommé le fil : « A » → « B »",
+  "en": "Louis renamed the thread: “A” → “B”"
+ },
+ "mandate": {
+  "fr": "A porte la parole de l’humain dans ce fil",
+  "en": "A speaks for the human in this thread"
+ },
+ "question closed": {
+  "fr": "Louis a fermé la question",
+  "en": "Louis closed the question"
+ },
+ "question reminder": {
+  "fr": "Un rappel est posé sur la question pour le 20/12/2026 10:00",
+  "en": "A reminder is set on the question for 20/12/2026, 10:00"
+ },
+ "request withdrawn": {
+  "fr": "Question retirée par A",
+  "en": "Question withdrawn by A"
+ },
+ "opened": {
+  "fr": "A a ouvert le fil",
+  "en": "A opened the thread"
+ },
+ "invite pending": {
+  "fr": "Invitation en attente de Bob : api demandé par Alice",
+  "en": "Invitation pending from Bob: api requested by Alice"
+ },
+ "invite approved": {
+  "fr": "Bob approved api for this thread.",
+  "en": "Bob approved api for this thread."
+ },
+ "invite refused": {
+  "fr": "Bob refused api.",
+  "en": "Bob refused api."
+ },
+ "gateway proposal decided": {
+  "fr": "Louis a approuvé la passerelle « Guest »",
+  "en": "Louis approved gateway “Guest”"
+ },
+ "secret for human": {
+  "fr": "A t’a confié un secret chiffré : « token »",
+  "en": "A entrusted an encrypted secret to you: “token”"
+ },
+ "launch failed": {
+  "fr": "Le lancement a échoué : binary missing",
+  "en": "The launch failed: binary missing"
+ },
+ "launch refused": {
+  "fr": "Lancement refusé pour « reviewer » sur host-a (opencode) : Le projet odea n’est pas encore approuvé sur host-a : approuve-le dans la vue Machines, puis relance.",
+  "en": "Spawn refused for \"reviewer\" on host-a (opencode): Project odea is not yet approved on host-a: approve it in the Machines view, then launch again."
+ },
+ "launch done": {
+  "fr": "Une session a été lancée sur m",
+  "en": "A session was launched on m"
+ },
+ "end warned": {
+  "fr": "Session a@m#x has no open thread left and will be terminated in 5 min.",
+  "en": "Session a@m#x has no open thread left and will be terminated in 5 min."
+ },
+ "end requested": {
+  "fr": "Fin demandée par Odea pour x",
+  "en": "End requested by Odea for x"
+ },
+ "end failed": {
+  "fr": "La fin d’une session a échoué (action n° 9) : timeout",
+  "en": "Ending a session failed (action #9): timeout"
+ },
+ "closed cold": {
+  "fr": "Fil fermé automatiquement : aucun message depuis 30 j",
+  "en": "Thread closed automatically: no message for 30 d"
+ },
+ "closed no agent": {
+  "fr": "Fil fermé automatiquement : plus aucun participant actif — 1 réveil(s) annulé(s) : #1 « x »",
+  "en": "Thread closed automatically: no active participant left — 1 wake-up(s) cancelled: #1 « x »"
+ },
+ "waiting turn": {
+  "fr": "⏳ a@m (abcde) is busy with a turn — 1 message(s) waiting for delivery.",
+  "en": "⏳ a@m (abcde) is busy with a turn — 1 message(s) waiting for delivery."
+ },
+ "document archived": {
+  "fr": "Louis a archivé « Plan »",
+  "en": "Louis archived “Plan”"
+ },
+ "document pinned": {
+  "fr": "Louis a épinglé « Plan »",
+  "en": "Louis pinned “Plan”"
+ },
+ "document feedback": {
+  "fr": "Louis a envoyé ses retours sur « Plan » (1 remark)",
+  "en": "Louis sent feedback on “Plan” (1 remark)"
+ },
+ "document review exit": {
+  "fr": "Louis a fini avec « Plan »",
+  "en": "Louis is done with “Plan”"
+ },
+ "document files": {
+  "fr": "worker a ajouté 2 fichiers à « Plan »",
+  "en": "worker added 2 files to “Plan”"
+ },
+ "document attached": {
+  "fr": "A a rattaché « Plan » en lecture seule (depuis le fil #5)",
+  "en": "A attached “Plan” read-only (from thread #5)"
+ },
+ "document ready": {
+  "fr": "A a remis « Plan »",
+  "en": "A marked “Plan” ready"
+ },
+ "document erased": {
+  "fr": "Louis a supprimé le document « Plan »",
+  "en": "Louis deleted the document “Plan”"
+ },
+ "document deposited": {
+  "fr": "A a déposé le document « Plan »",
+  "en": "A added the document “Plan”"
+ }
+}

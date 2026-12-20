@@ -178,21 +178,21 @@ test('conflit : le 409 version_perimee rend le bloc courant et un message lisibl
 
 test('ligne du fil : ouverture d’un document de travail, son numéro', () => {
   const m = { kind: 'system', event: 'document', created_at: '2026-10-09T19:31:00Z',
-    event_data: { travail: true, titre: 'Refonte', document: 2 } };
+    event_data: { title: 'Refonte', deck: true, document_id: 2 } };
   assert.equal(T.isDeckLine(m), true);
   assert.equal(T.lineDocument(m, []), 2);
-  assert.equal(T.isDeckLine({ kind: 'system', event: 'document', event_data: { titre: 'x' } }), false);
+  assert.equal(T.isDeckLine({ kind: 'system', event: 'document', event_data: { title: 'x' } }), false);
   assert.equal(T.isDeckLine({ kind: 'texte' }), false);
   // a line from before the number: the document with the same title opened at the same
   // instant
-  const ancien = { ...m, event_data: { travail: true, titre: 'Refonte' } };
+  const ancien = { ...m, event_data: { title: 'Refonte', deck: true } };
   const docs = [{ id: 1, title: 'Refonte', created_at: '2026-10-08T10:00:00Z' },
     { id: 5, title: 'Refonte', created_at: '2026-10-09T19:31:00Z' },
     { id: 6, title: 'Autre', created_at: '2026-10-09T19:31:00Z' }];
   assert.equal(T.lineDocument(ancien, docs), 5);
   // otherwise the last one with the same title
   assert.equal(T.lineDocument({ ...ancien, created_at: '2026-10-10T00:00:00Z' }, docs), 5);
-  assert.equal(T.lineDocument({ ...ancien, event_data: { travail: true, titre: 'Inconnu' } }, docs), null);
+  assert.equal(T.lineDocument({ ...ancien, event_data: { title: 'Inconnu', deck: true } }, docs), null);
 });
 
 test('libellés : statut, bilan, remarques, position', () => {

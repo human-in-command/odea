@@ -122,29 +122,29 @@ describe('multi-thread documents pure helpers', () => {
 
     setAppLanguage('en');
     assert.equal(
-      eventRendering(mk({ action: 'attach', qui: 'Emma', titre: 'Spec', origin_thread_id: 10, effective_access_mode: 'edit' })).texte,
+      eventRendering(mk({ actor: { name: 'Emma' }, title: 'Spec', action: 'attach', origin_thread_id: 10, effective_access_mode: 'edit' })).texte,
       'Emma attached “Spec” (from thread #10)',
     );
     assert.equal(
-      eventRendering(mk({ action: 'attach', qui: 'Emma', titre: 'Spec', origin_thread_id: 10, effective_access_mode: 'read' })).texte,
+      eventRendering(mk({ actor: { name: 'Emma' }, title: 'Spec', action: 'attach', origin_thread_id: 10, effective_access_mode: 'read' })).texte,
       'Emma attached “Spec” read-only (from thread #10)',
     );
     assert.equal(
-      eventRendering(mk({ action: 'detach', qui: 'Emma', titre: 'Spec', origin_thread_id: 10 })).texte,
+      eventRendering(mk({ actor: { name: 'Emma' }, title: 'Spec', action: 'detach', origin_thread_id: 10 })).texte,
       'Emma detached “Spec” from this thread',
     );
 
     setAppLanguage('fr');
     assert.equal(
-      eventRendering(mk({ action: 'attach', qui: 'Emma', titre: 'Spec', origin_thread_id: 10, effective_access_mode: 'edit' })).texte,
+      eventRendering(mk({ actor: { name: 'Emma' }, title: 'Spec', action: 'attach', origin_thread_id: 10, effective_access_mode: 'edit' })).texte,
       'Emma a rattaché « Spec » (depuis le fil #10)',
     );
     assert.equal(
-      eventRendering(mk({ action: 'attach', qui: 'Emma', titre: 'Spec', origin_thread_id: 10, effective_access_mode: 'read' })).texte,
+      eventRendering(mk({ actor: { name: 'Emma' }, title: 'Spec', action: 'attach', origin_thread_id: 10, effective_access_mode: 'read' })).texte,
       'Emma a rattaché « Spec » en lecture seule (depuis le fil #10)',
     );
     assert.equal(
-      eventRendering(mk({ action: 'detach', qui: 'Emma', titre: 'Spec', origin_thread_id: 10 })).texte,
+      eventRendering(mk({ actor: { name: 'Emma' }, title: 'Spec', action: 'detach', origin_thread_id: 10 })).texte,
       'Emma a détaché « Spec » de ce fil',
     );
   });

@@ -62,7 +62,7 @@ test('eventRendering renders goal confirmation system line in FR and EN', () => 
       id: 42,
       kind: 'system',
       event: 'goal',
-      event_data: { qui: 'demo-claude@box', but: 'Ship v1', confirmed: true },
+      event_data: { actor: { name: 'demo-claude@box' }, goal: 'Ship v1', confirmed: true },
     };
     I.setAppLanguage('fr');
     const fr = eventRendering(msg);

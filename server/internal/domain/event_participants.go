@@ -90,12 +90,12 @@ type HandoffDetail struct {
 	HandoffID            int64                `json:"handoff_id,omitempty"`
 	Hibernated           bool                 `json:"hibernated,omitempty"`
 	Model                string               `json:"model,omitempty"`
-	ModelSet             bool                 `json:"-"`
+	ModelSet             bool                 `json:"model_set,omitempty"`
 	Predecessor          string               `json:"predecessor"`
 	PredecessorSessionID int64                `json:"predecessor_session_id,omitempty"`
 	Reason               string               `json:"reason,omitempty"`
 	Reasoning            string               `json:"reasoning,omitempty"`
-	ReasoningSet         bool                 `json:"-"`
+	ReasoningSet         bool                 `json:"reasoning_set,omitempty"`
 	RequestedBy          string               `json:"requested_by,omitempty"`
 	Requester            string               `json:"requester,omitempty"`
 	Stage                string               `json:"stage,omitempty"`

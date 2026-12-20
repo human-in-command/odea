@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"encoding/json"
-	"maps"
 	"strconv"
 	"time"
 
@@ -195,7 +194,7 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 	if normData != nil {
 		data := sanitizeSystemEventDataWithMasks(normData, masks)
 		item.EventData = rawJSONOrNull(data)
-		maps.Copy(sessionRefs, domain.SessionRefsIn(data))
+		domain.AddSessionRefs(sessionRefs, data)
 	}
 }
 

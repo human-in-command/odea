@@ -66,21 +66,3 @@ func GatewaySoonEvent(gatewayID int64, name, deadline string, minutes int) Invit
 func OrphanEndFailedEvent(action int64, reason string) EndFailedEvent {
 	return EndFailedEvent{Action: action, Reason: reason}
 }
-
-// ShownAsText reports whether the screens have no sentence for this line: they
-// show the server's own text, as they did when the line carried too little to be
-// decoded. The lines are those the workers write without the fields the screens
-// read: a session moved, a wait for a usage limit, the automatic-handoff breaker
-// and an end that failed before any session was known.
-func ShownAsText(ev ThreadEvent) bool {
-	switch e := ev.(type) {
-	case InvitedEvent:
-		return e.Cause == InviteCauseCreditMoved || e.Cause == InviteCauseTurnCutWait
-	case LaunchFailedEvent:
-		return e.Reason == "" && e.AbandonedAuto > 0
-	case EndFailedEvent:
-		return e.Session == "" && e.Action > 0
-	default:
-		return false
-	}
-}

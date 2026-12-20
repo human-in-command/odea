@@ -94,7 +94,7 @@ describe('spawn_refused and enriched launch_failed rendering', () => {
   it('says once that a session can no longer be woken, and why', () => {
     setAppLanguage('en');
     const msg = { kind: 'system', event: 'invited',
-      event_data: { by: 'wake_failed', par: 'wake_failed', session: 'a@m#abcde', reason: 'exit status 1', tool: 'codex', machine: 'm', sign_in: false } };
+      event_data: { cause: 'wake_failed', wake_fail: { session: 'a@m#abcde', reason: 'exit status 1', tool: 'codex', machine: 'm', sign_in: false }, by: 'wake_failed' } };
     assert.match(eventRendering(msg).texte, /can no longer be woken, its messages wait: exit status 1$/);
     const classified = classifyEvent(msg);
     assert.equal(classified.niveau, 'alerte');
@@ -126,8 +126,7 @@ describe('spawn_refused and enriched launch_failed rendering', () => {
   it('shows an older connector sentence as received, without a code', () => {
     setAppLanguage('fr');
     const msg = { kind: 'system', event: 'spawn_refused',
-      event_data: { kind: 'spawn_refused', machine: 'workstation', tool: 'claude-code',
-        reason: "tool detected on this machine, to be confirmed by the owner in Odea's Machines view" } };
+      event_data: { kind: 'spawn_refused', machine: 'workstation', tool: 'claude-code', reason: "tool detected on this machine, to be confirmed by the owner in Odea's Machines view" } };
     const rendered = eventRendering(msg);
     assert.match(rendered.texte,
       /Lancement refusé sur workstation \(claude-code\) : tool detected on this machine, to be confirmed by the owner in Odea's Machines view$/);

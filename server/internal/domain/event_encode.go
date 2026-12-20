@@ -45,16 +45,6 @@ func EventActorOf(actor Actor, name string) EventActor {
 	return AgentEventActor(name)
 }
 
-// ReopenedLine is the (event, event_data) pair of a reopened line. A reopening
-// nobody gave a reason for keeps no event data, as it always did: the screen then
-// shows the line's own text.
-func ReopenedLine(actor EventActor, reason string) (string, []byte, error) {
-	if strings.TrimSpace(reason) == "" {
-		return string(EventKindReopened), nil, nil
-	}
-	return EncodeEventFields(ReopenedEvent{Actor: actor, Reason: reason})
-}
-
 // WakeCadenceLabel describes how often a wake-up fires, for its thread line.
 func WakeCadenceLabel(intervalSeconds *int, days string) string {
 	if intervalSeconds != nil && *intervalSeconds > 0 {
