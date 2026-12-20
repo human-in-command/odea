@@ -37646,7 +37646,6 @@ components:
         - state
       properties:
         id:
-          description: Weights is how often the owner wants each provider picked (LaunchWeights).
           type: integer
         ok:
           type: boolean
