@@ -152,4 +152,30 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 			t.Fatalf("task_contract altered:\n got: %s\nwant: %s", mContract["task_contract"], rawContract)
 		}
 	})
+
+	t.Run("uiQuotaMachineItem preserves empty string, non-string, and absent values", func(t *testing.T) {
+		p := map[string]any{
+			"tools":   []any{"codex", 42},
+			"seen_at": "",
+			"error":   map[string]any{"code": "timeout"},
+		}
+		got := accountMachineToJSON("host-a", p, nil)
+		b, err := json.Marshal(got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := `{"machine":"host-a","tools":["codex",42],"seen_at":"","error":{"code":"timeout"},"error_code":null,"state":"detected","attached":false}`
+		if string(b) != want {
+			t.Fatalf("accountMachineToJSON mismatch:\n got: %s\nwant: %s", b, want)
+		}
+		absent := accountMachineToJSON("host-b", map[string]any{}, nil)
+		bAbs, err := json.Marshal(absent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantAbs := `{"machine":"host-b","tools":[],"seen_at":null,"error":null,"error_code":null,"state":"detected","attached":false}`
+		if string(bAbs) != wantAbs {
+			t.Fatalf("accountMachineToJSON absent mismatch:\n got: %s\nwant: %s", bAbs, wantAbs)
+		}
+	})
 }
