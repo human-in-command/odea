@@ -337,7 +337,7 @@ func buildToolAccountMachineEntry(ta ports.OverviewToolAccountRow, mn string, pm
 	entry := toolAccountMachineEntryJSON{
 		Machine:  mn,
 		Tools:    toolsList,
-		State:    st,
+		State:    domain.ToolAccountState(st),
 		Attached: attached,
 	}
 	if v := stringFromRawMap(pm, "vu_le", "seen_at"); v != "" {

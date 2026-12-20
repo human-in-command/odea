@@ -20,6 +20,7 @@ import (
 // owns this free text (it echoes the session's reasoning), it is not a closed
 // server list, so it stays a plain string.
 type uiSessionEffort struct {
+	// exception: connector-owned reasoning-effort slug (free text), not a closed server list.
 	Level  string `json:"level"`
 	Source string `json:"source"`
 }

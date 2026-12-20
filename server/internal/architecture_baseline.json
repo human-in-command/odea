@@ -112,7 +112,7 @@
     "connector/internal/update/update.go": 1,
     "server/internal/adapters/httpapi/for_you_threads.go": 2,
     "server/internal/adapters/httpapi/handlers_content_deck_feedback.go": 0,
-    "server/internal/adapters/httpapi/handlers_content_deck_files_message.go": 2,
+    "server/internal/adapters/httpapi/handlers_content_deck_files_message.go": 1,
     "server/internal/adapters/httpapi/handlers_content_decks_lifecycle.go": 0,
     "server/internal/adapters/httpapi/handlers_content_gateways_runtime.go": 1,
     "server/internal/adapters/httpapi/handlers_installation_enrollment.go": 1,
