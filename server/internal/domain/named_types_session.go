@@ -1,5 +1,7 @@
 package domain
 
+import "odea/shared/apiv3"
+
 // SessionState is the structural state of a session as the pulse, the session
 // sheet and the delivery receipts show it. It is not the activity of the agent
 // (working, waiting, idle) nor the presence of a person (available, busy, away).
@@ -49,24 +51,20 @@ func AllAuditActorKinds() []AuditActorKind {
 // Valid reports whether k is one of the closed list.
 func (k AuditActorKind) Valid() bool { return inList(k, AllAuditActorKinds()) }
 
-// EnrollRepoState is the registration state of a repository on enrollment.
-type EnrollRepoState string
+// EnrollRepoState aliases apiv3.EnrollRepoState so domain and httpapi share the
+// closed list defined once in shared/apiv3.
+type EnrollRepoState = apiv3.EnrollRepoState
 
 // Enrollment repository states.
 const (
-	EnrollRepoStateExists  EnrollRepoState = "exists"
-	EnrollRepoStateFree    EnrollRepoState = "free"
-	EnrollRepoStateLinked  EnrollRepoState = "linked"
-	EnrollRepoStateRetired EnrollRepoState = "retired"
+	EnrollRepoStateExists  = apiv3.EnrollRepoStateExists
+	EnrollRepoStateFree    = apiv3.EnrollRepoStateFree
+	EnrollRepoStateLinked  = apiv3.EnrollRepoStateLinked
+	EnrollRepoStateRetired = apiv3.EnrollRepoStateRetired
 )
 
 // AllEnrollRepoStates returns every enrollment repository state.
-func AllEnrollRepoStates() []EnrollRepoState {
-	return []EnrollRepoState{EnrollRepoStateExists, EnrollRepoStateFree, EnrollRepoStateLinked, EnrollRepoStateRetired}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s EnrollRepoState) Valid() bool { return inList(s, AllEnrollRepoStates()) }
+func AllEnrollRepoStates() []EnrollRepoState { return apiv3.AllEnrollRepoStates() }
 
 // ToolAccountState is the choice state of a tool account.
 type ToolAccountState string
