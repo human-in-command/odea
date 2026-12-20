@@ -271,7 +271,7 @@ type fakeReminderRescuer struct {
 	sent   int
 }
 
-func (f *fakeReminderRescuer) RescueExpiredManualHandoff(_ context.Context, handoffID int64) (bool, error) {
+func (f *fakeReminderRescuer) RescueExpiredHandoff(_ context.Context, handoffID int64) (bool, error) {
 	f.events = append(f.events, fmt.Sprintf("rescue:%d", handoffID))
 	return true, nil
 }
