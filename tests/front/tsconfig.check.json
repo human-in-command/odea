@@ -179,6 +179,7 @@
     "../../web/js/usage-metric-pure.js",
     "../../web/js/usage-pure.js",
     "../../web/js/usage-series-pure.js",
+    "../../web/js/usage-top-pure.js",
     "../../web/js/viewer-pure.js",
     "../../web/js/wakeups-display-pure.js",
     "../../web/js/wakeups-pure.js",
