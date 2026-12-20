@@ -72,7 +72,8 @@ test('buildHeadlineModel formats all four closed-list cases in FR and EN without
   const exhFr = buildHeadlineModel({ ...base, case: 'exhausted' }, NOW_MS, 'fr');
   assert.ok(exhFr);
   assert.equal(exhFr.tone, 'bad');
-  assert.match(exhFr.title, /Acct-Alpha est épuisé jusqu’à/);
+  assert.match(exhFr.title, /Acct-Alpha est épuisé · retour dans 47 min/);
+  assert.ok(exhFr.titleDate);
   assert.match(exhFr.meta, /^inconnu · 42 sessions$/);
 
   const partialFr = buildHeadlineModel({
@@ -95,7 +96,7 @@ test('buildHeadlineModel formats all four closed-list cases in FR and EN without
 
   const exhEn = buildHeadlineModel({ ...base, case: 'exhausted' }, NOW_MS, 'en');
   assert.ok(exhEn);
-  assert.match(exhEn.title, /Acct-Alpha is exhausted until/);
+  assert.match(exhEn.title, /Acct-Alpha is exhausted · resets in 47 min/);
   assert.equal(exhEn.facts.find((f) => f.key === 'local')?.value, 'unknown');
 
   const runsOutEn = buildHeadlineModel({ ...base, case: 'runs_out', affected_count: 1 }, NOW_MS, 'en');
@@ -259,7 +260,9 @@ test('buildSubscriptionsModel progressive disclosure: collapsed vs expanded and 
     full_latest: null,
     recent_pace: null,
     usual_pace: null,
-    reserve: null,
+    reserve: verdict === 'full'
+      ? { tokens: 1000, calls: 5, calls_measure: 'measured', consumed_pct: 100, previous_cycle: false }
+      : null,
     cache_duration_s: null,
   });
   const mkTier = (id, billing_tier) => ({
@@ -442,4 +445,241 @@ test('usage.js exports USAGE_EXPLORE_SLOT_ID and reserves #usage-explore-slot', 
   assert.match(src, /export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot'/);
   assert.match(src, /'data-usage-slot': 'explore'/);
   assert.match(src, /renderUsageTop\(topSlotEl, usage\)/);
+});
+
+test('headline card keeps neutral border and renders 8px status dot with theme tokens', () => {
+  const css = readFileSync(new URL('../../web/css/usage-top.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\.ut-headline\.is-(bad|warn)\s*\{\s*border-color:/);
+  assert.match(css, /\.ut-headline-dot\s*\{[^}]*width:\s*8px;[^}]*height:\s*8px;/s);
+  assert.match(css, /\.ut-headline-dot\.is-bad\s*\{\s*background:\s*var\(--bad\);/);
+  assert.match(css, /\.ut-headline-dot\.is-warn\s*\{\s*background:\s*var\(--warn\);/);
+  assert.match(css, /\.ut-headline-dot\.is-calm\s*\{\s*background:\s*var\(--live\);/);
+
+  const js = readFileSync(new URL('../../web/js/usage-top.js', import.meta.url), 'utf8');
+  assert.match(js, /ut-headline-dot is-\$\{model\.tone\}/);
+});
+
+test('inactive full pools are neutral and collapsed; active full pools stay bad and visible', () => {
+  const mkFull = (id, reserve) => ({
+    tool_account_id: id,
+    account_label: `Acct-${id}`,
+    provider: 'provider-a',
+    scope: 'week',
+    window: '7d',
+    utilization: 100,
+    verdict: 'full',
+    elapsed_pct: 50,
+    resets_at: '2026-12-20T18:50:00Z',
+    full_at: null,
+    full_earliest: null,
+    full_latest: null,
+    recent_pace: null,
+    usual_pace: null,
+    reserve,
+    cache_duration_s: null,
+  });
+
+  const sub = {
+    since: SINCE,
+    until: UNTIL,
+    paid: [
+      mkFull(1, null),
+      mkFull(2, { tokens: 0, calls: 0, calls_measure: 'measured', consumed_pct: 0, previous_cycle: false }),
+      mkFull(3, { tokens: 500, calls: 0, calls_measure: 'measured', consumed_pct: 0, previous_cycle: false }),
+    ],
+    free: [],
+    local: [],
+  };
+
+  const collapsed = buildSubscriptionsModel(sub, NOW_MS, 'en', false);
+  assert.ok(collapsed);
+  assert.deepEqual(collapsed.visiblePaid.map((r) => r.accountLabel), ['Acct-3']);
+  assert.equal(collapsed.visiblePaid[0].tone, 'bad');
+  assert.equal(collapsed.hiddenCount, 2);
+
+  const expanded = buildSubscriptionsModel(sub, NOW_MS, 'en', true);
+  assert.ok(expanded);
+  assert.equal(expanded.visiblePaid[0].tone, 'neutral');
+  assert.equal(expanded.visiblePaid[1].tone, 'neutral');
+  assert.equal(expanded.visiblePaid[2].tone, 'bad');
+});
+
+test('headline tone softens when active windows hold or primary account is an inactive pool', () => {
+  const headline = {
+    since: SINCE,
+    until: UNTIL,
+    case: 'exhausted',
+    primary_account_id: 2,
+    primary_account_label: 'Secondary-Pool',
+    primary_scope: 'week',
+    primary_window: '7d',
+    resets_at: '2026-12-20T18:50:00Z',
+    full_at: null,
+    affected_count: 1,
+    sessions: 5,
+    measures: baseMeasures(),
+    paid_calls: 100,
+    paid_calls_partial: false,
+    free_calls: 0,
+    free_calls_partial: false,
+    local_calls: 0,
+    local_calls_partial: false,
+    paid_share_pct: 100,
+    free_share_pct: 0,
+    local_share_pct: 0,
+    handoffs_succeeded: 1,
+    handoffs_total: 1,
+    wakes_count: 0,
+  };
+
+  const allActiveHoldSub = {
+    since: SINCE,
+    until: UNTIL,
+    paid: [
+      {
+        tool_account_id: 1,
+        account_label: 'Primary-Active',
+        provider: 'provider-a',
+        scope: 'week',
+        window: '7d',
+        utilization: 40,
+        verdict: 'holds',
+        elapsed_pct: 50,
+        resets_at: '2026-12-26T04:42:00Z',
+        full_at: null,
+        full_earliest: null,
+        full_latest: null,
+        recent_pace: null,
+        usual_pace: null,
+        reserve: { tokens: 12000, calls: 40, calls_measure: 'measured', consumed_pct: 40, previous_cycle: false },
+        cache_duration_s: null,
+      },
+      {
+        tool_account_id: 2,
+        account_label: 'Secondary-Pool',
+        provider: 'provider-a',
+        scope: 'week',
+        window: '7d',
+        utilization: 100,
+        verdict: 'full',
+        elapsed_pct: 50,
+        resets_at: '2026-12-20T18:50:00Z',
+        full_at: null,
+        full_earliest: null,
+        full_latest: null,
+        recent_pace: null,
+        usual_pace: null,
+        reserve: { tokens: 0, calls: 0, calls_measure: 'measured', consumed_pct: 0, previous_cycle: false },
+        cache_duration_s: null,
+      },
+    ],
+    free: [],
+    local: [],
+  };
+
+  const softenedCalm = buildHeadlineModel(headline, NOW_MS, 'fr', allActiveHoldSub);
+  assert.ok(softenedCalm);
+  assert.equal(softenedCalm.tone, 'calm');
+
+  const onlyInactiveSub = {
+    since: SINCE,
+    until: UNTIL,
+    paid: [allActiveHoldSub.paid[1]],
+    free: [],
+    local: [],
+  };
+  const softenedNeutral = buildHeadlineModel(headline, NOW_MS, 'fr', onlyInactiveSub);
+  assert.ok(softenedNeutral);
+  assert.equal(softenedNeutral.tone, 'neutral');
+});
+
+test('runs_out uses bad only when full_at < 2h and warn beyond 2h', () => {
+  const mkRunsOut = (id, fullAt) => ({
+    tool_account_id: id,
+    account_label: `Acct-${id}`,
+    provider: 'provider-a',
+    scope: '5h',
+    window: '5h',
+    utilization: 80,
+    verdict: 'runs_out',
+    elapsed_pct: 60,
+    resets_at: '2026-12-20T17:50:00Z',
+    full_at: fullAt,
+    full_earliest: null,
+    full_latest: null,
+    recent_pace: null,
+    usual_pace: null,
+    reserve: { tokens: 1000, calls: 10, calls_measure: 'measured', consumed_pct: 80, previous_cycle: false },
+    cache_duration_s: null,
+  });
+
+  const sub = buildSubscriptionsModel({
+    since: SINCE,
+    until: UNTIL,
+    paid: [
+      mkRunsOut(1, '2026-12-20T13:35:00Z'), // +45 min -> bad
+      mkRunsOut(2, '2026-12-20T14:50:00Z'), // +2 h -> warn
+      mkRunsOut(3, '2026-12-20T18:50:00Z'), // +6 h -> warn
+    ],
+    free: [],
+    local: [],
+  }, NOW_MS, 'fr');
+
+  assert.ok(sub);
+  assert.equal(sub.paid[0].tone, 'bad');
+  assert.equal(sub.paid[1].tone, 'warn');
+  assert.equal(sub.paid[2].tone, 'warn');
+});
+
+test('future horizons display natural relative durations in FR and EN with short full date detail', () => {
+  const mkWindow = (id, verdict, fullAt, resetsAt) => ({
+    tool_account_id: id,
+    account_label: `Acct-${id}`,
+    provider: 'provider-a',
+    scope: 'week',
+    window: '7d',
+    utilization: 70,
+    verdict,
+    elapsed_pct: 50,
+    resets_at: resetsAt,
+    full_at: fullAt,
+    full_earliest: null,
+    full_latest: null,
+    recent_pace: null,
+    usual_pace: null,
+    reserve: { tokens: 1000, calls: 10, calls_measure: 'measured', consumed_pct: 70, previous_cycle: false },
+    cache_duration_s: null,
+  });
+
+  const subData = {
+    since: SINCE,
+    until: UNTIL,
+    paid: [
+      mkWindow(1, 'runs_out', '2026-12-20T13:35:00Z', '2026-12-20T18:50:00Z'), // +45 min, +6 h
+      mkWindow(2, 'likely_runs_out', '2026-12-22T12:50:00Z', '2026-12-26T12:50:00Z'), // +2 d, +6 d
+      mkWindow(3, 'full', null, '2027-01-03T12:50:00Z'), // +14 d -> 2 wk
+    ],
+    free: [],
+    local: [],
+  };
+
+  const fr = buildSubscriptionsModel(subData, NOW_MS, 'fr');
+  assert.ok(fr);
+  assert.equal(fr.paid[0].verdictText, 'Vide dans 45 min');
+  assert.equal(fr.paid[0].resetText, 'dans 6 h');
+  assert.ok(fr.paid[0].verdictDate);
+  assert.ok(fr.paid[0].resetDate);
+  assert.equal(fr.paid[1].verdictText, 'Sans doute vide dans 2 j');
+  assert.equal(fr.paid[1].resetText, 'dans 6 j');
+  assert.equal(fr.paid[2].verdictText, 'Épuisé · retour dans 2 sem.');
+  assert.equal(fr.paid[2].resetText, 'dans 2 sem.');
+
+  const en = buildSubscriptionsModel(subData, NOW_MS, 'en');
+  assert.ok(en);
+  assert.equal(en.paid[0].verdictText, 'Empty in 45 min');
+  assert.equal(en.paid[0].resetText, 'in 6 h');
+  assert.equal(en.paid[1].verdictText, 'Likely empty in 2 d');
+  assert.equal(en.paid[1].resetText, 'in 6 d');
+  assert.equal(en.paid[2].verdictText, 'Exhausted · resets in 2 wk');
+  assert.equal(en.paid[2].resetText, 'in 2 wk');
 });

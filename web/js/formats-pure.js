@@ -163,6 +163,12 @@ export function formatShortDayTime(d, languageCode) {
   return dt('jhcourt', { weekday: 'short', hour: '2-digit', minute: '2-digit' }, languageCode).format(d);
 }
 
+/** Short weekday + day + short month + hour/minute ("sam. 26 déc., 05:42" in FR, "Sat, Dec 26, 05:42 AM" in EN). */
+/** @param {Date} d @param {string|null|undefined} [languageCode] @returns {string} */
+export function formatShortDayDateTime(d, languageCode) {
+  return dt('jhdcourt', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, languageCode).format(d);
+}
+
 /** Short date and time in Paris (invitation gateways). */
 /** @param {Date} d @param {string|null|undefined} [languageCode] @returns {string} */
 export function formatShortDateTime(d, languageCode) {

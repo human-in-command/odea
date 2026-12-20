@@ -47,8 +47,6 @@
 }
 
 /* ---- 1. Headline ---- */
-.ut-headline.is-bad { border-color: var(--bad); }
-.ut-headline.is-warn { border-color: var(--warn); }
 .ut-headline-title {
   margin: 0;
   font-size: 19px;
@@ -60,6 +58,18 @@
   align-items: baseline;
   gap: 8px;
 }
+.ut-headline-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  align-self: center;
+  background: var(--muted);
+}
+.ut-headline-dot.is-bad { background: var(--bad); }
+.ut-headline-dot.is-warn { background: var(--warn); }
+.ut-headline-dot.is-calm { background: var(--live); }
+.ut-headline-dot.is-neutral { background: var(--muted); }
 .ut-extra {
   font: 500 12px/1.3 var(--mono);
   color: var(--muted);
