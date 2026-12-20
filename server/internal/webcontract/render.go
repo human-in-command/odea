@@ -93,7 +93,7 @@ func nullableCommentFields(pkg *Package) map[token.Pos]bool {
 		}
 		for _, c := range cg.List {
 			text := strings.TrimSpace(strings.TrimPrefix(c.Text, "//"))
-			if text == "null" || strings.HasPrefix(text, "null:") || strings.HasPrefix(text, "null ") {
+			if strings.HasPrefix(text, "null:") {
 				return true
 			}
 		}

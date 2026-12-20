@@ -285,3 +285,24 @@ func TestGenerateIsStableAndSorted(t *testing.T) {
 		t.Fatalf("declarations are not sorted by name:\n%s", first)
 	}
 }
+
+func TestGenerateSealedInterfaceNullMarker(t *testing.T) {
+	decls := "type entry interface{ isEntry() }\n" +
+		"type full struct{ ID int `json:\"id\"` }\n" +
+		"func (full) isEntry() {}\n" +
+		"type reply struct{\n" +
+		"  // null: nil when absent.\n" +
+		"  Nullable entry `json:\"nullable\"`\n" +
+		"  // null values are never sent here.\n" +
+		"  NonNull entry `json:\"non_null\"`\n" +
+		"}\n"
+	out, err := generate(t, decls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"  nullable: Entry | null;", "  non_null: Entry;"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("sealed interface null marker missing %q:\n%s", want, out)
+		}
+	}
+}
