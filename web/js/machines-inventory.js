@@ -145,7 +145,7 @@ export function machineTools(p) {
   const out = new Map();
   for (const i of p.installations || []) {
     out.set(i.tool, { outil: i.tool, version: i.version, etat: i.state, deprecie: !!i.deprecated,
-      account: i.tool_account_id ?? null });
+      account: i.tool_account_id ?? null, credentialMissing: !!i.credential_missing });
   }
   for (const o of (p.inventory && p.inventory.tools) || []) {
     const cur = out.get(o.tool);

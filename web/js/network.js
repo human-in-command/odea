@@ -19,7 +19,7 @@ import {
 } from './core.js';
 import { appEl, current, lockVisible, notePulseClock, POLL_MS } from './state.js';
 import {
-  graph,
+  graph, setSceneCtx,
   updateGraph, noteOverviewMode,
 } from './network-scene.js';
 import { recentMin, relayedText } from './network-facts.js';
@@ -29,23 +29,24 @@ import { highlight } from './network-pointer.js';
 import { oneProposeForOne } from './network-one-to-one.js';
 import { t as tr } from './i18n.js';
 import { missedTick } from './core-pure.js';
-import { DEFAULT_NETWORK_LAYERS } from './share-pure.js';
 import { collapseCockpit, createCockpitState, readCockpitTab } from './network-cockpit-pure.js';
 import {
-  longPeriod, shrinkWindow, queryTokens, withoutClosedThreads, withoutTerminated,
-  drawnText, replaySlice,
+  longPeriod, queryTokens, drawnText,
 } from './network-pure.js';
 import { createRereadGate } from './change-pure.js';
 import { contextMode } from './context-filter-pure.js';
 import { currentContextFilter } from './context-filter.js';
-import { knownState } from './activity-pure.js';
-import { activitySession, workingOnes } from './activity.js';
 import { readSessions } from './session-actions.js';
 import { fmtNum } from './network-palette.js';
 import {
-  boundReplay, computeThreadLiveliness, createTimeline, renderTimeline, replayCut,
+  boundReplay, createTimeline, renderTimeline, replayCut,
   resetReplay, stopReading,
 } from './network-timeline.js';
+import {
+  WINDOW_HS, WINDOW_LABEL, filteredOverview, filteredWindow, getNetworkLayers,
+  getWindowHours, periodLabel, sceneWindow, setNetworkLayerState, setOverviewData,
+  setWindowHours, threadLiveliness,
+} from './network-view-state.js';
 import {
   goUnreachable, onMonitorActivityUpdate, onMonitorFilterChange, renderMonitor,
 } from './network-monitor.js';
@@ -56,59 +57,15 @@ import {
 // -- the overview --------------------------------------------------------------------------
 
 let seqClean = 0;               // a more recent read cancels the rendering of the old one
-export let dataClean = null;    // last successful read {ov}
-
-function filteredOverview() {
-  return dataClean ? dataClean.ov : null;
-}
-
-function filteredWindow() {
-  const ov = filteredOverview();
-  return ov ? ov.window : null;
-}
 
 let ovThreadSel = null; // thread whose sheet replaces the Threads panel
 let ovSessSel = null;
 let ovSessUi = null;
 let stripSheet = null;  // {sid, el}
 
-const WINDOW_HS = [24];
-const WINDOW_LABEL = {
-  3: '3 h', 24: '24 h',
-  get 168() { return tp('net.win_7d'); },
-  get 720() { return tp('net.win_30d'); },
-  get 0() { return tp('net.win_all'); },
-};
-const WINDOW_STORE = 'odea.window_h';
-export let windowCleanH = 24;
-try {
-  const stored = parseInt(localStorage.getItem(WINDOW_STORE), 10);
-  if (WINDOW_HS.includes(stored)) windowCleanH = stored;
-} catch (e) { /* localStorage refused: the default period holds */ }
-
-export function periodLabel() { return WINDOW_LABEL[windowCleanH] || '24 h'; }
-
 const TERMINATED_STORE = 'odea.reseau_terminees';
 let showTerminated = false;
 try { showTerminated = localStorage.getItem(TERMINATED_STORE) === '1'; } catch (e) { /* without ended ones */ }
-
-const LAYERS_STORE = 'odea.network.layers';
-/** @type {{ projects: boolean, teams: boolean, organization: boolean, sharedOnly: boolean }} */
-let networkLayers = { ...DEFAULT_NETWORK_LAYERS };
-try {
-  const saved = JSON.parse(localStorage.getItem(LAYERS_STORE) || 'null');
-  if (saved && typeof saved === 'object') {
-    networkLayers = {
-      projects: saved.projects !== false,
-      teams: saved.teams !== false,
-      organization: saved.organization !== false,
-      sharedOnly: Boolean(saved.sharedOnly),
-    };
-  }
-} catch (e) { /* defaults hold */ }
-
-/** Active layer toggles for the Network view (read by network-scene.js). */
-export function getNetworkLayers() { return { ...networkLayers }; }
 
 let cockpitState = createCockpitState(readCockpitTab(typeof localStorage === 'undefined' ? null : localStorage));
 
@@ -120,8 +77,9 @@ const timelineCtx = {
   filteredWindow,
   isNetworkActive: () => current === 'reseau',
   onReplayChange: (w) => {
-    if (dataClean && current === 'reseau') {
-      updateGraph(dataClean.ov);
+    const ov = filteredOverview();
+    if (ov && current === 'reseau') {
+      updateGraph(ov);
       if (w) renderOvSessions(w, panelsCtx);
     }
   },
@@ -130,7 +88,7 @@ const timelineCtx = {
 function collapseSharingCockpit(focusHandle = false) {
   if (!cockpitState.open) return;
   cockpitState = collapseCockpit(cockpitState);
-  if (dataClean && current === 'reseau') renderSharingDock(filteredOverview(), panelsCtx);
+  if (filteredOverview() && current === 'reseau') renderSharingDock(filteredOverview(), panelsCtx);
   if (focusHandle) {
     const btn = $('#ov-sharing-dock .ov-cockpit-handle');
     if (btn && !btn.hidden) btn.focus();
@@ -140,12 +98,11 @@ function collapseSharingCockpit(focusHandle = false) {
 addEventListener('odea:network-one2one', () => collapseSharingCockpit(false));
 
 function setNetworkLayer(key, value) {
-  if (!(key in DEFAULT_NETWORK_LAYERS)) return;
-  networkLayers = { ...networkLayers, [key]: Boolean(value) };
-  try { localStorage.setItem(LAYERS_STORE, JSON.stringify(networkLayers)); } catch (e) { /* storage refused */ }
-  if (dataClean && current === 'reseau') {
-    if (!PHONE.matches) updateGraph(dataClean.ov);
-    renderSharingDock(filteredOverview(), panelsCtx);
+  if (!setNetworkLayerState(key, value)) return;
+  const ov = filteredOverview();
+  if (ov && current === 'reseau') {
+    if (!PHONE.matches) updateGraph(ov);
+    renderSharingDock(ov, panelsCtx);
   }
 }
 
@@ -160,7 +117,7 @@ function toggleTerminated() {
     if (showTerminated) localStorage.setItem(TERMINATED_STORE, '1');
     else localStorage.removeItem(TERMINATED_STORE);
   } catch (e) { /* same */ }
-  if (!dataClean || current !== 'reseau') return;
+  if (!filteredOverview() || current !== 'reseau') return;
   const w = filteredWindow();
   if (!w) return;
   renderOvSessions(w, panelsCtx);
@@ -171,26 +128,6 @@ function terminatedFilter(hidden, shown, cls) {
   if (!hidden && !shown) return null;
   return h('button', { class: cls, type: 'button', onclick: toggleTerminated,
     text: hidden ? tp('net.show_ended', { n: hidden }) : tp('net.hide_ended') });
-}
-
-let sceneSrc = null;
-let cutScene = null;
-let workScene = '';
-let sceneOut = null;
-export function sceneWindow(w) {
-  const activeOnes = workingOnes();
-  const inWork = new Set(((w && w.sessions) || [])
-    .filter((s) => s.session_id != null && (activeOnes ? activeOnes.has(s.session_id)
-      : knownState((activitySession(s.session_id) || {}).activity) === 'working'))
-    .map((s) => s.code));
-  const key = [...inWork].sort().join(',');
-  const cut = replayCut();
-  if (w !== sceneSrc || cut !== cutScene || key !== workScene) {
-    sceneSrc = w; cutScene = cut; workScene = key;
-    const slice = replaySlice(w, cut, now());
-    sceneOut = w ? shrinkWindow(withoutClosedThreads(withoutTerminated(w, slice), inWork, slice)) : w;
-  }
-  return sceneOut;
 }
 
 function initOvPeriods() {
@@ -209,16 +146,15 @@ function initOvPeriods() {
 }
 
 function syncOvPeriods() {
+  const cur = getWindowHours();
   $$('#ov-periods button').forEach((b, i) => {
-    b.classList.toggle('on', WINDOW_HS[i] === windowCleanH);
-    b.setAttribute('aria-pressed', WINDOW_HS[i] === windowCleanH ? 'true' : 'false');
+    b.classList.toggle('on', WINDOW_HS[i] === cur);
+    b.setAttribute('aria-pressed', WINDOW_HS[i] === cur ? 'true' : 'false');
   });
 }
 
 function setWindow(hours) {
-  if (hours === windowCleanH) return;
-  windowCleanH = hours;
-  try { localStorage.setItem(WINDOW_STORE, String(hours)); } catch (e) { /* same */ }
+  if (!setWindowHours(hours)) return;
   syncOvPeriods();
   stopReading(timelineCtx);
   resetReplay();
@@ -230,7 +166,7 @@ function noteOvFresh(err) {
   if (err) {
     const why = (err.body && err.body.why) || err.message || tp('net.unknown_err');
     el.className = 'ov-updated bad';
-    el.textContent = dataClean ? tp('net.upd_fail', { heure: fmtHMS.format(new Date()) }) : tp('net.upd_err', { why });
+    el.textContent = filteredOverview() ? tp('net.upd_fail', { heure: fmtHMS.format(new Date()) }) : tp('net.upd_err', { why });
     el.title = why;
     return;
   }
@@ -248,7 +184,7 @@ export async function loadNetwork(opts) {
   const mode = contextMode(currentContextFilter());
   let ov;
   try {
-    ov = await api('GET', `/api/v3/ui/overview?window_h=${windowCleanH}`, undefined, opts);
+    ov = await api('GET', `/api/v3/ui/overview?window_h=${getWindowHours()}`, undefined, opts);
   } catch (e) {
     if (e.status === 401 || seq !== seqClean) return;
     if (missedTick(e)) return;
@@ -257,7 +193,7 @@ export async function loadNetwork(opts) {
   }
   if (seq !== seqClean) return;
   notePulseClock(ov);
-  dataClean = { ov };
+  setOverviewData(ov);
   noteOverviewMode(ov, mode);
   noteOvFresh(null);
   if (current === 'reseau') renderNetwork();
@@ -269,7 +205,7 @@ let readTokensValue = null;     // {cle, lu, hist, tronquee}
 let flightInTokens = false;
 
 /** What a token read is valid for: the period, and the Work / Personal mode it is filtered under. */
-function tokensKey() { return `${windowCleanH}|${contextMode(currentContextFilter())}`; }
+function tokensKey() { return `${getWindowHours()}|${contextMode(currentContextFilter())}`; }
 
 function currentTokensRead() {
   return readTokensValue && readTokensValue.cle === tokensKey() ? readTokensValue : null;
@@ -290,14 +226,15 @@ async function readTokens(ov, opts) {
   } finally {
     flightInTokens = false;
   }
-  if (current !== 'reseau' || !dataClean || !filteredWindow()) return;
+  const curOv = filteredOverview();
+  if (current !== 'reseau' || !curOv || !filteredWindow()) return;
   if (tokensKey() === key) renderTimeline(filteredWindow(), currentTokensRead(), periodLabel);
-  else readTokens(dataClean.ov, opts);
+  else readTokens(curOv, opts);
 }
 
 export function renderNetwork() {
-  if (!dataClean) return;
   const ov = filteredOverview();
+  if (!ov) return;
   const w = ov && ov.window;
   if (!w) return;
   initView();
@@ -312,7 +249,7 @@ export function renderNetwork() {
     graph.thr = w.thresholds || {};
     if (graph.G) graph.G.pauseAnimation();
     renderMonitor(w, monitorCtx);
-  } else updateGraph(dataClean.ov);
+  } else updateGraph(ov);
   if (!$('#ov-drawer').hidden) loadSessionsPane(notePulseClock);
 }
 
@@ -501,11 +438,18 @@ document.addEventListener('keydown', (ev) => {
   else if (drawer !== null) doCloseDrawer();
 });
 
-// -- liveliness ----------------------------------------------------------------------------
+// -- scene, monitor and panel contexts ---------------------------------------------------
 
-export function threadLiveliness(t, w = filteredWindow()) {
-  return computeThreadLiveliness(t, w, graph.thr);
-}
+/** @type {import('./network-graph.js').NetworkSceneCtx} */
+const sceneCtx = {
+  loadNetwork,
+  renderNetwork,
+  hlRow,
+  openOvSheet,
+  openOvSessionSheet,
+  doOpenDrawer,
+};
+setSceneCtx(sceneCtx);
 
 const monitorCtx = {
   sceneWindow,
@@ -559,7 +503,7 @@ PHONE.addEventListener('change', () => {
     stopReading(timelineCtx);
     resetReplay();
   } else if (current === 'reseau') resumeScene();
-  if (current === 'reseau' && dataClean) renderNetwork();
+  if (current === 'reseau' && filteredOverview()) renderNetwork();
 });
 
 addEventListener('odea:network-filter', () => {

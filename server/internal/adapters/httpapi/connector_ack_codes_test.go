@@ -16,7 +16,7 @@ func TestConnectorAckWireBytesFrozen(t *testing.T) {
 			{SessionID: 2, Taken: false, Code: "foreign_machine", Reason: "Session belongs to another machine."},
 			{SessionID: 3, Taken: false, Code: "session_ended", Reason: "Session has already ended."},
 		}
-		got, err := json.Marshal(sessionsMetricsResponseJSON{Sessions: sessionMetricAckEntries(acks)})
+		got, err := json.Marshal(apiv3.SessionsMetricsResponse{Sessions: sessionMetricAckEntries(acks)})
 		if err != nil {
 			t.Fatalf("marshal metrics receipts: %v", err)
 		}
@@ -32,7 +32,7 @@ func TestConnectorAckWireBytesFrozen(t *testing.T) {
 			{SessionID: 2, Taken: false, Code: "foreign_machine", Reason: "Session belongs to another machine."},
 			{SessionID: 3, Taken: false, Code: "session_ended", Reason: "Session has already ended."},
 		}
-		got, err := json.Marshal(connectorActivityResponseJSON{Sessions: activityAckEntries(acks)})
+		got, err := json.Marshal(apiv3.ConnectorActivityResponse{Sessions: activityAckEntries(acks)})
 		if err != nil {
 			t.Fatalf("marshal activity receipts: %v", err)
 		}

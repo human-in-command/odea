@@ -153,7 +153,9 @@ func (r *SessionRepo) SumSessionActivityMinutesSince(
 		       COALESCE(SUM(output_tokens), 0),
 		       COALESCE(SUM(cache_read_tokens), 0),
 		       COALESCE(SUM(cache_write_tokens), 0),
-		       COALESCE(SUM(requests), 0)
+		       (COUNT(cache_write_tokens) > 0),
+		       COALESCE(SUM(requests), 0),
+		       (COUNT(requests) > 0)
 		FROM activity_minutes
 		WHERE session_id = ANY($1::bigint[]) AND minute >= $2
 		GROUP BY session_id
@@ -173,7 +175,9 @@ func (r *SessionRepo) SumSessionActivityMinutesSince(
 			&hs.OutputTokens,
 			&hs.CacheReadTokens,
 			&hs.CacheWriteTokens,
+			&hs.CacheWriteReported,
 			&hs.Requests,
+			&hs.RequestsReported,
 		); err != nil {
 			return nil, fmt.Errorf("scan session activity summary: %w", err)
 		}
