@@ -29,7 +29,16 @@ func (s *OrchestrationService) handoffEventData(ctx context.Context, h domain.Ha
 	}
 	var params map[string]any
 	_ = json.Unmarshal(h.Parameters, &params)
-	text := func(key string) string { v, _ := params[key].(string); return strings.TrimSpace(v) }
+	afterParams := params
+	if h.ActionID != nil && *h.ActionID > 0 {
+		if act, err := s.repo.GetActionByID(ctx, *h.ActionID); err == nil && len(act.Parameters) > 0 {
+			var actParams map[string]any
+			if json.Unmarshal(act.Parameters, &actParams) == nil {
+				afterParams = actParams
+			}
+		}
+	}
+	text := func(key string) string { v, _ := afterParams[key].(string); return strings.TrimSpace(v) }
 	after := domain.HandoffSetup{Tool: text("tool"), Model: text("model"), Effort: text("reasoning")}
 	creditSwitch, _ := params[domain.HandoffParamCreditSwitch].(bool)
 	return domain.HandoffEventData(h, requester, before, after, creditSwitch)
@@ -69,6 +78,10 @@ func (s *OrchestrationService) postHandoffLaunchRequestedLinesTx(
 	launchActionID int64,
 	now time.Time,
 ) ([]domain.HandoffTransferredThread, error) {
+	if h.ActionID == nil && launchActionID > 0 {
+		aid := launchActionID
+		h.ActionID = &aid
+	}
 	predLabel := handoffPredecessorLabel(sess)
 	detail := s.handoffEventData(txCtx, h, sess)
 	detail.Stage = domain.HandoffLineStageLaunchRequested
