@@ -204,3 +204,53 @@ func hasOption(opts, name string) bool {
 	}
 	return false
 }
+
+// goShape is a Go type reduced to what the JSON encoding of it shows.
+type goShape struct {
+	kind     string // object, array, map, string, number, boolean or "" when opaque
+	nullable bool
+	st       *types.Struct
+	elem     types.Type
+	key      string // identity of a named struct, to stop recursion
+}
+
+func shapeOf(t types.Type) goShape {
+	out := goShape{}
+	t = types.Unalias(t)
+	if p, ok := t.(*types.Pointer); ok {
+		out.nullable = true
+		t = types.Unalias(p.Elem())
+	}
+	if n, ok := t.(*types.Named); ok {
+		if implements(n, "MarshalJSON") || implements(n, "MarshalText") || implements(n, declareMethod) {
+			return out
+		}
+		out.key = types.TypeString(n, nil)
+	}
+	switch u := t.Underlying().(type) {
+	case *types.Basic:
+		switch {
+		case u.Info()&types.IsBoolean != 0:
+			out.kind = "boolean"
+		case u.Info()&types.IsString != 0:
+			out.kind = "string"
+		case u.Info()&types.IsNumeric != 0:
+			out.kind = "number"
+		}
+	case *types.Struct:
+		out.kind, out.st = "object", u
+	case *types.Slice:
+		if b, ok := types.Unalias(u.Elem()).(*types.Basic); ok && b.Kind() == types.Byte {
+			out.kind = "string"
+		} else {
+			out.kind, out.elem = "array", u.Elem()
+		}
+		out.nullable = true
+	case *types.Array:
+		out.kind, out.elem = "array", u.Elem()
+	case *types.Map:
+		out.kind, out.elem = "map", u.Elem()
+		out.nullable = true
+	}
+	return out
+}
