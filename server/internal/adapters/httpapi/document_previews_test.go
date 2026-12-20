@@ -165,7 +165,7 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 	}
 
 	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "operator", PlatformAdmin: true}
-	agentActor := domain.Actor{Kind: domain.ActorSession, UserID: userID, AgentID: agentID, SessionID: sessionID, SessionCode: "wrt01", AgentName: "writer"}
+	agentActor := domain.Actor{Kind: domain.ActorSession, UserID: userID, AgentID: agentID, SessionID: sessionID, SessionCode: "wrt01", AgentName: "writer", MachineName: "testbox"}
 
 	var logBuf bytes.Buffer
 	rt := &Router{
