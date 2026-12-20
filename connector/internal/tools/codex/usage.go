@@ -16,6 +16,8 @@ package codex
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -50,11 +52,82 @@ type usageTracker struct {
 	mu        sync.Mutex
 	fills     map[string]contextFill
 	tokens    map[string]contract.Tokens // cumulated counters per thread (ReadTokens)
+	dir       func() string              // optional state directory for token persistence across restarts
 	windows   []rateWindow
 	windowsAt time.Time
 	plan      string
 	onPlan    func(provider, window string, resume time.Time, detail string)
 	now       func() time.Time
+}
+
+type persistedTokens struct {
+	Input        int64 `json:"input"`
+	Output       int64 `json:"output"`
+	CacheRead    int64 `json:"cache_read"`
+	CacheWrite   int64 `json:"cache_write"`
+	Requests     int64 `json:"requests"`
+	WithRequests bool  `json:"with_requests"`
+}
+
+func tokensFile(dir, threadID string) string {
+	return filepath.Join(mailboxOf(dir, threadID), "tokens.json")
+}
+
+func (u *usageTracker) loadTokens(threadID string) (contract.Tokens, bool) {
+	if u.dir == nil {
+		return contract.Tokens{}, false
+	}
+	dir := u.dir()
+	if dir == "" {
+		return contract.Tokens{}, false
+	}
+	body, err := os.ReadFile(tokensFile(dir, threadID))
+	if err != nil {
+		return contract.Tokens{}, false
+	}
+	var p persistedTokens
+	if json.Unmarshal(body, &p) != nil {
+		return contract.Tokens{}, false
+	}
+	return contract.Tokens{
+		Input:        p.Input,
+		Output:       p.Output,
+		CacheRead:    p.CacheRead,
+		CacheWrite:   p.CacheWrite,
+		Requests:     p.Requests,
+		WithRequests: p.WithRequests,
+	}, true
+}
+
+func (u *usageTracker) saveTokens(threadID string, t contract.Tokens) {
+	if u.dir == nil {
+		return
+	}
+	dir := u.dir()
+	if dir == "" {
+		return
+	}
+	b := mailboxOf(dir, threadID)
+	if os.MkdirAll(b, 0o700) != nil {
+		return
+	}
+	body, err := json.Marshal(persistedTokens{
+		Input:        t.Input,
+		Output:       t.Output,
+		CacheRead:    t.CacheRead,
+		CacheWrite:   t.CacheWrite,
+		Requests:     t.Requests,
+		WithRequests: t.WithRequests,
+	})
+	if err != nil {
+		return
+	}
+	f := tokensFile(dir, threadID)
+	tmp := f + ".tmp"
+	if os.WriteFile(tmp, body, 0o600) != nil {
+		return
+	}
+	_ = os.Rename(tmp, f)
 }
 
 func newUsageTracker() *usageTracker {
@@ -105,17 +178,34 @@ func (u *usageTracker) Handle(m Message) {
 			return
 		}
 		u.mu.Lock()
+		prev, had := u.tokens[p.ThreadID]
+		if !had {
+			if loaded, ok := u.loadTokens(p.ThreadID); ok {
+				prev, had = loaded, true
+				u.tokens[p.ThreadID] = prev
+			}
+		}
 		// The counters count even when the daemon states no window (the fill
-		// below is the only reading that needs one).
+		// below is the only reading that needs one). A notification whose
+		// total moved counts as one model request; a repeated total does not.
 		if t := tokensOf(p.TokenUsage.Total); t.Input+t.Output+t.CacheRead+t.CacheWrite > 0 {
-			u.tokens[p.ThreadID] = t
+			if !had || t.Input != prev.Input || t.Output != prev.Output ||
+				t.CacheRead != prev.CacheRead || t.CacheWrite != prev.CacheWrite {
+				t.Requests = prev.Requests + 1
+				t.WithRequests = true
+				u.tokens[p.ThreadID] = t
+				u.saveTokens(p.ThreadID, t)
+			}
 		} else if t := tokensOf(p.TokenUsage.Last); t.Input+t.Output+t.CacheRead+t.CacheWrite > 0 {
-			cur := u.tokens[p.ThreadID]
+			cur := prev
 			cur.Input += t.Input
 			cur.Output += t.Output
 			cur.CacheRead += t.CacheRead
 			cur.CacheWrite += t.CacheWrite
+			cur.Requests++
+			cur.WithRequests = true
 			u.tokens[p.ThreadID] = cur
+			u.saveTokens(p.ThreadID, cur)
 		}
 		if p.TokenUsage.Window != nil && *p.TokenUsage.Window > 0 {
 			u.fills[p.ThreadID] = contextFill{used: p.TokenUsage.Last.TotalTokens, max: *p.TokenUsage.Window,
@@ -315,14 +405,22 @@ func (c *Codex) ReadContextCondition(*contract.LocalSession) string { return "" 
 
 // ReadTokens: contract.ReadsTokens — the counters the daemon reports for the
 // thread (`thread/tokenUsage/updated`, its cumulated `total`; `last` is added
-// up when a daemon states no total). Nil while the daemon has said nothing
-// about this thread. The daemon does not count the model requests.
+// up when a daemon states no total). Each notification whose total moved
+// counts as one model request (`WithRequests: true`); a repeated total is not
+// counted again. Nil while the daemon has said nothing about this thread.
 func (c *Codex) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
+	if s == nil || s.Key == "" {
+		return nil, nil
+	}
 	c.usage.mu.Lock()
 	defer c.usage.mu.Unlock()
 	t, ok := c.usage.tokens[s.Key]
 	if !ok {
-		return nil, nil
+		t, ok = c.usage.loadTokens(s.Key)
+		if !ok {
+			return nil, nil
+		}
+		c.usage.tokens[s.Key] = t
 	}
 	return &t, nil
 }

@@ -410,6 +410,48 @@ export interface ApiHealthResponseJSON {
   not_covered: string[] | null;
 }
 
+/** Go: odea/shared/apiv3.EnrollRepoState */
+export type Apiv3EnrollRepoState = 'exists' | 'free' | 'linked' | 'retired';
+
+/** Go: odea/shared/apiv3.EnrollResponse */
+export interface Apiv3EnrollResponse {
+  user_code: string;
+  device_code: string;
+  machine: string;
+  account: string;
+  kind: Apiv3EnrollmentKind;
+  interval: number;
+  expires_in: number;
+  verification: string;
+}
+
+/** Go: odea/shared/apiv3.EnrollTokenResponse */
+export interface Apiv3EnrollTokenResponse {
+  token: string;
+  machine: string;
+  kind: Apiv3EnrollmentKind;
+  replaced: boolean;
+}
+
+/** Go: odea/shared/apiv3.EnrollmentKind */
+export type Apiv3EnrollmentKind = 'application' | 'machine';
+
+/** Go: odea/shared/apiv3.InstallationEnrollResponse */
+export interface Apiv3InstallationEnrollResponse {
+  token: string;
+  machine: string;
+  kind: Apiv3EnrollmentKind;
+  replaced: boolean;
+  publication_key: string;
+}
+
+/** Go: odea/shared/apiv3.InstallationVerifyResponse */
+export interface Apiv3InstallationVerifyResponse {
+  state: Apiv3EnrollRepoState;
+  linked?: string;
+  merged_into?: string;
+}
+
 /** Go: odea/shared/apiv3.OnboardingTarget */
 export interface Apiv3OnboardingTarget {
   url: string;
@@ -2298,12 +2340,6 @@ export interface DomainEndWarnedEvent {
   session: string;
 }
 
-/** Go: odea/server/internal/domain.EnrollRepoState */
-export type DomainEnrollRepoState = 'exists' | 'free' | 'linked' | 'retired';
-
-/** Go: odea/server/internal/domain.EnrollmentKind */
-export type DomainEnrollmentKind = 'application' | 'machine';
-
 /** Go: odea/server/internal/domain.EnrollmentState */
 export type DomainEnrollmentState = 'approved' | 'delivered' | 'expired' | 'pending' | 'rejected';
 
@@ -3410,32 +3446,12 @@ export interface DriftPushNoDriftJSON {
   status: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.enrollResponseJSON */
-export interface EnrollResponseJSON {
-  user_code: string;
-  device_code: string;
-  machine: string;
-  account: string;
-  kind: DomainEnrollmentKind;
-  interval: number;
-  expires_in: number;
-  verification: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.enrollTokenResponseJSON */
-export interface EnrollTokenResponseJSON {
-  token: string;
-  machine: string;
-  kind: DomainEnrollmentKind;
-  replaced: boolean;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.enrollmentJSON */
 export interface EnrollmentJSON {
   user_code: string;
   machine: string;
   account: string;
-  kind: DomainEnrollmentKind;
+  kind: Apiv3EnrollmentKind;
   state: DomainEnrollmentState;
   requested_ip: string | null;
   requested_at: string;
@@ -4197,15 +4213,6 @@ export interface InstallationAccountJSON {
   measured_at: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.installationEnrollResponseJSON */
-export interface InstallationEnrollResponseJSON {
-  token: string;
-  machine: string;
-  kind: DomainEnrollmentKind;
-  replaced: boolean;
-  publication_key: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.installationJSON */
 export interface InstallationJSON {
   id: number;
@@ -4220,13 +4227,6 @@ export interface InstallationJSON {
   tested_max_version: string | null;
   compat_status: DomainCompatStatus;
   accounts?: InstallationAccountJSON[];
-}
-
-/** Go: odea/server/internal/adapters/httpapi.installationVerifyResponseJSON */
-export interface InstallationVerifyResponseJSON {
-  state: DomainEnrollRepoState;
-  linked?: string;
-  merged_into?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.inventoryAccountJSON */
@@ -9134,10 +9134,10 @@ export interface Routes {
   'POST /api/v3/connector/turn-success': TurnSuccessResponseJSON;
   'POST /api/v3/connector/usage': CommandUsageAcceptedJSON;
   'POST /api/v3/connector/wait': ConnectorWaitResponseJSON;
-  'POST /api/v3/enroll': EnrollResponseJSON;
-  'POST /api/v3/enroll/installation': InstallationEnrollResponseJSON;
-  'POST /api/v3/enroll/installation/verify': InstallationVerifyResponseJSON;
-  'POST /api/v3/enroll/token': EnrollTokenResponseJSON;
+  'POST /api/v3/enroll': Apiv3EnrollResponse;
+  'POST /api/v3/enroll/installation': Apiv3InstallationEnrollResponse;
+  'POST /api/v3/enroll/installation/verify': Apiv3InstallationVerifyResponse;
+  'POST /api/v3/enroll/token': Apiv3EnrollTokenResponse;
   'POST /api/v3/feedback': AgentFeedbackItem;
   'POST /api/v3/gateway/activate': GuestViewResponse;
   'POST /api/v3/gateway/ask': GatewayAskResponseJSON;
