@@ -127,3 +127,81 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 		}
 	}
 }
+
+func TestUIUsageResponseExtendedContract(t *testing.T) {
+	t.Parallel()
+
+	calls := int64(12)
+	input := int64(400)
+	cacheRead := int64(900)
+	output := int64(80)
+	tier := apiv3.BillingTierPaid
+	step := 1800
+	lineageCount := 1
+	resp := uiUsageResponse{
+		Filter: &apiv3.UsageFilterState{
+			Window:      apiv3.UsageWindow24h,
+			BillingTier: &tier,
+			Metric:      apiv3.UsageMetricCalls,
+			GroupBy:     apiv3.UsageGroupByBillingTier,
+		},
+		Headline: &apiv3.UsageHeadline{
+			Case: apiv3.UsageHeadlineHolds,
+			Measures: apiv3.UsageMeasureTotals{
+				Calls:             &calls,
+				Input:             &input,
+				CacheWrite:        nil,
+				CacheWritePartial: false,
+				CacheRead:         &cacheRead,
+				Output:            &output,
+				TotalInput:        nil,
+				TotalInputPartial: true,
+			},
+		},
+		Rhythm: &apiv3.UsageRhythm{
+			StepS:    step,
+			BarCount: 1,
+			Bars: []apiv3.UsageRhythmBar{{
+				Bar: 0,
+				Measures: apiv3.UsageMeasureTotals{
+					Calls: &calls, Input: &input, CacheRead: &cacheRead, Output: &output,
+				},
+			}},
+		},
+		Sessions: []uiUsageSessionItem{{
+			ID:           9,
+			Spaces:       []string{},
+			LineageCount: &lineageCount,
+			Lineage: []apiv3.UsageLineageStep{{
+				SessionID: 9,
+				Tool:      "tool-a",
+			}},
+		}},
+	}
+	raw, err := json.Marshal(resp)
+	if err != nil {
+		t.Fatalf("marshal extended response: %v", err)
+	}
+	body := string(raw)
+	for _, want := range []string{
+		`"filter":{`,
+		`"billing_tier":"paid"`,
+		`"headline":{`,
+		`"case":"holds"`,
+		`"cache_write":null`,
+		`"total_input":null`,
+		`"total_input_partial":true`,
+		`"rhythm":{`,
+		`"lineage_count":1`,
+		`"lineage":[{`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %s in %s", want, body)
+		}
+	}
+	for _, omitted := range []string{`"subscriptions"`, `"handoffs"`, `"context_cost"`, `"compare"`} {
+		if strings.Contains(body, omitted) {
+			t.Fatalf("expected unset optional field %s to be omitted in %s", omitted, body)
+		}
+	}
+}

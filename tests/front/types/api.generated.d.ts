@@ -414,6 +414,12 @@ export interface ApiHealthResponseJSON {
   not_covered: string[] | null;
 }
 
+/** Go: odea/shared/apiv3.BillingTier */
+export type Apiv3BillingTier = 'free' | 'local' | 'paid';
+
+/** Go: odea/shared/apiv3.CognitiveLevel */
+export type Apiv3CognitiveLevel = 'advanced' | 'basic' | 'expert' | 'max' | 'standard';
+
 /** Go: odea/shared/apiv3.ConnectorSessionsResponse */
 export interface Apiv3ConnectorSessionsResponse {
   machine: string;
@@ -487,6 +493,9 @@ export interface Apiv3OnboardingVersions {
 /** Go: odea/shared/apiv3.PresenceState */
 export type Apiv3PresenceState = 'available' | 'away' | 'busy';
 
+/** Go: odea/shared/apiv3.QuotaForecastVerdict */
+export type Apiv3QuotaForecastVerdict = 'full' | 'holds' | 'likely_holds' | 'likely_runs_out' | 'runs_out' | 'unknown';
+
 /** Go: odea/shared/apiv3.QuotaReadCode */
 export type Apiv3QuotaReadCode = 'auth_failed' | 'no_endpoint' | 'no_machine' | 'no_recent_rate_limit' | 'rate_limited' | 'read_failed' | 'unmeasured';
 
@@ -521,6 +530,248 @@ export interface Apiv3Session {
 
 /** Go: odea/shared/apiv3.SessionEndReason */
 export type Apiv3SessionEndReason = 'detached' | 'expired' | 'failed' | 'handoff' | 'hibernated' | 'restarted' | 'session_left' | 'stop_requested' | 'token_revoked';
+
+/** Go: odea/shared/apiv3.UsageAccountActivity */
+export interface Apiv3UsageAccountActivity {
+  tool_account_id: number;
+  account_label: string;
+  provider: string;
+  billing_tier: Apiv3BillingTier;
+  sessions_24h: number;
+  calls_24h: number | null;
+  calls_measure_24h: Apiv3MeasureState;
+  sessions_7d: number;
+  calls_7d: number | null;
+  calls_measure_7d: Apiv3MeasureState;
+  active_seconds_7d: number;
+  last_activity_at: string | null;
+  available: boolean;
+}
+
+/** Go: odea/shared/apiv3.UsageCompare */
+export interface Apiv3UsageCompare {
+  group_by: Apiv3UsageGroupBy;
+  sessions: number;
+  total: Apiv3UsageMeasureTotals;
+  rows: Apiv3UsageCompareRow[] | null;
+}
+
+/** Go: odea/shared/apiv3.UsageCompareRow */
+export interface Apiv3UsageCompareRow {
+  key: string;
+  label: string;
+  billing_tier: Apiv3BillingTier | null;
+  tool_account_id: number | null;
+  color: number | null;
+  sessions: number;
+  measures: Apiv3UsageMeasureTotals;
+  share_pct: number | null;
+}
+
+/** Go: odea/shared/apiv3.UsageContextBucket */
+export type Apiv3UsageContextBucket = '100k_200k' | '200k_300k' | 'gt_300k' | 'lt_100k';
+
+/** Go: odea/shared/apiv3.UsageContextCostBucket */
+export interface Apiv3UsageContextCostBucket {
+  bucket: Apiv3UsageContextBucket;
+  calls: number;
+  avg_cost_usd: number | null;
+}
+
+/** Go: odea/shared/apiv3.UsageContextCostSummary */
+export interface Apiv3UsageContextCostSummary {
+  since: string;
+  until: string;
+  buckets: Apiv3UsageContextCostBucket[] | null;
+}
+
+/** Go: odea/shared/apiv3.UsageFilterState */
+export interface Apiv3UsageFilterState {
+  window: Apiv3UsageWindowName;
+  from: string;
+  to: string;
+  slice_from: string | null;
+  slice_to: string | null;
+  billing_tier: Apiv3BillingTier | null;
+  tool_account_id: number | null;
+  project: string | null;
+  tool: string | null;
+  level: Apiv3CognitiveLevel | null;
+  metric: Apiv3UsageMetric;
+  group_by: Apiv3UsageGroupBy;
+}
+
+/** Go: odea/shared/apiv3.UsageGroupBy */
+export type Apiv3UsageGroupBy = 'account' | 'billing_tier' | 'level' | 'model' | 'project' | 'session' | 'thread' | 'tool';
+
+/** Go: odea/shared/apiv3.UsageHandoffCause */
+export type Apiv3UsageHandoffCause = 'context' | 'manual' | 'quota';
+
+/** Go: odea/shared/apiv3.UsageHandoffCauseStats */
+export interface Apiv3UsageHandoffCauseStats {
+  cause: Apiv3UsageHandoffCause;
+  succeeded: number;
+  failed: number;
+  median_duration_s: number | null;
+}
+
+/** Go: odea/shared/apiv3.UsageHandoffsSummary */
+export interface Apiv3UsageHandoffsSummary {
+  since: string;
+  until: string;
+  succeeded: number;
+  failed: number;
+  median_duration_s: number | null;
+  by_cause: Apiv3UsageHandoffCauseStats[] | null;
+  sleep: Apiv3UsageSleepSummary;
+}
+
+/** Go: odea/shared/apiv3.UsageHeadline */
+export interface Apiv3UsageHeadline {
+  case: Apiv3UsageHeadlineCase;
+  since: string;
+  until: string;
+  primary_account_id: number | null;
+  primary_account_label: string | null;
+  primary_scope: string | null;
+  primary_window: string | null;
+  resets_at: string | null;
+  full_at: string | null;
+  affected_count: number;
+  sessions: number;
+  measures: Apiv3UsageMeasureTotals;
+  paid_calls: number | null;
+  free_calls: number | null;
+  local_calls: number | null;
+  paid_share_pct: number | null;
+  free_share_pct: number | null;
+  local_share_pct: number | null;
+  handoffs_succeeded: number;
+  handoffs_total: number;
+  wakes_count: number;
+}
+
+/** Go: odea/shared/apiv3.UsageHeadlineCase */
+export type Apiv3UsageHeadlineCase = 'exhausted' | 'holds' | 'insufficient' | 'runs_out';
+
+/** Go: odea/shared/apiv3.UsageLineageStep */
+export interface Apiv3UsageLineageStep {
+  session_id: number;
+  code: string | null;
+  role: string | null;
+  tool: string;
+  model: string | null;
+  billing_tier: Apiv3BillingTier | null;
+  account_label: string | null;
+  started_at: string;
+  ended_at: string | null;
+  handoff_cause: Apiv3UsageHandoffCause | null;
+  handoff_duration_s: number | null;
+}
+
+/** Go: odea/shared/apiv3.UsageMeasureMedians */
+export interface Apiv3UsageMeasureMedians {
+  calls: number | null;
+  input: number | null;
+  cache_write: number | null;
+  cache_read: number | null;
+  output: number | null;
+}
+
+/** Go: odea/shared/apiv3.UsageMeasureTotals */
+export interface Apiv3UsageMeasureTotals {
+  calls: number | null;
+  calls_partial: boolean;
+  input: number | null;
+  input_partial: boolean;
+  cache_write: number | null;
+  cache_write_partial: boolean;
+  cache_read: number | null;
+  cache_read_partial: boolean;
+  output: number | null;
+  output_partial: boolean;
+  total_input: number | null;
+  total_input_partial: boolean;
+}
+
+/** Go: odea/shared/apiv3.UsageMetric */
+export type Apiv3UsageMetric = 'cache_read' | 'cache_write' | 'calls' | 'input' | 'output';
+
+/** Go: odea/shared/apiv3.UsagePaidQuotaWindow */
+export interface Apiv3UsagePaidQuotaWindow {
+  tool_account_id: number;
+  account_label: string;
+  provider: string;
+  scope: string;
+  window: string;
+  utilization: number | null;
+  verdict: Apiv3QuotaForecastVerdict;
+  elapsed_pct: number | null;
+  resets_at: string | null;
+  full_at: string | null;
+  full_earliest: string | null;
+  full_latest: string | null;
+  recent_pace: number;
+  usual_pace: number;
+  tokens: number | null;
+  calls: number | null;
+  calls_measure: Apiv3MeasureState;
+  cache_duration_s: number | null;
+}
+
+/** Go: odea/shared/apiv3.UsageRhythm */
+export interface Apiv3UsageRhythm {
+  step_s: number;
+  bar_count: number;
+  bars: Apiv3UsageRhythmBar[] | null;
+  median: Apiv3UsageMeasureMedians;
+  slice: Apiv3UsageSliceRange | null;
+}
+
+/** Go: odea/shared/apiv3.UsageRhythmBar */
+export interface Apiv3UsageRhythmBar {
+  bar: number;
+  start: string;
+  end: string;
+  measures: Apiv3UsageMeasureTotals;
+  by_group?: Apiv3UsageRhythmBarGroup[];
+}
+
+/** Go: odea/shared/apiv3.UsageRhythmBarGroup */
+export interface Apiv3UsageRhythmBarGroup {
+  key: string;
+  measures: Apiv3UsageMeasureTotals;
+}
+
+/** Go: odea/shared/apiv3.UsageSleepSummary */
+export interface Apiv3UsageSleepSummary {
+  hibernated: number;
+  woken: number;
+  wake_failed: number;
+  closed: number;
+}
+
+/** Go: odea/shared/apiv3.UsageSliceRange */
+export interface Apiv3UsageSliceRange {
+  from: string;
+  to: string;
+  start_bar: number;
+  end_bar: number;
+  sessions: number;
+  measures: Apiv3UsageMeasureTotals;
+}
+
+/** Go: odea/shared/apiv3.UsageSubscriptionsSummary */
+export interface Apiv3UsageSubscriptionsSummary {
+  since: string;
+  until: string;
+  paid: Apiv3UsagePaidQuotaWindow[] | null;
+  free: Apiv3UsageAccountActivity[] | null;
+  local: Apiv3UsageAccountActivity[] | null;
+}
+
+/** Go: odea/shared/apiv3.UsageWindowName */
+export type Apiv3UsageWindowName = '15m' | '1h' | '24h' | '30d' | '5h' | '6h' | '7d' | '90d' | 'all' | 'custom';
 
 /** Go: odea/shared/apiv3.WakeMode */
 export type Apiv3WakeMode = 'poll' | 'push';
@@ -2011,9 +2262,6 @@ export type DomainAvailabilityActivityState = 'open' | 'released' | 'revoked' | 
 /** Go: odea/server/internal/domain.AvailabilityDirection */
 export type DomainAvailabilityDirection = 'both' | 'listen' | 'open';
 
-/** Go: odea/server/internal/domain.BillingTier */
-export type DomainBillingTier = 'free' | 'local' | 'paid';
-
 /** Go: odea/server/internal/domain.BlockDecisionStatus */
 export type DomainBlockDecisionStatus = 'discarded' | 'kept' | 'to_redo' | 'to_review';
 
@@ -2113,9 +2361,6 @@ export interface DomainClosedNoAgentEvent {
   reason?: string;
   wakeups: DomainCancelledWakeupItem[] | null;
 }
-
-/** Go: odea/server/internal/domain.CognitiveLevel */
-export type DomainCognitiveLevel = 'advanced' | 'basic' | 'expert' | 'max' | 'standard';
 
 /** Go: odea/server/internal/domain.CommandAgentStats */
 export interface DomainCommandAgentStats {
@@ -2873,9 +3118,6 @@ export interface DomainQuestionReminderEvent {
   request_id?: number;
 }
 
-/** Go: odea/server/internal/domain.QuotaForecastVerdict */
-export type DomainQuotaForecastVerdict = 'full' | 'holds' | 'likely_holds' | 'likely_runs_out' | 'runs_out' | 'unknown';
-
 /** Go: odea/server/internal/domain.QuotaReliability */
 export type DomainQuotaReliability = 'assumed' | 'observed' | 'official';
 
@@ -3135,9 +3377,6 @@ export interface DomainUsageReasoningSlice {
   requests_measure: Apiv3MeasureState;
   bars: [number, number, number, number, number][] | null;
 }
-
-/** Go: odea/server/internal/domain.UsageWindowName */
-export type DomainUsageWindowName = '15m' | '1h' | '24h' | '6h' | '7d';
 
 /** Go: odea/server/internal/domain.WaitRejectedCode */
 export type DomainWaitRejectedCode = 'invalid_cursor' | 'not_claimed' | 'session_ended' | 'unknown';
@@ -4491,7 +4730,7 @@ export interface LaunchResultJSON {
 export interface LaunchUnavailableOfferJSON {
   deprecated?: boolean;
   family?: string;
-  level?: DomainCognitiveLevel;
+  level?: Apiv3CognitiveLevel;
   machine?: string;
   reason?: string;
   tool?: string;
@@ -4520,7 +4759,7 @@ export interface LevelsPanelAccountJSON {
   label: string;
   order: number | null;
   state: DomainToolAccountMode;
-  billing_tier: DomainBillingTier;
+  billing_tier: Apiv3BillingTier;
   weight: DomainLaunchWeight;
   filling: number | null;
   pace: number | null;
@@ -4539,7 +4778,7 @@ export interface LevelsPanelCandidateJSON {
   model: string;
   effort: string;
   provider: string;
-  billing_tier: DomainBillingTier;
+  billing_tier: Apiv3BillingTier;
   selected: boolean;
   eligible: boolean;
   saturated: boolean;
@@ -4599,7 +4838,7 @@ export interface LevelsPanelLaunchJSON {
   id: number;
   at: string;
   name: string;
-  level: DomainCognitiveLevel;
+  level: Apiv3CognitiveLevel;
   requested_level: string;
   model: string;
   effort: string;
@@ -4638,7 +4877,7 @@ export interface LevelsPanelModelJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.levelsPanelNextLaunchJSON */
 export interface LevelsPanelNextLaunchJSON {
-  level: DomainCognitiveLevel;
+  level: Apiv3CognitiveLevel;
   provider: string;
 }
 
@@ -4649,7 +4888,7 @@ export interface LevelsPanelSessionJSON {
   name: string;
   model: string;
   effort: string;
-  level: DomainCognitiveLevel | null;
+  level: Apiv3CognitiveLevel | null;
   requested_level: string | null;
 }
 
@@ -5226,7 +5465,7 @@ export interface ModelSelectionFallbackJSON {
   provider: string;
   rank: number;
   slug: string;
-  role: DomainCognitiveLevel;
+  role: Apiv3CognitiveLevel;
   filling: number | null;
 }
 
@@ -5234,7 +5473,7 @@ export interface ModelSelectionFallbackJSON {
 export interface ModelSelectionLevelEntryJSON {
   rank: number;
   slug: string;
-  role: DomainCognitiveLevel;
+  role: Apiv3CognitiveLevel;
   saturated: boolean;
   explanation: string;
   candidates: ModelSelectionCandidateJSON[] | null;
@@ -5389,10 +5628,10 @@ export interface OverviewToolAccountJSON {
   provider_label: string;
   label: string;
   type: DomainToolAccountType;
-  billing_tier: DomainBillingTier;
-  detected_billing_tier: DomainBillingTier;
-  billing_tier_override: DomainBillingTier | null;
-  effective_billing_tier: DomainBillingTier;
+  billing_tier: Apiv3BillingTier;
+  detected_billing_tier: Apiv3BillingTier;
+  billing_tier_override: Apiv3BillingTier | null;
+  effective_billing_tier: Apiv3BillingTier;
   billing_tier_override_at: string | null;
   preferred_tool: string | null;
   created_at: string;
@@ -6813,7 +7052,7 @@ export interface ThreadDetailParticipantResponse {
   last_message_at?: string;
   last_message_since_s?: number;
   launch: string | null;
-  level: DomainCognitiveLevel | null;
+  level: Apiv3CognitiveLevel | null;
   machine: string | null;
   metrics: SessionMetricsView | null;
   model: string | null;
@@ -7244,10 +7483,10 @@ export interface ToolAccountViewJSON {
   provider: string;
   label: string;
   type: string;
-  billing_tier: DomainBillingTier;
-  detected_billing_tier: DomainBillingTier;
-  billing_tier_override: DomainBillingTier | null;
-  effective_billing_tier: DomainBillingTier;
+  billing_tier: Apiv3BillingTier;
+  detected_billing_tier: Apiv3BillingTier;
+  billing_tier_override: Apiv3BillingTier | null;
+  effective_billing_tier: Apiv3BillingTier;
   billing_tier_override_at: string | null;
   preferred_tool: string | null;
   key: string;
@@ -7823,7 +8062,7 @@ export interface UiOverviewSession {
   metrics: SessionMetricsView;
   model: string | null;
   effort: string | null;
-  level: DomainCognitiveLevel | null;
+  level: Apiv3CognitiveLevel | null;
   requested_level: string | null;
   in_turn: boolean | null;
   warning_code: string | null;
@@ -8182,10 +8421,10 @@ export interface UiQuotaAccountItem {
   provider_label: string;
   label: string;
   type: DomainToolAccountType;
-  billing_tier: DomainBillingTier;
-  detected_billing_tier: DomainBillingTier;
-  billing_tier_override: DomainBillingTier | null;
-  effective_billing_tier: DomainBillingTier;
+  billing_tier: Apiv3BillingTier;
+  detected_billing_tier: Apiv3BillingTier;
+  billing_tier_override: Apiv3BillingTier | null;
+  effective_billing_tier: Apiv3BillingTier;
   billing_tier_override_at: string | null;
   preferred_tool: string | null;
   key: string;
@@ -8208,7 +8447,7 @@ export interface UiQuotaAccountItem {
 
 /** Go: odea/server/internal/adapters/httpapi.uiQuotaForecast */
 export interface UiQuotaForecast {
-  verdict: DomainQuotaForecastVerdict;
+  verdict: Apiv3QuotaForecastVerdict;
   full_at: string | null;
   full_earliest: string | null;
   full_latest: string | null;
@@ -8426,11 +8665,11 @@ export interface UiSessionItem {
   tool_account_id: number | null;
   provider: string | null;
   account_label: string | null;
-  billing_tier: DomainBillingTier | null;
+  billing_tier: Apiv3BillingTier | null;
   waiting: boolean | null;
   model: string | null;
   effort: UiSessionEffort | null;
-  level: DomainCognitiveLevel | null;
+  level: Apiv3CognitiveLevel | null;
   requested_level: string | null;
   hot_effort: boolean;
   requested_effort: UiSessionActionRef | null;
@@ -8550,10 +8789,10 @@ export interface UiSetAutoPickResponse {
 /** Go: odea/server/internal/adapters/httpapi.uiSetBillingTierResponse */
 export interface UiSetBillingTierResponse {
   account_id: number;
-  billing_tier: DomainBillingTier;
-  detected_billing_tier: DomainBillingTier;
-  billing_tier_override: DomainBillingTier | null;
-  effective_billing_tier: DomainBillingTier;
+  billing_tier: Apiv3BillingTier;
+  detected_billing_tier: Apiv3BillingTier;
+  billing_tier_override: Apiv3BillingTier | null;
+  effective_billing_tier: Apiv3BillingTier;
   billing_tier_override_at: string | null;
 }
 
@@ -8734,7 +8973,7 @@ export interface UiUsageResponse {
   launchers: UiUsageNamedGroup[] | null;
   quota_deltas: Record<string, DomainAccountQuotaDelta> | null;
   now: string;
-  window: DomainUsageWindowName;
+  window: Apiv3UsageWindowName;
   since: string;
   until: string;
   custom_range: boolean;
@@ -8742,6 +8981,13 @@ export interface UiUsageResponse {
   bar_count: number;
   measured_since: string | null;
   cache_efficiency: DomainToolCacheEfficiency[] | null;
+  filter?: Apiv3UsageFilterState;
+  headline?: Apiv3UsageHeadline;
+  subscriptions?: Apiv3UsageSubscriptionsSummary;
+  handoffs?: Apiv3UsageHandoffsSummary;
+  context_cost?: Apiv3UsageContextCostSummary;
+  rhythm?: Apiv3UsageRhythm;
+  compare?: Apiv3UsageCompare;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiUsageSessionItem */
@@ -8759,12 +9005,12 @@ export interface UiUsageSessionItem {
   model: string | null;
   reasoning: string | null;
   by_reasoning: DomainUsageReasoningSlice[] | null;
-  level: DomainCognitiveLevel | null;
+  level: Apiv3CognitiveLevel | null;
   engine: string;
   tool_account_id: number | null;
   provider: string;
   account_label: string | null;
-  billing_tier: DomainBillingTier | null;
+  billing_tier: Apiv3BillingTier | null;
   quota_share_pct: number | null;
   messages: number;
   messages_total: number;
@@ -8787,6 +9033,9 @@ export interface UiUsageSessionItem {
   ended_at: string | null;
   bars: [number, number, number, number, number][] | null;
   cache_efficiency: DomainSessionCacheEfficiency | null;
+  measures?: Apiv3UsageMeasureTotals;
+  lineage?: Apiv3UsageLineageStep[];
+  lineage_count?: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiUsageThreadGroup */
