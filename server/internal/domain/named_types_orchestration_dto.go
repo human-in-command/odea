@@ -41,27 +41,19 @@ func AllChoiceStates() []ChoiceState {
 // Valid reports whether s is one of the closed list.
 func (s ChoiceState) Valid() bool { return inList(s, AllChoiceStates()) }
 
-// ConnectorAckCode is the rejection reason code for a connector metrics/activity entry.
-type ConnectorAckCode string
+// ConnectorAckCode aliases apiv3.ConnectorAckCode so domain, app, and httpapi
+// share the closed list defined once in shared/apiv3.
+type ConnectorAckCode = apiv3.ConnectorAckCode
 
 // Connector acknowledgment rejection codes.
 const (
-	ConnectorAckForeignMachine ConnectorAckCode = "foreign_machine"
-	ConnectorAckSessionEnded   ConnectorAckCode = "session_ended"
-	ConnectorAckUnknown        ConnectorAckCode = "unknown"
+	ConnectorAckForeignMachine = apiv3.ConnectorAckForeignMachine
+	ConnectorAckSessionEnded   = apiv3.ConnectorAckSessionEnded
+	ConnectorAckUnknown        = apiv3.ConnectorAckUnknown
 )
 
 // AllConnectorAckCodes returns every connector acknowledgment rejection code.
-func AllConnectorAckCodes() []ConnectorAckCode {
-	return []ConnectorAckCode{
-		ConnectorAckForeignMachine,
-		ConnectorAckSessionEnded,
-		ConnectorAckUnknown,
-	}
-}
-
-// Valid reports whether c is one of the closed list.
-func (c ConnectorAckCode) Valid() bool { return inList(c, AllConnectorAckCodes()) }
+func AllConnectorAckCodes() []ConnectorAckCode { return apiv3.AllConnectorAckCodes() }
 
 // DeliveryAckCode is the rejection reason code for a connector delivery cursor acknowledgment.
 type DeliveryAckCode string
@@ -164,7 +156,7 @@ type LaunchModelSource string
 
 // Launch model sources.
 const (
-	LaunchModelSourceAgora       LaunchModelSource = "agora"
+	LaunchModelSourceOdea        LaunchModelSource = "odea"
 	LaunchModelSourceArbitration LaunchModelSource = "arbitration"
 	LaunchModelSourceRequested   LaunchModelSource = "requested"
 	LaunchModelSourceTool        LaunchModelSource = "tool"
@@ -173,7 +165,7 @@ const (
 // AllLaunchModelSources returns every launch model source.
 func AllLaunchModelSources() []LaunchModelSource {
 	return []LaunchModelSource{
-		LaunchModelSourceAgora, LaunchModelSourceArbitration, LaunchModelSourceRequested, LaunchModelSourceTool,
+		LaunchModelSourceOdea, LaunchModelSourceArbitration, LaunchModelSourceRequested, LaunchModelSourceTool,
 	}
 }
 
@@ -233,15 +225,15 @@ type SessionEndMode string
 
 // Session end modes.
 const (
-	SessionEndModeNone      SessionEndMode = "none"
-	SessionEndModeAgoraOnly SessionEndMode = "agora_only"
-	SessionEndModeProcess   SessionEndMode = "process"
+	SessionEndModeNone     SessionEndMode = "none"
+	SessionEndModeOdeaOnly SessionEndMode = "odea_only"
+	SessionEndModeProcess  SessionEndMode = "process"
 )
 
 // AllSessionEndModes returns every session end mode.
 func AllSessionEndModes() []SessionEndMode {
 	return []SessionEndMode{
-		SessionEndModeNone, SessionEndModeAgoraOnly, SessionEndModeProcess,
+		SessionEndModeNone, SessionEndModeOdeaOnly, SessionEndModeProcess,
 	}
 }
 

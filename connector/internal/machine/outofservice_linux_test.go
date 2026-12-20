@@ -22,7 +22,7 @@ type probeTrial struct {
 func trialProbe(t *testing.T, answers []bool) (*probeTrial, string) {
 	t.Helper()
 	t.Setenv("XDG_RUNTIME_DIR", "")
-	t.Setenv("ODEA_SANS_SYSTEMCTL", "")
+	t.Setenv("ODEA_NO_SYSTEMCTL", "")
 	origLookPath, origIsDir, origProbe := lookPathFunc, isDirFunc, probeScope
 	t.Cleanup(func() { lookPathFunc, isDirFunc, probeScope = origLookPath, origIsDir, origProbe })
 	lookPathFunc = func(name string) (string, error) {

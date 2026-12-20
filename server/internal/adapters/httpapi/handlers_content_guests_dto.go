@@ -142,7 +142,7 @@ func guestViewToJSON(v app.GuestView) guestViewResponse {
 		Allowed:        allowed,
 		HistoryScope:   domain.GatewayHistoryScope(v.Gateway.HistoryScope()),
 		Older:          v.Gateway.SinceMessageID != nil,
-		Help:           "Guest gateway: this thread only. Use X-Odea-Passerelle header.",
+		Help:           "Guest gateway: this thread only. Use X-Odea-Gateway header.",
 		Messages:       msgs,
 		Documents:      docs,
 		DocumentsTotal: len(docs),

@@ -153,7 +153,12 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "reliability", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllQuotaReliabilities())}},
 		{property: "mode", minEnums: 1, lists: []map[string]bool{
 			valuesOf(domain.AllSessionEndModes()),
-			{"agora_only": true, "launch": true, "none": true, "outside_launch": true, "process": true},
+			{"odea_only": true, "launch": true, "none": true, "outside_launch": true, "process": true},
+		}},
+		{property: "code", minEnums: 4, lists: []map[string]bool{
+			valuesOf(apiv3.AllConnectorAckCodes()),
+			valuesOf(domain.AllDeliveryAckCodes()),
+			valuesOf(domain.AllWaitRejectedCodes()),
 		}},
 		{property: "state", minEnums: 10, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllThreadStates()), valuesOf(domain.AllActionStates()),

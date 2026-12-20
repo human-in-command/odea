@@ -45,7 +45,7 @@ func (rt *Router) threadToJSONForViewer(ctx context.Context, d domain.ThreadDeta
 		GoalStale:         goalStale,
 		GoalDate:          goalDate,
 		GoalReviewedAt:    nullableTimeStr(reviewedAt),
-		GoalReviewedBy:    nullableStrPtr(d.GoalReviewedBy),
+		GoalReviewedBy:    nullableStrPtr(maskFromRows(viewerUserID, agentsMap)(d.GoalReviewedBy)),
 		GoalMessagesSince: goalMsgsSince,
 		State:             domain.ThreadState(d.State),
 		Scope:             d.Scope,
@@ -181,7 +181,6 @@ func participantToJSONWithIdentity(p domain.ThreadParticipant, viewerUserID int6
 		}
 		ext := true
 		out.External = &ext
-		out.Externe = &ext
 	}
 	return out
 }
@@ -271,7 +270,6 @@ type participantJSON struct {
 	PublicNameSource *string                `json:"public_name_source,omitempty"`
 	OwnerDisplayName *string                `json:"owner_display_name,omitempty"`
 	External         *bool                  `json:"external,omitempty"`
-	Externe          *bool                  `json:"externe,omitempty"`
 }
 
 // messageAuthor is the author of a messageJSON: either *agentIdentityResponse

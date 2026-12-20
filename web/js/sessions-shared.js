@@ -166,7 +166,7 @@ export function tags(s, short, endRequested) {
   const e = endEffect(s);
   const l = [];
   if (endRequested(s)) l.push(tag(short ? tp('ss.tag_end_req_short') : tp('ss.tag_end_req_long'), 'ok', e.long));
-  else if (endException(e.mode)) l.push(tag(short ? tp('ss.tag_agora_only') : endException(e.mode), 'nonoff', e.long));
+  else if (endException(e.mode)) l.push(tag(short ? tp('ss.tag_odea_only') : endException(e.mode), 'nonoff', e.long));
   else if (!e.actif) l.push(tag(short ? tp('ss.tag_cant_end') : tp('ss.end_prefix', { texte: endText(e) }), 'nonoff', endText(e)));
   const r = handoffTag(s.handoff);
   if (r) l.push(tag(r.texte, 'nonoff', r.titre));
