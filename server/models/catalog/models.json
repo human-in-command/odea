@@ -1,0 +1,826 @@
+{
+  "schema_version": 1,
+  "pricing_updated": "2026-12-20",
+  "models": {
+    "claude-fable-5-2": {
+      "provider": "anthropic",
+      "family": "claude-fable-5",
+      "display_name": "Fable 5.2",
+      "quota_scopes": {
+        "anthropic": "fable"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      },
+      "pricing": {
+        "input_per_m": 8.0,
+        "output_per_m": 40.0,
+        "cache_write_5m_ratio": 1.25,
+        "cache_write_1h_ratio": 2.0,
+        "cache_read_ratio": 0.025,
+        "default_cache_write_ttl": "1h"
+      }
+    },
+    "claude-fable-5-1": {
+      "provider": "anthropic",
+      "family": "claude-fable-5",
+      "display_name": "Fable 5.1",
+      "quota_scopes": {
+        "anthropic": "fable"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      },
+      "pricing": {
+        "input_per_m": 10.0,
+        "output_per_m": 50.0,
+        "cache_write_5m_ratio": 1.25,
+        "cache_write_1h_ratio": 2.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "1h"
+      }
+    },
+    "claude-fable-5": {
+      "provider": "anthropic",
+      "family": "claude-fable-5",
+      "display_name": "Fable 5",
+      "quota_scopes": {
+        "anthropic": "fable"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      }
+    },
+    "claude-opus-5-5": {
+      "provider": "anthropic",
+      "family": "claude-opus-5",
+      "display_name": "Opus 5.5",
+      "aliases": ["claude-opus-5.5"],
+      "quota_scopes": {
+        "anthropic": "opus",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      },
+      "pricing": {
+        "input_per_m": 4.0,
+        "output_per_m": 20.0,
+        "cache_write_5m_ratio": 1.25,
+        "cache_write_1h_ratio": 2.0,
+        "cache_read_ratio": 0.05,
+        "default_cache_write_ttl": "1h"
+      }
+    },
+    "claude-opus-5": {
+      "provider": "anthropic",
+      "family": "claude-opus-5",
+      "display_name": "Opus 5",
+      "quota_scopes": {
+        "anthropic": "opus",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      }
+    },
+    "claude-opus-4-8": {
+      "provider": "anthropic",
+      "family": "claude-opus",
+      "display_name": "Opus 4.8",
+      "quota_scopes": {
+        "anthropic": "opus",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      },
+      "pricing": {
+        "input_per_m": 5.0,
+        "output_per_m": 25.0,
+        "cache_write_5m_ratio": 1.25,
+        "cache_write_1h_ratio": 2.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "1h"
+      }
+    },
+    "claude-opus-4-7": {
+      "provider": "anthropic",
+      "family": "claude-opus",
+      "display_name": "Opus 4.7",
+      "quota_scopes": {
+        "anthropic": "opus",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      }
+    },
+    "claude-opus-4-6": {
+      "provider": "anthropic",
+      "family": "claude-opus",
+      "display_name": "Opus 4.6",
+      "quota_scopes": {
+        "anthropic": "opus",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      },
+      "pricing": {
+        "input_per_m": 5.0,
+        "output_per_m": 25.0,
+        "cache_write_5m_ratio": 1.25,
+        "cache_write_1h_ratio": 2.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "1h"
+      }
+    },
+    "claude-opus-4-5": {
+      "provider": "anthropic",
+      "family": "claude-opus",
+      "display_name": "Opus 4.5",
+      "aliases": ["claude-opus-4-5-20251101"],
+      "quota_scopes": {
+        "anthropic": "opus",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 200000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      }
+    },
+    "claude-opus-4": {
+      "provider": "anthropic",
+      "family": "claude-opus",
+      "display_name": "Opus 4",
+      "quota_scopes": {
+        "anthropic": "opus",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 200000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      }
+    },
+    "claude-sonnet-5-5": {
+      "provider": "anthropic",
+      "family": "claude-sonnet-5",
+      "display_name": "Sonnet 5.5",
+      "quota_scopes": {
+        "anthropic": "sonnet",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "observed",
+        "source": "Claude Code real session modelUsage.contextWindow"
+      },
+      "pricing": {
+        "input_per_m": 2.0,
+        "output_per_m": 10.0,
+        "cache_write_5m_ratio": 1.25,
+        "cache_write_1h_ratio": 2.0,
+        "cache_read_ratio": 0.05,
+        "default_cache_write_ttl": "1h"
+      }
+    },
+    "claude-sonnet-5": {
+      "provider": "anthropic",
+      "family": "claude-sonnet-5",
+      "display_name": "Sonnet 5",
+      "aliases": ["claude-sonnet-5-thinking"],
+      "quota_scopes": {
+        "anthropic": "sonnet",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      },
+      "pricing": {
+        "input_per_m": 2.0,
+        "output_per_m": 10.0,
+        "cache_write_5m_ratio": 1.25,
+        "cache_write_1h_ratio": 2.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "1h"
+      }
+    },
+    "claude-sonnet-4-6": {
+      "provider": "anthropic",
+      "family": "claude-sonnet",
+      "display_name": "Sonnet 4.6",
+      "quota_scopes": {
+        "anthropic": "sonnet",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      }
+    },
+    "claude-sonnet-4-5": {
+      "provider": "anthropic",
+      "family": "claude-sonnet",
+      "display_name": "Sonnet 4.5",
+      "quota_scopes": {
+        "anthropic": "sonnet",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 200000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      }
+    },
+    "claude-sonnet-4": {
+      "provider": "anthropic",
+      "family": "claude-sonnet",
+      "display_name": "Sonnet 4",
+      "quota_scopes": {
+        "anthropic": "sonnet",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 200000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      }
+    },
+    "claude-haiku-5-5": {
+      "provider": "anthropic",
+      "family": "claude-haiku-5",
+      "display_name": "Haiku 5.5",
+      "quota_scopes": {
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      },
+      "pricing": {
+        "input_per_m": 0.10,
+        "output_per_m": 0.50,
+        "cache_write_5m_ratio": 1.25,
+        "cache_write_1h_ratio": 2.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "1h",
+        "prompt_tiers": [
+          {
+            "above_tokens": 100000,
+            "multiplier": 5.0
+          }
+        ]
+      }
+    },
+    "claude-haiku-4-5": {
+      "provider": "anthropic",
+      "family": "claude-haiku",
+      "display_name": "Haiku 4.5",
+      "aliases": ["claude-haiku-4-5-20251001"],
+      "quota_scopes": {
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 200000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      }
+    },
+    "gemini-4-neon": {
+      "provider": "google",
+      "family": "gemini-4",
+      "display_name": "Neon 4",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "agy acp usage_update.size"
+      },
+      "pricing": {
+        "input_per_m": 3.0,
+        "output_per_m": 15.0,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.05,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-4-carbon": {
+      "provider": "google",
+      "family": "gemini-4",
+      "display_name": "Carbon 4",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "agy acp usage_update.size"
+      },
+      "pricing": {
+        "input_per_m": 2.0,
+        "output_per_m": 10.0,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.05,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-4-argon": {
+      "provider": "google",
+      "family": "gemini-4",
+      "display_name": "Argon 4",
+      "retired_in_tools": ["gemini"],
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "agy acp usage_update.size"
+      },
+      "pricing": {
+        "input_per_m": 2.0,
+        "output_per_m": 10.0,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.05,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-4-hydrogen": {
+      "provider": "google",
+      "family": "gemini-4",
+      "display_name": "Hydrogen 4",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "agy acp usage_update.size"
+      },
+      "pricing": {
+        "input_per_m": 1.5,
+        "output_per_m": 7.5,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.05,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-pro-orchestrator": {
+      "provider": "google",
+      "family": "gemini-pro-orchestrator",
+      "display_name": "Gemini Pro Orchestrator",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "agy acp usage_update.size"
+      }
+    },
+    "gemini-pro-orchestrator-neon": {
+      "provider": "google",
+      "family": "gemini-pro-orchestrator",
+      "display_name": "Gemini Pro Orchestrator Neon",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "agy acp usage_update.size"
+      }
+    },
+    "gemini-pro-orchestrator-argon": {
+      "provider": "google",
+      "family": "gemini-pro-orchestrator",
+      "display_name": "Gemini Pro Orchestrator Argon",
+      "retired_in_tools": ["gemini"],
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "agy acp usage_update.size"
+      }
+    },
+    "gemini-3.8-flash": {
+      "provider": "google",
+      "family": "gemini-3",
+      "display_name": "Flash 3.8",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "agy acp usage_update.size"
+      },
+      "pricing": {
+        "input_per_m": 0.75,
+        "output_per_m": 3.75,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-3.7-flash": {
+      "provider": "google",
+      "family": "gemini-3",
+      "display_name": "Flash 3.7",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "agy acp usage_update.size"
+      },
+      "pricing": {
+        "input_per_m": 0.75,
+        "output_per_m": 3.75,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-3.6-flash": {
+      "provider": "google",
+      "family": "gemini-3",
+      "display_name": "Flash 3.6",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "agy acp usage_update.size"
+      },
+      "pricing": {
+        "input_per_m": 0.75,
+        "output_per_m": 3.75,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-3.5-flash": {
+      "provider": "google",
+      "family": "gemini-3",
+      "display_name": "Flash 3.5",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "Gemini 1M context window family"
+      },
+      "pricing": {
+        "input_per_m": 0.75,
+        "output_per_m": 3.75,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-3.5-flash-lite": {
+      "provider": "google",
+      "family": "gemini-3",
+      "display_name": "Flash 3.5 Lite",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "Gemini 1M context window family"
+      },
+      "pricing": {
+        "input_per_m": 0.30,
+        "output_per_m": 2.50,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-3.1-pro": {
+      "provider": "google",
+      "family": "gemini-3",
+      "display_name": "Pro 3.1",
+      "aliases": ["gemini-3.1-pro-preview"],
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "agy acp usage_update.size"
+      },
+      "pricing": {
+        "input_per_m": 2.0,
+        "output_per_m": 12.0,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-3.1-flash-lite": {
+      "provider": "google",
+      "family": "gemini-3",
+      "display_name": "Flash 3.1 Lite",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "Gemini 1M context window family"
+      },
+      "pricing": {
+        "input_per_m": 0.25,
+        "output_per_m": 1.50,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-3-flash": {
+      "provider": "google",
+      "family": "gemini-3",
+      "display_name": "Flash 3",
+      "aliases": ["gemini-3-flash-preview"],
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "Gemini 1M context window family"
+      },
+      "pricing": {
+        "input_per_m": 0.50,
+        "output_per_m": 3.0,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-2.5-pro": {
+      "provider": "google",
+      "family": "gemini-2.5",
+      "display_name": "Pro 2.5",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "official",
+        "source": "Gemini API documentation"
+      },
+      "pricing": {
+        "input_per_m": 1.25,
+        "output_per_m": 10.0,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-2.5-flash": {
+      "provider": "google",
+      "family": "gemini-2.5",
+      "display_name": "Flash 2.5",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "official",
+        "source": "Gemini API documentation"
+      },
+      "pricing": {
+        "input_per_m": 0.30,
+        "output_per_m": 2.50,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gemini-2.5-flash-lite": {
+      "provider": "google",
+      "family": "gemini-2.5",
+      "display_name": "Flash 2.5 Lite",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "official",
+        "source": "Gemini API documentation"
+      },
+      "pricing": {
+        "input_per_m": 0.10,
+        "output_per_m": 0.40,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.10,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "gpt-oss-120b": {
+      "provider": "openai",
+      "family": "gpt-other",
+      "display_name": "GPT-OSS 120B",
+      "quota_scopes": {
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 131072,
+        "reliability": "observed",
+        "source": "agy acp usage_update.size"
+      }
+    },
+    "glm-5.4": {
+      "provider": "zai",
+      "family": "glm-5",
+      "display_name": "GLM-5.4",
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "observed",
+        "source": "ZCode builtin provider configuration"
+      },
+      "pricing": {
+        "input_per_m": 1.40,
+        "output_per_m": 4.40,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.20,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "glm-5.3": {
+      "provider": "zai",
+      "family": "glm-5",
+      "display_name": "GLM-5.3",
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "observed",
+        "source": "ZCode builtin provider configuration"
+      },
+      "pricing": {
+        "input_per_m": 1.30,
+        "output_per_m": 4.60,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.20,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "glm-5.3-flash": {
+      "provider": "zai",
+      "family": "glm-5",
+      "display_name": "GLM-5.3 Flash",
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "observed",
+        "source": "ZCode builtin provider configuration"
+      },
+      "pricing": {
+        "input_per_m": 0.15,
+        "output_per_m": 0.50,
+        "cache_write_5m_ratio": 1.0,
+        "cache_write_1h_ratio": 1.0,
+        "cache_read_ratio": 0.20,
+        "default_cache_write_ttl": "none"
+      }
+    },
+    "grok-build": {
+      "provider": "xai",
+      "display_name": "Grok Build",
+      "context_window": {
+        "tokens": 500000,
+        "reliability": "observed",
+        "source": "Grok Build documentation"
+      }
+    },
+    "grok-4.7": {
+      "provider": "xai",
+      "family": "grok-4.7",
+      "display_name": "Grok 4.7",
+      "context_window": {
+        "tokens": 500000,
+        "reliability": "observed",
+        "source": "Grok Build documentation"
+      }
+    },
+    "grok-4.6": {
+      "provider": "xai",
+      "family": "grok-4.6",
+      "display_name": "Grok 4.6",
+      "context_window": {
+        "tokens": 256000,
+        "reliability": "observed",
+        "source": "Grok Build documentation"
+      }
+    },
+    "grok-4.5": {
+      "provider": "xai",
+      "family": "grok-4.5",
+      "display_name": "Grok 4.5",
+      "context_window": {
+        "tokens": 256000,
+        "reliability": "observed",
+        "source": "Grok Build documentation"
+      }
+    },
+    "grok-code-fast-1": {
+      "provider": "xai",
+      "display_name": "Grok Code Fast 1",
+      "context_window": {
+        "tokens": 256000,
+        "reliability": "observed",
+        "source": "Grok Build documentation"
+      }
+    },
+    "mistral-large-4-0": {
+      "provider": "mistral",
+      "family": "mistral-large-4",
+      "display_name": "Mistral Large 4",
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "official",
+        "source": "Mistral Large 4 documentation"
+      }
+    },
+    "mistral-5-0-flash": {
+      "provider": "mistral",
+      "family": "mistral-5",
+      "display_name": "Mistral 5 Flash",
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "official",
+        "source": "Mistral 5 Flash documentation"
+      }
+    },
+    "mistral-5-0-nano": {
+      "provider": "mistral",
+      "family": "mistral-5",
+      "display_name": "Mistral 5 Nano",
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "official",
+        "source": "Mistral 5 Nano documentation"
+      }
+    },
+    "mistral-medium-3.5": {
+      "provider": "mistral",
+      "family": "mistral-medium-3",
+      "display_name": "Mistral Medium 3.5",
+      "context_window": {
+        "tokens": 262144,
+        "reliability": "official",
+        "source": "Mistral Medium 3.5 documentation"
+      }
+    }
+  }
+}

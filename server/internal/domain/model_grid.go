@@ -87,6 +87,9 @@ func readModelFiles(fsys fs.FS) (files []toolModels, problems []error) {
 		return nil, []error{err}
 	}
 	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
 		stem, isModels := strings.CutSuffix(e.Name(), ".json")
 		if !isModels {
 			continue
@@ -196,27 +199,10 @@ func rankOfLevel(level string) (int, bool) {
 	return 0, false
 }
 
-// extraGridProviders are providers that are valid in grid files even when not
-// the sole default value in providerOfTool (e.g. multi-provider tools and local endpoints).
-var extraGridProviders = map[string]bool{
-	"opencode": true,
-	"local":    true,
-	"kilo":     true,
-	"requesty": true,
-}
-
 // knownGridProvider reports whether prov is a provider a tool draws on
 // — the providers a grid line's account may name.
 func knownGridProvider(prov string) bool {
-	if extraGridProviders[prov] {
-		return true
-	}
-	for _, p := range providerOfTool {
-		if p == prov {
-			return true
-		}
-	}
-	return false
+	return ActiveModelCatalog().KnownProvider(prov)
 }
 
 // parseModelFile reads the grid of one (tool, provider) pair, and refuses what it does not understand.
@@ -235,7 +221,8 @@ func parseModelFile(stem string, raw []byte) (ModelFile, error) {
 	// A grid file names a (tool, provider) pair: the provider is the account the
 	// lines draw on, which need not be the tool's native provider — a tool can
 	// be served by another provider's account. Both sides must be known.
-	if ProviderOfTool(tool) == "" || NormalizeToolAlias(tool) != tool {
+	cat := ActiveModelCatalog()
+	if cat.ProviderOfTool(tool) == "" || cat.NormalizeToolAlias(tool) != tool {
 		return ModelFile{}, fmt.Errorf("unknown tool %q", tool)
 	}
 	prov := strings.ToLower(strings.TrimSpace(file.Provider))
