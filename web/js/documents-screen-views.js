@@ -7,7 +7,7 @@
  * Native ES module, no build tool; imported lazily through documents-screen.js.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { $, api, clear, errorBox, h, navigate, doSessionName, when } from './core.js';
 import { bindMenu, fillMenuItems } from './menu.js';
 import { registerPoll } from './poll.js';

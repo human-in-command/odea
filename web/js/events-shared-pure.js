@@ -6,7 +6,7 @@
  */
 
 import { localizedPublicName } from './agent-name-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { chainRefusalList } from './spawn-refusal-pure.js';
 import { dateTime } from './wakeups-display-pure.js';
 

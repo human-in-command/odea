@@ -8,7 +8,7 @@
  */
 
 import { ago, api, clear, errorBox, h, svgIcon, tag, toolName, when } from './core.js';
-import { noticeText, tp } from './i18n-pure.js';
+import { noticeText, tp } from './i18n/i18n-pure.js';
 import { contextLabels, projectSpaceLabel } from './context-filter-pure.js';
 import { currentSpaces } from './context-filter.js';
 import { repoSlot, rootOption, toolsInOrder } from './machines-pure.js';

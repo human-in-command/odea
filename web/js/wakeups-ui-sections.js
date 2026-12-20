@@ -4,7 +4,7 @@
  * wakeups-ui.js.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { clear, h } from './core.js';
 import {
   today, notchOfDurationCode, notchOfTime, DURATION_NOTCHES, shiftTime, dueIn,

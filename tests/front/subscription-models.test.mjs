@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import { levelRows, levelMatrix, chooseModel, restoreLevel, subscriptionShortName, subscriptionCardId,
   subscriptionToolPair, accountToolOptions, localAccountStatus, mergeAccountDetails } from '../../web/js/subscription-models-pure.js';
-import { setAppLanguage, tp } from '../../web/js/i18n-pure.js';
+import { setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
 
 const m = (model, rank, default_rank, current = false, effort = '', serves_ranks = null) =>
   ({ provider: 'anthropic', tool: 'claude-code', model, effort, rank, default_rank, current,

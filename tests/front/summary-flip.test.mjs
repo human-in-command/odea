@@ -27,7 +27,7 @@ import {
   shouldFlipOnKey,
   createSummaryFlipStore,
 } from '../../web/js/summary-flip-pure.js';
-import { setAppLanguage, tp } from '../../web/js/i18n-pure.js';
+import { setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
 
 const WEB = fileURLToPath(new URL('../../web/', import.meta.url));
 // The widths of a window the recette of GH #406 replays: a phone, and a desktop screen.

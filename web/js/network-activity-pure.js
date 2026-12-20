@@ -5,7 +5,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { initials as baseInitials } from './formats-pure.js';
 import { moment } from './network-strip-pure.js';
 

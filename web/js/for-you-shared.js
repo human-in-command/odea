@@ -9,12 +9,12 @@
  */
 
 import { $, $$, h, doSessionName, span, now } from './core.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import {
   ageMinute, cardHead, smallLine, forYouParts, disconnectionsTitle,
   unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
 } from './for-you-pure.js';
-import { t } from './i18n.js';
+import { t } from './i18n/i18n.js';
 import { currentSpaces } from './context-filter.js';
 import { spaceBadgeView } from './context-filter-pure.js';
 

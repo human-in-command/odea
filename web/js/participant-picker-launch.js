@@ -7,7 +7,7 @@
  */
 
 /** @typedef {ReturnType<typeof modelSelectionRoleCards>[number] & { effort?: string, explication?: string }} LevelCard */
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { h } from './core.js';
 import { lengthWarning } from './composer.js';
 import {

@@ -7,7 +7,7 @@
  */
 
 import { renderHandoffEvent } from './handoff-events-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { endLabel } from './sessions-pure.js';
 import { failureReason, isStructuredSpawnRefusal, renderSpawnRefusal } from './spawn-refusal-pure.js';
 import { PROVIDER_LABEL, actorName, detail, becauseNote, chainNote, creditProvider, creditResumption, creditWait, creditWindow, entryReason, readableName, sessionName, zdrSessions, zdrSubscription } from './events-shared-pure.js';

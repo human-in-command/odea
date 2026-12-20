@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
 const R = await import(STATIC + 'js/repositories-pure.js');
 const M = await import(STATIC + 'js/machines-pure.js');
-const I = await import(STATIC + 'js/i18n-pure.js');
+const I = await import(STATIC + 'js/i18n/i18n-pure.js');
 
 const SAMPLE = [
   {

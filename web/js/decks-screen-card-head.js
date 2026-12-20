@@ -10,7 +10,7 @@ import { bindMenu, fillMenuItems } from './menu.js';
 import { authorName, renderInline, renderMermaid } from './messages.js';
 import { imageFrame, fileCard, thumbnail } from './attachments.js';
 import { blockChoices, statusClass, headerBody, isHeader, isSection, isLiveSection, documentImages, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, imageRank, headerTitle, keyStroke, fileOf, classifyDeckAttachment } from './decks-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions } from './decks-pure.js';
 import { blockCommentButtonState } from './decks-pure.js';
 import { ic, windowName, nameIt } from './decks-screen-shared.js';

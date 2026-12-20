@@ -12,7 +12,7 @@
 
 // @ts-check
 
-import { currentAppLanguage } from './i18n-pure.js';
+import { currentAppLanguage } from './i18n/i18n-pure.js';
 
 /**
  * Type contracts for the admin console.

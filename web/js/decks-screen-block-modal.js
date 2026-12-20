@@ -10,7 +10,7 @@ import { openDialog } from './dialog.js';
 import { authorName, renderText, renderInline, renderMermaid } from './messages.js';
 import { imageFrame } from './attachments.js';
 import { asksDecision, remarkAuthor, sendClears, followDraft, panelContents, fileOf, classifyDeckAttachment } from './decks-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { IDENTITY_HUMAN, abbreviate, shortName } from './decks-screen-shared.js';
 
 /** @param {any[]} rs @param {number | null} initialRemarkId @param {(a: any, n: number) => any} passageQuote */

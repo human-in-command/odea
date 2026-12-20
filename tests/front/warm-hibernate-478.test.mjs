@@ -12,7 +12,7 @@ const web = (rel) => fileURLToPath(new URL(`../../web/${rel}`, import.meta.url))
 const WH = await import(web('js/warm-hibernate-pure.js'));
 const S = await import(web('js/sessions-pure.js'));
 const H = await import(web('js/handoff-pure.js'));
-const I = await import(web('js/i18n-pure.js'));
+const I = await import(web('js/i18n/i18n-pure.js'));
 
 test('WARM_HIBERNATE_BOUNDS matches server domain bounds and defaults', () => {
   assert.deepEqual(WH.WARM_HIBERNATE_BOUNDS.idleMinutes, { min: 10, max: 240, default: 45 });

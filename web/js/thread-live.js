@@ -15,8 +15,8 @@ import { linesToReread } from './decks-pure.js';
 import { readWorksRail, setDocuments } from './documents.js';
 import { ptData, ptDone, ptQuestion } from './for-you.js';
 import { goalCardSig } from './goal-pure.js';
-import { t as tr } from './i18n.js';
-import { tp } from './i18n-pure.js';
+import { t as tr } from './i18n/i18n.js';
+import { tp } from './i18n/i18n-pure.js';
 import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,
   rememberMessagePageRefs, renderMermaid } from './messages.js';
 import { whoLabel } from './one-to-one-thread-pure.js';

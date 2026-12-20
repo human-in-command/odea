@@ -13,7 +13,7 @@ import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadLi
   threadLineSign } from './documents-pure.js';
 import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
   isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from './events-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { getCurrentUser } from './state.js';
 import { delivery, receivedBy } from './wakeups-pure.js';
 

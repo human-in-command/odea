@@ -14,7 +14,7 @@ import {
   levelTier,
   longestQuota,
 } from '../../web/js/plan-metering.js';
-import { setAppLanguage } from '../../web/js/i18n-pure.js';
+import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 const norm = (s) => String(s).replace(/[\u202f\u00a0]/g, ' ');
 

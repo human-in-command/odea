@@ -9,7 +9,7 @@
  * tested under node --test (tests/front/subscription-models.test.mjs).
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { modelName } from './levels-panel-pure.js';
 import { COGNITIVE_TIERS } from './model-selection-pure.js';
 import { OUTILS, subscriptionToolPair, toolDisplayName } from './outils.js';

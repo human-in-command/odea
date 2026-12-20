@@ -14,8 +14,8 @@
 /** @typedef {import('./usage-explore-pure.js').UsageSessionMinutesPayload} UsageSessionMinutesPayload */
 
 import { formatHourMinute, formatInteger, formatPercent, formatShortDayTime, formatUsage } from './formats-pure.js';
-import { tn, tp } from './i18n-pure.js';
-import { t as tr } from './i18n.js';
+import { tn, tp } from './i18n/i18n-pure.js';
+import { t as tr } from './i18n/i18n.js';
 import { ago, h } from './core.js';
 import { modelPill } from './model-pure.js';
 import { toolDisplayName } from './outils.js';

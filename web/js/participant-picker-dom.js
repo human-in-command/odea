@@ -4,7 +4,7 @@
  * Native ES module, no build tool; wired through the shared context object.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { h } from './core.js';
 import { lengthWarning } from './composer.js';
 import { isFirstThread } from './machines-pure.js';

@@ -32,7 +32,7 @@
  * @property {string|null} confirmation
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 const FREE = 'free';
 const INVITATION = 'invitation';

@@ -9,7 +9,7 @@ import { h } from './core.js';
 import { bindDialog } from './dialog.js';
 import { bindMenu } from './menu.js';
 import { choiceShortcut } from './decks-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { keepBoardColumns } from './decks-pure.js';
 import { ic, localStorage } from './decks-screen-shared.js';
 

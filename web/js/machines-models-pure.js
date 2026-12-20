@@ -5,7 +5,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { bodyEffort } from './machines-effort-pure.js';
 
 // -- model (search) of a spawn

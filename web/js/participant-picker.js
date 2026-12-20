@@ -17,7 +17,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { api, h, navigate } from './core.js';
 import { openDialog } from './dialog.js';
 import { cachedArbitration, cachedQuotas, createModels } from './participant-picker-models.js';

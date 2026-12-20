@@ -13,7 +13,7 @@
  */
 
 import { h, toolName } from './core.js';
-import { noticeText, tn, tp } from './i18n-pure.js';
+import { noticeText, tn, tp } from './i18n/i18n-pure.js';
 import { nonNativeProvider } from './machines-board-pure.js';
 import { filterItems } from './machines-view-pure.js';
 import { deprecatedMark } from './machines-pure.js';

@@ -16,7 +16,7 @@
  * preview.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { formatSize, parisParts } from './formats-pure.js';
 import { GENERIC, TYPES } from './attachments-types-pure.js';
 

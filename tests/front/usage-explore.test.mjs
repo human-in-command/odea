@@ -13,7 +13,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { DICT, setAppLanguage, translate } from '../../web/js/i18n-pure.js';
+import { DICT, setAppLanguage, translate } from '../../web/js/i18n/i18n-pure.js';
 import {
   EXPLORE_METRICS,
   EXPLORE_ORIGINS,
@@ -554,7 +554,7 @@ test('Compare total strictly equals sum of Sessions in the slice and filter opti
 
 test('mounted exploration UI renders no empty lineage/minute blocks when PR 2c fields are absent and syncs URL/slice', async () => {
   await withMockDom(async () => {
-    const { chooseLanguage } = await import('../../web/js/i18n.js');
+    const { chooseLanguage } = await import('../../web/js/i18n/i18n.js');
     const { mountUsageExplore } = await import('../../web/js/usage-explore.js');
     chooseLanguage('fr');
     const resp = sampleResponse();

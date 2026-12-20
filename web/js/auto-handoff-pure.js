@@ -21,7 +21,7 @@
  * @typedef {import('../../tests/front/types/api.js').UISessionRow} UISessionRow
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 
 /** "300 k": a number of tokens in thousands. */
 /** @param {number|null|undefined} n @returns {string} */

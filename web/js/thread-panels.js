@@ -9,7 +9,7 @@
 import { $, $$, api, clear, errorBox, h, navigate } from './core.js';
 import { bindMenu, hasOpenMenu } from './menu.js';
 import { accessAction, accessBody } from './access-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { openLabel } from './one-to-one-thread-pure.js';
 import { orphelinesEndPropose } from './participants.js';
 import { ic, iTakePart } from './thread-prefs.js';

@@ -8,7 +8,7 @@
 import { clear, h } from './core.js';
 import { openDialog } from './dialog.js';
 import { leaveQuestion } from './decks-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 /** the Back handling of the deck screen on phones: one history entry while something is open over the card (the remark sheet, the review menu), its removal, and the exits (Back, quit, close the leave question). */
 export function createDeckNav({

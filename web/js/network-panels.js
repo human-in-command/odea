@@ -7,7 +7,7 @@
  * `network-scene.js` or `network-monitor.js`.
  */
 
-import { noticeText, tn, tp } from './i18n-pure.js';
+import { noticeText, tn, tp } from './i18n/i18n-pure.js';
 import {
   $, sessionAddress, ageS, ago, agoView, all, appendAll, modelBadge, clear, errorBox,
   ORDER_STATE, SESSION_STATE, sessionState, h, lifeAgeS, now, navigate, identText,

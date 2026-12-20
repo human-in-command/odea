@@ -7,7 +7,7 @@
  */
 
 import { api, clear, h } from './core.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { spacePills, nextProjectSpaces, contextLabels } from './context-filter-pure.js';
 import {
   formatPreflightIssue,

@@ -8,8 +8,8 @@
 
 import { $, api, call, clear, errorBox, h, tag, when } from './core.js';
 import { CODE_MAX, codeMatches } from './logins-pure.js';
-import { tn, tp } from './i18n-pure.js';
-import { t } from './i18n.js';
+import { tn, tp } from './i18n/i18n-pure.js';
+import { t } from './i18n/i18n.js';
 
 const roleLabel = (r) => t('people.role_' + r) || r;
 export const ROLE = new Proxy({}, { get: (_, k) => roleLabel(String(k)) });

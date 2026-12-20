@@ -14,8 +14,8 @@ import { forAgents, forPicker, forTargets, forValue, lengthWarning, loadPresets,
   presetsBus, zoneEmojis } from './composer.js';
 import { messageLimitErrorText, messageTooLong } from './message-length-pure.js';
 import { ptPost } from './for-you.js';
-import { t as tr } from './i18n.js';
-import { noticeText, tp } from './i18n-pure.js';
+import { t as tr } from './i18n/i18n.js';
+import { noticeText, tp } from './i18n/i18n-pure.js';
 import { authorName, messageEl, msgsById, renderMermaid } from './messages.js';
 import { presetsPanel } from './presets-ui.js';
 import { excerpt, passageOf, QUOTABLE_SELECTOR, quickReplyState, resolveReplyTarget,

@@ -14,7 +14,7 @@ import { editorialGoldMat } from './network-metal.js';
 import { graph } from './network-graph.js';
 import { mat, sessionEnded } from './network-render-kit.js';
 import { sessionBands } from './network-bands.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 // C, hologram: structures, not masses. Session as a wireframe icosahedron around a small
 // core, a scanning ring running over it when listening; unreachable: grey structure, no

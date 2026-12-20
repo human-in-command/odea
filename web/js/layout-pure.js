@@ -14,7 +14,7 @@
 
 const DIRECTION = { listen: 'disp.dir_listen', open: 'disp.dir_open', both: 'disp.dir_both' };
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { parisParts } from './formats-pure.js';
 import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from './agent-name-pure.js';
 

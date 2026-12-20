@@ -18,7 +18,7 @@
  * The only import is `currentAppLanguage` for the EN/FR fixed labels.
  */
 
-import { currentAppLanguage } from './i18n-pure.js';
+import { currentAppLanguage } from './i18n/i18n-pure.js';
 import { filteredViewIds } from './screens-pure.js';
 
 export const STORAGE_KEY = 'odea.context_filter';

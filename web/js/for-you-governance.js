@@ -11,12 +11,12 @@
 import { ago, api, appendAll, clear, errorBox, h, navigate, span, now, copyText } from './core.js';
 import { displayName } from './sessions-pure.js';
 import { alertText } from './logins-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import {
   requestAuthor, ageMinute, enrollmentReminder, enrollmentText, initials,
   forYouBadgeCount, pendingInviteView, gatewayProposalView, unapprovedRepositoryView,
 } from './for-you-pure.js';
-import { t } from './i18n.js';
+import { t } from './i18n/i18n.js';
 import { formatDiffValue, formatPreflightField, formatProjectAlertSummary } from './repositories-pure.js';
 import {
   ptState, ptRemaining, updateForYouBadge, forYouSpaceBadge, forYouCorner,

@@ -9,7 +9,7 @@
  */
 
 import { innerPath } from './paths-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { h } from './core.js';
 import { nameExtension } from './readers-pure.js';
 

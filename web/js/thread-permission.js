@@ -15,7 +15,7 @@
 import { sessionAddress, ago, api, clear, errorBox, h, doSessionName } from './core.js';
 import { inputFields, threadKey, threadCommand, threadInstruction, answerBody, isRequest, buttonsState,
   minutesLeft, errorText, doneText } from './permission-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 const expanded = new Set();   // ids of the requests whose input is unfolded
 const doneValue = new Map();    // id -> accepted decision ("transmitted" until it leaves)

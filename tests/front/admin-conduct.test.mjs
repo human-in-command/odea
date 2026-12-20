@@ -8,7 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { setAppLanguage } from '../../web/js/i18n-pure.js';
+import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 const modPath = fileURLToPath(new URL('../../web/js/admin-conduct-pure.js', import.meta.url));
 const P = await import(modPath);

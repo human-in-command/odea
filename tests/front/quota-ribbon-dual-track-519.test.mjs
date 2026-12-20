@@ -10,7 +10,7 @@ import {
   partitionProviderQuotas,
   windowLengthRank,
 } from '../../web/js/plan-metering.js';
-import { DICT, translate } from '../../web/js/i18n-pure.js';
+import { DICT, translate } from '../../web/js/i18n/i18n-pure.js';
 
 const NOW = '2026-12-13T20:00:00Z';
 const q = (window, utilization, extra = {}) => ({

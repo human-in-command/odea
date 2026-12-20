@@ -26,7 +26,7 @@
  * @property {string} titre
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { decimalMark } from './formats-pure.js';
 import { isHibernatedSession } from './warm-hibernate-pure.js';
 

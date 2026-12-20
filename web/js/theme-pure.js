@@ -8,7 +8,7 @@
 
 // @ts-check
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 export const KEY = 'odea.theme';
 export const CHOICES = ['sombre', 'clair', 'systeme'];
 export const LABELS = {

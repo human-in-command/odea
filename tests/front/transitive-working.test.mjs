@@ -19,7 +19,7 @@ import {
   forYouParts,
   threadSignature,
 } from '../../web/js/for-you-pure.js';
-import { setAppLanguage, currentAppLanguage } from '../../web/js/i18n-pure.js';
+import { setAppLanguage, currentAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 
 test('sessionWorking and sessionBackgroundJob cleanly separate active LLM work from background jobs', () => {

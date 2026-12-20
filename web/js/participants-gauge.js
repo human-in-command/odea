@@ -7,7 +7,7 @@
  */
 
 import { ago, h, parse, when } from './core.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { decimalMark } from './formats-pure.js';
 import { GAUGE_THRESHOLD } from './sessions-pure.js';
 import { toolOf } from './network-pure.js';

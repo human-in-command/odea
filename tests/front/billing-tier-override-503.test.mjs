@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { DICT, setAppLanguage, tp } from '../../web/js/i18n-pure.js';
+import { DICT, setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
 import { orderProvidersByImportance, providerBillingTier } from '../../web/js/plan-metering.js';
 
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
