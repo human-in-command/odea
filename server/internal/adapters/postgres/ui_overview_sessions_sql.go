@@ -1,4 +1,4 @@
-package httpapi
+package postgres
 
 // uiOverviewSessionsSQL lists the sessions the Network overview shows: open sessions alive
 // or active in the window, ended sessions that spoke in the window, restricted to what the
@@ -44,7 +44,7 @@ func uiOverviewSessionsSQL() string {
 			      JOIN threads t ON t.id = tp.thread_id
 			      WHERE tp.session_id = s.id
 			        AND (t.state = 'open' OR $5::boolean OR t.last_activity_at >= $4)
-			        AND ` + userSeesThreadSQL("t", "$1") + `
+			        AND ` + uiUserSeesThreadSQL + `
 			    )
 			    OR EXISTS (
 			      SELECT 1
@@ -63,7 +63,7 @@ func uiOverviewSessionsSQL() string {
 		       s.code, COALESCE(s.role, ''),
 		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora' ELSE a.name || '@' || m.name END,
 		       a.name,
-		       ` + sessionRepoSQLExpr("'aucun'") + `, a.agent_type, s.started_at, s.ended_at, s.last_seen_at,
+		       ` + uiSessionRepoSQLExpr("'aucun'") + `, a.agent_type, s.started_at, s.ended_at, s.last_seen_at,
 		       s.wake_mode, s.model, s.reasoning, s.delivery_blocked,
 		       COALESCE(sd.deliverer, s.deliverer), s.deliverer_at, COALESCE(sd.heartbeat_at, s.deliverer_at),
 		       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,

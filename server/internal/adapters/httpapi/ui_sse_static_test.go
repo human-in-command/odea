@@ -589,6 +589,39 @@ func (f *fakeUIRepo) ListForYouThreadExcerpts(context.Context, []int64) ([]ports
 func (f *fakeUIRepo) ListForYouOpenThreads(context.Context, int64) ([]ports.UIForYouOpenThreadRow, error) {
 	return nil, nil
 }
+func (f *fakeUIRepo) GetOverviewFirstMessageAt(context.Context, int64) (*time.Time, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewWindowSeriesBuckets(context.Context, int64, time.Time, int, int) ([]ports.UIOverviewSeriesBucket, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListRepoColorSlots(context.Context, int64) ([]ports.UIRepoColorSlot, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewSessions(context.Context, int64, time.Time, time.Time, time.Time, bool) ([]ports.UIOverviewSessionRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewSessionAncestors(context.Context, []int64) ([]ports.UIOverviewSessionAncestor, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewSessionThreadCounts(context.Context, int64, []int64, time.Time, time.Time, bool) ([]ports.UIOverviewSessionThreadCountRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewHumans(context.Context, int64) ([]ports.UIOverviewHumanRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewHumanThreadCounts(context.Context, []int64, time.Time, time.Time) ([]ports.UIOverviewAgentThreadCountRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewActiveGuests(context.Context, int64) ([]ports.UIOverviewGuestRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListHumanThreadParticipations(context.Context, []int64) ([]ports.UIHumanThreadParticipation, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewGuestVolumes(context.Context, []int64, []int64, time.Time, time.Time) ([]ports.UIOverviewAgentThreadCountRow, error) {
+	return nil, nil
+}
 
 type memEventBus struct {
 	mu   sync.Mutex
