@@ -69,6 +69,18 @@ func TestReadSessionsTolerance(t *testing.T) {
 			},
 		},
 		{
+			name: "zero_null_and_bad_session_id",
+			raw:  `{"sessions":[{"session_id":0,"session_key":"k-0"},{"session_id":null,"session_key":"k-null"},{"session_id":"bad","session_key":"k-bad"}]}`,
+			wantRefs: []contract.SessionRef{
+				{SessionID: int64Ptr(0), SessionKey: "k-0"},
+				{SessionKey: "k-null"},
+				{SessionKey: "k-bad"},
+			},
+			wantKey:   "k-0",
+			wantID:    0,
+			wantFound: true,
+		},
+		{
 			name: "null_optional_fields",
 			raw: `{"machine":null,"sessions":[{
 				"session_id":8,"session_key":null,"agent_type":null,"pid":null,

@@ -14,7 +14,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
-	"odea/shared/apiv3"
 )
 
 // FlushUsageS bounds each call of the final flush (the sessions lookup and
@@ -37,7 +36,7 @@ func flushTarget(p *pyjson.Object) (key string, sid any, ok bool) {
 
 // sessionIDOfKey (pure): the server id of the session held by `key`, among
 // the sessions Odea serves on this machine.
-func sessionIDOfKey(sessions []apiv3.Session, key string) (int64, bool) {
+func sessionIDOfKey(sessions []ServedSession, key string) (int64, bool) {
 	if key == "" {
 		return 0, false
 	}
@@ -45,7 +44,7 @@ func sessionIDOfKey(sessions []apiv3.Session, key string) (int64, bool) {
 		if derefString(s.SessionKey) != key {
 			continue
 		}
-		if s.SessionID > 0 {
+		if s.hasIntID {
 			return s.SessionID, true
 		}
 	}
@@ -107,7 +106,7 @@ func (c *Connector) FlushSessionUsage(name, key string, sid any) {
 
 // servedSessions: the sessions of a GET /api/v3/connector/sessions answer
 // (the same filter as ReadSessions).
-func servedSessions(raw []byte, r any) []apiv3.Session {
+func servedSessions(raw []byte, r any) []ServedSession {
 	return decodeConnectorSessions(raw, r)
 }
 

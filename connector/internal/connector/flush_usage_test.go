@@ -34,20 +34,22 @@ func TestFlushTarget(t *testing.T) {
 
 // TestSessionIDOfKey: the server id of a session key among the served ones.
 func TestSessionIDOfKey(t *testing.T) {
-	list := []apiv3.Session{
-		{SessionID: 5, SessionKey: s("a")},
-		{SessionID: 7, SessionKey: s("b")},
-		{SessionKey: s("c")}, // no id: not usable
+	list := []ServedSession{
+		{Session: apiv3.Session{SessionID: 5, SessionKey: s("a")}, hasIntID: true, idKey: "5"},
+		{Session: apiv3.Session{SessionID: 7, SessionKey: s("b")}, hasIntID: true, idKey: "7"},
+		{Session: apiv3.Session{SessionID: 0, SessionKey: s("z")}, hasIntID: true, idKey: "0"},
+		{Session: apiv3.Session{SessionKey: s("c")}}, // no id: not usable
 	}
 	cases := []struct {
 		name     string
-		sessions []apiv3.Session
+		sessions []ServedSession
 		key      string
 		want     int64
 		wantOK   bool
 	}{
 		{"first match", list, "a", 5, true},
 		{"second match", list, "b", 7, true},
+		{"zero session_id", list, "z", 0, true},
 		{"key without id", list, "c", 0, false},
 		{"unknown key", list, "zz", 0, false},
 		{"empty key", list, "", 0, false},

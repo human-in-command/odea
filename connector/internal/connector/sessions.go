@@ -6,6 +6,7 @@ package connector
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
 	"odea/connector/internal/contract"
@@ -180,8 +181,16 @@ type sentOk struct {
 // loop).
 type Sent = map[string]sentOk
 
+// ServedSession pairs the shared wire Session with whether session_id was
+// decoded as an integer (preserving 0 vs null/non-integer/missing).
+type ServedSession struct {
+	apiv3.Session
+	hasIntID bool
+	idKey    string
+}
+
 // SessionsRound follows `tour_de_sessions`.
-func (c *Connector) SessionsRound(sessions []apiv3.Session, sentOnes map[string]sentOk) error {
+func (c *Connector) SessionsRound(sessions []ServedSession, sentOnes map[string]sentOk) error {
 	ctx := &turnContext{keptList: map[string]map[string]bool{}, registries: openRegistries(c.Tools, c.ServedTools())}
 	now := time.Now()
 	var batch []*Item
@@ -193,7 +202,7 @@ func (c *Connector) SessionsRound(sessions []apiv3.Session, sentOnes map[string]
 		if el == nil {
 			continue
 		}
-		k := pyjson.Str(ref.SessionID)
+		k := ref.idKey
 		opened[pyjson.Str(el.SessionID)] = true
 		if el.Activity != nil {
 			activities = append(activities, el.Activity)
@@ -263,9 +272,9 @@ func derefString(p *string) string {
 	return *p
 }
 
-func refOf(s apiv3.Session) contract.SessionRef {
+func refOf(s ServedSession) contract.SessionRef {
 	ref := contract.SessionRef{SessionKey: derefString(s.SessionKey), AgentType: s.AgentType}
-	if s.SessionID > 0 {
+	if s.hasIntID {
 		id := s.SessionID
 		ref.SessionID = &id
 	}
@@ -276,11 +285,13 @@ func refOf(s apiv3.Session) contract.SessionRef {
 	return ref
 }
 
-func decodeConnectorSessionEntry(o *pyjson.Object) apiv3.Session {
+func decodeConnectorSessionEntry(o *pyjson.Object) ServedSession {
+	_, hasIntID := pyjson.Int(o.Get("session_id"))
+	idKey := pyjson.Str(o.Get("session_id"))
 	if raw := []byte(pyjson.Dumps(o, -1)); len(raw) > 0 {
 		var s apiv3.Session
 		if json.Unmarshal(raw, &s) == nil {
-			return s
+			return ServedSession{Session: s, hasIntID: hasIntID, idKey: idKey}
 		}
 	}
 	var s apiv3.Session
@@ -295,10 +306,10 @@ func decodeConnectorSessionEntry(o *pyjson.Object) apiv3.Session {
 		p := n
 		s.PID = &p
 	}
-	return s
+	return ServedSession{Session: s, hasIntID: hasIntID, idKey: idKey}
 }
 
-func decodeConnectorSessions(raw []byte, rep any) []apiv3.Session {
+func decodeConnectorSessions(raw []byte, rep any) []ServedSession {
 	if len(raw) > 0 {
 		var resp apiv3.ConnectorSessionsResponse
 		if json.Unmarshal(raw, &resp) == nil {
@@ -310,11 +321,19 @@ func decodeConnectorSessions(raw []byte, rep any) []apiv3.Session {
 				}
 			}
 			if allHavePositiveID {
-				return resp.Sessions
+				out := make([]ServedSession, len(resp.Sessions))
+				for i, s := range resp.Sessions {
+					out[i] = ServedSession{
+						Session:  s,
+						hasIntID: true,
+						idKey:    strconv.FormatInt(s.SessionID, 10),
+					}
+				}
+				return out
 			}
 		}
 	}
-	var out []apiv3.Session
+	var out []ServedSession
 	for _, x := range pyjson.List(pyjson.Obj(rep).Get("sessions")) {
 		if o := pyjson.Obj(x); o != nil && o.Has("session_id") {
 			out = append(out, decodeConnectorSessionEntry(o))
@@ -324,7 +343,7 @@ func decodeConnectorSessions(raw []byte, rep any) []apiv3.Session {
 }
 
 // ReadSessions follows `lire_sessions`.
-func (c *Connector) ReadSessions() ([]apiv3.Session, error) {
+func (c *Connector) ReadSessions() ([]ServedSession, error) {
 	raw, r, err := c.callRaw("GET", "/api/v3/connector/sessions", nil)
 	if err != nil {
 		return nil, err

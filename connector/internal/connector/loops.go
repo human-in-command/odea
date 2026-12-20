@@ -14,7 +14,6 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
-	"odea/shared/apiv3"
 )
 
 func isAgora(err error) (bool, int) {
@@ -143,7 +142,7 @@ func (c *Connector) Loop() {
 
 // SessionsLoop follows `boucle_sessions`.
 func (c *Connector) SessionsLoop() {
-	var sessions []apiv3.Session
+	var sessions []ServedSession
 	var readAt time.Time
 	sentOnes := map[string]sentOk{}
 	inError := false
@@ -157,7 +156,7 @@ func (c *Connector) SessionsLoop() {
 				sessions, readAt = s, time.Now()
 				opened := map[string]bool{}
 				for _, x := range sessions {
-					opened[pyjson.Str(x.SessionID)] = true
+					opened[x.idKey] = true
 				}
 				for k := range sentOnes {
 					if !opened[k] {
