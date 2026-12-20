@@ -35,6 +35,7 @@ func TestActivityToSend(t *testing.T) {
 		{"changing tokens: at 15 s", act("travaille", t1), act("travaille", t2), ActivityTokensS, true},
 		{"changing tokens: just before 15 s", act("travaille", t1), act("travaille", t2), ActivityTokensS - 0.1, false},
 		{"premiers tokens", act("travaille", nil), act("travaille", t1), 1, true},
+		{"WithCacheWrite changes: sends at cadence", act("travaille", t1), act("travaille", &contract.Tokens{Input: 10, Output: 2, WithCacheWrite: true}), ActivityTokensS, true},
 		{"rien ne change", act("inactif", t1), act("inactif", &contract.Tokens{Input: 10, Output: 2}), 90, false},
 		{"rien ne change, rappel", act("inactif", t1), act("inactif", t1), RepeatS, true},
 	}
@@ -48,7 +49,7 @@ func TestActivityToSend(t *testing.T) {
 func TestActivityView(t *testing.T) {
 	a := &SessionActivity{SessionID: int64(7), WithActivity: true,
 		Activity: contract.Activity{State: "travaille", Detail: "tour", Since: "2026-10-12T15:00:00.000000Z"},
-		Tokens:   &contract.Tokens{Input: 1, Output: 2, CacheRead: 3, CacheWrite: 4, Requests: 5, WithRequests: true}}
+		Tokens:   &contract.Tokens{Input: 1, Output: 2, CacheRead: 3, CacheWrite: 4, Requests: 5, WithCacheWrite: true, WithRequests: true}}
 	got := pyjson.Dumps(a.View(), -1)
 	want := `{"session_id": 7, "activity": {"state": "travaille", "detail": "tour", "since": "2026-10-12T15:00:00.000000Z"}, ` +
 		`"tokens": {"input": 1, "output": 2, "cache_read": 3, "cache_write": 4, "requests": 5}}`
@@ -56,8 +57,16 @@ func TestActivityView(t *testing.T) {
 		t.Fatalf("%s\nattendu %s", got, want)
 	}
 	without := &SessionActivity{SessionID: int64(7), Tokens: &contract.Tokens{Input: 1}}
-	if got := pyjson.Dumps(without.View(), -1); got != `{"session_id": 7, "tokens": {"input": 1, "output": 0, "cache_read": 0, "cache_write": 0}}` {
-		t.Fatalf("sans requêtes ni activité : %s", got)
+	if got := pyjson.Dumps(without.View(), -1); got != `{"session_id": 7, "tokens": {"input": 1, "output": 0, "cache_read": 0}}` {
+		t.Fatalf("without requests or cache write: %s", got)
+	}
+	zeroMeasured := &SessionActivity{SessionID: int64(7), Tokens: &contract.Tokens{Input: 1, WithCacheWrite: true, WithRequests: true}}
+	if got := pyjson.Dumps(zeroMeasured.View(), -1); got != `{"session_id": 7, "tokens": {"input": 1, "output": 0, "cache_read": 0, "cache_write": 0, "requests": 0}}` {
+		t.Fatalf("zero measured: %s", got)
+	}
+	nonZeroImplicitCW := &SessionActivity{SessionID: int64(7), Tokens: &contract.Tokens{Input: 1, CacheWrite: 7}}
+	if got := pyjson.Dumps(nonZeroImplicitCW.View(), -1); got != `{"session_id": 7, "tokens": {"input": 1, "output": 0, "cache_read": 0, "cache_write": 7}}` {
+		t.Fatalf("non-zero cache_write without WithCacheWrite: %s", got)
 	}
 }
 

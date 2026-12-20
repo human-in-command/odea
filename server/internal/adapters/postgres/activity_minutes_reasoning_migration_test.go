@@ -82,12 +82,13 @@ func TestActivityMinutesReasoningMigration000048(t *testing.T) {
 	repo := postgres.NewOrchestrationRepo(pool)
 	mMed := mOld.Add(time.Minute)
 	mHigh := mOld.Add(2 * time.Minute)
+	req1, req2 := 1, 2
 	if err := repo.UpsertActivityMinute(ctx, domain.ActivityMinuteRecord{
 		SessionID:    sessID,
 		Minute:       mMed,
 		InputTokens:  500,
 		OutputTokens: 100,
-		Requests:     1,
+		Requests:     &req1,
 		Reasoning:    "medium",
 	}); err != nil {
 		t.Fatalf("UpsertActivityMinute: %v", err)
@@ -98,7 +99,7 @@ func TestActivityMinutesReasoningMigration000048(t *testing.T) {
 			Minute:       mHigh,
 			InputTokens:  800,
 			OutputTokens: 200,
-			Requests:     2,
+			Requests:     &req2,
 			Reasoning:    "high",
 		},
 	}); err != nil {

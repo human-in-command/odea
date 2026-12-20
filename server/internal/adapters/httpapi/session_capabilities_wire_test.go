@@ -169,7 +169,9 @@ func TestSessionUsageEffortQuotaLaunchedWire(t *testing.T) {
 	}
 	formerUsage := map[string]any{
 		"input": int64(100), "output": int64(0), "cache_read": int64(0),
-		"cache_write": int64(0), "requests": 3, "at": ts.UTC().Format(time.RFC3339Nano),
+		"cache_write": nil, "cache_write_measure": string(apiv3.MeasureNotReported),
+		"requests": 3, "requests_measure": string(apiv3.MeasureMeasured),
+		"at": ts.UTC().Format(time.RFC3339Nano),
 	}
 	assertSameWire(t, "usage nil", nil, buildSessionUsageSummary(ports.SessionCapabilitiesRow{}))
 	assertSameWire(t, "usage populated", formerUsage, buildSessionUsageSummary(row))

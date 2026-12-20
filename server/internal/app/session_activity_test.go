@@ -120,13 +120,14 @@ func TestGetActivityHistoryAggregatesBucketsAndFiltersWindow(t *testing.T) {
 	base := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
 
+	r1, r2 := 1, 2
 	repo := &sessionActivityStubRepo{
 		historyRows: []ports.ActivityMinuteRow{
 			{SessionID: 20, Minute: base.Add(-1 * time.Minute), WorkingSeconds: 99, Code: "old", AgentName: "alice", MachineName: "m1"},
 			{SessionID: 20, Minute: now, WorkingSeconds: 99, Code: "future", AgentName: "alice", MachineName: "m1"},
-			{SessionID: 20, Minute: base.Add(11 * time.Minute), WorkingSeconds: 30, InputTokens: 100, Requests: 1, Code: "s20", AgentName: "alice", AgentType: "claude", MachineName: "m1"},
-			{SessionID: 20, Minute: base.Add(12 * time.Minute), WorkingSeconds: 45, InputTokens: 50, Requests: 2, Code: "s20", AgentName: "alice", AgentType: "claude", MachineName: "m1"},
-			{SessionID: 20, Minute: base.Add(2 * time.Minute), WorkingSeconds: 15, OutputTokens: 40, Requests: 1, Code: "s20", AgentName: "alice", AgentType: "claude", MachineName: "m1"},
+			{SessionID: 20, Minute: base.Add(11 * time.Minute), WorkingSeconds: 30, InputTokens: 100, Requests: &r1, Code: "s20", AgentName: "alice", AgentType: "claude", MachineName: "m1"},
+			{SessionID: 20, Minute: base.Add(12 * time.Minute), WorkingSeconds: 45, InputTokens: 50, Requests: &r2, Code: "s20", AgentName: "alice", AgentType: "claude", MachineName: "m1"},
+			{SessionID: 20, Minute: base.Add(2 * time.Minute), WorkingSeconds: 15, OutputTokens: 40, Requests: &r1, Code: "s20", AgentName: "alice", AgentType: "claude", MachineName: "m1"},
 			{SessionID: 10, Minute: base.Add(6 * time.Minute), WorkingSeconds: 20, Code: "s10", AgentName: "bob", AgentType: "codex", MachineName: "m2", Ended: true},
 		},
 	}

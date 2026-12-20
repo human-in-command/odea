@@ -45,8 +45,11 @@ func TestBuiltBodiesFollowServerContract(t *testing.T) {
 	activity := &SessionActivity{SessionID: int64(1), WithActivity: true,
 		Activity: contract.Activity{State: contract.ActivityWaiting, Detail: "d", Since: "x",
 			PermissionTool: "Bash", PermissionDescription: "ls"},
-		Tokens: &contract.Tokens{Input: 1, WithRequests: true}}
+		Tokens: &contract.Tokens{Input: 1, WithCacheWrite: true, WithRequests: true}}
 	accepted(t, "PUT", "/api/v3/connector/activity", pyjson.O("sessions", []any{activity.View()}))
+	activityWithoutOptionals := &SessionActivity{SessionID: int64(1),
+		Tokens: &contract.Tokens{Input: 1}}
+	accepted(t, "PUT", "/api/v3/connector/activity", pyjson.O("sessions", []any{activityWithoutOptionals.View()}))
 
 	reader := &fakeReader{}
 	c := &Connector{QuotasS: 600, Providers: []contract.Provider{reader}}
