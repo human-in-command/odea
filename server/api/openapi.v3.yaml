@@ -8140,7 +8140,9 @@ paths:
       summary: 'Claim an entrusted secret'
       tags:
         - agents
-      security: *id004
+      security:
+        - MachineToken: []
+          SessionHeader: []
       parameters:
         - name: thread_id
           in: path
