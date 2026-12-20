@@ -17,30 +17,25 @@ import (
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/update"
-	"odea/connector/internal/words"
 )
 
-// Choices: the owner's choices, `{outils, racines, comptes, depots}` → key →
-// state. `depots`, the checkboxes of repositories, by normalized key
-// (machine.RepositoryKey); `racines_confiance` (B), the "trust new repositories"
-// option of each root.
+// Choices: the owner's choices, `{tools, roots, tool_accounts, repositories,
+// trusted_roots}` → key → state. `repositories`, the checkboxes of
+// repositories, by normalized key (machine.RepositoryKey); `trusted_roots`
+// (B), the "trust new repositories" option of each root.
 type Choices map[string]map[string]string
 
-// choiceKinds: the kinds of choices, as kept here.
-var choiceKinds = []string{"outils", "racines", "comptes", "depots", "racines_confiance"}
+// choiceKinds: the kinds of choices, matching the served configuration keys.
+var choiceKinds = []string{"tools", "roots", "tool_accounts", "repositories", "trusted_roots"}
 
-// choiceKeys: the key of each kind in the served configuration.
-var choiceKeys = map[string]string{"outils": "tools", "racines": "roots", "comptes": "tool_accounts",
-	"depots": "repositories", "racines_confiance": "trusted_roots"}
-
-// ChosenState follows `etat_choisi` (pure): `confirme`, `exclu`, otherwise
-// `detecte`.
+// ChosenState follows `etat_choisi` (pure): `confirmed`, `excluded`,
+// otherwise `detected`.
 func ChosenState(choices Choices, kind, key string) string {
 	v := choices[kind][key]
-	if v == "confirme" || v == "exclu" {
+	if v == "confirmed" || v == "excluded" {
 		return v
 	}
-	return "detecte"
+	return "detected"
 }
 
 // ReadChoices follows `lire_choix` (pure).
@@ -49,10 +44,10 @@ func ReadChoices(cfg any) Choices {
 	out := Choices{}
 	for _, g := range choiceKinds {
 		out[g] = map[string]string{}
-		gr := pyjson.Obj(o.Get(choiceKeys[g]))
+		gr := pyjson.Obj(o.Get(g))
 		for _, k := range gr.Keys() {
-			if v, ok := words.Local(words.Inventory, gr.Get(k)).(string); ok && (v == "confirme" || v == "exclu") {
-				if g == "depots" {
+			if v, ok := gr.Get(k).(string); ok && (v == "confirmed" || v == "excluded") {
+				if g == "repositories" {
 					if k = machine.RepositoryKey(k); k == "" {
 						continue
 					}
@@ -68,8 +63,8 @@ func ReadChoices(cfg any) Choices {
 // repositories" option, sorted. Pure.
 func TrustedRoots(choices Choices) []string {
 	var out []string
-	for r, e := range choices["racines"] {
-		if e == "confirme" && choices["racines_confiance"][r] == "confirme" {
+	for r, e := range choices["roots"] {
+		if e == "confirmed" && choices["trusted_roots"][r] == "confirmed" {
 			out = append(out, r)
 		}
 	}
@@ -89,10 +84,10 @@ func (c *Connector) RepositoryApproved(repo string) bool {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	switch c.choices["depots"][k] {
-	case "confirme":
+	switch c.choices["repositories"][k] {
+	case "confirmed":
 		return true
-	case "exclu":
+	case "excluded":
 		return false
 	}
 	_, ok := machine.UnderRepositoryRoot(k, TrustedRoots(c.choices))
@@ -116,7 +111,7 @@ func equalChoices(a, b Choices) bool {
 func checkedList(states map[string]string) int {
 	n := 0
 	for _, v := range states {
-		if v == "confirme" {
+		if v == "confirmed" {
 			n++
 		}
 	}
@@ -133,12 +128,12 @@ func EffectiveRules(rawOnes *contract.Rules, choices Choices) *contract.Rules {
 	r.Candidates = append([]string(nil), rawOnes.Roots...)
 	r.Roots, r.ToConfirm, r.Excluded = []string{}, []string{}, []string{}
 	for _, c := range r.Candidates {
-		switch ChosenState(choices, "racines", c) {
-		case "confirme":
+		switch ChosenState(choices, "roots", c) {
+		case "confirmed":
 			r.Roots = append(r.Roots, c)
-		case "detecte":
+		case "detected":
 			r.ToConfirm = append(r.ToConfirm, c)
-		case "exclu":
+		case "excluded":
 			r.Excluded = append(r.Excluded, c)
 		}
 	}
@@ -257,7 +252,7 @@ func (c *Connector) ApplyConfig(cfg any) bool {
 	c.configVersion = o.Get("version")
 	states := map[string]string{}
 	for _, x := range c.Tools {
-		states[x.Name()] = ChosenState(choices, "outils", x.Name())
+		states[x.Name()] = ChosenState(choices, "tools", x.Name())
 	}
 	c.states = states
 	c.rules = EffectiveRules(c.rawRules, choices)
@@ -290,24 +285,15 @@ func (c *Connector) ReadConfig() (bool, error) {
 		c.mu.Lock()
 		var states []string
 		for _, o := range c.Tools {
-			st := c.states[o.Name()]
-			switch st {
-			case "confirme":
-				st = "confirmed"
-			case "exclu":
-				st = "excluded"
-			case "detecte":
-				st = "detected"
-			}
-			states = append(states, o.Name()+" "+st)
+			states = append(states, o.Name()+" "+c.states[o.Name()])
 		}
 		l := "no tool"
 		if len(states) > 0 {
 			l = strings.Join(states, ", ")
 		}
 		c.Journal(fmt.Sprintf("owner choices applied (version %s): %d tool(s), %d root(s), %d account(s), %d project(s) enabled; %s",
-			pyjson.Str(c.configVersion), checkedList(c.choices["outils"]), checkedList(c.choices["racines"]), checkedList(c.choices["comptes"]),
-			checkedList(c.choices["depots"]), l))
+			pyjson.Str(c.configVersion), checkedList(c.choices["tools"]), checkedList(c.choices["roots"]), checkedList(c.choices["tool_accounts"]),
+			checkedList(c.choices["repositories"]), l))
 		c.mu.Unlock()
 	}
 	return change, nil

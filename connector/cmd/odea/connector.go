@@ -24,7 +24,6 @@ import (
 	"odea/connector/internal/reaper"
 	"odea/connector/internal/state"
 	"odea/connector/internal/version"
-	"odea/connector/internal/words"
 )
 
 // lockPaths returns the single-instance lock path.
@@ -242,7 +241,7 @@ func primeConnector(m contract.Machine, o connectorOptions) (c *connector.Connec
 	}
 	var tools []string
 	for _, n := range c.ServedTools() {
-		tools = append(tools, n+" ("+pyjson.Str(words.Wire(words.Inventory, c.ToolState(n)))+")")
+		tools = append(tools, n+" ("+c.ToolState(n)+")")
 	}
 	o2 := "none"
 	if len(tools) > 0 {

@@ -60,7 +60,7 @@ func toolLabel(o contract.Tool) string {
 func Detect(ctx Context, m contract.Machine) *Detection {
 	d := &Detection{MachineName: ctx.MachineName, Enrolled: ctx.Enrolled}
 	checked := func(kind, key string) bool {
-		return ctx.Choices == nil || connector.ChosenState(ctx.Choices, kind, key) != "exclu"
+		return ctx.Choices == nil || connector.ChosenState(ctx.Choices, kind, key) != "excluded"
 	}
 	conf := ctx.Conf
 	if conf == nil {
@@ -79,7 +79,7 @@ func Detect(ctx Context, m contract.Machine) *Detection {
 			lib += " " + i.Version
 		}
 		d.Items = append(d.Items, Item{ID: "outil:" + o.Name(), Kind: KindTool, Key: o.Name(),
-			Label: lib, Detail: i.Binary, Checked: checked("outils", o.Name())})
+			Label: lib, Detail: i.Binary, Checked: checked("tools", o.Name())})
 		if d.binaries == nil {
 			d.binaries = map[string]string{}
 		}
@@ -98,7 +98,7 @@ func Detect(ctx Context, m contract.Machine) *Detection {
 			repos := machine.FindRepositories(&sub, nil)
 			allRepos = append(allRepos, repos...)
 			d.Items = append(d.Items, Item{ID: fmt.Sprintf("racine:%d", n), Kind: KindRoot, Key: r,
-				Label: r, Detail: summarizeRepositories(r, repos), Checked: checked("racines", r)})
+				Label: r, Detail: summarizeRepositories(r, repos), Checked: checked("roots", r)})
 		}
 	}
 	// One checkbox per repository, if a detected tool only spawns in a
@@ -124,13 +124,13 @@ func Detect(ctx Context, m contract.Machine) *Detection {
 	for n, cpt := range c.DetectedAccounts(ctx.MachineName) {
 		lib := cpt.ProviderLabel + " — " + cpt.Label
 		d.Items = append(d.Items, Item{ID: fmt.Sprintf("compte:%d", n), Kind: KindAccount, Key: cpt.Key,
-			Label: lib, Detail: cpt.Mask, Checked: cpt.Key == "" || checked("comptes", cpt.Key)})
+			Label: lib, Detail: cpt.Mask, Checked: cpt.Key == "" || checked("tool_accounts", cpt.Key)})
 	}
 	for n, e := range dockerEnvironments(roots) {
 		d.Items = append(d.Items, Item{ID: fmt.Sprintf("env:%d", n), Kind: KindEnvironment, Key: e[0],
 			Label: e[0], Detail: e[1],
 			// put back by its owner (--revoir): not left out again
-			Checked: connector.ChosenState(ctx.Choices, "racines", e[0]) != "confirme"})
+			Checked: connector.ChosenState(ctx.Choices, "roots", e[0]) != "confirmed"})
 	}
 	if machine.Exists("/.dockerenv") {
 		d.Notes = append(d.Notes, "this machine is running inside a Docker container (/.dockerenv)")
@@ -186,7 +186,7 @@ func RootTrustItems(roots []string, choices connector.Choices) []Item {
 	var out []Item
 	for n, r := range roots {
 		out = append(out, Item{ID: fmt.Sprintf("racine_confiance:%d", n), Kind: KindTrustedRoot, Key: r,
-			Label: r, Checked: connector.ChosenState(choices, "racines_confiance", r) == "confirme"})
+			Label: r, Checked: connector.ChosenState(choices, "trusted_roots", r) == "confirmed"})
 	}
 	return out
 }
@@ -207,15 +207,15 @@ func RepositoryItems(repos []string, choices connector.Choices, claudeTrust func
 		seenSet[key] = true
 		claude := claudeTrust != nil && claudeTrust(p)
 		checked := claude
-		if e := connector.ChosenState(choices, "depots", key); e != "detecte" {
-			checked = e == "confirme"
+		if e := connector.ChosenState(choices, "repositories", key); e != "detected" {
+			checked = e == "confirmed"
 		}
 		detail, implicit := "", false
-		trusted := claude && connector.ChosenState(choices, "depots", key) == "detecte"
+		trusted := claude && connector.ChosenState(choices, "repositories", key) == "detected"
 		if claude {
 			detail = "already trusted by Claude Code"
 		}
-		if e := connector.ChosenState(choices, "depots", key); e == "detecte" && !claude {
+		if e := connector.ChosenState(choices, "repositories", key); e == "detected" && !claude {
 			if r, ok := machine.UnderRepositoryRoot(key, connector.TrustedRoots(choices)); ok {
 				checked, implicit = true, true
 				detail = "approved via new-project trust on " + r

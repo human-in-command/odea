@@ -101,12 +101,12 @@ func (in *installation) applySteps(d *Detection, dc Decisions, av *Progress) int
 	av.Start("Choices sent to Odea")
 	body := ChoicesBody(d, dc)
 	cl := api.New(in.url, in.token)
-	if _, err := cl.Do("PUT", "/api/v3/connector/choices", choicesRequest(body), ""); err != nil {
+	if _, err := cl.Do("PUT", "/api/v3/connector/choices", body, ""); err != nil {
 		av.Fail(fmt.Errorf("PUT /api/v3/connector/choices: %v (choices can still be made in the Machines view)", err))
 	} else {
 		enabledTools, excludedTools := 0, 0
-		for _, st := range body["outils"] {
-			if st == "exclu" {
+		for _, st := range body["tools"] {
+			if st == "excluded" {
 				excludedTools++
 			} else {
 				enabledTools++
@@ -116,7 +116,7 @@ func (in *installation) applySteps(d *Detection, dc Decisions, av *Progress) int
 		if excludedTools > 0 {
 			toolsSummary = fmt.Sprintf("%d tool(s) enabled (%d excluded)", enabledTools, excludedTools)
 		}
-		av.Row(fmt.Sprintf("%s, %d root(s), %d account(s)", toolsSummary, len(body["racines"]), len(body["comptes"])))
+		av.Row(fmt.Sprintf("%s, %d root(s), %d account(s)", toolsSummary, len(body["roots"]), len(body["tool_accounts"])))
 		av.Succeed()
 	}
 

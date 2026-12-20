@@ -226,7 +226,7 @@ func TestWelcomeWitnesses(t *testing.T) {
 			return "/home/alice/demo-ops"
 		}
 		if scenario == "exclu" {
-			a.ToolState = func(string) string { return "exclu" }
+			a.ToolState = func(string) string { return "excluded" }
 		}
 		sig := toGo(c.Get("signal"))
 		r := a.Start(sig, 999, true)

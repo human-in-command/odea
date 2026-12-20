@@ -69,7 +69,7 @@ func approvalBench(t *testing.T, served func(folder string) any) (*Connector, *a
 	c := &Connector{Conf: pyjson.New(), Machine: machine.LocalePath(), Tools: []contract.Tool{o},
 		Journal: func(string) {}, token: "t", URL: "memory://odea.invalid",
 		choices:       ReadChoices(nil),
-		states:        map[string]string{o.Name(): "confirme"},
+		states:        map[string]string{o.Name(): "confirmed"},
 		installations: map[string]*contract.Installation{o.Name(): {Binary: "/nulle/part/cursor-agent"}},
 		repos:         map[string]repos{},
 		rules:         &contract.Rules{Roots: []string{root}}}
