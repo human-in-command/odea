@@ -2131,13 +2131,14 @@ paths:
                 type: object
                 properties:
                   linked: {}
-                  machine: {}
+                  merged_into: {}
                   state:
                     type: string
                     enum:
                     - exists
                     - free
                     - linked
+                    - retired
         4XX:
           description: Domain or validation refusal
           content:

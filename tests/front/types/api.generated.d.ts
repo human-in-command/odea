@@ -2279,6 +2279,9 @@ export interface DomainEndWarnedEvent {
   session: string;
 }
 
+/** Go: odea/server/internal/domain.EnrollRepoState */
+export type DomainEnrollRepoState = 'exists' | 'free' | 'linked' | 'retired';
+
 /** Go: odea/server/internal/domain.EnrollmentKind */
 export type DomainEnrollmentKind = 'application' | 'machine';
 
@@ -4202,7 +4205,7 @@ export interface InstallationJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.installationVerifyResponseJSON */
 export interface InstallationVerifyResponseJSON {
-  state: DomainEnrollmentState;
+  state: DomainEnrollRepoState;
   linked?: string;
   merged_into?: string;
 }

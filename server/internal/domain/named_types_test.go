@@ -72,7 +72,7 @@ func TestNamedTypesValid(t *testing.T) {
 	if !PulseState("alive_busy").Valid() || PulseState("idle").Valid() {
 		t.Fatal("PulseState.Valid")
 	}
-	if !EnrollRepoState("linked").Valid() || EnrollRepoState("missing").Valid() {
+	if !EnrollRepoState("linked").Valid() || !EnrollRepoState("retired").Valid() || EnrollRepoState("missing").Valid() {
 		t.Fatal("EnrollRepoState.Valid")
 	}
 	if !ToolAccountState("excluded").Valid() || ToolAccountState("active").Valid() {

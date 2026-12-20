@@ -83,4 +83,23 @@ func TestConnectorAckWireBytesFrozen(t *testing.T) {
 			t.Fatalf("wait rejections wire mismatch:\n got: %s\nwant: %s", got, want)
 		}
 	})
+
+	t.Run("installation verify", func(t *testing.T) {
+		linked := "alpha"
+		merged := "gamma"
+		entries := []installationVerifyResponseJSON{
+			{State: domain.EnrollRepoStateLinked, Linked: &linked},
+			{State: domain.EnrollRepoStateFree},
+			{State: domain.EnrollRepoStateRetired, MergedInto: &merged},
+			{State: domain.EnrollRepoStateExists},
+		}
+		got, err := json.Marshal(entries)
+		if err != nil {
+			t.Fatalf("marshal installation verify: %v", err)
+		}
+		want := `[{"state":"linked","linked":"alpha"},{"state":"free"},{"state":"retired","merged_into":"gamma"},{"state":"exists"}]`
+		if string(got) != want {
+			t.Fatalf("installation verify wire mismatch:\n got: %s\nwant: %s", got, want)
+		}
+	})
 }

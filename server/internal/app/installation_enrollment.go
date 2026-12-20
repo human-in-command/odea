@@ -16,7 +16,7 @@ import (
 
 // VerifyInstallationCodeResult describes the current eligibility of an installation code.
 type VerifyInstallationCodeResult struct {
-	State      string
+	State      domain.EnrollRepoState
 	Linked     string
 	MergedInto string
 }
@@ -116,7 +116,7 @@ func (s *EnrollmentService) VerifyInstallationCode(ctx context.Context, codeHash
 				return VerifyInstallationCodeResult{}, refusal
 			}
 			return VerifyInstallationCodeResult{
-				State:  "linked",
+				State:  domain.EnrollRepoStateLinked,
 				Linked: bound.Return.Name,
 			}, nil
 		}
@@ -124,7 +124,7 @@ func (s *EnrollmentService) VerifyInstallationCode(ctx context.Context, codeHash
 
 	machineName := strings.TrimSpace(rawMachine)
 	if machineName == "" {
-		return VerifyInstallationCodeResult{State: "free"}, nil
+		return VerifyInstallationCodeResult{State: domain.EnrollRepoStateFree}, nil
 	}
 	machineName, err = validateEnrollMachineName(machineName)
 	if err != nil {
@@ -133,7 +133,7 @@ func (s *EnrollmentService) VerifyInstallationCode(ctx context.Context, codeHash
 	if rec.OwnerUserID != nil {
 		return s.verifyOwnerMachineState(ctx, *rec.OwnerUserID, machineName)
 	}
-	return VerifyInstallationCodeResult{State: "free"}, nil
+	return VerifyInstallationCodeResult{State: domain.EnrollRepoStateFree}, nil
 }
 
 func (s *EnrollmentService) verifyOwnerMachineState(ctx context.Context, ownerUserID int64, machineName string) (VerifyInstallationCodeResult, error) {
@@ -150,15 +150,15 @@ func (s *EnrollmentService) verifyOwnerMachineState(ctx context.Context, ownerUs
 	}
 	if found {
 		return VerifyInstallationCodeResult{
-			State:      "retired",
+			State:      domain.EnrollRepoStateRetired,
 			MergedInto: mergedInto,
 		}, nil
 	}
 	activeCount, _ := s.machines.CountActiveTokensForOwnerMachineName(ctx, ownerUserID, machineName)
 	if activeCount > 0 {
-		return VerifyInstallationCodeResult{State: "exists"}, nil
+		return VerifyInstallationCodeResult{State: domain.EnrollRepoStateExists}, nil
 	}
-	return VerifyInstallationCodeResult{State: "free"}, nil
+	return VerifyInstallationCodeResult{State: domain.EnrollRepoStateFree}, nil
 }
 
 // EnrollInstallation exchanges a valid installation code for a fresh machine token.
