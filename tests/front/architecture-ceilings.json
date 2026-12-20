@@ -65,8 +65,6 @@
     "messages-events.js": 222,
     "messages-markdown.js": 174,
     "messages-stream.js": 224,
-    "network-init.js": 242,
-    "network-loop.js": 150,
     "participant-picker-catalog.js": 439,
     "participant-picker-models.js": 342,
     "participant-picker-submit.js": 181,
