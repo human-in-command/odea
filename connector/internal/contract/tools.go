@@ -158,12 +158,12 @@ type Terminates interface {
 // The sub-capabilities of odea/session.terminate: the machine finds a
 // session it did not spawn again by its tool key, or by its process.
 const (
-	ModeKey = "cle"
+	ModeKey = "key"
 	ModePID = "pid"
 )
 
 // EndOutsideLaunch: an odea/session.terminate action for a session the
-// machine did not spawn (`parametres.mode` = "hors_lancement", contract in
+// machine did not spawn (`parameters.mode` = "outside_launch", contract in
 // Odea's README, spawn and terminate section). Zero: unknown.
 type EndOutsideLaunch struct {
 	By         string // ModeKey or ModePID

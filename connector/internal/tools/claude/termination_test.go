@@ -119,7 +119,7 @@ const (
 
 func TestDeclaredModes(t *testing.T) {
 	b := newEndBench(t)
-	if m := b.c.Modes("odea/session.terminate", nil); strings.Join(m, ",") != "cle,pid" {
+	if m := b.c.Modes("odea/session.terminate", nil); strings.Join(m, ",") != "key,pid" {
 		t.Errorf("modes : %v", m)
 	}
 	if m := b.c.Modes("odea/host.session.spawn", nil); m != nil {
@@ -130,14 +130,14 @@ func TestDeclaredModes(t *testing.T) {
 	if m := b.c.Modes("odea/session.terminate", nil); m != nil {
 		t.Errorf("modes sans primitive : %v", m)
 	}
-	b.refused(contract.EndOutsideLaunch{By: "cle", SessionKey: k1}, "not supported")
+	b.refused(contract.EndOutsideLaunch{By: "key", SessionKey: k1}, "not supported")
 }
 
 func TestEndByKey(t *testing.T) {
 	b := newEndBench(t)
 	b.session(500, k1, "/d", "d500", "d500", "claude-desktop")
 	b.session(501, k2, "/d", "d501", "d501", "cli")
-	r, err := b.c.TerminateOutsideLaunch(contract.EndOutsideLaunch{By: "cle", SessionKey: k1, SessionID: 42})
+	r, err := b.c.TerminateOutsideLaunch(contract.EndOutsideLaunch{By: "key", SessionKey: k1, SessionID: 42})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,20 +179,20 @@ func TestEndRefused(t *testing.T) {
 	b.session(600, k2, "/depot", "d600-ancien", "d600-nouveau", "cli")
 
 	// unknown session
-	b.refused(contract.EndOutsideLaunch{By: "cle", SessionKey: "33333333-cccc-4ccc-8ccc-333333333333"}, "session unknown")
+	b.refused(contract.EndOutsideLaunch{By: "key", SessionKey: "33333333-cccc-4ccc-8ccc-333333333333"}, "session unknown")
 	b.refused(contract.EndOutsideLaunch{By: "pid", PID: 777, Cwd: "/depot"}, "session unknown")
 	// reused pid, by pid as by key
 	b.refused(contract.EndOutsideLaunch{By: "pid", PID: 600, SessionKey: k2}, "session unknown")
-	b.refused(contract.EndOutsideLaunch{By: "cle", SessionKey: k2}, "session unknown")
+	b.refused(contract.EndOutsideLaunch{By: "key", SessionKey: k2}, "session unknown")
 	// process of another session
 	b.refused(contract.EndOutsideLaunch{By: "pid", PID: 500, SessionKey: k2}, "another session")
 	b.refused(contract.EndOutsideLaunch{By: "pid", PID: 500, Cwd: "/ailleurs"}, "another folder")
 	b.refused(contract.EndOutsideLaunch{By: "pid", PID: 500}, "neither key nor folder")
 	// the key is served for another Odea session
 	b.c.deliveries.Keep(k1, fakeDeliverer{sid: 41})
-	b.refused(contract.EndOutsideLaunch{By: "cle", SessionKey: k1, SessionID: 42}, "Odea session 41")
+	b.refused(contract.EndOutsideLaunch{By: "key", SessionKey: k1, SessionID: 42}, "Odea session 41")
 	// parameters
-	b.refused(contract.EndOutsideLaunch{By: "cle"}, "without session key")
+	b.refused(contract.EndOutsideLaunch{By: "key"}, "without session key")
 	b.refused(contract.EndOutsideLaunch{By: "pid", PID: 1}, "valid pid")
 	b.refused(contract.EndOutsideLaunch{By: "job", SessionKey: k1}, "not supported")
 	if b.c.endDecided(k1) || b.c.endDecided(k2) {
@@ -206,7 +206,7 @@ func TestEndStopRefusedCancelled(t *testing.T) {
 	b := newEndBench(t)
 	b.session(500, k1, "/d", "d500", "d500", "cli")
 	b.fail = contract.NewRefusal("pid 500 réutilisé")
-	b.refused(contract.EndOutsideLaunch{By: "cle", SessionKey: k1}, "réutilisé")
+	b.refused(contract.EndOutsideLaunch{By: "key", SessionKey: k1}, "réutilisé")
 	if b.c.endDecided(k1) {
 		t.Error("fin restée décidée après un arrêt refusé")
 	}
@@ -217,7 +217,7 @@ func TestEndStopRefusedCancelled(t *testing.T) {
 func TestEndKnownDead(t *testing.T) {
 	b := newEndBench(t)
 	b.c.launchedList["j1"] = &launchedConversation{Job: "j1", Key: k1, Folder: "/d"}
-	r, err := b.c.TerminateOutsideLaunch(contract.EndOutsideLaunch{By: "cle", SessionKey: k1})
+	r, err := b.c.TerminateOutsideLaunch(contract.EndOutsideLaunch{By: "key", SessionKey: k1})
 	if err != nil || r.Key != k1 || !strings.Contains(r.Detail, "removed from connector wake-ups") {
 		t.Fatalf("%+v %v", r, err)
 	}

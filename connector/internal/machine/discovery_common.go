@@ -111,7 +111,7 @@ func nameWith(paths []string, taken map[string]bool, baseOf, dirOf func(string) 
 	for _, c := range paths {
 		b := baseOf(c)
 		if b == "" {
-			b = "racine"
+			b = "root"
 		}
 		base := cleanName(b)
 		name := base

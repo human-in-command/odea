@@ -26,7 +26,6 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // Settings of the wait.
@@ -77,19 +76,6 @@ func (p *Permissions) rep(r map[string]any) *pyjson.Object {
 	return o
 }
 
-// wireOptions: the choices the hook shim offers, in the server's words.
-func wireOptions(v any) any {
-	l, ok := v.([]any)
-	if !ok {
-		return v
-	}
-	out := make([]any, len(l))
-	for i, x := range l {
-		out[i] = words.Wire(words.PermissionDecision, x)
-	}
-	return out
-}
-
 func refusalCode(err error) (int, string) {
 	var rf *api.Refusal
 	if errors.As(err, &rf) {
@@ -133,7 +119,7 @@ func (p *Permissions) handle(req map[string]any, pid int, aPID bool, c net.Conn)
 	}
 	body := map[string]any{"session_id": sid, "request_id": did, "type": "tool",
 		"tool": sig["tool_name"], "input": sig["input"], "input_truncated": pyjson.Truthy(sig["input_truncated"]),
-		"input_sha256": sig["input_sha256"], "options": wireOptions(sig["options"]), "since": sig["since"],
+		"input_sha256": sig["input_sha256"], "options": sig["options"], "since": sig["since"],
 		"expires_on": sig["expires_on"]}
 	if _, err := p.Call("PUT", "/api/v3/connector/permissions", body, permissionPUTTimeout); err != nil {
 		if code, e := refusalCode(err); code == 403 && e == "permission_answers_disabled" {
