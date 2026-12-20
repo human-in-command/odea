@@ -109,6 +109,3 @@ func TestFirstPromptWithoutRoom(t *testing.T) {
 		t.Fatalf("%q %q", x, n)
 	}
 }
-
-// busy: a resume turn is in progress.
-func busy(q *turnspine.Queue[*conversation]) bool { return q.InProgress() }

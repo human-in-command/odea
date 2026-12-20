@@ -28,13 +28,9 @@ const (
 
 var errProcessExited = turnspine.ErrProcessExited
 
-func (a *Agent) tailOf(ev *persistedTurn) tailOfTurn { return turnspine.TailOf(a.machine, ev) }
-
 func (a *Agent) alive(pid int, start string) bool { return turnspine.Alive(a.machine, pid, start) }
 
 func (a *Agent) turnBusy(c *conversation) bool { return turnspine.TurnBusy(a, c) }
-
-func (a *Agent) wouldBeCut(c *conversation) bool { return turnspine.WouldBeCut(a, c) }
 
 // TurnsInFlight: contract.TurnsInFlight.
 func (a *Agent) TurnsInFlight() []string { return turnspine.TurnsInFlight(a, "vibe") }
@@ -55,10 +51,6 @@ func (a *Agent) turnsRoot() string {
 		return a.turnsFolder
 	}
 	return turnspine.DefaultTurnsRoot("vibe")
-}
-
-func (a *Agent) outputPaths(unit string) (string, string, error) {
-	return turnspine.OutputPaths(a.turnsRoot(), unit)
 }
 
 // exportDirFor: per-turn `--output-dir` path under the connector's turns folder.
@@ -97,10 +89,6 @@ func stopPid(pid int) error { return turnspine.StopPid(pid) }
 func (a *Agent) acknowledgeMessages(c *conversation, ids []string) {
 	turnspine.Acknowledge(a, c.SpineKey(), ids)
 }
-
-func (a *Agent) alreadyAcked(key, id string) bool { return turnspine.AlreadyAcked(a, key, id) }
-
-func (a *Agent) removeAck(key, id string) { turnspine.RemoveAck(a, key, id) }
 
 var (
 	_ contract.TurnsInFlight = (*Agent)(nil)

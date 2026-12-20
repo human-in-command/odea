@@ -84,16 +84,6 @@ func slicesContains(l []string, s string) bool {
 	return false
 }
 
-func hasArg(args []string, flag string) bool {
-	for _, a := range args {
-		name, _, _ := strings.Cut(a, "=")
-		if name == flag {
-			return true
-		}
-	}
-	return false
-}
-
 // turnArgs: builds the CLI arguments of a turn (POSIX form; on Windows the
 // command goes through powershell, see commandFor).
 func turnArgs(t Turn) []string {
