@@ -306,7 +306,6 @@ func TestGenerateSealedInterfaceNullMarker(t *testing.T) {
 		}
 	}
 }
-
 func TestGenerateReadsAllFuncWithUntypedConstants(t *testing.T) {
 	decls := "type reply struct{ S state `json:\"s\"` }\n" +
 		"type state string\n" +
