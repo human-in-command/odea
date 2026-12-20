@@ -622,6 +622,45 @@ func (f *fakeUIRepo) ListHumanThreadParticipations(context.Context, []int64) ([]
 func (f *fakeUIRepo) ListOverviewGuestVolumes(context.Context, []int64, []int64, time.Time, time.Time) ([]ports.UIOverviewAgentThreadCountRow, error) {
 	return nil, nil
 }
+func (f *fakeUIRepo) ListOverviewThreads(context.Context, int64, time.Time, bool) ([]ports.UIOverviewThreadRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadTotals(context.Context, []int64) (map[int64]int, error) {
+	return map[int64]int{}, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadMessages(context.Context, []int64, time.Time) ([]ports.UIOverviewThreadMessageRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadParticipants(context.Context, []int64) ([]ports.UIOverviewThreadParticipantRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadHumanMembers(context.Context, []int64) ([]ports.UIOverviewHumanMemberRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadWakeups(context.Context, []int64) (map[int64]ports.UIOverviewThreadWakeupRow, error) {
+	return map[int64]ports.UIOverviewThreadWakeupRow{}, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadGuestCounts(context.Context, []int64) (map[int64]int, error) {
+	return map[int64]int{}, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadLast3(context.Context, []int64) ([]ports.UIOverviewLast3Row, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewAvailabilities(context.Context, int64, time.Time) ([]ports.UIOverviewAvailabilityRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewUserTeams(context.Context, int64) ([]ports.UIOverviewUserTeamRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewTeamMembers(context.Context, []int64) ([]ports.UIOverviewTeamMemberRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewOrgCounts(context.Context, []int64) ([]ports.UIOverviewOrgCountRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListSessionThreadLinks(context.Context, []int64) ([]ports.UISessionThreadLink, error) {
+	return nil, nil
+}
 
 type memEventBus struct {
 	mu   sync.Mutex
