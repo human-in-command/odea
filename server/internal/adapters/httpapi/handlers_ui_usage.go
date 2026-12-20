@@ -79,9 +79,14 @@ func (rt *Router) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		quotaShares, byProv := computeUsageQuotaShares(activeRaw, view.snap, view.levelChoices, view.levelOverrides)
 		quotaDeltas = byProv
 		accumulateUsageSessions(activeRaw, view.snap, view.sessionSpaces, view.levelChoices, view.levelOverrides, quotaShares, &acc, filters.Since, filters.Until, &toolCacheInputs)
+		measuresByID := make(map[int64]apiv3.UsageMeasureTotals, len(view.screen.Sessions))
+		for _, s := range view.screen.Sessions {
+			measuresByID[s.Item.ID] = s.Item.Measures
+		}
 		for i := range acc.sessionsOut {
-			m := view.screen.Sessions[i].Item.Measures
-			acc.sessionsOut[i].Measures = &m
+			if m, ok := measuresByID[acc.sessionsOut[i].ID]; ok {
+				acc.sessionsOut[i].Measures = &m
+			}
 		}
 	}
 

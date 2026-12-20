@@ -91,11 +91,6 @@ func (rt *Router) handleConnectorConfig(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-type connectorFoldersResponseJSON struct {
-	Machine string   `json:"machine"`
-	Folders []string `json:"folders"`
-}
-
 func (rt *Router) handleConnectorFolders(w http.ResponseWriter, r *http.Request) {
 	actor, ok := rt.requireConnectorMachine(w, r)
 	if !ok {
@@ -106,23 +101,10 @@ func (rt *Router) handleConnectorFolders(w http.ResponseWriter, r *http.Request)
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, connectorFoldersResponseJSON{
+	WriteJSON(w, http.StatusOK, apiv3.ConnectorFoldersResponse{
 		Machine: actor.MachineName,
 		Folders: folders,
 	})
-}
-
-type sessionMetricAckEntryJSON struct {
-	SessionID            int64                    `json:"session_id"`
-	Taken                bool                     `json:"taken"`
-	Code                 *domain.ConnectorAckCode `json:"code,omitempty"`
-	Reason               *string                  `json:"reason,omitempty"`
-	AutoHandoffTriggered *bool                    `json:"auto_handoff_triggered,omitempty"`
-	ObservedCompactions  *[]int64                 `json:"observed_compactions,omitempty"`
-}
-
-type sessionsMetricsResponseJSON struct {
-	Sessions []sessionMetricAckEntryJSON `json:"sessions"`
 }
 
 type connectorSessionMetricRequest struct {
@@ -210,10 +192,10 @@ func (rt *Router) finishIdleTakenSessions(ctx context.Context, acks []app.Connec
 	}
 }
 
-func sessionMetricAckEntries(acks []app.ConnectorSessionAck) []sessionMetricAckEntryJSON {
-	out := make([]sessionMetricAckEntryJSON, 0, len(acks))
+func sessionMetricAckEntries(acks []app.ConnectorSessionAck) []apiv3.SessionMetricAckEntry {
+	out := make([]apiv3.SessionMetricAckEntry, 0, len(acks))
 	for _, a := range acks {
-		entry := sessionMetricAckEntryJSON{
+		entry := apiv3.SessionMetricAckEntry{
 			SessionID: a.SessionID,
 			Taken:     a.Taken,
 		}
@@ -274,18 +256,7 @@ func (rt *Router) handleConnectorSessionsMetrics(w http.ResponseWriter, r *http.
 		}
 	}
 	rt.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, "session.metrics")
-	WriteJSON(w, http.StatusOK, sessionsMetricsResponseJSON{Sessions: sessionMetricAckEntries(acks)})
-}
-
-type activityAckEntryJSON struct {
-	SessionID int64                    `json:"session_id"`
-	Taken     bool                     `json:"taken"`
-	Code      *domain.ConnectorAckCode `json:"code,omitempty"`
-	Reason    *string                  `json:"reason,omitempty"`
-}
-
-type connectorActivityResponseJSON struct {
-	Sessions []activityAckEntryJSON `json:"sessions"`
+	WriteJSON(w, http.StatusOK, apiv3.SessionsMetricsResponse{Sessions: sessionMetricAckEntries(acks)})
 }
 
 type connectorActivityPermissionRequest struct {
@@ -357,10 +328,10 @@ func connectorActivityItems(sessions []connectorActivitySessionRequest) []app.Co
 	return items
 }
 
-func activityAckEntries(acks []app.ConnectorSessionAck) []activityAckEntryJSON {
-	out := make([]activityAckEntryJSON, 0, len(acks))
+func activityAckEntries(acks []app.ConnectorSessionAck) []apiv3.ActivityAckEntry {
+	out := make([]apiv3.ActivityAckEntry, 0, len(acks))
 	for _, a := range acks {
-		entry := activityAckEntryJSON{
+		entry := apiv3.ActivityAckEntry{
 			SessionID: a.SessionID,
 			Taken:     a.Taken,
 		}
@@ -407,5 +378,5 @@ func (rt *Router) handleConnectorActivity(w http.ResponseWriter, r *http.Request
 		}
 	}
 	rt.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, "session.activity")
-	WriteJSON(w, http.StatusOK, connectorActivityResponseJSON{Sessions: activityAckEntries(acks)})
+	WriteJSON(w, http.StatusOK, apiv3.ConnectorActivityResponse{Sessions: activityAckEntries(acks)})
 }

@@ -242,7 +242,7 @@ func authMiddleware(authSvc *app.AuthService, logger *slog.Logger) func(http.Han
 			if isSignedAttachmentDownloadRequest(r) &&
 				!creds.HasInterfaceHdr &&
 				strings.TrimSpace(r.Header.Get("X-Odea-Token")) == "" &&
-				strings.TrimSpace(r.Header.Get("X-Odea-Passerelle")) == "" {
+				strings.TrimSpace(r.Header.Get("X-Odea-Gateway")) == "" {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -255,7 +255,7 @@ func authMiddleware(authSvc *app.AuthService, logger *slog.Logger) func(http.Han
 				WriteError(w, r, logger, domain.Unauthorized(
 					apiv3.CodeMissingToken,
 					"Authentication is required for this endpoint.",
-					"Provide X-Odea-Token, an interface session cookie, or X-Odea-Passerelle.",
+					"Provide X-Odea-Token, an interface session cookie, or X-Odea-Gateway.",
 				))
 				return
 			}
@@ -263,7 +263,7 @@ func authMiddleware(authSvc *app.AuthService, logger *slog.Logger) func(http.Han
 				WriteError(w, r, logger, domain.Unauthorized(
 					apiv3.CodeAccessDenied,
 					"Gateway tokens are restricted to /api/v3/gateway/* routes.",
-					"Use the /api/v3/gateway/thread endpoint with X-Odea-Passerelle.",
+					"Use the /api/v3/gateway/thread endpoint with X-Odea-Gateway.",
 				))
 				return
 			}
@@ -293,7 +293,7 @@ func readInterfaceCookie(r *http.Request) string {
 func extractCredentials(r *http.Request) app.AuthCredentials {
 	machineToken := r.Header.Get("X-Odea-Token")
 	sessionRef := r.Header.Get("X-Odea-Session")
-	gatewayToken := r.Header.Get("X-Odea-Passerelle")
+	gatewayToken := r.Header.Get("X-Odea-Gateway")
 	hasInterfaceHdr := strings.TrimSpace(r.Header.Get("X-Odea-Interface")) == "1"
 	// Browser EventSource cannot attach custom headers; allow cookie-only auth on
 	// the read-only SSE stream endpoint.

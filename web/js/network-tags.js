@@ -21,7 +21,7 @@ import { duration, kTokens, knownState, tokensPerHourText } from './activity-pur
 import { graph } from './network-graph.js';
 import { liveContextMetrics, showsHibernatedBadge } from './warm-hibernate-pure.js';
 import { modelPill } from './model-pure.js';
-import { paletteScene } from './network.js';
+import { paletteScene } from './network-palette.js';
 import { passes } from './network-sieve.js';
 import { repoG5 } from './network-g5-facts.js';
 import { tp } from './i18n-pure.js';

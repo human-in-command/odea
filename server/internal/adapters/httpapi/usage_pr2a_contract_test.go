@@ -308,3 +308,83 @@ func TestUsageRoutesParityFiltersSliceAndQueryValidation(t *testing.T) {
 		t.Fatalf("Compare.Total.Calls = (%v, %v), want (4, true)", apiOut.Compare.Total.Calls, apiOut.Compare.Total.CallsPartial)
 	}
 }
+
+func TestUsageAgentWithUnknownCallerSpacesFailsClosed(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	acc := int64(5)
+	repo := &pr2aStubUsageRepo{
+		sessions: []ports.UsageSessionRow{{
+			ID: 101, Code: "w1", Role: "Dev", Agent: "a1", AgentType: "claude",
+			Machine: "box", Repo: "r", ToolAccountID: &acc, AccountProvider: "anthropic",
+			BillingTier: domain.BillingTierPaid, StartedAt: now.Add(-time.Hour), InTok: 10,
+		}},
+		samples: map[int64][]domain.UsageMinuteSample{},
+	}
+	// The caller session 999 is absent from the resolved space map (lookup failed or unknown).
+	rt := newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{101: {Keys: []string{"work"}}})
+	sessActor := domain.Actor{Kind: domain.ActorSession, UserID: 7, SessionID: 999, AgentID: 3}
+	rec := callRouterHandler(t, rt.handleUsage, sessActor, "/api/v3/usage?window=24h&context=all")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+	}
+	var out apiv3.UsageResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Sessions) != 0 {
+		t.Fatalf("agent with unknown spaces saw %d sessions, want 0", len(out.Sessions))
+	}
+
+	// Caller with AllSpaces sees the work session.
+	rt = newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{101: {Keys: []string{"work"}}, 999: {AllSpaces: true}})
+	rec = callRouterHandler(t, rt.handleUsage, sessActor, "/api/v3/usage?window=24h&context=all")
+	out = apiv3.UsageResponse{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Sessions) != 1 {
+		t.Fatalf("AllSpaces agent saw %d sessions, want 1", len(out.Sessions))
+	}
+}
+
+func TestUIUsageMeasuresMatchedBySessionIDWithFilteredRow(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	paid, free := int64(1), int64(2)
+	repo := &pr2aStubUsageRepo{
+		sessions: []ports.UsageSessionRow{
+			{ID: 21, Code: "a", Role: "A", Agent: "a", AgentType: "claude", Machine: "box", Repo: "r", ToolAccountID: &free,
+				AccountProvider: "google", BillingTier: domain.BillingTierFree, StartedAt: now.Add(-time.Hour), InTok: 111},
+			{ID: 22, Code: "b", Role: "B", Agent: "b", AgentType: "claude", Machine: "box", Repo: "r", ToolAccountID: &paid,
+				AccountProvider: "anthropic", BillingTier: domain.BillingTierPaid, StartedAt: now.Add(-time.Hour), InTok: 222},
+		},
+		samples: map[int64][]domain.UsageMinuteSample{},
+	}
+	rt := newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{})
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
+	q := "?window=24h&billing_tier=paid"
+	var apiOut apiv3.UsageResponse
+	var uiOut uiUsageResponse
+	if err := json.Unmarshal(callRouterHandler(t, rt.handleUsage, op, "/api/v3/usage"+q).Body.Bytes(), &apiOut); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(callRouterHandler(t, rt.handleUIUsageParity, op, "/api/v3/ui/usage"+q).Body.Bytes(), &uiOut); err != nil {
+		t.Fatal(err)
+	}
+	want := map[int64]apiv3.UsageMeasureTotals{}
+	for _, s := range apiOut.Sessions {
+		want[s.ID] = s.Measures
+	}
+	for _, s := range uiOut.Sessions {
+		if s.Measures == nil {
+			continue
+		}
+		w, ok := want[s.ID]
+		if !ok || !reflect.DeepEqual(*s.Measures, w) {
+			t.Fatalf("session %d measures %+v do not match API %+v", s.ID, s.Measures, w)
+		}
+	}
+}

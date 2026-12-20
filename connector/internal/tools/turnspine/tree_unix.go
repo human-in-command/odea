@@ -46,37 +46,91 @@ func WaitWriters(pid int) {
 	}
 }
 
-// StopPid: kills a process group, SIGTERM then SIGKILL.
+const stopGrace = 5 * time.Second
+
+// turnTargetSet: what a stop signals besides the leader's process group — the
+// turn's detached descendants and its dedicated scope (see tree_linux.go).
+type turnTargetSet interface {
+	signalAll(sig syscall.Signal, leaderPID int)
+	anyAlive(leaderPID int) bool
+}
+
+// stopEnv: the system calls of a stop, injectable so the SIGTERM → SIGKILL
+// escalation is unit tested without a real process or a real wait.
+type stopEnv struct {
+	kill    func(pid int, sig syscall.Signal) error // a negative pid is a process group
+	capture func(pid int) turnTargetSet
+	now     func() time.Time
+	sleep   func(time.Duration)
+	after   func(time.Duration) <-chan time.Time
+}
+
+var systemStop = stopEnv{
+	kill:    func(pid int, sig syscall.Signal) error { return syscall.Kill(pid, sig) },
+	capture: func(pid int) turnTargetSet { return captureTurnTargets(pid) },
+	now:     time.Now,
+	sleep:   time.Sleep,
+	after:   time.After,
+}
+
+// StopPid: kills a process group (and any detached turn descendants/scope),
+// SIGTERM then SIGKILL.
 func StopPid(pid int) error {
 	if pid <= 0 {
 		return nil
 	}
-	if err := syscall.Kill(-pid, syscall.SIGTERM); err != nil {
-		return syscall.Kill(pid, syscall.SIGKILL)
+	return stopPid(systemStop, pid)
+}
+
+func stopPid(env stopEnv, pid int) error {
+	targets := env.capture(pid)
+	if err := env.kill(-pid, syscall.SIGTERM); err != nil {
+		_ = env.kill(pid, syscall.SIGKILL)
 	}
-	end := time.Now().Add(5 * time.Second)
-	for time.Now().Before(end) {
-		if syscall.Kill(-pid, 0) != nil {
+	targets.signalAll(syscall.SIGTERM, pid)
+	end := env.now().Add(stopGrace)
+	for env.now().Before(end) {
+		if env.kill(-pid, 0) != nil && !targets.anyAlive(pid) {
 			return nil
 		}
-		time.Sleep(20 * time.Millisecond)
+		env.sleep(20 * time.Millisecond)
 	}
-	_ = syscall.Kill(-pid, syscall.SIGKILL)
+	_ = env.kill(-pid, syscall.SIGKILL)
+	targets.signalAll(syscall.SIGKILL, pid)
 	return nil
 }
 
-// StopTree: kills the turn's process tree, SIGTERM then SIGKILL.
+// StopTree: kills the turn's process tree (and any detached turn
+// descendants/scope), SIGTERM then SIGKILL.
 func StopTree(c *exec.Cmd, done <-chan struct{}) error {
-	pid := c.Process.Pid
-	if err := syscall.Kill(-pid, syscall.SIGTERM); err != nil {
-		return c.Process.Kill()
+	return stopTree(systemStop, c.Process.Pid, func() { _ = c.Process.Kill() }, done)
+}
+
+func stopTree(env stopEnv, pid int, killLeader func(), done <-chan struct{}) error {
+	targets := env.capture(pid)
+	if err := env.kill(-pid, syscall.SIGTERM); err != nil {
+		killLeader()
 	}
+	targets.signalAll(syscall.SIGTERM, pid)
+	deadline := env.now().Add(stopGrace)
 	select {
 	case <-done:
+		if !targets.anyAlive(pid) {
+			return nil
+		}
+	case <-env.after(stopGrace):
+		_ = env.kill(-pid, syscall.SIGKILL)
+		targets.signalAll(syscall.SIGKILL, pid)
 		return nil
-	case <-time.After(5 * time.Second):
 	}
-	_ = syscall.Kill(-pid, syscall.SIGKILL)
+	for env.now().Before(deadline) {
+		if !targets.anyAlive(pid) {
+			return nil
+		}
+		env.sleep(20 * time.Millisecond)
+	}
+	_ = env.kill(-pid, syscall.SIGKILL)
+	targets.signalAll(syscall.SIGKILL, pid)
 	return nil
 }
 

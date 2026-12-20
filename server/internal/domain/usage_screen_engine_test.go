@@ -267,28 +267,28 @@ func TestUsageSessionVisibleToActorEnforcesSpaceIsolation(t *testing.T) {
 	allSpace := SpaceSet{AllSpaces: true}
 	unclassified := SpaceSet{}
 
-	if !UsageSessionVisibleToActor(op, SpaceSet{}, personalSpace, SpaceKeyAll) {
+	if !UsageSessionVisibleToActor(op, SpaceSet{}, true, personalSpace, SpaceKeyAll) {
 		t.Fatal("operator with context=all must see personal space")
 	}
-	if UsageSessionVisibleToActor(op, SpaceSet{}, personalSpace, "work") {
+	if UsageSessionVisibleToActor(op, SpaceSet{}, true, personalSpace, "work") {
 		t.Fatal("operator with context=work must not see personal space")
 	}
-	if UsageSessionVisibleToActor(sess, workSpace, personalSpace, SpaceKeyAll) {
+	if UsageSessionVisibleToActor(sess, workSpace, true, personalSpace, SpaceKeyAll) {
 		t.Fatal("work-scoped agent session must NOT see personal-space session even with context=all")
 	}
-	if UsageSessionVisibleToActor(sess, workSpace, personalSpace, "personal") {
+	if UsageSessionVisibleToActor(sess, workSpace, true, personalSpace, "personal") {
 		t.Fatal("work-scoped agent session must NOT see personal-space session even when requesting context=personal")
 	}
-	if !UsageSessionVisibleToActor(sess, workSpace, workSpace, SpaceKeyAll) {
+	if !UsageSessionVisibleToActor(sess, workSpace, true, workSpace, SpaceKeyAll) {
 		t.Fatal("work-scoped agent session must see work-space session")
 	}
-	if !UsageSessionVisibleToActor(sess, workSpace, allSpace, SpaceKeyAll) {
+	if !UsageSessionVisibleToActor(sess, workSpace, true, allSpace, SpaceKeyAll) {
 		t.Fatal("work-scoped agent session must see all-spaces session")
 	}
-	if !UsageSessionVisibleToActor(sess, workSpace, unclassified, SpaceKeyAll) {
+	if !UsageSessionVisibleToActor(sess, workSpace, true, unclassified, SpaceKeyAll) {
 		t.Fatal("work-scoped agent session must see unclassified session like owner under work filter")
 	}
-	if !UsageSessionVisibleToActor(sess, unclassified, personalSpace, SpaceKeyAll) {
+	if !UsageSessionVisibleToActor(sess, unclassified, true, personalSpace, SpaceKeyAll) {
 		t.Fatal("unclassified agent session follows contextMode like owner")
 	}
 }
@@ -306,4 +306,13 @@ func measuresEqual(a, b apiv3.UsageMeasureTotals) bool {
 		eqPtr(a.CacheRead, b.CacheRead) && a.CacheReadPartial == b.CacheReadPartial &&
 		eqPtr(a.Output, b.Output) && a.OutputPartial == b.OutputPartial &&
 		eqPtr(a.TotalInput, b.TotalInput) && a.TotalInputPartial == b.TotalInputPartial
+	if UsageSessionVisibleToActor(sess, SpaceSet{}, false, unclassified, SpaceKeyAll) {
+		t.Fatal("agent session with unknown caller spaces must fail closed")
+	}
+	if !UsageSessionVisibleToActor(sess, allSpace, true, personalSpace, SpaceKeyAll) {
+		t.Fatal("AllSpaces agent session must see personal-space session under context=all")
+	}
+	if !UsageSessionVisibleToActor(op, SpaceSet{}, false, personalSpace, SpaceKeyAll) {
+		t.Fatal("operator visibility must not depend on caller space lookup")
+	}
 }

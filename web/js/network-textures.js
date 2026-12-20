@@ -11,7 +11,7 @@ import { DA, drawBurst, drawCrystal, drawDisk, drawFut, drawHead, drawRing, draw
 import { graph } from './network-graph.js';
 import { LIGHT } from './network-pure.js';
 import { iconShape, iconSign } from './network-icons.js';
-import { paletteScene } from './network.js';
+import { paletteScene } from './network-palette.js';
 
 // -- the scene background -------------------------------------------
 //

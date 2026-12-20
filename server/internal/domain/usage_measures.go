@@ -156,12 +156,18 @@ func medianInt64(vals []int64) *float64 {
 // Operators see every session visible under contextMode. Agent sessions are
 // additionally bounded to their own space set when pinned to specific spaces,
 // so an agent never sees sessions belonging exclusively to another space.
-func UsageSessionVisibleToActor(actor Actor, callerSpaces, targetSpaces SpaceSet, contextMode string) bool {
+// callerKnown tells a caller whose spaces were resolved (possibly none) from
+// one whose spaces are unknown (lookup failed or absent): an agent session
+// with unknown spaces sees nothing, so a transient error never widens access.
+func UsageSessionVisibleToActor(actor Actor, callerSpaces SpaceSet, callerKnown bool, targetSpaces SpaceSet, contextMode string) bool {
 	if !SpaceSetVisible(targetSpaces, contextMode) {
 		return false
 	}
 	if actor.Kind != ActorSession {
 		return true
+	}
+	if !callerKnown {
+		return false
 	}
 	if callerSpaces.AllSpaces {
 		return true

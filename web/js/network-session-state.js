@@ -8,7 +8,8 @@
  */
 
 import { activitySession } from './activity.js';
-import { agentColor, paletteScene, replayCut, repoSlot } from './network.js';
+import { agentColor, paletteScene, repoSlot } from './network-palette.js';
+import { replayCut } from './network-timeline.js';
 import { graph } from './network-graph.js';
 import { h, sessionState } from './core.js';
 import { isBackgroundJobDetail, knownState, sessionActivityState } from './activity-pure.js';

@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { HALO_K, colorsHuman, openGuest, paletteScene } from './network.js';
+import { HALO_K, colorsHuman, openGuest, paletteScene } from './network-palette.js';
 import { accountOf, toolOf } from './network-pure.js';
 import { backgroundTexture, gradientRing, icon, iconTexture, ringTexture, stripTexture } from './network-textures.js';
 import { editorialGoldMat } from './network-metal.js';

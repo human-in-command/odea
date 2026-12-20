@@ -159,6 +159,8 @@ func invalidUsageField(field, raw, whatToDo string) error {
 	)
 }
 
+// resolveUsageSessionSpaces loads session spaces. The usageSpacesFn hook is a
+// test seam only: it lets contract tests run without a database.
 func (rt *Router) resolveUsageSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet {
 	if rt.usageSpacesFn != nil {
 		return rt.usageSpacesFn(ctx, userID, sessionIDs)
@@ -187,14 +189,14 @@ func (rt *Router) computeUsageView(
 				spaceQueryIDs = append(spaceQueryIDs, actor.SessionID)
 			}
 			view.sessionSpaces = rt.resolveUsageSessionSpaces(ctx, actor.UserID, spaceQueryIDs)
-			callerSpaces := view.sessionSpaces[actor.SessionID]
+			callerSpaces, callerKnown := view.sessionSpaces[actor.SessionID]
 
 			view.levelOverrides = rt.loadUserLevelOverridesByOwners(ctx, []int64{actor.UserID})[actor.UserID]
 			view.levelChoices = rt.loadUserLevelModelChoicesByOwners(ctx, []int64{actor.UserID})[actor.UserID]
 
 			visible := make([]ports.UsageSessionRow, 0, len(snap.Sessions))
 			for _, row := range snap.Sessions {
-				if domain.UsageSessionVisibleToActor(actor, callerSpaces, view.sessionSpaces[row.ID], contextMode) {
+				if domain.UsageSessionVisibleToActor(actor, callerSpaces, callerKnown, view.sessionSpaces[row.ID], contextMode) {
 					visible = append(visible, row)
 				}
 			}
