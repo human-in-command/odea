@@ -14879,11 +14879,33 @@ components:
         state: {}
     CatalogPayload:
       type: object
+      required:
+      - api_version
+      - auth
+      - capabilities
+      - contract
+      - features
+      - server_version
+      - version
       properties:
+        api_version:
+          type: string
+        auth:
+          type: array
+          nullable: true
+          items:
+            type: string
         capabilities:
           type: array
+          nullable: true
           items:
             type: object
+            required:
+            - id
+            - label
+            - level
+            - method
+            - scope
             properties:
               id: {}
               label: {}
@@ -14905,20 +14927,27 @@ components:
                 - session
                 - tool_account
         contract: {}
-        models:
-          type: array
-          items:
-            type: object
-            properties:
-              id: {}
-              reliability:
-                type: string
-                enum:
-                - assumed
-                - observed
-                - official
-              source: {}
-              window: {}
+        features:
+          type: object
+          required:
+          - enrollment
+          - machines
+          - metrics
+          - sessions
+          - welcome
+          properties:
+            enrollment:
+              type: boolean
+            machines:
+              type: boolean
+            metrics:
+              type: boolean
+            sessions:
+              type: boolean
+            welcome:
+              type: boolean
+        server_version:
+          type: string
         version: {}
     CeremonyBody:
       properties:
