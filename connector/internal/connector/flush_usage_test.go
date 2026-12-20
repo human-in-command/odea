@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // TestFlushTarget: the session a terminate action names, read from its
@@ -33,20 +34,22 @@ func TestFlushTarget(t *testing.T) {
 
 // TestSessionIDOfKey: the server id of a session key among the served ones.
 func TestSessionIDOfKey(t *testing.T) {
-	list := []*pyjson.Object{
-		pyjson.O("session_id", 5, "session_key", "a"),
-		pyjson.O("session_id", 7, "session_key", "b"),
-		pyjson.O("session_key", "c"), // no id: not usable
+	list := []ServedSession{
+		{Session: apiv3.Session{SessionID: 5, SessionKey: s("a")}, hasIntID: true, idKey: "5"},
+		{Session: apiv3.Session{SessionID: 7, SessionKey: s("b")}, hasIntID: true, idKey: "7"},
+		{Session: apiv3.Session{SessionID: 0, SessionKey: s("z")}, hasIntID: true, idKey: "0"},
+		{Session: apiv3.Session{SessionKey: s("c")}}, // no id: not usable
 	}
 	cases := []struct {
 		name     string
-		sessions []*pyjson.Object
+		sessions []ServedSession
 		key      string
 		want     int64
 		wantOK   bool
 	}{
 		{"first match", list, "a", 5, true},
 		{"second match", list, "b", 7, true},
+		{"zero session_id", list, "z", 0, true},
 		{"key without id", list, "c", 0, false},
 		{"unknown key", list, "zz", 0, false},
 		{"empty key", list, "", 0, false},
@@ -64,11 +67,11 @@ func TestSessionIDOfKey(t *testing.T) {
 // answer (same as ReadSessions).
 func TestServedSessions(t *testing.T) {
 	r := pyjson.O("sessions", []any{pyjson.O("session_id", 1), pyjson.O("session_key", "x"), 3, "noise"})
-	got := servedSessions(r)
+	got := servedSessions(nil, r)
 	if len(got) != 1 {
 		t.Fatalf("%d sessions kept, want 1", len(got))
 	}
-	if n, ok := pyjson.Int(got[0].Get("session_id")); !ok || n != 1 {
-		t.Errorf("kept session: (%d, %v)", n, ok)
+	if got[0].SessionID != 1 {
+		t.Errorf("kept session: %d", got[0].SessionID)
 	}
 }

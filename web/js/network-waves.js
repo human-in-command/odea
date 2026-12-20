@@ -6,7 +6,7 @@
  * they say, from network-waves-pure.js.
  */
 
-import { paletteScene } from './network.js';
+import { paletteScene } from './network-palette.js';
 import { WAVES, waveReach } from './network-waves-pure.js';
 
 const VERTEX = `

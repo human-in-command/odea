@@ -133,7 +133,7 @@ function resultText(r) {
     const why = String(r.reason || r.code || tp('rl.refused_short')).replace(/^Fin refusée\s*:\s*/, '').replace(/\.$/, '');
     return tp('gs.refused_session', { why });
   }
-  if (r.mode === 'agora_only') return tp('gs.closed_in_agora');
+  if (r.mode === 'odea_only') return tp('gs.closed_in_agora');
   return tp('gs.stop_requested');
 }
 
