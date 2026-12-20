@@ -726,6 +726,19 @@ export interface Apiv3UsagePaidQuotaWindow {
   cache_duration_s: number | null;
 }
 
+/** Go: odea/shared/apiv3.UsageResponse */
+export interface Apiv3UsageResponse {
+  now: string;
+  filter: Apiv3UsageFilterState;
+  headline?: Apiv3UsageHeadline;
+  subscriptions?: Apiv3UsageSubscriptionsSummary;
+  handoffs?: Apiv3UsageHandoffsSummary;
+  context_cost?: Apiv3UsageContextCostSummary;
+  rhythm: Apiv3UsageRhythm;
+  compare: Apiv3UsageCompare;
+  sessions: Apiv3UsageSessionItem[] | null;
+}
+
 /** Go: odea/shared/apiv3.UsageRhythm */
 export interface Apiv3UsageRhythm {
   step_s: number;
@@ -748,6 +761,36 @@ export interface Apiv3UsageRhythmBar {
 export interface Apiv3UsageRhythmBarGroup {
   key: string;
   measures: Apiv3UsageMeasureTotals;
+}
+
+/** Go: odea/shared/apiv3.UsageSessionItem */
+export interface Apiv3UsageSessionItem {
+  id: number;
+  code: string | null;
+  role: string | null;
+  agent: string;
+  tool: string;
+  machine: string;
+  repository: string;
+  model: string | null;
+  reasoning: string | null;
+  level: Apiv3CognitiveLevel | null;
+  tool_account_id: number | null;
+  provider: string;
+  account_label: string | null;
+  billing_tier: Apiv3BillingTier | null;
+  launcher: string | null;
+  thread_id: number | null;
+  thread_subject: string | null;
+  context_used: number | null;
+  context_max: number | null;
+  context_nature: string | null;
+  open: boolean;
+  started_at: string;
+  ended_at: string | null;
+  measures: Apiv3UsageMeasureTotals;
+  lineage?: Apiv3UsageLineageStep[];
+  lineage_count?: number;
 }
 
 /** Go: odea/shared/apiv3.UsageSleepSummary */
@@ -9367,6 +9410,7 @@ export interface Routes {
   'GET /api/v3/ui/tool-accounts': ListUIToolAccountsResponseJSON;
   'GET /api/v3/ui/usage': UiUsageResponse;
   'GET /api/v3/ui/version': UiVersionResponse;
+  'GET /api/v3/usage': Apiv3UsageResponse;
   'PATCH /api/v3/admin/feedback/{id}': AgentFeedbackItem;
   'PATCH /api/v3/admin/presets/{preset_id}': UiPreset;
   'PATCH /api/v3/sessions/{session_id}': Apiv3Session;

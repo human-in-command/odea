@@ -263,6 +263,52 @@ type UsageSessionMinuteItem struct {
 	Events         []UsageSessionMinuteEvent `json:"events"`
 }
 
+// UsageSessionItem is one session row returned by GET /api/v3/usage and shared
+// with the Usage screen. Lineage and LineageCount are omitted until populated.
+type UsageSessionItem struct {
+	ID            int64              `json:"id"`
+	Code          *string            `json:"code"`
+	Role          *string            `json:"role"`
+	Agent         string             `json:"agent"`
+	Tool          string             `json:"tool"`
+	Machine       string             `json:"machine"`
+	Repository    string             `json:"repository"`
+	Model         *string            `json:"model"`
+	Reasoning     *string            `json:"reasoning"`
+	Level         *CognitiveLevel    `json:"level"`
+	ToolAccountID *int64             `json:"tool_account_id"`
+	Provider      string             `json:"provider"`
+	AccountLabel  *string            `json:"account_label"`
+	BillingTier   *BillingTier       `json:"billing_tier"`
+	Launcher      *string            `json:"launcher"`
+	ThreadID      *int64             `json:"thread_id"`
+	ThreadSubject *string            `json:"thread_subject"`
+	ContextUsed   *int               `json:"context_used"`
+	ContextMax    *int               `json:"context_max"`
+	ContextNature *string            `json:"context_nature"`
+	Open          bool               `json:"open"`
+	StartedAt     string             `json:"started_at"`
+	EndedAt       *string            `json:"ended_at"`
+	Measures      UsageMeasureTotals `json:"measures"`
+	Lineage       []UsageLineageStep `json:"lineage,omitempty"`
+	LineageCount  *int               `json:"lineage_count,omitempty"`
+}
+
+// UsageResponse is the unified payload of GET /api/v3/usage, shared by the
+// web screen calculations and `odea usage`. Optional block pointers are omitted
+// until their respective sections are populated.
+type UsageResponse struct {
+	Now           string                     `json:"now"`
+	Filter        UsageFilterState           `json:"filter"`
+	Headline      *UsageHeadline             `json:"headline,omitempty"`
+	Subscriptions *UsageSubscriptionsSummary `json:"subscriptions,omitempty"`
+	Handoffs      *UsageHandoffsSummary      `json:"handoffs,omitempty"`
+	ContextCost   *UsageContextCostSummary   `json:"context_cost,omitempty"`
+	Rhythm        UsageRhythm                `json:"rhythm"`
+	Compare       UsageCompare               `json:"compare"`
+	Sessions      []UsageSessionItem         `json:"sessions"`
+}
+
 // UsageSessionMinutesResponse is the wire payload for per-session minute-level detail,
 // shared by the web screen and `odea usage --session <id> --minutes`.
 type UsageSessionMinutesResponse struct {

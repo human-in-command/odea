@@ -13605,6 +13605,70 @@ paths:
           pattern: ^(15m|1h|5h|24h|7d|30d|90d|all)$
           default: 24h
           title: Window
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: slice_from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: slice_to
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: billing_tier
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [all, paid, free, local]
+      - name: tool_account_id
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: project
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: tool
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: level
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [basic, standard, advanced, expert, max]
+      - name: metric
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [calls, input, cache_write, cache_read, output]
+      - name: group_by
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [level, billing_tier, tool, account, model, project, thread, session]
+      - name: context
+        in: query
+        required: false
+        schema:
+          type: string
       responses:
         '200':
           description: Successful response
@@ -13632,6 +13696,102 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/VersionPayload'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/usage:
+    get:
+      operationId: get_usage
+      summary: Get usage (unified screen & CLI)
+      tags:
+      - usage
+      security:
+      - InterfaceCookie: []
+      - MachineToken: []
+        SessionHeader: []
+      parameters:
+      - name: window
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^(15m|1h|5h|24h|7d|30d|90d|all)$
+          default: 24h
+          title: Window
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: slice_from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: slice_to
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: billing_tier
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [all, paid, free, local]
+      - name: tool_account_id
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: project
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: tool
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: level
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [basic, standard, advanced, expert, max]
+      - name: metric
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [calls, input, cache_write, cache_read, output]
+      - name: group_by
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [level, billing_tier, tool, account, model, project, thread, session]
+      - name: context
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3UsageResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -22992,6 +23152,37 @@ components:
           - unknown
         window:
           type: string
+    Apiv3UsageResponse:
+      type: object
+      required:
+      - compare
+      - filter
+      - now
+      - rhythm
+      - sessions
+      properties:
+        compare:
+          $ref: '#/components/schemas/Apiv3UsageCompare'
+        context_cost:
+          $ref: '#/components/schemas/Apiv3UsageContextCostSummary'
+        filter:
+          $ref: '#/components/schemas/Apiv3UsageFilterState'
+        handoffs:
+          $ref: '#/components/schemas/Apiv3UsageHandoffsSummary'
+        headline:
+          $ref: '#/components/schemas/Apiv3UsageHeadline'
+        now:
+          type: string
+        rhythm:
+          $ref: '#/components/schemas/Apiv3UsageRhythm'
+        sessions:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageSessionItem'
+        subscriptions:
+          $ref: '#/components/schemas/Apiv3UsageSubscriptionsSummary'
     Apiv3UsageRhythm:
       type: object
       required:
@@ -23047,6 +23238,130 @@ components:
           type: string
         measures:
           $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+    Apiv3UsageSessionItem:
+      type: object
+      required:
+      - account_label
+      - agent
+      - billing_tier
+      - code
+      - context_max
+      - context_nature
+      - context_used
+      - ended_at
+      - id
+      - launcher
+      - level
+      - machine
+      - measures
+      - model
+      - open
+      - provider
+      - reasoning
+      - repository
+      - role
+      - started_at
+      - thread_id
+      - thread_subject
+      - tool
+      - tool_account_id
+      properties:
+        account_label:
+          type:
+          - string
+          - 'null'
+        agent:
+          type: string
+        billing_tier:
+          type:
+          - string
+          - 'null'
+          enum:
+          - local
+          - free
+          - paid
+          - null
+        code:
+          type:
+          - string
+          - 'null'
+        context_max:
+          type:
+          - integer
+          - 'null'
+        context_nature:
+          type:
+          - string
+          - 'null'
+        context_used:
+          type:
+          - integer
+          - 'null'
+        ended_at:
+          type:
+          - string
+          - 'null'
+        id:
+          type: integer
+        launcher:
+          type:
+          - string
+          - 'null'
+        level:
+          type:
+          - string
+          - 'null'
+          enum:
+          - basic
+          - standard
+          - advanced
+          - expert
+          - max
+          - null
+        lineage:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3UsageLineageStep'
+        lineage_count:
+          type: integer
+        machine:
+          type: string
+        measures:
+          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+        model:
+          type:
+          - string
+          - 'null'
+        open:
+          type: boolean
+        provider:
+          type: string
+        reasoning:
+          type:
+          - string
+          - 'null'
+        repository:
+          type: string
+        role:
+          type:
+          - string
+          - 'null'
+        started_at:
+          type: string
+        thread_id:
+          type:
+          - integer
+          - 'null'
+        thread_subject:
+          type:
+          - string
+          - 'null'
+        tool:
+          type: string
+        tool_account_id:
+          type:
+          - integer
+          - 'null'
     Apiv3UsageSleepSummary:
       type: object
       required:

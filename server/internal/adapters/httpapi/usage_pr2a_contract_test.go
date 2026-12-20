@@ -1,0 +1,310 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"odea/server/internal/app"
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+	"odea/shared/apiv3"
+)
+
+type pr2aStubUsageRepo struct {
+	ports.SessionRepository
+	queriedOwners []int64
+	sessions      []ports.UsageSessionRow
+	samples       map[int64][]domain.UsageMinuteSample
+	repoColors    map[string]int
+	spawnActions  []ports.SessionSpawnActionRow
+	threads       map[int64]string
+}
+
+func (r *pr2aStubUsageRepo) ListOwnerRepoColors(_ context.Context, ownerUserID int64) (map[string]int, error) {
+	r.queriedOwners = append(r.queriedOwners, ownerUserID)
+	return r.repoColors, nil
+}
+
+func (r *pr2aStubUsageRepo) ListUsageSessions(_ context.Context, ownerUserID int64, _, _ time.Time) ([]ports.UsageSessionRow, error) {
+	r.queriedOwners = append(r.queriedOwners, ownerUserID)
+	return r.sessions, nil
+}
+
+func (r *pr2aStubUsageRepo) ListSessionSpawnActions(context.Context, []int64) ([]ports.SessionSpawnActionRow, error) {
+	return r.spawnActions, nil
+}
+
+func (r *pr2aStubUsageRepo) ListThreadSubjectsByIDs(context.Context, []int64) (map[int64]string, error) {
+	return r.threads, nil
+}
+
+func (r *pr2aStubUsageRepo) GetOldestActivityMinute(context.Context) (*time.Time, error) {
+	return nil, nil
+}
+
+func (r *pr2aStubUsageRepo) ListUsageMinuteSamples(context.Context, []int64, time.Time, time.Time, float64, int64) (map[int64][]domain.UsageMinuteSample, error) {
+	return r.samples, nil
+}
+
+func (r *pr2aStubUsageRepo) ListUsageCacheMinutes(context.Context, []int64, time.Time, time.Time) (map[int64][]domain.UsageCacheMinute, error) {
+	return nil, nil
+}
+
+func (r *pr2aStubUsageRepo) ListSessionMessageCounts(context.Context, []int64, time.Time, time.Time) (map[int64]ports.SessionMessageCounts, error) {
+	return nil, nil
+}
+
+func (r *pr2aStubUsageRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
+	return nil, nil
+}
+
+func (r *pr2aStubUsageRepo) ListOwnerAccountUsageSummary(context.Context, int64, time.Time) (ports.OwnerAccountUsageSummary, error) {
+	return ports.OwnerAccountUsageSummary{}, nil
+}
+
+func newUsageTestRouter(repo *pr2aStubUsageRepo, now time.Time, spaces map[int64]domain.SpaceSet) *Router {
+	sessSvc := app.NewSessionService(nil, repo, nil, nil, "test")
+	return &Router{
+		deps: Dependencies{
+			Sessions: sessSvc,
+			Clock:    ports.NewFakeClock(now),
+		},
+		mux: http.NewServeMux(),
+		usageSpacesFn: func(_ context.Context, _ int64, _ []int64) map[int64]domain.SpaceSet {
+			return spaces
+		},
+	}
+}
+
+func callRouterHandler(t *testing.T, fn http.HandlerFunc, actor domain.Actor, target string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, target, nil)
+	if actor.Kind != "" {
+		req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+	}
+	rec := httptest.NewRecorder()
+	fn(rec, req)
+	return rec
+}
+
+func TestUsageEndpointAccessControlAndSpaceIsolation(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	accPaid := int64(5)
+	repo := &pr2aStubUsageRepo{
+		sessions: []ports.UsageSessionRow{
+			{
+				ID: 101, Code: "w1", Role: "Dev Work", Agent: "a1", AgentType: "claude",
+				Machine: "box", Repo: "work-repo", ToolAccountID: &accPaid,
+				AccountProvider: "anthropic", AccountLabel: "Claude",
+				BillingTier: domain.BillingTierPaid, StartedAt: now.Add(-time.Hour),
+				InTok: 100, OutTok: 40, CRTok: 500, CWTok: 200, CacheWriteReported: true,
+				Requests: 3, RequestsReported: true,
+			},
+			{
+				ID: 102, Code: "p1", Role: "Dev Personal", Agent: "a2", AgentType: "gemini",
+				Machine: "box", Repo: "personal-repo", ToolAccountID: &accPaid,
+				AccountProvider: "google", AccountLabel: "Google",
+				BillingTier: domain.BillingTierPaid, StartedAt: now.Add(-time.Hour),
+				InTok: 900, OutTok: 300, CRTok: 4000, CacheWriteReported: false,
+				RequestsReported: false,
+			},
+		},
+		samples: map[int64][]domain.UsageMinuteSample{
+			101: {{Bar: 45, Input: 100, Output: 40, CacheRead: 500, CacheWrite: 200, CacheWriteReported: true, Requests: 3, RequestsReported: true}},
+			102: {{Bar: 45, Input: 900, Output: 300, CacheRead: 4000, CacheWriteReported: false, RequestsReported: false}},
+		},
+	}
+	spaces := map[int64]domain.SpaceSet{
+		101: {Keys: []string{"work"}},
+		102: {Keys: []string{"personal"}},
+		999: {Keys: []string{"work"}}, // caller agent session in "work"
+	}
+	rt := newUsageTestRouter(repo, now, spaces)
+
+	// 1. Anonymous caller rejected with 401.
+	if rec := callRouterHandler(t, rt.handleUsage, domain.Actor{Kind: domain.ActorAnonymous}, "/api/v3/usage"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous GET /api/v3/usage = %d, want 401", rec.Code)
+	}
+
+	// 2. Machine token without X-Odea-Session rejected with 403.
+	machineActor := domain.Actor{Kind: domain.ActorMachine, UserID: 7, MachineID: 1, MachineName: "box"}
+	if rec := callRouterHandler(t, rt.handleUsage, machineActor, "/api/v3/usage"); rec.Code != http.StatusForbidden {
+		t.Fatalf("machine GET /api/v3/usage = %d, want 403", rec.Code)
+	}
+
+	// 3. Agent session rejected on /api/v3/ui/usage with 403.
+	sessActor := domain.Actor{Kind: domain.ActorSession, UserID: 7, SessionID: 999, AgentID: 3}
+	if rec := callRouterHandler(t, rt.handleUIUsageParity, sessActor, "/api/v3/ui/usage"); rec.Code != http.StatusForbidden {
+		t.Fatalf("session GET /api/v3/ui/usage = %d, want 403", rec.Code)
+	}
+
+	// 4. Agent session in "work" calling /api/v3/usage (with context=all or context=personal)
+	// strictly queries ownerUserID=7 and never sees "personal" session 102.
+	for _, target := range []string{"/api/v3/usage?window=24h", "/api/v3/usage?window=24h&context=all", "/api/v3/usage?window=24h&context=personal"} {
+		repo.queriedOwners = nil
+		rec := callRouterHandler(t, rt.handleUsage, sessActor, target)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s = %d: %s", target, rec.Code, rec.Body.String())
+		}
+		for _, uid := range repo.queriedOwners {
+			if uid != 7 {
+				t.Fatalf("queried foreign owner %d, want strictly 7", uid)
+			}
+		}
+		var out apiv3.UsageResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatalf("decode %s: %v", target, err)
+		}
+		if strings.Contains(target, "context=personal") {
+			if len(out.Sessions) != 0 {
+				t.Fatalf("work-scoped agent with context=personal saw %d sessions, want 0", len(out.Sessions))
+			}
+			continue
+		}
+		if len(out.Sessions) != 1 || out.Sessions[0].ID != 101 {
+			t.Fatalf("work-scoped agent on %s saw %+v, want only session 101", target, out.Sessions)
+		}
+	}
+
+	// 5. Owner operator with context=work sees the exact same single session 101 as the work agent.
+	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "owner"}
+	opRec := callRouterHandler(t, rt.handleUsage, opActor, "/api/v3/usage?window=24h&context=work")
+	if opRec.Code != http.StatusOK {
+		t.Fatalf("operator GET /api/v3/usage?context=work = %d: %s", opRec.Code, opRec.Body.String())
+	}
+	var opOut apiv3.UsageResponse
+	_ = json.Unmarshal(opRec.Body.Bytes(), &opOut)
+	if len(opOut.Sessions) != 1 || opOut.Sessions[0].ID != 101 {
+		t.Fatalf("operator ?context=work saw %+v, want session 101", opOut.Sessions)
+	}
+}
+
+func TestUsageRoutesParityFiltersSliceAndQueryValidation(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	// until = 12:01 -> 24h since = previous day 12:01, step = 30m, 48 bars.
+	until := now.Truncate(time.Minute).Add(time.Minute)
+	since := until.Add(-24 * time.Hour)
+	sliceFrom := since.Add(40 * 30 * time.Minute).UTC().Format(time.RFC3339)
+	sliceTo := since.Add(42 * 30 * time.Minute).UTC().Format(time.RFC3339)
+
+	accPaid := int64(1)
+	accFree := int64(2)
+	tid := int64(42)
+	repo := &pr2aStubUsageRepo{
+		repoColors: map[string]int{"repo-a": 3},
+		threads:    map[int64]string{42: "Usage thread"},
+		spawnActions: []ports.SessionSpawnActionRow{
+			{ResultRaw: []byte(`{"session_id":11}`), RequesterHandle: "coord@box", OriginThreadID: &tid, ParametersRaw: []byte(`{"level":"advanced"}`)},
+		},
+		sessions: []ports.UsageSessionRow{
+			{
+				ID: 11, Code: "c11", Role: "Dev 11", Agent: "a11", AgentType: "claude",
+				Machine: "box", Repo: "repo-a", ToolAccountID: &accPaid,
+				AccountProvider: "anthropic", AccountLabel: "Claude",
+				BillingTier: domain.BillingTierPaid, StartedAt: since.Add(time.Hour),
+				InTok: 300, OutTok: 90, CRTok: 2000, CWTok: 600, CacheWriteReported: true,
+				Requests: 6, RequestsReported: true,
+			},
+			{
+				ID: 12, Code: "c12", Role: "Dev 12", Agent: "a12", AgentType: "gemini",
+				Machine: "box", Repo: "repo-a", ToolAccountID: &accFree,
+				AccountProvider: "google", AccountLabel: "GeminiFree",
+				BillingTier: domain.BillingTierFree, StartedAt: since.Add(time.Hour),
+				InTok: 500, OutTok: 100, CRTok: 1500, CacheWriteReported: false,
+				RequestsReported: false,
+			},
+		},
+		samples: map[int64][]domain.UsageMinuteSample{
+			11: {
+				{Bar: 10, Input: 100, Output: 30, CacheRead: 500, CacheWrite: 200, CacheWriteReported: true, Requests: 2, RequestsReported: true},
+				{Bar: 40, Input: 200, Output: 60, CacheRead: 1500, CacheWrite: 400, CacheWriteReported: true, Requests: 4, RequestsReported: true},
+			},
+			12: {
+				{Bar: 41, Input: 500, Output: 100, CacheRead: 1500, CacheWriteReported: false, RequestsReported: false},
+			},
+		},
+	}
+
+	rt := newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{})
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
+
+	// Validation errors -> 422.
+	for _, bad := range []string{
+		"/api/v3/usage?billing_tier=tier",
+		"/api/v3/usage?group_by=tier",
+		"/api/v3/usage?metric=tokens",
+		"/api/v3/usage?level=ultra",
+		"/api/v3/usage?tool_account_id=0",
+		"/api/v3/usage?slice_from=" + sliceFrom,
+		"/api/v3/usage?slice_from=" + sliceTo + "&slice_to=" + sliceFrom,
+		"/api/v3/usage?window=1h&slice_from=" + since.UTC().Format(time.RFC3339) + "&slice_to=" + since.Add(time.Hour).UTC().Format(time.RFC3339),
+	} {
+		if rec := callRouterHandler(t, rt.handleUsage, op, bad); rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("GET %s = %d, want 422: %s", bad, rec.Code, rec.Body.String())
+		}
+	}
+
+	// Parity between GET /api/v3/usage and GET /api/v3/ui/usage on sliced, grouped query.
+	q := "?window=24h&slice_from=" + sliceFrom + "&slice_to=" + sliceTo + "&metric=input&group_by=billing_tier"
+	recAPI := callRouterHandler(t, rt.handleUsage, op, "/api/v3/usage"+q)
+	recUI := callRouterHandler(t, rt.handleUIUsageParity, op, "/api/v3/ui/usage"+q)
+	if recAPI.Code != http.StatusOK || recUI.Code != http.StatusOK {
+		t.Fatalf("status API=%d UI=%d", recAPI.Code, recUI.Code)
+	}
+
+	// Optional Lot 2 / PR 2c blocks stay omitted in PR 2a.
+	apiBody := recAPI.Body.String()
+	for _, omitted := range []string{`"headline"`, `"subscriptions"`, `"handoffs"`, `"context_cost"`, `"lineage"`, `"lineage_count"`} {
+		if strings.Contains(apiBody, omitted) {
+			t.Fatalf("expected %s omitted from PR 2a /api/v3/usage response: %s", omitted, apiBody)
+		}
+	}
+
+	var apiOut apiv3.UsageResponse
+	if err := json.Unmarshal(recAPI.Body.Bytes(), &apiOut); err != nil {
+		t.Fatalf("unmarshal /api/v3/usage: %v", err)
+	}
+	var uiOut uiUsageResponse
+	if err := json.Unmarshal(recUI.Body.Bytes(), &uiOut); err != nil {
+		t.Fatalf("unmarshal /api/v3/ui/usage: %v", err)
+	}
+
+	if uiOut.Filter == nil || !reflect.DeepEqual(*uiOut.Filter, apiOut.Filter) {
+		t.Fatalf("filter mismatch UI=%+v API=%+v", uiOut.Filter, apiOut.Filter)
+	}
+	if uiOut.Rhythm == nil || !reflect.DeepEqual(*uiOut.Rhythm, apiOut.Rhythm) {
+		t.Fatalf("rhythm mismatch UI=%+v API=%+v", uiOut.Rhythm, apiOut.Rhythm)
+	}
+	if uiOut.Compare == nil || !reflect.DeepEqual(*uiOut.Compare, apiOut.Compare) {
+		t.Fatalf("compare mismatch UI=%+v API=%+v", uiOut.Compare, apiOut.Compare)
+	}
+	if len(uiOut.Sessions) != len(apiOut.Sessions) || len(apiOut.Sessions) != 2 {
+		t.Fatalf("sessions len UI=%d API=%d, want 2", len(uiOut.Sessions), len(apiOut.Sessions))
+	}
+	for i := range apiOut.Sessions {
+		if uiOut.Sessions[i].Measures == nil || !reflect.DeepEqual(*uiOut.Sessions[i].Measures, apiOut.Sessions[i].Measures) {
+			t.Fatalf("session[%d] measures mismatch UI=%+v API=%+v", i, uiOut.Sessions[i].Measures, apiOut.Sessions[i].Measures)
+		}
+	}
+
+	// Verify slice totals: input = 200 + 500 = 700; cache_write = 400 (partial); calls = 4 (partial).
+	if apiOut.Compare.Total.Input == nil || *apiOut.Compare.Total.Input != 700 {
+		t.Fatalf("Compare.Total.Input = %v, want 700", apiOut.Compare.Total.Input)
+	}
+	if apiOut.Compare.Total.CacheWrite == nil || *apiOut.Compare.Total.CacheWrite != 400 || !apiOut.Compare.Total.CacheWritePartial {
+		t.Fatalf("Compare.Total.CacheWrite = (%v, %v), want (400, true)", apiOut.Compare.Total.CacheWrite, apiOut.Compare.Total.CacheWritePartial)
+	}
+	if apiOut.Compare.Total.Calls == nil || *apiOut.Compare.Total.Calls != 4 || !apiOut.Compare.Total.CallsPartial {
+		t.Fatalf("Compare.Total.Calls = (%v, %v), want (4, true)", apiOut.Compare.Total.Calls, apiOut.Compare.Total.CallsPartial)
+	}
+}

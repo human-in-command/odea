@@ -52,42 +52,42 @@ func (rt *Router) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
-	since, until, win, customRange, err := rt.resolveUsageRange(r, now)
+	win, customRange, filters, err := rt.parseUsageQueryFilters(r, now)
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
+	view := rt.computeUsageView(r.Context(), actor, contextMode, win, filters)
+
 	acc := usageAccumulation{
-		sessionsOut: make([]uiUsageSessionItem, 0),
+		sessionsOut: make([]uiUsageSessionItem, 0, len(view.screen.Sessions)),
 		engines:     make(map[string]int64),
 		repoAgg:     make(map[string]*usageAgg),
 		threadAgg:   make(map[int64]*usageAgg),
 		launcherAgg: make(map[string]*usageAgg),
-		modelInputs: make([]domain.UsageSessionModelInput, 0),
+		modelInputs: make([]domain.UsageSessionModelInput, 0, len(view.screen.Sessions)),
 	}
-	repoSlots := make(map[string]int)
-	threadSubjects := make(map[int64]string)
 	quotaDeltas := make(map[string]domain.AccountQuotaDelta)
 	toolCacheInputs := make([]domain.ToolCacheEfficiencyInput, 0)
-	var measuredSince *time.Time
 
-	if rt.deps.DB != nil && rt.deps.Sessions != nil {
-		if snap, err := rt.deps.Sessions.GetUIUsageSnapshot(r.Context(), actor.UserID, since, until, win); err == nil {
-			repoSlots = snap.RepoSlots
-			threadSubjects = snap.ThreadSubjects
-			measuredSince = snap.MeasuredSince
-			sessionSpaces := rt.loadSessionSpaces(r.Context(), actor.UserID, snap.SessionIDs)
-			levelOverrides := rt.loadUserLevelOverridesByOwners(r.Context(), []int64{actor.UserID})[actor.UserID]
-			levelChoices := rt.loadUserLevelModelChoicesByOwners(r.Context(), []int64{actor.UserID})[actor.UserID]
-
-			rawList := filterUsageSessionsBySpace(snap.Sessions, sessionSpaces, contextMode)
-			sortUsageSessions(rawList)
-			quotaShares, byProv := computeUsageQuotaShares(rawList, snap, levelChoices, levelOverrides)
-			quotaDeltas = byProv
-			accumulateUsageSessions(rawList, snap, sessionSpaces, levelChoices, levelOverrides, quotaShares, &acc, since, until, &toolCacheInputs)
+	if len(view.screen.Sessions) > 0 {
+		activeRaw := make([]ports.UsageSessionRow, 0, len(view.screen.Sessions))
+		for _, s := range view.screen.Sessions {
+			activeRaw = append(activeRaw, view.rawList[s.SourceIndex])
+		}
+		quotaShares, byProv := computeUsageQuotaShares(activeRaw, view.snap, view.levelChoices, view.levelOverrides)
+		quotaDeltas = byProv
+		accumulateUsageSessions(activeRaw, view.snap, view.sessionSpaces, view.levelChoices, view.levelOverrides, quotaShares, &acc, filters.Since, filters.Until, &toolCacheInputs)
+		for i := range acc.sessionsOut {
+			m := view.screen.Sessions[i].Item.Measures
+			acc.sessionsOut[i].Measures = &m
 		}
 	}
+
+	filterOut := view.screen.Filter
+	rhythmOut := view.screen.Rhythm
+	compareOut := view.screen.Compare
 
 	WriteJSON(w, http.StatusOK, uiUsageResponse{
 		Totals: uiUsageTotals{
@@ -104,20 +104,23 @@ func (rt *Router) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 			CacheWriteMeasure: apiv3.MeasureStateOf(acc.cwReported),
 		},
 		Sessions:        acc.sessionsOut,
-		Repositories:    buildUsageNamedGroups(acc.repoAgg, repoSlots, true, maxUsageGroups),
-		Threads:         buildUsageThreadGroups(acc.threadAgg, threadSubjects, maxUsageGroups),
+		Repositories:    buildUsageNamedGroups(acc.repoAgg, view.snap.RepoSlots, true, maxUsageGroups),
+		Threads:         buildUsageThreadGroups(acc.threadAgg, view.snap.ThreadSubjects, maxUsageGroups),
 		Models:          buildUsageModelGroups(acc.modelInputs, maxUsageGroups),
 		Launchers:       buildUsageNamedGroups(acc.launcherAgg, nil, false, maxUsageGroups),
 		QuotaDeltas:     quotaDeltas,
 		Now:             now.Format(time.RFC3339Nano),
 		Window:          domain.UsageWindowName(win.Name),
-		Since:           since.Format(time.RFC3339Nano),
-		Until:           until.Format(time.RFC3339Nano),
+		Since:           filters.Since.Format(time.RFC3339Nano),
+		Until:           filters.Until.Format(time.RFC3339Nano),
 		CustomRange:     customRange,
 		StepS:           int(win.Step.Seconds()),
 		BarCount:        win.Bars(),
-		MeasuredSince:   usageTimeStrPtr(measuredSince),
+		MeasuredSince:   usageTimeStrPtr(view.snap.MeasuredSince),
 		CacheEfficiency: domain.AggregateToolCacheEfficiency(toolCacheInputs),
+		Filter:          &filterOut,
+		Rhythm:          &rhythmOut,
+		Compare:         &compareOut,
 	})
 }
 
@@ -167,7 +170,7 @@ func (rt *Router) resolveUsageRange(r *http.Request, now time.Time) (since, unti
 	until = now.Truncate(time.Minute).Add(time.Minute)
 	if rawWin == "all" {
 		var oldest *time.Time
-		if rt.deps.DB != nil && rt.deps.Sessions != nil {
+		if rt.deps.Sessions != nil {
 			oldest = rt.deps.Sessions.GetOldestActivityMinute(r.Context())
 		}
 		since, win = domain.BuildAllUsageWindow(oldest, now)
@@ -237,25 +240,6 @@ func resolveUsageSessionLevelOnly(
 		return *v
 	}
 	return ""
-}
-
-func filterUsageSessionsBySpace(
-	rows []ports.UsageSessionRow,
-	sessionSpaces map[int64]domain.SpaceSet,
-	contextMode string,
-) []ports.UsageSessionRow {
-	if contextMode == domain.SpaceKeyAll {
-		out := make([]ports.UsageSessionRow, len(rows))
-		copy(out, rows)
-		return out
-	}
-	kept := make([]ports.UsageSessionRow, 0, len(rows))
-	for _, row := range rows {
-		if domain.SpaceSetVisible(sessionSpaces[row.ID], contextMode) {
-			kept = append(kept, row)
-		}
-	}
-	return kept
 }
 
 // sortUsageSessions sorts open sessions first, then by descending token consumption.
