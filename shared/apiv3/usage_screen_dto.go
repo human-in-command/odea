@@ -19,8 +19,11 @@ type UsageMeasureTotals struct {
 	TotalInputPartial bool   `json:"total_input_partial"`
 }
 
-// UsageMeasureMedians holds the per-interval median across the chart window for
-// each of the five measures (`null` when no reported intervals exist).
+// UsageMeasureMedians holds, for each of the five measures, the median of the
+// intervals that have at least one call, among those where the measure is
+// known. Idle intervals are skipped, an active interval with a measured 0 counts
+// as 0, an active interval whose measure is unknown is ignored, and the value is
+// `null` when no interval is retained.
 type UsageMeasureMedians struct {
 	Calls      *float64 `json:"calls"`
 	Input      *float64 `json:"input"`
@@ -67,9 +70,9 @@ type UsageHeadline struct {
 	PaidSharePct        *float64           `json:"paid_share_pct"`
 	FreeSharePct        *float64           `json:"free_share_pct"`
 	LocalSharePct       *float64           `json:"local_share_pct"`
-	HandoffsSucceeded   int                `json:"handoffs_succeeded"`
-	HandoffsTotal       int                `json:"handoffs_total"`
-	WakesCount          int                `json:"wakes_count"`
+	HandoffsSucceeded   *int               `json:"handoffs_succeeded"`
+	HandoffsTotal       *int               `json:"handoffs_total"`
+	WakesCount          *int               `json:"wakes_count"`
 }
 
 // UsagePaidQuotaReserve describes the volume consumed on a paid quota reserve
@@ -150,7 +153,8 @@ type UsageSleepSummary struct {
 }
 
 // UsageHandoffsSummary carries handoff counts by cause and separate sleep/wake
-// counts over the trailing 24 hours.
+// counts over [since, until), the span of the usage query. A cause with no
+// recorded handoff has no row; a quota cause is not recorded, so it never has one.
 type UsageHandoffsSummary struct {
 	Since           string                   `json:"since"`
 	Until           string                   `json:"until"`
@@ -261,6 +265,52 @@ type UsageSessionMinuteItem struct {
 	HitRatePct     *float64                  `json:"hit_rate_pct"`
 	PauseSeconds   *int64                    `json:"pause_seconds"`
 	Events         []UsageSessionMinuteEvent `json:"events"`
+}
+
+// UsageSessionItem is one session row returned by GET /api/v3/usage and shared
+// with the Usage screen. Lineage and LineageCount are omitted until populated.
+type UsageSessionItem struct {
+	ID            int64              `json:"id"`
+	Code          *string            `json:"code"`
+	Role          *string            `json:"role"`
+	Agent         string             `json:"agent"`
+	Tool          string             `json:"tool"`
+	Machine       string             `json:"machine"`
+	Repository    string             `json:"repository"`
+	Model         *string            `json:"model"`
+	Reasoning     *string            `json:"reasoning"`
+	Level         *CognitiveLevel    `json:"level"`
+	ToolAccountID *int64             `json:"tool_account_id"`
+	Provider      string             `json:"provider"`
+	AccountLabel  *string            `json:"account_label"`
+	BillingTier   *BillingTier       `json:"billing_tier"`
+	Launcher      *string            `json:"launcher"`
+	ThreadID      *int64             `json:"thread_id"`
+	ThreadSubject *string            `json:"thread_subject"`
+	ContextUsed   *int               `json:"context_used"`
+	ContextMax    *int               `json:"context_max"`
+	ContextNature *string            `json:"context_nature"`
+	Open          bool               `json:"open"`
+	StartedAt     string             `json:"started_at"`
+	EndedAt       *string            `json:"ended_at"`
+	Measures      UsageMeasureTotals `json:"measures"`
+	Lineage       []UsageLineageStep `json:"lineage,omitempty"`
+	LineageCount  *int               `json:"lineage_count,omitempty"`
+}
+
+// UsageResponse is the unified payload of GET /api/v3/usage, shared by the
+// web screen calculations and `odea usage`. Optional block pointers are omitted
+// until their respective sections are populated.
+type UsageResponse struct {
+	Now           string                     `json:"now"`
+	Filter        UsageFilterState           `json:"filter"`
+	Headline      *UsageHeadline             `json:"headline,omitempty"`
+	Subscriptions *UsageSubscriptionsSummary `json:"subscriptions,omitempty"`
+	Handoffs      *UsageHandoffsSummary      `json:"handoffs,omitempty"`
+	ContextCost   *UsageContextCostSummary   `json:"context_cost,omitempty"`
+	Rhythm        UsageRhythm                `json:"rhythm"`
+	Compare       UsageCompare               `json:"compare"`
+	Sessions      []UsageSessionItem         `json:"sessions"`
 }
 
 // UsageSessionMinutesResponse is the wire payload for per-session minute-level detail,

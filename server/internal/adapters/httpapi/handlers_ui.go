@@ -46,6 +46,8 @@ func (rt *Router) registerUIRoutes() {
 	rt.mux.HandleFunc("GET /api/v3/ui/quotas/history", rt.handleUIQuotasHistory)
 	rt.mux.HandleFunc("GET /api/v3/ui/quotas/forecast", rt.handleUIQuotasForecast)
 	rt.mux.HandleFunc("GET /api/v3/ui/usage", rt.handleUIUsageParity)
+	rt.mux.HandleFunc("GET /api/v3/usage", rt.handleUsage)
+	rt.mux.HandleFunc("GET /api/v3/usage/sessions/{id}/minutes", rt.handleUsageSessionMinutes)
 	rt.mux.HandleFunc("GET /api/v3/ui/recent", rt.handleUIRecent)
 	rt.mux.HandleFunc("GET /api/v3/ui/silent-sessions", rt.handleUISilentSessions)
 	rt.mux.HandleFunc("GET /api/v3/ui/reconnects", rt.handleUIReconnects)

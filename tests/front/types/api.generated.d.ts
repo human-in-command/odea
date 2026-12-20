@@ -673,9 +673,9 @@ export interface Apiv3UsageHeadline {
   paid_share_pct: number | null;
   free_share_pct: number | null;
   local_share_pct: number | null;
-  handoffs_succeeded: number;
-  handoffs_total: number;
-  wakes_count: number;
+  handoffs_succeeded: number | null;
+  handoffs_total: number | null;
+  wakes_count: number | null;
 }
 
 /** Go: odea/shared/apiv3.UsageHeadlineCase */
@@ -724,6 +724,9 @@ export interface Apiv3UsageMeasureTotals {
 /** Go: odea/shared/apiv3.UsageMetric */
 export type Apiv3UsageMetric = 'cache_read' | 'cache_write' | 'calls' | 'input' | 'output';
 
+/** Go: odea/shared/apiv3.UsageMinuteEventKind */
+export type Apiv3UsageMinuteEventKind = 'cache_loss' | 'cold_reload' | 'handoff_failed' | 'handoff_out' | 'hibernate' | 'wake';
+
 /** Go: odea/shared/apiv3.UsagePaidQuotaReserve */
 export interface Apiv3UsagePaidQuotaReserve {
   tokens: number | null;
@@ -753,6 +756,19 @@ export interface Apiv3UsagePaidQuotaWindow {
   cache_duration_s: number | null;
 }
 
+/** Go: odea/shared/apiv3.UsageResponse */
+export interface Apiv3UsageResponse {
+  now: string;
+  filter: Apiv3UsageFilterState;
+  headline?: Apiv3UsageHeadline;
+  subscriptions?: Apiv3UsageSubscriptionsSummary;
+  handoffs?: Apiv3UsageHandoffsSummary;
+  context_cost?: Apiv3UsageContextCostSummary;
+  rhythm: Apiv3UsageRhythm;
+  compare: Apiv3UsageCompare;
+  sessions: Apiv3UsageSessionItem[] | null;
+}
+
 /** Go: odea/shared/apiv3.UsageRhythm */
 export interface Apiv3UsageRhythm {
   step_s: number;
@@ -775,6 +791,73 @@ export interface Apiv3UsageRhythmBar {
 export interface Apiv3UsageRhythmBarGroup {
   key: string;
   measures: Apiv3UsageMeasureTotals;
+}
+
+/** Go: odea/shared/apiv3.UsageSessionItem */
+export interface Apiv3UsageSessionItem {
+  id: number;
+  code: string | null;
+  role: string | null;
+  agent: string;
+  tool: string;
+  machine: string;
+  repository: string;
+  model: string | null;
+  reasoning: string | null;
+  level: Apiv3CognitiveLevel | null;
+  tool_account_id: number | null;
+  provider: string;
+  account_label: string | null;
+  billing_tier: Apiv3BillingTier | null;
+  launcher: string | null;
+  thread_id: number | null;
+  thread_subject: string | null;
+  context_used: number | null;
+  context_max: number | null;
+  context_nature: string | null;
+  open: boolean;
+  started_at: string;
+  ended_at: string | null;
+  measures: Apiv3UsageMeasureTotals;
+  lineage?: Apiv3UsageLineageStep[];
+  lineage_count?: number;
+}
+
+/** Go: odea/shared/apiv3.UsageSessionMinuteEvent */
+export interface Apiv3UsageSessionMinuteEvent {
+  event_kind: Apiv3UsageMinuteEventKind;
+  handoff_id: number | null;
+  target_session_id: number | null;
+  context_used: number | null;
+}
+
+/** Go: odea/shared/apiv3.UsageSessionMinuteItem */
+export interface Apiv3UsageSessionMinuteItem {
+  minute: string;
+  working_seconds: number;
+  reasoning: string | null;
+  measures: Apiv3UsageMeasureTotals;
+  hit_rate_pct: number | null;
+  pause_seconds: number | null;
+  events: Apiv3UsageSessionMinuteEvent[] | null;
+}
+
+/** Go: odea/shared/apiv3.UsageSessionMinutesResponse */
+export interface Apiv3UsageSessionMinutesResponse {
+  session_id: number;
+  code: string | null;
+  role: string | null;
+  thread_id: number | null;
+  thread_subject: string | null;
+  tool: string;
+  model: string | null;
+  billing_tier: Apiv3BillingTier | null;
+  account_label: string | null;
+  from: string;
+  to: string;
+  totals: Apiv3UsageMeasureTotals;
+  lineage: Apiv3UsageLineageStep[] | null;
+  minutes: Apiv3UsageSessionMinuteItem[] | null;
 }
 
 /** Go: odea/shared/apiv3.UsageSleepSummary */
@@ -9341,6 +9424,8 @@ export interface Routes {
   'GET /api/v3/ui/tool-accounts': ListUIToolAccountsResponseJSON;
   'GET /api/v3/ui/usage': UiUsageResponse;
   'GET /api/v3/ui/version': UiVersionResponse;
+  'GET /api/v3/usage': Apiv3UsageResponse;
+  'GET /api/v3/usage/sessions/{id}/minutes': Apiv3UsageSessionMinutesResponse;
   'PATCH /api/v3/admin/feedback/{id}': AgentFeedbackItem;
   'PATCH /api/v3/admin/presets/{preset_id}': UiPreset;
   'PATCH /api/v3/sessions/{session_id}': Apiv3Session;

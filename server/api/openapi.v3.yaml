@@ -16416,6 +16416,134 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/usage:
+    get:
+      operationId: get_usage
+      summary: Get usage (unified screen & CLI)
+      tags:
+        - usage
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: window
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^(15m|1h|5h|24h|7d|30d|90d|all)$
+            default: 24h
+            title: Window
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: slice_from
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: slice_to
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: billing_tier
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [all, paid, free, local]
+        - name: tool_account_id
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: project
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tool
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: level
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [basic, standard, advanced, expert, max]
+        - name: metric
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [calls, input, cache_write, cache_read, output]
+        - name: group_by
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [level, billing_tier, tool, account, model, project, thread, session]
+        - name: context
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3UsageResponse'
+  /api/v3/usage/sessions/{id}/minutes:
+    get:
+      operationId: get_usage_session_minutes
+      summary: Get one session's minute-by-minute usage detail and handoff lineage
+      tags:
+        - usage
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: context
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3UsageSessionMinutesResponse'
   /api/v3/ui/usage:
     get:
       operationId: get_ui_usage
@@ -21836,7 +21964,6 @@ components:
         - write_error
       properties:
         can_write:
-          description: NextLaunch is nil when nothing can be started.
           type: boolean
         fake_clock:
           type: boolean
@@ -22522,9 +22649,13 @@ components:
             - string
             - 'null'
         handoffs_succeeded:
-          type: integer
+          type:
+            - integer
+            - 'null'
         handoffs_total:
-          type: integer
+          type:
+            - integer
+            - 'null'
         local_calls:
           type:
             - integer
@@ -22570,7 +22701,9 @@ components:
         until:
           type: string
         wakes_count:
-          type: integer
+          type:
+            - integer
+            - 'null'
     Apiv3UsageLineageStep:
       type: object
       required:
@@ -22822,6 +22955,37 @@ components:
             - unknown
         window:
           type: string
+    Apiv3UsageResponse:
+      type: object
+      required:
+        - compare
+        - filter
+        - now
+        - rhythm
+        - sessions
+      properties:
+        compare:
+          $ref: '#/components/schemas/Apiv3UsageCompare'
+        context_cost:
+          $ref: '#/components/schemas/Apiv3UsageContextCostSummary'
+        filter:
+          $ref: '#/components/schemas/Apiv3UsageFilterState'
+        handoffs:
+          $ref: '#/components/schemas/Apiv3UsageHandoffsSummary'
+        headline:
+          $ref: '#/components/schemas/Apiv3UsageHeadline'
+        now:
+          type: string
+        rhythm:
+          $ref: '#/components/schemas/Apiv3UsageRhythm'
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageSessionItem'
+        subscriptions:
+          $ref: '#/components/schemas/Apiv3UsageSubscriptionsSummary'
     Apiv3UsageRhythm:
       type: object
       required:
@@ -22876,6 +23040,267 @@ components:
         key:
           type: string
         measures:
+          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+    Apiv3UsageSessionItem:
+      type: object
+      required:
+        - account_label
+        - agent
+        - billing_tier
+        - code
+        - context_max
+        - context_nature
+        - context_used
+        - ended_at
+        - id
+        - launcher
+        - level
+        - machine
+        - measures
+        - model
+        - open
+        - provider
+        - reasoning
+        - repository
+        - role
+        - started_at
+        - thread_id
+        - thread_subject
+        - tool
+        - tool_account_id
+      properties:
+        account_label:
+          type:
+            - string
+            - 'null'
+        agent:
+          type: string
+        billing_tier:
+          type:
+            - string
+            - 'null'
+          enum:
+            - free
+            - local
+            - paid
+            - null
+        code:
+          type:
+            - string
+            - 'null'
+        context_max:
+          type:
+            - integer
+            - 'null'
+        context_nature:
+          type:
+            - string
+            - 'null'
+        context_used:
+          type:
+            - integer
+            - 'null'
+        ended_at:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        launcher:
+          type:
+            - string
+            - 'null'
+        level:
+          type:
+            - string
+            - 'null'
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+            - null
+        lineage:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3UsageLineageStep'
+        lineage_count:
+          type: integer
+        machine:
+          type: string
+        measures:
+          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+        model:
+          type:
+            - string
+            - 'null'
+        open:
+          type: boolean
+        provider:
+          type: string
+        reasoning:
+          type:
+            - string
+            - 'null'
+        repository:
+          type: string
+        role:
+          type:
+            - string
+            - 'null'
+        started_at:
+          type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        thread_subject:
+          type:
+            - string
+            - 'null'
+        tool:
+          type: string
+        tool_account_id:
+          type:
+            - integer
+            - 'null'
+    Apiv3UsageSessionMinuteEvent:
+      type: object
+      required:
+        - context_used
+        - event_kind
+        - handoff_id
+        - target_session_id
+      properties:
+        context_used:
+          type:
+            - integer
+            - 'null'
+        event_kind:
+          type: string
+          enum:
+            - cache_loss
+            - cold_reload
+            - handoff_failed
+            - handoff_out
+            - hibernate
+            - wake
+        handoff_id:
+          type:
+            - integer
+            - 'null'
+        target_session_id:
+          type:
+            - integer
+            - 'null'
+    Apiv3UsageSessionMinuteItem:
+      type: object
+      required:
+        - events
+        - hit_rate_pct
+        - measures
+        - minute
+        - pause_seconds
+        - reasoning
+        - working_seconds
+      properties:
+        events:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageSessionMinuteEvent'
+        hit_rate_pct:
+          type:
+            - number
+            - 'null'
+        measures:
+          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+        minute:
+          type: string
+        pause_seconds:
+          type:
+            - integer
+            - 'null'
+        reasoning:
+          type:
+            - string
+            - 'null'
+        working_seconds:
+          type: integer
+    Apiv3UsageSessionMinutesResponse:
+      type: object
+      required:
+        - account_label
+        - billing_tier
+        - code
+        - from
+        - lineage
+        - minutes
+        - model
+        - role
+        - session_id
+        - thread_id
+        - thread_subject
+        - to
+        - tool
+        - totals
+      properties:
+        account_label:
+          type:
+            - string
+            - 'null'
+        billing_tier:
+          type:
+            - string
+            - 'null'
+          enum:
+            - free
+            - local
+            - paid
+            - null
+        code:
+          type:
+            - string
+            - 'null'
+        from:
+          type: string
+        lineage:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageLineageStep'
+        minutes:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageSessionMinuteItem'
+        model:
+          type:
+            - string
+            - 'null'
+        role:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type: integer
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        thread_subject:
+          type:
+            - string
+            - 'null'
+        to:
+          type: string
+        tool:
+          type: string
+        totals:
           $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
     Apiv3UsageSleepSummary:
       type: object

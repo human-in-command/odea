@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -27,6 +28,7 @@ type Router struct {
 	healthWriteAt     time.Time
 	healthWriteOK     bool
 	healthWriteErr    string
+	usageSpacesFn     func(context.Context, int64, []int64) map[int64]domain.SpaceSet
 }
 
 // NewRouter constructs the /api/v3/ HTTP handler with its middleware chain.
