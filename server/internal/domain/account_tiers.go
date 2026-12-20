@@ -205,6 +205,13 @@ var keylessProviders = map[string]bool{
 	"opencode": true,
 }
 
+// IsKeylessProvider reports whether provider works without a user credential
+// (either a keyless free provider or local models).
+func IsKeylessProvider(provider string) bool {
+	p := strings.ToLower(strings.TrimSpace(provider))
+	return keylessProviders[p] || p == AccountTypeLocal
+}
+
 // DefaultAccountBillingTier is the tier of the default account Odea opens for
 // provider when a machine names none: free for a keyless provider, else ""
 // (nothing detected, the account type decides).
@@ -213,6 +220,41 @@ func DefaultAccountBillingTier(provider string) BillingTier {
 		return BillingTierFree
 	}
 	return ""
+}
+
+// InstallationMissingCredential reports whether an installation declared a
+// missing credential and has no bound account for a provider that requires one.
+func InstallationMissingCredential(inst Installation) bool {
+	prov := ProviderOfTool(inst.Tool)
+	if prov == "" || IsKeylessProvider(prov) {
+		return false
+	}
+	if inst.ToolAccountID != nil && *inst.ToolAccountID > 0 {
+		return false
+	}
+	if len(inst.Accounts) > 0 {
+		return false
+	}
+	if len(inst.Capabilities) == 0 {
+		return false
+	}
+	var caps struct {
+		CredentialMissing bool `json:"credential_missing"`
+	}
+	if json.Unmarshal(inst.Capabilities, &caps) != nil {
+		return false
+	}
+	return caps.CredentialMissing
+}
+
+// IsHiddenDefaultAccount reports whether a legacy `<provider>:default` row for
+// a credentialed provider should stay hidden from the Subscriptions screen while
+// keeping its row in the database so past sessions and usage remain readable.
+func IsHiddenDefaultAccount(provider, key, accountType string) bool {
+	if IsKeylessProvider(provider) || strings.EqualFold(strings.TrimSpace(accountType), AccountTypeLocal) {
+		return false
+	}
+	return IsDefaultAccountKey(provider, key)
 }
 
 func billingTierRank(tier BillingTier) int {

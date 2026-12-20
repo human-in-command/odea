@@ -5069,6 +5069,7 @@ export interface MachineInstallationJSON {
   version: string | null;
   state: DomainToolAccountState;
   tool_account_id: number | null;
+  credential_missing?: boolean;
   capabilities: Record<string, CapabilityEntryJSON> | null;
   declaration: Record<string, Untyped> | null;
   agora_model: string | null;
