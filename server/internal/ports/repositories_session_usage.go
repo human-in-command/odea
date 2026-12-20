@@ -135,6 +135,37 @@ type SessionLineageData struct {
 	Sessions []LineageSessionRow
 }
 
+// SessionMinuteRow is one recorded activity minute of a session. CacheWrite and
+// Requests are null when the session's tool does not report them.
+type SessionMinuteRow struct {
+	Minute         time.Time
+	WorkingSeconds int
+	Reasoning      *string
+	Input          int64
+	Output         int64
+	CacheRead      int64
+	CacheWrite     *int64
+	Requests       *int64
+}
+
+// SessionHandoffEventRow is a handoff or sleep event of a session: kind is one
+// of handoff_out, handoff_failed, hibernate or wake.
+type SessionHandoffEventRow struct {
+	HandoffID       int64
+	Kind            string
+	At              time.Time
+	TargetSessionID *int64
+}
+
+// SessionMinuteDetail is what the minute detail of one session reads. Found is
+// false when the session does not exist or is not the owner's.
+type SessionMinuteDetail struct {
+	Found   bool
+	Session LineageSessionRow
+	Minutes []SessionMinuteRow
+	Events  []SessionHandoffEventRow
+}
+
 // SessionUsageRepository loads the durable state required by the UI usage
 // and quotas/subscriptions endpoints.
 type SessionUsageRepository interface {
@@ -150,5 +181,6 @@ type SessionUsageRepository interface {
 	ListOwnerAccountUsageSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerAccountUsageSummary, error)
 	ListOwnerUsageAccounts(ctx context.Context, ownerUserID int64, now time.Time) ([]UsageAccountRow, error)
 	ListSessionLineage(ctx context.Context, ownerUserID int64, sessionIDs []int64) (SessionLineageData, error)
+	GetSessionMinuteDetail(ctx context.Context, ownerUserID, sessionID int64, from, to time.Time) (SessionMinuteDetail, error)
 	ListOwnerHandoffUsage(ctx context.Context, ownerUserID int64, since, until time.Time) ([]HandoffUsageRow, error)
 }

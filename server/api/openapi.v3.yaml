@@ -13798,6 +13798,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/usage/sessions/{id}/minutes:
+    get:
+      operationId: get_usage_session_minutes
+      summary: Get one session's minute-by-minute usage detail and handoff lineage
+      tags:
+      - usage
+      security:
+      - InterfaceCookie: []
+      - MachineToken: []
+        SessionHeader: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: context
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3UsageSessionMinutesResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     MachineToken:
@@ -23368,6 +23412,143 @@ components:
           type:
           - integer
           - 'null'
+    Apiv3UsageSessionMinuteEvent:
+      type: object
+      required:
+      - context_used
+      - event_kind
+      - handoff_id
+      - target_session_id
+      properties:
+        context_used:
+          type:
+          - integer
+          - 'null'
+        event_kind:
+          type: string
+          enum:
+          - cold_reload
+          - cache_loss
+          - handoff_out
+          - handoff_failed
+          - hibernate
+          - wake
+        handoff_id:
+          type:
+          - integer
+          - 'null'
+        target_session_id:
+          type:
+          - integer
+          - 'null'
+    Apiv3UsageSessionMinuteItem:
+      type: object
+      required:
+      - events
+      - hit_rate_pct
+      - measures
+      - minute
+      - pause_seconds
+      - reasoning
+      - working_seconds
+      properties:
+        events:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageSessionMinuteEvent'
+        hit_rate_pct:
+          type:
+          - number
+          - 'null'
+        measures:
+          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+        minute:
+          type: string
+        pause_seconds:
+          type:
+          - integer
+          - 'null'
+        reasoning:
+          type:
+          - string
+          - 'null'
+        working_seconds:
+          type: integer
+    Apiv3UsageSessionMinutesResponse:
+      type: object
+      required:
+      - account_label
+      - billing_tier
+      - code
+      - from
+      - lineage
+      - minutes
+      - model
+      - role
+      - session_id
+      - thread_id
+      - thread_subject
+      - to
+      - tool
+      - totals
+      properties:
+        account_label:
+          type:
+          - string
+          - 'null'
+        billing_tier:
+          type:
+          - string
+          - 'null'
+          enum:
+          - local
+          - free
+          - paid
+          - null
+        code:
+          type:
+          - string
+          - 'null'
+        from:
+          type: string
+        lineage:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageLineageStep'
+        minutes:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageSessionMinuteItem'
+        model:
+          type:
+          - string
+          - 'null'
+        role:
+          type:
+          - string
+          - 'null'
+        session_id:
+          type: integer
+        thread_id:
+          type:
+          - integer
+          - 'null'
+        thread_subject:
+          type:
+          - string
+          - 'null'
+        to:
+          type: string
+        tool:
+          type: string
+        totals:
+          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
     Apiv3UsageSleepSummary:
       type: object
       required:

@@ -25,6 +25,7 @@ type pr2aStubUsageRepo struct {
 	spawnActions  []ports.SessionSpawnActionRow
 	threads       map[int64]string
 	lineage       ports.SessionLineageData
+	minuteDetail  ports.SessionMinuteDetail
 }
 
 func (r *pr2aStubUsageRepo) ListOwnerRepoColors(_ context.Context, ownerUserID int64) (map[string]int, error) {
@@ -71,6 +72,10 @@ func (r *pr2aStubUsageRepo) ListOwnerAccountUsageSummary(context.Context, int64,
 
 func (r *pr2aStubUsageRepo) ListOwnerHandoffUsage(context.Context, int64, time.Time, time.Time) ([]ports.HandoffUsageRow, error) {
 	return nil, nil
+}
+
+func (r *pr2aStubUsageRepo) GetSessionMinuteDetail(context.Context, int64, int64, time.Time, time.Time) (ports.SessionMinuteDetail, error) {
+	return r.minuteDetail, nil
 }
 
 func (r *pr2aStubUsageRepo) ListSessionLineage(context.Context, int64, []int64) (ports.SessionLineageData, error) {
@@ -471,5 +476,82 @@ func TestUsageLineageServedToOwnerNotToAgentSession(t *testing.T) {
 	agent := domain.Actor{Kind: domain.ActorSession, UserID: 7, SessionID: 999, AgentID: 3}
 	if body := callRouterHandler(t, rt.handleUsage, agent, "/api/v3/usage?window=24h").Body.String(); strings.Contains(body, `"lineage"`) {
 		t.Fatalf("an agent session must not get lineage: %s", body)
+	}
+}
+
+func callMinutes(t *testing.T, rt *Router, actor domain.Actor, id, query string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/v3/usage/sessions/"+id+"/minutes"+query, nil)
+	req.SetPathValue("id", id)
+	if actor.Kind != "" {
+		req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+	}
+	rec := httptest.NewRecorder()
+	rt.handleUsageSessionMinutes(rec, req)
+	return rec
+}
+
+func TestUsageSessionMinutesAccessAndShape(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	minute := now.Add(-10 * time.Minute).Truncate(time.Minute)
+	in, calls := int64(100), int64(2)
+	repo := &pr2aStubUsageRepo{minuteDetail: ports.SessionMinuteDetail{
+		Found:   true,
+		Session: ports.LineageSessionRow{ID: 101, Code: "w1", Role: "Dev", Tool: "claude", StartedAt: now.Add(-time.Hour)},
+		Minutes: []ports.SessionMinuteRow{{Minute: minute, WorkingSeconds: 30, Input: in, Output: 5, CacheRead: 900, Requests: &calls}},
+	}}
+	rt := newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{
+		101: {Keys: []string{"work"}},
+		998: {Keys: []string{"personal"}}, // caller agent pinned to personal
+		999: {Keys: []string{"work"}},     // caller agent pinned to work
+	})
+
+	if rec := callMinutes(t, rt, domain.Actor{Kind: domain.ActorAnonymous}, "101", ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous = %d, want 401", rec.Code)
+	}
+	if rec := callMinutes(t, rt, domain.Actor{Kind: domain.ActorMachine, UserID: 7, MachineID: 1}, "101", ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("machine token without session = %d, want 403", rec.Code)
+	}
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
+	rec := callMinutes(t, rt, op, "101", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("operator = %d: %s", rec.Code, rec.Body.String())
+	}
+	var out apiv3.UsageSessionMinutesResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.SessionID != 101 || len(out.Minutes) != 1 || out.Minutes[0].Measures.Calls == nil || *out.Minutes[0].Measures.Calls != 2 {
+		t.Fatalf("response = %+v, want one minute with 2 calls", out)
+	}
+	if out.Totals.Input == nil || *out.Totals.Input != 100 || out.Lineage == nil {
+		t.Fatalf("totals/lineage = %+v / %v, want input 100 and an empty (non-null) lineage", out.Totals, out.Lineage)
+	}
+
+	same := domain.Actor{Kind: domain.ActorSession, UserID: 7, SessionID: 999, AgentID: 3}
+	if rec := callMinutes(t, rt, same, "101", ""); rec.Code != http.StatusOK {
+		t.Fatalf("agent in the same space = %d, want 200", rec.Code)
+	}
+	other := domain.Actor{Kind: domain.ActorSession, UserID: 7, SessionID: 998, AgentID: 4}
+	if rec := callMinutes(t, rt, other, "101", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("agent pinned to another space = %d, want 404 (not revealed)", rec.Code)
+	}
+	unknown := domain.Actor{Kind: domain.ActorSession, UserID: 7, SessionID: 555, AgentID: 5}
+	if rec := callMinutes(t, rt, unknown, "101", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("agent with unknown spaces = %d, want 404 (fail closed)", rec.Code)
+	}
+	for _, bad := range []string{"?from=nope", "?from=2026-12-20T00:00:00Z&to=2026-12-20T11:00:00Z", "?from=2026-12-20T10:00:00Z&to=2026-12-20T09:00:00Z"} {
+		if rec := callMinutes(t, rt, op, "101", bad); rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("GET %s = %d, want 422", bad, rec.Code)
+		}
+	}
+	if rec := callMinutes(t, rt, op, "abc", ""); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("bad id = %d, want 422", rec.Code)
+	}
+	missing := &pr2aStubUsageRepo{}
+	if rec := callMinutes(t, newUsageTestRouter(missing, now, nil), op, "404", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown session = %d, want 404", rec.Code)
 	}
 }

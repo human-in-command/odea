@@ -42,6 +42,10 @@ func (r *f1StubSessionRepo) ListOwnerHandoffUsage(context.Context, int64, time.T
 	return nil, nil
 }
 
+func (r *f1StubSessionRepo) GetSessionMinuteDetail(context.Context, int64, int64, time.Time, time.Time) (ports.SessionMinuteDetail, error) {
+	return ports.SessionMinuteDetail{}, nil
+}
+
 func (r *f1StubSessionRepo) ListSessionLineage(context.Context, int64, []int64) (ports.SessionLineageData, error) {
 	return ports.SessionLineageData{}, nil
 }

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"odea/shared/apiv3"
 	"strings"
 	"time"
 
@@ -251,6 +252,60 @@ func (s *SessionService) GetUsageLineage(ctx context.Context, ownerUserID int64,
 			ID: r.ID, Code: r.Code, Role: r.Role, Tool: r.Tool, Model: r.Model,
 			BillingTier: r.BillingTier, AccountLabel: r.AccountLabel, StartedAt: r.StartedAt, EndedAt: r.EndedAt,
 		})
+	}
+	return out, nil
+}
+
+// UsageSessionMinutes is the minute detail of one session in domain shape.
+type UsageSessionMinutes struct {
+	Found         bool
+	Session       domain.UsageLineageSession
+	ThreadID      *int64
+	ThreadSubject *string
+	Minutes       []domain.UsageMinuteInput
+	Events        []domain.UsageHandoffEventInput
+}
+
+// GetUsageSessionMinutes loads the minute detail of one of the owner's sessions
+// over [from, to), with the thread it was launched from when known.
+func (s *SessionService) GetUsageSessionMinutes(ctx context.Context, ownerUserID, sessionID int64, from, to time.Time) (UsageSessionMinutes, error) {
+	raw, err := s.sessions.GetSessionMinuteDetail(ctx, ownerUserID, sessionID, from, to)
+	if err != nil || !raw.Found {
+		return UsageSessionMinutes{}, err
+	}
+	r := raw.Session
+	out := UsageSessionMinutes{Found: true, Session: domain.UsageLineageSession{
+		ID: r.ID, Code: r.Code, Role: r.Role, Tool: r.Tool, Model: r.Model,
+		BillingTier: r.BillingTier, AccountLabel: r.AccountLabel, StartedAt: r.StartedAt, EndedAt: r.EndedAt,
+	}}
+	for _, m := range raw.Minutes {
+		in := domain.UsageMinuteInput{
+			Minute: m.Minute, WorkingSeconds: m.WorkingSeconds, Reasoning: m.Reasoning,
+			Input: m.Input, Output: m.Output, CacheRead: m.CacheRead,
+		}
+		if m.CacheWrite != nil {
+			in.CacheWrite, in.CacheWriteReported = *m.CacheWrite, true
+		}
+		if m.Requests != nil {
+			in.Requests, in.RequestsReported = *m.Requests, true
+		}
+		out.Minutes = append(out.Minutes, in)
+	}
+	for _, e := range raw.Events {
+		out.Events = append(out.Events, domain.UsageHandoffEventInput{
+			Kind: apiv3.UsageMinuteEventKind(e.Kind), At: e.At, HandoffID: e.HandoffID, TargetSessionID: e.TargetSessionID,
+		})
+	}
+	if actions, err := s.sessions.ListSessionSpawnActions(ctx, []int64{sessionID}); err == nil {
+		launches, tids := parseUsageSpawnLaunches(actions)
+		if meta, ok := launches[sessionID]; ok && meta.ThreadID != nil {
+			out.ThreadID = meta.ThreadID
+			if subjects, err := s.sessions.ListThreadSubjectsByIDs(ctx, tids); err == nil {
+				if subj, ok := subjects[*meta.ThreadID]; ok && subj != "" {
+					out.ThreadSubject = &subj
+				}
+			}
+		}
 	}
 	return out, nil
 }

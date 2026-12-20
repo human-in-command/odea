@@ -571,3 +571,67 @@ func TestBuildUsageLineageNilWithoutChainAndSurvivesCycle(t *testing.T) {
 		t.Fatalf("a cycle must stop after each session once, got %d steps", len(got))
 	}
 }
+
+func TestBuildUsageSessionMinutesMeasuresPauseAndEvents(t *testing.T) {
+	t.Parallel()
+
+	from := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
+	to := from.Add(3 * time.Hour)
+	mk := func(min int, in, cr, cw int64, cwRep bool, req int64, reqRep bool) UsageMinuteInput {
+		return UsageMinuteInput{
+			Minute: from.Add(time.Duration(min) * time.Minute), WorkingSeconds: 40,
+			Input: in, Output: 5, CacheRead: cr, CacheWrite: cw, CacheWriteReported: cwRep, Requests: req, RequestsReported: reqRep,
+		}
+	}
+	minutes := []UsageMinuteInput{
+		mk(0, 100, 900, 0, true, 2, true),
+		mk(1, 100, 900, 0, true, 2, true),
+		mk(2, 100, 900, 0, true, 2, true),
+		mk(60, 120000, 0, 0, true, 3, false), // after a 58 min pause: cold reload
+	}
+	target := int64(77)
+	events := []UsageHandoffEventInput{
+		{Kind: apiv3.UsageMinuteEventHandoffOut, At: from.Add(2*time.Minute + 30*time.Second), HandoffID: 9, TargetSessionID: &target},
+		{Kind: apiv3.UsageMinuteEventHibernate, At: from.Add(30 * time.Minute), HandoffID: 10},
+		{Kind: apiv3.UsageMinuteEventWake, At: to.Add(time.Hour), HandoffID: 10}, // outside the span
+	}
+	got, totals := BuildUsageSessionMinutes(from, from, to, minutes, events)
+	if len(got) != 5 {
+		t.Fatalf("listed minutes = %d, want 4 active + 1 event-only (hibernate)", len(got))
+	}
+	first := got[0]
+	if first.Measures.Calls == nil || *first.Measures.Calls != 2 || first.HitRatePct == nil || *first.HitRatePct != 90 || first.PauseSeconds != nil {
+		t.Fatalf("first minute = %+v, want 2 calls, 90%% hit rate, no pause", first)
+	}
+	if got[1].PauseSeconds != nil {
+		t.Fatalf("a consecutive minute has no pause, got %v", *got[1].PauseSeconds)
+	}
+	var cold, handoff, hib bool
+	for _, m := range got {
+		for _, e := range m.Events {
+			switch e.EventKind {
+			case apiv3.UsageMinuteEventColdReload:
+				cold = m.Minute == from.Add(60*time.Minute).Format(time.RFC3339Nano)
+			case apiv3.UsageMinuteEventHandoffOut:
+				handoff = e.TargetSessionID != nil && *e.TargetSessionID == 77 && e.HandoffID != nil && *e.HandoffID == 9
+			case apiv3.UsageMinuteEventHibernate:
+				hib = m.Measures.Input == nil && m.WorkingSeconds == 0
+			case apiv3.UsageMinuteEventWake:
+				t.Fatalf("an event outside the span must be dropped")
+			}
+		}
+	}
+	if !cold || !handoff || !hib {
+		t.Fatalf("events cold=%v handoff=%v hibernate=%v, want all three", cold, handoff, hib)
+	}
+	last := got[len(got)-1]
+	if last.PauseSeconds == nil || *last.PauseSeconds != 57*60 {
+		t.Fatalf("last minute pause = %v, want 3420 s", last.PauseSeconds)
+	}
+	if last.Measures.Calls != nil {
+		t.Fatalf("calls not reported on the last minute must be null, got %v", *last.Measures.Calls)
+	}
+	if totals.Input == nil || *totals.Input != 120300 {
+		t.Fatalf("totals input = %v, want 120300", totals.Input)
+	}
+}
