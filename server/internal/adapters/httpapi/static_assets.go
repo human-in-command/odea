@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -41,7 +42,7 @@ func (rt *Router) listStaticStylesheets() []string {
 }
 
 // staticAssetVersion computes a deterministic 12-hex fingerprint of the static
-// UI shell (index.html, odea.css, css/*.css, js/*.js) so /api/v3/ui/version
+// UI shell (index.html, odea.css, css/*.css, js/**/*.js) so /api/v3/ui/version
 // changes immediately whenever front-end assets are updated on disk.
 func (rt *Router) staticAssetVersion() string {
 	dir := strings.TrimSpace(rt.deps.StaticDir)
@@ -55,20 +56,46 @@ func (rt *Router) staticAssetVersion() string {
 		}
 	}
 	for _, sub := range []struct {
-		dir    string
-		suffix string
+		dir       string
+		suffix    string
+		recursive bool
 	}{
-		{dir: "css", suffix: ".css"},
-		{dir: "js", suffix: ".js"},
+		{dir: "css", suffix: ".css", recursive: false},
+		{dir: "js", suffix: ".js", recursive: true},
 	} {
-		entries, err := os.ReadDir(filepath.Join(dir, sub.dir))
-		if err != nil {
+		subDir := filepath.Join(dir, sub.dir)
+		if !sub.recursive {
+			entries, err := os.ReadDir(subDir)
+			if err != nil {
+				continue
+			}
+			for _, e := range entries {
+				if !e.IsDir() && strings.HasSuffix(e.Name(), sub.suffix) {
+					files = append(files, sub.dir+"/"+e.Name())
+				}
+			}
 			continue
 		}
-		for _, e := range entries {
-			if !e.IsDir() && strings.HasSuffix(e.Name(), sub.suffix) {
-				files = append(files, sub.dir+"/"+e.Name())
+		if info, err := os.Stat(subDir); err != nil || !info.IsDir() {
+			continue
+		}
+		var walked []string
+		err := filepath.WalkDir(subDir, func(p string, d fs.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
 			}
+			if d.IsDir() || !strings.HasSuffix(d.Name(), sub.suffix) {
+				return nil
+			}
+			rel, relErr := filepath.Rel(dir, p)
+			if relErr != nil {
+				return relErr
+			}
+			walked = append(walked, filepath.ToSlash(rel))
+			return nil
+		})
+		if err == nil {
+			files = append(files, walked...)
 		}
 	}
 	if len(files) == 0 {
