@@ -39,9 +39,9 @@ func (t *forYouThreadJSON) threadID() int64 { return t.ThreadID }
 
 // forYouThreadMark is the pin or other mark the viewer put on a thread.
 type forYouThreadMark struct {
-	Kind  string  `json:"kind"`
-	Note  *string `json:"note"`
-	Since string  `json:"since"`
+	Kind  domain.ThreadMarkKind `json:"kind"`
+	Note  *string               `json:"note"`
+	Since string                `json:"since"`
 }
 
 // forYouNextWakeup is the next active wakeup of a thread.
@@ -183,7 +183,7 @@ func threadCardOf(row openThreadRow, d threadCardData) forYouThreadJSON {
 		card.Excerpts = make([]forYouExcerpt, 0)
 	}
 	if row.pinKind != nil && row.pinnedAt != nil {
-		card.Mark = &forYouThreadMark{Kind: *row.pinKind, Note: row.pinNote, Since: row.pinnedAt.UTC().Format(time.RFC3339Nano)}
+		card.Mark = &forYouThreadMark{Kind: domain.ThreadMarkKind(*row.pinKind), Note: row.pinNote, Since: row.pinnedAt.UTC().Format(time.RFC3339Nano)}
 		card.Pinned = *row.pinKind == "pin"
 	}
 	if nw, ok := d.wakeups[row.id]; ok {

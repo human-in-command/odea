@@ -26,9 +26,9 @@ type threadPinSetJSON struct {
 }
 
 type threadPinMarkJSON struct {
-	Kind  string  `json:"kind"`
-	Note  *string `json:"note"`
-	Since string  `json:"since"`
+	Kind  domain.ThreadMarkKind `json:"kind"`
+	Note  *string               `json:"note"`
+	Since string                `json:"since"`
 }
 
 type threadUnpinnedJSON struct {
@@ -107,7 +107,7 @@ func (rt *Router) handleUIPinThread(w http.ResponseWriter, r *http.Request) {
 		Pinned:   res.Pinned,
 		Already:  res.Already,
 		Mark: threadPinMarkJSON{
-			Kind:  res.Kind,
+			Kind:  domain.ThreadMarkKind(res.Kind),
 			Note:  nil,
 			Since: res.Since.Format(time.RFC3339Nano),
 		},
@@ -149,7 +149,7 @@ func (rt *Router) handleUISetThreadPin(w http.ResponseWriter, r *http.Request) {
 		ThreadID: res.ThreadID,
 		Pinned:   res.Pinned,
 		Mark: threadPinMarkJSON{
-			Kind:  res.Kind,
+			Kind:  domain.ThreadMarkKind(res.Kind),
 			Note:  res.Note,
 			Since: res.Since.Format(time.RFC3339Nano),
 		},
