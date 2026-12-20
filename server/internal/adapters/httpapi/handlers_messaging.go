@@ -235,13 +235,8 @@ func (rt *Router) handleListMessages(w http.ResponseWriter, r *http.Request) {
 	// Passing ?after=0 explicitly forces reading from the beginning.
 	isNewRequested := q.Get("new") == "1" || q.Get("new") == "true" || q.Get("only_new") == "1" || q.Get("only_new") == "true"
 	var resumedFromReceipt int64
-	if actor.Kind == domain.ActorSession && actor.SessionID > 0 && rawAfter == "" && (rawBefore == "" || isNewRequested) && rt.deps.DB != nil {
-		var receiptID int64
-		if err := rt.deps.DB.QueryRow(r.Context(), `
-			SELECT COALESCE(received_upto, 0)
-			FROM thread_receipts
-			WHERE session_id = $1 AND thread_id = $2
-		`, actor.SessionID, threadID).Scan(&receiptID); err == nil && receiptID > 0 {
+	if actor.Kind == domain.ActorSession && actor.SessionID > 0 && rawAfter == "" && (rawBefore == "" || isNewRequested) && rt.deps.UI != nil {
+		if receiptID, ok := rt.deps.UI.GetSessionThreadReceipt(r.Context(), actor.SessionID, threadID); ok && receiptID > 0 {
 			afterID = receiptID
 			resumedFromReceipt = receiptID
 		}
@@ -414,26 +409,12 @@ func nullableTime(t *time.Time) any {
 }
 
 func (rt *Router) lookupThreadTeamNames(ctx context.Context, threadIDs []int64) map[int64]string {
-	out := make(map[int64]string)
-	if rt.deps.DB == nil || len(threadIDs) == 0 {
-		return out
+	if rt.deps.UI == nil || len(threadIDs) == 0 {
+		return make(map[int64]string)
 	}
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT t.id, COALESCE(tm.name, '')
-		FROM threads t
-		LEFT JOIN teams tm ON tm.id = t.team_id
-		WHERE t.id = ANY($1::bigint[]) AND t.scope = 'team'
-	`, threadIDs)
-	if err != nil {
-		return out
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var tid int64
-		var name string
-		if rows.Scan(&tid, &name) == nil && name != "" {
-			out[tid] = name
-		}
+	out, err := rt.deps.UI.ListThreadTeamNames(ctx, threadIDs)
+	if err != nil || out == nil {
+		return make(map[int64]string)
 	}
 	return out
 }
