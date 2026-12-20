@@ -6,6 +6,7 @@ package connector
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/connector/internal/version"
+	"odea/shared/apiv3"
 )
 
 // Fingerprint: the short fingerprint of the binary (12 characters of its
@@ -353,27 +355,73 @@ func (c *Connector) DeclarationBody() *pyjson.Object {
 		"system", machine.SystemView(c.Machine.System()))
 }
 
-// Declare follows `declarer`.
-func (c *Connector) Declare() error {
-	r, err := c.call("PUT", "/api/v3/connector/installations", c.DeclarationBody())
-	if err != nil {
-		return err
+func allInstallationsHaveTool(insts []apiv3.Installation) bool {
+	for _, inst := range insts {
+		if inst.Tool == "" {
+			return false
+		}
 	}
-	ro := pyjson.Obj(r)
-	var l []string
+	return true
+}
+
+func hasLegacyDeclarationExtras(rep any) bool {
+	ro := pyjson.Obj(rep)
+	if ro == nil {
+		return false
+	}
+	if ro.Has("ignored") {
+		return true
+	}
+	for _, x := range pyjson.List(ro.Get("installations")) {
+		i := pyjson.Obj(x)
+		if i != nil && (i.Has("state") || i.Has("repositories")) {
+			return true
+		}
+	}
+	return false
+}
+
+func decodeDeclaredInstallations(raw []byte, rep any) (lines, ignored []string) {
+	if len(raw) > 0 {
+		var resp apiv3.ConnectorInstallationsResponse
+		if json.Unmarshal(raw, &resp) == nil && allInstallationsHaveTool(resp.Installations) && !hasLegacyDeclarationExtras(rep) {
+			for _, inst := range resp.Installations {
+				ver := "None"
+				if inst.Version != nil {
+					ver = *inst.Version
+				}
+				lines = append(lines, fmt.Sprintf("%s %s (None, 0 repo(s))", inst.Tool, ver))
+			}
+			return lines, nil
+		}
+	}
+	ro := pyjson.Obj(rep)
 	for _, x := range pyjson.List(ro.Get("installations")) {
 		i := pyjson.Obj(x)
 		st := pyjson.Str(i.Get("state"))
-		l = append(l, fmt.Sprintf("%s %s (%s, %d repo(s))", pyjson.Str(i.Get("tool")), pyjson.Str(i.Get("version")),
+		lines = append(lines, fmt.Sprintf("%s %s (%s, %d repo(s))", pyjson.Str(i.Get("tool")), pyjson.Str(i.Get("version")),
 			st, len(pyjson.List(i.Get("repositories")))))
 	}
+	for _, x := range pyjson.List(ro.Get("ignored")) {
+		ignored = append(ignored, pyjson.Str(x))
+	}
+	return lines, ignored
+}
+
+// Declare follows `declarer`.
+func (c *Connector) Declare() error {
+	raw, r, err := c.callRaw("PUT", "/api/v3/connector/installations", c.DeclarationBody())
+	if err != nil {
+		return err
+	}
+	l, ignored := decodeDeclaredInstallations(raw, r)
 	if len(l) == 0 {
 		c.Journal("declare: no tool")
 	} else {
 		c.Journal("declare: " + strings.Join(l, ", "))
 	}
-	for _, x := range pyjson.List(ro.Get("ignored")) {
-		c.Journal("declaration: field ignored by Odea: " + pyjson.Str(x))
+	for _, x := range ignored {
+		c.Journal("declaration: field ignored by Odea: " + x)
 	}
 	return nil
 }
