@@ -72,6 +72,7 @@ type Deliverer struct {
 	OnActivity func(rereadList bool)
 
 	mu         sync.Mutex
+	persistMu  sync.Mutex
 	acksM      sync.Mutex
 	servedList map[int64]*Served
 	order      []int64
@@ -315,29 +316,10 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 		}
 		return "", refusal(agoraCode(err), "Odea did not hand the session over to the connector ("+err.Error()+")")
 	}
-	l.mu.Lock()
-	if already != nil && already.closed {
-		// Closed during the claim (the pulse of the old process said it
-		// dead): its lock is released, we take it back.
-		n, err := open(delivered, session, sig)
-		if err != nil {
-			l.mu.Unlock()
-			return "", err
-		}
-		liv, already = n, nil
+	liv, err = l.commitServed(already, delivered, session, liv, sig)
+	if err != nil {
+		return "", err
 	}
-	if already != nil {
-		if already.SessionID != sid {
-			l.remove(already.SessionID)
-			already.SessionID, already.After = sid, ""
-		}
-		already.Signal, already.Session = sig, session
-		l.put(already)
-	} else {
-		l.put(&Served{SessionID: sid, Tool: name, Key: key, Signal: sig, Session: session, Delivery: liv,
-			seenThreads: map[string]bool{}, entries: map[string]string{}, backoff: 1})
-	}
-	l.mu.Unlock()
 	l.Persist()
 	l.Wakeup.Set()
 	l.reportActivity(true)
@@ -355,6 +337,40 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 		p = "by the machine connector"
 	}
 	return "delivered " + p, nil
+}
+
+func (l *Deliverer) commitServed(already *Served, delivered contract.Delivers, session *contract.LocalSession, liv contract.Delivery, sig contract.Signal) (contract.Delivery, error) {
+	sid, name, key := sig.SessionID, sig.Tool, sig.Key
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if already != nil && already.closed {
+		// Closed during the claim (the pulse of the old process said it
+		// dead): its lock is released, we take it back.
+		n, err := open(delivered, session, sig)
+		if err != nil {
+			return nil, err
+		}
+		liv, already = n, nil
+	}
+	var s *Served
+	if already != nil {
+		if already.SessionID != sid {
+			l.remove(already.SessionID)
+			already.SessionID, already.After = sid, ""
+			already.toAck = ""
+			already.acking = nil
+			already.acked = nil
+			clear(already.entries)
+		}
+		already.Signal, already.Session = sig, session
+		s = already
+	} else {
+		s = &Served{SessionID: sid, Tool: name, Key: key, Signal: sig, Session: session, Delivery: liv,
+			seenThreads: map[string]bool{}, entries: map[string]string{}, backoff: 1}
+	}
+	l.restorePendingAcks(s)
+	l.put(s)
+	return liv, nil
 }
 
 // -- close -----------------------------------------------------------------
@@ -438,6 +454,8 @@ func (l *Deliverer) DropByKey(tool, key, why string) bool {
 func (l *Deliverer) Shutdown() {
 	l.Stop.Set()
 	l.Wakeup.Set()
+	l.CollectEntries()
+	l.Persist()
 	l.mu.Lock()
 	servedList := l.list()
 	l.mu.Unlock()

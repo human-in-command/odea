@@ -27,7 +27,7 @@ func (l *Deliverer) Deposit(s *Served, items []any) {
 		goos = l.Machine.Name()
 	}
 	powershell := UnderPowerShell(goos, s.Signal.Shell)
-	delivered, skipped, refused := false, false, false
+	delivered, skipped, refused, ackedChanged := false, false, false, false
 	for _, it := range items {
 		if s.closed {
 			break
@@ -37,7 +37,7 @@ func (l *Deliverer) Deposit(s *Served, items []any) {
 			l.journal(fmt.Sprintf("unreadable item for session %d: ignored", s.SessionID))
 			continue
 		}
-		if ack && l.pendingAck(s, msg.ID) {
+		if l.pendingAck(s, msg.ID) {
 			// Already written, its acknowledgement not yet confirmed: Odea
 			// serves it again until then. Writing it again would show the
 			// session the same message twice (agora#23).
@@ -79,8 +79,22 @@ func (l *Deliverer) Deposit(s *Served, items []any) {
 			s.seenThreads[thread] = true
 		}
 		l.mu.Lock()
-		if !ack {
-			s.toAck = Further(s.toAck, msg.Cursor)
+		if !ack && msg.Cursor != "" {
+			if next := Further(s.toAck, msg.Cursor); next != "" {
+				if next != s.toAck {
+					s.toAck = next
+					ackedChanged = true
+				}
+				if msg.ID != "" {
+					if s.acking == nil {
+						s.acking = map[string]bool{}
+					}
+					if !s.acking[msg.ID] {
+						s.acking[msg.ID] = true
+						ackedChanged = true
+					}
+				}
+			}
 		}
 		s.After = msg.Cursor
 		l.mu.Unlock()
@@ -92,6 +106,9 @@ func (l *Deliverer) Deposit(s *Served, items []any) {
 		// session waits for the next reading of the entries instead of a long
 		// poll Odea would answer at once with the same page.
 		s.nextTry = l.Clock() + EntriesS
+	}
+	if ackedChanged {
+		l.Persist()
 	}
 	if delivered {
 		l.reportActivity(false)
