@@ -78,15 +78,10 @@ func peopleOrgEntryToJSON(o app.UIPeopleOrgEntry) uiPeopleOrgEntry {
 	}
 	teams := make([]uiPeopleTeam, 0, len(o.Teams))
 	for _, tm := range o.Teams {
-		teams = append(teams, uiPeopleTeam{
-			ID:          tm.ID,
-			Name:        tm.Name,
-			IsDefault:   tm.IsDefault,
-			ThreadCount: tm.ThreadCount,
-			ContextTags: nonNilContextTags(tm.ContextTags),
-			Members:     tm.Members,
-			CreatedAt:   tm.CreatedAt.UTC().Format(time.RFC3339Nano),
-		})
+		item := newUIPeopleTeam(tm.ID, tm.Name, tm.IsDefault, tm.CreatedAt, tm.ThreadCount)
+		item.ContextTags = nonNilContextTags(tm.ContextTags)
+		item.Members = tm.Members
+		teams = append(teams, item)
 	}
 	invitations := make([]uiPeopleInvitation, 0, len(o.Invitations))
 	for _, inv := range o.Invitations {
@@ -134,6 +129,19 @@ func peopleFormerToJSON(rows []app.UIPeopleFormer) []uiPeopleFormer {
 		})
 	}
 	return out
+}
+
+// newUIPeopleTeam builds one uiPeopleTeam row from its team metadata.
+func newUIPeopleTeam(tid int64, tname string, isDef bool, createdAt time.Time, threadCount int64) uiPeopleTeam {
+	return uiPeopleTeam{
+		ID:          tid,
+		Name:        tname,
+		IsDefault:   isDef,
+		ThreadCount: threadCount,
+		ContextTags: []string{},
+		Members:     make([]string, 0),
+		CreatedAt:   createdAt.UTC().Format(time.RFC3339Nano),
+	}
 }
 
 // timePtrStr formats a nullable timestamp: nil stays nil (JSON null).
