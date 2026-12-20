@@ -49,12 +49,12 @@ func TestSecretMaskerPassesWithoutSecret(t *testing.T) {
 func TestEnteredNeedsTheStepToHaveSeenIt(t *testing.T) {
 	t.Parallel()
 	msgs := []sessionMessage{
-		{ID: "msg_01", Role: "user", Text: "[odea-hand:1-1 msgs:1]"},
-		{ID: "msg_02", Role: "user", Text: "[odea-hand:1-2 msgs:2]"}, // posted after the step read
-		{ID: "msg_03", Role: "assistant", ParentID: "msg_01", Done: true},
+		{ID: id1, Role: "user", Text: "[odea-hand:" + h1 + " msgs:1]"},
+		{ID: id2, Role: "user", Text: "[odea-hand:" + h2 + " msgs:2]"}, // posted after the step read
+		{ID: "msg_z3", Role: "assistant", ParentID: id1, Done: true},
 	}
-	h := handsOf(answeredUsers(msgs))
-	if !h["1-1"] || h["1-2"] {
+	h := handsSeen(answeredUsers(msgs))
+	if !h[h1] || h[h2] {
 		t.Fatalf("%v", h)
 	}
 }
@@ -66,8 +66,8 @@ func TestSettledIgnoresOlderMessages(t *testing.T) {
 	msgs := []sessionMessage{
 		{ID: "msg_01", Role: "user", Text: "old, never answered"},
 		{ID: "msg_02", Role: "assistant", ParentID: "msg_01"}, // no completed time
-		{ID: "msg_03", Role: "user", Text: "[odea-hand:1-1 msgs:1]"},
-		{ID: "msg_04", Role: "assistant", ParentID: "msg_03", Done: true},
+		{ID: id1, Role: "user", Text: "[odea-hand:" + h1 + " msgs:1]"},
+		{ID: "msg_z4", Role: "assistant", ParentID: id1, Done: true},
 	}
 	if !settled(msgs) {
 		t.Fatal("only this turn's messages count")
@@ -194,16 +194,23 @@ func finishFixture(t *testing.T, sent string, listing []map[string]any) (helperO
 	return o, &calls, dir
 }
 
+const hLow = "9-1"
+
+var idLow = messageIDFor(hLow)
+
 func longSession(n int) []map[string]any {
 	var l []map[string]any
 	for i := 0; i < n; i++ {
 		id := fmt.Sprintf("msg_%05d", i)
+		if i == 10 {
+			id = idLow // sorts before every numbered id: the walk back must still reach it
+		}
 		switch i {
 		case 10:
 			l = append(l, map[string]any{"info": map[string]any{"id": id, "role": "user"},
-				"parts": []map[string]string{{"type": "text", "text": "[odea-hand:9-1 msgs:77]\n\nhello"}}})
+				"parts": []map[string]string{{"type": "text", "text": "[odea-hand:" + hLow + " msgs:77]\n\nhello"}}})
 		default:
-			l = append(l, map[string]any{"info": map[string]any{"id": id, "role": "assistant", "parentID": "msg_00010",
+			l = append(l, map[string]any{"info": map[string]any{"id": id, "role": "assistant", "parentID": idLow,
 				"time": map[string]any{"completed": 1}}, "parts": []any{}})
 		}
 	}
@@ -213,10 +220,10 @@ func longSession(n int) []map[string]any {
 // A message handed far back (beyond the last 200) is still read and entered.
 func TestFinishReadsBackToTheFirstHandedMessage(t *testing.T) {
 	t.Parallel()
-	o, calls, _ := finishFixture(t, "msg_00010", longSession(450))
+	o, calls, _ := finishFixture(t, idLow, longSession(450))
 	finishServer(o, "http://127.0.0.1:1", "pw", false, nil)
 	b, _ := os.ReadFile(o.out)
-	if !strings.Contains(string(b), `"odea_entered"`) || !strings.Contains(string(b), `[odea-hand:9-1 msgs:77]`) ||
+	if !strings.Contains(string(b), `"odea_entered"`) || !strings.Contains(string(b), `[odea-hand:`+hLow+` msgs:77]`) ||
 		!strings.Contains(string(b), `odea_entered_done`) || *calls != 2 {
 		t.Fatalf("calls %d: %s", *calls, b)
 	}

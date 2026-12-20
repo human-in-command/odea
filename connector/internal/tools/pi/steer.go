@@ -34,18 +34,13 @@ func steerLine(hand, text string) string {
 	return string(b)
 }
 
-// enteredIDs (pure): the message ids whose marker appears in the user messages of
-// a turn's recorded event stream — what the session has really received.
-func enteredIDs(output string) map[string]bool {
-	out := map[string]bool{}
+// markersIn (pure): the hand markers carried by the user messages of a turn's
+// recorded event stream, as they stand (the book decides which of them count).
+func markersIn(output string) []turnspine.HandSeen {
+	var out []turnspine.HandSeen
 	for _, line := range strings.Split(output, "\n") {
-		if !userMessageLine(line) {
-			continue
-		}
-		for _, h := range turnspine.MarkersIn(line) {
-			for _, id := range h.IDs {
-				out[id] = true
-			}
+		if userMessageLine(line) {
+			out = append(out, turnspine.MarkersIn(line)...)
 		}
 	}
 	return out
@@ -141,21 +136,6 @@ func fillRelayPaths(argv []string, errs string) ([]string, string) {
 		out[i] = a
 	}
 	return out, socket
-}
-
-// handsIn (pure): the hands whose marker appears in the user messages of a
-// recorded event stream.
-func handsIn(output string) map[string]bool {
-	out := map[string]bool{}
-	for _, line := range strings.Split(output, "\n") {
-		if !userMessageLine(line) {
-			continue
-		}
-		for _, h := range turnspine.MarkersIn(line) {
-			out[h.Hand] = true
-		}
-	}
-	return out
 }
 
 // promptRejected (pure): Pi refused the turn's prompt command — no run starts,

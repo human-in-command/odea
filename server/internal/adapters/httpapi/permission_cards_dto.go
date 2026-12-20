@@ -69,6 +69,9 @@ type permissionWaitID struct {
 	activitySession int64
 }
 
+// WebContractType declares the TypeScript union MarshalJSON writes.
+func (permissionWaitID) WebContractType() string { return "string | number" }
+
 func (id permissionWaitID) MarshalJSON() ([]byte, error) {
 	if id.activitySession != 0 {
 		return json.Marshal("activity-" + strconv.FormatInt(id.activitySession, 10))
