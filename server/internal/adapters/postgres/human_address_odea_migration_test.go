@@ -9,18 +9,18 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestHumanAddressOdeaMigration000066 verifies that 000066 migrates virtual
+// TestHumanAddressOdeaMigration000068 verifies that 000068 migrates virtual
 // interface machines, human agents.repo, structured handle columns, event_data,
 // system messages and breadcrumbs from @agora/agora to @odea/odea, leaves
 // existing non-interface 'odea' machines and user/agent prose untouched, and is
 // idempotent on rerun.
-func TestHumanAddressOdeaMigration000066(t *testing.T) {
+func TestHumanAddressOdeaMigration000068(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000066_")); err != nil {
-		t.Fatalf("migrate pre-000066: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000068_")); err != nil {
+		t.Fatalf("migrate pre-000068: %v", err)
 	}
 
 	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
@@ -251,12 +251,12 @@ func TestHumanAddressOdeaMigration000066(t *testing.T) {
 	}
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000066 (pass 1): %v", err)
+		t.Fatalf("migrate 000068 (pass 1): %v", err)
 	}
 	assertMigrated("pass 1")
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000066 (pass 2): %v", err)
+		t.Fatalf("migrate 000068 (pass 2): %v", err)
 	}
 	assertMigrated("pass 2")
 }
