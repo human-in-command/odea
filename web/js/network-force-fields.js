@@ -14,7 +14,7 @@ import { graph } from './network-graph.js';
 import { radiusOf } from './network-sizes.js';
 import { rendered } from './network-renders.js';
 import { teamGroups } from './share-pure.js';
-import { windowCleanH } from './network.js';
+import { getWindowHours } from './network-view-state.js';
 
 /**
  * The graph forces according to the rendering. Advanced, Simple, Islands: threads -150,
@@ -154,7 +154,7 @@ export function installForces(G) {
     // diverge (18 repositories, nodes at 10^8); it is capped (`network-pure.separateRepos`)
     // and cut beyond 8 repositories or from 7 days, where cohesion alone keeps repositories
     // readable.
-    if (!separationOn(gs.length, windowCleanH)) return;
+    if (!separationOn(gs.length, getWindowHours())) return;
     // The displayed circle, pushed apart in the screen plane (circles face the camera: a gap
     // in depth does not separate them to the eye).
     const view = graph.G ? graph.G.camera().getWorldDirection(new graph.V.THREE.Vector3()) : null;

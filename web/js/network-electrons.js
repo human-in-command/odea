@@ -9,11 +9,10 @@
 
 import { $ } from './core.js';
 import { ELECTRONS, LIGHT, advance, createDeliveries, electronLook, humanDeliveries, humanParticipations, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack } from './network-pure.js';
-import { loadNetwork } from './network.js';
 import { REDUCED, paletteScene } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { gleamTexture } from './network-textures.js';
-import { graph } from './network-graph.js';
+import { getSceneCtx, graph } from './network-graph.js';
 import { linkShown } from './network-sieve.js';
 import { mix } from './network-render-kit.js';
 import { nodeWorks } from './network-session-state.js';
@@ -132,7 +131,7 @@ export function networkActivity(rawR, resumption) {
   saveImpacts(beforeIdx, now, resumption);
   if (absents.length) {
     retain(tracking.attente, absents, now);
-    if (mustReread(tracking.relecture, true, now)) loadNetwork();
+    if (mustReread(tracking.relecture, true, now)) getSceneCtx().loadNetwork();
   }
 }
 
