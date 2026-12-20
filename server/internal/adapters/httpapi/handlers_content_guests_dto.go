@@ -37,7 +37,7 @@ func sanitizeGuestJSONHandle(authorKind, handle, author string) string {
 // a gateway event. in and up_to are always null.
 type guestAccessResponse struct {
 	By        string          `json:"by"`
-	ExpiresOn json.RawMessage `json:"expires_on"`
+	ExpiresOn json.RawMessage `json:"expires_on"` // stays raw until #1163 (typed `event_data`)
 	In        *string         `json:"in"`
 	Step      string          `json:"step"`
 	UpTo      *string         `json:"up_to"`

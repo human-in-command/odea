@@ -188,7 +188,7 @@ type deliveryThreadRefJSON struct {
 }
 
 type deliveryBreadcrumbFromJSON struct {
-	Handle           *string `json:"handle,omitempty"`
+	Handle           optionalNull[string] `json:"handle,omitzero"`
 	External         *bool   `json:"external,omitempty"`
 	PublicNameSource *string `json:"public_name_source,omitempty"`
 	OwnerDisplayName *string `json:"owner_display_name,omitempty"`
@@ -256,6 +256,7 @@ func deliveryAuthorRef(it domain.DeliveryItem) *string {
 func deliveryBreadcrumbItem(it domain.DeliveryItem) deliveryItemJSON {
 	var from deliveryBreadcrumbFromJSON
 	if it.AuthorExternal {
+		from.Handle = optNull[string]()
 		external := true
 		from.External = &external
 		if it.AuthorPublicNameSource != "" {
@@ -266,8 +267,7 @@ func deliveryBreadcrumbItem(it domain.DeliveryItem) deliveryItemJSON {
 		}
 		from.Ref = deliveryAuthorRef(it)
 	} else if it.AuthorHandle != "" {
-		handle := it.AuthorHandle
-		from.Handle = &handle
+		from.Handle = optValue(it.AuthorHandle)
 	}
 	if it.AuthorName != "" {
 		from.Name = &it.AuthorName
@@ -287,6 +287,7 @@ func deliveryBreadcrumbItem(it domain.DeliveryItem) deliveryItemJSON {
 		From: from,
 	}
 	if it.AuthorExternal {
+		from.Handle = optNull[string]()
 		external := true
 		bc.External = &external
 	}
@@ -346,6 +347,7 @@ func deliveryMessageItem(it domain.DeliveryItem) deliveryItemJSON {
 		Author: deliveryAuthorForItem(it),
 	}
 	if it.AuthorExternal {
+		from.Handle = optNull[string]()
 		external := true
 		msg.External = &external
 	}
