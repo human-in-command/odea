@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // forYouThreadJSON is an open thread of the viewer in For You. Fields follow
@@ -64,21 +65,6 @@ type forYouExcerpt struct {
 	PublicNameSource  *string `json:"public_name_source,omitempty"`
 }
 
-// openThreadRow is one open thread of the viewer with the viewer's pin on it.
-type openThreadRow struct {
-	id            int64
-	subject       string
-	state         string
-	lastAct       time.Time
-	goal          string
-	lastMid       int64
-	pinKind       *string
-	pinNote       *string
-	pinnedAt      *time.Time
-	scope         string
-	meParticipant bool
-}
-
 // forYouThreads lists the viewer's open threads, latest activity first, with
 // their wakeup, last visible message, excerpts and working state.
 func (rt *Router) forYouThreads(ctx context.Context, actor domain.Actor) []forYouThreadJSON {
@@ -86,7 +72,7 @@ func (rt *Router) forYouThreads(ctx context.Context, actor domain.Actor) []forYo
 	list := rt.loadOpenThreadRows(ctx, actor.UserID)
 	ids := make([]int64, 0, len(list))
 	for _, row := range list {
-		ids = append(ids, row.id)
+		ids = append(ids, row.ID)
 	}
 	cards := rt.loadThreadCardData(ctx, actor, ids)
 	for _, row := range list {
@@ -95,45 +81,14 @@ func (rt *Router) forYouThreads(ctx context.Context, actor domain.Actor) []forYo
 	return out
 }
 
-// loadOpenThreadRows reads the viewer's open threads. `me_participant` follows
-// the rule of the thread list (buildThreadListItemsJSON): the caller's human
-// agent has a participant row there, not bound to an ended session. It lets the
-// interface file a thread between agents apart from the caller's own, as the
-// thread column does.
-func (rt *Router) loadOpenThreadRows(ctx context.Context, userID int64) []openThreadRow {
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT t.id, t.subject, t.state, t.last_activity_at, COALESCE(t.goal, ''),
-		       COALESCE(t.last_message_id, 0),
-		       tp.kind, tp.note, tp.pinned_at,
-		       t.scope,
-		       EXISTS (
-			       SELECT 1
-			       FROM thread_participants mp
-			       JOIN agents ma ON ma.id = mp.agent_id
-			       LEFT JOIN sessions ms ON ms.id = mp.session_id
-			       WHERE mp.thread_id = t.id
-			         AND ma.user_id = $1
-			         AND ma.agent_type IN ('human', 'humain')
-			         AND (mp.session_id IS NULL OR ms.ended_at IS NULL)
-		       )
-		FROM threads t
-		LEFT JOIN thread_pins tp ON tp.thread_id = t.id AND tp.user_id = $1
-		WHERE t.state = 'open'
-		  AND `+userSeesThreadSQL("t", "$1")+`
-		ORDER BY t.last_activity_at DESC, t.id DESC
-		LIMIT 200
-	`, userID)
-	if err != nil {
+// loadOpenThreadRows reads the viewer's open threads.
+func (rt *Router) loadOpenThreadRows(ctx context.Context, userID int64) []ports.UIForYouOpenThreadRow {
+	if rt.deps.UI == nil {
 		return nil
 	}
-	defer rows.Close()
-	var list []openThreadRow
-	for rows.Next() {
-		var r openThreadRow
-		if err := rows.Scan(&r.id, &r.subject, &r.state, &r.lastAct, &r.goal, &r.lastMid, &r.pinKind, &r.pinNote, &r.pinnedAt,
-			&r.scope, &r.meParticipant); err == nil {
-			list = append(list, r)
-		}
+	list, err := rt.deps.UI.ListForYouOpenThreads(ctx, userID)
+	if err != nil {
+		return nil
 	}
 	return list
 }
@@ -163,36 +118,36 @@ func (rt *Router) loadThreadCardData(ctx context.Context, actor domain.Actor, id
 	return d
 }
 
-func threadCardOf(row openThreadRow, d threadCardData) forYouThreadJSON {
+func threadCardOf(row ports.UIForYouOpenThreadRow, d threadCardData) forYouThreadJSON {
 	card := forYouThreadJSON{
-		Excerpts:             d.excerpts[row.id],
-		Goal:                 optionalString(row.goal),
-		LastActivityAt:       row.lastAct.UTC().Format(time.RFC3339Nano),
-		LastMessageID:        row.lastMid,
-		LastVisibleMessageID: row.lastMid,
-		MeParticipant:        row.meParticipant,
-		Scope:                row.scope,
-		State:                domain.ThreadState(row.state),
-		Subject:              row.subject,
-		ThreadID:             row.id,
+		Excerpts:             d.excerpts[row.ID],
+		Goal:                 optionalString(row.Goal),
+		LastActivityAt:       row.LastActivity.UTC().Format(time.RFC3339Nano),
+		LastMessageID:        row.LastMessageID,
+		LastVisibleMessageID: row.LastMessageID,
+		MeParticipant:        row.MeParticipant,
+		Scope:                row.Scope,
+		State:                row.State,
+		Subject:              row.Subject,
+		ThreadID:             row.ID,
 	}
 	if card.Excerpts == nil {
 		card.Excerpts = make([]forYouExcerpt, 0)
 	}
-	if row.pinKind != nil && row.pinnedAt != nil {
-		card.Mark = &forYouThreadMark{Kind: domain.ThreadMarkKind(*row.pinKind), Note: row.pinNote, Since: row.pinnedAt.UTC().Format(time.RFC3339Nano)}
-		card.Pinned = *row.pinKind == "pin"
+	if row.PinKind != nil && row.PinnedAt != nil {
+		card.Mark = &forYouThreadMark{Kind: domain.ThreadMarkKind(*row.PinKind), Note: row.PinNote, Since: row.PinnedAt.UTC().Format(time.RFC3339Nano)}
+		card.Pinned = *row.PinKind == "pin"
 	}
-	if nw, ok := d.wakeups[row.id]; ok {
+	if nw, ok := d.wakeups[row.ID]; ok {
 		card.NextWakeup = &nw
 	}
-	if lv, ok := d.lastVis[row.id]; ok {
+	if lv, ok := d.lastVis[row.ID]; ok {
 		card.LastVisibleMessageID = lv.id
-		card.LastMessageKind = nullableMessageKindPtr(lv.kind)
+		card.LastMessageKind = nullableMessageKindPtr(string(lv.kind))
 		card.LastMessageAuthor = lv.author
-		card.LastMessageSilent = row.lastMid > 0 && lv.id > 0 && row.lastMid > lv.id
+		card.LastMessageSilent = row.LastMessageID > 0 && lv.id > 0 && row.LastMessageID > lv.id
 	}
-	w := d.working[row.id]
+	w := d.working[row.ID]
 	card.HasWorkingAgent = w.HasWorkingAgent
 	card.WorkingVia = optionalString(w.Via)
 	card.WorkingAgents = nonNilStrings(w.WorkingAgents)

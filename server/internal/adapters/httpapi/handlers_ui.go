@@ -9,12 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-const (
-	autoHandoffDefaultThreshold = 300000
-	autoHandoffMinThreshold     = 150000
-	autoHandoffMaxThreshold     = 900000
-)
-
 func (rt *Router) registerUIRoutes() {
 	// Self-documentation is always available for authenticated callers.
 	rt.mux.HandleFunc("GET /api/v3/selfdoc", rt.handleSelfDoc)

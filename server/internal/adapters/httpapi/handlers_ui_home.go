@@ -72,7 +72,7 @@ func (rt *Router) handleUIMe(w http.ResponseWriter, r *http.Request) {
 		primaryOrg = &orgs[0]
 	}
 
-	autoThreshold := autoHandoffDefaultThreshold
+	autoThreshold := domain.DefaultAutoSuccessorThreshold
 	if profile.AutoSuccessorThreshold != nil && *profile.AutoSuccessorThreshold > 0 {
 		autoThreshold = *profile.AutoSuccessorThreshold
 	}
