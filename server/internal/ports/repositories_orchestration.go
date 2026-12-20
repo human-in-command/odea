@@ -7,6 +7,15 @@ import (
 	"odea/server/internal/domain"
 )
 
+// OwnerToolAccountData bundles an owner's tool accounts, quota windows, and
+// active machine installations (with installation accounts and shared
+// subscription models applied) from a single consolidated read.
+type OwnerToolAccountData struct {
+	Accounts      []domain.ToolAccount
+	Quotas        []domain.QuotaWindow
+	Installations []domain.Installation
+}
+
 // OrchestrationRepository manages durable orchestration state: tool accounts,
 // machine installations, quota windows and history, connector actions, and
 // session handoffs.
@@ -35,6 +44,7 @@ type OrchestrationRepository interface {
 	// until a moment, in one statement: false when another launch holds it.
 	ClaimAccountTrial(ctx context.Context, accountID int64, now, until time.Time) (bool, error)
 	ListToolAccountsByOwner(ctx context.Context, ownerUserID int64) ([]domain.ToolAccount, error)
+	LoadOwnerToolAccountData(ctx context.Context, ownerUserID int64) (OwnerToolAccountData, error)
 	GetToolAccountByOwnerAndProvider(ctx context.Context, ownerUserID int64, provider string) (domain.ToolAccount, error)
 	UpsertQuota(ctx context.Context, ownerUserID int64, q domain.QuotaWindow) (domain.QuotaWindow, error)
 	ListQuotasByOwner(ctx context.Context, ownerUserID int64) ([]domain.QuotaWindow, error)

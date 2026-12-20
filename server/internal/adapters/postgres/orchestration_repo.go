@@ -351,23 +351,36 @@ func (r *OrchestrationRepo) ListQuotasByOwner(ctx context.Context, ownerUserID i
 func (r *OrchestrationRepo) ListOpenSessionsForArbitration(ctx context.Context, ownerUserID int64) ([]domain.ArbitrationSession, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT s.id, COALESCE(s.adapter, ''), COALESCE(a.agent_type, ''),
-		       COALESCE(s.model, ''), s.started_at,
-		       (SELECT MAX(msg.created_at)
-		        FROM messages msg
-		        WHERE msg.author_session = s.id
-		          AND msg.deleted_at IS NULL
-		          AND msg.kind <> 'system'),
-		       m.id,
-		       s.tool_account_id
-		FROM sessions s
-		JOIN agents a ON a.id = s.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		WHERE m.owner_user_id = $1
-		  AND m.retired_at IS NULL
-		  AND a.agent_type NOT IN ('human', 'humain')
-		  AND s.ended_at IS NULL
-		ORDER BY s.id ASC
+		WITH open_sessions AS MATERIALIZED (
+			SELECT s.id,
+			       COALESCE(s.adapter, '') AS adapter,
+			       COALESCE(a.agent_type, '') AS agent_type,
+			       COALESCE(s.model, '') AS model,
+			       s.started_at,
+			       m.id AS machine_id,
+			       s.tool_account_id
+			FROM sessions s
+			JOIN agents a ON a.id = s.agent_id
+			JOIN machines m ON m.id = a.machine_id
+			WHERE m.owner_user_id = $1
+			  AND m.retired_at IS NULL
+			  AND a.agent_type NOT IN ('human', 'humain')
+			  AND s.ended_at IS NULL
+		),
+		last_own_messages AS (
+			SELECT msg.author_session AS session_id,
+			       MAX(msg.created_at) AS last_own_message_at
+			FROM messages msg
+			WHERE msg.author_session = ANY(ARRAY(SELECT id FROM open_sessions))
+			  AND msg.deleted_at IS NULL
+			  AND msg.kind <> 'system'
+			GROUP BY msg.author_session
+		)
+		SELECT os.id, os.adapter, os.agent_type, os.model, os.started_at,
+		       lom.last_own_message_at, os.machine_id, os.tool_account_id
+		FROM open_sessions os
+		LEFT JOIN last_own_messages lom ON lom.session_id = os.id
+		ORDER BY os.id ASC
 	`, ownerUserID)
 	if err != nil {
 		return nil, fmt.Errorf("list open sessions for arbitration for owner %d: %w", ownerUserID, err)

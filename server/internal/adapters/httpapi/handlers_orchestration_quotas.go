@@ -355,13 +355,18 @@ func renderModelSelectionView(view app.ModelSelectionView) modelSelectionViewJSO
 }
 
 func (rt *Router) handleGetUIModelSelection(w http.ResponseWriter, r *http.Request) {
+	ctx, timer := newStageTimer(r.Context())
+	r = r.WithContext(ctx)
+	defer func() { timer.logRouteIfSlow(rt.deps.Logger, "GET /api/v3/ui/model-selection", slowStageThreshold) }()
 	actor, _ := ActorFromContext(r.Context())
 	view, err := rt.deps.Orchestration.GetUIModelSelection(r.Context(), actor)
+	timer.mark("get_model_selection")
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, renderModelSelectionView(view))
+	timer.mark("write_json")
 }
 
 func (rt *Router) handlePutUIModelSelectionLevels(w http.ResponseWriter, r *http.Request) {
@@ -401,8 +406,12 @@ type listUIToolAccountsResponseJSON struct {
 }
 
 func (rt *Router) handleListUIToolAccounts(w http.ResponseWriter, r *http.Request) {
+	ctx, timer := newStageTimer(r.Context())
+	r = r.WithContext(ctx)
+	defer func() { timer.logRouteIfSlow(rt.deps.Logger, "GET /api/v3/ui/tool-accounts", slowStageThreshold) }()
 	actor, _ := ActorFromContext(r.Context())
 	list, err := rt.deps.Orchestration.ListUIToolAccounts(r.Context(), actor)
+	timer.mark("list_tool_accounts")
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
@@ -412,6 +421,7 @@ func (rt *Router) handleListUIToolAccounts(w http.ResponseWriter, r *http.Reques
 		items = append(items, toolAccountViewToJSON(a))
 	}
 	WriteJSON(w, http.StatusOK, listUIToolAccountsResponseJSON{ToolAccounts: items, Items: items})
+	timer.mark("write_json")
 }
 
 type toolAccountSavedJSON struct {

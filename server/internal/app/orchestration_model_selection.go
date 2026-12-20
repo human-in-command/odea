@@ -10,25 +10,48 @@ import (
 	"odea/shared/apiv3"
 )
 
-// GetUIModelSelection builds the arbitration preview for GET /api/v3/ui/model-selection.
-func (s *OrchestrationService) GetUIModelSelection(ctx context.Context, actor domain.Actor) (ModelSelectionView, error) {
+func requireUIModelSelectionOperator(actor domain.Actor) error {
 	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
-		return ModelSelectionView{}, domain.Forbidden(
+		return domain.Forbidden(
 			apiv3.CodeUIOnly,
 			"Model selection overview is reserved for human operators.",
 			"Authenticate through the web interface.",
 		)
 	}
+	return nil
+}
+
+type uiToolAccountsState struct {
+	accViews      []ToolAccountView
+	accounts      []domain.ToolAccount
+	installations []domain.Installation
+	quotaAccounts map[string]domain.QuotaAccount
+	arb           domain.Arbiter
+}
+
+func (s *OrchestrationService) loadUIToolAccountsState(ctx context.Context, ownerUserID int64, now time.Time) (uiToolAccountsState, error) {
+	data, err := s.repo.LoadOwnerToolAccountData(ctx, ownerUserID)
+	if err != nil {
+		return uiToolAccountsState{}, err
+	}
+	activeByProv, idleByProv := s.modelSelectionSessionCounts(ctx, ownerUserID, data.Installations, data.Accounts, now)
+	accViews, quotaAccounts, arb := buildModelSelectionAccountViews(data.Accounts, data.Quotas, data.Installations, activeByProv, idleByProv, now)
+	return uiToolAccountsState{
+		accViews:      accViews,
+		accounts:      data.Accounts,
+		installations: data.Installations,
+		quotaAccounts: quotaAccounts,
+		arb:           arb,
+	}, nil
+}
+
+// GetUIModelSelection builds the arbitration preview for GET /api/v3/ui/model-selection.
+func (s *OrchestrationService) GetUIModelSelection(ctx context.Context, actor domain.Actor) (ModelSelectionView, error) {
+	if err := requireUIModelSelectionOperator(actor); err != nil {
+		return ModelSelectionView{}, err
+	}
 	now := s.clock.Now().UTC()
-	accounts, err := s.repo.ListToolAccountsByOwner(ctx, actor.UserID)
-	if err != nil {
-		return ModelSelectionView{}, err
-	}
-	quotas, err := s.repo.ListQuotasByOwner(ctx, actor.UserID)
-	if err != nil {
-		return ModelSelectionView{}, err
-	}
-	installations, err := s.repo.ListInstallationsByOwner(ctx, actor.UserID)
+	st, err := s.loadUIToolAccountsState(ctx, actor.UserID, now)
 	if err != nil {
 		return ModelSelectionView{}, err
 	}
@@ -36,9 +59,7 @@ func (s *OrchestrationService) GetUIModelSelection(ctx context.Context, actor do
 	if err != nil {
 		return ModelSelectionView{}, err
 	}
-	activeByProv, idleByProv := s.modelSelectionSessionCounts(ctx, actor.UserID, installations, accounts, now)
-	accViews, quotaAccounts, arb := buildModelSelectionAccountViews(accounts, quotas, installations, activeByProv, idleByProv, now)
-	arb.LastLaunch = s.lastLaunchByProvider(ctx, actor.UserID)
+	st.arb.LastLaunch = s.lastLaunchByProvider(ctx, actor.UserID)
 	var legacy []domain.UserLevelOverride
 	if ovs, ovErr := s.repo.ListUserLevelOverrides(ctx, actor.UserID); ovErr == nil {
 		legacy = ovs
@@ -47,12 +68,12 @@ func (s *OrchestrationService) GetUIModelSelection(ctx context.Context, actor do
 	if chs, chErr := s.repo.ListUserLevelModelChoices(ctx, actor.UserID); chErr == nil {
 		choices = chs
 	}
-	catalog := domain.ExpandLocalGridModels(domain.ModelsFor(installations), accounts)
-	inCatalog := declaredModelCatalogFunc(installations)
-	levels := buildModelSelectionLevels(arb, catalog, choices, legacy, quotaAccounts, accounts, inCatalog)
+	catalog := domain.ExpandLocalGridModels(domain.ModelsFor(st.installations), st.accounts)
+	inCatalog := declaredModelCatalogFunc(st.installations)
+	levels := buildModelSelectionLevels(st.arb, catalog, choices, legacy, st.quotaAccounts, st.accounts, inCatalog)
 	return ModelSelectionView{
 		AutoSwitchOnUnavailable: autoSwitch,
-		Accounts:                accViews,
+		Accounts:                st.accViews,
 		Levels:                  levels,
 		Choices:                 choices,
 		EvaluatedAt:             now,
@@ -251,9 +272,12 @@ func (s *OrchestrationService) ListUserLevelModelChoicesByOwners(ctx context.Con
 
 // ListUIToolAccounts returns tool accounts with their quotas and installations for GET /api/v3/ui/tool-accounts.
 func (s *OrchestrationService) ListUIToolAccounts(ctx context.Context, actor domain.Actor) ([]ToolAccountView, error) {
-	view, err := s.GetUIModelSelection(ctx, actor)
+	if err := requireUIModelSelectionOperator(actor); err != nil {
+		return nil, err
+	}
+	st, err := s.loadUIToolAccountsState(ctx, actor.UserID, s.clock.Now().UTC())
 	if err != nil {
 		return nil, err
 	}
-	return view.Accounts, nil
+	return st.accViews, nil
 }
