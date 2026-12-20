@@ -479,7 +479,7 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 		RequesterHandle: "owner",
 		OwnerUserID:     &userID,
 		HandoffNote:     "note",
-		Parameters:      []byte(`{"tool":"claude-code","tool_changed":false}`),
+		Parameters:      []byte(`{"tool":"claude-code"}`),
 		RequestedAt:     now,
 		DueAt:           &due,
 		TriggerKind:     "manual",
@@ -836,7 +836,7 @@ func TestInterAgentHandoffTransfersThreadRightsPostgres(t *testing.T) {
 		RequesterHandle: "owner",
 		OwnerUserID:     &userID,
 		HandoffNote:     "cross-agent note",
-		Parameters:      []byte(`{"tool":"gemini","tool_changed":true}`),
+		Parameters:      []byte(`{"tool":"gemini"}`),
 		RequestedAt:     now,
 		DueAt:           &due,
 		TriggerKind:     "manual",
@@ -850,7 +850,7 @@ func TestInterAgentHandoffTransfersThreadRightsPostgres(t *testing.T) {
 	}
 
 	if err := txMgr.WithinTx(ctx, func(txCtx context.Context) error {
-		done, _, _, txErr := orchSvc.completeHandoffInAttachTx(txCtx, domain.Action{ID: 777777}, succDetail, h.ID, now)
+		done, _, _, txErr := orchSvc.completeHandoffInAttachTx(txCtx, domain.Action{ID: 777777, Parameters: []byte(`{"tool":"gemini"}`)}, succDetail, h.ID, now)
 		if txErr != nil || !done {
 			t.Fatalf("completeHandoffInAttachTx: done=%v err=%v", done, txErr)
 		}

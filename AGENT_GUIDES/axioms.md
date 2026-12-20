@@ -8,7 +8,7 @@ Each axiom says who checks it: **CI** refuses the change, **review** means the r
 
 1. **Name the objects before writing code.** Say which object owns each property and which values it can take. No clear answer: the feature is not ready. → [objects](objects.md) · *review*
 2. **One rule, one place.** One function decides; everything else reads its answer. Never copy a rule into a screen, a query or the connector. · *review*
-3. **No special case for a tool, a provider or a model.** It declares what it can do, and the code reads the declaration. · *review*
+3. **No special case for a tool, a provider or a model.** It declares what it can do, and the code reads the declaration. · *CI (`tools/tool_name_guard.py`) and review*
 4. **Never guess a meaning from a text.** A state has a code from a closed list. No regular expression on a sentence, an error message or a model name. · *CI in part: regular expressions in the server have a descending ceiling*
 
 ## The Architecture
@@ -28,4 +28,4 @@ Each axiom says who checks it: **CI** refuses the change, **review** means the r
 
 12. **Access is denied by default, and a risky action is confirmed** by a `409` that says why and what to do. → [security](security.md) · *review*
 13. **A rule that matters is checked by a machine.** Older code that breaks it gets a ceiling that only goes down. Never raise a ceiling, skip a test or silence a check to make a change pass. · *CI for the ceilings, review for the rest*
-14. **A fixed bug comes with a fast unit test** that fails before the fix and passes after. Not an integration test. If the bug cannot be tested that way, move the rule into a pure function first. When the fault is in an SQL query itself, the pull request says so instead. Migrations keep their upgrade test. · *review*
+14. **A fixed bug comes with a fast unit test** that fails before the fix and passes after. Not an integration test. If the bug cannot be tested that way, move the rule into a pure function first. When the fault is in an SQL query itself, the pull request says so instead. Migrations keep their upgrade test. · *CI (`tools/pr_title.py`: a unit test, or a "## No unit test" section) and review*
