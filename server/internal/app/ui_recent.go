@@ -23,9 +23,6 @@ type UISilentCandidate struct {
 // ListSilentCandidates loads open sessions for userID and returns those that are
 // not awaiting a human reply and have been silent for at least thresholdMin minutes.
 func (s *UIService) ListSilentCandidates(ctx context.Context, userID int64, now time.Time, thresholdMin int) ([]UISilentCandidate, error) {
-	if userID <= 0 {
-		return []UISilentCandidate{}, nil
-	}
 	rows, err := s.repo.ListSilentSessionCandidates(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -65,15 +62,12 @@ func (s *UIService) ListSilentCandidates(ctx context.Context, userID int64, now 
 
 // GetLastVisibleMessageID returns the highest non-deleted message ID visible to userID.
 func (s *UIService) GetLastVisibleMessageID(ctx context.Context, userID int64) (int64, error) {
-	if userID <= 0 {
-		return 0, nil
-	}
 	return s.repo.GetLastVisibleMessageID(ctx, userID)
 }
 
 // ListRecentMessages returns up to 200 visible messages since the given timestamp or afterID.
 func (s *UIService) ListRecentMessages(ctx context.Context, userID int64, since *time.Time, afterID *int64) ([]ports.UIRecentMessageRow, error) {
-	if userID <= 0 || (since == nil && afterID == nil) {
+	if since == nil && afterID == nil {
 		return nil, nil
 	}
 	return s.repo.ListRecentMessages(ctx, userID, since, afterID)
@@ -81,17 +75,11 @@ func (s *UIService) ListRecentMessages(ctx context.Context, userID int64, since 
 
 // ListRecentDeliveries returns delivery receipts for userID's sessions since the given cutoff.
 func (s *UIService) ListRecentDeliveries(ctx context.Context, userID int64, since time.Time) ([]ports.UIRecentDeliveryRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListRecentDeliveries(ctx, userID, since)
 }
 
 // ListOpenNonHumanSessionIDs returns open non-human session IDs owned by userID in ascending ID order.
 func (s *UIService) ListOpenNonHumanSessionIDs(ctx context.Context, userID int64) ([]int64, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListOpenNonHumanSessionIDs(ctx, userID)
 }
 

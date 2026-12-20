@@ -9,25 +9,16 @@ import (
 
 // ListForYouDisconnections returns disconnected tool alerts for machines owned by userID.
 func (s *UIService) ListForYouDisconnections(ctx context.Context, userID int64) ([]ports.UIForYouDisconnectionRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListForYouDisconnections(ctx, userID)
 }
 
 // ListForYouPendingAgentInvites returns pending team invitations targeting agents owned by userID.
 func (s *UIService) ListForYouPendingAgentInvites(ctx context.Context, userID int64) ([]ports.UIForYouAgentInviteRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListForYouPendingAgentInvites(ctx, userID)
 }
 
 // ListForYouGatewayProposals returns pending guest gateway proposals in threads visible to userID.
 func (s *UIService) ListForYouGatewayProposals(ctx context.Context, userID int64) ([]ports.UIForYouGatewayProposalRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListForYouGatewayProposals(ctx, userID)
 }
 
@@ -41,49 +32,31 @@ func (s *UIService) ListForYouHandoffMeta(ctx context.Context, handoffIDs []int6
 
 // ListForYouJoinRequests returns unresolved entry requests visible to userID since the given cutoff.
 func (s *UIService) ListForYouJoinRequests(ctx context.Context, userID int64, since time.Time) ([]ports.UIForYouJoinRequestRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListForYouJoinRequests(ctx, userID, since)
 }
 
 // ListForYouNewLogins returns unseen new-IP logins for userID.
 func (s *UIService) ListForYouNewLogins(ctx context.Context, userID int64) ([]ports.UIForYouLoginRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListForYouNewLogins(ctx, userID)
 }
 
 // ListForYouFactorChanges returns unseen auth factor change alerts for userID.
 func (s *UIService) ListForYouFactorChanges(ctx context.Context, userID int64) ([]ports.UIForYouFactorChangeRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListForYouFactorChanges(ctx, userID)
 }
 
 // ListForYouOpenPermissions returns open non-expired permission requests for userID's active sessions.
 func (s *UIService) ListForYouOpenPermissions(ctx context.Context, userID int64, now time.Time) ([]ports.UIForYouPermissionRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListForYouOpenPermissions(ctx, userID, now)
 }
 
 // ListForYouCompactions returns open compaction actions for userID's active sessions.
 func (s *UIService) ListForYouCompactions(ctx context.Context, userID int64) ([]ports.UIForYouCompactionRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListForYouCompactions(ctx, userID)
 }
 
 // ListForYouContextSessions returns active sessions with measured context usage for userID.
 func (s *UIService) ListForYouContextSessions(ctx context.Context, userID int64) ([]ports.UIForYouContextSessionRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListForYouContextSessions(ctx, userID)
 }
 
@@ -113,8 +86,5 @@ func (s *UIService) ListForYouThreadExcerpts(ctx context.Context, threadIDs []in
 
 // ListForYouOpenThreads returns open threads visible to userID in latest-activity order.
 func (s *UIService) ListForYouOpenThreads(ctx context.Context, userID int64) ([]ports.UIForYouOpenThreadRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListForYouOpenThreads(ctx, userID)
 }

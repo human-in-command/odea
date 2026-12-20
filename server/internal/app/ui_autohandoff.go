@@ -34,9 +34,6 @@ func (s *UIService) GetAutoHandoffSettings(ctx context.Context, userID int64) (U
 		WarmHibernateIdleMinutes: domain.WarmHibernateDefaultIdleMinutes,
 		WarmHibernateContextMin:  domain.WarmHibernateDefaultContextMin,
 	}
-	if userID <= 0 {
-		return out, nil
-	}
 	row, err := s.repo.GetAutoHandoffSettingsRow(ctx, userID)
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
 		return UIAutoHandoffSettings{}, err

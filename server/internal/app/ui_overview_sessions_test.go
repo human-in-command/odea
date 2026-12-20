@@ -113,7 +113,4 @@ func TestUIOverviewSessionsService(t *testing.T) {
 	if got, err := svc.ListOverviewGuestVolumes(context.Background(), []int64{40}, nil, first, now); err != nil || got != nil {
 		t.Fatalf("mismatched guestVolumes = (%+v, %v), want nil", got, err)
 	}
-	if got, err := svc.GetOverviewFirstMessageAt(context.Background(), 0); err != nil || got != nil {
-		t.Fatalf("zero user firstMsgAt = (%v, %v), want nil", got, err)
-	}
 }

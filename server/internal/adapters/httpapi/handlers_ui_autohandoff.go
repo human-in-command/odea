@@ -10,7 +10,7 @@ import (
 
 func (rt *Router) buildAutoHandoffPayload(ctx context.Context, userID int64) (*autoHandoffSettingsResponse, error) {
 	active := false
-	threshold := autoHandoffDefaultThreshold
+	threshold := domain.DefaultAutoSuccessorThreshold
 	onUnavailable := false
 	wakeupsPaused := domain.DefaultWakeupsPaused
 	warmHibernateEnabled := domain.WarmHibernateDefaultEnabled
@@ -47,9 +47,9 @@ func (rt *Router) buildAutoHandoffPayload(ctx context.Context, userID int64) (*a
 		WarmHibernateContextMin:       warmHibernateContextMin,
 		WarmHibernateFallbackRequests: warmHibernateFallbackRequests,
 		WarmHibernateFallbackTokens:   warmHibernateFallbackTokens,
-		Default:                       autoHandoffDefaultThreshold,
-		Min:                           autoHandoffMinThreshold,
-		Max:                           autoHandoffMaxThreshold,
+		Default:                       domain.DefaultAutoSuccessorThreshold,
+		Min:                           domain.MinAutoSuccessorThreshold,
+		Max:                           domain.MaxAutoSuccessorThreshold,
 		Proposed:                      []int{150000, 200000, 250000, 300000, 400000, 500000, 600000},
 		Tools:                         []string{"claude-code", "gemini", "opencode", "pi", "dsh", "vibe", "grok", "zcode"},
 		Today:                         todayCount,

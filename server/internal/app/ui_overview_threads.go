@@ -9,9 +9,6 @@ import (
 
 // ListOverviewThreads returns visible open threads plus non-archived closed threads active in the window.
 func (s *UIService) ListOverviewThreads(ctx context.Context, userID int64, windowStart time.Time, allTime bool) ([]ports.UIOverviewThreadRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListOverviewThreads(ctx, userID, windowStart, allTime)
 }
 
@@ -73,17 +70,11 @@ func (s *UIService) ListOverviewThreadLast3(ctx context.Context, threadIDs []int
 
 // ListOverviewAvailabilities returns active team availabilities visible to userID.
 func (s *UIService) ListOverviewAvailabilities(ctx context.Context, userID int64, now time.Time) ([]ports.UIOverviewAvailabilityRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListOverviewAvailabilities(ctx, userID, now)
 }
 
 // ListOverviewUserTeams returns non-guest team memberships of userID.
 func (s *UIService) ListOverviewUserTeams(ctx context.Context, userID int64) ([]ports.UIOverviewUserTeamRow, error) {
-	if userID <= 0 {
-		return nil, nil
-	}
 	return s.repo.ListOverviewUserTeams(ctx, userID)
 }
 
