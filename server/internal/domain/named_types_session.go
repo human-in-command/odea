@@ -56,14 +56,15 @@ type EnrollRepoState string
 
 // Enrollment repository states.
 const (
-	EnrollRepoStateExists EnrollRepoState = "exists"
-	EnrollRepoStateFree   EnrollRepoState = "free"
-	EnrollRepoStateLinked EnrollRepoState = "linked"
+	EnrollRepoStateExists  EnrollRepoState = "exists"
+	EnrollRepoStateFree    EnrollRepoState = "free"
+	EnrollRepoStateLinked  EnrollRepoState = "linked"
+	EnrollRepoStateRetired EnrollRepoState = "retired"
 )
 
 // AllEnrollRepoStates returns every enrollment repository state.
 func AllEnrollRepoStates() []EnrollRepoState {
-	return []EnrollRepoState{EnrollRepoStateExists, EnrollRepoStateFree, EnrollRepoStateLinked}
+	return []EnrollRepoState{EnrollRepoStateExists, EnrollRepoStateFree, EnrollRepoStateLinked, EnrollRepoStateRetired}
 }
 
 // Valid reports whether s is one of the closed list.

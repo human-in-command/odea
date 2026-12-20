@@ -25,7 +25,7 @@ type ConnectorAckResult struct {
 	SessionID int64
 	Taken     bool
 	Cursor    string
-	Code      string
+	Code      domain.DeliveryAckCode
 	Cause     string
 }
 
@@ -80,7 +80,7 @@ func parseConnectorAcks(acks []ConnectorAckInput) ([]ConnectorAckResult, []parse
 			results = append(results, ConnectorAckResult{
 				SessionID: a.SessionID,
 				Taken:     false,
-				Code:      "invalid_cursor",
+				Code:      domain.DeliveryAckInvalidCursor,
 				Cause:     "Cursor must match '<message_id>.<breadcrumb_id>'.",
 			})
 			continue
@@ -123,7 +123,7 @@ func (s *OrchestrationService) validateParsedAcks(ctx context.Context, actor dom
 			results[p.idx] = ConnectorAckResult{
 				SessionID: p.sessionID,
 				Taken:     false,
-				Code:      "unknown",
+				Code:      domain.DeliveryAckUnknown,
 				Cause:     "Session was not found.",
 			}
 			continue
@@ -132,7 +132,7 @@ func (s *OrchestrationService) validateParsedAcks(ctx context.Context, actor dom
 			results[p.idx] = ConnectorAckResult{
 				SessionID: p.sessionID,
 				Taken:     false,
-				Code:      "unknown",
+				Code:      domain.DeliveryAckUnknown,
 				Cause:     "Session belongs to another machine.",
 			}
 			continue
@@ -141,7 +141,7 @@ func (s *OrchestrationService) validateParsedAcks(ctx context.Context, actor dom
 			results[p.idx] = ConnectorAckResult{
 				SessionID: p.sessionID,
 				Taken:     false,
-				Code:      "session_ended",
+				Code:      domain.DeliveryAckSessionEnded,
 				Cause:     "Session has already ended.",
 			}
 			continue
@@ -150,7 +150,7 @@ func (s *OrchestrationService) validateParsedAcks(ctx context.Context, actor dom
 			results[p.idx] = ConnectorAckResult{
 				SessionID: p.sessionID,
 				Taken:     false,
-				Code:      "future_cursor",
+				Code:      domain.DeliveryAckFutureCursor,
 				Cause:     "Cursor exceeds existing message or breadcrumb IDs.",
 			}
 			continue
