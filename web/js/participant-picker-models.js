@@ -20,7 +20,7 @@ import {
   regroupModelsByBase, toolLabel,
 } from './machines-pure.js';
 
-let lineNumero = 0;
+let lineNumber = 0;
 let cacheQuotas = { lu: 0, comptes: [] };
 let arbitrationCache = { lu: 0, vue: null };
 
@@ -106,7 +106,7 @@ export function createModels(ctx) {
   }
 
   function setLine(l) {
-    l.id = ++lineNumero;
+    l.id = ++lineNumber;
     l.erreur = l.erreur || null;
     l.approbation = l.approbation || null;
     l.epuise = l.epuise || null;
