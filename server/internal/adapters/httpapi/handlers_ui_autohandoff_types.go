@@ -21,26 +21,3 @@ type autoHandoffSettingsResponse struct {
 	Tools                         []string `json:"tools"`
 	Today                         int64    `json:"today"`
 }
-
-// autoHandoffSettingsFallbackResponse is the same settings served from the UI profile
-// when no database is attached (deps.DB == nil): it carries "enabled" alongside
-// "active" and its own proposed/tools lists. All keys always present; the two
-// warm_hibernate_fallback_* fields render null when unset.
-type autoHandoffSettingsFallbackResponse struct {
-	Active                        bool     `json:"active"`
-	Enabled                       bool     `json:"enabled"`
-	Threshold                     int      `json:"threshold"`
-	Default                       int      `json:"default"`
-	Min                           int      `json:"min"`
-	Max                           int      `json:"max"`
-	Proposed                      []int    `json:"proposed"`
-	Tools                         []string `json:"tools"`
-	Today                         int      `json:"today"`
-	OnUnavailable                 bool     `json:"on_unavailable"`
-	WakeupsPaused                 bool     `json:"wakeups_paused"`
-	WarmHibernateEnabled          bool     `json:"warm_hibernate_enabled"`
-	WarmHibernateIdleMinutes      int      `json:"warm_hibernate_idle_minutes"`
-	WarmHibernateContextMin       int      `json:"warm_hibernate_context_min"`
-	WarmHibernateFallbackRequests *int     `json:"warm_hibernate_fallback_requests"`
-	WarmHibernateFallbackTokens   *int64   `json:"warm_hibernate_fallback_tokens"`
-}

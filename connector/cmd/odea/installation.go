@@ -1,8 +1,6 @@
 package main
 
-// `odea install`, `odea enroll`, `odea uninstall` and `odea update`. The
-// options of these subcommands have an English name; the French one they had
-// before stays accepted (formerOptionNames).
+// `odea install`, `odea enroll`, `odea uninstall` and `odea update`.
 
 import (
 	"errors"
@@ -149,43 +147,7 @@ service. Says "service restarted" only when the new version answers on the
 socket (45 s at most).
 `
 
-// formerOptionNames: the French names of the options of the system
-// subcommands, still accepted — a hand that types them, a script written
-// before. They resolve to the English name when this one belongs to the call
-// (the same French name can be the former name of two English ones:
-// `--verifier` is `--check` of `update` and `--number` of `version`).
-var formerOptionNames = map[string][]string{
-	"compte":        {"account"},
-	"texte":         {"text"},
-	"oui":           {"yes"},
-	"revoir":        {"review"},
-	"remplacer":     {"replace"},
-	"tout":          {"all"},
-	"verifier":      {"check", "number"},
-	"forcer":        {"force"},
-	"apres-arret":   {"after-shutdown"},
-	"detecter":      {"detect"},
-	"mesurer-local": {"measure-local"},
-	"une-fois":      {"once"},
-	"avec-agora":    {"with-agora"},
-}
-
-// englishOption: the English name of an option of the system subcommands
-// (without its dashes), `name` as is when it has no former French one among
-// `known`.
-func englishOption(name string, known ...string) string {
-	for _, english := range formerOptionNames[name] {
-		for _, k := range known {
-			if k == english {
-				return english
-			}
-		}
-	}
-	return name
-}
-
-// lineOptions: --name value, --name=value and flags; error otherwise. The
-// French names of `values` and `flags` are accepted like the English ones.
+// lineOptions: --name value, --name=value and flags; error otherwise.
 func lineOptions(argv []string, values, flags []string) (map[string]string, map[string]bool, error) {
 	v, d := map[string]string{}, map[string]bool{}
 	contains := func(l []string, s string) bool {
@@ -199,7 +161,6 @@ func lineOptions(argv []string, values, flags []string) (map[string]string, map[
 	for i := 0; i < len(argv); i++ {
 		a := argv[i]
 		name, val, equal := strings.Cut(strings.TrimPrefix(a, "--"), "=")
-		name = englishOption(name, append(append([]string(nil), values...), flags...)...)
 		switch {
 		case !strings.HasPrefix(a, "--"):
 			return nil, nil, fmt.Errorf("unexpected argument: %s", a)
@@ -375,7 +336,9 @@ func runUpdate(hostMachine contract.Machine, argv []string, output io.Writer) in
 		io.WriteString(output, updateHelp)
 		return grammar.OK
 	}
-	v, d, err := lineOptions(argv, []string{"url"}, []string{"check", "force", "after-shutdown"})
+	// `--apres-arret` stays accepted alongside `--after-shutdown` for the
+	// systemd `ExecStopPost` rollback contract (`service_linux.go`).
+	v, d, err := lineOptions(argv, []string{"url"}, []string{"check", "force", "after-shutdown", "apres-arret"})
 	if err != nil {
 		_, _ = fmt.Fprintf(output, "usage: %v → odea update --help\n", err)
 		return grammar.USAGE
@@ -385,7 +348,7 @@ func runUpdate(hostMachine contract.Machine, argv []string, output io.Writer) in
 		_, _ = fmt.Fprintf(output, "odea update: %v\n", err)
 		return grammar.REFUSAL
 	}
-	if d["after-shutdown"] {
+	if d["after-shutdown"] || d["apres-arret"] {
 		return afterShutdown(c, output)
 	}
 	url := localURL(v["url"], c)

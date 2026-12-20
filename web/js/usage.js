@@ -38,6 +38,9 @@ import { renderBillingTierBreakdown, renderInvestigationKpis, renderProviderRibb
   usageIconSvg } from './usage-panels.js';
 import { sessionStatusTagsWithCache, summarizeCacheEfficiency } from './usage-cache-pure.js';
 import { renderCacheEfficiencyPanel, renderColdReloadBadge } from './usage-cache-panel.js';
+import { renderUsageTop } from './usage-top.js';
+
+export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot';
 
 const WINDOW_STORE = 'odea.conso.fenetre';
 const METRIC_STORE = 'odea.conso.metrique';
@@ -72,6 +75,10 @@ let ringsOpen = false;
 let held = {};
 let stripEl = null;
 let frame = null;
+/** @type {HTMLElement|null} */
+let topSlotEl = null;
+/** @type {HTMLElement|null} */
+let exploreSlotEl = null;
 let reqSeq = 0;
 
 function view() { return $('#view-consommation'); }
@@ -105,8 +112,6 @@ export async function loadUsage(full, opts) {
 }
 
 function pointing() { return !!(frame && matchMedia('(hover: hover)').matches && frame.body.querySelector('.ch-plot:hover')); }
-
-
 async function readQuotas(opts) {
   if (quotas && Date.now() - quotas.at < QUOTAS_EVERY_MS) return;
   try {
@@ -235,6 +240,8 @@ function chooseSplit(key) {
 
 function layOut(el) {
   const bar = createFilterBar({ onChange: setFilters, onClear: clearAllFilters, gathered: true });
+  topSlotEl = h('div', { id: 'usage-top-slot', 'data-usage-slot': 'top', hidden: true });
+  exploreSlotEl = h('div', { id: USAGE_EXPLORE_SLOT_ID, 'data-usage-slot': 'explore' });
   frame = {
     headSub: h('span', { class: 'co-subtitle' }),
     ribbon: h('div', { class: 'co-ribbon' }),
@@ -245,18 +252,14 @@ function layOut(el) {
     body: h('div', { class: 'co-scope' }),
     dock: h('div'),
   };
-  clear(el).appendChild(h('div', { class: 'co-page' },
-    h('div', { class: 'co-title' }, h('h1', { text: tr('usage.title') }), frame.headSub),
-    frame.ribbon,
-    frame.periodRow,
-    h('div', { class: 'co-controls' },
-      frame.viewsZone,
-      h('div', { class: 'co-facets-zone' },
-        h('span', { class: 'co-zone-lbl' }, usageIconSvg('filter', 13), h('span', { text: tr('usage.facets_label') })),
-        bar.el),
+  appendAll(exploreSlotEl, [
+    frame.ribbon, frame.periodRow,
+    h('div', { class: 'co-controls' }, frame.viewsZone,
+      h('div', { class: 'co-facets-zone' }, h('span', { class: 'co-zone-lbl' }, usageIconSvg('filter', 13), h('span', { text: tr('usage.facets_label') })), bar.el),
       frame.crumbRow),
-    frame.body,
-    frame.dock));
+    frame.body, frame.dock,
+  ]);
+  clear(el).appendChild(h('div', { class: 'co-page' }, h('div', { class: 'co-title' }, h('h1', { text: tr('usage.title') }), frame.headSub), topSlotEl, exploreSlotEl));
 }
 
 function renderRibbon() {
@@ -301,7 +304,7 @@ function render() {
   const sDims = splitDims();
   const scopeTxt = chosenProvider() ? providerName(chosenProvider()) : tr('usage.scope_all');
   frame.headSub.textContent = tp('usage.subtitle', { scope: scopeTxt, period: periodLabel() });
-
+  renderUsageTop(topSlotEl, usage);
   renderRibbon();
   drawPeriodBar();
 

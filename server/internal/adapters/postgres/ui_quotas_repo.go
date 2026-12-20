@@ -1,0 +1,157 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+)
+
+var _ ports.UIQuotasRepository = (*UIRepo)(nil)
+
+// ListUIQuotaAccounts returns the tool accounts owned by userID in provider/label/id order.
+func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]ports.UIQuotaAccountRow, error) {
+	rows, err := r.q(ctx).Query(ctx, `
+		SELECT ta.id, ta.provider, ta.label, ta.type, ta.billing_tier, COALESCE(ta.billing_tier_override, ''), ta.billing_tier_override_at,
+		       COALESCE(ta.preferred_tool, ''), ta.key, ta.capabilities,
+		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
+		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
+		       COALESCE(taap.state, '') AS auto_pick_state
+		FROM tool_accounts ta
+		LEFT JOIN tool_account_choices tac
+		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
+		LEFT JOIN tool_account_choices tas
+		       ON tas.tool_account_id = ta.id AND tas.kind = 'suspended'
+		LEFT JOIN tool_account_choices taap
+		       ON taap.tool_account_id = ta.id AND taap.kind = 'auto_pick'
+		WHERE ta.owner_user_id = $1
+		ORDER BY ta.provider ASC, ta.label ASC, ta.id ASC
+	`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list tool accounts: %w", err)
+	}
+	defer rows.Close()
+
+	accounts := make([]ports.UIQuotaAccountRow, 0)
+	for rows.Next() {
+		var (
+			row                        ports.UIQuotaAccountRow
+			typ, tier, tierOverrideStr string
+		)
+		if err := rows.Scan(
+			&row.ID, &row.Provider, &row.Label, &typ, &tier, &tierOverrideStr, &row.BillingTierOverrideAt,
+			&row.PreferredTool, &row.Key, &row.CapabilitiesRaw, &row.ManualOnly, &row.Suspended, &row.AutoPickState,
+		); err != nil {
+			return nil, fmt.Errorf("scan tool account: %w", err)
+		}
+		row.Type = domain.ToolAccountType(typ)
+		row.BillingTier = domain.BillingTier(tier)
+		row.BillingTierOverride = domain.BillingTier(tierOverrideStr)
+		accounts = append(accounts, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate tool accounts: %w", err)
+	}
+	return accounts, nil
+}
+
+// ListUIQuotaWindows returns the quota readings of tool accounts owned by userID.
+func (r *UIRepo) ListUIQuotaWindows(ctx context.Context, userID int64) ([]ports.UIQuotaWindowRow, error) {
+	rows, err := r.q(ctx).Query(ctx, `
+		SELECT q.tool_account_id, q.scope, q.window_name, q.utilization,
+		       q.resets_at, q.measured_at, q.source, q.reliability, q.machine
+		FROM quotas q
+		JOIN tool_accounts ta ON ta.id = q.tool_account_id
+		WHERE ta.owner_user_id = $1
+		ORDER BY q.tool_account_id ASC, q.scope ASC, q.window_name ASC
+	`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list quotas: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]ports.UIQuotaWindowRow, 0)
+	for rows.Next() {
+		var row ports.UIQuotaWindowRow
+		if err := rows.Scan(
+			&row.ToolAccountID, &row.Scope, &row.WindowName, &row.Utilization,
+			&row.ResetsAt, &row.MeasuredAt, &row.Source, &row.Reliability, &row.Machine,
+		); err != nil {
+			return nil, fmt.Errorf("scan quota: %w", err)
+		}
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate quotas: %w", err)
+	}
+	return out, nil
+}
+
+// ListUIQuotaHistory returns up to 20000 quota history readings for userID since the given cutoff.
+func (r *UIRepo) ListUIQuotaHistory(ctx context.Context, userID int64, since time.Time) ([]ports.UIQuotaHistoryRow, error) {
+	rows, err := r.q(ctx).Query(ctx, `
+		SELECT tool_account_id, scope, window_name, utilization, resets_at, measured_at
+		FROM (
+			SELECT id, tool_account_id, scope, window_name, utilization, resets_at, measured_at
+			FROM quota_history
+			WHERE owner_user_id = $1 AND measured_at >= $2
+			ORDER BY measured_at DESC, id DESC
+			LIMIT 20000
+		) recent
+		ORDER BY measured_at ASC, id ASC
+	`, userID, since)
+	if err != nil {
+		return nil, fmt.Errorf("query quota history: %w", err)
+	}
+	defer rows.Close()
+
+	points := make([]ports.UIQuotaHistoryRow, 0)
+	for rows.Next() {
+		var row ports.UIQuotaHistoryRow
+		if err := rows.Scan(&row.ToolAccountID, &row.Scope, &row.WindowName, &row.Utilization, &row.ResetsAt, &row.MeasuredAt); err != nil {
+			return nil, fmt.Errorf("scan quota history: %w", err)
+		}
+		points = append(points, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate quota history: %w", err)
+	}
+	return points, nil
+}
+
+// ListUIQuotaForecastSeries returns non-flat / gap-boundary quota history readings for userID since the given cutoff.
+func (r *UIRepo) ListUIQuotaForecastSeries(ctx context.Context, userID int64, since time.Time, staleAfter time.Duration) ([]ports.UIQuotaSeriesRow, error) {
+	rows, err := r.q(ctx).Query(ctx, `
+		SELECT tool_account_id, scope, window_name, utilization, resets_at, measured_at, measured_before
+		FROM (
+			SELECT id, tool_account_id, scope, window_name, utilization, resets_at, measured_at,
+			       LAG(utilization) OVER w AS previous, LEAD(utilization) OVER w AS next,
+			       LAG(measured_at) OVER w AS measured_before, LEAD(measured_at) OVER w AS measured_after
+			FROM quota_history
+			WHERE owner_user_id = $1 AND measured_at >= $2 AND utilization IS NOT NULL
+			WINDOW w AS (PARTITION BY tool_account_id, scope, window_name ORDER BY measured_at, id)
+		) h
+		WHERE previous IS DISTINCT FROM utilization OR next IS DISTINCT FROM utilization
+		   OR measured_at - measured_before > $3 OR measured_after - measured_at > $3
+		ORDER BY measured_at, id
+	`, userID, since, staleAfter)
+	if err != nil {
+		return nil, fmt.Errorf("query quota series: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]ports.UIQuotaSeriesRow, 0)
+	for rows.Next() {
+		var row ports.UIQuotaSeriesRow
+		if err := rows.Scan(&row.ToolAccountID, &row.Scope, &row.WindowName, &row.Utilization, &row.ResetsAt, &row.MeasuredAt, &row.MeasuredBefore); err != nil {
+			return nil, fmt.Errorf("scan quota series: %w", err)
+		}
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate quota series: %w", err)
+	}
+	return out, nil
+}

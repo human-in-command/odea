@@ -229,6 +229,14 @@ type UIRepository interface {
 	UIAccountRepository
 	UIPeopleRepository
 	UIMachinesRepository
+	UIAutoHandoffRepository
+	UIQuotasRepository
+	UIRecentRepository
+	UIForYouSectionsRepository
+	UIForYouThreadsRepository
+	UIOverviewSessionsRepository
+	UIOverviewThreadsRepository
+	UIOverviewSharingRepository
 	UIBrowseRepository
 	GetUserProfile(ctx context.Context, userID int64) (UIUserProfile, error)
 	GetForYou(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (UIForYouData, error)

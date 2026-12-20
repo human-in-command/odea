@@ -1076,26 +1076,6 @@ export interface AuthRefusalEntryJSON {
   count: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.autoHandoffSettingsFallbackResponse */
-export interface AutoHandoffSettingsFallbackResponse {
-  active: boolean;
-  enabled: boolean;
-  threshold: number;
-  default: number;
-  min: number;
-  max: number;
-  proposed: number[] | null;
-  tools: string[] | null;
-  today: number;
-  on_unavailable: boolean;
-  wakeups_paused: boolean;
-  warm_hibernate_enabled: boolean;
-  warm_hibernate_idle_minutes: number;
-  warm_hibernate_context_min: number;
-  warm_hibernate_fallback_requests: number | null;
-  warm_hibernate_fallback_tokens: number | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.autoHandoffSettingsResponse */
 export interface AutoHandoffSettingsResponse {
   active: boolean;
@@ -9329,7 +9309,7 @@ export interface Routes {
   'GET /api/v3/ui/session': UiSessionResponse;
   'GET /api/v3/ui/sessions': UiSessionsListResponse;
   'GET /api/v3/ui/sessions/handoffs': ListUIHandoffsResponseJSON;
-  'GET /api/v3/ui/settings/auto-handoff': AutoHandoffSettingsResponse | AutoHandoffSettingsFallbackResponse | null;
+  'GET /api/v3/ui/settings/auto-handoff': AutoHandoffSettingsResponse | null;
   'GET /api/v3/ui/silent-sessions': SilentSessionsResponse;
   'GET /api/v3/ui/spaces': SpacesListJSON;
   'GET /api/v3/ui/teams/{team_id}/agents': UiTeamAgentsJSON;
