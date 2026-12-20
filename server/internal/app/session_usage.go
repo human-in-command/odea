@@ -47,6 +47,21 @@ func (s *SessionService) GetUIUsageSnapshot(
 	since, until time.Time,
 	win domain.UsageWindow,
 ) (UIUsageSnapshot, error) {
+	snap, _, err := s.GetUIUsageViewData(ctx, ownerUserID, since, until, win, until, false)
+	return snap, err
+}
+
+// GetUIUsageViewData loads both the window snapshot and (when
+// includeSubscriptions is true) the owner's subscriptions data in one pass,
+// sharing the quota_history read across both ranges.
+func (s *SessionService) GetUIUsageViewData(
+	ctx context.Context,
+	ownerUserID int64,
+	since, until time.Time,
+	win domain.UsageWindow,
+	now time.Time,
+	includeSubscriptions bool,
+) (UIUsageSnapshot, *UsageSubscriptionsData, error) {
 	snap := UIUsageSnapshot{
 		RepoSlots:      make(map[string]int),
 		Launches:       make(map[int64]SessionLaunchMeta),
@@ -60,41 +75,26 @@ func (s *SessionService) GetUIUsageSnapshot(
 		snap.RepoSlots = rc
 	}
 
-	if rows, err := s.sessions.ListUsageSessions(ctx, ownerUserID, since, until); err == nil {
-		snap.Sessions = rows
-		snap.SessionIDs = make([]int64, 0, len(rows))
-		for _, r := range rows {
+	if bundle, err := s.sessions.LoadUsageWindowBundle(ctx, ownerUserID, since, until, win.Step.Seconds(), int64(win.Bars()-1)); err == nil {
+		snap.Sessions = bundle.Sessions
+		if bundle.Samples != nil {
+			snap.Samples = bundle.Samples
+		}
+		if bundle.CacheMinutes != nil {
+			snap.CacheMinutes = bundle.CacheMinutes
+		}
+		snap.SessionIDs = make([]int64, 0, len(bundle.Sessions))
+		for _, r := range bundle.Sessions {
 			snap.SessionIDs = append(snap.SessionIDs, r.ID)
 		}
 	}
 
 	if len(snap.SessionIDs) > 0 {
-		if actions, err := s.sessions.ListSessionSpawnActions(ctx, snap.SessionIDs); err == nil {
-			var tids []int64
-			snap.Launches, tids = parseUsageSpawnLaunches(actions)
-			if len(tids) > 0 {
-				if subjs, err := s.sessions.ListThreadSubjectsByIDs(ctx, tids); err == nil && subjs != nil {
-					snap.ThreadSubjects = subjs
-				}
-			}
-		}
-		if msgs, err := s.sessions.ListSessionMessageCounts(ctx, snap.SessionIDs, since, until); err == nil && msgs != nil {
-			snap.MessageCounts = msgs
-		}
-		if samples, err := s.sessions.ListUsageMinuteSamples(ctx, snap.SessionIDs, since, until, win.Step.Seconds(), int64(win.Bars()-1)); err == nil && samples != nil {
-			snap.Samples = samples
-		}
-		if cacheMinutes, err := s.sessions.ListUsageCacheMinutes(ctx, snap.SessionIDs, since, until); err == nil && cacheMinutes != nil {
-			snap.CacheMinutes = cacheMinutes
-		}
+		s.populateUsageSessionMetadata(ctx, &snap, since, until)
 	}
 
 	if oldest, err := s.sessions.GetOldestActivityMinute(ctx); err == nil {
 		snap.MeasuredSince = oldest
-	}
-
-	if qh, err := s.sessions.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, since, until); err == nil {
-		snap.QuotaHistory = qh
 	}
 
 	if hs, err := s.sessions.ListOwnerHandoffUsage(ctx, ownerUserID, since, until); err == nil {
@@ -102,7 +102,129 @@ func (s *SessionService) GetUIUsageSnapshot(
 		snap.HandoffsLoaded = true
 	}
 
-	return snap, nil
+	subData := s.loadUsageQuotaAndSubscriptions(ctx, ownerUserID, since, until, now, includeSubscriptions, &snap)
+	return snap, subData, nil
+}
+
+func (s *SessionService) populateUsageSessionMetadata(ctx context.Context, snap *UIUsageSnapshot, since, until time.Time) {
+	tidSet := make(map[int64]struct{})
+	var nullSpawnIDs []int64
+	for _, r := range snap.Sessions {
+		if r.SpawnActionID == nil {
+			nullSpawnIDs = append(nullSpawnIDs, r.ID)
+			continue
+		}
+		if !isUsageSpawnActionType(r.SpawnActionType) {
+			continue
+		}
+		snap.Launches[r.ID] = SessionLaunchMeta{
+			Launcher:      formatUsageLauncher(r.SpawnRequesterHandle),
+			ThreadID:      r.SpawnOriginThreadID,
+			ParametersRaw: r.SpawnParameters,
+		}
+		if r.SpawnOriginThreadID != nil && *r.SpawnOriginThreadID > 0 {
+			tidSet[*r.SpawnOriginThreadID] = struct{}{}
+		}
+	}
+	if len(nullSpawnIDs) > 0 {
+		if actions, err := s.sessions.ListSessionSpawnActions(ctx, nullSpawnIDs); err == nil {
+			fbLaunches, fbTIDs := parseUsageSpawnLaunches(actions)
+			for sid, meta := range fbLaunches {
+				snap.Launches[sid] = meta
+			}
+			for _, tid := range fbTIDs {
+				tidSet[tid] = struct{}{}
+			}
+		}
+	}
+	if len(tidSet) > 0 {
+		tids := make([]int64, 0, len(tidSet))
+		for tid := range tidSet {
+			tids = append(tids, tid)
+		}
+		if subjs, err := s.sessions.ListThreadSubjectsByIDs(ctx, tids); err == nil && subjs != nil {
+			snap.ThreadSubjects = subjs
+		}
+	}
+	if msgs, err := s.sessions.ListSessionMessageCounts(ctx, snap.SessionIDs, since, until); err == nil && msgs != nil {
+		snap.MessageCounts = msgs
+	}
+}
+
+func (s *SessionService) loadUsageQuotaAndSubscriptions(
+	ctx context.Context,
+	ownerUserID int64,
+	since, until, now time.Time,
+	includeSubscriptions bool,
+	snap *UIUsageSnapshot,
+) *UsageSubscriptionsData {
+	if !includeSubscriptions {
+		if qh, err := s.sessions.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, since, until); err == nil {
+			snap.QuotaHistory = qh
+		}
+		return nil
+	}
+	subUntil := now.UTC()
+	subSince := subUntil.Add(-usageQuotaHistorySpan)
+	var subQH []domain.QuotaHistorySample
+	if quotaHistoryRangesOverlap(since, until, subSince, subUntil) {
+		qhSince, qhUntil := QuotaHistoryUnionRange(since, until, subSince, subUntil)
+		allQH, err := s.sessions.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, qhSince, qhUntil)
+		if err != nil {
+			return nil
+		}
+		snap.QuotaHistory = FilterQuotaHistoryRange(allQH, since, until)
+		subQH = FilterQuotaHistoryRange(allQH, subSince, subUntil)
+	} else {
+		if qh, err := s.sessions.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, since, until); err == nil {
+			snap.QuotaHistory = qh
+		}
+		qh, err := s.sessions.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, subSince, subUntil)
+		if err != nil {
+			return nil
+		}
+		subQH = qh
+	}
+	accAndSum, err := s.sessions.LoadOwnerUsageAccountsAndSummary(ctx, ownerUserID, now)
+	if err != nil {
+		return nil
+	}
+	sub := s.buildUsageSubscriptionsData(ctx, ownerUserID, now, accAndSum.Accounts, accAndSum.Summary, subQH)
+	return &sub
+}
+
+// quotaHistoryRangesOverlap reports whether the two inclusive ranges share
+// at least one instant, so one read can serve both.
+func quotaHistoryRangesOverlap(aSince, aUntil, bSince, bUntil time.Time) bool {
+	return !aUntil.Before(bSince) && !bUntil.Before(aSince)
+}
+
+// QuotaHistoryUnionRange returns the smallest [from, to] interval covering
+// both [since, until] and [subSince, subUntil].
+func QuotaHistoryUnionRange(since, until, subSince, subUntil time.Time) (time.Time, time.Time) {
+	from, to := since, until
+	if subSince.Before(from) {
+		from = subSince
+	}
+	if subUntil.After(to) {
+		to = subUntil
+	}
+	return from, to
+}
+
+// FilterQuotaHistoryRange returns the chronological subset of samples whose
+// MeasuredAt falls within [since, until] inclusive.
+func FilterQuotaHistoryRange(samples []domain.QuotaHistorySample, since, until time.Time) []domain.QuotaHistorySample {
+	if len(samples) == 0 {
+		return nil
+	}
+	var out []domain.QuotaHistorySample
+	for _, sample := range samples {
+		if !sample.MeasuredAt.Before(since) && !sample.MeasuredAt.After(until) {
+			out = append(out, sample)
+		}
+	}
+	return out
 }
 
 // GetOldestActivityMinute returns the earliest recorded activity minute (nil when empty).
@@ -131,25 +253,35 @@ func (s *SessionService) GetOwnerAccountUsageSummary(
 	return sum
 }
 
+func formatUsageLauncher(requesterHandle string) string {
+	launcher := requesterHandle
+	if idx := strings.IndexByte(launcher, '@'); idx > 0 {
+		launcher = launcher[:idx]
+	}
+	if launcher == "" {
+		return "?"
+	}
+	return launcher
+}
+
 func parseUsageSpawnLaunches(actions []ports.SessionSpawnActionRow) (map[int64]SessionLaunchMeta, []int64) {
 	launches := make(map[int64]SessionLaunchMeta)
 	tidSet := make(map[int64]struct{})
 	for _, a := range actions {
-		var res struct {
-			SessionID int64 `json:"session_id"`
+		sid := a.SessionID
+		if sid <= 0 && len(a.ResultRaw) > 0 {
+			var res struct {
+				SessionID int64 `json:"session_id"`
+			}
+			if json.Unmarshal(a.ResultRaw, &res) == nil {
+				sid = res.SessionID
+			}
 		}
-		if json.Unmarshal(a.ResultRaw, &res) != nil || res.SessionID <= 0 {
+		if sid <= 0 {
 			continue
 		}
-		launcher := a.RequesterHandle
-		if idx := strings.IndexByte(launcher, '@'); idx > 0 {
-			launcher = launcher[:idx]
-		}
-		if launcher == "" {
-			launcher = "?"
-		}
-		launches[res.SessionID] = SessionLaunchMeta{
-			Launcher:      launcher,
+		launches[sid] = SessionLaunchMeta{
+			Launcher:      formatUsageLauncher(a.RequesterHandle),
 			ThreadID:      a.OriginThreadID,
 			ParametersRaw: a.ParametersRaw,
 		}
@@ -186,11 +318,7 @@ const usageQuotaHistorySpan = 35 * 24 * time.Hour
 // GetUsageSubscriptionsData loads the subscriptions inputs. Any failed read
 // returns an error: unknown must not look like "no subscription".
 func (s *SessionService) GetUsageSubscriptionsData(ctx context.Context, ownerUserID int64, now time.Time) (UsageSubscriptionsData, error) {
-	rows, err := s.sessions.ListOwnerUsageAccounts(ctx, ownerUserID, now)
-	if err != nil {
-		return UsageSubscriptionsData{}, err
-	}
-	summary, err := s.sessions.ListOwnerAccountUsageSummary(ctx, ownerUserID, now)
+	accAndSum, err := s.sessions.LoadOwnerUsageAccountsAndSummary(ctx, ownerUserID, now)
 	if err != nil {
 		return UsageSubscriptionsData{}, err
 	}
@@ -198,6 +326,17 @@ func (s *SessionService) GetUsageSubscriptionsData(ctx context.Context, ownerUse
 	if err != nil {
 		return UsageSubscriptionsData{}, err
 	}
+	return s.buildUsageSubscriptionsData(ctx, ownerUserID, now, accAndSum.Accounts, accAndSum.Summary, history), nil
+}
+
+func (s *SessionService) buildUsageSubscriptionsData(
+	ctx context.Context,
+	ownerUserID int64,
+	now time.Time,
+	rows []ports.UsageAccountRow,
+	summary ports.OwnerAccountUsageSummary,
+	history []domain.QuotaHistorySample,
+) UsageSubscriptionsData {
 	accounts := make([]domain.UsageAccountInput, 0, len(rows))
 	for _, r := range rows {
 		acc := domain.ToolAccount{
@@ -224,7 +363,7 @@ func (s *SessionService) GetUsageSubscriptionsData(ctx context.Context, ownerUse
 		}
 		accounts = append(accounts, in)
 	}
-	return UsageSubscriptionsData{Accounts: accounts, History: history, Volumes: s.usageCycleVolumes(ctx, ownerUserID, accounts, history, now)}, nil
+	return UsageSubscriptionsData{Accounts: accounts, History: history, Volumes: s.usageCycleVolumes(ctx, ownerUserID, accounts, history, now)}
 }
 
 // UsageLineageData is the handoff chains touching a set of sessions, in the

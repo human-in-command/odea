@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"odea/server/internal/domain"
 	"slices"
 	"strings"
@@ -131,22 +130,14 @@ func (r *OrchestrationRepo) applyCreditPaused(ctx context.Context, metas []deliv
 		return nil
 	}
 
-	exhaustedByOwnerProv, err := loadExhaustedQuotasByOwner(ctx, r.pool, ownerIDs, now)
+	q := QuerierFromContext(ctx, r.pool)
+	exhaustedByOwnerProv, err := loadExhaustedQuotasAndPausedAccounts(ctx, q, ownerIDs, now)
 	if err != nil {
 		return err
-	}
-	// A paused account holds deliveries as an exhausted one does.
-	for _, ownerID := range ownerIDs {
-		accounts, err := r.ListToolAccountsByOwner(ctx, ownerID)
-		if err != nil {
-			return err
-		}
-		addPausedAccounts(exhaustedByOwnerProv, ownerID, accounts, now)
 	}
 	if len(exhaustedByOwnerProv) == 0 {
 		return nil
 	}
-	q := QuerierFromContext(ctx, r.pool)
 
 	machineSet := make(map[int64]struct{})
 	var machineIDs []int64
@@ -166,46 +157,6 @@ func (r *OrchestrationRepo) applyCreditPaused(ctx context.Context, metas []deliv
 
 	markCreditPausedSessions(metas, exhaustedByOwnerProv, instProvByMachineTool, now)
 	return nil
-}
-
-// loadExhaustedQuotasByOwner reads the exhausted quota windows per owner and provider.
-func loadExhaustedQuotasByOwner(ctx context.Context, pool *pgxpool.Pool, ownerIDs []int64, now time.Time) (map[int64]map[string][]domain.QuotaWindow, error) {
-	q := QuerierFromContext(ctx, pool)
-	qRows, err := q.Query(ctx, `
-		SELECT ta.owner_user_id, lower(ta.provider), q.scope, q.window_name,
-		       q.utilization, q.resets_at, q.measured_at
-		FROM quotas q
-		JOIN tool_accounts ta ON ta.id = q.tool_account_id
-		WHERE ta.owner_user_id = ANY($1::bigint[])
-		  AND q.utilization IS NOT NULL
-		  AND q.utilization >= $2
-		  AND q.measured_at >= $3
-		  AND (q.resets_at IS NULL OR q.resets_at > $4)
-	`, ownerIDs, domain.WallThreshold, now.Add(-domain.CreditMeasureMaxAge), now)
-	if err != nil {
-		return nil, fmt.Errorf("load exhausted quotas for delivery state: %w", err)
-	}
-	defer qRows.Close()
-
-	exhaustedByOwnerProv := make(map[int64]map[string][]domain.QuotaWindow)
-	for qRows.Next() {
-		var (
-			ownerID int64
-			prov    string
-			w       domain.QuotaWindow
-		)
-		if err := qRows.Scan(&ownerID, &prov, &w.Scope, &w.WindowName, &w.Utilization, &w.ResetsAt, &w.MeasuredAt); err != nil {
-			return nil, fmt.Errorf("scan exhausted quota for delivery state: %w", err)
-		}
-		if exhaustedByOwnerProv[ownerID] == nil {
-			exhaustedByOwnerProv[ownerID] = make(map[string][]domain.QuotaWindow)
-		}
-		exhaustedByOwnerProv[ownerID][prov] = append(exhaustedByOwnerProv[ownerID][prov], w)
-	}
-	if err := qRows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate exhausted quotas for delivery state: %w", err)
-	}
-	return exhaustedByOwnerProv, nil
 }
 
 // loadInstallationProvidersByMachine reads each machine's installation providers by

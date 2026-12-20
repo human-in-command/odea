@@ -13,12 +13,18 @@ type UISessionListRow struct {
 	ID               int64
 	AgentID          int64
 	MachineID        int64
+	InstallationID   *int64
+	RepositoryID     *int64
+	RepoRemote       string
+	RepoRoot         string
+	AgentRepo        string
 	Code             string
 	Role             string
 	Agent            string
 	Handle           string
 	Machine          string
 	AgentType        string
+	Adapter          string
 	Repo             string
 	CWD              string
 	StartedAt        time.Time
@@ -53,6 +59,9 @@ type UISessionListRow struct {
 	HandoffHasNote   *bool
 	HandoffTrigger   *string
 	HandoffReason    *string
+	SpawnActionID    *int64
+	SpawnActionType  string
+	SpawnParameters  []byte
 }
 
 // AgentThreadParticipationRow links an agent (and optionally a specific session)
@@ -65,7 +74,8 @@ type AgentThreadParticipationRow struct {
 	SessionID *int64
 }
 
-// SessionOpenActionRow holds an unfinished action targeting a session.
+// SessionOpenActionRow holds an unfinished action targeting a session (or a
+// legacy spawn action when sessions.spawn_action_id is NULL).
 type SessionOpenActionRow struct {
 	TargetSessionID int64
 	ID              int64
@@ -73,6 +83,17 @@ type SessionOpenActionRow struct {
 	State           string
 	Parameters      []byte
 	RequestedAt     time.Time
+	IsFinished      bool
+}
+
+// UIInstallationRow holds machine installation capabilities and linked account
+// provider used to assemble the UI sessions list in one batch read.
+type UIInstallationRow struct {
+	ID              int64
+	MachineID       int64
+	Tool            string
+	Capabilities    []byte
+	AccountProvider string
 }
 
 // SessionTakeoverRow links a successor session to the previous session it took over.
@@ -84,13 +105,13 @@ type SessionTakeoverRow struct {
 }
 
 // SessionUIListRepository loads the durable session, thread participation,
-// message activity, open action, and takeover/spawn lineage data required by
-// the UI sessions list endpoint.
+// message activity, open action, installation, and takeover lineage data
+// required by the UI sessions list endpoint.
 type SessionUIListRepository interface {
 	ListUISessions(ctx context.Context, ownerUserID int64) ([]UISessionListRow, error)
 	ListAgentThreadParticipations(ctx context.Context, agentIDs []int64) ([]AgentThreadParticipationRow, error)
 	ListUISessionLastMessages(ctx context.Context, sessionIDs []int64) (map[int64]time.Time, error)
-	ListOpenSessionActions(ctx context.Context, sessionIDs []int64) ([]SessionOpenActionRow, error)
+	ListUISessionActions(ctx context.Context, sessionIDs, legacySpawnSessionIDs []int64) ([]SessionOpenActionRow, error)
 	ListSessionTakeoverSources(ctx context.Context, sessionIDs []int64) ([]SessionTakeoverRow, error)
-	ListSpawnedSessionIDs(ctx context.Context, sessionIDs []int64) (map[int64]bool, error)
+	ListUIInstallations(ctx context.Context, machineIDs []int64) ([]UIInstallationRow, error)
 }

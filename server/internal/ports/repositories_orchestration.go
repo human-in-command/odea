@@ -131,6 +131,7 @@ type OrchestrationRepository interface {
 	ReleaseSessionDelivery(ctx context.Context, sessionID, machineID int64) error
 	GetDeliverySessionState(ctx context.Context, sessionID int64) (domain.DeliverySessionState, error)
 	GetDeliverySessionStates(ctx context.Context, sessionIDs []int64) (map[int64]domain.DeliverySessionState, error)
+	GetOwnerCreditAndSuspensionStates(ctx context.Context, ownerUserID int64, sessions []DeliverySessionCreditInput, instProvByMachineTool map[int64]map[string]string) (map[int64]domain.DeliverySessionState, error)
 	UpdateDeliveryHeartbeat(ctx context.Context, sessionID int64, blocked *string, now time.Time) error
 	// SetTurnFailureBlockage records a failed turn on the session: author
 	// 'turn'. ClearTurnBlockage clears only a 'turn' state (no-op otherwise):
@@ -180,6 +181,17 @@ type OrchestrationLevelRepository interface {
 	ListUserLevelModelChoicesByOwners(ctx context.Context, ownerUserIDs []int64) (map[int64][]domain.LevelModelChoice, error)
 	UpsertUserLevelModelChoices(ctx context.Context, ownerUserID int64, choices []domain.LevelModelChoice, resetKeys []LevelChoiceKey, now time.Time) error
 	RecordArbitrationDecision(ctx context.Context, entry domain.ArbitrationAuditEntry) error
+}
+
+// DeliverySessionCreditInput carries the session attributes needed to evaluate
+// switching suspensions and quota-exhaustion pauses without re-reading sessions.
+type DeliverySessionCreditInput struct {
+	SessionID      int64
+	MachineID      int64
+	Adapter        string
+	AgentType      string
+	Model          string
+	LinkedProvider string
 }
 
 // LevelChoiceKey identifies one per-level model choice row (#838) for reset

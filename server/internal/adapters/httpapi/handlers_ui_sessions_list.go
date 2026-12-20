@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/reqcache"
 	"odea/shared/apiv3"
 )
 
@@ -45,6 +46,10 @@ func supportsHotEffort(installationCaps, sessionCaps []byte) bool {
 }
 
 func (rt *Router) handleUIListSessionsParity(w http.ResponseWriter, r *http.Request) {
+	ctx, timer := newStageTimer(reqcache.WithProjectIndexes(withPublicNameCache(r.Context())))
+	r = r.WithContext(ctx)
+	defer func() { timer.logRouteIfSlow(rt.deps.Logger, "GET /api/v3/ui/sessions", uiSessionsSlowThreshold) }()
+
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
@@ -63,14 +68,17 @@ func (rt *Router) handleUIListSessionsParity(w http.ResponseWriter, r *http.Requ
 
 	if rt.deps.DB != nil && rt.deps.Sessions != nil {
 		snap, err := rt.deps.Sessions.GetUISessionsSnapshot(r.Context(), actor.UserID)
+		timer.mark("snapshot")
 		if err != nil {
 			WriteError(w, r, rt.deps.Logger, fmt.Errorf("list ui sessions: %w", err))
 			return
 		}
 		sessionsOut, openCount, endedCount, anyOpen = rt.assembleUISessions(r.Context(), actor.UserID, contextMode, now, snap)
+		timer.mark("assemble")
 	}
 
 	autoHandoff, _ := rt.buildAutoHandoffPayload(r.Context(), actor.UserID)
+	timer.mark("auto_handoff")
 	WriteJSON(w, http.StatusOK, uiSessionsListResponse{
 		Sessions:       sessionsOut,
 		Open:           openCount,
@@ -79,6 +87,7 @@ func (rt *Router) handleUIListSessionsParity(w http.ResponseWriter, r *http.Requ
 		Active:         anyOpen, // any open session, whatever the filter
 		AutoHandoff:    autoHandoff,
 	})
+	timer.mark("write_json")
 }
 
 func (rt *Router) assembleUISessions(ctx context.Context, userID int64, contextMode string, now time.Time, snap app.UISessionsSnapshot) ([]uiSessionItem, int, int, bool) {
@@ -86,17 +95,16 @@ func (rt *Router) assembleUISessions(ctx context.Context, userID int64, contextM
 	if rt.deps.Orchestration != nil {
 		presences = rt.deps.Orchestration.GetSessionPresences(ctx, snap.SessionIDs)
 	}
-	deliveryStates := rt.loadAnswerReadings(ctx, snap.SessionIDs)
 	bCtx := uiSessionBuildContext{
 		now:             now,
 		snap:            snap,
-		declaredModels:  rt.loadInstallationDeclaredModels(ctx, snap.MachineIDs),
-		sessionSpaces:   rt.loadSessionSpaces(ctx, userID, snap.SessionIDs),
+		declaredModels:  declaredModelsFromInstallations(snap.Installations),
+		sessionSpaces:   rt.uiSessionSpacesFromSnapshot(ctx, userID, snap.Sessions),
 		presences:       presences,
-		requestedLevels: rt.requestedSessionLevels(ctx, snap.SessionIDs),
+		requestedLevels: snap.RequestedLevels,
 		levelChoices:    rt.loadUserLevelModelChoicesByOwners(ctx, []int64{userID})[userID],
 		levelOverrides:  rt.loadUserLevelOverridesByOwners(ctx, []int64{userID})[userID],
-		deliveryStates:  deliveryStates,
+		deliveryStates:  rt.loadUISessionsDeliveryStates(ctx, userID, snap),
 	}
 	sessionsOut := make([]uiSessionItem, 0, len(snap.Sessions))
 	openCount := 0
@@ -118,6 +126,68 @@ func (rt *Router) assembleUISessions(ctx context.Context, userID int64, contextM
 		sessionsOut = append(sessionsOut, buildUISessionItem(bCtx, sr))
 	}
 	return sessionsOut, openCount, endedCount, anyOpen
+}
+
+func (rt *Router) uiSessionSpacesFromSnapshot(ctx context.Context, userID int64, rows []ports.UISessionListRow) map[int64]domain.SpaceSet {
+	if rt.deps.UI == nil || userID <= 0 || len(rows) == 0 {
+		return make(map[int64]domain.SpaceSet)
+	}
+	idx := rt.loadProjectIndex(ctx, userID)
+	projRows := make([]ports.SessionProjectRow, 0, len(rows))
+	for _, sr := range rows {
+		projRows = append(projRows, ports.SessionProjectRow{
+			SessionID:    sr.ID,
+			MachineOwner: userID,
+			Input: domain.SessionProjectInput{
+				RepositoryID: sr.RepositoryID,
+				Remote:       sr.RepoRemote,
+				RepoRoot:     sr.RepoRoot,
+				CWD:          sr.CWD,
+				AgentRepo:    sr.AgentRepo,
+				MachineID:    sr.MachineID,
+			},
+		})
+	}
+	return resolveSessionSpacesFromRows(userID, idx, projRows)
+}
+
+func (rt *Router) loadUISessionsDeliveryStates(ctx context.Context, userID int64, snap app.UISessionsSnapshot) map[int64]domain.DeliverySessionState {
+	if rt.deps.Orchestration == nil || userID <= 0 || len(snap.Sessions) == 0 {
+		return nil
+	}
+	instProvByID := make(map[int64]string, len(snap.Installations))
+	instProvByMachineTool := make(map[int64]map[string]string)
+	for _, inst := range snap.Installations {
+		if inst.AccountProvider == "" {
+			continue
+		}
+		instProvByID[inst.ID] = inst.AccountProvider
+		normTool := strings.ToLower(domain.NormalizeToolAlias(inst.Tool))
+		if instProvByMachineTool[inst.MachineID] == nil {
+			instProvByMachineTool[inst.MachineID] = make(map[string]string)
+		}
+		instProvByMachineTool[inst.MachineID][normTool] = inst.AccountProvider
+	}
+	inputs := make([]ports.DeliverySessionCreditInput, 0, len(snap.Sessions))
+	for _, sr := range snap.Sessions {
+		linkedProv := sr.AccountProvider
+		if sr.ToolAccountID == nil && sr.InstallationID != nil {
+			linkedProv = instProvByID[*sr.InstallationID]
+		}
+		inputs = append(inputs, ports.DeliverySessionCreditInput{
+			SessionID:      sr.ID,
+			MachineID:      sr.MachineID,
+			Adapter:        sr.Adapter,
+			AgentType:      sr.AgentType,
+			Model:          derefStrPtr(sr.Model),
+			LinkedProvider: linkedProv,
+		})
+	}
+	states, err := rt.deps.Orchestration.GetOwnerCreditAndSuspensionStates(ctx, userID, inputs, instProvByMachineTool)
+	if err != nil {
+		return nil
+	}
+	return states
 }
 
 func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) uiSessionItem {

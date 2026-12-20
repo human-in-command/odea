@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // loadSessionSpaces derives, for each session, the SpaceSet of its project,
@@ -21,6 +22,13 @@ func (rt *Router) loadSessionSpaces(ctx context.Context, userID int64, sessionID
 	if err != nil {
 		return out
 	}
+	return resolveSessionSpacesFromRows(userID, idx, rows)
+}
+
+// resolveSessionSpacesFromRows resolves each session's SpaceSet using an
+// already-loaded ProjectIndex and session project rows.
+func resolveSessionSpacesFromRows(userID int64, idx *domain.ProjectIndex, rows []ports.SessionProjectRow) map[int64]domain.SpaceSet {
+	out := make(map[int64]domain.SpaceSet, len(rows))
 	for _, row := range rows {
 		sp := sessionProjectRow{in: row.Input, machineOwner: row.MachineOwner}
 		if p, ok := sp.resolve(userID, idx); ok {
