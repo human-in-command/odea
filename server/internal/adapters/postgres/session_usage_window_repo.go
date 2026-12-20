@@ -219,7 +219,7 @@ func usageWindowBundleQuery() string {
 		       (COUNT(am.cache_write_tokens) > 0),
 		       COALESCE(SUM(am.requests), 0)::bigint,
 		       (COUNT(am.requests) > 0),
-		       NULL::bigint, '', '', NULL::bigint, NULL::bytea,
+		       NULL::bigint, '', '', NULL::bigint, NULL::jsonb,
 		       NULL::bigint, '', '', '', 0::bigint, '',
 		       LEAST(GREATEST(FLOOR(EXTRACT(EPOCH FROM am.minute - $2) / $5)::bigint, 0), $6),
 		       COALESCE(am.reasoning, ''),
@@ -241,7 +241,7 @@ func usageWindowBundleQuery() string {
 		       am.input_tokens::bigint, 0::bigint, am.cache_read_tokens::bigint,
 		       COALESCE(am.cache_write_tokens, 0)::bigint,
 		       FALSE, 0::bigint, FALSE,
-		       NULL::bigint, '', '', NULL::bigint, NULL::bytea,
+		       NULL::bigint, '', '', NULL::bigint, NULL::jsonb,
 		       NULL::bigint, '', '', '', 0::bigint, '',
 		       NULL::bigint, NULL::text, am.minute
 		FROM am_range am

@@ -184,7 +184,7 @@ func TestUISessionsAndCreditStateBoundsQueriesAndKeepsNullSpawn(t *testing.T) {
 	agentID := one(`INSERT INTO agents (machine_id, name, agent_type, repo, created_at, last_seen_at) VALUES ($1, 'ui-agent', 'claude-code', 'repo-ui', $2, $2) RETURNING id`, machID, now)
 	accID := one(`INSERT INTO tool_accounts (owner_user_id, provider, label, type, key, billing_tier) VALUES ($1, 'anthropic', 'Claude', 'subscription', 'ui-k1', 'paid') RETURNING id`, userID)
 	instID := one(`INSERT INTO installations (machine_id, tool, version, tool_account_id, capabilities) VALUES ($1, 'claude-code', '2.1.0', $2, '{"present":{"odea/session.effort.set":{"via":"cli"}},"models":[{"id":"claude-sonnet-5-5","window":200000}]}'::jsonb) RETURNING id`, machID, accID)
-	if _, err := pool.Exec(ctx, `INSERT INTO quotas (tool_account_id, scope, window_name, utilization, resets_at, measured_at) VALUES ($1, '', '5h', 100, $2, $3)`, accID, now.Add(time.Hour), now); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO quotas (tool_account_id, scope, window_name, utilization, resets_at, measured_at, source, reliability) VALUES ($1, '', '5h', 100, $2, $3, 'test', 'official')`, accID, now.Add(time.Hour), now); err != nil {
 		t.Fatalf("seed quota: %v", err)
 	}
 
