@@ -68,6 +68,7 @@ type threadListBuilder struct {
 	goalMsgsSince map[int64]int
 	lastMsgInfo   map[int64]threadListLastMessage
 	nextWakeups   map[int64]threadNextWakeupResponse
+	mask          handleMask // the handles written as text, as the viewer may read them
 }
 
 // buildThreadListItemsJSON renders a page of the thread list. `contexts` holds the threads'
@@ -95,6 +96,11 @@ func (rt *Router) buildThreadListItemsJSON(ctx context.Context, actor domain.Act
 	b.lastMsgInfo = rt.loadThreadListLastMessages(ctx, actor.UserID, ids.threads, b.agentsMap)
 	b.goalMsgsSince = rt.loadThreadListGoalCounts(ctx, items)
 	b.nextWakeups = rt.loadThreadListNextWakeups(ctx, ids.threads)
+	reviewers := make([]string, 0, len(items))
+	for _, th := range items {
+		reviewers = append(reviewers, th.GoalReviewedBy)
+	}
+	b.mask = rt.handleMaskFor(ctx, actor.UserID, reviewers...)
 
 	for _, th := range items {
 		out = append(out, b.item(th))
@@ -233,7 +239,7 @@ func (b *threadListBuilder) item(th domain.ThreadDetail) threadListItemResponse 
 		GoalDate:             goalDate,
 		GoalMessagesSince:    goalMessagesSince,
 		GoalReviewedAt:       nullableTimeStr(reviewedAt),
-		GoalReviewedBy:       nullableStrPtr(th.GoalReviewedBy),
+		GoalReviewedBy:       nullableStrPtr(b.maskText(th.GoalReviewedBy)),
 		GoalStale:            goalStale,
 		HasBackgroundJob:     working.HasBackgroundJob,
 		HasWorkingAgent:      working.HasWorkingAgent,
@@ -275,4 +281,12 @@ func setThreadListItemContext(item *threadListItemResponse, c threadContext) {
 	item.ContextProjects = nonNilStrings(c.projects)
 	item.AwaitsMe = c.awaitsMe
 	item.MyWakeup = c.myWakeup
+}
+
+// maskText: a handle written as text, as the viewer may read it.
+func (b *threadListBuilder) maskText(handle string) string {
+	if b.mask == nil {
+		return handle
+	}
+	return b.mask(handle)
 }

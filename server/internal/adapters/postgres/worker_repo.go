@@ -129,7 +129,7 @@ func insertSystemMessage(
 	}
 	if teamID != nil {
 		var show bool
-		if content, eventData, show = domain.TeamThreadSystemLine(event, content, eventData); !show {
+		if event, content, eventData, show = domain.TeamThreadSystemMessage(event, content, eventData); !show {
 			return 0, false, nil
 		}
 	}

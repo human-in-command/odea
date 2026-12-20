@@ -33,7 +33,7 @@ func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRef
 		For:              d.addressee(actor, ex),
 		Hidden:           ex.hiddenAt != nil,
 		HiddenAt:         nullableTimeStr(ex.hiddenAt),
-		HiddenBy:         ex.hiddenBy,
+		HiddenBy:         maskedPtr(d.mask, ex.hiddenBy),
 		ID:               m.ID,
 		Kind:             domain.MessageKind(m.Kind),
 		Options:          ex.options,

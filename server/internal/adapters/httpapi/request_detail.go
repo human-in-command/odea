@@ -135,7 +135,8 @@ func (rt *Router) handleGetRequest(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, buildRequestDetail(messageID, row, statuses))
+	mask := rt.handleMaskFor(r.Context(), actor.UserID, requestHandles(row, statuses)...)
+	WriteJSON(w, http.StatusOK, maskRequestDetail(buildRequestDetail(messageID, row, statuses), mask))
 }
 
 func (rt *Router) loadRequestRow(ctx context.Context, messageID int64) (requestRow, error) {
@@ -363,4 +364,62 @@ func requestIdentity(name, machine, agentType, code, role *string) *requestIdent
 		out.SessionRole = role
 	}
 	return out
+}
+
+// requestHandles: the handles a request detail shows.
+func requestHandles(q requestRow, statuses requestStatusesResponse) []string {
+	d := buildRequestDetail(0, q, statuses)
+	var out []string
+	if d.Author != nil {
+		out = append(out, d.Author.Handle)
+	}
+	if d.Answer != nil && d.Answer.AnsweredBy != nil {
+		out = append(out, d.Answer.AnsweredBy.Handle)
+	}
+	for _, s := range statuses.Statuses {
+		out = append(out, s.Recipient)
+	}
+	return out
+}
+
+// maskRequestDetail (pure): the request as the viewer may read it — the author, the
+// recipients and the author of the answer shown by their public name when they belong to
+// someone else (no machine, no session).
+func maskRequestDetail(d requestDetailResponse, mask handleMask) requestDetailResponse {
+	d.Author = maskRequestIdentity(d.Author, mask)
+	if d.Answer != nil {
+		a := *d.Answer
+		a.AnsweredBy = maskRequestIdentity(a.AnsweredBy, mask)
+		d.Answer = &a
+	}
+	d.Request = maskRequestStatuses(d.Request, mask)
+	return d
+}
+
+func maskRequestIdentity(id *requestIdentityResponse, mask handleMask) *requestIdentityResponse {
+	if id == nil {
+		return nil
+	}
+	shown := mask(id.Handle)
+	if shown == id.Handle {
+		return id
+	}
+	out := *id
+	out.Handle, out.Name, out.SessionCode, out.SessionRole = shown, shown, nil, nil
+	return &out
+}
+
+func maskRequestStatuses(s requestStatusesResponse, mask handleMask) requestStatusesResponse {
+	masked := make([]requestStatusResponse, len(s.Statuses))
+	lines := make([]string, len(s.Statuses))
+	for i, st := range s.Statuses {
+		if shown := mask(st.Recipient); shown != st.Recipient {
+			st.Recipient = shown
+			st.Line = formatRequestStatusLine(shown, string(st.State), st.EtaMinutes, st.Result)
+		}
+		masked[i], lines[i] = st, st.Line
+	}
+	s.Statuses, s.Recipients = masked, masked
+	s.Text = strings.Join(lines, "\n")
+	return s
 }

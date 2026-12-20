@@ -55,7 +55,7 @@ type threadDecisionRow struct {
 	SaidByMachine *string
 }
 
-func decisionAuthorHandle(r threadDecisionRow) *string {
+func decisionAuthorHandle(r threadDecisionRow, mask handleMask) *string {
 	if r.AuthorName == nil || *r.AuthorName == "" {
 		return nil
 	}
@@ -66,10 +66,11 @@ func decisionAuthorHandle(r threadDecisionRow) *string {
 			h += "#" + r.SessionCode
 		}
 	}
+	h = mask(h)
 	return &h
 }
 
-func decisionSaidBy(r threadDecisionRow) *decisionSaidByResponse {
+func decisionSaidBy(r threadDecisionRow, mask handleMask) *decisionSaidByResponse {
 	if r.SaidByName == nil || *r.SaidByName == "" {
 		return nil
 	}
@@ -77,30 +78,33 @@ func decisionSaidBy(r threadDecisionRow) *decisionSaidByResponse {
 	if r.SaidByMachine != nil && *r.SaidByMachine != "" {
 		sb.Machine = *r.SaidByMachine
 		sb.Handle = *r.SaidByName + "@" + *r.SaidByMachine
+		if shown := mask(sb.Handle); shown != sb.Handle {
+			sb.Name, sb.Machine, sb.Handle = shown, "", shown
+		}
 	}
 	return sb
 }
 
-func threadDecisionToJSON(r threadDecisionRow) threadDecisionResponse {
+func threadDecisionToJSON(r threadDecisionRow, mask handleMask) threadDecisionResponse {
 	return threadDecisionResponse{
-		Author:      decisionAuthorHandle(r),
+		Author:      decisionAuthorHandle(r, mask),
 		CreatedAt:   r.CreatedAt.UTC().Format(time.RFC3339Nano),
 		ID:          r.ID,
 		Kind:        domain.DecisionKind(r.Kind),
 		MessageID:   r.MessageID,
-		SaidBy:      decisionSaidBy(r),
+		SaidBy:      decisionSaidBy(r, mask),
 		SaidByHuman: r.SaidByHuman,
 		Text:        r.Text,
 		ThreadID:    r.ThreadID,
 	}
 }
 
-func (rt *Router) queryThreadDecisions(ctx context.Context, threadID int64, limit int) ([]threadDecisionResponse, int) {
-	items, total, _ := rt.queryThreadDecisionsPage(ctx, threadID, 0, limit)
+func (rt *Router) queryThreadDecisions(ctx context.Context, viewerUserID, threadID int64, limit int) ([]threadDecisionResponse, int) {
+	items, total, _ := rt.queryThreadDecisionsPage(ctx, viewerUserID, threadID, 0, limit)
 	return items, total
 }
 
-func (rt *Router) queryThreadDecisionsPage(ctx context.Context, threadID int64, afterID int64, limit int) ([]threadDecisionResponse, int, bool) {
+func (rt *Router) queryThreadDecisionsPage(ctx context.Context, viewerUserID, threadID int64, afterID int64, limit int) ([]threadDecisionResponse, int, bool) {
 	items := make([]threadDecisionResponse, 0)
 	if rt.deps.DB == nil || threadID <= 0 {
 		return items, 0, false
@@ -135,6 +139,7 @@ func (rt *Router) queryThreadDecisionsPage(ctx context.Context, threadID int64, 
 		return items, total, false
 	}
 	defer rows.Close()
+	var loaded []threadDecisionRow
 	for rows.Next() {
 		var (
 			r          threadDecisionRow
@@ -147,7 +152,15 @@ func (rt *Router) queryThreadDecisionsPage(ctx context.Context, threadID int64, 
 		); err != nil {
 			continue
 		}
-		items = append(items, threadDecisionToJSON(r))
+		loaded = append(loaded, r)
+	}
+	handles := make([]string, 0, 2*len(loaded))
+	for _, r := range loaded {
+		handles = append(handles, rowHandles(r)...)
+	}
+	mask := rt.handleMaskFor(ctx, viewerUserID, handles...)
+	for _, r := range loaded {
+		items = append(items, threadDecisionToJSON(r, mask))
 	}
 	hasMore := len(items) > limit
 	if hasMore {
@@ -187,7 +200,7 @@ func (rt *Router) handleListThreadDecisions(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	}
-	items, total, hasMore := rt.queryThreadDecisionsPage(r.Context(), threadID, afterID, limit)
+	items, total, hasMore := rt.queryThreadDecisionsPage(r.Context(), actor.UserID, threadID, afterID, limit)
 	var nextCursor *string
 	if hasMore && len(items) > 0 {
 		c := strconv.FormatInt(items[len(items)-1].ID, 10)
@@ -199,4 +212,16 @@ func (rt *Router) handleListThreadDecisions(w http.ResponseWriter, r *http.Reque
 		NextCursor: nextCursor,
 		Total:      total,
 	})
+}
+
+// rowHandles: the handles a decision shows.
+func rowHandles(r threadDecisionRow) []string {
+	var out []string
+	if h := decisionAuthorHandle(r, noHandleMask); h != nil {
+		out = append(out, *h)
+	}
+	if sb := decisionSaidBy(r, noHandleMask); sb != nil && sb.Handle != "" {
+		out = append(out, sb.Handle)
+	}
+	return out
 }

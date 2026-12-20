@@ -43,7 +43,8 @@ func CheckTeamThreadLaunch(actor Actor, th Thread, isMember bool) *Refusal {
 }
 
 // TeamThreadSystemLine is what a team thread shows of a system line about a session's
-// machine: never the machine, the tool, nor the cause. show is false for a line the team has
+// machine: never the machine, the tool, the subscription, the model, nor the cause. A
+// credit line only says that the session waits or that it changed. show is false for a line the team has
 // no use for: a launch refused at once, whose caller has the answer, or the fate of a session
 // on its machine. Other lines are returned as they are.
 func TeamThreadSystemLine(event, content string, data []byte) (line string, lineData []byte, show bool) {
@@ -84,7 +85,43 @@ func TeamThreadSystemLine(event, content string, data []byte) (line string, line
 		}
 		return label + " can no longer be woken, its messages wait: " + reason, out, true
 	}
+	if event == "wake" && jsonText(d["cause"]) == "turn_cut_resume" {
+		text := "The usage limit is lifted: resume the work your last turn left unfinished."
+		_, out, err := EncodeThreadEvent(TurnCutResumeEvent(text))
+		if err != nil {
+			return "", nil, false
+		}
+		return text, out, true
+	}
 	return content, data, true
+}
+
+func jsonText(raw json.RawMessage) string {
+	var s string
+	_ = json.Unmarshal(raw, &s)
+	return s
+}
+
+// TeamThreadSystemMessage is TeamThreadSystemLine for the message to write: it also says the
+// event the line is stored under. A credit line (usage limit, suspension, move to another
+// tool) is reduced to a plain line, with no event data: the session waits, or it changed.
+func TeamThreadSystemMessage(event, content string, data []byte) (outEvent, line string, lineData []byte, show bool) {
+	if event == "invited" {
+		var d map[string]json.RawMessage
+		_ = json.Unmarshal(data, &d)
+		cause := jsonText(d["cause"])
+		if cause == "" {
+			cause = jsonText(d["by"])
+		}
+		switch cause {
+		case string(InviteCauseTurnCutWait), string(InviteCauseCreditExhausted), "credit_epuise":
+			return "", "A session is waiting: its usage limit is reached.", nil, true
+		case string(InviteCauseCreditMoved):
+			return "", "A session changed.", nil, true
+		}
+	}
+	line, lineData, show = TeamThreadSystemLine(event, content, data)
+	return event, line, lineData, show
 }
 
 // wakeFailedSession reads the session of a wake-failed alert, in the legacy flat
