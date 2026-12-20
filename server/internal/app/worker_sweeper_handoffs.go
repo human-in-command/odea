@@ -90,10 +90,11 @@ func (s *WorkerService) activeHandoffAbandonDecision(ctx context.Context, h port
 	}
 	if h.DueAt != nil && !h.DueAt.After(now) {
 		if h.State == domain.HandoffStateNote {
-			// A manual handoff still waiting for its note on an open
-			// session is rescued with a no-note emergency successor
-			// instead of being abandoned; anything else falls through.
-			if handled, rescued := s.tryRescueExpiredManualHandoff(ctx, h); handled {
+			// Any relay handoff (manual or auto) still waiting for its note on
+			// an open session is rescued with a no-note emergency successor
+			// instead of being abandoned; only hibernate or a refused rescue
+			// falls through to abandonment.
+			if handled, rescued := s.tryRescueExpiredHandoff(ctx, h); handled {
 				return "", false, true, rescued
 			}
 			return "Handoff note deadline expired.", false, false, false
@@ -257,21 +258,21 @@ func (s *WorkerService) launchPendingHandoffEnd(txCtx context.Context, pe ports.
 	return err
 }
 
-// tryRescueExpiredManualHandoff attempts the no-note emergency rescue of an
-// expired manual handoff_note handoff on an open session. handled=true means
+// tryRescueExpiredHandoff attempts the no-note emergency rescue of an expired
+// handoff_note handoff (manual or auto) on an open session. handled=true means
 // the sweep must skip the handoff entirely: rescued=true when the emergency
 // successor launch was requested, rescued=false when a concurrent note deposit
-// or session end won the race. handled=false (no rescuer wired, or rescue
-// error) means the sweep falls back to abandoning the handoff.
-func (s *WorkerService) tryRescueExpiredManualHandoff(ctx context.Context, h ports.WorkerActiveHandoff) (handled, rescued bool) {
-	if h.SessionEnded || h.TriggerKind != domain.HandoffTriggerManual || s.handoffRescuer == nil {
+// or session end won the race. handled=false (hibernate, no rescuer wired, or
+// rescue refused/errored) means the sweep falls back to abandoning the handoff.
+func (s *WorkerService) tryRescueExpiredHandoff(ctx context.Context, h ports.WorkerActiveHandoff) (handled, rescued bool) {
+	if h.SessionEnded || h.TriggerKind == domain.HandoffTriggerHibernate || s.handoffRescuer == nil {
 		return false, false
 	}
-	rescued, rErr := s.handoffRescuer.RescueExpiredManualHandoff(ctx, h.ID)
+	rescued, rErr := s.handoffRescuer.RescueExpiredHandoff(ctx, h.ID)
 	if rErr == nil {
 		return true, rescued
 	}
-	s.logger.Warn("expired manual handoff rescue failed, abandoning",
+	s.logger.Warn("expired handoff rescue failed, abandoning",
 		slog.Int64("handoff_id", h.ID),
 		slog.String("error", rErr.Error()),
 	)

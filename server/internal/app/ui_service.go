@@ -19,9 +19,10 @@ const (
 // UIService orchestrates read-only projections and self-documentation for the
 // web interface (/api/v3/ui/*) and /api/v3/selfdoc.
 type UIService struct {
-	repo    ports.UIRepository
-	clock   ports.Clock
-	version string
+	repo      ports.UIRepository
+	ephemeral ports.EphemeralStore
+	clock     ports.Clock
+	version   string
 }
 
 // NewUIService constructs a UIService.
@@ -37,6 +38,12 @@ func NewUIService(repo ports.UIRepository, clk ports.Clock, version string) *UIS
 		clock:   clk,
 		version: version,
 	}
+}
+
+// SetEphemeralStore attaches the volatile presence store used to check whether
+// a handoff successor is currently working.
+func (s *UIService) SetEphemeralStore(e ports.EphemeralStore) {
+	s.ephemeral = e
 }
 
 // TeamContexts exposes the team context tag repository of the underlying UI repository.
@@ -116,7 +123,87 @@ func (s *UIService) GetForYou(ctx context.Context, actor domain.Actor) (ports.UI
 		return ports.UIForYouData{}, err
 	}
 	now := s.clock.Now().UTC()
-	return s.repo.GetForYou(ctx, userID, isAdmin, now)
+	data, err := s.repo.GetForYou(ctx, userID, isAdmin, now)
+	if err != nil {
+		return ports.UIForYouData{}, err
+	}
+	if len(data.UnseenHandoffs) > 0 {
+		data.UnseenHandoffs = FilterForYouHandoffs(ctx, data.UnseenHandoffs, s.ephemeral, now)
+	}
+	return data, nil
+}
+
+// FilterForYouHandoffs applies the pure domain For You handoff card rule to
+// unseen handoffs, enriched with live successor presence when available.
+func FilterForYouHandoffs(ctx context.Context, unseen []ports.UIUnseenHandoff, eph ports.EphemeralStore, now time.Time) []ports.UIUnseenHandoff {
+	var presences map[int64]ports.SessionPresence
+	if eph != nil {
+		succIDs := unseenHandoffSuccessorIDs(unseen)
+		if len(succIDs) > 0 {
+			if loaded, err := eph.GetPresences(ctx, succIDs); err == nil {
+				presences = loaded
+			}
+		}
+	}
+	out := make([]ports.UIUnseenHandoff, 0, len(unseen))
+	for _, h := range unseen {
+		var pres *ports.SessionPresence
+		if h.SuccessorSessionID != nil && presences != nil {
+			if p, ok := presences[*h.SuccessorSessionID]; ok {
+				pres = &p
+			}
+		}
+		dec := domain.EvaluateForYouHandoffCard(forYouHandoffFacts(h, pres), now)
+		if !dec.Show {
+			continue
+		}
+		h.Silent = dec.Silent
+		out = append(out, h)
+	}
+	return out
+}
+
+func unseenHandoffSuccessorIDs(unseen []ports.UIUnseenHandoff) []int64 {
+	seen := make(map[int64]struct{})
+	var ids []int64
+	for _, h := range unseen {
+		if h.State != domain.HandoffStateDone || h.SuccessorSessionID == nil || *h.SuccessorSessionID <= 0 {
+			continue
+		}
+		id := *h.SuccessorSessionID
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	return ids
+}
+
+func forYouHandoffFacts(h ports.UIUnseenHandoff, pres *ports.SessionPresence) domain.ForYouHandoffFacts {
+	facts := domain.ForYouHandoffFacts{
+		State:                 h.State,
+		Seen:                  h.SeenAt != nil,
+		AbandonedAt:           h.AbandonedAt,
+		DoneAt:                h.DoneAt,
+		SessionEnded:          h.SessionEnded,
+		LaterHandoffSucceeded: h.LaterHandoffSucceeded,
+		HasSuccessor:          h.SuccessorSessionID != nil,
+		SuccessorEnded:        h.SuccessorEnded,
+		SuccessorWorked:       h.SuccessorWorked,
+	}
+	if pres != nil {
+		facts.SuccessorLastBusyAt = pres.LastBusyAt
+		facts.SuccessorPulseState = pres.PulseState
+		facts.SuccessorPresence = &domain.PresenceFacts{
+			InTurn:        pres.InTurn,
+			ActivityState: pres.ActivityState,
+			ActivityAt:    pres.ActivityAt,
+			LastSeenAt:    pres.LastSeenAt,
+			Ended:         h.SuccessorEnded,
+		}
+	}
+	return facts
 }
 
 // GetOverview returns high-level UI counters for the signed-in user.
