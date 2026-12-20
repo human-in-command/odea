@@ -200,7 +200,7 @@ func (rt *Router) loadOverviewThreadParticipants(ctx context.Context, thIDs []in
 
 func (rt *Router) loadOverviewThreadHumanMembers(ctx context.Context, thIDs []int64, out map[int64][]humanMemberRow) {
 	if hRows, hErr := rt.deps.DB.Query(ctx, `
-		SELECT tp.thread_id, a.id, CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora' ELSE a.name || '@' || m.name END,
+		SELECT tp.thread_id, a.id, CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
 		       COALESCE(a.user_id, 0), COALESCE(NULLIF(hu.display_name, ''), hu.login, a.name)
 		FROM thread_participants tp
 		JOIN agents a ON a.id = tp.agent_id

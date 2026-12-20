@@ -371,7 +371,7 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 	must("author", pool.QueryRow(ctx, `INSERT INTO agents (machine_id, agent_type, name, repo, created_at, last_seen_at)
 		VALUES ($1, 'ai', 'author5b', 'agora', $2, $2) RETURNING id`, machineID, now).Scan(&authorID))
 	must("human", pool.QueryRow(ctx, `INSERT INTO agents (machine_id, agent_type, name, repo, user_id, created_at, last_seen_at)
-		VALUES ($1, 'human', 'w5buser', 'agora', $2, $3, $3) RETURNING id`, machineID, userID, now).Scan(&humanID))
+		VALUES ($1, 'human', 'w5buser', 'odea', $2, $3, $3) RETURNING id`, machineID, userID, now).Scan(&humanID))
 	must("foreign agent", pool.QueryRow(ctx, `INSERT INTO agents (machine_id, agent_type, name, repo, created_at, last_seen_at)
 		VALUES ($1, 'ai', 'foreign5b', 'agora', $2, $2) RETURNING id`, otherMachineID, now).Scan(&foreignAgentID))
 

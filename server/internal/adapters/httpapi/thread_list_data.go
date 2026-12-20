@@ -168,7 +168,7 @@ func (rt *Router) loadThreadListLastMessages(ctx context.Context, viewerUserID i
 		       COALESCE(a.agent_type, ''), COALESCE(a.user_id, mach.owner_user_id, 0),
 		       CASE
 		         WHEN a.id IS NULL THEN NULL
-		         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora'
+		         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea'
 		         WHEN $2::bigint > 0 AND COALESCE(a.user_id, mach.owner_user_id) IS NOT NULL AND COALESCE(a.user_id, mach.owner_user_id) <> $2 THEN a.name
 		         ELSE a.name || '@' || mach.name
 		       END

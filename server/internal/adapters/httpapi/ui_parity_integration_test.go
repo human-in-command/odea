@@ -748,7 +748,7 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 			t.Fatalf("expected activity_rev %q to contain %q", actRev, wantFragment)
 		}
 
-		// Verify GET /api/v3/ui/threads/{id} shows live presence, capabilities, no deliverer warning, and operator@agora.
+		// Verify GET /api/v3/ui/threads/{id} shows live presence, capabilities, no deliverer warning, and operator@odea.
 		resp, thView := doReq("GET", fmt.Sprintf("/api/v3/ui/threads/%d", liveThreadID), nil, cookie, nil)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("get /api/v3/ui/threads/%d = %d %v", liveThreadID, resp.StatusCode, thView)
@@ -758,8 +758,8 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 			pObj := pRaw.(map[string]any)
 			if pObj["agent_type"] == "humain" || pObj["agent_type"] == "human" {
 				sawHumanPart = true
-				if pObj["handle"] != "operator@agora" {
-					t.Fatalf("expected human handle operator@agora, got %v", pObj["handle"])
+				if pObj["handle"] != "operator@odea" {
+					t.Fatalf("expected human handle operator@odea, got %v", pObj["handle"])
 				}
 			}
 			if sidVal, ok := pObj["session_id"].(float64); ok && int64(sidVal) == liveSessID {
@@ -784,7 +784,7 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 			t.Fatalf("expected both session and human participants in thread detail: %v", thView["participants"])
 		}
 
-		// Verify GET /api/v3/ui/overview shows working session without warning and operator@agora human handle.
+		// Verify GET /api/v3/ui/overview shows working session without warning and operator@odea human handle.
 		resp, ovView := doReq("GET", "/api/v3/ui/overview?window_h=3", nil, cookie, nil)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("get /api/v3/ui/overview = %d %v", resp.StatusCode, ovView)
@@ -805,8 +805,8 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		}
 		for _, hRaw := range winObj["humans"].([]any) {
 			hObj := hRaw.(map[string]any)
-			if hObj["name"] == "operator" && hObj["handle"] != "operator@agora" {
-				t.Fatalf("expected operator@agora in overview humans, got %v", hObj["handle"])
+			if hObj["name"] == "operator" && hObj["handle"] != "operator@odea" {
+				t.Fatalf("expected operator@odea in overview humans, got %v", hObj["handle"])
 			}
 		}
 

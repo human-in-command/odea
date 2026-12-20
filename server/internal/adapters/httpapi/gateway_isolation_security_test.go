@@ -190,7 +190,7 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 	// Seed a handoff row to exercise h.trigger_kind in /api/v3/ui/sessions.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, requester_name, owner_user_id, trigger_kind, reason, requested_at, due_at)
-		VALUES ($1, $2, 'handoff_note', 'operator', 'team-owner@agora', 'Team Owner', $3, 'manual', 'check sessions query', $4, $5)
+		VALUES ($1, $2, 'handoff_note', 'operator', 'team-owner@odea', 'Team Owner', $3, 'manual', 'check sessions query', $4, $5)
 	`, memberSessionID, memberAgentID, memberUserID, now, now.Add(15*time.Minute)); err != nil {
 		t.Fatalf("seed handoff: %v", err)
 	}

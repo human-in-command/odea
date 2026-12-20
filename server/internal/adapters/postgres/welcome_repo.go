@@ -359,8 +359,8 @@ func (r *SessionRepo) GetOwnerHuman(ctx context.Context, ownerUserID int64) (dom
 		LIMIT 1
 	`, ownerUserID).Scan(&name, &machineName, &displayName)
 	if err == nil {
-		h := name + "@agora"
-		if machineName != "" && machineName != "agora" {
+		h := domain.FormatHumanHandle(name)
+		if machineName != "" && !domain.IsHumanAddressSuffix(machineName) && !strings.EqualFold(machineName, "agora") {
 			h = name + "@" + machineName
 		}
 		n := name
@@ -382,7 +382,7 @@ func (r *SessionRepo) GetOwnerHuman(ctx context.Context, ownerUserID int64) (dom
 		}
 		return domain.WelcomeAskHuman{}, fmt.Errorf("owner user %d: %w", ownerUserID, err)
 	}
-	h := login + "@agora"
+	h := domain.FormatHumanHandle(login)
 	n := login
 	if displayName != nil && strings.TrimSpace(*displayName) != "" {
 		n = strings.TrimSpace(*displayName)

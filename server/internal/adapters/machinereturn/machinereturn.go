@@ -99,7 +99,7 @@ func ClosePending(ctx context.Context, tx Tx, machineID int64, now time.Time) er
 // checked it, and issues its new token.
 func BringBack(ctx context.Context, tx Tx, machineID int64, now time.Time) error {
 	if _, err := tx.Exec(ctx, `
-		UPDATE machine_tokens SET revoked_at = $2, revoked_by = 'agora', revoked_reason = 'machine retired'
+		UPDATE machine_tokens SET revoked_at = $2, revoked_by = 'odea', revoked_reason = 'machine retired'
 		WHERE machine_id = $1 AND revoked_at IS NULL
 	`, machineID, now); err != nil {
 		return fmt.Errorf("revoke tokens of machine %d: %w", machineID, err)

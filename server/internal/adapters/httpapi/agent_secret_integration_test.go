@@ -228,7 +228,7 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 	// 3. Open a thread as the participating agent.
 	thResp, thJSON, rawTh := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Secret handoff thread",
-		"participants": []string{"owner@agora"},
+		"participants": []string{"owner@odea"},
 	}, agentHeaders)
 	if thResp.StatusCode != http.StatusCreated {
 		t.Fatalf("open thread status = %d, body = %s", thResp.StatusCode, string(rawTh))

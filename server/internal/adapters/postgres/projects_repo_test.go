@@ -326,7 +326,7 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 	rawGWTok := "gw-token-secret-xyz"
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO gateways (thread_id, name, agent_id, salt, code_hash, token_hash, created_by, created_by_user_id, created_at, expires_at, activated_at)
-		VALUES ($1, 'Guest', $2, 'salt', 'codehash123', $3, 'owner_a@agora', $4, $5, $6, $5)`,
+		VALUES ($1, 'Guest', $2, 'salt', 'codehash123', $3, 'owner_a@odea', $4, $5, $6, $5)`,
 		extThreadID, gwAgent.ID, app.SHA256Hex(rawGWTok), setupRes.User.ID, now, now.Add(2*time.Hour),
 	); err != nil {
 		t.Fatalf("insert gateway: %v", err)

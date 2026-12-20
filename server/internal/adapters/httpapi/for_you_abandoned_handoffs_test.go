@@ -89,7 +89,7 @@ func TestUIForYouAbandonedHandoffsFiltering(t *testing.T) {
 		INSERT INTO handoffs (
 			session_id, agent_id, state, requester_kind, requester_handle,
 			owner_user_id, handoff_note, trigger_kind, requested_at, done_at
-		) VALUES ($1, $2, 'done', 'operator', 'operator@agora', $3, 'completed cleanly', 'auto', $4, $5)
+		) VALUES ($1, $2, 'done', 'operator', 'operator@odea', $3, 'completed cleanly', 'auto', $4, $5)
 		RETURNING id
 	`, sessionDoneID, agentID, userID, now.Add(-20*time.Minute), now.Add(-18*time.Minute)).Scan(&doneHandoffID); err != nil {
 		t.Fatalf("seed done handoff: %v", err)
@@ -100,7 +100,7 @@ func TestUIForYouAbandonedHandoffsFiltering(t *testing.T) {
 		INSERT INTO handoffs (
 			session_id, agent_id, state, requester_kind, requester_handle,
 			owner_user_id, trigger_kind, reason, requested_at, abandoned_at
-		) VALUES ($1, $2, 'abandoned', 'operator', 'operator@agora', $3, 'hibernate', 'timeout', $4, $5)
+		) VALUES ($1, $2, 'abandoned', 'operator', 'operator@odea', $3, 'hibernate', 'timeout', $4, $5)
 		RETURNING id
 	`, sessionUnseenAbandID, agentID, userID, now.Add(-15*time.Minute), now.Add(-10*time.Minute)).Scan(&unseenAbandID); err != nil {
 		t.Fatalf("seed unseen abandoned handoff: %v", err)
@@ -111,7 +111,7 @@ func TestUIForYouAbandonedHandoffsFiltering(t *testing.T) {
 		INSERT INTO handoffs (
 			session_id, agent_id, state, requester_kind, requester_handle,
 			owner_user_id, trigger_kind, reason, requested_at, abandoned_at, seen_at
-		) VALUES ($1, $2, 'abandoned', 'operator', 'operator@agora', $3, 'manual', 'cancelled', $4, $5, $6)
+		) VALUES ($1, $2, 'abandoned', 'operator', 'operator@odea', $3, 'manual', 'cancelled', $4, $5, $6)
 		RETURNING id
 	`, sessionSeenAbandID, agentID, userID, now.Add(-30*time.Minute), now.Add(-25*time.Minute), now.Add(-5*time.Minute)).Scan(&seenAbandID); err != nil {
 		t.Fatalf("seed seen abandoned handoff: %v", err)

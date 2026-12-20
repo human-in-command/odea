@@ -232,14 +232,14 @@ func TestMessagingParitySuite(t *testing.T) {
 		`, th.ID).Scan(&joinContent, &joinEvent, &joinDataRaw); err != nil {
 			t.Fatalf("query joined system message: %v", err)
 		}
-		if joinContent != "alice_parity@agora came on its own." {
+		if joinContent != "alice_parity@odea came on its own." {
 			t.Fatalf("joined content = %q", joinContent)
 		}
 		var joinData map[string]any
 		if err := json.Unmarshal(joinDataRaw, &joinData); err != nil {
 			t.Fatalf("unmarshal join event_data: %v", err)
 		}
-		if joinData["participant"] != "alice_parity@agora" || joinData["cause"] != "requested" {
+		if joinData["participant"] != "alice_parity@odea" || joinData["cause"] != "requested" {
 			t.Fatalf("unexpected join event_data: %v", joinData)
 		}
 
@@ -294,7 +294,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		if err := json.Unmarshal(leftDataRaw, &leftData); err != nil {
 			t.Fatalf("unmarshal left event_data: %v", err)
 		}
-		if leftData["who"] != "alice_parity@agora" || leftData["reason"] != "stepping back" || leftActor(leftData)["kind"] != "human" {
+		if leftData["who"] != "alice_parity@odea" || leftData["reason"] != "stepping back" || leftActor(leftData)["kind"] != "human" {
 			t.Fatalf("unexpected left event_data: %v", leftData)
 		}
 	})

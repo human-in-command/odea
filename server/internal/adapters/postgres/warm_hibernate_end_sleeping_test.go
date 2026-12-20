@@ -44,7 +44,7 @@ func TestAbandonHibernatedHandoffCancelsTheSleep(t *testing.T) {
 		INSERT INTO handoffs (
 			session_id, agent_id, state, requester_kind, requester_handle,
 			owner_user_id, handoff_note, trigger_kind, deposited_at
-		) VALUES ($1, $2, 'hibernated', 'operator', 'hib-owner@agora', $3, 'Warm note.', 'hibernate', now())
+		) VALUES ($1, $2, 'hibernated', 'operator', 'hib-owner@odea', $3, 'Warm note.', 'hibernate', now())
 		RETURNING id
 	`, sessID, agentID, userID).Scan(&handoffID); err != nil {
 		t.Fatalf("seed hibernated handoff: %v", err)

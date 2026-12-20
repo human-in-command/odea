@@ -40,7 +40,7 @@ func (rt *Router) loadThreadWakeups(ctx context.Context, actor domain.Actor, thr
 			       COALESCE(a.id, 0),
 			       CASE
 			         WHEN a.id IS NULL THEN ''
-			         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora'
+			         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea'
 			         ELSE a.name || '@' || m.name
 			       END,
 			       COALESCE(a.name, ''),

@@ -259,9 +259,9 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("expected positive session_id, got %s", raw)
 	}
 
-	// 4. Verify human --to alice@agora works even with duplicate human agent rows in PostgreSQL.
-	// Simulate legacy human agent row on workstation (lower ID) plus newer human agent row on agora machine.
-	var legacyHumanID, agoraMachineID, newerHumanID int64
+	// 4. Verify human --to alice@odea works even with duplicate human agent rows in PostgreSQL.
+	// Simulate legacy human agent row on workstation (lower ID) plus newer human agent row on odea machine.
+	var legacyHumanID, odeaMachineID, newerHumanID int64
 	err := pool.QueryRow(ctx, `
 		INSERT INTO agents (machine_id, agent_type, name, repo, user_id, last_seen_at)
 		VALUES ($1, 'human', 'alice', '', $2, $3)
@@ -273,19 +273,19 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	}
 	err = pool.QueryRow(ctx, `
 		INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface)
-		VALUES ($1, 'agora', 'application', TRUE, TRUE)
+		VALUES ($1, 'odea', 'application', TRUE, TRUE)
 		ON CONFLICT (owner_user_id, name) DO UPDATE SET is_interface = TRUE
 		RETURNING id
-	`, ownerUserID).Scan(&agoraMachineID)
+	`, ownerUserID).Scan(&odeaMachineID)
 	if err != nil {
-		t.Fatalf("insert agora machine: %v", err)
+		t.Fatalf("insert odea machine: %v", err)
 	}
 	err = pool.QueryRow(ctx, `
 		INSERT INTO agents (machine_id, agent_type, name, repo, user_id, last_seen_at)
-		VALUES ($1, 'human', 'alice', 'agora', $2, $3)
+		VALUES ($1, 'human', 'alice', 'odea', $2, $3)
 		ON CONFLICT (machine_id, name) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
 		RETURNING id
-	`, agoraMachineID, ownerUserID, clk.Now()).Scan(&newerHumanID)
+	`, odeaMachineID, ownerUserID, clk.Now()).Scan(&newerHumanID)
 	if err != nil {
 		t.Fatalf("insert newer human agent: %v", err)
 	}
@@ -306,7 +306,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		t.Fatalf("insert legacy human participant: %v", err)
 	}
 
-	// Agent catches up on the thread (blind-write guard), then asks alice@agora -> must succeed (201).
+	// Agent catches up on the thread (blind-write guard), then asks alice@odea -> must succeed (201).
 	sessHeaders := map[string]string{
 		"X-Odea-Token":   tokOut.Token,
 		"X-Odea-Session": fmt.Sprintf("%d", sessResp.SessionID),
@@ -314,10 +314,18 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	rtJSON(t, srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", launchResp.ThreadID), nil, sessHeaders)
 	resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", launchResp.ThreadID), map[string]any{
 		"content":    "Please confirm the deployment window.",
-		"recipients": []string{"alice@agora"},
+		"recipients": []string{"alice@odea"},
 	}, sessHeaders)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("ask alice@odea status %d: %s", resp.StatusCode, raw)
+	}
+	// Legacy @agora suffix must be rejected (no compatibility alias per ADR 0001).
+	resp, raw = rtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", launchResp.ThreadID), map[string]any{
+		"content":    "Should fail for legacy suffix.",
+		"recipients": []string{"alice@agora"},
+	}, sessHeaders)
+	if resp.StatusCode != http.StatusNotFound && resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("ask alice@agora status %d, want 404 or 422: %s", resp.StatusCode, raw)
 	}
 
 	// Also verify a non-participant non-human agent is still rejected with 422 recipient_not_participant.

@@ -343,8 +343,8 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 			switch kind {
 			case "human":
 				sawHuman = true
-				if handle != "alice@agora" {
-					t.Fatalf("GET %s human author_handle = %q, want alice@agora", gwPath, handle)
+				if handle != "alice@odea" {
+					t.Fatalf("GET %s human author_handle = %q, want alice@odea", gwPath, handle)
 				}
 				if author == "" {
 					t.Fatalf("GET %s human author display name is empty", gwPath)

@@ -209,7 +209,7 @@ func (r *ContentRepo) EnsureHumanAgent(ctx context.Context, userID int64, login 
 		return 0, fmt.Errorf("lookup human agent for user %d: %w", userID, err)
 	}
 
-	machineID, err := r.ensureVirtualMachine(ctx, userID, "agora", true, now)
+	machineID, err := r.ensureVirtualMachine(ctx, userID, domain.HumanAddressSuffix, true, now)
 	if err != nil {
 		return 0, err
 	}
@@ -221,7 +221,7 @@ func (r *ContentRepo) EnsureHumanAgent(ctx context.Context, userID int64, login 
 
 	err = q.QueryRow(ctx, `
 		INSERT INTO agents (machine_id, agent_type, name, repo, user_id, created_at, last_seen_at)
-		VALUES ($1, 'human', $2, 'agora', $3, $4, $4)
+		VALUES ($1, 'human', $2, 'odea', $3, $4, $4)
 		ON CONFLICT (machine_id, name) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
 		RETURNING id
 	`, machineID, name, userID, now).Scan(&agentID)

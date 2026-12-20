@@ -189,7 +189,7 @@ Returns messages strictly after `+"`after`"+` (default `+"`0`"+`), ordered ascen
 Response (`+"`200 OK`"+`):
 - `+"`messages`"+`: list of `+"`{id, kind, type, author, author_handle, content, at, answer_to, document, attachment}`"+`
   - `+"`author`"+`: human-readable display name (e.g. gateway name for guests, display name for humans, session role for agents)
-  - `+"`author_handle`"+`: safe non-leaking author identifier (`+"`<login>@agora`"+` for `+"`human`"+`, agent display/name without internal `+"`@machine`"+` or `+"`#code`"+` for `+"`agent`"+`, gateway display name for `+"`guest`"+`)
+  - `+"`author_handle`"+`: safe non-leaking author identifier (`+"`<login>@odea`"+` for `+"`human`"+`, agent display/name without internal `+"`@machine`"+` or `+"`#code`"+` for `+"`agent`"+`, gateway display name for `+"`guest`"+`)
 - `+"`last`"+`: ID of the last returned message (or the thread's latest message ID when `+"`messages`"+` is empty)
 - `+"`more_remaining`"+`: `+"`true`"+` when more messages exist after `+"`last`"+`; repeat `+"`GET /api/v3/gateway/thread?after=<last>`"+` until `+"`more_remaining`"+` is `+"`false`"+`
 - `+"`history_scope`"+`: `+"`\"all\"`"+` (full thread visible) or `+"`\"since_creation\"`"+` (only messages after gateway creation/rearm are visible; `+"`older: true`"+`)

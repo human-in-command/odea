@@ -82,9 +82,9 @@ func TestNormalizeSystemEventDocumentEnglishAndFrench(t *testing.T) {
 		{
 			name:      "english finished archived restored pinned unpinned deleted feedback",
 			event:     "document",
-			content:   `operator-a@agora sent feedback on "Sprint review" (2 kept, 1 rejected) — odea deck read 1 2`,
+			content:   `operator-a@odea sent feedback on "Sprint review" (2 kept, 1 rejected) — odea deck read 1 2`,
 			wantEvent: "document",
-			wantQui:   "operator-a@agora",
+			wantQui:   "operator-a@odea",
 			wantTitre: "Sprint review",
 			check: func(t *testing.T, d map[string]any) {
 				if d["feedback"] != true {
@@ -187,34 +187,34 @@ func TestNormalizeSystemEventLifecycleAndParticipants(t *testing.T) {
 	})
 
 	t.Run("goal maps english keys from UI actions", func(t *testing.T) {
-		ev, d := normalizeSystemEvent("goal", map[string]any{"goal": "Ship parity"}, "Thread goal set: Ship parity", "operator@agora")
-		if ev != "goal" || actorName(d) != "operator@agora" || d["goal"] != "Ship parity" {
+		ev, d := normalizeSystemEvent("goal", map[string]any{"goal": "Ship parity"}, "Thread goal set: Ship parity", "operator@odea")
+		if ev != "goal" || actorName(d) != "operator@odea" || d["goal"] != "Ship parity" {
 			t.Fatalf("got (%q, %#v)", ev, d)
 		}
 	})
 
 	t.Run("renamed maps english old/new keys and rejects access change", func(t *testing.T) {
-		ev, d := normalizeSystemEvent("renamed", map[string]any{"old": "Old", "new": "New"}, `Thread renamed to "New" by operator.`, "operator@agora")
-		if ev != "renamed" || actorName(d) != "operator@agora" || d["old"] != "Old" || d["new"] != "New" {
+		ev, d := normalizeSystemEvent("renamed", map[string]any{"old": "Old", "new": "New"}, `Thread renamed to "New" by operator.`, "operator@odea")
+		if ev != "renamed" || actorName(d) != "operator@odea" || d["old"] != "Old" || d["new"] != "New" {
 			t.Fatalf("got (%q, %#v)", ev, d)
 		}
 
 		// Access changes are not handled by the client's renamed template, so fall back to raw content.
-		ev2, d2 := normalizeSystemEvent("renamed", map[string]any{"qui": "operator@agora", "acces": "libre"}, "operator@agora set the thread to open-access", "")
+		ev2, d2 := normalizeSystemEvent("renamed", map[string]any{"qui": "operator@odea", "acces": "libre"}, "operator@odea set the thread to open-access", "")
 		if ev2 != "" || d2 != nil {
 			t.Fatalf("expected fallback for acces rename, got (%q, %#v)", ev2, d2)
 		}
 	})
 
 	t.Run("reopened keeps its optional reason", func(t *testing.T) {
-		ev, d := normalizeSystemEvent("reopened", map[string]any{"reason": "Need follow-up"}, "Thread reopened: Need follow-up", "operator@agora")
-		if ev != "reopened" || actorName(d) != "operator@agora" || d["reason"] != "Need follow-up" {
+		ev, d := normalizeSystemEvent("reopened", map[string]any{"reason": "Need follow-up"}, "Thread reopened: Need follow-up", "operator@odea")
+		if ev != "reopened" || actorName(d) != "operator@odea" || d["reason"] != "Need follow-up" {
 			t.Fatalf("got (%q, %#v)", ev, d)
 		}
 
 		// The reason is optional: without one the line still names who reopened.
-		ev2, d2 := normalizeSystemEvent("reopened", nil, "Thread reopened.", "operator@agora")
-		if ev2 != "reopened" || actorName(d2) != "operator@agora" || d2["reason"] != nil {
+		ev2, d2 := normalizeSystemEvent("reopened", nil, "Thread reopened.", "operator@odea")
+		if ev2 != "reopened" || actorName(d2) != "operator@odea" || d2["reason"] != nil {
 			t.Fatalf("expected a line without reason, got (%q, %#v)", ev2, d2)
 		}
 	})
@@ -278,23 +278,23 @@ func TestNormalizeSystemEventLifecycleAndParticipants(t *testing.T) {
 	})
 
 	t.Run("wake, block_status, question_closed, request_withdrawn, launch_failed", func(t *testing.T) {
-		ev, d := normalizeSystemEvent("wake", map[string]any{"what": "occurrence", "n": 2, "text": "Check status", "who": "operator@agora"}, "Wake-up #2 (set by operator@agora): Check status", "")
+		ev, d := normalizeSystemEvent("wake", map[string]any{"what": "occurrence", "n": 2, "text": "Check status", "who": "operator@odea"}, "Wake-up #2 (set by operator@odea): Check status", "")
 		if ev != "wake" || d["number"] != float64(2) || d["text"] != "Check status" {
 			t.Fatalf("wake occurrence got (%q, %#v)", ev, d)
 		}
 
-		evW, dW := normalizeSystemEvent("wake", nil, "Wakeup #3 withdrawn.", "operator@agora")
+		evW, dW := normalizeSystemEvent("wake", nil, "Wakeup #3 withdrawn.", "operator@odea")
 		if evW != "wake" || dW["what"] != "stop" || dW["number"] != float64(3) || dW["reason"] != "withdrawn" {
 			t.Fatalf("wake withdrawn got (%q, %#v)", evW, dW)
 		}
 
-		evB, dB := normalizeSystemEvent("block_status", nil, `operator@agora marked "Intro paragraph": Kept (block 1 of "Spec")`, "")
-		if evB != "block_status" || actorName(dB) != "operator@agora" || dB["excerpt"] != "Intro paragraph" || dB["label"] != "Kept" {
+		evB, dB := normalizeSystemEvent("block_status", nil, `operator@odea marked "Intro paragraph": Kept (block 1 of "Spec")`, "")
+		if evB != "block_status" || actorName(dB) != "operator@odea" || dB["excerpt"] != "Intro paragraph" || dB["label"] != "Kept" {
 			t.Fatalf("block_status got (%q, %#v)", evB, dB)
 		}
 
-		evQ, dQ := normalizeSystemEvent("question_closed", map[string]any{"request_id": 42}, "Question #42 closed by operator@agora: obsolete", "")
-		if evQ != "question_closed" || actorName(dQ) != "operator@agora" || dQ["request_id"] != float64(42) {
+		evQ, dQ := normalizeSystemEvent("question_closed", map[string]any{"request_id": 42}, "Question #42 closed by operator@odea: obsolete", "")
+		if evQ != "question_closed" || actorName(dQ) != "operator@odea" || dQ["request_id"] != float64(42) {
 			t.Fatalf("question_closed got (%q, %#v)", evQ, dQ)
 		}
 
@@ -394,8 +394,8 @@ func TestNormalizeSystemEventLegacyFallbacksWithoutRegex(t *testing.T) {
 	t.Parallel()
 
 	t.Run("closed by with conclusion and creator marker", func(t *testing.T) {
-		ev, d := normalizeSystemEvent("closed", nil, "Thread closed by operator@agora. Conclusion: shipped", "")
-		if ev != "closed" || actorName(d) != "operator@agora" || d["conclusion"] != "shipped" {
+		ev, d := normalizeSystemEvent("closed", nil, "Thread closed by operator@odea. Conclusion: shipped", "")
+		if ev != "closed" || actorName(d) != "operator@odea" || d["conclusion"] != "shipped" {
 			t.Fatalf("got (%q, %#v)", ev, d)
 		}
 		ev2, d2 := normalizeSystemEvent("fermeture", nil, "Fil fermé par chef@h, pas son créateur (absent). Conclusion : livré", "")
@@ -416,8 +416,8 @@ func TestNormalizeSystemEventLegacyFallbacksWithoutRegex(t *testing.T) {
 	})
 
 	t.Run("renamed thread with arrow in both languages", func(t *testing.T) {
-		ev, d := normalizeSystemEvent("renamed", nil, `Thread renamed by operator@agora: "Old" -> "New"`, "")
-		if ev != "renamed" || d["old"] != "Old" || d["new"] != "New" || actorName(d) != "operator@agora" {
+		ev, d := normalizeSystemEvent("renamed", nil, `Thread renamed by operator@odea: "Old" -> "New"`, "")
+		if ev != "renamed" || d["old"] != "Old" || d["new"] != "New" || actorName(d) != "operator@odea" {
 			t.Fatalf("EN got (%q, %#v)", ev, d)
 		}
 		ev2, d2 := normalizeSystemEvent("renommage", nil, `Fil renommé par chef@h : « Ancien » → « Nouveau »`, "")
@@ -427,8 +427,8 @@ func TestNormalizeSystemEventLegacyFallbacksWithoutRegex(t *testing.T) {
 	})
 
 	t.Run("launch family fallbacks", func(t *testing.T) {
-		_, d := normalizeSystemEvent("launch", nil, `Spawn requested by operator@agora: action #4, role "dev"`, "")
-		if actorName(d) != "operator@agora" || d["role"] != "dev" {
+		_, d := normalizeSystemEvent("launch", nil, `Spawn requested by operator@odea: action #4, role "dev"`, "")
+		if actorName(d) != "operator@odea" || d["role"] != "dev" {
 			t.Fatalf("launch got %#v", d)
 		}
 		_, d2 := normalizeSystemEvent("launch_done", nil, "Session spawned on host-b (claude)", "")
@@ -442,8 +442,8 @@ func TestNormalizeSystemEventLegacyFallbacksWithoutRegex(t *testing.T) {
 	})
 
 	t.Run("end family fallbacks", func(t *testing.T) {
-		_, d := normalizeSystemEvent("end_requested", nil, "Termination requested by operator@agora for session abcde (action #12)", "")
-		if actorName(d) != "operator@agora" || d["session"] != "abcde" {
+		_, d := normalizeSystemEvent("end_requested", nil, "Termination requested by operator@odea for session abcde (action #12)", "")
+		if actorName(d) != "operator@odea" || d["session"] != "abcde" {
 			t.Fatalf("end_requested got %#v", d)
 		}
 		_, d2 := normalizeSystemEvent("end_failed", nil, "Termination of session abcde failed: busy (action #13)", "")
@@ -457,7 +457,7 @@ func TestNormalizeSystemEventLegacyFallbacksWithoutRegex(t *testing.T) {
 		if actorName(d) != "cheffe@h" {
 			t.Fatalf("mandate got %#v", d)
 		}
-		_, d2 := normalizeSystemEvent("wake", nil, "⏰ Wake-up #5 set by operator@agora: Vérifier la CI — chaque heure", "")
+		_, d2 := normalizeSystemEvent("wake", nil, "⏰ Wake-up #5 set by operator@odea: Vérifier la CI — chaque heure", "")
 		if d2["number"] != float64(5) || d2["what"] != "set" || d2["text"] != "Vérifier la CI" || d2["cadence"] != "chaque heure" {
 			t.Fatalf("wake set got %#v", d2)
 		}
@@ -468,8 +468,8 @@ func TestNormalizeSystemEventLegacyFallbacksWithoutRegex(t *testing.T) {
 	})
 
 	t.Run("block remark and document remark fallbacks", func(t *testing.T) {
-		_, d := normalizeSystemEvent("block_remark", nil, `operator@agora wrote a remark on "Intro" (block 2 of "Spec")`, "")
-		if actorName(d) != "operator@agora" || d["excerpt"] != "Intro" || d["block_id"] != float64(2) || d["title"] != "Spec" {
+		_, d := normalizeSystemEvent("block_remark", nil, `operator@odea wrote a remark on "Intro" (block 2 of "Spec")`, "")
+		if actorName(d) != "operator@odea" || d["excerpt"] != "Intro" || d["block_id"] != float64(2) || d["title"] != "Spec" {
 			t.Fatalf("block_remark got %#v", d)
 		}
 		_, d2 := normalizeSystemEvent("document_remarque", nil, `chef@h a écrit une remarque sur « Plan »`, "")
@@ -480,7 +480,7 @@ func TestNormalizeSystemEventLegacyFallbacksWithoutRegex(t *testing.T) {
 
 	t.Run("structured event_data wins over prose", func(t *testing.T) {
 		_, d := normalizeSystemEvent("closed", map[string]any{"qui": "structured@h", "conclusion": "real"},
-			"Thread closed by prose@agora. Conclusion: prose", "")
+			"Thread closed by prose@odea. Conclusion: prose", "")
 		if actorName(d) != "structured@h" || d["conclusion"] != "real" {
 			t.Fatalf("structured priority got %#v", d)
 		}

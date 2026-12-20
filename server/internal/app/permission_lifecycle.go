@@ -73,7 +73,7 @@ func (s *OrchestrationService) followPermissionWait(
 	closeIDs, create := domain.DecidePermissionWait(state, key, open, existing, now, s.permissionWaitThresholdValue())
 	for _, id := range closeIDs {
 		if _, err := s.repo.ClosePermissionWait(ctx, id, domain.ActionStateDone,
-			map[string]any{"observed": "resumed", "by": "agora"}, now); err != nil {
+			map[string]any{"observed": "resumed", "by": domain.HumanAddressSuffix}, now); err != nil {
 			return nil, err
 		}
 	}
