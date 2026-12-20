@@ -306,3 +306,55 @@ func TestGenerateSealedInterfaceNullMarker(t *testing.T) {
 		}
 	}
 }
+func TestGenerateReadsAllFuncWithUntypedConstants(t *testing.T) {
+	decls := "type reply struct{ S state `json:\"s\"` }\n" +
+		"type state string\n" +
+		"const (\n\tstateOpen = \"open\"\n\tstateDone = \"done\"\n)\n" +
+		"func AllStates() []state { return []state{stateOpen, stateDone} }\n" +
+		"func (s state) Valid() bool { return s == stateOpen || s == stateDone }\n"
+	out, err := generate(t, decls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "export type State = 'done' | 'open';"
+	if !strings.Contains(out, want) {
+		t.Fatalf("generated file misses %q:\n%s", want, out)
+	}
+}
+
+func TestGenerateFailsOnValidWithoutAllFunc(t *testing.T) {
+	decls := "type reply struct{ S state `json:\"s\"` }\n" +
+		"type state string\n" +
+		"const stateOpen state = \"open\"\n" +
+		"func (s state) Valid() bool { return s == stateOpen }\n"
+	_, err := generate(t, decls)
+	if err == nil || !strings.Contains(err.Error(), "has Valid() without an All...() list") {
+		t.Fatalf("err = %v, want error for Valid() without All...() list", err)
+	}
+}
+
+func TestGenerateReadsAllFuncWithCopyAndAppend(t *testing.T) {
+	decls := "type reply struct{ E event `json:\"e\"` }\n" +
+		"type base string\n" +
+		"const baseA base = \"a\"\n" +
+		"var allBase = []base{baseA}\n" +
+		"func AllBases() []base {\n\tout := make([]base, len(allBase))\n\tcopy(out, allBase)\n\treturn out\n}\n" +
+		"type event string\n" +
+		"const eventLegacy event = \"legacy\"\n" +
+		"var legacyEvents = []event{eventLegacy}\n" +
+		"func AllEvents() []event {\n" +
+		"\tbases := AllBases()\n" +
+		"\tout := make([]event, 0, len(bases)+len(legacyEvents))\n" +
+		"\tfor _, b := range bases {\n\t\tout = append(out, event(b))\n\t}\n" +
+		"\tout = append(out, legacyEvents...)\n" +
+		"\treturn out\n}\n" +
+		"func (e event) Valid() bool { return true }\n"
+	out, err := generate(t, decls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "export type Event = 'a' | 'legacy';"
+	if !strings.Contains(out, want) {
+		t.Fatalf("generated file misses %q:\n%s", want, out)
+	}
+}

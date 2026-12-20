@@ -58,6 +58,7 @@ func (t tsType) elem() string {
 
 // Renderer turns Go types into TypeScript declarations.
 type Renderer struct {
+	pkg            *Package
 	target         *types.Package
 	declared       func(fn *types.Func) (string, bool)
 	nullableFields map[token.Pos]bool
@@ -68,8 +69,8 @@ type Renderer struct {
 
 // NewRenderer renders types for the target package. declared returns the
 // constant a WebContractType method returns, when its body is readable.
-func NewRenderer(target *types.Package, declared func(fn *types.Func) (string, bool)) *Renderer {
-	return &Renderer{target: target, declared: declared, decls: map[string]string{}, owners: map[string]string{}}
+func NewRenderer(pkg *Package, declared func(fn *types.Func) (string, bool)) *Renderer {
+	return &Renderer{pkg: pkg, target: pkg.Types, declared: declared, decls: map[string]string{}, owners: map[string]string{}}
 }
 
 // Type renders t as a TypeScript type expression, declaring the named types it uses.
@@ -243,10 +244,17 @@ func (r *Renderer) named(n *types.Named) tsType {
 		}
 		return tsType{text: name}
 	case *types.Basic:
-		if values := closedValues(n); len(values) > 0 && u.Info()&types.IsString != 0 {
-			name := r.claim(n)
-			r.decls[name] = "export type " + name + " = " + strings.Join(values, " | ") + ";\n"
-			return tsType{text: name}
+		if u.Info()&types.IsString != 0 {
+			values, err := closedValues(r.pkg, n)
+			if err != nil {
+				r.fail("%s", err)
+				return tsType{text: untyped}
+			}
+			if len(values) > 0 {
+				name := r.claim(n)
+				r.decls[name] = "export type " + name + " = " + strings.Join(values, " | ") + ";\n"
+				return tsType{text: name}
+			}
 		}
 	case *types.Interface:
 		if members := r.sealedMembers(n, u); members != nil {
@@ -288,28 +296,6 @@ func upperFirst(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
-}
-
-// closedValues lists, quoted and sorted, the constants declared with exactly the
-// type n in its package: the closed list of its values.
-func closedValues(n *types.Named) []string {
-	pkg := n.Obj().Pkg()
-	if pkg == nil {
-		return nil
-	}
-	seen := map[string]bool{}
-	for _, name := range pkg.Scope().Names() {
-		c, ok := pkg.Scope().Lookup(name).(*types.Const)
-		if ok && types.Identical(c.Type(), n) {
-			seen[c.Val().ExactString()] = true
-		}
-	}
-	values := make([]string, 0, len(seen))
-	for v := range seen {
-		values = append(values, "'"+strings.ReplaceAll(strings.Trim(v, `"`), "'", `\'`)+"'")
-	}
-	sort.Strings(values)
-	return values
 }
 
 // sealedMembers lists the types of n's package that implement an interface with

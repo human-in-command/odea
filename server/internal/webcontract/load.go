@@ -21,10 +21,12 @@ import (
 
 // Package is one type-checked Go package: its syntax and the types of every expression.
 type Package struct {
-	Fset  *token.FileSet
-	Files []*ast.File
-	Info  *types.Info
-	Types *types.Package
+	Fset   *token.FileSet
+	Files  []*ast.File
+	Info   *types.Info
+	Types  *types.Package
+	listed map[string]listedPackage
+	deps   map[string]*Package
 }
 
 // listedPackage is the part of `go list -json` output the loader reads.
@@ -44,10 +46,20 @@ func Load(dir string) (*Package, error) {
 		return nil, err
 	}
 	target := listed[len(listed)-1]
-	exports := make(map[string]string, len(listed))
+	listedMap := make(map[string]listedPackage, len(listed))
 	for _, p := range listed {
-		exports[p.ImportPath] = p.Export
+		listedMap[p.ImportPath] = p
 	}
+	pkg, err := loadListed(target, listedMap)
+	if err != nil {
+		return nil, err
+	}
+	pkg.listed = listedMap
+	pkg.deps = map[string]*Package{}
+	return pkg, nil
+}
+
+func loadListed(target listedPackage, listed map[string]listedPackage) (*Package, error) {
 	fset := token.NewFileSet()
 	files := make([]*ast.File, 0, len(target.GoFiles))
 	for _, name := range target.GoFiles {
@@ -58,13 +70,37 @@ func Load(dir string) (*Package, error) {
 		files = append(files, f)
 	}
 	lookup := func(path string) (io.ReadCloser, error) {
-		file, ok := exports[path]
-		if !ok || file == "" {
+		p, ok := listed[path]
+		if !ok || p.Export == "" {
 			return nil, fmt.Errorf("no export data for %s", path)
 		}
-		return os.Open(file)
+		return os.Open(p.Export)
 	}
 	return Check(target.ImportPath, fset, files, importer.ForCompiler(fset, "gc", lookup))
+}
+
+// packageFor returns the parsed and type-checked Package for target, loading it
+// lazily from the go list metadata when target is an imported dependency.
+func (p *Package) packageFor(target *types.Package) (*Package, error) {
+	if target == p.Types {
+		return p, nil
+	}
+	path := target.Path()
+	if dep, ok := p.deps[path]; ok {
+		return dep, nil
+	}
+	lp, ok := p.listed[path]
+	if !ok {
+		return nil, fmt.Errorf("no source listing for package %s", path)
+	}
+	dep, err := loadListed(lp, p.listed)
+	if err != nil {
+		return nil, err
+	}
+	dep.listed = p.listed
+	dep.deps = p.deps
+	p.deps[path] = dep
+	return dep, nil
 }
 
 // Check type-checks already parsed files as the package path.
