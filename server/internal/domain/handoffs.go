@@ -264,9 +264,12 @@ func HandoffLineAbandoned(reason string) string {
 
 // HandoffLineLateSuccessor builds the breadcrumb sent to a successor that
 // declared itself after its handoff was already abandoned.
-func HandoffLineLateSuccessor(oldSession string) string {
+func HandoffLineLateSuccessor(oldSession string, predecessorEnded bool) string {
 	start := "Handoff abandoned before you declared: "
 	end := " stays in place, you have nothing to take over: stop."
+	if predecessorEnded {
+		end = " has ended and nothing was transferred to you: stop."
+	}
 	budget := HandoffBreadcrumbMax - utf8.RuneCountInString(start) - utf8.RuneCountInString(end)
 	if budget < 1 {
 		budget = 1
