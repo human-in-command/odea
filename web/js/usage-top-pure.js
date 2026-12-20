@@ -151,9 +151,9 @@ export function buildHeadlineModel(h, nowMs = Date.now(), lang = undefined) {
     ? msgN('usage_top.fact_wakes', wakesCount, l)
     : msg('usage_top.unknown', undefined, l);
   const facts = [
-    { key: 'paid', label: msg('usage_top.fact_paid', undefined, l), value: formatCallsCount(h.paid_calls, false, l), sub: shareText(h.paid_share_pct) },
-    { key: 'free', label: msg('usage_top.fact_free', undefined, l), value: formatCallsCount(h.free_calls, false, l), sub: shareText(h.free_share_pct) },
-    { key: 'local', label: msg('usage_top.fact_local', undefined, l), value: formatCallsCount(h.local_calls, false, l), sub: shareText(h.local_share_pct) },
+    { key: 'paid', label: msg('usage_top.fact_paid', undefined, l), value: formatCallsCount(h.paid_calls, Boolean(h.paid_calls_partial), l), sub: shareText(h.paid_share_pct) },
+    { key: 'free', label: msg('usage_top.fact_free', undefined, l), value: formatCallsCount(h.free_calls, Boolean(h.free_calls_partial), l), sub: shareText(h.free_share_pct) },
+    { key: 'local', label: msg('usage_top.fact_local', undefined, l), value: formatCallsCount(h.local_calls, Boolean(h.local_calls_partial), l), sub: shareText(h.local_share_pct) },
     {
       key: 'handoffs',
       label: msg('usage_top.fact_handoffs', undefined, l),

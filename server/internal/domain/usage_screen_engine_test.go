@@ -511,8 +511,18 @@ func TestBuildUsageHeadlineCallsAndSharesByTier(t *testing.T) {
 		t.Fatalf("shares = %v/%v, want 75/25", h.PaidSharePct, h.FreeSharePct)
 	}
 	partial := BuildUsageHeadline([]apiv3.UsageSessionItem{sess(&paid, i64p(30)), sess(&free, nil)}, apiv3.UsageMeasureTotals{}, nil, nil, since, until)
-	if partial.FreeCalls != nil || partial.PaidSharePct != nil {
-		t.Fatalf("an unreported tier must give null calls and no share, got free=%v share=%v", partial.FreeCalls, partial.PaidSharePct)
+	if partial.FreeCalls != nil || partial.FreeCallsPartial || partial.PaidSharePct != nil {
+		t.Fatalf("an unreported tier must give null calls and no share, got free=%v partial=%v share=%v", partial.FreeCalls, partial.FreeCallsPartial, partial.PaidSharePct)
+	}
+	mixedPaid := BuildUsageHeadline([]apiv3.UsageSessionItem{sess(&paid, i64p(30)), sess(&paid, nil), sess(&free, i64p(10))}, apiv3.UsageMeasureTotals{}, nil, nil, since, until)
+	if mixedPaid.PaidCalls == nil || *mixedPaid.PaidCalls != 30 || !mixedPaid.PaidCallsPartial {
+		t.Fatalf("mixed paid calls = %v (partial=%v), want 30 (partial=true)", mixedPaid.PaidCalls, mixedPaid.PaidCallsPartial)
+	}
+	if mixedPaid.FreeCalls == nil || *mixedPaid.FreeCalls != 10 || mixedPaid.FreeCallsPartial {
+		t.Fatalf("exact free calls = %v (partial=%v), want 10 (partial=false)", mixedPaid.FreeCalls, mixedPaid.FreeCallsPartial)
+	}
+	if mixedPaid.PaidSharePct != nil || mixedPaid.FreeSharePct != nil || mixedPaid.LocalSharePct != nil {
+		t.Fatalf("partial tier must leave shares null, got %v/%v/%v", mixedPaid.PaidSharePct, mixedPaid.FreeSharePct, mixedPaid.LocalSharePct)
 	}
 	withHandoffs := BuildUsageHeadline(nil, apiv3.UsageMeasureTotals{}, nil, &apiv3.UsageHandoffsSummary{Succeeded: 3, Failed: 1, Sleep: apiv3.UsageSleepSummary{Woken: 2}}, since, until)
 	if withHandoffs.HandoffsSucceeded == nil || *withHandoffs.HandoffsSucceeded != 3 ||
@@ -685,9 +695,21 @@ func TestUsageQuotaReserveReadsTheRunningOrPreviousCycle(t *testing.T) {
 	}
 
 	// Sessions that report no request count: tokens known, calls null not_reported; no session: measured 0.
-	rr := cycleReserve(cycles[0], UsageCycleVolume{Tokens: 90, Sessions: 1})
+	rr := cycleReserve(cycles[0], UsageCycleVolume{Tokens: 90, Requests: 0, RequestsReported: false, Sessions: 1})
 	if rr.Calls != nil || rr.CallsMeasure != apiv3.MeasureNotReported {
 		t.Fatalf("unreported calls = %v (%s), want null not_reported", rr.Calls, rr.CallsMeasure)
+	}
+	if CycleRequestsReported([]CycleMinuteSignal{{HasSessionMetrics: true, MetricsRequestsReported: false, MinuteRequestsReported: true}}) {
+		t.Fatalf("session with token metrics and null request count must not report calls even if minute has 0")
+	}
+	if !CycleRequestsReported([]CycleMinuteSignal{
+		{HasSessionMetrics: true, MetricsRequestsReported: false, MinuteRequestsReported: true},
+		{HasSessionMetrics: true, MetricsRequestsReported: true, MinuteRequestsReported: true},
+	}) {
+		t.Fatalf("cycle with at least one reporting session must report calls")
+	}
+	if !CycleRequestsReported([]CycleMinuteSignal{{HasSessionMetrics: false, MinuteRequestsReported: true}}) {
+		t.Fatalf("legacy session without token metrics must fall back to minute requests")
 	}
 	if rz := cycleReserve(cycles[0], UsageCycleVolume{}); rz.Calls == nil || *rz.Calls != 0 || *rz.Tokens != 0 {
 		t.Fatalf("no activity = %+v, want measured zeros", rz)

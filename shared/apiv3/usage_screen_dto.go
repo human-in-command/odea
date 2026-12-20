@@ -65,8 +65,11 @@ type UsageHeadline struct {
 	Sessions            int                `json:"sessions"`
 	Measures            UsageMeasureTotals `json:"measures"`
 	PaidCalls           *int64             `json:"paid_calls"`
+	PaidCallsPartial    bool               `json:"paid_calls_partial"`
 	FreeCalls           *int64             `json:"free_calls"`
+	FreeCallsPartial    bool               `json:"free_calls_partial"`
 	LocalCalls          *int64             `json:"local_calls"`
+	LocalCallsPartial   bool               `json:"local_calls_partial"`
 	PaidSharePct        *float64           `json:"paid_share_pct"`
 	FreeSharePct        *float64           `json:"free_share_pct"`
 	LocalSharePct       *float64           `json:"local_share_pct"`
