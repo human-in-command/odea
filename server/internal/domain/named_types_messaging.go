@@ -403,6 +403,157 @@ func AllPresetPlaces() []PresetPlace {
 // Valid reports whether p is one of the closed list.
 func (p PresetPlace) Valid() bool { return inList(p, AllPresetPlaces()) }
 
+// ThreadMarkKind is the kind of mark a viewer puts on a thread (thread_pins.kind).
+type ThreadMarkKind string
+
+// Thread mark kinds.
+const (
+	ThreadMarkKindPin        ThreadMarkKind = "pin"
+	ThreadMarkKindWaiting    ThreadMarkKind = "waiting"
+	ThreadMarkKindBackground ThreadMarkKind = "background"
+)
+
+// AllThreadMarkKinds returns every thread mark kind.
+func AllThreadMarkKinds() []ThreadMarkKind {
+	return []ThreadMarkKind{ThreadMarkKindPin, ThreadMarkKindWaiting, ThreadMarkKindBackground}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k ThreadMarkKind) Valid() bool { return inList(k, AllThreadMarkKinds()) }
+
+// AuthFactorKind is the kind of an authentication factor change alert.
+type AuthFactorKind string
+
+// Auth factor kinds.
+const (
+	AuthFactorKindPasskey AuthFactorKind = "passkey"
+)
+
+// AllAuthFactorKinds returns every auth factor kind.
+func AllAuthFactorKinds() []AuthFactorKind { return []AuthFactorKind{AuthFactorKindPasskey} }
+
+// Valid reports whether k is one of the closed list.
+func (k AuthFactorKind) Valid() bool { return inList(k, AllAuthFactorKinds()) }
+
+// InviteStatus is the status of a participant invitation outcome.
+type InviteStatus string
+
+// Invite statuses.
+const (
+	InviteStatusPendingOwnerApproval InviteStatus = "pending_owner_approval"
+	InviteStatusWaitingForSession    InviteStatus = "waiting_for_session"
+)
+
+// AllInviteStatuses returns every invite status.
+func AllInviteStatuses() []InviteStatus {
+	return []InviteStatus{InviteStatusPendingOwnerApproval, InviteStatusWaitingForSession}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s InviteStatus) Valid() bool { return inList(s, AllInviteStatuses()) }
+
+// AnnouncementWireState is the take state of an announcement on the wire.
+type AnnouncementWireState string
+
+// Announcement take states.
+const (
+	AnnouncementWireStateOpen  AnnouncementWireState = "open"
+	AnnouncementWireStateTaken AnnouncementWireState = "taken"
+)
+
+// AllAnnouncementWireStates returns every announcement take state.
+func AllAnnouncementWireStates() []AnnouncementWireState {
+	return []AnnouncementWireState{AnnouncementWireStateOpen, AnnouncementWireStateTaken}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s AnnouncementWireState) Valid() bool { return inList(s, AllAnnouncementWireStates()) }
+
+// GatewayPresenceState is the presence state of a code gateway.
+type GatewayPresenceState string
+
+// Gateway presence states.
+const (
+	GatewayPresenceStateNever  GatewayPresenceState = "never"
+	GatewayPresenceStateActive GatewayPresenceState = "active"
+	GatewayPresenceStateSeen   GatewayPresenceState = "seen"
+	GatewayPresenceStateSilent GatewayPresenceState = "silent"
+)
+
+// AllGatewayPresenceStates returns every gateway presence state.
+func AllGatewayPresenceStates() []GatewayPresenceState {
+	return []GatewayPresenceState{
+		GatewayPresenceStateNever, GatewayPresenceStateActive,
+		GatewayPresenceStateSeen, GatewayPresenceStateSilent,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s GatewayPresenceState) Valid() bool { return inList(s, AllGatewayPresenceStates()) }
+
+// AvailabilityActivityState is the state of an availability activity item.
+type AvailabilityActivityState string
+
+// Availability activity states.
+const (
+	AvailabilityActivityStateOpen     AvailabilityActivityState = "open"
+	AvailabilityActivityStateTaken    AvailabilityActivityState = "taken"
+	AvailabilityActivityStateReleased AvailabilityActivityState = "released"
+	AvailabilityActivityStateRevoked  AvailabilityActivityState = "revoked"
+)
+
+// AllAvailabilityActivityStates returns every availability activity state.
+func AllAvailabilityActivityStates() []AvailabilityActivityState {
+	return []AvailabilityActivityState{
+		AvailabilityActivityStateOpen, AvailabilityActivityStateTaken,
+		AvailabilityActivityStateReleased, AvailabilityActivityStateRevoked,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s AvailabilityActivityState) Valid() bool { return inList(s, AllAvailabilityActivityStates()) }
+
+// OrgAccountState is the state of an organization account (users.state).
+type OrgAccountState string
+
+// Org account states.
+const (
+	OrgAccountStateActive    OrgAccountState = "active"
+	OrgAccountStateSuspended OrgAccountState = "suspended"
+)
+
+// AllOrgAccountStates returns every org account state.
+func AllOrgAccountStates() []OrgAccountState {
+	return []OrgAccountState{OrgAccountStateActive, OrgAccountStateSuspended}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s OrgAccountState) Valid() bool { return inList(s, AllOrgAccountStates()) }
+
+// WelcomeRepoQuestionKind is the kind of a welcome repository question.
+type WelcomeRepoQuestionKind string
+
+// Welcome repository question kinds.
+const (
+	WelcomeRepoQuestionKindMissingSheet WelcomeRepoQuestionKind = "missing_sheet"
+	WelcomeRepoQuestionKindMachineDrift WelcomeRepoQuestionKind = "machine_drift"
+	WelcomeRepoQuestionKindToReview     WelcomeRepoQuestionKind = "to_review"
+	WelcomeRepoQuestionKindDisputed     WelcomeRepoQuestionKind = "disputed"
+	WelcomeRepoQuestionKindStale        WelcomeRepoQuestionKind = "stale"
+)
+
+// AllWelcomeRepoQuestionKinds returns every welcome repository question kind.
+func AllWelcomeRepoQuestionKinds() []WelcomeRepoQuestionKind {
+	return []WelcomeRepoQuestionKind{
+		WelcomeRepoQuestionKindMissingSheet, WelcomeRepoQuestionKindMachineDrift,
+		WelcomeRepoQuestionKindToReview, WelcomeRepoQuestionKindDisputed,
+		WelcomeRepoQuestionKindStale,
+	}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k WelcomeRepoQuestionKind) Valid() bool { return inList(k, AllWelcomeRepoQuestionKinds()) }
+
 // inList reports whether v is one of the listed values.
 func inList[T comparable](v T, all []T) bool {
 	for _, a := range all {

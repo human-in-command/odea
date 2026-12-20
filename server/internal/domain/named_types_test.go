@@ -196,6 +196,34 @@ func TestNamedTypesValid(t *testing.T) {
 	if !GatewayAllowedAction("deposit a document").Valid() || GatewayAllowedAction("delete").Valid() {
 		t.Fatal("GatewayAllowedAction.Valid")
 	}
+	for _, tc := range []struct {
+		name string
+		ok   bool
+	}{
+		{"AttachmentPreviewState", AttachmentPreviewState("ready").Valid() && !AttachmentPreviewState("done").Valid()},
+		{"AttachmentPreviewKind", AttachmentPreviewKind("image").Valid() && !AttachmentPreviewKind("audio").Valid()},
+		{"DeckState", DeckState("draft").Valid() && !DeckState("archived").Valid()},
+		{"HumanReadState", HumanReadState("new").Valid() && !HumanReadState("modified").Valid()},
+		{"ProjectStatus", ProjectStatus("active").Valid() && !ProjectStatus("closed").Valid()},
+		{"DriftKind", DriftKind("timer").Valid() && !DriftKind("disk").Valid()},
+		{"RepositoryAlertKind", RepositoryAlertKind("conflicting_edits").Valid() && !RepositoryAlertKind("other").Valid()},
+		{"PreflightIssueKind", PreflightIssueKind("path").Valid() && !PreflightIssueKind("email").Valid()},
+		{"MachineKind", MachineKind("machine").Valid() && !MachineKind("phone").Valid()},
+		{"SheetAuthorKind", SheetAuthorKind("human").Valid() && !SheetAuthorKind("system").Valid()},
+		{"ThreadSheetState", ThreadSheetState("pending").Valid() && !ThreadSheetState("open").Valid()},
+		{"ThreadMarkKind", ThreadMarkKind("pin").Valid() && !ThreadMarkKind("star").Valid()},
+		{"AuthFactorKind", AuthFactorKind("passkey").Valid() && !AuthFactorKind("totp").Valid()},
+		{"InviteStatus", InviteStatus("waiting_for_session").Valid() && !InviteStatus("sent").Valid()},
+		{"AnnouncementWireState", AnnouncementWireState("open").Valid() && !AnnouncementWireState("active").Valid()},
+		{"GatewayPresenceState", GatewayPresenceState("silent").Valid() && !GatewayPresenceState("away").Valid()},
+		{"AvailabilityActivityState", AvailabilityActivityState("revoked").Valid() && !AvailabilityActivityState("closed").Valid()},
+		{"OrgAccountState", OrgAccountState("suspended").Valid() && !OrgAccountState("disabled").Valid()},
+		{"WelcomeRepoQuestionKind", WelcomeRepoQuestionKind("stale").Valid() && !WelcomeRepoQuestionKind("missing").Valid()},
+	} {
+		if !tc.ok {
+			t.Fatalf("%s.Valid", tc.name)
+		}
+	}
 	// AgentTypeNature classifies every agent_type into its closed nature and
 	// preserves legacy IsHumanAgentType, IsGuestAgentType, and PublicAgentToolLabel.
 	natureCases := []struct {
