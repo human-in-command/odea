@@ -2,37 +2,20 @@ package httpapi
 
 import (
 	"context"
+
+	"odea/server/internal/ports"
 )
 
-type threadTeamMeta struct {
-	ID          int64
-	Name        string
-	OrgID       int64
-	OrgName     string
-	ContextTags []string
-}
+type threadTeamMeta = ports.ThreadTeamMeta
 
 func (rt *Router) lookupThreadTeams(ctx context.Context, teamIDs []int64) map[int64]threadTeamMeta {
 	teams := make(map[int64]threadTeamMeta)
-	if rt.deps.DB == nil || len(teamIDs) == 0 {
+	if rt.deps.Messaging == nil || len(teamIDs) == 0 {
 		return teams
 	}
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT t.id, t.name, t.organization_id, COALESCE(o.name, '')
-		FROM teams t
-		LEFT JOIN organizations o ON o.id = t.organization_id
-		WHERE t.id = ANY($1::bigint[])
-	`, teamIDs)
+	teams, err := rt.deps.Messaging.LookupThreadTeams(ctx, teamIDs)
 	if err != nil {
-		return teams
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var m threadTeamMeta
-		if err := rows.Scan(&m.ID, &m.Name, &m.OrgID, &m.OrgName); err == nil {
-			m.ContextTags = []string{}
-			teams[m.ID] = m
-		}
+		return make(map[int64]threadTeamMeta)
 	}
 	teamTags, tagErr := rt.loadTeamContextTagsByIDs(ctx, teamIDs)
 	if tagErr != nil {

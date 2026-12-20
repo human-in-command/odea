@@ -38,7 +38,7 @@ func TestResultUsage(t *testing.T) {
 	}{
 		{"camelCase (CLI actuelle)",
 			`{"type":"system"}` + "\n" + `{"type":"result","subtype":"success","usage":{"inputTokens":120,"outputTokens":30,"cacheReadTokens":4000,"cacheWriteTokens":500}}`,
-			cursorTokens{Input: 120, Output: 30, CacheRead: 4000, CacheWrite: 500, Turns: 1}, true},
+			cursorTokens{Input: 120, Output: 30, CacheRead: 4000, CacheWrite: 500, Turns: 1, WithCacheWrite: true}, true},
 		{"snake_case (version plus ancienne)",
 			`{"type":"result","subtype":"success","usage":{"input_tokens":12,"output_tokens":3}}`,
 			cursorTokens{Input: 12, Output: 3, Turns: 1}, true},
@@ -99,7 +99,7 @@ func TestReadTokensTranscriptRequests(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf("turn 1 ReadTokens: %+v err=%v", got, err)
 	}
-	want := contract.Tokens{Input: 120, Output: 45, CacheRead: 4000, CacheWrite: 500, Requests: 3, WithRequests: true}
+	want := contract.Tokens{Input: 120, Output: 45, CacheRead: 4000, CacheWrite: 500, Requests: 3, WithCacheWrite: true, WithRequests: true}
 	if *got != want {
 		t.Fatalf("turn 1 tokens = %+v, want %+v", *got, want)
 	}
@@ -121,7 +121,7 @@ func TestReadTokensTranscriptRequests(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf("turn 2 ReadTokens: %+v err=%v", got, err)
 	}
-	want = contract.Tokens{Input: 200, Output: 75, CacheRead: 10000, CacheWrite: 600, Requests: 5, WithRequests: true}
+	want = contract.Tokens{Input: 200, Output: 75, CacheRead: 10000, CacheWrite: 600, Requests: 5, WithCacheWrite: true, WithRequests: true}
 	if *got != want {
 		t.Fatalf("turn 2 tokens = %+v, want %+v", *got, want)
 	}
@@ -177,8 +177,30 @@ func TestReadTokensLegacyKeyAsConversation(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf("ReadTokens: %+v err=%v", got, err)
 	}
-	want := contract.Tokens{Input: 40, Output: 15, CacheRead: 500, Requests: 2, WithRequests: true}
+	want := contract.Tokens{Input: 40, Output: 15, CacheRead: 500, Requests: 2, WithCacheWrite: true, WithRequests: true}
 	if *got != want {
 		t.Fatalf("legacy key tokens = %+v, want %+v", *got, want)
+	}
+}
+
+func TestReadTokensWithCacheWrite(t *testing.T) {
+	a, _ := testCursorAgent(t)
+
+	// Explicit cacheWriteTokens=0 -> WithCacheWrite: true.
+	c1 := &conversation{Record: turnspine.NewRecord("cursor-cw-1", "cursor-cw-1", "/repo", "demo", "worker", "")}
+	a.Convs[c1.SpineKey()] = c1
+	a.collectFacts(c1, `{"type":"result","subtype":"success","result":"ok","session_id":"d4e5f6a7-b8c9-0123-def0-123456789012","usage":{"inputTokens":40,"outputTokens":15,"cacheReadTokens":500,"cacheWriteTokens":0}}`, "")
+	got1, err := a.ReadTokens(&contract.LocalSession{Tool: AgentTool, Key: c1.SpineKey()})
+	if err != nil || got1 == nil || !got1.WithCacheWrite || got1.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=true with CacheWrite=0, got %+v err=%v", got1, err)
+	}
+
+	// Omitted cacheWriteTokens -> WithCacheWrite: false.
+	c2 := &conversation{Record: turnspine.NewRecord("cursor-cw-2", "cursor-cw-2", "/repo", "demo", "worker", "")}
+	a.Convs[c2.SpineKey()] = c2
+	a.collectFacts(c2, `{"type":"result","subtype":"success","result":"ok","session_id":"e5f6a7b8-c9d0-1234-ef01-234567890123","usage":{"inputTokens":40,"outputTokens":15,"cacheReadTokens":500}}`, "")
+	got2, err := a.ReadTokens(&contract.LocalSession{Tool: AgentTool, Key: c2.SpineKey()})
+	if err != nil || got2 == nil || got2.WithCacheWrite || got2.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=false when omitted, got %+v err=%v", got2, err)
 	}
 }

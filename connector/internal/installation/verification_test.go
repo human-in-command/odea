@@ -142,3 +142,26 @@ func TestPostReplyErrorEnvelopeTolerant(t *testing.T) {
 		}
 	})
 }
+
+func TestPageCheckNameUsesEnglishJSONFields(t *testing.T) {
+	p := &Page{Detection: &Detection{Enrolled: true, MachineName: "box"}}
+	r := &response{h: http.Header{}, status: http.StatusOK}
+	p.checkName(r, "box")
+	if body := r.body.String(); !strings.Contains(body, `"state":"unverifiable"`) || strings.Contains(body, `"etat"`) {
+		t.Fatalf("enrolled checkName JSON: %s", body)
+	}
+
+	p = &Page{Detection: &Detection{
+		MachineName: "box",
+		verify: func(name string) *NameCheck {
+			return readVerification(name, 200, map[string]any{"state": "retired", "merged_into": "desk"})
+		},
+	}}
+	r = &response{h: http.Header{}, status: http.StatusOK}
+	p.checkName(r, "box")
+	body := r.body.String()
+	if !strings.Contains(body, `"state":"retired"`) || !strings.Contains(body, `"merged_into":"desk"`) ||
+		strings.Contains(body, `"etat"`) || strings.Contains(body, `"fusionnee"`) {
+		t.Fatalf("retired checkName JSON: %s", body)
+	}
+}

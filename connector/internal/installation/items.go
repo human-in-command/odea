@@ -15,8 +15,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-
-	"odea/connector/internal/words"
 )
 
 // The kinds of elements presented for confirmation.
@@ -188,33 +186,33 @@ func (dc Decisions) Exclusions(d *Detection) []string {
 }
 
 // ChoicesBody: the choices of `PUT /api/v3/connector/choices` — each tool, root, account
-// and repository as `confirme` (ticked) or `exclu` (unticked); each ticked
-// environment as an `exclue` root (it is also excluded from local
+// and repository as `confirmed` (ticked) or `excluded` (unticked); each ticked
+// environment as an `excluded` root (it is also excluded from local
 // discovery). An account without a known key (no identifier, unknown
 // machine) is not sent.
 func ChoicesBody(d *Detection, dc Decisions) map[string]map[string]string {
-	out := map[string]map[string]string{"outils": {}, "racines": {}, "comptes": {}, "depots": {},
-		"racines_confiance": {}}
+	out := map[string]map[string]string{"tools": {}, "roots": {}, "tool_accounts": {}, "repositories": {},
+		"trusted_roots": {}}
 	currentState := func(c bool) string {
 		if c {
-			return "confirme"
+			return "confirmed"
 		}
-		return "exclu"
+		return "excluded"
 	}
 	for _, e := range d.Items {
 		c := dc.IsChecked(e.ID)
 		switch e.Kind {
 		case KindTool:
-			out["outils"][e.Key] = currentState(c)
+			out["tools"][e.Key] = currentState(c)
 		case KindRoot:
-			out["racines"][e.Key] = currentState(c)
+			out["roots"][e.Key] = currentState(c)
 		case KindAccount:
 			if e.Key != "" {
-				out["comptes"][e.Key] = currentState(c)
+				out["tool_accounts"][e.Key] = currentState(c)
 			}
 		case KindEnvironment:
 			if c {
-				out["racines"][e.Key] = "exclu"
+				out["roots"][e.Key] = "excluded"
 			}
 		case KindRepository:
 			// B: only what changes Odea's state — ticked (unless it was by
@@ -222,28 +220,13 @@ func ChoicesBody(d *Detection, dc Decisions) map[string]map[string]string {
 			// ticked repository left as is stays without a box (a trusted
 			// root will approve it).
 			if c && !e.implicit {
-				out["depots"][e.Key] = "confirme"
+				out["repositories"][e.Key] = "confirmed"
 			} else if !c && e.Checked {
-				out["depots"][e.Key] = "exclu"
+				out["repositories"][e.Key] = "excluded"
 			}
 		case KindTrustedRoot:
-			out["racines_confiance"][e.Key] = currentState(c)
+			out["trusted_roots"][e.Key] = currentState(c)
 		}
-	}
-	return out
-}
-
-// choicesRequest: ChoicesBody in the keys and values of the server.
-func choicesRequest(body map[string]map[string]string) map[string]map[string]string {
-	keys := map[string]string{"outils": "tools", "racines": "roots", "comptes": "tool_accounts",
-		"depots": "repositories", "racines_confiance": "trusted_roots"}
-	out := map[string]map[string]string{}
-	for kind, states := range body {
-		m := map[string]string{}
-		for k, v := range states {
-			m[k], _ = words.Wire(words.Inventory, v).(string)
-		}
-		out[keys[kind]] = m
 	}
 	return out
 }

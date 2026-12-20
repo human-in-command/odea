@@ -126,6 +126,7 @@
     "../../web/js/network-resumption-pure.js",
     "../../web/js/network-scene-state-pure.js",
     "../../web/js/network-strip-pure.js",
+    "../../web/js/network-tap-pure.js",
     "../../web/js/network-texts-pure.js",
     "../../web/js/network-tree-pure.js",
     "../../web/js/network-waves-pure.js",

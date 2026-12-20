@@ -1892,3 +1892,41 @@ func TestGeminiUsageAndRequests(t *testing.T) {
 		t.Fatalf("missing transcript for pre-upgrade state must leave WithRequests=false: %+v", tokMissing)
 	}
 }
+
+func TestReadTokensWithCacheWrite(t *testing.T) {
+	a := trialAgent(t)
+	convID := "c0ffee00-1111-2222-3333-444444444449"
+	path := a.transcriptPath(convID)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"step_index":0,"type":"PLANNER_RESPONSE","input_tokens":100,"cache_read_tokens":500,"output_tokens":20}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	c := &conversation{
+		Key:          "gemini-cw-1",
+		Job:          "gemini-cw-1",
+		Conversation: convID,
+		SID:          4415,
+		Code:         "lat441f",
+	}
+	a.retain(c)
+	loc, no := a.LocalSession(contract.SessionRef{SessionKey: c.Key, SessionID: &c.SID})
+	if no != nil {
+		t.Fatal(no)
+	}
+
+	// Transcript-only in-flight step: no cache_write_tokens in transcript.jsonl -> WithCacheWrite: false.
+	tokInFlight, err := a.ReadTokens(loc)
+	if err != nil || tokInFlight == nil || tokInFlight.WithCacheWrite || tokInFlight.CacheWrite != 0 {
+		t.Fatalf("in-flight transcript must leave WithCacheWrite=false, got %+v err=%v", tokInFlight, err)
+	}
+
+	// Confirmed ACP usage with CachedWriteTokens=0 -> WithCacheWrite: true.
+	a.noteACPTokens(c, &acpPromptUsage{InputTokens: 100, OutputTokens: 20, CachedReadTokens: 500, CachedWriteTokens: 0})
+	tokConfirmed, err := a.ReadTokens(loc)
+	if err != nil || tokConfirmed == nil || !tokConfirmed.WithCacheWrite || tokConfirmed.CacheWrite != 0 {
+		t.Fatalf("confirmed ACP usage with CachedWriteTokens=0 must set WithCacheWrite=true, got %+v err=%v", tokConfirmed, err)
+	}
+}

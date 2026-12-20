@@ -46,7 +46,7 @@ func (a *Welcome) receive(raw any, peerPID int, aPID bool) (*contract.Signal, *p
 	if cs, ok := a.tool(sig.Tool).(contract.SignalFix); ok {
 		sig = cs.FixSignal(sig)
 	}
-	if a.toolState(sig.Tool) == "exclu" {
+	if a.toolState(sig.Tool) == "excluded" {
 		return nil, pyjson.O("code", 0, "refusal", "excluded_tool", "output",
 			"Odea — "+sig.Tool+" is excluded by the owner on this machine (Machines view "+
 				"of Odea): session not declared, no wake-up.")

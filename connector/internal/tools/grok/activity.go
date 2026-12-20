@@ -10,14 +10,15 @@ import (
 )
 
 type tokens struct {
-	Input      int64  `json:"input"`
-	Output     int64  `json:"output"`
-	CacheRead  int64  `json:"cache_read"`
-	CacheWrite int64  `json:"cache_write"`
-	Requests   int64  `json:"requests"`
-	Turns      int64  `json:"turns"`
-	Context    int64  `json:"context,omitempty"`
-	ContextAt  string `json:"context_at,omitempty"`
+	Input          int64  `json:"input"`
+	Output         int64  `json:"output"`
+	CacheRead      int64  `json:"cache_read"`
+	CacheWrite     int64  `json:"cache_write"`
+	Requests       int64  `json:"requests"`
+	Turns          int64  `json:"turns"`
+	WithCacheWrite bool   `json:"with_cache_write,omitempty"`
+	Context        int64  `json:"context,omitempty"`
+	ContextAt      string `json:"context_at,omitempty"`
 }
 
 func addResult(t *tokens, r Result, at string) *tokens {
@@ -31,6 +32,9 @@ func addResult(t *tokens, r Result, at string) *tokens {
 	t.Output += r.Usage.Output
 	t.CacheRead += r.Usage.CacheRead
 	t.CacheWrite += r.Usage.CacheWrite
+	if r.Usage.WithCacheWrite {
+		t.WithCacheWrite = true
+	}
 	t.Requests += r.Usage.Requests
 	t.Turns++
 	if r.Context > 0 {
@@ -111,12 +115,13 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	}
 	t := c.Tokens
 	return &contract.Tokens{
-		Input:        t.Input,
-		Output:       t.Output,
-		CacheRead:    t.CacheRead,
-		CacheWrite:   t.CacheWrite,
-		Requests:     t.Requests,
-		WithRequests: true,
+		Input:          t.Input,
+		Output:         t.Output,
+		CacheRead:      t.CacheRead,
+		CacheWrite:     t.CacheWrite,
+		Requests:       t.Requests,
+		WithCacheWrite: t.WithCacheWrite,
+		WithRequests:   true,
 	}, nil
 }
 

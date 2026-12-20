@@ -15,7 +15,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 	"odea/shared/apiv3"
 	"odea/shared/toolcompat"
 )
@@ -46,9 +45,9 @@ func (c *Connector) ToolsView() []any {
 		inst, currentState := c.installations[n], c.states[n]
 		c.mu.Unlock()
 		if currentState == "" {
-			currentState = "detecte"
+			currentState = "detected"
 		}
-		if inst == nil && currentState == "detecte" {
+		if inst == nil && currentState == "detected" {
 			continue
 		}
 		var bin, ver, exe, compat any
@@ -63,7 +62,7 @@ func (c *Connector) ToolsView() []any {
 		}
 		caps := c.InstallationCapabilities(n)
 		_, canLaunch := o.(contract.Launches)
-		out = append(out, pyjson.O("tool", n, "executable", exe, "state", words.Wire(words.Inventory, currentState), "installed", inst != nil,
+		out = append(out, pyjson.O("tool", n, "executable", exe, "state", currentState, "installed", inst != nil,
 			"can_launch", canLaunch,
 			"binary", bin, "configured_binary", textOrNone(ConfiguredBinary(c.Conf, n)), "version", ver,
 			"compatibility", compat,
@@ -124,7 +123,7 @@ func ToolLines(view []any, terminal func(exe string) string) []string {
 		if v := o.Get("version"); pyjson.Truthy(v) {
 			head += " " + pyjson.Str(v)
 		}
-		head += " (" + pyjson.Str(words.Wire(words.Inventory, o.Get("state"))) + ")"
+		head += " (" + pyjson.Str(o.Get("state")) + ")"
 		bin := ""
 		if v := o.Get("binary"); pyjson.Truthy(v) {
 			bin = pyjson.Str(v)

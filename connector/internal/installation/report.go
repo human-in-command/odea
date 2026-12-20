@@ -72,7 +72,7 @@ func (in *installation) repair() int {
 	cn := connector.New(conf, "", in.o.Computer, silent)
 	cn.Detect()
 	for name, i := range cn.Installations() {
-		if i != nil && connector.ChosenState(in.choices, "outils", name) != "exclu" {
+		if i != nil && connector.ChosenState(in.choices, "tools", name) != "excluded" {
 			retained[name] = true
 		}
 	}

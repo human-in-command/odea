@@ -18,12 +18,13 @@ import (
 
 // geminiTokens: the persisted total of a conversation.
 type geminiTokens struct {
-	Input      int64  `json:"input"`
-	Output     int64  `json:"output"`
-	CacheRead  int64  `json:"cache_read"`
-	CacheWrite int64  `json:"cache_write"`
-	Turns      int64  `json:"turns"`
-	Requests   *int64 `json:"requests,omitempty"`
+	Input          int64  `json:"input"`
+	Output         int64  `json:"output"`
+	CacheRead      int64  `json:"cache_read"`
+	CacheWrite     int64  `json:"cache_write"`
+	Turns          int64  `json:"turns"`
+	Requests       *int64 `json:"requests,omitempty"`
+	WithCacheWrite bool   `json:"with_cache_write,omitempty"`
 	// Context: the context fill (`usage_update` of agy acp), and ContextAt the
 	// moment it was taken.
 	Context   int64  `json:"context,omitempty"`
@@ -441,6 +442,7 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 		t.Output = c.Tokens.Output
 		t.CacheRead = c.Tokens.CacheRead
 		t.CacheWrite = c.Tokens.CacheWrite
+		t.WithCacheWrite = c.Tokens.WithCacheWrite
 		if c.Tokens.Requests != nil {
 			t.Requests = *c.Tokens.Requests
 			t.WithRequests = true
@@ -515,6 +517,9 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	}
 	if t.CacheWrite < c.reportedFloor.CacheWrite {
 		t.CacheWrite = c.reportedFloor.CacheWrite
+	}
+	if c.reportedFloor.WithCacheWrite {
+		t.WithCacheWrite = true
 	}
 	if c.reportedFloor.WithRequests {
 		t.WithRequests = true
