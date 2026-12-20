@@ -47,7 +47,6 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  * @property {number|null} [user_id]
  * @property {boolean|undefined} [is_me]
  * @property {boolean|undefined} [is_mine]
- * @property {boolean} [externe]
  * @property {boolean} [external]
  * @property {string} [role]
  */
@@ -62,7 +61,7 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  * @property {Array.<ThreadParticipant>} [participants]
  * @property {boolean|undefined} [me_participant]
  * @property {boolean|undefined} [created_by_me]
- * @property {{handle?: string, name?: string, display_name?: string, externe?: boolean, external?: boolean}|null} [created_by]
+ * @property {{handle?: string, name?: string, display_name?: string, external?: boolean}|null} [created_by]
  * @property {string|null} [last_activity_at]
  */
 
@@ -341,7 +340,7 @@ export function threadSessionItems(s, ctx = {}) {
  * @returns {boolean}
  */
 export function isMyLine(t, p, me = null) {
-  if (!p || p.agent_type !== HUMAN || p.externe || p.external) return false;
+  if (!p || p.agent_type !== HUMAN || p.external) return false;
   if (typeof p.is_me === 'boolean') return p.is_me;
   if (t && t.scope === 'team') {
     if (!t.me_participant) return false;
@@ -388,7 +387,7 @@ export function canRemoveParticipant(t, p, me = null, ownSession = null) {
   if (creatorPart && isMyLine(t, creatorPart, me)) return true;
   const cb = t.created_by;
   if (cb && typeof cb === 'object' && me) {
-    if (cb.externe || cb.external) return false;
+    if (cb.external) return false;
     const login = (me.login || '').trim().toLowerCase();
     if (login) {
       const cbHandleUser = String(cb.handle || '').split('@')[0].trim().toLowerCase();

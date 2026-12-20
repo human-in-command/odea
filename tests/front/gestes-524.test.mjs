@@ -323,11 +323,11 @@ test('1:1 existant : l’humain et cette session seulement', () => {
 test('Quitter : sur ma pastille seulement, jamais sur celle d’autrui', () => {
   assert.equal(P.isMyLine({ id: 1, scope: 'personnel' }, { agent_type: 'human', handle: 'emma' }), true);
   assert.equal(P.isMyLine({ id: 1, scope: 'team', me_participant: true }, { agent_type: 'human', handle: 'emma' }), true);
-  assert.equal(P.isMyLine({ id: 1, scope: 'team', me_participant: true }, { agent_type: 'human', handle: null, externe: true }), false);
+  assert.equal(P.isMyLine({ id: 1, scope: 'team', me_participant: true }, { agent_type: 'human', handle: null, external: true }), false);
   assert.equal(P.isMyLine({ id: 1, scope: 'team', me_participant: false }, { agent_type: 'human', handle: 'emma' }), false);
   assert.equal(P.isMyLine({ id: 1, scope: 'personnel' }, { agent_type: 'claude-code', handle: 'x' }), false);
   // (G4): someone else's (masked) human is not me, even outside a team.
-  assert.equal(P.isMyLine({ id: 1, scope: 'personnel' }, { agent_type: 'human', handle: null, externe: true }), false);
+  assert.equal(P.isMyLine({ id: 1, scope: 'personnel' }, { agent_type: 'human', handle: null, external: true }), false);
 });
 
 test('Quitter : un seul item, actif, qui dit l’effet ; grisé dans l’archive', () => {
