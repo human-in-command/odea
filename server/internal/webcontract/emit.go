@@ -77,7 +77,7 @@ func EmitEventSchemas(pkg *Package) (string, error) {
 	if len(union) == 0 {
 		return "", fmt.Errorf("no type with a %s method in %s", asMethod, pkg.Types.Path())
 	}
-	e := &emitter{out: map[string]any{}, owners: map[string]string{}}
+	e := &emitter{pkg: pkg, out: map[string]any{}, owners: map[string]string{}}
 	branches := []any{}
 	for _, m := range union {
 		branches = append(branches, map[string]any{"$ref": ref(m.Obj().Name())})
@@ -105,6 +105,7 @@ func EmitEventSchemas(pkg *Package) (string, error) {
 func ref(name string) string { return "#/components/schemas/" + name }
 
 type emitter struct {
+	pkg    *Package
 	out    map[string]any
 	owners map[string]string
 	err    error
@@ -171,7 +172,14 @@ func (e *emitter) named(n *types.Named) (map[string]any, bool) {
 		return map[string]any{"$ref": ref(n.Obj().Name())}, true
 	}
 	if b, ok := n.Underlying().(*types.Basic); ok && b.Info()&types.IsString != 0 {
-		if values := closedValues(n); len(values) > 0 {
+		values, err := closedValues(e.pkg, n)
+		if err != nil {
+			if e.err == nil {
+				e.err = err
+			}
+			return nil, false
+		}
+		if len(values) > 0 {
 			enum := make([]any, len(values))
 			for i, v := range values {
 				enum[i] = strings.ReplaceAll(strings.Trim(v, "'"), `\'`, "'")
