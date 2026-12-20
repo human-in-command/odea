@@ -2,9 +2,9 @@ package httpapi
 
 import (
 	"context"
-	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // announcementTakenBy is the taker of an announcement: either the full
@@ -34,60 +34,34 @@ type announcementTakenBySession struct {
 
 func (announcementTakenBySession) isAnnouncementTakenBy() {}
 
-// announcementRow is an announcement as read from the database, with who
-// holds it if anyone.
-type announcementRow struct {
-	msgID          int64
-	teamID         int64
-	teamName       string
-	takenByAgent   *int64
-	takenBySession *int64
-	takenAt        *time.Time
-}
-
 func (rt *Router) buildAnnouncementMap(ctx context.Context, actor domain.Actor, msgIDs []int64) map[int64]announcementResponse {
 	out := make(map[int64]announcementResponse)
-	if rt.deps.DB == nil || len(msgIDs) == 0 {
+	if rt.deps.Messaging == nil || len(msgIDs) == 0 {
 		return out
 	}
-	var rawRows []announcementRow
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT a.message_id, a.team_id, COALESCE(t.name, ''),
-		       at.agent_id, at.session_id, at.taken_at
-		FROM announcements a
-		LEFT JOIN teams t ON t.id = a.team_id
-		LEFT JOIN announcement_takes at ON at.message_id = a.message_id AND at.released_at IS NULL
-		WHERE a.message_id = ANY($1::bigint[])
-	`, msgIDs)
+	rawRows, err := rt.deps.Messaging.ListAnnouncementsForMessages(ctx, msgIDs)
 	if err != nil {
 		return out
 	}
-	for rows.Next() {
-		var r announcementRow
-		if err := rows.Scan(&r.msgID, &r.teamID, &r.teamName, &r.takenByAgent, &r.takenBySession, &r.takenAt); err == nil {
-			rawRows = append(rawRows, r)
-		}
-	}
-	rows.Close()
 
 	agentIDs, sessIDs := announcementTakerIDs(rawRows)
 	agentsMap, sessMap := rt.lookupAgentIdentities(ctx, actor.UserID, agentIDs, sessIDs)
 	for _, r := range rawRows {
-		out[r.msgID] = announcementToJSON(actor, r, agentsMap, sessMap)
+		out[r.MsgID] = announcementToJSON(actor, r, agentsMap, sessMap)
 	}
 	return out
 }
 
 // announcementTakerIDs lists the agents and sessions that hold an announcement.
-func announcementTakerIDs(rows []announcementRow) (agentIDs, sessIDs []int64) {
+func announcementTakerIDs(rows []ports.AnnouncementRow) (agentIDs, sessIDs []int64) {
 	agentSet := make(map[int64]struct{})
 	sessSet := make(map[int64]struct{})
 	for _, r := range rows {
-		if r.takenByAgent != nil && *r.takenByAgent > 0 {
-			agentSet[*r.takenByAgent] = struct{}{}
+		if r.TakenByAgent != nil && *r.TakenByAgent > 0 {
+			agentSet[*r.TakenByAgent] = struct{}{}
 		}
-		if r.takenBySession != nil && *r.takenBySession > 0 {
-			sessSet[*r.takenBySession] = struct{}{}
+		if r.TakenBySession != nil && *r.TakenBySession > 0 {
+			sessSet[*r.TakenBySession] = struct{}{}
 		}
 	}
 	return int64Keys(agentSet), int64Keys(sessSet)
@@ -95,24 +69,24 @@ func announcementTakerIDs(rows []announcementRow) (agentIDs, sessIDs []int64) {
 
 // announcementToJSON renders an announcement for the viewer: open, or taken by
 // an agent and whether that taker is the viewer.
-func announcementToJSON(actor domain.Actor, r announcementRow, agentsMap map[int64]agentIdentityRow, sessMap map[int64]sessionRuntimeRow) announcementResponse {
+func announcementToJSON(actor domain.Actor, r ports.AnnouncementRow, agentsMap map[int64]agentIdentityRow, sessMap map[int64]sessionRuntimeRow) announcementResponse {
 	resp := announcementResponse{
 		State:          "open",
-		TakenAt:        nullableTimeStr(r.takenAt),
-		TakenByAgent:   r.takenByAgent,
-		TakenBySession: r.takenBySession,
-		Team:           announcementTeamJSON{ID: r.teamID, Name: r.teamName},
-		TeamID:         r.teamID,
+		TakenAt:        nullableTimeStr(r.TakenAt),
+		TakenByAgent:   r.TakenByAgent,
+		TakenBySession: r.TakenBySession,
+		Team:           announcementTeamJSON{ID: r.TeamID, Name: r.TeamName},
+		TeamID:         r.TeamID,
 	}
-	if r.takenByAgent == nil {
+	if r.TakenByAgent == nil {
 		return resp
 	}
 	resp.State = "taken"
-	ident, known := agentsMap[*r.takenByAgent]
+	ident, known := agentsMap[*r.TakenByAgent]
 	if known {
 		resp.TakenBy = announcementTakerIdentity(actor, r, ident, sessMap)
 	} else {
-		resp.TakenBy = announcementTakenBySession{SessionID: r.takenBySession}
+		resp.TakenBy = announcementTakenBySession{SessionID: r.TakenBySession}
 	}
 	resp.Mine = announcementIsMine(actor, r, ident, known)
 	return resp
@@ -120,10 +94,10 @@ func announcementToJSON(actor domain.Actor, r announcementRow, agentsMap map[int
 
 // announcementTakerIdentity is the taker's identity object, carrying the
 // session it took the announcement with.
-func announcementTakerIdentity(actor domain.Actor, r announcementRow, ident agentIdentityRow, sessMap map[int64]sessionRuntimeRow) announcementTakenBy {
-	if r.takenBySession != nil {
-		ident.SessionID = r.takenBySession
-		if sr, ok := sessMap[*r.takenBySession]; ok {
+func announcementTakerIdentity(actor domain.Actor, r ports.AnnouncementRow, ident agentIdentityRow, sessMap map[int64]sessionRuntimeRow) announcementTakenBy {
+	if r.TakenBySession != nil {
+		ident.SessionID = r.TakenBySession
+		if sr, ok := sessMap[*r.TakenBySession]; ok {
 			if sr.code != "" {
 				c := sr.code
 				ident.SessionCode = &c
@@ -139,10 +113,10 @@ func announcementTakerIdentity(actor domain.Actor, r announcementRow, ident agen
 
 // announcementIsMine tells whether the viewer holds the announcement: the same
 // session of the same agent, or their own human agent without a session.
-func announcementIsMine(actor domain.Actor, r announcementRow, ident agentIdentityRow, known bool) bool {
-	if actor.AgentID > 0 && *r.takenByAgent == actor.AgentID &&
-		((actor.SessionID == 0 && r.takenBySession == nil) || (r.takenBySession != nil && *r.takenBySession == actor.SessionID)) {
+func announcementIsMine(actor domain.Actor, r ports.AnnouncementRow, ident agentIdentityRow, known bool) bool {
+	if actor.AgentID > 0 && *r.TakenByAgent == actor.AgentID &&
+		((actor.SessionID == 0 && r.TakenBySession == nil) || (r.TakenBySession != nil && *r.TakenBySession == actor.SessionID)) {
 		return true
 	}
-	return actor.UserID > 0 && r.takenBySession == nil && known && ident.OwnerUserID == actor.UserID && isHumanAgentType(ident.AgentType)
+	return actor.UserID > 0 && r.TakenBySession == nil && known && ident.OwnerUserID == actor.UserID && domain.IsHumanAgentType(ident.AgentType)
 }

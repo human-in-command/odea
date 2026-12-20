@@ -143,7 +143,7 @@ func TestDeclarationEmitsAccountsWithCatalogAndLocalMetadata(t *testing.T) {
 		Tools:     []contract.Tool{ocStub},
 		Providers: []contract.Provider{zenProv, orProv, localProv},
 		Journal:   func(string) {},
-		states:    map[string]string{"opencode": "confirme"},
+		states:    map[string]string{"opencode": "confirmed"},
 		installations: map[string]*contract.Installation{
 			"opencode": {Binary: "/stub/opencode", Version: "1.2.0"},
 		},
@@ -250,7 +250,7 @@ func TestLaunchActionForwardsProviderAccountAndColdStartMargin(t *testing.T) {
 		Tools:     []contract.Tool{ocStub},
 		Providers: []contract.Provider{localProv},
 		Journal:   func(string) {},
-		states:    map[string]string{"opencode": "confirme"},
+		states:    map[string]string{"opencode": "confirmed"},
 		installations: map[string]*contract.Installation{
 			"opencode": {Binary: "/stub/opencode", Version: "1.2.0"},
 		},

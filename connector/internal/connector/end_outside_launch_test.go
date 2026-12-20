@@ -19,7 +19,7 @@ import (
 func claudeConnector(t *testing.T, o contract.Tool) *Connector {
 	return &Connector{Conf: pyjson.New(), Machine: machine.LocalePath(), Tools: []contract.Tool{o},
 		Journal: func(string) {},
-		states:  map[string]string{o.Name(): "confirme"},
+		states:  map[string]string{o.Name(): "confirmed"},
 		installations: map[string]*contract.Installation{o.Name(): {Tool: o.Name(), Binary: "/nulle/part/claude",
 			Version: claude.MessagingVersion}},
 		repos: map[string]repos{}}

@@ -59,7 +59,7 @@ func modelsBench(t *testing.T) *Connector {
 	c := &Connector{Conf: pyjson.New(), Machine: m,
 		Tools:   []contract.Tool{claude.New(m, nil, nil), zcode.New(m, nil, nil)},
 		Journal: func(string) {},
-		states:  map[string]string{claude.Tool: "confirme", zcode.Tool: "confirme"},
+		states:  map[string]string{claude.Tool: "confirmed", zcode.Tool: "confirmed"},
 		installations: map[string]*contract.Installation{
 			claude.Tool: {Binary: "/nulle/part/claude", Version: "2.1.280"},
 			zcode.Tool:  {Binary: "/nulle/part/zcode", Version: "0.16.9"}},

@@ -25,7 +25,7 @@ func TestRepositoryItems(t *testing.T) {
 		t.Fatalf("%+v", b)
 	}
 	// --revoir: Odea's choice prevails over Claude Code's trust
-	choices := connector.Choices{"depots": {"/h/a": "exclu", `c:\src\w`: "confirme"}}
+	choices := connector.Choices{"repositories": {"/h/a": "excluded", `c:\src\w`: "confirmed"}}
 	els = RepositoryItems([]string{"/h/a", "/h/b", `C:\Src\W`}, choices, claude)
 	var checkedList []bool
 	for _, e := range els {
@@ -40,7 +40,7 @@ func TestRepositoryChoicesBody(t *testing.T) {
 	d := &Detection{Items: RepositoryItems([]string{"/h/a", "/h/b"}, nil, func(p string) bool { return p == "/h/a" })}
 	body := ChoicesBody(d, DefaultDecisions(d))
 	// B: a never ticked repository, left as is, stays without a box
-	if !reflect.DeepEqual(body["depots"], map[string]string{"/h/a": "confirme"}) {
+	if !reflect.DeepEqual(body["repositories"], map[string]string{"/h/a": "confirmed"}) {
 		t.Fatalf("%v", body)
 	}
 	// Not asked, but said: what Claude Code's trust approves.
@@ -51,7 +51,7 @@ func TestRepositoryChoicesBody(t *testing.T) {
 	if !strings.Contains(l, "1 project(s) already approved in Claude Code") || strings.Contains(l, "/h/b") || strings.Contains(l, "[x]") {
 		t.Fatalf("list:\n%s", l)
 	}
-	already := connector.Choices{"depots": {"/h/a": "confirme"}}
+	already := connector.Choices{"repositories": {"/h/a": "confirmed"}}
 	if n := newlyApproved(RepositoryItems([]string{"/h/a"}, already, func(string) bool { return true })); n != nil {
 		t.Fatalf("already approved in Odea, nothing new: %v", n)
 	}
@@ -62,8 +62,8 @@ func TestRepositoryChoicesBody(t *testing.T) {
 // box is shown ticked, and nothing is sent for it as long as it is not
 // touched.
 func TestRootTrustAtInstall(t *testing.T) {
-	choices := connector.Choices{"racines": {"/h": "confirme"}, "racines_confiance": {"/h": "confirme"},
-		"depots": {"/h/non": "exclu"}}
+	choices := connector.Choices{"roots": {"/h": "confirmed"}, "trusted_roots": {"/h": "confirmed"},
+		"repositories": {"/h/non": "excluded"}}
 	opts := RootTrustItems([]string{"/h", "/x"}, choices)
 	if len(opts) != 2 || opts[0].ID != "racine_confiance:0" || opts[0].Kind != KindTrustedRoot ||
 		opts[0].Key != "/h" || !opts[0].Checked || opts[1].Checked {
@@ -76,20 +76,20 @@ func TestRootTrustAtInstall(t *testing.T) {
 	d := &Detection{Items: append(opts, deps...)}
 	dc := DefaultDecisions(d)
 	body := ChoicesBody(d, dc)
-	if !reflect.DeepEqual(body["racines_confiance"], map[string]string{"/h": "confirme", "/x": "exclu"}) {
+	if !reflect.DeepEqual(body["trusted_roots"], map[string]string{"/h": "confirmed", "/x": "excluded"}) {
 		t.Fatalf("%v", body)
 	}
 	// nothing sent for the repositories left as they are: neither the one
 	// approved by its root, nor the never ticked one (a trusted root will
 	// approve it)
-	if len(body["depots"]) != 0 {
-		t.Fatalf("%v", body["depots"])
+	if len(body["repositories"]) != 0 {
+		t.Fatalf("%v", body["repositories"])
 	}
 	// unticking the one approved by its root: excluded; ticking the new one:
 	// confirmed
 	dc.Checked[deps[0].ID], dc.Checked[deps[2].ID] = false, true
 	body = ChoicesBody(d, dc)
-	if !reflect.DeepEqual(body["depots"], map[string]string{"/h/a": "exclu", "/x/b": "confirme"}) {
-		t.Fatalf("%v", body["depots"])
+	if !reflect.DeepEqual(body["repositories"], map[string]string{"/h/a": "excluded", "/x/b": "confirmed"}) {
+		t.Fatalf("%v", body["repositories"])
 	}
 }

@@ -305,7 +305,7 @@ func readTokens(db *sql.DB, sessionID string) (*contract.Tokens, error) {
 	if err != nil {
 		return nil, err
 	}
-	t := &contract.Tokens{WithRequests: true}
+	t := &contract.Tokens{WithCacheWrite: true, WithRequests: true}
 	t.Requests, _ = integer(n)
 	if t.Requests == 0 {
 		return nil, nil

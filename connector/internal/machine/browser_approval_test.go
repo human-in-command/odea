@@ -7,13 +7,13 @@ import "testing"
 // is authoritative, otherwise the trusted root. Pure: no disk.
 func TestBrowserApproved(t *testing.T) {
 	cases := map[string]string{
-		"/h/a":          "confirme",
-		"/h/non":        "exclu",
-		"/x/oui":        "confirme",
-		"/h/a/sous":     "exclu",
-		`c:\src\w`:      "confirme",
-		`c:\src\w\sous`: "exclu",
-		`d:\work\repo`:  "confirme",
+		"/h/a":          "confirmed",
+		"/h/non":        "excluded",
+		"/x/oui":        "confirmed",
+		"/h/a/sous":     "excluded",
+		`c:\src\w`:      "confirmed",
+		`c:\src\w\sous`: "excluded",
+		`d:\work\repo`:  "confirmed",
 	}
 	trust := []string{"/h", `C:\Sources`}
 	approved := func(path string) bool {
@@ -22,9 +22,9 @@ func TestBrowserApproved(t *testing.T) {
 			return false
 		}
 		switch cases[k] {
-		case "confirme":
+		case "confirmed":
 			return true
-		case "exclu":
+		case "excluded":
 			return false
 		}
 		_, ok := UnderRepositoryRoot(path, trust)

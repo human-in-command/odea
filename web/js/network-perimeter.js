@@ -14,39 +14,40 @@ import { paletteScene } from './network-palette.js';
 import { quarterPlate } from './network-plates.js';
 import { tp } from './i18n-pure.js';
 
+/** @typedef {{ V: any, P: Record<string, any>, b2Grp: any, basic: (o: Record<string, any>) => any, neutral: (o: any) => any, goldCol: string, alaCol: string, orgCol: string }} PerimeterCtx */
+
 /**
- * The perimeter on the ground: my golden dashed circle, the team quarters, the circle of each
- * person, and the dotted circle of the organization.
+ * 1. Subtle golden dashed circle around my own repositories.
+ * @param {PerimeterCtx} c
+ * @param {Record<string, any>} b2
  */
-export function drawPerimeter(b2, showTeams, showOrg) {
-  const V = graph.V, scene = graph.G.scene(), P = paletteScene();
-  const basic = (o) => new V.THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
-  const neutral = (o) => { o.raycast = () => {}; return o; };
-  const b2Grp = new V.THREE.Group();
-  const goldCol = P.humain.de;
-  const alaCol = P.vif;
-  const orgCol = P.fil.actif;
-
-  // 1. Subtle golden dashed circle around my own repositories.
-  {
-    const pts = [];
-    for (let i = 0; i < 160; i++) {
-      const a = (i / 160) * Math.PI * 2;
-      pts.push(new V.THREE.Vector3(Math.cos(a) * b2.myCircleR, 0.36, Math.sin(a) * b2.myCircleR));
-    }
-    const myRing = neutral(new V.THREE.LineLoop(
-      new V.THREE.BufferGeometry().setFromPoints(pts),
-      new V.THREE.LineDashedMaterial({
-        color: goldCol, transparent: true, opacity: P.clair ? 0.56 : 0.50,
-        dashSize: 3.5, gapSize: 5.5, depthWrite: false,
-      }),
-    ));
-    myRing.computeLineDistances();
-    myRing.renderOrder = -1;
-    b2Grp.add(myRing);
+function drawMyRing(c, b2) {
+  const { V, b2Grp, P, neutral, goldCol } = c;
+  const pts = [];
+  for (let i = 0; i < 160; i++) {
+    const a = (i / 160) * Math.PI * 2;
+    pts.push(new V.THREE.Vector3(Math.cos(a) * b2.myCircleR, 0.36, Math.sin(a) * b2.myCircleR));
   }
+  const myRing = neutral(new V.THREE.LineLoop(
+    new V.THREE.BufferGeometry().setFromPoints(pts),
+    new V.THREE.LineDashedMaterial({
+      color: goldCol, transparent: true, opacity: P.clair ? 0.56 : 0.50,
+      dashSize: 3.5, gapSize: 5.5, depthWrite: false,
+    }),
+  ));
+  myRing.computeLineDistances();
+  myRing.renderOrder = -1;
+  b2Grp.add(myRing);
+}
 
-  // 2. Annular sector quarters for each team I belong to.
+/**
+ * 2. Annular sector quarters for each team I belong to.
+ * @param {PerimeterCtx} c
+ * @param {Record<string, any>} b2
+ * @param {boolean} showTeams
+ */
+function drawQuarters(c, b2, showTeams) {
+  const { V, b2Grp, P, basic, neutral, alaCol } = c;
   if (showTeams) {
     for (const q of b2.quarters) {
       const segs = Math.max(24, Math.ceil((q.aEnd - q.aStart) * 32));
@@ -115,8 +116,16 @@ export function drawPerimeter(b2, showTeams, showOrg) {
       }
     }
   }
+}
 
-  // 3. Per-person satellite circles on the perimeter.
+/**
+ * 3. Per-person satellite circles on the perimeter.
+ * @param {PerimeterCtx} c
+ * @param {Record<string, any>} b2
+ * @param {boolean} showTeams
+ */
+function drawSatellites(c, b2, showTeams) {
+  const { V, b2Grp, P, basic, neutral, goldCol, alaCol } = c;
   for (const sat of b2.satellites) {
     if (!showTeams && !sat.standalone) continue;
     const satDisc = neutral(new V.THREE.Mesh(
@@ -146,8 +155,16 @@ export function drawPerimeter(b2, showTeams, showOrg) {
     satRing.userData.disc = sat;
     b2Grp.add(satRing);
   }
+}
 
-  // 4. Outer organization dotted ring + top badge (no counters).
+/**
+ * 4. Outer organization dotted ring + top badge (no counters).
+ * @param {PerimeterCtx} c
+ * @param {Record<string, any>} b2
+ * @param {boolean} showOrg
+ */
+function drawOrgRing(c, b2, showOrg) {
+  const { V, b2Grp, P, neutral, orgCol } = c;
   if (showOrg && b2.organization) {
     const orgPts = [];
     for (let i = 0; i < 200; i++) {
@@ -176,6 +193,26 @@ export function drawPerimeter(b2, showTeams, showOrg) {
       graph.b2OrgEl = el;
     }
   }
+}
+
+/**
+ * The perimeter on the ground: my golden dashed circle, the team quarters, the circle of each
+ * person, and the dotted circle of the organization.
+ */
+export function drawPerimeter(b2, showTeams, showOrg) {
+  const V = graph.V, scene = graph.G.scene(), P = paletteScene();
+  const basic = (o) => new V.THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
+  const neutral = (o) => { o.raycast = () => {}; return o; };
+  const b2Grp = new V.THREE.Group();
+  const goldCol = P.humain.de;
+  const alaCol = P.vif;
+  const orgCol = P.fil.actif;
+  /** @type {PerimeterCtx} */
+  const c = { V, P, b2Grp, basic, neutral, goldCol, alaCol, orgCol };
+  drawMyRing(c, b2);
+  drawQuarters(c, b2, showTeams);
+  drawSatellites(c, b2, showTeams);
+  drawOrgRing(c, b2, showOrg);
 
   scene.add(b2Grp);
   graph.iles.push({ il: null, grp: b2Grp, perimeter: { showTeams, showOrg } });
