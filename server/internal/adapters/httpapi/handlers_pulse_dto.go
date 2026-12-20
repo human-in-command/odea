@@ -27,10 +27,10 @@ type pulseZCodeSessionLimitsJSON struct {
 }
 
 type pulseMachineJSON struct {
-	Machine   string   `json:"machine"`
-	Kind      string   `json:"kind"`
-	Agents    []string `json:"agents"`
-	Listening int      `json:"listening"`
+	Machine   string              `json:"machine"`
+	Kind      domain.MachineKind  `json:"kind"`
+	Agents    []string            `json:"agents"`
+	Listening int                 `json:"listening"`
 }
 
 type pulseAgentItemJSON struct {
@@ -48,10 +48,10 @@ type pulseAgentItemJSON struct {
 }
 
 type pulseWakeupJSON struct {
-	Mode   string `json:"mode"`
-	Source string `json:"source"`
-	Yes    bool   `json:"yes"`
-	Reason string `json:"reason"`
+	Mode   domain.WakeMode `json:"mode"`
+	Source string          `json:"source"`
+	Yes    bool            `json:"yes"`
+	Reason string          `json:"reason"`
 }
 
 type pulseDisconnectionJSON struct {

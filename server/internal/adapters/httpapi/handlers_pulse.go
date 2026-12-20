@@ -261,7 +261,7 @@ func recordPulseMachineAgent(byMachine map[string]*pulseMachineJSON, machOrder [
 		machOrder = append(machOrder, ar.Machine)
 		byMachine[ar.Machine] = &pulseMachineJSON{
 			Machine:   ar.Machine,
-			Kind:      ar.MachineKind,
+			Kind:      domain.MachineKind(ar.MachineKind),
 			Agents:    []string{},
 			Listening: 0,
 		}
@@ -364,7 +364,7 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 		InTurn:          pf.inTurn,
 		WakeMode:        pr.WakeMode,
 		EffectiveMode:   effMode,
-		Wakeup:          pulseWakeupJSON{Mode: wakeupMode, Source: wakeupSource, Yes: hasDeliverer, Reason: wakeupReason},
+		Wakeup:          pulseWakeupJSON{Mode: domain.EffectiveWakeMode(wakeupMode), Source: wakeupSource, Yes: hasDeliverer, Reason: wakeupReason},
 		Adapter:         pr.Adapter,
 		SessionKey:      sessKeyVal,
 		StartedAt:       pr.StartedAt.UTC().Format(time.RFC3339Nano),
