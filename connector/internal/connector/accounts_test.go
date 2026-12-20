@@ -21,7 +21,7 @@ func (*fakeReader) MachineAccounts() ([]contract.LocalAccount, error) {
 func (*fakeReader) Identifier(contract.LocalAccount) string { return "anthropic:o:a" }
 func (f *fakeReader) ReadQuotas(contract.LocalAccount) (*contract.Quotas, error) {
 	f.readings++
-	return &contract.Quotas{Windows: []contract.Window{{Window: "semaine", Utilization: 70}}}, nil
+	return &contract.Quotas{Windows: []contract.Window{{Window: "week", Utilization: 70}}}, nil
 }
 func (*fakeReader) ReadQuotasCondition(contract.LocalAccount) string { return "" }
 func (*fakeReader) AllMeans() map[string]contract.Means {

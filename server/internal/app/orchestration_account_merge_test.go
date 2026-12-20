@@ -92,3 +92,7 @@ func TestInstallationProvidersNamesEveryProvider(t *testing.T) {
 		t.Fatalf("providers = %v", got)
 	}
 }
+
+func (*mergeRepoStub) GetActionByID(context.Context, int64) (domain.Action, error) {
+	return domain.Action{}, domain.ErrNotFound
+}

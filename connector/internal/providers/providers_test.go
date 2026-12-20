@@ -21,7 +21,7 @@ func TestPureReads(t *testing.T) {
 	}
 	z, _ := pyjson.Load([]byte(`{"limits": {"week": {"percent": 3.5}}, "source": "api"}`))
 	fz, fiab := ZaiWindows(z)
-	if len(fz) != 1 || fz[0].Window != "semaine" || fz[0].Utilization != 3.5 || fz[0].ResetAt != "" || fiab != "" {
+	if len(fz) != 1 || fz[0].Window != "week" || fz[0].Utilization != 3.5 || fz[0].ResetAt != "" || fiab != "" {
 		t.Errorf("%+v %q", fz, fiab)
 	}
 	if _, fiab := ZaiWindows(pyjson.O("limits", pyjson.New())); fiab != contract.Assumed {
@@ -54,10 +54,10 @@ func TestAnthropicLimitsAndFallback(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("expected 2 windows, got %+v", got)
 	}
-	if got[0].Scope != "" || got[0].Window != "semaine" || got[0].Utilization != 74 || got[0].ResetAt != "2026-12-03T05:00:00Z" {
+	if got[0].Scope != "" || got[0].Window != "week" || got[0].Utilization != 74 || got[0].ResetAt != "2026-12-03T05:00:00Z" {
 		t.Errorf("weekly_all mismatch: %+v", got[0])
 	}
-	if got[1].Scope != "fable" || got[1].Window != "semaine" || got[1].Utilization != 35 {
+	if got[1].Scope != "fable" || got[1].Window != "week" || got[1].Utilization != 35 {
 		t.Errorf("fable mismatch: %+v", got[1])
 	}
 
