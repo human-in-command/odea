@@ -22852,9 +22852,13 @@ components:
           - string
           - 'null'
         handoffs_succeeded:
-          type: integer
+          type:
+          - integer
+          - 'null'
         handoffs_total:
-          type: integer
+          type:
+          - integer
+          - 'null'
         local_calls:
           type:
           - integer
@@ -22900,7 +22904,9 @@ components:
         until:
           type: string
         wakes_count:
-          type: integer
+          type:
+          - integer
+          - 'null'
     Apiv3UsageLineageStep:
       type: object
       required:

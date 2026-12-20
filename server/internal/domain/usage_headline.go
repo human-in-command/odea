@@ -40,7 +40,8 @@ func headlineCase(v apiv3.QuotaForecastVerdict) apiv3.UsageHeadlineCase {
 // BuildUsageHeadline builds the overview headline from the paid windows'
 // ForecastQuota / ForecastMonth verdicts (the most pressing one decides), and
 // from the span's sessions, measures and handoffs. Without a paid window, or
-// with only unknown verdicts, the case is `insufficient`. Calls by tier are
+// with only unknown verdicts, the case is `insufficient`. Handoff and wake
+// counts are null when the handoffs block is unknown. Calls by tier are
 // known only when every session of that tier reports them: otherwise null.
 func BuildUsageHeadline(
 	sessions []apiv3.UsageSessionItem,
@@ -61,9 +62,8 @@ func BuildUsageHeadline(
 	}
 	applyHeadlineCalls(&h, sessions)
 	if handoffs != nil {
-		h.HandoffsSucceeded = handoffs.Succeeded
-		h.HandoffsTotal = handoffs.Succeeded + handoffs.Failed
-		h.WakesCount = handoffs.Sleep.Woken
+		succeeded, total, wakes := handoffs.Succeeded, handoffs.Succeeded+handoffs.Failed, handoffs.Sleep.Woken
+		h.HandoffsSucceeded, h.HandoffsTotal, h.WakesCount = &succeeded, &total, &wakes
 	}
 	return h
 }

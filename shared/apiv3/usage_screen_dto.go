@@ -70,9 +70,9 @@ type UsageHeadline struct {
 	PaidSharePct        *float64           `json:"paid_share_pct"`
 	FreeSharePct        *float64           `json:"free_share_pct"`
 	LocalSharePct       *float64           `json:"local_share_pct"`
-	HandoffsSucceeded   int                `json:"handoffs_succeeded"`
-	HandoffsTotal       int                `json:"handoffs_total"`
-	WakesCount          int                `json:"wakes_count"`
+	HandoffsSucceeded   *int               `json:"handoffs_succeeded"`
+	HandoffsTotal       *int               `json:"handoffs_total"`
+	WakesCount          *int               `json:"wakes_count"`
 }
 
 // UsagePaidQuotaReserve describes the volume consumed on a paid quota reserve

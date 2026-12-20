@@ -515,7 +515,12 @@ func TestBuildUsageHeadlineCallsAndSharesByTier(t *testing.T) {
 		t.Fatalf("an unreported tier must give null calls and no share, got free=%v share=%v", partial.FreeCalls, partial.PaidSharePct)
 	}
 	withHandoffs := BuildUsageHeadline(nil, apiv3.UsageMeasureTotals{}, nil, &apiv3.UsageHandoffsSummary{Succeeded: 3, Failed: 1, Sleep: apiv3.UsageSleepSummary{Woken: 2}}, since, until)
-	if withHandoffs.HandoffsSucceeded != 3 || withHandoffs.HandoffsTotal != 4 || withHandoffs.WakesCount != 2 {
-		t.Fatalf("handoffs = %d/%d wakes %d, want 3/4 and 2", withHandoffs.HandoffsSucceeded, withHandoffs.HandoffsTotal, withHandoffs.WakesCount)
+	if withHandoffs.HandoffsSucceeded == nil || *withHandoffs.HandoffsSucceeded != 3 ||
+		withHandoffs.HandoffsTotal == nil || *withHandoffs.HandoffsTotal != 4 ||
+		withHandoffs.WakesCount == nil || *withHandoffs.WakesCount != 2 {
+		t.Fatalf("handoffs = %v/%v wakes %v, want 3/4 and 2", withHandoffs.HandoffsSucceeded, withHandoffs.HandoffsTotal, withHandoffs.WakesCount)
+	}
+	if h.HandoffsSucceeded != nil || h.HandoffsTotal != nil || h.WakesCount != nil {
+		t.Fatalf("unknown handoffs must give null counts, got %v/%v/%v", h.HandoffsSucceeded, h.HandoffsTotal, h.WakesCount)
 	}
 }

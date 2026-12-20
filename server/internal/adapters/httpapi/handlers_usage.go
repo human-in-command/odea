@@ -222,7 +222,9 @@ func (rt *Router) computeUsageView(
 	}
 
 	view.screen = domain.BuildUsageScreen(win, filters, domainInputs, view.snap.RepoSlots)
-	if rt.deps.Sessions != nil && view.loadErr == nil {
+	// Subscriptions are owner-wide (accounts, paces) and cannot be bounded to
+	// spaces: an agent session never gets them.
+	if rt.deps.Sessions != nil && view.loadErr == nil && actor.Kind != domain.ActorSession {
 		now := rt.deps.Clock.Now().UTC()
 		if data, err := rt.deps.Sessions.GetUsageSubscriptionsData(ctx, actor.UserID, now); err == nil {
 			sub := domain.BuildUsageSubscriptions(data.Accounts, data.History, now.Add(-24*time.Hour), now)

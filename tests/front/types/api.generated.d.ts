@@ -673,9 +673,9 @@ export interface Apiv3UsageHeadline {
   paid_share_pct: number | null;
   free_share_pct: number | null;
   local_share_pct: number | null;
-  handoffs_succeeded: number;
-  handoffs_total: number;
-  wakes_count: number;
+  handoffs_succeeded: number | null;
+  handoffs_total: number | null;
+  wakes_count: number | null;
 }
 
 /** Go: odea/shared/apiv3.UsageHeadlineCase */

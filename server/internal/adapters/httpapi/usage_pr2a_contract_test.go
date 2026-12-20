@@ -186,9 +186,15 @@ func TestUsageEndpointAccessControlAndSpaceIsolation(t *testing.T) {
 		}
 	}
 
-	// 4b. Handoffs are owner-wide and not bounded to spaces: an agent never gets them.
-	if rec := callRouterHandler(t, rt.handleUsage, sessActor, "/api/v3/usage?window=24h"); strings.Contains(rec.Body.String(), `"handoffs"`) {
-		t.Fatalf("agent session response must not carry owner-wide handoffs: %s", rec.Body.String())
+	// 4b. Handoffs and subscriptions are owner-wide and not bounded to spaces: an agent never gets them.
+	agentBody := callRouterHandler(t, rt.handleUsage, sessActor, "/api/v3/usage?window=24h").Body.String()
+	for _, owned := range []string{`"handoffs":{`, `"subscriptions":{`} {
+		if strings.Contains(agentBody, owned) {
+			t.Fatalf("agent session response must not carry %s: %s", owned, agentBody)
+		}
+	}
+	if !strings.Contains(agentBody, `"handoffs_succeeded":null`) {
+		t.Fatalf("agent headline handoff counts must be null, not 0: %s", agentBody)
 	}
 
 	// 5. Owner operator with context=work sees the exact same single session 101 as the work agent.
