@@ -485,9 +485,9 @@
     "ContentRepository": 182,
     "MachineRepository": 59,
     "MessagingRepository": 159,
-    "OrchestrationRepository": 151,
+    "OrchestrationRepository": 153,
     "ProjectsRepository": 85,
-    "SessionRepository": 77,
+    "SessionRepository": 79,
     "UIRepository": 229,
     "WorkerRepository": 76
   },
