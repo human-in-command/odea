@@ -305,8 +305,8 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 	if got := postAuthor["display_name"]; got != partnerDisplayName {
 		t.Fatalf("POST /api/v3/ui/message author.display_name = %v, want %q", got, partnerDisplayName)
 	}
-	if got := postAuthor["handle"]; got != partnerLogin+"@agora" {
-		t.Fatalf("POST /api/v3/ui/message author.handle = %v, want %q", got, partnerLogin+"@agora")
+	if got := postAuthor["handle"]; got != partnerLogin+"@odea" {
+		t.Fatalf("POST /api/v3/ui/message author.handle = %v, want %q", got, partnerLogin+"@odea")
 	}
 
 	// Verify GET /api/v3/threads/{id}/messages returns display_name too
@@ -326,8 +326,8 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 			if author["display_name"] != partnerDisplayName {
 				t.Fatalf("GET messages author.display_name = %v, want %q", author["display_name"], partnerDisplayName)
 			}
-			if author["handle"] != partnerLogin+"@agora" {
-				t.Fatalf("GET messages author.handle = %v, want %q", author["handle"], partnerLogin+"@agora")
+			if author["handle"] != partnerLogin+"@odea" {
+				t.Fatalf("GET messages author.handle = %v, want %q", author["handle"], partnerLogin+"@odea")
 			}
 			foundPartnerMsg = true
 		}
@@ -497,7 +497,7 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 				t.Fatalf("thread participant state = %v, want busy", pObj["state"])
 			}
 		}
-		if pObj["handle"] == partnerLogin+"@agora" {
+		if pObj["handle"] == partnerLogin+"@odea" {
 			foundPartnerPart = true
 			if pObj["name"] != partnerDisplayName || pObj["display_name"] != partnerDisplayName {
 				t.Fatalf("thread human participant name/display_name = %v / %v, want %q", pObj["name"], pObj["display_name"], partnerDisplayName)
@@ -521,7 +521,7 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		t.Fatalf("shared session %s not found in thread participants: %s", sharedSessCode, thRaw)
 	}
 	if !foundPartnerPart {
-		t.Fatalf("partner human participant %s not found in thread participants: %s", partnerLogin+"@agora", thRaw)
+		t.Fatalf("partner human participant %s not found in thread participants: %s", partnerLogin+"@odea", thRaw)
 	}
 
 	// Check GET /api/v3/ui/overview for User 2: includes shared thread and shared session, excludes private thread/session

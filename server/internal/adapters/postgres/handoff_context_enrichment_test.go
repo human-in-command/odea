@@ -104,7 +104,7 @@ func TestHandoffContextEnrichmentPG17(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle,
 			owner_user_id, handoff_note, reason, requested_at, deposited_at, trigger_kind)
-		VALUES ($1, $2, 'hibernated', 'operator', 'hctx@agora', $3, 'Preserved state.', 'warm hibernate', $4, $4, 'hibernate')
+		VALUES ($1, $2, 'hibernated', 'operator', 'hctx@odea', $3, 'Preserved state.', 'warm hibernate', $4, $4, 'hibernate')
 	`, hibSess, agentID, ownerID, now.Add(-30*time.Minute)); err != nil {
 		t.Fatalf("seed hibernated handoff: %v", err)
 	}

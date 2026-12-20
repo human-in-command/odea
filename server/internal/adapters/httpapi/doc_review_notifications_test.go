@@ -138,7 +138,7 @@ func newDocNotifyEnv(t *testing.T) *docNotifyEnv {
 	must("author", pool.QueryRow(ctx, `INSERT INTO agents (machine_id, agent_type, name, repo, created_at, last_seen_at)
 		VALUES ($1, 'ai', 'author', 'agora', $2, $2) RETURNING id`, e.machineID, now).Scan(&e.authorID))
 	must("human", pool.QueryRow(ctx, `INSERT INTO agents (machine_id, agent_type, name, repo, user_id, created_at, last_seen_at)
-		VALUES ($1, 'human', 'notifyop', 'agora', $2, $3, $3) RETURNING id`, e.machineID, e.userID, now).Scan(&e.humanID))
+		VALUES ($1, 'human', 'notifyop', 'odea', $2, $3, $3) RETURNING id`, e.machineID, e.userID, now).Scan(&e.humanID))
 	must("author session", pool.QueryRow(ctx, `INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at)
 		VALUES ($1, 'auth1', 'cli', 'poll', $2, $2) RETURNING id`, e.authorID, now).Scan(&e.authorSes))
 	must("thread", pool.QueryRow(ctx, `INSERT INTO threads (subject, owner_user_id, created_by, created_session, state, scope, created_at, last_activity_at)

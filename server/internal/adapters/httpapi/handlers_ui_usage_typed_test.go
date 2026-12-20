@@ -127,3 +127,122 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 		}
 	}
 }
+
+func TestUIUsageResponseExtendedContract(t *testing.T) {
+	t.Parallel()
+
+	calls := int64(12)
+	input := int64(400)
+	cacheRead := int64(900)
+	output := int64(80)
+	tier := apiv3.BillingTierPaid
+	step := 1800
+	lineageCount := 1
+	tokens := int64(5600000000)
+	consumedPct := 47.0
+	zeroPace := 0.0
+	resp := uiUsageResponse{
+		Filter: &apiv3.UsageFilterState{
+			Window:      apiv3.UsageWindow24h,
+			BillingTier: &tier,
+			Metric:      apiv3.UsageMetricCalls,
+			GroupBy:     apiv3.UsageGroupByBillingTier,
+		},
+		Headline: &apiv3.UsageHeadline{
+			Case: apiv3.UsageHeadlineHolds,
+			Measures: apiv3.UsageMeasureTotals{
+				Calls:             &calls,
+				Input:             &input,
+				CacheWrite:        nil,
+				CacheWritePartial: false,
+				CacheRead:         &cacheRead,
+				Output:            &output,
+				TotalInput:        nil,
+				TotalInputPartial: true,
+			},
+		},
+		Subscriptions: &apiv3.UsageSubscriptionsSummary{
+			Paid: []apiv3.UsagePaidQuotaWindow{
+				{
+					ToolAccountID: 1,
+					AccountLabel:  "main",
+					Provider:      "provider-a",
+					Scope:         "default",
+					Window:        "week",
+					Verdict:       apiv3.QuotaForecastVerdictHolds,
+					RecentPace:    nil,
+					UsualPace:     &zeroPace,
+					Reserve: &apiv3.UsagePaidQuotaReserve{
+						Tokens:        &tokens,
+						Calls:         nil,
+						CallsMeasure:  apiv3.MeasureNotReported,
+						ConsumedPct:   &consumedPct,
+						PreviousCycle: false,
+					},
+				},
+				{
+					ToolAccountID: 2,
+					AccountLabel:  "secondary",
+					Provider:      "provider-b",
+					Scope:         "default",
+					Window:        "week",
+					Verdict:       apiv3.QuotaForecastVerdictUnknown,
+					RecentPace:    nil,
+					UsualPace:     nil,
+					Reserve:       nil,
+				},
+			},
+			Free:  []apiv3.UsageAccountActivity{},
+			Local: []apiv3.UsageAccountActivity{},
+		},
+		Rhythm: &apiv3.UsageRhythm{
+			StepS:    step,
+			BarCount: 1,
+			Bars: []apiv3.UsageRhythmBar{{
+				Bar: 0,
+				Measures: apiv3.UsageMeasureTotals{
+					Calls: &calls, Input: &input, CacheRead: &cacheRead, Output: &output,
+				},
+			}},
+		},
+		Sessions: []uiUsageSessionItem{{
+			ID:           9,
+			Spaces:       []string{},
+			LineageCount: &lineageCount,
+			Lineage: []apiv3.UsageLineageStep{{
+				SessionID: 9,
+				Tool:      "tool-a",
+			}},
+		}},
+	}
+	raw, err := json.Marshal(resp)
+	if err != nil {
+		t.Fatalf("marshal extended response: %v", err)
+	}
+	body := string(raw)
+	for _, want := range []string{
+		`"filter":{`,
+		`"billing_tier":"paid"`,
+		`"headline":{`,
+		`"case":"holds"`,
+		`"cache_write":null`,
+		`"total_input":null`,
+		`"total_input_partial":true`,
+		`"recent_pace":null`,
+		`"usual_pace":0`,
+		`"reserve":{"tokens":5600000000,"calls":null,"calls_measure":"not_reported","consumed_pct":47,"previous_cycle":false}`,
+		`"reserve":null`,
+		`"rhythm":{`,
+		`"lineage_count":1`,
+		`"lineage":[{`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %s in %s", want, body)
+		}
+	}
+	for _, omitted := range []string{`"handoffs"`, `"context_cost"`, `"compare"`} {
+		if strings.Contains(body, omitted) {
+			t.Fatalf("expected unset optional field %s to be omitted in %s", omitted, body)
+		}
+	}
+}

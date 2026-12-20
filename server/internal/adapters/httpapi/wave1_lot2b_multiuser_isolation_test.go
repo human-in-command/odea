@@ -380,7 +380,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 		resp, _, raw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 			"subject":      "Work Session Attempt",
 			"team_id":      teamID,
-			"participants": []string{"user-b@agora"},
+			"participants": []string{"user-b@odea"},
 		}, hdrAWork)
 		if resp.StatusCode != http.StatusNotFound && resp.StatusCode != http.StatusForbidden {
 			t.Fatalf("work session opening team thread: status=%d, want 404/403 (body=%s)", resp.StatusCode, raw)
@@ -390,7 +390,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 		resp, _, raw = doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 			"subject":      "Listen-Only Liaison Attempt",
 			"team_id":      teamID,
-			"participants": []string{"user-b@agora"},
+			"participants": []string{"user-b@odea"},
 		}, hdrALiaison)
 		if resp.StatusCode != http.StatusNotFound && resp.StatusCode != http.StatusForbidden {
 			t.Fatalf("listen-only liaison opening team thread: status=%d, want 404/403 (body=%s)", resp.StatusCode, raw)
@@ -467,7 +467,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 		resp, body, raw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 			"subject":      "Cross-Owner Masking Thread",
 			"team_id":      teamID,
-			"participants": []string{fmt.Sprintf("dispo:%d", availBID), "user-a@agora"},
+			"participants": []string{fmt.Sprintf("dispo:%d", availBID), "user-a@odea"},
 		}, hdrALiaison)
 		if resp.StatusCode != http.StatusCreated {
 			t.Fatalf("create masking thread: status=%d body=%s", resp.StatusCode, raw)

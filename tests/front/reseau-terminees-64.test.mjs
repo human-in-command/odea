@@ -31,11 +31,11 @@ function fenetre() {
     threads: [
       { id: 1, sessions: [{ code: 'a', messages: 2 }, { code: 'x', messages: 1 }], members: [], humans: [] },
       { id: 2, sessions: [{ code: 'x', messages: 3 }], members: [], humans: [] },
-      { id: 3, sessions: [{ code: 'y', messages: 1 }], members: [], humans: [{ handle: 'emma@agora', messages: 1 }] },
+      { id: 3, sessions: [{ code: 'y', messages: 1 }], members: [], humans: [{ handle: 'emma@odea', messages: 1 }] },
       { id: 4, sessions: [{ code: 'z', messages: 1 }], members: ['y'], humans: [] },
       { id: 5, sessions: [{ code: 'b', messages: 1 }], members: [], humans: [] },
     ],
-    humans: [{ handle: 'emma@agora', threads: [{ thread_id: 3, messages: 1 }] }],
+    humans: [{ handle: 'emma@odea', threads: [{ thread_id: 3, messages: 1 }] }],
   };
 }
 const codes = (w) => w.sessions.map((s) => s.code).sort().join(',');

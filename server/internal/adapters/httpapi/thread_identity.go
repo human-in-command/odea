@@ -75,7 +75,7 @@ func participantHandleV3(p domain.ThreadParticipant, agentsMap map[int64]agentId
 		return ident.Handle
 	}
 	if isHumanAgentType(p.AgentType) {
-		return p.AgentName + "@agora"
+		return domain.FormatHumanHandle(p.AgentName)
 	}
 	return p.Handle()
 }

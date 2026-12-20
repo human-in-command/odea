@@ -122,7 +122,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 			INSERT INTO actions (
 				type, target_installation_id, target_tool_account_id,
 				requester_kind, requester_handle, depth, state, parameters, result, requested_at, finished_at
-			) VALUES ('odea/host.session.spawn', $1, $2, 'operator', 'hib_op@agora', 1, 'done', $3, $4, $5, $5)
+			) VALUES ('odea/host.session.spawn', $1, $2, 'operator', 'hib_op@odea', 1, 'done', $3, $4, $5, $5)
 		`, instID, toolAccountID, paramsJSON, resJSON, startedAt); err != nil {
 			t.Fatalf("seed spawn action for %s: %v", code, err)
 		}
@@ -286,7 +286,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 			session_id, agent_id, state, requester_kind, requester_handle,
 			owner_user_id, parameters, handoff_note, trigger_kind, deposited_at
 		) VALUES (
-			$1, $2, 'hibernated', 'operator', 'hib_op@agora',
+			$1, $2, 'hibernated', 'operator', 'hib_op@odea',
 			$3, '{"tool":"claude-code","depth":1}'::jsonb, 'Wake me on cron.', 'hibernate', $4
 		) RETURNING id
 	`, sess2ID, agentID, ownerID, baseNow.Add(-10*time.Minute)).Scan(&h2ID); err != nil {
@@ -339,7 +339,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 			session_id, agent_id, state, requester_kind, requester_handle,
 			owner_user_id, parameters, handoff_note, trigger_kind, deposited_at
 		) VALUES (
-			$1, $2, 'hibernated', 'operator', 'hib_op@agora',
+			$1, $2, 'hibernated', 'operator', 'hib_op@odea',
 			$3, '{"tool":"claude-code","depth":1}'::jsonb, 'Suspended test.', 'hibernate', $4
 		) RETURNING id
 	`, sess3ID, agentID, ownerID, baseNow.Add(-5*time.Minute)).Scan(&h3ID); err != nil {
@@ -432,7 +432,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 			session_id, agent_id, state, requester_kind, requester_handle,
 			owner_user_id, parameters, handoff_note, trigger_kind, deposited_at
 		) VALUES (
-			$1, $2, 'hibernated', 'operator', 'hib_op@agora',
+			$1, $2, 'hibernated', 'operator', 'hib_op@odea',
 			$3, '{"tool":"codex","depth":1}'::jsonb, 'ZDR test.', 'hibernate', $4
 		) RETURNING id
 	`, sess4ID, codexAgentID, ownerID, baseNow.Add(-5*time.Minute)).Scan(&h4ID); err != nil {
@@ -480,7 +480,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 			session_id, agent_id, state, requester_kind, requester_handle,
 			owner_user_id, parameters, handoff_note, trigger_kind, deposited_at
 		) VALUES (
-			$1, $2, 'hibernated', 'operator', 'hib_op@agora',
+			$1, $2, 'hibernated', 'operator', 'hib_op@odea',
 			$3, '{"tool":"claude-code","depth":1}'::jsonb, 'Repo approval test.', 'hibernate', $4
 		) RETURNING id
 	`, sess5ID, agentID, ownerID, baseNow.Add(-5*time.Minute)).Scan(&h5ID); err != nil {
@@ -603,7 +603,7 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 			INSERT INTO actions (
 				type, target_installation_id, target_tool_account_id,
 				requester_kind, requester_handle, depth, state, parameters, result, requested_at, finished_at
-			) VALUES ('odea/host.session.spawn', $1, $2, 'operator', 'hib_guard@agora', 1, 'done', $3, $4, $5, $5)
+			) VALUES ('odea/host.session.spawn', $1, $2, 'operator', 'hib_guard@odea', 1, 'done', $3, $4, $5, $5)
 		`, instID, toolAccountID, paramsJSON, resJSON, startedAt); err != nil {
 			t.Fatalf("seed spawn action for %s: %v", code, err)
 		}
@@ -781,7 +781,7 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 		INSERT INTO handoffs (
 			session_id, agent_id, state, requester_kind, requester_handle,
 			owner_user_id, trigger_kind, requested_at, abandoned_at, reason
-		) VALUES ($1, $2, 'abandoned', 'operator', 'hib_guard@agora', $3, 'hibernate', $4, $5, 'timed out')
+		) VALUES ($1, $2, 'abandoned', 'operator', 'hib_guard@odea', $3, 'hibernate', $4, $5, 'timed out')
 	`, sess2ID, agentID, ownerID, baseNow.Add(-30*time.Minute), baseNow.Add(-15*time.Minute)); err != nil {
 		t.Fatalf("seed abandoned hibernate handoff: %v", err)
 	}
@@ -939,7 +939,7 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 			INSERT INTO actions (
 				type, target_installation_id, target_tool_account_id,
 				requester_kind, requester_handle, depth, state, parameters, requested_at, finished_at
-			) VALUES ('odea/host.session.spawn', $1, $2, 'operator', 'hib_batch@agora', 1, 'done', $3, $4, $4)
+			) VALUES ('odea/host.session.spawn', $1, $2, 'operator', 'hib_batch@odea', 1, 'done', $3, $4, $4)
 			RETURNING id
 		`, instID, toolAccountID, paramsJSON, startedAt).Scan(&spawnActID); err != nil {
 			t.Fatalf("seed spawn action for %s: %v", code, err)
@@ -1193,7 +1193,7 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 			INSERT INTO actions (
 				type, target_installation_id, target_tool_account_id,
 				requester_kind, requester_handle, depth, state, parameters, result, requested_at, finished_at
-			) VALUES ('odea/host.session.spawn', $1, $2, 'operator', 'hib_del@agora', 1, 'done', $3, $4, $5, $5)
+			) VALUES ('odea/host.session.spawn', $1, $2, 'operator', 'hib_del@odea', 1, 'done', $3, $4, $5, $5)
 		`, instID, toolAccountID, paramsJSON, resJSON, baseNow.Add(-50*time.Minute)); err != nil {
 			t.Fatalf("seed spawn action for %s: %v", code, err)
 		}
@@ -1281,7 +1281,7 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle,
 			owner_user_id, parameters, handoff_note, reason, requested_at, due_at, trigger_kind)
-		VALUES ($1, $2, 'launch', 'operator', 'hib_del@agora', $3, $4::jsonb, 'credit switch', 'credit', $5, $6, 'auto')
+		VALUES ($1, $2, 'launch', 'operator', 'hib_del@odea', $3, $4::jsonb, 'credit switch', 'credit', $5, $6, 'auto')
 	`, sessE, agentID, ownerID, `{"credit_switch": true}`, baseNow.Add(-10*time.Minute), baseNow.Add(50*time.Minute)); err != nil {
 		t.Fatalf("seed credit-switch handoff: %v", err)
 	}

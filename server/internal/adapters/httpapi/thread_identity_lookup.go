@@ -91,7 +91,7 @@ func (rt *Router) loadAgentIdentityRows(ctx context.Context, viewerUserID int64,
 			         ELSE ''
 			       END,
 			       m.name, a.agent_type, COALESCE(NULLIF(a.repo, ''), 'aucun'),
-			       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora' ELSE a.name || '@' || m.name END,
+			       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
 			       COALESCE(a.user_id, m.owner_user_id, 0),
 			       COALESCE(NULLIF(ou.display_name, ''), ou.login, '')
 			FROM agents a

@@ -271,7 +271,7 @@ func TestE2EFullRecette(t *testing.T) {
 			withJSON(t, map[string]any{
 				"subject":      uniqueName("Recette Messaging Thread"),
 				"goal":         "Initial goal",
-				"participants": []string{c.adminLogin + "@agora"},
+				"participants": []string{c.adminLogin + "@odea"},
 				"message":      "Initial seed message",
 			}),
 		)
@@ -371,7 +371,7 @@ func TestE2EFullRecette(t *testing.T) {
 			c.authSession(agent.IDStr),
 			withJSON(t, map[string]any{
 				"content": questionText,
-				"to":      []string{c.adminLogin + "@agora"},
+				"to":      []string{c.adminLogin + "@odea"},
 				"options": []map[string]any{
 					{"label": "Yes, proceed"},
 					{"label": "Hold for review"},
@@ -416,7 +416,7 @@ func TestE2EFullRecette(t *testing.T) {
 			c.authSession(agent.IDStr),
 			withJSON(t, map[string]any{
 				"content": uniqueName("Closable question"),
-				"to":      []string{c.adminLogin + "@agora"},
+				"to":      []string{c.adminLogin + "@odea"},
 			}),
 		)
 		if rAsk2.Status != http.StatusOK && rAsk2.Status != http.StatusCreated {
@@ -470,7 +470,7 @@ func TestE2EFullRecette(t *testing.T) {
 			c.authSession(agent.IDStr),
 			withJSON(t, map[string]any{
 				"subject":      uniqueName("Recette Wakeups Thread"),
-				"participants": []string{c.adminLogin + "@agora"},
+				"participants": []string{c.adminLogin + "@odea"},
 				"message":      "Wakeup test start",
 			}),
 		)
@@ -610,7 +610,7 @@ func TestE2EFullRecette(t *testing.T) {
 			c.authSession(agent.IDStr),
 			withJSON(t, map[string]any{
 				"subject":      uniqueName("Recette Content Thread"),
-				"participants": []string{c.adminLogin + "@agora"},
+				"participants": []string{c.adminLogin + "@odea"},
 				"message":      "Content verification start",
 			}),
 		)
@@ -778,7 +778,7 @@ func TestE2EFullRecette(t *testing.T) {
 			c.authSession(agent.IDStr),
 			withJSON(t, map[string]any{
 				"subject":      uniqueName("Recette Guest Gateway Thread"),
-				"participants": []string{c.adminLogin + "@agora"},
+				"participants": []string{c.adminLogin + "@odea"},
 				"message":      seedText,
 			}),
 		)
@@ -1050,7 +1050,7 @@ func TestE2EFullRecette(t *testing.T) {
 			c.authSession(extAgent.IDStr),
 			withJSON(t, map[string]any{
 				"subject":      uniqueName("External Confidentiality Thread"),
-				"participants": []string{c.adminLogin + "@agora"},
+				"participants": []string{c.adminLogin + "@odea"},
 				"message":      "Preparing external thread",
 			}),
 		)
@@ -1206,7 +1206,7 @@ func TestE2EFullRecette(t *testing.T) {
 			authConnSess(sessIDStr),
 			withJSON(t, map[string]any{
 				"subject":      uniqueName("Recette Delivery & SSE Thread"),
-				"participants": []string{c.adminLogin + "@agora"},
+				"participants": []string{c.adminLogin + "@odea"},
 				"message":      "Ready for delivery loop",
 			}),
 		)
