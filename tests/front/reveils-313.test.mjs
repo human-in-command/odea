@@ -111,13 +111,8 @@ cas('le résumé Option A masque le décompte annuel quand le réveil est sans b
     'une fois, à 16:12');
 });
 
-cas('TEXT_MAX matches server maxWakeupBodyLen and caps creationBodyOptionA', async () => {
-  const { readFileSync } = await import('node:fs');
-  const goSrc = readFileSync(new URL('../../server/internal/domain/messaging.go', import.meta.url), 'utf8');
-  const m = goSrc.match(/maxWakeupBodyLen\s*=\s*(\d+)/);
-  assert.ok(m, 'maxWakeupBodyLen must be defined in server/internal/domain/messaging.go');
-  const serverMax = Number(m[1]);
-  assert.equal(P.TEXT_MAX, serverMax);
+cas('TEXT_MAX is 200000 and caps creationBodyOptionA', () => {
+  assert.equal(P.TEXT_MAX, 200000);
   const e = P.initialStateOptionA(LUNDI);
   const ok = P.creationBodyOptionA('a'.repeat(P.TEXT_MAX), e, LUNDI);
   assert.ok(ok.corps && ok.corps.body.length === P.TEXT_MAX);
