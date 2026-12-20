@@ -3,10 +3,12 @@ package operations
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // -- the others --
@@ -117,7 +119,13 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	if r.Has("trees") {
-		t := formatPulseTrees(r)
+		var payload struct {
+			Trees []apiv3.PulsePersonTree `json:"trees"`
+		}
+		if err := decodePyJSON(raw, &payload); err != nil {
+			return Output{}, fmt.Errorf("decode pulse trees: %w", err)
+		}
+		t := formatPulseTrees(payload.Trees)
 		if t == "" {
 			t = "nobody"
 		}
@@ -195,81 +203,74 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 	return Output{Text: t, Raw: raw}, nil
 }
 
-func formatPulseTrees(r *pyjson.Object) string {
+func formatPulseTrees(trees []apiv3.PulsePersonTree) string {
 	var lines []string
-	for _, item := range iterable(pyjson.Or(r.Get("trees"), []any{})) {
-		treeObj := pyjson.Obj(item)
-		if treeObj == nil {
+	for _, tree := range trees {
+		if len(tree.Roots) == 0 {
 			continue
 		}
-		roots := iterable(pyjson.Or(treeObj.Get("roots"), []any{}))
-		if len(roots) == 0 {
-			continue
-		}
-		person := strings.TrimSpace(s(treeObj.Get("person")))
+		person := strings.TrimSpace(tree.Person)
 		if person == "" {
-			if oid := s(treeObj.Get("owner_user_id")); oid != "" {
-				person = "person #" + oid
+			if tree.OwnerUserID != 0 {
+				person = "person #" + strconv.FormatInt(tree.OwnerUserID, 10)
 			} else {
 				person = "person"
 			}
 		}
 		lines = append(lines, person)
-		appendPulseTreeNodes(&lines, roots, 0)
+		appendPulseTreeNodes(&lines, tree.Roots, 0)
 	}
 	return attached(lines)
 }
 
-func appendPulseTreeNodes(lines *[]string, nodes []any, depth int) {
+func appendPulseTreeNodes(lines *[]string, nodes []apiv3.PulseTreeNode, depth int) {
 	indent := strings.Repeat("  ", depth+1)
-	for _, rawNode := range nodes {
-		node := pyjson.Obj(rawNode)
-		if node == nil {
-			continue
-		}
+	for _, node := range nodes {
 		*lines = append(*lines, indent+formatPulseTreeNodeLine(node, depth))
-		if children := iterable(pyjson.Or(node.Get("children"), []any{})); len(children) > 0 {
-			appendPulseTreeNodes(lines, children, depth+1)
+		if len(node.Children) > 0 {
+			appendPulseTreeNodes(lines, node.Children, depth+1)
 		}
 	}
 }
 
-func formatPulseTreeNodeLine(node *pyjson.Object, depth int) string {
-	handle := s(node.Get("handle"))
-	code := s(node.Get("code"))
+func formatPulseTreeNodeLine(node apiv3.PulseTreeNode, depth int) string {
+	handle := node.Handle
+	code := node.Code
 	title := handle
 	if code != "" {
 		title += "#" + code
 	}
-	if role := node.Get("role"); pyjson.Truthy(role) {
-		title += " \"" + s(role) + "\""
+	if node.Role != nil && *node.Role != "" {
+		title += " \"" + *node.Role + "\""
 	}
-	if code == "" && strings.Contains(handle, "@") {
-		title += " #" + s(pyjson.Or(node.Get("session_id"), node.Get("id")))
+	if code == "" && strings.Contains(handle, "@") && node.SessionID != 0 {
+		title += " #" + strconv.FormatInt(node.SessionID, 10)
 	}
-	state := stateLabel(s(pyjson.Or(node.Get("state"), "?")))
+	rawState := string(node.State)
+	if rawState == "" {
+		rawState = "?"
+	}
+	state := stateLabel(rawState)
 	bits := []string{title, state}
-	if depth == 0 && pyjson.Truthy(node.Get("launcher")) {
-		bits = append(bits, "launched by "+s(node.Get("launcher")))
+	if depth == 0 && node.Launcher != nil && *node.Launcher != "" {
+		bits = append(bits, "launched by "+*node.Launcher)
 	}
-	if thBit := formatPulseLaunchThread(pyjson.Obj(node.Get("launch_thread"))); thBit != "" {
+	if thBit := formatPulseLaunchThread(node.LaunchThread); thBit != "" {
 		bits = append(bits, thBit)
 	}
 	return strings.Join(bits, " · ")
 }
 
-func formatPulseLaunchThread(lt *pyjson.Object) string {
-	if lt == nil || !pyjson.Truthy(lt.Get("thread_id")) {
+func formatPulseLaunchThread(lt *apiv3.PulseLaunchThread) string {
+	if lt == nil || lt.ThreadID == 0 {
 		return ""
 	}
-	thBit := "thread " + s(lt.Get("thread_id"))
-	if subjVal := lt.Get("subject"); pyjson.Truthy(subjVal) {
-		if subj := strings.TrimSpace(s(subjVal)); subj != "" {
-			thBit += " \"" + subj + "\""
-		}
+	thBit := "thread " + strconv.FormatInt(lt.ThreadID, 10)
+	if subj := strings.TrimSpace(lt.Subject); subj != "" {
+		thBit += " \"" + subj + "\""
 	}
-	if goalVal := lt.Get("goal"); pyjson.Truthy(goalVal) {
-		if goal := strings.TrimSpace(s(goalVal)); goal != "" {
+	if lt.Goal != nil {
+		if goal := strings.TrimSpace(*lt.Goal); goal != "" {
 			thBit += " — goal: " + goal
 		}
 	}
