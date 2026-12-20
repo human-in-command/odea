@@ -118,10 +118,10 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 	// Declare installations on worker-host, and exclude codex via choices.
 	resp, raw := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
-			{"tool": "claude-code", "version": "2.1.0"},
-			{"tool": "gemini", "version": "0.9.0"},
-			{"tool": "cursor-agent", "version": "1.2.0"},
-			{"tool": "codex", "version": "0.5.0"},
+			{"tool": "claude-code", "version": "2.1.0", "account_key": "anthropic:toolval-test"},
+			{"tool": "gemini", "version": "0.9.0", "account_key": "google:toolval-test"},
+			{"tool": "cursor-agent", "version": "1.2.0", "account_key": "cursor:toolval-test"},
+			{"tool": "codex", "version": "0.5.0", "account_key": "openai:toolval-test"},
 		},
 	}, machHeaders)
 	if resp.StatusCode != http.StatusOK {

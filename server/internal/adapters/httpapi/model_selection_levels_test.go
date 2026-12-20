@@ -126,17 +126,19 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 	instResp, instBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
-				"tool":     "claude-code",
-				"version":  "2.1.0",
-				"provider": "anthropic",
+				"tool":        "claude-code",
+				"version":     "2.1.0",
+				"provider":    "anthropic",
+				"account_key": "anthropic:levels-test",
 				"capabilities": map[string]any{
 					"models": []string{"claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"},
 				},
 			},
 			{
-				"tool":     "gemini",
-				"version":  "1.5.0",
-				"provider": "google",
+				"tool":        "gemini",
+				"version":     "1.5.0",
+				"provider":    "google",
+				"account_key": "google:levels-test",
 				"capabilities": map[string]any{
 					"models": []string{"gemini-4-hydrogen-medium", "gemini-4-neon-medium", "gemini-4-neon-high", "gemini-4-neon-xhigh"},
 				},

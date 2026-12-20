@@ -206,8 +206,9 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		resp, raw = rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 			"installations": []map[string]any{
 				{
-					"tool":     "claude-code",
-					"provider": "anthropic",
+					"tool":        "claude-code",
+					"provider":    "anthropic",
+					"account_key": "anthropic:hygiene-test",
 					"capabilities": map[string]any{
 						"state": "detected",
 						"repositories": []map[string]any{
@@ -216,8 +217,9 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 					},
 				},
 				{
-					"tool":     "gemini",
-					"provider": "google",
+					"tool":        "gemini",
+					"provider":    "google",
+					"account_key": "google:hygiene-test",
 					"capabilities": map[string]any{
 						"state": "confirmed",
 					},
