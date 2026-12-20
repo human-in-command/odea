@@ -10,6 +10,7 @@
 
 import { tp } from './i18n-pure.js';
 import { clear, errorBox, h, readFile, doSessionName, when } from './core.js';
+import { openDialog } from './dialog.js';
 import { attachmentPath, readableSize } from './attachments-pure.js';
 import { detectAttachmentReader } from './readers-pure.js';
 import { wireMarkdownReader } from './readers-shared.js';
@@ -200,33 +201,36 @@ export async function openReaderAttachment(tid, attachment, opts = {}) {
     tools,
     h('div', { class: 'lct-actions' }, btnDl, closeBtn));
 
-  const veil = h('div', { class: 'lct-veil', role: 'dialog', 'aria-modal': 'true', 'aria-label': fileName },
-    h('div', { class: 'lct-frame' }, top, body));
-
+  const frame = h('div', { class: 'lct-frame' }, top, body);
+  /** @type {ReturnType<typeof openDialog> | null} */
+  let dlg = null;
   const close = () => {
     if (!alive) return;
     alive = false;
     openReader = null;
     if (cleanMode) { try { cleanMode(); } catch (e) { /* ignore */ } }
-    document.removeEventListener('keydown', onEscape, true);
-    document.documentElement.classList.remove('lct-open');
-    veil.remove();
-    if (focusBefore && typeof focusBefore.focus === 'function') focusBefore.focus({ preventScroll: true });
-  };
-  const onEscape = (ev) => {
-    if (ev.key === 'Escape') {
-      ev.preventDefault();
-      ev.stopPropagation();
-      close();
-    }
+    if (dlg) dlg.close({ restoreFocus: true });
   };
 
   closeBtn.addEventListener('click', close);
   openReader = { fermer: close };
-  document.documentElement.classList.add('lct-open');
-  document.body.appendChild(veil);
-  document.addEventListener('keydown', onEscape, true);
-  closeBtn.focus({ preventScroll: true });
+  dlg = openDialog({
+    role: 'dialog',
+    modal: true,
+    label: fileName,
+    backdropClass: 'lct-veil',
+    panelEl: frame,
+    rootClass: 'lct-open',
+    returnFocus: focusBefore,
+    initialFocus: () => closeBtn,
+    closeOnBackdrop: false,
+    onClose: () => {
+      if (!alive) return;
+      alive = false;
+      openReader = null;
+      if (cleanMode) { try { cleanMode(); } catch (e) { /* ignore */ } }
+    },
+  });
 
   try {
     const buffer = await readBytesAttachment(tid, attachment.id);

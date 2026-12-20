@@ -6,6 +6,7 @@
  */
 
 import { api, clear, errorBox, h, navigate } from './core.js';
+import { openDialog } from './dialog.js';
 import { pageCategory, archivePath, audiencePath, pinPath, detachPath, listPath, archivedDocumentMessage, nextInList } from './documents-pure.js';
 import { recordPinDocument, recordStateDocument } from './documents.js';
 import { layerPath } from './documents-screen-pure.js';
@@ -13,6 +14,29 @@ import { doneForm } from './decks-pure.js';
 import { tp } from './i18n-pure.js';
 import { documentFeedbackPath, pastLabel } from './decks-pure.js';
 import { IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
+
+/** @param {HTMLElement} box @param {string} question @param {string} hint @param {() => void} onConfirm */
+function showArchiveConfirmDialog(box, question, hint, onConfirm) {
+  const yes = h('button', { class: 'btn danger', type: 'button', text: tp('docs.archive_all') });
+  const no = h('button', { class: 'btn', type: 'button', text: tp('common.cancel') });
+  const panel = h('div', { class: 'trv-leave-c' },
+    h('p', { class: 'trv-leave-q', id: 'trv-arch-q', text: question }),
+    h('p', { class: 'faint', text: hint }),
+    h('div', { class: 'trv-leave-b' }, no, yes));
+  clear(box).append(panel);
+  const dlg = openDialog({
+    panelEl: panel,
+    backdropEl: box,
+    role: 'alertdialog',
+    modal: true,
+    labelledBy: 'trv-arch-q',
+    initialFocus: no,
+    closeOnBackdrop: false,
+    onClose: () => { clear(box); },
+  });
+  no.addEventListener('click', () => dlg.close({ restoreFocus: true }));
+  yes.addEventListener('click', () => { dlg.close({ restoreFocus: false }); onConfirm(); });
+}
 
 /** the actions of a document in the deck screen: detach, archive, pin, the human's own list and what they do with it (past version, reclassify, next in the list), and the action bar. */
 export function createDeckActions({
@@ -247,18 +271,7 @@ export function createDeckActions({
   function confirmArchiver() {
     state.menu = false;
     drawMenu();
-    const yes = h('button', { class: 'btn danger', type: 'button', text: tp('docs.archive_all') });
-    const no = h('button', { class: 'btn', type: 'button', text: tp('common.cancel') });
-    const close = () => { box.hidden = true; clear(box); };
-    no.addEventListener('click', close);
-    yes.addEventListener('click', () => { close(); archiveAction('archive'); });
-    clear(box).append(h('div', { class: 'trv-leave-c', role: 'alertdialog', 'aria-modal': 'true',
-      'aria-labelledby': 'trv-arch-q' },
-    h('p', { class: 'trv-leave-q', id: 'trv-arch-q', text: tp('te.arch_confirm_q', { ce: words().ce }) }),
-    h('p', { class: 'faint', text: tp('te.arch_confirm_d') }),
-    h('div', { class: 'trv-leave-b' }, no, yes)));
-    box.hidden = false;
-    no.focus();
+    showArchiveConfirmDialog(box, tp('te.arch_confirm_q', { ce: words().ce }), tp('te.arch_confirm_d'), () => archiveAction('archive'));
   }
 
   /**

@@ -13,6 +13,7 @@
  */
 
 import { $, api, appendAll, clear, h } from './core.js';
+import { bindMenu } from './menu.js';
 import {
   SPACE_ALL,
   activeSpaceLabel,
@@ -33,6 +34,7 @@ import { current } from './state.js';
 let filter = null;
 let spaces = [];
 let started = false;
+let menuCtrl = null;
 
 /** The current filter state (read from storage the first time). */
 export function currentContextFilter() {
@@ -46,13 +48,7 @@ export function currentSpaces() {
 }
 
 function closePop(focusBtn) {
-  const pop = $('#context-filter-pop'); const btn = $('#context-filter-btn');
-  if (!pop || pop.hidden) return;
-  pop.hidden = true;
-  if (btn) {
-    btn.setAttribute('aria-expanded', 'false');
-    if (focusBtn) btn.focus();
-  }
+  if (menuCtrl) menuCtrl.close(Boolean(focusBtn));
 }
 
 function choose(mode, focusBtn = true) {
@@ -74,16 +70,6 @@ function fillPop(pop) {
     'aria-checked': c.on ? 'true' : 'false', 'data-mode': c.mode, tabindex: c.on ? '0' : '-1',
     onclick: (ev) => { ev.stopPropagation(); choose(c.mode); },
   }, h('span', { class: 'cf-check', 'aria-hidden': 'true', text: c.on ? '✓' : '' }), h('span', { text: c.label }))));
-}
-
-function openPop() {
-  const btn = $('#context-filter-btn'); const pop = $('#context-filter-pop');
-  if (!btn || !pop) return;
-  fillPop(pop);
-  pop.hidden = false;
-  btn.setAttribute('aria-expanded', 'true');
-  const cur = $('.cf-opt.on', pop) || $('.cf-opt', pop);
-  if (cur) cur.focus();
 }
 
 function render() {
@@ -108,31 +94,14 @@ function arm() {
   const btn = $('#context-filter-btn'); const pop = $('#context-filter-pop');
   if (!btn || !pop || btn.__armed) return;
   btn.__armed = true;
-  btn.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    if (!pop.hidden) { closePop(false); return; }
-    openPop();
-  });
-  document.addEventListener('click', (ev) => {
-    if (!pop.hidden && !/** @type {Element} */ (ev.target).closest('#context-filter')) closePop(false);
-  });
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && !pop.hidden) closePop(true);
-  });
-  // Up / Down / Home / End move across the menu choices.
-  pop.addEventListener('keydown', (ev) => {
-    const opts = [...pop.querySelectorAll('.cf-opt')];
-    if (!opts.length) return;
-    const i = opts.indexOf(document.activeElement);
-    let j = -1;
-    if (ev.key === 'ArrowDown') j = (i + 1) % opts.length;
-    else if (ev.key === 'ArrowUp') j = (i - 1 + opts.length) % opts.length;
-    else if (ev.key === 'Home') j = 0;
-    else if (ev.key === 'End') j = opts.length - 1;
-    else if (ev.key === 'Tab') { closePop(false); return; }
-    if (j < 0) return;
-    ev.preventDefault();
-    opts[j].focus();
+  menuCtrl = bindMenu({
+    trigger: btn,
+    panel: pop,
+    itemSelector: '.cf-opt',
+    focusSelector: '.cf-opt.on, .cf-opt',
+    outsideIgnore: '#context-filter',
+    closeOnTab: true,
+    onOpen: () => fillPop(pop),
   });
 }
 

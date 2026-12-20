@@ -19,6 +19,10 @@ const reactionsSrc = readFileSync(
   fileURLToPath(new URL('../../web/js/reactions.js', import.meta.url)),
   'utf8',
 );
+const menuSrc = readFileSync(
+  fileURLToPath(new URL('../../web/js/menu.js', import.meta.url)),
+  'utf8',
+);
 const cssSrc = readFileSync(
   fileURLToPath(new URL('../../web/css/reactions.css', import.meta.url)),
   'utf8',
@@ -117,8 +121,10 @@ test('clamps top within viewport when neither above nor below fully fits', () =>
 test('reactions.js mounts desktop palette as a body portal and closes on external scroll', () => {
   assert.match(reactionsSrc, /document\.body\.appendChild\(palette\)/);
   assert.match(reactionsSrc, /computePalettePosition\(/);
-  assert.match(reactionsSrc, /document\.addEventListener\('scroll'/);
-  assert.match(reactionsSrc, /open\.pal\.contains\(ev\.target\)/);
+  assert.match(reactionsSrc, /bindMenu\(/);
+  assert.match(reactionsSrc, /closeOnScroll:\s*true/);
+  assert.match(menuSrc, /doc\.addEventListener\('scroll', onDocScroll, true\)/);
+  assert.match(menuSrc, /menu\.panel\.contains\(target\)/);
   assert.match(cssSrc, /\.rx-palette\s*\{\s*position:\s*fixed;\s*z-index:\s*90;/);
   assert.match(cssSrc, /\.rx-palette\.tel\s*\{\s*position:\s*absolute;/);
 });

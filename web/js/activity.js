@@ -22,6 +22,7 @@
 import { currentContextFilter } from './context-filter.js';
 import { isFiltering, unfilteredPath } from './context-filter-pure.js';
 import { $, $$, api, appendAll, clear, h, HUMAN_TYPE, navigate } from './core.js';
+import { bindDialog } from './dialog.js';
 import { registerPoll } from './poll.js';
 import { createRereadGate } from './change-pure.js';
 import { t as tr } from './i18n.js';
@@ -150,11 +151,11 @@ function section(title, sessions, now, state) {
     h('ul', { class: 'act-ls' }, sessions.map((s) => listLine(s, now, state))));
 }
 
+/** @type {ReturnType<typeof bindDialog> | null} */
+let popCtrl = null;
+
 function closePop() {
-  const pop = $('#activite-pop'); const btn = $('#activite-btn');
-  if (!pop || pop.hidden) return;
-  pop.hidden = true;
-  if (btn) btn.setAttribute('aria-expanded', 'false');
+  if (popCtrl) popCtrl.close({ restoreFocus: false });
 }
 
 function fillPop(pop, r, now) {
@@ -192,18 +193,12 @@ function armTop() {
   const btn = $('#activite-btn'); const pop = $('#activite-pop');
   if (!btn || !pop || btn.__arme) return;
   btn.__arme = true;
-  btn.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    if (!pop.hidden) { closePop(); return; }
-    fillPop(pop, topSummary(lastTop, doNow()), doNow());
-    pop.hidden = false;
-    btn.setAttribute('aria-expanded', 'true');
-  });
-  document.addEventListener('click', (ev) => {
-    if (!pop.hidden && !/** @type {Element} */ (ev.target).closest('#activite')) closePop();
-  });
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && !pop.hidden) { closePop(); btn.focus(); }
+  popCtrl = bindDialog({
+    trigger: btn,
+    panel: pop,
+    outsideIgnore: '#activite',
+    initialFocus: null,
+    onOpen: () => fillPop(pop, topSummary(lastTop, doNow()), doNow()),
   });
 }
 

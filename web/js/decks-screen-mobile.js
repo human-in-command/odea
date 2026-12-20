@@ -5,6 +5,7 @@
  */
 
 import { clear, h } from './core.js';
+import { bindDialog } from './dialog.js';
 import { renderText } from './messages.js';
 import { tn, tp } from './i18n-pure.js';
 import {
@@ -13,6 +14,45 @@ import {
   onBlockLabel, choiceShortcut, blockCommentButtonState, verdictButtonTitle,
 } from './decks-pure.js';
 import { STATUS_ICON, MOBILE_BUTTONS, byDefault, ic, shortName } from './decks-screen-shared.js';
+
+/** @param {{ sheet: HTMLElement, stack: HTMLElement, state: any, closeInput: () => void, syncBack: () => void, drawRemarks: () => void, focusInput: () => void, reading: () => boolean }} ctx */
+function createMobileSheetController({ sheet, stack, state, closeInput, syncBack, drawRemarks, focusInput, reading }) {
+  function applyClosed() {
+    state.feuille = false;
+    if (state.mode === 'mobile') state.entete = null;
+    sheet.hidden = true;
+    state.sigRem = '';
+    state.sigCompo = '';
+    state.feuilleVue = 'tout';
+    for (const x of stack.querySelectorAll('mark.trv-pas.actif')) x.classList.remove('actif');
+    if (state.neuve && state.mode === 'mobile') closeInput();
+    syncBack();
+  }
+  const ctrl = bindDialog({
+    panel: sheet,
+    label: tp('te.disc_aria'),
+    modal: false,
+    closeOnOutsideClick: false,
+    bindTriggerClick: false,
+    initialFocus: null,
+    onClose: ({ reason }) => { if (reason === 'escape' && state.feuille) applyClosed(); },
+  });
+  function openSheet(open) {
+    if (!open) {
+      if (ctrl.isOpen()) ctrl.close({ restoreFocus: false });
+      applyClosed();
+      return;
+    }
+    state.feuille = true;
+    state.sigRem = '';
+    state.sigCompo = '';
+    if (!ctrl.isOpen()) ctrl.open({ focus: false });
+    drawRemarks();
+    if (!reading() || ['tout', 'neuve'].includes(state.feuilleVue)) focusInput();
+    syncBack();
+  }
+  return { openSheet, destroySheet: () => ctrl.destroy() };
+}
 
 export function createDeckMobile({
   state, center, stack, sheet, selBar, mProg, mSom, mSec, filterM, actionsM, mToggle,
@@ -248,25 +288,9 @@ export function createDeckMobile({
     clear(actionsM);
   }
 
-  function openSheet(open) {
-    state.feuille = open;
-    if (!open && state.mode === 'mobile') state.entete = null; // the sheet of a heading closes onto the card
-    sheet.hidden = !open;
-    state.sigRem = '';
-    state.sigCompo = '';
-    if (!open) {
-      // the sheet of a passage closes onto the page; an unsent input is erased
-      state.feuilleVue = 'tout';
-      for (const x of stack.querySelectorAll('mark.trv-pas.actif')) x.classList.remove('actif');
-      if (state.neuve && state.mode === 'mobile') closeInput();
-    }
-    if (open) {
-      drawRemarks();
-      // reading a passage does not open the keyboard; writing does
-      if (!reading() || ['tout', 'neuve'].includes(state.feuilleVue)) focusInput();
-    }
-    syncBack();
-  }
+  const { openSheet, destroySheet } = createMobileSheetController({
+    sheet, stack, state, closeInput, syncBack, drawRemarks, focusInput, reading,
+  });
 
   function withdrawChip() {
     state.cible = null;
@@ -315,5 +339,5 @@ export function createDeckMobile({
     return btn;
   }
 
-  return { drawMobile, openSheet, blockChip, showBlock, blockLink };
+  return { drawMobile, openSheet, destroySheet, blockChip, showBlock, blockLink };
 }

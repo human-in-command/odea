@@ -9,6 +9,7 @@ import { tp } from './i18n-pure.js';
 import { formatInteger } from './formats-pure.js';
 import { MESSAGE_MAX, messageLength } from './message-length-pure.js';
 import { all, api, clear, h, HUMAN_TYPE, humanAgent, doSessionName } from './core.js';
+import { bindDialog } from './dialog.js';
 import { presetBus } from './shortcuts-pure.js';
 import { insertAtCursor } from './reactions-pure.js';
 import { emojisPickerEl } from './reactions.js';
@@ -187,30 +188,7 @@ function smileIcon() {
   return svg;
 }
 
-let openEmojiPop = null;
-
-function closePopEmoji() {
-  if (!openEmojiPop) return;
-  const { pop, bouton: button } = openEmojiPop;
-  openEmojiPop = null;
-  pop.hidden = true;
-  button.setAttribute('aria-expanded', 'false');
-}
-
-document.addEventListener('click', (ev) => {
-  const target = /** @type {Element} */ (ev.target);
-  if (openEmojiPop && !(target.closest && target.closest('.cmp-emoji-wrap'))) {
-    closePopEmoji();
-  }
-});
-
-document.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape' && openEmojiPop) {
-    const b = openEmojiPop.bouton;
-    closePopEmoji();
-    if (b && b.isConnected) b.focus({ preventScroll: true });
-  }
-});
+let activeEmojiCtrl = null;
 
 /**
  * `😊 Émojis` button + categorized/filterable popover that inserts the emoji at the current
@@ -228,35 +206,36 @@ export function zoneEmojis(ta, afterInsertion) {
 
   const pop = h('div', { class: 'cmp-emoji-pop', role: 'dialog', 'aria-label': tp('saisie.emoji_pick_aria'), hidden: true });
   let sel = null;
-
-  button.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    if (openEmojiPop && openEmojiPop.pop === pop) {
-      closePopEmoji();
-      return;
-    }
-    closePopEmoji();
-    if (!sel) {
-      sel = emojisPickerEl({
-        surChoix: (emoji) => {
-          const { valeur: value, curseur: cursor } = insertAtCursor(
-            ta.value, ta.selectionStart, ta.selectionEnd, emoji
-          );
-          ta.value = value;
-          closePopEmoji();
-          ta.focus({ preventScroll: true });
-          try { ta.setSelectionRange(cursor, cursor); } catch (e) { /* ignore */ }
-          if (afterInsertion) afterInsertion();
-        },
-      });
-      pop.appendChild(sel);
-    }
-    pop.hidden = false;
-    button.setAttribute('aria-expanded', 'true');
-    openEmojiPop = { pop, bouton: button };
-    if (sel.__champ) sel.__champ.focus({ preventScroll: true });
+  const ctrl = bindDialog({
+    trigger: button,
+    panel: pop,
+    label: tp('saisie.emoji_pick_aria'),
+    outsideIgnore: '.cmp-emoji-wrap',
+    initialFocus: () => (sel ? sel.__champ : null),
+    onOpen: () => {
+      if (activeEmojiCtrl && activeEmojiCtrl !== ctrl) activeEmojiCtrl.close({ restoreFocus: false });
+      activeEmojiCtrl = ctrl;
+      if (!sel) {
+        sel = emojisPickerEl({
+          surChoix: (emoji) => {
+            const { valeur: value, curseur: cursor } = insertAtCursor(
+              ta.value, ta.selectionStart, ta.selectionEnd, emoji,
+            );
+            ta.value = value;
+            ctrl.close({ restoreFocus: false });
+            ta.focus({ preventScroll: true });
+            try { ta.setSelectionRange(cursor, cursor); } catch (e) { /* ignore */ }
+            if (afterInsertion) afterInsertion();
+          },
+        });
+        pop.appendChild(sel);
+      }
+    },
+    onClose: () => {
+      if (activeEmojiCtrl === ctrl) activeEmojiCtrl = null;
+    },
   });
 
   const wrap = h('span', { class: 'cmp-emoji-wrap' }, button, pop);
-  return { wrap, bouton: button, fermer: closePopEmoji };
+  return { wrap, bouton: button, fermer: () => ctrl.close({ restoreFocus: false }) };
 }

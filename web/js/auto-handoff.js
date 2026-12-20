@@ -16,6 +16,7 @@
 
 /** @template {keyof import('../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../tests/front/types/api.generated.js').Reply<R>} Reply */
 import { $, api, appendAll, clear, h } from './core.js';
+import { bindDialog } from './dialog.js';
 import { registerPoll } from './poll.js';
 import { t as tr } from './i18n.js';
 import { tp } from './i18n-pure.js';
@@ -37,12 +38,11 @@ let whError = null;    // inline validation error for the warm hibernation form
 let whSaved = false;   // brief confirmation after saving warm hibernation thresholds
 let whFallbackOpen = false;
 let timer = null;
+/** @type {ReturnType<typeof bindDialog> | null} */
+let popCtrl = null;
 
 function closePop() {
-  const pop = $('#releve-auto-pop'); const btn = $('#releve-auto-btn');
-  if (!pop || pop.hidden) return;
-  pop.hidden = true;
-  if (btn) btn.setAttribute('aria-expanded', 'false');
+  if (popCtrl) popCtrl.close({ restoreFocus: false });
 }
 
 async function putDown(body, opts = {}) {
@@ -313,14 +313,13 @@ function renderEntryMenu() {
 }
 
 function openPop() {
-  const btn = $('#releve-auto-btn'); const pop = $('#releve-auto-pop');
-  if (!btn || !pop || !setting) return;
+  const pop = $('#releve-auto-pop');
+  if (!pop || !setting || !popCtrl) return;
   error = null;
   whError = null;
   whSaved = false;
   fillPop(pop);
-  pop.hidden = false;
-  btn.setAttribute('aria-expanded', 'true');
+  popCtrl.open({ focus: false });
 }
 
 function arm() {
@@ -329,6 +328,13 @@ function arm() {
   btn.__arme = true;
   if (PHONE && PHONE.addEventListener) PHONE.addEventListener('change', renderEntryMenu);
   window.addEventListener('odea:lang', () => { if (setting) render(true); });
+  popCtrl = bindDialog({
+    trigger: btn,
+    panel: pop,
+    outsideIgnore: '#releve-auto, #wakeups-paused-ind',
+    bindTriggerClick: false,
+    initialFocus: null,
+  });
   btn.addEventListener('click', (ev) => {
     ev.stopPropagation();
     if (!pop.hidden) { closePop(); return; }
@@ -342,12 +348,6 @@ function arm() {
       openPop();
     });
   }
-  document.addEventListener('click', (ev) => {
-    if (!pop.hidden && !/** @type {Element} */ (ev.target).closest('#releve-auto') && !/** @type {Element} */ (ev.target).closest('#wakeups-paused-ind')) closePop();
-  });
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && !pop.hidden) { closePop(); btn.focus(); }
-  });
 }
 
 /**

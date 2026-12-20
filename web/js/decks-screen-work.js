@@ -17,8 +17,6 @@ export function createWorkState() {
     notes: new Map(), envoi: new Set(), sig: '', mode: innerWidth >= BUREAU_WIDTH ? 'bureau' : 'mobile', entete: null,
     demonte: false, feuille: false, menu: false, sigRem: '', sigCompo: '', nListe: 0, fin: false, focus: null, quitter: false,
     cible: null, remarques: [], remErreur: null, aide: false, lu: null, replies: new Set(), fenetre: false, glisse: null,
-    // the block whose ⋯ menu is open (its id, or null)
-    menuBloc: null,
     // only show what is new since the sent feedback (null: not decided yet)
     depuisRetour: null,
     // the remarks unfolded under their block (their ids)
@@ -114,9 +112,7 @@ export function buildWorkDom(hostName, state, withoutBack, bar, topControls, dom
   const backLine = h('div', { class: 'trv-since', role: 'status', hidden: true });
   const box = h('div', { class: 'trv-leave', hidden: true });
   const win = h('div', { class: 'trv-leave trv-fen', hidden: true });
-  win.addEventListener('click', (ev) => { if (ev.target === win) domActions.onCloseWindow(); });
   const bModal = h('div', { class: 'trv-bmodal-backdrop', role: 'dialog', 'aria-modal': 'true', hidden: true });
-  bModal.addEventListener('click', (ev) => { if (ev.target === bModal) domActions.onCloseBlockModal(); });
   const signal = h('div', { class: 'trv-signal', role: 'status', hidden: true });
   clear(hostName).append(...[top, visitLine, docBanner, roundTabsEl, lineState, signal, backLine, body, mobile, reviewBarEl, sheet, box, win, bModal, cardFlow, entry].filter(Boolean));
   hostName.classList.add('trv');
@@ -193,7 +189,8 @@ export function bindReadingEvents(dom, state, reading, actions) {
 export function startWorkSession(hostName, state, bar, deps) {
   const {
     setMode, placeTray, resize, updateHelp, setBanner, read, announceVisit, updateNext, takeKey,
-    onBackGesture, stopUpload, local, onClickHelp, onClickMenuBlock, onClickReviewMore,
+    onBackGesture, stopUpload, local, destroyTop, destroyReviewMenu, destroySheet,
+    closeWindow, closeBlockModal, closeLeave,
     onPress, onSelection, stopCardPassages, clearSelTimer, stopMargin,
   } = deps;
   setMode(state.mode);
@@ -227,9 +224,12 @@ export function startWorkSession(hostName, state, bar, deps) {
       stopUpload();
       cancelAnimationFrame(local.tracking);
       removeEventListener('resize', resize);
-      document.removeEventListener('click', onClickHelp);
-      document.removeEventListener('click', onClickMenuBlock);
-      document.removeEventListener('click', onClickReviewMore);
+      destroyTop();
+      destroyReviewMenu();
+      destroySheet();
+      closeWindow(false);
+      closeBlockModal(false);
+      closeLeave(false);
       document.removeEventListener('mousedown', onPress);
       document.removeEventListener('selectionchange', onSelection);
       stopCardPassages();

@@ -23,6 +23,7 @@ import { formatShortDayTime } from './formats-pure.js';
 import { tp } from './i18n-pure.js';
 import { t as tr } from './i18n.js';
 import { appendAll, clear, errorBox, h } from './core.js';
+import { bindDialog } from './dialog.js';
 import { toolDisplayName } from './outils.js';
 import {
   EXPLORE_LEVELS,
@@ -128,15 +129,28 @@ function buildRangePopover(filter, data, rangeError, onToggleRange, onApplyRange
  * @param {(fromRaw: string, toRaw: string) => void} opts.onApplyRange
  * @param {() => void} opts.onClearSlice
  * @param {() => void} opts.onResetAll
+ * @param {{ pop: HTMLElement | null, btn: HTMLElement | null }} [opts.rangeRefs]
  * @returns {HTMLElement}
  */
 function renderFilterBar({
-  filter, data, rangeOpen, rangeError, onUpdate, onToggleRange, onApplyRange, onClearSlice, onResetAll,
+  filter, data, rangeOpen, rangeError, onUpdate, onToggleRange, onApplyRange, onClearSlice, onResetAll, rangeRefs,
 }) {
   const opts = extractExploreFilterOptions(data, filter);
   const sinceTxt = data && data.filter ? formatShortDayTime(new Date(data.filter.from)) : '—';
   const untilTxt = data && data.filter ? formatShortDayTime(new Date(data.filter.to)) : '—';
   const rangePopover = rangeOpen ? buildRangePopover(filter, data, rangeError, onToggleRange, onApplyRange) : null;
+  const rangeBtn = h('button', {
+    type: 'button',
+    class: `ue-chip${filter.window === 'custom' || rangeOpen ? ' is-on' : ''}`,
+    'aria-haspopup': 'dialog',
+    'aria-expanded': rangeOpen ? 'true' : 'false',
+    onclick: onToggleRange,
+    text: filter.window === 'custom' ? `${sinceTxt} → ${untilTxt}` : tr('usage_explore.win_custom'),
+  });
+  if (rangeRefs) {
+    rangeRefs.btn = rangeBtn;
+    rangeRefs.pop = rangePopover;
+  }
 
   const slicePill = filter.sliceFrom && filter.sliceTo ? h('button', {
     type: 'button',
@@ -177,13 +191,7 @@ function renderFilterBar({
             text: tr(`usage_explore.win_${w}`),
           }))),
         h('div', { class: 'ue-range-wrap' },
-          h('button', {
-            type: 'button',
-            class: `ue-chip${filter.window === 'custom' || rangeOpen ? ' is-on' : ''}`,
-            'aria-expanded': rangeOpen ? 'true' : 'false',
-            onclick: onToggleRange,
-            text: filter.window === 'custom' ? `${sinceTxt} → ${untilTxt}` : tr('usage_explore.win_custom'),
-          }),
+          rangeBtn,
           rangePopover)),
       h('div', { class: 'ue-fb-group' },
         h('span', { class: 'ue-field-lbl', text: tr('usage_explore.origin_label') }),
@@ -363,6 +371,97 @@ function bindExploreWindowEvents(onPopState, onLang, onContext) {
 }
 
 /**
+ * Validates and applies a custom datetime range or reports an inline error.
+ * @param {string} fromRaw
+ * @param {string} toRaw
+ * @param {ExploreFilterState} filter
+ * @param {() => void} onInvalid
+ * @param {(next: ExploreFilterState) => void} onValid
+ */
+function applyExploreRange(fromRaw, toRaw, filter, onInvalid, onValid) {
+  const fMs = Date.parse(fromRaw);
+  const tMs = Date.parse(toRaw);
+  if (!Number.isFinite(fMs) || !Number.isFinite(tMs) || fMs >= tMs) {
+    onInvalid();
+    return;
+  }
+  onValid({
+    ...filter,
+    window: 'custom',
+    from: new Date(fMs).toISOString(),
+    to: new Date(tMs).toISOString(),
+    sliceFrom: null,
+    sliceTo: null,
+  });
+}
+
+/**
+ * Creates the shared dialog controller for the custom range popover.
+ * @param {{ pop: HTMLElement | null, btn: HTMLElement | null }} rangeRefs
+ * @param {() => void} onDismiss
+ * @returns {import('./dialog.js').DialogController}
+ */
+function createRangeDialogCtrl(rangeRefs, onDismiss) {
+  return bindDialog({
+    manageHidden: false,
+    bindTriggerClick: false,
+    outsideIgnore: '.ue-range-wrap',
+    initialFocus: '.ue-range-inp',
+    onClose: ({ restoreFocus }) => {
+      onDismiss();
+      if (restoreFocus && rangeRefs.btn && rangeRefs.btn.isConnected) {
+        rangeRefs.btn.focus({ preventScroll: true });
+      }
+    },
+  });
+}
+
+/**
+ * Loads session minute details into `detailsById` if not cancelled.
+ * @param {object} ctx
+ * @param {number} ctx.sessionId
+ * @param {ExploreFilterState} ctx.filter
+ * @param {(sessionId: number, filter: ExploreFilterState) => Promise<UsageSessionMinutesPayload | null>} ctx.fetchMinutes
+ * @param {Map<number, SessionDetailCacheEntry>} ctx.detailsById
+ * @param {() => boolean} ctx.isDestroyed
+ * @param {() => void} ctx.draw
+ */
+async function fetchSessionMinutesEntry({ sessionId, filter, fetchMinutes, detailsById, isDestroyed, draw }) {
+  detailsById.set(sessionId, { status: 'loading', data: null });
+  draw();
+  try {
+    const payload = await fetchMinutes(sessionId, filter);
+    if (isDestroyed()) return;
+    const hasData = Boolean(payload && ((payload.minutes && payload.minutes.length > 0) || (payload.lineage && payload.lineage.length > 0)));
+    detailsById.set(sessionId, hasData ? { status: 'loaded', data: payload } : { status: 'unavailable', data: null });
+  } catch (e) {
+    if (isDestroyed()) return;
+    detailsById.set(sessionId, { status: 'unavailable', data: null });
+  }
+  draw();
+}
+
+/**
+ * Syncs the custom range popover with the shared dialog controller.
+ * @param {import('./dialog.js').DialogController | null} rangeCtrl
+ * @param {boolean} rangeOpen
+ * @param {{ pop: HTMLElement | null, btn: HTMLElement | null }} rangeRefs
+ */
+function syncRangeDialog(rangeCtrl, rangeOpen, rangeRefs) {
+  if (!rangeCtrl) return;
+  if (rangeOpen && rangeRefs.pop) {
+    if (rangeCtrl.isOpen()) {
+      rangeCtrl.setPanel(rangeRefs.pop);
+      rangeCtrl.setTrigger(rangeRefs.btn);
+    } else {
+      rangeCtrl.open({ panel: rangeRefs.pop, trigger: rangeRefs.btn });
+    }
+  } else if (rangeCtrl.isOpen()) {
+    rangeCtrl.close({ restoreFocus: false });
+  }
+}
+
+/**
  * Mounts the Usage exploration controller into `rootEl` (e.g. `#usage-explore-slot`).
  * Returns `{ refresh, destroy, getFilter }`.
  * @param {HTMLElement} rootEl
@@ -387,6 +486,16 @@ export function mountUsageExplore(rootEl, options = {}) {
   const expandedIds = new Set();
   /** @type {Map<number, SessionDetailCacheEntry>} */
   const detailsById = new Map();
+  /** @type {{ pop: HTMLElement | null, btn: HTMLElement | null }} */
+  const rangeRefs = { pop: null, btn: null };
+  /** @type {import('./dialog.js').DialogController | null} */
+  let rangeCtrl = null;
+  rangeCtrl = createRangeDialogCtrl(rangeRefs, () => {
+    if (!rangeOpen) return;
+    rangeOpen = false;
+    rangeError = '';
+    draw();
+  });
 
   const filterHost = h('div', { class: 'ue-filter-host' });
   const bodyHost = h('div', { class: 'ue-body-host' });
@@ -406,47 +515,36 @@ export function mountUsageExplore(rootEl, options = {}) {
   }
 
   /** @param {number} sessionId */
-  async function loadSessionMinutes(sessionId) {
-    if (!minuteFetchSupported) return;
-    detailsById.set(sessionId, { status: 'loading', data: null });
-    draw();
-    try {
-      const payload = await fetchMinutes(sessionId, filter);
-      if (destroyed) return;
-      const hasData = Boolean(payload && ((payload.minutes && payload.minutes.length > 0) || (payload.lineage && payload.lineage.length > 0)));
-      detailsById.set(sessionId, hasData ? { status: 'loaded', data: payload } : { status: 'unavailable', data: null });
-    } catch (e) {
-      if (destroyed) return;
-      detailsById.set(sessionId, { status: 'unavailable', data: null });
-    }
-    draw();
-  }
-
-  /** @param {number} sessionId */
   function toggleSession(sessionId) {
     if (expandedIds.has(sessionId)) { expandedIds.delete(sessionId); draw(); return; }
     expandedIds.add(sessionId);
     const existing = detailsById.get(sessionId);
-    if (minuteFetchSupported && (!existing || existing.status === 'idle')) void loadSessionMinutes(sessionId);
+    if (minuteFetchSupported && (!existing || existing.status === 'idle')) {
+      void fetchSessionMinutesEntry({ sessionId, filter, fetchMinutes, detailsById, isDestroyed: () => destroyed, draw });
+    }
     draw();
   }
 
   function draw() {
     if (destroyed) return;
     appendAll(clear(filterHost), [renderFilterBar({
-      filter, data, rangeOpen, rangeError,
+      filter, data, rangeOpen, rangeError, rangeRefs,
       onUpdate: (next) => updateFilter(next),
-      onToggleRange: () => { rangeOpen = !rangeOpen; rangeError = ''; draw(); },
-      onApplyRange: (fromRaw, toRaw) => {
-        const fMs = Date.parse(fromRaw), tMs = Date.parse(toRaw);
-        if (!Number.isFinite(fMs) || !Number.isFinite(tMs) || fMs >= tMs) {
-          rangeError = tr('usage_explore.range_invalid'); draw(); return;
-        }
-        updateFilter({ ...filter, window: 'custom', from: new Date(fMs).toISOString(), to: new Date(tMs).toISOString(), sliceFrom: null, sliceTo: null });
+      onToggleRange: () => {
+        if (rangeOpen && rangeCtrl) { rangeCtrl.close({ restoreFocus: true }); return; }
+        rangeOpen = true; rangeError = ''; draw();
       },
+      onApplyRange: (fromRaw, toRaw) => applyExploreRange(
+        fromRaw,
+        toRaw,
+        filter,
+        () => { rangeError = tr('usage_explore.range_invalid'); draw(); },
+        (next) => updateFilter(next),
+      ),
       onClearSlice: () => updateFilter(clearExploreSlice(filter)),
       onResetAll: () => updateFilter({ ...defaultExploreFilter(), metric: filter.metric, groupBy: filter.groupBy }),
     })]);
+    syncRangeDialog(rangeCtrl, rangeOpen, rangeRefs);
     renderExploreBody({
       bodyHost, data, loadError, filter, expandedIds, detailsById, minuteFetchSupported,
       onUpdate: (next) => updateFilter(next),
@@ -481,6 +579,6 @@ export function mountUsageExplore(rootEl, options = {}) {
   return {
     refresh: reload,
     getFilter: () => ({ ...filter }),
-    destroy() { destroyed = true; unbind(); },
+    destroy() { destroyed = true; if (rangeCtrl) rangeCtrl.destroy(); unbind(); },
   };
 }

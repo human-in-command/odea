@@ -12,6 +12,7 @@
  */
 
 import { h, sessionStyle } from './core.js';
+import { openDialog } from './dialog.js';
 import { tp } from './i18n-pure.js';
 import { excerpt, passageOf } from './quote-pure.js';
 
@@ -157,14 +158,9 @@ export function openFocusSheet({
 
   const sheet = h('section', {
     class: 'sfs-sheet',
-    role: 'dialog',
-    'aria-modal': 'true',
-    'aria-labelledby': 'sfs-title',
     style: col || null,
     dataset: message && message.id != null ? { mid: String(message.id) } : null,
   }, head, scrollEl, footEl);
-
-  const veil = h('div', { class: 'sfs-veil' }, sheet);
 
   function syncSelection() {
     if (!canQuote || !footEl) return;
@@ -186,58 +182,40 @@ export function openFocusSheet({
       || document.querySelectorAll('.video-view').length > 0;
   }
 
-  function onKeyDown(ev) {
-    if (ev.key === 'Escape') {
-      // If viewer.js (Mermaid/image fullscreen lightbox) is open above the Focus sheet,
-      // let viewer.js handle the first Escape without closing the Focus sheet.
-      if (isLightboxAbove()) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      close({ restoreFocus: true });
-      return;
-    }
-    if (ev.key === 'Tab') {
-      if (isLightboxAbove()) return;
-      const targets = [...sheet.querySelectorAll('button:not([hidden]):not(:disabled), a[href], [tabindex="0"]')]
-        .filter((el) => el.offsetParent !== null);
-      if (!targets.length) return;
-      const first = targets[0];
-      const last = targets[targets.length - 1];
-      if (ev.shiftKey && document.activeElement === first) {
-        ev.preventDefault();
-        last.focus();
-      } else if (!ev.shiftKey && document.activeElement === last) {
-        ev.preventDefault();
-        first.focus();
-      } else if (!sheet.contains(document.activeElement)) {
-        ev.preventDefault();
-        first.focus();
-      }
-    }
-  }
-
-  function onVeilClick(ev) {
-    if (ev.target === veil) close({ restoreFocus: true });
-  }
-
-  function close({ restoreFocus = true } = {}) {
-    if (!activeSheet || activeSheet.veil !== veil) return;
-    activeSheet = null;
-    document.removeEventListener('keydown', onKeyDown, true);
+  let dlg = null;
+  function cleanup() {
+    if (activeSheet && activeSheet.sheet === sheet) activeSheet = null;
     if (canQuote) {
       document.removeEventListener('selectionchange', syncSelection);
       bodyEl.removeEventListener('mouseup', syncSelection);
       bodyEl.removeEventListener('keyup', syncSelection);
     }
-    document.documentElement.classList.remove('sfs-open');
-    veil.remove();
-    if (restoreFocus && prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') {
-      prevFocus.focus({ preventScroll: true });
-    }
+  }
+  function close({ restoreFocus = true } = {}) {
+    if (!dlg || !dlg.isOpen()) return;
+    dlg.close({ restoreFocus, reason: 'close' });
   }
 
+  if (canQuote) {
+    document.addEventListener('selectionchange', syncSelection);
+    bodyEl.addEventListener('mouseup', syncSelection);
+    bodyEl.addEventListener('keyup', syncSelection);
+  }
+
+  dlg = openDialog({
+    role: 'dialog',
+    modal: true,
+    labelledBy: 'sfs-title',
+    backdropClass: 'sfs-veil',
+    panelEl: sheet,
+    rootClass: 'sfs-open',
+    returnFocus: prevFocus,
+    initialFocus: () => closeBtn,
+    shouldIgnoreKey: () => isLightboxAbove(),
+    onClose: cleanup,
+  });
+
   closeBtn.addEventListener('click', () => close({ restoreFocus: true }));
-  veil.addEventListener('click', onVeilClick);
   if (replyBtn) {
     replyBtn.addEventListener('click', () => {
       close({ restoreFocus: false });
@@ -256,17 +234,7 @@ export function openFocusSheet({
     });
   }
 
-  document.addEventListener('keydown', onKeyDown, true);
-  if (canQuote) {
-    document.addEventListener('selectionchange', syncSelection);
-    bodyEl.addEventListener('mouseup', syncSelection);
-    bodyEl.addEventListener('keyup', syncSelection);
-  }
-
-  activeSheet = { veil, sheet, close };
-  document.documentElement.classList.add('sfs-open');
-  document.body.appendChild(veil);
+  activeSheet = { veil: dlg.backdrop, sheet, close };
   if (typeof renderLazyBlocks === 'function') renderLazyBlocks(bodyEl);
-  closeBtn.focus({ preventScroll: true });
   return activeSheet;
 }

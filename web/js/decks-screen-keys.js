@@ -15,18 +15,15 @@ import { BUREAU_WIDTH } from './decks-screen-shared.js';
 
 /** the keyboard, the layout mode and the size of the deck screen, and the announcement of the visit when the document opens. */
 export function createDeckKeys({
-  state, closeLeave, closeBlockModal, visible, openBlockModal, closeWindow, draw, hostName, drawMenu, local, setReviewMore, openSheet, flow, hideFlow, closeInput, reading, choosePassage, canEscapeUpload, closeRepo, closeHelp, quit, grid, gridGroups, viewsColumns, choose, openInList, block, isNatureReading, decide, doLater, go, setView, openInput, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray, showBar, tid, docId, signalDoc, drawActions, visitLine,
+  state, visible, openBlockModal, draw, hostName, drawMenu, setReviewMore, openSheet, flow, hideFlow, closeInput, reading, choosePassage, canEscapeUpload, closeRepo, quit, grid, gridGroups, viewsColumns, choose, openInList, block, isNatureReading, decide, doLater, go, setView, openInput, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray, showBar, tid, docId, signalDoc, drawActions, visitLine,
 }) {
   // -- keyboard (desktop)
   function takeKey(ev) {
-    if (state.quitter) { // the "leave anyway?" question is asked: Escape means stay
-      if (ev.key === 'Escape') { ev.preventDefault(); closeLeave(); return true; }
-      return false;
-    }
-    // Block modal: Escape closes; Left/Right navigate blocks without closing.
+    // Modal dialogs (`quit`, `fenetre`, `modalBloc`) manage Escape and Tab in `dialog.js`.
+    if (state.quitter || state.fenetre) return false;
+    // Block modal: Left/Right navigate blocks without closing.
     if (state.modalBloc !== null) {
       const inInput = ev.target && ev.target.closest && ev.target.closest('input, textarea, select');
-      if (ev.key === 'Escape') { ev.preventDefault(); closeBlockModal(); return true; }
       if (!inInput && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
         ev.preventDefault();
         const cards = (visible().cartes || []);
@@ -37,24 +34,9 @@ export function createDeckKeys({
       }
       return false;
     }
-    // an open filing window keeps the keyboard: Escape closes it
-    if (state.fenetre) {
-      if (ev.key === 'Escape') { ev.preventDefault(); closeWindow(); }
-      return true;
-    }
-    // Escape closes a block's ⋯ menu
-    if (state.menuBloc !== null && ev.key === 'Escape') {
-      ev.preventDefault();
-      state.menuBloc = null;
-      draw();
-      return true;
-    }
     const input = ev.target && ev.target.closest && ev.target.closest('input, textarea, select');
     // Escape in an input leaves it, without closing the document
     if (ev.key === 'Escape' && input && hostName.contains(input)) { ev.preventDefault(); input.blur(); return true; }
-    if (state.menu && ev.key === 'Escape') { ev.preventDefault(); state.menu = false; drawMenu(); return true; }
-    if (local.reviewMore && ev.key === 'Escape') { ev.preventDefault(); setReviewMore(false); return true; }
-    if (state.feuille && ev.key === 'Escape') { ev.preventDefault(); openSheet(false); return true; }
     // Escape removes "Comment", then the empty input of a passage, then the choice of a card
     if (ev.key === 'Escape' && !flow.hidden) {
       ev.preventDefault();
@@ -72,7 +54,6 @@ export function createDeckKeys({
     if (ev.key === 'Escape' && state.passage && reading() && state.mode === 'bureau' && !input) { ev.preventDefault(); choosePassage(null); return true; }
     // Escape closes the file tray (not during sending) before leaving
     if (canEscapeUpload() && ev.key === 'Escape') { ev.preventDefault(); closeRepo(); return true; }
-    if (state.aide && ev.key === 'Escape') { ev.preventDefault(); closeHelp(); return true; }
     if (ev.key === 'Escape') { ev.preventDefault(); quit(); return true; }
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return false;
     if (input) return false;

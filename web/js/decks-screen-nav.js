@@ -6,6 +6,7 @@
  */
 
 import { clear, h } from './core.js';
+import { openDialog } from './dialog.js';
 import { leaveQuestion } from './decks-pure.js';
 import { tp } from './i18n-pure.js';
 
@@ -56,6 +57,9 @@ export function createDeckNav({
     if (backPending) backPending = then; else then();
   }
 
+  /** @type {ReturnType<typeof openDialog> | null} */
+  let leaveCtrl = null;
+
   /**
    * Leave the document. A draft storage does not keep would be lost on page reload: ask on
    * screen (no browser confirm()); in all other cases, leave.
@@ -63,25 +67,43 @@ export function createDeckNav({
   function quit() {
     const q = leaveQuestion(brs.persistant(), brs.blocs(), state.blocs.map((b) => b.id), brs.aDocument(docId));
     if (!q) { back(); return; }
+    if (leaveCtrl && leaveCtrl.isOpen()) leaveCtrl.close({ restoreFocus: false });
     state.quitter = true;
     const stay = h('button', { class: 'btn primary', type: 'button', text: tp('te.stay') });
     const leave = h('button', { class: 'btn', type: 'button', text: tp('te.leave_anyway') });
     stay.addEventListener('click', () => closeLeave());
-    leave.addEventListener('click', () => { closeLeave(); back(); });
-    clear(box).append(h('div', { class: 'trv-leave-c', role: 'alertdialog', 'aria-modal': 'true',
-      'aria-labelledby': 'trv-quitter-q', 'aria-describedby': 'trv-quitter-d' },
-    h('p', { class: 'trv-leave-q', id: 'trv-quitter-q', text: q }),
-    h('p', { class: 'faint', id: 'trv-quitter-d', text: tp('te.no_persist_warn') }),
-    h('div', { class: 'trv-leave-b' }, leave, stay)));
-    box.hidden = false;
-    stay.focus();
+    leave.addEventListener('click', () => { closeLeave(false); back(); });
+    const panel = h('div', { class: 'trv-leave-c' },
+      h('p', { class: 'trv-leave-q', id: 'trv-quitter-q', text: q }),
+      h('p', { class: 'faint', id: 'trv-quitter-d', text: tp('te.no_persist_warn') }),
+      h('div', { class: 'trv-leave-b' }, leave, stay));
+    clear(box).append(panel);
+    leaveCtrl = openDialog({
+      panelEl: panel,
+      backdropEl: box,
+      role: 'alertdialog',
+      modal: true,
+      labelledBy: 'trv-quitter-q',
+      describedBy: 'trv-quitter-d',
+      returnFocus: withoutBack ? null : backB,
+      initialFocus: stay,
+      closeOnBackdrop: false,
+      onClose: () => {
+        state.quitter = false;
+        leaveCtrl = null;
+        clear(box);
+      },
+    });
   }
 
-  function closeLeave() {
+  function closeLeave(restoreFocus = true) {
+    if (leaveCtrl) {
+      leaveCtrl.close({ restoreFocus: restoreFocus && !state.demonte && !withoutBack });
+      return;
+    }
     state.quitter = false;
     box.hidden = true;
     clear(box);
-    if (!state.demonte && !withoutBack) backB.focus();
   }
 
   return { onBackGesture, syncBack, back, afterBack, quit, closeLeave };

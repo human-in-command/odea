@@ -9,6 +9,7 @@
  */
 
 import { $, $$, ago, api, h, HUMAN_TYPE, tag, THREAD_STATE, when } from './core.js';
+import { bindMenu, positionFloatingMenu } from './menu.js';
 import { accessLabel, accessTooltip } from './access-pure.js';
 import { currentSpaces } from './context-filter.js';
 import { spaceBadgeView, spacesCatalogSig } from './context-filter-pure.js';
@@ -255,52 +256,40 @@ export function waitingLine(t, cls) {
 
 // -- the pushpin marks menu ---------------------------------------------------------------
 
-let markMenu = null;
-
-function closeMenuMark(renderFocus) {
-  if (!markMenu) return;
-  const { el, ancre: anchor } = markMenu;
-  markMenu = null;
-  el.remove();
-  if (anchor.isConnected) {
-    anchor.setAttribute('aria-expanded', 'false');
-    if (renderFocus) anchor.focus();
-  }
-}
-document.addEventListener('click', (ev) => {
-  if (markMenu && !markMenu.el.contains(ev.target) && !markMenu.ancre.contains(ev.target)) {
-    closeMenuMark(false);
-  }
-});
-window.addEventListener('resize', () => closeMenuMark(false));
-document.addEventListener('scroll', (ev) => {
-  if (markMenu && !markMenu.el.contains(ev.target)) closeMenuMark(false);
-}, true);
-
-function placeMenuMark(el, anchor) {
-  const r = anchor.getBoundingClientRect();
-  const width = Math.min(280, window.innerWidth - 16);
-  el.style.setProperty('width', `${width}px`);
-  const left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8));
-  const top = el.offsetHeight || 160;
-  let y = r.bottom + 4;
-  if (y + top > window.innerHeight - 8 && r.top - top - 4 > 8) y = r.top - top - 4;
-  el.style.setProperty('left', `${left}px`);
-  el.style.setProperty('top', `${Math.max(8, y)}px`);
-}
+let markMenuCtrl = null;
+let markMenuAnchor = null;
 
 function openMenuMark(anchor, t, putDown) {
-  closeMenuMark(false);
+  if (markMenuCtrl) markMenuCtrl.close(false);
   const currentOne = brandOf(t);
   const el = h('div', { class: 'gs-menu mq-menu', role: 'menu', 'aria-label': tp('fil.thread_mark') },
     h('div', { class: 'gs-menu-title', text: tp('fil.thread_mark') }));
   const status = h('div', { class: 'gs-help err', role: 'status' });
+  const ctrl = bindMenu({
+    trigger: anchor,
+    panel: el,
+    itemSelector: '.mq-item',
+    focusSelector: '.mq-item.coche, .mq-item',
+    portal: true,
+    closeOnItemClick: false,
+    closeOnScroll: true,
+    closeOnResize: true,
+    removeOnClose: true,
+    bindTriggerClick: false,
+    bindTriggerKeyDown: false,
+    onClose: () => {
+      if (markMenuCtrl === ctrl) {
+        markMenuCtrl = null;
+        markMenuAnchor = null;
+      }
+    },
+  });
   const act = async (kind, note) => {
     status.textContent = '';
     el.classList.add('busy');
     try {
       await putDown(kind, note);
-      closeMenuMark(false);
+      ctrl.close(false);
     } catch (e) {
       el.classList.remove('busy');
       if (e.status !== 401) status.textContent = (e.body && e.body.why) || tp('fil.gesture_refused');
@@ -327,7 +316,7 @@ function openMenuMark(anchor, t, putDown) {
       const k = clickGesture(it);
       if (k === 'attente') {
         formNote.hidden = false;
-        placeMenuMark(el, anchor);
+        positionFloatingMenu(el, anchor, { maxWidth: 280, fallbackHeight: 160 });
         field.focus();
         return;
       }
@@ -338,22 +327,12 @@ function openMenuMark(anchor, t, putDown) {
   }
   el.appendChild(status);
   el.addEventListener('click', (ev) => ev.stopPropagation());
-  el.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeMenuMark(true); return; }
-    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
-    const items = $$('.mq-item', el);
-    const i = items.indexOf(document.activeElement);
-    if (i < 0 && document.activeElement === field) return;
-    ev.preventDefault();
-    const j = ev.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
-    items[j].focus();
-  });
   document.body.appendChild(el);
-  markMenu = { el, ancre: anchor };
-  anchor.setAttribute('aria-expanded', 'true');
-  placeMenuMark(el, anchor);
-  const first = $('.mq-item.coche', el) || $('.mq-item', el);
-  if (first) first.focus({ preventScroll: true });
+  markMenuCtrl = ctrl;
+  markMenuAnchor = anchor;
+  ctrl.open({ trigger: anchor, focus: false });
+  positionFloatingMenu(el, anchor, { maxWidth: 280, fallbackHeight: 160 });
+  ctrl.focusFirst();
 }
 
 /** The pushpin of a thread row opening the marks menu. */
@@ -371,7 +350,10 @@ export function pin(tid, t) {
   const toggle = (ev) => {
     ev.stopPropagation();
     ev.preventDefault();
-    if (markMenu && markMenu.ancre === s) { closeMenuMark(true); return; }
+    if (markMenuCtrl && markMenuCtrl.isOpen() && markMenuAnchor === s) {
+      markMenuCtrl.close(true);
+      return;
+    }
     openMenuMark(s, t, putDown);
   };
   s.addEventListener('click', toggle);

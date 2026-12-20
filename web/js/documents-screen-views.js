@@ -9,6 +9,7 @@
 
 import { tp } from './i18n-pure.js';
 import { $, api, clear, errorBox, h, navigate, doSessionName, when } from './core.js';
+import { bindMenu, fillMenuItems } from './menu.js';
 import { registerPoll } from './poll.js';
 import { POLL_DELAY_MS } from './core-pure.js';
 import { layerPath, threadPath } from './documents-screen-pure.js';
@@ -136,29 +137,23 @@ export async function mountMarkdown(ctx, id) {
   function menuArchiver(doc, archivable, human) {
     const menu = h('div', { class: 'trv-menu', hidden: true });
     const b = h('button', { class: 'docv-b trv-menu-b', type: 'button', text: '…',
-      'aria-label': tp('de.more_options'), 'aria-expanded': 'false', title: tp('de.more_options') });
-    const close = () => { menu.hidden = true; b.setAttribute('aria-expanded', 'false'); };
-    const item = archivable ? h('button', { class: 'chip trv-arch', type: 'button', text: tp('de.archive'),
-      title: tp('de.archive_doc_tip') }) : null;
-    const done = archivable ? h('button', { class: 'chip trv-arch doc-finished-m', type: 'button', text: finishedLabel(), title: doneHelp() }) : null;
-    for (const x of [done, item].filter(Boolean)) {
-      x.addEventListener('click', () => { close(); archiveAction(doc, 'archive'); });
+      'aria-label': tp('de.more_options'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: tp('de.more_options') });
+    /** @type {Array<import('./menu-pure.js').MenuItemSpec | '-'>} */
+    const items = [];
+    if (archivable) {
+      items.push({ label: finishedLabel(), title: doneHelp(), className: 'chip trv-arch doc-finished-m',
+        onSelect: () => archiveAction(doc, 'archive') });
+      items.push({ label: tp('de.archive'), title: tp('de.archive_doc_tip'), className: 'chip trv-arch',
+        onSelect: () => archiveAction(doc, 'archive') });
     }
-    const erase = human ? h('button', { class: 'chip trv-eff', type: 'button', text: tp('de.erase_perm_dots'),
-      title: tp('de.erase_secret_tip') }) : null;
-    if (erase) {
-      erase.addEventListener('click', () => {
-        close();
-        eraseWindow({ genre: 'document', nom: doc.title, chemin: erasePath(tid, 'document', doc.id), rangeable: archivable,
-          apres: () => navigate(threadPath(tid)) });
-      });
+    if (archivable && human) items.push('-');
+    if (human) {
+      items.push({ label: tp('de.erase_perm_dots'), title: tp('de.erase_secret_tip'), className: 'chip trv-eff',
+        onSelect: () => eraseWindow({ genre: 'document', nom: doc.title, chemin: erasePath(tid, 'document', doc.id), rangeable: archivable,
+          apres: () => navigate(threadPath(tid)) }) });
     }
-    menu.append(...[done, item, done && erase ? h('div', { class: 'trv-menu-sep', role: 'separator' }) : null, erase].filter(Boolean));
-    b.addEventListener('click', () => {
-      const opened = menu.hidden;
-      menu.hidden = !opened;
-      b.setAttribute('aria-expanded', String(opened));
-    });
+    fillMenuItems(menu, items, { itemClass: 'btn-item', dangerClass: '', separatorClass: 'trv-menu-sep' });
+    bindMenu({ trigger: b, panel: menu, label: tp('de.more_options'), outsideIgnore: '.trv-menu-corner' });
     return h('div', { class: 'trv-menu-corner' }, b, menu);
   }
   paint(d);

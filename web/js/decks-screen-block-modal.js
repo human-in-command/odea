@@ -6,11 +6,54 @@
  */
 
 import { clear, h, when } from './core.js';
+import { openDialog } from './dialog.js';
 import { authorName, renderText, renderInline, renderMermaid } from './messages.js';
 import { imageFrame } from './attachments.js';
 import { asksDecision, remarkAuthor, sendClears, followDraft, panelContents, fileOf, classifyDeckAttachment } from './decks-pure.js';
 import { tp } from './i18n-pure.js';
 import { IDENTITY_HUMAN, abbreviate, shortName } from './decks-screen-shared.js';
+
+/** @param {any[]} rs @param {number | null} initialRemarkId @param {(a: any, n: number) => any} passageQuote */
+function renderBlockModalRemarks(rs, initialRemarkId, passageQuote) {
+  return h('div', { class: 'trv-bmodal-rs' },
+    rs.length ? rs.map((r) => {
+      const a = remarkAuthor(r);
+      const human = !!a && a.agent_type === IDENTITY_HUMAN;
+      const unsent = human && initialRemarkId !== null && r.id > initialRemarkId;
+      return h('div', { class: `trv-bmodal-r${human ? ' humain' : ''}${unsent ? ' draft-unsent' : ''}` },
+        h('div', { class: 'trv-rs-h' },
+          h('b', { text: authorName(a) }),
+          h('span', { class: 'faint', text: when(r.created_at || r.at) }),
+          unsent ? h('span', { class: 'trv-draft-tag', text: 'brouillon · partira avec vos retours' }) : null),
+        passageQuote(r.anchor, 300),
+        h('div', { class: 'msg-body trv-rs-b' }, renderText(r.body || '')));
+    }) : [h('p', { class: 'faint trv-bmodal-empty', text: 'Aucune remarque sur ce bloc.' })]);
+}
+
+/**
+ * @param {ReturnType<typeof openDialog> | null} ctrl
+ * @param {HTMLElement} bModal
+ * @param {HTMLElement} panel
+ * @param {string} label
+ * @param {HTMLElement} initialFocus
+ * @param {(reason: string, ctx: { restoreFocus: boolean }) => void} onClosed
+ */
+function openOrUpdateBlockModal(ctrl, bModal, panel, label, initialFocus, onClosed) {
+  clear(bModal).append(panel);
+  if (ctrl && ctrl.isOpen()) {
+    ctrl.setPanel(panel);
+    return ctrl;
+  }
+  return openDialog({
+    panelEl: panel,
+    backdropEl: bModal,
+    role: 'dialog',
+    modal: true,
+    label,
+    initialFocus,
+    onClose: onClosed,
+  });
+}
 
 /** the block opened over the deck screen on a phone or from a card: the view switch, the selection bar over a passage, and the block modal with its remarks, decision and sources. */
 export function createDeckBlockModal({
@@ -34,7 +77,14 @@ export function createDeckBlockModal({
     if (d) d.hidden = !!sel;
   }
 
-  function closeBlockModal() {
+  /** @type {ReturnType<typeof openDialog> | null} */
+  let blockModalCtrl = null;
+
+  function closeBlockModal(restoreFocus = true) {
+    if (blockModalCtrl) {
+      blockModalCtrl.close({ restoreFocus });
+      return;
+    }
     state.modalBloc = null;
     bModal.hidden = true;
     clear(bModal);
@@ -77,19 +127,7 @@ export function createDeckBlockModal({
 
     // Full discussion list
     const rs = b.remarks || [];
-    const remList = h('div', { class: 'trv-bmodal-rs' },
-      rs.length ? rs.map((r) => {
-        const a = remarkAuthor(r);
-        const human = !!a && a.agent_type === IDENTITY_HUMAN;
-        const unsent = human && state.remarqueIdInitial !== null && r.id > state.remarqueIdInitial;
-        return h('div', { class: `trv-bmodal-r${human ? ' humain' : ''}${unsent ? ' draft-unsent' : ''}` },
-          h('div', { class: 'trv-rs-h' },
-            h('b', { text: authorName(a) }),
-            h('span', { class: 'faint', text: when(r.created_at || r.at) }),
-            unsent ? h('span', { class: 'trv-draft-tag', text: 'brouillon · partira avec vos retours' }) : null),
-          passageQuote(r.anchor, 300),
-          h('div', { class: 'msg-body trv-rs-b' }, renderText(r.body || '')));
-      }) : [h('p', { class: 'faint trv-bmodal-empty', text: 'Aucune remarque sur ce bloc.' })]);
+    const remList = renderBlockModalRemarks(rs, state.remarqueIdInitial, passageQuote);
 
     // Inline reply composer inside modal, or explicit read-only notice.
     let replyBox = null;
@@ -143,8 +181,11 @@ export function createDeckBlockModal({
           h('div', { class: 'trv-bmodal-rtitle', text: `Discussion (${rs.length})` }),
           remList,
           replyBox)));
-    bModal.hidden = false;
-    clear(bModal).append(panel);
+    blockModalCtrl = openOrUpdateBlockModal(blockModalCtrl, bModal, panel, capTitle, btnClose, () => {
+      state.modalBloc = null;
+      blockModalCtrl = null;
+      clear(bModal);
+    });
     renderMermaid();
   }
 

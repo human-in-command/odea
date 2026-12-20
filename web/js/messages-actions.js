@@ -8,6 +8,8 @@
  */
 
 import { $$, api, clear, copyNotice, copyText, errorBox, h, when } from './core.js';
+import { openDialog } from './dialog.js';
+import { bindMenu, fillMenuItems } from './menu.js';
 import { noCarrierText } from './attachments-pure.js';
 import { CAUSE_MAX, eraseBody, erasePath, eraseRefusal, eraseText, erasureCause, hiddenLabel,
   hidePath, hiderName } from './documents-pure.js';
@@ -40,19 +42,6 @@ export function messageText(m) {
   return textToCopy(m, m.attachment ? noCarrierText(m.content) : m.content);
 }
 
-function closeMenus() {
-  for (const p of document.querySelectorAll('.msg-menu-pop:not([hidden])')) {
-    /** @type {HTMLElement} */ (p).hidden = true;
-    const b = p.parentElement && p.parentElement.querySelector('.msg-menu-b');
-    if (b) b.setAttribute('aria-expanded', 'false');
-  }
-}
-document.addEventListener('click', (ev) => {
-  const target = /** @type {Element} */ (ev.target);
-  if (!target.closest || !target.closest('.msg-menu')) closeMenus();
-});
-document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeMenus(); });
-
 /**
  * A discreet `...` menu: `items` { libelle, titre, agir, danger }; the `danger` actions go at
  * the bottom, after a line. Shared with the file grid (documents-screen.js).
@@ -61,19 +50,19 @@ export function menuPoints(items, tagLabel) {
   const pop = h('div', { class: 'menu-pop msg-menu-pop', role: 'menu', hidden: true });
   const b = h('button', { class: 'msg-menu-b', type: 'button', text: '⋯', title: tagLabel,
     'aria-label': tagLabel, 'aria-haspopup': 'menu', 'aria-expanded': 'false' });
-  const close = () => { pop.hidden = true; b.setAttribute('aria-expanded', 'false'); };
   const clean = items.filter((x) => !x.danger);
   const reds = items.filter((x) => x.danger);
-  const item = (x) => h('button', { class: `menu-item${x.danger ? ' danger' : ''}`, type: 'button', role: 'menuitem',
-    text: x.libelle, title: x.titre || null, onclick: (ev) => { ev.stopPropagation(); close(); x.agir(); } });
-  pop.append(...[...clean.map(item), clean.length && reds.length ? h('div', { class: 'menu-sep', role: 'separator' }) : null,
-    ...reds.map(item)].filter(Boolean));
-  b.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    const open = pop.hidden;
-    closeMenus();
-    pop.hidden = !open;
-    b.setAttribute('aria-expanded', String(open));
+  const mapped = [
+    ...clean.map((x) => ({ label: x.libelle, title: x.titre || null, onSelect: x.agir })),
+    ...(clean.length && reds.length ? ['-'] : []),
+    ...reds.map((x) => ({ label: x.libelle, title: x.titre || null, danger: true, onSelect: x.agir })),
+  ];
+  fillMenuItems(pop, mapped, { itemClass: 'menu-item', separatorClass: 'menu-sep' });
+  bindMenu({
+    trigger: b,
+    panel: pop,
+    label: tagLabel,
+    outsideIgnore: '.msg-menu',
   });
   return h('span', { class: 'msg-menu' }, b, pop);
 }
@@ -84,7 +73,6 @@ export function menuPoints(items, tagLabel) {
  * `apres(response)` once erased.
  */
 export function eraseWindow({ genre: kind, nom: name, chemin: filePath, apres: after, rangeable: fileable }) {
-  const beforeValue = /** @type {HTMLElement | null} */ (document.activeElement);
   const tx = eraseText(kind, name, fileable);
   const cause = h('textarea', { rows: '3', maxlength: String(CAUSE_MAX), required: true,
     placeholder: tp('msg.erase_ph') });
@@ -92,26 +80,21 @@ export function eraseWindow({ genre: kind, nom: name, chemin: filePath, apres: a
   const no = h('button', { class: 'btn', type: 'button', text: tp('common.cancel') });
   const yes = h('button', { class: 'btn danger', type: 'submit', text: tp('msg.erase'), disabled: true });
   const title = h('h2', { id: 'eff-titre', text: tx.titre });
-  const win = h('form', { class: 'eff-fen', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'eff-titre' },
+  const win = h('form', { class: 'eff-fen' },
     title, h('p', { class: 'eff-notice', text: tx.avis }),
     h('label', { class: 'eff-l' }, h('span', { text: tp('msg.reason_required') }), cause),
     err, h('div', { class: 'eff-a' }, no, yes));
-  const veil = h('div', { class: 'eff-veil' }, win);
   const say = (t) => { err.textContent = t || ''; err.hidden = !t; };
-  const close = () => {
-    veil.remove();
-    document.removeEventListener('keydown', keyStroke, true);
-    if (beforeValue && beforeValue.isConnected && beforeValue.focus) beforeValue.focus({ preventScroll: true });
-  };
-  function keyStroke(ev) {
-    if (ev.key !== 'Escape') return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    close();
-  }
+  const dlg = openDialog({
+    role: 'dialog',
+    modal: true,
+    labelledBy: 'eff-titre',
+    backdropClass: 'eff-veil',
+    panelEl: win,
+    initialFocus: () => cause,
+  });
   cause.addEventListener('input', () => { yes.disabled = !erasureCause(cause.value); say(''); });
-  no.addEventListener('click', close);
-  veil.addEventListener('click', (ev) => { if (ev.target === veil) close(); });
+  no.addEventListener('click', () => dlg.close({ restoreFocus: true, reason: 'cancel' }));
   win.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const r = erasureCause(cause.value);
@@ -120,7 +103,7 @@ export function eraseWindow({ genre: kind, nom: name, chemin: filePath, apres: a
     say('');
     try {
       const out = await api('POST', filePath, eraseBody(kind, r));
-      close();
+      dlg.close({ restoreFocus: true, reason: 'submit' });
       after(out);
     } catch (e) {
       yes.disabled = false;
@@ -128,9 +111,6 @@ export function eraseWindow({ genre: kind, nom: name, chemin: filePath, apres: a
       say(eraseRefusal(e) || (e.body && e.body.why) || e.message || 'Erreur.');
     }
   });
-  document.addEventListener('keydown', keyStroke, true);
-  document.body.appendChild(veil);
-  cause.focus();
 }
 
 /**

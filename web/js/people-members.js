@@ -9,6 +9,7 @@
 
 import { $, api, h, tag, when } from './core.js';
 import { humanPresenceLine } from './human-presence-pure.js';
+import { bindMenu, fillMenuItems } from './menu.js';
 import {
   availableInviteRoles,
   canLeaveOrganization,
@@ -21,33 +22,6 @@ import {
 } from './people-pure.js';
 import { tn, tp } from './i18n-pure.js';
 import { ROLE, STATE, isSyntheticEmail, state, emailField, say, confirm, copy } from './people-ui.js';
-
-let menuDismissBound = false;
-
-function closeAllRowMenus() {
-  const root = $('#view-personnes');
-  if (!root) return;
-  for (const menu of root.querySelectorAll('.pp-row-menu:not([hidden])')) {
-    menu.hidden = true;
-  }
-  for (const btn of root.querySelectorAll('.pp-more-btn[aria-expanded="true"]')) {
-    btn.setAttribute('aria-expanded', 'false');
-  }
-}
-
-export function ensureMenuDismissListeners() {
-  if (menuDismissBound) return;
-  menuDismissBound = true;
-  document.addEventListener('click', (ev) => {
-    const target = /** @type {Element|null} */ (ev.target);
-    if (!target || !target.closest || !target.closest('.pp-more-wrap')) {
-      closeAllRowMenus();
-    }
-  });
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') closeAllRowMenus();
-  });
-}
 
 // -- Level 2 drawers (+ New team, + Invite) ----------------------------------------------
 
@@ -252,27 +226,18 @@ function rowOverflowMenu(ariaLabel, items) {
     'aria-haspopup': 'menu',
     'aria-expanded': 'false',
     text: '⋯',
-    onclick: (ev) => {
-      ev.stopPropagation();
-      const willOpen = menu.hidden;
-      closeAllRowMenus();
-      menu.hidden = !willOpen;
-      btn.setAttribute('aria-expanded', String(willOpen));
-    },
   });
-  for (const item of valid) {
-    menu.appendChild(h('button', {
-      class: `pp-row-menu-item${item.danger ? ' danger' : ''}`,
-      type: 'button',
-      role: 'menuitem',
-      text: item.label,
-      onclick: (ev) => {
-        ev.stopPropagation();
-        closeAllRowMenus();
-        item.onSelect();
-      },
-    }));
-  }
+  fillMenuItems(menu, valid.map((item) => ({
+    label: item.label,
+    danger: item.danger,
+    onSelect: item.onSelect,
+  })), { itemClass: 'pp-row-menu-item' });
+  bindMenu({
+    trigger: btn,
+    panel: menu,
+    label: ariaLabel,
+    outsideIgnore: '.pp-more-wrap',
+  });
   return h('div', { class: 'pp-more-wrap' }, btn, menu);
 }
 
