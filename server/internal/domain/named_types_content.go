@@ -208,6 +208,17 @@ func AllForYouItemStates() []ForYouItemState {
 // Valid reports whether s is one of the closed list.
 func (s ForYouItemState) Valid() bool { return inList(s, AllForYouItemStates()) }
 
+// DeckAccessMode is the attachment access mode of a deck on a thread.
+type DeckAccessMode string
+
+// AllDeckAccessModes returns every deck attachment access mode.
+func AllDeckAccessModes() []DeckAccessMode {
+	return []DeckAccessMode{DeckAccessModeEdit, DeckAccessModeRead}
+}
+
+// Valid reports whether m is one of the closed list.
+func (m DeckAccessMode) Valid() bool { return inList(m, AllDeckAccessModes()) }
+
 // BlockType is the kind of a deck block.
 type BlockType string
 
@@ -242,6 +253,88 @@ func AllDeckNatures() []DeckNature {
 
 // Valid reports whether n is one of the closed list.
 func (n DeckNature) Valid() bool { return inList(n, AllDeckNatures()) }
+
+// DeckAudience is who a deck is addressed to.
+type DeckAudience string
+
+// Deck audiences.
+const (
+	DeckAudienceHuman  = "human"
+	DeckAudienceAgents = "agents"
+)
+
+// AllDeckAudiences returns every deck audience.
+func AllDeckAudiences() []DeckAudience {
+	return []DeckAudience{DeckAudienceHuman, DeckAudienceAgents}
+}
+
+// Valid reports whether a is one of the closed list.
+func (a DeckAudience) Valid() bool { return inList(a, AllDeckAudiences()) }
+
+// DeckInboxComment is the status comment on a deck inbox item.
+type DeckInboxComment string
+
+// Deck inbox comments.
+const (
+	DeckInboxCommentAutomatic = "automatic"
+	DeckInboxCommentDecided   = "decided"
+	DeckInboxCommentRead      = "read"
+	DeckInboxCommentUnopened  = "unopened"
+)
+
+// AllDeckInboxComments returns every deck inbox comment.
+func AllDeckInboxComments() []DeckInboxComment {
+	return []DeckInboxComment{
+		DeckInboxCommentAutomatic,
+		DeckInboxCommentDecided,
+		DeckInboxCommentRead,
+		DeckInboxCommentUnopened,
+	}
+}
+
+// Valid reports whether c is one of the closed list.
+func (c DeckInboxComment) Valid() bool { return inList(c, AllDeckInboxComments()) }
+
+// ProposalOperation is the operation requested by a block proposal.
+type ProposalOperation string
+
+// Proposal operations.
+const (
+	ProposalOperationEdit    = "edit"
+	ProposalOperationArchive = "archive"
+)
+
+// AllProposalOperations returns every block proposal operation.
+func AllProposalOperations() []ProposalOperation {
+	return []ProposalOperation{ProposalOperationEdit, ProposalOperationArchive}
+}
+
+// Valid reports whether o is one of the closed list.
+func (o ProposalOperation) Valid() bool { return inList(o, AllProposalOperations()) }
+
+// ProposalState is the lifecycle state of a block proposal.
+type ProposalState string
+
+// Proposal states.
+const (
+	ProposalStateOpen      = "open"
+	ProposalStateAccepted  = "accepted"
+	ProposalStateRejected  = "rejected"
+	ProposalStateWithdrawn = "withdrawn"
+)
+
+// AllProposalStates returns every block proposal state.
+func AllProposalStates() []ProposalState {
+	return []ProposalState{
+		ProposalStateOpen,
+		ProposalStateAccepted,
+		ProposalStateRejected,
+		ProposalStateWithdrawn,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s ProposalState) Valid() bool { return inList(s, AllProposalStates()) }
 
 // DocumentAudience is who a document or deck is aimed at.
 type DocumentAudience string

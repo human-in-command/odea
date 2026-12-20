@@ -46,7 +46,6 @@ func RemainingAloneParticipant(participants []SoleThreadParticipant) *SoleThread
 	return &cp
 }
 
-
 // FormatThreadBreadcrumbLine builds a bounded breadcrumb line referencing threadID
 // and subject, truncating only the subject with an ellipsis if needed to fit within
 // BreadcrumbLineMax runes.

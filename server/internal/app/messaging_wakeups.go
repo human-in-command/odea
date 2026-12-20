@@ -84,7 +84,7 @@ func (s *MessagingService) CreateWakeup(ctx context.Context, actor domain.Actor,
 			SetByAgent:      ident.agentID,
 			SetBySession:    ident.sessionID,
 			SetAt:           now,
-			State:           domain.WakeupStateActive,
+			State:           string(domain.WakeupStateActive),
 		})
 		if err != nil {
 			return err

@@ -260,20 +260,20 @@ type connectorInstallationsResponseJSON struct {
 }
 
 type rawInstallationAccount struct {
-	Provider       string `json:"provider"`
-	AccountKey     string `json:"account_key"`
-	Key            string `json:"key"`
-	AccountLabel   string `json:"account_label"`
-	Label          string `json:"label"`
-	AccountType    string `json:"account_type"`
-	Type           string `json:"type"`
-	BillingTier    string `json:"billing_tier"`
-	Models         []any  `json:"models"`
-	MaxSlots       *int   `json:"max_slots"`
-	AvailableSlots *int   `json:"available_slots"`
-	Available      *bool  `json:"available"`
-	Status         string `json:"status"`
-	Warm           *bool  `json:"warm"`
+	Provider       string            `json:"provider"`
+	AccountKey     string            `json:"account_key"`
+	Key            string            `json:"key"`
+	AccountLabel   string            `json:"account_label"`
+	Label          string            `json:"label"`
+	AccountType    string            `json:"account_type"`
+	Type           string            `json:"type"`
+	BillingTier    string            `json:"billing_tier"`
+	Models         []json.RawMessage `json:"models"`
+	MaxSlots       *int              `json:"max_slots"`
+	AvailableSlots *int              `json:"available_slots"`
+	Available      *bool             `json:"available"`
+	Status         string            `json:"status"`
+	Warm           *bool             `json:"warm"`
 }
 
 type rawInstallation struct {
@@ -314,13 +314,23 @@ func installationAccountInputs(accounts []rawInstallationAccount) []app.Installa
 		if accType == "" {
 			accType = strings.TrimSpace(a.Type)
 		}
+		var models []any
+		if a.Models != nil {
+			models = make([]any, 0, len(a.Models))
+			for _, raw := range a.Models {
+				var v any
+				if err := json.Unmarshal(raw, &v); err == nil {
+					models = append(models, v)
+				}
+			}
+		}
 		accountsIn = append(accountsIn, app.InstallationAccountInput{
 			Provider:       a.Provider,
 			AccountKey:     accKey,
 			AccountLabel:   accLabel,
 			AccountType:    accType,
 			BillingTier:    a.BillingTier,
-			Models:         a.Models,
+			Models:         models,
 			MaxSlots:       a.MaxSlots,
 			AvailableSlots: a.AvailableSlots,
 			Available:      a.Available,

@@ -358,7 +358,7 @@ func (r *WorkerRepo) MarkWakeupFired(
 		finishedAt *time.Time
 		reasonPtr  *string
 	)
-	if state != domain.WakeupStateActive {
+	if state != string(domain.WakeupStateActive) {
 		finishedAt = &now
 		if endReason != "" {
 			reasonPtr = &endReason

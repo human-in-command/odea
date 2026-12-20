@@ -152,7 +152,7 @@ func renderWelcomeRequests(rq WelcomeRequests, cmd bool) []string {
 	var lines []string
 	parts := make([]string, 0, len(rq.Items))
 	for _, r := range rq.Items {
-		st := welcomeRequestStateLabel(r.State)
+		st := welcomeRequestStateLabel(string(r.State))
 		if (r.State == "in_progress" || r.State == "en_cours") && r.ETAMinutes != nil && *r.ETAMinutes > 0 {
 			st += fmt.Sprintf(" (≈%d min)", *r.ETAMinutes)
 		}
@@ -360,7 +360,7 @@ func renderWelcomeSessionLines(d WelcomeData, cmd bool, role string, sid int64, 
 			sessName, sid, suffix, sid, d.Identity.AgentType, d.Identity.Repo))
 	}
 	if d.Session.Presence != nil && *d.Session.Presence != "" {
-		presLabel := welcomePresenceLabel(*d.Session.Presence)
+		presLabel := welcomePresenceLabel(string(*d.Session.Presence))
 		note := ""
 		if d.Session.PresenceNote != nil && *d.Session.PresenceNote != "" {
 			note = fmt.Sprintf(" (%s)", *d.Session.PresenceNote)

@@ -415,8 +415,8 @@ type toolAccountSavedJSON struct {
 	Provider   string            `json:"provider"`
 	Label      string            `json:"label"`
 	Quotas     []quotaWindowJSON `json:"quotas"`
-	NextReadAt any               `json:"next_read_at"`
-	Error      any               `json:"error"`
+	NextReadAt *string           `json:"next_read_at"`
+	Error      *string           `json:"error"`
 }
 
 type putToolAccountsResponseJSON struct {
@@ -444,7 +444,7 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 			ErrorCode     string            `json:"error_code"`
 			Deferred      bool              `json:"deferred"`
 			Request       bool              `json:"request"`
-			Contract      any               `json:"contract"`
+			Contract      json.RawMessage   `json:"contract"`
 			Present       json.RawMessage   `json:"present"`
 			Missing       json.RawMessage   `json:"missing"`
 			MissingCodes  map[string]string `json:"missing_codes"`
@@ -478,8 +478,13 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 			ErrorCode:     ta.ErrorCode,
 			Deferred:      ta.Deferred,
 			Request:       ta.Request,
-			Contract:      ta.Contract,
 			MissingCodes:  ta.MissingCodes,
+		}
+		if len(ta.Contract) > 0 {
+			if err := json.Unmarshal(ta.Contract, &item.Contract); err != nil {
+				WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
+				return
+			}
 		}
 		if len(ta.Present) > 0 {
 			if err := json.Unmarshal(ta.Present, &item.Present); err != nil {
@@ -527,8 +532,8 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 			Provider:   s.Provider,
 			Label:      s.Label,
 			Quotas:     qs,
-			NextReadAt: nullableTime(s.NextReadAt),
-			Error:      nullableString(s.Error),
+			NextReadAt: nullableTimeStr(s.NextReadAt),
+			Error:      nullableStrPtr(s.Error),
 		})
 	}
 	WriteJSON(w, http.StatusOK, putToolAccountsResponseJSON{ToolAccounts: resp})

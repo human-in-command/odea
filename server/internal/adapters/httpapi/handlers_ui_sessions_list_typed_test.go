@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/app"
+	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
 
@@ -31,7 +32,7 @@ func TestUISessionsListJSONContract(t *testing.T) {
 	}
 
 	role := "dev"
-	tier := "paid"
+	tier := domain.BillingTierPaid
 	acc := int64(3)
 	at := time.Date(2026, 12, 15, 20, 0, 0, 0, time.UTC)
 	filled := uiSessionsListResponse{

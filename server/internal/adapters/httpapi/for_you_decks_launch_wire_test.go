@@ -37,7 +37,7 @@ func TestForYouDeckItemsWire(t *testing.T) {
 	t.Parallel()
 	seen := "2026-12-05T10:00:00Z"
 	items := []deckInboxItemJSON{
-		{ID: 1, ThreadID: 10, Title: "A <b> & é", AttachedThreads: []string{"x"}, SeenAt: seen, PreviewAttachmentIDs: []int64{}},
+		{ID: 1, ThreadID: 10, Title: "A <b> & é", AttachedThreads: []deckThreadLinkResponse{{ThreadID: 10, ThreadSubject: "x"}}, SeenAt: &seen, PreviewAttachmentIDs: []int64{}},
 		{ID: 2, ThreadID: 11, PreviewAttachmentIDs: []int64{4, 5}, HasText: true},
 	}
 	former := formerDeckInboxItemsToMaps(items)

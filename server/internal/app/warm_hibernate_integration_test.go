@@ -315,7 +315,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT state, end_reason FROM wakeups WHERE id = $1`, wakeupID).Scan(&wkState, &wkEndReason); err != nil {
 		t.Fatalf("query wakeup state: %v", err)
 	}
-	if wkState != domain.WakeupStateDone {
+	if wkState != string(domain.WakeupStateDone) {
 		t.Fatalf("wakeup state = %q (reason=%v), want done (not stopped/missing_recipient)", wkState, wkEndReason)
 	}
 	var h2State string

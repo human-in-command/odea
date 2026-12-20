@@ -48,7 +48,7 @@ func deliveryBlockedToJSON(reason *string, since *time.Time) *pulseDeliveryBlock
 	}
 	return &pulseDeliveryBlockedJSON{
 		Reason: strings.TrimSpace(*reason),
-		Since:  nullableTime(since),
+		Since:  nullableTimeStr(since),
 	}
 }
 func (rt *Router) handlePulseParity(w http.ResponseWriter, r *http.Request) {
@@ -148,7 +148,7 @@ func (rt *Router) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 		}]
 		var discoObj *pulseDisconnectionJSON
 		if hasOutage && isOwned {
-			discoObj = &pulseDisconnectionJSON{Text: outage.Text, Since: nullableTime(outage.Since), Tool: outage.Tool, Machine: outage.Machine}
+			discoObj = &pulseDisconnectionJSON{Text: outage.Text, Since: nullableTimeStr(outage.Since), Tool: outage.Tool, Machine: outage.Machine}
 		}
 		thCount := thCountByAgent[ar.ID]
 
@@ -272,9 +272,9 @@ func recordPulseMachineAgent(byMachine map[string]*pulseMachineJSON, machOrder [
 
 type pulsePresenceFields struct {
 	lastPulseAt *time.Time
-	pulseState  any
-	presVal     any
-	presNote    any
+	pulseState  *domain.PulseState
+	presVal     *domain.PresenceState
+	presNote    *string
 	presAt      *time.Time
 	inTurn      *bool
 }
@@ -285,13 +285,16 @@ func extractPulsePresence(presPtr *ports.SessionPresence, isOwned bool) pulsePre
 	}
 	f := pulsePresenceFields{lastPulseAt: presPtr.LastPulseAt, presAt: presPtr.PresenceAt, inTurn: presPtr.InTurn}
 	if presPtr.PulseState != "" {
-		f.pulseState = presPtr.PulseState
+		ps := domain.PulseState(presPtr.PulseState)
+		f.pulseState = &ps
 	}
 	if presPtr.Presence != "" {
-		f.presVal = presPtr.Presence
+		pv := domain.PresenceState(presPtr.Presence)
+		f.presVal = &pv
 	}
 	if isOwned && presPtr.PresenceNote != "" {
-		f.presNote = presPtr.PresenceNote
+		pn := presPtr.PresenceNote
+		f.presNote = &pn
 	}
 	return f
 }
@@ -336,7 +339,8 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 		pf = extractPulsePresence(presPtr, sctx.isOwned)
 	}
 	sessKeyVal, pidVal, cwdVal := "", (*int)(nil), (*string)(nil)
-	var metricsVal, delivererVal any
+	var metricsVal *sessionMetricsView
+	var delivererVal *string
 	var delivBlockedVal *pulseDeliveryBlockedJSON
 	if sctx.isOwned {
 		sessKeyVal, pidVal, cwdVal = pr.SessionKey, pr.PID, pr.CWD
@@ -344,18 +348,19 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 			delivBlockedVal = deliveryBlockedToJSON(pr.DeliveryBlocked, pr.DeliveryBlockedAt)
 			delivererVal = pr.Deliverer
 		}
-		metricsVal = buildSessionMetricsView(sctx.now, SessionMetricsInput{
+		mv := buildSessionMetricsView(sctx.now, SessionMetricsInput{
 			Model: pr.Model, AgentType: sctx.agentType, ContextUsed: pr.ContextUsed, ContextMax: pr.ContextMax,
 			Nature: pr.MetricNature, State: pr.MetricState, Reason: pr.MetricReason,
 			MeasuredAt: pr.MetricMeasuredAt, MeasuredFor: pr.MetricMeasuredFor, InTurn: pf.inTurn,
 			LastSeenAt: &pr.LastSeenAt, DeclaredModels: lookupDeclaredModelsForSession(sctx.declaredModels, sctx.machineID, sctx.agentType),
 		})
+		metricsVal = &mv
 	}
 	out := pulseSessionJSON{
 		SessionID:       pr.SessionID,
 		Code:            pr.Code,
-		Role:            nullableString(pr.Role),
-		State:           liveState,
+		Role:            nullableStrPtr(pr.Role),
+		State:           domain.SessionState(liveState),
 		InTurn:          pf.inTurn,
 		WakeMode:        pr.WakeMode,
 		EffectiveMode:   effMode,
@@ -364,20 +369,20 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 		SessionKey:      sessKeyVal,
 		StartedAt:       pr.StartedAt.UTC().Format(time.RFC3339Nano),
 		LastSeenAt:      pr.LastSeenAt.UTC().Format(time.RFC3339Nano),
-		LastPulseAt:     nullableTime(pf.lastPulseAt),
+		LastPulseAt:     nullableTimeStr(pf.lastPulseAt),
 		PulseState:      pf.pulseState,
 		WaitingUntil:    nil,
 		Deliverer:       delivererVal,
 		LastReadAt:      nil,
 		ThreadsListened: sctx.thCount,
 		RelaunchOf:      nil,
-		RelaunchState:   "none",
+		RelaunchState:   domain.RelaunchStateNone,
 		RelaunchOfCode:  nil,
 		PID:             pidVal,
 		CWD:             cwdVal,
 		Presence:        pf.presVal,
 		PresenceNote:    pf.presNote,
-		PresenceAt:      nullableTime(pf.presAt),
+		PresenceAt:      nullableTimeStr(pf.presAt),
 		Metrics:         metricsVal,
 		End:             nil,
 		Disconnection:   sctx.discoObj,
@@ -393,7 +398,7 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 		}
 		hibernated := true
 		out.Hibernated = &hibernated
-		out.Handoff = &pulseHandoffStateJSON{State: handoffState}
+		out.Handoff = &pulseHandoffStateJSON{State: domain.HandoffState(handoffState)}
 	}
 	applyPulseOwnedQuadruplet(&out, sctx.isOwned, "", pr.ToolAccountID, pr.AccountProvider, pr.AccountLabel, pr.Model)
 	return out, liveState
@@ -415,7 +420,7 @@ func buildPulseAgentItem(ar ports.PulseAgentRow, isOwned bool, thCount, endedCou
 		Repo:            repoVal,
 		CreatedAt:       ar.CreatedAt.UTC().Format(time.RFC3339Nano),
 		LastSeenAt:      ar.LastSeenAt.UTC().Format(time.RFC3339Nano),
-		State:           rankPulseAgentState(sessStates),
+		State:           domain.SessionState(rankPulseAgentState(sessStates)),
 		ThreadsListened: thCount,
 		Sessions:        sessList,
 		SessionsEnded:   endedCount,

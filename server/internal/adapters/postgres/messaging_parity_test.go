@@ -176,7 +176,7 @@ func TestMessagingParitySuite(t *testing.T) {
 			ThreadID:  teamThread.ID,
 			AgentID:   agentA1.ID,
 			SessionID: &sessA1.ID,
-			Role:      domain.ParticipantRoleMember,
+			Role:      string(domain.ParticipantRoleMember),
 			JoinedAt:  now,
 		}); err != nil {
 			t.Fatalf("add announcer participant: %v", err)
@@ -354,7 +354,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		`, th.ID, agentA2.ID, sessA2.ID).Scan(&succRole); err != nil {
 			t.Fatalf("query successor role: %v", err)
 		}
-		if succRole != domain.ParticipantRoleCreator {
+		if succRole != string(domain.ParticipantRoleCreator) {
 			t.Fatalf("successor role = %q, want %q", succRole, domain.ParticipantRoleCreator)
 		}
 		var decisionCount int
@@ -497,7 +497,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateWakeup(14h30, times=600): %v", err)
 		}
-		if wkRes.Wakeup.State != domain.WakeupStateActive {
+		if wkRes.Wakeup.State != string(domain.WakeupStateActive) {
 			t.Fatalf("wakeup state = %q, want active", wkRes.Wakeup.State)
 		}
 
@@ -516,7 +516,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		`, wkRes.Wakeup.ID).Scan(&state, &endReason, &nextFire, &finishedAt); err != nil {
 			t.Fatalf("query wakeup after close: %v", err)
 		}
-		if state != domain.WakeupStateStopped || endReason != "thread_closed" || nextFire != nil || finishedAt == nil {
+		if state != string(domain.WakeupStateStopped) || endReason != "thread_closed" || nextFire != nil || finishedAt == nil {
 			t.Fatalf("wakeup not synchronously stopped on close: state=%q end_reason=%q next_fire=%v finished_at=%v",
 				state, endReason, nextFire, finishedAt)
 		}

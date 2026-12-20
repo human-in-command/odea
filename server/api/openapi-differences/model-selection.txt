@@ -62,7 +62,6 @@ GET /api/v3/ui/model-selection $: spec lists no required keys, the code requires
 GET /api/v3/ui/model-selection/panel $.accounts: nullable in code, not in spec
 GET /api/v3/ui/model-selection/panel $.accounts[].billing_tier: field missing from spec
 GET /api/v3/ui/model-selection/panel $.accounts[].history: nullable in code, not in spec
-GET /api/v3/ui/model-selection/panel $.accounts[].resets_at: nullable in spec, not in code
 GET /api/v3/ui/model-selection/panel $.accounts[].retry_at: field missing from spec
 GET /api/v3/ui/model-selection/panel $.accounts[].retry_attempt: field missing from spec
 GET /api/v3/ui/model-selection/panel $.accounts[].retry_reason: field missing from spec
@@ -93,7 +92,6 @@ GET /api/v3/ui/model-selection/panel $.models[].serves_ranks: nullable in code, 
 GET /api/v3/ui/model-selection/panel $.models[]: spec lists no required keys, the code requires some
 GET /api/v3/ui/model-selection/panel $.next_launch: spec lists no required keys, the code requires some
 GET /api/v3/ui/model-selection/panel $.sessions: nullable in code, not in spec
-GET /api/v3/ui/model-selection/panel $.sessions[].requested_level: nullable in spec, not in code
 GET /api/v3/ui/model-selection/panel $.sessions[]: spec lists no required keys, the code requires some
 PUT /api/v3/ui/model-selection/levels $.choices: nullable in code, not in spec
 PUT /api/v3/ui/model-selection/levels $.choices[]: spec lists no required keys, the code requires some

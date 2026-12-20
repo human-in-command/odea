@@ -38,7 +38,7 @@ func (rt *Router) handleSendBreadcrumb(w http.ResponseWriter, r *http.Request) {
 	toVal := rt.maskAgentHandleForViewer(r.Context(), actor.UserID, res.Breadcrumb.ToAgent, res.ToHandle)
 	WriteJSON(w, http.StatusCreated, sendBreadcrumbPayload{
 		ID:        res.Breadcrumb.ID,
-		Kind:      res.Breadcrumb.Kind,
+		Kind:      domain.BreadcrumbKind(res.Breadcrumb.Kind),
 		Line:      res.Breadcrumb.Line,
 		ThreadID:  res.Breadcrumb.ThreadID,
 		To:        toVal,
@@ -236,7 +236,7 @@ func (rt *Router) recipientsStatusToJSONForViewer(ctx context.Context, list []do
 		out = append(out, recipientStatusJSON{
 			Handle:            handle,
 			SessionCode:       sessionCode,
-			State:             r.State,
+			State:             domain.SessionState(r.State),
 			Live:              r.Live,
 			Line:              line,
 			SessionsOpen:      r.SessionsOpen,

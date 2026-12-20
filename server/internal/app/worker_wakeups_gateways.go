@@ -63,7 +63,7 @@ func (s *WorkerService) stopWakeupsOnClosedThreads(ctx context.Context, now time
 		}
 		var stopped bool
 		err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-			ok, err := s.repo.StopWakeup(txCtx, w.ID, domain.WakeupStateStopped, reason, now)
+			ok, err := s.repo.StopWakeup(txCtx, w.ID, string(domain.WakeupStateStopped), reason, now)
 			if err != nil || !ok {
 				return err
 			}
@@ -147,7 +147,7 @@ func (s *WorkerService) processDueWakeup(txCtx context.Context, w ports.WorkerWa
 		if w.ThreadState == domain.ThreadStateArchived {
 			reason = "thread_archived"
 		}
-		ok, err := s.repo.StopWakeup(txCtx, w.ID, domain.WakeupStateStopped, reason, now)
+		ok, err := s.repo.StopWakeup(txCtx, w.ID, string(domain.WakeupStateStopped), reason, now)
 		if err != nil {
 			return dueWakeupOutcome{}, err
 		}
@@ -169,7 +169,7 @@ func (s *WorkerService) processDueWakeup(txCtx context.Context, w ports.WorkerWa
 // stopWakeupWithoutRecipients stops a due wakeup with no recipients left.
 func (s *WorkerService) stopWakeupWithoutRecipients(txCtx context.Context, w ports.WorkerWakeupRow, now time.Time) (dueWakeupOutcome, error) {
 	const reason = "missing_recipient"
-	ok, err := s.repo.StopWakeup(txCtx, w.ID, domain.WakeupStateStopped, reason, now)
+	ok, err := s.repo.StopWakeup(txCtx, w.ID, string(domain.WakeupStateStopped), reason, now)
 	if err != nil {
 		return dueWakeupOutcome{}, err
 	}
@@ -233,7 +233,7 @@ func (s *WorkerService) fireDueWakeup(txCtx context.Context, w ports.WorkerWakeu
 	if !inserted {
 		return dueWakeupOutcome{}, nil
 	}
-	if err := s.repo.MarkWakeupFired(txCtx, w.ID, msgID, recipients, nextFire, newState, endReason, now); err != nil {
+	if err := s.repo.MarkWakeupFired(txCtx, w.ID, msgID, recipients, nextFire, string(newState), endReason, now); err != nil {
 		return dueWakeupOutcome{}, err
 	}
 	return dueWakeupOutcome{

@@ -99,6 +99,68 @@ func AllPulseStates() []PulseState {
 // Valid reports whether s is one of the closed list.
 func (s PulseState) Valid() bool { return inList(s, AllPulseStates()) }
 
+// CompatStatus is the compatibility status of an observed tool version.
+type CompatStatus string
+
+// AllCompatStatuses returns every installation compatibility status.
+func AllCompatStatuses() []CompatStatus {
+	return []CompatStatus{
+		CompatStatusSupported,
+		CompatStatusUntestedNewer,
+		CompatStatusUnsupportedOlder,
+		CompatStatusUnknown,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s CompatStatus) Valid() bool { return inList(s, AllCompatStatuses()) }
+
+// QuotaReliability is the reliability level of a quota window reading.
+type QuotaReliability string
+
+// Assumed reliability value (official and observed live in free_backoff.go).
+const QuotaReliabilityAssumed = "assumed"
+
+// AllQuotaReliabilities returns every quota reliability level.
+func AllQuotaReliabilities() []QuotaReliability {
+	return []QuotaReliability{
+		QuotaReliabilityOfficial,
+		QuotaReliabilityObserved,
+		QuotaReliabilityAssumed,
+	}
+}
+
+// Valid reports whether r is one of the closed list.
+func (r QuotaReliability) Valid() bool { return inList(r, AllQuotaReliabilities()) }
+
+// ReconnectStep is the step of an interactive tool reconnection flow.
+type ReconnectStep string
+
+// Reconnect flow steps.
+const (
+	ReconnectStepLink      = "link"
+	ReconnectStepCode      = "code"
+	ReconnectStepDone      = "done"
+	ReconnectStepFailed    = "failed"
+	ReconnectStepExpired   = "expired"
+	ReconnectStepCancelled = "cancelled"
+)
+
+// AllReconnectSteps returns every reconnect flow step.
+func AllReconnectSteps() []ReconnectStep {
+	return []ReconnectStep{
+		ReconnectStepLink,
+		ReconnectStepCode,
+		ReconnectStepDone,
+		ReconnectStepFailed,
+		ReconnectStepExpired,
+		ReconnectStepCancelled,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s ReconnectStep) Valid() bool { return inList(s, AllReconnectSteps()) }
+
 // ChoiceKind is the kind of a machine configuration choice.
 type ChoiceKind string
 
@@ -190,3 +252,41 @@ func AllWaitRejectedCodes() []WaitRejectedCode {
 
 // Valid reports whether c is one of the closed list.
 func (c WaitRejectedCode) Valid() bool { return inList(c, AllWaitRejectedCodes()) }
+
+// HealthStatus is the overall status reported by GET /api/v3/health.
+type HealthStatus string
+
+// Health statuses.
+const (
+	HealthStatusOK       HealthStatus = "ok"
+	HealthStatusDegraded HealthStatus = "degraded"
+)
+
+// AllHealthStatuses returns every health status.
+func AllHealthStatuses() []HealthStatus {
+	return []HealthStatus{HealthStatusOK, HealthStatusDegraded}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s HealthStatus) Valid() bool { return inList(s, AllHealthStatuses()) }
+
+// LaunchModelSource is how a launched session's model was chosen.
+type LaunchModelSource string
+
+// Launch model sources.
+const (
+	LaunchModelSourceAgora       LaunchModelSource = "agora"
+	LaunchModelSourceArbitration LaunchModelSource = "arbitration"
+	LaunchModelSourceRequested   LaunchModelSource = "requested"
+	LaunchModelSourceTool        LaunchModelSource = "tool"
+)
+
+// AllLaunchModelSources returns every launch model source.
+func AllLaunchModelSources() []LaunchModelSource {
+	return []LaunchModelSource{
+		LaunchModelSourceAgora, LaunchModelSourceArbitration, LaunchModelSourceRequested, LaunchModelSourceTool,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s LaunchModelSource) Valid() bool { return inList(s, AllLaunchModelSources()) }

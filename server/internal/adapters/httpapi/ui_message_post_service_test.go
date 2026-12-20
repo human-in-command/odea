@@ -147,7 +147,7 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 			t.Fatalf("insert ui session for %s: %v", login, err)
 		}
 		return user, map[string]string{
-			"Cookie":            "odea_interface=" + token,
+			"Cookie":           "odea_interface=" + token,
 			"X-Odea-Interface": "1",
 		}
 	}

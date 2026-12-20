@@ -88,6 +88,39 @@ func TestNamedTypesValid(t *testing.T) {
 	if !StarterState("ready").Valid() || StarterState("busy").Valid() {
 		t.Fatal("StarterState.Valid")
 	}
+	if !DeckAccessMode("edit").Valid() || DeckAccessMode("write").Valid() {
+		t.Fatal("DeckAccessMode.Valid")
+	}
+	if !DeckNature("decide").Valid() || DeckNature("draft").Valid() {
+		t.Fatal("DeckNature.Valid")
+	}
+	if !DeckAudience("agents").Valid() || DeckAudience("all").Valid() {
+		t.Fatal("DeckAudience.Valid")
+	}
+	if !DeckInboxComment("automatic").Valid() || DeckInboxComment("other").Valid() {
+		t.Fatal("DeckInboxComment.Valid")
+	}
+	if !ProposalOperation("archive").Valid() || ProposalOperation("add").Valid() {
+		t.Fatal("ProposalOperation.Valid")
+	}
+	if !ProposalState("withdrawn").Valid() || ProposalState("pending").Valid() {
+		t.Fatal("ProposalState.Valid")
+	}
+	if !CompatStatus("supported").Valid() || CompatStatus("broken").Valid() {
+		t.Fatal("CompatStatus.Valid")
+	}
+	if !QuotaReliability("assumed").Valid() || QuotaReliability("guessed").Valid() {
+		t.Fatal("QuotaReliability.Valid")
+	}
+	if !ReconnectStep("link").Valid() || ReconnectStep("pending").Valid() {
+		t.Fatal("ReconnectStep.Valid")
+	}
+	if !PresenceState("available").Valid() || PresenceState("offline").Valid() {
+		t.Fatal("PresenceState.Valid")
+	}
+	if !RelaunchState("restarted").Valid() || RelaunchState("pending").Valid() {
+		t.Fatal("RelaunchState.Valid")
+	}
 	if !BreadcrumbKind("life_sign").Valid() || BreadcrumbKind("unknown").Valid() {
 		t.Fatal("BreadcrumbKind.Valid")
 	}
@@ -199,5 +232,35 @@ func TestNamedTypesValid(t *testing.T) {
 	// A value already stored converts and is kept as is.
 	if got := ThreadState("legacy"); string(got) != "legacy" {
 		t.Fatalf("conversion changed the value: %q", got)
+	}
+	if !ParticipantRole("creator").Valid() || ParticipantRole("owner").Valid() {
+		t.Fatal("ParticipantRole.Valid")
+	}
+	if !WakeupState("withdrawn").Valid() || WakeupState("paused").Valid() {
+		t.Fatal("WakeupState.Valid")
+	}
+	if !MessageEvent("question_closed").Valid() || MessageEvent("other").Valid() {
+		t.Fatal("MessageEvent.Valid")
+	}
+	if !CapabilityLevel("tool_account").Valid() || CapabilityLevel("org").Valid() {
+		t.Fatal("CapabilityLevel.Valid")
+	}
+	if !ToolAccountType("subscription").Valid() || ToolAccountType("free").Valid() {
+		t.Fatal("ToolAccountType.Valid")
+	}
+	if !WelcomeBirthKind("successor").Valid() || WelcomeBirthKind("clone").Valid() {
+		t.Fatal("WelcomeBirthKind.Valid")
+	}
+	if !CapabilityStaleKind("guide").Valid() || CapabilityStaleKind("doc").Valid() {
+		t.Fatal("CapabilityStaleKind.Valid")
+	}
+	if !SessionStartOutcome("resumed").Valid() || SessionStartOutcome("failed").Valid() {
+		t.Fatal("SessionStartOutcome.Valid")
+	}
+	if !HealthStatus("degraded").Valid() || HealthStatus("down").Valid() {
+		t.Fatal("HealthStatus.Valid")
+	}
+	if !LaunchModelSource("arbitration").Valid() || LaunchModelSource("default").Valid() {
+		t.Fatal("LaunchModelSource.Valid")
 	}
 }

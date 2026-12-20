@@ -73,9 +73,9 @@ type sheetVersionJSON struct {
 	CreatedAt        string                  `json:"created_at"`
 	// Author attribution fields are added only by enrichment; raw JSON keeps
 	// present-as-null semantics for unset authors.
-	AuthorAgentID   json.RawMessage `json:"author_agent_id,omitempty"`
-	AuthorSessionID json.RawMessage `json:"author_session_id,omitempty"`
-	AuthorMachine   json.RawMessage `json:"author_machine,omitempty"`
+	AuthorAgentID   *int64  `json:"author_agent_id,omitempty"`
+	AuthorSessionID *int64  `json:"author_session_id,omitempty"`
+	AuthorMachine   *string `json:"author_machine,omitempty"`
 }
 
 type activeAgentJSON struct {
@@ -134,12 +134,12 @@ type forYouProjectAlertJSON struct {
 	Kind           string                  `json:"kind"`
 	BaseVersion    *int                    `json:"base_version"`
 	NewVersion     *int                    `json:"new_version"`
-	BaseAuthor     json.RawMessage         `json:"base_author,omitempty"`
-	NewAuthor      json.RawMessage         `json:"new_author,omitempty"`
+	BaseAuthor     *string                 `json:"base_author,omitempty"`
+	NewAuthor      *string                 `json:"new_author,omitempty"`
 	ActorLabel     string                  `json:"actor_label"`
 	Reason         string                  `json:"reason"`
 	Diff           []domain.SheetDiffEntry `json:"diff"`
-	DisputeAt      json.RawMessage         `json:"dispute_at,omitempty"`
+	DisputeAt      *time.Time              `json:"dispute_at,omitempty"`
 	CreatedAt      string                  `json:"created_at"`
 }
 
@@ -256,9 +256,9 @@ func (rt *Router) enrichSheetAuthorFields(ctx context.Context, sh *sheetVersionJ
 	if err != nil {
 		return
 	}
-	sh.AuthorAgentID = rawJSONOrNull(authors.AuthorAgentID)
-	sh.AuthorSessionID = rawJSONOrNull(authors.AuthorSessionID)
-	sh.AuthorMachine = rawJSONOrNull(authors.AuthorMachine)
+	sh.AuthorAgentID = authors.AuthorAgentID
+	sh.AuthorSessionID = authors.AuthorSessionID
+	sh.AuthorMachine = authors.AuthorMachine
 }
 
 func (rt *Router) listForgeAliasesForOwner(ctx context.Context, userID int64) ([]forgeAliasJSON, error) {
@@ -387,9 +387,9 @@ func buildForYouProjectAlertFromService(it app.ForYouAlert, repoKey string) forY
 		ID: a.ID, RepositoryID: a.RepositoryID, RepositoryKey: repoKey,
 		RepositoryName: it.DisplayName, DisplayName: it.DisplayName, Kind: a.Kind,
 		BaseVersion: a.BaseVersion, NewVersion: a.NewVersion,
-		BaseAuthor: rawJSONOrNull(it.BaseAuthor), NewAuthor: rawJSONOrNull(it.NewAuthor),
+		BaseAuthor: it.BaseAuthor, NewAuthor: it.NewAuthor,
 		ActorLabel: a.ActorLabel, Reason: a.Reason, Diff: diff,
-		DisputeAt: rawJSONOrNull(nullableTimeStr(a.DisputeAt)), CreatedAt: a.CreatedAt.UTC().Format(time.RFC3339Nano),
+		DisputeAt: a.DisputeAt, CreatedAt: a.CreatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
 
