@@ -189,12 +189,12 @@ func TestUISessionsAndCreditStateBoundsQueriesAndKeepsNullSpawn(t *testing.T) {
 	}
 
 	sessGold := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, installation_id, tool_account_id, model, started_at, last_seen_at) VALUES ($1, 'ui001', 'claude-code', 'push', $2, $3, 'claude-sonnet-5-5', $4, $4) RETURNING id`, agentID, instID, accID, now)
-	actGold := one(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at) VALUES ('odea/host.session.spawn', $1, 'operator', 'coord@ui-box', 1, 'done', '{"level":"expert"}'::jsonb, $2) RETURNING id`, sessGold, now)
+	actGold := one(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at, finished_at) VALUES ('odea/host.session.spawn', $1, 'operator', 'coord@ui-box', 1, 'done', '{"level":"expert"}'::jsonb, $2, $2) RETURNING id`, sessGold, now)
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET spawn_action_id = $2 WHERE id = $1`, sessGold, actGold); err != nil {
 		t.Fatalf("link spawn_action_id: %v", err)
 	}
 	sessNull := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, installation_id, tool_account_id, model, started_at, last_seen_at) VALUES ($1, 'ui002', 'claude-code', 'push', $2, $3, 'claude-sonnet-5-5', $4, $4) RETURNING id`, agentID, instID, accID, now)
-	_ = one(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at) VALUES ('odea/host.session.spawn', $1, 'operator', 'legacy@ui-box', 1, 'done', '{"level":"basic"}'::jsonb, $2) RETURNING id`, sessNull, now)
+	_ = one(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at, finished_at) VALUES ('odea/host.session.spawn', $1, 'operator', 'legacy@ui-box', 1, 'done', '{"level":"basic"}'::jsonb, $2, $2) RETURNING id`, sessNull, now)
 
 	sessRepo := postgres.NewSessionRepo(pool)
 	orchRepo := postgres.NewOrchestrationRepo(pool)
