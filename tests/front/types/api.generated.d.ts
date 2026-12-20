@@ -452,6 +452,25 @@ export interface Apiv3InstallationVerifyResponse {
   merged_into?: string;
 }
 
+/** Go: odea/shared/apiv3.OnboardingTarget */
+export interface Apiv3OnboardingTarget {
+  url: string;
+  sha256: string;
+  size: number;
+  signature: string;
+}
+
+/** Go: odea/shared/apiv3.OnboardingVersions */
+export interface Apiv3OnboardingVersions {
+  format: number;
+  version: string;
+  published_at: string;
+  key_id: string;
+  public_key?: string;
+  machines?: string[];
+  targets: Record<string, Apiv3OnboardingTarget> | null;
+}
+
 /** Go: odea/shared/apiv3.QuotaReadCode */
 export type Apiv3QuotaReadCode = 'auth_failed' | 'no_endpoint' | 'no_machine' | 'no_recent_rate_limit' | 'rate_limited' | 'read_failed' | 'unmeasured';
 
@@ -5266,25 +5285,6 @@ export interface NetworkColorJSON {
   color: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.onboardingTargetJSON */
-export interface OnboardingTargetJSON {
-  url: string;
-  sha256: string;
-  size: number;
-  signature: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.onboardingVersionsResponseJSON */
-export interface OnboardingVersionsResponseJSON {
-  format: number;
-  version: string;
-  published_at: string;
-  key_id: string;
-  public_key?: string;
-  machines?: string[];
-  targets: Record<string, OnboardingTargetJSON> | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.openThreadToTeamJSON */
 export interface OpenThreadToTeamJSON {
   id: number;
@@ -8979,7 +8979,7 @@ export interface Routes {
   'GET /api/v3/me': CallerMeResponse;
   'GET /api/v3/me/display': UiDisplayResponse;
   'GET /api/v3/me/requests': MyRequestsPayload;
-  'GET /api/v3/onboarding/agora/versions': OnboardingVersionsResponseJSON;
+  'GET /api/v3/onboarding/agora/versions': Apiv3OnboardingVersions;
   'GET /api/v3/projects': ProjectListPayload;
   'GET /api/v3/projects/by-name': ProjectViewJSON;
   'GET /api/v3/projects/summary': ProjectsSummaryPayload;

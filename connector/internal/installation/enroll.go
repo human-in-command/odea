@@ -25,26 +25,38 @@ import (
 // ~/.odea/config.json or ODEA_URL).
 const DefaultURL = ""
 
+type postReply struct {
+	raw     []byte
+	body    map[string]any
+	refusal *api.Refusal
+}
+
 // post: a JSON POST without a token (installation code, short code),
 // through api.Request (a single point of HTTP execution, no more
 // `http.Client` copied here).
-func post(url, path string, body any) (int, map[string]any, error) {
-	status, _, out, err := postRaw(url, path, body)
-	return status, out, err
-}
-
-func postRaw(url, path string, body any) (int, []byte, map[string]any, error) {
+func post(url, path string, body any) (int, postReply, error) {
 	b, _ := json.Marshal(body)
 	status, raw, err := api.Request("POST", strings.TrimRight(url, "/")+path, bytes.NewReader(b),
 		map[string]string{"Content-Type": "application/json"}, 30*time.Second, nil)
 	if err != nil {
-		return 0, nil, nil, fmt.Errorf("odea unreachable at %s (%w)", url, err)
+		return 0, postReply{}, fmt.Errorf("odea unreachable at %s (%w)", url, err)
 	}
+	return status, decodePostReply(status, raw), nil
+}
+
+func decodePostReply(status int, raw []byte) postReply {
 	var out map[string]any
-	if json.Unmarshal(raw, &out) != nil {
+	if json.Unmarshal(raw, &out) != nil || out == nil {
 		out = map[string]any{"error": "reponse_illisible"}
 	}
-	return status, raw, out, nil
+	var refusal *api.Refusal
+	if status >= 400 {
+		refusal = api.DecodeRefusal(status, raw)
+		if len(refusal.Body) == 0 && len(out) > 0 {
+			refusal = api.NewRefusal(status, out)
+		}
+	}
+	return postReply{raw: raw, body: out, refusal: refusal}
 }
 
 func field(m map[string]any, k string) string { s, _ := m[k].(string); return s }
@@ -69,8 +81,11 @@ func (r enrollmentRefusal) Error() string {
 
 func (r enrollmentRefusal) Unwrap() error { return r.Refusal }
 
-func refusalOf(status int, body map[string]any) error {
-	return enrollmentRefusal{api.NewRefusal(status, body)}
+func refusalOf(status int, rep postReply) error {
+	if rep.refusal != nil {
+		return enrollmentRefusal{rep.refusal}
+	}
+	return enrollmentRefusal{api.NewRefusal(status, rep.body)}
 }
 
 func tokenResult(tok, machine, pubKey string) (string, string, string, error) {
@@ -96,14 +111,14 @@ func ExchangeCode(url, code, name string) (string, string, string, error) {
 	if name != "" {
 		body["machine"] = name
 	}
-	st, raw, rep, err := postRaw(url, "/api/v3/enroll/installation", body)
+	st, rep, err := post(url, "/api/v3/enroll/installation", body)
 	if err != nil {
 		return "", "", "", err
 	}
 	if st != http.StatusOK {
 		return "", "", "", refusalOf(st, rep)
 	}
-	return decodeInstallationEnroll(raw, rep)
+	return decodeInstallationEnroll(rep.raw, rep.body)
 }
 
 // ErrNoAccount: the short code only enrolls for a named account (the one
@@ -169,7 +184,7 @@ func EnrollShortCode(url, name, account string, say func(string)) (string, strin
 	if account == "" {
 		return "", "", "", ErrNoAccount
 	}
-	st, raw, rep, err := postRaw(url, "/api/v3/enroll", map[string]any{"machine": name, "kind": "machine",
+	st, rep, err := post(url, "/api/v3/enroll", map[string]any{"machine": name, "kind": "machine",
 		"account": account})
 	if err != nil {
 		return "", "", "", err
@@ -177,21 +192,25 @@ func EnrollShortCode(url, name, account string, say func(string)) (string, strin
 	if st != http.StatusCreated {
 		return "", "", "", refusalOf(st, rep)
 	}
-	device, userCode, interval, expired := decodeEnrollStart(raw, rep)
+	device, userCode, interval, expired := decodeEnrollStart(rep.raw, rep.body)
 	say(fmt.Sprintf("Odea code: %s. Approve it as %s in the Enrollments view (machine %s, valid %d min; waiting for approval…)",
 		userCode, account, name, int(expired)/60))
 	limit := time.Now().Add(time.Duration(expired+60) * time.Second)
 	for time.Now().Before(limit) {
 		time.Sleep(interval)
-		st, raw, rep, err := postRaw(url, "/api/v3/enroll/token", map[string]any{"device_code": device})
+		st, rep, err := post(url, "/api/v3/enroll/token", map[string]any{"device_code": device})
 		if err != nil {
 			say(fmt.Sprintf("(%v; retrying in %s)", err, interval))
 			continue
 		}
 		if st == http.StatusOK {
-			return decodeEnrollToken(raw, rep)
+			return decodeEnrollToken(rep.raw, rep.body)
 		}
-		switch field(rep, "error") {
+		code := field(rep.body, "error")
+		if rep.refusal != nil {
+			code = rep.refusal.ErrorName
+		}
+		switch code {
 		case "authorization_pending":
 			continue
 		case "slow_down":
