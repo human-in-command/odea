@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -49,14 +50,17 @@ type handoffMeta struct {
 }
 
 // forYouHandoffs lists the unseen handoffs that deserve a card: the abandoned
-// ones and the silent completed ones.
+// ones and the silent completed ones, decided by the pure domain rule.
 func (rt *Router) forYouHandoffs(ctx context.Context, unseen []ports.UIUnseenHandoff) []forYouHandoffJSON {
-	out := make([]forYouHandoffJSON, 0)
-	meta := rt.loadHandoffMeta(ctx, unseen)
-	for _, h := range unseen {
-		if (h.State == "abandoned" && h.AbandonedAt != nil) || (h.State == "done" && h.Silent && h.DoneAt != nil) {
-			out = append(out, handoffCardOf(h, meta[h.ID]))
-		}
+	now := time.Now().UTC()
+	if rt.deps.Clock != nil {
+		now = rt.deps.Clock.Now().UTC()
+	}
+	filtered := app.FilterForYouHandoffs(ctx, unseen, rt.deps.Ephemeral, now)
+	out := make([]forYouHandoffJSON, 0, len(filtered))
+	meta := rt.loadHandoffMeta(ctx, filtered)
+	for _, h := range filtered {
+		out = append(out, handoffCardOf(h, meta[h.ID]))
 	}
 	return out
 }
