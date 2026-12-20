@@ -182,7 +182,7 @@ func (r *OrchestrationRepo) GetSessionTokenBaseline(ctx context.Context, session
 }
 
 func sessionTokenBaselineFromNullable(inTok, outTok, crTok, cwTok *int64, reqCount *int) *domain.SessionTokenBaseline {
-	b := &domain.SessionTokenBaseline{Requests: reqCount}
+	b := &domain.SessionTokenBaseline{CacheWrite: cwTok, Requests: reqCount}
 	if inTok != nil {
 		b.Input = *inTok
 	}
@@ -191,9 +191,6 @@ func sessionTokenBaselineFromNullable(inTok, outTok, crTok, cwTok *int64, reqCou
 	}
 	if crTok != nil {
 		b.CacheRead = *crTok
-	}
-	if cwTok != nil {
-		b.CacheWrite = *cwTok
 	}
 	return b
 }
@@ -211,8 +208,14 @@ func (r *OrchestrationRepo) UpsertActivityMinute(ctx context.Context, rec domain
 		    input_tokens = activity_minutes.input_tokens + EXCLUDED.input_tokens,
 		    output_tokens = activity_minutes.output_tokens + EXCLUDED.output_tokens,
 		    cache_read_tokens = activity_minutes.cache_read_tokens + EXCLUDED.cache_read_tokens,
-		    cache_write_tokens = activity_minutes.cache_write_tokens + EXCLUDED.cache_write_tokens,
-		    requests = activity_minutes.requests + EXCLUDED.requests,
+		    cache_write_tokens = CASE
+		        WHEN activity_minutes.cache_write_tokens IS NULL AND EXCLUDED.cache_write_tokens IS NULL THEN NULL
+		        ELSE COALESCE(activity_minutes.cache_write_tokens, 0) + COALESCE(EXCLUDED.cache_write_tokens, 0)
+		    END,
+		    requests = CASE
+		        WHEN activity_minutes.requests IS NULL AND EXCLUDED.requests IS NULL THEN NULL
+		        ELSE COALESCE(activity_minutes.requests, 0) + COALESCE(EXCLUDED.requests, 0)
+		    END,
 		    reasoning = COALESCE(activity_minutes.reasoning, EXCLUDED.reasoning)
 	`,
 		rec.SessionID, rec.Minute.UTC().Truncate(time.Minute),

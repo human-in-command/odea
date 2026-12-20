@@ -29,12 +29,13 @@ type UsageSessionRow struct {
 	ContextUsed     *int
 	ContextMax      *int
 	ContextNature   *string
-	InTok           int64
-	OutTok          int64
-	CRTok           int64
-	CWTok           int64
-	Requests        int64
-	// RequestsReported: the session's tool sent a request counter (session_metrics).
+	InTok              int64
+	OutTok             int64
+	CRTok              int64
+	CWTok              int64
+	CacheWriteReported bool
+	Requests           int64
+	// RequestsReported: the session's tool sent a request counter (or non-null minutes).
 	RequestsReported bool
 }
 
@@ -56,13 +57,15 @@ type SessionMessageCounts struct {
 
 // AccountUsageBucket aggregates real observed token/request/session volume.
 type AccountUsageBucket struct {
-	Tokens     int64 `json:"tokens"`
-	Input      int64 `json:"input"`
-	Output     int64 `json:"output"`
-	CacheRead  int64 `json:"cache_read"`
-	CacheWrite int64 `json:"cache_write"`
-	Requests   int64 `json:"requests"`
-	Sessions   int64 `json:"sessions"`
+	Tokens             int64 `json:"tokens"`
+	Input              int64 `json:"input"`
+	Output             int64 `json:"output"`
+	CacheRead          int64 `json:"cache_read"`
+	CacheWrite         int64 `json:"cache_write"`
+	CacheWriteReported bool  `json:"cache_write_reported"`
+	Requests           int64 `json:"requests"`
+	RequestsReported   bool  `json:"requests_reported"`
+	Sessions           int64 `json:"sessions"`
 }
 
 // AccountUsageSummary holds 24h and 7d real observed consumption plus 7 daily

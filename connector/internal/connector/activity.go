@@ -49,7 +49,10 @@ func (a *SessionActivity) View() *pyjson.Object {
 		o.Set("activity", act)
 	}
 	if t := a.Tokens; t != nil {
-		tk := pyjson.O("input", t.Input, "output", t.Output, "cache_read", t.CacheRead, "cache_write", t.CacheWrite)
+		tk := pyjson.O("input", t.Input, "output", t.Output, "cache_read", t.CacheRead)
+		if t.WithCacheWrite {
+			tk.Set("cache_write", t.CacheWrite)
+		}
 		if t.WithRequests {
 			tk.Set("requests", t.Requests)
 		}

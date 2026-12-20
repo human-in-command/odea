@@ -50,13 +50,15 @@ type activityTokensJSON struct {
 }
 
 type activityLastHourJSON struct {
-	WorkingSeconds int   `json:"working_seconds"`
-	WorkingS       int   `json:"working_s"`
-	Input          int64 `json:"input"`
-	Output         int64 `json:"output"`
-	CacheRead      int64 `json:"cache_read"`
-	CacheWrite     int64 `json:"cache_write"`
-	Requests       int   `json:"requests"`
+	WorkingSeconds    int                `json:"working_seconds"`
+	WorkingS          int                `json:"working_s"`
+	Input             int64              `json:"input"`
+	Output            int64              `json:"output"`
+	CacheRead         int64              `json:"cache_read"`
+	CacheWrite        int64              `json:"cache_write"`
+	CacheWriteMeasure apiv3.MeasureState `json:"cache_write_measure"`
+	Requests          *int               `json:"requests"`
+	RequestsMeasure   apiv3.MeasureState `json:"requests_measure"`
 }
 
 type activityWhyNotJSON struct {
@@ -83,13 +85,15 @@ type activityHistorySessionJSON struct {
 }
 
 type activityHistorySliceJSON struct {
-	Start          string `json:"start"`
-	WorkingSeconds int    `json:"working_seconds"`
-	Input          int64  `json:"input"`
-	Output         int64  `json:"output"`
-	CacheRead      int64  `json:"cache_read"`
-	CacheWrite     int64  `json:"cache_write"`
-	Requests       int    `json:"requests"`
+	Start             string             `json:"start"`
+	WorkingSeconds    int                `json:"working_seconds"`
+	Input             int64              `json:"input"`
+	Output            int64              `json:"output"`
+	CacheRead         int64              `json:"cache_read"`
+	CacheWrite        int64              `json:"cache_write"`
+	CacheWriteMeasure apiv3.MeasureState `json:"cache_write_measure"`
+	Requests          int                `json:"requests"`
+	RequestsMeasure   apiv3.MeasureState `json:"requests_measure"`
 }
 
 func (rt *Router) handleActivityParity(w http.ResponseWriter, r *http.Request) {
@@ -213,14 +217,21 @@ func buildActivityLastHourJSON(sessionID int64, isOwned bool, hourMap map[int64]
 	if !ok {
 		return nil
 	}
+	var req *int
+	if hs.RequestsReported {
+		v := hs.Requests
+		req = &v
+	}
 	return &activityLastHourJSON{
-		WorkingSeconds: hs.WorkingSeconds,
-		WorkingS:       hs.WorkingSeconds,
-		Input:          hs.InputTokens,
-		Output:         hs.OutputTokens,
-		CacheRead:      hs.CacheReadTokens,
-		CacheWrite:     hs.CacheWriteTokens,
-		Requests:       hs.Requests,
+		WorkingSeconds:    hs.WorkingSeconds,
+		WorkingS:          hs.WorkingSeconds,
+		Input:             hs.InputTokens,
+		Output:            hs.OutputTokens,
+		CacheRead:         hs.CacheReadTokens,
+		CacheWrite:        hs.CacheWriteTokens,
+		CacheWriteMeasure: apiv3.MeasureStateOf(hs.CacheWriteReported),
+		Requests:          req,
+		RequestsMeasure:   apiv3.MeasureStateOf(hs.RequestsReported),
 	}
 }
 func buildActivityWhyNotJSON(capsRaw []byte) activityWhyNotJSON {
@@ -332,13 +343,15 @@ func buildActivityHistorySessionJSON(hs app.ActivityHistorySession, baseStart ti
 	for _, sl := range hs.Slices {
 		sliceStart := baseStart.Add(time.Duration(sl.Index*stepMin) * time.Minute).Format("2006-01-02T15:04Z")
 		slicesOut = append(slicesOut, activityHistorySliceJSON{
-			Start:          sliceStart,
-			WorkingSeconds: sl.WorkingSeconds,
-			Input:          sl.InputTokens,
-			Output:         sl.OutputTokens,
-			CacheRead:      sl.CacheReadTokens,
-			CacheWrite:     sl.CacheWriteTokens,
-			Requests:       sl.Requests,
+			Start:             sliceStart,
+			WorkingSeconds:    sl.WorkingSeconds,
+			Input:             sl.InputTokens,
+			Output:            sl.OutputTokens,
+			CacheRead:         sl.CacheReadTokens,
+			CacheWrite:        sl.CacheWriteTokens,
+			CacheWriteMeasure: apiv3.MeasureStateOf(sl.CacheWriteReported),
+			Requests:          sl.Requests,
+			RequestsMeasure:   apiv3.MeasureStateOf(sl.RequestsReported),
 		})
 	}
 	return activityHistorySessionJSON{

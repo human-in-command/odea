@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // The typed uiUsageResponse must reproduce the exact JSON contract of the
@@ -61,7 +62,7 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 		t.Fatalf("measured_since = %s, want null", got)
 	}
 
-	// Filled response: nullable semantics and the exact 40 session keys.
+	// Filled response: nullable semantics and the exact 41 session keys.
 	tier := domain.BillingTierPaid
 	share := 12.5
 	acc := int64(3)
@@ -73,8 +74,9 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 			Tool: "gemini", Machine: "m", Repository: "r", Spaces: []string{},
 			Level: usageLevelPtr("advanced"), ToolAccountID: &acc,
 			BillingTier: &tier, QuotaSharePct: &share, ThreadID: &tid,
-			RequestsMeasure: domain.RequestsNotReported,
-			Bars:            [][5]int64{{1, 2, 3, 4, 5}},
+			CacheWriteMeasure: apiv3.MeasureNotReported,
+			RequestsMeasure:   domain.RequestsNotReported,
+			Bars:              [][5]int64{{1, 2, 3, 4, 5}},
 		}},
 		Repositories: []uiUsageNamedGroup{{Name: "repo", Color: &slot}},
 		Threads:      []uiUsageThreadGroup{{ID: 11, Subject: "thread 11"}},
@@ -87,7 +89,8 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 	filledBody := string(filledRaw)
 	for _, want := range []string{
 		`"code":null`, `"role":"dev"`, `"spaces":[]`, `"level":"advanced"`,
-		`"tool_account_id":3`, `"billing_tier":"paid"`, `"quota_share_pct":12.5`, `"requests_measure":"not_reported"`,
+		`"tool_account_id":3`, `"billing_tier":"paid"`, `"quota_share_pct":12.5`,
+		`"cache_write_measure":"not_reported"`, `"requests_measure":"not_reported"`,
 		`"thread_id":11`, `"thread_subject":null`, `"ended_at":null`,
 		`"context_used":null`, `"context_max":null`, `"context_nature":null`,
 		`"bars":[[1,2,3,4,5]]`, `"color":4`, `"reasoning":"high"`, `"cache_efficiency":null`,
@@ -110,7 +113,7 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 		"spaces", "all_spaces", "model", "reasoning", "by_reasoning", "level", "engine",
 		"tool_account_id", "provider", "account_label", "billing_tier", "quota_share_pct",
 		"messages", "messages_total", "launcher", "thread_id", "thread_subject", "tokens",
-		"input", "output", "cache_read", "cache_write", "context_used", "context_max",
+		"input", "output", "cache_read", "cache_write", "cache_write_measure", "context_used", "context_max",
 		"context_nature", "requests", "requests_measure", "open", "started_at", "ended_at", "bars",
 		"cache_efficiency",
 	}

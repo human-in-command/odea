@@ -14103,12 +14103,18 @@ components:
                       type: object
                     cache_write:
                       type: object
+                    cache_write_measure:
+                      type: string
+                      enum: [measured, not_reported]
                     input:
                       type: object
                     output:
                       type: object
                     requests:
                       type: object
+                    requests_measure:
+                      type: string
+                      enum: [measured, not_reported]
                     start:
                       type: object
                     working_seconds:
@@ -21460,7 +21466,9 @@ components:
           type: integer
           title: Cache Read
         cache_write:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Cache Write
         requests:
           anyOf:
@@ -21473,7 +21481,6 @@ components:
       - input
       - output
       - cache_read
-      - cache_write
       title: TokensIn
     TokensPayload:
       type: object
@@ -21481,9 +21488,15 @@ components:
         at: {}
         cache_read: {}
         cache_write: {}
+        cache_write_measure:
+          type: string
+          enum: [measured, not_reported]
         input: {}
         output: {}
         requests: {}
+        requests_measure:
+          type: string
+          enum: [measured, not_reported]
     ToolAccountPayload:
       type: object
       properties:
@@ -22330,6 +22343,9 @@ components:
         name: {}
         reasoning: {}
         requests: {}
+        requests_measure:
+          type: string
+          enum: [measured, not_reported]
         sessions: {}
         subject: {}
         tokens: {}
@@ -22380,13 +22396,22 @@ components:
                         type: array
                     cache_read: {}
                     cache_write: {}
+                    cache_write_measure:
+                      type: string
+                      enum: [measured, not_reported]
                     input: {}
                     output: {}
                     reasoning: {}
                     requests: {}
+                    requests_measure:
+                      type: string
+                      enum: [measured, not_reported]
                     tokens: {}
               cache_read: {}
               cache_write: {}
+              cache_write_measure:
+                type: string
+                enum: [measured, not_reported]
               context_max:
                 description: Maximum context window size of the session from session_metrics, when known
               context_used:
@@ -22409,6 +22434,9 @@ components:
               reasoning: {}
               repository: {}
               requests: {}
+              requests_measure:
+                type: string
+                enum: [measured, not_reported]
               role: {}
               started_at: {}
               thread_id: {}
@@ -22425,11 +22453,17 @@ components:
           properties:
             cache_read: {}
             cache_write: {}
+            cache_write_measure:
+              type: string
+              enum: [measured, not_reported]
             engines: {}
             input: {}
             open: {}
             output: {}
             requests: {}
+            requests_measure:
+              type: string
+              enum: [measured, not_reported]
             sessions: {}
             tokens: {}
         window:
