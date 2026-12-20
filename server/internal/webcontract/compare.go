@@ -139,6 +139,10 @@ func shapeOf(t types.Type) goShape {
 // value compares a Go type with a schema at one place of the response.
 // nullableChecked is true when the caller already compared nullability.
 func (c *comparison) value(t types.Type, schema any, at string, nullableChecked bool) {
+	if members, isUnion := asUnion(t); isUnion {
+		c.union(members, schema, at)
+		return
+	}
 	code := shapeOf(t)
 	doc := c.spec.shape(schema)
 	if code.kind == "" || doc.kind == "" {
@@ -228,4 +232,38 @@ func keyPresence(f jsonField) (optional, nullable bool) {
 		optional, nullable = true, false
 	}
 	return optional, nullable
+}
+
+// union compares an event_data union with its spec: a oneOf with one branch per
+// event struct, named like it, and the one branch of an event the server does not
+// know. Each branch is then compared field by field with its struct.
+func (c *comparison) union(members []*types.Named, schema any, at string) {
+	node, _ := c.spec.resolve(schema).(map[string]any)
+	branches, _ := node["oneOf"].([]any)
+	byName := map[string]any{}
+	for _, b := range branches {
+		if m, ok := b.(map[string]any); ok {
+			if r, ok := m["$ref"].(string); ok {
+				byName[strings.TrimPrefix(r, "#/components/schemas/")] = b
+			}
+		}
+	}
+	for _, m := range members {
+		name := m.Obj().Name()
+		branch, ok := byName[name]
+		if !ok {
+			c.report(at+"."+name, "event missing from spec")
+			continue
+		}
+		delete(byName, name)
+		c.value(m, branch, at+"<"+name+">", true)
+	}
+	if _, ok := byName[unknownEventData]; ok {
+		delete(byName, unknownEventData)
+	} else {
+		c.report(at+"."+unknownEventData, "case missing from spec")
+	}
+	for name := range byName {
+		c.report(at+"."+name, "event missing from code")
+	}
 }

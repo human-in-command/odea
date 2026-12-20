@@ -23,8 +23,6 @@ DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.deleted_by: field mis
 DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.deleted_reason: field missing from code
 DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.delivery: field missing from code
 DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.display: field missing from code
-DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.event: field missing from code
-DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.event_data: field missing from code
 DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.evidence: field missing from code
 DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.external: field missing from code
 DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.for: field missing from code
@@ -1857,8 +1855,6 @@ POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.deleted_by: field 
 POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.deleted_reason: field missing from code
 POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.delivery: field missing from code
 POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.display: field missing from code
-POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.event: field missing from code
-POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.event_data: field missing from code
 POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.evidence: field missing from code
 POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.external: field missing from code
 POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.for: field missing from code
@@ -1900,8 +1896,6 @@ POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.deleted_by: fiel
 POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.deleted_reason: field missing from code
 POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.delivery: field missing from code
 POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.display: field missing from code
-POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.event: field missing from code
-POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.event_data: field missing from code
 POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.evidence: field missing from code
 POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.external: field missing from code
 POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.for: field missing from code
@@ -3075,8 +3069,6 @@ POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase $.attachment: fi
 POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase $.author: field missing from code
 POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase $.delivery: field missing from code
 POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase $.display: field missing from code
-POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase $.event: field missing from code
-POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase $.event_data: field missing from code
 POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase $.evidence: field missing from code
 POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase $.external: field missing from code
 POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase $.for: field missing from code
@@ -3469,14 +3461,12 @@ route missing from spec: POST /api/v3/ui/threads/{thread_id}/requests
 route missing from spec: POST /api/v3/ui/threads/{thread_id}/secrets/{secret_id}/reveal
 route missing from spec: POST /api/v3/ui/threads/{thread_id}/sessions
 route missing from spec: PUT /api/v3/ui/threads/{thread_id}/goal
-GET /api/v3/threads/{thread_id}/requests $.items[].event: nullable in code, not in spec
 POST /api/v3/threads $.closed_by: nullable in code, not in spec
 POST /api/v3/threads $.closed_by: type differs (code string, spec object)
 POST /api/v3/threads $.closed_reason: nullable in code, not in spec
 POST /api/v3/threads/{thread_id}/close $.closed_by: nullable in code, not in spec
 POST /api/v3/threads/{thread_id}/close $.closed_by: type differs (code string, spec object)
 POST /api/v3/threads/{thread_id}/close $.closed_reason: nullable in code, not in spec
-POST /api/v3/threads/{thread_id}/messages $.message.event: nullable in code, not in spec
 POST /api/v3/threads/{thread_id}/reopen $.closed_by: nullable in code, not in spec
 POST /api/v3/threads/{thread_id}/reopen $.closed_by: type differs (code string, spec object)
 POST /api/v3/threads/{thread_id}/reopen $.closed_reason: nullable in code, not in spec

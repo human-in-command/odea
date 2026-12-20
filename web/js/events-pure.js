@@ -39,6 +39,7 @@ import { NOTICE_RENDERERS, scheduledWakeupRendering } from './events-notices-pur
 import {
   actorName, awaitingDelivery, becauseNote, chainNote, creditProvider, creditResumption, creditWait,
   creditWindow, payload, readableName, sessionName, zdrSessions, zdrSubscription,
+  detail,
 } from './events-shared-pure.js';
 import { tn, tp } from './i18n-pure.js';
 import { failureReason, formatSpawnRefusalHeadline, isStructuredSpawnRefusal } from './spawn-refusal-pure.js';
@@ -401,7 +402,7 @@ export function classifyEvent(m, docState = null) {
       action: tp('ev.action_added_doc'), sousTitre: title };
   }
   if (m.event === 'invited' && d.cause === 'credit_exhausted') {
-    const c = d.credit || {};
+    const c = detail(d.credit);
     const who = sessionName(c.session);
     if (c.suspended) {
       return { niveau: 'alerte', qui: who,
@@ -431,7 +432,7 @@ export function classifyEvent(m, docState = null) {
       sousTitre: tp('ev.zdr_client_hint') };
   }
   if (m.event === 'invited' && d.cause === 'wake_failed') {
-    const w = d.wake_fail || {};
+    const w = detail(d.wake_fail);
     return { niveau: 'alerte', qui: sessionName(w.session),
       action: tp('ev.action_wake_failed'), sousTitre: failureReason(w) || null };
   }

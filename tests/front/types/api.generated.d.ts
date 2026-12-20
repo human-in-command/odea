@@ -3437,8 +3437,6 @@ export interface ForYouExcerpt {
   auteur_session_code: string | null;
   auteur_session_role: string | null;
   created_at: string;
-  event: string | null;
-  event_data: Untyped;
   excerpt: string;
   external?: boolean;
   public_name_source?: string;
@@ -4872,7 +4870,6 @@ export interface MessageJSON {
   reply_to_defaulted: boolean;
   options: Untyped;
   recommended: number | null;
-  event: DomainMessageEvent | null;
   carrier: boolean;
   files: MessageFileJSON[] | null;
   created_at: string;
@@ -4885,7 +4882,6 @@ export interface MessageJSON {
   hidden_by: string | null;
   reactions: ReactionGroupJSON[] | null;
   external?: ExternalMarkJSON;
-  event_data?: Untyped;
   request?: MessageRequestJSON;
 }
 
@@ -5024,7 +5020,6 @@ export interface MyRequestItemJSON {
   reply_to_defaulted: boolean;
   options: Untyped;
   recommended: number | null;
-  event: DomainMessageEvent | null;
   carrier: boolean;
   files: MessageFileJSON[] | null;
   created_at: string;
@@ -5037,7 +5032,6 @@ export interface MyRequestItemJSON {
   hidden_by: string | null;
   reactions: ReactionGroupJSON[] | null;
   external?: ExternalMarkJSON;
-  event_data?: Untyped;
   thread: MyRequestThreadJSON;
   request: MyRequestSummaryJSON;
   mine: RequestStatusJSON | null;
