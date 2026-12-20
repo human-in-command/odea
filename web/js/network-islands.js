@@ -113,7 +113,6 @@ function drawIsland(c, island, tints, k) {
   fadeIsland(opacities, island.fade);
   scene.add(grp);
   graph.iles.push({ il: island, grp, ground, built: island, opacities, plaque: plate, w: W * kp, h: H * kp });
-
 }
 
 /**
