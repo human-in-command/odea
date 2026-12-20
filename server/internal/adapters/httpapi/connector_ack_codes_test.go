@@ -6,6 +6,7 @@ import (
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func TestConnectorAckWireBytesFrozen(t *testing.T) {
@@ -87,7 +88,7 @@ func TestConnectorAckWireBytesFrozen(t *testing.T) {
 	t.Run("installation verify", func(t *testing.T) {
 		linked := "alpha"
 		merged := "gamma"
-		entries := []installationVerifyResponseJSON{
+		entries := []apiv3.InstallationVerifyResponse{
 			{State: domain.EnrollRepoStateLinked, Linked: &linked},
 			{State: domain.EnrollRepoStateFree},
 			{State: domain.EnrollRepoStateRetired, MergedInto: &merged},
