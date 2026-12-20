@@ -11,10 +11,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AddDeckGlobalRemarkResult holds the created global deck remark, its author
-// identity, and the target deck metadata for follow-up notifications.
+// AddDeckGlobalRemarkResult holds the created global deck remark and its
+// author identity.
 type AddDeckGlobalRemarkResult struct {
-	Deck     domain.Deck
 	RemarkID int64
 	Round    int
 	Body     string
@@ -48,46 +47,19 @@ func (s *ContentService) LoadDeckRemarkPage(ctx context.Context, actor domain.Ac
 }
 
 // AddDeckGlobalRemark appends a deck-wide remark in the deck's current round.
-func (s *ContentService) AddDeckGlobalRemark(ctx context.Context, actor domain.Actor, threadID, deckID int64, rawBody string) (AddDeckGlobalRemarkResult, error) {
+func (s *ContentService) AddDeckGlobalRemark(ctx context.Context, deckID, threadID int64, rawBody string, byAgent int64, bySession *int64) (AddDeckGlobalRemarkResult, error) {
 	text := strings.TrimSpace(rawBody)
 	if text == "" || utf8.RuneCountInString(text) > domain.RemarkBodyMaxLen {
 		return AddDeckGlobalRemarkResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Remark body must be 1..200,000 characters.", "Provide a non-empty remark body.")
 	}
-	deck, err := s.GetDeck(ctx, actor, threadID, deckID, false)
-	if err != nil {
-		return AddDeckGlobalRemarkResult{}, err
-	}
-	if deck.ArchivedAt != nil {
-		return AddDeckGlobalRemarkResult{}, domain.Conflict(apiv3.CodeDocumentArchived, "Cannot remark on an archived document.", "Restore the document first.")
-	}
-	var (
-		byAgent   int64
-		bySession *int64
-	)
 	now := s.clock.Now().UTC()
-	switch actor.Kind {
-	case domain.ActorOperator:
-		agentID, err := s.repo.EnsureHumanAgent(ctx, actor.UserID, actor.UserLogin, now)
-		if err != nil {
-			return AddDeckGlobalRemarkResult{}, err
-		}
-		byAgent = agentID
-	case domain.ActorSession:
-		byAgent = actor.AgentID
-		sid := actor.SessionID
-		bySession = &sid
-	default:
-		return AddDeckGlobalRemarkResult{}, domain.Forbidden(apiv3.CodeAccessDenied, "Only a session or human operator can post a deck remark.", "Authenticate with a session or UI cookie.")
-	}
-
-	remarkID, remarkRound, err := s.repo.InsertDeckGlobalRemark(ctx, deck.ID, threadID, text, byAgent, bySession, now)
+	remarkID, remarkRound, err := s.repo.InsertDeckGlobalRemark(ctx, deckID, threadID, text, byAgent, bySession, now)
 	if err != nil {
 		return AddDeckGlobalRemarkResult{}, err
 	}
 	author, _ := s.repo.GetAgentIdentity(ctx, byAgent)
 	author.SessionID = bySession
 	return AddDeckGlobalRemarkResult{
-		Deck:     deck,
 		RemarkID: remarkID,
 		Round:    remarkRound,
 		Body:     text,

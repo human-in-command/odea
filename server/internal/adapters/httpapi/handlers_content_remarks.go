@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
@@ -114,18 +115,53 @@ func (rt *Router) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	text := body.Body
-	if strings.TrimSpace(text) == "" {
-		text = body.Text
+	text := strings.TrimSpace(body.Body)
+	if text == "" {
+		text = strings.TrimSpace(body.Text)
 	}
-	res, err := rt.deps.Content.AddDeckGlobalRemark(r.Context(), actor, threadID, deckID, text)
+	if text == "" || utf8.RuneCountInString(text) > domain.RemarkBodyMaxLen {
+		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Remark body must be 1..200,000 characters.", "Provide a non-empty remark body."))
+		return
+	}
+	deck, err := rt.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
+	if err != nil {
+		WriteError(w, r, rt.deps.Logger, err)
+		return
+	}
+	deckID = deck.ID
+	if deck.ArchivedAt != nil {
+		WriteError(w, r, rt.deps.Logger, domain.Conflict(apiv3.CodeDocumentArchived, "Cannot remark on an archived document.", "Restore the document first."))
+		return
+	}
+	var (
+		byAgent   int64
+		bySession *int64
+	)
+	switch actor.Kind {
+	case domain.ActorOperator:
+		agentID, _, err := rt.ensureHumanAgent(r.Context(), actor)
+		if err != nil {
+			WriteError(w, r, rt.deps.Logger, err)
+			return
+		}
+		byAgent = agentID
+	case domain.ActorSession:
+		byAgent = actor.AgentID
+		sid := actor.SessionID
+		bySession = &sid
+	default:
+		WriteError(w, r, rt.deps.Logger, domain.Forbidden(apiv3.CodeAccessDenied, "Only a session or human operator can post a deck remark.", "Authenticate with a session or UI cookie."))
+		return
+	}
+
+	res, err := rt.deps.Content.AddDeckGlobalRemark(r.Context(), deckID, threadID, text, byAgent, bySession)
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	at := res.At.Format(time.RFC3339Nano)
 	WriteJSON(w, http.StatusCreated, globalRemarkCreatedResponse{
-		DocumentID: res.Deck.ID,
+		DocumentID: deckID,
 		Remark: globalRemarkResponse{
 			ID:        res.RemarkID,
 			Round:     res.Round,
@@ -135,7 +171,7 @@ func (rt *Router) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
 			At:        at,
 			CreatedAt: at,
 		},
-		Woken: rt.warnDeckOwnerOfRemark(r.Context(), actor, threadID, res.Deck),
+		Woken: rt.warnDeckOwnerOfRemark(r.Context(), actor, threadID, deck),
 	})
 }
 
