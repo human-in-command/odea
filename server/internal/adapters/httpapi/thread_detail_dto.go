@@ -152,41 +152,41 @@ type threadWakeupResponse struct {
 
 // threadGuestResponse is a guest (gateway) on a thread; presence is null until it is activated.
 type threadGuestResponse struct {
-	ActivatedAt *string            `json:"activated_at"`
-	ExpiresOn   string             `json:"expires_on"`
-	History     string             `json:"history"`
-	Name        string             `json:"name"`
-	Permissions string             `json:"permissions"`
-	Presence    *uiGatewayPresence `json:"presence"`
-	SeenAt      *string               `json:"seen_at"`
-	State       domain.GatewayState   `json:"state"`
+	ActivatedAt *string             `json:"activated_at"`
+	ExpiresOn   string              `json:"expires_on"`
+	History     string              `json:"history"`
+	Name        string              `json:"name"`
+	Permissions string              `json:"permissions"`
+	Presence    *uiGatewayPresence  `json:"presence"`
+	SeenAt      *string             `json:"seen_at"`
+	State       domain.GatewayState `json:"state"`
 }
 
 // pendingInviteResponse is an invitation awaiting an answer: an agent invite
 // the owner decides on (owner_name to requester_handle, can_decide, a null
 // expires_at) or a pending invitation (state, an expiry).
 type pendingInviteResponse struct {
-	Agent            string                 `json:"agent"`
-	CanDecide        *bool                  `json:"can_decide,omitempty"`
-	CreatedAt        string                 `json:"created_at"`
-	ExpiresAt        *string                `json:"expires_at"`
-	ID               int64                  `json:"id"`
-	OwnerName        *string                `json:"owner_name,omitempty"`
-	OwnerUserID      *int64                 `json:"owner_user_id,omitempty"`
-	PublicNameSource *string                `json:"public_name_source,omitempty"`
-	RequesterHandle  *string                `json:"requester_handle,omitempty"`
+	Agent            string                    `json:"agent"`
+	CanDecide        *bool                     `json:"can_decide,omitempty"`
+	CreatedAt        string                    `json:"created_at"`
+	ExpiresAt        *string                   `json:"expires_at"`
+	ID               int64                     `json:"id"`
+	OwnerName        *string                   `json:"owner_name,omitempty"`
+	OwnerUserID      *int64                    `json:"owner_user_id,omitempty"`
+	PublicNameSource *string                   `json:"public_name_source,omitempty"`
+	RequesterHandle  *string                   `json:"requester_handle,omitempty"`
 	State            domain.InvitePendingState `json:"state,omitempty"`
-	TargetAgentID    int64                  `json:"target_agent_id"`
-	TargetAgentName  string                 `json:"target_agent_name"`
+	TargetAgentID    int64                     `json:"target_agent_id"`
+	TargetAgentName  string                    `json:"target_agent_name"`
 }
 
 // threadHandoffResponse is the hibernation handoff of a session; a foreign
 // agent only shows its state.
 type threadHandoffResponse struct {
-	HasNote *bool              `json:"has_note,omitempty"`
-	ID      *int64             `json:"id,omitempty"`
+	HasNote *bool               `json:"has_note,omitempty"`
+	ID      *int64              `json:"id,omitempty"`
 	State   domain.HandoffState `json:"state"`
-	Trigger *string            `json:"trigger,omitempty"`
+	Trigger *string             `json:"trigger,omitempty"`
 }
 
 // threadCallerResponse says whether the caller takes part in the thread, as

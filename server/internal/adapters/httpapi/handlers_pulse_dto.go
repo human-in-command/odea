@@ -27,10 +27,10 @@ type pulseZCodeSessionLimitsJSON struct {
 }
 
 type pulseMachineJSON struct {
-	Machine   string              `json:"machine"`
-	Kind      domain.MachineKind  `json:"kind"`
-	Agents    []string            `json:"agents"`
-	Listening int                 `json:"listening"`
+	Machine   string             `json:"machine"`
+	Kind      domain.MachineKind `json:"kind"`
+	Agents    []string           `json:"agents"`
+	Listening int                `json:"listening"`
 }
 
 type pulseAgentItemJSON struct {

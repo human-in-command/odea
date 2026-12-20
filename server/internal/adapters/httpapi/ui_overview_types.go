@@ -379,10 +379,10 @@ type uiOverviewTeamMember struct {
 
 // uiOverviewSharedThread is one of `teams[].shared_threads`.
 type uiOverviewSharedThread struct {
-	ID         int64                `json:"id"`
-	Subject    string               `json:"subject"`
-	Visibility string               `json:"visibility"`
-	State      domain.ThreadState   `json:"state"`
+	ID         int64              `json:"id"`
+	Subject    string             `json:"subject"`
+	Visibility string             `json:"visibility"`
+	State      domain.ThreadState `json:"state"`
 }
 
 // uiOverviewTeam is one of the top-level `teams` (also mirrored in `sharing.teams`).

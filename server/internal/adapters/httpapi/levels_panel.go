@@ -126,16 +126,16 @@ type levelsPanelAccountJSON struct {
 }
 
 type levelsPanelLaunchJSON struct {
-	ID             int64                      `json:"id"`
-	At             string                     `json:"at"`
-	Name           string                     `json:"name"`
-	Level          domain.CognitiveLevel      `json:"level"`
-	RequestedLevel string                     `json:"requested_level"`
-	Model          string                     `json:"model"`
-	Effort         string                     `json:"effort"`
-	Fallback       bool                       `json:"fallback"`
-	ThreadID       *int64                     `json:"thread_id"`
-	SessionID      *int64                     `json:"session_id"`
+	ID             int64                 `json:"id"`
+	At             string                `json:"at"`
+	Name           string                `json:"name"`
+	Level          domain.CognitiveLevel `json:"level"`
+	RequestedLevel string                `json:"requested_level"`
+	Model          string                `json:"model"`
+	Effort         string                `json:"effort"`
+	Fallback       bool                  `json:"fallback"`
+	ThreadID       *int64                `json:"thread_id"`
+	SessionID      *int64                `json:"session_id"`
 }
 
 type levelsPanelModelEffortJSON struct {
@@ -155,13 +155,13 @@ type levelsPanelHandoffJSON struct {
 }
 
 type levelsPanelSessionJSON struct {
-	ID             int64                      `json:"id"`
-	Code           string                     `json:"code"`
-	Name           string                     `json:"name"`
-	Model          string                     `json:"model"`
-	Effort         string                     `json:"effort"`
-	Level          *domain.CognitiveLevel     `json:"level"`
-	RequestedLevel *string                    `json:"requested_level"`
+	ID             int64                  `json:"id"`
+	Code           string                 `json:"code"`
+	Name           string                 `json:"name"`
+	Model          string                 `json:"model"`
+	Effort         string                 `json:"effort"`
+	Level          *domain.CognitiveLevel `json:"level"`
+	RequestedLevel *string                `json:"requested_level"`
 }
 
 type levelsPanelModelJSON struct {

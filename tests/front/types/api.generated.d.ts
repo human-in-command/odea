@@ -4113,7 +4113,7 @@ export interface MachineSessionItemJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.machineWakeupJSON */
 export interface MachineWakeupJSON {
-  mode: string;
+  mode: DomainWakeMode;
   source: string;
   yes: boolean;
   reason: string;

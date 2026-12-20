@@ -62,10 +62,10 @@ type uiSessionEndPolicy struct {
 
 // uiSessionActionRef references a pending action targeting the session.
 type uiSessionActionRef struct {
-	ID          int64               `json:"id"`
-	State       domain.ActionState  `json:"state"`
-	RequestedAt string              `json:"requested_at"`
-	Level       domain.EffortLevel  `json:"level,omitempty"`
+	ID          int64              `json:"id"`
+	State       domain.ActionState `json:"state"`
+	RequestedAt string             `json:"requested_at"`
+	Level       domain.EffortLevel `json:"level,omitempty"`
 }
 
 // uiSessionAnswer is why a session will not answer for now (#895): one state
@@ -120,10 +120,10 @@ type uiSessionItem struct {
 	AccountLabel        *string                 `json:"account_label"`
 	BillingTier         *domain.BillingTier     `json:"billing_tier"`
 	Waiting             *bool                   `json:"waiting"`
-	Model               *string                   `json:"model"`
-	Effort              *uiSessionEffort          `json:"effort"`
-	Level               *domain.CognitiveLevel    `json:"level"`
-	RequestedLevel      *string                   `json:"requested_level"`
+	Model               *string                 `json:"model"`
+	Effort              *uiSessionEffort        `json:"effort"`
+	Level               *domain.CognitiveLevel  `json:"level"`
+	RequestedLevel      *string                 `json:"requested_level"`
 	HotEffort           bool                    `json:"hot_effort"`
 	RequestedEffort     *uiSessionActionRef     `json:"requested_effort"`
 	Origin              uiSessionOrigin         `json:"origin"`
