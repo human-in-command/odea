@@ -53,6 +53,13 @@ func (r *handoffHTTPStubOrchRepo) CreateAction(_ context.Context, a domain.Actio
 	return a, nil
 }
 
+func (r *handoffHTTPStubOrchRepo) GetActionByID(_ context.Context, actionID int64) (domain.Action, error) {
+	if r.createdAction.ID == actionID {
+		return r.createdAction, nil
+	}
+	return domain.Action{}, domain.ErrNotFound
+}
+
 func (r *handoffHTTPStubOrchRepo) FindInstallationByMachineAndTool(_ context.Context, _ int64, _ string) (domain.Installation, error) {
 	return domain.Installation{}, domain.ErrNotFound
 }
