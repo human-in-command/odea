@@ -18,6 +18,7 @@ func (f *fakeAuthRepo) ListAuthRefusals(context.Context, int, int) ([]ports.Auth
 func (f *fakeAuthRepo) ListWriteRefusals(context.Context, ports.WriteRefusalFilter, int, int) ([]ports.WriteRefusalRow, int64, error) {
 	return nil, 0, nil
 }
+func (f *fakeAuthRepo) ProbeWrite(context.Context, time.Time) error { return nil }
 func (f *fakeMachineRepo) ListActiveMachineTokens(context.Context, []int64) ([]ports.AdminMachineTokenRow, error) {
 	return nil, nil
 }

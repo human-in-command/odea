@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"odea/server/internal/ports"
 )
@@ -88,4 +89,26 @@ func (r *AuthRepo) ListWriteRefusals(ctx context.Context, f ports.WriteRefusalFi
 		return nil, 0, fmt.Errorf("iterate write refusals: %w", err)
 	}
 	return out, total, nil
+}
+
+func (r *AuthRepo) ProbeWrite(ctx context.Context, now time.Time) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO auth_refusals (reason, subject, source_ip, first_at, last_at)
+		VALUES ('probe', 'odea-selftest', '-', $1, $1)
+		ON CONFLICT (reason, subject, source_ip) DO UPDATE SET last_at = EXCLUDED.last_at
+	`, now); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM auth_refusals WHERE reason = 'probe' AND subject = 'odea-selftest' AND source_ip = '-'
+	`); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }

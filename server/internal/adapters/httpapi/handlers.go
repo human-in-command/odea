@@ -64,7 +64,7 @@ const (
 )
 
 func (rt *Router) probeDBWrite(ctx context.Context, now time.Time, force bool) (ok bool, checkedAt time.Time, errMsg string) {
-	if rt.deps.DB == nil {
+	if rt.deps.DB == nil || rt.deps.Auth == nil {
 		if rt.deps.ReadyCheck != nil {
 			if err := rt.deps.ReadyCheck(ctx); err != nil {
 				return false, now, err.Error()
@@ -81,34 +81,7 @@ func (rt *Router) probeDBWrite(ctx context.Context, now time.Time, force bool) (
 		return true, rt.healthWriteAt, ""
 	}
 
-	tx, err := rt.deps.DB.Begin(ctx)
-	if err != nil {
-		rt.healthWriteOK = false
-		rt.healthWriteAt = now
-		rt.healthWriteErr = err.Error()
-		return false, now, err.Error()
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO auth_refusals (reason, subject, source_ip, first_at, last_at)
-		VALUES ('probe', 'odea-selftest', '-', $1, $1)
-		ON CONFLICT (reason, subject, source_ip) DO UPDATE SET last_at = EXCLUDED.last_at
-	`, now); err != nil {
-		rt.healthWriteOK = false
-		rt.healthWriteAt = now
-		rt.healthWriteErr = err.Error()
-		return false, now, err.Error()
-	}
-	if _, err := tx.Exec(ctx, `
-		DELETE FROM auth_refusals WHERE reason = 'probe' AND subject = 'odea-selftest' AND source_ip = '-'
-	`); err != nil {
-		rt.healthWriteOK = false
-		rt.healthWriteAt = now
-		rt.healthWriteErr = err.Error()
-		return false, now, err.Error()
-	}
-	if err := tx.Commit(ctx); err != nil {
+	if err := rt.deps.Auth.ProbeWrite(ctx, now); err != nil {
 		rt.healthWriteOK = false
 		rt.healthWriteAt = now
 		rt.healthWriteErr = err.Error()

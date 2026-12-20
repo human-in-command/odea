@@ -17,6 +17,11 @@ func (s *AuthService) ListWriteRefusals(ctx context.Context, f ports.WriteRefusa
 	return s.auth.ListWriteRefusals(ctx, f, limit, offset)
 }
 
+// ProbeWrite proves the database accepts writes (the health write self-test).
+func (s *AuthService) ProbeWrite(ctx context.Context, now time.Time) error {
+	return s.auth.ProbeWrite(ctx, now)
+}
+
 // AdminMachineDetails is what the admin machine inventory adds to its machines.
 type AdminMachineDetails struct {
 	Tokens     []ports.AdminMachineTokenRow
