@@ -5805,7 +5805,7 @@
    "en": "usage",
    "famille": "Read",
    "resume": "usage, quotas, handoffs, rhythm, and per-session detail",
-   "qui": "any session of the owner (same scope as the web Usage screen; external gateway sessions are refused)",
+   "qui": "any session of the owner (metrics, rhythm, comparison, and session detail; human-only sections such as subscriptions, handoffs, and lineage are omitted; external gateway sessions are refused)",
    "cachee": false,
    "args": [],
    "opts": [
@@ -5984,7 +5984,7 @@
      "type": "drapeau",
      "choix": [],
      "valeur": "",
-     "aide": "include handoffs and sleep/wake summary",
+     "aide": "include handoffs and sleep/wake summary (omitted in agent sessions)",
      "requis": false,
      "multiple": false
     },
