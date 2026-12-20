@@ -402,12 +402,16 @@ func serviceDelivery(c *connector.Connector, conf *pyjson.Object, log func(strin
 	call := func(m, ch string, body any, d time.Duration, s int64) (any, error) {
 		return c.AgentCall(delivery.Agent, m, ch, body, d, s)
 	}
+	callRaw := func(m, ch string, body any, d time.Duration, s int64) ([]byte, any, error) {
+		return c.AgentCallRaw(delivery.Agent, m, ch, body, d, s)
+	}
 	watches := &delivery.Watches{}
 	var l *delivery.Deliverer
 	if b, ok := conf.Get("livraison").(bool); ok && !b {
 		log("delivery disabled (\"livraison\": false): no push, sessions read their threads")
 	} else {
 		l = delivery.NewDeliverer(call, c.Tools, c.Machine)
+		l.CallRaw = callRaw
 		l.ToolState, l.Journal, l.QuietOutageS, l.WatchUp = c.ToolState, log, quietOutage(), watches.Up
 		l.OnActivity = c.WakeSessions
 		if ch, err := state.Here(); err == nil {
@@ -415,6 +419,7 @@ func serviceDelivery(c *connector.Connector, conf *pyjson.Object, log func(strin
 		}
 	}
 	a := delivery.NewWelcome(call, c.Machine, l)
+	a.CallRaw = callRaw
 	a.Tools = c.Tools
 	a.Project = c.DeclaredProjectRoot
 	a.ToolState, a.Journal, a.URL = c.ToolState, log, c.URL

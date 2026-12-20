@@ -56,26 +56,14 @@ func (rt *Router) handleConnectorActions(w http.ResponseWriter, r *http.Request)
 	WriteJSON(w, http.StatusOK, resp)
 }
 
-type connectorWaitSessionPageJSON struct {
-	SessionID int64              `json:"session_id"`
-	Items     []deliveryItemJSON `json:"items"`
-}
-
-type connectorWaitRejectedJSON struct {
-	SessionID int64                   `json:"session_id"`
-	Code      domain.WaitRejectedCode `json:"code"`
-	Cause     string                  `json:"cause"`
-	Successor *int64                  `json:"successor,omitempty"`
-}
-
 type connectorWaitResponseJSON struct {
-	Sessions      []connectorWaitSessionPageJSON `json:"sessions"`
-	Rejected      []connectorWaitRejectedJSON    `json:"rejected"`
-	Actions       []actionJSON                   `json:"actions"`
-	Woken         bool                           `json:"woken"`
-	ToReread      bool                           `json:"to_reread"`
-	ServerTime    string                         `json:"server_time"`
-	ServedVersion *string                        `json:"served_version,omitempty"`
+	Sessions      []apiv3.ConnectorWaitSessionPage `json:"sessions"`
+	Rejected      []apiv3.ConnectorWaitRejected    `json:"rejected"`
+	Actions       []actionJSON                     `json:"actions"`
+	Woken         bool                             `json:"woken"`
+	ToReread      bool                             `json:"to_reread"`
+	ServerTime    string                           `json:"server_time"`
+	ServedVersion *string                          `json:"served_version,omitempty"`
 }
 
 func (rt *Router) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
@@ -140,20 +128,20 @@ func (rt *Router) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sessionPages := make([]connectorWaitSessionPageJSON, 0, len(res.Sessions))
+	sessionPages := make([]apiv3.ConnectorWaitSessionPage, 0, len(res.Sessions))
 	for _, p := range res.Sessions {
-		itemsJSON := make([]deliveryItemJSON, 0, len(p.Items))
+		itemsJSON := make([]apiv3.DeliveryItem, 0, len(p.Items))
 		for _, it := range p.Items {
 			itemsJSON = append(itemsJSON, deliveryItemToJSON(it))
 		}
-		sessionPages = append(sessionPages, connectorWaitSessionPageJSON{
+		sessionPages = append(sessionPages, apiv3.ConnectorWaitSessionPage{
 			SessionID: p.SessionID,
 			Items:     itemsJSON,
 		})
 	}
-	rejectedJSON := make([]connectorWaitRejectedJSON, 0, len(res.Rejected))
+	rejectedJSON := make([]apiv3.ConnectorWaitRejected, 0, len(res.Rejected))
 	for _, rej := range res.Rejected {
-		entry := connectorWaitRejectedJSON{
+		entry := apiv3.ConnectorWaitRejected{
 			SessionID: rej.SessionID,
 			Code:      rej.Code,
 			Cause:     rej.Cause,
@@ -182,70 +170,6 @@ func (rt *Router) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, resp)
 }
 
-type deliveryThreadRefJSON struct {
-	ID      int64  `json:"id"`
-	Subject string `json:"subject"`
-}
-
-type deliveryBreadcrumbFromJSON struct {
-	Handle           optionalNull[string] `json:"handle,omitzero"`
-	External         *bool                `json:"external,omitempty"`
-	PublicNameSource *string              `json:"public_name_source,omitempty"`
-	OwnerDisplayName *string              `json:"owner_display_name,omitempty"`
-	Ref              *string              `json:"ref,omitempty"`
-	Name             *string              `json:"name,omitempty"`
-	DisplayName      *string              `json:"display_name,omitempty"`
-}
-
-type deliveryBreadcrumbJSON struct {
-	ID        int64                      `json:"id"`
-	Kind      domain.BreadcrumbKind      `json:"kind"`
-	Line      string                     `json:"line"`
-	CreatedAt string                     `json:"created_at"`
-	Thread    deliveryThreadRefJSON      `json:"thread"`
-	From      deliveryBreadcrumbFromJSON `json:"from"`
-	External  *bool                      `json:"external,omitempty"`
-}
-
-type deliveryAuthorJSON struct {
-	Name             string  `json:"name"`
-	AgentType        string  `json:"agent_type"`
-	Handle           *string `json:"handle"`
-	DisplayName      *string `json:"display_name,omitempty"`
-	External         *bool   `json:"external,omitempty"`
-	PublicNameSource *string `json:"public_name_source,omitempty"`
-	OwnerDisplayName *string `json:"owner_display_name,omitempty"`
-	Ref              *string `json:"ref,omitempty"`
-	Repo             *string `json:"repo,omitempty"`
-	SessionCode      *string `json:"session_code,omitempty"`
-	SessionRole      *string `json:"session_role,omitempty"`
-}
-
-type deliveryRequestJSON struct {
-	ForMe bool `json:"for_me"`
-}
-
-type deliveryMessageJSON struct {
-	ID              int64                 `json:"id"`
-	Kind            domain.MessageKind    `json:"kind"`
-	Content         string                `json:"content"`
-	CreatedAt       string                `json:"created_at"`
-	Thread          deliveryThreadRefJSON `json:"thread"`
-	Author          *deliveryAuthorJSON   `json:"author"`
-	External        *bool                 `json:"external,omitempty"`
-	Files           []messageFileJSON     `json:"files,omitempty"`
-	Request         *deliveryRequestJSON  `json:"request,omitempty"`
-	ReplyTo         *int64                `json:"reply_to,omitempty"`
-	AnsweredRequest *bool                 `json:"answered_request,omitempty"`
-}
-
-type deliveryItemJSON struct {
-	Kind       domain.DeliveryItemKind `json:"kind"`
-	Cursor     string                  `json:"cursor"`
-	Breadcrumb *deliveryBreadcrumbJSON `json:"breadcrumb,omitempty"`
-	Message    *deliveryMessageJSON    `json:"message,omitempty"`
-}
-
 func deliveryAuthorRef(it domain.DeliveryItem) *string {
 	if ref := domain.FormatPublicAgentRef(it.AuthorAgentID); ref != "" && !domain.IsHumanAgentType(it.AuthorType) && !domain.IsGuestAgentType(it.AuthorType) {
 		return &ref
@@ -253,8 +177,8 @@ func deliveryAuthorRef(it domain.DeliveryItem) *string {
 	return nil
 }
 
-func deliveryBreadcrumbItem(it domain.DeliveryItem) deliveryItemJSON {
-	var from deliveryBreadcrumbFromJSON
+func deliveryBreadcrumbItem(it domain.DeliveryItem) apiv3.DeliveryItem {
+	var from apiv3.DeliveryBreadcrumbFrom
 	if it.AuthorExternal {
 		from.Handle = optNull[string]()
 		external := true
@@ -275,12 +199,12 @@ func deliveryBreadcrumbItem(it domain.DeliveryItem) deliveryItemJSON {
 			from.DisplayName = &it.AuthorName
 		}
 	}
-	bc := deliveryBreadcrumbJSON{
+	bc := apiv3.DeliveryBreadcrumb{
 		ID:        it.BreadcrumbID,
 		Kind:      domain.BreadcrumbKind(it.BreadcrumbKind),
 		Line:      it.Content,
 		CreatedAt: it.CreatedAt.UTC().Format(time.RFC3339Nano),
-		Thread: deliveryThreadRefJSON{
+		Thread: apiv3.DeliveryThreadRef{
 			ID:      it.ThreadID,
 			Subject: it.ThreadSubject,
 		},
@@ -290,18 +214,18 @@ func deliveryBreadcrumbItem(it domain.DeliveryItem) deliveryItemJSON {
 		external := true
 		bc.External = &external
 	}
-	return deliveryItemJSON{
+	return apiv3.DeliveryItem{
 		Kind:       domain.DeliveryItemKindBreadcrumb,
 		Cursor:     it.Cursor,
 		Breadcrumb: &bc,
 	}
 }
 
-func deliveryAuthorForItem(it domain.DeliveryItem) *deliveryAuthorJSON {
+func deliveryAuthorForItem(it domain.DeliveryItem) *apiv3.DeliveryAuthor {
 	if it.MessageKind == domain.MessageKindSystem || (it.AuthorHandle == "" && it.AuthorName == "") {
 		return nil
 	}
-	a := &deliveryAuthorJSON{
+	a := &apiv3.DeliveryAuthor{
 		Name:      it.AuthorName,
 		AgentType: it.AuthorType,
 	}
@@ -333,13 +257,13 @@ func deliveryAuthorForItem(it domain.DeliveryItem) *deliveryAuthorJSON {
 	return a
 }
 
-func deliveryMessageItem(it domain.DeliveryItem) deliveryItemJSON {
-	msg := deliveryMessageJSON{
+func deliveryMessageItem(it domain.DeliveryItem) apiv3.DeliveryItem {
+	msg := apiv3.DeliveryMessage{
 		ID:        it.MessageID,
 		Kind:      domain.MessageKind(it.MessageKind),
 		Content:   it.Content,
 		CreatedAt: it.CreatedAt.UTC().Format(time.RFC3339Nano),
-		Thread: deliveryThreadRefJSON{
+		Thread: apiv3.DeliveryThreadRef{
 			ID:      it.ThreadID,
 			Subject: it.ThreadSubject,
 		},
@@ -353,7 +277,7 @@ func deliveryMessageItem(it domain.DeliveryItem) deliveryItemJSON {
 		msg.Files = messageFilesToJSON(it.Files)
 	}
 	if it.IsRequest {
-		msg.Request = &deliveryRequestJSON{ForMe: it.RequestForMe}
+		msg.Request = &apiv3.DeliveryRequest{ForMe: it.RequestForMe}
 	}
 	if it.ReplyTo > 0 {
 		replyTo := it.ReplyTo
@@ -363,14 +287,14 @@ func deliveryMessageItem(it domain.DeliveryItem) deliveryItemJSON {
 		answered := true
 		msg.AnsweredRequest = &answered
 	}
-	return deliveryItemJSON{
+	return apiv3.DeliveryItem{
 		Kind:    domain.DeliveryItemKindMessage,
 		Cursor:  it.Cursor,
 		Message: &msg,
 	}
 }
 
-func deliveryItemToJSON(it domain.DeliveryItem) deliveryItemJSON {
+func deliveryItemToJSON(it domain.DeliveryItem) apiv3.DeliveryItem {
 	if it.Kind == "breadcrumb" {
 		return deliveryBreadcrumbItem(it)
 	}

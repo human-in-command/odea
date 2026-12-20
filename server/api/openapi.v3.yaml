@@ -1200,7 +1200,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectorAcksResponseJSON'
+                $ref: '#/components/schemas/Apiv3ConnectorAcksResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1833,7 +1833,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ClaimDeliveryResponseJSON'
+                $ref: '#/components/schemas/Apiv3ClaimDeliveryResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1889,7 +1889,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PendingLineResponseJSON'
+                $ref: '#/components/schemas/Apiv3PendingLineResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1923,7 +1923,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PendingDeliveredResponseJSON'
+                $ref: '#/components/schemas/Apiv3PendingDeliveredResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1983,7 +1983,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ServedWelcomeResponseJSON'
+                $ref: '#/components/schemas/Apiv3ServedWelcomeResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -22022,6 +22022,56 @@ components:
           type: integer
         taken:
           type: boolean
+    Apiv3ClaimDeliveryResponse:
+      type: object
+      required:
+        - claimed_at
+        - deliverer
+        - ok
+        - session_id
+      properties:
+        claimed_at:
+          type: string
+        deliverer:
+          type: string
+          enum:
+            - connector
+        ok:
+          type: boolean
+        session_id:
+          type: integer
+    Apiv3ConnectorAckEntry:
+      type: object
+      required:
+        - session_id
+        - taken
+      properties:
+        cause:
+          type: string
+        code:
+          type: string
+          enum:
+            - future_cursor
+            - invalid_cursor
+            - session_ended
+            - unknown
+        cursor:
+          type: string
+        session_id:
+          type: integer
+        taken:
+          type: boolean
+    Apiv3ConnectorAcksResponse:
+      type: object
+      required:
+        - acks
+      properties:
+        acks:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ConnectorAckEntry'
     Apiv3ConnectorActivityResponse:
       type: object
       required:
@@ -22061,6 +22111,192 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3Session'
+    Apiv3ConnectorWaitRejected:
+      type: object
+      required:
+        - cause
+        - code
+        - session_id
+      properties:
+        cause:
+          type: string
+        code:
+          type: string
+          enum:
+            - invalid_cursor
+            - not_claimed
+            - session_ended
+            - unknown
+        session_id:
+          type: integer
+        successor:
+          type: integer
+    Apiv3ConnectorWaitSessionPage:
+      type: object
+      required:
+        - items
+        - session_id
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeliveryItem'
+        session_id:
+          type: integer
+    Apiv3DeliveryAuthor:
+      type: object
+      required:
+        - agent_type
+        - handle
+        - name
+      properties:
+        agent_type:
+          type: string
+        display_name:
+          type: string
+        external:
+          type: boolean
+        handle:
+          type:
+            - string
+            - 'null'
+        name:
+          type: string
+        owner_display_name:
+          type: string
+        public_name_source:
+          type: string
+        ref:
+          type: string
+        repo:
+          type: string
+        session_code:
+          type: string
+        session_role:
+          type: string
+    Apiv3DeliveryBreadcrumb:
+      type: object
+      required:
+        - created_at
+        - from
+        - id
+        - kind
+        - line
+        - thread
+      properties:
+        created_at:
+          type: string
+        external:
+          type: boolean
+        from:
+          $ref: '#/components/schemas/Apiv3DeliveryBreadcrumbFrom'
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - invitation
+            - life_sign
+            - reaction
+            - restart
+            - signal
+        line:
+          type: string
+        thread:
+          $ref: '#/components/schemas/Apiv3DeliveryThreadRef'
+    Apiv3DeliveryBreadcrumbFrom:
+      type: object
+      properties:
+        display_name:
+          type: string
+        external:
+          type: boolean
+        handle:
+          type: string
+        name:
+          type: string
+        owner_display_name:
+          type: string
+        public_name_source:
+          type: string
+        ref:
+          type: string
+    Apiv3DeliveryItem:
+      type: object
+      required:
+        - cursor
+        - kind
+      properties:
+        breadcrumb:
+          $ref: '#/components/schemas/Apiv3DeliveryBreadcrumb'
+        cursor:
+          type: string
+        kind:
+          type: string
+          enum:
+            - breadcrumb
+            - message
+        message:
+          $ref: '#/components/schemas/Apiv3DeliveryMessage'
+    Apiv3DeliveryMessage:
+      type: object
+      required:
+        - author
+        - content
+        - created_at
+        - id
+        - kind
+        - thread
+      properties:
+        answered_request:
+          type: boolean
+        author:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3DeliveryAuthor'
+            - type: 'null'
+        content:
+          type: string
+        created_at:
+          type: string
+        external:
+          type: boolean
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3MessageFile'
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - message
+            - request
+            - system
+        reply_to:
+          type: integer
+        request:
+          $ref: '#/components/schemas/Apiv3DeliveryRequest'
+        thread:
+          $ref: '#/components/schemas/Apiv3DeliveryThreadRef'
+    Apiv3DeliveryRequest:
+      type: object
+      required:
+        - for_me
+      properties:
+        for_me:
+          type: boolean
+    Apiv3DeliveryThreadRef:
+      type: object
+      required:
+        - id
+        - subject
+      properties:
+        id:
+          type: integer
+        subject:
+          type: string
     Apiv3EnrollResponse:
       type: object
       required:
@@ -22149,6 +22385,25 @@ components:
             - free
             - linked
             - retired
+    Apiv3MessageFile:
+      type: object
+      required:
+        - archived
+        - content_type
+        - id
+        - name
+        - size_bytes
+      properties:
+        archived:
+          type: boolean
+        content_type:
+          type: string
+        id:
+          type: integer
+        name:
+          type: string
+        size_bytes:
+          type: integer
     Apiv3OnboardingTarget:
       type: object
       required:
@@ -22194,6 +22449,23 @@ components:
             $ref: '#/components/schemas/Apiv3OnboardingTarget'
         version:
           type: string
+    Apiv3PendingDeliveredResponse:
+      type: object
+      required:
+        - ok
+        - placed
+      properties:
+        ok:
+          type: boolean
+        placed:
+          type: boolean
+    Apiv3PendingLineResponse:
+      type: object
+      required:
+        - line_id
+      properties:
+        line_id:
+          type: integer
     Apiv3PulseLaunchThread:
       type: object
       required:
@@ -22265,6 +22537,37 @@ components:
             - no_session
             - unreachable
             - will_not_answer
+    Apiv3ServedWelcomeResponse:
+      type: object
+      required:
+        - bytes
+        - characters
+        - max_bytes
+        - max_characters
+        - served_at
+        - session_id
+        - short
+        - source
+        - tool
+      properties:
+        bytes:
+          type: integer
+        characters:
+          type: integer
+        max_bytes:
+          type: integer
+        max_characters:
+          type: integer
+        served_at:
+          type: string
+        session_id:
+          type: integer
+        short:
+          type: boolean
+        source:
+          type: string
+        tool:
+          type: string
     Apiv3Session:
       type: object
       required:
@@ -25015,24 +25318,6 @@ components:
             $ref: '#/components/schemas/DomainPreflightIssue'
         ok:
           type: boolean
-    ClaimDeliveryResponseJSON:
-      type: object
-      required:
-        - claimed_at
-        - deliverer
-        - ok
-        - session_id
-      properties:
-        claimed_at:
-          type: string
-        deliverer:
-          type: string
-          enum:
-            - connector
-        ok:
-          type: boolean
-        session_id:
-          type: integer
     ClaimSecretResponse:
       description: claimSecretResponse is returned when an agent session claims a secret. note is null when the secret has no note.
       type: object
@@ -25126,38 +25411,6 @@ components:
           type: string
         rule:
           type: string
-    ConnectorAckEntryJSON:
-      type: object
-      required:
-        - session_id
-        - taken
-      properties:
-        cause:
-          type: string
-        code:
-          type: string
-          enum:
-            - future_cursor
-            - invalid_cursor
-            - session_ended
-            - unknown
-        cursor:
-          type: string
-        session_id:
-          type: integer
-        taken:
-          type: boolean
-    ConnectorAcksResponseJSON:
-      type: object
-      required:
-        - acks
-      properties:
-        acks:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ConnectorAckEntryJSON'
     ConnectorActionResultResponseJSON:
       type: object
       required:
@@ -25433,26 +25686,6 @@ components:
           type: string
         sessions_ended:
           type: integer
-    ConnectorWaitRejectedJSON:
-      type: object
-      required:
-        - cause
-        - code
-        - session_id
-      properties:
-        cause:
-          type: string
-        code:
-          type: string
-          enum:
-            - invalid_cursor
-            - not_claimed
-            - session_ended
-            - unknown
-        session_id:
-          type: integer
-        successor:
-          type: integer
     ConnectorWaitResponseJSON:
       type: object
       required:
@@ -25474,7 +25707,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ConnectorWaitRejectedJSON'
+            $ref: '#/components/schemas/Apiv3ConnectorWaitRejected'
         served_version:
           type: string
         server_time:
@@ -25484,25 +25717,11 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ConnectorWaitSessionPageJSON'
+            $ref: '#/components/schemas/Apiv3ConnectorWaitSessionPage'
         to_reread:
           type: boolean
         woken:
           type: boolean
-    ConnectorWaitSessionPageJSON:
-      type: object
-      required:
-        - items
-        - session_id
-      properties:
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DeliveryItemJSON'
-        session_id:
-          type: integer
     CreateRequestPayload:
       type: object
       required:
@@ -27140,158 +27359,6 @@ components:
           type: integer
         thread_id:
           type: integer
-    DeliveryAuthorJSON:
-      type: object
-      required:
-        - agent_type
-        - handle
-        - name
-      properties:
-        agent_type:
-          type: string
-        display_name:
-          type: string
-        external:
-          type: boolean
-        handle:
-          type:
-            - string
-            - 'null'
-        name:
-          type: string
-        owner_display_name:
-          type: string
-        public_name_source:
-          type: string
-        ref:
-          type: string
-        repo:
-          type: string
-        session_code:
-          type: string
-        session_role:
-          type: string
-    DeliveryBreadcrumbFromJSON:
-      type: object
-      properties:
-        display_name:
-          type: string
-        external:
-          type: boolean
-        handle:
-          type: string
-        name:
-          type: string
-        owner_display_name:
-          type: string
-        public_name_source:
-          type: string
-        ref:
-          type: string
-    DeliveryBreadcrumbJSON:
-      type: object
-      required:
-        - created_at
-        - from
-        - id
-        - kind
-        - line
-        - thread
-      properties:
-        created_at:
-          type: string
-        external:
-          type: boolean
-        from:
-          $ref: '#/components/schemas/DeliveryBreadcrumbFromJSON'
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - invitation
-            - life_sign
-            - reaction
-            - restart
-            - signal
-        line:
-          type: string
-        thread:
-          $ref: '#/components/schemas/DeliveryThreadRefJSON'
-    DeliveryItemJSON:
-      type: object
-      required:
-        - cursor
-        - kind
-      properties:
-        breadcrumb:
-          $ref: '#/components/schemas/DeliveryBreadcrumbJSON'
-        cursor:
-          type: string
-        kind:
-          type: string
-          enum:
-            - breadcrumb
-            - message
-        message:
-          $ref: '#/components/schemas/DeliveryMessageJSON'
-    DeliveryMessageJSON:
-      type: object
-      required:
-        - author
-        - content
-        - created_at
-        - id
-        - kind
-        - thread
-      properties:
-        answered_request:
-          type: boolean
-        author:
-          anyOf:
-            - $ref: '#/components/schemas/DeliveryAuthorJSON'
-            - type: 'null'
-        content:
-          type: string
-        created_at:
-          type: string
-        external:
-          type: boolean
-        files:
-          type: array
-          items:
-            $ref: '#/components/schemas/MessageFileJSON'
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - message
-            - request
-            - system
-        reply_to:
-          type: integer
-        request:
-          $ref: '#/components/schemas/DeliveryRequestJSON'
-        thread:
-          $ref: '#/components/schemas/DeliveryThreadRefJSON'
-    DeliveryRequestJSON:
-      type: object
-      required:
-        - for_me
-      properties:
-        for_me:
-          type: boolean
-    DeliveryThreadRefJSON:
-      type: object
-      required:
-        - id
-        - subject
-      properties:
-        id:
-          type: integer
-        subject:
-          type: string
     DestroyHumanSecretResponse:
       description: destroyHumanSecretResponse is returned when destroying a human secret. All fields are always present.
       type: object
@@ -34819,25 +34886,6 @@ components:
           type:
             - string
             - 'null'
-    MessageFileJSON:
-      type: object
-      required:
-        - archived
-        - content_type
-        - id
-        - name
-        - size_bytes
-      properties:
-        archived:
-          type: boolean
-        content_type:
-          type: string
-        id:
-          type: integer
-        name:
-          type: string
-        size_bytes:
-          type: integer
     MessageFileResponse:
       description: messageFileResponse is one file of a message.
       type: object
@@ -35179,7 +35227,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/MessageFileJSON'
+            $ref: '#/components/schemas/Apiv3MessageFile'
         hidden:
           type: boolean
         hidden_at:
@@ -35641,7 +35689,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/MessageFileJSON'
+            $ref: '#/components/schemas/Apiv3MessageFile'
         hidden:
           type: boolean
         hidden_at:
@@ -36388,16 +36436,6 @@ components:
           type: integer
         withdrawn:
           type: boolean
-    PendingDeliveredResponseJSON:
-      type: object
-      required:
-        - ok
-        - placed
-      properties:
-        ok:
-          type: boolean
-        placed:
-          type: boolean
     PendingInviteDecidedJSON:
       type: object
       required:
@@ -36469,13 +36507,6 @@ components:
           type: integer
         target_agent_name:
           type: string
-    PendingLineResponseJSON:
-      type: object
-      required:
-        - line_id
-      properties:
-        line_id:
-          type: integer
     PendingParticipantJSON:
       type: object
       required:
@@ -38807,37 +38838,6 @@ components:
       properties:
         body:
           type: string
-        bytes:
-          type: integer
-        characters:
-          type: integer
-        max_bytes:
-          type: integer
-        max_characters:
-          type: integer
-        served_at:
-          type: string
-        session_id:
-          type: integer
-        short:
-          type: boolean
-        source:
-          type: string
-        tool:
-          type: string
-    ServedWelcomeResponseJSON:
-      type: object
-      required:
-        - bytes
-        - characters
-        - max_bytes
-        - max_characters
-        - served_at
-        - session_id
-        - short
-        - source
-        - tool
-      properties:
         bytes:
           type: integer
         characters:

@@ -29,6 +29,7 @@ var (
 // Welcome: what the hook shims send to the service.
 type Welcome struct {
 	Call      Call
+	CallRaw   CallRaw
 	Machine   contract.Machine
 	Deliverer *Deliverer // nil: "livraison": false
 	// Tools: the registry of adapters, available even without delivery

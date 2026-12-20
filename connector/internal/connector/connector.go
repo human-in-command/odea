@@ -439,6 +439,11 @@ func (c *Connector) AgentCall(agent, method, path string, body any, timeout time
 	return c.agentCallWithAlias(agent, "", method, path, body, timeout, session)
 }
 
+// AgentCallRaw: like AgentCall, also returning the raw HTTP response bytes.
+func (c *Connector) AgentCallRaw(agent, method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
+	return c.agentCallRaw(agent, "", method, path, body, timeout, session)
+}
+
 // CallRaw: like Call, also returning the raw HTTP response bytes.
 func (c *Connector) CallRaw(method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
 	return c.agentCallRaw("", "", method, path, body, timeout, session)

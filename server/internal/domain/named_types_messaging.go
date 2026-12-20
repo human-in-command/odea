@@ -57,16 +57,9 @@ func AllRequesterKinds() []RequesterKind {
 // Valid reports whether k is one of the closed list.
 func (k RequesterKind) Valid() bool { return inList(k, AllRequesterKinds()) }
 
-// MessageKind is the kind of a thread message (messages.kind).
-type MessageKind string
-
-// AllMessageKinds returns every message kind.
-func AllMessageKinds() []MessageKind {
-	return []MessageKind{MessageKindMessage, MessageKindRequest, MessageKindSystem}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k MessageKind) Valid() bool { return inList(k, AllMessageKinds()) }
+// MessageKind aliases apiv3.MessageKind so domain, app, and httpapi share
+// the closed list defined once in shared/apiv3.
+type MessageKind = apiv3.MessageKind
 
 // TeamRequestState is the state of a team join request.
 type TeamRequestState string
@@ -140,22 +133,9 @@ func AllWelcomeRequestStates() []WelcomeRequestState {
 // Valid reports whether s is one of the closed list.
 func (s WelcomeRequestState) Valid() bool { return inList(s, AllWelcomeRequestStates()) }
 
-// BreadcrumbKind is the kind of a thread breadcrumb.
-type BreadcrumbKind string
-
-// AllBreadcrumbKinds returns every breadcrumb kind.
-func AllBreadcrumbKinds() []BreadcrumbKind {
-	return []BreadcrumbKind{
-		BreadcrumbKindInvitation,
-		BreadcrumbKindLifeSign,
-		BreadcrumbKindReaction,
-		BreadcrumbKindRestart,
-		BreadcrumbKindSignal,
-	}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k BreadcrumbKind) Valid() bool { return inList(k, AllBreadcrumbKinds()) }
+// BreadcrumbKind aliases apiv3.BreadcrumbKind so domain, app, and httpapi
+// share the closed list defined once in shared/apiv3.
+type BreadcrumbKind = apiv3.BreadcrumbKind
 
 // DecisionKind is the kind of an entry in a thread's decision log.
 type DecisionKind string

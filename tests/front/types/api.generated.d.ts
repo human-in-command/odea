@@ -415,11 +415,36 @@ export interface Apiv3ActivityAckEntry {
 /** Go: odea/shared/apiv3.BillingTier */
 export type Apiv3BillingTier = 'free' | 'local' | 'paid';
 
+/** Go: odea/shared/apiv3.BreadcrumbKind */
+export type Apiv3BreadcrumbKind = 'invitation' | 'life_sign' | 'reaction' | 'restart' | 'signal';
+
+/** Go: odea/shared/apiv3.ClaimDeliveryResponse */
+export interface Apiv3ClaimDeliveryResponse {
+  ok: boolean;
+  session_id: number;
+  deliverer: Apiv3Deliverer;
+  claimed_at: string;
+}
+
 /** Go: odea/shared/apiv3.CognitiveLevel */
 export type Apiv3CognitiveLevel = 'advanced' | 'basic' | 'expert' | 'max' | 'standard';
 
 /** Go: odea/shared/apiv3.ConnectorAckCode */
 export type Apiv3ConnectorAckCode = 'foreign_machine' | 'session_ended' | 'unknown';
+
+/** Go: odea/shared/apiv3.ConnectorAckEntry */
+export interface Apiv3ConnectorAckEntry {
+  session_id: number;
+  taken: boolean;
+  cursor?: string;
+  code?: Apiv3DeliveryAckCode;
+  cause?: string;
+}
+
+/** Go: odea/shared/apiv3.ConnectorAcksResponse */
+export interface Apiv3ConnectorAcksResponse {
+  acks: Apiv3ConnectorAckEntry[] | null;
+}
 
 /** Go: odea/shared/apiv3.ConnectorActivityResponse */
 export interface Apiv3ConnectorActivityResponse {
@@ -436,6 +461,100 @@ export interface Apiv3ConnectorFoldersResponse {
 export interface Apiv3ConnectorSessionsResponse {
   machine: string;
   sessions: Apiv3Session[] | null;
+}
+
+/** Go: odea/shared/apiv3.ConnectorWaitRejected */
+export interface Apiv3ConnectorWaitRejected {
+  session_id: number;
+  code: Apiv3WaitRejectedCode;
+  cause: string;
+  successor?: number;
+}
+
+/** Go: odea/shared/apiv3.ConnectorWaitSessionPage */
+export interface Apiv3ConnectorWaitSessionPage {
+  session_id: number;
+  items: Apiv3DeliveryItem[] | null;
+}
+
+/** Go: odea/shared/apiv3.Deliverer */
+export type Apiv3Deliverer = 'connector';
+
+/** Go: odea/shared/apiv3.DeliveryAckCode */
+export type Apiv3DeliveryAckCode = 'future_cursor' | 'invalid_cursor' | 'session_ended' | 'unknown';
+
+/** Go: odea/shared/apiv3.DeliveryAuthor */
+export interface Apiv3DeliveryAuthor {
+  name: string;
+  agent_type: string;
+  handle: string | null;
+  display_name?: string;
+  external?: boolean;
+  public_name_source?: string;
+  owner_display_name?: string;
+  ref?: string;
+  repo?: string;
+  session_code?: string;
+  session_role?: string;
+}
+
+/** Go: odea/shared/apiv3.DeliveryBreadcrumb */
+export interface Apiv3DeliveryBreadcrumb {
+  id: number;
+  kind: Apiv3BreadcrumbKind;
+  line: string;
+  created_at: string;
+  thread: Apiv3DeliveryThreadRef;
+  from: Apiv3DeliveryBreadcrumbFrom;
+  external?: boolean;
+}
+
+/** Go: odea/shared/apiv3.DeliveryBreadcrumbFrom */
+export interface Apiv3DeliveryBreadcrumbFrom {
+  handle?: string | null;
+  external?: boolean;
+  public_name_source?: string;
+  owner_display_name?: string;
+  ref?: string;
+  name?: string;
+  display_name?: string;
+}
+
+/** Go: odea/shared/apiv3.DeliveryItem */
+export interface Apiv3DeliveryItem {
+  kind: Apiv3DeliveryItemKind;
+  cursor: string;
+  breadcrumb?: Apiv3DeliveryBreadcrumb;
+  message?: Apiv3DeliveryMessage;
+}
+
+/** Go: odea/shared/apiv3.DeliveryItemKind */
+export type Apiv3DeliveryItemKind = 'breadcrumb' | 'message';
+
+/** Go: odea/shared/apiv3.DeliveryMessage */
+export interface Apiv3DeliveryMessage {
+  id: number;
+  kind: Apiv3MessageKind;
+  content: string;
+  created_at: string;
+  thread: Apiv3DeliveryThreadRef;
+  author: Apiv3DeliveryAuthor | null;
+  external?: boolean;
+  files?: Apiv3MessageFile[];
+  request?: Apiv3DeliveryRequest;
+  reply_to?: number;
+  answered_request?: boolean;
+}
+
+/** Go: odea/shared/apiv3.DeliveryRequest */
+export interface Apiv3DeliveryRequest {
+  for_me: boolean;
+}
+
+/** Go: odea/shared/apiv3.DeliveryThreadRef */
+export interface Apiv3DeliveryThreadRef {
+  id: number;
+  subject: string;
 }
 
 /** Go: odea/shared/apiv3.EnrollRepoState */
@@ -483,6 +602,18 @@ export interface Apiv3InstallationVerifyResponse {
 /** Go: odea/shared/apiv3.MeasureState */
 export type Apiv3MeasureState = 'measured' | 'not_reported';
 
+/** Go: odea/shared/apiv3.MessageFile */
+export interface Apiv3MessageFile {
+  id: number;
+  name: string;
+  content_type: string;
+  size_bytes: number;
+  archived: boolean;
+}
+
+/** Go: odea/shared/apiv3.MessageKind */
+export type Apiv3MessageKind = 'message' | 'request' | 'system';
+
 /** Go: odea/shared/apiv3.OnboardingTarget */
 export interface Apiv3OnboardingTarget {
   url: string;
@@ -500,6 +631,17 @@ export interface Apiv3OnboardingVersions {
   public_key?: string;
   machines?: string[];
   targets: Record<string, Apiv3OnboardingTarget> | null;
+}
+
+/** Go: odea/shared/apiv3.PendingDeliveredResponse */
+export interface Apiv3PendingDeliveredResponse {
+  ok: boolean;
+  placed: boolean;
+}
+
+/** Go: odea/shared/apiv3.PendingLineResponse */
+export interface Apiv3PendingLineResponse {
+  line_id: number;
 }
 
 /** Go: odea/shared/apiv3.PresenceState */
@@ -545,6 +687,19 @@ export type Apiv3QuotaReadCode = 'auth_failed' | 'no_endpoint' | 'no_machine' | 
 
 /** Go: odea/shared/apiv3.RelaunchState */
 export type Apiv3RelaunchState = 'none' | 'parallel' | 'question' | 'restarted';
+
+/** Go: odea/shared/apiv3.ServedWelcomeResponse */
+export interface Apiv3ServedWelcomeResponse {
+  session_id: number;
+  tool: string;
+  source: string;
+  characters: number;
+  bytes: number;
+  max_characters: number;
+  max_bytes: number;
+  short: boolean;
+  served_at: string;
+}
 
 /** Go: odea/shared/apiv3.Session */
 export interface Apiv3Session {
@@ -927,6 +1082,9 @@ export interface Apiv3UsageSubscriptionsSummary {
 
 /** Go: odea/shared/apiv3.UsageWindowName */
 export type Apiv3UsageWindowName = '15m' | '1h' | '24h' | '30d' | '5h' | '7d' | '90d' | 'all' | 'custom';
+
+/** Go: odea/shared/apiv3.WaitRejectedCode */
+export type Apiv3WaitRejectedCode = 'invalid_cursor' | 'not_claimed' | 'session_ended' | 'unknown';
 
 /** Go: odea/shared/apiv3.WakeMode */
 export type Apiv3WakeMode = 'poll' | 'push';
@@ -1383,7 +1541,7 @@ export interface BreadcrumbResponse {
   created_at: string;
   from: string | null;
   id: number;
-  kind: DomainBreadcrumbKind;
+  kind: Apiv3BreadcrumbKind;
   line: string;
   thread_id: number | null;
 }
@@ -1479,14 +1637,6 @@ export interface CheckSheetPayload {
   issues: DomainPreflightIssue[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.claimDeliveryResponseJSON */
-export interface ClaimDeliveryResponseJSON {
-  ok: boolean;
-  session_id: number;
-  deliverer: DomainDeliverer;
-  claimed_at: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.claimSecretResponse */
 export interface ClaimSecretResponse {
   erased: boolean;
@@ -1519,20 +1669,6 @@ export interface CompactRequestJSON {
 export interface ConductReminderJSON {
   rule: string;
   line: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.connectorAckEntryJSON */
-export interface ConnectorAckEntryJSON {
-  session_id: number;
-  taken: boolean;
-  cursor?: string;
-  code?: DomainDeliveryAckCode;
-  cause?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.connectorAcksResponseJSON */
-export interface ConnectorAcksResponseJSON {
-  acks: ConnectorAckEntryJSON[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.connectorActionResultResponseJSON */
@@ -1608,29 +1744,15 @@ export interface ConnectorRevokeResponseJSON {
   sessions_ended: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.connectorWaitRejectedJSON */
-export interface ConnectorWaitRejectedJSON {
-  session_id: number;
-  code: DomainWaitRejectedCode;
-  cause: string;
-  successor?: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.connectorWaitResponseJSON */
 export interface ConnectorWaitResponseJSON {
-  sessions: ConnectorWaitSessionPageJSON[] | null;
-  rejected: ConnectorWaitRejectedJSON[] | null;
+  sessions: Apiv3ConnectorWaitSessionPage[] | null;
+  rejected: Apiv3ConnectorWaitRejected[] | null;
   actions: ActionJSON[] | null;
   woken: boolean;
   to_reread: boolean;
   server_time: string;
   served_version?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.connectorWaitSessionPageJSON */
-export interface ConnectorWaitSessionPageJSON {
-  session_id: number;
-  items: DeliveryItemJSON[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.createRequestPayload */
@@ -2135,77 +2257,6 @@ export interface DeliverTaskResponseJSON {
   termination_action_id?: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.deliveryAuthorJSON */
-export interface DeliveryAuthorJSON {
-  name: string;
-  agent_type: string;
-  handle: string | null;
-  display_name?: string;
-  external?: boolean;
-  public_name_source?: string;
-  owner_display_name?: string;
-  ref?: string;
-  repo?: string;
-  session_code?: string;
-  session_role?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deliveryBreadcrumbFromJSON */
-export interface DeliveryBreadcrumbFromJSON {
-  handle?: string | null;
-  external?: boolean;
-  public_name_source?: string;
-  owner_display_name?: string;
-  ref?: string;
-  name?: string;
-  display_name?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deliveryBreadcrumbJSON */
-export interface DeliveryBreadcrumbJSON {
-  id: number;
-  kind: DomainBreadcrumbKind;
-  line: string;
-  created_at: string;
-  thread: DeliveryThreadRefJSON;
-  from: DeliveryBreadcrumbFromJSON;
-  external?: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deliveryItemJSON */
-export interface DeliveryItemJSON {
-  kind: DomainDeliveryItemKind;
-  cursor: string;
-  breadcrumb?: DeliveryBreadcrumbJSON;
-  message?: DeliveryMessageJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deliveryMessageJSON */
-export interface DeliveryMessageJSON {
-  id: number;
-  kind: DomainMessageKind;
-  content: string;
-  created_at: string;
-  thread: DeliveryThreadRefJSON;
-  author: DeliveryAuthorJSON | null;
-  external?: boolean;
-  files?: MessageFileJSON[];
-  request?: DeliveryRequestJSON;
-  reply_to?: number;
-  answered_request?: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deliveryRequestJSON */
-export interface DeliveryRequestJSON {
-  for_me: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deliveryThreadRefJSON */
-export interface DeliveryThreadRefJSON {
-  id: number;
-  subject: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.destroyHumanSecretResponse */
 export interface DestroyHumanSecretResponse {
   destroyed: boolean;
@@ -2414,9 +2465,6 @@ export type DomainBlockType = 'attachment' | 'section' | 'text';
 
 /** Go: odea/server/internal/domain.BlockVersionOperation */
 export type DomainBlockVersionOperation = 'add' | 'archive' | 'edit' | 'move' | 'restore' | 'status';
-
-/** Go: odea/server/internal/domain.BreadcrumbKind */
-export type DomainBreadcrumbKind = 'invitation' | 'life_sign' | 'reaction' | 'restart' | 'signal';
 
 /** Go: odea/server/internal/domain.CacheGapBucket */
 export interface DomainCacheGapBucket {
@@ -2651,15 +2699,6 @@ export type DomainDeckNature = 'decide' | 'read';
 
 /** Go: odea/server/internal/domain.DeckState */
 export type DomainDeckState = 'draft' | 'ready' | 'reviewed';
-
-/** Go: odea/server/internal/domain.Deliverer */
-export type DomainDeliverer = 'connector';
-
-/** Go: odea/server/internal/domain.DeliveryAckCode */
-export type DomainDeliveryAckCode = 'future_cursor' | 'invalid_cursor' | 'session_ended' | 'unknown';
-
-/** Go: odea/server/internal/domain.DeliveryItemKind */
-export type DomainDeliveryItemKind = 'breadcrumb' | 'message';
 
 /** Go: odea/server/internal/domain.DocumentAction */
 export type DomainDocumentAction = 'attach' | 'detach' | 'ready';
@@ -3136,9 +3175,6 @@ export type DomainMessageDisplay = 'inline' | 'large';
 /** Go: odea/server/internal/domain.MessageEvent */
 export type DomainMessageEvent = 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'closed_no_agent' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'gateway_proposal' | 'gateway_proposal_decided' | 'goal' | 'invite_approved' | 'invite_pending' | 'invite_refused' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'question_reminder' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'secret_for_human' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
 
-/** Go: odea/server/internal/domain.MessageKind */
-export type DomainMessageKind = 'message' | 'request' | 'system';
-
 /** Go: odea/server/internal/domain.MessageSecretState */
 export type DomainMessageSecretState = 'erased' | 'pending';
 
@@ -3496,9 +3532,6 @@ export interface DomainUsageReasoningSlice {
   bars: [number, number, number, number, number][] | null;
 }
 
-/** Go: odea/server/internal/domain.WaitRejectedCode */
-export type DomainWaitRejectedCode = 'invalid_cursor' | 'not_claimed' | 'session_ended' | 'unknown';
-
 /** Go: odea/server/internal/domain.WaitingTurnEvent */
 export interface DomainWaitingTurnEvent {
   message_ids?: number[];
@@ -3578,7 +3611,7 @@ export interface DomainWelcomeBirthThread {
 /** Go: odea/server/internal/domain.WelcomeBreadcrumbItem */
 export interface DomainWelcomeBreadcrumbItem {
   id: number;
-  kind: DomainBreadcrumbKind;
+  kind: Apiv3BreadcrumbKind;
   thread_id: number | null;
   line: string;
   created_at: string;
@@ -3895,7 +3928,7 @@ export interface EraseDocumentJSON {
 export interface EraseMessageJSON {
   id: number;
   thread_id: number;
-  kind: DomainMessageKind;
+  kind: Apiv3MessageKind;
   content: string;
   summary: string | null;
   reply_to: number | null;
@@ -4248,7 +4281,7 @@ export interface ForYouThreadJSON {
   last_activity_at: string;
   last_message_author: string | null;
   last_message_id: number;
-  last_message_kind: DomainMessageKind | null;
+  last_message_kind: Apiv3MessageKind | null;
   last_message_silent: boolean;
   last_visible_message_id: number;
   mark: ForYouThreadMark | null;
@@ -4464,7 +4497,7 @@ export interface GuestMessageResponse {
   document: GuestMessageDocumentJSON | null;
   id: number;
   kind: DomainGuestMessageAuthorKind;
-  type: DomainMessageKind;
+  type: Apiv3MessageKind;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.guestViewResponse */
@@ -5388,15 +5421,6 @@ export interface MessageExternalResponse {
   team: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.messageFileJSON */
-export interface MessageFileJSON {
-  id: number;
-  name: string;
-  content_type: string;
-  size_bytes: number;
-  archived: boolean;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.messageFileResponse */
 export interface MessageFileResponse {
   archived: boolean;
@@ -5419,7 +5443,7 @@ export interface MessageHiddenResponse {
   hidden_at: string | null;
   hidden_by: string | null;
   id: number;
-  kind: DomainMessageKind;
+  kind: Apiv3MessageKind;
   reply_to: number | null;
   summary: string | null;
   thread_id: number;
@@ -5448,7 +5472,7 @@ export interface MessageItemResponse {
   hidden_at: string | null;
   hidden_by: string | null;
   id: number;
-  kind: DomainMessageKind;
+  kind: Apiv3MessageKind;
   options: Untyped;
   reactions: ReactionGroupJSON[] | null;
   recommended: number | null;
@@ -5467,7 +5491,7 @@ export interface MessageItemResponse {
 export interface MessageJSON {
   id: number;
   thread_id: number;
-  kind: DomainMessageKind;
+  kind: Apiv3MessageKind;
   author: MessageAuthor;
   author_agent: number | null;
   author_session: number | null;
@@ -5478,7 +5502,7 @@ export interface MessageJSON {
   options: Untyped;
   recommended: number | null;
   carrier: boolean;
-  files: MessageFileJSON[] | null;
+  files: Apiv3MessageFile[] | null;
   created_at: string;
   deleted: boolean;
   deleted_at: string | null;
@@ -5617,7 +5641,7 @@ export interface ModelSelectionViewJSON {
 export interface MyRequestItemJSON {
   id: number;
   thread_id: number;
-  kind: DomainMessageKind;
+  kind: Apiv3MessageKind;
   author: MessageAuthor;
   author_agent: number | null;
   author_session: number | null;
@@ -5628,7 +5652,7 @@ export interface MyRequestItemJSON {
   options: Untyped;
   recommended: number | null;
   carrier: boolean;
-  files: MessageFileJSON[] | null;
+  files: Apiv3MessageFile[] | null;
   created_at: string;
   deleted: boolean;
   deleted_at: string | null;
@@ -5914,12 +5938,6 @@ export interface PasskeyWithdrawJSON {
   withdrawn: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.pendingDeliveredResponseJSON */
-export interface PendingDeliveredResponseJSON {
-  ok: boolean;
-  placed: boolean;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.pendingInviteDecidedJSON */
 export interface PendingInviteDecidedJSON {
   ok: boolean;
@@ -5945,11 +5963,6 @@ export interface PendingInviteResponse {
   state?: DomainInvitePendingState;
   target_agent_id: number;
   target_agent_name: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.pendingLineResponseJSON */
-export interface PendingLineResponseJSON {
-  line_id: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.pendingParticipantJSON */
@@ -6323,7 +6336,7 @@ export interface QuestionAnswerJSON {
 export interface QuestionAnswerMessageJSON {
   id: number;
   thread_id: number;
-  kind: DomainMessageKind;
+  kind: Apiv3MessageKind;
   author: string;
   content: string;
   reply_to: number;
@@ -6676,7 +6689,7 @@ export interface RotationResponseJSON {
 /** Go: odea/server/internal/adapters/httpapi.sendBreadcrumbPayload */
 export interface SendBreadcrumbPayload {
   id: number;
-  kind: DomainBreadcrumbKind;
+  kind: Apiv3BreadcrumbKind;
   line: string;
   thread_id: number | null;
   to: string;
@@ -6689,19 +6702,6 @@ export interface ServedWelcomeJSON {
   tool: string;
   source: string;
   body: string;
-  characters: number;
-  bytes: number;
-  max_characters: number;
-  max_bytes: number;
-  short: boolean;
-  served_at: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.servedWelcomeResponseJSON */
-export interface ServedWelcomeResponseJSON {
-  session_id: number;
-  tool: string;
-  source: string;
   characters: number;
   bytes: number;
   max_characters: number;
@@ -7339,7 +7339,7 @@ export interface ThreadListItemResponse {
   last_departure: string | null;
   last_message_author: string | null;
   last_message_id: number | null;
-  last_message_kind: DomainMessageKind | null;
+  last_message_kind: Apiv3MessageKind | null;
   last_message_silent: boolean;
   last_visible_message_id: number | null;
   mandate: ThreadMandateResponse;
@@ -8469,7 +8469,7 @@ export interface UiPostMessageResponse {
 export interface UiPostedMessage {
   id: number;
   thread_id: number;
-  kind: DomainMessageKind;
+  kind: Apiv3MessageKind;
   author: UiPostedMessageAuthor;
   content: string;
   reply_to: number | null;
@@ -8674,7 +8674,7 @@ export interface UiRecentItem {
   external: boolean;
   handle: string | null;
   id: number;
-  kind: DomainMessageKind;
+  kind: Apiv3MessageKind;
   public_name_source?: string;
   session_code: string | null;
   thread_id: number;
@@ -9491,16 +9491,16 @@ export interface Routes {
   'POST /api/v3/admin/threads/{thread_id}/rename': AdminThreadRenamedJSON;
   'POST /api/v3/admin/threads/{thread_id}/reopen': AdminThreadReopenedJSON;
   'POST /api/v3/breadcrumbs': SendBreadcrumbPayload;
-  'POST /api/v3/connector/acks': ConnectorAcksResponseJSON;
+  'POST /api/v3/connector/acks': Apiv3ConnectorAcksResponse;
   'POST /api/v3/connector/actions/{action_id}/result': ConnectorActionResultResponseJSON;
   'POST /api/v3/connector/incidents': IncidentsAcceptedJSON;
   'POST /api/v3/connector/out-of-credit': OutOfCreditResponseJSON;
   'POST /api/v3/connector/reconnect/{id}': ReconnectStepResponseJSON;
   'POST /api/v3/connector/revoke': ConnectorRevokeResponseJSON;
   'POST /api/v3/connector/rotation': RotationResponseJSON;
-  'POST /api/v3/connector/sessions/{session_id}/delivery': ClaimDeliveryResponseJSON;
-  'POST /api/v3/connector/sessions/{session_id}/pending': PendingLineResponseJSON;
-  'POST /api/v3/connector/sessions/{session_id}/pending/{line_id}/delivered': PendingDeliveredResponseJSON;
+  'POST /api/v3/connector/sessions/{session_id}/delivery': Apiv3ClaimDeliveryResponse;
+  'POST /api/v3/connector/sessions/{session_id}/pending': Apiv3PendingLineResponse;
+  'POST /api/v3/connector/sessions/{session_id}/pending/{line_id}/delivered': Apiv3PendingDeliveredResponse;
   'POST /api/v3/connector/turn-failures': TurnFailureResponseJSON;
   'POST /api/v3/connector/turn-success': TurnSuccessResponseJSON;
   'POST /api/v3/connector/usage': CommandUsageAcceptedJSON;
@@ -9748,7 +9748,7 @@ export interface Routes {
   'PUT /api/v3/connector/permissions': PutPermissionResponseJSON;
   'PUT /api/v3/connector/quotas': ConnectorQuotasResponseJSON;
   'PUT /api/v3/connector/sessions/metrics': Apiv3SessionsMetricsResponse;
-  'PUT /api/v3/connector/sessions/{session_id}/welcome': ServedWelcomeResponseJSON;
+  'PUT /api/v3/connector/sessions/{session_id}/welcome': Apiv3ServedWelcomeResponse;
   'PUT /api/v3/connector/tool-accounts': PutToolAccountsResponseJSON;
   'PUT /api/v3/connector/tool-connections': PutToolConnectionsResponseJSON;
   'PUT /api/v3/me/display': UiDisplayResponse;

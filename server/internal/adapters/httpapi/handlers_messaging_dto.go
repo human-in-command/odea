@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func (rt *Router) threadToJSONForViewer(ctx context.Context, d domain.ThreadDetail, viewerUserID int64) threadJSON {
@@ -292,7 +293,7 @@ type messageJSON struct {
 	Options          json.RawMessage     `json:"options"`
 	Recommended      *int                `json:"recommended"`
 	Carrier          bool                `json:"carrier"`
-	Files            []messageFileJSON   `json:"files"`
+	Files            []apiv3.MessageFile `json:"files"`
 	CreatedAt        string              `json:"created_at"`
 	Deleted          bool                `json:"deleted"`
 	DeletedAt        *string             `json:"deleted_at"`
@@ -338,14 +339,6 @@ type messageRequestJSON struct {
 	Options      json.RawMessage       `json:"options,omitempty"`
 	Recommended  *int                  `json:"recommended,omitempty"`
 	Announcement *announcementOpenJSON `json:"announcement,omitempty"`
-}
-
-type messageFileJSON struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	ContentType string `json:"content_type"`
-	SizeBytes   int64  `json:"size_bytes"`
-	Archived    bool   `json:"archived"`
 }
 
 type requestStatusJSON struct {

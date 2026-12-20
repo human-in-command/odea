@@ -43,18 +43,18 @@ func TestConnectorAckWireBytesFrozen(t *testing.T) {
 	})
 
 	t.Run("delivery acks", func(t *testing.T) {
-		entries := make([]connectorAckEntryJSON, 0, 4)
+		entries := make([]apiv3.ConnectorAckEntry, 0, 4)
 		for i, c := range []string{"unknown", "session_ended", "invalid_cursor", "future_cursor"} {
 			code := domain.DeliveryAckCode(c)
 			cause := "cause"
-			entries = append(entries, connectorAckEntryJSON{
+			entries = append(entries, apiv3.ConnectorAckEntry{
 				SessionID: int64(i + 1),
 				Taken:     false,
 				Code:      &code,
 				Cause:     &cause,
 			})
 		}
-		got, err := json.Marshal(connectorAcksResponseJSON{Acks: entries})
+		got, err := json.Marshal(apiv3.ConnectorAcksResponse{Acks: entries})
 		if err != nil {
 			t.Fatalf("marshal delivery acks: %v", err)
 		}
@@ -65,16 +65,16 @@ func TestConnectorAckWireBytesFrozen(t *testing.T) {
 	})
 
 	t.Run("wait rejections", func(t *testing.T) {
-		entries := make([]connectorWaitRejectedJSON, 0, 4)
+		entries := make([]apiv3.ConnectorWaitRejected, 0, 4)
 		for i, c := range []string{"unknown", "session_ended", "not_claimed", "invalid_cursor"} {
-			entries = append(entries, connectorWaitRejectedJSON{
+			entries = append(entries, apiv3.ConnectorWaitRejected{
 				SessionID: int64(i + 1),
 				Code:      domain.WaitRejectedCode(c),
 				Cause:     "cause",
 			})
 		}
 		got, err := json.Marshal(struct {
-			Rejected []connectorWaitRejectedJSON `json:"rejected"`
+			Rejected []apiv3.ConnectorWaitRejected `json:"rejected"`
 		}{Rejected: entries})
 		if err != nil {
 			t.Fatalf("marshal wait rejections: %v", err)
