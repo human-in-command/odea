@@ -234,17 +234,6 @@ func (rt *Router) handleUILogin(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-type enrollResponseJSON struct {
-	UserCode     string                `json:"user_code"`
-	DeviceCode   string                `json:"device_code"`
-	Machine      string                `json:"machine"`
-	Account      string                `json:"account"`
-	Kind         domain.EnrollmentKind `json:"kind"`
-	Interval     int                   `json:"interval"`
-	ExpiresIn    int                   `json:"expires_in"`
-	Verification string                `json:"verification"`
-}
-
 func (rt *Router) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	if err := rt.checkIPRateLimit(
 		r.Context(),
@@ -277,12 +266,12 @@ func (rt *Router) handleEnroll(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, enrollResponseJSON{
+	WriteJSON(w, http.StatusCreated, apiv3.EnrollResponse{
 		UserCode:     res.Enrollment.UserCode,
 		DeviceCode:   res.DeviceCode,
 		Machine:      res.Enrollment.MachineName,
 		Account:      res.Enrollment.Account,
-		Kind:         domain.EnrollmentKind(res.Enrollment.Kind),
+		Kind:         apiv3.EnrollmentKind(res.Enrollment.Kind),
 		Interval:     res.Enrollment.IntervalSeconds,
 		ExpiresIn:    res.ExpiresIn,
 		Verification: "/api/v3/admin/enrollments/" + res.Enrollment.UserCode + "/approve",
@@ -350,13 +339,6 @@ func (rt *Router) handleDenyEnrollment(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, enrollmentToJSON(enr, rt.deps.Clock.Now().UTC()))
 }
 
-type enrollTokenResponseJSON struct {
-	Token    string                `json:"token"`
-	Machine  string                `json:"machine"`
-	Kind     domain.EnrollmentKind `json:"kind"`
-	Replaced bool                  `json:"replaced"`
-}
-
 func (rt *Router) handleEnrollToken(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if err := rt.checkIPRateLimit(
@@ -383,10 +365,10 @@ func (rt *Router) handleEnrollToken(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, enrollTokenResponseJSON{
+	WriteJSON(w, http.StatusOK, apiv3.EnrollTokenResponse{
 		Token:    res.Token,
 		Machine:  res.Machine,
-		Kind:     domain.EnrollmentKind(res.Kind),
+		Kind:     apiv3.EnrollmentKind(res.Kind),
 		Replaced: res.Replaced,
 	})
 }
