@@ -334,6 +334,10 @@ type ArbitrationChoice struct {
 	// Saturated is true when every eligible subscription on the board was
 	// saturated and Model was chosen as the least-bad saturated candidate.
 	Saturated bool
+	// SaturatedReason says why the level has nothing but saturated models. It is
+	// set only with Saturated, and kept apart from Unavailable so that launches
+	// that only continue on a saturated model are not marked as unavailable.
+	SaturatedReason string
 }
 
 // NewDefaultArbiter returns an Arbiter that keeps nothing out of the choice.

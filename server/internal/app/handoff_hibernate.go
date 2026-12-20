@@ -292,8 +292,8 @@ func (s *OrchestrationService) wakeSetup(
 			return preparedHandoff{}, fmt.Errorf("no model available for session %d at level %s", sess.ID, wakeLevel)
 		}
 		if prep.ArbitratedSaturated {
-			if prep.ArbitratedUnavailable != "" {
-				return preparedHandoff{}, fmt.Errorf("nothing available for session %d at level %s: %s", sess.ID, wakeLevel, prep.ArbitratedUnavailable)
+			if prep.ArbitratedSaturatedReason != "" {
+				return preparedHandoff{}, fmt.Errorf("nothing available for session %d at level %s: %s", sess.ID, wakeLevel, prep.ArbitratedSaturatedReason)
 			}
 			return preparedHandoff{}, fmt.Errorf("all subscriptions for session %d at level %s are out of credit", sess.ID, wakeLevel)
 		}

@@ -50,7 +50,7 @@ func (b *arbitrationBoard) pick(rank int) (*domain.ArbitrationChoice, string) {
 	}
 	if choice != nil {
 		choice.Saturated = true
-		choice.Unavailable = domain.LevelUnavailableReason(b.candidates(rank, nil))
+		choice.SaturatedReason = domain.LevelUnavailableReason(b.candidates(rank, nil))
 		return choice, "saturated_best_quota"
 	}
 	return nil, "best_quota"

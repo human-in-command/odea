@@ -73,9 +73,11 @@ type preparedHandoff struct {
 	// Arbitrated is true when credit arbitration picked a candidate;
 	// ArbitratedSaturated is true when that candidate came from an already
 	// saturated subscription (and ArbitratedUnavailable says why).
-	Arbitrated            bool
-	ArbitratedSaturated   bool
-	ArbitratedUnavailable string
+	Arbitrated          bool
+	ArbitratedSaturated bool
+	// ArbitratedSaturatedReason says why, when ArbitratedSaturated.
+	ArbitratedSaturatedReason string
+	ArbitratedUnavailable     string
 }
 
 // checkHandoffToolNotSuspended refuses a successor whose tool belongs to a
@@ -111,14 +113,15 @@ func sessionDisplayLabel(sess domain.SessionDetail) string {
 }
 
 type handoffArbitrationResult struct {
-	tool        string
-	model       string
-	effort      string
-	provider    string
-	levelReason string
-	arbitrated  bool
-	saturated   bool
-	unavailable string
+	tool            string
+	model           string
+	effort          string
+	provider        string
+	levelReason     string
+	arbitrated      bool
+	saturated       bool
+	unavailable     string
+	saturatedReason string
 }
 
 func (s *OrchestrationService) arbitrateHandoffLaunch(
@@ -180,14 +183,15 @@ func (s *OrchestrationService) arbitrateHandoffLaunch(
 		return handoffArbitrationResult{}, nil
 	}
 	res := handoffArbitrationResult{
-		tool:        domain.NormalizeToolAlias(arbChoice.Model.Tool),
-		model:       strings.TrimSpace(arbChoice.Model.ID),
-		effort:      arbChoice.Model.Effort,
-		provider:    strings.ToLower(strings.TrimSpace(arbChoice.Model.Account)),
-		levelReason: arbChoice.Unavailable,
-		arbitrated:  true,
-		saturated:   arbChoice.Saturated,
-		unavailable: arbChoice.Unavailable,
+		tool:            domain.NormalizeToolAlias(arbChoice.Model.Tool),
+		model:           strings.TrimSpace(arbChoice.Model.ID),
+		effort:          arbChoice.Model.Effort,
+		provider:        strings.ToLower(strings.TrimSpace(arbChoice.Model.Account)),
+		levelReason:     arbChoice.Unavailable,
+		arbitrated:      true,
+		saturated:       arbChoice.Saturated,
+		unavailable:     arbChoice.Unavailable,
+		saturatedReason: arbChoice.SaturatedReason,
 	}
 	// A plain continuation on the same model keeps the effort of the
 	// session, when it already gives that level.
@@ -371,26 +375,27 @@ func (s *OrchestrationService) prepareHandoffLaunch(
 	}
 
 	return preparedHandoff{
-		Tool:                  targetTool,
-		Model:                 finalModel,
-		Reasoning:             finalReasoning,
-		Level:                 effectiveLevel,
-		Isolation:             isolation,
-		CurrentTool:           currentTool,
-		CurrentModel:          inheritedModel,
-		CurrentEffort:         inheritedReasoning,
-		LevelFallback:         levelFallback,
-		Project:               project,
-		TargetInstID:          quad.InstID,
-		TargetAccountID:       quad.AccountID,
-		Provider:              quad.Provider,
-		Depth:                 depth,
-		ToolChanged:           toolChanged,
-		Choice:                choice,
-		FallbackCredit:        fallbackCredit,
-		Arbitrated:            arb.arbitrated,
-		ArbitratedSaturated:   arb.saturated,
-		ArbitratedUnavailable: arb.unavailable,
+		Tool:                      targetTool,
+		Model:                     finalModel,
+		Reasoning:                 finalReasoning,
+		Level:                     effectiveLevel,
+		Isolation:                 isolation,
+		CurrentTool:               currentTool,
+		CurrentModel:              inheritedModel,
+		CurrentEffort:             inheritedReasoning,
+		LevelFallback:             levelFallback,
+		Project:                   project,
+		TargetInstID:              quad.InstID,
+		TargetAccountID:           quad.AccountID,
+		Provider:                  quad.Provider,
+		Depth:                     depth,
+		ToolChanged:               toolChanged,
+		Choice:                    choice,
+		FallbackCredit:            fallbackCredit,
+		Arbitrated:                arb.arbitrated,
+		ArbitratedSaturated:       arb.saturated,
+		ArbitratedUnavailable:     arb.unavailable,
+		ArbitratedSaturatedReason: arb.saturatedReason,
 	}, nil
 }
 
