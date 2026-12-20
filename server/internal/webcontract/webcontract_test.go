@@ -16,6 +16,7 @@ var fakeStd = map[string]string{
 	"net/http": `package http
 type ResponseWriter interface{ Write([]byte) (int, error) }
 type Request struct{}
+func (*Request) PathValue(name string) string { return "" }
 type ServeMux struct{}
 func (m *ServeMux) HandleFunc(pattern string, h func(ResponseWriter, *Request)) {}
 func (m *ServeMux) Handle(pattern string, h any) {}
