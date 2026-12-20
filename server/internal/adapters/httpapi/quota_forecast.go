@@ -79,7 +79,7 @@ func (rt *Router) handleUIQuotasForecast(w http.ResponseWriter, r *http.Request)
 			out = append(out, uiQuotasForecastItem{
 				ToolAccountID: k.accountID,
 				Scope:         k.scope,
-				Window:        k.window,
+				Window:        domain.UsageWindowName(k.window),
 				StartsAt:      usageTimeStrPtr(start),
 				Readings:      quotaReadingsJSON(quotaReadingsSince(readings, drawn)),
 				Gaps:          quotaGapsJSON(gaps, drawn),
@@ -172,7 +172,7 @@ func quotaForecastJSON(f *domain.QuotaForecast) *uiQuotaForecast {
 		points = append(points, [4]any{p.At.Unix(), round(p.Low), round(p.Mid), round(p.High)})
 	}
 	return &uiQuotaForecast{
-		Verdict:      f.Verdict,
+		Verdict:      domain.QuotaForecastVerdict(f.Verdict),
 		FullAt:       usageTimeStrPtr(f.FullAt),
 		FullEarliest: usageTimeStrPtr(f.FullEarliest),
 		FullLatest:   usageTimeStrPtr(f.FullLatest),

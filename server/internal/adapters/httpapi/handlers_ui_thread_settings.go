@@ -44,9 +44,9 @@ type wakeupPreviewJSON struct {
 }
 
 type threadAccessJSON struct {
-	ID      int64  `json:"id"`
-	Access  string `json:"access"`
-	Changed bool   `json:"changed"`
+	ID      int64               `json:"id"`
+	Access  domain.ThreadAccess `json:"access"`
+	Changed bool                `json:"changed"`
 }
 
 type openThreadToTeamJSON struct {
@@ -357,7 +357,7 @@ func (rt *Router) handleUISetThreadAccess(w http.ResponseWriter, r *http.Request
 	}
 	WriteJSON(w, http.StatusOK, threadAccessJSON{
 		ID:      res.ID,
-		Access:  res.Access,
+		Access:  domain.ThreadAccess(res.Access),
 		Changed: res.Changed,
 	})
 }

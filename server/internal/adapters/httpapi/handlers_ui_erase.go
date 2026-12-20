@@ -76,7 +76,7 @@ type eraseAttachmentJSON struct {
 type eraseMessageJSON struct {
 	ID             int64   `json:"id"`
 	ThreadID       int64   `json:"thread_id"`
-	Kind           string  `json:"kind"`
+	Kind           domain.MessageKind `json:"kind"`
 	Content        string  `json:"content"`
 	Summary        *string `json:"summary"`
 	ReplyTo        *int64  `json:"reply_to"`
@@ -165,7 +165,7 @@ func (rt *Router) handleUIEraseMessage(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, eraseMessageJSON{
 		ID:             res.ID,
 		ThreadID:       res.ThreadID,
-		Kind:           res.Kind,
+		Kind:           domain.MessageKind(res.Kind),
 		Content:        "",
 		Summary:        nil,
 		ReplyTo:        res.ReplyTo,

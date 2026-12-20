@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // Typed JSON payloads and responses for the UI action handlers. Every struct
@@ -25,7 +27,7 @@ type uiPostedMessageAuthor struct {
 type uiPostedMessage struct {
 	ID         int64                 `json:"id"`
 	ThreadID   int64                 `json:"thread_id"`
-	Kind       string                `json:"kind"`
+	Kind       domain.MessageKind    `json:"kind"`
 	Author     uiPostedMessageAuthor `json:"author"`
 	Content    string                `json:"content"`
 	ReplyTo    *int64                `json:"reply_to"`
@@ -46,9 +48,9 @@ type uiTerminateBatchResult struct {
 	OK        bool   `json:"ok"`
 	Status    int    `json:"status,omitempty"`
 	Code      string `json:"code,omitempty"`
-	Reason    string `json:"reason,omitempty"`
-	State     string `json:"state,omitempty"`
-	ActionID  *int64 `json:"action_id,omitempty"`
+	Reason    string             `json:"reason,omitempty"`
+	State     domain.ActionState `json:"state,omitempty"`
+	ActionID  *int64             `json:"action_id,omitempty"`
 }
 
 // uiTerminateBatchResponse is the terminate-sessions batch response.
@@ -64,8 +66,8 @@ type uiHandoffBatchResult struct {
 	OK        bool   `json:"ok"`
 	Status    int    `json:"status,omitempty"`
 	Reason    string `json:"reason,omitempty"`
-	HandoffID *int64 `json:"handoff_id,omitempty"`
-	State     string `json:"state,omitempty"`
+	HandoffID *int64              `json:"handoff_id,omitempty"`
+	State     domain.HandoffState `json:"state,omitempty"`
 }
 
 // uiHandoffBatchResponse is the handoffs batch response.
@@ -79,7 +81,7 @@ type uiHandoffBatchResponse struct {
 type uiHandoffNoteResponse struct {
 	ID          int64   `json:"id"`
 	SessionID   int64   `json:"session_id"`
-	State       string  `json:"state"`
+	State       domain.HandoffState `json:"state"`
 	Body        string  `json:"body"`
 	HandoffNote string  `json:"handoff_note"`
 	DepositedAt *string `json:"deposited_at"`
@@ -97,25 +99,25 @@ type uiSetSessionRoleResponse struct {
 type uiSetSessionEffortResponse struct {
 	ID        int64  `json:"id"`
 	ActionID  int64  `json:"action_id"`
-	State     string `json:"state"`
+	State     domain.ActionState `json:"state"`
 	SessionID int64  `json:"session_id"`
 	Reasoning string `json:"reasoning"`
 }
 
 // uiCloseActionSeenResponse is the "seen" branch of the close-action response.
 type uiCloseActionSeenResponse struct {
-	ID    int64  `json:"id"`
-	Type  string `json:"type"`
-	State string `json:"state"`
-	Seen  bool   `json:"seen"`
+	ID    int64              `json:"id"`
+	Type  string             `json:"type"`
+	State domain.ActionState `json:"state"`
+	Seen  bool               `json:"seen"`
 }
 
 // uiCloseActionResponse is the terminal close-action response.
 type uiCloseActionResponse struct {
-	ID         int64  `json:"id"`
-	Type       string `json:"type"`
-	State      string `json:"state"`
-	FinishedAt string `json:"finished_at"`
+	ID         int64              `json:"id"`
+	Type       string             `json:"type"`
+	State      domain.ActionState `json:"state"`
+	FinishedAt string             `json:"finished_at"`
 }
 
 // uiInstallationCodeResponse is the POST installation code response.

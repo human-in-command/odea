@@ -13,7 +13,7 @@ type availabilityItemJSON struct {
 	ID        int64                    `json:"id"`
 	Agent     availabilityAgentJSON    `json:"agent"`
 	Team      availabilityTeamJSON     `json:"team"`
-	Direction string                   `json:"direction"`
+	Direction domain.AvailabilityDirection    `json:"direction"`
 	ExpiresAt *string                  `json:"expires_at"`
 	Active    bool                     `json:"active"`
 	GrantedAt string                   `json:"granted_at"`
@@ -66,7 +66,7 @@ func formatAvailabilityItem(item app.UIAvailabilityItem) availabilityItemJSON {
 			Name:         item.TeamName,
 			Organization: item.OrgName,
 		},
-		Direction: item.Direction,
+		Direction: domain.AvailabilityDirection(item.Direction),
 		ExpiresAt: nullableTimeStr(item.ExpiresAt),
 		Active:    item.Active,
 		GrantedAt: item.GrantedAt.UTC().Format(time.RFC3339Nano),
@@ -134,7 +134,7 @@ type uiAvailabilityActivityJSON struct {
 
 type uiAvailabilityActivityItemJSON struct {
 	MessageID int64                `json:"message_id"`
-	Role      string               `json:"role"`
+	Role      domain.AvailabilityActivityRole `json:"role"`
 	State     string               `json:"state"`
 	At        string               `json:"at"`
 	Subject   string               `json:"subject"`
@@ -176,7 +176,7 @@ func (rt *Router) handleUIAvailabilityActivity(w http.ResponseWriter, r *http.Re
 		}
 		items = append(items, uiAvailabilityActivityItemJSON{
 			MessageID: it.MessageID,
-			Role:      it.Role,
+			Role:      domain.AvailabilityActivityRole(it.Role),
 			State:     it.State,
 			At:        it.At.UTC().Format(time.RFC3339Nano),
 			Subject:   it.Subject,

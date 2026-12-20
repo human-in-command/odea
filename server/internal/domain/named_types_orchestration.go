@@ -347,3 +347,27 @@ func AllLaunchModelSources() []LaunchModelSource {
 
 // Valid reports whether s is one of the closed list.
 func (s LaunchModelSource) Valid() bool { return inList(s, AllLaunchModelSources()) }
+
+// QuotaForecastVerdict is the verdict of a quota forecast.
+type QuotaForecastVerdict string
+
+// Quota forecast verdicts.
+const (
+	QuotaForecastVerdictFull           QuotaForecastVerdict = QuotaFull
+	QuotaForecastVerdictRunsOut        QuotaForecastVerdict = QuotaRunsOut
+	QuotaForecastVerdictLikelyRunsOut  QuotaForecastVerdict = QuotaLikelyRunsOut
+	QuotaForecastVerdictLikelyHolds    QuotaForecastVerdict = QuotaLikelyHolds
+	QuotaForecastVerdictHolds          QuotaForecastVerdict = QuotaHolds
+	QuotaForecastVerdictUnknown        QuotaForecastVerdict = QuotaUnknown
+)
+
+// AllQuotaForecastVerdicts returns every quota forecast verdict.
+func AllQuotaForecastVerdicts() []QuotaForecastVerdict {
+	return []QuotaForecastVerdict{
+		QuotaForecastVerdictFull, QuotaForecastVerdictRunsOut, QuotaForecastVerdictLikelyRunsOut,
+		QuotaForecastVerdictLikelyHolds, QuotaForecastVerdictHolds, QuotaForecastVerdictUnknown,
+	}
+}
+
+// Valid reports whether v is one of the closed list.
+func (v QuotaForecastVerdict) Valid() bool { return inList(v, AllQuotaForecastVerdicts()) }

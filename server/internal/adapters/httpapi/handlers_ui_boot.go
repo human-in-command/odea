@@ -34,7 +34,7 @@ type uiSessionResponse struct {
 }
 
 type uiDisplayResponse struct {
-	Display string `json:"display"`
+	Display domain.MessageDisplay `json:"display"`
 }
 
 // Fields follow the sorted JSON names, the order the former map encoder used.
@@ -104,7 +104,7 @@ func (rt *Router) handleGetDisplay(w http.ResponseWriter, r *http.Request) {
 		))
 		return
 	}
-	val := "inline"
+	val := domain.MessageDisplayInline
 	var raw *string
 	var err error
 	if !strings.HasPrefix(r.URL.Path, "/api/v3/ui/") && actor.AgentID > 0 {
@@ -116,8 +116,8 @@ func (rt *Router) handleGetDisplay(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, fmt.Errorf("read display preference: %w", err))
 		return
 	}
-	if raw != nil && (*raw == "inline" || *raw == "large") {
-		val = *raw
+	if raw != nil && domain.MessageDisplay(*raw).Valid() {
+		val = domain.MessageDisplay(*raw)
 	}
 	WriteJSON(w, http.StatusOK, uiDisplayResponse{
 		Display: val,
@@ -151,8 +151,8 @@ func (rt *Router) handleSetDisplay(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	val := strings.TrimSpace(strings.ToLower(body.Display))
-	if val != "inline" && val != "large" {
+	val := domain.MessageDisplay(strings.TrimSpace(strings.ToLower(body.Display)))
+	if !val.Valid() {
 		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Display preference must be 'inline' or 'large'.",

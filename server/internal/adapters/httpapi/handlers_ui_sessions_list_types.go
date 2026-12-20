@@ -29,11 +29,11 @@ type uiSessionOrigin struct {
 // uiSessionThreadRef is one thread participation of a session row; closed
 // threads additionally carry their state.
 type uiSessionThreadRef struct {
-	ID            int64  `json:"id"`
-	Subject       string `json:"subject"`
-	Participating bool   `json:"participating"`
-	BySession     bool   `json:"by_session"`
-	State         string `json:"state,omitempty"`
+	ID            int64              `json:"id"`
+	Subject       string             `json:"subject"`
+	Participating bool               `json:"participating"`
+	BySession     bool               `json:"by_session"`
+	State         domain.ThreadState `json:"state,omitempty"`
 }
 
 // uiSessionThreads groups the open and closed thread participations.
@@ -59,17 +59,17 @@ type uiSessionEndPolicy struct {
 
 // uiSessionActionRef references a pending action targeting the session.
 type uiSessionActionRef struct {
-	ID          int64  `json:"id"`
-	State       string `json:"state"`
-	RequestedAt string `json:"requested_at"`
-	Level       string `json:"level,omitempty"`
+	ID          int64              `json:"id"`
+	State       domain.ActionState `json:"state"`
+	RequestedAt string             `json:"requested_at"`
+	Level       string             `json:"level,omitempty"`
 }
 
 // uiSessionAnswer is why a session will not answer for now (#895): one state
 // in `state`, one reason here.
 type uiSessionAnswer struct {
-	Reason string  `json:"reason"`
-	Until  *string `json:"until"`
+	Reason domain.SessionAnswerReason `json:"reason"`
+	Until  *string                    `json:"until"`
 }
 
 // uiSessionAnswerFrom: the answer to send, or nil when the session will answer.
@@ -77,16 +77,16 @@ func uiSessionAnswerFrom(a domain.SessionAnswer) *uiSessionAnswer {
 	if a.WillAnswer() || strings.TrimSpace(a.Reason) == "" {
 		return nil
 	}
-	return &uiSessionAnswer{Reason: a.Reason, Until: usageTimeStrPtr(a.Until)}
+	return &uiSessionAnswer{Reason: domain.SessionAnswerReason(a.Reason), Until: usageTimeStrPtr(a.Until)}
 }
 
 // uiSessionHandoff summarizes the session's pending handoff, when any.
 type uiSessionHandoff struct {
-	ID      int64  `json:"id"`
-	State   string `json:"state"`
-	HasNote bool   `json:"has_note"`
-	Trigger string `json:"trigger,omitempty"`
-	Reason  string `json:"reason,omitempty"`
+	ID      int64                 `json:"id"`
+	State   domain.HandoffState   `json:"state"`
+	HasNote bool                  `json:"has_note"`
+	Trigger domain.HandoffTrigger `json:"trigger,omitempty"`
+	Reason  string                `json:"reason,omitempty"`
 }
 
 // uiSessionTakeoverOf identifies the session this one took over.

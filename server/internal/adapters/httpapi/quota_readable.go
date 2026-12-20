@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // The `caps map[string]any` inputs below decode arbitrary connector JSONB
@@ -36,9 +37,9 @@ func accountMachineToJSON(name string, p, caps map[string]any) uiQuotaMachineIte
 	if tools == nil {
 		tools = []any{}
 	}
-	var errCodeVal *string
+	var errCodeVal *apiv3.QuotaReadCode
 	if ec := domain.ExtractMachineErrorCode(p, caps); ec != "" {
-		v := string(ec)
+		v := ec
 		errCodeVal = &v
 	}
 	return uiQuotaMachineItem{
@@ -47,7 +48,7 @@ func accountMachineToJSON(name string, p, caps map[string]any) uiQuotaMachineIte
 		SeenAt:    rawJSONOrNull(firstNonNil(p, "seen_at", "vu_le")),
 		Error:     rawJSONOrNull(firstNonNil(p, "error", "erreur")),
 		ErrorCode: errCodeVal,
-		State:     normalizeAccountMachineState(firstMapString(p, "state", "etat")),
+		State:     domain.ToolAccountState(normalizeAccountMachineState(firstMapString(p, "state", "etat"))),
 	}
 }
 
@@ -115,9 +116,9 @@ func anyToRawMap(v any) map[string]json.RawMessage {
 
 func buildQuotaReadableJSON(caps map[string]json.RawMessage, latestMeasured *time.Time, now time.Time) uiQuotaReadable {
 	qr := domain.EvaluateQuotaReadable(decodeDeclarationObject(caps), latestMeasured, now)
-	out := uiQuotaReadable{State: qr.State}
+	out := uiQuotaReadable{State: domain.CapabilityAnswerState(qr.State)}
 	if qr.Code != "" {
-		v := string(qr.Code)
+		v := qr.Code
 		out.Code = &v
 	}
 	if qr.Reason != "" {

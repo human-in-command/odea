@@ -433,3 +433,55 @@ func AllSessionStartOutcomes() []SessionStartOutcome {
 
 // Valid reports whether o is one of the closed list.
 func (o SessionStartOutcome) Valid() bool { return inList(o, AllSessionStartOutcomes()) }
+
+// AvailabilityDirection is the direction of an agent's team availability.
+type AvailabilityDirection string
+
+// Availability directions.
+const (
+	AvailabilityDirectionListen AvailabilityDirection = "listen"
+	AvailabilityDirectionOpen   AvailabilityDirection = "open"
+	AvailabilityDirectionBoth   AvailabilityDirection = "both"
+)
+
+// AllAvailabilityDirections returns every availability direction.
+func AllAvailabilityDirections() []AvailabilityDirection {
+	return []AvailabilityDirection{AvailabilityDirectionListen, AvailabilityDirectionOpen, AvailabilityDirectionBoth}
+}
+
+// Valid reports whether d is one of the closed list.
+func (d AvailabilityDirection) Valid() bool { return inList(d, AllAvailabilityDirections()) }
+
+// AvailabilityActivityRole is the role of an agent in an availability activity item.
+type AvailabilityActivityRole string
+
+// Availability activity roles.
+const (
+	AvailabilityActivityRoleAnnouncer AvailabilityActivityRole = "announcer"
+	AvailabilityActivityRoleTaker     AvailabilityActivityRole = "taker"
+)
+
+// AllAvailabilityActivityRoles returns every availability activity role.
+func AllAvailabilityActivityRoles() []AvailabilityActivityRole {
+	return []AvailabilityActivityRole{AvailabilityActivityRoleAnnouncer, AvailabilityActivityRoleTaker}
+}
+
+// Valid reports whether r is one of the closed list.
+func (r AvailabilityActivityRole) Valid() bool { return inList(r, AllAvailabilityActivityRoles()) }
+
+// SessionAnswerReason is why a session will not answer for now (#895).
+type SessionAnswerReason string
+
+// Session answer reasons.
+const (
+	SessionAnswerReasonSubscriptionSuspended SessionAnswerReason = AnswerReasonSubscriptionSuspended
+	SessionAnswerReasonSubscriptionPaused    SessionAnswerReason = AnswerReasonSubscriptionPaused
+)
+
+// AllSessionAnswerReasons returns every session answer reason.
+func AllSessionAnswerReasons() []SessionAnswerReason {
+	return []SessionAnswerReason{SessionAnswerReasonSubscriptionSuspended, SessionAnswerReasonSubscriptionPaused}
+}
+
+// Valid reports whether r is one of the closed list.
+func (r SessionAnswerReason) Valid() bool { return inList(r, AllSessionAnswerReasons()) }
