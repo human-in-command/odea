@@ -21,10 +21,9 @@ type SteerPort interface {
 	// Send hands one text to the turn under the name of its hand; false when the turn no
 	// longer takes input (nothing was sent).
 	Send(hand, text string) bool
-	// EnteredIDs: the Odea message ids the turn's record shows as entered, read afresh.
-	EnteredIDs() map[string]bool
-	// EnteredHands: the hands the turn's record shows as entered, read afresh.
-	EnteredHands() map[string]bool
+	// Markers: the hand markers the turn's record shows, read afresh and taken as they
+	// stand — the text may be anyone's, so only HandBook.Credit says which of them count.
+	Markers() []HandSeen
 }
 
 // Steered: a batch handed to a turn, waiting to be seen entering.
@@ -33,13 +32,66 @@ type Steered struct {
 	IDs []string
 }
 
-// HandBook: the hands of one turn sent and not yet seen.
+// HandBook: the hands of one turn the connector itself handed over — sent and not yet
+// seen (pending), and seen entering (entered, kept until the turn ends). It is the only
+// authority on what a turn has received: a marker found in a record counts only when its
+// hand is in here, and its message ids are the ones recorded here, never the text's.
 type HandBook struct {
 	mu      sync.Mutex
 	pending map[string]*Steered
+	entered map[string]*Steered
 }
 
-func NewHandBook() *HandBook { return &HandBook{pending: map[string]*Steered{}} }
+func NewHandBook() *HandBook {
+	return &HandBook{pending: map[string]*Steered{}, entered: map[string]*Steered{}}
+}
+
+// Hands: what a persisted turn recorded of its hands.
+type Hands struct {
+	Steered map[string][]string
+	Entered map[string][]string
+}
+
+// HandsOf: a copy of the hands a persisted turn recorded (nil: none).
+func HandsOf(ev *Persisted) Hands {
+	if ev == nil {
+		return Hands{}
+	}
+	return Hands{Steered: copyHands(ev.Steered), Entered: copyHands(ev.Entered)}
+}
+
+func copyHands(in map[string][]string) map[string][]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string][]string, len(in))
+	for h, ids := range in {
+		out[h] = append([]string(nil), ids...)
+	}
+	return out
+}
+
+// Credit: of the markers a record shows, the hands the connector really handed (pending or
+// already entered), and the message ids of those hands as recorded here.
+func (b *HandBook) Credit(seen []HandSeen) (hands, ids map[string]bool) {
+	hands, ids = map[string]bool{}, map[string]bool{}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, m := range seen {
+		s := b.pending[m.Hand]
+		if s == nil {
+			s = b.entered[m.Hand]
+		}
+		if s == nil {
+			continue
+		}
+		hands[m.Hand] = true
+		for _, id := range s.IDs {
+			ids[id] = true
+		}
+	}
+	return hands, ids
+}
 
 func (b *HandBook) Add(hand string, s *Steered) {
 	b.mu.Lock()
@@ -54,6 +106,13 @@ func (b *HandBook) Remove(hand string) *Steered {
 	s := b.pending[hand]
 	delete(b.pending, hand)
 	return s
+}
+
+// MarkEntered: this hand was seen entering; it stays known to the book.
+func (b *HandBook) MarkEntered(hand string, s *Steered) {
+	b.mu.Lock()
+	b.entered[hand] = s
+	b.mu.Unlock()
 }
 
 // TakeAll: every pending hand, the book emptied.
@@ -78,12 +137,31 @@ func (b *HandBook) IDs() map[string]bool {
 	return out
 }
 
-// Restore: the hands a previous connector sent and had not seen (read back from the
-// persisted turn), expected in the record again.
-func (b *HandBook) Restore(key string, hands map[string][]string) {
+// EnteredIDs: the message ids of the hands seen entering.
+func (b *HandBook) EnteredIDs() map[string]bool {
 	b.mu.Lock()
-	for hand, ids := range hands {
+	defer b.mu.Unlock()
+	out := map[string]bool{}
+	for _, s := range b.entered {
+		for _, id := range s.IDs {
+			out[id] = true
+		}
+	}
+	return out
+}
+
+// Restore: the hands a previous connector sent (read back from the persisted turn) —
+// those it had not seen are expected in the record again, those it had seen stay known.
+func (b *HandBook) Restore(key string, h Hands) {
+	b.mu.Lock()
+	for hand, ids := range h.Steered {
 		b.pending[hand] = &Steered{Key: key, IDs: append([]string(nil), ids...)}
+	}
+	for hand, ids := range h.Entered {
+		if _, stillPending := b.pending[hand]; stillPending {
+			continue // stopped before it was settled: the end of the turn settles it
+		}
+		b.entered[hand] = &Steered{Key: key, IDs: append([]string(nil), ids...)}
 	}
 	b.mu.Unlock()
 }
@@ -113,7 +191,7 @@ func SteerWaiting[C BaseConv](c *Core[C], key string, port SteerPort, book *Hand
 	if qq, ok := q.(*Queue[C]); ok {
 		// A message the turn's record already shows (a restart lost the queue's hand,
 		// Odea delivers it again): entered, never sent a second time.
-		if seen := port.EnteredIDs(); len(seen) > 0 {
+		if _, seen := book.Credit(port.Markers()); len(seen) > 0 {
 			if ids := qq.DropSeen(seen); len(ids) > 0 {
 				Acknowledge(c, key, ids)
 			}
@@ -122,6 +200,12 @@ func SteerWaiting[C BaseConv](c *Core[C], key string, port SteerPort, book *Hand
 		// running tool): never again either.
 		if held := book.IDs(); len(held) > 0 {
 			qq.DropSeen(held)
+		}
+		// A hand already seen entering stays known without its line being read again.
+		if done := book.EnteredIDs(); len(done) > 0 {
+			if ids := qq.DropSeen(done); len(ids) > 0 {
+				Acknowledge(c, key, ids)
+			}
 		}
 	}
 	batch, hand := q.TakeInTurn(spec.ConfirmWait)
@@ -156,15 +240,17 @@ func SteerWaiting[C BaseConv](c *Core[C], key string, port SteerPort, book *Hand
 // ConfirmHand: this hand showed in the turn's record — its messages have entered.
 func ConfirmHand[C BaseConv](c *Core[C], book *HandBook, hand string) {
 	if s := book.Remove(hand); s != nil {
-		HandEntered(c, s, hand)
+		HandEntered(c, book, s, hand)
 	}
 }
 
 // HandEntered: persisted (a restarted connector never delivers them again), then the
 // queue's account closed.
-func HandEntered[C BaseConv](c *Core[C], s *Steered, hand string) {
-	RecordSteered(c, s.Key, hand, nil)
+func HandEntered[C BaseConv](c *Core[C], book *HandBook, s *Steered, hand string) {
+	book.MarkEntered(hand, s)
+	RecordEntered(c, s.Key, hand, s.IDs) // kept: a restart still knows these messages entered
 	Acknowledge(c, s.Key, s.IDs)
+	RecordSteered(c, s.Key, hand, nil)
 	if q, ok := c.Queues.ByKey(s.Key).(InTurnHandoff); ok {
 		q.ConfirmInTurn(hand)
 	}
@@ -187,10 +273,17 @@ func FinishSteers[C BaseConv](c *Core[C], book *HandBook, port SteerPort) {
 	if cp, ok := port.(interface{ Complete() bool }); ok && !cp.Complete() {
 		return
 	}
-	seen := port.EnteredHands()
+	// `pending` is the record here (the book was emptied above): a hand counts when its
+	// name shows in the lines read.
+	seen := map[string]bool{}
+	for _, m := range port.Markers() {
+		if _, held := pending[m.Hand]; held {
+			seen[m.Hand] = true
+		}
+	}
 	for hand, s := range pending {
 		if seen[hand] {
-			HandEntered(c, s, hand)
+			HandEntered(c, book, s, hand)
 			continue
 		}
 		RecordSteered(c, s.Key, hand, nil)
@@ -198,6 +291,27 @@ func FinishSteers[C BaseConv](c *Core[C], book *HandBook, port SteerPort) {
 			q.ReleaseInTurn(hand)
 		}
 	}
+}
+
+// RecordEntered: a hand seen entering lives in the turn's persisted record until the
+// turn ends.
+func RecordEntered[C BaseConv](c *Core[C], key, hand string, ids []string) {
+	c.Mu.Lock()
+	cv, ok := c.Convs[key]
+	var ev *Persisted
+	if ok {
+		ev = cv.SpinePersisted()
+	}
+	if ev == nil {
+		c.Mu.Unlock()
+		return
+	}
+	if ev.Entered == nil {
+		ev.Entered = map[string][]string{}
+	}
+	ev.Entered[hand] = append([]string(nil), ids...)
+	c.Mu.Unlock()
+	c.SpinePersist()
 }
 
 // RecordSteered: the steered-and-unseen state lives in the turn's persisted record

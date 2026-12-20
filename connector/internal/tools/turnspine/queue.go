@@ -341,7 +341,7 @@ func (q *Queue[C]) TakeInTurn(confirmWait time.Duration) ([]Entry, string) {
 	batch, rest, note := q.hooks.FitBatch(q.file)
 	q.file = rest
 	q.hands++
-	hand := fmt.Sprintf("%d-%d", time.Now().UnixNano(), q.hands)
+	hand := fmt.Sprintf("%d-%d-%s", time.Now().UnixNano(), q.hands, handNonce())
 	q.handed = append(q.handed, handedEntry{name: hand, at: time.Now(), wait: confirmWait, batch: batch})
 	af := q.afterFunc
 	q.mu.Unlock()
