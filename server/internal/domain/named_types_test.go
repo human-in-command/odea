@@ -12,9 +12,6 @@ func TestNamedTypesValid(t *testing.T) {
 	if !ThreadState("open").Valid() || ThreadState("opened").Valid() {
 		t.Fatal("ThreadState.Valid")
 	}
-	if !WakeMode("poll").Valid() || WakeMode("").Valid() {
-		t.Fatal("WakeMode.Valid")
-	}
 	if !SessionState("will_not_answer").Valid() || SessionState("silent").Valid() {
 		t.Fatal("SessionState.Valid")
 	}
@@ -72,7 +69,7 @@ func TestNamedTypesValid(t *testing.T) {
 	if !PulseState("alive_busy").Valid() || PulseState("idle").Valid() {
 		t.Fatal("PulseState.Valid")
 	}
-	if !EnrollRepoState("linked").Valid() || EnrollRepoState("missing").Valid() {
+	if !EnrollRepoState("linked").Valid() || !EnrollRepoState("retired").Valid() || EnrollRepoState("missing").Valid() {
 		t.Fatal("EnrollRepoState.Valid")
 	}
 	if !ToolAccountState("excluded").Valid() || ToolAccountState("active").Valid() {
@@ -119,12 +116,6 @@ func TestNamedTypesValid(t *testing.T) {
 	}
 	if !ReconnectStep("link").Valid() || ReconnectStep("pending").Valid() {
 		t.Fatal("ReconnectStep.Valid")
-	}
-	if !PresenceState("available").Valid() || PresenceState("offline").Valid() {
-		t.Fatal("PresenceState.Valid")
-	}
-	if !RelaunchState("restarted").Valid() || RelaunchState("pending").Valid() {
-		t.Fatal("RelaunchState.Valid")
 	}
 	if !BreadcrumbKind("life_sign").Valid() || BreadcrumbKind("unknown").Valid() {
 		t.Fatal("BreadcrumbKind.Valid")
@@ -174,10 +165,13 @@ func TestNamedTypesValid(t *testing.T) {
 	if !ChoiceState("confirmed").Valid() || ChoiceState("pending").Valid() {
 		t.Fatal("ChoiceState.Valid")
 	}
-	if !ConnectorAckCode("session_ended").Valid() || ConnectorAckCode("ok").Valid() {
+	if !ConnectorAckCode("foreign_machine").Valid() || !ConnectorAckCode("session_ended").Valid() || ConnectorAckCode("ok").Valid() {
 		t.Fatal("ConnectorAckCode.Valid")
 	}
-	if !WaitRejectedCode("future_cursor").Valid() || WaitRejectedCode("ok").Valid() {
+	if !DeliveryAckCode("future_cursor").Valid() || DeliveryAckCode("ok").Valid() {
+		t.Fatal("DeliveryAckCode.Valid")
+	}
+	if !WaitRejectedCode("not_claimed").Valid() || WaitRejectedCode("ended").Valid() || WaitRejectedCode("ok").Valid() {
 		t.Fatal("WaitRejectedCode.Valid")
 	}
 	if !UsageWindowName("15m").Valid() || UsageWindowName("30m").Valid() {
@@ -344,7 +338,7 @@ func TestNamedTypesValid(t *testing.T) {
 	if !CognitiveLevel("expert").Valid() || CognitiveLevel("high").Valid() {
 		t.Fatal("CognitiveLevel.Valid")
 	}
-	if !SessionEndMode("agora_only").Valid() || SessionEndMode("agora_seul").Valid() {
+	if !SessionEndMode("odea_only").Valid() || SessionEndMode("agora_seul").Valid() {
 		t.Fatal("SessionEndMode.Valid")
 	}
 	if !SessionEndReasonCode("session_asleep").Valid() || SessionEndReasonCode("offline").Valid() {

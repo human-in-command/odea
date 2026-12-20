@@ -4383,7 +4383,7 @@
     "command": "threads",
     "args": {
      "all": false,
-     "visibles": true
+     "visible": true
     },
     "body": null,
     "json": false,
@@ -4472,7 +4472,7 @@
     "command": "threads",
     "args": {
      "all": true,
-     "visibles": true
+     "visible": true
     },
     "body": null,
     "json": false,

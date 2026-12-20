@@ -161,7 +161,7 @@ func TestUnconfirmedHandGoesBackAtTheEndOfTheTurn(t *testing.T) {
 	if hand == "" || q.Pending() != 0 {
 		t.Fatalf("the message is handed: hand=%q pending=%d", hand, q.Pending())
 	}
-	a.finishSteers("k", "tk", map[string][]string{hand: {"5"}}, `{"type":"odea_entered_done"}`)
+	a.finishSteers("k", "tk", turnspine.Hands{Steered: map[string][]string{hand: {"5"}}}, `{"type":"odea_entered_done"}`)
 	if q.Pending() != 1 {
 		t.Fatalf("the record does not show it: it is back in the queue, pending=%d", q.Pending())
 	}
@@ -171,5 +171,27 @@ func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A hand first seen in the final record of the turn is entered: acknowledged, nothing goes
+// back to the queue (the message is not handed over a second time).
+func TestHandSeenOnlyInTheFinalRecordIsEntered(t *testing.T) {
+	t.Parallel()
+	a := newTestAgent()
+	a.Convs["k"] = &conversation{}
+	q := turnspine.NewQueue[*conversation](a, "k")
+	q.SetAfterFunc(func(time.Duration, func()) *time.Timer { return nil })
+	a.Queues.Keep("k", q)
+	a.PrepareTurn = func(string, []turnspine.Entry) (turnspine.TurnPrep[*conversation], int, bool) {
+		return turnspine.TurnPrep[*conversation]{}, turnspine.TurnWaiting, false
+	}
+	_ = q.Deliver("hello", map[string]any{"id": "5"})
+	_, hand := q.TakeInTurn(time.Hour)
+	msgs := []sessionMessage{{ID: messageIDFor(hand), Role: "user", Text: turnspine.HandMarker(hand, []string{"5"}) + "\n\nhello"}, {ID: "msg_z", Role: "assistant", ParentID: messageIDFor(hand), Done: true}}
+	out := strings.Join(enteredLines("ses_x", msgs), "\n") + "\n" + `{"type":"odea_entered_done"}`
+	a.finishSteers("k", "tk", turnspine.Hands{Steered: map[string][]string{hand: {"5"}}}, out)
+	if q.Pending() != 0 {
+		t.Fatalf("an entered message is not given back to the queue, pending=%d", q.Pending())
 	}
 }

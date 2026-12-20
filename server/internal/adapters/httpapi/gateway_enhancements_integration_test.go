@@ -263,7 +263,7 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		t.Fatalf("extended duration after extend = %v, want ~2160h", diff)
 	}
 
-	rwHeaders := map[string]string{"X-Odea-Passerelle": rwToken}
+	rwHeaders := map[string]string{"X-Odea-Gateway": rwToken}
 
 	// Guest posts a message and deposits a document.
 	code, msgPostBody, raw := doJSON(http.MethodPost, "/api/v3/gateway/messages", map[string]any{
@@ -452,7 +452,7 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 	}
 
 	for _, tc := range matrix {
-		hdrs := map[string]string{"X-Odea-Passerelle": tc.token}
+		hdrs := map[string]string{"X-Odea-Gateway": tc.token}
 
 		// GET /api/v3/gateway/me must succeed in every permission mode and leak zero messages.
 		st, meBody, meRaw := doJSON(http.MethodGet, "/api/v3/gateway/me", nil, hdrs)
@@ -559,19 +559,19 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("revoke write_only gateway status=%d raw=%s", code, raw)
 	}
-	code, revBody, raw := doJSON(http.MethodGet, "/api/v3/gateway/me", nil, map[string]string{"X-Odea-Passerelle": woToken})
+	code, revBody, raw := doJSON(http.MethodGet, "/api/v3/gateway/me", nil, map[string]string{"X-Odea-Gateway": woToken})
 	if code != http.StatusUnauthorized || revBody["error"] != "token_revoked" {
 		t.Fatalf("GET /api/v3/gateway/me after revoke status=%d error=%v raw=%s", code, revBody["error"], raw)
 	}
 
 	// Verify GET /api/v3/gateway/me rejects expired tokens with 401 expired_token.
 	_, shortToken, _ := createAndActivate("ShortLived", "write_only", 1)
-	code, _, raw = doJSON(http.MethodGet, "/api/v3/gateway/me", nil, map[string]string{"X-Odea-Passerelle": shortToken})
+	code, _, raw = doJSON(http.MethodGet, "/api/v3/gateway/me", nil, map[string]string{"X-Odea-Gateway": shortToken})
 	if code != http.StatusOK {
 		t.Fatalf("GET /api/v3/gateway/me before expiry status=%d raw=%s", code, raw)
 	}
 	clk.Advance(2 * time.Hour)
-	code, expBody, raw := doJSON(http.MethodGet, "/api/v3/gateway/me", nil, map[string]string{"X-Odea-Passerelle": shortToken})
+	code, expBody, raw := doJSON(http.MethodGet, "/api/v3/gateway/me", nil, map[string]string{"X-Odea-Gateway": shortToken})
 	if code != http.StatusUnauthorized || expBody["error"] != "expired_token" {
 		t.Fatalf("GET /api/v3/gateway/me after expiry status=%d error=%v raw=%s", code, expBody["error"], raw)
 	}

@@ -52,7 +52,6 @@ type actorIdentityResponse struct {
 	AgentType        string  `json:"agent_type"`
 	DisplayName      *string `json:"display_name,omitempty"`
 	External         *bool   `json:"external,omitempty"`
-	Externe          *bool   `json:"externe,omitempty"`
 	Handle           *string `json:"handle"`
 	Machine          *string `json:"machine"`
 	Name             string  `json:"name"`
@@ -71,7 +70,6 @@ func actorIdentityToJSON(a domain.ActorIdentity) actorIdentityResponse {
 			AgentType:        formatAgentTypeV3(a.AgentType),
 			DisplayName:      ptrOf(a.Name),
 			External:         ptrOf(true),
-			Externe:          ptrOf(true),
 			Name:             a.Name,
 			OwnerDisplayName: a.OwnerDisplayName,
 			PublicNameSource: a.PublicNameSource,

@@ -5,6 +5,7 @@ package pi
 // preparing a turn. The core reads them from its own fields.
 
 import (
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +32,12 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 		Thinking: thinking,
 	}
 	c.SetSpineProvider(strings.TrimSpace(l.Provider))
+	if l.BriefMsg > 0 {
+		// The launch prompt carries the brief in full: marked delivered before
+		// DeclareLaunch opens delivery, so the stream can never hand it to the
+		// turn a second time (a steer would repeat it).
+		c.SetSpineAcks([]string{strconv.FormatInt(l.BriefMsg, 10)})
+	}
 	return c
 }
 

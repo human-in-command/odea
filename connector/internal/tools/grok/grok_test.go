@@ -68,9 +68,24 @@ func TestParseOutputRendered(t *testing.T) {
 	if r.Session != testUUID || r.Text != "pong" || r.Steps != 1 || !r.Ended || r.Model != "grok-build" {
 		t.Fatalf("%+v", r)
 	}
-	if r.Context != 11150 || r.Usage.Input != 2400 || r.Usage.Output != 50 ||
+	if r.Context != 11140 || r.Usage.Input != 2400 || r.Usage.Output != 40 ||
 		r.Usage.CacheRead != 8600 || r.Usage.CacheWrite != 100 || r.Usage.Requests != 1 {
 		t.Fatalf("usage %+v context %d", r.Usage, r.Context)
+	}
+}
+
+func TestParseOutputWithTotalTokensReference(t *testing.T) {
+	// Recorded Grok usage: output_tokens already includes reasoning_tokens,
+	// so input + output + cache_read == total_tokens.
+	stream := `{"type":"usage","messageId":"m1","stopReason":"end_turn","usage":{"input_tokens":1500,"output_tokens":400,"reasoning_tokens":350,"cache_read_input_tokens":600,"total_tokens":2500}}
+{"type":"end","stopReason":"end_turn","sessionId":"11111111-2222-4333-8444-555555555555"}
+`
+	r := ParseOutput(stream)
+	if err := r.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if r.Usage.Output != 400 || r.Context != 2500 {
+		t.Fatalf("expected output=400 and context=2500 (matching total_tokens), got output=%d context=%d", r.Usage.Output, r.Context)
 	}
 }
 
@@ -502,7 +517,7 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 		t.Fatalf("LocalSession failed: %+v", no)
 	}
 	ctx, err := a.ReadContext(sess)
-	if err != nil || ctx == nil || ctx.Used != 11150 || ctx.Max != 500000 || ctx.Nature != contract.NatureFill {
+	if err != nil || ctx == nil || ctx.Used != 11140 || ctx.Max != 500000 || ctx.Nature != contract.NatureFill {
 		t.Fatalf("ReadContext: %+v err=%v", ctx, err)
 	}
 	toks, err := a.ReadTokens(sess)

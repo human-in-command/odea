@@ -3,41 +3,17 @@ package httpapi
 import (
 	"encoding/json"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
-// optionalNull is a JSON field that is absent in its zero value, null when set
-// with nil, or the marshaled value of T. Used with `,omitzero`.
-type optionalNull[T any] struct {
-	set   bool
-	value *T
-}
+type optionalNull[T any] = apiv3.OptionalNull[T]
 
-func optValue[T any](v T) optionalNull[T] { return optionalNull[T]{set: true, value: &v} }
+func optValue[T any](v T) optionalNull[T] { return apiv3.OptValue(v) }
 
-func optNull[T any]() optionalNull[T] { return optionalNull[T]{set: true} }
+func optNull[T any]() optionalNull[T] { return apiv3.OptNull[T]() }
 
-func optPtr[T any](p *T) optionalNull[T] {
-	if p == nil {
-		return optNull[T]()
-	}
-	v := *p
-	return optValue(v)
-}
-
-// IsZero reports whether the field should be omitted under `,omitzero`.
-func (o optionalNull[T]) IsZero() bool { return !o.set }
-
-// MarshalJSON writes null when set without a value, or the JSON encoding of T.
-func (o optionalNull[T]) MarshalJSON() ([]byte, error) {
-	if o.value == nil {
-		return []byte("null"), nil
-	}
-	return json.Marshal(*o.value)
-}
-
-// WebContractType declares the TypeScript shape MarshalJSON writes, for
-// odea-webcontract: "%s | null" is instantiated with the type argument.
-func (optionalNull[T]) WebContractType() string { return "%s | null" }
+func optPtr[T any](p *T) optionalNull[T] { return apiv3.OptPtr(p) }
 
 // decodeJSONStringPtr decodes a JSON string into *string, returning nil for
 // empty, null, or non-string values.

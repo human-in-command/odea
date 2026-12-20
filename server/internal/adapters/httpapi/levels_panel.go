@@ -51,16 +51,21 @@ func levelsPanelSessionIDs(view app.LevelsPanelView) []int64 {
 }
 
 type levelsPanelJSON struct {
+	// The cognitive levels, ascending, as a launch would be arbitrated now.
 	Levels []levelsPanelLevelJSON `json:"levels"`
+	// The models the machines offer, with the level each serves.
 	Models []levelsPanelModelJSON `json:"models"`
 	// Choices are the owner's stored per-level model choices (#838).
-	Choices     []levelsPanelChoiceItemJSON `json:"choices"`
-	Accounts    []levelsPanelAccountJSON    `json:"accounts"`
-	NextLaunch  *levelsPanelNextLaunchJSON  `json:"next_launch"`
-	Launches    []levelsPanelLaunchJSON     `json:"launches"`
-	Handoffs    []levelsPanelHandoffJSON    `json:"handoffs"`
-	Sessions    []levelsPanelSessionJSON    `json:"sessions"`
-	EvaluatedAt string                      `json:"evaluated_at"`
+	Choices []levelsPanelChoiceItemJSON `json:"choices"`
+	// The subscriptions, in the order they are picked.
+	Accounts []levelsPanelAccountJSON `json:"accounts"`
+	// The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project; null when nothing can be started.
+	NextLaunch *levelsPanelNextLaunchJSON `json:"next_launch"`
+	Launches   []levelsPanelLaunchJSON    `json:"launches"`
+	Handoffs   []levelsPanelHandoffJSON   `json:"handoffs"`
+	// The open sessions, with the level of the model each runs.
+	Sessions    []levelsPanelSessionJSON `json:"sessions"`
+	EvaluatedAt string                   `json:"evaluated_at"`
 }
 
 // levelsPanelChoiceItemJSON is one stored per-level model choice (#838);
@@ -73,9 +78,10 @@ type levelsPanelChoiceItemJSON struct {
 }
 
 type levelsPanelLevelJSON struct {
-	Rank       int                        `json:"rank"`
-	Slug       string                     `json:"slug"`
-	Chosen     *levelsPanelChoiceJSON     `json:"chosen"`
+	Rank   int                    `json:"rank"`
+	Slug   string                 `json:"slug"`
+	Chosen *levelsPanelChoiceJSON `json:"chosen"`
+	// best_quota, fallback, saturated_best_quota, or empty when nothing can serve the level.
 	Reason     string                     `json:"reason"`
 	Candidates []levelsPanelCandidateJSON `json:"candidates"`
 }
@@ -107,35 +113,42 @@ type levelsPanelCandidateJSON struct {
 }
 
 type levelsPanelAccountJSON struct {
-	ID           int64                  `json:"id"`
-	Provider     string                 `json:"provider"`
-	Label        string                 `json:"label"`
-	Order        *int                   `json:"order"`
-	State        domain.ToolAccountMode `json:"state"`
-	BillingTier  domain.BillingTier     `json:"billing_tier"`
-	Weight       domain.LaunchWeight    `json:"weight"`
-	Filling      *float64               `json:"filling"`
-	Pace         *float64               `json:"pace"`
-	Trend24h     *float64               `json:"trend_24h"`
-	History      []*float64             `json:"history"`
-	Used         *float64               `json:"used"`
-	ResetsAt     *string                `json:"resets_at"`
-	RetryAt      *string                `json:"retry_at"`
-	RetryAttempt int                    `json:"retry_attempt"`
-	RetryReason  *string                `json:"retry_reason"`
+	// One of the accounts of the provider; what is set on it holds for all.
+	ID          int64                  `json:"id"`
+	Provider    string                 `json:"provider"`
+	Label       string                 `json:"label"`
+	Order       *int                   `json:"order"`
+	State       domain.ToolAccountMode `json:"state"`
+	BillingTier domain.BillingTier     `json:"billing_tier"`
+	// How often the owner wants it picked against the others.
+	Weight domain.LaunchWeight `json:"weight"`
+	// How full its fullest window is, 0 to 100; null without a reading.
+	Filling *float64 `json:"filling"`
+	// Credit left to spend relative to time left before reset on its longest window (1 = on pace, >1 = room to spend, <1 = going too fast); null without a reading.
+	Pace     *float64 `json:"pace"`
+	Trend24h *float64 `json:"trend_24h"`
+	// Filling over the last 7 days, oldest first; null where nothing was measured.
+	History      []*float64 `json:"history"`
+	Used         *float64   `json:"used"`
+	ResetsAt     *string    `json:"resets_at"`
+	RetryAt      *string    `json:"retry_at"`
+	RetryAttempt int        `json:"retry_attempt"`
+	RetryReason  *string    `json:"retry_reason"`
 }
 
 type levelsPanelLaunchJSON struct {
-	ID             int64                 `json:"id"`
-	At             string                `json:"at"`
-	Name           string                `json:"name"`
-	Level          domain.CognitiveLevel `json:"level"`
-	RequestedLevel string                `json:"requested_level"`
-	Model          string                `json:"model"`
-	Effort         string                `json:"effort"`
-	Fallback       bool                  `json:"fallback"`
-	ThreadID       *int64                `json:"thread_id"`
-	SessionID      *int64                `json:"session_id"`
+	ID   int64  `json:"id"`
+	At   string `json:"at"`
+	Name string `json:"name"`
+	// Empty when a model was imposed.
+	Level domain.CognitiveLevel `json:"level"`
+	// Cognitive level explicitly requested when this session was spawned.
+	RequestedLevel string `json:"requested_level"`
+	Model          string `json:"model"`
+	Effort         string `json:"effort"`
+	Fallback       bool   `json:"fallback"`
+	ThreadID       *int64 `json:"thread_id"`
+	SessionID      *int64 `json:"session_id"`
 }
 
 type levelsPanelModelEffortJSON struct {
@@ -155,25 +168,32 @@ type levelsPanelHandoffJSON struct {
 }
 
 type levelsPanelSessionJSON struct {
-	ID             int64                  `json:"id"`
-	Code           string                 `json:"code"`
-	Name           string                 `json:"name"`
-	Model          string                 `json:"model"`
-	Effort         string                 `json:"effort"`
-	Level          *domain.CognitiveLevel `json:"level"`
-	RequestedLevel *string                `json:"requested_level"`
+	ID     int64                  `json:"id"`
+	Code   string                 `json:"code"`
+	Name   string                 `json:"name"`
+	Model  string                 `json:"model"`
+	Effort string                 `json:"effort"`
+	Level  *domain.CognitiveLevel `json:"level"`
+	// Cognitive level explicitly requested when this session was spawned.
+	RequestedLevel *string `json:"requested_level"`
 }
 
 type levelsPanelModelJSON struct {
-	Provider    string `json:"provider"`
-	Tool        string `json:"tool"`
-	Model       string `json:"model"`
-	Effort      string `json:"effort"`
-	Rank        int    `json:"rank"`
-	DefaultRank int    `json:"default_rank"`
-	UpToRank    int    `json:"up_to_rank"`
-	ServesRanks []int  `json:"serves_ranks"`
-	Current     bool   `json:"current"`
+	Provider string `json:"provider"`
+	Tool     string `json:"tool"`
+	// The identifier of PUT /ui/model-selection/levels.
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
+	// 0: it only runs when named.
+	Rank int `json:"rank"`
+	// The level the grid gives it; 0 when it gives none.
+	DefaultRank int `json:"default_rank"`
+	// The inclusive highest level served by an up_to range; 0 when there is none.
+	UpToRank int `json:"up_to_rank"`
+	// The levels the model serves under the owner's per-level choices (#838).
+	ServesRanks []int `json:"serves_ranks"`
+	// At its level, the one its subscription gives now.
+	Current bool `json:"current"`
 }
 
 type levelsPanelNextLaunchJSON struct {
