@@ -2,8 +2,11 @@ package app
 
 import (
 	"context"
+	"errors"
 
+	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 // ListBlockVersionSnapshots returns historical version snapshots grouped by
@@ -21,4 +24,34 @@ func (s *ContentService) ListBlockVersionSnapshots(ctx context.Context, blockIDs
 		byBlock[sn.BlockID] = append(byBlock[sn.BlockID], sn)
 	}
 	return byBlock, nil
+}
+
+// ListBlockVersions returns the immutable version history of blockID, newest first.
+func (s *ContentService) ListBlockVersions(ctx context.Context, blockID int64) ([]domain.BlockVersion, error) {
+	return s.repo.ListBlockVersions(ctx, blockID)
+}
+
+// GetBlockView loads a block summary together with its author, panel, section,
+// remarks, and open proposals in threadID.
+func (s *ContentService) GetBlockView(ctx context.Context, actor domain.Actor, threadID, blockID int64) (domain.Block, error) {
+	b, err := s.repo.GetBlockView(ctx, threadID, blockID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.Block{}, domain.NotFound(apiv3.CodeNotFound, "Block not found.", "Verify the block ID.")
+		}
+		return domain.Block{}, err
+	}
+	detail, err := s.GetBlockDetail(ctx, actor, threadID, blockID)
+	if err != nil {
+		return domain.Block{}, err
+	}
+	b.Author = detail.Author
+	b.Choices = detail.Choices
+	b.Beside = detail.Beside
+	b.PanelID = detail.PanelID
+	b.HasContents = detail.HasContents
+	b.SectionID = detail.SectionID
+	b.Remarks = detail.Remarks
+	b.OpenProposals = detail.OpenProposals
+	return b, nil
 }
