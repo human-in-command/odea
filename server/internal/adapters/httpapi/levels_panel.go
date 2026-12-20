@@ -126,16 +126,16 @@ type levelsPanelAccountJSON struct {
 }
 
 type levelsPanelLaunchJSON struct {
-	ID             int64  `json:"id"`
-	At             string `json:"at"`
-	Name           string `json:"name"`
-	Level          string `json:"level"`
-	RequestedLevel string `json:"requested_level"`
-	Model          string `json:"model"`
-	Effort         string `json:"effort"`
-	Fallback       bool   `json:"fallback"`
-	ThreadID       *int64 `json:"thread_id"`
-	SessionID      *int64 `json:"session_id"`
+	ID             int64                      `json:"id"`
+	At             string                     `json:"at"`
+	Name           string                     `json:"name"`
+	Level          domain.CognitiveLevel      `json:"level"`
+	RequestedLevel string                     `json:"requested_level"`
+	Model          string                     `json:"model"`
+	Effort         string                     `json:"effort"`
+	Fallback       bool                       `json:"fallback"`
+	ThreadID       *int64                     `json:"thread_id"`
+	SessionID      *int64                     `json:"session_id"`
 }
 
 type levelsPanelModelEffortJSON struct {
@@ -155,13 +155,13 @@ type levelsPanelHandoffJSON struct {
 }
 
 type levelsPanelSessionJSON struct {
-	ID             int64   `json:"id"`
-	Code           string  `json:"code"`
-	Name           string  `json:"name"`
-	Model          string  `json:"model"`
-	Effort         string  `json:"effort"`
-	Level          *string `json:"level"`
-	RequestedLevel *string `json:"requested_level"`
+	ID             int64                      `json:"id"`
+	Code           string                     `json:"code"`
+	Name           string                     `json:"name"`
+	Model          string                     `json:"model"`
+	Effort         string                     `json:"effort"`
+	Level          *domain.CognitiveLevel     `json:"level"`
+	RequestedLevel *string                    `json:"requested_level"`
 }
 
 type levelsPanelModelJSON struct {
@@ -177,8 +177,8 @@ type levelsPanelModelJSON struct {
 }
 
 type levelsPanelNextLaunchJSON struct {
-	Level    string `json:"level"`
-	Provider string `json:"provider"`
+	Level    domain.CognitiveLevel `json:"level"`
+	Provider string                `json:"provider"`
 }
 
 func levelsPanelLevelsJSON(view app.LevelsPanelView) []levelsPanelLevelJSON {
@@ -265,7 +265,7 @@ func levelsPanelLaunchesJSON(view app.LevelsPanelView, visible func(sessionID *i
 			ID:             l.ActionID,
 			At:             l.At.UTC().Format(time.RFC3339Nano),
 			Name:           l.Name,
-			Level:          l.Level,
+			Level:          domain.CognitiveLevel(l.Level),
 			RequestedLevel: l.RequestedLevel,
 			Model:          l.Model,
 			Effort:         l.Effort,
@@ -303,13 +303,19 @@ func levelsPanelSessionsJSON(view app.LevelsPanelView, visible func(sessionID *i
 		if !visible(&s.ID) {
 			continue
 		}
+		levelVal := resolvedSessionLevelPtr(s.Tool, &s.Model, s.Effort, view.Choices, view.Overrides)
+		var levelPtr *domain.CognitiveLevel
+		if levelVal != nil {
+			lvl := domain.CognitiveLevel(*levelVal)
+			levelPtr = &lvl
+		}
 		sessions = append(sessions, levelsPanelSessionJSON{
 			ID:             s.ID,
 			Code:           s.Code,
 			Name:           s.Name,
 			Model:          s.Model,
 			Effort:         s.Effort,
-			Level:          resolvedSessionLevelPtr(s.Tool, &s.Model, s.Effort, view.Choices, view.Overrides),
+			Level:          levelPtr,
 			RequestedLevel: nullableStrPtr(s.RequestedLevel),
 		})
 	}
@@ -337,7 +343,7 @@ func levelsPanelModelsJSON(view app.LevelsPanelView) []levelsPanelModelJSON {
 func levelsPanelToJSON(view app.LevelsPanelView, visible func(sessionID *int64) bool) levelsPanelJSON {
 	var nextLaunch *levelsPanelNextLaunchJSON
 	if n := view.NextLaunch; n != nil {
-		nextLaunch = &levelsPanelNextLaunchJSON{Level: n.Level, Provider: n.Provider}
+		nextLaunch = &levelsPanelNextLaunchJSON{Level: domain.CognitiveLevel(n.Level), Provider: n.Provider}
 	}
 
 	choices := make([]levelsPanelChoiceItemJSON, 0, len(view.Choices))
