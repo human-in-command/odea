@@ -14,12 +14,13 @@ import (
 
 // tokens: the persisted total of a conversation.
 type tokens struct {
-	Input      int64 `json:"input"`
-	Output     int64 `json:"output"`
-	CacheRead  int64 `json:"cache_read"`
-	CacheWrite int64 `json:"cache_write"`
-	Requests   int64 `json:"requests"`
-	Turns      int64 `json:"turns"`
+	Input          int64 `json:"input"`
+	Output         int64 `json:"output"`
+	CacheRead      int64 `json:"cache_read"`
+	CacheWrite     int64 `json:"cache_write"`
+	Requests       int64 `json:"requests"`
+	Turns          int64 `json:"turns"`
+	WithCacheWrite bool  `json:"with_cache_write,omitempty"`
 	// Context: the size of the context after the last step, and ContextAt the
 	// moment it was read.
 	Context   int64  `json:"context,omitempty"`
@@ -106,7 +107,7 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	}
 	t := c.Tokens
 	return &contract.Tokens{Input: t.Input, Output: t.Output, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite,
-		Requests: t.Requests, WithRequests: true}, nil
+		Requests: t.Requests, WithCacheWrite: t.WithCacheWrite, WithRequests: true}, nil
 }
 
 func (a *Agent) ReadTokensCondition(s *contract.LocalSession) string { return a.followedCondition(s) }

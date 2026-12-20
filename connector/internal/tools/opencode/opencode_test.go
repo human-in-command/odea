@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/turnspine"
 )
@@ -370,5 +371,27 @@ func TestAddResultAndMidnight(t *testing.T) {
 	got := NextUTCMidnight(time.Date(2026, 11, 30, 23, 59, 0, 0, time.UTC))
 	if !got.Equal(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)) {
 		t.Fatal(got)
+	}
+}
+
+func TestReadTokensWithCacheWrite(t *testing.T) {
+	a := newTestAgent()
+
+	// Explicit cache.write=0 -> WithCacheWrite: true.
+	c1 := &conversation{Record: turnspine.NewRecord("oc-cw-1", "oc-cw-1", "/repo", "demo", "worker", "")}
+	c1.Tokens = addSteps(nil, ParseOutput(`{"type":"step_finish","sessionID":"ses_1111111111","part":{"reason":"stop","tokens":{"input":10,"output":5,"cache":{"read":20,"write":0}}}}`), "t1")
+	a.Convs[c1.SpineKey()] = c1
+	tok1, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c1.SpineKey()})
+	if err != nil || tok1 == nil || !tok1.WithCacheWrite || tok1.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=true with CacheWrite=0, got %+v err=%v", tok1, err)
+	}
+
+	// Omitted cache.write -> WithCacheWrite: false.
+	c2 := &conversation{Record: turnspine.NewRecord("oc-cw-2", "oc-cw-2", "/repo", "demo", "worker", "")}
+	c2.Tokens = addSteps(nil, ParseOutput(`{"type":"step_finish","sessionID":"ses_2222222222","part":{"reason":"stop","tokens":{"input":10,"output":5}}}`), "t1")
+	a.Convs[c2.SpineKey()] = c2
+	tok2, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c2.SpineKey()})
+	if err != nil || tok2 == nil || tok2.WithCacheWrite || tok2.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=false when omitted, got %+v err=%v", tok2, err)
 	}
 }

@@ -56,6 +56,9 @@ func addSteps(t *tokens, r Result, at string) *tokens {
 	t.Output += r.Usage.Output
 	t.CacheRead += r.Usage.CacheRead
 	t.CacheWrite += r.Usage.CacheWrite
+	if r.Usage.WithCacheWrite {
+		t.WithCacheWrite = true
+	}
 	t.Requests += r.Usage.Requests
 	if r.Context > 0 {
 		t.Context, t.ContextAt = r.Context, at
