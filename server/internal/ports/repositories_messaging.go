@@ -18,6 +18,13 @@ type MessagingRepository interface {
 	DecisionRepository
 	UIMessagePostRepository
 	ThreadViewRepository
+	ThreadActivityRepository
+	ThreadIdentityLookupRepository
+	ThreadInvitesDeliveryRepository
+	RequestDetailRepository
+	ThreadDecisionsRepository
+	ThreadDetailListRepository
+	ThreadMessagesDataRepository
 
 	// Identity and multi-org scope resolution.
 	ListUserTeamIDs(ctx context.Context, userID int64) ([]int64, error)

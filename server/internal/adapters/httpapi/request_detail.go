@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -112,8 +113,7 @@ func (rt *Router) handleGetRequest(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
-	if err := rt.requireDB(); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if !rt.requireMessagingService(w, r) {
 		return
 	}
 	messageID, err := parsePositiveID(r.PathValue("message_id"), "message_id")
@@ -145,51 +145,43 @@ func (rt *Router) handleGetRequest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) loadRequestRow(ctx context.Context, messageID int64) (requestRow, error) {
-	var q requestRow
-	err := rt.deps.DB.QueryRow(ctx, `
-		SELECT m.thread_id, t.subject, m.content, m.summary, m.options, m.recommended,
-		       m.answer_options, m.answer_text, m.answered_at, aa.name, am.name,
-		       m.withdrawn_reason, m.withdrawn_at, m.created_at,
-		       au.name, aum.name,
-		       au.agent_type, aus.code, aus.role,
-		       aa.agent_type, ans.code, ans.role,
-		       COALESCE(au.id, 0), COALESCE(aa.id, 0)
-		FROM messages m
-		JOIN threads t ON t.id = m.thread_id
-		LEFT JOIN agents au ON au.id = m.author_agent
-		LEFT JOIN machines aum ON aum.id = au.machine_id
-		LEFT JOIN sessions aus ON aus.id = m.author_session
-		LEFT JOIN agents aa ON aa.id = m.answered_by
-		LEFT JOIN machines am ON am.id = aa.machine_id
-		LEFT JOIN LATERAL (
-			SELECT s.code, s.role
-			FROM request_statuses rs
-			JOIN sessions s ON s.id = rs.session_id
-			WHERE rs.message_id = m.id AND rs.agent_id = m.answered_by
-			ORDER BY rs.done_at DESC NULLS LAST, rs.id DESC
-			LIMIT 1
-		) ans ON TRUE
-		WHERE m.id = $1 AND m.kind = 'request'
-	`, messageID).Scan(
-		&q.threadID, &q.threadSubject, &q.content, &q.summary, &q.optionsRaw, &q.recommended,
-		&q.answerOptsRaw, &q.answerText, &q.answeredAt, &q.answeredByName, &q.answeredByMach,
-		&q.withdrawnReason, &q.withdrawnAt, &q.createdAt,
-		&q.authorName, &q.authorMach,
-		&q.authorType, &q.authorCode, &q.authorRole,
-		&q.answeredByType, &q.answeredByCode, &q.answeredByRole,
-		&q.authorID, &q.answeredByID,
-	)
-	if isNoRows(err) {
-		return q, domain.NotFound(
+	raw, err := rt.deps.Messaging.GetRequestDetailRow(ctx, messageID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return requestRow{}, domain.NotFound(
 			apiv3.CodeNotFound,
 			fmt.Sprintf("Request %d was not found.", messageID),
 			"Verify the request message identifier.",
 		)
 	}
 	if err != nil {
-		return q, fmt.Errorf("load request %d: %w", messageID, err)
+		return requestRow{}, err
 	}
-	return q, nil
+	return requestRow{
+		threadID:        raw.ThreadID,
+		threadSubject:   raw.ThreadSubject,
+		content:         raw.Content,
+		summary:         raw.Summary,
+		optionsRaw:      raw.OptionsRaw,
+		recommended:     raw.Recommended,
+		answerOptsRaw:   raw.AnswerOptsRaw,
+		answerText:      raw.AnswerText,
+		answeredAt:      raw.AnsweredAt,
+		answeredByName:  raw.AnsweredByName,
+		answeredByMach:  raw.AnsweredByMach,
+		withdrawnReason: raw.WithdrawnReason,
+		withdrawnAt:     raw.WithdrawnAt,
+		createdAt:       raw.CreatedAt,
+		authorName:      raw.AuthorName,
+		authorMach:      raw.AuthorMach,
+		authorType:      raw.AuthorType,
+		authorCode:      raw.AuthorCode,
+		authorRole:      raw.AuthorRole,
+		answeredByType:  raw.AnsweredByType,
+		answeredByCode:  raw.AnsweredByCode,
+		answeredByRole:  raw.AnsweredByRole,
+		authorID:        raw.AuthorID,
+		answeredByID:    raw.AnsweredByID,
+	}, nil
 }
 
 // checkRequestReadable hides a request that predates a history-less entry of
@@ -198,13 +190,7 @@ func (rt *Router) checkRequestReadable(ctx context.Context, actor domain.Actor, 
 	if actor.Kind != domain.ActorSession || actor.AgentID <= 0 {
 		return nil
 	}
-	var readsFrom int64
-	err := rt.deps.DB.QueryRow(ctx, `
-		SELECT COALESCE(MIN(reads_from), 0)
-		FROM thread_participants
-		WHERE thread_id = $1 AND agent_id = $2
-		  AND (session_id IS NULL OR session_id = $3)
-	`, threadID, actor.AgentID, actor.SessionID).Scan(&readsFrom)
+	readsFrom, err := rt.deps.Messaging.GetRequestParticipantReadsFrom(ctx, threadID, actor.AgentID, actor.SessionID)
 	if err == nil && messageID < readsFrom {
 		return domain.NotFound(
 			apiv3.CodeNotFound,
@@ -217,51 +203,32 @@ func (rt *Router) checkRequestReadable(ctx context.Context, actor domain.Actor, 
 
 func (rt *Router) loadRequestStatuses(ctx context.Context, messageID int64) (requestStatusesResponse, error) {
 	out := requestStatusesResponse{Statuses: []requestStatusResponse{}}
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT rs.received_at, rs.started_at, rs.done_at, rs.eta_minutes, rs.result, a.name, m.name, COALESCE(rsess.code, ''), rs.agent_id
-		FROM request_statuses rs
-		JOIN agents a ON a.id = rs.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		LEFT JOIN sessions rsess ON rsess.id = rs.session_id
-		WHERE rs.message_id = $1
-		ORDER BY rs.id ASC
-	`, messageID)
+	rows, err := rt.deps.Messaging.ListRequestStatusRows(ctx, messageID)
 	if err != nil {
-		return out, fmt.Errorf("load request statuses %d: %w", messageID, err)
+		return out, err
 	}
-	defer rows.Close()
-	lines := make([]string, 0)
-	for rows.Next() {
-		var (
-			receivedAt, startedAt, doneAt *time.Time
-			etaMin                        *int
-			result                        *string
-			name, mach, code              string
-			agentID                       int64
-		)
-		if err := rows.Scan(&receivedAt, &startedAt, &doneAt, &etaMin, &result, &name, &mach, &code, &agentID); err != nil {
-			return out, fmt.Errorf("scan request status: %w", err)
-		}
-		state := requestRecipientState(receivedAt, startedAt, doneAt)
+	lines := make([]string, 0, len(rows))
+	for _, r := range rows {
+		state := requestRecipientState(r.ReceivedAt, r.StartedAt, r.DoneAt)
 		if state != "done" {
 			out.Open++
 		}
-		recipient := name + "@" + mach
-		if code != "" {
-			recipient += "#" + code
+		recipient := r.Name + "@" + r.Mach
+		if r.Code != "" {
+			recipient += "#" + r.Code
 		}
-		line := formatRequestStatusLine(recipient, string(state), etaMin, result)
+		line := formatRequestStatusLine(recipient, string(state), r.EtaMinutes, r.Result)
 		lines = append(lines, line)
 		out.Statuses = append(out.Statuses, requestStatusResponse{
-			DoneAt:     optionalTimeString(doneAt),
-			EtaMinutes: etaMin,
+			DoneAt:     optionalTimeString(r.DoneAt),
+			EtaMinutes: r.EtaMinutes,
 			Line:       line,
-			ReceivedAt: optionalTimeString(receivedAt),
+			ReceivedAt: optionalTimeString(r.ReceivedAt),
 			Recipient:  recipient,
-			Result:     result,
-			StartedAt:  optionalTimeString(startedAt),
+			Result:     r.Result,
+			StartedAt:  optionalTimeString(r.StartedAt),
 			State:      state,
-			agentID:    agentID,
+			agentID:    r.AgentID,
 		})
 	}
 	out.Recipients = out.Statuses
