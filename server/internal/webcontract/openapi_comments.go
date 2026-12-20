@@ -143,6 +143,7 @@ func (ci *commentIndex) fieldDoc(obj types.Object) string {
 	if obj == nil {
 		return ""
 	}
+	ci.ensure(obj.Pkg())
 	return ci.fieldDocs[obj]
 }
 
