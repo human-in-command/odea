@@ -23,7 +23,7 @@ import { $, api, afterAction, appendAll, modelLabel, clear, errorBox, h, navigat
   toolName } from './core.js';
 import { choiceChips, createFilterBar } from './filter-bar.js';
 import { applyFilters, hasFilters, pruneFilters, withValues } from './filter-bar-pure.js';
-import { baseModel } from './usage-pure.js';
+import { baseModel } from './model-pure.js';
 import { threadAAddStrip, handoffNoteStrip, handoffStrip, batchHandoffStrip, renameStrip, terminateStrip,
   endEffect, sessionItems, readSessions, readScreenSessions, menuIsOpen, forgetSessions, openThreadWith } from './session-actions.js';
 import { noHandoffCause, handoffBatch } from './handoff-pure.js';

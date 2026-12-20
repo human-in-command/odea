@@ -45,6 +45,16 @@
 
 import { tp } from './i18n-pure.js';
 
+/**
+ * The identifier of a model without its effort level: the connector sometimes returns
+ * `claude-sonnet-5-5-medium` for the same session as `claude-sonnet-5-5`.
+ * @param {string | null | undefined} model
+ * @returns {string}
+ */
+export function baseModel(model) {
+  return String(model || '').replace(/-(low|medium|high|xhigh|max)$/i, '');
+}
+
 const LEVEL_RANK_TO_KEY = {
   10: 'basic',
   20: 'standard',
