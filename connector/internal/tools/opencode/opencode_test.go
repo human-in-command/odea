@@ -395,3 +395,37 @@ func TestReadTokensWithCacheWrite(t *testing.T) {
 		t.Fatalf("expected WithCacheWrite=false when omitted, got %+v err=%v", tok2, err)
 	}
 }
+
+func TestParseOutputPreservesTextAcrossSteps(t *testing.T) {
+	t.Parallel()
+	// Captured multi-step turn: step 1 emits assistant text and a tool-calls finish;
+	// step 2 starts and finishes without emitting another text event.
+	multiNoFinalText := strings.Join([]string{
+		`{"type":"step_start","timestamp":1,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"step-start"}}`,
+		`{"type":"text","timestamp":2,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"text","text":"First step answer"}}`,
+		`{"type":"step_finish","timestamp":3,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"step-finish","reason":"tool-calls","tokens":{"total":1000,"input":800,"output":200,"cache":{"read":0,"write":0}},"cost":0}}`,
+		`{"type":"step_start","timestamp":4,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"step-start"}}`,
+		`{"type":"step_finish","timestamp":5,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"step-finish","reason":"stop","tokens":{"total":1200,"input":900,"output":300,"cache":{"read":0,"write":0}},"cost":0}}`,
+	}, "\n")
+	r := ParseOutput(multiNoFinalText)
+	if err := r.Err(); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if r.Steps != 2 || r.Text != "First step answer" {
+		t.Fatalf("got Steps=%d Text=%q, want Steps=2 Text=%q", r.Steps, r.Text, "First step answer")
+	}
+
+	// Both steps emit text: only the last step's text is kept.
+	multiBothText := strings.Join([]string{
+		`{"type":"step_start","timestamp":1,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"step-start"}}`,
+		`{"type":"text","timestamp":2,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"text","text":"Part one"}}`,
+		`{"type":"step_finish","timestamp":3,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"step-finish","reason":"tool-calls","tokens":{"total":1000,"input":800,"output":200,"cache":{"read":0,"write":0}},"cost":0}}`,
+		`{"type":"step_start","timestamp":4,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"step-start"}}`,
+		`{"type":"text","timestamp":5,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"text","text":"Part two"}}`,
+		`{"type":"step_finish","timestamp":6,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"step-finish","reason":"stop","tokens":{"total":1200,"input":900,"output":300,"cache":{"read":0,"write":0}},"cost":0}}`,
+	}, "\n")
+	r2 := ParseOutput(multiBothText)
+	if r2.Steps != 2 || r2.Text != "Part two" {
+		t.Fatalf("got Steps=%d Text=%q, want Steps=2 Text=%q", r2.Steps, r2.Text, "Part two")
+	}
+}

@@ -182,7 +182,7 @@ type event struct {
 // Result: what a turn's output says.
 type Result struct {
 	Session string // the OpenCode session (`ses_…`), "" if none was read
-	Text    string // the text of the last step
+	Text    string // the text of the last step that emitted text
 	Steps   int    // finished steps (model calls)
 	// Usage: the tokens of the finished steps, summed; Context: the size of the
 	// context after the last step (its total), 0 if unknown.
@@ -204,7 +204,7 @@ type turnUsage struct {
 // that are not events are ignored (a cut first line, a log).
 func ParseOutput(output string) Result {
 	var r Result
-	var text []string
+	var text, stepText []string
 	for _, l := range strings.Split(output, "\n") {
 		l = strings.TrimSpace(l)
 		if !strings.HasPrefix(l, "{") {
@@ -219,14 +219,16 @@ func ParseOutput(output string) Result {
 		}
 		switch e.Type {
 		case "step_start":
-			text = nil
+			stepText = nil
 		case "text":
 			if s := strings.TrimSpace(e.Part.Text); s != "" {
-				text = append(text, s)
+				stepText = append(stepText, s)
+				text = stepText
 			}
 		case "odea_text":
 			if s := strings.TrimSpace(e.Part.Text); s != "" {
-				text = []string{s}
+				stepText = []string{s}
+				text = stepText
 			}
 		case "step_finish":
 			r.Steps++
