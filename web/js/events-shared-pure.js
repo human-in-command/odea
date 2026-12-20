@@ -10,6 +10,20 @@ import { tp } from './i18n-pure.js';
 import { chainRefusalList } from './spawn-refusal-pure.js';
 import { dateTime } from './wakeups-display-pure.js';
 
+/**
+ * The data of the event named K, as the server serves it (one shape per event name).
+ * @template {keyof import('../../tests/front/types/api.generated.js').EventDataByName} K
+ * @typedef {import('../../tests/front/types/api.generated.js').EventDataByName[K]} EventDataOf
+ */
+
+/**
+ * A detail an event may lack, read with every key optional.
+ * @template T
+ * @param {T | undefined} v
+ * @returns {Partial<T>}
+ */
+export const detail = (v) => v || {};
+
 // The parts of a "credit exhausted" line: the subscription, the window and when it resets.
 /** @type {Record<string, string>} */
 const PROVIDER_NAMES = { anthropic: 'Claude', google: 'Gemini', zai: 'GLM', openai: 'ChatGPT' };

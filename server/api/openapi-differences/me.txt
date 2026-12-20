@@ -32,4 +32,3 @@ GET /api/v3/me/display $: spec lists no required keys, the code requires some
 GET /api/v3/ui/me/display $: spec lists no required keys, the code requires some
 PUT /api/v3/me/display $: spec lists no required keys, the code requires some
 PUT /api/v3/ui/me/display $: spec lists no required keys, the code requires some
-GET /api/v3/me/requests $.items[].event: nullable in code, not in spec

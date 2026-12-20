@@ -11,7 +11,6 @@ import assert from 'node:assert/strict';
 const js = (f) => import(new URL(`../../web/js/${f}`, import.meta.url));
 const T = await js('tints-pure.js');
 const S = await js('sessions-pure.js');
-const D = await js('departure-pure.js');
 
 let n = 0, echecs = 0;
 function cas(nom, f) {
@@ -168,18 +167,6 @@ cas('les couleurs libres des dépôts, lues dans la vue Réseau', () => {
     { repo: 'd', color_slot: 1 }]);
   assert.deepEqual([...m], [['a', '#c0ffee']]);
   assert.deepEqual([...S.repoSlots([{ repo: 'a', color_slot: 2, color_hex: '#c0ffee' }])], [['a', 2]]);
-});
-
-cas('un départ porte la couleur libre de son dépôt', () => {
-  const m = { event: 'left', created_at: 't', event_data: { who: 'N', who_detail: { name: 'N', color_slot: 2, color_hex: '#C0FFEE' }, reason: 'r' } };
-  const d = D.departureOf(m);
-  assert.equal(d.slot, 2);
-  assert.equal(d.hex, '#c0ffee');
-  const c = D.startColor(d.slot, d.hex);
-  assert.deepEqual(c, { sombre: T.shades('#c0ffee', 1, T.DARK_BACKGROUNDS)[0], clair: T.shades('#c0ffee', 1, T.LIGHT_BACKGROUNDS)[0] });
-  assert.deepEqual(D.startColor(2), D.startColor(2, null));   // without a free color: the slot
-  assert.deepEqual(D.startColor(null, '#c0ffee'), c);
-  assert.equal(D.startColor(null, null), null);
 });
 
 console.log(`${n - echecs}/${n} cas verts`);

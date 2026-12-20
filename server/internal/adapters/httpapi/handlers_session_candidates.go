@@ -1,8 +1,10 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -18,7 +20,7 @@ type guestMessageMeta struct {
 	kind    string
 	replyTo *int64
 	event   *string
-	evtData map[string]json.RawMessage
+	evtData []byte
 }
 
 func (rt *Router) enrichGuestViewJSON(ctx context.Context, v app.GuestView) guestViewResponse {
@@ -52,7 +54,9 @@ func applyGuestMessageMeta(view *guestViewResponse, metaMap map[int64]guestMessa
 		}
 		m.Kind = domain.GuestMessageAuthorKind(gm.kind)
 		m.AnswerTo = gm.replyTo
-		m.Access = guestGatewayAccess(gm.evtData)
+		if gm.event != nil {
+			m.Access = guestGatewayAccess(*gm.event, gm.evtData)
+		}
 	}
 }
 
@@ -60,9 +64,7 @@ func parseGuestMessageMeta(rows []ports.GuestMessageMetaRow) map[int64]guestMess
 	metaMap := make(map[int64]guestMessageMeta, len(rows))
 	for _, row := range rows {
 		gm := guestMessageMeta{replyTo: row.ReplyTo, event: row.Event}
-		if len(row.EventData) > 0 {
-			_ = json.Unmarshal(row.EventData, &gm.evtData)
-		}
+		gm.evtData = row.EventData
 		switch {
 		case row.Kind == "system":
 			gm.kind = "system"
@@ -90,52 +92,45 @@ func parseGuestMessageMeta(rows []ports.GuestMessageMetaRow) map[int64]guestMess
 }
 
 // guestGatewayAccess reads the access step off a gateway event, or returns nil
-// when the event was not raised by a gateway.
-func guestGatewayAccess(evtData map[string]json.RawMessage) *guestAccessResponse {
-	if evtData == nil {
+// when the event was not raised by a gateway. The event is read once, by the
+// domain decoder, whatever shape the row was stored in.
+func guestGatewayAccess(event string, raw []byte) *guestAccessResponse {
+	if len(raw) == 0 {
 		return nil
 	}
-	typed := rawMapString(evtData, "cause") == "gateway"
-	if !typed && rawMapString(evtData, "par") != "passerelle" && rawMapString(evtData, "by") != "gateway" {
+	decoded, err := domain.DecodeThreadEvent(event, raw, "", "")
+	if err != nil && !errors.Is(err, domain.ErrIncompleteEvent) {
 		return nil
 	}
-	var nested struct {
-		Deadline json.RawMessage `json:"deadline"`
-		Step     string          `json:"step"`
+	var actor domain.EventActor
+	var gw *domain.GatewayEventDetail
+	switch ev := decoded.(type) {
+	case domain.InvitedEvent:
+		if ev.Cause == domain.InviteCauseGateway {
+			actor, gw = ev.Actor, ev.Gateway
+		}
+	case domain.JoinedEvent:
+		if ev.Cause == domain.JoinCauseGateway {
+			actor, gw = ev.Actor, ev.Gateway
+		}
+	case domain.RemovedEvent:
+		if ev.Cause == domain.RemoveCauseGateway {
+			actor, gw = ev.Actor, ev.Gateway
+		}
 	}
-	var actor struct {
-		Name string `json:"name"`
-	}
-	if typed {
-		_ = json.Unmarshal(evtData["gateway"], &nested)
-		_ = json.Unmarshal(evtData["actor"], &actor)
-	}
-	step := rawMapString(evtData, "etape")
-	if step == "" {
-		step = rawMapString(evtData, "stage")
-	}
-	if step == "" {
-		step = nested.Step
-	}
-	if step == "entree" {
-		step = "entry"
-	}
-	by := rawMapString(evtData, "par_qui")
-	if by == "" {
-		by = rawMapString(evtData, "who")
-	}
-	if by == "" {
-		by = actor.Name
+	if gw == nil {
+		return nil
 	}
 	var expiresOn json.RawMessage
-	if raw, ok := evtData["expire_le"]; ok && len(raw) > 0 && string(raw) != "null" {
-		expiresOn = raw
-	} else if raw, ok := evtData["deadline"]; ok && len(raw) > 0 && string(raw) != "null" {
-		expiresOn = raw
-	} else if len(nested.Deadline) > 0 && string(nested.Deadline) != "null" {
-		expiresOn = nested.Deadline
+	if gw.Deadline != "" {
+		var buf bytes.Buffer
+		enc := json.NewEncoder(&buf)
+		enc.SetEscapeHTML(false)
+		if enc.Encode(gw.Deadline) == nil {
+			expiresOn = bytes.TrimRight(buf.Bytes(), "\n")
+		}
 	}
-	return &guestAccessResponse{Step: step, By: by, ExpiresOn: expiresOn}
+	return &guestAccessResponse{Step: string(gw.Step), By: actor.Name, ExpiresOn: expiresOn}
 }
 
 type toolOutageKey struct {

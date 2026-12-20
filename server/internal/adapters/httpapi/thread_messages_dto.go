@@ -22,7 +22,7 @@ type messageItemResponse struct {
 	Delivery         *messageDeliveryResponse   `json:"delivery,omitempty"`
 	Display          domain.MessageDisplay      `json:"display,omitempty"`
 	Event            domain.MessageEvent        `json:"event,omitempty"`
-	EventData        json.RawMessage            `json:"event_data,omitempty"`
+	EventData        servedEventData            `json:"event_data,omitempty"`
 	Evidence         []messageEvidenceJSON      `json:"evidence"`
 	External         *messageExternalResponse   `json:"external,omitempty"`
 	Files            []messageFileResponse      `json:"files"`

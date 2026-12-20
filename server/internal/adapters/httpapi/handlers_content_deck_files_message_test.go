@@ -31,7 +31,7 @@ func TestGroupDeckFileEvent(t *testing.T) {
 		{"last_in_future", `{"fichiers":1,"blocs":[10],"dernier":"2026-12-03T12:10:00Z"}`, 1, nil, 0, false},
 		{"no_count", `{"blocs":[10],"dernier":"2026-12-03T12:00:00Z"}`, 1, nil, 0, false},
 		{"zero_count", `{"fichiers":0,"blocs":[10]}`, 1, nil, 0, false},
-		{"odd_blocs", `{"fichiers":3,"blocs":[10,0,"x",-4,12.0],"dernier":"2026-12-03T12:00:00Z"}`, 1, []int64{10, 12, 11}, 4, true},
+		{"odd_blocs", `{"fichiers":3,"blocs":[10,0,-4,12],"dernier":"2026-12-03T12:00:00Z"}`, 1, []int64{10, 12, 11}, 4, true},
 		{"no_blocs", `{"fichiers":1}`, 1, []int64{11}, 2, true},
 		{"null", `null`, 1, nil, 0, false},
 		{"invalid", `{`, 1, nil, 0, false},

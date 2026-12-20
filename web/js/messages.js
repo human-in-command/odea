@@ -18,7 +18,7 @@ import { openImage } from './viewer.js';
 import { createMessageActions, eraseWindow, menuPoints } from './messages-actions.js';
 import { announcementOf, createMessageCardRenderer, deliveryEl, stateAnnouncement,
   withdrawnOf } from './messages-card.js';
-import { authorName, createEventPills, previewDepartureEl } from './messages-events.js';
+import { authorName, createEventPills } from './messages-events.js';
 import { createMarkdownEngine } from './messages-markdown.js';
 import { createMessageStream } from './messages-stream.js';
 
@@ -506,7 +506,6 @@ export {
   deliveryEl,
   eraseWindow,
   menuPoints,
-  previewDepartureEl,
   stateAnnouncement,
   withdrawnOf,
 };

@@ -15,6 +15,15 @@ const untyped = "Untyped"
 // its TypeScript shape: `func (T) WebContractType() string { return "string | null" }`.
 const declareMethod = "WebContractType"
 
+// asMethod is the method a raw value (json.RawMessage underneath) uses to say which
+// Go type its JSON holds: `func (T) WebContractAs() domain.ThreadEvent`. The result
+// type, never its value, is read; it is rendered in place of T. alsoMethod names one
+// more Go type to declare in the same file (a table of shapes by name).
+const (
+	asMethod   = "WebContractAs"
+	alsoMethod = "WebContractAlso"
+)
+
 // stdShapes are the standard-library types that marshal themselves; they cannot
 // carry a declaration method, so their JSON shape is stated here.
 var stdShapes = map[string]tsType{
@@ -178,6 +187,18 @@ func (r *Renderer) ownShape(t types.Type) (tsType, bool) {
 		if shape, known := stdShapes[named.Obj().Pkg().Path()+"."+named.Obj().Name()]; known {
 			return shape, true
 		}
+	}
+	if fn := method(named, asMethod); fn != nil {
+		sig, isSig := fn.Type().(*types.Signature)
+		if !isSig || sig.Results().Len() != 1 {
+			return r.fail("%s.%s must return exactly one type", named, asMethod), true
+		}
+		if also := method(named, alsoMethod); also != nil {
+			if asig, ok := also.Type().(*types.Signature); ok && asig.Results().Len() == 1 {
+				r.expr(asig.Results().At(0).Type())
+			}
+		}
+		return r.expr(sig.Results().At(0).Type()), true
 	}
 	if fn := method(named, declareMethod); fn != nil {
 		if text, ok := r.declared(fn); ok {

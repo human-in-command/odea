@@ -9,6 +9,12 @@
 import { tn, tp } from './i18n-pure.js';
 import { actorName, readableName } from './events-shared-pure.js';
 
+/**
+ * The data of the event named K, as the server serves it (one shape per event name).
+ * @template {keyof import('../../tests/front/types/api.generated.js').EventDataByName} K
+ * @typedef {import('../../tests/front/types/api.generated.js').EventDataByName[K]} EventDataOf
+ */
+
 
 /**
  * The deposit of a document, the opening of a deck, adding files, archiving, deletion
@@ -73,10 +79,12 @@ function statusVerb(status) {
 
 /** The renderers of this family, keyed by event kind. */
 export const DOCUMENT_RENDERERS = {
+  /** @param {EventDataOf<'document'>} d */
   document: (d) => {
     const who = readableName(actorName(d));
     return { famille: 'document', ton: 'accent', qui: who, texte: documentText(d) };
   },
+  /** @param {EventDataOf<'block_status'>} d */
   block_status: (d) => {
     const who = readableName(actorName(d));
     const v = statusVerb(d.status);
@@ -84,12 +92,14 @@ export const DOCUMENT_RENDERERS = {
       texte: tp('ev.bloc_status', { qui: who, verbe: v.avant, extrait: d.excerpt, apres: v.apres }),
       libelle: localizeBlockStatusLabel(d.status, d.label), document: d.document_id || null, bloc: d.block_id || null };
   },
+  /** @param {EventDataOf<'block_remark'>} d */
   block_remark: (d) => {
     const who = readableName(actorName(d));
     return { famille: 'document', ton: 'accent', qui: who,
       texte: tp('ev.remark_on_bloc', { qui: who, extrait: d.excerpt }),
       libelle: null, document: d.document_id || null, bloc: d.block_id || null };
   },
+  /** @param {EventDataOf<'document_remark'>} d */
   document_remark: (d) => {
     const who = readableName(actorName(d));
     return { famille: 'document', ton: 'accent', qui: who,

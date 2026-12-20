@@ -1,15 +1,14 @@
 /*
  * Odea v2 — messages-events.js:
  * Odea system events rendered as centered pills (icon, merged sequences, document/deck
- * state pills, pending invite links, live event merging) and voluntary departure previews.
+ * state pills, pending invite links, live event merging).
  *
  * Native ES module, no build tool; wired by messages.js.
  */
 
-import { $$, api, clear, doSessionName, errorBox, h, sessionStyle, timeDateWhen, when } from './core.js';
+import { $$, api, clear, doSessionName, errorBox, h, timeDateWhen, when } from './core.js';
 import { thumbnail } from './attachments.js';
 import { isDeckLine } from './decks-pure.js';
-import { departureText, startColor } from './departure-pure.js';
 import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadLineDocumentStatus,
   threadLineSign } from './documents-pure.js';
 import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
@@ -56,44 +55,6 @@ function eventIcon(family) {
     svg.appendChild(p);
   }
   return svg;
-}
-
-/** The exit icon (a door, an arrow leaving it), line style. */
-function outputIcon() {
-  const svg = document.createElementNS(NS_SVG, 'svg');
-  for (const [k, v] of [['viewBox', '0 0 16 16'], ['width', '16'], ['height', '16'],
-    ['aria-hidden', 'true'], ['class', 'ic-depart']]) svg.setAttribute(k, v);
-  for (const d of ['M9.5 3V2.5a1 1 0 0 0-1-1h-5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1V13',
-    'M6.5 8h8', 'M12 5.5 14.5 8 12 10.5']) {
-    const p = document.createElementNS(NS_SVG, 'path');
-    for (const [k, v] of [['d', d], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.4'],
-      ['stroke-linejoin', 'round'], ['stroke-linecap', 'round']]) p.setAttribute(k, v);
-    svg.appendChild(p);
-  }
-  return svg;
-}
-
-/**
- * The colors of whoever leaves: those of the thread if it carries their code (the same
- * register as their messages), else the color of their repository.
- */
-function departureStyle(start) {
-  const q = start.qui || {};
-  if (q.code) return sessionStyle(q.code, q.repo);
-  const c = startColor(start.slot, start.hex);
-  return c ? `--sess:${c.sombre};--sess-light:${c.clair}` : null;
-}
-
-/**
- * The line of a departure in a preview ("For You"; the thread list no longer shows it):
- * icon, "X left the thread — reason: ...", in the session's color.
- */
-export function previewDepartureEl(start, cls) {
-  return h('div', { class: 'departure-preview' + (cls ? ' ' + cls : ''), style: departureStyle(start),
-    title: departureText(start) },
-  h('span', { class: 'msg-departure-ic' }, outputIcon()),
-  h('span', { class: 'departure-preview-x' }, h('b', { class: 'msg-departure-who', text: start.nom }),
-    tp('msg.left_thread', { raison: start.raison ? ` — ${start.raison}` : '' })));
 }
 
 function threadDocsSignature(lines) {

@@ -252,12 +252,17 @@ func TestSharedHandoffLineKeepsTheKeysOfATypedRow(t *testing.T) {
 	}
 	_, data := normalizeSystemEvent("invited", mustMap(t, raw), "", "")
 	content, shared := domain.SharedHandoffLine(data)
-	h, _ := shared["handoff"].(map[string]any)
-	if h["predecessor"] != "a@m#abcde" || h["successor"] != "a@m#fghij" || shared["cause"] != "handoff" {
-		t.Errorf("keys lost: %v", shared)
+	sharedRaw, err := json.Marshal(shared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	served := mustMap(t, sharedRaw)
+	h, _ := served["handoff"].(map[string]any)
+	if h["predecessor"] != "a@m#abcde" || h["successor"] != "a@m#fghij" || served["cause"] != "handoff" {
+		t.Errorf("keys lost: %v", served)
 	}
 	if _, leaked := h["reason"]; leaked {
-		t.Errorf("private reason kept: %v", shared)
+		t.Errorf("private reason kept: %v", served)
 	}
 	if content != domain.HandoffLineContent("a@m#abcde", "a@m#fghij") {
 		t.Errorf("content = %q", content)

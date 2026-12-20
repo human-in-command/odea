@@ -72,27 +72,6 @@
 .quoted-answer { position: fixed; z-index: 60; box-shadow: 0 2px 8px rgba(var(--shadow-rgb), .25); }
 .quoted-answer[hidden] { display: none; }
 
-/* -- the voluntary departure from a thread, visible
-   ------------------------ */
-/* Not the grey system line: a distinct block in the session's colour
-   (`--sess` / `--sess-clair`, set inline by messages.js; the accent without
-   a known hue), exit icon, the reason in plain words. */
-/* The voluntary departure: in the thread, a pill like the others (no more
-   framed block); the previews ("For You") keep their line — the edge and
-   the icon in the session's colour. */
-.msg-departure-ic { flex: none; display: inline-flex; color: var(--sess, var(--accent)); padding-top: 2px; }
-.msg-departure-who { font-weight: 600; color: var(--sess, var(--accent)); overflow-wrap: anywhere; }
-[data-theme="clair"] .msg-departure-ic, [data-theme="clair"] .msg-departure-who {
-  color: var(--sess-light, var(--sess, var(--accent))); }
-/* In the previews ("For You" card): one line, the reason in plain words. */
-.departure-preview { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; padding: 3px 0 3px 8px;
-  border-left: 2px solid var(--sess, var(--accent)); font-size: 12.5px; color: var(--muted); line-height: 1.45; min-width: 0; }
-.departure-preview .msg-departure-ic { padding-top: 1px; }
-[data-theme="clair"] .departure-preview { border-left-color: var(--sess-light, var(--sess, var(--accent))); }
-.departure-preview .msg-departure-ic svg { width: 14px; height: 14px; }
-.departure-preview-x { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-.departure-preview .msg-departure-who { font-weight: 600; }
 /* The confirmation of "Leave this thread": the reason field and its
    counter. */
 .gs-cause { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; }
