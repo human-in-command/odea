@@ -24,7 +24,7 @@ type projectViewJSON struct {
 	ClientZDR             bool                    `json:"client_zdr"`
 	NoSupervised          bool                    `json:"no_supervised"`
 	DisplayName           string                  `json:"display_name"`
-	Status                string                  `json:"status"`
+	Status                domain.ProjectStatus    `json:"status"`
 	CurrentVersion        int                     `json:"current_version"`
 	ModifiedAt            *string                 `json:"modified_at"`
 	VerifiedAt            *string                 `json:"verified_at"`
@@ -61,10 +61,10 @@ type sheetVersionJSON struct {
 	WhatToAsk        []string                `json:"what_to_ask"`
 	Responsibilities string                  `json:"responsibilities"`
 	OutOfScope       []string                `json:"out_of_scope"`
-	Status           string                  `json:"status"`
+	Status           domain.ProjectStatus    `json:"status"`
 	References       []domain.ReferenceEntry `json:"references"`
 	ProjectKey       *string                 `json:"project_key"`
-	AuthorKind       string                  `json:"author_kind"`
+	AuthorKind       domain.SheetAuthorKind  `json:"author_kind"`
 	AuthorLabel      string                  `json:"author_label"`
 	Reason           string                  `json:"reason"`
 	PreflightOK      bool                    `json:"preflight_ok"`
@@ -117,10 +117,10 @@ type forgeAliasJSON struct {
 }
 
 type machineJSON struct {
-	ID     int64  `json:"id"`
-	Name   string `json:"name"`
-	Kind   string `json:"kind"`
-	Online bool   `json:"online"`
+	ID     int64              `json:"id"`
+	Name   string             `json:"name"`
+	Kind   domain.MachineKind `json:"kind"`
+	Online bool               `json:"online"`
 }
 
 // sheetDiffValueJSON wraps domain.SheetDiffValue in httpapi so webcontract
@@ -161,23 +161,23 @@ func sheetDiffEntriesJSON(diffs []domain.SheetDiffEntry) []sheetDiffEntryJSON {
 }
 
 type forYouProjectAlertJSON struct {
-	ID             int64                `json:"id"`
-	RepositoryID   int64                `json:"repository_id"`
-	RepositoryKey  string               `json:"repository_key"`
-	RepositoryName string               `json:"repository_name"`
-	DisplayName    string               `json:"display_name"`
-	Spaces         *[]string            `json:"spaces,omitempty"`
-	AllSpaces      *bool                `json:"all_spaces,omitempty"`
-	Kind           string               `json:"kind"`
-	BaseVersion    *int                 `json:"base_version"`
-	NewVersion     *int                 `json:"new_version"`
-	BaseAuthor     *string              `json:"base_author,omitempty"`
-	NewAuthor      *string              `json:"new_author,omitempty"`
-	ActorLabel     string               `json:"actor_label"`
-	Reason         string               `json:"reason"`
-	Diff           []sheetDiffEntryJSON `json:"diff"`
-	DisputeAt      *time.Time           `json:"dispute_at,omitempty"`
-	CreatedAt      string               `json:"created_at"`
+	ID             int64                      `json:"id"`
+	RepositoryID   int64                      `json:"repository_id"`
+	RepositoryKey  string                     `json:"repository_key"`
+	RepositoryName string                     `json:"repository_name"`
+	DisplayName    string                     `json:"display_name"`
+	Spaces         *[]string                  `json:"spaces,omitempty"`
+	AllSpaces      *bool                      `json:"all_spaces,omitempty"`
+	Kind           domain.RepositoryAlertKind `json:"kind"`
+	BaseVersion    *int                       `json:"base_version"`
+	NewVersion     *int                       `json:"new_version"`
+	BaseAuthor     *string                    `json:"base_author,omitempty"`
+	NewAuthor      *string                    `json:"new_author,omitempty"`
+	ActorLabel     string                     `json:"actor_label"`
+	Reason         string                     `json:"reason"`
+	Diff           []sheetDiffEntryJSON       `json:"diff"`
+	DisputeAt      *time.Time                 `json:"dispute_at,omitempty"`
+	CreatedAt      string                     `json:"created_at"`
 }
 
 // rawJSONOrNull marshals a pointer or optional value preserving the
@@ -336,7 +336,7 @@ func (rt *Router) listProjectMachinesJSON(ctx context.Context, actor domain.Acto
 	}
 	out = make([]machineJSON, 0, len(items))
 	for _, item := range items {
-		out = append(out, machineJSON{ID: item.ID, Name: item.Name, Kind: item.Kind, Online: item.Online})
+		out = append(out, machineJSON{ID: item.ID, Name: item.Name, Kind: domain.MachineKind(item.Kind), Online: item.Online})
 	}
 	return out
 }
@@ -422,7 +422,7 @@ func buildForYouProjectAlertFromService(it app.ForYouAlert, repoKey string) forY
 	}
 	return forYouProjectAlertJSON{
 		ID: a.ID, RepositoryID: a.RepositoryID, RepositoryKey: repoKey,
-		RepositoryName: it.DisplayName, DisplayName: it.DisplayName, Kind: a.Kind,
+		RepositoryName: it.DisplayName, DisplayName: it.DisplayName, Kind: domain.RepositoryAlertKind(a.Kind),
 		BaseVersion: a.BaseVersion, NewVersion: a.NewVersion,
 		BaseAuthor: it.BaseAuthor, NewAuthor: it.NewAuthor,
 		ActorLabel: a.ActorLabel, Reason: a.Reason, Diff: sheetDiffEntriesJSON(diff),
@@ -439,7 +439,7 @@ func buildForYouProjectAlertFallback(a ports.UIProjectAlert, diffVal []domain.Sh
 	return forYouProjectAlertJSON{
 		ID: a.ID, RepositoryID: a.RepositoryID, RepositoryKey: a.RepositoryKey,
 		RepositoryName: a.RepositoryName, DisplayName: a.RepositoryName,
-		Spaces: &spaces, AllSpaces: &allSpaces, Kind: a.Kind,
+		Spaces: &spaces, AllSpaces: &allSpaces, Kind: domain.RepositoryAlertKind(a.Kind),
 		BaseVersion: a.BaseVersion, NewVersion: a.NewVersion,
 		ActorLabel: a.ActorLabel, Reason: a.Reason, Diff: sheetDiffEntriesJSON(diffVal),
 		CreatedAt: a.CreatedAt.UTC().Format(time.RFC3339Nano),
@@ -479,7 +479,7 @@ func projectViewToJSON(pv app.ProjectView) projectViewJSON {
 		ClientZDR:       r.ClientZDR,
 		NoSupervised:    r.NoSupervised,
 		DisplayName:     r.DisplayName,
-		Status:          r.Status,
+		Status:          domain.ProjectStatus(r.Status),
 		CurrentVersion:  r.CurrentVersion,
 		ModifiedAt:      modifiedAt,
 		VerifiedAt:      nullableTimeStr(r.VerifiedAt),

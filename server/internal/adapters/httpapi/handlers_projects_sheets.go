@@ -390,7 +390,7 @@ func (rt *Router) handleUIListThreadSheets(w http.ResponseWriter, r *http.Reques
 		items = append(items, threadSheetItemJSON{
 			RepositoryID:       it.RepositoryID,
 			DisplayName:        it.DisplayName,
-			State:              it.State,
+			State:              domain.ThreadSheetState(it.State),
 			CanManage:          it.CanManage,
 			ShowableOutside:    it.ShowableOutside,
 			NeedsHumanApproval: it.NeedsHumanApproval,
@@ -441,25 +441,25 @@ func (rt *Router) handleUISetThreadSheetVisibility(w http.ResponseWriter, r *htt
 	WriteJSON(w, http.StatusOK, threadSheetVisibilityPayload{
 		ThreadID:     vis.ThreadID,
 		RepositoryID: vis.RepositoryID,
-		State:        vis.State,
+		State:        domain.ThreadSheetState(vis.State),
 		DecidedAt:    vis.DecidedAt.UTC().Format(time.RFC3339Nano),
 		DecidedBy:    vis.DecidedBy,
 	})
 }
 
 type alertJSON struct {
-	ID           int64                `json:"id"`
-	RepositoryID int64                `json:"repository_id"`
-	Kind         string               `json:"kind"`
-	BaseVersion  *int                 `json:"base_version"`
-	NewVersion   *int                 `json:"new_version"`
-	ActorLabel   string               `json:"actor_label"`
-	Reason       string               `json:"reason"`
-	Diff         []sheetDiffEntryJSON `json:"diff"`
-	CreatedAt    string               `json:"created_at"`
-	ResolvedAt   *string              `json:"resolved_at"`
-	ResolvedBy   *string              `json:"resolved_by"`
-	Resolution   *string              `json:"resolution"`
+	ID           int64                      `json:"id"`
+	RepositoryID int64                      `json:"repository_id"`
+	Kind         domain.RepositoryAlertKind `json:"kind"`
+	BaseVersion  *int                       `json:"base_version"`
+	NewVersion   *int                       `json:"new_version"`
+	ActorLabel   string                     `json:"actor_label"`
+	Reason       string                     `json:"reason"`
+	Diff         []sheetDiffEntryJSON       `json:"diff"`
+	CreatedAt    string                     `json:"created_at"`
+	ResolvedAt   *string                    `json:"resolved_at"`
+	ResolvedBy   *string                    `json:"resolved_by"`
+	Resolution   *string                    `json:"resolution"`
 }
 
 type checkSheetPayload struct {
@@ -500,15 +500,15 @@ type threadSheetsPayload struct {
 }
 
 type threadSheetItemJSON struct {
-	RepositoryID       int64                `json:"repository_id"`
-	DisplayName        string               `json:"display_name"`
-	State              string               `json:"state"`
-	CanManage          bool                 `json:"can_manage"`
-	ShowableOutside    bool                 `json:"showable_outside"`
-	NeedsHumanApproval bool                 `json:"needs_human_approval"`
-	DecidedAt          *string              `json:"decided_at"`
-	DecidedBy          *string              `json:"decided_by"`
-	Sheet              domain.ShowableSheet `json:"sheet"`
+	RepositoryID       int64                   `json:"repository_id"`
+	DisplayName        string                  `json:"display_name"`
+	State              domain.ThreadSheetState `json:"state"`
+	CanManage          bool                    `json:"can_manage"`
+	ShowableOutside    bool                    `json:"showable_outside"`
+	NeedsHumanApproval bool                    `json:"needs_human_approval"`
+	DecidedAt          *string                 `json:"decided_at"`
+	DecidedBy          *string                 `json:"decided_by"`
+	Sheet              domain.ShowableSheet    `json:"sheet"`
 }
 
 type uiThreadSheetsPayload struct {
@@ -520,11 +520,11 @@ type uiThreadSheetsPayload struct {
 }
 
 type threadSheetVisibilityPayload struct {
-	ThreadID     int64  `json:"thread_id"`
-	RepositoryID int64  `json:"repository_id"`
-	State        string `json:"state"`
-	DecidedAt    string `json:"decided_at"`
-	DecidedBy    string `json:"decided_by"`
+	ThreadID     int64                   `json:"thread_id"`
+	RepositoryID int64                   `json:"repository_id"`
+	State        domain.ThreadSheetState `json:"state"`
+	DecidedAt    string                  `json:"decided_at"`
+	DecidedBy    string                  `json:"decided_by"`
 }
 
 func sheetVersionToJSON(v domain.RepositorySheetVersion) sheetVersionJSON {
@@ -538,10 +538,10 @@ func sheetVersionToJSON(v domain.RepositorySheetVersion) sheetVersionJSON {
 		WhatToAsk:        nonNilStrings(v.WhatToAsk),
 		Responsibilities: v.Responsibilities,
 		OutOfScope:       nonNilStrings(v.OutOfScope),
-		Status:           v.Status,
+		Status:           domain.ProjectStatus(v.Status),
 		References:       v.References,
 		ProjectKey:       v.ProjectKey,
-		AuthorKind:       v.AuthorKind,
+		AuthorKind:       domain.SheetAuthorKind(v.AuthorKind),
 		AuthorLabel:      v.AuthorLabel,
 		Reason:           v.Reason,
 		PreflightOK:      v.PreflightOK,
@@ -555,7 +555,7 @@ func alertToJSON(a domain.RepositoryAlert) alertJSON {
 	return alertJSON{
 		ID:           a.ID,
 		RepositoryID: a.RepositoryID,
-		Kind:         a.Kind,
+		Kind:         domain.RepositoryAlertKind(a.Kind),
 		BaseVersion:  a.BaseVersion,
 		NewVersion:   a.NewVersion,
 		ActorLabel:   a.ActorLabel,
