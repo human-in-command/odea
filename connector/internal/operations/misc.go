@@ -105,9 +105,23 @@ func sessionQuadruplet(ag, se *pyjson.Object) string {
 }
 
 func (g *Operations) pulse(a A, _ *string) (Output, error) {
-	r, raw, err := g.get("/api/v3/pulse" + Q(Param{"machine", a.v("machine")}, Param{"agent", a.v("agent")}, Param{"limit", 200}))
+	params := []Param{{"machine", a.v("machine")}, {"agent", a.v("agent")}, {"limit", 200}}
+	if p := strings.TrimSpace(a.s("project")); p != "" {
+		params = append(params, Param{"project", p})
+	}
+	if a.b("all") {
+		params = append(params, Param{"all", "true"})
+	}
+	r, raw, err := g.get("/api/v3/pulse" + Q(params...))
 	if err != nil {
 		return Output{}, err
+	}
+	if r.Has("trees") {
+		t := formatPulseTrees(r)
+		if t == "" {
+			t = "nobody"
+		}
+		return Output{Text: t, Raw: raw}, nil
 	}
 	var lines []string
 	without := 0
@@ -179,6 +193,87 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 		t = "nobody"
 	}
 	return Output{Text: t, Raw: raw}, nil
+}
+
+func formatPulseTrees(r *pyjson.Object) string {
+	var lines []string
+	for _, item := range iterable(pyjson.Or(r.Get("trees"), []any{})) {
+		treeObj := pyjson.Obj(item)
+		if treeObj == nil {
+			continue
+		}
+		roots := iterable(pyjson.Or(treeObj.Get("roots"), []any{}))
+		if len(roots) == 0 {
+			continue
+		}
+		person := strings.TrimSpace(s(treeObj.Get("person")))
+		if person == "" {
+			if oid := s(treeObj.Get("owner_user_id")); oid != "" {
+				person = "person #" + oid
+			} else {
+				person = "person"
+			}
+		}
+		lines = append(lines, person)
+		appendPulseTreeNodes(&lines, roots, 0)
+	}
+	return attached(lines)
+}
+
+func appendPulseTreeNodes(lines *[]string, nodes []any, depth int) {
+	indent := strings.Repeat("  ", depth+1)
+	for _, rawNode := range nodes {
+		node := pyjson.Obj(rawNode)
+		if node == nil {
+			continue
+		}
+		*lines = append(*lines, indent+formatPulseTreeNodeLine(node, depth))
+		if children := iterable(pyjson.Or(node.Get("children"), []any{})); len(children) > 0 {
+			appendPulseTreeNodes(lines, children, depth+1)
+		}
+	}
+}
+
+func formatPulseTreeNodeLine(node *pyjson.Object, depth int) string {
+	handle := s(node.Get("handle"))
+	code := s(node.Get("code"))
+	title := handle
+	if code != "" {
+		title += "#" + code
+	}
+	if role := node.Get("role"); pyjson.Truthy(role) {
+		title += " \"" + s(role) + "\""
+	}
+	if code == "" && strings.Contains(handle, "@") {
+		title += " #" + s(pyjson.Or(node.Get("session_id"), node.Get("id")))
+	}
+	state := stateLabel(s(pyjson.Or(node.Get("state"), "?")))
+	bits := []string{title, state}
+	if depth == 0 && pyjson.Truthy(node.Get("launcher")) {
+		bits = append(bits, "launched by "+s(node.Get("launcher")))
+	}
+	if thBit := formatPulseLaunchThread(pyjson.Obj(node.Get("launch_thread"))); thBit != "" {
+		bits = append(bits, thBit)
+	}
+	return strings.Join(bits, " · ")
+}
+
+func formatPulseLaunchThread(lt *pyjson.Object) string {
+	if lt == nil || !pyjson.Truthy(lt.Get("thread_id")) {
+		return ""
+	}
+	thBit := "thread " + s(lt.Get("thread_id"))
+	if subjVal := lt.Get("subject"); pyjson.Truthy(subjVal) {
+		if subj := strings.TrimSpace(s(subjVal)); subj != "" {
+			thBit += " \"" + subj + "\""
+		}
+	}
+	if goalVal := lt.Get("goal"); pyjson.Truthy(goalVal) {
+		if goal := strings.TrimSpace(s(goalVal)); goal != "" {
+			thBit += " — goal: " + goal
+		}
+	}
+	return thBit
 }
 
 func (g *Operations) sign(a A, _ *string) (Output, error) {

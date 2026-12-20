@@ -4609,6 +4609,30 @@
      "aide": "machine",
      "requis": false,
      "multiple": false
+    },
+    {
+     "nom": "project",
+     "drapeaux": [
+      "--project"
+     ],
+     "type": "texte",
+     "choix": [],
+     "valeur": "name",
+     "aide": "filter by project name (plus ancestor launchers)",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "all",
+     "drapeaux": [
+      "--all"
+     ],
+     "type": "drapeau",
+     "choix": [],
+     "valeur": "",
+     "aide": "include every project of each person",
+     "requis": false,
+     "multiple": false
     }
    ],
    "texte": "",

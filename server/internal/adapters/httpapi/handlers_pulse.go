@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 type pulseSessionContext struct {
@@ -68,15 +69,21 @@ func (rt *Router) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 	now := rt.deps.Clock.Now().UTC()
 	machineFilter := strings.TrimSpace(r.URL.Query().Get("machine"))
 	agentFilter := strings.TrimSpace(r.URL.Query().Get("agent"))
+	projectFilter := strings.TrimSpace(r.URL.Query().Get("project"))
+	allScope := parsePulseBool(r.URL.Query().Get("all"))
+	scope := resolvePulseScopeParam(projectFilter, allScope)
 	limit := parsePulseLimit(r.URL.Query().Get("limit"))
 
 	items := make([]pulseAgentItemJSON, 0)
 	byMachine := make(map[string]*pulseMachineJSON)
 	machOrder := make([]string, 0)
+	trees := make([]apiv3.PulsePersonTree, 0)
 
-	if rt.deps.DB != nil && rt.deps.Sessions != nil {
+	if rt.deps.Sessions != nil {
 		if snap, err := rt.deps.Sessions.GetPulseSnapshot(r.Context(), actor.PlatformAdmin, actor.UserID); err == nil {
-			items, byMachine, machOrder = rt.assemblePulseItems(r.Context(), actor, contextMode, machineFilter, agentFilter, now, snap)
+			var built pulseBuiltState
+			items, byMachine, machOrder, built = rt.assemblePulseItems(r.Context(), actor, contextMode, machineFilter, agentFilter, now, snap)
+			trees = rt.assemblePulseTrees(r.Context(), actor, scope, projectFilter, snap, built)
 		}
 	}
 
@@ -96,6 +103,8 @@ func (rt *Router) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 		HasMore:        hasMore,
 		NextCursor:     nil,
 		Machines:       machinesOut,
+		Trees:          trees,
+		Scope:          scope,
 		WindowS:        45,
 		ExpireAfterH:   720,
 		SessionsByType: pulseSessionsByTypeJSON{ZCode: pulseZCodeSessionLimitsJSON{InactiveAfterMin: 60.0, ExpireAfterH: 720.0}},
@@ -112,7 +121,7 @@ func parsePulseLimit(raw string) int {
 	return 0
 }
 
-func (rt *Router) assemblePulseItems(ctx context.Context, actor domain.Actor, contextMode, machineFilter, agentFilter string, now time.Time, snap app.PulseSnapshot) ([]pulseAgentItemJSON, map[string]*pulseMachineJSON, []string) {
+func (rt *Router) assemblePulseItems(ctx context.Context, actor domain.Actor, contextMode, machineFilter, agentFilter string, now time.Time, snap app.PulseSnapshot) ([]pulseAgentItemJSON, map[string]*pulseMachineJSON, []string, pulseBuiltState) {
 	items := make([]pulseAgentItemJSON, 0, len(snap.Agents))
 	byMachine := make(map[string]*pulseMachineJSON)
 	machOrder := make([]string, 0)
@@ -126,7 +135,7 @@ func (rt *Router) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 		presences = rt.deps.Orchestration.GetSessionPresences(ctx, snap.AllOpenSessionIDs)
 	}
 	toolOutages := rt.loadActiveToolOutages(ctx, snap.MachineIDs, now)
-	sessSpaces := rt.loadSessionSpaces(ctx, actor.UserID, snap.AllOpenSessionIDs)
+	sessSpaces, sessProjects, callerProject := rt.loadPulseSessionProjects(ctx, actor, snap.AllOpenSessionIDs)
 	deliveryStates := rt.loadAnswerReadings(ctx, snap.AllOpenSessionIDs)
 	// Space filter. An own session: its project's spaces. Another user's
 	// session: like the Network view, it stays while it takes part in no thread or in
@@ -134,6 +143,13 @@ func (rt *Router) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 	var foreignVisible map[int64]bool
 	if contextMode != domain.SpaceKeyAll {
 		foreignVisible = rt.pulseForeignSessionsVisible(ctx, actor.UserID, snap.AllOpenSessionIDs, contextMode)
+	}
+
+	built := pulseBuiltState{
+		sessProjects:  sessProjects,
+		callerProject: callerProject,
+		liveStates:    make(map[int64]domain.SessionState, len(snap.AllOpenSessionIDs)),
+		keptSessions:  make(map[int64]bool, len(snap.AllOpenSessionIDs)),
 	}
 
 	for _, ar := range snap.Agents {
@@ -176,6 +192,8 @@ func (rt *Router) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 		sessStates := make([]domain.SessionState, 0, len(psList))
 		for _, pr := range psList {
 			sessJSON, liveState := buildPulseSessionJSON(pr, sctx)
+			built.liveStates[pr.SessionID] = liveState
+			built.keptSessions[pr.SessionID] = true
 			sessStates = append(sessStates, liveState)
 			if isOwned && (liveState == "listening" || liveState == "busy") {
 				byMachine[ar.Machine].Listening++
@@ -185,7 +203,7 @@ func (rt *Router) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 
 		items = append(items, buildPulseAgentItem(ar, isOwned, thCount, endedCountByAgent[ar.ID], sessList, sessStates))
 	}
-	return items, byMachine, machOrder
+	return items, byMachine, machOrder, built
 }
 func (rt *Router) countPulseAgentThreads(ctx context.Context, userID int64, contextMode string, snap app.PulseSnapshot) map[int64]int {
 	counts := make(map[int64]int, len(snap.Agents))

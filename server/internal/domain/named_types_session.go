@@ -2,34 +2,39 @@ package domain
 
 import "odea/shared/apiv3"
 
-// SessionState is the structural state of a session as the pulse, the session
-// sheet and the delivery receipts show it. It is not the activity of the agent
+// SessionState aliases apiv3.SessionState so domain, httpapi, and shared/apiv3
+// share the closed list defined once. It is not the activity of the agent
 // (working, waiting, idle) nor the presence of a person (available, busy, away).
-type SessionState string
+type SessionState = apiv3.SessionState
 
 // Session states.
 const (
-	SessionStateListening   = "listening"
-	SessionStateBusy        = "busy"
-	SessionStateUnreachable = "unreachable"
-	SessionStateInactive    = "inactive"
-	SessionStateEnded       = "ended"
-	SessionStateHibernated  = "hibernated"
-	SessionStateInterface   = "interface"
-	SessionStateNoSession   = "no_session"
+	SessionStateListening     = apiv3.SessionStateListening
+	SessionStateBusy          = apiv3.SessionStateBusy
+	SessionStateWillNotAnswer = apiv3.SessionStateWillNotAnswer
+	SessionStateUnreachable   = apiv3.SessionStateUnreachable
+	SessionStateInactive      = apiv3.SessionStateInactive
+	SessionStateEnded         = apiv3.SessionStateEnded
+	SessionStateHibernated    = apiv3.SessionStateHibernated
+	SessionStateInterface     = apiv3.SessionStateInterface
+	SessionStateNoSession     = apiv3.SessionStateNoSession
 )
 
 // AllSessionStates returns every session state.
-func AllSessionStates() []SessionState {
-	return []SessionState{
-		SessionStateListening, SessionStateBusy, SessionStateWillNotAnswer,
-		SessionStateUnreachable, SessionStateInactive, SessionStateEnded,
-		SessionStateHibernated, SessionStateInterface, SessionStateNoSession,
-	}
-}
+func AllSessionStates() []SessionState { return apiv3.AllSessionStates() }
 
-// Valid reports whether s is one of the closed list.
-func (s SessionState) Valid() bool { return inList(s, AllSessionStates()) }
+// PulseScope aliases apiv3.PulseScope so domain and httpapi share the closed list.
+type PulseScope = apiv3.PulseScope
+
+// Pulse scopes.
+const (
+	PulseScopeDefault = apiv3.PulseScopeDefault
+	PulseScopeProject = apiv3.PulseScopeProject
+	PulseScopeAll     = apiv3.PulseScopeAll
+)
+
+// AllPulseScopes returns every pulse scope mode.
+func AllPulseScopes() []PulseScope { return apiv3.AllPulseScopes() }
 
 // AuditActorKind is who did what in the audit log (audit_log.actor_kind). It is
 // not ActorKind, which classifies the credential of an incoming request.
