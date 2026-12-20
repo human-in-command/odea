@@ -58,7 +58,7 @@ func (r *contentRemarksStubRepo) CountDeckRemarksByThreads(_ context.Context, _ 
 	return r.total, nil
 }
 
-func (r *contentRemarksStubRepo) ListDeckRemarkItems(_ context.Context, _ int64, threadIDs []int64, _, _ int64) ([]ports.DeckRemarkRow, error) {
+func (r *contentRemarksStubRepo) ListDeckRemarkItems(_ context.Context, _ int64, threadIDs []int64, _ int64, _ int) ([]ports.DeckRemarkRow, error) {
 	r.listGotThreads = append([]int64(nil), threadIDs...)
 	return r.rows, nil
 }
