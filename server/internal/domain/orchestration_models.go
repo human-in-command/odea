@@ -142,22 +142,6 @@ func ResolveSessionLevel(tool, modelID, effort string, choices []LevelModelChoic
 	return LevelRoles[LevelOfRank(entry.Rank)]
 }
 
-// sessionRank is the catalog rank behind a session's model, 0 when unknown or
-// disabled by a legacy rank-0 row no choice lifts.
-func sessionRank(normTool, modelID, effort string, choices []LevelModelChoice, legacy []UserLevelOverride) (rank int, disabled bool) {
-	if strings.TrimSpace(modelID) == "" {
-		return 0, false
-	}
-	entry, ok := NamedModelEntry(normTool, modelID, effort)
-	if !ok {
-		return 0, false
-	}
-	if NamedModelDisabled(normTool, modelID, effort, entry.Account, choices, legacy) {
-		return 0, true
-	}
-	return entry.Rank, false
-}
-
 // NormalizeToolAlias maps common CLI tool aliases to their canonical Odea tool name.
 func NormalizeToolAlias(raw string) string {
 	trimmed := strings.TrimSpace(raw)

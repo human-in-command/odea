@@ -277,10 +277,6 @@ func messageFilesToJSON(list []domain.MessageFile) []messageFileJSON {
 	return out
 }
 
-func requestStatusToJSON(rs domain.RequestStatus) requestStatusJSON {
-	return requestStatusToJSONForViewer(rs, 0, nil)
-}
-
 func requestStatusToJSONForViewer(rs domain.RequestStatus, viewerUserID int64, agentsMap map[int64]agentIdentityRow) requestStatusJSON {
 	foreignAgent := false
 	var ident agentIdentityRow
@@ -334,10 +330,6 @@ func requestStatusToJSONForViewer(rs domain.RequestStatus, viewerUserID int64, a
 		out.External = &ext
 	}
 	return out
-}
-
-func requestStatusesToJSON(list []domain.RequestStatus) []requestStatusJSON {
-	return requestStatusesToJSONForViewer(list, 0, nil)
 }
 
 func requestStatusesToJSONForViewer(list []domain.RequestStatus, viewerUserID int64, agentsMap map[int64]agentIdentityRow) []requestStatusJSON {

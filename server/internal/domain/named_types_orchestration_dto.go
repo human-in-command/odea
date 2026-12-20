@@ -186,11 +186,6 @@ const (
 	QuotaForecastVerdictUnknown       = apiv3.QuotaForecastVerdictUnknown
 )
 
-// AllQuotaForecastVerdicts returns every quota forecast verdict.
-func AllQuotaForecastVerdicts() []QuotaForecastVerdict {
-	return apiv3.AllQuotaForecastVerdicts()
-}
-
 // CognitiveLevel aliases apiv3.CognitiveLevel so domain, httpapi, and
 // connector share the closed list defined once in shared/apiv3.
 type CognitiveLevel = apiv3.CognitiveLevel

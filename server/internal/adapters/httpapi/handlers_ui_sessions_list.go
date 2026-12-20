@@ -246,14 +246,6 @@ func uiSessionEndReasonPtr(raw *string) *apiv3.SessionEndReason {
 	return &r
 }
 
-// nullableBillingTier exposes a typed billing tier as a string, or nil when unset.
-func nullableBillingTier(t domain.BillingTier) any {
-	if t == "" {
-		return nil
-	}
-	return string(t)
-}
-
 // uiSessionUsage is the typed view of a session's cumulative token counters. "tokens"
 // sums the four counters; absent counters stay null. A nil value means nothing is measured,
 // so the context gauge ("metrics") keeps its own, separate meaning.

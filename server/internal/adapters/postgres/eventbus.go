@@ -31,15 +31,6 @@ type eventEnvelope struct {
 // EventBusOption customizes a PostgreSQL EventBus.
 type EventBusOption func(*EventBus)
 
-// WithEventBusBufferSize sets the per-subscription channel buffer capacity.
-func WithEventBusBufferSize(size int) EventBusOption {
-	return func(b *EventBus) {
-		if size > 0 {
-			b.bufSize = size
-		}
-	}
-}
-
 // WithReconnectBackoff sets the initial and maximum exponential backoff delays
 // used when reconnecting the dedicated LISTEN connection.
 func WithReconnectBackoff(initial, maxDelay time.Duration) EventBusOption {

@@ -410,10 +410,3 @@ func derefInt64Ptr(p *int64) int64 {
 	}
 	return *p
 }
-
-func derefIntPtr(p *int) int {
-	if p == nil {
-		return 0
-	}
-	return *p
-}

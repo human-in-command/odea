@@ -13,8 +13,6 @@ type handleMask func(handle string) string
 // the record says of it.
 type agentNamer func(agentID int64, handle string) string
 
-func noHandleMask(handle string) string { return handle }
-
 // handleBase is the handle without its session code.
 func handleBase(handle string) string {
 	base, _, _ := strings.Cut(strings.TrimSpace(handle), "#")

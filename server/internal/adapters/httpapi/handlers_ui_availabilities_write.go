@@ -50,13 +50,6 @@ func decodeJSONBody(r *http.Request, dst any) error {
 	return DecodeJSON(nil, r, dst, 0)
 }
 
-func nullableStringPtr(s *string) any {
-	if s == nil {
-		return nil
-	}
-	return *s
-}
-
 func parseFlexibleSessionRef(raw json.RawMessage) string {
 	if len(raw) == 0 || string(raw) == "null" {
 		return ""
