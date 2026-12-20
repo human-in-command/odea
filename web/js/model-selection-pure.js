@@ -269,7 +269,7 @@ export function modelSelectionRoleCards(view, offers = [], machineName = '') {
         || offerList.find((o) => o.tool === tool) || null)
       : null;
     const modelId = offer ? resolveModelInCatalog(target.model, offer.models || []) : '';
-    const disponible = !!offer && !(r.rang === 50 && saturated);
+    const available = !!offer && !(r.rang === 50 && saturated);
     return {
       ...r,
       slug,
@@ -284,10 +284,10 @@ export function modelSelectionRoleCards(view, offers = [], machineName = '') {
       // The reasoning effort the target serves the level with ('' = the tool's default).
       effort: target.effort || '',
       // The reserved level is never replaced: at the wall, it cannot be picked.
-      disponible,
+      disponible: available,
       // The server's explanation names its model: kept only when this machine
       // can actually run the level.
-      explication: disponible ? (entry.explanation || '') : '',
+      explication: available ? (entry.explanation || '') : '',
     };
   });
 }
@@ -394,18 +394,18 @@ export function compactLaunchAccountSummary(view, nowMs = Date.now()) {
  * text, tooltip and reset delay — the DOM chip itself stays in the participant picker.
  */
 export function launchAccountChip(cp) {
-  const nom = String(cp.libelle || cp.provider).trim().split(/\s+/)[0];
+  const name = String(cp.libelle || cp.provider).trim().split(/\s+/)[0];
   const detail = !cp.manuel_seulement && !!cp.partiellement_sature && !!cp.detail_scopes;
   const resetSuffix = cp.remise ? tp('cp.reset_in', {
     fenetre: cp.remise.window === 'week' ? tp('machines.week') : cp.remise.window, dans: cp.remise.dans,
   }) : '';
-  const titre = cp.manuel_seulement ? tp('cp.manual_only_plan', { compte: cp.libelle })
+  const title = cp.manuel_seulement ? tp('cp.manual_only_plan', { compte: cp.libelle })
     : (detail ? tp('cp.filling_scopes', { compte: cp.libelle, detail: cp.detail_scopes })
       : cp.remplissage == null ? tp('cp.no_reading', { compte: cp.libelle })
         : tp('cp.filling', { compte: cp.libelle, n: Math.round(cp.remplissage) })) + resetSuffix;
-  const valeur = cp.manuel_seulement ? tp('cp.manual_only')
+  const value = cp.manuel_seulement ? tp('cp.manual_only')
     : detail ? cp.detail_scopes
       : cp.sature ? tp('cp.saturated')
         : cp.remplissage == null ? '—' : `${Math.round(cp.remplissage)}\u00a0%`;
-  return { nom, detail, valeur, titre, remise: cp.remise ? cp.remise.dans : '' };
+  return { nom: name, detail, valeur: value, titre: title, remise: cp.remise ? cp.remise.dans : '' };
 }

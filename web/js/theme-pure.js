@@ -18,7 +18,7 @@ export const LABELS = {
 };
 
 export const PALETTE_KEY = 'odea.palette';
-export const PALETTE_DEFAUT = 'editorial';
+export const DEFAULT_PALETTE = 'editorial';
 export const PALETTES = ['editorial', 'sideral', 'emeraude', 'forge', 'obsidienne', 'nocturne'];
 /** Palettes that define both dark and light tokens (all palettes support both modes). */
 export const DUAL_PALETTES = [...PALETTES];
@@ -87,7 +87,7 @@ export function writeChoice(storage, choice) {
 
 /** The stored palette; anything else means Editorial (default). */
 export function normalizePalette(v) {
-  return PALETTES.includes(v) ? v : PALETTE_DEFAUT;
+  return PALETTES.includes(v) ? v : DEFAULT_PALETTE;
 }
 
 /** Whether a palette defines its own light mode instead of being dark-only. */
@@ -97,14 +97,14 @@ export function supportsLightPalette(v) {
 
 /** The stored palette; Editorial if absent or if storage refuses. */
 export function readPalette(storage) {
-  try { return normalizePalette(storage ? storage.getItem(PALETTE_KEY) : null); } catch (e) { return PALETTE_DEFAUT; }
+  try { return normalizePalette(storage ? storage.getItem(PALETTE_KEY) : null); } catch (e) { return DEFAULT_PALETTE; }
 }
 
 /** Stores the palette (Editorial erases the key). Never throws. */
 export function writePalette(storage, colorPalette) {
   try {
     const p = normalizePalette(colorPalette);
-    if (p === PALETTE_DEFAUT) storage.removeItem(PALETTE_KEY); else storage.setItem(PALETTE_KEY, p);
+    if (p === DEFAULT_PALETTE) storage.removeItem(PALETTE_KEY); else storage.setItem(PALETTE_KEY, p);
     return true;
   } catch (e) { return false; }
 }

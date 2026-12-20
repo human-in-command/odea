@@ -416,6 +416,9 @@ func checkRatchetCount(relative string, current, allowed int, known bool, newLab
 	case known && current > allowed:
 		loc := fmt.Sprintf("%s:1: %d %s exceeds baseline %d", relative, current, label, allowed)
 		return []string{formatArchFailure(loc, rule, whatToDo, guide)}
+	case known && allowed > current:
+		loc := fmt.Sprintf("%s:1: %s baseline %d is above the real count %d: lower the ceiling", relative, label, allowed, current)
+		return []string{formatArchFailure(loc, rule, whatToDo, guide)}
 	default:
 		return nil
 	}
@@ -664,7 +667,8 @@ func TestUntypedMapsRatchet(t *testing.T) {
 		src      string
 		wantFail bool
 	}{
-		{"decrease passes", baseline{HTTPAPIUntypedMaps: map[string]int{relative: 5}}, src, false},
+		{"decrease with lowered ceiling passes", baseline{HTTPAPIUntypedMaps: map[string]int{relative: 1}}, src, false},
+		{"decrease without lowering ceiling fails", baseline{HTTPAPIUntypedMaps: map[string]int{relative: 5}}, src, true},
 		{"increase fails", baseline{HTTPAPIUntypedMaps: map[string]int{relative: 0}}, src, true},
 		{"new file with one map fails", baseline{}, src, true},
 		{"new file at zero passes", baseline{}, typed, false},
@@ -729,7 +733,8 @@ func TestServerRegexpRatchet(t *testing.T) {
 		src      string
 		wantFail bool
 	}{
-		{"decrease passes", baseline{ServerRegexpCalls: map[string]int{relative: 5}}, src, false},
+		{"decrease with lowered ceiling passes", baseline{ServerRegexpCalls: map[string]int{relative: 1}}, src, false},
+		{"decrease without lowering ceiling fails", baseline{ServerRegexpCalls: map[string]int{relative: 5}}, src, true},
 		{"increase fails", baseline{ServerRegexpCalls: map[string]int{relative: 0}}, src, true},
 		{"new file with one must compile fails", baseline{}, src, true},
 		{"new file at zero passes", baseline{}, none, false},
@@ -788,5 +793,11 @@ func TestFormatArchFailureIncludesRuleLocationActionAndGuide(t *testing.T) {
 		if !strings.Contains(failures[0], want) {
 			t.Fatalf("failure %q missing %q", failures[0], want)
 		}
+	}
+	high := checkRatchetCount("server/internal/domain/ok.go", 1, 5, true,
+		"new domain file", "item",
+		"rule", "what to do", "AGENT_GUIDES/server.md")
+	if len(high) != 1 || !strings.Contains(high[0], "lower the ceiling") {
+		t.Fatalf("ceiling above the real count: got %v, want a lower-the-ceiling failure", high)
 	}
 }

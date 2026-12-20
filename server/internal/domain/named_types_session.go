@@ -368,11 +368,12 @@ type ToolAccountType string
 const (
 	ToolAccountTypeAPI          ToolAccountType = "api"
 	ToolAccountTypeSubscription ToolAccountType = "subscription"
+	ToolAccountTypeLocal        ToolAccountType = "local"
 )
 
 // AllToolAccountTypes returns every tool account type.
 func AllToolAccountTypes() []ToolAccountType {
-	return []ToolAccountType{ToolAccountTypeAPI, ToolAccountTypeSubscription}
+	return []ToolAccountType{ToolAccountTypeAPI, ToolAccountTypeSubscription, ToolAccountTypeLocal}
 }
 
 // Valid reports whether t is one of the closed list.
@@ -491,6 +492,7 @@ type CapabilityScope string
 
 // Capability scopes.
 const (
+	CapabilityScopeAccount      CapabilityScope = "account"
 	CapabilityScopeInstallation CapabilityScope = "installation"
 	CapabilityScopeMachine      CapabilityScope = "machine"
 	CapabilityScopeSession      CapabilityScope = "session"
@@ -498,8 +500,60 @@ const (
 
 // AllCapabilityScopes returns every capability scope.
 func AllCapabilityScopes() []CapabilityScope {
-	return []CapabilityScope{CapabilityScopeInstallation, CapabilityScopeMachine, CapabilityScopeSession}
+	return []CapabilityScope{
+		CapabilityScopeAccount,
+		CapabilityScopeInstallation,
+		CapabilityScopeMachine,
+		CapabilityScopeSession,
+	}
 }
 
 // Valid reports whether s is one of the closed list.
 func (s CapabilityScope) Valid() bool { return inList(s, AllCapabilityScopes()) }
+
+// CapabilityEntryKind is the kind of a capability answer: "yes" when declared,
+// otherwise the absence kind the server normalized (shared/apiv3).
+type CapabilityEntryKind string
+
+// Capability entry kinds.
+const (
+	CapabilityEntryKindYes           CapabilityEntryKind = "yes"
+	CapabilityEntryKindUnsupported   CapabilityEntryKind = "unsupported"
+	CapabilityEntryKindUnavailable   CapabilityEntryKind = "unavailable"
+	CapabilityEntryKindNotApplicable CapabilityEntryKind = "not_applicable"
+)
+
+// AllCapabilityEntryKinds returns every capability entry kind.
+func AllCapabilityEntryKinds() []CapabilityEntryKind {
+	return []CapabilityEntryKind{
+		CapabilityEntryKindYes, CapabilityEntryKindUnsupported,
+		CapabilityEntryKindUnavailable, CapabilityEntryKindNotApplicable,
+	}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k CapabilityEntryKind) Valid() bool { return inList(k, AllCapabilityEntryKinds()) }
+
+// EffortLevel is a reasoning effort slug a session reports or an effort action
+// asks for. A tool may report another slug; it is kept as-is when read.
+type EffortLevel string
+
+// Effort levels, lightest to heaviest (the domain effortOrder keys).
+const (
+	EffortLevelLow    EffortLevel = "low"
+	EffortLevelMedium EffortLevel = "medium"
+	EffortLevelHigh   EffortLevel = "high"
+	EffortLevelXHigh  EffortLevel = "xhigh"
+	EffortLevelMax    EffortLevel = "max"
+)
+
+// AllEffortLevels returns every effort level.
+func AllEffortLevels() []EffortLevel {
+	return []EffortLevel{
+		EffortLevelLow, EffortLevelMedium, EffortLevelHigh,
+		EffortLevelXHigh, EffortLevelMax,
+	}
+}
+
+// Valid reports whether e is one of the closed list.
+func (e EffortLevel) Valid() bool { return inList(e, AllEffortLevels()) }

@@ -92,8 +92,8 @@ func TestBuildAutoHandoffBreakerIncident(t *testing.T) {
 	if inc.Kind != IncidentKindAutoHandoffSuspended {
 		t.Fatalf("Kind = %q, want %q", inc.Kind, IncidentKindAutoHandoffSuspended)
 	}
-	if NormalizeIncidentKind(inc.Kind) != IncidentKindAutoHandoffSuspended {
-		t.Fatalf("NormalizeIncidentKind(%q) = %q, want %q", inc.Kind, NormalizeIncidentKind(inc.Kind), IncidentKindAutoHandoffSuspended)
+	if NormalizeIncidentKind(string(inc.Kind)) != IncidentKindAutoHandoffSuspended {
+		t.Fatalf("NormalizeIncidentKind(%q) = %q, want %q", inc.Kind, NormalizeIncidentKind(string(inc.Kind)), IncidentKindAutoHandoffSuspended)
 	}
 	if inc.Severity != IncidentSeverityError {
 		t.Fatalf("Severity = %q, want %q", inc.Severity, IncidentSeverityError)

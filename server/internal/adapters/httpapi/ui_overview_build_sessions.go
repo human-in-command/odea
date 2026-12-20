@@ -354,6 +354,11 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) uiO
 	}
 	colorHexVal := b.sessionColorHex(sr, isOwned)
 	chainCode, handoffCodes, chainStarted := b.sessionChainFields(sr, isOwned)
+	var level *domain.CognitiveLevel
+	if vf.levelVal != nil {
+		l := domain.CognitiveLevel(*vf.levelVal)
+		level = &l
+	}
 	sessEntry := uiOverviewSession{
 		SessionID:        sr.id,
 		Code:             sr.code,
@@ -364,7 +369,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) uiO
 		Metrics:          vf.metricsVal,
 		Model:            vf.modelVal,
 		Effort:           vf.effortVal,
-		Level:            vf.levelVal,
+		Level:            level,
 		RequestedLevel:   nullableStrPtr(b.requestedLevels[sr.id]),
 		InTurn:           inTurn,
 		WarningCode:      warningVal,
@@ -448,7 +453,7 @@ func (b *overviewSessionBuild) sessionPresence(sr overviewSessRow) *ports.Sessio
 // sessionLiveState computes the answer rule's verdict and updates the live-state counts. A
 // hibernated session sleeps awaiting wake-up: it is neither busy, listening nor unreachable —
 // unless its subscription cannot serve it, which the answer rule decides (#895).
-func (b *overviewSessionBuild) sessionLiveState(sr overviewSessRow, presPtr *ports.SessionPresence) (string, domain.SessionAnswer) {
+func (b *overviewSessionBuild) sessionLiveState(sr overviewSessRow, presPtr *ports.SessionPresence) (domain.SessionState, domain.SessionAnswer) {
 	_, hasOutage := b.toolOutages[toolOutageKey{
 		machineID: sr.machineID,
 		tool:      strings.ToLower(strings.TrimSpace(sr.agentType)),

@@ -203,7 +203,7 @@ type InstallationAccountInput struct {
 	AccountKey     string
 	AccountLabel   string
 	AccountType    string
-	BillingTier    string
+	BillingTier    domain.BillingTier
 	Models         []any
 	MaxSlots       *int
 	AvailableSlots *int

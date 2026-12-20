@@ -1,9 +1,6 @@
 {
   "french_identifiers": {
     "for-you-questions.js": 1,
-    "machines-accounts-pure.js": 1,
-    "model-pure.js": 1,
-    "model-selection-pure.js": 4,
     "network-electrons.js": 1,
     "network-frame.js": 1,
     "network-g5-layout-pure.js": 2,
@@ -12,11 +9,8 @@
     "network-style.js": 1,
     "outils.js": 2,
     "participant-picker-models.js": 1,
-    "plan-metering-ribbon-pure.js": 2,
     "readers-office.js": 1,
-    "spawn-refusal-pure.js": 1,
-    "telemetry.js": 1,
-    "theme-pure.js": 1
+    "telemetry.js": 1
   },
   "import_cycle_edges": {
     "decks-screen-actions.js": 1,

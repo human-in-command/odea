@@ -71,7 +71,7 @@ func TestBuildSessionEffectiveCapabilitiesKinds(t *testing.T) {
 		if !ok {
 			t.Fatalf("capability %s missing from output", k)
 		}
-		if got := entry.Kind; got != want {
+		if got := string(entry.Kind); got != want {
 			t.Errorf("%s kind = %q, want %q (entry=%v)", k, got, want, entry)
 		}
 	}

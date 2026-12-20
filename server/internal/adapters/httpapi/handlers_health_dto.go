@@ -327,7 +327,7 @@ type enrollmentJSON struct {
 	UserCode     string                 `json:"user_code"`
 	Machine      string                 `json:"machine"`
 	Account      string                 `json:"account"`
-	Kind         string                 `json:"kind"`
+	Kind         domain.EnrollmentKind  `json:"kind"`
 	State        domain.EnrollmentState `json:"state"`
 	RequestedIP  *string                `json:"requested_ip"`
 	RequestedAt  string                 `json:"requested_at"`
@@ -348,7 +348,7 @@ func enrollmentToJSON(e domain.Enrollment, now time.Time) enrollmentJSON {
 		UserCode:     e.UserCode,
 		Machine:      e.MachineName,
 		Account:      e.Account,
-		Kind:         e.Kind,
+		Kind:         domain.EnrollmentKind(e.Kind),
 		State:        domain.EnrollmentState(e.State),
 		RequestedIP:  nullableStrPtr(e.RequestedIP),
 		RequestedAt:  e.RequestedAt.UTC().Format(time.RFC3339Nano),
@@ -365,7 +365,7 @@ type machineRecordJSON struct {
 	ID             int64                      `json:"id"`
 	Machine        string                     `json:"machine"`
 	Name           string                     `json:"name"`
-	Kind           string                     `json:"kind"`
+	Kind           domain.MachineKind         `json:"kind"`
 	IsOperator     bool                       `json:"is_operator"`
 	IsInterface    bool                       `json:"is_interface"`
 	ActiveSessions int                        `json:"active_sessions"`
@@ -383,7 +383,7 @@ func machineToJSON(m domain.Machine) machineRecordJSON {
 		ID:             m.ID,
 		Machine:        m.Name,
 		Name:           m.Name,
-		Kind:           m.Kind,
+		Kind:           domain.MachineKind(m.Kind),
 		IsOperator:     m.IsOperator,
 		IsInterface:    m.IsInterface,
 		ActiveSessions: m.ActiveSession,

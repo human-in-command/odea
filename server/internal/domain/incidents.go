@@ -35,10 +35,31 @@ const (
 	MaxIncidentLimit        = 200
 )
 
+// IncidentKind is the closed list of connector/hook/session incident kinds.
+type IncidentKind string
+
+// AllIncidentKinds returns every incident kind.
+func AllIncidentKinds() []IncidentKind {
+	return []IncidentKind{
+		IncidentKindShimError,
+		IncidentKindHookFailure,
+		IncidentKindEmptyTurn,
+		IncidentKindWakeFailure,
+		IncidentKindSessionStuck,
+		IncidentKindHealthAlert,
+		IncidentKindAutoHandoffSuspended,
+		IncidentKindConfigDrift,
+		IncidentKindOther,
+	}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k IncidentKind) Valid() bool { return inList(k, AllIncidentKinds()) }
+
 // ConnectorIncident represents a single connector, hook, or stuck-session telemetry event.
 type ConnectorIncident struct {
 	ID          int64           `json:"id"`
-	Kind        string          `json:"kind"`
+	Kind        IncidentKind    `json:"kind"`
 	Severity    string          `json:"severity"`
 	Machine     string          `json:"machine"`
 	OwnerUserID *int64          `json:"-"`
