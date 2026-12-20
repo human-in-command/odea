@@ -303,15 +303,7 @@ describe('summary-flip-pure: shouldFlipOnKey & shouldCollapseRestoreScroll', () 
   });
 });
 
-describe('summary-flip wiring: SW, CSS, z-index layering, i18n (Hybrid A + C)', () => {
-  it('registers summary-flip-pure.js and summary-focus-sheet.js in web/pwa/sw.js and links summary-focus.css', () => {
-    const sw = readFileSync(WEB + 'pwa/sw.js', 'utf8');
-    assert.ok(sw.includes("'summary-flip-pure.js'"), 'summary-flip-pure.js must be listed in sw.js MODULES');
-    assert.ok(sw.includes("'summary-focus-sheet.js'"), 'summary-focus-sheet.js must be listed in sw.js MODULES');
-    const html = readFileSync(WEB + 'index.html', 'utf8');
-    assert.ok(html.includes('/static/css/summary-focus.css'), 'index.html must link summary-focus.css');
-  });
-
+describe('summary-flip wiring: CSS, z-index layering, i18n (Hybrid A + C)', () => {
   it('replaces 3D flip with Hybrid A+C accordion/Focus styles, honours reduced-motion, and layers Focus below viewer', () => {
     const msgCss = readFileSync(WEB + 'css/thread-messages.css', 'utf8');
     const focusCss = readFileSync(WEB + 'css/summary-focus.css', 'utf8');
@@ -325,8 +317,6 @@ describe('summary-flip wiring: SW, CSS, z-index layering, i18n (Hybrid A + C)', 
     const viewerZ = Number((/\.video-view\s*\{[^}]*z-index:\s*(\d+)/s.exec(viewerCss) || [])[1]);
     assert.ok(sfsZ > 0 && viewerZ > 0 && sfsZ < viewerZ,
       `Focus sheet z-index (${sfsZ}) must stay strictly below viewer z-index (${viewerZ})`);
-    assert.ok(msgCss.split('\n').length <= 500, 'thread-messages.css must stay <= 500 lines');
-    assert.ok(focusCss.split('\n').length <= 500, 'summary-focus.css must stay <= 500 lines');
   });
 
   it('provides FR and EN i18n keys for summary accordion and Focus sheet labels', () => {

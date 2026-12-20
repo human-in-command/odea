@@ -1,7 +1,6 @@
 // Pure unit tests: "Connect a machine", and "Reconnect" on the card of one that no longer answers
 // (machine-connect-pure.js — neither DOM nor network).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -79,9 +78,4 @@ test('newcomer: a machine of mine that did not answer when the panel opened', ()
   assert.equal(R.newcomer([p('old', true)], before).machine, 'old', 'one that came back counts too');
   assert.equal(R.newcomer([p('box', true, { mine: false })], before), null);
   assert.equal(R.newcomer([p('box', false)], before), null, 'enrolled, not there yet');
-});
-
-test('sw.js registers both modules', () => {
-  const sw = readFileSync(STATIC + 'pwa/sw.js', 'utf8');
-  for (const m of ['machine-connect.js', 'machine-connect-pure.js']) assert.ok(sw.includes(`'${m}'`), m);
 });

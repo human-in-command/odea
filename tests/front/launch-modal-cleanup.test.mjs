@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { compactLaunchAccountSummary, launchAccountChip } from '../../web/js/model-selection-pure.js';
+import { DICT } from '../../web/js/i18n-pure.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const NOW = Date.parse('2026-11-23T21:00:00Z');
@@ -83,10 +84,6 @@ test('participant-picker-launch.js and -ui.js keep the arbitration level as the 
 });
 
 test('i18n parity: cp.manual_override exists in both the FR and EN catalogs', () => {
-  const js = readFileSync(`${ROOT}web/js/i18n-pure.js`, 'utf8');
-  const hits = [...js.matchAll(/'cp\.manual_override':\s*'[^']+'/g)];
-  assert.equal(hits.length, 2, 'exactly one FR and one EN entry');
-  const values = hits.map((m) => m[0]);
-  assert.ok(values.some((v) => v.includes('Choix manuel')), 'FR wording present');
-  assert.ok(values.some((v) => v.includes('Manual tool')), 'EN wording present');
+  assert.ok(DICT.fr['cp.manual_override'] && DICT.fr['cp.manual_override'].includes('Choix manuel'), 'FR wording present');
+  assert.ok(DICT.en['cp.manual_override'] && DICT.en['cp.manual_override'].includes('Manual tool'), 'EN wording present');
 });

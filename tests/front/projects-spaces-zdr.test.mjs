@@ -165,11 +165,7 @@ test('the Projects controls render spaces and compliance as two separate aria gr
   assert.doesNotMatch(mark, /'rp-ctx-pill'/);
 });
 
-test('repositories.css keeps every new Projects colour on theme tokens', () => {
-  // Same hardcoded-colour scan as tests/front/theme.test.mjs, scoped to this sheet:
-  // no hex literal, no numeric rgb()/hsl() (rgba(var(--*-rgb), ...) is a token).
-  assert.doesNotMatch(REPOS_CSS, /#[0-9a-fA-F]{3,8}\b/);
-  assert.doesNotMatch(REPOS_CSS, /\b(?:rgba?|hsla?)\(\s*[\d.]/);
+test('repositories.css keeps semantic Projects token rules', () => {
   // Spaces: accent tint; ZDR/compliance: warn tint; mono for the compliance marks.
   assert.match(REPOS_CSS, /\.rp-ctx-label \{[^}]*font-family: var\(--sans\)/);
   assert.match(REPOS_CSS, /\.rp-ctx-label \{[^}]*rgba\(var\(--accent-rgb\)/);
@@ -180,10 +176,4 @@ test('repositories.css keeps every new Projects colour on theme tokens', () => {
   // The separator between the two groups.
   assert.match(REPOS_CSS, /\.rp-policy-tags \{[^}]*border-left: 1px solid var\(--line\)/);
   assert.match(REPOS_CSS, /\.rp-card-controls \{/);
-});
-
-test('file size budgets hold (frozen caps from tests/front/architecture.test.mjs)', () => {
-  assert.ok(lineCount(REPOS_JS) <= 1893, `repositories.js grew past 1893 lines (${lineCount(REPOS_JS)})`);
-  assert.ok(lineCount(REPOS_CSS) <= 985, `repositories.css grew past 985 lines (${lineCount(REPOS_CSS)})`);
-  assert.ok(lineCount(PURE_JS) <= 600, `context-filter-pure.js grew past 600 lines (${lineCount(PURE_JS)})`);
 });

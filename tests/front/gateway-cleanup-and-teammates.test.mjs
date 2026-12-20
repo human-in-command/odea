@@ -7,7 +7,6 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const staticPath = (rel) => fileURLToPath(new URL(`../../web/${rel}`, import.meta.url));

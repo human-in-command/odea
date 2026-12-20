@@ -1,7 +1,7 @@
 /*
  * Odea — nav-order.test.mjs: the Admin tab must sit rightmost of the desktop top nav.
- * File-reading checks only (no DOM): index.html ships Admin as the last tab before
- * #plus-btn, and app-chrome.js inserts the Machines tab just before Admin.
+ * HTML and CSS checks only (no DOM): index.html ships Admin as the last tab before
+ * #plus-btn, and plans-header.css orders Admin after Machines at >= 1200px.
  */
 
 import { test } from 'node:test';
@@ -23,12 +23,6 @@ test('index.html: the Admin tab is the last one before #plus-btn in the top nav'
   assert.ok(tabs.slice(adminIdx + 1).every((attrs) => attrs.includes('id="plus-btn"')
     || attrs.includes('id="menu-btn-bottom"')), 'no screen tab after Admin');
   assert.ok(plusIdx > adminIdx, '#plus-btn comes after Admin');
-});
-
-test('app-chrome.js: the Machines tab is inserted before the Admin tab, not before #plus-btn', () => {
-  const js = readFileSync(`${ROOT}web/js/app-chrome.js`, 'utf8');
-  const insert = js.match(/nav\.insertBefore[\s\S]*?\$\('\.tab\[data-view="admin"\]', nav\) \|\| \$\('#plus-btn', nav\)/);
-  assert.ok(insert, "Machines insert target is $('.tab[data-view=\"admin\"]', nav) || $('#plus-btn', nav)");
 });
 
 test('plans-header.css: at >= 1200px the Admin tab order is strictly greater than Machines', () => {

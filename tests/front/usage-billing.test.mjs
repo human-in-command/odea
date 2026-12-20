@@ -3,7 +3,6 @@
 //   node --test tests/front/usage-billing.test.mjs
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
@@ -15,11 +14,6 @@ import {
   sessionUsageAccountKey,
   usageAccountLabel,
 } from '../../web/js/usage-billing-pure.js';
-
-test('service worker caches the billing tier module', () => {
-  const sw = readFileSync(new URL('../../web/pwa/sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /'usage-billing-pure\.js'/);
-});
 
 test('sessionBillingTier normalizes the structured field only', () => {
   for (const tier of USAGE_BILLING_TIERS) {

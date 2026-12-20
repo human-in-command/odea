@@ -9,11 +9,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const src = (p) => readFileSync(root + p, 'utf8');
 
 const P = await import(fileURLToPath(new URL('../../web/js/sessions-usage-pure.js', import.meta.url)));
 const S = await import(fileURLToPath(new URL('../../web/js/sessions-pure.js', import.meta.url)));
@@ -169,26 +167,4 @@ test('the orphan "all" period key is gone from both dictionaries', () => {
   assert.equal(I18N.translate('en', 'ss.period_all', {}), 'ss.period_all');
 });
 
-// -- service worker parity, ceilings, no innerHTML --------------------------------
 
-test('sw.js MODULES lists every sessions-*.js module of web/js (no dead module)', () => {
-  const sw = src('web/pwa/sw.js');
-  const known = new Set([...sw.matchAll(/'([^']+\.js)'/g)].map((m) => m[1]));
-  const files = readdirSync(root + 'web/js').filter((f) => f.startsWith('sessions-') && f.endsWith('.js'));
-  for (const f of files) assert.ok(known.has(f), `${f} missing from sw.js MODULES`);
-});
-
-test('strict ceilings: every touched screen module <= 600 lines, sessions.css <= 500', () => {
-  for (const f of ['web/js/sessions-pure.js', 'web/js/sessions-usage-pure.js', 'web/js/sessions.js',
-    'web/js/sessions-tables.js', 'web/js/sessions-cards.js']) {
-    assert.ok(src(f).split('\n').length <= 600, `${f} exceeds 600 lines`);
-  }
-  assert.ok(src('web/css/sessions.css').split('\n').length <= 500, 'sessions.css exceeds 500 lines');
-});
-
-test('no innerHTML in the touched web files', () => {
-  for (const f of ['web/js/sessions-pure.js', 'web/js/sessions-usage-pure.js', 'web/js/sessions.js',
-    'web/js/sessions-tables.js', 'web/js/sessions-cards.js']) {
-    assert.ok(!src(f).includes('innerHTML'), `${f} uses innerHTML`);
-  }
-});

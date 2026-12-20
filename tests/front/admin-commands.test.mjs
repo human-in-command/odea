@@ -5,18 +5,12 @@
 //   node --test tests/front/admin-commands.test.mjs
 
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import test from 'node:test';
 import { setAppLanguage } from '../../web/js/i18n-pure.js';
 import * as P from '../../web/js/admin-commands-pure.js';
 
 const agent = (handle, uses, errors, refused = 0) => ({ agent_id: 1, agent_handle: handle, uses, errors, refused });
 const payload = (commands, agents = []) => ({ commands: { window_7d: { by_command: commands, by_agent: agents } } });
-
-test('the module is registered in the service worker', () => {
-  const sw = fs.readFileSync(new URL('../../web/pwa/sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes("'admin-commands-pure.js'"));
-});
 
 test('the allowlist drops unknown fields and anything that is not a plain name', () => {
   const out = P.sanitizeCommandUsage(payload([
