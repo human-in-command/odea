@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -152,10 +151,6 @@ const uiUserSeesThreadSQL = `(
 		)
 	)
 )`
-
-func uiUserSeesThreadSQLParam(userParam string) string {
-	return strings.ReplaceAll(uiUserSeesThreadSQL, "$1", userParam)
-}
 
 func (r *UIRepo) GetForYou(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (ports.UIForYouData, error) {
 	out := ports.UIForYouData{

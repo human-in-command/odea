@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -12,6 +13,10 @@ import (
 )
 
 var _ ports.UIMessageThreadRepository = (*UIRepo)(nil)
+
+func uiUserSeesThreadSQLParam(userParam string) string {
+	return strings.ReplaceAll(uiUserSeesThreadSQL, "$1", userParam)
+}
 
 func (r *UIRepo) ResolveVisibleMessageThread(ctx context.Context, messageID, viewerUserID int64) (int64, error) {
 	var threadID int64
