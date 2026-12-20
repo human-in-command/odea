@@ -311,7 +311,7 @@ func (g *Operations) sheet(a A, _ *string) (Output, error) {
 		short = nil
 	}
 	r, raw, err := g.get(fmt.Sprintf("/api/v3/sessions/%d/welcome", g.sid) +
-		Q(Param{"format", "json"}, Param{"access", words.Wire(words.Welcome, "commande")}, Param{"short", short}))
+		Q(Param{"format", "json"}, Param{"access", "command"}, Param{"short", short}))
 	if err != nil {
 		return Output{}, err
 	}
@@ -532,7 +532,7 @@ func (g *Operations) effort(a A, _ *string) (Output, error) {
 		id = "?"
 	}
 	return Output{Text: "ok switches to the effort " + a.s("level") + " at the next turn (action " +
-		s(id) + ", " + s(words.Wire(words.ActionState, pyjson.Or(r.Get("state"), "requested"))) + ")", Raw: raw}, nil
+		s(id) + ", " + s(pyjson.Or(r.Get("state"), "requested")) + ")", Raw: raw}, nil
 }
 
 // HandoffNoteLine: the output of `odea handoff-note` — the successor spawned,
