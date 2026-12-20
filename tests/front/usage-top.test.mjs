@@ -243,6 +243,159 @@ test('buildSubscriptionsModel shows exhausted (never full) and includes zero-cal
   assert.doesNotMatch(modelEn.paid[0].verdictText, /Full/);
 });
 
+test('buildSubscriptionsModel progressive disclosure: collapsed vs expanded and hidden entry labels', () => {
+  const mkPaid = (id, verdict) => ({
+    tool_account_id: id,
+    account_label: `Acct-${id}`,
+    provider: 'provider-a',
+    scope: 'week',
+    window: '7d',
+    utilization: 50,
+    verdict,
+    elapsed_pct: 40,
+    resets_at: '2026-12-21T00:00:00Z',
+    full_at: verdict === 'likely_runs_out' || verdict === 'runs_out' ? '2026-12-20T20:00:00Z' : null,
+    full_earliest: null,
+    full_latest: null,
+    recent_pace: null,
+    usual_pace: null,
+    reserve: null,
+    cache_duration_s: null,
+  });
+  const mkTier = (id, billing_tier) => ({
+    tool_account_id: id,
+    account_label: `Tier-${id}`,
+    provider: 'provider-free',
+    billing_tier,
+    sessions_24h: 0,
+    calls_24h: 0,
+    calls_measure_24h: 'measured',
+    sessions_7d: 0,
+    calls_7d: 0,
+    calls_measure_7d: 'measured',
+    active_seconds_7d: 0,
+    last_activity_at: null,
+    available: true,
+  });
+
+  const mixed = {
+    since: SINCE,
+    until: UNTIL,
+    paid: [
+      mkPaid(1, 'full'),
+      mkPaid(2, 'runs_out'),
+      mkPaid(3, 'likely_runs_out'),
+      mkPaid(4, 'holds'),
+      mkPaid(5, 'likely_holds'),
+      mkPaid(6, 'unknown'),
+    ],
+    free: [mkTier(7, 'free')],
+    local: [mkTier(8, 'local')],
+  };
+
+  const collapsedFr = buildSubscriptionsModel(mixed, NOW_MS, 'fr');
+  assert.ok(collapsedFr);
+  assert.equal(collapsedFr.expanded, false);
+  assert.deepEqual(collapsedFr.visiblePaid.map((r) => r.accountLabel), ['Acct-1', 'Acct-2', 'Acct-3']);
+  assert.equal(collapsedFr.visibleFree.length, 0);
+  assert.equal(collapsedFr.visibleLocal.length, 0);
+  assert.equal(collapsedFr.hiddenCount, 5);
+  assert.equal(collapsedFr.emptyPressureText, null);
+  assert.equal(
+    collapsedFr.toggleLabel,
+    'Afficher 5 autres entrées (autres fenêtres payantes, gratuit et local)',
+  );
+
+  const collapsedEn = buildSubscriptionsModel(mixed, NOW_MS, 'en', false);
+  assert.ok(collapsedEn);
+  assert.equal(
+    collapsedEn.toggleLabel,
+    'Show 5 hidden entries (other paid windows, free and local accounts)',
+  );
+
+  const expandedEn = buildSubscriptionsModel(mixed, NOW_MS, 'en', true);
+  assert.ok(expandedEn);
+  assert.equal(expandedEn.expanded, true);
+  assert.equal(expandedEn.visiblePaid.length, 6);
+  assert.equal(expandedEn.visibleFree.length, 1);
+  assert.equal(expandedEn.visibleLocal.length, 1);
+  assert.equal(expandedEn.emptyPressureText, null);
+  assert.equal(expandedEn.toggleLabel, 'Hide other windows and accounts');
+
+  const expandedFr = buildSubscriptionsModel(mixed, NOW_MS, 'fr', true);
+  assert.ok(expandedFr);
+  assert.equal(expandedFr.toggleLabel, 'Masquer les autres fenêtres et comptes');
+
+  const allHold = {
+    since: SINCE,
+    until: UNTIL,
+    paid: [mkPaid(1, 'holds'), mkPaid(2, 'likely_holds')],
+    free: [],
+    local: [],
+  };
+  const holdCollapsedFr = buildSubscriptionsModel(allHold, NOW_MS, 'fr');
+  assert.ok(holdCollapsedFr);
+  assert.equal(holdCollapsedFr.visiblePaid.length, 0);
+  assert.equal(holdCollapsedFr.emptyPressureText, 'Toutes les fenêtres tiennent.');
+  assert.equal(holdCollapsedFr.hiddenCount, 2);
+  assert.equal(
+    holdCollapsedFr.toggleLabel,
+    'Afficher 2 autres entrées (autres fenêtres payantes, gratuit et local)',
+  );
+
+  const holdCollapsedEn = buildSubscriptionsModel(allHold, NOW_MS, 'en');
+  assert.ok(holdCollapsedEn);
+  assert.equal(holdCollapsedEn.emptyPressureText, 'All windows hold.');
+  assert.equal(
+    holdCollapsedEn.toggleLabel,
+    'Show 2 hidden entries (other paid windows, free and local accounts)',
+  );
+
+  const withUnknown = {
+    since: SINCE,
+    until: UNTIL,
+    paid: [mkPaid(1, 'holds'), mkPaid(2, 'unknown')],
+    free: [],
+    local: [],
+  };
+  const unknownCollapsedFr = buildSubscriptionsModel(withUnknown, NOW_MS, 'fr');
+  assert.ok(unknownCollapsedFr);
+  assert.equal(unknownCollapsedFr.visiblePaid.length, 0);
+  assert.equal(unknownCollapsedFr.emptyPressureText, 'Aucune fenêtre sous tension connue.');
+  assert.equal(unknownCollapsedFr.hiddenCount, 2);
+
+  const unknownCollapsedEn = buildSubscriptionsModel(withUnknown, NOW_MS, 'en');
+  assert.ok(unknownCollapsedEn);
+  assert.equal(unknownCollapsedEn.emptyPressureText, 'No window under known pressure.');
+  assert.equal(unknownCollapsedEn.hiddenCount, 2);
+
+  const singleHidden = {
+    since: SINCE,
+    until: UNTIL,
+    paid: [mkPaid(1, 'holds')],
+    free: [],
+    local: [],
+  };
+  const singleHiddenFr = buildSubscriptionsModel(singleHidden, NOW_MS, 'fr');
+  assert.ok(singleHiddenFr);
+  assert.equal(
+    singleHiddenFr.toggleLabel,
+    'Afficher 1 autre entrée (autres fenêtres payantes, gratuit et local)',
+  );
+  const singleHiddenEn = buildSubscriptionsModel(singleHidden, NOW_MS, 'en');
+  assert.ok(singleHiddenEn);
+  assert.equal(
+    singleHiddenEn.toggleLabel,
+    'Show 1 hidden entry (other paid windows, free and local accounts)',
+  );
+
+  const nothingHidden = buildSubscriptionsModel({ since: SINCE, until: UNTIL, paid: [], free: [], local: [] }, NOW_MS, 'en');
+  assert.ok(nothingHidden);
+  assert.equal(nothingHidden.emptyPressureText, 'All windows hold.');
+  assert.equal(nothingHidden.hiddenCount, 0);
+  assert.equal(nothingHidden.toggleLabel, null);
+});
+
 test('buildHandoffsModel and buildContextCostModel format numbers and unknown values', () => {
   const ho = buildHandoffsModel({
     since: SINCE,

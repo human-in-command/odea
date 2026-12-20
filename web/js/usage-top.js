@@ -7,10 +7,13 @@
 // @ts-check
 
 /** @typedef {import('../../tests/front/types/api.generated.js').UiUsageResponse} UiUsageResponse */
+/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageSubscriptionsSummary} Apiv3UsageSubscriptionsSummary */
 
 import { clear, h } from './core.js';
 import { buildContextCostModel, buildHandoffsModel, buildHeadlineModel,
   buildSubscriptionsModel, hasUsageTopData } from './usage-top-pure.js';
+
+let quotasExpanded = false;
 
 /** @param {ReturnType<typeof buildHeadlineModel>} model @returns {HTMLElement|null} */
 function renderHeadlineCard(model) {
@@ -28,58 +31,112 @@ function renderHeadlineCard(model) {
     h('div', { class: 'ut-facts' }, ...facts));
 }
 
-/** @param {ReturnType<typeof buildSubscriptionsModel>} model @returns {HTMLElement|null} */
-function renderSubscriptionsCard(model) {
+/** @typedef {NonNullable<ReturnType<typeof buildSubscriptionsModel>>['visiblePaid'][number]} PaidQuotaRow */
+
+/** @param {PaidQuotaRow} r @returns {HTMLElement} */
+function renderQuotaBar(r) {
+  const fillStyle = r.utilPct != null ? `width:${r.utilPct}%` : 'width:0%';
+  const elapsedEl = r.elapsedPct != null
+    ? h('span', { class: 'ut-elapsed', style: `left:${r.elapsedPct}%` })
+    : null;
+  return h('div', { class: 'ut-q-bar' },
+    h('div', { class: 'ut-track' },
+      h('div', { class: `ut-fill is-${r.tone}`, style: fillStyle }),
+      elapsedEl),
+    h('span', { class: 'ut-q-pct', text: r.utilText }));
+}
+
+/** @param {PaidQuotaRow} r @returns {HTMLElement} */
+function renderCompactPaidRow(r) {
+  return h('div', { class: `ut-qrow-compact is-${r.tone}` },
+    h('div', { class: 'ut-qc-id' },
+      h('span', { class: 'ut-q-name', text: r.accountLabel }),
+      r.scopeWindow ? h('span', { class: 'ut-q-scope', text: r.scopeWindow }) : null),
+    h('div', { class: 'ut-qc-status' },
+      renderQuotaBar(r),
+      h('span', { class: `ut-q-verdict is-${r.tone}`, text: r.verdictText })));
+}
+
+/** @param {PaidQuotaRow} r @returns {HTMLElement} */
+function renderFullPaidRow(r) {
+  return h('div', { class: `ut-qrow is-${r.tone}` },
+    h('div', { class: 'ut-q-acct' },
+      h('span', { class: 'ut-q-name', text: r.accountLabel }),
+      r.scopeWindow ? h('span', { class: 'ut-q-scope', text: r.scopeWindow }) : null),
+    renderQuotaBar(r),
+    h('div', { class: 'ut-q-cell' },
+      h('span', { class: `ut-q-verdict is-${r.tone}`, text: r.verdictText }),
+      r.horizonSub ? h('span', { class: 'ut-q-sub', text: r.horizonSub }) : null),
+    h('div', { class: 'ut-q-cell ut-mono', text: r.resetText }),
+    h('div', { class: 'ut-q-cell' },
+      h('span', { class: 'ut-q-main', text: r.reserveMain }),
+      r.reserveSub ? h('span', { class: 'ut-q-sub', text: r.reserveSub }) : null),
+    h('div', { class: 'ut-q-cell ut-mono', text: r.cacheText }));
+}
+
+/** @param {ReturnType<typeof buildSubscriptionsModel>} model @param {Apiv3UsageSubscriptionsSummary|null|undefined} sub @param {number} nowMs @returns {HTMLElement|null} */
+function renderSubscriptionsCard(model, sub, nowMs) {
   if (!model) return null;
-  const paidRows = model.paid.map((r) => {
-    const fillStyle = r.utilPct != null ? `width:${r.utilPct}%` : 'width:0%';
-    const elapsedEl = r.elapsedPct != null
-      ? h('span', { class: 'ut-elapsed', style: `left:${r.elapsedPct}%` })
-      : null;
-    return h('div', { class: `ut-qrow is-${r.tone}` },
-      h('div', { class: 'ut-q-acct' },
-        h('span', { class: 'ut-q-name', text: r.accountLabel }),
-        r.scopeWindow ? h('span', { class: 'ut-q-scope', text: r.scopeWindow }) : null),
-      h('div', { class: 'ut-q-bar' },
-        h('div', { class: 'ut-track' },
-          h('div', { class: `ut-fill is-${r.tone}`, style: fillStyle }),
-          elapsedEl),
-        h('span', { class: 'ut-q-pct', text: r.utilText })),
-      h('div', { class: 'ut-q-cell' },
-        h('span', { class: `ut-q-verdict is-${r.tone}`, text: r.verdictText }),
-        r.horizonSub ? h('span', { class: 'ut-q-sub', text: r.horizonSub }) : null),
-      h('div', { class: 'ut-q-cell ut-mono', text: r.resetText }),
-      h('div', { class: 'ut-q-cell' },
-        h('span', { class: 'ut-q-main', text: r.reserveMain }),
-        r.reserveSub ? h('span', { class: 'ut-q-sub', text: r.reserveSub }) : null),
-      h('div', { class: 'ut-q-cell ut-mono', text: r.cacheText }));
-  });
+  /** @type {(HTMLElement | null)[]} */
+  let bodyEls = [];
+  if (!model.expanded) {
+    if (model.visiblePaid.length > 0) {
+      bodyEls = [h('div', { class: 'ut-qlist-compact' }, ...model.visiblePaid.map(renderCompactPaidRow))];
+    } else if (model.emptyPressureText) {
+      bodyEls = [h('p', { class: 'ut-quotas-hold', text: model.emptyPressureText })];
+    }
+  } else {
+    const paidRows = model.visiblePaid.map(renderFullPaidRow);
+    const paidHeader = paidRows.length > 0 ? h('div', { class: 'ut-qhead' },
+      h('span', { text: model.columns.account }),
+      h('span', { text: model.columns.used }),
+      h('span', { text: model.columns.horizon }),
+      h('span', { text: model.columns.reset }),
+      h('span', { text: model.columns.reserve }),
+      h('span', { text: model.columns.cache })) : null;
 
-  const paidHeader = paidRows.length > 0 ? h('div', { class: 'ut-qhead' },
-    h('span', { text: model.columns.account }),
-    h('span', { text: model.columns.used }),
-    h('span', { text: model.columns.horizon }),
-    h('span', { text: model.columns.reset }),
-    h('span', { text: model.columns.reserve }),
-    h('span', { text: model.columns.cache })) : null;
+    const tierRows = [...model.visibleFree, ...model.visibleLocal].map((a) => h('div', { class: `ut-tier-row is-${a.tier}` },
+      h('div', { class: 'ut-tier-id' },
+        h('span', { class: 'ut-tier-badge', text: a.tierLabel }),
+        h('span', { class: 'ut-tier-name', text: a.accountLabel }),
+        h('span', { class: `ut-tier-avail ${a.available ? 'is-on' : 'is-off'}`, text: a.statusLabel })),
+      h('div', { class: 'ut-tier-stats' },
+        h('span', { text: a.activity24h }),
+        h('span', { text: a.activity7d }),
+        h('span', { class: 'ut-tier-last', text: a.lastActivityText }))));
 
-  const tierRows = [...model.free, ...model.local].map((a) => h('div', { class: `ut-tier-row is-${a.tier}` },
-    h('div', { class: 'ut-tier-id' },
-      h('span', { class: 'ut-tier-badge', text: a.tierLabel }),
-      h('span', { class: 'ut-tier-name', text: a.accountLabel }),
-      h('span', { class: `ut-tier-avail ${a.available ? 'is-on' : 'is-off'}`, text: a.statusLabel })),
-    h('div', { class: 'ut-tier-stats' },
-      h('span', { text: a.activity24h }),
-      h('span', { text: a.activity7d }),
-      h('span', { class: 'ut-tier-last', text: a.lastActivityText }))));
+    bodyEls = [
+      paidHeader,
+      paidRows.length > 0 ? h('div', { class: 'ut-qlist' }, ...paidRows) : null,
+      tierRows.length > 0 ? h('div', { class: 'ut-tier-list' }, ...tierRows) : null,
+    ];
+  }
 
-  return h('section', { class: 'ut-card ut-quotas' },
+  /** @type {HTMLElement | null} */
+  let sectionEl = null;
+  const toggleBtn = model.toggleLabel ? h('button', {
+    class: 'ut-quotas-toggle',
+    type: 'button',
+    'aria-expanded': String(model.expanded),
+    text: model.toggleLabel,
+    onclick: () => {
+      quotasExpanded = !quotasExpanded;
+      const nextEl = renderSubscriptionsCard(buildSubscriptionsModel(sub, nowMs, undefined, quotasExpanded), sub, nowMs);
+      if (sectionEl && nextEl) {
+        sectionEl.replaceWith(nextEl);
+        const nextBtn = /** @type {HTMLButtonElement | null} */ (nextEl.querySelector('.ut-quotas-toggle'));
+        if (nextBtn) nextBtn.focus();
+      }
+    },
+  }) : null;
+
+  sectionEl = h('section', { class: 'ut-card ut-quotas' },
     h('div', { class: 'ut-head-row' },
       h('h3', { class: 'ut-card-title', text: model.title }),
       h('span', { class: 'ut-meta', text: model.period })),
-    paidHeader,
-    paidRows.length > 0 ? h('div', { class: 'ut-qlist' }, ...paidRows) : null,
-    tierRows.length > 0 ? h('div', { class: 'ut-tier-list' }, ...tierRows) : null);
+    ...bodyEls,
+    toggleBtn);
+  return sectionEl;
 }
 
 /** @param {ReturnType<typeof buildHandoffsModel>} model @returns {HTMLElement|null} */
@@ -135,7 +192,7 @@ export function renderUsageTop(container, usage, nowMs = Date.now()) {
   const u = /** @type {UiUsageResponse} */ (usage);
   container.hidden = false;
   const headlineEl = renderHeadlineCard(buildHeadlineModel(u.headline, nowMs));
-  const subsEl = renderSubscriptionsCard(buildSubscriptionsModel(u.subscriptions, nowMs));
+  const subsEl = renderSubscriptionsCard(buildSubscriptionsModel(u.subscriptions, nowMs, undefined, quotasExpanded), u.subscriptions, nowMs);
   const handoffsEl = renderHandoffsCard(buildHandoffsModel(u.handoffs));
   const ctxCostEl = renderContextCostCard(buildContextCostModel(u.context_cost));
 
