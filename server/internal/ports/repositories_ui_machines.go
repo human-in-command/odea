@@ -45,7 +45,6 @@ type UIMachinesRepository interface {
 	CreateInstallationCode(ctx context.Context, ownerUserID int64, codeHash string, machineID *int64, now time.Time, createdBy string, expiresAt time.Time) error
 	ListActiveOwnedMachineIDs(ctx context.Context, ownerUserID int64) ([]int64, error)
 	SetToolAccountLaunchWeight(ctx context.Context, accountID, ownerUserID int64, weight domain.LaunchWeight, now time.Time) (string, error)
-	EnsureReconnectTable(ctx context.Context) error
 	ListUIReconnects(ctx context.Context, ownerUserID int64) ([]UIReconnectRow, error)
 	ListOwnedHandoffIDs(ctx context.Context, handoffIDs []int64, viewerUserID int64) (map[int64]bool, error)
 	GetUIHandoffNote(ctx context.Context, handoffID, viewerUserID int64) (UIHandoffNoteRow, error)

@@ -26,7 +26,6 @@ func (s *stubToolAccountUIRepo) ListActiveOwnedMachineIDs(context.Context, int64
 func (s *stubToolAccountUIRepo) SetToolAccountLaunchWeight(context.Context, int64, int64, domain.LaunchWeight, time.Time) (string, error) {
 	return "", domain.ErrNotFound
 }
-func (s *stubToolAccountUIRepo) EnsureReconnectTable(context.Context) error { return nil }
 func (s *stubToolAccountUIRepo) ListUIReconnects(context.Context, int64) ([]ports.UIReconnectRow, error) {
 	return nil, nil
 }
@@ -55,7 +54,6 @@ func (s *stubMachineActionsUIRepo) ListActiveOwnedMachineIDs(context.Context, in
 func (s *stubMachineActionsUIRepo) SetToolAccountLaunchWeight(context.Context, int64, int64, domain.LaunchWeight, time.Time) (string, error) {
 	return "", domain.ErrNotFound
 }
-func (s *stubMachineActionsUIRepo) EnsureReconnectTable(context.Context) error { return nil }
 func (s *stubMachineActionsUIRepo) ListUIReconnects(context.Context, int64) ([]ports.UIReconnectRow, error) {
 	return nil, nil
 }
@@ -84,7 +82,6 @@ func (s *stubUIOperationsRepo) ListActiveOwnedMachineIDs(context.Context, int64)
 func (s *stubUIOperationsRepo) SetToolAccountLaunchWeight(context.Context, int64, int64, domain.LaunchWeight, time.Time) (string, error) {
 	return "", domain.ErrNotFound
 }
-func (s *stubUIOperationsRepo) EnsureReconnectTable(context.Context) error { return nil }
 func (s *stubUIOperationsRepo) ListUIReconnects(context.Context, int64) ([]ports.UIReconnectRow, error) {
 	return nil, nil
 }

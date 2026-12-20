@@ -25,7 +25,6 @@ func (f *fakeUIRepo) ListActiveOwnedMachineIDs(context.Context, int64) ([]int64,
 func (f *fakeUIRepo) SetToolAccountLaunchWeight(context.Context, int64, int64, domain.LaunchWeight, time.Time) (string, error) {
 	return "", domain.ErrNotFound
 }
-func (f *fakeUIRepo) EnsureReconnectTable(context.Context) error { return nil }
 func (f *fakeUIRepo) ListUIReconnects(context.Context, int64) ([]ports.UIReconnectRow, error) {
 	return nil, nil
 }
@@ -54,7 +53,6 @@ func (s *stubUIRepo) ListActiveOwnedMachineIDs(context.Context, int64) ([]int64,
 func (s *stubUIRepo) SetToolAccountLaunchWeight(context.Context, int64, int64, domain.LaunchWeight, time.Time) (string, error) {
 	return "", domain.ErrNotFound
 }
-func (s *stubUIRepo) EnsureReconnectTable(context.Context) error { return nil }
 func (s *stubUIRepo) ListUIReconnects(context.Context, int64) ([]ports.UIReconnectRow, error) {
 	return nil, nil
 }

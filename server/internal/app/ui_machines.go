@@ -78,11 +78,6 @@ func (s *UIService) SetToolAccountLaunchWeight(ctx context.Context, actor domain
 	return provider, weight, nil
 }
 
-// EnsureReconnectTable ensures the reconnect_streams table and columns exist.
-func (s *UIService) EnsureReconnectTable(ctx context.Context) error {
-	return s.repo.EnsureReconnectTable(ctx)
-}
-
 // ListUIReconnects returns recent reconnect streams owned by the authenticated operator.
 func (s *UIService) ListUIReconnects(ctx context.Context, actor domain.Actor) ([]ports.UIReconnectRow, error) {
 	userID, _, err := requireUIActor(actor)

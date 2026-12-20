@@ -53,7 +53,7 @@ func (s *stubUIMachinesRepo) GetUIHandoffNote(context.Context, int64, int64) (po
 	if s.noteErr != nil {
 		return ports.UIHandoffNoteRow{}, s.noteErr
 	}
-	return ports.UIHandoffNoteRow{SessionID: 3, State: domain.HandoffStateDeposited}, nil
+	return ports.UIHandoffNoteRow{SessionID: 3, State: domain.HandoffStateNote}, nil
 }
 func (s *stubUIMachinesRepo) UpdateUISessionRole(context.Context, int64, int64, string) (string, error) {
 	if s.roleErr != nil {
