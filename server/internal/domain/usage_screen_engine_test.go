@@ -524,3 +524,50 @@ func TestBuildUsageHeadlineCallsAndSharesByTier(t *testing.T) {
 		t.Fatalf("unknown handoffs must give null counts, got %v/%v/%v", h.HandoffsSucceeded, h.HandoffsTotal, h.WakesCount)
 	}
 }
+
+func TestBuildUsageLineageOrdersChainOldestFirstWithCauses(t *testing.T) {
+	t.Parallel()
+
+	base := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
+	sess := func(id int64, code string) UsageLineageSession {
+		return UsageLineageSession{ID: id, Code: code, Tool: "claude", StartedAt: base.Add(time.Duration(id) * time.Hour)}
+	}
+	edges := []UsageLineageEdge{
+		{PredecessorID: 2, SuccessorID: 3, Trigger: HandoffTriggerManual, RequestedAt: base.Add(5 * time.Hour), DoneAt: base.Add(5*time.Hour + 90*time.Second)},
+		{PredecessorID: 1, SuccessorID: 2, Trigger: HandoffTriggerAuto, RequestedAt: base.Add(2 * time.Hour), DoneAt: base.Add(2*time.Hour + 30*time.Second)},
+	}
+	sessions := []UsageLineageSession{sess(3, "c"), sess(1, "a"), sess(2, "b")}
+	for _, from := range []int64{1, 2, 3} {
+		steps := BuildUsageLineage(from, edges, sessions)
+		if len(steps) != 3 || steps[0].SessionID != 1 || steps[1].SessionID != 2 || steps[2].SessionID != 3 {
+			t.Fatalf("from %d: steps = %+v, want 1,2,3 oldest first", from, steps)
+		}
+	}
+	steps := BuildUsageLineage(2, edges, sessions)
+	if c := steps[0].HandoffCause; c == nil || *c != apiv3.UsageHandoffCauseContext || *steps[0].HandoffDurationS != 30 {
+		t.Fatalf("step 1 cause/duration = %v/%v, want context/30", steps[0].HandoffCause, steps[0].HandoffDurationS)
+	}
+	if c := steps[1].HandoffCause; c == nil || *c != apiv3.UsageHandoffCauseManual || *steps[1].HandoffDurationS != 90 {
+		t.Fatalf("step 2 cause/duration = %v/%v, want manual/90", steps[1].HandoffCause, steps[1].HandoffDurationS)
+	}
+	if steps[2].HandoffCause != nil || steps[2].HandoffDurationS != nil {
+		t.Fatalf("the last step has no outgoing handoff, got %v/%v", steps[2].HandoffCause, steps[2].HandoffDurationS)
+	}
+}
+
+func TestBuildUsageLineageNilWithoutChainAndSurvivesCycle(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
+	sessions := []UsageLineageSession{{ID: 1, StartedAt: now}, {ID: 2, StartedAt: now}}
+	if got := BuildUsageLineage(1, nil, sessions); got != nil {
+		t.Fatalf("a session without handoff has no lineage, got %+v", got)
+	}
+	cycle := []UsageLineageEdge{
+		{PredecessorID: 1, SuccessorID: 2, DoneAt: now, RequestedAt: now},
+		{PredecessorID: 2, SuccessorID: 1, DoneAt: now.Add(time.Second), RequestedAt: now},
+	}
+	if got := BuildUsageLineage(1, cycle, sessions); len(got) != 2 {
+		t.Fatalf("a cycle must stop after each session once, got %d steps", len(got))
+	}
+}

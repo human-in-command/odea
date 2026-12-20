@@ -221,3 +221,36 @@ func (s *SessionService) GetUsageSubscriptionsData(ctx context.Context, ownerUse
 	}
 	return UsageSubscriptionsData{Accounts: accounts, History: history}, nil
 }
+
+// UsageLineageData is the handoff chains touching a set of sessions, in the
+// domain shape the usage screen builds lineages from.
+type UsageLineageData struct {
+	Edges    []domain.UsageLineageEdge
+	Sessions []domain.UsageLineageSession
+}
+
+// GetUsageLineage loads the handoff chains of the given sessions. A failed
+// read returns an error: unknown must not look like "no history".
+func (s *SessionService) GetUsageLineage(ctx context.Context, ownerUserID int64, sessionIDs []int64) (UsageLineageData, error) {
+	raw, err := s.sessions.ListSessionLineage(ctx, ownerUserID, sessionIDs)
+	if err != nil {
+		return UsageLineageData{}, err
+	}
+	out := UsageLineageData{
+		Edges:    make([]domain.UsageLineageEdge, 0, len(raw.Edges)),
+		Sessions: make([]domain.UsageLineageSession, 0, len(raw.Sessions)),
+	}
+	for _, e := range raw.Edges {
+		out.Edges = append(out.Edges, domain.UsageLineageEdge{
+			PredecessorID: e.PredecessorID, SuccessorID: e.SuccessorID,
+			Trigger: domain.HandoffTrigger(e.TriggerKind), RequestedAt: e.RequestedAt, DoneAt: e.DoneAt,
+		})
+	}
+	for _, r := range raw.Sessions {
+		out.Sessions = append(out.Sessions, domain.UsageLineageSession{
+			ID: r.ID, Code: r.Code, Role: r.Role, Tool: r.Tool, Model: r.Model,
+			BillingTier: r.BillingTier, AccountLabel: r.AccountLabel, StartedAt: r.StartedAt, EndedAt: r.EndedAt,
+		})
+	}
+	return out, nil
+}

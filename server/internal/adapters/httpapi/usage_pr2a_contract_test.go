@@ -24,6 +24,7 @@ type pr2aStubUsageRepo struct {
 	repoColors    map[string]int
 	spawnActions  []ports.SessionSpawnActionRow
 	threads       map[int64]string
+	lineage       ports.SessionLineageData
 }
 
 func (r *pr2aStubUsageRepo) ListOwnerRepoColors(_ context.Context, ownerUserID int64) (map[string]int, error) {
@@ -73,7 +74,7 @@ func (r *pr2aStubUsageRepo) ListOwnerHandoffUsage(context.Context, int64, time.T
 }
 
 func (r *pr2aStubUsageRepo) ListSessionLineage(context.Context, int64, []int64) (ports.SessionLineageData, error) {
-	return ports.SessionLineageData{}, nil
+	return r.lineage, nil
 }
 
 func (r *pr2aStubUsageRepo) ListOwnerUsageAccounts(context.Context, int64, time.Time) ([]ports.UsageAccountRow, error) {
@@ -426,5 +427,49 @@ func TestUsageEndpointReturnsErrorWhenSnapshotUnavailable(t *testing.T) {
 	rec := callRouterHandler(t, rt.handleUsage, op, "/api/v3/usage?window=24h")
 	if rec.Code < http.StatusInternalServerError {
 		t.Fatalf("unavailable snapshot = %d, want a 5xx error rather than an empty screen: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestUsageLineageServedToOwnerNotToAgentSession(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	acc := int64(5)
+	row := func(id int64) ports.UsageSessionRow {
+		return ports.UsageSessionRow{
+			ID: id, Code: "c", Role: "Dev", Agent: "a", AgentType: "claude", Machine: "box", Repo: "r",
+			ToolAccountID: &acc, AccountProvider: "anthropic", BillingTier: domain.BillingTierPaid,
+			StartedAt: now.Add(-time.Hour), InTok: 10,
+		}
+	}
+	repo := &pr2aStubUsageRepo{
+		sessions: []ports.UsageSessionRow{row(11), row(12)},
+		samples:  map[int64][]domain.UsageMinuteSample{},
+		lineage: ports.SessionLineageData{
+			Edges: []ports.HandoffLineageEdge{{PredecessorID: 11, SuccessorID: 12, TriggerKind: "auto", RequestedAt: now.Add(-30 * time.Minute), DoneAt: now.Add(-29 * time.Minute)}},
+			Sessions: []ports.LineageSessionRow{
+				{ID: 11, Code: "c11", Tool: "claude", StartedAt: now.Add(-time.Hour)},
+				{ID: 12, Code: "c12", Tool: "claude", StartedAt: now.Add(-30 * time.Minute)},
+			},
+		},
+	}
+	rt := newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{999: {AllSpaces: true}})
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
+	var out apiv3.UsageResponse
+	rec := callRouterHandler(t, rt.handleUsage, op, "/api/v3/usage?window=24h")
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Sessions) != 2 {
+		t.Fatalf("sessions = %d, want 2", len(out.Sessions))
+	}
+	for _, s := range out.Sessions {
+		if len(s.Lineage) != 2 || s.LineageCount == nil || *s.LineageCount != 2 || s.Lineage[0].SessionID != 11 {
+			t.Fatalf("session %d lineage = %+v (%v), want the chain 11 then 12", s.ID, s.Lineage, s.LineageCount)
+		}
+	}
+	agent := domain.Actor{Kind: domain.ActorSession, UserID: 7, SessionID: 999, AgentID: 3}
+	if body := callRouterHandler(t, rt.handleUsage, agent, "/api/v3/usage?window=24h").Body.String(); strings.Contains(body, `"lineage"`) {
+		t.Fatalf("an agent session must not get lineage: %s", body)
 	}
 }

@@ -1,0 +1,125 @@
+package domain
+
+import (
+	"sort"
+	"time"
+
+	"odea/shared/apiv3"
+)
+
+// UsageLineageEdge is one completed handoff from a session to its successor.
+type UsageLineageEdge struct {
+	PredecessorID int64
+	SuccessorID   int64
+	Trigger       HandoffTrigger
+	RequestedAt   time.Time
+	DoneAt        time.Time
+}
+
+// UsageLineageSession is a session of a chain as the steps show it.
+type UsageLineageSession struct {
+	ID           int64
+	Code         string
+	Role         string
+	Tool         string
+	Model        *string
+	BillingTier  apiv3.BillingTier
+	AccountLabel string
+	StartedAt    time.Time
+	EndedAt      *time.Time
+}
+
+// BuildUsageLineage returns the handoff chain of sessionID from the oldest
+// session to the newest, or nil when the session never handed over nor took
+// over (a chain of one is not a history). Each step carries the cause and
+// duration of the handoff that left it for the next step; the last step has
+// none. When a session handed over more than once, the earliest completed
+// handoff leads the chain, so the chain stays a line.
+func BuildUsageLineage(sessionID int64, edges []UsageLineageEdge, sessions []UsageLineageSession) []apiv3.UsageLineageStep {
+	next := make(map[int64]UsageLineageEdge)
+	prev := make(map[int64]int64)
+	sorted := append([]UsageLineageEdge(nil), edges...)
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].DoneAt.Before(sorted[j].DoneAt) })
+	for _, e := range sorted {
+		if _, taken := next[e.PredecessorID]; !taken {
+			next[e.PredecessorID] = e
+		}
+		if _, taken := prev[e.SuccessorID]; !taken {
+			prev[e.SuccessorID] = e.PredecessorID
+		}
+	}
+	root, seen := sessionID, map[int64]bool{sessionID: true}
+	for {
+		p, ok := prev[root]
+		if !ok || seen[p] {
+			break
+		}
+		seen[p], root = true, p
+	}
+	byID := make(map[int64]UsageLineageSession, len(sessions))
+	for _, s := range sessions {
+		byID[s.ID] = s
+	}
+	var steps []apiv3.UsageLineageStep
+	visited := map[int64]bool{}
+	for id, ok := root, true; ok && !visited[id]; {
+		visited[id] = true
+		s, known := byID[id]
+		if !known {
+			break
+		}
+		step := lineageStep(s)
+		e, hasNext := next[id]
+		if hasNext {
+			if _, nextKnown := byID[e.SuccessorID]; nextKnown {
+				cause := handoffEdgeCause(e.Trigger)
+				dur := int64(e.DoneAt.Sub(e.RequestedAt).Seconds())
+				if dur < 0 {
+					dur = 0
+				}
+				step.HandoffCause, step.HandoffDurationS = &cause, &dur
+			}
+		}
+		steps = append(steps, step)
+		id, ok = e.SuccessorID, hasNext
+	}
+	if len(steps) < 2 {
+		return nil
+	}
+	return steps
+}
+
+func handoffEdgeCause(t HandoffTrigger) apiv3.UsageHandoffCause {
+	if t == HandoffTriggerAuto {
+		return apiv3.UsageHandoffCauseContext
+	}
+	return apiv3.UsageHandoffCauseManual
+}
+
+func lineageStep(s UsageLineageSession) apiv3.UsageLineageStep {
+	step := apiv3.UsageLineageStep{
+		SessionID: s.ID, Tool: s.Tool, Model: s.Model,
+		StartedAt: s.StartedAt.UTC().Format(time.RFC3339Nano),
+	}
+	if s.Code != "" {
+		c := s.Code
+		step.Code = &c
+	}
+	if s.Role != "" {
+		r := s.Role
+		step.Role = &r
+	}
+	if s.BillingTier != "" {
+		t := s.BillingTier
+		step.BillingTier = &t
+	}
+	if s.AccountLabel != "" {
+		l := s.AccountLabel
+		step.AccountLabel = &l
+	}
+	if s.EndedAt != nil {
+		e := s.EndedAt.UTC().Format(time.RFC3339Nano)
+		step.EndedAt = &e
+	}
+	return step
+}

@@ -237,6 +237,7 @@ func (rt *Router) computeUsageView(
 		hs := domain.BuildUsageHandoffs(usageHandoffInputs(view.snap.Handoffs), filters.Since, filters.Until)
 		view.handoffs = &hs
 	}
+	rt.attachUsageLineage(ctx, actor, &view)
 	if view.loadErr == nil {
 		items := make([]apiv3.UsageSessionItem, 0, len(view.screen.Sessions))
 		for _, sess := range view.screen.Sessions {
@@ -380,4 +381,29 @@ func (rt *Router) handleUsage(w http.ResponseWriter, r *http.Request) {
 		Compare:       view.screen.Compare,
 		Sessions:      sessions,
 	})
+}
+
+// attachUsageLineage fills the lineage of the sessions that took part in a
+// handoff chain. A chain can run through sessions of other spaces, which an
+// agent must not see: an agent session never gets lineage. A failed read leaves
+// the lineage absent, never an empty chain.
+func (rt *Router) attachUsageLineage(ctx context.Context, actor domain.Actor, view *usageComputedView) {
+	if rt.deps.Sessions == nil || view.loadErr != nil || actor.Kind == domain.ActorSession || len(view.screen.Sessions) == 0 {
+		return
+	}
+	ids := make([]int64, 0, len(view.screen.Sessions))
+	for _, s := range view.screen.Sessions {
+		ids = append(ids, s.Item.ID)
+	}
+	data, err := rt.deps.Sessions.GetUsageLineage(ctx, actor.UserID, ids)
+	if err != nil {
+		return
+	}
+	for i := range view.screen.Sessions {
+		item := &view.screen.Sessions[i].Item
+		if steps := domain.BuildUsageLineage(item.ID, data.Edges, data.Sessions); steps != nil {
+			n := len(steps)
+			item.Lineage, item.LineageCount = steps, &n
+		}
+	}
 }
