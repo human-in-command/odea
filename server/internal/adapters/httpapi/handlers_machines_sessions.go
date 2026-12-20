@@ -99,7 +99,7 @@ func buildMachineOpenSessionItem(
 		Handle:            sr.Handle,
 		AgentType:         sr.AgentType,
 		WakeMode:          sr.WakeMode,
-		Wakeup:            machineWakeupJSON{Mode: string(sr.WakeMode), Source: "declaration", Yes: hasDeliverer, Reason: wakeupReason},
+		Wakeup:            machineWakeupJSON{Mode: sr.WakeMode, Source: "declaration", Yes: hasDeliverer, Reason: wakeupReason},
 		Waiting:           nil,
 		VocabularyVersion: 2,
 		Declaration:       declObj,
@@ -126,7 +126,7 @@ func buildMachineOpenSessionItem(
 		ColorHex:      nil,
 		Name:          sr.AgentName,
 		Machine:       mr.Name,
-		State:         liveState,
+		State:         domain.SessionState(liveState),
 		Presence:      presVal,
 		PresenceNote:  presNote,
 		PresenceAt:    nullableTimeStr(presAt),
@@ -144,7 +144,7 @@ func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) map[strin
 	defaultCaps := map[string]capabilityEntryJSON{
 		"odea/host.fs.browse": {
 			State:      domain.CapabilityAnswerNo,
-			Kind:       string(apiv3.CapabilityUnavailable),
+			Kind:       domain.CapabilityEntryKind(apiv3.CapabilityUnavailable),
 			ReasonCode: ptrOf(string(domain.NoticeNoConnectorHost)),
 			Level:      domain.CapabilityLevelMachine,
 		},
@@ -236,7 +236,7 @@ func buildInventoryToolsJSON(
 		}
 		invTools = append(invTools, inventoryToolJSON{
 			Tool:          tName,
-			State:         st,
+			State:         domain.ToolAccountState(st),
 			Installed:     installed,
 			Version:       decodeJSONStringPtr(tm["version"]),
 			SourceVersion: decodeJSONStringPtr(tm["source_version"]),
@@ -274,7 +274,7 @@ func buildInventoryRootsJSON(
 		}
 		invRoots = append(invRoots, inventoryRootJSON{
 			Path:     rPath,
-			State:    st,
+			State:    domain.ToolAccountState(st),
 			TrustNew: idx.chosenState(machineID, "trusted_root", rPath) == "confirmed",
 		})
 	}
@@ -306,7 +306,7 @@ func buildInventoryAccountsJSON(invRaw map[string]json.RawMessage) []inventoryAc
 		invAccounts = append(invAccounts, inventoryAccountJSON{
 			Provider:         stringFromRawMap(am, "provider", "fournisseur"),
 			Label:            decodeJSONStringPtr(lbl),
-			State:            normalizeInventoryState(stringFromRawMap(am, "state", "etat")),
+			State:            domain.ToolAccountState(normalizeInventoryState(stringFromRawMap(am, "state", "etat"))),
 			StableIdentifier: decodeJSONStringPtr(stabID),
 		})
 	}

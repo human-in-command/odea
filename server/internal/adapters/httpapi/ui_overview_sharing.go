@@ -418,7 +418,7 @@ func (rt *Router) loadOverviewSharingSummary(
 				ID:         th.id,
 				Subject:    th.subject,
 				Visibility: th.visibility,
-				State:      th.state,
+				State:      domain.ThreadState(th.state),
 			})
 		}
 		teamsOut = append(teamsOut, uiOverviewTeam{

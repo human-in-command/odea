@@ -13,20 +13,43 @@ const (
 	GuideStepAsk     = "ask"
 )
 
-// The state of one step: a step is done, the one to do now, or waiting for the previous.
+// GuideStepState is the state of one guide step: a step is done, the one to
+// do now, or waiting for the previous.
+type GuideStepState string
+
+// Guide step states.
 const (
-	GuideDone    = "done"
-	GuideCurrent = "current"
-	GuideTodo    = "todo"
+	GuideDone    GuideStepState = "done"
+	GuideCurrent GuideStepState = "current"
+	GuideTodo    GuideStepState = "todo"
 )
 
-// The state of a tool found on a machine, as the guide offers it.
+// AllGuideStepStates returns every guide step state.
+func AllGuideStepStates() []GuideStepState {
+	return []GuideStepState{GuideDone, GuideCurrent, GuideTodo}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s GuideStepState) Valid() bool { return inList(s, AllGuideStepStates()) }
+
+// GuideAgentState is the state of a tool found on a machine, as the guide offers it.
+type GuideAgentState string
+
+// Guide agent states.
 const (
 	// GuideToolReady: the owner approved it ("Use" was pressed).
-	GuideToolReady = "ready"
+	GuideToolReady GuideAgentState = "ready"
 	// GuideToolFound: detected, waiting for the owner's approval.
-	GuideToolFound = "found"
+	GuideToolFound GuideAgentState = "found"
 )
+
+// AllGuideAgentStates returns every guide agent state.
+func AllGuideAgentStates() []GuideAgentState {
+	return []GuideAgentState{GuideToolReady, GuideToolFound}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s GuideAgentState) Valid() bool { return inList(s, AllGuideAgentStates()) }
 
 // NewcomerTool is a tool installed on a machine of the person, with the owner's decision
 // ("confirmed", "excluded", or "" while none was taken) and whether the machine declared it
@@ -77,18 +100,18 @@ type NewcomerFacts struct {
 
 // GuideStep is one step and its state.
 type GuideStep struct {
-	ID    string `json:"id"`
-	State string `json:"state"`
+	ID    string         `json:"id"`
+	State GuideStepState `json:"state"`
 }
 
 // GuideAgent is a tool found on one of the person's machines.
 type GuideAgent struct {
-	MachineID int64  `json:"machine_id"`
-	Machine   string `json:"machine"`
-	Tool      string `json:"tool"`
-	Name      string `json:"name"`
-	Version   string `json:"version,omitempty"`
-	State     string `json:"state"`
+	MachineID int64           `json:"machine_id"`
+	Machine   string          `json:"machine"`
+	Tool      string          `json:"tool"`
+	Name      string          `json:"name"`
+	Version   string          `json:"version,omitempty"`
+	State     GuideAgentState `json:"state"`
 }
 
 // GuideTool is a tool to install, from the catalog.

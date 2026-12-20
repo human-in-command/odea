@@ -84,17 +84,17 @@ type reconnectCancelJSON struct {
 }
 
 type compactRequestJSON struct {
-	ID          int64   `json:"id"`
-	Type        string  `json:"type"`
-	State       string  `json:"state"`
-	SessionID   int64   `json:"session_id"`
-	Lane        *string `json:"lane"`
-	Reason      *string `json:"reason"`
-	HumanLine   *string `json:"human_line"`
-	Percentage  *int    `json:"percentage"`
-	RequestedAt string  `json:"requested_at"`
-	FinishedAt  *string `json:"finished_at"`
-	Result      *string `json:"result"`
+	ID          int64              `json:"id"`
+	Type        string             `json:"type"`
+	State       domain.ActionState `json:"state"`
+	SessionID   int64              `json:"session_id"`
+	Lane        *string            `json:"lane"`
+	Reason      *string            `json:"reason"`
+	HumanLine   *string            `json:"human_line"`
+	Percentage  *int               `json:"percentage"`
+	RequestedAt string             `json:"requested_at"`
+	FinishedAt  *string            `json:"finished_at"`
+	Result      *string            `json:"result"`
 }
 
 func (rt *Router) handleUIThreadPermissions(w http.ResponseWriter, r *http.Request) {
@@ -367,7 +367,7 @@ func (rt *Router) handleUIRequestCompact(w http.ResponseWriter, r *http.Request)
 	WriteJSON(w, status, compactRequestJSON{
 		ID:          res.ID,
 		Type:        res.Type,
-		State:       res.State,
+		State:       domain.ActionState(res.State),
 		SessionID:   res.SessionID,
 		Lane:        res.Lane,
 		Reason:      res.Reason,

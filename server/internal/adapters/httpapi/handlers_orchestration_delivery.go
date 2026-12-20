@@ -199,7 +199,7 @@ type deliveryBreadcrumbFromJSON struct {
 
 type deliveryBreadcrumbJSON struct {
 	ID        int64                      `json:"id"`
-	Kind      string                     `json:"kind"`
+	Kind      domain.BreadcrumbKind      `json:"kind"`
 	Line      string                     `json:"line"`
 	CreatedAt string                     `json:"created_at"`
 	Thread    deliveryThreadRefJSON      `json:"thread"`
@@ -227,7 +227,7 @@ type deliveryRequestJSON struct {
 
 type deliveryMessageJSON struct {
 	ID              int64                 `json:"id"`
-	Kind            string                `json:"kind"`
+	Kind            domain.MessageKind    `json:"kind"`
 	Content         string                `json:"content"`
 	CreatedAt       string                `json:"created_at"`
 	Thread          deliveryThreadRefJSON `json:"thread"`
@@ -240,7 +240,7 @@ type deliveryMessageJSON struct {
 }
 
 type deliveryItemJSON struct {
-	Kind       string                  `json:"kind"`
+	Kind       domain.DeliveryItemKind `json:"kind"`
 	Cursor     string                  `json:"cursor"`
 	Breadcrumb *deliveryBreadcrumbJSON `json:"breadcrumb,omitempty"`
 	Message    *deliveryMessageJSON    `json:"message,omitempty"`
@@ -277,7 +277,7 @@ func deliveryBreadcrumbItem(it domain.DeliveryItem) deliveryItemJSON {
 	}
 	bc := deliveryBreadcrumbJSON{
 		ID:        it.BreadcrumbID,
-		Kind:      it.BreadcrumbKind,
+		Kind:      domain.BreadcrumbKind(it.BreadcrumbKind),
 		Line:      it.Content,
 		CreatedAt: it.CreatedAt.UTC().Format(time.RFC3339Nano),
 		Thread: deliveryThreadRefJSON{
@@ -291,7 +291,7 @@ func deliveryBreadcrumbItem(it domain.DeliveryItem) deliveryItemJSON {
 		bc.External = &external
 	}
 	return deliveryItemJSON{
-		Kind:       "breadcrumb",
+		Kind:       domain.DeliveryItemKindBreadcrumb,
 		Cursor:     it.Cursor,
 		Breadcrumb: &bc,
 	}
@@ -336,7 +336,7 @@ func deliveryAuthorForItem(it domain.DeliveryItem) *deliveryAuthorJSON {
 func deliveryMessageItem(it domain.DeliveryItem) deliveryItemJSON {
 	msg := deliveryMessageJSON{
 		ID:        it.MessageID,
-		Kind:      it.MessageKind,
+		Kind:      domain.MessageKind(it.MessageKind),
 		Content:   it.Content,
 		CreatedAt: it.CreatedAt.UTC().Format(time.RFC3339Nano),
 		Thread: deliveryThreadRefJSON{
@@ -364,7 +364,7 @@ func deliveryMessageItem(it domain.DeliveryItem) deliveryItemJSON {
 		msg.AnsweredRequest = &answered
 	}
 	return deliveryItemJSON{
-		Kind:    "message",
+		Kind:    domain.DeliveryItemKindMessage,
 		Cursor:  it.Cursor,
 		Message: &msg,
 	}

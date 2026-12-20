@@ -180,7 +180,7 @@ func (r *failoverMarkedProjectRepo) ListInventoryChoicesByMachine(context.Contex
 	return []domain.InventoryChoice{
 		{
 			MachineID: 5,
-			Kind:      domain.ChoiceKindRepository,
+			Kind:      string(domain.ChoiceKindRepository),
 			Key:       "/srv/repo",
 			State:     domain.ChoiceStateConfirmed,
 		},

@@ -89,7 +89,7 @@ func TestUISessionsListJSONContract(t *testing.T) {
 	if item.Effort == nil || item.Effort.Level != "high" || item.Effort.Source != "requested" {
 		t.Fatalf("expected structured effort, got %#v", item.Effort)
 	}
-	if item.Level == nil || *item.Level != "expert" {
+	if item.Level == nil || string(*item.Level) != "expert" {
 		t.Fatalf("expected the high effort of claude-opus-5-5 to resolve to expert, got %#v", item.Level)
 	}
 	rawResolved, err := json.Marshal(item)

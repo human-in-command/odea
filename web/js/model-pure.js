@@ -192,6 +192,6 @@ export function modelPill(model, effort, level = null) {
   if (!title.length && lvl) {
     title.push(tp('modele.tip_level', { niveau: lvl.label }));
   }
-  const texte = lvl ? lvl.label : (eff ? `${brief} · ${eff}` : brief);
-  return { modele: brief, effort: eff, niveau: lvl, texte, titre: title.join('\n') };
+  const text = lvl ? lvl.label : (eff ? `${brief} · ${eff}` : brief);
+  return { modele: brief, effort: eff, niveau: lvl, texte: text, titre: title.join('\n') };
 }

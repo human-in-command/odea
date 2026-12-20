@@ -53,7 +53,7 @@ export function machineReadFailed(m) {
  * posts to `/ui/tool-accounts/{id}/marks`.
  */
 export function accountMarkToggles(c) {
-  const compte = c?.label || c?.provider_label || c?.provider || '';
+  const account = c?.label || c?.provider_label || c?.provider || '';
   const zdr = c?.zdr === 'yes' ? 'yes' : 'no';
   const supervised = c?.supervised === true;
   const state = tp(`machines.zdr_mark_${zdr}`);
@@ -66,14 +66,14 @@ export function accountMarkToggles(c) {
       // A strict 2-state choice: clicking the active answer changes nothing.
       noopWhenOn: true,
       label: tp(`machines.${value}_word`),
-      ariaLabel: tp('machines.zdr_mark_aria', { compte, valeur: tp(`machines.${value}_word`) }),
+      ariaLabel: tp('machines.zdr_mark_aria', { compte: account, valeur: tp(`machines.${value}_word`) }),
       cssClass: cssClass(zdr === value),
       body: { zdr: value },
     })),
     supervised: {
       on: supervised,
       label: `${supervised ? '✓' : '+'} ${tp('machines.supervised')}`,
-      ariaLabel: tp('machines.supervised_aria', { compte }),
+      ariaLabel: tp('machines.supervised_aria', { compte: account }),
       tip: tp('machines.supervised_tip'),
       cssClass: cssClass(supervised),
       body: { supervised: !supervised },

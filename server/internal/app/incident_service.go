@@ -91,7 +91,7 @@ func normalizeIncident(actor domain.Actor, in domain.ConnectorIncident, now time
 		uid := actor.UserID
 		ownerID = &uid
 	}
-	kind := domain.NormalizeIncidentKind(in.Kind)
+	kind := domain.NormalizeIncidentKind(string(in.Kind))
 	severity := domain.NormalizeIncidentSeverity(in.Severity)
 	machine := strings.TrimSpace(in.Machine)
 	if machine == "" {
@@ -106,7 +106,7 @@ func normalizeIncident(actor domain.Actor, in domain.ConnectorIncident, now time
 		occurredAt = now
 	}
 	return domain.ConnectorIncident{
-		Kind:        kind,
+		Kind:        domain.IncidentKind(kind),
 		Severity:    severity,
 		Machine:     machine,
 		OwnerUserID: ownerID,
@@ -122,11 +122,11 @@ func normalizeIncident(actor domain.Actor, in domain.ConnectorIncident, now time
 
 func (s *IncidentService) emitIncidentTelemetry(inc domain.ConnectorIncident) {
 	if s.metrics != nil {
-		s.metrics.IncConnectorIncident(inc.Kind, inc.Severity)
+		s.metrics.IncConnectorIncident(string(inc.Kind), inc.Severity)
 	}
 	attrs := []any{
 		slog.Int64("incident_id", inc.ID),
-		slog.String("kind", inc.Kind),
+		slog.String("kind", string(inc.Kind)),
 		slog.String("severity", inc.Severity),
 		slog.String("machine", inc.Machine),
 		slog.String("agent", inc.Agent),

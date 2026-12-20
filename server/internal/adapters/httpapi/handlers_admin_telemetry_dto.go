@@ -36,7 +36,7 @@ type handoffRecentJSON struct {
 	ID                 int64                `json:"id"`
 	SessionID          int64                `json:"session_id"`
 	AgentID            int64                `json:"agent_id"`
-	State              string               `json:"state"`
+	State              domain.HandoffState  `json:"state"`
 	RequesterKind      domain.RequesterKind `json:"requester_kind"`
 	RequesterHandle    string               `json:"requester_handle"`
 	EndMode            string               `json:"end_mode"`
@@ -59,8 +59,8 @@ type arbitrationSummaryJSON struct {
 }
 
 type arbitrationKindCountJSON struct {
-	Kind  string `json:"kind"`
-	Count int64  `json:"count"`
+	Kind  domain.ArbitrationKind `json:"kind"`
+	Count int64                  `json:"count"`
 }
 
 type arbitrationToolCountJSON struct {
@@ -69,16 +69,16 @@ type arbitrationToolCountJSON struct {
 }
 
 type arbitrationRecentJSON struct {
-	ID              int64           `json:"id"`
-	OwnerUserID     int64           `json:"owner_user_id"`
-	Kind            string          `json:"kind"`
-	RequestedLevel  string          `json:"requested_level"`
-	ChosenTool      string          `json:"chosen_tool"`
-	ChosenModel     string          `json:"chosen_model"`
-	AccountProvider string          `json:"account_provider"`
-	Reason          string          `json:"reason"`
-	QuotaSnapshot   json.RawMessage `json:"quota_snapshot"`
-	CreatedAt       time.Time       `json:"created_at"`
+	ID              int64                  `json:"id"`
+	OwnerUserID     int64                  `json:"owner_user_id"`
+	Kind            domain.ArbitrationKind `json:"kind"`
+	RequestedLevel  string                 `json:"requested_level"`
+	ChosenTool      string                 `json:"chosen_tool"`
+	ChosenModel     string                 `json:"chosen_model"`
+	AccountProvider string                 `json:"account_provider"`
+	Reason          string                 `json:"reason"`
+	QuotaSnapshot   json.RawMessage        `json:"quota_snapshot"`
+	CreatedAt       time.Time              `json:"created_at"`
 }
 
 type feedbackTelemetryJSON struct {

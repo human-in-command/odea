@@ -225,7 +225,7 @@ cas('mémoire thème : lit et écrit, et ne jette jamais (stockage absent ou ref
 
 cas('palettes : six valeurs, tout le reste vaut « editorial », mémoire sans erreur', () => {
   assert.equal(P.PALETTE_KEY, 'odea.palette');
-  assert.equal(P.PALETTE_DEFAUT, 'editorial');
+  assert.equal(P.DEFAULT_PALETTE, 'editorial');
   assert.deepEqual(P.PALETTES, ['editorial', 'sideral', 'emeraude', 'forge', 'obsidienne', 'nocturne']);
   assert.deepEqual(P.DUAL_PALETTES, P.PALETTES);
   for (const p of P.PALETTES) assert.equal(P.supportsLightPalette(p), true, `light mode supported for ${p}`);
