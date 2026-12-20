@@ -52,17 +52,17 @@ type attachmentTokenResponse struct {
 // Preview responses are discriminated by state and kind: each variant only
 // carries the keys its reader needs, exactly as the former untyped maps did.
 type attachmentPreviewImageResponse struct {
-	ID          int64                 `json:"id"`
-	State       string                `json:"state"`
-	Image       attachmentPreviewSize `json:"image"`
-	Kind        string                `json:"kind"`
-	Format      string                `json:"format"`
-	Width       int                   `json:"width"`
-	Height      int                   `json:"height"`
-	Animated    bool                  `json:"animated"`
-	ContentType string                `json:"content_type"`
-	Size        int64                 `json:"size"`
-	Name        string                `json:"name"`
+	ID          int64                         `json:"id"`
+	State       domain.AttachmentPreviewState `json:"state"`
+	Image       attachmentPreviewSize         `json:"image"`
+	Kind        domain.AttachmentPreviewKind  `json:"kind"`
+	Format      string                        `json:"format"`
+	Width       int                           `json:"width"`
+	Height      int                           `json:"height"`
+	Animated    bool                          `json:"animated"`
+	ContentType string                        `json:"content_type"`
+	Size        int64                         `json:"size"`
+	Name        string                        `json:"name"`
 }
 
 type attachmentPreviewSize struct {
@@ -72,15 +72,15 @@ type attachmentPreviewSize struct {
 }
 
 type attachmentPreviewZipResponse struct {
-	ID          int64                       `json:"id"`
-	State       string                      `json:"state"`
-	Zip         attachmentPreviewZip        `json:"zip"`
-	Kind        string                      `json:"kind"`
-	Entries     []attachmentPreviewZipEntry `json:"entries"`
-	Count       int                         `json:"count"`
-	ContentType string                      `json:"content_type"`
-	Size        int64                       `json:"size"`
-	Name        string                      `json:"name"`
+	ID          int64                         `json:"id"`
+	State       domain.AttachmentPreviewState `json:"state"`
+	Zip         attachmentPreviewZip          `json:"zip"`
+	Kind        domain.AttachmentPreviewKind  `json:"kind"`
+	Entries     []attachmentPreviewZipEntry   `json:"entries"`
+	Count       int                           `json:"count"`
+	ContentType string                        `json:"content_type"`
+	Size        int64                         `json:"size"`
+	Name        string                        `json:"name"`
 }
 
 type attachmentPreviewZip struct {
@@ -101,13 +101,13 @@ type attachmentPreviewZipEntry struct {
 }
 
 type attachmentPreviewPDFResponse struct {
-	ID          int64                `json:"id"`
-	State       string               `json:"state"`
-	PDF         attachmentPreviewPDF `json:"pdf"`
-	Kind        string               `json:"kind"`
-	ContentType string               `json:"content_type"`
-	Size        int64                `json:"size"`
-	Name        string               `json:"name"`
+	ID          int64                         `json:"id"`
+	State       domain.AttachmentPreviewState `json:"state"`
+	PDF         attachmentPreviewPDF          `json:"pdf"`
+	Kind        domain.AttachmentPreviewKind  `json:"kind"`
+	ContentType string                        `json:"content_type"`
+	Size        int64                         `json:"size"`
+	Name        string                        `json:"name"`
 }
 
 type attachmentPreviewPDF struct {
@@ -116,13 +116,13 @@ type attachmentPreviewPDF struct {
 }
 
 type attachmentPreviewVideoResponse struct {
-	ID          int64                  `json:"id"`
-	State       string                 `json:"state"`
-	Video       attachmentPreviewVideo `json:"video"`
-	Kind        string                 `json:"kind"`
-	ContentType string                 `json:"content_type"`
-	Size        int64                  `json:"size"`
-	Name        string                 `json:"name"`
+	ID          int64                         `json:"id"`
+	State       domain.AttachmentPreviewState `json:"state"`
+	Video       attachmentPreviewVideo        `json:"video"`
+	Kind        domain.AttachmentPreviewKind  `json:"kind"`
+	ContentType string                        `json:"content_type"`
+	Size        int64                         `json:"size"`
+	Name        string                        `json:"name"`
 }
 
 type attachmentPreviewVideo struct {
@@ -134,31 +134,31 @@ type attachmentPreviewVideo struct {
 // attachmentPreviewUnavailableKindResponse covers a typed payload the server
 // refuses to preview (undecodable image, protected PDF).
 type attachmentPreviewUnavailableKindResponse struct {
-	ID          int64  `json:"id"`
-	State       string `json:"state"`
-	Reason      string `json:"reason"`
-	Kind        string `json:"kind"`
-	ContentType string `json:"content_type"`
-	Size        int64  `json:"size"`
-	Name        string `json:"name"`
+	ID          int64                         `json:"id"`
+	State       domain.AttachmentPreviewState `json:"state"`
+	Reason      string                        `json:"reason"`
+	Kind        domain.AttachmentPreviewKind  `json:"kind"`
+	ContentType string                        `json:"content_type"`
+	Size        int64                         `json:"size"`
+	Name        string                        `json:"name"`
 }
 
 // attachmentPreviewFallbackResponse is the last resort for a content type the
 // preview endpoint does not handle.
 type attachmentPreviewFallbackResponse struct {
-	ID          int64  `json:"id"`
-	State       string `json:"state"`
-	Reason      string `json:"reason"`
-	ContentType string `json:"content_type"`
-	Size        int64  `json:"size"`
-	Name        string `json:"name"`
+	ID          int64                         `json:"id"`
+	State       domain.AttachmentPreviewState `json:"state"`
+	Reason      string                        `json:"reason"`
+	ContentType string                        `json:"content_type"`
+	Size        int64                         `json:"size"`
+	Name        string                        `json:"name"`
 }
 
 // attachmentPreviewRefusalResponse is the short form: nothing but the reason.
 type attachmentPreviewRefusalResponse struct {
-	ID     int64  `json:"id"`
-	State  string `json:"state"`
-	Reason string `json:"reason"`
+	ID     int64                         `json:"id"`
+	State  domain.AttachmentPreviewState `json:"state"`
+	Reason string                        `json:"reason"`
 }
 
 func attachmentToJSON(a domain.Attachment) attachmentResponse {
