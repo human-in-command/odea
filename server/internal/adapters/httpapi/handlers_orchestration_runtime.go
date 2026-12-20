@@ -78,11 +78,11 @@ func (rt *Router) handleConnectorReconnectStep(w http.ResponseWriter, r *http.Re
 }
 
 type connectorAckEntryJSON struct {
-	SessionID int64                    `json:"session_id"`
-	Taken     bool                     `json:"taken"`
-	Cursor    *string                  `json:"cursor,omitempty"`
-	Code      *domain.ConnectorAckCode `json:"code,omitempty"`
-	Cause     *string                  `json:"cause,omitempty"`
+	SessionID int64                   `json:"session_id"`
+	Taken     bool                    `json:"taken"`
+	Cursor    *string                 `json:"cursor,omitempty"`
+	Code      *domain.DeliveryAckCode `json:"code,omitempty"`
+	Cause     *string                 `json:"cause,omitempty"`
 }
 
 type connectorAcksResponseJSON struct {
@@ -126,7 +126,7 @@ func (rt *Router) handleConnectorAcks(w http.ResponseWriter, r *http.Request) {
 			cursor := res.Cursor
 			entry.Cursor = &cursor
 		} else {
-			code := domain.ConnectorAckCode(res.Code)
+			code := res.Code
 			entry.Code = &code
 			cause := res.Cause
 			entry.Cause = &cause
