@@ -70,9 +70,6 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 		f.RateLimited = OutOfCreditSign(f.ErrMessage) || OutOfCreditSign(output) || OutOfCreditSign(errs)
 	} else {
 		f.Settled = true
-		if conv != "" {
-			a.attachOnce(c, conv)
-		}
 		a.noteModel(c, text)
 	}
 	return f

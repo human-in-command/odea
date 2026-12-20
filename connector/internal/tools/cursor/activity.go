@@ -175,8 +175,9 @@ func (a *Agent) noteTokens(c *conversation, output string) {
 	if !ok {
 		return
 	}
+	convID := a.conversationOf(c)
 	a.Mu.Lock()
-	convID, folder := c.Conversation, a.cursorFolder
+	folder := a.cursorFolder
 	a.Mu.Unlock()
 	reqs, found := countTranscriptRequests(findTranscript(folder, convID))
 
