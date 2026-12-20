@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
 
 // UIPeopleMember describes one organization member on the People screen.

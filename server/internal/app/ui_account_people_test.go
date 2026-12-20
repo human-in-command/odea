@@ -46,7 +46,7 @@ func (s *stubUIAccountPeopleRepo) MarkUILoginSeen(context.Context, int64, int64,
 	return s.seenFound, nil
 }
 func (s *stubUIAccountPeopleRepo) ListUIMachineChoices(context.Context, int64) ([]ports.UIMachineChoiceRow, error) {
-	return []ports.UIMachineChoiceRow{{ID: 4, Key: "claude", Kind: domain.ChoiceKindTool, State: domain.ChoiceStateApproved}}, nil
+	return []ports.UIMachineChoiceRow{{ID: 4, Key: "claude", Kind: domain.ChoiceKindTool, State: domain.ChoiceStateConfirmed}}, nil
 }
 func (s *stubUIAccountPeopleRepo) ListMyPeopleOrgs(context.Context, int64) ([]ports.UIPeopleOrgSummary, error) {
 	return s.orgs, nil
