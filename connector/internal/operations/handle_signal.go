@@ -9,7 +9,6 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 func (sv *Service) signal(name string, f Signal, sig any, pid int, aPID bool) (out *pyjson.Object) {
@@ -110,13 +109,13 @@ func (sv *Service) localMetricOf(ident *local.Identification) (bool, *pyjson.Obj
 	}
 	cx, err := lc.ReadContext(sl)
 	if err != nil {
-		return true, pyjson.O("state", words.Wire(words.MetricState, contract.FailureState), "reason", err.Error())
+		return true, pyjson.O("state", contract.FailureState, "reason", err.Error())
 	}
 	if cx == nil {
 		return true, nil
 	}
 	if cx.State == contract.FailureState {
-		return true, pyjson.O("state", words.Wire(words.MetricState, contract.FailureState), "reason", cx.Reason)
+		return true, pyjson.O("state", contract.FailureState, "reason", cx.Reason)
 	}
 	if cx.Used <= 0 {
 		return true, nil
@@ -175,7 +174,7 @@ func localSessionOf(tool contract.Tool, ident *local.Identification, line *pyjso
 func contextMetric(tool contract.Tool, cx *contract.Context, sl *contract.LocalSession) *pyjson.Object {
 	out := pyjson.O("context_used", cx.Used)
 	if cx.Nature != "" {
-		out.Set("nature", words.Wire(words.MetricNature, string(cx.Nature)))
+		out.Set("nature", string(cx.Nature))
 	}
 	var model string
 	if lm, ok := tool.(contract.ReadsModel); ok && lm.ReadModelCondition(sl) == "" {
