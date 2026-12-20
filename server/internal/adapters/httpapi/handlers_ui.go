@@ -1,12 +1,8 @@
 package httpapi
 
 import (
-	"errors"
-	"fmt"
 	"net/http"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
@@ -164,67 +160,33 @@ func (rt *Router) handleUIGetDocument(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
+	if !rt.ensureUIService(w, r) {
+		return
+	}
 
-	var (
-		id, threadID, ownerUserID      int64
-		deckID                         *int64
-		subject, title, content        string
-		handle, agentName, machineName string
-		agentType                      string
-		createdAt                      time.Time
-		archivedAt                     *time.Time
-		archivedBy                     *string
-		audience                       *string
-		pinnedAt                       *time.Time
-		pinnedBy                       *string
-		version                        *int
-	)
-	err = rt.deps.DB.QueryRow(r.Context(), `
-		SELECT d.id, d.thread_id, t.subject, d.deck_id, d.title,
-		       COALESCE((SELECT b.content FROM blocks b WHERE b.deck_id = d.deck_id ORDER BY b.position ASC LIMIT 1), d.content),
-		       COALESCE(a.name || '@' || m.name, ''), a.name, m.name, a.agent_type,
-		       COALESCE(a.user_id, m.owner_user_id, 0),
-		       d.created_at, d.archived_at, d.archived_by,
-		       dk.audience, dk.pinned_at, dk.pinned_by,
-		       COALESCE((SELECT b.version FROM blocks b WHERE b.deck_id = d.deck_id ORDER BY b.position ASC LIMIT 1), 1)
-		FROM documents d
-		JOIN threads t ON t.id = d.thread_id
-		LEFT JOIN decks dk ON dk.id = d.deck_id
-		JOIN agents a ON a.id = d.created_by
-		JOIN machines m ON m.id = a.machine_id
-		WHERE d.id = $1
-		  AND `+userSeesThreadSQL("t", "$2")+`
-	`, docID, actor.UserID).Scan(
-		&id, &threadID, &subject, &deckID, &title, &content,
-		&handle, &agentName, &machineName, &agentType,
-		&ownerUserID,
-		&createdAt, &archivedAt, &archivedBy,
-		&audience, &pinnedAt, &pinnedBy, &version,
-	)
+	row, err := rt.deps.UI.GetUIDocument(r.Context(), actor, docID)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Document not found.", "Verify the document ID."))
-			return
-		}
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("get ui document %d: %w", docID, err))
+		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	aud := "human"
-	if audience != nil && *audience != "" {
-		aud = *audience
+	if row.Audience != nil && *row.Audience != "" {
+		aud = *row.Audience
 	}
 	ver := 1
-	if version != nil && *version > 0 {
-		ver = *version
+	if row.Version != nil && *row.Version > 0 {
+		ver = *row.Version
 	}
+	handle := row.Handle
+	machine := row.MachineName
 	author := uiDocumentAuthor{
 		Handle:    &handle,
-		Name:      agentName,
-		Machine:   &machineName,
-		AgentType: agentType,
+		Name:      row.AgentName,
+		Machine:   &machine,
+		AgentType: row.AgentType,
 	}
-	if isForeignOwner(actor.UserID, ownerUserID) {
-		if !isHumanAgentType(agentType) {
+	if isForeignOwner(actor.UserID, row.OwnerUserID) {
+		if !isHumanAgentType(row.AgentType) {
 			author.Handle = nil
 		}
 		author.Machine = nil
@@ -232,25 +194,25 @@ func (rt *Router) handleUIGetDocument(w http.ResponseWriter, r *http.Request) {
 		author.Externe = true
 	}
 	out := uiDocumentDetailResponse{
-		ID:            id,
-		ThreadID:      threadID,
-		ThreadSubject: subject,
-		DeckID:        deckID,
-		Title:         title,
-		Content:       content,
+		ID:            row.ID,
+		ThreadID:      row.ThreadID,
+		ThreadSubject: row.ThreadSubject,
+		DeckID:        row.DeckID,
+		Title:         row.Title,
+		Content:       row.Content,
 		Version:       ver,
 		Audience:      aud,
-		Pinned:        pinnedAt != nil,
-		PinnedAt:      nullableTimeStr(pinnedAt),
-		PinnedBy:      derefStrPtr(pinnedBy),
+		Pinned:        row.PinnedAt != nil,
+		PinnedAt:      nullableTimeStr(row.PinnedAt),
+		PinnedBy:      derefStrPtr(row.PinnedBy),
 		Author:        author,
-		CreatedAt:     createdAt.UTC().Format(time.RFC3339Nano),
-		ArchivedAt:    nullableTimeStr(archivedAt),
-		ArchivedBy:    derefStrPtr(archivedBy),
+		CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339Nano),
+		ArchivedAt:    nullableTimeStr(row.ArchivedAt),
+		ArchivedBy:    derefStrPtr(row.ArchivedBy),
 		SecretLike:    make([]string, 0),
 	}
-	if deckID != nil && rt.deps.Content != nil {
-		if deck, dErr := rt.deps.Content.GetDeck(r.Context(), actor, threadID, *deckID, queryBool(r, "archived")); dErr == nil {
+	if row.DeckID != nil && rt.deps.Content != nil {
+		if deck, dErr := rt.deps.Content.GetDeck(r.Context(), actor, row.ThreadID, *row.DeckID, queryBool(r, "archived")); dErr == nil {
 			blocks := make([]blockResponse, 0, len(deck.Blocks))
 			for _, b := range deck.Blocks {
 				blocks = append(blocks, blockToJSON(b))
@@ -259,7 +221,7 @@ func (rt *Router) handleUIGetDocument(w http.ResponseWriter, r *http.Request) {
 			out.Blocks = &blocks
 		}
 	}
-	if refs := rt.resolveTextRefs(r.Context(), actor, content); refs != nil {
+	if refs := rt.resolveTextRefs(r.Context(), actor, row.Content); refs != nil {
 		out.Refs = refs
 	}
 	WriteJSON(w, http.StatusOK, out)
