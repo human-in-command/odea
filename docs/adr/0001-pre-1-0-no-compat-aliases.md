@@ -1,7 +1,7 @@
 # ADR 0001: No Compatibility Aliases Before 1.0
 
 - **Date**: 2026-12-08
-- **Status**: Accepted
+- **Status**: Accepted for 0.x, replaced by [ADR 0002](0002-frozen-public-contract-between-major-versions.md) from 1.0.0
 
 ## Context
 

@@ -4,8 +4,8 @@ How changes are recorded, how a version is cut, and how connector binaries reach
 
 ## Versioning
 
-- [Semantic Versioning](https://semver.org/). Before `1.0.0`, a minor bump (`0.x.0`) may break the CLI or API; a patch (`0.x.y`) does not.
-- No compatibility aliases before 1.0: a rename ships atomically with all callers, docs and tests ([ADR 0001](../docs/adr/0001-pre-1-0-no-compat-aliases.md)).
+- [Semantic Versioning](https://semver.org/). The public contract breaks only in a major version; a minor version adds, a patch fixes ([ADR 0002](../docs/adr/0002-frozen-public-contract-between-major-versions.md) says what the contract covers).
+- No double names: a rename inside the project ships at once with all callers, docs and tests; a rename in the public contract waits for the next major version.
 - The server, the image and the connector share one version, carried by the Git tag `v<version>`, placed by the PO on a green `main`.
 
 ### Test versions and stable versions
@@ -30,7 +30,7 @@ How changes are recorded, how a version is cut, and how connector binaries reach
 
 ## PR Titles and Release Notes
 
-Release notes are generated automatically from merged pull requests when a version tag is pushed; there is no hand-written changelog file.
+The GitHub release notes are generated automatically from merged pull requests when a version tag is pushed. [`CHANGELOG.md`](../CHANGELOG.md) is separate and hand-written: a short summary of each stable version, linking to its release notes, added in a pull request just before the tag.
 
 - **PR title convention** (enforced by CI): `<type>[!]: <summary> (#<issue>)`
   - Allowed `<type>`: `feat`, `fix`, `perf`, `refactor`, `docs`, `ci`, `chore`, `test`.
