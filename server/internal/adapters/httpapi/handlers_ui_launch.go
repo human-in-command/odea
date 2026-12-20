@@ -37,12 +37,12 @@ type launchRepoJSON struct {
 }
 
 type launchUnavailableOfferJSON struct {
-	Deprecated bool   `json:"deprecated,omitempty"`
-	Family     string `json:"family,omitempty"`
-	Level      string `json:"level,omitempty"`
-	Machine    string `json:"machine,omitempty"`
-	Reason     string `json:"reason,omitempty"`
-	Tool       string `json:"tool,omitempty"`
+	Deprecated bool                   `json:"deprecated,omitempty"`
+	Family     string                 `json:"family,omitempty"`
+	Level      domain.CognitiveLevel  `json:"level,omitempty"`
+	Machine    string                 `json:"machine,omitempty"`
+	Reason     string                 `json:"reason,omitempty"`
+	Tool       string                 `json:"tool,omitempty"`
 }
 
 type launchOffersResponseJSON struct {
