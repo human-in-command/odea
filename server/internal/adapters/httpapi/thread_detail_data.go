@@ -13,7 +13,7 @@ func (rt *Router) loadDetailHuman(ctx context.Context, userID int64) (humanAgent
 		return 0, ""
 	}
 	humanName, _ = rt.deps.Messaging.GetUserDisplayNameOrLogin(ctx, userID)
-	humanAgentID, _ = rt.deps.Messaging.GetHumanAgentIDForUser(ctx, userID)
+	humanAgentID, _ = rt.deps.Messaging.GetDetailHumanAgentID(ctx, userID)
 	return humanAgentID, humanName
 }
 

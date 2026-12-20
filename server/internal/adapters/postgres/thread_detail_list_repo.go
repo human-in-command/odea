@@ -17,6 +17,14 @@ func (r *MessagingRepo) GetUserDisplayNameOrLogin(ctx context.Context, userID in
 	return name, nil
 }
 
+func (r *MessagingRepo) GetDetailHumanAgentID(ctx context.Context, userID int64) (int64, error) {
+	var humanAgentID int64
+	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+				SELECT id FROM agents WHERE user_id = $1 AND agent_type IN ('human', 'humain') ORDER BY id ASC LIMIT 1
+			`, userID).Scan(&humanAgentID)
+	return humanAgentID, nil
+}
+
 func (r *MessagingRepo) GetHumanAgentIDForUser(ctx context.Context, userID int64) (int64, error) {
 	var humanAgentID int64
 	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `

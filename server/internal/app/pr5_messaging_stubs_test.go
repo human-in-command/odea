@@ -41,6 +41,9 @@ func (r *stubLivenessRepo) ListThreadDecisionRows(context.Context, int64, int64,
 func (r *stubLivenessRepo) GetUserDisplayNameOrLogin(context.Context, int64) (string, error) {
 	return "", nil
 }
+func (r *stubLivenessRepo) GetDetailHumanAgentID(context.Context, int64) (int64, error) {
+	return 0, nil
+}
 func (r *stubLivenessRepo) GetHumanAgentIDForUser(context.Context, int64) (int64, error) {
 	return 0, nil
 }
@@ -117,6 +120,9 @@ func (r *lot1aMsgRepo) ListThreadDecisionRows(context.Context, int64, int64, int
 func (r *lot1aMsgRepo) GetUserDisplayNameOrLogin(context.Context, int64) (string, error) {
 	return "", nil
 }
+func (r *lot1aMsgRepo) GetDetailHumanAgentID(context.Context, int64) (int64, error) {
+	return 0, nil
+}
 func (r *lot1aMsgRepo) GetHumanAgentIDForUser(context.Context, int64) (int64, error) {
 	return 0, nil
 }
@@ -192,6 +198,9 @@ func (r *entryMandateStubRepo) ListThreadDecisionRows(context.Context, int64, in
 }
 func (r *entryMandateStubRepo) GetUserDisplayNameOrLogin(context.Context, int64) (string, error) {
 	return "", nil
+}
+func (r *entryMandateStubRepo) GetDetailHumanAgentID(context.Context, int64) (int64, error) {
+	return 0, nil
 }
 func (r *entryMandateStubRepo) GetHumanAgentIDForUser(context.Context, int64) (int64, error) {
 	return 0, nil

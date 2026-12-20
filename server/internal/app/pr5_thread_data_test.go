@@ -59,6 +59,10 @@ func (s *stubPR5DataRepo) GetUserDisplayNameOrLogin(context.Context, int64) (str
 	s.repoCalledCount++
 	return s.userDisplay, nil
 }
+func (s *stubPR5DataRepo) GetDetailHumanAgentID(context.Context, int64) (int64, error) {
+	s.repoCalledCount++
+	return s.humanAgentID, nil
+}
 func (s *stubPR5DataRepo) GetHumanAgentIDForUser(context.Context, int64) (int64, error) {
 	s.repoCalledCount++
 	return s.humanAgentID, nil
@@ -167,6 +171,9 @@ func TestPR5ThreadDataDelegationsParity(t *testing.T) {
 	if _, _ = svc.GetUserDisplayNameOrLogin(ctx, 0); repo.repoCalledCount != 0 {
 		t.Fatalf("expected userID<=0 short-circuit")
 	}
+	if _, _ = svc.GetDetailHumanAgentID(ctx, 0); repo.repoCalledCount != 0 {
+		t.Fatalf("expected userID<=0 short-circuit")
+	}
 	if _, _ = svc.GetHumanAgentIDForUser(ctx, 0); repo.repoCalledCount != 0 {
 		t.Fatalf("expected userID<=0 short-circuit")
 	}
@@ -225,6 +232,9 @@ func TestPR5ThreadDataDelegationsParity(t *testing.T) {
 	}
 	if got, err := svc.GetUserDisplayNameOrLogin(ctx, 1); err != nil || got != "Louis" {
 		t.Fatalf("GetUserDisplayNameOrLogin = %q, %v", got, err)
+	}
+	if got, err := svc.GetDetailHumanAgentID(ctx, 1); err != nil || got != 9 {
+		t.Fatalf("GetDetailHumanAgentID = %d, %v", got, err)
 	}
 	if got, err := svc.GetHumanAgentIDForUser(ctx, 1); err != nil || got != 9 {
 		t.Fatalf("GetHumanAgentIDForUser = %d, %v", got, err)

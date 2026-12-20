@@ -15,6 +15,14 @@ func (s *MessagingService) GetUserDisplayNameOrLogin(ctx context.Context, userID
 	return s.repo.GetUserDisplayNameOrLogin(ctx, userID)
 }
 
+// GetDetailHumanAgentID returns the first human agent ID belonging to userID.
+func (s *MessagingService) GetDetailHumanAgentID(ctx context.Context, userID int64) (int64, error) {
+	if userID <= 0 {
+		return 0, nil
+	}
+	return s.repo.GetDetailHumanAgentID(ctx, userID)
+}
+
 // GetHumanAgentIDForUser returns the first human agent ID belonging to userID.
 func (s *MessagingService) GetHumanAgentIDForUser(ctx context.Context, userID int64) (int64, error) {
 	if userID <= 0 {

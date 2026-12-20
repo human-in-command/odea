@@ -77,6 +77,7 @@ type ThreadNextWakeupRaw struct {
 // ThreadDetailListRepository loads viewer, thread detail, and thread list read-model rows.
 type ThreadDetailListRepository interface {
 	GetUserDisplayNameOrLogin(ctx context.Context, userID int64) (string, error)
+	GetDetailHumanAgentID(ctx context.Context, userID int64) (int64, error)
 	GetHumanAgentIDForUser(ctx context.Context, userID int64) (int64, error)
 	ListRepoColors(ctx context.Context, userID int64) ([]RepoColorRow, error)
 	ListThreadGuestsRaw(ctx context.Context, threadID int64) ([]ThreadGuestRaw, error)
