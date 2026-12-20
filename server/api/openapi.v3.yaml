@@ -8076,9 +8076,10 @@ paths:
       summary: 'Entrust a secret in thread'
       tags:
         - agents
-      security: &id004
+      security:
         - MachineToken: []
           SessionHeader: []
+        - InterfaceCookie: []
       parameters:
         - name: thread_id
           in: path
