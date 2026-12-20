@@ -76,6 +76,9 @@ type uiUsageSessionItem struct {
 	// [bar, input, output, cache read, cache write], the empty bars left out
 	Bars            [][5]int64                     `json:"bars"`
 	CacheEfficiency *domain.SessionCacheEfficiency `json:"cache_efficiency"`
+	Measures        *apiv3.UsageMeasureTotals      `json:"measures,omitempty"`
+	Lineage         []apiv3.UsageLineageStep       `json:"lineage,omitempty"`
+	LineageCount    *int                           `json:"lineage_count,omitempty"`
 }
 
 // uiUsageNamedGroup is one "repositories" or "launchers" entry.
@@ -128,6 +131,13 @@ type uiUsageResponse struct {
 	BarCount        int                                 `json:"bar_count"`
 	MeasuredSince   *string                             `json:"measured_since"`
 	CacheEfficiency []domain.ToolCacheEfficiency        `json:"cache_efficiency"`
+	Filter          *apiv3.UsageFilterState             `json:"filter,omitempty"`
+	Headline        *apiv3.UsageHeadline                `json:"headline,omitempty"`
+	Subscriptions   *apiv3.UsageSubscriptionsSummary    `json:"subscriptions,omitempty"`
+	Handoffs        *apiv3.UsageHandoffsSummary         `json:"handoffs,omitempty"`
+	ContextCost     *apiv3.UsageContextCostSummary      `json:"context_cost,omitempty"`
+	Rhythm          *apiv3.UsageRhythm                  `json:"rhythm,omitempty"`
+	Compare         *apiv3.UsageCompare                 `json:"compare,omitempty"`
 }
 
 // usageBillingTierPtr exposes a typed billing tier as a non-nil pointer, or nil when

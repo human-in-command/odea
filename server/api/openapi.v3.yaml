@@ -22335,6 +22335,787 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ScheduledWakeupPayload'
+    Apiv3UsageAccountActivity:
+      type: object
+      required:
+      - account_label
+      - active_seconds_7d
+      - available
+      - billing_tier
+      - calls_24h
+      - calls_7d
+      - calls_measure_24h
+      - calls_measure_7d
+      - last_activity_at
+      - provider
+      - sessions_24h
+      - sessions_7d
+      - tool_account_id
+      properties:
+        account_label:
+          type: string
+        active_seconds_7d:
+          type: integer
+        available:
+          type: boolean
+        billing_tier:
+          type: string
+          enum:
+          - local
+          - free
+          - paid
+        calls_24h:
+          type:
+          - integer
+          - 'null'
+        calls_7d:
+          type:
+          - integer
+          - 'null'
+        calls_measure_24h:
+          type: string
+          enum:
+          - measured
+          - not_reported
+        calls_measure_7d:
+          type: string
+          enum:
+          - measured
+          - not_reported
+        last_activity_at:
+          type:
+          - string
+          - 'null'
+        provider:
+          type: string
+        sessions_24h:
+          type: integer
+        sessions_7d:
+          type: integer
+        tool_account_id:
+          type: integer
+    Apiv3UsageCompare:
+      type: object
+      required:
+      - group_by
+      - rows
+      - sessions
+      - total
+      properties:
+        group_by:
+          type: string
+          enum:
+          - level
+          - billing_tier
+          - tool
+          - account
+          - model
+          - project
+          - thread
+          - session
+        rows:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageCompareRow'
+        sessions:
+          type: integer
+        total:
+          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+    Apiv3UsageCompareRow:
+      type: object
+      required:
+      - billing_tier
+      - color
+      - key
+      - label
+      - measures
+      - sessions
+      - share_pct
+      - tool_account_id
+      properties:
+        billing_tier:
+          type:
+          - string
+          - 'null'
+          enum:
+          - local
+          - free
+          - paid
+          - null
+        color:
+          type:
+          - integer
+          - 'null'
+        key:
+          type: string
+        label:
+          type: string
+        measures:
+          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+        sessions:
+          type: integer
+        share_pct:
+          type:
+          - number
+          - 'null'
+        tool_account_id:
+          type:
+          - integer
+          - 'null'
+    Apiv3UsageContextCostBucket:
+      type: object
+      required:
+      - avg_cost_usd
+      - bucket
+      - calls
+      properties:
+        avg_cost_usd:
+          type:
+          - number
+          - 'null'
+        bucket:
+          type: string
+          enum:
+          - lt_100k
+          - 100k_200k
+          - 200k_300k
+          - gt_300k
+        calls:
+          type: integer
+    Apiv3UsageContextCostSummary:
+      type: object
+      required:
+      - buckets
+      - since
+      - until
+      properties:
+        buckets:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageContextCostBucket'
+        since:
+          type: string
+        until:
+          type: string
+    Apiv3UsageFilterState:
+      type: object
+      required:
+      - billing_tier
+      - from
+      - group_by
+      - level
+      - metric
+      - project
+      - slice_from
+      - slice_to
+      - to
+      - tool
+      - tool_account_id
+      - window
+      properties:
+        billing_tier:
+          type:
+          - string
+          - 'null'
+          enum:
+          - local
+          - free
+          - paid
+          - null
+        from:
+          type: string
+        group_by:
+          type: string
+          enum:
+          - level
+          - billing_tier
+          - tool
+          - account
+          - model
+          - project
+          - thread
+          - session
+        level:
+          type:
+          - string
+          - 'null'
+          enum:
+          - basic
+          - standard
+          - advanced
+          - expert
+          - max
+          - null
+        metric:
+          type: string
+          enum:
+          - calls
+          - input
+          - cache_write
+          - cache_read
+          - output
+        project:
+          type:
+          - string
+          - 'null'
+        slice_from:
+          type:
+          - string
+          - 'null'
+        slice_to:
+          type:
+          - string
+          - 'null'
+        to:
+          type: string
+        tool:
+          type:
+          - string
+          - 'null'
+        tool_account_id:
+          type:
+          - integer
+          - 'null'
+        window:
+          type: string
+          enum:
+          - 15m
+          - 1h
+          - 5h
+          - 24h
+          - 7d
+          - 30d
+          - 90d
+          - all
+          - custom
+    Apiv3UsageHandoffCauseStats:
+      type: object
+      required:
+      - cause
+      - failed
+      - median_duration_s
+      - succeeded
+      properties:
+        cause:
+          type: string
+          enum:
+          - context
+          - quota
+          - manual
+        failed:
+          type: integer
+        median_duration_s:
+          type:
+          - integer
+          - 'null'
+        succeeded:
+          type: integer
+    Apiv3UsageHandoffsSummary:
+      type: object
+      required:
+      - by_cause
+      - failed
+      - median_duration_s
+      - since
+      - sleep
+      - succeeded
+      - until
+      properties:
+        by_cause:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageHandoffCauseStats'
+        failed:
+          type: integer
+        median_duration_s:
+          type:
+          - integer
+          - 'null'
+        since:
+          type: string
+        sleep:
+          $ref: '#/components/schemas/Apiv3UsageSleepSummary'
+        succeeded:
+          type: integer
+        until:
+          type: string
+    Apiv3UsageHeadline:
+      type: object
+      required:
+      - affected_count
+      - case
+      - free_calls
+      - free_share_pct
+      - full_at
+      - handoffs_succeeded
+      - handoffs_total
+      - local_calls
+      - local_share_pct
+      - measures
+      - paid_calls
+      - paid_share_pct
+      - primary_account_id
+      - primary_account_label
+      - primary_scope
+      - primary_window
+      - resets_at
+      - sessions
+      - since
+      - until
+      - wakes_count
+      properties:
+        affected_count:
+          type: integer
+        case:
+          type: string
+          enum:
+          - exhausted
+          - runs_out
+          - holds
+          - insufficient
+        free_calls:
+          type:
+          - integer
+          - 'null'
+        free_share_pct:
+          type:
+          - number
+          - 'null'
+        full_at:
+          type:
+          - string
+          - 'null'
+        handoffs_succeeded:
+          type: integer
+        handoffs_total:
+          type: integer
+        local_calls:
+          type:
+          - integer
+          - 'null'
+        local_share_pct:
+          type:
+          - number
+          - 'null'
+        measures:
+          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+        paid_calls:
+          type:
+          - integer
+          - 'null'
+        paid_share_pct:
+          type:
+          - number
+          - 'null'
+        primary_account_id:
+          type:
+          - integer
+          - 'null'
+        primary_account_label:
+          type:
+          - string
+          - 'null'
+        primary_scope:
+          type:
+          - string
+          - 'null'
+        primary_window:
+          type:
+          - string
+          - 'null'
+        resets_at:
+          type:
+          - string
+          - 'null'
+        sessions:
+          type: integer
+        since:
+          type: string
+        until:
+          type: string
+        wakes_count:
+          type: integer
+    Apiv3UsageLineageStep:
+      type: object
+      required:
+      - account_label
+      - billing_tier
+      - code
+      - ended_at
+      - handoff_cause
+      - handoff_duration_s
+      - model
+      - role
+      - session_id
+      - started_at
+      - tool
+      properties:
+        account_label:
+          type:
+          - string
+          - 'null'
+        billing_tier:
+          type:
+          - string
+          - 'null'
+          enum:
+          - local
+          - free
+          - paid
+          - null
+        code:
+          type:
+          - string
+          - 'null'
+        ended_at:
+          type:
+          - string
+          - 'null'
+        handoff_cause:
+          type:
+          - string
+          - 'null'
+          enum:
+          - context
+          - quota
+          - manual
+          - null
+        handoff_duration_s:
+          type:
+          - integer
+          - 'null'
+        model:
+          type:
+          - string
+          - 'null'
+        role:
+          type:
+          - string
+          - 'null'
+        session_id:
+          type: integer
+        started_at:
+          type: string
+        tool:
+          type: string
+    Apiv3UsageMeasureMedians:
+      type: object
+      required:
+      - cache_read
+      - cache_write
+      - calls
+      - input
+      - output
+      properties:
+        cache_read:
+          type:
+          - number
+          - 'null'
+        cache_write:
+          type:
+          - number
+          - 'null'
+        calls:
+          type:
+          - number
+          - 'null'
+        input:
+          type:
+          - number
+          - 'null'
+        output:
+          type:
+          - number
+          - 'null'
+    Apiv3UsageMeasureTotals:
+      type: object
+      required:
+      - cache_read
+      - cache_read_partial
+      - cache_write
+      - cache_write_partial
+      - calls
+      - calls_partial
+      - input
+      - input_partial
+      - output
+      - output_partial
+      - total_input
+      - total_input_partial
+      properties:
+        cache_read:
+          type:
+          - integer
+          - 'null'
+        cache_read_partial:
+          type: boolean
+        cache_write:
+          type:
+          - integer
+          - 'null'
+        cache_write_partial:
+          type: boolean
+        calls:
+          type:
+          - integer
+          - 'null'
+        calls_partial:
+          type: boolean
+        input:
+          type:
+          - integer
+          - 'null'
+        input_partial:
+          type: boolean
+        output:
+          type:
+          - integer
+          - 'null'
+        output_partial:
+          type: boolean
+        total_input:
+          type:
+          - integer
+          - 'null'
+        total_input_partial:
+          type: boolean
+    Apiv3UsagePaidQuotaReserve:
+      type: object
+      required:
+      - calls
+      - calls_measure
+      - consumed_pct
+      - previous_cycle
+      - tokens
+      properties:
+        calls:
+          type:
+          - integer
+          - 'null'
+        calls_measure:
+          type: string
+          enum:
+          - measured
+          - not_reported
+        consumed_pct:
+          type:
+          - number
+          - 'null'
+        previous_cycle:
+          type: boolean
+        tokens:
+          type:
+          - integer
+          - 'null'
+    Apiv3UsagePaidQuotaWindow:
+      type: object
+      required:
+      - account_label
+      - cache_duration_s
+      - elapsed_pct
+      - full_at
+      - full_earliest
+      - full_latest
+      - provider
+      - recent_pace
+      - reserve
+      - resets_at
+      - scope
+      - tool_account_id
+      - usual_pace
+      - utilization
+      - verdict
+      - window
+      properties:
+        account_label:
+          type: string
+        cache_duration_s:
+          type:
+          - integer
+          - 'null'
+        elapsed_pct:
+          type:
+          - number
+          - 'null'
+        full_at:
+          type:
+          - string
+          - 'null'
+        full_earliest:
+          type:
+          - string
+          - 'null'
+        full_latest:
+          type:
+          - string
+          - 'null'
+        provider:
+          type: string
+        recent_pace:
+          type:
+          - number
+          - 'null'
+        reserve:
+          oneOf:
+          - $ref: '#/components/schemas/Apiv3UsagePaidQuotaReserve'
+          - type: 'null'
+        resets_at:
+          type:
+          - string
+          - 'null'
+        scope:
+          type: string
+        tool_account_id:
+          type: integer
+        usual_pace:
+          type:
+          - number
+          - 'null'
+        utilization:
+          type:
+          - number
+          - 'null'
+        verdict:
+          type: string
+          enum:
+          - full
+          - runs_out
+          - likely_runs_out
+          - likely_holds
+          - holds
+          - unknown
+        window:
+          type: string
+    Apiv3UsageRhythm:
+      type: object
+      required:
+      - bar_count
+      - bars
+      - median
+      - slice
+      - step_s
+      properties:
+        bar_count:
+          type: integer
+        bars:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageRhythmBar'
+        median:
+          $ref: '#/components/schemas/Apiv3UsageMeasureMedians'
+        slice:
+          oneOf:
+          - $ref: '#/components/schemas/Apiv3UsageSliceRange'
+          - type: 'null'
+        step_s:
+          type: integer
+    Apiv3UsageRhythmBar:
+      type: object
+      required:
+      - bar
+      - end
+      - measures
+      - start
+      properties:
+        bar:
+          type: integer
+        by_group:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3UsageRhythmBarGroup'
+        end:
+          type: string
+        measures:
+          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+        start:
+          type: string
+    Apiv3UsageRhythmBarGroup:
+      type: object
+      required:
+      - key
+      - measures
+      properties:
+        key:
+          type: string
+        measures:
+          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+    Apiv3UsageSleepSummary:
+      type: object
+      required:
+      - closed
+      - hibernated
+      - wake_failed
+      - woken
+      properties:
+        closed:
+          type: integer
+        hibernated:
+          type: integer
+        wake_failed:
+          type: integer
+        woken:
+          type: integer
+    Apiv3UsageSliceRange:
+      type: object
+      required:
+      - end_bar
+      - from
+      - measures
+      - sessions
+      - start_bar
+      - to
+      properties:
+        end_bar:
+          type: integer
+        from:
+          type: string
+        measures:
+          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+        sessions:
+          type: integer
+        start_bar:
+          type: integer
+        to:
+          type: string
+    Apiv3UsageSubscriptionsSummary:
+      type: object
+      required:
+      - free
+      - local
+      - paid
+      - since
+      - until
+      properties:
+        free:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageAccountActivity'
+        local:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageAccountActivity'
+        paid:
+          type:
+          - array
+          - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsagePaidQuotaWindow'
+        since:
+          type: string
+        until:
+          type: string
     UsageGroupPayload:
       type: object
       properties:
@@ -22353,6 +23134,16 @@ components:
       type: object
       properties:
         bar_count: {}
+        compare:
+          $ref: '#/components/schemas/Apiv3UsageCompare'
+        context_cost:
+          $ref: '#/components/schemas/Apiv3UsageContextCostSummary'
+        filter:
+          $ref: '#/components/schemas/Apiv3UsageFilterState'
+        handoffs:
+          $ref: '#/components/schemas/Apiv3UsageHandoffsSummary'
+        headline:
+          $ref: '#/components/schemas/Apiv3UsageHeadline'
         launchers:
           type: array
           items:
@@ -22367,6 +23158,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/UsageGroupPayload'
+        rhythm:
+          $ref: '#/components/schemas/Apiv3UsageRhythm'
         sessions:
           type: array
           items:
@@ -22426,7 +23219,15 @@ components:
                 nullable: true
                 enum: [basic, standard, advanced, expert, max]
                 description: Launch intelligence level (basic, standard, advanced, expert, max), falling back to the resolved session level
+              lineage:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Apiv3UsageLineageStep'
+              lineage_count:
+                type: integer
               machine: {}
+              measures:
+                $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
               model: {}
               open: {}
               output: {}
@@ -22444,6 +23245,8 @@ components:
               tokens: {}
         since: {}
         step_s: {}
+        subscriptions:
+          $ref: '#/components/schemas/Apiv3UsageSubscriptionsSummary'
         threads:
           type: array
           items:
@@ -22471,9 +23274,13 @@ components:
           enum:
           - 15m
           - 1h
-          - 6h
+          - 5h
           - 24h
           - 7d
+          - 30d
+          - 90d
+          - all
+          - custom
     VersionBody:
       properties:
         title:

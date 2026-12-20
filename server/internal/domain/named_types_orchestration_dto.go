@@ -172,53 +172,42 @@ func AllLaunchModelSources() []LaunchModelSource {
 // Valid reports whether s is one of the closed list.
 func (s LaunchModelSource) Valid() bool { return inList(s, AllLaunchModelSources()) }
 
-// QuotaForecastVerdict is the verdict of a quota forecast.
-type QuotaForecastVerdict string
+// QuotaForecastVerdict aliases apiv3.QuotaForecastVerdict so domain, httpapi,
+// and connector share the closed list defined once in shared/apiv3.
+type QuotaForecastVerdict = apiv3.QuotaForecastVerdict
 
 // Quota forecast verdicts.
 const (
-	QuotaForecastVerdictFull          QuotaForecastVerdict = QuotaFull
-	QuotaForecastVerdictRunsOut       QuotaForecastVerdict = QuotaRunsOut
-	QuotaForecastVerdictLikelyRunsOut QuotaForecastVerdict = QuotaLikelyRunsOut
-	QuotaForecastVerdictLikelyHolds   QuotaForecastVerdict = QuotaLikelyHolds
-	QuotaForecastVerdictHolds         QuotaForecastVerdict = QuotaHolds
-	QuotaForecastVerdictUnknown       QuotaForecastVerdict = QuotaUnknown
+	QuotaForecastVerdictFull          = apiv3.QuotaForecastVerdictFull
+	QuotaForecastVerdictRunsOut       = apiv3.QuotaForecastVerdictRunsOut
+	QuotaForecastVerdictLikelyRunsOut = apiv3.QuotaForecastVerdictLikelyRunsOut
+	QuotaForecastVerdictLikelyHolds   = apiv3.QuotaForecastVerdictLikelyHolds
+	QuotaForecastVerdictHolds         = apiv3.QuotaForecastVerdictHolds
+	QuotaForecastVerdictUnknown       = apiv3.QuotaForecastVerdictUnknown
 )
 
 // AllQuotaForecastVerdicts returns every quota forecast verdict.
 func AllQuotaForecastVerdicts() []QuotaForecastVerdict {
-	return []QuotaForecastVerdict{
-		QuotaForecastVerdictFull, QuotaForecastVerdictRunsOut, QuotaForecastVerdictLikelyRunsOut,
-		QuotaForecastVerdictLikelyHolds, QuotaForecastVerdictHolds, QuotaForecastVerdictUnknown,
-	}
+	return apiv3.AllQuotaForecastVerdicts()
 }
 
-// Valid reports whether v is one of the closed list.
-func (v QuotaForecastVerdict) Valid() bool { return inList(v, AllQuotaForecastVerdicts()) }
-
-// CognitiveLevel is a launch intelligence tier slug (LevelRoles). An empty
-// value means no level was resolved; unknown stored values are kept as-is.
-type CognitiveLevel string
+// CognitiveLevel aliases apiv3.CognitiveLevel so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type CognitiveLevel = apiv3.CognitiveLevel
 
 // Cognitive levels.
 const (
-	CognitiveLevelBasic    CognitiveLevel = "basic"
-	CognitiveLevelStandard CognitiveLevel = "standard"
-	CognitiveLevelAdvanced CognitiveLevel = "advanced"
-	CognitiveLevelExpert   CognitiveLevel = "expert"
-	CognitiveLevelMax      CognitiveLevel = "max"
+	CognitiveLevelBasic    = apiv3.CognitiveLevelBasic
+	CognitiveLevelStandard = apiv3.CognitiveLevelStandard
+	CognitiveLevelAdvanced = apiv3.CognitiveLevelAdvanced
+	CognitiveLevelExpert   = apiv3.CognitiveLevelExpert
+	CognitiveLevelMax      = apiv3.CognitiveLevelMax
 )
 
 // AllCognitiveLevels returns every cognitive level.
 func AllCognitiveLevels() []CognitiveLevel {
-	return []CognitiveLevel{
-		CognitiveLevelBasic, CognitiveLevelStandard, CognitiveLevelAdvanced,
-		CognitiveLevelExpert, CognitiveLevelMax,
-	}
+	return apiv3.AllCognitiveLevels()
 }
-
-// Valid reports whether l is one of the closed list.
-func (l CognitiveLevel) Valid() bool { return inList(l, AllCognitiveLevels()) }
 
 // SessionEndMode is how ending a session from the sessions list would proceed.
 type SessionEndMode string
