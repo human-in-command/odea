@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -69,137 +68,31 @@ func (rt *Router) handleListDeckRemarks(w http.ResponseWriter, r *http.Request) 
 // threads the actor can read. It returns the page, which holds one more row than
 // the limit when there is a next page, and the total number of remarks readable.
 func (rt *Router) loadDeckRemarkPage(ctx context.Context, actor domain.Actor, threadID, deckID, afterID int64, limit int) ([]deckRemarkItem, int, error) {
-	candidateTIDs, err := rt.loadDeckRemarkThreadIDs(ctx, deckID)
+	rows, total, err := rt.deps.Content.LoadDeckRemarkPage(ctx, actor, threadID, deckID, afterID, limit)
 	if err != nil {
 		return nil, 0, err
 	}
-	readableTIDs, err := rt.readableRemarkThreadIDs(ctx, actor, threadID, candidateTIDs)
-	if err != nil {
-		return nil, 0, err
-	}
-	var total int
-	_ = rt.deps.DB.QueryRow(ctx, `
-		SELECT COUNT(*) FROM block_remarks WHERE deck_id = $1 AND thread_id = ANY($2::bigint[])
-	`, deckID, readableTIDs).Scan(&total)
-	items, err := rt.loadDeckRemarkItems(ctx, actor, deckID, readableTIDs, afterID, limit)
-	if err != nil {
-		return nil, 0, err
-	}
-	return items, total, nil
-}
-
-// loadDeckRemarkThreadIDs lists the threads holding remarks on a deck.
-func (rt *Router) loadDeckRemarkThreadIDs(ctx context.Context, deckID int64) ([]int64, error) {
-	tidRows, err := rt.deps.DB.Query(ctx, `
-		SELECT DISTINCT thread_id FROM block_remarks WHERE deck_id = $1
-	`, deckID)
-	if err != nil {
-		return nil, fmt.Errorf("list deck remark threads %d: %w", deckID, err)
-	}
-	defer tidRows.Close()
-	var candidateTIDs []int64
-	for tidRows.Next() {
-		var tid int64
-		if scanErr := tidRows.Scan(&tid); scanErr == nil {
-			candidateTIDs = append(candidateTIDs, tid)
-		}
-	}
-	tidRows.Close()
-	return candidateTIDs, nil
-}
-
-// readableRemarkThreadIDs keeps the candidate threads the actor may read.
-func (rt *Router) readableRemarkThreadIDs(ctx context.Context, actor domain.Actor, threadID int64, candidateTIDs []int64) ([]int64, error) {
-	readableMap, err := rt.deps.Content.FilterReadableThreadIDs(ctx, actor, threadID, candidateTIDs)
-	if err != nil {
-		return nil, err
-	}
-	readableTIDs := make([]int64, 0, len(readableMap))
-	for tid, ok := range readableMap {
-		if ok {
-			readableTIDs = append(readableTIDs, tid)
-		}
-	}
-	return readableTIDs, nil
-}
-
-// loadDeckRemarkItems reads the remarks of a deck after afterID, in id order, up to
-// limit+1 rows, and shapes each one as a list item.
-func (rt *Router) loadDeckRemarkItems(ctx context.Context, actor domain.Actor, deckID int64, readableTIDs []int64, afterID int64, limit int) ([]deckRemarkItem, error) {
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT
-			br.id, br.block_id, br.thread_id, br.body, br.at, br.anchor, br.anchor_version,
-			br.resolved_at, br.resolved_by,
-			a.id, a.name, m.name, a.agent_type, a.repo,
-			br.by_session, s.code, s.role,
-			b.version
-		FROM block_remarks br
-		JOIN agents a ON a.id = br.by_agent
-		JOIN machines m ON m.id = a.machine_id
-		LEFT JOIN sessions s ON s.id = br.by_session
-		LEFT JOIN blocks b ON b.id = br.block_id
-		WHERE br.deck_id = $1 AND br.thread_id = ANY($2::bigint[]) AND br.id > $3
-		ORDER BY br.id ASC
-		LIMIT $4
-	`, deckID, readableTIDs, afterID, limit+1)
-	if err != nil {
-		return nil, fmt.Errorf("list deck remarks %d: %w", deckID, err)
-	}
-	defer rows.Close()
-
-	items := make([]deckRemarkItem, 0)
-	for rows.Next() {
-		var (
-			id             int64
-			blockID        *int64
-			remarkThreadID int64
-			body           string
-			at             time.Time
-			anchorRaw      []byte
-			anchorVer      *int
-			resolvedAt     *time.Time
-			resolvedBy     *string
-			author         domain.ActorIdentity
-			sessionCode    *string
-			sessionRole    *string
-			blockVersion   *int
-		)
-		if err := rows.Scan(
-			&id, &blockID, &remarkThreadID, &body, &at, &anchorRaw, &anchorVer,
-			&resolvedAt, &resolvedBy,
-			&author.AgentID, &author.Name, &author.Machine, &author.AgentType, &author.Repo,
-			&author.SessionID, &sessionCode, &sessionRole,
-			&blockVersion,
-		); err != nil {
-			return nil, fmt.Errorf("scan deck remark: %w", err)
-		}
-		if sessionCode != nil {
-			author.SessionCode = *sessionCode
-		}
-		if sessionRole != nil {
-			author.SessionRole = *sessionRole
-		}
-		anchor, anchorState := deckRemarkAnchor(anchorRaw, anchorVer, blockVersion)
-		rt.maskActorIdentitiesForViewer(ctx, actor.UserID, &author)
+	items := make([]deckRemarkItem, 0, len(rows))
+	for _, row := range rows {
+		rm := row.Remark
+		anchor, anchorState := deckRemarkAnchor(rm.Anchor, rm.AnchorVersion, row.BlockVersion)
+		rt.maskActorIdentitiesForViewer(ctx, actor.UserID, &rm.Author)
 		items = append(items, deckRemarkItem{
-			ID:            id,
-			Block:         blockID,
-			BlockID:       blockID,
-			ThreadID:      remarkThreadID,
-			Body:          body,
-			Author:        actorIdentityToJSON(author),
-			CreatedAt:     at.UTC().Format(time.RFC3339Nano),
+			ID:            rm.ID,
+			Block:         rm.BlockID,
+			BlockID:       rm.BlockID,
+			ThreadID:      rm.ThreadID,
+			Body:          rm.Body,
+			Author:        actorIdentityToJSON(rm.Author),
+			CreatedAt:     rm.At.UTC().Format(time.RFC3339Nano),
 			Anchor:        anchor,
-			AnchorVersion: anchorVer,
+			AnchorVersion: rm.AnchorVersion,
 			AnchorState:   anchorState,
-			ResolvedAt:    timeTextOrNil(resolvedAt),
-			ResolvedBy:    derefStrPtr(resolvedBy),
+			ResolvedAt:    timeTextOrNil(rm.ResolvedAt),
+			ResolvedBy:    rm.ResolvedBy,
 		})
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate deck remarks: %w", err)
-	}
-	return items, nil
+	return items, total, nil
 }
 
 func (rt *Router) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
@@ -261,39 +154,20 @@ func (rt *Router) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	now := rt.deps.Clock.Now().UTC()
-	var (
-		remarkID    int64
-		remarkRound int
-	)
-	// A global remark belongs to the deck's current round, like a block remark: without
-	// it, it fell to round 1 and vanished from every later round (#134).
-	err = rt.deps.DB.QueryRow(r.Context(), `
-		INSERT INTO block_remarks (block_id, deck_id, thread_id, round, body, by_agent, by_session, at)
-		VALUES (NULL, $1, $2, (SELECT GREATEST(COALESCE(round, 1), 1) FROM decks WHERE id = $1), $3, $4, $5, $6)
-		RETURNING id, round
-	`, deckID, threadID, text, byAgent, bySession, now).Scan(&remarkID, &remarkRound)
+	res, err := rt.deps.Content.AddDeckGlobalRemark(r.Context(), deckID, threadID, text, byAgent, bySession)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("insert deck global remark: %w", err))
+		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	var author domain.ActorIdentity
-	_ = rt.deps.DB.QueryRow(r.Context(), `
-		SELECT a.id, a.name, m.name, a.agent_type, a.repo
-		FROM agents a JOIN machines m ON m.id = a.machine_id
-		WHERE a.id = $1
-	`, byAgent).Scan(&author.AgentID, &author.Name, &author.Machine, &author.AgentType, &author.Repo)
-	author.SessionID = bySession
-
-	at := now.Format(time.RFC3339Nano)
+	at := res.At.Format(time.RFC3339Nano)
 	WriteJSON(w, http.StatusCreated, globalRemarkCreatedResponse{
 		DocumentID: deckID,
 		Remark: globalRemarkResponse{
-			ID:        remarkID,
-			Round:     remarkRound,
-			Body:      text,
-			By:        actorIdentityToJSON(author),
-			Author:    actorIdentityToJSON(author),
+			ID:        res.RemarkID,
+			Round:     res.Round,
+			Body:      res.Body,
+			By:        actorIdentityToJSON(res.Author),
+			Author:    actorIdentityToJSON(res.Author),
 			At:        at,
 			CreatedAt: at,
 		},
@@ -361,24 +235,7 @@ func (rt *Router) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 	anchorVersion := body.AnchorVersion
 	anchorResumed := false
 	if replyTo != nil && len(anchorBytes) == 0 {
-		var (
-			parentAnchor        []byte
-			parentAnchorVersion *int
-		)
-		err := rt.deps.DB.QueryRow(r.Context(), `
-			SELECT anchor, anchor_version
-			FROM block_remarks
-			WHERE id = $1 AND block_id = $2
-		`, *replyTo, blockID).Scan(&parentAnchor, &parentAnchorVersion)
-		if err == nil {
-			if trimmed := bytes.TrimSpace(parentAnchor); len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
-				anchorBytes = trimmed
-				if anchorVersion == nil {
-					anchorVersion = parentAnchorVersion
-				}
-				anchorResumed = true
-			}
-		}
+		anchorBytes, anchorVersion, anchorResumed = rt.deps.Content.ResolveParentRemarkAnchor(r.Context(), *replyTo, blockID, anchorVersion)
 	}
 	rm, err := rt.deps.Content.AddBlockRemark(r.Context(), actor, threadID, blockID, app.AddBlockRemarkInput{
 		Body:          body.Body,
@@ -405,44 +262,7 @@ func (rt *Router) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) loadOpenHumanDeckRemarks(ctx context.Context, deckID, threadID int64, humanIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error) {
-	if len(humanIDs) == 0 {
-		return nil, nil
-	}
-	allMyRemarks := make([]domain.BlockRemark, 0)
-	rRows, rErr := rt.deps.DB.Query(ctx, `
-		SELECT id, block_id, deck_id, thread_id, body, by_agent, at, anchor, anchor_version
-		FROM block_remarks
-		WHERE deck_id = $1 AND thread_id = $2 AND resolved_at IS NULL AND by_agent = ANY($3)
-		ORDER BY id ASC
-	`, deckID, threadID, humanIDs)
-	if rErr != nil {
-		return nil, fmt.Errorf("load human remarks: %w", rErr)
-	}
-	defer rRows.Close()
-	for rRows.Next() {
-		var rm domain.BlockRemark
-		if scanErr := rRows.Scan(&rm.ID, &rm.BlockID, &rm.DeckID, &rm.ThreadID, &rm.Body, &rm.ByAgent, &rm.At, &rm.Anchor, &rm.AnchorVersion); scanErr == nil {
-			allMyRemarks = append(allMyRemarks, rm)
-		}
-	}
-	myRemarks := allMyRemarks
-	if sinceRemID != nil {
-		filtered := make([]domain.BlockRemark, 0, len(allMyRemarks))
-		for _, rm := range allMyRemarks {
-			if rm.ID > *sinceRemID {
-				filtered = append(filtered, rm)
-			}
-		}
-		if len(filtered) > 0 {
-			myRemarks = filtered
-		}
-	}
-	if rt.deps.Content != nil {
-		if hasGW, gwErr := rt.deps.Content.ThreadHasActiveGateway(ctx, threadID); gwErr == nil && hasGW {
-			myRemarks = domain.FilterDeckRemarksForGateway(myRemarks, threadID)
-		}
-	}
-	return myRemarks, nil
+	return rt.deps.Content.LoadOpenHumanDeckRemarks(ctx, deckID, threadID, humanIDs, sinceRemID)
 }
 
 func (rt *Router) handleResolveRemark(w http.ResponseWriter, r *http.Request) {

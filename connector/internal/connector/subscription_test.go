@@ -38,7 +38,7 @@ func TestToolSubscriptions(t *testing.T) {
 		t.Fatalf("a tool on two accounts says nothing: %v", n)
 	}
 	excluded := &Connector{Providers: []contract.Provider{keyedProvider{"k:1", "cursor-agent"}}, Journal: func(string) {},
-		choices: Choices{"comptes": {"k:1": "exclu"}}}
+		choices: Choices{"tool_accounts": {"k:1": "excluded"}}}
 	if n := excluded.toolSubscriptions(); len(n) != 0 {
 		t.Fatalf("an excluded account says nothing: %v", n)
 	}

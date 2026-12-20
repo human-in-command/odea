@@ -23,7 +23,7 @@ func TestThreadsAndThreadShowGoalAndAge(t *testing.T) {
 		}`),
 		object(t, `{
 			"id": 259, "subject": "Assistant", "state": "ouvert", "palier": "frais",
-			"created_by": {"handle": "emma@agora"}, "created_at": "2026-10-12T13:59:00Z",
+			"created_by": {"handle": "emma@odea"}, "created_at": "2026-10-12T13:59:00Z",
 			"goal": "But initial", "goal_stale": true, "goal_date": "12/10",
 			"participants": [], "me": {"participant": true}
 		}`),

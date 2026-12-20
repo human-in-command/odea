@@ -9,7 +9,7 @@
   // what detection proposed: they are set on the Machines screen.
   const ordre = [['outil', 'tools'], ['racine', 'roots'], ['ancien', 'legacy']];
   // The naming rule, said at the field (the server's RE_MACHINE).
-  const RE_MACHINE = /^(?!agora$)[a-z0-9][a-z0-9-]{0,62}$/;  // "agora" is reserved
+  const RE_MACHINE = /^(?!odea$)[a-z0-9][a-z0-9-]{0,62}$/;  // "odea" is reserved
   const REGLE_NOM = T('name_rule');
   let detection = null, fin = 0, envoye = false, ensuite = '';
   let verif = null, verifTimer = null, verifSeq = 0;
@@ -101,7 +101,7 @@
         const r = await fetch('/api/verifier-nom?machine=' + encodeURIComponent(nom));
         const v = await r.json();
         if (seq !== verifSeq) return;
-        verif = v.etat ? v : null;
+        verif = v.state ? v : null;
         if (verif) montrerVerif(verif); else { st.textContent = ''; }
       } catch (e) { /* validation will tell the rest */ }
     }, initial ? 0 : 400);
@@ -109,10 +109,10 @@
 
   function montrerVerif(v) {
     const st = $('nom-etat'); st.textContent = '';
-    st.className = 'nom-etat ' + ({ libre: 'ok', existe: 'warn', retiree: 'warn', liee: 'warn' }[v.etat] || 'faint');
-    const cle = { libre: 'name_free', existe: 'name_taken',
-      retiree: v.fusionnee ? 'name_merged' : 'name_retired', liee: 'name_bound' }[v.etat];
-    const t = cle ? T(cle, { machine: v.machine, into: v.fusionnee }) : dit(v.message || '');
+    st.className = 'nom-etat ' + ({ free: 'ok', exists: 'warn', retired: 'warn', linked: 'warn' }[v.state] || 'faint');
+    const cle = { free: 'name_free', exists: 'name_taken',
+      retired: v.merged_into ? 'name_merged' : 'name_retired', linked: 'name_bound' }[v.state];
+    const t = cle ? T(cle, { machine: v.machine, into: v.merged_into }) : dit(v.message || '');
     if (t) st.appendChild(el('div', '', t));
   }
 

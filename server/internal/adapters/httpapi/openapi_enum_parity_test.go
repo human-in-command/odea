@@ -143,11 +143,13 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllRepositoryAlertKinds()),
 			valuesOf(apiv3.AllEnrollmentKinds()),
 			valuesOf(domain.AllMachineKinds()),
+			valuesOf(domain.AllChoiceKinds()),
 		}},
 		{property: "level", minEnums: 6, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllCapabilityLevels()),
 			valuesOf(domain.AllCognitiveLevels()),
 			valuesOf(append(domain.AllCognitiveLevels(), "")),
+			valuesOf(domain.AllEffortLevels()),
 		}},
 		{property: "window", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllUsageWindowNames())}},
 		{property: "cache_write_measure", exact: true, minEnums: 5, lists: []map[string]bool{valuesOf(apiv3.AllMeasureStates())}},
@@ -155,6 +157,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "reliability", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllQuotaReliabilities())}},
 		{property: "mode", minEnums: 1, lists: []map[string]bool{
 			valuesOf(domain.AllSessionEndModes()),
+			valuesOf(domain.AllTerminateModes()),
 			{"odea_only": true, "launch": true, "none": true, "outside_launch": true, "process": true},
 		}},
 		{property: "code", minEnums: 4, lists: []map[string]bool{
@@ -176,6 +179,20 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllHumanReadStates()),
 			valuesOf(domain.AllAvailabilityActivityStates()),
 			valuesOf(domain.AllOrgAccountStates()),
+			valuesOf(domain.AllActivityStates()),
+			valuesOf(domain.AllAccountCreditStates()),
+			valuesOf(domain.AllDeckStates()),
+			valuesOf(domain.AllGatewayPresenceStates()),
+			valuesOf(domain.AllGatewayProposalWireStates()),
+			valuesOf(domain.AllGuideAgentStates()),
+			valuesOf(domain.AllGuideStepStates()),
+			valuesOf(domain.AllHumanPresenceStates()),
+			valuesOf(domain.AllInvitePendingStates()),
+			valuesOf(domain.AllLaunchFailureStates()),
+			valuesOf(domain.AllMessageSecretStates()),
+			valuesOf(domain.AllPendingInviteStates()),
+			valuesOf(apiv3.AllPresenceStates()),
+			valuesOf(domain.AllThreadSheetStates()),
 		}},
 	}
 	for _, c := range cases {

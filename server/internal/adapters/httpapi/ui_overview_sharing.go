@@ -49,56 +49,36 @@ func (rt *Router) loadOverviewAvailabilities(ctx context.Context, userID int64, 
 		topLevelLiaisons:  make([]uiOverviewLiaison, 0),
 		agentsByTeam:      make(map[int64][]uiOverviewTeamAgent),
 	}
-	if rt.deps.DB == nil || userID <= 0 {
+	if rt.deps.UI == nil || userID <= 0 {
 		return out
 	}
 
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT av.id, av.agent_id, a.name, a.agent_type,
-		       m.owner_user_id, COALESCE(NULLIF(u.display_name, ''), u.login),
-		       av.team_id, tm.name, org.id, org.name,
-		       av.direction, av.expires_at,
-		       av.liaison_session_id, s.code, COALESCE(s.role, ''), s.ended_at
-		FROM availabilities av
-		JOIN agents a ON a.id = av.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		JOIN users u ON u.id = m.owner_user_id
-		JOIN teams tm ON tm.id = av.team_id
-		JOIN organizations org ON org.id = tm.organization_id
-		LEFT JOIN sessions s ON s.id = av.liaison_session_id
-		WHERE av.revoked_at IS NULL
-		  AND (av.expires_at IS NULL OR av.expires_at > $2)
-		  AND (
-		    m.owner_user_id = $1
-		    OR EXISTS (
-		      SELECT 1
-		      FROM team_members tmem
-		      LEFT JOIN memberships mb ON mb.organization_id = tm.organization_id AND mb.user_id = tmem.user_id
-		      WHERE tmem.team_id = av.team_id
-		        AND tmem.user_id = $1
-		        AND COALESCE(mb.role, 'member') <> 'guest'
-		    )
-		  )
-		ORDER BY av.team_id ASC, a.name ASC, av.id ASC
-	`, userID, now)
+	rows, err := rt.deps.UI.ListOverviewAvailabilities(ctx, userID, now)
 	if err != nil {
 		return out
 	}
-	defer rows.Close()
 
-	var rawRows []overviewAvailabilityRow
+	rawRows := make([]overviewAvailabilityRow, 0, len(rows))
 	var foreignAgentIDs []int64
 	var availTeamIDs []int64
-	for rows.Next() {
-		var r overviewAvailabilityRow
-		if err := rows.Scan(
-			&r.id, &r.agentID, &r.agentName, &r.agentType,
-			&r.ownerUserID, &r.ownerDisplayName,
-			&r.teamID, &r.teamName, &r.orgID, &r.orgName,
-			&r.direction, &r.expiresAt,
-			&r.liaisonSessionID, &r.liaisonCode, &r.liaisonRole, &r.liaisonEndedAt,
-		); err != nil {
-			continue
+	for _, av := range rows {
+		r := overviewAvailabilityRow{
+			id:               av.ID,
+			agentID:          av.AgentID,
+			agentName:        av.AgentName,
+			agentType:        av.AgentType,
+			ownerUserID:      av.OwnerUserID,
+			ownerDisplayName: av.OwnerDisplayName,
+			teamID:           av.TeamID,
+			teamName:         av.TeamName,
+			orgID:            av.OrgID,
+			orgName:          av.OrgName,
+			direction:        av.Direction,
+			expiresAt:        av.ExpiresAt,
+			liaisonSessionID: av.LiaisonSessionID,
+			liaisonCode:      av.LiaisonCode,
+			liaisonRole:      av.LiaisonRole,
+			liaisonEndedAt:   av.LiaisonEndedAt,
 		}
 		if r.ownerUserID != userID && !domain.IsHumanAgentType(r.agentType) && !domain.IsGuestAgentType(r.agentType) {
 			foreignAgentIDs = append(foreignAgentIDs, r.agentID)
@@ -222,7 +202,7 @@ func (rt *Router) loadOverviewSharingSummary(
 		Organizations: orgsOut,
 		Teams:         teamsOut,
 	}
-	if rt.deps.DB == nil || userID <= 0 {
+	if rt.deps.UI == nil || userID <= 0 {
 		return sharingOut, orgsOut, teamsOut
 	}
 
@@ -237,26 +217,21 @@ func (rt *Router) loadOverviewSharingSummary(
 	teamSeen := make(map[int64]struct{})
 	hasNonDefaultTeam := false
 
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT tm.id, tm.name, tm.is_default, org.id, org.name
-		FROM teams tm
-		JOIN organizations org ON org.id = tm.organization_id
-		JOIN team_members tmem ON tmem.team_id = tm.id AND tmem.user_id = $1
-		LEFT JOIN memberships mb ON mb.organization_id = org.id AND mb.user_id = $1
-		WHERE COALESCE(mb.role, 'member') <> 'guest'
-		ORDER BY org.id ASC, tm.is_default DESC, tm.name ASC, tm.id ASC
-	`, userID); err == nil {
-		for rows.Next() {
-			var ti teamInfo
-			if rows.Scan(&ti.id, &ti.name, &ti.isDefault, &ti.orgID, &ti.orgName) == nil {
-				allTeams = append(allTeams, ti)
-				teamSeen[ti.id] = struct{}{}
-				if !ti.isDefault {
-					hasNonDefaultTeam = true
-				}
+	if rows, err := rt.deps.UI.ListOverviewUserTeams(ctx, userID); err == nil {
+		for _, row := range rows {
+			ti := teamInfo{
+				id:        row.ID,
+				name:      row.Name,
+				isDefault: row.IsDefault,
+				orgID:     row.OrgID,
+				orgName:   row.OrgName,
+			}
+			allTeams = append(allTeams, ti)
+			teamSeen[ti.id] = struct{}{}
+			if !ti.isDefault {
+				hasNonDefaultTeam = true
 			}
 		}
-		rows.Close()
 	}
 
 	// Only expose organization and team metadata when the user has a non-default team or active sharing.
@@ -300,36 +275,15 @@ func (rt *Router) loadOverviewSharingSummary(
 	}
 
 	membersByTeam := make(map[int64][]uiOverviewTeamMember, len(teamIDs))
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT tmem.team_id, u.id, COALESCE(NULLIF(u.display_name, ''), u.login),
-		       EXISTS (
-		         SELECT 1
-		         FROM machines m
-		         WHERE m.owner_user_id = u.id
-		           AND m.kind = 'machine'
-		           AND m.is_operator = FALSE
-		           AND m.is_interface = FALSE
-		           AND m.retired_at IS NULL
-		       ) AS has_machine
-		FROM team_members tmem
-		JOIN users u ON u.id = tmem.user_id
-		WHERE tmem.team_id = ANY($1::bigint[])
-		ORDER BY tmem.team_id ASC, COALESCE(NULLIF(u.display_name, ''), u.login) ASC, u.id ASC
-	`, teamIDs); err == nil {
-		for rows.Next() {
-			var tid, uid int64
-			var displayName string
-			var hasMachine bool
-			if rows.Scan(&tid, &uid, &displayName, &hasMachine) == nil {
-				membersByTeam[tid] = append(membersByTeam[tid], uiOverviewTeamMember{
-					UserID:      uid,
-					DisplayName: displayName,
-					HasMachine:  hasMachine,
-					IsMe:        uid == userID,
-				})
-			}
+	if rows, err := rt.deps.UI.ListOverviewTeamMembers(ctx, teamIDs); err == nil {
+		for _, row := range rows {
+			membersByTeam[row.TeamID] = append(membersByTeam[row.TeamID], uiOverviewTeamMember{
+				UserID:      row.UserID,
+				DisplayName: row.DisplayName,
+				HasMachine:  row.HasMachine,
+				IsMe:        row.UserID == userID,
+			})
 		}
-		rows.Close()
 	}
 
 	// Attach human presence and latest message timestamps to every teammate entry.
@@ -369,28 +323,15 @@ func (rt *Router) loadOverviewSharingSummary(
 	sort.Slice(orgIDs, func(i, j int) bool { return orgIDs[i] < orgIDs[j] })
 
 	if len(orgIDs) > 0 {
-		if rows, err := rt.deps.DB.Query(ctx, `
-			SELECT org.id, org.name,
-			       (SELECT COUNT(*) FROM memberships mb WHERE mb.organization_id = org.id AND mb.role <> 'guest') AS member_count,
-			       (SELECT COUNT(*) FROM teams t WHERE t.organization_id = org.id) AS team_count
-			FROM organizations org
-			WHERE org.id = ANY($1::bigint[])
-			ORDER BY org.id ASC
-		`, orgIDs); err == nil {
-			for rows.Next() {
-				var oid int64
-				var oName string
-				var memberCount, teamCount int
-				if rows.Scan(&oid, &oName, &memberCount, &teamCount) == nil {
-					orgsOut = append(orgsOut, uiOverviewOrg{
-						ID:          oid,
-						Name:        oName,
-						MemberCount: memberCount,
-						TeamCount:   teamCount,
-					})
-				}
+		if rows, err := rt.deps.UI.ListOverviewOrgCounts(ctx, orgIDs); err == nil {
+			for _, row := range rows {
+				orgsOut = append(orgsOut, uiOverviewOrg{
+					ID:          row.ID,
+					Name:        row.Name,
+					MemberCount: row.MemberCount,
+					TeamCount:   row.TeamCount,
+				})
 			}
-			rows.Close()
 		}
 	}
 

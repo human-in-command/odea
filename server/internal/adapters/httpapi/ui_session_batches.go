@@ -3,7 +3,6 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
-	"time"
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
@@ -103,39 +102,22 @@ func (rt *Router) handleUIGetHandoffNote(w http.ResponseWriter, r *http.Request)
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	if err := rt.requireDB(); err != nil {
+	if rt.deps.UI == nil {
+		WriteError(w, r, rt.deps.Logger, fmt.Errorf("database pool not configured"))
+		return
+	}
+	row, err := rt.deps.UI.GetUIHandoffNote(r.Context(), actor, handoffID)
+	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	var (
-		sessionID   int64
-		state       string
-		note        *string
-		depositedAt *time.Time
-	)
-	err = rt.deps.DB.QueryRow(r.Context(), `
-		SELECT h.session_id, h.state, h.handoff_note, h.deposited_at
-		FROM handoffs h
-		JOIN sessions s ON s.id = h.session_id
-		JOIN agents a ON a.id = s.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		WHERE h.id = $1 AND (h.owner_user_id = $2 OR m.owner_user_id = $2)
-	`, handoffID, actor.UserID).Scan(&sessionID, &state, &note, &depositedAt)
-	if err != nil {
-		if isNoRows(err) {
-			WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Handoff not found.", "Verify handoff_id."))
-			return
-		}
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("read handoff note %d: %w", handoffID, err))
-		return
-	}
-	noteText := derefStrPtr(note)
+	noteText := derefStrPtr(row.Note)
 	WriteJSON(w, http.StatusOK, uiHandoffNoteResponse{
 		ID:          handoffID,
-		SessionID:   sessionID,
-		State:       domain.HandoffState(state),
+		SessionID:   row.SessionID,
+		State:       row.State,
 		Body:        noteText,
 		HandoffNote: noteText,
-		DepositedAt: nilableTimeStr(depositedAt),
+		DepositedAt: nilableTimeStr(row.DepositedAt),
 	})
 }

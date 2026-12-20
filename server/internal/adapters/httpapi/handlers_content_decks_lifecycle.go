@@ -343,19 +343,12 @@ type deckArchiveParams struct {
 // otherwise. It returns the message id to publish, if any.
 func (rt *Router) applyDeckArchive(ctx context.Context, p deckArchiveParams) (*int64, error) {
 	if p.Done && p.Actor.Kind == domain.ActorOperator {
-		tx, err := rt.deps.DB.Begin(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("begin archive deck tx: %w", err)
-		}
-		defer func() { _ = tx.Rollback(ctx) }()
-		msgID, _, exitErr := rt.finalizeDeckReviewExitInTx(
-			ctx, tx, p.Actor, p.Thread, p.Deck, p.ActorAgentID, p.WhoName, p.MyRemarks, p.EffectiveMode, p.Now,
+		content, eventData, emit := buildDeckReviewExitMessage(p.Thread.ID, p.Deck, p.WhoName, p.MyRemarks)
+		msgID, _, exitErr := rt.deps.Content.FinalizeDeckReviewExit(
+			ctx, p.Actor.UserID, p.Thread, p.Deck, p.ActorAgentID, content, eventData, emit, p.EffectiveMode,
 		)
 		if exitErr != nil {
 			return nil, exitErr
-		}
-		if err := tx.Commit(ctx); err != nil {
-			return nil, fmt.Errorf("commit archive deck tx: %w", err)
 		}
 		return msgID, nil
 	}

@@ -1,9 +1,12 @@
 package claude
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
 )
 
@@ -107,5 +110,28 @@ func TestAddTokensCutLine(t *testing.T) {
 	AddTokens([]byte(transcriptTokens), seenSet, &tk)
 	if tk.Requests != 2 {
 		t.Fatalf("relu : %+v", tk)
+	}
+}
+
+func TestReadTokensWithCacheWriteZero(t *testing.T) {
+	dir := t.TempDir()
+	projDir := filepath.Join(dir, "projects", "p1")
+	if err := os.MkdirAll(projDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(projDir, "k1.jsonl")
+	line := `{"type":"assistant","message":{"id":"m1","model":"claude-x","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":100,"cache_creation_input_tokens":0}}}` + "\n"
+	if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c := New(machine.LocalePath(), nil, nil)
+	c.root = dir
+	s := &contract.LocalSession{Tool: Tool, Key: "k1"}
+	got, err := c.ReadTokens(s)
+	if err != nil || got == nil {
+		t.Fatalf("ReadTokens: %+v err=%v", got, err)
+	}
+	if !got.WithCacheWrite || got.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=true with CacheWrite=0, got %+v", *got)
 	}
 }

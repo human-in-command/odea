@@ -43,6 +43,7 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
+	contentSvc := app.NewContentService(tx, postgres.NewContentRepo(pool), nil, clk, domain.SecretKeyRing{})
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Version:       "test-codes",
@@ -54,6 +55,7 @@ func TestSessionCodeResolutionAndPayloads(t *testing.T) {
 		Machines:      machSvc,
 		Sessions:      sessSvc,
 		Messaging:     msgSvc,
+		Content:       contentSvc,
 		Orchestration: orchSvc,
 		EventBus:      bus,
 	})

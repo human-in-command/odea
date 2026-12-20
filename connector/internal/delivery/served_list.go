@@ -234,7 +234,7 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 	if tool == nil {
 		return "", refusal("outil_inconnu", "the connector does not know tool "+name)
 	}
-	if l.toolState(name) == "exclu" {
+	if l.toolState(name) == "excluded" {
 		return "", refusal("outil_exclu", name+" is excluded by the owner on this machine (Machines view of Odea): its sessions are not served")
 	}
 	delivered, ok := tool.(contract.Delivers)
@@ -466,7 +466,7 @@ func (l *Deliverer) OnePulse() {
 	}
 	l.mu.Unlock()
 	for _, s := range servedList {
-		if l.toolState(s.Tool) == "exclu" {
+		if l.toolState(s.Tool) == "excluded" {
 			l.resumeLater(s)
 			l.shut(s, "tool excluded by owner (Machines view)", false)
 			continue

@@ -243,6 +243,11 @@ func TestRewriteOpenAPIRewrites2xxAndPreservesHandWrittenSections(t *testing.T) 
 	if len(sec) != 1 || sec[0].(map[string]any)["MachineToken"] == nil {
 		t.Errorf("added security = %v, want neighbor default", addedOp["security"])
 	}
+	refusal, _ := addedOp["responses"].(map[string]any)["4XX"].(map[string]any)
+	if refusal["description"] != "Domain or validation refusal" ||
+		refusal["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)["$ref"] != "#/components/schemas/ErrorResponse" {
+		t.Errorf("added 4XX = %v, want the ErrorResponse refusal block", refusal)
+	}
 
 	// Verify StaleResponse pruned while ErrorResponse and ZetaInput remain.
 	schemas := doc["components"].(map[string]any)["schemas"].(map[string]any)

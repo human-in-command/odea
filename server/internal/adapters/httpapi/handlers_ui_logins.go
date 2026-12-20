@@ -1,14 +1,8 @@
 package httpapi
 
 import (
-	"fmt"
 	"net/http"
 	"time"
-
-	"github.com/jackc/pgx/v5"
-
-	"odea/server/internal/domain"
-	"odea/shared/apiv3"
 )
 
 // uiLoginItem is one sign-in record in GET /api/v3/ui/logins. display_name,
@@ -50,60 +44,29 @@ func (rt *Router) handleUILogins(w http.ResponseWriter, r *http.Request) {
 	if limit <= 0 || limit > 200 {
 		limit = 100
 	}
-	items := make([]uiLoginItem, 0)
-	var rows pgx.Rows
-	if actor.CanAdmin() {
-		rows, err = rt.deps.DB.Query(r.Context(), `
-			SELECT l.id, l.at, l.ok, COALESCE(u.login, ''), COALESCE(u.display_name, ''), l.ip, l.origin, l.browser, l.new_ip, l.method, l.seen_at
-			FROM ui_logins l
-			LEFT JOIN users u ON u.id = l.user_id
-			ORDER BY l.at DESC, l.id DESC
-			LIMIT $1
-		`, limit)
-	} else {
-		rows, err = rt.deps.DB.Query(r.Context(), `
-			SELECT l.id, l.at, l.ok, COALESCE(u.login, ''), COALESCE(u.display_name, ''), l.ip, l.origin, l.browser, l.new_ip, l.method, l.seen_at
-			FROM ui_logins l
-			LEFT JOIN users u ON u.id = l.user_id
-			WHERE l.user_id = $1
-			ORDER BY l.at DESC, l.id DESC
-			LIMIT $2
-		`, actor.UserID, limit)
+	if !rt.ensureUIService(w, r) {
+		return
 	}
+	rows, err := rt.deps.UI.ListUILogins(r.Context(), actor, limit)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("list ui logins: %w", err))
+		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			id                                              int64
-			at                                              time.Time
-			ok, newIP                                       bool
-			login, displayName, ip, origin, browser, method string
-			seenAt                                          *time.Time
-		)
-		if err := rows.Scan(&id, &at, &ok, &login, &displayName, &ip, &origin, &browser, &newIP, &method, &seenAt); err != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("scan ui login: %w", err))
-			return
-		}
+	items := make([]uiLoginItem, 0, len(rows))
+	for _, row := range rows {
 		items = append(items, uiLoginItem{
-			ID:          id,
-			At:          at.UTC().Format(time.RFC3339Nano),
-			OK:          ok,
-			Login:       textOrNil(login),
-			DisplayName: textOrNil(displayName),
-			IP:          ip,
-			Origin:      origin,
-			Browser:     browser,
-			NewIP:       newIP,
-			Method:      method,
-			SeenAt:      timeTextOrNil(seenAt),
+			ID:          row.ID,
+			At:          row.At.UTC().Format(time.RFC3339Nano),
+			OK:          row.OK,
+			Login:       textOrNil(row.Login),
+			DisplayName: textOrNil(row.DisplayName),
+			IP:          row.IP,
+			Origin:      row.Origin,
+			Browser:     row.Browser,
+			NewIP:       row.NewIP,
+			Method:      row.Method,
+			SeenAt:      timeTextOrNil(row.SeenAt),
 		})
-	}
-	if err := rows.Err(); err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("iterate ui logins: %w", err))
-		return
 	}
 	WriteJSON(w, http.StatusOK, uiLoginsResponse{
 		Items: items,
@@ -122,16 +85,11 @@ func (rt *Router) handleUILoginSeen(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	tag, err := rt.deps.DB.Exec(r.Context(), `
-		UPDATE ui_logins SET seen_at = $1
-		WHERE id = $2 AND user_id = $3
-	`, rt.deps.Clock.Now().UTC(), loginID, actor.UserID)
-	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("mark login seen %d: %w", loginID, err))
+	if !rt.ensureUIService(w, r) {
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Login record not found.", "Verify the login ID."))
+	if err := rt.deps.UI.MarkUILoginSeen(r.Context(), actor, loginID); err != nil {
+		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, uiLoginSeenResponse{OK: true, ID: loginID})

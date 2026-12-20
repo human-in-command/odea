@@ -31,7 +31,7 @@ func TestLaunchRemoteControlOnlyIfMachineAsks(t *testing.T) {
 		o := &launcherTool{}
 		cn := &Connector{Conf: c.conf, Machine: machine.LocalePath(), Tools: []contract.Tool{o},
 			Journal:       func(string) {},
-			states:        map[string]string{o.Name(): "confirme"},
+			states:        map[string]string{o.Name(): "confirmed"},
 			installations: map[string]*contract.Installation{o.Name(): {Binary: "/nulle/part/cursor-agent"}},
 			repos:         map[string]repos{},
 			rules:         &contract.Rules{Roots: []string{root}}}

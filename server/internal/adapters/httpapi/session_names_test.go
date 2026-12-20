@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/app"
+	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
 )
 
@@ -47,7 +50,14 @@ func TestSessionNamesStayWithinTheThread(t *testing.T) {
 	                 VALUES ('thread one', $1, 'open', 'personal', $2, $3, $3) RETURNING id`, mineAgent, mineUser, now)
 	one(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'member') RETURNING id`, threadID, mineAgent, successor)
 
-	rt := &Router{deps: Dependencies{DB: pool, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}}
+	msgSvc := app.NewMessagingService(
+		postgres.NewTxManager(pool),
+		postgres.NewMessagingRepo(pool),
+		postgres.NewAuthRepo(pool),
+		nil,
+		ports.RealClock{},
+	)
+	rt := &Router{deps: Dependencies{DB: pool, Messaging: msgSvc, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}}
 	got := rt.sessionNames(ctx, threadID, map[string]string{
 		"app-claude@mine-box#aaaab":  "aaaab",
 		"app-claude@mine-box#aaaac":  "aaaac",

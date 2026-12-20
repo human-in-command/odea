@@ -23,7 +23,7 @@ const zaiResponse = `{"code":200,"success":true,"data":{"level":"max","limits":[
 func TestZaiSnapshot(t *testing.T) {
 	snap := ZaiSnapshot(200, []byte(zaiResponse))
 	fen, fiab := ZaiWindows(snap)
-	if len(fen) != 2 || fen[0].Window != "5h" || fen[0].Utilization != 25 || fen[1].Window != "semaine" ||
+	if len(fen) != 2 || fen[0].Window != "5h" || fen[0].Utilization != 25 || fen[1].Window != "week" ||
 		fen[1].Utilization != 25 || fiab != "" {
 		t.Fatalf("fenêtres : %+v (fiabilité %q)", fen, fiab)
 	}

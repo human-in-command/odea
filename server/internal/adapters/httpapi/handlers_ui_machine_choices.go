@@ -32,54 +32,36 @@ func (rt *Router) handleUIMachineChoices(w http.ResponseWriter, r *http.Request)
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	if err := rt.requireDB(); err != nil {
+	if rt.deps.UI == nil {
+		WriteError(w, r, rt.deps.Logger, fmt.Errorf("database pool not configured"))
+		return
+	}
+	rows, err := rt.deps.UI.ListUIMachineChoices(r.Context(), actor)
+	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	choicesMap := make(map[string]map[string]map[string]string)
-	items := make([]machineChoiceItem, 0)
-	rows, err := rt.deps.DB.Query(r.Context(), `
-		SELECT ic.id, m.name, ic.kind, ic.key, ic.state, ic.decided_at, ic.decided_by
-		FROM inventory_choices ic
-		JOIN machines m ON m.id = ic.machine_id
-		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
-		ORDER BY m.name ASC, ic.kind ASC, ic.key ASC
-	`, actor.UserID)
-	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("list machine choices: %w", err))
-		return
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			id                                     int64
-			machineName, kind, key, state, decided string
-			decidedAt                              time.Time
-		)
-		if err := rows.Scan(&id, &machineName, &kind, &key, &state, &decidedAt, &decided); err != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("scan machine choice: %w", err))
-			return
+	items := make([]machineChoiceItem, 0, len(rows))
+	for _, row := range rows {
+		kindStr := string(row.Kind)
+		stateStr := string(row.State)
+		if choicesMap[row.MachineName] == nil {
+			choicesMap[row.MachineName] = make(map[string]map[string]string)
 		}
-		if choicesMap[machineName] == nil {
-			choicesMap[machineName] = make(map[string]map[string]string)
+		if choicesMap[row.MachineName][kindStr] == nil {
+			choicesMap[row.MachineName][kindStr] = make(map[string]string)
 		}
-		if choicesMap[machineName][kind] == nil {
-			choicesMap[machineName][kind] = make(map[string]string)
-		}
-		choicesMap[machineName][kind][key] = state
+		choicesMap[row.MachineName][kindStr][row.Key] = stateStr
 		items = append(items, machineChoiceItem{
-			DecidedAt: decidedAt.UTC().Format(time.RFC3339Nano),
-			DecidedBy: decided,
-			ID:        id,
-			Key:       key,
-			Kind:      domain.ChoiceKind(kind),
-			Machine:   machineName,
-			State:     domain.ChoiceState(state),
+			DecidedAt: row.DecidedAt.UTC().Format(time.RFC3339Nano),
+			DecidedBy: row.DecidedBy,
+			ID:        row.ID,
+			Key:       row.Key,
+			Kind:      row.Kind,
+			Machine:   row.MachineName,
+			State:     row.State,
 		})
-	}
-	if err := rows.Err(); err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("iterate machine choices: %w", err))
-		return
 	}
 	WriteJSON(w, http.StatusOK, machineChoicesResponse{
 		Choices: choicesMap,

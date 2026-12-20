@@ -191,7 +191,7 @@ func (p ThreadParticipant) Handle() string {
 		return ""
 	}
 	if IsHumanAgentType(p.AgentType) {
-		return p.AgentName + "@agora"
+		return FormatHumanHandle(p.AgentName)
 	}
 	if p.MachineName == "" {
 		return p.AgentName
@@ -426,7 +426,7 @@ func (u UnreceivedMessage) FormatLineForViewer(viewerUserID int64) string {
 			who = ResolvePublicAgentName(PublicAgentNameInput{AgentType: u.AuthorType}).Name
 		}
 	} else if isHuman {
-		who = u.AuthorName + "@agora"
+		who = FormatHumanHandle(u.AuthorName)
 	} else if u.AuthorMachine != "" {
 		who = u.AuthorName + "@" + u.AuthorMachine
 	}

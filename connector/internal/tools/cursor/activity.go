@@ -21,13 +21,14 @@ import (
 
 // cursorTokens: the persisted total of a conversation.
 type cursorTokens struct {
-	Input        int64 `json:"input"`
-	Output       int64 `json:"output"`
-	CacheRead    int64 `json:"cache_read"`
-	CacheWrite   int64 `json:"cache_write"`
-	Turns        int64 `json:"turns"`
-	Requests     int64 `json:"requests,omitempty"`
-	WithRequests bool  `json:"with_requests,omitempty"`
+	Input          int64 `json:"input"`
+	Output         int64 `json:"output"`
+	CacheRead      int64 `json:"cache_read"`
+	CacheWrite     int64 `json:"cache_write"`
+	Turns          int64 `json:"turns"`
+	Requests       int64 `json:"requests,omitempty"`
+	WithCacheWrite bool  `json:"with_cache_write,omitempty"`
+	WithRequests   bool  `json:"with_requests,omitempty"`
 	// Context: the estimate of the context size, and ContextAt the moment it was
 	// taken.
 	Context   int64  `json:"context,omitempty"`
@@ -95,6 +96,7 @@ func ResultUsage(output string) (cursorTokens, bool) {
 		t.Output, ok[1] = val(u.OutputTokens, u.OutputTokensS)
 		t.CacheRead, ok[2] = val(u.CacheReadTokens, u.CacheReadTokensS)
 		t.CacheWrite, ok[3] = val(u.CacheWriteTokens, u.CacheWriteTokenS)
+		t.WithCacheWrite = ok[3]
 		if !ok[0] && !ok[1] && !ok[2] && !ok[3] {
 			return cursorTokens{}, false
 		}
@@ -189,6 +191,9 @@ func (a *Agent) noteTokens(c *conversation, output string) {
 	c.Tokens.Output += u.Output
 	c.Tokens.CacheRead += u.CacheRead
 	c.Tokens.CacheWrite += u.CacheWrite
+	if u.WithCacheWrite {
+		c.Tokens.WithCacheWrite = true
+	}
 	c.Tokens.Turns += u.Turns
 	if found {
 		c.Tokens.Requests = reqs
@@ -255,12 +260,13 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	}
 	t := c.Tokens
 	return &contract.Tokens{
-		Input:        t.Input,
-		Output:       t.Output,
-		CacheRead:    t.CacheRead,
-		CacheWrite:   t.CacheWrite,
-		Requests:     t.Requests,
-		WithRequests: t.WithRequests,
+		Input:          t.Input,
+		Output:         t.Output,
+		CacheRead:      t.CacheRead,
+		CacheWrite:     t.CacheWrite,
+		Requests:       t.Requests,
+		WithCacheWrite: t.WithCacheWrite,
+		WithRequests:   t.WithRequests,
 	}, nil
 }
 

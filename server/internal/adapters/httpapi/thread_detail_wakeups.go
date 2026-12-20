@@ -5,24 +5,13 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
-// rawWakeup is a wakeup as read from the database, with who set it.
-type rawWakeup struct {
-	number, tid, setByAgentID, setByOwnerID int64
-	body, state, days, setBy, setByName     string
-	setByType, setByOwnerName, setBySess    string
-	firstAt, endsAt, setAt                  time.Time
-	intervalSec, lastDeliveredCount         *int
-	nextAt, lastAt, finishedAt              *time.Time
-	fireCount                               int
-	endReason                               *string
-}
-
-// hidesSetter tells whether the one who set the wakeup is a foreign agent
+// hidesWakeupSetter tells whether the one who set the wakeup is a foreign agent
 // whose name the viewer must not see.
-func (rw rawWakeup) hidesSetter(viewerUserID int64) bool {
-	return isForeignOwner(viewerUserID, rw.setByOwnerID) && !isHumanAgentType(rw.setByType) && !domain.IsGuestAgentType(rw.setByType)
+func hidesWakeupSetter(rw ports.RawThreadWakeup, viewerUserID int64) bool {
+	return isForeignOwner(viewerUserID, rw.SetByOwnerID) && !domain.IsHumanAgentType(rw.SetByType) && !domain.IsGuestAgentType(rw.SetByType)
 }
 
 // loadThreadWakeups loads the wakeups of a thread, split into the active ones
@@ -30,60 +19,26 @@ func (rw rawWakeup) hidesSetter(viewerUserID int64) bool {
 func (rt *Router) loadThreadWakeups(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]agentIdentityRow) (active, ended []threadWakeupResponse) {
 	active = make([]threadWakeupResponse, 0)
 	ended = make([]threadWakeupResponse, 0)
-	if rt.deps.DB == nil {
+	if rt.deps.Messaging == nil {
 		return active, ended
 	}
-	rows, err := rt.deps.DB.Query(ctx, `
-			SELECT w.number, w.thread_id, w.body, w.state, w.first_fire_at,
-			       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at, w.fire_count,
-			       w.last_fired_at, w.last_delivered_count, w.set_at, w.end_reason, w.finished_at,
-			       COALESCE(a.id, 0),
-			       CASE
-			         WHEN a.id IS NULL THEN ''
-			         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora'
-			         ELSE a.name || '@' || m.name
-			       END,
-			       COALESCE(a.name, ''),
-			       COALESCE(a.agent_type, ''),
-			       COALESCE(a.user_id, m.owner_user_id, 0),
-			       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
-			       COALESCE(s.code, '')
-			FROM wakeups w
-			LEFT JOIN agents a ON a.id = w.set_by_agent
-			LEFT JOIN machines m ON m.id = a.machine_id
-			LEFT JOIN users ou ON ou.id = COALESCE(a.user_id, m.owner_user_id)
-			LEFT JOIN sessions s ON s.id = w.set_by_session
-			WHERE w.thread_id = $1
-			ORDER BY w.number ASC
-		`, threadID)
+	rawWakes, err := rt.deps.Messaging.ListThreadWakeupsRaw(ctx, threadID)
 	if err != nil {
 		return active, ended
 	}
-	defer rows.Close()
 	nowWake := rt.deps.Clock.Now().UTC()
-	var rawWakes []rawWakeup
 	var foreignWakeAgentIDs []int64
-	for rows.Next() {
-		var rw rawWakeup
-		if err := rows.Scan(
-			&rw.number, &rw.tid, &rw.body, &rw.state, &rw.firstAt,
-			&rw.intervalSec, &rw.days, &rw.endsAt, &rw.nextAt, &rw.fireCount,
-			&rw.lastAt, &rw.lastDeliveredCount, &rw.setAt, &rw.endReason, &rw.finishedAt,
-			&rw.setByAgentID, &rw.setBy, &rw.setByName, &rw.setByType, &rw.setByOwnerID, &rw.setByOwnerName, &rw.setBySess,
-		); err != nil {
-			continue
-		}
-		if rw.setByAgentID > 0 && rw.hidesSetter(actor.UserID) {
-			if _, ok := agentsMap[rw.setByAgentID]; !ok {
-				foreignWakeAgentIDs = append(foreignWakeAgentIDs, rw.setByAgentID)
+	for _, rw := range rawWakes {
+		if rw.SetByAgentID > 0 && hidesWakeupSetter(rw, actor.UserID) {
+			if _, ok := agentsMap[rw.SetByAgentID]; !ok {
+				foreignWakeAgentIDs = append(foreignWakeAgentIDs, rw.SetByAgentID)
 			}
 		}
-		rawWakes = append(rawWakes, rw)
 	}
 	wakePubNames := rt.resolvePublicAgentNames(ctx, foreignWakeAgentIDs, nil)
 	for _, rw := range rawWakes {
-		w := rw.toJSON(actor.UserID, nowWake, agentsMap, wakePubNames, rt.deps.Location)
-		if rw.state == "active" {
+		w := rawWakeupToJSON(rw, actor.UserID, nowWake, agentsMap, wakePubNames, rt.deps.Location)
+		if rw.State == "active" {
 			active = append(active, w)
 		} else {
 			ended = append(ended, w)
@@ -92,54 +47,54 @@ func (rt *Router) loadThreadWakeups(ctx context.Context, actor domain.Actor, thr
 	return active, ended
 }
 
-// toJSON renders a wakeup for the viewer: the name of a foreign agent that set
-// it is replaced by its public one, and its session is hidden.
-func (rw rawWakeup) toJSON(viewerUserID int64, now time.Time, agentsMap map[int64]agentIdentityRow, pubNames map[int64]domain.PublicAgentName, loc *time.Location) threadWakeupResponse {
-	setBy := rw.setBy
-	setBySess := rw.setBySess
-	if rw.hidesSetter(viewerUserID) {
-		if ident, ok := agentsMap[rw.setByAgentID]; ok {
+// rawWakeupToJSON renders a wakeup for the viewer: the name of a foreign agent
+// that set it is replaced by its public one, and its session is hidden.
+func rawWakeupToJSON(rw ports.RawThreadWakeup, viewerUserID int64, now time.Time, agentsMap map[int64]agentIdentityRow, pubNames map[int64]domain.PublicAgentName, loc *time.Location) threadWakeupResponse {
+	setBy := rw.SetBy
+	setBySess := rw.SetBySess
+	if hidesWakeupSetter(rw, viewerUserID) {
+		if ident, ok := agentsMap[rw.SetByAgentID]; ok {
 			setBy = ident.publicNameForForeign()
-		} else if pn, ok := pubNames[rw.setByAgentID]; ok {
+		} else if pn, ok := pubNames[rw.SetByAgentID]; ok {
 			setBy = pn.Name
 		} else {
 			setBy = domain.ResolvePublicAgentName(domain.PublicAgentNameInput{
-				OwnerDisplayName: rw.setByOwnerName,
-				AgentType:        rw.setByType,
+				OwnerDisplayName: rw.SetByOwnerName,
+				AgentType:        rw.SetByType,
 			}).Name
 		}
 		setBySess = ""
 	}
-	pres := buildWakeupPresentation(now, rw.firstAt, rw.endsAt, rw.intervalSec, rw.days, rw.nextAt, rw.finishedAt, loc)
+	pres := buildWakeupPresentation(now, rw.FirstAt, rw.EndsAt, rw.IntervalSec, rw.Days, rw.NextAt, rw.FinishedAt, loc)
 	var lastDeliveredAt *string
-	if rw.lastAt != nil && rw.lastDeliveredCount != nil && *rw.lastDeliveredCount > 0 {
-		lastDeliveredAt = ptrOf(rw.lastAt.UTC().Format(time.RFC3339Nano))
+	if rw.LastAt != nil && rw.LastDeliveredCount != nil && *rw.LastDeliveredCount > 0 {
+		lastDeliveredAt = ptrOf(rw.LastAt.UTC().Format(time.RFC3339Nano))
 	}
 	return threadWakeupResponse{
-		Body:               rw.body,
+		Body:               rw.Body,
 		Cadence:            pres.Cadence,
-		Days:               nullableStrPtr(rw.days),
+		Days:               nullableStrPtr(rw.Days),
 		EndLabel:           pres.EndLabel,
-		EndReason:          rw.endReason,
-		EndsAt:             rw.endsAt.UTC().Format(time.RFC3339Nano),
-		FinishedAt:         nullableTimeStr(rw.finishedAt),
+		EndReason:          rw.EndReason,
+		EndsAt:             rw.EndsAt.UTC().Format(time.RFC3339Nano),
+		FinishedAt:         nullableTimeStr(rw.FinishedAt),
 		FinishedLabel:      pres.FinishedLabel,
-		FireCount:          rw.fireCount,
-		FirstAtTime:        rw.firstAt.UTC().Format(time.RFC3339Nano),
-		IntervalSeconds:    rw.intervalSec,
-		LastAtTime:         nullableTimeStr(rw.lastAt),
+		FireCount:          rw.FireCount,
+		FirstAtTime:        rw.FirstAt.UTC().Format(time.RFC3339Nano),
+		IntervalSeconds:    rw.IntervalSec,
+		LastAtTime:         nullableTimeStr(rw.LastAt),
 		LastDeliveredAt:    lastDeliveredAt,
-		LastDeliveredCount: rw.lastDeliveredCount,
+		LastDeliveredCount: rw.LastDeliveredCount,
 		MaxFires:           pres.MaxTimes,
 		MaxTimes:           pres.MaxTimes,
-		NextAt:             nullableTimeStr(rw.nextAt),
+		NextAt:             nullableTimeStr(rw.NextAt),
 		NextLabel:          pres.NextLabel,
-		Number:             rw.number,
+		Number:             rw.Number,
 		SetBy:              nullableStrPtr(setBy),
 		SetBySession:       nullableStrPtr(setBySess),
-		SetOn:              rw.setAt.UTC().Format(time.RFC3339Nano),
-		State:              domain.WakeupState(rw.state),
-		ThreadID:           rw.tid,
-		Times:              rw.fireCount,
+		SetOn:              rw.SetAt.UTC().Format(time.RFC3339Nano),
+		State:              domain.WakeupState(rw.State),
+		ThreadID:           rw.ThreadID,
+		Times:              rw.FireCount,
 	}
 }

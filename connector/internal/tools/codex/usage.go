@@ -61,12 +61,13 @@ type usageTracker struct {
 }
 
 type persistedTokens struct {
-	Input        int64 `json:"input"`
-	Output       int64 `json:"output"`
-	CacheRead    int64 `json:"cache_read"`
-	CacheWrite   int64 `json:"cache_write"`
-	Requests     int64 `json:"requests"`
-	WithRequests bool  `json:"with_requests"`
+	Input          int64 `json:"input"`
+	Output         int64 `json:"output"`
+	CacheRead      int64 `json:"cache_read"`
+	CacheWrite     int64 `json:"cache_write"`
+	Requests       int64 `json:"requests"`
+	WithCacheWrite bool  `json:"with_cache_write,omitempty"`
+	WithRequests   bool  `json:"with_requests"`
 }
 
 func tokensFile(dir, threadID string) string {
@@ -90,12 +91,13 @@ func (u *usageTracker) loadTokens(threadID string) (contract.Tokens, bool) {
 		return contract.Tokens{}, false
 	}
 	return contract.Tokens{
-		Input:        p.Input,
-		Output:       p.Output,
-		CacheRead:    p.CacheRead,
-		CacheWrite:   p.CacheWrite,
-		Requests:     p.Requests,
-		WithRequests: p.WithRequests,
+		Input:          p.Input,
+		Output:         p.Output,
+		CacheRead:      p.CacheRead,
+		CacheWrite:     p.CacheWrite,
+		Requests:       p.Requests,
+		WithCacheWrite: p.WithCacheWrite,
+		WithRequests:   p.WithRequests,
 	}, true
 }
 
@@ -112,12 +114,13 @@ func (u *usageTracker) saveTokens(threadID string, t contract.Tokens) {
 		return
 	}
 	body, err := json.Marshal(persistedTokens{
-		Input:        t.Input,
-		Output:       t.Output,
-		CacheRead:    t.CacheRead,
-		CacheWrite:   t.CacheWrite,
-		Requests:     t.Requests,
-		WithRequests: t.WithRequests,
+		Input:          t.Input,
+		Output:         t.Output,
+		CacheRead:      t.CacheRead,
+		CacheWrite:     t.CacheWrite,
+		Requests:       t.Requests,
+		WithCacheWrite: t.WithCacheWrite,
+		WithRequests:   t.WithRequests,
 	})
 	if err != nil {
 		return
@@ -137,11 +140,11 @@ func newUsageTracker() *usageTracker {
 // usageCounts: one `tokenUsage` counters object of the notification (`total`,
 // cumulated, or `last`, the last model request).
 type usageCounts struct {
-	TotalTokens           int64 `json:"totalTokens"`
-	InputTokens           int64 `json:"inputTokens"`
-	CachedInputTokens     int64 `json:"cachedInputTokens"`
-	CacheWriteInputTokens int64 `json:"cacheWriteInputTokens"`
-	OutputTokens          int64 `json:"outputTokens"`
+	TotalTokens           int64  `json:"totalTokens"`
+	InputTokens           int64  `json:"inputTokens"`
+	CachedInputTokens     int64  `json:"cachedInputTokens"`
+	CacheWriteInputTokens *int64 `json:"cacheWriteInputTokens"`
+	OutputTokens          int64  `json:"outputTokens"`
 }
 
 // tokensOf (pure): a counters object in contract terms — `inputTokens` counts
@@ -152,7 +155,13 @@ func tokensOf(u usageCounts) contract.Tokens {
 	if out < 0 {
 		out = 0
 	}
-	return contract.Tokens{Input: out, Output: u.OutputTokens, CacheRead: u.CachedInputTokens, CacheWrite: u.CacheWriteInputTokens}
+	var cw int64
+	var withCW bool
+	if u.CacheWriteInputTokens != nil {
+		cw = *u.CacheWriteInputTokens
+		withCW = true
+	}
+	return contract.Tokens{Input: out, Output: u.OutputTokens, CacheRead: u.CachedInputTokens, CacheWrite: cw, WithCacheWrite: withCW}
 }
 
 // OnPlanExhausted: contract.ReportsExhaustedPlan.
@@ -189,8 +198,12 @@ func (u *usageTracker) Handle(m Message) {
 		// below is the only reading that needs one). A notification whose
 		// total moved counts as one model request; a repeated total does not.
 		if t := tokensOf(p.TokenUsage.Total); t.Input+t.Output+t.CacheRead+t.CacheWrite > 0 {
+			if prev.WithCacheWrite {
+				t.WithCacheWrite = true
+			}
 			if !had || t.Input != prev.Input || t.Output != prev.Output ||
-				t.CacheRead != prev.CacheRead || t.CacheWrite != prev.CacheWrite {
+				t.CacheRead != prev.CacheRead || t.CacheWrite != prev.CacheWrite ||
+				t.WithCacheWrite != prev.WithCacheWrite {
 				t.Requests = prev.Requests + 1
 				t.WithRequests = true
 				u.tokens[p.ThreadID] = t
@@ -202,6 +215,9 @@ func (u *usageTracker) Handle(m Message) {
 			cur.Output += t.Output
 			cur.CacheRead += t.CacheRead
 			cur.CacheWrite += t.CacheWrite
+			if t.WithCacheWrite {
+				cur.WithCacheWrite = true
+			}
 			cur.Requests++
 			cur.WithRequests = true
 			u.tokens[p.ThreadID] = cur
@@ -284,7 +300,7 @@ func limitKind(k string) bool {
 
 // QuotaWindow (pure): the Odea window and the time it comes back, for a
 // limit refusal. The spent rolling window (>= 100 %) wins; a short one is the
-// `5h`, a longer one the `semaine`. Without a measure: `5h`, retried in 5 min.
+// `5h`, a longer one the `week`. Without a measure: `5h`, retried in 5 min.
 func QuotaWindow(kind string, windows []rateWindow, now time.Time) (string, time.Time) {
 	for _, w := range windows {
 		if w.UsedPercent < 100 || w.ResetsAt == nil {
@@ -292,7 +308,7 @@ func QuotaWindow(kind string, windows []rateWindow, now time.Time) (string, time
 		}
 		name := "5h"
 		if w.DurationMin != nil && *w.DurationMin > 24*60 {
-			name = "semaine"
+			name = "week"
 		}
 		return name, time.Unix(*w.ResetsAt, 0).UTC()
 	}

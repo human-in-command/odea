@@ -237,55 +237,10 @@ func (rt *Router) publishThreadMessageWakeup(ctx context.Context, threadID, mess
 // the thread itself, then its owner, team and every participating machine or
 // human user, each exactly once.
 func (rt *Router) collectThreadWakeupChannels(ctx context.Context, threadID int64) []string {
-	channels := []string{fmt.Sprintf("thread_%d", threadID)}
-	var ownerUserID, teamID *int64
-	if err := rt.deps.DB.QueryRow(ctx, `SELECT owner_user_id, team_id FROM threads WHERE id = $1`, threadID).Scan(&ownerUserID, &teamID); err != nil {
-		return channels
+	if rt.deps.Content == nil {
+		return []string{fmt.Sprintf("thread_%d", threadID)}
 	}
-	userSeen := make(map[int64]struct{})
-	machSeen := make(map[int64]struct{})
-	if ownerUserID != nil && *ownerUserID > 0 {
-		userSeen[*ownerUserID] = struct{}{}
-		channels = append(channels, fmt.Sprintf("user_%d", *ownerUserID))
-	}
-	if teamID != nil && *teamID > 0 {
-		channels = append(channels, fmt.Sprintf("team_%d", *teamID))
-	}
-	rt.appendThreadParticipantChannels(ctx, threadID, userSeen, machSeen, &channels)
-	return channels
-}
-
-// appendThreadParticipantChannels adds the machine and human-user channels of
-// the thread's participants, skipping duplicates and zero ids.
-func (rt *Router) appendThreadParticipantChannels(ctx context.Context, threadID int64, userSeen, machSeen map[int64]struct{}, channels *[]string) {
-	rows, qErr := rt.deps.DB.Query(ctx, `
-		SELECT COALESCE(a.machine_id, 0), COALESCE(a.user_id, 0)
-		FROM thread_participants tp
-		JOIN agents a ON a.id = tp.agent_id
-		WHERE tp.thread_id = $1
-	`, threadID)
-	if qErr != nil {
-		return
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var mid, uid int64
-		if rows.Scan(&mid, &uid) != nil {
-			continue
-		}
-		if mid > 0 {
-			if _, ok := machSeen[mid]; !ok {
-				machSeen[mid] = struct{}{}
-				*channels = append(*channels, fmt.Sprintf("machine_%d", mid))
-			}
-		}
-		if uid > 0 {
-			if _, ok := userSeen[uid]; !ok {
-				userSeen[uid] = struct{}{}
-				*channels = append(*channels, fmt.Sprintf("user_%d", uid))
-			}
-		}
-	}
+	return rt.deps.Content.CollectThreadWakeupChannels(ctx, threadID)
 }
 
 func (rt *Router) publishSecretEvent(ctx context.Context, eventType string, threadID, ownerUserID, actorUserID int64, raw json.RawMessage) {

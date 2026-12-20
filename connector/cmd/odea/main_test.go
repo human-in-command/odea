@@ -114,9 +114,9 @@ func TestSystemHelp(t *testing.T) {
 	}
 }
 
-// The options of the system subcommands have an English name; the French one
-// is still accepted and means the same.
-func TestSystemOptionsBothWays(t *testing.T) {
+// The options of the system subcommands only accept their English names;
+// former French names are rejected.
+func TestSystemOptions(t *testing.T) {
 	type known struct{ values, flags []string }
 	install := known{[]string{"code", "account", "url", "machine"}, []string{"text", "yes", "review"}}
 	update := known{[]string{"url"}, []string{"check", "force", "after-shutdown"}}
@@ -125,16 +125,16 @@ func TestSystemOptionsBothWays(t *testing.T) {
 		known                 known
 		wantValue, wantOption string
 	}{
-		{[]string{"--compte", "ID"}, install, "account", ""},
+		{[]string{"--account", "ID"}, install, "account", ""},
 		{[]string{"--account=ID"}, install, "account", ""},
-		{[]string{"--texte"}, install, "", "text"},
-		{[]string{"--oui"}, install, "", "yes"},
-		{[]string{"--revoir"}, install, "", "review"},
-		{[]string{"--remplacer"}, known{install.values, []string{"replace"}}, "", "replace"},
-		{[]string{"--tout"}, known{nil, []string{"all"}}, "", "all"},
-		{[]string{"--verifier"}, update, "", "check"},
-		{[]string{"--forcer"}, update, "", "force"},
-		{[]string{"--apres-arret"}, update, "", "after-shutdown"},
+		{[]string{"--text"}, install, "", "text"},
+		{[]string{"--yes"}, install, "", "yes"},
+		{[]string{"--review"}, install, "", "review"},
+		{[]string{"--replace"}, known{install.values, []string{"replace"}}, "", "replace"},
+		{[]string{"--all"}, known{nil, []string{"all"}}, "", "all"},
+		{[]string{"--check"}, update, "", "check"},
+		{[]string{"--force"}, update, "", "force"},
+		{[]string{"--after-shutdown"}, update, "", "after-shutdown"},
 	} {
 		v, d, err := lineOptions(c.argv, c.known.values, c.known.flags)
 		if err != nil {
@@ -152,25 +152,48 @@ func TestSystemOptionsBothWays(t *testing.T) {
 			t.Errorf("%q: %v", c.argv, d)
 		}
 	}
-	if _, _, err := lineOptions([]string{"--compte", "ID"}, nil, nil); err == nil {
-		t.Error("--compte accepted by a call that has no account option")
+	for _, c := range []struct {
+		argv  []string
+		known known
+	}{
+		{[]string{"--compte", "ID"}, install},
+		{[]string{"--texte"}, install},
+		{[]string{"--oui"}, install},
+		{[]string{"--revoir"}, install},
+		{[]string{"--remplacer"}, known{install.values, []string{"replace"}}},
+		{[]string{"--tout"}, known{nil, []string{"all"}}},
+		{[]string{"--verifier"}, update},
+		{[]string{"--forcer"}, update},
+	} {
+		if _, _, err := lineOptions(c.argv, c.known.values, c.known.flags); err == nil {
+			t.Errorf("former French option %q unexpectedly accepted", c.argv)
+		}
 	}
-	// The same French name, two English ones: resolved among the call's.
-	if englishOption("verifier", "number") != "number" || englishOption("verifier", "check") != "check" ||
-		englishOption("verifier", "autre") != "verifier" || englishOption("url", "url") != "url" {
-		t.Error("the former name is not resolved against the known ones")
+	// `update --apres-arret` / `mettre-a-jour --apres-arret` stays accepted for
+	// the systemd `ExecStopPost` self-update rollback contract.
+	t.Setenv("HOME", t.TempDir())
+	for _, cmd := range []string{"update", "mettre-a-jour"} {
+		var output strings.Builder
+		if code := launch(nil, []string{cmd, "--apres-arret"}, nil, &output, &output); code != grammar.OK {
+			t.Errorf("%s --apres-arret: exit %d, output %q", cmd, code, output.String())
+		}
 	}
-	// `version` prints the number alone under either name.
+	// `version` keeps accepting `--verifier` for self-update compatibility with older binaries.
 	for _, name := range []string{"--number", "--verifier"} {
 		var output strings.Builder
 		if code := launch(nil, []string{"version", name}, nil, &output, &output); code != grammar.OK || output.String() != version.Version+"\n" {
 			t.Errorf("version %s: %d %q", name, code, output.String())
 		}
 	}
-	en, fr := readOptions([]string{"--once", "--detect", "--measure-local", "--with-agora"}),
-		readOptions([]string{"--une-fois", "--detecter", "--mesurer-local", "--avec-agora"})
-	if en != fr || !en.one || !en.detect || !en.measureLocal || !en.withAgora || fr.unknownOne != "" {
-		t.Errorf("connector options: %+v / %+v", en, fr)
+	en := readOptions([]string{"--once", "--detect", "--measure-local", "--with-agora"})
+	if !en.one || !en.detect || !en.measureLocal || !en.withAgora || en.unknownOne != "" {
+		t.Errorf("connector options: %+v", en)
+	}
+	for _, former := range []string{"--une-fois", "--detecter", "--mesurer-local", "--avec-agora"} {
+		got := readOptions([]string{former})
+		if got.one || got.detect || got.measureLocal || got.withAgora || got.unknownOne != former {
+			t.Errorf("former connector option %s unexpectedly accepted: %+v", former, got)
+		}
 	}
 }
 

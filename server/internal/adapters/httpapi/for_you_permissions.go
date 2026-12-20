@@ -10,36 +10,30 @@ import (
 // that have no open request card.
 func (rt *Router) forYouPermissions(ctx context.Context, userID int64, now time.Time) []permissionCard {
 	out := make([]permissionCard, 0)
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT pr.id, pr.request_id, pr.session_id, pr.kind, COALESCE(pr.tool, ''),
-		       pr.input, pr.input_truncated, COALESCE(pr.input_sha256, ''),
-		       pr.options, pr.state, pr.since, pr.expires_on, pr.created_at,
-		       s.code, s.role, a.name || '@' || m.name, COALESCE(a.agent_type, ''),
-		       COALESCE(a.repo, ''), m.name
-		FROM permission_requests pr
-		JOIN sessions s ON s.id = pr.session_id
-		JOIN agents a ON a.id = s.agent_id
-		JOIN machines m ON m.id = pr.machine_id
-		WHERE pr.state = 'open'
-		  AND pr.decided_at IS NULL
-		  AND s.ended_at IS NULL
-		  AND (pr.expires_on IS NULL OR pr.expires_on > $2)
-		  AND m.owner_user_id = $1
-		ORDER BY COALESCE(pr.since, pr.created_at) ASC, pr.id ASC
-		LIMIT 50
-	`, userID, now)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var row uiPermissionRow
-			if err := rows.Scan(
-				&row.ID, &row.RequestID, &row.SessionID, &row.Kind, &row.Tool,
-				&row.InputRaw, &row.InputTruncated, &row.InputSHA256,
-				&row.OptionsRaw, &row.State, &row.Since, &row.ExpiresOn, &row.CreatedAt,
-				&row.SessionCode, &row.SessionRole, &row.Handle, &row.AgentType,
-				&row.Repo, &row.Machine,
-			); err == nil {
-				out = append(out, permissionCard{request: buildUIPermissionCard(row)})
+	if rt.deps.UI != nil {
+		if rows, err := rt.deps.UI.ListForYouOpenPermissions(ctx, userID, now); err == nil {
+			for _, r := range rows {
+				out = append(out, permissionCard{request: buildUIPermissionCard(uiPermissionRow{
+					ID:             r.ID,
+					RequestID:      r.RequestID,
+					SessionID:      r.SessionID,
+					Kind:           r.Kind,
+					Tool:           r.Tool,
+					InputRaw:       r.InputRaw,
+					InputTruncated: r.InputTruncated,
+					InputSHA256:    r.InputSHA256,
+					OptionsRaw:     r.OptionsRaw,
+					State:          r.State,
+					Since:          r.Since,
+					ExpiresOn:      r.ExpiresOn,
+					CreatedAt:      r.CreatedAt,
+					SessionCode:    r.SessionCode,
+					SessionRole:    r.SessionRole,
+					Handle:         r.Handle,
+					AgentType:      r.AgentType,
+					Repo:           r.Repo,
+					Machine:        r.Machine,
+				})})
 			}
 		}
 	}

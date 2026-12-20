@@ -82,7 +82,7 @@ func (r *OrchestrationRepo) CreatePermissionWait(ctx context.Context, sessionID 
 	var id int64
 	err = q.QueryRow(ctx, `
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at)
-		VALUES ($1, $2, 'operator', 'agora', 1, 'requested', $3::jsonb, $4)
+		VALUES ($1, $2, 'operator', 'odea', 1, 'requested', $3::jsonb, $4)
 		RETURNING id
 	`, domain.ActionTypePermissionWait, sessionID, raw, now).Scan(&id)
 	if err != nil {

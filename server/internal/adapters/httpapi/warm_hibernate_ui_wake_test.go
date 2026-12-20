@@ -174,7 +174,7 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 				session_id, agent_id, state, requester_kind, requester_handle,
 				owner_user_id, parameters, handoff_note, reason,
 				requested_at, deposited_at, trigger_kind
-			) VALUES ($1, $2, 'hibernated', 'operator', 'hibui@agora', $3, $4, 'Preserved state.', 'warm hibernate', $5, $6, 'hibernate')
+			) VALUES ($1, $2, 'hibernated', 'operator', 'hibui@odea', $3, $4, 'Preserved state.', 'warm hibernate', $5, $6, 'hibernate')
 			RETURNING id
 		`, sessID, workerAgentID, ownerID, paramsJSON, endedAt.Add(-time.Minute), endedAt).Scan(&handoffID); err != nil {
 			t.Fatalf("seed hibernated handoff %s: %v", code, err)
@@ -363,6 +363,22 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 		t.Fatalf("seed worker agent: %v", err)
 	}
 
+	// The wake arbitrates at the level: the machine must offer a model.
+	var fileToolAccountID int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO tool_accounts (owner_user_id, provider, label, type, key)
+		VALUES ($1, 'anthropic', 'Claude Sub', 'subscription', 'anthropic:hibfile-sub')
+		RETURNING id
+	`, ownerID).Scan(&fileToolAccountID); err != nil {
+		t.Fatalf("seed tool account: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO installations (machine_id, tool, version, tool_account_id, compat_status)
+		VALUES ($1, 'claude-code', '1.0.0', $2, 'supported')
+	`, machineID, fileToolAccountID); err != nil {
+		t.Fatalf("seed installation: %v", err)
+	}
+
 	// seedHibernatedDeck seeds a hibernated session/thread plus one
 	// human-audience deck with a block, returning the deck and handoff IDs.
 	seedHibernatedDeck := func(code string) (deckID, threadID, handoffID int64) {
@@ -394,7 +410,7 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle,
 				owner_user_id, parameters, handoff_note, reason, requested_at, deposited_at, trigger_kind)
-			VALUES ($1, $2, 'hibernated', 'operator', 'hibfile@agora', $3, $4, 'Preserved state.', 'warm hibernate', $5, $6, 'hibernate')
+			VALUES ($1, $2, 'hibernated', 'operator', 'hibfile@odea', $3, $4, 'Preserved state.', 'warm hibernate', $5, $6, 'hibernate')
 			RETURNING id
 		`, sessID, workerAgentID, ownerID, paramsJSON, endedAt.Add(-time.Minute), endedAt).Scan(&handoffID); err != nil {
 			t.Fatalf("seed hibernated handoff %s: %v", code, err)

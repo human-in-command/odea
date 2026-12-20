@@ -37,27 +37,24 @@ type forYouFactorChangeJSON struct {
 // forYouNewLogins lists the viewer's unseen sign-ins from a new address.
 func (rt *Router) forYouNewLogins(ctx context.Context, userID int64) []forYouLoginJSON {
 	out := make([]forYouLoginJSON, 0)
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT id, at, ok, COALESCE(ip, ''), COALESCE(origin, ''), COALESCE(browser, ''), new_ip, COALESCE(method, '')
-		FROM ui_logins
-		WHERE user_id = $1 AND ok = TRUE AND new_ip = TRUE AND seen_at IS NULL
-		ORDER BY at DESC, id DESC
-		LIMIT 20
-	`, userID)
+	if rt.deps.UI == nil {
+		return out
+	}
+	rows, err := rt.deps.UI.ListForYouNewLogins(ctx, userID)
 	if err != nil {
 		return out
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var l forYouLoginJSON
-		var at time.Time
-		var ip, origin, browser, method string
-		if err := rows.Scan(&l.ID, &at, &l.OK, &ip, &origin, &browser, &l.NewIP, &method); err != nil {
-			continue
-		}
-		l.At = at.UTC().Format(time.RFC3339Nano)
-		l.IP, l.Origin, l.Browser, l.Method = optionalString(ip), optionalString(origin), optionalString(browser), optionalString(method)
-		out = append(out, l)
+	for _, row := range rows {
+		out = append(out, forYouLoginJSON{
+			At:      row.At.UTC().Format(time.RFC3339Nano),
+			Browser: optionalString(row.Browser),
+			ID:      row.ID,
+			IP:      optionalString(row.IP),
+			Method:  optionalString(row.Method),
+			NewIP:   row.NewIP,
+			OK:      row.OK,
+			Origin:  optionalString(row.Origin),
+		})
 	}
 	return out
 }
@@ -65,29 +62,25 @@ func (rt *Router) forYouNewLogins(ctx context.Context, userID int64) []forYouLog
 // forYouFactorChanges lists the viewer's unseen passkey additions and removals.
 func (rt *Router) forYouFactorChanges(ctx context.Context, userID int64) []forYouFactorChangeJSON {
 	out := make([]forYouFactorChangeJSON, 0)
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT id, at, action, kind, COALESCE(label, ''), COALESCE(ip, ''), COALESCE(origin, ''), COALESCE(browser, '')
-		FROM ui_factor_alerts
-		WHERE user_id = $1 AND seen_at IS NULL
-		ORDER BY at DESC, id DESC
-		LIMIT 20
-	`, userID)
+	if rt.deps.UI == nil {
+		return out
+	}
+	rows, err := rt.deps.UI.ListForYouFactorChanges(ctx, userID)
 	if err != nil {
 		return out
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var f forYouFactorChangeJSON
-		var at time.Time
-		var label, ip, origin, browser, kind string
-		if err := rows.Scan(&f.ID, &at, &f.Action, &kind, &label, &ip, &origin, &browser); err != nil {
-			continue
-		}
-		f.At = at.UTC().Format(time.RFC3339Nano)
-		f.Label, f.IP, f.Origin, f.Browser = optionalString(label), optionalString(ip), optionalString(origin), optionalString(browser)
-		f.Kind = domain.AuthFactorKind(kind)
-		f.Text = factorChangeText(f.Action, label)
-		out = append(out, f)
+	for _, row := range rows {
+		out = append(out, forYouFactorChangeJSON{
+			Action:  row.Action,
+			At:      row.At.UTC().Format(time.RFC3339Nano),
+			Browser: optionalString(row.Browser),
+			ID:      row.ID,
+			IP:      optionalString(row.IP),
+			Kind:    row.Kind,
+			Label:   optionalString(row.Label),
+			Origin:  optionalString(row.Origin),
+			Text:    factorChangeText(row.Action, row.Label),
+		})
 	}
 	return out
 }

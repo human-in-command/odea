@@ -33,10 +33,12 @@ type UsageLineageSession struct {
 // session to the newest, or nil when the session never handed over nor took
 // over (a chain of one is not a history). Each step carries the cause and
 // duration of the handoff that left it for the next step; the last step has
-// none. When visible is not nil, steps it rejects are dropped with no trace: a
-// kept step followed by a dropped one loses its handoff cause and duration, and
-// a chain left with fewer than two steps is nil. When a session handed over more than once, the earliest completed
+// none. When a session handed over more than once, the earliest completed
 // handoff leads the chain, so the chain stays a line.
+//
+// When visible is not nil, the steps it rejects are dropped with no trace. A
+// kept step followed by a dropped one loses its handoff cause and duration, and
+// a chain left with fewer than two steps is nil.
 func BuildUsageLineage(sessionID int64, edges []UsageLineageEdge, sessions []UsageLineageSession, visible func(sessionID int64) bool) []apiv3.UsageLineageStep {
 	next := make(map[int64]UsageLineageEdge)
 	prev := make(map[int64]int64)

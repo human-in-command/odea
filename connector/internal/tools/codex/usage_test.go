@@ -70,7 +70,7 @@ func TestUsageLimitIsReported(t *testing.T) {
 	// A weekly window spent: the week.
 	long := int64(10080)
 	r2 := now.Add(48 * time.Hour).Unix()
-	if w, _ := QuotaWindow("usageLimitExceeded", []rateWindow{{UsedPercent: 100, DurationMin: &long, ResetsAt: &r2}}, now); w != "semaine" {
+	if w, _ := QuotaWindow("usageLimitExceeded", []rateWindow{{UsedPercent: 100, DurationMin: &long, ResetsAt: &r2}}, now); w != "week" {
 		t.Fatalf("weekly: %q", w)
 	}
 }
@@ -223,7 +223,7 @@ func TestTokensFromTokenUsage(t *testing.T) {
 		"last":{"totalTokens":6030,"inputTokens":6000,"cachedInputTokens":500,"cacheWriteInputTokens":0,"outputTokens":30},
 		"modelContextWindow":258400}}`))
 	got, _ := c.ReadTokens(s)
-	want := contract.Tokens{Input: 13200, Output: 120, CacheRead: 1200, CacheWrite: 10, Requests: 1, WithRequests: true}
+	want := contract.Tokens{Input: 13200, Output: 120, CacheRead: 1200, CacheWrite: 10, Requests: 1, WithCacheWrite: true, WithRequests: true}
 	if got == nil || *got != want {
 		t.Fatalf("tokens: got %+v want %+v", got, want)
 	}
@@ -248,7 +248,7 @@ func TestTokensFromTokenUsage(t *testing.T) {
 		"total":{"inputTokens":100,"cachedInputTokens":130,"cacheWriteInputTokens":0,"outputTokens":5},
 		"modelContextWindow":null}}`))
 	got, _ = c.ReadTokens(s)
-	want = contract.Tokens{Input: 0, Output: 5, CacheRead: 130, Requests: 2, WithRequests: true}
+	want = contract.Tokens{Input: 0, Output: 5, CacheRead: 130, Requests: 2, WithCacheWrite: true, WithRequests: true}
 	if got == nil || *got != want {
 		t.Fatalf("tokens after a total without window: got %+v want %+v", got, want)
 	}
@@ -258,7 +258,7 @@ func TestTokensFromTokenUsage(t *testing.T) {
 	c2.usage.Handle(msg("thread/tokenUsage/updated", `{"threadId":"`+trialThread+`","tokenUsage":{"last":{"totalTokens":100,"inputTokens":90,"cachedInputTokens":10,"outputTokens":10}}}`))
 	c2.usage.Handle(msg("thread/tokenUsage/updated", `{"threadId":"`+trialThread+`","tokenUsage":{"last":{"totalTokens":50,"inputTokens":40,"cachedInputTokens":5,"cacheWriteInputTokens":2,"outputTokens":3}}}`))
 	got, _ = c2.ReadTokens(s)
-	want = contract.Tokens{Input: 115, Output: 13, CacheRead: 15, CacheWrite: 2, Requests: 2, WithRequests: true}
+	want = contract.Tokens{Input: 115, Output: 13, CacheRead: 15, CacheWrite: 2, Requests: 2, WithCacheWrite: true, WithRequests: true}
 	if got == nil || *got != want {
 		t.Fatalf("tokens added up from last: got %+v want %+v", got, want)
 	}
@@ -278,7 +278,7 @@ func TestTokensRequestsAcrossRestart(t *testing.T) {
 	c1.usage.Handle(msg("thread/tokenUsage/updated", call2)) // repeated total
 
 	got, _ := c1.ReadTokens(s)
-	want := contract.Tokens{Input: 3300, Output: 60, CacheRead: 300, Requests: 2, WithRequests: true}
+	want := contract.Tokens{Input: 3300, Output: 60, CacheRead: 300, Requests: 2, WithCacheWrite: true, WithRequests: true}
 	if got == nil || *got != want {
 		t.Fatalf("before restart: got %+v want %+v", got, want)
 	}
@@ -300,9 +300,31 @@ func TestTokensRequestsAcrossRestart(t *testing.T) {
 
 	// A new notification whose total moved increments Requests from the persisted count.
 	c2.usage.Handle(msg("thread/tokenUsage/updated", call3))
-	want = contract.Tokens{Input: 7700, Output: 90, CacheRead: 700, Requests: 3, WithRequests: true}
+	want = contract.Tokens{Input: 7700, Output: 90, CacheRead: 700, Requests: 3, WithCacheWrite: true, WithRequests: true}
 	got, _ = c2.ReadTokens(s)
 	if got == nil || *got != want {
 		t.Fatalf("after restart with moved total: got %+v want %+v", got, want)
+	}
+}
+
+func TestReadTokensWithCacheWrite(t *testing.T) {
+	s := &contract.LocalSession{Tool: Tool, Key: trialThread}
+
+	// Explicit cacheWriteInputTokens=0 -> WithCacheWrite: true.
+	cMeasured := trialCodex(t, nil)
+	cMeasured.usage.Handle(msg("thread/tokenUsage/updated", `{"threadId":"`+trialThread+`","tokenUsage":{
+		"total":{"inputTokens":100,"cachedInputTokens":20,"cacheWriteInputTokens":0,"outputTokens":5}}}`))
+	got, _ := cMeasured.ReadTokens(s)
+	if got == nil || !got.WithCacheWrite || got.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=true with CacheWrite=0, got %+v", got)
+	}
+
+	// Omitted cacheWriteInputTokens -> WithCacheWrite: false.
+	cUnreported := trialCodex(t, nil)
+	cUnreported.usage.Handle(msg("thread/tokenUsage/updated", `{"threadId":"`+trialThread+`","tokenUsage":{
+		"total":{"inputTokens":100,"cachedInputTokens":20,"outputTokens":5}}}`))
+	got, _ = cUnreported.ReadTokens(s)
+	if got == nil || got.WithCacheWrite || got.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=false when omitted, got %+v", got)
 	}
 }

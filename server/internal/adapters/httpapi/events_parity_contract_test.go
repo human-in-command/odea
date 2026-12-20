@@ -102,12 +102,12 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 	t.Run("launch joined event attributes join to spawned session, not requester", func(t *testing.T) {
 		raw := map[string]any{
 			"by":         "launch",
-			"who":        "operator@agora",
+			"who":        "operator@odea",
 			"invited":    "claude-code@host-a#spw99",
 			"action":     42,
 			"session_id": 555,
 		}
-		ev, norm := normalizeSystemEvent("joined", raw, "joined: session spawned by operator@agora (claude-code@host-a#spw99)", "operator@agora")
+		ev, norm := normalizeSystemEvent("joined", raw, "joined: session spawned by operator@odea (claude-code@host-a#spw99)", "operator@odea")
 		if ev != "joined" || norm == nil {
 			t.Fatalf("launch joined event was stripped: ev=%q norm=%v", ev, norm)
 		}
@@ -115,8 +115,8 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 		if norm["participant"] != "claude-code@host-a#spw99" {
 			t.Errorf("expected participant=claude-code@host-a#spw99, got %v", norm["participant"])
 		}
-		if norm["cause"] != "launch" || actor["name"] != "operator@agora" {
-			t.Errorf("expected cause=launch and actor operator@agora, got %v", norm)
+		if norm["cause"] != "launch" || actor["name"] != "operator@odea" {
+			t.Errorf("expected cause=launch and actor operator@odea, got %v", norm)
 		}
 	})
 

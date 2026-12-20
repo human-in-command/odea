@@ -124,7 +124,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			t.Fatalf("expected too_long reminder, got %v", resp1["reminders"])
 		}
 
-		// Verify real reachability in recipients_status (owner@agora=interface, reviewer=listening, polling=unreachable).
+		// Verify real reachability in recipients_status (owner@odea=interface, reviewer=listening, polling=unreachable).
 		recStatus, ok := resp1["recipients_status"].([]any)
 		if !ok || len(recStatus) != 3 {
 			t.Fatalf("expected 3 recipients_status entries, got %v", resp1["recipients_status"])
@@ -134,8 +134,8 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			entry := raw.(map[string]any)
 			statesByHandle[entry["handle"].(string)] = entry["state"].(string)
 		}
-		if statesByHandle["owner@agora"] != "interface" {
-			t.Fatalf("owner@odea state = %q, want interface", statesByHandle["owner@agora"])
+		if statesByHandle["owner@odea"] != "interface" {
+			t.Fatalf("owner@odea state = %q, want interface", statesByHandle["owner@odea"])
 		}
 		if statesByHandle["reviewer@workstation"] != "listening" {
 			t.Fatalf("reviewer@workstation state = %q, want listening", statesByHandle["reviewer@workstation"])

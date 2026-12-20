@@ -122,26 +122,26 @@ func GrokCommand(goos, bin string, t Turn) ([]string, error) {
 
 // usageFields covers snake_case (Responses/Messages API) and fallback token names.
 type usageFields struct {
-	InputTokens              int64 `json:"input_tokens"`
-	UncachedInputTokens      int64 `json:"uncached_input_tokens"`
-	PromptTokens             int64 `json:"prompt_tokens"`
-	OutputTokens             int64 `json:"output_tokens"`
-	CompletionTokens         int64 `json:"completion_tokens"`
-	ReasoningTokens          int64 `json:"reasoning_tokens"`
-	CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
-	CachedTokens             int64 `json:"cached_tokens"`
-	CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
-	TotalTokens              int64 `json:"total_tokens"`
+	InputTokens              int64  `json:"input_tokens"`
+	UncachedInputTokens      int64  `json:"uncached_input_tokens"`
+	PromptTokens             int64  `json:"prompt_tokens"`
+	OutputTokens             int64  `json:"output_tokens"`
+	CompletionTokens         int64  `json:"completion_tokens"`
+	ReasoningTokens          int64  `json:"reasoning_tokens"`
+	CacheReadInputTokens     int64  `json:"cache_read_input_tokens"`
+	CachedTokens             int64  `json:"cached_tokens"`
+	CacheCreationInputTokens *int64 `json:"cache_creation_input_tokens"`
+	TotalTokens              int64  `json:"total_tokens"`
 }
 
 func (u usageFields) empty() bool {
 	return u.InputTokens == 0 && u.UncachedInputTokens == 0 && u.PromptTokens == 0 &&
 		u.OutputTokens == 0 && u.CompletionTokens == 0 && u.ReasoningTokens == 0 &&
 		u.CacheReadInputTokens == 0 && u.CachedTokens == 0 &&
-		u.CacheCreationInputTokens == 0 && u.TotalTokens == 0
+		u.CacheCreationInputTokens == nil && u.TotalTokens == 0
 }
 
-func (u usageFields) normalized() (in, out, cacheRead, cacheWrite, total int64) {
+func (u usageFields) normalized() (in, out, cacheRead, cacheWrite, total int64, withCacheWrite bool) {
 	in = u.InputTokens
 	if in == 0 {
 		in = u.UncachedInputTokens
@@ -157,13 +157,16 @@ func (u usageFields) normalized() (in, out, cacheRead, cacheWrite, total int64) 
 	if cacheRead == 0 {
 		cacheRead = u.CachedTokens
 	}
-	cacheWrite = u.CacheCreationInputTokens
+	if u.CacheCreationInputTokens != nil {
+		cacheWrite = *u.CacheCreationInputTokens
+		withCacheWrite = true
+	}
 	total = u.TotalTokens
 	sum := in + out + cacheRead + cacheWrite
 	if total <= 0 || sum > total {
 		total = sum
 	}
-	return in, out, cacheRead, cacheWrite, total
+	return in, out, cacheRead, cacheWrite, total, withCacheWrite
 }
 
 // streamEvent: one NDJSON line emitted by `grok --output-format streaming-json`.
@@ -226,6 +229,7 @@ func (e *streamEvent) usageBlock() *usageFields {
 
 type turnUsage struct {
 	Input, Output, CacheRead, CacheWrite, Requests int64
+	WithCacheWrite                                 bool
 }
 
 // Result: parsed summary of a Grok Build turn's streaming-json output.
@@ -241,6 +245,22 @@ type Result struct {
 	Context    int64 // context fill level of the LAST model call (0 if unknown)
 	ErrMessage string
 	ErrStatus  int
+}
+
+func addUsageBlock(r *Result, u *usageFields) {
+	in, out, cr, cw, total, withCW := u.normalized()
+	r.Steps++
+	r.Usage.Input += in
+	r.Usage.Output += out
+	r.Usage.CacheRead += cr
+	r.Usage.CacheWrite += cw
+	if withCW {
+		r.Usage.WithCacheWrite = true
+	}
+	r.Usage.Requests++
+	if total > 0 {
+		r.Context = total
+	}
 }
 
 // ParseOutput (pure): reads a `streaming-json` output line by line, ignoring
@@ -286,17 +306,10 @@ func ParseOutput(output string) Result {
 			}
 			textBuf.WriteString(chunk)
 		case "usage":
-			r.Steps++
 			if u := e.usageBlock(); u != nil {
-				in, out, cr, cw, total := u.normalized()
-				r.Usage.Input += in
-				r.Usage.Output += out
-				r.Usage.CacheRead += cr
-				r.Usage.CacheWrite += cw
-				r.Usage.Requests++
-				if total > 0 {
-					r.Context = total
-				}
+				addUsageBlock(&r, u)
+			} else {
+				r.Steps++
 			}
 		case "end":
 			r.Ended = true
@@ -348,16 +361,7 @@ func ParseOutput(output string) Result {
 	// If `end` carried usage and no per-response `usage` event preceded it,
 	// use it as the turn's single step.
 	if r.Steps == 0 && endUsage != nil {
-		in, out, cr, cw, total := endUsage.normalized()
-		r.Steps = 1
-		r.Usage.Input = in
-		r.Usage.Output = out
-		r.Usage.CacheRead = cr
-		r.Usage.CacheWrite = cw
-		r.Usage.Requests = 1
-		if total > 0 {
-			r.Context = total
-		}
+		addUsageBlock(&r, endUsage)
 	}
 
 	r.Text = strings.TrimSpace(textBuf.String())
@@ -411,7 +415,7 @@ func QuotaExhaustion(r Result, errs string) (window, detail string, exhausted bo
 	case strings.Contains(low, "daily") || strings.Contains(low, "per day") || strings.Contains(low, "per-day"):
 		window = "jour"
 	default:
-		window = "semaine"
+		window = "week"
 	}
 	if msg == "" {
 		msg = "HTTP 429"

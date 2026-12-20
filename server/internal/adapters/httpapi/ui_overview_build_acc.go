@@ -9,70 +9,58 @@ import (
 
 func (rt *Router) loadOverviewHumans(ctx context.Context, actor domain.Actor, windowStart, recentCutoff time.Time, timer *stageTimer) (humansOut []uiOverviewHuman) {
 	// Load humans.
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT a.id, CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora' ELSE a.name || '@' || m.name END, a.name, m.name, COALESCE(NULLIF(a.repo, ''), 'aucun'), a.last_seen_at
-		FROM agents a
-		JOIN machines m ON m.id = a.machine_id
-		WHERE a.user_id = $1 AND a.agent_type IN ('human', 'humain')
-		ORDER BY a.id ASC
-	`, actor.UserID); err == nil {
-
-		var hList []overviewHumRow
-		var hIDs []int64
-		for rows.Next() {
-			var hr overviewHumRow
-			if err := rows.Scan(&hr.aid, &hr.handle, &hr.name, &hr.mach, &hr.repo, &hr.lastSeen); err == nil {
-				hList = append(hList, hr)
-				hIDs = append(hIDs, hr.aid)
+	if rt.deps.UI != nil {
+		if rows, err := rt.deps.UI.ListOverviewHumans(ctx, actor.UserID); err == nil {
+			hList := make([]overviewHumRow, 0, len(rows))
+			hIDs := make([]int64, 0, len(rows))
+			for _, row := range rows {
+				hList = append(hList, overviewHumRow{
+					aid:      row.AgentID,
+					handle:   row.Handle,
+					name:     row.Name,
+					mach:     row.Machine,
+					repo:     row.Repo,
+					lastSeen: row.LastSeen,
+				})
+				hIDs = append(hIDs, row.AgentID)
 			}
-		}
-		rows.Close()
 
-		humCountsByID := make(map[int64][]humanThreadCount, len(hIDs))
-		if len(hIDs) > 0 {
-			if mRows, mErr := rt.deps.DB.Query(ctx, `
-				SELECT author_agent, thread_id,
-				       COUNT(*) AS cnt,
-				       COUNT(*) FILTER (WHERE created_at >= $3) AS recent_cnt
-				FROM messages
-				WHERE author_agent = ANY($1::bigint[]) AND kind != 'system' AND deleted_at IS NULL AND archived_at IS NULL
-				  AND created_at >= $2
-				GROUP BY author_agent, thread_id
-				ORDER BY author_agent ASC, thread_id ASC
-			`, hIDs, windowStart, recentCutoff); mErr == nil {
-				for mRows.Next() {
-					var aid, tid int64
-					var c, rc int
-					if mRows.Scan(&aid, &tid, &c, &rc) == nil {
-						humCountsByID[aid] = append(humCountsByID[aid], humanThreadCount{threadID: tid, count: c, recent: rc})
+			humCountsByID := make(map[int64][]humanThreadCount, len(hIDs))
+			if len(hIDs) > 0 {
+				if mRows, mErr := rt.deps.UI.ListOverviewHumanThreadCounts(ctx, hIDs, windowStart, recentCutoff); mErr == nil {
+					for _, row := range mRows {
+						humCountsByID[row.AgentID] = append(humCountsByID[row.AgentID], humanThreadCount{
+							threadID: row.ThreadID,
+							count:    row.Count,
+							recent:   row.Recent,
+						})
 					}
 				}
-				mRows.Close()
 			}
-		}
-		// The threads each human still takes part in, to flag `member` on their lines.
-		humanMembers := rt.loadHumanMembers(ctx, hIDs)
+			// The threads each human still takes part in, to flag `member` on their lines.
+			humanMembers := rt.loadHumanMembers(ctx, hIDs)
 
-		for _, hr := range hList {
-			hMsgs := 0
-			hRecent := 0
-			for _, hc := range humCountsByID[hr.aid] {
-				hMsgs += hc.count
-				hRecent += hc.recent
+			for _, hr := range hList {
+				hMsgs := 0
+				hRecent := 0
+				for _, hc := range humCountsByID[hr.aid] {
+					hMsgs += hc.count
+					hRecent += hc.recent
+				}
+				hThreads := humanThreadEntries(hr.aid, humCountsByID[hr.aid], humanMembers)
+				humansOut = append(humansOut, uiOverviewHuman{
+					AgentID:    hr.aid,
+					Handle:     hr.handle,
+					Name:       hr.name,
+					Machine:    hr.mach,
+					Repo:       hr.repo,
+					AgentType:  "human",
+					LastSeenAt: hr.lastSeen.UTC().Format(time.RFC3339Nano),
+					Messages:   hMsgs,
+					Recent:     hRecent,
+					Threads:    hThreads,
+				})
 			}
-			hThreads := humanThreadEntries(hr.aid, humCountsByID[hr.aid], humanMembers)
-			humansOut = append(humansOut, uiOverviewHuman{
-				AgentID:    hr.aid,
-				Handle:     hr.handle,
-				Name:       hr.name,
-				Machine:    hr.mach,
-				Repo:       hr.repo,
-				AgentType:  "human",
-				LastSeenAt: hr.lastSeen.UTC().Format(time.RFC3339Nano),
-				Messages:   hMsgs,
-				Recent:     hRecent,
-				Threads:    hThreads,
-			})
 		}
 	}
 
@@ -82,43 +70,28 @@ func (rt *Router) loadOverviewHumans(ctx context.Context, actor domain.Actor, wi
 
 func (rt *Router) loadOverviewGuestsSharing(ctx context.Context, actor domain.Actor, now, windowStart, recentCutoff time.Time, availData overviewSharingData, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, sessionsOut []uiOverviewSession, threadsOut []uiOverviewThread, timer *stageTimer) (guestsOut []uiOverviewGuest, sharingSummary uiOverviewSharing, orgsOut []uiOverviewOrg, teamsOut []uiOverviewTeam) {
 	// Load active guests.
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT g.agent_id, a.name || '@' || m.name, a.name, m.name, g.name, g.thread_id,
-		       a.last_seen_at, g.last_seen_at, g.previous_call_at, COALESCE(g.read_up_to, 0)
-		FROM gateways g
-		JOIN agents a ON a.id = g.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		JOIN threads t ON t.id = g.thread_id
-		WHERE g.revoked_at IS NULL AND g.expires_at > now() AND g.activated_at IS NOT NULL
-		  AND `+userSeesThreadSQL("t", "$1")+`
-		ORDER BY g.id ASC
-	`, actor.UserID); err == nil {
-		for rows.Next() {
-			var aid, tid, readUpto int64
-			var handle, aName, mach, gName string
-			var aLastSeen time.Time
-			var gSeenAt, gPrevCallAt *time.Time
-			if err := rows.Scan(&aid, &handle, &aName, &mach, &gName, &tid, &aLastSeen, &gSeenAt, &gPrevCallAt, &readUpto); err == nil {
+	if rt.deps.UI != nil {
+		if rows, err := rt.deps.UI.ListOverviewActiveGuests(ctx, actor.UserID); err == nil {
+			for _, row := range rows {
 				guestsOut = append(guestsOut, uiOverviewGuest{
-					AgentID:     aid,
-					Handle:      handle,
-					Name:        aName,
-					Machine:     mach,
+					AgentID:     row.AgentID,
+					Handle:      row.Handle,
+					Name:        row.Name,
+					Machine:     row.Machine,
 					Repo:        "aucun",
 					AgentType:   "guest",
-					LastSeenAt:  aLastSeen.UTC().Format(time.RFC3339Nano),
+					LastSeenAt:  row.AgentLastSeenAt.UTC().Format(time.RFC3339Nano),
 					Messages:    0,
 					Recent:      0,
 					Threads:     []uiOverviewGuestThread{},
 					Guest:       true,
-					DisplayName: gName,
-					ThreadID:    tid,
+					DisplayName: row.DisplayName,
+					ThreadID:    row.ThreadID,
 					Active:      true,
-					Presence:    buildGatewayPresence(gSeenAt, gPrevCallAt, readUpto, now),
+					Presence:    buildGatewayPresence(row.GatewayLastSeenAt, row.PreviousCallAt, row.ReadUpTo, now),
 				})
 			}
 		}
-		rows.Close()
 	}
 
 	rt.addGuestVolumes(ctx, guestsOut, windowStart, recentCutoff)
@@ -268,7 +241,7 @@ func (a *overviewThreadAcc) accumulateHumanMessage(mr overviewThMsgRow, isRecent
 		}
 		entry = &uiOverviewThreadHuman{
 			AgentID:  *mr.aID,
-			Handle:   mr.aName + "@agora",
+			Handle:   domain.FormatHumanHandle(mr.aName),
 			Name:     hName,
 			Messages: 0,
 			Recent:   0,

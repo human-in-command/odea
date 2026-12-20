@@ -178,7 +178,7 @@ func TestRequestSessionCompact(t *testing.T) {
 	if created.HumanLine == nil || !strings.Contains(*created.HumanLine, "75%") {
 		t.Fatalf("expected 75%% in human_line, got %v", created.HumanLine)
 	}
-	if repo.lastCompact.RequesterHandle != "alice@agora" {
-		t.Fatalf("requester handle = %q, want alice@agora", repo.lastCompact.RequesterHandle)
+	if repo.lastCompact.RequesterHandle != "alice@odea" {
+		t.Fatalf("requester handle = %q, want alice@odea", repo.lastCompact.RequesterHandle)
 	}
 }

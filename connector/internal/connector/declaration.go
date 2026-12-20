@@ -18,7 +18,6 @@ import (
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/connector/internal/version"
-	"odea/connector/internal/words"
 )
 
 // Fingerprint: the short fingerprint of the binary (12 characters of its
@@ -117,7 +116,7 @@ func (c *Connector) toolSubscriptionDataFrom(accounts []machineAccount) (map[str
 	severalProviders := map[string]bool{}
 	for _, x := range accounts {
 		key := c.AccountKey(x.f, x.c)
-		if key == "" || c.accountState(x.f, x.c) == "exclu" {
+		if key == "" || c.accountState(x.f, x.c) == "excluded" {
 			continue
 		}
 		for _, tool := range x.c.Tools {
@@ -152,7 +151,7 @@ func (c *Connector) toolAccountsMap(accounts []machineAccount) map[string][]reso
 	out := map[string][]resolvedToolAccount{}
 	for _, x := range accounts {
 		key := c.AccountKey(x.f, x.c)
-		if key == "" || c.accountState(x.f, x.c) == "exclu" {
+		if key == "" || c.accountState(x.f, x.c) == "excluded" {
 			continue
 		}
 		for _, tool := range x.c.Tools {
@@ -255,7 +254,7 @@ func (c *Connector) DeclarationBody() *pyjson.Object {
 	c.mu.Lock()
 	var excludedList []string
 	for _, o := range c.Tools {
-		if c.states[o.Name()] == "exclu" && c.installations[o.Name()] != nil {
+		if c.states[o.Name()] == "excluded" && c.installations[o.Name()] != nil {
 			excludedList = append(excludedList, o.Name())
 		}
 	}
@@ -287,7 +286,7 @@ func (c *Connector) DeclarationBody() *pyjson.Object {
 					break
 				}
 				depL = append(depL, pyjson.O("name", l.Name, "path", l.Path,
-					"source", words.Wire(words.RepositorySource, l.Source), "to_approve", l.ToApprove))
+					"source", l.Source, "to_approve", l.ToApprove))
 			}
 			t := c.tool(name)
 			toolAccounts := accountsByTool[name]
@@ -318,7 +317,7 @@ func (c *Connector) DeclarationBody() *pyjson.Object {
 			gapList = gapsView(t)
 		}
 		perm := pyjson.Or(oc.Get("permission"), "bypassPermissions")
-		entry := pyjson.O("tool", name, "version", v, "state", words.Wire(words.Inventory, textOrNone(currentState)),
+		entry := pyjson.O("tool", name, "version", v, "state", textOrNone(currentState),
 			"present", p, "missing", a)
 		if mk != nil && len(mk.Keys()) > 0 {
 			entry.Set("missing_kinds", mk)
@@ -365,14 +364,6 @@ func (c *Connector) Declare() error {
 	for _, x := range pyjson.List(ro.Get("installations")) {
 		i := pyjson.Obj(x)
 		st := pyjson.Str(i.Get("state"))
-		switch st {
-		case "confirme":
-			st = "confirmed"
-		case "exclu":
-			st = "excluded"
-		case "detecte":
-			st = "detected"
-		}
 		l = append(l, fmt.Sprintf("%s %s (%s, %d repo(s))", pyjson.Str(i.Get("tool")), pyjson.Str(i.Get("version")),
 			st, len(pyjson.List(i.Get("repositories")))))
 	}

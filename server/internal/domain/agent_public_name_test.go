@@ -179,8 +179,8 @@ func TestProjectIndexSheetTitleFollowsMergeAndNeverUsesDisplayName(t *testing.T)
 }
 
 func TestExtractSystemEventAgentRefsAndSanitizeSystemText(t *testing.T) {
-	ev := []byte(`{"agent_id":42,"by_agent_id":7,"retire":"secret-client-claude@alice-laptop#as001","qui":"bob@agora"}`)
-	content := "bob@agora removed secret-client-claude@alice-laptop#as001 from the thread (see private-lab-gemini@alice-laptop)."
+	ev := []byte(`{"agent_id":42,"by_agent_id":7,"retire":"secret-client-claude@alice-laptop#as001","qui":"bob@odea"}`)
+	content := "bob@odea removed secret-client-claude@alice-laptop#as001 from the thread (see private-lab-gemini@alice-laptop)."
 
 	refs := ExtractSystemEventAgentRefs(ev, content)
 	if len(refs.AgentIDs) != 2 {
@@ -191,10 +191,10 @@ func TestExtractSystemEventAgentRefsAndSanitizeSystemText(t *testing.T) {
 		gotHandles[h] = true
 	}
 	if !gotHandles["secret-client-claude@alice-laptop"] || !gotHandles["private-lab-gemini@alice-laptop"] {
-		t.Fatalf("expected both non-agora handles extracted, got %v", refs.Handles)
+		t.Fatalf("expected both non-odea handles extracted, got %v", refs.Handles)
 	}
-	if gotHandles["bob@agora"] {
-		t.Fatalf("expected @agora human handle skipped, got %v", refs.Handles)
+	if gotHandles["bob@odea"] {
+		t.Fatalf("expected @odea human handle skipped, got %v", refs.Handles)
 	}
 
 	sanitized := SanitizeSystemText(content, []AgentTextMask{
@@ -209,7 +209,7 @@ func TestExtractSystemEventAgentRefsAndSanitizeSystemText(t *testing.T) {
 			PublicName: "agent of Alice · Gemini",
 		},
 	})
-	want := "bob@agora removed Billing Platform · Claude Code from the thread (see agent of Alice · Gemini)."
+	want := "bob@odea removed Billing Platform · Claude Code from the thread (see agent of Alice · Gemini)."
 	if sanitized != want {
 		t.Fatalf("SanitizeSystemText =\n  %q\nwant\n  %q", sanitized, want)
 	}

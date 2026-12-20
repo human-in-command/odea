@@ -474,7 +474,7 @@
    },
    "pid": 4242,
    "script": [],
-   "etat_outil": "exclu",
+   "etat_outil": "excluded",
    "appels": [],
    "reponse": {
     "v": 2,
@@ -2872,7 +2872,7 @@
         "text": "go",
         "said_by_human": true,
         "said_by": {
-         "handle": "ana@agora",
+         "handle": "ana@odea",
          "name": "Ana"
         }
        },
@@ -2990,7 +2990,7 @@
      "thread": 35,
      "text": "on fait B",
      "message": 2742,
-     "said_by": "ana@agora"
+     "said_by": "ana@odea"
     },
     "body": null,
     "json": false,
@@ -3013,7 +3013,7 @@
      {
       "text": "on fait B",
       "said_by_human": true,
-      "said_by": "ana@agora",
+      "said_by": "ana@odea",
       "message_id": 2742
      },
      61
@@ -4566,7 +4566,7 @@
     {
      "ok": {
       "prevenus": [
-       "emma@agora"
+       "emma@odea"
       ],
       "canal": "pour_toi"
      }
@@ -4586,7 +4586,7 @@
    "reponse": {
     "v": 2,
     "code": 0,
-    "output": "ok entry request for thread 107: its creator emma@agora will read it in \"For you\" ; they invite you or not",
+    "output": "ok entry request for thread 107: its creator emma@odea will read it in \"For you\" ; they invite you or not",
     "notes": []
    }
   }

@@ -42,53 +42,29 @@ func (rt *Router) loadOverviewThreads(ctx context.Context, actor domain.Actor, n
 // scanOverviewThreadRows reads the visible open threads plus the non-archived closed threads
 // with activity in the window.
 func (rt *Router) scanOverviewThreadRows(ctx context.Context, actor domain.Actor, windowStart time.Time, allTime bool) (thList []overviewThreadRow, thIDs, ovTeamIDs []int64) {
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT id, subject, state, type, last_activity_at,
-		       scope, team_id, team_visibility, team_name, org_name
-		FROM (
-			(
-				SELECT t.id, t.subject, t.state, t.type, t.last_activity_at,
-				       t.scope, t.team_id, COALESCE(t.team_visibility, 'team') AS team_visibility,
-				       COALESCE(tm_info.name, '') AS team_name, COALESCE(org_info.name, '') AS org_name
-				FROM threads t
-				LEFT JOIN teams tm_info ON tm_info.id = t.team_id
-				LEFT JOIN organizations org_info ON org_info.id = tm_info.organization_id
-				WHERE t.state = 'open'
-				  AND `+userSeesThreadSQL("t", "$1")+`
-				ORDER BY t.last_activity_at DESC, t.id DESC
-				LIMIT 500
-			)
-			UNION ALL
-			(
-				SELECT t.id, t.subject, t.state, t.type, t.last_activity_at,
-				       t.scope, t.team_id, COALESCE(t.team_visibility, 'team') AS team_visibility,
-				       COALESCE(tm_info.name, '') AS team_name, COALESCE(org_info.name, '') AS org_name
-				FROM threads t
-				LEFT JOIN teams tm_info ON tm_info.id = t.team_id
-				LEFT JOIN organizations org_info ON org_info.id = tm_info.organization_id
-				WHERE t.state <> 'open' AND t.state <> 'archived'
-				  AND ($2::boolean OR t.last_activity_at >= $3)
-				  AND `+userSeesThreadSQL("t", "$1")+`
-				ORDER BY t.last_activity_at DESC, t.id DESC
-				LIMIT 200
-			)
-		) combined
-		ORDER BY (state = 'open') DESC, last_activity_at DESC, id DESC
-	`, actor.UserID, allTime, windowStart); err == nil {
-		for rows.Next() {
-			var ot overviewThreadRow
-			if err := rows.Scan(
-				&ot.id, &ot.subj, &ot.state, &ot.thType, &ot.lastAct,
-				&ot.scope, &ot.teamID, &ot.teamVisibility, &ot.teamName, &ot.orgName,
-			); err == nil {
-				thList = append(thList, ot)
-				thIDs = append(thIDs, ot.id)
-				if ot.teamID != nil && *ot.teamID > 0 {
-					ovTeamIDs = append(ovTeamIDs, *ot.teamID)
-				}
+	if rt.deps.UI == nil {
+		return nil, nil, nil
+	}
+	if rows, err := rt.deps.UI.ListOverviewThreads(ctx, actor.UserID, windowStart, allTime); err == nil {
+		for _, r := range rows {
+			ot := overviewThreadRow{
+				id:             r.ID,
+				subj:           r.Subject,
+				state:          string(r.State),
+				thType:         r.Type,
+				lastAct:        r.LastActivityAt,
+				scope:          r.Scope,
+				teamID:         r.TeamID,
+				teamVisibility: r.TeamVisibility,
+				teamName:       r.TeamName,
+				orgName:        r.OrgName,
+			}
+			thList = append(thList, ot)
+			thIDs = append(thIDs, ot.id)
+			if ot.teamID != nil && *ot.teamID > 0 {
+				ovTeamIDs = append(ovTeamIDs, *ot.teamID)
 			}
 		}
-		rows.Close()
 	}
 	return thList, thIDs, ovTeamIDs
 }
@@ -131,173 +107,114 @@ func (rt *Router) loadOverviewThreadBatch(ctx context.Context, actor domain.Acto
 }
 
 func (rt *Router) loadOverviewThreadTotals(ctx context.Context, thIDs []int64, out map[int64]int) {
-	if totRows, totErr := rt.deps.DB.Query(ctx, `
-		SELECT thread_id, COUNT(*)
-		FROM messages
-		WHERE thread_id = ANY($1::bigint[]) AND kind != 'system' AND deleted_at IS NULL AND archived_at IS NULL
-		GROUP BY thread_id
-	`, thIDs); totErr == nil {
-		for totRows.Next() {
-			var tid int64
-			var cnt int
-			if totRows.Scan(&tid, &cnt) == nil {
-				out[tid] = cnt
-			}
+	if rt.deps.UI == nil {
+		return
+	}
+	if totals, err := rt.deps.UI.ListOverviewThreadTotals(ctx, thIDs); err == nil {
+		for tid, cnt := range totals {
+			out[tid] = cnt
 		}
-		totRows.Close()
 	}
 }
 
 func (rt *Router) loadOverviewThreadMessages(ctx context.Context, thIDs []int64, windowStart time.Time, out map[int64][]overviewThMsgRow) {
-	if mRows, mErr := rt.deps.DB.Query(ctx, `
-		SELECT m.thread_id, m.created_at, COALESCE(s.code, ''), m.author_agent,
-		       COALESCE(a.agent_type, ''), COALESCE(a.name, ''), COALESCE(mach.name, ''),
-		       COALESCE(a.user_id, mach.owner_user_id, 0),
-		       COALESCE(NULLIF(au.display_name, ''), au.login, '')
-		FROM messages m
-		LEFT JOIN sessions s ON s.id = m.author_session
-		LEFT JOIN agents a ON a.id = m.author_agent
-		LEFT JOIN machines mach ON mach.id = a.machine_id
-		LEFT JOIN users au ON au.id = COALESCE(a.user_id, mach.owner_user_id)
-		WHERE m.thread_id = ANY($1::bigint[]) AND m.kind != 'system' AND m.deleted_at IS NULL AND m.archived_at IS NULL
-		  AND m.created_at >= $2
-		ORDER BY m.thread_id ASC, m.id ASC
-	`, thIDs, windowStart); mErr == nil {
-		for mRows.Next() {
-			var tid int64
-			var mr overviewThMsgRow
-			if mRows.Scan(
-				&tid, &mr.ts, &mr.sCode, &mr.aID,
-				&mr.aType, &mr.aName, &mr.mName,
-				&mr.ownerUserID, &mr.ownerDisplayName,
-			) == nil {
-				out[tid] = append(out[tid], mr)
-			}
+	if rt.deps.UI == nil {
+		return
+	}
+	if mRows, err := rt.deps.UI.ListOverviewThreadMessages(ctx, thIDs, windowStart); err == nil {
+		for _, r := range mRows {
+			out[r.ThreadID] = append(out[r.ThreadID], overviewThMsgRow{
+				ts:               r.CreatedAt,
+				sCode:            r.SessionCode,
+				aID:              r.AuthorAgentID,
+				aType:            r.AgentType,
+				aName:            r.AgentName,
+				mName:            r.MachineName,
+				ownerUserID:      r.OwnerUserID,
+				ownerDisplayName: r.OwnerDisplayName,
+			})
 		}
-		mRows.Close()
 	}
 }
 
 func (rt *Router) loadOverviewThreadParticipants(ctx context.Context, thIDs []int64, out map[int64][]string) {
-	if pRows, pErr := rt.deps.DB.Query(ctx, `
-		SELECT tp.thread_id, s.code
-		FROM thread_participants tp
-		JOIN sessions s ON s.id = tp.session_id
-		WHERE tp.thread_id = ANY($1::bigint[])
-		  AND (s.ended_at IS NULL OR EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated'))
-		ORDER BY tp.thread_id ASC, s.id ASC
-	`, thIDs); pErr == nil {
-		for pRows.Next() {
-			var tid int64
-			var sc string
-			if pRows.Scan(&tid, &sc) == nil {
-				out[tid] = append(out[tid], sc)
-			}
+	if rt.deps.UI == nil {
+		return
+	}
+	if pRows, err := rt.deps.UI.ListOverviewThreadParticipants(ctx, thIDs); err == nil {
+		for _, r := range pRows {
+			out[r.ThreadID] = append(out[r.ThreadID], r.SessionCode)
 		}
-		pRows.Close()
 	}
 }
 
 func (rt *Router) loadOverviewThreadHumanMembers(ctx context.Context, thIDs []int64, out map[int64][]humanMemberRow) {
-	if hRows, hErr := rt.deps.DB.Query(ctx, `
-		SELECT tp.thread_id, a.id, CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora' ELSE a.name || '@' || m.name END,
-		       COALESCE(a.user_id, 0), COALESCE(NULLIF(hu.display_name, ''), hu.login, a.name)
-		FROM thread_participants tp
-		JOIN agents a ON a.id = tp.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		LEFT JOIN users hu ON hu.id = a.user_id
-		WHERE tp.thread_id = ANY($1::bigint[]) AND a.agent_type IN ('human', 'humain')
-		ORDER BY tp.thread_id ASC, a.id ASC
-	`, thIDs); hErr == nil {
-		for hRows.Next() {
-			var tid int64
-			var hm humanMemberRow
-			if hRows.Scan(&tid, &hm.agentID, &hm.handle, &hm.userID, &hm.displayName) == nil {
-				out[tid] = append(out[tid], hm)
-			}
+	if rt.deps.UI == nil {
+		return
+	}
+	if hRows, err := rt.deps.UI.ListOverviewThreadHumanMembers(ctx, thIDs); err == nil {
+		for _, r := range hRows {
+			out[r.ThreadID] = append(out[r.ThreadID], humanMemberRow{
+				agentID:     r.AgentID,
+				handle:      r.Handle,
+				userID:      r.UserID,
+				displayName: r.DisplayName,
+			})
 		}
-		hRows.Close()
 	}
 }
 
 func (rt *Router) loadOverviewThreadWakeups(ctx context.Context, thIDs []int64, out map[int64]*uiOverviewWakeup) {
-	if wRows, wErr := rt.deps.DB.Query(ctx, `
-		SELECT DISTINCT ON (thread_id) thread_id, next_fire_at, body,
-		       (interval_seconds IS NOT NULL OR days IS NOT NULL) AS recurring
-		FROM wakeups
-		WHERE thread_id = ANY($1::bigint[]) AND state = 'active' AND next_fire_at IS NOT NULL
-		ORDER BY thread_id, next_fire_at ASC, id ASC
-	`, thIDs); wErr == nil {
-		for wRows.Next() {
-			var tid int64
-			var wAt time.Time
-			var wBody string
-			var wRecurring bool
-			if wRows.Scan(&tid, &wAt, &wBody, &wRecurring) == nil {
-				out[tid] = &uiOverviewWakeup{
-					At:        wAt.UTC().Format(time.RFC3339Nano),
-					Body:      wBody,
-					Recurring: wRecurring,
-				}
+	if rt.deps.UI == nil {
+		return
+	}
+	if wakeups, err := rt.deps.UI.ListOverviewThreadWakeups(ctx, thIDs); err == nil {
+		for tid, w := range wakeups {
+			out[tid] = &uiOverviewWakeup{
+				At:        w.At.UTC().Format(time.RFC3339Nano),
+				Body:      w.Body,
+				Recurring: w.Recurring,
 			}
 		}
-		wRows.Close()
 	}
 }
 
 func (rt *Router) loadOverviewThreadGuestCounts(ctx context.Context, thIDs []int64, out map[int64]int) {
-	if gRows, gErr := rt.deps.DB.Query(ctx, `
-		SELECT thread_id, COUNT(*)
-		FROM gateways
-		WHERE thread_id = ANY($1::bigint[]) AND revoked_at IS NULL AND expires_at > now() AND activated_at IS NOT NULL
-		GROUP BY thread_id
-	`, thIDs); gErr == nil {
-		for gRows.Next() {
-			var tid int64
-			var c int
-			if gRows.Scan(&tid, &c) == nil {
-				out[tid] = c
-			}
+	if rt.deps.UI == nil {
+		return
+	}
+	if counts, err := rt.deps.UI.ListOverviewThreadGuestCounts(ctx, thIDs); err == nil {
+		for tid, c := range counts {
+			out[tid] = c
 		}
-		gRows.Close()
 	}
 }
 
 func (rt *Router) loadOverviewThreadLast3(ctx context.Context, actor domain.Actor, thIDs []int64, out map[int64][]uiOverviewLast3) {
-	if lRows, lErr := rt.deps.DB.Query(ctx, `
-		SELECT t.tid, m.id, s.code,
-		       COALESCE(a.id, 0),
-		       COALESCE(CASE WHEN a.agent_type IN ('human', 'humain') THEN COALESCE(NULLIF(u.display_name, ''), a.name) ELSE a.name END, ''),
-		       COALESCE(a.user_id, mc.owner_user_id, 0),
-		       COALESCE(a.agent_type, ''),
-		       m.created_at,
-		       COALESCE(m.summary, ''), LEFT(m.content, 160)
-		FROM unnest($1::bigint[]) AS t(tid)
-		JOIN LATERAL (
-		    SELECT id, author_session, author_agent, created_at, summary, content
-		    FROM messages
-		    WHERE thread_id = t.tid AND kind != 'system' AND deleted_at IS NULL AND archived_at IS NULL
-		    ORDER BY id DESC
-		    LIMIT 3
-		) m ON true
-		LEFT JOIN sessions s ON s.id = m.author_session
-		LEFT JOIN agents a ON a.id = m.author_agent
-		LEFT JOIN machines mc ON mc.id = a.machine_id
-		LEFT JOIN users u ON u.id = a.user_id
-		ORDER BY t.tid ASC, m.id DESC
-	`, thIDs); lErr == nil {
-		var rawL3 []overviewLast3Row
+	if rt.deps.UI == nil {
+		return
+	}
+	if lRows, err := rt.deps.UI.ListOverviewThreadLast3(ctx, thIDs); err == nil {
+		rawL3 := make([]overviewLast3Row, 0, len(lRows))
 		var foreignL3IDs []int64
-		for lRows.Next() {
-			var r overviewLast3Row
-			if lRows.Scan(&r.tid, &r.mid, &r.aCode, &r.agentID, &r.aName, &r.authorOwner, &r.aType, &r.ts, &r.summary, &r.excerpt) == nil {
-				if r.agentID > 0 && isForeignOwner(actor.UserID, r.authorOwner) && !isHumanAgentType(r.aType) && !domain.IsGuestAgentType(r.aType) {
-					foreignL3IDs = append(foreignL3IDs, r.agentID)
-				}
-				rawL3 = append(rawL3, r)
+		for _, lr := range lRows {
+			r := overviewLast3Row{
+				tid:         lr.ThreadID,
+				mid:         lr.MessageID,
+				agentID:     lr.AgentID,
+				authorOwner: lr.AuthorOwner,
+				aCode:       lr.AuthorCode,
+				aName:       lr.AuthorName,
+				aType:       lr.AgentType,
+				summary:     lr.Summary,
+				excerpt:     lr.Excerpt,
+				ts:          lr.CreatedAt,
 			}
+			if r.agentID > 0 && isForeignOwner(actor.UserID, r.authorOwner) && !isHumanAgentType(r.aType) && !domain.IsGuestAgentType(r.aType) {
+				foreignL3IDs = append(foreignL3IDs, r.agentID)
+			}
+			rawL3 = append(rawL3, r)
 		}
-		lRows.Close()
 		l3Pub := rt.resolvePublicAgentNames(ctx, foreignL3IDs, nil)
 		for _, r := range rawL3 {
 			out[r.tid] = append(out[r.tid], buildOverviewLast3Entry(actor.UserID, r, l3Pub))

@@ -250,7 +250,7 @@ func New(conf *pyjson.Object, token string, m contract.Machine, journal func(str
 	allowedGlobalMCPs := mcpconf.ReadAllowedGlobals(conf)
 	c.states = map[string]string{}
 	for _, o := range c.Tools {
-		c.states[o.Name()] = ChosenState(c.choices, "outils", o.Name())
+		c.states[o.Name()] = ChosenState(c.choices, "tools", o.Name())
 		if s, ok := o.(contract.ReportsExhaustedPlan); ok {
 			s.OnPlanExhausted(c.ReportOutOfCredit)
 		}
@@ -352,10 +352,10 @@ func (c *Connector) RepositoryAllowed(tool, repo, cwd string) (allowed, known bo
 	if repo == "" {
 		// outside git the shim has no project name to give: the folder's own
 		// approval decides (a plain folder the owner ticked).
-		return c.ToolState(tool) != "exclu" && c.DeclaredProjectRoot(cwd) != "", true
+		return c.ToolState(tool) != "excluded" && c.DeclaredProjectRoot(cwd) != "", true
 	}
 	c.mu.Lock()
-	if c.states[tool] == "exclu" {
+	if c.states[tool] == "excluded" {
 		c.mu.Unlock()
 		return false, true
 	}

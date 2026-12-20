@@ -165,38 +165,14 @@ func buildPresence(lastSeen time.Time, streams int, now time.Time) *uiUserPresen
 // latest persisted sign of activity (interface login or human message).
 func (rt *Router) loadPersistedActivity(ctx context.Context, userIDs []int64) map[int64]time.Time {
 	out := make(map[int64]time.Time)
-	if rt.deps.DB == nil || len(userIDs) == 0 {
+	if rt.deps.UI == nil || len(userIDs) == 0 {
 		return out
 	}
-	queries := []string{
-		`SELECT user_id, MAX(created_at) FROM ui_sessions WHERE user_id = ANY($1::bigint[]) GROUP BY user_id`,
-		`SELECT a.user_id, MAX(lm.created_at)
-		   FROM agents a
-		   JOIN LATERAL (
-		     SELECT m.created_at
-		     FROM messages m
-		     WHERE m.author_agent = a.id
-		     ORDER BY m.id DESC
-		     LIMIT 1
-		   ) lm ON true
-		  WHERE a.agent_type IN ('human', 'humain') AND a.user_id = ANY($1::bigint[])
-		  GROUP BY a.user_id`,
+	persisted, err := rt.deps.UI.ListPersistedUserActivity(ctx, userIDs)
+	if err != nil {
+		return out
 	}
-	for _, q := range queries {
-		rows, err := rt.deps.DB.Query(ctx, q, userIDs)
-		if err != nil {
-			continue
-		}
-		for rows.Next() {
-			var uid int64
-			var at *time.Time
-			if rows.Scan(&uid, &at) == nil && at != nil && at.After(out[uid]) {
-				out[uid] = *at
-			}
-		}
-		rows.Close()
-	}
-	return out
+	return persisted
 }
 
 // presenceForUsers returns the presence object of each requested user.
@@ -246,87 +222,14 @@ func formatLastMessageFields(at *time.Time, now time.Time) (*string, *int64) {
 // in a single batched query.
 func (rt *Router) lastMessageForUsers(ctx context.Context, viewerUserID int64, userIDs []int64, threadID int64) map[int64]time.Time {
 	out := make(map[int64]time.Time)
-	if rt.deps.DB == nil || len(userIDs) == 0 {
+	if rt.deps.UI == nil || len(userIDs) == 0 {
 		return out
 	}
-	if threadID > 0 {
-		rows, err := rt.deps.DB.Query(ctx, `
-			SELECT COALESCE(a.user_id, mach.owner_user_id), MAX(m.created_at)
-			FROM messages m
-			JOIN agents a ON a.id = m.author_agent
-			JOIN machines mach ON mach.id = a.machine_id
-			WHERE m.thread_id = $1
-			  AND m.deleted_at IS NULL
-			  AND m.archived_at IS NULL
-			  AND m.kind <> 'system'
-			  AND a.agent_type IN ('human', 'humain')
-			  AND COALESCE(a.user_id, mach.owner_user_id) = ANY($2::bigint[])
-			GROUP BY 1
-		`, threadID, userIDs)
-		if err != nil {
-			return out
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var uid int64
-			var at *time.Time
-			if rows.Scan(&uid, &at) == nil && uid > 0 && at != nil {
-				out[uid] = at.UTC()
-			}
-		}
-		return out
-	}
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT COALESCE(a.user_id, mach.owner_user_id), MAX(lm.created_at)
-		FROM agents a
-		JOIN machines mach ON mach.id = a.machine_id
-		JOIN LATERAL (
-			SELECT m.created_at
-			FROM messages m
-			JOIN threads t ON t.id = m.thread_id
-			WHERE m.author_agent = a.id
-			  AND m.deleted_at IS NULL
-			  AND m.archived_at IS NULL
-			  AND m.kind <> 'system'
-			  AND (
-			    t.owner_user_id = $1
-			    OR EXISTS (
-			      SELECT 1
-			      FROM team_members tm
-			      JOIN teams team ON team.id = tm.team_id
-			      LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-			      WHERE tm.team_id = t.team_id
-			        AND tm.user_id = $1
-			        AND COALESCE(mb.role, 'member') <> 'guest'
-			    )
-			    OR EXISTS (
-			      SELECT 1
-			      FROM thread_participants tp
-			      JOIN agents pa ON pa.id = tp.agent_id
-			      JOIN machines pm ON pm.id = pa.machine_id
-			      WHERE tp.thread_id = t.id
-			        AND COALESCE(pa.user_id, pm.owner_user_id) = $1
-			    )
-			  )
-			ORDER BY m.id DESC
-			LIMIT 1
-		) lm ON true
-		WHERE a.agent_type IN ('human', 'humain')
-		  AND COALESCE(a.user_id, mach.owner_user_id) = ANY($2::bigint[])
-		GROUP BY 1
-	`, viewerUserID, userIDs)
+	res, err := rt.deps.UI.ListLastHumanMessages(ctx, viewerUserID, userIDs, threadID)
 	if err != nil {
 		return out
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var uid int64
-		var at *time.Time
-		if rows.Scan(&uid, &at) == nil && uid > 0 && at != nil {
-			out[uid] = at.UTC()
-		}
-	}
-	return out
+	return res
 }
 
 // presenceMiddleware marks the authenticated human as active on every

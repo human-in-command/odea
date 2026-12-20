@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"fmt"
 	"net/http"
 	"time"
 )
@@ -39,47 +38,25 @@ func (rt *Router) handleUIReconnects(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	rows, err := rt.deps.DB.Query(r.Context(), `
-		SELECT id, machine_id, tool, step, url, user_code, awaiting_code, message, created_at, expires_at
-		FROM reconnect_streams
-		WHERE owner_user_id = $1
-		ORDER BY created_at DESC
-		LIMIT 50
-	`, actor.UserID)
+	rows, err := rt.deps.UI.ListUIReconnects(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("list reconnects: %w", err))
+		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	defer rows.Close()
-	items := make([]uiReconnectItem, 0)
-	for rows.Next() {
-		var (
-			id, tool, step           string
-			machineID                *int64
-			urlStr, userCode, msgStr *string
-			awaitingCode             bool
-			createdAt, expiresAt     time.Time
-		)
-		if err := rows.Scan(&id, &machineID, &tool, &step, &urlStr, &userCode, &awaitingCode, &msgStr, &createdAt, &expiresAt); err != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("scan reconnect: %w", err))
-			return
-		}
+	items := make([]uiReconnectItem, 0, len(rows))
+	for _, row := range rows {
 		items = append(items, uiReconnectItem{
-			ID:           id,
-			MachineID:    machineID,
-			Tool:         tool,
-			Step:         step,
-			URL:          derefStrPtr(urlStr),
-			UserCode:     derefStrPtr(userCode),
-			AwaitingCode: awaitingCode,
-			Message:      derefStrPtr(msgStr),
-			CreatedAt:    createdAt.UTC().Format(time.RFC3339Nano),
-			ExpiresAt:    expiresAt.UTC().Format(time.RFC3339Nano),
+			ID:           row.ID,
+			MachineID:    row.MachineID,
+			Tool:         row.Tool,
+			Step:         row.Step,
+			URL:          derefStrPtr(row.URL),
+			UserCode:     derefStrPtr(row.UserCode),
+			AwaitingCode: row.AwaitingCode,
+			Message:      derefStrPtr(row.Message),
+			CreatedAt:    row.CreatedAt.UTC().Format(time.RFC3339Nano),
+			ExpiresAt:    row.ExpiresAt.UTC().Format(time.RFC3339Nano),
 		})
-	}
-	if err := rows.Err(); err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("iterate reconnects: %w", err))
-		return
 	}
 	WriteJSON(w, http.StatusOK, uiReconnectsResponse{
 		Items: items,

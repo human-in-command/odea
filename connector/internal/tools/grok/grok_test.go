@@ -119,7 +119,7 @@ func TestQuotaExhaustion(t *testing.T) {
 		t.Fatalf("weekly: %+v", wk)
 	}
 	win, detail, exhausted := QuotaExhaustion(wk, "")
-	if !exhausted || win != "semaine" || !strings.Contains(detail, "429") {
+	if !exhausted || win != "week" || !strings.Contains(detail, "429") {
 		t.Fatalf("weekly exhaustion: win=%q detail=%q exhausted=%v", win, detail, exhausted)
 	}
 
@@ -551,7 +551,7 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 		t.Fatalf("after resume: ctx=%+v toks=%+v", ctx, toks)
 	}
 
-	// Next delivery hits 429 -> triggers OnPlanExhausted("xai", "semaine", ...) and does NOT ack msg 102.
+	// Next delivery hits 429 -> triggers OnPlanExhausted("xai", "week", ...) and does NOT ack msg 102.
 	if err := del.Deliver("another task", map[string]any{"id": "102", "fil": "9"}); err != nil {
 		t.Fatal(err)
 	}
@@ -559,7 +559,7 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 	mu.Lock()
 	gotProv, gotWin := planProv, planWin
 	mu.Unlock()
-	if gotProv != "xai" || gotWin != "semaine" {
+	if gotProv != "xai" || gotWin != "week" {
 		t.Fatalf("OnPlanExhausted not triggered: provider=%q window=%q", gotProv, gotWin)
 	}
 	if entered := ad.Entered(); len(entered) != 0 {
@@ -883,7 +883,7 @@ func TestQuotaReportHookReadsStderrOnly(t *testing.T) {
 	_, window, _, detail, ok := a.quotaReportHook(nil, turnspine.Facts{
 		ErrMessage: "", ErrStatus: 0, Stderr: "noise\n" + long + "\n",
 	})
-	if !ok || window != "semaine" {
+	if !ok || window != "week" {
 		t.Fatalf("stderr-only quota not reported: ok=%v window=%q", ok, window)
 	}
 	if len(detail) > 120 || !strings.Contains(detail, "Weekly usage limit exceeded") {
@@ -893,7 +893,7 @@ func TestQuotaReportHookReadsStderrOnly(t *testing.T) {
 	_, window2, _, _, ok2 := a.quotaReportHook(nil, turnspine.Facts{
 		ErrMessage: "Weekly usage limit exceeded (HTTP 429)", ErrStatus: 429,
 	})
-	if !ok2 || window2 != "semaine" {
+	if !ok2 || window2 != "week" {
 		t.Fatalf("json quota: ok=%v window=%q", ok2, window2)
 	}
 	// a transient per-minute burst is not an exhaustion
@@ -1035,5 +1035,27 @@ func TestReadContextReleasesLockBeforeWindowOf(t *testing.T) {
 	}
 	if !free {
 		t.Fatal("windowOf ran with the adapter lock held")
+	}
+}
+
+func TestReadTokensWithCacheWrite(t *testing.T) {
+	a := newTestAgent()
+
+	// Explicit cache_creation_input_tokens=0 -> WithCacheWrite: true.
+	c1 := &conversation{Record: turnspine.Record{Key: "grok-cw-1", Job: "grok-cw-1", Folder: t.TempDir()}}
+	a.Convs[c1.SpineKey()] = c1
+	a.noteResult(c1, ParseOutput(`{"type":"usage","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":20,"cache_creation_input_tokens":0}}`+"\n"+`{"type":"end","stopReason":"end_turn"}`+"\n"))
+	tok1, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c1.SpineKey()})
+	if err != nil || tok1 == nil || !tok1.WithCacheWrite || tok1.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=true with CacheWrite=0, got %+v err=%v", tok1, err)
+	}
+
+	// Omitted cache_creation_input_tokens -> WithCacheWrite: false.
+	c2 := &conversation{Record: turnspine.Record{Key: "grok-cw-2", Job: "grok-cw-2", Folder: t.TempDir()}}
+	a.Convs[c2.SpineKey()] = c2
+	a.noteResult(c2, ParseOutput(`{"type":"usage","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":20}}`+"\n"+`{"type":"end","stopReason":"end_turn"}`+"\n"))
+	tok2, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c2.SpineKey()})
+	if err != nil || tok2 == nil || tok2.WithCacheWrite || tok2.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=false when omitted, got %+v err=%v", tok2, err)
 	}
 }

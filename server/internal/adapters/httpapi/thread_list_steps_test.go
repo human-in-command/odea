@@ -4,31 +4,32 @@ import (
 	"testing"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 func TestAnnouncementToJSONSteps(t *testing.T) {
 	agent, sess, other := int64(5), int64(9), int64(10)
 	actor := domain.Actor{UserID: 1, AgentID: agent, SessionID: sess}
-	human := agentIdentityRow{AgentID: agent, OwnerUserID: 1, AgentType: "human", Handle: "louis@agora"}
+	human := agentIdentityRow{AgentID: agent, OwnerUserID: 1, AgentType: "human", Handle: "louis@odea"}
 	known := map[int64]agentIdentityRow{agent: human}
 
-	open := announcementToJSON(actor, announcementRow{msgID: 1, teamID: 2}, known, nil)
+	open := announcementToJSON(actor, ports.AnnouncementRow{MsgID: 1, TeamID: 2}, known, nil)
 	if open.State != "open" || open.TakenBy != nil || open.Mine {
 		t.Errorf("open: %+v", open)
 	}
-	mine := announcementToJSON(actor, announcementRow{msgID: 1, takenByAgent: &agent, takenBySession: &sess}, known, nil)
+	mine := announcementToJSON(actor, ports.AnnouncementRow{MsgID: 1, TakenByAgent: &agent, TakenBySession: &sess}, known, nil)
 	if mine.State != "taken" || !mine.Mine {
 		t.Errorf("taken by the caller's session: %+v", mine)
 	}
-	otherSession := announcementToJSON(actor, announcementRow{msgID: 1, takenByAgent: &agent, takenBySession: &other}, known, nil)
+	otherSession := announcementToJSON(actor, ports.AnnouncementRow{MsgID: 1, TakenByAgent: &agent, TakenBySession: &other}, known, nil)
 	if otherSession.Mine {
 		t.Errorf("another session of the same agent must not be mine: %+v", otherSession)
 	}
-	ownHuman := announcementToJSON(domain.Actor{UserID: 1}, announcementRow{msgID: 1, takenByAgent: &agent}, known, nil)
+	ownHuman := announcementToJSON(domain.Actor{UserID: 1}, ports.AnnouncementRow{MsgID: 1, TakenByAgent: &agent}, known, nil)
 	if !ownHuman.Mine {
 		t.Errorf("own human agent without a session must be mine: %+v", ownHuman)
 	}
-	unknown := announcementToJSON(actor, announcementRow{msgID: 1, takenByAgent: &agent, takenBySession: &sess}, nil, nil)
+	unknown := announcementToJSON(actor, ports.AnnouncementRow{MsgID: 1, TakenByAgent: &agent, TakenBySession: &sess}, nil, nil)
 	if _, ok := unknown.TakenBy.(announcementTakenBySession); !ok {
 		t.Errorf("unknown taker must be reduced to its session: %+v", unknown)
 	}
