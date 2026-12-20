@@ -79,7 +79,7 @@ type uiOverviewSession struct {
 	Metrics          sessionMetricsView         `json:"metrics"`
 	Model            *string                    `json:"model"`
 	Effort           *string                    `json:"effort"`
-	Level            *string                    `json:"level"`
+	Level            *domain.CognitiveLevel     `json:"level"`
 	RequestedLevel   *string                    `json:"requested_level"`
 	InTurn           *bool                      `json:"in_turn"`
 	WarningCode      *string                    `json:"warning_code"`
@@ -92,7 +92,7 @@ type uiOverviewSession struct {
 	ColorSlot        int                        `json:"color_slot"`
 	ColorHex         *string                    `json:"color_hex"`
 	Liaisons         []uiOverviewSessionLiaison `json:"liaisons"`
-	State            string                     `json:"state"`
+	State            domain.ActivityState       `json:"state"`
 	Answer           *sessionAnswerView         `json:"answer"`
 	Hibernated       bool                       `json:"hibernated"`
 	HibernatedAt     *string                    `json:"hibernated_at"`
@@ -163,7 +163,7 @@ type uiOverviewSessionThread struct {
 type uiOverviewThread struct {
 	ID                int64                        `json:"id"`
 	Subject           string                       `json:"subject"`
-	State             string                       `json:"state"`
+	State             domain.ThreadState           `json:"state"`
 	TeamID            *int64                       `json:"team_id"`
 	Members           []string                     `json:"members"`
 	HumanMembers      []uiOverviewHumanMemberRef   `json:"human_members"`
@@ -379,10 +379,10 @@ type uiOverviewTeamMember struct {
 
 // uiOverviewSharedThread is one of `teams[].shared_threads`.
 type uiOverviewSharedThread struct {
-	ID         int64  `json:"id"`
-	Subject    string `json:"subject"`
-	Visibility string `json:"visibility"`
-	State      string `json:"state"`
+	ID         int64                `json:"id"`
+	Subject    string               `json:"subject"`
+	Visibility string               `json:"visibility"`
+	State      domain.ThreadState   `json:"state"`
 }
 
 // uiOverviewTeam is one of the top-level `teams` (also mirrored in `sharing.teams`).

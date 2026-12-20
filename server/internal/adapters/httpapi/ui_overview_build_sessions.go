@@ -354,6 +354,11 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) uiO
 	}
 	colorHexVal := b.sessionColorHex(sr, isOwned)
 	chainCode, handoffCodes, chainStarted := b.sessionChainFields(sr, isOwned)
+	var level *domain.CognitiveLevel
+	if vf.levelVal != nil {
+		l := domain.CognitiveLevel(*vf.levelVal)
+		level = &l
+	}
 	sessEntry := uiOverviewSession{
 		SessionID:        sr.id,
 		Code:             sr.code,
@@ -364,7 +369,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) uiO
 		Metrics:          vf.metricsVal,
 		Model:            vf.modelVal,
 		Effort:           vf.effortVal,
-		Level:            vf.levelVal,
+		Level:            level,
 		RequestedLevel:   nullableStrPtr(b.requestedLevels[sr.id]),
 		InTurn:           inTurn,
 		WarningCode:      warningVal,
@@ -377,7 +382,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) uiO
 		ColorSlot:        slot,
 		ColorHex:         colorHexVal,
 		Liaisons:         sessLiaisons,
-		State:            liveState,
+		State:            domain.ActivityState(liveState),
 		Answer:           sessionAnswerJSON(answer),
 		Hibernated:       sr.hibernated,
 		HibernatedAt:     nullableTimeStr(sr.hibernatedAt),
