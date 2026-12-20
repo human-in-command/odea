@@ -71,27 +71,12 @@ function layersGlyph() {
 }
 
 /**
- * Right-hand collapsible sharing cockpit (Layers / Shared threads): rendered ONLY when
- * `hasActiveSharing(ov)` is true so solo users keep an uncluttered Network view.
+ * The closed handle of the cockpit: opens it.
+ * @param {Record<string, any>} ctx
+ * @param {Record<string, any>} cockpitState
+ * @param {Record<string, any>} summary
  */
-export function renderSharingDock(ov, ctx) {
-  const dock = $('#ov-sharing-dock');
-  if (!dock) return;
-  if (!hasActiveSharing(ov)) {
-    dock.hidden = true;
-    delete dock.dataset.open;
-    clear(dock);
-    return;
-  }
-  const cockpitState = ctx.getCockpitState();
-  const networkLayers = ctx.getNetworkLayers();
-  dock.hidden = false;
-  dock.dataset.open = cockpitState.open ? 'true' : 'false';
-  dock.setAttribute('aria-label', tp('net.cockpit_aria'));
-
-  const sharedThreads = sharedThreadsList(ov);
-  const summary = cockpitHandleSummary(networkLayers, sharedThreads.length);
-
+function dockHandle(ctx, cockpitState, summary) {
   const handle = h('button', {
     class: 'ov-cockpit-handle',
     type: 'button',
@@ -111,12 +96,21 @@ export function renderSharingDock(ov, ctx) {
     layersGlyph(),
     summary.sharedCount > 0 ? h('span', { class: 'ov-cockpit-count', text: String(summary.sharedCount) }) : null,
     summary.filteredLayers > 0 ? h('span', { class: 'ov-cockpit-dot', 'aria-hidden': 'true' }) : null);
+  return handle;
+}
 
+/**
+ * The Layers tab: one switch per layer.
+ * @param {Record<string, any>} ctx
+ * @param {Record<string, boolean>} networkLayers
+ */
+function dockLayersBody(ctx, networkLayers) {
+  /** @type {(key: string, label: string, cls?: string) => Element} */
   const layerRow = (key, label, cls) => {
     const input = h('input', {
       type: 'checkbox',
       class: 'ov-layer-input',
-      onchange: (ev) => ctx.setNetworkLayer(key, ev.target.checked),
+      onchange: (/** @type {any} */ ev) => ctx.setNetworkLayer(key, ev.target.checked),
     });
     input.checked = Boolean(networkLayers[key]);
     return h('label', { class: 'ov-layer-row' + (cls ? ` ${cls}` : '') },
@@ -129,7 +123,15 @@ export function renderSharingDock(ov, ctx) {
     layerRow('teams', tp('net.layer_teams'), 'is-team'),
     layerRow('organization', tp('net.layer_org'), 'is-org'),
     layerRow('sharedOnly', tp('net.layer_shared_only')));
+  return layersBody;
+}
 
+/**
+ * The Shared threads tab: one row per shared thread, hovering lights it up on the scene.
+ * @param {Record<string, any>} ctx
+ * @param {Array<Record<string, any>>} sharedThreads
+ */
+function dockThreadsBody(ctx, sharedThreads) {
   const threadsBody = sharedThreads.length
     ? h('div', { class: 'ov-st-list' }, sharedThreads.map((th) => {
       const isOneToOne = th.visibility === 'participants';
@@ -147,7 +149,17 @@ export function renderSharingDock(ov, ctx) {
           text: isOneToOne ? '1-1' : tp('threads.tag_team') }));
     }))
     : h('div', { class: 'ov-st-empty', text: tp('net.shared_threads_empty') });
+  return threadsBody;
+}
 
+/**
+ * The tab strip of the cockpit.
+ * @param {Record<string, any>} ctx
+ * @param {Record<string, any>} cockpitState
+ * @param {Record<string, any>} summary
+ */
+function dockTabs(ctx, cockpitState, summary) {
+  /** @type {(id: string, label: string, extras?: Element[]) => Element} */
   const makeTab = (id, label, extras = []) => {
     const active = cockpitState.tab === id;
     return h('button', {
@@ -171,7 +183,18 @@ export function renderSharingDock(ov, ctx) {
     makeTab('shared', tp('net.cockpit_tab_shared'),
       summary.sharedCount > 0
         ? [h('span', { class: 'ov-cockpit-tab-count', text: `· ${summary.sharedCount}` })] : []));
+  return tabs;
+}
 
+/**
+ * The open panel of the cockpit: its close button, its tabs and the body of the current one.
+ * @param {Record<string, any>} ctx
+ * @param {Record<string, any>} cockpitState
+ * @param {Element} tabs
+ * @param {Element} threadsBody
+ * @param {Element} layersBody
+ */
+function dockPanel(ctx, cockpitState, tabs, threadsBody, layersBody) {
   const collapseBtn = h('button', {
     class: 'ov-cockpit-collapse',
     type: 'button',
@@ -185,7 +208,7 @@ export function renderSharingDock(ov, ctx) {
     class: 'ov-share-card ov-cockpit-panel',
     id: 'ov-cockpit-panel',
     hidden: !cockpitState.open,
-    onkeydown: (ev) => {
+    onkeydown: (/** @type {KeyboardEvent} */ ev) => {
       if (ev.key === 'Escape') {
         ev.stopPropagation();
         ctx.collapseSharingCockpit(true);
@@ -196,6 +219,36 @@ export function renderSharingDock(ov, ctx) {
     tabs,
     h('div', { class: 'ov-cockpit-body', role: 'tabpanel' },
       cockpitState.tab === 'shared' ? threadsBody : layersBody));
+  return panel;
+}
+
+/**
+ * Right-hand collapsible sharing cockpit (Layers / Shared threads): rendered ONLY when
+ * `hasActiveSharing(ov)` is true so solo users keep an uncluttered Network view.
+ */
+export function renderSharingDock(ov, ctx) {
+  const dock = $('#ov-sharing-dock');
+  if (!dock) return;
+  if (!hasActiveSharing(ov)) {
+    dock.hidden = true;
+    delete dock.dataset.open;
+    clear(dock);
+    return;
+  }
+  const cockpitState = ctx.getCockpitState();
+  const networkLayers = ctx.getNetworkLayers();
+  dock.hidden = false;
+  dock.dataset.open = cockpitState.open ? 'true' : 'false';
+  dock.setAttribute('aria-label', tp('net.cockpit_aria'));
+
+  const sharedThreads = sharedThreadsList(ov);
+  const summary = cockpitHandleSummary(networkLayers, sharedThreads.length);
+
+  const handle = dockHandle(ctx, cockpitState, summary);
+  const layersBody = dockLayersBody(ctx, networkLayers);
+  const threadsBody = dockThreadsBody(ctx, sharedThreads);
+  const tabs = dockTabs(ctx, cockpitState, summary);
+  const panel = dockPanel(ctx, cockpitState, tabs, threadsBody, layersBody);
 
   appendAll(clear(dock), [handle, panel]);
 }
