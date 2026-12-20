@@ -10,6 +10,7 @@
 
 import { tp } from './i18n-pure.js';
 import { h, doSessionName, when } from './core.js';
+import { openDialog } from './dialog.js';
 import { toggleZoom, counter, deckCounter, decision, distance, doubleTap, isInImage,
   mergeImages, indexById, caption, limitTo, margins, middle, pinch, answerPossible, sizeWithMargins,
   imageTitle, neighbor, wheelZoom, zoomAround, viewerKeyStroke } from './viewer-pure.js';
@@ -382,11 +383,7 @@ export function openImage(tid, attachment, load, opts = {}) {
   // -- keyboard
   const keyStroke = (ev) => {
     const field = ev.target && ev.target.closest ? ev.target.closest('input, textarea, select') : null;
-    if (field) {
-      if (ev.key === 'Escape') { ev.preventDefault(); close(); }
-      return;
-    }
-    if (ev.key === 'Escape') { ev.preventDefault(); close(); return; }
+    if (field) return;
     if (ev.key === 'ArrowLeft') { ev.preventDefault(); go(-1); return; }
     if (ev.key === 'ArrowRight') { ev.preventDefault(); go(1); return; }
     if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); zoomer(0.5); return; }
@@ -401,17 +398,7 @@ export function openImage(tid, attachment, load, opts = {}) {
       }
       const bid = (list[i] || {}).bloc ?? null;
       const g = bid === null ? null : viewerKeyStroke(ev.key, A.choix(bid)) || (A.touche ? A.touche(ev.key, bid) : null);
-      if (g && g.statut) { ev.preventDefault(); workshop.decider(g.statut); return; }
-    }
-    if (ev.key === 'Tab') {
-      const targets = [...root.querySelectorAll('button:not([hidden]):not(:disabled), textarea:not(:disabled)')]
-        .filter((x) => x.offsetParent !== null);
-      if (!targets.length) return;
-      const first = targets[0];
-      const latest = targets[targets.length - 1];
-      if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); latest.focus(); }
-      else if (!ev.shiftKey && document.activeElement === latest) { ev.preventDefault(); first.focus(); }
-      else if (!root.contains(document.activeElement)) { ev.preventDefault(); first.focus(); }
+      if (g && g.statut) { ev.preventDefault(); workshop.decider(g.statut); }
     }
   };
   const resize = () => {
@@ -420,13 +407,16 @@ export function openImage(tid, attachment, load, opts = {}) {
   };
 
   let entry = false;
-  const onBack = (ev) => {
+  /** @type {ReturnType<typeof openDialog> | null} */
+  let dlg = null;
+  const onBack = (/** @type {Event} */ ev) => {
     ev.stopImmediatePropagation();
     entry = false;
     close();
   };
 
-  function close(after) {
+  /** @param {(() => void)} [after] */
+  function cleanupViewer(after) {
     if (open !== root) return;
     open = null;
     currentItem += 1;
@@ -441,12 +431,15 @@ export function openImage(tid, attachment, load, opts = {}) {
       window.addEventListener('popstate', swallow, true);
       history.back();
     } else if (after) after();
-    document.removeEventListener('keydown', keyStroke, true);
     window.removeEventListener('resize', resize);
     window.removeEventListener('orientationchange', resize);
-    document.documentElement.classList.remove('video-open');
-    root.remove();
-    if (before && before.isConnected && typeof before.focus === 'function') before.focus();
+  }
+
+  /** @param {(() => void)} [after] */
+  function close(after) {
+    if (open !== root) return;
+    cleanupViewer(after);
+    if (dlg) dlg.close({ restoreFocus: true });
   }
 
   open = root;
@@ -455,15 +448,22 @@ export function openImage(tid, attachment, load, opts = {}) {
     entry = true;
     window.addEventListener('popstate', onBack, true);
   } catch (e) { /* without history: Escape and "Close" are enough */ }
-  document.documentElement.classList.add('video-open');
-  document.body.appendChild(root);
-  document.addEventListener('keydown', keyStroke, true);
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', resize);
+  dlg = openDialog({
+    role: 'dialog',
+    modal: true,
+    label: workshop ? tp('visio.deck_img_aria') : tp('visio.img_aria'),
+    panelEl: root,
+    rootClass: 'video-open',
+    returnFocus: before,
+    initialFocus: () => root.querySelector('.video-x'),
+    closeOnBackdrop: false,
+    onKeyDown: keyStroke,
+    onClose: () => cleanupViewer(),
+  });
   if (workshop && matchMedia('(max-width: 899px)').matches) workshop.plier(true, false);
   else if (workshop && foldedPane()) workshop.plier(true);
   view = { w: scene.clientWidth || 1, h: scene.clientHeight || 1 };
   show();
-  const x = root.querySelector('.video-x');
-  if (x) x.focus({ preventScroll: true });
 }

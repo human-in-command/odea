@@ -16,26 +16,30 @@ import { buildLevelsCascade } from './levels-cascade-pure.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/** @type {number | null} */
 let expandedRank = null;
-let escapeWired = false;
-let activePop = null;
-let redrawActive = null;
+/** @type {WeakMap<HTMLElement, () => void>} */
+const redrawByPop = new WeakMap();
 
-function wireEscapeOnce() {
-  if (escapeWired) return;
-  escapeWired = true;
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Escape' || expandedRank == null) return;
-    if (!activePop || !document.body.contains(activePop)) {
-      expandedRank = null;
-      return;
-    }
-    ev.stopImmediatePropagation();
-    const prevRank = expandedRank;
-    expandedRank = null;
-    if (redrawActive) redrawActive();
-    activePop.querySelector(`[data-level-rank="${prevRank}"]`)?.focus({ preventScroll: true });
-  }, true);
+/** Resets any expanded level card when the levels popover closes. */
+export function resetLevelsExpansion() {
+  expandedRank = null;
+}
+
+/**
+ * Collapses the currently expanded level card on Escape, keeping the popover open.
+ * Returns true when an expanded card was collapsed.
+ * @param {HTMLElement | null} pop
+ * @returns {boolean}
+ */
+export function collapseLevelsExpansion(pop) {
+  if (expandedRank == null || !pop) return false;
+  const prevRank = expandedRank;
+  expandedRank = null;
+  const redraw = redrawByPop.get(pop);
+  if (redraw) redraw();
+  /** @type {HTMLElement | null} */ (pop.querySelector(`[data-level-rank="${prevRank}"]`))?.focus({ preventScroll: true });
+  return true;
 }
 
 function makeSvg(size, paths) {
@@ -245,7 +249,6 @@ function renderExpandedCard(item, onCollapse) {
  * backend additive fields are absent).
  */
 export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = []) {
-  wireEscapeOnce();
   const handleClose = () => {
     expandedRank = null;
     if (onClose) onClose();
@@ -297,8 +300,7 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
         h('a', { class: 'lv-set-btn', href: '/subscriptions', onclick: handleClose, text: tp('levels.set_link') })));
   };
 
-  activePop = pop;
-  redrawActive = drawBody;
+  redrawByPop.set(pop, drawBody);
   drawBody();
   return pop;
 }

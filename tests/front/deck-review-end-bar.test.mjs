@@ -144,8 +144,9 @@ test('decks-screen.js and odea.css wire the main button and secondary menu for w
   assert.match(screenSrc, /reviewBarPrimaryLabel\(/);
   assert.match(screenSrc, /class: 'trv-review-menu'/);
   assert.match(screenSrc, /'aria-haspopup': 'menu'/);
-  assert.match(screenSrc, /onClickReviewMore/);
-  assert.match(screenSrc, /if \(local\.reviewMore && ev\.key === 'Escape'\)/);
+  assert.match(screenSrc, /from '\.\/menu\.js'/);
+  assert.match(screenSrc, /bindMenu\(/);
+  assert.match(screenSrc, /destroyReviewMenu/);
 
   // Secondary menu trigger stays visible on desktop too (no blanket display: none).
   assert.doesNotMatch(cssSrc, /^\.trv-review-more\s*\{\s*display:\s*none;\s*\}/m);

@@ -12,6 +12,7 @@ import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessio
 import { lengthWarning, forPicker, presetsBus, loadPresets } from './composer.js';
 import { MESSAGE_MAX, messageLimitErrorText, messageTooLong } from './message-length-pure.js';
 import { presetsPanel } from './presets-ui.js';
+import { bindMenu } from './menu.js';
 import { PROGRESS_CHECK, placePresets } from './shortcuts-pure.js';
 import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, markRead, newPill, pin,
   foldedSection } from './thread.js';
@@ -415,41 +416,29 @@ function ptThread(f, narrow) {
     pmenu.appendChild(h('button', { class: 'pt-pitem pt-manage', type: 'button', role: 'menuitem',
       text: tp('pt.manage_presets'), onclick: openManagement }));
   }
-  let docClosing = null; // the document closes the open menu (click elsewhere, Escape)
-  function closePmenu() {
-    pmenu.hidden = true;
-    if (docClosing) {
-      document.removeEventListener('click', docClosing);
-      document.removeEventListener('keydown', docClosing);
-      docClosing = null;
-    }
-  }
-  function openPmenu() {
-    panelG.hidden = true; // the panel and the menu do not overlap
-    clear(pmenu).appendChild(h('div', { class: 'pt-pcharg faint', text: tp('common.loading') }));
-    pmenu.hidden = false;
-    loadPresets().then(drawPmenu, (e) => {
-      if (e.status !== 401) {
-        clear(pmenu).appendChild(errorBox(e));
-        pmenu.appendChild(h('button', { class: 'pt-pitem pt-manage', type: 'button',
-          role: 'menuitem', text: tp('pt.manage_presets'), onclick: openManagement }));
-      }
-    });
-    // set after this click round: otherwise the opening click would close the menu right
-    // away
-    setTimeout(() => {
-      if (pmenu.hidden || docClosing) return;
-      docClosing = (ev) => {
-        if (ev.key === 'Escape' || (ev.type === 'click' && !pmenu.contains(ev.target))) closePmenu();
-      };
-      document.addEventListener('click', docClosing);
-      document.addEventListener('keydown', docClosing);
-    });
-  }
-  more.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    if (pmenu.hidden) openPmenu(); else closePmenu();
+  const pmenuCtrl = bindMenu({
+    trigger: more,
+    panel: pmenu,
+    label: tp('pt.presets_aria'),
+    outsideIgnore: '.pt-pmenu, .pt-more',
+    focusOnOpen: false,
+    onOpen: () => {
+      panelG.hidden = true; // the panel and the menu do not overlap
+      clear(pmenu).appendChild(h('div', { class: 'pt-pcharg faint', text: tp('common.loading') }));
+      loadPresets().then((items) => {
+        drawPmenu(items);
+        if (pmenuCtrl.isOpen()) pmenuCtrl.focusFirst();
+      }, (e) => {
+        if (e.status !== 401) {
+          clear(pmenu).appendChild(errorBox(e));
+          pmenu.appendChild(h('button', { class: 'pt-pitem pt-manage', type: 'button',
+            role: 'menuitem', text: tp('pt.manage_presets'), onclick: openManagement }));
+          if (pmenuCtrl.isOpen()) pmenuCtrl.focusFirst();
+        }
+      });
+    },
   });
+  function closePmenu() { pmenuCtrl.close(false); }
   // The management panel (presets-ui.js, shared with the thread).
   const management = presetsPanel();
   const panelG = management.panel;

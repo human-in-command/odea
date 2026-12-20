@@ -7,6 +7,7 @@
  */
 
 import { $, $$, api, clear, errorBox, h, navigate } from './core.js';
+import { bindMenu, hasOpenMenu } from './menu.js';
 import { accessAction, accessBody } from './access-pure.js';
 import { tn, tp } from './i18n-pure.js';
 import { openLabel } from './one-to-one-thread-pure.js';
@@ -19,49 +20,35 @@ export function backButton() {
     title: tp('fil.back_to_threads'), onclick: () => { navigate('/threads'); } }, ic('retour'));
 }
 
-function closeMenusThreadOpen() {
-  $$('.thread-act-menu .menu-pop:not([hidden])').forEach((pop) => {
-    pop.hidden = true;
-    const btn = pop.previousElementSibling;
-    if (btn) btn.setAttribute('aria-expanded', 'false');
-  });
-}
-
-document.addEventListener('click', (ev) => {
-  if (/** @type {Element} */ (ev.target).closest('.thread-act-menu')) return;
-  closeMenusThreadOpen();
-});
 document.addEventListener('keydown', (ev) => {
-  if (ev.key !== 'Escape') return;
-  const pop = $('.thread-act-menu .menu-pop:not([hidden])');
-  const btn = pop && pop.previousElementSibling;
-  closeMenusThreadOpen();
-  if (btn) btn.focus();
-  else closeRail($('.thread-rail.ouvert'), true);
+  if (ev.key !== 'Escape' || hasOpenMenu()) return;
+  closeRail($('.thread-rail.ouvert'), true);
 });
 
 /** The thread "..." menu (and its relayed rail actions list below 1200 px). */
 export function actionsMenu(id, rail, items) {
   const buttons = [...items.filter(Boolean).map((it) => it.bouton)];
+  for (const b of buttons) {
+    if (!b.getAttribute('role')) b.setAttribute('role', 'menuitem');
+  }
   const btn = h('button', { class: 'menu-btn small', type: 'button',
-    'aria-haspopup': 'true', 'aria-expanded': 'false', title: tp('fil.thread_menu_tip') },
+    'aria-haspopup': 'menu', 'aria-expanded': 'false', title: tp('fil.thread_menu_tip') },
   ic('points'));
   rail.__menuBtn = btn;
   const pop = h('div', { class: 'menu-pop', role: 'menu', hidden: true }, ...buttons);
-  btn.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    if (sheetInRail()) {
-      closeMenusThreadOpen();
+  const ctrl = bindMenu({
+    trigger: btn,
+    panel: pop,
+    outsideIgnore: '.thread-act-menu',
+    itemSelector: 'button:not([hidden])',
+    canOpen: () => {
+      if (!sheetInRail()) return true;
       if (rail.classList.contains('ouvert')) closeRail(rail); else openRail(rail);
-      return;
-    }
-    const opens = pop.hidden;
-    closeMenusThreadOpen();
-    pop.hidden = !opens;
-    btn.setAttribute('aria-expanded', String(opens));
+      return false;
+    },
   });
-  pop.addEventListener('click', (ev) => {
-    if (ev.target.closest('button')) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  btn.addEventListener('click', () => {
+    if (sheetInRail() && ctrl.isOpen()) ctrl.close(false);
   });
   const actionsList = h('div', { class: 'card rail-actions', role: 'group', 'aria-label': tp('fil.actions_aria') },
     buttons.map((b) => {

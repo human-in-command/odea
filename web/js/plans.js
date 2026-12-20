@@ -20,6 +20,7 @@
  */
 
 import { $, api, clear, h } from './core.js';
+import { bindDialog } from './dialog.js';
 import { registerPoll } from './poll.js';
 import { unfilteredPath } from './context-filter-pure.js';
 import { REQUEST_HIST_MIN, SINCE_HIST_MIN, WEEK_MIN, SLICES_WEEK,
@@ -36,6 +37,7 @@ import { REQUEST_HIST_MIN, SINCE_HIST_MIN, WEEK_MIN, SLICES_WEEK,
 import { mergeAccountDetails } from './subscription-models-pure.js';
 import { byPressure, forecastOf, forecastSentence, periodBurn } from './quota-forecast-pure.js';
 import { renderLevelsPanel } from './levels-panel.js';
+import { collapseLevelsExpansion, resetLevelsExpansion } from './levels-panel.js';
 import { currentAppLanguage, tp } from './i18n-pure.js';
 import { ribbonOverflowState, stableSnapshot } from './account-quota-pure.js';
 import { MONTH_WINDOWS, UI_ENTRY_KEYS, chevronSvg, compactDue, entryKey,
@@ -60,6 +62,59 @@ let folded = false;
 let foldedGroups = new Set();
 let wired = false;
 let lastDraw = null; let lastRibbonSnap = null;
+/** @type {ReturnType<typeof bindDialog> | null} */
+let popCtrl = null;
+/** @type {HTMLElement | null} */
+let currentPop = null;
+
+function ensurePopCtrl() {
+  if (popCtrl) return popCtrl;
+  popCtrl = bindDialog({
+    manageHidden: false,
+    bindTriggerClick: false,
+    outsideIgnore: '#forfaits',
+    initialFocus: null,
+    onEscape: () => (levelsOpen && currentPop ? collapseLevelsExpansion(currentPop) : false),
+    onClose: ({ restoreFocus }) => {
+      const hadProvider = openProvider;
+      const hadLevels = levelsOpen;
+      if (!hadProvider && !hadLevels) return;
+      openProvider = null;
+      levelsOpen = false;
+      currentPop = null;
+      resetLevelsExpansion();
+      if (lastDraw) lastDraw();
+      if (restoreFocus) {
+        const target = hadProvider
+          ? $(`#forfaits [data-provider="${hadProvider}"]`)
+          : $('.pl-levels-btn', $('#forfaits') || document);
+        if (target) target.focus({ preventScroll: true });
+      }
+    },
+  });
+  return popCtrl;
+}
+
+/**
+ * @param {HTMLElement | null} pop
+ * @param {HTMLElement | null} anchor
+ */
+function syncRibbonPopover(pop, anchor) {
+  if (pop) {
+    currentPop = pop;
+    const ctrl = ensurePopCtrl();
+    if (ctrl.isOpen()) {
+      ctrl.setPanel(pop);
+      ctrl.setTrigger(anchor);
+    } else {
+      ctrl.open({ panel: pop, trigger: anchor, focus: false });
+    }
+    return;
+  }
+  currentPop = null;
+  resetLevelsExpansion();
+  if (popCtrl && popCtrl.isOpen()) popCtrl.close({ restoreFocus: false });
+}
 
 /**
  * Display name for the header ribbon (delegates to the pure `ribbonDisplayName` helper).
@@ -233,11 +288,25 @@ function syncRibbonOverflow(wrap, track, btnL, btnR) {
   btnL.disabled = !s.canScrollLeft; btnR.disabled = !s.canScrollRight;
 }
 
+/** @param {any[]} ordered */
+function buildAccountNameMap(ordered) {
+  // Keyed by provider, and by account id when known, so several accounts of one provider
+  // keep their own ribbon names; a later same-provider entry never overwrites the first.
+  const names = new Map();
+  for (const i of ordered) {
+    if (!names.has(i.provider)) names.set(i.provider, i.name);
+    const id = i.cs && i.cs[0] && i.cs[0].id;
+    if (id != null && !names.has(id)) names.set(id, i.name);
+  }
+  return names;
+}
+
 function renderRibbon(el, ordered, nowMs) {
   el.classList.add('pl-host');
   el.classList.toggle('is-folded', folded);
   const prevScroll = el.querySelector('.pl-track')?.scrollLeft; clear(el);
   if (!ordered.length) {
+    syncRibbonPopover(null, null);
     el.hidden = true;
     return;
   }
@@ -353,51 +422,32 @@ function renderRibbon(el, ordered, nowMs) {
 
   el.appendChild(h('div', { class: 'pl-bar' }, wrap, levelsBtn, foldBtn));
 
+  let popNode = null;
+  let popAnchor = null;
   if (activeItem) {
-    const pop = renderDetailPopover(activeItem, nowMs, () => {
+    popNode = renderDetailPopover(activeItem, nowMs, () => {
       openProvider = null;
       if (lastDraw) lastDraw();
     });
-    el.appendChild(pop);
-    requestAnimationFrame(() => positionPopover(pop, el, activeAnchor));
-  }
-  if (levelsOpen && levelsBtn) {
-    // Keyed by provider, and by account id when known, so several accounts of one provider
-    // keep their own ribbon names; a later same-provider entry never overwrites the first.
-    const names = new Map();
-    for (const i of ordered) {
-      if (!names.has(i.provider)) names.set(i.provider, i.name);
-      const id = i.cs && i.cs[0] && i.cs[0].id;
-      if (id != null && !names.has(id)) names.set(id, i.name);
-    }
-    const pop = renderLevelsPanel(panelLast, names, () => {
+    popAnchor = activeAnchor;
+    el.appendChild(popNode);
+    requestAnimationFrame(() => positionPopover(popNode, el, activeAnchor));
+  } else if (levelsOpen && levelsBtn) {
+    popNode = renderLevelsPanel(panelLast, buildAccountNameMap(ordered), () => {
       levelsOpen = false;
       if (lastDraw) lastDraw();
     }, panelFailed, accountsLast || []);
-    el.appendChild(pop);
-    requestAnimationFrame(() => positionPopover(pop, el, levelsBtn));
+    popAnchor = levelsBtn;
+    el.appendChild(popNode);
+    requestAnimationFrame(() => positionPopover(popNode, el, levelsBtn));
   }
+  syncRibbonPopover(popNode, popAnchor);
   if (prevScroll != null) track.scrollLeft = prevScroll; el.hidden = false;
 }
 
 function wireInteractions() {
   if (wired) return;
   wired = true;
-  document.addEventListener('click', (ev) => {
-    if ((openProvider || levelsOpen) && !/** @type {Element} */ (ev.target).closest('#forfaits')) {
-      openProvider = null;
-      levelsOpen = false;
-      if (lastDraw) lastDraw();
-    }
-  });
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Escape' || (!openProvider && !levelsOpen)) return;
-    const target = openProvider ? $(`#forfaits [data-provider="${openProvider}"]`) : $('.pl-levels-btn', $('#forfaits') || document);
-    openProvider = null;
-    levelsOpen = false;
-    if (lastDraw) lastDraw();
-    if (target) target.focus();
-  });
   window.addEventListener('odea:lang', () => { if (lastDraw) drawRibbon(); });
   globalThis.addEventListener('resize', () => {
     const host = $('#forfaits');

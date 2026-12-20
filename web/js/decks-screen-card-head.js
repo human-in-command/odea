@@ -6,6 +6,7 @@
  */
 
 import { api, clear, errorBox, h, when } from './core.js';
+import { bindMenu, fillMenuItems } from './menu.js';
 import { authorName, renderInline, renderMermaid } from './messages.js';
 import { imageFrame, fileCard, thumbnail } from './attachments.js';
 import { blockChoices, statusClass, headerBody, isHeader, isSection, isLiveSection, documentImages, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, imageRank, headerTitle, keyStroke, fileOf, classifyDeckAttachment } from './decks-pure.js';
@@ -176,7 +177,7 @@ export function createDeckCardHead({
 
   /**
    * The ⋯ menu of the block: Correct the text, Move…, History (version N). Only one open at
-   * a time (`etat.menuBloc`); it closes on click elsewhere and on Escape.
+   * a time via the shared menu controller.
    */
   function blockMenuButton(b) {
     const items = [
@@ -187,31 +188,31 @@ export function createDeckCardHead({
       { cle: 'historique', ic: 'doc', texte: tp('te.history_ver', { v: b.version }),
         agir: () => historyDialog(b.id) },
     ].filter(Boolean);
-    const opened = state.menuBloc === b.id;
     const what = isLiveSection(b) ? tp('trv.the_section', { nom: headerTitle(b) }) : tp('te.the_block', { id: b.id });
-    const x = h('button', { class: `trv-menu3-b${opened ? ' on' : ''}`, type: 'button', dataset: { f: `x${b.id}` },
-      'aria-label': tp('te.more_actions_on', { quoi: what }), 'aria-haspopup': 'true', 'aria-expanded': String(opened),
+    const x = h('button', { class: 'trv-menu3-b', type: 'button', dataset: { f: `x${b.id}` },
+      'aria-label': tp('te.more_actions_on', { quoi: what }), 'aria-haspopup': 'menu', 'aria-expanded': 'false',
       title: tp('te.more_actions') }, ic('points'));
-    x.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      state.menuBloc = opened ? null : b.id;
-      draw();
+    const menu = h('div', { class: 'trv-menu3', role: 'menu', hidden: true, 'aria-label': tp('te.more_actions_on', { quoi: what }) });
+    const ctrl = bindMenu({
+      trigger: x,
+      panel: menu,
+      label: tp('te.more_actions_on', { quoi: what }),
+      outsideIgnore: '.trv-menu3-frame',
+      onOpen: () => x.classList.add('on'),
+      onClose: () => x.classList.remove('on'),
     });
-    if (!opened) return x;
-    const menu = h('div', { class: 'trv-menu3', role: 'menu', 'aria-label': tp('te.more_actions_on', { quoi: what }) },
-      items.map((it) => {
-        const y = h('button', { class: 'trv-menu3-i', type: 'button', role: 'menuitem',
-          dataset: { f: `x${b.id}-${it.cle}` } },
-        ic(it.ic), h('span', { class: 'trv-menu3-t' }, h('span', { text: it.texte }),
-          it.note ? h('small', { class: 'trv-menu3-n', text: it.note }) : null));
-        y.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          state.menuBloc = null;
-          draw();
-          it.agir();
-        });
-        return y;
-      }));
+    for (const it of items) {
+      const y = h('button', { class: 'trv-menu3-i', type: 'button', role: 'menuitem',
+        dataset: { f: `x${b.id}-${it.cle}` } },
+      ic(it.ic), h('span', { class: 'trv-menu3-t' }, h('span', { text: it.texte }),
+        it.note ? h('small', { class: 'trv-menu3-n', text: it.note }) : null));
+      y.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        ctrl.close(false);
+        it.agir();
+      });
+      menu.appendChild(y);
+    }
     return h('span', { class: 'trv-menu3-frame' }, x, menu);
   }
 

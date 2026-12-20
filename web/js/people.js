@@ -38,7 +38,7 @@ import { t } from './i18n.js';
 import { ROLE, state, say, confirm, codeCard, platformView, linkCode, openInvitation } from './people-ui.js';
 import { readDispositions, lentAgentsBlock } from './layouts.js';
 import { canOpenTeamManage, hasLoansInTeams, lentAgentLines } from './layout-pure.js';
-import { ensureMenuDismissListeners, newTeamDrawer, inviteDrawer, membersTabView } from './people-members.js';
+import { newTeamDrawer, inviteDrawer, membersTabView } from './people-members.js';
 
 export { linkCode, openInvitation };
 
@@ -143,7 +143,7 @@ const screenCtx = {
 
 /** @param {Reply<'GET /api/v3/ui/people'>} v */
 function renderPeople(v, loans) {
-  ensureMenuDismissListeners();
+  // nothing extra needed: row menus use the shared menu controller
   const el = $('#view-personnes');
   // The Work / Personal filter applies on the server and only to the team cards; members
   // and invitations are access management and stay whole.

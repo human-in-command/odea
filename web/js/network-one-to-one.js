@@ -8,6 +8,7 @@
  */
 
 import { $, HUMAN_TYPE, all, api, clear, doSessionName, errorBox, h, navigate, sessionAddress } from './core.js';
+import { openDialog } from './dialog.js';
 import { current } from './state.js';
 import { graph } from './network-graph.js';
 import { hideTip } from './network-tips.js';
@@ -24,12 +25,13 @@ import { noticeText, tp } from './i18n-pure.js';
 // arrival); an existing open 1:1 with that session leads there without creating anything: a
 // duplicate is not justified.
 
-let oneDialogForOne = null;   // the open card, if any
+let oneDialogCtrl = null;   // the open dialog controller, if any
 
 export function closeDialogOneForOne() {
-  if (!oneDialogForOne) return;
-  oneDialogForOne.remove();
-  oneDialogForOne = null;
+  if (!oneDialogCtrl) return;
+  const ctrl = oneDialogCtrl;
+  oneDialogCtrl = null;
+  ctrl.close({ restoreFocus: true });
 }
 
 /**
@@ -90,8 +92,7 @@ function openDialogOneForOne(s) {
   const open = h('button', { class: 'btn primary', type: 'button', text: tp('net.open_thread_btn') });
   const cancel = h('button', { class: 'btn', type: 'button', text: tp('presets.cancel') });
   if (terminated) { open.disabled = true; input.disabled = true; }
-  const card = h('div', { class: 'one2one card', role: 'dialog',
-    'aria-label': tp('net.one2one_dlg_aria', { nom: name }) },
+  const card = h('div', { class: 'one2one card' },
     h('div', { class: 'section-title' }, h('span', { text: tp('net.one2one_title', { nom: name }) }),
       h('span', { class: 'sub', text: tp('net.one2one_len') })),
     input,
@@ -102,14 +103,19 @@ function openDialogOneForOne(s) {
       terminated ? null : h('span', { class: 'cmp-hint', text: tp('net.one2one_hint', { adresse: address }) }),
       h('span', { class: 'pt-fill' }), cancel, open),
     status);
-  oneDialogForOne = card;
   hideTip();   // the tap tooltip (finger) would pass under the card
-  $('#graph-wrap').appendChild(card);
+  oneDialogCtrl = openDialog({
+    role: 'dialog',
+    modal: false,
+    label: tp('net.one2one_dlg_aria', { nom: name }),
+    mountTo: $('#graph-wrap'),
+    panelEl: card,
+    closeOnOutsideClick: false,
+    initialFocus: null,
+    onClose: () => { oneDialogCtrl = null; },
+  });
   if (!terminated) { input.focus(); input.select(); } else cancel.focus();
   cancel.addEventListener('click', closeDialogOneForOne);
-  card.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') closeDialogOneForOne();
-  });
   input.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); open.click(); }
   });

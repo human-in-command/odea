@@ -5,6 +5,7 @@
  */
 
 import { api, clear, h, when } from './core.js';
+import { openDialog } from './dialog.js';
 import { authorName } from './messages.js';
 import { archivedDocumentMessage } from './documents-pure.js';
 import { tn, tp } from './i18n-pure.js';
@@ -18,54 +19,75 @@ import {
 } from './decks-pure.js';
 import { shortName, windowName, nameIt } from './decks-screen-shared.js';
 
+/** @param {HTMLElement} box @param {string} label @param {() => Promise<string | null>} act @param {(m: string) => void} say @param {() => void} onCancel */
+function buildWindowFooter(box, label, act, say, onCancel) {
+  const ok = h('button', { class: 'btn primary', type: 'submit', text: label });
+  const no = h('button', { class: 'btn', type: 'button', text: tp('common.cancel') });
+  no.addEventListener('click', onCancel);
+  box.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (ok.disabled) return;
+    ok.disabled = true;
+    say('');
+    const refusal = await act();
+    if (refusal) { ok.disabled = false; say(refusal); }
+  });
+  return h('div', { class: 'trv-fen-a' }, no, ok);
+}
+
+/** @param {HTMLElement} win @param {HTMLElement} panel @param {string} labelledBy @param {() => void} onClose */
+function openDeckModalForm(win, panel, labelledBy, onClose) {
+  clear(win).append(panel);
+  return openDialog({
+    panelEl: panel,
+    backdropEl: win,
+    role: 'dialog',
+    modal: true,
+    labelledBy,
+    onClose,
+  });
+}
+
 export function createDeckDialogs({
   state, tid, docId, win, canWrite, canFile, canCorrect, block, words, reading,
   draw, read, showBlock, doSignal,
 }) {
-  let windowBack = null;
+  /** @type {ReturnType<typeof openDialog> | null} */
+  let dialogCtrl = null;
 
   /**
    * Opens the window `title`; `body` builds its content and receives `say(message)` to
    * show a refusal there. `cssClass`: `large` for a text to read or rework.
    */
   function openWindow(title, body, cssClass = '') {
-    windowBack = document.activeElement;
+    if (dialogCtrl && dialogCtrl.isOpen()) dialogCtrl.close({ restoreFocus: false });
     state.fenetre = true;
     const t = h('h2', { id: `trv-fen-t${docId}`, text: title });
     const err = h('p', { class: 'trv-fen-err', role: 'alert', hidden: true });
     const say = (m) => { err.textContent = m || ''; err.hidden = !m; };
-    const f = h('form', { class: `trv-fen-b${cssClass ? ` ${cssClass}` : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': t.id }, t);
+    const f = h('form', { class: `trv-fen-b${cssClass ? ` ${cssClass}` : ''}` }, t);
     f.append(...body(f, say));
     f.insertBefore(err, f.lastChild);
-    clear(win).append(f);
-    win.hidden = false;
-    const first = f.querySelector('input, textarea, select, button');
-    if (first) first.focus();
+    dialogCtrl = openDeckModalForm(win, f, t.id, () => {
+      state.fenetre = false;
+      dialogCtrl = null;
+      clear(win);
+    });
   }
 
-  function closeWindow() {
+  function closeWindow(restoreFocus = true) {
+    if (dialogCtrl) {
+      dialogCtrl.close({ restoreFocus });
+      return;
+    }
     state.fenetre = false;
     win.hidden = true;
     clear(win);
-    const r = windowBack;
-    windowBack = null;
-    if (r && r.isConnected && r.focus) r.focus({ preventScroll: true });
   }
 
   /** The footer buttons of a window; sending goes through the form. */
   function windowFooter(box, label, act, say) {
-    const ok = h('button', { class: 'btn primary', type: 'submit', text: label });
-    const no = h('button', { class: 'btn', type: 'button', text: tp('common.cancel') });
-    no.addEventListener('click', () => closeWindow());
-    box.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      if (ok.disabled) return;
-      ok.disabled = true;
-      say('');
-      const refusal = await act();
-      if (refusal) { ok.disabled = false; say(refusal); }
-    });
-    return h('div', { class: 'trv-fen-a' }, no, ok);
+    return buildWindowFooter(box, label, act, say, () => closeWindow());
   }
 
   /** The block one is at, to propose a nearby place. */
