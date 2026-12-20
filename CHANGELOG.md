@@ -4,7 +4,7 @@ A short, hand-written summary of each stable version. Full release notes are gen
 
 ## v1.0.0 — unreleased
 
-Odea 1.0 is the first stable line. Since v0.5.0: a project is an approved folder, git or not, with one rule for every tool; guests read the documents and decks of their thread; a newcomer is guided to their first agent reply in three steps on For You; a message posted during a Pi turn is steered into it; an open thread closes by itself when no agent has had a live session for 24 hours; question cards on For You get a "Remind me" button; OpenCode launches on its free models without any account; Mistral Flash and Nano join the automatic model choices; a session cut by a usage limit moves to the next subscription; screens and alerts state only what is true; and the Go module paths, headers, capabilities and metrics all say `odea`. Breaking changes are listed below.
+Odea 1.0 is the first stable line. Since v0.5.0: a project is an approved folder, git or not, with one rule for every tool; guests read the documents and decks of their thread; a newcomer is guided to their first agent reply in three steps on For You; a message posted during a Pi or OpenCode turn is steered into it; an open thread closes by itself when no agent has had a live session for 24 hours; question cards on For You get a "Remind me" button; OpenCode launches on its free models without any account; Mistral Flash and Nano join the automatic model choices; a session cut by a usage limit moves to the next subscription; screens and alerts state only what is true; and the Go module paths, headers, capabilities and metrics all say `odea`. Breaking changes are listed below.
 
 ### Upgrading from 0.5
 
@@ -17,6 +17,10 @@ Renamed, with no alias (the old names are no longer read):
 - Connectors 0.6.0 or later are required; they update themselves from the instance.
 - A session outside any repository is no longer declared as `ODEA_REPO=aucun`: it runs inside an approved project.
 - The per-session "do not hand off automatically" option is removed (`PUT /api/v3/ui/sessions/{id}/auto-handoff` and `auto_handoff_excluded`).
+- Server-decided refusal and unavailability fields use closed codes (`warning_code`, `unavailable_code`, `reason_code`) instead of sentences.
+- Session termination requires an explicit `end_reason` (`DELETE /api/v3/sessions/{id}` writes `session_left` unless an open `odea/session.terminate` action sets one; `restarted` is retired, migration `000065`).
+- `event_data` on `GET …/messages` drops its French keys in favor of typed English fields.
+- `event` and `event_data` are removed from posted messages, For You excerpts and requests (kept only on thread system messages).
 
 Upgrade procedure:
 
