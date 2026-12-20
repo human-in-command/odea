@@ -222,6 +222,11 @@ type ContentRepository interface {
 	ContentAttachmentArchiveRepository
 	ContentBlockReadRepository
 	ContentBlockMoveRepository
+	ContentBlockPanelRepository
+	ContentBlockArchiveRepository
+	ContentBlockCorrectionRepository
+	ContentProposalAcceptRepository
+	ContentBlockEditRepository
 	ContentDeckFileMessageRepository
 	ContentDeckInsertRepository
 	ContentDeckReviewRepository
