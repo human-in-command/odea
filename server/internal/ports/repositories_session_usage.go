@@ -157,6 +157,13 @@ type SessionHandoffEventRow struct {
 	TargetSessionID *int64
 }
 
+// AccountCycleQuery asks for the volume one tool account consumed over
+// [From, To).
+type AccountCycleQuery struct {
+	AccountID int64
+	From, To  time.Time
+}
+
 // SessionMinuteDetail is what the minute detail of one session reads. Found is
 // false when the session does not exist or is not the owner's.
 type SessionMinuteDetail struct {
@@ -180,6 +187,7 @@ type SessionUsageRepository interface {
 	ListOwnerQuotaHistoryInRange(ctx context.Context, ownerUserID int64, since, until time.Time) ([]domain.QuotaHistorySample, error)
 	ListOwnerAccountUsageSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerAccountUsageSummary, error)
 	ListOwnerUsageAccounts(ctx context.Context, ownerUserID int64, now time.Time) ([]UsageAccountRow, error)
+	ListOwnerAccountCycleVolumes(ctx context.Context, ownerUserID int64, cycles []AccountCycleQuery) ([]domain.UsageCycleVolume, error)
 	ListSessionLineage(ctx context.Context, ownerUserID int64, sessionIDs []int64) (SessionLineageData, error)
 	GetSessionMinuteDetail(ctx context.Context, ownerUserID, sessionID int64, from, to time.Time) (SessionMinuteDetail, error)
 	ListOwnerHandoffUsage(ctx context.Context, ownerUserID int64, since, until time.Time) ([]HandoffUsageRow, error)

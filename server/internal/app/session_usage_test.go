@@ -90,6 +90,10 @@ func (r *sessionUsageStubRepo) ListSessionMessageCounts(context.Context, []int64
 	return r.msgCounts, nil
 }
 
+func (r *sessionUsageStubRepo) ListOwnerAccountCycleVolumes(context.Context, int64, []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	return nil, nil
+}
+
 func (r *sessionUsageStubRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
 	if r.quotaHistoryErr != nil {
 		return nil, r.quotaHistoryErr

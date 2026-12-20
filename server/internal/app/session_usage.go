@@ -173,6 +173,10 @@ func parseUsageSpawnLaunches(actions []ports.SessionSpawnActionRow) (map[int64]S
 type UsageSubscriptionsData struct {
 	Accounts []domain.UsageAccountInput
 	History  []domain.QuotaHistorySample
+	// Volumes is what each paid window's account consumed over its cycle. A
+	// failed read leaves it empty: the reserves are then unknown (null), the
+	// rest of the block is still served.
+	Volumes map[domain.QuotaSeriesKey]domain.UsageCycleVolume
 }
 
 // usageQuotaHistorySpan is the history a quota forecast learns from (a window
@@ -220,7 +224,7 @@ func (s *SessionService) GetUsageSubscriptionsData(ctx context.Context, ownerUse
 		}
 		accounts = append(accounts, in)
 	}
-	return UsageSubscriptionsData{Accounts: accounts, History: history}, nil
+	return UsageSubscriptionsData{Accounts: accounts, History: history, Volumes: s.usageCycleVolumes(ctx, ownerUserID, accounts, history, now)}, nil
 }
 
 // UsageLineageData is the handoff chains touching a set of sessions, in the
@@ -308,4 +312,25 @@ func (s *SessionService) GetUsageSessionMinutes(ctx context.Context, ownerUserID
 		}
 	}
 	return out, nil
+}
+
+// usageCycleVolumes reads the volume of every readable quota cycle in one query.
+func (s *SessionService) usageCycleVolumes(ctx context.Context, ownerUserID int64, accounts []domain.UsageAccountInput, history []domain.QuotaHistorySample, now time.Time) map[domain.QuotaSeriesKey]domain.UsageCycleVolume {
+	cycles := domain.PlanUsageQuotaCycles(accounts, history, now)
+	if len(cycles) == 0 {
+		return nil
+	}
+	queries := make([]ports.AccountCycleQuery, len(cycles))
+	for i, c := range cycles {
+		queries[i] = ports.AccountCycleQuery{AccountID: c.AccountID, From: c.From, To: c.To}
+	}
+	volumes, err := s.sessions.ListOwnerAccountCycleVolumes(ctx, ownerUserID, queries)
+	if err != nil || len(volumes) != len(cycles) {
+		return nil
+	}
+	out := make(map[domain.QuotaSeriesKey]domain.UsageCycleVolume, len(cycles))
+	for i, c := range cycles {
+		out[c.Key()] = volumes[i]
+	}
+	return out
 }
