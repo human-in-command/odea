@@ -159,19 +159,25 @@ type uiQuotaForecast struct {
 	FullLatest   *string                     `json:"full_latest"`
 	RecentPace   float64                     `json:"recent_pace"`
 	UsualPace    float64                     `json:"usual_pace"`
-	Points       []quotaForecastPoint        `json:"points"`
+	// [unix seconds, low, expected, high]
+	Points []quotaForecastPoint `json:"points"`
 }
 
 // uiQuotasForecastItem is one window series of GET /api/v3/ui/quotas/forecast.
 type uiQuotasForecastItem struct {
 	ToolAccountID int64  `json:"tool_account_id"`
 	Scope         string `json:"scope"`
+	// Provider-owned quota window name.
 	// exception: provider-owned quota window name from free-form SQL column.
-	Window   string              `json:"window"`
-	StartsAt *string             `json:"starts_at"`
+	Window string `json:"window"`
+	// start of the running period of a window longer than a week, null for the others
+	StartsAt *string `json:"starts_at"`
+	// [unix seconds, percent used], oldest first
 	Readings []quotaReadingPoint `json:"readings"`
-	Gaps     [][2]int64          `json:"gaps"`
-	Forecast *uiQuotaForecast    `json:"forecast"`
+	// stretches without any measure, [unix seconds, unix seconds]
+	Gaps [][2]int64 `json:"gaps"`
+	// null without a recent reading of a window that resets
+	Forecast *uiQuotaForecast `json:"forecast"`
 }
 
 // uiQuotasForecastResponse is the top-level forecast payload.
@@ -291,6 +297,7 @@ type uiQuotaHistoryPoint struct {
 	AccountID     int64  `json:"account_id"`
 	ToolAccountID int64  `json:"tool_account_id"`
 	Scope         string `json:"scope"`
+	// Provider-owned quota window name.
 	// exception: provider-owned quota window name from free-form SQL column.
 	Window      string   `json:"window"`
 	Utilization *float64 `json:"utilization"`

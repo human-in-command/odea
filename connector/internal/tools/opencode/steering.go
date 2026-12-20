@@ -79,7 +79,7 @@ func (a *Agent) launchTurnFile(argv []string, folder string, env []string, outpu
 
 // -- the hands of the turns in flight --------------------------------------------------------
 
-func (a *Agent) bookFor(key string, steered map[string][]string, convKey string) *turnspine.HandBook {
+func (a *Agent) bookFor(key string, steered turnspine.Hands, convKey string) *turnspine.HandBook {
 	a.smu.Lock()
 	defer a.smu.Unlock()
 	if a.books == nil {
@@ -234,27 +234,14 @@ func (p *serverPort) answered() []sessionMessage {
 	return answeredInOutput(p.out)
 }
 
-func (p *serverPort) EnteredIDs() map[string]bool   { return idsOf(p.answered()) }
-func (p *serverPort) EnteredHands() map[string]bool { return handsOf(p.answered()) }
+func (p *serverPort) Markers() []turnspine.HandSeen { return markersOf(p.answered()) }
 
-func idsOf(msgs []sessionMessage) map[string]bool {
-	out := map[string]bool{}
+// markersOf (pure): the hand markers of the answered user messages, as they stand (the
+// book decides which of them count).
+func markersOf(msgs []sessionMessage) []turnspine.HandSeen {
+	var out []turnspine.HandSeen
 	for _, m := range msgs {
-		for _, h := range turnspine.MarkersIn(m.Text) {
-			for _, id := range h.IDs {
-				out[id] = true
-			}
-		}
-	}
-	return out
-}
-
-func handsOf(msgs []sessionMessage) map[string]bool {
-	out := map[string]bool{}
-	for _, m := range msgs {
-		for _, h := range turnspine.MarkersIn(m.Text) {
-			out[h.Hand] = true
-		}
+		out = append(out, turnspine.MarkersIn(m.Text)...)
 	}
 	return out
 }
@@ -323,7 +310,7 @@ func (a *Agent) SteerWaiting(key string) bool {
 	}
 	tk := turnKey(ev)
 	a.Mu.Lock()
-	steered := ev.Steered
+	steered := turnspine.HandsOf(ev)
 	a.Mu.Unlock()
 	book := a.bookFor(tk, steered, key)
 	if book == nil {
@@ -436,7 +423,8 @@ func (a *Agent) startPolling(tk, key string, book *turnspine.HandBook) {
 			if idle() {
 				return
 			}
-			for hand := range p.EnteredHands() {
+			hands, _ := book.Credit(p.Markers())
+			for hand := range hands {
 				turnspine.ConfirmHand(&a.Core, book, hand)
 			}
 			a.waitSteer()
@@ -454,7 +442,7 @@ func (a *Agent) waitSteer() {
 
 // finishSteers: the turn is over — each hand still pending is decided by what the
 // turn's output says (entered: acknowledged; not seen: back in the queue).
-func (a *Agent) finishSteers(key, tk string, steered map[string][]string, output string) {
+func (a *Agent) finishSteers(key, tk string, steered turnspine.Hands, output string) {
 	a.smu.Lock()
 	delete(a.reads, key) // the turn is over: its step reader goes
 	a.smu.Unlock()
@@ -464,7 +452,7 @@ func (a *Agent) finishSteers(key, tk string, steered map[string][]string, output
 	a.smu.Lock()
 	book := a.books[tk]
 	a.smu.Unlock()
-	if book == nil && len(steered) > 0 {
+	if book == nil && (len(steered.Steered) > 0 || len(steered.Entered) > 0) {
 		book = a.bookFor(tk, steered, key) // nil only when the turn is already over
 	}
 	if book != nil {
@@ -480,11 +468,8 @@ func (p *outputPort) Send(string, string) bool { return false }
 
 // Complete: the helper wrote the whole record (turnspine: without it nothing is given back).
 func (p *outputPort) Complete() bool { return strings.Contains(p.output, `"odea_entered_done"`) }
-func (p *outputPort) EnteredIDs() map[string]bool {
-	return idsOf(answeredFromOutput(p.output))
-}
-func (p *outputPort) EnteredHands() map[string]bool {
-	return handsOf(answeredFromOutput(p.output))
+func (p *outputPort) Markers() []turnspine.HandSeen {
+	return markersOf(answeredFromOutput(p.output))
 }
 
 // clearTurnTraces: what a dead turn of the same files left (server file, closing marker, send traces).

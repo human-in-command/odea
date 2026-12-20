@@ -164,3 +164,18 @@ func TestLocalSubscriptionLaunchAndNextTurn(t *testing.T) {
 		t.Fatalf("next turn argv has no --session-id: %v", prep.Argv)
 	}
 }
+
+// The brief message the launch prompt carries is marked delivered before the
+// delivery opens (#1155): the conversation is born with it acknowledged, so a
+// later delivery of it is never steered into the turn.
+func TestLaunchConversationStartsWithBriefAcknowledged(t *testing.T) {
+	t.Parallel()
+	a, _ := newTestAgent(t)
+	c := a.newConv("pi-1-1", a.Home, contract.Launch{BriefMsg: 197746}, "", "")
+	if got := c.SpineAcks(); len(got) != 1 || got[0] != "197746" {
+		t.Fatalf("acks = %v, want [197746]", got)
+	}
+	if got := a.newConv("pi-1-2", a.Home, contract.Launch{}, "", "").SpineAcks(); len(got) != 0 {
+		t.Fatalf("no brief, acks = %v", got)
+	}
+}

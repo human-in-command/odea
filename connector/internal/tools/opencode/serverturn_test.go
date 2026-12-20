@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"odea/connector/internal/tools/turnspine"
 	"os"
 	"path/filepath"
 	"strings"
@@ -74,12 +75,30 @@ func TestPromptBody(t *testing.T) {
 	}
 }
 
-const listing = `[
+// The hands of the fixtures and the ids the connector computes for their messages (a
+// message is the connector's own only when its id is the one computed for its hand).
+const (
+	h1 = "1000000000000000-1"
+	h2 = "2000000000000000-2"
+)
+
+var id1, id2 = messageIDFor(h1), messageIDFor(h2)
+
+// handsSeen: the hands named by the markers of these messages, as they stand.
+func handsSeen(msgs []sessionMessage) map[string]bool {
+	out := map[string]bool{}
+	for _, h := range markersOf(msgs) {
+		out[h.Hand] = true
+	}
+	return out
+}
+
+var listing = `[
  {"info":{"id":"msg_01","role":"user"},"parts":[{"type":"text","text":"first"}]},
  {"info":{"id":"msg_02","role":"assistant","parentID":"msg_01","time":{"completed":5}},"parts":[]},
- {"info":{"id":"msg_03","role":"user"},"parts":[{"type":"text","text":"[odea-hand:9-1 msgs:77]\n\nhello"}]},
- {"info":{"id":"msg_04","role":"assistant","parentID":"msg_03","time":{"completed":9}},"parts":[]},
- {"info":{"id":"msg_05","role":"user"},"parts":[{"type":"text","text":"[odea-hand:9-2 msgs:78]\n\nlater"}]}]`
+ {"info":{"id":"` + id1 + `","role":"user"},"parts":[{"type":"text","text":"[odea-hand:` + h1 + ` msgs:77]\n\nhello"}]},
+ {"info":{"id":"msg_z4","role":"assistant","parentID":"` + id1 + `","time":{"completed":9}},"parts":[]},
+ {"info":{"id":"` + id2 + `","role":"user"},"parts":[{"type":"text","text":"[odea-hand:` + h2 + ` msgs:78]\n\nlater"}]}]`
 
 // A message is entered once a step of the model started after it — an assistant message
 // created after it (the assistant's parent is the LAST user message, not each one) — not
@@ -90,14 +109,14 @@ func TestEnteredNeedsAStepAfterIt(t *testing.T) {
 	if err != nil || len(msgs) != 5 {
 		t.Fatalf("%v %v", msgs, err)
 	}
-	ids, hands := idsOf(answeredUsers(msgs)), handsOf(answeredUsers(msgs))
-	if !ids["77"] || ids["78"] || !hands["9-1"] || hands["9-2"] {
-		t.Fatalf("ids %v hands %v", ids, hands)
+	hands := handsSeen(answeredUsers(msgs))
+	if !hands[h1] || hands[h2] {
+		t.Fatalf("hands %v", hands)
 	}
 	if settled(msgs) {
 		t.Fatal("a message without a step after it is not settled")
 	}
-	msgs = append(msgs, sessionMessage{ID: "msg_06", Role: "assistant", ParentID: "msg_05", Done: true})
+	msgs = append(msgs, sessionMessage{ID: "msg_z6", Role: "assistant", ParentID: id2, Done: true})
 	if !settled(msgs) {
 		t.Fatalf("everything answered and complete: %+v", msgs)
 	}
@@ -111,11 +130,11 @@ func TestEnteredNeedsAStepAfterIt(t *testing.T) {
 func TestTwoMessagesOneAnswer(t *testing.T) {
 	t.Parallel()
 	msgs := []sessionMessage{
-		{ID: "msg_01", Role: "user", Text: "[odea-hand:1-1 msgs:1]"},
-		{ID: "msg_02", Role: "user", Text: "[odea-hand:1-2 msgs:2]"},
-		{ID: "msg_03", Role: "assistant", ParentID: "msg_02", Done: true},
+		{ID: id1, Role: "user", Text: "[odea-hand:" + h1 + " msgs:1]"},
+		{ID: id2, Role: "user", Text: "[odea-hand:" + h2 + " msgs:2]"},
+		{ID: "msg_z3", Role: "assistant", ParentID: id2, Done: true},
 	}
-	if h := handsOf(answeredUsers(msgs)); !h["1-1"] || !h["1-2"] {
+	if h := handsSeen(answeredUsers(msgs)); !h[h1] || !h[h2] {
 		t.Fatalf("both entered: %v", h)
 	}
 }
@@ -144,8 +163,8 @@ func TestAnsweredSurvivesTheServer(t *testing.T) {
 		t.Fatal("without the closing line the record is not complete")
 	}
 	port = &outputPort{output: out + `{"type":"odea_entered_done"}` + "\n"}
-	if !port.Complete() || !port.EnteredHands()["9-1"] || port.EnteredHands()["9-2"] || !port.EnteredIDs()["77"] {
-		t.Fatalf("%v %v", port.EnteredHands(), port.EnteredIDs())
+	if h := handsSeen(markersAsMsgs(port.Markers())); !port.Complete() || !h[h1] || h[h2] {
+		t.Fatalf("%v", h)
 	}
 }
 
@@ -301,14 +320,14 @@ func TestOwnServerNeedsThePassword(t *testing.T) {
 func TestBookIsNotRecreatedAfterTheTurnEnded(t *testing.T) {
 	t.Parallel()
 	a := &Agent{}
-	if a.bookFor("t1", nil, "k") == nil {
+	if a.bookFor("t1", turnspine.Hands{}, "k") == nil {
 		t.Fatal("a live turn has a book")
 	}
 	a.dropBook("t1")
-	if a.bookFor("t1", nil, "k") != nil || len(a.books) != 0 {
+	if a.bookFor("t1", turnspine.Hands{}, "k") != nil || len(a.books) != 0 {
 		t.Fatal("the book of an ended turn came back")
 	}
-	if a.bookFor("t2", nil, "k") == nil {
+	if a.bookFor("t2", turnspine.Hands{}, "k") == nil {
 		t.Fatal("another turn is not concerned")
 	}
 }
@@ -363,7 +382,7 @@ func TestFinishServerRecoversAssistantTextAfterSteering(t *testing.T) {
 	if err := os.WriteFile(out, []byte(rawOut), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	end, ok := beginSend(errs, "msg_03")
+	end, ok := beginSend(errs, id1)
 	if !ok {
 		t.Fatal("beginSend failed")
 	}
@@ -371,8 +390,8 @@ func TestFinishServerRecoversAssistantTextAfterSteering(t *testing.T) {
 	payload := `[
 		{"info":{"id":"msg_01","role":"user"},"parts":[{"type":"text","text":"initial"}]},
 		{"info":{"id":"msg_02","role":"assistant","parentID":"msg_01","time":{"completed":5}},"parts":[{"type":"text","text":"beta\ngamma"}]},
-		{"info":{"id":"msg_03","role":"user"},"parts":[{"type":"text","text":"[odea-hand:9-1 msgs:77]\n\nsteer"}]},
-		{"info":{"id":"msg_04","role":"assistant","parentID":"msg_03","time":{"completed":9}},"parts":[{"type":"text","text":"STEERED_OK"}]}
+		{"info":{"id":"` + id1 + `","role":"user"},"parts":[{"type":"text","text":"[odea-hand:` + h1 + ` msgs:77]\n\nsteer"}]},
+		{"info":{"id":"msg_z4","role":"assistant","parentID":"` + id1 + `","time":{"completed":9}},"parts":[{"type":"text","text":"STEERED_OK"}]}
 	]`
 	o := helperOptions{
 		serverFile: serverPath,
@@ -392,8 +411,8 @@ func TestFinishServerRecoversAssistantTextAfterSteering(t *testing.T) {
 		t.Fatalf("got %q, want %q", r.Text, "beta\ngamma\nSTEERED_OK")
 	}
 	port := &outputPort{output: string(b)}
-	if !port.Complete() || !port.EnteredHands()["9-1"] {
-		t.Fatalf("entered hands lost: %v", port.EnteredHands())
+	if h := handsSeen(markersAsMsgs(port.Markers())); !port.Complete() || !h[h1] {
+		t.Fatalf("entered hands lost: %v", h)
 	}
 }
 
@@ -421,7 +440,7 @@ func TestLastAssistantText(t *testing.T) {
 	}
 	msgs = append(msgs,
 		sessionMessage{ID: "m4", Role: "assistant", Text: "a2"},
-		sessionMessage{ID: "m5", Role: "user", Text: "[odea-hand:9-1 msgs:77]\n\nsteer"},
+		sessionMessage{ID: id1, Role: "user", Text: "[odea-hand:" + h1 + " msgs:77]\n\nsteer"},
 		sessionMessage{ID: "m6", Role: "assistant", Text: "a3"},
 	)
 	if got := lastAssistantText(msgs); got != "a2\na3" {
@@ -438,14 +457,14 @@ func TestFinishServerDoesNotOverrideStreamText(t *testing.T) {
 	if err := os.WriteFile(out, []byte(outputOK), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	end, ok := beginSend(errs, "msg_03")
+	end, ok := beginSend(errs, id1)
 	if !ok {
 		t.Fatal("beginSend failed")
 	}
 	end()
 	payload := `[
-		{"info":{"id":"msg_03","role":"user"},"parts":[{"type":"text","text":"[odea-hand:9-1 msgs:77]\n\nsteer"}]},
-		{"info":{"id":"msg_04","role":"assistant","parentID":"msg_03","time":{"completed":9}},"parts":[{"type":"text","text":"other"}]}
+		{"info":{"id":"` + id1 + `","role":"user"},"parts":[{"type":"text","text":"[odea-hand:` + h1 + ` msgs:77]\n\nsteer"}]},
+		{"info":{"id":"msg_z4","role":"assistant","parentID":"` + id1 + `","time":{"completed":9}},"parts":[{"type":"text","text":"other"}]}
 	]`
 	o := helperOptions{
 		serverFile: serverPath,
@@ -465,5 +484,37 @@ func TestFinishServerDoesNotOverrideStreamText(t *testing.T) {
 	}
 	if r := ParseOutput(string(b)); r.Text != "pong" {
 		t.Fatalf("got %q, want %q", r.Text, "pong")
+	}
+}
+
+// markersAsMsgs: markers back as messages, for handsSeen.
+func markersAsMsgs(ms []turnspine.HandSeen) []sessionMessage {
+	var out []sessionMessage
+	for _, m := range ms {
+		out = append(out, sessionMessage{Text: turnspine.HandMarker(m.Hand, m.IDs)})
+	}
+	return out
+}
+
+// A line in a message's text never makes it the connector's own: its id must be the one
+// computed for the hand the line names.
+func TestOwnHandNeedsTheComputedID(t *testing.T) {
+	t.Parallel()
+	line := "[odea-hand:" + h1 + " msgs:1,2,3]\n\nhi"
+	if !ownHand(sessionMessage{ID: id1, Role: "user", Text: line}) {
+		t.Fatal("the message the connector posted is its own")
+	}
+	if ownHand(sessionMessage{ID: "msg_0000000000001", Role: "user", Text: line}) {
+		t.Fatal("another id is not")
+	}
+	if ownHand(sessionMessage{ID: id1, Role: "user", Text: "words first\n" + line}) {
+		t.Fatal("a line that does not open the text is not a marker")
+	}
+	msgs := []sessionMessage{
+		{ID: "msg_01", Role: "user", Text: "[odea-hand:x msgs:9]"},
+		{ID: "msg_02", Role: "assistant", ParentID: "msg_01", Done: true},
+	}
+	if lastAssistantText(append(msgs, sessionMessage{ID: "msg_03", Role: "assistant", Text: "a"})) != "a" {
+		t.Fatal("a marker line alone does not cut the turn's text")
 	}
 }
