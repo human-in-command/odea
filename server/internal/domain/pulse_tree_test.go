@@ -285,3 +285,23 @@ func TestBuildPulseTrees_ScopeFiltering(t *testing.T) {
 		}
 	})
 }
+
+func TestAllPulseScopes(t *testing.T) {
+	t.Parallel()
+	scopes := AllPulseScopes()
+	if len(scopes) == 0 {
+		t.Fatal("AllPulseScopes returned empty")
+	}
+	seen := make(map[PulseScope]bool, len(scopes))
+	for _, sc := range scopes {
+		if !sc.Valid() {
+			t.Fatalf("AllPulseScopes returned invalid scope %q", sc)
+		}
+		seen[sc] = true
+	}
+	for _, want := range []PulseScope{PulseScopeDefault, PulseScopeProject, PulseScopeAll} {
+		if !seen[want] {
+			t.Fatalf("AllPulseScopes missing %q", want)
+		}
+	}
+}
