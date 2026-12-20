@@ -526,6 +526,27 @@ func (f *fakeUIRepo) ListUIQuotaHistory(context.Context, int64, time.Time) ([]po
 func (f *fakeUIRepo) ListUIQuotaForecastSeries(context.Context, int64, time.Time, time.Duration) ([]ports.UIQuotaSeriesRow, error) {
 	return nil, nil
 }
+func (f *fakeUIRepo) ListSilentSessionCandidates(context.Context, int64) ([]ports.UISilentCandidateRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) GetLastVisibleMessageID(context.Context, int64) (int64, error) {
+	return 0, nil
+}
+func (f *fakeUIRepo) ListRecentMessages(context.Context, int64, *time.Time, *int64) ([]ports.UIRecentMessageRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListRecentDeliveries(context.Context, int64, time.Time) ([]ports.UIRecentDeliveryRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOpenNonHumanSessionIDs(context.Context, int64) ([]int64, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListPersistedUserActivity(context.Context, []int64) (map[int64]time.Time, error) {
+	return map[int64]time.Time{}, nil
+}
+func (f *fakeUIRepo) ListLastHumanMessages(context.Context, int64, []int64, int64) (map[int64]time.Time, error) {
+	return map[int64]time.Time{}, nil
+}
 
 type memEventBus struct {
 	mu   sync.Mutex
