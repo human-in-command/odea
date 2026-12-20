@@ -12,6 +12,7 @@ type jsonField struct {
 	name       string
 	typ        types.Type
 	pos        token.Pos
+	obj        types.Object
 	depth      int
 	tagged     bool
 	viaPointer bool
@@ -176,7 +177,7 @@ func collectFields(st *types.Struct, depth int, viaPointer bool, seen map[*types
 			name = v.Name()
 		}
 		*out = append(*out, jsonField{
-			name: name, typ: v.Type(), pos: v.Pos(), depth: depth, tagged: tag != "", viaPointer: viaPointer,
+			name: name, typ: v.Type(), pos: v.Pos(), obj: v, depth: depth, tagged: tag != "", viaPointer: viaPointer,
 			omitEmpty: hasOption(opts, "omitempty"), omitZero: hasOption(opts, "omitzero"), quoted: hasOption(opts, "string"),
 		})
 	}

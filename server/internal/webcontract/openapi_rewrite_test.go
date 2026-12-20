@@ -2,6 +2,10 @@ package webcontract
 
 import (
 	"bytes"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
 	"strings"
 	"testing"
 
@@ -593,5 +597,89 @@ paths:
 	want := "JSON: encoded as object. Second sentence."
 	if got != want {
 		t.Fatalf("payload description = %q, want %q", got, want)
+	}
+}
+
+func TestFieldDocsDoNotCollideAcrossPackageFileSets(t *testing.T) {
+	apiSrc := `package api
+import (
+	"net/http"
+	"odea/fixture/shared"
+)
+type Router struct{ mux *http.ServeMux }
+func WriteJSON(w http.ResponseWriter, status int, payload any) {}
+type reply struct {
+	Info  shared.Info ` + "`json:\"info\"`" + `
+	// Own doc.
+	Own   string      ` + "`json:\"own\"`" + `
+	Plain string      ` + "`json:\"plain\"`" + `
+}
+func (rt *Router) routes() { rt.mux.HandleFunc("GET /api/v3/test", rt.handle) }
+func (rt *Router) handle(w http.ResponseWriter, _ *http.Request) { WriteJSON(w, 200, reply{}) }
+`
+	apiFset := token.NewFileSet()
+	apiFile, err := parser.ParseFile(apiFset, "api.go", apiSrc, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plainOffset := strings.Index(apiSrc, "Plain string")
+
+	depPrefix := "package shared\ntype Info struct {\n\t// Shared field doc that must not leak.\n"
+	padLen := plainOffset - len(depPrefix)
+	if padLen < 1 {
+		t.Fatalf("unexpected negative padLen: %d", padLen)
+	}
+	depSrc := depPrefix + strings.Repeat(" ", padLen) + "Secret string `json:\"secret\"`\n}\n"
+
+	depFset := token.NewFileSet()
+	depFile, err := parser.ParseFile(depFset, "dep.go", depSrc, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	depPkg, err := Check("odea/fixture/shared", depFset, []*ast.File{depFile}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Verify the two fields share the exact same raw token.Pos across FileSets.
+	if gotDepPos, gotApiPos := depPkg.Types.Scope().Lookup("Info").Type().Underlying().(*types.Struct).Field(0).Pos(),
+		apiFset.File(apiFile.Pos()).Pos(plainOffset); gotDepPos != gotApiPos {
+		t.Fatalf("expected colliding token.Pos, got dep=%d api=%d", gotDepPos, gotApiPos)
+	}
+
+	imp := &fakeImporter{fset: apiFset, done: map[string]*types.Package{"odea/fixture/shared": depPkg.Types}}
+	apiPkg, err := Check("odea/fixture/api", apiFset, []*ast.File{apiFile}, imp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apiPkg.deps = map[string]*Package{"odea/fixture/shared": depPkg}
+
+	baseSpec := `openapi: 3.1.0
+paths:
+  /api/v3/test:
+    get:
+      operationId: get_test
+      tags: [agents]
+      security:
+        - MachineToken: []
+      responses:
+        '200':
+          description: ok
+`
+	out, err := RewriteOpenAPI(apiPkg, "/api/v3", []byte(baseSpec))
+	if err != nil {
+		t.Fatalf("RewriteOpenAPI: %v", err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	schemas := doc["components"].(map[string]any)["schemas"].(map[string]any)
+	props := schemas["Reply"].(map[string]any)["properties"].(map[string]any)
+	if got := props["own"].(map[string]any)["description"]; got != "Own doc." {
+		t.Fatalf("own description = %v, want %q", got, "Own doc.")
+	}
+	if got, hasDesc := props["plain"].(map[string]any)["description"]; hasDesc {
+		t.Fatalf("plain unexpectedly got description %q from another package's FileSet", got)
 	}
 }
