@@ -220,6 +220,9 @@ type UIRepository interface {
 	QuestionReminderRepository
 	UIThreadAdminRepository
 	UIForgeAliasesRepository
+	UIBootRepository
+	UIActionsRepository
+	UIEventsRepository
 	UIPresetsRepository
 	UIAccountRepository
 	UIPeopleRepository
