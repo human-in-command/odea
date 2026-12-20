@@ -46,7 +46,7 @@ function msgN(base, n, lang) {
 }
 
 /** @param {string|null|undefined} iso @param {number} nowMs @param {string|null|undefined} [lang] @returns {string|null} */
-export function formatInstant(iso, nowMs, lang) {
+function formatInstant(iso, nowMs, lang) {
   if (!iso) return null;
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return null;
@@ -73,7 +73,7 @@ export function formatDurationSeconds(seconds, lang) {
 }
 
 /** @param {number|null|undefined} calls @param {boolean} [partial] @param {string|null|undefined} [lang] @returns {string} */
-export function formatCallsCount(calls, partial = false, lang) {
+function formatCallsCount(calls, partial = false, lang) {
   const l = langOf(lang);
   if (calls == null || !Number.isFinite(calls)) return msg('usage_top.unknown', undefined, l);
   const base = msg('usage_top.calls_n', { n: formatInteger(calls, l) }, l);

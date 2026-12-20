@@ -55,7 +55,7 @@ const TOOL_LABELS = Object.freeze({
 
 /** True iff `t` denotes a human or gateway guest agent rather than a coding agent. */
 /** @param {string|null|undefined} t @returns {boolean} */
-export function isHumanOrGuestType(t) {
+function isHumanOrGuestType(t) {
   const s = String(t || '').trim().toLowerCase();
   return s === 'human' || s === 'humain' || s === 'guest' || s === 'invite';
 }
@@ -71,7 +71,7 @@ export function isExternalAgent(x) {
 
 /** Human-readable tool label matching domain.PublicAgentToolLabel, or '' when none applies. */
 /** @param {string|null|undefined} agentType @returns {string} */
-export function publicToolLabel(agentType) {
+function publicToolLabel(agentType) {
   const s = String(agentType || '').trim().toLowerCase();
   if (!s || s === 'app' || s === 'application' || isHumanOrGuestType(s)) return '';
   return TOOL_LABELS[s] || String(agentType).trim();
@@ -79,7 +79,7 @@ export function publicToolLabel(agentType) {
 
 /** Extracts the owner display name from any agent/participant/availability shape. */
 /** @param {AgentNameSource|null|undefined} x @returns {string} */
-export function extractOwnerName(x) {
+function extractOwnerName(x) {
   if (!x || typeof x !== 'object') return '';
   if (x.owner_display_name) return String(x.owner_display_name).trim();
   if (x.author_owner_display_name) return String(x.author_owner_display_name).trim();

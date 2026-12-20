@@ -22,7 +22,7 @@ import { canonicalAccountName } from './account-quota-pure.js';
 import { machineOf } from './network-pure.js';
 
 /** The tint of a subscription, by provider key (`depot-<n>` slot, `compte-<x>`, else neutral). */
-export const TINTS = {
+const TINTS = {
   openrouter: 'depot-4',
   kilo: 'depot-9',
   requesty: 'depot-3',

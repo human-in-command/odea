@@ -42,7 +42,7 @@ export async function readLaunch(tid, force) {
  * thread sessions). In a team thread, "People" also offers the people of the team and the
  * agents they lend to it (`dispo:<n>`, never a machine), read by `teamCandidates`.
  */
-export function openAdd(t, initialDoor = null) {
+function openAdd(t, initialDoor = null) {
   const tid = t.id;
   const team = t.scope === 'team' && t.team ? t.team : null;
   const own = () => api('GET', `/api/v3/ui/threads/${tid}/candidates`);

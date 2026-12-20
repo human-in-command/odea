@@ -129,7 +129,7 @@ async function react(m, emoji) {
 
 let open = null;   // { pal, ancre, voile, msg }
 
-export function closePalette() {
+function closePalette() {
   if (!open) return;
   const { pal: palette, ancre: anchor, voile: veil, msg } = open;
   open = null;

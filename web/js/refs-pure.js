@@ -134,14 +134,14 @@ function isCheckedMissing(store, kind, id) {
 }
 
 /** Collapses whitespace and truncates a title cleanly with an ellipsis. */
-export function truncateRef(str, max) {
+function truncateRef(str, max) {
   const s = String(str || '').replace(/\s+/g, ' ').trim();
   if (!max || s.length <= max) return s;
   return `${s.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
 }
 
 /** Formats a message timestamp as `HH:MM` (same local day as `now`) or `DD/MM HH:MM`. */
-export function formatRefTime(iso, now = new Date()) {
+function formatRefTime(iso, now = new Date()) {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
@@ -240,7 +240,7 @@ export function resolvePath(kind, id) {
  *  - returns `{ kind, id, threadId: null, path, label, title: '' }` (fallback link without
  *    title, access checked on click) when never checked by the server.
  */
-export function resolveRef(ref, store, now = new Date()) {
+function resolveRef(ref, store, now = new Date()) {
   if (!ref) return null;
   const customLabel = ref.customLabel ? String(ref.customLabel).trim() : '';
 

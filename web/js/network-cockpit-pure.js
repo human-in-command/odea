@@ -20,17 +20,17 @@ import { DEFAULT_NETWORK_LAYERS } from './share-pure.js';
  */
 
 /** @type {readonly string[]} */
-export const COCKPIT_TABS = Object.freeze(['layers', 'shared']);
-export const COCKPIT_TAB_STORE = 'odea.network.cockpit_tab';
+const COCKPIT_TABS = Object.freeze(['layers', 'shared']);
+const COCKPIT_TAB_STORE = 'odea.network.cockpit_tab';
 /** @type {CockpitState} */
-export const DEFAULT_COCKPIT_STATE = Object.freeze({ open: false, tab: 'layers' });
+const DEFAULT_COCKPIT_STATE = Object.freeze({ open: false, tab: 'layers' });
 
 /**
  * Normalizes a tab identifier; unknown values fall back to 'layers'.
  * @param {string|null|undefined} tab
  * @returns {string}
  */
-export function normalizeCockpitTab(tab) {
+function normalizeCockpitTab(tab) {
   return COCKPIT_TABS.includes(tab) ? tab : 'layers';
 }
 

@@ -197,7 +197,7 @@ export function wakeupsSig(list, terminatedOnes) {
  * thread stays open (stops by itself when the thread closes, and stays renewable beyond a
  * year).
  */
-export const DEFAULT_OPEN_END = '1an';
+const DEFAULT_OPEN_END = '1an';
 
 /**
  * The 18 non-linear notches of the "In…" slider (5 min → 1 week). Each `code` is directly
@@ -251,14 +251,14 @@ export function cursorPercent(val, min, max) {
 }
 
 /** `'09:30'` → `570` (minutes since midnight), or `540` as fallback if unreadable. */
-export function minutesOfTime(hhmm) {
+function minutesOfTime(hhmm) {
   const s = String(hhmm || '').trim();
   if (!TIME_OK.test(s)) return 9 * 60;
   return Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
 }
 
 /** Any minutes → `'HH:MM'` (modulo 24 h, negative values included). */
-export function timeOfMinutes(total) {
+function timeOfMinutes(total) {
   const m = ((Math.round(Number(total) || 0) % 1440) + 1440) % 1440;
   const h = Math.floor(m / 60);
   const mi = m % 60;

@@ -66,10 +66,10 @@
 import { foldCard } from './machines-pure.js';
 
 /** Tabs inside an unfolded machine detail drawer, in display order. */
-export const MACHINE_TABS = ['tools', 'projects', 'rights', 'advanced'];
+const MACHINE_TABS = ['tools', 'projects', 'rights', 'advanced'];
 
 /** Status filter keys for the machines toolbar. */
-export const MACHINE_STATUS_FILTERS = ['all', 'live', 'away', 'pending'];
+const MACHINE_STATUS_FILTERS = ['all', 'live', 'away', 'pending'];
 
 /** Number of machine rows revealed per page chunk. */
 export const MACHINES_PAGE_SIZE = 25;

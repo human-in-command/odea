@@ -199,7 +199,7 @@ export function parseExploreUrlSearch(search) {
 
 /** Serializes an ExploreFilterState to URLSearchParams (omitting default values). */
 /** @param {ExploreFilterState} filter @param {boolean} [includeAll] @returns {URLSearchParams} */
-export function serializeExploreParams(filter, includeAll = false) {
+function serializeExploreParams(filter, includeAll = false) {
   const p = new URLSearchParams();
   if (filter.window === 'custom' && filter.from && filter.to) {
     p.set('from', filter.from);
@@ -229,7 +229,7 @@ export function buildExploreApiUrl(filter) {
 }
 
 /** Server `usageMinutesMaxSpan` (6 hours in ms). */
-export const USAGE_MINUTES_MAX_SPAN_MS = 6 * 60 * 60 * 1000;
+const USAGE_MINUTES_MAX_SPAN_MS = 6 * 60 * 60 * 1000;
 
 /**
  * Builds the `GET /api/v3/usage/sessions/:id/minutes` API URL for the active filter state.
@@ -490,7 +490,7 @@ export function toParisDateTimeInput(input) {
  * @param {Apiv3UsageMetric | 'total_input'} metric
  * @returns {{ value: number | null, partial: boolean }}
  */
-export function sumExploreSessionsMetric(sessions, metric) {
+function sumExploreSessionsMetric(sessions, metric) {
   const list = Array.isArray(sessions) ? sessions : [];
   if (!list.length) return { value: null, partial: false };
   let sum = 0;

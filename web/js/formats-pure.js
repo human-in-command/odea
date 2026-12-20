@@ -31,7 +31,7 @@
 
 import { currentAppLanguage, normalizeLanguage, translate } from './i18n-pure.js';
 
-export const PARIS_TZ = 'Europe/Paris';
+const PARIS_TZ = 'Europe/Paris';
 
 /** @param {string|null|undefined} [languageCode] @returns {string} */
 function resolvedLanguage(languageCode) {
@@ -173,7 +173,7 @@ export function formatShortDateTime(d, languageCode) {
 
 /** Number formatted according to the language (`maxFrac` decimals at most). */
 /** @param {number} n @param {number} [maxFrac] @param {string|null|undefined} [languageCode] @returns {string} */
-export function formatNumber(n, maxFrac = 0, languageCode) {
+function formatNumber(n, maxFrac = 0, languageCode) {
   return nf(maxFrac, languageCode).format(Number(n || 0));
 }
 

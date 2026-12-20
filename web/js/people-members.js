@@ -24,7 +24,7 @@ import { ROLE, STATE, isSyntheticEmail, state, emailField, say, confirm, copy } 
 
 let menuDismissBound = false;
 
-export function closeAllRowMenus() {
+function closeAllRowMenus() {
   const root = $('#view-personnes');
   if (!root) return;
   for (const menu of root.querySelectorAll('.pp-row-menu:not([hidden])')) {

@@ -118,7 +118,7 @@ function orgEnvelope(nodes) {
 }
 
 /** Bounding sphere of a team: like that of a repository, threads included. */
-export function teamEnvelope(g) {
+function teamEnvelope(g) {
   const d = g.noeuds.map(n => Math.hypot(n.x - g.cx, n.y - g.cy, n.z - g.cz) + radiusOf(n)).sort((a, b) => a - b);
   const q3 = d[Math.min(d.length - 1, Math.floor(d.length * 0.75))];
   return { cx: g.cx, cy: g.cy, cz: g.cz, r: Math.min(d[d.length - 1], q3 * 1.5) + MARGIN_TEAM };

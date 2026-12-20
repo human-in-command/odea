@@ -308,7 +308,7 @@ function followPresets() {
  * action row is for a thread the user takes part in only. The whole card opens the thread,
  * except its action and writing zones.
  */
-export function ptThread(f, narrow) {
+function ptThread(f, narrow) {
   // No action row where the user does not take part in the thread: they join it from the
   // thread itself, as its page offers.
   const takesPart = forYouThreadTakesPart(f);
@@ -519,7 +519,7 @@ export function ptThread(f, narrow) {
  * The cards of the threads in `fils`, in the order given: those that did not move keep their
  * node. Returns a Map thread -> node.
  */
-export function threadsCards(threads) {
+function threadsCards(threads) {
   const wantedOnes = threads.map((f) => ({ cle: f.thread_id,
     sig: threadSignature(f, unreadThread(f.thread_id, f)) }));
   const before = new Map([...ptState.threadsEls].map(([tid, c]) => [tid, c.sig]));

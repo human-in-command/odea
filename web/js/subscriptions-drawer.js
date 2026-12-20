@@ -73,7 +73,7 @@ function dueDate(iso) {
 }
 
 /** A single quota window gauge (styled differently when belonging to a secondary pool). */
-export function tileQuota(q, { secondary = false, poolName = '' } = {}) {
+function tileQuota(q, { secondary = false, poolName = '' } = {}) {
   const amount = q.unit === 'amount';
   const d = quotaDisplay(q, { style: 'full' });
   const pct = d.pct;

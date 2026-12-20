@@ -53,7 +53,7 @@ export const LIGHT_SCENE_BACKGROUNDS = LIGHT_BACKGROUNDS;
  * computed for the dark background; beyond 12, the golden angle as `hsl(H, 42%, 74%)`. On a
  * light background, darkened to the minimum (`sessionFold`).
  */
-export const FALLBACK = ['#7dd0f5', '#c3d94f', '#f27ba9', '#56d0c8', '#d0a9f5',
+const FALLBACK = ['#7dd0f5', '#c3d94f', '#f27ba9', '#56d0c8', '#d0a9f5',
   '#9fe8b0', '#a78bfa', '#98a93e', '#62a2bf', '#a284bf', '#7cb589', '#2fa8a0'];
 export const CONTRAST_MIN = 4.5;
 const MARGIN = 4.56;      // targeted in computation, so that 8-bit rounding holds 4.5
@@ -273,7 +273,7 @@ export function shades(base, n, backgrounds = BACKGROUNDS) {
 const hasRepo = (repo) => !!repo && repo !== NO_REPO;
 
 /** `#rrggbb` of an HSL color (degrees, percentages). */
-export function hslHex(H, S, L) {
+function hslHex(H, S, L) {
   const s = S / 100; const l = L / 100;
   const k = (n) => (n + H / 30) % 12;
   const a = s * Math.min(l, 1 - l);

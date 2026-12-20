@@ -35,7 +35,7 @@ export function currentTrack() {
   catch (e) { return DEFAULT_STYLE_3D; }
 }
 
-export function sceneCurrentFloor() {
+function sceneCurrentFloor() {
   try { return normalizeFloor(document.documentElement.dataset.sol); }
   catch (e) { return DEFAULT_FLOOR; }
 }

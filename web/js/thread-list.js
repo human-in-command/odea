@@ -185,7 +185,7 @@ function threadFilterPaths() {
 
 let seqList = 0;   // A more recent read cancels the rendering of the old one
 
-export async function loadThreadList(opts) {
+async function loadThreadList(opts) {
   const list = $('#thread-list');
   const seq = ++seqList;
   let items = [];

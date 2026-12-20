@@ -162,7 +162,7 @@ const LABELS = {
 };
 
 /** The active language of the interface ('en' | 'fr'; 'fr' before i18n.js runs). */
-export function admLang() {
+function admLang() {
   return currentAppLanguage() === 'en' ? 'en' : 'fr';
 }
 

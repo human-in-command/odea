@@ -177,7 +177,7 @@ export function threadSecretsZone() {
  * toggled or copied in one click, and is wiped from DOM and JS references as soon as the
  * dialog closes.
  */
-export function openSecretRevealModal({ label, value, onClose }) {
+function openSecretRevealModal({ label, value, onClose }) {
   let plaintext = String(value == null ? '' : value);
   let visible = false;
   let copyTimer = null;

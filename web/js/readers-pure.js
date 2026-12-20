@@ -14,12 +14,12 @@
  */
 
 import { tp } from './i18n-pure.js';
-export const EXT_DOCX = new Set(['docx', 'docm', 'dotx', 'dotm']);
-export const EXT_SPREADSHEET = new Set(['xlsx', 'xlsm', 'xlsb', 'xltx', 'xltm', 'xls', 'ods', 'fods', 'numbers', 'csv', 'tsv']);
-export const EXT_PPTX = new Set(['pptx', 'pptm', 'ppsx', 'ppsm', 'potx', 'potm']);
-export const EXT_ODF = new Set(['odt', 'odp']);
+const EXT_DOCX = new Set(['docx', 'docm', 'dotx', 'dotm']);
+const EXT_SPREADSHEET = new Set(['xlsx', 'xlsm', 'xlsb', 'xltx', 'xltm', 'xls', 'ods', 'fods', 'numbers', 'csv', 'tsv']);
+const EXT_PPTX = new Set(['pptx', 'pptm', 'ppsx', 'ppsm', 'potx', 'potm']);
+const EXT_ODF = new Set(['odt', 'odp']);
 
-export const CODE_LANGUAGES = {
+const CODE_LANGUAGES = {
   py: { id: 'python', nom: 'Python' },
   pyw: { id: 'python', nom: 'Python' },
   js: { id: 'javascript', nom: 'JavaScript' },
@@ -268,7 +268,7 @@ export function parseDiff(text) {
 
 // -- Pure XML parser (OOXML .pptx & OpenDocument .odt / .odp) -------------------
 
-export function decodeXmlEntities(s) {
+function decodeXmlEntities(s) {
   return String(s || '').replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_, e) => {
     if (e === 'amp') return '&';
     if (e === 'lt') return '<';

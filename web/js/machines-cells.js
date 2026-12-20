@@ -60,7 +60,7 @@ function toggle(on, what, key, msg, call, { title = null, partial = false } = {}
 }
 
 /** Non-native provider label when the linked account differs from the tool's native provider. */
-export function pairProvider(tool, accountId, accountsById) {
+function pairProvider(tool, accountId, accountsById) {
   const provider = accountId != null && accountsById ? (accountsById.get(accountId) || {}).provider : null;
   const p = nonNativeProvider(tool, provider, nativeProviderOf);
   return p ? providerName(p) : null;
@@ -70,19 +70,19 @@ const useTool = (c, tool) => (on) => api('POST', CHOICES,
   { machine_id: c.id, kind: 'tool', key: tool, state: on ? 'confirmed' : 'excluded' });
 
 /** Where a project of a machine is on the Projects screen: its sheet, or its entry without. */
-export function projectHref(machine, d, claimed) {
+function projectHref(machine, d, claimed) {
   const project = claimed.get(`${machine}|${d.key}`);
   return project ? projectPath(project.id) : sheetlessPath(machine, d.key);
 }
 
 /** Plain-text link to a tool's capabilities sheet (no decorative icon). */
-export function toolTitle(tool, deprecated) {
+function toolTitle(tool, deprecated) {
   return h('a', { class: 'ml-tool-link', href: toolPath(tool), dataset: { key: `sheet|${tool}` } },
     toolName(tool), deprecated ? h('small', { text: ` (${deprecatedMark()})` }) : null);
 }
 
 /** Label of a pending decision item. */
-export function pendingItemLabel(x, claimed) {
+function pendingItemLabel(x, claimed) {
   const kindTag = h('span', { class: 'ml-kind-tag', text: tp(`machines.kind_short_${x.kind}`) });
   if (x.kind === 'tool') {
     return [kindTag, toolTitle(x.key, false), x.detail ? h('span', { class: 'mono ml-muted', text: x.detail }) : null];
