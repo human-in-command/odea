@@ -1,8 +1,14 @@
 package connector
 
 import (
+	"io"
+	"net/http"
+	"strings"
+	"sync"
 	"testing"
 
+	"odea/connector/internal/api"
+	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
@@ -73,5 +79,155 @@ func TestServedSessions(t *testing.T) {
 	}
 	if got[0].SessionID != 1 {
 		t.Errorf("kept session: %d", got[0].SessionID)
+	}
+}
+
+type stubActivityTool struct {
+	mu           sync.Mutex
+	activity     contract.Activity
+	tokens       contract.Tokens
+	onReadTokens func()
+}
+
+func (t *stubActivityTool) Name() string      { return "claude-code" }
+func (t *stubActivityTool) ShortName() string { return "claude" }
+func (t *stubActivityTool) Label() string     { return "Claude Code" }
+func (t *stubActivityTool) DetectInstallation() (*contract.Installation, error) {
+	return &contract.Installation{Tool: t.Name()}, nil
+}
+func (t *stubActivityTool) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *contract.No) {
+	return &contract.LocalSession{Key: ref.SessionKey, Tool: t.Name()}, nil
+}
+func (t *stubActivityTool) Version(*contract.LocalSession) string { return "1.0" }
+func (t *stubActivityTool) ReadActivity(*contract.LocalSession) (contract.Activity, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.activity, true, nil
+}
+func (t *stubActivityTool) ReadActivityCondition(*contract.LocalSession) string { return "" }
+func (t *stubActivityTool) ReadTokens(*contract.LocalSession) (*contract.Tokens, error) {
+	t.mu.Lock()
+	tk := t.tokens
+	hook := t.onReadTokens
+	t.onReadTokens = nil
+	t.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	return &tk, nil
+}
+func (t *stubActivityTool) ReadTokensCondition(*contract.LocalSession) string { return "" }
+
+// TestFlushSessionUsageInterleavedWithSessionsRound reproduces the handoff
+// race where FlushSessionUsage runs while SessionsRound is in flight, and
+// verifies that no stale or duplicate PUT /api/v3/connector/activity is sent,
+// while a newer reading at flush time is never dropped.
+func TestFlushSessionUsageInterleavedWithSessionsRound(t *testing.T) {
+	before := api.Transport
+	api.Transport = &http.Transport{}
+	defer func() { api.Transport = before }()
+
+	var putMu sync.Mutex
+	var putBodies []string
+	api.Transport.RegisterProtocol("memory", inMemory(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodPut && r.URL.Path == "/api/v3/connector/sessions/metrics" {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"sessions":[{"session_id":7,"taken":true}]}`)),
+			}, nil
+		}
+		if r.Method == http.MethodPut && r.URL.Path == "/api/v3/connector/activity" {
+			b, _ := io.ReadAll(r.Body)
+			putMu.Lock()
+			putBodies = append(putBodies, string(b))
+			putMu.Unlock()
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"sessions":[{"session_id":7,"taken":true}]}`)),
+			}, nil
+		}
+		t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
+		return nil, nil
+	}))
+
+	tool := &stubActivityTool{
+		activity: contract.Activity{State: contract.ActivityWorking},
+		tokens:   contract.Tokens{Input: 100, Output: 20, WithCacheWrite: true, WithRequests: true, Requests: 1},
+	}
+	c := &Connector{
+		Journal:    func(string) {},
+		token:      "tok",
+		URL:        "memory://odea.invalid",
+		rules:      &contract.Rules{Sessions: true},
+		Tools:      []contract.Tool{tool},
+		states:     map[string]string{tool.Name(): "confirmed"},
+		activities: map[string]activitySend{},
+	}
+
+	// While SessionsRound is reading the session, a handoff terminate triggers
+	// FlushSessionUsage with newer state/tokens.
+	tool.mu.Lock()
+	tool.onReadTokens = func() {
+		tool.mu.Lock()
+		tool.activity = contract.Activity{State: contract.ActivityIdle}
+		tool.tokens.Input = 120
+		tool.tokens.Requests = 2
+		tool.mu.Unlock()
+		c.FlushSessionUsage(tool.Name(), "k1", int64(7))
+	}
+	tool.mu.Unlock()
+
+	sessions := []ServedSession{{
+		Session:  apiv3.Session{SessionID: 7, SessionKey: s("k1"), AgentType: tool.Name()},
+		hasIntID: true,
+		idKey:    "7",
+	}}
+	if err := c.SessionsRound(sessions, Sent{}); err != nil {
+		t.Fatalf("SessionsRound: %v", err)
+	}
+
+	putMu.Lock()
+	gotCount := len(putBodies)
+	var firstBody string
+	if gotCount > 0 {
+		firstBody = putBodies[0]
+	}
+	putMu.Unlock()
+	if gotCount != 1 {
+		t.Fatalf("PUT /activity count = %d, want 1 (bodies=%v)", gotCount, putBodies)
+	}
+	if !strings.Contains(firstBody, `"input":120`) && !strings.Contains(firstBody, `"input": 120`) {
+		t.Fatalf("expected flushed newer tokens (120), got %s", firstBody)
+	}
+
+	// Flushing again with the exact same reading skips the duplicate send.
+	c.FlushSessionUsage(tool.Name(), "k1", int64(7))
+	putMu.Lock()
+	gotCount = len(putBodies)
+	putMu.Unlock()
+	if gotCount != 1 {
+		t.Fatalf("PUT /activity count after identical flush = %d, want 1", gotCount)
+	}
+
+	// Flushing after new tokens arrived never drops the last reading.
+	tool.mu.Lock()
+	tool.tokens.Input = 150
+	tool.tokens.Requests = 3
+	tool.mu.Unlock()
+	c.FlushSessionUsage(tool.Name(), "k1", int64(7))
+	putMu.Lock()
+	gotCount = len(putBodies)
+	var secondBody string
+	if gotCount > 1 {
+		secondBody = putBodies[1]
+	}
+	putMu.Unlock()
+	if gotCount != 2 {
+		t.Fatalf("PUT /activity count after updated flush = %d, want 2", gotCount)
+	}
+	if !strings.Contains(secondBody, `"input":150`) && !strings.Contains(secondBody, `"input": 150`) {
+		t.Fatalf("expected updated tokens (150), got %s", secondBody)
 	}
 }
