@@ -43,69 +43,28 @@ func (rt *Router) loadOpenActivitySessions(ctx context.Context, viewerUserID int
 	openSessionIDs := make([]int64, 0)
 	openAgentIDSet := make(map[int64]struct{})
 
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT s.id, s.agent_id, s.code, COALESCE(s.role, ''), a.name,
-		       COALESCE(NULLIF(a.repo, ''), 'aucun'),
-		       s.relaunch_of
-		FROM sessions s
-		JOIN agents a ON a.id = s.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		WHERE s.ended_at IS NULL
-		  AND a.agent_type NOT IN ('human', 'humain')
-		  AND ($1::bigint <= 0 OR COALESCE(a.user_id, m.owner_user_id, 0) = $1)
-	`, viewerUserID)
+	rows, err := rt.deps.Messaging.ListOpenActivitySessions(ctx, viewerUserID)
 	if err != nil {
 		return openSessions, openSessionIDs, openAgentIDSet
 	}
-	for rows.Next() {
-		var sid, aid int64
-		var code, role, agentName, repo string
-		var relaunchOf *int64
-		if scanErr := rows.Scan(&sid, &aid, &code, &role, &agentName, &repo, &relaunchOf); scanErr == nil {
-			openSessions[sid] = openActivitySession{
-				id:         sid,
-				agentID:    aid,
-				name:       sessionActivityDisplayName(role, repo, code, agentName),
-				relaunchOf: relaunchOf,
-			}
-			openSessionIDs = append(openSessionIDs, sid)
-			openAgentIDSet[aid] = struct{}{}
+	for _, r := range rows {
+		openSessions[r.ID] = openActivitySession{
+			id:         r.ID,
+			agentID:    r.AgentID,
+			name:       sessionActivityDisplayName(r.Role, r.Repo, r.Code, r.AgentName),
+			relaunchOf: r.RelaunchOf,
 		}
+		openSessionIDs = append(openSessionIDs, r.ID)
+		openAgentIDSet[r.AgentID] = struct{}{}
 	}
-	rows.Close()
 	return openSessions, openSessionIDs, openAgentIDSet
 }
 
 func (rt *Router) loadSpawnActionEdges(ctx context.Context, openSessionIDs []int64, spawnParents, spawnOriginThreads map[int64][]int64) {
-	if aRows, aErr := rt.deps.DB.Query(ctx, `
-		SELECT requester_session_id,
-		       target_session_id,
-		       CASE
-		         WHEN result IS NOT NULL AND (result->>'session_id') ~ '^[0-9]+$'
-		         THEN (result->>'session_id')::bigint
-		         ELSE NULL
-		       END AS result_session_id,
-		       origin_thread_id
-		FROM actions
-		WHERE type IN ('odea/host.session.spawn', 'launch', 'spawn')
-		  AND state IN ('requested', 'in_progress', 'done')
-		  AND (
-		    target_session_id = ANY($1::bigint[])
-		    OR requester_session_id = ANY($1::bigint[])
-		    OR (
-		      result IS NOT NULL
-		      AND (result->>'session_id') ~ '^[0-9]+$'
-		      AND (result->>'session_id')::bigint = ANY($1::bigint[])
-		    )
-		  )
-	`, openSessionIDs); aErr == nil {
-		for aRows.Next() {
-			var reqSID, targetSID, resSID, originTID *int64
-			if scanErr := aRows.Scan(&reqSID, &targetSID, &resSID, &originTID); scanErr == nil {
-				applySpawnActionRow(reqSID, targetSID, resSID, originTID, spawnParents, spawnOriginThreads)
-			}
+	if edges, err := rt.deps.Messaging.ListSpawnActionEdges(ctx, openSessionIDs); err == nil {
+		for _, e := range edges {
+			applySpawnActionRow(e.RequesterSessionID, e.TargetSessionID, e.ResultSessionID, e.OriginThreadID, spawnParents, spawnOriginThreads)
 		}
-		aRows.Close()
 	}
 }
 
@@ -115,67 +74,32 @@ func (rt *Router) loadRelevantThreadNodes(ctx context.Context, reqTIDs, openSess
 
 	// The recursive arm pulls in the open refers_to ancestors of every relevant thread,
 	// with or without agent participants (UNION deduplicates, cycles cannot loop).
-	tRows, tErr := rt.deps.DB.Query(ctx, `
-		WITH RECURSIVE relevant_threads AS (
-		    SELECT t.id, t.refers_to
-		    FROM threads t
-		    WHERE t.state = 'open'
-		      AND (
-		        t.id = ANY($1::bigint[])
-		        OR EXISTS (
-		            SELECT 1 FROM thread_participants tp
-		            WHERE tp.thread_id = t.id
-		              AND (
-		                tp.session_id = ANY($2::bigint[])
-		                OR (tp.session_id IS NULL AND tp.agent_id = ANY($3::bigint[]))
-		              )
-		        )
-		      )
-		    UNION
-		    SELECT p.id, p.refers_to
-		    FROM threads p
-		    JOIN relevant_threads rt ON rt.refers_to = p.id
-		    WHERE p.state = 'open'
-		)
-		SELECT rt.id, rt.refers_to, tp.agent_id, tp.session_id, a.agent_type
-		FROM relevant_threads rt
-		LEFT JOIN thread_participants tp ON tp.thread_id = rt.id
-		LEFT JOIN agents a ON a.id = tp.agent_id
-	`, reqTIDs, openSessionIDs, openAgentIDs)
-	if tErr != nil {
+	rows, err := rt.deps.Messaging.ListRelevantThreadNodes(ctx, reqTIDs, openSessionIDs, openAgentIDs)
+	if err != nil {
 		return threadsByID, threadsByKey, false
 	}
-	for tRows.Next() {
-		var tid int64
-		var refersTo, sid, aid *int64
-		var agentType *string
-		if scanErr := tRows.Scan(&tid, &refersTo, &aid, &sid, &agentType); scanErr != nil {
-			continue
+	for _, r := range rows {
+		if _, ok := threadsByID[r.ThreadID]; !ok {
+			threadsByID[r.ThreadID] = &threadActivityNode{id: r.ThreadID, refersTo: r.RefersTo}
 		}
-		node, ok := threadsByID[tid]
-		if !ok {
-			node = &threadActivityNode{id: tid, refersTo: refersTo}
-			threadsByID[tid] = node
-		}
-		if aid == nil || agentType == nil {
+		if r.AgentID == nil || r.AgentType == nil {
 			// An ancestor thread pulled in by the recursive arm may have no participant row.
 			continue
 		}
-		if domain.IsHumanAgentType(*agentType) {
+		if domain.IsHumanAgentType(*r.AgentType) {
 			// Humans never carry the working state: only agent participants get a key.
 			continue
 		}
 		var key string
-		if sid != nil && *sid > 0 {
+		if r.SessionID != nil && *r.SessionID > 0 {
 			// Session-scoped participant (#<code>): isolate strictly to this session.
-			key = fmt.Sprintf("s:%d", *sid)
+			key = fmt.Sprintf("s:%d", *r.SessionID)
 		} else {
 			// Agent-scoped participant (no #<code>): matches any open session of this agent.
-			key = fmt.Sprintf("a:%d", *aid)
+			key = fmt.Sprintf("a:%d", *r.AgentID)
 		}
-		threadsByKey[key] = append(threadsByKey[key], tid)
+		threadsByKey[key] = append(threadsByKey[key], r.ThreadID)
 	}
-	tRows.Close()
 	return threadsByID, threadsByKey, true
 }
 
@@ -186,7 +110,7 @@ func (rt *Router) loadRelevantThreadNodes(ctx context.Context, reqTIDs, openSess
 // reached by any currently busy session.
 func (rt *Router) computeThreadsWorkingState(ctx context.Context, viewerUserID int64, threadIDs []int64, includeAllOpen bool) map[int64]threadWorkingState {
 	out := make(map[int64]threadWorkingState)
-	if rt.deps.DB == nil || rt.deps.Ephemeral == nil {
+	if rt.deps.Messaging == nil || rt.deps.Ephemeral == nil {
 		return out
 	}
 	if !includeAllOpen && len(threadIDs) == 0 {
@@ -280,7 +204,7 @@ type workingThreadStateJSON struct {
 // leaking private threads across users.
 func (rt *Router) visibleWorkingThreadsJSON(ctx context.Context, actor domain.Actor) map[string]workingThreadStateJSON {
 	out := make(map[string]workingThreadStateJSON)
-	if rt.deps.DB == nil {
+	if rt.deps.Messaging == nil {
 		return out
 	}
 	workingMap := rt.computeThreadsWorkingState(ctx, actor.UserID, nil, true)
@@ -291,41 +215,19 @@ func (rt *Router) visibleWorkingThreadsJSON(ctx context.Context, actor domain.Ac
 	for tid := range workingMap {
 		tids = append(tids, tid)
 	}
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT t.id
-		FROM threads t
-		WHERE t.id = ANY($1::bigint[])
-		  AND t.state = 'open'
-		  AND (
-		    $2::boolean
-		    OR t.owner_user_id = $3
-		    OR EXISTS (
-		      SELECT 1
-		      FROM team_members tm
-		      JOIN teams team ON team.id = tm.team_id
-		      LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-		      WHERE tm.team_id = t.team_id
-		        AND tm.user_id = $3
-		        AND COALESCE(mb.role, 'member') <> 'guest'
-		    )
-		  )
-	`, tids, actor.PlatformAdmin, actor.UserID)
+	visibleIDs, err := rt.deps.Messaging.FilterVisibleOpenThreads(ctx, tids, actor.PlatformAdmin, actor.UserID)
 	if err != nil {
 		return out
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var tid int64
-		if rows.Scan(&tid) == nil {
-			if st, ok := workingMap[tid]; ok && (st.HasWorkingAgent || st.HasBackgroundJob) {
-				out[strconv.FormatInt(tid, 10)] = workingThreadStateJSON{
-					HasWorkingAgent:     st.HasWorkingAgent,
-					Direct:              st.Direct,
-					Via:                 nullableStrPtr(st.Via),
-					WorkingAgents:       nonNilStrings(st.WorkingAgents),
-					HasBackgroundJob:    st.HasBackgroundJob,
-					BackgroundJobAgents: nonNilStrings(st.BackgroundJobAgents),
-				}
+	for _, tid := range visibleIDs {
+		if st, ok := workingMap[tid]; ok && (st.HasWorkingAgent || st.HasBackgroundJob) {
+			out[strconv.FormatInt(tid, 10)] = workingThreadStateJSON{
+				HasWorkingAgent:     st.HasWorkingAgent,
+				Direct:              st.Direct,
+				Via:                 nullableStrPtr(st.Via),
+				WorkingAgents:       nonNilStrings(st.WorkingAgents),
+				HasBackgroundJob:    st.HasBackgroundJob,
+				BackgroundJobAgents: nonNilStrings(st.BackgroundJobAgents),
 			}
 		}
 	}
