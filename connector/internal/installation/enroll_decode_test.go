@@ -69,7 +69,13 @@ func TestEnrollStartDecodeTolerance(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := []byte(tc.raw)
-			dev, usr, iv, exp := decodeEnrollStart(raw, unmarshalMap(t, raw))
+			rep := unmarshalMap(t, raw)
+			oldDev, oldUsr, oldIv, oldExp := decodeEnrollStart(nil, rep)
+			if oldDev != tc.wantDevice || oldUsr != tc.wantUser || oldIv != tc.wantInt || oldExp != tc.wantExpired {
+				t.Fatalf("old reader got (%q, %q, %v, %v), want (%q, %q, %v, %v)",
+					oldDev, oldUsr, oldIv, oldExp, tc.wantDevice, tc.wantUser, tc.wantInt, tc.wantExpired)
+			}
+			dev, usr, iv, exp := decodeEnrollStart(raw, rep)
 			if dev != tc.wantDevice || usr != tc.wantUser || iv != tc.wantInt || exp != tc.wantExpired {
 				t.Fatalf("got (%q, %q, %v, %v), want (%q, %q, %v, %v)",
 					dev, usr, iv, exp, tc.wantDevice, tc.wantUser, tc.wantInt, tc.wantExpired)
@@ -134,7 +140,17 @@ func TestEnrollTokenAndInstallationDecodeTolerance(t *testing.T) {
 			for _, tc := range cases {
 				t.Run(tc.name, func(t *testing.T) {
 					raw := []byte(tc.raw)
-					tok, m, pk, err := d.fn(raw, unmarshalMap(t, raw))
+					rep := unmarshalMap(t, raw)
+					oldTok, oldM, oldPK, oldErr := d.fn(nil, rep)
+					if tc.wantErr {
+						if oldErr == nil {
+							t.Fatalf("old reader expected error, got (%q, %q, %q)", oldTok, oldM, oldPK)
+						}
+					} else if oldErr != nil || oldTok != tc.wantTok || oldM != tc.wantM || oldPK != tc.wantKey {
+						t.Fatalf("old reader got (%q, %q, %q, %v), want (%q, %q, %q, nil)",
+							oldTok, oldM, oldPK, oldErr, tc.wantTok, tc.wantM, tc.wantKey)
+					}
+					tok, m, pk, err := d.fn(raw, rep)
 					if tc.wantErr {
 						if err == nil {
 							t.Fatalf("expected error, got (%q, %q, %q)", tok, m, pk)
@@ -240,7 +256,13 @@ func TestVerificationRawDecodeTolerance(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := []byte(tc.raw)
-			v := readVerificationRaw("nomade", tc.status, raw, unmarshalMap(t, raw))
+			rep := unmarshalMap(t, raw)
+			oldV := readVerification("nomade", tc.status, rep)
+			if oldV.State != tc.wantState || oldV.Machine != tc.wantMachine || oldV.Bound != tc.wantBound || oldV.Merged != tc.wantMerged || !strings.Contains(oldV.Message, tc.wantSubstr) {
+				t.Fatalf("old reader got %+v, want state=%q machine=%q bound=%q merged=%q substr=%q",
+					oldV, tc.wantState, tc.wantMachine, tc.wantBound, tc.wantMerged, tc.wantSubstr)
+			}
+			v := readVerificationRaw("nomade", tc.status, raw, rep)
 			if v.State != tc.wantState || v.Machine != tc.wantMachine || v.Bound != tc.wantBound || v.Merged != tc.wantMerged || !strings.Contains(v.Message, tc.wantSubstr) {
 				t.Fatalf("got %+v, want state=%q machine=%q bound=%q merged=%q substr=%q",
 					v, tc.wantState, tc.wantMachine, tc.wantBound, tc.wantMerged, tc.wantSubstr)

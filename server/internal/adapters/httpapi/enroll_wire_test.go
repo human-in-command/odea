@@ -51,6 +51,11 @@ func TestEnrollWireBytes(t *testing.T) {
 			want: `{"state":"free"}`,
 		},
 		{
+			name: "verify_exists",
+			in:   apiv3.InstallationVerifyResponse{State: apiv3.EnrollRepoStateExists},
+			want: `{"state":"exists"}`,
+		},
+		{
 			name: "verify_linked",
 			in:   apiv3.InstallationVerifyResponse{State: apiv3.EnrollRepoStateLinked, Linked: &linked},
 			want: `{"state":"linked","linked":"pc1"}`,
@@ -59,6 +64,11 @@ func TestEnrollWireBytes(t *testing.T) {
 			name: "verify_retired",
 			in:   apiv3.InstallationVerifyResponse{State: apiv3.EnrollRepoStateRetired, MergedInto: &merged},
 			want: `{"state":"retired","merged_into":"desk"}`,
+		},
+		{
+			name: "verify_retired_no_target",
+			in:   apiv3.InstallationVerifyResponse{State: apiv3.EnrollRepoStateRetired},
+			want: `{"state":"retired"}`,
 		},
 	}
 	for _, tc := range cases {

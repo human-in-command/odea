@@ -118,11 +118,11 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 			t.Fatalf("got %s, want %s", gotMach, wantMach)
 		}
 
-		gotVer, err := json.Marshal(apiv3.InstallationVerifyResponse{State: "retired", MergedInto: ptrOf("m2")})
+		gotVer, err := json.Marshal(apiv3.InstallationVerifyResponse{State: "merged", MergedInto: ptrOf("m2")})
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantVer := `{"state":"retired","merged_into":"m2"}`
+		wantVer := `{"state":"merged","merged_into":"m2"}`
 		if string(gotVer) != wantVer {
 			t.Fatalf("got %s, want %s", gotVer, wantVer)
 		}
