@@ -223,6 +223,8 @@ type ContentRepository interface {
 	ContentBlockReadRepository
 	ContentBlockMoveRepository
 	ContentProposalRepository
+	ContentRemarkRepository
 	ContentRemarkResolveRepository
+	ContentSupportRepository
 	ContentWarningRepository
 }
