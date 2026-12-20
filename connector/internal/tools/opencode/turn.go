@@ -223,6 +223,10 @@ func ParseOutput(output string) Result {
 			if s := strings.TrimSpace(e.Part.Text); s != "" {
 				text = append(text, s)
 			}
+		case "odea_text":
+			if s := strings.TrimSpace(e.Part.Text); s != "" {
+				text = []string{s}
+			}
 		case "step_finish":
 			r.Steps++
 			if t := e.Part.Tokens; t != nil {

@@ -10,6 +10,14 @@ import (
 // print it by its tools under a form not masked here: what the helper relays has the password replaced.
 const maskedSecret = "[hidden]"
 
+// maskSecret (pure): replaces any occurrence of secret with maskedSecret.
+func maskSecret(text, secret string) string {
+	if secret == "" || text == "" {
+		return text
+	}
+	return strings.ReplaceAll(text, secret, maskedSecret)
+}
+
 const maskHold = 64 << 10 // a line longer than this is flushed, keeping a tail the size of the secret
 
 // secretMasker: an io.Writer that replaces the secret by maskedSecret in what passes.

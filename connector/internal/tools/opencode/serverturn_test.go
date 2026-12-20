@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRelayWrapAndPaths(t *testing.T) {
@@ -309,5 +310,160 @@ func TestBookIsNotRecreatedAfterTheTurnEnded(t *testing.T) {
 	}
 	if a.bookFor("t2", nil, "k") == nil {
 		t.Fatal("another turn is not concerned")
+	}
+}
+
+func TestFinishServerRecoversAssistantTextWithoutSteering(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	errs := filepath.Join(dir, "t.err")
+	out := filepath.Join(dir, "t.out")
+	serverPath, _ := turnFiles(errs)
+	rawOut := `{"type":"step_start","timestamp":1,"sessionID":"ses_1234567890","part":{"type":"step-start"}}` + "\n" +
+		`{"type":"step_finish","timestamp":2,"sessionID":"ses_1234567890","part":{"type":"step-finish","reason":"stop"}}` + "\n"
+	if err := os.WriteFile(out, []byte(rawOut), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	payload := `[
+		{"info":{"id":"msg_01","role":"user"},"parts":[{"type":"text","text":"first"}]},
+		{"info":{"id":"msg_02","role":"assistant","parentID":"msg_01","time":{"completed":5}},"parts":[{"type":"text","text":"alpha"}]},
+		{"info":{"id":"msg_03","role":"user"},"parts":[{"type":"text","text":"second"}]},
+		{"info":{"id":"msg_04","role":"assistant","parentID":"msg_03","time":{"completed":9}},"parts":[{"type":"text","text":"beta"}]}
+	]`
+	o := helperOptions{
+		serverFile: serverPath,
+		out:        out,
+		quiet:      time.Millisecond,
+		hc: &http.Client{Transport: fakeTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(payload))}, nil
+		})},
+	}
+	finishServer(o, "http://127.0.0.1:5000", "pw", false, make(chan struct{}))
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := ParseOutput(string(b))
+	if r.Text != "beta" {
+		t.Fatalf("got %q, want %q", r.Text, "beta")
+	}
+	if r.Steps != 1 {
+		t.Fatalf("steps = %d, want 1", r.Steps)
+	}
+}
+
+func TestFinishServerRecoversAssistantTextAfterSteering(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	errs := filepath.Join(dir, "t.err")
+	out := filepath.Join(dir, "t.out")
+	serverPath, _ := turnFiles(errs)
+	rawOut := `{"type":"step_start","timestamp":1,"sessionID":"ses_1234567890","part":{"type":"step-start"}}` + "\n" +
+		`{"type":"step_finish","timestamp":2,"sessionID":"ses_1234567890","part":{"type":"step-finish","reason":"stop"}}` + "\n"
+	if err := os.WriteFile(out, []byte(rawOut), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	end, ok := beginSend(errs, "msg_03")
+	if !ok {
+		t.Fatal("beginSend failed")
+	}
+	end()
+	payload := `[
+		{"info":{"id":"msg_01","role":"user"},"parts":[{"type":"text","text":"initial"}]},
+		{"info":{"id":"msg_02","role":"assistant","parentID":"msg_01","time":{"completed":5}},"parts":[{"type":"text","text":"beta\ngamma"}]},
+		{"info":{"id":"msg_03","role":"user"},"parts":[{"type":"text","text":"[odea-hand:9-1 msgs:77]\n\nsteer"}]},
+		{"info":{"id":"msg_04","role":"assistant","parentID":"msg_03","time":{"completed":9}},"parts":[{"type":"text","text":"STEERED_OK"}]}
+	]`
+	o := helperOptions{
+		serverFile: serverPath,
+		out:        out,
+		quiet:      time.Millisecond,
+		hc: &http.Client{Transport: fakeTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(payload))}, nil
+		})},
+	}
+	finishServer(o, "http://127.0.0.1:5000", "pw", false, make(chan struct{}))
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := ParseOutput(string(b))
+	if r.Text != "beta\ngamma\nSTEERED_OK" {
+		t.Fatalf("got %q, want %q", r.Text, "beta\ngamma\nSTEERED_OK")
+	}
+	port := &outputPort{output: string(b)}
+	if !port.Complete() || !port.EnteredHands()["9-1"] {
+		t.Fatalf("entered hands lost: %v", port.EnteredHands())
+	}
+}
+
+func TestParseOutputOdeaTextReplacesWithoutDuplicating(t *testing.T) {
+	t.Parallel()
+	out := outputOK + `{"type":"odea_text","sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"text":"STEERED_OK"}}` + "\n"
+	r := ParseOutput(out)
+	if r.Text != "STEERED_OK" || r.Steps != 1 || r.Usage.Input != 2483 {
+		t.Fatalf("unexpected result: %+v", r)
+	}
+}
+
+func TestLastAssistantText(t *testing.T) {
+	t.Parallel()
+	if got := lastAssistantText(nil); got != "" {
+		t.Fatalf("nil: got %q", got)
+	}
+	msgs := []sessionMessage{
+		{ID: "m1", Role: "user", Text: "q1"},
+		{ID: "m2", Role: "assistant", Text: "a1"},
+		{ID: "m3", Role: "user", Text: "q2"},
+	}
+	if got := lastAssistantText(msgs); got != "" {
+		t.Fatalf("unanswered user: got %q", got)
+	}
+	msgs = append(msgs,
+		sessionMessage{ID: "m4", Role: "assistant", Text: "a2"},
+		sessionMessage{ID: "m5", Role: "user", Text: "[odea-hand:9-1 msgs:77]\n\nsteer"},
+		sessionMessage{ID: "m6", Role: "assistant", Text: "a3"},
+	)
+	if got := lastAssistantText(msgs); got != "a2\na3" {
+		t.Fatalf("steered turn: got %q, want %q", got, "a2\na3")
+	}
+}
+
+func TestFinishServerDoesNotOverrideStreamText(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	errs := filepath.Join(dir, "t.err")
+	out := filepath.Join(dir, "t.out")
+	serverPath, _ := turnFiles(errs)
+	if err := os.WriteFile(out, []byte(outputOK), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	end, ok := beginSend(errs, "msg_03")
+	if !ok {
+		t.Fatal("beginSend failed")
+	}
+	end()
+	payload := `[
+		{"info":{"id":"msg_03","role":"user"},"parts":[{"type":"text","text":"[odea-hand:9-1 msgs:77]\n\nsteer"}]},
+		{"info":{"id":"msg_04","role":"assistant","parentID":"msg_03","time":{"completed":9}},"parts":[{"type":"text","text":"other"}]}
+	]`
+	o := helperOptions{
+		serverFile: serverPath,
+		out:        out,
+		quiet:      time.Millisecond,
+		hc: &http.Client{Transport: fakeTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(payload))}, nil
+		})},
+	}
+	finishServer(o, "http://127.0.0.1:5000", "pw", false, make(chan struct{}))
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), `"odea_text"`) {
+		t.Fatalf("stream already had text, must not emit odea_text: %s", b)
+	}
+	if r := ParseOutput(string(b)); r.Text != "pong" {
+		t.Fatalf("got %q, want %q", r.Text, "pong")
 	}
 }
