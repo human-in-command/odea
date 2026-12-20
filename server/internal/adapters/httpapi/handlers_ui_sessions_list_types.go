@@ -69,11 +69,11 @@ type uiSessionActionRef struct {
 	Level       domain.EffortLevel `json:"level,omitempty"`
 }
 
-// uiSessionAnswer is why a session will not answer for now (#895): one state
-// in `state`, one reason here.
+// why a session will not answer for now (#895) — one state, one reason
 type uiSessionAnswer struct {
 	Reason domain.SessionAnswerReason `json:"reason"`
-	Until  *string                    `json:"until"`
+	// end of the pause that stops the subscription, when a reading carries one
+	Until *string `json:"until"`
 }
 
 // uiSessionAnswerFrom: the answer to send, or nil when the session will answer.
@@ -102,28 +102,30 @@ type uiSessionTakeoverOf struct {
 
 // uiSessionItem is one row of the "sessions" list (keys and order preserved).
 type uiSessionItem struct {
-	Usage               *uiSessionUsage         `json:"usage"`
-	ID                  int64                   `json:"id"`
-	Code                string                  `json:"code"`
-	Role                *string                 `json:"role"`
-	DisplayName         string                  `json:"display_name"`
-	Agent               string                  `json:"agent"`
-	Handle              string                  `json:"handle"`
-	Machine             string                  `json:"machine"`
-	AgentType           string                  `json:"agent_type"`
-	Repo                string                  `json:"repo"`
-	Spaces              []string                `json:"spaces"`
-	AllSpaces           bool                    `json:"all_spaces"`
-	HasFolder           bool                    `json:"has_folder"`
-	Tool                string                  `json:"tool"`
-	ToolAccountID       *int64                  `json:"tool_account_id"`
-	Provider            *string                 `json:"provider"`
-	AccountLabel        *string                 `json:"account_label"`
-	BillingTier         *domain.BillingTier     `json:"billing_tier"`
-	Waiting             *bool                   `json:"waiting"`
-	Model               *string                 `json:"model"`
-	Effort              *uiSessionEffort        `json:"effort"`
-	Level               *domain.CognitiveLevel  `json:"level"`
+	Usage         *uiSessionUsage `json:"usage"`
+	ID            int64           `json:"id"`
+	Code          string          `json:"code"`
+	Role          *string         `json:"role"`
+	DisplayName   string          `json:"display_name"`
+	Agent         string          `json:"agent"`
+	Handle        string          `json:"handle"`
+	Machine       string          `json:"machine"`
+	AgentType     string          `json:"agent_type"`
+	Repo          string          `json:"repo"`
+	Spaces        []string        `json:"spaces"`
+	AllSpaces     bool            `json:"all_spaces"`
+	HasFolder     bool            `json:"has_folder"`
+	Tool          string          `json:"tool"`
+	ToolAccountID *int64          `json:"tool_account_id"`
+	Provider      *string         `json:"provider"`
+	AccountLabel  *string         `json:"account_label"`
+	// Effective billing tier of the session's tool account, null without one
+	BillingTier *domain.BillingTier    `json:"billing_tier"`
+	Waiting     *bool                  `json:"waiting"`
+	Model       *string                `json:"model"`
+	Effort      *uiSessionEffort       `json:"effort"`
+	Level       *domain.CognitiveLevel `json:"level"`
+	// Cognitive level explicitly requested when this session was spawned; absent or null when no level was requested.
 	RequestedLevel      *string                 `json:"requested_level"`
 	HotEffort           bool                    `json:"hot_effort"`
 	RequestedEffort     *uiSessionActionRef     `json:"requested_effort"`

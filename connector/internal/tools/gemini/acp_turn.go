@@ -23,16 +23,17 @@ func (a *Agent) noteACPContext(c *conversation, used int64) {
 }
 
 // noteACPTokens: adds the tokens consumed by a finished `session/prompt`
-// (already a per-turn delta in `agy acp`) and persists the state. The last
-// transcript step is read outside a.mu (snapshot, disk I/O, reconcile).
+// (already a per-turn delta in `agy acp`) and persists the state. The
+// transcript is read outside a.mu (snapshot, disk I/O, reconcile).
 func (a *Agent) noteACPTokens(c *conversation, u *acpPromptUsage) {
 	a.mu.Lock()
 	conv := c.Conversation
 	a.mu.Unlock()
 
+	var observed map[int]geminiStepTokens
 	lastStep := -1
 	if conv != "" {
-		lastStep = a.lastTranscriptStep(conv)
+		observed, lastStep, _ = a.readTranscriptSteps(conv)
 	}
 
 	a.mu.Lock()
@@ -41,22 +42,54 @@ func (a *Agent) noteACPTokens(c *conversation, u *acpPromptUsage) {
 	}
 	if u != nil {
 		c.Tokens.Input += u.InputTokens
-		c.Tokens.Output += u.OutputTokens + u.ThoughtTokens
+		// OutputTokens in agy acp already includes ThoughtTokens.
+		c.Tokens.Output += u.OutputTokens
 		c.Tokens.CacheRead += u.CachedReadTokens
 		c.Tokens.CacheWrite += u.CachedWriteTokens
 		c.Tokens.Turns++
 	}
 	// Reconcile: the per-turn usage confirms all steps of the turn already
 	// reported live through transcript.jsonl; accumulated steps at or below
-	// the confirmed floor leave the accumulator (each token counted once).
+	// the confirmed floor leave the accumulator (each token and request
+	// counted once).
 	if c.Conversation == conv && lastStep >= 0 {
+		oldFloor := -1
+		if c.LastConfirmedStep != nil {
+			oldFloor = *c.LastConfirmedStep
+		}
+		if c.Tokens.Requests == nil {
+			confirmed := map[int]struct{}{}
+			for step := range observed {
+				if step <= lastStep {
+					confirmed[step] = struct{}{}
+				}
+			}
+			for step := range c.inFlightSteps {
+				if step <= lastStep {
+					confirmed[step] = struct{}{}
+				}
+			}
+			req := int64(len(confirmed))
+			c.Tokens.Requests = &req
+		} else {
+			newlyConfirmed := map[int]struct{}{}
+			for step := range observed {
+				if step > oldFloor && step <= lastStep {
+					newlyConfirmed[step] = struct{}{}
+				}
+			}
+			for step := range c.inFlightSteps {
+				if step > oldFloor && step <= lastStep {
+					newlyConfirmed[step] = struct{}{}
+				}
+			}
+			req := *c.Tokens.Requests + int64(len(newlyConfirmed))
+			c.Tokens.Requests = &req
+		}
 		if c.LastConfirmedStep == nil || *c.LastConfirmedStep < lastStep {
 			c.LastConfirmedStep = &lastStep
 		}
-		floor := -1
-		if c.LastConfirmedStep != nil {
-			floor = *c.LastConfirmedStep
-		}
+		floor := *c.LastConfirmedStep
 		for step := range c.inFlightSteps {
 			if step <= floor {
 				delete(c.inFlightSteps, step)

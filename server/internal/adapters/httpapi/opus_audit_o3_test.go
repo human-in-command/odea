@@ -347,7 +347,7 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 	})
 
 	// =========================================================================
-	// 3. Multi-user & Guest isolation + X-Odea-Passerelle header precedence
+	// 3. Multi-user & Guest isolation + X-Odea-Gateway header precedence
 	// =========================================================================
 	// Helper to create a UI session cookie for any user ID.
 	makeUICookie := func(userID int64, raw string) []*http.Cookie {
@@ -530,7 +530,7 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("guest GET team thread status=%d body=%v, want 404", guestGetTeamResp.StatusCode, guestGetTeamBody)
 		}
 
-		// 5. X-Odea-Passerelle header must take precedence over ambient browser odea_interface cookie.
+		// 5. X-Odea-Gateway header must take precedence over ambient browser odea_interface cookie.
 		gwCreateResp, gwCreateBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/gateways", threadAID), map[string]any{
 			"name": "external-reviewer",
 		}, uiHdr, userACookies)
@@ -552,9 +552,9 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("missing gateway token in %v", actBody)
 		}
 
-		// Send BOTH usera's interface session cookie (WITHOUT X-Odea-Interface) AND X-Odea-Passerelle.
+		// Send BOTH usera's interface session cookie (WITHOUT X-Odea-Interface) AND X-Odea-Gateway.
 		gwThreadResp, gwThreadBody := doJSON(http.MethodGet, "/api/v3/gateway/thread", nil, map[string]string{
-			"X-Odea-Passerelle": gwToken,
+			"X-Odea-Gateway": gwToken,
 		}, userACookies)
 		if gwThreadResp.StatusCode != http.StatusOK {
 			t.Fatalf("gateway request with operator cookie status=%d body=%v, want 200", gwThreadResp.StatusCode, gwThreadBody)

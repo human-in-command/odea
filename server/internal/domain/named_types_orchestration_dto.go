@@ -1,5 +1,7 @@
 package domain
 
+import "odea/shared/apiv3"
+
 // ChoiceKind is the kind of a machine configuration choice.
 type ChoiceKind string
 
@@ -44,52 +46,64 @@ type ConnectorAckCode string
 
 // Connector acknowledgment rejection codes.
 const (
-	ConnectorAckCapabilityNotForConnector ConnectorAckCode = "capability_not_for_connector"
-	ConnectorAckCapabilityUndeclared      ConnectorAckCode = "capability_undeclared"
-	ConnectorAckEmptyReport               ConnectorAckCode = "empty_report"
-	ConnectorAckInvalidField              ConnectorAckCode = "invalid_field"
-	ConnectorAckOtherMachine              ConnectorAckCode = "other_machine"
-	ConnectorAckSessionEnded              ConnectorAckCode = "session_ended"
-	ConnectorAckToolExcluded              ConnectorAckCode = "tool_excluded"
-	ConnectorAckUnknownSession            ConnectorAckCode = "unknown_session"
+	ConnectorAckForeignMachine ConnectorAckCode = "foreign_machine"
+	ConnectorAckSessionEnded   ConnectorAckCode = "session_ended"
+	ConnectorAckUnknown        ConnectorAckCode = "unknown"
 )
 
 // AllConnectorAckCodes returns every connector acknowledgment rejection code.
 func AllConnectorAckCodes() []ConnectorAckCode {
 	return []ConnectorAckCode{
-		ConnectorAckCapabilityNotForConnector,
-		ConnectorAckCapabilityUndeclared,
-		ConnectorAckEmptyReport,
-		ConnectorAckInvalidField,
-		ConnectorAckOtherMachine,
+		ConnectorAckForeignMachine,
 		ConnectorAckSessionEnded,
-		ConnectorAckToolExcluded,
-		ConnectorAckUnknownSession,
+		ConnectorAckUnknown,
 	}
 }
 
 // Valid reports whether c is one of the closed list.
 func (c ConnectorAckCode) Valid() bool { return inList(c, AllConnectorAckCodes()) }
 
+// DeliveryAckCode is the rejection reason code for a connector delivery cursor acknowledgment.
+type DeliveryAckCode string
+
+// Delivery acknowledgment rejection codes.
+const (
+	DeliveryAckFutureCursor  DeliveryAckCode = "future_cursor"
+	DeliveryAckInvalidCursor DeliveryAckCode = "invalid_cursor"
+	DeliveryAckSessionEnded  DeliveryAckCode = "session_ended"
+	DeliveryAckUnknown       DeliveryAckCode = "unknown"
+)
+
+// AllDeliveryAckCodes returns every delivery acknowledgment rejection code.
+func AllDeliveryAckCodes() []DeliveryAckCode {
+	return []DeliveryAckCode{
+		DeliveryAckFutureCursor,
+		DeliveryAckInvalidCursor,
+		DeliveryAckSessionEnded,
+		DeliveryAckUnknown,
+	}
+}
+
+// Valid reports whether c is one of the closed list.
+func (c DeliveryAckCode) Valid() bool { return inList(c, AllDeliveryAckCodes()) }
+
 // WaitRejectedCode is the reason a connector wait rejected a session cursor.
 type WaitRejectedCode string
 
 // Wait rejection codes.
 const (
-	WaitRejectedEnded         WaitRejectedCode = "ended"
-	WaitRejectedFutureCursor  WaitRejectedCode = "future_cursor"
 	WaitRejectedInvalidCursor WaitRejectedCode = "invalid_cursor"
-	WaitRejectedUnclaimed     WaitRejectedCode = "unclaimed"
+	WaitRejectedNotClaimed    WaitRejectedCode = "not_claimed"
+	WaitRejectedSessionEnded  WaitRejectedCode = "session_ended"
 	WaitRejectedUnknown       WaitRejectedCode = "unknown"
 )
 
 // AllWaitRejectedCodes returns every wait rejection code.
 func AllWaitRejectedCodes() []WaitRejectedCode {
 	return []WaitRejectedCode{
-		WaitRejectedEnded,
-		WaitRejectedFutureCursor,
 		WaitRejectedInvalidCursor,
-		WaitRejectedUnclaimed,
+		WaitRejectedNotClaimed,
+		WaitRejectedSessionEnded,
 		WaitRejectedUnknown,
 	}
 }
@@ -150,7 +164,7 @@ type LaunchModelSource string
 
 // Launch model sources.
 const (
-	LaunchModelSourceAgora       LaunchModelSource = "agora"
+	LaunchModelSourceOdea        LaunchModelSource = "odea"
 	LaunchModelSourceArbitration LaunchModelSource = "arbitration"
 	LaunchModelSourceRequested   LaunchModelSource = "requested"
 	LaunchModelSourceTool        LaunchModelSource = "tool"
@@ -159,7 +173,7 @@ const (
 // AllLaunchModelSources returns every launch model source.
 func AllLaunchModelSources() []LaunchModelSource {
 	return []LaunchModelSource{
-		LaunchModelSourceAgora, LaunchModelSourceArbitration, LaunchModelSourceRequested, LaunchModelSourceTool,
+		LaunchModelSourceOdea, LaunchModelSourceArbitration, LaunchModelSourceRequested, LaunchModelSourceTool,
 	}
 }
 
@@ -219,15 +233,15 @@ type SessionEndMode string
 
 // Session end modes.
 const (
-	SessionEndModeNone      SessionEndMode = "none"
-	SessionEndModeAgoraOnly SessionEndMode = "agora_only"
-	SessionEndModeProcess   SessionEndMode = "process"
+	SessionEndModeNone     SessionEndMode = "none"
+	SessionEndModeOdeaOnly SessionEndMode = "odea_only"
+	SessionEndModeProcess  SessionEndMode = "process"
 )
 
 // AllSessionEndModes returns every session end mode.
 func AllSessionEndModes() []SessionEndMode {
 	return []SessionEndMode{
-		SessionEndModeNone, SessionEndModeAgoraOnly, SessionEndModeProcess,
+		SessionEndModeNone, SessionEndModeOdeaOnly, SessionEndModeProcess,
 	}
 }
 
@@ -344,22 +358,15 @@ func AllToolConnectionStates() []ToolConnectionState {
 // Valid reports whether s is one of the closed list.
 func (s ToolConnectionState) Valid() bool { return inList(s, AllToolConnectionStates()) }
 
-// EnrollmentKind is the kind of an enrollment request (machine/application).
-type EnrollmentKind string
+// EnrollmentKind aliases apiv3.EnrollmentKind so domain and httpapi share the
+// closed list defined once in shared/apiv3.
+type EnrollmentKind = apiv3.EnrollmentKind
 
 // Enrollment kinds.
 const (
-	EnrollmentKindMachine     EnrollmentKind = "machine"
-	EnrollmentKindApplication EnrollmentKind = "application"
+	EnrollmentKindMachine     = apiv3.EnrollmentKindMachine
+	EnrollmentKindApplication = apiv3.EnrollmentKindApplication
 )
-
-// AllEnrollmentKinds returns every enrollment kind.
-func AllEnrollmentKinds() []EnrollmentKind {
-	return []EnrollmentKind{EnrollmentKindMachine, EnrollmentKindApplication}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k EnrollmentKind) Valid() bool { return inList(k, AllEnrollmentKinds()) }
 
 // AgentFeedbackStatus is the triage status of an agent feedback item.
 type AgentFeedbackStatus string

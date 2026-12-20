@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -85,12 +86,12 @@ func TestPick(t *testing.T) {
 	if c, _ := Pick(m, "host", State{RefusedList: []string{"9.9.9"}}); c != nil {
 		t.Fatal("version refusée")
 	}
-	m.Machines = []string{"host"}
+	m.Machines = &[]string{"host"}
 	if c, _ := Pick(m, "thinkpad", State{}); c != nil {
 		t.Fatal("publiée pour host seule")
 	}
 	// What Odea answers a machine the version is not published for yet.
-	m.Machines = []string{"other machines"}
+	m.Machines = &[]string{"other machines"}
 	if c, _ := Pick(m, "host", State{}); c != nil {
 		t.Fatal("published for other machines")
 	}
@@ -197,5 +198,28 @@ func TestInjectedKeyWithoutTOFU(t *testing.T) {
 	otherSig := base64.StdEncoding.EncodeToString(ed25519.Sign(otherPriv, SignedMessage("0.1.178", "linux-amd64", sha)))
 	if err := VerifySignature(keys, KeyID(otherPub), "0.1.178", "linux-amd64", sha, otherSig); err == nil {
 		t.Fatal("MAJ signée par une clé non injectée acceptée à tort")
+	}
+}
+
+// TestManifestLegacyDecode: absent and null optional fields, unknown fields and
+// an unknown key are read as before; Pick sees no staging.
+func TestManifestLegacyDecode(t *testing.T) {
+	for name, raw := range map[string]string{
+		"absent":  `{"format":1,"version":"2.0.0","published_at":"x","key_id":"k","targets":{"a":{"url":"u","sha256":"h","size":1,"signature":"s","extra":1}},"future":true}`,
+		"null":    `{"format":1,"version":"2.0.0","published_at":"x","key_id":"k","machines":null,"public_key":null,"targets":{"a":{"url":"u","sha256":"h","size":1,"signature":"s"}}}`,
+		"missing": `{"version":"2.0.0","targets":{}}`,
+	} {
+		var m Manifest
+		if err := json.Unmarshal([]byte(raw), &m); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if m.Version != "2.0.0" || (m.Machines != nil && len(*m.Machines) > 0) {
+			t.Fatalf("%s: %+v", name, m)
+		}
+	}
+	var m Manifest
+	_ = json.Unmarshal([]byte(`{"key_id":"k","targets":{"a":{"sha256":"h"}}}`), &m)
+	if m.KeyID != "k" || m.Targets["a"].SHA256 != "h" {
+		t.Fatalf("%+v", m)
 	}
 }

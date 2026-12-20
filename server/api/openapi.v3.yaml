@@ -1152,10 +1152,9 @@ paths:
                         code:
                           type: string
                           enum:
-                          - ended
                           - future_cursor
                           - invalid_cursor
-                          - unclaimed
+                          - session_ended
                           - unknown
                         cursor: {}
                         session_id: {}
@@ -2132,13 +2131,14 @@ paths:
                 type: object
                 properties:
                   linked: {}
-                  machine: {}
+                  merged_into: {}
                   state:
                     type: string
                     enum:
                     - exists
                     - free
                     - linked
+                    - retired
         4XX:
           description: Domain or validation refusal
           content:
@@ -14195,14 +14195,9 @@ components:
               code:
                 type: string
                 enum:
-                - capability_not_for_connector
-                - capability_undeclared
-                - empty_report
-                - invalid_field
-                - other_machine
+                - foreign_machine
                 - session_ended
-                - tool_excluded
-                - unknown_session
+                - unknown
               reason: {}
               rebased: {}
               session_id: {}
@@ -16043,7 +16038,7 @@ components:
         mode:
           type: string
           enum:
-          - agora_only
+          - odea_only
           - launch
           - none
           - outside_launch
@@ -18528,14 +18523,9 @@ components:
               code:
                 type: string
                 enum:
-                - capability_not_for_connector
-                - capability_undeclared
-                - empty_report
-                - invalid_field
-                - other_machine
+                - foreign_machine
                 - session_ended
-                - tool_excluded
-                - unknown_session
+                - unknown
               observed_compactions: {}
               reason: {}
               session_id: {}
@@ -21118,10 +21108,9 @@ components:
               code:
                 type: string
                 enum:
-                - ended
-                - future_cursor
                 - invalid_cursor
-                - unclaimed
+                - not_claimed
+                - session_ended
                 - unknown
               session_id: {}
               successor: {}
@@ -21201,7 +21190,7 @@ components:
               mode:
                 type: string
                 enum:
-                - agora_only
+                - odea_only
                 - launch
                 - none
                 - outside_launch
@@ -22010,7 +21999,7 @@ components:
               type: object
             mode:
               type: string
-              enum: [agora_only, none, process]
+              enum: [odea_only, none, process]
             reason_code:
               type: object
             via:
@@ -22570,7 +22559,7 @@ components:
         model_source:
           type: string
           enum:
-          - agora
+          - odea
           - arbitration
           - requested
           - tool
@@ -23415,7 +23404,7 @@ components:
           type: string
         reset_cycle:
           type: string
-        reset_paris:
+        reset_time:
           type: string
         resets_at:
           type: string

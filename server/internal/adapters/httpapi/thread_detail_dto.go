@@ -84,7 +84,6 @@ type threadDetailParticipantResponse struct {
 	DisplayName       *string                         `json:"display_name,omitempty"`
 	Effort            *string                         `json:"effort"`
 	External          bool                            `json:"external,omitempty"`
-	Externe           bool                            `json:"externe,omitempty"`
 	Handle            *string                         `json:"handle"`
 	Handoff           *threadHandoffResponse          `json:"handoff"`
 	Hibernated        bool                            `json:"hibernated"`

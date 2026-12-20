@@ -40,6 +40,10 @@ type Persisted struct {
 	// Steered: messages handed to the running turn (hand → Odea message ids) and not yet
 	// seen entering; kept so a restarted connector never hands them over again.
 	Steered map[string][]string `json:"steered,omitempty"`
+	// Entered: the hands already seen entering (hand → Odea message ids), kept until the
+	// turn ends: what the connector itself recorded as entered, so a restarted connector
+	// still knows them and never hands those messages over again.
+	Entered map[string][]string `json:"entered,omitempty"`
 }
 
 // Tail: what the persisted record of a turn says at connector startup.

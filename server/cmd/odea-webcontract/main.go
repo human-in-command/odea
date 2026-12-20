@@ -18,6 +18,8 @@ func main() {
 	out := flag.String("out", "../tests/front/types/api.generated.d.ts", "generated TypeScript file")
 	check := flag.Bool("check", false, "fail when the file differs from what the Go types produce, without writing")
 	openapi := flag.String("openapi", "", "hand-written OpenAPI file: compare it with the Go routes and response types, against the frozen lists, instead of generating")
+	writeOpenAPI := flag.Bool("write-openapi", false, "rewrite the OpenAPI file's 2xx response schemas and missing routes from Go types (with -openapi)")
+	checkOpenAPI := flag.Bool("check-openapi", false, "fail when the OpenAPI file differs from what -write-openapi produces, without writing (with -openapi)")
 	differences := flag.String("differences", "api/openapi-differences", "folder of the frozen differences between the OpenAPI file and the code, one file per domain (with -openapi)")
 	untypable := flag.String("untypable", "api/untypable-routes.txt", "frozen list of routes the program cannot type (with -openapi)")
 	report := flag.Bool("report", false, "print the current lists instead of checking them (with -openapi)")
@@ -32,6 +34,13 @@ func main() {
 			}
 		}
 		if err != nil {
+			fmt.Fprintln(os.Stderr, "odea-webcontract:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if *openapi != "" && (*writeOpenAPI || *checkOpenAPI) {
+		if err := syncOpenAPI(*pkgDir, *openapi, *checkOpenAPI); err != nil {
 			fmt.Fprintln(os.Stderr, "odea-webcontract:", err)
 			os.Exit(1)
 		}

@@ -169,7 +169,7 @@ func (rt *Router) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 }
 
 type listSessionsResponseJSON struct {
-	Sessions []sessionJSON `json:"sessions"`
+	Sessions []apiv3.Session `json:"sessions"`
 }
 
 func (rt *Router) handleListSessions(w http.ResponseWriter, r *http.Request) {
@@ -183,8 +183,8 @@ func (rt *Router) handleListSessions(w http.ResponseWriter, r *http.Request) {
 }
 
 type listUISessionsResponseJSON struct {
-	Sessions []sessionJSON `json:"sessions"`
-	Items    []sessionJSON `json:"items"`
+	Sessions []apiv3.Session `json:"sessions"`
+	Items    []apiv3.Session `json:"items"`
 }
 
 func (rt *Router) handleGetSessionMe(w http.ResponseWriter, r *http.Request) {

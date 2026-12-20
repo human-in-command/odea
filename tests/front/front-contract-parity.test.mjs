@@ -73,8 +73,8 @@ test('the Network scene handles both guest and invite agent types', () => {
   assert.match(src, /t === 'guest' \|\| t === 'invite'/);
 });
 
-test('messages.js checks both author.externe and author.external', () => {
+test('messages.js checks author.external', () => {
   const src = ['messages.js', 'messages-card.js']
     .map((rel) => fs.readFileSync(path.join(STATIC_JS, rel), 'utf8')).join('\n');
-  assert.match(src, /m\.author\.externe \|\| m\.author\.external/);
+  assert.match(src, /m\.author\.external/);
 });

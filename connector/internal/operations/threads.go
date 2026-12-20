@@ -10,7 +10,6 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // -- threads --
@@ -29,7 +28,7 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 	}
 	// Without --acces, the server decides (open).
 	if a.b("access") {
-		body.Set("access", words.Wire(words.Access, a.v("access")))
+		body.Set("access", a.v("access"))
 	}
 	// Open the thread for others without entering it.
 	if a.b("without_me") {
@@ -259,12 +258,12 @@ func (g *Operations) rename(a A, _ *string) (Output, error) {
 // access: set the access of a thread, open or invitation — the creator; a
 // line of the thread says it.
 func (g *Operations) access(a A, _ *string) (Output, error) {
-	r, raw, err := g.sending("PUT", "/api/v3/threads/"+a.s("thread")+"/access", pyjson.O("access", words.Wire(words.Access, a.v("access"))))
+	r, raw, err := g.sending("PUT", "/api/v3/threads/"+a.s("thread")+"/access", pyjson.O("access", a.v("access")))
 	if err != nil {
 		return Output{}, err
 	}
 	if !pyjson.Truthy(r.Get("changed")) {
-		return Output{Text: "ok thread " + a.s("thread") + ": already " + s(words.Wire(words.Access, a.v("access"))), Raw: raw}, nil
+		return Output{Text: "ok thread " + a.s("thread") + ": already " + s(a.v("access")), Raw: raw}, nil
 	}
 	if a.s("access") == "free" {
 		return Output{Text: "ok thread " + a.s("thread") + " set open: any agent of the account can join it (odea join " + a.s("thread") + " \"why you enter\")", Raw: raw}, nil
@@ -473,7 +472,7 @@ func WakeupLine(r *pyjson.Object) string {
 	if pyjson.Equal(r.Get("state"), "active") {
 		l += " · next " + s(r.Get("next_label"))
 	} else {
-		l += " " + s(words.Wire(words.WakeupState, r.Get("state")))
+		l += " " + s(r.Get("state"))
 		if pyjson.Truthy(r.Get("end_reason")) {
 			l += " (" + s(r.Get("end_reason")) + ")"
 		}
