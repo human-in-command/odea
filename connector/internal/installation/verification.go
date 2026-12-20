@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"odea/connector/internal/api"
 	"odea/connector/internal/words"
 )
 
@@ -57,6 +58,14 @@ func (v *NameCheck) refused() bool { return v.State == NameExists || v.State == 
 
 // readVerification: the route's response, in words (pure).
 func readVerification(name string, status int, rep map[string]any) *NameCheck {
+	return readVerificationWithRefusal(name, status, rep, nil)
+}
+
+func readVerificationReply(name string, status int, rep postReply) *NameCheck {
+	return readVerificationWithRefusal(name, status, rep.body, rep.refusal)
+}
+
+func readVerificationWithRefusal(name string, status int, rep map[string]any, refusal *api.Refusal) *NameCheck {
 	v := &NameCheck{Machine: name, State: NameUnverifiable}
 	if m := field(rep, "machine"); m != "" {
 		v.Machine = m
@@ -81,12 +90,23 @@ func readVerification(name string, status int, rep map[string]any) *NameCheck {
 			return v
 		}
 	}
-	if w := field(rep, "why"); w != "" && status >= 400 && status < 500 && status != http.StatusNotFound {
-		v.Message = w
-		if q := field(rep, "what_to_do"); q != "" {
-			v.Message += " → " + q
+	if status >= 400 && status < 500 && status != http.StatusNotFound {
+		w, q := field(rep, "why"), field(rep, "what_to_do")
+		if refusal != nil {
+			if rw := refusal.Why(); rw != "" {
+				w = rw
+			}
+			if rq := refusal.WhatToDo(); rq != "" {
+				q = rq
+			}
 		}
-		return v
+		if w != "" {
+			v.Message = w
+			if q != "" {
+				v.Message += " → " + q
+			}
+			return v
+		}
 	}
 	v.Message = "name cannot be checked with Odea right now (it will be checked on confirmation)"
 	return v
@@ -100,5 +120,5 @@ func CheckName(url, code, name string) *NameCheck {
 		return &NameCheck{Machine: name, State: NameUnverifiable,
 			Message: "name cannot be checked: " + err.Error()}
 	}
-	return readVerification(name, st, rep)
+	return readVerificationReply(name, st, rep)
 }

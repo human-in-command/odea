@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // DefaultAgent: the default User-Agent.
@@ -52,6 +53,10 @@ type Refusal struct {
 	Code      int
 	Body      map[string]any
 	ErrorName string
+	// Envelope: typed decode into apiv3.ErrorResponse when the error body
+	// matches the canonical shape; nil when the body is not JSON or a field has
+	// an unexpected shape (Body and PyBody still keep the decoded JSON).
+	Envelope *apiv3.ErrorResponse
 	// PyBody: the same body, keys in the order received (for `--json`); an
 	// empty object if the body is not one.
 	PyBody *pyjson.Object
@@ -71,14 +76,47 @@ func NewRefusal(code int, body map[string]any) *Refusal {
 	return r
 }
 
+// DecodeRefusal decodes an HTTP error response into a *Refusal. It attempts a
+// typed decode into apiv3.ErrorResponse and falls back to the raw map if any
+// field has an unexpected shape, preserving Code, Body, ErrorName, Why, and
+// WhatToDo.
+func DecodeRefusal(code int, raw []byte) *Refusal {
+	text := strings.ToValidUTF8(string(raw), "\uFFFD")
+	var body map[string]any
+	if json.Unmarshal([]byte(text), &body) != nil {
+		body = nil
+	}
+	r := NewRefusal(code, body)
+	var env apiv3.ErrorResponse
+	if body != nil && json.Unmarshal([]byte(text), &env) == nil {
+		r.Envelope = &env
+		if env.Error != "" {
+			r.ErrorName = string(env.Error)
+		}
+	}
+	return r
+}
+
 func (r *Refusal) Error() string {
-	why, _ := r.Body["why"].(string)
-	return strings.TrimSpace(fmt.Sprintf("HTTP %d %s : %s", r.Code, r.ErrorName, why))
+	return strings.TrimSpace(fmt.Sprintf("HTTP %d %s : %s", r.Code, r.ErrorName, r.Why()))
 }
 
 // Why and WhatToDo: the fields of the error body.
-func (r *Refusal) Why() string      { s, _ := r.Body["why"].(string); return s }
-func (r *Refusal) WhatToDo() string { s, _ := r.Body["what_to_do"].(string); return s }
+func (r *Refusal) Why() string {
+	if r.Envelope != nil && r.Envelope.Why != "" {
+		return r.Envelope.Why
+	}
+	s, _ := r.Body["why"].(string)
+	return s
+}
+
+func (r *Refusal) WhatToDo() string {
+	if r.Envelope != nil && r.Envelope.WhatToDo != "" {
+		return r.Envelope.WhatToDo
+	}
+	s, _ := r.Body["what_to_do"].(string)
+	return s
+}
 
 // Client calls Odea.
 type Client struct {
@@ -209,11 +247,7 @@ func InterpretOrdered(statut int, raw []byte) (any, error) {
 func Interpret(statut int, raw []byte) (any, error) {
 	text := strings.ToValidUTF8(string(raw), "�")
 	if statut >= 400 {
-		var err map[string]any
-		if json.Unmarshal([]byte(text), &err) != nil {
-			err = nil
-		}
-		return nil, NewRefusal(statut, err)
+		return nil, DecodeRefusal(statut, raw)
 	}
 	if strings.TrimSpace(text) == "" {
 		return nil, nil

@@ -31,6 +31,7 @@ import (
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/connector/internal/version"
+	"odea/shared/apiv3"
 )
 
 // embeddedKeys: publication public keys embedded in the source (raw
@@ -176,23 +177,12 @@ func VerifySignature(keys map[string]ed25519.PublicKey, idCle, v, target, sha, s
 	return nil
 }
 
-// Target: an entry of the served manifest.
-type Target struct {
-	URL       string `json:"url"`
-	Sha256    string `json:"sha256"`
-	Size      int64  `json:"size"`
-	Signature string `json:"signature"`
-}
-
-// Manifest: `GET /api/v3/onboarding/agora/versions`.
-type Manifest struct {
-	Format      int               `json:"format"`
-	Version     string            `json:"version"`
-	PublishedAt string            `json:"published_at"`
-	Machines    []string          `json:"machines"`
-	Key         string            `json:"key_id"`
-	Targets     map[string]Target `json:"targets"`
-}
+// Target and Manifest: the served update manifest, shared with the server in
+// shared/apiv3 (`GET /api/v3/onboarding/agora/versions`).
+type (
+	Target   = apiv3.OnboardingTarget
+	Manifest = apiv3.OnboardingVersions
+)
 
 // ErrNoVersion: nothing is published (404).
 var ErrNoVersion = errors.New("no machine client version published")
@@ -342,13 +332,13 @@ func Pick(m *Manifest, machineName string, e State) (*Target, string) {
 	if e.Refused(m.Version) {
 		return nil, "version " + m.Version + " refused after rollback; waiting for next release"
 	}
-	if len(m.Machines) > 0 {
+	if m.Machines != nil && len(*m.Machines) > 0 {
 		ok := false
-		for _, n := range m.Machines {
+		for _, n := range *m.Machines {
 			ok = ok || n == machineName
 		}
 		if !ok {
-			return nil, "version " + m.Version + " staged first for " + strings.Join(m.Machines, ", ")
+			return nil, "version " + m.Version + " staged first for " + strings.Join(*m.Machines, ", ")
 		}
 	}
 	c, ok := m.Targets[version.Target()]
@@ -364,13 +354,13 @@ func Pick(m *Manifest, machineName string, e State) (*Target, string) {
 // successful trial and the replacement: the wait for the turns in flight
 // (wait.go) — after it, only the two renames remain before the restart.
 func Install(m *Manifest, c *Target, ch state.Paths, try func(binary string) (string, error), wait func()) error {
-	if err := VerifySignature(KeysFromConfig(ch.Config), m.Key, m.Version, version.Target(), c.Sha256, c.Signature); err != nil {
+	if err := VerifySignature(KeysFromConfig(ch.Config), m.KeyID, m.Version, version.Target(), c.SHA256, c.Signature); err != nil {
 		return err
 	}
 	if c.Size <= 0 || c.Size > 512<<20 {
 		return errors.New("unreadable declared size")
 	}
-	if err := download(c.URL, ch.New, c.Size, c.Sha256); err != nil {
+	if err := download(c.URL, ch.New, c.Size, c.SHA256); err != nil {
 		os.Remove(ch.New)
 		return err
 	}
