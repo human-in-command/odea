@@ -41,7 +41,7 @@
      "via": "claude stop <job>; not spawned: process from ~/.claude/sessions registry (key or pid, start verified), SIGTERM then SIGKILL",
      "fiabilite": "observe",
      "modes": [
-      "cle",
+      "key",
       "pid"
      ]
     },

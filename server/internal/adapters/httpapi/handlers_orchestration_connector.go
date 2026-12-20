@@ -274,18 +274,10 @@ type connectorActivityStateRequest struct {
 	Permission *connectorActivityPermissionRequest `json:"permission"`
 }
 
-type connectorActivityTokensRequest struct {
-	Input      *int64 `json:"input"`
-	Output     *int64 `json:"output"`
-	CacheRead  *int64 `json:"cache_read"`
-	CacheWrite *int64 `json:"cache_write"`
-	Requests   *int   `json:"requests"`
-}
-
 type connectorActivitySessionRequest struct {
-	SessionID int64                           `json:"session_id"`
-	Activity  *connectorActivityStateRequest  `json:"activity"`
-	Tokens    *connectorActivityTokensRequest `json:"tokens"`
+	SessionID int64                          `json:"session_id"`
+	Activity  *connectorActivityStateRequest `json:"activity"`
+	Tokens    *apiv3.ActivityTokens          `json:"tokens"`
 }
 
 type connectorActivityRequest struct {

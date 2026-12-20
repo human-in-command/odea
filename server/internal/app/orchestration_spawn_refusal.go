@@ -50,6 +50,9 @@ func capabilityStateExcludes(rawCaps []byte) bool {
 }
 
 func isInstallationNotSpawnable(inst domain.Installation, decisions domain.ToolDecisions) bool {
+	if domain.InstallationMissingCredential(inst) {
+		return true
+	}
 	if st := decisions.StateOf(inst.Tool); st != "" {
 		return choiceStateExcludes(st)
 	}

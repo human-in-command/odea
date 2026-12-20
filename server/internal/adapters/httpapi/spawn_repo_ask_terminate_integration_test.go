@@ -129,7 +129,8 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	resp, raw := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
-				"tool": "claude-code",
+				"tool":        "claude-code",
+				"account_key": "anthropic:nested-repo-test",
 				"capabilities": map[string]any{
 					"repositories": []map[string]any{
 						{"name": "forge-local", "path": "/home/dev/projects/infra/forge-local", "source": "session"},

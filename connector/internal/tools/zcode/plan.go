@@ -138,7 +138,7 @@ func (z *ZCode) observePlan(output string) bool {
 		if cb != nil {
 			fen := "5h"
 			if strings.Contains(output, "1310") {
-				fen = "semaine"
+				fen = "week"
 			}
 			cb("zai", fen, resumed, "429 Z.ai")
 		}

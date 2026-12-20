@@ -45,8 +45,11 @@ func TestBuiltBodiesFollowServerContract(t *testing.T) {
 	activity := &SessionActivity{SessionID: int64(1), WithActivity: true,
 		Activity: contract.Activity{State: contract.ActivityWaiting, Detail: "d", Since: "x",
 			PermissionTool: "Bash", PermissionDescription: "ls"},
-		Tokens: &contract.Tokens{Input: 1, WithRequests: true}}
+		Tokens: &contract.Tokens{Input: 1, WithCacheWrite: true, WithRequests: true}}
 	accepted(t, "PUT", "/api/v3/connector/activity", pyjson.O("sessions", []any{activity.View()}))
+	activityWithoutOptionals := &SessionActivity{SessionID: int64(1),
+		Tokens: &contract.Tokens{Input: 1}}
+	accepted(t, "PUT", "/api/v3/connector/activity", pyjson.O("sessions", []any{activityWithoutOptionals.View()}))
 
 	reader := &fakeReader{}
 	c := &Connector{QuotasS: 600, Providers: []contract.Provider{reader}}
@@ -84,7 +87,7 @@ func TestCallsFollowServerContract(t *testing.T) {
 	if err := c.reportReconnection("f1", pyjson.O("step", "failed", "message", "m")); err != nil {
 		t.Fatal(err)
 	}
-	c.ReportOutOfCredit("anthropic", "semaine", time.Now(), "d")
+	c.ReportOutOfCredit("anthropic", "week", time.Now(), "d")
 	var bodies []map[string]any
 	for len(bodies) < 2 {
 		select {
@@ -124,7 +127,7 @@ func TestPermissionFollowsServerContract(t *testing.T) {
 	defer shim.Close()
 	defer other.Close()
 	out := p.handle(map[string]any{"signal": map[string]any{"request_id": "d1", "tool_name": "Bash",
-		"options": []any{"autoriser", "refuser"}, "expires_on": time.Now().Add(time.Minute).Format(time.RFC3339Nano)}},
+		"options": []any{"allow", "deny"}, "expires_on": time.Now().Add(time.Minute).Format(time.RFC3339Nano)}},
 		10, true, shim)
 	if got := pyjson.Dumps(out, -1); !strings.Contains(got,
 		`"decision": "allow", "reason": "m", "input_sha256": "h", "state": "allowed"`) {
