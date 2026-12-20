@@ -129,9 +129,21 @@ function withMockDom(fn) {
   const prevNode = globalThis.Node;
   const prevAdd = globalThis.addEventListener;
   const prevRem = globalThis.removeEventListener;
+  const prevDispatch = globalThis.dispatchEvent;
+  const winListeners = new Map();
   globalThis.Node = MockNode;
-  globalThis.addEventListener = () => {};
-  globalThis.removeEventListener = () => {};
+  globalThis.addEventListener = (type, fnListener) => {
+    if (!winListeners.has(type)) winListeners.set(type, []);
+    winListeners.get(type).push(fnListener);
+  };
+  globalThis.removeEventListener = (type, fnListener) => {
+    const arr = winListeners.get(type);
+    if (arr) winListeners.set(type, arr.filter((f) => f !== fnListener));
+  };
+  globalThis.dispatchEvent = (ev) => {
+    for (const fnListener of winListeners.get(ev && ev.type) || []) fnListener(ev);
+    return true;
+  };
   globalThis.document = {
     documentElement: makeMockElement('html'),
     body: makeMockElement('body'),
@@ -153,6 +165,8 @@ function withMockDom(fn) {
     else globalThis.addEventListener = prevAdd;
     if (prevRem === undefined) delete globalThis.removeEventListener;
     else globalThis.removeEventListener = prevRem;
+    if (prevDispatch === undefined) delete globalThis.dispatchEvent;
+    else globalThis.dispatchEvent = prevDispatch;
   });
 }
 
@@ -540,7 +554,9 @@ test('Compare total strictly equals sum of Sessions in the slice and filter opti
 
 test('mounted exploration UI renders no empty lineage/minute blocks when PR 2c fields are absent and syncs URL/slice', async () => {
   await withMockDom(async () => {
+    const { chooseLanguage } = await import('../../web/js/i18n.js');
     const { mountUsageExplore } = await import('../../web/js/usage-explore.js');
+    chooseLanguage('fr');
     const resp = sampleResponse();
     const syncedUrls = [];
     const requestedUrls = [];
@@ -554,31 +570,39 @@ test('mounted exploration UI renders no empty lineage/minute blocks when PR 2c f
         return resp;
       },
     });
-    await new Promise((r) => setTimeout(r, 10));
+    try {
+      await new Promise((r) => setTimeout(r, 10));
 
-    assert.equal(requestedUrls.length >= 1, true);
-    assert.match(requestedUrls[0], /slice_from=2026-12-20T08%3A00%3A00Z/);
+      assert.equal(requestedUrls.length >= 1, true);
+      assert.match(requestedUrls[0], /slice_from=2026-12-20T08%3A00%3A00Z/);
 
-    // Verify median label appears in Rhythm.
-    const medianLabels = findNodes(host, (n) => n.className && n.className.includes('ue-median-label'));
-    assert.equal(medianLabels.length, 1);
-    assert.match(medianLabels[0].textContent, /médiane des intervalles actifs/);
+      // Verify median label appears in Rhythm in both FR and EN regardless of host locale.
+      const medianFr = findNodes(host, (n) => n.className && n.className.includes('ue-median-label'));
+      assert.equal(medianFr.length, 1);
+      assert.match(medianFr[0].textContent, /médiane des intervalles actifs/);
 
-    // Verify no empty lineage or minute block exists anywhere when fields are absent.
-    const lineages = findNodes(host, (n) => n.dataset && n.dataset.ueLineage === '1');
-    const minutes = findNodes(host, (n) => n.dataset && n.dataset.ueMinutes === '1');
-    assert.equal(lineages.length, 0);
-    assert.equal(minutes.length, 0);
+      chooseLanguage('en');
+      const medianEn = findNodes(host, (n) => n.className && n.className.includes('ue-median-label'));
+      assert.equal(medianEn.length, 1);
+      assert.match(medianEn[0].textContent, /median of active intervals/);
 
-    // One-click slice clear button in filter bar clears slice and syncs URL.
-    const clearBtns = findNodes(host, (n) => n.dataset && n.dataset.ueClearSlice === '1');
-    assert.equal(clearBtns.length, 1);
-    clearBtns[0].dispatch('click');
-    await new Promise((r) => setTimeout(r, 10));
-    assert.equal(ctrl.getFilter().sliceFrom, null);
-    assert.equal(syncedUrls.some((u) => !u.includes('slice_from=')), true);
+      // Verify no empty lineage or minute block exists anywhere when fields are absent.
+      const lineages = findNodes(host, (n) => n.dataset && n.dataset.ueLineage === '1');
+      const minutes = findNodes(host, (n) => n.dataset && n.dataset.ueMinutes === '1');
+      assert.equal(lineages.length, 0);
+      assert.equal(minutes.length, 0);
 
-    ctrl.destroy();
+      // One-click slice clear button in filter bar clears slice and syncs URL.
+      const clearBtns = findNodes(host, (n) => n.dataset && n.dataset.ueClearSlice === '1');
+      assert.equal(clearBtns.length, 1);
+      clearBtns[0].dispatch('click');
+      await new Promise((r) => setTimeout(r, 10));
+      assert.equal(ctrl.getFilter().sliceFrom, null);
+      assert.equal(syncedUrls.some((u) => !u.includes('slice_from=')), true);
+    } finally {
+      ctrl.destroy();
+      chooseLanguage('fr');
+    }
   });
 });
 
