@@ -79,7 +79,10 @@ type itemChild struct {
 
 type itemReply struct {
 	// Primary identifier.
+	//go:generate echo ignored
+	//tool:directive ignored
 	// exception: internal marker not emitted.
+	// null: nil when absent.
 	ID int64 ` + "`json:\"id\"`" + `
 	// Current lifecycle state.
 	State  itemState  ` + "`json:\"state\"`" + `
@@ -536,5 +539,54 @@ paths:
 	}
 	if p1["name"] != "name" || p1["schema"].(map[string]any)["type"] != "string" {
 		t.Errorf("name param = %v, want string (emptiness check alone is not integer)", p1)
+	}
+}
+
+func TestCleanDocCommentStripsAttachedDirectivesAndRepoMarkers(t *testing.T) {
+	src := `package api
+import "net/http"
+type Router struct{ mux *http.ServeMux }
+func WriteJSON(w http.ResponseWriter, status int, payload any) {}
+type docReply struct {
+	//go:generate mockgen
+	//tool:suppress reason
+	//exception_without_space
+	// exception: open choice key.
+	// null: nil when unset.
+	// odea-webcontract: internal hint.
+	// typecheck-ceiling: internal ceiling.
+	// JSON: encoded as object.
+	// Second sentence.
+	Payload string ` + "`json:\"payload\"`" + `
+}
+func (rt *Router) routes() { rt.mux.HandleFunc("GET /api/v3/doc", rt.doc) }
+func (rt *Router) doc(w http.ResponseWriter, r *http.Request) { WriteJSON(w, 200, docReply{}) }
+`
+	baseSpec := `openapi: 3.1.0
+paths:
+  /api/v3/doc:
+    get:
+      operationId: get_doc
+      tags: [agents]
+      security:
+        - MachineToken: []
+      responses:
+        '200':
+          description: ok
+`
+	out, err := RewriteOpenAPI(fixture(t, src), "/api/v3", []byte(baseSpec))
+	if err != nil {
+		t.Fatalf("RewriteOpenAPI: %v", err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	schemas := doc["components"].(map[string]any)["schemas"].(map[string]any)
+	props := schemas["DocReply"].(map[string]any)["properties"].(map[string]any)
+	got := props["payload"].(map[string]any)["description"]
+	want := "JSON: encoded as object. Second sentence."
+	if got != want {
+		t.Fatalf("payload description = %q, want %q", got, want)
 	}
 }

@@ -545,30 +545,48 @@ func (ci *commentIndex) fieldDoc(pos token.Pos) string {
 }
 
 // cleanDocComment turns Go comment groups into a single OpenAPI description,
-// stripping internal webcontract/linter directive lines.
+// stripping attached directive lines (//word...) and repo-specific markers.
 func cleanDocComment(groups ...*ast.CommentGroup) string {
 	var parts []string
 	for _, cg := range groups {
 		if cg == nil {
 			continue
 		}
-		for _, line := range strings.Split(cg.Text(), "\n") {
-			trimmed := strings.TrimSpace(line)
-			if trimmed == "" || isDirectiveComment(trimmed) {
+		for _, c := range cg.List {
+			if after, ok := strings.CutPrefix(c.Text, "//"); ok {
+				if isAttachedDirective(after) {
+					continue
+				}
+				trimmed := strings.TrimSpace(after)
+				if trimmed == "" || isRepoDirective(trimmed) {
+					continue
+				}
+				parts = append(parts, trimmed)
 				continue
 			}
-			parts = append(parts, trimmed)
+			for _, line := range strings.Split((&ast.CommentGroup{List: []*ast.Comment{c}}).Text(), "\n") {
+				trimmed := strings.TrimSpace(line)
+				if trimmed == "" || isRepoDirective(trimmed) {
+					continue
+				}
+				parts = append(parts, trimmed)
+			}
 		}
 	}
 	return strings.Join(parts, " ")
 }
 
-func isDirectiveComment(line string) bool {
+func isAttachedDirective(afterSlashes string) bool {
+	if afterSlashes == "" || afterSlashes[0] == ' ' || afterSlashes[0] == '\t' {
+		return false
+	}
+	return (afterSlashes[0] >= 'a' && afterSlashes[0] <= 'z') || (afterSlashes[0] >= 'A' && afterSlashes[0] <= 'Z')
+}
+
+func isRepoDirective(line string) bool {
 	lower := strings.ToLower(line)
 	return strings.HasPrefix(lower, "exception:") ||
 		strings.HasPrefix(lower, "null:") ||
 		strings.HasPrefix(lower, "odea-webcontract:") ||
-		strings.HasPrefix(lower, "typecheck-ceiling:") ||
-		strings.HasPrefix(lower, "nolint") ||
-		strings.HasPrefix(lower, "go:")
+		strings.HasPrefix(lower, "typecheck-ceiling:")
 }
