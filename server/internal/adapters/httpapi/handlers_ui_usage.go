@@ -384,7 +384,7 @@ func buildUsageSessionItem(
 	quotaShares map[int64]float64,
 	modelStr, sessReasoning string,
 	sessSlices []domain.UsageReasoningSlice,
-	sessBars [][]int64,
+	sessBars [][5]int64,
 	eng string,
 	launcherVal *string,
 	threadIDVal *int64,
