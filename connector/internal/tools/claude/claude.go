@@ -128,10 +128,17 @@ type Claude struct {
 	// The model catalog cache (the last success and the time of the last attempt),
 	// and its injectable reader (tests; the default reads the Anthropic account with
 	// the subscription token).
-	mmu           sync.Mutex
-	modelsRead    []contract.CatalogModel
-	modelsTriedAt time.Time
-	readAPIModels func() ([]contract.CatalogModel, error)
+	mmu                     sync.Mutex
+	modelsRead              []contract.CatalogModel
+	modelsTriedAt           time.Time
+	readAPIModels           func() ([]contract.CatalogModel, error)
+	disableStoredLoginQuota bool
+
+	// Status-line rate_limits snapshot (statusline.go).
+	rlmu         sync.Mutex
+	rateLimits   []rateLimitSnapshot
+	rateLimitsAt time.Time
+	now          func() time.Time
 
 	// Journal: the service log, injected (New; nil: silent).
 	Journal func(string)
@@ -183,3 +190,18 @@ func (c *Claude) journal(format string, a ...any) {
 		c.Journal("claude : " + fmt.Sprintf(format, a...))
 	}
 }
+
+// SetStoredLoginQuota: contract.StoredLoginQuotaPolicy.
+func (c *Claude) SetStoredLoginQuota(enabled bool) {
+	c.mmu.Lock()
+	c.disableStoredLoginQuota = !enabled
+	c.mmu.Unlock()
+}
+
+func (c *Claude) storedLoginQuotaDisabled() bool {
+	c.mmu.Lock()
+	defer c.mmu.Unlock()
+	return c.disableStoredLoginQuota
+}
+
+var _ contract.StoredLoginQuotaPolicy = (*Claude)(nil)

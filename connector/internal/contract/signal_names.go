@@ -16,6 +16,7 @@ const (
 	SignalGeminiShim      = "gemini_shim"
 	SignalCursorShim      = "cursor_shim"
 	SignalEndCheck        = "end_check"
+	SignalRateLimits      = "rate_limits"
 )
 
 // Moments carried by the gemini_shim signal.

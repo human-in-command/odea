@@ -239,6 +239,12 @@ type SessionQuotas interface {
 	ReadSessionQuotas() *Quotas
 }
 
+// RateLimitsRecorder: optional, receives rate-limit snapshots reported by a
+// tool's status line hook shim (`SignalRateLimits`).
+type RateLimitsRecorder interface {
+	RecordRateLimits(data any, at time.Time)
+}
+
 // ToolFields: the fields a tool adds to the declaration body (POST
 // /api/v3/sessions, outside pause), named rather than set by side effect on a
 // JSON object. `Shell` is already formatted by the tool (base name,

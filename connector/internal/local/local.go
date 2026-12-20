@@ -108,7 +108,11 @@ func Send(m contract.Machine, address string, query any, lim Limits) (Response, 
 	if _, err := os.Stat(address); err != nil {
 		return nil, &Unreachable{"no socket " + address}
 	}
-	conn, err := net.DialTimeout("unix", address, 10*time.Second)
+	dialTimeout := 10 * time.Second
+	if lim.Timeout > 0 && lim.Timeout < dialTimeout {
+		dialTimeout = lim.Timeout
+	}
+	conn, err := net.DialTimeout("unix", address, dialTimeout)
 	if err != nil {
 		return nil, &Unreachable{pyErrorName(m, err) + " on " + address}
 	}

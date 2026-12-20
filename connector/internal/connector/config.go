@@ -163,6 +163,19 @@ func IgnoredSettings(conf *pyjson.Object) []string {
 	return out
 }
 
+// ClaudeStoredLoginQuota reports whether reading Claude Code quota and
+// model list through the stored login is enabled (true by default; false only
+// when `claude_stored_login_quota` is explicitly false in config.json). Pure.
+func ClaudeStoredLoginQuota(conf *pyjson.Object) bool {
+	if conf == nil {
+		return true
+	}
+	if b, ok := conf.Get("claude_stored_login_quota").(bool); ok && !b {
+		return false
+	}
+	return true
+}
+
 // MetricsConf follows `conf_mesures`: nil if `"mesures": false`.
 func MetricsConf(conf *pyjson.Object) *float64 {
 	var raw any = pyjson.New()

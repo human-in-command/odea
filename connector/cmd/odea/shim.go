@@ -33,6 +33,7 @@ odea shim claude demarrer     SessionStart hook of Claude Code (start, resume,
 /clear, compaction): the session is entrusted to the service
 odea shim claude avant-outil PreToolUse (Bash) hook: refuses the odea writes
 of a sub-agent
+odea shim claude statusline   statusLine command: forwards rate_limits to the service
 odea shim zcode demarrer     SessionStart hook of ZCode
 odea shim zcode invite       UserPromptSubmit hook of ZCode: gives back the deliverer
 and the watch of a resumed conversation if they are missing

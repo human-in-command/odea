@@ -176,11 +176,12 @@ func registerCoreSignals(service *operations.Service, c *connector.Connector, de
 		Sessions:   func() ([]*pyjson.Object, error) { return service.Sessions(operations.SessionsRereadS) },
 		Identifier: service.Identifier}
 	service.Signals = map[string]operations.Signal{
-		contract.SignalStart:    signalOf(accueil.Start),
-		contract.SignalEndCheck: signalOf(accueil.EndCheck),
-		contract.SignalOff:      unsub.Off,
-		"incident":              incidentSignalHandler(),
-		operations.UsageSignal:  service.CountUnreadable,
+		contract.SignalStart:      signalOf(accueil.Start),
+		contract.SignalEndCheck:   signalOf(accueil.EndCheck),
+		contract.SignalOff:        unsub.Off,
+		contract.SignalRateLimits: recordRateLimitsHandler(c),
+		"incident":                incidentSignalHandler(),
+		operations.UsageSignal:    service.CountUnreadable,
 	}
 	hostname, _ := os.Hostname()
 	incidents.SetDefault(incidents.New(c.URL, c.Token, hostname))
@@ -340,6 +341,18 @@ func startServiceLoops(c *connector.Connector, ch state.Paths, shut func(), log 
 // format of the operations.
 func signalOf(f func(any, int, bool) *pyjson.Object) operations.Signal {
 	return func(sig any, pid int, aPID bool) (*pyjson.Object, error) { return f(sig, pid, aPID), nil }
+}
+
+func recordRateLimitsHandler(c *connector.Connector) operations.Signal {
+	return func(sig any, _ int, _ bool) (*pyjson.Object, error) {
+		now := time.Now()
+		for _, o := range c.Tools {
+			if r, ok := o.(contract.RateLimitsRecorder); ok {
+				r.RecordRateLimits(sig, now)
+			}
+		}
+		return pyjson.O("code", grammar.OK), nil
+	}
 }
 
 func incidentSignalHandler() operations.Signal {
