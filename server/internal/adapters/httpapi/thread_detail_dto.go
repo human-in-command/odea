@@ -96,29 +96,31 @@ type threadDetailParticipantResponse struct {
 	Launch            *string                         `json:"launch"`
 	Level             *domain.CognitiveLevel          `json:"level"`
 	Machine           *string                         `json:"machine"`
-	Metrics           sessionMetricsView              `json:"metrics"`
-	Model             *string                         `json:"model"`
-	Name              string                          `json:"name"`
-	OwnerDisplayName  string                          `json:"owner_display_name,omitempty"`
-	Presence          threadDetailPresence            `json:"presence"`
-	PresenceAt        *string                         `json:"presence_at"`
-	PresenceNote      *string                         `json:"presence_note"`
-	Provider          string                          `json:"provider,omitempty"`
-	PublicNameSource  *string                         `json:"public_name_source,omitempty"`
-	ReadsFrom         int64                           `json:"reads_from"`
-	Ref               string                          `json:"ref,omitempty"`
-	Repo              *string                         `json:"repo"`
-	RequestedLevel    *string                         `json:"requested_level"`
-	Role              domain.ParticipantRole          `json:"role"`
-	SessionCode       *string                         `json:"session_code"`
-	SessionEndedAt    *string                         `json:"session_ended_at"`
-	SessionID         *int64                          `json:"session_id"`
-	SessionRole       *string                         `json:"session_role"`
-	State             *domain.SessionState            `json:"state"`
-	TakeoverOf        *string                         `json:"takeover_of"`
-	ToolAccountID     *int64                          `json:"tool_account_id,omitempty"`
-	UserID            *int64                          `json:"user_id,omitempty"`
-	WarningCode       *string                         `json:"warning_code"`
+	// null: nil when the participant has no active session.
+	Metrics          sessionMetricsView `json:"metrics"`
+	Model            *string            `json:"model"`
+	Name             string             `json:"name"`
+	OwnerDisplayName string             `json:"owner_display_name,omitempty"`
+	// null: nil when the participant has no presence reading.
+	Presence         threadDetailPresence   `json:"presence"`
+	PresenceAt       *string                `json:"presence_at"`
+	PresenceNote     *string                `json:"presence_note"`
+	Provider         string                 `json:"provider,omitempty"`
+	PublicNameSource *string                `json:"public_name_source,omitempty"`
+	ReadsFrom        int64                  `json:"reads_from"`
+	Ref              string                 `json:"ref,omitempty"`
+	Repo             *string                `json:"repo"`
+	RequestedLevel   *string                `json:"requested_level"`
+	Role             domain.ParticipantRole `json:"role"`
+	SessionCode      *string                `json:"session_code"`
+	SessionEndedAt   *string                `json:"session_ended_at"`
+	SessionID        *int64                 `json:"session_id"`
+	SessionRole      *string                `json:"session_role"`
+	State            *domain.SessionState   `json:"state"`
+	TakeoverOf       *string                `json:"takeover_of"`
+	ToolAccountID    *int64                 `json:"tool_account_id,omitempty"`
+	UserID           *int64                 `json:"user_id,omitempty"`
+	WarningCode      *string                `json:"warning_code"`
 }
 
 // threadWakeupResponse is one wakeup set on a thread.

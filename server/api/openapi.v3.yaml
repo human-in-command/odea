@@ -19395,7 +19395,9 @@ components:
             properties:
               tool_account_id: {}
               scope: {}
-              window: {}
+              window:
+                type: string
+                description: Provider-owned quota window name.
               starts_at:
                 description: start of the running period of a window longer than a week, null for the others
                 type: string
@@ -19453,7 +19455,9 @@ components:
                 - amount
                 - percent
               utilization: {}
-              window: {}
+              window:
+                type: string
+                description: Provider-owned quota window name.
         now: {}
         since_min: {}
     QuotasPayload:
