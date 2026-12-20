@@ -21,7 +21,7 @@ Breaking changes are listed below.
 
 ### Upgrading from 0.5
 
-Renamed, with no alias (the old names are no longer read):
+Breaking changes, with no alias (the old names are no longer read):
 
 - Headers `X-Agora-{Token,Session,Alias,Interface,Passerelle}` become `X-Odea-*`; the binary response header is `X-Odea-Sha256`. External gateway services must send `X-Odea-Passerelle` (guide at `/gateway/doc`). A page left open before the update is refused (403 `interface_header_missing`) with the message "This page is older than the server and can no longer talk to it. Reload the page."
 - Capabilities `agora/{session,host,account}.*` become `odea/…` (migration `000064` renames the stored keys), and OpenAPI extensions `x-agora-*` become `x-odea-*`.
@@ -34,6 +34,7 @@ Renamed, with no alias (the old names are no longer read):
 - `DELETE /api/v3/sessions/{id}` ignores the free-text `reason` field and writes `session_left`, or the `end_reason` of an open `odea/session.terminate` action (`restarted` is retired, migration `000065`).
 - `event_data` on `GET …/messages` drops its French keys in favor of typed English fields.
 - `event` and `event_data` are removed from posted messages, For You excerpts and requests (kept only on thread system messages).
+- A `removed` thread event carries `event_data.end_reason` instead of `event_data.reason`, and the stored line no longer ends with the reason in parentheses.
 
 Upgrade procedure:
 
