@@ -70,6 +70,12 @@ type preparedHandoff struct {
 	// did, so a failed first turn of the successor falls back to the next
 	// subscription; empty or "requester" otherwise.
 	LaunchChoice string
+	// Arbitrated is true when credit arbitration picked a candidate;
+	// ArbitratedSaturated is true when that candidate came from an already
+	// saturated subscription (and ArbitratedUnavailable says why).
+	Arbitrated            bool
+	ArbitratedSaturated   bool
+	ArbitratedUnavailable string
 }
 
 // checkHandoffToolNotSuspended refuses a successor whose tool belongs to a
@@ -104,6 +110,144 @@ func sessionDisplayLabel(sess domain.SessionDetail) string {
 	return base
 }
 
+type handoffArbitrationResult struct {
+	tool        string
+	model       string
+	effort      string
+	provider    string
+	levelReason string
+	arbitrated  bool
+	saturated   bool
+	unavailable string
+}
+
+func (s *OrchestrationService) arbitrateHandoffLaunch(
+	ctx context.Context,
+	sess domain.SessionDetail,
+	project handoffProject,
+	reqTool, currentTool, inheritedModel, inheritedReasoning, inheritedLevel string,
+	targetRank, unknownRank int,
+	levelChoices []domain.LevelModelChoice,
+	levelLegacy []domain.UserLevelOverride,
+) (handoffArbitrationResult, error) {
+	rankToArbitrate := domain.SuccessorRank(targetRank, inheritedLevel, currentTool, inheritedModel, inheritedReasoning, levelChoices, levelLegacy)
+	if rankToArbitrate == 0 {
+		rankToArbitrate = unknownRank
+	}
+	if rankToArbitrate <= 0 {
+		return handoffArbitrationResult{}, nil
+	}
+	allInstallations, instErr := s.repo.ListInstallationsByMachine(ctx, sess.MachineID)
+	if instErr != nil {
+		return handoffArbitrationResult{}, fmt.Errorf("list installations for machine %d: %w", sess.MachineID, instErr)
+	}
+	// A failed guard read refuses.
+	choices, choicesErr := s.repo.ListInventoryChoicesByMachine(ctx, sess.MachineID)
+	if choicesErr != nil {
+		return handoffArbitrationResult{}, fmt.Errorf("list inventory choices for machine %d: %w", sess.MachineID, choicesErr)
+	}
+	_, availableInstallations, _ := filterAvailableInstallations(allInstallations, choices)
+	installations := availableInstallations
+	if reqTool != "" {
+		var filtered []domain.Installation
+		for _, inst := range availableInstallations {
+			if strings.EqualFold(domain.NormalizeToolAlias(inst.Tool), reqTool) {
+				filtered = append(filtered, inst)
+			}
+		}
+		installations = filtered
+	}
+	installations = domain.InstallationsForProject(installations, project.accounts, project.marks)
+	if len(installations) == 0 {
+		return handoffArbitrationResult{}, nil
+	}
+	var arbChoice *domain.ArbitrationChoice
+	var arbErr error
+	if project.marks.ClientZDR {
+		arbChoice, arbErr = s.pickForClient(ctx, clientPick{
+			OwnerUserID: sess.OwnerUserID, Rank: rankToArbitrate, Installations: installations,
+			Kind: "handoff", Project: project.marks, ToolNamed: reqTool != "",
+		})
+		if arbErr != nil {
+			return handoffArbitrationResult{}, arbErr
+		}
+	} else if reqTool != "" {
+		arbChoice, arbErr = s.arbitrateForTool(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff")
+	} else {
+		arbChoice, arbErr = s.arbitrateForRank(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff", nil)
+	}
+	if arbErr != nil || arbChoice == nil {
+		return handoffArbitrationResult{}, nil
+	}
+	res := handoffArbitrationResult{
+		tool:        domain.NormalizeToolAlias(arbChoice.Model.Tool),
+		model:       strings.TrimSpace(arbChoice.Model.ID),
+		effort:      arbChoice.Model.Effort,
+		provider:    strings.ToLower(strings.TrimSpace(arbChoice.Model.Account)),
+		levelReason: arbChoice.Unavailable,
+		arbitrated:  true,
+		saturated:   arbChoice.Saturated,
+		unavailable: arbChoice.Unavailable,
+	}
+	// A plain continuation on the same model keeps the effort of the
+	// session, when it already gives that level.
+	if targetRank == 0 && arbChoice.Unavailable == "" && strings.EqualFold(res.tool, currentTool) &&
+		domain.CanonicalModelID(res.model) == domain.CanonicalModelID(inheritedModel) {
+		res.effort = ""
+	}
+	return res, nil
+}
+
+func buildHandoffChoice(
+	reqTool, reqModel, reqReasoning, reqLevel, currentTool, inheritedModel, inheritedReasoning string,
+	arb handoffArbitrationResult,
+) (targetTool string, toolChanged bool, choice *domain.HandoffChoice, finalModel, finalReasoning string) {
+	targetTool = reqTool
+	if targetTool == "" && arb.tool != "" {
+		targetTool = arb.tool
+	}
+	if targetTool == "" {
+		targetTool = currentTool
+	}
+	toolChanged = targetTool != "" && currentTool != "" && !strings.EqualFold(targetTool, currentTool)
+
+	setChoice := func() *domain.HandoffChoice {
+		if choice == nil {
+			choice = &domain.HandoffChoice{}
+		}
+		return choice
+	}
+	if reqTool != "" || (toolChanged && arb.tool != "") {
+		setChoice().Tool = targetTool
+	}
+	if reqModel != "" {
+		m := reqModel
+		setChoice().Model = &m
+	} else if arb.model != "" {
+		m := arb.model
+		setChoice().Model = &m
+	}
+	if reqReasoning != "" {
+		r := reqReasoning
+		setChoice().Reasoning = &r
+	} else if arb.effort != "" && reqModel == "" {
+		r := arb.effort
+		setChoice().Reasoning = &r
+	}
+	if reqLevel != "" {
+		setChoice().Level = reqLevel
+	}
+
+	finalModel, finalReasoning = domain.ResolveSuccessorModelEffort(
+		choice,
+		inheritedModel,
+		inheritedReasoning,
+		toolChanged,
+		targetTool,
+	)
+	return targetTool, toolChanged, choice, finalModel, finalReasoning
+}
+
 func (s *OrchestrationService) prepareHandoffLaunch(
 	ctx context.Context,
 	sess domain.SessionDetail,
@@ -133,125 +277,30 @@ func (s *OrchestrationService) prepareHandoffLaunch(
 		return preparedHandoff{}, err
 	}
 	inheritedModel, inheritedReasoning, inheritedLevel, depth, prevSpawnParams := s.inheritedSetup(ctx, sess)
-
-	// Credit arbitration:
-	// 1. Explicit --level: arbitrate for that target rank (filtering to reqTool if also provided).
-	// 2. Omitted --tool and --model (and no --level): arbitrate for the session's current rank.
-	arbitratedTool := ""
-	arbitratedModel := ""
-	arbitratedEffort := ""
-	arbitratedProvider := ""
-	levelReason := ""
 	levelChoices, levelLegacy := s.levelConfigOf(ctx, sess.OwnerUserID)
+
 	// A model already resolved (the delayed launch of a handoff) is not arbitrated again.
+	var arb handoffArbitrationResult
 	if sess.OwnerUserID > 0 && reqModel == "" {
-		// The level of the launch holds from one relay to the next while the model of the
-		// launch still runs; the one named for the handoff wins.
-		rankToArbitrate := domain.SuccessorRank(targetRank, inheritedLevel, currentTool, inheritedModel, inheritedReasoning, levelChoices, levelLegacy)
-		if rankToArbitrate == 0 {
-			rankToArbitrate = in.UnknownRank
-		}
-		if rankToArbitrate > 0 {
-			allInstallations, instErr := s.repo.ListInstallationsByMachine(ctx, sess.MachineID)
-			if instErr != nil {
-				return preparedHandoff{}, fmt.Errorf("list installations for machine %d: %w", sess.MachineID, instErr)
-			}
-			// A failed guard read refuses.
-			choices, choicesErr := s.repo.ListInventoryChoicesByMachine(ctx, sess.MachineID)
-			if choicesErr != nil {
-				return preparedHandoff{}, fmt.Errorf("list inventory choices for machine %d: %w", sess.MachineID, choicesErr)
-			}
-			_, availableInstallations, _ := filterAvailableInstallations(allInstallations, choices)
-			installations := availableInstallations
-			if reqTool != "" {
-				var filtered []domain.Installation
-				for _, inst := range availableInstallations {
-					if strings.EqualFold(domain.NormalizeToolAlias(inst.Tool), reqTool) {
-						filtered = append(filtered, inst)
-					}
-				}
-				installations = filtered
-			}
-			installations = domain.InstallationsForProject(installations, project.accounts, project.marks)
-			if len(installations) > 0 {
-				var arbChoice *domain.ArbitrationChoice
-				var arbErr error
-				if project.marks.ClientZDR {
-					arbChoice, arbErr = s.pickForClient(ctx, clientPick{
-						OwnerUserID: sess.OwnerUserID, Rank: rankToArbitrate, Installations: installations,
-						Kind: "handoff", Project: project.marks, ToolNamed: reqTool != "",
-					})
-					if arbErr != nil {
-						return preparedHandoff{}, arbErr
-					}
-				} else {
-					if reqTool != "" {
-						arbChoice, arbErr = s.arbitrateForTool(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff")
-					} else {
-						arbChoice, arbErr = s.arbitrateForRank(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff", nil)
-					}
-				}
-				if arbErr == nil && arbChoice != nil {
-					arbitratedTool = domain.NormalizeToolAlias(arbChoice.Model.Tool)
-					arbitratedModel = strings.TrimSpace(arbChoice.Model.ID)
-					arbitratedEffort = arbChoice.Model.Effort
-					arbitratedProvider = strings.ToLower(strings.TrimSpace(arbChoice.Model.Account))
-					levelReason = arbChoice.Unavailable
-					// A plain continuation on the same model keeps the effort of the
-					// session, when it already gives that level.
-					if targetRank == 0 && arbChoice.Unavailable == "" && strings.EqualFold(arbitratedTool, currentTool) &&
-						domain.CanonicalModelID(arbitratedModel) == domain.CanonicalModelID(inheritedModel) {
-						arbitratedEffort = ""
-					}
-				}
-			}
+		arb, err = s.arbitrateHandoffLaunch(
+			ctx, sess, project, reqTool, currentTool, inheritedModel, inheritedReasoning, inheritedLevel,
+			targetRank, in.UnknownRank, levelChoices, levelLegacy,
+		)
+		if err != nil {
+			return preparedHandoff{}, err
 		}
 	}
 
-	targetTool := reqTool
-	if targetTool == "" && arbitratedTool != "" {
-		targetTool = arbitratedTool
-	}
-	if targetTool == "" {
-		targetTool = currentTool
-	}
-	toolChanged := targetTool != "" && currentTool != "" && !strings.EqualFold(targetTool, currentTool)
-
-	var choice *domain.HandoffChoice
-	setChoice := func() *domain.HandoffChoice {
+	targetTool, toolChanged, choice, finalModel, finalReasoning := buildHandoffChoice(
+		reqTool, reqModel, reqReasoning, reqLevel, currentTool, inheritedModel, inheritedReasoning, arb,
+	)
+	setChoiceModel := func(m string) {
 		if choice == nil {
 			choice = &domain.HandoffChoice{}
 		}
-		return choice
+		choice.Model = &m
 	}
-	if reqTool != "" || (toolChanged && arbitratedTool != "") {
-		setChoice().Tool = targetTool
-	}
-	if reqModel != "" {
-		m := reqModel
-		setChoice().Model = &m
-	} else if arbitratedModel != "" {
-		m := arbitratedModel
-		setChoice().Model = &m
-	}
-	if reqReasoning != "" {
-		r := reqReasoning
-		setChoice().Reasoning = &r
-	} else if arbitratedEffort != "" && reqModel == "" {
-		r := arbitratedEffort
-		setChoice().Reasoning = &r
-	}
-	if reqLevel != "" {
-		setChoice().Level = reqLevel
-	}
-
-	finalModel, finalReasoning := domain.ResolveSuccessorModelEffort(
-		choice,
-		inheritedModel,
-		inheritedReasoning,
-		toolChanged,
-		targetTool,
-	)
+	arbitratedProvider := arb.provider
 	if reqModel == "" && domain.NeedsZDRModel(project.marks, targetTool, finalModel, project.machine, project.accounts) {
 		pickRank := targetRank
 		if pickRank == 0 {
@@ -269,7 +318,7 @@ func (s *OrchestrationService) prepareHandoffLaunch(
 			finalModel = zdrChoice.Model.ID
 			finalReasoning = domain.ReconcileModelEffort(finalModel, finalReasoning)
 			arbitratedProvider = strings.ToLower(strings.TrimSpace(zdrChoice.Model.Account))
-			setChoice().Model = &finalModel
+			setChoiceModel(finalModel)
 		}
 	}
 	if err := s.checkHandoffToolNotSuspended(ctx, sess, targetTool); err != nil {
@@ -288,7 +337,7 @@ func (s *OrchestrationService) prepareHandoffLaunch(
 	if quad.Model != "" && quad.Model != finalModel {
 		finalModel = quad.Model
 		finalReasoning = domain.ReconcileModelEffort(finalModel, finalReasoning)
-		setChoice().Model = &finalModel
+		setChoiceModel(finalModel)
 	}
 	// Explicit handoff toward an exhausted or quota-paused subscription (#912),
 	// refused once the successor's account and model are resolved, unless
@@ -301,14 +350,17 @@ func (s *OrchestrationService) prepareHandoffLaunch(
 	}
 	var levelFallback *domain.LevelFallback
 	if targetRank > 0 {
+		levelReason := arb.levelReason
 		if levelReason == "" && reqReasoning != "" {
 			levelReason = "effort " + reqReasoning + " was asked"
 		}
 		levelFallback = domain.NewLevelFallback(targetRank, targetTool, finalModel, finalReasoning, levelChoices, levelLegacy, levelReason)
-		setChoice().Fallback = levelFallback
+		if choice == nil {
+			choice = &domain.HandoffChoice{}
+		}
+		choice.Fallback = levelFallback
 	}
 	isolation := domain.IsolationForSuccessor(prevSpawnParams, targetTool, toolChanged)
-
 	fallbackCredit := strings.TrimSpace(in.HandoffNote) != "" && strings.EqualFold(strings.TrimSpace(in.TriggerKind), "auto")
 
 	// The level kept is recorded on the successor, unless an effort was asked for it: the
@@ -319,23 +371,26 @@ func (s *OrchestrationService) prepareHandoffLaunch(
 	}
 
 	return preparedHandoff{
-		Tool:            targetTool,
-		Model:           finalModel,
-		Reasoning:       finalReasoning,
-		Level:           effectiveLevel,
-		Isolation:       isolation,
-		CurrentTool:     currentTool,
-		CurrentModel:    inheritedModel,
-		CurrentEffort:   inheritedReasoning,
-		LevelFallback:   levelFallback,
-		Project:         project,
-		TargetInstID:    quad.InstID,
-		TargetAccountID: quad.AccountID,
-		Provider:        quad.Provider,
-		Depth:           depth,
-		ToolChanged:     toolChanged,
-		Choice:          choice,
-		FallbackCredit:  fallbackCredit,
+		Tool:                  targetTool,
+		Model:                 finalModel,
+		Reasoning:             finalReasoning,
+		Level:                 effectiveLevel,
+		Isolation:             isolation,
+		CurrentTool:           currentTool,
+		CurrentModel:          inheritedModel,
+		CurrentEffort:         inheritedReasoning,
+		LevelFallback:         levelFallback,
+		Project:               project,
+		TargetInstID:          quad.InstID,
+		TargetAccountID:       quad.AccountID,
+		Provider:              quad.Provider,
+		Depth:                 depth,
+		ToolChanged:           toolChanged,
+		Choice:                choice,
+		FallbackCredit:        fallbackCredit,
+		Arbitrated:            arb.arbitrated,
+		ArbitratedSaturated:   arb.saturated,
+		ArbitratedUnavailable: arb.unavailable,
 	}, nil
 }
 
