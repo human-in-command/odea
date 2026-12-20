@@ -27,6 +27,9 @@ type usageComputedView struct {
 	loadErr error
 	// handoffs is nil when the handoffs could not be read: unknown, not "none".
 	handoffs *apiv3.UsageHandoffsSummary
+	// subscriptions is nil when its inputs could not be read, same reason.
+	subscriptions *apiv3.UsageSubscriptionsSummary
+	headline      *apiv3.UsageHeadline
 }
 
 func (rt *Router) requireUsageActor(r *http.Request) (domain.Actor, error) {
@@ -219,9 +222,26 @@ func (rt *Router) computeUsageView(
 	}
 
 	view.screen = domain.BuildUsageScreen(win, filters, domainInputs, view.snap.RepoSlots)
-	if view.snap.HandoffsLoaded {
+	if rt.deps.Sessions != nil && view.loadErr == nil {
+		now := rt.deps.Clock.Now().UTC()
+		if data, err := rt.deps.Sessions.GetUsageSubscriptionsData(ctx, actor.UserID, now); err == nil {
+			sub := domain.BuildUsageSubscriptions(data.Accounts, data.History, now.Add(-24*time.Hour), now)
+			view.subscriptions = &sub
+		}
+	}
+	// Handoffs are counted for the whole owner and cannot be bounded to spaces:
+	// an agent session never gets them, so it cannot learn what its spaces hide.
+	if view.snap.HandoffsLoaded && actor.Kind != domain.ActorSession {
 		hs := domain.BuildUsageHandoffs(usageHandoffInputs(view.snap.Handoffs), filters.Since, filters.Until)
 		view.handoffs = &hs
+	}
+	if view.loadErr == nil {
+		items := make([]apiv3.UsageSessionItem, 0, len(view.screen.Sessions))
+		for _, sess := range view.screen.Sessions {
+			items = append(items, sess.Item)
+		}
+		hl := domain.BuildUsageHeadline(items, view.screen.Compare.Total, view.subscriptions, view.handoffs, filters.Since, filters.Until)
+		view.headline = &hl
 	}
 	return view
 }
@@ -349,11 +369,13 @@ func (rt *Router) handleUsage(w http.ResponseWriter, r *http.Request) {
 		sessions = append(sessions, s.Item)
 	}
 	WriteJSON(w, http.StatusOK, apiv3.UsageResponse{
-		Now:      now.Format(time.RFC3339Nano),
-		Filter:   view.screen.Filter,
-		Handoffs: view.handoffs,
-		Rhythm:   view.screen.Rhythm,
-		Compare:  view.screen.Compare,
-		Sessions: sessions,
+		Now:           now.Format(time.RFC3339Nano),
+		Filter:        view.screen.Filter,
+		Handoffs:      view.handoffs,
+		Headline:      view.headline,
+		Subscriptions: view.subscriptions,
+		Rhythm:        view.screen.Rhythm,
+		Compare:       view.screen.Compare,
+		Sessions:      sessions,
 	})
 }

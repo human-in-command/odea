@@ -72,6 +72,10 @@ func (r *pr2aStubUsageRepo) ListOwnerHandoffUsage(context.Context, int64, time.T
 	return nil, nil
 }
 
+func (r *pr2aStubUsageRepo) ListOwnerUsageAccounts(context.Context, int64, time.Time) ([]ports.UsageAccountRow, error) {
+	return nil, nil
+}
+
 func newUsageTestRouter(repo *pr2aStubUsageRepo, now time.Time, spaces map[int64]domain.SpaceSet) *Router {
 	sessSvc := app.NewSessionService(nil, repo, nil, nil, "test")
 	return &Router{
@@ -178,6 +182,11 @@ func TestUsageEndpointAccessControlAndSpaceIsolation(t *testing.T) {
 		}
 	}
 
+	// 4b. Handoffs are owner-wide and not bounded to spaces: an agent never gets them.
+	if rec := callRouterHandler(t, rt.handleUsage, sessActor, "/api/v3/usage?window=24h"); strings.Contains(rec.Body.String(), `"handoffs"`) {
+		t.Fatalf("agent session response must not carry owner-wide handoffs: %s", rec.Body.String())
+	}
+
 	// 5. Owner operator with context=work sees the exact same single session 101 as the work agent.
 	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "owner"}
 	opRec := callRouterHandler(t, rt.handleUsage, opActor, "/api/v3/usage?window=24h&context=work")
@@ -266,11 +275,16 @@ func TestUsageRoutesParityFiltersSliceAndQueryValidation(t *testing.T) {
 		t.Fatalf("status API=%d UI=%d", recAPI.Code, recUI.Code)
 	}
 
-	// Optional Lot 2 / PR 2c blocks stay omitted in PR 2a.
+	// Blocks without a source yet stay omitted: nothing empty is served in their place.
 	apiBody := recAPI.Body.String()
-	for _, omitted := range []string{`"headline"`, `"subscriptions"`, `"handoffs"`, `"context_cost"`, `"lineage"`, `"lineage_count"`} {
+	for _, omitted := range []string{`"context_cost"`, `"lineage"`, `"lineage_count"`} {
 		if strings.Contains(apiBody, omitted) {
-			t.Fatalf("expected %s omitted from PR 2a /api/v3/usage response: %s", omitted, apiBody)
+			t.Fatalf("expected %s omitted from /api/v3/usage response: %s", omitted, apiBody)
+		}
+	}
+	for _, present := range []string{`"headline"`, `"subscriptions"`, `"handoffs"`} {
+		if !strings.Contains(apiBody, present) {
+			t.Fatalf("expected %s in /api/v3/usage response: %s", present, apiBody)
 		}
 	}
 

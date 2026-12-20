@@ -93,6 +93,19 @@ type HandoffUsageRow struct {
 	DoneAt      *time.Time
 }
 
+// UsageAccountRow is one tool account of an owner with what the usage screen
+// needs to place it among paid, free and local subscriptions.
+type UsageAccountRow struct {
+	ID                  int64
+	Provider            string
+	Label               string
+	Type                string
+	BillingTier         string
+	BillingTierOverride string
+	LastActivityAt      *time.Time
+	ActiveSeconds7d     int64
+}
+
 // SessionUsageRepository loads the durable state required by the UI usage
 // and quotas/subscriptions endpoints.
 type SessionUsageRepository interface {
@@ -106,5 +119,6 @@ type SessionUsageRepository interface {
 	ListSessionMessageCounts(ctx context.Context, sessionIDs []int64, since, until time.Time) (map[int64]SessionMessageCounts, error)
 	ListOwnerQuotaHistoryInRange(ctx context.Context, ownerUserID int64, since, until time.Time) ([]domain.QuotaHistorySample, error)
 	ListOwnerAccountUsageSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerAccountUsageSummary, error)
+	ListOwnerUsageAccounts(ctx context.Context, ownerUserID int64, now time.Time) ([]UsageAccountRow, error)
 	ListOwnerHandoffUsage(ctx context.Context, ownerUserID int64, since, until time.Time) ([]HandoffUsageRow, error)
 }

@@ -377,7 +377,7 @@ func TestBuildUsageHandoffsByCauseWithSleepApart(t *testing.T) {
 		{Trigger: HandoffTriggerAuto, State: HandoffStateDone, RequestedAt: since.Add(time.Hour), DoneAt: done(120 * time.Second)},
 		{Trigger: HandoffTriggerAuto, State: HandoffStateAbandoned, RequestedAt: since.Add(2 * time.Hour)},
 		{Trigger: HandoffTriggerManual, State: HandoffStateDone, RequestedAt: since.Add(time.Hour), DoneAt: done(30 * time.Second)},
-		{Trigger: HandoffTriggerManual, State: HandoffStateLaunch, RequestedAt: since.Add(3 * time.Hour)}, // open: not counted yet
+		{Trigger: HandoffTriggerManual, State: HandoffStateLaunch, RequestedAt: since.Add(3 * time.Hour)},             // open: not counted yet
 		{Trigger: HandoffTriggerManual, State: HandoffStateDone, RequestedAt: since.Add(-time.Hour), DoneAt: done(0)}, // before span
 		{Trigger: HandoffTriggerHibernate, State: HandoffStateDone, RequestedAt: since.Add(time.Hour)},
 		{Trigger: HandoffTriggerHibernate, State: HandoffStateAbandoned, RequestedAt: since.Add(time.Hour)},
@@ -402,5 +402,120 @@ func TestBuildUsageHandoffsByCauseWithSleepApart(t *testing.T) {
 	empty := BuildUsageHandoffs(nil, since, until)
 	if empty.MedianDurationS != nil || len(empty.ByCause) != 0 || empty.Succeeded != 0 {
 		t.Fatalf("empty = %+v, want no rows and a null median", empty)
+	}
+}
+
+func TestBuildUsageSubscriptionsFreeAndLocalEvenAtZeroCalls(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	last := now.Add(-72 * time.Hour)
+	five := int64(5)
+	accounts := []UsageAccountInput{
+		{ID: 1, Provider: "google", Label: "Free idle", Tier: apiv3.BillingTierFree, LastActivityAt: &last, ActiveSeconds7d: 90},
+		{ID: 2, Provider: "ollama", Label: "Local busy", Tier: apiv3.BillingTierLocal, Sessions24h: 2, Calls24h: &five, Sessions7d: 2, Calls7d: &five},
+		{ID: 3, Provider: "other", Label: "Free unreported", Tier: apiv3.BillingTierFree, Sessions24h: 1, Sessions7d: 1},
+		{ID: 4, Provider: "anthropic", Label: "Paid", Tier: apiv3.BillingTierPaid},
+	}
+	got := BuildUsageSubscriptions(accounts, nil, now.Add(-24*time.Hour), now)
+	if len(got.Free) != 2 || len(got.Local) != 1 || len(got.Paid) != 0 {
+		t.Fatalf("free/local/paid = %d/%d/%d, want 2/1/0", len(got.Free), len(got.Local), len(got.Paid))
+	}
+	idle := got.Free[0]
+	if idle.Calls24h == nil || *idle.Calls24h != 0 || idle.CallsMeasure24h != apiv3.MeasureMeasured {
+		t.Fatalf("idle account calls = %v (%s), want a measured 0", idle.Calls24h, idle.CallsMeasure24h)
+	}
+	if idle.LastActivityAt == nil || idle.ActiveSeconds7d != 90 {
+		t.Fatalf("idle account activity = %+v, want last activity and 90 s", idle)
+	}
+	unreported := got.Free[1]
+	if unreported.Calls24h != nil || unreported.CallsMeasure24h != apiv3.MeasureNotReported {
+		t.Fatalf("unreported account calls = %v (%s), want null not_reported", unreported.Calls24h, unreported.CallsMeasure24h)
+	}
+	if c := got.Local[0]; c.Calls24h == nil || *c.Calls24h != 5 {
+		t.Fatalf("local calls = %v, want 5", c.Calls24h)
+	}
+}
+
+func TestBuildUsageSubscriptionsPaidWindowOnlyForPaidAccounts(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	resets := now.Add(2 * time.Hour)
+	accounts := []UsageAccountInput{
+		{ID: 4, Provider: "anthropic", Label: "Paid", Tier: apiv3.BillingTierPaid},
+		{ID: 1, Provider: "google", Label: "Free", Tier: apiv3.BillingTierFree},
+	}
+	history := []QuotaHistorySample{
+		{ToolAccountID: 4, Scope: "General", Window: "5h", Utilization: 40, ResetsAt: &resets, MeasuredAt: now.Add(-time.Minute)},
+		{ToolAccountID: 1, Scope: "general", Window: "5h", Utilization: 10, ResetsAt: &resets, MeasuredAt: now.Add(-time.Minute)},
+	}
+	got := BuildUsageSubscriptions(accounts, history, now.Add(-24*time.Hour), now)
+	if len(got.Paid) != 1 || got.Paid[0].ToolAccountID != 4 {
+		t.Fatalf("paid = %+v, want only account 4", got.Paid)
+	}
+	w := got.Paid[0]
+	if w.Utilization == nil || *w.Utilization != 40 || w.Scope != "general" {
+		t.Fatalf("window = %+v, want utilization 40 and scope general", w)
+	}
+	if w.ElapsedPct == nil || *w.ElapsedPct != 60 {
+		t.Fatalf("elapsed = %v, want 60 (3 h of 5 h)", w.ElapsedPct)
+	}
+	if !w.Verdict.Valid() || w.Reserve != nil || w.CacheDurationS != nil {
+		t.Fatalf("verdict %q reserve %v cache %v: want a valid verdict and null reserve/cache", w.Verdict, w.Reserve, w.CacheDurationS)
+	}
+
+	stale := []QuotaHistorySample{{ToolAccountID: 4, Scope: "general", Window: "5h", Utilization: 40, ResetsAt: &resets, MeasuredAt: now.Add(-6 * time.Hour)}}
+	if s := BuildUsageSubscriptions(accounts, stale, now.Add(-24*time.Hour), now).Paid[0]; s.Utilization != nil {
+		t.Fatalf("a reading older than the stale delay must not be served as current, got %v", *s.Utilization)
+	}
+}
+
+func TestBuildUsageHeadlineTakesTheMostPressingVerdict(t *testing.T) {
+	t.Parallel()
+
+	since := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	until := since.Add(24 * time.Hour)
+	subs := &apiv3.UsageSubscriptionsSummary{Paid: []apiv3.UsagePaidQuotaWindow{
+		{ToolAccountID: 1, AccountLabel: "A", Scope: "general", Window: "5h", Verdict: apiv3.QuotaForecastVerdictHolds},
+		{ToolAccountID: 2, AccountLabel: "B", Scope: "general", Window: "week", Verdict: apiv3.QuotaForecastVerdictLikelyRunsOut},
+		{ToolAccountID: 3, AccountLabel: "C", Scope: "general", Window: "5h", Verdict: apiv3.QuotaForecastVerdictUnknown},
+	}}
+	h := BuildUsageHeadline(nil, apiv3.UsageMeasureTotals{}, subs, nil, since, until)
+	if h.Case != apiv3.UsageHeadlineRunsOut || h.PrimaryAccountID == nil || *h.PrimaryAccountID != 2 || h.AffectedCount != 1 {
+		t.Fatalf("headline = %+v, want runs_out on account 2 with 1 affected", h)
+	}
+	if none := BuildUsageHeadline(nil, apiv3.UsageMeasureTotals{}, nil, nil, since, until); none.Case != apiv3.UsageHeadlineInsufficient || none.PrimaryAccountID != nil {
+		t.Fatalf("no paid window = %+v, want insufficient without a primary account", none)
+	}
+	full := &apiv3.UsageSubscriptionsSummary{Paid: []apiv3.UsagePaidQuotaWindow{{ToolAccountID: 4, Verdict: apiv3.QuotaForecastVerdictFull}}}
+	if f := BuildUsageHeadline(nil, apiv3.UsageMeasureTotals{}, full, nil, since, until); f.Case != apiv3.UsageHeadlineExhausted {
+		t.Fatalf("full verdict = %q, want exhausted", f.Case)
+	}
+}
+
+func TestBuildUsageHeadlineCallsAndSharesByTier(t *testing.T) {
+	t.Parallel()
+
+	since := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	until := since.Add(24 * time.Hour)
+	paid, free := apiv3.BillingTierPaid, apiv3.BillingTierFree
+	sess := func(tier *apiv3.BillingTier, calls *int64) apiv3.UsageSessionItem {
+		return apiv3.UsageSessionItem{BillingTier: tier, Measures: apiv3.UsageMeasureTotals{Calls: calls}}
+	}
+	h := BuildUsageHeadline([]apiv3.UsageSessionItem{sess(&paid, i64p(30)), sess(&free, i64p(10))}, apiv3.UsageMeasureTotals{}, nil, nil, since, until)
+	if h.PaidCalls == nil || *h.PaidCalls != 30 || h.LocalCalls == nil || *h.LocalCalls != 0 {
+		t.Fatalf("calls paid/local = %v/%v, want 30 and a measured 0", h.PaidCalls, h.LocalCalls)
+	}
+	if h.PaidSharePct == nil || *h.PaidSharePct != 75 || h.FreeSharePct == nil || *h.FreeSharePct != 25 {
+		t.Fatalf("shares = %v/%v, want 75/25", h.PaidSharePct, h.FreeSharePct)
+	}
+	partial := BuildUsageHeadline([]apiv3.UsageSessionItem{sess(&paid, i64p(30)), sess(&free, nil)}, apiv3.UsageMeasureTotals{}, nil, nil, since, until)
+	if partial.FreeCalls != nil || partial.PaidSharePct != nil {
+		t.Fatalf("an unreported tier must give null calls and no share, got free=%v share=%v", partial.FreeCalls, partial.PaidSharePct)
+	}
+	withHandoffs := BuildUsageHeadline(nil, apiv3.UsageMeasureTotals{}, nil, &apiv3.UsageHandoffsSummary{Succeeded: 3, Failed: 1, Sleep: apiv3.UsageSleepSummary{Woken: 2}}, since, until)
+	if withHandoffs.HandoffsSucceeded != 3 || withHandoffs.HandoffsTotal != 4 || withHandoffs.WakesCount != 2 {
+		t.Fatalf("handoffs = %d/%d wakes %d, want 3/4 and 2", withHandoffs.HandoffsSucceeded, withHandoffs.HandoffsTotal, withHandoffs.WakesCount)
 	}
 }

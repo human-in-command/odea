@@ -165,3 +165,59 @@ func parseUsageSpawnLaunches(actions []ports.SessionSpawnActionRow) (map[int64]S
 	}
 	return launches, tids
 }
+
+// UsageSubscriptionsData is what the subscriptions block of the usage screen
+// reads: the owner's accounts with their 24h and 7d activity, and the quota
+// history long enough for a forecast.
+type UsageSubscriptionsData struct {
+	Accounts []domain.UsageAccountInput
+	History  []domain.QuotaHistorySample
+}
+
+// usageQuotaHistorySpan is the history a quota forecast learns from (a window
+// longer than a week learns from more than a month).
+const usageQuotaHistorySpan = 35 * 24 * time.Hour
+
+// GetUsageSubscriptionsData loads the subscriptions inputs. Any failed read
+// returns an error: unknown must not look like "no subscription".
+func (s *SessionService) GetUsageSubscriptionsData(ctx context.Context, ownerUserID int64, now time.Time) (UsageSubscriptionsData, error) {
+	rows, err := s.sessions.ListOwnerUsageAccounts(ctx, ownerUserID, now)
+	if err != nil {
+		return UsageSubscriptionsData{}, err
+	}
+	summary, err := s.sessions.ListOwnerAccountUsageSummary(ctx, ownerUserID, now)
+	if err != nil {
+		return UsageSubscriptionsData{}, err
+	}
+	history, err := s.sessions.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, now.Add(-usageQuotaHistorySpan), now)
+	if err != nil {
+		return UsageSubscriptionsData{}, err
+	}
+	accounts := make([]domain.UsageAccountInput, 0, len(rows))
+	for _, r := range rows {
+		acc := domain.ToolAccount{
+			Type:                r.Type,
+			BillingTier:         domain.BillingTier(r.BillingTier),
+			BillingTierOverride: domain.BillingTier(r.BillingTierOverride),
+		}
+		in := domain.UsageAccountInput{
+			ID: r.ID, Provider: r.Provider, Label: r.Label,
+			Tier:            domain.EffectiveAccountBillingTier(acc),
+			LastActivityAt:  r.LastActivityAt,
+			ActiveSeconds7d: r.ActiveSeconds7d,
+		}
+		if sum, ok := summary.ByAccount[r.ID]; ok {
+			in.Sessions24h, in.Sessions7d = int(sum.Last24h.Sessions), int(sum.Last7d.Sessions)
+			if sum.Last24h.RequestsReported {
+				v := sum.Last24h.Requests
+				in.Calls24h = &v
+			}
+			if sum.Last7d.RequestsReported {
+				v := sum.Last7d.Requests
+				in.Calls7d = &v
+			}
+		}
+		accounts = append(accounts, in)
+	}
+	return UsageSubscriptionsData{Accounts: accounts, History: history}, nil
+}
