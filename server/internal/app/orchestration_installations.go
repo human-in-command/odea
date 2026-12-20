@@ -219,6 +219,11 @@ func (s *OrchestrationService) resolveInstallationLegacyAccountInTx(txCtx contex
 	}
 	var accID *int64
 	key := strings.TrimSpace(item.AccountKey)
+	if key == "" && !domain.IsKeylessProvider(prov) {
+		// No credential was reported for a provider that requires one: never
+		// create a `<provider>:default` card or bind to another machine's key.
+		return nil, nil
+	}
 	if key == "" {
 		if existingAcc, ok := s.soleProviderAccount(txCtx, actor.UserID, prov); ok {
 			id := existingAcc.ID
@@ -297,6 +302,10 @@ func (s *OrchestrationService) attachInstallationAccountsInTx(txCtx context.Cont
 		return saved, nil
 	}
 	if accID == nil {
+		if err := s.repo.SyncInstallationAccounts(txCtx, saved.ID, nil); err != nil {
+			return domain.Installation{}, err
+		}
+		saved.Accounts = nil
 		return saved, nil
 	}
 	var legacyModels []byte
