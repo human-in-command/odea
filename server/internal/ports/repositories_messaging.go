@@ -13,6 +13,7 @@ type MessagingRepository interface {
 	PublicAgentNameResolver
 	ThreadZDRRepository
 	ThreadEntryMandateRepository
+	ThreadReadRepository
 
 	// Identity and multi-org scope resolution.
 	ListUserTeamIDs(ctx context.Context, userID int64) ([]int64, error)

@@ -2,10 +2,7 @@ package httpapi
 
 import (
 	"context"
-	"fmt"
-
-	"odea/server/internal/domain"
-	"odea/shared/apiv3"
+	"errors"
 )
 
 type uiThreadMeta struct {
@@ -22,25 +19,23 @@ type uiThreadMeta struct {
 }
 
 func (rt *Router) loadVisibleThread(ctx context.Context, userID, threadID int64) (uiThreadMeta, error) {
-	if err := rt.requireDB(); err != nil {
+	if rt.deps.Messaging == nil {
+		return uiThreadMeta{}, errors.New("messaging service not configured")
+	}
+	m, err := rt.deps.Messaging.LoadVisibleThread(ctx, userID, threadID)
+	if err != nil {
 		return uiThreadMeta{}, err
 	}
-	var m uiThreadMeta
-	err := rt.deps.DB.QueryRow(ctx, `
-		SELECT t.id, t.subject, t.goal, t.state, t.scope, t.owner_user_id,
-		       t.team_id, t.team_visibility, t.access, t.created_by
-		FROM threads t
-		WHERE t.id = $1
-		  AND `+userSeesThreadSQL("t", "$2")+`
-	`, threadID, userID).Scan(
-		&m.ID, &m.Subject, &m.Goal, &m.State, &m.Scope,
-		&m.OwnerUserID, &m.TeamID, &m.TeamVisibility, &m.Access, &m.CreatedBy,
-	)
-	if err != nil {
-		if isNoRows(err) {
-			return uiThreadMeta{}, domain.NotFound(apiv3.CodeNotFound, "Thread was not found.", "Verify the thread ID.")
-		}
-		return uiThreadMeta{}, fmt.Errorf("load thread %d: %w", threadID, err)
-	}
-	return m, nil
+	return uiThreadMeta{
+		ID:             m.ID,
+		Subject:        m.Subject,
+		Goal:           m.Goal,
+		State:          m.State,
+		Scope:          m.Scope,
+		OwnerUserID:    m.OwnerUserID,
+		TeamID:         m.TeamID,
+		TeamVisibility: m.TeamVisibility,
+		Access:         m.Access,
+		CreatedBy:      m.CreatedBy,
+	}, nil
 }
