@@ -134,7 +134,7 @@ function armLoop() {
 }
 
 /** Starts the passive front sensors only once (LongTasks, loop drift, gestures, sending). */
-export function startTelemetrie() {
+export function startTelemetry() {
   if (started) return;
   started = true;
 

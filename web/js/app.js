@@ -27,7 +27,7 @@ import { startPlans } from './plans.js';
 import { followRevisionActivity, startActivity } from './activity.js';
 import { startSuccessorAuto } from './auto-handoff.js';
 import { startContextFilter, syncContextFilterView } from './context-filter.js';
-import { startTelemetrie } from './telemetry.js';
+import { startTelemetry } from './telemetry.js';
 import { askMachines } from './machines.js';
 import { projectsTarget } from './repositories-pure.js';
 import { noMachine } from './first-day-pure.js';
@@ -299,7 +299,7 @@ function showApp(user, ready) {
   startActivity();
   startSuccessorAuto();
   startContextFilter();
-  startTelemetrie();
+  startTelemetry();
   followMachines();
   startPolling();
   startSse();

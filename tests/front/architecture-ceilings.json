@@ -1,16 +1,12 @@
 {
   "french_identifiers": {
-    "for-you-questions.js": 1,
     "network-electrons.js": 1,
     "network-frame.js": 1,
     "network-g5-layout-pure.js": 2,
     "network-loop.js": 3,
     "network-style-3d.js": 1,
     "network-style.js": 1,
-    "outils.js": 2,
-    "participant-picker-models.js": 1,
-    "readers-office.js": 1,
-    "telemetry.js": 1
+    "outils.js": 2
   },
   "import_cycle_edges": {
     "decks-screen-actions.js": 1,
