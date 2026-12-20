@@ -33,6 +33,9 @@
     "server/internal/app/worker_service.go": 0
   },
   "app_ports_assertions_total": 0,
+  "flat_app_files": 193,
+  "flat_httpapi_files": 267,
+  "flat_ports_files": 88,
   "forbidden_imports": {
     "server/internal/adapters/httpapi/block_panels.go": {
       "github.com/jackc/pgx/v5": 1
@@ -477,6 +480,18 @@
     "server/internal/app/task_delivery_service.go": 204,
     "server/internal/app/turn_failure.go": 260
   },
+  "ports_oversized_interfaces": {
+    "AuthRepository": 40,
+    "ContentRepository": 182,
+    "MachineRepository": 59,
+    "MessagingRepository": 159,
+    "OrchestrationRepository": 151,
+    "ProjectsRepository": 85,
+    "SessionRepository": 77,
+    "UIRepository": 229,
+    "WorkerRepository": 76
+  },
+  "ports_oversized_interfaces_count": 9,
   "server_regexp_calls": {
     "server/internal/adapters/httpapi/for_you_repo_approvals.go": 0,
     "server/internal/adapters/httpapi/handlers_content.go": 0,

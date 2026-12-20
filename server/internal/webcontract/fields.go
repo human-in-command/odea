@@ -48,7 +48,7 @@ func (r *Renderer) object(st *types.Struct, multiline bool) string {
 // empty value is never null when present, so omission drops the null.
 func (r *Renderer) field(f jsonField) (string, bool) {
 	t := r.expr(f.typ)
-	if types.IsInterface(f.typ) && t.text != untyped && r.nullableFields[f.pos] {
+	if types.IsInterface(f.typ) && t.text != untyped && r.nullableFields[f.obj] {
 		t.null = true
 	}
 	if f.quoted && isScalar(f.typ) {

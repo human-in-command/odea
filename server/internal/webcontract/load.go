@@ -17,6 +17,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
+	"strings"
 )
 
 // Package is one type-checked Go package: its syntax and the types of every expression.
@@ -101,6 +103,62 @@ func (p *Package) packageFor(target *types.Package) (*Package, error) {
 	dep.deps = p.deps
 	p.deps[path] = dep
 	return dep, nil
+}
+
+// subpackages returns p followed by every imported package whose import path
+// lies under p's import path (loaded via packageFor), sorted by path.
+func (p *Package) subpackages() ([]*Package, error) {
+	out := []*Package{p}
+	if p == nil || p.Types == nil {
+		return out, nil
+	}
+	prefix := p.Types.Path() + "/"
+	seen := map[string]bool{p.Types.Path(): true}
+	var subs []*Package
+	var visit func(cur *Package) error
+	visit = func(cur *Package) error {
+		if cur == nil || cur.Types == nil {
+			return nil
+		}
+		for _, imp := range cur.Types.Imports() {
+			impPath := imp.Path()
+			if seen[impPath] || !strings.HasPrefix(impPath, prefix) {
+				continue
+			}
+			seen[impPath] = true
+			dep, err := p.packageFor(imp)
+			if err != nil {
+				return err
+			}
+			subs = append(subs, dep)
+			if err := visit(dep); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := visit(p); err != nil {
+		return nil, err
+	}
+	sort.Slice(subs, func(i, j int) bool { return subs[i].Types.Path() < subs[j].Types.Path() })
+	return append(out, subs...), nil
+}
+
+// positionFor resolves pos using the FileSet of obj's owning package when
+// loaded via packageFor, falling back to p.Fset.
+func (p *Package) positionFor(obj types.Object, pos token.Pos) token.Position {
+	if p == nil {
+		return token.Position{}
+	}
+	if obj != nil && obj.Pkg() != nil {
+		if owner, err := p.packageFor(obj.Pkg()); err == nil && owner != nil && owner.Fset != nil {
+			return owner.Fset.Position(pos)
+		}
+	}
+	if p.Fset == nil {
+		return token.Position{}
+	}
+	return p.Fset.Position(pos)
 }
 
 // Check type-checks already parsed files as the package path.
