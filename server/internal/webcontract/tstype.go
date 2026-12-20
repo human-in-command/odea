@@ -2,6 +2,7 @@ package webcontract
 
 import (
 	"fmt"
+	"go/token"
 	"go/types"
 	"sort"
 	"strings"
@@ -57,11 +58,12 @@ func (t tsType) elem() string {
 
 // Renderer turns Go types into TypeScript declarations.
 type Renderer struct {
-	target   *types.Package
-	declared func(fn *types.Func) (string, bool)
-	decls    map[string]string
-	owners   map[string]string
-	errs     []string
+	target         *types.Package
+	declared       func(fn *types.Func) (string, bool)
+	nullableFields map[token.Pos]bool
+	decls          map[string]string
+	owners         map[string]string
+	errs           []string
 }
 
 // NewRenderer renders types for the target package. declared returns the

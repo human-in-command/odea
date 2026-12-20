@@ -99,7 +99,7 @@ func validateInstallationAccountInput(ai InstallationAccountInput, idx int, tool
 			apiv3.FieldProblem{Name: "accounts", Problem: "invalid account_type"},
 		)
 	}
-	if strings.TrimSpace(ai.BillingTier) != "" && !domain.IsValidBillingTier(ai.BillingTier) {
+	if strings.TrimSpace(string(ai.BillingTier)) != "" && !domain.IsValidBillingTier(string(ai.BillingTier)) {
 		return "", "", domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			fmt.Sprintf("accounts[%d].billing_tier %q is invalid.", idx, ai.BillingTier),
@@ -145,7 +145,7 @@ func (s *OrchestrationService) resolveInstallationAccountInTx(txCtx context.Cont
 	if acc.ID != 0 {
 		return acc, nil
 	}
-	tier := domain.BillingTier(strings.TrimSpace(ai.BillingTier))
+	tier := domain.BillingTier(strings.TrimSpace(string(ai.BillingTier)))
 	if key == "" {
 		key = prov + ":default"
 		if tier == "" {

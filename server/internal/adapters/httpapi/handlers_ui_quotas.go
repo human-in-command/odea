@@ -30,8 +30,15 @@ type quotaDedupEntry struct {
 	payload    uiQuotaWindowItem
 }
 
-// quotaCaps is the raw capabilities JSONB of an account, parsed.
-type quotaCaps = map[string]any
+// quotaCaps is the subset of an account's raw capabilities JSONB the quotas
+// view reads by name (provider label, plan), plus the raw document for the
+// connector-declared machines object, whose shape the server never defines.
+type quotaCaps struct {
+	ProviderLabel    string         `json:"provider_label"`
+	ProviderLabelAlt string         `json:"provider_libelle"`
+	Plan             string         `json:"plan"`
+	Raw              map[string]any `json:"-"`
+}
 
 // quotaAccount bundles one scanned account row with everything derived from
 // it, so the loaders pass one value per account instead of parallel maps.
@@ -47,6 +54,7 @@ func quotaAccountCaps(capsRaw []byte) quotaCaps {
 	var caps quotaCaps
 	if len(capsRaw) > 0 {
 		_ = json.Unmarshal(capsRaw, &caps)
+		_ = json.Unmarshal(capsRaw, &caps.Raw)
 	}
 	return caps
 }
@@ -54,13 +62,13 @@ func quotaAccountCaps(capsRaw []byte) quotaCaps {
 // newQuotaAccountEntry builds the response entry of one scanned account row.
 func newQuotaAccountEntry(s quotaAccountScan, caps quotaCaps) *uiQuotaAccountItem {
 	provLabel := providerDisplayLabel(s.provider)
-	if pl, _ := caps["provider_label"].(string); strings.TrimSpace(pl) != "" {
+	if pl := caps.ProviderLabel; strings.TrimSpace(pl) != "" {
 		provLabel = pl
-	} else if pl, _ := caps["provider_libelle"].(string); strings.TrimSpace(pl) != "" {
+	} else if pl := caps.ProviderLabelAlt; strings.TrimSpace(pl) != "" {
 		provLabel = pl
 	}
 	var planVal *string
-	if p, _ := caps["plan"].(string); strings.TrimSpace(p) != "" {
+	if p := caps.Plan; strings.TrimSpace(p) != "" {
 		planVal = &p
 	}
 	detectedTier := domain.NormalizeBillingTier(domain.BillingTier(s.billingTier), s.typ)
@@ -82,7 +90,7 @@ func newQuotaAccountEntry(s quotaAccountScan, caps quotaCaps) *uiQuotaAccountIte
 		ManualOnly:            s.manualOnly,
 		Suspended:             s.suspended,
 		AutoPick:              domain.EffectiveAutoPick(s.autoPickState, effectiveTier),
-		Machines:              extractAccountMachinesJSON(caps),
+		Machines:              extractAccountMachinesJSON(caps.Raw),
 		Quotas:                make([]uiQuotaWindowItem, 0),
 		Windows:               make([]uiQuotaWindowItem, 0),
 	}
@@ -147,7 +155,7 @@ func quotaWindowCandidate(scope, windowName, source, rel string, util *float64, 
 		hasUtil:    hasUtil,
 		payload: uiQuotaWindowItem{
 			Scope:       normScope,
-			Window:      domain.UsageWindowName(normWin),
+			Window:      normWin,
 			Utilization: util,
 			Unit:        domain.QuotaUnit(quotaUnit(normWin)),
 			Official:    normRel == "official",
@@ -254,7 +262,7 @@ func (rt *Router) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 		}
 		entry.Quotas = wins
 		entry.Windows = wins
-		entry.QuotaReadable = buildQuotaReadableJSON(anyToRawMap(acc.caps), latestMeasured, now)
+		entry.QuotaReadable = buildQuotaReadableJSON(anyToRawMap(acc.caps.Raw), latestMeasured, now)
 		marks := accountMarksMap[id]
 		entry.ZDR = domain.ZDRMark(marks.ZDR.Wire())
 		entry.Supervised = marks.Supervised
@@ -354,7 +362,7 @@ func (rt *Router) handleUIQuotasHistory(w http.ResponseWriter, r *http.Request) 
 			AccountID:     accID,
 			ToolAccountID: accID,
 			Scope:         scope,
-			Window:        domain.UsageWindowName(normalizeQuotaWindow(windowName)),
+			Window:        normalizeQuotaWindow(windowName),
 			Utilization:   util,
 			ResetsAt:      nullableTimeStr(resetsAt),
 			MeasuredAt:    measuredAt.UTC().Format(time.RFC3339Nano),

@@ -115,8 +115,8 @@ export function renderSpawnRefusal(d) {
   // A chain's final failure also lists what was refused before (#1007 B).
   const refusals = chainRefusalList(d);
   if (refusals) reason = reason ? `${reason}. ${tp('ev.chain_failures', { liste: refusals })}` : tp('ev.chain_failures', { liste: refusals });
-  const texte = reason ? (isEn ? `${headline}: ${reason}` : `${headline} : ${reason}`) : headline;
-  return { famille: 'echec', ton: 'warn', qui: null, texte };
+  const text = reason ? (isEn ? `${headline}: ${reason}` : `${headline} : ${reason}`) : headline;
+  return { famille: 'echec', ton: 'warn', qui: null, texte: text };
 }
 
 export function isStructuredSpawnRefusal(event, d) {

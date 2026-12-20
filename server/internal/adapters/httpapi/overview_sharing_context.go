@@ -153,13 +153,13 @@ func overviewSharingActive(liaisons []uiOverviewLiaison, teams []uiOverviewTeam,
 			active = true
 		}
 		for _, th := range t.SharedThreads {
-			if openThreadState(th.State) {
+			if openThreadState(string(th.State)) {
 				active = true
 			}
 		}
 	}
 	for _, t := range threads {
-		if !active && openThreadState(t.State) && (t.Sharing != nil || t.TeamID != nil) {
+		if !active && openThreadState(string(t.State)) && (t.Sharing != nil || t.TeamID != nil) {
 			active = true
 		}
 	}

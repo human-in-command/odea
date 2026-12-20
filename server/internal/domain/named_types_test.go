@@ -1,6 +1,10 @@
 package domain
 
-import "testing"
+import (
+	"os"
+	"strings"
+	"testing"
+)
 
 func TestNamedTypesValid(t *testing.T) {
 	t.Parallel()
@@ -163,7 +167,7 @@ func TestNamedTypesValid(t *testing.T) {
 	if !DeckFeedbackState("filed").Valid() || DeckFeedbackState("closed").Valid() {
 		t.Fatal("DeckFeedbackState.Valid")
 	}
-	if !ChoiceKind("repository").Valid() || ChoiceKind("unknown").Valid() {
+	if !ChoiceKind("repository").Valid() || !ChoiceKind("repository_zdr").Valid() || ChoiceKind("unknown").Valid() {
 		t.Fatal("ChoiceKind.Valid")
 	}
 	if !ChoiceState("confirmed").Valid() || ChoiceState("pending").Valid() {
@@ -315,8 +319,53 @@ func TestNamedTypesValid(t *testing.T) {
 	if !QuotaForecastVerdict("likely_holds").Valid() || QuotaForecastVerdict("maybe").Valid() {
 		t.Fatal("QuotaForecastVerdict.Valid")
 	}
-	if !CapabilityScope("session").Valid() || CapabilityScope("org").Valid() {
+	if !CapabilityScope("session").Valid() || !CapabilityScope("account").Valid() || CapabilityScope("org").Valid() {
 		t.Fatal("CapabilityScope.Valid")
+	}
+	if !ActivityState("working").Valid() || ActivityState("busy").Valid() {
+		t.Fatal("ActivityState.Valid")
+	}
+	if !CapabilityEntryKind("yes").Valid() || CapabilityEntryKind("no").Valid() {
+		t.Fatal("CapabilityEntryKind.Valid")
+	}
+	if !EffortLevel("xhigh").Valid() || EffortLevel("huge").Valid() {
+		t.Fatal("EffortLevel.Valid")
+	}
+	if !HumanPresenceState("online").Valid() || HumanPresenceState("available").Valid() {
+		t.Fatal("HumanPresenceState.Valid")
+	}
+	if !GatewayPresenceState("seen").Valid() || GatewayPresenceState("online").Valid() {
+		t.Fatal("GatewayPresenceState.Valid")
+	}
+	if !MachineKind("application").Valid() || MachineKind("phone").Valid() {
+		t.Fatal("MachineKind.Valid")
+	}
+	if !CognitiveLevel("expert").Valid() || CognitiveLevel("high").Valid() {
+		t.Fatal("CognitiveLevel.Valid")
+	}
+	if !SessionEndMode("agora_only").Valid() || SessionEndMode("agora_seul").Valid() {
+		t.Fatal("SessionEndMode.Valid")
+	}
+	if !SessionEndReasonCode("session_asleep").Valid() || SessionEndReasonCode("offline").Valid() {
+		t.Fatal("SessionEndReasonCode.Valid")
+	}
+	if !InstallationAccountStatus("ready").Valid() || InstallationAccountStatus("up").Valid() {
+		t.Fatal("InstallationAccountStatus.Valid")
+	}
+	if !DeliveryItemKind("breadcrumb").Valid() || DeliveryItemKind("event").Valid() {
+		t.Fatal("DeliveryItemKind.Valid")
+	}
+	if !EffectiveWakeMode("on_message").Valid() || EffectiveWakeMode("webhook").Valid() {
+		t.Fatal("EffectiveWakeMode.Valid")
+	}
+	if !BillingTier("free").Valid() || BillingTier("pro").Valid() {
+		t.Fatal("BillingTier.Valid")
+	}
+	if !GuideStepState("current").Valid() || GuideStepState("next").Valid() {
+		t.Fatal("GuideStepState.Valid")
+	}
+	if !GuideAgentState("ready").Valid() || GuideAgentState("installed").Valid() {
+		t.Fatal("GuideAgentState.Valid")
 	}
 	if !DeckState("reviewed").Valid() || DeckState("unknown").Valid() {
 		t.Fatal("DeckState.Valid")
@@ -330,6 +379,53 @@ func TestNamedTypesValid(t *testing.T) {
 	for _, ev := range []MessageEvent{"closed_no_agent", "gateway_proposal", "gateway_proposal_decided", "invite_approved", "invite_pending", "invite_refused", "question_reminder", "secret_for_human", "effort", "step_added"} {
 		if !ev.Valid() {
 			t.Fatalf("MessageEvent(%q).Valid = false", ev)
+		}
+	}
+	if !AgentFeedbackStatus("triaged").Valid() || AgentFeedbackStatus("closed").Valid() {
+		t.Fatal("AgentFeedbackStatus.Valid")
+	}
+	if !ArbitrationKind("handoff").Valid() || ArbitrationKind("other").Valid() {
+		t.Fatal("ArbitrationKind.Valid")
+	}
+	if !NetworkLinkKind("runs").Valid() || NetworkLinkKind("owns").Valid() {
+		t.Fatal("NetworkLinkKind.Valid")
+	}
+	if !IncidentKind("config_drift").Valid() || IncidentKind("unknown").Valid() {
+		t.Fatal("IncidentKind.Valid")
+	}
+}
+
+func TestCapabilityScopeMatchesCapabilitiesYAML(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../../../shared/capabilities.yaml")
+	if err != nil {
+		t.Fatalf("read capabilities.yaml: %v", err)
+	}
+	porteeToScope := map[string]CapabilityScope{
+		"session":      CapabilityScopeSession,
+		"installation": CapabilityScopeInstallation,
+		"machine":      CapabilityScopeMachine,
+		"compte":       CapabilityScopeAccount,
+	}
+	seen := make(map[CapabilityScope]bool)
+	for _, line := range strings.Split(string(raw), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, "portee:") {
+			continue
+		}
+		val := strings.TrimSpace(strings.TrimPrefix(trimmed, "portee:"))
+		scope, ok := porteeToScope[val]
+		if !ok {
+			t.Fatalf("unknown portee %q in capabilities.yaml", val)
+		}
+		if !scope.Valid() {
+			t.Fatalf("CapabilityScope(%q).Valid() = false", scope)
+		}
+		seen[scope] = true
+	}
+	for _, scope := range AllCapabilityScopes() {
+		if !seen[scope] {
+			t.Fatalf("AllCapabilityScopes contains %q which is unused in capabilities.yaml", scope)
 		}
 	}
 }

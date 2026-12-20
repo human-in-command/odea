@@ -39,7 +39,7 @@ type uiUsageSessionItem struct {
 	Model           *string                        `json:"model"`
 	Reasoning       *string                        `json:"reasoning"`
 	ByReasoning     []domain.UsageReasoningSlice   `json:"by_reasoning"`
-	Level           *string                        `json:"level"`
+	Level           *domain.CognitiveLevel         `json:"level"`
 	Engine          string                         `json:"engine"`
 	ToolAccountID   *int64                         `json:"tool_account_id"`
 	Provider        string                         `json:"provider"`
@@ -132,6 +132,12 @@ func usageStrPtr(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+// usageLevelPtr wraps a closed-list level slug as a typed pointer.
+func usageLevelPtr(s string) *domain.CognitiveLevel {
+	v := domain.CognitiveLevel(s)
+	return &v
 }
 
 // usageTimeStrPtr mirrors nullableTime: a nil time serializes as null, otherwise

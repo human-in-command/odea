@@ -44,7 +44,11 @@ type sessionUsageSummaryJSON struct {
 }
 
 // sessionEffortSummaryJSON is the measured reasoning effort of a session.
+// Level is the reasoning effort slug the tool/connector declared (for example
+// "low", "xhigh", "refused-level"): the connector owns this free text, it is
+// not a closed server list, so it stays a plain string.
 type sessionEffortSummaryJSON struct {
+	// exception: connector-owned reasoning-effort slug (free text), not a closed server list.
 	Level  string `json:"level"`
 	Source string `json:"source"`
 }

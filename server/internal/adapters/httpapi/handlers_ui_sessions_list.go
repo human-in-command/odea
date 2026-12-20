@@ -161,6 +161,12 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 	isSpawned := bCtx.snap.SpawnedByAgora[sr.ID]
 	reqEffortVal, reqEndVal, compReqVal, takeoverVal := buildUISessionOptionalRefs(bCtx.snap, sr.ID)
 
+	var levelPtr *domain.CognitiveLevel
+	if lv := resolvedSessionLevelPtr(sr.AgentType, sr.Model, effortLevel, bCtx.levelChoices, bCtx.levelOverrides); lv != nil {
+		l := domain.CognitiveLevel(*lv)
+		levelPtr = &l
+	}
+
 	return uiSessionItem{
 		Usage:           buildUISessionUsage(sr),
 		ID:              sr.ID,
@@ -182,7 +188,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 		BillingTier:     sessionBillingTierPtr(sr.BillingTier),
 		Model:           sr.Model,
 		Effort:          effort,
-		Level:           resolvedSessionLevelPtr(sr.AgentType, sr.Model, effortLevel, bCtx.levelChoices, bCtx.levelOverrides),
+		Level:           levelPtr,
 		RequestedLevel:  usageStrPtr(bCtx.requestedLevels[sr.ID]),
 		HotEffort:       supportsHotEffort(sr.InstCaps, sr.Caps),
 		RequestedEffort: reqEffortVal,
@@ -198,7 +204,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 		},
 		LastSeenAt:      sr.LastSeenAt.UTC().Format(time.RFC3339Nano),
 		LastPulseAt:     usageTimeStrPtr(lastPulseAt),
-		State:           domain.SessionState(liveState),
+		State:           liveState,
 		Answer:          uiSessionAnswerFrom(answer),
 		DeliveryBlocked: sr.DelivBlocked,
 		StartedAt:       sr.StartedAt.UTC().Format(time.RFC3339Nano),
@@ -347,26 +353,26 @@ func buildUISessionEndPolicy(sr ports.UISessionListRow, isSpawned bool, delivere
 	hibernated := sr.HandoffState != nil && *sr.HandoffState == "hibernated"
 	if !domain.SessionEndable(sr.EndedAt, hibernated) {
 		return uiSessionEndPolicy{
-			Mode:       "none",
+			Mode:       domain.SessionEndMode("none"),
 			ReasonCode: "session_ended",
 		}
 	}
 	if hibernated {
 		return uiSessionEndPolicy{
-			Mode:       "agora_only",
+			Mode:       domain.SessionEndMode("agora_only"),
 			ReasonCode: "session_asleep",
 		}
 	}
 	if isSpawned {
 		return uiSessionEndPolicy{
-			Mode:       "process",
+			Mode:       domain.SessionEndMode("process"),
 			Via:        "launch",
 			ReasonCode: "session_spawned",
 		}
 	}
 	if deliverer != nil && strings.TrimSpace(*deliverer) != "" {
 		return uiSessionEndPolicy{
-			Mode:       "agora_only",
+			Mode:       domain.SessionEndMode("agora_only"),
 			ReasonCode: "process_external",
 		}
 	}
@@ -383,7 +389,7 @@ func buildUISessionActionRef(ref app.UISessionsActionRef, includeLevel bool) *ui
 		RequestedAt: ref.RequestedAt.UTC().Format(time.RFC3339Nano),
 	}
 	if includeLevel && ref.Level != "" {
-		out.Level = ref.Level
+		out.Level = domain.EffortLevel(ref.Level)
 	}
 	return out
 }

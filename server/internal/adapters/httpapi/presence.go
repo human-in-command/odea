@@ -19,9 +19,9 @@ const (
 
 // Human presence states exposed to the web interface.
 const (
-	PresenceOnline  = "online"
-	PresenceRecent  = "recent"
-	PresenceOffline = "offline"
+	PresenceOnline  = domain.HumanPresenceStateOnline
+	PresenceRecent  = domain.HumanPresenceStateRecent
+	PresenceOffline = domain.HumanPresenceStateOffline
 )
 
 type userPresenceEntry struct {
@@ -127,10 +127,10 @@ func (t *UserPresenceTracker) Snapshot(userID int64, now time.Time, fallback *ti
 // uiUserPresence is the public presence object of a human user: all four keys
 // are always on the wire, the nullable ones as null.
 type uiUserPresence struct {
-	State      string  `json:"state"`
-	LastSeenAt *string `json:"last_seen_at"`
-	SinceS     *int64  `json:"since_s"`
-	Online     bool    `json:"online"`
+	State      domain.HumanPresenceState `json:"state"`
+	LastSeenAt *string                   `json:"last_seen_at"`
+	SinceS     *int64                    `json:"since_s"`
+	Online     bool                      `json:"online"`
 }
 
 func (*uiUserPresence) isThreadDetailPresence() {}

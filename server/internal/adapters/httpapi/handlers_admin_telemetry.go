@@ -25,19 +25,19 @@ const (
 )
 
 type agentFeedbackItem struct {
-	ID          int64     `json:"id"`
-	OwnerUserID *int64    `json:"owner_user_id,omitempty"`
-	SessionID   *int64    `json:"session_id,omitempty"`
-	ActorHandle string    `json:"actor_handle"`
-	Category    string    `json:"category"`
-	Title       string    `json:"title"`
-	Detail      string    `json:"detail"`
-	Command     string    `json:"command"`
-	ThreadID    *int64    `json:"thread_id,omitempty"`
-	Status      string    `json:"status"`
-	TriageNote  string    `json:"triage_note"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID          int64                      `json:"id"`
+	OwnerUserID *int64                     `json:"owner_user_id,omitempty"`
+	SessionID   *int64                     `json:"session_id,omitempty"`
+	ActorHandle string                     `json:"actor_handle"`
+	Category    string                     `json:"category"`
+	Title       string                     `json:"title"`
+	Detail      string                     `json:"detail"`
+	Command     string                     `json:"command"`
+	ThreadID    *int64                     `json:"thread_id,omitempty"`
+	Status      domain.AgentFeedbackStatus `json:"status"`
+	TriageNote  string                     `json:"triage_note"`
+	CreatedAt   time.Time                  `json:"created_at"`
+	UpdatedAt   time.Time                  `json:"updated_at"`
 }
 
 func feedbackRowToJSON(row ports.AgentFeedbackRow) agentFeedbackItem {
@@ -51,7 +51,7 @@ func feedbackRowToJSON(row ports.AgentFeedbackRow) agentFeedbackItem {
 		Detail:      row.Detail,
 		Command:     row.Command,
 		ThreadID:    row.ThreadID,
-		Status:      row.Status,
+		Status:      domain.AgentFeedbackStatus(row.Status),
 		TriageNote:  row.TriageNote,
 		CreatedAt:   row.CreatedAt,
 		UpdatedAt:   row.UpdatedAt,
@@ -320,7 +320,7 @@ func (rt *Router) queryHandoffsTelemetry(ctx context.Context) handoffsTelemetryJ
 			ID:                 row.ID,
 			SessionID:          row.SessionID,
 			AgentID:            row.AgentID,
-			State:              row.State,
+			State:              domain.HandoffState(row.State),
 			RequesterKind:      row.RequesterKind,
 			RequesterHandle:    row.RequesterHandle,
 			EndMode:            row.EndMode,
@@ -352,7 +352,7 @@ func (rt *Router) queryArbitrationTelemetry(ctx context.Context) arbitrationTele
 
 	data := rt.deps.Auth.GetArbitrationTelemetry(ctx, telemetryRecentArbitration)
 	for _, k := range data.ByKind {
-		byKind = append(byKind, arbitrationKindCountJSON{Kind: k.Key, Count: k.Count})
+		byKind = append(byKind, arbitrationKindCountJSON{Kind: domain.ArbitrationKind(k.Key), Count: k.Count})
 	}
 	for _, tl := range data.ByTool {
 		byTool = append(byTool, arbitrationToolCountJSON{ChosenTool: tl.Key, Count: tl.Count})
@@ -365,7 +365,7 @@ func (rt *Router) queryArbitrationTelemetry(ctx context.Context) arbitrationTele
 		recent = append(recent, arbitrationRecentJSON{
 			ID:              row.ID,
 			OwnerUserID:     row.OwnerUserID,
-			Kind:            row.Kind,
+			Kind:            domain.ArbitrationKind(row.Kind),
 			RequestedLevel:  row.RequestedLevel,
 			ChosenTool:      row.ChosenTool,
 			ChosenModel:     row.ChosenModel,

@@ -12,7 +12,7 @@ func testCatalog() ToolCatalog {
 func states(g *NewcomerGuide) string {
 	out := ""
 	for _, s := range g.Steps {
-		out += s.State[:1]
+		out += string(s.State)[:1]
 	}
 	return out
 }

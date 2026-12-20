@@ -52,7 +52,7 @@ func (p incidentPayload) toDomain() (domain.ConnectorIncident, error) {
 		occurredAt = t.UTC()
 	}
 	return domain.ConnectorIncident{
-		Kind:        p.Kind,
+		Kind:        domain.IncidentKind(p.Kind),
 		Severity:    p.Severity,
 		SessionCode: p.SessionCode,
 		Agent:       p.Agent,

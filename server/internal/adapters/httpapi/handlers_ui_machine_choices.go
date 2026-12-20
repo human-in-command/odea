@@ -4,17 +4,19 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // machineChoiceItem is one persisted machine inventory decision.
 type machineChoiceItem struct {
-	DecidedAt string `json:"decided_at"`
-	DecidedBy string `json:"decided_by"`
-	ID        int64  `json:"id"`
-	Key       string `json:"key"`
-	Kind      string `json:"kind"`
-	Machine   string `json:"machine"`
-	State     string `json:"state"`
+	DecidedAt string             `json:"decided_at"`
+	DecidedBy string             `json:"decided_by"`
+	ID        int64              `json:"id"`
+	Key       string             `json:"key"`
+	Kind      domain.ChoiceKind  `json:"kind"`
+	Machine   string             `json:"machine"`
+	State     domain.ChoiceState `json:"state"`
 }
 
 // machineChoicesResponse lists all persisted inventory decisions for the operator's machines.
@@ -70,9 +72,9 @@ func (rt *Router) handleUIMachineChoices(w http.ResponseWriter, r *http.Request)
 			DecidedBy: decided,
 			ID:        id,
 			Key:       key,
-			Kind:      kind,
+			Kind:      domain.ChoiceKind(kind),
 			Machine:   machineName,
-			State:     state,
+			State:     domain.ChoiceState(state),
 		})
 	}
 	if err := rows.Err(); err != nil {

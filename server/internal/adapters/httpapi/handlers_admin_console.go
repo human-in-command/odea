@@ -60,14 +60,14 @@ type adminConsoleSystemJSON struct {
 }
 
 type adminConsoleUserJSON struct {
-	ID            int64  `json:"id"`
-	Login         string `json:"login"`
-	DisplayName   string `json:"display_name"`
-	PlatformAdmin bool   `json:"platform_admin"`
-	State         string `json:"state"`
-	MachineCount  int64  `json:"machine_count"`
-	SessionCount  int64  `json:"session_count"`
-	CreatedAt     string `json:"created_at"`
+	ID            int64                  `json:"id"`
+	Login         string                 `json:"login"`
+	DisplayName   string                 `json:"display_name"`
+	PlatformAdmin bool                   `json:"platform_admin"`
+	State         domain.OrgAccountState `json:"state"`
+	MachineCount  int64                  `json:"machine_count"`
+	SessionCount  int64                  `json:"session_count"`
+	CreatedAt     string                 `json:"created_at"`
 }
 
 type adminConsoleOrganizationJSON struct {
@@ -115,7 +115,7 @@ func (rt *Router) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Requ
 			Login:         u.Login,
 			DisplayName:   u.DisplayName,
 			PlatformAdmin: u.PlatformAdmin,
-			State:         u.State,
+			State:         domain.OrgAccountState(u.State),
 			MachineCount:  u.MachineCount,
 			SessionCount:  u.SessionCount,
 			CreatedAt:     u.CreatedAt.UTC().Format(time.RFC3339Nano),
