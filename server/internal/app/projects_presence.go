@@ -273,7 +273,7 @@ func threadThirdPartyFlags(scope ports.ThreadScopeInfo, participants []ports.Thr
 	}
 	hasThirdParty = len(activeGateways) > 0 || scope.Scope == "team" || len(distinctOwners) > 1
 	for _, gw := range activeGateways {
-		if strings.Contains(gw.CreatedBy, "@") && !strings.HasSuffix(strings.ToLower(gw.CreatedBy), "@agora") {
+		if strings.Contains(gw.CreatedBy, "@") && !strings.HasSuffix(strings.ToLower(gw.CreatedBy), "@"+domain.HumanAddressSuffix) {
 			agentOpenedGW = true
 			break
 		}

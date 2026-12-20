@@ -108,8 +108,8 @@ test('gateway_proposal and gateway_proposal_decided render localized lines in FR
   const appFR = EV.eventRendering({
     kind: 'system',
     event: 'gateway_proposal_decided',
-    event_data: { proposal_id: 3, action: 'rearm', state: 'approved', name: 'Guest reviewer', decided_by: 'operator@agora' },
-    content: 'Guest gateway "Guest reviewer" rearm proposed by builder-ai@host was approved by operator@agora',
+    event_data: { proposal_id: 3, action: 'rearm', state: 'approved', name: 'Guest reviewer', decided_by: 'operator@odea' },
+    content: 'Guest gateway "Guest reviewer" rearm proposed by builder-ai@host was approved by operator@odea',
   });
   assert.equal(appFR.famille, 'arrivee');
   assert.equal(appFR.ton, 'live');
@@ -119,7 +119,7 @@ test('gateway_proposal and gateway_proposal_decided render localized lines in FR
   const rejFR = EV.eventRendering({
     kind: 'system',
     event: 'gateway_proposal_decided',
-    event_data: { proposal_id: 4, action: 'extend', state: 'rejected', name: 'Guest reviewer', decided_by: 'operator@agora', reason: 'not needed' },
+    event_data: { proposal_id: 4, action: 'extend', state: 'rejected', name: 'Guest reviewer', decided_by: 'operator@odea', reason: 'not needed' },
     content: 'Guest gateway "Guest reviewer" extension proposed by builder-ai@host was declined by operator@odea: not needed',
   });
   assert.equal(rejFR.famille, 'sortie');
@@ -132,7 +132,7 @@ test('gateway_proposal and gateway_proposal_decided render localized lines in FR
     kind: 'system',
     event: 'gateway_proposal_decided',
     event_data: { proposal_id: 2, action: 'create', state: 'approved', gateway_id: 9 },
-    content: 'Guest gateway "External Agent" proposed by worker-ai@host was approved by operator@agora',
+    content: 'Guest gateway "External Agent" proposed by worker-ai@host was approved by operator@odea',
   });
   assert.equal(legacyFR.texte, 'Operator a approuvé la passerelle « External Agent »');
 
@@ -147,16 +147,16 @@ test('gateway_proposal and gateway_proposal_decided render localized lines in FR
   const revAppFR = EV.eventRendering({
     kind: 'system',
     event: 'gateway_proposal_decided',
-    event_data: { proposal_id: 5, action: 'revoke', state: 'approved', name: 'Guest reviewer', decided_by: 'operator@agora' },
-    content: 'Guest gateway "Guest reviewer" revocation proposed by builder-ai@host was approved by operator@agora',
+    event_data: { proposal_id: 5, action: 'revoke', state: 'approved', name: 'Guest reviewer', decided_by: 'operator@odea' },
+    content: 'Guest gateway "Guest reviewer" revocation proposed by builder-ai@host was approved by operator@odea',
   });
   assert.equal(revAppFR.texte, 'Operator a approuvé la révocation de la passerelle « Guest reviewer »');
 
   const revRejFR = EV.eventRendering({
     kind: 'system',
     event: 'gateway_proposal_decided',
-    event_data: { proposal_id: 5, action: 'revoke', state: 'rejected', name: 'Guest reviewer', decided_by: 'operator@agora', reason: 'still active' },
-    content: 'Guest gateway "Guest reviewer" revocation proposed by builder-ai@host was declined by operator@agora: still active',
+    event_data: { proposal_id: 5, action: 'revoke', state: 'rejected', name: 'Guest reviewer', decided_by: 'operator@odea', reason: 'still active' },
+    content: 'Guest gateway "Guest reviewer" revocation proposed by builder-ai@host was declined by operator@odea: still active',
   });
   assert.equal(revRejFR.texte, 'Operator a refusé la révocation de la passerelle « Guest reviewer » — still active');
 
@@ -164,8 +164,8 @@ test('gateway_proposal and gateway_proposal_decided render localized lines in FR
   const appEN = EV.eventRendering({
     kind: 'system',
     event: 'gateway_proposal_decided',
-    event_data: { proposal_id: 3, action: 'create', state: 'approved', name: 'Guest reviewer', decided_by: 'operator@agora' },
-    content: 'Guest gateway "Guest reviewer" proposed by builder-ai@host was approved by operator@agora',
+    event_data: { proposal_id: 3, action: 'create', state: 'approved', name: 'Guest reviewer', decided_by: 'operator@odea' },
+    content: 'Guest gateway "Guest reviewer" proposed by builder-ai@host was approved by operator@odea',
   });
   assert.equal(appEN.texte, 'Operator approved gateway “Guest reviewer”');
 
@@ -180,16 +180,16 @@ test('gateway_proposal and gateway_proposal_decided render localized lines in FR
   const revAppEN = EV.eventRendering({
     kind: 'system',
     event: 'gateway_proposal_decided',
-    event_data: { proposal_id: 5, action: 'revoke', state: 'approved', name: 'Guest reviewer', decided_by: 'operator@agora' },
-    content: 'Guest gateway "Guest reviewer" revocation proposed by builder-ai@host was approved by operator@agora',
+    event_data: { proposal_id: 5, action: 'revoke', state: 'approved', name: 'Guest reviewer', decided_by: 'operator@odea' },
+    content: 'Guest gateway "Guest reviewer" revocation proposed by builder-ai@host was approved by operator@odea',
   });
   assert.equal(revAppEN.texte, 'Operator approved revoking gateway “Guest reviewer”');
 
   const revRejEN = EV.eventRendering({
     kind: 'system',
     event: 'gateway_proposal_decided',
-    event_data: { proposal_id: 5, action: 'revoke', state: 'rejected', name: 'Guest reviewer', decided_by: 'operator@agora' },
-    content: 'Guest gateway "Guest reviewer" revocation proposed by builder-ai@host was declined by operator@agora',
+    event_data: { proposal_id: 5, action: 'revoke', state: 'rejected', name: 'Guest reviewer', decided_by: 'operator@odea' },
+    content: 'Guest gateway "Guest reviewer" revocation proposed by builder-ai@host was declined by operator@odea',
   });
   assert.equal(revRejEN.texte, 'Operator declined revoking gateway “Guest reviewer”');
 });
@@ -199,5 +199,5 @@ test('isGatewayParticipant filters technical gateway agents without affecting no
   assert.equal(GP.isGatewayParticipant({ handle: 'guest-abc@other', agent_type: 'invite', machine: 'other' }), true);
   assert.equal(GP.isGatewayParticipant({ handle: 'ext@gateway', agent_type: 'other', machine: 'other' }), true);
   assert.equal(GP.isGatewayParticipant({ handle: 'guest-bot@guest-box', agent_type: 'codex', machine: 'guest-box' }), false);
-  assert.equal(GP.isGatewayParticipant({ handle: 'operator@agora', agent_type: 'human', machine: 'agora' }), false);
+  assert.equal(GP.isGatewayParticipant({ handle: 'operator@odea', agent_type: 'human', machine: 'odea' }), false);
 });

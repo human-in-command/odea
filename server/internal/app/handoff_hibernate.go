@@ -49,12 +49,18 @@ func (s *OrchestrationService) inheritedSetup(ctx context.Context, sess domain.S
 }
 
 // keptSetupHandoff is the setup a warm hibernation keeps for its wake-up: the
-// tool, model, effort and level the session runs on. It arbitrates nothing and
-// refuses nothing: a sleep costs nothing, and the wake-up checks the setup and
-// arbitrates only when it is unavailable.
+// tool, model, effort and level the session runs on (deducing the level from
+// the running model when the launch had none). It arbitrates nothing and refuses
+// nothing: a sleep costs nothing, and the wake-up arbitrates at that level.
 func (s *OrchestrationService) keptSetupHandoff(ctx context.Context, sess domain.SessionDetail) preparedHandoff {
 	tool := inferSessionTool(sess.Adapter, sess.AgentType)
 	model, reasoning, level, depth, prevSpawnParams := s.inheritedSetup(ctx, sess)
+	if level == "" {
+		levelChoices, levelLegacy := s.levelConfigOf(ctx, sess.OwnerUserID)
+		if rank := domain.ContinuationRank(tool, model, reasoning, levelChoices, levelLegacy); rank > 0 {
+			level = domain.LevelRoles[rank]
+		}
+	}
 	return preparedHandoff{
 		Tool:          tool,
 		Model:         model,
@@ -66,54 +72,6 @@ func (s *OrchestrationService) keptSetupHandoff(ctx context.Context, sess domain
 		CurrentEffort: reasoning,
 		Depth:         depth,
 	}
-}
-
-// storedToolOutOfCredit reports whether every subscription serving the tool is
-// exhausted. A tool that no subscription serves is not out of credit here: the
-// launch checks refuse it on their own.
-func (s *OrchestrationService) storedToolOutOfCredit(ctx context.Context, sess domain.SessionDetail, tool string, now time.Time) (bool, error) {
-	if sess.OwnerUserID <= 0 || strings.TrimSpace(tool) == "" {
-		return false, nil
-	}
-	insts, err := s.repo.ListInstallationsByMachine(ctx, sess.MachineID)
-	if err != nil {
-		return false, fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err)
-	}
-	quotas, err := s.repo.ListQuotasByOwner(ctx, sess.OwnerUserID)
-	if err != nil {
-		return false, fmt.Errorf("list quotas for owner %d: %w", sess.OwnerUserID, err)
-	}
-	wantTool := domain.NormalizeToolAlias(tool)
-	var accountIDs []int64
-	seen := make(map[int64]bool)
-	addAccount := func(id int64) {
-		if id > 0 && !seen[id] {
-			seen[id] = true
-			accountIDs = append(accountIDs, id)
-		}
-	}
-	for _, inst := range insts {
-		if !strings.EqualFold(domain.NormalizeToolAlias(inst.Tool), wantTool) {
-			continue
-		}
-		if inst.ToolAccountID != nil {
-			addAccount(*inst.ToolAccountID)
-		}
-		for _, acc := range inst.Accounts {
-			addAccount(acc.ToolAccountID)
-		}
-	}
-	groups := make([][]domain.QuotaWindow, 0, len(accountIDs))
-	for _, id := range accountIDs {
-		var windows []domain.QuotaWindow
-		for _, q := range quotas {
-			if q.ToolAccountID == id {
-				windows = append(windows, q)
-			}
-		}
-		groups = append(groups, windows)
-	}
-	return domain.ToolOutOfCredit(groups, now), nil
 }
 
 // WakeHibernatedHandoffsForThread atomically wakes all hibernated handoffs
@@ -241,7 +199,7 @@ func (s *OrchestrationService) wakeHibernatedHandoff(ctx context.Context, handof
 		if len(claimed.Parameters) > 0 {
 			_ = json.Unmarshal(claimed.Parameters, &handoffParams)
 		}
-		prep, setupErr := s.wakeSetup(txCtx, sess, claimed, handoffParams, now)
+		prep, setupErr := s.wakeSetup(txCtx, sess, claimed, handoffParams)
 		if setupErr != nil {
 			return setupErr
 		}
@@ -269,17 +227,49 @@ func (s *OrchestrationService) wakeHibernatedHandoff(ctx context.Context, handof
 	return true, nil
 }
 
-// wakeSetup decides the setup a woken handoff launches with. The stored tool,
-// model and effort are kept unless they are unavailable (suspended, absent from
-// the machine, out of credit, refused by the project): only then is another
-// setup arbitrated at the same rank. A launch preparation with a stored model
-// does no credit arbitration, so the credit check is explicit here.
+// wakeLevelForHandoff returns the level a woken handoff arbitrates at: the
+// stored level when set, else deduced from the stored (or session) model, or
+// standard when the model is unknown.
+func (s *OrchestrationService) wakeLevelForHandoff(ctx context.Context, sess domain.SessionDetail, storedTool, storedModel, storedReasoning, storedLevel string) string {
+	if rank, ref := domain.ParseLevel(storedLevel); ref == nil && rank > 0 {
+		if slug := domain.LevelRoles[domain.LevelOfRank(rank)]; slug != "" {
+			return slug
+		}
+	}
+	tool := strings.TrimSpace(storedTool)
+	if tool == "" {
+		tool = inferSessionTool(sess.Adapter, sess.AgentType)
+	}
+	model := strings.TrimSpace(storedModel)
+	reasoning := strings.TrimSpace(storedReasoning)
+	levelChoices, levelLegacy := s.levelConfigOf(ctx, sess.OwnerUserID)
+	var rank int
+	if model != "" {
+		rank = domain.ContinuationRank(tool, model, reasoning, levelChoices, levelLegacy)
+	} else {
+		inheritedModel, inheritedReasoning, inheritedLevel, _, _ := s.inheritedSetup(ctx, sess)
+		if reasoning == "" {
+			reasoning = inheritedReasoning
+		}
+		rank = domain.SuccessorRank(0, inheritedLevel, tool, inheritedModel, reasoning, levelChoices, levelLegacy)
+	}
+	if rank > 0 {
+		if slug := domain.LevelRoles[rank]; slug != "" {
+			return slug
+		}
+	}
+	return domain.LevelRoles[domain.StandardRank]
+}
+
+// wakeSetup decides the setup a woken handoff launches with by arbitrating at
+// the stored level (deduced from the model when empty, standard when unknown)
+// through the same path as an automatic handoff. When nothing available serves
+// the wake-up, it returns an error so the handoff stays hibernated.
 func (s *OrchestrationService) wakeSetup(
 	ctx context.Context,
 	sess domain.SessionDetail,
 	claimed domain.Handoff,
 	handoffParams map[string]any,
-	now time.Time,
 ) (preparedHandoff, error) {
 	storedTool, _ := handoffParams["tool"].(string)
 	storedModel, _ := handoffParams["model"].(string)
@@ -287,46 +277,40 @@ func (s *OrchestrationService) wakeSetup(
 	storedLevel, _ := handoffParams["level"].(string)
 	storedFallback, _ := handoffParams["fallback_credit"].(bool)
 
-	prep, prepErr := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
-		Tool:        storedTool,
-		Model:       storedModel,
-		Reasoning:   storedReasoning,
-		Level:       storedLevel,
+	wakeLevel := s.wakeLevelForHandoff(ctx, sess, storedTool, storedModel, storedReasoning, storedLevel)
+	prep, err := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
+		Level:       wakeLevel,
 		Reason:      claimed.Reason,
 		TriggerKind: claimed.TriggerKind,
+		UnknownRank: domain.StandardRank,
 	})
-	storedSetup := strings.TrimSpace(storedTool) != "" || strings.TrimSpace(storedModel) != ""
-	if storedSetup {
-		outOfCredit, creditErr := s.storedToolOutOfCredit(ctx, sess, storedTool, now)
-		if creditErr != nil {
-			return preparedHandoff{}, creditErr
-		}
-		unavailable := outOfCredit || s.checkHandoffToolNotSuspended(ctx, sess, storedTool) != nil
-		if prepErr != nil || unavailable {
-			alt, altErr := s.wakeAlternative(ctx, sess, claimed, storedTool, storedLevel, unavailable)
-			switch {
-			case altErr == nil:
-				prep, prepErr = alt, nil
-			case unavailable:
-				// Nothing else serves the session: the handoff stays hibernated.
-				return preparedHandoff{}, altErr
-			}
-		}
+	if err != nil {
+		return preparedHandoff{}, err
 	}
-	if prepErr != nil {
-		var refusal error
-		prep, refusal = s.storedWakeSetup(ctx, sess, storedTool, storedModel, storedReasoning, storedLevel)
-		if refusal != nil {
-			return preparedHandoff{}, refusal
+	if sess.OwnerUserID > 0 {
+		if !prep.Arbitrated {
+			return preparedHandoff{}, fmt.Errorf("no model available for session %d at level %s", sess.ID, wakeLevel)
+		}
+		if prep.ArbitratedSaturated {
+			if prep.ArbitratedSaturatedReason != "" {
+				return preparedHandoff{}, fmt.Errorf("nothing available for session %d at level %s: %s", sess.ID, wakeLevel, prep.ArbitratedSaturatedReason)
+			}
+			return preparedHandoff{}, fmt.Errorf("all subscriptions for session %d at level %s are out of credit", sess.ID, wakeLevel)
 		}
 	}
 	if storedFallback {
 		prep.FallbackCredit = true
 	}
-	prep.LaunchChoice = domain.ChoiceOfMap(handoffParams)
-	prep.LevelFallback = levelFallbackOf(handoffParams)
-	if prep.Choice != nil {
-		prep.Choice.Fallback = prep.LevelFallback
+	if prep.Arbitrated {
+		prep.LaunchChoice = domain.ChoiceOdea
+	} else {
+		prep.LaunchChoice = domain.ChoiceOfMap(handoffParams)
+	}
+	if prep.LevelFallback == nil {
+		prep.LevelFallback = levelFallbackOf(handoffParams)
+		if prep.Choice != nil {
+			prep.Choice.Fallback = prep.LevelFallback
+		}
 	}
 
 	// Re-verify non-suspended tool and allowed repository before spawning.
@@ -337,90 +321,6 @@ func (s *OrchestrationService) wakeSetup(
 	if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, prep.Tool); err != nil {
 		return preparedHandoff{}, err
 	}
-	return prep, nil
-}
-
-// wakeAlternative arbitrates another setup at the rank of the stored one. When
-// the stored tool is unavailable, an alternative that is the same tool (or no
-// tool at all) is no alternative.
-func (s *OrchestrationService) wakeAlternative(
-	ctx context.Context,
-	sess domain.SessionDetail,
-	claimed domain.Handoff,
-	storedTool, storedLevel string,
-	unavailable bool,
-) (preparedHandoff, error) {
-	alt, err := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
-		Level:       storedLevel,
-		Reason:      claimed.Reason,
-		TriggerKind: claimed.TriggerKind,
-		UnknownRank: domain.StandardRank,
-	})
-	if err != nil {
-		return preparedHandoff{}, err
-	}
-	if unavailable && (strings.TrimSpace(alt.Tool) == "" ||
-		strings.EqualFold(domain.NormalizeToolAlias(alt.Tool), domain.NormalizeToolAlias(storedTool))) {
-		return preparedHandoff{}, fmt.Errorf("tool %q is unavailable and no other tool serves session %d", storedTool, sess.ID)
-	}
-	if strings.TrimSpace(alt.Tool) != "" {
-		installed, err := s.toolInstalledOnMachine(ctx, sess, alt.Tool)
-		if err != nil {
-			return preparedHandoff{}, err
-		}
-		if !installed {
-			return preparedHandoff{}, fmt.Errorf("tool %q is not installed on the machine of session %d", alt.Tool, sess.ID)
-		}
-	}
-	return alt, nil
-}
-
-// toolInstalledOnMachine reports whether the tool has an installation on the
-// session's machine that is not suspended. Arbitration can offer a catalog tool
-// the machine does not have (when all its installations are suspended): such a
-// tool is no alternative for a wake-up.
-func (s *OrchestrationService) toolInstalledOnMachine(ctx context.Context, sess domain.SessionDetail, tool string) (bool, error) {
-	insts, err := s.repo.ListInstallationsByMachine(ctx, sess.MachineID)
-	if err != nil {
-		return false, fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err)
-	}
-	accounts, err := s.repo.ListToolAccountsByOwner(ctx, sess.OwnerUserID)
-	if err != nil {
-		return false, fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err)
-	}
-	norm := domain.NormalizeToolAlias(strings.TrimSpace(tool))
-	for _, inst := range domain.WithoutSuspendedInstallations(insts, accounts) {
-		if strings.EqualFold(domain.NormalizeToolAlias(inst.Tool), norm) {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-// storedWakeSetup is the stored setup used as it is, checked against the project.
-func (s *OrchestrationService) storedWakeSetup(
-	ctx context.Context,
-	sess domain.SessionDetail,
-	storedTool, storedModel, storedReasoning, storedLevel string,
-) (preparedHandoff, error) {
-	prep := preparedHandoff{
-		Tool:      strings.TrimSpace(storedTool),
-		Model:     strings.TrimSpace(storedModel),
-		Reasoning: strings.TrimSpace(storedReasoning),
-		Level:     strings.TrimSpace(storedLevel),
-		Depth:     1,
-	}
-	if prep.Tool == "" {
-		prep.Tool = inferSessionTool(sess.Adapter, sess.AgentType)
-	}
-	project, err := s.loadHandoffProject(ctx, sess)
-	if err != nil {
-		return preparedHandoff{}, err
-	}
-	if checkErr := project.check(prep.Tool, prep.Model); checkErr != nil {
-		return preparedHandoff{}, checkErr
-	}
-	prep.Project = project
 	return prep, nil
 }
 

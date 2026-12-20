@@ -131,9 +131,11 @@ test('formatAgentAddress masks foreign/external agents and passes humans through
     'dispo:7',
   );
   assert.equal(
-    formatAgentAddress({ agent_type: 'human', handle: 'owner@agora', display_name: 'Owner' }),
-    'owner@agora',
+    formatAgentAddress({ agent_type: 'human', handle: 'owner@odea', display_name: 'Owner' }),
+    'owner@odea',
   );
+  assert.equal(agentAddressParts({ agent_type: 'human', handle: 'owner@odea' }).machine, '');
+  assert.equal(agentAddressParts({ agent_type: 'claude-code', handle: 'worker@agora' }).machine, 'agora');
   assert.equal(formatAgentAddress(null), '');
 });
 

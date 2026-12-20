@@ -75,7 +75,7 @@ func TestWave3Lot3B_UnreceivedMessageFormatLine(t *testing.T) {
 		AuthorType:    "human",
 		AuthorMachine: "laptop",
 	}
-	want := "#42 alice@agora (request): Please review this change carefully"
+	want := "#42 alice@odea (request): Please review this change carefully"
 	if got := msg.FormatLine(); got != want {
 		t.Fatalf("FormatLine() = %q, want %q", got, want)
 	}

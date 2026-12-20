@@ -6,7 +6,7 @@
  * address or the action number, which remain in the server's text (the unfoldable "detail").
  *
  * - `readableName`: an address ("ops-control-claude@workstation « Expert UX »", "…#Parti
- *   socialiste", "emma@agora") becomes a display name: the session's role, else the code
+ *   socialiste", "emma@odea") becomes a display name: the session's role, else the code
  *   after #, else the local part of the handle; a handle without a hyphen is a human's
  *   ("emma" -> "Emma"), agents always carry repository-tool (with hyphens).
  * - `eventRendering`: the line of a kind (`{famille, ton, texte, qui}`), the 22 kinds of the

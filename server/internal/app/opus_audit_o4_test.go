@@ -285,7 +285,7 @@ func TestNonParticipantSessionCannotReadThreadOrLeaveReceipt(t *testing.T) {
 		th, err := svc.CreateThread(ctx, actorA, CreateThreadInput{
 			Subject:      "Scoped thread " + access + " " + suffix,
 			Access:       access,
-			Participants: []string{"human-" + suffix + "@agora"},
+			Participants: []string{"human-" + suffix + "@odea"},
 		})
 		if err != nil {
 			t.Fatalf("CreateThread (%s): %v", access, err)

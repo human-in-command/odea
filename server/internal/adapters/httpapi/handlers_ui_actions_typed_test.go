@@ -15,7 +15,7 @@ func TestUIActionDTOsJSONContract(t *testing.T) {
 	msg := uiPostMessageResponse{
 		Message: uiPostedMessage{
 			ID: 5, ThreadID: 9, Kind: "message",
-			Author:  uiPostedMessageAuthor{Handle: "l@agora", Name: "L", DisplayName: "L", Machine: "interface-l", AgentType: "human", Repo: "aucun"},
+			Author:  uiPostedMessageAuthor{Handle: "l@odea", Name: "L", DisplayName: "L", Machine: "interface-l", AgentType: "human", Repo: "aucun"},
 			Content: "hi", CreatedAt: "2026-12-15T20:00:00Z",
 		},
 	}

@@ -66,7 +66,7 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 	msgRows, err := q.Query(ctx, `
 		SELECT m.id, m.thread_id, th.subject, m.kind, m.content, m.created_at,
 		       COALESCE(aa.id, 0),
-		       COALESCE(CASE WHEN aa.agent_type IN ('human', 'humain') THEN aa.name || '@agora' ELSE aa.name || '@' || am.name END, ''),
+		       COALESCE(CASE WHEN aa.agent_type IN ('human', 'humain') THEN aa.name || '@odea' ELSE aa.name || '@' || am.name END, ''),
 		       COALESCE(aa.name, ''),
 		       COALESCE(aa.agent_type, ''),
 		       COALESCE(aa.repo, ''),
@@ -185,7 +185,7 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 		SELECT b.id, COALESCE(b.thread_id, 0), COALESCE(th.subject, ''),
 		       b.kind, b.line, b.created_at,
 		       COALESCE(fa.id, 0),
-		       COALESCE(CASE WHEN fa.agent_type IN ('human', 'humain') THEN fa.name || '@agora' ELSE fa.name || '@' || fm.name END, ''),
+		       COALESCE(CASE WHEN fa.agent_type IN ('human', 'humain') THEN fa.name || '@odea' ELSE fa.name || '@' || fm.name END, ''),
 		       COALESCE(fa.name, ''),
 		       COALESCE(fa.agent_type, ''),
 		       COALESCE(fa.repo, ''),
@@ -461,7 +461,7 @@ func (r *OrchestrationRepo) fetchAnnouncementItems(
 	rows, err := q.Query(ctx, `
 		SELECT m.id, m.thread_id, th.subject, m.kind, m.content, m.created_at,
 		       COALESCE(aa.id, 0),
-		       COALESCE(CASE WHEN aa.agent_type IN ('human', 'humain') THEN aa.name || '@agora' ELSE aa.name || '@' || am.name END, ''),
+		       COALESCE(CASE WHEN aa.agent_type IN ('human', 'humain') THEN aa.name || '@odea' ELSE aa.name || '@' || am.name END, ''),
 		       COALESCE(aa.name, ''),
 		       COALESCE(aa.agent_type, ''),
 		       COALESCE(aa.repo, ''),

@@ -21,7 +21,7 @@ func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
 	tid := h.openThread(t, "Card answer marker thread", 0, "card-asker@workstation#"+agentCode)
 
 	var humanHandle string
-	if err := h.pool.QueryRow(ctx, `SELECT name || '@agora' FROM agents WHERE agent_type = 'human' AND user_id = $1 LIMIT 1`, h.ownerUserID).Scan(&humanHandle); err != nil {
+	if err := h.pool.QueryRow(ctx, `SELECT name || '@odea' FROM agents WHERE agent_type = 'human' AND user_id = $1 LIMIT 1`, h.ownerUserID).Scan(&humanHandle); err != nil {
 		var humanID int64
 		if err := h.pool.QueryRow(ctx, `
 			INSERT INTO agents (name, machine_id, agent_type, user_id)
@@ -30,7 +30,7 @@ func TestDeliveryReplyAndAnsweredCardMarker_PG17(t *testing.T) {
 		`, h.machineID, h.ownerUserID).Scan(&humanID); err != nil {
 			t.Fatalf("create human agent: %v", err)
 		}
-		humanHandle = "owner@agora"
+		humanHandle = "owner@odea"
 	}
 
 	// Drain initial thread-open items so we only inspect the new messages.

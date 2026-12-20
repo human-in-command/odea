@@ -109,7 +109,7 @@ describe('summary-flip-pure: isSummaryFlipEligible', () => {
       false,
     );
     assert.equal(
-      isSummaryFlipEligible(makeAgentMsg({ recipients: ['operator@agora'] }), { viewer }),
+      isSummaryFlipEligible(makeAgentMsg({ recipients: ['operator@odea'] }), { viewer }),
       false,
     );
     assert.equal(
