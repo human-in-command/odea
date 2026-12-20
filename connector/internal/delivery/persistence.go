@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"sort"
 	"strings"
 
 	"odea/connector/internal/contract"
@@ -34,6 +35,90 @@ func stateLine(sig contract.Signal, keep bool) *pyjson.Object {
 	return o
 }
 
+// sessionStateLine returns the serialized session line with optional unconfirmed
+// delivery receipts (omitted when toAck is empty or invalid).
+func sessionStateLine(sig contract.Signal, keep bool, toAck string, acking map[string]bool) *pyjson.Object {
+	o := stateLine(sig, keep)
+	if _, _, ok := CursorMark(toAck); !ok {
+		return o
+	}
+	o.Set("to_ack", toAck)
+	if len(acking) > 0 {
+		ids := make([]string, 0, len(acking))
+		for id, ok := range acking {
+			if ok && id != "" {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) > 0 {
+			sort.Strings(ids)
+			o.Set("acking", ids)
+		}
+	}
+	return o
+}
+
+// readPendingAcks parses and validates to_ack and acking from a persisted session
+// entry. If to_ack is missing or invalid, any orphan acking entries are discarded.
+func readPendingAcks(raw map[string]any) (string, map[string]bool) {
+	toAck, ok := raw["to_ack"].(string)
+	if !ok {
+		return "", nil
+	}
+	toAck = strings.TrimSpace(toAck)
+	if _, _, valid := CursorMark(toAck); !valid {
+		return "", nil
+	}
+	var acking map[string]bool
+	add := func(id string) {
+		if id == "" {
+			return
+		}
+		if acking == nil {
+			acking = map[string]bool{}
+		}
+		acking[id] = true
+	}
+	switch xs := raw["acking"].(type) {
+	case []any:
+		for _, v := range xs {
+			if s, ok := v.(string); ok {
+				add(s)
+			}
+		}
+	case []string:
+		for _, s := range xs {
+			add(s)
+		}
+	}
+	return toAck, acking
+}
+
+// restorePendingAcks restores any persisted pending receipts matching s.SessionID
+// from l.toResume and consumes those entries. Caller must hold l.mu.
+func (l *Deliverer) restorePendingAcks(s *Served) {
+	var rest []map[string]any
+	for _, raw := range l.toResume {
+		if n, _ := pyjson.Int(raw["session_id"]); n == s.SessionID {
+			toAck, acking := readPendingAcks(raw)
+			if toAck != "" {
+				s.toAck = Further(s.toAck, toAck)
+				if len(acking) > 0 {
+					if s.acking == nil {
+						s.acking = map[string]bool{}
+					}
+					for id := range acking {
+						s.acking[id] = true
+					}
+				}
+			}
+			continue
+		}
+		rest = append(rest, raw)
+	}
+	l.toResume = rest
+}
+
 // resumeLater keeps a session whose tool the owner has just excluded among
 // those to resume: it is served again once the tool is allowed again.
 func (l *Deliverer) resumeLater(s *Served) {
@@ -48,7 +133,7 @@ func (l *Deliverer) resumeLater(s *Served) {
 		sig.SignalledAt, sig.WithSignalledAt = sl.SignalledAt(), true
 	}
 	// Through JSON, like a line read back from the state file.
-	d := json.NewDecoder(strings.NewReader(pyjson.DumpsAscii(stateLine(sig, true))))
+	d := json.NewDecoder(strings.NewReader(pyjson.DumpsAscii(sessionStateLine(sig, true, s.toAck, s.acking))))
 	d.UseNumber()
 	var line map[string]any
 	if d.Decode(&line) != nil {
@@ -64,10 +149,13 @@ func (l *Deliverer) resumeLater(s *Served) {
 }
 
 // Persist follows `persister`: the state (0600, atomic).
+// Lock order: persistMu -> mu (never reversed); mu is released before WriteAtomic.
 func (l *Deliverer) Persist() {
 	if l.File == "" {
 		return
 	}
+	l.persistMu.Lock()
+	defer l.persistMu.Unlock()
 	l.mu.Lock()
 	lines := []any{}
 	servedList := map[int64]bool{}
@@ -80,13 +168,14 @@ func (l *Deliverer) Persist() {
 		if sl, ok := s.Delivery.(contract.SignalledAt); ok {
 			sig.SignalledAt, sig.WithSignalledAt = sl.SignalledAt(), true
 		}
-		lines = append(lines, stateLine(sig, l.KeepTokens))
+		lines = append(lines, sessionStateLine(sig, l.KeepTokens, s.toAck, s.acking))
 		servedList[s.SessionID] = true
 	}
 	for _, raw := range l.toResume {
 		if n, _ := pyjson.Int(raw["session_id"]); !servedList[n] {
 			if sig, err := ReadSignal(raw); err == nil {
-				lines = append(lines, stateLine(sig, l.KeepTokens))
+				toAck, acking := readPendingAcks(raw)
+				lines = append(lines, sessionStateLine(sig, l.KeepTokens, toAck, acking))
 			}
 		}
 	}

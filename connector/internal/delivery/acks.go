@@ -50,6 +50,7 @@ func (l *Deliverer) SendAcks() {
 		l.journal(fmt.Sprintf("acks deferred (%s)", err))
 		return
 	}
+	updated := false
 	for _, x := range pyjson.List(pyjson.Obj(r).Get("acks")) {
 		xo := pyjson.Obj(x)
 		sid, _ := pyjson.Int(xo.Get("session_id"))
@@ -60,8 +61,9 @@ func (l *Deliverer) SendAcks() {
 		taken := pyjson.Truthy(xo.Get("taken"))
 		l.mu.Lock()
 		if s := l.servedList[sid]; s != nil {
-			if s.toAck == bySid[sid] {
+			if s.toAck == bySid[sid] && s.toAck != "" {
 				s.toAck = ""
+				updated = true
 			}
 			// answered: a refused one may be served again and must go; a
 			// taken one stays aside from the pages of the polls that left
@@ -73,13 +75,19 @@ func (l *Deliverer) SendAcks() {
 				}
 			}
 			for _, id := range idsOf[sid] {
-				delete(s.acking, id)
+				if s.acking[id] {
+					delete(s.acking, id)
+					updated = true
+				}
 				if taken {
 					s.acked[id] = l.ackSeq
 				}
 			}
 		}
 		l.mu.Unlock()
+	}
+	if updated {
+		l.Persist()
 	}
 }
 
@@ -110,12 +118,14 @@ func (l *Deliverer) CollectEntries() bool {
 			if c, ok := s.entries[id]; ok {
 				delete(s.entries, id)
 				if c != "" {
-					s.toAck = Further(s.toAck, c)
-					if s.acking == nil {
-						s.acking = map[string]bool{}
+					if next := Further(s.toAck, c); next != "" {
+						s.toAck = next
+						if s.acking == nil {
+							s.acking = map[string]bool{}
+						}
+						s.acking[id] = true
+						seenSet = true
 					}
-					s.acking[id] = true
-					seenSet = true
 				}
 			}
 			if line := s.enters(id); line != 0 { // ✅
@@ -127,6 +137,7 @@ func (l *Deliverer) CollectEntries() bool {
 		l.journal(fmt.Sprintf("picked up by session %d: %d message(s)", s.SessionID, len(entered)))
 	}
 	if seenSet {
+		l.Persist()
 		l.reportActivity(false)
 	}
 	return seenSet
