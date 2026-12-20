@@ -25,6 +25,11 @@ import { moment } from './quota-forecast-pure.js';
 /** @type {Apiv3UsageContextBucket[]} */
 const CONTEXT_BUCKET_ORDER = ['lt_100k', '100k_200k', '200k_300k', 'gt_300k'];
 
+/** @type {ReadonlySet<string>} */
+const PRESSURE_VERDICTS = new Set(['full', 'runs_out', 'likely_runs_out']);
+/** @type {ReadonlySet<string>} */
+const HOLDING_VERDICTS = new Set(['holds', 'likely_holds']);
+
 /** @param {string|null|undefined} [lang] @returns {string} */
 function langOf(lang) {
   return normalizeLanguage(lang) || currentAppLanguage();
@@ -233,6 +238,8 @@ function buildPaidQuotaRow(w, nowMs, lang) {
   return {
     accountLabel: w.account_label,
     scopeWindow: [w.scope, w.window].filter(Boolean).join(' · '),
+    isPressure: PRESSURE_VERDICTS.has(w.verdict),
+    isHolding: HOLDING_VERDICTS.has(w.verdict),
     utilPct,
     utilText: utilPct != null ? formatPercent(utilPct, 0, l) : msg('usage_top.unknown', undefined, l),
     elapsedPct,
@@ -277,11 +284,14 @@ function buildActivityRow(a, tier, nowMs, lang) {
 
 /**
  * Builds the quotas & tiers block view model from `usage.subscriptions`.
+ * Collapsed by default: exposes only paid windows under pressure; when expanded,
+ * exposes all paid windows plus free and local accounts.
  * @param {Apiv3UsageSubscriptionsSummary|null|undefined} sub
  * @param {number} [nowMs]
  * @param {string|null|undefined} [lang]
+ * @param {boolean} [expanded]
  */
-export function buildSubscriptionsModel(sub, nowMs = Date.now(), lang = undefined) {
+export function buildSubscriptionsModel(sub, nowMs = Date.now(), lang = undefined, expanded = false) {
   if (!sub) return null;
   const l = langOf(lang);
   const from = formatShortDayTime(new Date(Date.parse(sub.since)), l);
@@ -289,6 +299,21 @@ export function buildSubscriptionsModel(sub, nowMs = Date.now(), lang = undefine
   const paid = (sub.paid || []).map((w) => buildPaidQuotaRow(w, nowMs, l));
   const free = (sub.free || []).map((a) => buildActivityRow(a, 'free', nowMs, l));
   const local = (sub.local || []).map((a) => buildActivityRow(a, 'local', nowMs, l));
+  const pressurePaid = paid.filter((r) => r.isPressure);
+  const isExpanded = Boolean(expanded);
+  const hiddenCount = (paid.length - pressurePaid.length) + free.length + local.length;
+  const visiblePaid = isExpanded ? paid : pressurePaid;
+  const visibleFree = isExpanded ? free : [];
+  const visibleLocal = isExpanded ? local : [];
+  const allHolding = paid.every((r) => r.isHolding);
+  const emptyPressureText = !isExpanded && pressurePaid.length === 0
+    ? msg(allHolding ? 'usage_top.quotas_all_hold' : 'usage_top.quotas_no_known_pressure', undefined, l)
+    : null;
+  const toggleLabel = hiddenCount > 0
+    ? (isExpanded
+      ? msg('usage_top.quotas_show_less', undefined, l)
+      : msgN('usage_top.quotas_show_more', hiddenCount, l))
+    : null;
   return {
     title: msg('usage_top.quotas_title', undefined, l),
     period: msg('usage_top.quotas_period', { from, to }, l),
@@ -300,6 +325,13 @@ export function buildSubscriptionsModel(sub, nowMs = Date.now(), lang = undefine
       reserve: msg('usage_top.col_reserve', undefined, l),
       cache: msg('usage_top.col_cache', undefined, l),
     },
+    expanded: isExpanded,
+    hiddenCount,
+    emptyPressureText,
+    toggleLabel,
+    visiblePaid,
+    visibleFree,
+    visibleLocal,
     paid,
     free,
     local,
