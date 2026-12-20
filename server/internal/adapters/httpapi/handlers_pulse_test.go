@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,6 +22,7 @@ type pulseTestSessionRepo struct {
 	openSessions    []ports.PulseOpenSessionRow
 	ancestors       []ports.PulseSessionAncestorRow
 	threads         map[int64]ports.PulseLaunchThreadRow
+	mu              sync.Mutex
 	queriedThreadID []int64
 }
 
@@ -40,7 +42,9 @@ func (r *pulseTestSessionRepo) ListPulseSessionAncestors(context.Context, []int6
 	return r.ancestors, nil
 }
 func (r *pulseTestSessionRepo) ListPulseLaunchThreads(_ context.Context, threadIDs []int64) ([]ports.PulseLaunchThreadRow, error) {
+	r.mu.Lock()
 	r.queriedThreadID = append(r.queriedThreadID, threadIDs...)
+	r.mu.Unlock()
 	var out []ports.PulseLaunchThreadRow
 	for _, tid := range threadIDs {
 		if row, ok := r.threads[tid]; ok {
@@ -259,68 +263,81 @@ func TestHandlePulseTrees_FailClosedWhenContentNilAndSessionActorScope(t *testin
 	repoMeta, repoOdea, repoOther := int64(1), int64(2), int64(3)
 	sess100 := int64(100)
 
-	sessRepo := &pulseTestSessionRepo{
-		agents: []ports.PulseAgentRow{
-			{ID: 1, MachineID: 1, OwnerUserID: 1, OwnerName: "Louis", Name: "chef", Machine: "box", AgentType: "claude-code", Handle: "chef@box", CreatedAt: now, LastSeenAt: now},
-			{ID: 2, MachineID: 1, OwnerUserID: 1, OwnerName: "Louis", Name: "dev-odea", Machine: "box", AgentType: "claude-code", Handle: "dev-odea@box", CreatedAt: now, LastSeenAt: now},
-			{ID: 3, MachineID: 1, OwnerUserID: 1, OwnerName: "Louis", Name: "dev-other", Machine: "box", AgentType: "claude-code", Handle: "dev-other@box", CreatedAt: now, LastSeenAt: now},
-		},
-		openSessions: []ports.PulseOpenSessionRow{
-			{
-				AgentID: 1, SessionID: 100, Code: "c100", StartedAt: now, LastSeenAt: now,
-				WakeMode: domain.WakeModePush, LaunchRequesterKind: "human", LaunchRequesterHandle: "louis@odea",
-				LaunchThreadID: &tid10,
+	newSessionRepo := func() *pulseTestSessionRepo {
+		return &pulseTestSessionRepo{
+			agents: []ports.PulseAgentRow{
+				{ID: 1, MachineID: 1, OwnerUserID: 1, OwnerName: "Louis", Name: "chef", Machine: "box", AgentType: "claude-code", Handle: "chef@box", CreatedAt: now, LastSeenAt: now},
+				{ID: 2, MachineID: 1, OwnerUserID: 1, OwnerName: "Louis", Name: "dev-odea", Machine: "box", AgentType: "claude-code", Handle: "dev-odea@box", CreatedAt: now, LastSeenAt: now},
+				{ID: 3, MachineID: 1, OwnerUserID: 1, OwnerName: "Louis", Name: "dev-other", Machine: "box", AgentType: "claude-code", Handle: "dev-other@box", CreatedAt: now, LastSeenAt: now},
 			},
-			{
-				AgentID: 2, SessionID: 101, Code: "c101", StartedAt: now, LastSeenAt: now,
-				WakeMode: domain.WakeModePush, Hibernated: true,
-				LaunchRequesterKind: "agent", LaunchRequesterSessID: &sess100,
-				LaunchThreadID: &tid20,
+			openSessions: []ports.PulseOpenSessionRow{
+				{
+					AgentID: 1, SessionID: 100, Code: "c100", StartedAt: now, LastSeenAt: now,
+					WakeMode: domain.WakeModePush, LaunchRequesterKind: "human", LaunchRequesterHandle: "louis@odea",
+					LaunchThreadID: &tid10,
+				},
+				{
+					AgentID: 2, SessionID: 101, Code: "c101", StartedAt: now, LastSeenAt: now,
+					WakeMode: domain.WakeModePush, Hibernated: true,
+					LaunchRequesterKind: "agent", LaunchRequesterSessID: &sess100,
+					LaunchThreadID: &tid20,
+				},
+				{
+					AgentID: 3, SessionID: 102, Code: "c102", StartedAt: now, LastSeenAt: now,
+					WakeMode:            domain.WakeModePush,
+					LaunchRequesterKind: "agent", LaunchRequesterSessID: &sess100,
+					LaunchThreadID: &tid30,
+				},
 			},
-			{
-				AgentID: 3, SessionID: 102, Code: "c102", StartedAt: now, LastSeenAt: now,
-				WakeMode:            domain.WakeModePush,
-				LaunchRequesterKind: "agent", LaunchRequesterSessID: &sess100,
-				LaunchThreadID: &tid30,
+			threads: map[int64]ports.PulseLaunchThreadRow{
+				10: {ThreadID: 10, Subject: "Allowed personal"},
+				20: {ThreadID: 20, Subject: "Forbidden team participants-only"},
+				30: {ThreadID: 30, Subject: "Forbidden other user"},
 			},
-		},
-		threads: map[int64]ports.PulseLaunchThreadRow{
-			10: {ThreadID: 10, Subject: "Allowed personal"},
-			20: {ThreadID: 20, Subject: "Forbidden team participants-only"},
-			30: {ThreadID: 30, Subject: "Forbidden other user"},
-		},
+		}
 	}
-	contentRepo := &pulseTestContentRepo{
-		summaries: map[int64]domain.ThreadSummary{
-			10: {ID: 10, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner1, Access: domain.ThreadAccessFree},
-			20: {ID: 20, Scope: domain.ThreadScopeTeam, TeamID: &team5, TeamVisibility: "participants", Access: domain.ThreadAccessFree},
-			30: {ID: 30, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner2, Access: domain.ThreadAccessFree},
-		},
-		teamScope:     map[int64]bool{20: true},
-		participantIn: map[int64]bool{10: true, 20: false, 30: false},
+	newContentRepo := func() *pulseTestContentRepo {
+		return &pulseTestContentRepo{
+			summaries: map[int64]domain.ThreadSummary{
+				10: {ID: 10, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner1, Access: domain.ThreadAccessFree},
+				20: {ID: 20, Scope: domain.ThreadScopeTeam, TeamID: &team5, TeamVisibility: "participants", Access: domain.ThreadAccessFree},
+				30: {ID: 30, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner2, Access: domain.ThreadAccessFree},
+			},
+			teamScope:     map[int64]bool{20: true},
+			participantIn: map[int64]bool{10: true, 20: false, 30: false},
+		}
 	}
-	uiRepo := &pulseTestUIRepo{
-		index: domain.NewProjectIndex([]domain.ProjectIndexRepo{
-			{ID: repoMeta, CanonicalKey: "github.com/org/meta", DisplayName: "Meta"},
-			{ID: repoOdea, CanonicalKey: "github.com/org/odea", DisplayName: "Odea"},
-			{ID: repoOther, CanonicalKey: "github.com/org/other", DisplayName: "Other"},
-		}, nil, nil, nil),
-		rows: []ports.SessionProjectRow{
-			{SessionID: 100, Input: domain.SessionProjectInput{RepositoryID: &repoMeta}, MachineOwner: 1},
-			{SessionID: 101, Input: domain.SessionProjectInput{RepositoryID: &repoOdea}, MachineOwner: 1},
-			{SessionID: 102, Input: domain.SessionProjectInput{RepositoryID: &repoOther}, MachineOwner: 1},
-		},
+	newUIRepo := func() *pulseTestUIRepo {
+		return &pulseTestUIRepo{
+			index: domain.NewProjectIndex([]domain.ProjectIndexRepo{
+				{ID: repoMeta, CanonicalKey: "github.com/org/meta", DisplayName: "Meta"},
+				{ID: repoOdea, CanonicalKey: "github.com/org/odea", DisplayName: "Odea"},
+				{ID: repoOther, CanonicalKey: "github.com/org/other", DisplayName: "Other"},
+			}, nil, nil, nil),
+			rows: []ports.SessionProjectRow{
+				{SessionID: 100, Input: domain.SessionProjectInput{RepositoryID: &repoMeta}, MachineOwner: 1},
+				{SessionID: 101, Input: domain.SessionProjectInput{RepositoryID: &repoOdea}, MachineOwner: 1},
+				{SessionID: 102, Input: domain.SessionProjectInput{RepositoryID: &repoOther}, MachineOwner: 1},
+			},
+		}
 	}
 	clk := ports.NewFakeClock(now)
+	newRouter := func(withContent bool) *Router {
+		deps := Dependencies{
+			Clock:    clk,
+			Sessions: app.NewSessionService(nil, newSessionRepo(), nil, clk, "test"),
+			UI:       app.NewUIService(newUIRepo(), clk, "test"),
+		}
+		if withContent {
+			deps.Content = app.NewContentService(nil, newContentRepo(), nil, clk, domain.SecretKeyRing{})
+		}
+		return &Router{deps: deps}
+	}
 	caller := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 2, SessionID: 101}
 
 	t.Run("nil Content service fails closed for all launch threads", func(t *testing.T) {
 		t.Parallel()
-		rtNoContent := &Router{deps: Dependencies{
-			Clock:    clk,
-			Sessions: app.NewSessionService(nil, sessRepo, nil, clk, "test"),
-			UI:       app.NewUIService(uiRepo, clk, "test"),
-		}}
+		rtNoContent := newRouter(false)
 		code, body, raw := callPulseHandler(t, rtNoContent, caller, "/api/v3/pulse")
 		if code != http.StatusOK {
 			t.Fatalf("status = %d", code)
@@ -333,15 +350,9 @@ func TestHandlePulseTrees_FailClosedWhenContentNilAndSessionActorScope(t *testin
 		}
 	})
 
-	rt := &Router{deps: Dependencies{
-		Clock:    clk,
-		Sessions: app.NewSessionService(nil, sessRepo, nil, clk, "test"),
-		Content:  app.NewContentService(nil, contentRepo, nil, clk, domain.SecretKeyRing{}),
-		UI:       app.NewUIService(uiRepo, clk, "test"),
-	}}
-
 	t.Run("default scope keeps caller project Odea + ancestor Meta and filters unreadable threads", func(t *testing.T) {
 		t.Parallel()
+		rt := newRouter(true)
 		code, body, raw := callPulseHandler(t, rt, caller, "/api/v3/pulse")
 		if code != http.StatusOK || body.Scope != apiv3.PulseScopeDefault {
 			t.Fatalf("status=%d scope=%q", code, body.Scope)
@@ -363,6 +374,7 @@ func TestHandlePulseTrees_FailClosedWhenContentNilAndSessionActorScope(t *testin
 
 	t.Run("project and all query parameters control scope", func(t *testing.T) {
 		t.Parallel()
+		rt := newRouter(true)
 		code, bodyProj, _ := callPulseHandler(t, rt, caller, "/api/v3/pulse?project=other")
 		if code != http.StatusOK || bodyProj.Scope != apiv3.PulseScopeProject {
 			t.Fatalf("status=%d scope=%q", code, bodyProj.Scope)
