@@ -178,15 +178,20 @@ func (r *OrchestrationRepo) UpsertActivityMinutesBatch(ctx context.Context, recs
 	ids := make([]int64, n)
 	minutes := make([]time.Time, n)
 	work := make([]int32, n)
-	in, out, cr, cw := make([]int64, n), make([]int64, n), make([]int64, n), make([]int64, n)
-	req := make([]int32, n)
+	in, out, cr := make([]int64, n), make([]int64, n), make([]int64, n)
+	cw := make([]*int64, n)
+	req := make([]*int32, n)
 	reasonings := make([]*string, n)
 	for i, rec := range recs {
 		ids[i] = rec.SessionID
 		minutes[i] = rec.Minute.UTC().Truncate(time.Minute)
 		work[i] = int32(rec.WorkingSeconds)
-		in[i], out[i], cr[i], cw[i] = rec.InputTokens, rec.OutputTokens, rec.CacheReadTokens, rec.CacheWriteTokens
-		req[i] = int32(rec.Requests)
+		in[i], out[i], cr[i] = rec.InputTokens, rec.OutputTokens, rec.CacheReadTokens
+		cw[i] = rec.CacheWriteTokens
+		if rec.Requests != nil {
+			v := int32(*rec.Requests)
+			req[i] = &v
+		}
 		reasonings[i] = textPtr(domain.NormalizeUsageReasoning(rec.Reasoning))
 	}
 	if _, err := q.Exec(ctx, `
@@ -203,8 +208,14 @@ func (r *OrchestrationRepo) UpsertActivityMinutesBatch(ctx context.Context, recs
 		    input_tokens = activity_minutes.input_tokens + EXCLUDED.input_tokens,
 		    output_tokens = activity_minutes.output_tokens + EXCLUDED.output_tokens,
 		    cache_read_tokens = activity_minutes.cache_read_tokens + EXCLUDED.cache_read_tokens,
-		    cache_write_tokens = activity_minutes.cache_write_tokens + EXCLUDED.cache_write_tokens,
-		    requests = activity_minutes.requests + EXCLUDED.requests,
+		    cache_write_tokens = CASE
+		        WHEN activity_minutes.cache_write_tokens IS NULL AND EXCLUDED.cache_write_tokens IS NULL THEN NULL
+		        ELSE COALESCE(activity_minutes.cache_write_tokens, 0) + COALESCE(EXCLUDED.cache_write_tokens, 0)
+		    END,
+		    requests = CASE
+		        WHEN activity_minutes.requests IS NULL AND EXCLUDED.requests IS NULL THEN NULL
+		        ELSE COALESCE(activity_minutes.requests, 0) + COALESCE(EXCLUDED.requests, 0)
+		    END,
 		    reasoning = COALESCE(activity_minutes.reasoning, EXCLUDED.reasoning)
 	`, ids, minutes, work, in, out, cr, cw, req, reasonings); err != nil {
 		return fmt.Errorf("batch upsert activity minutes (%d rows): %w", n, err)
