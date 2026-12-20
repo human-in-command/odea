@@ -235,14 +235,14 @@ func (rt *Router) handleUILogin(w http.ResponseWriter, r *http.Request) {
 }
 
 type enrollResponseJSON struct {
-	UserCode     string `json:"user_code"`
-	DeviceCode   string `json:"device_code"`
-	Machine      string `json:"machine"`
-	Account      string `json:"account"`
-	Kind         string `json:"kind"`
-	Interval     int    `json:"interval"`
-	ExpiresIn    int    `json:"expires_in"`
-	Verification string `json:"verification"`
+	UserCode     string                  `json:"user_code"`
+	DeviceCode   string                  `json:"device_code"`
+	Machine      string                  `json:"machine"`
+	Account      string                  `json:"account"`
+	Kind         domain.EnrollmentKind   `json:"kind"`
+	Interval     int                     `json:"interval"`
+	ExpiresIn    int                     `json:"expires_in"`
+	Verification string                  `json:"verification"`
 }
 
 func (rt *Router) handleEnroll(w http.ResponseWriter, r *http.Request) {
@@ -282,7 +282,7 @@ func (rt *Router) handleEnroll(w http.ResponseWriter, r *http.Request) {
 		DeviceCode:   res.DeviceCode,
 		Machine:      res.Enrollment.MachineName,
 		Account:      res.Enrollment.Account,
-		Kind:         res.Enrollment.Kind,
+		Kind:         domain.EnrollmentKind(res.Enrollment.Kind),
 		Interval:     res.Enrollment.IntervalSeconds,
 		ExpiresIn:    res.ExpiresIn,
 		Verification: "/api/v3/admin/enrollments/" + res.Enrollment.UserCode + "/approve",
@@ -353,7 +353,7 @@ func (rt *Router) handleDenyEnrollment(w http.ResponseWriter, r *http.Request) {
 type enrollTokenResponseJSON struct {
 	Token    string `json:"token"`
 	Machine  string `json:"machine"`
-	Kind     string `json:"kind"`
+	Kind     domain.EnrollmentKind   `json:"kind"`
 	Replaced bool   `json:"replaced"`
 }
 
@@ -386,7 +386,7 @@ func (rt *Router) handleEnrollToken(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, enrollTokenResponseJSON{
 		Token:    res.Token,
 		Machine:  res.Machine,
-		Kind:     res.Kind,
+		Kind:     domain.EnrollmentKind(res.Kind),
 		Replaced: res.Replaced,
 	})
 }

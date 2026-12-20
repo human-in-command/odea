@@ -63,6 +63,7 @@ const (
 	PermissionRequestStateAllowed           PermissionRequestState = "allowed"
 	PermissionRequestStateDenied            PermissionRequestState = "denied"
 	PermissionRequestStateExpired           PermissionRequestState = "expired"
+	PermissionRequestStateCancelled         PermissionRequestState = "cancelled"
 	PermissionRequestStateAnsweredElsewhere PermissionRequestState = "answered_elsewhere"
 	PermissionRequestStateWithdrawn         PermissionRequestState = "withdrawn"
 )
@@ -500,3 +501,45 @@ func AllEffectiveWakeModes() []EffectiveWakeMode {
 
 // Valid reports whether m is one of the closed list.
 func (m EffectiveWakeMode) Valid() bool { return inList(m, AllEffectiveWakeModes()) }
+
+// ToolConnectionState is the state of a connector tool connection
+// (tool_connections.state CHECK).
+type ToolConnectionState string
+
+// Tool connection states.
+const (
+	ToolConnectionStateConnected    ToolConnectionState = "connected"
+	ToolConnectionStateDisconnected ToolConnectionState = "disconnected"
+	ToolConnectionStateUnknown      ToolConnectionState = "unknown"
+	ToolConnectionStateDegraded     ToolConnectionState = "degraded"
+)
+
+// AllToolConnectionStates returns every tool connection state.
+func AllToolConnectionStates() []ToolConnectionState {
+	return []ToolConnectionState{
+		ToolConnectionStateConnected,
+		ToolConnectionStateDisconnected,
+		ToolConnectionStateUnknown,
+		ToolConnectionStateDegraded,
+	}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s ToolConnectionState) Valid() bool { return inList(s, AllToolConnectionStates()) }
+
+// EnrollmentKind is the kind of an enrollment request (machine/application).
+type EnrollmentKind string
+
+// Enrollment kinds.
+const (
+	EnrollmentKindMachine EnrollmentKind = "machine"
+	EnrollmentKindApplication EnrollmentKind = "application"
+)
+
+// AllEnrollmentKinds returns every enrollment kind.
+func AllEnrollmentKinds() []EnrollmentKind {
+	return []EnrollmentKind{EnrollmentKindMachine, EnrollmentKindApplication}
+}
+
+// Valid reports whether k is one of the closed list.
+func (k EnrollmentKind) Valid() bool { return inList(k, AllEnrollmentKinds()) }

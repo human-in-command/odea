@@ -371,15 +371,15 @@ func (rt *Router) handleConnectorChoices(w http.ResponseWriter, r *http.Request)
 }
 
 type toolConnectionSavedJSON struct {
-	Tool      string  `json:"tool"`
-	State     string  `json:"state"`
-	Since     *string `json:"since"`
-	ExpiresOn *string `json:"expires_on"`
-	Reconnect bool    `json:"reconnect"`
-	Reason    *string `json:"reason"`
-	Source    *string `json:"source"`
-	Pending   *int    `json:"pending"`
-	UpdatedAt string  `json:"updated_at"`
+	Tool      string                    `json:"tool"`
+	State     domain.ToolConnectionState `json:"state"`
+	Since     *string                   `json:"since"`
+	ExpiresOn *string                   `json:"expires_on"`
+	Reconnect bool                      `json:"reconnect"`
+	Reason    *string                   `json:"reason"`
+	Source    *string                   `json:"source"`
+	Pending   *int                      `json:"pending"`
+	UpdatedAt string                    `json:"updated_at"`
 }
 
 type putToolConnectionsResponseJSON struct {
@@ -440,7 +440,7 @@ func (rt *Router) handleConnectorToolConnections(w http.ResponseWriter, r *http.
 	for _, tc := range saved {
 		out = append(out, toolConnectionSavedJSON{
 			Tool:      tc.Tool,
-			State:     tc.State,
+			State:     domain.ToolConnectionState(tc.State),
 			Since:     nullableTimeStr(tc.Since),
 			ExpiresOn: nullableTimeStr(tc.ExpiresOn),
 			Reconnect: tc.Reconnect,

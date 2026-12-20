@@ -368,11 +368,12 @@ type ToolAccountType string
 const (
 	ToolAccountTypeAPI          ToolAccountType = "api"
 	ToolAccountTypeSubscription ToolAccountType = "subscription"
+	ToolAccountTypeLocal        ToolAccountType = "local"
 )
 
 // AllToolAccountTypes returns every tool account type.
 func AllToolAccountTypes() []ToolAccountType {
-	return []ToolAccountType{ToolAccountTypeAPI, ToolAccountTypeSubscription}
+	return []ToolAccountType{ToolAccountTypeAPI, ToolAccountTypeSubscription, ToolAccountTypeLocal}
 }
 
 // Valid reports whether t is one of the closed list.

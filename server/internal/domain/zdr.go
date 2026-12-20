@@ -12,6 +12,7 @@ const (
 	ChoiceKindRepository  = "repository"
 	ChoiceKindRoot        = "root"
 	ChoiceKindTrustedRoot = "trusted_root"
+	ChoiceKindRepositoryZdr = "repository_zdr"
 	ChoiceStateConfirmed  = "confirmed"
 	ChoiceStateExcluded   = "excluded"
 )

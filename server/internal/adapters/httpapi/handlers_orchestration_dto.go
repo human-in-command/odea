@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"odea/server/internal/app"
@@ -84,15 +85,25 @@ type handoffJSON struct {
 	Feedback           *handoffFeedbackJSON  `json:"feedback,omitempty"`
 }
 
+// installationAccountStatusPtr converts an installation account status string to a typed pointer,
+// returning nil for empty values.
+func installationAccountStatusPtr(s string) *domain.InstallationAccountStatus {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	status := domain.InstallationAccountStatus(s)
+	return &status
+}
+
 type installationAccountJSON struct {
-	ToolAccountID  int64           `json:"tool_account_id"`
-	Models         json.RawMessage `json:"models"`
-	MaxSlots       *int            `json:"max_slots"`
-	AvailableSlots *int            `json:"available_slots"`
-	Available      *bool           `json:"available"`
-	Status         *string         `json:"status"`
-	Warm           *bool           `json:"warm"`
-	MeasuredAt     *string         `json:"measured_at"`
+	ToolAccountID  int64                        `json:"tool_account_id"`
+	Models         json.RawMessage              `json:"models"`
+	MaxSlots       *int                         `json:"max_slots"`
+	AvailableSlots *int                         `json:"available_slots"`
+	Available      *bool                        `json:"available"`
+	Status         *domain.InstallationAccountStatus `json:"status"`
+	Warm           *bool                        `json:"warm"`
+	MeasuredAt     *string                      `json:"measured_at"`
 }
 
 type installationJSON struct {
@@ -355,7 +366,7 @@ func installationToJSON(inst domain.Installation) installationJSON {
 				MaxSlots:       ia.MaxSlots,
 				AvailableSlots: ia.AvailableSlots,
 				Available:      ia.Available,
-				Status:         nullableStrPtr(ia.Status),
+				Status:         installationAccountStatusPtr(ia.Status),
 				Warm:           ia.Warm,
 				MeasuredAt:     nullableTimeStr(ia.MeasuredAt),
 			})

@@ -240,7 +240,7 @@ type deliveryMessageJSON struct {
 }
 
 type deliveryItemJSON struct {
-	Kind       string                  `json:"kind"`
+	Kind       domain.DeliveryItemKind `json:"kind"`
 	Cursor     string                  `json:"cursor"`
 	Breadcrumb *deliveryBreadcrumbJSON `json:"breadcrumb,omitempty"`
 	Message    *deliveryMessageJSON    `json:"message,omitempty"`
@@ -291,7 +291,7 @@ func deliveryBreadcrumbItem(it domain.DeliveryItem) deliveryItemJSON {
 		bc.External = &external
 	}
 	return deliveryItemJSON{
-		Kind:       "breadcrumb",
+		Kind:       domain.DeliveryItemKindBreadcrumb,
 		Cursor:     it.Cursor,
 		Breadcrumb: &bc,
 	}
@@ -364,7 +364,7 @@ func deliveryMessageItem(it domain.DeliveryItem) deliveryItemJSON {
 		msg.AnsweredRequest = &answered
 	}
 	return deliveryItemJSON{
-		Kind:    "message",
+		Kind:    domain.DeliveryItemKindMessage,
 		Cursor:  it.Cursor,
 		Message: &msg,
 	}
