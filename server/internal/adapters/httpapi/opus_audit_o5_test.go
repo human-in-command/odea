@@ -220,6 +220,7 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 			map[string]any{
 				"tool":         "claude",
 				"version":      "1.2.0",
+				"account_key":  "anthropic:o5-test",
 				"models":       []any{"claude-sonnet-4-6", map[string]any{"id": "claude-opus-4-6", "default": true}},
 				"repositories": []any{map[string]any{"name": "agora", "path": "/home/dev/projects/agora"}},
 			},

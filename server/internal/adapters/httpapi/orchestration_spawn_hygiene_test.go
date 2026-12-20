@@ -206,8 +206,9 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		resp, raw = rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 			"installations": []map[string]any{
 				{
-					"tool":     "claude-code",
-					"provider": "anthropic",
+					"tool":        "claude-code",
+					"provider":    "anthropic",
+					"account_key": "anthropic:hygiene-test",
 					"capabilities": map[string]any{
 						"state": "detected",
 						"repositories": []map[string]any{
@@ -216,8 +217,9 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 					},
 				},
 				{
-					"tool":     "gemini",
-					"provider": "google",
+					"tool":        "gemini",
+					"provider":    "google",
+					"account_key": "google:hygiene-test",
 					"capabilities": map[string]any{
 						"state": "confirmed",
 					},
@@ -358,8 +360,8 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		resetsAt := clk.now.Add(3 * time.Hour).UTC().Format(time.RFC3339)
 		resp, raw := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/quotas", map[string]any{
 			"quotas": []map[string]any{
-				{"provider": "anthropic", "scope": "", "window_name": "5h", "utilization": u30, "resets_at": resetsAt},
-				{"provider": "google", "scope": "gemini", "window_name": "5h", "utilization": u50, "resets_at": resetsAt},
+				{"provider": "anthropic", "account_key": "anthropic:hygiene-test", "scope": "", "window_name": "5h", "utilization": u30, "resets_at": resetsAt},
+				{"provider": "google", "account_key": "google:hygiene-test", "scope": "gemini", "window_name": "5h", "utilization": u50, "resets_at": resetsAt},
 			},
 		}, machHeaders)
 		if resp.StatusCode != http.StatusOK {
