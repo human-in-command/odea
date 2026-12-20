@@ -13,8 +13,16 @@ import (
 // success status (deduplicated, sorted by their Go spelling). No type means the
 // route answers something other than JSON (a file, a stream, a redirect).
 type Route struct {
-	Pattern string
-	Types   []types.Type
+	Pattern   string
+	Types     []types.Type
+	Responses []RouteResponse
+}
+
+// RouteResponse is one 2xx HTTP status code and the Go payload types a handler
+// writes with it (deduplicated, sorted by their Go spelling).
+type RouteResponse struct {
+	Status int
+	Types  []types.Type
 }
 
 // writerFunc names the function that encodes a response body: WriteJSON(w, status, payload).
@@ -30,6 +38,8 @@ type routeFinder struct {
 	bodies map[types.Object]*ast.FuncDecl
 	// defs maps a variable to the single expression it was defined with.
 	defs map[types.Object]ast.Expr
+	// assigns records every RHS expression assigned to a variable, for status tracking.
+	assigns map[types.Object][]ast.Expr
 	// ranges maps a range variable to its range statement and whether it is the key.
 	ranges map[types.Object]rangeBinding
 }
@@ -43,11 +53,15 @@ type rangeBinding struct {
 // A registration whose pattern cannot be computed from constants is an error: a
 // route the program cannot name would silently leave the contract.
 func Routes(pkg *Package, prefix string) ([]Route, error) {
-	f := &routeFinder{pkg: pkg, bodies: map[types.Object]*ast.FuncDecl{},
-		defs: map[types.Object]ast.Expr{}, ranges: map[types.Object]rangeBinding{}}
+	f := &routeFinder{
+		pkg: pkg, bodies: map[types.Object]*ast.FuncDecl{},
+		defs: map[types.Object]ast.Expr{}, assigns: map[types.Object][]ast.Expr{},
+		ranges: map[types.Object]rangeBinding{},
+	}
 	f.index()
 	var routes []Route
 	var unresolved []string
+	var unresolvedStatus []string
 	for _, file := range pkg.Files {
 		ast.Inspect(file, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
@@ -61,7 +75,11 @@ func Routes(pkg *Package, prefix string) ([]Route, error) {
 			}
 			for _, pattern := range patterns {
 				if routePath(pattern) == prefix || strings.HasPrefix(routePath(pattern), prefix+"/") {
-					routes = append(routes, Route{Pattern: pattern, Types: f.handlerTypes(call.Args[1])})
+					allTypes, responses, errMsg := f.handlerResponses(pattern, call.Args[1])
+					if errMsg != "" {
+						unresolvedStatus = append(unresolvedStatus, errMsg)
+					}
+					routes = append(routes, Route{Pattern: pattern, Types: allTypes, Responses: responses})
 				}
 			}
 			return true
@@ -69,6 +87,10 @@ func Routes(pkg *Package, prefix string) ([]Route, error) {
 	}
 	if len(unresolved) > 0 {
 		return nil, fmt.Errorf("route pattern not computable from constants at %s", strings.Join(unresolved, ", "))
+	}
+	if len(unresolvedStatus) > 0 {
+		sort.Strings(unresolvedStatus)
+		return nil, fmt.Errorf("2xx status code not computable from constants:\n  %s", strings.Join(unresolvedStatus, "\n  "))
 	}
 	sort.Slice(routes, func(i, j int) bool { return routes[i].Pattern < routes[j].Pattern })
 	return routes, nil
@@ -122,6 +144,9 @@ func (f *routeFinder) define(lhs, rhs ast.Expr) {
 	if id, ok := lhs.(*ast.Ident); ok {
 		if obj := f.pkg.Info.Defs[id]; obj != nil {
 			f.defs[obj] = rhs
+			f.assigns[obj] = append(f.assigns[obj], rhs)
+		} else if obj := f.pkg.Info.Uses[id]; obj != nil {
+			f.assigns[obj] = append(f.assigns[obj], rhs)
 		}
 	}
 }
@@ -215,12 +240,31 @@ func (f *routeFinder) patterns(e ast.Expr) []string {
 	return nil
 }
 
-// handlerTypes lists the types the handler expression writes.
-func (f *routeFinder) handlerTypes(handler ast.Expr) []types.Type {
-	found := map[string]types.Type{}
+// handlerResponses lists the deduplicated types and per-status responses the handler writes.
+func (f *routeFinder) handlerResponses(route string, handler ast.Expr) ([]types.Type, []RouteResponse, string) {
+	byStatus := map[int]map[string]types.Type{}
+	var statusErr string
 	if obj := f.object(handler); obj != nil && f.bodies[obj] != nil {
-		f.collect(f.bodies[obj], nil, map[types.Object]bool{obj: true}, found)
+		f.collect(route, f.bodies[obj], nil, nil, map[types.Object]bool{obj: true}, byStatus, &statusErr)
 	}
+	statuses := make([]int, 0, len(byStatus))
+	for s := range byStatus {
+		statuses = append(statuses, s)
+	}
+	sort.Ints(statuses)
+	allFound := map[string]types.Type{}
+	responses := make([]RouteResponse, 0, len(statuses))
+	for _, s := range statuses {
+		ts := sortedTypeSlice(byStatus[s])
+		for k, v := range byStatus[s] {
+			allFound[k] = v
+		}
+		responses = append(responses, RouteResponse{Status: s, Types: ts})
+	}
+	return sortedTypeSlice(allFound), responses, statusErr
+}
+
+func sortedTypeSlice(found map[string]types.Type) []types.Type {
 	keys := make([]string, 0, len(found))
 	for k := range found {
 		keys = append(keys, k)
@@ -247,8 +291,9 @@ func (f *routeFinder) object(e ast.Expr) types.Object {
 
 // collect walks one function body. subst maps an interface-typed parameter to
 // the types its callers passed, so a helper such as writeOK(w, payload any)
-// reports the caller's payload type rather than any. stack guards recursion.
-func (f *routeFinder) collect(fn *ast.FuncDecl, subst map[types.Object][]types.Type, stack map[types.Object]bool, found map[string]types.Type) {
+// reports the caller's payload type rather than any. statusSubst tracks constant
+// HTTP status codes passed into int parameters. stack guards recursion.
+func (f *routeFinder) collect(route string, fn *ast.FuncDecl, subst map[types.Object][]types.Type, statusSubst map[types.Object][]int, stack map[types.Object]bool, byStatus map[int]map[string]types.Type, statusErr *string) {
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
@@ -262,7 +307,7 @@ func (f *routeFinder) collect(fn *ast.FuncDecl, subst map[types.Object][]types.T
 			return true
 		}
 		if callee.Pkg() == f.pkg.Types && callee.Name() == writerFunc && len(call.Args) == 3 {
-			f.recordWrite(call, subst, found)
+			f.recordWrite(route, call, subst, statusSubst, byStatus, statusErr)
 			return true
 		}
 		body := f.bodies[callee]
@@ -270,21 +315,93 @@ func (f *routeFinder) collect(fn *ast.FuncDecl, subst map[types.Object][]types.T
 			return true
 		}
 		stack[callee] = true
-		f.collect(body, f.calleeSubst(callee, call, subst), stack, found)
+		f.collect(route, body, f.calleeSubst(callee, call, subst), f.calleeStatusSubst(callee, call, statusSubst), stack, byStatus, statusErr)
 		delete(stack, callee)
 		return true
 	})
 }
 
-func (f *routeFinder) recordWrite(call *ast.CallExpr, subst map[types.Object][]types.Type, found map[string]types.Type) {
-	if tv := f.pkg.Info.Types[call.Args[1]]; tv.Value != nil {
-		if status, ok := constant.Int64Val(tv.Value); ok && status >= 300 {
-			return
+func (f *routeFinder) recordWrite(route string, call *ast.CallExpr, subst map[types.Object][]types.Type, statusSubst map[types.Object][]int, byStatus map[int]map[string]types.Type, statusErr *string) {
+	statuses, ok := f.statusValues(call.Args[1], statusSubst, map[types.Object]bool{})
+	if !ok || len(statuses) == 0 {
+		if *statusErr == "" {
+			*statusErr = fmt.Sprintf("%s at %s", route, f.pkg.Fset.Position(call.Pos()))
+		}
+		return
+	}
+	for _, status := range statuses {
+		if status < 200 {
+			if *statusErr == "" {
+				*statusErr = fmt.Sprintf("%s: status %d at %s", route, status, f.pkg.Fset.Position(call.Pos()))
+			}
+			continue
+		}
+		if status >= 300 {
+			continue
+		}
+		if byStatus[status] == nil {
+			byStatus[status] = map[string]types.Type{}
+		}
+		for _, t := range f.argTypes(call.Args[2], subst) {
+			byStatus[status][types.TypeString(t, nil)] = t
 		}
 	}
-	for _, t := range f.argTypes(call.Args[2], subst) {
-		found[types.TypeString(t, nil)] = t
+}
+
+func (f *routeFinder) statusValues(e ast.Expr, statusSubst map[types.Object][]int, seen map[types.Object]bool) ([]int, bool) {
+	e = ast.Unparen(e)
+	if tv := f.pkg.Info.Types[e]; tv.Value != nil {
+		if s, ok := constant.Int64Val(tv.Value); ok {
+			return []int{int(s)}, true
+		}
+		return nil, false
 	}
+	id, ok := e.(*ast.Ident)
+	if !ok {
+		return nil, false
+	}
+	obj := f.pkg.Info.Uses[id]
+	if obj == nil {
+		return nil, false
+	}
+	if ss, ok := statusSubst[obj]; ok {
+		return ss, true
+	}
+	if seen[obj] {
+		return nil, false
+	}
+	seen[obj] = true
+	defer delete(seen, obj)
+	rhsList := f.assigns[obj]
+	if len(rhsList) == 0 {
+		return nil, false
+	}
+	var out []int
+	for _, rhs := range rhsList {
+		vals, ok := f.statusValues(rhs, statusSubst, seen)
+		if !ok {
+			return nil, false
+		}
+		out = append(out, vals...)
+	}
+	return out, len(out) > 0
+}
+
+func (f *routeFinder) calleeStatusSubst(callee types.Object, call *ast.CallExpr, statusSubst map[types.Object][]int) map[types.Object][]int {
+	sig, ok := callee.Type().(*types.Signature)
+	if !ok || sig.Variadic() {
+		return nil
+	}
+	next := map[types.Object][]int{}
+	for i := 0; i < sig.Params().Len() && i < len(call.Args); i++ {
+		param := sig.Params().At(i)
+		if b, ok := types.Unalias(param.Type()).(*types.Basic); ok && b.Info()&types.IsInteger != 0 {
+			if vals, ok := f.statusValues(call.Args[i], statusSubst, map[types.Object]bool{}); ok {
+				next[param] = vals
+			}
+		}
+	}
+	return next
 }
 
 // argTypes is the static type of an argument, or what its callers passed when it
