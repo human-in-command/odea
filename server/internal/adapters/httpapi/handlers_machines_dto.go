@@ -227,10 +227,10 @@ type overviewToolAccountJSON struct {
 	ProviderLabel         string                        `json:"provider_label"`
 	Label                 string                        `json:"label"`
 	Type                  domain.ToolAccountType        `json:"type"`
-	BillingTier           string                        `json:"billing_tier"`
-	DetectedBillingTier   string                        `json:"detected_billing_tier"`
-	BillingTierOverride   *string                       `json:"billing_tier_override"`
-	EffectiveBillingTier  string                        `json:"effective_billing_tier"`
+	BillingTier           domain.BillingTier          `json:"billing_tier"`
+	DetectedBillingTier   domain.BillingTier          `json:"detected_billing_tier"`
+	BillingTierOverride   *domain.BillingTier         `json:"billing_tier_override"`
+	EffectiveBillingTier  domain.BillingTier          `json:"effective_billing_tier"`
 	BillingTierOverrideAt *string                       `json:"billing_tier_override_at"`
 	PreferredTool         *string                       `json:"preferred_tool"`
 	CreatedAt             string                        `json:"created_at"`
@@ -259,10 +259,10 @@ type machinesOverviewResponseJSON struct {
 }
 
 type machineWakeupJSON struct {
-	Mode   string `json:"mode"`
-	Source string `json:"source"`
-	Yes    bool   `json:"yes"`
-	Reason string `json:"reason"`
+	Mode   domain.WakeMode `json:"mode"`
+	Source string          `json:"source"`
+	Yes    bool            `json:"yes"`
+	Reason string          `json:"reason"`
 }
 
 type machineSessionItemJSON struct {

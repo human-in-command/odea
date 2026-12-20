@@ -1859,6 +1859,9 @@ export interface DomainAccountQuotaDelta {
   weighted_total?: number;
 }
 
+/** Go: odea/server/internal/domain.ActivityState */
+export type DomainActivityState = 'idle' | 'unknown' | 'waiting' | 'working';
+
 /** Go: odea/server/internal/domain.AnnouncementState */
 export type DomainAnnouncementState = 'active' | 'done' | 'stopped' | 'withdrawn';
 
@@ -1906,6 +1909,9 @@ export type DomainCapabilityStaleKind = 'guide' | 'skill';
 
 /** Go: odea/server/internal/domain.ChoiceKind */
 export type DomainChoiceKind = 'tool' | 'tool_account';
+
+/** Go: odea/server/internal/domain.CognitiveLevel */
+export type DomainCognitiveLevel = 'advanced' | 'basic' | 'expert' | 'max' | 'standard';
 
 /** Go: odea/server/internal/domain.CommandAgentStats */
 export interface DomainCommandAgentStats {
@@ -2040,6 +2046,9 @@ export type DomainDeliverer = 'connector';
 /** Go: odea/server/internal/domain.DocumentAudience */
 export type DomainDocumentAudience = 'agents' | 'human';
 
+/** Go: odea/server/internal/domain.EffortLevel */
+export type DomainEffortLevel = 'high' | 'low' | 'max' | 'medium' | 'xhigh';
+
 /** Go: odea/server/internal/domain.EnrollmentState */
 export type DomainEnrollmentState = 'approved' | 'delivered' | 'expired' | 'pending' | 'rejected';
 
@@ -2062,14 +2071,20 @@ export interface DomainGuideAgent {
   tool: string;
   name: string;
   version?: string;
-  state: string;
+  state: DomainGuideAgentState;
 }
+
+/** Go: odea/server/internal/domain.GuideAgentState */
+export type DomainGuideAgentState = 'found' | 'ready';
 
 /** Go: odea/server/internal/domain.GuideStep */
 export interface DomainGuideStep {
   id: string;
-  state: string;
+  state: DomainGuideStepState;
 }
+
+/** Go: odea/server/internal/domain.GuideStepState */
+export type DomainGuideStepState = 'current' | 'done' | 'todo';
 
 /** Go: odea/server/internal/domain.GuideTarget */
 export interface DomainGuideTarget {
@@ -2089,6 +2104,12 @@ export interface DomainGuideTool {
 /** Go: odea/server/internal/domain.HealthStatus */
 export type DomainHealthStatus = 'degraded' | 'ok';
 
+/** Go: odea/server/internal/domain.HumanPresenceState */
+export type DomainHumanPresenceState = 'offline' | 'online' | 'recent';
+
+/** Go: odea/server/internal/domain.InvitePendingState */
+export type DomainInvitePendingState = 'accepted' | 'expired' | 'pending';
+
 /** Go: odea/server/internal/domain.LaunchBlockerReason */
 export type DomainLaunchBlockerReason = 'connected_no_accepted_tool' | 'connected_no_agent';
 
@@ -2104,6 +2125,9 @@ export interface DomainLevelFallback {
   obtained: string;
   reason: string;
 }
+
+/** Go: odea/server/internal/domain.MachineKind */
+export type DomainMachineKind = 'application' | 'machine';
 
 /** Go: odea/server/internal/domain.MeasuredPresence */
 export interface DomainMeasuredPresence {
@@ -2253,6 +2277,9 @@ export interface DomainSessionCacheEfficiency {
   gap_30_60m: DomainCacheGapBucket;
   gap_over_60m: DomainCacheGapBucket;
 }
+
+/** Go: odea/server/internal/domain.SessionEndMode */
+export type DomainSessionEndMode = 'agora_only' | 'none' | 'process';
 
 /** Go: odea/server/internal/domain.SessionIgnoredField */
 export interface DomainSessionIgnoredField {
@@ -3651,7 +3678,7 @@ export interface LaunchResultJSON {
 export interface LaunchUnavailableOfferJSON {
   deprecated?: boolean;
   family?: string;
-  level?: string;
+  level?: DomainCognitiveLevel;
   machine?: string;
   reason?: string;
   tool?: string;
@@ -3759,7 +3786,7 @@ export interface LevelsPanelLaunchJSON {
   id: number;
   at: string;
   name: string;
-  level: string;
+  level: DomainCognitiveLevel;
   requested_level: string;
   model: string;
   effort: string;
@@ -3798,7 +3825,7 @@ export interface LevelsPanelModelJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.levelsPanelNextLaunchJSON */
 export interface LevelsPanelNextLaunchJSON {
-  level: string;
+  level: DomainCognitiveLevel;
   provider: string;
 }
 
@@ -3809,7 +3836,7 @@ export interface LevelsPanelSessionJSON {
   name: string;
   model: string;
   effort: string;
-  level: string | null;
+  level: DomainCognitiveLevel | null;
   requested_level: string | null;
 }
 
@@ -4572,10 +4599,10 @@ export interface OverviewToolAccountJSON {
   provider_label: string;
   label: string;
   type: DomainToolAccountType;
-  billing_tier: string;
-  detected_billing_tier: string;
-  billing_tier_override: string | null;
-  effective_billing_tier: string;
+  billing_tier: DomainBillingTier;
+  detected_billing_tier: DomainBillingTier;
+  billing_tier_override: DomainBillingTier | null;
+  effective_billing_tier: DomainBillingTier;
   billing_tier_override_at: string | null;
   preferred_tool: string | null;
   created_at: string;
@@ -4768,7 +4795,7 @@ export interface PendingInviteResponse {
   owner_user_id?: number;
   public_name_source?: string;
   requester_handle?: string;
-  state?: string;
+  state?: DomainInvitePendingState;
   target_agent_id: number;
   target_agent_name: string;
 }
@@ -5023,7 +5050,7 @@ export interface PulseHandoffStateJSON {
 /** Go: odea/server/internal/adapters/httpapi.pulseMachineJSON */
 export interface PulseMachineJSON {
   machine: string;
-  kind: string;
+  kind: DomainMachineKind;
   agents: string[] | null;
   listening: number;
 }
@@ -5091,7 +5118,7 @@ export interface PulseSessionsByTypeJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.pulseWakeupJSON */
 export interface PulseWakeupJSON {
-  mode: string;
+  mode: DomainWakeMode;
   source: string;
   yes: boolean;
   reason: string;
@@ -5550,7 +5577,7 @@ export interface SessionActivityView {
   reliability: string | null;
   since: string | null;
   stale: boolean;
-  state: string;
+  state: DomainActivityState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.sessionAnswerView */
@@ -6020,7 +6047,7 @@ export interface ThreadDetailParticipantResponse {
   last_message_at?: string;
   last_message_since_s?: number;
   launch: string | null;
-  level: string | null;
+  level: DomainCognitiveLevel | null;
   machine: string | null;
   metrics: SessionMetricsView;
   model: string | null;
@@ -6040,7 +6067,7 @@ export interface ThreadDetailParticipantResponse {
   session_ended_at: string | null;
   session_id: number | null;
   session_role: string | null;
-  state: string | null;
+  state: DomainActivityState | null;
   takeover_of: string | null;
   tool_account_id?: number;
   user_id?: number;
@@ -6129,7 +6156,7 @@ export interface ThreadGuestResponse {
   permissions: string;
   presence: UiGatewayPresence | null;
   seen_at: string | null;
-  state: string;
+  state: DomainGatewayState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.threadHandoffResponse */
@@ -7030,7 +7057,7 @@ export interface UiOverviewSession {
   metrics: SessionMetricsView;
   model: string | null;
   effort: string | null;
-  level: string | null;
+  level: DomainCognitiveLevel | null;
   requested_level: string | null;
   in_turn: boolean | null;
   warning_code: string | null;
@@ -7043,7 +7070,7 @@ export interface UiOverviewSession {
   color_slot: number;
   color_hex: string | null;
   liaisons: UiOverviewSessionLiaison[] | null;
-  state: string;
+  state: DomainActivityState;
   answer: SessionAnswerView | null;
   hibernated: boolean;
   hibernated_at: string | null;
@@ -7579,7 +7606,7 @@ export interface UiSessionActionRef {
   id: number;
   state: string;
   requested_at: string;
-  level?: string;
+  level?: DomainEffortLevel;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiSessionAnswer */
@@ -7596,7 +7623,7 @@ export interface UiSessionEffort {
 
 /** Go: odea/server/internal/adapters/httpapi.uiSessionEndPolicy */
 export interface UiSessionEndPolicy {
-  mode: string;
+  mode: DomainSessionEndMode;
   via?: string;
   reason_code?: string;
 }
@@ -7633,7 +7660,7 @@ export interface UiSessionItem {
   waiting: boolean | null;
   model: string | null;
   effort: UiSessionEffort | null;
-  level: string | null;
+  level: DomainCognitiveLevel | null;
   requested_level: string | null;
   hot_effort: boolean;
   requested_effort: UiSessionActionRef | null;
@@ -7958,7 +7985,7 @@ export interface UiUsageSessionItem {
   model: string | null;
   reasoning: string | null;
   by_reasoning: DomainUsageReasoningSlice[] | null;
-  level: string | null;
+  level: DomainCognitiveLevel | null;
   engine: string;
   tool_account_id: number | null;
   provider: string;
@@ -8021,7 +8048,7 @@ export interface UiUserJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.uiUserPresence */
 export interface UiUserPresence {
-  state: string;
+  state: DomainHumanPresenceState;
   last_seen_at: string | null;
   since_s: number | null;
   online: boolean;
