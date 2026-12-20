@@ -57,29 +57,82 @@ func Generate(pkg *Package, prefix string) (string, error) {
 	return out.String(), nil
 }
 
-// declaredShapes reads the constant each WebContractType method of pkg returns.
+type declaredShapeKey struct {
+	pkgPath  string
+	typeName string
+	method   string
+}
+
+func shapeKey(fn *types.Func) (declaredShapeKey, bool) {
+	if fn == nil || fn.Pkg() == nil {
+		return declaredShapeKey{}, false
+	}
+	sig, ok := fn.Type().(*types.Signature)
+	if !ok || sig.Recv() == nil {
+		return declaredShapeKey{}, false
+	}
+	rt := sig.Recv().Type()
+	if ptr, ok := rt.(*types.Pointer); ok {
+		rt = ptr.Elem()
+	}
+	named, ok := rt.(*types.Named)
+	if !ok {
+		return declaredShapeKey{}, false
+	}
+	return declaredShapeKey{
+		pkgPath:  fn.Pkg().Path(),
+		typeName: named.Obj().Name(),
+		method:   fn.Name(),
+	}, true
+}
+
+// declaredShapes reads the constant each WebContractType method of pkg (or an
+// imported package loaded via packageFor) returns.
 func declaredShapes(pkg *Package) func(fn *types.Func) (string, bool) {
-	shapes := map[*types.Func]string{}
-	for _, file := range pkg.Files {
-		for _, decl := range file.Decls {
-			fd, ok := decl.(*ast.FuncDecl)
-			if !ok || fd.Recv == nil || fd.Name.Name != declareMethod || fd.Body == nil || len(fd.Body.List) != 1 {
-				continue
-			}
-			ret, ok := fd.Body.List[0].(*ast.ReturnStmt)
-			if !ok || len(ret.Results) != 1 {
-				continue
-			}
-			tv := pkg.Info.Types[ret.Results[0]]
-			fn, isFunc := pkg.Info.Defs[fd.Name].(*types.Func)
-			if isFunc && tv.Value != nil && tv.Value.Kind() == constant.String {
-				shapes[fn] = constant.StringVal(tv.Value)
+	shapes := map[declaredShapeKey]string{}
+	loaded := map[string]bool{}
+	collect := func(p *Package) {
+		if p == nil || loaded[p.Types.Path()] {
+			return
+		}
+		loaded[p.Types.Path()] = true
+		for _, file := range p.Files {
+			for _, decl := range file.Decls {
+				fd, ok := decl.(*ast.FuncDecl)
+				if !ok || fd.Recv == nil || fd.Name.Name != declareMethod || fd.Body == nil || len(fd.Body.List) != 1 {
+					continue
+				}
+				ret, ok := fd.Body.List[0].(*ast.ReturnStmt)
+				if !ok || len(ret.Results) != 1 {
+					continue
+				}
+				tv := p.Info.Types[ret.Results[0]]
+				fn, isFunc := p.Info.Defs[fd.Name].(*types.Func)
+				if isFunc && tv.Value != nil && tv.Value.Kind() == constant.String {
+					if key, ok := shapeKey(fn); ok {
+						shapes[key] = constant.StringVal(tv.Value)
+					}
+				}
 			}
 		}
 	}
+	collect(pkg)
 	return func(fn *types.Func) (string, bool) {
-		s, ok := shapes[fn.Origin()]
-		return s, ok
+		origin := fn.Origin()
+		key, ok := shapeKey(origin)
+		if !ok {
+			return "", false
+		}
+		if s, found := shapes[key]; found {
+			return s, true
+		}
+		if origin.Pkg() != nil && !loaded[origin.Pkg().Path()] {
+			if dep, err := pkg.packageFor(origin.Pkg()); err == nil {
+				collect(dep)
+			}
+		}
+		s, found := shapes[key]
+		return s, found
 	}
 }
 
