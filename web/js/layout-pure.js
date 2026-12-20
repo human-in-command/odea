@@ -124,7 +124,7 @@ export function teamHumanOptions(people, teamId, alreadyNames) {
       .filter((login) => !(byLogin.get(login) || {}).is_me && !already.has(String(login).toLowerCase()))
       .map((login) => {
         const m = byLogin.get(login) || /** @type {Partial<import('../../tests/front/types/api.generated.js').UiPeopleMember>} */ ({});
-        return { ref: `${login}@agora`, actif: true, humain: true,
+        return { ref: `${login}@odea`, actif: true, humain: true,
           libelle: m.display_name && m.display_name.toLowerCase() !== login ? `${m.display_name} (${login})` : login };
       });
   }

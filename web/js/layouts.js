@@ -147,7 +147,7 @@ export function machineLentSummaryLine(machineName, availabilities) {
 
 /**
  * The "Add a participant" selector of a team thread: the team's humans first (by their
- * address `login@agora`), then its agents (`dispo:<n>`), never a machine. `alreadyNames`:
+ * address `login@odea`), then its agents (`dispo:<n>`), never a machine. `alreadyNames`:
  * the humans already in the thread. Without the People screen (refused), agents only.
  */
 export async function teamCandidates(teamId, alreadyNames, alreadyAgents) {
