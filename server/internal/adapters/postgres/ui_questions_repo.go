@@ -70,7 +70,7 @@ func (r *UIRepo) ResolveHumanRecipientForRequest(ctx context.Context, userID, re
 		}
 		return 0, "", fmt.Errorf("resolve human recipient for request %d: %w", requestID, err)
 	}
-	return agentID, agentName + "@agora", nil
+	return agentID, domain.FormatHumanHandle(agentName), nil
 }
 
 // AnswerUIQuestionTx atomically marks a question answered, resolves the human's

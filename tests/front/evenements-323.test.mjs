@@ -45,15 +45,15 @@ test('Niveau 2 (alerte) — crédit épuisé, échec lancement/fin, fermeture fr
   assert.equal(classifyEvent(sys('launch_failed', { reason: 'poste muet', machine: 'host' })).niveau, 'alerte');
   assert.equal(classifyEvent(sys('end_failed', { reason: 'timeout', session: 's@m « R »' })).niveau, 'alerte');
   assert.equal(classifyEvent(sys('closed_cold', { days: 7 })).niveau, 'alerte');
-  assert.equal(classifyEvent(sys('invited', { invitee: 'a@m', actor: { name: 'emma@agora' }, pending: 'expired' })).niveau, 'alerte');
+  assert.equal(classifyEvent(sys('invited', { invitee: 'a@m', actor: { name: 'emma@odea' }, pending: 'expired' })).niveau, 'alerte');
 });
 
 test('Niveau 3 (discret -> null) — retours humains, archives, notes, passations, entrées/sorties', () => {
-  assert.equal(classifyEvent(sys('document', { actor: { name: 'emma@agora' }, title: 'Maquettes', feedback: true })), null);
-  assert.equal(classifyEvent(sys('document', { actor: { name: 'emma@agora' }, title: 'Maquettes', archive_action: 'archive' })), null);
+  assert.equal(classifyEvent(sys('document', { actor: { name: 'emma@odea' }, title: 'Maquettes', feedback: true })), null);
+  assert.equal(classifyEvent(sys('document', { actor: { name: 'emma@odea' }, title: 'Maquettes', archive_action: 'archive' })), null);
   assert.equal(classifyEvent(sys('document', { actor: { name: 'a@m' }, title: 'Brief interne', audience: 'note' })), null);
   assert.equal(classifyEvent(sys('invited', { cause: 'handoff', handoff: { predecessor: 'a@m', successor: 'b@m' } })), null);
-  assert.equal(classifyEvent(sys('block_status', { actor: { name: 'emma@agora' }, excerpt: 'X', status: 'kept' })), null);
+  assert.equal(classifyEvent(sys('block_status', { actor: { name: 'emma@odea' }, excerpt: 'X', status: 'kept' })), null);
   assert.equal(classifyEvent(sys('waiting_turn', { session: 'a@m' })), null);
 });
 

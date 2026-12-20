@@ -99,17 +99,17 @@ func renderRows() []renderCase {
 			legacy: `{"goal":"ship","but":"ship","qui":"a@m","ancien":"plan","old":"plan"}`, content: "Thread goal set: ship"},
 		{name: "goal confirmed", typed: domain.GoalEvent{Actor: agent("a@m"), Goal: "ship", Confirmed: true},
 			legacy: `{"goal":"ship","but":"ship","qui":"a@m","confirmed":true}`, content: "Thread goal confirmed by a@m: ship"},
-		{name: "closed with conclusion", improved: true, typed: domain.ClosedEvent{Actor: human("louis@agora"), Conclusion: "done"},
-			legacy: `{"conclusion":"done"}`, content: "Thread closed by operator: done", causedBy: "louis@agora"},
+		{name: "closed with conclusion", improved: true, typed: domain.ClosedEvent{Actor: human("louis@odea"), Conclusion: "done"},
+			legacy: `{"conclusion":"done"}`, content: "Thread closed by operator: done", causedBy: "louis@odea"},
 		{name: "closed by agent", typed: domain.ClosedEvent{Actor: agent("a@m")}, content: "Thread closed.", causedBy: "a@m"},
-		{name: "reopened with reason", improved: true, typed: domain.ReopenedEvent{Actor: human("louis@agora"), Reason: "more work"},
-			legacy: `{"reason":"more work"}`, content: "Thread reopened by operator: more work", causedBy: "louis@agora"},
-		{name: "renamed", typed: domain.RenamedEvent{Actor: human("louis@agora"), Old: "A", New: "B"},
-			legacy: `{"old":"A","new":"B"}`, content: `Thread renamed to "B".`, causedBy: "louis@agora"},
+		{name: "reopened with reason", improved: true, typed: domain.ReopenedEvent{Actor: human("louis@odea"), Reason: "more work"},
+			legacy: `{"reason":"more work"}`, content: "Thread reopened by operator: more work", causedBy: "louis@odea"},
+		{name: "renamed", typed: domain.RenamedEvent{Actor: human("louis@odea"), Old: "A", New: "B"},
+			legacy: `{"old":"A","new":"B"}`, content: `Thread renamed to "B".`, causedBy: "louis@odea"},
 		{name: "mandate", typed: domain.MandateEvent{Actor: agent("a@m"), HumanSpokeAt: "2026-12-19T10:00:00Z", Line: "go"},
 			legacy: `{"holder":"a@m","human_spoke_at":"2026-12-19T10:00:00Z","line":"go"}`, content: "a@m holds the mandate."},
-		{name: "question closed", typed: domain.QuestionClosedEvent{Actor: human("louis@agora"), RequestID: 5},
-			legacy: `{"request_id":5}`, content: "Question closed.", causedBy: "louis@agora"},
+		{name: "question closed", typed: domain.QuestionClosedEvent{Actor: human("louis@odea"), RequestID: 5},
+			legacy: `{"request_id":5}`, content: "Question closed.", causedBy: "louis@odea"},
 		{name: "question reminder", typed: domain.QuestionReminderEvent{RemindAt: "2026-12-20T10:00:00Z", RequestID: 5},
 			legacy: `{"request_id":5,"remind_at":"2026-12-20T10:00:00Z"}`, content: "Reminder set."},
 		{name: "request withdrawn", typed: domain.RequestWithdrawnEvent{Actor: agent("a@m"), RequestID: 5},
@@ -122,8 +122,8 @@ func renderRows() []renderCase {
 			legacy: `{"invite_id":3,"action":"thread_only","agent_id":7,"agent_name":"api","owner_user_id":2,"owner_name":"Bob"}`, content: "Bob approved api for this thread."},
 		{name: "invite refused", typed: domain.InviteRefusedEvent{Action: "refuse", AgentID: 7, AgentName: "api", InviteID: 3, OwnerName: "Bob", OwnerUserID: 2, RequesterHandle: "alice@pc"},
 			legacy: `{"invite_id":3,"action":"refuse","agent_id":7,"agent_name":"api","owner_user_id":2,"owner_name":"Bob","requester_handle":"alice@pc"}`, content: "Bob refused api."},
-		{name: "gateway proposal decided", typed: domain.GatewayProposalDecidedEvent{Action: "create", DecidedBy: "louis@agora", GatewayID: 4, Name: "Guest", ProposalID: 6, Requester: "a@m", State: "approved"},
-			legacy: `{"proposal_id":6,"action":"create","state":"approved","gateway_id":4,"name":"Guest","requester":"a@m","decided_by":"louis@agora"}`, content: "Gateway proposal approved."},
+		{name: "gateway proposal decided", typed: domain.GatewayProposalDecidedEvent{Action: "create", DecidedBy: "louis@odea", GatewayID: 4, Name: "Guest", ProposalID: 6, Requester: "a@m", State: "approved"},
+			legacy: `{"proposal_id":6,"action":"create","state":"approved","gateway_id":4,"name":"Guest","requester":"a@m","decided_by":"louis@odea"}`, content: "Gateway proposal approved."},
 		{name: "secret for human", typed: domain.SecretForHumanEvent{Actor: agent("a@m"), ExpiresAt: "2026-12-20T10:00:00Z", HasSecretID: true, Label: "token", SecretID: 8, TTLMinutes: 60},
 			legacy: `{"secret_id":8,"label":"token","qui":"a@m","expires_at":"2026-12-20T10:00:00Z","ttl_minutes":60}`, content: "a@m entrusted a secret."},
 		{name: "launch failed", typed: domain.LaunchFailedEvent{Action: 9, Reason: "binary missing", State: domain.LaunchFailureStateFailed},
@@ -238,8 +238,8 @@ func TestTypedRowsMatchTheLegacyRowsOnTheServer(t *testing.T) {
 }
 
 func TestReopenedWithoutReasonKeepsItsActor(t *testing.T) {
-	event, raw, err := domain.EncodeEventFields(domain.ReopenedEvent{Actor: domain.HumanEventActor("louis@agora")})
-	if err != nil || event != "reopened" || string(raw) != `{"actor":{"kind":"human","name":"louis@agora"}}` {
+	event, raw, err := domain.EncodeEventFields(domain.ReopenedEvent{Actor: domain.HumanEventActor("louis@odea")})
+	if err != nil || event != "reopened" || string(raw) != `{"actor":{"kind":"human","name":"louis@odea"}}` {
 		t.Fatalf("reopened without reason = %q %s %v", event, raw, err)
 	}
 }

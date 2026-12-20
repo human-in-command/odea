@@ -107,7 +107,7 @@ func (r *MessagingRepo) ListThreadWakeupsRaw(ctx context.Context, threadID int64
 			       COALESCE(a.id, 0),
 			       CASE
 			         WHEN a.id IS NULL THEN ''
-			         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora'
+			         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea'
 			         ELSE a.name || '@' || m.name
 			       END,
 			       COALESCE(a.name, ''),

@@ -126,7 +126,7 @@ func TestAdminCloseThread(t *testing.T) {
 			thread: ports.UIAdminThreadMeta{ID: 502, Scope: "personal", OwnerUserID: &ownerID, State: "open"},
 			pendingRows: []ports.UIThreadPendingRecipientRow{
 				{RequestID: 100, Handle: "codex@box", SessionCode: "abc"},
-				{RequestID: 100, Handle: "user@agora"},
+				{RequestID: 100, Handle: "user@odea"},
 			},
 		}
 		resolverCalled := false
@@ -137,7 +137,7 @@ func TestAdminCloseThread(t *testing.T) {
 		if err != nil || resolverCalled {
 			t.Fatalf("err=%v resolverCalled=%v, want nil/false", err, resolverCalled)
 		}
-		if len(res.Pending) != 1 || len(res.Pending[0].Recipients) != 2 || res.Pending[0].Recipients[0] != "codex@box#abc" || res.Pending[0].Recipients[1] != "user@agora" {
+		if len(res.Pending) != 1 || len(res.Pending[0].Recipients) != 2 || res.Pending[0].Recipients[0] != "codex@box#abc" || res.Pending[0].Recipients[1] != "user@odea" {
 			t.Fatalf("unexpected pending requests: %+v", res.Pending)
 		}
 	})

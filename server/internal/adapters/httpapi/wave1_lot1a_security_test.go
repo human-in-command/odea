@@ -339,7 +339,7 @@ func TestWave1Lot1A_ZDRLaunchHandoffDepositMetrics(t *testing.T) {
 	}
 	if _, err := h.pool.Exec(ctx, `
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, requested_at)
-		VALUES ('odea/host.session.spawn', $1, 'human', 'owner@agora', 1, 'done', $2)
+		VALUES ('odea/host.session.spawn', $1, 'human', 'owner@odea', 1, 'done', $2)
 	`, privSID, h.clk.now); err != nil {
 		t.Fatalf("seed spawn action for privSID: %v", err)
 	}

@@ -21,10 +21,10 @@ function fenetre() {
     threads: [
       { id: 1, state: 'open', sessions: [{ code: 'a' }, { code: 'b' }], members: [], humans: [] },
       { id: 2, state: 'closed', sessions: [{ code: 'b' }, { code: 'c' }], members: ['d'], humans: [] },
-      { id: 3, state: 'closed', sessions: [{ code: 'e' }], members: [], humans: [{ handle: 'emma@agora' }] },
+      { id: 3, state: 'closed', sessions: [{ code: 'e' }], members: [], humans: [{ handle: 'emma@odea' }] },
       { id: 4, state: 'open', sessions: [], members: ['f'], humans: [] },
     ],
-    humans: [{ handle: 'emma@agora', threads: [{ thread_id: 1 }, { thread_id: 3 }] }],
+    humans: [{ handle: 'emma@odea', threads: [{ thread_id: 1 }, { thread_id: 3 }] }],
   };
 }
 const codes = (w) => w.sessions.map((s) => s.code).join('');

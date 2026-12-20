@@ -78,7 +78,7 @@ func TestRemoveAdminTokenMigration000031(t *testing.T) {
 		"admin-entry":       {true, true, false},
 		"admin-retired":     {true, true, false},
 		"admin-with-agents": {true, false, false},
-		"agora":             {true, false, false},
+		"odea":              {true, false, false},
 		"workstation":       {false, false, true},
 	} {
 		var operator, retired, active bool

@@ -39,7 +39,7 @@ func TestInsertSessionBreadcrumbUTF8BoundariesPostgres(t *testing.T) {
 	}
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO agents (name, machine_id, agent_type, repo, user_id)
-		VALUES ('bc-agent', $1, 'human', 'agora', $2)
+		VALUES ('bc-agent', $1, 'human', 'odea', $2)
 		RETURNING id
 	`, machineID, userID).Scan(&agentID); err != nil {
 		t.Fatalf("insert agent: %v", err)

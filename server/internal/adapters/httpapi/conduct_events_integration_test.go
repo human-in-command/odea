@@ -94,7 +94,7 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 	var ownerAgentID int64
 	var ownerHandle string
 	if err := h.pool.QueryRow(ctx, `
-		SELECT id, name || '@agora' FROM agents
+		SELECT id, name || '@odea' FROM agents
 		WHERE agent_type = 'human' AND user_id = $1
 		ORDER BY id LIMIT 1
 	`, h.ownerUserID).Scan(&ownerAgentID, &ownerHandle); err != nil {

@@ -239,7 +239,7 @@ func TestSessionLifecycleDeclarationResumeAndClose(t *testing.T) {
 		var invID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO pending_invitations (thread_id, agent_id, invited_by_kind, invited_by_label, include_history, reads_from, expires_at, state)
-			VALUES ($1, $2, 'human', 'owner@agora', true, 0, now() + interval '1 day', 'pending')
+			VALUES ($1, $2, 'human', 'owner@odea', true, 0, now() + interval '1 day', 'pending')
 			RETURNING id
 		`, threadID, targetAgentID).Scan(&invID); err != nil {
 			t.Fatalf("seed pending_invitation: %v", err)

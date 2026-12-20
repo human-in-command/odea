@@ -108,7 +108,7 @@ func (r *MessagingRepo) ListOwnerHumanSpeakers(ctx context.Context, ownerUserID 
 		var aid int64
 		var aName string
 		if rows.Scan(&aid, &aName) == nil {
-			out = append(out, ports.DecisionHumanSpeaker{ID: aid, Name: aName, Handle: strings.ToLower(aName) + "@agora"})
+			out = append(out, ports.DecisionHumanSpeaker{ID: aid, Name: aName, Handle: domain.FormatHumanHandle(strings.ToLower(aName))})
 		}
 	}
 	return out, nil

@@ -294,7 +294,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		"subject":      "Joint Architecture Sync",
 		"scope":        "team",
 		"team_id":      teamID,
-		"participants": []string{fmt.Sprintf("dispo:%d", availBobID), "bob@agora", "alice@agora"},
+		"participants": []string{fmt.Sprintf("dispo:%d", availBobID), "bob@odea", "alice@odea"},
 	}, hdrAliceSheet)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create team thread: status=%d body=%s", resp.StatusCode, raw)
@@ -315,7 +315,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		"subject":      "Bob Separate Thread",
 		"scope":        "team",
 		"team_id":      teamID,
-		"participants": []string{"bob@agora", "alice@agora"},
+		"participants": []string{"bob@odea", "alice@odea"},
 	}, hdrBob)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create second thread: status=%d body=%s", resp.StatusCode, raw)
@@ -340,7 +340,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	resp, msgFallbackBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", sharedTID), map[string]any{
 		"content": "Could Bob confirm the rollout date? Context: milestone review for Q2.",
 		"request": map[string]any{
-			"recipients": []string{"bob@agora"},
+			"recipients": []string{"bob@odea"},
 			"question":   true,
 			"confirm":    true,
 		},
@@ -873,7 +873,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			"subject":      "Homonym Collision Test",
 			"scope":        "team",
 			"team_id":      teamID,
-			"participants": []string{fmt.Sprintf("dispo:%d", availBobHomID), "alice@agora", "bob@agora"},
+			"participants": []string{fmt.Sprintf("dispo:%d", availBobHomID), "alice@odea", "bob@odea"},
 		}, hdrAliceHom)
 		if rHomTh.StatusCode != http.StatusCreated {
 			t.Fatalf("create homonym thread: status=%d body=%s", rHomTh.StatusCode, rawHomTh)

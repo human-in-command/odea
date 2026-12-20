@@ -179,7 +179,7 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	exec(`INSERT INTO messages (thread_id, team_id, kind, author_agent, author_session, content, created_at) VALUES ($1, $2, 'message', $3, $4, 'partner team msg', $5)`, teamTID, teamID, partnerAgentID, partnerSessID, now.Add(-2*time.Minute))
 
 	// The owner's human agent, as the interface creates it (`ensureHumanAgent`).
-	humanMachID := one(`INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface) VALUES ($1, 'agora', 'application', TRUE, TRUE) RETURNING id`, ownerID)
+	humanMachID := one(`INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface) VALUES ($1, 'odea', 'application', TRUE, TRUE) RETURNING id`, ownerID)
 	humanID := one(`INSERT INTO agents (machine_id, agent_type, name, repo, user_id) VALUES ($1, 'human', 'net-owner', '', $2) RETURNING id`, humanMachID, ownerID)
 
 	// Thread 5: the human wrote there (the interface then makes them a participant).

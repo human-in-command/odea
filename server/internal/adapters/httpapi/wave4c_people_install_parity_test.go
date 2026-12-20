@@ -198,7 +198,7 @@ func TestWave4CInstallCodeVerifyMalformedAndNoStore(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || body["state"] != "free" {
 		t.Fatalf("verify free name: status=%d body=%v", resp.StatusCode, body)
 	}
-	resp, _ = env.rawRequest(http.MethodPost, "/api/v3/enroll/installation/verify", map[string]any{"code": "K7QM-2XPA", "machine": "agora"})
+	resp, _ = env.rawRequest(http.MethodPost, "/api/v3/enroll/installation/verify", map[string]any{"code": "K7QM-2XPA", "machine": "odea"})
 	if resp.StatusCode < 400 || resp.StatusCode >= 500 || resp.StatusCode == http.StatusNotFound {
 		t.Fatalf("verify reserved machine name: status=%d, want a non-404 4xx", resp.StatusCode)
 	}

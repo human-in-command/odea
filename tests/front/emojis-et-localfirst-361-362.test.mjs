@@ -55,7 +55,7 @@ test('creerMessageLocal génère une bulle non réagissable pendant le vol', () 
     localKey: 'local-1',
     threadId: 42,
     content: 'Haha excellent 😂',
-    author: { agent_type: 'humain', name: 'Emma', handle: 'emma@agora' },
+    author: { agent_type: 'humain', name: 'Emma', handle: 'emma@odea' },
   });
   assert.equal(m._local, true);
   assert.equal(m._etatLocal, 'envoi');
