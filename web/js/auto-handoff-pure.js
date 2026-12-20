@@ -101,12 +101,12 @@ export function tags(s) {
  * handoff, 312 k > 300 k", or null.
  */
 /**
- * @param {{declencheur?: string, contexte?: number, seuil?: number}|null} d
+ * @param {{trigger?: string, context?: number, threshold?: number}|null} d
  * @returns {string|null}
  */
 export function mentionText(d) {
-  if (!d || d.declencheur !== 'auto') return null;
-  if (d.contexte && d.seuil) return tp('ra.mention_measured', { contexte: k(d.contexte), seuil: k(d.seuil) });
+  if (!d || d.trigger !== 'auto') return null;
+  if (d.context && d.threshold) return tp('ra.mention_measured', { contexte: k(d.context), seuil: k(d.threshold) });
   return tp('ra.mention');
 }
 

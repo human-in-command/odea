@@ -108,15 +108,15 @@ func (ClosedNoAgentEvent) Required() error { return nil }
 // ReopenedEvent records a closed thread being reopened.
 type ReopenedEvent struct {
 	Actor  EventActor `json:"actor"`
-	Reason string     `json:"reason"`
+	Reason string     `json:"reason,omitempty"`
 }
 
 func (ReopenedEvent) Kind() EventKind { return EventKindReopened }
 func (ReopenedEvent) threadEvent()    {}
 
-// Required verifies that ReopenedEvent has an actor name and reason.
+// Required verifies that ReopenedEvent has an actor name; the reason is optional.
 func (e ReopenedEvent) Required() error {
-	if strings.TrimSpace(e.Actor.Name) == "" || strings.TrimSpace(e.Reason) == "" {
+	if strings.TrimSpace(e.Actor.Name) == "" {
 		return ErrIncompleteEvent
 	}
 	return nil

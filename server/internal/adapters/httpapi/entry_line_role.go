@@ -247,6 +247,10 @@ func (b *systemMaskBuild) addReadableSpeakers(ident agentIdentityRow, speakers [
 		mask := entryLineMask(ident, true, role, b.writtenRoles)
 		mask.Field = speaker.Field
 		b.masks = append(b.masks, mask)
+		for _, served := range domain.ServedLineFields(speaker.Field) {
+			mask.Field = served
+			b.masks = append(b.masks, mask)
+		}
 	}
 }
 

@@ -22,8 +22,8 @@ function cas(nom, f) {
 }
 const TITRE = 'Réagir à un message par un émoji';
 const ligne = (data) => ({ id: 1, kind: 'system', event: 'document', event_data: data, content: 'texte du serveur' });
-const FINI = { archive_doc: 'archiver', document: 168, fini: true, par: 'humain', qui: 'Emma', titre: TITRE, travail: true };
-const ARCHIVE = { archive_doc: 'archiver', document: 168, par: 'humain', qui: 'Emma', titre: TITRE, travail: true };
+const FINI = { archive_action: 'archive', document_id: 168, done: true, actor: { name: 'Emma' }, title: TITRE, deck: true };
+const ARCHIVE = { archive_action: 'archive', document_id: 168, actor: { name: 'Emma' }, title: TITRE, deck: true };
 
 cas('« J’ai fini » : « Emma a fini avec « … » »', () => {
   assert.equal(E.eventRendering(ligne(FINI)).texte, `Emma a fini avec « ${TITRE} »`);

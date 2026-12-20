@@ -103,14 +103,7 @@ test('trace d’arbitrage rendue dans la ligne de relais', () => {
   const g = eventRendering({
     kind: 'system',
     event: 'invited',
-    event_data: {
-      par: 'relais',
-      ancienne: 'agora-zcode@host',
-      releve: 'agora-gemini@host#miwiv',
-      outil: 'gemini',
-      modele: 'gemini-4-neon-medium',
-      arbitrage: 'gemini-4-neon (google, pression 3) ; écarté glm-5.3 (zai, pression 30)',
-    },
+    event_data: { cause: 'handoff', handoff: { predecessor: 'agora-zcode@host', successor: 'agora-gemini@host#miwiv', tool: 'gemini', model: 'gemini-4-neon-medium', arbitration: 'gemini-4-neon (google, pression 3) ; écarté glm-5.3 (zai, pression 30)' } },
   });
   assert.match(g.texte, /outil gemini/);
   assert.match(g.texte, /modèle gemini-4-neon-medium/);

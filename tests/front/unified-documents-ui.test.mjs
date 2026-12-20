@@ -155,18 +155,7 @@ test('classifyEvent handles action === "ready" with nature, round > 1 badge, and
     id: 60,
     kind: 'system',
     event: 'document',
-    event_data: {
-      action: 'ready',
-      document: 77,
-      titre: 'Design Spec',
-      round: 1,
-      blocs: 3,
-      fichiers: 2,
-      nature: 'read',
-      qui: 'worker-claude@host',
-      par: 'agent',
-      attachment_ids: [11, 12],
-    },
+    event_data: { actor: { name: 'worker-claude@host' }, title: 'Design Spec', files: 2, document_id: 77, blocks: 3, action: 'ready', round: 1, nature: 'read', attachment_ids: [11, 12] },
     created_at: '2026-12-03T10:05:00Z',
   };
   assert.equal(isDeckLine(readyRound1), true);
@@ -181,12 +170,7 @@ test('classifyEvent handles action === "ready" with nature, round > 1 badge, and
   const readyRound2 = {
     ...readyRound1,
     id: 61,
-    event_data: {
-      ...readyRound1.event_data,
-      round: 2,
-      nature: 'decide',
-      attachment_ids: [21, 22, 23, 24, 25, 26],
-    },
+    event_data: { ...readyRound1.event_data, round: 2, nature: 'decide', attachment_ids: [21, 22, 23, 24, 25, 26] },
   };
   const c2 = classifyEvent(readyRound2);
   assert.ok(c2);
@@ -209,7 +193,7 @@ test('isDraftFilePill hides draft file-addition pills while keeping historical p
     id: 70,
     kind: 'system',
     event: 'document',
-    event_data: { document: 88, titre: 'Draft Deck', fichiers: 2, state: 'draft', qui: 'worker-claude@host' },
+    event_data: { actor: { name: 'worker-claude@host' }, title: 'Draft Deck', files: 2, document_id: 88, state: 'draft' },
   };
   assert.equal(isDraftFilePill(draftPill), true);
   assert.equal(classifyEvent(draftPill), null);
@@ -218,7 +202,7 @@ test('isDraftFilePill hides draft file-addition pills while keeping historical p
     id: 71,
     kind: 'system',
     event: 'document',
-    event_data: { document: 88, titre: 'Draft Deck', fichiers: 1, qui: 'worker-claude@host' },
+    event_data: { actor: { name: 'worker-claude@host' }, title: 'Draft Deck', files: 1, document_id: 88 },
   };
   assert.equal(isDraftFilePill(draftViaState, { state: 'draft' }), true);
   assert.equal(classifyEvent(draftViaState, { state: 'draft' }), null);
@@ -227,7 +211,7 @@ test('isDraftFilePill hides draft file-addition pills while keeping historical p
     id: 72,
     kind: 'system',
     event: 'document',
-    event_data: { document: 89, titre: 'Legacy Deck', fichiers: 3, qui: 'worker-claude@host' },
+    event_data: { actor: { name: 'worker-claude@host' }, title: 'Legacy Deck', files: 3, document_id: 89 },
   };
   assert.equal(isDraftFilePill(historicalPill), false);
   assert.equal(classifyEvent(historicalPill)?.niveau, 'action');

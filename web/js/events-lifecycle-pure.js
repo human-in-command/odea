@@ -10,27 +10,43 @@ import { renderHandoffEvent } from './handoff-events-pure.js';
 import { tp } from './i18n-pure.js';
 import { endLabel } from './sessions-pure.js';
 import { failureReason, isStructuredSpawnRefusal, renderSpawnRefusal } from './spawn-refusal-pure.js';
-import { becauseNote, chainNote, creditProvider, creditResumption, creditWait, creditWindow, entryReason, readableName, sessionName, zdrSessions, zdrSubscription } from './events-shared-pure.js';
+import { PROVIDER_LABEL, actorName, becauseNote, chainNote, creditProvider, creditResumption, creditWait, creditWindow, entryReason, readableName, sessionName, zdrSessions, zdrSubscription } from './events-shared-pure.js';
 
 
 /**
- * The life of a guest by code (`par == 'passerelle'`, `domain/events.py::_passerelle`):
- * `qui` there is the GUEST, `par_qui` the person acting, not the fields of a session
- * invitation.
+ * The guest of a gateway line: who was invited, who joined, who was removed.
+ * @param {string} event @param {any} d @returns {string}
+ */
+const gatewayGuest = (event, d) => String((event === 'invited' ? d.invitee : event === 'joined' ? d.participant : d.removed) || '');
+
+/**
+ * The life of a guest by code (`cause == 'gateway'`): the guest is the invitee, the
+ * participant or the removed one, the actor the person acting.
  */
 export function gatewayRendering(event, d) {
-  const guest = String(d.qui || '');
-  const par = d.par_qui ? readableName(d.par_qui) : '';
-  const step = d.etape || (event === 'joined' ? 'entree' : null);
+  const guest = gatewayGuest(event, d);
+  const par = actorName(d) ? readableName(actorName(d)) : '';
+  const gw = d.gateway || {};
+  const step = gw.step || (event === 'joined' ? 'entry' : null);
   const line = (family, tone, who, key) => ({ famille: family, ton: tone, qui: who,
-    texte: tp(`ev.guest_${key}`, { qui: guest, par, dans: d.dans || '' }) });
+    texte: tp(`ev.guest_${key}`, { qui: guest, par, dans: gw.in || '' }) });
   if (step === 'code') return line('arrivee', null, par, 'code');
-  if (step === 'entree') return line('arrivee', 'live', guest, 'entree');
-  if (step === 'revoque') return line('sortie', null, par, 'revoque');
-  if (step === 'prolonge') return line('arrivee', null, par, 'prolonge');
-  if (step === 'bientot') return line('echec', 'warn', null, 'bientot');
-  if (step === 'expiree') return line('sortie', null, null, d.jamais_entre ? 'jamais' : 'expiree');
+  if (step === 'entry') return line('arrivee', 'live', guest, 'entree');
+  if (step === 'revoked') return line('sortie', null, par, 'revoque');
+  if (step === 'extended') return line('arrivee', null, par, 'prolonge');
+  if (step === 'soon') return line('echec', 'warn', null, 'bientot');
+  if (step === 'expired') return line('sortie', null, null, gw.never_joined ? 'jamais' : 'expiree');
   return null;
+}
+
+/**
+ * Was the participant removed by the system itself (a session that ended, a muted one…)?
+ * @param {any} d @returns {boolean}
+ */
+export function removedBySystem(d) {
+  if (['system', 'session_ended', 'muted'].includes(d.cause)) return true;
+  if (['availability', 'team', 'departure'].includes(d.cause)) return false;
+  return !!d.actor && d.actor.kind === 'system';
 }
 
 /**
@@ -38,37 +54,49 @@ export function gatewayRendering(event, d) {
  * consequences (creation passed on, mandate lifted) stay in the detail.
  */
 function withdrawalText(d) {
-  const who = readableName(d.retire);
-  if (d.quitte) return tp('ev.left_thread', { qui: who });
-  if (d.par === 'systeme') return tp('ev.left_thread_session_ended', { qui: who, raison: endLabel(d.end_reason) });
-  if (d.par === 'depart') return tp('ev.left_thread_org_departure', { qui: who });
-  if (d.par === 'equipe') return tp('ev.left_thread_team_removal', { qui: who });
-  if (d.par === 'disposition') return tp('ev.no_longer_available_to', { qui: who, equipe: d.equipe });
-  if (d.sortie) return tp('ev.went_out', { qui: who });
-  return tp('ev.removed_by', { qui: who, par: readableName(d.qui) });
+  const who = readableName(d.removed);
+  if (d.left_self) return tp('ev.left_thread', { qui: who });
+  if (removedBySystem(d)) return tp('ev.left_thread_session_ended', { qui: who, raison: endLabel(d.end_reason) });
+  if (d.cause === 'departure') return tp('ev.left_thread_org_departure', { qui: who });
+  if (d.cause === 'team') return tp('ev.left_thread_team_removal', { qui: who });
+  if (d.cause === 'availability') return tp('ev.no_longer_available_to', { qui: who, equipe: d.team });
+  if (d.exited) return tp('ev.went_out', { qui: who });
+  return tp('ev.removed_by', { qui: who, par: readableName(actorName(d)) });
 }
+
+/**
+ * Who left: the name its departure detail carries, else the address.
+ * @param {any} d @returns {string}
+ */
+export const leftName = (d) => (d.who_detail && d.who_detail.name) || d.who || '';
+
+/**
+ * How long a thread was silent before it closed itself: the days text, else the count.
+ * @param {any} d @returns {string|number|undefined}
+ */
+export const closedColdDays = (d) => (d.days_text ? d.days_text : (d.days > 0 ? d.days : undefined));
 
 /** The renderers of the thread itself (opening, goal, closing, renames), by event kind. */
 const THREAD_RENDERERS = {
   opened: (d) => {
     // "Without me": opened for others, the creator does not enter.
-    const link = d.hors ? tp('ev.for') : tp('ev.with');
-    const withIt = Array.isArray(d.avec) ? `${link}${d.avec.map(readableName).join(', ')}` : '';
-    const forWhom = d.lancement ? tp('ev.to_launch') : withIt;
-    const who = readableName(d.qui);
+    const link = d.outside ? tp('ev.for') : tp('ev.with');
+    const withIt = Array.isArray(d.with) ? `${link}${d.with.map(readableName).join(', ')}` : '';
+    const forWhom = d.launch ? tp('ev.to_launch') : withIt;
+    const who = readableName(actorName(d));
     return { famille: 'fil', ton: null, qui: who, texte: tp('ev.opened_thread', { qui: who }) + forWhom };
   },
   goal: (d) => {
-    const who = readableName(d.qui);
-    if (d.confirmed || d.reconfirme) {
+    const who = readableName(actorName(d));
+    if (d.confirmed) {
       return { famille: 'fil', ton: null, qui: who,
-        texte: tp('ev.goal_confirmed', { qui: who, but: d.but }) };
+        texte: tp('ev.goal_confirmed', { qui: who, but: d.goal }) };
     }
     return { famille: 'fil', ton: null, qui: who,
-      texte: tp(d.ancien ? 'ev.goal_replaced' : 'ev.goal_set', { qui: who, but: d.but }) };
+      texte: tp(d.previous ? 'ev.goal_replaced' : 'ev.goal_set', { qui: who, but: d.goal }) };
   },
   closed: (d) => {
-    const who = readableName(d.qui);
+    const who = readableName(actorName(d));
     // Conclusion proposed, not required: without it, "Emma a fermé le fil", nothing
     // invented.
     return { famille: 'fermeture', ton: null, qui: who,
@@ -76,7 +104,7 @@ const THREAD_RENDERERS = {
   },
   closed_cold: (d) => {
     return { famille: 'echec', ton: 'warn', qui: null,
-      texte: tp('ev.auto_closed', { jours: d.jours }) };
+      texte: tp('ev.auto_closed', { jours: closedColdDays(d) }) };
   },
   closed_no_agent: (d) => {
     // The wake-ups the close cancelled are named, never dropped silently.
@@ -86,21 +114,22 @@ const THREAD_RENDERERS = {
       texte: tp('ev.closed_no_agent') + (list.length ? tp('ev.closed_no_agent_wakeups', { n: list.length, liste: named }) : '') };
   },
   reopened: (d) => {
-    const who = readableName(d.qui);
-    return { famille: 'fil', ton: null, qui: who, texte: tp('ev.reopened_thread', { qui: who, motif: d.motif }) };
+    const who = readableName(actorName(d));
+    return { famille: 'fil', ton: null, qui: who,
+      texte: d.reason ? tp('ev.reopened_thread', { qui: who, motif: d.reason }) : tp('ev.reopened_thread_bare', { qui: who }) };
   },
   renamed: (d) => {
-    if ('session' in d) {
+    if (d.session) {
       const who = sessionName(d.session);
       return { famille: 'fil', ton: null, qui: who,
-        texte: tp('ev.session_renamed', { qui: who, role: d.role, par: readableName(d.qui) }) };
+        texte: tp('ev.session_renamed', { qui: who, role: d.role, par: readableName(actorName(d)) }) };
     }
-    const who = readableName(d.qui);
+    const who = readableName(actorName(d));
     return { famille: 'fil', ton: null, qui: who,
-      texte: tp('ev.thread_renamed', { qui: who, ancien: d.ancien, nouveau: d.nouveau }) };
+      texte: tp('ev.thread_renamed', { qui: who, ancien: d.old, nouveau: d.new }) };
   },
   mandate: (d) => {
-    const who = readableName(d.qui);
+    const who = readableName(actorName(d));
     return { famille: 'mandat', ton: null, qui: who,
       texte: tp('ev.holds_mandate', { qui: who }) };
   },
@@ -110,7 +139,7 @@ const THREAD_RENDERERS = {
 const PARTICIPANT_RENDERERS = {
   launch: (d) => {
     const roleName = d.role ? ` ${tp('ev.quoted', { texte: d.role })}` : '';
-    const who = readableName(d.qui);
+    const who = readableName(actorName(d));
     return { famille: 'arrivee', ton: 'live', qui: who,
       texte: tp('ev.requested_session', { qui: who }) + roleName };
   },
@@ -125,58 +154,82 @@ const PARTICIPANT_RENDERERS = {
     if (isStructuredSpawnRefusal(first.event, d)) {
       return renderSpawnRefusal(d);
     }
+    // The breaker of automatic handoffs: no reason, only how many were given up.
+    if (!d.reason && d.abandoned_auto > 0) {
+      return { famille: 'echec', ton: 'warn', qui: null,
+        texte: tp('ev.auto_handoffs_suspended', { n: d.abandoned_auto }) };
+    }
     return { famille: 'echec', ton: 'warn', qui: null,
-      texte: tp('ev.launch_failed', { suite: d.machine ? tp('ev.on_machine', { machine: d.machine }) : '', raison: d.raison }) };
+      texte: tp('ev.launch_failed', { suite: d.machine ? tp('ev.on_machine', { machine: d.machine }) : '', raison: d.reason }) };
   },
   invited: (d) => {
     // Alert in the thread of a session blocked on exhausted credit.
-    if (d.par === 'credit_epuise') {
-      const who = sessionName(d.session);
-      if (d.suspended) {
+    if (d.cause === 'credit_exhausted') {
+      const c = d.credit || {};
+      const who = sessionName(c.session);
+      if (c.suspended) {
         return { famille: 'echec', ton: 'warn', qui: who,
-          texte: tp('ev.waits_suspended', { qui: who, fournisseur: creditProvider(d) }) };
+          texte: tp('ev.waits_suspended', { qui: who, fournisseur: creditProvider(c) }) };
       }
-      const u = Math.round(Number(d.utilisation) || 100);
-      const resumption = creditResumption(d);
-      const next = d.outil_cible ? tp('ev.auto_switch_to', { outil: d.outil_cible }) : creditWait(d);
+      const u = Math.round(Number(c.utilization) || 100);
+      const resumption = creditResumption(c);
+      const next = c.target_tool ? tp('ev.auto_switch_to', { outil: c.target_tool }) : creditWait(c);
       return { famille: 'echec', ton: 'warn', qui: who,
-        texte: tp('ev.credit_exhausted', { qui: who, fournisseur: creditProvider(d), fenetre: creditWindow(d), pct: u, reprise: resumption, suite: next }) };
+        texte: tp('ev.credit_exhausted', { qui: who, fournisseur: creditProvider(c), fenetre: creditWindow(c), pct: u, reprise: resumption, suite: next }) };
     }
-    if (d.par === 'zdr') {
+    if (d.cause === 'credit_moved') {
+      const m = d.credit_moved || {};
+      const who = sessionName(m.session);
+      const target = m.model ? `${m.tool}/${m.model}` : String(m.tool || '');
+      const key = `ev.moved_cause_${m.credit_reason}`;
+      const cause = m.credit_reason && tp(key) !== key ? tp(key) : String(m.credit_reason || '');
+      const parts = { qui: who, fournisseur: PROVIDER_LABEL(m.provider), cible: target, cause };
+      return { famille: 'echec', ton: 'warn', qui: who,
+        texte: tp(cause ? 'ev.credit_moved' : 'ev.credit_moved_bare', parts) };
+    }
+    if (d.cause === 'turn_cut_wait') {
+      const c = d.credit || {};
+      const who = sessionName(c.session);
+      return { famille: 'echec', ton: 'warn', qui: who,
+        texte: tp('ev.turn_cut_wait', { qui: who, fournisseur: creditProvider(c) }) };
+    }
+    if (d.cause === 'zdr') {
       // A client's project meets a subscription that is not ZDR (domain/thread_zdr.go).
-      return d.client
+      const z = d.zdr || {};
+      return z.client
         ? { famille: 'echec', ton: 'warn', qui: null,
-          texte: tp('ev.zdr_client', { qui: zdrSessions(d), abonnement: zdrSubscription(d) }) }
+          texte: tp('ev.zdr_client', { qui: zdrSessions(z), abonnement: zdrSubscription(z) }) }
         : { famille: 'zdr', ton: 'warn', qui: null,
-          texte: tp('ev.zdr_talk', { abonnement: zdrSubscription(d) }) };
+          texte: tp('ev.zdr_talk', { abonnement: zdrSubscription(z) }) };
     }
-    if (d.par === 'wake_failed') {
-      return { famille: 'echec', ton: 'warn', qui: sessionName(d.session),
-        texte: tp('ev.wake_failed', { qui: sessionName(d.session), raison: failureReason(d) }) };
+    if (d.cause === 'wake_failed') {
+      const w = d.wake_fail || {};
+      return { famille: 'echec', ton: 'warn', qui: sessionName(w.session),
+        texte: tp('ev.wake_failed', { qui: sessionName(w.session), raison: failureReason(w) }) };
     }
-    if (d.par === 'relais' || d.by === 'handoff') {
-      return renderHandoffEvent(d, readableName);
+    if (d.cause === 'handoff') {
+      return renderHandoffEvent(d.handoff || {}, readableName);
     }
-    if (d.attente === 'expiree') {
+    if (d.pending === 'expired') {
       return { famille: 'arrivee', ton: null, qui: null,
-        texte: tp('ev.invitation_expired', { invite: readableName(d.invite), qui: readableName(d.qui) }) };
+        texte: tp('ev.invitation_expired', { invite: readableName(d.invitee), qui: readableName(actorName(d)) }) };
     }
-    if (d.attente === 'acceptee') {
-      const who = readableName(d.invite);
+    if (d.pending === 'accepted') {
+      const who = readableName(d.invitee);
       return { famille: 'arrivee', ton: 'live', qui: who,
-        texte: tp('ev.invited_by', { qui: who, par: readableName(d.qui) }) + entryReason(d) };
+        texte: tp('ev.invited_by', { qui: who, par: readableName(actorName(d)) }) + entryReason(d) };
     }
-    const pendingWait = d.attente === 'posee' ? tp('ev.pending_dash') : '';
-    const who = readableName(d.invite);
-    return { famille: 'arrivee', ton: d.attente === 'posee' ? null : 'live', qui: who,
-      texte: tp('ev.invited_by', { qui: who, par: readableName(d.qui) }) + entryReason(d) + pendingWait };
+    const pendingWait = d.pending === 'pending' ? tp('ev.pending_dash') : '';
+    const who = readableName(d.invitee);
+    return { famille: 'arrivee', ton: d.pending === 'pending' ? null : 'live', qui: who,
+      texte: tp('ev.invited_by', { qui: who, par: readableName(actorName(d)) }) + entryReason(d) + pendingWait };
   },
   joined: (d) => {
-    const who = readableName(d.qui);
+    const who = readableName(d.participant);
     // A launched session whose launcher imposed a choice: by whom, and why.
-    const note = d.by === 'launch' ? becauseNote(d) + chainNote(d) : '';
-    const launcher = note && d.who ? tp('ev.launched_by', { qui: readableName(d.who) }) : '';
-    if (d.by === 'launch') {
+    const note = d.cause === 'launch' ? becauseNote(d) + chainNote(d) : '';
+    const launcher = note && actorName(d) ? tp('ev.launched_by', { qui: readableName(actorName(d)) }) : '';
+    if (d.cause === 'launch') {
       return { famille: 'arrivee', ton: 'live', qui: who,
         texte: tp('ev.joined_thread', { qui: who }) + launcher + note };
     }
@@ -185,26 +238,31 @@ const PARTICIPANT_RENDERERS = {
       texte: tp('ev.came_on_own', { qui: who }) + entryReason(d) };
   },
   removed: (d) => {
-    const who = readableName(d.retire);
+    const who = readableName(d.removed);
     return { famille: 'sortie', ton: null, qui: who, texte: withdrawalText(d) };
   },
   left: (d) => {
     if (d.auto) return null; // automatic departure: the server's text (neutral)
-    const who = readableName((d.qui || {}).nom);
+    const who = readableName(leftName(d));
     return { famille: 'sortie', ton: null, qui: who,
-      texte: tp('ev.left_thread', { qui: who }) + (d.raison ? tp('ev.reason_label', { raison: d.raison }) : '') };
+      texte: tp('ev.left_thread', { qui: who }) + (d.reason ? tp('ev.reason_label', { raison: d.reason }) : '') };
   },
   end_requested: (d) => {
     return { famille: 'sortie', ton: null, qui: null,
-      texte: tp('ev.end_requested', { qui: readableName(d.qui), session: sessionName(d.session) }) };
+      texte: tp('ev.end_requested', { qui: readableName(actorName(d)), session: sessionName(d.session) }) };
   },
   end_done: (d) => {
     const who = sessionName(d.session);
     return { famille: 'sortie', ton: null, qui: who, texte: tp('ev.ended', { qui: who }) };
   },
   end_failed: (d) => {
+    // An end that failed before any session was known: only the action is.
+    if (!d.session && d.action > 0) {
+      return { famille: 'echec', ton: 'warn', qui: null,
+        texte: tp('ev.orphan_end_failed', { action: d.action, raison: d.reason }) };
+    }
     return { famille: 'echec', ton: 'warn', qui: null,
-      texte: tp('ev.end_failed', { session: sessionName(d.session), raison: d.raison }) };
+      texte: tp('ev.end_failed', { session: sessionName(d.session), raison: d.reason }) };
   },
 };
 

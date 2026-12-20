@@ -29,14 +29,7 @@ function makeFilePill(id, { deck = 42, who = 'worker-gemini@host', title = 'Best
     kind: 'system',
     event: 'document',
     content: `${who} added ${files} file to "${title}"`,
-    event_data: {
-      par: 'agent',
-      qui: who,
-      titre: title,
-      document: deck,
-      travail: true,
-      fichiers: files,
-    },
+    event_data: { actor: { name: who }, title: title, files: files, deck: true, document_id: deck },
     created_at: `2026-12-03T10:01:${String(id % 60).padStart(2, '0')}Z`,
   };
 }
@@ -73,7 +66,7 @@ test('mergeEvents collapses consecutive file-addition pills for the same deck an
   const groups = mergeEvents(items);
   assert.equal(groups.length, 1);
   assert.equal(groups[0].membres.length, 3);
-  assert.equal(groups[0].rendu.mergedData.fichiers, 4);
+  assert.equal(groups[0].rendu.mergedData.files, 4);
   assert.match(groups[0].rendu.texte, /4 fichiers/);
   assert.match(groups[0].rendu.texte, /Bestiary/);
 
@@ -100,7 +93,7 @@ test('filtering deck carrier bubbles lets interleaved legacy file pills collapse
   const groups = mergeEvents(visible);
   assert.equal(groups.length, 1);
   assert.equal(groups[0].membres.length, 3);
-  assert.equal(groups[0].rendu.mergedData.fichiers, 3);
+  assert.equal(groups[0].rendu.mergedData.files, 3);
   assert.match(groups[0].rendu.texte, /3 fichiers/);
 });
 

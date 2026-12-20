@@ -123,13 +123,13 @@ export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {
 
   function aLineFilesFor(m) {
     const d = m && m.event_data;
-    if (!d || !d.travail || d.fichiers) return false;
+    if (!d || !d.deck || d.files) return false;
     for (const x of getMsgsById().values()) {
       if (!x || x.id === m.id || x.thread_id !== m.thread_id || x.event !== 'document') continue;
       const xd = x.event_data;
-      if (!xd || !xd.fichiers) continue;
-      if (d.document != null && xd.document != null && Number(d.document) === Number(xd.document)) return true;
-      if (d.titre && xd.titre && d.titre === xd.titre) return true;
+      if (!xd || !xd.files) continue;
+      if (d.document_id != null && xd.document_id != null && Number(d.document_id) === Number(xd.document_id)) return true;
+      if (d.title && xd.title && d.title === xd.title) return true;
     }
     return false;
   }
@@ -161,8 +161,8 @@ export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {
     const time = h('span', { class: 'msg-sys-t', text: when(m.created_at) });
     const detail = h('div', { class: 'msg-sys-detail', hidden: true },
       group.membres.map((x) => h('div', { class: 'msg-sys-detail-x', text: x.content })));
-    const handoffMember = group.membres.find((x) => x.event_data && (x.event_data.handoff_id || x.event_data.relais_id));
-    const handoffId = handoffMember ? Number(handoffMember.event_data.handoff_id || handoffMember.event_data.relais_id) : 0;
+    const handoffMember = group.membres.find((x) => x.event_data && (x.event_data.handoff && x.event_data.handoff.handoff_id));
+    const handoffId = handoffMember ? Number(handoffMember.event_data.handoff.handoff_id) : 0;
     let handoffNoteLoaded = false;
     const detailButton = h('button', { class: 'msg-sys-link', type: 'button',
       'aria-expanded': 'false', text: tp('msg.detail'),
@@ -197,7 +197,7 @@ export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {
           title: (isDeckLine(m) || opensBlock) ? tp('msg.open_deck') : tp('msg.open_doc'),
           onclick: () => window.dispatchEvent(new CustomEvent(
             (isDeckLine(m) || opensRemark || opensBlock
-              || ((isArchiveLine(m) || isPinLine(m)) && m.event_data.travail))
+              || ((isArchiveLine(m) || isPinLine(m)) && m.event_data.deck))
               ? 'odea:travail' : 'odea:document',
             { detail: { tid: m.thread_id, message: m } })) })
         : detailButton;
@@ -228,7 +228,7 @@ export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {
         level.qui ? h('b', { class: 'msg-sys-who', text: level.qui }) : null,
         level.qui ? ' ' : null,
         level.action,
-        opensDoc && !(m.event_data && m.event_data.retours) ? h('span', {
+        opensDoc && !(m.event_data && m.event_data.feedback) ? h('span', {
           class: `doc-sign ${signDecide ? 'trancher' : 'lire'}`,
           text: textSign }) : null,
         roundBadge,
@@ -265,13 +265,13 @@ export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {
         h('span', { class: 'msg-sys-pill' },
           icon, textValue,
           r.libelle ? h('span', { class: 'doc-sign msg-sys-tag', text: r.libelle }) : null,
-          opensDoc && !(m.event_data && m.event_data.retours) ? h('span', {
+          opensDoc && !(m.event_data && m.event_data.feedback) ? h('span', {
             class: `doc-sign ${discreetSign.cls}`,
             text: discreetSign.texte }) : null,
           roundBadge,
           receivedBy(m) ? h('span', { class: 'msg-sys-received', text: receivedBy(m), title: delivery(m) }) : null,
           link,
-          m.event_data && m.event_data.retours && m.event_data.detail ? detailButton : null,
+          m.event_data && m.event_data.feedback && m.event_data.detail ? detailButton : null,
           time)),
       detail);
   }
@@ -301,7 +301,7 @@ export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {
   function addEvent(box, m) {
     const msgsById = getMsgsById();
     if (m.event === 'request_withdrawn') {
-      const aimed = m.event_data ? m.event_data.demande : null;
+      const aimed = m.event_data ? m.event_data.request_id : null;
       let question = aimed != null ? msgsById.get(Number(aimed)) : null;
       if (question) {
         question = withdrawnQuestion(question, m);

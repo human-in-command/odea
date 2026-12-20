@@ -6,8 +6,8 @@
  * - The reason is mandatory, 200 characters at most (`validCause`, `reasonCounter`): POST
  *   /api/v3/ui/threads/{id}/leave `{raison}`; without it the server answers 422
  *   `raison_requise`.
- * - A voluntary departure is a message `event: "depart"`, `event_data: {qui: {handle, nom,
- *   role, color_slot, color_hex}, raison, auto: false}` (`departureOf`; `color_hex` is the free
+ * - A voluntary departure is a message `event: "left"`, `event_data: {who, who_detail: {handle, name,
+ *   role, color_slot, color_hex}, reason, auto: false}` (`departureOf`; `color_hex` is the free
  *   color of the repository); automatic departures (session ended, handoff) keep their
  *   system line (`auto: true`). An older departure (`retrait` with `quitte`, without a
  *   reason) keeps its system line: nothing is reinterpreted.
@@ -24,7 +24,7 @@
  * Who leaves, as served in the `depart` event data.
  * @typedef {object} DepartureWho
  * @property {string} [handle]
- * @property {string} [nom]
+ * @property {string} [name]
  * @property {string} [role]
  * @property {string} [code]
  * @property {string} [repo]
@@ -77,13 +77,13 @@ export function reasonCounter(raw) {
 }
 
 /**
- * The name of whoever leaves: `nom` (said by the server), else their role, else "repository
+ * The name of whoever leaves: `name` (said by the server), else their role, else "repository
  * · code", else the short handle.
  */
 /** @param {DepartureWho|null|undefined} who @returns {string} */
 function nameOf(who) {
   const q = who || {};
-  return q.nom || displayName(q.role, q.code, q.repo) || String(q.handle || tp('depart.a_session')).split('@')[0];
+  return q.name || displayName(q.role, q.code, q.repo) || String(q.handle || tp('depart.a_session')).split('@')[0];
 }
 
 /**
@@ -91,13 +91,13 @@ function nameOf(who) {
  * slot, hex, qui}`, or null (not a departure, or an automatic departure whose system line
  * stays). `kind` is not read.
  */
-/** @param {{event?: string, event_data?: {auto?: boolean, qui?: DepartureWho, raison?: string}, created_at?: string}|null|undefined} m @returns {Departure|null} */
+/** @param {{event?: string, event_data?: {auto?: boolean, who?: string, who_detail?: DepartureWho, reason?: string}, created_at?: string}|null|undefined} m @returns {Departure|null} */
 export function departureOf(m) {
   if (!m || m.event !== 'left') return null;
   const d = m.event_data || {};
   if (d.auto) return null;   // automatic departure: its system line stays
-  const who = d.qui || {};
-  return { nom: nameOf(who), raison: d.raison || null, le: m.created_at || null,
+  const who = d.who_detail || (d.who ? { name: d.who } : {});
+  return { nom: nameOf(who), raison: d.reason || null, le: m.created_at || null,
     slot: who.color_slot ?? null, hex: freeColor(who.color_hex), qui: who };
 }
 

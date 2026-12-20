@@ -230,7 +230,7 @@ export function addLabel(n) { return tn('trv.add_to_deck', n); }
 
 /** The grouped thread line ("X added N files to « T »"). */
 export function isFilesLine(m) {
-  return isDeckLine(m) && !!m.event_data.fichiers;
+  return isDeckLine(m) && !!m.event_data.files;
 }
 
 
@@ -243,7 +243,7 @@ export function linesToReread(messageList, now, windowSeconds = 300) {
   const out = [];
   for (const m of messageList || []) {
     if (!isFilesLine(m)) continue;
-    const t = Date.parse(m.event_data.dernier || m.created_at || '');
+    const t = Date.parse(m.event_data.last_at || m.created_at || '');
     if (Number.isFinite(t) && now - t <= (windowSeconds + 60) * 1000) out.push(m.id);
   }
   return out;

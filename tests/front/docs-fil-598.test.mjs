@@ -159,10 +159,10 @@ test('un ancien dNN s’ouvre par deck_id', () => {
 });
 
 test('le signe d’une ligne du fil, et l’ancien numéro lié', () => {
-  assert.equal(P.threadLineSign({ event_data: { travail: true } }), 'à trancher');
-  assert.equal(P.threadLineSign({ event_data: { fichiers: 2 } }), 'à trancher');
-  assert.equal(P.threadLineSign({ event_data: { titre: 'Note' } }), 'à lire');
-  assert.equal(P.threadLineSign({ event_data: { nature: 'lire', travail: true } }), 'à lire');
+  assert.equal(P.threadLineSign({ event_data: { deck: true } }), 'à trancher');
+  assert.equal(P.threadLineSign({ event_data: { files: 2 } }), 'à trancher');
+  assert.equal(P.threadLineSign({ event_data: { title: 'Note' } }), 'à lire');
+  assert.equal(P.threadLineSign({ event_data: { deck: true, nature: 'lire' } }), 'à lire');
   const lignes = P.merge(null, null, [{ ...trv(12, '2026-10-09T12:00:00Z'), nature: 'read' }]);
   const lies = P.linkOldOnes(lignes, [{ id: 73, deck_id: 12 }]);
   assert.equal(lies[0].regard, 73);

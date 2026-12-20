@@ -13,15 +13,13 @@ var sessionFields = map[string]bool{
 	"invitee": true, "participant": true, "removed": true, "creator": true,
 }
 
-// SessionRefsIn returns, by reference handle#code, the code of every session
-// the data of a system line designates.
-func SessionRefsIn(data map[string]any) map[string]string {
-	refs := map[string]string{}
+// AddSessionRefs records in refs, by reference handle#code, the code of every
+// session the data of a system line designates.
+func AddSessionRefs(refs map[string]string, data map[string]any) {
 	mapSessionRefs(data, func(ref, code string) string {
 		refs[ref] = code
 		return ref
 	})
-	return refs
 }
 
 // NameSessions returns the data of a system line where a session designated

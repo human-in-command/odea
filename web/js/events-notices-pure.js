@@ -8,7 +8,7 @@
 
 import { currentAppLanguage, tp } from './i18n-pure.js';
 import { dateTime } from './wakeups-display-pure.js';
-import { awaitingDelivery, readableName } from './events-shared-pure.js';
+import { actorName, awaitingDelivery, readableName } from './events-shared-pure.js';
 
 
 /**
@@ -26,19 +26,19 @@ export function scheduledWakeupRendering(m) {
 /** The renderers of this family, keyed by event kind. */
 export const NOTICE_RENDERERS = {
   wake: (d, first) => {
-    if (d.n == null) {
+    if (d.number == null) {
       return scheduledWakeupRendering(first)
         || { famille: 'reveil', ton: null, qui: null, texte: first.content || '' };
     }
-    if (d.quoi === 'pose') {
+    if (d.what === 'set') {
       return { famille: 'reveil', ton: null, qui: null,
-        texte: tp('ev.wakeup_set', { n: d.n, qui: readableName(d.qui), texte: d.texte, cadence: d.cadence }) };
+        texte: tp('ev.wakeup_set', { n: d.number, qui: readableName(actorName(d)), texte: d.text, cadence: d.cadence }) };
     }
-    if (d.quoi === 'arret') {
+    if (d.what === 'stop') {
       return { famille: 'reveil', ton: null, qui: null,
-        texte: tp('ev.wakeup_stopped', { n: d.n, raison: d.raison }) };
+        texte: tp('ev.wakeup_stopped', { n: d.number, raison: d.reason }) };
     }
-    return { famille: 'reveil', ton: null, qui: null, texte: tp('ev.wakeup', { n: d.n, texte: d.texte }) };
+    return { famille: 'reveil', ton: null, qui: null, texte: tp('ev.wakeup', { n: d.number, texte: d.text }) };
   },
   question_reminder: (d, first) => {
     // `remind_at` in the event data, shown in local time; the raw content is only a fallback.
@@ -51,7 +51,7 @@ export const NOTICE_RENDERERS = {
     return { famille: 'question', ton: null, qui: null, texte: tp('ev.question_reminder', { quand: when }) };
   },
   question_closed: (d) => {
-    const who = readableName(d.qui);
+    const who = readableName(actorName(d));
     return { famille: 'question', ton: null, qui: who, texte: tp('ev.closed_question', { qui: who }) };
   },
   waiting_turn: (d, first) => {
@@ -61,7 +61,7 @@ export const NOTICE_RENDERERS = {
       libelle: awaitingDelivery(first) ? tp('ev.remis') : null };
   },
   secret_for_human: (d) => {
-    const who = readableName(d.qui);
+    const who = readableName(actorName(d));
     const label = d.label != null ? String(d.label).trim() : '';
     return {
       famille: 'secret',
@@ -93,7 +93,7 @@ export const NOTICE_RENDERERS = {
     }
     if (!name) return null;
     const rawAuthor = first && first.author && (first.author.session_role || first.author.session_code || first.author.handle || first.author.name);
-    let rawRequester = d.requester || d.qui || rawAuthor || '';
+    let rawRequester = d.requester || rawAuthor || '';
     if (!rawRequester) {
       const m = rawContent.match(/^(\S+)\s+proposed\b/);
       if (m) rawRequester = m[1];
@@ -114,7 +114,7 @@ export const NOTICE_RENDERERS = {
     let action = d.action === 'rearm' || d.action === 'extend' || d.action === 'revoke' ? d.action : 'create';
     let state = d.state === 'rejected' ? 'rejected' : 'approved';
     let name = String(d.name || '').trim();
-    let decidedBy = String(d.decided_by || d.par_qui || '').trim();
+    let decidedBy = String(d.decided_by || '').trim();
     let reason = String(d.reason || '').trim();
     if (!name || !decidedBy) {
       const rawContent = String((first && first.content) || '');

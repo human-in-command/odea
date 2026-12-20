@@ -79,10 +79,10 @@ const ligne = (data, created_at = '2026-10-09T21:00:00Z') => ({ id: 9405, kind: 
   event_data: data, created_at, content: 'Document « X » déposé par agent' });
 
 test('ligne de dépôt : reconnue, mais ni l’ouverture d’un document de travail ni une suppression', () => {
-  assert.equal(D.isDepositLine(ligne({ par: 'agent', qui: 'a', titre: 'X' })), true);
-  assert.equal(D.isDepositLine(ligne({ titre: 'X', travail: true })), false);
-  assert.equal(D.isDepositLine(ligne({ titre: 'X', supprime: true })), false);
-  assert.equal(D.isDepositLine({ kind: 'agent', event: 'document', event_data: { titre: 'X' } }), false);
+  assert.equal(D.isDepositLine(ligne({ actor: { name: 'a' }, title: 'X' })), true);
+  assert.equal(D.isDepositLine(ligne({ title: 'X', deck: true })), false);
+  assert.equal(D.isDepositLine(ligne({ title: 'X', deleted: true })), false);
+  assert.equal(D.isDepositLine({ kind: 'agent', event: 'document', event_data: { title: 'X' } }), false);
   assert.equal(D.isDepositLine(null), false);
 });
 
@@ -93,12 +93,12 @@ test('ligne de dépôt : son document par le titre et l’heure ; un numéro por
     { id: 75, title: 'X', created_at: '2026-10-09T23:00:00Z' },
     { id: 71, title: 'Y', created_at: '2026-10-09T21:00:00Z' },
   ];
-  assert.equal(D.depositDocument(ligne({ titre: 'X' }), docs), 72);
+  assert.equal(D.depositDocument(ligne({ title: 'X' }), docs), 72);
   // different time: the last one with the same title deposited before the line
-  assert.equal(D.depositDocument(ligne({ titre: 'X' }, '2026-10-09T22:00:00Z'), docs), 72);
-  assert.equal(D.depositDocument(ligne({ titre: 'X', document: 75 }), docs), 75);
-  assert.equal(D.depositDocument(ligne({ titre: 'Z' }), docs), null);
-  assert.equal(D.depositDocument(ligne({ titre: 'X' }, '2026-10-01T00:00:00Z'), docs), null);
+  assert.equal(D.depositDocument(ligne({ title: 'X' }, '2026-10-09T22:00:00Z'), docs), 72);
+  assert.equal(D.depositDocument(ligne({ title: 'X', document_id: 75 }), docs), 75);
+  assert.equal(D.depositDocument(ligne({ title: 'Z' }), docs), null);
+  assert.equal(D.depositDocument(ligne({ title: 'X' }, '2026-10-01T00:00:00Z'), docs), null);
 });
 
 // -- the agents' line -----------------------------------------------------------------------

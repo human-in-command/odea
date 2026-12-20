@@ -55,8 +55,8 @@ test('fusionner, signatureCarte et cheminEpingle portent pinned_at / pinned_by',
 
 test('lignes système epingle_doc : reconnues, jamais confondues avec un dépôt, et restent discrètes (Niveau 3)', () => {
   const sys = (event_data) => ({ id: 1, kind: 'system', event: 'document', event_data });
-  const epDoc = sys({ epingle_doc: 'epingler', qui: 'emma@agora', titre: 'Cadre', document: 954, travail_id: 1204 });
-  const desepTr = sys({ epingle_doc: 'desepingler', qui: 'assistant-claude@host « Assistant »', titre: 'Plan', document: 7, travail: true });
+  const epDoc = sys({ actor: { name: 'emma@agora' }, title: 'Cadre', document_id: 954, deck_id: 1204, pin_action: 'pin' });
+  const desepTr = sys({ actor: { name: 'assistant-claude@host « Assistant »' }, title: 'Plan', deck: true, document_id: 7, pin_action: 'unpin' });
 
   assert.equal(D.isPinLine(epDoc), true);
   assert.equal(D.isPinLine(desepTr), true);
