@@ -2,40 +2,11 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"odea/server/internal/domain"
 )
-
-func (r *ContentRepo) GetDeckContextThreadSummary(ctx context.Context, threadID int64) (domain.ThreadSummary, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var ts domain.ThreadSummary
-	err := q.QueryRow(ctx, `
-		SELECT id, scope, owner_user_id, team_id, subject, state
-		FROM threads
-		WHERE id = $1
-	`, threadID).Scan(&ts.ID, &ts.Scope, &ts.OwnerUserID, &ts.TeamID, &ts.Subject, &ts.State)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.ThreadSummary{}, domain.ErrNotFound
-		}
-		return domain.ThreadSummary{}, fmt.Errorf("load thread %d: %w", threadID, err)
-	}
-	return ts, nil
-}
-
-func (r *ContentRepo) HasDeckContextThreadParticipant(ctx context.Context, threadID, agentID int64) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var participant bool
-	_ = q.QueryRow(ctx, `
-		SELECT EXISTS(SELECT 1 FROM thread_participants WHERE thread_id = $1 AND agent_id = $2)
-	`, threadID, agentID).Scan(&participant)
-	return participant, nil
-}
 
 func (r *ContentRepo) InsertDeckSystemMessage(ctx context.Context, th domain.ThreadSummary, causedByAgent int64, content, event string, rawEventData []byte, now time.Time) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)

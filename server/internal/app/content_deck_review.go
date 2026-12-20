@@ -2,35 +2,10 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"odea/server/internal/domain"
-	"odea/shared/apiv3"
 )
-
-// ReadDeckContextSessionThread loads threadID for a session actor using the
-// direct deck-context queries when called without full service wiring.
-func (s *ContentService) ReadDeckContextSessionThread(ctx context.Context, actor domain.Actor, threadID int64) (domain.ThreadSummary, error) {
-	ts, err := s.repo.GetDeckContextThreadSummary(ctx, threadID)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.ThreadSummary{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
-		}
-		return domain.ThreadSummary{}, err
-	}
-	participant, err := s.repo.HasDeckContextThreadParticipant(ctx, threadID, actor.AgentID)
-	if err != nil {
-		return domain.ThreadSummary{}, err
-	}
-	if !participant {
-		if !domain.IsThreadInSessionScope(actor, ts, false) {
-			return domain.ThreadSummary{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
-		}
-		return domain.ThreadSummary{}, domain.Forbidden(apiv3.CodeNotParticipant, "You are not a participant of this thread.", "Join the thread first.")
-	}
-	return ts, nil
-}
 
 // LoadOperatorHumanAgentIDs returns primaryAgentID followed by any other human
 // agent IDs owned by userID.

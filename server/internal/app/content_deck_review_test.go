@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -25,8 +24,6 @@ func (tx *deckReviewStubTx) WithinTxOptions(ctx context.Context, _ ports.TxOptio
 
 type deckReviewStubRepo struct {
 	ports.ContentRepository
-	threadSummary     domain.ThreadSummary
-	participant       bool
 	humanAgentIDs     []int64
 	seenUserID        int64
 	filedComment      string
@@ -35,14 +32,6 @@ type deckReviewStubRepo struct {
 	markedExit        bool
 	insertedMessageID int64
 	insertedCalls     int
-}
-
-func (r *deckReviewStubRepo) GetDeckContextThreadSummary(_ context.Context, _ int64) (domain.ThreadSummary, error) {
-	return r.threadSummary, nil
-}
-
-func (r *deckReviewStubRepo) HasDeckContextThreadParticipant(_ context.Context, _, _ int64) (bool, error) {
-	return r.participant, nil
 }
 
 func (r *deckReviewStubRepo) ListOperatorHumanAgentIDs(_ context.Context, _ int64) ([]int64, error) {
@@ -75,26 +64,10 @@ func (r *deckReviewStubRepo) InsertDeckSystemMessage(_ context.Context, _ domain
 	return r.insertedMessageID, nil
 }
 
-func TestReadDeckContextSessionThreadAndHumanAgentIDs(t *testing.T) {
+func TestLoadOperatorHumanAgentIDs(t *testing.T) {
 	t.Parallel()
-	repo := &deckReviewStubRepo{
-		threadSummary: domain.ThreadSummary{ID: 10, Subject: "Review"},
-		participant:   false,
-		humanAgentIDs: []int64{7, 8, 9},
-	}
+	repo := &deckReviewStubRepo{humanAgentIDs: []int64{7, 8, 9}}
 	svc := NewContentService(nil, repo, nil, nil, domain.SecretKeyRing{})
-
-	_, err := svc.ReadDeckContextSessionThread(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 4}, 10)
-	var ref *domain.Refusal
-	if !errors.As(err, &ref) || ref.Status != 404 {
-		t.Fatalf("expected 404 refusal outside scope, got %v", err)
-	}
-
-	repo.participant = true
-	ts, err := svc.ReadDeckContextSessionThread(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 4}, 10)
-	if err != nil || ts.Subject != "Review" {
-		t.Fatalf("unexpected thread summary: %+v (err=%v)", ts, err)
-	}
 
 	ids := svc.LoadOperatorHumanAgentIDs(context.Background(), 1, 7)
 	if !slices.Equal(ids, []int64{7, 8, 9}) {
