@@ -202,7 +202,7 @@ func (c *Connector) Run(a *pyjson.Object) (out *pyjson.Object, err error) {
 	name, _ := p.Get("tool").(string)
 	o := c.tool(name)
 	if o == nil || !contract.Contains(c.ServedTools(), name) {
-		if c.ToolState(name) == "exclu" {
+		if c.ToolState(name) == "excluded" {
 			return rejectedByOwner(name), nil
 		}
 		return result("rejected", "tool "+pyjson.Str(p.Get("tool"))+" not served by this machine"), nil

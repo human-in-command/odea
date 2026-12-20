@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // -- machines --
@@ -58,7 +57,7 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 			}
 			o := strings.TrimFunc(s(i.Get("tool"))+" "+s(pyjson.Or(i.Get("version"), "")), pyjson.PySpace)
 			if pyjson.Truthy(i.Get("state")) && !pyjson.Equal(i.Get("state"), "confirmed") {
-				o += " (" + s(words.Wire(words.Inventory, i.Get("state"))) + ")"
+				o += " (" + s(i.Get("state")) + ")"
 			}
 			tools = append(tools, o)
 			if m := ModelLine(i); m != "" {

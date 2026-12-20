@@ -80,12 +80,13 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	}
 	t := c.Tokens
 	return &contract.Tokens{
-		Input:        t.Input,
-		Output:       t.Output,
-		CacheRead:    t.CacheRead,
-		CacheWrite:   t.CacheWrite,
-		Requests:     t.Requests,
-		WithRequests: true,
+		Input:          t.Input,
+		Output:         t.Output,
+		CacheRead:      t.CacheRead,
+		CacheWrite:     t.CacheWrite,
+		Requests:       t.Requests,
+		WithCacheWrite: true,
+		WithRequests:   true,
 	}, nil
 }
 

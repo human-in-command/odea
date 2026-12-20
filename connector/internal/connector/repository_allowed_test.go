@@ -19,7 +19,7 @@ func TestRepositoryAllowed(t *testing.T) {
 	if p, _ := c.RepositoryAllowed("zcode", "x", "/ailleurs"); p {
 		t.Error("même nom, autre dossier : permis")
 	}
-	c.states["zcode"] = "exclu"
+	c.states["zcode"] = "excluded"
 	if p, known := c.RepositoryAllowed("zcode", "x", d); p || !known {
 		t.Error("outil exclu : permis")
 	}

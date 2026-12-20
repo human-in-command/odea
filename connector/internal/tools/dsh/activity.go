@@ -18,12 +18,13 @@ import (
 
 // tokens: persisted totals and latest context fill of a conversation.
 type tokens struct {
-	Input        int64 `json:"input"`
-	Output       int64 `json:"output"`
-	CacheRead    int64 `json:"cache_read"`
-	CacheWrite   int64 `json:"cache_write"`
-	Requests     int64 `json:"requests,omitempty"`
-	WithRequests bool  `json:"with_requests,omitempty"`
+	Input          int64 `json:"input"`
+	Output         int64 `json:"output"`
+	CacheRead      int64 `json:"cache_read"`
+	CacheWrite     int64 `json:"cache_write"`
+	Requests       int64 `json:"requests,omitempty"`
+	WithCacheWrite bool  `json:"with_cache_write,omitempty"`
+	WithRequests   bool  `json:"with_requests,omitempty"`
 	// Context: the fill level (contextPressure.pressureTokens); Window: the
 	// model's context window (contextPressure.contextWindow).
 	Context   int64  `json:"context,omitempty"`
@@ -105,12 +106,13 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	}
 	t := c.Tokens
 	return &contract.Tokens{
-		Input:        t.Input,
-		Output:       t.Output,
-		CacheRead:    t.CacheRead,
-		CacheWrite:   t.CacheWrite,
-		Requests:     t.Requests,
-		WithRequests: t.WithRequests,
+		Input:          t.Input,
+		Output:         t.Output,
+		CacheRead:      t.CacheRead,
+		CacheWrite:     t.CacheWrite,
+		Requests:       t.Requests,
+		WithCacheWrite: t.WithCacheWrite,
+		WithRequests:   t.WithRequests,
 	}, nil
 }
 

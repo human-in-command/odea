@@ -24,7 +24,7 @@ func (c *Connector) FolderApproved(folder string) bool {
 		return false
 	}
 	c.mu.Lock()
-	ticked := c.choices["depots"][k] == "confirme"
+	ticked := c.choices["repositories"][k] == "confirmed"
 	c.mu.Unlock()
 	return ticked && !machine.RootConflict(runtime.GOOS, folder, c.confirmedRoots())
 }

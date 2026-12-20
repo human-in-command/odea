@@ -421,3 +421,28 @@ func TestLocalSubscriptionLaunchAndNextTurnAfterRestart(t *testing.T) {
 		t.Fatalf("next turn must resume the dsh session %q: %v", c2.SessionID, prep.Argv)
 	}
 }
+
+func TestReadTokensWithCacheWrite(t *testing.T) {
+	t.Parallel()
+	a, _ := newTestAgent(t)
+
+	// Projection with cacheWriteTokens=0 -> WithCacheWrite: true.
+	pZero := ParseProjection([]byte(`{"record":{"rows":{"tokenUsage":{"val":{"totals":{"uncachedInputTokens":10,"outputTokens":5,"cacheReadTokens":20,"cacheWriteTokens":0}}}}}}`))
+	c1 := testConv("dsh-cw-1", t.TempDir())
+	a.retain(c1)
+	a.noteSession(c1, pZero, true, 1)
+	tok1, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c1.Key})
+	if err != nil || tok1 == nil || !tok1.WithCacheWrite || tok1.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=true with CacheWrite=0, got %+v err=%v", tok1, err)
+	}
+
+	// Projection omitting cacheWriteTokens -> WithCacheWrite: false.
+	pOmit := ParseProjection([]byte(`{"record":{"rows":{"tokenUsage":{"val":{"totals":{"uncachedInputTokens":10,"outputTokens":5,"cacheReadTokens":20}}}}}}`))
+	c2 := testConv("dsh-cw-2", t.TempDir())
+	a.retain(c2)
+	a.noteSession(c2, pOmit, true, 1)
+	tok2, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c2.Key})
+	if err != nil || tok2 == nil || tok2.WithCacheWrite || tok2.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=false when omitted, got %+v err=%v", tok2, err)
+	}
+}

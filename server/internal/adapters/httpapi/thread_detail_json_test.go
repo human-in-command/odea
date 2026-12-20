@@ -70,10 +70,10 @@ func TestThreadDetailJSONWireShape(t *testing.T) {
 	next := at.Add(time.Hour)
 	iv, cnt := 600, 2
 	reason := "done"
-	rw := rawWakeup{number: 3, tid: 7, setByAgentID: 12, setByOwnerID: 2, body: "b", state: "active", days: "mon", setBy: "x@m9", setByName: "x", setByType: "codex", setByOwnerName: "Zed", setBySess: "k1", firstAt: at, endsAt: ends, setAt: at, intervalSec: &iv, lastDeliveredCount: &cnt, nextAt: &next, lastAt: &at, fireCount: 4, endReason: &reason}
+	rw := ports.RawThreadWakeup{Number: 3, ThreadID: 7, SetByAgentID: 12, SetByOwnerID: 2, Body: "b", State: "active", Days: "mon", SetBy: "x@m9", SetByName: "x", SetByType: "codex", SetByOwnerName: "Zed", SetBySess: "k1", FirstAt: at, EndsAt: ends, SetAt: at, IntervalSec: &iv, LastDeliveredCount: &cnt, NextAt: &next, LastAt: &at, FireCount: 4, EndReason: &reason}
 	wakeAgents := map[int64]agentIdentityRow{12: {PublicName: "Pub", PublicNameSource: "agent", OwnerUserID: 2}}
-	got["wake_foreign"] = rw.toJSON(1, now, wakeAgents, nil, nil)
-	got["wake_own"] = rw.toJSON(2, now, wakeAgents, nil, nil)
+	got["wake_foreign"] = rawWakeupToJSON(rw, 1, now, wakeAgents, nil, nil)
+	got["wake_own"] = rawWakeupToJSON(rw, 2, now, wakeAgents, nil, nil)
 
 	got["invite_agent"] = pendingInviteResponse{Agent: "x", CanDecide: b(true), CreatedAt: "2026-12-01T12:00:00Z", ID: 1, OwnerName: s("Zed"), OwnerUserID: i64(2), PublicNameSource: s("agent"), RequesterHandle: s("a@m1"), TargetAgentID: 12, TargetAgentName: "x"}
 	got["invite_pending"] = pendingInviteResponse{Agent: "x@m9", CreatedAt: "2026-12-01T12:00:00Z", ExpiresAt: s("2026-12-02T12:00:00Z"), ID: 2, State: "pending", TargetAgentID: 12, TargetAgentName: "x"}

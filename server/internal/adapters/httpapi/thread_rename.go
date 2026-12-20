@@ -1,8 +1,6 @@
 package httpapi
 
 import (
-	"context"
-	"fmt"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -28,8 +26,7 @@ func (rt *Router) handleRenameThread(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
-	if err := rt.requireDB(); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if !rt.requireMessagingService(w, r) {
 		return
 	}
 	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
@@ -59,61 +56,17 @@ func (rt *Router) handleRenameThread(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	if th.State == domain.ThreadStateArchived {
-		WriteError(w, r, rt.deps.Logger, domain.Conflict(
-			apiv3.CodeThreadArchived,
-			"Archived threads cannot be renamed.",
-			"Choose an active thread.",
-		))
-		return
-	}
-	goal, err := rt.checkRenameAllowed(r.Context(), actor, threadID)
+	res, err := rt.deps.Messaging.RenameThreadParity(r.Context(), actor, th, threadID, subj)
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	resp := threadRenameResponse{Goal: goal, ID: threadID, State: domain.ThreadState(th.State), Subject: subj}
-	if th.Subject != subj {
-		if _, err := rt.deps.DB.Exec(r.Context(), `UPDATE threads SET subject = $1 WHERE id = $2`, subj, threadID); err != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("rename thread %d: %w", threadID, err))
-			return
-		}
-		renameEvent, eventData, evErr := domain.EncodeEventFields(domain.RenamedEvent{
-			Actor: domain.EventActorOf(actor, actor.Handle()), New: subj, Old: th.Subject,
-		})
-		if evErr != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("encode rename event: %w", evErr))
-			return
-		}
-		sysMsgID := rt.insertThreadParitySystemMessage(r.Context(), th, fmt.Sprintf("Thread renamed to %q.", subj), renameEvent, eventData)
-		resp.Renamed = true
-		resp.SystemMessageID = &sysMsgID
-	}
-	WriteJSON(w, http.StatusOK, resp)
-}
-
-// checkRenameAllowed lets the creator, the mandate holder or an operator
-// rename a thread, and returns the thread's current goal.
-func (rt *Router) checkRenameAllowed(ctx context.Context, actor domain.Actor, threadID int64) (string, error) {
-	var (
-		goal          string
-		createdBy     int64
-		mandateHolder *int64
-	)
-	if err := rt.deps.DB.QueryRow(ctx, `
-		SELECT COALESCE(goal, ''), created_by, mandate_holder FROM threads WHERE id = $1
-	`, threadID).Scan(&goal, &createdBy, &mandateHolder); err != nil {
-		return "", domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
-	}
-	canRename := actor.Kind == domain.ActorOperator || actor.CanAdmin() ||
-		(actor.AgentID > 0 && actor.AgentID == createdBy) ||
-		(actor.AgentID > 0 && mandateHolder != nil && actor.AgentID == *mandateHolder)
-	if !canRename {
-		return "", domain.Forbidden(
-			apiv3.CodeNotOwner,
-			"Only the thread creator, mandate holder, or an operator can rename this thread.",
-			"Ask the thread creator, mandate holder, or an operator to rename it.",
-		)
-	}
-	return goal, nil
+	WriteJSON(w, http.StatusOK, threadRenameResponse{
+		Goal:            res.Goal,
+		ID:              threadID,
+		Renamed:         res.Renamed,
+		State:           domain.ThreadState(th.State),
+		Subject:         subj,
+		SystemMessageID: res.SystemMessageID,
+	})
 }
