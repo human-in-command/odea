@@ -16426,6 +16426,79 @@ paths:
         - InterfaceCookie: []
         - MachineToken: []
           SessionHeader: []
+      parameters:
+        - name: window
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^(15m|1h|5h|24h|7d|30d|90d|all)$
+            default: 24h
+            title: Window
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: slice_from
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: slice_to
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: billing_tier
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [all, paid, free, local]
+        - name: tool_account_id
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: project
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tool
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: level
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [basic, standard, advanced, expert, max]
+        - name: metric
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [calls, input, cache_write, cache_read, output]
+        - name: group_by
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [level, billing_tier, tool, account, model, project, thread, session]
+        - name: context
+          in: query
+          required: false
+          schema:
+            type: string
       responses:
         '200':
           description: Successful response
@@ -16443,6 +16516,27 @@ paths:
         - InterfaceCookie: []
         - MachineToken: []
           SessionHeader: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: context
+          in: query
+          required: false
+          schema:
+            type: string
       responses:
         '200':
           description: Successful response
