@@ -359,7 +359,7 @@ func buildUISessionEndPolicy(sr ports.UISessionListRow, isSpawned bool, delivere
 	}
 	if hibernated {
 		return uiSessionEndPolicy{
-			Mode:       domain.SessionEndMode("agora_only"),
+			Mode:       domain.SessionEndMode("odea_only"),
 			ReasonCode: "session_asleep",
 		}
 	}
@@ -372,12 +372,12 @@ func buildUISessionEndPolicy(sr ports.UISessionListRow, isSpawned bool, delivere
 	}
 	if deliverer != nil && strings.TrimSpace(*deliverer) != "" {
 		return uiSessionEndPolicy{
-			Mode:       domain.SessionEndMode("agora_only"),
+			Mode:       domain.SessionEndMode("odea_only"),
 			ReasonCode: "process_external",
 		}
 	}
 	return uiSessionEndPolicy{
-		Mode:       "agora_only",
+		Mode:       "odea_only",
 		ReasonCode: "process_not_wakeable",
 	}
 }

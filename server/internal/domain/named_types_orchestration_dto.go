@@ -162,7 +162,7 @@ type LaunchModelSource string
 
 // Launch model sources.
 const (
-	LaunchModelSourceAgora       LaunchModelSource = "agora"
+	LaunchModelSourceOdea        LaunchModelSource = "odea"
 	LaunchModelSourceArbitration LaunchModelSource = "arbitration"
 	LaunchModelSourceRequested   LaunchModelSource = "requested"
 	LaunchModelSourceTool        LaunchModelSource = "tool"
@@ -171,7 +171,7 @@ const (
 // AllLaunchModelSources returns every launch model source.
 func AllLaunchModelSources() []LaunchModelSource {
 	return []LaunchModelSource{
-		LaunchModelSourceAgora, LaunchModelSourceArbitration, LaunchModelSourceRequested, LaunchModelSourceTool,
+		LaunchModelSourceOdea, LaunchModelSourceArbitration, LaunchModelSourceRequested, LaunchModelSourceTool,
 	}
 }
 
@@ -231,15 +231,15 @@ type SessionEndMode string
 
 // Session end modes.
 const (
-	SessionEndModeNone      SessionEndMode = "none"
-	SessionEndModeAgoraOnly SessionEndMode = "agora_only"
-	SessionEndModeProcess   SessionEndMode = "process"
+	SessionEndModeNone     SessionEndMode = "none"
+	SessionEndModeOdeaOnly SessionEndMode = "odea_only"
+	SessionEndModeProcess  SessionEndMode = "process"
 )
 
 // AllSessionEndModes returns every session end mode.
 func AllSessionEndModes() []SessionEndMode {
 	return []SessionEndMode{
-		SessionEndModeNone, SessionEndModeAgoraOnly, SessionEndModeProcess,
+		SessionEndModeNone, SessionEndModeOdeaOnly, SessionEndModeProcess,
 	}
 }
 

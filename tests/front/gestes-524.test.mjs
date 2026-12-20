@@ -190,16 +190,16 @@ test('effetFin : elle quitte ses fils à son nom seulement', () => {
 
 test('session en veille : Terminer reste possible, le serveur le dit', () => {
   const s = session({ ended_at: '2026-12-17T09:00:00Z',
-    end: { mode: 'agora_only', reason_code: 'session_asleep' } });
+    end: { mode: 'odea_only', reason_code: 'session_asleep' } });
   const e = P.endEffect(s);
   assert.equal(e.actif, true);
-  assert.equal(e.mode, 'agora_only');
+  assert.equal(e.mode, 'odea_only');
   assert.doesNotMatch(P.endText(e), /déjà terminée/);
 });
 
 test('session en veille : « Terminer » reste actif dans le menu, grisé sur une terminée', () => {
   const veille = item(P.sessionItems(session({ ended_at: '2026-12-17T09:00:00Z',
-    end: { mode: 'agora_only', reason_code: 'session_asleep' } }), tous), 'Terminer');
+    end: { mode: 'odea_only', reason_code: 'session_asleep' } }), tous), 'Terminer');
   assert.equal(veille.desactive, false);
   const finie = item(P.sessionItems(session({ ended_at: '2026-12-17T09:00:00Z',
     end: { mode: 'none', reason_code: 'session_ended' } }), tous), 'Terminer');
@@ -229,7 +229,7 @@ test('session terminée : rien ne la termine, la cause du serveur est dite', () 
 test('canEndEffect reads actif from endEffect and stays false when null or ended', () => {
   assert.equal(P.canEndEffect(null), false);
   assert.equal(P.canEndEffect(P.endEffect(session({ end: { mode: 'process' } }))), true);
-  assert.equal(P.canEndEffect(P.endEffect(session({ end: { mode: 'agora_only' } }))), true);
+  assert.equal(P.canEndEffect(P.endEffect(session({ end: { mode: 'odea_only' } }))), true);
   assert.equal(P.canEndEffect(P.endEffect(session({ requested_end: { id: 1 } }))), false);
 });
 

@@ -150,8 +150,8 @@ export function endEffect(s) {
     return { mode: 'process', actif: true, court: tp('gs.fin_process_short'),
       long: tp('gs.fin_process', { via: f.via && VIA[f.via] ? tp(VIA[f.via]) : (f.via || tp('gs.via_host')), quitte: leaves }) };
   }
-  if (f.mode === 'agora_only') {
-    return { mode: 'agora_only', actif: true, court: tp('gs.fin_agora_short'),
+  if (f.mode === 'odea_only') {
+    return { mode: 'odea_only', actif: true, court: tp('gs.fin_agora_short'),
       long: tp('gs.fin_agora', { quitte: leaves }) };
   }
   return { mode: 'none', actif: false, court: 'impossible',
