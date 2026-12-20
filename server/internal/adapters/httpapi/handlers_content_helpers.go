@@ -60,10 +60,3 @@ func derefStr(p *string) string {
 	}
 	return *p
 }
-
-func derefInt64(p *int64) int64 {
-	if p == nil {
-		return 0
-	}
-	return *p
-}

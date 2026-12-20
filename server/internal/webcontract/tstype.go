@@ -73,9 +73,6 @@ func NewRenderer(pkg *Package, declared func(fn *types.Func) (string, bool)) *Re
 	return &Renderer{pkg: pkg, target: pkg.Types, declared: declared, decls: map[string]string{}, owners: map[string]string{}}
 }
 
-// Type renders t as a TypeScript type expression, declaring the named types it uses.
-func (r *Renderer) Type(t types.Type) string { return r.expr(t).String() }
-
 // union renders the types a route may write, null last when one of them is nullable.
 func (r *Renderer) union(ts []types.Type) string {
 	u := tsType{}

@@ -169,17 +169,6 @@ func normalizeZDRChoiceKind(kind string) ChoiceKind {
 	}
 }
 
-func normalizeZDRChoiceState(state string) string {
-	switch strings.ToLower(strings.TrimSpace(state)) {
-	case "confirme", "confirmed":
-		return ChoiceStateConfirmed
-	case "exclu", "excluded":
-		return ChoiceStateExcluded
-	default:
-		return strings.ToLower(strings.TrimSpace(state))
-	}
-}
-
 func normalizeRepoNameKey(name string) string {
 	s := strings.TrimSpace(name)
 	if s == "" {
@@ -253,43 +242,6 @@ func ExtractDeclaredRepos(rawCaps []byte) []DeclaredRepo {
 		}
 	}
 	return out
-}
-
-// DeclaredRepositoryKeys returns all distinct canonical repository keys
-// declared across the given installations.
-func DeclaredRepositoryKeys(installations []Installation) []string {
-	var found []string
-	seen := make(map[string]struct{})
-	for _, inst := range installations {
-		for _, entry := range ExtractDeclaredRepos(inst.Capabilities) {
-			key := CanonicalRepoPathKey(entry.Path)
-			if key == "" {
-				continue
-			}
-			if _, ok := seen[key]; !ok {
-				seen[key] = struct{}{}
-				found = append(found, key)
-			}
-		}
-	}
-	return found
-}
-
-// ContainingRepositoryKey returns the canonical key of the deepest declared
-// repository containing folder, or "" if folder is invalid or outside every
-// declared repository.
-func ContainingRepositoryKey(folder string, installations []Installation) string {
-	folderKey := CanonicalRepoPathKey(folder)
-	if folderKey == "" {
-		return ""
-	}
-	best := ""
-	for _, key := range DeclaredRepositoryKeys(installations) {
-		if UnderRootPath(folderKey, key) && len(key) > len(best) {
-			best = key
-		}
-	}
-	return best
 }
 
 // DeclaredRepositoryPaths returns all distinct canonical path keys declared for

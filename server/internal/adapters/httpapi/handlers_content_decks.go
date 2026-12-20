@@ -413,35 +413,6 @@ func (rt *Router) handleSetDeckReady(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (rt *Router) handleUIDeckVisit(w http.ResponseWriter, r *http.Request) {
-	actor, err := rt.requireUIOperator(r)
-	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
-	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	deckID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
-	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	now := rt.deps.Clock.Now().UTC()
-	if rt.deps.DB != nil {
-		if err := rt.deps.Content.RecordDeckVisit(r.Context(), actor.UserID, deckID, threadID, now); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
-			return
-		}
-	}
-	WriteJSON(w, http.StatusOK, deckVisitResponse{
-		OK:     true,
-		SeenAt: now.Format(time.RFC3339Nano),
-	})
-}
-
 // deckListRows builds the list rows: the deck payload plus the aggregates and the
 // preview its screen shows.
 func deckListRows(

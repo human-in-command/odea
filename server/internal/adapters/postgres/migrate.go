@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
-	"os"
 	"sort"
 	"strings"
 
@@ -24,14 +23,6 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 // are skipped, making Migrate safe to call repeatedly.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	return MigrateFromFS(ctx, pool, migrations.FS)
-}
-
-// MigrateFromDir applies all *.sql files in dir in lexicographical order.
-func MigrateFromDir(ctx context.Context, pool *pgxpool.Pool, dir string) error {
-	if dir == "" {
-		return fmt.Errorf("postgres: empty migrations directory")
-	}
-	return MigrateFromFS(ctx, pool, os.DirFS(dir))
 }
 
 // MigrateFromFS applies all top-level *.sql files from fsys in lexicographical

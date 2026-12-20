@@ -35,8 +35,6 @@ type forYouThreadJSON struct {
 	WorkingVia           *string             `json:"working_via"`
 }
 
-func (t *forYouThreadJSON) threadID() int64 { return t.ThreadID }
-
 // forYouThreadMark is the pin or other mark the viewer put on a thread.
 type forYouThreadMark struct {
 	Kind  domain.ThreadMarkKind `json:"kind"`

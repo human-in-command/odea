@@ -437,10 +437,6 @@ func gridLineForAccount(tool, account, modelID, effort string) (AvailableModel, 
 	return AvailableModel{}, false
 }
 
-func bestGridLine(tool, name, effort string) (AvailableModel, bool) {
-	return bestGridLineForAccount(tool, "", name, effort)
-}
-
 func bestGridLineForAccount(tool, account, name, effort string) (AvailableModel, bool) {
 	var best *modelLine
 	base := "" // what the line matched, without what follows it in name
@@ -481,12 +477,6 @@ func bestGridLineForAccount(tool, account, name, effort string) (AvailableModel,
 		}
 	}
 	return out, true
-}
-
-// ToolOfModel returns the tool the grid lists a model under, "" for none.
-func ToolOfModel(modelID string) string {
-	line, _ := gridLine("", modelID, "")
-	return line.Tool
 }
 
 // ExpandLocalGridModels duplicates every grid line whose Account is "local" onto

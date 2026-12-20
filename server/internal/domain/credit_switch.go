@@ -412,12 +412,6 @@ func MessageAwaitsSession(waitingSince *time.Time, now time.Time) bool {
 	return waitingSince != nil && !waitingSince.After(now) && now.Sub(*waitingSince) <= CreditWaitingWindow
 }
 
-// MessageHeldBySuspension reports whether a message not delivered since heldSince came
-// after the subscription was suspended. However long it waits, it still awaits its session.
-func MessageHeldBySuspension(heldSince, suspendedAt time.Time) bool {
-	return heldSince.After(suspendedAt)
-}
-
 // CreditSwitchHistory is what already happened to a session on unavailability switch.
 type CreditSwitchHistory struct {
 	LaunchedByAgora bool
