@@ -45,36 +45,47 @@ func (rt *Router) handleUsageSessionMinutes(w http.ResponseWriter, r *http.Reque
 		WriteError(w, r, rt.deps.Logger, notFound)
 		return
 	}
+	// Access is decided before any read: an invisible, foreign or absent session
+	// all answer the same 404.
+	if !rt.usageSessionVisible(r, actor, sessionID, contextMode) {
+		WriteError(w, r, rt.deps.Logger, notFound)
+		return
+	}
 	detail, err := rt.deps.Sessions.GetUsageSessionMinutes(r.Context(), actor.UserID, sessionID, from, to)
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	if !detail.Found || !rt.usageSessionVisible(r, actor, sessionID, contextMode) {
+	if !detail.Found {
 		WriteError(w, r, rt.deps.Logger, notFound)
 		return
 	}
+	detail.Events = rt.maskHiddenEventTargets(r, actor, contextMode, detail.Events)
 	minutes, totals := domain.BuildUsageSessionMinutes(detail.Session.StartedAt, from, to, detail.Minutes, detail.Events)
-	WriteJSON(w, http.StatusOK, rt.usageMinutesResponse(r, actor, detail, from, to, minutes, totals))
+	WriteJSON(w, http.StatusOK, rt.usageMinutesResponse(r, actor, contextMode, detail, from, to, minutes, totals))
 }
 
 func (rt *Router) usageMinutesResponse(
 	r *http.Request,
 	actor domain.Actor,
+	contextMode string,
 	detail app.UsageSessionMinutes,
 	from, to time.Time,
 	minutes []apiv3.UsageSessionMinuteItem,
 	totals apiv3.UsageMeasureTotals,
 ) apiv3.UsageSessionMinutesResponse {
-	step := domain.BuildUsageLineage(detail.Session.ID, nil, nil)
-	// A chain can run through sessions of other spaces: an agent never gets it.
+	// Unknown is null: an agent never gets the chain (it can run through other
+	// spaces) and a failed read gives none. An empty list is a successful read
+	// of a session without chain.
+	var step []apiv3.UsageLineageStep
 	if actor.Kind != domain.ActorSession {
 		if data, err := rt.deps.Sessions.GetUsageLineage(r.Context(), actor.UserID, []int64{detail.Session.ID}); err == nil {
-			step = domain.BuildUsageLineage(detail.Session.ID, data.Edges, data.Sessions)
+			visible := rt.lineageVisibility(r.Context(), actor.UserID, data, contextMode)
+			step = domain.BuildUsageLineage(detail.Session.ID, data.Edges, data.Sessions, visible)
+			if step == nil {
+				step = []apiv3.UsageLineageStep{}
+			}
 		}
-	}
-	if step == nil {
-		step = []apiv3.UsageLineageStep{}
 	}
 	s := detail.Session
 	resp := apiv3.UsageSessionMinutesResponse{
@@ -142,4 +153,36 @@ func parseUsageMinutesRange(r *http.Request, now time.Time) (time.Time, time.Tim
 		return from, to, invalidUsageField("to", q.Get("to"), "Ask for at most six hours at a time.")
 	}
 	return from, to, nil
+}
+
+// maskHiddenEventTargets drops the target session of a handoff event when the
+// caller may not see that session (other space, other context, spaces unknown).
+// The event itself stays: it belongs to the requested session.
+func (rt *Router) maskHiddenEventTargets(r *http.Request, actor domain.Actor, contextMode string, events []domain.UsageHandoffEventInput) []domain.UsageHandoffEventInput {
+	ids := make([]int64, 0, len(events)+1)
+	for _, e := range events {
+		if e.TargetSessionID != nil {
+			ids = append(ids, *e.TargetSessionID)
+		}
+	}
+	if len(ids) == 0 {
+		return events
+	}
+	if actor.Kind == domain.ActorSession && actor.SessionID > 0 {
+		ids = append(ids, actor.SessionID)
+	}
+	spaces := rt.resolveUsageSessionSpaces(r.Context(), actor.UserID, ids)
+	caller, known := spaces[actor.SessionID]
+	out := make([]domain.UsageHandoffEventInput, len(events))
+	copy(out, events)
+	for i := range out {
+		t := out[i].TargetSessionID
+		if t == nil {
+			continue
+		}
+		if !domain.UsageSessionVisibleToActor(actor, caller, known, spaces[*t], contextMode) {
+			out[i].TargetSessionID = nil
+		}
+	}
+	return out
 }

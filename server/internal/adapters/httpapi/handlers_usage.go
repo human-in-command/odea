@@ -237,7 +237,7 @@ func (rt *Router) computeUsageView(
 		hs := domain.BuildUsageHandoffs(usageHandoffInputs(view.snap.Handoffs), filters.Since, filters.Until)
 		view.handoffs = &hs
 	}
-	rt.attachUsageLineage(ctx, actor, &view)
+	rt.attachUsageLineage(ctx, actor, contextMode, &view)
 	if view.loadErr == nil {
 		items := make([]apiv3.UsageSessionItem, 0, len(view.screen.Sessions))
 		for _, sess := range view.screen.Sessions {
@@ -387,7 +387,7 @@ func (rt *Router) handleUsage(w http.ResponseWriter, r *http.Request) {
 // handoff chain. A chain can run through sessions of other spaces, which an
 // agent must not see: an agent session never gets lineage. A failed read leaves
 // the lineage absent, never an empty chain.
-func (rt *Router) attachUsageLineage(ctx context.Context, actor domain.Actor, view *usageComputedView) {
+func (rt *Router) attachUsageLineage(ctx context.Context, actor domain.Actor, contextMode string, view *usageComputedView) {
 	if rt.deps.Sessions == nil || view.loadErr != nil || actor.Kind == domain.ActorSession || len(view.screen.Sessions) == 0 {
 		return
 	}
@@ -399,11 +399,26 @@ func (rt *Router) attachUsageLineage(ctx context.Context, actor domain.Actor, vi
 	if err != nil {
 		return
 	}
+	visible := rt.lineageVisibility(ctx, actor.UserID, data, contextMode)
 	for i := range view.screen.Sessions {
 		item := &view.screen.Sessions[i].Item
-		if steps := domain.BuildUsageLineage(item.ID, data.Edges, data.Sessions); steps != nil {
+		if steps := domain.BuildUsageLineage(item.ID, data.Edges, data.Sessions, visible); steps != nil {
 			n := len(steps)
 			item.Lineage, item.LineageCount = steps, &n
 		}
+	}
+}
+
+// lineageVisibility returns the predicate telling whether a session of a chain
+// is visible under the requested context, with the same rule as the session
+// list: a session without resolved spaces is judged as unclassified.
+func (rt *Router) lineageVisibility(ctx context.Context, userID int64, data app.UsageLineageData, contextMode string) func(int64) bool {
+	ids := make([]int64, 0, len(data.Sessions))
+	for _, s := range data.Sessions {
+		ids = append(ids, s.ID)
+	}
+	spaces := rt.resolveUsageSessionSpaces(ctx, userID, ids)
+	return func(id int64) bool {
+		return domain.SpaceSetVisible(spaces[id], contextMode)
 	}
 }

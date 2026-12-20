@@ -458,7 +458,7 @@ func TestUsageLineageServedToOwnerNotToAgentSession(t *testing.T) {
 			},
 		},
 	}
-	rt := newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{999: {AllSpaces: true}})
+	rt := newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{999: {AllSpaces: true}, 11: {AllSpaces: true}, 12: {AllSpaces: true}})
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
 	var out apiv3.UsageResponse
 	rec := callRouterHandler(t, rt.handleUsage, op, "/api/v3/usage?window=24h")
@@ -531,8 +531,19 @@ func TestUsageSessionMinutesAccessAndShape(t *testing.T) {
 	}
 
 	same := domain.Actor{Kind: domain.ActorSession, UserID: 7, SessionID: 999, AgentID: 3}
-	if rec := callMinutes(t, rt, same, "101", ""); rec.Code != http.StatusOK {
-		t.Fatalf("agent in the same space = %d, want 200", rec.Code)
+	sameRec := callMinutes(t, rt, same, "101", "")
+	if sameRec.Code != http.StatusOK {
+		t.Fatalf("agent in the same space = %d, want 200", sameRec.Code)
+	}
+	var agentOut apiv3.UsageSessionMinutesResponse
+	if err := json.Unmarshal(sameRec.Body.Bytes(), &agentOut); err != nil {
+		t.Fatal(err)
+	}
+	if agentOut.Lineage != nil || !strings.Contains(sameRec.Body.String(), `"lineage":null`) {
+		t.Fatalf("an agent must get lineage null (unknown), got %s", sameRec.Body.String())
+	}
+	if rec := callMinutes(t, rt, domain.Actor{Kind: domain.ActorGateway, UserID: 7}, "101", ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("gateway = %d, want 403", rec.Code)
 	}
 	other := domain.Actor{Kind: domain.ActorSession, UserID: 7, SessionID: 998, AgentID: 4}
 	if rec := callMinutes(t, rt, other, "101", ""); rec.Code != http.StatusNotFound {
@@ -553,5 +564,67 @@ func TestUsageSessionMinutesAccessAndShape(t *testing.T) {
 	missing := &pr2aStubUsageRepo{}
 	if rec := callMinutes(t, newUsageTestRouter(missing, now, nil), op, "404", ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown session = %d, want 404", rec.Code)
+	}
+}
+
+func TestUsageSessionMinutesHidesOutOfContextLineageAndTargets(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	hidden := int64(103)
+	repo := &pr2aStubUsageRepo{
+		minuteDetail: ports.SessionMinuteDetail{
+			Found:   true,
+			Session: ports.LineageSessionRow{ID: 102, Code: "w2", Tool: "claude", StartedAt: now.Add(-time.Hour)},
+			Events: []ports.SessionHandoffEventRow{
+				{HandoffID: 1, Kind: "handoff_out", At: now.Add(-20 * time.Minute), TargetSessionID: &hidden},
+			},
+		},
+		lineage: ports.SessionLineageData{
+			Edges: []ports.HandoffLineageEdge{
+				{PredecessorID: 101, SuccessorID: 102, TriggerKind: "auto", RequestedAt: now.Add(-50 * time.Minute), DoneAt: now.Add(-49 * time.Minute)},
+				{PredecessorID: 102, SuccessorID: 103, TriggerKind: "manual", RequestedAt: now.Add(-20 * time.Minute), DoneAt: now.Add(-19 * time.Minute)},
+			},
+			Sessions: []ports.LineageSessionRow{
+				{ID: 101, Code: "w1", Tool: "claude", StartedAt: now.Add(-2 * time.Hour)},
+				{ID: 102, Code: "w2", Tool: "claude", StartedAt: now.Add(-time.Hour)},
+				{ID: 103, Code: "p3", Tool: "claude", StartedAt: now.Add(-20 * time.Minute)},
+			},
+		},
+	}
+	rt := newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{
+		101: {Keys: []string{"work"}}, 102: {Keys: []string{"work"}}, 103: {Keys: []string{"personal"}},
+	})
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
+
+	rec := callMinutes(t, rt, op, "102", "?context=work")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("operator = %d: %s", rec.Code, rec.Body.String())
+	}
+	var out apiv3.UsageSessionMinutesResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Lineage) != 2 || out.Lineage[0].SessionID != 101 || out.Lineage[1].SessionID != 102 {
+		t.Fatalf("lineage = %+v, want only the work steps 101 then 102", out.Lineage)
+	}
+	if last := out.Lineage[1]; last.HandoffCause != nil || last.HandoffDurationS != nil {
+		t.Fatalf("the last visible step must not keep the handoff to a hidden step: %+v", last)
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, "103") || strings.Contains(body, "p3") {
+		t.Fatalf("the out-of-context session leaked: %s", body)
+	}
+	if !strings.Contains(callMinutes(t, rt, op, "102", "?context=all").Body.String(), `"target_session_id":103`) {
+		t.Fatalf("with every context the target must stay visible")
+	}
+
+	// Only one visible step left: same as a chain of one, an empty list for an operator.
+	rec = callMinutes(t, rt, op, "103", "?context=personal")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("operator personal = %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"lineage":[]`) {
+		t.Fatalf("a single visible step must give an empty lineage: %s", rec.Body.String())
 	}
 }
