@@ -216,15 +216,21 @@ type UIForYouOpenThreadRow struct {
 	MeParticipant bool
 }
 
+// UIForYouSimpleSections holds the five bounded per-user non-thread sections
+// of /api/v3/ui/for-you loaded in a single query.
+type UIForYouSimpleSections struct {
+	Disconnections  []UIForYouDisconnectionRow
+	PendingInvites  []UIForYouAgentInviteRow
+	GatewayProposal []UIForYouGatewayProposalRow
+	NewLogins       []UIForYouLoginRow
+	FactorChanges   []UIForYouFactorChangeRow
+}
+
 // UIForYouSectionsRepository reads non-thread section rows for /api/v3/ui/for-you.
 type UIForYouSectionsRepository interface {
-	ListForYouDisconnections(ctx context.Context, userID int64) ([]UIForYouDisconnectionRow, error)
-	ListForYouPendingAgentInvites(ctx context.Context, userID int64) ([]UIForYouAgentInviteRow, error)
-	ListForYouGatewayProposals(ctx context.Context, userID int64) ([]UIForYouGatewayProposalRow, error)
+	ListForYouSimpleSections(ctx context.Context, userID int64) (UIForYouSimpleSections, error)
 	ListForYouHandoffMeta(ctx context.Context, handoffIDs []int64) (map[int64]UIForYouHandoffMetaRow, error)
 	ListForYouJoinRequests(ctx context.Context, userID int64, since time.Time) ([]UIForYouJoinRequestRow, error)
-	ListForYouNewLogins(ctx context.Context, userID int64) ([]UIForYouLoginRow, error)
-	ListForYouFactorChanges(ctx context.Context, userID int64) ([]UIForYouFactorChangeRow, error)
 	ListForYouOpenPermissions(ctx context.Context, userID int64, now time.Time) ([]UIForYouPermissionRow, error)
 }
 

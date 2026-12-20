@@ -28,6 +28,9 @@ func (s *stubToolAccountUIRepo) ListThreadTeamNames(context.Context, []int64) (m
 func (s *stubToolAccountUIRepo) ListAgentAvailabilityRefs(context.Context, int64, []int64, time.Time) map[int64]string {
 	return map[int64]string{}
 }
+func (s *stubToolAccountUIRepo) ListAgentAvailabilityRefsByTeams(context.Context, []int64, []int64, time.Time) map[int64]map[int64]string {
+	return map[int64]map[int64]string{}
+}
 func (s *stubToolAccountUIRepo) ResolveTextRefs(context.Context, int64, ports.UITextRefTargets) ([]ports.UITextRefRow, error) {
 	return nil, nil
 }
@@ -53,6 +56,9 @@ func (s *stubMachineActionsUIRepo) ListThreadTeamNames(context.Context, []int64)
 func (s *stubMachineActionsUIRepo) ListAgentAvailabilityRefs(context.Context, int64, []int64, time.Time) map[int64]string {
 	return map[int64]string{}
 }
+func (s *stubMachineActionsUIRepo) ListAgentAvailabilityRefsByTeams(context.Context, []int64, []int64, time.Time) map[int64]map[int64]string {
+	return map[int64]map[int64]string{}
+}
 func (s *stubMachineActionsUIRepo) ResolveTextRefs(context.Context, int64, ports.UITextRefTargets) ([]ports.UITextRefRow, error) {
 	return nil, nil
 }
@@ -77,6 +83,9 @@ func (s *stubUIOperationsRepo) ListThreadTeamNames(context.Context, []int64) (ma
 }
 func (s *stubUIOperationsRepo) ListAgentAvailabilityRefs(context.Context, int64, []int64, time.Time) map[int64]string {
 	return map[int64]string{}
+}
+func (s *stubUIOperationsRepo) ListAgentAvailabilityRefsByTeams(context.Context, []int64, []int64, time.Time) map[int64]map[int64]string {
+	return map[int64]map[int64]string{}
 }
 func (s *stubUIOperationsRepo) ResolveTextRefs(context.Context, int64, ports.UITextRefTargets) ([]ports.UITextRefRow, error) {
 	return nil, nil

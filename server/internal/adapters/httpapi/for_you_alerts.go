@@ -1,11 +1,11 @@
 package httpapi
 
 import (
-	"context"
 	"fmt"
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // forYouDisconnectionJSON is a tool of the viewer's machines that lost its
@@ -64,17 +64,9 @@ type forYouGatewayProposalJSON struct {
 
 func (p *forYouGatewayProposalJSON) threadID() int64 { return p.ThreadID }
 
-// forYouDisconnections lists the disconnected tools of the viewer's machines,
-// the longest disconnected first.
-func (rt *Router) forYouDisconnections(ctx context.Context, userID int64) []forYouDisconnectionJSON {
-	out := make([]forYouDisconnectionJSON, 0)
-	if rt.deps.UI == nil {
-		return out
-	}
-	rows, err := rt.deps.UI.ListForYouDisconnections(ctx, userID)
-	if err != nil {
-		return out
-	}
+// mapForYouDisconnections maps the disconnected tools of the viewer's machines.
+func mapForYouDisconnections(rows []ports.UIForYouDisconnectionRow) []forYouDisconnectionJSON {
+	out := make([]forYouDisconnectionJSON, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, forYouDisconnectionJSON{
 			ID:            fmt.Sprintf("%d:%s", row.MachineID, row.Tool),
@@ -91,17 +83,9 @@ func (rt *Router) forYouDisconnections(ctx context.Context, userID int64) []forY
 	return out
 }
 
-// forYouAgentInvites lists the pending team invitations that target agents the
-// viewer owns.
-func (rt *Router) forYouAgentInvites(ctx context.Context, userID int64) []forYouAgentInviteJSON {
-	out := make([]forYouAgentInviteJSON, 0)
-	if rt.deps.UI == nil {
-		return out
-	}
-	rows, err := rt.deps.UI.ListForYouPendingAgentInvites(ctx, userID)
-	if err != nil {
-		return out
-	}
+// mapForYouAgentInvites maps pending team invitations that target agents the viewer owns.
+func mapForYouAgentInvites(rows []ports.UIForYouAgentInviteRow) []forYouAgentInviteJSON {
+	out := make([]forYouAgentInviteJSON, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, forYouAgentInviteJSON{
 			CreatedAt:         row.CreatedAt.UTC().Format(time.RFC3339Nano),
@@ -121,17 +105,9 @@ func (rt *Router) forYouAgentInvites(ctx context.Context, userID int64) []forYou
 	return out
 }
 
-// forYouGatewayProposals lists the guest gateway proposals of the threads the
-// viewer sees that wait for a decision.
-func (rt *Router) forYouGatewayProposals(ctx context.Context, userID int64) []forYouGatewayProposalJSON {
-	out := make([]forYouGatewayProposalJSON, 0)
-	if rt.deps.UI == nil {
-		return out
-	}
-	rows, err := rt.deps.UI.ListForYouGatewayProposals(ctx, userID)
-	if err != nil {
-		return out
-	}
+// mapForYouGatewayProposals maps pending guest gateway proposals of threads the viewer sees.
+func mapForYouGatewayProposals(rows []ports.UIForYouGatewayProposalRow) []forYouGatewayProposalJSON {
+	out := make([]forYouGatewayProposalJSON, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, forYouGatewayProposalJSON{
 			Action:          domain.GatewayProposal{Action: row.Action}.NormalizedAction(),

@@ -42,6 +42,10 @@ type projectsViewStubRepo struct {
 	diffs                  map[int64][]byte
 	diffsErr               error
 	diffsCalled            bool
+	disputedRepos          []domain.Repository
+	forYouOpenAlerts       []ports.ForYouOpenAlertRow
+	forYouOpenAlertsErr    error
+	forYouOpenAlertsCalled int
 }
 
 func (r *projectsViewStubRepo) IsSessionLiaison(context.Context, int64) (bool, error) {
@@ -78,6 +82,13 @@ func (r *projectsViewStubRepo) ListRepositoryKeysByIDs(context.Context, []int64)
 func (r *projectsViewStubRepo) ListRepositoryAlertDiffs(context.Context, []int64) (map[int64][]byte, error) {
 	r.diffsCalled = true
 	return r.diffs, r.diffsErr
+}
+func (r *projectsViewStubRepo) ListDisputedRepositories(context.Context, int64) ([]domain.Repository, error) {
+	return r.disputedRepos, nil
+}
+func (r *projectsViewStubRepo) ListForYouOpenAlerts(context.Context, int64) ([]ports.ForYouOpenAlertRow, error) {
+	r.forYouOpenAlertsCalled++
+	return r.forYouOpenAlerts, r.forYouOpenAlertsErr
 }
 
 func TestProjectsViewsEmptyGuardsSkipRepo(t *testing.T) {
@@ -182,5 +193,45 @@ func TestProjectsViewsPassThroughAndErrors(t *testing.T) {
 	}
 	if _, err := errSvc.ListRepositoryAlertDiffs(ctx, []int64{1}); !errors.Is(err, errBoom) {
 		t.Fatalf("expected diffs error, got %v", err)
+	}
+}
+
+func TestForYouAlertsBatchedAndSorted(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	baseAuthor := "human@odea"
+	newAuthor := "agent@box"
+	older := now.Add(-10 * time.Minute)
+	newer := now.Add(-5 * time.Minute)
+	repo := &projectsViewStubRepo{
+		forYouOpenAlerts: []ports.ForYouOpenAlertRow{
+			{
+				Alert:         domain.RepositoryAlert{ID: 1, RepositoryID: 10, Kind: "sheet_edit", CreatedAt: older},
+				RepositoryKey: "org/older",
+				DisplayName:   "Older",
+				BaseAuthor:    &baseAuthor,
+			},
+			{
+				Alert:         domain.RepositoryAlert{ID: 2, RepositoryID: 20, Kind: "sheet_edit", CreatedAt: newer},
+				RepositoryKey: "org/newer",
+				DisplayName:   "Newer",
+				BaseAuthor:    &baseAuthor,
+				NewAuthor:     &newAuthor,
+			},
+		},
+	}
+	svc := NewProjectsService(nil, repo, projectsViewTestClock{now: now})
+	got, err := svc.ForYouAlerts(context.Background(), 7)
+	if err != nil {
+		t.Fatalf("ForYouAlerts: %v", err)
+	}
+	if repo.forYouOpenAlertsCalled != 1 {
+		t.Fatalf("expected 1 batched ListForYouOpenAlerts call, got %d", repo.forYouOpenAlertsCalled)
+	}
+	if len(got) != 2 || got[0].Alert.ID != 2 || got[0].RepositoryKey != "org/newer" || got[1].Alert.ID != 1 {
+		t.Fatalf("unexpected alerts order/fields: %+v", got)
+	}
+	if got[0].NewAuthor == nil || *got[0].NewAuthor != newAuthor || got[1].NewAuthor != nil {
+		t.Fatalf("unexpected authors: %+v", got)
 	}
 }

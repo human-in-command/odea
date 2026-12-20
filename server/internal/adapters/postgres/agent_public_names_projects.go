@@ -24,9 +24,13 @@ func loadProjectIndexesByOwners(
 		return indexes, mergeResponderRepos(ownerIDs, respByOwner)
 	}
 	var missing []int64
+	seenMissing := make(map[int64]struct{}, len(ownerIDs))
 	for _, oid := range ownerIDs {
 		if _, ok := cache.Get(oid); !ok {
-			missing = append(missing, oid)
+			if _, dup := seenMissing[oid]; !dup {
+				seenMissing[oid] = struct{}{}
+				missing = append(missing, oid)
+			}
 		}
 	}
 	if len(missing) > 0 {
@@ -88,7 +92,9 @@ func loadProjectReposByOwner(ctx context.Context, q Querier, ownerIDs []int64) (
 	reposByOwner := make(map[int64][]domain.ProjectIndexRepo, len(ownerIDs))
 	if rows, err := q.Query(ctx, `
 		SELECT r.owner_user_id, r.id, r.canonical_key, r.display_name,
-		       COALESCE(sv.title, ''), r.merged_into_id, r.responder_agent_id
+		       COALESCE(sv.title, ''), r.merged_into_id, r.responder_agent_id,
+		       ARRAY(SELECT s.key FROM repository_spaces rs JOIN spaces s ON s.id = rs.space_id WHERE rs.repository_id = r.id ORDER BY s.key ASC),
+		       r.all_spaces
 		FROM repositories r
 		LEFT JOIN repository_sheet_versions sv
 		       ON sv.repository_id = r.id
@@ -103,7 +109,7 @@ func loadProjectReposByOwner(ctx context.Context, q Querier, ownerIDs []int64) (
 				r      domain.ProjectIndexRepo
 				respID *int64
 			)
-			if rows.Scan(&oid, &r.ID, &r.CanonicalKey, &r.DisplayName, &r.SheetTitle, &r.MergedIntoID, &respID) == nil {
+			if rows.Scan(&oid, &r.ID, &r.CanonicalKey, &r.DisplayName, &r.SheetTitle, &r.MergedIntoID, &respID, &r.Spaces, &r.AllSpaces) == nil {
 				reposByOwner[oid] = append(reposByOwner[oid], r)
 				if respID != nil && *respID > 0 {
 					if respByOwner[oid] == nil {
@@ -188,28 +194,48 @@ func loadProjectPresencesByOwner(ctx context.Context, q Querier, ownerIDs []int6
 // lookupAgentAvailabilityRefs returns active "dispo:<id>" refs for agentIDs
 // within teamID (if teamID > 0).
 func lookupAgentAvailabilityRefs(ctx context.Context, q Querier, teamID int64, agentIDs []int64, now time.Time) map[int64]string {
-	out := make(map[int64]string)
-	if q == nil || teamID <= 0 || len(agentIDs) == 0 {
+	if teamID <= 0 {
+		return map[int64]string{}
+	}
+	byTeam := lookupAgentAvailabilityRefsByTeams(ctx, q, []int64{teamID}, agentIDs, now)
+	if out := byTeam[teamID]; out != nil {
+		return out
+	}
+	return map[int64]string{}
+}
+
+// lookupAgentAvailabilityRefsByTeams returns active "dispo:<id>" refs keyed by
+// teamID then agentID (lowest availability id wins per team and agent).
+func lookupAgentAvailabilityRefsByTeams(ctx context.Context, q Querier, teamIDs []int64, agentIDs []int64, now time.Time) map[int64]map[int64]string {
+	out := make(map[int64]map[int64]string)
+	uniqueTeams := dedupePositiveIDs(teamIDs)
+	uniqueAgents := dedupePositiveIDs(agentIDs)
+	if q == nil || len(uniqueTeams) == 0 || len(uniqueAgents) == 0 {
 		return out
 	}
 	rows, err := q.Query(ctx, `
-		SELECT agent_id, id
+		SELECT team_id, agent_id, id
 		FROM availabilities
-		WHERE team_id = $1
+		WHERE team_id = ANY($1::bigint[])
 		  AND agent_id = ANY($2::bigint[])
 		  AND revoked_at IS NULL
 		  AND (expires_at IS NULL OR expires_at > $3)
 		ORDER BY id ASC
-	`, teamID, dedupePositiveIDs(agentIDs), now)
+	`, uniqueTeams, uniqueAgents, now)
 	if err != nil {
 		return out
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var aid, avID int64
-		if rows.Scan(&aid, &avID) == nil {
-			if _, ok := out[aid]; !ok {
-				out[aid] = fmt.Sprintf("dispo:%d", avID)
+		var tid, aid, avID int64
+		if rows.Scan(&tid, &aid, &avID) == nil {
+			byAgent := out[tid]
+			if byAgent == nil {
+				byAgent = make(map[int64]string)
+				out[tid] = byAgent
+			}
+			if _, ok := byAgent[aid]; !ok {
+				byAgent[aid] = fmt.Sprintf("dispo:%d", avID)
 			}
 		}
 	}

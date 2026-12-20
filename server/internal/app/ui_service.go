@@ -118,12 +118,35 @@ func (s *UIService) GetMe(ctx context.Context, actor domain.Actor) (ports.UIUser
 // GetForYou aggregates pending requests, enrollments, project alerts, unseen handoffs,
 // and unresolved drifts awaiting human review.
 func (s *UIService) GetForYou(ctx context.Context, actor domain.Actor) (ports.UIForYouData, error) {
+	return s.getForYou(ctx, actor, s.repo.GetForYou)
+}
+
+// GetForYouWithoutAlerts loads the For You dashboard data without duplicating
+// project alerts or unused drifts when the caller loads alerts through ProjectsService.
+func (s *UIService) GetForYouWithoutAlerts(ctx context.Context, actor domain.Actor) (ports.UIForYouData, error) {
+	return s.getForYou(ctx, actor, s.repo.GetForYouWithoutAlerts)
+}
+
+// ForYouProjectAlerts loads only the open project alerts of the actor.
+func (s *UIService) ForYouProjectAlerts(ctx context.Context, actor domain.Actor) ([]ports.UIProjectAlert, error) {
+	userID, _, err := requireUIActor(actor)
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.ListForYouProjectAlerts(ctx, userID)
+}
+
+func (s *UIService) getForYou(
+	ctx context.Context,
+	actor domain.Actor,
+	load func(context.Context, int64, bool, time.Time) (ports.UIForYouData, error),
+) (ports.UIForYouData, error) {
 	userID, isAdmin, err := requireUIActor(actor)
 	if err != nil {
 		return ports.UIForYouData{}, err
 	}
 	now := s.clock.Now().UTC()
-	data, err := s.repo.GetForYou(ctx, userID, isAdmin, now)
+	data, err := load(ctx, userID, isAdmin, now)
 	if err != nil {
 		return ports.UIForYouData{}, err
 	}

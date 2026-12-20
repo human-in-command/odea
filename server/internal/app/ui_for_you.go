@@ -7,19 +7,9 @@ import (
 	"odea/server/internal/ports"
 )
 
-// ListForYouDisconnections returns disconnected tool alerts for machines owned by userID.
-func (s *UIService) ListForYouDisconnections(ctx context.Context, userID int64) ([]ports.UIForYouDisconnectionRow, error) {
-	return s.repo.ListForYouDisconnections(ctx, userID)
-}
-
-// ListForYouPendingAgentInvites returns pending team invitations targeting agents owned by userID.
-func (s *UIService) ListForYouPendingAgentInvites(ctx context.Context, userID int64) ([]ports.UIForYouAgentInviteRow, error) {
-	return s.repo.ListForYouPendingAgentInvites(ctx, userID)
-}
-
-// ListForYouGatewayProposals returns pending guest gateway proposals in threads visible to userID.
-func (s *UIService) ListForYouGatewayProposals(ctx context.Context, userID int64) ([]ports.UIForYouGatewayProposalRow, error) {
-	return s.repo.ListForYouGatewayProposals(ctx, userID)
+// ListForYouSimpleSections returns the five bounded per-user non-thread sections of For You.
+func (s *UIService) ListForYouSimpleSections(ctx context.Context, userID int64) (ports.UIForYouSimpleSections, error) {
+	return s.repo.ListForYouSimpleSections(ctx, userID)
 }
 
 // ListForYouHandoffMeta returns requester and session metadata keyed by handoff ID.
@@ -33,16 +23,6 @@ func (s *UIService) ListForYouHandoffMeta(ctx context.Context, handoffIDs []int6
 // ListForYouJoinRequests returns unresolved entry requests visible to userID since the given cutoff.
 func (s *UIService) ListForYouJoinRequests(ctx context.Context, userID int64, since time.Time) ([]ports.UIForYouJoinRequestRow, error) {
 	return s.repo.ListForYouJoinRequests(ctx, userID, since)
-}
-
-// ListForYouNewLogins returns unseen new-IP logins for userID.
-func (s *UIService) ListForYouNewLogins(ctx context.Context, userID int64) ([]ports.UIForYouLoginRow, error) {
-	return s.repo.ListForYouNewLogins(ctx, userID)
-}
-
-// ListForYouFactorChanges returns unseen auth factor change alerts for userID.
-func (s *UIService) ListForYouFactorChanges(ctx context.Context, userID int64) ([]ports.UIForYouFactorChangeRow, error) {
-	return s.repo.ListForYouFactorChanges(ctx, userID)
 }
 
 // ListForYouOpenPermissions returns open non-expired permission requests for userID's active sessions.

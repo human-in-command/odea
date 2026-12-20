@@ -63,6 +63,16 @@ type ProjectMachineRow struct {
 	Live domain.MachineLiveness
 }
 
+// ForYouOpenAlertRow holds an open sheet alert joined with its unmerged
+// repository and optional base/new sheet version author labels.
+type ForYouOpenAlertRow struct {
+	Alert         domain.RepositoryAlert
+	RepositoryKey string
+	DisplayName   string
+	BaseAuthor    *string
+	NewAuthor     *string
+}
+
 // ProjectsViewRepository provides read queries supporting project view enrichment,
 // forge aliases, project machines, and For You project alerts.
 type ProjectsViewRepository interface {
@@ -75,4 +85,5 @@ type ProjectsViewRepository interface {
 	ListProjectMachines(ctx context.Context, platformAdmin bool, ownerUserID int64) ([]ProjectMachineRow, error)
 	ListRepositoryKeysByIDs(ctx context.Context, repositoryIDs []int64) (map[int64]string, error)
 	ListRepositoryAlertDiffs(ctx context.Context, alertIDs []int64) (map[int64][]byte, error)
+	ListForYouOpenAlerts(ctx context.Context, ownerUserID int64) ([]ForYouOpenAlertRow, error)
 }

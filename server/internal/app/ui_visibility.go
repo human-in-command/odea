@@ -32,6 +32,12 @@ func (s *UIService) ListAgentAvailabilityRefs(ctx context.Context, teamID int64,
 	return s.repo.ListAgentAvailabilityRefs(ctx, teamID, agentIDs, now)
 }
 
+// ListAgentAvailabilityRefsByTeams returns the active "dispo:<id>" reference of each agent
+// keyed by teamID then agentID.
+func (s *UIService) ListAgentAvailabilityRefsByTeams(ctx context.Context, teamIDs []int64, agentIDs []int64, now time.Time) map[int64]map[int64]string {
+	return s.repo.ListAgentAvailabilityRefsByTeams(ctx, teamIDs, agentIDs, now)
+}
+
 // ResolveTextRefs resolves the thread, message, document and deck ids a text mentions to
 // the ones the viewer may see.
 func (s *UIService) ResolveTextRefs(ctx context.Context, viewerUserID int64, targets ports.UITextRefTargets) ([]ports.UITextRefRow, error) {
