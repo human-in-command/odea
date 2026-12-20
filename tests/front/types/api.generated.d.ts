@@ -3329,7 +3329,7 @@ export interface EventDataByName {
 /** Go: odea/server/internal/adapters/httpapi.eventDataContract */
 export interface EventDataContract {
   by_name: EventDataByName;
-  unknown: Record<string, Untyped> | null;
+  unknown: Record<string, Untyped>;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.externalMarkJSON */

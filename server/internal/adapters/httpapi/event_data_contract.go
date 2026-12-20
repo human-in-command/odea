@@ -36,7 +36,10 @@ type eventDataContract struct {
 
 // unknownEventData is the data of an event this server does not know: kept as it
 // was stored, the one case of the contract that has no typed shape.
-type unknownEventData map[string]any
+type unknownEventData json.RawMessage
+
+// WebContractType states the TypeScript shape of the data of an unknown event.
+func (unknownEventData) WebContractType() string { return "Record<string, Untyped>" }
 
 // eventDataByName is the shape of event_data for each event name the server serves.
 type eventDataByName struct {

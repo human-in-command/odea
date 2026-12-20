@@ -150,38 +150,43 @@ func (e *emitter) schema(t types.Type) map[string]any {
 		t = types.Unalias(p.Elem())
 	}
 	if n, ok := t.(*types.Named); ok {
-		if implements(n, "MarshalJSON") || implements(n, "MarshalText") || implements(n, declareMethod) {
-			if implements(n, "MarshalText") && !implements(n, "MarshalJSON") {
-				return map[string]any{"type": "string"}
-			}
-			return map[string]any{}
-		}
-		if _, isStruct := n.Underlying().(*types.Struct); isStruct {
-			e.component(n)
-			return map[string]any{"$ref": ref(n.Obj().Name())}
-		}
-		if b, ok := n.Underlying().(*types.Basic); ok && b.Info()&types.IsString != 0 {
-			if values := closedValues(n); len(values) > 0 {
-				enum := make([]any, len(values))
-				for i, v := range values {
-					enum[i] = strings.ReplaceAll(strings.Trim(v, "'"), `\'`, "'")
-				}
-				return map[string]any{"type": "string", "enum": enum}
-			}
+		if schema, done := e.named(n); done {
+			return schema
 		}
 	}
-	switch u := t.Underlying().(type) {
-	case *types.Basic:
-		switch {
-		case u.Info()&types.IsBoolean != 0:
-			return map[string]any{"type": "boolean"}
-		case u.Info()&types.IsString != 0:
-			return map[string]any{"type": "string"}
-		case u.Info()&types.IsInteger != 0:
-			return map[string]any{"type": "integer"}
-		case u.Info()&types.IsNumeric != 0:
-			return map[string]any{"type": "number"}
+	return e.underlying(t.Underlying())
+}
+
+// named is the schema of a named type that has its own: a type that marshals
+// itself, a struct (a reference) or a closed list of strings.
+func (e *emitter) named(n *types.Named) (map[string]any, bool) {
+	if implements(n, "MarshalJSON") || implements(n, "MarshalText") || implements(n, declareMethod) {
+		if implements(n, "MarshalText") && !implements(n, "MarshalJSON") {
+			return map[string]any{"type": "string"}, true
 		}
+		return map[string]any{}, true
+	}
+	if _, isStruct := n.Underlying().(*types.Struct); isStruct {
+		e.component(n)
+		return map[string]any{"$ref": ref(n.Obj().Name())}, true
+	}
+	if b, ok := n.Underlying().(*types.Basic); ok && b.Info()&types.IsString != 0 {
+		if values := closedValues(n); len(values) > 0 {
+			enum := make([]any, len(values))
+			for i, v := range values {
+				enum[i] = strings.ReplaceAll(strings.Trim(v, "'"), `\'`, "'")
+			}
+			return map[string]any{"type": "string", "enum": enum}, true
+		}
+	}
+	return nil, false
+}
+
+// underlying is the schema of the structure of a type.
+func (e *emitter) underlying(t types.Type) map[string]any {
+	switch u := t.(type) {
+	case *types.Basic:
+		return basicSchema(u)
 	case *types.Slice:
 		if b, ok := types.Unalias(u.Elem()).(*types.Basic); ok && b.Kind() == types.Byte {
 			return map[string]any{"type": "string"}
@@ -193,6 +198,20 @@ func (e *emitter) schema(t types.Type) map[string]any {
 		return map[string]any{"type": "object", "additionalProperties": e.schema(u.Elem())}
 	case *types.Struct:
 		return map[string]any{"type": "object"}
+	}
+	return map[string]any{}
+}
+
+func basicSchema(b *types.Basic) map[string]any {
+	switch {
+	case b.Info()&types.IsBoolean != 0:
+		return map[string]any{"type": "boolean"}
+	case b.Info()&types.IsString != 0:
+		return map[string]any{"type": "string"}
+	case b.Info()&types.IsInteger != 0:
+		return map[string]any{"type": "integer"}
+	case b.Info()&types.IsNumeric != 0:
+		return map[string]any{"type": "number"}
 	}
 	return map[string]any{}
 }
