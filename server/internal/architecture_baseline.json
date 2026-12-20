@@ -68,7 +68,7 @@
       "github.com/jackc/pgx/v5": 1
     },
     "server/internal/adapters/httpapi/handlers_ui_autohandoff.go": {
-      "github.com/jackc/pgx/v5": 1
+      "github.com/jackc/pgx/v5": 0
     },
     "server/internal/adapters/httpapi/handlers_ui_boot.go": {
       "github.com/jackc/pgx/v5": 0
@@ -186,7 +186,7 @@
     "server/internal/adapters/httpapi/handlers_ui.go": 1,
     "server/internal/adapters/httpapi/handlers_ui_actions_types.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_auth_factors.go": 1,
-    "server/internal/adapters/httpapi/handlers_ui_autohandoff.go": 9,
+    "server/internal/adapters/httpapi/handlers_ui_autohandoff.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_autohandoff_types.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_availabilities_read.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_availabilities_write.go": 0,
@@ -214,7 +214,7 @@
     "server/internal/adapters/httpapi/handlers_ui_presets.go": 5,
     "server/internal/adapters/httpapi/handlers_ui_presets_types.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_questions.go": 0,
-    "server/internal/adapters/httpapi/handlers_ui_quotas.go": 3,
+    "server/internal/adapters/httpapi/handlers_ui_quotas.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_quotas_types.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_recent.go": 1,
     "server/internal/adapters/httpapi/handlers_ui_reconnects.go": 1,
@@ -243,7 +243,7 @@
     "server/internal/adapters/httpapi/permissions_ui.go": 0,
     "server/internal/adapters/httpapi/presence.go": 3,
     "server/internal/adapters/httpapi/public_name_cache.go": 0,
-    "server/internal/adapters/httpapi/quota_forecast.go": 1,
+    "server/internal/adapters/httpapi/quota_forecast.go": 0,
     "server/internal/adapters/httpapi/refs_resolve.go": 1,
     "server/internal/adapters/httpapi/request_detail.go": 3,
     "server/internal/adapters/httpapi/respond.go": 0,
