@@ -118,13 +118,13 @@ func (a *Agent) launchTurnFile(argv []string, folder string, env []string, outpu
 
 // plugTurn: waits for the relay socket, reads its banner and starts pumping.
 func (a *Agent) plugTurn(socket, output, errs string) (*relayTurn, error) {
-	return a.plugTurnRestoring(socket, output, errs, "", nil)
+	return a.plugTurnRestoring(socket, output, errs, "", turnspine.Hands{})
 }
 
 // plugTurnRestoring: plugTurn for a turn found again after a restart, whose
 // steered-but-unseen hands (hand → message ids, of conversation `key`) are
 // expected back in its events.
-func (a *Agent) plugTurnRestoring(socket, output, errs, key string, hands map[string][]string) (*relayTurn, error) {
+func (a *Agent) plugTurnRestoring(socket, output, errs, key string, hands turnspine.Hands) (*relayTurn, error) {
 	if a.dial != nil {
 		conn, err := a.dial(socket)
 		if err != nil {
@@ -150,7 +150,7 @@ func (a *Agent) plugTurnRestoring(socket, output, errs, key string, hands map[st
 }
 
 // plugConn: reads the relay's banner on an open connection and starts pumping.
-func (a *Agent) plugConn(conn net.Conn, socket, output, errs, key string, hands map[string][]string) (*relayTurn, error) {
+func (a *Agent) plugConn(conn net.Conn, socket, output, errs, key string, hands turnspine.Hands) (*relayTurn, error) {
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	r := bufio.NewReaderSize(conn, 1<<20)
 	line, err := r.ReadBytes('\n')
@@ -199,7 +199,7 @@ func (t *relayTurn) pump(r *bufio.Reader) {
 func (t *relayTurn) seen(line string) {
 	if userMessageLine(line) {
 		for _, h := range turnspine.MarkersIn(line) {
-			turnspine.ConfirmHand(&t.a.Core, t.hands, h.Hand)
+			turnspine.ConfirmHand(&t.a.Core, t.hands, h.Hand) // only a hand the book holds counts
 		}
 	}
 	if settledLine(line) || promptRejected(line) {
@@ -232,15 +232,10 @@ func (t *relayTurn) takesInput() bool {
 	return !t.settled
 }
 
-// Send, EnteredIDs, EnteredHands: turnspine.SteerPort over the relay.
+// Send, Markers: turnspine.SteerPort over the relay.
 func (t *relayTurn) Send(hand, text string) bool { return t.send(steerLine(hand, text)) }
 
-func (t *relayTurn) EnteredIDs() map[string]bool {
+func (t *relayTurn) Markers() []turnspine.HandSeen {
 	b, _ := os.ReadFile(t.out)
-	return enteredIDs(string(b))
-}
-
-func (t *relayTurn) EnteredHands() map[string]bool {
-	b, _ := os.ReadFile(t.out)
-	return handsIn(string(b))
+	return markersIn(string(b))
 }

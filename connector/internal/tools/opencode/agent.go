@@ -38,10 +38,10 @@ type conversation struct {
 	Counted      *counted `json:"counted,omitempty"` // the steps of the current turn already in Tokens
 	// coldStartMargin: extra startup grace when launching against a cold
 	// endpoint (warm == false); zero when already warm or not applicable.
-	coldStartMargin time.Duration       // runtime, not serialized
-	settling        string              // runtime: the key of the turn being folded in (see stepcount.go)
-	settlingSteered map[string][]string // runtime: the hands that turn had sent and not seen
-	settlingErrs    string              // runtime: that turn's error file (its server files sit beside it)
+	coldStartMargin time.Duration   // runtime, not serialized
+	settling        string          // runtime: the key of the turn being folded in (see stepcount.go)
+	settlingSteered turnspine.Hands // runtime: the hands that turn had sent and not seen
+	settlingErrs    string          // runtime: that turn's error file (its server files sit beside it)
 }
 
 // Agent: the OpenCode adapter — the embedded turnspine.Core is the shared agent
