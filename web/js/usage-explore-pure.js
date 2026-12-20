@@ -228,6 +228,41 @@ export function buildExploreApiUrl(filter) {
   return qs ? `/api/v3/ui/usage?${qs}` : '/api/v3/ui/usage';
 }
 
+/** Server `usageMinutesMaxSpan` (6 hours in ms). */
+export const USAGE_MINUTES_MAX_SPAN_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Builds the `GET /api/v3/usage/sessions/:id/minutes` API URL for the active filter state.
+ * Omits `from`/`to` when unset (leaving the server default on non-custom windows without a slice),
+ * and bounds any explicit range to at most `USAGE_MINUTES_MAX_SPAN_MS` (6h, ending at `to`).
+ * @param {number} sessionId
+ * @param {ExploreFilterState} filter
+ * @returns {string}
+ */
+export function buildExploreMinutesUrl(sessionId, filter) {
+  const hasSlice = Boolean(filter.sliceFrom && filter.sliceTo);
+  const rawFrom = cleanIsoParam(hasSlice ? filter.sliceFrom : filter.from);
+  const rawTo = cleanIsoParam(hasSlice ? filter.sliceTo : filter.to);
+  const p = new URLSearchParams();
+  if (rawFrom && rawTo) {
+    const fromMs = Date.parse(rawFrom);
+    const toMs = Date.parse(rawTo);
+    if (fromMs < toMs) {
+      const boundedFrom = toMs - fromMs > USAGE_MINUTES_MAX_SPAN_MS
+        ? new Date(toMs - USAGE_MINUTES_MAX_SPAN_MS).toISOString()
+        : rawFrom;
+      p.set('from', boundedFrom);
+      p.set('to', rawTo);
+    }
+  } else if (rawFrom) {
+    p.set('from', rawFrom);
+  } else if (rawTo) {
+    p.set('to', rawTo);
+  }
+  const qs = p.toString();
+  return `/api/v3/usage/sessions/${sessionId}/minutes${qs ? `?${qs}` : ''}`;
+}
+
 /** Builds the browser URL path preserving pathname and hash while updating search params. */
 /** @param {string} pathname @param {ExploreFilterState} filter @param {string} [hash] @returns {string} */
 export function buildExploreUrlPath(pathname, filter, hash = '') {
