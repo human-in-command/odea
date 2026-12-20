@@ -417,7 +417,7 @@ func TestBuildUsageSubscriptionsFreeAndLocalEvenAtZeroCalls(t *testing.T) {
 		{ID: 3, Provider: "other", Label: "Free unreported", Tier: apiv3.BillingTierFree, Sessions24h: 1, Sessions7d: 1},
 		{ID: 4, Provider: "anthropic", Label: "Paid", Tier: apiv3.BillingTierPaid},
 	}
-	got := BuildUsageSubscriptions(accounts, nil, now.Add(-24*time.Hour), now)
+	got := BuildUsageSubscriptions(accounts, nil, nil, now.Add(-24*time.Hour), now)
 	if len(got.Free) != 2 || len(got.Local) != 1 || len(got.Paid) != 0 {
 		t.Fatalf("free/local/paid = %d/%d/%d, want 2/1/0", len(got.Free), len(got.Local), len(got.Paid))
 	}
@@ -450,7 +450,7 @@ func TestBuildUsageSubscriptionsPaidWindowOnlyForPaidAccounts(t *testing.T) {
 		{ToolAccountID: 4, Scope: "General", Window: "5h", Utilization: 40, ResetsAt: &resets, MeasuredAt: now.Add(-time.Minute)},
 		{ToolAccountID: 1, Scope: "general", Window: "5h", Utilization: 10, ResetsAt: &resets, MeasuredAt: now.Add(-time.Minute)},
 	}
-	got := BuildUsageSubscriptions(accounts, history, now.Add(-24*time.Hour), now)
+	got := BuildUsageSubscriptions(accounts, history, nil, now.Add(-24*time.Hour), now)
 	if len(got.Paid) != 1 || got.Paid[0].ToolAccountID != 4 {
 		t.Fatalf("paid = %+v, want only account 4", got.Paid)
 	}
@@ -466,7 +466,7 @@ func TestBuildUsageSubscriptionsPaidWindowOnlyForPaidAccounts(t *testing.T) {
 	}
 
 	stale := []QuotaHistorySample{{ToolAccountID: 4, Scope: "general", Window: "5h", Utilization: 40, ResetsAt: &resets, MeasuredAt: now.Add(-6 * time.Hour)}}
-	if s := BuildUsageSubscriptions(accounts, stale, now.Add(-24*time.Hour), now).Paid[0]; s.Utilization != nil {
+	if s := BuildUsageSubscriptions(accounts, stale, nil, now.Add(-24*time.Hour), now).Paid[0]; s.Utilization != nil {
 		t.Fatalf("a reading older than the stale delay must not be served as current, got %v", *s.Utilization)
 	}
 }
@@ -633,5 +633,63 @@ func TestBuildUsageSessionMinutesMeasuresPauseAndEvents(t *testing.T) {
 	}
 	if totals.Input == nil || *totals.Input != 120300 {
 		t.Fatalf("totals input = %v, want 120300", totals.Input)
+	}
+}
+
+func TestUsageQuotaReserveReadsTheRunningOrPreviousCycle(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	resets := now.Add(2 * time.Hour)
+	accounts := []UsageAccountInput{{ID: 4, Provider: "anthropic", Label: "Paid", Tier: apiv3.BillingTierPaid}}
+	history := []QuotaHistorySample{
+		{ToolAccountID: 4, Scope: "general", Window: "5h", Utilization: 40, ResetsAt: &resets, MeasuredAt: now.Add(-time.Minute)},
+		{ToolAccountID: 4, Scope: "sonnet", Window: "5h", Utilization: 10, ResetsAt: &resets, MeasuredAt: now.Add(-time.Minute)},
+	}
+	cycles := PlanUsageQuotaCycles(accounts, history, now)
+	if len(cycles) != 1 || cycles[0].Scope != "general" || cycles[0].Previous {
+		t.Fatalf("cycles = %+v, want only the running general cycle", cycles)
+	}
+	if want := resets.Add(-5 * time.Hour); !cycles[0].From.Equal(want) || !cycles[0].To.Equal(now) {
+		t.Fatalf("cycle = %v..%v, want %v..%v", cycles[0].From, cycles[0].To, want, now)
+	}
+
+	calls := int64(12)
+	vol := map[QuotaSeriesKey]UsageCycleVolume{cycles[0].Key(): {Tokens: 5000, Requests: calls, RequestsReported: true, Sessions: 2}}
+	got := BuildUsageSubscriptions(accounts, history, vol, now.Add(-24*time.Hour), now)
+	var general, scoped *apiv3.UsagePaidQuotaWindow
+	for i := range got.Paid {
+		if got.Paid[i].Scope == "general" {
+			general = &got.Paid[i]
+		} else {
+			scoped = &got.Paid[i]
+		}
+	}
+	r := general.Reserve
+	if r == nil || r.Tokens == nil || *r.Tokens != 5000 || r.Calls == nil || *r.Calls != 12 || r.PreviousCycle ||
+		r.ConsumedPct == nil || *r.ConsumedPct != 40 || r.CallsMeasure != apiv3.MeasureMeasured {
+		t.Fatalf("reserve = %+v, want 5000 tokens, 12 calls, 40 %% of the running cycle", r)
+	}
+	if scoped.Reserve != nil {
+		t.Fatalf("a model-scoped window must keep a null reserve, got %+v", scoped.Reserve)
+	}
+	if none := BuildUsageSubscriptions(accounts, history, nil, now.Add(-24*time.Hour), now).Paid[0]; none.Reserve != nil {
+		t.Fatalf("an unread volume is null, got %+v", none.Reserve)
+	}
+
+	// Right after the reset: the previous cycle, flagged.
+	later := resets.Add(time.Minute)
+	prev := PlanUsageQuotaCycles(accounts, history, later)
+	if len(prev) != 1 || !prev[0].Previous || !prev[0].To.Equal(resets) {
+		t.Fatalf("after the reset the cycle = %+v, want the previous one ending at the reset", prev)
+	}
+
+	// Sessions that report no request count: tokens known, calls null not_reported; no session: measured 0.
+	rr := cycleReserve(cycles[0], UsageCycleVolume{Tokens: 90, Sessions: 1})
+	if rr.Calls != nil || rr.CallsMeasure != apiv3.MeasureNotReported {
+		t.Fatalf("unreported calls = %v (%s), want null not_reported", rr.Calls, rr.CallsMeasure)
+	}
+	if rz := cycleReserve(cycles[0], UsageCycleVolume{}); rz.Calls == nil || *rz.Calls != 0 || *rz.Tokens != 0 {
+		t.Fatalf("no activity = %+v, want measured zeros", rz)
 	}
 }
