@@ -505,6 +505,38 @@ export interface Apiv3OnboardingVersions {
 /** Go: odea/shared/apiv3.PresenceState */
 export type Apiv3PresenceState = 'available' | 'away' | 'busy';
 
+/** Go: odea/shared/apiv3.PulseLaunchThread */
+export interface Apiv3PulseLaunchThread {
+  thread_id: number;
+  subject: string;
+  goal?: string;
+}
+
+/** Go: odea/shared/apiv3.PulsePersonTree */
+export interface Apiv3PulsePersonTree {
+  owner_user_id: number;
+  person: string;
+  roots: Apiv3PulseTreeNode[] | null;
+}
+
+/** Go: odea/shared/apiv3.PulseScope */
+export type Apiv3PulseScope = 'all' | 'default' | 'project';
+
+/** Go: odea/shared/apiv3.PulseTreeNode */
+export interface Apiv3PulseTreeNode {
+  session_id: number;
+  code: string;
+  handle: string;
+  role?: string;
+  state: Apiv3SessionState;
+  hibernated?: boolean;
+  project?: string;
+  launcher?: string;
+  launcher_human?: boolean;
+  launch_thread?: Apiv3PulseLaunchThread;
+  children?: Apiv3PulseTreeNode[];
+}
+
 /** Go: odea/shared/apiv3.QuotaForecastVerdict */
 export type Apiv3QuotaForecastVerdict = 'full' | 'holds' | 'likely_holds' | 'likely_runs_out' | 'runs_out' | 'unknown';
 
@@ -552,6 +584,9 @@ export interface Apiv3SessionMetricAckEntry {
   auto_handoff_triggered?: boolean;
   observed_compactions?: number[];
 }
+
+/** Go: odea/shared/apiv3.SessionState */
+export type Apiv3SessionState = 'busy' | 'ended' | 'hibernated' | 'inactive' | 'interface' | 'listening' | 'no_session' | 'unreachable' | 'will_not_answer';
 
 /** Go: odea/shared/apiv3.SessionsMetricsResponse */
 export interface Apiv3SessionsMetricsResponse {
@@ -3353,9 +3388,6 @@ export interface DomainSessionIgnoredField {
 /** Go: odea/server/internal/domain.SessionStartOutcome */
 export type DomainSessionStartOutcome = 'attached' | 'created' | 'resumed';
 
-/** Go: odea/server/internal/domain.SessionState */
-export type DomainSessionState = 'busy' | 'ended' | 'hibernated' | 'inactive' | 'interface' | 'listening' | 'no_session' | 'unreachable' | 'will_not_answer';
-
 /** Go: odea/server/internal/domain.SheetAuthorKind */
 export type DomainSheetAuthorKind = 'agent' | 'human' | 'import';
 
@@ -5235,7 +5267,7 @@ export interface MachineSessionItemJSON {
   color_hex: string | null;
   name: string;
   machine: string;
-  state: DomainSessionState;
+  state: Apiv3SessionState;
   presence: string | null;
   presence_note: string | null;
   presence_at: string | null;
@@ -6131,7 +6163,7 @@ export interface PulseAgentItemJSON {
   repo: string;
   created_at: string;
   last_seen_at: string;
-  state: DomainSessionState;
+  state: Apiv3SessionState;
   threads_listened: number;
   sessions: PulseSessionJSON[] | null;
   sessions_ended: number;
@@ -6177,6 +6209,8 @@ export interface PulseResponseJSON {
   has_more: boolean;
   next_cursor: string | null;
   machines: PulseMachineJSON[] | null;
+  trees: Apiv3PulsePersonTree[] | null;
+  scope?: Apiv3PulseScope;
   window_s: number;
   expire_after_h: number;
   sessions_by_type: PulseSessionsByTypeJSON;
@@ -6187,7 +6221,7 @@ export interface PulseSessionJSON {
   session_id: number;
   code: string;
   role: string | null;
-  state: DomainSessionState;
+  state: Apiv3SessionState;
   in_turn: boolean | null;
   wake_mode: Apiv3WakeMode;
   effective_mode: DomainEffectiveWakeMode;
@@ -6376,7 +6410,7 @@ export interface ReactionWhoJSON {
 export interface RecipientStatusJSON {
   handle: string;
   session_code: string | null;
-  state: DomainSessionState;
+  state: Apiv3SessionState;
   live: boolean;
   line: string;
   sessions_open: number;
@@ -7142,7 +7176,7 @@ export interface ThreadDetailParticipantResponse {
   session_ended_at: string | null;
   session_id: number | null;
   session_role: string | null;
-  state: DomainSessionState | null;
+  state: Apiv3SessionState | null;
   takeover_of: string | null;
   tool_account_id?: number;
   user_id?: number;
@@ -8142,7 +8176,7 @@ export interface UiOverviewSession {
   color_slot: number;
   color_hex: string | null;
   liaisons: UiOverviewSessionLiaison[] | null;
-  state: DomainSessionState;
+  state: Apiv3SessionState;
   answer: SessionAnswerView | null;
   hibernated: boolean;
   hibernated_at: string | null;
@@ -8747,7 +8781,7 @@ export interface UiSessionItem {
   last_seen_at: string;
   last_pulse_at: string | null;
   waiting_until: string | null;
-  state: DomainSessionState;
+  state: Apiv3SessionState;
   answer: UiSessionAnswer | null;
   delivery_blocked: string | null;
   started_at: string;

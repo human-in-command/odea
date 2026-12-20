@@ -13,11 +13,14 @@ var _ ports.SessionPulseRepository = (*SessionRepo)(nil)
 func (r *SessionRepo) ListPulseAgents(ctx context.Context, platformAdmin bool, userID int64) ([]ports.PulseAgentRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT a.id, m.id, COALESCE(m.owner_user_id, 0), a.name, m.name, m.kind, a.agent_type,
+		SELECT a.id, m.id, COALESCE(m.owner_user_id, 0),
+		       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
+		       a.name, m.name, m.kind, a.agent_type,
 		       COALESCE(NULLIF(a.repo, ''), 'aucun'), a.created_at, a.last_seen_at,
 		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END AS handle
 		FROM agents a
 		JOIN machines m ON m.id = a.machine_id
+		LEFT JOIN users ou ON ou.id = m.owner_user_id
 		WHERE m.retired_at IS NULL
 		  AND (
 		    $1::boolean
@@ -55,7 +58,7 @@ func (r *SessionRepo) ListPulseAgents(ctx context.Context, platformAdmin bool, u
 	for rows.Next() {
 		var row ports.PulseAgentRow
 		if err := rows.Scan(
-			&row.ID, &row.MachineID, &row.OwnerUserID, &row.Name, &row.Machine,
+			&row.ID, &row.MachineID, &row.OwnerUserID, &row.OwnerName, &row.Name, &row.Machine,
 			&row.MachineKind, &row.AgentType, &row.Repo, &row.CreatedAt, &row.LastSeenAt, &row.Handle,
 		); err != nil {
 			return nil, fmt.Errorf("scan pulse agent: %w", err)
@@ -149,8 +152,8 @@ func (r *SessionRepo) ListPulseEndedSessionPairs(ctx context.Context, agentIDs [
 	return out, nil
 }
 
-// ListPulseOpenSessions returns open sessions with deliverer and metric fields
-// visible to the actor for the given agentIDs.
+// ListPulseOpenSessions returns open sessions with deliverer, metric, and
+// spawn-action fields visible to the actor for the given agentIDs.
 func (r *SessionRepo) ListPulseOpenSessions(ctx context.Context, agentIDs []int64, platformAdmin bool, userID int64) ([]ports.PulseOpenSessionRow, error) {
 	if len(agentIDs) == 0 {
 		return nil, nil
@@ -174,6 +177,9 @@ func (r *SessionRepo) ListPulseOpenSessions(ctx context.Context, agentIDs []int6
 			&row.ContextUsed, &row.ContextMax, &row.MetricNature, &row.MetricState,
 			&row.MetricReason, &row.MetricMeasuredAt, &row.MetricMeasuredFor,
 			&row.Hibernated, &row.HandoffState,
+			&row.RelaunchOf, &row.SpawnActionID,
+			&row.LaunchRequesterKind, &row.LaunchRequesterSessID, &row.LaunchRequesterHandle,
+			&row.LaunchThreadID,
 		); err != nil {
 			return nil, fmt.Errorf("scan pulse open session: %w", err)
 		}
@@ -181,6 +187,69 @@ func (r *SessionRepo) ListPulseOpenSessions(ctx context.Context, agentIDs []int6
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate pulse open sessions: %w", err)
+	}
+	return out, nil
+}
+
+// ListPulseSessionAncestors returns the recursive relaunch_of lineage and
+// launch metadata for sessionIDs, restricted to sessions visible to the actor.
+func (r *SessionRepo) ListPulseSessionAncestors(ctx context.Context, sessionIDs []int64, platformAdmin bool, userID int64) ([]ports.PulseSessionAncestorRow, error) {
+	if len(sessionIDs) == 0 {
+		return nil, nil
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, pulseSessionAncestorsQuery(), sessionIDs, platformAdmin, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list pulse session ancestors: %w", err)
+	}
+	defer rows.Close()
+
+	var out []ports.PulseSessionAncestorRow
+	for rows.Next() {
+		var row ports.PulseSessionAncestorRow
+		if err := rows.Scan(
+			&row.SessionID, &row.Code, &row.AgentID, &row.AgentName, &row.AgentType, &row.Handle,
+			&row.OwnerUserID, &row.OwnerName, &row.RelaunchOf, &row.Ended,
+			&row.LaunchRequesterKind, &row.LaunchRequesterSessID, &row.LaunchRequesterHandle,
+			&row.LaunchThreadID,
+		); err != nil {
+			return nil, fmt.Errorf("scan pulse session ancestor: %w", err)
+		}
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate pulse session ancestors: %w", err)
+	}
+	return out, nil
+}
+
+// ListPulseLaunchThreads returns thread id, subject, and goal for pre-filtered threadIDs.
+func (r *SessionRepo) ListPulseLaunchThreads(ctx context.Context, threadIDs []int64) ([]ports.PulseLaunchThreadRow, error) {
+	if len(threadIDs) == 0 {
+		return nil, nil
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT id, subject, goal
+		FROM threads
+		WHERE id = ANY($1::bigint[])
+		ORDER BY id ASC
+	`, threadIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list pulse launch threads: %w", err)
+	}
+	defer rows.Close()
+
+	var out []ports.PulseLaunchThreadRow
+	for rows.Next() {
+		var row ports.PulseLaunchThreadRow
+		if err := rows.Scan(&row.ThreadID, &row.Subject, &row.Goal); err != nil {
+			return nil, fmt.Errorf("scan pulse launch thread: %w", err)
+		}
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate pulse launch threads: %w", err)
 	}
 	return out, nil
 }
@@ -195,13 +264,21 @@ func pulseOpenSessionsQuery() string {
 		       s.pid, s.cwd, s.delivery_blocked, s.delivery_blocked_at, s.model,
 		       s.tool_account_id, COALESCE(ta.provider, ''), COALESCE(ta.label, ''),
 		       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
-		       hh.state IS NOT NULL AS hibernated, COALESCE(hh.state, '') AS handoff_state
+		       hh.state IS NOT NULL AS hibernated, COALESCE(hh.state, '') AS handoff_state,
+		       s.relaunch_of, s.spawn_action_id,
+		       COALESCE(sa.requester_kind, ''), sa.requester_session_id, COALESCE(sa.requester_handle, ''),
+		       COALESCE(
+		           CASE WHEN (sa.parameters->>'thread_id') ~ '^[0-9]+$' THEN (sa.parameters->>'thread_id')::bigint END,
+		           CASE WHEN (sa.result->>'thread_id') ~ '^[0-9]+$' THEN (sa.result->>'thread_id')::bigint END,
+		           sa.origin_thread_id
+		       ) AS launch_thread_id
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN tool_accounts ta ON ta.id = s.tool_account_id
 		LEFT JOIN session_deliverers sd ON sd.session_id = s.id
 		LEFT JOIN session_metrics sm ON sm.session_id = s.id
+		LEFT JOIN actions sa ON sa.id = s.spawn_action_id
 		LEFT JOIN LATERAL (
 			SELECT h.state
 			FROM handoffs h
@@ -236,5 +313,62 @@ func pulseOpenSessionsQuery() string {
 		    )
 		  )
 		ORDER BY s.agent_id ASC, s.id ASC
+	`
+}
+
+func pulseSessionAncestorsQuery() string {
+	return `
+		WITH RECURSIVE anc(sid, depth) AS (
+			SELECT id, 0 FROM sessions WHERE id = ANY($1::bigint[])
+			UNION
+			SELECT s.relaunch_of, a.depth + 1
+			FROM anc a
+			JOIN sessions s ON s.id = a.sid
+			WHERE s.relaunch_of IS NOT NULL AND a.depth < 20
+		)
+		SELECT DISTINCT s.id, s.code, s.agent_id, ag.name, ag.agent_type,
+		       CASE WHEN ag.agent_type IN ('human', 'humain') THEN ag.name || '@odea' ELSE ag.name || '@' || m.name END AS handle,
+		       COALESCE(m.owner_user_id, 0),
+		       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
+		       s.relaunch_of,
+		       (s.ended_at IS NOT NULL) AS ended,
+		       COALESCE(sa.requester_kind, ''),
+		       sa.requester_session_id,
+		       COALESCE(sa.requester_handle, ''),
+		       COALESCE(
+		           CASE WHEN (sa.parameters->>'thread_id') ~ '^[0-9]+$' THEN (sa.parameters->>'thread_id')::bigint END,
+		           CASE WHEN (sa.result->>'thread_id') ~ '^[0-9]+$' THEN (sa.result->>'thread_id')::bigint END,
+		           sa.origin_thread_id
+		       ) AS launch_thread_id
+		FROM anc
+		JOIN sessions s ON s.id = anc.sid
+		JOIN agents ag ON ag.id = s.agent_id
+		JOIN machines m ON m.id = ag.machine_id
+		LEFT JOIN users ou ON ou.id = m.owner_user_id
+		LEFT JOIN actions sa ON sa.id = s.spawn_action_id
+		WHERE m.retired_at IS NULL
+		  AND (
+		    $2::boolean
+		    OR m.owner_user_id = $3
+		    OR EXISTS (
+		      SELECT 1
+		      FROM thread_participants tp
+		      JOIN threads t ON t.id = tp.thread_id
+		      WHERE tp.session_id = s.id
+		        AND (
+		          t.owner_user_id = $3
+		          OR EXISTS (
+		            SELECT 1
+		            FROM team_members tm
+		            JOIN teams team ON team.id = tm.team_id
+		            LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
+		            WHERE tm.team_id = t.team_id
+		              AND tm.user_id = $3
+		              AND COALESCE(mb.role, 'member') <> 'guest'
+		          )
+		        )
+		    )
+		  )
+		ORDER BY s.id ASC
 	`
 }

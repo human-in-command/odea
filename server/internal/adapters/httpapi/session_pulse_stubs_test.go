@@ -20,3 +20,9 @@ func (r *f1StubSessionRepo) ListPulseEndedSessionPairs(context.Context, []int64,
 func (r *f1StubSessionRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64) ([]ports.PulseOpenSessionRow, error) {
 	return nil, nil
 }
+func (r *f1StubSessionRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]ports.PulseSessionAncestorRow, error) {
+	return nil, nil
+}
+func (r *f1StubSessionRepo) ListPulseLaunchThreads(context.Context, []int64) ([]ports.PulseLaunchThreadRow, error) {
+	return nil, nil
+}

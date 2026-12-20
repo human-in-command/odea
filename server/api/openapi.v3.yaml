@@ -3468,6 +3468,22 @@ paths:
               - type: string
               - type: 'null'
             title: Agent
+        - name: project
+          in: query
+          required: false
+          schema:
+            anyOf:
+              - type: string
+              - type: 'null'
+            title: Project
+        - name: all
+          in: query
+          required: false
+          schema:
+            anyOf:
+              - type: boolean
+              - type: 'null'
+            title: All
         - name: limit
           in: query
           required: false
@@ -22178,6 +22194,77 @@ components:
             $ref: '#/components/schemas/Apiv3OnboardingTarget'
         version:
           type: string
+    Apiv3PulseLaunchThread:
+      type: object
+      required:
+        - subject
+        - thread_id
+      properties:
+        goal:
+          type: string
+        subject:
+          type: string
+        thread_id:
+          type: integer
+    Apiv3PulsePersonTree:
+      type: object
+      required:
+        - owner_user_id
+        - person
+        - roots
+      properties:
+        owner_user_id:
+          type: integer
+        person:
+          type: string
+        roots:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3PulseTreeNode'
+    Apiv3PulseTreeNode:
+      type: object
+      required:
+        - code
+        - handle
+        - session_id
+        - state
+      properties:
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3PulseTreeNode'
+        code:
+          type: string
+        handle:
+          type: string
+        hibernated:
+          type: boolean
+        launch_thread:
+          $ref: '#/components/schemas/Apiv3PulseLaunchThread'
+        launcher:
+          type: string
+        launcher_human:
+          type: boolean
+        project:
+          type: string
+        role:
+          type: string
+        session_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - busy
+            - ended
+            - hibernated
+            - inactive
+            - interface
+            - listening
+            - no_session
+            - unreachable
+            - will_not_answer
     Apiv3Session:
       type: object
       required:
@@ -37362,6 +37449,7 @@ components:
         - next_cursor
         - sessions_by_type
         - total
+        - trees
         - window_s
       properties:
         expire_after_h:
@@ -37384,10 +37472,22 @@ components:
           type:
             - string
             - 'null'
+        scope:
+          type: string
+          enum:
+            - all
+            - default
+            - project
         sessions_by_type:
           $ref: '#/components/schemas/PulseSessionsByTypeJSON'
         total:
           type: integer
+        trees:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3PulsePersonTree'
         window_s:
           type: integer
     PulseSessionJSON:

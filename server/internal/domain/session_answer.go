@@ -5,12 +5,7 @@ import (
 	"time"
 )
 
-// The state a session shows when it will not answer for now (#895): one state,
-// not one per cause. What the reader needs is whether an answer can come and
-// what to do about it, not a taxonomy of causes.
-const SessionStateWillNotAnswer = "will_not_answer"
-
-// The reasons carried with that state, in the order in which they win.
+// The reasons carried with SessionStateWillNotAnswer (#895), in the order in which they win.
 const (
 	// AnswerReasonSubscriptionSuspended: the owner suspended the subscription
 	// the session draws on; nothing will serve it until it is resumed.
