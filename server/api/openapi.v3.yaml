@@ -11959,9 +11959,8 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
+                anyOf:
                   - $ref: '#/components/schemas/AutoHandoffSettingsResponse'
-                  - $ref: '#/components/schemas/AutoHandoffSettingsFallbackResponse'
                   - type: 'null'
         4XX:
           description: Domain or validation refusal
@@ -21837,6 +21836,7 @@ components:
         - write_error
       properties:
         can_write:
+          description: NextLaunch is nil when nothing can be started.
           type: boolean
         fake_clock:
           type: boolean
@@ -23643,71 +23643,6 @@ components:
           type: string
         subject:
           type: string
-    AutoHandoffSettingsFallbackResponse:
-      description: 'autoHandoffSettingsFallbackResponse is the same settings served from the UI profile when no database is attached (deps.DB == nil): it carries "enabled" alongside "active" and its own proposed/tools lists. All keys always present; the two warm_hibernate_fallback_* fields render null when unset.'
-      type: object
-      required:
-        - active
-        - default
-        - enabled
-        - max
-        - min
-        - on_unavailable
-        - proposed
-        - threshold
-        - today
-        - tools
-        - wakeups_paused
-        - warm_hibernate_context_min
-        - warm_hibernate_enabled
-        - warm_hibernate_fallback_requests
-        - warm_hibernate_fallback_tokens
-        - warm_hibernate_idle_minutes
-      properties:
-        active:
-          type: boolean
-        default:
-          type: integer
-        enabled:
-          type: boolean
-        max:
-          type: integer
-        min:
-          type: integer
-        on_unavailable:
-          type: boolean
-        proposed:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        threshold:
-          type: integer
-        today:
-          type: integer
-        tools:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        wakeups_paused:
-          type: boolean
-        warm_hibernate_context_min:
-          type: integer
-        warm_hibernate_enabled:
-          type: boolean
-        warm_hibernate_fallback_requests:
-          type:
-            - integer
-            - 'null'
-        warm_hibernate_fallback_tokens:
-          type:
-            - integer
-            - 'null'
-        warm_hibernate_idle_minutes:
-          type: integer
     AutoHandoffSettingsResponse:
       description: autoHandoffSettingsResponse is the payload of GET/PUT /api/v3/ui/settings/auto-handoff. Every key is always present, exactly as the former map[string]any did; the two warm_hibernate_fallback_* fields are pointers without omitempty, so an unset value still renders as null (never absent).
       type: object
