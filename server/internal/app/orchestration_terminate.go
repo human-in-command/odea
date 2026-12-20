@@ -356,7 +356,7 @@ func sleepCancelReason(handle, reason string) string {
 
 // endSleepingSession ends a session that went to sleep in a warm hibernation. No
 // process runs, so nothing is asked of a host and the answer carries the existing
-// agora_only mode. The sleep is cancelled and the session closed in one
+// odea_only mode. The sleep is cancelled and the session closed in one
 // transaction: the handoff becomes abandoned — who asked and why, its note kept
 // readable, seen_at set so it is never reported as left in place — and only then
 // does the session leave its threads, which the close does for an ordinary

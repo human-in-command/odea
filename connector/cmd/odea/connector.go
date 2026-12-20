@@ -37,7 +37,7 @@ func lockPaths(ch state.Paths) []string {
 	return nil
 }
 
-// confPath: `--config`, otherwise ODEA_POSTE_CONFIG, otherwise ~/.odea/config.json.
+// confPath: `--config`, otherwise ODEA_MACHINE_CONFIG, otherwise ~/.odea/config.json.
 func confPath(explicit string) string {
 	if explicit != "" {
 		return explicit

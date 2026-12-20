@@ -118,7 +118,7 @@ func TestUISessionsListJSONContract(t *testing.T) {
 	// End policy without the spawned variant must omit "via".
 	plain := buildUISessionEndPolicy(ports.UISessionListRow{}, false, nil)
 	rawP, _ := json.Marshal(plain)
-	if strings.Contains(string(rawP), `"via"`) || !strings.Contains(string(rawP), `"mode":"agora_only"`) {
+	if strings.Contains(string(rawP), `"via"`) || !strings.Contains(string(rawP), `"mode":"odea_only"`) {
 		t.Fatalf("plain end policy: %s", rawP)
 	}
 	// Billing tier: empty serializes as null.

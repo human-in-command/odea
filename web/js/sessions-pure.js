@@ -166,7 +166,7 @@ export function machineFromPath(filePath) {
  * close in Odea without stopping a process.
  */
 export function endException(mode) {
-  return mode === 'agora_only' ? tp('ss.end_agora_only') : null;
+  return mode === 'odea_only' ? tp('ss.end_odea_only') : null;
 }
 
 // -- grouping per machine, "Select all", folds ---------------------------------------------
@@ -491,11 +491,11 @@ export function repoColors(ovSessions) {
  * chosen session (`endEffect(s).mode`).
  */
 export function selectionEffect(modes) {
-  const n = { process: 0, agora_only: 0, requested: 0, none: 0 };
+  const n = { process: 0, odea_only: 0, requested: 0, none: 0 };
   for (const m of modes || []) n[m in n ? m : 'none'] += 1;
   return [
     n.process ? tn('ss.eff_proc', n.process) : null,
-    n.agora_only ? tn('ss.eff_agora', n.agora_only) : null,
+    n.odea_only ? tn('ss.eff_agora', n.odea_only) : null,
     n.requested ? tn('ss.eff_req', n.requested) : null,
     n.none ? tn('ss.eff_cant', n.none) : null,
   ].filter(Boolean).join(' · ');
@@ -507,7 +507,7 @@ export function selectionEffect(modes) {
  * and says so.
  */
 export function cleanButton(modes) {
-  const n = (modes || []).filter((m) => m === 'process' || m === 'agora_only').length;
+  const n = (modes || []).filter((m) => m === 'process' || m === 'odea_only').length;
   if (!n) return { n, libelle: tp('ss.none_endable'), desactive: true };
   return { n, libelle: n === 1 ? tp('ss.end_one') : tp('ss.end_many', { n }), desactive: false };
 }
