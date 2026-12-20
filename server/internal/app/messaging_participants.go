@@ -4,7 +4,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -224,15 +223,18 @@ func (s *MessagingService) tryQueueTeamPendingInvite(txCtx context.Context, th d
 		return false, invErr
 	}
 	if created {
-		evPayload, _ := json.Marshal(map[string]any{
-			"invite_id":        inv.ID,
-			"agent_id":         inv.TargetAgentID,
-			"agent_name":       inv.TargetAgentName,
-			"owner_user_id":    inv.OwnerUserID,
-			"owner_name":       inv.OwnerName,
-			"requester_handle": inv.RequesterHandle,
-			"team_name":        inv.TeamName,
+		pendingEvent, evPayload, evErr := domain.EncodeEventFields(domain.InvitePendingEvent{
+			AgentID:         inv.TargetAgentID,
+			AgentName:       inv.TargetAgentName,
+			InviteID:        inv.ID,
+			OwnerName:       inv.OwnerName,
+			OwnerUserID:     inv.OwnerUserID,
+			RequesterHandle: inv.RequesterHandle,
+			TeamName:        inv.TeamName,
 		})
+		if evErr != nil {
+			return false, evErr
+		}
 		sysMsg, msgErr := s.repo.CreateMessage(txCtx, domain.Message{
 			ThreadID:        th.ID,
 			OwnerUserID:     th.OwnerUserID,
@@ -241,7 +243,7 @@ func (s *MessagingService) tryQueueTeamPendingInvite(txCtx context.Context, th d
 			CausedByAgent:   &inviter.agentID,
 			CausedBySession: inviter.sessionID,
 			Content:         fmt.Sprintf("Pending approval from %s: %s invited by %s.", inv.OwnerName, inv.TargetAgentName, inv.RequesterHandle),
-			Event:           "invite_pending",
+			Event:           pendingEvent,
 			EventData:       evPayload,
 			CreatedAt:       now,
 		})
@@ -302,21 +304,22 @@ func (s *MessagingService) tryCreateOfflineInvite(txCtx context.Context, actor d
 		return false, cErr
 	}
 	if created {
-		evMap := map[string]any{
-			"invite":      target.handle,
-			"agent_id":    target.agentID,
-			"by":          inviter.handle,
-			"by_agent_id": inviter.agentID,
-			"state":       "pending",
-		}
 		// The sessions the line speaks of: the role it reads is that of the one who
 		// invites, and of the one that enters when it already has a session (#943).
-		withLineSession(evMap, "by_session_id", inviter.sessionID)
-		withLineSession(evMap, "session_id", target.sessionID)
-		if reason := strings.TrimSpace(in.Reason); reason != "" {
-			evMap["reason"] = reason
+		invitedEvent, evPayload, evErr := domain.EncodeEventFields(domain.InvitedEvent{
+			Actor:       domain.AgentEventActor(inviter.handle),
+			AgentID:     target.agentID,
+			ByAgentID:   inviter.agentID,
+			BySessionID: lineSessionID(inviter.sessionID),
+			Cause:       domain.InviteCauseRequested,
+			Invitee:     target.handle,
+			Pending:     domain.InvitePendingStatePending,
+			Reason:      strings.TrimSpace(in.Reason),
+			SessionID:   lineSessionID(target.sessionID),
+		})
+		if evErr != nil {
+			return false, evErr
 		}
-		evPayload, _ := json.Marshal(evMap)
 		sysMsg, msgErr := s.repo.CreateMessage(txCtx, domain.Message{
 			ThreadID:        th.ID,
 			OwnerUserID:     th.OwnerUserID,
@@ -325,7 +328,7 @@ func (s *MessagingService) tryCreateOfflineInvite(txCtx context.Context, actor d
 			CausedByAgent:   &inviter.agentID,
 			CausedBySession: inviter.sessionID,
 			Content:         fmt.Sprintf("%s invited %s: waiting for its next session%s.", inviter.handle, target.handle, entryReasonTail(in.Reason)),
-			Event:           "invited",
+			Event:           invitedEvent,
 			EventData:       evPayload,
 			CreatedAt:       now,
 		})
@@ -389,20 +392,21 @@ func (s *MessagingService) addInviteParticipant(txCtx context.Context, th domain
 	}
 	if wasAdded {
 		inviteRef := target.displayRef()
-		evMap := map[string]any{
-			"invite":      inviteRef,
-			"agent_id":    target.agentID,
-			"qui":         inviter.handle,
-			"by_agent_id": inviter.agentID,
-		}
 		// The sessions the line speaks of: the one that enters and the one that
 		// brings it in, so each side reads its own role (#943).
-		withLineSession(evMap, "session_id", target.sessionID)
-		withLineSession(evMap, "by_session_id", inviter.sessionID)
-		if reason != "" {
-			evMap["reason"] = reason
+		invitedEvent, evPayload, err := domain.EncodeEventFields(domain.InvitedEvent{
+			Actor:       domain.AgentEventActor(inviter.handle),
+			AgentID:     target.agentID,
+			ByAgentID:   inviter.agentID,
+			BySessionID: lineSessionID(inviter.sessionID),
+			Cause:       domain.InviteCauseRequested,
+			Invitee:     inviteRef,
+			Reason:      reason,
+			SessionID:   lineSessionID(target.sessionID),
+		})
+		if err != nil {
+			return domain.ThreadParticipant{}, false, th, err
 		}
-		evPayload, _ := json.Marshal(evMap)
 		sysMsg, err := s.repo.CreateMessage(txCtx, domain.Message{
 			ThreadID:        th.ID,
 			OwnerUserID:     th.OwnerUserID,
@@ -411,7 +415,7 @@ func (s *MessagingService) addInviteParticipant(txCtx context.Context, th domain
 			CausedByAgent:   &inviter.agentID,
 			CausedBySession: inviter.sessionID,
 			Content:         fmt.Sprintf("%s invited by %s%s.", inviteRef, inviter.handle, entryReasonNote(reason)),
-			Event:           "invited",
+			Event:           invitedEvent,
 			EventData:       evPayload,
 			CreatedAt:       now,
 		})

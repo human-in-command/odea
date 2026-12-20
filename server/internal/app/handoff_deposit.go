@@ -120,11 +120,14 @@ func (s *OrchestrationService) checkHandoffAttachmentGuard(txCtx context.Context
 func (s *OrchestrationService) completeAttachedHandoff(txCtx context.Context, handoff domain.Handoff, oldSess domain.SessionDetail, sess domain.SessionDetail, predLabel string, now time.Time) (bool, []domain.HandoffTransferredThread, error) {
 	succLabel := fmt.Sprintf("%s#%s", sess.Handle(), sess.Code)
 	relayContent := domain.HandoffLineContent(predLabel, succLabel)
-	evData := s.handoffEventData(txCtx, handoff, oldSess)
-	evData["successor_session_id"] = sess.ID
-	evData["predecessor"] = predLabel
-	evData["invited"] = succLabel
-	relayEvData, _ := json.Marshal(evData)
+	detail := s.handoffEventData(txCtx, handoff, oldSess)
+	detail.SuccessorSessionID = sess.ID
+	detail.Predecessor = predLabel
+	detail.Successor = succLabel
+	_, relayEvData, encErr := domain.EncodeEventFields(domain.InvitedEvent{Cause: domain.InviteCauseHandoff, Handoff: &detail})
+	if encErr != nil {
+		return false, nil, encErr
+	}
 	done, transferredThreads, txErr := s.repo.CompleteHandoffAttachment(
 		txCtx, handoff.ID, handoff.SessionID, sess.AgentID, sess.ID, relayContent, relayEvData, now,
 	)

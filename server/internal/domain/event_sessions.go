@@ -75,7 +75,8 @@ func (LaunchFailedEvent) threadEvent()    {}
 
 // Required verifies that LaunchFailedEvent has a reason.
 func (e LaunchFailedEvent) Required() error {
-	if strings.TrimSpace(e.Reason) == "" {
+	// The automatic-handoff breaker line carries its count, not a reason.
+	if strings.TrimSpace(e.Reason) == "" && e.AbandonedAuto == 0 {
 		return ErrIncompleteEvent
 	}
 	return nil
@@ -125,7 +126,7 @@ type EndFailedEvent struct {
 	Action    int64  `json:"action,omitempty"`
 	ActionRaw string `json:"-"`
 	Reason    string `json:"reason"`
-	Session   string `json:"session"`
+	Session   string `json:"session,omitempty"`
 }
 
 func (EndFailedEvent) Kind() EventKind { return EventKindEndFailed }
@@ -133,7 +134,8 @@ func (EndFailedEvent) threadEvent()    {}
 
 // Required verifies that EndFailedEvent names the session and reason.
 func (e EndFailedEvent) Required() error {
-	if strings.TrimSpace(e.Session) == "" || strings.TrimSpace(e.Reason) == "" {
+	// An action that failed before any session was known names only the action.
+	if (strings.TrimSpace(e.Session) == "" && e.Action == 0) || strings.TrimSpace(e.Reason) == "" {
 		return ErrIncompleteEvent
 	}
 	return nil

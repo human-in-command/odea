@@ -1017,9 +1017,9 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 	}
 	var stage1, hibFlag string
 	if err := pool.QueryRow(ctx, `
-		SELECT event_data->>'stage', COALESCE(event_data->>'hibernated', '')
+		SELECT event_data->'handoff'->>'stage', COALESCE(event_data->'handoff'->>'hibernated', '')
 		FROM messages
-		WHERE thread_id = $1 AND kind = 'system' AND event = 'invited' AND event_data->>'by' = 'handoff'
+		WHERE thread_id = $1 AND kind = 'system' AND event = 'invited' AND event_data->>'cause' = 'handoff'
 		ORDER BY id DESC LIMIT 1
 	`, threadIDs[0]).Scan(&stage1, &hibFlag); err != nil {
 		t.Fatalf("query hibernate stage 1 line: %v", err)
@@ -1048,7 +1048,7 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM messages
 		WHERE thread_id = $1 AND kind = 'system' AND event = 'invited'
-		  AND event_data->>'by' = 'handoff' AND event_data->>'stage' = $2
+		  AND event_data->>'cause' = 'handoff' AND event_data->'handoff'->>'stage' = $2
 	`, threadIDs[0], domain.HandoffLineStageLaunchRequested).Scan(&stage2Count); err != nil {
 		t.Fatalf("count launch_requested stage lines: %v", err)
 	}
@@ -1071,9 +1071,9 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 		t.Fatalf("DepositHandoffNote classic: %v", err)
 	}
 	rows, err := pool.Query(ctx, `
-		SELECT event_data->>'stage', COALESCE(event_data->>'hibernated', '')
+		SELECT event_data->'handoff'->>'stage', COALESCE(event_data->'handoff'->>'hibernated', '')
 		FROM messages
-		WHERE thread_id = $1 AND kind = 'system' AND event = 'invited' AND event_data->>'by' = 'handoff'
+		WHERE thread_id = $1 AND kind = 'system' AND event = 'invited' AND event_data->>'cause' = 'handoff'
 		ORDER BY id ASC
 	`, classicThreadID)
 	if err != nil {

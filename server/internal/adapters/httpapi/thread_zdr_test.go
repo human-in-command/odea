@@ -30,7 +30,7 @@ func TestThreadZDRSignalIntegration(t *testing.T) {
 	}
 	lines := func(tid int64) []string {
 		t.Helper()
-		rows, err := h.pool.Query(ctx, `SELECT content FROM messages WHERE thread_id = $1 AND event_data->>'by' = 'zdr' ORDER BY id`, tid)
+		rows, err := h.pool.Query(ctx, `SELECT content FROM messages WHERE thread_id = $1 AND event_data->>'cause' = 'zdr' ORDER BY id`, tid)
 		if err != nil {
 			t.Fatal(err)
 		}

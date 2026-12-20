@@ -57,7 +57,7 @@ type WakeEvent struct {
 	DeliveredTo *int       `json:"delivered_to,omitempty"`
 	HasNumber   bool       `json:"-"`
 	NextFireAt  string     `json:"next_fire_at,omitempty"`
-	Number      int        `json:"number"`
+	Number      int        `json:"number,omitempty"`
 	Reason      string     `json:"reason,omitempty"`
 	Text        string     `json:"text,omitempty"`
 	What        WakeWhat   `json:"what,omitempty"`
@@ -68,7 +68,9 @@ func (WakeEvent) threadEvent()    {}
 
 // Required verifies that WakeEvent has its number and sub-kind fields.
 func (e WakeEvent) Required() error {
-	if !e.HasNumber {
+	// A line that is not one of a wake-up's own (a resume after a usage limit) has
+	// no occurrence number, only the cause that says why it was written.
+	if !e.HasNumber && strings.TrimSpace(e.Cause) == "" {
 		return ErrIncompleteEvent
 	}
 	switch e.What {

@@ -7,13 +7,19 @@ import (
 // sanitizeSystemEventDataWithMasks names the agents of a line's event data field
 // by field: the same handle can stand twice through two sessions of one agent,
 // and each field reads the role of its own session (#943).
-func sanitizeSystemEventDataWithMasks(data map[string]any, masks []domain.AgentTextMask) map[string]any {
+func sanitizeSystemEventDataWithMasks(data eventData, masks []domain.AgentTextMask) eventData {
+	return eventData(sanitizeSystemEventObject(data, masks, ""))
+}
+
+// sanitizeSystemEventObject walks an object of the event data; a nested field is
+// named by its dotted path (`actor.name`), the name a field-scoped mask carries.
+func sanitizeSystemEventObject(data map[string]any, masks []domain.AgentTextMask, prefix string) map[string]any {
 	if len(data) == 0 || len(masks) == 0 {
 		return data
 	}
 	out := make(map[string]any, len(data))
 	for k, v := range data {
-		out[k] = sanitizeSystemEventValueWithMasks(v, masks, k)
+		out[k] = sanitizeSystemEventValueWithMasks(v, masks, prefix+k)
 	}
 	return out
 }
@@ -23,7 +29,7 @@ func sanitizeSystemEventValueWithMasks(v any, masks []domain.AgentTextMask, fiel
 	case string:
 		return domain.SanitizeLineField(tv, masks, field)
 	case map[string]any:
-		return sanitizeSystemEventDataWithMasks(tv, masks)
+		return sanitizeSystemEventObject(tv, masks, field+".")
 	case []any:
 		cp := make([]any, len(tv))
 		for i, elem := range tv {

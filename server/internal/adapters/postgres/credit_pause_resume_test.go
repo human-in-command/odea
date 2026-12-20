@@ -226,8 +226,8 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 		WHERE thread_id = $1
 		  AND kind = 'system'
 		  AND event = 'invited'
-		  AND event_data->>'by' = 'credit_exhausted'
-		  AND event_data->>'provider' = 'anthropic'
+		  AND event_data->>'cause' = 'credit_exhausted'
+		  AND event_data->'credit'->>'provider' = 'anthropic'
 	`, threadID).Scan(&pauseLines); err != nil {
 		t.Fatalf("count pause system lines: %v", err)
 	}

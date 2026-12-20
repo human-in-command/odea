@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -164,9 +163,12 @@ func (s *UIService) AdminCloseThread(ctx context.Context, actor domain.Actor, th
 	if concl != "" {
 		sysText = "Thread closed by operator: " + concl
 	}
-	evData, err := json.Marshal(map[string]any{"conclusion": concl})
+	_, evData, err := domain.EncodeEventFields(domain.ClosedEvent{
+		Actor:      domain.EventActorOf(actor, actor.Handle()),
+		Conclusion: concl,
+	})
 	if err != nil {
-		return AdminCloseThreadResult{}, fmt.Errorf("marshal close event data: %w", err)
+		return AdminCloseThreadResult{}, err
 	}
 	decisionText := concl
 	if decisionText == "" {
@@ -209,9 +211,9 @@ func (s *UIService) AdminReopenThread(ctx context.Context, actor domain.Actor, t
 	if reason != "" {
 		sysText = "Thread reopened by operator: " + reason
 	}
-	evData, err := json.Marshal(map[string]any{"reason": reason})
+	_, evData, err := domain.ReopenedLine(domain.EventActorOf(actor, actor.Handle()), reason)
 	if err != nil {
-		return AdminReopenThreadResult{}, fmt.Errorf("marshal reopen event data: %w", err)
+		return AdminReopenThreadResult{}, err
 	}
 
 	sysMsgID, lostState, notFound, err := s.repo.ReopenUIThreadTx(ctx, ports.ReopenUIThreadTxParams{
@@ -255,9 +257,13 @@ func (s *UIService) AdminRenameThread(ctx context.Context, actor domain.Actor, t
 	}
 
 	now := s.clock.Now().UTC()
-	evData, err := json.Marshal(map[string]any{"old": t.Subject, "new": subj})
+	_, evData, err := domain.EncodeEventFields(domain.RenamedEvent{
+		Actor: domain.EventActorOf(actor, actor.Handle()),
+		New:   subj,
+		Old:   t.Subject,
+	})
 	if err != nil {
-		return AdminRenameThreadResult{}, fmt.Errorf("marshal rename event data: %w", err)
+		return AdminRenameThreadResult{}, err
 	}
 	sysMsgID, err := s.repo.RenameUIThread(ctx, ports.RenameUIThreadParams{
 		Thread: t, NewSubject: subj,

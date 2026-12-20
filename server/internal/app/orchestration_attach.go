@@ -164,7 +164,10 @@ func (s *OrchestrationService) attachSpawnedSessionInTx(txCtx context.Context, a
 		}
 	}
 	if threadID > 0 {
-		content, evData := buildSpawnJoinMessage(act, sess, params)
+		content, evData, evErr := buildSpawnJoinMessage(act, sess, params)
+		if evErr != nil {
+			return result, evErr
+		}
 		result.joined, result.joinMsgID, txErr = s.repo.AutoJoinSpawnedSession(
 			txCtx, threadID, sess.AgentID, sess.ID, act.RequesterAgentID, params.BriefMessageID, content, evData, now,
 		)
@@ -175,29 +178,29 @@ func (s *OrchestrationService) attachSpawnedSessionInTx(txCtx context.Context, a
 	return result, nil
 }
 
-func buildSpawnJoinMessage(act domain.Action, sess domain.SessionDetail, params spawnAttachParams) (string, []byte) {
+func buildSpawnJoinMessage(act domain.Action, sess domain.SessionDetail, params spawnAttachParams) (string, []byte, error) {
 	requester := strings.TrimSpace(act.RequesterHandle)
 	if requester == "" {
 		requester = "Odea"
 	}
 	sessionLabel := fmt.Sprintf("%s#%s", sess.Handle(), sess.Code)
 	content := fmt.Sprintf("joined: session spawned by %s (%s)", requester, sessionLabel)
-	joinData := map[string]any{
-		"by":         "launch",
-		"who":        requester,
-		"invited":    sessionLabel,
-		"action":     act.ID,
-		"session_id": sess.ID,
+	joinEvent := domain.JoinedEvent{
+		Action:      act.ID,
+		Actor:       domain.AgentEventActor(requester),
+		Cause:       domain.JoinCauseLaunch,
+		Participant: sessionLabel,
+		SessionID:   sess.ID,
 	}
 	if params.ApprovedBy > 0 {
 		// Trace of the human approval behind a max-tier launch.
 		content += fmt.Sprintf(", max level approved by the human in msg %d", params.ApprovedBy)
-		joinData["approved_by"] = params.ApprovedBy
+		joinEvent.ApprovedBy = params.ApprovedBy
 	}
 	if because := strings.TrimSpace(params.Because); because != "" {
 		// Not verified: the agent's own words on why it imposed its choice.
 		content += ", choice imposed because: " + because
-		joinData["because"] = because
+		joinEvent.Because = because
 	}
 	// #1007 B: a chain's start line says what was refused before ("started with
 	// openrouter; grok refused: quota exhausted").
@@ -206,11 +209,11 @@ func buildSpawnJoinMessage(act domain.Action, sess domain.SessionDetail, params 
 		_ = json.Unmarshal(act.Parameters, &raw)
 		provider, _ := raw["provider"].(string)
 		content += ", " + domain.FormatChainStart(provider, refusals)
-		joinData["refusals"] = refusals
-		joinData["provider"] = strings.TrimSpace(provider)
+		joinEvent.Refusals = domain.ChainRefusalsOf(refusals)
+		joinEvent.Provider = strings.TrimSpace(provider)
 	}
-	evData, _ := json.Marshal(joinData)
-	return content, evData
+	_, evData, err := domain.EncodeEventFields(joinEvent)
+	return content, evData, err
 }
 
 // publishSpawnAttachNotifications notifies the connector's delivery loop and

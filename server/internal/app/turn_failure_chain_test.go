@@ -445,7 +445,7 @@ func TestSpawnJoinMessageCarriesChainRefusals(t *testing.T) {
 	}
 	sess := domain.SessionDetail{Session: domain.Session{ID: 5, Code: "abcde"}}
 	sess.AgentName = "worker"
-	content, evData := buildSpawnJoinMessage(act, sess, spawnAttachParams{})
+	content, evData, _ := buildSpawnJoinMessage(act, sess, spawnAttachParams{})
 	if !strings.Contains(content, "started with openrouter; Grok free refused: quota exhausted") {
 		t.Errorf("the start line must carry the refusals, got %q", content)
 	}
@@ -456,7 +456,7 @@ func TestSpawnJoinMessageCarriesChainRefusals(t *testing.T) {
 	}
 	// Without a chain, the line is unchanged.
 	act2 := domain.Action{ID: 10, Parameters: []byte(`{"provider":"grok"}`)}
-	content2, _ := buildSpawnJoinMessage(act2, sess, spawnAttachParams{})
+	content2, _, _ := buildSpawnJoinMessage(act2, sess, spawnAttachParams{})
 	if strings.Contains(content2, "started with") {
 		t.Errorf("a plain launch must not carry a chain note, got %q", content2)
 	}

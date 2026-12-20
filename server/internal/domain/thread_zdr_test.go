@@ -50,7 +50,7 @@ func TestThreadZDRNotices(t *testing.T) {
 		if n.ThreadID != want.ThreadID || n.Subscription != want.Subscription || n.Label != want.Label || n.Client != want.Client {
 			t.Errorf("notice %d = %+v, want %+v", i, n, want)
 		}
-		if !IsQuietSystemEvent("invited", n.EventData()) {
+		if !IsQuietSystemEvent("invited", mustEncode(t, n.Event())) {
 			t.Errorf("notice %d would wake agents", i)
 		}
 	}

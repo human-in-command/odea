@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -382,12 +381,17 @@ func (s *MessagingService) removeParticipantInTx(txCtx context.Context, actor do
 	if targetDisplayRef == "" {
 		targetDisplayRef = target.handle
 	}
-	evPayload, _ := json.Marshal(map[string]any{
-		"retire":      targetDisplayRef,
-		"agent_id":    target.agentID,
-		"qui":         ident.handle,
-		"by_agent_id": aid,
+	removedEvent, evPayload, err := domain.EncodeEventFields(domain.RemovedEvent{
+		Actor:       domain.EventActorOf(actor, ident.handle),
+		AgentID:     target.agentID,
+		ByAgentID:   aid,
+		BySessionID: lineSessionID(ident.sessionID),
+		Cause:       domain.RemoveCauseRequested,
+		Removed:     targetDisplayRef,
 	})
+	if err != nil {
+		return domain.Message{}, nil, err
+	}
 	sysMsg, txErr := s.repo.CreateMessage(txCtx, domain.Message{
 		ThreadID:        threadID,
 		OwnerUserID:     th.OwnerUserID,
@@ -396,7 +400,7 @@ func (s *MessagingService) removeParticipantInTx(txCtx context.Context, actor do
 		CausedByAgent:   &aid,
 		CausedBySession: ident.sessionID,
 		Content:         fmt.Sprintf("%s removed %s from the thread.", ident.handle, targetDisplayRef),
-		Event:           "removed",
+		Event:           removedEvent,
 		EventData:       evPayload,
 		CreatedAt:       now,
 	})

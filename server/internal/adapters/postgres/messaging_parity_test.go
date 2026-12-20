@@ -239,7 +239,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		if err := json.Unmarshal(joinDataRaw, &joinData); err != nil {
 			t.Fatalf("unmarshal join event_data: %v", err)
 		}
-		if joinData["who"] != "alice_parity@agora" || joinData["by"] != "human" {
+		if joinData["participant"] != "alice_parity@agora" || joinData["cause"] != "requested" {
 			t.Fatalf("unexpected join event_data: %v", joinData)
 		}
 
@@ -294,7 +294,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		if err := json.Unmarshal(leftDataRaw, &leftData); err != nil {
 			t.Fatalf("unmarshal left event_data: %v", err)
 		}
-		if leftData["who"] != "alice_parity@agora" || leftData["reason"] != "stepping back" || leftData["by"] != "human" {
+		if leftData["who"] != "alice_parity@agora" || leftData["reason"] != "stepping back" || leftActor(leftData)["kind"] != "human" {
 			t.Fatalf("unexpected left event_data: %v", leftData)
 		}
 	})
@@ -521,4 +521,10 @@ func TestMessagingParitySuite(t *testing.T) {
 				state, endReason, nextFire, finishedAt)
 		}
 	})
+}
+
+// leftActor is the actor object of a typed event.
+func leftActor(data map[string]any) map[string]any {
+	actor, _ := data["actor"].(map[string]any)
+	return actor
 }

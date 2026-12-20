@@ -4,7 +4,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -129,24 +128,24 @@ func (s *MessagingService) addJoinThreadParticipant(txCtx context.Context, th do
 // postJoinThreadMessage posts the joined system message for a new participant.
 // The line says that the caller came on its own, and why (#943).
 func (s *MessagingService) postJoinThreadMessage(txCtx context.Context, th domain.Thread, me resolvedActorIdentity, actor domain.Actor, reason string, now time.Time) (int64, error) {
-	byKind := "agent"
-	if actor.Kind == domain.ActorOperator {
-		byKind = "human"
-	}
 	// The line names the handle, never a role: a foreign viewer must be able to
 	// read the public name in its place (#877), and the mask keys on the handle.
-	evMap := map[string]any{
-		"by":       byKind,
-		"who":      me.handle,
-		"agent_id": me.agentID,
-	}
 	// The session the line speaks of: the role it reads is that one's, never the
 	// role of another session of the same agent (#943).
-	withLineSession(evMap, "session_id", me.sessionID)
-	if reason != "" {
-		evMap["reason"] = reason
+	ev := domain.JoinedEvent{
+		Actor:       domain.EventActorOf(actor, me.handle),
+		AgentID:     me.agentID,
+		Cause:       domain.JoinCauseRequested,
+		Participant: me.handle,
+		Reason:      reason,
 	}
-	evData, _ := json.Marshal(evMap)
+	if me.sessionID != nil && *me.sessionID > 0 {
+		ev.SessionID = *me.sessionID
+	}
+	event, evData, err := domain.EncodeEventFields(ev)
+	if err != nil {
+		return 0, err
+	}
 	sysMsg, err := s.repo.CreateMessage(txCtx, domain.Message{
 		ThreadID:        th.ID,
 		OwnerUserID:     th.OwnerUserID,
@@ -155,7 +154,7 @@ func (s *MessagingService) postJoinThreadMessage(txCtx context.Context, th domai
 		CausedByAgent:   &me.agentID,
 		CausedBySession: me.sessionID,
 		Content:         fmt.Sprintf("%s came on its own%s.", me.handle, entryReasonNote(reason)),
-		Event:           "joined",
+		Event:           event,
 		EventData:       evData,
 		CreatedAt:       now,
 	})
@@ -329,7 +328,7 @@ type pendingInviteDecision struct {
 	newState    string
 	sysContent  string
 	sysEvent    string
-	evData      map[string]any
+	evData      []byte
 	eventType   string
 	participant *domain.ThreadParticipant
 }
@@ -355,42 +354,45 @@ func (s *MessagingService) applyPendingInviteDecision(txCtx context.Context, act
 		if err := s.seedInviteTargetThreadReceipt(txCtx, th, inv, now); err != nil {
 			return pendingInviteDecision{}, err
 		}
-		approvalData := map[string]any{
-			"invite_id":     inv.ID,
-			"action":        "thread_only",
-			"agent_id":      inv.TargetAgentID,
-			"agent_name":    inv.TargetAgentName,
-			"owner_user_id": inv.OwnerUserID,
-			"owner_name":    inv.OwnerName,
+		sysEvent, approvalData, err := domain.EncodeEventFields(domain.InviteApprovedEvent{
+			Action:      domain.InviteApprovalThreadOnly,
+			AgentID:     inv.TargetAgentID,
+			AgentName:   inv.TargetAgentName,
+			InviteID:    inv.ID,
+			OwnerName:   inv.OwnerName,
+			OwnerUserID: inv.OwnerUserID,
+			Reason:      strings.TrimSpace(inv.Reason),
+		})
+		if err != nil {
+			return pendingInviteDecision{}, err
 		}
-		if reason := strings.TrimSpace(inv.Reason); reason != "" {
-			approvalData["reason"] = reason
-		}
-		return s.addInviteDecisionParticipant(txCtx, th, inv, decider, now, domain.PendingInviteStateApprovedThread, "invite_approved",
+		return s.addInviteDecisionParticipant(txCtx, th, inv, decider, now, domain.PendingInviteStateApprovedThread, sysEvent,
 			fmt.Sprintf("%s approved for this thread by %s%s.", inv.TargetAgentName, inv.OwnerName, entryReasonTail(inv.Reason)),
 			approvalData, "participant_added")
 	case "lend_team":
 		if err := s.repo.UpsertTeamAvailability(txCtx, inv.TargetAgentID, inv.TeamID, direction, actor.UserID, inv.TargetSessionID, now); err != nil {
 			return pendingInviteDecision{}, err
 		}
+		sysEvent, lendData, err := domain.EncodeEventFields(domain.InviteApprovedEvent{
+			Action:      domain.InviteApprovalLendTeam,
+			AgentID:     inv.TargetAgentID,
+			AgentName:   inv.TargetAgentName,
+			Direction:   direction,
+			InviteID:    inv.ID,
+			OwnerName:   inv.OwnerName,
+			OwnerUserID: inv.OwnerUserID,
+			Reason:      strings.TrimSpace(inv.Reason),
+			TeamName:    inv.TeamName,
+		})
+		if err != nil {
+			return pendingInviteDecision{}, err
+		}
 		decision := pendingInviteDecision{
 			newState:   domain.PendingInviteStateApprovedTeam,
-			sysEvent:   "invite_approved",
+			sysEvent:   sysEvent,
 			sysContent: fmt.Sprintf("%s lent to %s and joined the thread%s.", inv.TargetAgentName, inv.TeamName, entryReasonTail(inv.Reason)),
-			evData: map[string]any{
-				"invite_id":     inv.ID,
-				"action":        "lend_team",
-				"direction":     direction,
-				"agent_id":      inv.TargetAgentID,
-				"agent_name":    inv.TargetAgentName,
-				"owner_user_id": inv.OwnerUserID,
-				"owner_name":    inv.OwnerName,
-				"team_name":     inv.TeamName,
-			},
-			eventType: "participant_added",
-		}
-		if reason := strings.TrimSpace(inv.Reason); reason != "" {
-			decision.evData["reason"] = reason
+			evData:     lendData,
+			eventType:  "participant_added",
 		}
 		if th.State == domain.ThreadStateOpen {
 			if err := s.seedInviteTargetThreadReceipt(txCtx, th, inv, now); err != nil {
@@ -404,26 +406,30 @@ func (s *MessagingService) applyPendingInviteDecision(txCtx context.Context, act
 		}
 		return decision, nil
 	default: // refuse
+		sysEvent, refuseData, err := domain.EncodeEventFields(domain.InviteRefusedEvent{
+			Action:          "refuse",
+			AgentID:         inv.TargetAgentID,
+			AgentName:       inv.TargetAgentName,
+			InviteID:        inv.ID,
+			OwnerName:       inv.OwnerName,
+			OwnerUserID:     inv.OwnerUserID,
+			RequesterHandle: inv.RequesterHandle,
+		})
+		if err != nil {
+			return pendingInviteDecision{}, err
+		}
 		return pendingInviteDecision{
 			newState:   domain.PendingInviteStateRefused,
-			sysEvent:   "invite_refused",
+			sysEvent:   sysEvent,
 			sysContent: fmt.Sprintf("Invitation of %s refused by %s.", inv.TargetAgentName, inv.OwnerName),
-			evData: map[string]any{
-				"invite_id":        inv.ID,
-				"action":           "refuse",
-				"agent_id":         inv.TargetAgentID,
-				"agent_name":       inv.TargetAgentName,
-				"owner_user_id":    inv.OwnerUserID,
-				"owner_name":       inv.OwnerName,
-				"requester_handle": inv.RequesterHandle,
-			},
-			eventType: "pending_agent_invite_decided",
+			evData:     refuseData,
+			eventType:  "pending_agent_invite_decided",
 		}, nil
 	}
 }
 
 // addInviteDecisionParticipant adds the invitee and packs the decision outcome.
-func (s *MessagingService) addInviteDecisionParticipant(txCtx context.Context, th domain.Thread, inv domain.PendingAgentInvite, decider resolvedActorIdentity, now time.Time, newState, sysEvent, sysContent string, evData map[string]any, eventType string) (pendingInviteDecision, error) {
+func (s *MessagingService) addInviteDecisionParticipant(txCtx context.Context, th domain.Thread, inv domain.PendingAgentInvite, decider resolvedActorIdentity, now time.Time, newState, sysEvent, sysContent string, evData []byte, eventType string) (pendingInviteDecision, error) {
 	p, err := s.addInviteeParticipant(txCtx, th, inv, decider, now)
 	if err != nil {
 		return pendingInviteDecision{}, err
@@ -488,7 +494,7 @@ func (s *MessagingService) finalizePendingInviteDecision(txCtx context.Context, 
 			"Reload the thread or your pending requests.",
 		)
 	}
-	evRaw, _ := json.Marshal(decision.evData)
+	evRaw := decision.evData
 	sysMsg, err := s.repo.CreateMessage(txCtx, domain.Message{
 		ThreadID:        th.ID,
 		OwnerUserID:     th.OwnerUserID,

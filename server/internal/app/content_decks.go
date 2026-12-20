@@ -296,27 +296,26 @@ func (s *ContentService) markDeckReadyAndAnnounce(ctx context.Context, thread do
 		}
 		return SetDeckReadyResult{}, err
 	}
-	eventData := map[string]any{
-		"action":   "ready",
-		"document": updated.ID,
-		"titre":    updated.Title,
-		"round":    updated.Round,
-		"blocs":    blocks,
-		"fichiers": files,
-		"nature":   updated.Nature,
-		"qui":      whoName,
-		"par":      par,
+	readyEvent := domain.DocumentEvent{
+		Action:     domain.DocumentActionReady,
+		Actor:      domain.NamedEventActor(par, whoName),
+		BlockCount: blocks,
+		DocumentID: updated.ID,
+		Files:      files,
+		Nature:     updated.Nature,
+		Round:      updated.Round,
+		Title:      updated.Title,
 	}
 	content := fmt.Sprintf("%s marked %q ready for review", whoName, updated.Title)
 	if updated.Round > 1 {
 		content = fmt.Sprintf("%s marked %q ready for review (round %d)", whoName, updated.Title, updated.Round)
 	}
-	rawEventData, err := marshalEventDataMap(eventData)
+	event, rawEventData, err := domain.EncodeEventFields(readyEvent)
 	if err != nil {
 		return SetDeckReadyResult{}, err
 	}
 	if _, err := s.repo.AppendThreadSystemMessage(
-		ctx, thread, &agentID, sessionID, content, "document", rawEventData, now,
+		ctx, thread, &agentID, sessionID, content, event, rawEventData, now,
 	); err != nil {
 		return SetDeckReadyResult{}, err
 	}

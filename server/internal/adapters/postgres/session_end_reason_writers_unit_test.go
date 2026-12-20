@@ -13,11 +13,11 @@ func TestFormatSessionRemovedMessage(t *testing.T) {
 	t.Parallel()
 	for _, reason := range apiv3.WrittenSessionEndReasons() {
 		line, ev := formatSessionRemovedMessage("dev@box#abc", reason, "lead@box#def", true)
-		if got, ok := ev["end_reason"]; !ok || got != string(reason) {
-			t.Fatalf("event_data end_reason = %v (present=%v), want %q", got, ok, reason)
+		if ev.EndReason != reason {
+			t.Fatalf("event end_reason = %q, want %q", ev.EndReason, reason)
 		}
-		if _, hasOldReason := ev["reason"]; hasOldReason {
-			t.Fatalf("event_data must not keep free-text reason: %v", ev)
+		if ev.Reason != "" {
+			t.Fatalf("event must not keep free-text reason: %+v", ev)
 		}
 		if strings.Contains(line, "(") || strings.Contains(line, string(reason)) {
 			t.Fatalf("stored text %q must not contain raw code %q or parentheses", line, reason)

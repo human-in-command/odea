@@ -141,9 +141,9 @@ func (rt *Router) prepareUIFileDocumentInputs(
 				item.RecordNotification = true
 				content, eventData, emit := buildDeckReviewExitMessage(prep.thread.ID, prep.deck, whoName, prep.remarks)
 				if emit {
-					rawEventData, err := json.Marshal(eventData)
+					_, rawEventData, err := domain.EncodeEventFields(eventData)
 					if err != nil {
-						return nil, fmt.Errorf("marshal review exit event: %w", err)
+						return nil, fmt.Errorf("encode review exit event: %w", err)
 					}
 					item.SystemMessage = &app.UIDeckSystemMessage{
 						Thread:        prep.thread,

@@ -29,38 +29,38 @@ func TestHandoffEventData(t *testing.T) {
 	ctxUsed, threshold := 505000, 500000
 	medium := HandoffSetup{Tool: "claude-code", Model: "claude-opus-5-5", Effort: "medium"}
 	high := HandoffSetup{Tool: "claude-code", Model: "claude-opus-5-5", Effort: "high"}
-	base := func(m map[string]any, trigger string) map[string]any {
-		m["by"], m["handoff_id"], m["predecessor_session_id"], m["trigger"] = "handoff", int64(3), int64(7), trigger
-		return m
+	base := func(d HandoffDetail, trigger string) HandoffDetail {
+		d.HandoffID, d.PredecessorSessionID, d.Trigger = 3, 7, trigger
+		return d
 	}
 	cases := []struct {
 		name   string
 		h      Handoff
 		after  HandoffSetup
 		credit bool
-		want   map[string]any
+		want   HandoffDetail
 	}{
 		{"asked by the session itself",
 			Handoff{ID: 3, SessionID: 7, TriggerKind: "manual", RequesterKind: "agent", RequesterSessionID: &own, Reason: "a harder\ntask"}, high, false,
-			base(map[string]any{"requested_by": "agent", "reason": "a harder task",
-				"changes": map[string]any{"effort": []string{"medium", "high"}}}, "manual")},
+			base(HandoffDetail{RequestedBy: "agent", Reason: "a harder task",
+				Changes: map[string][2]string{"effort": {"medium", "high"}}}, "manual")},
 		{"asked by another session",
 			Handoff{ID: 3, SessionID: 7, TriggerKind: "manual", RequesterKind: "agent", RequesterSessionID: &other, Reason: "x"}, medium, false,
-			base(map[string]any{"requested_by": "agent", "requester": "someone", "reason": "x"}, "manual")},
+			base(HandoffDetail{RequestedBy: "agent", Requester: "someone", Reason: "x"}, "manual")},
 		{"asked by the human",
 			Handoff{ID: 3, SessionID: 7, TriggerKind: "manual", RequesterKind: "human"}, medium, false,
-			base(map[string]any{"requested_by": "human", "requester": "someone"}, "manual")},
+			base(HandoffDetail{RequestedBy: "human", Requester: "someone"}, "manual")},
 		{"automatic",
 			Handoff{ID: 3, SessionID: 7, TriggerKind: "auto", RequesterKind: "operator", Reason: "server text", TriggerContext: &ctxUsed, TriggerThreshold: &threshold}, medium, false,
-			base(map[string]any{"context": 505000, "threshold": 500000}, "auto")},
+			base(HandoffDetail{Context: &ctxUsed, Threshold: &threshold}, "auto")},
 		{"account switch",
 			Handoff{ID: 3, SessionID: 7, TriggerKind: "auto", RequesterKind: "operator", Reason: "server text"}, HandoffSetup{Tool: "gemini"}, true,
-			base(map[string]any{"account_switch": true,
-				"changes": map[string]any{"tool": []string{"claude-code", "gemini"}}}, "auto")},
+			base(HandoffDetail{AccountSwitch: true,
+				Changes: map[string][2]string{"tool": {"claude-code", "gemini"}}}, "auto")},
 	}
 	for _, c := range cases {
 		if got := HandoffEventData(c.h, "someone", medium, c.after, c.credit); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("%s:\n got  %v\n want %v", c.name, got, c.want)
+			t.Errorf("%s:\n got  %+v\n want %+v", c.name, got, c.want)
 		}
 	}
 }

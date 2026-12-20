@@ -116,8 +116,11 @@ type ChainRefusal struct {
 // InvitedEvent records a participant invitation or one of its legacy notice sub-kinds.
 type InvitedEvent struct {
 	Actor       EventActor             `json:"actor"`
+	AgentID     int64                  `json:"agent_id,omitempty"`
 	Auto        bool                   `json:"auto,omitempty"`
 	Because     string                 `json:"because,omitempty"`
+	ByAgentID   int64                  `json:"by_agent_id,omitempty"`
+	BySessionID int64                  `json:"by_session_id,omitempty"`
 	Cause       InviteCause            `json:"cause"`
 	Credit      *CreditExhaustedDetail `json:"credit,omitempty"`
 	CreditMoved *CreditMovedDetail     `json:"credit_moved,omitempty"`
@@ -129,6 +132,7 @@ type InvitedEvent struct {
 	Provider    string                 `json:"provider,omitempty"`
 	Reason      string                 `json:"reason,omitempty"`
 	Refusals    []ChainRefusal         `json:"refusals,omitempty"`
+	SessionID   int64                  `json:"session_id,omitempty"`
 	WakeFail    *WakeFailDetail        `json:"wake_fail,omitempty"`
 	ZDR         *ZDRDetail             `json:"zdr,omitempty"`
 }
@@ -141,12 +145,16 @@ func (e InvitedEvent) Required() error {
 	switch e.Cause {
 	case InviteCauseGateway:
 		return e.Gateway.complete(e.Actor.Name, e.Invitee, false)
+	case InviteCauseTurnCutWait:
+		return requireSession(e.Credit != nil, func() string { return e.Credit.Session })
 	case InviteCauseCreditExhausted:
 		if e.Credit == nil || strings.TrimSpace(e.Credit.Session) == "" ||
 			(strings.TrimSpace(e.Credit.ProviderLabel) == "" && strings.TrimSpace(e.Credit.Provider) == "") {
 			return ErrIncompleteEvent
 		}
 		return nil
+	case InviteCauseCreditMoved:
+		return requireSession(e.CreditMoved != nil, func() string { return e.CreditMoved.Session })
 	case InviteCauseZDR:
 		if e.ZDR == nil || strings.TrimSpace(e.ZDR.Label) == "" {
 			return ErrIncompleteEvent
@@ -182,6 +190,8 @@ type JoinedEvent struct {
 	AgentID     int64               `json:"agent_id,omitempty"`
 	ApprovedBy  int64               `json:"approved_by,omitempty"`
 	Because     string              `json:"because,omitempty"`
+	ByAgentID   int64               `json:"by_agent_id,omitempty"`
+	BySessionID int64               `json:"by_session_id,omitempty"`
 	Cause       JoinCause           `json:"cause"`
 	Gateway     *GatewayEventDetail `json:"gateway,omitempty"`
 	History     string              `json:"history,omitempty"`
@@ -208,20 +218,26 @@ func (e JoinedEvent) Required() error {
 
 // RemovedEvent records a participant leaving or being removed from a thread.
 type RemovedEvent struct {
-	Actor         EventActor          `json:"actor"`
-	Auto          bool                `json:"auto,omitempty"`
-	Cause         RemoveCause         `json:"cause"`
-	Creator       string              `json:"creator,omitempty"`
-	EndReason     SessionEndReason    `json:"end_reason,omitempty"`
-	Exited        bool                `json:"exited,omitempty"`
-	Gateway       *GatewayEventDetail `json:"gateway,omitempty"`
-	LeftSelf      bool                `json:"left_self,omitempty"`
-	MandateLifted bool                `json:"mandate_lifted,omitempty"`
-	Owner         string              `json:"owner,omitempty"`
-	Reason        string              `json:"reason,omitempty"`
-	Removed       string              `json:"removed"`
-	Team          string              `json:"team,omitempty"`
-	ThirdParty    bool                `json:"third_party,omitempty"`
+	Actor            EventActor          `json:"actor"`
+	AgentID          int64               `json:"agent_id,omitempty"`
+	Auto             bool                `json:"auto,omitempty"`
+	ByAgentID        int64               `json:"by_agent_id,omitempty"`
+	BySessionID      int64               `json:"by_session_id,omitempty"`
+	Cause            RemoveCause         `json:"cause"`
+	CreatorAgentID   int64               `json:"creator_agent_id,omitempty"`
+	CreatorSessionID int64               `json:"creator_session_id,omitempty"`
+	SessionID        int64               `json:"session_id,omitempty"`
+	Creator          string              `json:"creator,omitempty"`
+	EndReason        SessionEndReason    `json:"end_reason,omitempty"`
+	Exited           bool                `json:"exited,omitempty"`
+	Gateway          *GatewayEventDetail `json:"gateway,omitempty"`
+	LeftSelf         bool                `json:"left_self,omitempty"`
+	MandateLifted    bool                `json:"mandate_lifted,omitempty"`
+	Owner            string              `json:"owner,omitempty"`
+	Reason           string              `json:"reason,omitempty"`
+	Removed          string              `json:"removed"`
+	Team             string              `json:"team,omitempty"`
+	ThirdParty       bool                `json:"third_party,omitempty"`
 }
 
 func (RemovedEvent) Kind() EventKind { return EventKindRemoved }
@@ -267,13 +283,17 @@ type LeftWhoDetail struct {
 
 // LeftEvent records a participant leaving a thread voluntarily or automatically.
 type LeftEvent struct {
-	Actor         EventActor     `json:"actor,omitempty"`
-	Auto          bool           `json:"auto,omitempty"`
-	Creator       string         `json:"creator,omitempty"`
-	MandateLifted bool           `json:"mandate_lifted,omitempty"`
-	Reason        string         `json:"reason,omitempty"`
-	Who           string         `json:"who,omitempty"`
-	WhoDetail     *LeftWhoDetail `json:"who_detail,omitempty"`
+	Actor            EventActor     `json:"actor,omitempty"`
+	AgentID          int64          `json:"agent_id,omitempty"`
+	Auto             bool           `json:"auto,omitempty"`
+	CreatorAgentID   int64          `json:"creator_agent_id,omitempty"`
+	CreatorSessionID int64          `json:"creator_session_id,omitempty"`
+	SessionID        int64          `json:"session_id,omitempty"`
+	Creator          string         `json:"creator,omitempty"`
+	MandateLifted    bool           `json:"mandate_lifted,omitempty"`
+	Reason           string         `json:"reason,omitempty"`
+	Who              string         `json:"who,omitempty"`
+	WhoDetail        *LeftWhoDetail `json:"who_detail,omitempty"`
 }
 
 func (LeftEvent) Kind() EventKind { return EventKindLeft }
@@ -400,4 +420,12 @@ func (e GatewayProposalDecidedEvent) Required() error {
 		return nil
 	}
 	return ErrIncompleteEvent
+}
+
+// requireSession checks that a detail exists and names its session.
+func requireSession(present bool, session func() string) error {
+	if !present || strings.TrimSpace(session()) == "" {
+		return ErrIncompleteEvent
+	}
+	return nil
 }

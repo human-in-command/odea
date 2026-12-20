@@ -140,7 +140,7 @@ func TestReportTurnFailure(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if len(repo.sysMsgs) != 1 || repo.sysMsgs[0].threadID != 202 || repo.sysMsgs[0].eventData["par"] != "wake_failed" ||
+		if len(repo.sysMsgs) != 1 || repo.sysMsgs[0].threadID != 202 || repo.sysMsgs[0].eventData["cause"] != "wake_failed" ||
 			repo.sysMsgs[0].content != "builder@workstation#abcde can no longer be woken, its messages wait: exit status 1." {
 			t.Fatalf("unexpected lines: %+v", repo.sysMsgs)
 		}
@@ -159,7 +159,7 @@ func TestReportTurnFailure(t *testing.T) {
 		}
 		in.GaveUp = true
 		res, err = svc.ReportTurnFailure(ctx, conn, in)
-		if err != nil || !res.Said || len(repo.sysMsgs) != 2 || repo.sysMsgs[0].eventData["par"] != "wake_failed" {
+		if err != nil || !res.Said || len(repo.sysMsgs) != 2 || repo.sysMsgs[0].eventData["cause"] != "wake_failed" {
 			t.Fatalf("no attempt left, it must be said: res=%+v err=%v lines=%+v", res, err, repo.sysMsgs)
 		}
 		// the wake thread, then the launch's origin thread

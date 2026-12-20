@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"strings"
 
 	"odea/shared/apiv3"
 )
@@ -46,26 +47,66 @@ func CheckTeamThreadLaunch(actor Actor, th Thread, isMember bool) *Refusal {
 // no use for: a launch refused at once, whose caller has the answer, or the fate of a session
 // on its machine. Other lines are returned as they are.
 func TeamThreadSystemLine(event, content string, data []byte) (line string, lineData []byte, show bool) {
-	var d map[string]any
+	var d map[string]json.RawMessage
 	_ = json.Unmarshal(data, &d)
-	switch {
-	case event == "launch_failed":
-		action, ok := d["action"]
+	switch event {
+	case "launch_failed":
+		raw, ok := d["action"]
 		if !ok {
 			return "", nil, false
 		}
+		var action flexInt64
+		_ = json.Unmarshal(raw, &action)
 		reason := "the session did not start"
-		out, _ := json.Marshal(map[string]any{"action": action, "reason": reason, "raison": reason})
+		_, out, err := EncodeThreadEvent(LaunchFailedEvent{Action: action.Value, Reason: reason})
+		if err != nil {
+			return "", nil, false
+		}
 		return "Session launch failed: " + reason, out, true
-	case event == "launch_done", event == "end_warned", event == "end_requested", event == "end_failed":
+	case "launch_done", "end_warned", "end_requested", "end_failed":
 		return "", nil, false
-	case event == "invited" && d["by"] == "wake_failed":
-		label, _ := d["session"].(string)
+	case "invited":
+		session, sessionID, ok := wakeFailedSession(d)
+		if !ok {
+			break
+		}
+		label := strings.TrimSpace(session)
+		if label == "" {
+			label = "a session"
+		}
 		reason := "its tool does not answer"
-		out, _ := json.Marshal(map[string]any{
-			"by": "wake_failed", "par": "wake_failed", "session": label, "session_id": d["session_id"], "reason": reason,
+		_, out, err := EncodeThreadEvent(InvitedEvent{
+			Cause:    InviteCauseWakeFailed,
+			WakeFail: &WakeFailDetail{Reason: reason, Session: label, SessionID: sessionID},
 		})
+		if err != nil {
+			return "", nil, false
+		}
 		return label + " can no longer be woken, its messages wait: " + reason, out, true
 	}
 	return content, data, true
+}
+
+// wakeFailedSession reads the session of a wake-failed alert, in the legacy flat
+// shape or in the typed one.
+func wakeFailedSession(d map[string]json.RawMessage) (session string, sessionID int64, ok bool) {
+	text := func(raw json.RawMessage) string {
+		var s string
+		_ = json.Unmarshal(raw, &s)
+		return s
+	}
+	if text(d["cause"]) == string(InviteCauseWakeFailed) {
+		var nested struct {
+			Session   string `json:"session"`
+			SessionID int64  `json:"session_id"`
+		}
+		_ = json.Unmarshal(d["wake_fail"], &nested)
+		return nested.Session, nested.SessionID, true
+	}
+	if text(d["by"]) != string(InviteCauseWakeFailed) {
+		return "", 0, false
+	}
+	var id flexInt64
+	_ = json.Unmarshal(d["session_id"], &id)
+	return text(d["session"]), id.Value, true
 }

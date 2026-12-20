@@ -158,7 +158,20 @@ func (s *ContentService) entrustSecretForHuman(ctx context.Context, actor domain
 	var res EntrustSecretResult
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		content := fmt.Sprintf("%s entrusted an encrypted secret for the human: %q (expires in %d min)", authorHandle, label, ttlMin)
-		msgID, err := s.repo.AppendThreadSystemMessage(txCtx, thread, &agentID, &sessionID, content, "secret_for_human", nil, now)
+		// The line is written first because the secret record points at it; its
+		// event data takes the record's ID in the same transaction, just below.
+		secretEvent := domain.SecretForHumanEvent{
+			Actor:       domain.AgentEventActor(authorHandle),
+			ExpiresAt:   expiresAt.UTC().Format(time.RFC3339Nano),
+			HasSecretID: true,
+			Label:       label,
+			TTLMinutes:  ttlMin,
+		}
+		event, pendingData, err := domain.EncodeEventFields(secretEvent)
+		if err != nil {
+			return err
+		}
+		msgID, err := s.repo.AppendThreadSystemMessage(txCtx, thread, &agentID, &sessionID, content, event, pendingData, now)
 		if err != nil {
 			return err
 		}
@@ -178,13 +191,8 @@ func (s *ContentService) entrustSecretForHuman(ctx context.Context, actor domain
 			return err
 		}
 
-		rawEventData, err := marshalEventDataMap(map[string]any{
-			"secret_id":   rec.ID,
-			"label":       label,
-			"qui":         authorHandle,
-			"expires_at":  expiresAt.UTC().Format(time.RFC3339Nano),
-			"ttl_minutes": ttlMin,
-		})
+		secretEvent.SecretID = rec.ID
+		_, rawEventData, err := domain.EncodeEventFields(secretEvent)
 		if err != nil {
 			return err
 		}

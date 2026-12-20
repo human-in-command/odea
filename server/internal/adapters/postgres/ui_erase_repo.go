@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -78,12 +77,11 @@ func (r *UIRepo) EraseDocumentTx(ctx context.Context, p ports.EraseDocumentParam
 		}
 
 		sysContent := fmt.Sprintf("Document \"%s\" permanently erased by %s (%s).", title, p.Signer, p.Reason)
-		eventData := map[string]any{
-			"by":      "human",
-			"who":     p.Signer,
-			"title":   title,
-			"deleted": true,
-			"reason":  p.Reason,
+		eventData := domain.DocumentEvent{
+			Actor:   domain.HumanEventActor(p.Signer),
+			Deleted: true,
+			Detail:  p.Reason,
+			Title:   title,
 		}
 		if _, err := insertEraseDeckSystemMessage(txCtx, q, p.Thread, p.HumanAgentID, sysContent, eventData, p.Now); err != nil {
 			return fmt.Errorf("insert document erase line: %w", err)
@@ -92,16 +90,15 @@ func (r *UIRepo) EraseDocumentTx(ctx context.Context, p ports.EraseDocumentParam
 		notices := make([]ports.ErasedAttachedNotice, 0, len(attachedThreads))
 		for _, attTh := range attachedThreads {
 			attContent := fmt.Sprintf("Attached document \"%s\" was permanently erased from its origin thread by %s.", title, p.Signer)
-			attEvent := map[string]any{
-				"action":           "detach",
-				"deleted":          true,
-				"document":         *deckID,
-				"titre":            title,
-				"fil":              attTh.ID,
-				"origin_thread_id": p.Thread.ID,
-				"qui":              p.Signer,
-				"par":              "humain",
-				"travail":          true,
+			attEvent := domain.DocumentEvent{
+				Action:         domain.DocumentActionDetach,
+				Actor:          domain.HumanEventActor(p.Signer),
+				Deck:           true,
+				Deleted:        true,
+				DocumentID:     *deckID,
+				OriginThreadID: p.Thread.ID,
+				ThreadID:       attTh.ID,
+				Title:          title,
 			}
 			mid, err := insertEraseDeckSystemMessage(txCtx, q, attTh, p.HumanAgentID, attContent, attEvent, p.Now)
 			if err != nil {
@@ -177,17 +174,17 @@ func (r *UIRepo) purgeDocumentDeck(ctx context.Context, docID, deckID, threadID 
 	return nil
 }
 
-func insertEraseDeckSystemMessage(ctx context.Context, q Querier, th domain.ThreadSummary, causedByAgent int64, content string, eventData map[string]any, now time.Time) (int64, error) {
-	rawEventData, err := json.Marshal(eventData)
+func insertEraseDeckSystemMessage(ctx context.Context, q Querier, th domain.ThreadSummary, causedByAgent int64, content string, ev domain.DocumentEvent, now time.Time) (int64, error) {
+	event, rawEventData, err := domain.EncodeEventFields(ev)
 	if err != nil {
-		return 0, fmt.Errorf("marshal event_data: %w", err)
+		return 0, fmt.Errorf("encode event_data: %w", err)
 	}
 	var msgID int64
 	err = q.QueryRow(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, author_agent, caused_by_agent, content, event, event_data, created_at)
-		VALUES ($1, $2, $3, 'system', NULL, $4, $5, 'document', $6::jsonb, $7)
+		VALUES ($1, $2, $3, 'system', NULL, $4, $5, $6, $7::jsonb, $8)
 		RETURNING id
-	`, th.ID, th.OwnerUserID, th.TeamID, causedByAgent, content, rawEventData, now).Scan(&msgID)
+	`, th.ID, th.OwnerUserID, th.TeamID, causedByAgent, content, event, rawEventData, now).Scan(&msgID)
 	if err != nil {
 		return 0, fmt.Errorf("insert deck system message: %w", err)
 	}

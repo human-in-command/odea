@@ -5,7 +5,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -89,23 +88,20 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 		}
 		sinceStr := p.createdAt.UTC().Format("2006-01-02 15:04")
 		content := fmt.Sprintf("%s joined: invitation from %s pending since %s%s", inviteRef, p.invitedByLabel, sinceStr, historyNote)
-		evRaw, _ := json.Marshal(map[string]any{
-			"invite":  inviteRef,
-			"by":      p.invitedByLabel,
-			"by_kind": p.invitedByKind,
-			"pending": "accepted",
-			"since":   sinceStr,
-			"history": p.includeHistory,
-		})
+		acceptedEvent := domain.PendingInviteAcceptedEvent(p.invitedByKind, p.invitedByLabel, inviteRef, agentID, sessionID, p.includeHistory)
+		event, evRaw, err := domain.EncodeEventFields(acceptedEvent)
+		if err != nil {
+			return accepted, fmt.Errorf("encode pending invitation accepted message for thread %d: %w", p.threadID, err)
+		}
 		var sysMsgID int64
 		if err := q.QueryRow(ctx, `
 			INSERT INTO messages (
 				thread_id, owner_user_id, team_id, kind,
 				caused_by_agent, caused_by_session, content, event, event_data, created_at
 			)
-			VALUES ($1, $2, $3, 'system', $4, $5, $6, 'invited', $7, $8)
+			VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9)
 			RETURNING id
-		`, p.threadID, p.ownerUserID, p.teamID, agentID, sessionID, content, evRaw, now).Scan(&sysMsgID); err != nil {
+		`, p.threadID, p.ownerUserID, p.teamID, agentID, sessionID, content, event, evRaw, now).Scan(&sysMsgID); err != nil {
 			return accepted, fmt.Errorf("emit pending invitation accepted message for thread %d: %w", p.threadID, err)
 		}
 
@@ -485,7 +481,7 @@ func removeEndedSessionParticipant(ctx context.Context, q Querier, threadID, ses
 // formatSessionRemovedMessage builds the stored system message line and event
 // payload for an ended session leaving an open thread. The text carries no
 // parenthesised code; the screen translates event_data.end_reason.
-func formatSessionRemovedMessage(sessLabel string, endReason apiv3.SessionEndReason, successorLabel string, coversMandate bool) (string, map[string]any) {
+func formatSessionRemovedMessage(sessLabel string, endReason apiv3.SessionEndReason, successorLabel string, coversMandate bool) (string, domain.RemovedEvent) {
 	line := fmt.Sprintf("%s left the thread: session ended", sessLabel)
 	if successorLabel != "" {
 		line += fmt.Sprintf("; creator role passes to %s", successorLabel)
@@ -493,32 +489,33 @@ func formatSessionRemovedMessage(sessLabel string, endReason apiv3.SessionEndRea
 	if coversMandate {
 		line += "; held the mandate, which is lifted"
 	}
-	evData := map[string]any{
-		"by":             "system",
-		"removed":        sessLabel,
-		"end_reason":     string(endReason),
-		"mandate_lifted": coversMandate,
+	return line, domain.RemovedEvent{
+		Actor:         domain.SystemEventActor(),
+		Cause:         domain.RemoveCauseSessionEnded,
+		Creator:       successorLabel,
+		EndReason:     domain.SessionEndReason(endReason),
+		MandateLifted: coversMandate,
+		Removed:       sessLabel,
 	}
-	if successorLabel != "" {
-		evData["creator"] = successorLabel
-	}
-	return line, evData
 }
 
 // emitSessionRemovedMessage posts the system removal message on an open
 // thread and refreshes its last-activity pointers.
 func emitSessionRemovedMessage(ctx context.Context, q Querier, th endedSessionThreadRow, sessLabel string, endReason apiv3.SessionEndReason, successorLabel string, coversMandate bool, now time.Time) error {
-	line, evData := formatSessionRemovedMessage(sessLabel, endReason, successorLabel, coversMandate)
-	evRaw, _ := json.Marshal(evData)
+	line, removed := formatSessionRemovedMessage(sessLabel, endReason, successorLabel, coversMandate)
+	event, evRaw, err := domain.EncodeEventFields(removed)
+	if err != nil {
+		return fmt.Errorf("encode removed message on thread %d: %w", th.id, err)
+	}
 	var sysMsgID int64
 	if err := q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			content, event, event_data, created_at
 		)
-		VALUES ($1, $2, $3, 'system', $4, 'removed', $5, $6)
+		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7)
 		RETURNING id
-	`, th.id, th.ownerUserID, th.teamID, line, evRaw, now).Scan(&sysMsgID); err != nil {
+	`, th.id, th.ownerUserID, th.teamID, line, event, evRaw, now).Scan(&sysMsgID); err != nil {
 		return fmt.Errorf("emit removed message on thread %d: %w", th.id, err)
 	}
 	if _, err := q.Exec(ctx, `

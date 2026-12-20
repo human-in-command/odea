@@ -118,8 +118,11 @@ type rawInvitedPayload struct {
 	AltUtil       *float64               `json:"utilisation"`
 	AltWindow     string                 `json:"fenetre"`
 	Arbitration   string                 `json:"arbitrage"`
+	AgentID       int64                  `json:"agent_id"`
 	Auto          bool                   `json:"auto"`
 	Because       string                 `json:"because"`
+	ByAgentID     int64                  `json:"by_agent_id"`
+	BySessionID   int64                  `json:"by_session_id"`
 	Changes       map[string][2]string   `json:"changes"`
 	Client        bool                   `json:"client"`
 	ClientZDR     bool                   `json:"client_zdr"`
@@ -193,6 +196,9 @@ func decodeInvitedEvent(raw json.RawMessage, content, causedBy string) (InvitedE
 	}
 	if r.AltBy == "passerelle" || r.By == "gateway" || r.AltCause == string(InviteCauseGateway) {
 		actor, guest, gw := decodeGatewayDetail(r.rawGatewayFields, content, false)
+		if guest == "" {
+			guest = r.Invitee
+		}
 		ev := InvitedEvent{Actor: actor, Cause: InviteCauseGateway, Gateway: gw, Invitee: guest}
 		return ev, ev.Required()
 	}
@@ -205,6 +211,11 @@ func decodeInvitedEvent(raw json.RawMessage, content, causedBy string) (InvitedE
 func decodeInvitedSpecialCause(r rawInvitedPayload) (InvitedEvent, bool) {
 	causeTag := firstNonEmpty(r.AltCause, r.AltBy, r.By)
 	switch causeTag {
+	case string(InviteCauseTurnCutWait):
+		if r.Credit != nil {
+			return InvitedEvent{Cause: InviteCauseTurnCutWait, Credit: r.Credit}, true
+		}
+		return InvitedEvent{Cause: InviteCauseTurnCutWait, Credit: &CreditExhaustedDetail{Provider: r.Provider, Session: r.Session}}, true
 	case "credit_exhausted", "credit_epuise":
 		if r.Credit != nil {
 			return InvitedEvent{Cause: InviteCauseCreditExhausted, Credit: r.Credit}, true
@@ -323,16 +334,20 @@ func decodeInvitedStandard(r rawInvitedPayload, content, causedBy string) (Invit
 		cause = InviteCauseCreditMoved
 	}
 	ev := InvitedEvent{
-		Actor:    resolveActor(r.Actor, r.By, r.AltBy, r.AltWho, r.Who, r.Inviter),
-		Auto:     r.Auto,
-		Because:  r.Because,
-		Cause:    cause,
-		History:  r.History.Text,
-		Invitee:  firstNonEmpty(r.Invitee, r.Invite, r.Invited, r.Target),
-		Pending:  parseInvitePending(firstNonEmpty(r.Pending, r.AltPending)),
-		Provider: r.Provider,
-		Reason:   firstNonEmpty(r.AltReason, r.Reason),
-		Refusals: r.Refusals,
+		Actor:       resolveActor(r.Actor, r.By, r.AltBy, r.AltWho, r.Who, r.Inviter),
+		AgentID:     r.AgentID,
+		Auto:        r.Auto,
+		Because:     r.Because,
+		ByAgentID:   r.ByAgentID,
+		BySessionID: r.BySessionID,
+		Cause:       cause,
+		History:     r.History.Text,
+		Invitee:     firstNonEmpty(r.Invitee, r.Invite, r.Invited, r.Target),
+		Pending:     parseInvitePending(firstNonEmpty(r.Pending, r.AltPending)),
+		Provider:    r.Provider,
+		Reason:      firstNonEmpty(r.AltReason, r.Reason),
+		Refusals:    r.Refusals,
+		SessionID:   r.SessionID,
 	}
 	if cause == InviteCauseCreditMoved {
 		if r.CreditMoved != nil {

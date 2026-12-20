@@ -47,17 +47,6 @@ type DocumentSystemEvent struct {
 	Now           time.Time
 }
 
-func marshalEventDataMap(m map[string]any) (json.RawMessage, error) {
-	if m == nil {
-		return nil, nil
-	}
-	b, err := json.Marshal(m)
-	if err != nil {
-		return nil, fmt.Errorf("marshal system message event_data: %w", err)
-	}
-	return json.RawMessage(b), nil
-}
-
 // ArchiveDocument sets or clears the archive markers of a document and records the
 // matching system message in the same transaction. A nil archivedAt restores it.
 func (s *ContentService) ArchiveDocument(
@@ -135,11 +124,19 @@ func (s *ContentService) DepositDocument(ctx context.Context, actor domain.Actor
 		if err != nil {
 			return err
 		}
-		ev := "document"
 		docID := created.ID
 		msgText := fmt.Sprintf("Document %q deposited by %s", title, actor.Handle())
+		ev, evData, err := domain.EncodeEventFields(domain.DocumentEvent{
+			Actor:      domain.AgentEventActor(actor.Handle()),
+			DocumentID: docID,
+			ThreadID:   threadID,
+			Title:      title,
+		})
+		if err != nil {
+			return err
+		}
 		if _, err := s.repo.AppendThreadMessage(
-			txCtx, thread, "system", nil, nil, &agentID, &sessID, msgText, &docID, &ev, now,
+			txCtx, thread, "system", nil, nil, &agentID, &sessID, msgText, &docID, &ev, evData, now,
 		); err != nil {
 			return err
 		}
@@ -238,11 +235,21 @@ func (s *ContentService) replaceDocumentCurrent(ctx context.Context, actor domai
 
 // appendDocumentVersionMessage records the system line of a published version.
 func (s *ContentService) appendDocumentVersionMessage(ctx context.Context, thread domain.ThreadSummary, actor domain.Actor, agentID, sessID int64, updated domain.Document, now time.Time) (int64, error) {
-	ev := "document"
 	dID := updated.ID
 	msgText := fmt.Sprintf("%s updated %q (v%d)", actor.Handle(), updated.Title, updated.Version)
+	version := updated.Version
+	ev, evData, err := domain.EncodeEventFields(domain.DocumentEvent{
+		Actor:      domain.AgentEventActor(actor.Handle()),
+		DocumentID: dID,
+		ThreadID:   thread.ID,
+		Title:      updated.Title,
+		Version:    &version,
+	})
+	if err != nil {
+		return 0, err
+	}
 	return s.repo.AppendThreadMessage(
-		ctx, thread, "system", nil, nil, &agentID, &sessID, msgText, &dID, &ev, now,
+		ctx, thread, "system", nil, nil, &agentID, &sessID, msgText, &dID, &ev, evData, now,
 	)
 }
 

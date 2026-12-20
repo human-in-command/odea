@@ -49,6 +49,9 @@ func normalizeSystemEvent(event string, rawEventData any, content string, caused
 	if wt, ok := decoded.(domain.WaitingTurnEvent); ok && wt.Empty {
 		return string(decoded.Kind()), nil
 	}
+	if domain.ShownAsText(decoded) {
+		return "", nil
+	}
 	projectLegacyEventData(d, decoded)
 	if len(d) == 0 {
 		return string(decoded.Kind()), nil

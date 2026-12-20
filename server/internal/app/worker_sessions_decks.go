@@ -4,7 +4,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"math"
@@ -161,10 +160,10 @@ func (s *WorkerService) clearThreadlessWarningIfWorking(ctx context.Context, c p
 func (s *WorkerService) warnThreadlessCandidate(ctx context.Context, c ports.WorkerThreadlessSession, label string, now time.Time) (int, *pendingThreadEvent, error) {
 	graceMin := int(math.Round(s.cfg.EndWithoutThreadGrace.Minutes()))
 	content := fmt.Sprintf("Session %s has no open thread left and will be terminated in %d min.", label, graceMin)
-	evData, _ := json.Marshal(map[string]any{
-		"session": label,
-		"minutes": graceMin,
-	})
+	warnEvent, evData, evErr := domain.EncodeEventFields(domain.EndWarnedEvent{Minutes: float64(graceMin), Session: label})
+	if evErr != nil {
+		return 0, nil, evErr
+	}
 	var marked bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var txErr error
@@ -173,7 +172,7 @@ func (s *WorkerService) warnThreadlessCandidate(ctx context.Context, c ports.Wor
 			return txErr
 		}
 		if c.LaunchOriginThreadID != nil {
-			_, _, _ = s.repo.InsertSystemMessage(txCtx, *c.LaunchOriginThreadID, content, "end_warned", evData, nil, nil, now)
+			_, _, _ = s.repo.InsertSystemMessage(txCtx, *c.LaunchOriginThreadID, content, warnEvent, evData, nil, nil, now)
 		}
 		// A sleeping session has no process to receive the warning: no breadcrumb
 		// goes to it, and the line stays in the thread's history (#1020).
@@ -253,13 +252,17 @@ func (s *WorkerService) requestThreadlessTermination(ctx context.Context, c port
 			return txErr
 		}
 		if c.LaunchOriginThreadID != nil {
-			evData, _ := json.Marshal(map[string]any{
-				"session": label,
-				"action":  act.ID,
-				"reason":  "no open thread left",
+			endEvent, evData, encErr := domain.EncodeEventFields(domain.EndRequestedEvent{
+				Action:  act.ID,
+				Actor:   domain.SystemEventActor(),
+				Reason:  "no open thread left",
+				Session: label,
 			})
+			if encErr != nil {
+				return encErr
+			}
 			content := fmt.Sprintf("End requested for %s (no open thread left, action #%d).", label, act.ID)
-			_, _, _ = s.repo.InsertSystemMessage(txCtx, *c.LaunchOriginThreadID, content, "end_requested", evData, nil, nil, now)
+			_, _, _ = s.repo.InsertSystemMessage(txCtx, *c.LaunchOriginThreadID, content, endEvent, evData, nil, nil, now)
 		}
 		return nil
 	})
@@ -327,13 +330,15 @@ func (s *WorkerService) RunSilentLaunchTick(ctx context.Context) (int, error) {
 				reported = true
 				if sl.OriginThreadID != nil {
 					delaySec := int(s.cfg.SilentLaunchDelay.Seconds())
-					evData, _ := json.Marshal(map[string]any{
-						"machine":        sl.MachineName,
-						"action":         sl.ActionID,
-						"silent_seconds": delaySec,
+					silent := delaySec
+					doneEvent, evData, encErr := domain.EncodeEventFields(domain.LaunchDoneEvent{
+						Action: sl.ActionID, Machine: sl.MachineName, SilentSeconds: &silent,
 					})
+					if encErr != nil {
+						return encErr
+					}
 					content := fmt.Sprintf("Session spawned on %s (action #%d) did not declare itself within %d s.", sl.MachineName, sl.ActionID, delaySec)
-					_, _, err = s.repo.InsertSystemMessage(txCtx, *sl.OriginThreadID, content, "launch_done", evData, nil, nil, now)
+					_, _, err = s.repo.InsertSystemMessage(txCtx, *sl.OriginThreadID, content, doneEvent, evData, nil, nil, now)
 				}
 				return err
 			})

@@ -296,7 +296,7 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			t.Fatalf("load ready message: %v", err)
 		}
 		_ = json.Unmarshal(evRaw, &evData)
-		if ev != "document" || evData["action"] != "ready" || int(evData["blocs"].(float64)) != 4 || int(evData["fichiers"].(float64)) != 4 {
+		if ev != "document" || evData["action"] != "ready" || int(evData["block_count"].(float64)) != 4 || int(evData["files"].(float64)) != 4 {
 			t.Fatalf("unexpected ready event_data: event=%s data=%v", ev, evData)
 		}
 

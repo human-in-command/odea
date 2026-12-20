@@ -149,38 +149,21 @@ func (rt *Router) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, deckFeedbackActionToJSON(action, deckID, threadID, msgIDPtr, comment, woken))
 }
 
-// deckFeedbackEvent is the event data of the thread message that reports a
-// feedback send. Fields follow the sorted JSON names, the order the former map
-// encoder used; resume and detail are left out when empty.
-type deckFeedbackEvent struct {
-	Detail   string `json:"detail,omitempty"`
-	Document int64  `json:"document"`
-	Fil      int64  `json:"fil"`
-	Par      string `json:"par"`
-	Qui      string `json:"qui"`
-	Resume   string `json:"resume,omitempty"`
-	Retours  bool   `json:"retours"`
-	// Round is the round the feedback closes: the round history dates it there (#136).
-	Round   int    `json:"round"`
-	Titre   string `json:"titre"`
-	Travail bool   `json:"travail"`
-}
-
 // buildDeckFeedbackMessage builds the thread system message of a human sending
 // feedback on a deck, with the event data that carries its summary.
-func buildDeckFeedbackMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, deckFeedbackEvent) {
+func buildDeckFeedbackMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent) {
 	shortSummary, detail := buildFeedbackSummaries(deck, deck.Blocks, remarks)
-	eventData := deckFeedbackEvent{
-		Detail:   detail,
-		Document: deck.ID,
-		Fil:      threadID,
-		Par:      "humain",
-		Qui:      whoName,
-		Resume:   shortSummary,
-		Retours:  true,
+	eventData := domain.DocumentEvent{
+		Actor:      domain.HumanEventActor(whoName),
+		Deck:       true,
+		Detail:     detail,
+		DocumentID: deck.ID,
+		Feedback:   true,
+		// Round is the round the feedback closes: the round history dates it there (#136).
 		Round:    max(deck.Round, 1),
-		Titre:    deck.Title,
-		Travail:  true,
+		Summary:  shortSummary,
+		ThreadID: threadID,
+		Title:    deck.Title,
 	}
 	head := fmt.Sprintf("%s sent feedback on %q", whoName, deck.Title)
 	if shortSummary != "" {
