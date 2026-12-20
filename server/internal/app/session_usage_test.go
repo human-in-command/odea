@@ -370,3 +370,35 @@ func TestGetUIUsageSnapshotSpawnActionIDAndNullFallback(t *testing.T) {
 		t.Fatalf("unexpected fallback launch metadata: %+v %+v", snapMixed.Launches, snapMixed.ThreadSubjects)
 	}
 }
+
+func TestUsageSpawnActionTypeExcludesLaunch(t *testing.T) {
+	t.Parallel()
+	for typ, want := range map[string]bool{"odea/host.session.spawn": true, "spawn": true, "launch": false, "": false} {
+		if got := isUsageSpawnActionType(typ); got != want {
+			t.Fatalf("isUsageSpawnActionType(%q) = %v, want %v", typ, got, want)
+		}
+	}
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	actID, tid := int64(900), int64(51)
+	repo := &sessionUsageStubRepo{
+		sessions: []ports.UsageSessionRow{{ID: 101, Agent: "a1", SpawnActionID: &actID, SpawnActionType: "launch", SpawnRequesterHandle: "coord@box", SpawnOriginThreadID: &tid}},
+	}
+	snap, err := NewSessionService(nil, repo, nil, nil, "test").GetUIUsageSnapshot(context.Background(), 7, now.Add(-24*time.Hour), now, domain.ParseUsageWindow("24h"))
+	if err != nil {
+		t.Fatalf("GetUIUsageSnapshot: %v", err)
+	}
+	if _, ok := snap.Launches[101]; ok {
+		t.Fatalf("launch action must not give a usage launch: %+v", snap.Launches)
+	}
+}
+
+func TestQuotaHistoryRangesOverlap(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	if quotaHistoryRangesOverlap(now.Add(-100*24*time.Hour), now.Add(-90*24*time.Hour), now.Add(-35*24*time.Hour), now) {
+		t.Fatal("far past range must not overlap")
+	}
+	if !quotaHistoryRangesOverlap(now.Add(-40*24*time.Hour), now.Add(-30*24*time.Hour), now.Add(-35*24*time.Hour), now) {
+		t.Fatal("overlapping ranges expected")
+	}
+}

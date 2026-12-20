@@ -108,7 +108,7 @@ func (r *SessionRepo) ListSessionSpawnActions(ctx context.Context, sessionIDs []
 		JOIN actions a ON a.id = s.spawn_action_id
 		               OR (s.spawn_action_id IS NULL AND a.target_session_id = s.id)
 		WHERE s.id = ANY($1::bigint[])
-		  AND a.type IN ('odea/host.session.spawn', 'launch', 'spawn')
+		  AND a.type IN ('odea/host.session.spawn', 'spawn')
 		ORDER BY s.id ASC, a.id ASC
 	`, sessionIDs)
 	if err != nil {

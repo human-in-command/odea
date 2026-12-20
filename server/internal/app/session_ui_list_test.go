@@ -196,7 +196,7 @@ func TestGetUISessionsSnapshotNullSpawnActionFallback(t *testing.T) {
 	if !snap.SpawnedByAgora[1] || !snap.SpawnedByAgora[2] || snap.SpawnedByAgora[3] {
 		t.Fatalf("unexpected SpawnedByAgora: %+v", snap.SpawnedByAgora)
 	}
-	if snap.RequestedLevels[1] != "expert" || snap.RequestedLevels[2] != "basic" || snap.RequestedLevels[3] != "" {
+	if snap.RequestedLevels[1] != "expert" || snap.RequestedLevels[2] != "" || snap.RequestedLevels[3] != "" {
 		t.Fatalf("unexpected RequestedLevels: %+v", snap.RequestedLevels)
 	}
 }
@@ -223,5 +223,33 @@ func TestGetUISessionsSnapshotBestEffortSecondaryErrors(t *testing.T) {
 	}
 	if len(snap.PartsByAgent) != 0 || len(snap.LastMsgBySession) != 0 || len(snap.SpawnedByAgora) != 0 {
 		t.Fatal("expected empty secondary maps on secondary errors")
+	}
+}
+
+func TestGetUISessionsSnapshotRequestedLevelsIgnoreActionTypeAndLegacy(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	other := int64(701)
+	repo := &sessionUIListStubRepo{
+		sessions: []ports.UISessionListRow{
+			{ID: 1, AgentID: 1, MachineID: 10, Code: "o1", StartedAt: now, LastSeenAt: now, SpawnActionID: &other, SpawnActionType: "other", SpawnParameters: []byte(`{"level":"expert"}`)},
+			{ID: 2, AgentID: 1, MachineID: 10, Code: "l1", StartedAt: now, LastSeenAt: now},
+		},
+		openActions: []ports.SessionOpenActionRow{
+			{TargetSessionID: 2, ID: 400, Type: "spawn", State: "done", Parameters: []byte(`{"level":"basic"}`), IsFinished: true, RequestedAt: now},
+		},
+	}
+	snap, err := NewSessionService(nil, repo, nil, nil, "test").GetUISessionsSnapshot(context.Background(), 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if snap.RequestedLevels[1] != "expert" {
+		t.Fatalf("level must come from spawn_action_id whatever its type: %+v", snap.RequestedLevels)
+	}
+	if _, ok := snap.RequestedLevels[2]; ok {
+		t.Fatalf("legacy target_session_id must not give a level: %+v", snap.RequestedLevels)
+	}
+	if snap.SpawnedByAgora[1] || !snap.SpawnedByAgora[2] {
+		t.Fatalf("unexpected SpawnedByAgora: %+v", snap.SpawnedByAgora)
 	}
 }

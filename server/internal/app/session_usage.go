@@ -114,7 +114,7 @@ func (s *SessionService) populateUsageSessionMetadata(ctx context.Context, snap 
 			nullSpawnIDs = append(nullSpawnIDs, r.ID)
 			continue
 		}
-		if !isUISpawnActionType(r.SpawnActionType) {
+		if !isUsageSpawnActionType(r.SpawnActionType) {
 			continue
 		}
 		snap.Launches[r.ID] = SessionLaunchMeta{
@@ -166,19 +166,37 @@ func (s *SessionService) loadUsageQuotaAndSubscriptions(
 	}
 	subUntil := now.UTC()
 	subSince := subUntil.Add(-usageQuotaHistorySpan)
-	qhSince, qhUntil := QuotaHistoryUnionRange(since, until, subSince, subUntil)
-	allQH, err := s.sessions.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, qhSince, qhUntil)
-	if err != nil {
-		return nil
+	var subQH []domain.QuotaHistorySample
+	if quotaHistoryRangesOverlap(since, until, subSince, subUntil) {
+		qhSince, qhUntil := QuotaHistoryUnionRange(since, until, subSince, subUntil)
+		allQH, err := s.sessions.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, qhSince, qhUntil)
+		if err != nil {
+			return nil
+		}
+		snap.QuotaHistory = FilterQuotaHistoryRange(allQH, since, until)
+		subQH = FilterQuotaHistoryRange(allQH, subSince, subUntil)
+	} else {
+		if qh, err := s.sessions.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, since, until); err == nil {
+			snap.QuotaHistory = qh
+		}
+		qh, err := s.sessions.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, subSince, subUntil)
+		if err != nil {
+			return nil
+		}
+		subQH = qh
 	}
-	snap.QuotaHistory = FilterQuotaHistoryRange(allQH, since, until)
-	subQH := FilterQuotaHistoryRange(allQH, subSince, subUntil)
 	accAndSum, err := s.sessions.LoadOwnerUsageAccountsAndSummary(ctx, ownerUserID, now)
 	if err != nil {
 		return nil
 	}
 	sub := s.buildUsageSubscriptionsData(ctx, ownerUserID, now, accAndSum.Accounts, accAndSum.Summary, subQH)
 	return &sub
+}
+
+// quotaHistoryRangesOverlap reports whether the two inclusive ranges share
+// at least one instant, so one read can serve both.
+func quotaHistoryRangesOverlap(aSince, aUntil, bSince, bUntil time.Time) bool {
+	return !aUntil.Before(bSince) && !bUntil.Before(aSince)
 }
 
 // QuotaHistoryUnionRange returns the smallest [from, to] interval covering

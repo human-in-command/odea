@@ -103,12 +103,16 @@ func isUISpawnActionType(actionType string) bool {
 
 func applyUISessionGoldenSpawns(snap *UISessionsSnapshot) {
 	for _, sr := range snap.Sessions {
-		if sr.SpawnActionID == nil || !isUISpawnActionType(sr.SpawnActionType) {
+		if sr.SpawnActionID == nil {
 			continue
 		}
-		snap.SpawnedByAgora[sr.ID] = true
+		// Requested levels come from the action at spawn_action_id whatever
+		// its type; only SpawnedByAgora depends on the action type.
 		if lvl := domain.ParseActionLaunchLevel(sr.SpawnParameters); lvl != "" {
 			snap.RequestedLevels[sr.ID] = lvl
+		}
+		if isUISpawnActionType(sr.SpawnActionType) {
+			snap.SpawnedByAgora[sr.ID] = true
 		}
 	}
 }
@@ -155,12 +159,6 @@ func applyLegacySpawnAction(snap *UISessionsSnapshot, a ports.SessionOpenActionR
 		return
 	}
 	snap.SpawnedByAgora[a.TargetSessionID] = true
-	if _, exists := snap.RequestedLevels[a.TargetSessionID]; exists {
-		return
-	}
-	if lvl := domain.ParseActionLaunchLevel(a.Parameters); lvl != "" {
-		snap.RequestedLevels[a.TargetSessionID] = lvl
-	}
 }
 
 func applyOpenSessionAction(snap *UISessionsSnapshot, a ports.SessionOpenActionRow) {
@@ -243,4 +241,10 @@ func applySessionTakeovers(snap *UISessionsSnapshot, takeovers []ports.SessionTa
 			}
 		}
 	}
+}
+
+// isUsageSpawnActionType matches the spawn action types that give a usage
+// session a launcher and an origin thread (narrower than the list screen).
+func isUsageSpawnActionType(actionType string) bool {
+	return actionType == "odea/host.session.spawn" || actionType == "spawn"
 }
