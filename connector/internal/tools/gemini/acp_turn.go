@@ -46,6 +46,7 @@ func (a *Agent) noteACPTokens(c *conversation, u *acpPromptUsage) {
 		c.Tokens.Output += u.OutputTokens
 		c.Tokens.CacheRead += u.CachedReadTokens
 		c.Tokens.CacheWrite += u.CachedWriteTokens
+		c.Tokens.WithCacheWrite = true
 		c.Tokens.Turns++
 	}
 	// Reconcile: the per-turn usage confirms all steps of the turn already
