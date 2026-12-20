@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
 
@@ -41,7 +42,7 @@ type sessionRuntimeRow struct {
 func (rt *Router) lookupAgentIdentities(ctx context.Context, viewerUserID int64, agentIDs []int64, sessionIDs []int64) (map[int64]agentIdentityRow, map[int64]sessionRuntimeRow) {
 	agents := make(map[int64]agentIdentityRow)
 	sessInfo := make(map[int64]sessionRuntimeRow)
-	if rt.deps.DB == nil {
+	if rt.deps.Messaging == nil {
 		return agents, sessInfo
 	}
 	rt.loadAgentIdentityRows(ctx, viewerUserID, agentIDs, agents)
@@ -60,7 +61,7 @@ func (rt *Router) lookupAgentIdentities(ctx context.Context, viewerUserID int64,
 func (rt *Router) lookupThreadListIdentities(ctx context.Context, viewerUserID int64, agentIDs []int64, sessionIDs []int64) (map[int64]agentIdentityRow, map[int64]sessionRuntimeRow) {
 	agents := make(map[int64]agentIdentityRow, len(agentIDs))
 	sessInfo := make(map[int64]sessionRuntimeRow, len(sessionIDs))
-	if rt.deps.DB == nil {
+	if rt.deps.Messaging == nil {
 		return agents, sessInfo
 	}
 	rt.loadAgentIdentityRows(ctx, viewerUserID, agentIDs, agents)
@@ -78,50 +79,26 @@ func (rt *Router) loadAgentIdentityRows(ctx context.Context, viewerUserID int64,
 	if len(agentIDs) == 0 {
 		return
 	}
-	rows, err := rt.deps.DB.Query(ctx, `
-			SELECT a.id,
-			       CASE
-			         WHEN a.agent_type IN ('human', 'humain') THEN COALESCE(NULLIF(u.display_name, ''), a.name)
-			         WHEN a.agent_type IN ('guest', 'invite') THEN COALESCE(NULLIF(gw.name, ''), a.name)
-			         ELSE a.name
-			       END,
-			       CASE
-			         WHEN a.agent_type IN ('human', 'humain') THEN COALESCE(NULLIF(u.display_name, ''), a.name)
-			         WHEN a.agent_type IN ('guest', 'invite') THEN COALESCE(NULLIF(gw.name, ''), '')
-			         ELSE ''
-			       END,
-			       m.name, a.agent_type, COALESCE(NULLIF(a.repo, ''), 'aucun'),
-			       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
-			       COALESCE(a.user_id, m.owner_user_id, 0),
-			       COALESCE(NULLIF(ou.display_name, ''), ou.login, '')
-			FROM agents a
-			JOIN machines m ON m.id = a.machine_id
-			LEFT JOIN users u ON u.id = a.user_id
-			LEFT JOIN users ou ON ou.id = m.owner_user_id
-			LEFT JOIN LATERAL (
-				SELECT g.name
-				FROM gateways g
-				WHERE g.agent_id = a.id
-				ORDER BY g.id DESC
-				LIMIT 1
-			) gw ON TRUE
-			WHERE a.id = ANY($1::bigint[])
-		`, agentIDs)
+	rows, err := rt.deps.Messaging.ListAgentIdentityRows(ctx, agentIDs)
 	var foreignIDs []int64
 	if err == nil {
-		for rows.Next() {
-			var id int64
-			var row agentIdentityRow
-			if err := rows.Scan(&id, &row.Name, &row.DisplayName, &row.Machine, &row.AgentType, &row.Repo, &row.Handle, &row.OwnerUserID, &row.OwnerDisplayName); err == nil {
-				row.AgentID = id
-				row.AgentType = formatAgentTypeV3(row.AgentType)
-				agents[id] = row
-				if isForeignOwner(viewerUserID, row.OwnerUserID) && !isHumanAgentType(row.AgentType) && !isGatewayParticipant(row.AgentType, row.Machine, row.Handle) {
-					foreignIDs = append(foreignIDs, id)
-				}
+		for _, r := range rows {
+			row := agentIdentityRow{
+				AgentID:          r.AgentID,
+				Name:             r.Name,
+				DisplayName:      r.DisplayName,
+				Machine:          r.Machine,
+				AgentType:        formatAgentTypeV3(r.AgentType),
+				Repo:             r.Repo,
+				Handle:           r.Handle,
+				OwnerUserID:      r.OwnerUserID,
+				OwnerDisplayName: r.OwnerDisplayName,
+			}
+			agents[r.AgentID] = row
+			if isForeignOwner(viewerUserID, row.OwnerUserID) && !domain.IsHumanAgentType(row.AgentType) && !isGatewayParticipant(row.AgentType, row.Machine, row.Handle) {
+				foreignIDs = append(foreignIDs, r.AgentID)
 			}
 		}
-		rows.Close()
 	}
 	if len(foreignIDs) == 0 {
 		return
@@ -141,41 +118,38 @@ func (rt *Router) loadAgentIdentityRows(ctx context.Context, viewerUserID int64,
 // loadSessionRuntimeRows reads the sessions with their runtime state into
 // sessInfo and returns the machines they run on.
 func (rt *Router) loadSessionRuntimeRows(ctx context.Context, sessionIDs []int64, sessInfo map[int64]sessionRuntimeRow) []int64 {
-	rows, err := rt.deps.DB.Query(ctx, `
-			SELECT s.id, COALESCE(s.code, ''), COALESCE(s.role, ''),
-			       a.machine_id, a.agent_type,
-			       s.ended_at, s.last_seen_at, s.model, s.reasoning,
-			       COALESCE(sd.deliverer, s.deliverer), s.deliverer_at, COALESCE(sd.heartbeat_at, s.deliverer_at),
-			       s.capabilities,
-			       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
-			       COALESCE(s.delivery_blocked, ''), s.tool_account_id, COALESCE(ta.provider, ''), COALESCE(ta.label, '')
-			FROM sessions s
-			JOIN agents a ON a.id = s.agent_id
-			LEFT JOIN tool_accounts ta ON ta.id = s.tool_account_id
-			LEFT JOIN session_deliverers sd ON sd.session_id = s.id
-			LEFT JOIN session_metrics sm ON sm.session_id = s.id
-			WHERE s.id = ANY($1::bigint[])
-		`, sessionIDs)
-	machSet := make(map[int64]struct{})
+	rows, err := rt.deps.Messaging.ListSessionRuntimeRows(ctx, sessionIDs)
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		var sr sessionRuntimeRow
-		if err := rows.Scan(
-			&id, &sr.code, &sr.role,
-			&sr.machineID, &sr.agentType,
-			&sr.endedAt, &sr.lastSeenAt, &sr.model, &sr.reasoning,
-			&sr.deliverer, &sr.delivererAt, &sr.heartbeatAt,
-			&sr.caps,
-			&sr.ctxUsed, &sr.ctxMax, &sr.mNature, &sr.mState, &sr.mReason, &sr.mMeasuredAt, &sr.mMeasuredFor,
-			&sr.deliveryBlocked, &sr.toolAccountID, &sr.provider, &sr.accountLabel,
-		); err == nil {
-			sessInfo[id] = sr
-			machSet[sr.machineID] = struct{}{}
+	machSet := make(map[int64]struct{})
+	for _, r := range rows {
+		sessInfo[r.ID] = sessionRuntimeRow{
+			code:            r.Code,
+			role:            r.Role,
+			machineID:       r.MachineID,
+			agentType:       r.AgentType,
+			endedAt:         r.EndedAt,
+			lastSeenAt:      r.LastSeenAt,
+			model:           r.Model,
+			reasoning:       r.Reasoning,
+			deliverer:       r.Deliverer,
+			delivererAt:     r.DelivererAt,
+			heartbeatAt:     r.HeartbeatAt,
+			caps:            r.Caps,
+			ctxUsed:         r.CtxUsed,
+			ctxMax:          r.CtxMax,
+			mNature:         r.MNature,
+			mState:          r.MState,
+			mReason:         r.MReason,
+			mMeasuredAt:     r.MMeasuredAt,
+			mMeasuredFor:    r.MMeasuredFor,
+			deliveryBlocked: r.DeliveryBlocked,
+			toolAccountID:   r.ToolAccountID,
+			provider:        r.Provider,
+			accountLabel:    r.AccountLabel,
 		}
+		machSet[r.MachineID] = struct{}{}
 	}
 	machIDs := make([]int64, 0, len(machSet))
 	for mid := range machSet {
@@ -206,21 +180,18 @@ func (rt *Router) addSessionMachineState(ctx context.Context, machIDs []int64, s
 
 // loadSessionListRows reads only what thread lists need of a session.
 func (rt *Router) loadSessionListRows(ctx context.Context, sessionIDs []int64, sessInfo map[int64]sessionRuntimeRow) {
-	rows, err := rt.deps.DB.Query(ctx, `
-			SELECT s.id, COALESCE(s.code, ''), COALESCE(s.role, ''), s.model, s.tool_account_id, COALESCE(ta.provider, ''), COALESCE(ta.label, '')
-			FROM sessions s
-			LEFT JOIN tool_accounts ta ON ta.id = s.tool_account_id
-			WHERE s.id = ANY($1::bigint[])
-		`, sessionIDs)
+	rows, err := rt.deps.Messaging.ListSessionListRows(ctx, sessionIDs)
 	if err != nil {
 		return
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		var sr sessionRuntimeRow
-		if err := rows.Scan(&id, &sr.code, &sr.role, &sr.model, &sr.toolAccountID, &sr.provider, &sr.accountLabel); err == nil {
-			sessInfo[id] = sr
+	for _, r := range rows {
+		sessInfo[r.ID] = sessionRuntimeRow{
+			code:          r.Code,
+			role:          r.Role,
+			model:         r.Model,
+			toolAccountID: r.ToolAccountID,
+			provider:      r.Provider,
+			accountLabel:  r.AccountLabel,
 		}
 	}
 }

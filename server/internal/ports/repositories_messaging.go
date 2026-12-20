@@ -18,6 +18,9 @@ type MessagingRepository interface {
 	DecisionRepository
 	UIMessagePostRepository
 	ThreadViewRepository
+	ThreadActivityRepository
+	ThreadIdentityLookupRepository
+	ThreadInvitesDeliveryRepository
 	RequestDetailRepository
 	ThreadDecisionsRepository
 	ThreadDetailListRepository
