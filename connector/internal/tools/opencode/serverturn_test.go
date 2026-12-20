@@ -388,8 +388,8 @@ func TestFinishServerRecoversAssistantTextAfterSteering(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := ParseOutput(string(b))
-	if r.Text != "STEERED_OK" {
-		t.Fatalf("got %q, want %q", r.Text, "STEERED_OK")
+	if r.Text != "beta\ngamma\nSTEERED_OK" {
+		t.Fatalf("got %q, want %q", r.Text, "beta\ngamma\nSTEERED_OK")
 	}
 	port := &outputPort{output: string(b)}
 	if !port.Complete() || !port.EnteredHands()["9-1"] {
@@ -421,10 +421,11 @@ func TestLastAssistantText(t *testing.T) {
 	}
 	msgs = append(msgs,
 		sessionMessage{ID: "m4", Role: "assistant", Text: "a2"},
-		sessionMessage{ID: "m5", Role: "assistant", Text: "a3"},
+		sessionMessage{ID: "m5", Role: "user", Text: "[odea-hand:9-1 msgs:77]\n\nsteer"},
+		sessionMessage{ID: "m6", Role: "assistant", Text: "a3"},
 	)
 	if got := lastAssistantText(msgs); got != "a2\na3" {
-		t.Fatalf("multiple assistant parts: got %q", got)
+		t.Fatalf("steered turn: got %q, want %q", got, "a2\na3")
 	}
 }
 
