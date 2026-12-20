@@ -78,7 +78,9 @@ export interface ActivityHistorySliceJSON {
   output: number;
   cache_read: number;
   cache_write: number;
+  cache_write_measure: Apiv3MeasureState;
   requests: number;
+  requests_measure: Apiv3MeasureState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.activityLastHourJSON */
@@ -89,7 +91,9 @@ export interface ActivityLastHourJSON {
   output: number;
   cache_read: number;
   cache_write: number;
-  requests: number;
+  cache_write_measure: Apiv3MeasureState;
+  requests: number | null;
+  requests_measure: Apiv3MeasureState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.activityMachineJSON */
@@ -451,6 +455,9 @@ export interface Apiv3InstallationVerifyResponse {
   linked?: string;
   merged_into?: string;
 }
+
+/** Go: odea/shared/apiv3.MeasureState */
+export type Apiv3MeasureState = 'measured' | 'not_reported';
 
 /** Go: odea/shared/apiv3.OnboardingTarget */
 export interface Apiv3OnboardingTarget {
@@ -3097,7 +3104,9 @@ export interface DomainUsageReasoningSlice {
   output: number;
   cache_read: number;
   cache_write: number;
+  cache_write_measure: Apiv3MeasureState;
   requests: number;
+  requests_measure: Apiv3MeasureState;
   bars: [number, number, number, number, number][] | null;
 }
 
@@ -6487,10 +6496,12 @@ export interface SessionQuotaWindowJSON {
 export interface SessionUsageSummaryJSON {
   at: string | null;
   cache_read: number;
-  cache_write: number;
+  cache_write: number | null;
+  cache_write_measure: Apiv3MeasureState;
   input: number;
   output: number;
-  requests: number;
+  requests: number | null;
+  requests_measure: Apiv3MeasureState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.sessionWakeupSummaryJSON */
@@ -8252,7 +8263,9 @@ export interface UiQuotaUsage7d {
   output: number;
   cache_read: number;
   cache_write: number;
+  cache_write_measure: Apiv3MeasureState;
   requests: number;
+  requests_measure: Apiv3MeasureState;
   sessions: number;
   daily: number[] | null;
 }
@@ -8264,7 +8277,9 @@ export interface UiQuotaUsageSummary {
   output: number;
   cache_read: number;
   cache_write: number;
+  cache_write_measure: Apiv3MeasureState;
   requests: number;
+  requests_measure: Apiv3MeasureState;
   sessions: number;
 }
 
@@ -8504,8 +8519,10 @@ export interface UiSessionUsage {
   output: number | null;
   cache_read: number | null;
   cache_write: number | null;
+  cache_write_measure: Apiv3MeasureState;
   tokens: number;
   requests: number | null;
+  requests_measure: Apiv3MeasureState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiSessionUser */
@@ -8696,6 +8713,7 @@ export interface UiUsageModelGroup {
   sessions: number;
   tokens: number;
   requests: number;
+  requests_measure: Apiv3MeasureState;
   color: number | null;
 }
 
@@ -8705,6 +8723,7 @@ export interface UiUsageNamedGroup {
   sessions: number;
   tokens: number;
   requests: number;
+  requests_measure: Apiv3MeasureState;
   color: number | null;
 }
 
@@ -8760,6 +8779,7 @@ export interface UiUsageSessionItem {
   output: number;
   cache_read: number;
   cache_write: number;
+  cache_write_measure: Apiv3MeasureState;
   context_used: number | null;
   context_max: number | null;
   context_nature: string | null;
@@ -8779,6 +8799,7 @@ export interface UiUsageThreadGroup {
   sessions: number;
   tokens: number;
   requests: number;
+  requests_measure: Apiv3MeasureState;
   color: number | null;
 }
 
@@ -8788,11 +8809,13 @@ export interface UiUsageTotals {
   open: number;
   tokens: number;
   requests: number;
+  requests_measure: Apiv3MeasureState;
   engines: Record<string, number> | null;
   input: number;
   output: number;
   cache_read: number;
   cache_write: number;
+  cache_write_measure: Apiv3MeasureState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiUserJSON */
