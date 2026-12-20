@@ -244,6 +244,7 @@ type UIRepository interface {
 	GetUserProfile(ctx context.Context, userID int64) (UIUserProfile, error)
 	GetForYou(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (UIForYouData, error)
 	GetForYouWithoutAlerts(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (UIForYouData, error)
+	ListForYouProjectAlerts(ctx context.Context, userID int64) ([]UIProjectAlert, error)
 	GetOverviewCounts(ctx context.Context, userID int64, onlineSince time.Time) (UIOverviewCounts, error)
 	GetNetworkGraph(ctx context.Context, userID int64, since time.Time, onlineSince time.Time) (UINetworkGraph, error)
 	ListActivity(ctx context.Context, userID int64, platformAdmin bool, filter UIActivityFilter) ([]UIActivityEntry, error)

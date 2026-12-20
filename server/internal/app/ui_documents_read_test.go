@@ -160,15 +160,15 @@ func TestListDeckToReviewCounts(t *testing.T) {
 func TestLoadDeckNewsBulkDeduplicationAndActors(t *testing.T) {
 	repo := &uiDocsReadTestRepo{
 		newsRefs: []ports.DeckNewsRef{
-			{Kind: "add", BlockID: 100, DeckID: 1, ActorAgentID: 2},   // counted as added
-			{Kind: "add", BlockID: 101, DeckID: 1, ActorAgentID: 10},  // self-agent: ignored
-			{Kind: "mod", BlockID: 100, DeckID: 1, ActorAgentID: 2},   // already added in same window: not double-counted
-			{Kind: "mod", BlockID: 102, DeckID: 1, ActorAgentID: 3},   // counted as modified
-			{Kind: "mod", BlockID: 103, DeckID: 1, ActorAgentID: 10},  // self-agent: ignored
-			{Kind: "rem", DeckID: 1, ActorAgentID: 10, IsHuman: true}, // self-agent: ignored
-			{Kind: "rem", DeckID: 1, ActorAgentID: 4, IsHuman: true},  // human remark
-			{Kind: "rem", DeckID: 1, ActorAgentID: 5, IsHuman: false}, // agent reply
-			{Kind: "rem", DeckID: 1, ActorAgentID: 6, IsHuman: false}, // agent reply
+			{Kind: ports.DeckNewsAdd, BlockID: 100, DeckID: 1, ActorAgentID: 2},      // counted as added
+			{Kind: ports.DeckNewsAdd, BlockID: 101, DeckID: 1, ActorAgentID: 10},     // self-agent: ignored
+			{Kind: ports.DeckNewsMod, BlockID: 100, DeckID: 1, ActorAgentID: 2},      // already added in same window: not double-counted
+			{Kind: ports.DeckNewsMod, BlockID: 102, DeckID: 1, ActorAgentID: 3},      // counted as modified
+			{Kind: ports.DeckNewsMod, BlockID: 103, DeckID: 1, ActorAgentID: 10},     // self-agent: ignored
+			{Kind: ports.DeckNewsRemark, DeckID: 1, ActorAgentID: 10, IsHuman: true}, // self-agent: ignored
+			{Kind: ports.DeckNewsRemark, DeckID: 1, ActorAgentID: 4, IsHuman: true},  // human remark
+			{Kind: ports.DeckNewsRemark, DeckID: 1, ActorAgentID: 5, IsHuman: false}, // agent reply
+			{Kind: ports.DeckNewsRemark, DeckID: 1, ActorAgentID: 6, IsHuman: false}, // agent reply
 		},
 	}
 	svc := NewContentService(uiDocsTestTx{}, repo, nil, nil, domain.SecretKeyRing{})

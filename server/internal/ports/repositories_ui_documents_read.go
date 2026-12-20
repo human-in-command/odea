@@ -58,9 +58,21 @@ type DeckToReviewBlockRow struct {
 	Content         *string
 }
 
+// DeckNewsKind is the closed list of unread deck news categories.
+type DeckNewsKind string
+
+const (
+	// DeckNewsAdd is an unread block addition.
+	DeckNewsAdd DeckNewsKind = "add"
+	// DeckNewsMod is an unread version edit of an existing block.
+	DeckNewsMod DeckNewsKind = "mod"
+	// DeckNewsRemark is an unread remark or reply.
+	DeckNewsRemark DeckNewsKind = "rem"
+)
+
 // DeckNewsRef identifies an unread block addition, version edit, or remark for deck news aggregation.
 type DeckNewsRef struct {
-	Kind         string // "add", "mod", or "rem"
+	Kind         DeckNewsKind
 	BlockID      int64
 	DeckID       int64
 	ActorAgentID int64

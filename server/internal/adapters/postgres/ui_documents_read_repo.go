@@ -191,13 +191,13 @@ func (r *ContentRepo) ListDeckNewsRefs(ctx context.Context, userID int64, deckID
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT 'add' AS kind, b.id AS block_id, b.deck_id, b.created_by AS actor_agent_id, FALSE AS is_human
+		SELECT $3::text AS kind, b.id AS block_id, b.deck_id, b.created_by AS actor_agent_id, FALSE AS is_human
 		FROM blocks b
 		LEFT JOIN deck_reads dr ON dr.deck_id = b.deck_id AND dr.user_id = $1
 		WHERE b.deck_id = ANY($2::bigint[])
 		  AND b.id > COALESCE(dr.max_block_id, 0)
 		UNION ALL
-		SELECT 'mod' AS kind, v.block_id, b.deck_id, v.by_agent AS actor_agent_id, FALSE AS is_human
+		SELECT $4::text AS kind, v.block_id, b.deck_id, v.by_agent AS actor_agent_id, FALSE AS is_human
 		FROM block_versions v
 		JOIN blocks b ON b.id = v.block_id
 		LEFT JOIN deck_reads dr ON dr.deck_id = b.deck_id AND dr.user_id = $1
@@ -205,13 +205,13 @@ func (r *ContentRepo) ListDeckNewsRefs(ctx context.Context, userID int64, deckID
 		  AND v.id > COALESCE(dr.max_version_id, 0)
 		  AND v.operation <> 'add'
 		UNION ALL
-		SELECT 'rem' AS kind, 0::bigint AS block_id, r.deck_id, r.by_agent AS actor_agent_id, (a.agent_type = 'human') AS is_human
+		SELECT $5::text AS kind, 0::bigint AS block_id, r.deck_id, r.by_agent AS actor_agent_id, (a.agent_type = 'human') AS is_human
 		FROM block_remarks r
 		JOIN agents a ON a.id = r.by_agent
 		LEFT JOIN deck_reads dr ON dr.deck_id = r.deck_id AND dr.user_id = $1
 		WHERE r.deck_id = ANY($2::bigint[])
 		  AND r.id > COALESCE(dr.max_remark_id, 0)
-	`, userID, deckIDs)
+	`, userID, deckIDs, string(ports.DeckNewsAdd), string(ports.DeckNewsMod), string(ports.DeckNewsRemark))
 	if err != nil {
 		return nil, fmt.Errorf("query deck news refs: %w", err)
 	}

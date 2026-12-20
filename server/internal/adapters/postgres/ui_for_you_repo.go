@@ -17,6 +17,12 @@ func (r *UIRepo) GetForYouWithoutAlerts(ctx context.Context, userID int64, platf
 	return r.getForYou(ctx, userID, platformAdmin, now, false)
 }
 
+// ListForYouProjectAlerts loads only the open project alerts, for the fallback
+// used when ProjectsService cannot supply them.
+func (r *UIRepo) ListForYouProjectAlerts(ctx context.Context, userID int64) ([]ports.UIProjectAlert, error) {
+	return r.loadForYouProjectAlerts(ctx, userID)
+}
+
 func (r *UIRepo) getForYou(ctx context.Context, userID int64, platformAdmin bool, now time.Time, includeAlerts bool) (ports.UIForYouData, error) {
 	out := ports.UIForYouData{
 		PendingRequests:    make([]ports.UIPendingRequest, 0),

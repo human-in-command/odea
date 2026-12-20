@@ -178,6 +178,9 @@ func (f *fakeUIRepo) GetForYou(context.Context, int64, bool, time.Time) (ports.U
 func (f *fakeUIRepo) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (ports.UIForYouData, error) {
 	return f.forYou, nil
 }
+func (f *fakeUIRepo) ListForYouProjectAlerts(context.Context, int64) ([]ports.UIProjectAlert, error) {
+	return f.forYou.ProjectAlerts, nil
+}
 func (f *fakeUIRepo) GetOverviewCounts(context.Context, int64, time.Time) (ports.UIOverviewCounts, error) {
 	return f.counts, nil
 }

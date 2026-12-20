@@ -92,7 +92,7 @@ func collectAddedDeckBlocks(
 ) map[int64]map[int64]struct{} {
 	addedByDeck := make(map[int64]map[int64]struct{})
 	for _, ref := range refs {
-		if ref.Kind != "add" {
+		if ref.Kind != ports.DeckNewsAdd {
 			continue
 		}
 		if _, isSelf := selfIDs[ref.ActorAgentID]; isSelf {
@@ -115,7 +115,7 @@ func collectModifiedDeckBlocks(
 ) map[int64]map[int64]struct{} {
 	modifiedByDeck := make(map[int64]map[int64]struct{})
 	for _, ref := range refs {
-		if ref.Kind != "mod" {
+		if ref.Kind != ports.DeckNewsMod {
 			continue
 		}
 		if _, isSelf := selfIDs[ref.ActorAgentID]; isSelf {
@@ -142,7 +142,7 @@ func accumulateDeckRemarkNews(
 	selfIDs map[int64]struct{},
 ) {
 	for _, ref := range refs {
-		if ref.Kind != "rem" {
+		if ref.Kind != ports.DeckNewsRemark {
 			continue
 		}
 		if _, isSelf := selfIDs[ref.ActorAgentID]; isSelf {

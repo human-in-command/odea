@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -31,6 +32,11 @@ type stubForYouPerfUIRepo struct {
 	availCalls      int
 	availTeams      []int64
 	availByTeam     map[int64]map[int64]string
+	projectAlerts   []ports.UIProjectAlert
+}
+
+func (r *stubForYouPerfUIRepo) ListForYouProjectAlerts(context.Context, int64) ([]ports.UIProjectAlert, error) {
+	return r.projectAlerts, nil
 }
 
 func (r *stubForYouPerfUIRepo) ListForYouCompactions(context.Context, int64) ([]ports.UIForYouCompactionRow, error) {
@@ -51,6 +57,7 @@ func (r *stubForYouPerfUIRepo) ListAgentAvailabilityRefsByTeams(_ context.Contex
 type stubForYouPerfProjectsRepo struct {
 	ports.ProjectsRepository
 	alerts     []ports.ForYouOpenAlertRow
+	alertsErr  error
 	keysCalled bool
 }
 
@@ -58,6 +65,9 @@ func (r *stubForYouPerfProjectsRepo) ListDisputedRepositories(context.Context, i
 	return nil, nil
 }
 func (r *stubForYouPerfProjectsRepo) ListForYouOpenAlerts(context.Context, int64) ([]ports.ForYouOpenAlertRow, error) {
+	if r.alertsErr != nil {
+		return nil, r.alertsErr
+	}
 	return r.alerts, nil
 }
 func (r *stubForYouPerfProjectsRepo) ListRepositoryKeysByIDs(context.Context, []int64) (map[int64]string, error) {
@@ -171,4 +181,29 @@ func TestLoadForYouProjectAlertsUsesServiceRepositoryKey(t *testing.T) {
 	if len(got) != 1 || got[0].RepositoryKey != "git.example.test/org/repo44" || got[0].DisplayName != "Repo 44" {
 		t.Fatalf("unexpected project alerts: %+v", got)
 	}
+}
+
+func TestLoadForYouProjectAlertsFallsBackToUIAlertsOnServiceError(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	clk := ports.NewFakeClock(now)
+	projRepo := &stubForYouPerfProjectsRepo{alertsErr: errors.New("transient")}
+	uiRepo := &stubForYouPerfUIRepo{projectAlerts: []ports.UIProjectAlert{
+		{ID: 5, RepositoryID: 44, RepositoryKey: "git.example.test/org/repo44", RepositoryName: "Repo 44", Kind: "dispute_unanswered", CreatedAt: now},
+	}}
+	rt := &Router{deps: Dependencies{
+		Clock:    clk,
+		UI:       app.NewUIService(uiRepo, clk, "test"),
+		Projects: app.NewProjectsService(nil, projRepo, clk),
+	}}
+
+	// The dashboard data was loaded without alerts (GetForYouWithoutAlerts).
+	got := rt.loadForYouProjectAlerts(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 7}, ports.UIForYouData{}, now)
+	if len(got) != 1 || got[0].RepositoryKey != "git.example.test/org/repo44" {
+		t.Fatalf("expected the UI alerts as fallback, got %+v", got)
+	}
+}
+
+func (r *stubForYouPerfProjectsRepo) ListRepositoryAlertDiffs(context.Context, []int64) (map[int64][]byte, error) {
+	return map[int64][]byte{}, nil
 }

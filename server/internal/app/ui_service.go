@@ -127,6 +127,15 @@ func (s *UIService) GetForYouWithoutAlerts(ctx context.Context, actor domain.Act
 	return s.getForYou(ctx, actor, s.repo.GetForYouWithoutAlerts)
 }
 
+// ForYouProjectAlerts loads only the open project alerts of the actor.
+func (s *UIService) ForYouProjectAlerts(ctx context.Context, actor domain.Actor) ([]ports.UIProjectAlert, error) {
+	userID, _, err := requireUIActor(actor)
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.ListForYouProjectAlerts(ctx, userID)
+}
+
 func (s *UIService) getForYou(
 	ctx context.Context,
 	actor domain.Actor,

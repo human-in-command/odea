@@ -361,9 +361,16 @@ func (rt *Router) loadForYouProjectAlerts(ctx context.Context, actor domain.Acto
 			return out
 		}
 	}
-	alertDiffs := rt.loadProjectAlertDiffs(ctx, data.ProjectAlerts)
-	alerts := make([]forYouProjectAlertJSON, 0, len(data.ProjectAlerts))
-	for _, a := range data.ProjectAlerts {
+	projectAlerts := data.ProjectAlerts
+	if len(projectAlerts) == 0 && rt.deps.Projects != nil && rt.deps.UI != nil && actor.UserID > 0 {
+		// The dashboard data was loaded without alerts: load them now.
+		if loaded, err := rt.deps.UI.ForYouProjectAlerts(ctx, actor); err == nil {
+			projectAlerts = loaded
+		}
+	}
+	alertDiffs := rt.loadProjectAlertDiffs(ctx, projectAlerts)
+	alerts := make([]forYouProjectAlertJSON, 0, len(projectAlerts))
+	for _, a := range projectAlerts {
 		alerts = append(alerts, buildForYouProjectAlertFallback(a, alertDiffs[a.ID]))
 	}
 	return alerts
