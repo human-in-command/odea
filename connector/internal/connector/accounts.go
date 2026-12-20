@@ -10,7 +10,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 	"odea/shared/apiv3"
 )
 
@@ -26,9 +25,9 @@ func (c *Connector) accountState(f contract.Provider, cpt contract.LocalAccount)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if key == "" {
-		return "detecte"
+		return "detected"
 	}
-	return ChosenState(c.choices, "comptes", key)
+	return ChosenState(c.choices, "tool_accounts", key)
 }
 
 // AccountItems follows `items_comptes`: the machine's accounts, except
@@ -84,7 +83,7 @@ func (c *Connector) accountsWait(now time.Time) time.Duration {
 func (c *Connector) itemsAndKeys(read, probe bool) (out []*pyjson.Object, keys []string, requests int) {
 	for _, x := range c.accounts() {
 		currentState := c.accountState(x.f, x.c)
-		if currentState == "exclu" {
+		if currentState == "excluded" {
 			continue
 		}
 		key := c.AccountKey(x.f, x.c)
@@ -96,7 +95,7 @@ func (c *Connector) itemsAndKeys(read, probe bool) (out []*pyjson.Object, keys [
 		}
 		item := pyjson.O("provider", x.f.Name(), "provider_label", x.f.Label(), "label", x.c.Label,
 			"type", x.c.Type, "tools", toolList, "identifier", textOrNone(x.f.Identifier(x.c)),
-			"state", words.Wire(words.Inventory, currentState),
+			"state", currentState,
 			"contract", contract.CONTRACT, "present", p, "missing", a, "quotas", []any{}, "plan", nil, "error", nil, "error_code", nil)
 		if tier := resolveBillingTier(x.c, ""); tier != "" {
 			item.Set("billing_tier", tier)

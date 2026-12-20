@@ -43,7 +43,7 @@ type Service struct {
 	Tools        []contract.Tool
 	Grammar      *grammar.Grammar
 	Journal      func(string)
-	// ToolState: the state the user chose for the tool (`exclu`: refused).
+	// ToolState: the state the user chose for the tool (`excluded`: refused).
 	ToolState func(tool string) string
 	Signals   map[string]Signal
 	// Download: abinary GET on behalf of a session (`odea attachment`); nil:
@@ -374,7 +374,7 @@ func (sv *Service) handle(req any, pid int, aPID bool, u *use) (out *pyjson.Obje
 		return sv.rep(grammar.REFUSAL, "refusal connector_error: "+typeLabel(err)+" in \""+name+"\" → retry; if it comes back, tell the machine's owner", nil)
 	}
 	u.session = ident.SessionID
-	if sv.ToolState != nil && ident.AgentType != "" && sv.ToolState(ident.AgentType) == "exclu" {
+	if sv.ToolState != nil && ident.AgentType != "" && sv.ToolState(ident.AgentType) == "excluded" {
 		u.slug = "excluded_tool"
 		sv.journal(fmt.Sprintf("command %s refused: tool %s excluded", name, ident.AgentType))
 		return sv.rep(grammar.REFUSAL, "refusal excluded_tool: "+ident.AgentType+" is excluded by the owner on this "+

@@ -132,7 +132,7 @@ func (l *Deliverer) ResumePending() []int64 {
 	l.mu.Unlock()
 	var resumedList []int64
 	for _, raw := range todo {
-		if l.toolState(pyjson.Str(raw["tool"])) == "exclu" {
+		if l.toolState(pyjson.Str(raw["tool"])) == "excluded" {
 			continue // the owner may allow the tool again
 		}
 		sig, err := ReadSignal(raw)

@@ -474,7 +474,7 @@
    },
    "pid": 4242,
    "script": [],
-   "etat_outil": "exclu",
+   "etat_outil": "excluded",
    "appels": [],
    "reponse": {
     "v": 2,

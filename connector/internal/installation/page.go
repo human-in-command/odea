@@ -274,7 +274,7 @@ type validation struct {
 
 func (p *Page) checkName(w http.ResponseWriter, name string) {
 	if p.Detection.Enrolled || p.Detection.verify == nil {
-		p.json(w, http.StatusOK, map[string]any{"machine": name, "etat": NameUnverifiable, "message": ""})
+		p.json(w, http.StatusOK, map[string]any{"machine": name, "state": NameUnverifiable, "message": ""})
 		return
 	}
 	if !ValidMachineName(name) {

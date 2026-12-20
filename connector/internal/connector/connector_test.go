@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
 )
 
@@ -53,7 +54,7 @@ func TestChoicesAndRules(t *testing.T) {
 	cfg, _ := pyjson.Load([]byte(`{"outils": {"claude-code": "confirme", "zcode": "bizarre"},
 		"racines": {"/a": "confirme", "/c": "exclu"}, "comptes": {}, "version": "v1", "machine": "host"}`))
 	ch := ReadChoices(servedConfig(cfg))
-	if ChosenState(ch, "outils", "claude-code") != "confirme" || ChosenState(ch, "outils", "zcode") != "detecte" {
+	if ChosenState(ch, "tools", "claude-code") != "confirmed" || ChosenState(ch, "tools", "zcode") != "detected" {
 		t.Errorf("%v", ch)
 	}
 	r := EffectiveRules(&contract.Rules{Roots: []string{"/a", "/b", "/c"}}, ch)
@@ -146,5 +147,59 @@ func TestRequestedIsolation(t *testing.T) {
 	}
 	if requestedIsolation(pyjson.O()) != "" {
 		t.Error("absent : sur le dépôt")
+	}
+}
+
+func TestLocalDetectionUsesEnglishKeys(t *testing.T) {
+	tool := &compatFakeTool{
+		name: "claude-code",
+		inst: &contract.Installation{Tool: "claude-code", Binary: "/usr/bin/claude", Version: "2.1.250"},
+	}
+	c := &Connector{
+		Conf:          pyjson.New(),
+		Machine:       machine.LocalePath(),
+		Tools:         []contract.Tool{tool},
+		Providers:     []contract.Provider{keyedProvider{"k:1", "claude-code"}},
+		Journal:       func(string) {},
+		choices:       ReadChoices(nil),
+		states:        map[string]string{"claude-code": "confirmed"},
+		installations: map[string]*contract.Installation{},
+		repos:         map[string]repos{},
+	}
+	d := LocalDetection(c)
+	for _, key := range []string{"system", "machine_adapter", "machine", "inventory", "installations", "sessions", "accounts"} {
+		if !d.Has(key) {
+			t.Fatalf("missing top-level key %q in LocalDetection: %s", key, pyjson.Dumps(d, -1))
+		}
+	}
+	for _, oldKey := range []string{"systeme", "adaptateur_machine", "inventaire", "comptes"} {
+		if d.Has(oldKey) {
+			t.Fatalf("unexpected French top-level key %q in LocalDetection", oldKey)
+		}
+	}
+	inst := pyjson.Obj(pyjson.Obj(d.Get("installations")).Get("claude-code"))
+	if inst == nil {
+		t.Fatalf("missing claude-code installation in %s", pyjson.Dumps(d, -1))
+	}
+	for _, key := range []string{"state", "binary", "version", "present", "missing", "repositories", "stale"} {
+		if !inst.Has(key) {
+			t.Fatalf("missing installation key %q: %s", key, pyjson.Dumps(inst, -1))
+		}
+	}
+	if inst.Get("state") != "confirmed" {
+		t.Fatalf("state = %v, want confirmed", inst.Get("state"))
+	}
+	accs := pyjson.List(d.Get("accounts"))
+	if len(accs) != 1 {
+		t.Fatalf("accounts = %v, want 1", accs)
+	}
+	acc := pyjson.Obj(accs[0])
+	for _, key := range []string{"provider", "label", "state", "identifier", "present", "missing"} {
+		if !acc.Has(key) {
+			t.Fatalf("missing account key %q: %s", key, pyjson.Dumps(acc, -1))
+		}
+	}
+	if acc.Get("state") != "detected" {
+		t.Fatalf("account state = %v, want detected", acc.Get("state"))
 	}
 }

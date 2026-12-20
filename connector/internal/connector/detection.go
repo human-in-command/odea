@@ -14,7 +14,6 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 	"odea/shared/apiv3"
 )
 
@@ -29,7 +28,7 @@ func (c *Connector) servedLocked() []string {
 	var out []string
 	for _, o := range c.Tools {
 		n := o.Name()
-		if c.states[n] != "exclu" && (c.installations[n] != nil || c.states[n] == "confirme") {
+		if c.states[n] != "excluded" && (c.installations[n] != nil || c.states[n] == "confirmed") {
 			out = append(out, n)
 		}
 	}
@@ -136,29 +135,29 @@ func (c *Connector) Inventory() *pyjson.Object {
 		inst := c.installations[n]
 		currentState := c.states[n]
 		if currentState == "" {
-			currentState = "detecte"
+			currentState = "detected"
 		}
-		if inst == nil && currentState == "detecte" {
+		if inst == nil && currentState == "detected" {
 			continue
 		}
 		var v, sv any
 		if inst != nil {
 			v, sv = textOrNone(inst.Version), textOrNone(inst.SourceVersion)
 		}
-		toolList = append(toolList, pyjson.O("tool", n, "state", words.Wire(words.Inventory, currentState),
+		toolList = append(toolList, pyjson.O("tool", n, "state", currentState,
 			"installed", inst != nil, "version", v, "source_version", sv))
 	}
 	roots := []any{}
 	if c.rules != nil {
 		for _, r := range c.rules.Candidates {
-			roots = append(roots, pyjson.O("path", r, "state", words.Wire(words.Inventory, ChosenState(c.choices, "racines", r))))
+			roots = append(roots, pyjson.O("path", r, "state", ChosenState(c.choices, "roots", r)))
 		}
 	}
 	c.mu.Unlock()
 	accountList := []any{}
 	for _, x := range c.accounts() {
 		accountList = append(accountList, pyjson.O("provider", x.f.Name(), "label", x.c.Label,
-			"state", words.Wire(words.Inventory, c.accountState(x.f, x.c)), "stable_identifier", x.f.Identifier(x.c) != ""))
+			"state", c.accountState(x.f, x.c), "stable_identifier", x.f.Identifier(x.c) != ""))
 	}
 	return pyjson.O("tools", toolList, "roots", roots, "tool_accounts", accountList)
 }
@@ -183,15 +182,15 @@ func (c *Connector) InstallationCapabilities(name string) map[string]contract.St
 		states[CapLaunch] = y
 	}
 	if currentState == "" {
-		currentState = "detecte"
+		currentState = "detected"
 	}
-	if currentState == "exclu" {
+	if currentState == "excluded" {
 		for k := range states {
 			states[k] = contract.No{Reason: IsExcluded, Kind: apiv3.CapabilityUnavailable}
 		}
 		return states
 	}
-	if currentState != "confirme" {
+	if currentState != "confirmed" {
 		for _, k := range Operations {
 			if _, ok := states[k].(contract.Yes); ok {
 				states[k] = contract.No{Reason: ToConfirm, Kind: apiv3.CapabilityUnavailable}
@@ -372,10 +371,10 @@ func DetectionWithAgora(c *Connector) (*pyjson.Object, error) {
 	for _, it := range c.AccountItems(false) {
 		accountList = append(accountList, it)
 	}
-	return pyjson.O("declaration", c.DeclarationBody(), "sessions", elements, "comptes", accountList), nil
+	return pyjson.O("declaration", c.DeclarationBody(), "sessions", elements, "accounts", accountList), nil
 }
 
-// -- --detecter --
+// -- --detect --
 
 // LocalDetection follows `detection_locale`: what the connector knows of
 // this machine, without Odea (so without the owner's choices: everything
@@ -401,9 +400,9 @@ func LocalDetection(c *Connector) *pyjson.Object {
 			}
 		}
 		p, a := ToOrderedDeclaration(c.InstallationCapabilities(name))
-		installations.Set(name, pyjson.O("etat", currentState, "binaire", bin, "version", ver,
+		installations.Set(name, pyjson.O("state", currentState, "binary", bin, "version", ver,
 			"compatibility", compat,
-			"presentes", p, "absentes", a, "depots", n, "perimes", staleViewOf(c.Stale(name))))
+			"present", p, "missing", a, "repositories", n, "stale", staleViewOf(c.Stale(name))))
 	}
 	// generic (it used to be only Claude Code, through
 	// `(*claude.Claude).Registry()`) — any contract.ListsSessions capability
@@ -430,17 +429,17 @@ func LocalDetection(c *Connector) *pyjson.Object {
 			if el.Version != "" {
 				v = el.Version
 			}
-			sessions = append(sessions, pyjson.O("outil", o.Name(), "pid", s.PID, "version", v,
-				"oui", sortList(el.Present), "non", el.Missing, "mesures", el.Metrics.View()))
+			sessions = append(sessions, pyjson.O("tool", o.Name(), "pid", s.PID, "version", v,
+				"present", sortList(el.Present), "missing", el.Missing, "metrics", el.Metrics.View()))
 		}
 	}
 	for _, it := range c.AccountItems(false) {
 		ident, _ := it.Get("identifier").(string)
-		accountList = append(accountList, pyjson.O("provider", it.Get("provider"), "libelle", it.Get("label"),
-			"etat", words.Local(words.Inventory, it.Get("state")), "identifiant", Hide(ident),
-			"oui", sortList(pyjson.Obj(it.Get("present"))), "non", it.Get("missing")))
+		accountList = append(accountList, pyjson.O("provider", it.Get("provider"), "label", it.Get("label"),
+			"state", it.Get("state"), "identifier", Hide(ident),
+			"present", sortList(pyjson.Obj(it.Get("present"))), "missing", it.Get("missing")))
 	}
-	return pyjson.O("systeme", machine.SystemView(c.Machine.System()), "adaptateur_machine", c.Machine.Name(),
-		"machine", decl(mp, ma, mk), "inventaire", c.Inventory(), "installations", installations,
-		"sessions", sessions, "comptes", accountList)
+	return pyjson.O("system", machine.SystemView(c.Machine.System()), "machine_adapter", c.Machine.Name(),
+		"machine", decl(mp, ma, mk), "inventory", c.Inventory(), "installations", installations,
+		"sessions", sessions, "accounts", accountList)
 }
