@@ -285,10 +285,13 @@ func TestLaunchClearsStaleTraces(t *testing.T) {
 	}
 }
 
-// Nothing posted: no pause (the pause given is an hour), no reading, the record complete.
+// Nothing posted and text already in output: no pause (the pause given is an hour), no reading, the record complete.
 func TestFinishWithoutSendNeitherPausesNorReads(t *testing.T) {
 	t.Parallel()
 	o, calls, _ := finishFixture(t, "", longSession(50))
+	if err := os.WriteFile(o.out, []byte(outputOK), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	o.quiet = time.Hour
 	finishServer(o, "http://127.0.0.1:1", "pw", false, nil)
 	b, _ := os.ReadFile(o.out)

@@ -349,20 +349,28 @@ func finishServer(o helperOptions, url, pw string, runFailed bool, stop <-chan s
 	if o.serverFile != "" {
 		_ = os.WriteFile(turnClosedPath(o.serverFile), []byte("closed"), 0o600)
 	}
-	// No message was posted to this turn (the connector leaves a trace of the first send,
-	// whichever side of the closing it falls): nothing to wait for, nothing to read.
-	if !anySend(o.serverFile) {
-		appendAnswered(o.out, "", nil)
-		return
-	}
 	hc := o.hc
 	if hc == nil {
 		hc = &http.Client{Timeout: 5 * time.Second}
 	}
-	sid := ""
+	var r Result
 	if b, err := os.ReadFile(o.out); err == nil {
-		sid = ParseOutput(string(b)).Session
+		r = ParseOutput(string(b))
 	}
+	// No message was posted to this turn (the connector leaves a trace of the first send,
+	// whichever side of the closing it falls): nothing to wait for; only fetch the
+	// assistant's text when the run's own stream missed it.
+	if !anySend(o.serverFile) {
+		text := ""
+		if !runFailed && r.Session != "" && r.Steps > 0 && r.Text == "" {
+			if msgs, err := fetchMessages(hc, url, pw, r.Session, pollLimit); err == nil {
+				text = lastAssistantText(msgs)
+			}
+		}
+		appendAnswered(o.out, r.Session, nil, text)
+		return
+	}
+	sid := r.Session
 	if sid == "" {
 		return
 	}
@@ -396,12 +404,17 @@ func finishServer(o helperOptions, url, pw string, runFailed bool, stop <-chan s
 		// acknowledged nor given back (the model may have received them).
 		return
 	}
-	appendAnswered(o.out, sid, msgs)
+	text := ""
+	if !runFailed {
+		text = lastAssistantText(msgs)
+	}
+	appendAnswered(o.out, sid, msgs, text)
 }
 
-// appendAnswered: one `odea_entered` line per answered message carrying a hand marker, then
-// the line that says the record is complete.
-func appendAnswered(out, sid string, msgs []sessionMessage) {
+// appendAnswered: one `odea_entered` line per answered message carrying a hand marker,
+// the turn's final assistant text when recovered from the server, then the line that says
+// the record is complete.
+func appendAnswered(out, sid string, msgs []sessionMessage, text string) {
 	f, err := os.OpenFile(out, os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return
@@ -410,6 +423,10 @@ func appendAnswered(out, sid string, msgs []sessionMessage) {
 	w := bufio.NewWriter(f)
 	for _, line := range enteredLines(sid, msgs) {
 		_, _ = w.WriteString(line + "\n")
+	}
+	if text != "" {
+		b, _ := json.Marshal(map[string]any{"type": "odea_text", "sessionID": sid, "part": map[string]string{"text": text}})
+		_, _ = w.WriteString(string(b) + "\n")
 	}
 	_, _ = w.WriteString(`{"type":"odea_entered_done"}` + "\n")
 	_ = w.Flush()

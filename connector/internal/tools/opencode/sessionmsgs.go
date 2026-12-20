@@ -166,3 +166,23 @@ func enteredLines(sid string, msgs []sessionMessage) []string {
 	}
 	return lines
 }
+
+// lastAssistantText (pure): the assistant text after the last user message.
+// Returns "" when the last user message has no assistant reply yet.
+func lastAssistantText(msgs []sessionMessage) string {
+	lastUser := -1
+	for i, m := range msgs {
+		if m.Role == "user" {
+			lastUser = i
+		}
+	}
+	var out []string
+	for _, m := range msgs[lastUser+1:] {
+		if m.Role == "assistant" {
+			if s := strings.TrimSpace(m.Text); s != "" {
+				out = append(out, s)
+			}
+		}
+	}
+	return strings.Join(out, "\n")
+}
