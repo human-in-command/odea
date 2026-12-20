@@ -36,7 +36,7 @@ type ConnectorSessionMetricInput struct {
 type ConnectorSessionAck struct {
 	SessionID            int64
 	Taken                bool
-	Code                 string
+	Code                 domain.ConnectorAckCode
 	Reason               string
 	AutoHandoffTriggered bool
 	ObservedCompactions  []int64

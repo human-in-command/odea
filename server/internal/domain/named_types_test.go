@@ -2,6 +2,7 @@ package domain
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -71,7 +72,7 @@ func TestNamedTypesValid(t *testing.T) {
 	if !PulseState("alive_busy").Valid() || PulseState("idle").Valid() {
 		t.Fatal("PulseState.Valid")
 	}
-	if !EnrollRepoState("linked").Valid() || EnrollRepoState("missing").Valid() {
+	if !EnrollRepoState("linked").Valid() || !EnrollRepoState("retired").Valid() || EnrollRepoState("missing").Valid() {
 		t.Fatal("EnrollRepoState.Valid")
 	}
 	if !ToolAccountState("excluded").Valid() || ToolAccountState("active").Valid() {
@@ -173,10 +174,13 @@ func TestNamedTypesValid(t *testing.T) {
 	if !ChoiceState("confirmed").Valid() || ChoiceState("pending").Valid() {
 		t.Fatal("ChoiceState.Valid")
 	}
-	if !ConnectorAckCode("session_ended").Valid() || ConnectorAckCode("ok").Valid() {
+	if !ConnectorAckCode("foreign_machine").Valid() || !ConnectorAckCode("session_ended").Valid() || ConnectorAckCode("ok").Valid() {
 		t.Fatal("ConnectorAckCode.Valid")
 	}
-	if !WaitRejectedCode("future_cursor").Valid() || WaitRejectedCode("ok").Valid() {
+	if !DeliveryAckCode("future_cursor").Valid() || DeliveryAckCode("ok").Valid() {
+		t.Fatal("DeliveryAckCode.Valid")
+	}
+	if !WaitRejectedCode("not_claimed").Valid() || WaitRejectedCode("ended").Valid() || WaitRejectedCode("ok").Valid() {
 		t.Fatal("WaitRejectedCode.Valid")
 	}
 	if !UsageWindowName("15m").Valid() || UsageWindowName("30m").Valid() {
@@ -427,5 +431,37 @@ func TestCapabilityScopeMatchesCapabilitiesYAML(t *testing.T) {
 		if !seen[scope] {
 			t.Fatalf("AllCapabilityScopes contains %q which is unused in capabilities.yaml", scope)
 		}
+	}
+}
+
+func TestAllReconnectStepsMatchesMigrationCheck(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../../db/migrations/000003_connector_runtime.sql")
+	if err != nil {
+		t.Fatalf("read migration: %v", err)
+	}
+	_, after, ok := strings.Cut(string(raw), "CHECK (step IN (")
+	if !ok {
+		t.Fatal("CHECK (step IN (...) not found in 000003_connector_runtime.sql")
+	}
+	inside, _, ok := strings.Cut(after, "))")
+	if !ok {
+		t.Fatal("unterminated CHECK (step IN (...)) in 000003_connector_runtime.sql")
+	}
+	var want []string
+	for _, part := range strings.Split(inside, ",") {
+		v := strings.Trim(strings.TrimSpace(part), "'")
+		if v != "" {
+			want = append(want, v)
+		}
+	}
+	got := make([]string, len(AllReconnectSteps()))
+	for i, s := range AllReconnectSteps() {
+		got[i] = string(s)
+	}
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("AllReconnectSteps() = %v, migration CHECK = %v", got, want)
 	}
 }

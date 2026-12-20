@@ -106,7 +106,7 @@ func installationCodeDefect(raw string) string {
 }
 
 type installationVerifyResponseJSON struct {
-	State      domain.EnrollmentState `json:"state"`
+	State      domain.EnrollRepoState `json:"state"`
 	Linked     *string                `json:"linked,omitempty"`
 	MergedInto *string                `json:"merged_into,omitempty"`
 }
@@ -186,12 +186,12 @@ func (rt *Router) handleVerifyEnrollInstallation(w http.ResponseWriter, r *http.
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	resp := installationVerifyResponseJSON{State: domain.EnrollmentState(res.State)}
+	resp := installationVerifyResponseJSON{State: res.State}
 	switch res.State {
-	case "linked":
+	case domain.EnrollRepoStateLinked:
 		linked := res.Linked
 		resp.Linked = &linked
-	case "retired":
+	case domain.EnrollRepoStateRetired:
 		resp.MergedInto = nullableStrPtr(res.MergedInto)
 	}
 	WriteJSON(w, http.StatusOK, resp)
