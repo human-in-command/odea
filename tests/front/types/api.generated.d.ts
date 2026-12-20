@@ -144,7 +144,6 @@ export interface ActorIdentityResponse {
   agent_type: string;
   display_name?: string;
   external?: boolean;
-  externe?: boolean;
   handle: string | null;
   machine: string | null;
   name: string;
@@ -316,7 +315,6 @@ export interface AgentIdentityResponse {
   agent_type: string;
   display_name?: string;
   external?: boolean;
-  externe?: boolean;
   handle: string | null;
   machine: string | null;
   model?: string;
@@ -2157,7 +2155,6 @@ export interface DomainCreditExhaustedDetail {
   provider_label?: string;
   reason?: string;
   reset_cycle?: string;
-  reset_paris?: string;
   resets_at?: string;
   session: string;
   suspended?: boolean;
@@ -2629,7 +2626,7 @@ export interface DomainLaunchFailedEvent {
 export type DomainLaunchFailureState = 'failed' | 'rejected';
 
 /** Go: odea/server/internal/domain.LaunchModelSource */
-export type DomainLaunchModelSource = 'agora' | 'arbitration' | 'requested' | 'tool';
+export type DomainLaunchModelSource = 'arbitration' | 'odea' | 'requested' | 'tool';
 
 /** Go: odea/server/internal/domain.LaunchWeight */
 export type DomainLaunchWeight = 'less' | 'more' | 'normal';
@@ -2942,7 +2939,7 @@ export interface DomainSessionCacheEfficiency {
 }
 
 /** Go: odea/server/internal/domain.SessionEndMode */
-export type DomainSessionEndMode = 'agora_only' | 'none' | 'process';
+export type DomainSessionEndMode = 'none' | 'odea_only' | 'process';
 
 /** Go: odea/server/internal/domain.SessionIgnoredField */
 export interface DomainSessionIgnoredField {
@@ -5424,7 +5421,6 @@ export interface ParticipantJSON {
   public_name_source?: string;
   owner_display_name?: string;
   external?: boolean;
-  externe?: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.passkeyAlertSeenJSON */
@@ -6795,7 +6791,6 @@ export interface ThreadDetailParticipantResponse {
   display_name?: string;
   effort: string | null;
   external?: boolean;
-  externe?: boolean;
   handle: string | null;
   handoff: ThreadHandoffResponse | null;
   hibernated: boolean;
@@ -7021,7 +7016,6 @@ export interface ThreadListParticipantResponse {
   agent_type: string;
   display_name?: string;
   external?: boolean;
-  externe?: boolean;
   handle: string | null;
   machine: string | null;
   messages: number;
@@ -7411,7 +7405,6 @@ export interface UiDisplayResponse {
 export interface UiDocumentAuthor {
   agent_type: string;
   external?: boolean;
-  externe?: boolean;
   handle: string | null;
   machine: string | null;
   name: string;
@@ -7745,7 +7738,6 @@ export interface UiOverviewLast3 {
   author_name: string;
   created_at: string;
   external?: boolean;
-  externe?: boolean;
   public_name_source?: string;
   summary?: string;
   excerpt?: string;
