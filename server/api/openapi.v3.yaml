@@ -21836,7 +21836,6 @@ components:
         - write_error
       properties:
         can_write:
-          description: NextLaunch is nil when nothing can be started.
           type: boolean
         fake_clock:
           type: boolean
