@@ -153,7 +153,6 @@ func (u usageFields) normalized() (in, out, cacheRead, cacheWrite, total int64) 
 	if out == 0 {
 		out = u.CompletionTokens
 	}
-	out += u.ReasoningTokens
 	cacheRead = u.CacheReadInputTokens
 	if cacheRead == 0 {
 		cacheRead = u.CachedTokens

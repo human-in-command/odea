@@ -15,7 +15,7 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 	if a.b("all") {
 		currentState = nil
 	}
-	if a.b("visibles") {
+	if a.b("visible") {
 		return g.directory(currentState, a.b("all"))
 	}
 	r, err := g.call("GET", "/api/v3/threads"+Q(Param{"state", currentState}, Param{"limit", 200}), nil)

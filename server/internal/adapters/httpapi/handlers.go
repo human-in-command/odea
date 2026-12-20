@@ -462,11 +462,6 @@ func (rt *Router) handleListAdminMachines(w http.ResponseWriter, r *http.Request
 	})
 }
 
-type connectorSessionsResponseJSON struct {
-	Machine  string        `json:"machine"`
-	Sessions []sessionJSON `json:"sessions"`
-}
-
 func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Request) {
 	actor, _ := ActorFromContext(r.Context())
 	list, err := rt.deps.Sessions.ListConnectorSessions(r.Context(), actor)
@@ -512,7 +507,7 @@ func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Req
 			}
 		}
 	}
-	WriteJSON(w, http.StatusOK, connectorSessionsResponseJSON{
+	WriteJSON(w, http.StatusOK, apiv3.ConnectorSessionsResponse{
 		Machine:  actor.MachineName,
 		Sessions: items,
 	})

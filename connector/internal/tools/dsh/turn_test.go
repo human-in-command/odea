@@ -81,6 +81,9 @@ func TestParseEventsSuccess(t *testing.T) {
 		r.Usage.CacheReadTokens != 1280 || r.Usage.CacheWriteTokens != 12 || r.Usage.TotalTokens != 1577 {
 		t.Fatalf("usage: %+v", r.Usage)
 	}
+	if r.Requests != 1 {
+		t.Fatalf("requests: %d, want 1", r.Requests)
+	}
 	if err := r.Err(); err != nil {
 		t.Fatalf("Err: %v", err)
 	}

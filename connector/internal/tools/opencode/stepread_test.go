@@ -86,7 +86,7 @@ func TestAnsweredFallsBackToTheOutput(t *testing.T) {
 		hc: &http.Client{Transport: fakeTransport(func(*http.Request) (*http.Response, error) {
 			return nil, errors.New("down")
 		})}}
-	if h := p.EnteredHands(); !h["9-1"] || h["9-2"] {
+	if h := handsSeen(markersAsMsgs(p.Markers())); !h[h1] || h[h2] {
 		t.Fatalf("%v", h)
 	}
 }

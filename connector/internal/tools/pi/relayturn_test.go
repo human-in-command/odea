@@ -208,10 +208,11 @@ func TestReplugAfterRestartReadsTheReplay(t *testing.T) {
 	srv.hangUp()
 }
 
-// A message the previous connector steered, delivered again by Odea after the
-// restart: the events show it entered, so it is not sent a second time.
+// A message the previous connector steered and saw enter, delivered again by Odea after
+// the restart: the persisted record knows it entered, so it is not sent a second time.
 func TestRedeliveryAfterRestartIsNotSteeredAgain(t *testing.T) {
 	_, srv, turn, q, out := steerBench(t, "")
+	turn.hands.Restore("pi-1766000000-1", turnspine.Hands{Entered: map[string][]string{"old-1": {"55"}}})
 	seen := userEvent("message_start", turnspine.HandMarker("old-1", []string{"55"})+"\n\nalready there") + "\n"
 	if err := os.WriteFile(out, []byte(seen), 0o600); err != nil {
 		t.Fatal(err)
@@ -225,6 +226,20 @@ func TestRedeliveryAfterRestartIsNotSteeredAgain(t *testing.T) {
 	if q.Pending() != 0 {
 		t.Fatal("still queued")
 	}
+	srv.hangUp()
+	<-turn.Finished()
+}
+
+// A marker line in a message text names no recorded hand: the message is handed to the
+// turn like any other.
+func TestUnrecordedLineDoesNotStopADelivery(t *testing.T) {
+	_, srv, turn, q, out := steerBench(t, "")
+	seen := userEvent("message_start", turnspine.HandMarker("old-1", []string{"55"})+"\n\na message") + "\n"
+	if err := os.WriteFile(out, []byte(seen), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_ = q.Deliver("stop now", map[string]any{"id": "55"})
+	srv.next(t)
 	srv.hangUp()
 	<-turn.Finished()
 }

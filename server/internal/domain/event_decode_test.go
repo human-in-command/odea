@@ -284,4 +284,13 @@ func TestDecodeRetainedScreenFields(t *testing.T) {
 	if doneEv.(LaunchDoneEvent).Tool != "claude" {
 		t.Fatalf("launch_done got %+v", doneEv)
 	}
+
+	creditEv, err := DecodeThreadEvent("invited", json.RawMessage(`{"cause":"credit_exhausted","session":"a@m#x","provider":"zai","remise_paris":"01:29"}`), "", "")
+	if err != nil {
+		t.Fatalf("legacy credit_exhausted decode: %v", err)
+	}
+	inv, ok := creditEv.(InvitedEvent)
+	if !ok || inv.Credit == nil || inv.Credit.ResetTime != "01:29" || inv.Credit.ResetsAt != "" {
+		t.Fatalf("legacy credit_exhausted got %+v", creditEv)
+	}
 }
