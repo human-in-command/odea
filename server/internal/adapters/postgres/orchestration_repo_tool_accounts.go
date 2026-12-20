@@ -73,6 +73,14 @@ type ownerInstallationRow struct {
 	Accounts         []ownerInstAccountRow `json:"accounts"`
 }
 
+// loadOwnerToolAccountDataSQL consolidates the owner reads of:
+//   - OrchestrationRepo.ListToolAccountsByOwner (tool_accounts + launch_weights + tool_account_choices)
+//   - OrchestrationRepo.ListQuotasByOwner (quotas)
+//   - OrchestrationRepo.ListInstallationsByOwner (installations + machines m.retired_at IS NULL)
+//   - OrchestrationRepo.hydrateInstallationAccounts / ListInstallationAccountsByInstallationIDs (installation_accounts)
+//
+// Any change to filters, joins, nullability, ordering, or scanned columns in those
+// functions must be applied here in lockstep (and vice versa).
 const loadOwnerToolAccountDataSQL = `
 SELECT
 	COALESCE((
