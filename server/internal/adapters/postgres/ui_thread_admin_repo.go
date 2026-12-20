@@ -63,7 +63,7 @@ func (r *UIRepo) IsUIThreadTeamOperable(ctx context.Context, teamID, userID int6
 func (r *UIRepo) ListUIThreadPendingRequests(ctx context.Context, threadID int64) ([]ports.UIThreadPendingRecipientRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT m.id,
-		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora' ELSE a.name || '@' || mach.name END,
+		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || mach.name END,
 		       COALESCE(s.code, '')
 		FROM messages m
 		JOIN request_statuses rs ON rs.message_id = m.id

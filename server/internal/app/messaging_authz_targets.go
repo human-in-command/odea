@@ -243,10 +243,10 @@ func (s *MessagingService) resolveTargetBySessionCode(ctx context.Context, actor
 	}, nil
 }
 
-// resolveHumanAgentTarget resolves an @agora human login as a fallback when
+// resolveHumanAgentTarget resolves an @odea human login as a fallback when
 // no agent declares that handle.
 func (s *MessagingService) resolveHumanAgentTarget(ctx context.Context, actor domain.Actor, parsed domain.AgentTarget, resolveErr error) (resolvedTarget, bool) {
-	if !errors.Is(resolveErr, domain.ErrNotFound) || !strings.EqualFold(parsed.MachineName, "agora") || s.auth == nil {
+	if !errors.Is(resolveErr, domain.ErrNotFound) || !domain.IsHumanAddressSuffix(parsed.MachineName) || s.auth == nil {
 		return resolvedTarget{}, false
 	}
 	user, uErr := s.auth.GetUserByLogin(ctx, parsed.AgentName)
@@ -272,7 +272,7 @@ func (s *MessagingService) resolveHumanAgentTarget(ctx context.Context, actor do
 		ownerUserID: user.ID,
 		agentName:   hAgent.Name,
 		agentType:   hAgent.AgentType,
-		handle:      hAgent.Name + "@agora",
+		handle:      domain.FormatHumanHandle(hAgent.Name),
 	}, true
 }
 

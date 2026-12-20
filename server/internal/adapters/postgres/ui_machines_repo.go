@@ -193,7 +193,7 @@ func (r *UIRepo) EnsureHumanAgent(ctx context.Context, userID int64, userLogin s
 		LIMIT 1
 	`, userID).Scan(&machID, &machName)
 	if errors.Is(err, pgx.ErrNoRows) {
-		machName = "agora"
+		machName = domain.HumanAddressSuffix
 		err = r.q(ctx).QueryRow(ctx, `
 			INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface)
 			VALUES ($1, $2, 'application', TRUE, TRUE)

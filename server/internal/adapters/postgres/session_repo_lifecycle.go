@@ -440,8 +440,8 @@ func transferEndedSessionCreator(ctx context.Context, q Querier, th endedSession
 
 // endedSessionSuccessorLabel labels the participant inheriting the creator role.
 func endedSessionSuccessorLabel(succ endedSessionParticipantRow) string {
-	if strings.EqualFold(succ.agentType, "human") || strings.EqualFold(succ.agentType, "humain") {
-		return succ.agentName + "@agora"
+	if domain.IsHumanAgentType(succ.agentType) {
+		return domain.FormatHumanHandle(succ.agentName)
 	}
 	label := succ.agentName + "@" + succ.machineName
 	if strings.TrimSpace(succ.sessionRole) != "" {

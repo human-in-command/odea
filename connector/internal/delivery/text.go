@@ -45,8 +45,8 @@ type Message struct {
 	Files          any
 	System         bool
 	BreadcrumbKind string
-	// AuthorType: the author's `agent_type` ("humain", "invite"…); empty
-	// when Odea does not serve it.
+	// AuthorType: the author's `agent_type` ("human", "guest", "humain",
+	// "invite"…); empty when Odea does not serve it.
 	AuthorType string
 	// ReplyTo: explicit parent message ID when the message replies to another
 	// message (0 for plain free messages).
@@ -220,7 +220,7 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 			"X-Odea-Session) — one line is enough, before any work; end your turn with \"Done.\""
 	}
 	if response != "" && !m.System && notice == nil {
-		if m.AuthorType == GuestType {
+		if isGuest(m) {
 			response += GuestReminder
 		} else if isHuman(m) {
 			response += questionReminder(m.Thread, access)
@@ -254,29 +254,31 @@ func withFiles(m Message, access string) string {
 	return text
 }
 
-// GuestType: the `agent_type` of the guest of a code gateway
-// (domain/passerelle.TYPE_INVITE).
-const GuestType = "invite"
+// GuestType: the `agent_type` of the guest of a code gateway.
+const GuestType = "guest"
 
 // GuestReminder: the guest receives neither card nor structured question; one
 // answers them in plain words in the thread.
-const GuestReminder = "\nThis is a guest by code (gateway): no odea question, they would not see it — answer them in plain words in the thread."
+const GuestReminder = "\nThis is a guest by code (gateway): no odea ask, they would not see it — answer them in plain words in the thread."
+
+func isGuest(m Message) bool {
+	return m.AuthorType == GuestType || m.AuthorType == "invite"
+}
 
 // isHuman: the author is a human. Their `agent_type` when Odea serves it
-// (the guest of a gateway also carries an `@agora` address, without being a
-// human); otherwise their address `<name>@agora` (domain/identite.adresse).
+// ("human" or legacy "humain"); otherwise their address `<name>@odea`.
 func isHuman(m Message) bool {
 	if m.AuthorType != "" {
-		return m.AuthorType == "humain"
+		return m.AuthorType == "human" || m.AuthorType == "humain"
 	}
-	return strings.HasSuffix(m.Author, "@agora")
+	return strings.HasSuffix(m.Author, "@odea")
 }
 
 // questionReminder: on a human's message, the question or choice for them goes
 // through the question card, not through a message in the thread.
 func questionReminder(thread, access string) string {
 	if access == "commande" {
-		return "\nA question or a choice for them: odea question."
+		return "\nA question or a choice for them: odea ask."
 	}
 	return "\nA question or a choice for them: POST /api/v3/threads/" + thread + "/messages with request.question."
 }

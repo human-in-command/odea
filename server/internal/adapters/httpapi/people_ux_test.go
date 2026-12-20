@@ -447,7 +447,7 @@ func TestTeamExplicitInvitationAndSafeDeletion(t *testing.T) {
 	var ownerMachID, ownerAgentID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface, created_at)
-		VALUES ($1, 'agora', 'application', FALSE, TRUE, $2)
+		VALUES ($1, 'odea', 'application', FALSE, TRUE, $2)
 		RETURNING id
 	`, ownerID, now).Scan(&ownerMachID); err != nil {
 		t.Fatalf("insert owner machine: %v", err)

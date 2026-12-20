@@ -10,7 +10,7 @@ import (
 func (rt *Router) loadOverviewHumans(ctx context.Context, actor domain.Actor, windowStart, recentCutoff time.Time, timer *stageTimer) (humansOut []uiOverviewHuman) {
 	// Load humans.
 	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT a.id, CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora' ELSE a.name || '@' || m.name END, a.name, m.name, COALESCE(NULLIF(a.repo, ''), 'aucun'), a.last_seen_at
+		SELECT a.id, CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END, a.name, m.name, COALESCE(NULLIF(a.repo, ''), 'aucun'), a.last_seen_at
 		FROM agents a
 		JOIN machines m ON m.id = a.machine_id
 		WHERE a.user_id = $1 AND a.agent_type IN ('human', 'humain')
@@ -268,7 +268,7 @@ func (a *overviewThreadAcc) accumulateHumanMessage(mr overviewThMsgRow, isRecent
 		}
 		entry = &uiOverviewThreadHuman{
 			AgentID:  *mr.aID,
-			Handle:   mr.aName + "@agora",
+			Handle:   domain.FormatHumanHandle(mr.aName),
 			Name:     hName,
 			Messages: 0,
 			Recent:   0,

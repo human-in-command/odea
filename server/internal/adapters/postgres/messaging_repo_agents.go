@@ -81,7 +81,7 @@ func (r *MessagingRepo) ResolveAgentByHandle(ctx context.Context, ownerUserID in
 		FROM agents a
 		JOIN machines m ON m.id = a.machine_id
 		WHERE lower(a.name) = lower($1)
-		  AND (lower(m.name) = lower($2) OR (lower($2) = 'agora' AND a.agent_type IN ('human', 'humain')))
+		  AND (lower(m.name) = lower($2) OR (lower($2) = 'odea' AND a.agent_type IN ('human', 'humain')))
 		  AND m.retired_at IS NULL
 		  AND (
 			m.owner_user_id = $3
@@ -111,8 +111,8 @@ func (r *MessagingRepo) ResolveAgentByHandle(ctx context.Context, ownerUserID in
 			))
 		  )
 		ORDER BY
-		  CASE WHEN lower($2) = 'agora' AND a.agent_type IN ('human', 'humain') THEN 0 ELSE 1 END ASC,
-		  CASE WHEN lower($2) = 'agora' AND a.agent_type IN ('human', 'humain') THEN a.id ELSE 0 END ASC,
+		  CASE WHEN lower($2) = 'odea' AND a.agent_type IN ('human', 'humain') THEN 0 ELSE 1 END ASC,
+		  CASE WHEN lower($2) = 'odea' AND a.agent_type IN ('human', 'humain') THEN a.id ELSE 0 END ASC,
 		  CASE WHEN m.owner_user_id = $3 THEN 0 ELSE 1 END ASC,
 		  a.last_seen_at DESC
 		LIMIT 1
@@ -222,7 +222,7 @@ func (r *MessagingRepo) EnsureHumanAgent(ctx context.Context, user domain.User, 
 	var machineID int64
 	err = q.QueryRow(ctx, `
 		INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface, created_at)
-		VALUES ($1, 'agora', 'application', $2, TRUE, $3)
+		VALUES ($1, 'odea', 'application', $2, TRUE, $3)
 		ON CONFLICT (owner_user_id, name) DO UPDATE
 		SET is_interface = TRUE
 		RETURNING id
@@ -234,7 +234,7 @@ func (r *MessagingRepo) EnsureHumanAgent(ctx context.Context, user domain.User, 
 	var out domain.Agent
 	err = q.QueryRow(ctx, `
 		INSERT INTO agents (machine_id, agent_type, name, repo, user_id, created_at, last_seen_at)
-		VALUES ($1, 'human', $2, 'agora', $3, $4, $4)
+		VALUES ($1, 'human', $2, 'odea', $3, $4, $4)
 		ON CONFLICT (machine_id, name) DO UPDATE
 		SET last_seen_at = EXCLUDED.last_seen_at,
 		    user_id = COALESCE(agents.user_id, EXCLUDED.user_id)
@@ -264,8 +264,8 @@ func (r *MessagingRepo) GetAgentHandle(ctx context.Context, agentID int64) (stri
 		}
 		return "", fmt.Errorf("get agent handle %d: %w", agentID, err)
 	}
-	if agentType == "human" {
-		return agentName + "@agora", nil
+	if domain.IsHumanAgentType(agentType) {
+		return domain.FormatHumanHandle(agentName), nil
 	}
 	return agentName + "@" + machineName, nil
 }
@@ -297,8 +297,8 @@ func (r *MessagingRepo) GetAgentHandles(ctx context.Context, agentIDs []int64) (
 		if err := rows.Scan(&id, &agentName, &machineName, &agentType); err != nil {
 			return nil, fmt.Errorf("scan agent handle: %w", err)
 		}
-		if agentType == "human" {
-			out[id] = agentName + "@agora"
+		if domain.IsHumanAgentType(agentType) {
+			out[id] = domain.FormatHumanHandle(agentName)
 		} else {
 			out[id] = agentName + "@" + machineName
 		}

@@ -133,7 +133,7 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 				session_id, agent_id, state, requester_kind, requester_handle,
 				owner_user_id, parameters, handoff_note, trigger_kind, deposited_at
 			) VALUES (
-				$1, $2, 'hibernated', 'operator', 'hib_wake@agora',
+				$1, $2, 'hibernated', 'operator', 'hib_wake@odea',
 				$3, '{"tool":"claude-code","depth":1}'::jsonb, 'Wake setup test.', 'hibernate', $4
 			) RETURNING id
 		`, sessID, claudeAgentID, ownerID, baseNow.Add(-10*time.Minute)).Scan(&handoffID); err != nil {

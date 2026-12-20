@@ -221,8 +221,8 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	if err != nil {
 		t.Fatalf("opA LeaveThread: %v", err)
 	}
-	if leaveRes.RemovedHandle != userA.Login+"@agora" {
-		t.Fatalf("LeaveThread handle = %q, want %q", leaveRes.RemovedHandle, userA.Login+"@agora")
+	if leaveRes.RemovedHandle != userA.Login+"@odea" {
+		t.Fatalf("LeaveThread handle = %q, want %q", leaveRes.RemovedHandle, userA.Login+"@odea")
 	}
 
 	// Keyset pagination on ListThreads when last_activity_at order differs from ID order.
