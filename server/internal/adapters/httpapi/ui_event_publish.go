@@ -40,21 +40,13 @@ func (rt *Router) publishUIEvent(ctx context.Context, eventType string, threadID
 	}
 
 	publishOnce(fmt.Sprintf("thread_%d", threadID))
-	if rt.deps.DB == nil {
+	if rt.deps.UI == nil {
 		return
 	}
 
 	// Route UI updates only to the thread's owner, team channel, and participating
 	// human users, and wake up participating machine connectors.
-	var (
-		ownerUserID *int64
-		teamID      *int64
-	)
-	if err := rt.deps.DB.QueryRow(ctx, `
-		SELECT owner_user_id, team_id
-		FROM threads
-		WHERE id = $1
-	`, threadID).Scan(&ownerUserID, &teamID); err == nil {
+	if ownerUserID, teamID, err := rt.deps.UI.GetThreadEventTargets(ctx, threadID); err == nil {
 		if ownerUserID != nil && *ownerUserID > 0 {
 			publishOnce(UIUserEventChannel(*ownerUserID))
 		}
@@ -69,31 +61,19 @@ func (rt *Router) publishUIEvent(ctx context.Context, eventType string, threadID
 // publishThreadParticipantChannels routes UI updates to the machines and human
 // users participating in the thread, so their connectors wake up on the event.
 func (rt *Router) publishThreadParticipantChannels(ctx context.Context, threadID int64, publishOnce func(string)) {
-	if rt.deps.DB == nil {
+	if rt.deps.UI == nil {
 		return
 	}
-	rows, qErr := rt.deps.DB.Query(ctx, `
-		SELECT DISTINCT a.machine_id, a.user_id
-		FROM thread_participants tp
-		JOIN agents a ON a.id = tp.agent_id
-		WHERE tp.thread_id = $1
-	`, threadID)
-	if qErr != nil {
+	targets, err := rt.deps.UI.ListThreadParticipantEventTargets(ctx, threadID)
+	if err != nil {
 		return
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			machineID *int64
-			userID    *int64
-		)
-		if scanErr := rows.Scan(&machineID, &userID); scanErr == nil {
-			if machineID != nil && *machineID > 0 {
-				publishOnce(fmt.Sprintf("machine_%d", *machineID))
-			}
-			if userID != nil && *userID > 0 {
-				publishOnce(UIUserEventChannel(*userID))
-			}
+	for _, t := range targets {
+		if t.MachineID != nil && *t.MachineID > 0 {
+			publishOnce(fmt.Sprintf("machine_%d", *t.MachineID))
+		}
+		if t.UserID != nil && *t.UserID > 0 {
+			publishOnce(UIUserEventChannel(*t.UserID))
 		}
 	}
 }

@@ -4,6 +4,7 @@
 package connector
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -200,16 +201,15 @@ func (c *Connector) InstallationCapabilities(name string) map[string]contract.St
 	return states
 }
 
-// sessionFolders follows `dossiers_sessions`: nil if unreadable.
-func (c *Connector) sessionFolders() ([]string, bool) {
-	r := c.Rules()
-	if r == nil || !r.Sessions {
-		return []string{}, true
-	}
-	rep, err := c.call("GET", "/api/v3/connector/folders", nil)
-	if err != nil {
-		c.Journal(fmt.Sprintf("discovery: session folders unreadable (%s)", agoraErrorName(err)))
-		return nil, false
+func decodeSessionFolders(raw []byte, rep any) []string {
+	if len(raw) > 0 {
+		var resp apiv3.ConnectorFoldersResponse
+		if json.Unmarshal(raw, &resp) == nil {
+			if len(resp.Folders) == 0 {
+				return nil
+			}
+			return resp.Folders
+		}
 	}
 	var out []string
 	for _, d := range pyjson.List(pyjson.Obj(rep).Get("folders")) {
@@ -217,7 +217,21 @@ func (c *Connector) sessionFolders() ([]string, bool) {
 			out = append(out, s)
 		}
 	}
-	return out, true
+	return out
+}
+
+// sessionFolders follows `dossiers_sessions`: nil if unreadable.
+func (c *Connector) sessionFolders() ([]string, bool) {
+	r := c.Rules()
+	if r == nil || !r.Sessions {
+		return []string{}, true
+	}
+	raw, rep, err := c.callRaw("GET", "/api/v3/connector/folders", nil)
+	if err != nil {
+		c.Journal(fmt.Sprintf("discovery: session folders unreadable (%s)", agoraErrorName(err)))
+		return nil, false
+	}
+	return decodeSessionFolders(raw, rep), true
 }
 
 func agoraErrorName(err error) string {

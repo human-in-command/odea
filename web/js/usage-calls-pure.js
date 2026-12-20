@@ -2,7 +2,7 @@
 /*
  * Odea v2 — usage-calls-pure.js: which sessions really measure their model calls.
  * A tool that reports tokens without a call counter makes the server mark its sessions
- * `requests_measure: 'not_reported'` (domain.RequestsMeasure): their `requests` says
+ * `requests_measure: 'not_reported'` (apiv3.MeasureState): their `requests` says
  * nothing, so no total, average or share counts it as zero. Never a tool name here.
  * Pure: zero DOM, unit-tested (tests/front/usage-calls-not-measured-1104.test.mjs).
  */

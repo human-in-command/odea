@@ -16,9 +16,10 @@ import (
 const maxUsageGroups = 12
 
 type usageAgg struct {
-	sessions int
-	tokens   int64
-	requests int64
+	sessions    int
+	tokens      int64
+	requests    int64
+	reqReported bool
 }
 
 type usageAccumulation struct {
@@ -34,7 +35,9 @@ type usageAccumulation struct {
 	sumOut      int64
 	sumCR       int64
 	sumCW       int64
+	cwReported  bool
 	sumReq      int64
+	reqReported bool
 }
 
 func (rt *Router) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
@@ -88,15 +91,17 @@ func (rt *Router) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 
 	WriteJSON(w, http.StatusOK, uiUsageResponse{
 		Totals: uiUsageTotals{
-			Sessions:   len(acc.sessionsOut),
-			Open:       acc.openCount,
-			Tokens:     acc.sumTokens,
-			Requests:   acc.sumReq,
-			Engines:    acc.engines,
-			Input:      acc.sumIn,
-			Output:     acc.sumOut,
-			CacheRead:  acc.sumCR,
-			CacheWrite: acc.sumCW,
+			Sessions:          len(acc.sessionsOut),
+			Open:              acc.openCount,
+			Tokens:            acc.sumTokens,
+			Requests:          acc.sumReq,
+			RequestsMeasure:   apiv3.MeasureStateOf(acc.reqReported),
+			Engines:           acc.engines,
+			Input:             acc.sumIn,
+			Output:            acc.sumOut,
+			CacheRead:         acc.sumCR,
+			CacheWrite:        acc.sumCW,
+			CacheWriteMeasure: apiv3.MeasureStateOf(acc.cwReported),
 		},
 		Sessions:        acc.sessionsOut,
 		Repositories:    buildUsageNamedGroups(acc.repoAgg, repoSlots, true, maxUsageGroups),
@@ -270,7 +275,7 @@ func sortUsageSessions(rows []ports.UsageSessionRow) {
 	})
 }
 
-func addUsageAgg(m map[string]*usageAgg, key string, tok, req int64) {
+func addUsageAgg(m map[string]*usageAgg, key string, tok, req int64, reqReported bool) {
 	a, ok := m[key]
 	if !ok {
 		a = &usageAgg{}
@@ -278,10 +283,13 @@ func addUsageAgg(m map[string]*usageAgg, key string, tok, req int64) {
 	}
 	a.sessions++
 	a.tokens += tok
-	a.requests += req
+	if reqReported {
+		a.requests += req
+		a.reqReported = true
+	}
 }
 
-func addUsageThreadAgg(m map[int64]*usageAgg, tid, tok, req int64) {
+func addUsageThreadAgg(m map[int64]*usageAgg, tid, tok, req int64, reqReported bool) {
 	a, ok := m[tid]
 	if !ok {
 		a = &usageAgg{}
@@ -289,7 +297,10 @@ func addUsageThreadAgg(m map[int64]*usageAgg, tid, tok, req int64) {
 	}
 	a.sessions++
 	a.tokens += tok
-	a.requests += req
+	if reqReported {
+		a.requests += req
+		a.reqReported = true
+	}
 }
 
 func accumulateUsageSessions(
@@ -308,18 +319,28 @@ func accumulateUsageSessions(
 		if isOpen {
 			acc.openCount++
 		}
-		tok := r.InTok + r.OutTok + r.CRTok + r.CWTok
+		cw := int64(0)
+		if r.CacheWriteReported {
+			cw = r.CWTok
+			acc.sumCW += cw
+			acc.cwReported = true
+		}
+		req := int64(0)
+		if r.RequestsReported {
+			req = r.Requests
+			acc.sumReq += req
+			acc.reqReported = true
+		}
+		tok := r.InTok + r.OutTok + r.CRTok + cw
 		eng := engineFromAgentType(r.Adapter)
 		acc.sumTokens += tok
 		acc.sumIn += r.InTok
 		acc.sumOut += r.OutTok
 		acc.sumCR += r.CRTok
-		acc.sumCW += r.CWTok
-		acc.sumReq += r.Requests
 		acc.engines[eng] += tok
 
 		launcherVal, threadIDVal, threadSubjVal, levelVal := resolveUsageSessionLaunch(r, snap, levelChoices, levelOverrides, tok, acc)
-		addUsageAgg(acc.repoAgg, r.Repo, tok, r.Requests)
+		addUsageAgg(acc.repoAgg, r.Repo, tok, req, r.RequestsReported)
 
 		modelStr := ""
 		if r.Model != nil {
@@ -334,79 +355,105 @@ func accumulateUsageSessions(
 			SessionReasoning: rawReasoning,
 			Slices:           sessSlices,
 			TotalTokens:      tok,
-			TotalRequests:    r.Requests,
+			TotalRequests:    req,
+			RequestsReported: r.RequestsReported,
 		})
 
-		var quotaShareVal *float64
-		if share, ok := quotaShares[r.ID]; ok {
-			v := share
-			quotaShareVal = &v
-		}
-		msgCounts := snap.MessageCounts[r.ID]
-		provider := domain.ResolveUsageSessionProvider(r.AccountProvider, modelStr, r.AgentType, r.Adapter)
-		// The model's own window, resolved when the measure carries none, so the
-		// usage screen measures context against it instead of a fixed threshold (#1039).
-		contextMax := r.ContextMax
-		if contextMax == nil {
-			contextMax = resolveContextWindow(modelStr, nil, nil).Value
-		}
-
-		var levelCog *domain.CognitiveLevel
-		if levelVal != nil {
-			lv := domain.CognitiveLevel(*levelVal)
-			levelCog = &lv
-		}
-
-		acc.sessionsOut = append(acc.sessionsOut, uiUsageSessionItem{
-			ID:              r.ID,
-			Code:            usageStrPtr(r.Code),
-			Role:            usageStrPtr(r.Role),
-			Agent:           r.Agent,
-			AgentType:       r.AgentType,
-			Tool:            r.AgentType,
-			Machine:         r.Machine,
-			Repository:      r.Repo,
-			Spaces:          nonNilStrings(sessionSpaces[r.ID].Keys),
-			AllSpaces:       sessionSpaces[r.ID].AllSpaces,
-			Model:           r.Model,
-			Reasoning:       usageStrPtr(sessReasoning),
-			ByReasoning:     sessSlices,
-			Level:           levelCog,
-			Engine:          eng,
-			ToolAccountID:   r.ToolAccountID,
-			Provider:        provider,
-			AccountLabel:    usageStrPtr(r.AccountLabel),
-			BillingTier:     usageBillingTierPtr(r.BillingTier),
-			QuotaSharePct:   quotaShareVal,
-			Messages:        msgCounts.InWindow,
-			MessagesTotal:   msgCounts.Total,
-			Launcher:        launcherVal,
-			ThreadID:        threadIDVal,
-			ThreadSubject:   threadSubjVal,
-			Tokens:          tok,
-			Input:           r.InTok,
-			Output:          r.OutTok,
-			CacheRead:       r.CRTok,
-			CacheWrite:      r.CWTok,
-			ContextUsed:     r.ContextUsed,
-			ContextMax:      contextMax,
-			ContextNature:   r.ContextNature,
-			Requests:        r.Requests,
-			RequestsMeasure: domain.RequestsMeasureOf(r.RequestsReported),
-			Open:            isOpen,
-			StartedAt:       r.StartedAt.UTC().Format(time.RFC3339Nano),
-			EndedAt:         usageTimeStrPtr(r.EndedAt),
-			Bars:            sessBars,
-		})
+		acc.sessionsOut = append(acc.sessionsOut, buildUsageSessionItem(
+			r, snap, sessionSpaces, quotaShares,
+			modelStr, sessReasoning, sessSlices, sessBars,
+			eng, launcherVal, threadIDVal, threadSubjVal, levelVal,
+			tok, cw, req, isOpen,
+		))
 		last := len(acc.sessionsOut) - 1
 		if eff := domain.ComputeSessionCacheEfficiency(r.StartedAt, since, until, snap.CacheMinutes[r.ID]); eff != nil {
 			acc.sessionsOut[last].CacheEfficiency = eff
 			*toolCacheInputs = append(*toolCacheInputs, domain.ToolCacheEfficiencyInput{
 				Tool:       r.AgentType,
-				Provider:   provider,
+				Provider:   acc.sessionsOut[last].Provider,
 				Efficiency: eff,
 			})
 		}
+	}
+}
+
+func buildUsageSessionItem(
+	r ports.UsageSessionRow,
+	snap app.UIUsageSnapshot,
+	sessionSpaces map[int64]domain.SpaceSet,
+	quotaShares map[int64]float64,
+	modelStr, sessReasoning string,
+	sessSlices []domain.UsageReasoningSlice,
+	sessBars [][5]int64,
+	eng string,
+	launcherVal *string,
+	threadIDVal *int64,
+	threadSubjVal *string,
+	levelVal *string,
+	tok, cw, req int64,
+	isOpen bool,
+) uiUsageSessionItem {
+	var quotaShareVal *float64
+	if share, ok := quotaShares[r.ID]; ok {
+		v := share
+		quotaShareVal = &v
+	}
+	msgCounts := snap.MessageCounts[r.ID]
+	provider := domain.ResolveUsageSessionProvider(r.AccountProvider, modelStr, r.AgentType, r.Adapter)
+	// The model's own window, resolved when the measure carries none, so the
+	// usage screen measures context against it instead of a fixed threshold (#1039).
+	contextMax := r.ContextMax
+	if contextMax == nil {
+		contextMax = resolveContextWindow(modelStr, nil, nil).Value
+	}
+
+	var levelCog *domain.CognitiveLevel
+	if levelVal != nil {
+		lv := domain.CognitiveLevel(*levelVal)
+		levelCog = &lv
+	}
+
+	return uiUsageSessionItem{
+		ID:                r.ID,
+		Code:              usageStrPtr(r.Code),
+		Role:              usageStrPtr(r.Role),
+		Agent:             r.Agent,
+		AgentType:         r.AgentType,
+		Tool:              r.AgentType,
+		Machine:           r.Machine,
+		Repository:        r.Repo,
+		Spaces:            nonNilStrings(sessionSpaces[r.ID].Keys),
+		AllSpaces:         sessionSpaces[r.ID].AllSpaces,
+		Model:             r.Model,
+		Reasoning:         usageStrPtr(sessReasoning),
+		ByReasoning:       sessSlices,
+		Level:             levelCog,
+		Engine:            eng,
+		ToolAccountID:     r.ToolAccountID,
+		Provider:          provider,
+		AccountLabel:      usageStrPtr(r.AccountLabel),
+		BillingTier:       usageBillingTierPtr(r.BillingTier),
+		QuotaSharePct:     quotaShareVal,
+		Messages:          msgCounts.InWindow,
+		MessagesTotal:     msgCounts.Total,
+		Launcher:          launcherVal,
+		ThreadID:          threadIDVal,
+		ThreadSubject:     threadSubjVal,
+		Tokens:            tok,
+		Input:             r.InTok,
+		Output:            r.OutTok,
+		CacheRead:         r.CRTok,
+		CacheWrite:        cw,
+		CacheWriteMeasure: apiv3.MeasureStateOf(r.CacheWriteReported),
+		ContextUsed:       r.ContextUsed,
+		ContextMax:        contextMax,
+		ContextNature:     r.ContextNature,
+		Requests:          req,
+		RequestsMeasure:   apiv3.MeasureStateOf(r.RequestsReported),
+		Open:              isOpen,
+		StartedAt:         r.StartedAt.UTC().Format(time.RFC3339Nano),
+		EndedAt:           usageTimeStrPtr(r.EndedAt),
+		Bars:              sessBars,
 	}
 }
 
@@ -419,10 +466,14 @@ func resolveUsageSessionLaunch(
 	acc *usageAccumulation,
 ) (launcherVal *string, threadIDVal *int64, threadSubjVal *string, levelVal *string) {
 	if li, ok := snap.Launches[r.ID]; ok {
+		req := int64(0)
+		if r.RequestsReported {
+			req = r.Requests
+		}
 		if li.Launcher != "" {
 			launcher := li.Launcher
 			launcherVal = &launcher
-			addUsageAgg(acc.launcherAgg, li.Launcher, tok, r.Requests)
+			addUsageAgg(acc.launcherAgg, li.Launcher, tok, req, r.RequestsReported)
 		}
 		if li.ThreadID != nil && *li.ThreadID > 0 {
 			tid := *li.ThreadID
@@ -430,7 +481,7 @@ func resolveUsageSessionLaunch(
 			if subj, ok := snap.ThreadSubjects[tid]; ok && subj != "" {
 				threadSubjVal = &subj
 			}
-			addUsageThreadAgg(acc.threadAgg, tid, tok, r.Requests)
+			addUsageThreadAgg(acc.threadAgg, tid, tok, req, r.RequestsReported)
 		}
 		if lvl := parseActionLaunchLevel(li.ParametersRaw); lvl != "" {
 			levelVal = &lvl
@@ -471,11 +522,12 @@ func buildUsageNamedGroups(src map[string]*usageAgg, repoSlots map[string]int, w
 			}
 		}
 		out = append(out, uiUsageNamedGroup{
-			Name:     item.name,
-			Sessions: item.agg.sessions,
-			Tokens:   item.agg.tokens,
-			Requests: item.agg.requests,
-			Color:    colorVal,
+			Name:            item.name,
+			Sessions:        item.agg.sessions,
+			Tokens:          item.agg.tokens,
+			Requests:        item.agg.requests,
+			RequestsMeasure: apiv3.MeasureStateOf(item.agg.reqReported),
+			Color:           colorVal,
 		})
 	}
 	return out
@@ -506,11 +558,12 @@ func buildUsageThreadGroups(threadAgg map[int64]*usageAgg, threadSubjects map[in
 			subj = fmt.Sprintf("thread %d", item.id)
 		}
 		out = append(out, uiUsageThreadGroup{
-			ID:       item.id,
-			Subject:  subj,
-			Sessions: item.agg.sessions,
-			Tokens:   item.agg.tokens,
-			Requests: item.agg.requests,
+			ID:              item.id,
+			Subject:         subj,
+			Sessions:        item.agg.sessions,
+			Tokens:          item.agg.tokens,
+			Requests:        item.agg.requests,
+			RequestsMeasure: apiv3.MeasureStateOf(item.agg.reqReported),
 		})
 	}
 	return out
@@ -521,11 +574,12 @@ func buildUsageModelGroups(modelInputs []domain.UsageSessionModelInput, limit in
 	out := make([]uiUsageModelGroup, 0, len(modelBreakdown))
 	for _, mb := range modelBreakdown {
 		out = append(out, uiUsageModelGroup{
-			Name:      mb.Name,
-			Reasoning: usageStrPtr(mb.Reasoning),
-			Sessions:  mb.Sessions,
-			Tokens:    mb.Tokens,
-			Requests:  mb.Requests,
+			Name:            mb.Name,
+			Reasoning:       usageStrPtr(mb.Reasoning),
+			Sessions:        mb.Sessions,
+			Tokens:          mb.Tokens,
+			Requests:        mb.Requests,
+			RequestsMeasure: mb.RequestsMeasure,
 		})
 	}
 	return out

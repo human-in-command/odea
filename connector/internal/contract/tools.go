@@ -106,12 +106,14 @@ type ReportsExhaustedPlan interface {
 
 // Tokens: the tokens consumed by the session since its start, cumulated —
 // input outside cache, output (always including reasoning/thinking tokens),
-// cache read, cache written — and the requests to the model (WithRequests
+// cache read, cache written (WithCacheWrite false: the tool's provider does
+// not report cache writes) — and the requests to the model (WithRequests
 // false: the tool does not count them). Never the content of the
 // conversation: only its counters.
 type Tokens struct {
 	Input, Output, CacheRead, CacheWrite int64
 	Requests                             int64
+	WithCacheWrite                       bool
 	WithRequests                         bool
 }
 

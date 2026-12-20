@@ -17,25 +17,29 @@ import (
 
 // uiQuotaUsageSummary is the "usage_24h" bucket of an account.
 type uiQuotaUsageSummary struct {
-	Tokens     int64 `json:"tokens"`
-	Input      int64 `json:"input"`
-	Output     int64 `json:"output"`
-	CacheRead  int64 `json:"cache_read"`
-	CacheWrite int64 `json:"cache_write"`
-	Requests   int64 `json:"requests"`
-	Sessions   int64 `json:"sessions"`
+	Tokens            int64              `json:"tokens"`
+	Input             int64              `json:"input"`
+	Output            int64              `json:"output"`
+	CacheRead         int64              `json:"cache_read"`
+	CacheWrite        int64              `json:"cache_write"`
+	CacheWriteMeasure apiv3.MeasureState `json:"cache_write_measure"`
+	Requests          int64              `json:"requests"`
+	RequestsMeasure   apiv3.MeasureState `json:"requests_measure"`
+	Sessions          int64              `json:"sessions"`
 }
 
 // uiQuotaUsage7d is the "usage_7d" bucket, with its trailing daily totals.
 type uiQuotaUsage7d struct {
-	Tokens     int64   `json:"tokens"`
-	Input      int64   `json:"input"`
-	Output     int64   `json:"output"`
-	CacheRead  int64   `json:"cache_read"`
-	CacheWrite int64   `json:"cache_write"`
-	Requests   int64   `json:"requests"`
-	Sessions   int64   `json:"sessions"`
-	Daily      []int64 `json:"daily"`
+	Tokens            int64              `json:"tokens"`
+	Input             int64              `json:"input"`
+	Output            int64              `json:"output"`
+	CacheRead         int64              `json:"cache_read"`
+	CacheWrite        int64              `json:"cache_write"`
+	CacheWriteMeasure apiv3.MeasureState `json:"cache_write_measure"`
+	Requests          int64              `json:"requests"`
+	RequestsMeasure   apiv3.MeasureState `json:"requests_measure"`
+	Sessions          int64              `json:"sessions"`
+	Daily             []int64            `json:"daily"`
 }
 
 // uiQuotaReadable is the structured "quota_readable" verdict of an account.
@@ -268,25 +272,29 @@ func enrichQuotaAccountEntry(
 	}
 
 	entry.Usage24h = uiQuotaUsageSummary{
-		Tokens:     sum.Last24h.Tokens,
-		Input:      sum.Last24h.Input,
-		Output:     sum.Last24h.Output,
-		CacheRead:  sum.Last24h.CacheRead,
-		CacheWrite: sum.Last24h.CacheWrite,
-		Requests:   sum.Last24h.Requests,
-		Sessions:   sum.Last24h.Sessions,
+		Tokens:            sum.Last24h.Tokens,
+		Input:             sum.Last24h.Input,
+		Output:            sum.Last24h.Output,
+		CacheRead:         sum.Last24h.CacheRead,
+		CacheWrite:        sum.Last24h.CacheWrite,
+		CacheWriteMeasure: apiv3.MeasureStateOf(sum.Last24h.CacheWriteReported),
+		Requests:          sum.Last24h.Requests,
+		RequestsMeasure:   apiv3.MeasureStateOf(sum.Last24h.RequestsReported),
+		Sessions:          sum.Last24h.Sessions,
 	}
 	daily := make([]int64, 7)
 	copy(daily, sum.Daily7d[:])
 	entry.Usage7d = uiQuotaUsage7d{
-		Tokens:     sum.Last7d.Tokens,
-		Input:      sum.Last7d.Input,
-		Output:     sum.Last7d.Output,
-		CacheRead:  sum.Last7d.CacheRead,
-		CacheWrite: sum.Last7d.CacheWrite,
-		Requests:   sum.Last7d.Requests,
-		Sessions:   sum.Last7d.Sessions,
-		Daily:      daily,
+		Tokens:            sum.Last7d.Tokens,
+		Input:             sum.Last7d.Input,
+		Output:            sum.Last7d.Output,
+		CacheRead:         sum.Last7d.CacheRead,
+		CacheWrite:        sum.Last7d.CacheWrite,
+		CacheWriteMeasure: apiv3.MeasureStateOf(sum.Last7d.CacheWriteReported),
+		Requests:          sum.Last7d.Requests,
+		RequestsMeasure:   apiv3.MeasureStateOf(sum.Last7d.RequestsReported),
+		Sessions:          sum.Last7d.Sessions,
+		Daily:             daily,
 	}
 }
 
