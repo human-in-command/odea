@@ -106,17 +106,22 @@ func (rt *Router) handleSetMessageHidden(w http.ResponseWriter, r *http.Request,
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
+	var hiderRows map[int64]agentIdentityRow
+	if target.authorAgent != nil {
+		hiderRows, _ = rt.lookupAgentIdentities(r.Context(), actor.UserID, []int64{*target.authorAgent}, nil)
+	}
+	hidBy := maskedPtr(maskFromRows(actor.UserID, hiderRows), target.archivedBy)
 	WriteJSON(w, http.StatusOK, messageHiddenResponse{
 		Already:    !changed,
 		ArchivedAt: optionalTimeString(target.archivedAt),
-		ArchivedBy: target.archivedBy,
+		ArchivedBy: hidBy,
 		Author:     rt.hideTargetAuthor(r.Context(), actor, target),
 		Content:    target.content,
 		CreatedAt:  target.createdAt.UTC().Format(time.RFC3339Nano),
 		Deleted:    target.deletedAt != nil,
 		Hidden:     target.archivedAt != nil,
 		HiddenAt:   optionalTimeString(target.archivedAt),
-		HiddenBy:   target.archivedBy,
+		HiddenBy:   hidBy,
 		ID:         messageID,
 		Kind:       domain.MessageKind(target.kind),
 		ReplyTo:    target.replyTo,

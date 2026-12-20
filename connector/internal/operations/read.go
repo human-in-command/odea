@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // -- read --
@@ -16,7 +15,7 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 	if a.b("all") {
 		currentState = nil
 	}
-	if a.b("visibles") {
+	if a.b("visible") {
 		return g.directory(currentState, a.b("all"))
 	}
 	r, err := g.call("GET", "/api/v3/threads"+Q(Param{"state", currentState}, Param{"limit", 200}), nil)
@@ -179,7 +178,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 		p := pyjson.Obj(x)
 		n := Who(x)
 		if pyjson.Truthy(p.Get("presence")) {
-			n += " (" + s(words.Wire(words.Presence, p.Get("presence"))) + ")"
+			n += " (" + s(p.Get("presence")) + ")"
 		}
 		if pyjson.Truthy(p.Get("session_ended_at")) {
 			n += " (closed)"

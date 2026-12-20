@@ -43,7 +43,8 @@ func CheckTeamThreadLaunch(actor Actor, th Thread, isMember bool) *Refusal {
 }
 
 // TeamThreadSystemLine is what a team thread shows of a system line about a session's
-// machine: never the machine, the tool, nor the cause. show is false for a line the team has
+// machine: never the machine, the tool, the subscription, the model, nor the cause. A
+// credit line only says that the session waits or that it changed. show is false for a line the team has
 // no use for: a launch refused at once, whose caller has the answer, or the fate of a session
 // on its machine. Other lines are returned as they are.
 func TeamThreadSystemLine(event, content string, data []byte) (line string, lineData []byte, show bool) {
@@ -66,6 +67,9 @@ func TeamThreadSystemLine(event, content string, data []byte) (line string, line
 	case "launch_done", "end_warned", "end_requested", "end_failed":
 		return "", nil, false
 	case "invited":
+		if line, out, ok := teamCreditLine(d); ok {
+			return line, out, true
+		}
 		session, sessionID, ok := wakeFailedSession(d)
 		if !ok {
 			break
@@ -84,7 +88,21 @@ func TeamThreadSystemLine(event, content string, data []byte) (line string, line
 		}
 		return label + " can no longer be woken, its messages wait: " + reason, out, true
 	}
+	if event == "wake" && jsonText(d["cause"]) == "turn_cut_resume" {
+		text := "A usage limit is lifted: if it cut your last turn, resume the work left unfinished."
+		_, out, err := EncodeThreadEvent(TurnCutResumeEvent(text))
+		if err != nil {
+			return "", nil, false
+		}
+		return text, out, true
+	}
 	return content, data, true
+}
+
+func jsonText(raw json.RawMessage) string {
+	var s string
+	_ = json.Unmarshal(raw, &s)
+	return s
 }
 
 // wakeFailedSession reads the session of a wake-failed alert, in the legacy flat
@@ -109,4 +127,28 @@ func wakeFailedSession(d map[string]json.RawMessage) (session string, sessionID 
 	var id flexInt64
 	_ = json.Unmarshal(d["session_id"], &id)
 	return text(d["session"]), id.Value, true
+}
+
+// teamCreditLine reduces a credit line (usage limit, suspension, move to another tool) to
+// the fact, keeping its typed shape: the session waits, or the session changed. No
+// subscription, tool, model, window nor time is left.
+func teamCreditLine(d map[string]json.RawMessage) (line string, lineData []byte, ok bool) {
+	cause := jsonText(d["cause"])
+	if cause == "" {
+		cause = jsonText(d["by"])
+	}
+	var ev InvitedEvent
+	switch cause {
+	case string(InviteCauseTurnCutWait), string(InviteCauseCreditExhausted), "credit_epuise":
+		line, ev = "A session is waiting: its usage limit is reached.", TurnCutWaitEvent("", "A session")
+	case string(InviteCauseCreditMoved):
+		line, ev = "A session changed.", CreditMovedLineEvent("A session", "", "", "", "")
+	default:
+		return "", nil, false
+	}
+	_, out, err := EncodeThreadEvent(ev)
+	if err != nil {
+		return "", nil, false
+	}
+	return line, out, true
 }

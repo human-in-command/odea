@@ -194,7 +194,7 @@ export function handoffEffect(s, choice = null) {
   const f = /** @type {{mode?: string, via?: string, reason?: string}} */ ((s && s.end) || {});
   let after;
   if (f.mode === 'process' && f.via === 'launch') after = tp('rl.then_ended');
-  else if (f.mode === 'agora_only') after = tp('rl.then_closed');
+  else if (f.mode === 'odea_only') after = tp('rl.then_closed');
   else after = tp('rl.then_marked');
   const toolName = (choice && choice.outilNom) || s.tool || '?';
   const details = [toolName];
@@ -383,7 +383,7 @@ export function batchHandoffEffect(n) {
 export function shortHandoffEffect(s) {
   const f = /** @type {{mode?: string, via?: string, reason?: string}} */ ((s && s.end) || {});
   if (f.mode === 'process' && f.via === 'launch') return tp('rl.court_ended');
-  if (f.mode === 'agora_only') return tp('rl.court_closed');
+  if (f.mode === 'odea_only') return tp('rl.court_closed');
   return tp('rl.court_marked');
 }
 

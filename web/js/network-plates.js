@@ -10,7 +10,7 @@
 import { $ } from './core.js';
 import { drawEngraving, drawFramePlate, drawGlass, drawSlice } from './network-style.js';
 import { graph } from './network-graph.js';
-import { paletteScene } from './network.js';
+import { paletteScene } from './network-palette.js';
 
 /**
  * The plate of a repository: its name in capitals on a low one-line plate, edged in its
