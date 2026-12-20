@@ -7,8 +7,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -462,29 +460,14 @@ func parseInstallationModelsFromCaps(capsRaw []byte) []DeclaredModelWindow {
 	return nil
 }
 
-func loadInstallationDeclaredModels(ctx context.Context, db *pgxpool.Pool, machineIDs []int64) map[machineToolKey][]DeclaredModelWindow {
+func (rt *Router) loadInstallationDeclaredModels(ctx context.Context, machineIDs []int64) map[machineToolKey][]DeclaredModelWindow {
 	out := make(map[machineToolKey][]DeclaredModelWindow)
-	if db == nil || len(machineIDs) == 0 {
+	if rt.deps.Sessions == nil || len(machineIDs) == 0 {
 		return out
 	}
-	rows, err := db.Query(ctx, `
-		SELECT machine_id, LOWER(tool), COALESCE(capabilities->'models', capabilities->'modeles')
-		FROM installations
-		WHERE machine_id = ANY($1::bigint[])
-		  AND (capabilities->'models' IS NOT NULL OR capabilities->'modeles' IS NOT NULL)
-	`, machineIDs)
-	if err != nil {
-		return out
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var mid int64
-		var tool string
-		var raw []byte
-		if rows.Scan(&mid, &tool, &raw) == nil {
-			if parsed := parseDeclaredModelsJSON(raw); len(parsed) > 0 {
-				out[machineToolKey{machineID: mid, tool: tool}] = parsed
-			}
+	for _, row := range rt.deps.Sessions.ListInstallationsDeclaredModels(ctx, machineIDs) {
+		if parsed := parseDeclaredModelsJSON(row.ModelsRaw); len(parsed) > 0 {
+			out[machineToolKey{machineID: row.MachineID, tool: row.Tool}] = parsed
 		}
 	}
 	return out

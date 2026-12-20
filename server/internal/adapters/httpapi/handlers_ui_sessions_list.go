@@ -90,7 +90,7 @@ func (rt *Router) assembleUISessions(ctx context.Context, userID int64, contextM
 	bCtx := uiSessionBuildContext{
 		now:             now,
 		snap:            snap,
-		declaredModels:  loadInstallationDeclaredModels(ctx, rt.deps.DB, snap.MachineIDs),
+		declaredModels:  rt.loadInstallationDeclaredModels(ctx, snap.MachineIDs),
 		sessionSpaces:   rt.loadSessionSpaces(ctx, userID, snap.SessionIDs),
 		presences:       presences,
 		requestedLevels: rt.requestedSessionLevels(ctx, snap.SessionIDs),

@@ -171,7 +171,7 @@ func (rt *Router) addSessionMachineState(ctx context.Context, machIDs []int64, s
 			sessInfo[sid] = sr
 		}
 	}
-	declaredModels := loadInstallationDeclaredModels(ctx, rt.deps.DB, machIDs)
+	declaredModels := rt.loadInstallationDeclaredModels(ctx, machIDs)
 	for sid, sr := range sessInfo {
 		sr.declaredModels = lookupDeclaredModelsForSession(declaredModels, sr.machineID, sr.agentType)
 		sessInfo[sid] = sr

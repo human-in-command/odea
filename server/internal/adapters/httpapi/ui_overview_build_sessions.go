@@ -197,7 +197,7 @@ func (rt *Router) loadOverviewSessionSideData(ctx context.Context, b *overviewSe
 	for mid := range machSet {
 		machIDs = append(machIDs, mid)
 	}
-	b.declaredModels = loadInstallationDeclaredModels(ctx, rt.deps.DB, machIDs)
+	b.declaredModels = rt.loadInstallationDeclaredModels(ctx, machIDs)
 	b.toolOutages = rt.loadActiveToolOutages(ctx, machIDs, b.now)
 	if rt.deps.Orchestration != nil && len(sids) > 0 {
 		b.presences = rt.deps.Orchestration.GetSessionPresences(ctx, sids)
