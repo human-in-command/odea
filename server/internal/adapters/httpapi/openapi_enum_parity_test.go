@@ -184,7 +184,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllLaunchFailureStates()),
 			valuesOf(domain.AllMessageSecretStates()),
 			valuesOf(domain.AllPendingInviteStates()),
-			valuesOf(domain.AllPresenceStates()),
+			valuesOf(apiv3.AllPresenceStates()),
 			valuesOf(domain.AllThreadSheetStates()),
 		}},
 	}
