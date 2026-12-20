@@ -27,7 +27,7 @@ test('Niveau 1 (action) — fichiers ajoutés, assemblage ouvert, document dépo
 });
 
 test('Niveau 2 (alerte) — crédit épuisé, échec lancement/fin, fermeture froid, invitation expirée', () => {
-  const c = classifyEvent(sys('invited', { cause: 'credit_exhausted', credit: { session: 'web-portal-zcode@host « Dev T-2425 »', provider: 'zai', provider_label: 'GLM Coding Plan', window: '5h', utilization: 100.2, resets_at: '2026-12-10T00:29:00Z', target_tool: 'gemini' } }));
+  const c = classifyEvent(sys('invited', { cause: 'credit_exhausted', credit: { session: 'web-portal-zcode@host « Dev T-2425 »', provider: 'zai', provider_label: 'GLM Coding Plan', window: '5h', utilization: 100.2, reset_time: '01:29', target_tool: 'gemini' } }));
   assert.equal(c.niveau, 'alerte');
   assert.match(c.action, /GLM Coding Plan/);
   assert.match(c.sousTitre, /01:29/);

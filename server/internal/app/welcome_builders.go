@@ -110,6 +110,9 @@ func buildResumedWelcomeBirth(extras ports.WelcomeSessionExtras, relaunchState s
 	}, true
 }
 
+// normalizeModelSource normalizes legacy values stored in historical
+// actions.parameters rows ("agora", "demande", "arbitrage", "outil") to the
+// current LaunchModelSource codes. Only reads stored launch parameters.
 func normalizeModelSource(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "agora", "odea":

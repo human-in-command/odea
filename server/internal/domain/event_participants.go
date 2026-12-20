@@ -43,6 +43,7 @@ type CreditExhaustedDetail struct {
 	Reason        string  `json:"reason,omitempty"`
 	ResetCycle    string  `json:"reset_cycle,omitempty"`
 	ResetsAt      string  `json:"resets_at,omitempty"`
+	ResetTime     string  `json:"reset_time,omitempty"`
 	Session       string  `json:"session"`
 	Suspended     bool    `json:"suspended,omitempty"`
 	TargetTool    string  `json:"target_tool,omitempty"`

@@ -2198,6 +2198,7 @@ export interface DomainCreditExhaustedDetail {
   reason?: string;
   reset_cycle?: string;
   resets_at?: string;
+  reset_time?: string;
   session: string;
   suspended?: boolean;
   target_tool?: string;
