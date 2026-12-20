@@ -451,7 +451,7 @@ func DiscoverWindows(r *contract.Rules, profile string, d WindowsDisk, explicitL
 	}
 	for _, p := range nameWith(freshOnes, taken, windowsBase, windowsDir) {
 		taken[p.Name] = true
-		lines = append(lines, Row{Name: p.Name, Path: p.Path, Source: "racine"})
+		lines = append(lines, Row{Name: p.Name, Path: p.Path, Source: "root"})
 	}
 	return lines
 }

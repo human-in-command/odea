@@ -125,6 +125,9 @@ func (rt *Router) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 		if err := accRows.Scan(&s.id, &s.provider, &s.label, &s.typ, &s.billingTier, &s.billingTierOverride, &s.billingTierOverrideAt, &s.pref, &s.ky, &s.capsRaw, &s.manualOnly, &s.suspended, &s.autoPickState); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}
+		if domain.IsHiddenDefaultAccount(s.provider, s.ky, s.typ) {
+			continue
+		}
 		caps := quotaAccountCaps(s.capsRaw)
 		accounts = append(accounts, quotaAccount{
 			entry:    newQuotaAccountEntry(s, caps),

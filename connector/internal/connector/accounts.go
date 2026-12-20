@@ -138,7 +138,7 @@ func (c *Connector) itemsAndKeys(read, probe bool) (out []*pyjson.Object, keys [
 			default:
 				fen := []any{}
 				for _, f := range read.Windows {
-					fen = append(fen, pyjson.O("scope", f.Scope, "window", words.Wire(words.Window, f.Window),
+					fen = append(fen, pyjson.O("scope", f.Scope, "window", f.Window,
 						"utilization", f.Utilization, "resets_at", textOrNone(f.ResetAt)))
 				}
 				item.Set("quotas", fen)
@@ -351,7 +351,7 @@ func (c *Connector) ReportOutOfCredit(provider, window string, resumed time.Time
 	c.reportedPlans[provider] = now
 	c.mu.Unlock()
 
-	body := pyjson.O("provider", provider, "window", words.Wire(words.Window, window))
+	body := pyjson.O("provider", provider, "window", window)
 	if !resumed.IsZero() {
 		body.Set("resumes_at", resumed.UTC().Format(time.RFC3339))
 	}

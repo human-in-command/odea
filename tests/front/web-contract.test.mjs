@@ -108,6 +108,6 @@ test('the count of Untyped in the generated contract stays under its descending 
 test('the Usage row carries requests_measure, required, with its closed list', () => {
   const row = GENERATED.match(/export interface UiUsageSessionItem \{[^}]*\}/);
   assert.ok(row, 'UiUsageSessionItem is missing');
-  assert.match(row[0], /\n {2}requests_measure: DomainRequestsMeasure;\n/);
-  assert.match(GENERATED, /export type DomainRequestsMeasure = 'measured' \| 'not_reported';/);
+  assert.match(row[0], /\n {2}requests_measure: Apiv3MeasureState;\n/);
+  assert.match(GENERATED, /export type Apiv3MeasureState = 'measured' \| 'not_reported';/);
 });

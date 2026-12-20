@@ -11,7 +11,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -444,6 +444,8 @@ jobs:
           context: .
           push: false
           load: true
+          build-args: |
+            ODEA_VERSION=0.4.0
           tags: odea:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max

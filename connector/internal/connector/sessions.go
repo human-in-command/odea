@@ -233,6 +233,84 @@ func (c *Connector) SessionsRound(sessions []ServedSession, sentOnes map[string]
 	return c.sendActivities(activities, opened, now)
 }
 
+type ackRefusal struct {
+	code   string
+	reason string
+}
+
+func strPtrOrNone(p *string) string {
+	if p == nil {
+		return "None"
+	}
+	return *p
+}
+
+func ackCodeOrNone(c *apiv3.ConnectorAckCode) string {
+	if c == nil {
+		return "None"
+	}
+	return string(*c)
+}
+
+func pyjsonAckRefusals(rep any) map[string]ackRefusal {
+	refusal := map[string]ackRefusal{}
+	for _, x := range pyjson.List(pyjson.Obj(rep).Get("sessions")) {
+		xo := pyjson.Obj(x)
+		if xo != nil && !pyjson.Truthy(xo.Get("taken")) {
+			refusal[pyjson.Str(xo.Get("session_id"))] = ackRefusal{
+				code:   pyjson.Str(xo.Get("code")),
+				reason: pyjson.Str(xo.Get("reason")),
+			}
+		}
+	}
+	return refusal
+}
+
+func collectTypedAckRefusals[T any](items []T, fields func(T) (int64, bool, *apiv3.ConnectorAckCode, *string)) (map[string]ackRefusal, bool) {
+	refusal := map[string]ackRefusal{}
+	for _, item := range items {
+		id, taken, code, reason := fields(item)
+		if id <= 0 {
+			return nil, false
+		}
+		if !taken {
+			refusal[strconv.FormatInt(id, 10)] = ackRefusal{
+				code:   ackCodeOrNone(code),
+				reason: strPtrOrNone(reason),
+			}
+		}
+	}
+	return refusal, true
+}
+
+func decodeMetricAckRefusals(raw []byte, rep any) map[string]ackRefusal {
+	if len(raw) > 0 {
+		var resp apiv3.SessionsMetricsResponse
+		if json.Unmarshal(raw, &resp) == nil {
+			if refusal, ok := collectTypedAckRefusals(resp.Sessions, func(e apiv3.SessionMetricAckEntry) (int64, bool, *apiv3.ConnectorAckCode, *string) {
+				return e.SessionID, e.Taken, e.Code, e.Reason
+			}); ok {
+				return refusal
+			}
+		}
+	}
+	return pyjsonAckRefusals(rep)
+}
+
+func decodeActivityAckRefusals(raw []byte, rep any) map[string]ackRefusal {
+	if len(raw) > 0 {
+		var resp apiv3.ConnectorActivityResponse
+		if json.Unmarshal(raw, &resp) == nil {
+			if refusal, ok := collectTypedAckRefusals(resp.Sessions, func(e apiv3.ActivityAckEntry) (int64, bool, *apiv3.ConnectorAckCode, *string) {
+				return e.SessionID, e.Taken, e.Code, e.Reason
+			}); ok {
+				return refusal
+			}
+		}
+	}
+	return pyjsonAckRefusals(rep)
+}
+
 // sendMetrics: the batch of elements worth saying again.
 func (c *Connector) sendMetrics(batch []*Item, sentOnes map[string]sentOk, now time.Time) error {
 	if len(batch) == 0 {
@@ -242,21 +320,15 @@ func (c *Connector) sendMetrics(batch []*Item, sentOnes map[string]sentOk, now t
 	for i, el := range batch {
 		views[i] = el.View()
 	}
-	r, err := c.call("PUT", "/api/v3/connector/sessions/metrics", pyjson.O("sessions", views))
+	raw, r, err := c.callRaw("PUT", "/api/v3/connector/sessions/metrics", pyjson.O("sessions", views))
 	if err != nil {
 		return err
 	}
-	refusal := map[string]*pyjson.Object{}
-	for _, x := range pyjson.List(pyjson.Obj(r).Get("sessions")) {
-		xo := pyjson.Obj(x)
-		if xo != nil && !pyjson.Truthy(xo.Get("taken")) {
-			refusal[pyjson.Str(xo.Get("session_id"))] = xo
-		}
-	}
+	refusal := decodeMetricAckRefusals(raw, r)
 	for _, el := range batch {
 		k := pyjson.Str(el.SessionID)
 		if x, ok := refusal[k]; ok {
-			c.Journal(fmt.Sprintf("session %s refused: %s (%s)", k, pyjson.Str(x.Get("code")), pyjson.Str(x.Get("reason"))))
+			c.Journal(fmt.Sprintf("session %s refused: %s (%s)", k, x.code, x.reason))
 			delete(sentOnes, k)
 		} else {
 			sentOnes[k] = sentOk{el, now}
