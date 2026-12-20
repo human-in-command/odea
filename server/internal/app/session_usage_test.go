@@ -108,6 +108,10 @@ func (r *sessionUsageStubRepo) ListOwnerHandoffUsage(context.Context, int64, tim
 	return nil, nil
 }
 
+func (r *sessionUsageStubRepo) ListSessionLineage(context.Context, int64, []int64) (ports.SessionLineageData, error) {
+	return ports.SessionLineageData{}, nil
+}
+
 func (r *sessionUsageStubRepo) ListOwnerUsageAccounts(context.Context, int64, time.Time) ([]ports.UsageAccountRow, error) {
 	return nil, nil
 }

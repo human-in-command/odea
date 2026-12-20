@@ -106,6 +106,35 @@ type UsageAccountRow struct {
 	ActiveSeconds7d     int64
 }
 
+// HandoffLineageEdge is one completed handoff from a session to its successor.
+type HandoffLineageEdge struct {
+	PredecessorID int64
+	SuccessorID   int64
+	TriggerKind   string
+	RequestedAt   time.Time
+	DoneAt        time.Time
+}
+
+// LineageSessionRow is a session of a handoff chain reduced to what the usage
+// screen shows of it, whether or not it ran in the usage window.
+type LineageSessionRow struct {
+	ID           int64
+	Code         string
+	Role         string
+	Tool         string
+	Model        *string
+	BillingTier  domain.BillingTier
+	AccountLabel string
+	StartedAt    time.Time
+	EndedAt      *time.Time
+}
+
+// SessionLineageData holds every handoff chain touching the requested sessions.
+type SessionLineageData struct {
+	Edges    []HandoffLineageEdge
+	Sessions []LineageSessionRow
+}
+
 // SessionUsageRepository loads the durable state required by the UI usage
 // and quotas/subscriptions endpoints.
 type SessionUsageRepository interface {
@@ -120,5 +149,6 @@ type SessionUsageRepository interface {
 	ListOwnerQuotaHistoryInRange(ctx context.Context, ownerUserID int64, since, until time.Time) ([]domain.QuotaHistorySample, error)
 	ListOwnerAccountUsageSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerAccountUsageSummary, error)
 	ListOwnerUsageAccounts(ctx context.Context, ownerUserID int64, now time.Time) ([]UsageAccountRow, error)
+	ListSessionLineage(ctx context.Context, ownerUserID int64, sessionIDs []int64) (SessionLineageData, error)
 	ListOwnerHandoffUsage(ctx context.Context, ownerUserID int64, since, until time.Time) ([]HandoffUsageRow, error)
 }
