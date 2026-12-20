@@ -59,14 +59,10 @@ type SpaceSet struct {
 // project (explicit creation or auto-registration by a session): when neither
 // explicit space keys nor allSpaces are set, the project is assigned to the
 // owner's default space (defaultSpaceKey, falling back to SpaceKeyDefault).
+// Explicit creation (allSpaces or non-empty explicitKeys) keeps its inputs untouched.
 func ResolveNewProjectSpaces(explicitKeys []string, allSpaces bool, defaultSpaceKey string) SpaceSet {
-	if allSpaces {
-		return SpaceSet{Keys: nil, AllSpaces: true}
-	}
-	if len(explicitKeys) > 0 {
-		out := make([]string, len(explicitKeys))
-		copy(out, explicitKeys)
-		return SpaceSet{Keys: out, AllSpaces: false}
+	if allSpaces || len(explicitKeys) > 0 {
+		return SpaceSet{Keys: explicitKeys, AllSpaces: allSpaces}
 	}
 	defKey := strings.TrimSpace(defaultSpaceKey)
 	if defKey == "" {

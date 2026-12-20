@@ -113,10 +113,14 @@ func TestResolveNewProjectSpaces(t *testing.T) {
 		t.Fatalf("ResolveNewProjectSpaces(explicit) = %+v, want Keys=[work personal] AllSpaces=false", gotExplicit)
 	}
 
-	// AllSpaces keeps AllSpaces=true and empty Keys.
+	// AllSpaces keeps AllSpaces=true and preserves explicitKeys untouched (including non-nil []string{}).
 	gotAll := ResolveNewProjectSpaces([]string{"work"}, true, "default")
-	if !gotAll.AllSpaces || len(gotAll.Keys) != 0 {
-		t.Fatalf("ResolveNewProjectSpaces(allSpaces) = %+v, want Keys=[] AllSpaces=true", gotAll)
+	if !gotAll.AllSpaces || !reflect.DeepEqual(gotAll.Keys, []string{"work"}) {
+		t.Fatalf("ResolveNewProjectSpaces([work], true) = %+v, want Keys=[work] AllSpaces=true", gotAll)
+	}
+	gotAllEmpty := ResolveNewProjectSpaces([]string{}, true, "default")
+	if !gotAllEmpty.AllSpaces || gotAllEmpty.Keys == nil || len(gotAllEmpty.Keys) != 0 {
+		t.Fatalf("ResolveNewProjectSpaces([], true) = %+v, want non-nil empty Keys=[] AllSpaces=true", gotAllEmpty)
 	}
 }
 
