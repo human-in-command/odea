@@ -414,7 +414,7 @@ func TestFullACPCycleLaunchMidTurnDeliveryAndTermination(t *testing.T) {
 	// Check the token totals (2 turns * 2000 = 4000 in, 2 * 100 = 200 out,
 	// OutputTokens already includes ThoughtTokens) and the direct context.
 	tok, err := a.ReadTokens(loc)
-	if err != nil || tok == nil || tok.Input != 4000 || tok.Output != 200 || tok.CacheRead != 16000 || !tok.WithRequests {
+	if err != nil || tok == nil || tok.Input != 4000 || tok.Output != 200 || tok.CacheRead != 16000 {
 		t.Fatalf("jetons cumulés ACP : %+v %v", tok, err)
 	}
 	cx, err := a.ReadContext(loc)
@@ -1867,5 +1867,28 @@ func TestGeminiUsageAndRequests(t *testing.T) {
 	}
 	if tok.Requests != 4 || tok.Input != 810 || tok.Output != 205 || tok.CacheRead != 1620 {
 		t.Fatalf("after reconcile: %+v", tok)
+	}
+
+	// 4. Pre-upgrade state without persisted request counter and missing
+	//    transcript: WithRequests must stay false (unknown, never zero).
+	cMissing := &conversation{
+		Key:          "gemini-1795000014-1",
+		Job:          "gemini-1795000014-1",
+		Conversation: "c0ffee00-1111-2222-3333-444444444448",
+		SID:          4414,
+		Code:         "lat441e",
+		Tokens:       &geminiTokens{Input: 500, Output: 120, CacheRead: 1000, Turns: 1},
+	}
+	a.retain(cMissing)
+	locMissing, no := a.LocalSession(contract.SessionRef{SessionKey: cMissing.Key, SessionID: &cMissing.SID})
+	if no != nil {
+		t.Fatal(no)
+	}
+	tokMissing, err := a.ReadTokens(locMissing)
+	if err != nil || tokMissing == nil {
+		t.Fatalf("ReadTokens missing transcript: %+v %v", tokMissing, err)
+	}
+	if tokMissing.WithRequests || tokMissing.Requests != 0 {
+		t.Fatalf("missing transcript for pre-upgrade state must leave WithRequests=false: %+v", tokMissing)
 	}
 }

@@ -436,7 +436,6 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	defer a.mu.Unlock()
 	// Start from the confirmed totals (from finished turns).
 	var t contract.Tokens
-	t.WithRequests = true
 	if c.Tokens != nil {
 		t.Input = c.Tokens.Input
 		t.Output = c.Tokens.Output
@@ -444,7 +443,12 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 		t.CacheWrite = c.Tokens.CacheWrite
 		if c.Tokens.Requests != nil {
 			t.Requests = *c.Tokens.Requests
+			t.WithRequests = true
+		} else if c.Tokens.Turns == 0 {
+			t.WithRequests = true
 		}
+	} else {
+		t.WithRequests = true
 	}
 	// Confirmed floor: the last step already reflected in the totals above.
 	floor := -1
@@ -468,8 +472,11 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 		}
 	}
 	// Pre-upgrade conversation without a persisted request count: start from
-	// the historical transcript up to the confirmed floor, not from zero.
-	if c.Tokens != nil && c.Tokens.Requests == nil && c.Conversation == conv {
+	// the historical transcript up to the confirmed floor, not from zero. If
+	// the transcript is absent/empty or the conversation changed, leave
+	// WithRequests false (unknown, never zero).
+	if c.Tokens != nil && c.Tokens.Requests == nil && c.Tokens.Turns > 0 && c.Conversation == conv && len(observed) > 0 {
+		t.WithRequests = true
 		for step := range observed {
 			if step <= floor {
 				t.Requests++
@@ -508,6 +515,9 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	}
 	if t.CacheWrite < c.reportedFloor.CacheWrite {
 		t.CacheWrite = c.reportedFloor.CacheWrite
+	}
+	if c.reportedFloor.WithRequests {
+		t.WithRequests = true
 	}
 	if t.Requests < c.reportedFloor.Requests {
 		t.Requests = c.reportedFloor.Requests
