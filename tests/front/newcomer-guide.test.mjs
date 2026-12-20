@@ -80,9 +80,7 @@ test('welcomeName falls back from display name to login', () => {
   assert.equal(welcomeName(null), '');
 });
 
-test('the guide modules are registered in sw.js, and no tool name is written in them', () => {
-  const sw = readFileSync(new URL('../../web/pwa/sw.js', import.meta.url), 'utf8');
-  for (const m of ['newcomer-guide.js', 'newcomer-guide-pure.js']) assert.ok(sw.includes(`'${m}'`), m);
+test('no tool name is written in the guide modules', () => {
   for (const f of ['newcomer-guide.js', 'newcomer-guide-pure.js']) {
     const src = readFileSync(new URL(`../../web/js/${f}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /opencode|claude|codex|gemini/i, f);

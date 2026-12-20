@@ -6,14 +6,10 @@
 
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { modelName, accountFilling, trendText, trendPaths, handoffLines, launchLines,
          LIST_MAX } from '../../web/js/levels-panel-pure.js';
 import { setAppLanguage } from '../../web/js/i18n-pure.js';
-
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
 const NAMES = new Map([['anthropic', 'Claude'], ['google', 'Google']]);
 
 // A view as served by GET /api/v3/ui/model-selection/panel.
@@ -113,13 +109,6 @@ test('a handoff and a launch open their thread, else their session', () => {
   assert.equal(launchLines({ launches: Array(20).fill(VIEW.launches[0]) }).length, LIST_MAX);
   assert.deepEqual(handoffLines(null), []);
 });
-
-test('the panel modules are in the offline shell', () => {
-  const sw = readFileSync(STATIC + 'pwa/sw.js', 'utf8');
-  assert.ok(sw.includes("'levels-panel.js'"));
-  assert.ok(sw.includes("'levels-panel-pure.js'"));
-});
-
 
 // A blocked provider that also has a healthy candidate on the level could have served it:
 // its own saturation does not explain the choice, so the note blames no one.

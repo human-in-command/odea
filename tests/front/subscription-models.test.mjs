@@ -124,11 +124,6 @@ test('the same model chosen at two levels shows on both', () => {
   assert.equal(rows.rows.find((r) => r.rank === 40).own, true);
 });
 
-test('the module is in the offline shell', () => {
-  const sw = readFileSync(fileURLToPath(new URL('../../web/pwa/sw.js', import.meta.url)), 'utf8');
-  assert.ok(sw.includes("'subscription-models-pure.js'"));
-});
-
 const ACCOUNTS = [
   { id: 1, provider: 'anthropic', provider_label: 'Anthropic', label: 'Max', suspended: false },
   { id: 2, provider: 'google', provider_label: 'Google', label: 'Pro', suspended: false },

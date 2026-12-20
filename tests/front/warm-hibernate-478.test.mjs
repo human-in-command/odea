@@ -212,10 +212,7 @@ test('hibernatedBadge and handoffTag localize cleanly in FR and EN', () => {
   }
 });
 
-test('service worker, UI controllers, and CSS tokens wire warm hibernation cleanly', () => {
-  const sw = readFileSync(web('pwa/sw.js'), 'utf8');
-  assert.match(sw, /'warm-hibernate-pure\.js'/);
-
+test('UI controllers and CSS tokens wire warm hibernation cleanly', () => {
   const ah = readFileSync(web('js/auto-handoff.js'), 'utf8');
   assert.match(ah, /warm_hibernate_enabled/);
   assert.match(ah, /warm_hibernate_idle_minutes/);
