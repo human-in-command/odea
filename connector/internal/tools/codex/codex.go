@@ -113,8 +113,11 @@ func New(m contract.Machine, conf *pyjson.Object, journal func(string)) *Codex {
 	if conf == nil {
 		conf = pyjson.New()
 	}
-	return &Codex{machine: m, conf: conf, journal: journal, home: CodexFolder(conf), usage: newUsageTracker(),
+	c := &Codex{machine: m, conf: conf, journal: journal, home: CodexFolder(conf),
 		mailboxes: filepath.Join(machine.Expand(state.StateDir()), "codex"), now: time.Now, pause: time.Sleep}
+	c.usage = newUsageTracker()
+	c.usage.dir = func() string { return c.mailboxes }
+	return c
 }
 
 // CodexFolder: `home` from the configuration, otherwise CODEX_HOME, otherwise

@@ -23,7 +23,6 @@ import (
 	"strings"
 
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // Message: a normalized mailbox element (`normaliser`). Missing fields are ""
@@ -358,7 +357,7 @@ func Normalize(item *pyjson.Object) (m Message, err error) {
 			Subject: pyjson.Str(pyjson.Or(th.Get("subject"), "")),
 			Author:  senderOf(pyjson.Obj(pyjson.Or(b.Get("from"), pyjson.New()))),
 			Content: pyjson.Str(line), CreatedAt: pyjson.Str(pyjson.Or(b.Get("created_at"), "")),
-			BreadcrumbKind: strings.ReplaceAll(pyjson.Str(words.Wire(words.BreadcrumbKind, ak)), "_", " "),
+			BreadcrumbKind: strings.ReplaceAll(pyjson.Str(ak), "_", " "),
 			External:       b.Get("external")}
 		if b.Has("created_at") {
 			m.CreatedAt = pyjson.Str(b.Get("created_at"))

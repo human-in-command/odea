@@ -473,7 +473,7 @@ func WakeupLine(r *pyjson.Object) string {
 	if pyjson.Equal(r.Get("state"), "active") {
 		l += " · next " + s(r.Get("next_label"))
 	} else {
-		l += " " + s(words.Wire(words.WakeupState, r.Get("state")))
+		l += " " + s(r.Get("state"))
 		if pyjson.Truthy(r.Get("end_reason")) {
 			l += " (" + s(r.Get("end_reason")) + ")"
 		}

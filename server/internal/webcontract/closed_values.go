@@ -15,6 +15,21 @@ import (
 // fails if n has Valid() without an All...() function, and falls back to typed
 // constants only when n has neither Valid() nor All...().
 func closedValues(pkg *Package, n *types.Named) ([]string, error) {
+	raw, err := closedStringValues(pkg, n)
+	if err != nil || len(raw) == 0 {
+		return nil, err
+	}
+	values := make([]string, len(raw))
+	for i, s := range raw {
+		escaped := strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), `'`, `\'`)
+		values[i] = "'" + escaped + "'"
+	}
+	return values, nil
+}
+
+// closedStringValues returns the unquoted, deduplicated, sorted string values
+// for a named string type n using the same All...() / constants rules as closedValues.
+func closedStringValues(pkg *Package, n *types.Named) ([]string, error) {
 	typePkg := n.Obj().Pkg()
 	if typePkg == nil {
 		return nil, nil
@@ -27,7 +42,7 @@ func closedValues(pkg *Package, n *types.Named) ([]string, error) {
 		if hasValidMethod(n) {
 			return nil, fmt.Errorf("%s has Valid() without an All...() list", n)
 		}
-		return constClosedValues(n), nil
+		return dedupeAndSort(constClosedValues(n)), nil
 	}
 	if pkg == nil {
 		return nil, fmt.Errorf("%s: no package AST to read %s()", n, allFn.Name())
@@ -43,7 +58,7 @@ func closedValues(pkg *Package, n *types.Named) ([]string, error) {
 	if len(raw) == 0 {
 		return nil, fmt.Errorf("%s: %s() returned no values", n, allFn.Name())
 	}
-	return quoteAndSortValues(raw), nil
+	return dedupeAndSort(raw), nil
 }
 
 func constClosedValues(n *types.Named) []string {
@@ -55,10 +70,10 @@ func constClosedValues(n *types.Named) []string {
 			raw = append(raw, constant.StringVal(c.Val()))
 		}
 	}
-	return quoteAndSortValues(raw)
+	return raw
 }
 
-func quoteAndSortValues(raw []string) []string {
+func dedupeAndSort(raw []string) []string {
 	seen := make(map[string]bool, len(raw))
 	values := make([]string, 0, len(raw))
 	for _, s := range raw {
@@ -66,8 +81,7 @@ func quoteAndSortValues(raw []string) []string {
 			continue
 		}
 		seen[s] = true
-		escaped := strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), `'`, `\'`)
-		values = append(values, "'"+escaped+"'")
+		values = append(values, s)
 	}
 	sort.Strings(values)
 	return values

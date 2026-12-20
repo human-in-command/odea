@@ -315,7 +315,7 @@ type ConnectorWaitSessionPage struct {
 // ConnectorWaitRejection describes why a session was rejected during wait.
 type ConnectorWaitRejection struct {
 	SessionID int64
-	Code      string
+	Code      domain.WaitRejectedCode
 	Cause     string
 	Successor *int64
 }

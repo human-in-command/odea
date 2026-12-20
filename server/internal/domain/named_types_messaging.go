@@ -1,5 +1,7 @@
 package domain
 
+import "odea/shared/apiv3"
+
 // Closed lists of the messaging objects. Each type owns its values here; the
 // constants stay untyped so the layers that still carry a plain string compile
 // while they are moved to the type one layer at a time. A value read from the
@@ -27,21 +29,15 @@ func AllThreadAccesses() []ThreadAccess {
 // Valid reports whether a is one of the closed list.
 func (a ThreadAccess) Valid() bool { return inList(a, AllThreadAccesses()) }
 
-// WakeMode is how a session is woken for a message: the connector pushes it, or
-// the session polls on its own schedule.
-type WakeMode string
+// WakeMode aliases apiv3.WakeMode so domain and httpapi share the closed list
+// defined once in shared/apiv3.
+type WakeMode = apiv3.WakeMode
 
 // Wake modes.
 const (
-	WakeModePush WakeMode = "push"
-	WakeModePoll WakeMode = "poll"
+	WakeModePush = apiv3.WakeModePush
+	WakeModePoll = apiv3.WakeModePoll
 )
-
-// AllWakeModes returns every wake mode.
-func AllWakeModes() []WakeMode { return []WakeMode{WakeModePush, WakeModePoll} }
-
-// Valid reports whether m is one of the closed list.
-func (m WakeMode) Valid() bool { return inList(m, AllWakeModes()) }
 
 // RequesterKind is who asked for an action or a handoff.
 type RequesterKind string
