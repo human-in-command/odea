@@ -92,6 +92,34 @@ func TestDeriveSpaceKey(t *testing.T) {
 	}
 }
 
+func TestResolveNewProjectSpaces(t *testing.T) {
+	t.Parallel()
+
+	// Unspecified spaces fall back to the owner's default space.
+	gotDefault := ResolveNewProjectSpaces(nil, false, "default")
+	if gotDefault.AllSpaces || !reflect.DeepEqual(gotDefault.Keys, []string{SpaceKeyDefault}) {
+		t.Fatalf("ResolveNewProjectSpaces(nil, false, default) = %+v, want Keys=[default] AllSpaces=false", gotDefault)
+	}
+
+	// Empty defaultSpaceKey falls back to SpaceKeyDefault.
+	gotEmptyDef := ResolveNewProjectSpaces([]string{}, false, "  ")
+	if gotEmptyDef.AllSpaces || !reflect.DeepEqual(gotEmptyDef.Keys, []string{SpaceKeyDefault}) {
+		t.Fatalf("ResolveNewProjectSpaces([], false, '') = %+v, want Keys=[default] AllSpaces=false", gotEmptyDef)
+	}
+
+	// Explicit spaces are preserved.
+	gotExplicit := ResolveNewProjectSpaces([]string{"work", "personal"}, false, "default")
+	if gotExplicit.AllSpaces || !reflect.DeepEqual(gotExplicit.Keys, []string{"work", "personal"}) {
+		t.Fatalf("ResolveNewProjectSpaces(explicit) = %+v, want Keys=[work personal] AllSpaces=false", gotExplicit)
+	}
+
+	// AllSpaces keeps AllSpaces=true and empty Keys.
+	gotAll := ResolveNewProjectSpaces([]string{"work"}, true, "default")
+	if !gotAll.AllSpaces || len(gotAll.Keys) != 0 {
+		t.Fatalf("ResolveNewProjectSpaces(allSpaces) = %+v, want Keys=[] AllSpaces=true", gotAll)
+	}
+}
+
 func TestCheckSpaceLabel(t *testing.T) {
 	t.Parallel()
 

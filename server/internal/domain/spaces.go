@@ -55,6 +55,26 @@ type SpaceSet struct {
 	AllSpaces bool
 }
 
+// ResolveNewProjectSpaces resolves the space assignment for a newly created
+// project (explicit creation or auto-registration by a session): when neither
+// explicit space keys nor allSpaces are set, the project is assigned to the
+// owner's default space (defaultSpaceKey, falling back to SpaceKeyDefault).
+func ResolveNewProjectSpaces(explicitKeys []string, allSpaces bool, defaultSpaceKey string) SpaceSet {
+	if allSpaces {
+		return SpaceSet{Keys: nil, AllSpaces: true}
+	}
+	if len(explicitKeys) > 0 {
+		out := make([]string, len(explicitKeys))
+		copy(out, explicitKeys)
+		return SpaceSet{Keys: out, AllSpaces: false}
+	}
+	defKey := strings.TrimSpace(defaultSpaceKey)
+	if defKey == "" {
+		defKey = SpaceKeyDefault
+	}
+	return SpaceSet{Keys: []string{defKey}, AllSpaces: false}
+}
+
 // NormalizeSpaceKey validates and normalizes a space key. A valid key is a
 // lowercase ASCII slug of 1..40 characters ([a-z0-9] separated by single
 // hyphens), not the reserved "all" mode, and not digits alone (which could be
