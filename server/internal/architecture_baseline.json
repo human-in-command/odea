@@ -263,7 +263,7 @@
     "server/internal/adapters/httpapi/thread_access_set.go": 0,
     "server/internal/adapters/httpapi/thread_activity.go": 0,
     "server/internal/adapters/httpapi/thread_announcements.go": 0,
-    "server/internal/adapters/httpapi/thread_context.go": 5,
+    "server/internal/adapters/httpapi/thread_context.go": 0,
     "server/internal/adapters/httpapi/thread_decisions.go": 0,
     "server/internal/adapters/httpapi/thread_detail.go": 0,
     "server/internal/adapters/httpapi/thread_detail_data.go": 0,
