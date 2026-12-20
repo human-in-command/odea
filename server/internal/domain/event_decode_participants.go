@@ -111,7 +111,6 @@ type rawInvitedPayload struct {
 	AltPending    string                 `json:"attente"`
 	AltPred       string                 `json:"ancienne"`
 	AltReason     string                 `json:"raison"`
-	AltResetParis string                 `json:"remise_paris"`
 	AltSucc       string                 `json:"releve"`
 	AltTargetTool string                 `json:"outil_cible"`
 	AltThreshold  *int                   `json:"seuil"`
@@ -237,7 +236,6 @@ func decodeInvitedSpecialCause(r rawInvitedPayload) (InvitedEvent, bool) {
 				ProviderLabel: r.ProviderLabel,
 				Reason:        firstNonEmpty(r.Reason, r.AltReason),
 				ResetCycle:    r.ResetCycle,
-				ResetParis:    r.AltResetParis,
 				ResetsAt:      r.ResetsAt,
 				Session:       r.Session,
 				Suspended:     r.Suspended,
