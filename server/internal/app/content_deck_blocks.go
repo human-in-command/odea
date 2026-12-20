@@ -333,7 +333,7 @@ func remarkAuthor(actor domain.Actor, agentID int64, sessionID *int64) domain.Ac
 	}
 	if actor.Kind == domain.ActorOperator {
 		author.Name = actor.UserLogin
-		author.Machine = "agora"
+		author.Machine = domain.HumanAddressSuffix
 		author.AgentType = "human"
 	}
 	return author

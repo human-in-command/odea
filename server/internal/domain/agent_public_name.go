@@ -267,7 +267,7 @@ func cleanHandleToken(tok string) string {
 		rest = rest[:hash]
 	}
 	rest = strings.TrimRight(rest, ".,;:!?()[]{}<>\"'«»")
-	if name == "" || rest == "" || strings.EqualFold(rest, "agora") {
+	if name == "" || rest == "" || IsHumanAddressSuffix(rest) {
 		return ""
 	}
 	return name + "@" + rest

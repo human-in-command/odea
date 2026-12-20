@@ -161,7 +161,7 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 				session_id, agent_id, state, requester_kind, requester_handle,
 				owner_user_id, parameters, handoff_note, reason,
 				requested_at, deposited_at, trigger_kind
-			) VALUES ($1, $2, 'hibernated', 'operator', 'hibp@agora', $3, $4, 'Preserved context.', 'warm hibernate', $5, $6, 'hibernate')
+			) VALUES ($1, $2, 'hibernated', 'operator', 'hibp@odea', $3, $4, 'Preserved context.', 'warm hibernate', $5, $6, 'hibernate')
 			RETURNING id
 		`, sessID, agentID, ownerID, paramsJSON, endedAt.Add(-time.Minute), endedAt).Scan(&handoffID); err != nil {
 			t.Fatalf("seed hibernated handoff %s: %v", code, err)

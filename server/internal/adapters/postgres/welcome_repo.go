@@ -346,10 +346,11 @@ func (r *SessionRepo) GetOwnerHuman(ctx context.Context, ownerUserID int64) (dom
 	var (
 		name        string
 		machineName string
+		isInterface bool
 		displayName *string
 	)
 	err := q.QueryRow(ctx, `
-		SELECT a.name, m.name, u.display_name
+		SELECT a.name, m.name, m.is_interface, u.display_name
 		FROM agents a
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN users u ON u.id = COALESCE(a.user_id, m.owner_user_id)
@@ -357,10 +358,10 @@ func (r *SessionRepo) GetOwnerHuman(ctx context.Context, ownerUserID int64) (dom
 		  AND (a.user_id = $1 OR m.owner_user_id = $1)
 		ORDER BY a.id ASC
 		LIMIT 1
-	`, ownerUserID).Scan(&name, &machineName, &displayName)
+	`, ownerUserID).Scan(&name, &machineName, &isInterface, &displayName)
 	if err == nil {
-		h := name + "@agora"
-		if machineName != "" && machineName != "agora" {
+		h := domain.FormatHumanHandle(name)
+		if machineName != "" && !isInterface {
 			h = name + "@" + machineName
 		}
 		n := name
@@ -382,7 +383,7 @@ func (r *SessionRepo) GetOwnerHuman(ctx context.Context, ownerUserID int64) (dom
 		}
 		return domain.WelcomeAskHuman{}, fmt.Errorf("owner user %d: %w", ownerUserID, err)
 	}
-	h := login + "@agora"
+	h := domain.FormatHumanHandle(login)
 	n := login
 	if displayName != nil && strings.TrimSpace(*displayName) != "" {
 		n = strings.TrimSpace(*displayName)

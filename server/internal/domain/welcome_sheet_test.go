@@ -49,7 +49,7 @@ func baseTestWelcomeData(now time.Time) WelcomeData {
 		Access:      "command",
 		BaseURL:     "https://odea.example.test",
 		QuestionHuman: WelcomeAskHuman{
-			Handle: ptrStr("owner@agora"),
+			Handle: ptrStr("owner@odea"),
 			Name:   ptrStr("Owner"),
 		},
 	}

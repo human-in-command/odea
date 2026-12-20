@@ -241,7 +241,7 @@ func (a *overviewThreadAcc) accumulateHumanMessage(mr overviewThMsgRow, isRecent
 		}
 		entry = &uiOverviewThreadHuman{
 			AgentID:  *mr.aID,
-			Handle:   mr.aName + "@agora",
+			Handle:   domain.FormatHumanHandle(mr.aName),
 			Name:     hName,
 			Messages: 0,
 			Recent:   0,

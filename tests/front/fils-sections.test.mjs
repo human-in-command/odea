@@ -231,7 +231,7 @@ cas('écrire vaut lecture : le vu avance jusqu’au message, jamais en arrière'
 });
 
 cas('« nouveau » suit le dernier message visible, pas celui de l’humain', () => {
-  const moi = 'emma@agora';
+  const moi = 'emma@odea';
   const fil = (extra) => ({ last_message_id: 20, last_visible_message_id: 18, ...extra });
   assert.equal(P.isNew(fil({ last_message_author: 'autre@host', last_message_silent: false }), 17, moi), true);
   assert.equal(P.isNew(fil({ last_message_author: 'autre@host', last_message_silent: false }), 18, moi), false);

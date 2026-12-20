@@ -445,10 +445,10 @@ func (r *MessagingRepo) ComputeRecipientsStatus(ctx context.Context, recipients 
 		if !ok {
 			continue
 		}
-		if strings.EqualFold(meta.agentType, "human") || strings.EqualFold(meta.agentType, "humain") {
+		if domain.IsHumanAgentType(meta.agentType) {
 			out = append(out, domain.RecipientStatus{
 				AgentID:           rec.AgentID,
-				Handle:            meta.name + "@agora",
+				Handle:            domain.FormatHumanHandle(meta.name),
 				SessionCode:       nil,
 				State:             "interface",
 				Live:              false,

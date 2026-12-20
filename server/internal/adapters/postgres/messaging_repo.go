@@ -431,7 +431,7 @@ const messageSelect = `
 	       msg.author_agent, msg.author_session,
 	       COALESCE(a.name, ''),
 	       COALESCE(NULLIF(gw.name, ''), ''),
-	       COALESCE(CASE WHEN a.agent_type IN ('human', 'humain') THEN 'agora' ELSE m.name END, ''),
+	       COALESCE(CASE WHEN a.agent_type IN ('human', 'humain') THEN 'odea' ELSE m.name END, ''),
 	       COALESCE(s.code, ''),
 	       msg.caused_by_agent, msg.caused_by_session,
 	       msg.content, COALESCE(msg.summary, ''),

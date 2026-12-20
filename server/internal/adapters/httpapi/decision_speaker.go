@@ -87,7 +87,7 @@ func (rt *Router) listParticipantsForDecision(ctx context.Context, threadID int6
 			out.humans = append(out.humans, decisionHumanSpeaker{
 				ID:     aid,
 				Name:   aName,
-				Handle: strings.ToLower(aName) + "@agora",
+				Handle: domain.FormatHumanHandle(strings.ToLower(aName)),
 			})
 			continue
 		}
@@ -95,10 +95,10 @@ func (rt *Router) listParticipantsForDecision(ctx context.Context, threadID int6
 		if mName != "" {
 			h += "@" + strings.ToLower(mName)
 		} else {
-			h += "@agora"
+			h += "@" + domain.HumanAddressSuffix
 		}
 		out.otherHandles[h] = struct{}{}
-		out.otherHandles[strings.ToLower(aName)+"@agora"] = struct{}{}
+		out.otherHandles[domain.FormatHumanHandle(strings.ToLower(aName))] = struct{}{}
 	}
 	return out, nil
 }
@@ -107,7 +107,7 @@ func (rt *Router) listParticipantsForDecision(ctx context.Context, threadID int6
 func namedDecisionSpeaker(p threadParticipantsForDecision, rawSaidBy string, threadID int64) (*decisionHumanSpeaker, error) {
 	wanted := strings.ToLower(strings.TrimSpace(rawSaidBy))
 	if !strings.Contains(wanted, "@") {
-		wanted += "@agora"
+		wanted = domain.FormatHumanHandle(wanted)
 	}
 	for i := range p.humans {
 		if p.humans[i].Handle == wanted {
@@ -119,7 +119,7 @@ func namedDecisionSpeaker(p threadParticipantsForDecision, rawSaidBy string, thr
 		return nil, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			fmt.Sprintf("`%s` is not a human: \"said_by\" names a human participant of the thread.", rawSaidBy),
-			"Name a human participant of the thread (`name@agora`), or omit `said_by`.",
+			"Name a human participant of the thread (`name@odea`), or omit `said_by`.",
 			apiv3.FieldProblem{Name: "said_by", Problem: "not a human"},
 		)
 	}
@@ -144,7 +144,7 @@ func (rt *Router) impliedDecisionSpeaker(ctx context.Context, p threadParticipan
 			http.StatusUnprocessableEntity,
 			apiv3.CodeHumanRequired,
 			fmt.Sprintf("Thread %d has several humans (%s): which one said this decision cannot be guessed.", threadID, strings.Join(handles, ", ")),
-			"Name them explicitly via `said_by` (`name@agora`).",
+			"Name them explicitly via `said_by` (`name@odea`).",
 		).WithDetail("thread_id", threadID).WithDetail("humans", handles)
 	}
 	if ownerUserID != nil && *ownerUserID > 0 {
@@ -156,7 +156,7 @@ func (rt *Router) impliedDecisionSpeaker(ctx context.Context, p threadParticipan
 		http.StatusUnprocessableEntity,
 		apiv3.CodeHumanRequired,
 		fmt.Sprintf("Cannot identify which human said this decision in thread %d.", threadID),
-		"Invite a human participant or specify `said_by` (`name@agora`).",
+		"Invite a human participant or specify `said_by` (`name@odea`).",
 	).WithDetail("thread_id", threadID).WithDetail("humans", []string{})
 }
 
@@ -180,7 +180,7 @@ func (rt *Router) listOwnerHumans(ctx context.Context, ownerUserID int64) []deci
 		var aid int64
 		var aName string
 		if rows.Scan(&aid, &aName) == nil {
-			out = append(out, decisionHumanSpeaker{ID: aid, Name: aName, Handle: strings.ToLower(aName) + "@agora"})
+			out = append(out, decisionHumanSpeaker{ID: aid, Name: aName, Handle: domain.FormatHumanHandle(strings.ToLower(aName))})
 		}
 	}
 	return out

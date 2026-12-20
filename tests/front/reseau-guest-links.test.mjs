@@ -18,7 +18,7 @@ const SCENE = sceneSource();   // the scene and the modules cut out of it
 
 const thread = { id: 't:1', fil: { id: 1 } };
 const session = { id: 's:a', sess: { code: 'a' } };
-const human = { id: 'h:me', humain: { handle: 'me@agora' } };
+const human = { id: 'h:me', humain: { handle: 'me@odea' } };
 const guest = { id: 'h:g', humain: { handle: 'guest@box', invite: true }, invite: true };
 
 test('threadLineKind: a guest line is an agent line; only a human keeps the human line', () => {

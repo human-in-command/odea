@@ -175,7 +175,7 @@ func TestConductRemindersAndPrioritySelection(t *testing.T) {
 		t.Fatalf("SelectConductReminder = %+v, want [too_long]", picked)
 	}
 
-	poor := PoorQuestionReminder("owner@agora", nil, "Short?", false)
+	poor := PoorQuestionReminder("owner@odea", nil, "Short?", false)
 	picked = SelectConductReminder(tooLong, poor)
 	if len(picked) != 1 || picked[0].Rule != ConductRuleQuestionTooThin {
 		t.Fatalf("SelectConductReminder = %+v, want [question_too_thin]", picked)
@@ -249,7 +249,7 @@ func TestReactionNotificationLineAndExcerpt(t *testing.T) {
 		t.Fatalf("ReadableText missing bullet separator: %q", got)
 	}
 
-	line := ReactionNotificationLine("owner@agora", "👍", 99, strings.Repeat("word ", 60))
+	line := ReactionNotificationLine("owner@odea", "👍", 99, strings.Repeat("word ", 60))
 	if !strings.Contains(line, ReactionNoReplyFooter) {
 		t.Fatalf("ReactionNotificationLine missing footer: %q", line)
 	}
