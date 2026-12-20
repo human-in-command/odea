@@ -141,8 +141,9 @@ func connectorTokenBaseline(it ConnectorActivityInput) (bool, domain.SessionToke
 	if it.CacheReadTokens != nil && *it.CacheReadTokens > 0 {
 		curr.CacheRead = *it.CacheReadTokens
 	}
-	if it.CacheWriteTokens != nil && *it.CacheWriteTokens > 0 {
-		curr.CacheWrite = *it.CacheWriteTokens
+	if it.CacheWriteTokens != nil && *it.CacheWriteTokens >= 0 {
+		v := *it.CacheWriteTokens
+		curr.CacheWrite = &v
 	}
 	if it.Requests != nil && *it.Requests >= 0 {
 		v := *it.Requests
@@ -330,34 +331,61 @@ func (s *OrchestrationService) applyConnectorActivityPresence(ctx context.Contex
 	}
 }
 
+// computeCounterDelta computes the non-negative delta for an optional counter.
+// A nil curr stays nil (unreported); a nil prev starts from 0; a decreasing counter returns ok=false.
+func computeCounterDelta[T ~int | ~int64](prev, curr *T) (*T, bool) {
+	if curr == nil {
+		return nil, true
+	}
+	if prev != nil {
+		if *curr < *prev {
+			return nil, false
+		}
+		d := *curr - *prev
+		return &d, true
+	}
+	d := *curr
+	return &d, true
+}
+
+func addNullableCounter[T ~int | ~int64](dst **T, delta *T) {
+	if delta == nil {
+		return
+	}
+	if *dst == nil {
+		v := *delta
+		*dst = &v
+		return
+	}
+	**dst += *delta
+}
+
 // computeTokenDelta computes the non-negative delta between two cumulative token snapshots.
 // When prev is nil (first send of a fresh conversation), baseline is zero and the full
 // snapshot is credited. When any counter goes backwards (rewritten transcript or reset),
 // it returns nil so the baseline is reset without crediting anything.
 func computeTokenDelta(prev *domain.SessionTokenBaseline, curr domain.SessionTokenBaseline) *domain.SessionTokenBaseline {
 	if prev == nil {
-		zero := 0
-		prev = &domain.SessionTokenBaseline{Requests: &zero}
+		prev = &domain.SessionTokenBaseline{}
 	}
 	if curr.Input < prev.Input ||
 		curr.Output < prev.Output ||
-		curr.CacheRead < prev.CacheRead ||
-		curr.CacheWrite < prev.CacheWrite {
+		curr.CacheRead < prev.CacheRead {
 		return nil
 	}
-	var reqDelta *int
-	if prev.Requests != nil && curr.Requests != nil {
-		if *curr.Requests < *prev.Requests {
-			return nil
-		}
-		d := *curr.Requests - *prev.Requests
-		reqDelta = &d
+	cwDelta, ok := computeCounterDelta(prev.CacheWrite, curr.CacheWrite)
+	if !ok {
+		return nil
+	}
+	reqDelta, ok := computeCounterDelta(prev.Requests, curr.Requests)
+	if !ok {
+		return nil
 	}
 	return &domain.SessionTokenBaseline{
 		Input:      curr.Input - prev.Input,
 		Output:     curr.Output - prev.Output,
 		CacheRead:  curr.CacheRead - prev.CacheRead,
-		CacheWrite: curr.CacheWrite - prev.CacheWrite,
+		CacheWrite: cwDelta,
 		Requests:   reqDelta,
 	}
 }
@@ -418,26 +446,31 @@ func buildActivityMinuteRecords(
 		}
 	}
 	if delta != nil {
+		cw := int64(0)
+		if delta.CacheWrite != nil && *delta.CacheWrite > 0 {
+			cw = *delta.CacheWrite
+		}
 		req := 0
 		if delta.Requests != nil && *delta.Requests > 0 {
 			req = *delta.Requests
 		}
-		if delta.Input > 0 || delta.Output > 0 || delta.CacheRead > 0 || delta.CacheWrite > 0 || req > 0 {
-			mt := nowMinute.UTC().Truncate(time.Minute)
-			rec, ok := byMin[mt]
-			if !ok {
-				rec = &domain.ActivityMinuteRecord{
-					SessionID: sessionID,
-					Minute:    mt,
-					Reasoning: normReasoning,
-				}
-				byMin[mt] = rec
+		mt := nowMinute.UTC().Truncate(time.Minute)
+		rec, ok := byMin[mt]
+		hasActivity := delta.Input > 0 || delta.Output > 0 || delta.CacheRead > 0 || cw > 0 || req > 0
+		if hasActivity && !ok {
+			rec = &domain.ActivityMinuteRecord{
+				SessionID: sessionID,
+				Minute:    mt,
+				Reasoning: normReasoning,
 			}
+			byMin[mt] = rec
+		}
+		if rec != nil {
 			rec.InputTokens += delta.Input
 			rec.OutputTokens += delta.Output
 			rec.CacheReadTokens += delta.CacheRead
-			rec.CacheWriteTokens += delta.CacheWrite
-			rec.Requests += req
+			addNullableCounter(&rec.CacheWriteTokens, delta.CacheWrite)
+			addNullableCounter(&rec.Requests, delta.Requests)
 		}
 	}
 	if len(byMin) == 0 {
