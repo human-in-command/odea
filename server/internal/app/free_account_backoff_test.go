@@ -105,3 +105,7 @@ func TestFreeAccountBackoffFailureAndClearOnSuccess(t *testing.T) {
 		t.Fatalf("paid account must not receive free backoff")
 	}
 }
+
+func (*freeBackoffStubRepo) GetActionByID(context.Context, int64) (domain.Action, error) {
+	return domain.Action{}, domain.ErrNotFound
+}
