@@ -31,10 +31,10 @@ export function filteredOverview() {
   return dataClean ? dataClean.ov : null;
 }
 
-/** @returns {Record<string, any> | null} */
+/** @returns {Record<string, any> | null | undefined} */
 export function filteredWindow() {
   const ov = filteredOverview();
-  return ov ? (ov.window || null) : null;
+  return ov ? ov.window : null;
 }
 
 /** @param {NetworkOverview | null} ov */
@@ -136,11 +136,11 @@ export function sceneWindow(w) {
   const key = [...inWork].sort().join(',');
   const cut = replayCut();
   if (w !== sceneSrc || cut !== cutScene || key !== workScene) {
-    sceneSrc = w || null;
+    sceneSrc = /** @type {Record<string, any> | null} */ (w);
     cutScene = cut;
     workScene = key;
     const slice = /** @type {null | undefined} */ (/** @type {unknown} */ (replaySlice(w, cut, now())));
-    sceneOut = w ? shrinkWindow(withoutClosedThreads(withoutTerminated(w, slice), inWork, slice)) : (w ?? null);
+    sceneOut = w ? shrinkWindow(withoutClosedThreads(withoutTerminated(w, slice), inWork, slice)) : /** @type {null | undefined} */ (w);
   }
   return sceneOut;
 }
