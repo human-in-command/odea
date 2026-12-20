@@ -111,8 +111,13 @@ cas('le résumé Option A masque le décompte annuel quand le réveil est sans b
     'une fois, à 16:12');
 });
 
-cas('TEXT_MAX is 200000 and caps creationBodyOptionA', () => {
-  assert.equal(P.TEXT_MAX, 200000);
+cas('TEXT_MAX matches OpenAPI SetBody.body.maxLength and caps creationBodyOptionA', async () => {
+  const { readFileSync } = await import('node:fs');
+  const spec = readFileSync(new URL('../../server/api/openapi.v3.yaml', import.meta.url), 'utf8');
+  const m = spec.match(/^\s{4}SetBody:\n[\s\S]*?^\s{8}body:\n\s{10}type: string\n\s{10}maxLength: (\d+)/m);
+  assert.ok(m, 'SetBody.body.maxLength must be defined in server/api/openapi.v3.yaml');
+  const contractMax = Number(m[1]);
+  assert.equal(P.TEXT_MAX, contractMax);
   const e = P.initialStateOptionA(LUNDI);
   const ok = P.creationBodyOptionA('a'.repeat(P.TEXT_MAX), e, LUNDI);
   assert.ok(ok.corps && ok.corps.body.length === P.TEXT_MAX);

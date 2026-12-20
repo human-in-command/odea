@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"os"
+	"regexp"
 	"sort"
+	"strconv"
 	"testing"
 
 	yaml "go.yaml.in/yaml/v3"
@@ -345,5 +347,24 @@ func TestNamedEnumsPresentInOpenAPI(t *testing.T) {
 			continue
 		}
 		t.Errorf("missing enum in openapi.v3.yaml: %s", m)
+	}
+}
+
+func TestOpenAPIWakeupBodyMaxLength(t *testing.T) {
+	raw, err := os.ReadFile("../../../api/openapi.v3.yaml")
+	if err != nil {
+		t.Fatalf("read openapi.v3.yaml: %v", err)
+	}
+	re := regexp.MustCompile(`(?m)^\s{4}SetBody:\n[\s\S]*?^\s{8}body:\n\s{10}type: string\n\s{10}maxLength: (\d+)`)
+	m := re.FindSubmatch(raw)
+	if m == nil {
+		t.Fatal("SetBody.body.maxLength not found in openapi.v3.yaml")
+	}
+	got, err := strconv.Atoi(string(m[1]))
+	if err != nil {
+		t.Fatalf("parse SetBody.body.maxLength: %v", err)
+	}
+	if got != domain.MaxWakeupBodyLen {
+		t.Fatalf("SetBody.body.maxLength = %d, want %d (domain.MaxWakeupBodyLen)", got, domain.MaxWakeupBodyLen)
 	}
 }
