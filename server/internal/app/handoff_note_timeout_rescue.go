@@ -10,20 +10,20 @@ import (
 	"odea/server/internal/domain"
 )
 
-// expiredHandoffRescueNote is the durable note recorded when a manual handoff
-// is rescued without a predecessor note; the instruction carries the context.
+// expiredHandoffRescueNote is the durable note recorded when a handoff is
+// rescued without a predecessor note; the instruction carries the context.
 const expiredHandoffRescueNote = "Odea emergency relaunch: the predecessor did not deposit a handoff note before the deadline."
 
-// ExpiredHandoffRescuer rescues an expired manual handoff still waiting for a
-// handoff note by launching a no-note emergency successor.
+// ExpiredHandoffRescuer rescues an expired handoff still waiting for a handoff
+// note by launching a no-note emergency successor.
 type ExpiredHandoffRescuer interface {
-	RescueExpiredManualHandoff(ctx context.Context, handoffID int64) (bool, error)
+	RescueExpiredHandoff(ctx context.Context, handoffID int64) (bool, error)
 }
 
-// RescueExpiredManualHandoff launches an emergency successor without a handoff
-// note when a manual handoff_note handoff reaches its deadline on an open
-// session. It returns false without error on guard mismatch or lost race.
-func (s *OrchestrationService) RescueExpiredManualHandoff(ctx context.Context, handoffID int64) (bool, error) {
+// RescueExpiredHandoff launches an emergency successor without a handoff note
+// when a handoff_note handoff (manual or auto) reaches its deadline on an
+// open session. It returns false without error on guard mismatch or lost race.
+func (s *OrchestrationService) RescueExpiredHandoff(ctx context.Context, handoffID int64) (bool, error) {
 	handoff, err := s.repo.GetHandoffByID(ctx, handoffID)
 	if errors.Is(err, domain.ErrNotFound) {
 		return false, nil
@@ -33,7 +33,7 @@ func (s *OrchestrationService) RescueExpiredManualHandoff(ctx context.Context, h
 	}
 	now := s.clock.Now().UTC()
 	if handoff.State != domain.HandoffStateNote ||
-		handoff.TriggerKind != domain.HandoffTriggerManual ||
+		handoff.TriggerKind == domain.HandoffTriggerHibernate ||
 		handoff.DueAt == nil || handoff.DueAt.After(now) {
 		return false, nil
 	}

@@ -19,6 +19,16 @@ import (
 type rescueTestOrchRepo struct {
 	*stubOrchRepo
 	conflictOnUpdate bool
+	accounts         []domain.ToolAccount
+	installations    []domain.Installation
+}
+
+func (r *rescueTestOrchRepo) ListToolAccountsByOwner(context.Context, int64) ([]domain.ToolAccount, error) {
+	return r.accounts, nil
+}
+
+func (r *rescueTestOrchRepo) ListInstallationsByMachine(context.Context, int64) ([]domain.Installation, error) {
+	return r.installations, nil
 }
 
 func (r *rescueTestOrchRepo) GetHandoffByID(_ context.Context, id int64) (domain.Handoff, error) {
@@ -77,54 +87,57 @@ func rescueTestService(t *testing.T, handoff domain.Handoff, conflict, sessionEn
 	return svc, repo
 }
 
-func TestRescueExpiredManualHandoff_LaunchesEmergencySuccessor(t *testing.T) {
+func TestRescueExpiredHandoff_LaunchesEmergencySuccessor(t *testing.T) {
 	due := time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC)
-	svc, repo := rescueTestService(t, domain.Handoff{
-		ID: 9, SessionID: 201, AgentID: 11,
-		State: domain.HandoffStateNote, TriggerKind: domain.HandoffTriggerManual,
-		RequesterHandle: "coord@host", DueAt: &due,
-	}, false, false)
+	for _, trigger := range []string{domain.HandoffTriggerManual, domain.HandoffTriggerAuto} {
+		t.Run(trigger, func(t *testing.T) {
+			svc, repo := rescueTestService(t, domain.Handoff{
+				ID: 9, SessionID: 201, AgentID: 11,
+				State: domain.HandoffStateNote, TriggerKind: trigger,
+				RequesterHandle: "coord@host", DueAt: &due,
+			}, false, false)
 
-	rescued, err := svc.RescueExpiredManualHandoff(context.Background(), 9)
-	if err != nil || !rescued {
-		t.Fatalf("RescueExpiredManualHandoff: rescued=%v err=%v", rescued, err)
-	}
-	updated := repo.handoffs[201]
-	if updated.State != domain.HandoffStateLaunch {
-		t.Fatalf("expected handoff state launch, got %q", updated.State)
-	}
-	if updated.HandoffNote != expiredHandoffRescueNote {
-		t.Fatalf("unexpected stored rescue note: %q", updated.HandoffNote)
-	}
-	if len(repo.created) != 1 {
-		t.Fatalf("expected 1 spawn action, got %d", len(repo.created))
-	}
-	var params map[string]any
-	if err := json.Unmarshal(repo.created[0].Parameters, &params); err != nil {
-		t.Fatalf("unmarshal launch params: %v", err)
-	}
-	instruction, _ := params["instruction"].(string)
-	for _, want := range []string{
-		"EMERGENCY RELAUNCH",
-		"Cause: predecessor did not deposit a handoff note before the deadline.",
-		"no handoff note from predecessor",
-	} {
-		if !strings.Contains(instruction, want) {
-			t.Errorf("rescue instruction missing %q\n--- full ---\n%s", want, instruction)
-		}
-	}
-	if params["tool"] != "codex" {
-		t.Fatalf("expected stored tool codex, got %v", params["tool"])
+			rescued, err := svc.RescueExpiredHandoff(context.Background(), 9)
+			if err != nil || !rescued {
+				t.Fatalf("RescueExpiredHandoff(%s): rescued=%v err=%v", trigger, rescued, err)
+			}
+			updated := repo.handoffs[201]
+			if updated.State != domain.HandoffStateLaunch {
+				t.Fatalf("expected handoff state launch, got %q", updated.State)
+			}
+			if updated.HandoffNote != expiredHandoffRescueNote {
+				t.Fatalf("unexpected stored rescue note: %q", updated.HandoffNote)
+			}
+			if len(repo.created) != 1 {
+				t.Fatalf("expected 1 spawn action, got %d", len(repo.created))
+			}
+			var params map[string]any
+			if err := json.Unmarshal(repo.created[0].Parameters, &params); err != nil {
+				t.Fatalf("unmarshal launch params: %v", err)
+			}
+			instruction, _ := params["instruction"].(string)
+			for _, want := range []string{
+				"EMERGENCY RELAUNCH",
+				"Cause: predecessor did not deposit a handoff note before the deadline.",
+				"no handoff note from predecessor",
+			} {
+				if !strings.Contains(instruction, want) {
+					t.Errorf("rescue instruction missing %q\n--- full ---\n%s", want, instruction)
+				}
+			}
+			if params["tool"] != "codex" {
+				t.Fatalf("expected stored tool codex, got %v", params["tool"])
+			}
+		})
 	}
 }
 
-func TestRescueExpiredManualHandoff_Guards(t *testing.T) {
+func TestRescueExpiredHandoff_Guards(t *testing.T) {
 	past := time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC)
 	cases := map[string]domain.Handoff{
-		"auto trigger": {ID: 1, SessionID: 201, State: domain.HandoffStateNote, TriggerKind: domain.HandoffTriggerAuto, DueAt: &past},
-		"hibernate":    {ID: 2, SessionID: 201, State: domain.HandoffStateNote, TriggerKind: domain.HandoffTriggerHibernate, DueAt: &past},
-		"not expired":  {ID: 3, SessionID: 201, State: domain.HandoffStateNote, TriggerKind: domain.HandoffTriggerManual, DueAt: &time.Time{}},
-		"wrong state":  {ID: 4, SessionID: 201, State: domain.HandoffStateLaunch, TriggerKind: domain.HandoffTriggerManual, DueAt: &past},
+		"hibernate":   {ID: 2, SessionID: 201, State: domain.HandoffStateNote, TriggerKind: domain.HandoffTriggerHibernate, DueAt: &past},
+		"not expired": {ID: 3, SessionID: 201, State: domain.HandoffStateNote, TriggerKind: domain.HandoffTriggerAuto, DueAt: &time.Time{}},
+		"wrong state": {ID: 4, SessionID: 201, State: domain.HandoffStateLaunch, TriggerKind: domain.HandoffTriggerManual, DueAt: &past},
 	}
 	for name, handoff := range cases {
 		if name == "not expired" {
@@ -132,7 +145,7 @@ func TestRescueExpiredManualHandoff_Guards(t *testing.T) {
 			handoff.DueAt = &future
 		}
 		svc, repo := rescueTestService(t, handoff, false, false)
-		rescued, err := svc.RescueExpiredManualHandoff(context.Background(), handoff.ID)
+		rescued, err := svc.RescueExpiredHandoff(context.Background(), handoff.ID)
 		if err != nil || rescued {
 			t.Fatalf("%s: rescued=%v err=%v, want false/nil", name, rescued, err)
 		}
@@ -144,9 +157,9 @@ func TestRescueExpiredManualHandoff_Guards(t *testing.T) {
 	// An unknown handoff is not rescued.
 	svc, repo := rescueTestService(t, domain.Handoff{
 		ID: 5, SessionID: 201, State: domain.HandoffStateNote,
-		TriggerKind: domain.HandoffTriggerManual, DueAt: &past,
+		TriggerKind: domain.HandoffTriggerAuto, DueAt: &past,
 	}, false, false)
-	rescued, err := svc.RescueExpiredManualHandoff(context.Background(), 999)
+	rescued, err := svc.RescueExpiredHandoff(context.Background(), 999)
 	if err != nil || rescued {
 		t.Fatalf("unknown handoff: rescued=%v err=%v, want false/nil", rescued, err)
 	}
@@ -157,9 +170,9 @@ func TestRescueExpiredManualHandoff_Guards(t *testing.T) {
 	// An open-session guard: an ended session is never rescued.
 	svc, repo = rescueTestService(t, domain.Handoff{
 		ID: 5, SessionID: 201, State: domain.HandoffStateNote,
-		TriggerKind: domain.HandoffTriggerManual, DueAt: &past,
+		TriggerKind: domain.HandoffTriggerAuto, DueAt: &past,
 	}, false, true)
-	rescued, err = svc.RescueExpiredManualHandoff(context.Background(), 5)
+	rescued, err = svc.RescueExpiredHandoff(context.Background(), 5)
 	if err != nil || rescued {
 		t.Fatalf("ended session: rescued=%v err=%v, want false/nil", rescued, err)
 	}
@@ -168,14 +181,38 @@ func TestRescueExpiredManualHandoff_Guards(t *testing.T) {
 	}
 }
 
-func TestRescueExpiredManualHandoff_ConflictLosesToConcurrentDeposit(t *testing.T) {
+func TestRescueExpiredHandoff_RefusedRescueReturnsError(t *testing.T) {
+	past := time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC)
+	svc, repo := rescueTestService(t, domain.Handoff{
+		ID: 9, SessionID: 201, AgentID: 11,
+		State: domain.HandoffStateNote, TriggerKind: domain.HandoffTriggerAuto, DueAt: &past,
+	}, false, false)
+	// Suspend the target provider so rescueHandoffSetup refuses the emergency launch.
+	accountID := int64(1)
+	repo.accounts = []domain.ToolAccount{
+		{ID: accountID, OwnerUserID: 1, Provider: "openai", Suspended: true},
+	}
+	repo.installations = []domain.Installation{
+		{ID: 1, MachineID: 7, Tool: "codex", ToolAccountID: &accountID},
+	}
+
+	rescued, err := svc.RescueExpiredHandoff(context.Background(), 9)
+	if err == nil || rescued {
+		t.Fatalf("refused rescue: rescued=%v err=%v, want false and refusal error", rescued, err)
+	}
+	if len(repo.created) != 0 {
+		t.Fatalf("refused rescue must not create spawn action, got %d", len(repo.created))
+	}
+}
+
+func TestRescueExpiredHandoff_ConflictLosesToConcurrentDeposit(t *testing.T) {
 	past := time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC)
 	svc, repo := rescueTestService(t, domain.Handoff{
 		ID: 9, SessionID: 201, State: domain.HandoffStateNote,
-		TriggerKind: domain.HandoffTriggerManual, DueAt: &past,
+		TriggerKind: domain.HandoffTriggerAuto, DueAt: &past,
 	}, true, false)
 
-	rescued, err := svc.RescueExpiredManualHandoff(context.Background(), 9)
+	rescued, err := svc.RescueExpiredHandoff(context.Background(), 9)
 	if err != nil || rescued {
 		t.Fatalf("conflict: rescued=%v err=%v, want false/nil", rescued, err)
 	}
@@ -193,7 +230,7 @@ type fakeExpiredHandoffRescuer struct {
 	err     error
 }
 
-func (f *fakeExpiredHandoffRescuer) RescueExpiredManualHandoff(_ context.Context, handoffID int64) (bool, error) {
+func (f *fakeExpiredHandoffRescuer) RescueExpiredHandoff(_ context.Context, handoffID int64) (bool, error) {
 	f.calls = append(f.calls, handoffID)
 	return f.rescued, f.err
 }
@@ -231,30 +268,10 @@ func expiredNoteHandoff(id int64, triggerKind string) ports.WorkerActiveHandoff 
 	}
 }
 
-func TestSweepHandoffs_RescuesExpiredManualNoteHandoff(t *testing.T) {
-	svc, repo := rescueSweepService(t, []ports.WorkerActiveHandoff{expiredNoteHandoff(9, domain.HandoffTriggerManual)})
-	rescuer := &fakeExpiredHandoffRescuer{rescued: true}
-	svc.SetExpiredHandoffRescuer(rescuer)
-
-	n, _, err := svc.sweepHandoffs(context.Background(), time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC))
-	if err != nil {
-		t.Fatalf("sweepHandoffs: %v", err)
-	}
-	if n != 1 {
-		t.Fatalf("sweep counted %d handoffs, want 1 rescued", n)
-	}
-	if len(rescuer.calls) != 1 || rescuer.calls[0] != 9 {
-		t.Fatalf("expected rescue attempt on handoff 9, got %v", rescuer.calls)
-	}
-	if len(repo.abandon) != 0 {
-		t.Fatalf("rescued handoff must not be abandoned, got %v", repo.abandon)
-	}
-}
-
-func TestSweepHandoffs_AutoAndHibernateStillAbandoned(t *testing.T) {
+func TestSweepHandoffs_RescuesExpiredManualAndAutoNoteHandoffs(t *testing.T) {
 	svc, repo := rescueSweepService(t, []ports.WorkerActiveHandoff{
-		expiredNoteHandoff(1, domain.HandoffTriggerAuto),
-		expiredNoteHandoff(2, domain.HandoffTriggerHibernate),
+		expiredNoteHandoff(9, domain.HandoffTriggerManual),
+		expiredNoteHandoff(10, domain.HandoffTriggerAuto),
 	})
 	rescuer := &fakeExpiredHandoffRescuer{rescued: true}
 	svc.SetExpiredHandoffRescuer(rescuer)
@@ -264,22 +281,44 @@ func TestSweepHandoffs_AutoAndHibernateStillAbandoned(t *testing.T) {
 		t.Fatalf("sweepHandoffs: %v", err)
 	}
 	if n != 2 {
-		t.Fatalf("sweep counted %d handoffs, want 2 abandoned", n)
+		t.Fatalf("sweep counted %d handoffs, want 2 rescued", n)
+	}
+	if len(rescuer.calls) != 2 || rescuer.calls[0] != 9 || rescuer.calls[1] != 10 {
+		t.Fatalf("expected rescue attempts on handoffs 9 and 10, got %v", rescuer.calls)
+	}
+	if len(repo.abandon) != 0 {
+		t.Fatalf("rescued handoffs must not be abandoned, got %v", repo.abandon)
+	}
+}
+
+func TestSweepHandoffs_HibernateStillAbandoned(t *testing.T) {
+	svc, repo := rescueSweepService(t, []ports.WorkerActiveHandoff{
+		expiredNoteHandoff(2, domain.HandoffTriggerHibernate),
+	})
+	rescuer := &fakeExpiredHandoffRescuer{rescued: true}
+	svc.SetExpiredHandoffRescuer(rescuer)
+
+	n, _, err := svc.sweepHandoffs(context.Background(), time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("sweepHandoffs: %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("sweep counted %d handoffs, want 1 abandoned", n)
 	}
 	if len(rescuer.calls) != 0 {
-		t.Fatalf("non-manual handoffs must never reach the rescuer, got %v", rescuer.calls)
+		t.Fatalf("hibernate handoffs must never reach the rescuer, got %v", rescuer.calls)
 	}
-	if len(repo.abandon) != 2 || repo.abandon[0] != 1 || repo.abandon[1] != 2 {
-		t.Fatalf("expected handoffs 1 and 2 abandoned, got %v", repo.abandon)
+	if len(repo.abandon) != 1 || repo.abandon[0] != 2 {
+		t.Fatalf("expected handoff 2 abandoned, got %v", repo.abandon)
 	}
 }
 
 func TestSweepHandoffs_RescueFailureFallsBackToAbandon(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 
-	// A failing rescuer still abandons the expired manual handoff.
-	svc, repo := rescueSweepService(t, []ports.WorkerActiveHandoff{expiredNoteHandoff(9, domain.HandoffTriggerManual)})
-	svc.SetExpiredHandoffRescuer(&fakeExpiredHandoffRescuer{err: errors.New("rescue boom")})
+	// A refused/failing rescuer abandons the expired auto handoff.
+	svc, repo := rescueSweepService(t, []ports.WorkerActiveHandoff{expiredNoteHandoff(9, domain.HandoffTriggerAuto)})
+	svc.SetExpiredHandoffRescuer(&fakeExpiredHandoffRescuer{err: errors.New("rescue refused")})
 	n, _, err := svc.sweepHandoffs(context.Background(), now)
 	if err != nil {
 		t.Fatalf("sweepHandoffs with failing rescuer: %v", err)
@@ -290,7 +329,7 @@ func TestSweepHandoffs_RescueFailureFallsBackToAbandon(t *testing.T) {
 
 	// A rescuer that declines (rescued=false, no error) lost a race with a
 	// concurrent deposit: the handoff must be left alone, not abandoned.
-	svc2, repo2 := rescueSweepService(t, []ports.WorkerActiveHandoff{expiredNoteHandoff(8, domain.HandoffTriggerManual)})
+	svc2, repo2 := rescueSweepService(t, []ports.WorkerActiveHandoff{expiredNoteHandoff(8, domain.HandoffTriggerAuto)})
 	svc2.SetExpiredHandoffRescuer(&fakeExpiredHandoffRescuer{})
 	n, _, err = svc2.sweepHandoffs(context.Background(), now)
 	if err != nil {
@@ -301,7 +340,7 @@ func TestSweepHandoffs_RescueFailureFallsBackToAbandon(t *testing.T) {
 	}
 
 	// No rescuer wired at all: abandon as before.
-	svc3, repo3 := rescueSweepService(t, []ports.WorkerActiveHandoff{expiredNoteHandoff(7, domain.HandoffTriggerManual)})
+	svc3, repo3 := rescueSweepService(t, []ports.WorkerActiveHandoff{expiredNoteHandoff(7, domain.HandoffTriggerAuto)})
 	n, _, err = svc3.sweepHandoffs(context.Background(), now)
 	if err != nil {
 		t.Fatalf("sweepHandoffs without rescuer: %v", err)
