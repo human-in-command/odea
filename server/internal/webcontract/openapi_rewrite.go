@@ -246,8 +246,24 @@ func buildNewOperation(br builtRoute, samePathItem *yaml.Node, neighborSecs []ro
 	if len(paramNodes) > 0 {
 		pairs = append(pairs, "parameters", sequenceNode(paramNodes...))
 	}
+	if !refusesNeverInJSON(br.path) {
+		respsPairs = append(respsPairs, singleQuotedStrNode("4XX"), refusalResponseNode())
+	}
 	pairs = append(pairs, "responses", &yaml.Node{Kind: yaml.MappingNode, Content: respsPairs})
 	return mappingNode(pairs...), nil
+}
+
+// refusalResponseNode is the 4XX block every route carries: a domain or
+// validation refusal in the ErrorResponse shape.
+func refusalResponseNode() *yaml.Node {
+	return responseObjectNode("Domain or validation refusal",
+		mappingNode("$ref", strNode("#/components/schemas/ErrorResponse")))
+}
+
+// refusesNeverInJSON lists the routes whose handler serves a static asset and
+// never answers a refusal in JSON.
+func refusesNeverInJSON(path string) bool {
+	return path == "/api/v3/ui/sw.js"
 }
 
 func buildPathParamNodes(route string, params []RoutePathParam) ([]*yaml.Node, error) {

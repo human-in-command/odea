@@ -402,6 +402,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminFeedbackListJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/admin/feedback/{id}:
     patch:
       operationId: patch_admin_feedback_id
@@ -424,6 +430,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AgentFeedbackItem'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/admin/machines:
     get:
       operationId: get_admin_machines
@@ -608,6 +620,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminConsoleOverviewJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/admin/presets:
     get:
       operationId: get_admin_presets
@@ -808,6 +826,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminTelemetryJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/admin/threads/{thread_id}/close:
     post:
       operationId: post_admin_threads_thread_id_close
@@ -900,6 +924,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadGoalResultResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/admin/threads/{thread_id}/rename:
     post:
       operationId: post_admin_threads_thread_id_rename
@@ -1355,6 +1385,7 @@ paths:
         - clients
       security:
         - MachineToken: []
+        - InterfaceCookie: []
       responses:
         '200':
           description: Successful response
@@ -1362,6 +1393,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IncidentsListJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_connector_incidents
       summary: "Report a connector incident"
@@ -1376,6 +1413,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IncidentsAcceptedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/connector/installations:
     put:
       operationId: put_connector_installations
@@ -1445,6 +1488,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConnectorQuotasResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/connector/turn-failures:
     post:
       operationId: post_connector_turn_failures
@@ -1807,6 +1856,12 @@ paths:
       responses:
         '200':
           description: Successful response
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/connector/sessions/{session_id}/pending:
     post:
       operationId: post_connector_sessions_session_id_pending
@@ -1896,6 +1951,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SessionWelcomeJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     put:
       operationId: put_connector_sessions_session_id_welcome
       summary: Set or update connector/sessions/<session_id>/welcome
@@ -1998,6 +2059,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TurnSuccessResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/connector/usage:
     post:
       operationId: post_connector_usage
@@ -2013,6 +2080,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CommandUsageAcceptedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/connector/wait:
     post:
       operationId: post_connector_wait
@@ -2165,6 +2238,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EnrollmentJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/feedback:
     post:
       operationId: post_feedback
@@ -2183,6 +2262,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AgentFeedbackItem'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/forge-aliases:
     get:
       operationId: get_forge_aliases
@@ -2239,7 +2324,8 @@ paths:
       summary: "Ask a question through guest gateway"
       tags:
         - gateway
-      security: []
+      security:
+        - GatewayToken: []
       responses:
         '201':
           description: Successful response
@@ -2247,13 +2333,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GatewayAskResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/gateway/documents:
     post:
       operationId: post_gateway_documents
       summary: Create or trigger gateway/documents
       tags:
         - gateway
-      security: []
+      security:
+        - GatewayToken: []
       requestBody:
         required: true
         content:
@@ -2279,7 +2372,8 @@ paths:
       summary: Get gateway/documents/<doc_id>
       tags:
         - gateway
-      security: []
+      security:
+        - GatewayToken: []
       parameters:
         - name: doc_id
           in: path
@@ -2306,7 +2400,8 @@ paths:
       summary: "Get current gateway identity"
       tags:
         - gateway
-      security: []
+      security:
+        - GatewayToken: []
       responses:
         '200':
           description: Successful response
@@ -2314,13 +2409,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GatewayMeJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/gateway/messages:
     post:
       operationId: post_gateway_messages
       summary: Create or trigger gateway/messages
       tags:
         - gateway
-      security: []
+      security:
+        - GatewayToken: []
       requestBody:
         required: true
         content:
@@ -2346,7 +2448,8 @@ paths:
       summary: Get gateway/thread
       tags:
         - gateway
-      security: []
+      security:
+        - GatewayToken: []
       parameters:
         - name: after
           in: query
@@ -2375,7 +2478,8 @@ paths:
       summary: Get gateway/wait
       tags:
         - gateway
-      security: []
+      security:
+        - GatewayToken: []
       parameters:
         - name: after
           in: query
@@ -2508,6 +2612,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CallerMeResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/me/display:
     get:
       operationId: get_me_display
@@ -2670,6 +2780,12 @@ paths:
       responses:
         '200':
           description: Successful response
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/onboarding/odea/{version}/{target}:
     get:
       operationId: get_onboarding_agora_version_target
@@ -3318,6 +3434,12 @@ paths:
                 oneOf:
                   - $ref: '#/components/schemas/ListVersionsPayload'
                   - $ref: '#/components/schemas/ProjectViewJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/pulse:
     get:
       operationId: get_pulse
@@ -3556,6 +3678,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AppUISelfDoc'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/services:
     get:
       operationId: get_services
@@ -3695,6 +3823,9 @@ paths:
         - agents
       security:
         - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
       responses:
         '200':
           description: Successful response
@@ -3702,6 +3833,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListSessionsResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_sessions
       summary: Create or trigger sessions
@@ -3865,6 +4002,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Apiv3Session'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/sessions/me/deliver:
     post:
       operationId: post_sessions_me_deliver
@@ -3908,6 +4051,8 @@ paths:
       security:
         - MachineToken: []
           SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
       parameters:
         - name: session_id
           in: path
@@ -3921,6 +4066,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Apiv3Session'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     patch:
       operationId: patch_sessions_session_id
       summary: Update sessions/<session_id>
@@ -4078,6 +4229,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HandoffRequestResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/sessions/{session_id}/handoff-note:
     post:
       operationId: post_sessions_session_id_handoff_note
@@ -5069,6 +5226,7 @@ paths:
       security:
         - MachineToken: []
           SessionHeader: []
+        - InterfaceCookie: []
       parameters:
         - name: thread_id
           in: path
@@ -5087,6 +5245,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProposalListResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_threads_thread_id_blocks_block_id_proposals
       summary: Create or trigger threads/<thread_id>/blocks/<block_id>/proposals
@@ -5286,6 +5450,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BlockChangedResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/blocks/{block_id}/versions:
     get:
       operationId: get_threads_thread_id_blocks_block_id_versions
@@ -5780,6 +5950,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeckDetachResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/decks/{document_id}/files:
     post:
       operationId: post_threads_thread_id_decks_document_id_files
@@ -5917,6 +6093,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeckReadyResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/decks/{document_id}/remarks:
     get:
       operationId: get_threads_thread_id_decks_document_id_remarks
@@ -6067,7 +6249,10 @@ paths:
       summary: 'List threads linked to deck'
       tags:
         - agents
-      security: *id001
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
       parameters:
         - name: thread_id
           in: path
@@ -6086,13 +6271,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeckThreadsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}:
     patch:
       operationId: patch_threads_thread_id_decks_document_id_threads_target_thread_id
       summary: 'Update deck thread attachment access mode'
       tags:
         - agents
-      security: *id001
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
       parameters:
         - name: thread_id
           in: path
@@ -6116,6 +6310,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeckAccessModeResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/decks/{document_id}/unpin:
     post:
       operationId: post_threads_thread_id_decks_document_id_unpin
@@ -6740,6 +6940,7 @@ paths:
       security:
         - MachineToken: []
           SessionHeader: []
+        - InterfaceCookie: []
       parameters:
         - name: thread_id
           in: path
@@ -6753,6 +6954,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadGoalResultResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     patch:
       operationId: patch_threads_thread_id_goal
       summary: "Update thread goal"
@@ -6761,6 +6968,7 @@ paths:
       security:
         - MachineToken: []
           SessionHeader: []
+        - InterfaceCookie: []
       parameters:
         - name: thread_id
           in: path
@@ -6774,6 +6982,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadGoalResultResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/goal/confirm:
     post:
       operationId: post_threads_thread_id_goal_confirm
@@ -6783,6 +6997,7 @@ paths:
       security:
         - MachineToken: []
           SessionHeader: []
+        - InterfaceCookie: []
       parameters:
         - name: thread_id
           in: path
@@ -6796,6 +7011,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadGoalResultResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/join:
     post:
       operationId: post_threads_thread_id_join
@@ -6891,6 +7112,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LaunchResultJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/leave:
     post:
       operationId: post_threads_thread_id_leave
@@ -7161,6 +7388,7 @@ paths:
       security:
         - MachineToken: []
           SessionHeader: []
+        - InterfaceCookie: []
       parameters:
         - name: thread_id
           in: path
@@ -7179,6 +7407,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReactionResultJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}:
     put:
       operationId: put_threads_thread_id_messages_message_id_reactions_reaction
@@ -7817,7 +8051,6 @@ paths:
         - MachineToken: []
           SessionHeader: []
         - InterfaceCookie: []
-        - MachineToken: []
       parameters:
         - name: thread_id
           in: path
@@ -7831,6 +8064,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CreateRequestPayload'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/secrets:
     post:
       operationId: post_threads_thread_id_secrets
@@ -7855,13 +8094,21 @@ paths:
                 oneOf:
                   - $ref: '#/components/schemas/EntrustHumanSecretResponse'
                   - $ref: '#/components/schemas/EntrustSecretResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/secrets/{secret_id}:
     get:
       operationId: get_threads_thread_id_secrets_secret_id
-      summary: 'Get human secret metadata'
+      summary: "Claim an entrusted secret (GET)"
       tags:
         - agents
-      security: *id003
+      security:
+        - MachineToken: []
+          SessionHeader: []
       parameters:
         - name: thread_id
           in: path
@@ -7880,6 +8127,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClaimSecretResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/secrets/{secret_id}/claim:
     post:
       operationId: post_threads_thread_id_secrets_secret_id_claim
@@ -7905,6 +8158,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClaimSecretResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/sessions:
     post:
       operationId: post_threads_thread_id_sessions
@@ -8125,6 +8384,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiActivityListResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/answer:
     post:
       operationId: post_ui_answer
@@ -8181,6 +8446,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiDeckThreadResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/enroll/{user_code}/approve:
     post:
       operationId: post_ui_enroll_user_code_approve
@@ -8201,6 +8472,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EnrollmentJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/events:
     get:
       operationId: get_ui_events
@@ -8211,6 +8488,12 @@ paths:
       responses:
         '200':
           description: Successful response
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/gateway-proposals/{id}/approve:
     post:
       operationId: post_ui_gateway_proposals_id_approve
@@ -8231,6 +8514,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApproveGatewayProposalResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/gateway-proposals/{id}/reject:
     post:
       operationId: post_ui_gateway_proposals_id_reject
@@ -8251,6 +8540,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RejectGatewayProposalResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/incidents:
     get:
       operationId: get_ui_incidents
@@ -8265,6 +8560,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IncidentsListJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/messages/{message_id}/thread:
     get:
       operationId: get_ui_messages_message_id_thread
@@ -8285,6 +8586,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiMessageThreadResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/pending-invites/{invite_id}/decide:
     post:
       operationId: post_ui_pending_invites_invite_id_decide
@@ -8305,6 +8612,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PendingInviteDecidedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/reconnect:
     post:
       operationId: post_ui_reconnect
@@ -8319,6 +8632,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReconnectFlowResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/remind:
     post:
       operationId: post_ui_remind
@@ -8757,6 +9076,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiDocumentDetailResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/for-you:
     get:
       operationId: get_ui_for_you
@@ -8873,6 +9198,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListUIHandoffsResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/handoffs/{handoff_id}/handoff-note:
     get:
       operationId: get_ui_handoffs_handoff_id_handoff_note
@@ -9264,6 +9595,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListUIMachinesResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/machines/browse:
     post:
       operationId: post_ui_machines_browse
@@ -9307,6 +9644,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MachineChoicesResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_machines_choices
       summary: Create or trigger machines/choices (UI)
@@ -9413,6 +9756,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiMeResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/me/display:
     get:
       operationId: get_ui_me_display
@@ -9626,6 +9975,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiNetworkResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/network/color:
     put:
       operationId: put_ui_network_color
@@ -10630,6 +10985,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProjectViewJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/projects/{repo_id}/unmerge:
     post:
       operationId: post_ui_projects_repo_id_unmerge
@@ -10870,6 +11231,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiReconnectsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_reconnects
       summary: Create or trigger reconnects (UI)
@@ -11008,6 +11375,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RequestDetailResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/requests/{request_id}/release:
     post:
       operationId: post_ui_requests_request_id_release
@@ -11093,6 +11466,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RequestActionJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/selfdoc:
     get:
       operationId: get_ui_selfdoc
@@ -11107,6 +11486,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AppUISelfDoc'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/services:
     get:
       operationId: get_ui_services
@@ -11273,6 +11658,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListUIHandoffsResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_sessions_handoffs
       summary: Create or trigger sessions/handoffs (UI)
@@ -11316,6 +11707,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LaunchResultJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/sessions/spawn:
     post:
       operationId: post_ui_sessions_spawn
@@ -11332,6 +11729,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LaunchResultJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/sessions/terminate:
     post:
       operationId: post_ui_sessions_terminate
@@ -11388,6 +11791,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CompactRequestJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/sessions/{session_id}/effort:
     post:
       operationId: post_ui_sessions_session_id_effort
@@ -11658,6 +12067,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SpacesListJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_spaces
       summary: 'Create project space (UI)'
@@ -11671,6 +12086,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SpaceJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/spaces/{key}:
     delete:
       operationId: delete_ui_spaces_key
@@ -11691,6 +12112,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SpaceDeletedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     patch:
       operationId: patch_ui_spaces_key
       summary: 'Rename project space (UI)'
@@ -11710,6 +12137,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SpaceJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/sw.js:
     get:
       operationId: get_ui_sw_js
@@ -11741,6 +12174,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TeamDeletedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/teams/{team_id}/agents:
     get:
       operationId: get_ui_teams_team_id_agents
@@ -11924,6 +12363,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListThreadsPayload'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_threads
       summary: Create or trigger threads (UI)
@@ -11972,6 +12417,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadDetailResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     patch:
       operationId: patch_ui_threads_thread_id
       summary: 'Rename thread (UI)'
@@ -11991,6 +12442,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadRenameResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/access:
     put:
       operationId: put_ui_threads_thread_id_access
@@ -12049,6 +12506,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AttachmentListResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_threads_thread_id_attachments
       summary: Create or trigger threads/<thread_id>/attachments (UI)
@@ -12126,6 +12589,12 @@ paths:
       responses:
         '200':
           description: Successful response
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       operationId: delete_ui_threads_thread_id_attachments_attachment_id
       summary: Delete or withdraw threads/<thread_id>/attachments/<attachment_id> (UI)
@@ -12271,6 +12740,12 @@ paths:
                   - $ref: '#/components/schemas/AttachmentPreviewUnavailableKindResponse'
                   - $ref: '#/components/schemas/AttachmentPreviewVideoResponse'
                   - $ref: '#/components/schemas/AttachmentPreviewZipResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/restore:
     post:
       operationId: post_ui_threads_thread_id_attachments_attachment_id_restore
@@ -12330,6 +12805,12 @@ paths:
       responses:
         '200':
           description: Successful response
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/token:
     get:
       operationId: get_ui_threads_thread_id_attachments_attachment_id_token
@@ -12357,6 +12838,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AttachmentTokenResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/blocks/{block_id}:
     get:
       operationId: get_ui_threads_thread_id_blocks_block_id
@@ -12384,6 +12871,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BlockResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     patch:
       operationId: patch_ui_threads_thread_id_blocks_block_id
       summary: "Edit review deck block (UI)"
@@ -12410,6 +12903,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BlockResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive:
     post:
       operationId: post_ui_threads_thread_id_blocks_block_id_archive
@@ -12437,6 +12936,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BlockResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move:
     post:
       operationId: post_ui_threads_thread_id_blocks_block_id_move
@@ -12606,6 +13111,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BlockResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status:
     post:
       operationId: post_ui_threads_thread_id_blocks_block_id_status
@@ -12674,6 +13185,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BlockChangedResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions:
     get:
       operationId: get_ui_threads_thread_id_blocks_block_id_versions
@@ -12701,6 +13218,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BlockVersionsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/candidates:
     get:
       operationId: get_ui_threads_thread_id_candidates
@@ -12750,6 +13273,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/decisions:
     get:
       operationId: get_ui_threads_thread_id_decisions
@@ -12770,6 +13299,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadDecisionListResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_threads_thread_id_decisions
       summary: 'Record thread decision (UI)'
@@ -12789,6 +13324,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DecisionCreatedResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/decks:
     get:
       operationId: get_ui_threads_thread_id_decks
@@ -12811,6 +13352,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeckListResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/decks/{document_id}:
     get:
       operationId: get_ui_threads_thread_id_decks_document_id
@@ -12838,6 +13385,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeckDetailResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive:
     post:
       operationId: post_ui_threads_thread_id_decks_document_id_archive
@@ -13005,6 +13558,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeckDetachResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/decks/{document_id}/feedback:
     post:
       operationId: post_ui_threads_thread_id_decks_document_id_feedback
@@ -13179,6 +13738,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeckReadyResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks:
     get:
       operationId: get_ui_threads_thread_id_decks_document_id_remarks
@@ -13206,6 +13771,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeckRemarkListResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_threads_thread_id_decks_document_id_remarks
       summary: Create or trigger threads/<thread_id>/decks/<document_id>/remarks (UI)
@@ -13366,6 +13937,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeckThreadsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}:
     patch:
       operationId: patch_ui_threads_thread_id_decks_document_id_threads_target_thread_id
@@ -13398,6 +13975,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeckAccessModeResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin:
     post:
       operationId: post_ui_threads_thread_id_decks_document_id_unpin
@@ -13492,6 +14075,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DocumentListResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/documents/{document_id}:
     get:
       operationId: get_ui_threads_thread_id_documents_document_id
@@ -13519,6 +14108,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DocumentDetailResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       operationId: delete_ui_threads_thread_id_documents_document_id
       summary: Delete or withdraw threads/<thread_id>/documents/<document_id> (UI)
@@ -13758,6 +14353,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GatewayListResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_threads_thread_id_gateways
       summary: 'Create thread guest gateway (UI)'
@@ -13783,6 +14384,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GatewayProposalResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/gateways/{pid}/extend:
     post:
       operationId: post_ui_threads_thread_id_gateways_pid_extend
@@ -13814,6 +14421,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GatewayProposalResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/gateways/{pid}/rearm:
     post:
       operationId: post_ui_threads_thread_id_gateways_pid_rearm
@@ -13845,6 +14458,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GatewayProposalResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/gateways/{pid}/revoke:
     post:
       operationId: post_ui_threads_thread_id_gateways_pid_revoke
@@ -13876,6 +14495,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GatewayProposalResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/goal:
     put:
       operationId: put_ui_threads_thread_id_goal
@@ -13896,6 +14521,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadGoalResultResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_threads_thread_id_goal
       summary: 'Set thread goal (UI)'
@@ -13915,6 +14546,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadGoalResultResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     patch:
       operationId: patch_ui_threads_thread_id_goal
       summary: 'Update thread goal (UI)'
@@ -13934,6 +14571,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadGoalResultResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/goal/confirm:
     post:
       operationId: post_ui_threads_thread_id_goal_confirm
@@ -13954,6 +14597,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadGoalResultResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/join:
     post:
       operationId: post_ui_threads_thread_id_join
@@ -14005,6 +14654,12 @@ paths:
                 oneOf:
                   - $ref: '#/components/schemas/JoinRequestCreatedJSON'
                   - $ref: '#/components/schemas/JoinRequestFreeJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/launch:
     get:
       operationId: get_ui_threads_thread_id_launch
@@ -14127,6 +14782,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadDetailResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/messages:
     get:
       operationId: get_ui_threads_thread_id_messages
@@ -14149,6 +14810,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessagesPageResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_threads_thread_id_messages
       summary: "Post thread message (UI)"
@@ -14170,6 +14837,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PostMessagePayload'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/messages/{message_id}:
     delete:
       operationId: delete_ui_threads_thread_id_messages_message_id
@@ -14197,6 +14870,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageHiddenResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase:
     post:
       operationId: post_ui_threads_thread_id_messages_message_id_erase
@@ -14265,6 +14944,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageHiddenResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions:
     post:
       operationId: post_ui_threads_thread_id_messages_message_id_reactions
@@ -14292,6 +14977,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReactionResultJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions/{emoji}:
     put:
       operationId: put_ui_threads_thread_id_messages_message_id_reactions_emoji
@@ -14400,6 +15091,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageHiddenResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/open-to-team:
     post:
       operationId: post_ui_threads_thread_id_open_to_team
@@ -14665,6 +15362,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProposalDetailResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept:
     post:
       operationId: post_ui_threads_thread_id_proposals_proposal_id_accept
@@ -14775,6 +15478,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadJoinRejectedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen:
     post:
       operationId: post_ui_threads_thread_id_remarks_remark_id_reopen
@@ -14885,6 +15594,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/requests:
     get:
       operationId: get_ui_threads_thread_id_requests
@@ -14905,6 +15620,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadRequestsPayload'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_threads_thread_id_requests
       summary: 'Create thread request (UI)'
@@ -14924,6 +15645,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CreateRequestPayload'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/secrets:
     get:
       operationId: get_ui_threads_thread_id_secrets
@@ -14946,6 +15673,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HumanSecretListResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_threads_thread_id_secrets
       summary: Create or trigger threads/<thread_id>/secrets (UI)
@@ -15009,6 +15742,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DestroyHumanSecretResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/secrets/{secret_id}/reveal:
     post:
       operationId: post_ui_threads_thread_id_secrets_secret_id_reveal
@@ -15036,6 +15775,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RevealHumanSecretResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/sessions:
     post:
       operationId: post_ui_threads_thread_id_sessions
@@ -15056,6 +15801,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LaunchResultJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/sheets:
     get:
       operationId: get_ui_threads_thread_id_sheets
@@ -15149,6 +15900,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListWakeupsPayload'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: post_ui_threads_thread_id_wakeups
       summary: Create or trigger threads/<thread_id>/wakeups (UI)
@@ -15270,6 +16027,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListUIToolAccountsResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/tool-accounts/{account_id}/attach:
     post:
       operationId: post_ui_tool_accounts_account_id_attach
@@ -15326,6 +16089,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiSetAutoPickResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/tool-accounts/{account_id}/detach:
     post:
       operationId: post_ui_tool_accounts_account_id_detach
@@ -15417,6 +16186,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiSetPreferredToolResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/tool-accounts/{account_id}/suspended:
     post:
       operationId: post_ui_tool_accounts_account_id_suspended
