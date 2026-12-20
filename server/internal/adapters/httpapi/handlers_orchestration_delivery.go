@@ -287,7 +287,6 @@ func deliveryBreadcrumbItem(it domain.DeliveryItem) deliveryItemJSON {
 		From: from,
 	}
 	if it.AuthorExternal {
-		from.Handle = optNull[string]()
 		external := true
 		bc.External = &external
 	}
