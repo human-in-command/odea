@@ -9,7 +9,9 @@
 
 import { $ } from './core.js';
 import { ELECTRONS, LIGHT, advance, createDeliveries, electronLook, humanDeliveries, humanParticipations, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack } from './network-pure.js';
-import { REDUCED, loadNetwork, paletteScene, replayCut } from './network.js';
+import { loadNetwork } from './network.js';
+import { REDUCED, paletteScene } from './network-palette.js';
+import { replayCut } from './network-timeline.js';
 import { gleamTexture } from './network-textures.js';
 import { graph } from './network-graph.js';
 import { linkShown } from './network-sieve.js';

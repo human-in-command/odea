@@ -8,7 +8,7 @@
 
 import { $, api, appendAll, clear, h } from './core.js';
 import { LIVELINESS, tierAge } from './network-pure.js';
-import { SLOT_COLORS, repoColor, repoSlot } from './network.js';
+import { SLOT_COLORS, repoColor, repoSlot } from './network-palette.js';
 import { freeColor, repoBase } from './tints-pure.js';
 import { graph } from './network-graph.js';
 import { hasActiveSharing } from './share-pure.js';

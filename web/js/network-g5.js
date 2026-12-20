@@ -10,7 +10,8 @@
 import { DA } from './network-style.js';
 import { G5_CAMERA, GLIDE_STEP_MS, pctOf, repoG5 } from './network-g5-facts.js';
 import { GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
-import { REDUCED, replayCut } from './network.js';
+import { REDUCED } from './network-palette.js';
+import { replayCut } from './network-timeline.js';
 import { activeLayers } from './network-links.js';
 import { current } from './state.js';
 import { dressThread } from './network-viz.js';
