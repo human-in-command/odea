@@ -27030,7 +27030,6 @@ components:
         - thread_id
       properties:
         message:
-          description: choices are the owner's per-level model choices (#838); overrides the legacy rank-0 rows still read from user_level_overrides.
           $ref: '#/components/schemas/MessageJSON'
         message_id:
           type: integer
@@ -37647,6 +37646,7 @@ components:
         - state
       properties:
         id:
+          description: Weights is how often the owner wants each provider picked (LaunchWeights).
           type: integer
         ok:
           type: boolean
@@ -38105,7 +38105,6 @@ components:
         machine_id:
           type: integer
         message:
-          description: 'Machine: the first machine of the person, "" before one is connected.'
           type:
             - string
             - 'null'
