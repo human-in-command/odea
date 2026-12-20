@@ -125,7 +125,6 @@ func extractInterfaceCookie(r *http.Request) string {
 type uiDocumentAuthor struct {
 	AgentType string  `json:"agent_type"`
 	External  bool    `json:"external,omitempty"`
-	Externe   bool    `json:"externe,omitempty"`
 	Handle    *string `json:"handle"`
 	Machine   *string `json:"machine"`
 	Name      string  `json:"name"`
@@ -229,7 +228,6 @@ func (rt *Router) handleUIGetDocument(w http.ResponseWriter, r *http.Request) {
 		}
 		author.Machine = nil
 		author.External = true
-		author.Externe = true
 	}
 	out := uiDocumentDetailResponse{
 		ID:            id,

@@ -5,7 +5,7 @@
  * `peindreSession`).
  */
 
-import { paletteScene } from './network.js';
+import { paletteScene } from './network-palette.js';
 import { DA } from './network-style.js';
 import { isHibernatedSession } from './warm-hibernate-pure.js';
 

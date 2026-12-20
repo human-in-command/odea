@@ -76,10 +76,12 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 	sessionRepo := postgres.NewSessionRepo(pool)
 	gatewayRepo := postgres.NewGatewayRepo(pool)
 	messagingRepo := postgres.NewMessagingRepo(pool)
+	uiRepo := postgres.NewUIRepo(pool)
 	ephemeral := postgres.NewEphemeralStore(pool, clk)
 
 	authSvc := app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk)
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, bus, clk)
+	uiSvc := app.NewUIService(uiRepo, clk, "test-ui-post")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:   "test-ui-post",
@@ -88,6 +90,7 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		DB:        pool,
 		Auth:      authSvc,
 		Messaging: messagingSvc,
+		UI:        uiSvc,
 		EventBus:  bus,
 		Ephemeral: ephemeral,
 	})

@@ -52,22 +52,19 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 		id = r.Session
 	}
 	a.Mu.Unlock()
+	var info Projection
+	var ok bool
 	if id != "" {
-		if info, ok := a.readProjection(id); ok {
-			if info.Model != "" {
-				r.Provider = strings.ToLower(strings.SplitN(info.Model, "/", 2)[0])
-			}
-			a.noteSession(c, info, true)
+		info, ok = a.readProjection(id)
+		if ok && info.Model != "" {
+			r.Provider = strings.ToLower(strings.SplitN(info.Model, "/", 2)[0])
 		}
 	}
-	requests := int64(0)
-	if r.Text != "" {
-		requests = 1
-	}
+	a.noteSession(c, info, ok, r.Requests)
 	return turnspine.Facts{
 		Tool: Tool, Session: id, Settled: r.sawFinal, Outcome: r.outcome,
 		ErrMessage: r.ErrMessage, ErrStatus: r.ErrStatus, Stderr: errs,
-		Requests: requests, Text: r.Text, LastTool: r.LastTool,
+		Requests: r.Requests, Text: r.Text, LastTool: r.LastTool,
 		Provider: r.Provider, RateLimited: r.RateLimited(),
 	}
 }

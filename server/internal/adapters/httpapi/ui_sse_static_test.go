@@ -454,6 +454,54 @@ func (f *fakeUIRepo) GetOpenSessionCode(context.Context, int64) (string, bool, e
 func (f *fakeUIRepo) SetMachineLaunchesElsewhereTx(context.Context, int64, int64, bool, time.Time) (bool, error) {
 	return false, nil
 }
+func (f *fakeUIRepo) ListUIForgeAliases(context.Context, int64) ([]ports.ForgeAliasRow, error) {
+	return []ports.ForgeAliasRow{}, nil
+}
+func (f *fakeUIRepo) UpsertUIForgeAlias(context.Context, int64, string, string, string) (int64, time.Time, error) {
+	return 0, time.Time{}, nil
+}
+func (f *fakeUIRepo) DeleteUIForgeAlias(context.Context, int64, int64) (bool, error) {
+	return false, nil
+}
+func (f *fakeUIRepo) HasPasskeyFactors(context.Context) (bool, error) {
+	return false, nil
+}
+func (f *fakeUIRepo) GetAgentDisplay(context.Context, int64) (*string, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) GetUserDisplay(context.Context, int64) (*string, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) SetAgentDisplay(context.Context, int64, domain.MessageDisplay) error {
+	return nil
+}
+func (f *fakeUIRepo) SetUserDisplay(context.Context, int64, domain.MessageDisplay) error {
+	return nil
+}
+func (f *fakeUIRepo) GetUIActionForClose(context.Context, int64, int64) (ports.UIActionCloseTarget, error) {
+	return ports.UIActionCloseTarget{}, nil
+}
+func (f *fakeUIRepo) MarkPermissionWaitActionSeen(context.Context, int64, string, time.Time) (bool, error) {
+	return false, nil
+}
+func (f *fakeUIRepo) CloseUIAction(context.Context, int64, domain.ActionState, time.Time, string) (bool, error) {
+	return false, nil
+}
+func (f *fakeUIRepo) ListOpenPermissionWaitCards(context.Context, int64) ([]ports.PermissionWaitCard, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOwnedThreadOpenSessionsForPermissionWaits(context.Context, int64, int64) ([]ports.PermissionWaitCard, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) GetThreadEventTargets(context.Context, int64) (*int64, *int64, error) {
+	return nil, nil, nil
+}
+func (f *fakeUIRepo) ListThreadParticipantEventTargets(context.Context, int64) ([]ports.UIThreadParticipantEventTarget, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListSessionAncestorTeamIDs(context.Context, []int64) ([]int64, error) {
+	return nil, nil
+}
 
 type memEventBus struct {
 	mu   sync.Mutex

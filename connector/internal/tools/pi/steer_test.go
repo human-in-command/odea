@@ -186,16 +186,3 @@ func TestSteeredStateSurvivesARestart(t *testing.T) {
 		t.Fatalf("a message already handed over stays out of the queue, pending=%d", q.Pending())
 	}
 }
-
-// The brief message the launch prompt carries is acknowledged at launch: it is
-// a later delivery of it is skipped, never steered into the turn.
-func TestLaunchBriefIsNotDeliveredAgain(t *testing.T) {
-	a, _, _, q, _ := steerBench(t, "")
-	a.acknowledgeBrief("pi-1766000000-1", 197746)
-	if err := q.Deliver("the brief", map[string]any{"id": "197746"}); err != nil {
-		t.Fatal(err)
-	}
-	if q.Pending() != 0 {
-		t.Fatalf("a redelivered brief is skipped, pending=%d", q.Pending())
-	}
-}

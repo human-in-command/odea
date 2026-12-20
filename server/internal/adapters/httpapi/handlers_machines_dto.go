@@ -371,6 +371,7 @@ type machineInstallationJSON struct {
 	Version           *string                         `json:"version"`
 	State             domain.ToolAccountState         `json:"state"`
 	ToolAccountID     *int64                          `json:"tool_account_id"`
+	CredentialMissing bool                            `json:"credential_missing,omitempty"`
 	Capabilities      map[string]capabilityEntryJSON  `json:"capabilities"`
 	Declaration       map[string]json.RawMessage      `json:"declaration"`
 	AgoraModel        *string                         `json:"agora_model"`
