@@ -45,7 +45,7 @@ func (rt *Router) threadToJSONForViewer(ctx context.Context, d domain.ThreadDeta
 		GoalStale:         goalStale,
 		GoalDate:          goalDate,
 		GoalReviewedAt:    nullableTimeStr(reviewedAt),
-		GoalReviewedBy:    nullableStrPtr(d.GoalReviewedBy),
+		GoalReviewedBy:    nullableStrPtr(maskFromRows(viewerUserID, agentsMap)(d.GoalReviewedBy)),
 		GoalMessagesSince: goalMsgsSince,
 		State:             domain.ThreadState(d.State),
 		Scope:             d.Scope,

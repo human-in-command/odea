@@ -52,7 +52,7 @@ const (
 const formatDate = "2006-01-02T15:04:05.000000Z"
 
 // PermissionOptions: what the hook can return to Claude Code.
-var PermissionOptions = []string{"autoriser", "refuser"}
+var PermissionOptions = []string{"allow", "deny"}
 
 // placedPermissionRe: the Go hook shim of PermissionRequest.
 var placedPermissionRe = regexp.MustCompile(`(?:odea|agora)(\.exe)?["']? (cale|shim) claude permission`)

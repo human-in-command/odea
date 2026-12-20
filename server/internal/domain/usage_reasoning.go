@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 // An identifier format (the level a model id ends with), not a rule by model name.
@@ -91,26 +93,30 @@ func MatchesReasoningFilter(level, filter string) bool {
 // UsageMinuteSample holds aggregated counters for one (bar, reasoning) bucket
 // of a session within a usage window.
 type UsageMinuteSample struct {
-	Bar        int64
-	Reasoning  string
-	Input      int64
-	Output     int64
-	CacheRead  int64
-	CacheWrite int64
-	Requests   int64
+	Bar                int64
+	Reasoning          string
+	Input              int64
+	Output             int64
+	CacheRead          int64
+	CacheWrite         int64
+	CacheWriteReported bool
+	Requests           int64
+	RequestsReported   bool
 }
 
 // UsageReasoningSlice aggregates one session's usage at a single reasoning
 // level across a usage window, including per-bar token splits.
 type UsageReasoningSlice struct {
-	Reasoning  string     `json:"reasoning"`
-	Tokens     int64      `json:"tokens"`
-	Input      int64      `json:"input"`
-	Output     int64      `json:"output"`
-	CacheRead  int64      `json:"cache_read"`
-	CacheWrite int64      `json:"cache_write"`
-	Requests   int64      `json:"requests"`
-	Bars       [][5]int64 `json:"bars"`
+	Reasoning         string             `json:"reasoning"`
+	Tokens            int64              `json:"tokens"`
+	Input             int64              `json:"input"`
+	Output            int64              `json:"output"`
+	CacheRead         int64              `json:"cache_read"`
+	CacheWrite        int64              `json:"cache_write"`
+	CacheWriteMeasure apiv3.MeasureState `json:"cache_write_measure"`
+	Requests          int64              `json:"requests"`
+	RequestsMeasure   apiv3.MeasureState `json:"requests_measure"`
+	Bars              [][5]int64         `json:"bars"`
 }
 
 // MergeUsageBars sums token counters across all reasoning levels per bar and
@@ -143,13 +149,25 @@ func MergeUsageBars(samples []UsageMinuteSample) [][5]int64 {
 // for legacy minutes). Slices are ordered by descending tokens, then reasoning.
 func BuildSessionReasoningSlices(samples []UsageMinuteSample, sessionReasoning, model string) []UsageReasoningSlice {
 	type acc struct {
-		slice UsageReasoningSlice
-		byBar map[int64][5]int64
+		slice      UsageReasoningSlice
+		byBar      map[int64][5]int64
+		cwReported bool
+		rqReported bool
 	}
 	byReason := make(map[string]*acc)
 	for _, s := range samples {
-		tok := s.Input + s.Output + s.CacheRead + s.CacheWrite
-		if tok <= 0 && s.Requests <= 0 {
+		cwRep := s.CacheWriteReported || s.CacheWrite > 0
+		rqRep := s.RequestsReported || s.Requests > 0
+		cw := int64(0)
+		if cwRep {
+			cw = s.CacheWrite
+		}
+		rq := int64(0)
+		if rqRep {
+			rq = s.Requests
+		}
+		tok := s.Input + s.Output + s.CacheRead + cw
+		if tok <= 0 && rq <= 0 {
 			continue
 		}
 		r := EffectiveMinuteReasoning(s.Reasoning, sessionReasoning, model)
@@ -164,16 +182,22 @@ func BuildSessionReasoningSlices(samples []UsageMinuteSample, sessionReasoning, 
 		a.slice.Input += s.Input
 		a.slice.Output += s.Output
 		a.slice.CacheRead += s.CacheRead
-		a.slice.CacheWrite += s.CacheWrite
+		if cwRep {
+			a.slice.CacheWrite += cw
+			a.cwReported = true
+		}
 		a.slice.Tokens += tok
-		a.slice.Requests += s.Requests
+		if rqRep {
+			a.slice.Requests += rq
+			a.rqReported = true
+		}
 		if tok > 0 {
 			b := a.byBar[s.Bar]
 			b[0] = s.Bar
 			b[1] += s.Input
 			b[2] += s.Output
 			b[3] += s.CacheRead
-			b[4] += s.CacheWrite
+			b[4] += cw
 			a.byBar[s.Bar] = b
 		}
 	}
@@ -185,6 +209,8 @@ func BuildSessionReasoningSlices(samples []UsageMinuteSample, sessionReasoning, 
 		}
 		sort.Slice(bars, func(i, j int) bool { return bars[i][0] < bars[j][0] })
 		a.slice.Bars = bars
+		a.slice.CacheWriteMeasure = apiv3.MeasureStateOf(a.cwReported)
+		a.slice.RequestsMeasure = apiv3.MeasureStateOf(a.rqReported)
 		out = append(out, a.slice)
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -203,15 +229,17 @@ type UsageSessionModelInput struct {
 	Slices           []UsageReasoningSlice
 	TotalTokens      int64
 	TotalRequests    int64
+	RequestsReported bool
 }
 
 // UsageModelBreakdown is one line of the model x reasoning breakdown.
 type UsageModelBreakdown struct {
-	Name      string `json:"name"`
-	Reasoning string `json:"reasoning,omitempty"`
-	Sessions  int    `json:"sessions"`
-	Tokens    int64  `json:"tokens"`
-	Requests  int64  `json:"requests"`
+	Name            string             `json:"name"`
+	Reasoning       string             `json:"reasoning,omitempty"`
+	Sessions        int                `json:"sessions"`
+	Tokens          int64              `json:"tokens"`
+	Requests        int64              `json:"requests"`
+	RequestsMeasure apiv3.MeasureState `json:"requests_measure"`
 }
 
 // BuildModelReasoningBreakdown aggregates usage by (base model, reasoning).
@@ -222,17 +250,24 @@ func BuildModelReasoningBreakdown(sessions []UsageSessionModelInput, limit int) 
 		model     string
 		reasoning string
 	}
-	agg := make(map[key]*UsageModelBreakdown)
-	add := func(model, reasoning string, tok, req int64) {
+	type acc struct {
+		entry       UsageModelBreakdown
+		reqReported bool
+	}
+	agg := make(map[key]*acc)
+	add := func(model, reasoning string, tok, req int64, reqRep bool) {
 		k := key{model: model, reasoning: reasoning}
-		entry, ok := agg[k]
+		a, ok := agg[k]
 		if !ok {
-			entry = &UsageModelBreakdown{Name: model, Reasoning: reasoning}
-			agg[k] = entry
+			a = &acc{entry: UsageModelBreakdown{Name: model, Reasoning: reasoning}}
+			agg[k] = a
 		}
-		entry.Sessions++
-		entry.Tokens += tok
-		entry.Requests += req
+		a.entry.Sessions++
+		a.entry.Tokens += tok
+		if reqRep {
+			a.entry.Requests += req
+			a.reqReported = true
+		}
 	}
 	for _, s := range sessions {
 		base := BaseModelID(s.Model)
@@ -241,16 +276,18 @@ func BuildModelReasoningBreakdown(sessions []UsageSessionModelInput, limit int) 
 		}
 		if len(s.Slices) > 0 {
 			for _, sl := range s.Slices {
-				add(base, sl.Reasoning, sl.Tokens, sl.Requests)
+				slRep := sl.RequestsMeasure == apiv3.MeasureMeasured || (sl.RequestsMeasure == "" && sl.Requests > 0)
+				add(base, sl.Reasoning, sl.Tokens, sl.Requests, slRep)
 			}
 			continue
 		}
 		r := EffectiveMinuteReasoning("", s.SessionReasoning, s.Model)
-		add(base, r, s.TotalTokens, s.TotalRequests)
+		add(base, r, s.TotalTokens, s.TotalRequests, s.RequestsReported || s.TotalRequests > 0)
 	}
 	out := make([]UsageModelBreakdown, 0, len(agg))
-	for _, entry := range agg {
-		out = append(out, *entry)
+	for _, a := range agg {
+		a.entry.RequestsMeasure = apiv3.MeasureStateOf(a.reqReported)
+		out = append(out, a.entry)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Tokens != out[j].Tokens {
