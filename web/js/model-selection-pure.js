@@ -124,7 +124,7 @@ export function cognitiveTierForSession(session, modelSelection) {
   return null;
 }
 
-export const TOOL_OF_PROVIDER = {
+const TOOL_OF_PROVIDER = {
   anthropic: 'claude-code',
   google: 'gemini',
   zai: 'zcode',

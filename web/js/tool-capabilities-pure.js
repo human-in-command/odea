@@ -59,7 +59,7 @@ export const DEFAULT_CAP_FILTERS = Object.freeze({
 
 /** Whether a structured status represents a real tool lack. */
 /** @param {string} status @returns {boolean} */
-export const isMissingStatus = (status) => status === 'unsupported';
+const isMissingStatus = (status) => status === 'unsupported';
 
 /**
  * Reconciles persisted capability filters against the currently available machines,
@@ -87,7 +87,7 @@ export function reconcileCapFilters(prev, { machineIds = [], tools = [], subject
 
 /** Whether any filter diverges from the default unfiltered view. */
 /** @param {CapabilityFilters|null} filters @returns {boolean} */
-export function hasActiveCapFilters(filters) {
+function hasActiveCapFilters(filters) {
   if (!filters) return false;
   return !!filters.onlyMissing
     || (filters.machineId != null && filters.machineId !== 'all')

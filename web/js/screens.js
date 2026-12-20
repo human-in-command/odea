@@ -38,7 +38,7 @@ export function setProjectsTarget(target) {
 }
 
 /** Lazy-loads the 3D network scene and its pure activity reader. */
-export function loadSceneMod() {
+function loadSceneMod() {
   return sceneP || (sceneP = Promise.all([import('./network-scene.js'), import('./network-pure.js')]).then(
     ([s, p]) => {
       netPureMod = p;
@@ -50,7 +50,7 @@ export function loadSceneMod() {
 }
 
 /** Lazy-loads the thread document layer module. */
-export function loadDocsMod() {
+function loadDocsMod() {
   return docsP || (docsP = import('./documents-screen.js').then(
     (m) => (docsMod = m),
     (e) => { docsP = null; throw e; },
@@ -58,7 +58,7 @@ export function loadDocsMod() {
 }
 
 /** Lazy-loads the cloisonned platform administration console module. */
-export function loadAdminMod() {
+function loadAdminMod() {
   return adminP || (adminP = import('./admin-console.js').then(
     (m) => (adminMod = m),
     (e) => { adminP = null; throw e; },
@@ -115,7 +115,7 @@ export async function followNetworkActivity(onActivityRev) {
 }
 
 /** Updates the Documents tab badge count. */
-export function setBadgeDocuments(n) {
+function setBadgeDocuments(n) {
   const tab = $('.nav .tab[data-view="documents"]');
   if (!tab) return;
   let b = $('[data-docs-badge]', tab);

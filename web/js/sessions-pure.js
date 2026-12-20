@@ -248,7 +248,7 @@ export function isOpen(folded, key) { return !folded.has(key); }
 // -- filter by context size --------------------------------------------
 
 /** The thresholds one can filter on, in percent of the context window. */
-export const CONTEXT_THRESHOLDS = [50, 75];
+const CONTEXT_THRESHOLDS = [50, 75];
 
 // -- cumulative tokens, estimated API cost, account and period: sessions-usage-pure.js,
 // re-exported here for the screens and tests that know the Sessions modules through this one.
@@ -310,7 +310,7 @@ const inTurn = (s) => !!(s && s.metrics && s.metrics.in_turn);
  * Why an open session, which is not working, is to be cleaned up: `injoignable`, `sans_fil`,
  * or null.
  */
-export function cleanCause(s) {
+function cleanCause(s) {
   if (lineState(s) === 'injoignable') return 'injoignable';
   if (s.no_open_thread) return 'sans_fil';
   return null;
@@ -321,7 +321,7 @@ export function cleanCause(s) {
  * activity is missing: mid-turn or busy, or last message (`last_activity` of source
  * `message`) less than 3 min old.
  */
-export function workingLine(s, now) {
+function workingLine(s, now) {
   const da = (s && s.last_activity) || {};
   return working({ in_turn: inTurn(s) || lineState(s) === 'occupee',
     last_message_at: da.source === 'message' ? da.at : null }, now);

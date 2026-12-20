@@ -74,7 +74,7 @@ function withdrawalText(d) {
  * Who left: the name its departure detail carries, else the address.
  * @param {any} d @returns {string}
  */
-export const leftName = (d) => (d.who_detail && d.who_detail.name) || d.who || '';
+const leftName = (d) => (d.who_detail && d.who_detail.name) || d.who || '';
 
 /**
  * How long a thread was silent before it closed itself: the days text, else the count.

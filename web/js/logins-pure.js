@@ -35,7 +35,7 @@
 
 import { tp } from './i18n-pure.js';
 
-export const CODE_MIN = 8;
+const CODE_MIN = 8;
 export const CODE_MAX = 128;
 
 /**

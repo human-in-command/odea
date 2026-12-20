@@ -238,7 +238,7 @@ export function participantsWindow(opts) {
  * come back here: the window opens with these chips, their input and their error. The thread
  * exists, so one fixes and spawns again.
  */
-export function resumeAdd(tid, lines, message, subject) {
+function resumeAdd(tid, lines, message, subject) {
   participantsWindow({
     ajout: true, tid, sujet: subject, lignes: lines, message, dansFil: tp('cp.this_thread'),
     candidats: () => api('GET', `/api/v3/ui/threads/${tid}/candidates`),

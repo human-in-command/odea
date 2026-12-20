@@ -18,7 +18,7 @@
 // @ts-check
 
 import { tp } from './i18n-pure.js';
-export const REQUEST_TYPE = 'permission_request';
+const REQUEST_TYPE = 'permission_request';
 
 /** Is a "For You" card a request to answer? */
 export function isRequest(p) {

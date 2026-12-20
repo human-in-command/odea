@@ -53,7 +53,7 @@ export function ic(name) {
 // -- thread tags, pills & predicates ------------------------------------------------------
 
 /** Quiet space badge in the open thread meta bar: resolved labels or dashed "Tous"/"All". */
-export function spaceHeadPill(t) {
+function spaceHeadPill(t) {
   const badge = spaceBadgeView(t, 'thread-head', currentSpaces());
   if (!badge) return null;
   return h('span', {

@@ -236,7 +236,7 @@ function i18nStateLabel(state) {
   return STATE_LABEL[state] || '';
 }
 
-export function participantMark(sessionId, handle) {
+function participantMark(sessionId, handle) {
   const e = participantState(sessionId, handle);
   if (!e) return null;
   const l = e.s ? stateLine(e.s, doNow()) : null;
@@ -379,7 +379,7 @@ export function threadHasBackgroundJob(participants, threadId = null, serverHint
  * Sets the marks of the open thread, thread list, and For You thread cards again, in place:
  * icon rings, participant marks, spinning diamonds, and background-job dots.
  */
-export function markThread() {
+function markThread() {
   recomputeTransitive();
   $$('#thread-main .msg-av[data-s]').forEach((av) => {
     av.classList.toggle('act-on', working(Number(av.dataset.s)));

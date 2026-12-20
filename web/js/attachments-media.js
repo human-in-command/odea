@@ -229,7 +229,7 @@ export function videoReader(tid, p, { jouer: play = false } = {}) {
  * Stops whatever would still play in `hote` (a player detached from the DOM would keep
  * sounding).
  */
-export function cutLeVideo(hostName) {
+function cutLeVideo(hostName) {
   const v = hostName.querySelector('video');
   if (v) v.pause();
 }
@@ -259,7 +259,7 @@ export function audioReader(tid, p) {
 }
 
 /** Stops an audio that would still play in `hote`, like `cutLeVideo`. */
-export function cutLeAudio(hostName) {
+function cutLeAudio(hostName) {
   const a = hostName.querySelector('audio');
   if (a) a.pause();
 }

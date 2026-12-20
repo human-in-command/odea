@@ -165,7 +165,7 @@ export function formatFailures(errors, uses) {
 
 /** The tone of a failure rate; none below the uses that make it meaningful. */
 /** @param {number} errors @param {number} uses @returns {string} */
-export function failureTone(errors, uses) {
+function failureTone(errors, uses) {
   if (uses < MIN_USES_FOR_RATE) return '';
   if (errors / uses >= 0.2) return 'bad';
   return errors / uses >= 0.05 ? 'warn' : '';

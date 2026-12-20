@@ -19,7 +19,7 @@ export { whatsNewLabel } from './documents-pure.js';
 export const HEADING = 'Documents';
 export const UNDO_MS = 6000;
 // Beyond this, the list is read in pages of LIMITE (the server's ceiling).
-export const LIMIT = 200;
+const LIMIT = 200;
 
 /** The unified document filter pills shown directly above the list. */
 export const DOC_FILTERS = [

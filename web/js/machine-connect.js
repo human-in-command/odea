@@ -281,7 +281,7 @@ export function toggleReconnect(p, view) {
 }
 
 /** Whether the panel of "Connect a machine" is open. */
-export const connecting = () => !!current && current.machine === null;
+const connecting = () => !!current && current.machine === null;
 
 /**
  * "Reconnect" next to a retired machine: `{button, panel}`, each null without one. `m`: the

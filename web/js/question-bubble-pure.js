@@ -26,9 +26,9 @@ import { tp } from './i18n-pure.js';
  */
 
 /** How much of a question must be visible for it to count as "on screen" (px). */
-export const SEEN_MIN = 48;
+const SEEN_MIN = 48;
 /** Two bubbles closer than this become one, with the count (px). */
-export const MERGE = 34;
+const MERGE = 34;
 /** Top and bottom margin of the bubble in the viewport (px). */
 export const MARGIN = 18;
 

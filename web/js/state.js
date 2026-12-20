@@ -86,7 +86,7 @@ export function stamp() {
 
 // Age of a sign of life, by the server clock (`now`, core.js). `byType`: thresholds per
 // agent type, for the legend of the `inactive` state.
-export const pulseClock = { windowS: 45, expireH: 72, byType: {} };
+const pulseClock = { windowS: 45, expireH: 72, byType: {} };
 
 export function notePulseClock(page) {
   if (!page) return;

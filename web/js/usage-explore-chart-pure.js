@@ -58,7 +58,7 @@ import { currentAppLanguage, translate } from './i18n-pure.js';
 import { formatHourMinute, formatShortDay, parisParts } from './formats-pure.js';
 import { compareRowDisplayLabel, measureFieldValue } from './usage-explore-pure.js';
 
-export const EXPLORE_CHART_SLOTS = 6;
+const EXPLORE_CHART_SLOTS = 6;
 
 /** Assigns color slots `1..6` (or `0` for overflow/"other") from Compare rows. */
 /** @param {Apiv3UsageCompareRow[] | null | undefined} rows @returns {Map<string, number>} */
@@ -92,7 +92,7 @@ export function assignCompareColorSlots(rows) {
 
 /** Computes a round axis ceiling strictly covering `maxVal`. */
 /** @param {number} maxVal @returns {number} */
-export function niceAxisTop(maxVal) {
+function niceAxisTop(maxVal) {
   if (!(maxVal > 0)) return 1;
   const unit = 10 ** Math.floor(Math.log10(maxVal));
   const mults = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
@@ -102,7 +102,7 @@ export function niceAxisTop(maxVal) {
 
 /** Computes evenly spaced Paris-time axis ticks across `[startMs, endMs]`. */
 /** @param {number} startMs @param {number} endMs @param {string} [languageCode] @returns {RhythmAxisTick[]} */
-export function buildRhythmAxisTicks(startMs, endMs, languageCode) {
+function buildRhythmAxisTicks(startMs, endMs, languageCode) {
   const lang = languageCode || currentAppLanguage();
   const span = endMs - startMs;
   if (!(span > 0)) return [];

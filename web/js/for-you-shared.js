@@ -20,7 +20,7 @@ import { spaceBadgeView } from './context-filter-pure.js';
 
 export const PT_STORE = 'odea.pt.'; // prefix of the drafts, followed by request_id
 // outside the draft prefix (`ptCollect` does not see them)
-export const PT_LATER = 'odea.pt-tard'; // request_ids put "later", from oldest gesture to most recent
+const PT_LATER = 'odea.pt-tard'; // request_ids put "later", from oldest gesture to most recent
 export const PHONE = window.matchMedia('(max-width: 640px)');
 
 export const ptState = {
@@ -70,13 +70,13 @@ export function forYouCorner(item, trailing) {
   return h('span', { class: 'pt-corner' }, badge, trailing);
 }
 
-export function doPtKey(id) { return PT_STORE + id; }
+function doPtKey(id) { return PT_STORE + id; }
 
 export function ptReadDraft(id) {
   try { return JSON.parse(localStorage.getItem(doPtKey(id)) || 'null'); } catch (e) { return null; }
 }
 
-export function ptWriteDraft(id, d) {
+function ptWriteDraft(id, d) {
   try { localStorage.setItem(doPtKey(id), JSON.stringify(d)); } catch (e) { /* refused: the draft lives in memory */ }
 }
 
@@ -213,7 +213,7 @@ export function excerptAge(e) {
  * The access alerts the badge counts (sign-ins from a new address, changed sign-in methods,
  * machines to enroll).
  */
-export function accessAlerts() {
+function accessAlerts() {
   const d = ptState.data || {};
   return (d.new_logins || []).length + (d.factor_changes || []).length
     + (d.enrollments || []).length;
@@ -304,7 +304,7 @@ export function forYouTitle(nq, nc, not, notAvailable = 0, np = 0, deco = [], np
 }
 
 /** who is waiting, in one sentence, under the title */
-export function forYouContext() {
+function forYouContext() {
   const qs = ((ptState.data && ptState.data.questions) || []).filter((q) => !ptState.done.has(q.request_id));
   const names = [];
   for (const n of qs.map(doQuestionAuthor)) if (n && !names.includes(n)) names.push(n);

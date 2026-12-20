@@ -116,7 +116,7 @@ import { foldCard, underRoot } from './machines-pure.js';
 // 20 s (POLL_MS) without the event stream and 120 s with it (six times slower).
 
 /** How long a beat waits for the user typing in a filter: 60 s (3 beats of 20 s, 1 of 120 s). */
-export const MAX_TYPING_WAIT_MS = 60000;
+const MAX_TYPING_WAIT_MS = 60000;
 
 /** How long an unchanged view stays as drawn before a rebuild anyway (relative times). */
 export const MAX_SAME_AGE_MS = 5 * 60000;
@@ -205,7 +205,7 @@ export const isMine = (p) => !!p && p.mine !== false;
  * recorded by the server and applies at once (it is never sent to the connector).
  * `{enabled, reason}`: `reason` is a translation key, null when enabled.
  */
-export function gestureState(p) {
+function gestureState(p) {
   return p && p.connector ? { enabled: true, reason: null } : { enabled: false, reason: 'machines.no_service_tip' };
 }
 
@@ -293,7 +293,7 @@ export function focusAfter(list, id) {
 // ---------------------------------------------------------------------------------
 
 /** From how many items (unfiltered) a list gets its filter. */
-export const FILTER_FROM = 8;
+const FILTER_FROM = 8;
 
 /**
  * The state of a machine's connector: 'cut' (no token left: it can no longer call Odea),

@@ -22,7 +22,7 @@ export const detailOf = (o) => (o.repository_details && o.repository_details.len
   : (o.repositories || []).map((item) => (item && typeof item === 'object'
     ? { path: null, source: null, to_approve: false, ...item } : { name: item, path: null, source: null, to_approve: false })));
 
-export function renderChosenPlaceBar(ctx, isInherited) {
+function renderChosenPlaceBar(ctx, isInherited) {
   const { draft, barPlace, projectsBlock } = ctx;
   barPlace.hidden = false;
   barPlace.classList.toggle('inherited', isInherited);
@@ -40,7 +40,7 @@ export function renderChosenPlaceBar(ctx, isInherited) {
   projectsBlock.hidden = true;
 }
 
-export function renderMachineChoices(ctx, hasPlace) {
+function renderMachineChoices(ctx, hasPlace) {
   const { draft, created, machZone } = ctx;
   clear(machZone);
   const chosen = draft.depot ? ctx.byName.depots.find((x) => x.nom === draft.depot) : null;
@@ -160,7 +160,7 @@ export function renderToolsGrid(ctx) {
   }
 }
 
-export function renderBuiltinEffort(ctx, offer, onChange) {
+function renderBuiltinEffort(ctx, offer, onChange) {
   const { draft, zoneEffortPills, qEffort, bModelSel } = ctx;
   const cat = modelCatalog((offer && offer.models) || []);
   const effectiveId = draft.modele || ((cat.find((m) => m.default) || {}).id) || '';
@@ -261,7 +261,7 @@ export function renderNote(ctx, draftNeedsApproval) {
   if (d && draftNeedsApproval()) note.appendChild(h('div', { class: 'cp-note-repo', text: toApproveNote() }));
 }
 
-export function renderArbitrationRoles(ctx, cards, applyLevelCard) {
+function renderArbitrationRoles(ctx, cards, applyLevelCard) {
   const { draft } = ctx;
   const rolesGrid = h('div', { class: 'fp-arb-roles', role: 'group', 'aria-label': tp('cp.recommended_level') });
   for (const c of cards) {

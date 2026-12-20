@@ -353,7 +353,7 @@ function arm() {
 /**
  * Rereads the setting (and the day's counter); a failing read keeps the display.
  */
-export async function readSuccessorAuto(opts) {
+async function readSuccessorAuto(opts) {
   try {
     setting = /** @type {Reply<'GET /api/v3/ui/settings/auto-handoff'>} */ (await api('GET', PATH, undefined, opts));
   } catch (e) { /* keeps the display */ }

@@ -73,7 +73,7 @@ export function emojiLabel(emoji, fallbackFold) {
  * Checks on the client side that a string is a single Unicode emoji (to also allow pasting
  * or typing any emoji of the system keyboard in the picker's search bar).
  */
-export function isSingleEmojiClient(s) {
+function isSingleEmojiClient(s) {
   if (typeof s !== 'string') return false;
   const t = s.trim();
   if (!t || t.length > 16) return false;

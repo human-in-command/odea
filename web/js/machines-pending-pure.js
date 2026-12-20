@@ -62,10 +62,10 @@ export const PENDING_ITEMS_PER_GROUP = 2;
  * Pending kinds eligible for per-group one-click bulk approval.
  * Enrollments are explicitly excluded: every enrollment must be examined individually.
  */
-export const SAFE_BULK_KINDS = ['tool', 'root', 'repository'];
+const SAFE_BULK_KINDS = ['tool', 'root', 'repository'];
 
 /** Display order for per-kind header breakdown counters. */
-export const PENDING_SUMMARY_KINDS = ['enrollment', 'tool', 'root', 'repository'];
+const PENDING_SUMMARY_KINDS = ['enrollment', 'tool', 'root', 'repository'];
 
 const byText = (a, b) => String(a).localeCompare(String(b), 'fr', { sensitivity: 'base' });
 const kindRank = (k) => {

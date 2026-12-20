@@ -77,7 +77,7 @@ export function isSeparator(line) {
  * A list item: `- text`, `* text` or `12. text`, with its indentation in spaces (tab = 4);
  * null if the line is not one.
  */
-export function readItem(line) {
+function readItem(line) {
   const m = /^(\s*)([-*]|\d+\.) +(.*)$/.exec(line);
   if (!m) return null;
   let indent = 0;

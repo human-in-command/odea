@@ -253,7 +253,7 @@ export function activityName(s) { return nameOf(s); }
 /**
  * The user's rule: a session is working if it wrote a message less than 3 min ago.
  */
-export const WORKING_MESSAGE_S = 180;
+const WORKING_MESSAGE_S = 180;
 
 /**
  * The single rule of "working" (header, Sessions, Network): a turn in progress (`in_turn`,
