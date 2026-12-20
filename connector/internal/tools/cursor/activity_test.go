@@ -148,3 +148,37 @@ func TestReadTokensMissingTranscript(t *testing.T) {
 		t.Fatalf("tokens = %+v, want input=50 output=20 cache_read=1000", *got)
 	}
 }
+
+func TestReadTokensLegacyKeyAsConversation(t *testing.T) {
+	a, cursorDir := testCursorAgent(t)
+	chatID := "c3d4e5f6-a7b8-9012-cdef-012345678901"
+	// Older session layout: Key holds the conversation ID (Key != Job) and Conversation is empty.
+	c := &conversation{Record: turnspine.NewRecord(chatID, "cursor-3-1", "/repo", "demo", "worker", "")}
+	a.Convs[c.SpineKey()] = c
+
+	transcriptDir := filepath.Join(cursorDir, "projects", "demo-repo", "agent-transcripts", chatID)
+	if err := os.MkdirAll(transcriptDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	transcript := strings.Join([]string{
+		`{"role":"user","message":{"content":[{"type":"text","text":"hi"}]}}`,
+		`{"role":"assistant","message":{"content":[{"type":"tool_use","name":"read"}]}}`,
+		`{"role":"assistant","message":{"content":[{"type":"text","text":"ok"}]}}`,
+	}, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(transcriptDir, chatID+".jsonl"), []byte(transcript), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	out := `{"type":"result","subtype":"success","result":"ok","session_id":"` + chatID + `","usage":{"inputTokens":40,"outputTokens":15,"cacheReadTokens":500,"cacheWriteTokens":0}}`
+	a.collectFacts(c, out, "")
+
+	s := &contract.LocalSession{Tool: AgentTool, Key: c.SpineKey()}
+	got, err := a.ReadTokens(s)
+	if err != nil || got == nil {
+		t.Fatalf("ReadTokens: %+v err=%v", got, err)
+	}
+	want := contract.Tokens{Input: 40, Output: 15, CacheRead: 500, Requests: 2, WithRequests: true}
+	if *got != want {
+		t.Fatalf("legacy key tokens = %+v, want %+v", *got, want)
+	}
+}
