@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
 
@@ -101,47 +100,30 @@ func TestBuildLaunchOfferAccountsWire(t *testing.T) {
 
 func TestGuestGatewayAccessWire(t *testing.T) {
 	t.Parallel()
-	if got := guestGatewayAccess(nil); got != nil {
+	if got := guestGatewayAccess("invited", nil); got != nil {
 		t.Fatalf("nil = %+v", got)
 	}
-	if got := guestGatewayAccess(map[string]json.RawMessage{"par": json.RawMessage(`"human"`)}); got != nil {
+	if got := guestGatewayAccess("invited", []byte(`{"par":"humain","qui":"Alice","invite":"Bob"}`)); got != nil {
 		t.Fatalf("non-gateway = %+v", got)
 	}
-	fr := map[string]json.RawMessage{
-		"par":       json.RawMessage(`"passerelle"`),
-		"etape":     json.RawMessage(`"entree"`),
-		"par_qui":   json.RawMessage(`"Alice <org>"`),
-		"expire_le": json.RawMessage(`"2026-12-25"`),
+	// A row stored with the French keys, with the typed keys, and the oldest
+	// English keys all read the same access.
+	cases := []struct {
+		name, event, raw string
+		want             map[string]any
+	}{
+		{"legacy", "invited", `{"par":"passerelle","etape":"entree","par_qui":"Alice <org>","qui":"Guest","expire_le":"2026-12-25"}`,
+			map[string]any{"by": "Alice <org>", "expires_on": "2026-12-25", "in": nil, "step": "entry", "up_to": nil}},
+		{"typed", "invited", `{"cause":"gateway","invitee":"Guest","actor":{"name":"Alice <org>"},"gateway":{"step":"code","deadline":"2026-12-25"}}`,
+			map[string]any{"by": "Alice <org>", "expires_on": "2026-12-25", "in": nil, "step": "code", "up_to": nil}},
+		{"joined", "joined", `{"cause":"gateway","participant":"Guest","gateway":{"step":"entry"}}`,
+			map[string]any{"by": "", "expires_on": nil, "in": nil, "step": "entry", "up_to": nil}},
+		{"removed", "removed", `{"cause":"gateway","removed":"Guest","actor":{"name":"Bob & Co"},"gateway":{"step":"revoked","deadline":"2026-12-31 <midnight>"}}`,
+			map[string]any{"by": "Bob & Co", "expires_on": "2026-12-31 <midnight>", "in": nil, "step": "revoked", "up_to": nil}},
 	}
-	formerFR := map[string]any{"by": "Alice <org>", "expires_on": "2026-12-25", "in": nil, "step": "entry", "up_to": nil}
-	assertSameWire(t, "gateway fr", formerFR, guestGatewayAccess(fr))
-
-	enFallback := map[string]json.RawMessage{
-		"by":        json.RawMessage(`"gateway"`),
-		"stage":     json.RawMessage(`"exit"`),
-		"who":       json.RawMessage(`"Bob & Co"`),
-		"expire_le": json.RawMessage(`null`),
-		"deadline":  json.RawMessage(`"2026-12-31 <midnight> & 00:00"`),
+	for _, tc := range cases {
+		assertSameWire(t, tc.name, tc.want, guestGatewayAccess(tc.event, []byte(tc.raw)))
 	}
-	formerEN := map[string]any{"by": "Bob & Co", "expires_on": "2026-12-31 <midnight> & 00:00", "in": nil, "step": "exit", "up_to": nil}
-	assertSameWire(t, "gateway en fallback", formerEN, guestGatewayAccess(enFallback))
-
-	numDeadline := map[string]json.RawMessage{
-		"by":       json.RawMessage(`"gateway"`),
-		"stage":    json.RawMessage(`"entry"`),
-		"who":      json.RawMessage(`"Carol"`),
-		"deadline": json.RawMessage(`1735689600`),
-	}
-	formerNum := map[string]any{"by": "Carol", "expires_on": 1735689600, "in": nil, "step": "entry", "up_to": nil}
-	assertSameWire(t, "gateway numeric deadline", formerNum, guestGatewayAccess(numDeadline))
-
-	noDeadline := map[string]json.RawMessage{
-		"by":    json.RawMessage(`"gateway"`),
-		"stage": json.RawMessage(`"entry"`),
-		"who":   json.RawMessage(`"Dave"`),
-	}
-	formerNil := map[string]any{"by": "Dave", "expires_on": nil, "in": nil, "step": "entry", "up_to": nil}
-	assertSameWire(t, "gateway nil expires_on", formerNil, guestGatewayAccess(noDeadline))
 }
 
 func TestStructuralSessionLiveState(t *testing.T) {

@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"time"
 
 	"odea/server/internal/app"
@@ -84,9 +83,9 @@ func guestEmptyViewFixture() app.GuestView {
 func guestMetaFixture() map[int64]guestMessageMeta {
 	return map[int64]guestMessageMeta{
 		1: {author: "Louis", kind: "human", replyTo: wireFixtureI64(9)},
-		2: {author: "Odea", kind: "system", evtData: map[string]json.RawMessage{"par": json.RawMessage(`"passerelle"`), "etape": json.RawMessage(`"entree"`), "par_qui": json.RawMessage(`"louis"`), "expire_le": json.RawMessage(`"2026-12-03T10:00:00Z"`)}},
-		3: {kind: "guest", evtData: map[string]json.RawMessage{"by": json.RawMessage(`"gateway"`), "stage": json.RawMessage(`"closing"`), "who": json.RawMessage(`"visiteur"`), "deadline": json.RawMessage(`"2026-12-04T10:00:00Z"`)}},
-		4: {kind: "agent", evtData: map[string]json.RawMessage{"par": json.RawMessage(`"autre"`)}},
+		2: {author: "Odea", kind: "system", event: strPtr("invited"), evtData: []byte(`{"par":"passerelle","etape":"entree","par_qui":"louis","qui":"visiteur","expire_le":"2026-12-03T10:00:00Z"}`)},
+		3: {kind: "guest", event: strPtr("removed"), evtData: []byte(`{"cause":"gateway","removed":"visiteur","actor":{"name":"visiteur"},"gateway":{"step":"expired","deadline":"2026-12-04T10:00:00Z"}}`)},
+		4: {kind: "agent", event: strPtr("invited"), evtData: []byte(`{"par":"autre"}`)},
 		// message 5 has no metadata row.
 	}
 }
