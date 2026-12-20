@@ -238,7 +238,7 @@ func TestToolAccountsAndModelSelectionQueriesAndParity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create sessEnded: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = $1 WHERE id = $2`, now.Add(-5*time.Minute), sessEnded.ID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = $1, end_reason = 'detached' WHERE id = $2`, now.Add(-5*time.Minute), sessEnded.ID); err != nil {
 		t.Fatalf("end sessEnded: %v", err)
 	}
 	if _, err := sessionRepo.CreateSession(ctx, domain.Session{
@@ -260,12 +260,12 @@ func TestToolAccountsAndModelSelectionQueriesAndParity(t *testing.T) {
 	}
 	wantSess1MsgAt := now.Add(-3 * time.Minute)
 	if _, err := pool.Exec(ctx, `
-		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at, deleted_at)
+		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at, deleted_at, deleted_reason)
 		VALUES
-			($1, $2, 'message', $3, $4, 'older', $5, NULL),
-			($1, $2, 'message', $3, $4, 'latest-valid', $6, NULL),
-			($1, $2, 'system',  $3, $4, 'ignored-system', $7, NULL),
-			($1, $2, 'message', $3, $4, 'ignored-deleted', $7, $7)
+			($1, $2, 'message', $3,   $4, 'older',           $5, NULL, NULL),
+			($1, $2, 'message', $3,   $4, 'latest-valid',    $6, NULL, NULL),
+			($1, $2, 'system',  NULL, $4, 'ignored-system',  $7, NULL, NULL),
+			($1, $2, 'message', $3,   $4, 'ignored-deleted', $7, $7,   'test')
 	`, th.ID, user.ID, agentA.ID, sess1.ID, now.Add(-8*time.Minute), wantSess1MsgAt, now.Add(-1*time.Minute)); err != nil {
 		t.Fatalf("seed messages: %v", err)
 	}
