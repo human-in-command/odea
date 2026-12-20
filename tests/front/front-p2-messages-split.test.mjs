@@ -29,7 +29,7 @@ const PUBLIC_EXPORTS = [
   'msgsById', 'rememberRefs', 'rememberMessagePageRefs', 'clearMsgsById',
   'refreshPillsDocuments', 'viewHidden', 'hiddenParam', 'recordParticipation',
   'loadMessages', 'elementsOf', 'addMessage', 'authorName', 'announcementOf',
-  'withdrawnOf', 'stateAnnouncement', 'deliveryEl', 'previewDepartureEl',
+  'withdrawnOf', 'stateAnnouncement', 'deliveryEl',
   'messageEl', 'menuPoints', 'eraseWindow', 'renderText', 'renderInline',
   'renderMaths', 'renderMermaid', 'adjustScale', 'refNodes', 'refPlainText',
 ];

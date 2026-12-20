@@ -87,6 +87,61 @@ func TestMaskedEventDataReadsBackIntoItsEvent(t *testing.T) {
 			if err := strict.Decode(target.Interface()); err != nil {
 				t.Errorf("viewer %d, %s: the served keys are not those of %T: %v", viewer, kind, ev, err)
 			}
+			requireServedKeys(t, ev, masked)
 		}
 	}
+}
+
+// requireServedKeys fails when the served object lacks a key its event declares
+// required: the keys without omitempty.
+func requireServedKeys(t *testing.T, ev domain.ThreadEvent, served []byte) {
+	t.Helper()
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(served, &keys); err != nil {
+		t.Fatal(err)
+	}
+	typ := reflect.TypeOf(ev)
+	for i := 0; i < typ.NumField(); i++ {
+		parts := strings.Split(typ.Field(i).Tag.Get("json"), ",")
+		if parts[0] == "" || parts[0] == "-" || (len(parts) > 1 && parts[1] == "omitempty") {
+			continue
+		}
+		if _, ok := keys[parts[0]]; !ok {
+			t.Errorf("%T: the served object lacks the required key %q: %s", ev, parts[0], served)
+		}
+	}
+}
+
+// TestSharedHandoffLineReadsBackIntoItsEvent serves a handoff line to a reader who
+// does not own the handoff, then names its sessions: the line is still an invited
+// event with its required keys, and nothing of its actor leaves.
+func TestSharedHandoffLineReadsBackIntoItsEvent(t *testing.T) {
+	ev := domain.InvitedEvent{Actor: domain.EventActor{Kind: domain.EventActorAgent, Name: "alice@pc"}, Cause: domain.InviteCauseHandoff,
+		Handoff: &domain.HandoffDetail{HandoffID: 3, Predecessor: "a@m#abcde", Successor: "a@m#fghij", PredecessorSessionID: 7, SuccessorSessionID: 8, Reason: "private", Requester: "boss@m"}}
+	_, raw, err := domain.EncodeThreadEvent(ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, shared := domain.SharedHandoffLine(mustMap(t, raw))
+	b, err := json.Marshal(shared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	named, err := json.Marshal(domain.NameSessions(mustMap(t, b), map[string]string{"a@m#abcde": "Dev"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(named), "alice") || strings.Contains(string(named), "private") {
+		t.Errorf("the shared line leaks: %s", named)
+	}
+	if _, err := domain.DecodeThreadEvent("invited", named, "", ""); err != nil {
+		t.Errorf("the shared line does not decode again: %v (%s)", err, named)
+	}
+	strict := json.NewDecoder(strings.NewReader(string(named)))
+	strict.DisallowUnknownFields()
+	var back domain.InvitedEvent
+	if err := strict.Decode(&back); err != nil {
+		t.Errorf("the shared keys are not those of InvitedEvent: %v", err)
+	}
+	requireServedKeys(t, ev, named)
 }

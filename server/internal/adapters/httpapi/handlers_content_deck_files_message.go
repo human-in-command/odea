@@ -50,8 +50,9 @@ type deckFileGroupInput struct {
 
 // groupDeckFileEvent folds one more file into the event data of the previous
 // file message, when that message holds a file count, was last touched within
-// the grouping window and not in the future. It keeps every key it does not
-// own. It reports false when the new file must open a message of its own.
+// the grouping window and not in the future. The data it returns is the document
+// event re-encoded from the typed one, so only the keys of a document event
+// remain. It reports false when the new file must open a message of its own.
 func groupDeckFileEvent(rawEventData []byte, createdAt, now time.Time, in deckFileGroupInput) ([]byte, int, bool, error) {
 	if len(rawEventData) == 0 {
 		return nil, 0, false, nil

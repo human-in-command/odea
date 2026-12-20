@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -92,64 +93,49 @@ func HandoffEventData(h Handoff, requester string, before, after HandoffSetup, c
 	return out
 }
 
-// handoffLineShared are the fields of a handoff line anyone in the thread reads:
-// which session handed off, its lifecycle stage, and which session took over.
-// The second half names older lines.
-var handoffLineShared = []string{
-	"by", "stage", "hibernated", "predecessor", "predecessor_session_id", "invited", "successor_session_id",
-	"par", "ancienne", "releve",
-}
-
 // IsHandoffLine reports whether the data of a system line is a handoff's.
 func IsHandoffLine(data map[string]any) bool {
-	return data["by"] == "handoff" || data["par"] == "relais" || data["cause"] == "handoff"
+	return data["cause"] == string(InviteCauseHandoff)
 }
 
 // HandoffLineID is the handoff a line is about, 0 when the line does not say.
 func HandoffLineID(data map[string]any) int64 {
-	if nested, ok := data["handoff"].(map[string]any); ok {
-		if id, ok := lineID(nested, "handoff_id"); ok {
-			return id
-		}
-	}
-	id, _ := lineID(data, "handoff_id", "relais_id")
+	nested, _ := data["handoff"].(map[string]any)
+	id, _ := lineID(nested, "handoff_id")
 	return id
 }
 
-// handoffDetailShared are the fields of a typed handoff detail anyone in the
-// thread reads.
-var handoffDetailShared = []string{
-	"stage", "hibernated", "predecessor", "predecessor_session_id", "successor", "successor_session_id",
-}
-
-// SharedHandoffLine keeps of a handoff line what anyone in the thread reads.
-func SharedHandoffLine(data map[string]any) (content string, shared map[string]any) {
-	if detail, ok := data["handoff"].(map[string]any); ok {
-		return sharedTypedHandoffLine(data, detail)
+// SharedHandoffLine is the handoff line anyone in the thread reads: which session
+// handed off, its lifecycle stage and which session took over. It is an invited
+// event whose actor is Odea without a name, so nothing else of the line leaves.
+func SharedHandoffLine(data map[string]any) (content string, shared InvitedEvent) {
+	var detail HandoffDetail
+	if raw, err := json.Marshal(data["handoff"]); err == nil {
+		_ = json.Unmarshal(raw, &detail)
 	}
-	shared = make(map[string]any, len(handoffLineShared))
-	for _, k := range handoffLineShared {
-		if v, ok := data[k]; ok {
-			shared[k] = v
-		}
+	kept := HandoffDetail{
+		Hibernated:           detail.Hibernated,
+		Predecessor:          detail.Predecessor,
+		PredecessorSessionID: detail.PredecessorSessionID,
+		Stage:                detail.Stage,
+		Successor:            detail.Successor,
+		SuccessorSessionID:   detail.SuccessorSessionID,
 	}
-	text := func(keys ...string) string {
-		for _, k := range keys {
-			if v, _ := shared[k].(string); v != "" {
-				return v
-			}
+	shared = InvitedEvent{Actor: EventActor{Kind: EventActorSystem}, Cause: InviteCauseHandoff, Handoff: &kept}
+	text := func(v string) string {
+		if v != "" {
+			return v
 		}
 		return "a session"
 	}
-	pred := text("predecessor", "ancienne")
-	switch stage, _ := shared["stage"].(string); stage {
+	pred := text(kept.Predecessor)
+	switch kept.Stage {
 	case HandoffLineStageNoteDeposited:
-		hib, _ := shared["hibernated"].(bool)
-		return HandoffNoteDepositedContent(pred, hib), shared
+		return HandoffNoteDepositedContent(pred, kept.Hibernated), shared
 	case HandoffLineStageLaunchRequested:
 		return HandoffLaunchRequestedContent(pred), shared
 	default:
-		return HandoffLineContent(pred, text("invited", "releve")), shared
+		return HandoffLineContent(pred, text(kept.Successor)), shared
 	}
 }
 
@@ -169,38 +155,4 @@ func HandoffNoteDepositedContent(predecessor string, hibernated bool) string {
 // HandoffLaunchRequestedContent is the text of a successor-launch line.
 func HandoffLaunchRequestedContent(predecessor string) string {
 	return fmt.Sprintf("handoff: successor launched for %s", predecessor)
-}
-
-// sharedTypedHandoffLine keeps of a typed handoff line what anyone in the thread
-// reads: the typed detail and, until the screens read the typed shape, the legacy
-// keys the wire carries next to it.
-func sharedTypedHandoffLine(data, detail map[string]any) (content string, shared map[string]any) {
-	kept := make(map[string]any, len(handoffDetailShared))
-	for _, k := range handoffDetailShared {
-		if v, ok := detail[k]; ok {
-			kept[k] = v
-		}
-	}
-	shared = map[string]any{"cause": string(InviteCauseHandoff), "handoff": kept}
-	for _, k := range handoffLineShared {
-		if v, ok := data[k]; ok {
-			shared[k] = v
-		}
-	}
-	text := func(key string) string {
-		if v, _ := kept[key].(string); v != "" {
-			return v
-		}
-		return "a session"
-	}
-	pred := text("predecessor")
-	switch stage, _ := kept["stage"].(string); stage {
-	case HandoffLineStageNoteDeposited:
-		hib, _ := kept["hibernated"].(bool)
-		return HandoffNoteDepositedContent(pred, hib), shared
-	case HandoffLineStageLaunchRequested:
-		return HandoffLaunchRequestedContent(pred), shared
-	default:
-		return HandoffLineContent(pred, text("successor")), shared
-	}
 }
