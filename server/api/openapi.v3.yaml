@@ -22608,14 +22608,17 @@ components:
         - affected_count
         - case
         - free_calls
+        - free_calls_partial
         - free_share_pct
         - full_at
         - handoffs_succeeded
         - handoffs_total
         - local_calls
+        - local_calls_partial
         - local_share_pct
         - measures
         - paid_calls
+        - paid_calls_partial
         - paid_share_pct
         - primary_account_id
         - primary_account_label
@@ -22640,6 +22643,8 @@ components:
           type:
             - integer
             - 'null'
+        free_calls_partial:
+          type: boolean
         free_share_pct:
           type:
             - number
@@ -22660,6 +22665,8 @@ components:
           type:
             - integer
             - 'null'
+        local_calls_partial:
+          type: boolean
         local_share_pct:
           type:
             - number
@@ -22670,6 +22677,8 @@ components:
           type:
             - integer
             - 'null'
+        paid_calls_partial:
+          type: boolean
         paid_share_pct:
           type:
             - number

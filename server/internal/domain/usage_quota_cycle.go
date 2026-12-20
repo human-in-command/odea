@@ -96,6 +96,33 @@ func quotaCycleOf(id quotaSeriesID, readings []QuotaReading, now time.Time) (Usa
 	return c, true
 }
 
+// CycleMinuteSignal describes one session-minute's request-reporting state
+// inside a quota cycle.
+type CycleMinuteSignal struct {
+	HasSessionMetrics       bool
+	MetricsRequestsReported bool
+	MinuteRequestsReported  bool
+}
+
+// CycleRequestsReported decides whether a quota cycle's request sum is
+// reported, matching the session_metrics-first rule of ListUsageSessions:
+// when a session has token metrics, tokens_request_count decides; otherwise
+// the activity_minutes request column decides.
+func CycleRequestsReported(signals []CycleMinuteSignal) bool {
+	for _, s := range signals {
+		if s.HasSessionMetrics {
+			if s.MetricsRequestsReported {
+				return true
+			}
+			continue
+		}
+		if s.MinuteRequestsReported {
+			return true
+		}
+	}
+	return false
+}
+
 func cycleReserve(c UsageQuotaCycle, v UsageCycleVolume) *apiv3.UsagePaidQuotaReserve {
 	tokens := v.Tokens
 	r := &apiv3.UsagePaidQuotaReserve{Tokens: &tokens, PreviousCycle: c.Previous, ConsumedPct: c.ConsumedPct, CallsMeasure: apiv3.MeasureMeasured}

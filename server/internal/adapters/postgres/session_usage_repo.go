@@ -513,7 +513,7 @@ func (r *SessionRepo) ListUsageCacheMinutes(
 // ListOwnerAccountCycleVolumes sums what each queried account consumed over its
 // cycle, one entry per query in the same order. An account without activity in
 // the cycle has zero tokens and zero sessions; requests are reported only when
-// at least one minute carries them.
+// at least one active session in the cycle reports them (matching ListUsageSessions).
 func (r *SessionRepo) ListOwnerAccountCycleVolumes(ctx context.Context, ownerUserID int64, cycles []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
 	if len(cycles) == 0 {
 		return nil, nil
@@ -529,7 +529,13 @@ func (r *SessionRepo) ListOwnerAccountCycleVolumes(ctx context.Context, ownerUse
 		SELECT c.idx,
 		       COALESCE(SUM(am.input_tokens + am.output_tokens + am.cache_read_tokens + COALESCE(am.cache_write_tokens, 0)), 0)::bigint,
 		       COALESCE(SUM(am.requests), 0)::bigint,
-		       (COUNT(am.requests) > 0),
+		       COALESCE(BOOL_OR(
+		           CASE
+		               WHEN am.session_id IS NULL THEN FALSE
+		               WHEN sm.tokens_at IS NOT NULL THEN (sm.tokens_request_count IS NOT NULL)
+		               ELSE (am.requests IS NOT NULL)
+		           END
+		       ), FALSE),
 		       COUNT(DISTINCT am.session_id)::bigint
 		FROM unnest($2::bigint[], $3::timestamptz[], $4::timestamptz[]) WITH ORDINALITY AS c(account_id, from_at, to_at, idx)
 		LEFT JOIN (
@@ -540,6 +546,7 @@ func (r *SessionRepo) ListOwnerAccountCycleVolumes(ctx context.Context, ownerUse
 			WHERE m.owner_user_id = $1
 			  AND s.tool_account_id = ANY($2::bigint[])
 		) os ON os.tool_account_id = c.account_id
+		LEFT JOIN session_metrics sm ON sm.session_id = os.id
 		LEFT JOIN activity_minutes am
 		       ON am.session_id = os.id AND am.minute >= c.from_at AND am.minute < c.to_at
 		GROUP BY c.idx

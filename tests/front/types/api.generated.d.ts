@@ -668,8 +668,11 @@ export interface Apiv3UsageHeadline {
   sessions: number;
   measures: Apiv3UsageMeasureTotals;
   paid_calls: number | null;
+  paid_calls_partial: boolean;
   free_calls: number | null;
+  free_calls_partial: boolean;
   local_calls: number | null;
+  local_calls_partial: boolean;
   paid_share_pct: number | null;
   free_share_pct: number | null;
   local_share_pct: number | null;

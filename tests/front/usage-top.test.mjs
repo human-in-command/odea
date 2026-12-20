@@ -56,8 +56,11 @@ test('buildHeadlineModel formats all four closed-list cases in FR and EN without
     sessions: 42,
     measures: baseMeasures({ calls: null, calls_partial: true }),
     paid_calls: 1400,
+    paid_calls_partial: false,
     free_calls: 300,
+    free_calls_partial: false,
     local_calls: null,
+    local_calls_partial: false,
     paid_share_pct: 82,
     free_share_pct: 18,
     local_share_pct: null,
@@ -72,9 +75,20 @@ test('buildHeadlineModel formats all four closed-list cases in FR and EN without
   assert.match(exhFr.title, /Acct-Alpha est épuisé jusqu’à/);
   assert.match(exhFr.meta, /^inconnu · 42 sessions$/);
 
-  const partialFr = buildHeadlineModel({ ...base, case: 'holds', measures: baseMeasures({ calls: 1500, calls_partial: true }) }, NOW_MS, 'fr');
+  const partialFr = buildHeadlineModel({
+    ...base,
+    case: 'holds',
+    measures: baseMeasures({ calls: 1500, calls_partial: true }),
+    paid_calls: 1200,
+    paid_calls_partial: true,
+    paid_share_pct: null,
+    free_share_pct: null,
+    local_share_pct: null,
+  }, NOW_MS, 'fr');
   assert.ok(partialFr);
   assert.match(partialFr.meta, /1\s?500 appels \(partiel\)/);
+  assert.match(partialFr.facts.find((f) => f.key === 'paid')?.value || '', /1\s?200 appels \(partiel\)/);
+  assert.equal(partialFr.facts.find((f) => f.key === 'paid')?.sub, 'inconnu');
   assert.equal(exhFr.facts.find((f) => f.key === 'local')?.value, 'inconnu');
   assert.equal(exhFr.facts.find((f) => f.key === 'handoffs')?.value, '71 / 72');
   assert.equal(exhFr.facts.find((f) => f.key === 'handoffs')?.sub, '17 réveils');
