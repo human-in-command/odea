@@ -98,15 +98,15 @@ func (g *Operations) question(a A, text *string) (Output, error) {
 }
 
 func (g *Operations) requests(a A, _ *string) (Output, error) {
-	currentState := "ouvertes"
+	currentState := "open"
 	if a.b("all") {
-		currentState = "toutes"
+		currentState = "all"
 	}
 	path := "/api/v3/me/requests"
 	if a.v("thread") != nil {
 		path = "/api/v3/threads/" + a.s("thread") + "/requests"
 	}
-	r, raw, err := g.get(path + Q(Param{"state", words.Wire(words.RequestList, currentState)}, Param{"limit", 200}))
+	r, raw, err := g.get(path + Q(Param{"state", currentState}, Param{"limit", 200}))
 	if err != nil {
 		return Output{}, err
 	}
