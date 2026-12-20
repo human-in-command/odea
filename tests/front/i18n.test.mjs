@@ -444,3 +444,26 @@ test('un compteur à zéro ne dit jamais « 1 » (écrans qui disent vrai, #1039
     I.setAppLanguage(prev);
   }
 });
+
+test('DICT has no duplicate key in FR or EN catalog', () => {
+  const source = readFileSync(fileURLToPath(new URL('../../web/js/i18n-pure.js', import.meta.url)), 'utf8');
+  const dictStart = source.indexOf('export const DICT = {');
+  const frStart = source.indexOf('  fr: {', dictStart);
+  const enStart = source.indexOf('  en: {', frStart);
+  const dictEnd = source.indexOf('\n};', enStart);
+  assert.ok(dictStart >= 0 && frStart > dictStart && enStart > frStart && dictEnd > enStart);
+  const sections = [
+    ['fr', source.slice(frStart, enStart)],
+    ['en', source.slice(enStart, dictEnd)],
+  ];
+  const dups = [];
+  for (const [lang, body] of sections) {
+    const seen = new Set();
+    for (const m of body.matchAll(/^\s*'([^']+)'\s*:/gm)) {
+      const k = m[1];
+      if (seen.has(k)) dups.push(`${lang}:${k}`);
+      seen.add(k);
+    }
+  }
+  assert.deepEqual(dups, [], `duplicate i18n catalog key(s): ${dups.join(', ')}`);
+});

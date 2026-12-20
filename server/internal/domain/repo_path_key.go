@@ -60,7 +60,10 @@ func isPathChoiceKind(kind string) bool {
 // thus never contradict each other. Other choices pass through unchanged; the
 // input order is kept.
 func CollapseChoiceSpellings(choices []InventoryChoice) []InventoryChoice {
-	type slot struct{ kind, key string }
+	type slot struct {
+		kind ChoiceKind
+		key  string
+	}
 	winner := make(map[slot]int, len(choices))
 	for i, c := range choices {
 		if !isPathChoiceKind(c.Kind) {
@@ -87,7 +90,10 @@ func CollapseChoiceSpellings(choices []InventoryChoice) []InventoryChoice {
 // installed connector looks a root up by its own spelling (`C:\Sources`) while a
 // newer decision may sit under the canonical one (`c:\sources`).
 func AlignChoiceSpellings(choices []InventoryChoice) []InventoryChoice {
-	type slot struct{ kind, key string }
+	type slot struct {
+		kind ChoiceKind
+		key  string
+	}
 	latest := make(map[slot]string)
 	for _, c := range CollapseChoiceSpellings(choices) {
 		if isPathChoiceKind(c.Kind) {

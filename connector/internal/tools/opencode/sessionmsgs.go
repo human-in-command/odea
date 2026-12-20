@@ -166,3 +166,24 @@ func enteredLines(sid string, msgs []sessionMessage) []string {
 	}
 	return lines
 }
+
+// lastAssistantText (pure): the assistant text after the turn's starting user message
+// (the last user message without an odea-hand steer marker).
+// Returns "" when that user message has no assistant reply yet.
+func lastAssistantText(msgs []sessionMessage) string {
+	lastUser := -1
+	for i, m := range msgs {
+		if m.Role == "user" && len(turnspine.MarkersIn(m.Text)) == 0 {
+			lastUser = i
+		}
+	}
+	var out []string
+	for _, m := range msgs[lastUser+1:] {
+		if m.Role == "assistant" {
+			if s := strings.TrimSpace(m.Text); s != "" {
+				out = append(out, s)
+			}
+		}
+	}
+	return strings.Join(out, "\n")
+}

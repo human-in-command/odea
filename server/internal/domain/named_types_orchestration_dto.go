@@ -3,10 +3,14 @@ package domain
 // ChoiceKind is the kind of a machine configuration choice.
 type ChoiceKind string
 
-// Choice kinds beyond the untyped constants in zdr.go.
+// Choice kinds.
 const (
-	ChoiceKindTool        ChoiceKind = "tool"
-	ChoiceKindToolAccount ChoiceKind = "tool_account"
+	ChoiceKindRepository    ChoiceKind = "repository"
+	ChoiceKindRepositoryZdr ChoiceKind = "repository_zdr"
+	ChoiceKindRoot          ChoiceKind = "root"
+	ChoiceKindTool          ChoiceKind = "tool"
+	ChoiceKindToolAccount   ChoiceKind = "tool_account"
+	ChoiceKindTrustedRoot   ChoiceKind = "trusted_root"
 )
 
 // AllChoiceKinds returns every choice kind.

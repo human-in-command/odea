@@ -98,7 +98,7 @@ func (s PendingInviteState) Valid() bool { return inList(s, AllPendingInviteStat
 const (
 	maxThreadGoalLen     = 300
 	maxReactionEmojiLen  = 16
-	maxWakeupBodyLen     = 200000
+	MaxWakeupBodyLen     = 200000
 	minWakeupIntervalSec = 60
 	maxWakeupTimes       = 10000
 )

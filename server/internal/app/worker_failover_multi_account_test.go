@@ -24,7 +24,7 @@ func nonZDRRepoChoices(machineID int64, cwd string) []domain.InventoryChoice {
 	return []domain.InventoryChoice{
 		{
 			MachineID: machineID,
-			Kind:      domain.ChoiceKindRepository,
+			Kind:      string(domain.ChoiceKindRepository),
 			Key:       cwd,
 			State:     domain.ChoiceStateConfirmed,
 		},

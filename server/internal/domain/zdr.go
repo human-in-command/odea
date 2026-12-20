@@ -7,14 +7,10 @@ import (
 	"unicode"
 )
 
-// Inventory choice kinds and states used for repository approval checks.
+// Inventory choice states used for repository approval checks.
 const (
-	ChoiceKindRepository    = "repository"
-	ChoiceKindRoot          = "root"
-	ChoiceKindTrustedRoot   = "trusted_root"
-	ChoiceKindRepositoryZdr = "repository_zdr"
-	ChoiceStateConfirmed    = "confirmed"
-	ChoiceStateExcluded     = "excluded"
+	ChoiceStateConfirmed = "confirmed"
+	ChoiceStateExcluded  = "excluded"
 )
 
 // DeclaredRepo represents a repository entry declared by a host installation.
@@ -160,7 +156,7 @@ func UnderRootPath(child, root string) bool {
 	return c == r || strings.HasPrefix(c, strings.TrimRight(r, sep)+sep)
 }
 
-func normalizeZDRChoiceKind(kind string) string {
+func normalizeZDRChoiceKind(kind string) ChoiceKind {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
 	case "depot", "repository":
 		return ChoiceKindRepository
@@ -169,7 +165,7 @@ func normalizeZDRChoiceKind(kind string) string {
 	case "racine_confiance", "trusted_root":
 		return ChoiceKindTrustedRoot
 	default:
-		return strings.ToLower(strings.TrimSpace(kind))
+		return ChoiceKind(strings.ToLower(strings.TrimSpace(kind)))
 	}
 }
 

@@ -285,14 +285,55 @@ func TestLaunchClearsStaleTraces(t *testing.T) {
 	}
 }
 
-// Nothing posted: no pause (the pause given is an hour), no reading, the record complete.
+// Nothing posted and text already in output: no pause (the pause given is an hour), no reading, the record complete.
 func TestFinishWithoutSendNeitherPausesNorReads(t *testing.T) {
 	t.Parallel()
 	o, calls, _ := finishFixture(t, "", longSession(50))
+	if err := os.WriteFile(o.out, []byte(outputOK), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	o.quiet = time.Hour
 	finishServer(o, "http://127.0.0.1:1", "pw", false, nil)
 	b, _ := os.ReadFile(o.out)
 	if *calls != 0 || !strings.Contains(string(b), `odea_entered_done`) {
 		t.Fatalf("calls %d: %s", *calls, b)
+	}
+}
+
+func TestFinishServerMasksPasswordInRecoveredText(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	errs := filepath.Join(dir, "t.err")
+	out := filepath.Join(dir, "t.out")
+	serverPath, _ := turnFiles(errs)
+	rawOut := `{"type":"step_start","timestamp":1,"sessionID":"ses_1234567890","part":{"type":"step-start"}}` + "\n" +
+		`{"type":"step_finish","timestamp":2,"sessionID":"ses_1234567890","part":{"type":"step-finish","reason":"stop"}}` + "\n"
+	if err := os.WriteFile(out, []byte(rawOut), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const secret = "pw-secret-999"
+	payload := `[
+		{"info":{"id":"msg_01","role":"user"},"parts":[{"type":"text","text":"hi"}]},
+		{"info":{"id":"msg_02","role":"assistant","parentID":"msg_01","time":{"completed":5}},"parts":[{"type":"text","text":"leaked ` + secret + ` here"}]}
+	]`
+	o := helperOptions{
+		serverFile: serverPath,
+		out:        out,
+		quiet:      time.Millisecond,
+		hc: &http.Client{Transport: fakeTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(payload))}, nil
+		})},
+	}
+	finishServer(o, "http://127.0.0.1:5000", secret, false, make(chan struct{}))
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), secret) {
+		t.Fatalf("secret leaked in turn output: %s", b)
+	}
+	r := ParseOutput(string(b))
+	if r.Text != "leaked "+maskedSecret+" here" {
+		t.Fatalf("got %q, want %q", r.Text, "leaked "+maskedSecret+" here")
 	}
 }

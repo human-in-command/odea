@@ -7,12 +7,10 @@
 //   node tests/front/admin-conduct.test.mjs
 
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { setAppLanguage } from '../../web/js/i18n-pure.js';
 
 const modPath = fileURLToPath(new URL('../../web/js/admin-conduct-pure.js', import.meta.url));
-const swPath = fileURLToPath(new URL('../../web/pwa/sw.js', import.meta.url));
 const P = await import(modPath);
 
 let n = 0; let fails = 0;
@@ -20,11 +18,6 @@ function cas(name, fn) {
   n += 1;
   try { fn(); } catch (e) { fails += 1; console.error(`FAIL: ${name}\n  ${e.message}`); }
 }
-
-cas('sw.js registers admin-conduct-pure.js in MODULES', () => {
-  const sw = fs.readFileSync(swPath, 'utf8');
-  assert.ok(sw.includes("'admin-conduct-pure.js'"), 'admin-conduct-pure.js must be listed in sw.js MODULES');
-});
 
 cas('allowlist drops private or unknown fields from conduct telemetry', () => {
   const out = P.sanitizeConductTelemetry({

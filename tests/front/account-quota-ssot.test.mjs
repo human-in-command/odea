@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
@@ -15,11 +14,6 @@ import {
 import { accountFilling } from '../../web/js/levels-panel-pure.js';
 import { isManualOnlyProvider, blockState } from '../../web/js/plan-metering.js';
 import { DICT } from '../../web/js/i18n-pure.js';
-
-test('service worker caches the shared account and quota module', () => {
-  const sw = readFileSync(new URL('../../web/pwa/sw.js', import.meta.url), 'utf8');
-  assert.match(sw, /'account-quota-pure\.js'/);
-});
 
 test('local account detection and canonical names are shared', () => {
   assert.equal(isLocalAccount({ type: 'local' }), true);

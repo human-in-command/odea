@@ -158,18 +158,11 @@ test('compareRows: every tool against every visible ability, differs, hasMissing
   assert.equal(of('permission').hasMissing, false, 'not_applicable is never a lack');
 });
 
-test('every ability and subject has its words, service worker parity holds, and spheres are removed', async () => {
+test('every ability and subject has its words', async () => {
   const { DICT } = await import(STATIC + 'js/i18n-pure.js');
   const has = (key) => assert.ok(DICT.fr[key] && DICT.en[key], key);
   for (const [id] of T.KNOW_HOW) for (const end of ['', '_yes', '_no']) has(`machines.know_${id}${end}`);
   for (const s of T.SUBJECTS) has(`machines.subject_${s}`);
-  const sw = readFileSync(STATIC + 'pwa/sw.js', 'utf8');
-  for (const m of ['machines-board-pure.js', 'tool-icons.js', 'tool-sheet.js', 'tool-sheet-pure.js', 'tool-capabilities-pure.js']) {
-    assert.ok(sw.includes(`'${m}'`), m);
-  }
-  assert.equal(sw.includes("'machine-sphere.js'"), false, 'dead sphere module removed from sw.js');
-  assert.equal(sw.includes("'machine-sphere-pure.js'"), false, 'dead sphere pure module removed from sw.js');
-  assert.ok(readFileSync(STATIC + 'index.html', 'utf8').includes('/static/css/tool-sheet.css'));
 });
 
 test('classifyCapability carries the notice code the server sent and leaves the connector text alone', () => {

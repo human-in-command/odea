@@ -3,6 +3,7 @@ package webcontract
 import (
 	"go/ast"
 	"go/constant"
+	"go/token"
 	"go/types"
 	"sort"
 	"strings"
@@ -29,6 +30,7 @@ func Generate(pkg *Package, prefix string) (string, error) {
 		return "", err
 	}
 	r := NewRenderer(pkg, declaredShapes(pkg))
+	r.nullableFields = nullableCommentFields(pkg)
 	var table strings.Builder
 	table.WriteString("\n/** The response of every JSON route, keyed by its Go route pattern. */\nexport interface Routes {\n")
 	for _, route := range routes {
@@ -79,4 +81,40 @@ func declaredShapes(pkg *Package) func(fn *types.Func) (string, bool) {
 		s, ok := shapes[fn.Origin()]
 		return s, ok
 	}
+}
+
+// nullableCommentFields collects struct fields annotated with a `// null`
+// comment so sealed-interface fields that can serialize as null emit `| null`.
+func nullableCommentFields(pkg *Package) map[token.Pos]bool {
+	out := map[token.Pos]bool{}
+	hasNullComment := func(cg *ast.CommentGroup) bool {
+		if cg == nil {
+			return false
+		}
+		for _, c := range cg.List {
+			text := strings.TrimSpace(strings.TrimPrefix(c.Text, "//"))
+			if strings.HasPrefix(text, "null:") {
+				return true
+			}
+		}
+		return false
+	}
+	for _, file := range pkg.Files {
+		ast.Inspect(file, func(n ast.Node) bool {
+			st, ok := n.(*ast.StructType)
+			if !ok || st.Fields == nil {
+				return true
+			}
+			for _, f := range st.Fields.List {
+				if !hasNullComment(f.Doc) && !hasNullComment(f.Comment) {
+					continue
+				}
+				for _, name := range f.Names {
+					out[name.Pos()] = true
+				}
+			}
+			return true
+		})
+	}
+	return out
 }

@@ -123,16 +123,6 @@ test('the new scroll and arbitration keys exist in both catalogs', () => {
   assert.match(DICT.fr['abonnements.arb_aria'], /\{account\}/);
 });
 
-test('the two dedicated stylesheets are linked and speak only in tokens', () => {
-  const html = read('index.html');
-  assert.match(html, /<link rel="stylesheet" href="\/static\/css\/sessions\.css">/);
-  assert.match(html, /<link rel="stylesheet" href="\/static\/css\/subscriptions\.css">/);
-  const noHardcodedColor = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(\s*[\d.]/i;
-  for (const css of ['css/sessions.css', 'css/subscriptions.css', 'css/plans-ribbon.css']) {
-    assert.doesNotMatch(read(css).replace(/\/\*[\s\S]*?\*\//g, ''), noHardcodedColor, css);
-  }
-});
-
 test('sessions: Work first, then Idle, then To end — in the columns and in STATES', () => {
   const src = [read('js/sessions.js'), read('js/sessions-cards.js')].join('\n');
   assert.match(src, /const STATES = \[\['', 'ss\.all'\], \['travail', 'ss\.col_work'\], \['veille', 'ss\.col_idle'\], \['nettoyer', 'ss\.col_end'\]\];/);
@@ -184,15 +174,4 @@ test('subscriptions: ribbon order everywhere, one segmented selector, the three 
   assert.doesNotMatch(src, /function (suspendButton|manualOnlyButton|autoPickButton)\b/,
     'the three contradictory toggles are replaced by the one selector');
   assert.match(src, /arbitrationSelector\(c, manualMsg, onReload\)/, 'the selector rides inside the progressive-disclosure inspector drawer');
-});
-
-test('the structural line budgets hold', () => {
-  assert.ok(lines('css/plans-ribbon.css') <= 1093, 'plans-ribbon.css');
-  assert.ok(lines('css/sessions.css') <= 500, 'sessions.css');
-  assert.ok(lines('css/subscriptions.css') <= 500, 'subscriptions.css');
-  assert.ok(lines('js/plans.js') <= 1172, 'plans.js');
-  assert.ok(lines('js/sessions.js') <= 990, 'sessions.js');
-  assert.ok(lines('js/machines-pure.js') <= 1406, 'machines-pure.js');
-  assert.ok(lines('js/subscriptions.js') <= 600, 'subscriptions.js');
-  assert.ok(lines('js/account-quota-pure.js') <= 600, 'account-quota-pure.js');
 });

@@ -367,7 +367,7 @@ export interface AnnouncementResponse {
   mine: boolean;
   state: DomainAnnouncementWireState;
   taken_at: string | null;
-  taken_by: AnnouncementTakenBy | null;
+  taken_by: AnnouncementTakenBy;
   taken_by_agent: number | null;
   taken_by_session: number | null;
   team: AnnouncementTeamJSON;
@@ -3583,7 +3583,7 @@ export interface ForYouCompactionJSON {
   handle: string;
   human_line: string | null;
   id: number;
-  metrics: SessionMetricsView | null;
+  metrics: SessionMetricsView;
   requested_on: string;
   requester: string | null;
   session_code: string;
@@ -3601,7 +3601,7 @@ export interface ForYouContextSessionJSON {
   code: string;
   compaction_requested: number | null;
   handle: string;
-  metrics: SessionMetricsView | null;
+  metrics: SessionMetricsView;
   repo: string | null;
   role: string | null;
   session_id: number;
@@ -4844,7 +4844,7 @@ export interface MachineSessionItemJSON {
   declaration: CapabilityDeclarationJSON | null;
   source: string | null;
   capabilities: Record<string, Untyped> | null;
-  metrics: SessionMetricsView | null;
+  metrics: SessionMetricsView;
   role: string | null;
   repo: string;
   adapter: string;
@@ -5053,7 +5053,7 @@ export interface MessageJSON {
   id: number;
   thread_id: number;
   kind: DomainMessageKind;
-  author: MessageAuthor | null;
+  author: MessageAuthor;
   author_agent: number | null;
   author_session: number | null;
   content: string;
@@ -5203,7 +5203,7 @@ export interface MyRequestItemJSON {
   id: number;
   thread_id: number;
   kind: DomainMessageKind;
-  author: MessageAuthor | null;
+  author: MessageAuthor;
   author_agent: number | null;
   author_session: number | null;
   content: string;
@@ -6347,7 +6347,7 @@ export interface SessionCapabilitiesResponse {
   effort: SessionEffortSummaryJSON | null;
   handle: string;
   launched: SessionLaunchedItemJSON[] | null;
-  metrics: SessionMetricsView | null;
+  metrics: SessionMetricsView;
   quota: SessionQuotaSummaryJSON | null;
   session_id: number;
   source: DomainCapabilitiesSource | null;
@@ -7806,7 +7806,7 @@ export interface UiOverviewSession {
   name: string;
   presence: string | null;
   presence_note: string | null;
-  metrics: SessionMetricsView | null;
+  metrics: SessionMetricsView;
   model: string | null;
   effort: string | null;
   level: DomainCognitiveLevel | null;
