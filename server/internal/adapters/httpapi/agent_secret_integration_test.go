@@ -83,6 +83,7 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 	gwRepo := postgres.NewGatewayRepo(pool)
 	msgRepo := postgres.NewMessagingRepo(pool)
 	contentRepo := postgres.NewContentRepo(pool)
+	uiRepo := postgres.NewUIRepo(pool)
 	eph := postgres.NewEphemeralStore(pool, clk)
 
 	secretRing, err := domain.NewSecretKeyRing("human-test-v1", bytes.Repeat([]byte{0x37}, domain.SecretKeySizeBytes))
@@ -96,6 +97,7 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 	sessSvc := app.NewSessionService(tx, sessRepo, eph, clk, "test-secrets")
 	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, spyBus, clk)
 	contentSvc := app.NewContentService(tx, contentRepo, nil, clk, secretRing)
+	uiSvc := app.NewUIService(uiRepo, clk, "test-secrets")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
@@ -109,6 +111,7 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		Sessions:   sessSvc,
 		Messaging:  msgSvc,
 		Content:    contentSvc,
+		UI:         uiSvc,
 		EventBus:   spyBus,
 	})
 
