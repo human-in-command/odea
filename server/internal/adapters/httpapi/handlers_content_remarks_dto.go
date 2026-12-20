@@ -31,7 +31,7 @@ type remarkResponse struct {
 	ResolvedAt    *string                   `json:"resolved_at"`
 	ResolvedBy    *string                   `json:"resolved_by"`
 	Round         int                       `json:"round"`
-	SecretLike    []json.RawMessage         `json:"secret_like"`
+	SecretLike    []string                  `json:"secret_like"`
 }
 
 // deckRemarkItem is one remark in the remark list of a deck. resolved_by is the
@@ -139,7 +139,7 @@ func remarkToJSONWithBlockContext(rm domain.BlockRemark, blockVersion int, block
 		AnchorState:   anchorState,
 		ResolvedAt:    optionalTimeString(rm.ResolvedAt),
 		ResolvedBy:    optionalString(rm.ResolvedBy),
-		SecretLike:    []json.RawMessage{},
+		SecretLike:    []string{},
 	}
 }
 

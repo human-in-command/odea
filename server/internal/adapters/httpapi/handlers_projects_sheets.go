@@ -448,18 +448,18 @@ func (rt *Router) handleUISetThreadSheetVisibility(w http.ResponseWriter, r *htt
 }
 
 type alertJSON struct {
-	ID           int64                   `json:"id"`
-	RepositoryID int64                   `json:"repository_id"`
-	Kind         string                  `json:"kind"`
-	BaseVersion  *int                    `json:"base_version"`
-	NewVersion   *int                    `json:"new_version"`
-	ActorLabel   string                  `json:"actor_label"`
-	Reason       string                  `json:"reason"`
-	Diff         []domain.SheetDiffEntry `json:"diff"`
-	CreatedAt    string                  `json:"created_at"`
-	ResolvedAt   *string                 `json:"resolved_at"`
-	ResolvedBy   *string                 `json:"resolved_by"`
-	Resolution   *string                 `json:"resolution"`
+	ID           int64                `json:"id"`
+	RepositoryID int64                `json:"repository_id"`
+	Kind         string               `json:"kind"`
+	BaseVersion  *int                 `json:"base_version"`
+	NewVersion   *int                 `json:"new_version"`
+	ActorLabel   string               `json:"actor_label"`
+	Reason       string               `json:"reason"`
+	Diff         []sheetDiffEntryJSON `json:"diff"`
+	CreatedAt    string               `json:"created_at"`
+	ResolvedAt   *string              `json:"resolved_at"`
+	ResolvedBy   *string              `json:"resolved_by"`
+	Resolution   *string              `json:"resolution"`
 }
 
 type checkSheetPayload struct {
@@ -560,7 +560,7 @@ func alertToJSON(a domain.RepositoryAlert) alertJSON {
 		NewVersion:   a.NewVersion,
 		ActorLabel:   a.ActorLabel,
 		Reason:       a.Reason,
-		Diff:         a.Diff,
+		Diff:         sheetDiffEntriesJSON(a.Diff),
 		CreatedAt:    a.CreatedAt.UTC().Format(time.RFC3339Nano),
 		ResolvedAt:   nullableTimeStr(a.ResolvedAt),
 		ResolvedBy:   nullableStrPtr(a.ResolvedBy),

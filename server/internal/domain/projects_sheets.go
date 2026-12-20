@@ -65,18 +65,18 @@ func ComputeSheetDiff(before, after *RepositorySheetVersion) []SheetDiffEntry {
 	var diffs []SheetDiffEntry
 	cmpStr := func(field, b, a string) {
 		if b != a {
-			diffs = append(diffs, SheetDiffEntry{Field: field, Before: b, After: a})
+			diffs = append(diffs, SheetDiffEntry{Field: field, Before: NewSheetDiffValue(b), After: NewSheetDiffValue(a)})
 		}
 	}
 	cmpStr("title", before.Title, after.Title)
 	cmpStr("mission", before.Mission, after.Mission)
 	cmpStr("purpose", before.Purpose, after.Purpose)
 	if !equalStringSlices(before.WhatToAsk, after.WhatToAsk) {
-		diffs = append(diffs, SheetDiffEntry{Field: "what_to_ask", Before: before.WhatToAsk, After: after.WhatToAsk})
+		diffs = append(diffs, SheetDiffEntry{Field: "what_to_ask", Before: NewSheetDiffValue(before.WhatToAsk), After: NewSheetDiffValue(after.WhatToAsk)})
 	}
 	cmpStr("responsibilities", before.Responsibilities, after.Responsibilities)
 	if !equalStringSlices(before.OutOfScope, after.OutOfScope) {
-		diffs = append(diffs, SheetDiffEntry{Field: "out_of_scope", Before: before.OutOfScope, After: after.OutOfScope})
+		diffs = append(diffs, SheetDiffEntry{Field: "out_of_scope", Before: NewSheetDiffValue(before.OutOfScope), After: NewSheetDiffValue(after.OutOfScope)})
 	}
 	cmpStr("status", before.Status, after.Status)
 	bKey, aKey := "", ""
@@ -87,11 +87,11 @@ func ComputeSheetDiff(before, after *RepositorySheetVersion) []SheetDiffEntry {
 		aKey = strings.TrimSpace(*after.ProjectKey)
 	}
 	if bKey != aKey {
-		diffs = append(diffs, SheetDiffEntry{Field: "project_key", Before: before.ProjectKey, After: after.ProjectKey})
+		diffs = append(diffs, SheetDiffEntry{Field: "project_key", Before: NewSheetDiffValue(before.ProjectKey), After: NewSheetDiffValue(after.ProjectKey)})
 	}
 	bRefs, aRefs := normalizeDiffReferences(before.References), normalizeDiffReferences(after.References)
 	if !equalStringSlices(refKeys(bRefs), refKeys(aRefs)) {
-		diffs = append(diffs, SheetDiffEntry{Field: "references", Before: bRefs, After: aRefs})
+		diffs = append(diffs, SheetDiffEntry{Field: "references", Before: NewSheetDiffValue(bRefs), After: NewSheetDiffValue(aRefs)})
 	}
 	return diffs
 }

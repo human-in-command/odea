@@ -79,7 +79,7 @@ func (rt *Router) handleUIQuotasForecast(w http.ResponseWriter, r *http.Request)
 			out = append(out, uiQuotasForecastItem{
 				ToolAccountID: k.accountID,
 				Scope:         k.scope,
-				Window:        k.window,
+				Window:        domain.UsageWindowName(k.window),
 				StartsAt:      usageTimeStrPtr(start),
 				Readings:      quotaReadingsJSON(quotaReadingsSince(readings, drawn)),
 				Gaps:          quotaGapsJSON(gaps, drawn),
@@ -144,10 +144,10 @@ func quotaReadingsSince(readings []domain.QuotaReading, since time.Time) []domai
 	return readings[first:]
 }
 
-func quotaReadingsJSON(readings []domain.QuotaReading) [][2]any {
-	out := make([][2]any, 0, len(readings))
+func quotaReadingsJSON(readings []domain.QuotaReading) []quotaReadingPoint {
+	out := make([]quotaReadingPoint, 0, len(readings))
 	for _, m := range readings {
-		out = append(out, [2]any{m.At.Unix(), m.Utilization})
+		out = append(out, quotaReadingPoint{At: m.At.Unix(), Utilization: m.Utilization})
 	}
 	return out
 }
@@ -167,12 +167,12 @@ func quotaForecastJSON(f *domain.QuotaForecast) *uiQuotaForecast {
 		return nil
 	}
 	round := func(v float64) float64 { return math.Round(v*10) / 10 }
-	points := make([][4]any, 0, len(f.Points))
+	points := make([]quotaForecastPoint, 0, len(f.Points))
 	for _, p := range f.Points {
-		points = append(points, [4]any{p.At.Unix(), round(p.Low), round(p.Mid), round(p.High)})
+		points = append(points, quotaForecastPoint{At: p.At.Unix(), Low: round(p.Low), Mid: round(p.Mid), High: round(p.High)})
 	}
 	return &uiQuotaForecast{
-		Verdict:      f.Verdict,
+		Verdict:      domain.QuotaForecastVerdict(f.Verdict),
 		FullAt:       usageTimeStrPtr(f.FullAt),
 		FullEarliest: usageTimeStrPtr(f.FullEarliest),
 		FullLatest:   usageTimeStrPtr(f.FullLatest),

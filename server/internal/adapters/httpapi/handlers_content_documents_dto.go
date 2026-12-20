@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"time"
 
 	"odea/server/internal/domain"
@@ -24,8 +23,8 @@ type documentResponse struct {
 	ArchivedAt *string                 `json:"archived_at"`
 	ArchivedBy *string                 `json:"archived_by"`
 	// SecretLike is always an empty array: documents are not scanned for secrets.
-	SecretLike []json.RawMessage `json:"secret_like"`
-	Content    *string           `json:"content,omitempty"`
+	SecretLike []string `json:"secret_like"`
+	Content    *string  `json:"content,omitempty"`
 }
 
 // documentHumanState is the human read state of a document: a document carries no
@@ -88,7 +87,7 @@ func documentToJSON(d domain.Document, includeContent bool) documentResponse {
 		CreatedAt:  d.CreatedAt.UTC().Format(time.RFC3339Nano),
 		ArchivedAt: optionalTimeString(d.ArchivedAt),
 		ArchivedBy: optionalString(d.ArchivedBy),
-		SecretLike: []json.RawMessage{},
+		SecretLike: []string{},
 	}
 	if includeContent {
 		content := d.Content

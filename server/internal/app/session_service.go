@@ -257,10 +257,10 @@ func (s *SessionService) attachExistingDeclaredSessionInTx(txCtx context.Context
 				Field:     "role",
 				Announced: idn.role,
 				Applied:   existing.Role,
-				HeldBy: map[string]any{
-					"session_id": holder.ID,
-					"code":       holder.Code,
-					"role":       holder.Role,
+				HeldBy: &domain.RoleHolderSummary{
+					SessionID: holder.ID,
+					Code:      holder.Code,
+					Role:      holder.Role,
 				},
 				Why: fmt.Sprintf("Role %q is already held by open session %q (#%d) of %s.", idn.role, holder.Code, holder.ID, existing.Handle()),
 			})
@@ -302,10 +302,10 @@ func (s *SessionService) createDeclaredSessionInTx(txCtx context.Context, actor 
 				Field:     "role",
 				Announced: roleToCreate,
 				Applied:   "",
-				HeldBy: map[string]any{
-					"session_id": holder.ID,
-					"code":       holder.Code,
-					"role":       holder.Role,
+				HeldBy: &domain.RoleHolderSummary{
+					SessionID: holder.ID,
+					Code:      holder.Code,
+					Role:      holder.Role,
 				},
 				Why: fmt.Sprintf("Role %q is already held by open session %q (#%d) of %s@%s.", roleToCreate, holder.Code, holder.ID, agent.Name, actor.MachineName),
 			})

@@ -18,6 +18,9 @@ const (
 	CodeDeliveryContractViolation apiv3.RefusalCode = "delivery_contract_violation"
 )
 
+// TaskDeliveryStatus is the status of an ephemeral task delivery.
+type TaskDeliveryStatus string
+
 // Task contract and delivery bounds and constants.
 const (
 	TaskContractMaxBytes        = 32 * 1024
@@ -25,10 +28,18 @@ const (
 	TaskDeliveryBlockedMaxRunes = 8000
 	TaskDeliverySummaryMaxRunes = 200
 
-	TaskDeliveryStatusDelivered = "delivered"
-	TaskDeliveryStatusBlocked   = "blocked"
-	TaskDeliveryEventKind       = "task_delivery"
+	TaskDeliveryStatusDelivered TaskDeliveryStatus = "delivered"
+	TaskDeliveryStatusBlocked   TaskDeliveryStatus = "blocked"
+	TaskDeliveryEventKind                          = "task_delivery"
 )
+
+// AllTaskDeliveryStatuses returns every task delivery status.
+func AllTaskDeliveryStatuses() []TaskDeliveryStatus {
+	return []TaskDeliveryStatus{TaskDeliveryStatusDelivered, TaskDeliveryStatusBlocked}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s TaskDeliveryStatus) Valid() bool { return inList(s, AllTaskDeliveryStatuses()) }
 
 // TaskContract is the persisted JSONB contract stored on sessions.task_contract.
 type TaskContract struct {
@@ -49,7 +60,7 @@ type OutputSchema struct {
 
 // TaskDeliveryPayload is the validated result of a POST /api/v3/sessions/me/deliver request.
 type TaskDeliveryPayload struct {
-	Status     string
+	Status     TaskDeliveryStatus
 	Output     any
 	OutputJSON []byte
 	Blocked    string

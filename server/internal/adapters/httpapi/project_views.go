@@ -123,24 +123,61 @@ type machineJSON struct {
 	Online bool   `json:"online"`
 }
 
+// sheetDiffValueJSON wraps domain.SheetDiffValue in httpapi so webcontract
+// can read its TypeScript union without crossing package ASTs.
+type sheetDiffValueJSON struct {
+	raw json.RawMessage
+}
+
+// WebContractType declares the TypeScript union MarshalJSON writes.
+func (sheetDiffValueJSON) WebContractType() string {
+	return "string | string[] | { topic: string; target_display_name: string; note: string }[] | null"
+}
+
+// MarshalJSON encodes the stored JSON value, or null when unset.
+func (v sheetDiffValueJSON) MarshalJSON() ([]byte, error) {
+	if len(v.raw) == 0 {
+		return []byte("null"), nil
+	}
+	return v.raw, nil
+}
+
+type sheetDiffEntryJSON struct {
+	Field  string             `json:"field"`
+	Before sheetDiffValueJSON `json:"before"`
+	After  sheetDiffValueJSON `json:"after"`
+}
+
+func sheetDiffEntriesJSON(diffs []domain.SheetDiffEntry) []sheetDiffEntryJSON {
+	out := make([]sheetDiffEntryJSON, 0, len(diffs))
+	for _, d := range diffs {
+		out = append(out, sheetDiffEntryJSON{
+			Field:  d.Field,
+			Before: sheetDiffValueJSON{raw: d.Before.Raw()},
+			After:  sheetDiffValueJSON{raw: d.After.Raw()},
+		})
+	}
+	return out
+}
+
 type forYouProjectAlertJSON struct {
-	ID             int64                   `json:"id"`
-	RepositoryID   int64                   `json:"repository_id"`
-	RepositoryKey  string                  `json:"repository_key"`
-	RepositoryName string                  `json:"repository_name"`
-	DisplayName    string                  `json:"display_name"`
-	Spaces         *[]string               `json:"spaces,omitempty"`
-	AllSpaces      *bool                   `json:"all_spaces,omitempty"`
-	Kind           string                  `json:"kind"`
-	BaseVersion    *int                    `json:"base_version"`
-	NewVersion     *int                    `json:"new_version"`
-	BaseAuthor     *string                 `json:"base_author,omitempty"`
-	NewAuthor      *string                 `json:"new_author,omitempty"`
-	ActorLabel     string                  `json:"actor_label"`
-	Reason         string                  `json:"reason"`
-	Diff           []domain.SheetDiffEntry `json:"diff"`
-	DisputeAt      *time.Time              `json:"dispute_at,omitempty"`
-	CreatedAt      string                  `json:"created_at"`
+	ID             int64                `json:"id"`
+	RepositoryID   int64                `json:"repository_id"`
+	RepositoryKey  string               `json:"repository_key"`
+	RepositoryName string               `json:"repository_name"`
+	DisplayName    string               `json:"display_name"`
+	Spaces         *[]string            `json:"spaces,omitempty"`
+	AllSpaces      *bool                `json:"all_spaces,omitempty"`
+	Kind           string               `json:"kind"`
+	BaseVersion    *int                 `json:"base_version"`
+	NewVersion     *int                 `json:"new_version"`
+	BaseAuthor     *string              `json:"base_author,omitempty"`
+	NewAuthor      *string              `json:"new_author,omitempty"`
+	ActorLabel     string               `json:"actor_label"`
+	Reason         string               `json:"reason"`
+	Diff           []sheetDiffEntryJSON `json:"diff"`
+	DisputeAt      *time.Time           `json:"dispute_at,omitempty"`
+	CreatedAt      string               `json:"created_at"`
 }
 
 // rawJSONOrNull marshals a pointer or optional value preserving the
@@ -388,7 +425,7 @@ func buildForYouProjectAlertFromService(it app.ForYouAlert, repoKey string) forY
 		RepositoryName: it.DisplayName, DisplayName: it.DisplayName, Kind: a.Kind,
 		BaseVersion: a.BaseVersion, NewVersion: a.NewVersion,
 		BaseAuthor: it.BaseAuthor, NewAuthor: it.NewAuthor,
-		ActorLabel: a.ActorLabel, Reason: a.Reason, Diff: diff,
+		ActorLabel: a.ActorLabel, Reason: a.Reason, Diff: sheetDiffEntriesJSON(diff),
 		DisputeAt: a.DisputeAt, CreatedAt: a.CreatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
@@ -404,7 +441,7 @@ func buildForYouProjectAlertFallback(a ports.UIProjectAlert, diffVal []domain.Sh
 		RepositoryName: a.RepositoryName, DisplayName: a.RepositoryName,
 		Spaces: &spaces, AllSpaces: &allSpaces, Kind: a.Kind,
 		BaseVersion: a.BaseVersion, NewVersion: a.NewVersion,
-		ActorLabel: a.ActorLabel, Reason: a.Reason, Diff: diffVal,
+		ActorLabel: a.ActorLabel, Reason: a.Reason, Diff: sheetDiffEntriesJSON(diffVal),
 		CreatedAt: a.CreatedAt.UTC().Format(time.RFC3339Nano),
 	}
 }

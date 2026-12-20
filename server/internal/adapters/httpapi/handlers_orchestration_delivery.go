@@ -188,13 +188,13 @@ type deliveryThreadRefJSON struct {
 }
 
 type deliveryBreadcrumbFromJSON struct {
-	Handle           json.RawMessage `json:"handle,omitempty"`
-	External         *bool           `json:"external,omitempty"`
-	PublicNameSource *string         `json:"public_name_source,omitempty"`
-	OwnerDisplayName *string         `json:"owner_display_name,omitempty"`
-	Ref              *string         `json:"ref,omitempty"`
-	Name             *string         `json:"name,omitempty"`
-	DisplayName      *string         `json:"display_name,omitempty"`
+	Handle           optionalNull[string] `json:"handle,omitzero"`
+	External         *bool                `json:"external,omitempty"`
+	PublicNameSource *string              `json:"public_name_source,omitempty"`
+	OwnerDisplayName *string              `json:"owner_display_name,omitempty"`
+	Ref              *string              `json:"ref,omitempty"`
+	Name             *string              `json:"name,omitempty"`
+	DisplayName      *string              `json:"display_name,omitempty"`
 }
 
 type deliveryBreadcrumbJSON struct {
@@ -208,17 +208,17 @@ type deliveryBreadcrumbJSON struct {
 }
 
 type deliveryAuthorJSON struct {
-	Name             string          `json:"name"`
-	AgentType        string          `json:"agent_type"`
-	Handle           json.RawMessage `json:"handle"`
-	DisplayName      *string         `json:"display_name,omitempty"`
-	External         *bool           `json:"external,omitempty"`
-	PublicNameSource *string         `json:"public_name_source,omitempty"`
-	OwnerDisplayName *string         `json:"owner_display_name,omitempty"`
-	Ref              *string         `json:"ref,omitempty"`
-	Repo             *string         `json:"repo,omitempty"`
-	SessionCode      *string         `json:"session_code,omitempty"`
-	SessionRole      *string         `json:"session_role,omitempty"`
+	Name             string  `json:"name"`
+	AgentType        string  `json:"agent_type"`
+	Handle           *string `json:"handle"`
+	DisplayName      *string `json:"display_name,omitempty"`
+	External         *bool   `json:"external,omitempty"`
+	PublicNameSource *string `json:"public_name_source,omitempty"`
+	OwnerDisplayName *string `json:"owner_display_name,omitempty"`
+	Ref              *string `json:"ref,omitempty"`
+	Repo             *string `json:"repo,omitempty"`
+	SessionCode      *string `json:"session_code,omitempty"`
+	SessionRole      *string `json:"session_role,omitempty"`
 }
 
 type deliveryRequestJSON struct {
@@ -246,11 +246,6 @@ type deliveryItemJSON struct {
 	Message    *deliveryMessageJSON    `json:"message,omitempty"`
 }
 
-func rawJSONStringValue(s string) json.RawMessage {
-	b, _ := json.Marshal(s)
-	return b
-}
-
 func deliveryAuthorRef(it domain.DeliveryItem) *string {
 	if ref := domain.FormatPublicAgentRef(it.AuthorAgentID); ref != "" && !domain.IsHumanAgentType(it.AuthorType) && !domain.IsGuestAgentType(it.AuthorType) {
 		return &ref
@@ -261,7 +256,7 @@ func deliveryAuthorRef(it domain.DeliveryItem) *string {
 func deliveryBreadcrumbItem(it domain.DeliveryItem) deliveryItemJSON {
 	var from deliveryBreadcrumbFromJSON
 	if it.AuthorExternal {
-		from.Handle = json.RawMessage("null")
+		from.Handle = optNull[string]()
 		external := true
 		from.External = &external
 		if it.AuthorPublicNameSource != "" {
@@ -272,7 +267,7 @@ func deliveryBreadcrumbItem(it domain.DeliveryItem) deliveryItemJSON {
 		}
 		from.Ref = deliveryAuthorRef(it)
 	} else if it.AuthorHandle != "" {
-		from.Handle = rawJSONStringValue(it.AuthorHandle)
+		from.Handle = optValue(it.AuthorHandle)
 	}
 	if it.AuthorName != "" {
 		from.Name = &it.AuthorName
@@ -311,7 +306,7 @@ func deliveryAuthorForItem(it domain.DeliveryItem) *deliveryAuthorJSON {
 		AgentType: it.AuthorType,
 	}
 	if it.AuthorExternal {
-		a.Handle = json.RawMessage("null")
+		a.Handle = nil
 		a.DisplayName = &it.AuthorName
 		external := true
 		a.External = &external
@@ -323,7 +318,8 @@ func deliveryAuthorForItem(it domain.DeliveryItem) *deliveryAuthorJSON {
 		}
 		a.Ref = deliveryAuthorRef(it)
 	} else {
-		a.Handle = rawJSONStringValue(it.AuthorHandle)
+		handle := it.AuthorHandle
+		a.Handle = &handle
 		if it.AuthorRepo != "" {
 			a.Repo = &it.AuthorRepo
 		}

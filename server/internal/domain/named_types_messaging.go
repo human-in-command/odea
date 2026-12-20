@@ -385,6 +385,24 @@ func AllMessageEvents() []MessageEvent {
 // Valid reports whether e is one of the closed list.
 func (e MessageEvent) Valid() bool { return inList(e, AllMessageEvents()) }
 
+// PresetPlace is where a preset appears in the UI.
+type PresetPlace string
+
+// Preset places.
+const (
+	PresetPlaceThread PresetPlace = "thread"
+	PresetPlaceForYou PresetPlace = "for_you"
+	PresetPlaceBoth   PresetPlace = "both"
+)
+
+// AllPresetPlaces returns every preset placement.
+func AllPresetPlaces() []PresetPlace {
+	return []PresetPlace{PresetPlaceThread, PresetPlaceForYou, PresetPlaceBoth}
+}
+
+// Valid reports whether p is one of the closed list.
+func (p PresetPlace) Valid() bool { return inList(p, AllPresetPlaces()) }
+
 // inList reports whether v is one of the listed values.
 func inList[T comparable](v T, all []T) bool {
 	for _, a := range all {
