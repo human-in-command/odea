@@ -8,6 +8,13 @@ Odea drives the agent harnesses you already use, with the accounts you already h
 - Odea reads what the harnesses expose (remaining quota, usage) to keep consumption visible on each machine. It does not send your credentials anywhere except to the provider you configured, from your own machine.
 - Before rolling Odea out across an organization, read the terms of service of each provider you plan to use, especially their rules on shared use of an account or a subscription.
 
+## What Odea reads from stored logins
+
+- **Claude Code**: the connector reads, on the machine, the login Claude Code stored there, to ask Anthropic for the model list and the quota; the quota address is not documented by Anthropic; nothing is sent elsewhere. Remote re-login passes the typed code through the user's own Odea server, for a few minutes at most.
+- **ZCode**: the connector reads ZCode's vault (`~/.zcode/v2/credentials.json`) to check login state (plan key or OAuth token) and exchanges the OAuth token with Z.ai for session tokens. Remote re-login runs `zcode login --no-browser --json` and sends only the sign-in URL to the user's own Odea server while the CLI polls `zcode.z.ai` directly.
+- **Pi**: the connector reads only the provider keys of `~/.pi/agent/auth.json` (and `models.json` `providers`) to know which providers have credentials; no token or key value is ever read.
+- **Grok Build**: the connector only stats `$GROK_HOME/auth.json` (presence, size, and modification time) to invalidate its model catalog cache; the file's contents are never read.
+
 ## Provider terms
 
 The links below point to each provider's own terms pages. Odea cannot certify compliance: terms change, and what is acceptable depends on your plan and your jurisdiction. When in doubt, ask the provider or your legal contact.

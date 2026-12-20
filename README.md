@@ -24,7 +24,7 @@
 | ![Usage investigation mode with provider ribbon, KPIs, and quota pace by tier](docs/screenshots/usage-dark.png) | ![Odea 3D Fleet Network on synthetic Helios Studio data](docs/screenshots/network-3d-dark.png) |
 
 <p align="center">
-  <em>100% synthetic demo data (Helios Studio). See the full-size <a href="docs/tour.md">Product Tour</a> for threads, Focus reading sheets, intelligence-level cascades, Review Decks, and solo/org 3D views.</em>
+  <em>100% synthetic demo data (Helios Studio). See the full-size <a href="docs/guides/tour.md">Product Tour</a> for threads, Focus reading sheets, intelligence-level cascades, Review Decks, and solo/org 3D views.</em>
 </p>
 
 ---
