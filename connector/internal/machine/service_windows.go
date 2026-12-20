@@ -33,8 +33,8 @@ type taskService struct{}
 
 func (machineWindows) Service() contract.Service { return taskService{} }
 
-// ErrNoSchtasks: ODEA_SANS_SYSTEMCTL=1, schtasks is not called.
-var ErrNoSchtasks = errors.New("schtasks not called (ODEA_SANS_SYSTEMCTL=1)")
+// ErrNoSchtasks: ODEA_NO_SYSTEMCTL=1, schtasks is not called.
+var ErrNoSchtasks = errors.New("schtasks not called (ODEA_NO_SYSTEMCTL=1)")
 
 // Schtasks: `schtasks <args>`, combined output (without a window).
 func Schtasks(args ...string) (string, error) {
@@ -84,7 +84,7 @@ func (t taskService) Install(binary, backups string, restart bool) (string, erro
 		return "", err
 	}
 	if WithoutActivation() {
-		return "service: task " + t.Path() + " written, not imported (ODEA_SANS_SYSTEMCTL=1)", nil
+		return "service: task " + t.Path() + " written, not imported (ODEA_NO_SYSTEMCTL=1)", nil
 	}
 	if out, err := Schtasks("/Create", "/TN", taskName, "/XML", t.Path(), "/F"); err != nil {
 		return "", fmt.Errorf("schtasks /Create : %v (%s)", err, out)
@@ -133,7 +133,7 @@ func (s taskService) Restart() error {
 // State: the status of the task (Running, Ready…), read as CSV.
 func (taskService) State() string {
 	if WithoutActivation() {
-		return "service: scheduled task (status not read, ODEA_SANS_SYSTEMCTL=1)"
+		return "service: scheduled task (status not read, ODEA_NO_SYSTEMCTL=1)"
 	}
 	out, err := Schtasks("/Query", "/TN", taskName, "/FO", "CSV", "/NH")
 	if err != nil {

@@ -20354,8 +20354,6 @@ components:
           type: string
         external:
           type: boolean
-        externe:
-          type: boolean
         handle:
           type:
             - string
@@ -20814,8 +20812,6 @@ components:
         display_name:
           type: string
         external:
-          type: boolean
-        externe:
           type: boolean
         handle:
           type:
@@ -26055,7 +26051,7 @@ components:
           type: string
         reset_cycle:
           type: string
-        reset_paris:
+        reset_time:
           type: string
         resets_at:
           type: string
@@ -27469,8 +27465,8 @@ components:
         model_source:
           type: string
           enum:
-            - agora
             - arbitration
+            - odea
             - requested
             - tool
         name:
@@ -34071,8 +34067,6 @@ components:
           type: string
         external:
           type: boolean
-        externe:
-          type: boolean
         handle:
           type:
             - string
@@ -38103,8 +38097,6 @@ components:
             - 'null'
         external:
           type: boolean
-        externe:
-          type: boolean
         handle:
           type:
             - string
@@ -38986,8 +38978,6 @@ components:
         display_name:
           type: string
         external:
-          type: boolean
-        externe:
           type: boolean
         handle:
           type:
@@ -40109,8 +40099,6 @@ components:
           type: string
         external:
           type: boolean
-        externe:
-          type: boolean
         handle:
           type:
             - string
@@ -40947,7 +40935,7 @@ components:
         thread_id:
           type: integer
     UiOverviewLast3:
-      description: uiOverviewLast3 is one of `threads[].last3`. external/externe appear only for external authors; summary or excerpt is always present (excerpt may be ""); public_name_source only when resolved.
+      description: uiOverviewLast3 is one of `threads[].last3`. external appears only for external authors; summary or excerpt is always present (excerpt may be ""); public_name_source only when resolved.
       type: object
       required:
         - author_code
@@ -40966,8 +40954,6 @@ components:
         excerpt:
           type: string
         external:
-          type: boolean
-        externe:
           type: boolean
         id:
           type: integer
@@ -42961,8 +42947,8 @@ components:
         mode:
           type: string
           enum:
-            - agora_only
             - none
+            - odea_only
             - process
         reason_code:
           type: string

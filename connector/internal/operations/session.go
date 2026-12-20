@@ -283,7 +283,7 @@ func (g *Operations) presence(a A, _ *string) (Output, error) {
 		}
 		return Output{Text: "ok presence cleared", Raw: raw}, nil
 	}
-	body := pyjson.O("presence", words.Wire(words.Presence, a.v("state")))
+	body := pyjson.O("presence", a.v("state"))
 	if a.b("note") {
 		body.Set("presence_note", a.v("note"))
 	}
@@ -291,7 +291,7 @@ func (g *Operations) presence(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	t := "ok presence: " + s(words.Wire(words.Presence, a.v("state")))
+	t := "ok presence: " + s(a.v("state"))
 	if a.b("note") {
 		t += " (" + a.s("note") + ")"
 	}

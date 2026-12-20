@@ -319,23 +319,20 @@ func (s *ProjectsService) createProjectInTx(ctx context.Context, actor domain.Ac
 // applyCreateProjectSpaces assigns the requested spaces, defaulting to the
 // owner's default space when none was given.
 func (s *ProjectsService) applyCreateProjectSpaces(ctx context.Context, ownerUserID, repoID int64, allSpaces bool, cleanSpaces []string, now time.Time, created *domain.Repository) error {
+	var defKey string
 	if len(cleanSpaces) == 0 && !allSpaces {
 		defSpace, err := s.repo.EnsureDefaultSpace(ctx, ownerUserID, now)
 		if err != nil {
 			return err
 		}
-		if err := s.repo.UpdateRepositorySpaces(ctx, ownerUserID, repoID, []string{defSpace.Key}, false, now); err != nil {
-			return err
-		}
-		created.Spaces = []string{defSpace.Key}
-		created.AllSpaces = false
-		return nil
+		defKey = defSpace.Key
 	}
-	if err := s.repo.UpdateRepositorySpaces(ctx, ownerUserID, repoID, cleanSpaces, allSpaces, now); err != nil {
+	resolved := domain.ResolveNewProjectSpaces(cleanSpaces, allSpaces, defKey)
+	if err := s.repo.UpdateRepositorySpaces(ctx, ownerUserID, repoID, resolved.Keys, resolved.AllSpaces, now); err != nil {
 		return err
 	}
-	created.Spaces = cleanSpaces
-	created.AllSpaces = allSpaces
+	created.Spaces = resolved.Keys
+	created.AllSpaces = resolved.AllSpaces
 	return nil
 }
 

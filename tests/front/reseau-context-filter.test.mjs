@@ -68,7 +68,7 @@ test('view rereads the Network screen on a context filter change, and filters no
 
 test('the token strip stays under a filter, drawn only from a read made under the current mode', () => {
   assert.doesNotMatch(VIEW, /isFiltering/);
-  assert.match(VIEW, /return `\$\{windowCleanH\}\|\$\{contextMode\(currentContextFilter\(\)\)\}`;/);
+  assert.match(VIEW, /return `\$\{getWindowHours\(\)\}\|\$\{contextMode\(currentContextFilter\(\)\)\}`;/);
   assert.match(VIEW, /readTokensValue\.cle === tokensKey\(\) \? readTokensValue : null;/);
   // The session cards' own curves are not a list: never filtered.
   assert.equal(SCENE.match(/unfilteredPath\(`\/api\/v3\/activity\/history/g).length, 2);

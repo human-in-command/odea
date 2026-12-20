@@ -263,7 +263,7 @@ func (s *ContentService) requireGatewayActor(ctx context.Context, actor domain.A
 	if actor.Kind != domain.ActorGateway || actor.GatewayID <= 0 {
 		return domain.GatewayRecord{}, domain.Unauthorized(
 			apiv3.CodeMissingToken,
-			"A valid X-Odea-Passerelle gateway token is required.",
+			"A valid X-Odea-Gateway gateway token is required.",
 			"Activate a gateway code via POST /api/v3/gateway/activate first.",
 		)
 	}

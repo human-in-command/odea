@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { cleanButton } from '../../web/js/sessions-pure.js';
 
 test('N compte celles dont la fin peut partir', () => {
-  const b = cleanButton(['process', 'process', 'agora_only', 'non', 'demandee']);
+  const b = cleanButton(['process', 'process', 'odea_only', 'non', 'demandee']);
   assert.deepEqual(b, { n: 3, libelle: 'Terminer les 3', desactive: false });
 });
 

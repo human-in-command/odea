@@ -156,7 +156,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "mode", minEnums: 1, lists: []map[string]bool{
 			valuesOf(domain.AllSessionEndModes()),
 			valuesOf(domain.AllTerminateModes()),
-			{"agora_only": true, "launch": true, "none": true, "outside_launch": true, "process": true},
+			{"odea_only": true, "launch": true, "none": true, "outside_launch": true, "process": true},
 		}},
 		{property: "state", minEnums: 10, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllThreadStates()), valuesOf(domain.AllActionStates()),

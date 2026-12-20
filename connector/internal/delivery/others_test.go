@@ -23,7 +23,7 @@ func load(t *testing.T, raw string) *pyjson.Object {
 func TestOthersAuthorByName(t *testing.T) {
 	got := header(t, load(t, `{"kind": "message", "cursor": "9.0", "message": {"id": 9,
 		"thread": {"id": 4, "subject": "Recette"},
-		"author": {"handle": null, "name": "essai-claude", "machine": null, "externe": true},
+		"author": {"handle": null, "name": "essai-claude", "machine": null, "external": true},
 		"content": "bonjour", "created_at": "2026-10-07T20:00:00Z",
 		"external": {"name": "essai-claude", "team": "Data"}}}`))
 	want := "[Odea thread 4 · msg 9] essai-claude · external (essai-claude, Data)"
