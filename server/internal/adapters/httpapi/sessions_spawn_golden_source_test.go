@@ -122,17 +122,19 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 	instResp, instBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
-				"tool":     "claude-code",
-				"version":  "2.1.0",
-				"provider": "anthropic",
+				"tool":        "claude-code",
+				"version":     "2.1.0",
+				"provider":    "anthropic",
+				"account_key": "anthropic:golden-test",
 				"capabilities": map[string]any{
 					"models": []string{"claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"},
 				},
 			},
 			{
-				"tool":     "gemini",
-				"version":  "1.5.0",
-				"provider": "google",
+				"tool":        "gemini",
+				"version":     "1.5.0",
+				"provider":    "google",
+				"account_key": "google:golden-test",
 				"capabilities": map[string]any{
 					"models": []string{"gemini-4-hydrogen-medium", "gemini-4-neon-medium", "gemini-4-neon-high", "gemini-4-neon-xhigh"},
 				},
@@ -147,8 +149,8 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 	resetsAt := clk.now.Add(3 * time.Hour).UTC().Format(time.RFC3339)
 	qResp, qBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/quotas", map[string]any{
 		"quotas": []map[string]any{
-			{"provider": "anthropic", "scope": "", "window_name": "5h", "utilization": u15, "resets_at": resetsAt},
-			{"provider": "google", "scope": "gemini", "window_name": "5h", "utilization": u40, "resets_at": resetsAt},
+			{"provider": "anthropic", "account_key": "anthropic:golden-test", "scope": "", "window_name": "5h", "utilization": u15, "resets_at": resetsAt},
+			{"provider": "google", "account_key": "google:golden-test", "scope": "gemini", "window_name": "5h", "utilization": u40, "resets_at": resetsAt},
 		},
 	}, machHeaders)
 	if qResp.StatusCode != http.StatusOK {

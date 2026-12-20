@@ -293,14 +293,14 @@ func TestDiscoverWindowsNamesAndConfig(t *testing.T) {
 	}
 	expected := map[string]string{
 		"mien":               `C:\sources\acme\coher (configuration)`,
-		"dispatch":           `C:\Sources\Agregio\Scale Vpp\dispatch (racine)`,
-		"coher":              `C:\Sources\perso\coher (racine)`,
-		"knowledge-base":     `C:\Sources\acme\knowledge base (racine)`,
-		"web_portal":         `C:\Sources\acme\web_portal (racine)`,
-		"web_portal_main":    `C:\Sources\acme\web_portal_main (racine)`,
-		"a6":                 `C:\Sources\p1\p2\p3\p4\p5\a6 (racine)`,
-		"demo-control":       testProfile + `\demo-control (racine)`,
-		"flights-mcp-server": testProfile + `\Desktop\Travel Planificator\common\flights-mcp-server (racine)`,
+		"dispatch":           `C:\Sources\Agregio\Scale Vpp\dispatch (root)`,
+		"coher":              `C:\Sources\perso\coher (root)`,
+		"knowledge-base":     `C:\Sources\acme\knowledge base (root)`,
+		"web_portal":         `C:\Sources\acme\web_portal (root)`,
+		"web_portal_main":    `C:\Sources\acme\web_portal_main (root)`,
+		"a6":                 `C:\Sources\p1\p2\p3\p4\p5\a6 (root)`,
+		"demo-control":       testProfile + `\demo-control (root)`,
+		"flights-mcp-server": testProfile + `\Desktop\Travel Planificator\common\flights-mcp-server (root)`,
 	}
 	if !reflect.DeepEqual(names, expected) {
 		var l []string
