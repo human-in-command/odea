@@ -109,5 +109,31 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 		if norm["qui"] != "claude-code@host-a#spw99" {
 			t.Errorf("expected qui=claude-code@host-a#spw99, got %v", norm["qui"])
 		}
+		if norm["by"] != "launch" || norm["who"] != "operator@agora" {
+			t.Errorf("expected by=launch and who=operator@agora, got %v", norm)
+		}
+	})
+
+	t.Run("removed session_terminee, sourdine, and unknown cause with par systeme", func(t *testing.T) {
+		ev, norm := normalizeSystemEvent("removed", map[string]any{
+			"auto": true, "cause": "session_terminee", "par": "systeme", "retire": "a@m#C29",
+		}, "a@m#C29 a quitté le fil : session terminée", "")
+		if ev != "removed" || norm == nil || norm["par"] != "systeme" || norm["retire"] != "a@m#C29" {
+			t.Fatalf("session_terminee got (%q, %#v)", ev, norm)
+		}
+
+		ev2, norm2 := normalizeSystemEvent("removed", map[string]any{
+			"cause": "sourdine", "par": "systeme", "quitte": true, "retire": "a@m#C12",
+		}, "a@m#C12 a quitté le fil", "")
+		if ev2 != "removed" || norm2 == nil || norm2["par"] != "systeme" || norm2["quitte"] != true {
+			t.Fatalf("sourdine got (%q, %#v)", ev2, norm2)
+		}
+
+		ev3, norm3 := normalizeSystemEvent("removed", map[string]any{
+			"cause": "unknown_cause", "par": "systeme", "retire": "a@m#C1",
+		}, "", "")
+		if ev3 != "removed" || norm3 == nil || norm3["par"] != "systeme" {
+			t.Fatalf("unknown cause with par=systeme got (%q, %#v)", ev3, norm3)
+		}
 	})
 }

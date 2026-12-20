@@ -471,7 +471,7 @@ func TestNormalizeSystemEventLegacyFallbacksWithoutRegex(t *testing.T) {
 
 	t.Run("block remark and document remark fallbacks", func(t *testing.T) {
 		_, d := normalizeSystemEvent("block_remark", nil, `operator@agora wrote a remark on "Intro" (block 2 of "Spec")`, "")
-		if d["qui"] != "operator@agora" || d["extrait"] != "Intro" || d["bloc"] != 2 || d["titre"] != "Spec" {
+		if d["qui"] != "operator@agora" || d["extrait"] != "Intro" || d["bloc"] != int64(2) || d["titre"] != "Spec" {
 			t.Fatalf("block_remark got %#v", d)
 		}
 		_, d2 := normalizeSystemEvent("document_remarque", nil, `chef@h a écrit une remarque sur « Plan »`, "")
