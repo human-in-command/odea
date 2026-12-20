@@ -32,10 +32,10 @@ export async function mountPdf(buffer, { outils: tools, corps: body, estOuvert: 
   const total = pdf.numPages;
   const pageFirst = await pdf.getPage(1);
   if (!isOpen()) { pdf.destroy(); return null; }
-  const vpUnite = pageFirst.getViewport({ scale: 1 });
+  const unitVp = pageFirst.getViewport({ scale: 1 });
   const conteneurWidth = (body && body.clientWidth) ? body.clientWidth : 0;
   let scale = online && conteneurWidth > 160
-    ? Math.min(1.15, Math.max(0.5, Math.round(((conteneurWidth - 28) / vpUnite.width) * 100) / 100))
+    ? Math.min(1.15, Math.max(0.5, Math.round(((conteneurWidth - 28) / unitVp.width) * 100) / 100))
     : (online ? 0.95 : 1.25);
 
   let currentPage = 1;
@@ -64,7 +64,7 @@ export async function mountPdf(buffer, { outils: tools, corps: body, estOuvert: 
     if (online && !zoomManuel) {
       box.style.maxWidth = '100%';
       box.style.height = 'auto';
-      box.style.aspectRatio = `${vpUnite.width} / ${vpUnite.height}`;
+      box.style.aspectRatio = `${unitVp.width} / ${unitVp.height}`;
     } else {
       box.style.maxWidth = 'none';
       box.style.height = `${hPx}px`;
@@ -132,8 +132,8 @@ export async function mountPdf(buffer, { outils: tools, corps: body, estOuvert: 
     if (obs) obs.disconnect();
     viewsPages.length = 0;
     clear(stream);
-    const wDef = Math.floor(vpUnite.width * scale);
-    const hDef = Math.floor(vpUnite.height * scale);
+    const wDef = Math.floor(unitVp.width * scale);
+    const hDef = Math.floor(unitVp.height * scale);
     for (let i = 1; i <= total; i += 1) {
       const box = h('div', { class: 'lct-pdf-page', dataset: { page: String(i) } },
         h('span', { class: 'lct-pdf-num', text: `${i} / ${total}` }));
