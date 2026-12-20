@@ -165,7 +165,7 @@ jobs:
           node-version: "22"
 
       - name: Run Frontend pure-logic & theme tests
-        run: node --test tests/front/*.test.mjs
+        run: node --test 'tests/front/**/*.test.*'
 
       - name: Run Frontend JSDoc typecheck (zero-bundler)
         run: npx --yes -p typescript@5.8.3 tsc -p tests/front/tsconfig.check.json --noEmit

@@ -59,19 +59,43 @@ class StrictCeilingsTest(unittest.TestCase):
             self.assertEqual(problems, [])
             self.assertEqual(ceilings, {"b.js": 3, "c.js": 1})
 
-    def test_invalid_entries_are_refused(self):
+    def test_invalid_entries_are_refused_and_subpaths_accepted(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "ceilings.json"
             path.write_text(json.dumps({
                 "ok.js": 2,
+                "shell/screens.js": 1,
                 "zero.js": 0,
                 "neg.js": -1,
                 "flag.js": True,
-                "dir/bad.js": 1,
+                "/abs/bad.js": 1,
+                "../escape.js": 1,
+                "dir\\bad.js": 1,
             }), encoding="utf-8")
             ceilings, problems = st.read_strict_ceilings(path)
-            self.assertEqual(ceilings, {"ok.js": 2})
-            self.assertEqual(len(problems), 4)
+            self.assertEqual(ceilings, {"ok.js": 2, "shell/screens.js": 1})
+            self.assertEqual(len(problems), 6)
+
+    def test_error_line_and_display_modules_support_nested_subpaths(self):
+        m = st.ERROR_LINE.match("web/js/shell/screens.js(12,3): error TS2345: Argument of type")
+        self.assertIsNotNone(m)
+        self.assertEqual(m.group(1), "web/js/shell/screens.js")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            js_dir = Path(tmp)
+            (js_dir / "app.js").write_text("// ok\n", encoding="utf-8")
+            (js_dir / "shell").mkdir()
+            (js_dir / "shell" / "screens.js").write_text("// typecheck-ceiling: 4\n", encoding="utf-8")
+            (js_dir / "shell" / "screens-pure.js").write_text("// @ts-check\n", encoding="utf-8")
+            prev = st.JS_DIR
+            try:
+                st.JS_DIR = js_dir
+                self.assertEqual(st.display_modules(), ["app.js", "shell/screens.js"])
+                ceilings, problems = st.read_ceilings()
+                self.assertEqual(problems, [])
+                self.assertEqual(ceilings, {"app.js": 0, "shell/screens.js": 4})
+            finally:
+                st.JS_DIR = prev
 
     def test_new_module_requires_zero_and_regression_or_unreported_drop_fails(self):
         ceilings = {"existing-pure.js": 4, "improved.js": 5}

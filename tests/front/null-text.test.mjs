@@ -61,9 +61,19 @@ test('the check sees an absent child, and only that', () => {
   }
 });
 
+function walkJs(dir, prefix = '') {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) out.push(...walkJs(join(dir, entry.name), rel));
+    else if (entry.name.endsWith('.js')) out.push(rel);
+  }
+  return out.sort();
+}
+
 test('no screen writes an absent child as text', () => {
   const found = [];
-  for (const name of readdirSync(JS).filter((n) => n.endsWith('.js'))) {
+  for (const name of walkJs(JS)) {
     for (const x of absentChildren(readFileSync(join(JS, name), 'utf8'))) found.push(`${name}, ${x}`);
   }
   assert.deepEqual(found, [], 'use appendAll(el, [...]) from core.js instead');

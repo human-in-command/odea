@@ -43,6 +43,15 @@ test('parité stricte des clés entre DICT.fr et DICT.en', () => {
 
 test('toute clé littérale passée à t, tr, tp, tn existe dans les deux catalogues', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
+  const walkJs = (dir, prefix = '') => {
+    const out = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) out.push(...walkJs(`${dir}/${entry.name}`, rel));
+      else if (entry.name.endsWith('.js')) out.push(rel);
+    }
+    return out.sort();
+  };
   // The comments go first: a '/*' inside a string must not swallow live code.
   const stripComments = (raw) => {
     let out = '', i = 0, q = null;
@@ -115,7 +124,7 @@ test('toute clé littérale passée à t, tr, tp, tn existe dans les deux catalo
   // and `${base}_many` in the catalogs.
   const CALL = /(?<![A-Za-z0-9_$."'])(?:t|tr|tp|tn)\(/g;
   const seen = new Map();
-  for (const f of readdirSync(STATIC + 'js').filter((x) => x.endsWith('.js'))) {
+  for (const f of walkJs(STATIC + 'js')) {
     const src = stripComments(readFileSync(STATIC + 'js/' + f, 'utf8'));
     let m;
     CALL.lastIndex = 0;
@@ -447,8 +456,17 @@ test('un compteur à zéro ne dit jamais « 1 » (écrans qui disent vrai, #1039
 
 test('DICT has no duplicate key in FR or EN catalog', async () => {
   const { readdirSync } = await import('node:fs');
-  const files = readdirSync(STATIC + 'js')
-    .filter((f) => /^i18n-.+-pure\.js$/.test(f))
+  const walkJs = (dir, prefix = '') => {
+    const out = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) out.push(...walkJs(`${dir}/${entry.name}`, rel));
+      else if (entry.name.endsWith('.js')) out.push(rel);
+    }
+    return out.sort();
+  };
+  const files = walkJs(STATIC + 'js')
+    .filter((f) => /^i18n-.+-pure\.js$/.test(f.split('/').pop()))
     .sort();
   assert.ok(files.length > 0, 'no per-screen i18n catalog modules found');
   const dups = [];

@@ -11,7 +11,17 @@ const ROOT = new URL('../../', import.meta.url);
 const GENERATED = readFileSync(new URL('tests/front/types/api.generated.d.ts', ROOT), 'utf8');
 const CEILING = JSON.parse(readFileSync(new URL('tests/front/types/api-untyped-ceiling.json', ROOT), 'utf8'));
 const WEB = new URL('web/js/', ROOT);
-const MODULES = readdirSync(WEB).filter((f) => f.endsWith('.js'))
+function walkJs(dir, prefix = '') {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) out.push(...walkJs(new URL(`${entry.name}/`, dir), rel));
+    else if (entry.name.endsWith('.js')) out.push(rel);
+  }
+  return out.sort();
+}
+
+const MODULES = walkJs(WEB)
   .map((f) => ({ file: f, src: readFileSync(new URL(f, WEB), 'utf8') }));
 
 const ROUTES = new Set([...GENERATED.matchAll(/^ {2}'([A-Z]+ [^']+)': /gm)].map((m) => m[1]));
