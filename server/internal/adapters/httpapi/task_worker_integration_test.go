@@ -114,7 +114,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 
 	instResp, instBody := rtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
-			{"tool": "gemini", "version": "1.0.0", "provider": "google"},
+			{"tool": "gemini", "version": "1.0.0", "provider": "google", "account_key": "google:taskworker-test"},
 		},
 	}, machHeaders)
 	if instResp.StatusCode != http.StatusOK {

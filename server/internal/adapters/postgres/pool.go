@@ -7,7 +7,6 @@ package postgres
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -26,42 +25,6 @@ type Querier interface {
 // PoolOption customizes a pgxpool.Config before connecting.
 type PoolOption func(*pgxpool.Config)
 
-// WithMaxConns sets the maximum number of connections in the pool.
-func WithMaxConns(n int32) PoolOption {
-	return func(cfg *pgxpool.Config) {
-		if n > 0 {
-			cfg.MaxConns = n
-		}
-	}
-}
-
-// WithMinConns sets the minimum number of idle connections kept in the pool.
-func WithMinConns(n int32) PoolOption {
-	return func(cfg *pgxpool.Config) {
-		if n >= 0 {
-			cfg.MinConns = n
-		}
-	}
-}
-
-// WithMaxConnLifetime sets the maximum lifetime of a pooled connection.
-func WithMaxConnLifetime(d time.Duration) PoolOption {
-	return func(cfg *pgxpool.Config) {
-		if d > 0 {
-			cfg.MaxConnLifetime = d
-		}
-	}
-}
-
-// WithMaxConnIdleTime sets the maximum idle time of a pooled connection.
-func WithMaxConnIdleTime(d time.Duration) PoolOption {
-	return func(cfg *pgxpool.Config) {
-		if d > 0 {
-			cfg.MaxConnIdleTime = d
-		}
-	}
-}
-
 // NewPool parses dsn, applies options, connects to PostgreSQL, and verifies
 // connectivity with an initial Ping.
 func NewPool(ctx context.Context, dsn string, opts ...PoolOption) (*pgxpool.Pool, error) {
@@ -73,7 +36,7 @@ func NewPool(ctx context.Context, dsn string, opts ...PoolOption) (*pgxpool.Pool
 		return nil, fmt.Errorf("postgres: parse DSN: %w", err)
 	}
 	// Ensure enough pooled connections for HTTP handlers, LISTEN/NOTIFY, and
-	// concurrent background worker ticks (callers can still override via WithMaxConns).
+	// concurrent background worker ticks.
 	if cfg.MaxConns < 32 {
 		cfg.MaxConns = 32
 	}

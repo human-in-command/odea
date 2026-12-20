@@ -53,7 +53,7 @@ export const zdrSubscription = (z) => PROVIDER_NAMES[z.subscription] || z.label;
 export const zdrSessions = (z) => (z.sessions || []).join(', ') || tp('ev.a_session');
 
 export function creditResumption(c) {
-  const when = c.reset_paris || (c.resets_at ? dateTime(c.resets_at) : '');
+  const when = (c.resets_at ? dateTime(c.resets_at) : '') || c.reset_time || '';
   return when ? tp('ev.resumes', { quand: when }) : '';
 }
 

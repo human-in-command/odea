@@ -1,33 +1,40 @@
 package domain
 
-// SessionState is the structural state of a session as the pulse, the session
-// sheet and the delivery receipts show it. It is not the activity of the agent
+import "odea/shared/apiv3"
+
+// SessionState aliases apiv3.SessionState so domain, httpapi, and shared/apiv3
+// share the closed list defined once. It is not the activity of the agent
 // (working, waiting, idle) nor the presence of a person (available, busy, away).
-type SessionState string
+type SessionState = apiv3.SessionState
 
 // Session states.
 const (
-	SessionStateListening   = "listening"
-	SessionStateBusy        = "busy"
-	SessionStateUnreachable = "unreachable"
-	SessionStateInactive    = "inactive"
-	SessionStateEnded       = "ended"
-	SessionStateHibernated  = "hibernated"
-	SessionStateInterface   = "interface"
-	SessionStateNoSession   = "no_session"
+	SessionStateListening     = apiv3.SessionStateListening
+	SessionStateBusy          = apiv3.SessionStateBusy
+	SessionStateWillNotAnswer = apiv3.SessionStateWillNotAnswer
+	SessionStateUnreachable   = apiv3.SessionStateUnreachable
+	SessionStateInactive      = apiv3.SessionStateInactive
+	SessionStateEnded         = apiv3.SessionStateEnded
+	SessionStateHibernated    = apiv3.SessionStateHibernated
+	SessionStateInterface     = apiv3.SessionStateInterface
+	SessionStateNoSession     = apiv3.SessionStateNoSession
 )
 
 // AllSessionStates returns every session state.
-func AllSessionStates() []SessionState {
-	return []SessionState{
-		SessionStateListening, SessionStateBusy, SessionStateWillNotAnswer,
-		SessionStateUnreachable, SessionStateInactive, SessionStateEnded,
-		SessionStateHibernated, SessionStateInterface, SessionStateNoSession,
-	}
-}
+func AllSessionStates() []SessionState { return apiv3.AllSessionStates() }
 
-// Valid reports whether s is one of the closed list.
-func (s SessionState) Valid() bool { return inList(s, AllSessionStates()) }
+// PulseScope aliases apiv3.PulseScope so domain and httpapi share the closed list.
+type PulseScope = apiv3.PulseScope
+
+// Pulse scopes.
+const (
+	PulseScopeDefault = apiv3.PulseScopeDefault
+	PulseScopeProject = apiv3.PulseScopeProject
+	PulseScopeAll     = apiv3.PulseScopeAll
+)
+
+// AllPulseScopes returns every pulse scope mode.
+func AllPulseScopes() []PulseScope { return apiv3.AllPulseScopes() }
 
 // AuditActorKind is who did what in the audit log (audit_log.actor_kind). It is
 // not ActorKind, which classifies the credential of an incoming request.
@@ -49,24 +56,20 @@ func AllAuditActorKinds() []AuditActorKind {
 // Valid reports whether k is one of the closed list.
 func (k AuditActorKind) Valid() bool { return inList(k, AllAuditActorKinds()) }
 
-// EnrollRepoState is the registration state of a repository on enrollment.
-type EnrollRepoState string
+// EnrollRepoState aliases apiv3.EnrollRepoState so domain and httpapi share the
+// closed list defined once in shared/apiv3.
+type EnrollRepoState = apiv3.EnrollRepoState
 
 // Enrollment repository states.
 const (
-	EnrollRepoStateExists  EnrollRepoState = "exists"
-	EnrollRepoStateFree    EnrollRepoState = "free"
-	EnrollRepoStateLinked  EnrollRepoState = "linked"
-	EnrollRepoStateRetired EnrollRepoState = "retired"
+	EnrollRepoStateExists  = apiv3.EnrollRepoStateExists
+	EnrollRepoStateFree    = apiv3.EnrollRepoStateFree
+	EnrollRepoStateLinked  = apiv3.EnrollRepoStateLinked
+	EnrollRepoStateRetired = apiv3.EnrollRepoStateRetired
 )
 
 // AllEnrollRepoStates returns every enrollment repository state.
-func AllEnrollRepoStates() []EnrollRepoState {
-	return []EnrollRepoState{EnrollRepoStateExists, EnrollRepoStateFree, EnrollRepoStateLinked, EnrollRepoStateRetired}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s EnrollRepoState) Valid() bool { return inList(s, AllEnrollRepoStates()) }
+func AllEnrollRepoStates() []EnrollRepoState { return apiv3.AllEnrollRepoStates() }
 
 // ToolAccountState is the choice state of a tool account.
 type ToolAccountState string
@@ -198,73 +201,50 @@ func AllStarterStates() []StarterState {
 // Valid reports whether s is one of the closed list.
 func (s StarterState) Valid() bool { return inList(s, AllStarterStates()) }
 
-// PresenceState is the self-declared presence of a running session.
-type PresenceState string
+// PresenceState aliases apiv3.PresenceState so domain and httpapi share the
+// closed list defined once in shared/apiv3.
+type PresenceState = apiv3.PresenceState
 
 // Presence states.
 const (
-	PresenceStateAvailable PresenceState = "available"
-	PresenceStateBusy      PresenceState = "busy"
-	PresenceStateAway      PresenceState = "away"
+	PresenceStateAvailable = apiv3.PresenceStateAvailable
+	PresenceStateBusy      = apiv3.PresenceStateBusy
+	PresenceStateAway      = apiv3.PresenceStateAway
 )
 
-// AllPresenceStates returns every session presence state.
-func AllPresenceStates() []PresenceState {
-	return []PresenceState{PresenceStateAvailable, PresenceStateBusy, PresenceStateAway}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s PresenceState) Valid() bool { return inList(s, AllPresenceStates()) }
-
-// RelaunchState is the relaunch status of a session in pulse.
-type RelaunchState string
+// RelaunchState aliases apiv3.RelaunchState so domain and httpapi share the
+// closed list defined once in shared/apiv3.
+type RelaunchState = apiv3.RelaunchState
 
 // Relaunch states.
 const (
-	RelaunchStateNone      RelaunchState = "none"
-	RelaunchStateParallel  RelaunchState = "parallel"
-	RelaunchStateQuestion  RelaunchState = "question"
-	RelaunchStateRestarted RelaunchState = "restarted"
+	RelaunchStateNone      = apiv3.RelaunchStateNone
+	RelaunchStateParallel  = apiv3.RelaunchStateParallel
+	RelaunchStateQuestion  = apiv3.RelaunchStateQuestion
+	RelaunchStateRestarted = apiv3.RelaunchStateRestarted
 )
 
-// AllRelaunchStates returns every session relaunch state.
-func AllRelaunchStates() []RelaunchState {
-	return []RelaunchState{
-		RelaunchStateNone,
-		RelaunchStateParallel,
-		RelaunchStateQuestion,
-		RelaunchStateRestarted,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s RelaunchState) Valid() bool { return inList(s, AllRelaunchStates()) }
-
-// UsageWindowName is a named time window for the UI usage endpoint.
-type UsageWindowName string
+// UsageWindowName aliases apiv3.UsageWindowName so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type UsageWindowName = apiv3.UsageWindowName
 
 // Usage window names.
 const (
-	UsageWindow15m UsageWindowName = "15m"
-	UsageWindow1h  UsageWindowName = "1h"
-	UsageWindow6h  UsageWindowName = "6h"
-	UsageWindow24h UsageWindowName = "24h"
-	UsageWindow7d  UsageWindowName = "7d"
+	UsageWindow15m    = apiv3.UsageWindow15m
+	UsageWindow1h     = apiv3.UsageWindow1h
+	UsageWindow5h     = apiv3.UsageWindow5h
+	UsageWindow24h    = apiv3.UsageWindow24h
+	UsageWindow7d     = apiv3.UsageWindow7d
+	UsageWindow30d    = apiv3.UsageWindow30d
+	UsageWindow90d    = apiv3.UsageWindow90d
+	UsageWindowAll    = apiv3.UsageWindowAll
+	UsageWindowCustom = apiv3.UsageWindowCustom
 )
 
 // AllUsageWindowNames returns every usage window name.
 func AllUsageWindowNames() []UsageWindowName {
-	return []UsageWindowName{
-		UsageWindow15m,
-		UsageWindow1h,
-		UsageWindow6h,
-		UsageWindow24h,
-		UsageWindow7d,
-	}
+	return apiv3.AllUsageWindowNames()
 }
-
-// Valid reports whether w is one of the closed list.
-func (w UsageWindowName) Valid() bool { return inList(w, AllUsageWindowNames()) }
 
 // WelcomeAccess is how the caller can access the welcome sheet.
 type WelcomeAccess string

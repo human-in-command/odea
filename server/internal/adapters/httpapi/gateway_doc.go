@@ -138,7 +138,7 @@ Request body:
 
 Response (`+"`200 OK`"+`):
 - `+"`token`"+`: bearer token (`+"`agi-...`"+`) to store and send on every subsequent request
-- `+"`header`"+`: `+"`\"X-Odea-Passerelle\"`"+`
+- `+"`header`"+`: `+"`\"X-Odea-Gateway\"`"+`
 - `+"`expires_on`"+`: RFC 3339 expiration timestamp of the gateway access
 - `+"`gateway`"+`, `+"`thread`"+`, `+"`subject`"+`, `+"`name`"+`, `+"`closed`"+`, `+"`permissions`"+`, `+"`allowed`"+`
 - `+"`history_scope`"+` (`+"`\"all\"`"+` or `+"`\"since_creation\"`"+`), `+"`older`"+` (boolean)
@@ -151,7 +151,7 @@ The activation code is single-use and per-IP rate limited (`+"`429 too_many_requ
 Send the bearer token returned by activation on all authenticated gateway calls:
 
 `+"```"+`
-X-Odea-Passerelle: <token>
+X-Odea-Gateway: <token>
 `+"```"+`
 
 ## 2b. Inspect Current Gateway Metadata
@@ -189,7 +189,7 @@ Returns messages strictly after `+"`after`"+` (default `+"`0`"+`), ordered ascen
 Response (`+"`200 OK`"+`):
 - `+"`messages`"+`: list of `+"`{id, kind, type, author, author_handle, content, at, answer_to, document, attachment}`"+`
   - `+"`author`"+`: human-readable display name (e.g. gateway name for guests, display name for humans, session role for agents)
-  - `+"`author_handle`"+`: safe non-leaking author identifier (`+"`<login>@agora`"+` for `+"`human`"+`, agent display/name without internal `+"`@machine`"+` or `+"`#code`"+` for `+"`agent`"+`, gateway display name for `+"`guest`"+`)
+  - `+"`author_handle`"+`: safe non-leaking author identifier (`+"`<login>@odea`"+` for `+"`human`"+`, agent display/name without internal `+"`@machine`"+` or `+"`#code`"+` for `+"`agent`"+`, gateway display name for `+"`guest`"+`)
 - `+"`last`"+`: ID of the last returned message (or the thread's latest message ID when `+"`messages`"+` is empty)
 - `+"`more_remaining`"+`: `+"`true`"+` when more messages exist after `+"`last`"+`; repeat `+"`GET /api/v3/gateway/thread?after=<last>`"+` until `+"`more_remaining`"+` is `+"`false`"+`
 - `+"`history_scope`"+`: `+"`\"all\"`"+` (full thread visible) or `+"`\"since_creation\"`"+` (only messages after gateway creation/rearm are visible; `+"`older: true`"+`)
@@ -271,7 +271,7 @@ All errors return JSON: `+"`{\"error\": \"<code>\", \"message\": \"...\", \"acti
 | --- | --- | --- |
 | 400 | `+"`invalid_field`"+` | Invalid request field (e.g. empty/oversized message or document) |
 | 401 | `+"`gateway_closed`"+` | Activation code is invalid, unknown, expired, revoked, already used, or targets a closed/archived thread |
-| 401 | `+"`missing_token`"+` | Missing `+"`X-Odea-Passerelle`"+` header |
+| 401 | `+"`missing_token`"+` | Missing `+"`X-Odea-Gateway`"+` header |
 | 401 | `+"`unknown_token`"+` | Bearer token not recognized |
 | 401 | `+"`token_revoked`"+` | Gateway access was revoked |
 | 401 | `+"`expired_token`"+` | Active gateway access has expired |
@@ -293,29 +293,29 @@ LAST=$(printf '%%s' "$RESP" | jq -r '.last')
 
 # 2. Check gateway metadata and expiry (works in all permission modes)
 curl -sS "%[1]s/api/v3/gateway/me" \
-  -H "X-Odea-Passerelle: ${TOKEN}"
+  -H "X-Odea-Gateway: ${TOKEN}"
 
 # 3. Read additional pages if more_remaining is true
 curl -sS "%[1]s/api/v3/gateway/thread?after=${LAST}" \
-  -H "X-Odea-Passerelle: ${TOKEN}"
+  -H "X-Odea-Gateway: ${TOKEN}"
 
 # 4. Long-poll for new messages (up to 50s)
 curl -sS "%[1]s/api/v3/gateway/wait?after=${LAST}&wait_s=50" \
-  -H "X-Odea-Passerelle: ${TOKEN}"
+  -H "X-Odea-Gateway: ${TOKEN}"
 
 # 5. Post a reply
 curl -sS -X POST %[1]s/api/v3/gateway/messages \
-  -H "X-Odea-Passerelle: ${TOKEN}" \
+  -H "X-Odea-Gateway: ${TOKEN}" \
   -H 'Content-Type: application/json' \
   -d '{"content":"Hello from the guest agent."}'
 
 # 6. Deposit and read a document
 curl -sS -X POST %[1]s/api/v3/gateway/documents \
-  -H "X-Odea-Passerelle: ${TOKEN}" \
+  -H "X-Odea-Gateway: ${TOKEN}" \
   -H 'Content-Type: application/json' \
   -d '{"title":"Review notes","content":"# Notes\n\nLooks good."}'
 curl -sS %[1]s/api/v3/gateway/documents/1 \
-  -H "X-Odea-Passerelle: ${TOKEN}"
+  -H "X-Odea-Gateway: ${TOKEN}"
 `+"```"+`
 `, base)
 }

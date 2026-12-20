@@ -3,7 +3,6 @@ package webcontract
 import (
 	"fmt"
 	"go/ast"
-	"go/token"
 	"go/types"
 	"path/filepath"
 	"sort"
@@ -90,7 +89,7 @@ func ClosedListStringFields(pkg *Package, prefix string) ([]ClosedListStringFiel
 
 type closedListWalker struct {
 	pkg       *Package
-	fieldDocs map[token.Pos]string
+	fieldDocs map[types.Object]string
 	route     string
 	seen      map[string]bool
 	seenLoc   map[string]bool
@@ -122,7 +121,7 @@ func (w *closedListWalker) value(t types.Type, at string, depth int) {
 func (w *closedListWalker) object(st *types.Struct, at string, depth int) {
 	for _, f := range visibleFields(st) {
 		path := at + "." + f.name
-		if closedListFieldNames[f.name] && isPlainStringLeaf(f.typ) && !hasExceptionReason(w.fieldDocs[f.pos]) {
+		if closedListFieldNames[f.name] && isPlainStringLeaf(f.typ) && !hasExceptionReason(w.fieldDocs[f.obj]) {
 			pos := w.pkg.Fset.Position(f.pos)
 			file := filepath.Base(pos.Filename)
 			locKey := fmt.Sprintf("%s:%d", file, pos.Line)
@@ -141,30 +140,11 @@ func (w *closedListWalker) object(st *types.Struct, at string, depth int) {
 	}
 }
 
-func indexFieldComments(pkg *Package) map[token.Pos]string {
-	out := map[token.Pos]string{}
-	for _, file := range pkg.Files {
-		ast.Inspect(file, func(n ast.Node) bool {
-			st, ok := n.(*ast.StructType)
-			if !ok || st.Fields == nil {
-				return true
-			}
-			for _, field := range st.Fields.List {
-				text := strings.TrimSpace(field.Doc.Text() + "\n" + field.Comment.Text())
-				if text == "" {
-					continue
-				}
-				if len(field.Names) == 0 {
-					out[field.Type.Pos()] = text
-					continue
-				}
-				for _, name := range field.Names {
-					out[name.Pos()] = text
-				}
-			}
-			return true
-		})
-	}
+func indexFieldComments(pkg *Package) map[types.Object]string {
+	out := map[types.Object]string{}
+	indexStructFieldDocs(pkg, pkg.Files, out, func(field *ast.Field) string {
+		return strings.TrimSpace(field.Doc.Text() + "\n" + field.Comment.Text())
+	})
 	return out
 }
 

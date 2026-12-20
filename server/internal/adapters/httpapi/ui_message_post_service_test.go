@@ -76,10 +76,12 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 	sessionRepo := postgres.NewSessionRepo(pool)
 	gatewayRepo := postgres.NewGatewayRepo(pool)
 	messagingRepo := postgres.NewMessagingRepo(pool)
+	uiRepo := postgres.NewUIRepo(pool)
 	ephemeral := postgres.NewEphemeralStore(pool, clk)
 
 	authSvc := app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk)
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, bus, clk)
+	uiSvc := app.NewUIService(uiRepo, clk, "test-ui-post")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:   "test-ui-post",
@@ -88,6 +90,7 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		DB:        pool,
 		Auth:      authSvc,
 		Messaging: messagingSvc,
+		UI:        uiSvc,
 		EventBus:  bus,
 		Ephemeral: ephemeral,
 	})
@@ -283,8 +286,8 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		t.Fatalf("response reply_to = %v, want null (no defaulting from the UI)", got)
 	}
 	author, _ := msgMap["author"].(map[string]any)
-	if got := author["handle"]; got != "post-owner@agora" {
-		t.Fatalf("response author.handle = %v, want post-owner@agora", got)
+	if got := author["handle"]; got != "post-owner@odea" {
+		t.Fatalf("response author.handle = %v, want post-owner@odea", got)
 	}
 	if got := author["name"]; got != "Post Owner" {
 		t.Fatalf("response author.name = %v, want Post Owner", got)

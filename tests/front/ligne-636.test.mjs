@@ -21,7 +21,7 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
 }
 
-const emma = { handle: 'emma@agora', agent_type: 'human' };
+const emma = { handle: 'emma@odea', agent_type: 'human' };
 const expert = { handle: 'demo-ops-claude@host', session_code: 'cugul' };
 const png = (id, nom) => ({ id, name: nom, type: 'image/png', size: 74000, archived: false });
 const porteur = (p, fil = 140) => `1 pièce jointe : ${p.name} (72 Ko, ${p.type}) — \`odea piece ${fil} ${p.id}\``;

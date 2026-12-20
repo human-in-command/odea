@@ -71,7 +71,7 @@ test('la ligne du fil dit le nom une fois, qui a demandé le relais, ce qui chan
     'Assistant personnel repart dans une session neuve, à sa demande : tâche plus dure · effort medium → high');
   assert.equal(ligne({ requested_by: 'agent', requester: 'agora-claude@host#Pilote', reason: 'contexte plein' }),
     'Assistant personnel repart dans une session neuve, à la demande de Pilote : contexte plein');
-  assert.equal(ligne({ requested_by: 'human', requester: 'emma@agora' }),
+  assert.equal(ligne({ requested_by: 'human', requester: 'emma@odea' }),
     'Assistant personnel repart dans une session neuve, à la demande de Emma');
   assert.equal(ligne({ trigger: 'auto', account_switch: true, changes: { tool: ['claude-code', 'gemini'] } }),
     'Assistant personnel repart dans une session neuve · changement d’abonnement · outil claude-code → gemini');

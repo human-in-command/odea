@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // -- my session --
@@ -283,7 +282,7 @@ func (g *Operations) presence(a A, _ *string) (Output, error) {
 		}
 		return Output{Text: "ok presence cleared", Raw: raw}, nil
 	}
-	body := pyjson.O("presence", words.Wire(words.Presence, a.v("state")))
+	body := pyjson.O("presence", a.v("state"))
 	if a.b("note") {
 		body.Set("presence_note", a.v("note"))
 	}
@@ -291,7 +290,7 @@ func (g *Operations) presence(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	t := "ok presence: " + s(words.Wire(words.Presence, a.v("state")))
+	t := "ok presence: " + s(a.v("state"))
 	if a.b("note") {
 		t += " (" + a.s("note") + ")"
 	}
@@ -311,7 +310,7 @@ func (g *Operations) sheet(a A, _ *string) (Output, error) {
 		short = nil
 	}
 	r, raw, err := g.get(fmt.Sprintf("/api/v3/sessions/%d/welcome", g.sid) +
-		Q(Param{"format", "json"}, Param{"access", words.Wire(words.Welcome, "commande")}, Param{"short", short}))
+		Q(Param{"format", "json"}, Param{"access", "command"}, Param{"short", short}))
 	if err != nil {
 		return Output{}, err
 	}
@@ -453,7 +452,7 @@ func quotaLine(q *pyjson.Object) string {
 		if o == nil {
 			continue
 		}
-		b := s(words.Wire(words.Window, o.Get("window"))) + " "
+		b := s(o.Get("window")) + " "
 		n, ok := pyjson.Number(o.Get("utilization"))
 		switch {
 		case !ok:
@@ -532,7 +531,7 @@ func (g *Operations) effort(a A, _ *string) (Output, error) {
 		id = "?"
 	}
 	return Output{Text: "ok switches to the effort " + a.s("level") + " at the next turn (action " +
-		s(id) + ", " + s(words.Wire(words.ActionState, pyjson.Or(r.Get("state"), "requested"))) + ")", Raw: raw}, nil
+		s(id) + ", " + s(pyjson.Or(r.Get("state"), "requested")) + ")", Raw: raw}, nil
 }
 
 // HandoffNoteLine: the output of `odea handoff-note` — the successor spawned,

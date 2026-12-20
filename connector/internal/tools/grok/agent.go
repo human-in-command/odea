@@ -405,6 +405,3 @@ func readHead(path string, max int) string {
 	}
 	return ""
 }
-
-// clock: now, replaceable by tests.
-func (a *Agent) clock() time.Time { return time.Now() }

@@ -55,8 +55,8 @@ func TestTextPrompt(t *testing.T) {
 		t.Fatal("Entrée valide")
 	}
 	body := ChoicesBody(d, dc)
-	if body["outils"]["zcode"] != "exclu" || body["racines"]["/home/l"] != "exclu" || body["comptes"]["zai:machine:poste"] != "confirme" ||
-		body["outils"]["claude-code"] != "confirme" || body["racines"]["/home/alice/.local/share/docker"] != "exclu" {
+	if body["tools"]["zcode"] != "excluded" || body["roots"]["/home/l"] != "excluded" || body["tool_accounts"]["zai:machine:poste"] != "confirmed" ||
+		body["tools"]["claude-code"] != "confirmed" || body["roots"]["/home/alice/.local/share/docker"] != "excluded" {
 		t.Fatalf("corps : %v", body)
 	}
 	if !strings.Contains(List(d, dc), " 2 [ ]") || !strings.Contains(List(d, dc), " 1 [x]") {

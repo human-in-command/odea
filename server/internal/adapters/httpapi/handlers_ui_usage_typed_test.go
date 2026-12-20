@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // The typed uiUsageResponse must reproduce the exact JSON contract of the
@@ -61,7 +62,7 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 		t.Fatalf("measured_since = %s, want null", got)
 	}
 
-	// Filled response: nullable semantics and the exact 40 session keys.
+	// Filled response: nullable semantics and the exact 41 session keys.
 	tier := domain.BillingTierPaid
 	share := 12.5
 	acc := int64(3)
@@ -73,8 +74,9 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 			Tool: "gemini", Machine: "m", Repository: "r", Spaces: []string{},
 			Level: usageLevelPtr("advanced"), ToolAccountID: &acc,
 			BillingTier: &tier, QuotaSharePct: &share, ThreadID: &tid,
-			RequestsMeasure: domain.RequestsNotReported,
-			Bars:            [][5]int64{{1, 2, 3, 4, 5}},
+			CacheWriteMeasure: apiv3.MeasureNotReported,
+			RequestsMeasure:   apiv3.MeasureNotReported,
+			Bars:              [][5]int64{{1, 2, 3, 4, 5}},
 		}},
 		Repositories: []uiUsageNamedGroup{{Name: "repo", Color: &slot}},
 		Threads:      []uiUsageThreadGroup{{ID: 11, Subject: "thread 11"}},
@@ -87,7 +89,8 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 	filledBody := string(filledRaw)
 	for _, want := range []string{
 		`"code":null`, `"role":"dev"`, `"spaces":[]`, `"level":"advanced"`,
-		`"tool_account_id":3`, `"billing_tier":"paid"`, `"quota_share_pct":12.5`, `"requests_measure":"not_reported"`,
+		`"tool_account_id":3`, `"billing_tier":"paid"`, `"quota_share_pct":12.5`,
+		`"cache_write_measure":"not_reported"`, `"requests_measure":"not_reported"`,
 		`"thread_id":11`, `"thread_subject":null`, `"ended_at":null`,
 		`"context_used":null`, `"context_max":null`, `"context_nature":null`,
 		`"bars":[[1,2,3,4,5]]`, `"color":4`, `"reasoning":"high"`, `"cache_efficiency":null`,
@@ -110,7 +113,7 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 		"spaces", "all_spaces", "model", "reasoning", "by_reasoning", "level", "engine",
 		"tool_account_id", "provider", "account_label", "billing_tier", "quota_share_pct",
 		"messages", "messages_total", "launcher", "thread_id", "thread_subject", "tokens",
-		"input", "output", "cache_read", "cache_write", "context_used", "context_max",
+		"input", "output", "cache_read", "cache_write", "cache_write_measure", "context_used", "context_max",
 		"context_nature", "requests", "requests_measure", "open", "started_at", "ended_at", "bars",
 		"cache_efficiency",
 	}
@@ -121,6 +124,125 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 	for _, k := range wantKeys {
 		if _, ok := sess[k]; !ok {
 			t.Fatalf("missing session key %q in %s", k, filledBody)
+		}
+	}
+}
+
+func TestUIUsageResponseExtendedContract(t *testing.T) {
+	t.Parallel()
+
+	calls := int64(12)
+	input := int64(400)
+	cacheRead := int64(900)
+	output := int64(80)
+	tier := apiv3.BillingTierPaid
+	step := 1800
+	lineageCount := 1
+	tokens := int64(5600000000)
+	consumedPct := 47.0
+	zeroPace := 0.0
+	resp := uiUsageResponse{
+		Filter: &apiv3.UsageFilterState{
+			Window:      apiv3.UsageWindow24h,
+			BillingTier: &tier,
+			Metric:      apiv3.UsageMetricCalls,
+			GroupBy:     apiv3.UsageGroupByBillingTier,
+		},
+		Headline: &apiv3.UsageHeadline{
+			Case: apiv3.UsageHeadlineHolds,
+			Measures: apiv3.UsageMeasureTotals{
+				Calls:             &calls,
+				Input:             &input,
+				CacheWrite:        nil,
+				CacheWritePartial: false,
+				CacheRead:         &cacheRead,
+				Output:            &output,
+				TotalInput:        nil,
+				TotalInputPartial: true,
+			},
+		},
+		Subscriptions: &apiv3.UsageSubscriptionsSummary{
+			Paid: []apiv3.UsagePaidQuotaWindow{
+				{
+					ToolAccountID: 1,
+					AccountLabel:  "main",
+					Provider:      "provider-a",
+					Scope:         "default",
+					Window:        "week",
+					Verdict:       apiv3.QuotaForecastVerdictHolds,
+					RecentPace:    nil,
+					UsualPace:     &zeroPace,
+					Reserve: &apiv3.UsagePaidQuotaReserve{
+						Tokens:        &tokens,
+						Calls:         nil,
+						CallsMeasure:  apiv3.MeasureNotReported,
+						ConsumedPct:   &consumedPct,
+						PreviousCycle: false,
+					},
+				},
+				{
+					ToolAccountID: 2,
+					AccountLabel:  "secondary",
+					Provider:      "provider-b",
+					Scope:         "default",
+					Window:        "week",
+					Verdict:       apiv3.QuotaForecastVerdictUnknown,
+					RecentPace:    nil,
+					UsualPace:     nil,
+					Reserve:       nil,
+				},
+			},
+			Free:  []apiv3.UsageAccountActivity{},
+			Local: []apiv3.UsageAccountActivity{},
+		},
+		Rhythm: &apiv3.UsageRhythm{
+			StepS:    step,
+			BarCount: 1,
+			Bars: []apiv3.UsageRhythmBar{{
+				Bar: 0,
+				Measures: apiv3.UsageMeasureTotals{
+					Calls: &calls, Input: &input, CacheRead: &cacheRead, Output: &output,
+				},
+			}},
+		},
+		Sessions: []uiUsageSessionItem{{
+			ID:           9,
+			Spaces:       []string{},
+			LineageCount: &lineageCount,
+			Lineage: []apiv3.UsageLineageStep{{
+				SessionID: 9,
+				Tool:      "tool-a",
+			}},
+		}},
+	}
+	raw, err := json.Marshal(resp)
+	if err != nil {
+		t.Fatalf("marshal extended response: %v", err)
+	}
+	body := string(raw)
+	for _, want := range []string{
+		`"filter":{`,
+		`"billing_tier":"paid"`,
+		`"headline":{`,
+		`"case":"holds"`,
+		`"cache_write":null`,
+		`"total_input":null`,
+		`"total_input_partial":true`,
+		`"recent_pace":null`,
+		`"usual_pace":0`,
+		`"reserve":{"tokens":5600000000,"calls":null,"calls_measure":"not_reported","consumed_pct":47,"previous_cycle":false}`,
+		`"reserve":null`,
+		`"rhythm":{`,
+		`"lineage_count":1`,
+		`"lineage":[{`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %s in %s", want, body)
+		}
+	}
+	for _, omitted := range []string{`"handoffs"`, `"context_cost"`, `"compare"`} {
+		if strings.Contains(body, omitted) {
+			t.Fatalf("expected unset optional field %s to be omitted in %s", omitted, body)
 		}
 	}
 }

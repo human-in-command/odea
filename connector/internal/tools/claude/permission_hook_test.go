@@ -66,7 +66,7 @@ func TestRequestFromHook(t *testing.T) {
 	if d.Since != "2026-11-12T14:00:00.000000Z" || d.ExpiresAt != "2026-11-12T14:55:00.000000Z" {
 		t.Errorf("%s → %s", d.Since, d.ExpiresAt)
 	}
-	if strings.Join(d.Options, ",") != "autoriser,refuser" {
+	if strings.Join(d.Options, ",") != "allow,deny" {
 		t.Errorf("options %v", d.Options)
 	}
 	if _, err := RequestFromHook(map[string]any{"session_id": "c"}, trialNow, "x"); err == nil {

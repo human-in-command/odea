@@ -60,36 +60,22 @@ func (r threadListRawLastMessage) visibleAuthor(viewerUserID int64, agentsMap ma
 // loadThreadListHumanAgentID resolves the operator's human agent, the one
 // behind me_participant.
 func (rt *Router) loadThreadListHumanAgentID(ctx context.Context, userID int64) int64 {
-	var humanAgentID int64
-	if rt.deps.DB == nil || userID <= 0 {
-		return humanAgentID
+	if rt.deps.Messaging == nil || userID <= 0 {
+		return 0
 	}
-	_ = rt.deps.DB.QueryRow(ctx, `
-		SELECT id FROM agents
-		WHERE user_id = $1 AND agent_type IN ('human', 'humain')
-		ORDER BY id ASC LIMIT 1
-	`, userID).Scan(&humanAgentID)
+	humanAgentID, _ := rt.deps.Messaging.GetHumanAgentIDForUser(ctx, userID)
 	return humanAgentID
 }
 
 // loadThreadListPins loads the pins and marks of a user on the listed threads.
 func (rt *Router) loadThreadListPins(ctx context.Context, userID int64, threadIDs []int64) map[int64]threadListPin {
 	pins := make(map[int64]threadListPin)
-	if rt.deps.DB == nil || userID <= 0 {
+	if rt.deps.Messaging == nil || userID <= 0 {
 		return pins
 	}
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT thread_id, kind, note, pinned_at
-		FROM thread_pins
-		WHERE user_id = $1 AND thread_id = ANY($2::bigint[])
-	`, userID, threadIDs); err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var tid int64
-			var pr threadListPin
-			if err := rows.Scan(&tid, &pr.kind, &pr.note, &pr.pinnedAt); err == nil {
-				pins[tid] = pr
-			}
+	if rows, err := rt.deps.Messaging.ListThreadPinsForUser(ctx, userID, threadIDs); err == nil {
+		for _, r := range rows {
+			pins[r.ThreadID] = threadListPin{kind: r.Kind, note: r.Note, pinnedAt: r.PinnedAt}
 		}
 	}
 	return pins
@@ -100,26 +86,14 @@ func (rt *Router) loadThreadListPins(ctx context.Context, userID int64, threadID
 func (rt *Router) loadThreadListMessageCounts(ctx context.Context, threadIDs []int64) (map[int64]int, map[[2]int64]int) {
 	msgCounts := make(map[int64]int)
 	partMsgCounts := make(map[[2]int64]int)
-	if rt.deps.DB == nil {
+	if rt.deps.Messaging == nil {
 		return msgCounts, partMsgCounts
 	}
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT thread_id,
-		       CASE WHEN author_agent IS NOT NULL AND kind != 'system' THEN author_agent ELSE 0 END,
-		       COUNT(*)
-		FROM messages
-		WHERE thread_id = ANY($1::bigint[]) AND deleted_at IS NULL AND archived_at IS NULL
-		GROUP BY 1, 2
-	`, threadIDs); err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var tid, aid int64
-			var c int
-			if err := rows.Scan(&tid, &aid, &c); err == nil {
-				msgCounts[tid] += c
-				if aid > 0 {
-					partMsgCounts[[2]int64{tid, aid}] = c
-				}
+	if rows, err := rt.deps.Messaging.ListThreadMessageCounts(ctx, threadIDs); err == nil {
+		for _, r := range rows {
+			msgCounts[r.ThreadID] += r.Count
+			if r.AuthorAgentID > 0 {
+				partMsgCounts[[2]int64{r.ThreadID, r.AuthorAgentID}] = r.Count
 			}
 		}
 	}
@@ -129,28 +103,12 @@ func (rt *Router) loadThreadListMessageCounts(ctx context.Context, threadIDs []i
 // loadThreadListOpenRequests loads the open request count per thread.
 func (rt *Router) loadThreadListOpenRequests(ctx context.Context, threadIDs []int64) map[int64]int {
 	openReqs := make(map[int64]int)
-	if rt.deps.DB == nil {
+	if rt.deps.Messaging == nil {
 		return openReqs
 	}
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT m.thread_id, COUNT(DISTINCT m.id)
-		FROM messages m
-		JOIN request_statuses rs ON rs.message_id = m.id
-		WHERE m.thread_id = ANY($1::bigint[])
-		  AND m.kind = 'request'
-		  AND m.deleted_at IS NULL
-		  AND m.withdrawn_at IS NULL
-		  AND m.answered_at IS NULL
-		  AND rs.done_at IS NULL
-		GROUP BY m.thread_id
-	`, threadIDs); err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var tid int64
-			var c int
-			if err := rows.Scan(&tid, &c); err == nil {
-				openReqs[tid] = c
-			}
+	if rows, err := rt.deps.Messaging.ListThreadOpenRequestCounts(ctx, threadIDs); err == nil {
+		for _, r := range rows {
+			openReqs[r.ThreadID] = r.Count
 		}
 	}
 	return openReqs
@@ -160,43 +118,21 @@ func (rt *Router) loadThreadListOpenRequests(ctx context.Context, threadIDs []in
 // backward index scan per thread.
 func (rt *Router) loadThreadListLastMessages(ctx context.Context, viewerUserID int64, threadIDs []int64, agentsMap map[int64]agentIdentityRow) map[int64]threadListLastMessage {
 	lastMsgInfo := make(map[int64]threadListLastMessage)
-	if rt.deps.DB == nil {
+	if rt.deps.Messaging == nil {
 		return lastMsgInfo
 	}
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT t.tid, m.id, m.kind, m.author_agent,
-		       COALESCE(a.agent_type, ''), COALESCE(a.user_id, mach.owner_user_id, 0),
-		       CASE
-		         WHEN a.id IS NULL THEN NULL
-		         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@agora'
-		         WHEN $2::bigint > 0 AND COALESCE(a.user_id, mach.owner_user_id) IS NOT NULL AND COALESCE(a.user_id, mach.owner_user_id) <> $2 THEN a.name
-		         ELSE a.name || '@' || mach.name
-		       END
-		FROM unnest($1::bigint[]) AS t(tid)
-		JOIN LATERAL (
-		    SELECT id, kind, author_agent
-		    FROM messages
-		    WHERE thread_id = t.tid
-		      AND deleted_at IS NULL
-		      AND archived_at IS NULL
-		      AND NOT (
-		          kind = 'system'
-		          AND event = 'goal'
-		          AND (event_data->>'confirmed' = 'true' OR event_data->>'reconfirme' = 'true')
-		      )
-		    ORDER BY id DESC
-		    LIMIT 1
-		) m ON true
-		LEFT JOIN agents a ON a.id = m.author_agent
-		LEFT JOIN machines mach ON mach.id = a.machine_id
-	`, threadIDs, viewerUserID); err == nil {
-		defer rows.Close()
-		var rawLast []threadListRawLastMessage
+	if rows, err := rt.deps.Messaging.ListThreadLastMessagesRaw(ctx, threadIDs, viewerUserID); err == nil {
+		rawLast := make([]threadListRawLastMessage, 0, len(rows))
 		var foreignLastIDs []int64
-		for rows.Next() {
-			var r threadListRawLastMessage
-			if err := rows.Scan(&r.tid, &r.mid, &r.kind, &r.agentID, &r.aType, &r.ownerID, &r.author); err != nil {
-				continue
+		for _, row := range rows {
+			r := threadListRawLastMessage{
+				tid:     row.ThreadID,
+				mid:     row.MessageID,
+				kind:    row.Kind,
+				agentID: row.AgentID,
+				aType:   row.AgentType,
+				ownerID: row.OwnerID,
+				author:  row.Author,
 			}
 			if r.isForeignAgent(viewerUserID) {
 				if _, ok := agentsMap[*r.agentID]; !ok {
@@ -217,7 +153,7 @@ func (rt *Router) loadThreadListLastMessages(ctx context.Context, viewerUserID i
 // thread's goal review timestamp in one bulk pass.
 func (rt *Router) loadThreadListGoalCounts(ctx context.Context, items []domain.ThreadDetail) map[int64]int {
 	goalMsgsSince := make(map[int64]int)
-	if rt.deps.DB == nil {
+	if rt.deps.Messaging == nil {
 		return goalMsgsSince
 	}
 	goalThreadIDs := make([]int64, 0, len(items))
@@ -229,24 +165,9 @@ func (rt *Router) loadThreadListGoalCounts(ctx context.Context, items []domain.T
 		}
 	}
 	if len(goalThreadIDs) > 0 {
-		if rows, err := rt.deps.DB.Query(ctx, `
-			SELECT g.tid, COUNT(m.id)::int
-			FROM unnest($1::bigint[], $2::timestamptz[]) AS g(tid, since_at)
-			LEFT JOIN messages m
-			  ON m.thread_id = g.tid
-			 AND m.created_at > g.since_at
-			 AND m.kind <> 'system'
-			 AND m.deleted_at IS NULL
-			 AND m.archived_at IS NULL
-			GROUP BY g.tid
-		`, goalThreadIDs, goalReviewedAts); err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var tid int64
-				var c int
-				if err := rows.Scan(&tid, &c); err == nil {
-					goalMsgsSince[tid] = c
-				}
+		if rows, err := rt.deps.Messaging.ListThreadGoalMessageCounts(ctx, goalThreadIDs, goalReviewedAts); err == nil {
+			for _, r := range rows {
+				goalMsgsSince[r.ThreadID] = r.Count
 			}
 		}
 	}
@@ -256,28 +177,15 @@ func (rt *Router) loadThreadListGoalCounts(ctx context.Context, items []domain.T
 // loadThreadListNextWakeups loads the next active wakeup per thread.
 func (rt *Router) loadThreadListNextWakeups(ctx context.Context, threadIDs []int64) map[int64]threadNextWakeupResponse {
 	nextWakeups := make(map[int64]threadNextWakeupResponse)
-	if rt.deps.DB == nil {
+	if rt.deps.Messaging == nil {
 		return nextWakeups
 	}
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT DISTINCT ON (thread_id) thread_id, next_fire_at, body,
-		       (interval_seconds IS NOT NULL OR days IS NOT NULL) AS recurring
-		FROM wakeups
-		WHERE thread_id = ANY($1::bigint[]) AND state = 'active' AND next_fire_at IS NOT NULL
-		ORDER BY thread_id, next_fire_at ASC
-	`, threadIDs); err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var tid int64
-			var at time.Time
-			var body string
-			var recurring bool
-			if err := rows.Scan(&tid, &at, &body, &recurring); err == nil {
-				nextWakeups[tid] = threadNextWakeupResponse{
-					At:        at.UTC().Format(time.RFC3339Nano),
-					Body:      body,
-					Recurring: recurring,
-				}
+	if rows, err := rt.deps.Messaging.ListThreadNextWakeupsRaw(ctx, threadIDs); err == nil {
+		for _, r := range rows {
+			nextWakeups[r.ThreadID] = threadNextWakeupResponse{
+				At:        r.NextFireAt.UTC().Format(time.RFC3339Nano),
+				Body:      r.Body,
+				Recurring: r.Recurring,
 			}
 		}
 	}

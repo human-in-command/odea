@@ -133,8 +133,9 @@ func sessionAnswer(now time.Time, in sessionLiveStateInput) domain.SessionAnswer
 // one reason, and the end of it or its start when the readings carry one.
 // until is null when no pause end time was recorded.
 type sessionAnswerView struct {
-	Reason string  `json:"reason"`
-	Until  *string `json:"until"`
+	Reason string `json:"reason"`
+	// end of the pause that stops the subscription, when a reading carries one
+	Until *string `json:"until"`
 }
 
 // sessionAnswerJSON: the reason to show, or nil when the session will answer. The
@@ -224,6 +225,13 @@ func sessionHasActivePushDeliverer(now time.Time, endedAt *time.Time, deliverer 
 		return true
 	}
 	return false
+}
+
+func sessionWarningCodePtr(in domain.SessionWarningInput) *string {
+	if code := domain.SessionWarningCode(in); code != "" {
+		return ptrOf(string(code))
+	}
+	return nil
 }
 
 func parseSessionCapabilitiesRaw(raw []byte) (present map[string]json.RawMessage, missing map[string]string) {

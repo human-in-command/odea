@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -11,16 +10,6 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
-
-// quotaAccountScan is one scanned row of the tool_accounts query of handleUIQuotas.
-type quotaAccountScan struct {
-	id                                                               int64
-	provider, label, typ, billingTier, billingTierOverride, pref, ky string
-	billingTierOverrideAt                                            *time.Time
-	capsRaw                                                          []byte
-	manualOnly, suspended                                            bool
-	autoPickState                                                    string
-}
 
 // quotaDedupEntry is the best deduplicated reading of one (account, scope, window).
 type quotaDedupEntry struct {
@@ -60,8 +49,8 @@ func quotaAccountCaps(capsRaw []byte) quotaCaps {
 }
 
 // newQuotaAccountEntry builds the response entry of one scanned account row.
-func newQuotaAccountEntry(s quotaAccountScan, caps quotaCaps) *uiQuotaAccountItem {
-	provLabel := providerDisplayLabel(s.provider)
+func newQuotaAccountEntry(s ports.UIQuotaAccountRow, caps quotaCaps) *uiQuotaAccountItem {
+	provLabel := providerDisplayLabel(s.Provider)
 	if pl := caps.ProviderLabel; strings.TrimSpace(pl) != "" {
 		provLabel = pl
 	} else if pl := caps.ProviderLabelAlt; strings.TrimSpace(pl) != "" {
@@ -71,25 +60,25 @@ func newQuotaAccountEntry(s quotaAccountScan, caps quotaCaps) *uiQuotaAccountIte
 	if p := caps.Plan; strings.TrimSpace(p) != "" {
 		planVal = &p
 	}
-	detectedTier := domain.NormalizeBillingTier(domain.BillingTier(s.billingTier), s.typ)
-	effectiveTier := domain.EffectiveBillingTier(detectedTier, domain.BillingTier(s.billingTierOverride))
+	detectedTier := domain.NormalizeBillingTier(s.BillingTier, string(s.Type))
+	effectiveTier := domain.EffectiveBillingTier(detectedTier, s.BillingTierOverride)
 	return &uiQuotaAccountItem{
-		ID:                    s.id,
-		Provider:              s.provider,
+		ID:                    s.ID,
+		Provider:              s.Provider,
 		ProviderLabel:         provLabel,
-		Label:                 s.label,
-		Type:                  domain.ToolAccountType(s.typ),
+		Label:                 s.Label,
+		Type:                  s.Type,
 		BillingTier:           effectiveTier,
 		DetectedBillingTier:   detectedTier,
-		BillingTierOverride:   sessionBillingTierPtr(domain.BillingTier(s.billingTierOverride)),
+		BillingTierOverride:   sessionBillingTierPtr(s.BillingTierOverride),
 		EffectiveBillingTier:  effectiveTier,
-		BillingTierOverrideAt: usageTimeStrPtr(s.billingTierOverrideAt),
-		PreferredTool:         usageStrPtr(s.pref),
-		Key:                   s.ky,
+		BillingTierOverrideAt: usageTimeStrPtr(s.BillingTierOverrideAt),
+		PreferredTool:         usageStrPtr(s.PreferredTool),
+		Key:                   s.Key,
 		Plan:                  planVal,
-		ManualOnly:            s.manualOnly,
-		Suspended:             s.suspended,
-		AutoPick:              domain.EffectiveAutoPick(s.autoPickState, effectiveTier),
+		ManualOnly:            s.ManualOnly,
+		Suspended:             s.Suspended,
+		AutoPick:              domain.EffectiveAutoPick(s.AutoPickState, effectiveTier),
 		Machines:              extractAccountMachinesJSON(caps.Raw),
 		Quotas:                make([]uiQuotaWindowItem, 0),
 		Windows:               make([]uiQuotaWindowItem, 0),
@@ -98,43 +87,22 @@ func newQuotaAccountEntry(s quotaAccountScan, caps quotaCaps) *uiQuotaAccountIte
 
 // loadQuotaAccounts reads the owner's tool accounts, in provider/label/id order.
 func (rt *Router) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaAccount, error) {
-	accRows, err := rt.deps.DB.Query(ctx, `
-		SELECT ta.id, ta.provider, ta.label, ta.type, ta.billing_tier, COALESCE(ta.billing_tier_override, ''), ta.billing_tier_override_at,
-		       COALESCE(ta.preferred_tool, ''), ta.key, ta.capabilities,
-		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
-		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
-		       COALESCE(taap.state, '') AS auto_pick_state
-		FROM tool_accounts ta
-		LEFT JOIN tool_account_choices tac
-		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
-		LEFT JOIN tool_account_choices tas
-		       ON tas.tool_account_id = ta.id AND tas.kind = 'suspended'
-		LEFT JOIN tool_account_choices taap
-		       ON taap.tool_account_id = ta.id AND taap.kind = 'auto_pick'
-		WHERE ta.owner_user_id = $1
-		ORDER BY ta.provider ASC, ta.label ASC, ta.id ASC
-	`, userID)
+	rows, err := rt.deps.UI.ListUIQuotaAccounts(ctx, userID)
 	if err != nil {
-		return nil, fmt.Errorf("list tool accounts: %w", err)
+		return nil, err
 	}
-	defer accRows.Close()
-
-	accounts := make([]quotaAccount, 0)
-	for accRows.Next() {
-		var s quotaAccountScan
-		if err := accRows.Scan(&s.id, &s.provider, &s.label, &s.typ, &s.billingTier, &s.billingTierOverride, &s.billingTierOverrideAt, &s.pref, &s.ky, &s.capsRaw, &s.manualOnly, &s.suspended, &s.autoPickState); err != nil {
-			return nil, fmt.Errorf("scan tool account: %w", err)
+	accounts := make([]quotaAccount, 0, len(rows))
+	for _, s := range rows {
+		if domain.IsHiddenDefaultAccount(s.Provider, s.Key, string(s.Type)) {
+			continue
 		}
-		caps := quotaAccountCaps(s.capsRaw)
+		caps := quotaAccountCaps(s.CapabilitiesRaw)
 		accounts = append(accounts, quotaAccount{
 			entry:    newQuotaAccountEntry(s, caps),
 			caps:     caps,
-			capsRaw:  s.capsRaw,
-			provider: s.provider,
+			capsRaw:  s.CapabilitiesRaw,
+			provider: s.Provider,
 		})
-	}
-	if err := accRows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate tool accounts: %w", err)
 	}
 	return accounts, nil
 }
@@ -177,62 +145,40 @@ func betterQuotaWindow(candidate, prev quotaDedupEntry) bool {
 // loadQuotaWindows reads the owner's quota rows and dedups them per
 // (account, scope, window), keeping the best reading.
 func (rt *Router) loadQuotaWindows(ctx context.Context, userID int64, now time.Time, known map[int64]struct{}) (map[int64]map[string]quotaDedupEntry, map[int64][]string, error) {
-	qRows, err := rt.deps.DB.Query(ctx, `
-		SELECT q.tool_account_id, q.scope, q.window_name, q.utilization,
-		       q.resets_at, q.measured_at, q.source, q.reliability, q.machine
-		FROM quotas q
-		JOIN tool_accounts ta ON ta.id = q.tool_account_id
-		WHERE ta.owner_user_id = $1
-		ORDER BY q.tool_account_id ASC, q.scope ASC, q.window_name ASC
-	`, userID)
+	qRows, err := rt.deps.UI.ListUIQuotaWindows(ctx, userID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("list quotas: %w", err)
+		return nil, nil, err
 	}
-	defer qRows.Close()
 
 	dedupByAcc := make(map[int64]map[string]quotaDedupEntry)
 	dedupOrder := make(map[int64][]string)
 	scopesSet := make(map[string]struct{})
-	for qRows.Next() {
-		var (
-			accID                          int64
-			scope, windowName, source, rel string
-			util                           *float64
-			resetsAt                       *time.Time
-			measuredAt                     time.Time
-			machine                        *string
-		)
-		if err := qRows.Scan(&accID, &scope, &windowName, &util, &resetsAt, &measuredAt, &source, &rel, &machine); err != nil {
-			return nil, nil, fmt.Errorf("scan quota: %w", err)
-		}
+	for _, q := range qRows {
 		// A window whose reset has already elapsed carries no current signal:
 		// no post-reset measurement has replaced the row yet, so serving it
 		// would pin a stale 100% alert on the UI (same rule as the domain's
 		// credit switch, see domain/credit_switch.go singleAccountHasRoomForCause).
-		if resetsAt != nil && !resetsAt.After(now) {
+		if q.ResetsAt != nil && !q.ResetsAt.After(now) {
 			continue
 		}
-		if normScope := strings.ToLower(strings.TrimSpace(scope)); normScope != "" {
+		if normScope := strings.ToLower(strings.TrimSpace(q.Scope)); normScope != "" {
 			scopesSet[normScope] = struct{}{}
 		}
-		if _, ok := known[accID]; !ok {
+		if _, ok := known[q.ToolAccountID]; !ok {
 			continue
 		}
-		dedupKey, candidate := quotaWindowCandidate(scope, windowName, source, rel, util, resetsAt, measuredAt, machine)
-		byKey := dedupByAcc[accID]
+		dedupKey, candidate := quotaWindowCandidate(q.Scope, q.WindowName, q.Source, q.Reliability, q.Utilization, q.ResetsAt, q.MeasuredAt, q.Machine)
+		byKey := dedupByAcc[q.ToolAccountID]
 		if byKey == nil {
 			byKey = make(map[string]quotaDedupEntry)
-			dedupByAcc[accID] = byKey
+			dedupByAcc[q.ToolAccountID] = byKey
 		}
 		if prev, exists := byKey[dedupKey]; !exists {
 			byKey[dedupKey] = candidate
-			dedupOrder[accID] = append(dedupOrder[accID], dedupKey)
+			dedupOrder[q.ToolAccountID] = append(dedupOrder[q.ToolAccountID], dedupKey)
 		} else if betterQuotaWindow(candidate, prev) {
 			byKey[dedupKey] = candidate
 		}
-	}
-	if err := qRows.Err(); err != nil {
-		return nil, nil, fmt.Errorf("iterate quotas: %w", err)
 	}
 	_ = scopesSet
 	return dedupByAcc, dedupOrder, nil
@@ -278,8 +224,7 @@ func (rt *Router) handleUIQuotas(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	if err := rt.requireDB(); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if !rt.ensureUIService(w, r) {
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
@@ -315,8 +260,7 @@ func (rt *Router) handleUIQuotasHistory(w http.ResponseWriter, r *http.Request) 
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	if err := rt.requireDB(); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if !rt.ensureUIService(w, r) {
 		return
 	}
 	sinceMin := queryInt(r, "since", 120)
@@ -328,49 +272,22 @@ func (rt *Router) handleUIQuotasHistory(w http.ResponseWriter, r *http.Request) 
 	}
 	now := rt.deps.Clock.Now().UTC()
 	since := now.Add(-time.Duration(sinceMin) * time.Minute)
-	points := make([]uiQuotaHistoryPoint, 0)
-
-	rows, err := rt.deps.DB.Query(r.Context(), `
-		SELECT tool_account_id, scope, window_name, utilization, resets_at, measured_at
-		FROM (
-			SELECT id, tool_account_id, scope, window_name, utilization, resets_at, measured_at
-			FROM quota_history
-			WHERE owner_user_id = $1 AND measured_at >= $2
-			ORDER BY measured_at DESC, id DESC
-			LIMIT 20000
-		) recent
-		ORDER BY measured_at ASC, id ASC
-	`, actor.UserID, since)
+	rows, err := rt.deps.UI.ListUIQuotaHistory(r.Context(), actor.UserID, since)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("query quota history: %w", err))
+		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			accID             int64
-			scope, windowName string
-			util              *float64
-			resetsAt          *time.Time
-			measuredAt        time.Time
-		)
-		if err := rows.Scan(&accID, &scope, &windowName, &util, &resetsAt, &measuredAt); err != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("scan quota history: %w", err))
-			return
-		}
+	points := make([]uiQuotaHistoryPoint, 0, len(rows))
+	for _, row := range rows {
 		points = append(points, uiQuotaHistoryPoint{
-			AccountID:     accID,
-			ToolAccountID: accID,
-			Scope:         scope,
-			Window:        normalizeQuotaWindow(windowName),
-			Utilization:   util,
-			ResetsAt:      nullableTimeStr(resetsAt),
-			MeasuredAt:    measuredAt.UTC().Format(time.RFC3339Nano),
+			AccountID:     row.ToolAccountID,
+			ToolAccountID: row.ToolAccountID,
+			Scope:         row.Scope,
+			Window:        normalizeQuotaWindow(row.WindowName),
+			Utilization:   row.Utilization,
+			ResetsAt:      nullableTimeStr(row.ResetsAt),
+			MeasuredAt:    row.MeasuredAt.UTC().Format(time.RFC3339Nano),
 		})
-	}
-	if err := rows.Err(); err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("iterate quota history: %w", err))
-		return
 	}
 
 	WriteJSON(w, http.StatusOK, uiQuotaHistoryResponse{

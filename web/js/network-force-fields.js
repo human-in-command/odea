@@ -14,7 +14,7 @@ import { graph } from './network-graph.js';
 import { radiusOf } from './network-sizes.js';
 import { rendered } from './network-renders.js';
 import { teamGroups } from './share-pure.js';
-import { windowCleanH } from './network.js';
+import { getWindowHours } from './network-view-state.js';
 
 /**
  * The graph forces according to the rendering. Advanced, Simple, Islands: threads -150,
@@ -42,17 +42,8 @@ export function adjustForces(G) {
  * @typedef {D3Force & { t?: number }} D3TimedForce
  */
 
-/** Set the forces of the force graph `G` (called once, at scene start). */
-export function installForces(G) {
-  // Organization by thread: threads are the anchors: charge -150 against -50 for sessions,
-  // short links (40) pulling each thread to the center of its participants; a radial force
-  // attracts active threads to the center, leaves paused ones halfway and pushes off ones to
-  // the edge. Sessions follow their links: a very connected session places itself between
-  // its threads.
-  // Repulsions are softened (threads -150, sessions -50; before -400/-60): the
-  // thread/session gap goes from 6.7x to 3x, the scene tightens without piling up.
-  adjustForces(G);
-  G.cooldownTime(4000);
+/** The force `organiser`: centering, thread radius, isolated sessions. */
+function organizeForce() {
   // A d3 force is a function with `initialize`: no need for the d3 handle to set one.
   const organize = /** @type {D3Force} */ ((alpha) => {
     for (const n of organize.nodes || []) {
@@ -102,7 +93,11 @@ export function installForces(G) {
     }
   });
   organize.initialize = (nodes) => { organize.nodes = nodes; };
-  G.d3Force('organiser', organize);
+  return organize;
+}
+
+/** The force `ecart` (Plain only): two nodes keep a gap. */
+function gapForce() {
   // ("Plain" rendering): two nodes do not overlap: a gap of 20 more than their radii, on
   // both sides (34 before). No effect in other renderings.
   const gap = /** @type {D3Force} */ (() => {
@@ -123,13 +118,21 @@ export function installForces(G) {
     }
   });
   gap.initialize = (nodes) => { gap.nodes = nodes; };
-  G.d3Force('ecart', gap);
+  return gap;
+}
+
+/** The force `arbre` (Plain only): sisters fan out, the grandparent pushes the branch. */
+function treeForce() {
   // the tree: sisters spread as a fan, the grandparent pushes the branch outward
   // (`network-pure.treeStrength`). Plain only.
   const treePushed = treeStrength(() => graph.hier);
   const tree = (alpha) => { if (rendered().epure) treePushed(alpha); };
   tree.initialize = (nodes) => treePushed.initialize(nodes);
-  G.d3Force('arbre', tree);
+  return tree;
+}
+
+/** The force `depot`: the sessions of a repository gather, repositories move apart. */
+function repoForce() {
   // a light force brings the sessions of one repository toward their common center: enough
   // for the envelope to read, not enough to freeze the layout (thread links remain masters).
   const repo = /** @type {D3Force} */ ((alpha) => {
@@ -154,7 +157,7 @@ export function installForces(G) {
     // diverge (18 repositories, nodes at 10^8); it is capped (`network-pure.separateRepos`)
     // and cut beyond 8 repositories or from 7 days, where cohesion alone keeps repositories
     // readable.
-    if (!separationOn(gs.length, windowCleanH)) return;
+    if (!separationOn(gs.length, getWindowHours())) return;
     // The displayed circle, pushed apart in the screen plane (circles face the camera: a gap
     // in depth does not separate them to the eye).
     const view = graph.G ? graph.G.camera().getWorldDirection(new graph.V.THREE.Vector3()) : null;
@@ -163,7 +166,11 @@ export function installForces(G) {
     separateRepos(gs.map((g) => ({ ...g.env, noeuds: g.noeuds.filter((n) => !n.__ancree) })), alpha, view);
   });
   repo.initialize = (nodes) => { repo.nodes = nodes; };
-  G.d3Force('depot', repo);
+  return repo;
+}
+
+/** The force `equipe`: the liaison and the shared threads of its team come closer. */
+function teamForce() {
   // the liaison and the shared threads of its team come closer, gently: the team ring reads
   // without freezing the scene.
   const team = /** @type {D3Force} */ ((alpha) => {
@@ -177,7 +184,11 @@ export function installForces(G) {
     }
   });
   team.initialize = (nodes) => { team.nodes = nodes; };
-  G.d3Force('equipe', team);
+  return team;
+}
+
+/** The force `arrivee`: what settles after an arrival goes at bounded speed. */
+function arrivalForce() {
   // what settles after an arrival goes at bounded speed: set last, this force applies after
   // the others, before friction.
   const arrival = /** @type {D3Force} */ (() => {
@@ -189,7 +200,11 @@ export function installForces(G) {
     }
   });
   arrival.initialize = (nodes) => { arrival.nodes = nodes; };
-  G.d3Force('arrivee', arrival);
+  return arrival;
+}
+
+/** The force `g5`: each node slides toward its layout place, by the clock. */
+function g5Force() {
   // each node slides toward its layout place, by the clock (about half a second, whatever
   // the frame rate); `finishG5` places it exactly on stop.
   const g5 = /** @type {D3TimedForce} */ (() => {
@@ -204,5 +219,25 @@ export function installForces(G) {
     }
   });
   g5.initialize = (nodes) => { g5.nodes = nodes; g5.t = performance.now(); };
-  G.d3Force('g5', g5);
+  return g5;
+}
+
+/** Set the forces of the force graph `G` (called once, at scene start). */
+export function installForces(G) {
+  // Organization by thread: threads are the anchors: charge -150 against -50 for sessions,
+  // short links (40) pulling each thread to the center of its participants; a radial force
+  // attracts active threads to the center, leaves paused ones halfway and pushes off ones to
+  // the edge. Sessions follow their links: a very connected session places itself between
+  // its threads.
+  // Repulsions are softened (threads -150, sessions -50; before -400/-60): the
+  // thread/session gap goes from 6.7x to 3x, the scene tightens without piling up.
+  adjustForces(G);
+  G.cooldownTime(4000);
+  G.d3Force('organiser', organizeForce());
+  G.d3Force('ecart', gapForce());
+  G.d3Force('arbre', treeForce());
+  G.d3Force('depot', repoForce());
+  G.d3Force('equipe', teamForce());
+  G.d3Force('arrivee', arrivalForce());
+  G.d3Force('g5', g5Force());
 }

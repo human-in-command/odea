@@ -11,6 +11,7 @@
  */
 
 import { api, copyNotice, clear, copyText, errorBox, h } from './core.js';
+import { bindMenu } from './menu.js';
 import { toRedraw, bubble, reactionPath, tagLabel, filterEmojis, action, QUICK_SET,
   emojiLabel, canReact, setOnes, fingerprint, computePalettePosition } from './reactions-pure.js';
 import { awaitingDelivery } from './events-pure.js';
@@ -127,18 +128,20 @@ async function react(m, emoji) {
 
 // -- the palette ----------------------------------------------------------------------
 
-let open = null;   // { pal, ancre, voile, msg }
+let open = null;   // { pal, ancre, voile, msg, ctrl }
 
-export function closePalette() {
+function closePalette(restoreFocus = false) {
   if (!open) return;
-  const { pal: palette, ancre: anchor, voile: veil, msg } = open;
+  const { pal: palette, ancre: anchor, voile: veil, msg, ctrl } = open;
   open = null;
+  if (ctrl) ctrl.close(false);
   palette.remove();
   if (veil) veil.remove();
   if (msg) msg.classList.remove('rx-leve', 'hovered');
   if (anchor) {
     anchor.classList.remove('ouvert');
     anchor.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && anchor.isConnected) anchor.focus({ preventScroll: true });
   }
 }
 
@@ -247,15 +250,6 @@ function paletteEl(m, tel, onResize) {
   });
   line.appendChild(moreBtn);
 
-  line.addEventListener('keydown', (ev) => {
-    const bs = [...line.querySelectorAll('button')];
-    const i = bs.indexOf(document.activeElement);
-    if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
-      ev.preventDefault();
-      const j = (i + (ev.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length;
-      bs[j].focus();
-    }
-  });
   const palette = h('div', { class: 'rx-palette' + (tel ? ' tel' : '') }, line, lib, fullWrap);
   palette.addEventListener('click', (ev) => ev.stopPropagation());
   return palette;
@@ -304,9 +298,27 @@ export function openPalette(m, anchor) {
     target.setAttribute('aria-expanded', 'true');
   }
   el.classList.add('hovered');
-  open = { pal: palette, ancre: target, voile: null, msg: el, portal: true };
-  const first = palette.querySelector('button');
-  if (first) first.focus({ preventScroll: true });
+  const ctrl = bindMenu({
+    trigger: target,
+    panel: palette,
+    role: null,
+    orientation: 'horizontal',
+    itemSelector: '.ligne > button',
+    portal: true,
+    closeOnItemClick: false,
+    closeOnScroll: true,
+    closeOnResize: true,
+    outsideIgnore: '.rx-palette',
+    manageHidden: false,
+    bindTriggerClick: false,
+    bindTriggerKeyDown: false,
+    focusOnOpen: false,
+    onClose: ({ restoreFocus }) => {
+      if (open && open.pal === palette) closePalette(restoreFocus);
+    },
+  });
+  open = { pal: palette, ancre: target, voile: null, msg: el, portal: true, ctrl };
+  ctrl.open({ trigger: target, focus: true });
 }
 
 // The text copied by "Copy the text", per displayed message (set by longPress; messages.js
@@ -351,7 +363,23 @@ function openPhone(m, el) {
     palette.appendChild(c);
   }
   el.appendChild(palette);
-  open = { pal: palette, ancre: null, voile: veil, msg: el, portal: false };
+  const ctrl = bindMenu({
+    panel: palette,
+    role: null,
+    orientation: 'horizontal',
+    itemSelector: '.ligne > button',
+    closeOnItemClick: false,
+    outsideIgnore: '.rx-palette',
+    manageHidden: false,
+    bindTriggerClick: false,
+    bindTriggerKeyDown: false,
+    focusOnOpen: false,
+    onClose: () => {
+      if (open && open.pal === palette) closePalette(false);
+    },
+  });
+  open = { pal: palette, ancre: null, voile: veil, msg: el, portal: false, ctrl };
+  ctrl.open({ focus: false });
 }
 
 /**
@@ -384,25 +412,6 @@ export function longPress(el, m, text) {
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, cancel);
   el.addEventListener('contextmenu', (ev) => { if (open && open.msg === el) ev.preventDefault(); });
 }
-
-document.addEventListener('click', (ev) => {
-  const target = /** @type {Element} */ (ev.target);
-  if (open && !(target.closest && target.closest('.rx-palette'))) closePalette();
-});
-document.addEventListener('keydown', (ev) => {
-  if (ev.key !== 'Escape' || !open) return;
-  const anchor = open.ancre;
-  closePalette();
-  if (anchor && anchor.isConnected) anchor.focus({ preventScroll: true });
-});
-document.addEventListener('scroll', (ev) => {
-  if (!open || !open.portal) return;
-  if (ev.target && open.pal.contains(ev.target)) return;
-  closePalette();
-}, true);
-window.addEventListener('resize', () => {
-  if (open && open.portal) closePalette();
-});
 
 // -- at the thread heartbeat ------------------------------------------------------------
 

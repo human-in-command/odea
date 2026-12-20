@@ -166,6 +166,13 @@ type Thread struct {
 	CreatorAbsent  bool
 }
 
+// PublishesToTeamChannel reports whether events for this thread may fan out
+// to the shared team channel. Participant-restricted threads stay scoped to
+// their participants.
+func (t Thread) PublishesToTeamChannel() bool {
+	return t.TeamID != nil && *t.TeamID > 0 && (t.TeamVisibility == "" || t.TeamVisibility == "team")
+}
+
 // ThreadParticipant represents an agent (and optional session) participating in a thread.
 type ThreadParticipant struct {
 	ID          int64
@@ -191,7 +198,7 @@ func (p ThreadParticipant) Handle() string {
 		return ""
 	}
 	if IsHumanAgentType(p.AgentType) {
-		return p.AgentName + "@agora"
+		return FormatHumanHandle(p.AgentName)
 	}
 	if p.MachineName == "" {
 		return p.AgentName
@@ -426,7 +433,7 @@ func (u UnreceivedMessage) FormatLineForViewer(viewerUserID int64) string {
 			who = ResolvePublicAgentName(PublicAgentNameInput{AgentType: u.AuthorType}).Name
 		}
 	} else if isHuman {
-		who = u.AuthorName + "@agora"
+		who = FormatHumanHandle(u.AuthorName)
 	} else if u.AuthorMachine != "" {
 		who = u.AuthorName + "@" + u.AuthorMachine
 	}

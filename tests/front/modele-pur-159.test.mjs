@@ -48,9 +48,9 @@ test('libelleModele (puces, camemberts « Par modèle ») dit comme la pastille'
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../../web/js/core.js', import.meta.url), 'utf8');
   assert.match(src, /export function modelLabel\(m\) \{ return briefLabel\(m\); \}/);
-  const sess = readFileSync(new URL('../../web/js/usage.js', import.meta.url), 'utf8');
-  assert.match(sess, /of: \(s\) => modelReasoningKey\(s\.model, effectiveReasoning\(s\)\)/);
-  assert.match(sess, /name: \(k\) => modelReasoningLabel\(k, modelLabel\)/);
+  const { baseModel } = await import('../../web/js/model-pure.js');
+  assert.equal(baseModel('claude-sonnet-5-5-medium'), 'claude-sonnet-5-5');
+  assert.equal(baseModel('claude-opus-5-5-fast'), 'claude-opus-5-5-fast');
   // catalog entries keep their declared label
   assert.equal(briefLabel({ id: 'claude-sonnet-5-5', libelle: 'Sonnet maison' }), 'Sonnet maison');
 });
@@ -115,8 +115,8 @@ test('all session pill surfaces pass the resolved Odea level to modelBadge / mod
   assert.match(networkSrc, /requested_level: s\.requested_level/);
   // the session card (and its model pill) lives in network-tags.js, cut out of network-scene.js
   assert.match(read('network-tags.js'), /modelPill\(s\.model \|\| \(m && m\.model\), s\.effort, s\)/);
-  // Consumption table intentionally shows model · reasoning instead of masking behind s.level (#437).
-  assert.match(read('usage.js'), /modelBadge\(baseModel\(s\.model\),\s*sessionReasoningSummary\(s\)\s*\?/);
+  // Usage exploration sessions render the unified model/level pill via modelPill.
+  assert.match(read('usage-explore-sessions.js'), /modelPill\(s\.model,.*s\.level\)/);
   assert.match(read('participants.js'), /tier \|\| modelBadge\(p\.model, p\.effort, p\)/);
   assert.match(read('thread.js'), /p\.model, p\.effort, p\.level/);
 });

@@ -1,0 +1,123 @@
+package app
+
+import (
+	"context"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+	"odea/shared/apiv3"
+)
+
+// AddDeckGlobalRemarkResult holds the created global deck remark and its
+// author identity.
+type AddDeckGlobalRemarkResult struct {
+	RemarkID int64
+	Round    int
+	Body     string
+	Author   domain.ActorIdentity
+	At       time.Time
+}
+
+// LoadDeckRemarkPage reads one page of the remarks of deckID in id order from
+// the threads actor can read, together with the total readable remark count.
+func (s *ContentService) LoadDeckRemarkPage(ctx context.Context, actor domain.Actor, threadID, deckID, afterID int64, limit int) ([]ports.DeckRemarkRow, int, error) {
+	candidateTIDs, err := s.repo.ListDeckRemarkThreadIDs(ctx, deckID)
+	if err != nil {
+		return nil, 0, err
+	}
+	readableMap, err := s.FilterReadableThreadIDs(ctx, actor, threadID, candidateTIDs)
+	if err != nil {
+		return nil, 0, err
+	}
+	readableTIDs := make([]int64, 0, len(readableMap))
+	for tid, ok := range readableMap {
+		if ok {
+			readableTIDs = append(readableTIDs, tid)
+		}
+	}
+	total, _ := s.repo.CountDeckRemarksByThreads(ctx, deckID, readableTIDs)
+	items, err := s.repo.ListDeckRemarkItems(ctx, deckID, readableTIDs, afterID, limit+1)
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+// AddDeckGlobalRemark appends a deck-wide remark in the deck's current round.
+func (s *ContentService) AddDeckGlobalRemark(ctx context.Context, deckID, threadID int64, rawBody string, byAgent int64, bySession *int64) (AddDeckGlobalRemarkResult, error) {
+	text := strings.TrimSpace(rawBody)
+	if text == "" || utf8.RuneCountInString(text) > domain.RemarkBodyMaxLen {
+		return AddDeckGlobalRemarkResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Remark body must be 1..200,000 characters.", "Provide a non-empty remark body.")
+	}
+	now := s.clock.Now().UTC()
+	remarkID, remarkRound, err := s.repo.InsertDeckGlobalRemark(ctx, deckID, threadID, text, byAgent, bySession, now)
+	if err != nil {
+		return AddDeckGlobalRemarkResult{}, err
+	}
+	author, _ := s.repo.GetAgentIdentity(ctx, byAgent)
+	author.SessionID = bySession
+	return AddDeckGlobalRemarkResult{
+		RemarkID: remarkID,
+		Round:    remarkRound,
+		Body:     text,
+		Author:   author,
+		At:       now,
+	}, nil
+}
+
+// ResolveParentRemarkAnchor loads the anchor of replyTo on blockID when a
+// reply did not supply its own anchor, inheriting anchorVersion when unset and
+// only when actor can read both the current thread and the parent remark's thread.
+func (s *ContentService) ResolveParentRemarkAnchor(ctx context.Context, actor domain.Actor, threadID, replyTo, blockID int64, anchorVersion *int) ([]byte, *int, bool) {
+	if replyTo <= 0 {
+		return nil, anchorVersion, false
+	}
+	parentThreadID, anchor, parentVer, found, err := s.repo.GetParentBlockRemarkAnchor(ctx, replyTo, blockID)
+	if err != nil || !found || parentThreadID <= 0 {
+		return nil, anchorVersion, false
+	}
+	checkIDs := []int64{parentThreadID}
+	if threadID > 0 {
+		checkIDs = append(checkIDs, threadID)
+	}
+	readable, err := s.FilterReadableThreadIDs(ctx, actor, 0, checkIDs)
+	if err != nil || !readable[parentThreadID] || (threadID > 0 && !readable[threadID]) {
+		return nil, anchorVersion, false
+	}
+	if anchorVersion == nil {
+		anchorVersion = parentVer
+	}
+	return anchor, anchorVersion, true
+}
+
+// LoadOpenHumanDeckRemarks loads unresolved remarks authored by humanAgentIDs
+// on deckID in threadID, optionally scoped to remarks created after sinceRemID
+// and filtered for guest gateways when one is active on the thread.
+func (s *ContentService) LoadOpenHumanDeckRemarks(ctx context.Context, deckID, threadID int64, humanAgentIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error) {
+	if len(humanAgentIDs) == 0 {
+		return nil, nil
+	}
+	allMyRemarks, err := s.repo.ListOpenHumanDeckRemarks(ctx, deckID, threadID, humanAgentIDs)
+	if err != nil {
+		return nil, err
+	}
+	myRemarks := allMyRemarks
+	if sinceRemID != nil {
+		filtered := make([]domain.BlockRemark, 0, len(allMyRemarks))
+		for _, rm := range allMyRemarks {
+			if rm.ID > *sinceRemID {
+				filtered = append(filtered, rm)
+			}
+		}
+		if len(filtered) > 0 {
+			myRemarks = filtered
+		}
+	}
+	if hasGW, gwErr := s.ThreadHasActiveGateway(ctx, threadID); gwErr == nil && hasGW {
+		myRemarks = domain.FilterDeckRemarksForGateway(myRemarks, threadID)
+	}
+	return myRemarks, nil
+}

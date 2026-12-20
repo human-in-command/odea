@@ -1,0 +1,130 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+)
+
+func (r *ContentRepo) GetProposalDetail(ctx context.Context, threadID, proposalID int64) (ports.ProposalDetailRecord, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	var (
+		rec        ports.ProposalDetailRecord
+		authorName string
+		authorType string
+	)
+	err := q.QueryRow(ctx, `
+		SELECT p.id, p.block_id, p.deck_id, p.thread_id, p.operation, p.content, p.caption, p.reason,
+		       p.version_base, p.state, p.by_agent, p.by_session, p.at,
+		       p.decided_by, p.decided_at, p.decision_reason, p.result_version,
+		       COALESCE(a.name, ''), COALESCE(a.agent_type, ''), ad.name,
+		       b.version, b.type, bv.content, bv.caption
+		FROM block_proposals p
+		JOIN blocks b ON b.id = p.block_id
+		JOIN deck_threads dt ON dt.deck_id = p.deck_id AND dt.thread_id = $2
+		LEFT JOIN agents a ON a.id = p.by_agent
+		LEFT JOIN agents ad ON ad.id = p.decided_by
+		LEFT JOIN block_versions bv ON bv.block_id = p.block_id AND bv.version = p.version_base
+		WHERE p.id = $1
+	`, proposalID, threadID).Scan(
+		&rec.Proposal.ID, &rec.Proposal.BlockID, &rec.Proposal.DeckID, &rec.Proposal.ThreadID,
+		&rec.Proposal.Operation, &rec.Proposal.Content, &rec.Proposal.Caption, &rec.Proposal.Reason,
+		&rec.Proposal.VersionBase, &rec.Proposal.State, &rec.Proposal.ByAgent, &rec.Proposal.BySession, &rec.Proposal.At,
+		&rec.Proposal.DecidedBy, &rec.Proposal.DecidedAt, &rec.Proposal.DecisionReason, &rec.Proposal.ResultVersion,
+		&authorName, &authorType, &rec.DeciderName,
+		&rec.BlockVersion, &rec.BlockType, &rec.BaseContent, &rec.BaseCaption,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return rec, domain.ErrNotFound
+		}
+		return rec, fmt.Errorf("load proposal %d: %w", proposalID, err)
+	}
+	rec.Proposal.Author = domain.ActorIdentity{AgentID: rec.Proposal.ByAgent, Name: authorName, AgentType: authorType}
+	return rec, nil
+}
+
+func (r *ContentRepo) GetProposalForReject(ctx context.Context, threadID, proposalID int64) (ports.ProposalDecisionTarget, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	var (
+		state      string
+		blkOwner   int64
+		propThread int64
+		deck       ports.LockedBlockDeck
+	)
+	err := q.QueryRow(ctx, `
+		SELECT p.state, b.owner_agent, p.thread_id,
+		       dt.deck_id, d.thread_id, dt.is_origin, dt.access_mode, d.owner_agent
+		FROM block_proposals p
+		JOIN blocks b ON b.id = p.block_id
+		JOIN decks d ON d.id = p.deck_id
+		JOIN deck_threads dt ON dt.deck_id = p.deck_id AND dt.thread_id = $2
+		WHERE p.id = $1
+	`, proposalID, threadID).Scan(
+		&state, &blkOwner, &propThread,
+		&deck.DeckID, &deck.OriginID, &deck.IsOrigin, &deck.AccessMode, &deck.OwnerAgent,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ports.ProposalDecisionTarget{}, domain.ErrNotFound
+		}
+		return ports.ProposalDecisionTarget{}, fmt.Errorf("load proposal for reject: %w", err)
+	}
+	return ports.ProposalDecisionTarget{
+		State:      domain.ProposalState(state),
+		OwnerAgent: blkOwner,
+		ThreadID:   propThread,
+		Deck:       deck,
+	}, nil
+}
+
+func (r *ContentRepo) RejectBlockProposal(ctx context.Context, proposalID, agentID int64, sessionID *int64, now time.Time, reason *string) error {
+	q := QuerierFromContext(ctx, r.pool)
+	if _, err := q.Exec(ctx, `
+		UPDATE block_proposals
+		SET state = 'rejected', decided_by = $1, decided_session = $2, decided_at = $3, decision_reason = $4
+		WHERE id = $5
+	`, agentID, sessionID, now, reason, proposalID); err != nil {
+		return fmt.Errorf("reject proposal %d: %w", proposalID, err)
+	}
+	return nil
+}
+
+func (r *ContentRepo) GetProposalForWithdraw(ctx context.Context, threadID, proposalID int64) (ports.ProposalDecisionTarget, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	var (
+		state   string
+		byAgent int64
+	)
+	err := q.QueryRow(ctx, `
+		SELECT p.state, p.by_agent
+		FROM block_proposals p
+		JOIN deck_threads dt ON dt.deck_id = p.deck_id AND dt.thread_id = $2
+		WHERE p.id = $1
+	`, proposalID, threadID).Scan(&state, &byAgent)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ports.ProposalDecisionTarget{}, domain.ErrNotFound
+		}
+		return ports.ProposalDecisionTarget{}, fmt.Errorf("load proposal for withdraw: %w", err)
+	}
+	return ports.ProposalDecisionTarget{State: domain.ProposalState(state), ByAgent: byAgent}, nil
+}
+
+func (r *ContentRepo) WithdrawBlockProposal(ctx context.Context, proposalID, agentID int64, sessionID *int64, now time.Time) error {
+	q := QuerierFromContext(ctx, r.pool)
+	if _, err := q.Exec(ctx, `
+		UPDATE block_proposals
+		SET state = 'withdrawn', decided_by = $1, decided_session = $2, decided_at = $3
+		WHERE id = $4
+	`, agentID, sessionID, now, proposalID); err != nil {
+		return fmt.Errorf("withdraw proposal %d: %w", proposalID, err)
+	}
+	return nil
+}

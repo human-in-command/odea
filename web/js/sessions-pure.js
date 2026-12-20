@@ -166,7 +166,7 @@ export function machineFromPath(filePath) {
  * close in Odea without stopping a process.
  */
 export function endException(mode) {
-  return mode === 'agora_only' ? tp('ss.end_agora_only') : null;
+  return mode === 'odea_only' ? tp('ss.end_odea_only') : null;
 }
 
 // -- grouping per machine, "Select all", folds ---------------------------------------------
@@ -248,7 +248,7 @@ export function isOpen(folded, key) { return !folded.has(key); }
 // -- filter by context size --------------------------------------------
 
 /** The thresholds one can filter on, in percent of the context window. */
-export const CONTEXT_THRESHOLDS = [50, 75];
+const CONTEXT_THRESHOLDS = [50, 75];
 
 // -- cumulative tokens, estimated API cost, account and period: sessions-usage-pure.js,
 // re-exported here for the screens and tests that know the Sessions modules through this one.
@@ -310,7 +310,7 @@ const inTurn = (s) => !!(s && s.metrics && s.metrics.in_turn);
  * Why an open session, which is not working, is to be cleaned up: `injoignable`, `sans_fil`,
  * or null.
  */
-export function cleanCause(s) {
+function cleanCause(s) {
   if (lineState(s) === 'injoignable') return 'injoignable';
   if (s.no_open_thread) return 'sans_fil';
   return null;
@@ -321,7 +321,7 @@ export function cleanCause(s) {
  * activity is missing: mid-turn or busy, or last message (`last_activity` of source
  * `message`) less than 3 min old.
  */
-export function workingLine(s, now) {
+function workingLine(s, now) {
   const da = (s && s.last_activity) || {};
   return working({ in_turn: inTurn(s) || lineState(s) === 'occupee',
     last_message_at: da.source === 'message' ? da.at : null }, now);
@@ -491,11 +491,11 @@ export function repoColors(ovSessions) {
  * chosen session (`endEffect(s).mode`).
  */
 export function selectionEffect(modes) {
-  const n = { process: 0, agora_only: 0, requested: 0, none: 0 };
+  const n = { process: 0, odea_only: 0, requested: 0, none: 0 };
   for (const m of modes || []) n[m in n ? m : 'none'] += 1;
   return [
     n.process ? tn('ss.eff_proc', n.process) : null,
-    n.agora_only ? tn('ss.eff_agora', n.agora_only) : null,
+    n.odea_only ? tn('ss.eff_agora', n.odea_only) : null,
     n.requested ? tn('ss.eff_req', n.requested) : null,
     n.none ? tn('ss.eff_cant', n.none) : null,
   ].filter(Boolean).join(' · ');
@@ -507,7 +507,7 @@ export function selectionEffect(modes) {
  * and says so.
  */
 export function cleanButton(modes) {
-  const n = (modes || []).filter((m) => m === 'process' || m === 'agora_only').length;
+  const n = (modes || []).filter((m) => m === 'process' || m === 'odea_only').length;
   if (!n) return { n, libelle: tp('ss.none_endable'), desactive: true };
   return { n, libelle: n === 1 ? tp('ss.end_one') : tp('ss.end_many', { n }), desactive: false };
 }

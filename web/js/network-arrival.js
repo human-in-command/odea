@@ -12,7 +12,7 @@ import { $ } from './core.js';
 import { arrivalPlan, newIds, outOfFrame } from './network-pure.js';
 import { frameView, signalOutsideFrame } from './network-frame.js';
 import { graph } from './network-graph.js';
-import { replayCut, temperatureSerie } from './network.js';
+import { replayCut, temperatureSerie } from './network-timeline.js';
 
 /**
  * a line carrying its series (expected from the server, per thread-session or thread-human

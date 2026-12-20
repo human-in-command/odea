@@ -28,30 +28,13 @@ func (rt *Router) handleUISetSessionRole(w http.ResponseWriter, r *http.Request)
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	role := strings.TrimSpace(body.Role)
-	if role == "" || len(role) > 60 || strings.ContainsAny(role, "\r\n") {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Role must be a single line between 1 and 60 characters.", "Provide a valid role."))
+	if rt.deps.UI == nil {
+		WriteError(w, r, rt.deps.Logger, fmt.Errorf("database pool not configured"))
 		return
 	}
-	if err := rt.requireDB(); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	var code string
-	err = rt.deps.DB.QueryRow(r.Context(), `
-		UPDATE sessions s
-		SET role = $1
-		FROM agents a
-		JOIN machines m ON m.id = a.machine_id
-		WHERE s.id = $2 AND s.agent_id = a.id AND m.owner_user_id = $3
-		RETURNING s.code
-	`, role, sessionID, actor.UserID).Scan(&code)
+	code, role, err := rt.deps.UI.SetUISessionRole(r.Context(), actor, sessionID, body.Role)
 	if err != nil {
-		if isNoRows(err) {
-			WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeUnknownSession, "Session not found.", "Verify session_id."))
-			return
-		}
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("update session role %d: %w", sessionID, err))
+		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, uiSetSessionRoleResponse{ID: sessionID, SessionID: sessionID, Code: code, Role: role})

@@ -318,9 +318,12 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 	clk := ports.RealClock{}
 	txMgr := postgres.NewTxManager(pool)
 	contentRepo := postgres.NewContentRepo(pool)
+	msgRepo := postgres.NewMessagingRepo(pool)
+	authRepo := postgres.NewAuthRepo(pool)
 	bus := &recordingEventBus{}
 	objects := newMemObjectStore()
 	contentSvc := app.NewContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 
 	// Seed user, machine, agent, session, thread, and participant.
 	var userID, machineID, agentID, sessionID, threadID int64
@@ -372,11 +375,13 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 	var logBuf bytes.Buffer
 	rt := &Router{
 		deps: Dependencies{
-			DB:       pool,
-			Content:  contentSvc,
-			EventBus: bus,
-			Clock:    clk,
-			Logger:   slog.New(slog.NewTextHandler(&logBuf, nil)),
+			DB:        pool,
+			Content:   contentSvc,
+			Messaging: msgSvc,
+			UI:        app.NewUIService(postgres.NewUIRepo(pool), clk, "test"),
+			EventBus:  bus,
+			Clock:     clk,
+			Logger:    slog.New(slog.NewTextHandler(&logBuf, nil)),
 		},
 		mux: http.NewServeMux(),
 	}

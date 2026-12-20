@@ -90,7 +90,7 @@ func (rt *Router) assembleUISessions(ctx context.Context, userID int64, contextM
 	bCtx := uiSessionBuildContext{
 		now:             now,
 		snap:            snap,
-		declaredModels:  loadInstallationDeclaredModels(ctx, rt.deps.DB, snap.MachineIDs),
+		declaredModels:  rt.loadInstallationDeclaredModels(ctx, snap.MachineIDs),
 		sessionSpaces:   rt.loadSessionSpaces(ctx, userID, snap.SessionIDs),
 		presences:       presences,
 		requestedLevels: rt.requestedSessionLevels(ctx, snap.SessionIDs),
@@ -246,24 +246,18 @@ func uiSessionEndReasonPtr(raw *string) *apiv3.SessionEndReason {
 	return &r
 }
 
-// nullableBillingTier exposes a typed billing tier as a string, or nil when unset.
-func nullableBillingTier(t domain.BillingTier) any {
-	if t == "" {
-		return nil
-	}
-	return string(t)
-}
-
 // uiSessionUsage is the typed view of a session's cumulative token counters. "tokens"
 // sums the four counters; absent counters stay null. A nil value means nothing is measured,
 // so the context gauge ("metrics") keeps its own, separate meaning.
 type uiSessionUsage struct {
-	Input      *int64 `json:"input"`
-	Output     *int64 `json:"output"`
-	CacheRead  *int64 `json:"cache_read"`
-	CacheWrite *int64 `json:"cache_write"`
-	Tokens     int64  `json:"tokens"`
-	Requests   *int   `json:"requests"`
+	Input             *int64             `json:"input"`
+	Output            *int64             `json:"output"`
+	CacheRead         *int64             `json:"cache_read"`
+	CacheWrite        *int64             `json:"cache_write"`
+	CacheWriteMeasure apiv3.MeasureState `json:"cache_write_measure"`
+	Tokens            int64              `json:"tokens"`
+	Requests          *int               `json:"requests"`
+	RequestsMeasure   apiv3.MeasureState `json:"requests_measure"`
 }
 
 // buildUISessionUsage exposes the cumulative token counters of a session when at least
@@ -280,12 +274,14 @@ func buildUISessionUsage(sr ports.UISessionListRow) *uiSessionUsage {
 		}
 	}
 	return &uiSessionUsage{
-		Input:      sr.TokensInput,
-		Output:     sr.TokensOutput,
-		CacheRead:  sr.TokensCacheRead,
-		CacheWrite: sr.TokensCacheWrite,
-		Tokens:     tokens,
-		Requests:   sr.TokensRequests,
+		Input:             sr.TokensInput,
+		Output:            sr.TokensOutput,
+		CacheRead:         sr.TokensCacheRead,
+		CacheWrite:        sr.TokensCacheWrite,
+		CacheWriteMeasure: apiv3.MeasureStateOf(sr.TokensCacheWrite != nil),
+		Tokens:            tokens,
+		Requests:          sr.TokensRequests,
+		RequestsMeasure:   apiv3.MeasureStateOf(sr.TokensRequests != nil),
 	}
 }
 
@@ -359,7 +355,7 @@ func buildUISessionEndPolicy(sr ports.UISessionListRow, isSpawned bool, delivere
 	}
 	if hibernated {
 		return uiSessionEndPolicy{
-			Mode:       domain.SessionEndMode("agora_only"),
+			Mode:       domain.SessionEndMode("odea_only"),
 			ReasonCode: "session_asleep",
 		}
 	}
@@ -372,12 +368,12 @@ func buildUISessionEndPolicy(sr ports.UISessionListRow, isSpawned bool, delivere
 	}
 	if deliverer != nil && strings.TrimSpace(*deliverer) != "" {
 		return uiSessionEndPolicy{
-			Mode:       domain.SessionEndMode("agora_only"),
+			Mode:       domain.SessionEndMode("odea_only"),
 			ReasonCode: "process_external",
 		}
 	}
 	return uiSessionEndPolicy{
-		Mode:       "agora_only",
+		Mode:       "odea_only",
 		ReasonCode: "process_not_wakeable",
 	}
 }

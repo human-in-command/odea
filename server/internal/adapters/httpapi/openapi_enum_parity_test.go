@@ -11,6 +11,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/webcontract"
+	"odea/shared/apiv3"
 )
 
 // openAPIEnumsOf walks a YAML document and collects, for every property named key that
@@ -125,7 +126,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 	cases := []enumParity{
 		{property: "billing_tier", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllBillingTiers())}},
 		{property: "closed_reason", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllThreadClosedReasons())}},
-		{property: "wake_mode", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllWakeModes())}},
+		{property: "wake_mode", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(apiv3.AllWakeModes())}},
 		{property: "requester_kind", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllRequesterKinds())}},
 		{property: "thread_state", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllThreadStates())}},
 		{property: "trigger", minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllHandoffTriggers())}},
@@ -140,24 +141,34 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "kind", minEnums: 2, lists: []map[string]bool{
 			valuesOf(domain.AllAuthFactorKinds()),
 			valuesOf(domain.AllRepositoryAlertKinds()),
-			valuesOf(domain.AllEnrollmentKinds()),
+			valuesOf(apiv3.AllEnrollmentKinds()),
 			valuesOf(domain.AllMachineKinds()),
+			valuesOf(domain.AllChoiceKinds()),
 		}},
 		{property: "level", minEnums: 6, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllCapabilityLevels()),
 			valuesOf(domain.AllCognitiveLevels()),
 			valuesOf(append(domain.AllCognitiveLevels(), "")),
+			valuesOf(domain.AllEffortLevels()),
 		}},
 		{property: "window", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllUsageWindowNames())}},
+		{property: "cache_write_measure", exact: true, minEnums: 5, lists: []map[string]bool{valuesOf(apiv3.AllMeasureStates())}},
+		{property: "requests_measure", exact: true, minEnums: 6, lists: []map[string]bool{valuesOf(apiv3.AllMeasureStates())}},
 		{property: "reliability", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllQuotaReliabilities())}},
 		{property: "mode", minEnums: 1, lists: []map[string]bool{
 			valuesOf(domain.AllSessionEndModes()),
-			{"agora_only": true, "launch": true, "none": true, "outside_launch": true, "process": true},
+			valuesOf(domain.AllTerminateModes()),
+			{"odea_only": true, "launch": true, "none": true, "outside_launch": true, "process": true},
+		}},
+		{property: "code", minEnums: 4, lists: []map[string]bool{
+			valuesOf(apiv3.AllConnectorAckCodes()),
+			valuesOf(domain.AllDeliveryAckCodes()),
+			valuesOf(domain.AllWaitRejectedCodes()),
 		}},
 		{property: "state", minEnums: 10, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllThreadStates()), valuesOf(domain.AllActionStates()),
 			valuesOf(domain.AllHandoffStates()), valuesOf(domain.AllSessionStates()),
-			valuesOf(domain.AllPermissionRequestStates()), valuesOf(domain.AllEnrollRepoStates()),
+			valuesOf(domain.AllPermissionRequestStates()), valuesOf(apiv3.AllEnrollRepoStates()),
 			valuesOf(domain.AllForYouItemStates()), valuesOf(domain.AllToolAccountStates()),
 			valuesOf(domain.AllCapabilityAnswerStates()), valuesOf(domain.AllConnectorHealthStates()),
 			valuesOf(domain.AllEnrollmentStates()), valuesOf(domain.AllGatewayStates()),
@@ -168,6 +179,20 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllHumanReadStates()),
 			valuesOf(domain.AllAvailabilityActivityStates()),
 			valuesOf(domain.AllOrgAccountStates()),
+			valuesOf(domain.AllActivityStates()),
+			valuesOf(domain.AllAccountCreditStates()),
+			valuesOf(domain.AllDeckStates()),
+			valuesOf(domain.AllGatewayPresenceStates()),
+			valuesOf(domain.AllGatewayProposalWireStates()),
+			valuesOf(domain.AllGuideAgentStates()),
+			valuesOf(domain.AllGuideStepStates()),
+			valuesOf(domain.AllHumanPresenceStates()),
+			valuesOf(domain.AllInvitePendingStates()),
+			valuesOf(domain.AllLaunchFailureStates()),
+			valuesOf(domain.AllMessageSecretStates()),
+			valuesOf(domain.AllPendingInviteStates()),
+			valuesOf(apiv3.AllPresenceStates()),
+			valuesOf(domain.AllThreadSheetStates()),
 		}},
 	}
 	for _, c := range cases {

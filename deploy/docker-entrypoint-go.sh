@@ -13,7 +13,7 @@ SECRETS="${ODEA_SECRETS_DIR:-/secrets}"
 KEY="$DATA/ed25519.pem"
 POSTE_DIR="${ODEA_BINARIES_DIR:-$DATA/poste}"
 DIST_DIR="/opt/odea/poste-dist"
-VER="${ODEA_VERSION:-0.4.0}"
+VER="${ODEA_VERSION:-0.0.0-dev}"
 VER="${VER#v}"
 
 mkdir -p "$DATA" "$POSTE_DIR"

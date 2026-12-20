@@ -70,21 +70,13 @@ func (rt *Router) handleUIEvents(w http.ResponseWriter, r *http.Request) {
 	channels := make([]string, 0, 4)
 	if actor.UserID > 0 {
 		channels = append(channels, UIUserEventChannel(actor.UserID))
-		if rt.deps.DB != nil {
-			if rows, qErr := rt.deps.DB.Query(r.Context(), `
-				SELECT tm.team_id
-				FROM team_members tm
-				JOIN teams team ON team.id = tm.team_id
-				LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-				WHERE tm.user_id = $1 AND COALESCE(mb.role, 'member') <> 'guest'
-			`, actor.UserID); qErr == nil {
-				for rows.Next() {
-					var tid int64
-					if rows.Scan(&tid) == nil && tid > 0 {
+		if rt.deps.UI != nil {
+			if teamIDs, qErr := rt.deps.UI.ListUserTeamIDs(r.Context(), actor.UserID); qErr == nil {
+				for _, tid := range teamIDs {
+					if tid > 0 {
 						channels = append(channels, UITeamEventChannel(tid))
 					}
 				}
-				rows.Close()
 			}
 		}
 	} else if actor.MachineID > 0 {

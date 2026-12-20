@@ -248,8 +248,37 @@ func TestFirstTurnSuccessAdoptsIdAndReadsProjection(t *testing.T) {
 	if c.TurnModel != "deepseek-official/qwen4-35b-a3b" {
 		t.Fatalf("model from the projection: %q", c.TurnModel)
 	}
-	if c.Tokens == nil || c.Tokens.Input != 2031 || c.Tokens.CacheRead != 3840 || c.Tokens.Context != 6157 || c.Tokens.Window != 1000000 {
+	if c.Tokens == nil || c.Tokens.Input != 2031 || c.Tokens.CacheRead != 3840 || c.Tokens.Context != 6157 || c.Tokens.Window != 1000000 || c.Tokens.Requests != 1 {
 		t.Fatalf("tokens/context from the projection: %+v", c.Tokens)
+	}
+	loc, no := a.LocalSession(contract.SessionRef{SessionKey: c.Key})
+	if no != nil {
+		t.Fatal(no)
+	}
+	tok, err := a.ReadTokens(loc)
+	if err != nil || tok == nil || !tok.WithRequests || tok.Requests != 1 || tok.Input != 2031 || tok.Output != 303 {
+		t.Fatalf("ReadTokens: %+v err=%v", tok, err)
+	}
+
+	// Pre-upgrade conversation persisted without a request count: WithRequests
+	// must stay false (unknown, never zero).
+	pre := testConv("dsh-1766000000-5", repo)
+	pre.Tokens = &tokens{
+		Input:     500,
+		Output:    80,
+		CacheRead: 1200,
+	}
+	a.retain(pre)
+	preLoc, preNo := a.LocalSession(contract.SessionRef{SessionKey: pre.Key})
+	if preNo != nil {
+		t.Fatal(preNo)
+	}
+	preTok, preErr := a.ReadTokens(preLoc)
+	if preErr != nil || preTok == nil {
+		t.Fatalf("ReadTokens pre-upgrade: %+v err=%v", preTok, preErr)
+	}
+	if preTok.WithRequests || preTok.Requests != 0 {
+		t.Fatalf("pre-upgrade dsh state must leave WithRequests=false: %+v", preTok)
 	}
 }
 
@@ -390,5 +419,30 @@ func TestLocalSubscriptionLaunchAndNextTurnAfterRestart(t *testing.T) {
 	assertLocalPatch(t, patch)
 	if got := argvValue(prep.Argv, "--session-id"); got == "" || got != c2.SessionID {
 		t.Fatalf("next turn must resume the dsh session %q: %v", c2.SessionID, prep.Argv)
+	}
+}
+
+func TestReadTokensWithCacheWrite(t *testing.T) {
+	t.Parallel()
+	a, _ := newTestAgent(t)
+
+	// Projection with cacheWriteTokens=0 -> WithCacheWrite: true.
+	pZero := ParseProjection([]byte(`{"record":{"rows":{"tokenUsage":{"val":{"totals":{"uncachedInputTokens":10,"outputTokens":5,"cacheReadTokens":20,"cacheWriteTokens":0}}}}}}`))
+	c1 := testConv("dsh-cw-1", t.TempDir())
+	a.retain(c1)
+	a.noteSession(c1, pZero, true, 1)
+	tok1, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c1.Key})
+	if err != nil || tok1 == nil || !tok1.WithCacheWrite || tok1.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=true with CacheWrite=0, got %+v err=%v", tok1, err)
+	}
+
+	// Projection omitting cacheWriteTokens -> WithCacheWrite: false.
+	pOmit := ParseProjection([]byte(`{"record":{"rows":{"tokenUsage":{"val":{"totals":{"uncachedInputTokens":10,"outputTokens":5,"cacheReadTokens":20}}}}}}`))
+	c2 := testConv("dsh-cw-2", t.TempDir())
+	a.retain(c2)
+	a.noteSession(c2, pOmit, true, 1)
+	tok2, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c2.Key})
+	if err != nil || tok2 == nil || tok2.WithCacheWrite || tok2.CacheWrite != 0 {
+		t.Fatalf("expected WithCacheWrite=false when omitted, got %+v err=%v", tok2, err)
 	}
 }

@@ -1,14 +1,10 @@
 package httpapi
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 
-	"github.com/jackc/pgx/v5"
-
 	"odea/server/internal/domain"
-	"odea/shared/apiv3"
 )
 
 // toolAccountWeightResponse is the updated launch weight of an account's provider.
@@ -38,31 +34,13 @@ func (rt *Router) handleUISetToolAccountWeight(w http.ResponseWriter, r *http.Re
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	weight, refusal := domain.ParseLaunchWeight(body.Weight)
-	if refusal != nil {
-		WriteError(w, r, rt.deps.Logger, refusal)
+	if rt.deps.UI == nil {
+		WriteError(w, r, rt.deps.Logger, fmt.Errorf("database pool not configured"))
 		return
 	}
-	if err := rt.requireDB(); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	var provider string
-	err = rt.deps.DB.QueryRow(r.Context(), `
-		INSERT INTO launch_weights (owner_user_id, provider, weight, decided_at)
-		SELECT owner_user_id, lower(provider), $3, $4
-		FROM tool_accounts
-		WHERE id = $1 AND owner_user_id = $2
-		ON CONFLICT (owner_user_id, provider)
-		DO UPDATE SET weight = EXCLUDED.weight, decided_at = EXCLUDED.decided_at
-		RETURNING provider
-	`, accountID, actor.UserID, string(weight), rt.deps.Clock.Now().UTC()).Scan(&provider)
-	if errors.Is(err, pgx.ErrNoRows) {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Tool account not found.", "Verify account_id."))
-		return
-	}
+	provider, weight, err := rt.deps.UI.SetToolAccountLaunchWeight(r.Context(), actor, accountID, body.Weight)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("set launch weight: %w", err))
+		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, toolAccountWeightResponse{AccountID: accountID, Provider: provider, Weight: weight})

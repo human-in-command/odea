@@ -14,7 +14,6 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // Unsubscription: what `off` needs.
@@ -128,7 +127,7 @@ func (d *Unsubscription) Off(raw any, pid int, aPID bool) (*pyjson.Object, error
 	case err == nil:
 		rep.Set("detachment", fmt.Sprintf("Odea session %d detached: no more wake-ups for it.", sid))
 	case errors.As(err, &rf) && rf.Code == 409 && rf.ErrorName == "session_ended":
-		end := pyjson.Str(pyjson.Or(words.Wire(words.EndReason, rf.Body["end_reason"]), "?"))
+		end := pyjson.Str(pyjson.Or(rf.Body["end_reason"], "?"))
 		rep.Set("detachment", fmt.Sprintf("Odea session %d already closed (%s): nothing to do.", sid, end))
 	case errors.As(err, &rf):
 		rep.Set("code", 1)

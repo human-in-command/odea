@@ -131,9 +131,11 @@ test('formatAgentAddress masks foreign/external agents and passes humans through
     'dispo:7',
   );
   assert.equal(
-    formatAgentAddress({ agent_type: 'human', handle: 'owner@agora', display_name: 'Owner' }),
-    'owner@agora',
+    formatAgentAddress({ agent_type: 'human', handle: 'owner@odea', display_name: 'Owner' }),
+    'owner@odea',
   );
+  assert.equal(agentAddressParts({ agent_type: 'human', handle: 'owner@odea' }).machine, '');
+  assert.equal(agentAddressParts({ agent_type: 'claude-code', handle: 'worker@agora' }).machine, 'agora');
   assert.equal(formatAgentAddress(null), '');
 });
 
@@ -180,7 +182,6 @@ test('all aligned UI surfaces import formatAgentAddress or formatLaunchAddress f
     'js/network-monitor.js',
     'js/participants.js',
     'js/messages-card.js',
-    'js/usage.js',
     'js/participant-picker-launch-ui.js',
     'js/participant-picker-models.js',
     'js/participant-picker-catalog.js',
@@ -190,6 +191,4 @@ test('all aligned UI surfaces import formatAgentAddress or formatLaunchAddress f
     const src = readFileSync(STATIC + rel, 'utf8');
     assert.match(src, /agent-address-pure\.js/, `${rel} must import agent-address-pure.js`);
   }
-  const usageSrc = readFileSync(STATIC + 'js/usage.js', 'utf8');
-  assert.doesNotMatch(usageSrc, /agent_type:\s*'claude-code'/, 'usage.js must not hardcode claude-code for menuButton');
 });

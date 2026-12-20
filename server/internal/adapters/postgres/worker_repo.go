@@ -173,7 +173,8 @@ func (r *WorkerRepo) GetThreadAudience(ctx context.Context, threadID int64) (por
 	q := QuerierFromContext(ctx, r.pool)
 	out := ports.WorkerThreadAudience{ThreadID: threadID}
 	err := q.QueryRow(ctx, `
-		SELECT owner_user_id, team_id
+		SELECT owner_user_id,
+		       CASE WHEN COALESCE(team_visibility, 'team') = 'team' THEN team_id ELSE NULL END
 		FROM threads
 		WHERE id = $1
 	`, threadID).Scan(&out.OwnerUserID, &out.TeamID)

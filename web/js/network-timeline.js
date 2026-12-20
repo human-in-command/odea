@@ -36,7 +36,7 @@ export function boundReplay(buckets) {
  * The label of a slice: its time (3 h, 24 h), day and time (7 days), the day (30 days, since
  * forever; taken at noon, safe at time changes).
  */
-export function sliceLabel(w, i) {
+function sliceLabel(w, i) {
   const since = sinceWindow(w, now());
   if (!Number.isFinite(since)) return '';
   const startValue = sliceStart(since, w.bucket_min, i);
@@ -134,7 +134,7 @@ export function renderTimeline(w, read, periodLabel) {
 }
 
 /** The cursor, note and button according to the replayed slice. */
-export function updateTimeline(w) {
+function updateTimeline(w) {
   if (!timeline.el || !w) return;
   const end = w.buckets - 1;
   const here = replayRun === null ? end : replayRun;

@@ -66,7 +66,7 @@ export const DEFAULT_SSE_FACTOR = 6;
  * Views whose state reaches the page by no SSE event (a machine coming back): they keep the
  * base beat even while the event stream is connected, instead of the slowed safety net.
  */
-export const FAST_BEAT_VIEWS = fastBeatViewIds();
+const FAST_BEAT_VIEWS = fastBeatViewIds();
 
 /**
  * @param {string} view

@@ -73,9 +73,6 @@ func NewRenderer(pkg *Package, declared func(fn *types.Func) (string, bool)) *Re
 	return &Renderer{pkg: pkg, target: pkg.Types, declared: declared, decls: map[string]string{}, owners: map[string]string{}}
 }
 
-// Type renders t as a TypeScript type expression, declaring the named types it uses.
-func (r *Renderer) Type(t types.Type) string { return r.expr(t).String() }
-
 // union renders the types a route may write, null last when one of them is nullable.
 func (r *Renderer) union(ts []types.Type) string {
 	u := tsType{}
@@ -270,25 +267,38 @@ func (r *Renderer) named(n *types.Named) tsType {
 // claim returns the TypeScript name of a named Go type: its name with an upper
 // first letter, prefixed by its package name outside the target package.
 func (r *Renderer) claim(n *types.Named) string {
+	name, err := claimTypeName(r.target, n, r.owners)
+	if err != nil {
+		r.fail("%s", err)
+	}
+	return name
+}
+
+// claimTypeName derives the deterministic public schema/interface name of n
+// relative to target, recording ownership in owners to detect collisions.
+func claimTypeName(target *types.Package, n *types.Named, owners map[string]string) (string, error) {
 	obj := n.Obj()
 	name := upperFirst(obj.Name())
-	if obj.Pkg() != nil && obj.Pkg() != r.target {
+	if obj.Pkg() != nil && obj.Pkg() != target {
 		name = upperFirst(obj.Pkg().Name()) + name
 	}
 	for i := 0; i < n.TypeArgs().Len(); i++ {
 		arg, ok := types.Unalias(n.TypeArgs().At(i)).(*types.Named)
 		if !ok {
-			r.fail("%s: a generic type argument must be a named type", n)
-			continue
+			return name, fmt.Errorf("%s: a generic type argument must be a named type", n)
 		}
-		name += "Of" + r.claim(arg)
+		argName, err := claimTypeName(target, arg, owners)
+		if err != nil {
+			return name, err
+		}
+		name += "Of" + argName
 	}
 	key := types.TypeString(n, nil)
-	if owner, taken := r.owners[name]; taken && owner != key {
-		r.fail("%s and %s both render as %s", owner, key, name)
+	if owner, taken := owners[name]; taken && owner != key {
+		return name, fmt.Errorf("%s and %s both render as %s", owner, key, name)
 	}
-	r.owners[name] = key
-	return name
+	owners[name] = key
+	return name, nil
 }
 
 func upperFirst(s string) string {

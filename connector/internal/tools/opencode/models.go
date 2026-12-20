@@ -463,13 +463,6 @@ func (a *Agent) CatalogModelsFor(provider string) []contract.CatalogModel {
 	return append([]contract.CatalogModel(nil), entry.models...)
 }
 
-// defaultModel: the model of a spawn that asks for none — the catalog's
-// default ("": none known, the spawn is refused rather than left to OpenCode's
-// own default, which may be a paid model).
-func (a *Agent) defaultModel() string {
-	return a.defaultModelFor(a.catalogProvider())
-}
-
 // defaultModelFor returns the default model for a specific provider.
 func (a *Agent) defaultModelFor(provider string) string {
 	var l []contract.CatalogModel

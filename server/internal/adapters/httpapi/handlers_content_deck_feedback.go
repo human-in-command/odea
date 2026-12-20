@@ -5,9 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
-	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -25,10 +23,10 @@ func decodeDeckFeedbackRequest(w http.ResponseWriter, r *http.Request) (string, 
 	}
 	action := strings.ToLower(strings.TrimSpace(body.Action))
 	switch action {
-	case "send", "envoyer":
-		action = "send"
-	case "validate", "valider":
-		action = "validate"
+	case string(domain.DeckFeedbackActionSend), "envoyer":
+		action = string(domain.DeckFeedbackActionSend)
+	case string(domain.DeckFeedbackActionValidate), "valider":
+		action = string(domain.DeckFeedbackActionValidate)
 	default:
 		return "", nil, domain.InvalidInput(
 			apiv3.CodeInvalidField,
@@ -50,7 +48,7 @@ func (rt *Router) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	if rt.deps.DB == nil {
+	if rt.deps.Content == nil {
 		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
 		return
 	}
@@ -103,22 +101,17 @@ func (rt *Router) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 	}
 	effectiveMode := domain.EffectiveDeckAccessMode(deck.IsOrigin, deck.AccessMode, deck.OriginHasActiveGateway)
 
-	now := rt.deps.Clock.Now().UTC()
-	comment := "read"
-	if deck.Nature == "decide" {
-		comment = "decided"
+	comment := string(domain.DeckFeedbackCommentRead)
+	if domain.DeckNature(deck.Nature) == domain.DeckNatureDecide {
+		comment = string(domain.DeckFeedbackCommentDecided)
 	}
-
-	tx, err := rt.deps.DB.Begin(r.Context())
-	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("begin feedback tx: %w", err))
-		return
-	}
-	defer func() { _ = tx.Rollback(r.Context()) }()
 
 	var msgIDPtr *int64
-	if action == "send" {
-		msgIDPtr, err = rt.sendDeckFeedbackInTx(r.Context(), tx, actor, th, threadID, deck, humanAgentID, whoName, myRemarks, effectiveMode, now)
+	if domain.DeckFeedbackAction(action) == domain.DeckFeedbackActionSend {
+		content, eventData := buildDeckFeedbackMessage(threadID, deck, whoName, myRemarks)
+		msgIDPtr, err = rt.deps.Content.SendDeckFeedback(
+			r.Context(), actor.UserID, th, threadID, deck, humanAgentID, content, eventData, effectiveMode,
+		)
 		if err != nil {
 			WriteError(w, r, rt.deps.Logger, err)
 			return
@@ -126,19 +119,15 @@ func (rt *Router) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 	} else {
 		// Validate & file: keep open human remarks unresolved so the author sees them,
 		// emit the feedback summary when remarks exist (read and decide), and file the deck.
+		content, eventData, emit := buildDeckReviewExitMessage(th.ID, deck, whoName, myRemarks)
 		var exitErr error
-		msgIDPtr, comment, exitErr = rt.finalizeDeckReviewExitInTx(
-			r.Context(), tx, actor, th, deck, humanAgentID, whoName, myRemarks, effectiveMode, now,
+		msgIDPtr, comment, exitErr = rt.deps.Content.FinalizeDeckReviewExit(
+			r.Context(), actor.UserID, th, deck, humanAgentID, content, eventData, emit, effectiveMode,
 		)
 		if exitErr != nil {
 			WriteError(w, r, rt.deps.Logger, exitErr)
 			return
 		}
-	}
-
-	if err := tx.Commit(r.Context()); err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("commit feedback tx: %w", err))
-		return
 	}
 
 	if msgIDPtr != nil {
@@ -177,42 +166,6 @@ func buildDeckFeedbackMessage(threadID int64, deck domain.Deck, whoName string, 
 	return content, eventData
 }
 
-// sendDeckFeedbackInTx records a feedback send: the deck stays open in the
-// human's view, the origin deck is marked reviewed, and the summary is posted in
-// the thread. It returns the posted message.
-func (rt *Router) sendDeckFeedbackInTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	actor domain.Actor,
-	th domain.ThreadSummary,
-	threadID int64,
-	deck domain.Deck,
-	humanAgentID int64,
-	whoName string,
-	remarks []domain.BlockRemark,
-	effectiveMode string,
-	now time.Time,
-) (*int64, error) {
-	content, eventData := buildDeckFeedbackMessage(threadID, deck, whoName, remarks)
-	// Sending feedback keeps the deck open for the human: the agent revises it in a
-	// new round, which shows in place; only "I'm done" files it (#123).
-	if err := rt.upsertDeckReadSeen(ctx, tx, actor.UserID, deck.ID, now); err != nil {
-		return nil, fmt.Errorf("mark deck read on send: %w", err)
-	}
-	if deck.IsOrigin && effectiveMode != domain.DeckAccessModeRead {
-		if _, err := tx.Exec(ctx, `
-			UPDATE decks SET state = 'reviewed', reviewed_at = $1 WHERE id = $2 AND thread_id = $3
-		`, now, deck.ID, threadID); err != nil {
-			return nil, fmt.Errorf("mark deck reviewed on send: %w", err)
-		}
-	}
-	mid, err := rt.insertDeckSystemMessage(ctx, tx, th, humanAgentID, content, eventData, now)
-	if err != nil {
-		return nil, err
-	}
-	return &mid, nil
-}
-
 // warnDeckFeedbackReaders leaves the targeted breadcrumbs of a deck review
 // validate or send, and returns who they woke.
 func (rt *Router) warnDeckFeedbackReaders(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, action string, posted bool) []string {
@@ -220,7 +173,7 @@ func (rt *Router) warnDeckFeedbackReaders(ctx context.Context, actor domain.Acto
 	if rt.deps.Content == nil {
 		return woken
 	}
-	if action == "validate" {
+	if domain.DeckFeedbackAction(action) == domain.DeckFeedbackActionValidate {
 		if names, err := rt.deps.Content.WarnDeckEnd(ctx, actor, threadID, deck.ID); err == nil {
 			woken = append(woken, names...)
 		}
@@ -252,7 +205,7 @@ type deckFeedbackActionResponse struct {
 
 func deckFeedbackActionToJSON(action string, deckID, threadID int64, messageID *int64, comment string, woken []string) deckFeedbackActionResponse {
 	state := domain.DeckFeedbackStateFiled
-	if action == "send" {
+	if domain.DeckFeedbackAction(action) == domain.DeckFeedbackActionSend {
 		state = domain.DeckFeedbackStateOpen
 	}
 	return deckFeedbackActionResponse{
@@ -260,7 +213,7 @@ func deckFeedbackActionToJSON(action string, deckID, threadID int64, messageID *
 		Comment:    domain.DeckFeedbackComment(comment),
 		DocumentID: deckID,
 		MessageID:  messageID,
-		Resuming:   action == "send",
+		Resuming:   domain.DeckFeedbackAction(action) == domain.DeckFeedbackActionSend,
 		State:      state,
 		ThreadID:   threadID,
 		Woken:      woken,

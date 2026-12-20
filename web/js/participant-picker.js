@@ -19,6 +19,7 @@
 
 import { tp } from './i18n-pure.js';
 import { api, h, navigate } from './core.js';
+import { openDialog } from './dialog.js';
 import { cachedArbitration, cachedQuotas, createModels } from './participant-picker-models.js';
 import { createCatalog } from './participant-picker-catalog.js';
 import { buildLaunchPanel, buildModalShell, buildPlaceDom, buildThreadHeader } from './participant-picker-dom.js';
@@ -63,18 +64,6 @@ function bindPickerEvents(ctx, showDoor) {
   doorP.addEventListener('click', () => { ctx.door = 'personnes'; ctx.chosenDoor = true; showDoor(); });
   cancel.addEventListener('click', () => ctx.close());
   closeBtnX.addEventListener('click', () => ctx.close());
-  veil.addEventListener('click', (ev) => { if (ev.target === veil) ctx.close(); });
-  veil.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && !ev.defaultPrevented) {
-      const f = /** @type {HTMLElement|null} */ (document.activeElement);
-      if (f && veil.contains(f) && (f.tagName === 'INPUT' || f.tagName === 'TEXTAREA')) f.blur();
-      else ctx.close();
-    }
-    if (ev.key === 'Enter' && (ev.target === subject || ev.target === goal || ev.target === roleIn)) {
-      ev.preventDefault();
-      if (!go.disabled) go.click();
-    }
-  });
   win.addEventListener('submit', (ev) => ev.preventDefault());
   if (created) {
     scope.addEventListener('change', () => ctx.updateSentenceAndFooter());
@@ -199,10 +188,20 @@ export function participantsWindow(opts) {
     else paintAll();
     if (created) loadPickerTeams(ctx);
   };
-  const close = () => {
+  let dlg = null;
+  const cleanup = () => {
     window.removeEventListener('odea:context-filter', onContextFilter);
-    shell.veil.remove();
     if (open === apiFen) open = null;
+  };
+  const close = () => {
+    cleanup();
+    if (dlg) {
+      const d = dlg;
+      dlg = null;
+      d.close({ restoreFocus: true });
+    } else {
+      shell.veil.remove();
+    }
   };
   ctx.close = close;
   bindPickerEvents(ctx, paintAll);
@@ -210,7 +209,6 @@ export function participantsWindow(opts) {
   const apiFen = {
     ouvrir(on = true) {
       if (!on) { close(); return; }
-      if (!shell.veil.isConnected) document.body.appendChild(shell.veil);
       window.addEventListener('odea:context-filter', onContextFilter);
       open = apiFen;
       if (opts.lignes) { ctx.setLines(opts.lignes); opts.lignes = null; }
@@ -218,7 +216,25 @@ export function participantsWindow(opts) {
       paintAll();
       loadPickerData(ctx);
       loadPickerTeams(ctx);
-      (header.subject || (ctx.door === 'sessions' ? ctx.cardsQ : ctx.roleIn)).focus();
+      dlg = openDialog({
+        role: 'dialog',
+        modal: true,
+        label: created ? tp('cp.new_thread') : tp('cp.add_to_thread'),
+        backdropEl: shell.veil,
+        panelEl: shell.win,
+        mountTo: document.body,
+        blurFieldOnEscape: true,
+        removeOnClose: true,
+        initialFocus: () => header.subject || (ctx.door === 'sessions' ? ctx.cardsQ : ctx.roleIn),
+        onKeyDown: (ev) => {
+          if (ev.key === 'Enter' && (ev.target === header.subject || ev.target === header.goal || ev.target === ctx.roleIn)) {
+            ev.preventDefault();
+            if (!shell.go.disabled) shell.go.click();
+          }
+        },
+        onClose: cleanup,
+      });
+      if (!shell.veil.isConnected) document.body.appendChild(shell.veil);
     },
     fermer: close,
     majOffres: (data) => applyOffersUpdate(ctx, data),
@@ -238,7 +254,7 @@ export function participantsWindow(opts) {
  * come back here: the window opens with these chips, their input and their error. The thread
  * exists, so one fixes and spawns again.
  */
-export function resumeAdd(tid, lines, message, subject) {
+function resumeAdd(tid, lines, message, subject) {
   participantsWindow({
     ajout: true, tid, sujet: subject, lignes: lines, message, dansFil: tp('cp.this_thread'),
     candidats: () => api('GET', `/api/v3/ui/threads/${tid}/candidates`),

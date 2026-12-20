@@ -56,6 +56,9 @@ func addSteps(t *tokens, r Result, at string) *tokens {
 	t.Output += r.Usage.Output
 	t.CacheRead += r.Usage.CacheRead
 	t.CacheWrite += r.Usage.CacheWrite
+	if r.Usage.WithCacheWrite {
+		t.WithCacheWrite = true
+	}
 	t.Requests += r.Usage.Requests
 	if r.Context > 0 {
 		t.Context, t.ContextAt = r.Context, at
@@ -116,15 +119,10 @@ func readTail(path string, offset int64) (string, int64, bool) {
 func (a *Agent) noteSettling(c *conversation, ev *persistedTurn) {
 	a.Mu.Lock()
 	c.settling = turnKey(ev)
-	c.settlingSteered, c.settlingErrs = nil, ""
+	c.settlingSteered, c.settlingErrs = turnspine.Hands{}, ""
 	if ev != nil {
 		c.settlingErrs = ev.Errors
-	}
-	if ev != nil && len(ev.Steered) > 0 {
-		c.settlingSteered = map[string][]string{}
-		for h, ids := range ev.Steered {
-			c.settlingSteered[h] = append([]string(nil), ids...)
-		}
+		c.settlingSteered = turnspine.HandsOf(ev)
 	}
 	a.Mu.Unlock()
 }

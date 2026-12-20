@@ -421,3 +421,27 @@ func TestQueueHandedBatchDropsAcknowledged(t *testing.T) {
 		}
 	}
 }
+
+// When CollectEntries drains q.entered between ResumeAcks and Deliver (a brief
+// acknowledged before the stream delivers it), Deliver must still recognize the
+// id via q.acked: drop it from the queue and report it entered so the server acks it.
+func TestQueueAckNotDeliveredTwiceAfterEnteredDrained(t *testing.T) {
+	t.Parallel()
+	h := newFakeHooks()
+	h.convs["k"] = &fakeConv{key: "k", acks: []string{"17"}}
+	q := NewQueue(h, "k")
+	h.deliv.Keep("k", q)
+	q.ResumeAcks()
+	if got := q.Entered(); len(got) != 1 || got[0] != "17" {
+		t.Fatalf("resumed ack missing: %v", got)
+	}
+	if err := q.Deliver("brief from stream", map[string]any{"id": "17", "fil": "42"}); err != nil {
+		t.Fatal(err)
+	}
+	if q.Pending() != 0 || len(h.batches) != 0 {
+		t.Fatalf("brief delivered twice after Entered() drained: pending=%d batches=%d", q.Pending(), len(h.batches))
+	}
+	if got := q.Entered(); len(got) != 1 || got[0] != "17" {
+		t.Fatalf("entered must still report 17 for server ack: %v", got)
+	}
+}

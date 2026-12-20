@@ -236,7 +236,7 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 		       CASE
 		         WHEN aa.id IS NULL THEN ''
 		         WHEN gw.id IS NOT NULL THEN gw.name
-		         WHEN aa.agent_type IN ('human', 'humain') THEN aa.name || '@agora'
+		         WHEN aa.agent_type IN ('human', 'humain') THEN aa.name || '@odea'
 		         WHEN am.owner_user_id = $1 OR am.owner_user_id IS NULL THEN COALESCE(aa.name || '@' || am.name, aa.name)
 		         ELSE aa.name
 		       END,
@@ -435,23 +435,68 @@ func (r *UIRepo) loadForYouProjectAlerts(ctx context.Context, userID int64) ([]p
 	return alerts, nil
 }
 
-func (r *UIRepo) loadForYouUnseenHandoffs(ctx context.Context, userID int64, now time.Time) ([]ports.UIUnseenHandoff, error) {
-	silentCutoff := now.UTC().Add(-time.Duration(domain.HandoffDefaultReturnDelayMins * float64(time.Minute)))
-	handoffs := make([]ports.UIUnseenHandoff, 0)
-	handoffRows, err := r.q(ctx).Query(ctx, `
+const (
+	forYouUnseenHandoffsMax       = 50
+	forYouUnseenHandoffsScanLimit = 200
+)
+
+const forYouUnseenHandoffsQuery = `
 		SELECT h.id, h.session_id, s.code, h.state, h.trigger_kind,
-		       h.reason, h.requested_at, h.abandoned_at, h.done_at
+		       h.reason, h.requested_at, h.abandoned_at, h.done_at, h.seen_at,
+		       (s.ended_at IS NOT NULL) AS session_ended,
+		       CASE
+		           WHEN h.state = 'abandoned' AND s.ended_at IS NULL THEN EXISTS (
+		               SELECT 1 FROM handoffs h2
+		               WHERE h2.session_id = h.session_id
+		                 AND h2.state = 'done'
+		                 AND h2.id > h.id
+		           )
+		           ELSE FALSE
+		       END AS later_handoff_succeeded,
+		       h.successor_session_id,
+		       (succ.id IS NOT NULL AND succ.ended_at IS NOT NULL) AS successor_ended,
+		       CASE
+		           WHEN h.state = 'done' AND h.successor_session_id IS NOT NULL AND h.done_at IS NOT NULL AND succ.ended_at IS NULL THEN (
+		               EXISTS (
+		                   SELECT 1 FROM messages m
+		                   WHERE m.author_session = h.successor_session_id
+		                     AND m.kind IN ('message', 'request')
+		                     AND m.deleted_at IS NULL
+		                     AND m.created_at >= h.done_at
+		               )
+		               OR EXISTS (
+		                   SELECT 1 FROM reactions r
+		                   WHERE r.session_id = h.successor_session_id
+		                     AND r.created_at >= h.done_at
+		               )
+		               OR EXISTS (
+		                   SELECT 1 FROM activity_minutes am
+		                   WHERE am.session_id = h.successor_session_id
+		                     AND am.minute >= date_trunc('minute', h.done_at)
+		                     AND (
+		                         am.working_seconds > 0
+		                         OR am.requests > 0
+		                         OR am.input_tokens > 0
+		                         OR am.output_tokens > 0
+		                         OR am.cache_write_tokens > 0
+		                     )
+		               )
+		           )
+		           ELSE FALSE
+		       END AS successor_worked
 		FROM handoffs h
 		JOIN sessions s ON s.id = h.session_id
+		LEFT JOIN sessions succ ON succ.id = h.successor_session_id
 		WHERE h.owner_user_id = $1
 		  AND h.seen_at IS NULL
 		  AND (
-		      h.state = 'abandoned'
+		      (h.state = 'abandoned' AND s.ended_at IS NULL)
 		      OR (
 		          h.state = 'done'
 		          AND h.done_at IS NOT NULL
 		          AND h.done_at < $2
 		          AND h.successor_session_id IS NOT NULL
+		          AND succ.ended_at IS NULL
 		          AND NOT EXISTS (
 		              SELECT 1 FROM messages m
 		              WHERE m.author_session = h.successor_session_id
@@ -462,8 +507,13 @@ func (r *UIRepo) loadForYouUnseenHandoffs(ctx context.Context, userID int64, now
 		      )
 		  )
 		ORDER BY h.requested_at DESC
-		LIMIT 50
-	`, userID, silentCutoff)
+		LIMIT $3
+`
+
+func (r *UIRepo) loadForYouUnseenHandoffs(ctx context.Context, userID int64, now time.Time) ([]ports.UIUnseenHandoff, error) {
+	silentCutoff := now.UTC().Add(-time.Duration(domain.HandoffDefaultReturnDelayMins * float64(time.Minute)))
+	handoffs := make([]ports.UIUnseenHandoff, 0)
+	handoffRows, err := r.q(ctx).Query(ctx, forYouUnseenHandoffsQuery, userID, silentCutoff, forYouUnseenHandoffsScanLimit)
 	if err != nil {
 		return nil, fmt.Errorf("query unseen handoffs: %w", err)
 	}
@@ -476,13 +526,32 @@ func (r *UIRepo) loadForYouUnseenHandoffs(ctx context.Context, userID int64, now
 		)
 		if err := handoffRows.Scan(
 			&item.ID, &item.SessionID, &item.SessionCode, &item.State,
-			&item.TriggerKind, &reason, &item.RequestedAt, &item.AbandonedAt, &item.DoneAt,
+			&item.TriggerKind, &reason, &item.RequestedAt, &item.AbandonedAt, &item.DoneAt, &item.SeenAt,
+			&item.SessionEnded, &item.LaterHandoffSucceeded,
+			&item.SuccessorSessionID, &item.SuccessorEnded, &item.SuccessorWorked,
 		); err != nil {
 			return nil, fmt.Errorf("scan unseen handoff: %w", err)
 		}
 		item.Reason = derefText(reason)
-		item.Silent = item.State == "done"
+		dec := domain.EvaluateForYouHandoffCard(domain.ForYouHandoffFacts{
+			State:                 item.State,
+			Seen:                  item.SeenAt != nil,
+			AbandonedAt:           item.AbandonedAt,
+			DoneAt:                item.DoneAt,
+			SessionEnded:          item.SessionEnded,
+			LaterHandoffSucceeded: item.LaterHandoffSucceeded,
+			HasSuccessor:          item.SuccessorSessionID != nil,
+			SuccessorEnded:        item.SuccessorEnded,
+			SuccessorWorked:       item.SuccessorWorked,
+		}, now)
+		if !dec.Show {
+			continue
+		}
+		item.Silent = dec.Silent
 		handoffs = append(handoffs, item)
+		if len(handoffs) >= forYouUnseenHandoffsMax {
+			break
+		}
 	}
 	if err := handoffRows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate unseen handoffs: %w", err)

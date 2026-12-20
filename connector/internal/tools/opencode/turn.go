@@ -154,8 +154,8 @@ type stepTokens struct {
 	Output    int64 `json:"output"`
 	Reasoning int64 `json:"reasoning"`
 	Cache     struct {
-		Read  int64 `json:"read"`
-		Write int64 `json:"write"`
+		Read  int64  `json:"read"`
+		Write *int64 `json:"write"`
 	} `json:"cache"`
 }
 
@@ -182,7 +182,7 @@ type event struct {
 // Result: what a turn's output says.
 type Result struct {
 	Session string // the OpenCode session (`ses_…`), "" if none was read
-	Text    string // the text of the last step
+	Text    string // the text of the last step that emitted text
 	Steps   int    // finished steps (model calls)
 	// Usage: the tokens of the finished steps, summed; Context: the size of the
 	// context after the last step (its total), 0 if unknown.
@@ -197,13 +197,14 @@ type Result struct {
 // turnUsage: tokens summed over the steps of a turn.
 type turnUsage struct {
 	Input, Output, CacheRead, CacheWrite, Requests int64
+	WithCacheWrite                                 bool
 }
 
 // ParseOutput (pure): the events of a turn's output, read line by line; lines
 // that are not events are ignored (a cut first line, a log).
 func ParseOutput(output string) Result {
 	var r Result
-	var text []string
+	var text, stepText []string
 	for _, l := range strings.Split(output, "\n") {
 		l = strings.TrimSpace(l)
 		if !strings.HasPrefix(l, "{") {
@@ -218,14 +219,16 @@ func ParseOutput(output string) Result {
 		}
 		switch e.Type {
 		case "step_start":
-			text = nil
+			stepText = nil
 		case "text":
 			if s := strings.TrimSpace(e.Part.Text); s != "" {
-				text = append(text, s)
+				stepText = append(stepText, s)
+				text = stepText
 			}
 		case "odea_text":
 			if s := strings.TrimSpace(e.Part.Text); s != "" {
-				text = []string{s}
+				stepText = []string{s}
+				text = stepText
 			}
 		case "step_finish":
 			r.Steps++
@@ -233,11 +236,16 @@ func ParseOutput(output string) Result {
 				r.Usage.Input += t.Input
 				r.Usage.Output += t.Output + t.Reasoning
 				r.Usage.CacheRead += t.Cache.Read
-				r.Usage.CacheWrite += t.Cache.Write
+				var cw int64
+				if t.Cache.Write != nil {
+					cw = *t.Cache.Write
+					r.Usage.CacheWrite += cw
+					r.Usage.WithCacheWrite = true
+				}
 				r.Usage.Requests++
 				total := t.Total
 				if total <= 0 {
-					total = t.Input + t.Output + t.Reasoning + t.Cache.Read + t.Cache.Write
+					total = t.Input + t.Output + t.Reasoning + t.Cache.Read + cw
 				}
 				if total > 0 {
 					r.Context = total

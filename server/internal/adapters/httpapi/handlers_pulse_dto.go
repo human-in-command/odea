@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 type pulseResponseJSON struct {
@@ -12,6 +13,8 @@ type pulseResponseJSON struct {
 	HasMore        bool                    `json:"has_more"`
 	NextCursor     *string                 `json:"next_cursor"`
 	Machines       []pulseMachineJSON      `json:"machines"`
+	Trees          []apiv3.PulsePersonTree `json:"trees"`
+	Scope          apiv3.PulseScope        `json:"scope,omitempty"`
 	WindowS        int                     `json:"window_s"`
 	ExpireAfterH   int                     `json:"expire_after_h"`
 	SessionsByType pulseSessionsByTypeJSON `json:"sessions_by_type"`

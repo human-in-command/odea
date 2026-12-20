@@ -230,3 +230,7 @@ func TestVerifyInstallationCodeStatesMatchClosedList(t *testing.T) {
 		}
 	}
 }
+
+func (*ackCodesRepoStub) GetActionByID(context.Context, int64) (domain.Action, error) {
+	return domain.Action{}, domain.ErrNotFound
+}

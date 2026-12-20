@@ -231,7 +231,7 @@ func (r *ContentRepo) ListGatewayMessages(ctx context.Context, threadID int64, s
 			CASE
 				WHEN msg.kind IN ('system', 'systeme') OR a.id IS NULL THEN ''
 				WHEN gw.id IS NOT NULL THEN COALESCE(NULLIF(gw.name, ''), 'guest:' || gw.id::text)
-				WHEN a.agent_type IN ('human', 'humain') OR m.is_interface THEN a.name || '@agora'
+				WHEN a.agent_type IN ('human', 'humain') OR m.is_interface THEN a.name || '@odea'
 				ELSE COALESCE(NULLIF(s.role, ''), a.name)
 			END,
 			COALESCE(msg.event, ''),
@@ -401,4 +401,26 @@ func (r *ContentRepo) DecideGatewayProposal(ctx context.Context, id int64, state
 		return fmt.Errorf("decide gateway proposal %d: %w", id, err)
 	}
 	return nil
+}
+
+// GatewayReplyTargetReadable reports whether messageID is a live message in
+// threadID visible past sinceMsgID.
+func (r *ContentRepo) GatewayReplyTargetReadable(ctx context.Context, threadID, messageID int64, sinceMsgID *int64) (bool, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	var exists bool
+	err := q.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM messages
+			WHERE id = $1
+			  AND thread_id = $2
+			  AND deleted_at IS NULL
+			  AND archived_at IS NULL
+			  AND ($3::bigint IS NULL OR id > $3)
+		)
+	`, messageID, threadID, sinceMsgID).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("check gateway reply_to %d in thread %d: %w", messageID, threadID, err)
+	}
+	return exists, nil
 }

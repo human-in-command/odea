@@ -55,8 +55,9 @@ func (r *SessionRepo) ListUsageSessions(ctx context.Context, ownerUserID int64, 
 		       COALESCE(SUM(am.output_tokens), 0),
 		       COALESCE(SUM(am.cache_read_tokens), 0),
 		       COALESCE(SUM(am.cache_write_tokens), 0),
+		       CASE WHEN sm.tokens_at IS NOT NULL THEN (sm.tokens_cache_write IS NOT NULL) ELSE (COUNT(am.cache_write_tokens) > 0) END,
 		       COALESCE(SUM(am.requests), 0),
-		       (sm.tokens_request_count IS NOT NULL)
+		       CASE WHEN sm.tokens_at IS NOT NULL THEN (sm.tokens_request_count IS NOT NULL) ELSE (COUNT(am.requests) > 0) END
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
@@ -66,7 +67,7 @@ func (r *SessionRepo) ListUsageSessions(ctx context.Context, ownerUserID int64, 
 		WHERE m.owner_user_id = $1
 		  AND a.agent_type NOT IN ('human', 'humain')
 		  AND ((s.ended_at IS NULL AND s.started_at < $3) OR am.session_id IS NOT NULL)
-		GROUP BY s.id, a.id, m.id, ta.id, sm.context_used, sm.context_max, sm.nature, sm.tokens_request_count
+		GROUP BY s.id, a.id, m.id, ta.id, sm.context_used, sm.context_max, sm.nature, sm.tokens_at, sm.tokens_cache_write, sm.tokens_request_count
 	`, ownerUserID, since, until)
 	if err != nil {
 		return nil, fmt.Errorf("list usage sessions: %w", err)
@@ -81,7 +82,7 @@ func (r *SessionRepo) ListUsageSessions(ctx context.Context, ownerUserID int64, 
 			&row.ToolAccountID, &row.AccountProvider, &row.AccountLabel, &row.BillingTier,
 			&row.Model, &row.Reasoning, &row.StartedAt, &row.EndedAt,
 			&row.ContextUsed, &row.ContextMax, &row.ContextNature,
-			&row.InTok, &row.OutTok, &row.CRTok, &row.CWTok, &row.Requests, &row.RequestsReported,
+			&row.InTok, &row.OutTok, &row.CRTok, &row.CWTok, &row.CacheWriteReported, &row.Requests, &row.RequestsReported,
 		); err != nil {
 			return nil, fmt.Errorf("scan usage session: %w", err)
 		}
@@ -185,13 +186,16 @@ func (r *SessionRepo) ListUsageMinuteSamples(
 		       LEAST(GREATEST(FLOOR(EXTRACT(EPOCH FROM minute - $2) / $4)::bigint, 0), $5) AS bar,
 		       COALESCE(reasoning, ''),
 		       SUM(input_tokens)::bigint, SUM(output_tokens)::bigint,
-		       SUM(cache_read_tokens)::bigint, SUM(cache_write_tokens)::bigint,
-		       SUM(requests)::bigint
+		       SUM(cache_read_tokens)::bigint,
+		       COALESCE(SUM(cache_write_tokens), 0)::bigint,
+		       (COUNT(cache_write_tokens) > 0),
+		       COALESCE(SUM(requests), 0)::bigint,
+		       (COUNT(requests) > 0)
 		FROM activity_minutes
 		WHERE minute >= $2 AND minute < $3 AND session_id = ANY($1::bigint[])
 		GROUP BY session_id, bar, COALESCE(reasoning, '')
-		HAVING SUM(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens) > 0
-		    OR SUM(requests) > 0
+		HAVING SUM(input_tokens + output_tokens + cache_read_tokens + COALESCE(cache_write_tokens, 0)) > 0
+		    OR COALESCE(SUM(requests), 0) > 0
 		ORDER BY session_id, bar, COALESCE(reasoning, '')
 	`, sessionIDs, since, until, stepSeconds, maxBar)
 	if err != nil {
@@ -202,7 +206,7 @@ func (r *SessionRepo) ListUsageMinuteSamples(
 	for rows.Next() {
 		var id int64
 		var s domain.UsageMinuteSample
-		if err := rows.Scan(&id, &s.Bar, &s.Reasoning, &s.Input, &s.Output, &s.CacheRead, &s.CacheWrite, &s.Requests); err != nil {
+		if err := rows.Scan(&id, &s.Bar, &s.Reasoning, &s.Input, &s.Output, &s.CacheRead, &s.CacheWrite, &s.CacheWriteReported, &s.Requests, &s.RequestsReported); err != nil {
 			return nil, fmt.Errorf("scan usage minute sample: %w", err)
 		}
 		out[id] = append(out[id], s)
@@ -320,8 +324,10 @@ func (r *SessionRepo) ListOwnerAccountUsageSummary(
 		       SUM(am.input_tokens)::bigint,
 		       SUM(am.output_tokens)::bigint,
 		       SUM(am.cache_read_tokens)::bigint,
-		       SUM(am.cache_write_tokens)::bigint,
-		       SUM(am.requests)::bigint
+		       COALESCE(SUM(am.cache_write_tokens), 0)::bigint,
+		       (COUNT(am.cache_write_tokens) > 0),
+		       COALESCE(SUM(am.requests), 0)::bigint,
+		       (COUNT(am.requests) > 0)
 		FROM activity_minutes am
 		JOIN sessions s ON s.id = am.session_id
 		JOIN agents a ON a.id = s.agent_id
@@ -344,7 +350,7 @@ func (r *SessionRepo) ListOwnerAccountUsageSummary(
 		if err := rows.Scan(
 			&row.accID, &row.accProv, &row.model, &row.agType, &row.adapter,
 			&row.dayIdx, &row.is24h, &row.sid,
-			&row.inTok, &row.outTok, &row.crTok, &row.cwTok, &row.reqs,
+			&row.inTok, &row.outTok, &row.crTok, &row.cwTok, &row.cwReported, &row.reqs, &row.reqReported,
 		); err != nil {
 			return res, fmt.Errorf("scan account usage summary: %w", err)
 		}
@@ -363,7 +369,9 @@ type accountUsageRow struct {
 	dayIdx                           int
 	is24h                            bool
 	sid, inTok, outTok, crTok, cwTok int64
+	cwReported                       bool
 	reqs                             int64
+	reqReported                      bool
 }
 
 type accountUsageAccumulator struct {
@@ -419,22 +427,28 @@ func (a *accountUsageAccumulator) finalize(res *ports.OwnerAccountUsageSummary) 
 }
 
 func applyAccountUsageRow(sum *ports.AccountUsageSummary, row accountUsageRow, tok int64) {
-	addAccountBucket(&sum.Last7d, tok, row.inTok, row.outTok, row.crTok, row.cwTok, row.reqs)
+	addAccountBucket(&sum.Last7d, tok, row)
 	if row.dayIdx >= 0 && row.dayIdx < 7 {
 		sum.Daily7d[row.dayIdx] += tok
 	}
 	if row.is24h {
-		addAccountBucket(&sum.Last24h, tok, row.inTok, row.outTok, row.crTok, row.cwTok, row.reqs)
+		addAccountBucket(&sum.Last24h, tok, row)
 	}
 }
 
-func addAccountBucket(b *ports.AccountUsageBucket, tok, inTok, outTok, crTok, cwTok, reqs int64) {
+func addAccountBucket(b *ports.AccountUsageBucket, tok int64, row accountUsageRow) {
 	b.Tokens += tok
-	b.Input += inTok
-	b.Output += outTok
-	b.CacheRead += crTok
-	b.CacheWrite += cwTok
-	b.Requests += reqs
+	b.Input += row.inTok
+	b.Output += row.outTok
+	b.CacheRead += row.crTok
+	if row.cwReported {
+		b.CacheWrite += row.cwTok
+		b.CacheWriteReported = true
+	}
+	if row.reqReported {
+		b.Requests += row.reqs
+		b.RequestsReported = true
+	}
 }
 
 func markSessionSet(m map[int64]map[int64]struct{}, key, sid int64) {
@@ -470,12 +484,12 @@ func (r *SessionRepo) ListUsageCacheMinutes(
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT session_id, minute,
-		       SUM(input_tokens)::bigint, SUM(cache_read_tokens)::bigint, SUM(cache_write_tokens)::bigint
+		       SUM(input_tokens)::bigint, SUM(cache_read_tokens)::bigint, COALESCE(SUM(cache_write_tokens), 0)::bigint
 		FROM activity_minutes
 		WHERE session_id = ANY($1::bigint[])
 		  AND minute >= $2 AND minute < $3
 		GROUP BY session_id, minute
-		HAVING SUM(input_tokens + cache_read_tokens + cache_write_tokens) > 0
+		HAVING SUM(input_tokens + cache_read_tokens + COALESCE(cache_write_tokens, 0)) > 0
 		ORDER BY session_id, minute
 	`, sessionIDs, since.Add(-domain.CacheColdReloadLookback), until)
 	if err != nil {
@@ -492,6 +506,70 @@ func (r *SessionRepo) ListUsageCacheMinutes(
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate usage cache minutes: %w", err)
+	}
+	return out, nil
+}
+
+// ListOwnerAccountCycleVolumes sums what each queried account consumed over its
+// cycle, one entry per query in the same order. An account without activity in
+// the cycle has zero tokens and zero sessions; requests are reported only when
+// at least one active session in the cycle reports them (matching ListUsageSessions).
+func (r *SessionRepo) ListOwnerAccountCycleVolumes(ctx context.Context, ownerUserID int64, cycles []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	if len(cycles) == 0 {
+		return nil, nil
+	}
+	accounts := make([]int64, len(cycles))
+	froms := make([]time.Time, len(cycles))
+	tos := make([]time.Time, len(cycles))
+	for i, c := range cycles {
+		accounts[i], froms[i], tos[i] = c.AccountID, c.From, c.To
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT c.idx,
+		       COALESCE(SUM(am.input_tokens + am.output_tokens + am.cache_read_tokens + COALESCE(am.cache_write_tokens, 0)), 0)::bigint,
+		       COALESCE(SUM(am.requests), 0)::bigint,
+		       COALESCE(BOOL_OR(
+		           CASE
+		               WHEN am.session_id IS NULL THEN FALSE
+		               WHEN sm.tokens_at IS NOT NULL THEN (sm.tokens_request_count IS NOT NULL)
+		               ELSE (am.requests IS NOT NULL)
+		           END
+		       ), FALSE),
+		       COUNT(DISTINCT am.session_id)::bigint
+		FROM unnest($2::bigint[], $3::timestamptz[], $4::timestamptz[]) WITH ORDINALITY AS c(account_id, from_at, to_at, idx)
+		LEFT JOIN (
+			SELECT s.id, s.tool_account_id
+			FROM sessions s
+			JOIN agents a ON a.id = s.agent_id
+			JOIN machines m ON m.id = a.machine_id
+			WHERE m.owner_user_id = $1
+			  AND s.tool_account_id = ANY($2::bigint[])
+		) os ON os.tool_account_id = c.account_id
+		LEFT JOIN session_metrics sm ON sm.session_id = os.id
+		LEFT JOIN activity_minutes am
+		       ON am.session_id = os.id AND am.minute >= c.from_at AND am.minute < c.to_at
+		GROUP BY c.idx
+		ORDER BY c.idx
+	`, ownerUserID, accounts, froms, tos)
+	if err != nil {
+		return nil, fmt.Errorf("list owner account cycle volumes: %w", err)
+	}
+	defer rows.Close()
+	out := make([]domain.UsageCycleVolume, len(cycles))
+	for rows.Next() {
+		var idx int64
+		var v domain.UsageCycleVolume
+		if err := rows.Scan(&idx, &v.Tokens, &v.Requests, &v.RequestsReported, &v.Sessions); err != nil {
+			return nil, fmt.Errorf("scan account cycle volume: %w", err)
+		}
+		if idx < 1 || int(idx) > len(out) {
+			return nil, fmt.Errorf("account cycle volume index %d out of range", idx)
+		}
+		out[idx-1] = v
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate account cycle volumes: %w", err)
 	}
 	return out, nil
 }

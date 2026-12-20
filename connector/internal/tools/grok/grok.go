@@ -132,9 +132,6 @@ func newSessionUUID() string {
 		b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
-// firstFile: the first candidate that exists as a regular file.
-func firstFile(candidates []string) string { return turnspine.FirstFile(candidates) }
-
 // versionCache: the version read from a binary, kept as long as the binary does
 // not change (one hour at most).
 type versionCache struct {

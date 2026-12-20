@@ -75,7 +75,7 @@ export function humanLastMessageText(lastMessageAt, lastMessageSinceS, { include
 
 /** True when the presence says the human is online right now. */
 /** @param {HumanPresence|null|undefined} presence @returns {boolean} */
-export function isHumanOnline(presence) {
+function isHumanOnline(presence) {
   return Boolean(presence && (presence.online === true || presence.state === 'online'));
 }
 

@@ -30,7 +30,7 @@ export const SPACE_ALL = 'all';
  * `consommation` is the Usage screen (path /usage), `sessions` the Sessions screen,
  * `personnes` the Teams screen (path /teams), `postes` the Machines screen (path /machines).
  */
-export const FILTERED_VIEWS = filteredViewIds();
+const FILTERED_VIEWS = filteredViewIds();
 
 /** Does the filter act on this screen (and so does its selector show)? */
 export function filterAppliesTo(view) {

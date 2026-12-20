@@ -104,7 +104,7 @@ const OUT_OF_TOOL_SCOPE = new Set(['odea/host.fs.browse', 'odea/account.quota.re
 
 // Abilities hidden while 0 adapters across all machines declare them yes;
 // they reappear automatically as soon as any adapter implements them.
-export const HIDE_WHEN_ALL_ABSENT = new Set(['compact']);
+const HIDE_WHEN_ALL_ABSENT = new Set(['compact']);
 
 const subjectOf = (id) => {
   const name = id.split('/').pop();
@@ -116,7 +116,7 @@ const subjectOf = (id) => {
 
 /** A readable name for an ability without words ("odea/session.terminal.open": "Session terminal open"). */
 /** @param {string} id @returns {string} */
-export function plainName(id) {
+function plainName(id) {
   const words = String(id).split('/').pop().split(/[._-]+/).filter(Boolean).join(' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

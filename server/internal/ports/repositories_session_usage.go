@@ -10,31 +10,32 @@ import (
 // UsageSessionRow holds the aggregated session, agent, machine, context, and
 // token counter fields needed to assemble the UI usage screen.
 type UsageSessionRow struct {
-	ID              int64
-	Code            string
-	Role            string
-	Agent           string
-	AgentType       string
-	Machine         string
-	Repo            string
-	Adapter         string
-	ToolAccountID   *int64
-	AccountProvider string
-	AccountLabel    string
-	BillingTier     domain.BillingTier
-	Model           *string
-	Reasoning       *string
-	StartedAt       time.Time
-	EndedAt         *time.Time
-	ContextUsed     *int
-	ContextMax      *int
-	ContextNature   *string
-	InTok           int64
-	OutTok          int64
-	CRTok           int64
-	CWTok           int64
-	Requests        int64
-	// RequestsReported: the session's tool sent a request counter (session_metrics).
+	ID                 int64
+	Code               string
+	Role               string
+	Agent              string
+	AgentType          string
+	Machine            string
+	Repo               string
+	Adapter            string
+	ToolAccountID      *int64
+	AccountProvider    string
+	AccountLabel       string
+	BillingTier        domain.BillingTier
+	Model              *string
+	Reasoning          *string
+	StartedAt          time.Time
+	EndedAt            *time.Time
+	ContextUsed        *int
+	ContextMax         *int
+	ContextNature      *string
+	InTok              int64
+	OutTok             int64
+	CRTok              int64
+	CWTok              int64
+	CacheWriteReported bool
+	Requests           int64
+	// RequestsReported: the session's tool sent a request counter (or non-null minutes).
 	RequestsReported bool
 }
 
@@ -56,13 +57,15 @@ type SessionMessageCounts struct {
 
 // AccountUsageBucket aggregates real observed token/request/session volume.
 type AccountUsageBucket struct {
-	Tokens     int64 `json:"tokens"`
-	Input      int64 `json:"input"`
-	Output     int64 `json:"output"`
-	CacheRead  int64 `json:"cache_read"`
-	CacheWrite int64 `json:"cache_write"`
-	Requests   int64 `json:"requests"`
-	Sessions   int64 `json:"sessions"`
+	Tokens             int64 `json:"tokens"`
+	Input              int64 `json:"input"`
+	Output             int64 `json:"output"`
+	CacheRead          int64 `json:"cache_read"`
+	CacheWrite         int64 `json:"cache_write"`
+	CacheWriteReported bool  `json:"cache_write_reported"`
+	Requests           int64 `json:"requests"`
+	RequestsReported   bool  `json:"requests_reported"`
+	Sessions           int64 `json:"sessions"`
 }
 
 // AccountUsageSummary holds 24h and 7d real observed consumption plus 7 daily
@@ -80,6 +83,96 @@ type OwnerAccountUsageSummary struct {
 	ByProvider map[string]AccountUsageSummary
 }
 
+// HandoffUsageRow is one handoff of an owner reduced to what the usage screen
+// counts: how it started (trigger_kind), how far it went (state) and when.
+type HandoffUsageRow struct {
+	TriggerKind string
+	State       string
+	EndMode     string
+	RequestedAt time.Time
+	DoneAt      *time.Time
+}
+
+// UsageAccountRow is one tool account of an owner with what the usage screen
+// needs to place it among paid, free and local subscriptions.
+type UsageAccountRow struct {
+	ID                  int64
+	Provider            string
+	Label               string
+	Type                string
+	BillingTier         string
+	BillingTierOverride string
+	LastActivityAt      *time.Time
+	ActiveSeconds7d     int64
+}
+
+// HandoffLineageEdge is one completed handoff from a session to its successor.
+type HandoffLineageEdge struct {
+	PredecessorID int64
+	SuccessorID   int64
+	TriggerKind   string
+	RequestedAt   time.Time
+	DoneAt        time.Time
+}
+
+// LineageSessionRow is a session of a handoff chain reduced to what the usage
+// screen shows of it, whether or not it ran in the usage window.
+type LineageSessionRow struct {
+	ID           int64
+	Code         string
+	Role         string
+	Tool         string
+	Model        *string
+	BillingTier  domain.BillingTier
+	AccountLabel string
+	StartedAt    time.Time
+	EndedAt      *time.Time
+}
+
+// SessionLineageData holds every handoff chain touching the requested sessions.
+type SessionLineageData struct {
+	Edges    []HandoffLineageEdge
+	Sessions []LineageSessionRow
+}
+
+// SessionMinuteRow is one recorded activity minute of a session. CacheWrite and
+// Requests are null when the session's tool does not report them.
+type SessionMinuteRow struct {
+	Minute         time.Time
+	WorkingSeconds int
+	Reasoning      *string
+	Input          int64
+	Output         int64
+	CacheRead      int64
+	CacheWrite     *int64
+	Requests       *int64
+}
+
+// SessionHandoffEventRow is a handoff or sleep event of a session: kind is one
+// of handoff_out, handoff_failed, hibernate or wake.
+type SessionHandoffEventRow struct {
+	HandoffID       int64
+	Kind            string
+	At              time.Time
+	TargetSessionID *int64
+}
+
+// AccountCycleQuery asks for the volume one tool account consumed over
+// [From, To).
+type AccountCycleQuery struct {
+	AccountID int64
+	From, To  time.Time
+}
+
+// SessionMinuteDetail is what the minute detail of one session reads. Found is
+// false when the session does not exist or is not the owner's.
+type SessionMinuteDetail struct {
+	Found   bool
+	Session LineageSessionRow
+	Minutes []SessionMinuteRow
+	Events  []SessionHandoffEventRow
+}
+
 // SessionUsageRepository loads the durable state required by the UI usage
 // and quotas/subscriptions endpoints.
 type SessionUsageRepository interface {
@@ -93,4 +186,9 @@ type SessionUsageRepository interface {
 	ListSessionMessageCounts(ctx context.Context, sessionIDs []int64, since, until time.Time) (map[int64]SessionMessageCounts, error)
 	ListOwnerQuotaHistoryInRange(ctx context.Context, ownerUserID int64, since, until time.Time) ([]domain.QuotaHistorySample, error)
 	ListOwnerAccountUsageSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerAccountUsageSummary, error)
+	ListOwnerUsageAccounts(ctx context.Context, ownerUserID int64, now time.Time) ([]UsageAccountRow, error)
+	ListOwnerAccountCycleVolumes(ctx context.Context, ownerUserID int64, cycles []AccountCycleQuery) ([]domain.UsageCycleVolume, error)
+	ListSessionLineage(ctx context.Context, ownerUserID int64, sessionIDs []int64) (SessionLineageData, error)
+	GetSessionMinuteDetail(ctx context.Context, ownerUserID, sessionID int64, from, to time.Time) (SessionMinuteDetail, error)
+	ListOwnerHandoffUsage(ctx context.Context, ownerUserID int64, since, until time.Time) ([]HandoffUsageRow, error)
 }

@@ -1,0 +1,100 @@
+package operations
+
+import (
+	"strings"
+	"testing"
+
+	"odea/connector/internal/local"
+	"odea/connector/internal/pyjson"
+)
+
+func TestPulseTreeFormattingAndFlags(t *testing.T) {
+	t.Run("renders per-person indented tree with standby, launcher, thread and goal", func(t *testing.T) {
+		var gotPath string
+		payload := pyjson.O(
+			"trees", []any{
+				pyjson.O(
+					"owner_user_id", int64(1),
+					"person", "Louis",
+					"roots", []any{
+						pyjson.O(
+							"session_id", int64(10),
+							"code", "phmzy",
+							"handle", "chef@sentinel",
+							"role", "Chef de chantier",
+							"state", "listening",
+							"launcher", "louis@odea",
+							"launcher_human", true,
+							"launch_thread", pyjson.O(
+								"thread_id", int64(5060),
+								"subject", "Chantier Odea",
+								"goal", "Pilotage des lots",
+							),
+							"children", []any{
+								pyjson.O(
+									"session_id", int64(11),
+									"code", "stby1",
+									"handle", "dev@sentinel",
+									"role", "Reviewer",
+									"state", "hibernated",
+									"hibernated", true,
+									"launch_thread", pyjson.O(
+										"thread_id", int64(5318),
+										"subject", "Dev #1276",
+									),
+								),
+							},
+						),
+					},
+				),
+				pyjson.O(
+					"owner_user_id", int64(2),
+					"person", "Alice",
+					"roots", []any{
+						pyjson.O(
+							"session_id", int64(20),
+							"code", "",
+							"handle", "Alice · Codex",
+							"state", "busy",
+						),
+					},
+				),
+			},
+		)
+		g := NewOnes(func(method, path string, body any) (any, error) {
+			gotPath = path
+			return payload, nil
+		}, &local.Identification{SessionID: 1}, nil)
+
+		out, err := g.pulse(A{"project": "odea", "all": true}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(gotPath, "project=odea") || !strings.Contains(gotPath, "all=true") {
+			t.Fatalf("expected project and all query params, got path=%q", gotPath)
+		}
+		want := strings.Join([]string{
+			"Louis",
+			`  chef@sentinel#phmzy "Chef de chantier" · listening · launched by louis@odea · thread 5060 "Chantier Odea" — goal: Pilotage des lots`,
+			`    dev@sentinel#stby1 "Reviewer" · standby (wakes on a human message, or one that asks it something) · thread 5318 "Dev #1276"`,
+			"Alice",
+			"  Alice · Codex · busy",
+		}, "\n")
+		if out.Text != want {
+			t.Errorf("pulse tree output:\ngot:\n%s\n\nwant:\n%s", out.Text, want)
+		}
+	})
+
+	t.Run("empty trees returns nobody", func(t *testing.T) {
+		g := NewOnes(func(method, path string, body any) (any, error) {
+			return pyjson.O("trees", []any{}), nil
+		}, &local.Identification{SessionID: 1}, nil)
+		out, err := g.pulse(A{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Text != "nobody" {
+			t.Fatalf("got %q, want %q", out.Text, "nobody")
+		}
+	})
+}

@@ -179,7 +179,6 @@ func TestUIDocumentDetailWireUnchanged(t *testing.T) {
 			"machine":    nil,
 			"agent_type": "claude",
 			"external":   true,
-			"externe":    true,
 		},
 		"created_at":  created.UTC().Format(time.RFC3339Nano),
 		"archived_at": nil,
@@ -208,7 +207,6 @@ func TestUIDocumentDetailWireUnchanged(t *testing.T) {
 			Machine:   nil,
 			AgentType: "claude",
 			External:  true,
-			Externe:   true,
 		},
 		CreatedAt:  created.UTC().Format(time.RFC3339Nano),
 		ArchivedAt: nil,
@@ -300,8 +298,8 @@ func TestUIForgeAliasesWireUnchanged(t *testing.T) {
 func TestDecisionSpeakerWithDetailParity(t *testing.T) {
 	t.Parallel()
 	base := domain.NewRefusal(http.StatusUnprocessableEntity, apiv3.CodeHumanRequired, "why", "what")
-	withMap := base.WithDetails(map[string]any{"thread_id": int64(9), "humans": []string{"alice@agora"}})
-	withChain := base.WithDetail("thread_id", int64(9)).WithDetail("humans", []string{"alice@agora"})
+	withMap := base.WithDetails(map[string]any{"thread_id": int64(9), "humans": []string{"alice@odea"}})
+	withChain := base.WithDetail("thread_id", int64(9)).WithDetail("humans", []string{"alice@odea"})
 	if !reflect.DeepEqual(withMap.Details, withChain.Details) {
 		t.Fatalf("details mismatch: map=%v chain=%v", withMap.Details, withChain.Details)
 	}

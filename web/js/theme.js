@@ -29,7 +29,7 @@ let floor = readFloor(storage());
 const groups = [];
 
 /** The applied theme: `clair` or `sombre`. */
-export function currentTheme() {
+function currentTheme() {
   return document.documentElement.dataset.theme === 'clair' ? 'clair' : 'sombre';
 }
 
@@ -76,7 +76,7 @@ function apply() {
 }
 
 /** The appearance choice (Dark, Light, System), applied and stored. */
-export function chooseTheme(c) {
+function chooseTheme(c) {
   choice = normalizeChoice(c);
   writeChoice(storage(), choice);
   apply();
@@ -86,7 +86,7 @@ export function chooseTheme(c) {
  * The palette choice: switches to dark if the active theme was light and the palette is
  * dark-only, keeps the active theme for dual-mode palettes, stores and emits `odea:theme`.
  */
-export function choosePalette(p) {
+function choosePalette(p) {
   colorPalette = normalizePalette(p);
   writePalette(storage(), colorPalette);
   if (currentTheme() === 'clair' && !supportsLightPalette(colorPalette)) {
@@ -97,14 +97,14 @@ export function choosePalette(p) {
 }
 
 /** The 3D style choice of the Network view (`g`, `i`, `j`), applied live. */
-export function chooseStyle3d(s) {
+function chooseStyle3d(s) {
   style3d = normalizeStyle3d(s);
   writeStyle3d(storage(), style3d);
   apply();
 }
 
 /** The ground reference choice of the Network view (`points`, `orbites`, `grille`, `aucun`). */
-export function chooseFloor(s) {
+function chooseFloor(s) {
   floor = normalizeFloor(s);
   writeFloor(storage(), floor);
   apply();

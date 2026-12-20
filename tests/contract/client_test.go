@@ -98,7 +98,7 @@ func (c *contractClient) authOperator(t *testing.T) reqOpt {
 
 func authGateway(token string) reqOpt {
 	return func(rc *reqConfig) {
-		rc.headers["X-Odea-Passerelle"] = token
+		rc.headers["X-Odea-Gateway"] = token
 	}
 }
 

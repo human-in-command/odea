@@ -12,14 +12,8 @@ import (
 func (rt *Router) overviewWindowBounds(ctx context.Context, actor domain.Actor, windowH int, now time.Time, allTime bool) (windowStart time.Time, bucketMin, buckets int, sinceVal *string) {
 	if allTime {
 		var firstMsg *time.Time
-		if rt.deps.DB != nil && actor.UserID > 0 {
-			_ = rt.deps.DB.QueryRow(ctx, `
-			SELECT MIN(m.created_at)
-			FROM messages m
-			JOIN threads t ON t.id = m.thread_id
-			WHERE m.kind <> 'system' AND m.deleted_at IS NULL AND m.archived_at IS NULL
-			  AND `+userSeesThreadSQL("t", "$1")+`
-		`, actor.UserID).Scan(&firstMsg)
+		if rt.deps.UI != nil && actor.UserID > 0 {
+			firstMsg, _ = rt.deps.UI.GetOverviewFirstMessageAt(ctx, actor.UserID)
 		}
 		today := now.UTC().Truncate(24 * time.Hour)
 		startDay := today
@@ -44,30 +38,21 @@ func (rt *Router) overviewWindowBounds(ctx context.Context, actor domain.Actor, 
 
 func (rt *Router) loadOverviewWindowSeries(ctx context.Context, actor domain.Actor, series []int, windowStart time.Time, buckets, bucketMin int) ([]int, int) {
 	totalMsgs := 0
-	if rows, err := rt.deps.DB.Query(ctx, `
-	SELECT LEAST($3::int - 1, GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (m.created_at - $2::timestamptz)) / ($4::double precision * 60.0))::int)) AS bucket,
-	       COUNT(*)
-	FROM messages m
-	JOIN threads t ON t.id = m.thread_id
-	WHERE m.kind <> 'system' AND m.deleted_at IS NULL AND m.archived_at IS NULL
-	  AND m.created_at >= $2
-	  AND `+userSeesThreadSQL("t", "$1")+`
-	GROUP BY 1
-`, actor.UserID, windowStart, buckets, bucketMin); err == nil {
-		for rows.Next() {
-			var idx, cnt int
-			if err := rows.Scan(&idx, &cnt); err == nil {
-				if idx < 0 {
-					idx = 0
-				}
-				if idx >= buckets {
-					idx = buckets - 1
-				}
-				series[idx] += cnt
-				totalMsgs += cnt
+	if rt.deps.UI == nil {
+		return series, totalMsgs
+	}
+	if rows, err := rt.deps.UI.ListOverviewWindowSeriesBuckets(ctx, actor.UserID, windowStart, buckets, bucketMin); err == nil {
+		for _, row := range rows {
+			idx := row.Bucket
+			if idx < 0 {
+				idx = 0
 			}
+			if idx >= buckets {
+				idx = buckets - 1
+			}
+			series[idx] += row.Count
+			totalMsgs += row.Count
 		}
-		rows.Close()
 	}
 	return series, totalMsgs
 }
@@ -75,19 +60,16 @@ func (rt *Router) loadOverviewWindowSeries(ctx context.Context, actor domain.Act
 func (rt *Router) loadRepoColorSlots(ctx context.Context, userID int64) (map[string]int, map[string]string) {
 	repoSlots := make(map[string]int)
 	repoColors := make(map[string]string)
-	if rows, err := rt.deps.DB.Query(ctx, `SELECT repo, slot, color FROM repo_colors WHERE owner_user_id = $1`, userID); err == nil {
-		for rows.Next() {
-			var rName string
-			var slot int
-			var hexColor *string
-			if err := rows.Scan(&rName, &slot, &hexColor); err == nil {
-				repoSlots[rName] = slot
-				if hexColor != nil && *hexColor != "" {
-					repoColors[rName] = *hexColor
-				}
+	if rt.deps.UI == nil {
+		return repoSlots, repoColors
+	}
+	if rows, err := rt.deps.UI.ListRepoColorSlots(ctx, userID); err == nil {
+		for _, row := range rows {
+			repoSlots[row.Repo] = row.Slot
+			if row.Color != nil && *row.Color != "" {
+				repoColors[row.Repo] = *row.Color
 			}
 		}
-		rows.Close()
 	}
 	return repoSlots, repoColors
 }
@@ -158,26 +140,52 @@ func (rt *Router) loadOverviewSessions(ctx context.Context, actor domain.Actor, 
 // the window) plus the ended sessions that had non-system messages in the window.
 func (rt *Router) scanOverviewSessionRows(ctx context.Context, actor domain.Actor, now, presenceCut, windowStart time.Time, allTime bool) (sList []overviewSessRow, sids []int64, machSet map[int64]struct{}) {
 	machSet = make(map[int64]struct{})
-	if rows, err := rt.deps.DB.Query(ctx, uiOverviewSessionsSQL(),
-		actor.UserID, now, presenceCut, windowStart, allTime); err == nil {
-		for rows.Next() {
-			var sr overviewSessRow
-			if err := rows.Scan(
-				&sr.id, &sr.agentID, &sr.machineID, &sr.ownerUserID, &sr.ownerDisplayName,
-				&sr.code, &sr.role, &sr.handle, &sr.agentName, &sr.repo, &sr.agentType,
-				&sr.startedAt, &sr.endedAt, &sr.lastSeenAt,
-				&sr.wakeMode, &sr.model, &sr.reasoning, &sr.delivBlocked,
-				&sr.deliverer, &sr.delivererAt, &sr.heartbeatAt,
-				&sr.ctxUsed, &sr.ctxMax, &sr.mNature, &sr.mState, &sr.mReason, &sr.mMeasuredAt, &sr.mMeasuredFor,
-				&sr.relaunchOf, &sr.machine, &sr.toolAccountID, &sr.accountProvider, &sr.accountLabel,
-				&sr.hibernated, &sr.hibernatedAt,
-			); err == nil {
-				sList = append(sList, sr)
-				sids = append(sids, sr.id)
-				machSet[sr.machineID] = struct{}{}
+	if rt.deps.UI == nil {
+		return sList, sids, machSet
+	}
+	if rows, err := rt.deps.UI.ListOverviewSessions(ctx, actor.UserID, now, presenceCut, windowStart, allTime); err == nil {
+		for _, r := range rows {
+			sr := overviewSessRow{
+				id:               r.ID,
+				agentID:          r.AgentID,
+				machineID:        r.MachineID,
+				ownerUserID:      r.OwnerUserID,
+				ownerDisplayName: r.OwnerDisplayName,
+				code:             r.Code,
+				role:             r.Role,
+				handle:           r.Handle,
+				agentName:        r.AgentName,
+				repo:             r.Repo,
+				agentType:        r.AgentType,
+				startedAt:        r.StartedAt,
+				endedAt:          r.EndedAt,
+				lastSeenAt:       r.LastSeenAt,
+				wakeMode:         r.WakeMode,
+				model:            r.Model,
+				reasoning:        r.Reasoning,
+				delivBlocked:     r.DeliveryBlocked,
+				deliverer:        r.Deliverer,
+				delivererAt:      r.DelivererAt,
+				heartbeatAt:      r.HeartbeatAt,
+				ctxUsed:          r.ContextUsed,
+				ctxMax:           r.ContextMax,
+				mNature:          r.MetricNature,
+				mState:           r.MetricState,
+				mReason:          r.MetricReason,
+				mMeasuredAt:      r.MeasuredAt,
+				mMeasuredFor:     r.MeasuredFor,
+				relaunchOf:       r.RelaunchOf,
+				machine:          r.Machine,
+				toolAccountID:    r.ToolAccountID,
+				accountProvider:  r.AccountProvider,
+				accountLabel:     r.AccountLabel,
+				hibernated:       r.Hibernated,
+				hibernatedAt:     r.HibernatedAt,
 			}
+			sList = append(sList, sr)
+			sids = append(sids, sr.id)
+			machSet[sr.machineID] = struct{}{}
 		}
-		rows.Close()
 	}
 	return sList, sids, machSet
 }
@@ -189,7 +197,7 @@ func (rt *Router) loadOverviewSessionSideData(ctx context.Context, b *overviewSe
 	for mid := range machSet {
 		machIDs = append(machIDs, mid)
 	}
-	b.declaredModels = loadInstallationDeclaredModels(ctx, rt.deps.DB, machIDs)
+	b.declaredModels = rt.loadInstallationDeclaredModels(ctx, machIDs)
 	b.toolOutages = rt.loadActiveToolOutages(ctx, machIDs, b.now)
 	if rt.deps.Orchestration != nil && len(sids) > 0 {
 		b.presences = rt.deps.Orchestration.GetSessionPresences(ctx, sids)
@@ -208,27 +216,14 @@ func (rt *Router) loadOverviewSessionFolds(ctx context.Context, sList []overview
 			precedent[sr.id] = *sr.relaunchOf
 		}
 	}
-	if len(sids) > 0 {
-		if aRows, aErr := rt.deps.DB.Query(ctx, `
-			WITH RECURSIVE anc AS (
-				SELECT id, code, relaunch_of FROM sessions WHERE id = ANY($1::bigint[])
-				UNION
-				SELECT p.id, p.code, p.relaunch_of FROM sessions p JOIN anc a ON p.id = a.relaunch_of
-			)
-			SELECT id, code, relaunch_of FROM anc
-		`, sids); aErr == nil {
-			for aRows.Next() {
-				var aid int64
-				var acode string
-				var aprev *int64
-				if aRows.Scan(&aid, &acode, &aprev) == nil {
-					codeByID[aid] = acode
-					if aprev != nil && *aprev > 0 {
-						precedent[aid] = *aprev
-					}
+	if rt.deps.UI != nil && len(sids) > 0 {
+		if aRows, aErr := rt.deps.UI.ListOverviewSessionAncestors(ctx, sids); aErr == nil {
+			for _, a := range aRows {
+				codeByID[a.ID] = a.Code
+				if a.RelaunchOf != nil && *a.RelaunchOf > 0 {
+					precedent[a.ID] = *a.RelaunchOf
 				}
 			}
-			aRows.Close()
 		}
 	}
 	fold := domain.FoldChains(precedent, sids)
@@ -245,31 +240,15 @@ func (rt *Router) loadOverviewSessionFolds(ctx context.Context, sList []overview
 // 10-minute recent window) to avoid N+1 scans.
 func (rt *Router) loadOverviewSessionCounts(ctx context.Context, actor domain.Actor, sids []int64, windowStart, recentCutoff time.Time, allTime bool) map[int64][]overviewSessThCount {
 	sessCountsByID := make(map[int64][]overviewSessThCount, len(sids))
-	if len(sids) > 0 {
-		if mRows, mErr := rt.deps.DB.Query(ctx, `
-			WITH counts AS (
-				SELECT m.author_session, m.thread_id,
-				       COUNT(*) AS cnt,
-				       COUNT(*) FILTER (WHERE m.created_at >= $4) AS recent_cnt
-				FROM messages m
-				WHERE m.author_session = ANY($1::bigint[]) AND m.kind != 'system' AND m.deleted_at IS NULL AND m.archived_at IS NULL
-				  AND ($5::boolean OR m.created_at >= $2)
-				GROUP BY m.author_session, m.thread_id
-			)
-			SELECT c.author_session, c.thread_id, c.cnt, c.recent_cnt
-			FROM counts c
-			JOIN threads t ON t.id = c.thread_id
-			WHERE `+userSeesThreadSQL("t", "$3")+`
-			ORDER BY c.author_session ASC, c.thread_id ASC
-		`, sids, windowStart, actor.UserID, recentCutoff, allTime); mErr == nil {
-			for mRows.Next() {
-				var sid, tid int64
-				var c, rc int
-				if mRows.Scan(&sid, &tid, &c, &rc) == nil {
-					sessCountsByID[sid] = append(sessCountsByID[sid], overviewSessThCount{threadID: tid, count: c, recent: rc})
-				}
+	if rt.deps.UI != nil && len(sids) > 0 {
+		if mRows, mErr := rt.deps.UI.ListOverviewSessionThreadCounts(ctx, actor.UserID, sids, windowStart, recentCutoff, allTime); mErr == nil {
+			for _, row := range mRows {
+				sessCountsByID[row.SessionID] = append(sessCountsByID[row.SessionID], overviewSessThCount{
+					threadID: row.ThreadID,
+					count:    row.Count,
+					recent:   row.Recent,
+				})
 			}
-			mRows.Close()
 		}
 	}
 	return sessCountsByID
@@ -480,10 +459,12 @@ func (b *overviewSessionBuild) sessionLiveState(sr overviewSessRow, presPtr *por
 
 // sessionWarningCode: the no-active-deliverer warning of an owned live session.
 func (b *overviewSessionBuild) sessionWarningCode(sr overviewSessRow, isOwned, hasDeliverer bool) *string {
-	if isOwned && sr.endedAt == nil && !sr.hibernated && !hasDeliverer {
-		return ptrOf(string(domain.NoticeNoPushDeliverer))
-	}
-	return nil
+	return sessionWarningCodePtr(domain.SessionWarningInput{
+		Owned:        isOwned,
+		Ended:        sr.endedAt != nil,
+		Hibernated:   sr.hibernated,
+		HasDeliverer: hasDeliverer,
+	})
 }
 
 // sessionPresenceFields extracts the presence fields of the entry.

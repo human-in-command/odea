@@ -42,10 +42,10 @@ func TestDeclarationShellWithoutPID(t *testing.T) {
 }
 
 func TestReplyUnderPowerShell(t *testing.T) {
-	m := Message{Kind: "message", ID: "12", Thread: "230", Author: "emma@agora", Content: "Bonjour"}
+	m := Message{Kind: "message", ID: "12", Thread: "230", Author: "emma@odea", Content: "Bonjour"}
 	ps := FormatFor(m, false, true, "commande", true)
 	if !strings.HasSuffix(ps, "\nAnswer in the thread, without a pipe (PowerShell): the text in a UTF-8 file, then "+
-		"odea write 230 --text-file <path> — one line is enough, before any work; end your turn with \"Done.\"\nA question or a choice for them: odea question.") || strings.Contains(ps, "<<'EOF'") {
+		"odea write 230 --text-file <path> — one line is enough, before any work; end your turn with \"Done.\"\nA question or a choice for them: odea ask.") || strings.Contains(ps, "<<'EOF'") {
 		t.Errorf("PowerShell : %q", ps)
 	}
 	if Format(m, false, true, "commande") != FormatFor(m, false, true, "commande", false) ||
@@ -57,8 +57,8 @@ func TestReplyUnderPowerShell(t *testing.T) {
 // The footer of a human's message reminds of the question card; not that of
 // an agent's message, nor of a message without a footer.
 func TestQuestionReminderHumanFooter(t *testing.T) {
-	h := Message{Kind: "message", ID: "12", Thread: "230", Author: "emma@agora", Content: "Bonjour"}
-	if !strings.HasSuffix(Format(h, false, true, "commande"), "\nA question or a choice for them: odea question.") {
+	h := Message{Kind: "message", ID: "12", Thread: "230", Author: "emma@odea", Content: "Bonjour"}
+	if !strings.HasSuffix(Format(h, false, true, "commande"), "\nA question or a choice for them: odea ask.") {
 		t.Error("commande : rappel absent")
 	}
 	if !strings.HasSuffix(Format(h, false, true, "api"),
@@ -67,26 +67,73 @@ func TestQuestionReminderHumanFooter(t *testing.T) {
 	}
 	a := h
 	a.Author = "bob@host"
-	if strings.Contains(Format(a, false, true, "commande"), "odea question") {
+	if strings.Contains(Format(a, false, true, "commande"), "odea ask") {
 		t.Error("message d'agent : rappel inattendu")
 	}
-	if strings.Contains(Format(h, false, false, "commande"), "odea question") {
+	legacy := h
+	legacy.Author = "emma@agora"
+	outLegacy := Format(legacy, false, true, "commande")
+	if strings.Contains(outLegacy, "odea ask") {
+		t.Error("legacy @agora suffix without AuthorType must not trigger human reminder")
+	}
+	if !strings.Contains(outLegacy, "[Odea thread 230 · msg 12] emma@agora\nBonjour") {
+		t.Errorf("message body must still be delivered intact: %q", outLegacy)
+	}
+	if strings.Contains(Format(h, false, false, "commande"), "odea ask") {
 		t.Error("sans pied : rappel inattendu")
 	}
 }
 
-// The guest of a gateway carries an `@agora` address without being a human:
+// The guest of a gateway carries `agent_type` = "guest" (or legacy "invite"):
 // no card reminder, the instruction to answer them in plain words.
 func TestGatewayGuestReminder(t *testing.T) {
-	i := Message{Kind: "message", ID: "12", Thread: "230", Author: "Jean (invité)@agora",
-		AuthorType: GuestType, Content: "Bonjour"}
-	f := Format(i, false, true, "commande")
-	if strings.Contains(f, "A question or a choice for them") || !strings.HasSuffix(f, GuestReminder) {
-		t.Errorf("invité : %q", f)
+	for _, guestType := range []string{GuestType, "invite"} {
+		i := Message{Kind: "message", ID: "12", Thread: "230", Author: "Jean (invité)@gateway",
+			AuthorType: guestType, Content: "Bonjour"}
+		f := Format(i, false, true, "commande")
+		if strings.Contains(f, "A question or a choice for them") || !strings.HasSuffix(f, GuestReminder) {
+			t.Errorf("invité (%s) : %q", guestType, f)
+		}
 	}
-	h := Message{Kind: "message", ID: "12", Thread: "230", Author: "emma@agora",
-		AuthorType: "humain", Content: "Bonjour"}
-	if !strings.HasSuffix(Format(h, false, true, "commande"), "\nA question or a choice for them: odea question.") {
-		t.Error("humain typé : rappel absent")
+	for _, humanType := range []string{"human", "humain"} {
+		h := Message{Kind: "message", ID: "12", Thread: "230", Author: "emma@odea",
+			AuthorType: humanType, Content: "Bonjour"}
+		if !strings.HasSuffix(Format(h, false, true, "commande"), "\nA question or a choice for them: odea ask.") {
+			t.Errorf("human typed (%s) : rappel absent", humanType)
+		}
+	}
+}
+
+// Normalize + FormatFor still delivers a human message even when AuthorType is
+// unrecognized or omitted (simulating an older connector reading @odea).
+func TestHumanDeliveryPreservedWithoutTypeMatch(t *testing.T) {
+	raw, err := pyjson.Load([]byte(`{
+		"kind": "message",
+		"cursor": "201.0",
+		"message": {
+			"id": 201,
+			"kind": "message",
+			"thread": {"id": 9, "subject": "Check"},
+			"author": {"handle": "emma@odea", "agent_type": "human"},
+			"content": "Please proceed.",
+			"created_at": "2026-12-20T10:00:00Z"
+		}
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := Normalize(pyjson.Obj(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Author != "emma@odea" || m.AuthorType != "human" {
+		t.Fatalf("Normalize() = (%q, %q), want (emma@odea, human)", m.Author, m.AuthorType)
+	}
+	out := FormatFor(m, true, true, "commande", false)
+	if !strings.HasPrefix(out, "[Odea \"Check\" (thread 9) · msg 201] emma@odea\nPlease proceed.") {
+		t.Fatalf("unexpected formatted header/body: %q", out)
+	}
+	if !strings.HasSuffix(out, "\nA question or a choice for them: odea ask.") {
+		t.Fatalf("missing odea ask footer: %q", out)
 	}
 }

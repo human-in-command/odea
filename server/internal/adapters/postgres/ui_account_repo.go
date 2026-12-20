@@ -1,0 +1,184 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+)
+
+var _ ports.UIAccountRepository = (*UIRepo)(nil)
+
+func (r *UIRepo) GetUIDocument(ctx context.Context, docID, viewerUserID int64) (ports.UIDocumentDetailRow, error) {
+	var row ports.UIDocumentDetailRow
+	err := r.q(ctx).QueryRow(ctx, `
+		SELECT d.id, d.thread_id, t.subject, d.deck_id, d.title,
+		       COALESCE((SELECT b.content FROM blocks b WHERE b.deck_id = d.deck_id ORDER BY b.position ASC LIMIT 1), d.content),
+		       COALESCE(a.name || '@' || m.name, ''), a.name, m.name, a.agent_type,
+		       COALESCE(a.user_id, m.owner_user_id, 0),
+		       d.created_at, d.archived_at, d.archived_by,
+		       dk.audience, dk.pinned_at, dk.pinned_by,
+		       COALESCE((SELECT b.version FROM blocks b WHERE b.deck_id = d.deck_id ORDER BY b.position ASC LIMIT 1), 1)
+		FROM documents d
+		JOIN threads t ON t.id = d.thread_id
+		LEFT JOIN decks dk ON dk.id = d.deck_id
+		JOIN agents a ON a.id = d.created_by
+		JOIN machines m ON m.id = a.machine_id
+		WHERE d.id = $1
+		  AND `+strings.ReplaceAll(uiUserSeesThreadSQL, "$1", "$2")+`
+	`, docID, viewerUserID).Scan(
+		&row.ID, &row.ThreadID, &row.ThreadSubject, &row.DeckID, &row.Title, &row.Content,
+		&row.Handle, &row.AgentName, &row.MachineName, &row.AgentType,
+		&row.OwnerUserID,
+		&row.CreatedAt, &row.ArchivedAt, &row.ArchivedBy,
+		&row.Audience, &row.PinnedAt, &row.PinnedBy, &row.Version,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ports.UIDocumentDetailRow{}, domain.ErrNotFound
+		}
+		return ports.UIDocumentDetailRow{}, fmt.Errorf("get ui document %d: %w", docID, err)
+	}
+	return row, nil
+}
+
+func (r *UIRepo) ListAuthFactors(ctx context.Context, userID int64) ([]ports.UIAuthFactorRow, error) {
+	rows, err := r.q(ctx).Query(ctx, `
+			SELECT id, kind, label, data, created_at, last_used_at
+			FROM auth_factors
+			WHERE user_id = $1
+			ORDER BY (kind = 'code') DESC, created_at ASC, id ASC
+		`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list auth factors: %w", err)
+	}
+	defer rows.Close()
+	items := make([]ports.UIAuthFactorRow, 0)
+	for rows.Next() {
+		var row ports.UIAuthFactorRow
+		if err := rows.Scan(&row.ID, &row.Kind, &row.Label, &row.RawData, &row.CreatedAt, &row.LastUsedAt); err != nil {
+			return nil, fmt.Errorf("scan auth factor: %w", err)
+		}
+		items = append(items, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate auth factors: %w", err)
+	}
+	return items, nil
+}
+
+func (r *UIRepo) ListAdminEnrollments(ctx context.Context, stateFilter string, limit int, now time.Time) ([]domain.Enrollment, error) {
+	items := make([]domain.Enrollment, 0)
+	rows, err := r.q(ctx).Query(ctx, `
+			SELECT id, owner_user_id, user_code, machine_name, COALESCE(account, ''),
+			       kind, state, requested_at, expires_at, COALESCE(requested_ip, ''),
+			       polls_count, decided_at, COALESCE(decided_by, ''), COALESCE(decision_note, '')
+			FROM enrollments
+			WHERE ($1 = 'all' OR state = $1) AND expires_at > $3
+			ORDER BY requested_at DESC, id DESC
+			LIMIT $2
+		`, stateFilter, limit, now)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var e domain.Enrollment
+			if rows.Scan(
+				&e.ID, &e.OwnerUserID, &e.UserCode, &e.MachineName, &e.Account,
+				&e.Kind, &e.State, &e.RequestedAt, &e.ExpiresAt, &e.RequestedIP,
+				&e.PollsCount, &e.DecidedAt, &e.DecidedBy, &e.DecisionNote,
+			) == nil {
+				items = append(items, e)
+			}
+		}
+	}
+	return items, nil
+}
+
+func (r *UIRepo) ListUILogins(ctx context.Context, all bool, userID int64, limit int) ([]ports.UILoginRow, error) {
+	var (
+		rows pgx.Rows
+		err  error
+	)
+	if all {
+		rows, err = r.q(ctx).Query(ctx, `
+			SELECT l.id, l.at, l.ok, COALESCE(u.login, ''), COALESCE(u.display_name, ''), l.ip, l.origin, l.browser, l.new_ip, l.method, l.seen_at
+			FROM ui_logins l
+			LEFT JOIN users u ON u.id = l.user_id
+			ORDER BY l.at DESC, l.id DESC
+			LIMIT $1
+		`, limit)
+	} else {
+		rows, err = r.q(ctx).Query(ctx, `
+			SELECT l.id, l.at, l.ok, COALESCE(u.login, ''), COALESCE(u.display_name, ''), l.ip, l.origin, l.browser, l.new_ip, l.method, l.seen_at
+			FROM ui_logins l
+			LEFT JOIN users u ON u.id = l.user_id
+			WHERE l.user_id = $1
+			ORDER BY l.at DESC, l.id DESC
+			LIMIT $2
+		`, userID, limit)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list ui logins: %w", err)
+	}
+	defer rows.Close()
+	items := make([]ports.UILoginRow, 0)
+	for rows.Next() {
+		var row ports.UILoginRow
+		if err := rows.Scan(&row.ID, &row.At, &row.OK, &row.Login, &row.DisplayName, &row.IP, &row.Origin, &row.Browser, &row.NewIP, &row.Method, &row.SeenAt); err != nil {
+			return nil, fmt.Errorf("scan ui login: %w", err)
+		}
+		items = append(items, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate ui logins: %w", err)
+	}
+	return items, nil
+}
+
+func (r *UIRepo) MarkUILoginSeen(ctx context.Context, loginID, userID int64, now time.Time) (bool, error) {
+	tag, err := r.q(ctx).Exec(ctx, `
+		UPDATE ui_logins SET seen_at = $1
+		WHERE id = $2 AND user_id = $3
+	`, now, loginID, userID)
+	if err != nil {
+		return false, fmt.Errorf("mark login seen %d: %w", loginID, err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+func (r *UIRepo) ListUIMachineChoices(ctx context.Context, ownerUserID int64) ([]ports.UIMachineChoiceRow, error) {
+	rows, err := r.q(ctx).Query(ctx, `
+		SELECT ic.id, m.name, ic.kind, ic.key, ic.state, ic.decided_at, ic.decided_by
+		FROM inventory_choices ic
+		JOIN machines m ON m.id = ic.machine_id
+		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
+		ORDER BY m.name ASC, ic.kind ASC, ic.key ASC
+	`, ownerUserID)
+	if err != nil {
+		return nil, fmt.Errorf("list machine choices: %w", err)
+	}
+	defer rows.Close()
+	items := make([]ports.UIMachineChoiceRow, 0)
+	for rows.Next() {
+		var (
+			row         ports.UIMachineChoiceRow
+			kind, state string
+		)
+		if err := rows.Scan(&row.ID, &row.MachineName, &kind, &row.Key, &state, &row.DecidedAt, &row.DecidedBy); err != nil {
+			return nil, fmt.Errorf("scan machine choice: %w", err)
+		}
+		row.Kind = domain.ChoiceKind(kind)
+		row.State = domain.ChoiceState(state)
+		items = append(items, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate machine choices: %w", err)
+	}
+	return items, nil
+}

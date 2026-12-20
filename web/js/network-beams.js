@@ -6,11 +6,11 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { REDUCED, colorTemp, paletteScene } from './network.js';
+import { REDUCED, paletteScene } from './network-palette.js';
 import { graph } from './network-graph.js';
 import { linkShown } from './network-sieve.js';
 import { linkTemp } from './network-links.js';
-import { mix } from './network-render-kit.js';
+import { colorTemp, mix } from './network-render-kit.js';
 import { rendered } from './network-renders.js';
 
 // -- plasma beams ------------------------------------

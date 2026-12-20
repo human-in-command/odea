@@ -6,6 +6,8 @@
  */
 
 import { h } from './core.js';
+import { bindDialog } from './dialog.js';
+import { bindMenu } from './menu.js';
 import { choiceShortcut } from './decks-pure.js';
 import { tp } from './i18n-pure.js';
 import { keepBoardColumns } from './decks-pure.js';
@@ -13,7 +15,7 @@ import { ic, localStorage } from './decks-screen-shared.js';
 
 /** the top of the deck screen: the back button, the title, the menu and its blocks, the help and its shortcuts, the view and diff toggles, the column and size bars. */
 export function createDeckTop({
-  quit, state, drawMenu, draw, local, setReviewMore, setView, hostName,
+  quit, state, drawMenu, draw, setView, hostName,
 }) {
   // -- the top
   const backB = h('button', { class: 'docv-b trv-retour', type: 'button', 'aria-label': tp('te.back_list'),
@@ -25,8 +27,16 @@ export function createDeckTop({
   const seg = h('div', { class: 'trv-seg' }, h('span', { class: 'trv-seg-l', 'aria-hidden': 'true', text: tp('te.show') }), segG);
   const bMenu = h('button', { class: 'docv-b trv-menu-b', type: 'button', 'aria-label': tp('de.more_options'), 'aria-expanded': 'false',
     title: tp('de.more_options') }, ic('points'));
-  const menu = h('div', { class: 'trv-menu', hidden: true });
-  bMenu.addEventListener('click', () => { state.menu = !state.menu; drawMenu(); });
+  const menu = h('div', { class: 'trv-menu', role: 'menu', hidden: true });
+  const menuCtrl = bindMenu({
+    trigger: bMenu,
+    panel: menu,
+    label: tp('de.more_options'),
+    outsideIgnore: '.trv-menu-corner',
+    itemSelector: 'button:not([hidden])',
+    onOpen: () => { state.menu = true; drawMenu(); },
+    onClose: () => { state.menu = false; },
+  });
   const helpB = h('button', { class: 'docv-b trv-help-b', type: 'button', 'aria-label': tp('te.shortcuts_aria'),
     'aria-expanded': 'false', title: tp('te.shortcuts'), text: '?' });
   const help = h('div', { class: 'trv-help', hidden: true, role: 'dialog', 'aria-label': tp('te.shortcuts') });
@@ -37,37 +47,17 @@ export function createDeckTop({
       ['C', tp('te.sc_remark')], ['G', g ? tp('te.sc_list') : tp('te.sc_grid')]],
     lire: () => [['J K', tp('te.sc_next_prev')], ['C', tp('te.sc_remark')]],
   };
-  function closeHelp() {
-    state.aide = false;
-    help.hidden = true;
-    helpB.setAttribute('aria-expanded', 'false');
-  }
-  helpB.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    state.aide = !state.aide;
-    help.hidden = !state.aide;
-    helpB.setAttribute('aria-expanded', String(state.aide));
+  const helpCtrl = bindDialog({
+    trigger: helpB,
+    panel: help,
+    label: tp('te.shortcuts'),
+    outsideIgnore: '.trv-help, .trv-help-b',
+    initialFocus: null,
+    onOpen: () => { state.aide = true; },
+    onClose: () => { state.aide = false; },
   });
-  const onClickHelp = (ev) => {
-    if (!state.aide) return;
-    if (ev.target && ev.target.closest && ev.target.closest('.trv-help, .trv-help-b')) return;
-    closeHelp();
-  };
-  document.addEventListener('click', onClickHelp);
-  // the ⋯ menu of a block closes on click elsewhere
-  const onClickMenuBlock = (ev) => {
-    if (state.menuBloc === null) return;
-    if (ev.target && ev.target.closest && ev.target.closest('.trv-menu3-frame')) return;
-    state.menuBloc = null;
-    draw();
-  };
-  document.addEventListener('click', onClickMenuBlock);
-  const onClickReviewMore = (ev) => {
-    if (!local.reviewMore) return;
-    if (ev.target && ev.target.closest && ev.target.closest('.trv-review-bar')) return;
-    setReviewMore(false);
-  };
-  document.addEventListener('click', onClickReviewMore);
+  function closeHelp() { helpCtrl.close({ restoreFocus: false }); }
+  function destroyTop() { menuCtrl.destroy(); helpCtrl.destroy(); }
   const corner = h('div', { class: 'trv-menu-corner' }, helpB, bMenu, menu, help);
   // the action expected of the human returns to the top bar, next to the menu: "✓ File" and
   // "Next ›" for a document for them, "I've decided — tell the author" and "File without
@@ -125,5 +115,5 @@ export function createDeckTop({
     draw(true);
   });
 
-  return { backB, onTitle, title, segG, seg, bMenu, menu, help, SHORTCUTS, closeHelp, onClickHelp, onClickMenuBlock, onClickReviewMore, corner, docActions, toggle, mToggle, colsBar, sizeBar, bDiff };
+  return { backB, onTitle, title, segG, seg, bMenu, menu, menuCtrl, help, helpCtrl, SHORTCUTS, closeHelp, destroyTop, corner, docActions, toggle, mToggle, colsBar, sizeBar, bDiff };
 }

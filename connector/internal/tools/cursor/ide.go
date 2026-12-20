@@ -267,12 +267,6 @@ func (i *IDE) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contr
 	return i.deliveries.Keep(s.Key, l), nil
 }
 
-func (i *IDE) journal(format string, a ...any) {
-	if i.Journal != nil {
-		i.Journal("cursor-ide : " + fmt.Sprintf(format, a...))
-	}
-}
-
 // -- the welcome -----------------------------------------------------------------------------
 
 // commandLine: how the conversation speaks on Odea.

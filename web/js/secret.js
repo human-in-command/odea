@@ -13,6 +13,7 @@
 
 import { tp } from './i18n-pure.js';
 import { api, clear, copyText, errorBox, h, svgIcon } from './core.js';
+import { openDialog } from './dialog.js';
 import {
   activeHumanSecrets,
   fieldAttributes,
@@ -177,7 +178,7 @@ export function threadSecretsZone() {
  * toggled or copied in one click, and is wiped from DOM and JS references as soon as the
  * dialog closes.
  */
-export function openSecretRevealModal({ label, value, onClose }) {
+function openSecretRevealModal({ label, value, onClose }) {
   let plaintext = String(value == null ? '' : value);
   let visible = false;
   let copyTimer = null;
@@ -221,18 +222,11 @@ export function openSecretRevealModal({ label, value, onClose }) {
     text: tp('secret.modal_close'),
   });
 
-  const win = h('div', {
-    class: 'secret-modal',
-    role: 'dialog',
-    'aria-modal': 'true',
-    'aria-labelledby': 'secret-modal-title',
-  },
-  h('div', { class: 'secret-modal-head' }, titleEl, closeX),
-  h('p', { class: 'secret-modal-notice', text: tp('secret.modal_notice') }),
-  valEl,
-  h('div', { class: 'secret-modal-actions' }, toggleBtn, copyBtn, closeBtn));
-
-  const veil = h('div', { class: 'secret-modal-veil' }, win);
+  const win = h('div', { class: 'secret-modal' },
+    h('div', { class: 'secret-modal-head' }, titleEl, closeX),
+    h('p', { class: 'secret-modal-notice', text: tp('secret.modal_notice') }),
+    valEl,
+    h('div', { class: 'secret-modal-actions' }, toggleBtn, copyBtn, closeBtn));
 
   const paintToggle = () => {
     toggleBtn.setAttribute('aria-pressed', visible ? 'true' : 'false');
@@ -244,26 +238,16 @@ export function openSecretRevealModal({ label, value, onClose }) {
     valEl.textContent = visible ? plaintext : maskedSecretDisplay();
   };
 
+  let dlg = null;
   const close = () => {
     if (closed) return;
     closed = true;
     plaintext = '';
     valEl.textContent = '';
     clearTimeout(copyTimer);
-    veil.remove();
-    document.removeEventListener('keydown', onKeyDown, true);
-    if (beforeFocus && beforeFocus.isConnected && beforeFocus.focus) {
-      beforeFocus.focus({ preventScroll: true });
-    }
+    if (dlg) dlg.close({ restoreFocus: true });
     if (typeof onClose === 'function') onClose();
   };
-
-  function onKeyDown(ev) {
-    if (ev.key !== 'Escape') return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    close();
-  }
 
   toggleBtn.addEventListener('click', () => {
     visible = !visible;
@@ -288,10 +272,16 @@ export function openSecretRevealModal({ label, value, onClose }) {
 
   closeX.addEventListener('click', close);
   closeBtn.addEventListener('click', close);
-  veil.addEventListener('click', (ev) => { if (ev.target === veil) close(); });
-  document.addEventListener('keydown', onKeyDown, true);
-  document.body.appendChild(veil);
-  copyBtn.focus({ preventScroll: true });
+  dlg = openDialog({
+    role: 'dialog',
+    modal: true,
+    labelledBy: 'secret-modal-title',
+    backdropClass: 'secret-modal-veil',
+    panelEl: win,
+    returnFocus: beforeFocus,
+    initialFocus: () => copyBtn,
+    onClose: () => close(),
+  });
 }
 
 function humanSecretCard(tid, item, zone) {

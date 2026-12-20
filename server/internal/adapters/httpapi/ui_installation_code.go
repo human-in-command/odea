@@ -7,9 +7,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-
-	"odea/server/internal/domain"
-	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleUICreateInstallationCode(w http.ResponseWriter, r *http.Request) {
@@ -27,40 +24,15 @@ func (rt *Router) handleUICreateInstallationCode(w http.ResponseWriter, r *http.
 			return
 		}
 	}
-	if err := rt.requireDB(); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if rt.deps.UI == nil {
+		WriteError(w, r, rt.deps.Logger, fmt.Errorf("database pool not configured"))
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
-	var machineID *int64
-	if mName := strings.TrimSpace(body.Machine); mName != "" {
-		var id int64
-		var isOperator bool
-		back := domain.MachineReturn{Name: mName}
-		// A retired machine too: its code brings it back.
-		err := rt.deps.DB.QueryRow(r.Context(), `
-			SELECT m.id, m.is_operator, m.retired_at, COALESCE(target.name, '')
-			FROM machines m
-			LEFT JOIN machines target ON target.id = m.merged_into_machine_id
-			WHERE m.owner_user_id = $1 AND m.name = $2 AND (m.retired_at IS NULL OR NOT m.is_operator)
-		`, actor.UserID, mName).Scan(&id, &isOperator, &back.RetiredAt, &back.MergedInto)
-		if err != nil {
-			if isNoRows(err) {
-				WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Machine not found.", "Verify the machine name."))
-				return
-			}
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("lookup machine %q: %w", mName, err))
-			return
-		}
-		if isOperator {
-			WriteError(w, r, rt.deps.Logger, domain.OperatorEntryNotEnrollable())
-			return
-		}
-		if refusal := back.Check(now); refusal != nil {
-			WriteError(w, r, rt.deps.Logger, refusal)
-			return
-		}
-		machineID = &id
+	machineID, err := rt.deps.UI.LookupInstallCodeMachine(r.Context(), actor, body.Machine)
+	if err != nil {
+		WriteError(w, r, rt.deps.Logger, err)
+		return
 	}
 
 	displayCode, normalizedCode, err := generateInstallationCode()
@@ -72,15 +44,8 @@ func (rt *Router) handleUICreateInstallationCode(w http.ResponseWriter, r *http.
 	codeHash := hex.EncodeToString(sum[:])
 
 	expiresAt := now.Add(10 * time.Minute)
-	createdBy := actor.UserLogin
-	if createdBy == "" {
-		createdBy = "operator"
-	}
-	if _, err := rt.deps.DB.Exec(r.Context(), `
-		INSERT INTO installation_codes (owner_user_id, code_hash, machine_id, created_at, created_by, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6)
-	`, actor.UserID, codeHash, machineID, now, createdBy, expiresAt); err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("create installation code: %w", err))
+	if err := rt.deps.UI.CreateInstallationCode(r.Context(), actor, codeHash, machineID, now, expiresAt); err != nil {
+		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 

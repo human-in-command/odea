@@ -40,35 +40,26 @@ func NormalizeToolAccount(acc ToolAccount) ToolAccount {
 	return acc
 }
 
-// BillingTier classifies how an account is billed for ordered automatic choice:
-// local endpoints first, then free accounts, then paid accounts.
-type BillingTier string
+// BillingTier aliases apiv3.BillingTier so domain, httpapi, and connector share
+// the closed list defined once in shared/apiv3.
+type BillingTier = apiv3.BillingTier
 
 const (
-	BillingTierLocal BillingTier = "local"
-	BillingTierFree  BillingTier = "free"
-	BillingTierPaid  BillingTier = "paid"
+	BillingTierLocal = apiv3.BillingTierLocal
+	BillingTierFree  = apiv3.BillingTierFree
+	BillingTierPaid  = apiv3.BillingTierPaid
 )
 
 // AllBillingTiers returns every canonical billing tier value, in preference order for
 // ordered automatic account choice: local endpoints first, then free, then paid.
 func AllBillingTiers() []BillingTier {
-	return []BillingTier{BillingTierLocal, BillingTierFree, BillingTierPaid}
+	return apiv3.AllBillingTiers()
 }
-
-// Valid reports whether t is one of the closed list.
-func (t BillingTier) Valid() bool { return inList(t, AllBillingTiers()) }
 
 // ParseBillingTier normalizes raw (trimmed, lowercased) and reports whether it names one
 // of the canonical billing tiers; an empty or unknown value returns ("", false).
 func ParseBillingTier(raw string) (BillingTier, bool) {
-	t := BillingTier(strings.ToLower(strings.TrimSpace(raw)))
-	for _, v := range AllBillingTiers() {
-		if t == v {
-			return t, true
-		}
-	}
-	return "", false
+	return apiv3.ParseBillingTier(raw)
 }
 
 // InstallationAccount represents one account bound to a machine tool installation
@@ -214,6 +205,13 @@ var keylessProviders = map[string]bool{
 	"opencode": true,
 }
 
+// IsKeylessProvider reports whether provider works without a user credential
+// (either a keyless free provider or local models).
+func IsKeylessProvider(provider string) bool {
+	p := strings.ToLower(strings.TrimSpace(provider))
+	return keylessProviders[p] || p == AccountTypeLocal
+}
+
 // DefaultAccountBillingTier is the tier of the default account Odea opens for
 // provider when a machine names none: free for a keyless provider, else ""
 // (nothing detected, the account type decides).
@@ -222,6 +220,41 @@ func DefaultAccountBillingTier(provider string) BillingTier {
 		return BillingTierFree
 	}
 	return ""
+}
+
+// InstallationMissingCredential reports whether an installation declared a
+// missing credential and has no bound account for a provider that requires one.
+func InstallationMissingCredential(inst Installation) bool {
+	prov := ProviderOfTool(inst.Tool)
+	if prov == "" || IsKeylessProvider(prov) {
+		return false
+	}
+	if inst.ToolAccountID != nil && *inst.ToolAccountID > 0 {
+		return false
+	}
+	if len(inst.Accounts) > 0 {
+		return false
+	}
+	if len(inst.Capabilities) == 0 {
+		return false
+	}
+	var caps struct {
+		CredentialMissing bool `json:"credential_missing"`
+	}
+	if json.Unmarshal(inst.Capabilities, &caps) != nil {
+		return false
+	}
+	return caps.CredentialMissing
+}
+
+// IsHiddenDefaultAccount reports whether a legacy `<provider>:default` row for
+// a credentialed provider should stay hidden from the Subscriptions screen while
+// keeping its row in the database so past sessions and usage remain readable.
+func IsHiddenDefaultAccount(provider, key, accountType string) bool {
+	if IsKeylessProvider(provider) || strings.EqualFold(strings.TrimSpace(accountType), AccountTypeLocal) {
+		return false
+	}
+	return IsDefaultAccountKey(provider, key)
 }
 
 func billingTierRank(tier BillingTier) int {

@@ -1,9 +1,7 @@
 package httpapi
 
 import (
-	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -49,39 +47,6 @@ type passkeyData struct {
 	BackedUp bool `json:"backed_up"`
 }
 
-// loadAuthFactors reads the caller's own auth factors, code factor first.
-func (rt *Router) loadAuthFactors(ctx context.Context, userID int64) ([]uiAuthFactor, error) {
-	rows, err := rt.deps.DB.Query(ctx, `
-			SELECT id, kind, label, data, created_at, last_used_at
-			FROM auth_factors
-			WHERE user_id = $1
-			ORDER BY (kind = 'code') DESC, created_at ASC, id ASC
-		`, userID)
-	if err != nil {
-		return nil, fmt.Errorf("list auth factors: %w", err)
-	}
-	defer rows.Close()
-	items := make([]uiAuthFactor, 0)
-	for rows.Next() {
-		var (
-			id         int64
-			kind       string
-			label      *string
-			rawData    []byte
-			createdAt  time.Time
-			lastUsedAt *time.Time
-		)
-		if err := rows.Scan(&id, &kind, &label, &rawData, &createdAt, &lastUsedAt); err != nil {
-			return nil, fmt.Errorf("scan auth factor: %w", err)
-		}
-		items = append(items, authFactorItem(id, kind, label, rawData, createdAt, lastUsedAt))
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate auth factors: %w", err)
-	}
-	return items, nil
-}
-
 // authFactorItem builds one factor entry; label and synced are set only for
 // passkeys, and synced comes from the factor's backed_up flag.
 func authFactorItem(id int64, kind string, label *string, rawData []byte, createdAt time.Time, lastUsedAt *time.Time) uiAuthFactor {
@@ -123,14 +88,14 @@ func (rt *Router) handleUIAuthFactors(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items := make([]uiAuthFactorItem, 0)
-	if rt.deps.DB != nil {
-		factors, err := rt.loadAuthFactors(r.Context(), actor.UserID)
+	if rt.deps.UI != nil {
+		factors, err := rt.deps.UI.ListAuthFactors(r.Context(), actor)
 		if err != nil {
 			WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		for _, f := range factors {
-			items = append(items, f)
+			items = append(items, authFactorItem(f.ID, f.Kind, f.Label, f.RawData, f.CreatedAt, f.LastUsedAt))
 		}
 	} else {
 		items = append(items, uiAuthFactorFallback{Kind: "code"})

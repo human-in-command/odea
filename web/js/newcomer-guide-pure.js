@@ -18,7 +18,7 @@ import { launchRefusalText } from './spawn-refusal-pure.js';
  */
 
 /** The three steps, in order, with their i18n keys. @type {Object<string,string>} */
-export const STEP_TITLES = {
+const STEP_TITLES = {
   connect: 'guide.step_connect',
   agent: 'guide.step_agent',
   ask: 'guide.step_ask',

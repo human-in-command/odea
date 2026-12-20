@@ -44,6 +44,7 @@ type CandidateOpenSessionRow struct {
 	Model       *string
 	Deliverer   *string
 	HeartbeatAt *time.Time
+	Hibernated  bool
 }
 
 // CandidateIdleAgentRow holds a non-human agent with no open session eligible as a thread candidate.

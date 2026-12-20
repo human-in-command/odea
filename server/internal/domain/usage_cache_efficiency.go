@@ -4,6 +4,8 @@ import (
 	"math"
 	"sort"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 // Cache-efficiency thresholds: gaps between two active minutes classify the
@@ -57,6 +59,17 @@ type SessionCacheEfficiency struct {
 	Gap5to30m             CacheGapBucket `json:"gap_5_30m"`
 	Gap30to60m            CacheGapBucket `json:"gap_30_60m"`
 	GapOver60m            CacheGapBucket `json:"gap_over_60m"`
+	// Marks lists the minutes behind ColdReloadEvents and the cache losses, for
+	// the minute detail. Not part of the wire summary.
+	Marks []CacheMinuteMark `json:"-"`
+}
+
+// CacheMinuteMark flags one in-window minute: a cold reload after a pause, or a
+// cache loss in the middle of activity (same collapse of the hit rate with the
+// same uncached excess, but without a pause before it).
+type CacheMinuteMark struct {
+	Minute time.Time
+	Kind   UsageMinuteEventKind
 }
 
 // ToolCacheEfficiency aggregates per-tool session results with session counts.
@@ -90,6 +103,8 @@ type ToolCacheEfficiencyInput struct {
 
 // coldReloadCandidate is one post-pause minute kept for the cold-reload test.
 type coldReloadCandidate struct {
+	Minute      time.Time
+	Active      bool
 	Uncached    int64
 	CacheRead   int64
 	PromptTotal int64
@@ -201,9 +216,10 @@ func classifyCacheMinute(
 	case minute.Sub(prevMinute) <= CacheGapMediumMax:
 		bucket = &eff.Gap30to60m
 	}
-	if bucket != &eff.GapActive {
-		*candidates = append(*candidates, coldReloadCandidate{Uncached: uncached, CacheRead: cacheRead, PromptTotal: promptTotal})
-	}
+	*candidates = append(*candidates, coldReloadCandidate{
+		Minute: minute, Active: bucket == &eff.GapActive,
+		Uncached: uncached, CacheRead: cacheRead, PromptTotal: promptTotal,
+	})
 	bucket.Events++
 	bucket.UncachedTokens += uncached
 	bucket.CacheReadTokens += cacheRead
@@ -218,10 +234,16 @@ func applyColdReloads(eff *SessionCacheEfficiency, candidates []coldReloadCandid
 			hitRate = float64(c.CacheRead) / float64(c.PromptTotal)
 		}
 		excess := c.Uncached - activeUncachedPerMin
-		if hitRate < threshold && excess >= CacheColdReloadMinExcess {
-			eff.ColdReloadTokens += excess
-			eff.ColdReloadEvents++
+		if hitRate >= threshold || excess < CacheColdReloadMinExcess {
+			continue
 		}
+		if c.Active {
+			eff.Marks = append(eff.Marks, CacheMinuteMark{Minute: c.Minute, Kind: apiv3.UsageMinuteEventCacheLoss})
+			continue
+		}
+		eff.ColdReloadTokens += excess
+		eff.ColdReloadEvents++
+		eff.Marks = append(eff.Marks, CacheMinuteMark{Minute: c.Minute, Kind: apiv3.UsageMinuteEventColdReload})
 	}
 }
 

@@ -169,12 +169,14 @@ func buildSessionUsageSummary(row ports.SessionCapabilitiesRow) *sessionUsageSum
 		return nil
 	}
 	return &sessionUsageSummaryJSON{
-		At:         nullableTimeStr(row.TokensAt),
-		CacheRead:  derefInt64Ptr(row.TokensCacheRead),
-		CacheWrite: derefInt64Ptr(row.TokensCacheWrite),
-		Input:      derefInt64Ptr(row.TokensInput),
-		Output:     derefInt64Ptr(row.TokensOutput),
-		Requests:   derefIntPtr(row.TokensRequestCount),
+		At:                nullableTimeStr(row.TokensAt),
+		CacheRead:         derefInt64Ptr(row.TokensCacheRead),
+		CacheWrite:        row.TokensCacheWrite,
+		CacheWriteMeasure: apiv3.MeasureStateOf(row.TokensCacheWrite != nil),
+		Input:             derefInt64Ptr(row.TokensInput),
+		Output:            derefInt64Ptr(row.TokensOutput),
+		Requests:          row.TokensRequestCount,
+		RequestsMeasure:   apiv3.MeasureStateOf(row.TokensRequestCount != nil),
 	}
 }
 
@@ -403,13 +405,6 @@ func capabilityLevel(key string) string {
 }
 
 func derefInt64Ptr(p *int64) int64 {
-	if p == nil {
-		return 0
-	}
-	return *p
-}
-
-func derefIntPtr(p *int) int {
 	if p == nil {
 		return 0
 	}

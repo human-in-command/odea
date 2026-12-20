@@ -30,24 +30,6 @@ type eventEnvelope struct {
 // EventBusOption customizes a Valkey EventBus.
 type EventBusOption func(*EventBus)
 
-// WithChannelPrefix overrides the Pub/Sub channel prefix (default "chan:").
-func WithChannelPrefix(prefix string) EventBusOption {
-	return func(b *EventBus) {
-		if prefix != "" {
-			b.channelPrefix = prefix
-		}
-	}
-}
-
-// WithEventBusBufferSize sets the per-subscription channel buffer capacity.
-func WithEventBusBufferSize(size int) EventBusOption {
-	return func(b *EventBus) {
-		if size > 0 {
-			b.bufSize = size
-		}
-	}
-}
-
 // WithReconnectBackoff sets the initial and maximum exponential backoff delays
 // used when reconnecting the dedicated Pub/Sub connection.
 func WithReconnectBackoff(initial, maxDelay time.Duration) EventBusOption {

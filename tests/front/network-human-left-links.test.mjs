@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const R = await import(fileURLToPath(new URL('../../web/js/network-pure.js', import.meta.url)));
 
-const ME = 'emma@agora';
+const ME = 'emma@odea';
 
 /** A human of the overview: three threads written in over the period, the second one left. */
 function human(extra = {}) {
@@ -78,7 +78,7 @@ test('human tooltip count: live excludes the left thread, replay counts it, mute
     { id: 2, human_members: [] },
     { id: 3, human_members: [] },
     { id: 4, human_members: [{ handle: ME }] },            // mute member: a dotted line
-    { id: 5, human_members: [{ handle: 'other@agora' }] },
+    { id: 5, human_members: [{ handle: 'other@odea' }] },
   ];
   assert.equal(R.drawnHumanThreadCount(human(), threads, false), 3);   // 1, 3, 4
   assert.equal(R.drawnHumanThreadCount(human(), threads, true), 4);    // 1, 2, 3, 4

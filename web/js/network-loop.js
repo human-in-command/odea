@@ -9,7 +9,7 @@
  */
 
 import { FADE_MS, melt } from './network-birth.js';
-import { HALO_K, REDUCED, colorsHuman } from './network.js';
+import { HALO_K, REDUCED, colorsHuman } from './network-palette.js';
 import { LABEL_K, dressBands } from './network-bands.js';
 import { applySieve } from './network-filter-apply.js';
 import { backgroundJob, sessionSceneState, sessionSceneWorks } from './network-session-state.js';
@@ -29,7 +29,160 @@ import { setColumn } from './network-g5.js';
 import { setTitlesIslets, updateTitlesIslets } from './network-islets.js';
 import { updateEnvelopes } from './network-envelopes.js';
 
-  /** Create the loop and start it (called once, at scene start). */
+/**
+ * The agents: minimum size on screen, bands, paint, column, labels projected.
+ * @param {number} t
+ * @param {number} dt
+ * @param {any} cam
+ * @param {any} camDir
+ * @param {any} pv
+ * @param {string | null} hover
+ * @param {any[]} pending
+ * @param {number} hPx
+ * @param {number} wL
+ * @param {number} tanH
+ */
+function stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
+  for (const v of graph.aviz.values()) {
+    pv.set(v.n.x, v.n.y, v.n.z);
+    const dN = Math.max(1, pv.distanceTo(cam.position));
+    const pxByUnite = hPx / (dN * tanH);
+    const kS = Math.max(1, 5 / (v.base * pxByUnite));       // node >= 5 px
+    v.sph.scale.setScalar(v.base * kS);
+    v.halo.scale.setScalar(v.base * kS * HALO_K);
+    extrasScale(v, v.base * kS);
+    const headPx = v.base * kS * pxByUnite;   // the head, in px on screen
+    dressBands(v, v.base * kS, headPx);   // the bands carry the names, or their color from afar
+    const R = rendered();
+    v.travaille = sessionSceneWorks(v.n, Date.now());
+    v.jobDeFond = backgroundJob(v.n.sess) !== null;
+    R.peindreSession(v, sessionSceneState(v.n), t);
+    setColumn(v);   // the shaft follows the head
+    if (R.anime && !REDUCED) R.anime(v, 'agent', t, dt);
+    melt(v, t);
+    if (R.g5) setWaves(v, t);
+    // names always visible (role and repository, readable); on a long period, the main
+    // ones only.
+    labelSet(v.n.id, pv, cam, camDir, headPx * LABEL_K, hPx, wL, viewTag(v.n.id, hover), dN, pending);
+  }
+}
+
+/**
+ * The humans: same minimum scale, ring included; their label is permanent.
+ * @param {number} t
+ * @param {number} dt
+ * @param {any} cam
+ * @param {any} camDir
+ * @param {any} pv
+ * @param {string | null} hover
+ * @param {any[]} pending
+ * @param {number} hPx
+ * @param {number} wL
+ * @param {number} tanH
+ */
+function stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
+  // Humans: same minimum scale, ring included; their label "name · human" is permanent
+  // (not only on hover): they are few, and it is the answer to "I do not see myself".
+  for (const v of graph.hviz.values()) {
+    pv.set(v.n.x, v.n.y, v.n.z);
+    const dN = Math.max(1, pv.distanceTo(cam.position));
+    const pxByUnite = hPx / (dN * tanH);
+    const kS = Math.max(1, 5 / (v.base * pxByUnite));
+    v.sph.scale.setScalar(v.base * kS);
+    v.ring.scale.setScalar(v.base * kS);
+    v.halo.scale.setScalar(v.base * kS * HALO_K);
+    extrasScale(v, v.base * kS);
+    rendered().peindreHumain(v, t);
+    // an online teammate wears a soft gold halo (gold = humans)
+    if (v.n.teammate && v.halo) {
+      const ho = presenceHaloOpacity(v.n.presence, t);
+      if (ho > 0 && !v.dim) {
+        v.halo.visible = true;
+        if (v.halo.material) { v.halo.material.opacity = ho; v.halo.material.color.set(colorsHuman(v.n).de); }
+      }
+    }
+    if (rendered().anime && !REDUCED) rendered().anime(v, 'humain', t, dt);
+    melt(v, t);
+    // a human's label is never erased: highest priority, like the hovered node; on
+    // overlap, the other label gives way.
+    labelSet(v.n.id, pv, cam, camDir, v.base * kS * pxByUnite, hPx, wL, true, dN, pending, true);
+  }
+}
+
+/**
+ * The threads: same scale logic, discreet rotation, dashes of a closed thread.
+ * @param {number} t
+ * @param {number} dt
+ * @param {any} cam
+ * @param {any} camDir
+ * @param {any} pv
+ * @param {string | null} hover
+ * @param {any[]} pending
+ * @param {number} hPx
+ * @param {number} wL
+ * @param {number} tanH
+ */
+function stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH) {
+  // Threads: same scale logic, discreet rotation on themselves (cut in reduced motion);
+  // the dashes of a closed thread replay at the diamond scale (distance traveled lives in
+  // object space, world scale does not enter).
+  for (const v of graph.tviz.values()) {
+    pv.set(v.n.x, v.n.y, v.n.z);
+    const dN = Math.max(1, pv.distanceTo(cam.position));
+    const pxByUnite = hPx / (dN * tanH);
+    const kS = Math.max(1, 5 / (v.base * pxByUnite));
+    v.faces.scale.setScalar(v.base * kS);
+    v.edges.scale.setScalar(v.base * kS);
+    extrasScale(v, v.base * kS);
+    if (!REDUCED && !rendered().simple && !rendered().epure) v.edges.rotation.y += dt * 0.00022;
+    if (rendered().anime && !REDUCED) rendered().anime(v, 'fil', t, dt);
+    melt(v, t);
+    if (v.clos && v.edges.material.dashSize !== undefined) {
+      const s = v.base * kS;
+      if (v.tirets === undefined || Math.abs(s - v.tirets) / v.tirets > 0.02) {
+        v.tirets = s;
+        v.edges.material.dashSize = 2.4 / s;
+        v.edges.material.gapSize = 1.6 / s;
+      }
+    }
+    labelSet(v.n.id, pv, cam, camDir, v.base * kS * pxByUnite, hPx, wL, viewTag(v.n.id, hover), dN, pending);
+  }
+}
+
+/**
+ * The lines: hot ones beat gently, a new one fades in, dashed ones recompute their distances.
+ * @param {number} t
+ */
+function stepLinks(t) {
+  // Advanced mode: hot lines beat gently (materials shared by tier: all lines of one heat
+  // beat together).
+  if (rendered().anime && !REDUCED && graph.linkMats) {
+    const k = 0.75 + 0.45 * (0.5 + 0.5 * Math.sin(t / 650));
+    for (const m of graph.linkMats.values()) {
+      if (m.userData.chaud) m.opacity = Math.min(1, m.userData.base * k);
+    }
+  }
+
+  // A new line fades in (eight tiers, cached materials).
+  for (const l of graph.links.values()) {
+    if (l.__fondu === undefined) continue;
+    if (l.__ne === undefined) l.__ne = t;
+    const f = Math.min(1, Math.round(((t - l.__ne) / FADE_MS) * 8) / 8);
+    if (f === l.__fondu) continue;
+    l.__fondu = f >= 1 ? undefined : f;
+    if (l.__lineObj) l.__lineObj.material = linkMaterial(l);
+  }
+
+  // Dashed lines: their Line geometry lives in world coordinates, the library does not
+  // recompute the dash distance there.
+  for (const l of graph.links.values()) {
+    if (l.membre && l.__lineObj && l.__lineObj.computeLineDistances) {
+      l.__lineObj.computeLineDistances();
+    }
+  }
+}
+
+/** Create the loop and start it (called once, at scene start). */
 export function startSceneLoop() {
   // Minimum sizes on screen. Bounds apply whatever the zoom: on little data the camera moves
   // closer, on a lot it steps back: a node stays visible (>= 5 px), even at the end of the
@@ -62,82 +215,13 @@ export function startSceneLoop() {
 
     if (!graph.waves) graph.waves = createWaves(graph.V.THREE, graph.G.scene());
     graph.waves.begin();
-    for (const v of graph.aviz.values()) {
-      pv.set(v.n.x, v.n.y, v.n.z);
-      const dN = Math.max(1, pv.distanceTo(cam.position));
-      const pxByUnite = hPx / (dN * tanH);
-      const kS = Math.max(1, 5 / (v.base * pxByUnite));       // node >= 5 px
-      v.sph.scale.setScalar(v.base * kS);
-      v.halo.scale.setScalar(v.base * kS * HALO_K);
-      extrasScale(v, v.base * kS);
-      const headPx = v.base * kS * pxByUnite;   // the head, in px on screen
-      dressBands(v, v.base * kS, headPx);   // the bands carry the names, or their color from afar
-      const R = rendered();
-      v.travaille = sessionSceneWorks(v.n, Date.now());
-      v.jobDeFond = backgroundJob(v.n.sess) !== null;
-      R.peindreSession(v, sessionSceneState(v.n), t);
-      setColumn(v);   // the shaft follows the head
-      if (R.anime && !REDUCED) R.anime(v, 'agent', t, dt);
-      melt(v, t);
-      if (R.g5) setWaves(v, t);
-      // names always visible (role and repository, readable); on a long period, the main
-      // ones only.
-      labelSet(v.n.id, pv, cam, camDir, headPx * LABEL_K, hPx, wL, viewTag(v.n.id, hover), dN, pending);
-    }
+    stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
     graph.waves.end(t);
 
-    // Humans: same minimum scale, ring included; their label "name · human" is permanent
-    // (not only on hover): they are few, and it is the answer to "I do not see myself".
-    for (const v of graph.hviz.values()) {
-      pv.set(v.n.x, v.n.y, v.n.z);
-      const dN = Math.max(1, pv.distanceTo(cam.position));
-      const pxByUnite = hPx / (dN * tanH);
-      const kS = Math.max(1, 5 / (v.base * pxByUnite));
-      v.sph.scale.setScalar(v.base * kS);
-      v.ring.scale.setScalar(v.base * kS);
-      v.halo.scale.setScalar(v.base * kS * HALO_K);
-      extrasScale(v, v.base * kS);
-      rendered().peindreHumain(v, t);
-      // an online teammate wears a soft gold halo (gold = humans)
-      if (v.n.teammate && v.halo) {
-        const ho = presenceHaloOpacity(v.n.presence, t);
-        if (ho > 0 && !v.dim) {
-          v.halo.visible = true;
-          if (v.halo.material) { v.halo.material.opacity = ho; v.halo.material.color.set(colorsHuman(v.n).de); }
-        }
-      }
-      if (rendered().anime && !REDUCED) rendered().anime(v, 'humain', t, dt);
-      melt(v, t);
-      // a human's label is never erased: highest priority, like the hovered node; on
-      // overlap, the other label gives way.
-      labelSet(v.n.id, pv, cam, camDir, v.base * kS * pxByUnite, hPx, wL, true, dN, pending, true);
-    }
+    stepHumans(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
-    // Threads: same scale logic, discreet rotation on themselves (cut in reduced motion);
-    // the dashes of a closed thread replay at the diamond scale (distance traveled lives in
-    // object space, world scale does not enter).
-    for (const v of graph.tviz.values()) {
-      pv.set(v.n.x, v.n.y, v.n.z);
-      const dN = Math.max(1, pv.distanceTo(cam.position));
-      const pxByUnite = hPx / (dN * tanH);
-      const kS = Math.max(1, 5 / (v.base * pxByUnite));
-      v.faces.scale.setScalar(v.base * kS);
-      v.edges.scale.setScalar(v.base * kS);
-      extrasScale(v, v.base * kS);
-      if (!REDUCED && !rendered().simple && !rendered().epure) v.edges.rotation.y += dt * 0.00022;
-      if (rendered().anime && !REDUCED) rendered().anime(v, 'fil', t, dt);
-      melt(v, t);
-      if (v.clos && v.edges.material.dashSize !== undefined) {
-        const s = v.base * kS;
-        if (v.tirets === undefined || Math.abs(s - v.tirets) / v.tirets > 0.02) {
-          v.tirets = s;
-          v.edges.material.dashSize = 2.4 / s;
-          v.edges.material.gapSize = 1.6 / s;
-        }
-      }
-      labelSet(v.n.id, pv, cam, camDir, v.base * kS * pxByUnite, hPx, wL, viewTag(v.n.id, hover), dN, pending);
-    }
+    stepThreads(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
 
     // once all visible labels are projected, reframe them within the visible frame and erase
     // overlapping ones (the closest to camera wins; the hovered label stays visible).
@@ -147,32 +231,7 @@ export function startSceneLoop() {
     else resolveTags(pending, wL, hPx * 2, hover);
     if (graph.ilots) { updateTitlesIslets(); setTitlesIslets(cam, hPx, wL); }   // islands
 
-    // Advanced mode: hot lines beat gently (materials shared by tier: all lines of one heat
-    // beat together).
-    if (rendered().anime && !REDUCED && graph.linkMats) {
-      const k = 0.75 + 0.45 * (0.5 + 0.5 * Math.sin(t / 650));
-      for (const m of graph.linkMats.values()) {
-        if (m.userData.chaud) m.opacity = Math.min(1, m.userData.base * k);
-      }
-    }
-
-    // A new line fades in (eight tiers, cached materials).
-    for (const l of graph.links.values()) {
-      if (l.__fondu === undefined) continue;
-      if (l.__ne === undefined) l.__ne = t;
-      const f = Math.min(1, Math.round(((t - l.__ne) / FADE_MS) * 8) / 8);
-      if (f === l.__fondu) continue;
-      l.__fondu = f >= 1 ? undefined : f;
-      if (l.__lineObj) l.__lineObj.material = linkMaterial(l);
-    }
-
-    // Dashed lines: their Line geometry lives in world coordinates, the library does not
-    // recompute the dash distance there.
-    for (const l of graph.links.values()) {
-      if (l.membre && l.__lineObj && l.__lineObj.computeLineDistances) {
-        l.__lineObj.computeLineDistances();
-      }
-    }
+    stepLinks(t);
 
     if (rendered().epure) clearBeams(); else updateBeams(t);
     drawElectrons(cam, hPx, tanH);

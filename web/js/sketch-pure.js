@@ -13,7 +13,7 @@
 
 import { currentAppLanguage, tp } from './i18n-pure.js';
 import { parisParts } from './formats-pure.js';
-export const PNG_KEY = 'odea:croquis';
+const PNG_KEY = 'odea:croquis';
 export const DEFAULT_CANVAS = [1080, 380];
 
 const loc = (fr, en) => (currentAppLanguage() === 'en' ? en : fr);

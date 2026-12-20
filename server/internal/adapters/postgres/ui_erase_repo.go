@@ -34,11 +34,7 @@ func (r *UIRepo) FindParticipatingHumanForErase(ctx context.Context, threadID, u
 		}
 		return 0, "", fmt.Errorf("check human participant: %w", err)
 	}
-	signer := agentName
-	if machName != "" {
-		signer = agentName + "@" + machName
-	}
-	return agentID, signer, nil
+	return agentID, domain.FormatHumanHandle(agentName), nil
 }
 
 func (r *UIRepo) EraseDocumentTx(ctx context.Context, p ports.EraseDocumentParams) (ports.EraseDocumentResult, error) {

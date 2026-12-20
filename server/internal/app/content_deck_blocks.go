@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 	"odea/shared/apiv3"
 )
 
@@ -181,6 +182,19 @@ func (s *ContentService) blockForVerdict(ctx context.Context, threadID, blockID 
 		}
 		return domain.Block{}, domain.Deck{}, err
 	}
+	originID := deck.OriginThreadID
+	if originID <= 0 {
+		originID = deck.ThreadID
+	}
+	if err := s.checkAttachedDeckEditableInThread(ctx, ports.LockedBlockDeck{
+		DeckID:     deck.ID,
+		OriginID:   originID,
+		IsOrigin:   deck.IsOrigin,
+		AccessMode: deck.AccessMode,
+		OwnerAgent: deck.OwnerAgent,
+	}); err != nil {
+		return domain.Block{}, domain.Deck{}, err
+	}
 	if deck.ArchivedAt != nil {
 		return domain.Block{}, domain.Deck{}, domain.Conflict(apiv3.CodeDocumentArchived, "Cannot set verdict on a block in an archived deck.", "Restore the deck first.")
 	}
@@ -282,8 +296,10 @@ func (s *ContentService) SetBlockStatus(ctx context.Context, actor domain.Actor,
 	return updated, nil
 }
 
-// checkRemarkReplyTo verifies a remark reply target lives in the same deck.
-func (s *ContentService) checkRemarkReplyTo(ctx context.Context, replyTo *int64, deckID int64) error {
+// checkRemarkReplyTo verifies a remark reply target lives in the same deck
+// and originates from a thread readable by actor, returning a uniform 404
+// when absent, cross-deck, or unreadable.
+func (s *ContentService) checkRemarkReplyTo(ctx context.Context, actor domain.Actor, threadID int64, replyTo *int64, deckID int64) error {
 	if replyTo == nil {
 		return nil
 	}
@@ -295,16 +311,32 @@ func (s *ContentService) checkRemarkReplyTo(ctx context.Context, replyTo *int64,
 			apiv3.FieldProblem{Name: "reply_to", Problem: "must be a positive integer"},
 		)
 	}
-	parentDeckID, err := s.repo.GetRemarkDeckID(ctx, *replyTo)
-	if err != nil || parentDeckID != deckID {
-		return domain.InvalidInput(
-			apiv3.CodeUnknownReplyTo,
-			fmt.Sprintf("Remark %d does not belong to this document.", *replyTo),
-			"Reply to a remark in the same document.",
-			apiv3.FieldProblem{Name: "reply_to", Problem: "must belong to the same document"},
-		)
+	parentDeckID, parentThreadID, err := s.repo.GetRemarkScope(ctx, *replyTo)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return remarkReplyToNotFound(*replyTo)
+		}
+		return err
+	}
+	if parentDeckID != deckID {
+		return remarkReplyToNotFound(*replyTo)
+	}
+	readable, err := s.FilterReadableThreadIDs(ctx, actor, threadID, []int64{parentThreadID})
+	if err != nil {
+		return err
+	}
+	if !readable[parentThreadID] {
+		return remarkReplyToNotFound(*replyTo)
 	}
 	return nil
+}
+
+func remarkReplyToNotFound(replyToID int64) error {
+	return domain.NotFound(
+		apiv3.CodeUnknownReplyTo,
+		fmt.Sprintf("Remark %d was not found in this document.", replyToID),
+		"Reply to a remark you can read in the same document.",
+	)
 }
 
 // remarkRound returns the round a remark is attached to, preferring the deck's
@@ -333,7 +365,7 @@ func remarkAuthor(actor domain.Actor, agentID int64, sessionID *int64) domain.Ac
 	}
 	if actor.Kind == domain.ActorOperator {
 		author.Name = actor.UserLogin
-		author.Machine = "agora"
+		author.Machine = domain.HumanAddressSuffix
 		author.AgentType = "human"
 	}
 	return author
@@ -366,7 +398,7 @@ func (s *ContentService) AddBlockRemark(ctx context.Context, actor domain.Actor,
 			}
 			return err
 		}
-		if err := s.checkRemarkReplyTo(txCtx, in.ReplyTo, blk.DeckID); err != nil {
+		if err := s.checkRemarkReplyTo(txCtx, actor, threadID, in.ReplyTo, blk.DeckID); err != nil {
 			return err
 		}
 		remarkRound, err := s.remarkRound(txCtx, threadID, blk)

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // forYouJoinRequestJSON is an unresolved entry request shown in For You.
@@ -31,68 +32,20 @@ type forYouJoinRequestJSON struct {
 
 func (j *forYouJoinRequestJSON) threadID() int64 { return j.ThreadID }
 
-type forYouJoinRequestRow struct {
-	id, tid, agentID                    int64
-	teamID                              *int64
-	tSubj, aName, aType, mName, ownerNm string
-	ownerUID                            *int64
-	sCode, sRole, repo                  *string
-	reason                              string
-	createdAt                           time.Time
-}
-
 func (rt *Router) loadForYouJoinRequests(ctx context.Context, userID int64, now time.Time) []forYouJoinRequestJSON {
 	joinRequestsOut := make([]forYouJoinRequestJSON, 0)
-	jrRows, err := rt.deps.DB.Query(ctx, `
-		SELECT DISTINCT ON (er.thread_id, COALESCE(er.session_id, 0), er.agent_id)
-		       er.id, er.thread_id, t.subject, t.team_id,
-		       a.id, a.name, a.agent_type, m.name, m.owner_user_id,
-		       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
-		       s.code, s.role, `+sessionRepoSQLExpr("NULL")+`, COALESCE(er.reason, ''), er.created_at
-		FROM entry_requests er
-		JOIN threads t ON t.id = er.thread_id
-		JOIN agents a ON a.id = er.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		LEFT JOIN users ou ON ou.id = m.owner_user_id
-		LEFT JOIN sessions s ON s.id = er.session_id
-		WHERE (
-		    t.owner_user_id = $1
-		    OR EXISTS (
-		      SELECT 1 FROM thread_participants hp
-		      JOIN agents ha ON ha.id = hp.agent_id
-		      WHERE hp.thread_id = t.id AND ha.user_id = $1
-		    )
-		    OR (t.scope = 'team' AND t.team_id IS NOT NULL AND EXISTS (
-		      SELECT 1 FROM team_members tm WHERE tm.team_id = t.team_id AND tm.user_id = $1
-		    ))
-		  )
-		  AND t.state NOT IN ('archived', 'archive')
-		  AND er.created_at >= $2
-		  AND er.resolved_at IS NULL
-		  AND (er.session_id IS NULL OR s.ended_at IS NULL)
-		  AND NOT EXISTS (
-		    SELECT 1 FROM thread_participants tp
-		    WHERE tp.thread_id = er.thread_id
-		      AND ((er.session_id IS NOT NULL AND tp.session_id = er.session_id)
-		           OR (er.session_id IS NULL AND tp.agent_id = er.agent_id))
-		  )
-		ORDER BY er.thread_id, COALESCE(er.session_id, 0), er.agent_id, er.created_at DESC
-		LIMIT 50
-	`, userID, now.Add(-48*time.Hour))
+	if rt.deps.UI == nil {
+		return joinRequestsOut
+	}
+	rawList, err := rt.deps.UI.ListForYouJoinRequests(ctx, userID, now.Add(-48*time.Hour))
 	if err != nil {
 		return joinRequestsOut
 	}
-	defer jrRows.Close()
-	var rawList []forYouJoinRequestRow
 	var foreignIDs []int64
-	for jrRows.Next() {
-		var r forYouJoinRequestRow
-		if err := jrRows.Scan(&r.id, &r.tid, &r.tSubj, &r.teamID, &r.agentID, &r.aName, &r.aType, &r.mName, &r.ownerUID, &r.ownerNm, &r.sCode, &r.sRole, &r.repo, &r.reason, &r.createdAt); err == nil {
-			own := r.ownerUID == nil || *r.ownerUID == userID
-			if !own && !domain.IsHumanAgentType(r.aType) && !domain.IsGuestAgentType(r.aType) {
-				foreignIDs = append(foreignIDs, r.agentID)
-			}
-			rawList = append(rawList, r)
+	for _, r := range rawList {
+		own := r.OwnerUserID == nil || *r.OwnerUserID == userID
+		if !own && !domain.IsHumanAgentType(r.AgentType) && !domain.IsGuestAgentType(r.AgentType) {
+			foreignIDs = append(foreignIDs, r.AgentID)
 		}
 	}
 	pubNames := rt.resolvePublicAgentNames(ctx, foreignIDs, nil)
@@ -106,31 +59,31 @@ func (rt *Router) loadForYouJoinRequests(ctx context.Context, userID int64, now 
 func (rt *Router) buildForYouJoinRequest(
 	ctx context.Context,
 	userID int64,
-	r forYouJoinRequestRow,
+	r ports.UIForYouJoinRequestRow,
 	pubNames map[int64]domain.PublicAgentName,
 	foreignIDs []int64,
 	availByTeam map[int64]map[int64]string,
 ) forYouJoinRequestJSON {
-	own := r.ownerUID == nil || *r.ownerUID == userID
-	who := r.aName
-	agentOut := r.aName
-	sCodeOut := r.sCode
+	own := r.OwnerUserID == nil || *r.OwnerUserID == userID
+	who := r.AgentName
+	agentOut := r.AgentName
+	sCodeOut := r.SessionCode
 	var ref string
 	var pubSrc *string
 	var ownerDisp *string
 	if own {
-		who = r.aName + "@" + r.mName
+		who = r.AgentName + "@" + r.MachineName
 		ref = who
-		if r.sCode != nil && *r.sCode != "" {
-			ref = who + "#" + *r.sCode
+		if r.SessionCode != nil && *r.SessionCode != "" {
+			ref = who + "#" + *r.SessionCode
 		}
-	} else if !domain.IsHumanAgentType(r.aType) && !domain.IsGuestAgentType(r.aType) {
+	} else if !domain.IsHumanAgentType(r.AgentType) && !domain.IsGuestAgentType(r.AgentType) {
 		sCodeOut = nil
-		pn, ok := pubNames[r.agentID]
+		pn, ok := pubNames[r.AgentID]
 		if !ok {
 			pn = domain.ResolvePublicAgentName(domain.PublicAgentNameInput{
-				OwnerDisplayName: r.ownerNm,
-				AgentType:        r.aType,
+				OwnerDisplayName: r.OwnerName,
+				AgentType:        r.AgentType,
 			})
 		}
 		who = pn.Name
@@ -141,14 +94,14 @@ func (rt *Router) buildForYouJoinRequest(
 			owner := pn.Owner
 			ownerDisp = &owner
 		}
-		ref = domain.FormatPublicAgentRef(r.agentID)
-		if r.teamID != nil && *r.teamID > 0 {
-			refs, loaded := availByTeam[*r.teamID]
+		ref = domain.FormatPublicAgentRef(r.AgentID)
+		if r.TeamID != nil && *r.TeamID > 0 {
+			refs, loaded := availByTeam[*r.TeamID]
 			if !loaded {
-				refs = rt.lookupAgentAvailabilityRefs(ctx, *r.teamID, foreignIDs)
-				availByTeam[*r.teamID] = refs
+				refs = rt.lookupAgentAvailabilityRefs(ctx, *r.TeamID, foreignIDs)
+				availByTeam[*r.TeamID] = refs
 			}
-			if avRef := refs[r.agentID]; avRef != "" {
+			if avRef := refs[r.AgentID]; avRef != "" {
 				ref = avRef
 			}
 		}
@@ -156,25 +109,25 @@ func (rt *Router) buildForYouJoinRequest(
 		ref = who
 	}
 	var repoOut *string
-	if own && r.repo != nil && *r.repo != "" {
-		repo := *r.repo
+	if own && r.Repo != nil && *r.Repo != "" {
+		repo := *r.Repo
 		repoOut = &repo
 	}
 	return forYouJoinRequestJSON{
 		Agent:            agentOut,
-		AgentType:        formatAgentTypeV3(r.aType),
+		AgentType:        formatAgentTypeV3(r.AgentType),
 		External:         !own,
-		ID:               r.id,
+		ID:               r.ID,
 		OwnerDisplayName: ownerDisp,
 		PublicNameSource: pubSrc,
-		Reason:           r.reason,
+		Reason:           r.Reason,
 		Ref:              ref,
 		Repository:       repoOut,
-		RequestedOn:      r.createdAt.UTC().Format(time.RFC3339Nano),
+		RequestedOn:      r.CreatedAt.UTC().Format(time.RFC3339Nano),
 		SessionCode:      sCodeOut,
-		SessionRole:      r.sRole,
-		ThreadID:         r.tid,
-		ThreadSubject:    r.tSubj,
+		SessionRole:      r.SessionRole,
+		ThreadID:         r.ThreadID,
+		ThreadSubject:    r.Subject,
 		Who:              who,
 	}
 }

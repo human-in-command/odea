@@ -51,7 +51,7 @@ export function normalizePeopleTab(tab) {
  * @param {PeopleInvitation|null|undefined} inv
  * @returns {boolean}
  */
-export function isPendingInvitation(inv) {
+function isPendingInvitation(inv) {
   if (!inv) return false;
   return !inv.state || inv.state === 'pending';
 }

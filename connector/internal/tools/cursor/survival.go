@@ -22,10 +22,6 @@ func (a *Agent) turnBusy(c *conversation) bool { return turnspine.TurnBusy(&a.Co
 
 func (a *Agent) reconcileTurn(c *conversation) { turnspine.ReconcileTurn(&a.Core, c) }
 
-func (a *Agent) alive(pid int, start string) bool {
-	return turnspine.Alive(a.Machine, pid, start)
-}
-
 // TurnsInFlight: contract.TurnsInFlight — the shared base, under the cursor name.
 func (a *Agent) TurnsInFlight() []string {
 	return turnspine.TurnsInFlight(&a.Core, AgentTool)

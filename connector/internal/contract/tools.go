@@ -105,12 +105,15 @@ type ReportsExhaustedPlan interface {
 }
 
 // Tokens: the tokens consumed by the session since its start, cumulated —
-// input outside cache, output, cache read, cache written — and the requests
-// to the model (WithRequests false: the tool does not count them). Never the
-// content of the conversation: only its counters.
+// input outside cache, output (always including reasoning/thinking tokens),
+// cache read, cache written (WithCacheWrite false: the tool's provider does
+// not report cache writes) — and the requests to the model (WithRequests
+// false: the tool does not count them). Never the content of the
+// conversation: only its counters.
 type Tokens struct {
 	Input, Output, CacheRead, CacheWrite int64
 	Requests                             int64
+	WithCacheWrite                       bool
 	WithRequests                         bool
 }
 
@@ -155,12 +158,12 @@ type Terminates interface {
 // The sub-capabilities of odea/session.terminate: the machine finds a
 // session it did not spawn again by its tool key, or by its process.
 const (
-	ModeKey = "cle"
+	ModeKey = "key"
 	ModePID = "pid"
 )
 
 // EndOutsideLaunch: an odea/session.terminate action for a session the
-// machine did not spawn (`parametres.mode` = "hors_lancement", contract in
+// machine did not spawn (`parameters.mode` = "outside_launch", contract in
 // Odea's README, spawn and terminate section). Zero: unknown.
 type EndOutsideLaunch struct {
 	By         string // ModeKey or ModePID

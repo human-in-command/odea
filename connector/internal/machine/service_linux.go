@@ -7,7 +7,7 @@ package machine
 // (setting, removal, with backup — formerly in
 // `installation/service_linux.go`): a single implementation.
 //
-// ODEA_SANS_SYSTEMCTL=1: no call to systemctl (trials in a temporary HOME);
+// ODEA_NO_SYSTEMCTL=1: no call to systemctl (trials in a temporary HOME);
 // each start/restart call returns ErrNoSystemctl, setting/removal only
 // write the file.
 
@@ -31,8 +31,8 @@ type systemdService struct{}
 
 func (linux) Service() contract.Service { return systemdService{} }
 
-// ErrNoSystemctl: ODEA_SANS_SYSTEMCTL=1, systemctl is not called.
-var ErrNoSystemctl = errors.New("systemctl not called (ODEA_SANS_SYSTEMCTL=1)")
+// ErrNoSystemctl: ODEA_NO_SYSTEMCTL=1, systemctl is not called.
+var ErrNoSystemctl = errors.New("systemctl not called (ODEA_NO_SYSTEMCTL=1)")
 
 // NoSystemctl: do the trials ask never to call systemctl?
 func NoSystemctl() bool { return WithoutActivation() }
@@ -150,7 +150,7 @@ func (s systemdService) Install(binary, backups string, restart bool) (string, e
 		currentState = "written"
 	}
 	if WithoutActivation() {
-		return fmt.Sprintf("service: unit %s %s, not enabled (ODEA_SANS_SYSTEMCTL=1)", s.Path(), currentState), nil
+		return fmt.Sprintf("service: unit %s %s, not enabled (ODEA_NO_SYSTEMCTL=1)", s.Path(), currentState), nil
 	}
 	if change {
 		if out, err := Systemctl("daemon-reload"); err != nil {
@@ -191,7 +191,7 @@ func (s systemdService) Remove(backups string) (string, error) {
 		return "", err
 	}
 	if WithoutActivation() {
-		return fmt.Sprintf("service: unit %s removed, not disabled (ODEA_SANS_SYSTEMCTL=1)", s.Path()), nil
+		return fmt.Sprintf("service: unit %s removed, not disabled (ODEA_NO_SYSTEMCTL=1)", s.Path()), nil
 	}
 	_, _ = Systemctl("daemon-reload")
 	return fmt.Sprintf("service: stopped, disabled, unit %s removed", s.Path()), nil
@@ -202,7 +202,7 @@ func (s systemdService) State() string {
 		return "service: unit missing (" + s.Path() + ")"
 	}
 	if WithoutActivation() {
-		return "service: unit " + s.Path() + " (status not read: ODEA_SANS_SYSTEMCTL=1)"
+		return "service: unit " + s.Path() + " (status not read: ODEA_NO_SYSTEMCTL=1)"
 	}
 	a, _ := Systemctl("is-active", SystemdUnit)
 	e, _ := Systemctl("is-enabled", SystemdUnit)

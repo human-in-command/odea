@@ -5,12 +5,7 @@ import (
 	"time"
 )
 
-// The state a session shows when it will not answer for now (#895): one state,
-// not one per cause. What the reader needs is whether an answer can come and
-// what to do about it, not a taxonomy of causes.
-const SessionStateWillNotAnswer = "will_not_answer"
-
-// The reasons carried with that state, in the order in which they win.
+// The reasons carried with SessionStateWillNotAnswer (#895), in the order in which they win.
 const (
 	// AnswerReasonSubscriptionSuspended: the owner suspended the subscription
 	// the session draws on; nothing will serve it until it is resumed.
@@ -148,4 +143,22 @@ func StructuralSessionLiveState(now time.Time, in StructuralLiveStateInput) Sess
 		}
 	}
 	return SessionStateUnreachable
+}
+
+// SessionWarningInput holds the pure facts used by SessionWarningCode to decide
+// whether a session carries a warning notice.
+type SessionWarningInput struct {
+	Owned        bool
+	Ended        bool
+	Hibernated   bool
+	HasDeliverer bool
+}
+
+// SessionWarningCode returns the warning notice for a session, or "" when none applies.
+// An ended, foreign, or hibernated session never gets NoticeNoPushDeliverer.
+func SessionWarningCode(in SessionWarningInput) NoticeCode {
+	if !in.Owned || in.Ended || in.Hibernated || in.HasDeliverer {
+		return ""
+	}
+	return NoticeNoPushDeliverer
 }

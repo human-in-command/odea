@@ -6,6 +6,7 @@ package opencode
 // quota window). The core reads them from its own fields.
 
 import (
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,6 +38,12 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 	c.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
 	c.SetSpineAccountType(strings.TrimSpace(l.AccountType))
 	c.SetSpineAwaitsFirst(true)
+	if l.BriefMsg > 0 {
+		// Marked delivered before DeclareLaunch opens delivery so OpenDelivery ->
+		// ResumeAcks moves it into q.acked synchronously before the stream can
+		// deliver the brief message a second time.
+		c.SetSpineAcks([]string{strconv.FormatInt(l.BriefMsg, 10)})
+	}
 	return c
 }
 

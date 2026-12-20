@@ -31,7 +31,7 @@ export function formatSpawnRefusalHeadline(d) {
 }
 
 /** The exhausted-subscription sentence (#912, #1039): label/tool as data, remedy included. */
-export function exhaustedFailureText(d) {
+function exhaustedFailureText(d) {
   const main = tp('ev.account_exhausted', { label: String(d.label || d.provider || '').trim(), outil: String(d.tool || '').trim() });
   const reset = d.resets_at ? new Date(d.resets_at) : null;
   if (reset && Number.isFinite(reset.getTime())) {

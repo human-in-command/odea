@@ -1,0 +1,186 @@
+package postgres
+
+import (
+	"context"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+)
+
+var _ ports.ThreadMessagesDataRepository = (*MessagingRepo)(nil)
+
+func (r *MessagingRepo) GetThreadTeamID(ctx context.Context, threadID int64) (*int64, error) {
+	var tidPtr *int64
+	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `SELECT team_id FROM threads WHERE id = $1`, threadID).Scan(&tidPtr); err != nil {
+		return nil, err
+	}
+	return tidPtr, nil
+}
+
+func (r *MessagingRepo) ListThreadInvolvedAgentIDs(ctx context.Context, threadID int64) ([]int64, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+			SELECT agent_id FROM thread_participants WHERE thread_id = $1
+			UNION
+			SELECT target_agent_id FROM pending_agent_invites WHERE thread_id = $1
+			UNION
+			SELECT agent_id FROM reactions WHERE thread_id = $1
+		`, threadID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []int64
+	for rows.Next() {
+		var aid int64
+		if rows.Scan(&aid) == nil && aid > 0 {
+			out = append(out, aid)
+		}
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) GetTeamThreadTeamName(ctx context.Context, threadID int64) (string, error) {
+	var name string
+	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+			SELECT COALESCE(tm.name, '')
+			FROM threads t
+			LEFT JOIN teams tm ON tm.id = t.team_id
+			WHERE t.id = $1 AND t.scope = 'team'
+		`, threadID).Scan(&name)
+	return name, nil
+}
+
+func (r *MessagingRepo) ListMessageAttachmentsRaw(ctx context.Context, msgIDs []int64) ([]ports.MessageAttachmentRaw, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT att.id, att.message_id, att.name, att.content_type, att.size_bytes, att.archived_at,
+		       (SELECT b.deck_id FROM blocks b WHERE b.thread_id = att.thread_id AND b.attachment_id = att.id ORDER BY b.id ASC LIMIT 1) AS deck_id
+		FROM attachments att
+		WHERE att.message_id = ANY($1::bigint[])
+	`, msgIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.MessageAttachmentRaw
+	for rows.Next() {
+		var row ports.MessageAttachmentRaw
+		if err := rows.Scan(&row.AttID, &row.MsgID, &row.AttName, &row.AttType, &row.SizeBytes, &row.ArchivedAt, &row.DeckID); err == nil {
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) ListMessageFilesRaw(ctx context.Context, msgIDs []int64) ([]ports.MessageFileRaw, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT src.message_id, att.id, att.name, att.content_type, att.size_bytes, att.archived_at IS NOT NULL
+		FROM (
+			SELECT mf.message_id, mf.attachment_id, mf.position
+			FROM message_files mf
+			WHERE mf.message_id = ANY($1::bigint[])
+			UNION ALL
+			SELECT a.message_id, a.id AS attachment_id, 1000000 AS position
+			FROM attachments a
+			WHERE a.message_id = ANY($1::bigint[])
+			  AND NOT EXISTS (
+				SELECT 1 FROM message_files mf
+				WHERE mf.message_id = a.message_id AND mf.attachment_id = a.id
+			  )
+		) src
+		JOIN attachments att ON att.id = src.attachment_id
+		ORDER BY src.message_id ASC, src.position ASC, att.id ASC
+	`, msgIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.MessageFileRaw
+	for rows.Next() {
+		var row ports.MessageFileRaw
+		if err := rows.Scan(&row.MsgID, &row.AttID, &row.AttName, &row.AttType, &row.SizeBytes, &row.Archived); err == nil {
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64) ([]ports.MessageExtraRaw, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT id, reply_to_defaulted, evidence, secret_like, options, recommended,
+		       deleted_at, deleted_by, deleted_reason, archived_at, archived_by,
+		       withdrawn_at, for_agent, for_session, event_data, display
+		FROM messages
+		WHERE id = ANY($1::bigint[])
+	`, msgIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.MessageExtraRaw
+	for rows.Next() {
+		var row ports.MessageExtraRaw
+		if err := rows.Scan(
+			&row.ID, &row.ReplyToDefaulted, &row.EvRaw, &row.SecRaw, &row.OptRaw, &row.Recommended,
+			&row.DeletedAt, &row.DeletedBy, &row.DeletedReason, &row.HiddenAt, &row.HiddenBy,
+			&row.WithdrawnAt, &row.ForAgent, &row.ForSession, &row.EvtRaw, &row.Display,
+		); err != nil {
+			continue
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) ListThreadSecretMeta(ctx context.Context, threadID int64) ([]ports.MessageSecretMetaRaw, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT message_id, recipient_count, received_count, erased_at, erased_reason, expires_at
+		FROM secrets
+		WHERE thread_id = $1
+	`, threadID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.MessageSecretMetaRaw
+	for rows.Next() {
+		var row ports.MessageSecretMetaRaw
+		if rows.Scan(&row.MsgID, &row.RecCnt, &row.GotCnt, &row.ErasedAt, &row.ErasedReason, &row.ExpiresAt) == nil {
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) ListThreadReactionsRaw(ctx context.Context, threadID int64) ([]domain.Reaction, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+			SELECT rx.id, rx.message_id, rx.thread_id, rx.user_id, rx.agent_id, rx.session_id,
+			       a.name, m.name, COALESCE(s.code, ''), rx.emoji, rx.created_at
+			FROM reactions rx
+			JOIN agents a ON a.id = rx.agent_id
+			JOIN machines m ON m.id = a.machine_id
+			LEFT JOIN sessions s ON s.id = rx.session_id
+			WHERE rx.thread_id = $1
+			ORDER BY rx.created_at ASC, rx.id ASC
+		`, threadID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []domain.Reaction
+	for rows.Next() {
+		var rx domain.Reaction
+		if rows.Scan(
+			&rx.ID, &rx.MessageID, &rx.ThreadID, &rx.UserID, &rx.AgentID, &rx.SessionID,
+			&rx.AgentName, &rx.MachineName, &rx.SessionCode, &rx.Emoji, &rx.CreatedAt,
+		) == nil {
+			out = append(out, rx)
+		}
+	}
+	return out, nil
+}

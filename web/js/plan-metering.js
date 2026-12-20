@@ -142,7 +142,7 @@ export function windowSerie(account, hist, window, now, sinceMin = SINCE_HIST_MI
  * Plan points burned between `seriesEntry[of]` and `seriesEntry[a]` inclusive: the sum of
  * increases between consecutive measures, accounting for full block resets.
  */
-export function betweenUsage(seriesEntry, of, a) {
+function betweenUsage(seriesEntry, of, a) {
   let s = 0;
   for (let k = of + 1; k <= a; k++) {
     const dv = seriesEntry[k].v - seriesEntry[k - 1].v;
@@ -214,7 +214,7 @@ export function tokensByProvider(hist, n = SLICES_WEEK) {
 }
 
 export const BUCKETS_WEEK = SLICES_WEEK / AGG_WEEK;
-export const BUCKET_WEEK_MS = AGG_WEEK * 3600 * 1000;
+const BUCKET_WEEK_MS = AGG_WEEK * 3600 * 1000;
 
 /**
  * Percentage points of one quota window burned per 4 h bucket over the last 7 days, read

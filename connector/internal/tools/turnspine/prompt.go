@@ -40,7 +40,7 @@ func PromptUnit(goos string) string {
 // CleanPrompt: non-empty, NUL-free, never starting with `-` (never parsed as
 // an option).
 func CleanPrompt(text string) string {
-	t := strings.ReplaceAll(text, "\x00", "")
+	t := NeutralizeMarkers(strings.ReplaceAll(text, "\x00", ""))
 	if strings.TrimSpace(t) == "" {
 		t = "Session opened from Odea."
 	}

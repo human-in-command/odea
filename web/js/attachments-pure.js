@@ -170,17 +170,17 @@ export function fileKind(f) {
  * Does an announcement (or an extension without announcement) say a video the server
  * recognizes? An .mkv announced `video/x-matroska` is not one.
  */
-export function advertisedVideo(type) {
+function advertisedVideo(type) {
   return VIDEO_ADVERTISED.has(type);
 }
 
 /** Same for audio (an `audio/…` announcement of the browser). */
-export function advertisedAudio(type) {
+function advertisedAudio(type) {
   return AUDIO_ADVERTISED.has(type);
 }
 
 /** Same for text (a `text/…` or json announcement of the browser). */
-export function advertisedText(type) {
+function advertisedText(type) {
   return TEXT_ADVERTISED.has(type);
 }
 

@@ -8,6 +8,26 @@ import (
 	"odea/shared/apiv3"
 )
 
+// HumanAddressSuffix is the pseudo-machine suffix carried by human addresses
+// (<login>@odea). It is reserved and cannot be enrolled as a new machine name.
+const HumanAddressSuffix = "odea"
+
+// FormatHumanHandle returns the canonical human address (<name>@odea) for a
+// user login or human agent name, or "" when name is blank.
+func FormatHumanHandle(name string) string {
+	n := strings.TrimSpace(name)
+	if n == "" {
+		return ""
+	}
+	return n + "@" + HumanAddressSuffix
+}
+
+// IsHumanAddressSuffix reports whether machineName matches the reserved human
+// address suffix ("odea", case-insensitive).
+func IsHumanAddressSuffix(machineName string) bool {
+	return strings.EqualFold(strings.TrimSpace(machineName), HumanAddressSuffix)
+}
+
 // RedactedString wraps sensitive credentials so they are never emitted to logs.
 type RedactedString string
 
@@ -76,9 +96,7 @@ func (a Actor) Handle() string {
 			return a.AgentName + "@" + a.MachineName
 		}
 	case ActorOperator:
-		if a.UserLogin != "" {
-			return a.UserLogin + "@agora"
-		}
+		return FormatHumanHandle(a.UserLogin)
 	case ActorMachine:
 		if a.MachineName != "" {
 			return a.MachineName
@@ -291,6 +309,14 @@ func ValidateMachineName(raw string) (string, *Refusal) {
 			"Machine name must be between 1 and 63 characters.",
 			"Provide a non-empty machine name up to 63 characters.",
 			apiv3.FieldProblem{Name: "machine", Problem: "must be between 1 and 63 characters"},
+		)
+	}
+	if IsHumanAddressSuffix(name) {
+		return "", InvalidInput(
+			apiv3.CodeInvalidMachine,
+			"Machine name '"+HumanAddressSuffix+"' is reserved for human addresses.",
+			"Choose a different machine name.",
+			apiv3.FieldProblem{Name: "machine", Problem: "is reserved"},
 		)
 	}
 	return name, nil

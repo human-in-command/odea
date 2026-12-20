@@ -2,7 +2,6 @@ package domain
 
 import (
 	"testing"
-	"time"
 )
 
 func TestMessageWakesHibernatedSession(t *testing.T) {
@@ -94,34 +93,5 @@ func TestMessageMentionsSession(t *testing.T) {
 	}
 	if MessageMentionsSession("@wake-worker", SleepingSession{}) {
 		t.Fatal("a session without an agent name must not match any mention")
-	}
-}
-
-func TestToolOutOfCredit(t *testing.T) {
-	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
-	later := now.Add(2 * time.Hour)
-	past := now.Add(-time.Hour)
-	full := 100.0
-	low := 40.0
-
-	exhausted := []QuotaWindow{{Utilization: &full, ResetsAt: &later, MeasuredAt: now}}
-	room := []QuotaWindow{{Utilization: &low, ResetsAt: &later, MeasuredAt: now}}
-	resetAlready := []QuotaWindow{{Utilization: &full, ResetsAt: &past, MeasuredAt: now}}
-	unmeasured := []QuotaWindow{{ResetsAt: &later, MeasuredAt: now}}
-
-	if ToolOutOfCredit(nil, now) {
-		t.Fatal("no subscription serving the tool must not count as out of credit")
-	}
-	if !ToolOutOfCredit([][]QuotaWindow{exhausted}, now) {
-		t.Fatal("a single exhausted subscription must make the tool out of credit")
-	}
-	if ToolOutOfCredit([][]QuotaWindow{exhausted, room}, now) {
-		t.Fatal("one subscription with room must keep the tool in credit")
-	}
-	if ToolOutOfCredit([][]QuotaWindow{resetAlready}, now) {
-		t.Fatal("a window past its reset is empty again")
-	}
-	if ToolOutOfCredit([][]QuotaWindow{unmeasured}, now) {
-		t.Fatal("a window without a measure must not count as exhausted")
 	}
 }

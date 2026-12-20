@@ -31,6 +31,12 @@ func (m *welcomeMockSessionRepo) ListPulseEndedSessionPairs(context.Context, []i
 func (m *welcomeMockSessionRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64) ([]ports.PulseOpenSessionRow, error) {
 	return nil, nil
 }
+func (m *welcomeMockSessionRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]ports.PulseSessionAncestorRow, error) {
+	return nil, nil
+}
+func (m *welcomeMockSessionRepo) ListPulseLaunchThreads(context.Context, []int64) ([]ports.PulseLaunchThreadRow, error) {
+	return nil, nil
+}
 
 // --- *lot1aSessionRepo ---
 
@@ -44,6 +50,12 @@ func (r *lot1aSessionRepo) ListPulseEndedSessionPairs(context.Context, []int64, 
 	return nil, nil
 }
 func (r *lot1aSessionRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64) ([]ports.PulseOpenSessionRow, error) {
+	return nil, nil
+}
+func (r *lot1aSessionRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]ports.PulseSessionAncestorRow, error) {
+	return nil, nil
+}
+func (r *lot1aSessionRepo) ListPulseLaunchThreads(context.Context, []int64) ([]ports.PulseLaunchThreadRow, error) {
 	return nil, nil
 }
 
@@ -61,6 +73,12 @@ func (r *sessionRefStubRepo) ListPulseEndedSessionPairs(context.Context, []int64
 func (r *sessionRefStubRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64) ([]ports.PulseOpenSessionRow, error) {
 	return nil, nil
 }
+func (r *sessionRefStubRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]ports.PulseSessionAncestorRow, error) {
+	return nil, nil
+}
+func (r *sessionRefStubRepo) ListPulseLaunchThreads(context.Context, []int64) ([]ports.PulseLaunchThreadRow, error) {
+	return nil, nil
+}
 
 // --- *stubSessionRepo ---
 
@@ -74,6 +92,12 @@ func (r *stubSessionRepo) ListPulseEndedSessionPairs(context.Context, []int64, b
 	return nil, nil
 }
 func (r *stubSessionRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64) ([]ports.PulseOpenSessionRow, error) {
+	return nil, nil
+}
+func (r *stubSessionRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]ports.PulseSessionAncestorRow, error) {
+	return nil, nil
+}
+func (r *stubSessionRepo) ListPulseLaunchThreads(context.Context, []int64) ([]ports.PulseLaunchThreadRow, error) {
 	return nil, nil
 }
 
@@ -91,6 +115,12 @@ func (r *turnFailureSessions) ListPulseEndedSessionPairs(context.Context, []int6
 func (r *turnFailureSessions) ListPulseOpenSessions(context.Context, []int64, bool, int64) ([]ports.PulseOpenSessionRow, error) {
 	return nil, nil
 }
+func (r *turnFailureSessions) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]ports.PulseSessionAncestorRow, error) {
+	return nil, nil
+}
+func (r *turnFailureSessions) ListPulseLaunchThreads(context.Context, []int64) ([]ports.PulseLaunchThreadRow, error) {
+	return nil, nil
+}
 
 // --- *sessionCapsStubRepo ---
 
@@ -104,6 +134,12 @@ func (r *sessionCapsStubRepo) ListPulseEndedSessionPairs(context.Context, []int6
 	return nil, nil
 }
 func (r *sessionCapsStubRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64) ([]ports.PulseOpenSessionRow, error) {
+	return nil, nil
+}
+func (r *sessionCapsStubRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]ports.PulseSessionAncestorRow, error) {
+	return nil, nil
+}
+func (r *sessionCapsStubRepo) ListPulseLaunchThreads(context.Context, []int64) ([]ports.PulseLaunchThreadRow, error) {
 	return nil, nil
 }
 
@@ -121,6 +157,12 @@ func (r *sessionActivityStubRepo) ListPulseEndedSessionPairs(context.Context, []
 func (r *sessionActivityStubRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64) ([]ports.PulseOpenSessionRow, error) {
 	return nil, nil
 }
+func (r *sessionActivityStubRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]ports.PulseSessionAncestorRow, error) {
+	return nil, nil
+}
+func (r *sessionActivityStubRepo) ListPulseLaunchThreads(context.Context, []int64) ([]ports.PulseLaunchThreadRow, error) {
+	return nil, nil
+}
 
 // --- *sessionUsageStubRepo ---
 
@@ -134,5 +176,11 @@ func (r *sessionUsageStubRepo) ListPulseEndedSessionPairs(context.Context, []int
 	return nil, nil
 }
 func (r *sessionUsageStubRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64) ([]ports.PulseOpenSessionRow, error) {
+	return nil, nil
+}
+func (r *sessionUsageStubRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]ports.PulseSessionAncestorRow, error) {
+	return nil, nil
+}
+func (r *sessionUsageStubRepo) ListPulseLaunchThreads(context.Context, []int64) ([]ports.PulseLaunchThreadRow, error) {
 	return nil, nil
 }

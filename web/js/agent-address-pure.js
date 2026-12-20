@@ -98,7 +98,7 @@ function machineFromHandle(handle) {
   const idx = s.lastIndexOf('@');
   if (idx < 0 || idx >= s.length - 1) return '';
   const host = s.slice(idx + 1).trim();
-  if (!host || host === 'agora' || host === 'gateway') return '';
+  if (!host || host === 'odea' || host === 'gateway') return '';
   return host;
 }
 

@@ -277,7 +277,7 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 		})
 		normalInviteData, _ := json.Marshal(map[string]any{
 			"invite": "peer@host-a",
-			"by":     "owner_a@agora",
+			"by":     "owner_a@odea",
 		})
 
 		var relayMsgID, creditMsgID, normalMsgID int64

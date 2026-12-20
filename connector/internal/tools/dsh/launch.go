@@ -168,26 +168,34 @@ func (a *Agent) readProjection(id string) (Projection, bool) {
 	return ParseProjection(raw), true
 }
 
-// noteSession: records the projection's durable readings on the conversation.
-// An unreadable projection changes nothing; within a readable one, a reading the
-// file does not carry (context 0, empty model) leaves the former value alone.
-func (a *Agent) noteSession(c *conversation, info Projection, ok bool) {
-	if !ok {
+// noteSession: records the projection's durable readings and turn requests on
+// the conversation. An unreadable projection changes nothing for tokens/context;
+// within a readable one, a reading the file does not carry (context 0, empty
+// model) leaves the former value alone.
+func (a *Agent) noteSession(c *conversation, info Projection, ok bool, requests int64) {
+	if !ok && requests <= 0 {
 		return
 	}
 	a.Mu.Lock()
-	if info.Model != "" {
-		c.TurnModel = info.Model
-	}
 	t := c.Tokens
 	if t == nil {
 		t = &tokens{}
 	}
-	t.Input, t.Output = info.Tokens.Input, info.Tokens.Output
-	t.CacheRead, t.CacheWrite = info.Tokens.CacheRead, info.Tokens.CacheWrite
-	if info.Context > 0 {
-		t.Context, t.ContextAt = info.Context, nowISO()
-		t.Window = info.Window
+	if ok {
+		if info.Model != "" {
+			c.TurnModel = info.Model
+		}
+		t.Input, t.Output = info.Tokens.Input, info.Tokens.Output
+		t.CacheRead, t.CacheWrite = info.Tokens.CacheRead, info.Tokens.CacheWrite
+		t.WithCacheWrite = info.Tokens.WithCacheWrite
+		if info.Context > 0 {
+			t.Context, t.ContextAt = info.Context, nowISO()
+			t.Window = info.Window
+		}
+	}
+	if requests > 0 {
+		t.Requests += requests
+		t.WithRequests = true
 	}
 	c.Tokens = t
 	a.Mu.Unlock()

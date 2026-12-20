@@ -1,5 +1,7 @@
 package domain
 
+import "odea/shared/apiv3"
+
 // ChoiceKind is the kind of a machine configuration choice.
 type ChoiceKind string
 
@@ -39,27 +41,19 @@ func AllChoiceStates() []ChoiceState {
 // Valid reports whether s is one of the closed list.
 func (s ChoiceState) Valid() bool { return inList(s, AllChoiceStates()) }
 
-// ConnectorAckCode is the rejection reason code for a connector metrics/activity entry.
-type ConnectorAckCode string
+// ConnectorAckCode aliases apiv3.ConnectorAckCode so domain, app, and httpapi
+// share the closed list defined once in shared/apiv3.
+type ConnectorAckCode = apiv3.ConnectorAckCode
 
 // Connector acknowledgment rejection codes.
 const (
-	ConnectorAckForeignMachine ConnectorAckCode = "foreign_machine"
-	ConnectorAckSessionEnded   ConnectorAckCode = "session_ended"
-	ConnectorAckUnknown        ConnectorAckCode = "unknown"
+	ConnectorAckForeignMachine = apiv3.ConnectorAckForeignMachine
+	ConnectorAckSessionEnded   = apiv3.ConnectorAckSessionEnded
+	ConnectorAckUnknown        = apiv3.ConnectorAckUnknown
 )
 
 // AllConnectorAckCodes returns every connector acknowledgment rejection code.
-func AllConnectorAckCodes() []ConnectorAckCode {
-	return []ConnectorAckCode{
-		ConnectorAckForeignMachine,
-		ConnectorAckSessionEnded,
-		ConnectorAckUnknown,
-	}
-}
-
-// Valid reports whether c is one of the closed list.
-func (c ConnectorAckCode) Valid() bool { return inList(c, AllConnectorAckCodes()) }
+func AllConnectorAckCodes() []ConnectorAckCode { return apiv3.AllConnectorAckCodes() }
 
 // DeliveryAckCode is the rejection reason code for a connector delivery cursor acknowledgment.
 type DeliveryAckCode string
@@ -162,7 +156,7 @@ type LaunchModelSource string
 
 // Launch model sources.
 const (
-	LaunchModelSourceAgora       LaunchModelSource = "agora"
+	LaunchModelSourceOdea        LaunchModelSource = "odea"
 	LaunchModelSourceArbitration LaunchModelSource = "arbitration"
 	LaunchModelSourceRequested   LaunchModelSource = "requested"
 	LaunchModelSourceTool        LaunchModelSource = "tool"
@@ -171,75 +165,59 @@ const (
 // AllLaunchModelSources returns every launch model source.
 func AllLaunchModelSources() []LaunchModelSource {
 	return []LaunchModelSource{
-		LaunchModelSourceAgora, LaunchModelSourceArbitration, LaunchModelSourceRequested, LaunchModelSourceTool,
+		LaunchModelSourceOdea, LaunchModelSourceArbitration, LaunchModelSourceRequested, LaunchModelSourceTool,
 	}
 }
 
 // Valid reports whether s is one of the closed list.
 func (s LaunchModelSource) Valid() bool { return inList(s, AllLaunchModelSources()) }
 
-// QuotaForecastVerdict is the verdict of a quota forecast.
-type QuotaForecastVerdict string
+// QuotaForecastVerdict aliases apiv3.QuotaForecastVerdict so domain, httpapi,
+// and connector share the closed list defined once in shared/apiv3.
+type QuotaForecastVerdict = apiv3.QuotaForecastVerdict
 
 // Quota forecast verdicts.
 const (
-	QuotaForecastVerdictFull          QuotaForecastVerdict = QuotaFull
-	QuotaForecastVerdictRunsOut       QuotaForecastVerdict = QuotaRunsOut
-	QuotaForecastVerdictLikelyRunsOut QuotaForecastVerdict = QuotaLikelyRunsOut
-	QuotaForecastVerdictLikelyHolds   QuotaForecastVerdict = QuotaLikelyHolds
-	QuotaForecastVerdictHolds         QuotaForecastVerdict = QuotaHolds
-	QuotaForecastVerdictUnknown       QuotaForecastVerdict = QuotaUnknown
+	QuotaForecastVerdictFull          = apiv3.QuotaForecastVerdictFull
+	QuotaForecastVerdictRunsOut       = apiv3.QuotaForecastVerdictRunsOut
+	QuotaForecastVerdictLikelyRunsOut = apiv3.QuotaForecastVerdictLikelyRunsOut
+	QuotaForecastVerdictLikelyHolds   = apiv3.QuotaForecastVerdictLikelyHolds
+	QuotaForecastVerdictHolds         = apiv3.QuotaForecastVerdictHolds
+	QuotaForecastVerdictUnknown       = apiv3.QuotaForecastVerdictUnknown
 )
 
-// AllQuotaForecastVerdicts returns every quota forecast verdict.
-func AllQuotaForecastVerdicts() []QuotaForecastVerdict {
-	return []QuotaForecastVerdict{
-		QuotaForecastVerdictFull, QuotaForecastVerdictRunsOut, QuotaForecastVerdictLikelyRunsOut,
-		QuotaForecastVerdictLikelyHolds, QuotaForecastVerdictHolds, QuotaForecastVerdictUnknown,
-	}
-}
-
-// Valid reports whether v is one of the closed list.
-func (v QuotaForecastVerdict) Valid() bool { return inList(v, AllQuotaForecastVerdicts()) }
-
-// CognitiveLevel is a launch intelligence tier slug (LevelRoles). An empty
-// value means no level was resolved; unknown stored values are kept as-is.
-type CognitiveLevel string
+// CognitiveLevel aliases apiv3.CognitiveLevel so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type CognitiveLevel = apiv3.CognitiveLevel
 
 // Cognitive levels.
 const (
-	CognitiveLevelBasic    CognitiveLevel = "basic"
-	CognitiveLevelStandard CognitiveLevel = "standard"
-	CognitiveLevelAdvanced CognitiveLevel = "advanced"
-	CognitiveLevelExpert   CognitiveLevel = "expert"
-	CognitiveLevelMax      CognitiveLevel = "max"
+	CognitiveLevelBasic    = apiv3.CognitiveLevelBasic
+	CognitiveLevelStandard = apiv3.CognitiveLevelStandard
+	CognitiveLevelAdvanced = apiv3.CognitiveLevelAdvanced
+	CognitiveLevelExpert   = apiv3.CognitiveLevelExpert
+	CognitiveLevelMax      = apiv3.CognitiveLevelMax
 )
 
 // AllCognitiveLevels returns every cognitive level.
 func AllCognitiveLevels() []CognitiveLevel {
-	return []CognitiveLevel{
-		CognitiveLevelBasic, CognitiveLevelStandard, CognitiveLevelAdvanced,
-		CognitiveLevelExpert, CognitiveLevelMax,
-	}
+	return apiv3.AllCognitiveLevels()
 }
-
-// Valid reports whether l is one of the closed list.
-func (l CognitiveLevel) Valid() bool { return inList(l, AllCognitiveLevels()) }
 
 // SessionEndMode is how ending a session from the sessions list would proceed.
 type SessionEndMode string
 
 // Session end modes.
 const (
-	SessionEndModeNone      SessionEndMode = "none"
-	SessionEndModeAgoraOnly SessionEndMode = "agora_only"
-	SessionEndModeProcess   SessionEndMode = "process"
+	SessionEndModeNone     SessionEndMode = "none"
+	SessionEndModeOdeaOnly SessionEndMode = "odea_only"
+	SessionEndModeProcess  SessionEndMode = "process"
 )
 
 // AllSessionEndModes returns every session end mode.
 func AllSessionEndModes() []SessionEndMode {
 	return []SessionEndMode{
-		SessionEndModeNone, SessionEndModeAgoraOnly, SessionEndModeProcess,
+		SessionEndModeNone, SessionEndModeOdeaOnly, SessionEndModeProcess,
 	}
 }
 
@@ -356,22 +334,15 @@ func AllToolConnectionStates() []ToolConnectionState {
 // Valid reports whether s is one of the closed list.
 func (s ToolConnectionState) Valid() bool { return inList(s, AllToolConnectionStates()) }
 
-// EnrollmentKind is the kind of an enrollment request (machine/application).
-type EnrollmentKind string
+// EnrollmentKind aliases apiv3.EnrollmentKind so domain and httpapi share the
+// closed list defined once in shared/apiv3.
+type EnrollmentKind = apiv3.EnrollmentKind
 
 // Enrollment kinds.
 const (
-	EnrollmentKindMachine     EnrollmentKind = "machine"
-	EnrollmentKindApplication EnrollmentKind = "application"
+	EnrollmentKindMachine     = apiv3.EnrollmentKindMachine
+	EnrollmentKindApplication = apiv3.EnrollmentKindApplication
 )
-
-// AllEnrollmentKinds returns every enrollment kind.
-func AllEnrollmentKinds() []EnrollmentKind {
-	return []EnrollmentKind{EnrollmentKindMachine, EnrollmentKindApplication}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k EnrollmentKind) Valid() bool { return inList(k, AllEnrollmentKinds()) }
 
 // AgentFeedbackStatus is the triage status of an agent feedback item.
 type AgentFeedbackStatus string

@@ -15,12 +15,31 @@ import { tp } from './i18n-pure.js';
 import { openOnesOf } from './decks-pure.js';
 import { maxDocumentVersion } from './decks-pure.js';
 
+/** @param {ReturnType<typeof import('./menu.js').bindMenu>} menuCtrl @param {HTMLElement} bMenu @param {HTMLElement} menu @param {boolean} isOpen */
+function syncMenuOpenState(menuCtrl, bMenu, menu, isOpen) {
+  if (!isOpen) {
+    if (menuCtrl.isOpen()) menuCtrl.close(false);
+    bMenu.setAttribute('aria-expanded', 'false');
+    menu.hidden = true;
+    return false;
+  }
+  if (!menuCtrl.isOpen()) menuCtrl.open({ focus: false });
+  bMenu.setAttribute('aria-expanded', 'true');
+  menu.hidden = false;
+  return true;
+}
+
+/** @param {string} status */
+function pill(status) {
+  return h('span', { class: `trv-sd st-${status === 'none' ? 'none' : statusClass(status)}`, 'aria-hidden': 'true' });
+}
+
 /** the drawing of the deck screen: focus kept across a redraw, the draft banners, the top of the screen, the menu and its actions, the filters, and the rendering of the three zones. */
 export function createDeckDraw({
-  local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, signalDoc, drawActions, drawReviewBar, reading, grid, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, toggle, mToggle, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
+  local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, signalDoc, drawActions, drawReviewBar, reading, grid, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, toggle, mToggle, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
 }) {
   function fingerprint() {
-    return [local.threadState || '', isPastRound() ? 1 : 0, state.filtre, state.depuisRetour ? 1 : 0, modeDoc(), boardCols(), laidOut() ? 1 : 0, state.masquerDiff ? 1 : 0, [...state.saisieCarte].join('.'), choice().map((c) => c.cle).join(','), state.archives, state.doc && state.doc.archived_at ? 1 : 0, state.courant, state.garde, state.entete, state.cible, state.mode, state.fin, state.plusTard.size, state.menuBloc, [...state.remOuvertes].join('.'),
+    return [local.threadState || '', isPastRound() ? 1 : 0, state.filtre, state.depuisRetour ? 1 : 0, modeDoc(), boardCols(), laidOut() ? 1 : 0, state.masquerDiff ? 1 : 0, [...state.saisieCarte].join('.'), choice().map((c) => c.cle).join(','), state.archives, state.doc && state.doc.archived_at ? 1 : 0, state.courant, state.garde, state.entete, state.cible, state.mode, state.fin, state.plusTard.size, [...state.remOuvertes].join('.'),
       (state.remarques || []).map((r) => `${r.id}${r.resolved_at ? 'r' : ''}`).join(','), state.remErreur ? 1 : 0, ...state.blocs.map((b) =>
       `${b.id}:${b.version}:${b.beside ? 1 : 0}:${b.status}:${b.previous_verdict ? b.previous_verdict.version : ''}:${b.archived ? 1 : 0}:${(b.remarks || []).length}:${state.notes.get(b.id) || ''}:${state.envoi.has(b.id) ? 1 : 0}:${brs.a(b.id) ? 1 : 0}:${openOnesOf(b).join('.')}`)].join('|');
   }
@@ -174,6 +193,7 @@ export function createDeckDraw({
     return h('div', { class: 'trv-banner trv-banner-br', role: 'status' }, h('span', { text: x.texte }), b);
   }
 
+  /** @param {number} id */
   function returnValue(id) {
     state.depuisRetour = false;
     state.filtre = 'tout';
@@ -183,13 +203,11 @@ export function createDeckDraw({
   }
 
   function drawMenu() {
-    bMenu.setAttribute('aria-expanded', String(state.menu));
-    menu.hidden = !state.menu;
-    if (!state.menu) return;
-    const arch = h('button', { class: `chip trv-arch${state.archives ? ' on' : ''}`, type: 'button', 'aria-pressed': String(state.archives),
+    if (!syncMenuOpenState(menuCtrl, bMenu, menu, state.menu)) return;
+    const arch = h('button', { class: `chip trv-arch${state.archives ? ' on' : ''}`, type: 'button', role: 'menuitem', 'aria-pressed': String(state.archives),
       text: state.archives ? tp('te.hide_archived') : tp('te.show_archived') });
     arch.addEventListener('click', () => { state.archives = !state.archives; state.menu = false; drawMenu(); read(); });
-    const dl = reading() ? h('button', { class: 'chip trv-arch', type: 'button', text: tp('de.download_md'),
+    const dl = reading() ? h('button', { class: 'chip trv-arch', type: 'button', role: 'menuitem', text: tp('de.download_md'),
       title: tp('te.save_text_of', { du: words().du }) }) : null;
     if (dl) dl.addEventListener('click', () => {
       state.menu = false;
@@ -202,20 +220,20 @@ export function createDeckDraw({
       h('div', { class: 'trv-seg-g', role: 'group', 'aria-label': tp('te.show_blocks_aria') },
         filters(accounts(aShow(), choice()), () => { state.menu = false; drawMenu(); }))) : null;
     // add a file to the document (on phones, the only access)
-    const addition = canWrite() ? h('button', { class: 'chip trv-arch trv-ajout-m', type: 'button', text: tp('te.add_file_dots'),
+    const addition = canWrite() ? h('button', { class: 'chip trv-arch trv-ajout-m', type: 'button', role: 'menuitem', text: tp('te.add_file_dots'),
       title: tp('te.add_file_tip', { au: words().au, max: readableSize(SIZE_MAX) }) }) : null;
     if (addition) addition.addEventListener('click', () => { state.menu = false; drawMenu(); chooseFiles(); });
     // "Archive" becomes "Archive for everyone…", confirmed on the origin thread;
     // on an attached thread, replace it with "Detach from this thread".
     const attached = isAttachedDocument(state.doc);
     const archiver = attached
-      ? h('button', { class: 'chip trv-arch', type: 'button', text: tp('docs.detach_from_thread'),
+      ? h('button', { class: 'chip trv-arch', type: 'button', role: 'menuitem', text: tp('docs.detach_from_thread'),
         title: tp('docs.detach_tip') })
-      : (canWrite() ? h('button', { class: 'chip trv-arch', type: 'button', text: tp('dt.archive_all_dots'),
+      : (canWrite() ? h('button', { class: 'chip trv-arch', type: 'button', role: 'menuitem', text: tp('dt.archive_all_dots'),
         title: tp('te.arch_all_tip', { le: words().Le }) }) : null);
     if (archiver) archiver.addEventListener('click', () => (attached ? detachAction(null) : confirmArchiver()));
     // add a section, where one is
-    const section = canFile() ? h('button', { class: 'chip trv-arch', type: 'button', text: tp('te.add_section_dots'),
+    const section = canFile() ? h('button', { class: 'chip trv-arch', type: 'button', role: 'menuitem', text: tp('te.add_section_dots'),
       title: tp('te.add_section_tip') }) : null;
     if (section) section.addEventListener('click', () => { state.menu = false; drawMenu(); sectionDialog(); });
     clear(menu).append(...[...menuActions(), mFilters, dl, section, addition, archiver, arch].filter(Boolean));
@@ -232,7 +250,7 @@ export function createDeckDraw({
     const filed = !!(state.humain && state.humain.state === 'filed');
     const tel = state.mode === 'mobile';
     const item = (text, help, run) => {
-      const b = h('button', { class: 'chip trv-arch trv-liste-m', type: 'button', text: text, title: help });
+      const b = h('button', { class: 'chip trv-arch trv-liste-m', type: 'button', role: 'menuitem', text: text, title: help });
       b.addEventListener('click', () => { state.menu = false; drawMenu(); run(); });
       return b;
     };
@@ -269,16 +287,13 @@ export function createDeckDraw({
    * Changing filter loses neither the chosen block nor its draft: the block comes back as
    * soon as a filter shows it; hidden, it stays on the right.
    */
+  /** @param {string} key */
   function setFilter(key) {
     state.garde = keptBeforeFilter(state.courant, state.garde);
     state.filtre = key;
     state.fin = false;
     state.courant = state.garde;
     draw();
-  }
-
-  function pill(status) {
-    return h('span', { class: `trv-sd st-${status === 'none' ? 'none' : statusClass(status)}`, 'aria-hidden': 'true' });
   }
 
   return { syncLiveDrafts, renders, renderedText, draw, banner, draftBanner, drawMenu, pill };

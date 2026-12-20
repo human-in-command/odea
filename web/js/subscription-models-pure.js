@@ -32,7 +32,7 @@ const servesAny = (m) => Array.isArray(m.serves_ranks) ? m.serves_ranks.length >
  * The stored per-level choice for one (provider, tool, level): an exact provider
  * wins over the wildcard (provider ""). Null when the level has no choice.
  */
-export function choiceAt(choices, provider, tool, rank) {
+function choiceAt(choices, provider, tool, rank) {
   let wild = null;
   for (const c of choices || []) {
     if (!c || c.rank !== rank) continue;

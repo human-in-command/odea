@@ -105,20 +105,6 @@ func installationCodeDefect(raw string) string {
 	return ""
 }
 
-type installationVerifyResponseJSON struct {
-	State      domain.EnrollRepoState `json:"state"`
-	Linked     *string                `json:"linked,omitempty"`
-	MergedInto *string                `json:"merged_into,omitempty"`
-}
-
-type installationEnrollResponseJSON struct {
-	Token          string                `json:"token"`
-	Machine        string                `json:"machine"`
-	Kind           domain.EnrollmentKind `json:"kind"`
-	Replaced       bool                  `json:"replaced"`
-	PublicationKey string                `json:"publication_key"`
-}
-
 type connectorRevokeResponseJSON struct {
 	Revoked       bool   `json:"revoked"`
 	Machine       string `json:"machine"`
@@ -186,7 +172,7 @@ func (rt *Router) handleVerifyEnrollInstallation(w http.ResponseWriter, r *http.
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	resp := installationVerifyResponseJSON{State: res.State}
+	resp := apiv3.InstallationVerifyResponse{State: res.State}
 	switch res.State {
 	case domain.EnrollRepoStateLinked:
 		linked := res.Linked
@@ -217,10 +203,10 @@ func (rt *Router) handleEnrollInstallation(w http.ResponseWriter, r *http.Reques
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, installationEnrollResponseJSON{
+	WriteJSON(w, http.StatusOK, apiv3.InstallationEnrollResponse{
 		Token:          res.Token,
 		Machine:        res.Machine,
-		Kind:           domain.EnrollmentKind(res.Kind),
+		Kind:           apiv3.EnrollmentKind(res.Kind),
 		Replaced:       res.Replaced,
 		PublicationKey: rt.publishedPublicKey(),
 	})

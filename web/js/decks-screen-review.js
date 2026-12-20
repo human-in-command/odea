@@ -6,9 +6,59 @@
  */
 
 import { api, appendAll, clear, h } from './core.js';
+import { bindMenu } from './menu.js';
 import { summary, deckRoundTabs, isCard } from './decks-pure.js';
 import { tn, tp } from './i18n-pure.js';
 import { threadReopenPath, reviewBarLabels, reviewBarPrimaryLabel, reviewBarEndActions } from './decks-pure.js';
+
+/** @param {{ d: any, state: any, local: any, isPastRound: () => boolean, openThread: () => boolean, reopenThread: (btn?: HTMLElement | null) => void, read: () => void, archiveAction: (action: string) => void, listAction: (action: string) => void }} ctx */
+function buildReadOnlyReviewActions({
+  d, state, local, isPastRound, openThread, reopenThread, read, archiveAction, listAction,
+}) {
+  const filed = !!(state.humain && state.humain.state === 'filed');
+  const roActions = [];
+  if (local.threadState === 'closed') {
+    const reopenBtn = h('button', {
+      class: 'btn primary trv-review-reopen',
+      type: 'button',
+      text: tp('te.reopen_thread_short'),
+      title: tp('te.reopen_to_comment'),
+    });
+    reopenBtn.addEventListener('click', () => reopenThread(reopenBtn));
+    roActions.push(reopenBtn);
+  }
+  if (isPastRound()) {
+    const latestBtn = h('button', { class: 'btn trv-review-latest', type: 'button', text: tp('te.review_back_latest') });
+    latestBtn.addEventListener('click', () => { state.selectedRound = null; state.sig = ''; read(); });
+    roActions.push(latestBtn);
+  }
+  if (d.archived_at && openThread()) {
+    const restoreBtn = h('button', { class: 'btn trv-review-restore', type: 'button', text: tp('de.restore') });
+    restoreBtn.addEventListener('click', () => archiveAction('restore'));
+    roActions.push(restoreBtn);
+  }
+  if (!d.archived_at && !filed) {
+    const dismissBtn = h('button', { class: 'btn trv-review-dismiss', type: 'button', text: tp('docs.dismiss'), title: tp('te.file_tip_short') });
+    dismissBtn.addEventListener('click', () => listAction('file'));
+    roActions.push(dismissBtn);
+  }
+  return roActions;
+}
+
+/** @param {ReturnType<typeof bindMenu> | null} prevCtrl @param {HTMLElement} moreBtn @param {HTMLElement} secondaryMenuEl @param {string} title @param {any} local @param {HTMLElement} reviewBarEl @param {() => void} syncBack */
+function rebindReviewMenu(prevCtrl, moreBtn, secondaryMenuEl, title, local, reviewBarEl, syncBack) {
+  if (prevCtrl) prevCtrl.destroy();
+  const ctrl = bindMenu({
+    trigger: moreBtn,
+    panel: secondaryMenuEl,
+    label: title,
+    outsideIgnore: '.trv-review-bar',
+    onOpen: () => { local.reviewMore = true; reviewBarEl.classList.add('is-open'); syncBack(); },
+    onClose: () => { local.reviewMore = false; reviewBarEl.classList.remove('is-open'); syncBack(); },
+  });
+  if (local.reviewMore) ctrl.open({ focus: false });
+  return ctrl;
+}
 
 /** the review rounds of the deck screen: the tabs of the rounds, the end-of-review bar (verdict, general remark, secondary menu), and the reopening of a closed thread. */
 export function createDeckReview({
@@ -55,8 +105,15 @@ export function createDeckReview({
     if (state.mode === 'mobile' && shownTab) roundTabsEl.scrollLeft = Math.max(0, shownTab.offsetLeft - 12);
   }
 
+  /** @type {ReturnType<typeof bindMenu> | null} */
+  let reviewMenuCtrl = null;
+
   // secondary end-of-review menu (and general remark on phones), unfolded
   function setReviewMore(open) {
+    if (reviewMenuCtrl) {
+      if (open && !reviewMenuCtrl.isOpen()) reviewMenuCtrl.open({ focus: false });
+      else if (!open && reviewMenuCtrl.isOpen()) reviewMenuCtrl.close(false);
+    }
     local.reviewMore = open;
     reviewBarEl.classList.toggle('is-open', open);
     const b = reviewBarEl.querySelector('.trv-review-more');
@@ -116,50 +173,9 @@ export function createDeckReview({
       reviewBarEl.classList.remove('is-open');
       local.reviewGenInput = null;
       const reason = readOnlyReasonFor(null);
-      const filed = !!(state.humain && state.humain.state === 'filed');
-      const roActions = [];
-      if (local.threadState === 'closed') {
-        const reopenBtn = h('button', {
-          class: 'btn primary trv-review-reopen',
-          type: 'button',
-          text: tp('te.reopen_thread_short'),
-          title: tp('te.reopen_to_comment'),
-        });
-        reopenBtn.addEventListener('click', () => reopenThread(reopenBtn));
-        roActions.push(reopenBtn);
-      }
-      if (isPastRound()) {
-        const latestBtn = h('button', {
-          class: 'btn trv-review-latest',
-          type: 'button',
-          text: tp('te.review_back_latest'),
-        });
-        latestBtn.addEventListener('click', () => {
-          state.selectedRound = null;
-          state.sig = '';
-          read();
-        });
-        roActions.push(latestBtn);
-      }
-      if (d.archived_at && openThread()) {
-        const restoreBtn = h('button', {
-          class: 'btn trv-review-restore',
-          type: 'button',
-          text: tp('de.restore'),
-        });
-        restoreBtn.addEventListener('click', () => archiveAction('restore'));
-        roActions.push(restoreBtn);
-      }
-      if (!d.archived_at && !filed) {
-        const dismissBtn = h('button', {
-          class: 'btn trv-review-dismiss',
-          type: 'button',
-          text: tp('docs.dismiss'),
-          title: tp('te.file_tip_short'),
-        });
-        dismissBtn.addEventListener('click', () => listAction('file'));
-        roActions.push(dismissBtn);
-      }
+      const roActions = buildReadOnlyReviewActions({
+        d, state, local, isPastRound, openThread, reopenThread, read, archiveAction, listAction,
+      });
       appendAll(clear(reviewBarEl), [
         h('div', { class: 'trv-review-ro-reason', role: 'status', text: reason }),
         roActions.length ? h('div', { class: 'trv-review-actions' }, ...roActions) : null,
@@ -241,10 +257,7 @@ export function createDeckReview({
       'aria-haspopup': 'menu',
       'aria-expanded': String(local.reviewMore),
     });
-    moreBtn.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      setReviewMore(!local.reviewMore);
-    });
+    reviewMenuCtrl = rebindReviewMenu(reviewMenuCtrl, moreBtn, secondaryMenuEl, endBar.secondaryMenu.title, local, reviewBarEl, syncBack);
 
     reviewBarEl.classList.toggle('is-open', local.reviewMore);
     clear(reviewBarEl).append(
@@ -258,5 +271,7 @@ export function createDeckReview({
     if (prevFocused) genInput.focus({ preventScroll: true });
   }
 
-  return { drawRoundTabs, setReviewMore, reopenThread, drawReviewBar };
+  function destroyReviewMenu() { if (reviewMenuCtrl) reviewMenuCtrl.destroy(); }
+
+  return { drawRoundTabs, setReviewMore, reopenThread, drawReviewBar, destroyReviewMenu };
 }

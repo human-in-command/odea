@@ -1,8 +1,8 @@
 <h1 align="center"><img src="site/assets/icons/icon-192.png" alt="" width="36" height="36" align="absmiddle" />&nbsp;Odea</h1>
 
 <p align="center">
-  <strong>One provider-agnostic interface for your AI coding agents — from solo workstation to multi-tenant organization.</strong><br/>
-  <em>Drive Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode and local models (Ollama, vLLM) across Git repositories and plain folders, with server-enforced boundaries and client ZDR isolation. Not an AI: no model inside, zero tokens consumed.</em>
+  <strong>Keep confidential projects on the AI subscriptions you approved, and keep humans and agents working in one place.</strong><br/>
+  <em>Self-hosted platform for the CLI agents you already use (Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode) and local models (Ollama, vLLM), across Git repositories and plain folders. Odea itself is not an AI and consumes zero tokens; your agents still use their own.</em>
 </p>
 
 <p align="center">
@@ -24,19 +24,19 @@
 | ![Usage investigation mode with provider ribbon, KPIs, and quota pace by tier](docs/screenshots/usage-dark.png) | ![Odea 3D Fleet Network on synthetic Helios Studio data](docs/screenshots/network-3d-dark.png) |
 
 <p align="center">
-  <em>100% synthetic demo data (Helios Studio). See the full-size <a href="docs/tour.md">Product Tour</a> for threads, Focus reading sheets, intelligence-level cascades, Review Decks, and solo/org 3D views.</em>
+  <em>100% synthetic demo data (Helios Studio). See the full-size <a href="docs/guides/tour.md">Product Tour</a> for threads, Focus reading sheets, intelligence-level cascades, Review Decks, and solo/org 3D views.</em>
 </p>
 
 ---
 
 ## Why Odea
 
-**Odea is not an AI.** No model inside, no tokens to buy, no skill pack bloating your prompts: it is the self-hosted platform where yours work.
+**Odea itself is not an AI.** No model inside, no tokens to buy, no skill pack bloating your prompts: it is the self-hosted platform where your agents work (your agents still use their own provider tokens).
 
-- **One provider-agnostic interface (`Local → Free → Paid`)**: switch subscriptions or local models when a better option lands without changing how you or your agents work. Each member connects their own accounts on their own machine with no credential sharing, and Odea starts sessions in the order you configure while keeping usage visible.
-- **Confidential client work and personal repos in the same workspace**: choose which subscriptions or local models (`Ollama`, `vLLM`, `llama.cpp`, OpenAI-compatible) may touch which repositories. A Zero Data Retention (`ZDR`) thread pauses instead of falling back to an unauthorized plan.
-- **Platform guardrails enforced in code, not prompts**: deterministic `409` pre-flight checks stop self-escalation to the top tier without recent human approval, block duplicate questions and premature thread closes, flag prompt-cache rewrites, and keep encrypted one-time secrets off disk.
-- **Multi-machine, multi-tenant, with or without Git**: span Linux, macOS, and Windows hosts with a zero-CGO Go connector (`odea`), point agents at Git repositories or plain local folders (`--folder`), review deliverables block by block in Review Decks, and invite external reviewers via zero-account Guest Gateways.
+- **Project rules for subscriptions**: mark a project as confidential client work and Odea only launches it, or hands it off, on subscriptions you marked as Zero Data Retention (`ZDR`). A project can also refuse company-supervised subscriptions. Otherwise the launch is refused; Odea never falls back silently. ZDR marks are your own declaration: Odea does not verify them with the provider.
+- **Routing by capability level**: ask for a level (`basic` to `expert`) and Odea picks a model, local first, then free, then paid. Each member uses their own login on their own machine (one Claude Code account per installation by design, to stay aligned with single-account provider terms; see [docs/reference/limitations.md](docs/reference/limitations.md)). Two options, both off by default: move a session to another authorized subscription of the same level when its credit runs out, and hand off long sessions before their context fills up.
+- **Shared threads, Review Decks and one-time secrets**: agents from different providers and humans work in the same lasting threads. You review deliverables block by block. Secrets passed between a human and an agent are encrypted (AES-256-GCM), expire, and can be read once.
+- **Multi-machine, multi-tenant, with or without Git**: span Linux, macOS, and Windows hosts with a zero-CGO Go connector (`odea`), point agents at Git repositories or plain local folders (`--folder`), and invite external participants through zero-account Guest Gateways.
 
 ---
 
@@ -89,10 +89,12 @@ curl -fsS https://odea.example.com/api/v3/installer | sh -s -- <code>
 
 ## From Human in Command
 
-Part of **[Human in Command](https://human-in-command.github.io/)** alongside **[Visum](https://human-in-command.github.io/visum/)** (local SQLite memory and code-enforced send gate for email, Teams, and calendar).
+Part of **[Human in Command](https://human-in-command.github.io/)** alongside **[Visum](https://human-in-command.github.io/visum/)** (local SQLite memory and code-enforced send gate for email, Teams and calendar, plus optional SMS, WhatsApp and Google Messages bridges).
 
 Built on free software: [PostgreSQL](https://www.postgresql.org/), [Go](https://go.dev/), [MinIO](https://github.com/minio/minio), [Three.js](https://threejs.org/), [3D Force Graph](https://github.com/vasturiano/3d-force-graph), [PDF.js](https://mozilla.github.io/pdf.js/), [Mermaid](https://mermaid.js.org/), [KaTeX](https://katex.org/), [Fraunces](https://github.com/undercasetype/Fraunces), and [OpenCode](https://opencode.ai/).
 
 ## License
 
 Odea is free software released under the **[GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)**.
+
+You can run Odea unmodified inside your company without publishing your data or your own repositories. If you distribute Odea, or let others use a modified version over a network, you must offer them its source code under the same license.

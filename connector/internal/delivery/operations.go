@@ -11,7 +11,6 @@ import (
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // receive follows `_recevoir`: (signal valid and coming from the session,
@@ -47,7 +46,7 @@ func (a *Welcome) receive(raw any, peerPID int, aPID bool) (*contract.Signal, *p
 	if cs, ok := a.tool(sig.Tool).(contract.SignalFix); ok {
 		sig = cs.FixSignal(sig)
 	}
-	if a.toolState(sig.Tool) == "exclu" {
+	if a.toolState(sig.Tool) == "excluded" {
 		return nil, pyjson.O("code", 0, "refusal", "excluded_tool", "output",
 			"Odea — "+sig.Tool+" is excluded by the owner on this machine (Machines view "+
 				"of Odea): session not declared, no wake-up.")
@@ -195,7 +194,7 @@ func (a *Welcome) Deliver(sig contract.Signal, sid int64, name, repo string, wak
 		return no(CutDeliveryReason)
 	}
 	if wake != nil && !pyjson.Equal(wake, "push") {
-		return no("Odea set wake mode \"" + pyjson.Str(words.Wire(words.WakeMode, wake)) + "\"")
+		return no("Odea set wake mode \"" + pyjson.Str(wake) + "\"")
 	}
 	if sig.Socket == "" {
 		return no("no messaging socket in the session environment " +

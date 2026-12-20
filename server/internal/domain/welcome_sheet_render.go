@@ -547,7 +547,7 @@ func welcomeModelText(model, source *string) string {
 		mod = *model
 	}
 	srcLabels := map[string]string{
-		"agora":       "Odea default",
+		"odea":        "Odea default",
 		"demande":     "requested",
 		"requested":   "requested",
 		"arbitrage":   "arbitration",

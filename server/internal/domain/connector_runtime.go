@@ -43,15 +43,17 @@ type SessionMetricRecord struct {
 
 // SessionTokenBaseline holds the previous cumulative token counters for a session
 // (or its prior conversation relaunch) used to compute per-minute deltas.
+// CacheWrite and Requests are nil when the tool does not report them.
 type SessionTokenBaseline struct {
 	Input      int64
 	Output     int64
 	CacheRead  int64
-	CacheWrite int64
+	CacheWrite *int64
 	Requests   *int
 }
 
 // ActivityMinuteRecord tracks per-minute working seconds and token consumption for a session.
+// CacheWriteTokens and Requests are nil when unreported rather than zero.
 type ActivityMinuteRecord struct {
 	SessionID        int64
 	Minute           time.Time
@@ -59,8 +61,8 @@ type ActivityMinuteRecord struct {
 	InputTokens      int64
 	OutputTokens     int64
 	CacheReadTokens  int64
-	CacheWriteTokens int64
-	Requests         int
+	CacheWriteTokens *int64
+	Requests         *int
 	Reasoning        string
 }
 

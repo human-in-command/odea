@@ -11,6 +11,7 @@ import { $, $$, clear, h } from './core.js';
 import { displayGroup } from './attachments.js';
 import { applyLanguageDom, languageGroup } from './i18n.js';
 import { tp } from './i18n-pure.js';
+import { bindMenu } from './menu.js';
 import { SCREENS, moreViewIds } from './screens-pure.js';
 import { themeGroup } from './theme.js';
 
@@ -118,88 +119,35 @@ export function initChrome({ lock, onGuestArrival }) {
   const menuBtn = $('#menu-btn');
   const menuBtnBottom = $('#menu-btn-bottom');
   const menuPop = $('#menu-pop');
-  let menuOpener = menuBtn;
-
-  function setMenuExpanded(expanded) {
-    if (menuBtn) menuBtn.setAttribute('aria-expanded', String(expanded));
-    if (menuBtnBottom) menuBtnBottom.setAttribute('aria-expanded', String(expanded));
-  }
-
-  function closeMenu() {
-    if (!menuPop || menuPop.hidden) return;
-    menuPop.hidden = true;
-    menuPop.classList.remove('from-bottom');
-    setMenuExpanded(false);
-  }
-
-  function openMenu(fromBottom) {
-    menuPop.hidden = false;
-    menuPop.classList.toggle('from-bottom', Boolean(fromBottom));
-    menuOpener = fromBottom && menuBtnBottom ? menuBtnBottom : menuBtn;
-    setMenuExpanded(true);
-    const target = $('[data-theme-choix].on', menuPop) || $('button:not([hidden])', menuPop);
-    if (target) target.focus({ preventScroll: true });
-  }
-
-  function menuEntries() {
-    return $$('button', menuPop).filter((b) => !b.hidden && !b.hasAttribute('data-theme-choix'));
-  }
-
-  if (menuBtn && menuPop) {
-    menuBtn.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      closeMore();
-      if (menuPop.hidden) openMenu(false); else closeMenu();
-    });
-    if (menuBtnBottom) {
-      menuBtnBottom.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        closeMore();
-        if (menuPop.hidden) openMenu(true); else closeMenu();
-      });
-    }
-    menuPop.addEventListener('click', (ev) => { if (ev.target.closest('button')) closeMenu(); });
-    document.addEventListener('click', (ev) => {
-      if (!menuPop.hidden && !/** @type {Element} */ (ev.target).closest('.menu-wrap')) closeMenu();
-    });
-    document.addEventListener('keydown', (ev) => {
-      if (menuPop.hidden) return;
-      if (ev.key === 'Escape') {
-        closeMenu();
-        if (menuOpener) menuOpener.focus();
-        return;
-      }
-      if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
-      const onOpener = document.activeElement === menuBtn || document.activeElement === menuBtnBottom;
-      const inside = menuPop.contains(document.activeElement) || onOpener;
-      if (!inside) return;
-      const entryList = menuEntries();
-      const theme = $('[data-theme-choix].on', menuPop) || $('[data-theme-choix]', menuPop);
-      const onTheme = document.activeElement && document.activeElement.hasAttribute('data-theme-choix');
-      const i = entryList.indexOf(document.activeElement);
-      if (!onTheme && i < 0 && !onOpener) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (ev.key === 'ArrowDown') {
-        if (onTheme || onOpener) (entryList[0] || theme).focus();
-        else if (i < entryList.length - 1) entryList[i + 1].focus();
-        else if (theme) theme.focus();
-      } else if (onTheme || onOpener) (entryList[entryList.length - 1] || theme).focus();
-      else if (i > 0) entryList[i - 1].focus();
-      else if (theme) theme.focus();
-    });
-  }
-
   const nav = $('.nav');
   const main = $('main');
   const moreBtn = $('#plus-btn');
   const popMore = $('#plus-pop');
   ensureScreenChrome(nav, main, popMore, menuPop);
 
-  function closeMore() {
-    if (!popMore || popMore.hidden) return;
-    popMore.hidden = true;
-    moreBtn.setAttribute('aria-expanded', 'false');
+  const menuEntries = () => $$('button', menuPop).filter((b) => !b.hidden && !b.hasAttribute('data-theme-choix'));
+  const menuItemsForNav = () => {
+    const theme = $('[data-theme-choix].on', menuPop) || $('[data-theme-choix]', menuPop);
+    return theme ? [theme, ...menuEntries()] : menuEntries();
+  };
+
+  const mainMenuCtrl = (menuBtn && menuPop) ? bindMenu({
+    triggers: [menuBtn, menuBtnBottom],
+    panel: menuPop,
+    closeOnTab: false,
+    outsideIgnore: '.menu-wrap, #menu-btn-bottom',
+    focusSelector: '[data-theme-choix].on, button:not([hidden])',
+    getItems: menuItemsForNav,
+    onOpen: ({ trigger }) => {
+      menuPop.classList.toggle('from-bottom', Boolean(trigger && trigger === menuBtnBottom));
+    },
+    onClose: () => {
+      menuPop.classList.remove('from-bottom');
+    },
+  }) : null;
+
+  function closeMenu() {
+    if (mainMenuCtrl) mainMenuCtrl.close(false);
   }
 
   function markMore(view) {
@@ -221,22 +169,18 @@ export function initChrome({ lock, onGuestArrival }) {
     if (pt) { pt.textContent = total ? String(total) : ''; pt.hidden = !total; }
   }
 
+  const moreMenuCtrl = (moreBtn && popMore) ? bindMenu({
+    trigger: moreBtn,
+    panel: popMore,
+    outsideIgnore: '#plus-pop, #plus-btn',
+    onOpen: () => { relayPillsMore(); },
+  }) : null;
+
+  function closeMore() {
+    if (moreMenuCtrl) moreMenuCtrl.close(false);
+  }
+
   if (moreBtn && popMore) {
-    moreBtn.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      if (!popMore.hidden) { closeMore(); return; }
-      closeMenu();
-      relayPillsMore();
-      popMore.hidden = false;
-      moreBtn.setAttribute('aria-expanded', 'true');
-    });
-    popMore.addEventListener('click', (ev) => { if (ev.target.closest('button')) closeMore(); });
-    document.addEventListener('click', (ev) => {
-      if (!popMore.hidden && !/** @type {Element} */ (ev.target).closest('#plus-pop')) closeMore();
-    });
-    document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && !popMore.hidden) { closeMore(); moreBtn.focus(); }
-    });
     const tabs = MORE_VIEWS.map((v) => $('.nav .tab[data-view="' + v + '"]')).filter(Boolean);
     const obs = typeof MutationObserver === 'function' ? new MutationObserver(relayPillsMore) : null;
     if (obs) for (const o of tabs) obs.observe(o, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });

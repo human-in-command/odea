@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"net/http"
 	"sort"
@@ -43,7 +42,7 @@ func (rt *Router) handleUIQuotasForecast(w http.ResponseWriter, r *http.Request)
 	}
 	now := rt.deps.Clock.Now().UTC()
 	out := make([]uiQuotasForecastItem, 0)
-	if rt.deps.DB != nil {
+	if rt.deps.UI != nil {
 		series, err := rt.loadQuotaSeries(r.Context(), actor.UserID, now.Add(-quotaMonthHistory))
 		if err != nil {
 			WriteError(w, r, rt.deps.Logger, err)
@@ -94,47 +93,23 @@ func (rt *Router) handleUIQuotasForecast(w http.ResponseWriter, r *http.Request)
 // readings of a flat stretch say nothing more than its two ends. The two ends of a stretch
 // without any measure are kept too: a flat line and no line at all are not the same.
 func (rt *Router) loadQuotaSeries(ctx context.Context, userID int64, since time.Time) (map[quotaSeriesKey]quotaSeries, error) {
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT tool_account_id, scope, window_name, utilization, resets_at, measured_at, measured_before
-		FROM (
-			SELECT id, tool_account_id, scope, window_name, utilization, resets_at, measured_at,
-			       LAG(utilization) OVER w AS previous, LEAD(utilization) OVER w AS next,
-			       LAG(measured_at) OVER w AS measured_before, LEAD(measured_at) OVER w AS measured_after
-			FROM quota_history
-			WHERE owner_user_id = $1 AND measured_at >= $2 AND utilization IS NOT NULL
-			WINDOW w AS (PARTITION BY tool_account_id, scope, window_name ORDER BY measured_at, id)
-		) h
-		WHERE previous IS DISTINCT FROM utilization OR next IS DISTINCT FROM utilization
-		   OR measured_at - measured_before > $3 OR measured_after - measured_at > $3
-		ORDER BY measured_at, id
-	`, userID, since, domain.QuotaStaleAfter)
+	rows, err := rt.deps.UI.ListUIQuotaForecastSeries(ctx, userID, since)
 	if err != nil {
-		return nil, fmt.Errorf("query quota series: %w", err)
+		return nil, err
 	}
-	defer rows.Close()
 	out := make(map[quotaSeriesKey]quotaSeries)
-	for rows.Next() {
-		var (
-			k        quotaSeriesKey
-			util     float64
-			resetsAt *time.Time
-			at       time.Time
-			before   *time.Time
-		)
-		if err := rows.Scan(&k.accountID, &k.scope, &k.window, &util, &resetsAt, &at, &before); err != nil {
-			return nil, fmt.Errorf("scan quota series: %w", err)
+	for _, row := range rows {
+		k := quotaSeriesKey{
+			accountID: row.ToolAccountID,
+			scope:     strings.ToLower(strings.TrimSpace(row.Scope)),
+			window:    normalizeQuotaWindow(row.WindowName),
 		}
-		k.scope = strings.ToLower(strings.TrimSpace(k.scope))
-		k.window = normalizeQuotaWindow(k.window)
 		s := out[k]
-		s.readings = append(s.readings, domain.QuotaReading{At: at.UTC(), Utilization: util, ResetsAt: resetsAt})
-		if before != nil && at.Sub(*before) > domain.QuotaStaleAfter {
-			s.gaps = append(s.gaps, [2]time.Time{before.UTC(), at.UTC()})
+		s.readings = append(s.readings, domain.QuotaReading{At: row.MeasuredAt.UTC(), Utilization: row.Utilization, ResetsAt: row.ResetsAt})
+		if row.MeasuredBefore != nil && row.MeasuredAt.Sub(*row.MeasuredBefore) > domain.QuotaStaleAfter {
+			s.gaps = append(s.gaps, [2]time.Time{row.MeasuredBefore.UTC(), row.MeasuredAt.UTC()})
 		}
 		out[k] = s
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate quota series: %w", err)
 	}
 	return out, nil
 }

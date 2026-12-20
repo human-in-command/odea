@@ -169,7 +169,7 @@ func (rt *Router) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 }
 
 type listSessionsResponseJSON struct {
-	Sessions []sessionJSON `json:"sessions"`
+	Sessions []apiv3.Session `json:"sessions"`
 }
 
 func (rt *Router) handleListSessions(w http.ResponseWriter, r *http.Request) {
@@ -183,8 +183,8 @@ func (rt *Router) handleListSessions(w http.ResponseWriter, r *http.Request) {
 }
 
 type listUISessionsResponseJSON struct {
-	Sessions []sessionJSON `json:"sessions"`
-	Items    []sessionJSON `json:"items"`
+	Sessions []apiv3.Session `json:"sessions"`
+	Items    []apiv3.Session `json:"items"`
 }
 
 func (rt *Router) handleGetSessionMe(w http.ResponseWriter, r *http.Request) {
@@ -463,20 +463,4 @@ func assembleAdminMachines(list []domain.Machine, activeTokens map[int64]*adminM
 		items = append(items, obj)
 	}
 	return items
-}
-
-func buildAdminWriteRefusalQuery(codeFilter string, sinceTime *time.Time, limit, offset int) (string, []any, []any) {
-	where := []string{"1=1"}
-	args := make([]any, 0, 4)
-	if codeFilter != "" {
-		args = append(args, codeFilter)
-		where = append(where, fmt.Sprintf("code = $%d", len(args)))
-	}
-	if sinceTime != nil {
-		args = append(args, *sinceTime)
-		where = append(where, fmt.Sprintf("at >= $%d", len(args)))
-	}
-	whereClause := strings.Join(where, " AND ")
-	queryArgs := append(append([]any{}, args...), limit, offset)
-	return whereClause, args, queryArgs
 }

@@ -99,8 +99,8 @@ func TestAnswerUIQuestionValidationAndErrors(t *testing.T) {
 		{"archived thread", &stubUIQuestionsRepo{question: ports.UIQuestionActionRow{Kind: "request", ThreadState: "archived"}}, AnswerUIQuestionInput{RequestID: 10, AnswerText: "yes"}, 409, apiv3.CodeThreadArchived},
 		{"closed thread", &stubUIQuestionsRepo{question: ports.UIQuestionActionRow{Kind: "request", ThreadState: "closed"}}, AnswerUIQuestionInput{RequestID: 10, AnswerText: "yes"}, 409, apiv3.CodeThreadClosed},
 		{"not recipient", &stubUIQuestionsRepo{question: ports.UIQuestionActionRow{Kind: "request", ThreadState: "open"}, recipientErr: domain.ErrNotFound}, AnswerUIQuestionInput{RequestID: 10, AnswerText: "yes"}, 403, apiv3.RefusalCode("not_recipient")},
-		{"option out of range", &stubUIQuestionsRepo{question: ports.UIQuestionActionRow{Kind: "request", ThreadState: "open", RawOptions: []byte(`["A"]`)}, recipientID: 5, recipientHandle: "op@agora"}, AnswerUIQuestionInput{RequestID: 10, Options: []int{2}}, 422, apiv3.CodeInvalidField},
-		{"concurrent tx resolved", &stubUIQuestionsRepo{question: ports.UIQuestionActionRow{Kind: "request", ThreadState: "open"}, recipientID: 5, recipientHandle: "op@agora", answerResolved: true}, AnswerUIQuestionInput{RequestID: 10, AnswerText: "yes"}, 409, apiv3.CodeAlreadyResolved},
+		{"option out of range", &stubUIQuestionsRepo{question: ports.UIQuestionActionRow{Kind: "request", ThreadState: "open", RawOptions: []byte(`["A"]`)}, recipientID: 5, recipientHandle: "op@odea"}, AnswerUIQuestionInput{RequestID: 10, Options: []int{2}}, 422, apiv3.CodeInvalidField},
+		{"concurrent tx resolved", &stubUIQuestionsRepo{question: ports.UIQuestionActionRow{Kind: "request", ThreadState: "open"}, recipientID: 5, recipientHandle: "op@odea", answerResolved: true}, AnswerUIQuestionInput{RequestID: 10, AnswerText: "yes"}, 409, apiv3.CodeAlreadyResolved},
 	}
 
 	for _, tc := range cases {
@@ -122,7 +122,7 @@ func TestAnswerUIQuestionHappyPath(t *testing.T) {
 			RawOptions:  []byte(`["Approve","Reject"]`),
 		},
 		recipientID:     42,
-		recipientHandle: "operator@agora",
+		recipientHandle: "operator@odea",
 		answerMsgID:     900,
 	}
 	svc := NewUIService(repo, ports.NewFakeClock(now), "test")
@@ -134,7 +134,7 @@ func TestAnswerUIQuestionHappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if res.ReplyMessageID != 900 || res.Content != "Approve — looks good" || res.AuthorHandle != "operator@agora" {
+	if res.ReplyMessageID != 900 || res.Content != "Approve — looks good" || res.AuthorHandle != "operator@odea" {
 		t.Fatalf("unexpected result: %+v", res)
 	}
 	if string(repo.gotAnswerParams.OptionsJSON) != "[0]" || *repo.gotAnswerParams.AnswerText != "looks good" {
@@ -168,7 +168,7 @@ func TestCloseUIQuestion(t *testing.T) {
 		repo := &stubUIQuestionsRepo{
 			question:        ports.UIQuestionActionRow{ThreadID: 101, ThreadState: "open", Kind: "request"},
 			recipientID:     42,
-			recipientHandle: "operator@agora",
+			recipientHandle: "operator@odea",
 			closeMsgID:      901,
 		}
 		svc := NewUIService(repo, ports.NewFakeClock(now), "test")

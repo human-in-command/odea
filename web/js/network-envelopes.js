@@ -14,7 +14,7 @@ import { editorialSilverMat } from './network-metal.js';
 import { graph } from './network-graph.js';
 import { nodeRadius, radiusOf } from './network-sizes.js';
 import { nodeVisibleUnderLayers, organizationSummary, outsideRepo, teamGroups } from './share-pure.js';
-import { paletteScene, repoColor, repoSlot } from './network.js';
+import { paletteScene, repoColor, repoSlot } from './network-palette.js';
 import { rendered } from './network-renders.js';
 import { tn, tp } from './i18n-pure.js';
 import { visibleRepoName } from './network-pure.js';
@@ -118,7 +118,7 @@ function orgEnvelope(nodes) {
 }
 
 /** Bounding sphere of a team: like that of a repository, threads included. */
-export function teamEnvelope(g) {
+function teamEnvelope(g) {
   const d = g.noeuds.map(n => Math.hypot(n.x - g.cx, n.y - g.cy, n.z - g.cz) + radiusOf(n)).sort((a, b) => a - b);
   const q3 = d[Math.min(d.length - 1, Math.floor(d.length * 0.75))];
   return { cx: g.cx, cy: g.cy, cz: g.cz, r: Math.min(d[d.length - 1], q3 * 1.5) + MARGIN_TEAM };

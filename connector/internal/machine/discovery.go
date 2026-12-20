@@ -289,7 +289,7 @@ func Discover(r *contract.Rules, sessionFolders []string, explicitList []Pair, j
 		for _, src := range []struct {
 			name  string
 			paths []string
-		}{{"session", sessions}, {"racine", FindRepositories(r, journal)}} {
+		}{{"session", sessions}, {"root", FindRepositories(r, journal)}} {
 			var freshOnes []string
 			for _, c := range src.paths {
 				if c != "" && !seenSet[c] && !IsExcluded(c, r, true) {

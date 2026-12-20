@@ -69,6 +69,15 @@ func (s *UIService) ownedMachine(ctx context.Context, userID, machineID int64) (
 	return m, nil
 }
 
+// GetOwnedMachine returns the machine when owned by the authenticated UI operator.
+func (s *UIService) GetOwnedMachine(ctx context.Context, actor domain.Actor, machineID int64) (domain.Machine, error) {
+	userID, _, err := requireUIActor(actor)
+	if err != nil {
+		return domain.Machine{}, err
+	}
+	return s.ownedMachine(ctx, userID, machineID)
+}
+
 func (s *UIService) ownedActiveMachine(ctx context.Context, userID, machineID int64) (domain.Machine, error) {
 	m, err := s.ownedMachine(ctx, userID, machineID)
 	if err == nil && m.RetiredAt != nil {

@@ -88,4 +88,4 @@ Five things must work after every upgrade, whatever else is broken:
 - Deploy only what is merged into `main`, and only where `AGENT.local.md` or the human says to. Never deploy to an instance you were not asked to touch.
 - Never print, commit or paste secrets from `.env`, volumes or `/secrets`.
 - Never delete a volume or database to "fix" an upgrade: restore from the backup and report.
-- For a throwaway test instance, use a separate compose project name (`docker compose -p odea-test ...`) and its own volumes, then remove it.
+- For a throwaway test instance, use a separate compose project name (`docker compose -p odea-test ...`) **and** override the four fixed volume names in `docker-compose.yml` (`agora_agora-secrets`, `agora_agora-pgdata`, `agora_agora-minio`, `agora_agora-data`) via an override file so it does not touch the live volumes, then remove it.

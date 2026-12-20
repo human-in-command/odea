@@ -1,6 +1,7 @@
 package installation
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -98,5 +99,69 @@ func TestLegacyListMultilineDetail(t *testing.T) {
 	if !strings.Contains(l, "Legacy Odea installation") || !strings.Contains(l, "[ ] Supprimer") ||
 		!strings.Contains(l, "\n         agora-relay.py") {
 		t.Fatalf("liste :\n%s", l)
+	}
+}
+
+func TestPostReplyErrorEnvelopeTolerant(t *testing.T) {
+	t.Run("canonical envelope with object id", func(t *testing.T) {
+		raw := []byte(`{"error": "code_expired", "why": "code expired", "what_to_do": "generate a new code", "id": {"code": "abc"}}`)
+		rep := decodePostReply(400, raw)
+		if rep.refusal == nil || rep.refusal.Envelope == nil {
+			t.Fatalf("expected typed envelope, got %+v", rep.refusal)
+		}
+		err := refusalOf(400, rep)
+		var er enrollmentRefusal
+		if !errors.As(err, &er) || er.Code != 400 || er.ErrorName != "code_expired" || er.Why() != "code expired" || er.WhatToDo() != "generate a new code" {
+			t.Fatalf("unexpected refusal: %v", err)
+		}
+		v := readVerificationReply("nomade", 400, rep)
+		if v.State != NameUnverifiable || v.Message != "code expired → generate a new code" {
+			t.Fatalf("unexpected verification: %+v", v)
+		}
+	})
+
+	t.Run("fallback to map when details is a string", func(t *testing.T) {
+		raw := []byte(`{"error": "invalid_field", "why": "bad machine", "what_to_do": "rename it", "details": "unexpected string"}`)
+		rep := decodePostReply(422, raw)
+		if rep.refusal == nil || rep.refusal.Envelope != nil {
+			t.Fatalf("expected fallback to map (nil Envelope), got %+v", rep.refusal)
+		}
+		if rep.refusal.Body["details"] != "unexpected string" || rep.refusal.Why() != "bad machine" || rep.refusal.WhatToDo() != "rename it" {
+			t.Fatalf("unexpected fallback refusal: %+v", rep.refusal)
+		}
+		v := readVerificationReply("nomade", 422, rep)
+		if v.State != NameUnverifiable || v.Message != "bad machine → rename it" {
+			t.Fatalf("unexpected verification on fallback: %+v", v)
+		}
+	})
+
+	t.Run("non-json body keeps reponse_illisible", func(t *testing.T) {
+		rep := decodePostReply(502, []byte("passerelle"))
+		if rep.refusal == nil || rep.refusal.ErrorName != "reponse_illisible" || rep.body["error"] != "reponse_illisible" {
+			t.Fatalf("unexpected unreadable refusal: %+v %v", rep.refusal, rep.body)
+		}
+	})
+}
+
+func TestPageCheckNameUsesEnglishJSONFields(t *testing.T) {
+	p := &Page{Detection: &Detection{Enrolled: true, MachineName: "box"}}
+	r := &response{h: http.Header{}, status: http.StatusOK}
+	p.checkName(r, "box")
+	if body := r.body.String(); !strings.Contains(body, `"state":"unverifiable"`) || strings.Contains(body, `"etat"`) {
+		t.Fatalf("enrolled checkName JSON: %s", body)
+	}
+
+	p = &Page{Detection: &Detection{
+		MachineName: "box",
+		verify: func(name string) *NameCheck {
+			return readVerification(name, 200, map[string]any{"state": "retired", "merged_into": "desk"})
+		},
+	}}
+	r = &response{h: http.Header{}, status: http.StatusOK}
+	p.checkName(r, "box")
+	body := r.body.String()
+	if !strings.Contains(body, `"state":"retired"`) || !strings.Contains(body, `"merged_into":"desk"`) ||
+		strings.Contains(body, `"etat"`) || strings.Contains(body, `"fusionnee"`) {
+		t.Fatalf("retired checkName JSON: %s", body)
 	}
 }

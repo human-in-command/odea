@@ -57,13 +57,13 @@ import { tp } from './i18n-pure.js';
  */
 
 /** Beyond this, an open thread without activity is "quiet" (strict bound). */
-export const QUIET_MS = 24 * 3600 * 1000;
+const QUIET_MS = 24 * 3600 * 1000;
 
 /**
  * The sections, in their display order. A section folded by default stays so until the user
  * unfolds it (`isFolded`).
  */
-export const SECTIONS = [
+const SECTIONS = [
   { cle: 'epingles', get titre() { return tp('sec.pinned'); }, replieParDefaut: false },
   { cle: 'miens', get titre() { return tp('sec.mine'); }, replieParDefaut: false },
   // A thread of my team where I am not yet: open and visible, with "join", never folded

@@ -232,9 +232,9 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
   };
   let seqLocal = 0;
   function localHumanAuthor() {
-    const p = (t.participants || []).find((x) => x && x.agent_type === HUMAN_TYPE && !x.externe);
+    const p = (t.participants || []).find((x) => x && x.agent_type === HUMAN_TYPE && !x.external);
     if (p) return p;
-    const hdl = getHumanHandle() || 'moi@agora';
+    const hdl = getHumanHandle() || 'moi@odea';
     return { agent_type: HUMAN_TYPE, handle: hdl, name: hdl.split('@')[0] };
   }
 

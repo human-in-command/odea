@@ -17,6 +17,7 @@ import { doOpenMenu } from './session-actions.js';
 import { machineLentSummaryLine } from './layouts.js';
 import { tn, tp } from './i18n-pure.js';
 import { deprecatedMark, mergeCandidates, repoSlot, trustedRoots } from './machines-pure.js';
+import { toolConnectionStatus } from './machines-tools-pure.js';
 import { machineSessionsPath } from './sessions-pure.js';
 import { projectPath, sheetlessPath } from './repositories-pure.js';
 import { filterItems, filterVisible, focusAfter, launchesElsewhere } from './machines-view-pure.js';
@@ -59,7 +60,7 @@ function toggle(on, what, key, msg, call, { title = null, partial = false } = {}
 }
 
 /** Non-native provider label when the linked account differs from the tool's native provider. */
-export function pairProvider(tool, accountId, accountsById) {
+function pairProvider(tool, accountId, accountsById) {
   const provider = accountId != null && accountsById ? (accountsById.get(accountId) || {}).provider : null;
   const p = nonNativeProvider(tool, provider, nativeProviderOf);
   return p ? providerName(p) : null;
@@ -69,19 +70,19 @@ const useTool = (c, tool) => (on) => api('POST', CHOICES,
   { machine_id: c.id, kind: 'tool', key: tool, state: on ? 'confirmed' : 'excluded' });
 
 /** Where a project of a machine is on the Projects screen: its sheet, or its entry without. */
-export function projectHref(machine, d, claimed) {
+function projectHref(machine, d, claimed) {
   const project = claimed.get(`${machine}|${d.key}`);
   return project ? projectPath(project.id) : sheetlessPath(machine, d.key);
 }
 
 /** Plain-text link to a tool's capabilities sheet (no decorative icon). */
-export function toolTitle(tool, deprecated) {
+function toolTitle(tool, deprecated) {
   return h('a', { class: 'ml-tool-link', href: toolPath(tool), dataset: { key: `sheet|${tool}` } },
     toolName(tool), deprecated ? h('small', { text: ` (${deprecatedMark()})` }) : null);
 }
 
 /** Label of a pending decision item. */
-export function pendingItemLabel(x, claimed) {
+function pendingItemLabel(x, claimed) {
   const kindTag = h('span', { class: 'ml-kind-tag', text: tp(`machines.kind_short_${x.kind}`) });
   if (x.kind === 'tool') {
     return [kindTag, toolTitle(x.key, false), x.detail ? h('span', { class: 'mono ml-muted', text: x.detail }) : null];
@@ -113,6 +114,19 @@ export function machineState(c) {
   if (c.health === 'no_service') return h('span', { class: 'ml-state away', title: tp('machines.no_service_tip'), text: tp('machines.no_service_short') });
   return h('span', { class: 'ml-state away', title: tp('machines.nothing_declared'), text: tp('machines.nothing_yet') });
 }
+
+/** @param {{credentialMissing?: boolean, etat?: string}} o */
+function toolConnectionNodes(o) {
+  const conn = toolConnectionStatus(o);
+  if (!conn) return [];
+  return [
+    h('span', { class: 'ml-chip-state', title: tp(conn.hintKey), text: tp(conn.labelKey) }),
+    h('span', { class: 'ml-muted', text: `· ${tp(conn.hintKey)}` }),
+  ];
+}
+
+/** @param {HTMLElement} main @param {HTMLElement} right @param {HTMLElement} msg @returns {HTMLElement} */
+const safeSubRow = (main, right, msg) => h('div', { class: 'ml-sub-row' }, main, right, msg);
 
 /**
  * Creates the interactive cell, menu, and inline detail renderers bound to the Machines controller.
@@ -411,14 +425,10 @@ export function createMachineCells(ctx) {
       const msg = message();
       const prov = pairProvider(o.outil, o.account, m.accountsById);
       const stateKey = o.etat === 'excluded' ? 'machines.ignored' : o.etat === 'detected' ? 'machines.inv_to_confirm' : 'machines.used';
-      return h('div', { class: 'ml-sub-row' },
-        h('div', { class: 'ml-sub-main' },
-          toolTitle(o.outil, o.deprecie),
-          o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
-          prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null,
-          h('span', { class: `ml-chip-state ${o.etat || 'confirmed'}`, text: tp(stateKey) })),
-        h('div', { class: 'ml-sub-right' }, toolCell(c, row, msg)),
-        msg);
+      return safeSubRow(h('div', { class: 'ml-sub-main' },
+        toolTitle(o.outil, o.deprecie), o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
+        prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null, ...toolConnectionNodes(o),
+        h('span', { class: `ml-chip-state ${o.etat || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, toolCell(c, row, msg)), msg);
     }));
   }
 

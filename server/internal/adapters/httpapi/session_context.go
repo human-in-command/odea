@@ -13,28 +13,18 @@ import (
 // project of the user's stays unclassified, so the space filter never hides it.
 func (rt *Router) loadSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet {
 	out := make(map[int64]domain.SpaceSet, len(sessionIDs))
-	if rt.deps.DB == nil || userID <= 0 || len(sessionIDs) == 0 {
+	if rt.deps.UI == nil || userID <= 0 || len(sessionIDs) == 0 {
 		return out
 	}
 	idx := rt.loadProjectIndex(ctx, userID)
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT s.id, `+sessionProjectColumnsSQL+`
-		FROM sessions s
-		`+sessionProjectJoinsSQL+`
-		WHERE s.id = ANY($1::bigint[])
-	`, sessionIDs)
+	rows, err := rt.deps.UI.ListSessionProjectRows(ctx, sessionIDs)
 	if err != nil {
 		return out
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var sid int64
-		var sp sessionProjectRow
-		if rows.Scan(append([]any{&sid}, sp.dest()...)...) != nil {
-			continue
-		}
+	for _, row := range rows {
+		sp := sessionProjectRow{in: row.Input, machineOwner: row.MachineOwner}
 		if p, ok := sp.resolve(userID, idx); ok {
-			out[sid] = domain.SpaceSet{
+			out[row.SessionID] = domain.SpaceSet{
 				Keys:      domain.UnionSpaceKeys([][]string{p.Spaces}),
 				AllSpaces: p.AllSpaces,
 			}

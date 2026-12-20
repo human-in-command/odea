@@ -90,6 +90,10 @@ func (r *sessionUsageStubRepo) ListSessionMessageCounts(context.Context, []int64
 	return r.msgCounts, nil
 }
 
+func (r *sessionUsageStubRepo) ListOwnerAccountCycleVolumes(context.Context, int64, []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	return nil, nil
+}
+
 func (r *sessionUsageStubRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
 	if r.quotaHistoryErr != nil {
 		return nil, r.quotaHistoryErr
@@ -102,6 +106,22 @@ func (r *sessionUsageStubRepo) ListOwnerAccountUsageSummary(context.Context, int
 		return ports.OwnerAccountUsageSummary{}, r.summaryErr
 	}
 	return r.accountSummary, nil
+}
+
+func (r *sessionUsageStubRepo) ListOwnerHandoffUsage(context.Context, int64, time.Time, time.Time) ([]ports.HandoffUsageRow, error) {
+	return nil, nil
+}
+
+func (r *sessionUsageStubRepo) GetSessionMinuteDetail(context.Context, int64, int64, time.Time, time.Time) (ports.SessionMinuteDetail, error) {
+	return ports.SessionMinuteDetail{}, nil
+}
+
+func (r *sessionUsageStubRepo) ListSessionLineage(context.Context, int64, []int64) (ports.SessionLineageData, error) {
+	return ports.SessionLineageData{}, nil
+}
+
+func (r *sessionUsageStubRepo) ListOwnerUsageAccounts(context.Context, int64, time.Time) ([]ports.UsageAccountRow, error) {
+	return nil, nil
 }
 
 func TestGetUIUsageSnapshotEmptySessionsSkipsSecondaryReads(t *testing.T) {

@@ -14,25 +14,16 @@ import (
 // have public names resolved for foreign agents, and returns the thread's team.
 func (rt *Router) loadMessageThreadAgents(ctx context.Context, threadID int64, agentIDSet map[int64]struct{}) int64 {
 	var msgThreadTeamID int64
-	if rt.deps.DB != nil && threadID > 0 {
-		var tidPtr *int64
-		if rt.deps.DB.QueryRow(ctx, `SELECT team_id FROM threads WHERE id = $1`, threadID).Scan(&tidPtr) == nil && tidPtr != nil && *tidPtr > 0 {
+	if rt.deps.Messaging != nil && threadID > 0 {
+		if tidPtr, err := rt.deps.Messaging.GetThreadTeamID(ctx, threadID); err == nil && tidPtr != nil && *tidPtr > 0 {
 			msgThreadTeamID = *tidPtr
 		}
-		if pRows, pErr := rt.deps.DB.Query(ctx, `
-			SELECT agent_id FROM thread_participants WHERE thread_id = $1
-			UNION
-			SELECT target_agent_id FROM pending_agent_invites WHERE thread_id = $1
-			UNION
-			SELECT agent_id FROM reactions WHERE thread_id = $1
-		`, threadID); pErr == nil {
-			for pRows.Next() {
-				var aid int64
-				if pRows.Scan(&aid) == nil && aid > 0 {
+		if aids, err := rt.deps.Messaging.ListThreadInvolvedAgentIDs(ctx, threadID); err == nil {
+			for _, aid := range aids {
+				if aid > 0 {
 					agentIDSet[aid] = struct{}{}
 				}
 			}
-			pRows.Close()
 		}
 	}
 	return msgThreadTeamID
@@ -40,43 +31,29 @@ func (rt *Router) loadMessageThreadAgents(ctx context.Context, threadID int64, a
 
 // loadMessageThreadTeamName loads the name of the team of a team-scoped thread.
 func (rt *Router) loadMessageThreadTeamName(ctx context.Context, threadID int64) string {
-	var threadTeamName string
-	if rt.deps.DB != nil && threadID > 0 {
-		_ = rt.deps.DB.QueryRow(ctx, `
-			SELECT COALESCE(tm.name, '')
-			FROM threads t
-			LEFT JOIN teams tm ON tm.id = t.team_id
-			WHERE t.id = $1 AND t.scope = 'team'
-		`, threadID).Scan(&threadTeamName)
+	if rt.deps.Messaging == nil || threadID <= 0 {
+		return ""
 	}
-	return threadTeamName
+	name, _ := rt.deps.Messaging.GetTeamThreadTeamName(ctx, threadID)
+	return name
 }
 
 // loadMessageAttachments loads the attachment of each message.
 func (rt *Router) loadMessageAttachments(ctx context.Context, msgIDs []int64, d *messagesPageData) {
+	if rt.deps.Messaging == nil {
+		return
+	}
 	attachmentsByMsg := d.attachmentsByMsg
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT att.id, att.message_id, att.name, att.content_type, att.size_bytes, att.archived_at,
-		       (SELECT b.deck_id FROM blocks b WHERE b.thread_id = att.thread_id AND b.attachment_id = att.id ORDER BY b.id ASC LIMIT 1) AS deck_id
-		FROM attachments att
-		WHERE att.message_id = ANY($1::bigint[])
-	`, msgIDs); err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var attID, msgID, sizeBytes int64
-			var attName, attType string
-			var archivedAt *time.Time
-			var deckID *int64
-			if err := rows.Scan(&attID, &msgID, &attName, &attType, &sizeBytes, &archivedAt, &deckID); err == nil {
-				attachmentsByMsg[msgID] = messageAttachmentResponse{
-					Archived: archivedAt != nil,
-					DeckID:   deckID,
-					ID:       attID,
-					InDeck:   deckID != nil,
-					Name:     attName,
-					Size:     sizeBytes,
-					Type:     attType,
-				}
+	if rows, err := rt.deps.Messaging.ListMessageAttachmentsRaw(ctx, msgIDs); err == nil {
+		for _, r := range rows {
+			attachmentsByMsg[r.MsgID] = messageAttachmentResponse{
+				Archived: r.ArchivedAt != nil,
+				DeckID:   r.DeckID,
+				ID:       r.AttID,
+				InDeck:   r.DeckID != nil,
+				Name:     r.AttName,
+				Size:     r.SizeBytes,
+				Type:     r.AttType,
 			}
 		}
 	}
@@ -84,39 +61,19 @@ func (rt *Router) loadMessageAttachments(ctx context.Context, msgIDs []int64, d 
 
 // loadMessageFiles loads the files of each message, in order.
 func (rt *Router) loadMessageFiles(ctx context.Context, msgIDs []int64, d *messagesPageData) {
+	if rt.deps.Messaging == nil {
+		return
+	}
 	filesByMsg := d.filesByMsg
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT src.message_id, att.id, att.name, att.content_type, att.size_bytes, att.archived_at IS NOT NULL
-		FROM (
-			SELECT mf.message_id, mf.attachment_id, mf.position
-			FROM message_files mf
-			WHERE mf.message_id = ANY($1::bigint[])
-			UNION ALL
-			SELECT a.message_id, a.id AS attachment_id, 1000000 AS position
-			FROM attachments a
-			WHERE a.message_id = ANY($1::bigint[])
-			  AND NOT EXISTS (
-				SELECT 1 FROM message_files mf
-				WHERE mf.message_id = a.message_id AND mf.attachment_id = a.id
-			  )
-		) src
-		JOIN attachments att ON att.id = src.attachment_id
-		ORDER BY src.message_id ASC, src.position ASC, att.id ASC
-	`, msgIDs); err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var msgID, attID, sizeBytes int64
-			var attName, attType string
-			var archived bool
-			if err := rows.Scan(&msgID, &attID, &attName, &attType, &sizeBytes, &archived); err == nil {
-				filesByMsg[msgID] = append(filesByMsg[msgID], messageFileResponse{
-					Archived:    archived,
-					ContentType: attType,
-					ID:          attID,
-					Name:        attName,
-					SizeBytes:   sizeBytes,
-				})
-			}
+	if rows, err := rt.deps.Messaging.ListMessageFilesRaw(ctx, msgIDs); err == nil {
+		for _, r := range rows {
+			filesByMsg[r.MsgID] = append(filesByMsg[r.MsgID], messageFileResponse{
+				Archived:    r.Archived,
+				ContentType: r.AttType,
+				ID:          r.AttID,
+				Name:        r.AttName,
+				SizeBytes:   r.SizeBytes,
+			})
 		}
 	}
 }
@@ -192,34 +149,32 @@ func (n *messageExtraNeeds) addExtra(ex messageExtra, d *messagesPageData) {
 // loadMessageExtras loads what the messages carry beyond the page read, and
 // the identities of the agents and sessions it names that the page did not.
 func (rt *Router) loadMessageExtras(ctx context.Context, actor domain.Actor, threadID int64, msgIDs []int64, d *messagesPageData) {
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT id, reply_to_defaulted, evidence, secret_like, options, recommended,
-		       deleted_at, deleted_by, deleted_reason, archived_at, archived_by,
-		       withdrawn_at, for_agent, for_session, event_data, display
-		FROM messages
-		WHERE id = ANY($1::bigint[])
-	`, msgIDs)
+	if rt.deps.Messaging == nil {
+		return
+	}
+	rows, err := rt.deps.Messaging.ListMessageExtrasRaw(ctx, msgIDs)
 	if err != nil {
 		return
 	}
-	defer rows.Close()
 	var needs messageExtraNeeds
-	for rows.Next() {
-		var id int64
-		var ex messageExtra
-		var evRaw, secRaw, optRaw, evtRaw []byte
-		if err := rows.Scan(
-			&id, &ex.replyToDefaulted, &evRaw, &secRaw, &optRaw, &ex.recommended,
-			&ex.deletedAt, &ex.deletedBy, &ex.deletedReason, &ex.hiddenAt, &ex.hiddenBy,
-			&ex.withdrawnAt, &ex.forAgent, &ex.forSession, &evtRaw, &ex.display,
-		); err != nil {
-			continue
+	for _, r := range rows {
+		ex := messageExtra{
+			replyToDefaulted: r.ReplyToDefaulted,
+			recommended:      r.Recommended,
+			deletedAt:        r.DeletedAt,
+			deletedBy:        r.DeletedBy,
+			deletedReason:    r.DeletedReason,
+			hiddenAt:         r.HiddenAt,
+			hiddenBy:         r.HiddenBy,
+			withdrawnAt:      r.WithdrawnAt,
+			forAgent:         r.ForAgent,
+			forSession:       r.ForSession,
+			display:          r.Display,
 		}
-		decodeMessageExtraJSON(&ex, evRaw, secRaw, optRaw, evtRaw)
+		decodeMessageExtraJSON(&ex, r.EvRaw, r.SecRaw, r.OptRaw, r.EvtRaw)
 		needs.addExtra(ex, d)
-		d.extras[id] = ex
+		d.extras[r.ID] = ex
 	}
-	rows.Close()
 	rt.loadExtraIdentities(ctx, actor, threadID, needs, d)
 }
 
@@ -248,37 +203,28 @@ func (rt *Router) loadExtraIdentities(ctx context.Context, actor domain.Actor, t
 // loadMessageSecrets loads the metadata of the secrets entrusted in the
 // thread; never the plaintext.
 func (rt *Router) loadMessageSecrets(ctx context.Context, threadID int64, d *messagesPageData) {
+	if rt.deps.Messaging == nil {
+		return
+	}
 	secretsByMsg, secretsMap := d.secretsByMsg, d.secretsMap
 	// Load entrusted secrets metadata for this thread (never exposes plaintext).
-	if sRows, err := rt.deps.DB.Query(ctx, `
-		SELECT message_id, recipient_count, received_count, erased_at, erased_reason, expires_at
-		FROM secrets
-		WHERE thread_id = $1
-	`, threadID); err == nil {
-		for sRows.Next() {
-			var mid int64
-			var recCnt, gotCnt int
-			var erasedAt *time.Time
-			var erasedReason *string
-			var expiresAt time.Time
-			if sRows.Scan(&mid, &recCnt, &gotCnt, &erasedAt, &erasedReason, &expiresAt) == nil {
-				st := domain.MessageSecretState(domain.MessageSecretStatePending)
-				if erasedAt != nil {
-					st = domain.MessageSecretStateErased
-				}
-				sObj := messageSecretResponse{
-					ErasedAt:   nullableTimeStr(erasedAt),
-					ExpiresAt:  expiresAt.UTC().Format(time.RFC3339Nano),
-					Reason:     erasedReason,
-					Received:   gotCnt,
-					Recipients: recCnt,
-					State:      st,
-				}
-				secretsByMsg[mid] = sObj
-				secretsMap[strconv.FormatInt(mid, 10)] = sObj
+	if rows, err := rt.deps.Messaging.ListThreadSecretMeta(ctx, threadID); err == nil {
+		for _, r := range rows {
+			st := domain.MessageSecretState(domain.MessageSecretStatePending)
+			if r.ErasedAt != nil {
+				st = domain.MessageSecretStateErased
 			}
+			sObj := messageSecretResponse{
+				ErasedAt:   nullableTimeStr(r.ErasedAt),
+				ExpiresAt:  r.ExpiresAt.UTC().Format(time.RFC3339Nano),
+				Reason:     r.ErasedReason,
+				Received:   r.GotCnt,
+				Recipients: r.RecCnt,
+				State:      st,
+			}
+			secretsByMsg[r.MsgID] = sObj
+			secretsMap[strconv.FormatInt(r.MsgID, 10)] = sObj
 		}
-		sRows.Close()
 	}
 }
 
@@ -286,28 +232,12 @@ func (rt *Router) loadMessageSecrets(ctx context.Context, threadID int64, d *mes
 // map, so incremental polls (?after=) do not wipe existing reactions when the
 // page is empty.
 func (rt *Router) loadThreadReactions(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]agentIdentityRow, reactionsMap map[string][]reactionGroupJSON) {
-	if actor.Kind != domain.ActorSession && rt.deps.DB != nil {
-		if rxRows, err := rt.deps.DB.Query(ctx, `
-			SELECT rx.id, rx.message_id, rx.thread_id, rx.user_id, rx.agent_id, rx.session_id,
-			       a.name, m.name, COALESCE(s.code, ''), rx.emoji, rx.created_at
-			FROM reactions rx
-			JOIN agents a ON a.id = rx.agent_id
-			JOIN machines m ON m.id = a.machine_id
-			LEFT JOIN sessions s ON s.id = rx.session_id
-			WHERE rx.thread_id = $1
-			ORDER BY rx.created_at ASC, rx.id ASC
-		`, threadID); err == nil {
+	if actor.Kind != domain.ActorSession && rt.deps.Messaging != nil {
+		if rows, err := rt.deps.Messaging.ListThreadReactionsRaw(ctx, threadID); err == nil {
 			byMsg := make(map[int64][]domain.Reaction)
-			for rxRows.Next() {
-				var rx domain.Reaction
-				if rxRows.Scan(
-					&rx.ID, &rx.MessageID, &rx.ThreadID, &rx.UserID, &rx.AgentID, &rx.SessionID,
-					&rx.AgentName, &rx.MachineName, &rx.SessionCode, &rx.Emoji, &rx.CreatedAt,
-				) == nil {
-					byMsg[rx.MessageID] = append(byMsg[rx.MessageID], rx)
-				}
+			for _, rx := range rows {
+				byMsg[rx.MessageID] = append(byMsg[rx.MessageID], rx)
 			}
-			rxRows.Close()
 			for mid, list := range byMsg {
 				maskedRx := maskReactionsForViewer(list, actor.UserID, agentsMap)
 				reactionsMap[strconv.FormatInt(mid, 10)] = reactionGroupsToJSON(domain.GroupReactions(maskedRx, actor))

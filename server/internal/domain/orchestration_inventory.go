@@ -22,6 +22,11 @@ const (
 	DeadSessionInactiveAfter = 15 * time.Minute
 )
 
+// AllTerminateModes returns every valid session termination mode.
+func AllTerminateModes() []TerminateMode {
+	return []TerminateMode{TerminateModeProcess, TerminateModeAgoraOnly, TerminateModeNone}
+}
+
 func normalizeInventoryKind(kind string) string {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
 	case "depot", "repository":

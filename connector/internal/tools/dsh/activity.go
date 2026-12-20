@@ -6,8 +6,7 @@ package dsh
 // All readings come from what dsh writes: the projection file (cumulative
 // tokenUsage.totals; contextPressure for the fill level and the window;
 // modelSelection.lastUsed for the model) and the turn's event stream (busy,
-// last status phase / tool). Nothing is estimated; a reading dsh does not
-// carry (the request counter) is declared missing (WithRequests false).
+// last status phase / tool, and one request per status event carrying usage).
 
 import (
 	"strings"
@@ -19,10 +18,13 @@ import (
 
 // tokens: persisted totals and latest context fill of a conversation.
 type tokens struct {
-	Input      int64 `json:"input"`
-	Output     int64 `json:"output"`
-	CacheRead  int64 `json:"cache_read"`
-	CacheWrite int64 `json:"cache_write"`
+	Input          int64 `json:"input"`
+	Output         int64 `json:"output"`
+	CacheRead      int64 `json:"cache_read"`
+	CacheWrite     int64 `json:"cache_write"`
+	Requests       int64 `json:"requests,omitempty"`
+	WithCacheWrite bool  `json:"with_cache_write,omitempty"`
+	WithRequests   bool  `json:"with_requests,omitempty"`
 	// Context: the fill level (contextPressure.pressureTokens); Window: the
 	// model's context window (contextPressure.contextWindow).
 	Context   int64  `json:"context,omitempty"`
@@ -94,7 +96,7 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 func (a *Agent) ReadActivityCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
 // ReadTokens: contract.ReadsTokens — cumulative counters of the projection
-// file. dsh reports no request counter: WithRequests false (declared missing).
+// file plus request counts from status events carrying usage.
 func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -104,10 +106,13 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	}
 	t := c.Tokens
 	return &contract.Tokens{
-		Input:      t.Input,
-		Output:     t.Output,
-		CacheRead:  t.CacheRead,
-		CacheWrite: t.CacheWrite,
+		Input:          t.Input,
+		Output:         t.Output,
+		CacheRead:      t.CacheRead,
+		CacheWrite:     t.CacheWrite,
+		Requests:       t.Requests,
+		WithCacheWrite: t.WithCacheWrite,
+		WithRequests:   t.WithRequests,
 	}, nil
 }
 

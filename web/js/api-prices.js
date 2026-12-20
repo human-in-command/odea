@@ -12,7 +12,7 @@
  * "unpriced": never counted as zero without saying so.
  */
 
-export const DATE_PRICES = '13/12/2026';
+const DATE_PRICES = '13/12/2026';
 
 export const API_PRICES = {
   //                     input   output  cache write  cache read

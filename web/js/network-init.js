@@ -11,7 +11,7 @@ import { $, h } from './core.js';
 import { DA } from './network-style.js';
 import { G5 } from './network-g5-pure.js';
 import { G5_CAMERA } from './network-g5-facts.js';
-import { LINK_OP, forgetPalette, paletteScene } from './network.js';
+import { LINK_OP, forgetPalette, paletteScene } from './network-palette.js';
 import { activateNode, onLinkClick, onLinkHover, onNodeHover, screenTarget } from './network-pointer.js';
 import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-switch.js';
 import { backgroundTexture } from './network-textures.js';
@@ -30,18 +30,14 @@ import { releaseArrival, verifyNew } from './network-arrival.js';
 import { rendered, renderedName } from './network-renders.js';
 import { startSceneLoop } from './network-loop.js';
 import { updateCaption } from './network-caption.js';
+import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.js';
 
-/** Start the scene; `replay` redoes a rebuild deferred during a gesture, once it ends. */
-export function initGraph(replay) {
-  const V = /** @type {any} */ (window).AgoraVendor3D;
-  if (!V) { graph.ok = false; noWebglMessage(); return; }
-  graph.V = V;
-  buildGeometries(V);
-  const host = $('#scene');
-  graph.host = host; // for on-screen size (nodes, labels)
-  // in G5, an orbit: the view turns around the human's axis without ever rolling or going
-  // under the ground (polar bounds further down); the former control ball rolled the scene
-  // at the slightest slanted gesture
+/**
+ * The force graph with its composer and bloom; returns it with the size of the host at start.
+ * @param {any} V
+ * @param {any} host
+ */
+function createGraph(V, host) {
   const G = V.ForceGraph3D({ controlType: rendered().g5 ? 'orbit' : 'trackball' })(host)
     .showNavInfo(false)
     .nodeLabel(() => '')   // homemade tooltip (the HTML of the role would not pass)
@@ -64,6 +60,14 @@ export function initGraph(replay) {
   {
     adjustGleam(setScene(G, V));
   }
+  return { G, w0, h0 };
+}
+
+/**
+ * The library callbacks of the scene: objects, links, hover, framing as soon as the engine stops.
+ * @param {any} G
+ */
+function bindSceneCallbacks(G) {
   G.nodeThreeObject(threeOf)
     .nodeThreeObjectExtend(false)
     .linkColor(linkColor)
@@ -94,11 +98,14 @@ export function initGraph(replay) {
       graph.cadrageProvisoire = false;
       releaseArrival(); verifyNew();
     });
-  installForces(G);
-  // The camera never moves on its own: one framing at opening (as soon as forces are set),
-  // then nothing automatic. The user has the Reframe button (below); Arrange, Rotation and
-  // free 3D are removed.
-  graph.userMoved = false;
+}
+
+/**
+ * The end of a gesture, whichever way it comes: the deferred rebuild replays right away.
+ * @param {any} G
+ * @param {() => void} replay
+ */
+function installSwipeGuards(G, replay) {
   // `graph.dragging` must go back to false for sure: a missed gesture end left it true, the
   // scene no longer rebuilt (a new repository only appeared on reload). Library gesture end,
   // window pointerup/pointercancel/blur, or guard delay (renewed at each movement): the
@@ -123,6 +130,13 @@ export function initGraph(replay) {
     if (n) { graph.epingles.delete(n.id); graph.mobiles.delete(n.id); } // placed by hand, it stays so
     graph.glissement.fin();
   });
+}
+
+/**
+ * The opening camera: "almost flat", or the higher and longer G5 view.
+ * @param {any} G
+ */
+function placeCamera(G) {
   // "Almost flat" view: frontal, slightly tilted (~16 degrees).
   // In G5: frontal, higher (28 degrees), long focal length: columns compare as on a model,
   // relief stays readable.
@@ -131,11 +145,13 @@ export function initGraph(replay) {
     const el = G5_CAMERA.elevation * Math.PI / 180;
     G.cameraPosition({ x: 0, y: Math.sin(el) * 1600, z: Math.cos(el) * 1600 }, { x: 0, y: 60, z: 0 }, 0);
   } else G.cameraPosition({ x: 0, y: 140, z: 480 }, { x: 0, y: 0, z: 0 }, 0);
-  // places are computed; a node is not moved by hand.
-  G.enableNodeDrag(!rendered().g5);
-  graph.G = G;
-  if (rendered().simple) G.renderer().setPixelRatio(1);
+}
 
+/**
+ * The orbit controls: angles clamped, damping in G5, the user's camera takes precedence.
+ * @param {any} G
+ */
+function setupControls(G) {
   const controls = G.controls();
   controls.autoRotate = false;
   // Clamped angles: one passes neither above the graph nor below: the view stays readable,
@@ -153,9 +169,10 @@ export function initGraph(replay) {
     graph.interacting = false;
     verifyNew(); // the user may have caught up the out-of-frame node
   });
+}
 
-  buildToolbar(applyRendered);
-
+/** The scene follows theme, palette and 3D style live (`odea:theme`). */
+function installThemeFollow() {
   // the scene follows theme, palette and 3D style live (`odea:theme`): the palette is
   // reread from tokens, texture, geometry and aura caches are emptied, the rendering redoes
   // background, glow, objects, islands and lines.
@@ -190,8 +207,16 @@ export function initGraph(replay) {
     applyRendered(renderedName());
     updateCaption(graph.dernieresSessions || []);
   });
-  window.addEventListener('beforeunload', () => disposeEditorialPbr(graph.G));
+}
 
+/**
+ * The size follows the zone of the host, not the window.
+ * @param {any} G
+ * @param {HTMLElement} host
+ * @param {number} w0
+ * @param {number} h0
+ */
+function installResizeFollow(G, host, w0, h0) {
   // Size follows the ZONE, not the window. `window.resize` says nothing when the zone
   // changes alone: view hidden (display:none, size 0, measure skipped) then redisplayed
   // after a window resize; right column growing once its lists are rendered; scrollbar
@@ -217,10 +242,10 @@ export function initGraph(replay) {
   };
   new ResizeObserver(adjust).observe(host);
   window.addEventListener('resize', adjust);
+}
 
-  startSceneLoop();
-
-  // The tooltip follows the pointer, within the graph frame.
+/** The tooltip follows the pointer, within the graph frame. */
+function installTipFollow() {
   const wrap = $('#graph-wrap');
   const tip = $('#gtip');
   wrap.addEventListener('pointermove', (ev) => {
@@ -230,7 +255,14 @@ export function initGraph(replay) {
   // With a finger, the pointer "leaves" at each lift: the tooltip shown by the tap would
   // stay invisible. Only the mouse removes it.
   wrap.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') hideTip(); });
+}
 
+/**
+ * Click, double click and double tap, homemade on pointer events (mouse, finger, stylus); the
+ * decisions are the pure ones of `network-tap-pure.js`.
+ * @param {HTMLElement} host
+ */
+function installTapGestures(host) {
   // click, double click and double tap, homemade on pointer events (mouse, finger, stylus).
   // Measured: the native `dblclick` only targeted the wire structure of a ball (its halo,
   // which the library hovers, was not there: tooltip visible, double click without effect),
@@ -248,17 +280,12 @@ export function initGraph(replay) {
   window.addEventListener('pointercancel', forget, true);
   host.addEventListener('pointerdown', (ev) => {
     tape.actifs.add(ev.pointerId);
-    if (tape.actifs.size > 1) { tape.bas = null; return; }   // pinching is not tapping
-    if (ev.pointerType === 'mouse' && ev.button !== 0) { tape.bas = null; return; }
-    tape.bas = { x: ev.clientX, y: ev.clientY, t: ev.timeStamp, id: ev.pointerId };
+    tape.bas = pressTap(tape.actifs.size, ev);
   }, true);
   const release = (ev) => {
-    const b = tape.bas;
-    if (!b || b.id !== ev.pointerId || ev.type === 'pointercancel') { tape.bas = null; return; }
+    const isTap = releaseIsTap(tape.bas, ev);
     tape.bas = null;
-    const tol = ev.pointerType === 'mouse' ? 6 : 14;
-    const moves = Math.hypot(ev.clientX - b.x, ev.clientY - b.y);
-    if (moves > tol || ev.timeStamp - b.t > 700) return;   // a drag, not a tap
+    if (!isTap) return;   // a drag, not a tap
     onTape(screenTarget(ev.clientX, ev.clientY, ev.pointerType !== 'mouse'), ev);
   };
   host.addEventListener('pointerup', release, true);
@@ -266,11 +293,43 @@ export function initGraph(replay) {
   // Durations are read from event timestamps (their arrival), not processing time: a slow
   // scene frame does not turn a double click into two clicks.
   const onTape = (n, ev) => {
-    const now = ev.timeStamp;
-    const d = tape.derniere;
-    const double = !!(n && d && d.id === n.id && now - d.t < 500 &&
-                      Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 40);
-    tape.derniere = double ? null : { id: n ? n.id : null, t: now, x: ev.clientX, y: ev.clientY };
-    activateNode(n, double, ev);
+    const next = nextTap(tape.derniere, n, ev);
+    tape.derniere = next.last;
+    activateNode(n, next.double, ev);
   };
+}
+
+/** Start the scene; `replay` redoes a rebuild deferred during a gesture, once it ends. */
+export function initGraph(replay) {
+  const V = /** @type {any} */ (window).AgoraVendor3D;
+  if (!V) { graph.ok = false; noWebglMessage(); return; }
+  graph.V = V;
+  buildGeometries(V);
+  const host = $('#scene');
+  graph.host = host; // for on-screen size (nodes, labels)
+  // in G5, an orbit: the view turns around the human's axis without ever rolling or going
+  // under the ground (polar bounds further down); the former control ball rolled the scene
+  // at the slightest slanted gesture
+  const { G, w0, h0 } = createGraph(V, host);
+  bindSceneCallbacks(G);
+  installForces(G);
+  // The camera never moves on its own: one framing at opening (as soon as forces are set),
+  // then nothing automatic. The user has the Reframe button (below); Arrange, Rotation and
+  // free 3D are removed.
+  graph.userMoved = false;
+  installSwipeGuards(G, replay);
+  placeCamera(G);
+  // places are computed; a node is not moved by hand.
+  G.enableNodeDrag(!rendered().g5);
+  graph.G = G;
+  if (rendered().simple) G.renderer().setPixelRatio(1);
+
+  setupControls(G);
+  buildToolbar(applyRendered);
+  installThemeFollow();
+  window.addEventListener('beforeunload', () => disposeEditorialPbr(graph.G));
+  installResizeFollow(G, host, w0, h0);
+  startSceneLoop();
+  installTipFollow();
+  installTapGestures(host);
 }

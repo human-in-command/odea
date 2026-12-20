@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -65,7 +64,7 @@ const (
 )
 
 func (rt *Router) probeDBWrite(ctx context.Context, now time.Time, force bool) (ok bool, checkedAt time.Time, errMsg string) {
-	if rt.deps.DB == nil {
+	if rt.deps.DB == nil || rt.deps.Auth == nil {
 		if rt.deps.ReadyCheck != nil {
 			if err := rt.deps.ReadyCheck(ctx); err != nil {
 				return false, now, err.Error()
@@ -82,34 +81,7 @@ func (rt *Router) probeDBWrite(ctx context.Context, now time.Time, force bool) (
 		return true, rt.healthWriteAt, ""
 	}
 
-	tx, err := rt.deps.DB.Begin(ctx)
-	if err != nil {
-		rt.healthWriteOK = false
-		rt.healthWriteAt = now
-		rt.healthWriteErr = err.Error()
-		return false, now, err.Error()
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO auth_refusals (reason, subject, source_ip, first_at, last_at)
-		VALUES ('probe', 'odea-selftest', '-', $1, $1)
-		ON CONFLICT (reason, subject, source_ip) DO UPDATE SET last_at = EXCLUDED.last_at
-	`, now); err != nil {
-		rt.healthWriteOK = false
-		rt.healthWriteAt = now
-		rt.healthWriteErr = err.Error()
-		return false, now, err.Error()
-	}
-	if _, err := tx.Exec(ctx, `
-		DELETE FROM auth_refusals WHERE reason = 'probe' AND subject = 'odea-selftest' AND source_ip = '-'
-	`); err != nil {
-		rt.healthWriteOK = false
-		rt.healthWriteAt = now
-		rt.healthWriteErr = err.Error()
-		return false, now, err.Error()
-	}
-	if err := tx.Commit(ctx); err != nil {
+	if err := rt.deps.Auth.ProbeWrite(ctx, now); err != nil {
 		rt.healthWriteOK = false
 		rt.healthWriteAt = now
 		rt.healthWriteErr = err.Error()
@@ -164,44 +136,22 @@ func (rt *Router) handleAdminRefusals(w http.ResponseWriter, r *http.Request) {
 
 	items := make([]authRefusalEntryJSON, 0)
 	var total int64
-	if rt.deps.DB != nil {
-		if err := rt.deps.DB.QueryRow(r.Context(), `SELECT COUNT(*) FROM auth_refusals`).Scan(&total); err != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("count auth refusals: %w", err))
-			return
-		}
-		rows, err := rt.deps.DB.Query(r.Context(), `
-			SELECT reason, subject, source_ip, first_at, last_at, count
-			FROM auth_refusals
-			ORDER BY last_at DESC
-			LIMIT $1 OFFSET $2
-		`, limit, offset)
+	if rt.deps.Auth != nil {
+		rows, count, err := rt.deps.Auth.ListAuthRefusals(r.Context(), limit, offset)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("query auth refusals: %w", err))
+			WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var (
-				reason, subject, sourceIP string
-				firstAt, lastAt           time.Time
-				count                     int
-			)
-			if err := rows.Scan(&reason, &subject, &sourceIP, &firstAt, &lastAt, &count); err != nil {
-				WriteError(w, r, rt.deps.Logger, fmt.Errorf("scan auth refusal: %w", err))
-				return
-			}
+		total = count
+		for _, row := range rows {
 			items = append(items, authRefusalEntryJSON{
-				Reason:   reason,
-				Subject:  subject,
-				SourceIP: sourceIP,
-				FirstAt:  firstAt.UTC().Format(time.RFC3339Nano),
-				LastAt:   lastAt.UTC().Format(time.RFC3339Nano),
-				Count:    count,
+				Reason:   row.Reason,
+				Subject:  row.Subject,
+				SourceIP: row.SourceIP,
+				FirstAt:  row.FirstAt.UTC().Format(time.RFC3339Nano),
+				LastAt:   row.LastAt.UTC().Format(time.RFC3339Nano),
+				Count:    row.Count,
 			})
-		}
-		if err := rows.Err(); err != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("iterate auth refusals: %w", err))
-			return
 		}
 	}
 
@@ -267,56 +217,25 @@ func (rt *Router) handleAdminWriteRefusals(w http.ResponseWriter, r *http.Reques
 
 	items := make([]writeRefusalEntryJSON, 0)
 	var total int64
-	if rt.deps.DB != nil {
-		whereClause, args, queryArgs := buildAdminWriteRefusalQuery(codeFilter, sinceTime, limit, offset)
-
-		if err := rt.deps.DB.QueryRow(r.Context(), `SELECT COUNT(*) FROM write_refusals WHERE `+whereClause, args...).Scan(&total); err != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("count write refusals: %w", err))
-			return
-		}
-		rows, err := rt.deps.DB.Query(r.Context(), fmt.Sprintf(`
-			SELECT id, at, session_id, agent_id, thread_id, operation, status, code, user_agent
-			FROM write_refusals
-			WHERE %s
-			ORDER BY at DESC, id DESC
-			LIMIT $%d OFFSET $%d
-		`, whereClause, len(args)+1, len(args)+2), queryArgs...)
+	if rt.deps.Auth != nil {
+		rows, count, err := rt.deps.Auth.ListWriteRefusals(r.Context(), ports.WriteRefusalFilter{Code: codeFilter, Since: sinceTime}, limit, offset)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("query write refusals: %w", err))
+			WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var (
-				id        int64
-				at        time.Time
-				sessionID *int64
-				agentID   *int64
-				threadID  *int64
-				operation string
-				status    int
-				code      string
-				userAgent *string
-			)
-			if err := rows.Scan(&id, &at, &sessionID, &agentID, &threadID, &operation, &status, &code, &userAgent); err != nil {
-				WriteError(w, r, rt.deps.Logger, fmt.Errorf("scan write refusal: %w", err))
-				return
-			}
+		total = count
+		for _, row := range rows {
 			items = append(items, writeRefusalEntryJSON{
-				ID:        id,
-				At:        at.UTC().Format(time.RFC3339Nano),
-				SessionID: sessionID,
-				AgentID:   agentID,
-				ThreadID:  threadID,
-				Operation: operation,
-				Status:    status,
-				Code:      code,
-				UserAgent: userAgent,
+				ID:        row.ID,
+				At:        row.At.UTC().Format(time.RFC3339Nano),
+				SessionID: row.SessionID,
+				AgentID:   row.AgentID,
+				ThreadID:  row.ThreadID,
+				Operation: row.Operation,
+				Status:    row.Status,
+				Code:      row.Code,
+				UserAgent: row.UserAgent,
 			})
-		}
-		if err := rows.Err(); err != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("iterate write refusals: %w", err))
-			return
 		}
 	}
 
@@ -331,90 +250,6 @@ func (rt *Router) handleAdminWriteRefusals(w http.ResponseWriter, r *http.Reques
 		HasMore:    hasMore,
 		NextCursor: nextCursor,
 	})
-}
-
-func (rt *Router) loadAdminMachineActiveTokens(ctx context.Context, machineIDs []int64) map[int64]*adminMachineTokenJSON {
-	activeTokens := make(map[int64]*adminMachineTokenJSON)
-	if rows, qErr := rt.deps.DB.Query(ctx, `
-			SELECT machine_id, issued_at, issued_via, last_used_at, uses_count, last_ip
-			FROM machine_tokens
-			WHERE machine_id = ANY($1::bigint[]) AND revoked_at IS NULL
-		`, machineIDs); qErr == nil {
-		for rows.Next() {
-			var machID, usesCount int64
-			var issuedAt time.Time
-			var issuedVia string
-			var lastUsedAt *time.Time
-			var lastIP *string
-			if rows.Scan(&machID, &issuedAt, &issuedVia, &lastUsedAt, &usesCount, &lastIP) == nil {
-				activeTokens[machID] = &adminMachineTokenJSON{
-					IssuedAt:   issuedAt.UTC().Format(time.RFC3339Nano),
-					IssuedVia:  issuedVia,
-					LastUsedAt: nullableTimeStr(lastUsedAt),
-					UsesCount:  usesCount,
-					LastIP:     lastIP,
-				}
-			}
-		}
-		rows.Close()
-	}
-	return activeTokens
-}
-
-func (rt *Router) loadAdminMachineMergedInto(ctx context.Context, machineIDs []int64) map[int64]string {
-	mergedInto := make(map[int64]string)
-	if rows, qErr := rt.deps.DB.Query(ctx, `
-			SELECT m.id, target.name
-			FROM machines m
-			JOIN machines target ON target.id = m.merged_into_machine_id
-			WHERE m.id = ANY($1::bigint[])
-		`, machineIDs); qErr == nil {
-		for rows.Next() {
-			var machID int64
-			var targetName string
-			if rows.Scan(&machID, &targetName) == nil {
-				mergedInto[machID] = targetName
-			}
-		}
-		rows.Close()
-	}
-	return mergedInto
-}
-
-func (rt *Router) loadAdminMachineIdentities(ctx context.Context, machineIDs []int64) map[int64][]adminMachineIdentityJSON {
-	identitiesByMachine := make(map[int64][]adminMachineIdentityJSON)
-	pulseCutoff := rt.deps.Clock.Now().UTC().Add(-90 * time.Second)
-	if rows, qErr := rt.deps.DB.Query(ctx, `
-			SELECT a.machine_id, a.name, a.agent_type, COALESCE(NULLIF(a.repo, ''), 'aucun'),
-			       COUNT(s.id) FILTER (WHERE s.ended_at IS NULL) AS sessions_open,
-			       COUNT(s.id) FILTER (WHERE s.ended_at IS NULL AND s.last_seen_at >= $2) AS sessions_listening,
-			       MAX(s.last_seen_at) AS last_seen_at
-			FROM agents a
-			LEFT JOIN sessions s ON s.agent_id = a.id
-			WHERE a.machine_id = ANY($1::bigint[])
-			  AND a.agent_type NOT IN ('human', 'humain')
-			GROUP BY a.id, a.machine_id, a.name, a.agent_type, a.repo
-			ORDER BY a.machine_id ASC, a.repo ASC, a.name ASC
-		`, machineIDs, pulseCutoff); qErr == nil {
-		for rows.Next() {
-			var machID int64
-			var name, agentType, repo string
-			var sessOpen, sessListening int
-			var lastSeen *time.Time
-			if rows.Scan(&machID, &name, &agentType, &repo, &sessOpen, &sessListening, &lastSeen) == nil {
-				identitiesByMachine[machID] = append(identitiesByMachine[machID], adminMachineIdentityJSON{
-					Name:              name,
-					AgentType:         agentType,
-					Repo:              repo,
-					SessionsOpen:      sessOpen,
-					SessionsListening: sessListening,
-					LastSeenAt:        nullableTimeStr(lastSeen),
-				})
-			}
-		}
-		rows.Close()
-	}
-	return identitiesByMachine
 }
 
 func (rt *Router) handleListAdminMachines(w http.ResponseWriter, r *http.Request) {
@@ -446,10 +281,30 @@ func (rt *Router) handleListAdminMachines(w http.ResponseWriter, r *http.Request
 	activeTokens := make(map[int64]*adminMachineTokenJSON)
 	mergedInto := make(map[int64]string)
 	identitiesByMachine := make(map[int64][]adminMachineIdentityJSON)
-	if rt.deps.DB != nil && len(machineIDs) > 0 {
-		activeTokens = rt.loadAdminMachineActiveTokens(r.Context(), machineIDs)
-		mergedInto = rt.loadAdminMachineMergedInto(r.Context(), machineIDs)
-		identitiesByMachine = rt.loadAdminMachineIdentities(r.Context(), machineIDs)
+	if rt.deps.Machines != nil && len(machineIDs) > 0 {
+		details := rt.deps.Machines.GetAdminMachineDetails(r.Context(), machineIDs, rt.deps.Clock.Now().UTC().Add(-90*time.Second))
+		for _, t := range details.Tokens {
+			activeTokens[t.MachineID] = &adminMachineTokenJSON{
+				IssuedAt:   t.IssuedAt.UTC().Format(time.RFC3339Nano),
+				IssuedVia:  t.IssuedVia,
+				LastUsedAt: nullableTimeStr(t.LastUsedAt),
+				UsesCount:  t.UsesCount,
+				LastIP:     t.LastIP,
+			}
+		}
+		for id, name := range details.MergedInto {
+			mergedInto[id] = name
+		}
+		for _, id := range details.Identities {
+			identitiesByMachine[id.MachineID] = append(identitiesByMachine[id.MachineID], adminMachineIdentityJSON{
+				Name:              id.Name,
+				AgentType:         id.AgentType,
+				Repo:              id.Repo,
+				SessionsOpen:      id.SessionsOpen,
+				SessionsListening: id.SessionsListening,
+				LastSeenAt:        nullableTimeStr(id.LastSeenAt),
+			})
+		}
 	}
 
 	items := assembleAdminMachines(list, activeTokens, mergedInto, identitiesByMachine, kind, actor.UserID)
@@ -462,11 +317,6 @@ func (rt *Router) handleListAdminMachines(w http.ResponseWriter, r *http.Request
 	})
 }
 
-type connectorSessionsResponseJSON struct {
-	Machine  string        `json:"machine"`
-	Sessions []sessionJSON `json:"sessions"`
-}
-
 func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Request) {
 	actor, _ := ActorFromContext(r.Context())
 	list, err := rt.deps.Sessions.ListConnectorSessions(r.Context(), actor)
@@ -475,7 +325,7 @@ func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Req
 		return
 	}
 	items := sessionsToJSON(list)
-	if rt.deps.DB != nil && len(list) > 0 {
+	if len(list) > 0 {
 		sids := make([]int64, 0, len(list))
 		for _, s := range list {
 			sids = append(sids, s.ID)
@@ -485,22 +335,8 @@ func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Req
 			measuredAt *time.Time
 		}
 		metaByID := make(map[int64]connMeta, len(sids))
-		if rows, qErr := rt.deps.DB.Query(r.Context(), `
-			SELECT s.id, COALESCE(sd.deliverer, s.deliverer), sm.measured_at
-			FROM sessions s
-			LEFT JOIN session_deliverers sd ON sd.session_id = s.id
-			LEFT JOIN session_metrics sm ON sm.session_id = s.id
-			WHERE s.id = ANY($1::bigint[])
-		`, sids); qErr == nil {
-			for rows.Next() {
-				var sid int64
-				var deliv *string
-				var measAt *time.Time
-				if rows.Scan(&sid, &deliv, &measAt) == nil {
-					metaByID[sid] = connMeta{deliverer: deliv, measuredAt: measAt}
-				}
-			}
-			rows.Close()
+		for _, m := range rt.deps.Sessions.ListConnectorSessionMeta(r.Context(), sids) {
+			metaByID[m.SessionID] = connMeta{deliverer: m.Deliverer, measuredAt: m.MeasuredAt}
 		}
 		for i, s := range list {
 			if cm, ok := metaByID[s.ID]; ok {
@@ -512,7 +348,7 @@ func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Req
 			}
 		}
 	}
-	WriteJSON(w, http.StatusOK, connectorSessionsResponseJSON{
+	WriteJSON(w, http.StatusOK, apiv3.ConnectorSessionsResponse{
 		Machine:  actor.MachineName,
 		Sessions: items,
 	})

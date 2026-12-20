@@ -73,18 +73,25 @@ type UIProjectAlert struct {
 	CreatedAt      time.Time
 }
 
-// UIUnseenHandoff represents a session handoff that the user has not marked as seen.
+// UIUnseenHandoff represents a session handoff that the user has not marked as seen,
+// together with the durable facts used to decide whether it surfaces a For You card.
 type UIUnseenHandoff struct {
-	ID          int64
-	SessionID   int64
-	SessionCode string
-	State       string
-	TriggerKind string
-	Reason      string
-	RequestedAt time.Time
-	AbandonedAt *time.Time
-	DoneAt      *time.Time
-	Silent      bool
+	ID                    int64
+	SessionID             int64
+	SessionCode           string
+	State                 string
+	TriggerKind           string
+	Reason                string
+	RequestedAt           time.Time
+	AbandonedAt           *time.Time
+	DoneAt                *time.Time
+	SeenAt                *time.Time
+	SessionEnded          bool
+	LaterHandoffSucceeded bool
+	SuccessorSessionID    *int64
+	SuccessorEnded        bool
+	SuccessorWorked       bool
+	Silent                bool
 }
 
 // UIProjectDrift represents an unresolved infrastructure drift on a project.
@@ -212,6 +219,28 @@ type UIRepository interface {
 	UIQuestionsRepository
 	QuestionReminderRepository
 	UIThreadAdminRepository
+	UIMessageThreadRepository
+	UIForgeAliasesRepository
+	UIDataMarksRepository
+	UIBootRepository
+	UIActionsRepository
+	UIEventsRepository
+	UIPresetsRepository
+	UIAccountRepository
+	UIPeopleRepository
+	UIMachinesRepository
+	UIAutoHandoffRepository
+	UIQuotasRepository
+	UIRecentRepository
+	UIForYouSectionsRepository
+	UIForYouThreadsRepository
+	UIOverviewSessionsRepository
+	UIOverviewThreadsRepository
+	UIOverviewSharingRepository
+	UIBrowseRepository
+	UIVisibilityRepository
+	UIProjectIndexRepository
+	UIThreadContextRepository
 	GetUserProfile(ctx context.Context, userID int64) (UIUserProfile, error)
 	GetForYou(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (UIForYouData, error)
 	GetOverviewCounts(ctx context.Context, userID int64, onlineSince time.Time) (UIOverviewCounts, error)

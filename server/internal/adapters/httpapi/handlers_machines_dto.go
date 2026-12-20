@@ -49,15 +49,17 @@ func rawSubMap(m map[string]json.RawMessage, keys ...string) map[string]json.Raw
 }
 
 type capabilityEntryJSON struct {
-	State       domain.CapabilityAnswerState `json:"state"`
-	Kind        domain.CapabilityEntryKind   `json:"kind"`
-	Reason      *string                      `json:"reason"`
-	ReasonCode  *string                      `json:"reason_code"`
-	Level       domain.CapabilityLevel       `json:"level"`
-	Via         *string                      `json:"via,omitempty"`
-	Reliability *domain.QuotaReliability     `json:"reliability,omitempty"`
-	Precision   *string                      `json:"precision,omitempty"`
-	Modes       json.RawMessage              `json:"modes,omitempty"`
+	State domain.CapabilityAnswerState `json:"state"`
+	Kind  domain.CapabilityEntryKind   `json:"kind"`
+	// The connector's free text; null when the server decided (see reason_code).
+	Reason *string `json:"reason"`
+	// The notice code the server decided (no_active_connector, not_declared, no_connector_host, session_ended, no_account_attached, tool_to_confirm, tool_excluded); null otherwise.
+	ReasonCode  *string                  `json:"reason_code"`
+	Level       domain.CapabilityLevel   `json:"level"`
+	Via         *string                  `json:"via,omitempty"`
+	Reliability *domain.QuotaReliability `json:"reliability,omitempty"`
+	Precision   *string                  `json:"precision,omitempty"`
+	Modes       json.RawMessage          `json:"modes,omitempty"`
 }
 
 // presentCapabilityEntry is a declared capability: reason null, at its level.
@@ -369,6 +371,7 @@ type machineInstallationJSON struct {
 	Version           *string                         `json:"version"`
 	State             domain.ToolAccountState         `json:"state"`
 	ToolAccountID     *int64                          `json:"tool_account_id"`
+	CredentialMissing bool                            `json:"credential_missing,omitempty"`
 	Capabilities      map[string]capabilityEntryJSON  `json:"capabilities"`
 	Declaration       map[string]json.RawMessage      `json:"declaration"`
 	AgoraModel        *string                         `json:"agora_model"`

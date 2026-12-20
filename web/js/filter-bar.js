@@ -14,6 +14,7 @@
  */
 
 import { appendAll, clear, h } from './core.js';
+import { bindDialog } from './dialog.js';
 import { tp } from './i18n-pure.js';
 import { canNarrow, facetOptions, hasFilters, holdsWords, pillText, searchOptions, toggleValue,
   withValues } from './filter-bar-pure.js';
@@ -22,14 +23,73 @@ const SEARCH_FROM = 8;   // a list this long gets a search field
 const GATHERED = '*';    // the open list of a gathered bar
 const OF_EACH = 5;       // what a gathered list shows of each dimension before one searches
 
+/** @type {{ el: HTMLElement, update: (next: Record<string, unknown>) => void, close: (focus: boolean) => void } | null} */
 let openBar = null;      // one list open at a time, all bars together
 
-document.addEventListener('click', (ev) => {
-  if (openBar && !/** @type {Element} */ (ev.target).closest('.fb-pop, .fb-pill')) openBar.close(false);
-});
-document.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape' && openBar) openBar.close(true);
-});
+/** @param {HTMLElement} el @param {() => string | null} onDismiss @returns {import('./dialog.js').DialogController} */
+function createFilterPopDialog(el, onDismiss) {
+  return bindDialog({
+    manageHidden: false,
+    bindTriggerClick: false,
+    outsideIgnore: '.fb-pop, .fb-pill',
+    initialFocus: null,
+    onClose: ({ restoreFocus }) => {
+      const key = onDismiss();
+      if (restoreFocus && key) /** @type {HTMLElement | null} */ (el.querySelector(`[data-fb="pill:${key}"]`))?.focus();
+    },
+  });
+}
+
+/** @param {import('./dialog.js').DialogController} popCtrl @param {HTMLElement} el @param {string | null} openKey */
+function syncFilterPopDialog(popCtrl, el, openKey) {
+  const pop = /** @type {HTMLElement | null} */ (el.querySelector('.fb-pop'));
+  const trig = openKey != null ? /** @type {HTMLElement | null} */ (el.querySelector(`[data-fb="pill:${openKey}"]`)) : null;
+  if (pop) {
+    if (popCtrl.isOpen()) {
+      popCtrl.setPanel(pop);
+      popCtrl.setTrigger(trig);
+    } else {
+      popCtrl.open({ panel: pop, trigger: trig, focus: false });
+    }
+  } else if (popCtrl.isOpen()) {
+    popCtrl.close({ restoreFocus: false });
+  }
+}
+
+/** @param {any} dim @param {any} o @param {any} view @param {(next: any) => void} change */
+function renderFilterOption(dim, o, view, change) {
+  return h('button', { class: `fb-opt${o.on ? ' on' : ''}`, type: 'button', role: 'checkbox',
+    'aria-checked': o.on ? 'true' : 'false', dataset: { fb: `opt:${dim.key}:${o.value}` },
+    onclick: () => change(toggleValue(view.state, dim.key, o.value)) },
+  h('span', { class: 'fb-tick', 'aria-hidden': 'true', text: o.on ? '✓' : '' }),
+  h('span', { class: 'fb-opt-name', text: o.label, title: o.label }),
+  h('span', { class: 'fb-opt-n', text: view.figure(o) }));
+}
+
+/** @param {HTMLElement} rest */
+function captureBarFocus(rest) {
+  const focused = rest.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement) : null;
+  const mark = focused && focused.dataset.fb;
+  const caret = focused && focused.tagName === 'INPUT' ? /** @type {HTMLInputElement} */ (focused).selectionStart : null;
+  return { mark, caret };
+}
+
+/** @param {HTMLElement} el @param {{ mark: string | undefined | null, caret: number | null }} held */
+function restoreBarFocus(el, { mark, caret }) {
+  if (!mark) return;
+  const again = /** @type {HTMLElement | undefined} */ ([...el.querySelectorAll('[data-fb]')].find((n) => /** @type {HTMLElement} */ (n).dataset.fb === mark));
+  again?.focus({ preventScroll: true });
+  if (again && caret != null && 'setSelectionRange' in again) /** @type {HTMLInputElement} */ (again).setSelectionRange(caret, caret);
+}
+
+/** @param {string} query @param {(nextQuery: string) => void} onInput */
+function buildFilterSearch(query, onInput) {
+  const search = h('input', { class: 'fb-search', type: 'search', 'data-poll-free': true,
+    dataset: { fb: 'search' }, placeholder: tp('filters.search'), 'aria-label': tp('filters.search') });
+  search.value = query;
+  search.addEventListener('input', () => onInput(search.value));
+  return search;
+}
 
 /** The chips of one exclusive choice (a period, a view): `list` is `[[id, label, count?], …]`. */
 export function choiceChips(list, current, choose, label) {
@@ -57,8 +117,20 @@ export function createFilterBar({ onChange, onFind = null, onClear = null, gathe
   const el = h('div', { class: 'fb', role: 'search', 'aria-label': tp('filters.aria') }, find, rest);
   let view = { find: '', lead: null, dims: [], rows: [], every: null, state: {}, narrowed: false, weight: () => 1,
     figure: (o) => String(o.count) };
+  /** @type {string | null} */
   let openKey = null;
   let query = '';
+
+  /** @type {import('./dialog.js').DialogController} */
+  const popCtrl = createFilterPopDialog(el, () => {
+    if (openKey == null) return null;
+    const key = openKey;
+    openKey = null;
+    query = '';
+    if (openBar === bar) openBar = null;
+    draw();
+    return key;
+  });
 
   const bar = {
     el,
@@ -67,6 +139,7 @@ export function createFilterBar({ onChange, onFind = null, onClear = null, gathe
       const key = openKey;
       openKey = null; query = '';
       if (openBar === bar) openBar = null;
+      popCtrl.close({ restoreFocus: false });
       draw();
       if (focus && key) el.querySelector(`[data-fb="pill:${key}"]`)?.focus();
     },
@@ -147,21 +220,12 @@ export function createFilterBar({ onChange, onFind = null, onClear = null, gathe
   }
 
   function option(dim, o) {
-    return h('button', { class: `fb-opt${o.on ? ' on' : ''}`, type: 'button', role: 'checkbox',
-      'aria-checked': o.on ? 'true' : 'false', dataset: { fb: `opt:${dim.key}:${o.value}` },
-      onclick: () => change(toggleValue(view.state, dim.key, o.value)) },
-    h('span', { class: 'fb-tick', 'aria-hidden': 'true', text: o.on ? '✓' : '' }),
-    h('span', { class: 'fb-opt-name', text: o.label, title: o.label }),
-    h('span', { class: 'fb-opt-n', text: view.figure(o) }));
+    return renderFilterOption(dim, o, view, change);
   }
 
   /** The search field of a list, `fill` redrawing what it finds. */
   function searchField(fill) {
-    const search = h('input', { class: 'fb-search', type: 'search', 'data-poll-free': true,
-      dataset: { fb: 'search' }, placeholder: tp('filters.search'), 'aria-label': tp('filters.search') });
-    search.value = query;
-    search.addEventListener('input', () => { query = search.value; fill(); });
-    return search;
+    return buildFilterSearch(query, (nextQuery) => { query = nextQuery; fill(); });
   }
 
   function popover(dim) {
@@ -187,9 +251,7 @@ export function createFilterBar({ onChange, onFind = null, onClear = null, gathe
 
   function draw() {
     // What the reader holds survives the redraw: the focus, the caret and the scroll.
-    const focused = rest.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement) : null;
-    const mark = focused && focused.dataset.fb;
-    const caret = focused && focused.tagName === 'INPUT' ? /** @type {HTMLInputElement} */ (focused).selectionStart : null;
+    const heldFocus = captureBarFocus(rest);
     const scroll = el.querySelector('.fb-list')?.scrollTop || 0;
     const scrollX = [rest.scrollLeft, el.querySelector('.fb-dims')?.scrollLeft || 0];
     const on = hasFilters(view.state) || view.narrowed;
@@ -207,13 +269,10 @@ export function createFilterBar({ onChange, onFind = null, onClear = null, gathe
     // A list that would leave the screen hangs from the right edge of its pill.
     const pop = el.querySelector('.fb-pop');
     if (pop && pop.getBoundingClientRect().right > innerWidth - 8) pop.classList.add('is-end');
+    syncFilterPopDialog(popCtrl, el, openKey);
     const list = el.querySelector('.fb-list');
     if (list) list.scrollTop = scroll;
-    if (mark) {
-      const again = [...el.querySelectorAll('[data-fb]')].find((n) => n.dataset.fb === mark);
-      again?.focus({ preventScroll: true });
-      if (again && caret != null) again.setSelectionRange(caret, caret);
-    }
+    restoreBarFocus(el, heldFocus);
   }
 
   return bar;

@@ -24,7 +24,6 @@ import (
 	"odea/connector/internal/reaper"
 	"odea/connector/internal/state"
 	"odea/connector/internal/version"
-	"odea/connector/internal/words"
 )
 
 // lockPaths returns the single-instance lock path.
@@ -37,7 +36,7 @@ func lockPaths(ch state.Paths) []string {
 	return nil
 }
 
-// confPath: `--config`, otherwise ODEA_POSTE_CONFIG, otherwise ~/.odea/config.json.
+// confPath: `--config`, otherwise ODEA_MACHINE_CONFIG, otherwise ~/.odea/config.json.
 func confPath(explicit string) string {
 	if explicit != "" {
 		return explicit
@@ -91,13 +90,13 @@ func readOptions(argv []string) connectorOptions {
 	for i := 0; i < len(argv); i++ {
 		a := argv[i]
 		switch {
-		case a == "--detect" || a == "--detecter":
+		case a == "--detect":
 			o.detect = true
-		case a == "--measure-local" || a == "--mesurer-local":
+		case a == "--measure-local":
 			o.measureLocal = true
-		case a == "--once" || a == "--une-fois":
+		case a == "--once":
 			o.one = true
-		case a == "--with-agora" || a == "--avec-agora":
+		case a == "--with-agora":
 			o.withAgora = true
 		case a == "--config" && i+1 < len(argv):
 			o.config = argv[i+1]
@@ -242,7 +241,7 @@ func primeConnector(m contract.Machine, o connectorOptions) (c *connector.Connec
 	}
 	var tools []string
 	for _, n := range c.ServedTools() {
-		tools = append(tools, n+" ("+pyjson.Str(words.Wire(words.Inventory, c.ToolState(n)))+")")
+		tools = append(tools, n+" ("+c.ToolState(n)+")")
 	}
 	o2 := "none"
 	if len(tools) > 0 {
@@ -257,7 +256,7 @@ func primeConnector(m contract.Machine, o connectorOptions) (c *connector.Connec
 	return c, conf, locks, ch, log, grammar.OK, true, errConf
 }
 
-// runOnce: `odea connecteur --une-fois`.
+// runOnce: `odea connector --once`.
 func runOnce(c *connector.Connector, log func(string)) int {
 	err := func() error {
 		c.Reread(true)

@@ -152,9 +152,12 @@ type Connector struct {
 	// Journal: the service log, injected (New; stderr by default).
 	Journal func(string)
 
-	// activities: the activity sent, per session; silentActivity: until when
-	// the activity route is silenced. Held by the sessions loop alone.
+	// activityMu serializes PUT /api/v3/connector/activity sends (periodic
+	// sessions loop vs end-of-session FlushSessionUsage) and guards activities,
+	// activitySeq, and silentActivity.
+	activityMu     sync.Mutex
 	activities     map[string]activitySend
+	activitySeq    uint64
 	silentActivity time.Time
 
 	// HooksOnConfirm: whether Loop sets the hooks of a tool as soon as the owner
@@ -250,7 +253,7 @@ func New(conf *pyjson.Object, token string, m contract.Machine, journal func(str
 	allowedGlobalMCPs := mcpconf.ReadAllowedGlobals(conf)
 	c.states = map[string]string{}
 	for _, o := range c.Tools {
-		c.states[o.Name()] = ChosenState(c.choices, "outils", o.Name())
+		c.states[o.Name()] = ChosenState(c.choices, "tools", o.Name())
 		if s, ok := o.(contract.ReportsExhaustedPlan); ok {
 			s.OnPlanExhausted(c.ReportOutOfCredit)
 		}
@@ -352,10 +355,10 @@ func (c *Connector) RepositoryAllowed(tool, repo, cwd string) (allowed, known bo
 	if repo == "" {
 		// outside git the shim has no project name to give: the folder's own
 		// approval decides (a plain folder the owner ticked).
-		return c.ToolState(tool) != "exclu" && c.DeclaredProjectRoot(cwd) != "", true
+		return c.ToolState(tool) != "excluded" && c.DeclaredProjectRoot(cwd) != "", true
 	}
 	c.mu.Lock()
-	if c.states[tool] == "exclu" {
+	if c.states[tool] == "excluded" {
 		c.mu.Unlock()
 		return false, true
 	}
@@ -428,7 +431,17 @@ func (c *Connector) AgentCall(agent, method, path string, body any, timeout time
 	return c.agentCallWithAlias(agent, "", method, path, body, timeout, session)
 }
 
+// CallRaw: like Call, also returning the raw HTTP response bytes.
+func (c *Connector) CallRaw(method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
+	return c.agentCallRaw("", "", method, path, body, timeout, session)
+}
+
 func (c *Connector) agentCallWithAlias(agent, alias, method, path string, body any, timeout time.Duration, session int64) (any, error) {
+	_, v, err := c.agentCallRaw(agent, alias, method, path, body, timeout, session)
+	return v, err
+}
+
+func (c *Connector) agentCallRaw(agent, alias, method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
 	cl := api.New(c.URL, c.theToken())
 	if agent != "" {
 		cl.Agent = agent
@@ -442,7 +455,14 @@ func (c *Connector) agentCallWithAlias(agent, alias, method, path string, body a
 	if session != 0 {
 		sess = fmt.Sprint(session)
 	}
-	return c.keepAccount(func() (any, error) { return cl.Do(method, path, body, sess) })
+	var raw []byte
+	v, err := c.keepAccount(func() (any, error) {
+		var err error
+		var val any
+		raw, val, err = cl.DoRaw(method, path, body, sess)
+		return val, err
+	})
+	return raw, v, err
 }
 
 // Download: a binary GET on behalf of the session (an attachment, `agora
@@ -493,4 +513,8 @@ func (c *Connector) DepositWithAlias(alias, path string, bytesList []byte, typ s
 
 func (c *Connector) call(method, path string, body any) (any, error) {
 	return c.Call(method, path, body, 0, 0)
+}
+
+func (c *Connector) callRaw(method, path string, body any) ([]byte, any, error) {
+	return c.CallRaw(method, path, body, 0, 0)
 }

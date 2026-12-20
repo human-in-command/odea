@@ -530,3 +530,66 @@ func TestFallbackWindowForModel(t *testing.T) {
 		}
 	}
 }
+
+func TestBuiltinModelsKnown(t *testing.T) {
+	for version, want := range map[string]bool{
+		"":        false,
+		"garbage": false,
+		"2.22.0":  false,
+		"3.1.4":   false,
+		"3.1.5":   true,
+		"3.2.0":   true,
+		"4.0.0":   true,
+	} {
+		if got := builtinModelsKnown(version); got != want {
+			t.Errorf("builtinModelsKnown(%q) = %v, want %v", version, got, want)
+		}
+	}
+}
+
+// Without a model named in config.toml, the built-in list is offered only when
+// the installed Vibe version knows it (#1151).
+func TestCatalogModelsBuiltinListFollowsTheVibeVersion(t *testing.T) {
+	for version, want := range map[string]int{"2.22.0": 0, "": 0, "3.1.5": 4} {
+		a := &Agent{
+			conf:       pyjson.New(),
+			home:       t.TempDir(),
+			getenv:     func(string) string { return "" },
+			candidates: func() []string { return nil },
+		}
+		a.version = versionCache{}
+		bin := filepath.Join(a.home, "vibe")
+		if err := os.WriteFile(bin, []byte("vibe"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		a.candidates = func() []string { return []string{bin} }
+		a.vmu.Lock()
+		a.version.read(bin, func() string { return version }, func() cliCaps { return cliCaps{} })
+		a.vmu.Unlock()
+		if got := len(a.CatalogModels()); got != want {
+			t.Errorf("version %q: %d models, want %d", version, got, want)
+		}
+		if want == 0 && a.defaultModel() != "" {
+			t.Errorf("version %q: no model must be named, got %q", version, a.defaultModel())
+		}
+	}
+}
+
+func TestReadTokensWithCacheWriteFalse(t *testing.T) {
+	t.Parallel()
+	a := &Agent{convs: map[string]*conversation{}}
+	c := &conversation{
+		Key:    "vibe-cw-1",
+		Job:    "vibe-cw-1",
+		Folder: t.TempDir(),
+		Tokens: &tokens{Input: 100, Output: 20, CacheRead: 50, Requests: 1},
+	}
+	a.convs[c.Key] = c
+	tok, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c.Key})
+	if err != nil || tok == nil {
+		t.Fatalf("ReadTokens: %+v err=%v", tok, err)
+	}
+	if tok.WithCacheWrite || tok.CacheWrite != 0 {
+		t.Fatalf("vibe does not report cache writes, expected WithCacheWrite=false, got %+v", *tok)
+	}
+}

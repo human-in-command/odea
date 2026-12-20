@@ -49,7 +49,10 @@ func (a *SessionActivity) View() *pyjson.Object {
 		o.Set("activity", act)
 	}
 	if t := a.Tokens; t != nil {
-		tk := pyjson.O("input", t.Input, "output", t.Output, "cache_read", t.CacheRead, "cache_write", t.CacheWrite)
+		tk := pyjson.O("input", t.Input, "output", t.Output, "cache_read", t.CacheRead)
+		if t.WithCacheWrite {
+			tk.Set("cache_write", t.CacheWrite)
+		}
 		if t.WithRequests {
 			tk.Set("requests", t.Requests)
 		}
@@ -125,11 +128,40 @@ func readActivity(o contract.Tool, s *contract.LocalSession, states map[string]c
 type activitySend struct {
 	a    *SessionActivity
 	when time.Time
+	seq  uint64
+}
+
+// sameSessionActivity reports whether two non-nil readings carry the exact
+// same activity and token snapshot.
+func sameSessionActivity(a, b *SessionActivity) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	if a.WithActivity != b.WithActivity || a.Activity != b.Activity {
+		return false
+	}
+	if (a.Tokens == nil) != (b.Tokens == nil) {
+		return false
+	}
+	return a.Tokens == nil || *a.Tokens == *b.Tokens
+}
+
+func (c *Connector) currentActivitySeq() uint64 {
+	c.activityMu.Lock()
+	defer c.activityMu.Unlock()
+	return c.activitySeq
 }
 
 // sendActivities: the batch of activities worth saying, sent in one call.
-// `ouvertes`: the sessions of the round (the others are forgotten).
 func (c *Connector) sendActivities(readOnes []*SessionActivity, opened map[string]bool, now time.Time) error {
+	return c.sendActivitiesAfter(readOnes, opened, now, c.currentActivitySeq())
+}
+
+// sendActivitiesAfter sends the batch of activities worth saying, skipping any
+// reading superseded by a newer flush recorded after roundSeq.
+func (c *Connector) sendActivitiesAfter(readOnes []*SessionActivity, opened map[string]bool, now time.Time, roundSeq uint64) error {
+	c.activityMu.Lock()
+	defer c.activityMu.Unlock()
 	if c.activities == nil {
 		c.activities = map[string]activitySend{}
 	}
@@ -145,6 +177,11 @@ func (c *Connector) sendActivities(readOnes []*SessionActivity, opened map[strin
 	for _, a := range readOnes {
 		k := pyjson.Str(a.SessionID)
 		e, ok := c.activities[k]
+		if ok && e.seq > roundSeq {
+			// A newer reading (e.g. FlushSessionUsage) was already sent after
+			// this round started reading; do not overwrite it with a stale one.
+			continue
+		}
 		since := RepeatS
 		if ok {
 			since = now.Sub(e.when).Seconds()
@@ -160,7 +197,7 @@ func (c *Connector) sendActivities(readOnes []*SessionActivity, opened map[strin
 	for i, a := range batch {
 		views[i] = a.View()
 	}
-	r, err := c.call("PUT", "/api/v3/connector/activity", pyjson.O("sessions", views))
+	raw, r, err := c.callRaw("PUT", "/api/v3/connector/activity", pyjson.O("sessions", views))
 	if err != nil {
 		if ok, code := isAgora(err); ok && code == 404 {
 			c.silentActivity = now.Add(SilentActivityS)
@@ -169,21 +206,15 @@ func (c *Connector) sendActivities(readOnes []*SessionActivity, opened map[strin
 		}
 		return err
 	}
-	refusal := map[string]*pyjson.Object{}
-	for _, x := range pyjson.List(pyjson.Obj(r).Get("sessions")) {
-		xo := pyjson.Obj(x)
-		if xo != nil && !pyjson.Truthy(xo.Get("taken")) {
-			refusal[pyjson.Str(xo.Get("session_id"))] = xo
-		}
-	}
+	refusal := decodeActivityAckRefusals(raw, r)
 	// A refusal is not retried at each round: at the next change, or after
 	// RepeatS, like a send.
 	for _, a := range batch {
 		k := pyjson.Str(a.SessionID)
 		if x, ok := refusal[k]; ok {
-			c.Journal(fmt.Sprintf("activity for session %s refused: %s (%s)", k, pyjson.Str(x.Get("code")), pyjson.Str(x.Get("reason"))))
+			c.Journal(fmt.Sprintf("activity for session %s refused: %s (%s)", k, x.code, x.reason))
 		}
-		c.activities[k] = activitySend{a, now}
+		c.activities[k] = activitySend{a: a, when: now, seq: c.activitySeq}
 	}
 	return nil
 }

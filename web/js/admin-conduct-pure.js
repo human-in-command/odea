@@ -99,7 +99,7 @@ const CONDUCT_LABELS = {
 
 /** The active language of the console ('en' | 'fr'; 'fr' before i18n.js runs). */
 /** @returns {'en'|'fr'} */
-export function conductLang() {
+function conductLang() {
   return currentAppLanguage() === 'en' ? 'en' : 'fr';
 }
 
@@ -207,7 +207,7 @@ export function sanitizeConductTelemetry(payload) {
 
 /** Formats a follow rate in [0, 1] as a compact percentage string, or '—' when absent. */
 /** @param {number|null|undefined} rate @returns {string} */
-export function formatFollowRate(rate) {
+function formatFollowRate(rate) {
   if (rate === null || rate === undefined) return conductT('cond.none');
   const n = Number(rate);
   if (!Number.isFinite(n) || n < 0) return conductT('cond.none');
@@ -217,7 +217,7 @@ export function formatFollowRate(rate) {
 
 /** Tone class for a follow rate ('ok' | 'warn' | 'bad' | ''). */
 /** @param {number|null|undefined} rate @param {number} [reminded] @returns {string} */
-export function followRateTone(rate, reminded) {
+function followRateTone(rate, reminded) {
   if (!reminded || rate === null || rate === undefined || !Number.isFinite(Number(rate))) return '';
   const n = Number(rate);
   if (n >= 0.7) return 'ok';

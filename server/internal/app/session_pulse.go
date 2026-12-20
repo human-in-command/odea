@@ -6,8 +6,8 @@ import (
 	"odea/server/internal/ports"
 )
 
-// PulseSnapshot aggregates the durable agent, thread-link, ended-session, and
-// open-session rows required by the pulse endpoint.
+// PulseSnapshot aggregates the durable agent, thread-link, ended-session,
+// open-session, and launch-lineage rows required by the pulse endpoint.
 type PulseSnapshot struct {
 	Agents              []ports.PulseAgentRow
 	MachineIDs          []int64
@@ -17,11 +17,12 @@ type PulseSnapshot struct {
 	EndedSessionIDs     []int64
 	OpenSessionsByAgent map[int64][]ports.PulseOpenSessionRow
 	AllOpenSessionIDs   []int64
+	SessionAncestors    []ports.PulseSessionAncestorRow
 }
 
 // GetPulseSnapshot loads visible agents and batch-loads their thread links,
-// ended sessions, and open sessions using best-effort secondary reads matching
-// the legacy pulse handler.
+// ended sessions, open sessions, and launch lineage using best-effort secondary
+// reads matching the legacy pulse handler.
 func (s *SessionService) GetPulseSnapshot(ctx context.Context, platformAdmin bool, userID int64) (PulseSnapshot, error) {
 	agents, err := s.sessions.ListPulseAgents(ctx, platformAdmin, userID)
 	if err != nil {
@@ -60,23 +61,78 @@ func (s *SessionService) GetPulseSnapshot(ctx context.Context, platformAdmin boo
 			snap.OpenSessionsByAgent[row.AgentID] = append(snap.OpenSessionsByAgent[row.AgentID], row)
 			snap.AllOpenSessionIDs = append(snap.AllOpenSessionIDs, row.SessionID)
 		}
+		snap.SessionAncestors = s.loadPulseSessionLineage(ctx, openRows, platformAdmin, userID)
 	}
 
 	return snap, nil
 }
 
+// ListPulseLaunchThreads loads id, subject, and goal for pre-filtered readable thread IDs.
+func (s *SessionService) ListPulseLaunchThreads(ctx context.Context, threadIDs []int64) ([]ports.PulseLaunchThreadRow, error) {
+	if len(threadIDs) == 0 {
+		return nil, nil
+	}
+	return s.sessions.ListPulseLaunchThreads(ctx, threadIDs)
+}
+
+func (s *SessionService) loadPulseSessionLineage(
+	ctx context.Context,
+	openRows []ports.PulseOpenSessionRow,
+	platformAdmin bool,
+	userID int64,
+) []ports.PulseSessionAncestorRow {
+	seedIDs := make([]int64, 0, len(openRows)*2)
+	seenSeed := make(map[int64]bool, len(openRows)*2)
+	addSeed := func(id int64) {
+		if id > 0 && !seenSeed[id] {
+			seenSeed[id] = true
+			seedIDs = append(seedIDs, id)
+		}
+	}
+	for _, r := range openRows {
+		addSeed(r.SessionID)
+		if r.LaunchRequesterSessID != nil {
+			addSeed(*r.LaunchRequesterSessID)
+		}
+	}
+	if len(seedIDs) == 0 {
+		return nil
+	}
+	ancestors, err := s.sessions.ListPulseSessionAncestors(ctx, seedIDs, platformAdmin, userID)
+	if err != nil || len(ancestors) == 0 {
+		return nil
+	}
+	loaded := make(map[int64]bool, len(ancestors))
+	for _, a := range ancestors {
+		loaded[a.SessionID] = true
+	}
+	var extraSeeds []int64
+	for _, a := range ancestors {
+		if a.LaunchRequesterSessID != nil && *a.LaunchRequesterSessID > 0 && !loaded[*a.LaunchRequesterSessID] {
+			loaded[*a.LaunchRequesterSessID] = true
+			extraSeeds = append(extraSeeds, *a.LaunchRequesterSessID)
+		}
+	}
+	if len(extraSeeds) > 0 {
+		if extra, err := s.sessions.ListPulseSessionAncestors(ctx, extraSeeds, platformAdmin, userID); err == nil {
+			ancestors = append(ancestors, extra...)
+		}
+	}
+	return ancestors
+}
+
 func collectPulseAgentAndMachineIDs(agents []ports.PulseAgentRow) ([]int64, []int64) {
 	agentIDs := make([]int64, 0, len(agents))
-	machineIDs := make([]int64, 0, len(agents))
-	seenMachines := make(map[int64]struct{}, len(agents))
+	machineIDs := make(map[int64]struct{}, len(agents))
+	machineList := make([]int64, 0, len(agents))
 	for _, a := range agents {
 		agentIDs = append(agentIDs, a.ID)
 		if a.MachineID > 0 {
-			if _, ok := seenMachines[a.MachineID]; !ok {
-				seenMachines[a.MachineID] = struct{}{}
-				machineIDs = append(machineIDs, a.MachineID)
+			if _, ok := machineIDs[a.MachineID]; !ok {
+				machineIDs[a.MachineID] = struct{}{}
+				machineList = append(machineList, a.MachineID)
 			}
 		}
 	}
-	return agentIDs, machineIDs
+	return agentIDs, machineList
 }

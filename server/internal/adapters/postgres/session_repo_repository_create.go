@@ -107,6 +107,22 @@ func autoCreateRepositoryOnArrival(
 			RETURNING id
 		`, ownerUserID, canonicalKey, displayName, now.UTC()).Scan(&id)
 		if err == nil {
+			defSpace, spErr := ensureDefaultSpaceOnQuerier(ctx, q, ownerUserID, now)
+			if spErr != nil {
+				return 0, false, spErr
+			}
+			spaceSet := domain.ResolveNewProjectSpaces(nil, false, defSpace.Key)
+			if !spaceSet.AllSpaces && len(spaceSet.Keys) > 0 {
+				if _, spErr := q.Exec(ctx, `
+					INSERT INTO repository_spaces (repository_id, space_id)
+					SELECT $1, s.id
+					FROM spaces s
+					WHERE s.owner_user_id = $2 AND s.key = ANY($3)
+					ON CONFLICT (repository_id, space_id) DO NOTHING
+				`, id, ownerUserID, spaceSet.Keys); spErr != nil {
+					return 0, false, fmt.Errorf("assign default space for repository %d: %w", id, spErr)
+				}
+			}
 			return id, true, nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {

@@ -271,7 +271,7 @@ type fakeReminderRescuer struct {
 	sent   int
 }
 
-func (f *fakeReminderRescuer) RescueExpiredManualHandoff(_ context.Context, handoffID int64) (bool, error) {
+func (f *fakeReminderRescuer) RescueExpiredHandoff(_ context.Context, handoffID int64) (bool, error) {
 	f.events = append(f.events, fmt.Sprintf("rescue:%d", handoffID))
 	return true, nil
 }
@@ -443,4 +443,8 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 	if err != nil || n != 0 {
 		t.Fatalf("post-claim sweep = (%d, %v), want (0, nil)", n, err)
 	}
+}
+
+func (*reminderFakeRepo) GetActionByID(context.Context, int64) (domain.Action, error) {
+	return domain.Action{}, domain.ErrNotFound
 }

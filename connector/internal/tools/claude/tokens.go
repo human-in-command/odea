@@ -141,6 +141,7 @@ func (c *Claude) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) 
 		return nil, nil
 	}
 	t := l.account.tokens
+	t.WithCacheWrite = true
 	t.WithRequests = true
 	return &t, nil
 }

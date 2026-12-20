@@ -10,11 +10,11 @@
 import { tp } from './i18n-pure.js';
 
 export const LONGTASK_THRESHOLD_MS = 60;
-export const LOOP_FREEZE_THRESHOLD_MS = 120;
-export const SLOW_CALL_THRESHOLD_MS = 300;
-export const SLOW_RENDER_THRESHOLD_MS = 80;
+const LOOP_FREEZE_THRESHOLD_MS = 120;
+const SLOW_CALL_THRESHOLD_MS = 300;
+const SLOW_RENDER_THRESHOLD_MS = 80;
 export const LOOP_STEP_MS = 250;
-export const SLEEP_CAP_MS = 30000;
+const SLEEP_CAP_MS = 30000;
 export const JS_ERROR_MAX_PER_MINUTE = 10;
 export const JS_ERROR_MAX_MESSAGE_LEN = 500;
 export const JS_ERROR_WINDOW_MS = 60000;
@@ -188,7 +188,7 @@ export function evaluateLoopDrift({
 }
 
 /** Computes p50, p95 and max of a numeric list. */
-export function frontPercentiles(values) {
+function frontPercentiles(values) {
   const sortBy = Array.from(values || [], Number).filter(Number.isFinite).sort((a, b) => a - b);
   if (!sortBy.length) return { p50Ms: 0, p95Ms: 0, maxMs: 0 };
   const rank = (p) => {

@@ -89,7 +89,6 @@ type threadListParticipantResponse struct {
 	AgentType        string  `json:"agent_type"`
 	DisplayName      *string `json:"display_name,omitempty"`
 	External         bool    `json:"external,omitempty"`
-	Externe          bool    `json:"externe,omitempty"`
 	Handle           *string `json:"handle"`
 	Machine          *string `json:"machine"`
 	Messages         int     `json:"messages"`
@@ -168,7 +167,6 @@ func threadListParticipantToJSON(viewerUserID int64, p domain.ThreadParticipant,
 		item.OwnerDisplayName = ident.OwnerDisplayName
 		item.Ref = ident.publicRefForForeign()
 		item.External = true
-		item.Externe = true
 	}
 	if !foreignAgent && si != nil {
 		item.setOwnedSessionQuadruplet(si.toolAccountID, si.provider, si.accountLabel, si.model)

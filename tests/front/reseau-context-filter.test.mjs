@@ -25,7 +25,7 @@ test('G5 regression: resetting memory on context filter switch leaves zero ghost
       { id: 's:p1', code: 'p1', repo: 'personal-repo', travaille: false, pct: 40 },
     ],
     fils: [],
-    humains: [{ id: 'h:op@agora' }],
+    humains: [{ id: 'h:op@odea' }],
   }, { format: 16 / 9, now });
   assert.deepEqual(bothLayout.iles.map((i) => i.repo).sort(), ['personal-repo', 'work-repo']);
 
@@ -33,7 +33,7 @@ test('G5 regression: resetting memory on context filter switch leaves zero ghost
   const withMemory = G5.layoutG5({
     sessions: [{ id: 's:w1', code: 'w1', repo: 'work-repo', travaille: false, pct: 30 }],
     fils: [],
-    humains: [{ id: 'h:op@agora' }],
+    humains: [{ id: 'h:op@odea' }],
   }, { format: 16 / 9, memoire: bothLayout.memoire, now: now + 1000 });
   assert.equal(withMemory.iles.some((i) => i.repo === 'personal-repo' && i.n === 0), true,
     'organic decay keeps a ghost island when memory is preserved');
@@ -42,7 +42,7 @@ test('G5 regression: resetting memory on context filter switch leaves zero ghost
   const afterFilterSwitch = G5.layoutG5({
     sessions: [{ id: 's:w1', code: 'w1', repo: 'work-repo', travaille: false, pct: 30 }],
     fils: [],
-    humains: [{ id: 'h:op@agora' }],
+    humains: [{ id: 'h:op@odea' }],
   }, { format: 16 / 9, memoire: null, now: now + 1000 });
   assert.deepEqual(afterFilterSwitch.iles.map((i) => i.repo), ['work-repo']);
   assert.equal(afterFilterSwitch.iles.every((i) => i.n > 0 && i.fade === undefined), true);
@@ -68,7 +68,7 @@ test('view rereads the Network screen on a context filter change, and filters no
 
 test('the token strip stays under a filter, drawn only from a read made under the current mode', () => {
   assert.doesNotMatch(VIEW, /isFiltering/);
-  assert.match(VIEW, /return `\$\{windowCleanH\}\|\$\{contextMode\(currentContextFilter\(\)\)\}`;/);
+  assert.match(VIEW, /return `\$\{getWindowHours\(\)\}\|\$\{contextMode\(currentContextFilter\(\)\)\}`;/);
   assert.match(VIEW, /readTokensValue\.cle === tokensKey\(\) \? readTokensValue : null;/);
   // The session cards' own curves are not a list: never filtered.
   assert.equal(SCENE.match(/unfilteredPath\(`\/api\/v3\/activity\/history/g).length, 2);

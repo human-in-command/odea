@@ -12,6 +12,7 @@ type jsonField struct {
 	name       string
 	typ        types.Type
 	pos        token.Pos
+	obj        types.Object
 	depth      int
 	tagged     bool
 	viaPointer bool
@@ -176,7 +177,7 @@ func collectFields(st *types.Struct, depth int, viaPointer bool, seen map[*types
 			name = v.Name()
 		}
 		*out = append(*out, jsonField{
-			name: name, typ: v.Type(), pos: v.Pos(), depth: depth, tagged: tag != "", viaPointer: viaPointer,
+			name: name, typ: v.Type(), pos: v.Pos(), obj: v, depth: depth, tagged: tag != "", viaPointer: viaPointer,
 			omitEmpty: hasOption(opts, "omitempty"), omitZero: hasOption(opts, "omitzero"), quoted: hasOption(opts, "string"),
 		})
 	}
@@ -203,4 +204,71 @@ func hasOption(opts, name string) bool {
 		}
 	}
 	return false
+}
+
+// goShape is a Go type reduced to what the JSON encoding of it shows.
+type goShape struct {
+	kind     string // object, array, map, string, number, boolean or "" when opaque
+	nullable bool
+	st       *types.Struct
+	elem     types.Type
+	key      string // identity of a named struct, to stop recursion
+}
+
+func shapeOf(t types.Type) goShape {
+	out := goShape{}
+	t = types.Unalias(t)
+	if p, ok := t.(*types.Pointer); ok {
+		out.nullable = true
+		t = types.Unalias(p.Elem())
+	}
+	if n, ok := t.(*types.Named); ok {
+		if implements(n, "MarshalJSON") || implements(n, "MarshalText") || implements(n, declareMethod) {
+			return out
+		}
+		out.key = types.TypeString(n, nil)
+	}
+	switch u := t.Underlying().(type) {
+	case *types.Basic:
+		switch {
+		case u.Info()&types.IsBoolean != 0:
+			out.kind = "boolean"
+		case u.Info()&types.IsString != 0:
+			out.kind = "string"
+		case u.Info()&types.IsNumeric != 0:
+			out.kind = "number"
+		}
+	case *types.Struct:
+		out.kind, out.st = "object", u
+	case *types.Slice:
+		if b, ok := types.Unalias(u.Elem()).(*types.Basic); ok && b.Kind() == types.Byte {
+			out.kind = "string"
+		} else {
+			out.kind, out.elem = "array", u.Elem()
+		}
+		out.nullable = true
+	case *types.Array:
+		out.kind, out.elem = "array", u.Elem()
+	case *types.Map:
+		out.kind, out.elem = "map", u.Elem()
+		out.nullable = true
+	}
+	return out
+}
+
+// keyPresence says whether a key may be absent and whether its value may be
+// null when present, by the same rules as the generated TypeScript.
+func keyPresence(f jsonField) (optional, nullable bool) {
+	nullable = shapeOf(f.typ).nullable
+	optional = f.viaPointer
+	switch {
+	case f.omitZero:
+		optional = true
+		if isNilable(f.typ) {
+			nullable = false
+		}
+	case f.omitEmpty && omitsWhenEmpty(f.typ):
+		optional, nullable = true, false
+	}
+	return optional, nullable
 }

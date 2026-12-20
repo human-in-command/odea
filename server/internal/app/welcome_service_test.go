@@ -93,7 +93,7 @@ func TestWelcomeServiceFullAssembly(t *testing.T) {
 	deliv := "connector"
 	delivAt := now.Add(-10 * time.Second)
 	originTID := int64(55)
-	humanHandle := "owner@agora"
+	humanHandle := "owner@odea"
 	humanName := "Owner"
 
 	repo := &welcomeMockSessionRepo{
@@ -200,5 +200,23 @@ func TestWelcomeServiceFullAssembly(t *testing.T) {
 	foreignActor := domain.Actor{Kind: domain.ActorSession, SessionID: 999, MachineID: 3}
 	if _, err := svc.GetWelcomeWithOptions(context.Background(), foreignActor, 7, WelcomeOptions{}); err == nil {
 		t.Fatalf("expected foreign session refusal")
+	}
+}
+
+func TestNormalizeModelSourceLegacyStoredValues(t *testing.T) {
+	cases := map[string]string{
+		"agora":       "odea",
+		"odea":        "odea",
+		"demande":     "requested",
+		"requested":   "requested",
+		"arbitrage":   "arbitration",
+		"arbitration": "arbitration",
+		"outil":       "tool",
+		"tool":        "tool",
+	}
+	for in, want := range cases {
+		if got := normalizeModelSource(in); got != want {
+			t.Errorf("normalizeModelSource(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

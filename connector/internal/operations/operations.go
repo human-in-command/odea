@@ -106,6 +106,7 @@ var Table = map[string]action{
 	"deliver": (*Operations).deliver,
 	"handoff": (*Operations).handoff, "handoff-note": (*Operations).handoffNote,
 	"projects": (*Operations).projects, "who-handles": (*Operations).whoHandles,
+	"usage": (*Operations).usageCmd,
 }
 
 // orElse: `r or {}` (an empty response becomes an empty object).

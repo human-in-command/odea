@@ -158,7 +158,7 @@ export function anyLaunchRight(columns, machines) {
  * owner's choice over it): 'on' (used), 'off' (ignored), 'new' (awaits a choice), 'none' (not
  * there). A tool only its sessions say (no state) is in use, with nothing to choose.
  */
-export function toolState(entry) {
+function toolState(entry) {
   if (!entry || entry.etat === 'absent') return 'none';
   if (entry.etat === 'excluded') return 'off';
   if (entry.etat === 'detected') return 'new';
