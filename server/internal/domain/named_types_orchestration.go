@@ -140,19 +140,23 @@ type ReconnectStep string
 
 // Reconnect flow steps.
 const (
-	ReconnectStepLink      = "link"
-	ReconnectStepCode      = "code"
-	ReconnectStepDone      = "done"
-	ReconnectStepFailed    = "failed"
-	ReconnectStepExpired   = "expired"
-	ReconnectStepCancelled = "cancelled"
+	ReconnectStepRequest      = "request"
+	ReconnectStepLink         = "link"
+	ReconnectStepCode         = "code"
+	ReconnectStepVerification = "verification"
+	ReconnectStepDone         = "done"
+	ReconnectStepFailed       = "failed"
+	ReconnectStepExpired      = "expired"
+	ReconnectStepCancelled    = "cancelled"
 )
 
 // AllReconnectSteps returns every reconnect flow step.
 func AllReconnectSteps() []ReconnectStep {
 	return []ReconnectStep{
+		ReconnectStepRequest,
 		ReconnectStepLink,
 		ReconnectStepCode,
+		ReconnectStepVerification,
 		ReconnectStepDone,
 		ReconnectStepFailed,
 		ReconnectStepExpired,
