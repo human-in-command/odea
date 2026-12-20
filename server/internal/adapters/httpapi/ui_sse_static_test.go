@@ -547,6 +547,48 @@ func (f *fakeUIRepo) ListPersistedUserActivity(context.Context, []int64) (map[in
 func (f *fakeUIRepo) ListLastHumanMessages(context.Context, int64, []int64, int64) (map[int64]time.Time, error) {
 	return map[int64]time.Time{}, nil
 }
+func (f *fakeUIRepo) ListForYouDisconnections(context.Context, int64) ([]ports.UIForYouDisconnectionRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouPendingAgentInvites(context.Context, int64) ([]ports.UIForYouAgentInviteRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouGatewayProposals(context.Context, int64) ([]ports.UIForYouGatewayProposalRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouHandoffMeta(context.Context, []int64) (map[int64]ports.UIForYouHandoffMetaRow, error) {
+	return map[int64]ports.UIForYouHandoffMetaRow{}, nil
+}
+func (f *fakeUIRepo) ListForYouJoinRequests(context.Context, int64, time.Time) ([]ports.UIForYouJoinRequestRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouNewLogins(context.Context, int64) ([]ports.UIForYouLoginRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouFactorChanges(context.Context, int64) ([]ports.UIForYouFactorChangeRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouOpenPermissions(context.Context, int64, time.Time) ([]ports.UIForYouPermissionRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouCompactions(context.Context, int64) ([]ports.UIForYouCompactionRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouContextSessions(context.Context, int64) ([]ports.UIForYouContextSessionRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouNextWakeups(context.Context, []int64) (map[int64]ports.UIForYouNextWakeupRow, error) {
+	return map[int64]ports.UIForYouNextWakeupRow{}, nil
+}
+func (f *fakeUIRepo) ListForYouLastVisibleMessages(context.Context, []int64) ([]ports.UIForYouLastVisibleRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouThreadExcerpts(context.Context, []int64) ([]ports.UIForYouExcerptRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouOpenThreads(context.Context, int64) ([]ports.UIForYouOpenThreadRow, error) {
+	return nil, nil
+}
 
 type memEventBus struct {
 	mu   sync.Mutex

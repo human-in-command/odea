@@ -38,17 +38,6 @@ type forYouSessionRef struct {
 
 func (h *forYouHandoffJSON) sessionID() int64 { return h.SessionID }
 
-// handoffMeta is what a handoff card reads beyond the unseen handoff itself.
-type handoffMeta struct {
-	requester   string
-	prevName    string
-	succID      *int64
-	succCode    string
-	succName    string
-	doneAt      *time.Time
-	abandonedAt *time.Time
-}
-
 // forYouHandoffs lists the unseen handoffs that deserve a card: the abandoned
 // ones and the silent completed ones, decided by the pure domain rule.
 func (rt *Router) forYouHandoffs(ctx context.Context, unseen []ports.UIUnseenHandoff) []forYouHandoffJSON {
@@ -65,19 +54,19 @@ func (rt *Router) forYouHandoffs(ctx context.Context, unseen []ports.UIUnseenHan
 	return out
 }
 
-func handoffCardOf(h ports.UIUnseenHandoff, hm handoffMeta) forYouHandoffJSON {
-	prevName := hm.prevName
+func handoffCardOf(h ports.UIUnseenHandoff, hm ports.UIForYouHandoffMetaRow) forYouHandoffJSON {
+	prevName := hm.PrevName
 	if prevName == "" {
 		prevName = h.SessionCode
 	}
 	card := forYouHandoffJSON{
 		AbandonedAt: optionalTimeString(h.AbandonedAt),
-		DoneAt:      optionalTimeString(hm.doneAt),
+		DoneAt:      optionalTimeString(hm.DoneAt),
 		ID:          h.ID,
 		Previous:    forYouSessionRef{Code: h.SessionCode, ID: h.SessionID, Name: prevName},
 		Reason:      h.Reason,
 		RequestedAt: h.RequestedAt.UTC().Format(time.RFC3339Nano),
-		Requester:   hm.requester,
+		Requester:   hm.Requester,
 		SessionCode: h.SessionCode,
 		SessionID:   h.SessionID,
 		State:       domain.HandoffState(h.State),
@@ -86,46 +75,26 @@ func handoffCardOf(h ports.UIUnseenHandoff, hm handoffMeta) forYouHandoffJSON {
 	if h.State == "done" {
 		card.Feedback = "silent"
 	}
-	if hm.succID != nil {
-		card.Successor = &forYouSessionRef{Code: hm.succCode, ID: *hm.succID, Name: hm.succName}
+	if hm.SuccID != nil {
+		card.Successor = &forYouSessionRef{Code: hm.SuccCode, ID: *hm.SuccID, Name: hm.SuccName}
 	}
 	return card
 }
 
 // loadHandoffMeta reads the requester and the sessions around the unseen
-// handoffs; without a database it reads nothing.
-func (rt *Router) loadHandoffMeta(ctx context.Context, unseen []ports.UIUnseenHandoff) map[int64]handoffMeta {
-	meta := make(map[int64]handoffMeta)
-	if rt.deps.DB == nil || len(unseen) == 0 {
+// handoffs; without a UI service it reads nothing.
+func (rt *Router) loadHandoffMeta(ctx context.Context, unseen []ports.UIUnseenHandoff) map[int64]ports.UIForYouHandoffMetaRow {
+	meta := make(map[int64]ports.UIForYouHandoffMetaRow)
+	if rt.deps.UI == nil || len(unseen) == 0 {
 		return meta
 	}
 	ids := make([]int64, 0, len(unseen))
 	for _, h := range unseen {
 		ids = append(ids, h.ID)
 	}
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT h.id,
-		       COALESCE(NULLIF(h.requester_name, ''), h.requester_handle, ''),
-		       COALESCE(NULLIF(ps.role, ''), ps.code, ''),
-		       h.successor_session_id,
-		       COALESCE(ss.code, ''),
-		       COALESCE(NULLIF(ss.role, ''), ss.code, ''),
-		       h.done_at, h.abandoned_at
-		FROM handoffs h
-		LEFT JOIN sessions ps ON ps.id = h.session_id
-		LEFT JOIN sessions ss ON ss.id = h.successor_session_id
-		WHERE h.id = ANY($1::bigint[])
-	`, ids)
+	loaded, err := rt.deps.UI.ListForYouHandoffMeta(ctx, ids)
 	if err != nil {
 		return meta
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		var m handoffMeta
-		if rows.Scan(&id, &m.requester, &m.prevName, &m.succID, &m.succCode, &m.succName, &m.doneAt, &m.abandonedAt) == nil {
-			meta[id] = m
-		}
-	}
-	return meta
+	return loaded
 }
