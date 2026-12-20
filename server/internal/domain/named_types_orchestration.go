@@ -65,6 +65,7 @@ const (
 	PermissionRequestStateExpired           PermissionRequestState = "expired"
 	PermissionRequestStateAnsweredElsewhere PermissionRequestState = "answered_elsewhere"
 	PermissionRequestStateWithdrawn         PermissionRequestState = "withdrawn"
+	PermissionRequestStateCancelled         PermissionRequestState = "cancelled"
 )
 
 // AllPermissionRequestStates returns every permission request state.
@@ -76,6 +77,7 @@ func AllPermissionRequestStates() []PermissionRequestState {
 		PermissionRequestStateExpired,
 		PermissionRequestStateAnsweredElsewhere,
 		PermissionRequestStateWithdrawn,
+		PermissionRequestStateCancelled,
 	}
 }
 

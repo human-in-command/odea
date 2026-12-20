@@ -1461,6 +1461,7 @@ paths:
                     enum:
                     - allowed
                     - answered_elsewhere
+                    - cancelled
                     - denied
                     - expired
                     - open
@@ -1511,6 +1512,7 @@ paths:
                     enum:
                     - allowed
                     - answered_elsewhere
+                    - cancelled
                     - denied
                     - expired
                     - open
@@ -1569,6 +1571,7 @@ paths:
                     enum:
                     - allowed
                     - answered_elsewhere
+                    - cancelled
                     - denied
                     - expired
                     - open
@@ -9582,6 +9585,7 @@ paths:
                     enum:
                     - allowed
                     - answered_elsewhere
+                    - cancelled
                     - denied
                     - expired
                     - open
@@ -14250,6 +14254,7 @@ components:
           type: string
           enum:
           - cold
+          - no_agent
           - operator
           - voluntary
         conclusion: {}
@@ -21326,6 +21331,7 @@ components:
           type: string
           enum:
           - cold
+          - no_agent
           - operator
           - voluntary
         conclusion: {}
@@ -22219,6 +22225,7 @@ components:
           type: string
           enum:
           - cold
+          - no_agent
           - operator
           - voluntary
         conclusion: {}

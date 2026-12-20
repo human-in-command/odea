@@ -219,6 +219,20 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 
 		allowed := []domain.GatewayAllowedAction{domain.GatewayAllowedRead, domain.GatewayAllowedAction("legacy_action")}
 		assertRawParity(t, "GatewayAllowedAction", allowed, []string{"read", "legacy_action"})
+
+		permCancelled := struct {
+			State domain.PermissionRequestState `json:"state"`
+		}{State: domain.PermissionRequestStateCancelled}
+		assertRawParity(t, "PermissionRequestStateCancelled", permCancelled, struct {
+			State string `json:"state"`
+		}{State: "cancelled"})
+
+		closedNoAgent := struct {
+			ClosedReason domain.ThreadClosedReason `json:"closed_reason"`
+		}{ClosedReason: domain.ThreadClosedReasonNoAgent}
+		assertRawParity(t, "ThreadClosedReasonNoAgent", closedNoAgent, struct {
+			ClosedReason string `json:"closed_reason"`
+		}{ClosedReason: "no_agent"})
 	})
 
 	t.Run("ProjectStatus DriftKind RepositoryAlertKind PreflightIssueKind MachineKind SheetAuthorKind ThreadSheetState", func(t *testing.T) {

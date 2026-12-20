@@ -2614,7 +2614,7 @@ export type DomainParticipantRole = 'creator' | 'member';
 export type DomainPermissionDecision = 'allow' | 'deny';
 
 /** Go: odea/server/internal/domain.PermissionRequestState */
-export type DomainPermissionRequestState = 'allowed' | 'answered_elsewhere' | 'denied' | 'expired' | 'open' | 'withdrawn';
+export type DomainPermissionRequestState = 'allowed' | 'answered_elsewhere' | 'cancelled' | 'denied' | 'expired' | 'open' | 'withdrawn';
 
 /** Go: odea/server/internal/domain.PreflightIssue */
 export interface DomainPreflightIssue {
@@ -2834,7 +2834,7 @@ export type DomainTaskDeliveryStatus = 'blocked' | 'delivered';
 export type DomainTerminateMode = 'agora_seul' | 'none' | 'process';
 
 /** Go: odea/server/internal/domain.ThreadClosedReason */
-export type DomainThreadClosedReason = 'operator' | 'voluntary';
+export type DomainThreadClosedReason = 'cold' | 'no_agent' | 'operator' | 'voluntary';
 
 /** Go: odea/server/internal/domain.ThreadEntry */
 export type DomainThreadEntry = 'availability' | 'free' | 'participant' | 'request';

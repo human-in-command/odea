@@ -61,7 +61,7 @@ func TestNamedTypesValid(t *testing.T) {
 	if !HandoffReturnState("returned").Valid() || HandoffReturnState("back").Valid() {
 		t.Fatal("HandoffReturnState.Valid")
 	}
-	if !PermissionRequestState("answered_elsewhere").Valid() || PermissionRequestState("closed").Valid() {
+	if !PermissionRequestState("answered_elsewhere").Valid() || !PermissionRequestState("cancelled").Valid() || PermissionRequestState("closed").Valid() {
 		t.Fatal("PermissionRequestState.Valid")
 	}
 	if !PulseState("alive_busy").Valid() || PulseState("idle").Valid() {
