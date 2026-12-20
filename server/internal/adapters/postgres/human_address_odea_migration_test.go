@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"io/fs"
 	"testing"
 	"time"
 
@@ -255,8 +256,14 @@ func TestHumanAddressOdeaMigration000068(t *testing.T) {
 	}
 	assertMigrated("pass 1")
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000068 (pass 2): %v", err)
+	// MigrateFromFS skips versions already recorded, so replay the SQL text
+	// itself to prove the migration is idempotent.
+	sqlText, err := fs.ReadFile(migrations.FS, "000068_human_address_odea.sql")
+	if err != nil {
+		t.Fatalf("read 000068: %v", err)
+	}
+	if _, err := pool.Exec(ctx, string(sqlText)); err != nil {
+		t.Fatalf("replay 000068 SQL (pass 2): %v", err)
 	}
 	assertMigrated("pass 2")
 }
