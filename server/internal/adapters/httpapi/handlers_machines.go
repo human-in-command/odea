@@ -235,10 +235,10 @@ func buildOverviewToolAccounts(now time.Time, snap app.MachinesOverviewSnapshot,
 			ProviderLabel:         provLabel,
 			Label:                 ta.Label,
 			Type:                  domain.ToolAccountType(ta.Type),
-			BillingTier:           string(effectiveTier),
-			DetectedBillingTier:   string(detectedTier),
-			BillingTierOverride:   nullableStrPtr(string(ta.BillingTierOverride)),
-			EffectiveBillingTier:  string(effectiveTier),
+			BillingTier:           effectiveTier,
+			DetectedBillingTier:   detectedTier,
+			BillingTierOverride:   sessionBillingTierPtr(ta.BillingTierOverride),
+			EffectiveBillingTier:  effectiveTier,
 			BillingTierOverrideAt: nullableTimeStr(ta.BillingTierOverrideAt),
 			PreferredTool:         nullableStrPtr(ta.PreferredTool),
 			CreatedAt:             ta.CreatedAt.UTC().Format(time.RFC3339Nano),
@@ -337,7 +337,7 @@ func buildToolAccountMachineEntry(ta ports.OverviewToolAccountRow, mn string, pm
 	entry := toolAccountMachineEntryJSON{
 		Machine:  mn,
 		Tools:    toolsList,
-		State:    st,
+		State:    domain.ToolAccountState(st),
 		Attached: attached,
 	}
 	if v := stringFromRawMap(pm, "vu_le", "seen_at"); v != "" {

@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"os"
+	"regexp"
 	"sort"
+	"strconv"
 	"testing"
 
 	yaml "go.yaml.in/yaml/v3"
@@ -138,6 +140,19 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "kind", minEnums: 2, lists: []map[string]bool{
 			valuesOf(domain.AllAuthFactorKinds()),
 			valuesOf(domain.AllRepositoryAlertKinds()),
+			valuesOf(domain.AllEnrollmentKinds()),
+			valuesOf(domain.AllMachineKinds()),
+		}},
+		{property: "level", minEnums: 6, closedUniverse: true, lists: []map[string]bool{
+			valuesOf(domain.AllCapabilityLevels()),
+			valuesOf(domain.AllCognitiveLevels()),
+			valuesOf(append(domain.AllCognitiveLevels(), "")),
+		}},
+		{property: "window", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllUsageWindowNames())}},
+		{property: "reliability", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllQuotaReliabilities())}},
+		{property: "mode", minEnums: 1, lists: []map[string]bool{
+			valuesOf(domain.AllSessionEndModes()),
+			{"agora_only": true, "launch": true, "none": true, "outside_launch": true, "process": true},
 		}},
 		{property: "state", minEnums: 10, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllThreadStates()), valuesOf(domain.AllActionStates()),
@@ -276,40 +291,7 @@ func TestResponseClosedListFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("walk closed-list string fields: %v", err)
 	}
-	// Lot H1 and pre-existing schema-less routes exempted by name until their lots land.
-	pendingOtherLots := map[string]bool{
-		"caller_me.go":                        true,
-		"handlers_admin_console.go":           true,
-		"handlers_admin_telemetry.go":         true,
-		"handlers_admin_telemetry_dto.go":     true,
-		"handlers_auth_enrollment.go":         true,
-		"handlers_health_dto.go":              true,
-		"handlers_installation_enrollment.go": true,
-		"handlers_machines_dto.go":            true,
-		"handlers_orchestration_delivery.go":  true,
-		"handlers_orchestration_dto.go":       true,
-		"handlers_orchestration_runtime.go":   true,
-		"handlers_pulse_dto.go":               true,
-		"handlers_ui_home_types.go":           true,
-		"handlers_ui_invitations.go":          true,
-		"handlers_ui_launch.go":               true,
-		"handlers_ui_machine_choices.go":      true,
-		"handlers_ui_operations.go":           true,
-		"handlers_ui_sessions_list_types.go":  true,
-		"handlers_ui_usage_types.go":          true,
-		"incidents.go":                        true,
-		"levels_panel.go":                     true,
-		"newcomer_guide.go":                   true,
-		"presence.go":                         true,
-		"session_capabilities_dto.go":         true,
-		"session_view_helpers.go":             true,
-		"thread_detail_dto.go":                true,
-		"ui_overview_types.go":                true,
-	}
 	for _, f := range fields {
-		if pendingOtherLots[f.File] {
-			continue
-		}
 		t.Errorf("unexplained plain string closed-list field: %s", f)
 	}
 }
@@ -332,18 +314,26 @@ func TestNamedEnumsPresentInOpenAPI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("walk named enum fields: %v", err)
 	}
-	// Pre-existing quota/orchestration enums (outside H2) whose OpenAPI schemas
-	// do not yet declare an enum list.
-	nonH2Pending := map[string]bool{
-		"QuotaReliability":      true,
-		"CapabilityAnswerState": true,
-		"ToolAccountState":      true,
-		"UsageWindowName":       true,
-	}
 	for _, m := range missing {
-		if nonH2Pending[m.TypeName] {
-			continue
-		}
 		t.Errorf("missing enum in openapi.v3.yaml: %s", m)
+	}
+}
+
+func TestOpenAPIWakeupBodyMaxLength(t *testing.T) {
+	raw, err := os.ReadFile("../../../api/openapi.v3.yaml")
+	if err != nil {
+		t.Fatalf("read openapi.v3.yaml: %v", err)
+	}
+	re := regexp.MustCompile(`(?m)^\s{4}SetBody:\n[\s\S]*?^\s{8}body:\n\s{10}type: string\n\s{10}maxLength: (\d+)`)
+	m := re.FindSubmatch(raw)
+	if m == nil {
+		t.Fatal("SetBody.body.maxLength not found in openapi.v3.yaml")
+	}
+	got, err := strconv.Atoi(string(m[1]))
+	if err != nil {
+		t.Fatalf("parse SetBody.body.maxLength: %v", err)
+	}
+	if got != domain.MaxWakeupBodyLen {
+		t.Fatalf("SetBody.body.maxLength = %d, want %d (domain.MaxWakeupBodyLen)", got, domain.MaxWakeupBodyLen)
 	}
 }

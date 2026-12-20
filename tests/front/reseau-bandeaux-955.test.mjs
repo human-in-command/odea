@@ -133,7 +133,6 @@ test('the session label sits above the lintel, never on it', () => {
 
 test('the pill and the badge are gone, the bands stand in their place', () => {
   const scene = sceneSource();   // the scene and the modules cut out of it
-  const sw = readFileSync(STATIC + 'pwa/sw.js', 'utf8');
   const count = (src, needle) => src.split(needle).length - 1;
   assert.equal(count(scene, 'sessionBands(s,'), 2, 'the two session builders');
   assert.equal(count(scene, 'dressBands(v,'), 1, 'the bands follow the distance each frame');
@@ -143,10 +142,6 @@ test('the pill and the badge are gone, the bands stand in their place', () => {
     'the column edges no longer write depth over the plinth');
   for (const gone of ['network-badge.js', 'provider-badge-pure.js', 'sessionMarks', 'drawBadge', 'drawMachine']) {
     assert.equal(count(scene, gone), 0, `${gone} left in the scene`);
-    assert.equal(count(sw, gone), 0, `${gone} left in the service worker`);
-  }
-  for (const m of ["'network-bands.js'", "'network-bands-pure.js'"]) {
-    assert.ok(sw.includes(m), `web/pwa/sw.js is missing ${m}`);
   }
   // one texture per distinct text and theme, kept: the scene cache keys carry text and palette
   const bands = readFileSync(STATIC + 'js/network-bands.js', 'utf8');

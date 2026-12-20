@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 
 const W = await import(new URL('../../web/js/network-waves-pure.js', import.meta.url));
 const { G5 } = await import(new URL('../../web/js/network-g5-pure.js', import.meta.url));
+const { DICT } = await import(new URL('../../web/js/i18n-pure.js', import.meta.url));
 const read = (p) => readFileSync(new URL(`../../web/${p}`, import.meta.url), 'utf8');
 
 test('one more wave per level: none for basic, four for max', () => {
@@ -74,5 +75,5 @@ test('each session has its own place in the beat, the same from one frame to the
 
 test('the legend names the waves, in both languages', () => {
   assert.match(read('js/network-toolbar.js'), /tp\('net\.lg_waves'\)/);
-  assert.equal([...read('js/i18n-pure.js').matchAll(/'net\.lg_waves':/g)].length, 2);
+  assert.ok(DICT.fr['net.lg_waves'] && DICT.en['net.lg_waves'], 'net.lg_waves in both FR and EN');
 });

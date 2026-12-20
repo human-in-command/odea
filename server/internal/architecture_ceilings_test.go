@@ -310,9 +310,13 @@ func TestGateFrenchIdentifiersRatchet(t *testing.T) {
 		expectPass(t, checkArchitecture(root, base))
 
 		writeSource(t, root, "connector/legacy.go", englishOnly)
+		expectFailure(t, checkArchitecture(root, base), "lower the ceiling")
+
+		base.FrenchIdentifiers["connector/legacy.go"] = 0
+		base.FrenchIdentifiersTotal = 0
 		expectPass(t, checkArchitecture(root, base))
 
 		writeSource(t, root, "connector/legacy.go", twoFrench)
-		expectFailure(t, checkArchitecture(root, base), "exceeds baseline 1")
+		expectFailure(t, checkArchitecture(root, base), "exceeds baseline 0")
 	})
 }

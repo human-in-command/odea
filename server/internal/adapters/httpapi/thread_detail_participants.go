@@ -37,7 +37,7 @@ type detailSessionFields struct {
 	level          *string
 	requestedLevel *string
 	warningCode    *string
-	state          *string
+	state          *domain.SessionState
 	answer         *sessionAnswerView
 	activity       *sessionActivityView
 	inTurn         *bool
@@ -135,6 +135,11 @@ func (b *detailParticipantsBuilder) participant(p domain.ThreadParticipant) (thr
 	isHumanPart := isHumanAgentType(ident.AgentType) || isHumanAgentType(p.AgentType)
 	isForeign := isForeignOwner(b.actor.UserID, partOwnerID)
 	foreignAgent := isForeign && !isHumanPart
+	var level *domain.CognitiveLevel
+	if sess.level != nil {
+		l := domain.CognitiveLevel(*sess.level)
+		level = &l
+	}
 	resp := threadDetailParticipantResponse{
 		Activity:       sess.activity,
 		AddedBy:        addedBy,
@@ -146,7 +151,7 @@ func (b *detailParticipantsBuilder) participant(p domain.ThreadParticipant) (thr
 		InTurn:         sess.inTurn,
 		IsMine:         b.actor.UserID > 0 && partOwnerID == b.actor.UserID,
 		JoinedAt:       p.JoinedAt.UTC().Format(time.RFC3339Nano),
-		Level:          sess.level,
+		Level:          level,
 		Machine:        &p.MachineName,
 		Metrics:        sess.metrics,
 		Model:          sess.model,

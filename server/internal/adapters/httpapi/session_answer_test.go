@@ -22,7 +22,7 @@ func TestSessionAnswerWiring(t *testing.T) {
 	cases := []struct {
 		name string
 		in   sessionLiveStateInput
-		want string
+		want domain.SessionState
 	}{
 		{"a hibernated session on a suspended subscription will not wake",
 			sessionLiveStateInput{Hibernated: true, Suspended: true}, domain.SessionStateWillNotAnswer},

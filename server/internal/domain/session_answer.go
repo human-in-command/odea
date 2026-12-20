@@ -28,7 +28,7 @@ type SessionAnswerInput struct {
 	Now time.Time
 	// State is the structural state derived from the runtime: listening, busy,
 	// unreachable, inactive, ended, or hibernated when the caller knows it.
-	State string
+	State SessionState
 	// Suspended: the session draws on a subscription its owner suspended.
 	Suspended bool
 	// CreditPaused: the session draws on a subscription out of credit or paused
@@ -41,7 +41,7 @@ type SessionAnswerInput struct {
 // SessionAnswer is the state to show and, when the session will not answer, why
 // and until when.
 type SessionAnswer struct {
-	State  string
+	State  SessionState
 	Reason string
 	Until  *time.Time
 }
@@ -63,7 +63,7 @@ func (a SessionAnswer) WillAnswer() bool { return a.State != SessionStateWillNot
 // whether a tool counts its usage during the turn or only at its end, so the
 // server cannot tell a stalled turn from a working one (#895).
 func DecideSessionAnswer(in SessionAnswerInput) SessionAnswer {
-	state := strings.ToLower(strings.TrimSpace(in.State))
+	state := strings.ToLower(strings.TrimSpace(string(in.State)))
 	switch state {
 	case "ended", "unreachable", "inactive":
 		return SessionAnswer{State: in.State}
@@ -77,7 +77,7 @@ func DecideSessionAnswer(in SessionAnswerInput) SessionAnswer {
 		return SessionAnswer{State: SessionStateWillNotAnswer, Reason: AnswerReasonSubscriptionPaused, Until: in.CreditPausedUntil}
 	}
 	if state == "hibernated" {
-		return SessionAnswer{State: "hibernated"}
+		return SessionAnswer{State: SessionStateHibernated}
 	}
 	return SessionAnswer{State: in.State}
 }
@@ -108,44 +108,44 @@ type StructuralLiveStateInput struct {
 // StructuralSessionLiveState returns what the runtime alone says — a deliverer,
 // a heartbeat, a presence, a disconnection — before the answer rule looks at
 // the subscription and the measured progress.
-func StructuralSessionLiveState(now time.Time, in StructuralLiveStateInput) string {
+func StructuralSessionLiveState(now time.Time, in StructuralLiveStateInput) SessionState {
 	if in.Hibernated {
 		// A sleeping session has ended its process on purpose: that is the
 		// hibernation, not a termination. Its host out of reach stays the fact
 		// to show, as everywhere else.
 		if in.HasDisconnection || strings.TrimSpace(in.DeliveryBlocked) != "" {
-			return "unreachable"
+			return SessionStateUnreachable
 		}
-		return "hibernated"
+		return SessionStateHibernated
 	}
 	if in.EndedAt != nil {
-		return "ended"
+		return SessionStateEnded
 	}
 	if in.HasDisconnection {
-		return "unreachable"
+		return SessionStateUnreachable
 	}
 	if strings.TrimSpace(in.DeliveryBlocked) != "" {
-		return "unreachable"
+		return SessionStateUnreachable
 	}
 	if in.HasPresence {
 		if (in.InTurn != nil && *in.InTurn) ||
 			strings.EqualFold(in.ActivityState, "working") ||
 			in.PulseState == "alive_busy" {
-			return "busy"
+			return SessionStateBusy
 		}
 		if (in.WaitingUntil != nil && in.WaitingUntil.After(now)) ||
 			(in.LastPulseAt != nil && now.Sub(*in.LastPulseAt) <= ConnectorPulseWindow) {
-			return "listening"
+			return SessionStateListening
 		}
 	}
 	if in.Deliverer != nil && *in.Deliverer == "connector" && in.HeartbeatAt != nil && now.Sub(*in.HeartbeatAt) <= ConnectorPulseWindow {
-		return "listening"
+		return SessionStateListening
 	}
 	if in.InactiveAfterMin > 0 {
 		threshold := time.Duration(in.InactiveAfterMin) * time.Minute
 		if in.LastSeenAt == nil || now.Sub(*in.LastSeenAt) > threshold {
-			return "inactive"
+			return SessionStateInactive
 		}
 	}
-	return "unreachable"
+	return SessionStateUnreachable
 }

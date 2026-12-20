@@ -2072,7 +2072,9 @@ paths:
                   device_code: {}
                   expires_in: {}
                   interval: {}
-                  kind: {}
+                  kind:
+                    type: string
+                    enum: [application, machine]
                   machine: {}
                   user_code: {}
                   verification: {}
@@ -13869,7 +13871,8 @@ components:
                   type: object
                   properties:
                     reliability:
-                      type: object
+                      type: string
+                      enum: [official, observed, assumed]
                     resets_at:
                       type: object
                     scope:
@@ -14230,7 +14233,9 @@ components:
               sessions_open:
                 type: object
         is_operator: {}
-        kind: {}
+        kind:
+          type: string
+          enum: [application, machine]
         merged_into: {}
         name: {}
         retired_at: {}
@@ -16106,7 +16111,9 @@ components:
         delivered_at: {}
         expires_at: {}
         expires_in_s: {}
-        kind: {}
+        kind:
+          type: string
+          enum: [application, machine]
         machine: {}
         machine_active: {}
         polls_count: {}
@@ -16320,7 +16327,9 @@ components:
               age_min: {}
               expires_at: {}
               expires_in_s: {}
-              kind: {}
+              kind:
+                type: string
+                enum: [application, machine]
               machine: {}
               requested_at: {}
               requested_ip: {}
@@ -16657,7 +16666,9 @@ components:
         presence:
           $ref: '#/components/schemas/GuestPresencePayload'
         seen_at: {}
-        state: {}
+        state:
+          type: string
+          enum: [active, expired, revoked, to_activate]
     GuestPresencePayload:
       type: object
     GuestViewPayload:
@@ -17452,7 +17463,9 @@ components:
             properties:
               deprecated: {}
               family: {}
-              level: {}
+              level:
+                type: string
+                enum: [basic, standard, advanced, expert, max]
               machine: {}
               reason: {}
               tool: {}
@@ -17705,7 +17718,9 @@ components:
             type: object
         inventory:
           $ref: '#/components/schemas/InventoryPayload'
-        kind: {}
+        kind:
+          type: string
+          enum: [application, machine]
         machine: {}
         missing_repositories: {}
         repositories:
@@ -19358,7 +19373,9 @@ components:
             type: object
             properties:
               agents: {}
-              kind: {}
+              kind:
+                type: string
+                enum: [application, machine]
               listening: {}
               machine: {}
         next_cursor: {}
@@ -19378,7 +19395,9 @@ components:
             properties:
               tool_account_id: {}
               scope: {}
-              window: {}
+              window:
+                type: string
+                description: Provider-owned quota window name.
               starts_at:
                 description: start of the running period of a window longer than a week, null for the others
                 type: string
@@ -19436,7 +19455,9 @@ components:
                 - amount
                 - percent
               utilization: {}
-              window: {}
+              window:
+                type: string
+                description: Provider-owned quota window name.
         now: {}
         since_min: {}
     QuotasPayload:
@@ -20254,7 +20275,7 @@ components:
           nullable: true
           description: The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project; null when nothing can be started.
           properties:
-            level: {type: string}
+            level: {type: string, enum: [basic, standard, advanced, expert, max]}
             provider: {type: string}
         launches:
           type: array
@@ -20264,7 +20285,7 @@ components:
               id: {type: integer}
               at: {type: string, format: date-time}
               name: {type: string}
-              level: {type: string, description: Empty when a model was imposed.}
+              level: {type: string, enum: ['', basic, standard, advanced, expert, max], description: Empty when a model was imposed.}
               requested_level: {type: string, nullable: true, description: Cognitive level explicitly requested when this session was spawned.}
               model: {type: string}
               effort: {type: string}
@@ -20303,7 +20324,7 @@ components:
               name: {type: string}
               model: {type: string}
               effort: {type: string}
-              level: {type: string, nullable: true}
+              level: {type: string, nullable: true, enum: [basic, standard, advanced, expert, max]}
               requested_level: {type: string, nullable: true, description: Cognitive level explicitly requested when this session was spawned.}
     SelectionPayload:
       type: object
@@ -21430,7 +21451,9 @@ components:
     TokenPayload:
       type: object
       properties:
-        kind: {}
+        kind:
+          type: string
+          enum: [application, machine]
         machine: {}
         publication_key: {}
         replaced: {}
@@ -21511,6 +21534,7 @@ components:
                 - type: 'null'
               state:
                 type: string
+                enum: [absent, confirmed, detected, excluded]
               attached:
                 type: boolean
         main: {}
@@ -21528,7 +21552,8 @@ components:
             reason:
               type: object
             state:
-              type: object
+              type: string
+              enum: ['no', 'yes']
         quotas:
           type: array
           items:
@@ -21984,7 +22009,8 @@ components:
             code:
               type: object
             mode:
-              type: object
+              type: string
+              enum: [agora_only, none, process]
             reason_code:
               type: object
             via:
@@ -22382,6 +22408,9 @@ components:
               input: {}
               launcher: {}
               level:
+                type: string
+                nullable: true
+                enum: [basic, standard, advanced, expert, max]
                 description: Launch intelligence level (basic, standard, advanced, expert, max), falling back to the resolved session level
               machine: {}
               model: {}

@@ -212,21 +212,21 @@ type modelSelectionChoiceJSON struct {
 }
 
 type modelSelectionFallbackJSON struct {
-	Model       string           `json:"model"`
-	Effort      string           `json:"effort"`
-	Tool        string           `json:"tool"`
-	ToolAccount string           `json:"tool_account"`
-	Provider    string           `json:"provider"`
-	Rank        int              `json:"rank"`
-	Slug        string           `json:"slug"`
-	Role        domain.ModelRole `json:"role"`
-	Filling     *float64         `json:"filling"`
+	Model       string                `json:"model"`
+	Effort      string                `json:"effort"`
+	Tool        string                `json:"tool"`
+	ToolAccount string                `json:"tool_account"`
+	Provider    string                `json:"provider"`
+	Rank        int                   `json:"rank"`
+	Slug        string                `json:"slug"`
+	Role        domain.CognitiveLevel `json:"role"`
+	Filling     *float64              `json:"filling"`
 }
 
 type modelSelectionLevelEntryJSON struct {
 	Rank        int                           `json:"rank"`
 	Slug        string                        `json:"slug"`
-	Role        domain.ModelRole              `json:"role"`
+	Role        domain.CognitiveLevel         `json:"role"`
 	Saturated   bool                          `json:"saturated"`
 	Explanation string                        `json:"explanation"`
 	Candidates  []modelSelectionCandidateJSON `json:"candidates"`
@@ -262,7 +262,7 @@ func renderModelSelectionLevelEntry(lv app.ModelSelectionLevelView) modelSelecti
 	entry := modelSelectionLevelEntryJSON{
 		Rank:        lv.Rank,
 		Slug:        lv.Slug,
-		Role:        domain.ModelRole(lv.Role),
+		Role:        domain.CognitiveLevel(lv.Role),
 		Saturated:   lv.Saturated,
 		Explanation: lv.Explanation,
 		Candidates:  candidates,
@@ -296,7 +296,7 @@ func renderModelSelectionLevelEntry(lv app.ModelSelectionLevelView) modelSelecti
 			Provider:    lv.Fallback.Model.Account,
 			Rank:        lv.Fallback.Model.Rank,
 			Slug:        fbRole,
-			Role:        domain.ModelRole(fbRole),
+			Role:        domain.CognitiveLevel(fbRole),
 			Filling:     lv.Fallback.Filling,
 		}
 	}
@@ -468,7 +468,7 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 			ProviderLabel: ta.ProviderLabel,
 			Label:         ta.Label,
 			Type:          ta.Type,
-			BillingTier:   ta.BillingTier,
+			BillingTier:   domain.BillingTier(ta.BillingTier),
 			Tools:         ta.Tools,
 			Identifier:    ta.Identifier,
 			State:         ta.State,

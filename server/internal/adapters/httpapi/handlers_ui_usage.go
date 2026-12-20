@@ -351,6 +351,12 @@ func accumulateUsageSessions(
 			contextMax = resolveContextWindow(modelStr, nil, nil).Value
 		}
 
+		var levelCog *domain.CognitiveLevel
+		if levelVal != nil {
+			lv := domain.CognitiveLevel(*levelVal)
+			levelCog = &lv
+		}
+
 		acc.sessionsOut = append(acc.sessionsOut, uiUsageSessionItem{
 			ID:              r.ID,
 			Code:            usageStrPtr(r.Code),
@@ -365,7 +371,7 @@ func accumulateUsageSessions(
 			Model:           r.Model,
 			Reasoning:       usageStrPtr(sessReasoning),
 			ByReasoning:     sessSlices,
-			Level:           levelVal,
+			Level:           levelCog,
 			Engine:          eng,
 			ToolAccountID:   r.ToolAccountID,
 			Provider:        provider,

@@ -28,9 +28,16 @@ type pulseSessionContext struct {
 	deliveryStates map[int64]domain.DeliverySessionState
 }
 
-func rankPulseAgentState(states []string) string {
-	order := []string{"listening", "busy", domain.SessionStateWillNotAnswer, "hibernated", "unreachable", "inactive"}
-	present := make(map[string]struct{}, len(states))
+func rankPulseAgentState(states []domain.SessionState) domain.SessionState {
+	order := []domain.SessionState{
+		domain.SessionStateListening,
+		domain.SessionStateBusy,
+		domain.SessionStateWillNotAnswer,
+		domain.SessionStateHibernated,
+		domain.SessionStateUnreachable,
+		domain.SessionStateInactive,
+	}
+	present := make(map[domain.SessionState]struct{}, len(states))
 	for _, st := range states {
 		present[st] = struct{}{}
 	}
@@ -39,7 +46,7 @@ func rankPulseAgentState(states []string) string {
 			return candidate
 		}
 	}
-	return "no_session"
+	return domain.SessionStateNoSession
 }
 
 func deliveryBlockedToJSON(reason *string, since *time.Time) *pulseDeliveryBlockedJSON {
@@ -166,7 +173,7 @@ func (rt *Router) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 			deliveryStates: deliveryStates,
 		}
 		sessList := make([]pulseSessionJSON, 0, len(psList))
-		sessStates := make([]string, 0, len(psList))
+		sessStates := make([]domain.SessionState, 0, len(psList))
 		for _, pr := range psList {
 			sessJSON, liveState := buildPulseSessionJSON(pr, sctx)
 			sessStates = append(sessStates, liveState)
@@ -261,7 +268,7 @@ func recordPulseMachineAgent(byMachine map[string]*pulseMachineJSON, machOrder [
 		machOrder = append(machOrder, ar.Machine)
 		byMachine[ar.Machine] = &pulseMachineJSON{
 			Machine:   ar.Machine,
-			Kind:      ar.MachineKind,
+			Kind:      domain.MachineKind(ar.MachineKind),
 			Agents:    []string{},
 			Listening: 0,
 		}
@@ -299,12 +306,12 @@ func extractPulsePresence(presPtr *ports.SessionPresence, isOwned bool) pulsePre
 	return f
 }
 
-func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContext) (pulseSessionJSON, string) {
+func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContext) (pulseSessionJSON, domain.SessionState) {
 	var (
-		liveState    string
+		liveState    domain.SessionState
 		hasDeliverer bool
-		effMode      string
-		wakeupMode   string
+		effMode      domain.EffectiveWakeMode
+		wakeupMode   domain.EffectiveWakeMode
 		wakeupSource string
 		wakeupReason string
 		pf           pulsePresenceFields
@@ -324,17 +331,17 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 	liveState = answer.State
 	if pr.Hibernated {
 		hasDeliverer = true
-		effMode = "on_message"
-		wakeupMode = "on_message"
+		effMode = domain.EffectiveWakeModeOnMessage
+		wakeupMode = domain.EffectiveWakeModeOnMessage
 		wakeupSource = "handoff"
 		wakeupReason = "hibernated — wakes on a human message, a request, a reply or a mention, or an invite"
 	} else {
 		hasDeliverer = pr.Deliverer != nil && *pr.Deliverer == "connector"
-		effMode, wakeupReason = "poll", "no active push deliverer"
+		effMode, wakeupReason = domain.EffectiveWakeModePoll, "no active push deliverer"
 		if hasDeliverer && pr.WakeMode == domain.WakeModePush {
-			effMode, wakeupReason = "push", "delivered by connector"
+			effMode, wakeupReason = domain.EffectiveWakeModePush, "delivered by connector"
 		}
-		wakeupMode = string(pr.WakeMode)
+		wakeupMode = domain.EffectiveWakeMode(pr.WakeMode)
 		wakeupSource = "declaration"
 		pf = extractPulsePresence(presPtr, sctx.isOwned)
 	}
@@ -360,7 +367,7 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 		SessionID:       pr.SessionID,
 		Code:            pr.Code,
 		Role:            nullableStrPtr(pr.Role),
-		State:           domain.SessionState(liveState),
+		State:           liveState,
 		InTurn:          pf.inTurn,
 		WakeMode:        pr.WakeMode,
 		EffectiveMode:   effMode,
@@ -403,7 +410,7 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 	applyPulseOwnedQuadruplet(&out, sctx.isOwned, "", pr.ToolAccountID, pr.AccountProvider, pr.AccountLabel, pr.Model)
 	return out, liveState
 }
-func buildPulseAgentItem(ar ports.PulseAgentRow, isOwned bool, thCount, endedCount int, sessList []pulseSessionJSON, sessStates []string) pulseAgentItemJSON {
+func buildPulseAgentItem(ar ports.PulseAgentRow, isOwned bool, thCount, endedCount int, sessList []pulseSessionJSON, sessStates []domain.SessionState) pulseAgentItemJSON {
 	handleVal := ar.Handle
 	machVal := ar.Machine
 	repoVal := ar.Repo
@@ -420,7 +427,7 @@ func buildPulseAgentItem(ar ports.PulseAgentRow, isOwned bool, thCount, endedCou
 		Repo:            repoVal,
 		CreatedAt:       ar.CreatedAt.UTC().Format(time.RFC3339Nano),
 		LastSeenAt:      ar.LastSeenAt.UTC().Format(time.RFC3339Nano),
-		State:           domain.SessionState(rankPulseAgentState(sessStates)),
+		State:           rankPulseAgentState(sessStates),
 		ThreadsListened: thCount,
 		Sessions:        sessList,
 		SessionsEnded:   endedCount,

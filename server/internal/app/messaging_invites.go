@@ -325,7 +325,7 @@ func (s *MessagingService) loadPendingInviteDecision(txCtx context.Context, acto
 
 // pendingInviteDecision is the outcome of applying one invite decision.
 type pendingInviteDecision struct {
-	newState    string
+	newState    domain.PendingInviteState
 	sysContent  string
 	sysEvent    string
 	evData      []byte
@@ -429,7 +429,7 @@ func (s *MessagingService) applyPendingInviteDecision(txCtx context.Context, act
 }
 
 // addInviteDecisionParticipant adds the invitee and packs the decision outcome.
-func (s *MessagingService) addInviteDecisionParticipant(txCtx context.Context, th domain.Thread, inv domain.PendingAgentInvite, decider resolvedActorIdentity, now time.Time, newState, sysEvent, sysContent string, evData []byte, eventType string) (pendingInviteDecision, error) {
+func (s *MessagingService) addInviteDecisionParticipant(txCtx context.Context, th domain.Thread, inv domain.PendingAgentInvite, decider resolvedActorIdentity, now time.Time, newState domain.PendingInviteState, sysEvent, sysContent string, evData []byte, eventType string) (pendingInviteDecision, error) {
 	p, err := s.addInviteeParticipant(txCtx, th, inv, decider, now)
 	if err != nil {
 		return pendingInviteDecision{}, err
@@ -483,7 +483,7 @@ func (s *MessagingService) seedInviteTargetThreadReceipt(txCtx context.Context, 
 // finalizePendingInviteDecision records the decision, posts its system
 // message and leaves the invitation breadcrumb for approvals.
 func (s *MessagingService) finalizePendingInviteDecision(txCtx context.Context, actor domain.Actor, inv domain.PendingAgentInvite, th domain.Thread, decider resolvedActorIdentity, action string, decision pendingInviteDecision, now time.Time) (domain.Message, error) {
-	updated, err := s.repo.DecidePendingAgentInvite(txCtx, inv.ID, decision.newState, actor.UserID, now)
+	updated, err := s.repo.DecidePendingAgentInvite(txCtx, inv.ID, string(decision.newState), actor.UserID, now)
 	if err != nil {
 		return domain.Message{}, err
 	}

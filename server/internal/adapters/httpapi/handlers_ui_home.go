@@ -64,7 +64,7 @@ func (rt *Router) handleUIMe(w http.ResponseWriter, r *http.Request) {
 			ID:    o.ID,
 			Name:  o.Name,
 			Role:  o.Role,
-			State: o.State,
+			State: domain.OrgAccountState(o.State),
 		})
 	}
 	var primaryOrg *uiMeOrg
@@ -83,7 +83,7 @@ func (rt *Router) handleUIMe(w http.ResponseWriter, r *http.Request) {
 			DisplayName:   profile.User.DisplayName,
 			Email:         profile.User.Email,
 			PlatformAdmin: profile.User.PlatformAdmin,
-			State:         profile.User.State,
+			State:         domain.OrgAccountState(profile.User.State),
 			CreatedAt:     profile.User.CreatedAt.UTC().Format(time.RFC3339Nano),
 		},
 		Organization:  primaryOrg,
@@ -190,7 +190,7 @@ func (rt *Router) handleUINetwork(w http.ResponseWriter, r *http.Request) {
 		machines = append(machines, uiNetworkMachine{
 			ID:             m.ID,
 			Name:           m.Name,
-			Kind:           m.Kind,
+			Kind:           domain.MachineKind(m.Kind),
 			Online:         m.Online,
 			ActiveSessions: m.ActiveSessions,
 		})
@@ -215,7 +215,7 @@ func (rt *Router) handleUINetwork(w http.ResponseWriter, r *http.Request) {
 		threads = append(threads, uiNetworkThread{
 			ID:             th.ID,
 			Subject:        th.Subject,
-			State:          th.State,
+			State:          domain.ThreadState(th.State),
 			MessageCount:   th.MessageCount,
 			LastActivityAt: th.LastActivityAt.UTC().Format(time.RFC3339Nano),
 		})
@@ -227,7 +227,7 @@ func (rt *Router) handleUINetwork(w http.ResponseWriter, r *http.Request) {
 			SourceID:   l.SourceID,
 			TargetType: l.TargetType,
 			TargetID:   l.TargetID,
-			Kind:       l.Kind,
+			Kind:       domain.NetworkLinkKind(l.Kind),
 			Weight:     l.Weight,
 		})
 	}
@@ -292,7 +292,7 @@ func (rt *Router) handleUIActivity(w http.ResponseWriter, r *http.Request) {
 		items = append(items, uiActivityEntry{
 			ID:             e.ID,
 			At:             e.At.UTC().Format(time.RFC3339Nano),
-			ActorKind:      e.ActorKind,
+			ActorKind:      domain.AuditActorKind(e.ActorKind),
 			ActorUserID:    e.ActorUserID,
 			ActorAgentID:   e.ActorAgentID,
 			ActorSessionID: e.ActorSessionID,

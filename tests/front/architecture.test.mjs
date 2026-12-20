@@ -1109,3 +1109,111 @@ test('guardrail 12: JS French identifier declarations never exceed the per-file 
     ),
   );
 });
+
+const CSS_ORDER_PAIRS = [
+  ['header-widgets.css', 'thread-extras.css'],
+  ['thread-extras.css', 'palette-variants.css'],
+  ['palette-variants.css', 'palette-editorial.css'],
+  ['palette-editorial.css', 'thread-participants.css'],
+  ['thread-participants.css', 'thread-wakeups.css'],
+  ['thread-wakeups.css', 'thread-messages.css'],
+  ['thread-messages.css', 'thread-documents.css'],
+  ['thread-documents.css', 'thread-shell.css'],
+  ['thread-shell.css', 'for-you.css'],
+  ['for-you.css', 'composer.css'],
+  ['composer.css', 'account-cards.css'],
+  ['account-cards.css', 'team-sharing.css'],
+  ['team-sharing.css', 'people.css'],
+  ['team-sharing.css', 'machines.css'],
+  ['team-sharing.css', 'subscriptions.css'],
+  ['documents-layer.css', 'decks-screen.css'],
+  ['decks-screen.css', 'decks-reading.css'],
+  ['decks-reading.css', 'decks-margin.css'],
+  ['decks-margin.css', 'decks-changes.css'],
+  ['decks-margin.css', 'unified-document.css'],
+  ['thread-right-column.css', 'thread-rail-docs.css'],
+  ['repositories.css', 'repositories-detail.css'],
+  ['repositories-detail.css', 'repositories-governance.css'],
+  ['plans-header.css', 'plans-ribbon.css'],
+  ['plans-ribbon.css', 'plans-popover.css'],
+  ['people.css', 'people-panels.css'],
+  ['network-view.css', 'network-mobile.css'],
+  ['network-mobile.css', 'network-cockpit.css'],
+];
+
+function stripCssComments(src) {
+  let out = '';
+  let pos = 0;
+  for (;;) {
+    const start = src.indexOf('/*', pos);
+    if (start === -1) {
+      out += src.slice(pos);
+      break;
+    }
+    out += src.slice(pos, start);
+    const end = src.indexOf('*/', start + 2);
+    if (end === -1) break;
+    pos = end + 2;
+  }
+  return out;
+}
+
+test('guardrail 13: CSS cascade order in web/index.html is preserved', () => {
+  const html = stripHtmlComments(readText(INDEX_PATH));
+  const agoraPos = html.indexOf('/static/odea.css');
+  assert.ok(agoraPos >= 0, 'web/index.html must link /static/odea.css');
+  const posBySheet = new Map();
+  for (const sheet of CSS_FILES) {
+    const pos = html.indexOf(`/static/css/${sheet}`);
+    assert.ok(pos > agoraPos, `web/css/${sheet} must be linked after /static/odea.css`);
+    posBySheet.set(sheet, pos);
+  }
+  const violations = [];
+  for (const [before, after] of CSS_ORDER_PAIRS) {
+    const bPos = posBySheet.get(before);
+    const aPos = posBySheet.get(after);
+    if (bPos === undefined || aPos === undefined || !(bPos < aPos)) {
+      violations.push(`${before} must precede ${after}`);
+    }
+  }
+  assert.deepEqual(
+    violations,
+    [],
+    formatArchFailure(
+      violations.join('; '),
+      'CSS <link> cascade order in web/index.html must stay intact',
+      'restore the <link> order in web/index.html',
+      'AGENT_GUIDES/styles.md',
+    ),
+  );
+});
+
+test('guardrail 14: all CSS stylesheets have balanced braces', () => {
+  const targets = [
+    { name: 'odea.css', content: readText(AGORA_CSS_PATH) },
+    ...CSS_FILES.map((f) => ({ name: `css/${f}`, content: readText(path.join(CSS_DIR, f)) })),
+  ];
+  const violations = [];
+  for (const { name, content } of targets) {
+    const cleaned = stripCssComments(content);
+    let opens = 0;
+    let closes = 0;
+    for (let i = 0; i < cleaned.length; i += 1) {
+      if (cleaned[i] === '{') opens += 1;
+      else if (cleaned[i] === '}') closes += 1;
+    }
+    if (opens !== closes) {
+      violations.push(`${name}: ${opens} '{' vs ${closes} '}'`);
+    }
+  }
+  assert.deepEqual(
+    violations,
+    [],
+    formatArchFailure(
+      violations.join('; '),
+      'every CSS stylesheet must have balanced curly braces',
+      'fix the unmatched { or } in the reported stylesheet',
+      'AGENT_GUIDES/styles.md',
+    ),
+  );
+});

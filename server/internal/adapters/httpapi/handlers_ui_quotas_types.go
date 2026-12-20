@@ -61,8 +61,9 @@ type uiQuotaMachineItem struct {
 
 // uiQuotaWindowItem is one quota window row of an account.
 type uiQuotaWindowItem struct {
-	Scope       string                  `json:"scope"`
-	Window      domain.UsageWindowName  `json:"window"`
+	Scope string `json:"scope"`
+	// exception: provider-owned quota window name from free-form SQL column.
+	Window      string                  `json:"window"`
 	Utilization *float64                `json:"utilization"`
 	Unit        domain.QuotaUnit        `json:"unit"`
 	Official    bool                    `json:"official"`
@@ -163,13 +164,14 @@ type uiQuotaForecast struct {
 
 // uiQuotasForecastItem is one window series of GET /api/v3/ui/quotas/forecast.
 type uiQuotasForecastItem struct {
-	ToolAccountID int64                  `json:"tool_account_id"`
-	Scope         string                 `json:"scope"`
-	Window        domain.UsageWindowName `json:"window"`
-	StartsAt      *string                `json:"starts_at"`
-	Readings      []quotaReadingPoint    `json:"readings"`
-	Gaps          [][2]int64             `json:"gaps"`
-	Forecast      *uiQuotaForecast       `json:"forecast"`
+	ToolAccountID int64  `json:"tool_account_id"`
+	Scope         string `json:"scope"`
+	// exception: provider-owned quota window name from free-form SQL column.
+	Window   string              `json:"window"`
+	StartsAt *string             `json:"starts_at"`
+	Readings []quotaReadingPoint `json:"readings"`
+	Gaps     [][2]int64          `json:"gaps"`
+	Forecast *uiQuotaForecast    `json:"forecast"`
 }
 
 // uiQuotasForecastResponse is the top-level forecast payload.
@@ -286,13 +288,14 @@ func enrichQuotaAccountEntry(
 // utilization renders null when the row carried none; resets_at is null when
 // the row had no reset.
 type uiQuotaHistoryPoint struct {
-	AccountID     int64                  `json:"account_id"`
-	ToolAccountID int64                  `json:"tool_account_id"`
-	Scope         string                 `json:"scope"`
-	Window        domain.UsageWindowName `json:"window"`
-	Utilization   *float64               `json:"utilization"`
-	ResetsAt      *string                `json:"resets_at"`
-	MeasuredAt    string                 `json:"measured_at"`
+	AccountID     int64  `json:"account_id"`
+	ToolAccountID int64  `json:"tool_account_id"`
+	Scope         string `json:"scope"`
+	// exception: provider-owned quota window name from free-form SQL column.
+	Window      string   `json:"window"`
+	Utilization *float64 `json:"utilization"`
+	ResetsAt    *string  `json:"resets_at"`
+	MeasuredAt  string   `json:"measured_at"`
 }
 
 // uiQuotaHistoryResponse is the top-level GET /api/v3/ui/quotas/history payload.

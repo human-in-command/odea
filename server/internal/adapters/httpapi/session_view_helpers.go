@@ -169,14 +169,14 @@ func (rt *Router) loadAnswerReadings(ctx context.Context, sessionIDs []int64) ma
 }
 
 // deriveSessionLiveStateFull: the state to show, answer rule included.
-func deriveSessionLiveStateFull(now time.Time, in sessionLiveStateInput) string {
+func deriveSessionLiveStateFull(now time.Time, in sessionLiveStateInput) domain.SessionState {
 	return sessionAnswer(now, in).State
 }
 
 // structuralSessionLiveState: what the runtime alone says — a deliverer, a
 // heartbeat, a presence, a disconnection — before the answer rule looks at the
 // subscription and the measured progress.
-func structuralSessionLiveState(now time.Time, in sessionLiveStateInput) string {
+func structuralSessionLiveState(now time.Time, in sessionLiveStateInput) domain.SessionState {
 	d := domain.StructuralLiveStateInput{
 		EndedAt:          in.EndedAt,
 		Deliverer:        in.Deliverer,
@@ -198,7 +198,7 @@ func structuralSessionLiveState(now time.Time, in sessionLiveStateInput) string 
 	return domain.StructuralSessionLiveState(now, d)
 }
 
-func deriveSessionLiveState(now time.Time, endedAt *time.Time, deliverer *string, heartbeatAt *time.Time, pres *ports.SessionPresence) string {
+func deriveSessionLiveState(now time.Time, endedAt *time.Time, deliverer *string, heartbeatAt *time.Time, pres *ports.SessionPresence) domain.SessionState {
 	return deriveSessionLiveStateFull(now, sessionLiveStateInput{
 		EndedAt:     endedAt,
 		Deliverer:   deliverer,
@@ -347,22 +347,22 @@ func computeActivityAgeAndStale(now time.Time, endedAt *time.Time, pres *ports.S
 // sessionActivityView is the measured activity state of a session.
 // age_s, detail, reliability and since are null when unset.
 type sessionActivityView struct {
-	AgeS        *int    `json:"age_s"`
-	Detail      *string `json:"detail"`
-	Reliability *string `json:"reliability"`
-	Since       *string `json:"since"`
-	Stale       bool    `json:"stale"`
-	State       string  `json:"state"`
+	AgeS        *int                 `json:"age_s"`
+	Detail      *string              `json:"detail"`
+	Reliability *string              `json:"reliability"`
+	Since       *string              `json:"since"`
+	Stale       bool                 `json:"stale"`
+	State       domain.ActivityState `json:"state"`
 }
 
 func buildSessionActivityView(now time.Time, endedAt *time.Time, pres *ports.SessionPresence, rawCaps []byte) (*sessionActivityView, bool) {
 	var actObj *sessionActivityView
 	if pres != nil && pres.ActivityState != "" {
-		outState := domain.NormalizeActivityState(pres.ActivityState)
+		outState := domain.ActivityState(domain.NormalizeActivityState(pres.ActivityState))
 		ageSec, stale := computeActivityAgeAndStale(now, endedAt, pres)
 		detail := nullableStrPtr(pres.ActivityDetail)
 		if stale {
-			outState = "unknown"
+			outState = domain.ActivityStateUnknown
 			detail = nil
 		}
 		actObj = &sessionActivityView{

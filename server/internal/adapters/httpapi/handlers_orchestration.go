@@ -329,7 +329,7 @@ func installationAccountInputs(accounts []rawInstallationAccount) []app.Installa
 			AccountKey:     accKey,
 			AccountLabel:   accLabel,
 			AccountType:    accType,
-			BillingTier:    a.BillingTier,
+			BillingTier:    domain.BillingTier(a.BillingTier),
 			Models:         models,
 			MaxSlots:       a.MaxSlots,
 			AvailableSlots: a.AvailableSlots,
