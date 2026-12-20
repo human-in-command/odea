@@ -11,7 +11,8 @@
 import { activeLayers } from './network-links.js';
 import { armedWakeup, longPeriod, permanentTags, sizeScale } from './network-pure.js';
 import { collectB2SharingModel, nodeVisibleUnderLayers } from './share-pure.js';
-import { sceneWindow, temperature, threadLiveliness, windowCleanH } from './network.js';
+import { sceneWindow, threadLiveliness, windowCleanH } from './network.js';
+import { temperature } from './network-timeline.js';
 import { graph } from './network-graph.js';
 import { humKey, sessKey } from './network-facts.js';
 import { humanThreadIdsByUser } from './human-presence-pure.js';

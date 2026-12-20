@@ -9,7 +9,6 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // -- block --
@@ -381,7 +380,7 @@ func (g *Operations) blockRead(a A) (Output, error) {
 	lines := []string{blockHead(b)}
 	for _, x := range iterable(pyjson.Or(pyjson.Or(r.Get("versions"), r.Get("items")), []any{})) {
 		v := pyjson.Obj(x)
-		t := "── v" + s(v.Get("version")) + " · " + s(words.Wire(words.BlockChange, v.Get("operation"))) + " · " + Who(v.Get("by")) + " · " + HM(v.Get("at"))
+		t := "── v" + s(v.Get("version")) + " · " + s(v.Get("operation")) + " · " + Who(v.Get("by")) + " · " + HM(v.Get("at"))
 		if p, ok := pyjson.Int(v.Get("position")); ok {
 			t += " · position " + strconv.FormatInt(p, 10)
 		}
@@ -406,7 +405,7 @@ func (g *Operations) blockRead(a A) (Output, error) {
 // blockHead: "block #412 · v3 · text · to review · deck #7 · owner · modified
 // HH:MM by …".
 func blockHead(b *pyjson.Object) string {
-	t := "block #" + s(b.Get("id")) + " · v" + s(b.Get("version")) + " · " + s(words.Wire(words.BlockType, b.Get("type"))) + blockStatus(b, choiceLabels(b)) + choicesMark(b) + " · deck #" +
+	t := "block #" + s(b.Get("id")) + " · v" + s(b.Get("version")) + " · " + s(b.Get("type")) + blockStatus(b, choiceLabels(b)) + choicesMark(b) + " · deck #" +
 		s(b.Get("document_id")) + " · " + Who(b.Get("owner")) + " · modified " + HM(b.Get("modified_at")) +
 		" by " + Who(b.Get("modified_by"))
 	if pyjson.Truthy(b.Get("archived")) {

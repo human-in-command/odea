@@ -41,26 +41,17 @@ import { currentContextFilter } from './context-filter.js';
 import { knownState } from './activity-pure.js';
 import { activitySession, workingOnes } from './activity.js';
 import { readSessions } from './session-actions.js';
-import {
-  SLOT_COLORS, REDUCED, HALO_K, STATE_THREAD, LINK_OP, paletteScene, forgetPalette,
-  repoSlot, repoColor, colorsHuman, openGuest, agentColor, colorsThread, fmtNum,
-} from './network-palette.js';
+import { fmtNum } from './network-palette.js';
 import {
   boundReplay, computeThreadLiveliness, createTimeline, renderTimeline, replayCut,
-  resetReplay, stopReading, temperature, temperatureSerie,
+  resetReplay, stopReading,
 } from './network-timeline.js';
 import {
   goUnreachable, onMonitorActivityUpdate, onMonitorFilterChange, renderMonitor,
 } from './network-monitor.js';
 import {
-  loadSessionsPane, renderOvSessions, renderOvThreads, renderSharingDock, threadDiamond,
+  loadSessionsPane, renderOvSessions, renderOvThreads, renderSharingDock,
 } from './network-panels.js';
-
-export {
-  SLOT_COLORS, REDUCED, HALO_K, STATE_THREAD, LINK_OP, paletteScene, forgetPalette,
-  repoSlot, repoColor, colorsHuman, openGuest, agentColor, colorsThread, fmtNum,
-  replayCut, temperature, temperatureSerie, threadDiamond,
-};
 
 // -- the overview --------------------------------------------------------------------------
 
@@ -510,20 +501,10 @@ document.addEventListener('keydown', (ev) => {
   else if (drawer !== null) doCloseDrawer();
 });
 
-// -- liveliness and temperature ------------------------------------------------------------
+// -- liveliness ----------------------------------------------------------------------------
 
 export function threadLiveliness(t, w = filteredWindow()) {
   return computeThreadLiveliness(t, w, graph.thr);
-}
-
-export function colorTemp(T) {
-  const V = graph.V;
-  const E = paletteScene().chaleur;
-  const q = Math.round(Math.max(0, Math.min(1, T)) * 8) / 8;
-  const x = q * (E.length - 1);
-  const i = Math.min(E.length - 2, Math.floor(x));
-  const c = new V.THREE.Color(E[i]).lerp(new V.THREE.Color(E[i + 1]), x - i);
-  return '#' + c.getHexString();
 }
 
 const monitorCtx = {

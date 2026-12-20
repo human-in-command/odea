@@ -396,34 +396,8 @@ func machineToJSON(m domain.Machine) machineRecordJSON {
 	}
 }
 
-type sessionJSON struct {
-	ID            int64                `json:"id"`
-	SessionID     int64                `json:"session_id"`
-	Code          string               `json:"code"`
-	Handle        string               `json:"handle"`
-	Name          string               `json:"name"`
-	AgentType     string               `json:"agent_type"`
-	Adapter       string               `json:"adapter"`
-	SessionKey    *string              `json:"session_key"`
-	PID           *int                 `json:"pid"`
-	Machine       string               `json:"machine"`
-	Repo          string               `json:"repo"`
-	Role          string               `json:"role"`
-	WakeMode      domain.WakeMode      `json:"wake_mode"`
-	RelaunchState domain.RelaunchState `json:"relaunch_state"`
-	StartedAt     string               `json:"started_at"`
-	LastSeenAt    string               `json:"last_seen_at"`
-	// Carries the requester's free-form output_schema JSONB.
-	TaskContract json.RawMessage                    `json:"task_contract,omitempty"`
-	Deliverer    optionalNull[string]               `json:"deliverer,omitzero"`
-	MeasuredAt   optionalNull[string]               `json:"measured_at,omitzero"`
-	Presence     optionalNull[domain.PresenceState] `json:"presence,omitzero"`
-	PresenceNote optionalNull[string]               `json:"presence_note,omitzero"`
-	PresenceAt   optionalNull[string]               `json:"presence_at,omitzero"`
-}
-
-func sessionToJSON(s domain.SessionDetail) sessionJSON {
-	out := sessionJSON{
+func sessionToJSON(s domain.SessionDetail) apiv3.Session {
+	out := apiv3.Session{
 		ID:            s.ID,
 		SessionID:     s.ID,
 		Code:          s.Code,
@@ -437,7 +411,7 @@ func sessionToJSON(s domain.SessionDetail) sessionJSON {
 		Repo:          s.Repo,
 		Role:          s.Role,
 		WakeMode:      s.WakeMode,
-		RelaunchState: domain.RelaunchState(s.RelaunchState),
+		RelaunchState: apiv3.RelaunchState(s.RelaunchState),
 		StartedAt:     s.StartedAt.UTC().Format(time.RFC3339Nano),
 		LastSeenAt:    s.LastSeenAt.UTC().Format(time.RFC3339Nano),
 	}
@@ -450,8 +424,8 @@ func sessionToJSON(s domain.SessionDetail) sessionJSON {
 	return out
 }
 
-func sessionsToJSON(list []domain.SessionDetail) []sessionJSON {
-	out := make([]sessionJSON, 0, len(list))
+func sessionsToJSON(list []domain.SessionDetail) []apiv3.Session {
+	out := make([]apiv3.Session, 0, len(list))
 	for _, s := range list {
 		out = append(out, sessionToJSON(s))
 	}

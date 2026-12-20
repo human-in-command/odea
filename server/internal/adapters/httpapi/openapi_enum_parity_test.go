@@ -126,7 +126,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 	cases := []enumParity{
 		{property: "billing_tier", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllBillingTiers())}},
 		{property: "closed_reason", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllThreadClosedReasons())}},
-		{property: "wake_mode", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllWakeModes())}},
+		{property: "wake_mode", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(apiv3.AllWakeModes())}},
 		{property: "requester_kind", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllRequesterKinds())}},
 		{property: "thread_state", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllThreadStates())}},
 		{property: "trigger", minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllHandoffTriggers())}},

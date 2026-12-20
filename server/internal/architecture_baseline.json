@@ -197,7 +197,7 @@
     "server/internal/adapters/httpapi/handlers_ui_enrollments.go": 1,
     "server/internal/adapters/httpapi/handlers_ui_enrollments_types.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_erase.go": 0,
-    "server/internal/adapters/httpapi/handlers_ui_forge_aliases.go": 3,
+    "server/internal/adapters/httpapi/handlers_ui_forge_aliases.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_helpers.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_home.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_home_types.go": 0,

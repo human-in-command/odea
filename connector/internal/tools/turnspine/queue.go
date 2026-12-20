@@ -166,6 +166,19 @@ func (q *Queue[C]) SetSID(sid int64) {
 	q.mu.Unlock()
 }
 
+// appendEnteredLocked records id in q.entered once (q.mu held).
+func (q *Queue[C]) appendEnteredLocked(id string) {
+	if id == "" {
+		return
+	}
+	for _, e := range q.entered {
+		if e == id {
+			return
+		}
+	}
+	q.entered = append(q.entered, id)
+}
+
 // Deliver: contract.Delivery — queue one message (deduplicated by id).
 func (q *Queue[C]) Deliver(text string, msg map[string]any) error {
 	id, thread := "", ""
@@ -179,12 +192,21 @@ func (q *Queue[C]) Deliver(text string, msg map[string]any) error {
 	}
 	if id != "" && AlreadyAcked(q.hooks, q.key, id) {
 		q.mu.Lock()
-		q.entered = append(q.entered, id)
+		if q.acked == nil {
+			q.acked = map[string]bool{}
+		}
+		q.acked[id] = true
+		q.appendEnteredLocked(id)
 		q.mu.Unlock()
 		RemoveAck(q.hooks, q.key, id)
 		return nil
 	}
 	q.mu.Lock()
+	if id != "" && q.acked[id] {
+		q.appendEnteredLocked(id)
+		q.mu.Unlock()
+		return nil
+	}
 	for _, e := range q.file {
 		if id != "" && e.ID == id {
 			q.mu.Unlock()
@@ -341,7 +363,7 @@ func (q *Queue[C]) TakeInTurn(confirmWait time.Duration) ([]Entry, string) {
 	batch, rest, note := q.hooks.FitBatch(q.file)
 	q.file = rest
 	q.hands++
-	hand := fmt.Sprintf("%d-%d", time.Now().UnixNano(), q.hands)
+	hand := fmt.Sprintf("%d-%d-%s", time.Now().UnixNano(), q.hands, handNonce())
 	q.handed = append(q.handed, handedEntry{name: hand, at: time.Now(), wait: confirmWait, batch: batch})
 	af := q.afterFunc
 	q.mu.Unlock()

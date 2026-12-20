@@ -16,7 +16,7 @@ import { editorialSilverMat } from './network-metal.js';
 import { fadeIsland, islandTexture, plateTexture } from './network-plates.js';
 import { graph } from './network-graph.js';
 import { nodeVisibleUnderLayers } from './share-pure.js';
-import { paletteScene } from './network.js';
+import { paletteScene } from './network-palette.js';
 import { rendered } from './network-renders.js';
 import { reposTints } from './network-g5-facts.js';
 import { sieve } from './network-sieve.js';
