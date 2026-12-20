@@ -21,14 +21,17 @@ func TestMissingCredentialAndHiddenDefaultAccount(t *testing.T) {
 		t.Fatal("anthropic must require a credential")
 	}
 
-	if !InstallationMissingCredential(Installation{Tool: "claude-code"}) {
-		t.Fatal("claude-code without account must report missing credential")
+	if !InstallationMissingCredential(Installation{Tool: "claude-code", Capabilities: []byte(`{"credential_missing":true}`)}) {
+		t.Fatal("claude-code with credential_missing and no account must report missing credential")
 	}
-	if InstallationMissingCredential(Installation{Tool: "opencode"}) {
+	if InstallationMissingCredential(Installation{Tool: "claude-code"}) {
+		t.Fatal("claude-code without credential_missing flag must not report missing credential")
+	}
+	if InstallationMissingCredential(Installation{Tool: "opencode", Capabilities: []byte(`{"credential_missing":true}`)}) {
 		t.Fatal("opencode without account must not report missing credential")
 	}
 	accID := int64(42)
-	if InstallationMissingCredential(Installation{Tool: "claude-code", ToolAccountID: &accID}) {
+	if InstallationMissingCredential(Installation{Tool: "claude-code", ToolAccountID: &accID, Capabilities: []byte(`{"credential_missing":true}`)}) {
 		t.Fatal("claude-code with ToolAccountID must not report missing credential")
 	}
 

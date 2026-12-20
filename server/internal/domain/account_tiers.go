@@ -231,8 +231,8 @@ func DefaultAccountBillingTier(provider string) BillingTier {
 	return ""
 }
 
-// InstallationMissingCredential reports whether an installation has no bound
-// account even though its tool's provider requires a credential.
+// InstallationMissingCredential reports whether an installation declared a
+// missing credential and has no bound account for a provider that requires one.
 func InstallationMissingCredential(inst Installation) bool {
 	prov := ProviderOfTool(inst.Tool)
 	if prov == "" || IsKeylessProvider(prov) {
@@ -241,7 +241,19 @@ func InstallationMissingCredential(inst Installation) bool {
 	if inst.ToolAccountID != nil && *inst.ToolAccountID > 0 {
 		return false
 	}
-	return len(inst.Accounts) == 0
+	if len(inst.Accounts) > 0 {
+		return false
+	}
+	if len(inst.Capabilities) == 0 {
+		return false
+	}
+	var caps struct {
+		CredentialMissing bool `json:"credential_missing"`
+	}
+	if json.Unmarshal(inst.Capabilities, &caps) != nil {
+		return false
+	}
+	return caps.CredentialMissing
 }
 
 // IsHiddenDefaultAccount reports whether a legacy `<provider>:default` row for
