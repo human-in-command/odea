@@ -155,7 +155,7 @@ func (rt *Router) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
 	for _, rej := range res.Rejected {
 		entry := connectorWaitRejectedJSON{
 			SessionID: rej.SessionID,
-			Code:      domain.WaitRejectedCode(rej.Code),
+			Code:      rej.Code,
 			Cause:     rej.Cause,
 		}
 		if rej.Successor != nil {
