@@ -249,3 +249,56 @@ func TestOpenAPIResponseEnumFields(t *testing.T) {
 		}
 	}
 }
+
+// TestResponseClosedListFields walks the response structs of ALL routes under
+// /api/v3 (including routes with several response types) and fails on any
+// closed-list field name (`state`, `kind`, `status`, `level`, `access_mode`,
+// `billing_tier`, ...) still typed as plain string without a written
+// `// exception: <reason>` comment.
+func TestResponseClosedListFields(t *testing.T) {
+	t.Parallel()
+	pkg, err := webcontract.Load(".")
+	if err != nil {
+		t.Fatalf("load httpapi: %v", err)
+	}
+	fields, err := webcontract.ClosedListStringFields(pkg, "/api/v3")
+	if err != nil {
+		t.Fatalf("walk closed-list string fields: %v", err)
+	}
+	// Lot H1 and pre-existing schema-less routes exempted by name until their lots land.
+	pendingOtherLots := map[string]bool{
+		"caller_me.go":                        true,
+		"handlers_admin_console.go":           true,
+		"handlers_admin_telemetry.go":         true,
+		"handlers_admin_telemetry_dto.go":     true,
+		"handlers_auth_enrollment.go":         true,
+		"handlers_health_dto.go":              true,
+		"handlers_installation_enrollment.go": true,
+		"handlers_machines_dto.go":            true,
+		"handlers_orchestration_delivery.go":  true,
+		"handlers_orchestration_dto.go":       true,
+		"handlers_orchestration_runtime.go":   true,
+		"handlers_pulse_dto.go":               true,
+		"handlers_ui_home_types.go":           true,
+		"handlers_ui_invitations.go":          true,
+		"handlers_ui_launch.go":               true,
+		"handlers_ui_machine_choices.go":      true,
+		"handlers_ui_operations.go":           true,
+		"handlers_ui_sessions_list_types.go":  true,
+		"handlers_ui_usage_types.go":          true,
+		"incidents.go":                        true,
+		"levels_panel.go":                     true,
+		"newcomer_guide.go":                   true,
+		"presence.go":                         true,
+		"session_capabilities_dto.go":         true,
+		"session_view_helpers.go":             true,
+		"thread_detail_dto.go":                true,
+		"ui_overview_types.go":                true,
+	}
+	for _, f := range fields {
+		if pendingOtherLots[f.File] {
+			continue
+		}
+		t.Errorf("unexplained plain string closed-list field: %s", f)
+	}
+}

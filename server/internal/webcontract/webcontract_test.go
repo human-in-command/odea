@@ -55,7 +55,7 @@ func (f *fakeImporter) Import(path string) (*types.Package, error) {
 func fixture(t *testing.T, src string) *Package {
 	t.Helper()
 	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "api.go", src, 0)
+	file, err := parser.ParseFile(fset, "api.go", src, parser.ParseComments)
 	if err != nil {
 		t.Fatalf("parse fixture: %v", err)
 	}
