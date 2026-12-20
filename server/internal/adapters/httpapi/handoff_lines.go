@@ -60,7 +60,7 @@ func (rt *Router) shareHandoffLines(ctx context.Context, viewerUserID int64, ite
 			if err != nil {
 				continue
 			}
-			l.item.EventData = canonicalRawJSON(b)
+			l.item.EventData = servedEventData(canonicalRawJSON(b))
 		}
 	}
 }
