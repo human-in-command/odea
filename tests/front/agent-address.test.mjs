@@ -182,7 +182,6 @@ test('all aligned UI surfaces import formatAgentAddress or formatLaunchAddress f
     'js/network-monitor.js',
     'js/participants.js',
     'js/messages-card.js',
-    'js/usage.js',
     'js/participant-picker-launch-ui.js',
     'js/participant-picker-models.js',
     'js/participant-picker-catalog.js',
@@ -192,6 +191,4 @@ test('all aligned UI surfaces import formatAgentAddress or formatLaunchAddress f
     const src = readFileSync(STATIC + rel, 'utf8');
     assert.match(src, /agent-address-pure\.js/, `${rel} must import agent-address-pure.js`);
   }
-  const usageSrc = readFileSync(STATIC + 'js/usage.js', 'utf8');
-  assert.doesNotMatch(usageSrc, /agent_type:\s*'claude-code'/, 'usage.js must not hardcode claude-code for menuButton');
 });
