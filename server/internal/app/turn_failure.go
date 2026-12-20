@@ -119,9 +119,12 @@ func (s *OrchestrationService) ReportTurnFailure(ctx context.Context, actor doma
 		// none and keeps today's behaviour (never a success to clear it).
 		if known && in.Kind != "" {
 			stateCause := cause
-			if kind == apiv3.TurnFailureModelGone {
+			switch kind {
+			case apiv3.TurnFailureModelGone:
 				// the state carries what to do, before the cause
 				stateCause = strings.TrimSpace(domain.ModelGoneHint) + " " + cause
+			case apiv3.TurnFailureQuota:
+				stateCause = strings.TrimSpace(domain.QuotaHint) + " " + cause
 			}
 			if txErr := s.repo.SetTurnFailureBlockage(txCtx, sess.ID, stateCause, string(kind), now); txErr != nil {
 				return txErr
@@ -292,11 +295,15 @@ func (s *OrchestrationService) ReportTurnFailure(ctx context.Context, actor doma
 	return TurnFailureResult{Said: len(posted) > 0}, nil
 }
 
-// failureLine: the cause line plus, for a withdrawn model, what to do.
+// failureLine: the cause line plus, for a withdrawn model or a reached usage
+// limit, what to do.
 func failureLine(cause, tool, machine string, signIn bool, kind apiv3.TurnFailureKind) string {
 	line := domain.TurnFailureLine(cause, tool, machine, signIn)
 	if kind == apiv3.TurnFailureModelGone {
 		line += domain.ModelGoneHint
+	}
+	if kind == apiv3.TurnFailureQuota {
+		line += domain.QuotaHint
 	}
 	return line
 }
