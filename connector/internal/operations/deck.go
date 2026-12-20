@@ -28,7 +28,6 @@ import (
 	"strings"
 
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // -- review deck --
@@ -49,7 +48,7 @@ func (g *Operations) work(a A, _ *string) (Output, error) {
 			body.Set("audience", dest)
 		}
 		if a.v("display") != nil {
-			body.Set("display", words.Wire(words.Display, a.v("display")))
+			body.Set("display", a.v("display"))
 		}
 		if a.b("pin") {
 			body.Set("pinned", true)
