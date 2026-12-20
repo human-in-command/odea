@@ -427,3 +427,42 @@ func TestLastAssistantText(t *testing.T) {
 		t.Fatalf("multiple assistant parts: got %q", got)
 	}
 }
+
+func TestFinishServerDoesNotOverrideStreamText(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	errs := filepath.Join(dir, "t.err")
+	out := filepath.Join(dir, "t.out")
+	serverPath, _ := turnFiles(errs)
+	if err := os.WriteFile(out, []byte(outputOK), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	end, ok := beginSend(errs, "msg_03")
+	if !ok {
+		t.Fatal("beginSend failed")
+	}
+	end()
+	payload := `[
+		{"info":{"id":"msg_03","role":"user"},"parts":[{"type":"text","text":"[odea-hand:9-1 msgs:77]\n\nsteer"}]},
+		{"info":{"id":"msg_04","role":"assistant","parentID":"msg_03","time":{"completed":9}},"parts":[{"type":"text","text":"other"}]}
+	]`
+	o := helperOptions{
+		serverFile: serverPath,
+		out:        out,
+		quiet:      time.Millisecond,
+		hc: &http.Client{Transport: fakeTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(payload))}, nil
+		})},
+	}
+	finishServer(o, "http://127.0.0.1:5000", "pw", false, make(chan struct{}))
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), `"odea_text"`) {
+		t.Fatalf("stream already had text, must not emit odea_text: %s", b)
+	}
+	if r := ParseOutput(string(b)); r.Text != "pong" {
+		t.Fatalf("got %q, want %q", r.Text, "pong")
+	}
+}

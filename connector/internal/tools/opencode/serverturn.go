@@ -358,13 +358,13 @@ func finishServer(o helperOptions, url, pw string, runFailed bool, stop <-chan s
 		r = ParseOutput(string(b))
 	}
 	// No message was posted to this turn (the connector leaves a trace of the first send,
-	// whichever side of the closing it falls): nothing to wait for; only fetch the
-	// assistant's text when the run's own stream missed it.
+	// whichever side of the closing it falls): nothing to wait for, and no server read
+	// unless the run's own stream missed the turn's text.
 	if !anySend(o.serverFile) {
 		text := ""
 		if !runFailed && r.Session != "" && r.Steps > 0 && r.Text == "" {
 			if msgs, err := fetchMessages(hc, url, pw, r.Session, pollLimit); err == nil {
-				text = lastAssistantText(msgs)
+				text = maskSecret(lastAssistantText(msgs), pw)
 			}
 		}
 		appendAnswered(o.out, r.Session, nil, text)
@@ -405,8 +405,8 @@ func finishServer(o helperOptions, url, pw string, runFailed bool, stop <-chan s
 		return
 	}
 	text := ""
-	if !runFailed {
-		text = lastAssistantText(msgs)
+	if !runFailed && r.Text == "" {
+		text = maskSecret(lastAssistantText(msgs), pw)
 	}
 	appendAnswered(o.out, sid, msgs, text)
 }
