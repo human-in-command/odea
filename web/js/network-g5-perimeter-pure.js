@@ -124,8 +124,9 @@ function peerTargetAngle(peerAngles, p) {
   return null;
 }
 
-/** The angular sector of each team, and of the standalone peers (one each, or one shared arc). */
 /**
+ * The angular sector of each team, and of the standalone peers (one each, or one shared arc).
+ *
  * @param {Array<Record<string, any>>} teams
  * @param {Array<Record<string, any>>} standalonePeers
  * @param {Map<*, number> | null} teamAngles
@@ -229,8 +230,9 @@ function perimeterSpecs(teams, standalonePeers, teamAngles, peerAngles, satR, rI
   return { teamSpecs, standaloneArc, standaloneSpecs };
 }
 
-/** Whether any quarter needs a staggered two-tier arc (> 6 people or tight arc). */
 /**
+ * Whether any quarter needs a staggered two-tier arc (> 6 people or tight arc).
+ *
  * @param {Array<{team: Record<string, any>, aStart: number, aEnd: number}>} teamSpecs
  * @param {number} satR
  * @param {number} baseOrbitR

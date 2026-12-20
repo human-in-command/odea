@@ -102,8 +102,9 @@ function g5PerimeterTargets(m, islandByRepo) {
   return { teamAngles, peerAngles };
 }
 
-/** Places the sessions of others on their owner's satellite circle; returns those with no satellite. */
 /**
+ * Places the sessions of others on their owner's satellite circle; returns those with no satellite.
+ *
  * @param {Array<Record<string, any>>} extSessions
  * @param {Map<string, Record<string, any>>} satByName
  * @param {Measures} r
@@ -142,8 +143,9 @@ function g5PlaceOnSatellites(extSessions, satByName, r, posS) {
   return unmatchedExt;
 }
 
-/** Places the lent agents inside their team quarter; those whose quarter is missing join `unmatchedExt`. */
 /**
+ * Places the lent agents inside their team quarter; those whose quarter is missing join `unmatchedExt`.
+ *
  * @param {Array<Record<string, any>>} lentSessions
  * @param {Map<*, Record<string, any>>} quarterById
  * @param {Measures} r
@@ -164,8 +166,9 @@ function g5PlaceLentSessions(lentSessions, quarterById, r, posS, unmatchedExt) {
   }
 }
 
-/** Moves one agent's column to (x, z) and records its head. */
 /**
+ * Moves one agent's column to (x, z) and records its head.
+ *
  * @param {PosMap} posS
  * @param {Measures} r
  * @param {Record<string, any>} n
@@ -178,8 +181,9 @@ function g5PlaceColumn(posS, r, n, x, z) {
   posS.set(n.id, { x, y: t.y, z, h: t.h });
 }
 
-/** The bite of an island lending agents to ONE team, and the neighbors it pushes aside; returns the lent agents by repository. */
 /**
+ * The bite of an island lending agents to ONE team, and the neighbors it pushes aside; returns the lent agents by repository.
+ *
  * @param {Array<Record<string, any>>} lentSessions
  * @param {Array<Record<string, any>>} displayIslands
  * @param {Map<*, Record<string, any>>} displayByRepo
@@ -220,8 +224,9 @@ function g5BiteLentIslands(lentSessions, displayIslands, displayByRepo, quarterB
   return lentByRepo;
 }
 
-/** What a straddling island pushes aside glides too. */
 /**
+ * What a straddling island pushes aside glides too.
+ *
  * @param {Record<string, any>} glide
  * @param {number} glided
  * @param {Array<Record<string, any>>} displayIslands
@@ -242,8 +247,9 @@ function g5GlideShown(glide, glided, displayIslands, lentByRepo, r, posS) {
   }
 }
 
-/** Places the sessions with no satellite and no quarter side by side under the perimeter. */
 /**
+ * Places the sessions with no satellite and no quarter side by side under the perimeter.
+ *
  * @param {Array<Record<string, any>>} unmatchedExt
  * @param {Record<string, any>} b2
  * @param {Measures} r
@@ -267,8 +273,7 @@ function g5PlaceUnmatched(unmatchedExt, b2, r, posS) {
  * anchored across refreshes), the team quarters, the satellite circles and the outer ring —
  * and on them the lent agents, the sessions of others, and what a straddling island pushes
  * aside, glide included.
- */
-/**
+ *
  * @param {Record<string, any>} m
  * @param {Array<Record<string, any>>} O
  * @param {PosMap} posS
