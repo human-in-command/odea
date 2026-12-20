@@ -160,3 +160,7 @@ func TestHandleUISetSessionEffort_DelegatesToOrchestrationService(t *testing.T) 
 		t.Fatalf("expected machine wake events on actions_machine_6 and connector_machine_6, got %+v", bus.events)
 	}
 }
+
+func (*f1StubOrchRepo) GetActionByID(context.Context, int64) (domain.Action, error) {
+	return domain.Action{}, domain.ErrNotFound
+}

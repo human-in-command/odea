@@ -112,9 +112,9 @@ func TestHandoffKeepsTheLevelOfTheLaunch(t *testing.T) {
 	if rankOf(capped) != domain.StandardRank || capped.Level != "" {
 		t.Fatalf("a max launch level was taken back: model %q (rank %d), level %q recorded", capped.Model, rankOf(capped), capped.Level)
 	}
-	// Nor is it recorded for the wake-up of a sleeping session.
-	if kept := svc.keptSetupHandoff(ctx, sess); kept.Level != "" {
-		t.Fatalf("a max launch level was kept for the wake-up: %q", kept.Level)
+	// A max launch level is not kept; falling asleep deduces the level of the running model instead.
+	if kept := svc.keptSetupHandoff(ctx, sess); kept.Level != "standard" {
+		t.Fatalf("wake-up kept level %q, want standard (deduced from running model, not max)", kept.Level)
 	}
 
 	// A launch that recorded no model cannot be told from a changed one: nothing is kept.

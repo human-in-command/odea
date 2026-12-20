@@ -73,6 +73,18 @@ type stubOrchRepo struct {
 	nextActionID int64
 }
 
+func (r *stubOrchRepo) GetActionByID(_ context.Context, actionID int64) (domain.Action, error) {
+	for _, act := range r.created {
+		if act.ID == actionID {
+			return act, nil
+		}
+	}
+	if act, ok := r.spawnActions[actionID]; ok {
+		return act, nil
+	}
+	return domain.Action{}, domain.ErrNotFound
+}
+
 // No account is suspended in these scenarios (#121 reads the owner's accounts).
 func (r *stubOrchRepo) ListQuotasByOwner(_ context.Context, _ int64) ([]domain.QuotaWindow, error) {
 	return nil, nil
