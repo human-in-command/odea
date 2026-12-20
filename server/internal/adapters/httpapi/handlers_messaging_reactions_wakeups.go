@@ -252,9 +252,9 @@ func (rt *Router) handleDeleteWakeup(w http.ResponseWriter, r *http.Request) {
 }
 
 type wakeupPresentation struct {
-	NextLabel     any
+	NextLabel     *string
 	EndLabel      string
-	FinishedLabel any
+	FinishedLabel *string
 	MaxTimes      int
 	Cadence       string
 }
@@ -363,14 +363,14 @@ func (o *optionalInt64) UnmarshalJSON(data []byte) error {
 
 func buildWakeupPresentation(now, firstAt, endsAt time.Time, intervalSec *int, days string, nextAt, finishedAt *time.Time, loc *time.Location) wakeupPresentation {
 	loc = domain.LocationOrUTC(loc)
-	var nextLabel any
+	var nextLabel *string
 	if nextAt != nil {
-		nextLabel = formatWakeupClockLabel(*nextAt, now, loc)
+		nextLabel = ptrOf(formatWakeupClockLabel(*nextAt, now, loc))
 	}
 	endLabel := formatWakeupClockLabel(endsAt, now, loc)
-	var finishedLabel any
+	var finishedLabel *string
 	if finishedAt != nil {
-		finishedLabel = formatWakeupClockLabel(*finishedAt, now, loc)
+		finishedLabel = ptrOf(formatWakeupClockLabel(*finishedAt, now, loc))
 	}
 	firstLabel := formatWakeupClockLabel(firstAt, now, loc)
 	maxTimes := 1
@@ -456,33 +456,33 @@ func formatRequestStatusLine(recipient, state string, etaMin *int, result *strin
 }
 
 type wakeupJSON struct {
-	ID              int64  `json:"id"`
-	ThreadID        int64  `json:"thread_id"`
-	Number          int    `json:"number"`
-	Body            string `json:"body"`
-	FirstFireAt     string `json:"first_fire_at"`
-	FirstAtTime     string `json:"first_at_time"`
-	IntervalSeconds *int   `json:"interval_seconds"`
-	Days            any    `json:"days"`
-	EndsAt          string `json:"ends_at"`
-	NextFireAt      any    `json:"next_fire_at"`
-	NextAt          any    `json:"next_at"`
-	NextLabel       any    `json:"next_label"`
-	FireCount       int    `json:"fire_count"`
-	Times           int    `json:"times"`
-	MaxTimes        int    `json:"max_times"`
-	MaxFires        int    `json:"max_fires"`
-	Cadence         string `json:"cadence"`
-	EndLabel        string `json:"end_label"`
-	FinishedLabel   any    `json:"finished_label"`
-	LastFiredAt     any    `json:"last_fired_at"`
-	LastAtTime      any    `json:"last_at_time"`
-	SetBy           any    `json:"set_by"`
-	SetAt           string `json:"set_at"`
-	SetOn           string `json:"set_on"`
-	State           string `json:"state"`
-	EndReason       any    `json:"end_reason"`
-	FinishedAt      any    `json:"finished_at"`
+	ID              int64              `json:"id"`
+	ThreadID        int64              `json:"thread_id"`
+	Number          int                `json:"number"`
+	Body            string             `json:"body"`
+	FirstFireAt     string             `json:"first_fire_at"`
+	FirstAtTime     string             `json:"first_at_time"`
+	IntervalSeconds *int               `json:"interval_seconds"`
+	Days            *string            `json:"days"`
+	EndsAt          string             `json:"ends_at"`
+	NextFireAt      *string            `json:"next_fire_at"`
+	NextAt          *string            `json:"next_at"`
+	NextLabel       *string            `json:"next_label"`
+	FireCount       int                `json:"fire_count"`
+	Times           int                `json:"times"`
+	MaxTimes        int                `json:"max_times"`
+	MaxFires        int                `json:"max_fires"`
+	Cadence         string             `json:"cadence"`
+	EndLabel        string             `json:"end_label"`
+	FinishedLabel   *string            `json:"finished_label"`
+	LastFiredAt     *string            `json:"last_fired_at"`
+	LastAtTime      *string            `json:"last_at_time"`
+	SetBy           *string            `json:"set_by"`
+	SetAt           string             `json:"set_at"`
+	SetOn           string             `json:"set_on"`
+	State           domain.WakeupState `json:"state"`
+	EndReason       *string            `json:"end_reason"`
+	FinishedAt      *string            `json:"finished_at"`
 }
 
 type createWakeupPayload struct {

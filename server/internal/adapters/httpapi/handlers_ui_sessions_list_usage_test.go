@@ -45,7 +45,7 @@ func TestBuildUISessionItemExposesUsage(t *testing.T) {
 	if got := *usage.Requests; got != 42 {
 		t.Fatalf("unexpected request count: %d", got)
 	}
-	if item.BillingTier == nil || *item.BillingTier != string(domain.BillingTierPaid) {
+	if item.BillingTier == nil || *item.BillingTier != domain.BillingTierPaid {
 		t.Fatalf("unexpected billing tier: %#v", item.BillingTier)
 	}
 	if item.Metrics == nil {

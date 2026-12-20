@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+// uiAuthFactorItem is one item of GET /api/v3/ui/auth-factors: either a
+// stored uiAuthFactor or the no-DB uiAuthFactorFallback.
+type uiAuthFactorItem interface {
+	isUIAuthFactorItem()
+}
+
 // uiAuthFactor is one row of GET /api/v3/ui/auth-factors. label and synced
 // appear only for passkeys (label is "" when the stored label is null);
 // last_used_at is present and null when the factor was never used.
@@ -21,17 +27,21 @@ type uiAuthFactor struct {
 	LastUsedAt *string `json:"last_used_at"`
 }
 
+func (uiAuthFactor) isUIAuthFactorItem() {}
+
 // uiAuthFactorFallback is the single item served when no database is
 // configured: exactly {"kind":"code"}.
 type uiAuthFactorFallback struct {
 	Kind string `json:"kind"`
 }
 
+func (uiAuthFactorFallback) isUIAuthFactorItem() {}
+
 // uiAuthFactorsResponse is the top-level answer of GET /api/v3/ui/auth-factors.
 type uiAuthFactorsResponse struct {
-	Items             []any  `json:"items"`
-	PasskeysAvailable bool   `json:"passkeys_available"`
-	Domain            string `json:"domain"`
+	Items             []uiAuthFactorItem `json:"items"`
+	PasskeysAvailable bool               `json:"passkeys_available"`
+	Domain            string             `json:"domain"`
 }
 
 // passkeyData is the stored JSON of a passkey factor; only backed_up is read.
@@ -112,7 +122,7 @@ func (rt *Router) handleUIAuthFactors(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	items := make([]any, 0)
+	items := make([]uiAuthFactorItem, 0)
 	if rt.deps.DB != nil {
 		factors, err := rt.loadAuthFactors(r.Context(), actor.UserID)
 		if err != nil {

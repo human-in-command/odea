@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -136,7 +135,7 @@ type adminRefusalsResponseJSON struct {
 	Items      []authRefusalEntryJSON `json:"items"`
 	Total      int64                  `json:"total"`
 	HasMore    bool                   `json:"has_more"`
-	NextCursor any                    `json:"next_cursor"`
+	NextCursor *string                `json:"next_cursor"`
 }
 
 func (rt *Router) handleAdminRefusals(w http.ResponseWriter, r *http.Request) {
@@ -207,9 +206,9 @@ func (rt *Router) handleAdminRefusals(w http.ResponseWriter, r *http.Request) {
 	}
 
 	hasMore := int64(offset+len(items)) < total
-	var nextCursor any
+	var nextCursor *string
 	if hasMore {
-		nextCursor = strconv.Itoa(offset + len(items))
+		nextCursor = ptrOf(strconv.Itoa(offset + len(items)))
 	}
 	WriteJSON(w, http.StatusOK, adminRefusalsResponseJSON{
 		Items:      items,
@@ -235,7 +234,7 @@ type adminWriteRefusalsResponseJSON struct {
 	Items      []writeRefusalEntryJSON `json:"items"`
 	Total      int64                   `json:"total"`
 	HasMore    bool                    `json:"has_more"`
-	NextCursor any                     `json:"next_cursor"`
+	NextCursor *string                 `json:"next_cursor"`
 }
 
 func (rt *Router) handleAdminWriteRefusals(w http.ResponseWriter, r *http.Request) {
@@ -322,9 +321,9 @@ func (rt *Router) handleAdminWriteRefusals(w http.ResponseWriter, r *http.Reques
 	}
 
 	hasMore := int64(offset+len(items)) < total
-	var nextCursor any
+	var nextCursor *string
 	if hasMore {
-		nextCursor = strconv.Itoa(offset + len(items))
+		nextCursor = ptrOf(strconv.Itoa(offset + len(items)))
 	}
 	WriteJSON(w, http.StatusOK, adminWriteRefusalsResponseJSON{
 		Items:      items,
@@ -351,7 +350,7 @@ func (rt *Router) loadAdminMachineActiveTokens(ctx context.Context, machineIDs [
 				activeTokens[machID] = &adminMachineTokenJSON{
 					IssuedAt:   issuedAt.UTC().Format(time.RFC3339Nano),
 					IssuedVia:  issuedVia,
-					LastUsedAt: nullableTime(lastUsedAt),
+					LastUsedAt: nullableTimeStr(lastUsedAt),
 					UsesCount:  usesCount,
 					LastIP:     lastIP,
 				}
@@ -409,7 +408,7 @@ func (rt *Router) loadAdminMachineIdentities(ctx context.Context, machineIDs []i
 					Repo:              repo,
 					SessionsOpen:      sessOpen,
 					SessionsListening: sessListening,
-					LastSeenAt:        nullableTime(lastSeen),
+					LastSeenAt:        nullableTimeStr(lastSeen),
 				})
 			}
 		}
@@ -505,11 +504,11 @@ func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Req
 		}
 		for i, s := range list {
 			if cm, ok := metaByID[s.ID]; ok {
-				items[i].Deliverer, _ = json.Marshal(cm.deliverer)
-				items[i].MeasuredAt, _ = json.Marshal(nullableTime(cm.measuredAt))
+				items[i].Deliverer = optPtr(cm.deliverer)
+				items[i].MeasuredAt = optPtr(nullableTimeStr(cm.measuredAt))
 			} else {
-				items[i].Deliverer = json.RawMessage("null")
-				items[i].MeasuredAt = json.RawMessage("null")
+				items[i].Deliverer = optNull[string]()
+				items[i].MeasuredAt = optNull[string]()
 			}
 		}
 	}

@@ -1,0 +1,2 @@
+# Frozen differences between server/api/openapi.v3.yaml and the settings routes of the code.
+# The list only shrinks; see AGENT_GUIDES/api-contract.md.

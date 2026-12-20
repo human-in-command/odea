@@ -49,23 +49,43 @@ func rawSubMap(m map[string]json.RawMessage, keys ...string) map[string]json.Raw
 }
 
 type capabilityEntryJSON struct {
-	State       string          `json:"state"`
-	Kind        string          `json:"kind"`
-	Reason      json.RawMessage `json:"reason"`
-	Level       string          `json:"level"`
-	Via         *string         `json:"via,omitempty"`
-	Reliability *string         `json:"reliability,omitempty"`
-	Precision   *string         `json:"precision,omitempty"`
-	Modes       json.RawMessage `json:"modes,omitempty"`
+	State       domain.CapabilityAnswerState `json:"state"`
+	Kind        string                       `json:"kind"`
+	Reason      *string                      `json:"reason"`
+	ReasonCode  *string                      `json:"reason_code"`
+	Level       domain.CapabilityLevel       `json:"level"`
+	Via         *string                      `json:"via,omitempty"`
+	Reliability *domain.QuotaReliability     `json:"reliability,omitempty"`
+	Precision   *string                      `json:"precision,omitempty"`
+	Modes       json.RawMessage              `json:"modes,omitempty"`
+}
+
+// presentCapabilityEntry is a declared capability: reason null, at its level.
+func presentCapabilityEntry(level string) capabilityEntryJSON {
+	return capabilityEntryJSON{State: domain.CapabilityAnswerYes, Kind: "yes", Level: domain.CapabilityLevel(level)}
+}
+
+// absentCapabilityEntry is an absent capability with its reason as text.
+func absentCapabilityEntry(kind, reason, level string) capabilityEntryJSON {
+	return missingCapabilityEntry(kind, unescapedJSON(reason), level)
+}
+
+// codedAbsentCapabilityEntry is an absent capability the server decided: the code travels
+// alone and reason is null.
+func codedAbsentCapabilityEntry(kind apiv3.CapabilityAbsenceKind, level string, code domain.NoticeCode) capabilityEntryJSON {
+	return capabilityEntryJSON{State: domain.CapabilityAnswerNo, Kind: string(kind), ReasonCode: ptrOf(string(code)), Level: domain.CapabilityLevel(level)}
+}
+
+// reasonText is the reason as text; "" when it is null or not a string.
+func (e capabilityEntryJSON) reasonText() string {
+	if e.Reason == nil {
+		return ""
+	}
+	return *e.Reason
 }
 
 func buildPresentCapabilityEntryFromRaw(key string, rawVal json.RawMessage) capabilityEntryJSON {
-	entry := capabilityEntryJSON{
-		State:  "yes",
-		Kind:   "yes",
-		Reason: json.RawMessage("null"),
-		Level:  capabilityLevel(key),
-	}
+	entry := presentCapabilityEntry(capabilityLevel(key))
 	var vm map[string]json.RawMessage
 	if json.Unmarshal(rawVal, &vm) != nil || vm == nil {
 		return entry
@@ -74,7 +94,8 @@ func buildPresentCapabilityEntryFromRaw(key string, rawVal json.RawMessage) capa
 		entry.Via = &via
 	}
 	if rel := normalizeReliability(stringFromRawMap(vm, "reliability", "fiabilite")); rel != "" {
-		entry.Reliability = &rel
+		r := domain.QuotaReliability(rel)
+		entry.Reliability = &r
 	}
 	if prec := stringFromRawMap(vm, "precision"); prec != "" {
 		entry.Precision = &prec
@@ -85,13 +106,19 @@ func buildPresentCapabilityEntryFromRaw(key string, rawVal json.RawMessage) capa
 	return entry
 }
 
+// missingCapabilityEntry is the entry of an absent capability: when the connector's reason
+// is a tool decision code, the code travels alone and reason is null; otherwise reason is the
+// connector's free text.
 func missingCapabilityEntry(kind string, whyRaw json.RawMessage, level string) capabilityEntryJSON {
-	return capabilityEntryJSON{
-		State:  "no",
-		Kind:   kind,
-		Reason: whyRaw,
-		Level:  level,
+	reason := decodeJSONStringPtr(whyRaw)
+	entry := capabilityEntryJSON{State: domain.CapabilityAnswerNo, Kind: kind, Reason: reason, Level: domain.CapabilityLevel(level)}
+	if reason != nil {
+		if code := domain.NoticeCodeFromConnectorReason(*reason); code != "" {
+			entry.Reason = nil
+			entry.ReasonCode = ptrOf(string(code))
+		}
 	}
+	return entry
 }
 
 func resolveMissingCapabilityKindFromRaw(key, reason string, missingKinds, missingCodes map[string]json.RawMessage) apiv3.CapabilityAbsenceKind {
@@ -117,45 +144,42 @@ func resolveMissingCapabilityKindFromRaw(key, reason string, missingKinds, missi
 	return inferMissingCapabilityKind(reason)
 }
 
-func rewriteCapabilityReasonNotDeclared(caps any) any {
-	b, err := json.Marshal(caps)
-	if err != nil {
-		return caps
+func capsToRawMap(caps map[string]capabilityEntryJSON) map[string]json.RawMessage {
+	if caps == nil {
+		return nil
 	}
-	var m map[string]json.RawMessage
-	if json.Unmarshal(b, &m) != nil || m == nil {
-		return caps
+	out := make(map[string]json.RawMessage, len(caps))
+	for cid, entry := range caps {
+		if b, err := json.Marshal(entry); err == nil {
+			out[cid] = b
+		}
 	}
-	changed := false
-	for cid, rawEntry := range m {
-		var e map[string]json.RawMessage
-		if json.Unmarshal(rawEntry, &e) != nil || e == nil {
-			continue
-		}
-		rawReason, ok := e["reason"]
-		if !ok {
-			continue
-		}
-		var reason string
-		if json.Unmarshal(rawReason, &reason) != nil || reason != "not declared: no active connector" {
-			continue
-		}
-		e["reason"] = json.RawMessage(`"not declared"`)
-		nb, err := json.Marshal(e)
+	return out
+}
+
+func rewriteCapabilityReasonNotDeclared(caps map[string]capabilityEntryJSON) map[string]json.RawMessage {
+	if caps == nil {
+		return nil
+	}
+	out := make(map[string]json.RawMessage, len(caps))
+	for cid, entry := range caps {
+		b, err := json.Marshal(entry)
 		if err != nil {
 			continue
 		}
-		m[cid] = nb
-		changed = true
+		if entry.ReasonCode != nil && *entry.ReasonCode == string(domain.NoticeNoActiveConnector) {
+			var e map[string]json.RawMessage
+			if json.Unmarshal(b, &e) == nil && e != nil {
+				e["reason_code"] = json.RawMessage(`"` + string(domain.NoticeNotDeclared) + `"`)
+				if nb, err := json.Marshal(e); err == nil {
+					out[cid] = nb
+					continue
+				}
+			}
+		}
+		out[cid] = b
 	}
-	if !changed {
-		return caps
-	}
-	out, err := json.Marshal(m)
-	if err != nil {
-		return caps
-	}
-	return json.RawMessage(out)
+	return out
 }
 
 type installationModelJSON struct {
@@ -173,7 +197,7 @@ type overviewQuotaJSON struct {
 	Window      string   `json:"window"`
 	Utilization *float64 `json:"utilization"`
 	Unit        string   `json:"unit"`
-	ResetsAt    any      `json:"resets_at"`
+	ResetsAt    *string  `json:"resets_at"`
 	MeasuredAt  string   `json:"measured_at"`
 	Source      string   `json:"source"`
 	Reliability string   `json:"reliability"`
@@ -188,13 +212,13 @@ type overviewAliasJSON struct {
 }
 
 type toolAccountMachineEntryJSON struct {
-	Machine   string   `json:"machine"`
-	Tools     []string `json:"tools"`
-	SeenAt    *string  `json:"seen_at"`
-	Error     *string  `json:"error"`
-	ErrorCode *string  `json:"error_code"`
-	State     string   `json:"state"`
-	Attached  bool     `json:"attached"`
+	Machine   string               `json:"machine"`
+	Tools     []string             `json:"tools"`
+	SeenAt    *string              `json:"seen_at"`
+	Error     *string              `json:"error"`
+	ErrorCode *apiv3.QuotaReadCode `json:"error_code"`
+	State     string               `json:"state"`
+	Attached  bool                 `json:"attached"`
 }
 
 type overviewToolAccountJSON struct {
@@ -202,15 +226,15 @@ type overviewToolAccountJSON struct {
 	Provider              string                        `json:"provider"`
 	ProviderLabel         string                        `json:"provider_label"`
 	Label                 string                        `json:"label"`
-	Type                  string                        `json:"type"`
+	Type                  domain.ToolAccountType        `json:"type"`
 	BillingTier           string                        `json:"billing_tier"`
 	DetectedBillingTier   string                        `json:"detected_billing_tier"`
-	BillingTierOverride   any                           `json:"billing_tier_override"`
+	BillingTierOverride   *string                       `json:"billing_tier_override"`
 	EffectiveBillingTier  string                        `json:"effective_billing_tier"`
-	BillingTierOverrideAt any                           `json:"billing_tier_override_at"`
-	PreferredTool         any                           `json:"preferred_tool"`
+	BillingTierOverrideAt *string                       `json:"billing_tier_override_at"`
+	PreferredTool         *string                       `json:"preferred_tool"`
 	CreatedAt             string                        `json:"created_at"`
-	Plan                  any                           `json:"plan"`
+	Plan                  *string                       `json:"plan"`
 	ManualOnly            bool                          `json:"manual_only"`
 	Suspended             bool                          `json:"suspended"`
 	AutoPick              bool                          `json:"auto_pick"`
@@ -219,7 +243,7 @@ type overviewToolAccountJSON struct {
 	Supervised            bool                          `json:"supervised"`
 	StableIdentifier      bool                          `json:"stable_identifier"`
 	LocalTo               *string                       `json:"local_to"`
-	Main                  any                           `json:"main"`
+	Main                  *string                       `json:"main"`
 	QuotaReadable         uiQuotaReadable               `json:"quota_readable"`
 	Machines              []toolAccountMachineEntryJSON `json:"machines"`
 	Attached              []overviewAliasJSON           `json:"attached"`
@@ -242,38 +266,38 @@ type machineWakeupJSON struct {
 }
 
 type machineSessionItemJSON struct {
-	SessionID         int64             `json:"session_id"`
-	Code              string            `json:"code"`
-	Handle            string            `json:"handle"`
-	AgentType         string            `json:"agent_type"`
-	WakeMode          string            `json:"wake_mode"`
-	Wakeup            machineWakeupJSON `json:"wakeup"`
-	Waiting           any               `json:"waiting"`
-	VocabularyVersion int               `json:"vocabulary_version"`
-	Declaration       any               `json:"declaration"`
-	Source            any               `json:"source"`
-	Capabilities      any               `json:"capabilities"`
-	Metrics           any               `json:"metrics"`
-	Role              any               `json:"role"`
-	Repo              string            `json:"repo"`
-	Adapter           string            `json:"adapter"`
-	ColorSlot         int               `json:"color_slot"`
-	ColorHex          any               `json:"color_hex"`
-	Name              string            `json:"name"`
-	Machine           string            `json:"machine"`
-	State             string            `json:"state"`
-	Presence          *string           `json:"presence"`
-	PresenceNote      *string           `json:"presence_note"`
-	PresenceAt        any               `json:"presence_at"`
-	StartedAt         string            `json:"started_at"`
-	LastSeenAt        string            `json:"last_seen_at"`
-	ToolAccountID     *int64            `json:"tool_account_id"`
-	Provider          any               `json:"provider"`
-	AccountLabel      any               `json:"account_label"`
-	Model             *string           `json:"model"`
-	Shell             *string           `json:"shell"`
-	Spaces            *[]string         `json:"spaces,omitempty"`
-	AllSpaces         *bool             `json:"all_spaces,omitempty"`
+	SessionID         int64                      `json:"session_id"`
+	Code              string                     `json:"code"`
+	Handle            string                     `json:"handle"`
+	AgentType         string                     `json:"agent_type"`
+	WakeMode          domain.WakeMode            `json:"wake_mode"`
+	Wakeup            machineWakeupJSON          `json:"wakeup"`
+	Waiting           *string                    `json:"waiting"`
+	VocabularyVersion int                        `json:"vocabulary_version"`
+	Declaration       *capabilityDeclarationJSON `json:"declaration"`
+	Source            *string                    `json:"source"`
+	Capabilities      map[string]json.RawMessage `json:"capabilities"`
+	Metrics           sessionMetricsView         `json:"metrics"`
+	Role              *string                    `json:"role"`
+	Repo              string                     `json:"repo"`
+	Adapter           string                     `json:"adapter"`
+	ColorSlot         int                        `json:"color_slot"`
+	ColorHex          *string                    `json:"color_hex"`
+	Name              string                     `json:"name"`
+	Machine           string                     `json:"machine"`
+	State             string                     `json:"state"`
+	Presence          *string                    `json:"presence"`
+	PresenceNote      *string                    `json:"presence_note"`
+	PresenceAt        *string                    `json:"presence_at"`
+	StartedAt         string                     `json:"started_at"`
+	LastSeenAt        string                     `json:"last_seen_at"`
+	ToolAccountID     *int64                     `json:"tool_account_id"`
+	Provider          *string                    `json:"provider"`
+	AccountLabel      *string                    `json:"account_label"`
+	Model             *string                    `json:"model"`
+	Shell             *string                    `json:"shell"`
+	Spaces            *[]string                  `json:"spaces,omitempty"`
+	AllSpaces         *bool                      `json:"all_spaces,omitempty"`
 }
 
 func setSessionItemSpaces(item *machineSessionItemJSON, set domain.SpaceSet) {
@@ -301,14 +325,14 @@ func keepContextSessions(items []machineSessionItemJSON, mode string) []machineS
 }
 
 type inventoryToolJSON struct {
-	Tool          string          `json:"tool"`
-	State         string          `json:"state"`
-	Installed     bool            `json:"installed"`
-	Version       json.RawMessage `json:"version"`
-	SourceVersion json.RawMessage `json:"source_version"`
-	Family        string          `json:"family"`
-	Level         int             `json:"level"`
-	Deprecated    bool            `json:"deprecated"`
+	Tool          string  `json:"tool"`
+	State         string  `json:"state"`
+	Installed     bool    `json:"installed"`
+	Version       *string `json:"version"`
+	SourceVersion *string `json:"source_version"`
+	Family        string  `json:"family"`
+	Level         int     `json:"level"`
+	Deprecated    bool    `json:"deprecated"`
 }
 
 type inventoryRootJSON struct {
@@ -318,10 +342,10 @@ type inventoryRootJSON struct {
 }
 
 type inventoryAccountJSON struct {
-	Provider         string          `json:"provider"`
-	Label            json.RawMessage `json:"label"`
-	State            string          `json:"state"`
-	StableIdentifier json.RawMessage `json:"stable_identifier"`
+	Provider         string  `json:"provider"`
+	Label            *string `json:"label"`
+	State            string  `json:"state"`
+	StableIdentifier *string `json:"stable_identifier"`
 }
 
 type machineInventoryJSON struct {
@@ -334,8 +358,8 @@ type machineConnectorJSON struct {
 	Version     string          `json:"version"`
 	Fingerprint string          `json:"fingerprint"`
 	Contract    json.RawMessage `json:"contract"`
-	DeclaredAt  json.RawMessage `json:"declared_at"`
-	SeenAt      any             `json:"seen_at"`
+	DeclaredAt  *string         `json:"declared_at"`
+	SeenAt      *string         `json:"seen_at"`
 	Alive       bool            `json:"alive"`
 }
 
@@ -347,9 +371,9 @@ type machineInstallationJSON struct {
 	ToolAccountID     *int64                          `json:"tool_account_id"`
 	Capabilities      map[string]capabilityEntryJSON  `json:"capabilities"`
 	Declaration       map[string]json.RawMessage      `json:"declaration"`
-	AgoraModel        any                             `json:"agora_model"`
+	AgoraModel        *string                         `json:"agora_model"`
 	ModelDescriptions map[string]modelDescriptionJSON `json:"model_descriptions"`
-	MeasuredAt        any                             `json:"measured_at"`
+	MeasuredAt        *string                         `json:"measured_at"`
 	TestedMinVersion  *string                         `json:"tested_min_version"`
 	TestedMaxVersion  *string                         `json:"tested_max_version"`
 	CompatStatus      string                          `json:"compat_status"`
@@ -372,23 +396,23 @@ type machineRepositoryJSON struct {
 }
 
 type machineOverviewJSON struct {
-	ID                  int64                     `json:"id"`
-	Machine             string                    `json:"machine"`
-	Mine                bool                      `json:"mine"`
-	Kind                string                    `json:"kind"`
-	System              any                       `json:"system"`
-	Connector           *machineConnectorJSON     `json:"connector"`
-	AccessCut           bool                      `json:"access_cut"`
-	Capabilities        any                       `json:"capabilities"`
-	Roots               []string                  `json:"roots"`
-	Inventory           *machineInventoryJSON     `json:"inventory"`
-	Installations       []machineInstallationJSON `json:"installations"`
-	Sessions            []machineSessionItemJSON  `json:"sessions"`
-	Repositories        []machineRepositoryJSON   `json:"repositories"`
-	MissingRepositories int                       `json:"missing_repositories"`
-	RepositoriesToCheck int                       `json:"repositories_to_check"`
-	ToConfirm           int                       `json:"to_confirm"`
-	ToolAccounts        []int64                   `json:"tool_accounts"`
-	Owner               *string                   `json:"owner,omitempty"`
-	LaunchesElsewhere   *bool                     `json:"launches_elsewhere,omitempty"`
+	ID                  int64                          `json:"id"`
+	Machine             string                         `json:"machine"`
+	Mine                bool                           `json:"mine"`
+	Kind                string                         `json:"kind"`
+	System              json.RawMessage                `json:"system"`
+	Connector           *machineConnectorJSON          `json:"connector"`
+	AccessCut           bool                           `json:"access_cut"`
+	Capabilities        map[string]capabilityEntryJSON `json:"capabilities"`
+	Roots               []string                       `json:"roots"`
+	Inventory           *machineInventoryJSON          `json:"inventory"`
+	Installations       []machineInstallationJSON      `json:"installations"`
+	Sessions            []machineSessionItemJSON       `json:"sessions"`
+	Repositories        []machineRepositoryJSON        `json:"repositories"`
+	MissingRepositories int                            `json:"missing_repositories"`
+	RepositoriesToCheck int                            `json:"repositories_to_check"`
+	ToConfirm           int                            `json:"to_confirm"`
+	ToolAccounts        []int64                        `json:"tool_accounts"`
+	Owner               *string                        `json:"owner,omitempty"`
+	LaunchesElsewhere   *bool                          `json:"launches_elsewhere,omitempty"`
 }

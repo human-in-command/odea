@@ -65,10 +65,10 @@ func buildLaunchedWelcomeBirth(act *ports.WelcomeLaunchAction) domain.WelcomeBir
 		out.Model = &v
 	}
 	if v := jsonString(params, "modele_source", "model_source"); v != "" {
-		norm := normalizeModelSource(v)
+		norm := domain.LaunchModelSource(normalizeModelSource(v))
 		out.ModelSource = &norm
 	} else if out.Model == nil {
-		src := "tool"
+		src := domain.LaunchModelSourceTool
 		out.ModelSource = &src
 	}
 	out.LevelFallback = levelFallbackOf(params)
@@ -218,7 +218,7 @@ func parseWelcomeStale(m map[string]any) []domain.WelcomeStaleItem {
 					continue
 				}
 				item := domain.WelcomeStaleItem{
-					Kind:       jsonString(obj, "kind", "genre"),
+					Kind:       domain.CapabilityStaleKind(jsonString(obj, "kind", "genre")),
 					Path:       jsonString(obj, "path", "chemin"),
 					Repository: jsonString(obj, "repository", "depot"),
 					Lines:      welcomeStaleLines(obj),

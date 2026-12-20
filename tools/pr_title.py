@@ -14,6 +14,7 @@ Allowed types: feat, fix, perf, refactor, docs, ci, chore, test.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 from dataclasses import dataclass
 import os
 import re
@@ -36,9 +37,14 @@ _LENIENT_TITLE_RE = re.compile(
     r"^(?P<type>[a-z]+)(?:\([^)]+\))?(?P<breaking>!)?:\s+(?P<rest>.+)$"
 )
 _TRAILING_ISSUE_RE = re.compile(r"^(?P<summary>.+?)\s+\(#(?P<issue>\d+)\)$")
-_BREAKING_HEADING_RE = re.compile(r"(?im)^##[ \t]+Breaking[ \t]*\r?$")
 _NEXT_HEADING_RE = re.compile(r"(?m)^#{1,6}[ \t]+")
 _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+_UNIT_TEST_SUFFIXES: tuple[str, ...] = (
+    "_test.go",
+    ".test.mjs",
+    ".test.js",
+    "_test.py",
+)
 
 
 @dataclass(frozen=True)
@@ -91,22 +97,47 @@ def parse_title(title: str, *, allow_scope: bool = False) -> ParsedTitle | None:
     )
 
 
-def extract_breaking_section(body: str) -> str:
-    """Return the cleaned text under `## Breaking`, or empty string if absent/empty."""
+def extract_section(body: str, heading: str) -> str:
+    """Return the cleaned text under `## <heading>`, or empty string if absent/empty."""
     if not body:
         return ""
-    match = _BREAKING_HEADING_RE.search(body)
+    match = re.search(rf"(?im)^##[ \t]+{re.escape(heading)}[ \t]*\r?$", body)
     if not match:
         return ""
 
     after = body[match.end() :]
     next_heading = _NEXT_HEADING_RE.search(after)
     section = after[: next_heading.start()] if next_heading else after
-    cleaned = _HTML_COMMENT_RE.sub("", section).strip()
-    return cleaned
+    return _HTML_COMMENT_RE.sub("", section).strip()
 
 
-def validate_pr(title: str, body: str) -> list[str]:
+def extract_breaking_section(body: str) -> str:
+    """Return the cleaned text under `## Breaking`, or empty string if absent/empty."""
+    return extract_section(body, "Breaking")
+
+
+def extract_no_unit_test_section(body: str) -> str:
+    """Return the cleaned text under `## No unit test`, or empty string if absent/empty."""
+    return extract_section(body, "No unit test")
+
+
+def is_unit_test_file(path: str) -> bool:
+    """Return True when path is a unit test file (Go, frontend MJS/JS, or Python)."""
+    normalized = path.strip().replace("\\", "/").lstrip("./")
+    if not normalized or normalized.startswith("tests/contract/"):
+        return False
+    name = normalized.rsplit("/", 1)[-1]
+    if name.endswith(_UNIT_TEST_SUFFIXES):
+        return True
+    return name.startswith("test_") and name.endswith(".py")
+
+
+def validate_pr(
+    title: str,
+    body: str,
+    *,
+    changed_files: Sequence[str] | None = None,
+) -> list[str]:
     """Validate PR title and description; returns a list of error messages."""
     errors: list[str] = []
     parsed = parse_title(title, allow_scope=False)
@@ -134,6 +165,16 @@ def validate_pr(title: str, body: str) -> list[str]:
                 "section in the PR description explaining what callers or operators must change."
             )
 
+    if parsed.type == "fix" and changed_files is not None:
+        if not any(is_unit_test_file(path) for path in changed_files):
+            if not extract_no_unit_test_section(body):
+                errors.append(
+                    "Fix PR must add or change a unit test "
+                    "(*_test.go, *.test.mjs, *.test.js, *_test.py), "
+                    "or include a non-empty '## No unit test' section explaining why no unit test is possible.\n"
+                    "  See AGENT_GUIDES/axioms.md (axiom 14) and AGENT_GUIDES/testing.md."
+                )
+
     return errors
 
 
@@ -153,12 +194,27 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="PR description body (defaults to PR_BODY environment variable)",
     )
+    check_cmd.add_argument(
+        "--changed-files",
+        default=None,
+        help="Newline-separated list of changed files (defaults to PR_CHANGED_FILES env var)",
+    )
 
     args = parser.parse_args(argv)
     if args.cmd == "check":
         title = args.title if args.title is not None else os.environ.get("PR_TITLE", "")
         body = args.body if args.body is not None else os.environ.get("PR_BODY", "")
-        errors = validate_pr(title, body)
+        raw_changed = (
+            args.changed_files
+            if args.changed_files is not None
+            else os.environ.get("PR_CHANGED_FILES")
+        )
+        changed_files = (
+            [line for line in raw_changed.splitlines() if line.strip()]
+            if raw_changed is not None
+            else None
+        )
+        errors = validate_pr(title, body, changed_files=changed_files)
         if errors:
             for err in errors:
                 print(f"ERROR: {err}", file=sys.stderr)

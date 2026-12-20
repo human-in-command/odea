@@ -14,6 +14,7 @@ import (
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 // TestWarmHibernateLifecycleAndAtomicWakePG17 exercises the full three-step
@@ -314,7 +315,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT state, end_reason FROM wakeups WHERE id = $1`, wakeupID).Scan(&wkState, &wkEndReason); err != nil {
 		t.Fatalf("query wakeup state: %v", err)
 	}
-	if wkState != domain.WakeupStateDone {
+	if wkState != string(domain.WakeupStateDone) {
 		t.Fatalf("wakeup state = %q (reason=%v), want done (not stopped/missing_recipient)", wkState, wkEndReason)
 	}
 	var h2State string
@@ -687,10 +688,10 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 		t.Fatalf("spawn count after self message = %d, want 0", spawnCountAfterSelfMsg)
 	}
 
-	// 3. CloseSession(..., "detached") and RemoveExpiredSessionFromThreads must
+	// 3. CloseSession(..., SessionEndSessionLeft) and RemoveExpiredSessionFromThreads must
 	// preserve thread_participants, creator, and fixed mandate intact.
-	if _, err := sessRepo.CloseSession(ctx, sessID, "detached", baseNow); err != nil {
-		t.Fatalf("CloseSession(detached): %v", err)
+	if _, err := sessRepo.CloseSession(ctx, sessID, apiv3.SessionEndSessionLeft, baseNow); err != nil {
+		t.Fatalf("CloseSession(session_left): %v", err)
 	}
 	expiredRemoved, err := workerRepo.RemoveExpiredSessionFromThreads(ctx, ports.WorkerExpiredSession{
 		SessionID:   sessID,

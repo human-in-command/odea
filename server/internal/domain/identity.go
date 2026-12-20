@@ -201,11 +201,11 @@ type Session struct {
 	Role          string
 	SessionKey    string
 	Adapter       string
-	WakeMode      string
+	WakeMode      WakeMode
 	StartedAt     time.Time
 	LastSeenAt    time.Time
 	EndedAt       *time.Time
-	EndReason     string
+	EndReason     apiv3.SessionEndReason
 	RelaunchState string
 	PID           *int
 	CWD           string

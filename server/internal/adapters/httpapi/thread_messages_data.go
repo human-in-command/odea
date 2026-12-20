@@ -128,33 +128,39 @@ type messageExtraNeeds struct {
 	handles, bareNames []string
 }
 
+func decodeEvidenceSlice(raw []byte) []messageEvidenceJSON {
+	if len(raw) == 0 {
+		return []messageEvidenceJSON{}
+	}
+	var items []json.RawMessage
+	if json.Unmarshal(raw, &items) != nil || items == nil {
+		return []messageEvidenceJSON{}
+	}
+	out := make([]messageEvidenceJSON, 0, len(items))
+	for _, it := range items {
+		var obj map[string]json.RawMessage
+		var ev messageEvidenceJSON
+		if json.Unmarshal(it, &obj) == nil && obj != nil && json.Unmarshal(it, &ev) == nil {
+			out = append(out, ev)
+			continue
+		}
+		var s string
+		if json.Unmarshal(it, &s) == nil && s != "" {
+			out = append(out, messageEvidenceJSON{Command: s})
+		}
+	}
+	return out
+}
+
 // decodeMessageExtraJSON decodes the JSON columns of a message's extras, with
 // the empty defaults the wire shape needs.
 func decodeMessageExtraJSON(ex *messageExtra, evRaw, secRaw, optRaw, evtRaw []byte) {
-	if len(evRaw) > 0 {
-		_ = json.Unmarshal(evRaw, &ex.evidence)
-	}
-	if ex.evidence == nil {
-		ex.evidence = []any{}
-	}
-	if len(secRaw) > 0 {
-		_ = json.Unmarshal(secRaw, &ex.secretLike)
-	}
-	if ex.secretLike == nil {
-		ex.secretLike = []any{}
-	}
-	if len(optRaw) > 0 {
-		var parsed any
-		if json.Unmarshal(optRaw, &parsed) == nil {
-			ex.options = parsed
-		}
-	}
+	ex.evidence = decodeEvidenceSlice(evRaw)
+	ex.secretLike = decodeStringSlice(secRaw)
+	ex.options = canonicalRawJSON(optRaw)
 	if len(evtRaw) > 0 {
 		ex.eventDataRaw = append([]byte(nil), evtRaw...)
-		var parsed any
-		if json.Unmarshal(evtRaw, &parsed) == nil {
-			ex.eventData = parsed
-		}
+		ex.eventData = canonicalRawJSON(evtRaw)
 	}
 }
 
@@ -256,9 +262,9 @@ func (rt *Router) loadMessageSecrets(ctx context.Context, threadID int64, d *mes
 			var erasedReason *string
 			var expiresAt time.Time
 			if sRows.Scan(&mid, &recCnt, &gotCnt, &erasedAt, &erasedReason, &expiresAt) == nil {
-				st := "pending"
+				st := domain.MessageSecretState(domain.MessageSecretStatePending)
 				if erasedAt != nil {
-					st = "erased"
+					st = domain.MessageSecretStateErased
 				}
 				sObj := messageSecretResponse{
 					ErasedAt:   nullableTimeStr(erasedAt),

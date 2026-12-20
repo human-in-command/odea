@@ -1,5 +1,11 @@
 package httpapi
 
+import (
+	"encoding/json"
+
+	"odea/server/internal/domain"
+)
+
 // messageItemResponse is one message of a page of messages on the wire. Fields
 // follow the sorted JSON names, the order the former map encoder used. The
 // fields marked omitempty are absent unless the message has them.
@@ -14,10 +20,10 @@ type messageItemResponse struct {
 	DeletedBy        *string                    `json:"deleted_by"`
 	DeletedReason    *string                    `json:"deleted_reason"`
 	Delivery         *messageDeliveryResponse   `json:"delivery,omitempty"`
-	Display          string                     `json:"display,omitempty"`
-	Event            string                     `json:"event,omitempty"`
-	EventData        any                        `json:"event_data,omitempty"`
-	Evidence         []any                      `json:"evidence"`
+	Display          domain.MessageDisplay      `json:"display,omitempty"`
+	Event            domain.MessageEvent        `json:"event,omitempty"`
+	EventData        json.RawMessage            `json:"event_data,omitempty"`
+	Evidence         []messageEvidenceJSON      `json:"evidence"`
 	External         *messageExternalResponse   `json:"external,omitempty"`
 	Files            []messageFileResponse      `json:"files"`
 	For              *agentIdentityResponse     `json:"for"`
@@ -25,8 +31,8 @@ type messageItemResponse struct {
 	HiddenAt         *string                    `json:"hidden_at"`
 	HiddenBy         *string                    `json:"hidden_by"`
 	ID               int64                      `json:"id"`
-	Kind             string                     `json:"kind"`
-	Options          any                        `json:"options"`
+	Kind             domain.MessageKind         `json:"kind"`
+	Options          json.RawMessage            `json:"options"`
 	Reactions        []reactionGroupJSON        `json:"reactions"`
 	Recommended      *int                       `json:"recommended"`
 	RemovedAt        *string                    `json:"removed_at"`
@@ -34,10 +40,20 @@ type messageItemResponse struct {
 	ReplyToDefaulted bool                       `json:"reply_to_defaulted"`
 	Request          *messageRequestResponse    `json:"request"`
 	Secret           *messageSecretResponse     `json:"secret,omitempty"`
-	SecretLike       []any                      `json:"secret_like"`
+	SecretLike       []string                   `json:"secret_like"`
 	Summary          *string                    `json:"summary"`
 	ThreadID         int64                      `json:"thread_id"`
 	WithdrawnAt      *string                    `json:"withdrawn_at"`
+}
+
+// messageEvidenceJSON is a command evidence block attached to a message.
+type messageEvidenceJSON struct {
+	Command   string  `json:"command,omitempty"`
+	ExitCode  *int    `json:"exit_code,omitempty"`
+	Host      string  `json:"host,omitempty"`
+	Output    *string `json:"output,omitempty"`
+	RanAt     *string `json:"ran_at,omitempty"`
+	Truncated *bool   `json:"truncated,omitempty"`
 }
 
 // messageAttachmentResponse is the attachment of a message; deck_id is absent
@@ -64,12 +80,12 @@ type messageFileResponse struct {
 // messageSecretResponse is the metadata of a secret entrusted in a message;
 // never the plaintext.
 type messageSecretResponse struct {
-	ErasedAt   *string `json:"erased_at"`
-	ExpiresAt  string  `json:"expires_at"`
-	Reason     *string `json:"reason"`
-	Received   int     `json:"received"`
-	Recipients int     `json:"recipients"`
-	State      string  `json:"state"`
+	ErasedAt   *string                   `json:"erased_at"`
+	ExpiresAt  string                    `json:"expires_at"`
+	Reason     *string                   `json:"reason"`
+	Received   int                       `json:"received"`
+	Recipients int                       `json:"recipients"`
+	State      domain.MessageSecretState `json:"state"`
 }
 
 // messageDeliveryResponse is the delivery of one of the operator's messages:
@@ -90,7 +106,7 @@ type messageExternalResponse struct {
 // and recipients carry the same list.
 type messageRequestResponse struct {
 	Announcement *announcementResponse `json:"announcement,omitempty"`
-	Options      any                   `json:"options,omitempty"`
+	Options      json.RawMessage       `json:"options,omitempty"`
 	Recipients   []requestStatusJSON   `json:"recipients"`
 	Recommended  *int                  `json:"recommended,omitempty"`
 	Statuses     []requestStatusJSON   `json:"statuses"`
@@ -106,7 +122,7 @@ type messagesPageResponse struct {
 	Reactions    map[string][]reactionGroupJSON      `json:"reactions"`
 	ReadsFrom    int64                               `json:"reads_from"`
 	ReceivedUpto *int64                              `json:"received_upto"`
-	Refs         any                                 `json:"refs,omitempty"`
+	Refs         *textRefsResponse                   `json:"refs,omitempty"`
 	Secrets      map[string]messageSecretResponse    `json:"secrets,omitempty"`
 	Total        int                                 `json:"total"`
 }

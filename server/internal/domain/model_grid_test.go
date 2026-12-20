@@ -462,18 +462,18 @@ func TestVibeGridLines(t *testing.T) {
 		t.Errorf("vibe.json provider = %q, want mistral", file.Provider)
 	}
 	wantLines := map[string]ModelFileLine{
-		"mistral-large-4-0":        {Model: "mistral-large-4-0", Level: "advanced"},
-		"mistral-large-{version}":  {Model: "mistral-large-{version}", Level: "advanced"},
 		"glm-5.3":                  {Model: "glm-5.3", Level: "standard"},
-		"mistral-5-0-flash":        {Model: "mistral-5-0-flash", Level: "standard"},
+		"mistral-5-0-flash":        {Model: "mistral-5-0-flash", Level: "standard", UpTo: "advanced", Effort: "high"},
 		"mistral-5-0-nano":         {Model: "mistral-5-0-nano", Level: "basic", UpTo: "standard"},
 		"deepseek-v4-1-flash-1017": {Model: "deepseek-v4-1-flash-1017", Level: "basic", UpTo: "standard"},
 	}
 	if len(file.Models) != len(wantLines) {
 		t.Fatalf("vibe.json has %d lines, want %d", len(file.Models), len(wantLines))
 	}
-	if file.Models[0].Model != "deepseek-v4-1-flash-1017" {
-		t.Errorf("vibe.json first line = %q, want deepseek-v4-1-flash-1017", file.Models[0].Model)
+	for i, want := range []string{"mistral-5-0-flash", "mistral-5-0-nano", "deepseek-v4-1-flash-1017"} {
+		if file.Models[i].Model != want {
+			t.Errorf("vibe.json line %d = %q, want %q", i, file.Models[i].Model, want)
+		}
 	}
 	for _, l := range file.Models {
 		want, ok := wantLines[l.Model]
@@ -487,9 +487,49 @@ func TestVibeGridLines(t *testing.T) {
 		if l.UpTo != want.UpTo {
 			t.Errorf("vibe.json %s up_to = %q, want %q", l.Model, l.UpTo, want.UpTo)
 		}
-		if l.Effort != "" {
-			t.Errorf("vibe.json %s effort = %q, want empty", l.Model, l.Effort)
+		if l.Effort != want.Effort {
+			t.Errorf("vibe.json %s effort = %q, want %q", l.Model, l.Effort, want.Effort)
 		}
+	}
+}
+
+// At equal quota the file order settles the choice: Flash wins advanced and
+// standard, and Nano wins basic, ahead of DeepSeek.
+func TestVibeOrderPrefersFlashThenNano(t *testing.T) {
+	var vibe []AvailableModel
+	for _, m := range ShippedModels() {
+		if m.Tool == "vibe" {
+			vibe = append(vibe, m)
+		}
+	}
+	a := NewDefaultArbiter()
+	for rank, want := range map[int]string{
+		AdvancedRank: "mistral-5-0-flash",
+		StandardRank: "mistral-5-0-flash",
+		BasicRank:    "mistral-5-0-nano",
+	} {
+		got := a.Choose(vibe, nil, rank, nil)
+		if got == nil || got.Model.ID != want {
+			t.Errorf("rank %d chose %+v, want %s", rank, got, want)
+		}
+	}
+}
+
+// TestVibeAdvancedOffersFlash checks that Vibe serves the advanced level with
+// Mistral 5 Flash at high effort, and drops Mistral Large 4 from automatic picks.
+func TestVibeAdvancedOffersFlash(t *testing.T) {
+	var vibe []AvailableModel
+	for _, m := range ShippedModels() {
+		if m.Tool == "vibe" {
+			if strings.HasPrefix(m.ID, "mistral-large-") {
+				t.Errorf("unexpected automatic pick %q in vibe shipped models", m.ID)
+			}
+			vibe = append(vibe, m)
+		}
+	}
+	got := NewDefaultArbiter().Choose(vibe, nil, AdvancedRank, nil)
+	if got == nil || got.Model.ID != "mistral-5-0-flash" || got.Model.Effort != "high" {
+		t.Fatalf("advanced chose %+v, want mistral-5-0-flash at high effort", got)
 	}
 }
 

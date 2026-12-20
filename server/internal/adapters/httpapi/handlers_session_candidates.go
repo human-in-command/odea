@@ -18,7 +18,7 @@ type guestMessageMeta struct {
 	kind    string
 	replyTo *int64
 	event   *string
-	evtData map[string]any
+	evtData map[string]json.RawMessage
 }
 
 func (rt *Router) enrichGuestViewJSON(ctx context.Context, v app.GuestView) guestViewResponse {
@@ -91,24 +91,26 @@ func parseGuestMessageMeta(rows []ports.GuestMessageMetaRow) map[int64]guestMess
 
 // guestGatewayAccess reads the access step off a gateway event, or returns nil
 // when the event was not raised by a gateway.
-func guestGatewayAccess(evtData map[string]any) *guestAccessResponse {
-	if evtData == nil || (evtData["par"] != "passerelle" && evtData["by"] != "gateway") {
+func guestGatewayAccess(evtData map[string]json.RawMessage) *guestAccessResponse {
+	if evtData == nil || (rawMapString(evtData, "par") != "passerelle" && rawMapString(evtData, "by") != "gateway") {
 		return nil
 	}
-	step, _ := evtData["etape"].(string)
+	step := rawMapString(evtData, "etape")
 	if step == "" {
-		step, _ = evtData["stage"].(string)
+		step = rawMapString(evtData, "stage")
 	}
 	if step == "entree" {
 		step = "entry"
 	}
-	by, _ := evtData["par_qui"].(string)
+	by := rawMapString(evtData, "par_qui")
 	if by == "" {
-		by, _ = evtData["who"].(string)
+		by = rawMapString(evtData, "who")
 	}
-	expiresOn := evtData["expire_le"]
-	if expiresOn == nil {
-		expiresOn = evtData["deadline"]
+	var expiresOn json.RawMessage
+	if raw, ok := evtData["expire_le"]; ok && len(raw) > 0 && string(raw) != "null" {
+		expiresOn = raw
+	} else if raw, ok := evtData["deadline"]; ok && len(raw) > 0 && string(raw) != "null" {
+		expiresOn = raw
 	}
 	return &guestAccessResponse{Step: step, By: by, ExpiresOn: expiresOn}
 }
@@ -166,25 +168,22 @@ func (rt *Router) handleUICandidatesParity(w http.ResponseWriter, r *http.Reques
 	now := rt.deps.Clock.Now().UTC()
 	sessionsOut := rt.buildCandidateSessionItems(r.Context(), actor.UserID, threadID, now)
 	agentsOut := rt.buildCandidateAgentItems(r.Context(), actor.UserID, threadID)
-	payload := map[string]any{
-		"sessions": keepContextItems(sessionsOut, contextMode),
-		"agents":   keepContextItems(agentsOut, contextMode),
-	}
-	if threadID > 0 {
-		payload["thread_id"] = threadID
-	}
-	WriteJSON(w, http.StatusOK, payload)
+	WriteJSON(w, http.StatusOK, candidatesResponse{
+		Agents:   keepContextItems(agentsOut, contextMode),
+		Sessions: keepContextItems(sessionsOut, contextMode),
+		ThreadID: threadID,
+	})
 }
 
-func (rt *Router) buildCandidateSessionItems(ctx context.Context, ownerUserID, threadID int64, now time.Time) []map[string]any {
+func (rt *Router) buildCandidateSessionItems(ctx context.Context, ownerUserID, threadID int64, now time.Time) []candidateSessionItem {
 	if rt.deps.Sessions == nil {
-		return make([]map[string]any, 0)
+		return make([]candidateSessionItem, 0)
 	}
 	rows, err := rt.deps.Sessions.ListCandidateOpenSessions(ctx, ownerUserID, threadID)
 	if err != nil {
-		return make([]map[string]any, 0)
+		return make([]candidateSessionItem, 0)
 	}
-	sessionsOut := make([]map[string]any, 0, len(rows))
+	sessionsOut := make([]candidateSessionItem, 0, len(rows))
 	sessionIDs := make([]int64, 0, len(rows))
 	for _, row := range rows {
 		handle := row.AgentName + "@" + row.MachineName
@@ -196,31 +195,30 @@ func (rt *Router) buildCandidateSessionItems(ctx context.Context, ownerUserID, t
 		if row.Role != "" {
 			addr = handle + " « " + row.Role + " »"
 		}
-		var warningVal any
+		var warningCode *string
 		if row.Deliverer == nil || strings.TrimSpace(*row.Deliverer) == "" || row.HeartbeatAt == nil || now.Sub(*row.HeartbeatAt) > 90*time.Second {
-			warningVal = "Session has no active push deliverer."
+			warningCode = ptrOf(string(domain.NoticeNoPushDeliverer))
 		}
 		sessionIDs = append(sessionIDs, row.ID)
-		sessionsOut = append(sessionsOut, map[string]any{
-			"ref": handle + "#" + row.Code, "handle": handle, "name": row.AgentName,
-			"machine": row.MachineName, "agent_type": row.AgentType, "repo": row.Repo,
-			"session_id": row.ID, "session_code": row.Code, "session_role": nullableString(row.Role),
-			"display_name": dName, "address": addr, "model": row.Model, "warning": warningVal,
+		sessionsOut = append(sessionsOut, candidateSessionItem{
+			Address: addr, AgentType: row.AgentType, DisplayName: dName, Handle: handle,
+			Machine: row.MachineName, Model: row.Model, Name: row.AgentName, Ref: handle + "#" + row.Code,
+			Repo: row.Repo, SessionCode: row.Code, SessionID: row.ID, SessionRole: nullableStrPtr(row.Role),
+			WarningCode: warningCode,
 		})
 	}
 	if len(sessionIDs) > 0 {
 		sessSpaces := rt.loadSessionSpaces(ctx, ownerUserID, sessionIDs)
-		for _, item := range sessionsOut {
-			sid, _ := item["session_id"].(int64)
-			setItemSpaces(item, sessSpaces[sid])
+		for i := range sessionsOut {
+			sessionsOut[i].setSpaces(sessSpaces[sessionsOut[i].SessionID])
 		}
 	}
 	return sessionsOut
 }
 
-func (rt *Router) buildCandidateAgentItems(ctx context.Context, ownerUserID, threadID int64) []map[string]any {
+func (rt *Router) buildCandidateAgentItems(ctx context.Context, ownerUserID, threadID int64) []candidateAgentItem {
 	if rt.deps.Sessions == nil {
-		return make([]map[string]any, 0)
+		return make([]candidateAgentItem, 0)
 	}
 	var spawnableByMachine map[int64][]domain.Installation
 	if rt.deps.Orchestration != nil {
@@ -235,19 +233,19 @@ func (rt *Router) buildCandidateAgentItems(ctx context.Context, ownerUserID, thr
 		if rt.deps.Logger != nil {
 			rt.deps.Logger.ErrorContext(ctx, "load candidate agents failed", "error", err, "user_id", ownerUserID, "thread_id", threadID)
 		}
-		return make([]map[string]any, 0)
+		return make([]candidateAgentItem, 0)
 	}
-	agentsOut := make([]map[string]any, 0, len(rows))
+	agentsOut := make([]candidateAgentItem, 0, len(rows))
 	for _, row := range rows {
 		handle := row.AgentName + "@" + row.MachineName
-		var unavailableVal any
+		var unavailableCode *string
 		if !app.CanSpawnToolOnMachine(row.AgentType, spawnableByMachine[row.MachineID]) {
-			unavailableVal = "No open session and cannot be spawned on this host."
+			unavailableCode = ptrOf(string(domain.NoticeNoOpenOrSpawn))
 		}
-		agentsOut = append(agentsOut, map[string]any{
-			"ref": handle, "handle": handle, "name": row.AgentName, "machine": row.MachineName,
-			"agent_type": row.AgentType, "repo": row.Repo, "session_id": nil, "address": handle,
-			"last_seen_at": row.LastSeenAt.UTC().Format(time.RFC3339Nano), "warning": nil, "unavailable": unavailableVal,
+		agentsOut = append(agentsOut, candidateAgentItem{
+			Address: handle, AgentType: row.AgentType, Handle: handle,
+			LastSeenAt: row.LastSeenAt.UTC().Format(time.RFC3339Nano), Machine: row.MachineName,
+			Name: row.AgentName, Ref: handle, Repo: row.Repo, UnavailableCode: unavailableCode,
 		})
 	}
 	if len(agentsOut) > 0 {
@@ -256,15 +254,15 @@ func (rt *Router) buildCandidateAgentItems(ctx context.Context, ownerUserID, thr
 	return agentsOut
 }
 
-func (rt *Router) attachCandidateAgentSpaces(ctx context.Context, ownerUserID int64, agentsOut []map[string]any) {
+func (rt *Router) attachCandidateAgentSpaces(ctx context.Context, ownerUserID int64, agentsOut []candidateAgentItem) {
 	idx := rt.loadProjectIndex(ctx, ownerUserID)
-	for _, item := range agentsOut {
+	for i := range agentsOut {
 		var set domain.SpaceSet
-		if repo, _ := item["repo"].(string); repo != "" && repo != "aucun" {
+		if repo := agentsOut[i].Repo; repo != "" && repo != "aucun" {
 			if p, ok := idx.Resolve(domain.SessionProjectInput{AgentRepo: repo}); ok {
 				set = domain.SpaceSet{Keys: domain.UnionSpaceKeys([][]string{p.Spaces}), AllSpaces: p.AllSpaces}
 			}
 		}
-		setItemSpaces(item, set)
+		agentsOut[i].setSpaces(set)
 	}
 }

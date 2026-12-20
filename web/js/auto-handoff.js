@@ -14,6 +14,7 @@
  * module load.
  */
 
+/** @template {keyof import('../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../tests/front/types/api.generated.js').Reply<R>} Reply */
 import { $, api, appendAll, clear, h } from './core.js';
 import { registerPoll } from './poll.js';
 import { t as tr } from './i18n.js';
@@ -29,6 +30,7 @@ import {
 const POLL_MS = 60000;
 const PATH = '/api/v3/ui/settings/auto-handoff';
 
+/** @type {Reply<'GET /api/v3/ui/settings/auto-handoff'> | null} */
 let setting = null;     // the last response read
 let error = null;      // the last failure of an action, said in the menu
 let whError = null;    // inline validation error for the warm hibernation form
@@ -45,7 +47,7 @@ function closePop() {
 
 async function putDown(body, opts = {}) {
   try {
-    setting = await api('PUT', PATH, body);
+    setting = /** @type {Reply<'PUT /api/v3/ui/settings/auto-handoff'>} */ (await api('PUT', PATH, body));
     error = null;
     if (opts.whForm) {
       whError = null;
@@ -165,11 +167,11 @@ function warmHibernateSection(r) {
         fallbackTokens: tokInput.value,
       });
       if (!check.ok) {
-        whError = check.error;
+        whError = /** @type {{ ok: false, field: string, error: string }} */ (check).error;
         whSaved = false;
         statusEl.className = 'ra-err wh-status';
         statusEl.setAttribute('role', 'alert');
-        statusEl.textContent = check.error;
+        statusEl.textContent = /** @type {{ ok: false, field: string, error: string }} */ (check).error;
         statusEl.hidden = false;
         return;
       }
@@ -341,7 +343,7 @@ function arm() {
     });
   }
   document.addEventListener('click', (ev) => {
-    if (!pop.hidden && !ev.target.closest('#releve-auto') && !ev.target.closest('#wakeups-paused-ind')) closePop();
+    if (!pop.hidden && !/** @type {Element} */ (ev.target).closest('#releve-auto') && !/** @type {Element} */ (ev.target).closest('#wakeups-paused-ind')) closePop();
   });
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && !pop.hidden) { closePop(); btn.focus(); }
@@ -353,7 +355,7 @@ function arm() {
  */
 export async function readSuccessorAuto(opts) {
   try {
-    setting = await api('GET', PATH, undefined, opts);
+    setting = /** @type {Reply<'GET /api/v3/ui/settings/auto-handoff'>} */ (await api('GET', PATH, undefined, opts));
   } catch (e) { /* keeps the display */ }
   render();
   return setting;

@@ -61,12 +61,12 @@ func (m *welcomeMockSessionRepo) ListWelcomeOpenThreads(_ context.Context, _, _ 
 	m.lastBriefExclude = briefExclude
 	return m.openThreads, nil
 }
-func (m *welcomeMockSessionRepo) ListAndMarkWelcomeRequests(_ context.Context, _, _ int64, _ int, mode string, _ time.Time) ([]domain.WelcomeRequestItem, int, error) {
-	m.lastReqMode = mode
+func (m *welcomeMockSessionRepo) ListAndMarkWelcomeRequests(_ context.Context, _, _ int64, _ int, mode domain.WakeMode, _ time.Time) ([]domain.WelcomeRequestItem, int, error) {
+	m.lastReqMode = string(mode)
 	return m.requests, m.reqTotal, nil
 }
-func (m *welcomeMockSessionRepo) ListAndMarkWelcomeBreadcrumbs(_ context.Context, _, _ int64, _ int, mode string, _ time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
-	m.lastBCMode = mode
+func (m *welcomeMockSessionRepo) ListAndMarkWelcomeBreadcrumbs(_ context.Context, _, _ int64, _ int, mode domain.WakeMode, _ time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
+	m.lastBCMode = string(mode)
 	return m.breadcrumbs, m.bcTotal, nil
 }
 func (m *welcomeMockSessionRepo) CountInboxPending(context.Context, int64, int64, time.Time) (int, error) {

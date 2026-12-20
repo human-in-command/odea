@@ -21,6 +21,10 @@ func textNull() optionalText { return optionalText{set: true} }
 
 func (o optionalText) IsZero() bool { return !o.set }
 
+// WebContractType declares the TypeScript shape MarshalJSON writes, for the
+// generated screen types (odea-webcontract).
+func (optionalText) WebContractType() string { return "string | null" }
+
 func (o optionalText) MarshalJSON() ([]byte, error) {
 	if o.text == nil {
 		return []byte("null"), nil
@@ -32,26 +36,26 @@ func (o optionalText) MarshalJSON() ([]byte, error) {
 // the order the former map encoder used. code, doc, doc_link, link and to_send
 // are absent until the entry link is set, and then hold either the value or null.
 type gatewayResponse struct {
-	ActivatedAt  *string      `json:"activated_at"`
-	Code         optionalText `json:"code,omitzero"`
-	CreatedAt    string       `json:"created_at"`
-	CreatedBy    string       `json:"created_by"`
-	Doc          optionalText `json:"doc,omitzero"`
-	DocLink      optionalText `json:"doc_link,omitzero"`
-	ExpiresOn    string       `json:"expires_on"`
-	HistoryScope string       `json:"history_scope"`
-	ID           int64        `json:"id"`
-	Link         optionalText `json:"link,omitzero"`
-	Listening    bool         `json:"listening"`
-	Name         string       `json:"name"`
-	Permissions  string       `json:"permissions"`
-	ReadUpTo     *int64       `json:"read_up_to"`
-	RevokedBy    *string      `json:"revoked_by"`
-	RevokedOn    *string      `json:"revoked_on"`
-	SeenOn       *string      `json:"seen_on"`
-	State        string       `json:"state"`
-	ThreadID     int64        `json:"thread_id"`
-	ToSend       optionalText `json:"to_send,omitzero"`
+	ActivatedAt  *string             `json:"activated_at"`
+	Code         optionalText        `json:"code,omitzero"`
+	CreatedAt    string              `json:"created_at"`
+	CreatedBy    string              `json:"created_by"`
+	Doc          optionalText        `json:"doc,omitzero"`
+	DocLink      optionalText        `json:"doc_link,omitzero"`
+	ExpiresOn    string              `json:"expires_on"`
+	HistoryScope string              `json:"history_scope"`
+	ID           int64               `json:"id"`
+	Link         optionalText        `json:"link,omitzero"`
+	Listening    bool                `json:"listening"`
+	Name         string              `json:"name"`
+	Permissions  string              `json:"permissions"`
+	ReadUpTo     *int64              `json:"read_up_to"`
+	RevokedBy    *string             `json:"revoked_by"`
+	RevokedOn    *string             `json:"revoked_on"`
+	SeenOn       *string             `json:"seen_on"`
+	State        domain.GatewayState `json:"state"`
+	ThreadID     int64               `json:"thread_id"`
+	ToSend       optionalText        `json:"to_send,omitzero"`
 }
 
 func gatewayToJSON(gw domain.GatewayRecord, now time.Time) gatewayResponse {
@@ -111,4 +115,46 @@ func gatewayListItem(gw domain.GatewayRecord, now time.Time, baseURL, code strin
 // gatewayListResponse is the answer of the gateway list.
 type gatewayListResponse struct {
 	Gateways []gatewayResponse `json:"gateways"`
+}
+
+// gatewayProposalResponse is the wire shape of a guest gateway proposal.
+// target_gateway_id is null for a create proposal; all other fields are always
+// present.
+type gatewayProposalResponse struct {
+	Action          domain.GatewayProposalAction    `json:"action"`
+	CreatedAt       string                          `json:"created_at"`
+	DurationH       int                             `json:"duration_h"`
+	HistoryScope    domain.GatewayHistoryScope      `json:"history_scope"`
+	ID              int64                           `json:"id"`
+	Message         string                          `json:"message"`
+	Name            string                          `json:"name"`
+	Permissions     domain.GatewayPermission        `json:"permissions"`
+	RequesterHandle string                          `json:"requester_handle"`
+	State           domain.GatewayProposalWireState `json:"state"`
+	TargetGatewayID *int64                          `json:"target_gateway_id"`
+	ThreadID        int64                           `json:"thread_id"`
+}
+
+// approveGatewayProposalResponse is returned when approving a gateway proposal.
+// Both fields are always present.
+type approveGatewayProposalResponse struct {
+	Action  domain.GatewayProposalAction `json:"action"`
+	Gateway gatewayResponse              `json:"gateway"`
+}
+
+// rejectGatewayProposalResponse is returned when rejecting a gateway proposal.
+// proposal is always present.
+type rejectGatewayProposalResponse struct {
+	Proposal gatewayProposalResponse `json:"proposal"`
+}
+
+// gatewayDocumentResponse is returned by GET /api/v3/gateway/documents/{doc_id}.
+// All fields are always present.
+type gatewayDocumentResponse struct {
+	At      string `json:"at"`
+	Author  string `json:"author"`
+	Content string `json:"content"`
+	ID      int64  `json:"id"`
+	Title   string `json:"title"`
+	Version int    `json:"version"`
 }

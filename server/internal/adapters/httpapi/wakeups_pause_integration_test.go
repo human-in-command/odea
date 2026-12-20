@@ -220,14 +220,15 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 		t.Fatalf("RunWakeupsTick while paused: %v", err)
 	}
 
-	queryWakeup := func(id int64) (state string, fireCount int, nextFire *time.Time, endReason *string) {
+	queryWakeup := func(id int64) (state domain.WakeupState, fireCount int, nextFire *time.Time, endReason *string) {
+		var rawState string
 		if err := pool.QueryRow(ctx, `
 			SELECT state, fire_count, next_fire_at, end_reason
 			FROM wakeups WHERE id = $1
-		`, id).Scan(&state, &fireCount, &nextFire, &endReason); err != nil {
+		`, id).Scan(&rawState, &fireCount, &nextFire, &endReason); err != nil {
 			t.Fatalf("query wakeup %d: %v", id, err)
 		}
-		return state, fireCount, nextFire, endReason
+		return domain.WakeupState(rawState), fireCount, nextFire, endReason
 	}
 
 	// Owner A's open-thread wake-ups must NOT have fired.

@@ -105,7 +105,7 @@ export function createDeckPage({
   function keepReading(zone) {
     const scroll = zone.scrollTop;
     const a = document.activeElement;
-    const input = a && a.tagName === 'TEXTAREA' ? a.closest('.trv-pc[data-p]') : null;
+    const input = a && a.tagName === 'TEXTAREA' ? /** @type {HTMLElement|null} */ (a.closest('.trv-pc[data-p]')) : null;
     const markers = zone.clientHeight ? readingMarkers(measureMarkers(zone), zone.clientHeight, input ? `m${input.dataset.p}` : null) : [];
     return () => {
       zone.scrollTop = scroll;
@@ -273,9 +273,9 @@ export function createDeckPage({
     if (!s || s.isCollapsed || !s.rangeCount || !canWrite()) return null;
     const r = s.getRangeAt(0);
     const c = r.commonAncestorContainer;
-    const el = c.nodeType === 1 ? c : c.parentElement;
+    const el = /** @type {Element|null} */ (c.nodeType === 1 ? c : c.parentElement);
     const body = el && el.closest('.doc-body');
-    const bl = body && body.closest('.trv-bl[data-bloc]');
+    const bl = /** @type {HTMLElement|null} */ (body && body.closest('.trv-bl[data-bloc]'));
     if (!bl || !readingZone().contains(bl)) return null;
     const directBody = body.parentElement && body.parentElement.parentElement === bl;
     const sectionDescBody = body.parentElement && body.parentElement.classList.contains('trv-sect-tx')
@@ -284,14 +284,14 @@ export function createDeckPage({
     const b = block(Number(bl.dataset.bloc));
     if (!b || b.archived || b.type === 'attachment') return null;
     const m = textModel(body);
-    let start = null;
-    let end = null;
+    let start = /** @type {number|null} */ (null);
+    let end = /** @type {number|null} */ (null);
     m.noeuds.forEach((n, i) => {
       if (!r.intersectsNode(n)) return;
       if (start === null) start = m.debuts[i] + (n === r.startContainer ? r.startOffset : 0);
       end = m.debuts[i] + (n === r.endContainer ? r.endOffset : n.data.length);
     });
-    if (start === null || !(end > start)) return null;
+    if (start === null || end === null || !(end > start)) return null;
     const anchor = anchorOf(m.texte, start, end);
     return anchor ? { bloc: b.id, ancre: anchor, debut: start, fin: end, range: r.cloneRange() } : null;
   }

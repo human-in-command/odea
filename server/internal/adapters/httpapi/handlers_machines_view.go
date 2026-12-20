@@ -61,10 +61,7 @@ func (rt *Router) buildMachineOverviewJSON(
 	)
 	sOut := rt.buildMachineOpenSessionsJSON(ctx, mr, now, detail.OpenSessions, instRes, idx.accountCaps)
 
-	var sysObj any
-	if len(mr.System) > 0 {
-		_ = json.Unmarshal(mr.System, &sysObj)
-	}
+	sysObj := canonicalRawJSON(mr.System)
 	capsObj := buildMachineCapabilitiesJSON(machDecl)
 
 	machAccountIDs := idx.accountIDsByMachine[mr.Name]
@@ -152,7 +149,7 @@ func buildMachineInstallationsAndRepos(
 			Declaration:       declMap,
 			AgoraModel:        nil,
 			ModelDescriptions: modelDescs,
-			MeasuredAt:        nullableTime(inst.MeasuredAt),
+			MeasuredAt:        nullableTimeStr(inst.MeasuredAt),
 			TestedMinVersion:  inst.TestedMinVersion,
 			TestedMaxVersion:  inst.TestedMaxVersion,
 			CompatStatus:      inst.CompatStatus,
@@ -385,8 +382,8 @@ func buildMachineConnectorAndInventory(
 		Version:     stringFromRawMap(co, "version"),
 		Fingerprint: stringFromRawMap(co, "fingerprint", "empreinte"),
 		Contract:    contractRaw,
-		DeclaredAt:  declaredAtRaw,
-		SeenAt:      nullableTime(maxMeasuredAt),
+		DeclaredAt:  decodeJSONStringPtr(declaredAtRaw),
+		SeenAt:      nullableTimeStr(maxMeasuredAt),
 		Alive:       alive,
 	}
 

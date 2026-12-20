@@ -1,0 +1,251 @@
+package httpapi
+
+import (
+	"os"
+	"sort"
+	"testing"
+
+	yaml "go.yaml.in/yaml/v3"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/webcontract"
+)
+
+// openAPIEnumsOf walks a YAML document and collects, for every property named key that
+// declares an enum, the set of its string values (a `null` entry is ignored: it only marks
+// the property nullable).
+func openAPIEnumsOf(node *yaml.Node, key string, out *[]map[string]bool) {
+	switch node.Kind {
+	case yaml.DocumentNode, yaml.SequenceNode:
+		for _, child := range node.Content {
+			openAPIEnumsOf(child, key, out)
+		}
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(node.Content); i += 2 {
+			k, v := node.Content[i], node.Content[i+1]
+			if k.Value == key && v.Kind == yaml.MappingNode {
+				collectEnum(v, out)
+			}
+			openAPIEnumsOf(v, key, out)
+		}
+	}
+}
+
+func collectEnum(prop *yaml.Node, out *[]map[string]bool) {
+	for j := 0; j+1 < len(prop.Content); j += 2 {
+		if prop.Content[j].Value != "enum" || prop.Content[j+1].Kind != yaml.SequenceNode {
+			continue
+		}
+		values := map[string]bool{}
+		for _, item := range prop.Content[j+1].Content {
+			if item.Tag == "!!str" {
+				values[item.Value] = true
+			}
+		}
+		*out = append(*out, values)
+	}
+}
+
+func valuesOf[T ~string](all []T) map[string]bool {
+	out := make(map[string]bool, len(all))
+	for _, v := range all {
+		out[string(v)] = true
+	}
+	return out
+}
+
+func sortedKeys(m map[string]bool) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func sharedCount(a, b map[string]bool) int {
+	n := 0
+	for v := range a {
+		if b[v] {
+			n++
+		}
+	}
+	return n
+}
+
+func fitsAny(got map[string]bool, lists []map[string]bool) bool {
+	for _, l := range lists {
+		if isSubset(got, l) {
+			return true
+		}
+	}
+	return false
+}
+
+func isSubset(sub, of map[string]bool) bool {
+	for v := range sub {
+		if !of[v] {
+			return false
+		}
+	}
+	return true
+}
+
+// Every state list in OpenAPI now has a named type in domain.
+
+// enumParity binds one OpenAPI property name to the closed lists that may fill it.
+// exact: every enum of the property carries exactly the single list. Otherwise the
+// property name is shared by several lists (`state`), and each enum must fit inside
+// at least one of them.
+type enumParity struct {
+	property string
+	exact    bool
+	lists    []map[string]bool
+	minEnums int
+	// closedUniverse: every enum of the property must fit inside one of the lists.
+	closedUniverse bool
+}
+
+// TestOpenAPIEnumParity locks the OpenAPI contract to the closed lists of
+// internal/domain: no enum of a named property carries a value outside the lists,
+// and an exact property carries all of them. A gap between the code and the YAML
+// is reported by this test, not fixed by it.
+func TestOpenAPIEnumParity(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../../../api/openapi.v3.yaml")
+	if err != nil {
+		t.Fatalf("read openapi.v3.yaml: %v", err)
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("parse openapi.v3.yaml: %v", err)
+	}
+	cases := []enumParity{
+		{property: "billing_tier", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllBillingTiers())}},
+		{property: "wake_mode", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllWakeModes())}},
+		{property: "requester_kind", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllRequesterKinds())}},
+		{property: "thread_state", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllThreadStates())}},
+		{property: "trigger", minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllHandoffTriggers())}},
+		{property: "access", minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllThreadAccesses())}},
+		{property: "anchor_state", exact: true, minEnums: 2, lists: []map[string]bool{valuesOf(domain.AllRemarkAnchorStates())}},
+		// `operation` also names the card operations of a message; only the block
+		// lists (versions, and the edit/archive subset of proposals) are bound here.
+		{property: "operation", minEnums: 2, lists: []map[string]bool{valuesOf(domain.AllBlockVersionOperations())}},
+		{property: "state", minEnums: 10, closedUniverse: true, lists: []map[string]bool{
+			valuesOf(domain.AllThreadStates()), valuesOf(domain.AllActionStates()),
+			valuesOf(domain.AllHandoffStates()), valuesOf(domain.AllSessionStates()),
+			valuesOf(domain.AllPermissionRequestStates()), valuesOf(domain.AllEnrollRepoStates()),
+			valuesOf(domain.AllForYouItemStates()), valuesOf(domain.AllToolAccountStates()),
+			valuesOf(domain.AllCapabilityAnswerStates()), valuesOf(domain.AllConnectorHealthStates()),
+			valuesOf(domain.AllEnrollmentStates()), valuesOf(domain.AllGatewayStates()),
+			valuesOf(domain.AllHandoffReturnStates()), valuesOf(domain.AllStarterStates()),
+			valuesOf(domain.AllTeamRequestStates()), valuesOf(domain.AllAnnouncementStates()),
+			valuesOf(domain.AllToolAccountModes()), valuesOf(domain.AllPulseStates()),
+			valuesOf(domain.AllWelcomeRequestStates()),
+		}},
+	}
+	for _, c := range cases {
+		var enums []map[string]bool
+		openAPIEnumsOf(&doc, c.property, &enums)
+		if len(enums) < c.minEnums {
+			t.Fatalf("%s: expected at least %d enums in openapi.v3.yaml, got %d", c.property, c.minEnums, len(enums))
+		}
+		for i, got := range enums {
+			if c.exact {
+				if want := c.lists[0]; !isSubset(got, want) || !isSubset(want, got) {
+					t.Errorf("%s enum #%d = %v, want exactly %v", c.property, i, sortedKeys(got), sortedKeys(want))
+				}
+				continue
+			}
+			// A shared property name (`state`) also carries lists owned by other
+			// objects: an enum belongs to the list holding most of its values, and
+			// must then fit entirely inside it.
+			best, bestShared := c.lists[0], -1
+			for _, list := range c.lists {
+				if n := sharedCount(got, list); n > bestShared {
+					best, bestShared = list, n
+				}
+			}
+			if c.closedUniverse && !fitsAny(got, c.lists) {
+				t.Errorf("%s enum #%d = %v fits none of the known lists: type it in domain or list it as untyped", c.property, i, sortedKeys(got))
+				continue
+			}
+			if bestShared >= 2 && bestShared*2 > len(got) && !isSubset(got, best) {
+				t.Errorf("%s enum #%d = %v mostly matches %v but carries values outside it", c.property, i, sortedKeys(got), sortedKeys(best))
+			}
+		}
+	}
+}
+
+// TestOpenAPIResponseEnumFields walks every single-type JSON response struct in
+// httpapi and fails when a field whose OpenAPI schema declares a string enum is
+// still typed as plain string. Batch 1 files have ceiling 0; batch 2 files have
+// a descending ceiling that reaches 0 once batch 2 lands.
+func TestOpenAPIResponseEnumFields(t *testing.T) {
+	t.Parallel()
+	pkg, err := webcontract.Load(".")
+	if err != nil {
+		t.Fatalf("load httpapi: %v", err)
+	}
+	raw, err := os.ReadFile("../../../api/openapi.v3.yaml")
+	if err != nil {
+		t.Fatalf("read openapi.v3.yaml: %v", err)
+	}
+	spec, err := webcontract.ReadSpec(raw)
+	if err != nil {
+		t.Fatalf("parse openapi.v3.yaml: %v", err)
+	}
+	fields, err := webcontract.PlainEnumFields(pkg, "/api/v3", spec)
+	if err != nil {
+		t.Fatalf("walk plain enum fields: %v", err)
+	}
+	// Batch 2 descending ceilings (0 for every file not listed here).
+	ceiling := map[string]int{
+		"for_you_threads.go":                      0,
+		"handlers_content_gateways_dto.go":        1,
+		"handlers_content_guests_dto.go":          4,
+		"handlers_content_proposals_dto.go":       0,
+		"handlers_health_dto.go":                  0,
+		"handlers_installation_enrollment.go":     1,
+		"handlers_machines_dto.go":                0,
+		"handlers_messaging_dto.go":               0,
+		"handlers_messaging_reactions_wakeups.go": 0,
+		"handlers_orchestration_dto.go":           0,
+		"handlers_orchestration_launch.go":        3,
+		"handlers_orchestration_permissions.go":   2,
+		"handlers_orchestration_quotas.go":        2,
+		"handlers_orchestration_runtime.go":       2,
+		"handlers_pulse_dto.go":                   0,
+		"handlers_sessions.go":                    0,
+		"handlers_ui_actions_types.go":            3,
+		"handlers_ui_availabilities_read.go":      1,
+		"handlers_ui_boot.go":                     1,
+		"handlers_ui_documents_dto.go":            0,
+		"handlers_ui_erase.go":                    1,
+		"handlers_ui_launch.go":                   2,
+		"handlers_ui_presets_types.go":            1,
+		"handlers_ui_questions.go":                1,
+		"handlers_ui_quotas_types.go":             8,
+		"handlers_ui_sessions_list_types.go":      3,
+		"handlers_ui_thread_settings.go":          1,
+		"levels_panel.go":                         0,
+		"thread_detail_dto.go":                    0,
+		"thread_messages_dto.go":                  0,
+		"welcome_sheet_data.go":                   0,
+	}
+	byFile := map[string][]webcontract.PlainEnumField{}
+	for _, f := range fields {
+		byFile[f.File] = append(byFile[f.File], f)
+	}
+	for file, list := range byFile {
+		max := ceiling[file]
+		if len(list) > max {
+			t.Errorf("%s: %d plain string field(s) with an OpenAPI enum (ceiling %d): %v", file, len(list), max, list)
+		}
+	}
+	for file, max := range ceiling {
+		if got := len(byFile[file]); got < max {
+			t.Errorf("%s: plain string enum count dropped to %d (ceiling %d); lower the ceiling", file, got, max)
+		}
+	}
+}

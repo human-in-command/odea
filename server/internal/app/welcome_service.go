@@ -122,7 +122,7 @@ func (s *SessionService) welcomeBaseData(detail domain.SessionDetail, opts Welco
 			EffectiveMode: "poll",
 			Adapter:       detail.Adapter,
 			StartedAt:     detail.StartedAt,
-			RelaunchState: detail.RelaunchState,
+			RelaunchState: domain.RelaunchState(detail.RelaunchState),
 		},
 		Birth:       domain.WelcomeBirth{Kind: "manual"},
 		Invitations: []domain.WelcomeInvitation{},
@@ -167,7 +167,7 @@ func (s *SessionService) applyWelcomeSessionPresence(ctx context.Context, sessio
 	if err != nil || cur == nil || cur.Presence == "" || cur.PresenceAt == nil {
 		return
 	}
-	p := cur.Presence
+	p := domain.PresenceState(cur.Presence)
 	data.Session.Presence = &p
 	data.Session.PresenceAt = cur.PresenceAt
 	if cur.PresenceNote != "" {
@@ -188,15 +188,15 @@ func (s *SessionService) applyWelcomeExtras(detail domain.SessionDetail, extras 
 
 // welcomeEffectiveMode deduces the effective wake-up mode: the session's
 // wake_mode if a deliverer beat within the pulse window, else "poll".
-func welcomeEffectiveMode(detail domain.SessionDetail, extras ports.WelcomeSessionExtras, now time.Time) string {
-	effectiveMode := "poll"
+func welcomeEffectiveMode(detail domain.SessionDetail, extras ports.WelcomeSessionExtras, now time.Time) domain.WakeMode {
+	effectiveMode := domain.WakeModePoll
 	if extras.Deliverer != nil && *extras.Deliverer != "" && extras.DelivererAt != nil {
 		if now.Sub(*extras.DelivererAt).Seconds() <= domain.WelcomePulseWindowSec {
 			effectiveMode = detail.WakeMode
 		}
 	}
-	if effectiveMode != "push" && effectiveMode != "poll" {
-		effectiveMode = "poll"
+	if !effectiveMode.Valid() {
+		effectiveMode = domain.WakeModePoll
 	}
 	return effectiveMode
 }
@@ -224,7 +224,7 @@ func (s *SessionService) applyWelcomeInstallationCapabilities(ctx context.Contex
 		return err
 	}
 	rawGaps, rawStale, repoPaths := parseInstallationCapabilities(instCapsRaw)
-	data.Gaps.Items = domain.FilterWelcomeGaps(rawGaps, data.Birth.Kind)
+	data.Gaps.Items = domain.FilterWelcomeGaps(rawGaps, string(data.Birth.Kind))
 	folder := detail.CWD
 	if folder == "" {
 		folder = repoPaths[detail.Repo]

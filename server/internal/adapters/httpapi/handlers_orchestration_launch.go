@@ -12,9 +12,9 @@ import (
 )
 
 type repositoryEndCheckNoAskJSON struct {
-	Ask      bool   `json:"ask"`
-	Reason   string `json:"reason"`
-	Question any    `json:"question"`
+	Ask      bool    `json:"ask"`
+	Reason   string  `json:"reason"`
+	Question *string `json:"question"`
 }
 
 type repositoryEndCheckAskJSON struct {
@@ -151,18 +151,18 @@ func (rt *Router) handleTerminateLaunchAction(w http.ResponseWriter, r *http.Req
 }
 
 type reconnectStreamJSON struct {
-	ID           string `json:"id"`
-	MachineID    int64  `json:"machine_id"`
-	Tool         string `json:"tool"`
-	Step         string `json:"step"`
-	URL          any    `json:"url"`
-	UserCode     any    `json:"user_code"`
-	AwaitingCode bool   `json:"awaiting_code"`
-	Code         any    `json:"code"`
-	Message      any    `json:"message"`
-	CreatedAt    string `json:"created_at"`
-	UpdatedAt    string `json:"updated_at"`
-	FinishedAt   any    `json:"finished_at"`
+	ID           string               `json:"id"`
+	MachineID    int64                `json:"machine_id"`
+	Tool         string               `json:"tool"`
+	Step         domain.ReconnectStep `json:"step"`
+	URL          *string              `json:"url"`
+	UserCode     *string              `json:"user_code"`
+	AwaitingCode bool                 `json:"awaiting_code"`
+	Code         *string              `json:"code"`
+	Message      *string              `json:"message"`
+	CreatedAt    string               `json:"created_at"`
+	UpdatedAt    string               `json:"updated_at"`
+	FinishedAt   *string              `json:"finished_at"`
 }
 
 type reconnectFlowResponseJSON struct {
@@ -174,15 +174,15 @@ func reconnectStreamToJSON(rs domain.ReconnectStream) reconnectStreamJSON {
 		ID:           rs.ID,
 		MachineID:    rs.MachineID,
 		Tool:         rs.Tool,
-		Step:         rs.Step,
-		URL:          nullableString(rs.URL),
-		UserCode:     nullableString(rs.UserCode),
+		Step:         domain.ReconnectStep(rs.Step),
+		URL:          nullableStrPtr(rs.URL),
+		UserCode:     nullableStrPtr(rs.UserCode),
 		AwaitingCode: rs.AwaitingCode,
-		Code:         nullableString(rs.Code),
-		Message:      nullableString(rs.Message),
+		Code:         nullableStrPtr(rs.Code),
+		Message:      nullableStrPtr(rs.Message),
 		CreatedAt:    rs.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:    rs.UpdatedAt.UTC().Format(time.RFC3339Nano),
-		FinishedAt:   nullableTime(rs.FinishedAt),
+		FinishedAt:   nullableTimeStr(rs.FinishedAt),
 	}
 }
 

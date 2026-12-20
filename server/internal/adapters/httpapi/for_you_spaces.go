@@ -116,12 +116,14 @@ func (rt *Router) applyForYouThreadSpaces(ctx context.Context, userID int64, s *
 	for _, p := range s.gatewayProposals {
 		add(p.ThreadID)
 	}
-	for _, list := range [][]map[string]any{s.documents, s.decks, s.joinRequests} {
-		for _, item := range list {
-			if id, ok := item["thread_id"].(int64); ok {
-				add(id)
-			}
-		}
+	for _, i := range s.documents {
+		add(i.ThreadID)
+	}
+	for _, i := range s.decks {
+		add(i.ThreadID)
+	}
+	for _, jr := range s.joinRequests {
+		add(jr.ThreadID)
 	}
 	contexts := map[int64]threadContext{}
 	if len(ids) > 0 {
@@ -133,12 +135,9 @@ func (rt *Router) applyForYouThreadSpaces(ctx context.Context, userID int64, s *
 	applyThreadSpaces(s.questions, contexts)
 	applyThreadSpaces(s.pendingInvites, contexts)
 	applyThreadSpaces(s.gatewayProposals, contexts)
-	for _, list := range [][]map[string]any{s.documents, s.decks, s.joinRequests} {
-		for _, item := range list {
-			id, _ := item["thread_id"].(int64)
-			setItemSpaces(item, contexts[id].spaces)
-		}
-	}
+	applyThreadSpaces(s.documents, contexts)
+	applyThreadSpaces(s.decks, contexts)
+	applyThreadSpaces(s.joinRequests, contexts)
 }
 
 func (rt *Router) applyForYouSessionSpaces(ctx context.Context, userID int64, s *forYouSections) {
@@ -158,9 +157,7 @@ func (rt *Router) applyForYouSessionSpaces(ctx context.Context, userID int64, s 
 		add(c.session)
 	}
 	for _, p := range s.permissions {
-		if sid, ok := p["session_id"].(int64); ok {
-			add(sid)
-		}
+		add(p.sessionID())
 	}
 	spaces := map[int64]domain.SpaceSet{}
 	if len(ids) > 0 {
@@ -169,9 +166,8 @@ func (rt *Router) applyForYouSessionSpaces(ctx context.Context, userID int64, s 
 	applySessionSpaces(s.handoffs, spaces)
 	applySessionSpaces(s.contextSessions, spaces)
 	applySessionSpaces(s.compactions, spaces)
-	for _, p := range s.permissions {
-		sid, _ := p["session_id"].(int64)
-		setItemSpaces(p, spaces[sid])
+	for i := range s.permissions {
+		s.permissions[i].setSpaces(spaces[s.permissions[i].sessionID()])
 	}
 }
 

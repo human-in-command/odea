@@ -6,12 +6,13 @@ on:
   pull_request:
     branches: [main]
     types: [opened, edited, synchronize, reopened]
+  merge_group:
 
 permissions: {}
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -37,6 +38,8 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MERGE_GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
         run: |
           set -euo pipefail
           all_true() {
@@ -71,6 +74,22 @@ jobs:
               echo "Initial push; running all jobs."
               all_true
             fi
+          elif [ "$EVENT_NAME" = "merge_group" ]; then
+            MG_HEAD="${MERGE_GROUP_HEAD_SHA:-$HEAD_SHA}"
+            if [ -n "$MERGE_GROUP_BASE_SHA" ]; then
+              if ! git cat-file -e "${MERGE_GROUP_BASE_SHA}^{commit}" 2>/dev/null; then
+                git fetch --no-tags --depth=20 origin "$MERGE_GROUP_BASE_SHA" || git fetch --no-tags --depth=20 origin main || true
+              fi
+              if git cat-file -e "${MERGE_GROUP_BASE_SHA}^{commit}" 2>/dev/null; then
+                CHANGED=$(git diff --name-only "$MERGE_GROUP_BASE_SHA" "$MG_HEAD")
+              else
+                echo "Base commit $MERGE_GROUP_BASE_SHA unavailable; running all jobs."
+                all_true
+              fi
+            else
+              echo "merge_group.base_sha unavailable; running all jobs."
+              all_true
+            fi
           else
             all_true
           fi
@@ -91,7 +110,7 @@ jobs:
           CONNECTOR=$(match '^(connector/|shared/|go\.work(\.sum)?$|\.github/workflows/ci\.yml$)')
           SERVER=$(match '^(server/|shared/|go\.work(\.sum)?$|^[^/]+$|\.github/workflows/ci\.yml$)')
           DOCKER=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/|connector/|shared/|go\.work(\.sum)?$|tools/odea-publier$|\.github/workflows/ci\.yml$)')
-          GO_HYGIENE=$(match '^(server/|connector/|shared/|go\.work(\.sum)?$|\.golangci\.yml$|server/internal/architecture_|\.github/workflows/ci\.yml$)')
+          GO_HYGIENE=$(match '^(server/|connector/|shared/|go\.work(\.sum)?$|\.golangci\.yml$|server/internal/architecture_|tests/front/types/api\.generated\.d\.ts$|\.github/workflows/ci\.yml$)')
 
           echo "frontend=$FRONTEND" | tee -a "$GITHUB_OUTPUT"
           echo "connector=$CONNECTOR" | tee -a "$GITHUB_OUTPUT"
@@ -106,20 +125,30 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
       - name: Run PR title & release notes unit tests
-        run: python3 -m unittest tools/pr_title_test.py tools/release_notes_test.py tools/odea_publier_test.py
+        run: python3 -m unittest tools/pr_title_test.py tools/no_bypass_test.py tools/release_notes_test.py tools/odea_publier_test.py tools/screens_typecheck_test.py tools/tool_name_guard_test.py
+
+      - name: Check tool/provider/model name guard
+        run: python3 tools/tool_name_guard.py check
 
       - name: Validate PR title and breaking section
         if: github.event_name == 'pull_request'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
-        run: python3 tools/pr_title.py check
+        run: |
+          if git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
+            PR_CHANGED_FILES="$(git diff --name-only HEAD^1 HEAD)"
+            export PR_CHANGED_FILES
+          fi
+          python3 tools/pr_title.py check
 
   frontend:
     name: Frontend Tests
@@ -140,6 +169,9 @@ jobs:
 
       - name: Run Frontend JSDoc typecheck (zero-bundler)
         run: npx --yes -p typescript@5.8.3 tsc -p tests/front/tsconfig.check.json --noEmit
+
+      - name: Run Frontend display-module typecheck (per-file error ceilings)
+        run: python3 tools/screens_typecheck.py check
 
   go-connector:
     name: Go Host Connector (vet + test)
@@ -315,16 +347,27 @@ jobs:
         working-directory: server
         run: go test -count=1 ./internal
 
+      - name: Check the generated screen types are up to date
+        working-directory: server
+        run: go run ./cmd/odea-webcontract -check
+
+      - name: Check the OpenAPI file against the Go routes and response types
+        working-directory: server
+        run: go run ./cmd/odea-webcontract -openapi api/openapi.v3.yaml
+
       - name: Determine lint base revision
         id: base
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "pull_request" ]; then
             BASE_REV="$PR_BASE_SHA"
+          elif [ "$EVENT_NAME" = "merge_group" ] && [ -n "$MERGE_GROUP_BASE_SHA" ] && git cat-file -e "${MERGE_GROUP_BASE_SHA}^{commit}" 2>/dev/null; then
+            BASE_REV="$MERGE_GROUP_BASE_SHA"
           elif [ -n "$PUSH_BEFORE_SHA" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
             BASE_REV="$PUSH_BEFORE_SHA"
           elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then

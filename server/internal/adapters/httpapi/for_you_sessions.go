@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 const (
@@ -25,7 +27,7 @@ type forYouCompactionJSON struct {
 	Requester   *string            `json:"requester"`
 	SessionCode string             `json:"session_code"`
 	SessionRole *string            `json:"session_role"`
-	State       string             `json:"state"`
+	State       domain.ActionState `json:"state"`
 	Type        string             `json:"type"`
 	Why         *string            `json:"why"`
 
@@ -111,7 +113,7 @@ func (rt *Router) forYouCompactions(ctx context.Context, userID int64, now time.
 			Requester:   optionalString(cr.requesterHandle),
 			SessionCode: cr.sCode,
 			SessionRole: cr.sRole,
-			State:       cr.actState,
+			State:       domain.ActionState(cr.actState),
 			Type:        cr.actType,
 			Why:         why,
 			session:     cr.sessID,
@@ -157,27 +159,37 @@ func (rt *Router) loadCompactionRows(ctx context.Context, userID int64) []compac
 	return list
 }
 
+func decodeNonEmptyJSONString(raw json.RawMessage) *string {
+	if len(raw) == 0 {
+		return nil
+	}
+	var s string
+	if json.Unmarshal(raw, &s) != nil {
+		return nil
+	}
+	v := strings.TrimSpace(s)
+	if v == "" {
+		return nil
+	}
+	return &v
+}
+
 // compactionNotes reads why a compaction was asked and its human line from the
 // action parameters.
 func compactionNotes(paramsRaw []byte) (why, humanLine *string) {
 	if len(paramsRaw) == 0 {
 		return nil, nil
 	}
-	var p map[string]any
+	var p map[string]json.RawMessage
 	if json.Unmarshal(paramsRaw, &p) != nil {
 		return nil, nil
 	}
 	for _, k := range []string{"why", "reason"} {
-		if s, ok := p[k].(string); ok && strings.TrimSpace(s) != "" {
-			v := strings.TrimSpace(s)
-			why = &v
+		if why = decodeNonEmptyJSONString(p[k]); why != nil {
 			break
 		}
 	}
-	if s, ok := p["human_line"].(string); ok && strings.TrimSpace(s) != "" {
-		v := strings.TrimSpace(s)
-		humanLine = &v
-	}
+	humanLine = decodeNonEmptyJSONString(p["human_line"])
 	return why, humanLine
 }
 

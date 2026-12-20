@@ -87,32 +87,52 @@ func TestBuildUIPermissionCard(t *testing.T) {
 		Machine:        "workstation",
 	})
 
-	if card["type"] != "permission_request" {
-		t.Fatalf("type = %v, want permission_request", card["type"])
+	if card.Type != "permission_request" || card.Kind != "tool" {
+		t.Fatalf("type/kind = %v/%v", card.Type, card.Kind)
 	}
-	if card["kind"] != "tool" {
-		t.Fatalf("kind = %v, want tool", card["kind"])
+	if card.SessionRole == nil || *card.SessionRole != role {
+		t.Fatalf("session_role = %v, want %q", card.SessionRole, role)
 	}
-	if gotRole, ok := card["session_role"].(*string); !ok || gotRole == nil || *gotRole != role {
-		t.Fatalf("session_role = %v, want %q", card["session_role"], role)
+	if card.Command != "ffmpeg -i in.mp4 out.webm" || card.CommandTruncated {
+		t.Fatalf("command = %q truncated=%v, want exact bash command", card.Command, card.CommandTruncated)
 	}
-	if card["command"] != "ffmpeg -i in.mp4 out.webm" {
-		t.Fatalf("command = %v, want exact bash command", card["command"])
+	if card.Description == nil || *card.Description != "Render preview" {
+		t.Fatalf("description = %v, want Render preview", card.Description)
 	}
-	if card["command_truncated"] != false {
-		t.Fatalf("command_truncated = %v, want false", card["command_truncated"])
+	if card.Input != `{"command":"ffmpeg -i in.mp4 out.webm","description":"Render preview"}` {
+		t.Fatalf("input = %q, want normalized JSON string", card.Input)
 	}
-	if card["description"] != "Render preview" {
-		t.Fatalf("description = %v, want Render preview", card["description"])
+	if len(card.Options) != 2 || card.Options[0] != "allow" || card.Options[1] != "deny" {
+		t.Fatalf("options = %#v, want [allow deny]", card.Options)
 	}
-	if gotInput, ok := card["input"].(string); !ok || gotInput != `{"command":"ffmpeg -i in.mp4 out.webm","description":"Render preview"}` {
-		t.Fatalf("input = %#v, want normalized JSON string", card["input"])
+	if card.Machine != "workstation" {
+		t.Fatalf("machine = %v, want workstation", card.Machine)
 	}
-	opts, ok := card["options"].([]string)
-	if !ok || len(opts) != 2 || opts[0] != "allow" || opts[1] != "deny" {
-		t.Fatalf("options = %#v, want [allow deny]", card["options"])
+}
+
+func TestExtractPermissionCommandAndDescriptionEdgeCases(t *testing.T) {
+	// Null and non-string command values fall back to compact JSON.
+	for _, raw := range []string{`{"command":null}`, `{"command":123}`, `{}`} {
+		cmd, trunc := extractPermissionCommand("Bash", raw)
+		if cmd != raw || trunc {
+			t.Fatalf("extractPermissionCommand(%s) = (%q, %v), want (%q, false)", raw, cmd, trunc, raw)
+		}
 	}
-	if card["machine"] != "workstation" {
-		t.Fatalf("machine = %v, want workstation", card["machine"])
+
+	// Null and non-string description values yield "".
+	for _, raw := range []string{`{"description":null}`, `{"description":42}`, `null`, `[]`, `not json`} {
+		if desc := extractPermissionDescription(raw); desc != "" {
+			t.Fatalf("extractPermissionDescription(%s) = %q, want empty", raw, desc)
+		}
+	}
+
+	// HTML characters < and & are preserved in extracted command and description.
+	raw := `{"command":"echo <a> & b","description":"Check <a> & b"}`
+	cmd, _ := extractPermissionCommand("Bash", raw)
+	if cmd != "echo <a> & b" {
+		t.Fatalf("cmd = %q, want literal HTML characters", cmd)
+	}
+	if desc := extractPermissionDescription(raw); desc != "Check <a> & b" {
+		t.Fatalf("desc = %q, want literal HTML characters", desc)
 	}
 }

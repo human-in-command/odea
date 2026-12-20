@@ -33,8 +33,8 @@ const (
 
 // Thread participant roles.
 const (
-	ParticipantRoleCreator = "creator"
-	ParticipantRoleMember  = "member"
+	ParticipantRoleCreator ParticipantRole = "creator"
+	ParticipantRoleMember  ParticipantRole = "member"
 )
 
 // Message kinds.
@@ -53,10 +53,10 @@ const (
 
 // Wakeup lifecycle states.
 const (
-	WakeupStateActive    = "active"
-	WakeupStateDone      = "done"
-	WakeupStateWithdrawn = "withdrawn"
-	WakeupStateStopped   = "stopped"
+	WakeupStateActive    WakeupState = "active"
+	WakeupStateDone      WakeupState = "done"
+	WakeupStateWithdrawn WakeupState = "withdrawn"
+	WakeupStateStopped   WakeupState = "stopped"
 )
 
 // Breadcrumb kinds.
@@ -172,7 +172,7 @@ func (p ThreadParticipant) Handle() string {
 	if p.AgentName == "" {
 		return ""
 	}
-	if p.AgentType == "human" {
+	if IsHumanAgentType(p.AgentType) {
 		return p.AgentName + "@agora"
 	}
 	if p.MachineName == "" {
@@ -213,7 +213,7 @@ func ChooseSuccessor(remaining []ThreadParticipant) (ThreadParticipant, bool) {
 	}
 	pool := make([]ThreadParticipant, 0, len(remaining))
 	for _, p := range remaining {
-		if p.AgentType == "human" {
+		if IsHumanAgentType(p.AgentType) {
 			pool = append(pool, p)
 		}
 	}
@@ -330,7 +330,7 @@ type Message struct {
 // SessionLiveness holds the live delivery state of a session used for
 // blind-write enforcement and read-receipt acknowledgement decisions.
 type SessionLiveness struct {
-	WakeMode        string
+	WakeMode        WakeMode
 	StartedAt       time.Time
 	EndedAt         *time.Time
 	InboxMsgCursor  int64
@@ -349,7 +349,7 @@ func (l SessionLiveness) IsPushDelivered(now time.Time) bool {
 	if l.EndedAt != nil || strings.TrimSpace(l.DeliveryBlocked) != "" {
 		return false
 	}
-	if l.WakeMode != "push" {
+	if l.WakeMode != WakeModePush {
 		return false
 	}
 	if l.WaitingUntil != nil && l.WaitingUntil.After(now) {
@@ -398,8 +398,8 @@ func (u UnreceivedMessage) FormatLineForViewer(viewerUserID int64) string {
 		kindSuffix = " (request)"
 	}
 	isForeign := viewerUserID > 0 && u.AuthorOwnerUserID > 0 && u.AuthorOwnerUserID != viewerUserID
-	isHuman := strings.EqualFold(u.AuthorType, "human") || strings.EqualFold(u.AuthorType, "humain")
-	isGuest := strings.EqualFold(u.AuthorType, "guest") || strings.EqualFold(u.AuthorType, "gateway") || strings.EqualFold(u.AuthorMachine, "gateway")
+	isHuman := IsHumanAgentType(u.AuthorType)
+	isGuest := IsGatewayAgentType(u.AuthorType) || strings.EqualFold(u.AuthorMachine, "gateway")
 	who := u.AuthorName
 	if isForeign && !isHuman && !isGuest {
 		if pub := strings.TrimSpace(u.AuthorPublicName); pub != "" {

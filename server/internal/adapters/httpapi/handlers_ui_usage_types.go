@@ -107,7 +107,7 @@ type uiUsageResponse struct {
 	Launchers       []uiUsageNamedGroup                 `json:"launchers"`
 	QuotaDeltas     map[string]domain.AccountQuotaDelta `json:"quota_deltas"`
 	Now             string                              `json:"now"`
-	Window          string                              `json:"window"`
+	Window          domain.UsageWindowName              `json:"window"`
 	Since           string                              `json:"since"`
 	Until           string                              `json:"until"`
 	CustomRange     bool                                `json:"custom_range"`

@@ -3,6 +3,8 @@ package ports
 import (
 	"context"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // SessionCapabilitiesRow holds the session, agent, machine, installation, and
@@ -15,7 +17,7 @@ type SessionCapabilitiesRow struct {
 	MachineID           int64
 	MachineName         string
 	OwnerUserID         int64
-	WakeMode            string
+	WakeMode            domain.WakeMode
 	StartedAt           time.Time
 	LastSeenAt          time.Time
 	EndedAt             *time.Time

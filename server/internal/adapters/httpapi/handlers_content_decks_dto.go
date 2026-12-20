@@ -73,10 +73,10 @@ type deckResponse struct {
 	AttachedThreads        []deckThreadLinkResponse `json:"attached_threads"`
 	AttachedCount          int                      `json:"attached_count"`
 	Title                  string                   `json:"title"`
-	Nature                 string                   `json:"nature"`
+	Nature                 domain.DeckNature        `json:"nature"`
 	Choices                []deckChoiceResponse     `json:"choices"`
 	LaidOut                bool                     `json:"laid_out"`
-	Audience               string                   `json:"audience"`
+	Audience               domain.DocumentAudience  `json:"audience"`
 	State                  string                   `json:"state"`
 	Round                  int                      `json:"round"`
 	ReadyAt                *string                  `json:"ready_at"`
@@ -151,10 +151,10 @@ func deckToJSON(d domain.Deck, includeBlocks bool) deckResponse {
 		AttachedThreads:        attachedJSON,
 		AttachedCount:          attachedCount,
 		Title:                  d.Title,
-		Nature:                 d.Nature,
+		Nature:                 domain.DeckNature(d.Nature),
 		Choices:                deckChoicesToJSON(domain.DeckChoicesOf(d.Blocks)),
 		LaidOut:                domain.DeckLaidOut(d.Blocks),
-		Audience:               d.Audience,
+		Audience:               domain.DocumentAudience(d.Audience),
 		State:                  state,
 		Round:                  round,
 		ReadyAt:                optionalTimeString(d.ReadyAt),
@@ -252,7 +252,7 @@ type deckDetailResponse struct {
 	ToReview      int                 `json:"to_review"`
 	HumanState    deckHumanState      `json:"human_state"`
 	Feedback      *deckFeedbackLookup `json:"feedback,omitempty"`
-	Refs          map[string]any      `json:"refs,omitempty"`
+	Refs          *textRefsResponse   `json:"refs,omitempty"`
 }
 
 type deckReadyResponse struct {
@@ -262,10 +262,12 @@ type deckReadyResponse struct {
 	Files  int          `json:"files"`
 }
 
+// deckVisitResponse is the outcome of recording a deck visit. News is always
+// null on this route.
 type deckVisitResponse struct {
-	OK     bool   `json:"ok"`
-	SeenAt string `json:"seen_at"`
-	News   any    `json:"news"`
+	OK     bool          `json:"ok"`
+	SeenAt string        `json:"seen_at"`
+	News   *deckNewsJSON `json:"news"`
 }
 
 // applyDeckListPreview copies the deck preview onto a list row, keeping an empty
@@ -298,7 +300,7 @@ type deckAttachResponse struct {
 	TargetThreadID      int64                    `json:"target_thread_id"`
 	AccessMode          string                   `json:"access_mode"`
 	EffectiveAccessMode string                   `json:"effective_access_mode"`
-	Audience            string                   `json:"audience"`
+	Audience            domain.DocumentAudience  `json:"audience"`
 	Already             bool                     `json:"already"`
 	MessageID           int64                    `json:"message_id"`
 	AttachedThreads     []deckThreadLinkResponse `json:"attached_threads"`

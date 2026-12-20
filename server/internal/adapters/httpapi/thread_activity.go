@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"odea/server/internal/domain"
 )
@@ -162,8 +161,7 @@ func (rt *Router) loadRelevantThreadNodes(ctx context.Context, reqTIDs, openSess
 			// An ancestor thread pulled in by the recursive arm may have no participant row.
 			continue
 		}
-		normType := strings.ToLower(strings.TrimSpace(*agentType))
-		if normType == "human" || normType == "humain" {
+		if domain.IsHumanAgentType(*agentType) {
 			// Humans never carry the working state: only agent participants get a key.
 			continue
 		}
@@ -270,7 +268,7 @@ func (rt *Router) computeThreadsWorkingState(ctx context.Context, viewerUserID i
 type workingThreadStateJSON struct {
 	HasWorkingAgent     bool     `json:"has_working_agent"`
 	Direct              bool     `json:"direct"`
-	Via                 any      `json:"via"`
+	Via                 *string  `json:"via"`
 	WorkingAgents       []string `json:"working_agents"`
 	HasBackgroundJob    bool     `json:"has_background_job"`
 	BackgroundJobAgents []string `json:"background_job_agents"`
@@ -323,7 +321,7 @@ func (rt *Router) visibleWorkingThreadsJSON(ctx context.Context, actor domain.Ac
 				out[strconv.FormatInt(tid, 10)] = workingThreadStateJSON{
 					HasWorkingAgent:     st.HasWorkingAgent,
 					Direct:              st.Direct,
-					Via:                 nullableString(st.Via),
+					Via:                 nullableStrPtr(st.Via),
 					WorkingAgents:       nonNilStrings(st.WorkingAgents),
 					HasBackgroundJob:    st.HasBackgroundJob,
 					BackgroundJobAgents: nonNilStrings(st.BackgroundJobAgents),

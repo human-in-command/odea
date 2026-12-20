@@ -34,7 +34,7 @@ type sessionWelcomeJSON struct {
 	BaseRules             []string                   `json:"base_rules"`
 	Commands              string                     `json:"commands"`
 	Short                 bool                       `json:"short"`
-	Access                string                     `json:"access"`
+	Access                domain.WelcomeAccess       `json:"access"`
 	BaseURL               string                     `json:"base_url"`
 	InboxPending          int                        `json:"inbox_pending"`
 	Waiting               domain.WelcomeWaiting      `json:"waiting"`
@@ -122,7 +122,7 @@ func (rt *Router) handleSessionWelcome(w http.ResponseWriter, r *http.Request) {
 		BaseRules:             sheet.Data.BaseRules,
 		Commands:              sheet.Data.Commands,
 		Short:                 sheet.Data.Short,
-		Access:                sheet.Data.Access,
+		Access:                domain.WelcomeAccess(sheet.Data.Access),
 		BaseURL:               sheet.Data.BaseURL,
 		InboxPending:          sheet.Data.InboxPending,
 		Waiting:               sheet.Data.Waiting,

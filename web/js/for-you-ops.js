@@ -238,7 +238,7 @@ function stateReco(d) {
 }
 
 function paintReco(s) {
-  const z = document.querySelector(`.pt-deconnexion[data-aid="${s.d.id}"] .pt-reco`);
+  const z = /** @type {HTMLElement|null} */ (document.querySelector(`.pt-deconnexion[data-aid="${s.d.id}"] .pt-reco`));
   if (!z) return;
   const key = reconnectPaintKey(s.flux, s.enVol, s.erreur);
   if (z.dataset.paint === key) return;

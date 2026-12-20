@@ -107,7 +107,7 @@ type OverviewMachineSessionRow struct {
 	Repo            string
 	StartedAt       time.Time
 	LastSeenAt      time.Time
-	WakeMode        string
+	WakeMode        domain.WakeMode
 	ToolAccountID   *int64
 	AccountProvider string
 	AccountLabel    string

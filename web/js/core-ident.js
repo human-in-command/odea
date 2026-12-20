@@ -307,7 +307,7 @@ export function byRepo(agents) {
     groups.get(k).push(a);
   }
   return Array.from(groups, ([repo, list]) => ({ repo, agents: list }))
-    .sort((x, y) => (x.repo === NO_REPO) - (y.repo === NO_REPO) || x.repo.localeCompare(y.repo));
+    .sort((x, y) => Number(x.repo === NO_REPO) - Number(y.repo === NO_REPO) || x.repo.localeCompare(y.repo));
 }
 
 export function repoHead(repo, count) {

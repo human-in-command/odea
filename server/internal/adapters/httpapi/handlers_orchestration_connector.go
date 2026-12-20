@@ -8,31 +8,43 @@ import (
 	"time"
 
 	"odea/server/internal/app"
+	"odea/server/internal/domain"
 )
 
+func choiceStateMap(in map[string]string) map[string]domain.ChoiceState {
+	if in == nil {
+		return nil
+	}
+	out := make(map[string]domain.ChoiceState, len(in))
+	for k, v := range in {
+		out[k] = domain.ChoiceState(v)
+	}
+	return out
+}
+
 type connectorChoicesNestedJSON struct {
-	Tools        map[string]string `json:"tools"`
-	Roots        map[string]string `json:"roots"`
-	ToolAccounts map[string]string `json:"tool_accounts"`
-	Repositories map[string]string `json:"repositories"`
-	TrustedRoots map[string]string `json:"trusted_roots"`
+	Tools        map[string]domain.ChoiceState `json:"tools"`
+	Roots        map[string]domain.ChoiceState `json:"roots"`
+	ToolAccounts map[string]domain.ChoiceState `json:"tool_accounts"`
+	Repositories map[string]domain.ChoiceState `json:"repositories"`
+	TrustedRoots map[string]domain.ChoiceState `json:"trusted_roots"`
 }
 
 type connectorConfigResponseJSON struct {
-	Machine        string                     `json:"machine"`
-	Account        string                     `json:"account"`
-	Version        string                     `json:"version"`
-	Tools          map[string]string          `json:"tools"`
-	Roots          map[string]string          `json:"roots"`
-	ToolAccounts   map[string]string          `json:"tool_accounts"`
-	Repositories   map[string]string          `json:"repositories"`
-	TrustedRoots   map[string]string          `json:"trusted_roots"`
-	Choices        connectorChoicesNestedJSON `json:"choices"`
-	Folders        []string                   `json:"folders"`
-	Installations  []installationJSON         `json:"installations"`
-	PublicationKey string                     `json:"publication_key"`
-	ServedVersion  string                     `json:"served_version"`
-	Confirmed      bool                       `json:"confirmed"`
+	Machine        string                        `json:"machine"`
+	Account        string                        `json:"account"`
+	Version        string                        `json:"version"`
+	Tools          map[string]domain.ChoiceState `json:"tools"`
+	Roots          map[string]domain.ChoiceState `json:"roots"`
+	ToolAccounts   map[string]domain.ChoiceState `json:"tool_accounts"`
+	Repositories   map[string]domain.ChoiceState `json:"repositories"`
+	TrustedRoots   map[string]domain.ChoiceState `json:"trusted_roots"`
+	Choices        connectorChoicesNestedJSON    `json:"choices"`
+	Folders        []string                      `json:"folders"`
+	Installations  []installationJSON            `json:"installations"`
+	PublicationKey string                        `json:"publication_key"`
+	ServedVersion  string                        `json:"served_version"`
+	Confirmed      bool                          `json:"confirmed"`
 }
 
 func (rt *Router) handleConnectorConfig(w http.ResponseWriter, r *http.Request) {
@@ -49,21 +61,26 @@ func (rt *Router) handleConnectorConfig(w http.ResponseWriter, r *http.Request) 
 	for _, inst := range cfg.Installations {
 		insts = append(insts, installationToJSON(inst))
 	}
+	tools := choiceStateMap(cfg.Tools)
+	roots := choiceStateMap(cfg.Roots)
+	toolAccounts := choiceStateMap(cfg.ToolAccounts)
+	repositories := choiceStateMap(cfg.Repositories)
+	trustedRoots := choiceStateMap(cfg.TrustedRoots)
 	WriteJSON(w, http.StatusOK, connectorConfigResponseJSON{
 		Machine:      cfg.Machine,
 		Account:      cfg.Account,
 		Version:      cfg.Version,
-		Tools:        cfg.Tools,
-		Roots:        cfg.Roots,
-		ToolAccounts: cfg.ToolAccounts,
-		Repositories: cfg.Repositories,
-		TrustedRoots: cfg.TrustedRoots,
+		Tools:        tools,
+		Roots:        roots,
+		ToolAccounts: toolAccounts,
+		Repositories: repositories,
+		TrustedRoots: trustedRoots,
 		Choices: connectorChoicesNestedJSON{
-			Tools:        cfg.Tools,
-			Roots:        cfg.Roots,
-			ToolAccounts: cfg.ToolAccounts,
-			Repositories: cfg.Repositories,
-			TrustedRoots: cfg.TrustedRoots,
+			Tools:        tools,
+			Roots:        roots,
+			ToolAccounts: toolAccounts,
+			Repositories: repositories,
+			TrustedRoots: trustedRoots,
 		},
 		Folders:        cfg.Folders,
 		Installations:  insts,
@@ -95,12 +112,12 @@ func (rt *Router) handleConnectorFolders(w http.ResponseWriter, r *http.Request)
 }
 
 type sessionMetricAckEntryJSON struct {
-	SessionID            int64    `json:"session_id"`
-	Taken                bool     `json:"taken"`
-	Code                 *string  `json:"code,omitempty"`
-	Reason               *string  `json:"reason,omitempty"`
-	AutoHandoffTriggered *bool    `json:"auto_handoff_triggered,omitempty"`
-	ObservedCompactions  *[]int64 `json:"observed_compactions,omitempty"`
+	SessionID            int64                    `json:"session_id"`
+	Taken                bool                     `json:"taken"`
+	Code                 *domain.ConnectorAckCode `json:"code,omitempty"`
+	Reason               *string                  `json:"reason,omitempty"`
+	AutoHandoffTriggered *bool                    `json:"auto_handoff_triggered,omitempty"`
+	ObservedCompactions  *[]int64                 `json:"observed_compactions,omitempty"`
 }
 
 type sessionsMetricsResponseJSON struct {
@@ -200,7 +217,7 @@ func sessionMetricAckEntries(acks []app.ConnectorSessionAck) []sessionMetricAckE
 			Taken:     a.Taken,
 		}
 		if !a.Taken {
-			code := a.Code
+			code := domain.ConnectorAckCode(a.Code)
 			entry.Code = &code
 			reason := a.Reason
 			entry.Reason = &reason
@@ -260,10 +277,10 @@ func (rt *Router) handleConnectorSessionsMetrics(w http.ResponseWriter, r *http.
 }
 
 type activityAckEntryJSON struct {
-	SessionID int64   `json:"session_id"`
-	Taken     bool    `json:"taken"`
-	Code      *string `json:"code,omitempty"`
-	Reason    *string `json:"reason,omitempty"`
+	SessionID int64                    `json:"session_id"`
+	Taken     bool                     `json:"taken"`
+	Code      *domain.ConnectorAckCode `json:"code,omitempty"`
+	Reason    *string                  `json:"reason,omitempty"`
 }
 
 type connectorActivityResponseJSON struct {
@@ -355,7 +372,7 @@ func activityAckEntries(acks []app.ConnectorSessionAck) []activityAckEntryJSON {
 			Taken:     a.Taken,
 		}
 		if !a.Taken {
-			code := a.Code
+			code := domain.ConnectorAckCode(a.Code)
 			entry.Code = &code
 			reason := a.Reason
 			entry.Reason = &reason

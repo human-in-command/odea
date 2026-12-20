@@ -20,21 +20,21 @@ type WelcomeIdentity struct {
 
 // WelcomeSessionInfo holds the session metadata section of the welcome payload.
 type WelcomeSessionInfo struct {
-	ID             int64      `json:"id"`
-	Code           string     `json:"code"`
-	Role           *string    `json:"role"`
-	WakeMode       string     `json:"wake_mode"`
-	EffectiveMode  string     `json:"effective_mode"`
-	Adapter        string     `json:"adapter"`
-	OS             *string    `json:"os"`
-	Shell          *string    `json:"shell"`
-	StartedAt      time.Time  `json:"started_at"`
-	RelaunchOf     *int64     `json:"relaunch_of"`
-	RelaunchOfCode *string    `json:"relaunch_of_code"`
-	RelaunchState  string     `json:"relaunch_state"`
-	Presence       *string    `json:"presence"`
-	PresenceNote   *string    `json:"presence_note"`
-	PresenceAt     *time.Time `json:"presence_at"`
+	ID             int64          `json:"id"`
+	Code           string         `json:"code"`
+	Role           *string        `json:"role"`
+	WakeMode       WakeMode       `json:"wake_mode"`
+	EffectiveMode  WakeMode       `json:"effective_mode"`
+	Adapter        string         `json:"adapter"`
+	OS             *string        `json:"os"`
+	Shell          *string        `json:"shell"`
+	StartedAt      time.Time      `json:"started_at"`
+	RelaunchOf     *int64         `json:"relaunch_of"`
+	RelaunchOfCode *string        `json:"relaunch_of_code"`
+	RelaunchState  RelaunchState  `json:"relaunch_state"`
+	Presence       *PresenceState `json:"presence"`
+	PresenceNote   *string        `json:"presence_note"`
+	PresenceAt     *time.Time     `json:"presence_at"`
 }
 
 // WelcomeBirthThread identifies the origin thread of a spawned session.
@@ -46,13 +46,13 @@ type WelcomeBirthThread struct {
 
 // WelcomeBirth describes how a session originated: launched, successor, resumed, or manual.
 type WelcomeBirth struct {
-	Kind           string              `json:"kind"` // "launched" | "successor" | "resumed" | "manual"
+	Kind           WelcomeBirthKind    `json:"kind"` // "launched" | "successor" | "resumed" | "manual"
 	Action         *int64              `json:"action,omitempty"`
 	Signer         string              `json:"signer,omitempty"`
 	Thread         *WelcomeBirthThread `json:"thread,omitempty"`
 	BriefMessageID *int64              `json:"brief_message_id,omitempty"`
 	Model          *string             `json:"model,omitempty"`
-	ModelSource    *string             `json:"model_source,omitempty"`
+	ModelSource    *LaunchModelSource  `json:"model_source,omitempty"`
 	LevelFallback  *LevelFallback      `json:"level_fallback,omitempty"`
 	Previous       *string             `json:"previous,omitempty"`
 	FirstThread    *int64              `json:"first_thread,omitempty"`
@@ -121,10 +121,10 @@ type WelcomeRequestItem struct {
 	External     bool                 `json:"external,omitempty"`
 	CreatedAt    time.Time            `json:"created_at"`
 	Ago          string               `json:"ago"`
-	State        string               `json:"state"` // "pending" | "received" | "in_progress" | "done"
+	State        WelcomeRequestState  `json:"state"` // "pending" | "received" | "in_progress" | "done"
 	ETAMinutes   *int                 `json:"eta_minutes"`
 	ReceivedAt   *time.Time           `json:"received_at"`
-	ReceivedMode *string              `json:"received_mode"`
+	ReceivedMode *WakeMode            `json:"received_mode"`
 }
 
 // WelcomeRequests holds the requests waiting on the session.
@@ -136,11 +136,11 @@ type WelcomeRequests struct {
 
 // WelcomeBreadcrumbItem describes an unreceived breadcrumb entry.
 type WelcomeBreadcrumbItem struct {
-	ID        int64     `json:"id"`
-	Kind      string    `json:"kind"`
-	ThreadID  *int64    `json:"thread_id"`
-	Line      string    `json:"line"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        int64          `json:"id"`
+	Kind      BreadcrumbKind `json:"kind"`
+	ThreadID  *int64         `json:"thread_id"`
+	Line      string         `json:"line"`
+	CreatedAt time.Time      `json:"created_at"`
 }
 
 // WelcomeBreadcrumbs holds the unreceived breadcrumbs section.
@@ -152,11 +152,11 @@ type WelcomeBreadcrumbs struct {
 
 // WelcomeStaleItem describes an outdated skill or guide file reported by the connector.
 type WelcomeStaleItem struct {
-	Kind       string   `json:"kind"` // "skill" | "guide"
-	Path       string   `json:"path"`
-	Repository string   `json:"repository,omitempty"`
-	Lines      []int    `json:"lines"`
-	Reasons    []string `json:"reasons"`
+	Kind       CapabilityStaleKind `json:"kind"` // "skill" | "guide"
+	Path       string              `json:"path"`
+	Repository string              `json:"repository,omitempty"`
+	Lines      []int               `json:"lines"`
+	Reasons    []string            `json:"reasons"`
 }
 
 // WelcomeGapItem describes a single tool instruction discrepancy.

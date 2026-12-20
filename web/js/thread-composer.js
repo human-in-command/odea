@@ -12,9 +12,10 @@ import { attachmentsZone, wireRepo } from './attachments.js';
 import { pendingAttachments, readableSize, SIZE_MAX } from './attachments-pure.js';
 import { forAgents, forPicker, forTargets, forValue, lengthWarning, loadPresets,
   presetsBus, zoneEmojis } from './composer.js';
+import { messageLimitErrorText, messageTooLong } from './message-length-pure.js';
 import { ptPost } from './for-you.js';
 import { t as tr } from './i18n.js';
-import { localizeServerText, tp } from './i18n-pure.js';
+import { noticeText, tp } from './i18n-pure.js';
 import { authorName, messageEl, msgsById, renderMermaid } from './messages.js';
 import { presetsPanel } from './presets-ui.js';
 import { excerpt, passageOf, QUOTABLE_SELECTOR, quickReplyState, resolveReplyTarget,
@@ -75,7 +76,7 @@ function messageZone(msg) {
 }
 
 addEventListener('odea:citer', (ev) => {
-  const { el, tid, mid, message, passage: crossing } = ev.detail || {};
+  const { el, tid, mid, message, passage: crossing } = /** @type {CustomEvent} */ (ev).detail || {};
   if (tid != null && mid != null && crossing) {
     prepareQuote(Number(tid), Number(mid), crossing, message || null);
     return;
@@ -148,11 +149,11 @@ addEventListener('scroll', () => { if (quoteButton && !quoteButton.hidden) place
   { capture: true, passive: true });
 addEventListener('resize', followSelection);
 addEventListener('odea:reponse-image', (ev) => {
-  const { tid, piece: attachment } = ev.detail || {};
+  const { tid, piece: attachment } = /** @type {CustomEvent} */ (ev).detail || {};
   if (tid && attachment) prepareAnswerImage(tid, attachment);
 });
 addEventListener('odea:repondre-message', (ev) => {
-  const { tid, message } = ev.detail || {};
+  const { tid, message } = /** @type {CustomEvent} */ (ev).detail || {};
   if (tid && message) prepareReplyMessage(tid, message);
 });
 
@@ -194,8 +195,8 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
   const updateWarning = () => {
     const v = forWhom.sel.value;
     const lines = activeTargets()
-      .filter((p) => p.warning && (!v || forValue(p) === v))
-      .map((p) => h('div', { text: `⚠ ${localizeServerText(p.warning)}` }));
+      .filter((p) => p.warning_code && (!v || forValue(p) === v))
+      .map((p) => h('div', { text: `⚠ ${noticeText(p.warning_code)}` }));
     clear(warningBox).append(...lines);
   };
   forWhom.sel.addEventListener('change', updateWarning);
@@ -238,6 +239,15 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
   }
 
   async function post(content, btn, keepDraft, aAnswers, keepPosition = false) {
+    // Over the server cap: refuse before clearing the composer or posting a local message,
+    // with the text kept and the limit named (message-length-pure.js). The server remains
+    // the judge; the fallback in runSend covers a bound the client did not predict.
+    const tooLong = messageTooLong(content);
+    if (tooLong.tooLong) {
+      clear(status).appendChild(h('div', { class: 'error-line', role: 'alert', text: tooLong.text }));
+      warning.textContent = ''; // the status line carries the exact refusal; typing re-shows it
+      return false;
+    }
     const trackedThread = getTrackingThread();
     const f = trackedThread && trackedThread.id === t.id ? trackedThread : null;
     if (!f || !f.box || !f.box.isConnected) {
@@ -280,7 +290,19 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
     else goAtBottom(f.flux, true);
 
     const runSend = async () => {
-      const res = await ptPost(t.id, content, null, null, forTarget, aAnswers);
+      const res = await ptPost(t.id, content, null, null, forTarget, aAnswers, (e) => {
+        // The server refused a length the client cap did not predict: put the text back in
+        // the composer (the local message is dropped; retrying would fail the same way) and
+        // name the server's own bound.
+        const refusal = messageLimitErrorText(e, content, 'saisie.too_long');
+        if (!refusal) return;
+        ta.value = content;
+        keepThread(t.id, content);
+        warning.textContent = ''; // the status line carries the server's bound; typing re-shows it
+        adjust();
+        if (localEl.isConnected) localEl.remove();
+        clear(status).appendChild(h('div', { class: 'error-line', role: 'alert', text: refusal }));
+      });
       if (res) {
         if (typeof res === 'object' && typeof res.id === 'number') {
           msgsById.set(res.id, res);
@@ -359,7 +381,7 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
       const b = h('button', { class: 'btn small cmp-rac', type: 'button',
         text: it.libelle,
         title: tp('fil.send_preset_tip') });
-      b.addEventListener('click', () => post(it.contenu, b, !clearDraftAfter(it)));
+      b.addEventListener('click', () => post(it.contenu, b, !/** @type {any} */ (clearDraftAfter)(it)));
       row.appendChild(b);
     }
   }

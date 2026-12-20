@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -34,27 +35,36 @@ func sanitizeGuestJSONHandle(authorKind, handle, author string) string {
 // guestAccessResponse is the access step carried by a guest message that records
 // a gateway event. in and up_to are always null.
 type guestAccessResponse struct {
-	By        string `json:"by"`
-	ExpiresOn any    `json:"expires_on"`
-	In        any    `json:"in"`
-	Step      string `json:"step"`
-	UpTo      any    `json:"up_to"`
+	By        string          `json:"by"`
+	ExpiresOn json.RawMessage `json:"expires_on"`
+	In        *string         `json:"in"`
+	Step      string          `json:"step"`
+	UpTo      *string         `json:"up_to"`
+}
+
+type guestMessageAttachmentJSON struct {
+	Name string `json:"name,omitempty"`
+}
+
+type guestMessageDocumentJSON struct {
+	ID    int64  `json:"id,omitempty"`
+	Title string `json:"title,omitempty"`
 }
 
 // guestMessageResponse is one message of the guest view. attachment, document
 // and answer_to are null unless the message metadata fills them.
 type guestMessageResponse struct {
-	Access       *guestAccessResponse `json:"access"`
-	AnswerTo     *int64               `json:"answer_to"`
-	At           string               `json:"at"`
-	Attachment   any                  `json:"attachment"`
-	Author       string               `json:"author"`
-	AuthorHandle string               `json:"author_handle"`
-	Content      string               `json:"content"`
-	Document     any                  `json:"document"`
-	ID           int64                `json:"id"`
-	Kind         string               `json:"kind"`
-	Type         string               `json:"type"`
+	Access       *guestAccessResponse        `json:"access"`
+	AnswerTo     *int64                      `json:"answer_to"`
+	At           string                      `json:"at"`
+	Attachment   *guestMessageAttachmentJSON `json:"attachment"`
+	Author       string                      `json:"author"`
+	AuthorHandle string                      `json:"author_handle"`
+	Content      string                      `json:"content"`
+	Document     *guestMessageDocumentJSON   `json:"document"`
+	ID           int64                       `json:"id"`
+	Kind         string                      `json:"kind"`
+	Type         string                      `json:"type"`
 }
 
 type guestDocumentResponse struct {

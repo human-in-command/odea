@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"time"
 
 	"odea/server/internal/domain"
@@ -9,21 +10,22 @@ import (
 // documentResponse is the single-document wire shape: content is only present
 // when the reader asked for it (detail reads, not list reads).
 type documentResponse struct {
-	ID         int64                 `json:"id"`
-	ThreadID   int64                 `json:"thread_id"`
-	DeckID     *int64                `json:"deck_id"`
-	Title      string                `json:"title"`
-	Version    int                   `json:"version"`
-	Author     actorIdentityResponse `json:"author"`
-	Audience   string                `json:"audience"`
-	Pinned     bool                  `json:"pinned"`
-	PinnedAt   *string               `json:"pinned_at"`
-	PinnedBy   *string               `json:"pinned_by"`
-	CreatedAt  string                `json:"created_at"`
-	ArchivedAt *string               `json:"archived_at"`
-	ArchivedBy *string               `json:"archived_by"`
-	SecretLike []any                 `json:"secret_like"`
-	Content    *string               `json:"content,omitempty"`
+	ID         int64                   `json:"id"`
+	ThreadID   int64                   `json:"thread_id"`
+	DeckID     *int64                  `json:"deck_id"`
+	Title      string                  `json:"title"`
+	Version    int                     `json:"version"`
+	Author     actorIdentityResponse   `json:"author"`
+	Audience   domain.DocumentAudience `json:"audience"`
+	Pinned     bool                    `json:"pinned"`
+	PinnedAt   *string                 `json:"pinned_at"`
+	PinnedBy   *string                 `json:"pinned_by"`
+	CreatedAt  string                  `json:"created_at"`
+	ArchivedAt *string                 `json:"archived_at"`
+	ArchivedBy *string                 `json:"archived_by"`
+	// SecretLike is always an empty array: documents are not scanned for secrets.
+	SecretLike []json.RawMessage `json:"secret_like"`
+	Content    *string           `json:"content,omitempty"`
 }
 
 // documentHumanState is the human read state of a document: a document carries no
@@ -58,7 +60,7 @@ type documentListResponse struct {
 type documentDetailResponse struct {
 	documentResponse
 	HumanState documentHumanState `json:"human_state"`
-	Refs       map[string]any     `json:"refs,omitempty"`
+	Refs       *textRefsResponse  `json:"refs,omitempty"`
 }
 
 type documentReplaceResponse struct {
@@ -79,14 +81,14 @@ func documentToJSON(d domain.Document, includeContent bool) documentResponse {
 		Title:      d.Title,
 		Version:    d.Version,
 		Author:     actorIdentityToJSON(d.Author),
-		Audience:   d.Audience,
+		Audience:   domain.DocumentAudience(d.Audience),
 		Pinned:     d.PinnedAt != nil,
 		PinnedAt:   optionalTimeString(d.PinnedAt),
 		PinnedBy:   optionalString(d.PinnedBy),
 		CreatedAt:  d.CreatedAt.UTC().Format(time.RFC3339Nano),
 		ArchivedAt: optionalTimeString(d.ArchivedAt),
 		ArchivedBy: optionalString(d.ArchivedBy),
-		SecretLike: []any{},
+		SecretLike: []json.RawMessage{},
 	}
 	if includeContent {
 		content := d.Content

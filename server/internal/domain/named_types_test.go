@@ -1,0 +1,266 @@
+package domain
+
+import "testing"
+
+func TestNamedTypesValid(t *testing.T) {
+	t.Parallel()
+	if !ThreadState("open").Valid() || ThreadState("opened").Valid() {
+		t.Fatal("ThreadState.Valid")
+	}
+	if !WakeMode("poll").Valid() || WakeMode("").Valid() {
+		t.Fatal("WakeMode.Valid")
+	}
+	if !SessionState("will_not_answer").Valid() || SessionState("silent").Valid() {
+		t.Fatal("SessionState.Valid")
+	}
+	if !HandoffTrigger("hibernate").Valid() || HandoffTrigger("x").Valid() {
+		t.Fatal("HandoffTrigger.Valid")
+	}
+	if !RemarkAnchorState("found").Valid() || RemarkAnchorState("").Valid() {
+		t.Fatal("RemarkAnchorState.Valid")
+	}
+	if !BlockVersionOperation("restore").Valid() || BlockVersionOperation("delete").Valid() {
+		t.Fatal("BlockVersionOperation.Valid")
+	}
+	if !HumanSecretState("available").Valid() || HumanSecretState("deleted").Valid() {
+		t.Fatal("HumanSecretState.Valid")
+	}
+	if !GatewayPermission("read_ask").Valid() || GatewayPermission("admin").Valid() {
+		t.Fatal("GatewayPermission.Valid")
+	}
+	if !GatewayHistoryScope("since_creation").Valid() || GatewayHistoryScope("since_entry").Valid() {
+		t.Fatal("GatewayHistoryScope.Valid")
+	}
+	if !GatewayProposalAction("rearm").Valid() || GatewayProposalAction("delete").Valid() {
+		t.Fatal("GatewayProposalAction.Valid")
+	}
+	if !GatewayProposalWireState("pending_approval").Valid() || GatewayProposalWireState("pending").Valid() {
+		t.Fatal("GatewayProposalWireState.Valid")
+	}
+	if !MessageKind("request").Valid() || MessageKind("event").Valid() {
+		t.Fatal("MessageKind.Valid")
+	}
+	if !AgentNature("tool").Valid() || AgentNature("bot").Valid() {
+		t.Fatal("AgentNature.Valid")
+	}
+	if !GatewayState("to_activate").Valid() || GatewayState("pending").Valid() {
+		t.Fatal("GatewayState.Valid")
+	}
+	if !ForYouItemState("filed").Valid() || ForYouItemState("closed").Valid() {
+		t.Fatal("ForYouItemState.Valid")
+	}
+	if !TeamRequestState("accepted").Valid() || TeamRequestState("pending").Valid() {
+		t.Fatal("TeamRequestState.Valid")
+	}
+	if !AnnouncementState("stopped").Valid() || AnnouncementState("paused").Valid() {
+		t.Fatal("AnnouncementState.Valid")
+	}
+	if !WelcomeRequestState("in_progress").Valid() || WelcomeRequestState("failed").Valid() {
+		t.Fatal("WelcomeRequestState.Valid")
+	}
+	if !HandoffReturnState("returned").Valid() || HandoffReturnState("back").Valid() {
+		t.Fatal("HandoffReturnState.Valid")
+	}
+	if !PermissionRequestState("answered_elsewhere").Valid() || PermissionRequestState("closed").Valid() {
+		t.Fatal("PermissionRequestState.Valid")
+	}
+	if !PulseState("alive_busy").Valid() || PulseState("idle").Valid() {
+		t.Fatal("PulseState.Valid")
+	}
+	if !EnrollRepoState("linked").Valid() || EnrollRepoState("missing").Valid() {
+		t.Fatal("EnrollRepoState.Valid")
+	}
+	if !ToolAccountState("excluded").Valid() || ToolAccountState("active").Valid() {
+		t.Fatal("ToolAccountState.Valid")
+	}
+	if !ToolAccountMode("manual_only").Valid() || ToolAccountMode("disabled").Valid() {
+		t.Fatal("ToolAccountMode.Valid")
+	}
+	if !CapabilityAnswerState("yes").Valid() || CapabilityAnswerState("maybe").Valid() {
+		t.Fatal("CapabilityAnswerState.Valid")
+	}
+	if !ConnectorHealthState("degraded").Valid() || ConnectorHealthState("offline").Valid() {
+		t.Fatal("ConnectorHealthState.Valid")
+	}
+	if !EnrollmentState("delivered").Valid() || EnrollmentState("done").Valid() {
+		t.Fatal("EnrollmentState.Valid")
+	}
+	if !StarterState("ready").Valid() || StarterState("busy").Valid() {
+		t.Fatal("StarterState.Valid")
+	}
+	if !DeckAccessMode("edit").Valid() || DeckAccessMode("write").Valid() {
+		t.Fatal("DeckAccessMode.Valid")
+	}
+	if !DeckNature("decide").Valid() || DeckNature("draft").Valid() {
+		t.Fatal("DeckNature.Valid")
+	}
+	if !DeckAudience("agents").Valid() || DeckAudience("all").Valid() {
+		t.Fatal("DeckAudience.Valid")
+	}
+	if !DeckInboxComment("automatic").Valid() || DeckInboxComment("other").Valid() {
+		t.Fatal("DeckInboxComment.Valid")
+	}
+	if !ProposalOperation("archive").Valid() || ProposalOperation("add").Valid() {
+		t.Fatal("ProposalOperation.Valid")
+	}
+	if !ProposalState("withdrawn").Valid() || ProposalState("pending").Valid() {
+		t.Fatal("ProposalState.Valid")
+	}
+	if !CompatStatus("supported").Valid() || CompatStatus("broken").Valid() {
+		t.Fatal("CompatStatus.Valid")
+	}
+	if !QuotaReliability("assumed").Valid() || QuotaReliability("guessed").Valid() {
+		t.Fatal("QuotaReliability.Valid")
+	}
+	if !ReconnectStep("link").Valid() || ReconnectStep("pending").Valid() {
+		t.Fatal("ReconnectStep.Valid")
+	}
+	if !PresenceState("available").Valid() || PresenceState("offline").Valid() {
+		t.Fatal("PresenceState.Valid")
+	}
+	if !RelaunchState("restarted").Valid() || RelaunchState("pending").Valid() {
+		t.Fatal("RelaunchState.Valid")
+	}
+	if !BreadcrumbKind("life_sign").Valid() || BreadcrumbKind("unknown").Valid() {
+		t.Fatal("BreadcrumbKind.Valid")
+	}
+	if !DecisionKind("mandate").Valid() || DecisionKind("unknown").Valid() {
+		t.Fatal("DecisionKind.Valid")
+	}
+	if !MessageDisplay("inline").Valid() || MessageDisplay("tiny").Valid() {
+		t.Fatal("MessageDisplay.Valid")
+	}
+	if !ThreadClosedReason("voluntary").Valid() || ThreadClosedReason("unknown").Valid() {
+		t.Fatal("ThreadClosedReason.Valid")
+	}
+	if !ThreadTier("fresh").Valid() || ThreadTier("hot").Valid() {
+		t.Fatal("ThreadTier.Valid")
+	}
+	if !ThreadType("closed").Valid() || ThreadType("open").Valid() {
+		t.Fatal("ThreadType.Valid")
+	}
+	if !ThreadEntry("free").Valid() || ThreadEntry("unknown").Valid() {
+		t.Fatal("ThreadEntry.Valid")
+	}
+	if !ThreadMandateMode("fixed").Valid() || ThreadMandateMode("unknown").Valid() {
+		t.Fatal("ThreadMandateMode.Valid")
+	}
+	if !BlockType("section").Valid() || BlockType("image").Valid() {
+		t.Fatal("BlockType.Valid")
+	}
+	if !DeckNature("decide").Valid() || DeckNature("write").Valid() {
+		t.Fatal("DeckNature.Valid")
+	}
+	if !DocumentAudience("human").Valid() || DocumentAudience("all").Valid() {
+		t.Fatal("DocumentAudience.Valid")
+	}
+	if !DeckFeedbackAction("send").Valid() || DeckFeedbackAction("reject").Valid() {
+		t.Fatal("DeckFeedbackAction.Valid")
+	}
+	if !DeckFeedbackComment("unopened").Valid() || DeckFeedbackComment("unknown").Valid() {
+		t.Fatal("DeckFeedbackComment.Valid")
+	}
+	if !DeckFeedbackState("filed").Valid() || DeckFeedbackState("closed").Valid() {
+		t.Fatal("DeckFeedbackState.Valid")
+	}
+	if !ChoiceKind("repository").Valid() || ChoiceKind("unknown").Valid() {
+		t.Fatal("ChoiceKind.Valid")
+	}
+	if !ChoiceState("confirmed").Valid() || ChoiceState("pending").Valid() {
+		t.Fatal("ChoiceState.Valid")
+	}
+	if !ConnectorAckCode("session_ended").Valid() || ConnectorAckCode("ok").Valid() {
+		t.Fatal("ConnectorAckCode.Valid")
+	}
+	if !WaitRejectedCode("future_cursor").Valid() || WaitRejectedCode("ok").Valid() {
+		t.Fatal("WaitRejectedCode.Valid")
+	}
+	if !UsageWindowName("15m").Valid() || UsageWindowName("30m").Valid() {
+		t.Fatal("UsageWindowName.Valid")
+	}
+	if !WelcomeAccess("api").Valid() || WelcomeAccess("web").Valid() {
+		t.Fatal("WelcomeAccess.Valid")
+	}
+	if !WakeupSource("connector").Valid() || WakeupSource("manual").Valid() {
+		t.Fatal("WakeupSource.Valid")
+	}
+	if !QuotaUnit("percent").Valid() || QuotaUnit("bytes").Valid() {
+		t.Fatal("QuotaUnit.Valid")
+	}
+	if !CapabilitiesSource("connector").Valid() || CapabilitiesSource("manual").Valid() {
+		t.Fatal("CapabilitiesSource.Valid")
+	}
+	// AgentTypeNature classifies every agent_type into its closed nature and
+	// preserves legacy IsHumanAgentType, IsGuestAgentType, and PublicAgentToolLabel.
+	natureCases := []struct {
+		raw       string
+		want      AgentNature
+		wantHuman bool
+		wantGuest bool
+		wantLabel string
+	}{
+		{"guest", AgentNatureGuest, false, true, ""},
+		{"invite", AgentNatureGuest, false, true, ""},
+		{"gateway", AgentNatureTool, false, false, ToolDisplayName("gateway")},
+		{"app", AgentNatureApplication, false, false, ""},
+		{"application", AgentNatureApplication, false, false, ""},
+		{"human", AgentNatureHuman, true, false, ""},
+		{"humain", AgentNatureHuman, true, false, ""},
+		{" HUMAN ", AgentNatureHuman, true, false, ""},
+		{"Guest", AgentNatureGuest, false, true, ""},
+		{"claude-code", AgentNatureTool, false, false, ToolDisplayName("claude-code")},
+		{"gemini", AgentNatureTool, false, false, ToolDisplayName("gemini")},
+		{"", AgentNatureTool, false, false, ""},
+	}
+	for _, tc := range natureCases {
+		if got := AgentTypeNature(tc.raw); got != tc.want {
+			t.Fatalf("AgentTypeNature(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
+		if got := IsHumanAgentType(tc.raw); got != tc.wantHuman {
+			t.Fatalf("IsHumanAgentType(%q) = %v, want %v", tc.raw, got, tc.wantHuman)
+		}
+		if got := IsGuestAgentType(tc.raw); got != tc.wantGuest {
+			t.Fatalf("IsGuestAgentType(%q) = %v, want %v", tc.raw, got, tc.wantGuest)
+		}
+		if got := PublicAgentToolLabel(tc.raw); got != tc.wantLabel {
+			t.Fatalf("PublicAgentToolLabel(%q) = %q, want %q", tc.raw, got, tc.wantLabel)
+		}
+	}
+	if !IsGatewayAgentType("gateway") || !IsGatewayAgentType("guest") || !IsGatewayAgentType("invite") || IsGatewayAgentType("claude-code") {
+		t.Fatal("IsGatewayAgentType mismatch")
+	}
+	// A value already stored converts and is kept as is.
+	if got := ThreadState("legacy"); string(got) != "legacy" {
+		t.Fatalf("conversion changed the value: %q", got)
+	}
+	if !ParticipantRole("creator").Valid() || ParticipantRole("owner").Valid() {
+		t.Fatal("ParticipantRole.Valid")
+	}
+	if !WakeupState("withdrawn").Valid() || WakeupState("paused").Valid() {
+		t.Fatal("WakeupState.Valid")
+	}
+	if !MessageEvent("question_closed").Valid() || MessageEvent("other").Valid() {
+		t.Fatal("MessageEvent.Valid")
+	}
+	if !CapabilityLevel("tool_account").Valid() || CapabilityLevel("org").Valid() {
+		t.Fatal("CapabilityLevel.Valid")
+	}
+	if !ToolAccountType("subscription").Valid() || ToolAccountType("free").Valid() {
+		t.Fatal("ToolAccountType.Valid")
+	}
+	if !WelcomeBirthKind("successor").Valid() || WelcomeBirthKind("clone").Valid() {
+		t.Fatal("WelcomeBirthKind.Valid")
+	}
+	if !CapabilityStaleKind("guide").Valid() || CapabilityStaleKind("doc").Valid() {
+		t.Fatal("CapabilityStaleKind.Valid")
+	}
+	if !SessionStartOutcome("resumed").Valid() || SessionStartOutcome("failed").Valid() {
+		t.Fatal("SessionStartOutcome.Valid")
+	}
+	if !HealthStatus("degraded").Valid() || HealthStatus("down").Valid() {
+		t.Fatal("HealthStatus.Valid")
+	}
+	if !LaunchModelSource("arbitration").Valid() || LaunchModelSource("default").Valid() {
+		t.Fatal("LaunchModelSource.Valid")
+	}
+}

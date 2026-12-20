@@ -221,7 +221,7 @@ type InstallationItemInput struct {
 	AccountLabel     string
 	AccountType      string
 	Accounts         []InstallationAccountInput
-	Capabilities     map[string]any
+	Capabilities     map[string]json.RawMessage
 	TestedMinVersion string
 	TestedMaxVersion string
 	CompatStatus     string
@@ -313,14 +313,14 @@ func connectorChannel(machineID int64) string {
 	return fmt.Sprintf("connector_machine_%d", machineID)
 }
 
-func requesterKindOf(actor domain.Actor) string {
+func requesterKindOf(actor domain.Actor) domain.RequesterKind {
 	switch actor.Kind {
 	case domain.ActorOperator:
-		return "human"
+		return domain.RequesterKindHuman
 	case domain.ActorSession:
-		return "agent"
+		return domain.RequesterKindAgent
 	default:
-		return "operator"
+		return domain.RequesterKindOperator
 	}
 }
 

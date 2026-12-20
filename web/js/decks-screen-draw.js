@@ -32,15 +32,15 @@ export function createDeckDraw({
   function focusKey() {
     const a = document.activeElement;
     if (!a || !renderedZones.some((z) => z.contains(a))) return null;
-    const el = a.closest('[data-f]');
+    const el = /** @type {HTMLElement|null} */ (a.closest('[data-f]'));
     if (!el) return null;
-    const c = el.closest('.trv-card');
-    const isText = el.tagName === 'TEXTAREA' || el.tagName === 'INPUT';
+    const c = /** @type {HTMLElement|null} */ (el.closest('.trv-card'));
+    const txt = (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') ? /** @type {HTMLTextAreaElement|HTMLInputElement} */ (el) : null;
     return {
       f: el.dataset.f,
       repli: c && c !== el ? c.dataset.f : (state.courant !== null ? `c${state.courant}` : null),
-      selStart: isText && typeof el.selectionStart === 'number' ? el.selectionStart : null,
-      selEnd: isText && typeof el.selectionEnd === 'number' ? el.selectionEnd : null,
+      selStart: txt && typeof txt.selectionStart === 'number' ? txt.selectionStart : null,
+      selEnd: txt && typeof txt.selectionEnd === 'number' ? txt.selectionEnd : null,
     };
   }
   // Focus never scrolls by itself (Chrome centers the element): at most "nearest", and not

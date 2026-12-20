@@ -13,10 +13,10 @@ import (
 func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRefs map[string]string, reactionsMap map[string][]reactionGroupJSON) messageItemResponse {
 	ex := d.extras[m.ID]
 	if ex.evidence == nil {
-		ex.evidence = []any{}
+		ex.evidence = []messageEvidenceJSON{}
 	}
 	if ex.secretLike == nil {
-		ex.secretLike = []any{}
+		ex.secretLike = []string{}
 	}
 	author, external, deletedBy := d.author(actor, m, ex)
 
@@ -36,7 +36,7 @@ func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRef
 		HiddenAt:         nullableTimeStr(ex.hiddenAt),
 		HiddenBy:         ex.hiddenBy,
 		ID:               m.ID,
-		Kind:             m.Kind,
+		Kind:             domain.MessageKind(m.Kind),
 		Options:          ex.options,
 		Recommended:      ex.recommended,
 		RemovedAt:        nullableTimeStr(ex.withdrawnAt),
@@ -53,7 +53,7 @@ func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRef
 	}
 	d.applyEvent(actor, m, ex, &item, sessionRefs)
 	if ex.display != nil && *ex.display != "" {
-		item.Display = *ex.display
+		item.Display = domain.MessageDisplay(*ex.display)
 	}
 	if dlv, ok := d.delivery[strconv.FormatInt(m.ID, 10)]; ok {
 		item.Delivery = &dlv
@@ -153,13 +153,10 @@ func (d *messagesPageData) requestPart(actor domain.Actor, m domain.Message, ex 
 
 // messageRawEventData is the event data of a message: the decoded extras, or
 // the page's own bytes when the extras hold none.
-func messageRawEventData(m domain.Message, ex messageExtra) any {
+func messageRawEventData(m domain.Message, ex messageExtra) json.RawMessage {
 	raw := ex.eventData
 	if raw == nil && len(m.EventData) > 0 {
-		var parsed any
-		if json.Unmarshal(m.EventData, &parsed) == nil {
-			raw = parsed
-		}
+		raw = canonicalRawJSON(m.EventData)
 	}
 	return raw
 }
@@ -171,7 +168,7 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 	raw := messageRawEventData(m, ex)
 	if m.Kind != domain.MessageKindSystem {
 		if m.Event != "" {
-			item.Event = m.Event
+			item.Event = domain.MessageEvent(m.Event)
 		}
 		if raw != nil {
 			item.EventData = raw
@@ -186,14 +183,18 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 		}
 		return
 	}
-	normEvent, normData := normalizeSystemEvent(m.Event, raw, item.Content, d.causedByHandle(actor, m))
+	var rawMap any
+	if raw != nil {
+		_ = json.Unmarshal(raw, &rawMap)
+	}
+	normEvent, normData := normalizeSystemEvent(m.Event, rawMap, item.Content, d.causedByHandle(actor, m))
 	if normEvent == "" {
 		return
 	}
-	item.Event = normEvent
+	item.Event = domain.MessageEvent(normEvent)
 	if normData != nil {
 		data := sanitizeSystemEventDataWithMasks(normData, masks)
-		item.EventData = data
+		item.EventData = rawJSONOrNull(data)
 		maps.Copy(sessionRefs, domain.SessionRefsIn(data))
 	}
 }

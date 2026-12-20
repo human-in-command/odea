@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -45,13 +46,13 @@ type uiQuotaReadable struct {
 
 // uiQuotaMachineItem is one declared machine of an account's capabilities.
 type uiQuotaMachineItem struct {
-	Machine   string  `json:"machine"`
-	Tools     any     `json:"tools"`
-	SeenAt    any     `json:"seen_at"`
-	Error     any     `json:"error"`
-	ErrorCode *string `json:"error_code"`
-	State     string  `json:"state"`
-	Attached  bool    `json:"attached"`
+	Machine   string          `json:"machine"`
+	Tools     json.RawMessage `json:"tools"`
+	SeenAt    json.RawMessage `json:"seen_at"`
+	Error     json.RawMessage `json:"error"`
+	ErrorCode *string         `json:"error_code"`
+	State     string          `json:"state"`
+	Attached  bool            `json:"attached"`
 }
 
 // uiQuotaWindowItem is one quota window row of an account.
@@ -82,7 +83,7 @@ type uiQuotaAccountItem struct {
 	BillingTierOverrideAt *string              `json:"billing_tier_override_at"`
 	PreferredTool         *string              `json:"preferred_tool"`
 	Key                   string               `json:"key"`
-	Plan                  any                  `json:"plan"`
+	Plan                  *string              `json:"plan"`
 	ManualOnly            bool                 `json:"manual_only"`
 	Suspended             bool                 `json:"suspended"`
 	AutoPick              bool                 `json:"auto_pick"`
@@ -112,7 +113,7 @@ type uiQuotasDegradedResponse struct {
 	Accounts     []uiQuotaAccountItem `json:"accounts"`
 	ToolAccounts []uiQuotaAccountItem `json:"tool_accounts"`
 	Items        []uiQuotaAccountItem `json:"items"`
-	Scopes       []any                `json:"scopes"`
+	Scopes       []string             `json:"scopes"`
 }
 
 // uiQuotaForecast is the typed forecast object (null when history is too short).
@@ -248,15 +249,15 @@ func enrichQuotaAccountEntry(
 }
 
 // uiQuotaHistoryPoint is one measurement of GET /api/v3/ui/quotas/history.
-// utilization renders null when the row carried none; resets_at keeps the
-// any-typed formatTimePtr result (null when the row had no reset).
+// utilization renders null when the row carried none; resets_at is null when
+// the row had no reset.
 type uiQuotaHistoryPoint struct {
 	AccountID     int64    `json:"account_id"`
 	ToolAccountID int64    `json:"tool_account_id"`
 	Scope         string   `json:"scope"`
 	Window        string   `json:"window"`
 	Utilization   *float64 `json:"utilization"`
-	ResetsAt      any      `json:"resets_at"`
+	ResetsAt      *string  `json:"resets_at"`
 	MeasuredAt    string   `json:"measured_at"`
 }
 

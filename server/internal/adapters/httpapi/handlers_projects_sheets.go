@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -43,6 +44,40 @@ func (b sheetWriteBody) toInput() app.SheetWriteInput {
 	}
 }
 
+// decodeSheetWriteBody reads a sheet write and refuses every field a sheet
+// write does not accept, naming all of them and the accepted ones. A known
+// field that changes elsewhere is told where. Nothing is persisted before
+// this returns, so a refused body writes nothing.
+func decodeSheetWriteBody(w http.ResponseWriter, r *http.Request) (sheetWriteBody, error) {
+	var raw map[string]json.RawMessage
+	if err := DecodeJSON(w, r, &raw, defaultMaxJSONBytes); err != nil {
+		return sheetWriteBody{}, err
+	}
+	keys := make([]string, 0, len(raw))
+	for key := range raw {
+		keys = append(keys, key)
+	}
+	if unknown := apiv3.SheetWriteUnknownFields(keys); len(unknown) > 0 {
+		why, whatToDo, fields := apiv3.SheetWriteRefusal(unknown)
+		return sheetWriteBody{}, domain.InvalidInput(apiv3.CodeInvalidFields, why, whatToDo, fields...)
+	}
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return sheetWriteBody{}, domain.InvalidInput(apiv3.CodeInvalidField,
+			"Request body is not valid JSON.",
+			"Send a valid JSON object matching the API contract.",
+		)
+	}
+	var body sheetWriteBody
+	if err := json.Unmarshal(encoded, &body); err != nil {
+		return sheetWriteBody{}, domain.InvalidInput(apiv3.CodeInvalidField,
+			"Request body is not valid JSON.",
+			"Send a valid JSON object matching the API contract.",
+		)
+	}
+	return body, nil
+}
+
 func (rt *Router) handleWriteSheet(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
@@ -53,8 +88,8 @@ func (rt *Router) handleWriteSheet(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	var body sheetWriteBody
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
+	body, err := decodeSheetWriteBody(w, r)
+	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
@@ -76,8 +111,8 @@ func (rt *Router) handleCheckSheet(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	var body sheetWriteBody
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
+	body, err := decodeSheetWriteBody(w, r)
+	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
@@ -359,8 +394,8 @@ func (rt *Router) handleUIListThreadSheets(w http.ResponseWriter, r *http.Reques
 			CanManage:          it.CanManage,
 			ShowableOutside:    it.ShowableOutside,
 			NeedsHumanApproval: it.NeedsHumanApproval,
-			DecidedAt:          formatOptionalTime(it.DecidedAt),
-			DecidedBy:          nullableStringJSON(it.DecidedBy),
+			DecidedAt:          nullableTimeStr(it.DecidedAt),
+			DecidedBy:          nullableStrPtr(it.DecidedBy),
 			Sheet:              it.Sheet,
 		})
 	}
@@ -422,9 +457,9 @@ type alertJSON struct {
 	Reason       string                  `json:"reason"`
 	Diff         []domain.SheetDiffEntry `json:"diff"`
 	CreatedAt    string                  `json:"created_at"`
-	ResolvedAt   any                     `json:"resolved_at"`
-	ResolvedBy   any                     `json:"resolved_by"`
-	Resolution   any                     `json:"resolution"`
+	ResolvedAt   *string                 `json:"resolved_at"`
+	ResolvedBy   *string                 `json:"resolved_by"`
+	Resolution   *string                 `json:"resolution"`
 }
 
 type checkSheetPayload struct {
@@ -471,8 +506,8 @@ type threadSheetItemJSON struct {
 	CanManage          bool                 `json:"can_manage"`
 	ShowableOutside    bool                 `json:"showable_outside"`
 	NeedsHumanApproval bool                 `json:"needs_human_approval"`
-	DecidedAt          any                  `json:"decided_at"`
-	DecidedBy          any                  `json:"decided_by"`
+	DecidedAt          *string              `json:"decided_at"`
+	DecidedBy          *string              `json:"decided_by"`
 	Sheet              domain.ShowableSheet `json:"sheet"`
 }
 
@@ -527,8 +562,8 @@ func alertToJSON(a domain.RepositoryAlert) alertJSON {
 		Reason:       a.Reason,
 		Diff:         a.Diff,
 		CreatedAt:    a.CreatedAt.UTC().Format(time.RFC3339Nano),
-		ResolvedAt:   formatOptionalTime(a.ResolvedAt),
-		ResolvedBy:   nullableStringJSON(a.ResolvedBy),
-		Resolution:   nullableStringJSON(a.Resolution),
+		ResolvedAt:   nullableTimeStr(a.ResolvedAt),
+		ResolvedBy:   nullableStrPtr(a.ResolvedBy),
+		Resolution:   nullableStrPtr(a.Resolution),
 	}
 }

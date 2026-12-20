@@ -87,7 +87,7 @@ func (rt *Router) spawnAvailabilityLiaison(
 
 type availabilityWithLaunchJSON struct {
 	Availability availabilityItemJSON `json:"availability"`
-	Launch       any                  `json:"launch"`
+	Launch       *launchResultJSON    `json:"launch"`
 }
 
 type stopLiaisonJSON struct {
@@ -139,14 +139,15 @@ func (rt *Router) handleUICreateAvailability(w http.ResponseWriter, r *http.Requ
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	var launchPayload any
+	var launchPayload *launchResultJSON
 	if res.LaunchPrep != nil {
 		launchRes, err := rt.spawnAvailabilityLiaison(r.Context(), actor, res.AvailabilityID, res.LaunchPrep)
 		if err != nil {
 			WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
-		launchPayload = launchResultToJSON(launchRes)
+		l := launchResultToJSON(launchRes)
+		launchPayload = &l
 	}
 	view, err := rt.loadAvailabilityViewByID(r.Context(), actor.UserID, res.AvailabilityID, res.Now)
 	if err != nil {
@@ -229,14 +230,15 @@ func (rt *Router) handleUIPatchAvailability(w http.ResponseWriter, r *http.Reque
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	var launchPayload any
+	var launchPayload *launchResultJSON
 	if res.LaunchPrep != nil {
 		launchRes, err := rt.spawnAvailabilityLiaison(r.Context(), actor, res.AvailabilityID, res.LaunchPrep)
 		if err != nil {
 			WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
-		launchPayload = launchResultToJSON(launchRes)
+		l := launchResultToJSON(launchRes)
+		launchPayload = &l
 	}
 	view, err := rt.loadAvailabilityViewByID(r.Context(), actor.UserID, res.AvailabilityID, res.Now)
 	if err != nil {

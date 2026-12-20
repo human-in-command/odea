@@ -1554,10 +1554,12 @@ paths:
                 type: object
                 properties:
                   decision:
-                    type: string
-                    enum:
-                    - allow
-                    - deny
+                    anyOf:
+                    - type: string
+                      enum:
+                      - allow
+                      - deny
+                    - type: 'null'
                   expires_on: {}
                   input_sha256: {}
                   reason: {}
@@ -2004,9 +2006,9 @@ paths:
                           - reopen
                           - update
                         reason:
-                          type: string
-                          enum:
-                          - tool_not_declared
+                          anyOf:
+                          - type: string
+                          - type: 'null'
                         taken: {}
                         tool: {}
         4XX:
@@ -2625,34 +2627,6 @@ paths:
         schema:
           type: string
           title: Target
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/openapi.json:
-    get:
-      operationId: get_openapi_json
-      summary: Get openapi.json
-      tags:
-      - agents
-      security: []
-      parameters:
-      - name: audience
-        in: query
-        required: false
-        schema:
-          type: string
-          default: agents
-          title: Audience
       responses:
         '200':
           description: Successful response
@@ -9588,10 +9562,12 @@ paths:
                 type: object
                 properties:
                   decision:
-                    type: string
-                    enum:
-                    - allow
-                    - deny
+                    anyOf:
+                    - type: string
+                      enum:
+                      - allow
+                      - deny
+                    - type: 'null'
                   id: {}
                   state:
                     type: string
@@ -14516,6 +14492,22 @@ components:
         subject: {}
     AutoHandoffPayload:
       type: object
+      required:
+      - active
+      - default
+      - max
+      - min
+      - on_unavailable
+      - proposed
+      - threshold
+      - today
+      - tools
+      - wakeups_paused
+      - warm_hibernate_context_min
+      - warm_hibernate_enabled
+      - warm_hibernate_fallback_requests
+      - warm_hibernate_fallback_tokens
+      - warm_hibernate_idle_minutes
       properties:
         active: {}
         default: {}
@@ -14754,7 +14746,7 @@ components:
         session_code: {}
         session_id: {}
         session_role: {}
-        warning: {}
+        warning_code: {}
     CandidatesPayload:
       type: object
       properties:
@@ -14807,8 +14799,8 @@ components:
               ref: {}
               repo: {}
               session_id: {}
-              unavailable: {}
-              warning: {}
+              unavailable_code: {}
+              warning_code: {}
         sessions:
           type: array
           items:
@@ -14877,6 +14869,14 @@ components:
       title: CapabilityConnectorIn
     CapabilityEntryPayload:
       type: object
+      properties:
+        kind: {}
+        level: {}
+        reason:
+          description: The connector's free text; null when the server decided (see reason_code).
+        reason_code:
+          description: The notice code the server decided (no_active_connector, not_declared, no_connector_host, session_ended, no_account_attached, tool_to_confirm, tool_excluded); null otherwise.
+        state: {}
     CatalogPayload:
       type: object
       properties:
@@ -16795,7 +16795,7 @@ components:
             state:
               type: string
               enum:
-              - back
+              - returned
               - expected
               - silent
         has_note: {}
@@ -16851,7 +16851,7 @@ components:
             state:
               type: string
               enum:
-              - back
+              - returned
               - expected
               - silent
         has_note: {}
@@ -18725,7 +18725,7 @@ components:
         session_id: {}
         session_role: {}
         takeover_of: {}
-        warning: {}
+        warning_code: {}
     PasskeyLabelPayload:
       type: object
       properties:
@@ -20018,12 +20018,19 @@ components:
           enum:
           - connector
         end_reason:
-          type: string
-          enum:
-          - detached
-          - expired
-          - restarted
-          - token_revoked
+          anyOf:
+          - type: string
+            enum:
+            - detached
+            - expired
+            - failed
+            - handoff
+            - hibernated
+            - restarted
+            - session_left
+            - stop_requested
+            - token_revoked
+          - type: 'null'
         ended_at: {}
         identity:
           $ref: '#/components/schemas/SessionIdentityPayload'
@@ -20224,7 +20231,7 @@ components:
               id: {type: integer}
               at: {type: string, format: date-time}
               name: {type: string}
-              trigger: {type: string, enum: [auto, manual]}
+              trigger: {type: string, enum: [auto, hibernate, manual]}
               from:
                 type: object
                 properties:
@@ -20654,12 +20661,19 @@ components:
           enum:
           - connector
         end_reason:
-          type: string
-          enum:
-          - detached
-          - expired
-          - restarted
-          - token_revoked
+          anyOf:
+          - type: string
+            enum:
+            - detached
+            - expired
+            - failed
+            - handoff
+            - hibernated
+            - restarted
+            - session_left
+            - stop_requested
+            - token_revoked
+          - type: 'null'
         ended_at: {}
         identity: {}
         last_seen_at: {}
@@ -20858,6 +20872,10 @@ components:
             maxLength: 40
           - type: 'null'
           title: Project Key
+        remote:
+          type: string
+          title: Remote
+          description: Git remote URL; changes the project's canonical key.
         reason:
           type: string
           maxLength: 300
@@ -21927,7 +21945,12 @@ components:
           enum:
           - detached
           - expired
+          - failed
+          - handoff
+          - hibernated
           - restarted
+          - session_left
+          - stop_requested
           - token_revoked
         ended_at: {}
         handle: {}
@@ -21963,6 +21986,7 @@ components:
               type: object
         presence:
           type: string
+          nullable: true
           enum:
           - available
           - away
@@ -21980,6 +22004,7 @@ components:
           $ref: '#/components/schemas/SessionActionPayload'
         resume:
           type: object
+          nullable: true
           properties:
             key:
               type: object
@@ -22026,7 +22051,9 @@ components:
       properties:
         active: {}
         auto_handoff:
-          $ref: '#/components/schemas/AutoHandoffPayload'
+          anyOf:
+          - $ref: '#/components/schemas/AutoHandoffPayload'
+          - type: 'null'
         ended: {}
         ended_since_days: {}
         now: {}
