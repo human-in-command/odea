@@ -56,18 +56,19 @@ func (f *routeFinder) collectPathParams(fn *ast.FuncDecl, strSubst map[types.Obj
 		return
 	}
 	varUsage := collectVarPathValueUsage(f.pkg, fn.Body)
+	handledCalls := map[*ast.CallExpr]bool{}
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		switch node := n.(type) {
 		case *ast.AssignStmt:
-			f.recordPathAssign(node, strSubst, varUsage, kinds)
+			f.recordPathAssign(node, strSubst, varUsage, handledCalls, kinds)
 		case *ast.CallExpr:
-			f.recordPathCall(node, fn.Body, strSubst, stack, kinds)
+			f.recordPathCall(node, fn.Body, strSubst, stack, handledCalls, kinds)
 		}
 		return true
 	})
 }
 
-func (f *routeFinder) recordPathAssign(stmt *ast.AssignStmt, strSubst map[types.Object][]string, varUsage map[types.Object]string, kinds map[string]string) {
+func (f *routeFinder) recordPathAssign(stmt *ast.AssignStmt, strSubst map[types.Object][]string, varUsage map[types.Object]string, handledCalls map[*ast.CallExpr]bool, kinds map[string]string) {
 	if len(stmt.Lhs) != len(stmt.Rhs) {
 		return
 	}
@@ -80,10 +81,11 @@ func (f *routeFinder) recordPathAssign(stmt *ast.AssignStmt, strSubst map[types.
 		if !ok {
 			continue
 		}
-		obj := f.pkg.Info.Defs[id]
+		obj := assignedIdentObject(f.pkg, id)
 		if obj == nil {
-			obj = f.pkg.Info.Uses[id]
+			continue
 		}
+		handledCalls[pvCall] = true
 		kind := varUsage[obj]
 		if kind == "" {
 			kind = "string"
@@ -94,8 +96,11 @@ func (f *routeFinder) recordPathAssign(stmt *ast.AssignStmt, strSubst map[types.
 	}
 }
 
-func (f *routeFinder) recordPathCall(call *ast.CallExpr, body *ast.BlockStmt, strSubst map[types.Object][]string, stack map[types.Object]bool, kinds map[string]string) {
+func (f *routeFinder) recordPathCall(call *ast.CallExpr, body *ast.BlockStmt, strSubst map[types.Object][]string, stack map[types.Object]bool, handledCalls map[*ast.CallExpr]bool, kinds map[string]string) {
 	if isPathValueCall(call) {
+		if handledCalls[call] {
+			return
+		}
 		kind := directCallParamKind(body, call)
 		for _, paramName := range f.evalStringArg(call.Args[0], strSubst) {
 			mergeParamKind(kinds, paramName, kind)
@@ -197,7 +202,9 @@ func collectVarPathValueUsage(pkg *Package, body *ast.BlockStmt) map[types.Objec
 	inspect = func(n, parent, grand ast.Node) {
 		if id, ok := n.(*ast.Ident); ok {
 			if obj := pkg.Info.Uses[id]; assigned[obj] && usage[obj] != "string" {
-				usage[obj] = classifyIdentUse(parent, grand)
+				if kind := classifyIdentUse(parent, grand); kind != "" {
+					usage[obj] = kind
+				}
 			}
 		}
 		ast.Inspect(n, func(child ast.Node) bool {
@@ -241,26 +248,39 @@ func assignedIdentObject(pkg *Package, id *ast.Ident) types.Object {
 	return pkg.Info.Uses[id]
 }
 
+func isEmptyComparison(n ast.Node) bool {
+	b, ok := n.(*ast.BinaryExpr)
+	if !ok {
+		return false
+	}
+	if lit, ok := b.Y.(*ast.BasicLit); ok && lit.Value == `""` {
+		return true
+	}
+	if lit, ok := b.X.(*ast.BasicLit); ok && lit.Value == `""` {
+		return true
+	}
+	return false
+}
+
+// classifyIdentUse returns "integer" when the identifier is passed directly (or
+// via strings.TrimSpace) to an integer parser, "" when it is only compared with
+// "" (carrying no type signal), and "string" for all other uses.
 func classifyIdentUse(parent, grand ast.Node) string {
-	switch p := parent.(type) {
-	case *ast.BinaryExpr:
-		if lit, ok := p.Y.(*ast.BasicLit); ok && lit.Value == `""` {
-			return "integer"
-		}
-		if lit, ok := p.X.(*ast.BasicLit); ok && lit.Value == `""` {
-			return "integer"
-		}
-		return "string"
-	case *ast.CallExpr:
+	if isEmptyComparison(parent) {
+		return ""
+	}
+	if p, ok := parent.(*ast.CallExpr); ok {
 		if isIntegerParserCall(p) {
 			return "integer"
 		}
 		if sel, ok := p.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "TrimSpace" {
+			if isEmptyComparison(grand) {
+				return ""
+			}
 			if gCall, ok := grand.(*ast.CallExpr); ok && isIntegerParserCall(gCall) {
 				return "integer"
 			}
 		}
-		return "string"
 	}
 	return "string"
 }

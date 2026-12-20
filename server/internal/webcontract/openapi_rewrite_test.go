@@ -432,7 +432,42 @@ paths:
 		t.Fatalf("tied security err = %v, want error naming GET /api/v3/items/new", err)
 	}
 
-	// 3. Duplicate operationId fails naming the route and operationId.
+	// 3. Disagreement among 3 + 1 neighboring routes fails naming the route.
+	split31Spec := `openapi: 3.1.0
+paths:
+  /api/v3/items/a:
+    get:
+      operationId: get_items_a
+      tags: [agents]
+      security:
+        - MachineToken: []
+      responses: {}
+  /api/v3/items/b:
+    get:
+      operationId: get_items_b
+      tags: [agents]
+      security:
+        - MachineToken: []
+      responses: {}
+  /api/v3/items/c:
+    get:
+      operationId: get_items_c
+      tags: [agents]
+      security:
+        - MachineToken: []
+      responses: {}
+  /api/v3/items/d:
+    get:
+      operationId: get_items_d
+      tags: [agents]
+      security: []
+      responses: {}
+`
+	if _, err := RewriteOpenAPI(fixture(t, simpleGo), "/api/v3", []byte(split31Spec)); err == nil || !strings.Contains(err.Error(), "GET /api/v3/items/new") {
+		t.Fatalf("3+1 split security err = %v, want error naming GET /api/v3/items/new", err)
+	}
+
+	// 4. Duplicate operationId fails naming the route and operationId.
 	dupIDSpec := `openapi: 3.1.0
 paths:
   /api/v3/items/existing:
@@ -445,5 +480,61 @@ paths:
 `
 	if _, err := RewriteOpenAPI(fixture(t, simpleGo), "/api/v3", []byte(dupIDSpec)); err == nil || !strings.Contains(err.Error(), "get_items_new") || !strings.Contains(err.Error(), "GET /api/v3/items/new") {
 		t.Fatalf("duplicate operationId err = %v, want error naming get_items_new and route", err)
+	}
+}
+
+func TestRewriteOpenAPIPathParamEmptinessCheck(t *testing.T) {
+	src := `package api
+import "net/http"
+type Router struct{ mux *http.ServeMux }
+func WriteJSON(w http.ResponseWriter, status int, payload any) {}
+func parsePositiveID(raw, field string) (int64, error) { return 1, nil }
+func (rt *Router) routes() {
+	rt.mux.HandleFunc("GET /api/v3/items/{id}/named/{name}", rt.getNamed)
+}
+func (rt *Router) getNamed(w http.ResponseWriter, r *http.Request) {
+	rawID := r.PathValue("id")
+	if rawID != "" {
+		_, _ = parsePositiveID(rawID, "id")
+	}
+	name := r.PathValue("name")
+	if name == "" {
+		return
+	}
+	WriteJSON(w, 200, struct{}{})
+}
+`
+	baseSpec := `openapi: 3.1.0
+paths:
+  /api/v3/items:
+    get:
+      operationId: get_items
+      tags: [agents]
+      security:
+        - MachineToken: []
+      responses:
+        '200':
+          description: ok
+`
+	out, err := RewriteOpenAPI(fixture(t, src), "/api/v3", []byte(baseSpec))
+	if err != nil {
+		t.Fatalf("RewriteOpenAPI: %v", err)
+	}
+	var doc map[string]any
+	if err := yaml.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	op := doc["paths"].(map[string]any)["/api/v3/items/{id}/named/{name}"].(map[string]any)["get"].(map[string]any)
+	params, _ := op["parameters"].([]any)
+	if len(params) != 2 {
+		t.Fatalf("parameters = %v, want 2", params)
+	}
+	p0 := params[0].(map[string]any)
+	p1 := params[1].(map[string]any)
+	if p0["name"] != "id" || p0["schema"].(map[string]any)["type"] != "integer" {
+		t.Errorf("id param = %v, want integer", p0)
+	}
+	if p1["name"] != "name" || p1["schema"].(map[string]any)["type"] != "string" {
+		t.Errorf("name param = %v, want string (emptiness check alone is not integer)", p1)
 	}
 }

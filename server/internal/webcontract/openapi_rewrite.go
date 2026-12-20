@@ -101,7 +101,7 @@ func applyRoutes(pathsNode *yaml.Node, routes []Route, built []builtRoute) (map[
 			}
 			continue
 		}
-		if err := insertMissingRoute(pathsNode, br, len(routes[i].Responses) > 0, pathNodes, neighborSecs, opIDs); err != nil {
+		if err := insertMissingRoute(pathsNode, br, pathNodes, neighborSecs, opIDs); err != nil {
 			return nil, err
 		}
 		if len(routes[i].Responses) > 0 {
@@ -140,7 +140,7 @@ func indexExistingPaths(pathsNode *yaml.Node) (map[string]*yaml.Node, map[string
 	return existingOps, pathNodes, opIDs, neighborSecs
 }
 
-func insertMissingRoute(pathsNode *yaml.Node, br builtRoute, hasTyped bool, pathNodes map[string]*yaml.Node, neighborSecs []routeSecurity, opIDs map[string]string) error {
+func insertMissingRoute(pathsNode *yaml.Node, br builtRoute, pathNodes map[string]*yaml.Node, neighborSecs []routeSecurity, opIDs map[string]string) error {
 	normPath := opKey("", br.path)
 	newOp, err := buildNewOperation(br, pathNodes[normPath], neighborSecs, opIDs)
 	if err != nil {
@@ -153,7 +153,6 @@ func insertMissingRoute(pathsNode *yaml.Node, br builtRoute, hasTyped bool, path
 	pathItem := mappingNode(br.method, newOp)
 	insertPathNearNeighbors(pathsNode, br.path, pathItem)
 	pathNodes[normPath] = pathItem
-	_ = hasTyped
 	return nil
 }
 
@@ -271,21 +270,26 @@ func buildPathParamNodes(route string, params []RoutePathParam) ([]*yaml.Node, e
 }
 
 func resolveNeighborSecurity(route, path, tag string, samePathItem *yaml.Node, neighbors []routeSecurity) (*yaml.Node, error) {
-	if sec, ok := samePathSecurity(samePathItem); ok {
-		return sec, nil
+	nodes := samePathSecurityNodes(samePathItem)
+	if len(nodes) == 0 {
+		nodes = prefixNeighborSecurityNodes(path, neighbors)
 	}
-	if sec, ok := prefixNeighborSecurity(path, neighbors); ok {
-		return sec, nil
+	if len(nodes) == 0 {
+		nodes = tagNeighborSecurityNodes(tag, neighbors)
 	}
-	if sec, ok := tagNeighborSecurity(tag, neighbors); ok {
-		return sec, nil
+	if len(nodes) == 0 {
+		return nil, fmt.Errorf("cannot determine default security for %s from neighboring routes", route)
 	}
-	return nil, fmt.Errorf("cannot determine default security for %s from neighboring routes", route)
+	sec, ok := unanimousSecurity(nodes)
+	if !ok {
+		return nil, fmt.Errorf("cannot determine default security for %s: neighboring routes disagree on security", route)
+	}
+	return sec, nil
 }
 
-func samePathSecurity(samePathItem *yaml.Node) (*yaml.Node, bool) {
+func samePathSecurityNodes(samePathItem *yaml.Node) []*yaml.Node {
 	if samePathItem == nil {
-		return nil, false
+		return nil
 	}
 	var same []*yaml.Node
 	for _, m := range specMethods {
@@ -295,10 +299,10 @@ func samePathSecurity(samePathItem *yaml.Node) (*yaml.Node, bool) {
 			}
 		}
 	}
-	return dominantSecurity(same)
+	return same
 }
 
-func prefixNeighborSecurity(path string, neighbors []routeSecurity) (*yaml.Node, bool) {
+func prefixNeighborSecurityNodes(path string, neighbors []routeSecurity) []*yaml.Node {
 	bestDepth := 0
 	for _, nb := range neighbors {
 		if d := commonPrefixDepth(nb.path, path); d > bestDepth {
@@ -306,7 +310,7 @@ func prefixNeighborSecurity(path string, neighbors []routeSecurity) (*yaml.Node,
 		}
 	}
 	if bestDepth < 3 {
-		return nil, false
+		return nil
 	}
 	var bestSecs []*yaml.Node
 	for _, nb := range neighbors {
@@ -314,47 +318,30 @@ func prefixNeighborSecurity(path string, neighbors []routeSecurity) (*yaml.Node,
 			bestSecs = append(bestSecs, nb.security)
 		}
 	}
-	return dominantSecurity(bestSecs)
+	return bestSecs
 }
 
-func tagNeighborSecurity(tag string, neighbors []routeSecurity) (*yaml.Node, bool) {
+func tagNeighborSecurityNodes(tag string, neighbors []routeSecurity) []*yaml.Node {
 	var tagSecs []*yaml.Node
 	for _, nb := range neighbors {
 		if nb.tag == tag {
 			tagSecs = append(tagSecs, nb.security)
 		}
 	}
-	return dominantSecurity(tagSecs)
+	return tagSecs
 }
 
-func dominantSecurity(nodes []*yaml.Node) (*yaml.Node, bool) {
+func unanimousSecurity(nodes []*yaml.Node) (*yaml.Node, bool) {
 	if len(nodes) == 0 {
 		return nil, false
 	}
-	counts := map[string]int{}
-	byKey := map[string]*yaml.Node{}
-	for _, n := range nodes {
-		k := marshalNodeKey(n)
-		counts[k]++
-		byKey[k] = n
-	}
-	bestCount := 0
-	bestKey := ""
-	tied := false
-	for k, c := range counts {
-		switch {
-		case c > bestCount:
-			bestCount = c
-			bestKey = k
-			tied = false
-		case c == bestCount:
-			tied = true
+	want := marshalNodeKey(nodes[0])
+	for _, n := range nodes[1:] {
+		if marshalNodeKey(n) != want {
+			return nil, false
 		}
 	}
-	if bestCount == 0 || tied {
-		return nil, false
-	}
-	return byKey[bestKey], true
+	return nodes[0], true
 }
 
 func responseObjectNode(desc string, schema *yaml.Node) *yaml.Node {
