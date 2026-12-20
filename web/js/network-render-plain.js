@@ -8,7 +8,7 @@
  */
 
 import { G5 } from './network-g5-pure.js';
-import { HALO_K, colorsHuman, openGuest, paletteScene } from './network.js';
+import { HALO_K, colorsHuman, openGuest, paletteScene } from './network-palette.js';
 import { HOLO } from './network-render-holo.js';
 import { accountOf, toolOf } from './network-pure.js';
 import { gleamTexture, burstTexture, crystalTexture, diskTexture, humanRingTexture, icon, ringTexture, stripTexture, textureFut, textureIcosa } from './network-textures.js';

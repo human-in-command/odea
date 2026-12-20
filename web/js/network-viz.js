@@ -10,7 +10,7 @@
 
 import { $ } from './core.js';
 import { FADE_MS, born } from './network-birth.js';
-import { REDUCED, STATE_THREAD, colorsHuman, colorsThread, paletteScene } from './network.js';
+import { REDUCED, STATE_THREAD, colorsHuman, colorsThread, paletteScene } from './network-palette.js';
 import { accountOf, machineOf, threadDressing, toolOf } from './network-pure.js';
 import { editorialMetalConfig } from './network-metal.js';
 import { graph } from './network-graph.js';

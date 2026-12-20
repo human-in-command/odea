@@ -251,7 +251,7 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 	if gwActResp.StatusCode != http.StatusOK {
 		t.Fatalf("activate gateway status = %d, body = %s", gwActResp.StatusCode, string(rawGwAct))
 	}
-	guestHeaders := map[string]string{"X-Odea-Passerelle": gwActJSON["token"].(string)}
+	guestHeaders := map[string]string{"X-Odea-Gateway": gwActJSON["token"].(string)}
 
 	// 4. Non-participant agent and operator cannot entrust a for_human secret (403).
 	respNonPart, _, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/secrets", threadID), map[string]any{

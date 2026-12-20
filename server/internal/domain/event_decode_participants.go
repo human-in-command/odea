@@ -156,6 +156,7 @@ type rawInvitedPayload struct {
 	Requester     string                 `json:"requester"`
 	ResetCycle    string                 `json:"reset_cycle"`
 	ResetsAt      string                 `json:"resets_at"`
+	ResetTime     string                 `json:"reset_time"`
 	Session       string                 `json:"session"`
 	SessionID     int64                  `json:"session_id"`
 	Sessions      []string               `json:"sessions"`
@@ -237,8 +238,8 @@ func decodeInvitedSpecialCause(r rawInvitedPayload) (InvitedEvent, bool) {
 				ProviderLabel: r.ProviderLabel,
 				Reason:        firstNonEmpty(r.Reason, r.AltReason),
 				ResetCycle:    r.ResetCycle,
-				ResetParis:    r.AltResetParis,
 				ResetsAt:      r.ResetsAt,
+				ResetTime:     firstNonEmpty(r.ResetTime, r.AltResetParis),
 				Session:       r.Session,
 				Suspended:     r.Suspended,
 				TargetTool:    r.AltTargetTool,
