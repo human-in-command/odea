@@ -6,7 +6,13 @@ package cursor
 // persisted with it.
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"odea/connector/internal/contract"
@@ -15,11 +21,13 @@ import (
 
 // cursorTokens: the persisted total of a conversation.
 type cursorTokens struct {
-	Input      int64 `json:"input"`
-	Output     int64 `json:"output"`
-	CacheRead  int64 `json:"cache_read"`
-	CacheWrite int64 `json:"cache_write"`
-	Turns      int64 `json:"turns"`
+	Input        int64 `json:"input"`
+	Output       int64 `json:"output"`
+	CacheRead    int64 `json:"cache_read"`
+	CacheWrite   int64 `json:"cache_write"`
+	Turns        int64 `json:"turns"`
+	Requests     int64 `json:"requests,omitempty"`
+	WithRequests bool  `json:"with_requests,omitempty"`
 	// Context: the estimate of the context size, and ContextAt the moment it was
 	// taken.
 	Context   int64  `json:"context,omitempty"`
@@ -96,6 +104,70 @@ func ResultUsage(output string) (cursorTokens, bool) {
 	return cursorTokens{}, false
 }
 
+// findTranscript locates `<cursorFolder>/projects/*/agent-transcripts/<chatID>/<chatID>.jsonl`
+// (or the flat `<chatID>.jsonl` layout). Returns "" when absent.
+func findTranscript(cursorFolder, chatID string) string {
+	if cursorFolder == "" || chatID == "" || !ConversationRe.MatchString(chatID) {
+		return ""
+	}
+	projectsDir := filepath.Join(cursorFolder, "projects")
+	entries, err := os.ReadDir(projectsDir)
+	if err != nil {
+		return ""
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		base := filepath.Join(projectsDir, e.Name(), "agent-transcripts")
+		for _, p := range []string{
+			filepath.Join(base, chatID, chatID+".jsonl"),
+			filepath.Join(base, chatID+".jsonl"),
+		} {
+			if info, err := os.Stat(p); err == nil && !info.IsDir() {
+				return p
+			}
+		}
+	}
+	return ""
+}
+
+// countTranscriptRequests counts `role: "assistant"` entries in a Cursor
+// transcript JSONL file. Returns (0, false) when the file is missing or
+// unreadable so callers report requests as unknown rather than zero.
+func countTranscriptRequests(path string) (int64, bool) {
+	if path == "" {
+		return 0, false
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, false
+	}
+	defer func() { _ = f.Close() }()
+
+	r := bufio.NewReader(f)
+	var count int64
+	for {
+		line, err := r.ReadBytes('\n')
+		trimmed := bytes.TrimSpace(line)
+		if len(trimmed) > 0 {
+			var entry struct {
+				Role string `json:"role"`
+			}
+			if json.Unmarshal(trimmed, &entry) == nil && entry.Role == "assistant" {
+				count++
+			}
+		}
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			return 0, false
+		}
+	}
+	return count, true
+}
+
 // noteTokens: the usage of the finished turn, added to the total and
 // persisted.
 func (a *Agent) noteTokens(c *conversation, output string) {
@@ -103,6 +175,12 @@ func (a *Agent) noteTokens(c *conversation, output string) {
 	if !ok {
 		return
 	}
+	convID := a.conversationOf(c)
+	a.Mu.Lock()
+	folder := a.cursorFolder
+	a.Mu.Unlock()
+	reqs, found := countTranscriptRequests(findTranscript(folder, convID))
+
 	a.Mu.Lock()
 	if c.Tokens == nil {
 		c.Tokens = &cursorTokens{}
@@ -112,6 +190,13 @@ func (a *Agent) noteTokens(c *conversation, output string) {
 	c.Tokens.CacheRead += u.CacheRead
 	c.Tokens.CacheWrite += u.CacheWrite
 	c.Tokens.Turns += u.Turns
+	if found {
+		c.Tokens.Requests = reqs
+		c.Tokens.WithRequests = true
+	} else {
+		c.Tokens.Requests = 0
+		c.Tokens.WithRequests = false
+	}
 	c.Tokens.Context = ContextAfterTurn(c.Tokens.Context, u)
 	c.Tokens.ContextAt = nowISO()
 	a.Mu.Unlock()
@@ -157,8 +242,10 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 
 func (a *Agent) ReadActivityCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadTokens: contract.ReadsTokens — the total of the finished turns. The model
-// requests of a turn are not counted by the CLI.
+// ReadTokens: contract.ReadsTokens — the total of the finished turns. When the
+// conversation transcript is readable at the end of a turn, Requests counts
+// its assistant messages (WithRequests: true); when missing, WithRequests is
+// false (unknown, never zero).
 func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -167,7 +254,14 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 		return nil, nil
 	}
 	t := c.Tokens
-	return &contract.Tokens{Input: t.Input, Output: t.Output, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite}, nil
+	return &contract.Tokens{
+		Input:        t.Input,
+		Output:       t.Output,
+		CacheRead:    t.CacheRead,
+		CacheWrite:   t.CacheWrite,
+		Requests:     t.Requests,
+		WithRequests: t.WithRequests,
+	}, nil
 }
 
 func (a *Agent) ReadTokensCondition(s *contract.LocalSession) string { return a.followedCondition(s) }

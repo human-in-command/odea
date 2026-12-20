@@ -2000,7 +2000,7 @@ button.link {
 .ov-kv .k { font-family: var(--mono); font-size: 11px; color: var(--faint); padding-top: 1px; }
 .ov-kv .v { color: var(--text); overflow-wrap: anywhere; }
 .ov-kv.fin.non .v, .ov-kv.fin.none .v { color: var(--faint); }
-.ov-kv.fin.agora_seul .v, .ov-kv.fin.agora_only .v { color: var(--warn); }
+.ov-kv.fin.agora_seul .v, .ov-kv.fin.odea_only .v { color: var(--warn); }
 .ov-kv.fin.demandee .v, .ov-kv.fin.requested .v { color: var(--accent); }
 .ov-kv.bloque .v, .vu.ss-blocked { color: var(--warn); overflow-wrap: anywhere; }
 .ov-kv-threads { display: flex; flex-direction: column; gap: 2px; }

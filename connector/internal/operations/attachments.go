@@ -24,7 +24,6 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // MaxAttachment: the cap of an attachment read by the connector (the CHECK of the
@@ -287,7 +286,7 @@ func (g *Operations) joinPath(a A, text *string) (Output, error) {
 		secret = "true"
 	}
 	r, err := g.depositFile("/api/v3/threads/"+thread+"/attachments"+Q(Param{"name", name}, Param{"allow_secret_like", secret},
-		Param{"display", words.Wire(words.Display, a.v("display"))}), bytesList)
+		Param{"display", a.v("display")}), bytesList)
 	if err != nil {
 		return Output{}, err
 	}

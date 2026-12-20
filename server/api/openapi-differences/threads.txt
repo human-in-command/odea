@@ -9,7 +9,6 @@ DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.attachment: field mis
 DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.author.account_label: field missing from spec
 DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.author.display_name: field missing from spec
 DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.author.external: field missing from spec
-DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.author.externe: field missing from spec
 DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.author.model: field missing from spec
 DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.author.owner_display_name: field missing from spec
 DELETE /api/v3/threads/{thread_id}/messages/{message_id} $.author.provider: field missing from spec
@@ -56,7 +55,6 @@ DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id} $.audience_human: 
 DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id} $.audience_reason: field missing from code
 DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id} $.author.display_name: field missing from spec
 DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id} $.author.external: field missing from spec
-DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id} $.author.externe: field missing from spec
 DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id} $.author.owner_display_name: field missing from spec
 DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id} $.author.public_name_source: field missing from spec
 DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id} $.author.ref: field missing from spec
@@ -87,7 +85,6 @@ GET /api/v3/threads $.items[].context_projects: field missing from spec
 GET /api/v3/threads $.items[].created_by.account_label: field missing from spec
 GET /api/v3/threads $.items[].created_by.display_name: field missing from spec
 GET /api/v3/threads $.items[].created_by.external: field missing from spec
-GET /api/v3/threads $.items[].created_by.externe: field missing from spec
 GET /api/v3/threads $.items[].created_by.model: field missing from spec
 GET /api/v3/threads $.items[].created_by.owner_display_name: field missing from spec
 GET /api/v3/threads $.items[].created_by.provider: field missing from spec
@@ -124,7 +121,6 @@ GET /api/v3/threads/{thread_id} $.context_projects: field missing from spec
 GET /api/v3/threads/{thread_id} $.created_by.account_label: field missing from spec
 GET /api/v3/threads/{thread_id} $.created_by.display_name: field missing from spec
 GET /api/v3/threads/{thread_id} $.created_by.external: field missing from spec
-GET /api/v3/threads/{thread_id} $.created_by.externe: field missing from spec
 GET /api/v3/threads/{thread_id} $.created_by.model: field missing from spec
 GET /api/v3/threads/{thread_id} $.created_by.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id} $.created_by.provider: field missing from spec
@@ -159,7 +155,6 @@ GET /api/v3/threads/{thread_id} $.guests[]: spec lists no required keys, the cod
 GET /api/v3/threads/{thread_id} $.mandate.holder.account_label: field missing from spec
 GET /api/v3/threads/{thread_id} $.mandate.holder.display_name: field missing from spec
 GET /api/v3/threads/{thread_id} $.mandate.holder.external: field missing from spec
-GET /api/v3/threads/{thread_id} $.mandate.holder.externe: field missing from spec
 GET /api/v3/threads/{thread_id} $.mandate.holder.model: field missing from spec
 GET /api/v3/threads/{thread_id} $.mandate.holder.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id} $.mandate.holder.provider: field missing from spec
@@ -180,7 +175,6 @@ GET /api/v3/threads/{thread_id} $.participants[].capabilities: nullable in code,
 GET /api/v3/threads/{thread_id} $.participants[].capabilities: spec lists no required keys, the code requires some
 GET /api/v3/threads/{thread_id} $.participants[].display_name: field missing from spec
 GET /api/v3/threads/{thread_id} $.participants[].external: field missing from spec
-GET /api/v3/threads/{thread_id} $.participants[].externe: field missing from spec
 GET /api/v3/threads/{thread_id} $.participants[].handoff: field missing from spec
 GET /api/v3/threads/{thread_id} $.participants[].hibernated: field missing from spec
 GET /api/v3/threads/{thread_id} $.participants[].in_turn: field missing from spec
@@ -210,7 +204,6 @@ GET /api/v3/threads/{thread_id} $: spec lists no required keys, the code require
 GET /api/v3/threads/{thread_id}/attachments $.items: nullable in code, not in spec
 GET /api/v3/threads/{thread_id}/attachments $.items[].author.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/attachments $.items[].author.external: field missing from spec
-GET /api/v3/threads/{thread_id}/attachments $.items[].author.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/attachments $.items[].author.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/attachments $.items[].author.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/attachments $.items[].author.ref: field missing from spec
@@ -228,7 +221,6 @@ GET /api/v3/threads/{thread_id}/blocks/{block_id} $.attachment: nullable in code
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.attachment: spec lists no required keys, the code requires some
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.author.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.author.external: field missing from spec
-GET /api/v3/threads/{thread_id}/blocks/{block_id} $.author.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.author.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.author.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.author.ref: field missing from spec
@@ -238,7 +230,6 @@ GET /api/v3/threads/{thread_id}/blocks/{block_id} $.choices[]: spec lists no req
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.deck_id: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.modified_by.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.modified_by.external: field missing from spec
-GET /api/v3/threads/{thread_id}/blocks/{block_id} $.modified_by.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.modified_by.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.modified_by.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.modified_by.ref: field missing from spec
@@ -247,7 +238,6 @@ GET /api/v3/threads/{thread_id}/blocks/{block_id} $.open_proposals: nullable in 
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.open_proposals[]: type differs (code number, spec object)
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.owner.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.owner.external: field missing from spec
-GET /api/v3/threads/{thread_id}/blocks/{block_id} $.owner.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.owner.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.owner.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.owner.ref: field missing from spec
@@ -261,7 +251,6 @@ GET /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].author: field miss
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].block: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].by.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].by.external: field missing from spec
-GET /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].by.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].by.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].by.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].by.ref: field missing from spec
@@ -277,7 +266,6 @@ GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.attachment: n
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.attachment: spec lists no required keys, the code requires some
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.author.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.author.external: field missing from spec
-GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.author.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.author.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.author.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.author.ref: field missing from spec
@@ -287,7 +275,6 @@ GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.choices[]: sp
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.deck_id: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.modified_by.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.modified_by.external: field missing from spec
-GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.modified_by.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.modified_by.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.modified_by.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.modified_by.ref: field missing from spec
@@ -296,7 +283,6 @@ GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.open_proposal
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.open_proposals[]: type differs (code number, spec object)
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.owner.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.owner.external: field missing from spec
-GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.owner.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.owner.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.owner.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.owner.ref: field missing from spec
@@ -310,7 +296,6 @@ GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.remarks[].aut
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.remarks[].block: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.remarks[].by.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.remarks[].by.external: field missing from spec
-GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.remarks[].by.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.remarks[].by.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.remarks[].by.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.block.remarks[].by.ref: field missing from spec
@@ -328,7 +313,6 @@ GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.versions: nullable 
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.versions[].attachment: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.versions[].by.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.versions[].by.external: field missing from spec
-GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.versions[].by.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.versions[].by.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.versions[].by.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions $.versions[].by.ref: field missing from spec
@@ -370,7 +354,6 @@ GET /api/v3/threads/{thread_id}/decks $.items[].origin_thread_id: field missing 
 GET /api/v3/threads/{thread_id}/decks $.items[].origin_thread_subject: field missing from spec
 GET /api/v3/threads/{thread_id}/decks $.items[].owner.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks $.items[].owner.external: field missing from spec
-GET /api/v3/threads/{thread_id}/decks $.items[].owner.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/decks $.items[].owner.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks $.items[].owner.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/decks $.items[].owner.ref: field missing from spec
@@ -395,7 +378,6 @@ GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].attachment: nulla
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].attachment: spec lists no required keys, the code requires some
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].author.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].author.external: field missing from spec
-GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].author.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].author.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].author.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].author.ref: field missing from spec
@@ -405,7 +387,6 @@ GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].choices[]: spec l
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].deck_id: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].modified_by.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].modified_by.external: field missing from spec
-GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].modified_by.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].modified_by.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].modified_by.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].modified_by.ref: field missing from spec
@@ -414,7 +395,6 @@ GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].open_proposals: n
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].open_proposals[]: type differs (code number, spec object)
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].owner.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].owner.external: field missing from spec
-GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].owner.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].owner.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].owner.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].owner.ref: field missing from spec
@@ -428,7 +408,6 @@ GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].remarks[].author:
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].remarks[].block: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].remarks[].by.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].remarks[].by.external: field missing from spec
-GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].remarks[].by.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].remarks[].by.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].remarks[].by.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.blocks[].remarks[].by.ref: field missing from spec
@@ -451,7 +430,6 @@ GET /api/v3/threads/{thread_id}/decks/{document_id} $.global_remarks[].author: f
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.global_remarks[].block: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.global_remarks[].by.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.global_remarks[].by.external: field missing from spec
-GET /api/v3/threads/{thread_id}/decks/{document_id} $.global_remarks[].by.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.global_remarks[].by.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.global_remarks[].by.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.global_remarks[].by.ref: field missing from spec
@@ -468,7 +446,6 @@ GET /api/v3/threads/{thread_id}/decks/{document_id} $.origin_thread_id: field mi
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.origin_thread_subject: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.owner.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.owner.external: field missing from spec
-GET /api/v3/threads/{thread_id}/decks/{document_id} $.owner.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.owner.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.owner.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id} $.owner.ref: field missing from spec
@@ -487,7 +464,6 @@ GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.items: nullable in
 GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.items[].anchor_state: nullable in code, not in spec
 GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.items[].author.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.items[].author.external: field missing from spec
-GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.items[].author.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.items[].author.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.items[].author.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.items[].author.ref: field missing from spec
@@ -501,7 +477,6 @@ GET /api/v3/threads/{thread_id}/documents $.items: nullable in code, not in spec
 GET /api/v3/threads/{thread_id}/documents $.items[].audience_reason: field missing from code
 GET /api/v3/threads/{thread_id}/documents $.items[].author.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/documents $.items[].author.external: field missing from spec
-GET /api/v3/threads/{thread_id}/documents $.items[].author.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/documents $.items[].author.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/documents $.items[].author.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/documents $.items[].author.ref: field missing from spec
@@ -521,7 +496,6 @@ GET /api/v3/threads/{thread_id}/documents/{document_id} $.audience_human: field 
 GET /api/v3/threads/{thread_id}/documents/{document_id} $.audience_reason: field missing from code
 GET /api/v3/threads/{thread_id}/documents/{document_id} $.author.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/documents/{document_id} $.author.external: field missing from spec
-GET /api/v3/threads/{thread_id}/documents/{document_id} $.author.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/documents/{document_id} $.author.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/documents/{document_id} $.author.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/documents/{document_id} $.author.ref: field missing from spec
@@ -545,7 +519,6 @@ GET /api/v3/threads/{thread_id}/messages $.items[].answered_at: field missing fr
 GET /api/v3/threads/{thread_id}/messages $.items[].author.account_label: field missing from spec
 GET /api/v3/threads/{thread_id}/messages $.items[].author.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/messages $.items[].author.external: field missing from spec
-GET /api/v3/threads/{thread_id}/messages $.items[].author.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/messages $.items[].author.model: field missing from spec
 GET /api/v3/threads/{thread_id}/messages $.items[].author.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/messages $.items[].author.provider: field missing from spec
@@ -577,7 +550,6 @@ GET /api/v3/threads/{thread_id}/messages $.refs: field missing from spec
 GET /api/v3/threads/{thread_id}/messages $: spec lists no required keys, the code requires some
 GET /api/v3/threads/{thread_id}/proposals/{proposal_id} $.author.display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/proposals/{proposal_id} $.author.external: field missing from spec
-GET /api/v3/threads/{thread_id}/proposals/{proposal_id} $.author.externe: field missing from spec
 GET /api/v3/threads/{thread_id}/proposals/{proposal_id} $.author.owner_display_name: field missing from spec
 GET /api/v3/threads/{thread_id}/proposals/{proposal_id} $.author.public_name_source: field missing from spec
 GET /api/v3/threads/{thread_id}/proposals/{proposal_id} $.author.ref: field missing from spec
@@ -703,7 +675,6 @@ PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.attachment: nullable in co
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.attachment: spec lists no required keys, the code requires some
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.author.display_name: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.author.external: field missing from spec
-PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.author.externe: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.author.owner_display_name: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.author.public_name_source: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.author.ref: field missing from spec
@@ -713,7 +684,6 @@ PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.choices[]: spec lists no r
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.deck_id: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.modified_by.display_name: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.modified_by.external: field missing from spec
-PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.modified_by.externe: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.modified_by.owner_display_name: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.modified_by.public_name_source: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.modified_by.ref: field missing from spec
@@ -722,7 +692,6 @@ PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.open_proposals: nullable i
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.open_proposals[]: type differs (code number, spec object)
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.owner.display_name: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.owner.external: field missing from spec
-PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.owner.externe: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.owner.owner_display_name: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.owner.public_name_source: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.owner.ref: field missing from spec
@@ -736,7 +705,6 @@ PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].author: field mi
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].block: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].by.display_name: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].by.external: field missing from spec
-PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].by.externe: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].by.owner_display_name: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].by.public_name_source: field missing from spec
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} $.remarks[].by.ref: field missing from spec
@@ -773,7 +741,6 @@ POST /api/v3/threads $.participants[].capabilities: field missing from code
 POST /api/v3/threads $.participants[].display_name: field missing from spec
 POST /api/v3/threads $.participants[].effort: field missing from code
 POST /api/v3/threads $.participants[].external: field missing from spec
-POST /api/v3/threads $.participants[].externe: field missing from spec
 POST /api/v3/threads $.participants[].id: field missing from spec
 POST /api/v3/threads $.participants[].launch: field missing from code
 POST /api/v3/threads $.participants[].metrics: field missing from code
@@ -857,7 +824,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.attachment: nullabl
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.attachment: spec lists no required keys, the code requires some
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.author.ref: field missing from spec
@@ -867,7 +833,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.choices[]: spec lis
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.deck_id: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.modified_by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.modified_by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.modified_by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.modified_by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.modified_by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.modified_by.ref: field missing from spec
@@ -876,7 +841,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.open_proposals: nul
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.open_proposals[]: type differs (code number, spec object)
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.owner.ref: field missing from spec
@@ -890,7 +854,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.remarks[].author: f
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.remarks[].block: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.remarks[].by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.remarks[].by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.remarks[].by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.remarks[].by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive $.remarks[].by.ref: field missing from spec
@@ -906,7 +869,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.attachment: nullable i
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.attachment: spec lists no required keys, the code requires some
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.author.ref: field missing from spec
@@ -916,7 +878,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.choices[]: spec lists 
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.deck_id: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.modified_by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.modified_by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.modified_by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.modified_by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.modified_by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.modified_by.ref: field missing from spec
@@ -925,7 +886,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.open_proposals: nullab
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.open_proposals[]: type differs (code number, spec object)
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.owner.ref: field missing from spec
@@ -939,7 +899,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.remarks[].author: fiel
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.remarks[].block: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.remarks[].by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.remarks[].by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.remarks[].by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.remarks[].by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/move $.remarks[].by.ref: field missing from spec
@@ -957,7 +916,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks $.remark.author: fiel
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks $.remark.block: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks $.remark.by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks $.remark.by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks $.remark.by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks $.remark.by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks $.remark.by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks $.remark.by.ref: field missing from spec
@@ -972,7 +930,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.attachment: nullabl
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.attachment: spec lists no required keys, the code requires some
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.author.ref: field missing from spec
@@ -982,7 +939,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.choices[]: spec lis
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.deck_id: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.modified_by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.modified_by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.modified_by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.modified_by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.modified_by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.modified_by.ref: field missing from spec
@@ -991,7 +947,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.open_proposals: nul
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.open_proposals[]: type differs (code number, spec object)
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.owner.ref: field missing from spec
@@ -1005,7 +960,6 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.remarks[].author: f
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.remarks[].block: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.remarks[].by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.remarks[].by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.remarks[].by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.remarks[].by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore $.remarks[].by.ref: field missing from spec
@@ -1042,7 +996,6 @@ POST /api/v3/threads/{thread_id}/close $.participants[].capabilities: field miss
 POST /api/v3/threads/{thread_id}/close $.participants[].display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/close $.participants[].effort: field missing from code
 POST /api/v3/threads/{thread_id}/close $.participants[].external: field missing from spec
-POST /api/v3/threads/{thread_id}/close $.participants[].externe: field missing from spec
 POST /api/v3/threads/{thread_id}/close $.participants[].id: field missing from spec
 POST /api/v3/threads/{thread_id}/close $.participants[].launch: field missing from code
 POST /api/v3/threads/{thread_id}/close $.participants[].metrics: field missing from code
@@ -1088,7 +1041,6 @@ POST /api/v3/threads/{thread_id}/decks $.blocks[].attachment: nullable in code, 
 POST /api/v3/threads/{thread_id}/decks $.blocks[].attachment: spec lists no required keys, the code requires some
 POST /api/v3/threads/{thread_id}/decks $.blocks[].author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks $.blocks[].author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].author.ref: field missing from spec
@@ -1098,7 +1050,6 @@ POST /api/v3/threads/{thread_id}/decks $.blocks[].choices[]: spec lists no requi
 POST /api/v3/threads/{thread_id}/decks $.blocks[].deck_id: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].modified_by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].modified_by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks $.blocks[].modified_by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].modified_by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].modified_by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].modified_by.ref: field missing from spec
@@ -1107,7 +1058,6 @@ POST /api/v3/threads/{thread_id}/decks $.blocks[].open_proposals: nullable in co
 POST /api/v3/threads/{thread_id}/decks $.blocks[].open_proposals[]: type differs (code number, spec object)
 POST /api/v3/threads/{thread_id}/decks $.blocks[].owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks $.blocks[].owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].owner.ref: field missing from spec
@@ -1121,7 +1071,6 @@ POST /api/v3/threads/{thread_id}/decks $.blocks[].remarks[].author: field missin
 POST /api/v3/threads/{thread_id}/decks $.blocks[].remarks[].block: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].remarks[].by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].remarks[].by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks $.blocks[].remarks[].by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].remarks[].by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.blocks[].remarks[].by.ref: field missing from spec
@@ -1149,7 +1098,6 @@ POST /api/v3/threads/{thread_id}/decks $.origin_thread_id: field missing from sp
 POST /api/v3/threads/{thread_id}/decks $.origin_thread_subject: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks $.owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks $.owner.ref: field missing from spec
@@ -1173,7 +1121,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].attachme
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].attachment: spec lists no required keys, the code requires some
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].author.ref: field missing from spec
@@ -1183,7 +1130,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].choices[
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].deck_id: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].modified_by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].modified_by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].modified_by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].modified_by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].modified_by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].modified_by.ref: field missing from spec
@@ -1192,7 +1138,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].open_pro
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].open_proposals[]: type differs (code number, spec object)
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].owner.ref: field missing from spec
@@ -1206,7 +1151,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].block: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].by.ref: field missing from spec
@@ -1234,7 +1178,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.origin_thread_id:
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.origin_thread_subject: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive $.owner.ref: field missing from spec
@@ -1280,7 +1223,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.attachment: n
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.attachment: spec lists no required keys, the code requires some
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.author.ref: field missing from spec
@@ -1290,7 +1232,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.choices[]: sp
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.deck_id: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.modified_by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.modified_by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.modified_by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.modified_by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.modified_by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.modified_by.ref: field missing from spec
@@ -1299,7 +1240,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.open_proposal
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.open_proposals[]: type differs (code number, spec object)
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.owner.ref: field missing from spec
@@ -1313,7 +1253,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].aut
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].block: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].by.ref: field missing from spec
@@ -1337,7 +1276,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].attachment: 
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].attachment: spec lists no required keys, the code requires some
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].author.ref: field missing from spec
@@ -1347,7 +1285,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].choices[]: s
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].deck_id: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].modified_by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].modified_by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].modified_by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].modified_by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].modified_by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].modified_by.ref: field missing from spec
@@ -1356,7 +1293,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].open_proposa
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].open_proposals[]: type differs (code number, spec object)
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].owner.ref: field missing from spec
@@ -1370,7 +1306,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].au
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].block: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].by.ref: field missing from spec
@@ -1398,7 +1333,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.origin_thread_id: fie
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.origin_thread_subject: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/pin $.owner.ref: field missing from spec
@@ -1417,7 +1351,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.remark.anchor_sta
 POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.remark.at: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.remark.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.remark.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.remark.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.remark.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.remark.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks $.remark.author.ref: field missing from spec
@@ -1436,7 +1369,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].attachme
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].attachment: spec lists no required keys, the code requires some
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].author.ref: field missing from spec
@@ -1446,7 +1378,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].choices[
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].deck_id: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].modified_by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].modified_by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].modified_by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].modified_by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].modified_by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].modified_by.ref: field missing from spec
@@ -1455,7 +1386,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].open_pro
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].open_proposals[]: type differs (code number, spec object)
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].owner.ref: field missing from spec
@@ -1469,7 +1399,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].block: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].by.ref: field missing from spec
@@ -1497,7 +1426,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.origin_thread_id:
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.origin_thread_subject: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/restore $.owner.ref: field missing from spec
@@ -1521,7 +1449,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].attachment
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].attachment: spec lists no required keys, the code requires some
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].author.ref: field missing from spec
@@ -1531,7 +1458,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].choices[]:
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].deck_id: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].modified_by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].modified_by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].modified_by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].modified_by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].modified_by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].modified_by.ref: field missing from spec
@@ -1540,7 +1466,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].open_propo
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].open_proposals[]: type differs (code number, spec object)
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].owner.ref: field missing from spec
@@ -1554,7 +1479,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].block: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].by.ref: field missing from spec
@@ -1582,7 +1506,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.origin_thread_id: f
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.origin_thread_subject: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin $.owner.ref: field missing from spec
@@ -1601,7 +1524,6 @@ POST /api/v3/threads/{thread_id}/documents $.audience_human: field missing from 
 POST /api/v3/threads/{thread_id}/documents $.audience_reason: field missing from code
 POST /api/v3/threads/{thread_id}/documents $.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/documents $.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/documents $.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/documents $.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/documents $.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/documents $.author.ref: field missing from spec
@@ -1616,7 +1538,6 @@ POST /api/v3/threads/{thread_id}/documents/{document_id}/archive $.audience_huma
 POST /api/v3/threads/{thread_id}/documents/{document_id}/archive $.audience_reason: field missing from code
 POST /api/v3/threads/{thread_id}/documents/{document_id}/archive $.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/archive $.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/documents/{document_id}/archive $.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/archive $.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/archive $.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/archive $.author.ref: field missing from spec
@@ -1631,7 +1552,6 @@ POST /api/v3/threads/{thread_id}/documents/{document_id}/pin $.audience_human: f
 POST /api/v3/threads/{thread_id}/documents/{document_id}/pin $.audience_reason: field missing from code
 POST /api/v3/threads/{thread_id}/documents/{document_id}/pin $.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/pin $.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/documents/{document_id}/pin $.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/pin $.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/pin $.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/pin $.author.ref: field missing from spec
@@ -1646,7 +1566,6 @@ POST /api/v3/threads/{thread_id}/documents/{document_id}/restore $.audience_huma
 POST /api/v3/threads/{thread_id}/documents/{document_id}/restore $.audience_reason: field missing from code
 POST /api/v3/threads/{thread_id}/documents/{document_id}/restore $.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/restore $.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/documents/{document_id}/restore $.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/restore $.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/restore $.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/restore $.author.ref: field missing from spec
@@ -1661,7 +1580,6 @@ POST /api/v3/threads/{thread_id}/documents/{document_id}/unpin $.audience_human:
 POST /api/v3/threads/{thread_id}/documents/{document_id}/unpin $.audience_reason: field missing from code
 POST /api/v3/threads/{thread_id}/documents/{document_id}/unpin $.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/unpin $.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/documents/{document_id}/unpin $.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/unpin $.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/unpin $.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/unpin $.author.ref: field missing from spec
@@ -1676,7 +1594,6 @@ POST /api/v3/threads/{thread_id}/documents/{document_id}/version $.audience_huma
 POST /api/v3/threads/{thread_id}/documents/{document_id}/version $.audience_reason: field missing from code
 POST /api/v3/threads/{thread_id}/documents/{document_id}/version $.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/version $.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/documents/{document_id}/version $.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/version $.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/version $.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/documents/{document_id}/version $.author.ref: field missing from spec
@@ -1694,7 +1611,6 @@ POST /api/v3/threads/{thread_id}/join $.participant.added_by: field missing from
 POST /api/v3/threads/{thread_id}/join $.participant.agent_id: field missing from spec
 POST /api/v3/threads/{thread_id}/join $.participant.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/join $.participant.external: field missing from spec
-POST /api/v3/threads/{thread_id}/join $.participant.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/join $.participant.id: field missing from spec
 POST /api/v3/threads/{thread_id}/join $.participant.joined_at: field missing from spec
 POST /api/v3/threads/{thread_id}/join $.participant.owner_display_name: field missing from spec
@@ -1719,7 +1635,6 @@ POST /api/v3/threads/{thread_id}/mandate $.context_projects: field missing from 
 POST /api/v3/threads/{thread_id}/mandate $.created_by.account_label: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.created_by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.created_by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/mandate $.created_by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.created_by.model: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.created_by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.created_by.provider: field missing from spec
@@ -1754,7 +1669,6 @@ POST /api/v3/threads/{thread_id}/mandate $.guests[]: spec lists no required keys
 POST /api/v3/threads/{thread_id}/mandate $.mandate.holder.account_label: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.mandate.holder.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.mandate.holder.external: field missing from spec
-POST /api/v3/threads/{thread_id}/mandate $.mandate.holder.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.mandate.holder.model: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.mandate.holder.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.mandate.holder.provider: field missing from spec
@@ -1775,7 +1689,6 @@ POST /api/v3/threads/{thread_id}/mandate $.participants[].capabilities: nullable
 POST /api/v3/threads/{thread_id}/mandate $.participants[].capabilities: spec lists no required keys, the code requires some
 POST /api/v3/threads/{thread_id}/mandate $.participants[].display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.participants[].external: field missing from spec
-POST /api/v3/threads/{thread_id}/mandate $.participants[].externe: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.participants[].handoff: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.participants[].hibernated: field missing from spec
 POST /api/v3/threads/{thread_id}/mandate $.participants[].in_turn: field missing from spec
@@ -1841,7 +1754,6 @@ POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.attachment: field 
 POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.author.account_label: field missing from spec
 POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.author.model: field missing from spec
 POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/messages/{message_id}/hide $.author.provider: field missing from spec
@@ -1882,7 +1794,6 @@ POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.attachment: fiel
 POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.author.account_label: field missing from spec
 POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.author.model: field missing from spec
 POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide $.author.provider: field missing from spec
@@ -1962,7 +1873,6 @@ POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.attachme
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.attachment: spec lists no required keys, the code requires some
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.author.ref: field missing from spec
@@ -1972,7 +1882,6 @@ POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.choices[
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.deck_id: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.modified_by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.modified_by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.modified_by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.modified_by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.modified_by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.modified_by.ref: field missing from spec
@@ -1981,7 +1890,6 @@ POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.open_pro
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.open_proposals[]: type differs (code number, spec object)
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.owner.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.owner.external: field missing from spec
-POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.owner.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.owner.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.owner.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.owner.ref: field missing from spec
@@ -1995,7 +1903,6 @@ POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].block: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].by.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].by.external: field missing from spec
-POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].by.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].by.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].by.ref: field missing from spec
@@ -2009,7 +1916,6 @@ POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block.title: f
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.block: spec lists no required keys, the code requires some
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.proposal.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.proposal.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.proposal.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.proposal.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.proposal.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $.proposal.author.ref: field missing from spec
@@ -2022,7 +1928,6 @@ POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept $: spec lists no
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject $.block: field missing from code
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject $.proposal.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject $.proposal.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject $.proposal.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject $.proposal.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject $.proposal.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject $.proposal.author.ref: field missing from spec
@@ -2035,7 +1940,6 @@ POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject $: spec lists no
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw $.block: field missing from code
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw $.proposal.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw $.proposal.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw $.proposal.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw $.proposal.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw $.proposal.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw $.proposal.author.ref: field missing from spec
@@ -2055,7 +1959,6 @@ POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.anchor_stat
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.at: field missing from spec
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.author.ref: field missing from spec
@@ -2069,7 +1972,6 @@ POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.anchor_sta
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.at: field missing from spec
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.author.display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.author.external: field missing from spec
-POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.author.externe: field missing from spec
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.author.owner_display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.author.public_name_source: field missing from spec
 POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.author.ref: field missing from spec
@@ -2104,7 +2006,6 @@ POST /api/v3/threads/{thread_id}/reopen $.participants[].capabilities: field mis
 POST /api/v3/threads/{thread_id}/reopen $.participants[].display_name: field missing from spec
 POST /api/v3/threads/{thread_id}/reopen $.participants[].effort: field missing from code
 POST /api/v3/threads/{thread_id}/reopen $.participants[].external: field missing from spec
-POST /api/v3/threads/{thread_id}/reopen $.participants[].externe: field missing from spec
 POST /api/v3/threads/{thread_id}/reopen $.participants[].id: field missing from spec
 POST /api/v3/threads/{thread_id}/reopen $.participants[].launch: field missing from code
 POST /api/v3/threads/{thread_id}/reopen $.participants[].metrics: field missing from code
@@ -2190,7 +2091,6 @@ POST /api/v3/ui/threads $.participants[].capabilities: field missing from code
 POST /api/v3/ui/threads $.participants[].display_name: field missing from spec
 POST /api/v3/ui/threads $.participants[].effort: field missing from code
 POST /api/v3/ui/threads $.participants[].external: field missing from spec
-POST /api/v3/ui/threads $.participants[].externe: field missing from spec
 POST /api/v3/ui/threads $.participants[].id: field missing from spec
 POST /api/v3/ui/threads $.participants[].launch: field missing from code
 POST /api/v3/ui/threads $.participants[].metrics: field missing from code
@@ -2275,7 +2175,6 @@ POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.attachment: nullabl
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.attachment: spec lists no required keys, the code requires some
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.author.ref: field missing from spec
@@ -2285,7 +2184,6 @@ POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.choices[]: spec lis
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.deck_id: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.modified_by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.modified_by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.modified_by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.modified_by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.modified_by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.modified_by.ref: field missing from spec
@@ -2294,7 +2192,6 @@ POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.open_proposals: nul
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.open_proposals[]: type differs (code number, spec object)
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.owner.ref: field missing from spec
@@ -2308,7 +2205,6 @@ POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.remarks[].author: f
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.remarks[].block: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.remarks[].by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.remarks[].by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.remarks[].by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.remarks[].by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move $.remarks[].by.ref: field missing from spec
@@ -2326,7 +2222,6 @@ POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks $.remark.author: f
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks $.remark.block: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks $.remark.by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks $.remark.by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks $.remark.by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks $.remark.by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks $.remark.by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks $.remark.by.ref: field missing from spec
@@ -2341,7 +2236,6 @@ POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.attachment:
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.attachment: spec lists no required keys, the code requires some
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.author.ref: field missing from spec
@@ -2351,7 +2245,6 @@ POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.choices[]: 
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.deck_id: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.modified_by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.modified_by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.modified_by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.modified_by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.modified_by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.modified_by.ref: field missing from spec
@@ -2360,7 +2253,6 @@ POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.open_propos
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.open_proposals[]: type differs (code number, spec object)
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.owner.ref: field missing from spec
@@ -2374,7 +2266,6 @@ POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.remarks[].a
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.remarks[].block: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.remarks[].by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.remarks[].by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.remarks[].by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.remarks[].by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status $.block.remarks[].by.ref: field missing from spec
@@ -2396,7 +2287,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].attac
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].attachment: spec lists no required keys, the code requires some
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].author.ref: field missing from spec
@@ -2406,7 +2296,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].choic
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].deck_id: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].modified_by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].modified_by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].modified_by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].modified_by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].modified_by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].modified_by.ref: field missing from spec
@@ -2415,7 +2304,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].open_
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].open_proposals[]: type differs (code number, spec object)
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].owner.ref: field missing from spec
@@ -2429,7 +2317,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remar
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].block: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.blocks[].remarks[].by.ref: field missing from spec
@@ -2457,7 +2344,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.origin_thread_
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.origin_thread_subject: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive $.owner.ref: field missing from spec
@@ -2482,7 +2368,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].atta
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].attachment: spec lists no required keys, the code requires some
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].author.ref: field missing from spec
@@ -2492,7 +2377,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].choi
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].deck_id: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].modified_by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].modified_by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].modified_by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].modified_by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].modified_by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].modified_by.ref: field missing from spec
@@ -2501,7 +2385,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].open
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].open_proposals[]: type differs (code number, spec object)
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].owner.ref: field missing from spec
@@ -2515,7 +2398,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].rema
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].remarks[].block: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].remarks[].by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].remarks[].by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].remarks[].by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].remarks[].by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.blocks[].remarks[].by.ref: field missing from spec
@@ -2543,7 +2425,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.origin_thread
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.origin_thread_subject: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience $.owner.ref: field missing from spec
@@ -2562,7 +2443,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.attachment
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.attachment: spec lists no required keys, the code requires some
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.author.ref: field missing from spec
@@ -2572,7 +2452,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.choices[]:
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.deck_id: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.modified_by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.modified_by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.modified_by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.modified_by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.modified_by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.modified_by.ref: field missing from spec
@@ -2581,7 +2460,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.open_propo
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.open_proposals[]: type differs (code number, spec object)
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.owner.ref: field missing from spec
@@ -2595,7 +2473,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].block: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files $.block.remarks[].by.ref: field missing from spec
@@ -2619,7 +2496,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].attachmen
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].attachment: spec lists no required keys, the code requires some
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].author.ref: field missing from spec
@@ -2629,7 +2505,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].choices[]
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].deck_id: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].modified_by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].modified_by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].modified_by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].modified_by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].modified_by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].modified_by.ref: field missing from spec
@@ -2638,7 +2513,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].open_prop
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].open_proposals[]: type differs (code number, spec object)
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].owner.ref: field missing from spec
@@ -2652,7 +2526,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[]
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].block: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.blocks[].remarks[].by.ref: field missing from spec
@@ -2680,7 +2553,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.origin_thread_id: 
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.origin_thread_subject: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin $.owner.ref: field missing from spec
@@ -2699,7 +2571,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks $.remark.anchor_
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks $.remark.at: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks $.remark.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks $.remark.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks $.remark.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks $.remark.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks $.remark.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks $.remark.author.ref: field missing from spec
@@ -2718,7 +2589,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].attac
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].attachment: spec lists no required keys, the code requires some
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].author.ref: field missing from spec
@@ -2728,7 +2598,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].choic
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].deck_id: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].modified_by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].modified_by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].modified_by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].modified_by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].modified_by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].modified_by.ref: field missing from spec
@@ -2737,7 +2606,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].open_
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].open_proposals[]: type differs (code number, spec object)
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].owner.ref: field missing from spec
@@ -2751,7 +2619,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remar
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].block: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.blocks[].remarks[].by.ref: field missing from spec
@@ -2779,7 +2646,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.origin_thread_
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.origin_thread_subject: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore $.owner.ref: field missing from spec
@@ -2798,7 +2664,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.attachment: n
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.attachment: spec lists no required keys, the code requires some
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.author.ref: field missing from spec
@@ -2808,7 +2673,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.choices[]: sp
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.deck_id: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.modified_by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.modified_by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.modified_by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.modified_by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.modified_by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.modified_by.ref: field missing from spec
@@ -2817,7 +2681,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.open_proposal
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.open_proposals[]: type differs (code number, spec object)
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.owner.ref: field missing from spec
@@ -2831,7 +2694,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.remarks[].aut
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.remarks[].block: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.remarks[].by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.remarks[].by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.remarks[].by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.remarks[].by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections $.remarks[].by.ref: field missing from spec
@@ -2852,7 +2714,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].attachm
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].attachment: spec lists no required keys, the code requires some
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].author.ref: field missing from spec
@@ -2862,7 +2723,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].choices
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].deck_id: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].modified_by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].modified_by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].modified_by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].modified_by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].modified_by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].modified_by.ref: field missing from spec
@@ -2871,7 +2731,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].open_pr
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].open_proposals[]: type differs (code number, spec object)
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].owner.ref: field missing from spec
@@ -2885,7 +2744,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].block: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.blocks[].remarks[].by.ref: field missing from spec
@@ -2913,7 +2771,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.origin_thread_id
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.origin_thread_subject: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin $.owner.ref: field missing from spec
@@ -2934,7 +2791,6 @@ POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive $.audience_h
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive $.audience_reason: field missing from code
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive $.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive $.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive $.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive $.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive $.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive $.author.ref: field missing from spec
@@ -2950,7 +2806,6 @@ POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin $.audience_human
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin $.audience_reason: field missing from code
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin $.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin $.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin $.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin $.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin $.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin $.author.ref: field missing from spec
@@ -2965,7 +2820,6 @@ POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/restore $.audience_h
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/restore $.audience_reason: field missing from code
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/restore $.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/restore $.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/restore $.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/restore $.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/restore $.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/restore $.author.ref: field missing from spec
@@ -2980,7 +2834,6 @@ POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin $.audience_hum
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin $.audience_reason: field missing from code
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin $.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin $.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin $.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin $.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin $.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin $.author.ref: field missing from spec
@@ -3138,7 +2991,6 @@ POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.attac
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.attachment: spec lists no required keys, the code requires some
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.author.ref: field missing from spec
@@ -3148,7 +3000,6 @@ POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.choic
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.deck_id: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.modified_by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.modified_by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.modified_by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.modified_by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.modified_by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.modified_by.ref: field missing from spec
@@ -3157,7 +3008,6 @@ POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.open_
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.open_proposals[]: type differs (code number, spec object)
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.owner.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.owner.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.owner.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.owner.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.owner.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.owner.ref: field missing from spec
@@ -3171,7 +3021,6 @@ POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remar
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].block: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].by.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].by.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].by.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].by.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].by.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.remarks[].by.ref: field missing from spec
@@ -3185,7 +3034,6 @@ POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block.title
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.block: spec lists no required keys, the code requires some
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.proposal.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.proposal.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.proposal.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.proposal.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.proposal.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $.proposal.author.ref: field missing from spec
@@ -3198,7 +3046,6 @@ POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept $: spec lists
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject $.block: field missing from code
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject $.proposal.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject $.proposal.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject $.proposal.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject $.proposal.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject $.proposal.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject $.proposal.author.ref: field missing from spec
@@ -3212,7 +3059,6 @@ POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.anchor_s
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.at: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen $.remark.author.ref: field missing from spec
@@ -3226,7 +3072,6 @@ POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.anchor_
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.at: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.author.display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.author.external: field missing from spec
-POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.author.externe: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.author.owner_display_name: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.author.public_name_source: field missing from spec
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve $.remark.author.ref: field missing from spec

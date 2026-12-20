@@ -59,6 +59,23 @@ func TestHeadersWithoutServer(t *testing.T) {
 	}
 }
 
+func TestDoRawMatchesDo(t *testing.T) {
+	f := &fake{}
+	c := New("http://odea.invalid:7820/", "jeton-de-test")
+	c.Ordered = true
+	c.Http = &http.Client{Transport: f}
+	raw, v, err := c.DoRaw("GET", "/api/v3/connector/sessions", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != `{"ok": true}` {
+		t.Fatalf("raw = %q, want %q", raw, `{"ok": true}`)
+	}
+	if v == nil {
+		t.Fatal("expected decoded value alongside raw bytes")
+	}
+}
+
 func TestDecodeRefusalTolerant(t *testing.T) {
 	t.Run("canonical envelope with object id and unknown field", func(t *testing.T) {
 		raw := []byte(`{"z_extra": 1, "error": "not_found", "why": "missing thread", "what_to_do": "check id", "resource": "thread", "id": {"kind": "thread", "n": 42}, "fields": [{"name": "thread", "problem": "unknown"}], "retry_after_s": 5, "details": {"scope": "public"}}`)
