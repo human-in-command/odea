@@ -9,7 +9,7 @@
   // what detection proposed: they are set on the Machines screen.
   const ordre = [['outil', 'tools'], ['racine', 'roots'], ['ancien', 'legacy']];
   // The naming rule, said at the field (the server's RE_MACHINE).
-  const RE_MACHINE = /^(?!agora$)[a-z0-9][a-z0-9-]{0,62}$/;  // "agora" is reserved
+  const RE_MACHINE = /^(?!odea$)[a-z0-9][a-z0-9-]{0,62}$/;  // "odea" is reserved
   const REGLE_NOM = T('name_rule');
   let detection = null, fin = 0, envoye = false, ensuite = '';
   let verif = null, verifTimer = null, verifSeq = 0;

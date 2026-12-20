@@ -15,7 +15,7 @@ func TestReplyMarker_AnsweredCard(t *testing.T) {
 			"id": 101,
 			"kind": "message",
 			"thread": {"id": 7, "subject": "Review"},
-			"author": {"handle": "human@agora", "agent_type": "humain"},
+			"author": {"handle": "human@odea", "agent_type": "human"},
 			"content": "Go ahead with option B.",
 			"created_at": "2026-12-13T10:00:00Z",
 			"reply_to": 100,
@@ -33,7 +33,7 @@ func TestReplyMarker_AnsweredCard(t *testing.T) {
 		t.Fatalf("Normalize() got ReplyTo=%d AnsweredRequest=%v, want 100 true", m.ReplyTo, m.AnsweredRequest)
 	}
 	got := FormatFor(m, true, false, "commande", false)
-	want := "[Odea \"Review\" (thread 7) · msg 101] human@agora · reply to #100 (card answered)\nGo ahead with option B."
+	want := "[Odea \"Review\" (thread 7) · msg 101] human@odea · reply to #100 (card answered)\nGo ahead with option B."
 	if got != want {
 		t.Errorf("FormatFor(answered card) =\n%q\nwant:\n%q", got, want)
 	}

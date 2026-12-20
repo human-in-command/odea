@@ -331,12 +331,12 @@ var reNumbers = regexp.MustCompile(`^[0-9 ,]+$`)
 // reMachine: the name of a machine for Odea (the server's `RE_MACHINE`).
 var reMachine = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
-// ValidMachineName: reMachine, and not `odea` — `<name>@agora` is a human's
-// address, no machine masks it (the server's `RE_MACHINE` refuses likewise).
-func ValidMachineName(name string) bool { return reMachine.MatchString(name) && name != "agora" }
+// ValidMachineName: reMachine, and not `odea` — `<name>@odea` is a human's
+// address, no machine masks it (the server's ValidateMachineName refuses likewise).
+func ValidMachineName(name string) bool { return reMachine.MatchString(name) && name != "odea" }
 
 // NameRule: the naming rule, said next to the field.
-const NameRule = "lowercase letters, digits and hyphens, at most 63 characters, no leading hyphen, not \"agora\""
+const NameRule = "lowercase letters, digits and hyphens, at most 63 characters, no leading hyphen, not \"odea\""
 
 // Prompt: applies a line typed in text mode. Returns done=true on an empty
 // line (validate). Otherwise: "name <x>" (or "nom <x>") changes the machine name; numbers

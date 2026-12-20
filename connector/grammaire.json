@@ -788,7 +788,7 @@
      "type": "texte",
      "choix": [],
      "valeur": "address",
-     "aide": "the human addressed, <name>@agora; optional when there is only one human in the thread (otherwise: destinataire_requis, with the list)",
+     "aide": "the human addressed, <name>@odea; optional when there is only one human in the thread (otherwise: destinataire_requis, with the list)",
      "requis": false,
      "multiple": false
     },
@@ -878,7 +878,7 @@
    "texte": "requis",
    "texte_nom": "text",
    "ecrit": true,
-   "exemple": "odea ask 35 --to <name>@agora --option \"A — impact\" --option \"B — impact\" --recommend 1 <<'EOF'\nThe problem: …; what it changes: …\nEOF",
+   "exemple": "odea ask 35 --to <name>@odea --option \"A — impact\" --option \"B — impact\" --recommend 1 <<'EOF'\nThe problem: …; what it changes: …\nEOF",
    "alias": {}
   },
   {
@@ -1301,7 +1301,7 @@
      "en": "addresses",
      "type": "texte",
      "choix": [],
-     "aide": "name@machine, name@machine#role, or name@agora for a human",
+     "aide": "name@machine, name@machine#role, or name@odea for a human",
      "facultatif": false,
      "multiple": true,
      "reste": false
@@ -2049,7 +2049,7 @@
      "type": "texte",
      "choix": [],
      "valeur": "address",
-     "aide": "decision said by this human of the thread, <name>@agora (the mandate holder)",
+     "aide": "decision said by this human of the thread, <name>@odea (the mandate holder)",
      "requis": false,
      "multiple": false
     },
