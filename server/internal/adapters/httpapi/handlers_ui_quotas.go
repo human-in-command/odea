@@ -93,6 +93,9 @@ func (rt *Router) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 	}
 	accounts := make([]quotaAccount, 0, len(rows))
 	for _, s := range rows {
+		if domain.IsHiddenDefaultAccount(s.Provider, s.Key, string(s.Type)) {
+			continue
+		}
 		caps := quotaAccountCaps(s.CapabilitiesRaw)
 		accounts = append(accounts, quotaAccount{
 			entry:    newQuotaAccountEntry(s, caps),
