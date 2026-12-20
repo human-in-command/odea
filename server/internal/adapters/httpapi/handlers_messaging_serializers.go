@@ -134,7 +134,7 @@ func messageToJSONForViewer(m domain.Message, actor domain.Actor, agentsMap map[
 		DeletedReason:    nullableStrPtr(m.DeletedReason),
 		Hidden:           m.ArchivedAt != nil,
 		HiddenAt:         nullableTimeStr(m.ArchivedAt),
-		HiddenBy:         nullableStrPtr(m.ArchivedBy),
+		HiddenBy:         nullableStrPtr(maskFromRows(actor.UserID, agentsMap)(m.ArchivedBy)),
 		Reactions:        reactionGroupsToJSON(domain.GroupReactions(maskedRx, actor)),
 	}
 	if externalMark != nil {

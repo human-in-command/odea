@@ -20,7 +20,6 @@
  * @typedef {object} AgentNameSource
  * @property {boolean} [human]
  * @property {boolean} [external]
- * @property {boolean} [externe]
  * @property {boolean} [author_external]
  * @property {boolean} [is_mine]
  * @property {string} [agent_type]
@@ -67,7 +66,7 @@ export function isExternalAgent(x) {
   if (!x || typeof x !== 'object') return false;
   if (x.human === true) return false;
   if (isHumanOrGuestType(x.agent_type || x.author_type)) return false;
-  return !!(x.external || x.externe || x.author_external || x.is_mine === false);
+  return !!(x.external || x.author_external || x.is_mine === false);
 }
 
 /** Human-readable tool label matching domain.PublicAgentToolLabel, or '' when none applies. */

@@ -248,14 +248,14 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 		t.Fatalf("activate AlphaGuest status=%d raw=%s", respActA.StatusCode, string(rawActA))
 	}
 	tokA := actABody["token"].(string)
-	gwHdrA := map[string]string{"X-Odea-Passerelle": tokA}
+	gwHdrA := map[string]string{"X-Odea-Gateway": tokA}
 
 	respActB, actBBody, rawActB := doReq(router, http.MethodPost, "/api/v3/gateway/activate", map[string]any{"code": gwBCode}, nil, "198.51.100.2:40002")
 	if respActB.StatusCode != http.StatusOK {
 		t.Fatalf("activate BetaGuest status=%d raw=%s", respActB.StatusCode, string(rawActB))
 	}
 	tokB := actBBody["token"].(string)
-	gwHdrB := map[string]string{"X-Odea-Passerelle": tokB}
+	gwHdrB := map[string]string{"X-Odea-Gateway": tokB}
 
 	// Have AlphaGuest post a message so guest author_handle is also tested.
 	respGuestPost, _, rawGuestPost := doReq(router, http.MethodPost, "/api/v3/gateway/messages", map[string]any{
