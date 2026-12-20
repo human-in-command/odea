@@ -111,15 +111,10 @@ func (rt *Router) handleStartReconnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	machineID := body.MachineID
-	if machineID <= 0 && strings.TrimSpace(body.Machine) != "" && rt.deps.DB != nil {
-		_ = rt.deps.DB.QueryRow(r.Context(), `
-			SELECT id FROM machines
-			WHERE LOWER(name) = LOWER($1)
-			  AND merged_into_machine_id IS NULL
-			  AND retired_at IS NULL
-			  AND owner_user_id = $2
-			LIMIT 1
-		`, strings.TrimSpace(body.Machine), actor.UserID).Scan(&machineID)
+	if machineID <= 0 && strings.TrimSpace(body.Machine) != "" && rt.deps.Orchestration != nil {
+		if id, ok := rt.deps.Orchestration.FindActiveOwnedMachineIDByName(r.Context(), actor.UserID, strings.TrimSpace(body.Machine)); ok {
+			machineID = id
+		}
 	}
 	created, err := rt.deps.Orchestration.StartReconnectStream(r.Context(), actor, machineID, body.ID, body.Tool)
 	if err != nil {
@@ -161,28 +156,12 @@ func ambiguousSessionRoleError(code string, byRole []sessionPathCandidate) error
 }
 
 func (rt *Router) loadSessionPathCandidates(ctx context.Context, actor domain.Actor, ref, handle, code string) (byCode, byRole []sessionPathCandidate, err error) {
-	rows, err := rt.deps.DB.Query(ctx, `
-			SELECT s.id, a.name || '@' || m.name, s.code, COALESCE(s.role, ''),
-			       LOWER(s.code) = LOWER($3), s.ended_at IS NULL
-			FROM sessions s
-			JOIN agents a ON a.id = s.agent_id
-			JOIN machines m ON m.id = a.machine_id
-			WHERE ($1::boolean OR m.owner_user_id = $2)
-			  AND (
-				LOWER(s.code) = LOWER($3)
-				OR ($4::text = '' AND s.ended_at IS NULL AND LOWER(COALESCE(s.role, '')) = LOWER($3))
-			  )
-			ORDER BY (s.ended_at IS NULL) DESC, s.started_at DESC, s.id DESC
-		`, actor.CanAdmin(), actor.UserID, code, handle)
+	rows, err := rt.deps.Orchestration.ListSessionPathCandidates(ctx, actor.CanAdmin(), actor.UserID, code, handle)
 	if err != nil {
-		return nil, nil, fmt.Errorf("resolve session %q: %w", ref, err)
+		return nil, nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var c sessionPathCandidate
-		if err := rows.Scan(&c.id, &c.handle, &c.code, &c.role, &c.byCode, &c.isLive); err != nil {
-			return nil, nil, fmt.Errorf("scan session candidate: %w", err)
-		}
+	for _, row := range rows {
+		c := sessionPathCandidate{id: row.ID, handle: row.Handle, code: row.Code, role: row.Role, byCode: row.ByCode, isLive: row.IsLive}
 		if handle != "" && !strings.EqualFold(c.handle, handle) {
 			continue
 		}
@@ -191,9 +170,6 @@ func (rt *Router) loadSessionPathCandidates(ctx context.Context, actor domain.Ac
 		} else {
 			byRole = append(byRole, c)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, nil, fmt.Errorf("iterate session candidates: %w", err)
 	}
 	return byCode, byRole, nil
 }
@@ -413,18 +389,13 @@ func (rt *Router) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		}
 		mergeMachineDeclarationCaps(&machCaps, body.Machine)
 		capsBytes, _ := json.Marshal(machCaps)
-		var sysParam any
+		var sysBytes []byte
 		if len(body.System) > 0 {
 			if b, err := json.Marshal(body.System); err == nil {
-				sysParam = b
+				sysBytes = b
 			}
 		}
-		_, _ = rt.deps.DB.Exec(r.Context(), `
-			UPDATE machines
-			SET capabilities = $2::jsonb,
-			    system = COALESCE($3::jsonb, system)
-			WHERE id = $1
-		`, actor.MachineID, capsBytes, sysParam)
+		_ = rt.deps.Orchestration.UpdateMachineDeclaration(r.Context(), actor.MachineID, capsBytes, sysBytes)
 	}
 	out := make([]installationJSON, 0, len(saved))
 	for _, inst := range saved {
@@ -461,8 +432,8 @@ func (rt *Router) buildSpawnInstruction(ctx context.Context, a domain.Action, pa
 		threadID = int64(tidF)
 	}
 	subject := rawMapString(params, "thread_subject")
-	if subject == "" && threadID > 0 && rt.deps.DB != nil {
-		_ = rt.deps.DB.QueryRow(ctx, `SELECT subject FROM threads WHERE id = $1`, threadID).Scan(&subject)
+	if subject == "" && threadID > 0 && rt.deps.Orchestration != nil {
+		subject = rt.deps.Orchestration.ThreadSubject(ctx, threadID)
 	}
 	brief := rawMapString(params, "brief")
 	if strings.TrimSpace(brief) == "" {
