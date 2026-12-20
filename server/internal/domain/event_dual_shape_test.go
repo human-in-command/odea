@@ -123,7 +123,8 @@ func TestSessionNamesReadNestedTypedFields(t *testing.T) {
 		"handoff": map[string]any{"predecessor": "a@m#abcde", "successor": "b@m#fghij", "reason": "a@m#abcde stays text"},
 		"invitee": "b@m#fghij",
 	}
-	refs := SessionRefsIn(data)
+	refs := map[string]string{}
+	AddSessionRefs(refs, data)
 	if refs["a@m#abcde"] != "abcde" || refs["b@m#fghij"] != "fghij" {
 		t.Fatalf("refs = %v", refs)
 	}

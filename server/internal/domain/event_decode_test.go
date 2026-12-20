@@ -146,8 +146,11 @@ func TestDecodeThreadEventActorOperateurAndFailures(t *testing.T) {
 	if _, err := DecodeThreadEvent("unknown_event", nil, "hello", ""); !errors.Is(err, ErrUnknownEventKind) {
 		t.Fatalf("expected ErrUnknownEventKind, got %v", err)
 	}
-	if _, err := DecodeThreadEvent("reopened", nil, "Thread reopened.", "op@a"); !errors.Is(err, ErrIncompleteEvent) {
-		t.Fatalf("expected ErrIncompleteEvent for missing motif, got %v", err)
+	if _, err := DecodeThreadEvent("reopened", nil, "Thread reopened.", ""); !errors.Is(err, ErrIncompleteEvent) {
+		t.Fatalf("expected ErrIncompleteEvent for a reopening nobody is named for, got %v", err)
+	}
+	if ev, err := DecodeThreadEvent("reopened", nil, "Thread reopened.", "op@a"); err != nil || ev.(ReopenedEvent).Reason != "" {
+		t.Fatalf("a reopening without reason is still a line, got %v %v", ev, err)
 	}
 	if _, err := DecodeThreadEvent("renamed", json.RawMessage(`{"qui":"op@a","acces":"libre"}`), "", ""); !errors.Is(err, ErrIncompleteEvent) {
 		t.Fatalf("expected ErrIncompleteEvent for access rename, got %v", err)

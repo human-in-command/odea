@@ -48,7 +48,7 @@ func TestNormalizeSystemEventDocumentEnglishAndFrench(t *testing.T) {
 			wantQui:   "api-core-gemini@host-a",
 			wantTitre: "Architecture notes",
 			check: func(t *testing.T, d map[string]any) {
-				if d["version"] != 2 {
+				if d["version"] != float64(2) {
 					t.Fatalf("expected version 2, got %#v", d["version"])
 				}
 			},
@@ -61,8 +61,8 @@ func TestNormalizeSystemEventDocumentEnglishAndFrench(t *testing.T) {
 			wantQui:   "api-core-gemini@host-a",
 			wantTitre: "Review deck",
 			check: func(t *testing.T, d map[string]any) {
-				if d["fichiers"] != 3 {
-					t.Fatalf("expected fichiers=3, got %#v", d["fichiers"])
+				if d["files"] != float64(3) {
+					t.Fatalf("expected files=3, got %#v", d["files"])
 				}
 			},
 		},
@@ -74,8 +74,8 @@ func TestNormalizeSystemEventDocumentEnglishAndFrench(t *testing.T) {
 			wantQui:   "api-core-gemini@host-a",
 			wantTitre: "Sprint review",
 			check: func(t *testing.T, d map[string]any) {
-				if d["travail"] != true {
-					t.Fatalf("expected travail=true, got %#v", d["travail"])
+				if d["deck"] != true {
+					t.Fatalf("expected deck=true, got %#v", d["deck"])
 				}
 			},
 		},
@@ -87,11 +87,11 @@ func TestNormalizeSystemEventDocumentEnglishAndFrench(t *testing.T) {
 			wantQui:   "operator-a@agora",
 			wantTitre: "Sprint review",
 			check: func(t *testing.T, d map[string]any) {
-				if d["retours"] != true {
-					t.Fatalf("expected retours=true, got %#v", d["retours"])
+				if d["feedback"] != true {
+					t.Fatalf("expected feedback=true, got %#v", d["feedback"])
 				}
-				if d["resume"] != "2 kept, 1 rejected" {
-					t.Fatalf("expected resume, got %#v", d["resume"])
+				if d["summary"] != "2 kept, 1 rejected" {
+					t.Fatalf("expected summary, got %#v", d["summary"])
 				}
 			},
 		},
@@ -111,7 +111,7 @@ func TestNormalizeSystemEventDocumentEnglishAndFrench(t *testing.T) {
 			wantQui:   "api-core-claude@host-a",
 			wantTitre: "Plan de migration",
 			check: func(t *testing.T, d map[string]any) {
-				if d["version"] != 4 {
+				if d["version"] != float64(4) {
 					t.Fatalf("expected version 4, got %#v", d["version"])
 				}
 			},
@@ -124,13 +124,13 @@ func TestNormalizeSystemEventDocumentEnglishAndFrench(t *testing.T) {
 			wantQui:   "api-core-claude@host-a",
 			wantTitre: "Revue UX",
 			check: func(t *testing.T, d map[string]any) {
-				if d["fichiers"] != 2 {
-					t.Fatalf("expected fichiers=2, got %#v", d["fichiers"])
+				if d["files"] != float64(2) {
+					t.Fatalf("expected files=2, got %#v", d["files"])
 				}
 			},
 		},
 		{
-			name:      "existing french event_data preserved",
+			name:      "stored french event_data is read",
 			event:     "document",
 			raw:       map[string]any{"qui": "api-core-claude@host-a", "titre": "Spec", "travail": true},
 			content:   "ignored",
@@ -138,8 +138,8 @@ func TestNormalizeSystemEventDocumentEnglishAndFrench(t *testing.T) {
 			wantQui:   "api-core-claude@host-a",
 			wantTitre: "Spec",
 			check: func(t *testing.T, d map[string]any) {
-				if d["travail"] != true {
-					t.Fatalf("expected travail=true, got %#v", d["travail"])
+				if d["deck"] != true {
+					t.Fatalf("expected deck=true, got %#v", d["deck"])
 				}
 			},
 		},
@@ -163,11 +163,11 @@ func TestNormalizeSystemEventDocumentEnglishAndFrench(t *testing.T) {
 				}
 				return
 			}
-			if data["qui"] != tc.wantQui {
-				t.Fatalf("qui = %#v, want %q", data["qui"], tc.wantQui)
+			if got := actorName(data); got != tc.wantQui {
+				t.Fatalf("actor.name = %#v, want %q", got, tc.wantQui)
 			}
-			if data["titre"] != tc.wantTitre {
-				t.Fatalf("titre = %#v, want %q", data["titre"], tc.wantTitre)
+			if data["title"] != tc.wantTitre {
+				t.Fatalf("title = %#v, want %q", data["title"], tc.wantTitre)
 			}
 			if tc.check != nil {
 				tc.check(t, data)
@@ -181,21 +181,21 @@ func TestNormalizeSystemEventLifecycleAndParticipants(t *testing.T) {
 
 	t.Run("opened uses causedByHandle when content omits actor", func(t *testing.T) {
 		ev, d := normalizeSystemEvent("opened", nil, "Thread opened: Weekly sync", "api-core-gemini@host-a")
-		if ev != "opened" || d["qui"] != "api-core-gemini@host-a" {
+		if ev != "opened" || actorName(d) != "api-core-gemini@host-a" {
 			t.Fatalf("got (%q, %#v)", ev, d)
 		}
 	})
 
 	t.Run("goal maps english keys from UI actions", func(t *testing.T) {
 		ev, d := normalizeSystemEvent("goal", map[string]any{"goal": "Ship parity"}, "Thread goal set: Ship parity", "operator@agora")
-		if ev != "goal" || d["qui"] != "operator@agora" || d["but"] != "Ship parity" {
+		if ev != "goal" || actorName(d) != "operator@agora" || d["goal"] != "Ship parity" {
 			t.Fatalf("got (%q, %#v)", ev, d)
 		}
 	})
 
 	t.Run("renamed maps english old/new keys and rejects access change", func(t *testing.T) {
 		ev, d := normalizeSystemEvent("renamed", map[string]any{"old": "Old", "new": "New"}, `Thread renamed to "New" by operator.`, "operator@agora")
-		if ev != "renamed" || d["qui"] != "operator@agora" || d["ancien"] != "Old" || d["nouveau"] != "New" {
+		if ev != "renamed" || actorName(d) != "operator@agora" || d["old"] != "Old" || d["new"] != "New" {
 			t.Fatalf("got (%q, %#v)", ev, d)
 		}
 
@@ -206,43 +206,42 @@ func TestNormalizeSystemEventLifecycleAndParticipants(t *testing.T) {
 		}
 	})
 
-	t.Run("reopened maps reason to motif", func(t *testing.T) {
+	t.Run("reopened keeps its optional reason", func(t *testing.T) {
 		ev, d := normalizeSystemEvent("reopened", map[string]any{"reason": "Need follow-up"}, "Thread reopened: Need follow-up", "operator@agora")
-		if ev != "reopened" || d["qui"] != "operator@agora" || d["motif"] != "Need follow-up" {
+		if ev != "reopened" || actorName(d) != "operator@agora" || d["reason"] != "Need follow-up" {
 			t.Fatalf("got (%q, %#v)", ev, d)
 		}
 
-		// Without a reason/motif, fall back cleanly so client does not render undefined.
+		// The reason is optional: without one the line still names who reopened.
 		ev2, d2 := normalizeSystemEvent("reopened", nil, "Thread reopened.", "operator@agora")
-		if ev2 != "" || d2 != nil {
-			t.Fatalf("expected fallback when motif missing, got (%q, %#v)", ev2, d2)
+		if ev2 != "reopened" || actorName(d2) != "operator@agora" || d2["reason"] != nil {
+			t.Fatalf("expected a line without reason, got (%q, %#v)", ev2, d2)
 		}
 	})
 
-	t.Run("left wraps qui as object with nom", func(t *testing.T) {
+	t.Run("left names who left and why", func(t *testing.T) {
 		ev, d := normalizeSystemEvent("left", nil, "api-core-gemini@host-a left the thread — reason: done", "")
 		if ev != "left" {
 			t.Fatalf("expected left, got %q", ev)
 		}
-		qm, ok := d["qui"].(map[string]any)
-		if !ok || qm["nom"] != "api-core-gemini@host-a" {
-			t.Fatalf("expected qui={nom:...}, got %#v", d["qui"])
+		if d["who"] != "api-core-gemini@host-a" {
+			t.Fatalf("expected who=api-core-gemini@host-a, got %#v", d["who"])
 		}
-		if d["raison"] != "done" {
-			t.Fatalf("expected raison=done, got %#v", d["raison"])
+		if d["reason"] != "done" {
+			t.Fatalf("expected reason=done, got %#v", d["reason"])
 		}
 	})
 
 	t.Run("invited parses Go messaging service join line with causedByHandle", func(t *testing.T) {
 		ev, d := normalizeSystemEvent("invited", nil, "worker-claude@host-b joined the thread.", "api-core-gemini@host-a")
-		if ev != "invited" || d["invite"] != "worker-claude@host-b" || d["qui"] != "api-core-gemini@host-a" {
+		if ev != "invited" || d["invitee"] != "worker-claude@host-b" || actorName(d) != "api-core-gemini@host-a" {
 			t.Fatalf("got (%q, %#v)", ev, d)
 		}
 	})
 
 	t.Run("removed handles Go format and worker availability expiry", func(t *testing.T) {
 		ev, d := normalizeSystemEvent("removed", nil, "api-core-gemini@host-a removed worker-claude@host-b from the thread.", "")
-		if ev != "removed" || d["qui"] != "api-core-gemini@host-a" || d["retire"] != "worker-claude@host-b" {
+		if ev != "removed" || actorName(d) != "api-core-gemini@host-a" || d["removed"] != "worker-claude@host-b" {
 			t.Fatalf("got (%q, %#v)", ev, d)
 		}
 
@@ -252,19 +251,19 @@ func TestNormalizeSystemEventLifecycleAndParticipants(t *testing.T) {
 			"team":    "core",
 			"owner":   "operator",
 		}, "worker-claude@host-b is no longer available to team core (availability expired).", "")
-		if ev2 != "removed" || d2["par"] != "disposition" || d2["retire"] != "worker-claude@host-b" || d2["equipe"] != "core" {
+		if ev2 != "removed" || d2["cause"] != "availability" || d2["removed"] != "worker-claude@host-b" || d2["team"] != "core" {
 			t.Fatalf("got (%q, %#v)", ev2, d2)
 		}
 	})
 
-	t.Run("gateway worker events map to passerelle fields", func(t *testing.T) {
+	t.Run("gateway worker events map to the gateway detail", func(t *testing.T) {
 		ev, d := normalizeSystemEvent("removed", map[string]any{
 			"by":           "gateway",
 			"who":          "guest-1",
 			"stage":        "expired",
 			"never_joined": true,
 		}, `Guest gateway "guest-1" expired before the guest joined.`, "")
-		if ev != "removed" || d["par"] != "passerelle" || d["etape"] != "expiree" || d["qui"] != "guest-1" || d["jamais_entre"] != true {
+		if ev != "removed" || d["cause"] != "gateway" || gw(d)["step"] != "expired" || d["removed"] != "guest-1" || gw(d)["never_joined"] != true {
 			t.Fatalf("got (%q, %#v)", ev, d)
 		}
 
@@ -273,39 +272,39 @@ func TestNormalizeSystemEventLifecycleAndParticipants(t *testing.T) {
 			"who":   "guest-1",
 			"stage": "soon",
 		}, `Guest gateway "guest-1" expires in 15 min.`, "")
-		if ev2 != "invited" || d2["par"] != "passerelle" || d2["etape"] != "bientot" || d2["dans"] != "15 min" {
+		if ev2 != "invited" || d2["cause"] != "gateway" || gw(d2)["step"] != "soon" || gw(d2)["in"] != "15 min" {
 			t.Fatalf("got (%q, %#v)", ev2, d2)
 		}
 	})
 
 	t.Run("wake, block_status, question_closed, request_withdrawn, launch_failed", func(t *testing.T) {
 		ev, d := normalizeSystemEvent("wake", map[string]any{"what": "occurrence", "n": 2, "text": "Check status", "who": "operator@agora"}, "Wake-up #2 (set by operator@agora): Check status", "")
-		if ev != "wake" || d["n"] != 2 || d["texte"] != "Check status" {
+		if ev != "wake" || d["number"] != float64(2) || d["text"] != "Check status" {
 			t.Fatalf("wake occurrence got (%q, %#v)", ev, d)
 		}
 
 		evW, dW := normalizeSystemEvent("wake", nil, "Wakeup #3 withdrawn.", "operator@agora")
-		if evW != "wake" || dW["quoi"] != "arret" || dW["n"] != 3 || dW["raison"] != "withdrawn" {
+		if evW != "wake" || dW["what"] != "stop" || dW["number"] != float64(3) || dW["reason"] != "withdrawn" {
 			t.Fatalf("wake withdrawn got (%q, %#v)", evW, dW)
 		}
 
 		evB, dB := normalizeSystemEvent("block_status", nil, `operator@agora marked "Intro paragraph": Kept (block 1 of "Spec")`, "")
-		if evB != "block_status" || dB["qui"] != "operator@agora" || dB["extrait"] != "Intro paragraph" || dB["libelle"] != "Kept" {
+		if evB != "block_status" || actorName(dB) != "operator@agora" || dB["excerpt"] != "Intro paragraph" || dB["label"] != "Kept" {
 			t.Fatalf("block_status got (%q, %#v)", evB, dB)
 		}
 
 		evQ, dQ := normalizeSystemEvent("question_closed", map[string]any{"request_id": 42}, "Question #42 closed by operator@agora: obsolete", "")
-		if evQ != "question_closed" || dQ["qui"] != "operator@agora" || dQ["demande"] != 42 {
+		if evQ != "question_closed" || actorName(dQ) != "operator@agora" || dQ["request_id"] != float64(42) {
 			t.Fatalf("question_closed got (%q, %#v)", evQ, dQ)
 		}
 
 		evR, dR := normalizeSystemEvent("request_withdrawn", nil, "api-core-gemini@host-a withdrew request #99 — reason: superseded", "")
-		if evR != "request_withdrawn" || dR["qui"] != "api-core-gemini@host-a" || dR["demande"] != int64(99) || dR["raison"] != "superseded" {
+		if evR != "request_withdrawn" || actorName(dR) != "api-core-gemini@host-a" || dR["request_id"] != float64(99) || dR["reason"] != "superseded" {
 			t.Fatalf("request_withdrawn got (%q, %#v)", evR, dR)
 		}
 
 		evL, dL := normalizeSystemEvent("launch_failed", map[string]any{"action": 7, "reason": "timeout", "machine": "host-a"}, "Spawn #7 failed on host-a: timeout.", "")
-		if evL != "launch_failed" || dL["raison"] != "timeout" || dL["machine"] != "host-a" {
+		if evL != "launch_failed" || dL["reason"] != "timeout" || dL["machine"] != "host-a" {
 			t.Fatalf("launch_failed got (%q, %#v)", evL, dL)
 		}
 	})
@@ -366,7 +365,7 @@ func TestBuildMessagesPageJSONSystemEventParity(t *testing.T) {
 		t.Fatalf("item[0].event = %#v, want document", items[0]["event"])
 	}
 	ed0, ok := items[0]["event_data"].(map[string]any)
-	if !ok || ed0["qui"] != "api-core-gemini@host-a" || ed0["titre"] != "Parity Report" {
+	if !ok || actorName(ed0) != "api-core-gemini@host-a" || ed0["title"] != "Parity Report" {
 		t.Fatalf("item[0].event_data = %#v", items[0]["event_data"])
 	}
 
@@ -378,7 +377,7 @@ func TestBuildMessagesPageJSONSystemEventParity(t *testing.T) {
 		t.Fatalf("item[1] should omit event_data on fallback, got %#v", items[1]["event_data"])
 	}
 
-	// Item 2: left event carries qui as {nom: ...}.
+	// Item 2: left event names who left.
 	if items[2]["event"] != "left" {
 		t.Fatalf("item[2].event = %#v, want left", items[2]["event"])
 	}
@@ -386,9 +385,8 @@ func TestBuildMessagesPageJSONSystemEventParity(t *testing.T) {
 	if !ok {
 		t.Fatalf("item[2].event_data = %#v", items[2]["event_data"])
 	}
-	qm, ok := ed2["qui"].(map[string]any)
-	if !ok || qm["nom"] != "api-core-gemini@host-a" {
-		t.Fatalf("item[2].event_data.qui = %#v", ed2["qui"])
+	if ed2["who"] != "api-core-gemini@host-a" {
+		t.Fatalf("item[2].event_data.who = %#v", ed2["who"])
 	}
 }
 
@@ -397,40 +395,40 @@ func TestNormalizeSystemEventLegacyFallbacksWithoutRegex(t *testing.T) {
 
 	t.Run("closed by with conclusion and creator marker", func(t *testing.T) {
 		ev, d := normalizeSystemEvent("closed", nil, "Thread closed by operator@agora. Conclusion: shipped", "")
-		if ev != "closed" || d["qui"] != "operator@agora" || d["conclusion"] != "shipped" {
+		if ev != "closed" || actorName(d) != "operator@agora" || d["conclusion"] != "shipped" {
 			t.Fatalf("got (%q, %#v)", ev, d)
 		}
 		ev2, d2 := normalizeSystemEvent("fermeture", nil, "Fil fermé par chef@h, pas son créateur (absent). Conclusion : livré", "")
-		if ev2 != "closed" || d2["qui"] != "chef@h" || d2["conclusion"] != "livré" {
+		if ev2 != "closed" || actorName(d2) != "chef@h" || d2["conclusion"] != "livré" {
 			t.Fatalf("FR creator marker got (%q, %#v)", ev2, d2)
 		}
 	})
 
 	t.Run("closed cold extracts days in both languages", func(t *testing.T) {
 		ev, d := normalizeSystemEvent("closed_cold", nil, "Thread closed after no message for 21 d (inactivity).", "")
-		if ev != "closed_cold" || d["jours"] != 21 {
+		if ev != "closed_cold" || d["days"] != float64(21) {
 			t.Fatalf("EN got (%q, %#v)", ev, d)
 		}
 		ev2, d2 := normalizeSystemEvent("fermeture_froid", nil, "Fil fermé : aucun message depuis 14 j.", "")
-		if ev2 != "closed_cold" || d2["jours"] != 14 {
+		if ev2 != "closed_cold" || d2["days"] != float64(14) {
 			t.Fatalf("FR got (%q, %#v)", ev2, d2)
 		}
 	})
 
 	t.Run("renamed thread with arrow in both languages", func(t *testing.T) {
 		ev, d := normalizeSystemEvent("renamed", nil, `Thread renamed by operator@agora: "Old" -> "New"`, "")
-		if ev != "renamed" || d["ancien"] != "Old" || d["nouveau"] != "New" || d["qui"] != "operator@agora" {
+		if ev != "renamed" || d["old"] != "Old" || d["new"] != "New" || actorName(d) != "operator@agora" {
 			t.Fatalf("EN got (%q, %#v)", ev, d)
 		}
 		ev2, d2 := normalizeSystemEvent("renommage", nil, `Fil renommé par chef@h : « Ancien » → « Nouveau »`, "")
-		if ev2 != "renamed" || d2["ancien"] != "Ancien" || d2["nouveau"] != "Nouveau" {
+		if ev2 != "renamed" || d2["old"] != "Ancien" || d2["new"] != "Nouveau" {
 			t.Fatalf("FR got (%q, %#v)", ev2, d2)
 		}
 	})
 
 	t.Run("launch family fallbacks", func(t *testing.T) {
 		_, d := normalizeSystemEvent("launch", nil, `Spawn requested by operator@agora: action #4, role "dev"`, "")
-		if d["qui"] != "operator@agora" || d["role"] != "dev" {
+		if actorName(d) != "operator@agora" || d["role"] != "dev" {
 			t.Fatalf("launch got %#v", d)
 		}
 		_, d2 := normalizeSystemEvent("launch_done", nil, "Session spawned on host-b (claude)", "")
@@ -438,44 +436,44 @@ func TestNormalizeSystemEventLegacyFallbacksWithoutRegex(t *testing.T) {
 			t.Fatalf("launch_done got %#v", d2)
 		}
 		_, d3 := normalizeSystemEvent("lancement_echec", nil, "Lancement #9 échoué sur host-c : quota épuisé.", "")
-		if d3["machine"] != "host-c" || d3["raison"] != "quota épuisé" {
+		if d3["machine"] != "host-c" || d3["reason"] != "quota épuisé" {
 			t.Fatalf("launch_failed FR got %#v", d3)
 		}
 	})
 
 	t.Run("end family fallbacks", func(t *testing.T) {
 		_, d := normalizeSystemEvent("end_requested", nil, "Termination requested by operator@agora for session abcde (action #12)", "")
-		if d["qui"] != "operator@agora" || d["session"] != "abcde" {
+		if actorName(d) != "operator@agora" || d["session"] != "abcde" {
 			t.Fatalf("end_requested got %#v", d)
 		}
 		_, d2 := normalizeSystemEvent("end_failed", nil, "Termination of session abcde failed: busy (action #13)", "")
-		if d2["session"] != "abcde" || d2["raison"] != "busy" {
+		if d2["session"] != "abcde" || d2["reason"] != "busy" {
 			t.Fatalf("end_failed got %#v", d2)
 		}
 	})
 
 	t.Run("mandate and wake fallbacks", func(t *testing.T) {
 		_, d := normalizeSystemEvent("mandat", nil, "Mandat : cheffe@h parle désormais pour l'équipe", "")
-		if d["qui"] != "cheffe@h" {
+		if actorName(d) != "cheffe@h" {
 			t.Fatalf("mandate got %#v", d)
 		}
 		_, d2 := normalizeSystemEvent("wake", nil, "⏰ Wake-up #5 set by operator@agora: Vérifier la CI — chaque heure", "")
-		if d2["n"] != 5 || d2["quoi"] != "pose" || d2["texte"] != "Vérifier la CI" || d2["cadence"] != "chaque heure" {
+		if d2["number"] != float64(5) || d2["what"] != "set" || d2["text"] != "Vérifier la CI" || d2["cadence"] != "chaque heure" {
 			t.Fatalf("wake set got %#v", d2)
 		}
 		_, d3 := normalizeSystemEvent("wake", nil, "Wakeup #6 stopped (obsolete).", "")
-		if d3["quoi"] != "arret" || d3["raison"] != "obsolete" {
+		if d3["what"] != "stop" || d3["reason"] != "obsolete" {
 			t.Fatalf("wake stop got %#v", d3)
 		}
 	})
 
 	t.Run("block remark and document remark fallbacks", func(t *testing.T) {
 		_, d := normalizeSystemEvent("block_remark", nil, `operator@agora wrote a remark on "Intro" (block 2 of "Spec")`, "")
-		if d["qui"] != "operator@agora" || d["extrait"] != "Intro" || d["bloc"] != int64(2) || d["titre"] != "Spec" {
+		if actorName(d) != "operator@agora" || d["excerpt"] != "Intro" || d["block_id"] != float64(2) || d["title"] != "Spec" {
 			t.Fatalf("block_remark got %#v", d)
 		}
 		_, d2 := normalizeSystemEvent("document_remarque", nil, `chef@h a écrit une remarque sur « Plan »`, "")
-		if d2["qui"] != "chef@h" || d2["titre"] != "Plan" {
+		if actorName(d2) != "chef@h" || d2["title"] != "Plan" {
 			t.Fatalf("document_remark got %#v", d2)
 		}
 	})
@@ -483,8 +481,21 @@ func TestNormalizeSystemEventLegacyFallbacksWithoutRegex(t *testing.T) {
 	t.Run("structured event_data wins over prose", func(t *testing.T) {
 		_, d := normalizeSystemEvent("closed", map[string]any{"qui": "structured@h", "conclusion": "real"},
 			"Thread closed by prose@agora. Conclusion: prose", "")
-		if d["qui"] != "structured@h" || d["conclusion"] != "real" {
+		if actorName(d) != "structured@h" || d["conclusion"] != "real" {
 			t.Fatalf("structured priority got %#v", d)
 		}
 	})
+}
+
+// actorName is the name of the actor an event's data carries.
+func actorName(d map[string]any) string {
+	a, _ := d["actor"].(map[string]any)
+	n, _ := a["name"].(string)
+	return n
+}
+
+// gw is the gateway detail of an event's data.
+func gw(d map[string]any) map[string]any {
+	g, _ := d["gateway"].(map[string]any)
+	return g
 }
