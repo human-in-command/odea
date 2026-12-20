@@ -61,14 +61,8 @@ func (s *stubUIRepo) GetUIDocument(context.Context, int64, int64) (ports.UIDocum
 func (s *stubUIRepo) ListAuthFactors(context.Context, int64) ([]ports.UIAuthFactorRow, error) {
 	return nil, nil
 }
-func (s *stubUIRepo) ListAdminEnrollments(_ context.Context, stateFilter string, _ int, now time.Time) ([]domain.Enrollment, error) {
-	out := make([]domain.Enrollment, 0, len(s.forYou.PendingEnrollments))
-	for _, e := range s.forYou.PendingEnrollments {
-		if e.ExpiresAt.After(now) && (stateFilter == "all" || e.State == stateFilter) {
-			out = append(out, e)
-		}
-	}
-	return out, nil
+func (s *stubUIRepo) ListAdminEnrollments(context.Context, string, int, time.Time) ([]domain.Enrollment, error) {
+	return nil, nil
 }
 func (s *stubUIRepo) ListUILogins(context.Context, bool, int64, int) ([]ports.UILoginRow, error) {
 	return nil, nil
