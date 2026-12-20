@@ -236,7 +236,7 @@ type modelSelectionLevelEntryJSON struct {
 	ToolAccount *string                       `json:"tool_account,omitempty"`
 	// Filling is present (possibly null) only when a choice exists: the
 	// raw form keeps a nil reading as an explicit JSON null.
-	Filling  json.RawMessage             `json:"filling,omitempty"`
+	Filling  optionalNull[float64]       `json:"filling,omitzero"`
 	Choice   *modelSelectionChoiceJSON   `json:"choice,omitempty"`
 	Fallback *modelSelectionFallbackJSON `json:"fallback,omitempty"`
 }
@@ -276,7 +276,7 @@ func renderModelSelectionLevelEntry(lv app.ModelSelectionLevelView) modelSelecti
 		entry.Effort = &effort
 		entry.Tool = &tool
 		entry.ToolAccount = &account
-		entry.Filling, _ = json.Marshal(lv.Choice.Filling)
+		entry.Filling = optPtr(lv.Choice.Filling)
 		entry.Choice = &modelSelectionChoiceJSON{
 			Model:    model,
 			Effort:   effort,

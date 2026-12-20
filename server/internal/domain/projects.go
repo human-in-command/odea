@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"regexp"
 	"time"
 )
@@ -163,11 +164,49 @@ type RepositoryPresence struct {
 	MachineOnline bool
 }
 
+// SheetDiffValue holds a before/after value in a SheetDiffEntry: string,
+// []string, []diffReference, or null (plus any legacy stored JSON).
+type SheetDiffValue struct {
+	raw json.RawMessage
+}
+
+// NewSheetDiffValue wraps a typed diff value for JSON serialization.
+func NewSheetDiffValue(v any) SheetDiffValue {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return SheetDiffValue{raw: json.RawMessage("null")}
+	}
+	return SheetDiffValue{raw: b}
+}
+
+// Raw returns the underlying JSON bytes of the diff value.
+func (v SheetDiffValue) Raw() json.RawMessage { return v.raw }
+
+// MarshalJSON encodes the stored JSON value, or null when unset.
+func (v SheetDiffValue) MarshalJSON() ([]byte, error) {
+	if len(v.raw) == 0 {
+		return []byte("null"), nil
+	}
+	return v.raw, nil
+}
+
+// UnmarshalJSON decodes any JSON value into SheetDiffValue.
+func (v *SheetDiffValue) UnmarshalJSON(data []byte) error {
+	if len(data) == 0 {
+		v.raw = nil
+		return nil
+	}
+	cp := make([]byte, len(data))
+	copy(cp, data)
+	v.raw = cp
+	return nil
+}
+
 // SheetDiffEntry records one changed field between two sheet versions.
 type SheetDiffEntry struct {
-	Field  string `json:"field"`
-	Before any    `json:"before"`
-	After  any    `json:"after"`
+	Field  string         `json:"field"`
+	Before SheetDiffValue `json:"before"`
+	After  SheetDiffValue `json:"after"`
 }
 
 // RepositoryAlert represents an owner review alert for a repository sheet.

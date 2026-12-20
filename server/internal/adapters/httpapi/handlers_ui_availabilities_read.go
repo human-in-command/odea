@@ -10,15 +10,15 @@ import (
 )
 
 type availabilityItemJSON struct {
-	ID        int64                    `json:"id"`
-	Agent     availabilityAgentJSON    `json:"agent"`
-	Team      availabilityTeamJSON     `json:"team"`
-	Direction domain.AvailabilityDirection    `json:"direction"`
-	ExpiresAt *string                  `json:"expires_at"`
-	Active    bool                     `json:"active"`
-	GrantedAt string                   `json:"granted_at"`
-	UpdatedAt *string                  `json:"updated_at"`
-	Liaison   *availabilityLiaisonJSON `json:"liaison"`
+	ID        int64                        `json:"id"`
+	Agent     availabilityAgentJSON        `json:"agent"`
+	Team      availabilityTeamJSON         `json:"team"`
+	Direction domain.AvailabilityDirection `json:"direction"`
+	ExpiresAt *string                      `json:"expires_at"`
+	Active    bool                         `json:"active"`
+	GrantedAt string                       `json:"granted_at"`
+	UpdatedAt *string                      `json:"updated_at"`
+	Liaison   *availabilityLiaisonJSON     `json:"liaison"`
 }
 
 type availabilityLiaisonJSON struct {
@@ -133,15 +133,15 @@ type uiAvailabilityActivityJSON struct {
 }
 
 type uiAvailabilityActivityItemJSON struct {
-	MessageID int64                `json:"message_id"`
+	MessageID int64                           `json:"message_id"`
 	Role      domain.AvailabilityActivityRole `json:"role"`
-	State     string               `json:"state"`
-	At        string               `json:"at"`
-	Subject   string               `json:"subject"`
-	Excerpt   string               `json:"excerpt"`
-	Author    uiActivityPartyJSON  `json:"author"`
-	Taker     *uiActivityPartyJSON `json:"taker"`
-	ThreadID  int64                `json:"thread_id"`
+	State     string                          `json:"state"`
+	At        string                          `json:"at"`
+	Subject   string                          `json:"subject"`
+	Excerpt   string                          `json:"excerpt"`
+	Author    uiActivityPartyJSON             `json:"author"`
+	Taker     *uiActivityPartyJSON            `json:"taker"`
+	ThreadID  int64                           `json:"thread_id"`
 }
 
 func (rt *Router) handleUIAvailabilityActivity(w http.ResponseWriter, r *http.Request) {

@@ -33,10 +33,7 @@ func extractAccountMachinesJSON(caps map[string]any) []uiQuotaMachineItem {
 }
 
 func accountMachineToJSON(name string, p, caps map[string]any) uiQuotaMachineItem {
-	tools := firstNonNil(p, "tools", "outils")
-	if tools == nil {
-		tools = []any{}
-	}
+	tools := extractStringSlice(firstNonNil(p, "tools", "outils"))
 	var errCodeVal *apiv3.QuotaReadCode
 	if ec := domain.ExtractMachineErrorCode(p, caps); ec != "" {
 		v := ec
@@ -44,12 +41,27 @@ func accountMachineToJSON(name string, p, caps map[string]any) uiQuotaMachineIte
 	}
 	return uiQuotaMachineItem{
 		Machine:   name,
-		Tools:     rawJSONOrNull(tools),
-		SeenAt:    rawJSONOrNull(firstNonNil(p, "seen_at", "vu_le")),
-		Error:     rawJSONOrNull(firstNonNil(p, "error", "erreur")),
+		Tools:     tools,
+		SeenAt:    nullableStrPtr(firstMapString(p, "seen_at", "vu_le")),
+		Error:     nullableStrPtr(firstMapString(p, "error", "erreur")),
 		ErrorCode: errCodeVal,
 		State:     domain.ToolAccountState(normalizeAccountMachineState(firstMapString(p, "state", "etat"))),
 	}
+}
+
+func extractStringSlice(v any) []string {
+	out := make([]string, 0)
+	switch items := v.(type) {
+	case []string:
+		return append(out, items...)
+	case []any:
+		for _, item := range items {
+			if s, ok := item.(string); ok {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
 }
 
 func firstAnyMap(m map[string]any, keys ...string) map[string]any {

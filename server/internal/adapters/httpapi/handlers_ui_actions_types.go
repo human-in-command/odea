@@ -44,10 +44,10 @@ type uiPostMessageResponse struct {
 
 // uiTerminateBatchResult is one entry of the terminate-sessions batch results.
 type uiTerminateBatchResult struct {
-	SessionID int64  `json:"session_id"`
-	OK        bool   `json:"ok"`
-	Status    int    `json:"status,omitempty"`
-	Code      string `json:"code,omitempty"`
+	SessionID int64              `json:"session_id"`
+	OK        bool               `json:"ok"`
+	Status    int                `json:"status,omitempty"`
+	Code      string             `json:"code,omitempty"`
 	Reason    string             `json:"reason,omitempty"`
 	State     domain.ActionState `json:"state,omitempty"`
 	ActionID  *int64             `json:"action_id,omitempty"`
@@ -62,10 +62,10 @@ type uiTerminateBatchResponse struct {
 
 // uiHandoffBatchResult is one entry of the handoffs batch results.
 type uiHandoffBatchResult struct {
-	SessionID int64  `json:"session_id"`
-	OK        bool   `json:"ok"`
-	Status    int    `json:"status,omitempty"`
-	Reason    string `json:"reason,omitempty"`
+	SessionID int64               `json:"session_id"`
+	OK        bool                `json:"ok"`
+	Status    int                 `json:"status,omitempty"`
+	Reason    string              `json:"reason,omitempty"`
 	HandoffID *int64              `json:"handoff_id,omitempty"`
 	State     domain.HandoffState `json:"state,omitempty"`
 }
@@ -79,12 +79,12 @@ type uiHandoffBatchResponse struct {
 
 // uiHandoffNoteResponse is the GET handoff-note response.
 type uiHandoffNoteResponse struct {
-	ID          int64   `json:"id"`
-	SessionID   int64   `json:"session_id"`
+	ID          int64               `json:"id"`
+	SessionID   int64               `json:"session_id"`
 	State       domain.HandoffState `json:"state"`
-	Body        string  `json:"body"`
-	HandoffNote string  `json:"handoff_note"`
-	DepositedAt *string `json:"deposited_at"`
+	Body        string              `json:"body"`
+	HandoffNote string              `json:"handoff_note"`
+	DepositedAt *string             `json:"deposited_at"`
 }
 
 // uiSetSessionRoleResponse is the POST session role response.
@@ -97,11 +97,11 @@ type uiSetSessionRoleResponse struct {
 
 // uiSetSessionEffortResponse is the POST session effort response.
 type uiSetSessionEffortResponse struct {
-	ID        int64  `json:"id"`
-	ActionID  int64  `json:"action_id"`
+	ID        int64              `json:"id"`
+	ActionID  int64              `json:"action_id"`
 	State     domain.ActionState `json:"state"`
-	SessionID int64  `json:"session_id"`
-	Reasoning string `json:"reasoning"`
+	SessionID int64              `json:"session_id"`
+	Reasoning string             `json:"reasoning"`
 }
 
 // uiCloseActionSeenResponse is the "seen" branch of the close-action response.

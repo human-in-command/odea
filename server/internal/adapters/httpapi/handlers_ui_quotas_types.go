@@ -48,9 +48,9 @@ type uiQuotaReadable struct {
 // uiQuotaMachineItem is one declared machine of an account's capabilities.
 type uiQuotaMachineItem struct {
 	Machine   string                  `json:"machine"`
-	Tools     json.RawMessage         `json:"tools"`
-	SeenAt    json.RawMessage         `json:"seen_at"`
-	Error     json.RawMessage         `json:"error"`
+	Tools     []string                `json:"tools"`
+	SeenAt    *string                 `json:"seen_at"`
+	Error     *string                 `json:"error"`
 	ErrorCode *apiv3.QuotaReadCode    `json:"error_code"`
 	State     domain.ToolAccountState `json:"state"`
 	Attached  bool                    `json:"attached"`
@@ -117,15 +117,45 @@ type uiQuotasDegradedResponse struct {
 	Scopes       []string             `json:"scopes"`
 }
 
+// quotaReadingPoint is one [unix_ts, utilization] reading in a quota series.
+type quotaReadingPoint struct {
+	At          int64
+	Utilization float64
+}
+
+// WebContractType declares the TypeScript tuple shape MarshalJSON writes.
+func (quotaReadingPoint) WebContractType() string { return "[number, number]" }
+
+// MarshalJSON encodes the reading as a 2-element JSON array.
+func (p quotaReadingPoint) MarshalJSON() ([]byte, error) {
+	return json.Marshal([2]any{p.At, p.Utilization})
+}
+
+// quotaForecastPoint is one [unix_ts, low, mid, high] projection point.
+type quotaForecastPoint struct {
+	At   int64
+	Low  float64
+	Mid  float64
+	High float64
+}
+
+// WebContractType declares the TypeScript tuple shape MarshalJSON writes.
+func (quotaForecastPoint) WebContractType() string { return "[number, number, number, number]" }
+
+// MarshalJSON encodes the projection point as a 4-element JSON array.
+func (p quotaForecastPoint) MarshalJSON() ([]byte, error) {
+	return json.Marshal([4]any{p.At, p.Low, p.Mid, p.High})
+}
+
 // uiQuotaForecast is the typed forecast object (null when history is too short).
 type uiQuotaForecast struct {
 	Verdict      domain.QuotaForecastVerdict `json:"verdict"`
-	FullAt       *string  `json:"full_at"`
-	FullEarliest *string  `json:"full_earliest"`
-	FullLatest   *string  `json:"full_latest"`
-	RecentPace   float64  `json:"recent_pace"`
-	UsualPace    float64  `json:"usual_pace"`
-	Points       [][4]any `json:"points"`
+	FullAt       *string                     `json:"full_at"`
+	FullEarliest *string                     `json:"full_earliest"`
+	FullLatest   *string                     `json:"full_latest"`
+	RecentPace   float64                     `json:"recent_pace"`
+	UsualPace    float64                     `json:"usual_pace"`
+	Points       []quotaForecastPoint        `json:"points"`
 }
 
 // uiQuotasForecastItem is one window series of GET /api/v3/ui/quotas/forecast.
@@ -133,10 +163,10 @@ type uiQuotasForecastItem struct {
 	ToolAccountID int64                  `json:"tool_account_id"`
 	Scope         string                 `json:"scope"`
 	Window        domain.UsageWindowName `json:"window"`
-	StartsAt      *string          `json:"starts_at"`
-	Readings      [][2]any         `json:"readings"`
-	Gaps          [][2]int64       `json:"gaps"`
-	Forecast      *uiQuotaForecast `json:"forecast"`
+	StartsAt      *string                `json:"starts_at"`
+	Readings      []quotaReadingPoint    `json:"readings"`
+	Gaps          [][2]int64             `json:"gaps"`
+	Forecast      *uiQuotaForecast       `json:"forecast"`
 }
 
 // uiQuotasForecastResponse is the top-level forecast payload.
@@ -183,12 +213,12 @@ type uiSetPreferredToolResponse struct {
 
 // uiSetBillingTierResponse is the billing-tier response.
 type uiSetBillingTierResponse struct {
-	AccountID             int64              `json:"account_id"`
-	BillingTier           domain.BillingTier `json:"billing_tier"`
-	DetectedBillingTier   domain.BillingTier `json:"detected_billing_tier"`
+	AccountID             int64               `json:"account_id"`
+	BillingTier           domain.BillingTier  `json:"billing_tier"`
+	DetectedBillingTier   domain.BillingTier  `json:"detected_billing_tier"`
 	BillingTierOverride   *domain.BillingTier `json:"billing_tier_override"`
-	EffectiveBillingTier  domain.BillingTier `json:"effective_billing_tier"`
-	BillingTierOverrideAt *string            `json:"billing_tier_override_at"`
+	EffectiveBillingTier  domain.BillingTier  `json:"effective_billing_tier"`
+	BillingTierOverrideAt *string             `json:"billing_tier_override_at"`
 }
 
 // uiSetSuspendedResponse is the suspend/resume response.
@@ -257,9 +287,9 @@ type uiQuotaHistoryPoint struct {
 	ToolAccountID int64                  `json:"tool_account_id"`
 	Scope         string                 `json:"scope"`
 	Window        domain.UsageWindowName `json:"window"`
-	Utilization   *float64 `json:"utilization"`
-	ResetsAt      *string  `json:"resets_at"`
-	MeasuredAt    string   `json:"measured_at"`
+	Utilization   *float64               `json:"utilization"`
+	ResetsAt      *string                `json:"resets_at"`
+	MeasuredAt    string                 `json:"measured_at"`
 }
 
 // uiQuotaHistoryResponse is the top-level GET /api/v3/ui/quotas/history payload.

@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -147,7 +146,7 @@ type uiDocumentDetailResponse struct {
 	PinnedAt      *string           `json:"pinned_at"`
 	PinnedBy      string            `json:"pinned_by"`
 	Refs          *textRefsResponse `json:"refs,omitempty"`
-	SecretLike    []json.RawMessage `json:"secret_like"`
+	SecretLike    []string          `json:"secret_like"`
 	ThreadID      int64             `json:"thread_id"`
 	ThreadSubject string            `json:"thread_subject"`
 	Title         string            `json:"title"`
@@ -248,7 +247,7 @@ func (rt *Router) handleUIGetDocument(w http.ResponseWriter, r *http.Request) {
 		CreatedAt:     createdAt.UTC().Format(time.RFC3339Nano),
 		ArchivedAt:    nullableTimeStr(archivedAt),
 		ArchivedBy:    derefStrPtr(archivedBy),
-		SecretLike:    make([]json.RawMessage, 0),
+		SecretLike:    make([]string, 0),
 	}
 	if deckID != nil && rt.deps.Content != nil {
 		if deck, dErr := rt.deps.Content.GetDeck(r.Context(), actor, threadID, *deckID, queryBool(r, "archived")); dErr == nil {

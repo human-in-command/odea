@@ -19,13 +19,13 @@ type questionAnswerJSON struct {
 }
 
 type questionAnswerMessageJSON struct {
-	ID        int64  `json:"id"`
-	ThreadID  int64  `json:"thread_id"`
+	ID        int64              `json:"id"`
+	ThreadID  int64              `json:"thread_id"`
 	Kind      domain.MessageKind `json:"kind"`
-	Author    string `json:"author"`
-	Content   string `json:"content"`
-	ReplyTo   int64  `json:"reply_to"`
-	CreatedAt string `json:"created_at"`
+	Author    string             `json:"author"`
+	Content   string             `json:"content"`
+	ReplyTo   int64              `json:"reply_to"`
+	CreatedAt string             `json:"created_at"`
 }
 
 type questionAnswerRequestJSON struct {

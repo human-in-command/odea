@@ -287,4 +287,7 @@ func TestNamedTypesValid(t *testing.T) {
 	if !QuotaForecastVerdict("likely_holds").Valid() || QuotaForecastVerdict("maybe").Valid() {
 		t.Fatal("QuotaForecastVerdict.Valid")
 	}
+	if !CapabilityScope("session").Valid() || CapabilityScope("org").Valid() {
+		t.Fatal("CapabilityScope.Valid")
+	}
 }

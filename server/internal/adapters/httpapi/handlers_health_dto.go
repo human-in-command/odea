@@ -413,7 +413,7 @@ type sessionJSON struct {
 	RelaunchState domain.RelaunchState               `json:"relaunch_state"`
 	StartedAt     string                             `json:"started_at"`
 	LastSeenAt    string                             `json:"last_seen_at"`
-	TaskContract  json.RawMessage                    `json:"task_contract,omitempty"`
+	TaskContract  *domain.TaskContract               `json:"task_contract,omitempty"`
 	Deliverer     optionalNull[string]               `json:"deliverer,omitzero"`
 	MeasuredAt    optionalNull[string]               `json:"measured_at,omitzero"`
 	Presence      optionalNull[domain.PresenceState] `json:"presence,omitzero"`
@@ -441,9 +441,9 @@ func sessionToJSON(s domain.SessionDetail) sessionJSON {
 		LastSeenAt:    s.LastSeenAt.UTC().Format(time.RFC3339Nano),
 	}
 	if domain.HasJSONValue(s.TaskContract) {
-		var parsed any
-		if json.Unmarshal(s.TaskContract, &parsed) == nil && parsed != nil {
-			out.TaskContract = json.RawMessage(s.TaskContract)
+		var tc domain.TaskContract
+		if json.Unmarshal(s.TaskContract, &tc) == nil {
+			out.TaskContract = &tc
 		}
 	}
 	return out

@@ -74,21 +74,21 @@ type eraseAttachmentJSON struct {
 }
 
 type eraseMessageJSON struct {
-	ID             int64   `json:"id"`
-	ThreadID       int64   `json:"thread_id"`
+	ID             int64              `json:"id"`
+	ThreadID       int64              `json:"thread_id"`
 	Kind           domain.MessageKind `json:"kind"`
-	Content        string  `json:"content"`
-	Summary        *string `json:"summary"`
-	ReplyTo        *int64  `json:"reply_to"`
-	CreatedAt      string  `json:"created_at"`
-	Deleted        bool    `json:"deleted"`
-	DeletedAt      *string `json:"deleted_at"`
-	DeletedBy      *string `json:"deleted_by"`
-	DeletedReason  *string `json:"deleted_reason"`
-	Hidden         bool    `json:"hidden"`
-	HiddenAt       *string `json:"hidden_at"`
-	HiddenBy       *string `json:"hidden_by"`
-	AlreadyDeleted bool    `json:"already_deleted"`
+	Content        string             `json:"content"`
+	Summary        *string            `json:"summary"`
+	ReplyTo        *int64             `json:"reply_to"`
+	CreatedAt      string             `json:"created_at"`
+	Deleted        bool               `json:"deleted"`
+	DeletedAt      *string            `json:"deleted_at"`
+	DeletedBy      *string            `json:"deleted_by"`
+	DeletedReason  *string            `json:"deleted_reason"`
+	Hidden         bool               `json:"hidden"`
+	HiddenAt       *string            `json:"hidden_at"`
+	HiddenBy       *string            `json:"hidden_by"`
+	AlreadyDeleted bool               `json:"already_deleted"`
 }
 
 func (rt *Router) handleUIEraseDocument(w http.ResponseWriter, r *http.Request) {

@@ -353,12 +353,12 @@ type QuotaForecastVerdict string
 
 // Quota forecast verdicts.
 const (
-	QuotaForecastVerdictFull           QuotaForecastVerdict = QuotaFull
-	QuotaForecastVerdictRunsOut        QuotaForecastVerdict = QuotaRunsOut
-	QuotaForecastVerdictLikelyRunsOut  QuotaForecastVerdict = QuotaLikelyRunsOut
-	QuotaForecastVerdictLikelyHolds    QuotaForecastVerdict = QuotaLikelyHolds
-	QuotaForecastVerdictHolds          QuotaForecastVerdict = QuotaHolds
-	QuotaForecastVerdictUnknown        QuotaForecastVerdict = QuotaUnknown
+	QuotaForecastVerdictFull          QuotaForecastVerdict = QuotaFull
+	QuotaForecastVerdictRunsOut       QuotaForecastVerdict = QuotaRunsOut
+	QuotaForecastVerdictLikelyRunsOut QuotaForecastVerdict = QuotaLikelyRunsOut
+	QuotaForecastVerdictLikelyHolds   QuotaForecastVerdict = QuotaLikelyHolds
+	QuotaForecastVerdictHolds         QuotaForecastVerdict = QuotaHolds
+	QuotaForecastVerdictUnknown       QuotaForecastVerdict = QuotaUnknown
 )
 
 // AllQuotaForecastVerdicts returns every quota forecast verdict.

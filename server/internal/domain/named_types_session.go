@@ -485,3 +485,21 @@ func AllSessionAnswerReasons() []SessionAnswerReason {
 
 // Valid reports whether r is one of the closed list.
 func (r SessionAnswerReason) Valid() bool { return inList(r, AllSessionAnswerReasons()) }
+
+// CapabilityScope is the scope of a capability definition in the catalog.
+type CapabilityScope string
+
+// Capability scopes.
+const (
+	CapabilityScopeInstallation CapabilityScope = "installation"
+	CapabilityScopeMachine      CapabilityScope = "machine"
+	CapabilityScopeSession      CapabilityScope = "session"
+)
+
+// AllCapabilityScopes returns every capability scope.
+func AllCapabilityScopes() []CapabilityScope {
+	return []CapabilityScope{CapabilityScopeInstallation, CapabilityScopeMachine, CapabilityScopeSession}
+}
+
+// Valid reports whether s is one of the closed list.
+func (s CapabilityScope) Valid() bool { return inList(s, AllCapabilityScopes()) }

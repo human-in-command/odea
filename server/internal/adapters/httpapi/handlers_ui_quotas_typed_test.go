@@ -58,11 +58,11 @@ func TestUIQuotasJSONContract(t *testing.T) {
 	fullAt := time.Date(2026, 12, 18, 5, 0, 0, 0, time.UTC)
 	filled := uiQuotasForecastItem{
 		ToolAccountID: 5, Scope: "", Window: "week",
-		Readings: [][2]any{{1765838400, 42.5}},
+		Readings: []quotaReadingPoint{{At: 1765838400, Utilization: 42.5}},
 		Gaps:     [][2]int64{{1765752000, 1765838400}},
 		Forecast: &uiQuotaForecast{
 			Verdict: "likely_holds", FullAt: timeToStr(&fullAt),
-			RecentPace: 1.2, UsualPace: 0.8, Points: [][4]any{{1765838400, 40.0, 45.0, 50.0}},
+			RecentPace: 1.2, UsualPace: 0.8, Points: []quotaForecastPoint{{At: 1765838400, Low: 40.0, Mid: 45.0, High: 50.0}},
 		},
 	}
 	rawF, _ := json.Marshal(filled)
