@@ -224,6 +224,7 @@ type ContentRepository interface {
 	ContentBlockMoveRepository
 	ContentDeckFileMessageRepository
 	ContentDeckInsertRepository
+	ContentDeckReviewRepository
 	ContentProposalRepository
 	ContentRemarkRepository
 	ContentRemarkResolveRepository
