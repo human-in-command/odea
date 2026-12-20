@@ -50,6 +50,7 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	objects := newMemObjectStore()
 	contentSvc := app.NewContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	uiSvc := app.NewUIService(postgres.NewUIRepo(pool), clk, "test-deck-files")
 
 	var userID, machineID, agentID, sessionID, threadID int64
 	if err := pool.QueryRow(ctx, `
@@ -101,6 +102,7 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	rt := &Router{
 		deps: Dependencies{
 			DB:        pool,
+			UI:        uiSvc,
 			Content:   contentSvc,
 			Messaging: msgSvc,
 			EventBus:  bus,

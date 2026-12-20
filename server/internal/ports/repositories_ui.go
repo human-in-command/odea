@@ -225,6 +225,10 @@ type UIRepository interface {
 	UIBootRepository
 	UIActionsRepository
 	UIEventsRepository
+	UIPresetsRepository
+	UIAccountRepository
+	UIPeopleRepository
+	UIMachinesRepository
 	UIAutoHandoffRepository
 	UIQuotasRepository
 	UIRecentRepository

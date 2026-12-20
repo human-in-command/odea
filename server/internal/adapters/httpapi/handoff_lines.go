@@ -34,22 +34,9 @@ func (rt *Router) shareHandoffLines(ctx context.Context, viewerUserID int64, ite
 		return
 	}
 	own := make(map[int64]bool, len(ids))
-	if rt.deps.DB != nil && viewerUserID > 0 && len(ids) > 0 {
-		rows, err := rt.deps.DB.Query(ctx, `
-			SELECT h.id
-			FROM handoffs h
-			JOIN agents a ON a.id = h.agent_id
-			JOIN machines m ON m.id = a.machine_id
-			WHERE h.id = ANY($1::bigint[]) AND (h.owner_user_id = $2 OR m.owner_user_id = $2)
-		`, ids, viewerUserID)
-		if err == nil {
-			for rows.Next() {
-				var id int64
-				if rows.Scan(&id) == nil {
-					own[id] = true
-				}
-			}
-			rows.Close()
+	if rt.deps.UI != nil && viewerUserID > 0 && len(ids) > 0 {
+		if got, err := rt.deps.UI.ListOwnedHandoffIDs(ctx, viewerUserID, ids); err == nil {
+			own = got
 		}
 	}
 	for _, l := range lines {
