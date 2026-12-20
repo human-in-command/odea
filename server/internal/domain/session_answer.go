@@ -149,3 +149,21 @@ func StructuralSessionLiveState(now time.Time, in StructuralLiveStateInput) Sess
 	}
 	return SessionStateUnreachable
 }
+
+// SessionWarningInput holds the pure facts used by SessionWarningCode to decide
+// whether a session carries a warning notice.
+type SessionWarningInput struct {
+	Owned        bool
+	Ended        bool
+	Hibernated   bool
+	HasDeliverer bool
+}
+
+// SessionWarningCode returns the warning notice for a session, or "" when none applies.
+// An ended, foreign, or hibernated session never gets NoticeNoPushDeliverer.
+func SessionWarningCode(in SessionWarningInput) NoticeCode {
+	if !in.Owned || in.Ended || in.Hibernated || in.HasDeliverer {
+		return ""
+	}
+	return NoticeNoPushDeliverer
+}

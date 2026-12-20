@@ -277,11 +277,15 @@ func (b *detailParticipantsBuilder) sessionFields(p domain.ThreadParticipant, id
 	if p.SessionID == nil {
 		return f
 	}
+	_, hibernated := b.hibernatedBySession[*p.SessionID]
 	si, ok := b.sessMap[*p.SessionID]
 	if !ok {
 		summary := parseSessionCapabilitiesSummary(nil, false)
 		f.capabilities = &summary
-		f.warningCode = ptrOf(string(domain.NoticeNoPushDeliverer))
+		f.warningCode = sessionWarningCodePtr(domain.SessionWarningInput{
+			Owned:      true,
+			Hibernated: hibernated,
+		})
 		return f
 	}
 	f.code = nullableStrPtr(si.code)
@@ -308,6 +312,7 @@ func (b *detailParticipantsBuilder) sessionFields(p domain.ThreadParticipant, id
 		EndedAt: si.endedAt, Deliverer: si.deliverer, HeartbeatAt: si.heartbeatAt,
 		LastSeenAt: &si.lastSeenAt, Presence: si.presence,
 		HasDisconnection: si.hasDisconnection, DeliveryBlocked: si.deliveryBlocked,
+		Hibernated: hibernated,
 	}, b.deliveryStates[*p.SessionID]))
 	f.state = ptrOf(answer.State)
 	f.answer = sessionAnswerJSON(answer)
@@ -340,9 +345,12 @@ func (b *detailParticipantsBuilder) sessionFields(p domain.ThreadParticipant, id
 		summary := parseSessionCapabilitiesSummary(si.caps, hasDeliverer)
 		f.capabilities = &summary
 	}
-	if si.endedAt == nil && !hasDeliverer {
-		f.warningCode = ptrOf(string(domain.NoticeNoPushDeliverer))
-	}
+	f.warningCode = sessionWarningCodePtr(domain.SessionWarningInput{
+		Owned:        true,
+		Ended:        si.endedAt != nil,
+		Hibernated:   hibernated,
+		HasDeliverer: hasDeliverer,
+	})
 	return f
 }
 

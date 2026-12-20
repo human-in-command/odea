@@ -227,6 +227,13 @@ func sessionHasActivePushDeliverer(now time.Time, endedAt *time.Time, deliverer 
 	return false
 }
 
+func sessionWarningCodePtr(in domain.SessionWarningInput) *string {
+	if code := domain.SessionWarningCode(in); code != "" {
+		return ptrOf(string(code))
+	}
+	return nil
+}
+
 func parseSessionCapabilitiesRaw(raw []byte) (present map[string]json.RawMessage, missing map[string]string) {
 	present = make(map[string]json.RawMessage)
 	missing = make(map[string]string)

@@ -122,7 +122,8 @@ func (r *SessionRepo) ListCandidateOpenSessions(ctx context.Context, ownerUserID
 		       COALESCE(NULLIF(a.repo, ''), 'aucun'),
 		       s.model,
 		       COALESCE(sd.deliverer, s.deliverer),
-		       COALESCE(sd.heartbeat_at, s.deliverer_at)
+		       COALESCE(sd.heartbeat_at, s.deliverer_at),
+		       EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated')
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
@@ -143,7 +144,7 @@ func (r *SessionRepo) ListCandidateOpenSessions(ctx context.Context, ownerUserID
 		var row ports.CandidateOpenSessionRow
 		if err := rows.Scan(
 			&row.ID, &row.Code, &row.Role, &row.AgentName, &row.MachineName, &row.AgentType,
-			&row.Repo, &row.Model, &row.Deliverer, &row.HeartbeatAt,
+			&row.Repo, &row.Model, &row.Deliverer, &row.HeartbeatAt, &row.Hibernated,
 		); err != nil {
 			return nil, fmt.Errorf("scan candidate open session: %w", err)
 		}
