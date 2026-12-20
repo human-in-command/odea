@@ -21,7 +21,6 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
-	"odea/connector/internal/words"
 )
 
 // ReconnectionWaitS: the long wait (a variable: trials).
@@ -106,9 +105,7 @@ func (c *Connector) ReconnectionLoop() {
 			continue
 		}
 		id, step, tool := pyjson.Str(f.Get("id")), pyjson.Str(f.Get("step")), pyjson.Str(f.Get("tool"))
-		// The server compares `known` with the step under its own stored
-		// word, which it does not translate in a query parameter.
-		known = id + ":" + pyjson.Str(words.Local(words.ReconnectStep, step))
+		known = id + ":" + step
 		if en != nil && en.id != id {
 			abandon("replaced by another reconnection")
 		}

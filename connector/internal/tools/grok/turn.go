@@ -412,7 +412,7 @@ func QuotaExhaustion(r Result, errs string) (window, detail string, exhausted bo
 	case strings.Contains(low, "daily") || strings.Contains(low, "per day") || strings.Contains(low, "per-day"):
 		window = "jour"
 	default:
-		window = "semaine"
+		window = "week"
 	}
 	if msg == "" {
 		msg = "HTTP 429"

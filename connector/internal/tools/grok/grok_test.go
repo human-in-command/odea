@@ -104,7 +104,7 @@ func TestQuotaExhaustion(t *testing.T) {
 		t.Fatalf("weekly: %+v", wk)
 	}
 	win, detail, exhausted := QuotaExhaustion(wk, "")
-	if !exhausted || win != "semaine" || !strings.Contains(detail, "429") {
+	if !exhausted || win != "week" || !strings.Contains(detail, "429") {
 		t.Fatalf("weekly exhaustion: win=%q detail=%q exhausted=%v", win, detail, exhausted)
 	}
 
@@ -536,7 +536,7 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 		t.Fatalf("after resume: ctx=%+v toks=%+v", ctx, toks)
 	}
 
-	// Next delivery hits 429 -> triggers OnPlanExhausted("xai", "semaine", ...) and does NOT ack msg 102.
+	// Next delivery hits 429 -> triggers OnPlanExhausted("xai", "week", ...) and does NOT ack msg 102.
 	if err := del.Deliver("another task", map[string]any{"id": "102", "fil": "9"}); err != nil {
 		t.Fatal(err)
 	}
@@ -544,7 +544,7 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 	mu.Lock()
 	gotProv, gotWin := planProv, planWin
 	mu.Unlock()
-	if gotProv != "xai" || gotWin != "semaine" {
+	if gotProv != "xai" || gotWin != "week" {
 		t.Fatalf("OnPlanExhausted not triggered: provider=%q window=%q", gotProv, gotWin)
 	}
 	if entered := ad.Entered(); len(entered) != 0 {
@@ -868,7 +868,7 @@ func TestQuotaReportHookReadsStderrOnly(t *testing.T) {
 	_, window, _, detail, ok := a.quotaReportHook(nil, turnspine.Facts{
 		ErrMessage: "", ErrStatus: 0, Stderr: "noise\n" + long + "\n",
 	})
-	if !ok || window != "semaine" {
+	if !ok || window != "week" {
 		t.Fatalf("stderr-only quota not reported: ok=%v window=%q", ok, window)
 	}
 	if len(detail) > 120 || !strings.Contains(detail, "Weekly usage limit exceeded") {
@@ -878,7 +878,7 @@ func TestQuotaReportHookReadsStderrOnly(t *testing.T) {
 	_, window2, _, _, ok2 := a.quotaReportHook(nil, turnspine.Facts{
 		ErrMessage: "Weekly usage limit exceeded (HTTP 429)", ErrStatus: 429,
 	})
-	if !ok2 || window2 != "semaine" {
+	if !ok2 || window2 != "week" {
 		t.Fatalf("json quota: ok=%v window=%q", ok2, window2)
 	}
 	// a transient per-minute burst is not an exhaustion
