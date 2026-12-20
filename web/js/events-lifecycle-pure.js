@@ -183,8 +183,9 @@ const PARTICIPANT_RENDERERS = {
       const target = m.model ? `${m.tool}/${m.model}` : String(m.tool || '');
       const key = `ev.moved_cause_${m.credit_reason}`;
       const cause = m.credit_reason && tp(key) !== key ? tp(key) : String(m.credit_reason || '');
+      const parts = { qui: who, fournisseur: PROVIDER_LABEL(m.provider), cible: target, cause };
       return { famille: 'echec', ton: 'warn', qui: who,
-        texte: tp('ev.credit_moved', { qui: who, fournisseur: PROVIDER_LABEL(m.provider), cible: target, cause }) };
+        texte: tp(cause ? 'ev.credit_moved' : 'ev.credit_moved_bare', parts) };
     }
     if (d.cause === 'turn_cut_wait') {
       const c = d.credit || {};

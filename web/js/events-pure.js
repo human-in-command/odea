@@ -317,6 +317,33 @@ function groupAccepts(group, m) {
  *  Returns `{ niveau, qui, action, sousTitre }` or `null`. Pure.
  */
 /**
+ * The alert of a launch that failed: the breaker of automatic handoffs says its own sentence.
+ * @param {any} d
+ */
+function launchFailedAlert(d) {
+  if (!d.reason && d.abandoned_auto > 0) {
+    return { niveau: 'alerte', qui: null,
+      action: tp('ev.auto_handoffs_suspended', { n: d.abandoned_auto }), sousTitre: null };
+  }
+  return { niveau: 'alerte', qui: null,
+    action: tp('ev.action_launch_failed', { suite: d.machine ? tp('ev.on_machine', { machine: d.machine }) : '' }),
+    sousTitre: d.reason || null };
+}
+
+/**
+ * The alert of an end that failed: before any session was known, only the action is.
+ * @param {any} d
+ */
+function endFailedAlert(d) {
+  if (!d.session && d.action > 0) {
+    return { niveau: 'alerte', qui: null, action: tp('ev.action_orphan_end_failed'), sousTitre: d.reason || null };
+  }
+  return { niveau: 'alerte', qui: null,
+    action: tp('ev.action_end_failed', { session: sessionName(d.session) }),
+    sousTitre: d.reason || null };
+}
+
+/**
  * Whether `m` is a file-addition pill for a document currently in `draft` state.
  * Draft file additions are hidden in the thread view; historical pills without a draft state stay visible.
  */
@@ -397,11 +424,7 @@ export function classifyEvent(m, docState = null) {
       sousTitre: reason || null,
     };
   }
-  if (m.event === 'launch_failed') {
-    return { niveau: 'alerte', qui: null,
-      action: tp('ev.action_launch_failed', { suite: d.machine ? tp('ev.on_machine', { machine: d.machine }) : '' }),
-      sousTitre: d.reason || null };
-  }
+  if (m.event === 'launch_failed') return launchFailedAlert(d);
   if (m.event === 'invited' && d.cause === 'zdr' && d.zdr && d.zdr.client) {
     return { niveau: 'alerte', qui: zdrSessions(d.zdr),
       action: tp('ev.action_zdr_client', { abonnement: zdrSubscription(d.zdr) }),
@@ -412,11 +435,7 @@ export function classifyEvent(m, docState = null) {
     return { niveau: 'alerte', qui: sessionName(w.session),
       action: tp('ev.action_wake_failed'), sousTitre: failureReason(w) || null };
   }
-  if (m.event === 'end_failed') {
-    return { niveau: 'alerte', qui: null,
-      action: tp('ev.action_end_failed', { session: sessionName(d.session) }),
-      sousTitre: d.reason || null };
-  }
+  if (m.event === 'end_failed') return endFailedAlert(d);
   if (m.event === 'closed_cold') {
     return { niveau: 'alerte', qui: null,
       action: tp('ev.action_auto_closed'),

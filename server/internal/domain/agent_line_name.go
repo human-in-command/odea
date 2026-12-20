@@ -116,6 +116,22 @@ var lineSpeakerFields = []struct{ field, agentKey, sessionKey string }{
 	{"creator", "creator_agent_id", "creator_session_id"},
 }
 
+// servedLineFields are the fields the served typed event reads a stored field as: an
+// older row keeps the inviter in `qui`, the guest in `invite` and the one who
+// entered in `who`, and the answer serves them as `actor.name`, `invitee` and
+// `participant`. A mask for the stored field is also one for the served field, so
+// the two names always read the same role (#943, #1163).
+var servedLineFields = map[string][]string{
+	"qui":    {"actor.name"},
+	"by":     {"actor.name"},
+	"invite": {"invitee"},
+	"who":    {"participant"},
+	"retire": {"removed"},
+}
+
+// ServedLineFields lists the served fields a stored field of a line is read as.
+func ServedLineFields(field string) []string { return servedLineFields[field] }
+
 // lineFieldString reads one field of a line's event data, a dotted path reaching
 // into a nested object (`actor.name`).
 func lineFieldString(data map[string]any, path string) (string, bool) {
