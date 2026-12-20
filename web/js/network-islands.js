@@ -61,101 +61,68 @@ function glideIslands(d) {
 }
 
 /**
- * Places (or redoes) the islands of the G5 layout: the ground disc and its edge, its
- * plate; the ground grid and the "context used" ruler. Redone only if what they show
- * changed.
+ * @typedef {{ V: any, scene: any, P: Record<string, any>, basic: (o: Record<string, any>) => any, neutral: (o: any) => any }} IslandCtx
  */
-export function updateIslands() {
-  const V = graph.V, scene = graph.G && graph.G.scene();
-  if (!scene) return;
-  const d = rendered().g5 ? graph.g5 : null;
-  // an emptied repository has no session left to give its color: the last one is kept
-  if (!graph.repoTints) graph.repoTints = new Map();
-  for (const [repo, col] of reposTints()) graph.repoTints.set(repo, col);
-  const tints = graph.repoTints;
-  const P = paletteScene();
-  const layers = activeLayers(graph.dernierOv);
-  const showProjects = !layers || nodeVisibleUnderLayers({ type: 'repo' }, layers);
-  const showTeams = !layers || nodeVisibleUnderLayers({ type: 'team' }, layers);
-  const showOrg = !layers || nodeVisibleUnderLayers({ type: 'organization' }, layers);
-  const b2 = d && d.b2 ? d.b2 : null;
-  const b2Sig = b2 ? [
-    showTeams ? 1 : 0, showOrg ? 1 : 0,
-    b2.organization ? b2.organization.name : '',
-    ...b2.quarters.map((q) => `${q.id}:${q.name}`),
-    ...b2.satellites.map((s) => s.id),
-  ].join(',') : '';
-  const b2Places = b2 ? [b2.myCircleR, b2.rIn, b2.rOut, b2.orgR, ...b2.quarters.flatMap((q) => [q.aStart * 100, q.aEnd * 100]),
-    ...b2.satellites.flatMap((s) => [s.x, s.z, s.r])].map((x) => x.toFixed(1)).join(',') : '';
-  const style = d ? [P.version, da.piste, da.sol, d.etage, showProjects ? 1 : 0, sieve.decksSig, b2Sig, ...d.iles.map((island) => [island.repo, island.travail,
-    tints.get(island.repo)].join(':'))].join('|') : '';
-  const sig = d ? [style, b2Places, ...d.iles.map((island) => [island.x.toFixed(1), island.z.toFixed(1), island.R.toFixed(1),
-    island.fade ?? 1].join(':')), d.regle.x.toFixed(1), d.regle.z.toFixed(1)].join('|') : '';
-  if (graph.ilesSig === sig) return;
-  graph.ilesSig = sig;
-  // during a glide the same islands are moved and scaled, not rebuilt at each step
-  if (d && d.gliding && graph.ilesStyle === style) { glideIslands(d); return; }
-  graph.ilesStyle = style;
-  for (const o of graph.iles || []) discardGround(o.grp);
-  graph.iles = [];
-  if (graph.b2OrgEl) { graph.b2OrgEl.remove(); graph.b2OrgEl = null; }
-  graph.b2Badges = [];
-  if (graph.regleG5) {
-    discardGround(graph.regleG5.grp);
-    for (const el of graph.regleG5.els) el.remove();
-    graph.regleG5 = null;
+
+/**
+ * Builds one island of the G5 layout: the ground shape, its plate, its fade.
+ * @param {IslandCtx} c
+ * @param {Record<string, any>} island
+ * @param {Map<string, any>} tints
+ * @param {number} k
+ */
+function drawIsland(c, island, tints, k) {
+  const { V, scene, P, basic, neutral } = c;
+  const col = tints.get(island.repo) || P.gris;
+  const grp = new V.THREE.Group();
+  // the island shape according to the 3D style (barrier I, forge J); else disc + edge (G)
+  const shapes = makeIsland(V.THREE, island, col, islandTexture, P.additif);
+  const ti = island.travail ? 0 : 1;
+  const disk = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.CircleGeometry(island.R, 128),
+    basic({ color: col, opacity: Math.min(1, da.disqueIle[ti] * 1.5 * k), map: islandTexture('verre') })));
+  const edge = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.RingGeometry(island.R - da.bordIle[ti], island.R, 160),
+    basic({ color: col, opacity: island.travail ? 0.95 : 0.5, side: V.THREE.DoubleSide })));
+  if (edge) { edge.rotation.x = -Math.PI / 2; edge.position.set(island.x, 0.4, island.z); edge.renderOrder = -1; }
+  if (disk) { disk.rotation.x = -Math.PI / 2; disk.position.set(island.x, 0.2, island.z); disk.renderOrder = -2; }
+  // In Editorial, crown every repository platform with a brushed silver 3D metallic outer rim
+  // while preserving the vivid tinted translucent disc and inner color edge.
+  let metalRim = null;
+  if (P.editorial) {
+    metalRim = neutral(new V.THREE.Mesh(
+      new V.THREE.TorusGeometry(island.R, island.travail ? 0.92 : 0.62, 14, 128),
+      editorialSilverMat(V, { opacity: island.travail ? 0.96 : 0.72, depthWrite: true }),
+    ));
+    metalRim.rotation.x = -Math.PI / 2;
+    metalRim.position.set(island.x, 0.55, island.z);
   }
-  if (!d) return;
-  const basic = (o) => new V.THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
-  const neutral = (o) => { o.raycast = () => {}; return o; };
-  const k = P.clair ? 2.2 : 1;
-  if (showProjects) for (const island of d.iles) {
-    const col = tints.get(island.repo) || P.gris;
-    const grp = new V.THREE.Group();
-    // the island shape according to the 3D style (barrier I, forge J); else disc + edge (G)
-    const shapes = makeIsland(V.THREE, island, col, islandTexture, P.additif);
-    const ti = island.travail ? 0 : 1;
-    const disk = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.CircleGeometry(island.R, 128),
-      basic({ color: col, opacity: Math.min(1, da.disqueIle[ti] * 1.5 * k), map: islandTexture('verre') })));
-    const edge = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.RingGeometry(island.R - da.bordIle[ti], island.R, 160),
-      basic({ color: col, opacity: island.travail ? 0.95 : 0.5, side: V.THREE.DoubleSide })));
-    if (edge) { edge.rotation.x = -Math.PI / 2; edge.position.set(island.x, 0.4, island.z); edge.renderOrder = -1; }
-    if (disk) { disk.rotation.x = -Math.PI / 2; disk.position.set(island.x, 0.2, island.z); disk.renderOrder = -2; }
-    // In Editorial, crown every repository platform with a brushed silver 3D metallic outer rim
-    // while preserving the vivid tinted translucent disc and inner color edge.
-    let metalRim = null;
-    if (P.editorial) {
-      metalRim = neutral(new V.THREE.Mesh(
-        new V.THREE.TorusGeometry(island.R, island.travail ? 0.92 : 0.62, 14, 128),
-        editorialSilverMat(V, { opacity: island.travail ? 0.96 : 0.72, depthWrite: true }),
-      ));
-      metalRim.rotation.x = -Math.PI / 2;
-      metalRim.position.set(island.x, 0.55, island.z);
-    }
-    const plateLabel = island.repo === NO_REPOSITORY ? tp('core.no_repo') : island.repo;
-    const deck = sieve.decks ? sieve.decks.get(island.repo) || 0 : island.travail;
-    const { t, W, H, px } = plateTexture(plateLabel, col, deck);
-    const kp = G5.plaque / px;
-    const plate = neutral(new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map: t, transparent: true,
-      depthTest: false, depthWrite: false })));
-    plate.center.set(0.5, 0);
-    plate.scale.set(W * kp, H * kp, 1);
-    plate.renderOrder = 10;
-    const ground = new V.THREE.Group();
-    if (shapes) for (const o of shapes) ground.add(neutral(o)); else ground.add(disk, edge);
-    if (metalRim) ground.add(metalRim);
-    grp.add(ground, plate);
-    const opacities = [];
-    grp.traverse((x) => { if (x.material) opacities.push([x.material, x.material.opacity]); });
-    fadeIsland(opacities, island.fade);
-    scene.add(grp);
-    graph.iles.push({ il: island, grp, ground, built: island, opacities, plaque: plate, w: W * kp, h: H * kp });
-  }
-  if (b2) drawPerimeter(b2, showTeams, showOrg);
-  // the ground marker (from user feedback: no more "target" effect of central rays: 4
-  // discreet markers switchable live: micro-dots, spaced circles without rays, very wide
-  // grid or none).
-  const extent = b2 ? Math.max(60, b2.myCircleR) : Math.max(60, ...d.iles.map((island) => Math.hypot(island.x, island.z) + island.R));
+  const plateLabel = island.repo === NO_REPOSITORY ? tp('core.no_repo') : island.repo;
+  const deck = sieve.decks ? sieve.decks.get(island.repo) || 0 : island.travail;
+  const { t, W, H, px } = plateTexture(plateLabel, col, deck);
+  const kp = G5.plaque / px;
+  const plate = neutral(new V.THREE.Sprite(new V.THREE.SpriteMaterial({ map: t, transparent: true,
+    depthTest: false, depthWrite: false })));
+  plate.center.set(0.5, 0);
+  plate.scale.set(W * kp, H * kp, 1);
+  plate.renderOrder = 10;
+  const ground = new V.THREE.Group();
+  if (shapes) for (const o of shapes) ground.add(neutral(o)); else ground.add(disk, edge);
+  if (metalRim) ground.add(metalRim);
+  grp.add(ground, plate);
+  const opacities = [];
+  grp.traverse((x) => { if (x.material) opacities.push([x.material, x.material.opacity]); });
+  fadeIsland(opacities, island.fade);
+  scene.add(grp);
+  graph.iles.push({ il: island, grp, ground, built: island, opacities, plaque: plate, w: W * kp, h: H * kp });
+
+}
+
+/**
+ * The ground marker, according to the chosen mode.
+ * @param {IslandCtx} c
+ * @param {number} extent
+ */
+function drawFloor(c, extent) {
+  const { V, scene, P, neutral } = c;
   const floor = new V.THREE.Group(); scene.add(floor);
   const floorMode = da.sol;
   const floorY = da.solY || 0;
@@ -225,6 +192,15 @@ export function updateIslands() {
     floor.add(grid);
   }
   graph.iles.push({ il: null, grp: floor });
+}
+
+/**
+ * The ruler of the G5 layout.
+ * @param {IslandCtx} c
+ * @param {Record<string, any>} d
+ */
+function drawRule(c, d) {
+  const { V, scene, P, neutral } = c;
   // the ruler: a graduation standing on the left, 0 to 100% (the height of a column); drawn
   // around its foot, placed at each frame (`followIslands`)
   const R = d.regle, seg = [new V.THREE.Vector3(0, 0, 0), new V.THREE.Vector3(0, R.socle + R.hmax, 0)];
@@ -246,4 +222,65 @@ export function updateIslands() {
   graph.labelLayer.appendChild(title);
   els.push(title);
   graph.regleG5 = { grp: grpR, els, x: R.x, z: R.z };
+}
+
+/**
+ * Places (or redoes) the islands of the G5 layout: the ground disc and its edge, its
+ * plate; the ground grid and the "context used" ruler. Redone only if what they show
+ * changed.
+ */
+export function updateIslands() {
+  const V = graph.V, scene = graph.G && graph.G.scene();
+  if (!scene) return;
+  const d = rendered().g5 ? graph.g5 : null;
+  // an emptied repository has no session left to give its color: the last one is kept
+  if (!graph.repoTints) graph.repoTints = new Map();
+  for (const [repo, col] of reposTints()) graph.repoTints.set(repo, col);
+  const tints = graph.repoTints;
+  const P = paletteScene();
+  const layers = activeLayers(graph.dernierOv);
+  const showProjects = !layers || nodeVisibleUnderLayers({ type: 'repo' }, layers);
+  const showTeams = !layers || nodeVisibleUnderLayers({ type: 'team' }, layers);
+  const showOrg = !layers || nodeVisibleUnderLayers({ type: 'organization' }, layers);
+  const b2 = d && d.b2 ? d.b2 : null;
+  const b2Sig = b2 ? [
+    showTeams ? 1 : 0, showOrg ? 1 : 0,
+    b2.organization ? b2.organization.name : '',
+    ...b2.quarters.map((q) => `${q.id}:${q.name}`),
+    ...b2.satellites.map((s) => s.id),
+  ].join(',') : '';
+  const b2Places = b2 ? [b2.myCircleR, b2.rIn, b2.rOut, b2.orgR, ...b2.quarters.flatMap((q) => [q.aStart * 100, q.aEnd * 100]),
+    ...b2.satellites.flatMap((s) => [s.x, s.z, s.r])].map((x) => x.toFixed(1)).join(',') : '';
+  const style = d ? [P.version, da.piste, da.sol, d.etage, showProjects ? 1 : 0, sieve.decksSig, b2Sig, ...d.iles.map((island) => [island.repo, island.travail,
+    tints.get(island.repo)].join(':'))].join('|') : '';
+  const sig = d ? [style, b2Places, ...d.iles.map((island) => [island.x.toFixed(1), island.z.toFixed(1), island.R.toFixed(1),
+    island.fade ?? 1].join(':')), d.regle.x.toFixed(1), d.regle.z.toFixed(1)].join('|') : '';
+  if (graph.ilesSig === sig) return;
+  graph.ilesSig = sig;
+  // during a glide the same islands are moved and scaled, not rebuilt at each step
+  if (d && d.gliding && graph.ilesStyle === style) { glideIslands(d); return; }
+  graph.ilesStyle = style;
+  for (const o of graph.iles || []) discardGround(o.grp);
+  graph.iles = [];
+  if (graph.b2OrgEl) { graph.b2OrgEl.remove(); graph.b2OrgEl = null; }
+  graph.b2Badges = [];
+  if (graph.regleG5) {
+    discardGround(graph.regleG5.grp);
+    for (const el of graph.regleG5.els) el.remove();
+    graph.regleG5 = null;
+  }
+  if (!d) return;
+  const basic = (o) => new V.THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
+  const neutral = (o) => { o.raycast = () => {}; return o; };
+  const k = P.clair ? 2.2 : 1;
+  /** @type {IslandCtx} */
+  const c = { V, scene, P, basic, neutral };
+  if (showProjects) for (const island of d.iles) drawIsland(c, island, tints, k);
+  if (b2) drawPerimeter(b2, showTeams, showOrg);
+  // the ground marker (from user feedback: no more "target" effect of central rays: 4
+  // discreet markers switchable live: micro-dots, spaced circles without rays, very wide
+  // grid or none).
+  const extent = b2 ? Math.max(60, b2.myCircleR) : Math.max(60, ...d.iles.map((island) => Math.hypot(island.x, island.z) + island.R));
+  drawFloor(c, extent);
+  drawRule(c, d);
 }
