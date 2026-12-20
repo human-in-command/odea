@@ -1,6 +1,10 @@
 package domain
 
-import "testing"
+import (
+	"os"
+	"strings"
+	"testing"
+)
 
 func TestNamedTypesValid(t *testing.T) {
 	t.Parallel()
@@ -163,7 +167,7 @@ func TestNamedTypesValid(t *testing.T) {
 	if !DeckFeedbackState("filed").Valid() || DeckFeedbackState("closed").Valid() {
 		t.Fatal("DeckFeedbackState.Valid")
 	}
-	if !ChoiceKind("repository").Valid() || ChoiceKind("unknown").Valid() {
+	if !ChoiceKind("repository").Valid() || !ChoiceKind("repository_zdr").Valid() || ChoiceKind("unknown").Valid() {
 		t.Fatal("ChoiceKind.Valid")
 	}
 	if !ChoiceState("confirmed").Valid() || ChoiceState("pending").Valid() {
@@ -315,7 +319,7 @@ func TestNamedTypesValid(t *testing.T) {
 	if !QuotaForecastVerdict("likely_holds").Valid() || QuotaForecastVerdict("maybe").Valid() {
 		t.Fatal("QuotaForecastVerdict.Valid")
 	}
-	if !CapabilityScope("session").Valid() || CapabilityScope("org").Valid() {
+	if !CapabilityScope("session").Valid() || !CapabilityScope("account").Valid() || CapabilityScope("org").Valid() {
 		t.Fatal("CapabilityScope.Valid")
 	}
 	if !ActivityState("working").Valid() || ActivityState("busy").Valid() {
@@ -388,5 +392,40 @@ func TestNamedTypesValid(t *testing.T) {
 	}
 	if !IncidentKind("config_drift").Valid() || IncidentKind("unknown").Valid() {
 		t.Fatal("IncidentKind.Valid")
+	}
+}
+
+func TestCapabilityScopeMatchesCapabilitiesYAML(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../../../shared/capabilities.yaml")
+	if err != nil {
+		t.Fatalf("read capabilities.yaml: %v", err)
+	}
+	porteeToScope := map[string]CapabilityScope{
+		"session":      CapabilityScopeSession,
+		"installation": CapabilityScopeInstallation,
+		"machine":      CapabilityScopeMachine,
+		"compte":       CapabilityScopeAccount,
+	}
+	seen := make(map[CapabilityScope]bool)
+	for _, line := range strings.Split(string(raw), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, "portee:") {
+			continue
+		}
+		val := strings.TrimSpace(strings.TrimPrefix(trimmed, "portee:"))
+		scope, ok := porteeToScope[val]
+		if !ok {
+			t.Fatalf("unknown portee %q in capabilities.yaml", val)
+		}
+		if !scope.Valid() {
+			t.Fatalf("CapabilityScope(%q).Valid() = false", scope)
+		}
+		seen[scope] = true
+	}
+	for _, scope := range AllCapabilityScopes() {
+		if !seen[scope] {
+			t.Fatalf("AllCapabilityScopes contains %q which is unused in capabilities.yaml", scope)
+		}
 	}
 }

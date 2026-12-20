@@ -138,6 +138,19 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "kind", minEnums: 2, lists: []map[string]bool{
 			valuesOf(domain.AllAuthFactorKinds()),
 			valuesOf(domain.AllRepositoryAlertKinds()),
+			valuesOf(domain.AllEnrollmentKinds()),
+			valuesOf(domain.AllMachineKinds()),
+		}},
+		{property: "level", minEnums: 6, closedUniverse: true, lists: []map[string]bool{
+			valuesOf(domain.AllCapabilityLevels()),
+			valuesOf(domain.AllCognitiveLevels()),
+			valuesOf(append(domain.AllCognitiveLevels(), "")),
+		}},
+		{property: "window", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllUsageWindowNames())}},
+		{property: "reliability", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllQuotaReliabilities())}},
+		{property: "mode", minEnums: 1, lists: []map[string]bool{
+			valuesOf(domain.AllSessionEndModes()),
+			{"agora_only": true, "launch": true, "none": true, "outside_launch": true, "process": true},
 		}},
 		{property: "state", minEnums: 10, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllThreadStates()), valuesOf(domain.AllActionStates()),

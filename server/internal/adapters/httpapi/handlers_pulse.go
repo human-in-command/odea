@@ -310,7 +310,7 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 	var (
 		liveState    domain.SessionState
 		hasDeliverer bool
-		effMode      string
+		effMode      domain.EffectiveWakeMode
 		wakeupMode   domain.EffectiveWakeMode
 		wakeupSource string
 		wakeupReason string
@@ -331,15 +331,15 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 	liveState = answer.State
 	if pr.Hibernated {
 		hasDeliverer = true
-		effMode = "on_message"
+		effMode = domain.EffectiveWakeModeOnMessage
 		wakeupMode = domain.EffectiveWakeModeOnMessage
 		wakeupSource = "handoff"
 		wakeupReason = "hibernated — wakes on a human message, a request, a reply or a mention, or an invite"
 	} else {
 		hasDeliverer = pr.Deliverer != nil && *pr.Deliverer == "connector"
-		effMode, wakeupReason = "poll", "no active push deliverer"
+		effMode, wakeupReason = domain.EffectiveWakeModePoll, "no active push deliverer"
 		if hasDeliverer && pr.WakeMode == domain.WakeModePush {
-			effMode, wakeupReason = "push", "delivered by connector"
+			effMode, wakeupReason = domain.EffectiveWakeModePush, "delivered by connector"
 		}
 		wakeupMode = domain.EffectiveWakeMode(pr.WakeMode)
 		wakeupSource = "declaration"

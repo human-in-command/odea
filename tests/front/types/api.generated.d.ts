@@ -367,7 +367,7 @@ export interface AnnouncementResponse {
   mine: boolean;
   state: DomainAnnouncementWireState;
   taken_at: string | null;
-  taken_by: AnnouncementTakenBy;
+  taken_by: AnnouncementTakenBy | null;
   taken_by_agent: number | null;
   taken_by_session: number | null;
   team: AnnouncementTeamJSON;
@@ -1958,7 +1958,7 @@ export type DomainCapabilityEntryKind = 'not_applicable' | 'unavailable' | 'unsu
 export type DomainCapabilityLevel = 'installation' | 'machine' | 'provider' | 'session' | 'tool' | 'tool_account';
 
 /** Go: odea/server/internal/domain.CapabilityScope */
-export type DomainCapabilityScope = 'installation' | 'machine' | 'session';
+export type DomainCapabilityScope = 'account' | 'installation' | 'machine' | 'session';
 
 /** Go: odea/server/internal/domain.CapabilityStaleKind */
 export type DomainCapabilityStaleKind = 'guide' | 'skill';
@@ -2612,9 +2612,6 @@ export type DomainMessageDisplay = 'inline' | 'large';
 
 /** Go: odea/server/internal/domain.MessageEvent */
 export type DomainMessageEvent = 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'closed_no_agent' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'gateway_proposal' | 'gateway_proposal_decided' | 'goal' | 'invite_approved' | 'invite_pending' | 'invite_refused' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'question_reminder' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'secret_for_human' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
-
-/** Go: odea/server/internal/domain.ModelRole */
-export type DomainModelRole = 'agent' | 'coordinator' | 'expert' | 'helper' | 'no one else';
 
 /** Go: odea/server/internal/domain.NetworkLinkKind */
 export type DomainNetworkLinkKind = 'participates' | 'runs';
@@ -3502,7 +3499,7 @@ export interface ForYouCompactionJSON {
   handle: string;
   human_line: string | null;
   id: number;
-  metrics: SessionMetricsView;
+  metrics: SessionMetricsView | null;
   requested_on: string;
   requester: string | null;
   session_code: string;
@@ -3520,7 +3517,7 @@ export interface ForYouContextSessionJSON {
   code: string;
   compaction_requested: number | null;
   handle: string;
-  metrics: SessionMetricsView;
+  metrics: SessionMetricsView | null;
   repo: string | null;
   role: string | null;
   session_id: number;
@@ -4763,7 +4760,7 @@ export interface MachineSessionItemJSON {
   declaration: CapabilityDeclarationJSON | null;
   source: string | null;
   capabilities: Record<string, Untyped> | null;
-  metrics: SessionMetricsView;
+  metrics: SessionMetricsView | null;
   role: string | null;
   repo: string;
   adapter: string;
@@ -4972,7 +4969,7 @@ export interface MessageJSON {
   id: number;
   thread_id: number;
   kind: string;
-  author: MessageAuthor;
+  author: MessageAuthor | null;
   author_agent: number | null;
   author_session: number | null;
   content: string;
@@ -5088,7 +5085,7 @@ export interface ModelSelectionFallbackJSON {
   provider: string;
   rank: number;
   slug: string;
-  role: DomainModelRole;
+  role: DomainCognitiveLevel;
   filling: number | null;
 }
 
@@ -5096,7 +5093,7 @@ export interface ModelSelectionFallbackJSON {
 export interface ModelSelectionLevelEntryJSON {
   rank: number;
   slug: string;
-  role: DomainModelRole;
+  role: DomainCognitiveLevel;
   saturated: boolean;
   explanation: string;
   candidates: ModelSelectionCandidateJSON[] | null;
@@ -5122,7 +5119,7 @@ export interface MyRequestItemJSON {
   id: number;
   thread_id: number;
   kind: string;
-  author: MessageAuthor;
+  author: MessageAuthor | null;
   author_agent: number | null;
   author_session: number | null;
   content: string;
@@ -5746,7 +5743,7 @@ export interface PulseSessionJSON {
   state: string;
   in_turn: boolean | null;
   wake_mode: DomainWakeMode;
-  effective_mode: string;
+  effective_mode: DomainEffectiveWakeMode;
   wakeup: PulseWakeupJSON;
   adapter: string;
   session_key: string;
@@ -6266,7 +6263,7 @@ export interface SessionCapabilitiesResponse {
   effort: SessionEffortSummaryJSON | null;
   handle: string;
   launched: SessionLaunchedItemJSON[] | null;
-  metrics: SessionMetricsView;
+  metrics: SessionMetricsView | null;
   quota: SessionQuotaSummaryJSON | null;
   session_id: number;
   source: DomainCapabilitiesSource | null;
@@ -6720,11 +6717,11 @@ export interface ThreadDetailParticipantResponse {
   launch: string | null;
   level: DomainCognitiveLevel | null;
   machine: string | null;
-  metrics: SessionMetricsView;
+  metrics: SessionMetricsView | null;
   model: string | null;
   name: string;
   owner_display_name?: string;
-  presence: ThreadDetailPresence;
+  presence: ThreadDetailPresence | null;
   presence_at: string | null;
   presence_note: string | null;
   provider?: string;
@@ -7725,7 +7722,7 @@ export interface UiOverviewSession {
   name: string;
   presence: string | null;
   presence_note: string | null;
-  metrics: SessionMetricsView;
+  metrics: SessionMetricsView | null;
   model: string | null;
   effort: string | null;
   level: DomainCognitiveLevel | null;
@@ -8127,7 +8124,7 @@ export interface UiQuotaHistoryPoint {
   account_id: number;
   tool_account_id: number;
   scope: string;
-  window: DomainUsageWindowName;
+  window: string;
   utilization: number | null;
   resets_at: string | null;
   measured_at: string;
@@ -8184,7 +8181,7 @@ export interface UiQuotaUsageSummary {
 /** Go: odea/server/internal/adapters/httpapi.uiQuotaWindowItem */
 export interface UiQuotaWindowItem {
   scope: string;
-  window: DomainUsageWindowName;
+  window: string;
   utilization: number | null;
   unit: DomainQuotaUnit;
   official: boolean;
@@ -8199,7 +8196,7 @@ export interface UiQuotaWindowItem {
 export interface UiQuotasForecastItem {
   tool_account_id: number;
   scope: string;
-  window: DomainUsageWindowName;
+  window: string;
   starts_at: string | null;
   readings: [number, number][] | null;
   gaps: [number, number][] | null;

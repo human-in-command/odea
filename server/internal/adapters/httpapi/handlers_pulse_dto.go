@@ -92,7 +92,7 @@ type pulseSessionJSON struct {
 	State           domain.SessionState       `json:"state"`
 	InTurn          *bool                     `json:"in_turn"`
 	WakeMode        domain.WakeMode           `json:"wake_mode"`
-	EffectiveMode   string                    `json:"effective_mode"`
+	EffectiveMode   domain.EffectiveWakeMode  `json:"effective_mode"`
 	Wakeup          pulseWakeupJSON           `json:"wakeup"`
 	Adapter         string                    `json:"adapter"`
 	SessionKey      string                    `json:"session_key"`

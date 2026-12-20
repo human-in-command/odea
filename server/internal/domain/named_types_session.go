@@ -492,6 +492,7 @@ type CapabilityScope string
 
 // Capability scopes.
 const (
+	CapabilityScopeAccount      CapabilityScope = "account"
 	CapabilityScopeInstallation CapabilityScope = "installation"
 	CapabilityScopeMachine      CapabilityScope = "machine"
 	CapabilityScopeSession      CapabilityScope = "session"
@@ -499,7 +500,12 @@ const (
 
 // AllCapabilityScopes returns every capability scope.
 func AllCapabilityScopes() []CapabilityScope {
-	return []CapabilityScope{CapabilityScopeInstallation, CapabilityScopeMachine, CapabilityScopeSession}
+	return []CapabilityScope{
+		CapabilityScopeAccount,
+		CapabilityScopeInstallation,
+		CapabilityScopeMachine,
+		CapabilityScopeSession,
+	}
 }
 
 // Valid reports whether s is one of the closed list.

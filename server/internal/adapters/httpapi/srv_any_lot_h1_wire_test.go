@@ -10,181 +10,121 @@ import (
 func TestSrvAnyLotH1WireParity(t *testing.T) {
 	t.Parallel()
 
-	assertRawParity := func(t *testing.T, name string, newVal any, oldVal any) {
+	assertFrozenWire := func(t *testing.T, name string, dto any, wantJSON string) {
 		t.Helper()
-		got, err := json.Marshal(newVal)
+		got, err := json.Marshal(dto)
 		if err != nil {
-			t.Fatalf("%s: marshal new: %v", name, err)
+			t.Fatalf("%s: marshal dto: %v", name, err)
 		}
-		want, err := json.Marshal(oldVal)
-		if err != nil {
-			t.Fatalf("%s: marshal old: %v", name, err)
-		}
-		if string(got) != string(want) {
-			t.Fatalf("%s raw bytes mismatch:\n got: %s\nwant: %s", name, got, want)
+		if string(got) != wantJSON {
+			t.Fatalf("%s raw bytes mismatch:\n got: %s\nwant: %s", name, got, wantJSON)
 		}
 	}
 
-	t.Run("EnrollmentKind preserves unknown and empty/null forms", func(t *testing.T) {
-		newResp := struct {
-			Kind domain.EnrollmentKind `json:"kind"`
-		}{Kind: domain.EnrollmentKind("legacy_kind")}
-		oldResp := struct {
-			Kind string `json:"kind"`
-		}{Kind: "legacy_kind"}
-		assertRawParity(t, "EnrollmentKind legacy", newResp, oldResp)
+	t.Run("pendingInviteDecidedJSON preserves state including empty and unknown", func(t *testing.T) {
+		assertFrozenWire(t, "approved_thread", pendingInviteDecidedJSON{
+			OK:        true,
+			InviteID:  42,
+			ThreadID:  7,
+			State:     domain.PendingInviteStateApprovedThread,
+			Action:    "approve_thread",
+			Direction: "outbound",
+		}, `{"ok":true,"invite_id":42,"thread_id":7,"state":"approved_thread","action":"approve_thread","direction":"outbound"}`)
 
-		// Empty value
-		newRespEmpty := struct {
-			Kind domain.EnrollmentKind `json:"kind"`
-		}{Kind: domain.EnrollmentKind("")}
-		oldRespEmpty := struct {
-			Kind string `json:"kind"`
-		}{Kind: ""}
-		assertRawParity(t, "EnrollmentKind empty", newRespEmpty, oldRespEmpty)
+		assertFrozenWire(t, "empty", pendingInviteDecidedJSON{
+			OK:       true,
+			InviteID: 42,
+			ThreadID: 7,
+		}, `{"ok":true,"invite_id":42,"thread_id":7,"state":"","action":"","direction":""}`)
+
+		assertFrozenWire(t, "unknown", pendingInviteDecidedJSON{
+			OK:       true,
+			InviteID: 42,
+			ThreadID: 7,
+			State:    domain.PendingInviteState("legacy_state"),
+		}, `{"ok":true,"invite_id":42,"thread_id":7,"state":"legacy_state","action":"","direction":""}`)
 	})
 
-	t.Run("MachineKind preserves unknown and empty/null forms", func(t *testing.T) {
-		newKind := struct {
-			Kind domain.MachineKind `json:"kind"`
-		}{Kind: domain.MachineKind("legacy_kind")}
-		oldKind := struct {
-			Kind string `json:"kind"`
-		}{Kind: "legacy_kind"}
-		assertRawParity(t, "MachineKind legacy", newKind, oldKind)
+	t.Run("pulseWakeupJSON preserves mode including on_message, empty, and unknown", func(t *testing.T) {
+		assertFrozenWire(t, "on_message", pulseWakeupJSON{
+			Mode:   domain.EffectiveWakeModeOnMessage,
+			Source: "handoff",
+			Yes:    true,
+			Reason: "hibernated",
+		}, `{"mode":"on_message","source":"handoff","yes":true,"reason":"hibernated"}`)
 
-		newKindEmpty := struct {
-			Kind domain.MachineKind `json:"kind"`
-		}{Kind: domain.MachineKind("")}
-		oldKindEmpty := struct {
-			Kind string `json:"kind"`
-		}{Kind: ""}
-		assertRawParity(t, "MachineKind empty", newKindEmpty, oldKindEmpty)
+		assertFrozenWire(t, "empty", pulseWakeupJSON{},
+			`{"mode":"","source":"","yes":false,"reason":""}`)
+
+		assertFrozenWire(t, "unknown", pulseWakeupJSON{
+			Mode: domain.EffectiveWakeMode("legacy_mode"),
+		}, `{"mode":"legacy_mode","source":"","yes":false,"reason":""}`)
 	})
 
-	t.Run("ToolAccountState preserves unknown and empty/null forms", func(t *testing.T) {
-		newState := struct {
-			State domain.ToolAccountState `json:"state"`
-		}{State: domain.ToolAccountState("legacy_state")}
-		oldState := struct {
-			State string `json:"state"`
-		}{State: "legacy_state"}
-		assertRawParity(t, "ToolAccountState legacy", newState, oldState)
+	t.Run("uiOverviewSession preserves state and wake_mode including empty and unknown", func(t *testing.T) {
+		base := uiOverviewSession{
+			SessionID: 10,
+			Code:      "s10",
+			State:     domain.SessionStateWillNotAnswer,
+			WakeMode:  domain.WakeModePush,
+		}
+		assertFrozenWire(t, "will_not_answer", base,
+			`{"session_id":10,"code":"s10","role":null,"name":"","presence":null,"presence_note":null,"metrics":null,"model":null,"effort":null,"level":null,"requested_level":null,"in_turn":null,"warning_code":null,"agent_handle":"","agent_name":"","owner_display_name":"","is_mine":false,"repo":"","agent_type":"","color_slot":0,"color_hex":null,"liaisons":null,"state":"will_not_answer","answer":null,"hibernated":false,"hibernated_at":null,"delivery_blocked":null,"waiting":null,"started_at":"","ended_at":null,"wake_mode":"push","last_pulse_at":null,"waiting_until":null,"last_seen_at":"","messages":0,"recent":0,"threads":null,"handed_off":0,"chain":"","handoff_codes":null,"spaces":null,"all_spaces":false}`)
 
-		newStateEmpty := struct {
-			State domain.ToolAccountState `json:"state"`
-		}{State: domain.ToolAccountState("")}
-		oldStateEmpty := struct {
-			State string `json:"state"`
-		}{State: ""}
-		assertRawParity(t, "ToolAccountState empty", newStateEmpty, oldStateEmpty)
+		base.State = ""
+		base.WakeMode = ""
+		assertFrozenWire(t, "empty", base,
+			`{"session_id":10,"code":"s10","role":null,"name":"","presence":null,"presence_note":null,"metrics":null,"model":null,"effort":null,"level":null,"requested_level":null,"in_turn":null,"warning_code":null,"agent_handle":"","agent_name":"","owner_display_name":"","is_mine":false,"repo":"","agent_type":"","color_slot":0,"color_hex":null,"liaisons":null,"state":"","answer":null,"hibernated":false,"hibernated_at":null,"delivery_blocked":null,"waiting":null,"started_at":"","ended_at":null,"wake_mode":"","last_pulse_at":null,"waiting_until":null,"last_seen_at":"","messages":0,"recent":0,"threads":null,"handed_off":0,"chain":"","handoff_codes":null,"spaces":null,"all_spaces":false}`)
+
+		base.State = domain.SessionState("legacy_state")
+		base.WakeMode = domain.WakeMode("legacy_wake")
+		assertFrozenWire(t, "unknown", base,
+			`{"session_id":10,"code":"s10","role":null,"name":"","presence":null,"presence_note":null,"metrics":null,"model":null,"effort":null,"level":null,"requested_level":null,"in_turn":null,"warning_code":null,"agent_handle":"","agent_name":"","owner_display_name":"","is_mine":false,"repo":"","agent_type":"","color_slot":0,"color_hex":null,"liaisons":null,"state":"legacy_state","answer":null,"hibernated":false,"hibernated_at":null,"delivery_blocked":null,"waiting":null,"started_at":"","ended_at":null,"wake_mode":"legacy_wake","last_pulse_at":null,"waiting_until":null,"last_seen_at":"","messages":0,"recent":0,"threads":null,"handed_off":0,"chain":"","handoff_codes":null,"spaces":null,"all_spaces":false}`)
 	})
 
-	t.Run("QuotaReliability preserves unknown and empty/null forms", func(t *testing.T) {
-		newRel := struct {
-			Reliability domain.QuotaReliability `json:"reliability"`
-		}{Reliability: domain.QuotaReliability("legacy_rel")}
-		oldRel := struct {
-			Reliability string `json:"reliability"`
-		}{Reliability: "legacy_rel"}
-		assertRawParity(t, "QuotaReliability legacy", newRel, oldRel)
+	t.Run("threadDetailParticipantResponse preserves state including nil, empty, and unknown", func(t *testing.T) {
+		assertFrozenWire(t, "will_not_answer", threadDetailParticipantResponse{
+			Role:  domain.ParticipantRoleMember,
+			State: ptrOf(domain.SessionState(domain.SessionStateWillNotAnswer)),
+		}, `{"activity":null,"added_by":null,"agent_type":"","answer":null,"capabilities":null,"effort":null,"handle":null,"handoff":null,"hibernated":false,"in_turn":null,"is_mine":false,"joined_at":"","launch":null,"level":null,"machine":null,"metrics":null,"model":null,"name":"","presence":null,"presence_at":null,"presence_note":null,"reads_from":0,"repo":null,"requested_level":null,"role":"member","session_code":null,"session_ended_at":null,"session_id":null,"session_role":null,"state":"will_not_answer","takeover_of":null,"warning_code":null}`)
 
-		newRelEmpty := struct {
-			Reliability domain.QuotaReliability `json:"reliability"`
-		}{Reliability: domain.QuotaReliability("")}
-		oldRelEmpty := struct {
-			Reliability string `json:"reliability"`
-		}{Reliability: ""}
-		assertRawParity(t, "QuotaReliability empty", newRelEmpty, oldRelEmpty)
+		assertFrozenWire(t, "nil", threadDetailParticipantResponse{
+			Role: domain.ParticipantRoleMember,
+		}, `{"activity":null,"added_by":null,"agent_type":"","answer":null,"capabilities":null,"effort":null,"handle":null,"handoff":null,"hibernated":false,"in_turn":null,"is_mine":false,"joined_at":"","launch":null,"level":null,"machine":null,"metrics":null,"model":null,"name":"","presence":null,"presence_at":null,"presence_note":null,"reads_from":0,"repo":null,"requested_level":null,"role":"member","session_code":null,"session_ended_at":null,"session_id":null,"session_role":null,"state":null,"takeover_of":null,"warning_code":null}`)
+
+		assertFrozenWire(t, "unknown", threadDetailParticipantResponse{
+			Role:  domain.ParticipantRoleMember,
+			State: ptrOf(domain.SessionState("legacy_state")),
+		}, `{"activity":null,"added_by":null,"agent_type":"","answer":null,"capabilities":null,"effort":null,"handle":null,"handoff":null,"hibernated":false,"in_turn":null,"is_mine":false,"joined_at":"","launch":null,"level":null,"machine":null,"metrics":null,"model":null,"name":"","presence":null,"presence_at":null,"presence_note":null,"reads_from":0,"repo":null,"requested_level":null,"role":"member","session_code":null,"session_ended_at":null,"session_id":null,"session_role":null,"state":"legacy_state","takeover_of":null,"warning_code":null}`)
 	})
 
-	t.Run("CapabilityAnswerState preserves unknown and empty/null forms", func(t *testing.T) {
-		newState := struct {
-			State domain.CapabilityAnswerState `json:"state"`
-		}{State: domain.CapabilityAnswerState("legacy_state")}
-		oldState := struct {
-			State string `json:"state"`
-		}{State: "legacy_state"}
-		assertRawParity(t, "CapabilityAnswerState legacy", newState, oldState)
+	t.Run("installationEnrollResponseJSON and uiNetworkMachine preserve kind including empty and unknown", func(t *testing.T) {
+		assertFrozenWire(t, "enroll_machine", installationEnrollResponseJSON{
+			Token:          "tok",
+			Machine:        "pc",
+			Kind:           domain.EnrollmentKindMachine,
+			Replaced:       false,
+			PublicationKey: "pk",
+		}, `{"token":"tok","machine":"pc","kind":"machine","replaced":false,"publication_key":"pk"}`)
 
-		newStateEmpty := struct {
-			State domain.CapabilityAnswerState `json:"state"`
-		}{State: domain.CapabilityAnswerState("")}
-		oldStateEmpty := struct {
-			State string `json:"state"`
-		}{State: ""}
-		assertRawParity(t, "CapabilityAnswerState empty", newStateEmpty, oldStateEmpty)
-	})
+		assertFrozenWire(t, "enroll_empty", installationEnrollResponseJSON{},
+			`{"token":"","machine":"","kind":"","replaced":false,"publication_key":""}`)
 
-	t.Run("UsageWindowName preserves unknown and empty/null forms", func(t *testing.T) {
-		newWin := struct {
-			Window domain.UsageWindowName `json:"window"`
-		}{Window: domain.UsageWindowName("legacy_window")}
-		oldWin := struct {
-			Window string `json:"window"`
-		}{Window: "legacy_window"}
-		assertRawParity(t, "UsageWindowName legacy", newWin, oldWin)
+		assertFrozenWire(t, "enroll_unknown", installationEnrollResponseJSON{
+			Kind: domain.EnrollmentKind("legacy_kind"),
+		}, `{"token":"","machine":"","kind":"legacy_kind","replaced":false,"publication_key":""}`)
 
-		newWinEmpty := struct {
-			Window domain.UsageWindowName `json:"window"`
-		}{Window: domain.UsageWindowName("")}
-		oldWinEmpty := struct {
-			Window string `json:"window"`
-		}{Window: ""}
-		assertRawParity(t, "UsageWindowName empty", newWinEmpty, oldWinEmpty)
-	})
+		assertFrozenWire(t, "network_machine", uiNetworkMachine{
+			ID:     1,
+			Name:   "pc",
+			Kind:   domain.MachineKindMachine,
+			Online: true,
+		}, `{"id":1,"name":"pc","kind":"machine","online":true,"active_sessions":0}`)
 
-	t.Run("SessionEndMode preserves unknown and empty/null forms", func(t *testing.T) {
-		newMode := struct {
-			Mode domain.SessionEndMode `json:"mode"`
-		}{Mode: domain.SessionEndMode("legacy_mode")}
-		oldMode := struct {
-			Mode string `json:"mode"`
-		}{Mode: "legacy_mode"}
-		assertRawParity(t, "SessionEndMode legacy", newMode, oldMode)
-
-		newModeEmpty := struct {
-			Mode domain.SessionEndMode `json:"mode"`
-		}{Mode: domain.SessionEndMode("")}
-		oldModeEmpty := struct {
-			Mode string `json:"mode"`
-		}{Mode: ""}
-		assertRawParity(t, "SessionEndMode empty", newModeEmpty, oldModeEmpty)
-	})
-
-	t.Run("CognitiveLevel preserves unknown and empty/null forms", func(t *testing.T) {
-		newLevel := struct {
-			Level domain.CognitiveLevel `json:"level"`
-		}{Level: domain.CognitiveLevel("legacy_level")}
-		oldLevel := struct {
-			Level string `json:"level"`
-		}{Level: "legacy_level"}
-		assertRawParity(t, "CognitiveLevel legacy", newLevel, oldLevel)
-
-		newLevelEmpty := struct {
-			Level domain.CognitiveLevel `json:"level"`
-		}{Level: domain.CognitiveLevel("")}
-		oldLevelEmpty := struct {
-			Level string `json:"level"`
-		}{Level: ""}
-		assertRawParity(t, "CognitiveLevel empty", newLevelEmpty, oldLevelEmpty)
-	})
-
-	t.Run("GatewayState preserves unknown and empty/null forms", func(t *testing.T) {
-		newState := struct {
-			State domain.GatewayState `json:"state"`
-		}{State: domain.GatewayState("legacy_state")}
-		oldState := struct {
-			State string `json:"state"`
-		}{State: "legacy_state"}
-		assertRawParity(t, "GatewayState legacy", newState, oldState)
-
-		newStateEmpty := struct {
-			State domain.GatewayState `json:"state"`
-		}{State: domain.GatewayState("")}
-		oldStateEmpty := struct {
-			State string `json:"state"`
-		}{State: ""}
-		assertRawParity(t, "GatewayState empty", newStateEmpty, oldStateEmpty)
+		assertFrozenWire(t, "network_machine_unknown", uiNetworkMachine{
+			ID:   1,
+			Name: "pc",
+			Kind: domain.MachineKind("legacy_kind"),
+		}, `{"id":1,"name":"pc","kind":"legacy_kind","online":false,"active_sessions":0}`)
 	})
 }

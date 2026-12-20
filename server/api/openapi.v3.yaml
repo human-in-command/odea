@@ -19395,9 +19395,7 @@ components:
             properties:
               tool_account_id: {}
               scope: {}
-              window:
-                type: string
-                enum: [15m, 1h, 6h, 24h, 7d]
+              window: {}
               starts_at:
                 description: start of the running period of a window longer than a week, null for the others
                 type: string
@@ -19455,9 +19453,7 @@ components:
                 - amount
                 - percent
               utilization: {}
-              window:
-                type: string
-                enum: [15m, 1h, 6h, 24h, 7d]
+              window: {}
         now: {}
         since_min: {}
     QuotasPayload:
@@ -20285,7 +20281,7 @@ components:
               id: {type: integer}
               at: {type: string, format: date-time}
               name: {type: string}
-              level: {type: string, enum: [basic, standard, advanced, expert, max], description: Empty when a model was imposed.}
+              level: {type: string, enum: ['', basic, standard, advanced, expert, max], description: Empty when a model was imposed.}
               requested_level: {type: string, nullable: true, description: Cognitive level explicitly requested when this session was spawned.}
               model: {type: string}
               effort: {type: string}
@@ -21553,7 +21549,7 @@ components:
               type: object
             state:
               type: string
-              enum: [no, yes]
+              enum: ['no', 'yes']
         quotas:
           type: array
           items:

@@ -13,6 +13,7 @@ const (
 func AllChoiceKinds() []ChoiceKind {
 	return []ChoiceKind{
 		ChoiceKindRepository,
+		ChoiceKindRepositoryZdr,
 		ChoiceKindRoot,
 		ChoiceKindTool,
 		ChoiceKindToolAccount,
@@ -122,32 +123,6 @@ func AllDeliverers() []Deliverer { return []Deliverer{DelivererConnector} }
 
 // Valid reports whether d is one of the closed list.
 func (d Deliverer) Valid() bool { return inList(d, AllDeliverers()) }
-
-// ModelRole is the role of a model in the UI model selection.
-type ModelRole string
-
-// Model roles.
-const (
-	ModelRoleAgent       ModelRole = "agent"
-	ModelRoleCoordinator ModelRole = "coordinator"
-	ModelRoleExpert      ModelRole = "expert"
-	ModelRoleHelper      ModelRole = "helper"
-	ModelRoleNoOneElse   ModelRole = "no one else"
-)
-
-// AllModelRoles returns every model role.
-func AllModelRoles() []ModelRole {
-	return []ModelRole{
-		ModelRoleAgent,
-		ModelRoleCoordinator,
-		ModelRoleExpert,
-		ModelRoleHelper,
-		ModelRoleNoOneElse,
-	}
-}
-
-// Valid reports whether r is one of the closed list.
-func (r ModelRole) Valid() bool { return inList(r, AllModelRoles()) }
 
 // HealthStatus is the overall status reported by GET /api/v3/health.
 type HealthStatus string
