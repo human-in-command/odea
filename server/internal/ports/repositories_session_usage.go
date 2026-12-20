@@ -83,6 +83,16 @@ type OwnerAccountUsageSummary struct {
 	ByProvider map[string]AccountUsageSummary
 }
 
+// HandoffUsageRow is one handoff of an owner reduced to what the usage screen
+// counts: how it started (trigger_kind), how far it went (state) and when.
+type HandoffUsageRow struct {
+	TriggerKind string
+	State       string
+	EndMode     string
+	RequestedAt time.Time
+	DoneAt      *time.Time
+}
+
 // SessionUsageRepository loads the durable state required by the UI usage
 // and quotas/subscriptions endpoints.
 type SessionUsageRepository interface {
@@ -96,4 +106,5 @@ type SessionUsageRepository interface {
 	ListSessionMessageCounts(ctx context.Context, sessionIDs []int64, since, until time.Time) (map[int64]SessionMessageCounts, error)
 	ListOwnerQuotaHistoryInRange(ctx context.Context, ownerUserID int64, since, until time.Time) ([]domain.QuotaHistorySample, error)
 	ListOwnerAccountUsageSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerAccountUsageSummary, error)
+	ListOwnerHandoffUsage(ctx context.Context, ownerUserID int64, since, until time.Time) ([]HandoffUsageRow, error)
 }

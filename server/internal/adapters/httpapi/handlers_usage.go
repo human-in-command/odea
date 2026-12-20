@@ -25,6 +25,8 @@ type usageComputedView struct {
 	// loadErr is set when the usage snapshot could not be read. Unknown must
 	// not look like "no usage": GET /api/v3/usage returns it as an error.
 	loadErr error
+	// handoffs is nil when the handoffs could not be read: unknown, not "none".
+	handoffs *apiv3.UsageHandoffsSummary
 }
 
 func (rt *Router) requireUsageActor(r *http.Request) (domain.Actor, error) {
@@ -217,7 +219,25 @@ func (rt *Router) computeUsageView(
 	}
 
 	view.screen = domain.BuildUsageScreen(win, filters, domainInputs, view.snap.RepoSlots)
+	if view.snap.HandoffsLoaded {
+		hs := domain.BuildUsageHandoffs(usageHandoffInputs(view.snap.Handoffs), filters.Since, filters.Until)
+		view.handoffs = &hs
+	}
 	return view
+}
+
+func usageHandoffInputs(rows []ports.HandoffUsageRow) []domain.UsageHandoffInput {
+	out := make([]domain.UsageHandoffInput, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, domain.UsageHandoffInput{
+			Trigger:     domain.HandoffTrigger(r.TriggerKind),
+			State:       domain.HandoffState(r.State),
+			EndMode:     r.EndMode,
+			RequestedAt: r.RequestedAt,
+			DoneAt:      r.DoneAt,
+		})
+	}
+	return out
 }
 
 func buildUsageScreenInputs(
@@ -331,6 +351,7 @@ func (rt *Router) handleUsage(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, apiv3.UsageResponse{
 		Now:      now.Format(time.RFC3339Nano),
 		Filter:   view.screen.Filter,
+		Handoffs: view.handoffs,
 		Rhythm:   view.screen.Rhythm,
 		Compare:  view.screen.Compare,
 		Sessions: sessions,

@@ -104,6 +104,10 @@ func (r *sessionUsageStubRepo) ListOwnerAccountUsageSummary(context.Context, int
 	return r.accountSummary, nil
 }
 
+func (r *sessionUsageStubRepo) ListOwnerHandoffUsage(context.Context, int64, time.Time, time.Time) ([]ports.HandoffUsageRow, error) {
+	return nil, nil
+}
+
 func TestGetUIUsageSnapshotEmptySessionsSkipsSecondaryReads(t *testing.T) {
 	t.Parallel()
 	oldest := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)

@@ -153,7 +153,8 @@ type UsageSleepSummary struct {
 }
 
 // UsageHandoffsSummary carries handoff counts by cause and separate sleep/wake
-// counts over the trailing 24 hours.
+// counts over [since, until), the span of the usage query. A cause with no
+// recorded handoff has no row; a quota cause is not recorded, so it never has one.
 type UsageHandoffsSummary struct {
 	Since           string                   `json:"since"`
 	Until           string                   `json:"until"`

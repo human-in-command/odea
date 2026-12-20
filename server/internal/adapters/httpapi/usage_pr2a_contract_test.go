@@ -68,6 +68,10 @@ func (r *pr2aStubUsageRepo) ListOwnerAccountUsageSummary(context.Context, int64,
 	return ports.OwnerAccountUsageSummary{}, nil
 }
 
+func (r *pr2aStubUsageRepo) ListOwnerHandoffUsage(context.Context, int64, time.Time, time.Time) ([]ports.HandoffUsageRow, error) {
+	return nil, nil
+}
+
 func newUsageTestRouter(repo *pr2aStubUsageRepo, now time.Time, spaces map[int64]domain.SpaceSet) *Router {
 	sessSvc := app.NewSessionService(nil, repo, nil, nil, "test")
 	return &Router{

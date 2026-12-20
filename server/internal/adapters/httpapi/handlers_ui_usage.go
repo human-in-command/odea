@@ -124,6 +124,7 @@ func (rt *Router) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		MeasuredSince:   usageTimeStrPtr(view.snap.MeasuredSince),
 		CacheEfficiency: domain.AggregateToolCacheEfficiency(toolCacheInputs),
 		Filter:          &filterOut,
+		Handoffs:        view.handoffs,
 		Rhythm:          &rhythmOut,
 		Compare:         &compareOut,
 	})

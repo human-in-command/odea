@@ -31,6 +31,10 @@ type UIUsageSnapshot struct {
 	MessageCounts  map[int64]ports.SessionMessageCounts
 	QuotaHistory   []domain.QuotaHistorySample
 	MeasuredSince  *time.Time
+	// Handoffs are the owner's handoffs requested in the window. They are only
+	// meaningful when HandoffsLoaded: a failed read is unknown, not "none".
+	Handoffs       []ports.HandoffUsageRow
+	HandoffsLoaded bool
 }
 
 // GetUIUsageSnapshot loads repository colors, usage sessions, spawn metadata,
@@ -90,6 +94,11 @@ func (s *SessionService) GetUIUsageSnapshot(
 
 	if qh, err := s.sessions.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, since, until); err == nil {
 		snap.QuotaHistory = qh
+	}
+
+	if hs, err := s.sessions.ListOwnerHandoffUsage(ctx, ownerUserID, since, until); err == nil {
+		snap.Handoffs = hs
+		snap.HandoffsLoaded = true
 	}
 
 	return snap, nil

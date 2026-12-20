@@ -37,6 +37,10 @@ func (r *f1StubSessionRepo) ListOwnerQuotaHistoryInRange(context.Context, int64,
 func (r *f1StubSessionRepo) ListOwnerAccountUsageSummary(context.Context, int64, time.Time) (ports.OwnerAccountUsageSummary, error) {
 	return ports.OwnerAccountUsageSummary{}, nil
 }
+
+func (r *f1StubSessionRepo) ListOwnerHandoffUsage(context.Context, int64, time.Time, time.Time) ([]ports.HandoffUsageRow, error) {
+	return nil, nil
+}
 func (r *f1StubSessionRepo) ListUsageCacheMinutes(context.Context, []int64, time.Time, time.Time) (map[int64][]domain.UsageCacheMinute, error) {
 	return nil, nil
 }

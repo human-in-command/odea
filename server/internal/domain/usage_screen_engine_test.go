@@ -365,3 +365,42 @@ func measuresEqual(a, b apiv3.UsageMeasureTotals) bool {
 		eqPtr(a.Output, b.Output) && a.OutputPartial == b.OutputPartial &&
 		eqPtr(a.TotalInput, b.TotalInput) && a.TotalInputPartial == b.TotalInputPartial
 }
+
+func TestBuildUsageHandoffsByCauseWithSleepApart(t *testing.T) {
+	t.Parallel()
+
+	since := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	until := since.Add(24 * time.Hour)
+	done := func(d time.Duration) *time.Time { v := since.Add(time.Hour + d); return &v }
+	rows := []UsageHandoffInput{
+		{Trigger: HandoffTriggerAuto, State: HandoffStateDone, RequestedAt: since.Add(time.Hour), DoneAt: done(60 * time.Second)},
+		{Trigger: HandoffTriggerAuto, State: HandoffStateDone, RequestedAt: since.Add(time.Hour), DoneAt: done(120 * time.Second)},
+		{Trigger: HandoffTriggerAuto, State: HandoffStateAbandoned, RequestedAt: since.Add(2 * time.Hour)},
+		{Trigger: HandoffTriggerManual, State: HandoffStateDone, RequestedAt: since.Add(time.Hour), DoneAt: done(30 * time.Second)},
+		{Trigger: HandoffTriggerManual, State: HandoffStateLaunch, RequestedAt: since.Add(3 * time.Hour)}, // open: not counted yet
+		{Trigger: HandoffTriggerManual, State: HandoffStateDone, RequestedAt: since.Add(-time.Hour), DoneAt: done(0)}, // before span
+		{Trigger: HandoffTriggerHibernate, State: HandoffStateDone, RequestedAt: since.Add(time.Hour)},
+		{Trigger: HandoffTriggerHibernate, State: HandoffStateAbandoned, RequestedAt: since.Add(time.Hour)},
+		{Trigger: HandoffTriggerHibernate, State: HandoffStateHibernated, EndMode: "closed", RequestedAt: since.Add(time.Hour)},
+	}
+	got := BuildUsageHandoffs(rows, since, until)
+	if got.Succeeded != 3 || got.Failed != 1 {
+		t.Fatalf("totals = %d/%d, want 3 succeeded and 1 failed (sleep excluded)", got.Succeeded, got.Failed)
+	}
+	if got.MedianDurationS == nil || *got.MedianDurationS != 60 {
+		t.Fatalf("median = %v, want 60 (of 30, 60, 120)", got.MedianDurationS)
+	}
+	if len(got.ByCause) != 2 || got.ByCause[0].Cause != apiv3.UsageHandoffCauseContext || got.ByCause[1].Cause != apiv3.UsageHandoffCauseManual {
+		t.Fatalf("by_cause = %+v, want context then manual only (quota is not recorded)", got.ByCause)
+	}
+	if c := got.ByCause[0]; c.Succeeded != 2 || c.Failed != 1 || c.MedianDurationS == nil || *c.MedianDurationS != 90 {
+		t.Fatalf("context = %+v, want 2/1 with median 90", c)
+	}
+	if s := got.Sleep; s.Hibernated != 3 || s.Woken != 1 || s.WakeFailed != 1 || s.Closed != 1 {
+		t.Fatalf("sleep = %+v, want 3 hibernated, 1 woken, 1 wake_failed, 1 closed", s)
+	}
+	empty := BuildUsageHandoffs(nil, since, until)
+	if empty.MedianDurationS != nil || len(empty.ByCause) != 0 || empty.Succeeded != 0 {
+		t.Fatalf("empty = %+v, want no rows and a null median", empty)
+	}
+}
