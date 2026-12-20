@@ -13,19 +13,19 @@ import (
 // the former map encoder used.
 type forYouHandoffJSON struct {
 	forYouSpaces
-	AbandonedAt *string             `json:"abandoned_at"`
-	DoneAt      *string             `json:"done_at"`
-	Feedback    string              `json:"feedback"`
-	ID          int64               `json:"id"`
-	Previous    forYouSessionRef    `json:"previous"`
-	Reason      string              `json:"reason"`
-	RequestedAt string              `json:"requested_at"`
-	Requester   string              `json:"requester"`
-	SessionCode string              `json:"session_code"`
-	SessionID   int64               `json:"session_id"`
-	State       domain.HandoffState `json:"state"`
-	Successor   *forYouSessionRef   `json:"successor"`
-	TriggerKind string              `json:"trigger_kind"`
+	AbandonedAt *string               `json:"abandoned_at"`
+	DoneAt      *string               `json:"done_at"`
+	Feedback    string                `json:"feedback"`
+	ID          int64                 `json:"id"`
+	Previous    forYouSessionRef      `json:"previous"`
+	Reason      string                `json:"reason"`
+	RequestedAt string                `json:"requested_at"`
+	Requester   string                `json:"requester"`
+	SessionCode string                `json:"session_code"`
+	SessionID   int64                 `json:"session_id"`
+	State       domain.HandoffState   `json:"state"`
+	Successor   *forYouSessionRef     `json:"successor"`
+	TriggerKind domain.HandoffTrigger `json:"trigger_kind"`
 }
 
 // forYouSessionRef names a session in a handoff card.
@@ -77,7 +77,7 @@ func handoffCardOf(h ports.UIUnseenHandoff, hm handoffMeta) forYouHandoffJSON {
 		SessionCode: h.SessionCode,
 		SessionID:   h.SessionID,
 		State:       domain.HandoffState(h.State),
-		TriggerKind: h.TriggerKind,
+		TriggerKind: domain.HandoffTrigger(h.TriggerKind),
 	}
 	if h.State == "done" {
 		card.Feedback = "silent"

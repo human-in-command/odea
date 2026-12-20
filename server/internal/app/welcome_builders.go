@@ -380,7 +380,7 @@ func welcomeMandateForRow(r ports.WelcomeOpenThreadRow, detail domain.SessionDet
 	if holder == "" {
 		return nil
 	}
-	return &domain.WelcomeMandate{Holder: holder, Mode: r.MandateMode}
+	return &domain.WelcomeMandate{Holder: holder, Mode: domain.ThreadMandateMode(r.MandateMode)}
 }
 
 func welcomeUnreadThreads(rows []ports.WelcomeOpenThreadRow) ([]domain.WelcomeCompactThread, int) {

@@ -3,6 +3,8 @@ package httpapi
 import (
 	"net/http"
 	"strings"
+
+	"odea/server/internal/domain"
 )
 
 type teamMemberAddedJSON struct {
@@ -23,8 +25,8 @@ type orgMemberRemovedJSON struct {
 }
 
 type orgAccountStateJSON struct {
-	Login string `json:"login"`
-	State string `json:"state"`
+	Login string                 `json:"login"`
+	State domain.OrgAccountState `json:"state"`
 }
 
 func (rt *Router) handleUIAddTeamMember(w http.ResponseWriter, r *http.Request) {
@@ -167,6 +169,6 @@ func (rt *Router) handleUISetAccountState(w http.ResponseWriter, r *http.Request
 	}
 	WriteJSON(w, http.StatusOK, orgAccountStateJSON{
 		Login: login,
-		State: targetState,
+		State: domain.OrgAccountState(targetState),
 	})
 }

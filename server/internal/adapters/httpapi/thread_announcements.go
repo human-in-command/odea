@@ -17,14 +17,14 @@ type announcementTakenBy interface {
 // anyone. taken_by is the taker's identity object, or only their session id
 // when the agent is unknown; null while the announcement is open.
 type announcementResponse struct {
-	Mine           bool                 `json:"mine"`
-	State          string               `json:"state"`
-	TakenAt        *string              `json:"taken_at"`
-	TakenBy        announcementTakenBy  `json:"taken_by"`
-	TakenByAgent   *int64               `json:"taken_by_agent"`
-	TakenBySession *int64               `json:"taken_by_session"`
-	Team           announcementTeamJSON `json:"team"`
-	TeamID         int64                `json:"team_id"`
+	Mine           bool                         `json:"mine"`
+	State          domain.AnnouncementWireState `json:"state"`
+	TakenAt        *string                      `json:"taken_at"`
+	TakenBy        announcementTakenBy          `json:"taken_by"`
+	TakenByAgent   *int64                       `json:"taken_by_agent"`
+	TakenBySession *int64                       `json:"taken_by_session"`
+	Team           announcementTeamJSON         `json:"team"`
+	TeamID         int64                        `json:"team_id"`
 }
 
 // announcementTakenBySession is taken_by when the taking agent could not be loaded.

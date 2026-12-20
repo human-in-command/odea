@@ -133,15 +133,15 @@ type uiAvailabilityActivityJSON struct {
 }
 
 type uiAvailabilityActivityItemJSON struct {
-	MessageID int64                           `json:"message_id"`
-	Role      domain.AvailabilityActivityRole `json:"role"`
-	State     string                          `json:"state"`
-	At        string                          `json:"at"`
-	Subject   string                          `json:"subject"`
-	Excerpt   string                          `json:"excerpt"`
-	Author    uiActivityPartyJSON             `json:"author"`
-	Taker     *uiActivityPartyJSON            `json:"taker"`
-	ThreadID  int64                           `json:"thread_id"`
+	MessageID int64                            `json:"message_id"`
+	Role      domain.AvailabilityActivityRole  `json:"role"`
+	State     domain.AvailabilityActivityState `json:"state"`
+	At        string                           `json:"at"`
+	Subject   string                           `json:"subject"`
+	Excerpt   string                           `json:"excerpt"`
+	Author    uiActivityPartyJSON              `json:"author"`
+	Taker     *uiActivityPartyJSON             `json:"taker"`
+	ThreadID  int64                            `json:"thread_id"`
 }
 
 func (rt *Router) handleUIAvailabilityActivity(w http.ResponseWriter, r *http.Request) {
@@ -177,7 +177,7 @@ func (rt *Router) handleUIAvailabilityActivity(w http.ResponseWriter, r *http.Re
 		items = append(items, uiAvailabilityActivityItemJSON{
 			MessageID: it.MessageID,
 			Role:      domain.AvailabilityActivityRole(it.Role),
-			State:     it.State,
+			State:     domain.AvailabilityActivityState(it.State),
 			At:        it.At.UTC().Format(time.RFC3339Nano),
 			Subject:   it.Subject,
 			Excerpt:   it.Excerpt,

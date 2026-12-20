@@ -307,7 +307,7 @@ func (rt *Router) handleProjectsSummary(w http.ResponseWriter, r *http.Request) 
 			DisplayName:     it.DisplayName,
 			Title:           it.Title,
 			Mission:         it.Mission,
-			Status:          it.Status,
+			Status:          domain.ProjectStatus(it.Status),
 			ProjectKey:      it.ProjectKey,
 			CurrentVersion:  it.CurrentVersion,
 			ModifiedAt:      nullableTimeStr(it.ModifiedAt),
@@ -402,23 +402,23 @@ type projectListPayload struct {
 }
 
 type projectSummaryJSON struct {
-	ID              int64          `json:"id"`
-	CanonicalKey    string         `json:"canonical_key"`
-	KeyAliases      []string       `json:"key_aliases"`
-	DisplayName     string         `json:"display_name"`
-	Title           string         `json:"title"`
-	Mission         string         `json:"mission"`
-	Status          string         `json:"status"`
-	ProjectKey      *string        `json:"project_key"`
-	CurrentVersion  int            `json:"current_version"`
-	ModifiedAt      *string        `json:"modified_at"`
-	VerifiedAt      *string        `json:"verified_at"`
-	Stale           bool           `json:"stale"`
-	Mark            *string        `json:"mark"`
-	OpenDriftsCount int            `json:"open_drifts_count"`
-	Spaces          []string       `json:"spaces"`
-	AllSpaces       bool           `json:"all_spaces"`
-	Presences       []presenceJSON `json:"presences"`
+	ID              int64                `json:"id"`
+	CanonicalKey    string               `json:"canonical_key"`
+	KeyAliases      []string             `json:"key_aliases"`
+	DisplayName     string               `json:"display_name"`
+	Title           string               `json:"title"`
+	Mission         string               `json:"mission"`
+	Status          domain.ProjectStatus `json:"status"`
+	ProjectKey      *string              `json:"project_key"`
+	CurrentVersion  int                  `json:"current_version"`
+	ModifiedAt      *string              `json:"modified_at"`
+	VerifiedAt      *string              `json:"verified_at"`
+	Stale           bool                 `json:"stale"`
+	Mark            *string              `json:"mark"`
+	OpenDriftsCount int                  `json:"open_drifts_count"`
+	Spaces          []string             `json:"spaces"`
+	AllSpaces       bool                 `json:"all_spaces"`
+	Presences       []presenceJSON       `json:"presences"`
 }
 
 type projectsSummaryPayload struct {

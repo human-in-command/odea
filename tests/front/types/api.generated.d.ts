@@ -336,7 +336,7 @@ export interface AgentIdentityResponse {
 export interface AlertJSON {
   id: number;
   repository_id: number;
-  kind: string;
+  kind: DomainRepositoryAlertKind;
   base_version: number | null;
   new_version: number | null;
   actor_label: string;
@@ -365,7 +365,7 @@ export interface AnnouncementReleasedJSON {
 /** Go: odea/server/internal/adapters/httpapi.announcementResponse */
 export interface AnnouncementResponse {
   mine: boolean;
-  state: string;
+  state: DomainAnnouncementWireState;
   taken_at: string | null;
   taken_by: AnnouncementTakenBy;
   taken_by_agent: number | null;
@@ -521,7 +521,7 @@ export interface AttachmentListResponse {
 /** Go: odea/server/internal/adapters/httpapi.attachmentPreviewFallbackResponse */
 export interface AttachmentPreviewFallbackResponse {
   id: number;
-  state: string;
+  state: DomainAttachmentPreviewState;
   reason: string;
   content_type: string;
   size: number;
@@ -531,9 +531,9 @@ export interface AttachmentPreviewFallbackResponse {
 /** Go: odea/server/internal/adapters/httpapi.attachmentPreviewImageResponse */
 export interface AttachmentPreviewImageResponse {
   id: number;
-  state: string;
+  state: DomainAttachmentPreviewState;
   image: AttachmentPreviewSize;
-  kind: string;
+  kind: DomainAttachmentPreviewKind;
   format: string;
   width: number;
   height: number;
@@ -552,9 +552,9 @@ export interface AttachmentPreviewPDF {
 /** Go: odea/server/internal/adapters/httpapi.attachmentPreviewPDFResponse */
 export interface AttachmentPreviewPDFResponse {
   id: number;
-  state: string;
+  state: DomainAttachmentPreviewState;
   pdf: AttachmentPreviewPDF;
-  kind: string;
+  kind: DomainAttachmentPreviewKind;
   content_type: string;
   size: number;
   name: string;
@@ -563,7 +563,7 @@ export interface AttachmentPreviewPDFResponse {
 /** Go: odea/server/internal/adapters/httpapi.attachmentPreviewRefusalResponse */
 export interface AttachmentPreviewRefusalResponse {
   id: number;
-  state: string;
+  state: DomainAttachmentPreviewState;
   reason: string;
 }
 
@@ -577,9 +577,9 @@ export interface AttachmentPreviewSize {
 /** Go: odea/server/internal/adapters/httpapi.attachmentPreviewUnavailableKindResponse */
 export interface AttachmentPreviewUnavailableKindResponse {
   id: number;
-  state: string;
+  state: DomainAttachmentPreviewState;
   reason: string;
-  kind: string;
+  kind: DomainAttachmentPreviewKind;
   content_type: string;
   size: number;
   name: string;
@@ -595,9 +595,9 @@ export interface AttachmentPreviewVideo {
 /** Go: odea/server/internal/adapters/httpapi.attachmentPreviewVideoResponse */
 export interface AttachmentPreviewVideoResponse {
   id: number;
-  state: string;
+  state: DomainAttachmentPreviewState;
   video: AttachmentPreviewVideo;
-  kind: string;
+  kind: DomainAttachmentPreviewKind;
   content_type: string;
   size: number;
   name: string;
@@ -625,9 +625,9 @@ export interface AttachmentPreviewZipEntry {
 /** Go: odea/server/internal/adapters/httpapi.attachmentPreviewZipResponse */
 export interface AttachmentPreviewZipResponse {
   id: number;
-  state: string;
+  state: DomainAttachmentPreviewState;
   zip: AttachmentPreviewZip;
-  kind: string;
+  kind: DomainAttachmentPreviewKind;
   entries: AttachmentPreviewZipEntry[] | null;
   count: number;
   content_type: string;
@@ -1271,7 +1271,7 @@ export interface DeckDetailResponse {
   choices: DeckChoiceResponse[] | null;
   laid_out: boolean;
   audience: DomainDocumentAudience;
-  state: string;
+  state: DomainDeckState;
   round: number;
   ready_at: string | null;
   reviewed_at: string | null;
@@ -1330,7 +1330,7 @@ export interface DeckFileResponse {
 /** Go: odea/server/internal/adapters/httpapi.deckHumanState */
 export interface DeckHumanState {
   human: string | null;
-  state: string;
+  state: DomainHumanReadState;
   comment: string | null;
   opened_at: string | null;
   filed_at: string | null;
@@ -1407,7 +1407,7 @@ export interface DeckLifecycleResponse {
   choices: DeckChoiceResponse[] | null;
   laid_out: boolean;
   audience: DomainDocumentAudience;
-  state: string;
+  state: DomainDeckState;
   round: number;
   ready_at: string | null;
   reviewed_at: string | null;
@@ -1443,7 +1443,7 @@ export interface DeckListItemResponse {
   choices: DeckChoiceResponse[] | null;
   laid_out: boolean;
   audience: DomainDocumentAudience;
-  state: string;
+  state: DomainDeckState;
   round: number;
   ready_at: string | null;
   reviewed_at: string | null;
@@ -1538,7 +1538,7 @@ export interface DeckResponse {
   choices: DeckChoiceResponse[] | null;
   laid_out: boolean;
   audience: DomainDocumentAudience;
-  state: string;
+  state: DomainDeckState;
   round: number;
   ready_at: string | null;
   reviewed_at: string | null;
@@ -1759,7 +1759,7 @@ export interface DocumentDetailResponse {
 /** Go: odea/server/internal/adapters/httpapi.documentHumanState */
 export interface DocumentHumanState {
   human: string | null;
-  state: string;
+  state: DomainHumanReadState;
   comment: string | null;
   opened_at: string | null;
   filed_at: string | null;
@@ -1862,6 +1862,9 @@ export interface DomainAccountQuotaDelta {
 /** Go: odea/server/internal/domain.AnnouncementState */
 export type DomainAnnouncementState = 'active' | 'done' | 'stopped' | 'withdrawn';
 
+/** Go: odea/server/internal/domain.AnnouncementWireState */
+export type DomainAnnouncementWireState = 'open' | 'taken';
+
 /** Go: odea/server/internal/domain.AttachedDocSummary */
 export interface DomainAttachedDocSummary {
   id: number;
@@ -1869,8 +1872,20 @@ export interface DomainAttachedDocSummary {
   access_mode: string;
 }
 
+/** Go: odea/server/internal/domain.AttachmentPreviewKind */
+export type DomainAttachmentPreviewKind = 'image' | 'pdf' | 'video' | 'zip';
+
+/** Go: odea/server/internal/domain.AttachmentPreviewState */
+export type DomainAttachmentPreviewState = 'ready' | 'unavailable';
+
+/** Go: odea/server/internal/domain.AuthFactorKind */
+export type DomainAuthFactorKind = 'code' | 'passkey';
+
 /** Go: odea/server/internal/domain.AvailabilityActivityRole */
 export type DomainAvailabilityActivityRole = 'announcer' | 'taker';
+
+/** Go: odea/server/internal/domain.AvailabilityActivityState */
+export type DomainAvailabilityActivityState = 'open' | 'released' | 'revoked' | 'taken';
 
 /** Go: odea/server/internal/domain.AvailabilityDirection */
 export type DomainAvailabilityDirection = 'both' | 'listen' | 'open';
@@ -2120,6 +2135,9 @@ export type DomainDeckFeedbackState = 'filed' | 'modified' | 'open';
 /** Go: odea/server/internal/domain.DeckNature */
 export type DomainDeckNature = 'decide' | 'read';
 
+/** Go: odea/server/internal/domain.DeckState */
+export type DomainDeckState = 'draft' | 'ready' | 'reviewed';
+
 /** Go: odea/server/internal/domain.Deliverer */
 export type DomainDeliverer = 'connector';
 
@@ -2172,6 +2190,9 @@ export interface DomainDocumentRemarkEvent {
   document_id?: number;
   title: string;
 }
+
+/** Go: odea/server/internal/domain.DriftKind */
+export type DomainDriftKind = 'domain' | 'k3s_namespace' | 'other' | 'port' | 'systemd_unit' | 'timer';
 
 /** Go: odea/server/internal/domain.EndDoneEvent */
 export interface DomainEndDoneEvent {
@@ -2228,6 +2249,9 @@ export interface DomainGatewayEventDetail {
   never_joined?: boolean;
   step: DomainGatewayStep;
 }
+
+/** Go: odea/server/internal/domain.GatewayPresenceState */
+export type DomainGatewayPresenceState = 'active' | 'never' | 'seen' | 'silent';
 
 /** Go: odea/server/internal/domain.GatewayProposalDecidedEvent */
 export interface DomainGatewayProposalDecidedEvent {
@@ -2333,6 +2357,9 @@ export interface DomainHandoffDetail {
 /** Go: odea/server/internal/domain.HealthStatus */
 export type DomainHealthStatus = 'degraded' | 'ok';
 
+/** Go: odea/server/internal/domain.HumanReadState */
+export type DomainHumanReadState = 'filed' | 'new' | 'open';
+
 /** Go: odea/server/internal/domain.InviteApprovalAction */
 export type DomainInviteApprovalAction = 'lend_team' | 'thread_only';
 
@@ -2376,6 +2403,9 @@ export interface DomainInviteRefusedEvent {
   owner_user_id?: number;
   requester_handle?: string;
 }
+
+/** Go: odea/server/internal/domain.InviteStatus */
+export type DomainInviteStatus = 'pending_owner_approval' | 'waiting_for_session';
 
 /** Go: odea/server/internal/domain.InvitedEvent */
 export interface DomainInvitedEvent {
@@ -2516,6 +2546,9 @@ export interface DomainLevelFallback {
   reason: string;
 }
 
+/** Go: odea/server/internal/domain.MachineKind */
+export type DomainMachineKind = 'application' | 'machine';
+
 /** Go: odea/server/internal/domain.MandateEvent */
 export interface DomainMandateEvent {
   actor: DomainEventActor;
@@ -2536,7 +2569,7 @@ export interface DomainMeasuredPresence {
 export type DomainMessageDisplay = 'inline' | 'large';
 
 /** Go: odea/server/internal/domain.MessageEvent */
-export type DomainMessageEvent = 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'goal' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
+export type DomainMessageEvent = 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'closed_no_agent' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'gateway_proposal' | 'gateway_proposal_decided' | 'goal' | 'invite_approved' | 'invite_pending' | 'invite_refused' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'question_reminder' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'secret_for_human' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
 
 /** Go: odea/server/internal/domain.ModelRole */
 export type DomainModelRole = 'agent' | 'coordinator' | 'expert' | 'helper' | 'no one else';
@@ -2560,6 +2593,9 @@ export interface DomainOpenedEvent {
   with?: string[];
 }
 
+/** Go: odea/server/internal/domain.OrgAccountState */
+export type DomainOrgAccountState = 'active' | 'suspended';
+
 /** Go: odea/server/internal/domain.OutputSchema */
 export interface DomainOutputSchema {
   type?: string;
@@ -2578,16 +2614,19 @@ export type DomainParticipantRole = 'creator' | 'member';
 export type DomainPermissionDecision = 'allow' | 'deny';
 
 /** Go: odea/server/internal/domain.PermissionRequestState */
-export type DomainPermissionRequestState = 'allowed' | 'answered_elsewhere' | 'denied' | 'expired' | 'open' | 'withdrawn';
+export type DomainPermissionRequestState = 'allowed' | 'answered_elsewhere' | 'cancelled' | 'denied' | 'expired' | 'open' | 'withdrawn';
 
 /** Go: odea/server/internal/domain.PreflightIssue */
 export interface DomainPreflightIssue {
   field: string;
-  kind: string;
+  kind: DomainPreflightIssueKind;
   matched: string;
   message: string;
   suggestion: string;
 }
+
+/** Go: odea/server/internal/domain.PreflightIssueKind */
+export type DomainPreflightIssueKind = 'agent_handle' | 'domain' | 'forge_host' | 'ip_address' | 'machine_name' | 'other_repository' | 'path' | 'port' | 'repository_key';
 
 /** Go: odea/server/internal/domain.PresenceState */
 export type DomainPresenceState = 'available' | 'away' | 'busy';
@@ -2604,6 +2643,9 @@ export interface DomainProjectActivity {
   recent_threads: number;
   last_activity_at: string | null;
 }
+
+/** Go: odea/server/internal/domain.ProjectStatus */
+export type DomainProjectStatus = 'active' | 'archived';
 
 /** Go: odea/server/internal/domain.PulseState */
 export type DomainPulseState = 'alive_busy' | 'alive_idle';
@@ -2685,6 +2727,9 @@ export interface DomainRepoMachineSummary {
   online: boolean;
 }
 
+/** Go: odea/server/internal/domain.RepositoryAlertKind */
+export type DomainRepositoryAlertKind = 'conflicting_edits' | 'dispute_unanswered' | 'human_version_modified';
+
 /** Go: odea/server/internal/domain.RequestWithdrawnEvent */
 export interface DomainRequestWithdrawnEvent {
   actor: DomainEventActor;
@@ -2763,6 +2808,9 @@ export interface DomainSessionIgnoredField {
 /** Go: odea/server/internal/domain.SessionStartOutcome */
 export type DomainSessionStartOutcome = 'attached' | 'created' | 'resumed';
 
+/** Go: odea/server/internal/domain.SheetAuthorKind */
+export type DomainSheetAuthorKind = 'agent' | 'human' | 'import';
+
 /** Go: odea/server/internal/domain.ShowableSheet */
 export interface DomainShowableSheet {
   title: string;
@@ -2771,7 +2819,7 @@ export interface DomainShowableSheet {
   what_to_ask: string[] | null;
   responsibilities: string;
   out_of_scope: string[] | null;
-  status?: string;
+  status?: DomainProjectStatus;
 }
 
 /** Go: odea/server/internal/domain.TaskContract */
@@ -2786,7 +2834,7 @@ export type DomainTaskDeliveryStatus = 'blocked' | 'delivered';
 export type DomainTerminateMode = 'agora_seul' | 'none' | 'process';
 
 /** Go: odea/server/internal/domain.ThreadClosedReason */
-export type DomainThreadClosedReason = 'operator' | 'voluntary';
+export type DomainThreadClosedReason = 'cold' | 'no_agent' | 'operator' | 'voluntary';
 
 /** Go: odea/server/internal/domain.ThreadEntry */
 export type DomainThreadEntry = 'availability' | 'free' | 'participant' | 'request';
@@ -2796,6 +2844,12 @@ export type DomainThreadEvent = DomainBlockRemarkEvent | DomainBlockStatusEvent 
 
 /** Go: odea/server/internal/domain.ThreadMandateMode */
 export type DomainThreadMandateMode = 'fixed' | 'floating';
+
+/** Go: odea/server/internal/domain.ThreadMarkKind */
+export type DomainThreadMarkKind = 'background' | 'pin' | 'waiting';
+
+/** Go: odea/server/internal/domain.ThreadSheetState */
+export type DomainThreadSheetState = 'approved' | 'hidden' | 'not_showable' | 'pending';
 
 /** Go: odea/server/internal/domain.ThreadTier */
 export type DomainThreadTier = 'archived' | 'cold' | 'fresh' | 'warm';
@@ -3008,14 +3062,17 @@ export interface DomainWelcomeInvitation {
 /** Go: odea/server/internal/domain.WelcomeMandate */
 export interface DomainWelcomeMandate {
   holder: string;
-  mode: string;
+  mode: DomainThreadMandateMode;
 }
 
 /** Go: odea/server/internal/domain.WelcomeRepoQuestion */
 export interface DomainWelcomeRepoQuestion {
-  kind: string;
+  kind: DomainWelcomeRepoQuestionKind;
   text: string;
 }
+
+/** Go: odea/server/internal/domain.WelcomeRepoQuestionKind */
+export type DomainWelcomeRepoQuestionKind = 'disputed' | 'machine_drift' | 'missing_sheet' | 'stale' | 'to_review';
 
 /** Go: odea/server/internal/domain.WelcomeRepository */
 export interface DomainWelcomeRepository {
@@ -3023,7 +3080,7 @@ export interface DomainWelcomeRepository {
   display_name: string;
   title: string;
   mission: string;
-  status: string;
+  status: DomainProjectStatus;
   current_version: number;
   modified_at: string | null;
   modified_date: string | null;
@@ -3155,7 +3212,7 @@ export interface DriftJSON {
   machine_id: number;
   machine: string;
   fingerprint: string;
-  kind: string;
+  kind: DomainDriftKind;
   subject: string;
   summary: string;
   details: Untyped;
@@ -3172,7 +3229,7 @@ export interface DriftPushItemJSON {
   machine_id: number;
   machine: string;
   fingerprint: string;
-  kind: string;
+  kind: DomainDriftKind;
   subject: string;
   summary: string;
   details: Untyped;
@@ -3449,7 +3506,7 @@ export interface ForYouFactorChangeJSON {
   browser: string | null;
   id: number;
   ip: string | null;
-  kind: string;
+  kind: DomainAuthFactorKind;
   label: string | null;
   origin: string | null;
   text: string;
@@ -3566,7 +3623,7 @@ export interface ForYouProjectAlertJSON {
   display_name: string;
   spaces?: string[];
   all_spaces?: boolean;
-  kind: string;
+  kind: DomainRepositoryAlertKind;
   base_version: number | null;
   new_version: number | null;
   base_author?: string;
@@ -3643,7 +3700,7 @@ export interface ForYouThreadJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.forYouThreadMark */
 export interface ForYouThreadMark {
-  kind: string;
+  kind: DomainThreadMarkKind;
   note: string | null;
   since: string;
 }
@@ -4101,7 +4158,7 @@ export interface InviteAddedPayload {
 export interface InviteOfflinePayload {
   added: boolean;
   pending_invitation: boolean;
-  status: string;
+  status: DomainInviteStatus;
   invitation_id: number;
   thread_id: number;
   expires_at: string;
@@ -4113,7 +4170,7 @@ export interface InviteOfflinePayload {
 export interface InvitePendingPayload {
   pending: boolean;
   pending_invitation: boolean;
-  status: string;
+  status: DomainInviteStatus;
   invite_id: number;
   thread_id: number;
   participant: PendingParticipantJSON;
@@ -4542,7 +4599,7 @@ export interface MachineInventoryJSON {
 export interface MachineJSON {
   id: number;
   name: string;
-  kind: string;
+  kind: DomainMachineKind;
   online: boolean;
 }
 
@@ -5042,7 +5099,7 @@ export interface MyRequestSummaryJSON {
   statuses: RequestStatusJSON[] | null;
   recipients: RequestStatusJSON[] | null;
   open: number;
-  state: string;
+  state: DomainWelcomeRequestState;
   for_me: boolean;
 }
 
@@ -5097,7 +5154,7 @@ export interface OpenThreadToTeamJSON {
 /** Go: odea/server/internal/adapters/httpapi.orgAccountStateJSON */
 export interface OrgAccountStateJSON {
   login: string;
-  state: string;
+  state: DomainOrgAccountState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.orgCreatedJSON */
@@ -5435,7 +5492,7 @@ export interface ProjectSummaryJSON {
   display_name: string;
   title: string;
   mission: string;
-  status: string;
+  status: DomainProjectStatus;
   project_key: string | null;
   current_version: number;
   modified_at: string | null;
@@ -5458,7 +5515,7 @@ export interface ProjectViewJSON {
   client_zdr: boolean;
   no_supervised: boolean;
   display_name: string;
-  status: string;
+  status: DomainProjectStatus;
   current_version: number;
   modified_at: string | null;
   verified_at: string | null;
@@ -6050,7 +6107,7 @@ export interface RequestStatusResponse {
   recipient: string;
   result: string | null;
   started_at: string | null;
-  state: string;
+  state: DomainWelcomeRequestState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.requestStatusesResponse */
@@ -6370,10 +6427,10 @@ export interface SheetVersionJSON {
   what_to_ask: string[] | null;
   responsibilities: string;
   out_of_scope: string[] | null;
-  status: string;
+  status: DomainProjectStatus;
   references: DomainReferenceEntry[] | null;
   project_key: string | null;
-  author_kind: string;
+  author_kind: DomainSheetAuthorKind;
   author_label: string;
   reason: string;
   preflight_ok: boolean;
@@ -6852,7 +6909,7 @@ export interface ThreadMandateResponse {
 
 /** Go: odea/server/internal/adapters/httpapi.threadMarkResponse */
 export interface ThreadMarkResponse {
-  kind: string;
+  kind: DomainThreadMarkKind;
   note: string | null;
   since: string;
 }
@@ -6880,7 +6937,7 @@ export interface ThreadPinJSON {
 
 /** Go: odea/server/internal/adapters/httpapi.threadPinMarkJSON */
 export interface ThreadPinMarkJSON {
-  kind: string;
+  kind: DomainThreadMarkKind;
   note: string | null;
   since: string;
 }
@@ -6914,7 +6971,7 @@ export interface ThreadRequestsPayload {
 export interface ThreadSheetItemJSON {
   repository_id: number;
   display_name: string;
-  state: string;
+  state: DomainThreadSheetState;
   can_manage: boolean;
   showable_outside: boolean;
   needs_human_approval: boolean;
@@ -6927,7 +6984,7 @@ export interface ThreadSheetItemJSON {
 export interface ThreadSheetVisibilityPayload {
   thread_id: number;
   repository_id: number;
-  state: string;
+  state: DomainThreadSheetState;
   decided_at: string;
   decided_by: string;
 }
@@ -7158,7 +7215,7 @@ export interface UiAuthFactorsResponse {
 export interface UiAvailabilityActivityItemJSON {
   message_id: number;
   role: DomainAvailabilityActivityRole;
-  state: string;
+  state: DomainAvailabilityActivityState;
   at: string;
   subject: string;
   excerpt: string;
@@ -7272,7 +7329,7 @@ export interface UiForgeAliasesResponse {
 
 /** Go: odea/server/internal/adapters/httpapi.uiGatewayPresence */
 export interface UiGatewayPresence {
-  state: string;
+  state: DomainGatewayPresenceState;
   since_s: number | null;
   pace_s: number | null;
   read_up_to: number;

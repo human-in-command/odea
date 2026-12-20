@@ -509,7 +509,7 @@ type pendingParticipantJSON struct {
 type invitePendingPayload struct {
 	Pending           bool                   `json:"pending"`
 	PendingInvitation bool                   `json:"pending_invitation"`
-	Status            string                 `json:"status"`
+	Status            domain.InviteStatus    `json:"status"`
 	InviteID          int64                  `json:"invite_id"`
 	ThreadID          int64                  `json:"thread_id"`
 	Participant       pendingParticipantJSON `json:"participant"`
@@ -517,14 +517,14 @@ type invitePendingPayload struct {
 }
 
 type inviteOfflinePayload struct {
-	Added             bool       `json:"added"`
-	PendingInvitation bool       `json:"pending_invitation"`
-	Status            string     `json:"status"`
-	InvitationID      int64      `json:"invitation_id"`
-	ThreadID          int64      `json:"thread_id"`
-	ExpiresAt         string     `json:"expires_at"`
-	Warning           string     `json:"warning"`
-	Thread            threadJSON `json:"thread"`
+	Added             bool                `json:"added"`
+	PendingInvitation bool                `json:"pending_invitation"`
+	Status            domain.InviteStatus `json:"status"`
+	InvitationID      int64               `json:"invitation_id"`
+	ThreadID          int64               `json:"thread_id"`
+	ExpiresAt         string              `json:"expires_at"`
+	Warning           string              `json:"warning"`
+	Thread            threadJSON          `json:"thread"`
 }
 
 type inviteAddedPayload struct {

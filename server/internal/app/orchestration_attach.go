@@ -367,7 +367,7 @@ func (s *OrchestrationService) attachLaunchDocsInTx(txCtx context.Context, actor
 		attachedDocs = append(attachedDocs, domain.AttachedDocSummary{
 			ID:         res.DeckID,
 			Title:      res.Title,
-			AccessMode: res.EffectiveAccessMode,
+			AccessMode: domain.DeckAccessMode(res.EffectiveAccessMode),
 		})
 	}
 	return attachedDocs, nil

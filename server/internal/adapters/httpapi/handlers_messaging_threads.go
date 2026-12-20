@@ -374,7 +374,7 @@ func (rt *Router) handleInviteParticipant(w http.ResponseWriter, r *http.Request
 		WriteJSON(w, http.StatusAccepted, invitePendingPayload{
 			Pending:           true,
 			PendingInvitation: true,
-			Status:            "pending_owner_approval",
+			Status:            domain.InviteStatusPendingOwnerApproval,
 			InviteID:          res.PendingInvite.ID,
 			ThreadID:          threadID,
 			Participant: pendingParticipantJSON{
@@ -389,7 +389,7 @@ func (rt *Router) handleInviteParticipant(w http.ResponseWriter, r *http.Request
 		WriteJSON(w, http.StatusAccepted, inviteOfflinePayload{
 			Added:             false,
 			PendingInvitation: true,
-			Status:            "waiting_for_session",
+			Status:            domain.InviteStatusWaitingForSession,
 			InvitationID:      res.OfflineInvitationID,
 			ThreadID:          threadID,
 			ExpiresAt:         res.OfflineExpiresAt.UTC().Format(time.RFC3339),
