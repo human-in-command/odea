@@ -42,14 +42,6 @@ export interface ActiveAgentJSON {
   last_seen_at: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.activityAckEntryJSON */
-export interface ActivityAckEntryJSON {
-  session_id: number;
-  taken: boolean;
-  code?: DomainConnectorAckCode;
-  reason?: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.activityHistoryResponseJSON */
 export interface ActivityHistoryResponseJSON {
   now: string;
@@ -144,7 +136,6 @@ export interface ActorIdentityResponse {
   agent_type: string;
   display_name?: string;
   external?: boolean;
-  externe?: boolean;
   handle: string | null;
   machine: string | null;
   name: string;
@@ -316,7 +307,6 @@ export interface AgentIdentityResponse {
   agent_type: string;
   display_name?: string;
   external?: boolean;
-  externe?: boolean;
   handle: string | null;
   machine: string | null;
   model?: string;
@@ -408,6 +398,28 @@ export interface ApiHealthResponseJSON {
   write_checked_at: string;
   write_error: string | null;
   not_covered: string[] | null;
+}
+
+/** Go: odea/shared/apiv3.ActivityAckEntry */
+export interface Apiv3ActivityAckEntry {
+  session_id: number;
+  taken: boolean;
+  code?: Apiv3ConnectorAckCode;
+  reason?: string;
+}
+
+/** Go: odea/shared/apiv3.ConnectorAckCode */
+export type Apiv3ConnectorAckCode = 'foreign_machine' | 'session_ended' | 'unknown';
+
+/** Go: odea/shared/apiv3.ConnectorActivityResponse */
+export interface Apiv3ConnectorActivityResponse {
+  sessions: Apiv3ActivityAckEntry[] | null;
+}
+
+/** Go: odea/shared/apiv3.ConnectorFoldersResponse */
+export interface Apiv3ConnectorFoldersResponse {
+  machine: string;
+  folders: string[] | null;
 }
 
 /** Go: odea/shared/apiv3.ConnectorSessionsResponse */
@@ -514,6 +526,21 @@ export interface Apiv3Session {
 
 /** Go: odea/shared/apiv3.SessionEndReason */
 export type Apiv3SessionEndReason = 'detached' | 'expired' | 'failed' | 'handoff' | 'hibernated' | 'restarted' | 'session_left' | 'stop_requested' | 'token_revoked';
+
+/** Go: odea/shared/apiv3.SessionMetricAckEntry */
+export interface Apiv3SessionMetricAckEntry {
+  session_id: number;
+  taken: boolean;
+  code?: Apiv3ConnectorAckCode;
+  reason?: string;
+  auto_handoff_triggered?: boolean;
+  observed_compactions?: number[];
+}
+
+/** Go: odea/shared/apiv3.SessionsMetricsResponse */
+export interface Apiv3SessionsMetricsResponse {
+  sessions: Apiv3SessionMetricAckEntry[] | null;
+}
 
 /** Go: odea/shared/apiv3.WakeMode */
 export type Apiv3WakeMode = 'poll' | 'push';
@@ -1156,11 +1183,6 @@ export interface ConnectorActionsResponseJSON {
   served_version?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.connectorActivityResponseJSON */
-export interface ConnectorActivityResponseJSON {
-  sessions: ActivityAckEntryJSON[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.connectorChoicesNestedJSON */
 export interface ConnectorChoicesNestedJSON {
   tools: Record<string, DomainChoiceState> | null;
@@ -1197,12 +1219,6 @@ export interface ConnectorConfigResponseJSON {
   publication_key: string;
   served_version: string;
   confirmed: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.connectorFoldersResponseJSON */
-export interface ConnectorFoldersResponseJSON {
-  machine: string;
-  folders: string[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.connectorInstallationsResponseJSON */
@@ -2207,9 +2223,6 @@ export interface DomainConductWindowReport {
   by_agent: DomainConductAgentStats[] | null;
 }
 
-/** Go: odea/server/internal/domain.ConnectorAckCode */
-export type DomainConnectorAckCode = 'foreign_machine' | 'session_ended' | 'unknown';
-
 /** Go: odea/server/internal/domain.ConnectorIncident */
 export interface DomainConnectorIncident {
   id: number;
@@ -2234,8 +2247,8 @@ export interface DomainCreditExhaustedDetail {
   provider_label?: string;
   reason?: string;
   reset_cycle?: string;
-  reset_paris?: string;
   resets_at?: string;
+  reset_time?: string;
   session: string;
   suspended?: boolean;
   target_tool?: string;
@@ -2700,7 +2713,7 @@ export interface DomainLaunchFailedEvent {
 export type DomainLaunchFailureState = 'failed' | 'rejected';
 
 /** Go: odea/server/internal/domain.LaunchModelSource */
-export type DomainLaunchModelSource = 'agora' | 'arbitration' | 'requested' | 'tool';
+export type DomainLaunchModelSource = 'arbitration' | 'odea' | 'requested' | 'tool';
 
 /** Go: odea/server/internal/domain.LaunchWeight */
 export type DomainLaunchWeight = 'less' | 'more' | 'normal';
@@ -3007,7 +3020,7 @@ export interface DomainSessionCacheEfficiency {
 }
 
 /** Go: odea/server/internal/domain.SessionEndMode */
-export type DomainSessionEndMode = 'agora_only' | 'none' | 'process';
+export type DomainSessionEndMode = 'none' | 'odea_only' | 'process';
 
 /** Go: odea/server/internal/domain.SessionIgnoredField */
 export interface DomainSessionIgnoredField {
@@ -5450,7 +5463,6 @@ export interface ParticipantJSON {
   public_name_source?: string;
   owner_display_name?: string;
   external?: boolean;
-  externe?: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.passkeyAlertSeenJSON */
@@ -6420,16 +6432,6 @@ export interface SessionLaunchedThreadJSON {
   subject: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.sessionMetricAckEntryJSON */
-export interface SessionMetricAckEntryJSON {
-  session_id: number;
-  taken: boolean;
-  code?: DomainConnectorAckCode;
-  reason?: string;
-  auto_handoff_triggered?: boolean;
-  observed_compactions?: number[];
-}
-
 /** Go: odea/server/internal/adapters/httpapi.sessionMetricsFailed */
 export interface SessionMetricsFailed {
   model: string | null;
@@ -6534,11 +6536,6 @@ export interface SessionWelcomeJSON {
   waiting: DomainWelcomeWaiting;
   question_human: DomainWelcomeAskHuman;
   news: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.sessionsMetricsResponseJSON */
-export interface SessionsMetricsResponseJSON {
-  sessions: SessionMetricAckEntryJSON[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.setSessionEffortResponseJSON */
@@ -6795,7 +6792,6 @@ export interface ThreadDetailParticipantResponse {
   display_name?: string;
   effort: string | null;
   external?: boolean;
-  externe?: boolean;
   handle: string | null;
   handoff: ThreadHandoffResponse | null;
   hibernated: boolean;
@@ -7021,7 +7017,6 @@ export interface ThreadListParticipantResponse {
   agent_type: string;
   display_name?: string;
   external?: boolean;
-  externe?: boolean;
   handle: string | null;
   machine: string | null;
   messages: number;
@@ -7411,7 +7406,6 @@ export interface UiDisplayResponse {
 export interface UiDocumentAuthor {
   agent_type: string;
   external?: boolean;
-  externe?: boolean;
   handle: string | null;
   machine: string | null;
   name: string;
@@ -7745,7 +7739,6 @@ export interface UiOverviewLast3 {
   author_name: string;
   created_at: string;
   external?: boolean;
-  externe?: boolean;
   public_name_source?: string;
   summary?: string;
   excerpt?: string;
@@ -8962,7 +8955,7 @@ export interface Routes {
   'GET /api/v3/capabilities': AppServerCapabilities;
   'GET /api/v3/connector/actions': ConnectorActionsResponseJSON;
   'GET /api/v3/connector/config': ConnectorConfigResponseJSON;
-  'GET /api/v3/connector/folders': ConnectorFoldersResponseJSON;
+  'GET /api/v3/connector/folders': Apiv3ConnectorFoldersResponse;
   'GET /api/v3/connector/incidents': IncidentsListJSON;
   'GET /api/v3/connector/permissions/{id}/answer': PermissionAnswerResponseJSON;
   'GET /api/v3/connector/reconnect': ReconnectFlowResponseJSON;
@@ -9370,12 +9363,12 @@ export interface Routes {
   'POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool': UiSetPreferredToolResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/suspended': UiSetSuspendedResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/weight': ToolAccountWeightResponse;
-  'PUT /api/v3/connector/activity': ConnectorActivityResponseJSON;
+  'PUT /api/v3/connector/activity': Apiv3ConnectorActivityResponse;
   'PUT /api/v3/connector/choices': ConnectorChoicesResponseJSON;
   'PUT /api/v3/connector/installations': ConnectorInstallationsResponseJSON;
   'PUT /api/v3/connector/permissions': PutPermissionResponseJSON;
   'PUT /api/v3/connector/quotas': ConnectorQuotasResponseJSON;
-  'PUT /api/v3/connector/sessions/metrics': SessionsMetricsResponseJSON;
+  'PUT /api/v3/connector/sessions/metrics': Apiv3SessionsMetricsResponse;
   'PUT /api/v3/connector/sessions/{session_id}/welcome': ServedWelcomeResponseJSON;
   'PUT /api/v3/connector/tool-accounts': PutToolAccountsResponseJSON;
   'PUT /api/v3/connector/tool-connections': PutToolConnectionsResponseJSON;

@@ -71,7 +71,7 @@
       "github.com/jackc/pgx/v5": 1
     },
     "server/internal/adapters/httpapi/handlers_ui_boot.go": {
-      "github.com/jackc/pgx/v5": 1
+      "github.com/jackc/pgx/v5": 0
     },
     "server/internal/adapters/httpapi/handlers_ui_logins.go": {
       "github.com/jackc/pgx/v5": 1
@@ -89,7 +89,7 @@
       "github.com/jackc/pgx/v5/pgxpool": 1
     },
     "server/internal/adapters/httpapi/session_team_events.go": {
-      "github.com/jackc/pgx/v5": 1
+      "github.com/jackc/pgx/v5": 0
     },
     "server/internal/adapters/httpapi/ui_machine_owned.go": {
       "github.com/jackc/pgx/v5": 1
@@ -124,10 +124,10 @@
   "french_identifiers_total": 36,
   "httpapi_sql_calls": {
     "server/internal/adapters/httpapi/agent_public_names.go": 1,
-    "server/internal/adapters/httpapi/attachment_archive.go": 2,
+    "server/internal/adapters/httpapi/attachment_archive.go": 0,
     "server/internal/adapters/httpapi/block_panels.go": 4,
     "server/internal/adapters/httpapi/block_patch.go": 8,
-    "server/internal/adapters/httpapi/block_versioning.go": 1,
+    "server/internal/adapters/httpapi/block_versioning.go": 0,
     "server/internal/adapters/httpapi/breadcrumbs_list.go": 1,
     "server/internal/adapters/httpapi/data_marks.go": 2,
     "server/internal/adapters/httpapi/decision_create.go": 3,
@@ -173,7 +173,7 @@
     "server/internal/adapters/httpapi/handlers_content_remarks.go": 7,
     "server/internal/adapters/httpapi/handlers_content_remarks_resolve.go": 3,
     "server/internal/adapters/httpapi/handlers_content_secrets.go": 2,
-    "server/internal/adapters/httpapi/handlers_content_warnings.go": 2,
+    "server/internal/adapters/httpapi/handlers_content_warnings.go": 0,
     "server/internal/adapters/httpapi/handlers_handoffs.go": 0,
     "server/internal/adapters/httpapi/handlers_incidents.go": 0,
     "server/internal/adapters/httpapi/handlers_messaging.go": 2,
@@ -190,7 +190,7 @@
     "server/internal/adapters/httpapi/handlers_ui_autohandoff_types.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_availabilities_read.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_availabilities_write.go": 0,
-    "server/internal/adapters/httpapi/handlers_ui_boot.go": 5,
+    "server/internal/adapters/httpapi/handlers_ui_boot.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_documents.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_documents_actions.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_documents_dto.go": 0,
@@ -239,7 +239,7 @@
     "server/internal/adapters/httpapi/overview_context.go": 1,
     "server/internal/adapters/httpapi/overview_guests.go": 1,
     "server/internal/adapters/httpapi/overview_sharing_context.go": 0,
-    "server/internal/adapters/httpapi/permission_wait_ui.go": 2,
+    "server/internal/adapters/httpapi/permission_wait_ui.go": 0,
     "server/internal/adapters/httpapi/permissions_ui.go": 0,
     "server/internal/adapters/httpapi/presence.go": 3,
     "server/internal/adapters/httpapi/public_name_cache.go": 0,
@@ -249,7 +249,7 @@
     "server/internal/adapters/httpapi/respond.go": 0,
     "server/internal/adapters/httpapi/session_context.go": 1,
     "server/internal/adapters/httpapi/session_project.go": 4,
-    "server/internal/adapters/httpapi/session_team_events.go": 1,
+    "server/internal/adapters/httpapi/session_team_events.go": 0,
     "server/internal/adapters/httpapi/session_view_helpers.go": 0,
     "server/internal/adapters/httpapi/sse.go": 1,
     "server/internal/adapters/httpapi/stage_timer.go": 0,
@@ -289,8 +289,8 @@
     "server/internal/adapters/httpapi/thread_system_message.go": 2,
     "server/internal/adapters/httpapi/thread_teams.go": 1,
     "server/internal/adapters/httpapi/thumbnail_cache.go": 0,
-    "server/internal/adapters/httpapi/ui_action_close.go": 3,
-    "server/internal/adapters/httpapi/ui_event_publish.go": 2,
+    "server/internal/adapters/httpapi/ui_action_close.go": 0,
+    "server/internal/adapters/httpapi/ui_event_publish.go": 0,
     "server/internal/adapters/httpapi/ui_installation_code.go": 2,
     "server/internal/adapters/httpapi/ui_machine_owned.go": 2,
     "server/internal/adapters/httpapi/ui_message_post.go": 6,

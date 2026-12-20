@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"sort"
-	"strings"
 	"time"
 
 	"odea/server/internal/domain"
@@ -45,32 +44,12 @@ func buildPermissionWaitCard(c ports.PermissionWaitCard, source string) *permiss
 // loadOpenPermissionWaitCards returns the open permission wait cards (seen or
 // not) of the sessions owned by the user. Ended sessions are skipped.
 func (rt *Router) loadOpenPermissionWaitCards(ctx context.Context, ownerUserID int64) []ports.PermissionWaitCard {
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT x.id, s.id, COALESCE(x.parameters->>'depuis', ''),
-		       COALESCE(x.parameters->>'tool', ''), COALESCE(x.parameters->>'description', ''),
-		       x.parameters ? 'vue', x.requested_at,
-		       a.name || '@' || m.name, COALESCE(a.agent_type, ''), COALESCE(a.repo, ''), m.name,
-		       s.code, COALESCE(s.role, '')
-		FROM actions x
-		JOIN sessions s ON s.id = x.target_session_id
-		JOIN agents a ON a.id = s.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		WHERE x.type = $1 AND x.state = 'requested' AND s.ended_at IS NULL
-		  AND m.owner_user_id = $2
-		ORDER BY COALESCE(x.parameters->>'depuis', ''), x.id
-	`, domain.ActionTypePermissionWait, ownerUserID)
-	if err != nil {
+	if rt.deps.UI == nil {
 		return nil
 	}
-	defer rows.Close()
-	var out []ports.PermissionWaitCard
-	for rows.Next() {
-		var c ports.PermissionWaitCard
-		if err := rows.Scan(&c.ID, &c.SessionID, &c.Key, &c.Tool, &c.Description, &c.Seen, &c.RequestedAt,
-			&c.Handle, &c.AgentType, &c.Repo, &c.Machine, &c.SessionCode, &c.SessionRole); err != nil {
-			return out
-		}
-		out = append(out, c)
+	out, err := rt.deps.UI.ListOpenPermissionWaitCards(ctx, ownerUserID)
+	if err != nil {
+		return nil
 	}
 	return out
 }
@@ -79,37 +58,18 @@ func (rt *Router) loadOpenPermissionWaitCards(ctx context.Context, ownerUserID i
 // sessions of the thread owned by the user that are waiting for a permission
 // right now. Without a command: it is not known.
 func (rt *Router) loadThreadActivityPermissionWaits(ctx context.Context, ownerUserID, threadID int64, now time.Time) []ports.PermissionWaitCard {
-	if rt.deps.Ephemeral == nil {
+	if rt.deps.Ephemeral == nil || rt.deps.UI == nil {
 		return nil
 	}
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT s.id, a.name || '@' || m.name, COALESCE(a.agent_type, ''), COALESCE(a.repo, ''), m.name,
-		       s.code, COALESCE(s.role, '')
-		FROM sessions s
-		JOIN agents a ON a.id = s.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		WHERE s.ended_at IS NULL AND m.owner_user_id = $2
-		  AND EXISTS (
-		      SELECT 1 FROM thread_participants tp
-		      WHERE tp.thread_id = $1 AND tp.agent_id = s.agent_id
-		        AND (tp.session_id IS NULL OR tp.session_id = s.id)
-		  )
-	`, threadID, ownerUserID)
-	if err != nil {
+	list, err := rt.deps.UI.ListOwnedThreadOpenSessionsForPermissionWaits(ctx, threadID, ownerUserID)
+	if err != nil || len(list) == 0 {
 		return nil
 	}
-	cards := map[int64]ports.PermissionWaitCard{}
-	ids := make([]int64, 0)
-	for rows.Next() {
-		var c ports.PermissionWaitCard
-		if err := rows.Scan(&c.SessionID, &c.Handle, &c.AgentType, &c.Repo, &c.Machine, &c.SessionCode, &c.SessionRole); err == nil {
-			cards[c.SessionID] = c
-			ids = append(ids, c.SessionID)
-		}
-	}
-	rows.Close()
-	if len(ids) == 0 {
-		return nil
+	cards := make(map[int64]ports.PermissionWaitCard, len(list))
+	ids := make([]int64, 0, len(list))
+	for _, c := range list {
+		cards[c.SessionID] = c
+		ids = append(ids, c.SessionID)
 	}
 	pres, err := rt.deps.Ephemeral.GetPresences(ctx, ids)
 	if err != nil {
@@ -159,8 +119,4 @@ func mergeThreadPermissionWaits(requests, waitCards, activity []permissionCard, 
 		return out[i].since() < out[j].since()
 	})
 	return out
-}
-
-func isPermissionWaitType(t string) bool {
-	return strings.EqualFold(strings.TrimSpace(t), domain.ActionTypePermissionWait)
 }

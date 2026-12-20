@@ -9,7 +9,7 @@
 import { $, ago, agoView, appendAll, clear, doSessionName, h, sessionAddress, sessionState, statePill, textPresence, toolLabel } from './core.js';
 import { armedWakeup, livelinessState, sessionFactsText } from './network-pure.js';
 import { clockIcon } from './wakeups-display.js';
-import { periodLabel, threadLiveliness } from './network.js';
+import { periodLabel, threadLiveliness } from './network-view-state.js';
 import { fmtNum } from './network-palette.js';
 import { formatAgentAddress } from './agent-address-pure.js';
 import { graph } from './network-graph.js';
