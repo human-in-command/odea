@@ -112,7 +112,8 @@ func (rt *Router) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 	}
 	goal := rt.threadGoalState(ctx, th, now)
 	mandateHolderObj := threadMandateHolder(actor.UserID, th, agentsMap, sessMap)
-	decisionsList, decisionsTotal := rt.queryThreadDecisions(ctx, th.ID, 50)
+	decisionsList, decisionsTotal := rt.queryThreadDecisions(ctx, actor.UserID, th.ID, 50)
+	goalReviewedBy := maskFromRows(actor.UserID, agentsMap)(th.GoalReviewedBy)
 	pendingInvites := rt.loadPendingInvites(ctx, actor, th.ID, agentsMap)
 
 	accessEditable := th.State == "open"
@@ -136,7 +137,7 @@ func (rt *Router) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 		GoalDate:           goal.date,
 		GoalMessagesSince:  goal.messagesSince,
 		GoalReviewedAt:     nullableTimeStr(goal.reviewedAt),
-		GoalReviewedBy:     nullableStrPtr(th.GoalReviewedBy),
+		GoalReviewedBy:     nullableStrPtr(goalReviewedBy),
 		GoalStale:          goal.stale,
 		Guests:             guests,
 		HumanName:          nullableStrPtr(humanName),
