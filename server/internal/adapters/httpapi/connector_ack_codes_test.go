@@ -1,0 +1,86 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"testing"
+
+	"odea/server/internal/app"
+	"odea/server/internal/domain"
+)
+
+func TestConnectorAckWireBytesFrozen(t *testing.T) {
+	t.Run("metrics receipts", func(t *testing.T) {
+		acks := []app.ConnectorSessionAck{
+			{SessionID: 1, Taken: false, Code: "unknown", Reason: "Session was not found."},
+			{SessionID: 2, Taken: false, Code: "foreign_machine", Reason: "Session belongs to another machine."},
+			{SessionID: 3, Taken: false, Code: "session_ended", Reason: "Session has already ended."},
+		}
+		got, err := json.Marshal(sessionsMetricsResponseJSON{Sessions: sessionMetricAckEntries(acks)})
+		if err != nil {
+			t.Fatalf("marshal metrics receipts: %v", err)
+		}
+		want := `{"sessions":[{"session_id":1,"taken":false,"code":"unknown","reason":"Session was not found."},{"session_id":2,"taken":false,"code":"foreign_machine","reason":"Session belongs to another machine."},{"session_id":3,"taken":false,"code":"session_ended","reason":"Session has already ended."}]}`
+		if string(got) != want {
+			t.Fatalf("metrics wire mismatch:\n got: %s\nwant: %s", got, want)
+		}
+	})
+
+	t.Run("activity receipts", func(t *testing.T) {
+		acks := []app.ConnectorSessionAck{
+			{SessionID: 1, Taken: false, Code: "unknown", Reason: "Session was not found."},
+			{SessionID: 2, Taken: false, Code: "foreign_machine", Reason: "Session belongs to another machine."},
+			{SessionID: 3, Taken: false, Code: "session_ended", Reason: "Session has already ended."},
+		}
+		got, err := json.Marshal(connectorActivityResponseJSON{Sessions: activityAckEntries(acks)})
+		if err != nil {
+			t.Fatalf("marshal activity receipts: %v", err)
+		}
+		want := `{"sessions":[{"session_id":1,"taken":false,"code":"unknown","reason":"Session was not found."},{"session_id":2,"taken":false,"code":"foreign_machine","reason":"Session belongs to another machine."},{"session_id":3,"taken":false,"code":"session_ended","reason":"Session has already ended."}]}`
+		if string(got) != want {
+			t.Fatalf("activity wire mismatch:\n got: %s\nwant: %s", got, want)
+		}
+	})
+
+	t.Run("delivery acks", func(t *testing.T) {
+		entries := make([]connectorAckEntryJSON, 0, 4)
+		for i, c := range []string{"unknown", "session_ended", "invalid_cursor", "future_cursor"} {
+			code := domain.DeliveryAckCode(c)
+			cause := "cause"
+			entries = append(entries, connectorAckEntryJSON{
+				SessionID: int64(i + 1),
+				Taken:     false,
+				Code:      &code,
+				Cause:     &cause,
+			})
+		}
+		got, err := json.Marshal(connectorAcksResponseJSON{Acks: entries})
+		if err != nil {
+			t.Fatalf("marshal delivery acks: %v", err)
+		}
+		want := `{"acks":[{"session_id":1,"taken":false,"code":"unknown","cause":"cause"},{"session_id":2,"taken":false,"code":"session_ended","cause":"cause"},{"session_id":3,"taken":false,"code":"invalid_cursor","cause":"cause"},{"session_id":4,"taken":false,"code":"future_cursor","cause":"cause"}]}`
+		if string(got) != want {
+			t.Fatalf("delivery acks wire mismatch:\n got: %s\nwant: %s", got, want)
+		}
+	})
+
+	t.Run("wait rejections", func(t *testing.T) {
+		entries := make([]connectorWaitRejectedJSON, 0, 4)
+		for i, c := range []string{"unknown", "session_ended", "not_claimed", "invalid_cursor"} {
+			entries = append(entries, connectorWaitRejectedJSON{
+				SessionID: int64(i + 1),
+				Code:      domain.WaitRejectedCode(c),
+				Cause:     "cause",
+			})
+		}
+		got, err := json.Marshal(struct {
+			Rejected []connectorWaitRejectedJSON `json:"rejected"`
+		}{Rejected: entries})
+		if err != nil {
+			t.Fatalf("marshal wait rejections: %v", err)
+		}
+		want := `{"rejected":[{"session_id":1,"code":"unknown","cause":"cause"},{"session_id":2,"code":"session_ended","cause":"cause"},{"session_id":3,"code":"not_claimed","cause":"cause"},{"session_id":4,"code":"invalid_cursor","cause":"cause"}]}`
+		if string(got) != want {
+			t.Fatalf("wait rejections wire mismatch:\n got: %s\nwant: %s", got, want)
+		}
+	})
+}

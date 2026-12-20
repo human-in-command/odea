@@ -174,10 +174,13 @@ func TestNamedTypesValid(t *testing.T) {
 	if !ChoiceState("confirmed").Valid() || ChoiceState("pending").Valid() {
 		t.Fatal("ChoiceState.Valid")
 	}
-	if !ConnectorAckCode("session_ended").Valid() || ConnectorAckCode("ok").Valid() {
+	if !ConnectorAckCode("foreign_machine").Valid() || !ConnectorAckCode("session_ended").Valid() || ConnectorAckCode("ok").Valid() {
 		t.Fatal("ConnectorAckCode.Valid")
 	}
-	if !WaitRejectedCode("future_cursor").Valid() || WaitRejectedCode("ok").Valid() {
+	if !DeliveryAckCode("future_cursor").Valid() || DeliveryAckCode("ok").Valid() {
+		t.Fatal("DeliveryAckCode.Valid")
+	}
+	if !WaitRejectedCode("not_claimed").Valid() || WaitRejectedCode("ended").Valid() || WaitRejectedCode("ok").Valid() {
 		t.Fatal("WaitRejectedCode.Valid")
 	}
 	if !UsageWindowName("15m").Valid() || UsageWindowName("30m").Valid() {

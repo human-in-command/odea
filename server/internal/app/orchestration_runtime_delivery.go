@@ -173,7 +173,7 @@ func (s *OrchestrationService) classifyConnectorWaitSession(ctx context.Context,
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.DeliverySessionState{}, &ConnectorWaitRejection{
 				SessionID: req.SessionID,
-				Code:      "unknown",
+				Code:      domain.WaitRejectedUnknown,
 				Cause:     "Session was not found.",
 			}, nil
 		}
@@ -182,7 +182,7 @@ func (s *OrchestrationService) classifyConnectorWaitSession(ctx context.Context,
 	if st.MachineID != machineID {
 		return domain.DeliverySessionState{}, &ConnectorWaitRejection{
 			SessionID: req.SessionID,
-			Code:      "unknown",
+			Code:      domain.WaitRejectedUnknown,
 			Cause:     "Session belongs to another machine.",
 		}, nil
 	}
@@ -193,7 +193,7 @@ func (s *OrchestrationService) classifyConnectorWaitSession(ctx context.Context,
 		}
 		return domain.DeliverySessionState{}, &ConnectorWaitRejection{
 			SessionID: req.SessionID,
-			Code:      "session_ended",
+			Code:      domain.WaitRejectedSessionEnded,
 			Cause:     "Session has already ended.",
 			Successor: succID,
 		}, nil
@@ -201,7 +201,7 @@ func (s *OrchestrationService) classifyConnectorWaitSession(ctx context.Context,
 	if st.Deliverer != "connector" {
 		return domain.DeliverySessionState{}, &ConnectorWaitRejection{
 			SessionID: req.SessionID,
-			Code:      "not_claimed",
+			Code:      domain.WaitRejectedNotClaimed,
 			Cause:     "Session delivery has not been claimed by the connector.",
 		}, nil
 	}
@@ -218,7 +218,7 @@ func connectorWaitSessionCursor(req ConnectorWaitSessionInput, st domain.Deliver
 	if !ok {
 		return 0, 0, &ConnectorWaitRejection{
 			SessionID: req.SessionID,
-			Code:      "invalid_cursor",
+			Code:      domain.WaitRejectedInvalidCursor,
 			Cause:     "Cursor must match '<message_id>.<breadcrumb_id>'.",
 		}, nil
 	}
