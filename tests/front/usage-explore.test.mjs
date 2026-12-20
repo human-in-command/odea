@@ -693,9 +693,40 @@ test('usage-explore files obey line caps, zero innerHTML, token-only CSS (zero g
   assert.match(css, /grid-template-columns\s*:\s*1fr/, 'single-column mobile layout required');
 });
 
+test('buildExploreMinutesUrl omits empty bounds on default windows and caps span at 6h', async () => {
+  const { buildExploreMinutesUrl, defaultExploreFilter } = await import('../../web/js/usage-explore-pure.js');
+  const def = defaultExploreFilter();
+  assert.equal(buildExploreMinutesUrl(701, def), '/api/v3/usage/sessions/701/minutes');
+
+  // Slice within 6h preserves exact bounds.
+  const sliced = {
+    ...def,
+    sliceFrom: '2026-12-20T08:00:00.000Z',
+    sliceTo: '2026-12-20T10:00:00.000Z',
+    from: '2026-12-19T00:00:00.000Z',
+    to: '2026-12-20T12:00:00.000Z',
+  };
+  assert.equal(
+    buildExploreMinutesUrl(701, sliced),
+    '/api/v3/usage/sessions/701/minutes?from=2026-12-20T08%3A00%3A00.000Z&to=2026-12-20T10%3A00%3A00.000Z',
+  );
+
+  // Custom range wider than 6h is bounded to the last 6h ending at `to`.
+  const wideCustom = {
+    ...def,
+    window: /** @type {const} */ ('custom'),
+    from: '2026-12-19T12:00:00.000Z',
+    to: '2026-12-20T12:00:00.000Z',
+  };
+  assert.equal(
+    buildExploreMinutesUrl(701, wideCustom),
+    '/api/v3/usage/sessions/701/minutes?from=2026-12-20T06%3A00%3A00.000Z&to=2026-12-20T12%3A00%3A00.000Z',
+  );
+});
+
 test('usage.js mounts mountUsageExplore into #usage-explore-slot alongside #usage-top-slot', () => {
   const usageSrc = read('web/js/usage.js');
   assert.match(usageSrc, /export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot'/);
-  assert.match(usageSrc, /mountUsageExplore\(exploreEl\)/);
+  assert.match(usageSrc, /mountUsageExplore\(exploreEl,\s*\{\s*enableMinuteFetch:\s*true\s*\}\)/);
   assert.match(usageSrc, /renderUsageTop\(topSlotEl, usage\)/);
 });

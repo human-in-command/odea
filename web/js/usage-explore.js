@@ -31,6 +31,7 @@ import {
   EXPLORE_WINDOWS,
   MEASURE_META,
   buildExploreApiUrl,
+  buildExploreMinutesUrl,
   buildExploreUrlPath,
   clearExploreSlice,
   defaultExploreFilter,
@@ -259,12 +260,8 @@ function resolveExploreIO(options) {
   const minuteFetchSupported = Boolean(options.fetchMinutes || options.enableMinuteFetch);
   const fetchMinutes = options.fetchMinutes || (async (sessionId, curFilter) => {
     const core = await import('./core.js');
-    const p = new URLSearchParams();
-    p.set('from', curFilter.sliceFrom || curFilter.from || '');
-    p.set('to', curFilter.sliceTo || curFilter.to || '');
-    const qs = p.toString();
     return /** @type {UsageSessionMinutesPayload} */ (
-      await core.api('GET', `/api/v3/usage/sessions/${sessionId}/minutes${qs ? `?${qs}` : ''}`)
+      await core.api('GET', buildExploreMinutesUrl(sessionId, curFilter))
     );
   });
   const syncUrl = options.syncUrl || ((url) => {

@@ -50,7 +50,7 @@ function ensureMounted(el) {
       topEl,
       exploreEl),
   );
-  exploreCtrl = mountUsageExplore(exploreEl);
+  exploreCtrl = mountUsageExplore(exploreEl, { enableMinuteFetch: true });
 }
 
 /**
