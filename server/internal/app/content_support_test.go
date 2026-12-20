@@ -49,6 +49,10 @@ func (r *contentSupportStubRepo) GetDeck(_ context.Context, _, deckID int64, _ b
 	return domain.Deck{ID: deckID, ThreadID: 10}, nil
 }
 
+func (r *contentSupportStubRepo) GetDeckThreadLink(_ context.Context, deckID, threadID int64) (domain.DeckThreadLink, error) {
+	return domain.DeckThreadLink{DeckID: deckID, ThreadID: threadID, IsOrigin: true}, nil
+}
+
 func (r *contentSupportStubRepo) ListDeckThreads(_ context.Context, _ int64) ([]domain.DeckThreadLink, error) {
 	return r.deckThreads, nil
 }
@@ -88,7 +92,11 @@ func TestLookupDeckFeedbackAndThreadOwner(t *testing.T) {
 	owner := int64(5)
 	feedbackAt := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	repo := &contentSupportStubRepo{
-		ownerUserID:   &owner,
+		ownerUserID: &owner,
+		deckThreads: []domain.DeckThreadLink{
+			{DeckID: 9, ThreadID: 10, IsOrigin: true},
+			{DeckID: 9, ThreadID: 20},
+		},
 		feedbackAt:    feedbackAt,
 		feedbackFound: true,
 		modifiedIDs:   []int64{101, 102},
