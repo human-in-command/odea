@@ -14,7 +14,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-export { graph } from './network-graph.js';
+export { graph, setSceneCtx } from './network-graph.js';
 export { loadBundle3d, pauseScene, resumeScene } from './network-bundle.js';
 export { updateGraph, noteOverviewMode } from './network-update.js';
 export { networkActivity } from './network-electrons.js';

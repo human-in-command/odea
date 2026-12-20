@@ -9,7 +9,7 @@
  */
 
 import { FADE_MS, melt } from './network-birth.js';
-import { HALO_K, REDUCED, colorsHuman } from './network.js';
+import { HALO_K, REDUCED, colorsHuman } from './network-palette.js';
 import { LABEL_K, dressBands } from './network-bands.js';
 import { applySieve } from './network-filter-apply.js';
 import { backgroundJob, sessionSceneState, sessionSceneWorks } from './network-session-state.js';

@@ -6,7 +6,8 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { paletteScene } from './network.js';
+import { graph } from './network-graph.js';
+import { paletteScene } from './network-palette.js';
 
 // -- scene renderings ---------------------------------------------
 //
@@ -29,4 +30,15 @@ export function mix(V) { return paletteScene().additif ? V.THREE.AdditiveBlendin
 /** Only an ended session pales; an open one its machine does not reach still reads. */
 export function sessionEnded(v) {
   return !!(v.n && v.n.sess && v.n.sess.state === 'ended');
+}
+
+/** @param {number} T */
+export function colorTemp(T) {
+  const V = /** @type {{ THREE: { Color: new (c: string) => { lerp: (b: unknown, t: number) => { getHexString: () => string } } } }} */ (/** @type {unknown} */ (graph.V));
+  const E = paletteScene().chaleur;
+  const q = Math.round(Math.max(0, Math.min(1, T)) * 8) / 8;
+  const x = q * (E.length - 1);
+  const i = Math.min(E.length - 2, Math.floor(x));
+  const c = new V.THREE.Color(E[i]).lerp(new V.THREE.Color(E[i + 1]), x - i);
+  return '#' + c.getHexString();
 }

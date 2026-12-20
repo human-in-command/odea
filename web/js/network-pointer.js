@@ -8,8 +8,7 @@
  */
 
 import { $, navigate } from './core.js';
-import { doOpenDrawer, hlRow, openOvSessionSheet, openOvSheet } from './network.js';
-import { graph } from './network-graph.js';
+import { getSceneCtx, graph } from './network-graph.js';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';
 import { hoverNeighborhood } from './neighborhood-pure.js';
 import { linkMaterial } from './network-links.js';
@@ -22,7 +21,7 @@ export function onNodeHover(node) {
   if (graph.dragging) return; // mid-drag: neither hover nor refresh
   graph.hoverNode = node || null;
   highlight(node || null);
-  hlRow(node); // shared hover: the matching panel line lights up
+  getSceneCtx().hlRow(node); // shared hover: the matching panel line lights up
   if (node) showTipNode(node);
   else if (!graph.hoverLink) hideTip();
 }
@@ -87,25 +86,25 @@ export function activateNode(n, double, ev) {
   const finger = ev && ev.pointerType && ev.pointerType !== 'mouse';
   if (!n || !Number.isFinite(n.x)) {
     highlight(null);
-    hlRow(null);
+    getSceneCtx().hlRow(null);
     if (finger) hideTip();
     return;
   }
   if (n.fil) {
     if (double) { navigate(`/threads/${n.fil.id}`); return; }
-    openOvSheet(n.fil.id);
+    getSceneCtx().openOvSheet(n.fil.id);
   } else if (n.sess && n.sess.agrege) {
     // a "N ended" ball has no sheet; the click opens the list of the period sessions, where
     // each has its own.
-    doOpenDrawer('sessions');
+    getSceneCtx().doOpenDrawer('sessions');
   } else if (n.sess) {
     // the click opens the session sheet on the right (information and "⋯" actions menu); the
     // double click keeps the 1:1.
     if (double) oneProposeForOne(n.sess);
-    else openOvSessionSheet(n.sess.session_id);
+    else getSceneCtx().openOvSessionSheet(n.sess.session_id);
   }
   highlight(n);
-  hlRow(n);
+  getSceneCtx().hlRow(n);
   if (finger) { showTipNode(n, true); placeTip(ev.clientX, ev.clientY); }
 }
 
@@ -160,5 +159,5 @@ export function screenTarget(cx, cy, finger) {
 }
 
 export function onLinkClick(l) {
-  if (l && l.__tid) openOvSheet(l.__tid); // the line gesture: the sheet, not opening
+  if (l && l.__tid) getSceneCtx().openOvSheet(l.__tid); // the line gesture: the sheet, not opening
 }

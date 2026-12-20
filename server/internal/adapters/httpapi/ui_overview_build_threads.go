@@ -294,7 +294,6 @@ func buildOverviewLast3Entry(userID int64, r overviewLast3Row, l3Pub map[int64]d
 	}
 	if isExternal {
 		entry.External = true
-		entry.Externe = true
 	}
 	entry.PublicNameSource = pubSrc
 	if r.summary != "" {

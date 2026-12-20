@@ -10,10 +10,10 @@
 
 import { bundle3d, noWebglMessage, webglOk, whenBundle3d } from './network-bundle.js';
 import { current } from './state.js';
-import { dataClean, renderNetwork, replayCut } from './network.js';
+import { replayCut } from './network-timeline.js';
 import { redress } from './network-viz.js';
 import { frameView } from './network-frame.js';
-import { graph } from './network-graph.js';
+import { getSceneCtx, graph } from './network-graph.js';
 import { highlight } from './network-pointer.js';
 import { sessKey } from './network-facts.js';
 import { initGraph } from './network-init.js';
@@ -58,7 +58,7 @@ export function updateGraph(rawOv) {
       whenBundle3d(() => {
         if (graph.ok === null) graph.ok = !!/** @type {any} */ (window).AgoraVendor3D;
         if (!graph.ok) { noWebglMessage(); return; }
-        if (current === 'reseau' && dataClean) renderNetwork();
+        if (current === 'reseau') getSceneCtx().renderNetwork();
       });
       return;
     } else graph.ok = true;

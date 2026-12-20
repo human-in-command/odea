@@ -15,8 +15,12 @@ import (
 
 // EnsureDefaultSpace guarantees the user has a default space and returns it.
 func (r *ProjectsRepo) EnsureDefaultSpace(ctx context.Context, ownerUserID int64, now time.Time) (domain.Space, error) {
+	return ensureDefaultSpaceOnQuerier(ctx, r.q(ctx), ownerUserID, now)
+}
+
+func ensureDefaultSpaceOnQuerier(ctx context.Context, q Querier, ownerUserID int64, now time.Time) (domain.Space, error) {
 	ts := now.UTC()
-	if _, err := r.q(ctx).Exec(ctx, `
+	if _, err := q.Exec(ctx, `
 		INSERT INTO spaces (owner_user_id, key, label, is_default, created_at, updated_at)
 		SELECT $1, $2, 'Défaut', TRUE, $3, $3
 		WHERE NOT EXISTS (
@@ -27,7 +31,7 @@ func (r *ProjectsRepo) EnsureDefaultSpace(ctx context.Context, ownerUserID int64
 		return domain.Space{}, fmt.Errorf("ensure default space: %w", err)
 	}
 	var sp domain.Space
-	err := r.q(ctx).QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		SELECT id, owner_user_id, key, label, is_default, created_at, updated_at
 		FROM spaces
 		WHERE owner_user_id = $1 AND is_default

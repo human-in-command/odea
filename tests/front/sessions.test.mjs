@@ -148,7 +148,7 @@ cas('filtre : le lien et sa lecture font l’aller-retour', () => {
 
 cas('terminer : seule l’exception s’affiche (fermer dans Odea seulement)', () => {
   assert.equal(P.endException('process'), null);
-  assert.equal(P.endException('agora_only'), 'terminer = fermer dans Odea seulement');
+  assert.equal(P.endException('odea_only'), 'terminer = fermer dans Odea seulement');
   assert.equal(P.endException('non'), null);
 });
 
