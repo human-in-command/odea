@@ -41299,7 +41299,6 @@ components:
           additionalProperties:
             $ref: '#/components/schemas/ToolAccountScopeJSON'
         state:
-          description: External marks the stripped catalog view served to teammates and liaisons; repository linkage and exposure data are never carried by such a service.
           type: string
           enum:
             - ok
