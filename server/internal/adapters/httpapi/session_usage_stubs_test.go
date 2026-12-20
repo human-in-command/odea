@@ -31,6 +31,10 @@ func (r *f1StubSessionRepo) ListUsageMinuteSamples(context.Context, []int64, tim
 func (r *f1StubSessionRepo) ListSessionMessageCounts(context.Context, []int64, time.Time, time.Time) (map[int64]ports.SessionMessageCounts, error) {
 	return nil, nil
 }
+func (r *f1StubSessionRepo) ListOwnerAccountCycleVolumes(context.Context, int64, []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	return nil, nil
+}
+
 func (r *f1StubSessionRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
 	return nil, nil
 }

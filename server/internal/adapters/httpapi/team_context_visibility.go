@@ -16,54 +16,34 @@ func (rt *Router) teamsVisibleUnder(ctx context.Context, userID int64, teamIDs [
 	for _, id := range teamIDs {
 		out[id] = true
 	}
-	if mode == "" || mode == domain.SpaceKeyAll || rt.deps.DB == nil || userID <= 0 || len(teamIDs) == 0 {
+	if mode == "" || mode == domain.SpaceKeyAll || rt.deps.UI == nil || userID <= 0 || len(teamIDs) == 0 {
 		return out
 	}
 
 	threadsOf := make(map[int64][]int64)
 	tids := make([]int64, 0)
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT t.team_id, t.id
-		FROM threads t
-		WHERE t.team_id = ANY($1::bigint[]) AND t.state <> 'archived'
-	`, teamIDs); err == nil {
-		for rows.Next() {
-			var team, tid int64
-			if rows.Scan(&team, &tid) == nil {
-				threadsOf[team] = append(threadsOf[team], tid)
-				tids = append(tids, tid)
-			}
-		}
-		rows.Close()
-	} else {
+	teamThreads, err := rt.deps.UI.ListTeamThreadRefs(ctx, teamIDs)
+	if err != nil {
 		return out
+	}
+	for _, ref := range teamThreads {
+		threadsOf[ref.TeamID] = append(threadsOf[ref.TeamID], ref.ThreadID)
+		tids = append(tids, ref.ThreadID)
 	}
 	idx := rt.loadProjectIndex(ctx, userID)
 	contexts := rt.loadThreadContextsWith(ctx, userID, tids, idx)
 
 	availOf := make(map[int64][]domain.SpaceSet)
-	if rows, err := rt.deps.DB.Query(ctx, `
-		SELECT av.team_id, a.repo, a.machine_id
-		FROM availabilities av
-		JOIN agents a ON a.id = av.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		WHERE av.team_id = ANY($1::bigint[]) AND m.owner_user_id = $2
-	`, teamIDs, userID); err == nil {
-		for rows.Next() {
-			var team, machineID int64
-			var repo string
-			if rows.Scan(&team, &repo, &machineID) != nil {
-				continue
-			}
-			var set domain.SpaceSet
-			if p, ok := idx.Resolve(domain.SessionProjectInput{AgentRepo: repo, MachineID: machineID}); ok {
-				set = domain.SpaceSet{Keys: domain.UnionSpaceKeys([][]string{p.Spaces}), AllSpaces: p.AllSpaces}
-			}
-			availOf[team] = append(availOf[team], set)
-		}
-		rows.Close()
-	} else {
+	avails, err := rt.deps.UI.ListUserTeamAvailabilities(ctx, teamIDs, userID)
+	if err != nil {
 		return out
+	}
+	for _, av := range avails {
+		var set domain.SpaceSet
+		if p, ok := idx.Resolve(domain.SessionProjectInput{AgentRepo: av.Repo, MachineID: av.MachineID}); ok {
+			set = domain.SpaceSet{Keys: domain.UnionSpaceKeys([][]string{p.Spaces}), AllSpaces: p.AllSpaces}
+		}
+		availOf[av.TeamID] = append(availOf[av.TeamID], set)
 	}
 
 	for _, id := range teamIDs {

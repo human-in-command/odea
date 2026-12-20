@@ -2,13 +2,14 @@ package httpapi
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 	"odea/shared/apiv3"
 )
 
@@ -41,8 +42,8 @@ func (rt *Router) handleListBreadcrumbs(w http.ResponseWriter, r *http.Request) 
 		WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
-	if err := rt.requireDB(); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if rt.deps.UI == nil {
+		WriteError(w, r, rt.deps.Logger, errors.New("database pool not configured"))
 		return
 	}
 	afterID, err := parseBreadcrumbsAfter(r)
@@ -97,73 +98,34 @@ func parseBreadcrumbsLimit(r *http.Request) (int, error) {
 	return min(v, breadcrumbsMaxLimit), nil
 }
 
-// breadcrumbsQuery returns the query listing the caller's breadcrumbs: a
-// session sees the ones addressed to its agent, anyone else the ones addressed
-// to their human agent.
-func breadcrumbsQuery(actor domain.Actor, afterID int64, limit int) (string, []any) {
-	if actor.Kind == domain.ActorSession && actor.AgentID > 0 {
-		return `
-			SELECT b.id, b.kind, b.line, b.thread_id, b.created_at,
-			       fa.name, fm.name
-			FROM breadcrumbs b
-			LEFT JOIN agents fa ON fa.id = b.from_agent
-			LEFT JOIN machines fm ON fm.id = fa.machine_id
-			WHERE b.to_agent = $1
-			  AND (b.to_session IS NULL OR b.to_session = $2)
-			  AND b.id > $3
-			ORDER BY b.id ASC
-			LIMIT $4
-		`, []any{actor.AgentID, actor.SessionID, afterID, limit + 1}
-	}
-	return `
-		SELECT b.id, b.kind, b.line, b.thread_id, b.created_at,
-		       fa.name, fm.name
-		FROM breadcrumbs b
-		JOIN agents ta ON ta.id = b.to_agent
-		LEFT JOIN agents fa ON fa.id = b.from_agent
-		LEFT JOIN machines fm ON fm.id = fa.machine_id
-		WHERE ta.user_id = $1
-		  AND ta.agent_type = 'human'
-		  AND b.id > $2
-		ORDER BY b.id ASC
-		LIMIT $3
-	`, []any{actor.UserID, afterID, limit + 1}
-}
-
 // listBreadcrumbs reads up to limit rows; one extra row means more pages.
 func (rt *Router) listBreadcrumbs(ctx context.Context, actor domain.Actor, afterID int64, limit int) (breadcrumbsPageResponse, error) {
 	page := breadcrumbsPageResponse{Items: []breadcrumbResponse{}}
-	query, args := breadcrumbsQuery(actor, afterID, limit)
-	rows, err := rt.deps.DB.Query(ctx, query, args...)
+	rows, err := rt.deps.UI.ListBreadcrumbs(ctx, ports.UIBreadcrumbQuery{
+		ForSession: actor.Kind == domain.ActorSession && actor.AgentID > 0,
+		AgentID:    actor.AgentID,
+		SessionID:  actor.SessionID,
+		UserID:     actor.UserID,
+		AfterID:    afterID,
+		Limit:      limit,
+	})
 	if err != nil {
-		return page, fmt.Errorf("list breadcrumbs: %w", err)
+		return page, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			item      breadcrumbResponse
-			createdAt time.Time
-			fromName  *string
-			fromMach  *string
-		)
-		if err := rows.Scan(&item.ID, &item.Kind, &item.Line, &item.ThreadID, &createdAt, &fromName, &fromMach); err != nil {
-			return page, fmt.Errorf("scan breadcrumb: %w", err)
-		}
+	for _, row := range rows {
 		if len(page.Items) >= limit {
 			page.HasMore = true
 			break
 		}
-		if fromName != nil && fromMach != nil {
-			handle := *fromName + "@" + *fromMach
+		item := breadcrumbResponse{ID: row.ID, Kind: row.Kind, Line: row.Line, ThreadID: row.ThreadID}
+		if row.FromName != nil && row.FromMachine != nil {
+			handle := *row.FromName + "@" + *row.FromMachine
 			item.From = &handle
 		}
-		item.CreatedAt = createdAt.UTC().Format(time.RFC3339Nano)
+		item.CreatedAt = row.CreatedAt.UTC().Format(time.RFC3339Nano)
 		page.Items = append(page.Items, item)
 		id := item.ID
 		page.NextCursor = &id
-	}
-	if err := rows.Err(); err != nil {
-		return page, fmt.Errorf("iterate breadcrumbs: %w", err)
 	}
 	if !page.HasMore {
 		page.NextCursor = nil

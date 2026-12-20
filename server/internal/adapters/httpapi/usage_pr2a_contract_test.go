@@ -62,6 +62,10 @@ func (r *pr2aStubUsageRepo) ListSessionMessageCounts(context.Context, []int64, t
 	return nil, nil
 }
 
+func (r *pr2aStubUsageRepo) ListOwnerAccountCycleVolumes(context.Context, int64, []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	return nil, nil
+}
+
 func (r *pr2aStubUsageRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
 	return nil, nil
 }

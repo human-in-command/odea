@@ -33,9 +33,11 @@ type quotaSeriesID struct {
 //
 // Calls are known only when the account's sessions report them; an account
 // without any session has a measured 0, one whose sessions report nothing has a
-// null count and `not_reported`. Reserve and cache duration are null: no source
-// measures them yet.
-func BuildUsageSubscriptions(accounts []UsageAccountInput, history []QuotaHistorySample, since, until time.Time) apiv3.UsageSubscriptionsSummary {
+// null count and `not_reported`. The reserve of a paid window is the volume the
+// account consumed over its cycle (volumes, keyed by PlanUsageQuotaCycles
+// order); it is null when the window has no readable cycle or the read failed.
+// The cache duration is null: no source measures it yet.
+func BuildUsageSubscriptions(accounts []UsageAccountInput, history []QuotaHistorySample, volumes map[QuotaSeriesKey]UsageCycleVolume, since, until time.Time) apiv3.UsageSubscriptionsSummary {
 	out := apiv3.UsageSubscriptionsSummary{
 		Since: since.UTC().Format(time.RFC3339Nano),
 		Until: until.UTC().Format(time.RFC3339Nano),
@@ -47,7 +49,7 @@ func BuildUsageSubscriptions(accounts []UsageAccountInput, history []QuotaHistor
 	for _, a := range accounts {
 		byID[a.ID] = a
 	}
-	out.Paid = buildPaidQuotaWindows(byID, history, until)
+	out.Paid = buildPaidQuotaWindows(byID, history, volumes, until)
 	for _, a := range accounts {
 		switch a.Tier {
 		case apiv3.BillingTierFree:
@@ -88,7 +90,18 @@ func accountActivity(a UsageAccountInput) apiv3.UsageAccountActivity {
 	return row
 }
 
-func buildPaidQuotaWindows(accounts map[int64]UsageAccountInput, history []QuotaHistorySample, now time.Time) []apiv3.UsagePaidQuotaWindow {
+// QuotaSeriesKey names one paid quota window of an account.
+type QuotaSeriesKey struct {
+	AccountID     int64
+	Scope, Window string
+}
+
+// Key returns the series a cycle belongs to.
+func (c UsageQuotaCycle) Key() QuotaSeriesKey {
+	return QuotaSeriesKey{AccountID: c.AccountID, Scope: c.Scope, Window: c.Window}
+}
+
+func groupPaidQuotaSeries(accounts map[int64]UsageAccountInput, history []QuotaHistorySample) (map[quotaSeriesID][]QuotaReading, []quotaSeriesID) {
 	series := make(map[quotaSeriesID][]QuotaReading)
 	for _, h := range history {
 		acc, ok := accounts[h.ToolAccountID]
@@ -101,6 +114,8 @@ func buildPaidQuotaWindows(accounts map[int64]UsageAccountInput, history []Quota
 	ids := make([]quotaSeriesID, 0, len(series))
 	for id := range series {
 		ids = append(ids, id)
+		r := series[id]
+		sort.Slice(r, func(i, j int) bool { return r[i].At.Before(r[j].At) })
 	}
 	sort.Slice(ids, func(i, j int) bool {
 		a, b := ids[i], ids[j]
@@ -112,11 +127,22 @@ func buildPaidQuotaWindows(accounts map[int64]UsageAccountInput, history []Quota
 		}
 		return a.window < b.window
 	})
+	return series, ids
+}
+
+func buildPaidQuotaWindows(accounts map[int64]UsageAccountInput, history []QuotaHistorySample, volumes map[QuotaSeriesKey]UsageCycleVolume, now time.Time) []apiv3.UsagePaidQuotaWindow {
+	series, ids := groupPaidQuotaSeries(accounts, history)
 	out := make([]apiv3.UsagePaidQuotaWindow, 0, len(ids))
 	for _, id := range ids {
-		readings := series[id]
-		sort.Slice(readings, func(i, j int) bool { return readings[i].At.Before(readings[j].At) })
-		out = append(out, paidQuotaWindow(accounts[id.account], id, readings, now))
+		w := paidQuotaWindow(accounts[id.account], id, series[id], now)
+		if accountWideQuotaScope(id.scope) {
+			if c, ok := quotaCycleOf(id, series[id], now); ok {
+				if v, has := volumes[c.Key()]; has {
+					w.Reserve = cycleReserve(c, v)
+				}
+			}
+		}
+		out = append(out, w)
 	}
 	return out
 }

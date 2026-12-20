@@ -69,8 +69,8 @@ func (rt *Router) handleUIMachinesBrowse(w http.ResponseWriter, r *http.Request)
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	if err := rt.requireDB(); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if rt.deps.UI == nil {
+		WriteError(w, r, rt.deps.Logger, fmt.Errorf("database pool not configured"))
 		return
 	}
 	var body machineBrowseRequest
@@ -130,57 +130,16 @@ func (rt *Router) handleUIMachinesBrowse(w http.ResponseWriter, r *http.Request)
 // loadBrowseTarget finds the caller's machine by name and its installation,
 // the one of the wanted tool or else the first.
 func (rt *Router) loadBrowseTarget(ctx context.Context, actor domain.Actor, machineName, toolName string) (browseTarget, error) {
-	var (
-		t       browseTarget
-		capsRaw []byte
-	)
-	err := rt.deps.DB.QueryRow(ctx, `
-		SELECT id, capabilities
-		FROM machines
-		WHERE name = $1
-		  AND retired_at IS NULL
-		  AND owner_user_id = $2
-		LIMIT 1
-	`, machineName, actor.UserID).Scan(&t.machineID, &capsRaw)
-	if isNoRows(err) {
-		return t, domain.NotFound(
-			apiv3.CodeNotFound,
-			fmt.Sprintf("Machine %q was not found.", machineName),
-			"Verify the machine name.",
-		)
-	}
+	found, err := rt.deps.UI.FindBrowseTarget(ctx, actor, machineName, toolName)
 	if err != nil {
-		return t, fmt.Errorf("lookup machine %q for browse: %w", machineName, err)
+		return browseTarget{}, err
 	}
-	t.roots = extractDeclaredRoots(capsRaw)
-	if toolName != "" {
-		err = rt.deps.DB.QueryRow(ctx, `
-			SELECT id, tool
-			FROM installations
-			WHERE machine_id = $1 AND tool = $2
-			ORDER BY id ASC
-			LIMIT 1
-		`, t.machineID, toolName).Scan(&t.instID, &t.instTool)
-	} else {
-		err = rt.deps.DB.QueryRow(ctx, `
-			SELECT id, tool
-			FROM installations
-			WHERE machine_id = $1
-			ORDER BY id ASC
-			LIMIT 1
-		`, t.machineID).Scan(&t.instID, &t.instTool)
-	}
-	if isNoRows(err) {
-		return t, domain.Conflict(
-			apiv3.RefusalCode("browse_refused"),
-			fmt.Sprintf("No active installation found on machine %q for browsing.", machineName),
-			"Ensure the connector is running and has declared at least one tool.",
-		)
-	}
-	if err != nil {
-		return t, fmt.Errorf("lookup installation for browse: %w", err)
-	}
-	return t, nil
+	return browseTarget{
+		machineID: found.Machine.ID,
+		roots:     extractDeclaredRoots(found.Machine.CapabilitiesRaw),
+		instID:    found.Installation.ID,
+		instTool:  found.Installation.Tool,
+	}, nil
 }
 
 func rawEntriesOrEmpty(v json.RawMessage) json.RawMessage {
@@ -244,17 +203,9 @@ func (rt *Router) requestBrowseAction(ctx context.Context, actor domain.Actor, b
 	if reqHandle == "" {
 		reqHandle = "operator"
 	}
-	var actionID int64
-	err = rt.deps.DB.QueryRow(ctx, `
-		INSERT INTO actions (
-			type, target_installation_id, requester_kind, requester_handle,
-			depth, state, parameters, requested_at
-		)
-		VALUES ($1, $2, 'operator', $3, 1, 'requested', $4, $5)
-		RETURNING id
-	`, domain.ActionTypeHostFSBrowse, t.instID, reqHandle, paramsBytes, now).Scan(&actionID)
+	actionID, err := rt.deps.UI.CreateBrowseAction(ctx, t.instID, reqHandle, paramsBytes, now)
 	if err != nil {
-		return 0, fmt.Errorf("create browse action: %w", err)
+		return 0, err
 	}
 	rt.wakeBrowseConnector(ctx, actionID, t.machineID, now)
 	return actionID, nil
@@ -291,13 +242,10 @@ func browseWait(waitMS int) time.Duration {
 func (rt *Router) awaitBrowseAction(ctx context.Context, actionID int64, wait time.Duration) (state string, resultRaw []byte, cancelled bool, err error) {
 	deadline := time.Now().Add(wait)
 	for {
-		err := rt.deps.DB.QueryRow(ctx, `
-			SELECT state, result
-			FROM actions
-			WHERE id = $1
-		`, actionID).Scan(&state, &resultRaw)
+		var err error
+		state, resultRaw, err = rt.deps.UI.GetBrowseActionState(ctx, actionID)
 		if err != nil {
-			return "", nil, false, fmt.Errorf("poll browse action %d: %w", actionID, err)
+			return "", nil, false, err
 		}
 		if (state != domain.ActionStateRequested && state != domain.ActionStateInProgress) || time.Now().After(deadline) {
 			return state, resultRaw, false, nil
@@ -317,11 +265,7 @@ func (rt *Router) settleBrowseResult(ctx context.Context, state string, resultRa
 		cancelRes, _ := json.Marshal(struct {
 			Detail string `json:"detail"`
 		}{Detail: "host did not respond in time"})
-		_, _ = rt.deps.DB.Exec(ctx, `
-			UPDATE actions
-			SET state = 'cancelled', result = $1, finished_at = $2
-			WHERE id = $3 AND state = 'requested'
-		`, cancelRes, rt.deps.Clock.Now().UTC(), actionID)
+		_ = rt.deps.UI.CancelRequestedBrowseAction(ctx, actionID, cancelRes, rt.deps.Clock.Now().UTC())
 	}
 	if state == domain.ActionStateRequested || state == domain.ActionStateInProgress {
 		return nil, domain.NewRefusal(

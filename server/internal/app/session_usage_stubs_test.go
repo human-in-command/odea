@@ -41,6 +41,10 @@ func (m *welcomeMockSessionRepo) ListUsageMinuteSamples(context.Context, []int64
 func (m *welcomeMockSessionRepo) ListSessionMessageCounts(context.Context, []int64, time.Time, time.Time) (map[int64]ports.SessionMessageCounts, error) {
 	return nil, nil
 }
+func (m *welcomeMockSessionRepo) ListOwnerAccountCycleVolumes(context.Context, int64, []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	return nil, nil
+}
+
 func (m *welcomeMockSessionRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
 	return nil, nil
 }
@@ -87,6 +91,10 @@ func (r *lot1aSessionRepo) ListUsageMinuteSamples(context.Context, []int64, time
 func (r *lot1aSessionRepo) ListSessionMessageCounts(context.Context, []int64, time.Time, time.Time) (map[int64]ports.SessionMessageCounts, error) {
 	return nil, nil
 }
+func (r *lot1aSessionRepo) ListOwnerAccountCycleVolumes(context.Context, int64, []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	return nil, nil
+}
+
 func (r *lot1aSessionRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
 	return nil, nil
 }
@@ -133,6 +141,10 @@ func (r *sessionRefStubRepo) ListUsageMinuteSamples(context.Context, []int64, ti
 func (r *sessionRefStubRepo) ListSessionMessageCounts(context.Context, []int64, time.Time, time.Time) (map[int64]ports.SessionMessageCounts, error) {
 	return nil, nil
 }
+func (r *sessionRefStubRepo) ListOwnerAccountCycleVolumes(context.Context, int64, []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	return nil, nil
+}
+
 func (r *sessionRefStubRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
 	return nil, nil
 }
@@ -179,6 +191,10 @@ func (r *stubSessionRepo) ListUsageMinuteSamples(context.Context, []int64, time.
 func (r *stubSessionRepo) ListSessionMessageCounts(context.Context, []int64, time.Time, time.Time) (map[int64]ports.SessionMessageCounts, error) {
 	return nil, nil
 }
+func (r *stubSessionRepo) ListOwnerAccountCycleVolumes(context.Context, int64, []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	return nil, nil
+}
+
 func (r *stubSessionRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
 	return nil, nil
 }
@@ -225,6 +241,10 @@ func (r *turnFailureSessions) ListUsageMinuteSamples(context.Context, []int64, t
 func (r *turnFailureSessions) ListSessionMessageCounts(context.Context, []int64, time.Time, time.Time) (map[int64]ports.SessionMessageCounts, error) {
 	return nil, nil
 }
+func (r *turnFailureSessions) ListOwnerAccountCycleVolumes(context.Context, int64, []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	return nil, nil
+}
+
 func (r *turnFailureSessions) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
 	return nil, nil
 }
@@ -271,6 +291,10 @@ func (r *sessionCapsStubRepo) ListUsageMinuteSamples(context.Context, []int64, t
 func (r *sessionCapsStubRepo) ListSessionMessageCounts(context.Context, []int64, time.Time, time.Time) (map[int64]ports.SessionMessageCounts, error) {
 	return nil, nil
 }
+func (r *sessionCapsStubRepo) ListOwnerAccountCycleVolumes(context.Context, int64, []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	return nil, nil
+}
+
 func (r *sessionCapsStubRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
 	return nil, nil
 }
@@ -317,6 +341,10 @@ func (r *sessionActivityStubRepo) ListUsageMinuteSamples(context.Context, []int6
 func (r *sessionActivityStubRepo) ListSessionMessageCounts(context.Context, []int64, time.Time, time.Time) (map[int64]ports.SessionMessageCounts, error) {
 	return nil, nil
 }
+func (r *sessionActivityStubRepo) ListOwnerAccountCycleVolumes(context.Context, int64, []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+	return nil, nil
+}
+
 func (r *sessionActivityStubRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
 	return nil, nil
 }
