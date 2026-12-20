@@ -4,7 +4,10 @@ package gemini
 // `agy acp`.
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,11 +18,12 @@ import (
 
 // geminiTokens: the persisted total of a conversation.
 type geminiTokens struct {
-	Input      int64 `json:"input"`
-	Output     int64 `json:"output"`
-	CacheRead  int64 `json:"cache_read"`
-	CacheWrite int64 `json:"cache_write"`
-	Turns      int64 `json:"turns"`
+	Input      int64  `json:"input"`
+	Output     int64  `json:"output"`
+	CacheRead  int64  `json:"cache_read"`
+	CacheWrite int64  `json:"cache_write"`
+	Turns      int64  `json:"turns"`
+	Requests   *int64 `json:"requests,omitempty"`
 	// Context: the context fill (`usage_update` of agy acp), and ContextAt the
 	// moment it was taken.
 	Context   int64  `json:"context,omitempty"`
@@ -34,11 +38,11 @@ type geminiStepTokens struct {
 	Output    int64
 }
 
-// transcriptStepTokens (pure): reads the tail of transcript.jsonl and returns
-// the counters of each step observed as a PLANNER_RESPONSE (indexed by
-// step_index), plus whether anything could be read at all. Steps without
-// counters contribute nothing.
-func transcriptStepTokens(queue string) (map[int]geminiStepTokens, bool) {
+// parseTranscriptSteps (pure): streams transcript.jsonl lines and returns the
+// counters of each PLANNER_RESPONSE step (indexed by step_index), the highest
+// step_index seen across any valid line (-1 if none), and whether any valid
+// line was read.
+func parseTranscriptSteps(r io.Reader) (map[int]geminiStepTokens, int, bool) {
 	type transcriptLine struct {
 		StepIndex       *int   `json:"step_index"`
 		Type            string `json:"type"`
@@ -47,24 +51,54 @@ func transcriptStepTokens(queue string) (map[int]geminiStepTokens, bool) {
 		OutputTokens    int64  `json:"output_tokens"`
 	}
 	out := map[int]geminiStepTokens{}
+	lastStep := -1
 	known := false
-	for _, raw := range strings.Split(queue, "\n") {
-		s := strings.TrimSpace(raw)
-		if !strings.HasPrefix(s, "{") || !strings.HasSuffix(s, "}") {
-			continue
+	br := bufio.NewReader(r)
+	for {
+		line, err := br.ReadBytes('\n')
+		s := bytes.TrimSpace(line)
+		if len(s) > 0 && s[0] == '{' && s[len(s)-1] == '}' {
+			var l transcriptLine
+			if json.Unmarshal(s, &l) == nil && l.StepIndex != nil && l.Type != "" {
+				known = true
+				if *l.StepIndex > lastStep {
+					lastStep = *l.StepIndex
+				}
+				if l.Type == "PLANNER_RESPONSE" {
+					out[*l.StepIndex] = geminiStepTokens{
+						Input:     l.InputTokens,
+						CacheRead: l.CacheReadTokens,
+						Output:    l.OutputTokens,
+					}
+				}
+			}
 		}
-		var l transcriptLine
-		if json.Unmarshal([]byte(s), &l) != nil || l.StepIndex == nil || l.Type != "PLANNER_RESPONSE" {
-			continue
-		}
-		known = true
-		out[*l.StepIndex] = geminiStepTokens{
-			Input:     l.InputTokens,
-			CacheRead: l.CacheReadTokens,
-			Output:    l.OutputTokens,
+		if err != nil {
+			break
 		}
 	}
-	return out, known
+	return out, lastStep, known
+}
+
+// transcriptStepTokens (pure): parses a transcript snippet and returns the
+// counters of each step observed as a PLANNER_RESPONSE (indexed by
+// step_index), plus whether any PLANNER_RESPONSE was read.
+func transcriptStepTokens(queue string) (map[int]geminiStepTokens, bool) {
+	out, _, _ := parseTranscriptSteps(strings.NewReader(queue))
+	return out, len(out) > 0
+}
+
+func (a *Agent) readTranscriptSteps(conv string) (map[int]geminiStepTokens, int, bool) {
+	path := a.transcriptPath(conv)
+	if path == "" {
+		return nil, -1, false
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, -1, false
+	}
+	defer func() { _ = f.Close() }()
+	return parseTranscriptSteps(f)
 }
 
 func nowISO() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000Z") }
@@ -395,20 +429,22 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 
 	var observed map[int]geminiStepTokens
 	if conv != "" {
-		if path := a.transcriptPath(conv); path != "" {
-			observed, _ = transcriptStepTokens(readQueue(path, 128<<10))
-		}
+		observed, _, _ = a.readTranscriptSteps(conv)
 	}
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	// Start from the confirmed totals (from finished turns).
 	var t contract.Tokens
+	t.WithRequests = true
 	if c.Tokens != nil {
 		t.Input = c.Tokens.Input
 		t.Output = c.Tokens.Output
 		t.CacheRead = c.Tokens.CacheRead
 		t.CacheWrite = c.Tokens.CacheWrite
+		if c.Tokens.Requests != nil {
+			t.Requests = *c.Tokens.Requests
+		}
 	}
 	// Confirmed floor: the last step already reflected in the totals above.
 	floor := -1
@@ -431,6 +467,15 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 			}
 		}
 	}
+	// Pre-upgrade conversation without a persisted request count: start from
+	// the historical transcript up to the confirmed floor, not from zero.
+	if c.Tokens != nil && c.Tokens.Requests == nil && c.Conversation == conv {
+		for step := range observed {
+			if step <= floor {
+				t.Requests++
+			}
+		}
+	}
 	// Merge the newly observed steps into the accumulator (same conversation
 	// only: a re-attach during the unlocked read discards this round's merge).
 	if c.Conversation == conv && len(observed) > 0 {
@@ -448,6 +493,7 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 			t.Input += tk.Input
 			t.Output += tk.Output
 			t.CacheRead += tk.CacheRead
+			t.Requests++
 		}
 	}
 	// Monotone floor: never report less than a previous read.
@@ -463,10 +509,13 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	if t.CacheWrite < c.reportedFloor.CacheWrite {
 		t.CacheWrite = c.reportedFloor.CacheWrite
 	}
+	if t.Requests < c.reportedFloor.Requests {
+		t.Requests = c.reportedFloor.Requests
+	}
 	c.reportedFloor = t
 	// Nothing counted yet (no confirmed totals, no live step counters): nothing
 	// to report (nil), as before the incremental reading.
-	if c.Tokens == nil && t.Input == 0 && t.Output == 0 && t.CacheRead == 0 && t.CacheWrite == 0 {
+	if c.Tokens == nil && t.Input == 0 && t.Output == 0 && t.CacheRead == 0 && t.CacheWrite == 0 && t.Requests == 0 {
 		return nil, nil
 	}
 	return &t, nil
