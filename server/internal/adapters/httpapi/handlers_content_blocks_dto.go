@@ -41,11 +41,12 @@ type blockResponse struct {
 	Round           int                           `json:"round"`
 	SecretLike      []string                      `json:"secret_like"`
 	Section         *int64                        `json:"section"`
-	Status          *string                       `json:"status"`
-	ThreadID        int64                         `json:"thread_id"`
-	Title           *string                       `json:"title"`
-	Type            domain.BlockType              `json:"type"`
-	Version         int                           `json:"version"`
+	// exception: block status is a deck-authored choice key (open list), not a closed list.
+	Status   *string          `json:"status"`
+	ThreadID int64            `json:"thread_id"`
+	Title    *string          `json:"title"`
+	Type     domain.BlockType `json:"type"`
+	Version  int              `json:"version"`
 }
 
 // blockAttachmentResponse is the attachment object of a block. A block whose
@@ -61,6 +62,7 @@ type blockAttachmentResponse struct {
 // blockPreviousVerdictResponse is the verdict a superseded version carried,
 // surfaced while the current version is still undecided.
 type blockPreviousVerdictResponse struct {
+	// exception: previous verdict status is a deck-authored choice key (open list).
 	Status  string `json:"status"`
 	Version int    `json:"version"`
 }
@@ -174,8 +176,9 @@ type blockVersionItem struct {
 	PieceID    *int64                       `json:"piece_id"`
 	Position   int                          `json:"position"`
 	Proposal   *int64                       `json:"proposal"`
-	Status     *string                      `json:"status"`
-	Version    int                          `json:"version"`
+	// exception: version status is a deck-authored choice key (open list), stored as written.
+	Status  *string `json:"status"`
+	Version int     `json:"version"`
 }
 
 // blockVersionsResponse is GET .../blocks/{id}/versions, newest first. items and
