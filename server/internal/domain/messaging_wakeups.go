@@ -51,12 +51,12 @@ func (w Wakeup) SetByHandle() string {
 func ValidateWakeupBody(raw string) (string, *Refusal) {
 	body := strings.TrimSpace(raw)
 	n := utf8.RuneCountInString(body)
-	if n < 1 || n > maxWakeupBodyLen {
+	if n < 1 || n > MaxWakeupBodyLen {
 		return "", InvalidInput(
 			apiv3.CodeInvalidField,
-			fmt.Sprintf("Wakeup body must be between 1 and %d characters.", maxWakeupBodyLen),
+			fmt.Sprintf("Wakeup body must be between 1 and %d characters.", MaxWakeupBodyLen),
 			"Provide a non-empty reminder body.",
-			apiv3.FieldProblem{Name: "body", Problem: fmt.Sprintf("must be between 1 and %d characters", maxWakeupBodyLen)},
+			apiv3.FieldProblem{Name: "body", Problem: fmt.Sprintf("must be between 1 and %d characters", MaxWakeupBodyLen)},
 		)
 	}
 	return body, nil

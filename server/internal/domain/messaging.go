@@ -80,7 +80,7 @@ const (
 const (
 	maxThreadGoalLen     = 300
 	maxReactionEmojiLen  = 16
-	maxWakeupBodyLen     = 200000
+	MaxWakeupBodyLen     = 200000
 	minWakeupIntervalSec = 60
 	maxWakeupTimes       = 10000
 )
