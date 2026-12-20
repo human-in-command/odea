@@ -43,8 +43,11 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 // wrote no JSON result, the end of its stderr is the cause (an unknown model
 // answers only there), so the human reads it and the shared classifier sees it.
 func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Facts {
-	a.noteTokens(c, output)
 	conv, text, err := readResult(output)
+	if err == nil && conv != "" {
+		a.attachOnce(c, conv)
+	}
+	a.noteTokens(c, output)
 	f := turnspine.Facts{
 		Tool:     AgentTool,
 		Session:  conv,
