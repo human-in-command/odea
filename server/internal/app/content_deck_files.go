@@ -61,90 +61,104 @@ func (s *ContentService) DepositDeckFile(ctx context.Context, in DepositDeckFile
 	now := s.clock.Now().UTC()
 	var placed DepositDeckFileResult
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		lock, err := s.repo.LockDeckAttachmentForFile(txCtx, in.Deck.ID, in.ThreadID)
-		if err != nil {
-			if errors.Is(err, domain.ErrNotFound) {
-				return domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the deck ID.")
-			}
-			return err
-		}
-		if err := s.checkLockedDeckEditableInThread(txCtx, in.Actor, lock); err != nil {
-			return err
-		}
-		deckState, deckRound, err := s.repo.LockDeckForFile(txCtx, in.Deck.ID)
-		if err != nil {
-			return err
-		}
-		if deckRound <= 0 {
-			deckRound = 1
-		}
-		if domain.DeckState(deckState) == domain.DeckStateReviewed {
-			deckRound++
-			deckState = string(domain.DeckStateDraft)
-			if err := s.repo.AdvanceDeckRoundForFile(txCtx, in.Deck.ID, deckRound); err != nil {
-				return err
-			}
-		}
-		pos, err := s.computeDeckInsertPosition(txCtx, in.Deck.ID, in.After)
-		if err != nil {
-			return err
-		}
-		if err := s.repo.ShiftDeckBlocksForFile(txCtx, in.Deck.ID, pos); err != nil {
-			return err
-		}
-		originThreadID := in.Deck.OriginThreadID
-		if originThreadID <= 0 {
-			originThreadID = in.Deck.ThreadID
-		}
-		status := domain.UndecidedBlockStatus(in.Choices)
-		blockID, err := s.repo.InsertAttachmentBlock(txCtx, ports.InsertAttachmentBlockParams{
-			DeckID:         in.Deck.ID,
-			OriginThreadID: originThreadID,
-			Position:       pos,
-			Round:          deckRound,
-			AttachmentID:   in.AttachmentID,
-			Caption:        in.Caption,
-			Status:         status,
-			AgentID:        in.AgentID,
-			SessionID:      in.SessionID,
-			Now:            now,
-			StoredChoices:  in.StoredChoices,
-			Beside:         in.Beside,
-			PanelID:        in.PanelID,
-		})
-		if err != nil {
-			return err
-		}
-		if err := s.repo.InsertAttachmentBlockVersion(txCtx, ports.InsertAttachmentBlockVersionParams{
-			BlockID:      blockID,
-			Round:        deckRound,
-			AttachmentID: in.AttachmentID,
-			Caption:      in.Caption,
-			Position:     pos,
-			Status:       status,
-			AgentID:      in.AgentID,
-			SessionID:    in.SessionID,
-			Now:          now,
-		}); err != nil {
-			return err
-		}
-		placed = DepositDeckFileResult{BlockID: blockID, Round: deckRound}
-		if domain.DeckState(deckState) != domain.DeckStateDraft {
-			by := string(domain.EventActorAgent)
-			if in.Actor.Kind == domain.ActorOperator {
-				by = string(domain.EventActorHuman)
-			}
-			placed.MsgID, placed.Grouped, err = s.upsertDeckFileAdditionMessage(
-				txCtx, in.Thread, in.Deck.ID, in.Deck.Title, blockID, in.AgentID, by, in.WhoName, now,
-			)
-			if err != nil {
-				return err
-			}
-		}
-		return nil
+		var txErr error
+		placed, txErr = s.insertDeckFileInTx(txCtx, in, now)
+		return txErr
 	})
 	if err != nil {
 		return DepositDeckFileResult{}, err
+	}
+	return placed, nil
+}
+
+func (s *ContentService) lockDeckForFile(ctx context.Context, actor domain.Actor, deckID, threadID int64) (string, int, error) {
+	lock, err := s.repo.LockDeckAttachmentForFile(ctx, deckID, threadID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return "", 0, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the deck ID.")
+		}
+		return "", 0, err
+	}
+	if err := s.checkLockedDeckEditableInThread(ctx, actor, lock); err != nil {
+		return "", 0, err
+	}
+	deckState, deckRound, err := s.repo.LockDeckForFile(ctx, deckID)
+	if err != nil {
+		return "", 0, err
+	}
+	if deckRound <= 0 {
+		deckRound = 1
+	}
+	if domain.DeckState(deckState) == domain.DeckStateReviewed {
+		deckRound++
+		deckState = string(domain.DeckStateDraft)
+		if err := s.repo.AdvanceDeckRoundForFile(ctx, deckID, deckRound); err != nil {
+			return "", 0, err
+		}
+	}
+	return deckState, deckRound, nil
+}
+
+func (s *ContentService) insertDeckFileInTx(ctx context.Context, in DepositDeckFileInput, now time.Time) (DepositDeckFileResult, error) {
+	deckState, deckRound, err := s.lockDeckForFile(ctx, in.Actor, in.Deck.ID, in.ThreadID)
+	if err != nil {
+		return DepositDeckFileResult{}, err
+	}
+	pos, err := s.computeDeckInsertPosition(ctx, in.Deck.ID, in.After)
+	if err != nil {
+		return DepositDeckFileResult{}, err
+	}
+	if err := s.repo.ShiftDeckBlocksForFile(ctx, in.Deck.ID, pos); err != nil {
+		return DepositDeckFileResult{}, err
+	}
+	originThreadID := in.Deck.OriginThreadID
+	if originThreadID <= 0 {
+		originThreadID = in.Deck.ThreadID
+	}
+	status := domain.UndecidedBlockStatus(in.Choices)
+	blockID, err := s.repo.InsertAttachmentBlock(ctx, ports.InsertAttachmentBlockParams{
+		DeckID:         in.Deck.ID,
+		OriginThreadID: originThreadID,
+		Position:       pos,
+		Round:          deckRound,
+		AttachmentID:   in.AttachmentID,
+		Caption:        in.Caption,
+		Status:         status,
+		AgentID:        in.AgentID,
+		SessionID:      in.SessionID,
+		Now:            now,
+		StoredChoices:  in.StoredChoices,
+		Beside:         in.Beside,
+		PanelID:        in.PanelID,
+	})
+	if err != nil {
+		return DepositDeckFileResult{}, err
+	}
+	if err := s.repo.InsertAttachmentBlockVersion(ctx, ports.InsertAttachmentBlockVersionParams{
+		BlockID:      blockID,
+		Round:        deckRound,
+		AttachmentID: in.AttachmentID,
+		Caption:      in.Caption,
+		Position:     pos,
+		Status:       status,
+		AgentID:      in.AgentID,
+		SessionID:    in.SessionID,
+		Now:          now,
+	}); err != nil {
+		return DepositDeckFileResult{}, err
+	}
+	placed := DepositDeckFileResult{BlockID: blockID, Round: deckRound}
+	if domain.DeckState(deckState) != domain.DeckStateDraft {
+		by := string(domain.EventActorAgent)
+		if in.Actor.Kind == domain.ActorOperator {
+			by = string(domain.EventActorHuman)
+		}
+		placed.MsgID, placed.Grouped, err = s.upsertDeckFileAdditionMessage(
+			ctx, in.Thread, in.Deck.ID, in.Deck.Title, blockID, in.AgentID, by, in.WhoName, now,
+		)
+		if err != nil {
+			return DepositDeckFileResult{}, err
+		}
 	}
 	return placed, nil
 }
