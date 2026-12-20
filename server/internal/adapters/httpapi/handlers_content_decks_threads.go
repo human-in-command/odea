@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"context"
 	"net/http"
 	"strings"
 
@@ -9,29 +8,6 @@ import (
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
-
-func (rt *Router) checkLockedDeckEditableInThread(ctx context.Context, actor domain.Actor, deckID, originThreadID int64, isOrigin bool, accessMode string, ownerAgent int64) error {
-	if rt.deps.Content == nil {
-		return nil
-	}
-	var originHasActiveGW bool
-	if !isOrigin {
-		gw, err := rt.deps.Content.ThreadHasActiveGateway(ctx, originThreadID)
-		if err != nil {
-			return err
-		}
-		originHasActiveGW = gw
-	}
-	return rt.deps.Content.CanEditDeckInThread(ctx, actor, domain.Deck{
-		ID:                     deckID,
-		ThreadID:               originThreadID,
-		OriginThreadID:         originThreadID,
-		IsOrigin:               isOrigin,
-		AccessMode:             accessMode,
-		OriginHasActiveGateway: originHasActiveGW,
-		OwnerAgent:             ownerAgent,
-	})
-}
 
 func (rt *Router) handleAttachDeck(w http.ResponseWriter, r *http.Request) {
 	actor, _ := ActorFromContext(r.Context())

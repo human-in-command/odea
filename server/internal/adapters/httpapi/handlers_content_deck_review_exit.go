@@ -3,37 +3,18 @@ package httpapi
 import (
 	"context"
 	"fmt"
-	"time"
 
-	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
 )
 
 func (rt *Router) loadOperatorHumanAgentIDs(ctx context.Context, userID, primaryAgentID int64) []int64 {
-	humanIDs := make([]int64, 0, 4)
-	if primaryAgentID > 0 {
-		humanIDs = append(humanIDs, primaryAgentID)
-	}
-	if userID <= 0 {
-		return humanIDs
-	}
-	hRows, hErr := rt.deps.DB.Query(ctx, `
-		SELECT a.id
-		FROM agents a
-		JOIN machines m ON m.id = a.machine_id
-		WHERE m.owner_user_id = $1 AND a.agent_type IN ('human', 'humain')
-	`, userID)
-	if hErr != nil {
-		return humanIDs
-	}
-	defer hRows.Close()
-	for hRows.Next() {
-		var id int64
-		if hRows.Scan(&id) == nil && id > 0 && id != primaryAgentID {
-			humanIDs = append(humanIDs, id)
+	if rt.deps.Content == nil {
+		if primaryAgentID > 0 {
+			return []int64{primaryAgentID}
 		}
+		return []int64{}
 	}
-	return humanIDs
+	return rt.deps.Content.LoadOperatorHumanAgentIDs(ctx, userID, primaryAgentID)
 }
 
 // buildDeckReviewExitMessage builds the thread system message for a human
@@ -41,7 +22,7 @@ func (rt *Router) loadOperatorHumanAgentIDs(ctx context.Context, userID, primary
 // remarks). Open remarks are never auto-resolved so the author can still read
 // and resolve them after seeing the summary.
 func buildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool) {
-	if len(remarks) == 0 && deck.Nature != "decide" {
+	if len(remarks) == 0 && domain.DeckNature(deck.Nature) != domain.DeckNatureDecide {
 		return "", domain.DocumentEvent{}, false
 	}
 	eventData := domain.DocumentEvent{
@@ -77,41 +58,4 @@ func buildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string
 		content = head + "\n" + detail
 	}
 	return content, eventData, true
-}
-
-func (rt *Router) finalizeDeckReviewExitInTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	actor domain.Actor,
-	th domain.ThreadSummary,
-	deck domain.Deck,
-	humanAgentID int64,
-	whoName string,
-	remarks []domain.BlockRemark,
-	effectiveMode string,
-	now time.Time,
-) (*int64, string, error) {
-	comment := "read"
-	if deck.Nature == "decide" {
-		comment = "decided"
-	}
-	if err := rt.upsertDeckReadFiled(ctx, tx, actor.UserID, deck.ID, comment, true, now); err != nil {
-		return nil, comment, fmt.Errorf("file deck read on review exit: %w", err)
-	}
-	if deck.IsOrigin && effectiveMode != domain.DeckAccessModeRead {
-		if _, err := tx.Exec(ctx, `
-			UPDATE decks SET state = 'reviewed', reviewed_at = $1 WHERE id = $2 AND thread_id = $3
-		`, now, deck.ID, th.ID); err != nil {
-			return nil, comment, fmt.Errorf("mark deck reviewed on review exit: %w", err)
-		}
-	}
-	content, eventData, emit := buildDeckReviewExitMessage(th.ID, deck, whoName, remarks)
-	if !emit {
-		return nil, comment, nil
-	}
-	mid, err := rt.insertDeckSystemMessage(ctx, tx, th, humanAgentID, content, eventData, now)
-	if err != nil {
-		return nil, comment, err
-	}
-	return &mid, comment, nil
 }

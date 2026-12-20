@@ -341,27 +341,19 @@ func (rt *Router) pulseForeignSessionsVisible(ctx context.Context, userID int64,
 	for _, sid := range sessionIDs {
 		out[sid] = true
 	}
-	if len(sessionIDs) == 0 {
+	if rt.deps.UI == nil || len(sessionIDs) == 0 {
 		return out
 	}
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT DISTINCT tp.session_id, tp.thread_id
-		FROM thread_participants tp
-		WHERE tp.session_id = ANY($1::bigint[])
-	`, sessionIDs)
+	rows, err := rt.deps.UI.ListSessionThreadLinks(ctx, sessionIDs)
 	if err != nil {
 		return out
 	}
 	threadsOf := make(map[int64][]int64)
 	tids := make([]int64, 0)
-	for rows.Next() {
-		var sid, tid int64
-		if rows.Scan(&sid, &tid) == nil {
-			threadsOf[sid] = append(threadsOf[sid], tid)
-			tids = append(tids, tid)
-		}
+	for _, row := range rows {
+		threadsOf[row.SessionID] = append(threadsOf[row.SessionID], row.ThreadID)
+		tids = append(tids, row.ThreadID)
 	}
-	rows.Close()
 	contexts := rt.loadThreadContexts(ctx, userID, tids)
 	for sid, ths := range threadsOf {
 		visible := false

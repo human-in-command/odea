@@ -5799,6 +5799,225 @@
    "ecrit": true,
    "exemple": "odea feedback --category friction --title \"Clarify spawn error\" --command \"odea spawn\" <<'EOF'\nExtra context on standard input.\nEOF",
    "alias": {}
+  },
+  {
+   "nom": "usage",
+   "en": "usage",
+   "famille": "Read",
+   "resume": "usage, quotas, handoffs, rhythm, and per-session detail",
+   "qui": "any session of the owner (same scope as the web Usage screen; external gateway sessions are refused)",
+   "cachee": false,
+   "args": [],
+   "opts": [
+    {
+     "nom": "window",
+     "drapeaux": [
+      "--window"
+     ],
+     "type": "choix",
+     "choix": [
+      "15m",
+      "1h",
+      "5h",
+      "24h",
+      "7d",
+      "30d",
+      "90d",
+      "all"
+     ],
+     "valeur": "",
+     "aide": "time window (default: 24h)",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "from",
+     "drapeaux": [
+      "--from"
+     ],
+     "type": "texte",
+     "choix": [],
+     "valeur": "time",
+     "aide": "start of custom window (RFC3339 or HH:MM UTC today)",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "to",
+     "drapeaux": [
+      "--to"
+     ],
+     "type": "texte",
+     "choix": [],
+     "valeur": "time",
+     "aide": "end of custom window (RFC3339 or HH:MM UTC today)",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "slice",
+     "drapeaux": [
+      "--slice"
+     ],
+     "type": "texte",
+     "choix": [],
+     "valeur": "range",
+     "aide": "time slice over the rhythm chart (HH:MM..HH:MM or ISO..ISO)",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "billing_tier",
+     "drapeaux": [
+      "--billing-tier"
+     ],
+     "type": "choix",
+     "choix": [
+      "all",
+      "paid",
+      "free",
+      "local"
+     ],
+     "valeur": "",
+     "aide": "filter by billing tier (all, paid, free, local)",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "account",
+     "drapeaux": [
+      "--account"
+     ],
+     "type": "texte",
+     "choix": [],
+     "valeur": "id",
+     "aide": "filter by tool account ID",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "tool",
+     "drapeaux": [
+      "--tool"
+     ],
+     "type": "texte",
+     "choix": [],
+     "valeur": "name",
+     "aide": "filter by coding tool name",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "project",
+     "drapeaux": [
+      "--project"
+     ],
+     "type": "texte",
+     "choix": [],
+     "valeur": "name",
+     "aide": "filter by project name",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "level",
+     "drapeaux": [
+      "--level"
+     ],
+     "type": "choix",
+     "choix": [
+      "basic",
+      "standard",
+      "advanced",
+      "expert",
+      "max"
+     ],
+     "valeur": "",
+     "aide": "filter by cognitive level",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "metric",
+     "drapeaux": [
+      "--metric"
+     ],
+     "type": "choix",
+     "choix": [
+      "calls",
+      "input",
+      "cache_write",
+      "cache_read",
+      "output"
+     ],
+     "valeur": "",
+     "aide": "measure used for rhythm median and comparison (default: calls)",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "group_by",
+     "drapeaux": [
+      "--group-by"
+     ],
+     "type": "choix",
+     "choix": [
+      "level",
+      "billing_tier",
+      "tool",
+      "account",
+      "model",
+      "project",
+      "thread",
+      "session"
+     ],
+     "valeur": "",
+     "aide": "comparison dimension (default: account)",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "handoffs",
+     "drapeaux": [
+      "--handoffs"
+     ],
+     "type": "drapeau",
+     "choix": [],
+     "valeur": "",
+     "aide": "include handoffs and sleep/wake summary",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "usage_session",
+     "drapeaux": [
+      "--usage-session"
+     ],
+     "type": "entier",
+     "choix": [],
+     "valeur": "id",
+     "aide": "inspect one session (combine with --minutes for minute-by-minute detail)",
+     "requis": false,
+     "multiple": false
+    },
+    {
+     "nom": "minutes",
+     "drapeaux": [
+      "--minutes"
+     ],
+     "type": "drapeau",
+     "choix": [],
+     "valeur": "",
+     "aide": "show minute-by-minute detail for --usage-session",
+     "requis": false,
+     "multiple": false
+    }
+   ],
+   "texte": "",
+   "texte_nom": "text",
+   "ecrit": false,
+   "exemple": "odea usage --window 24h --billing-tier paid --metric calls --group-by account --handoffs\nodea usage --window 24h --slice 07:20..09:20 --json\nodea usage --usage-session 7159 --minutes --from 08:50 --to 09:30",
+   "alias": {}
   }
  ]
 }

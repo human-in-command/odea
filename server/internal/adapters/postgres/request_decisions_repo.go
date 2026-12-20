@@ -1,0 +1,143 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+)
+
+var (
+	_ ports.RequestDetailRepository   = (*MessagingRepo)(nil)
+	_ ports.ThreadDecisionsRepository = (*MessagingRepo)(nil)
+)
+
+func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64) (ports.RequestDetailRow, error) {
+	var q ports.RequestDetailRow
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT m.thread_id, t.subject, m.content, m.summary, m.options, m.recommended,
+		       m.answer_options, m.answer_text, m.answered_at, aa.name, am.name,
+		       m.withdrawn_reason, m.withdrawn_at, m.created_at,
+		       au.name, aum.name,
+		       au.agent_type, aus.code, aus.role,
+		       aa.agent_type, ans.code, ans.role,
+		       COALESCE(au.id, 0), COALESCE(aa.id, 0)
+		FROM messages m
+		JOIN threads t ON t.id = m.thread_id
+		LEFT JOIN agents au ON au.id = m.author_agent
+		LEFT JOIN machines aum ON aum.id = au.machine_id
+		LEFT JOIN sessions aus ON aus.id = m.author_session
+		LEFT JOIN agents aa ON aa.id = m.answered_by
+		LEFT JOIN machines am ON am.id = aa.machine_id
+		LEFT JOIN LATERAL (
+			SELECT s.code, s.role
+			FROM request_statuses rs
+			JOIN sessions s ON s.id = rs.session_id
+			WHERE rs.message_id = m.id AND rs.agent_id = m.answered_by
+			ORDER BY rs.done_at DESC NULLS LAST, rs.id DESC
+			LIMIT 1
+		) ans ON TRUE
+		WHERE m.id = $1 AND m.kind = 'request'
+	`, messageID).Scan(
+		&q.ThreadID, &q.ThreadSubject, &q.Content, &q.Summary, &q.OptionsRaw, &q.Recommended,
+		&q.AnswerOptsRaw, &q.AnswerText, &q.AnsweredAt, &q.AnsweredByName, &q.AnsweredByMach,
+		&q.WithdrawnReason, &q.WithdrawnAt, &q.CreatedAt,
+		&q.AuthorName, &q.AuthorMach,
+		&q.AuthorType, &q.AuthorCode, &q.AuthorRole,
+		&q.AnsweredByType, &q.AnsweredByCode, &q.AnsweredByRole,
+		&q.AuthorID, &q.AnsweredByID,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return q, domain.ErrNotFound
+	}
+	if err != nil {
+		return q, fmt.Errorf("load request %d: %w", messageID, err)
+	}
+	return q, nil
+}
+
+func (r *MessagingRepo) GetRequestParticipantReadsFrom(ctx context.Context, threadID, agentID, sessionID int64) (int64, error) {
+	var readsFrom int64
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT COALESCE(MIN(reads_from), 0)
+		FROM thread_participants
+		WHERE thread_id = $1 AND agent_id = $2
+		  AND (session_id IS NULL OR session_id = $3)
+	`, threadID, agentID, sessionID).Scan(&readsFrom)
+	return readsFrom, err
+}
+
+func (r *MessagingRepo) ListRequestStatusRows(ctx context.Context, messageID int64) ([]ports.RequestStatusRaw, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT rs.received_at, rs.started_at, rs.done_at, rs.eta_minutes, rs.result, a.name, m.name, COALESCE(rsess.code, ''), rs.agent_id
+		FROM request_statuses rs
+		JOIN agents a ON a.id = rs.agent_id
+		JOIN machines m ON m.id = a.machine_id
+		LEFT JOIN sessions rsess ON rsess.id = rs.session_id
+		WHERE rs.message_id = $1
+		ORDER BY rs.id ASC
+	`, messageID)
+	if err != nil {
+		return nil, fmt.Errorf("load request statuses %d: %w", messageID, err)
+	}
+	defer rows.Close()
+
+	var out []ports.RequestStatusRaw
+	for rows.Next() {
+		var row ports.RequestStatusRaw
+		if err := rows.Scan(&row.ReceivedAt, &row.StartedAt, &row.DoneAt, &row.EtaMinutes, &row.Result, &row.Name, &row.Mach, &row.Code, &row.AgentID); err != nil {
+			return nil, fmt.Errorf("scan request status: %w", err)
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+func (r *MessagingRepo) CountThreadDecisions(ctx context.Context, threadID int64) (int, error) {
+	var total int
+	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `SELECT COUNT(*) FROM decisions WHERE thread_id = $1`, threadID).Scan(&total)
+	return total, nil
+}
+
+func (r *MessagingRepo) ListThreadDecisionRows(ctx context.Context, threadID, afterID int64, limitPlusOne int) ([]ports.ThreadDecisionRaw, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT d.id, d.thread_id, d.kind, d.text, d.said_by_human, d.message_id, d.created_at,
+		       a.name, CASE WHEN a.agent_type IN ('human', 'humain') THEN 'odea' ELSE m.name END, a.agent_type, COALESCE(s.code, ''),
+		       sa.name, CASE WHEN sa.agent_type IN ('human', 'humain') THEN 'odea' ELSE sm.name END, COALESCE(a.id, 0), COALESCE(sa.id, 0)
+		FROM decisions d
+		LEFT JOIN agents a ON a.id = d.author_agent
+		LEFT JOIN machines m ON m.id = a.machine_id
+		LEFT JOIN sessions s ON s.id = d.session_id
+		LEFT JOIN agents sa ON sa.id = d.said_by_agent
+		LEFT JOIN machines sm ON sm.id = sa.machine_id
+		WHERE d.thread_id = $1
+		  AND ($2::bigint = 0 OR d.id > $2::bigint)
+		ORDER BY d.id ASC
+		LIMIT $3
+	`, threadID, afterID, limitPlusOne)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ports.ThreadDecisionRaw
+	for rows.Next() {
+		var (
+			row        ports.ThreadDecisionRaw
+			authorType *string
+		)
+		if err := rows.Scan(
+			&row.ID, &row.ThreadID, &row.Kind, &row.Text, &row.SaidByHuman, &row.MessageID, &row.CreatedAt,
+			&row.AuthorName, &row.AuthorMachine, &authorType, &row.SessionCode,
+			&row.SaidByName, &row.SaidByMachine, &row.AuthorID, &row.SaidByID,
+		); err != nil {
+			continue
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}

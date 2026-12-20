@@ -166,14 +166,10 @@ func isPersonalAgentSession(actor domain.Actor) bool {
 }
 
 func (rt *Router) lookupThreadOwnerUserID(ctx context.Context, threadID int64) *int64 {
-	if threadID <= 0 {
+	if rt.deps.Content == nil {
 		return nil
 	}
-	var ownerUserID *int64
-	if err := rt.deps.DB.QueryRow(ctx, `SELECT owner_user_id FROM threads WHERE id = $1`, threadID).Scan(&ownerUserID); err != nil {
-		return nil
-	}
-	return ownerUserID
+	return rt.deps.Content.GetThreadOwnerUserID(ctx, threadID)
 }
 
 func (rt *Router) handleListGateways(w http.ResponseWriter, r *http.Request) {

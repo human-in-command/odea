@@ -68,27 +68,16 @@ func humanThreadEntries(agentID int64, counts []humanThreadCount, members map[hu
 // loadHumanMembers returns the current participations of the human agents `agentIDs`, as
 // (agent, thread) pairs. Nil when unknown (a failed read): see `humanThreadEntries`.
 func (rt *Router) loadHumanMembers(ctx context.Context, agentIDs []int64) map[humanPair]struct{} {
-	if rt.deps.DB == nil || len(agentIDs) == 0 {
+	if rt.deps.UI == nil || len(agentIDs) == 0 {
 		return nil
 	}
-	rows, err := rt.deps.DB.Query(ctx, `
-		SELECT agent_id, thread_id
-		FROM thread_participants
-		WHERE agent_id = ANY($1::bigint[])
-	`, agentIDs)
+	rows, err := rt.deps.UI.ListHumanThreadParticipations(ctx, agentIDs)
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
-	members := make(map[humanPair]struct{})
-	for rows.Next() {
-		var p humanPair
-		if rows.Scan(&p.agent, &p.thread) == nil {
-			members[p] = struct{}{}
-		}
-	}
-	if rows.Err() != nil {
-		return nil
+	members := make(map[humanPair]struct{}, len(rows))
+	for _, row := range rows {
+		members[humanPair{agent: row.AgentID, thread: row.ThreadID}] = struct{}{}
 	}
 	return members
 }

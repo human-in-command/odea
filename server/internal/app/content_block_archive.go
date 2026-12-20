@@ -1,0 +1,93 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+	"odea/shared/apiv3"
+)
+
+// ToggleBlockArchive archives or restores a block in one transaction, then
+// refreshes the nature of its deck.
+func (s *ContentService) ToggleBlockArchive(ctx context.Context, actor domain.Actor, threadID, blockID int64, archive bool, version int, agentID int64, sessionID *int64) error {
+	now := s.clock.Now().UTC()
+	var deckID int64
+	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		lock, lockErr := s.repo.LockArchivedBlockDeck(txCtx, threadID, blockID)
+		var err error
+		deckID, err = s.lockedBlockDeckEditable(txCtx, actor, lock, lockErr, blockNotFound())
+		if err != nil {
+			return err
+		}
+		st, err := s.repo.LoadBlockArchiveState(txCtx, blockID)
+		if err != nil {
+			return mapBlockNotFound(err)
+		}
+		if st.DeckRound <= 0 {
+			st.DeckRound = 1
+		}
+		if err := checkBlockArchive(st, archive, version); err != nil {
+			return err
+		}
+		return s.writeBlockArchive(txCtx, st, archive, blockID, agentID, sessionID, now)
+	})
+	if err != nil {
+		return err
+	}
+	return s.RefreshDeckNature(ctx, deckID)
+}
+
+// checkBlockArchive refuses an archive or restore the locked state does not allow.
+func checkBlockArchive(st ports.BlockArchiveState, archive bool, version int) error {
+	if st.DeckArchived != nil {
+		return domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first.")
+	}
+	if version > 0 && version != st.Version {
+		return domain.Conflict(apiv3.CodeStaleVersion, "Block version mismatch.", "Reload the deck and retry.")
+	}
+	if !archive && st.PanelArchived {
+		return domain.Conflict(apiv3.CodeBlockArchived, "The panel of this block is archived.", "Restore the block that opens the panel: its contents come back with it.")
+	}
+	return nil
+}
+
+// writeBlockArchive sets the archive state, records the version, and moves the
+// contents of the panel the block opens along with it.
+func (s *ContentService) writeBlockArchive(ctx context.Context, st ports.BlockArchiveState, archive bool, blockID, agentID int64, sessionID *int64, now time.Time) error {
+	newVer := st.Version + 1
+	op := "archive"
+	var archAt *time.Time
+	var archBy *int64
+	if archive {
+		archAt = &now
+		archBy = &agentID
+	} else {
+		op = "restore"
+	}
+	if err := s.repo.UpdateBlockArchiveState(ctx, blockID, archAt, archBy, newVer, agentID, sessionID, now); err != nil {
+		return err
+	}
+	if err := s.repo.InsertBlockArchiveVersion(ctx, blockID, newVer, st.DeckRound, op, st, archive, agentID, sessionID, now); err != nil {
+		return err
+	}
+	// the contents of a panel leave and come back with the block that opens it
+	if archive {
+		return s.repo.ArchivePanelContents(ctx, blockID, agentID, sessionID, now)
+	}
+	if st.Archived != nil {
+		return s.repo.RestorePanelContents(ctx, blockID, agentID, sessionID, *st.Archived, now)
+	}
+	return nil
+}
+
+// mapBlockNotFound turns the repository's not-found sentinel into the refusal
+// the caller sees; any other error passes through.
+func mapBlockNotFound(err error) error {
+	if errors.Is(err, domain.ErrNotFound) {
+		return blockNotFound()
+	}
+	return err
+}

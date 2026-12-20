@@ -502,6 +502,165 @@ func (f *fakeUIRepo) ListThreadParticipantEventTargets(context.Context, int64) (
 func (f *fakeUIRepo) ListSessionAncestorTeamIDs(context.Context, []int64) ([]int64, error) {
 	return nil, nil
 }
+func (f *fakeUIRepo) GetAutoHandoffSettingsRow(context.Context, int64) (ports.UIAutoHandoffSettingsRow, error) {
+	return ports.UIAutoHandoffSettingsRow{}, nil
+}
+func (f *fakeUIRepo) CountTodayAutoHandoffs(context.Context, int64, time.Time) (int64, error) {
+	return 0, nil
+}
+func (f *fakeUIRepo) UpdateAutoHandoffSettings(context.Context, int64, ports.UIAutoHandoffSettingsUpdate) error {
+	return nil
+}
+func (f *fakeUIRepo) UpdateAutoHandoffSettingsWithWakeupResumeTx(context.Context, int64, bool, ports.UIAutoHandoffSettingsUpdate, time.Time, func([]domain.PausedWakeup) []domain.WakeupResumeAction) error {
+	return nil
+}
+func (f *fakeUIRepo) ListUIQuotaAccounts(context.Context, int64) ([]ports.UIQuotaAccountRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListUIQuotaWindows(context.Context, int64) ([]ports.UIQuotaWindowRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListUIQuotaHistory(context.Context, int64, time.Time) ([]ports.UIQuotaHistoryRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListUIQuotaForecastSeries(context.Context, int64, time.Time, time.Duration) ([]ports.UIQuotaSeriesRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListSilentSessionCandidates(context.Context, int64) ([]ports.UISilentCandidateRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) GetLastVisibleMessageID(context.Context, int64) (int64, error) {
+	return 0, nil
+}
+func (f *fakeUIRepo) ListRecentMessages(context.Context, int64, *time.Time, *int64) ([]ports.UIRecentMessageRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListRecentDeliveries(context.Context, int64, time.Time) ([]ports.UIRecentDeliveryRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOpenNonHumanSessionIDs(context.Context, int64) ([]int64, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListPersistedUserActivity(context.Context, []int64) (map[int64]time.Time, error) {
+	return map[int64]time.Time{}, nil
+}
+func (f *fakeUIRepo) ListLastHumanMessages(context.Context, int64, []int64, int64) (map[int64]time.Time, error) {
+	return map[int64]time.Time{}, nil
+}
+func (f *fakeUIRepo) ListForYouDisconnections(context.Context, int64) ([]ports.UIForYouDisconnectionRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouPendingAgentInvites(context.Context, int64) ([]ports.UIForYouAgentInviteRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouGatewayProposals(context.Context, int64) ([]ports.UIForYouGatewayProposalRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouHandoffMeta(context.Context, []int64) (map[int64]ports.UIForYouHandoffMetaRow, error) {
+	return map[int64]ports.UIForYouHandoffMetaRow{}, nil
+}
+func (f *fakeUIRepo) ListForYouJoinRequests(context.Context, int64, time.Time) ([]ports.UIForYouJoinRequestRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouNewLogins(context.Context, int64) ([]ports.UIForYouLoginRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouFactorChanges(context.Context, int64) ([]ports.UIForYouFactorChangeRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouOpenPermissions(context.Context, int64, time.Time) ([]ports.UIForYouPermissionRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouCompactions(context.Context, int64) ([]ports.UIForYouCompactionRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouContextSessions(context.Context, int64) ([]ports.UIForYouContextSessionRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouNextWakeups(context.Context, []int64) (map[int64]ports.UIForYouNextWakeupRow, error) {
+	return map[int64]ports.UIForYouNextWakeupRow{}, nil
+}
+func (f *fakeUIRepo) ListForYouLastVisibleMessages(context.Context, []int64) ([]ports.UIForYouLastVisibleRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouThreadExcerpts(context.Context, []int64) ([]ports.UIForYouExcerptRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListForYouOpenThreads(context.Context, int64) ([]ports.UIForYouOpenThreadRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) GetOverviewFirstMessageAt(context.Context, int64) (*time.Time, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewWindowSeriesBuckets(context.Context, int64, time.Time, int, int) ([]ports.UIOverviewSeriesBucket, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListRepoColorSlots(context.Context, int64) ([]ports.UIRepoColorSlot, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewSessions(context.Context, int64, time.Time, time.Time, time.Time, bool) ([]ports.UIOverviewSessionRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewSessionAncestors(context.Context, []int64) ([]ports.UIOverviewSessionAncestor, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewSessionThreadCounts(context.Context, int64, []int64, time.Time, time.Time, bool) ([]ports.UIOverviewSessionThreadCountRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewHumans(context.Context, int64) ([]ports.UIOverviewHumanRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewHumanThreadCounts(context.Context, []int64, time.Time, time.Time) ([]ports.UIOverviewAgentThreadCountRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewActiveGuests(context.Context, int64) ([]ports.UIOverviewGuestRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListHumanThreadParticipations(context.Context, []int64) ([]ports.UIHumanThreadParticipation, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewGuestVolumes(context.Context, []int64, []int64, time.Time, time.Time) ([]ports.UIOverviewAgentThreadCountRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewThreads(context.Context, int64, time.Time, bool) ([]ports.UIOverviewThreadRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadTotals(context.Context, []int64) (map[int64]int, error) {
+	return map[int64]int{}, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadMessages(context.Context, []int64, time.Time) ([]ports.UIOverviewThreadMessageRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadParticipants(context.Context, []int64) ([]ports.UIOverviewThreadParticipantRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadHumanMembers(context.Context, []int64) ([]ports.UIOverviewHumanMemberRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadWakeups(context.Context, []int64) (map[int64]ports.UIOverviewThreadWakeupRow, error) {
+	return map[int64]ports.UIOverviewThreadWakeupRow{}, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadGuestCounts(context.Context, []int64) (map[int64]int, error) {
+	return map[int64]int{}, nil
+}
+func (f *fakeUIRepo) ListOverviewThreadLast3(context.Context, []int64) ([]ports.UIOverviewLast3Row, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewAvailabilities(context.Context, int64, time.Time) ([]ports.UIOverviewAvailabilityRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewUserTeams(context.Context, int64) ([]ports.UIOverviewUserTeamRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewTeamMembers(context.Context, []int64) ([]ports.UIOverviewTeamMemberRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListOverviewOrgCounts(context.Context, []int64) ([]ports.UIOverviewOrgCountRow, error) {
+	return nil, nil
+}
+func (f *fakeUIRepo) ListSessionThreadLinks(context.Context, []int64) ([]ports.UISessionThreadLink, error) {
+	return nil, nil
+}
 
 type memEventBus struct {
 	mu   sync.Mutex
