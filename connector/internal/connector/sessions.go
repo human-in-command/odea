@@ -193,6 +193,7 @@ type ServedSession struct {
 func (c *Connector) SessionsRound(sessions []ServedSession, sentOnes map[string]sentOk) error {
 	ctx := &turnContext{keptList: map[string]map[string]bool{}, registries: openRegistries(c.Tools, c.ServedTools())}
 	now := time.Now()
+	roundSeq := c.currentActivitySeq()
 	var batch []*Item
 	var activities []*SessionActivity
 	opened := map[string]bool{}
@@ -230,7 +231,7 @@ func (c *Connector) SessionsRound(sessions []ServedSession, sentOnes map[string]
 	if err := c.sendMetrics(batch, sentOnes, now); err != nil {
 		return err
 	}
-	return c.sendActivities(activities, opened, now)
+	return c.sendActivitiesAfter(activities, opened, now, roundSeq)
 }
 
 type ackRefusal struct {

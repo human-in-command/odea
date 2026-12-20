@@ -152,9 +152,12 @@ type Connector struct {
 	// Journal: the service log, injected (New; stderr by default).
 	Journal func(string)
 
-	// activities: the activity sent, per session; silentActivity: until when
-	// the activity route is silenced. Held by the sessions loop alone.
+	// activityMu serializes PUT /api/v3/connector/activity sends (periodic
+	// sessions loop vs end-of-session FlushSessionUsage) and guards activities,
+	// activitySeq, and silentActivity.
+	activityMu     sync.Mutex
 	activities     map[string]activitySend
+	activitySeq    uint64
 	silentActivity time.Time
 
 	// HooksOnConfirm: whether Loop sets the hooks of a tool as soon as the owner
