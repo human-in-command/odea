@@ -157,7 +157,7 @@ func machineIDsOf[T any](rows []T, id func(T) int64) []int64 {
 }
 
 func (rt *Router) declaredModelsOf(ctx context.Context, machineIDs []int64) map[machineToolKey][]DeclaredModelWindow {
-	return loadInstallationDeclaredModels(ctx, rt.deps.DB, machineIDs)
+	return rt.loadInstallationDeclaredModels(ctx, machineIDs)
 }
 
 // forYouContextSessions lists the active sessions measuring their context

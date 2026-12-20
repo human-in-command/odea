@@ -117,7 +117,7 @@ func (rt *Router) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 	byMachine := make(map[string]*pulseMachineJSON)
 	machOrder := make([]string, 0)
 
-	declaredModels := loadInstallationDeclaredModels(ctx, rt.deps.DB, snap.MachineIDs)
+	declaredModels := rt.loadInstallationDeclaredModels(ctx, snap.MachineIDs)
 	thCountByAgent := rt.countPulseAgentThreads(ctx, actor.UserID, contextMode, snap)
 	endedCountByAgent := rt.countPulseEndedSessions(ctx, actor.UserID, contextMode, snap)
 

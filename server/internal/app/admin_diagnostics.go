@@ -53,3 +53,12 @@ func (s *SessionService) ListConnectorSessionMeta(ctx context.Context, sessionID
 	}
 	return meta
 }
+
+// ListInstallationsDeclaredModels returns, best effort, the models the installations of machines declare.
+func (s *SessionService) ListInstallationsDeclaredModels(ctx context.Context, machineIDs []int64) []ports.MachineDeclaredModelsRow {
+	rows, err := s.sessions.ListInstallationsDeclaredModels(ctx, machineIDs)
+	if err != nil {
+		return nil
+	}
+	return rows
+}
