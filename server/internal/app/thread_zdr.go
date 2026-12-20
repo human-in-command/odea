@@ -60,8 +60,11 @@ func (s *WorkerService) postThreadZDRNotices(ctx context.Context, ownerUserID in
 			inserted bool
 		)
 		if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-			var txErr error
-			msgID, inserted, txErr = s.repo.InsertSystemMessage(txCtx, n.ThreadID, n.Line(), "invited", n.EventData(), nil, nil, now)
+			event, evData, txErr := domain.EncodeEventFields(n.Event())
+			if txErr != nil {
+				return txErr
+			}
+			msgID, inserted, txErr = s.repo.InsertSystemMessage(txCtx, n.ThreadID, n.Line(), event, evData, nil, nil, now)
 			return txErr
 		}); err != nil {
 			return events, err

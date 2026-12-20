@@ -14,8 +14,8 @@ const NoAgentCloseAfter = 24 * time.Hour
 
 // Thread close reasons and events written by the server on its own.
 const (
-	ThreadClosedReasonCold    = "cold"
-	ThreadClosedReasonNoAgent = "no_agent"
+	ThreadClosedReasonCold    ThreadClosedReason = "cold"
+	ThreadClosedReasonNoAgent ThreadClosedReason = "no_agent"
 
 	ThreadEventClosedCold    = "closed_cold"
 	ThreadEventClosedNoAgent = "closed_no_agent"
@@ -31,7 +31,11 @@ func IsAutoCloseEvent(event string) bool {
 // their own: people, guests and the application interface. They never count as
 // an agent present in a thread.
 func NonAgentTypes() []string {
-	return []string{"human", "humain", "guest", "invite", "application"}
+	return []string{
+		string(AgentNatureHuman), "humain",
+		string(AgentNatureGuest), "invite",
+		string(AgentNatureApplication),
+	}
 }
 
 // SessionPresence: one agent session that took part in a thread.

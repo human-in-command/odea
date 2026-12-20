@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"odea/server/internal/domain"
@@ -69,6 +70,7 @@ type ContentRepository interface {
 		content string,
 		viewingDoc *int64,
 		event *string,
+		eventData json.RawMessage,
 		now time.Time,
 	) (int64, error)
 	AppendThreadSystemMessage(
@@ -78,10 +80,10 @@ type ContentRepository interface {
 		causedBySession *int64,
 		content string,
 		event string,
-		eventData map[string]any,
+		eventData json.RawMessage,
 		now time.Time,
 	) (int64, error)
-	UpdateMessageEventData(ctx context.Context, messageID int64, eventData map[string]any) error
+	UpdateMessageEventData(ctx context.Context, messageID int64, eventData json.RawMessage) error
 
 	// Documents.
 	CreateDocument(ctx context.Context, doc domain.Document, pinned bool, actorLabel string, now time.Time) (domain.Document, error)

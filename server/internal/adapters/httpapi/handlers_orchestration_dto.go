@@ -15,15 +15,15 @@ type actionJSON struct {
 	TargetSessionID      *int64                      `json:"target_session_id"`
 	TargetInstallationID *int64                      `json:"target_installation_id"`
 	TargetToolAccountID  *int64                      `json:"target_tool_account_id"`
-	RequesterKind        string                      `json:"requester_kind"`
+	RequesterKind        domain.RequesterKind        `json:"requester_kind"`
 	RequesterHandle      string                      `json:"requester_handle"`
 	OriginThreadID       *int64                      `json:"origin_thread_id"`
 	Depth                int                         `json:"depth"`
-	State                string                      `json:"state"`
+	State                domain.ActionState          `json:"state"`
 	Parameters           json.RawMessage             `json:"parameters"`
 	Result               json.RawMessage             `json:"result"`
 	RequestedAt          string                      `json:"requested_at"`
-	FinishedAt           any                         `json:"finished_at"`
+	FinishedAt           *string                     `json:"finished_at"`
 	ThreadID             *int64                      `json:"thread_id,omitempty"`
 	BriefMessageID       *int64                      `json:"brief_message_id,omitempty"`
 	Tool                 *string                     `json:"tool,omitempty"`
@@ -33,7 +33,7 @@ type actionJSON struct {
 
 type launchResultJSON struct {
 	ID             int64                       `json:"id"`
-	State          string                      `json:"state"`
+	State          domain.ActionState          `json:"state"`
 	Action         actionJSON                  `json:"action"`
 	ActionID       int64                       `json:"action_id"`
 	Tool           string                      `json:"tool"`
@@ -58,30 +58,30 @@ type levelFallbackJSON struct {
 }
 
 type handoffFeedbackJSON struct {
-	State      string  `json:"state"`
-	ReturnedAt *string `json:"returned_at,omitempty"`
-	Deadline   *string `json:"deadline,omitempty"`
+	State      domain.HandoffReturnState `json:"state"`
+	ReturnedAt *string                   `json:"returned_at,omitempty"`
+	Deadline   *string                   `json:"deadline,omitempty"`
 }
 
 type handoffJSON struct {
-	ID                 int64                `json:"id"`
-	SessionID          int64                `json:"session_id"`
-	AgentID            int64                `json:"agent_id"`
-	State              string               `json:"state"`
-	RequesterKind      string               `json:"requester_kind"`
-	RequesterHandle    string               `json:"requester_handle"`
-	Reason             any                  `json:"reason"`
-	HandoffNote        any                  `json:"handoff_note"`
-	ActionID           *int64               `json:"action_id"`
-	SuccessorSessionID *int64               `json:"successor_session_id"`
-	TriggerKind        string               `json:"trigger_kind"`
-	RequestedAt        string               `json:"requested_at"`
-	DueAt              any                  `json:"due_at"`
-	DepositedAt        any                  `json:"deposited_at"`
-	DoneAt             any                  `json:"done_at"`
-	AbandonedAt        any                  `json:"abandoned_at"`
-	SeenAt             any                  `json:"seen_at"`
-	Feedback           *handoffFeedbackJSON `json:"feedback,omitempty"`
+	ID                 int64                 `json:"id"`
+	SessionID          int64                 `json:"session_id"`
+	AgentID            int64                 `json:"agent_id"`
+	State              domain.HandoffState   `json:"state"`
+	RequesterKind      domain.RequesterKind  `json:"requester_kind"`
+	RequesterHandle    string                `json:"requester_handle"`
+	Reason             *string               `json:"reason"`
+	HandoffNote        *string               `json:"handoff_note"`
+	ActionID           *int64                `json:"action_id"`
+	SuccessorSessionID *int64                `json:"successor_session_id"`
+	TriggerKind        domain.HandoffTrigger `json:"trigger_kind"`
+	RequestedAt        string                `json:"requested_at"`
+	DueAt              *string               `json:"due_at"`
+	DepositedAt        *string               `json:"deposited_at"`
+	DoneAt             *string               `json:"done_at"`
+	AbandonedAt        *string               `json:"abandoned_at"`
+	SeenAt             *string               `json:"seen_at"`
+	Feedback           *handoffFeedbackJSON  `json:"feedback,omitempty"`
 }
 
 type installationAccountJSON struct {
@@ -90,9 +90,9 @@ type installationAccountJSON struct {
 	MaxSlots       *int            `json:"max_slots"`
 	AvailableSlots *int            `json:"available_slots"`
 	Available      *bool           `json:"available"`
-	Status         any             `json:"status"`
+	Status         *string         `json:"status"`
 	Warm           *bool           `json:"warm"`
-	MeasuredAt     any             `json:"measured_at"`
+	MeasuredAt     *string         `json:"measured_at"`
 }
 
 type installationJSON struct {
@@ -100,28 +100,28 @@ type installationJSON struct {
 	MachineID        int64                      `json:"machine_id"`
 	Machine          string                     `json:"machine"`
 	Tool             string                     `json:"tool"`
-	Version          any                        `json:"version"`
+	Version          *string                    `json:"version"`
 	ToolAccountID    *int64                     `json:"tool_account_id"`
 	Capabilities     json.RawMessage            `json:"capabilities"`
-	MeasuredAt       any                        `json:"measured_at"`
-	TestedMinVersion any                        `json:"tested_min_version"`
-	TestedMaxVersion any                        `json:"tested_max_version"`
-	CompatStatus     string                     `json:"compat_status"`
+	MeasuredAt       *string                    `json:"measured_at"`
+	TestedMinVersion *string                    `json:"tested_min_version"`
+	TestedMaxVersion *string                    `json:"tested_max_version"`
+	CompatStatus     domain.CompatStatus        `json:"compat_status"`
 	Accounts         *[]installationAccountJSON `json:"accounts,omitempty"`
 }
 
 type quotaWindowJSON struct {
-	ID            int64    `json:"id"`
-	ToolAccountID int64    `json:"tool_account_id"`
-	Scope         string   `json:"scope"`
-	Window        string   `json:"window"`
-	WindowName    string   `json:"window_name"`
-	Utilization   *float64 `json:"utilization"`
-	ResetsAt      any      `json:"resets_at"`
-	MeasuredAt    string   `json:"measured_at"`
-	Source        string   `json:"source"`
-	Reliability   string   `json:"reliability"`
-	Machine       any      `json:"machine"`
+	ID            int64                   `json:"id"`
+	ToolAccountID int64                   `json:"tool_account_id"`
+	Scope         string                  `json:"scope"`
+	Window        string                  `json:"window"`
+	WindowName    string                  `json:"window_name"`
+	Utilization   *float64                `json:"utilization"`
+	ResetsAt      *string                 `json:"resets_at"`
+	MeasuredAt    string                  `json:"measured_at"`
+	Source        string                  `json:"source"`
+	Reliability   domain.QuotaReliability `json:"reliability"`
+	Machine       *string                 `json:"machine"`
 }
 
 type toolAccountScopeJSON struct {
@@ -134,12 +134,12 @@ type toolAccountViewJSON struct {
 	Provider              string                          `json:"provider"`
 	Label                 string                          `json:"label"`
 	Type                  string                          `json:"type"`
-	BillingTier           string                          `json:"billing_tier"`
-	DetectedBillingTier   string                          `json:"detected_billing_tier"`
-	BillingTierOverride   any                             `json:"billing_tier_override"`
-	EffectiveBillingTier  string                          `json:"effective_billing_tier"`
-	BillingTierOverrideAt any                             `json:"billing_tier_override_at"`
-	PreferredTool         any                             `json:"preferred_tool"`
+	BillingTier           domain.BillingTier              `json:"billing_tier"`
+	DetectedBillingTier   domain.BillingTier              `json:"detected_billing_tier"`
+	BillingTierOverride   *domain.BillingTier             `json:"billing_tier_override"`
+	EffectiveBillingTier  domain.BillingTier              `json:"effective_billing_tier"`
+	BillingTierOverrideAt *string                         `json:"billing_tier_override_at"`
+	PreferredTool         *string                         `json:"preferred_tool"`
 	Key                   string                          `json:"key"`
 	ManualOnly            bool                            `json:"manual_only"`
 	Suspended             bool                            `json:"suspended"`
@@ -227,7 +227,7 @@ func launchResultToJSON(res app.LaunchSessionResult) launchResultJSON {
 	}
 	out := launchResultJSON{
 		ID:       res.Action.ID,
-		State:    res.Action.State,
+		State:    domain.ActionState(res.Action.State),
 		Action:   actObj,
 		ActionID: res.Action.ID,
 		Tool:     res.ChosenTool,
@@ -283,11 +283,11 @@ func actionToJSON(a domain.Action) actionJSON {
 		RequesterHandle:      a.RequesterHandle,
 		OriginThreadID:       a.OriginThreadID,
 		Depth:                a.Depth,
-		State:                a.State,
+		State:                domain.ActionState(a.State),
 		Parameters:           rawJSONValue(a.Parameters),
 		Result:               rawJSONValue(a.Result),
 		RequestedAt:          a.RequestedAt.UTC().Format(time.RFC3339Nano),
-		FinishedAt:           nullableTime(a.FinishedAt),
+		FinishedAt:           nullableTimeStr(a.FinishedAt),
 	}
 	if a.OriginThreadID != nil {
 		out.ThreadID = a.OriginThreadID
@@ -300,24 +300,24 @@ func handoffToJSON(h domain.Handoff, ret ...*domain.HandoffReturnStatus) handoff
 		ID:                 h.ID,
 		SessionID:          h.SessionID,
 		AgentID:            h.AgentID,
-		State:              string(h.State),
+		State:              domain.HandoffState(h.State),
 		RequesterKind:      h.RequesterKind,
 		RequesterHandle:    h.RequesterHandle,
-		Reason:             nullableString(h.Reason),
-		HandoffNote:        nullableString(h.HandoffNote),
+		Reason:             nullableStrPtr(h.Reason),
+		HandoffNote:        nullableStrPtr(h.HandoffNote),
 		ActionID:           h.ActionID,
 		SuccessorSessionID: h.SuccessorSessionID,
-		TriggerKind:        h.TriggerKind,
+		TriggerKind:        domain.HandoffTrigger(h.TriggerKind),
 		RequestedAt:        h.RequestedAt.UTC().Format(time.RFC3339Nano),
-		DueAt:              nullableTime(h.DueAt),
-		DepositedAt:        nullableTime(h.DepositedAt),
-		DoneAt:             nullableTime(h.DoneAt),
-		AbandonedAt:        nullableTime(h.AbandonedAt),
-		SeenAt:             nullableTime(h.SeenAt),
+		DueAt:              nullableTimeStr(h.DueAt),
+		DepositedAt:        nullableTimeStr(h.DepositedAt),
+		DoneAt:             nullableTimeStr(h.DoneAt),
+		AbandonedAt:        nullableTimeStr(h.AbandonedAt),
+		SeenAt:             nullableTimeStr(h.SeenAt),
 	}
 	if len(ret) > 0 && ret[0] != nil {
 		fb := handoffFeedbackJSON{
-			State: ret[0].State,
+			State: domain.HandoffReturnState(ret[0].State),
 		}
 		if ret[0].ReturnedAt != nil {
 			returned := ret[0].ReturnedAt.UTC().Format(time.RFC3339Nano)
@@ -338,13 +338,13 @@ func installationToJSON(inst domain.Installation) installationJSON {
 		MachineID:        inst.MachineID,
 		Machine:          inst.MachineName,
 		Tool:             inst.Tool,
-		Version:          nullableString(inst.Version),
+		Version:          nullableStrPtr(inst.Version),
 		ToolAccountID:    inst.ToolAccountID,
 		Capabilities:     rawJSONValue(inst.Capabilities),
-		MeasuredAt:       nullableTime(inst.MeasuredAt),
-		TestedMinVersion: nullableString(inst.TestedMinVersion),
-		TestedMaxVersion: nullableString(inst.TestedMaxVersion),
-		CompatStatus:     inst.CompatStatus,
+		MeasuredAt:       nullableTimeStr(inst.MeasuredAt),
+		TestedMinVersion: nullableStrPtr(inst.TestedMinVersion),
+		TestedMaxVersion: nullableStrPtr(inst.TestedMaxVersion),
+		CompatStatus:     domain.CompatStatus(inst.CompatStatus),
 	}
 	if len(inst.Accounts) > 0 {
 		accs := make([]installationAccountJSON, 0, len(inst.Accounts))
@@ -355,9 +355,9 @@ func installationToJSON(inst domain.Installation) installationJSON {
 				MaxSlots:       ia.MaxSlots,
 				AvailableSlots: ia.AvailableSlots,
 				Available:      ia.Available,
-				Status:         nullableString(ia.Status),
+				Status:         nullableStrPtr(ia.Status),
 				Warm:           ia.Warm,
-				MeasuredAt:     nullableTime(ia.MeasuredAt),
+				MeasuredAt:     nullableTimeStr(ia.MeasuredAt),
 			})
 		}
 		out.Accounts = &accs
@@ -373,11 +373,11 @@ func quotaWindowToJSON(q domain.QuotaWindow) quotaWindowJSON {
 		Window:        q.WindowName,
 		WindowName:    q.WindowName,
 		Utilization:   q.Utilization,
-		ResetsAt:      nullableTime(q.ResetsAt),
+		ResetsAt:      nullableTimeStr(q.ResetsAt),
 		MeasuredAt:    q.MeasuredAt.UTC().Format(time.RFC3339Nano),
 		Source:        q.Source,
-		Reliability:   q.Reliability,
-		Machine:       nullableString(q.Machine),
+		Reliability:   domain.QuotaReliability(q.Reliability),
+		Machine:       nullableStrPtr(q.Machine),
 	}
 }
 
@@ -407,17 +407,22 @@ func toolAccountViewToJSON(v app.ToolAccountView) toolAccountViewJSON {
 	}
 	detectedTier := domain.NormalizeBillingTier(v.Account.BillingTier, v.Account.Type)
 	effectiveTier := domain.EffectiveBillingTier(detectedTier, v.Account.BillingTierOverride)
+	var tierOverride *domain.BillingTier
+	if v.Account.BillingTierOverride != "" {
+		t := v.Account.BillingTierOverride
+		tierOverride = &t
+	}
 	return toolAccountViewJSON{
 		ID:                    v.Account.ID,
 		Provider:              v.Account.Provider,
 		Label:                 v.Account.Label,
 		Type:                  v.Account.Type,
-		BillingTier:           string(effectiveTier),
-		DetectedBillingTier:   string(detectedTier),
-		BillingTierOverride:   nullableString(string(v.Account.BillingTierOverride)),
-		EffectiveBillingTier:  string(effectiveTier),
-		BillingTierOverrideAt: nullableTime(v.Account.BillingTierOverrideAt),
-		PreferredTool:         nullableString(v.Account.PreferredTool),
+		BillingTier:           effectiveTier,
+		DetectedBillingTier:   detectedTier,
+		BillingTierOverride:   tierOverride,
+		EffectiveBillingTier:  effectiveTier,
+		BillingTierOverrideAt: nullableTimeStr(v.Account.BillingTierOverrideAt),
+		PreferredTool:         nullableStrPtr(v.Account.PreferredTool),
 		Key:                   v.Account.Key,
 		ManualOnly:            v.Account.ManualOnly,
 		Suspended:             v.Account.Suspended,

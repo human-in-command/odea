@@ -14,6 +14,7 @@ import (
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 // TestWarmHibernateLifecycleAndAtomicWakePG17 exercises the full three-step
@@ -314,7 +315,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT state, end_reason FROM wakeups WHERE id = $1`, wakeupID).Scan(&wkState, &wkEndReason); err != nil {
 		t.Fatalf("query wakeup state: %v", err)
 	}
-	if wkState != domain.WakeupStateDone {
+	if wkState != string(domain.WakeupStateDone) {
 		t.Fatalf("wakeup state = %q (reason=%v), want done (not stopped/missing_recipient)", wkState, wkEndReason)
 	}
 	var h2State string
@@ -687,10 +688,10 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 		t.Fatalf("spawn count after self message = %d, want 0", spawnCountAfterSelfMsg)
 	}
 
-	// 3. CloseSession(..., "detached") and RemoveExpiredSessionFromThreads must
+	// 3. CloseSession(..., SessionEndSessionLeft) and RemoveExpiredSessionFromThreads must
 	// preserve thread_participants, creator, and fixed mandate intact.
-	if _, err := sessRepo.CloseSession(ctx, sessID, "detached", baseNow); err != nil {
-		t.Fatalf("CloseSession(detached): %v", err)
+	if _, err := sessRepo.CloseSession(ctx, sessID, apiv3.SessionEndSessionLeft, baseNow); err != nil {
+		t.Fatalf("CloseSession(session_left): %v", err)
 	}
 	expiredRemoved, err := workerRepo.RemoveExpiredSessionFromThreads(ctx, ports.WorkerExpiredSession{
 		SessionID:   sessID,
@@ -1016,9 +1017,9 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 	}
 	var stage1, hibFlag string
 	if err := pool.QueryRow(ctx, `
-		SELECT event_data->>'stage', COALESCE(event_data->>'hibernated', '')
+		SELECT event_data->'handoff'->>'stage', COALESCE(event_data->'handoff'->>'hibernated', '')
 		FROM messages
-		WHERE thread_id = $1 AND kind = 'system' AND event = 'invited' AND event_data->>'by' = 'handoff'
+		WHERE thread_id = $1 AND kind = 'system' AND event = 'invited' AND event_data->>'cause' = 'handoff'
 		ORDER BY id DESC LIMIT 1
 	`, threadIDs[0]).Scan(&stage1, &hibFlag); err != nil {
 		t.Fatalf("query hibernate stage 1 line: %v", err)
@@ -1047,7 +1048,7 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM messages
 		WHERE thread_id = $1 AND kind = 'system' AND event = 'invited'
-		  AND event_data->>'by' = 'handoff' AND event_data->>'stage' = $2
+		  AND event_data->>'cause' = 'handoff' AND event_data->'handoff'->>'stage' = $2
 	`, threadIDs[0], domain.HandoffLineStageLaunchRequested).Scan(&stage2Count); err != nil {
 		t.Fatalf("count launch_requested stage lines: %v", err)
 	}
@@ -1070,9 +1071,9 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 		t.Fatalf("DepositHandoffNote classic: %v", err)
 	}
 	rows, err := pool.Query(ctx, `
-		SELECT event_data->>'stage', COALESCE(event_data->>'hibernated', '')
+		SELECT event_data->'handoff'->>'stage', COALESCE(event_data->'handoff'->>'hibernated', '')
 		FROM messages
-		WHERE thread_id = $1 AND kind = 'system' AND event = 'invited' AND event_data->>'by' = 'handoff'
+		WHERE thread_id = $1 AND kind = 'system' AND event = 'invited' AND event_data->>'cause' = 'handoff'
 		ORDER BY id ASC
 	`, classicThreadID)
 	if err != nil {

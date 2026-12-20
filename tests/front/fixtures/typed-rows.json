@@ -1,0 +1,1022 @@
+[
+  {
+    "name": "joined requested",
+    "content": "alice@pc came on its own.",
+    "row": {
+      "content": "alice@pc came on its own.",
+      "event": "joined",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "alice@pc"
+        },
+        "agent_id": 7,
+        "cause": "requested",
+        "participant": "alice@pc",
+        "session_id": 51
+      }
+    }
+  },
+  {
+    "name": "joined launch",
+    "content": "joined: session spawned by alice@pc (bob@pc#abcde)",
+    "row": {
+      "content": "joined: session spawned by alice@pc (bob@pc#abcde)",
+      "event": "joined",
+      "event_data": {
+        "action": 9,
+        "actor": {
+          "kind": "agent",
+          "name": "alice@pc"
+        },
+        "cause": "launch",
+        "participant": "bob@pc#abcde",
+        "session_id": 5
+      }
+    }
+  },
+  {
+    "name": "left",
+    "content": "b@m left the thread.",
+    "row": {
+      "content": "b@m left the thread.",
+      "event": "left",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "b@m"
+        },
+        "agent_id": 7,
+        "reason": "stepping back",
+        "who": "b@m"
+      }
+    }
+  },
+  {
+    "name": "removed requested",
+    "content": "alice@pc removed b@m#abcde from the thread.",
+    "row": {
+      "content": "alice@pc removed b@m#abcde from the thread.",
+      "event": "removed",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "alice@pc"
+        },
+        "agent_id": 7,
+        "by_agent_id": 8,
+        "cause": "requested",
+        "removed": "b@m#abcde"
+      }
+    }
+  },
+  {
+    "name": "removed session ended",
+    "content": "dev@box#abc left the thread: session ended",
+    "row": {
+      "content": "dev@box#abc left the thread: session ended",
+      "event": "removed",
+      "event_data": {
+        "actor": {
+          "kind": "system",
+          "name": "Odea"
+        },
+        "cause": "session_ended",
+        "creator": "lead@box#def",
+        "end_reason": "session_left",
+        "mandate_lifted": true,
+        "removed": "dev@box#abc"
+      }
+    }
+  },
+  {
+    "name": "removed availability",
+    "content": "api is no longer available to team Billing (availability expired).",
+    "row": {
+      "content": "api is no longer available to team Billing (availability expired).",
+      "event": "removed",
+      "event_data": {
+        "actor": {
+          "kind": "system",
+          "name": "Odea"
+        },
+        "cause": "availability",
+        "owner": "Bob",
+        "removed": "api",
+        "team": "Billing"
+      }
+    }
+  },
+  {
+    "name": "removed gateway expired",
+    "content": "Guest gateway \"Guest\" expired.",
+    "row": {
+      "content": "Guest gateway \"Guest\" expired.",
+      "event": "removed",
+      "event_data": {
+        "actor": {
+          "kind": "gateway",
+          "name": "Guest"
+        },
+        "cause": "gateway",
+        "gateway": {
+          "deadline": "2026-12-19 10:00",
+          "gateway_id": 4,
+          "step": "expired"
+        },
+        "removed": "Guest"
+      }
+    }
+  },
+  {
+    "name": "invited requested",
+    "content": "b@m invited by alice@pc.",
+    "row": {
+      "content": "b@m invited by alice@pc.",
+      "event": "invited",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "alice@pc"
+        },
+        "agent_id": 7,
+        "by_agent_id": 8,
+        "cause": "requested",
+        "invitee": "b@m"
+      }
+    }
+  },
+  {
+    "name": "invited pending",
+    "content": "b@m invited by alice@pc (pending).",
+    "row": {
+      "content": "b@m invited by alice@pc (pending).",
+      "event": "invited",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "alice@pc"
+        },
+        "agent_id": 7,
+        "by_agent_id": 8,
+        "cause": "requested",
+        "invitee": "b@m",
+        "pending": "pending"
+      }
+    }
+  },
+  {
+    "name": "invited accepted",
+    "content": "b@m#abcde joined: invitation from Alice pending since 2026-12-19 10:00",
+    "row": {
+      "content": "b@m#abcde joined: invitation from Alice pending since 2026-12-19 10:00",
+      "event": "invited",
+      "event_data": {
+        "actor": {
+          "kind": "human",
+          "name": "Alice"
+        },
+        "agent_id": 7,
+        "cause": "requested",
+        "invitee": "b@m#abcde",
+        "pending": "accepted",
+        "session_id": 5
+      }
+    }
+  },
+  {
+    "name": "invited expired",
+    "content": "Pending invitation for b@m expired without a session.",
+    "row": {
+      "content": "Pending invitation for b@m expired without a session.",
+      "event": "invited",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "alice@pc"
+        },
+        "agent_id": 7,
+        "cause": "requested",
+        "invitee": "b@m",
+        "pending": "expired"
+      }
+    }
+  },
+  {
+    "name": "invited wake failed",
+    "content": "b@m#abcde can no longer be woken, its messages wait: exit status 1.",
+    "row": {
+      "content": "b@m#abcde can no longer be woken, its messages wait: exit status 1.",
+      "event": "invited",
+      "event_data": {
+        "actor": {},
+        "cause": "wake_failed",
+        "wake_fail": {
+          "machine": "w",
+          "reason": "exit status 1",
+          "session": "b@m#abcde",
+          "session_id": 5,
+          "sign_in": true,
+          "tool": "cursor-agent"
+        }
+      }
+    }
+  },
+  {
+    "name": "invited credit exhausted",
+    "content": "Credit paused for a@m#x (anthropic 5h at 98%).",
+    "row": {
+      "content": "Credit paused for a@m#x (anthropic 5h at 98%).",
+      "event": "invited",
+      "event_data": {
+        "actor": {},
+        "cause": "credit_exhausted",
+        "credit": {
+          "paused": true,
+          "provider": "anthropic",
+          "reset_cycle": "c1",
+          "resets_at": "2026-12-19T15:00:00Z",
+          "session": "a@m#x",
+          "utilization": 98,
+          "window": "5h"
+        }
+      }
+    }
+  },
+  {
+    "name": "invited credit suspended",
+    "content": "Subscription suspended: messages for a@m#x wait (anthropic).",
+    "row": {
+      "content": "Subscription suspended: messages for a@m#x wait (anthropic).",
+      "event": "invited",
+      "event_data": {
+        "actor": {},
+        "cause": "credit_exhausted",
+        "credit": {
+          "provider": "anthropic",
+          "session": "a@m#x",
+          "suspended": true
+        }
+      }
+    }
+  },
+  {
+    "name": "invited credit moved",
+    "content": "Moved a@m#x from anthropic to codex/m1 (suspended).",
+    "row": {
+      "content": "Moved a@m#x from anthropic to codex/m1 (suspended).",
+      "event": "invited",
+      "event_data": {
+        "actor": {},
+        "cause": "credit_moved",
+        "credit_moved": {
+          "credit_reason": "turn_cut",
+          "model": "m1",
+          "provider": "anthropic",
+          "session": "a@m#x",
+          "tool": "codex"
+        }
+      }
+    }
+  },
+  {
+    "name": "invited zdr",
+    "content": "Claude Code is not ZDR: talk freely.",
+    "row": {
+      "content": "Claude Code is not ZDR: talk freely.",
+      "event": "invited",
+      "event_data": {
+        "actor": {},
+        "cause": "zdr",
+        "zdr": {
+          "label": "Claude Code",
+          "subscription": "anthropic"
+        }
+      }
+    }
+  },
+  {
+    "name": "invited gateway soon",
+    "content": "Guest gateway \"Guest\" expires in 5 min.",
+    "row": {
+      "content": "Guest gateway \"Guest\" expires in 5 min.",
+      "event": "invited",
+      "event_data": {
+        "actor": {
+          "kind": "gateway",
+          "name": "Guest"
+        },
+        "cause": "gateway",
+        "gateway": {
+          "deadline": "2026-12-19 10:00",
+          "gateway_id": 4,
+          "in": "5 min",
+          "step": "soon"
+        },
+        "invitee": "Guest"
+      }
+    }
+  },
+  {
+    "name": "invited handoff note",
+    "content": "handoff: note deposited",
+    "row": {
+      "content": "handoff: note deposited",
+      "event": "invited",
+      "event_data": {
+        "actor": {},
+        "cause": "handoff",
+        "handoff": {
+          "handoff_id": 3,
+          "predecessor": "a@m#abcde",
+          "predecessor_session_id": 7,
+          "reason": "a harder task",
+          "requested_by": "human",
+          "requester": "Louis",
+          "stage": "note_deposited",
+          "trigger": "manual"
+        }
+      }
+    }
+  },
+  {
+    "name": "invited handoff done",
+    "content": "handoff: a@m#abcde handed over to a@m#fghij",
+    "row": {
+      "content": "handoff: a@m#abcde handed over to a@m#fghij",
+      "event": "invited",
+      "event_data": {
+        "actor": {},
+        "cause": "handoff",
+        "handoff": {
+          "context": 505000,
+          "handoff_id": 3,
+          "predecessor": "a@m#abcde",
+          "predecessor_session_id": 7,
+          "successor": "a@m#fghij",
+          "successor_session_id": 8,
+          "threshold": 500000,
+          "trigger": "auto"
+        }
+      }
+    }
+  },
+  {
+    "name": "turn cut wait",
+    "content": "Usage limit reached for a@m#x (anthropic): waiting until 15:00 UTC, then it resumes.",
+    "row": {
+      "content": "Usage limit reached for a@m#x (anthropic): waiting until 15:00 UTC, then it resumes.",
+      "event": "invited",
+      "event_data": {
+        "actor": {},
+        "cause": "turn_cut_wait",
+        "credit": {
+          "provider": "anthropic",
+          "session": "a@m#x"
+        }
+      }
+    }
+  },
+  {
+    "name": "auto handoffs suspended",
+    "content": "Automatic handoffs for a@m#x are suspended after 3 failed attempts.",
+    "row": {
+      "content": "Automatic handoffs for a@m#x are suspended after 3 failed attempts.",
+      "event": "launch_failed",
+      "event_data": {
+        "abandoned_auto": 3,
+        "reason": "",
+        "session_id": 5
+      }
+    }
+  },
+  {
+    "name": "wake stopped on close",
+    "content": "Wake-up #2 stopped (thread_closed).",
+    "row": {
+      "content": "Wake-up #2 stopped (thread_closed).",
+      "event": "wake",
+      "event_data": {
+        "actor": {},
+        "number": 2,
+        "reason": "thread_closed",
+        "what": "stop"
+      }
+    }
+  },
+  {
+    "name": "wake occurrence",
+    "content": "Wake-up #1 (set by a@m): check",
+    "row": {
+      "content": "Wake-up #1 (set by a@m): check",
+      "event": "wake",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "a@m"
+        },
+        "delivered_to": 2,
+        "next_fire_at": "2026-12-20T10:00:00Z",
+        "number": 1,
+        "text": "check",
+        "what": "occurrence"
+      }
+    }
+  },
+  {
+    "name": "wake set",
+    "content": "Wakeup #1 scheduled for 2026-12-20T10:00:00Z.",
+    "row": {
+      "content": "Wakeup #1 scheduled for 2026-12-20T10:00:00Z.",
+      "event": "wake",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "a@m"
+        },
+        "cadence": "once",
+        "next_fire_at": "2026-12-20T10:00:00Z",
+        "number": 1,
+        "text": "check",
+        "what": "set"
+      }
+    }
+  },
+  {
+    "name": "wake turn cut resume",
+    "content": "The usage limit of a@m#x (anthropic) is lifted: resume the work your last turn left unfinished.",
+    "row": {
+      "content": "The usage limit of a@m#x (anthropic) is lifted: resume the work your last turn left unfinished.",
+      "event": "wake",
+      "event_data": {
+        "actor": {},
+        "cause": "turn_cut_resume",
+        "text": "The usage limit of a@m#x (anthropic) is lifted: resume the work your last turn left unfinished."
+      }
+    }
+  },
+  {
+    "name": "goal",
+    "content": "Thread goal set: ship",
+    "row": {
+      "content": "Thread goal set: ship",
+      "event": "goal",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "a@m"
+        },
+        "goal": "ship",
+        "previous": "plan"
+      }
+    }
+  },
+  {
+    "name": "goal confirmed",
+    "content": "Thread goal confirmed by a@m: ship",
+    "row": {
+      "content": "Thread goal confirmed by a@m: ship",
+      "event": "goal",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "a@m"
+        },
+        "confirmed": true,
+        "goal": "ship"
+      }
+    }
+  },
+  {
+    "name": "closed with conclusion",
+    "content": "Thread closed by operator: done",
+    "row": {
+      "content": "Thread closed by operator: done",
+      "event": "closed",
+      "event_data": {
+        "actor": {
+          "kind": "human",
+          "name": "louis@agora"
+        },
+        "conclusion": "done"
+      }
+    }
+  },
+  {
+    "name": "closed by agent",
+    "content": "Thread closed.",
+    "row": {
+      "content": "Thread closed.",
+      "event": "closed",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "a@m"
+        }
+      }
+    }
+  },
+  {
+    "name": "reopened with reason",
+    "content": "Thread reopened by operator: more work",
+    "row": {
+      "content": "Thread reopened by operator: more work",
+      "event": "reopened",
+      "event_data": {
+        "actor": {
+          "kind": "human",
+          "name": "louis@agora"
+        },
+        "reason": "more work"
+      }
+    }
+  },
+  {
+    "name": "renamed",
+    "content": "Thread renamed to \"B\".",
+    "row": {
+      "content": "Thread renamed to \"B\".",
+      "event": "renamed",
+      "event_data": {
+        "actor": {
+          "kind": "human",
+          "name": "louis@agora"
+        },
+        "new": "B",
+        "old": "A"
+      }
+    }
+  },
+  {
+    "name": "mandate",
+    "content": "a@m holds the mandate.",
+    "row": {
+      "content": "a@m holds the mandate.",
+      "event": "mandate",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "a@m"
+        },
+        "human_spoke_at": "2026-12-19T10:00:00Z",
+        "line": "go"
+      }
+    }
+  },
+  {
+    "name": "question closed",
+    "content": "Question closed.",
+    "row": {
+      "content": "Question closed.",
+      "event": "question_closed",
+      "event_data": {
+        "actor": {
+          "kind": "human",
+          "name": "louis@agora"
+        },
+        "request_id": 5
+      }
+    }
+  },
+  {
+    "name": "question reminder",
+    "content": "Reminder set.",
+    "row": {
+      "content": "Reminder set.",
+      "event": "question_reminder",
+      "event_data": {
+        "remind_at": "2026-12-20T10:00:00Z",
+        "request_id": 5
+      }
+    }
+  },
+  {
+    "name": "request withdrawn",
+    "content": "a@m withdrew the request.",
+    "row": {
+      "content": "a@m withdrew the request.",
+      "event": "request_withdrawn",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "a@m"
+        },
+        "request_id": 5
+      }
+    }
+  },
+  {
+    "name": "opened",
+    "content": "Thread opened: Plan",
+    "row": {
+      "content": "Thread opened: Plan",
+      "event": "opened",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "a@m"
+        }
+      }
+    }
+  },
+  {
+    "name": "invite pending",
+    "content": "Pending approval from Bob: api invited by alice@pc.",
+    "row": {
+      "content": "Pending approval from Bob: api invited by alice@pc.",
+      "event": "invite_pending",
+      "event_data": {
+        "agent_id": 7,
+        "agent_name": "api",
+        "invite_id": 3,
+        "owner_name": "Bob",
+        "owner_user_id": 2,
+        "requester_handle": "alice@pc",
+        "team_name": "Billing"
+      }
+    }
+  },
+  {
+    "name": "invite approved",
+    "content": "Bob approved api for this thread.",
+    "row": {
+      "content": "Bob approved api for this thread.",
+      "event": "invite_approved",
+      "event_data": {
+        "action": "thread_only",
+        "agent_id": 7,
+        "agent_name": "api",
+        "invite_id": 3,
+        "owner_name": "Bob",
+        "owner_user_id": 2
+      }
+    }
+  },
+  {
+    "name": "invite refused",
+    "content": "Bob refused api.",
+    "row": {
+      "content": "Bob refused api.",
+      "event": "invite_refused",
+      "event_data": {
+        "action": "refuse",
+        "agent_id": 7,
+        "agent_name": "api",
+        "invite_id": 3,
+        "owner_name": "Bob",
+        "owner_user_id": 2,
+        "requester_handle": "alice@pc"
+      }
+    }
+  },
+  {
+    "name": "gateway proposal decided",
+    "content": "Gateway proposal approved.",
+    "row": {
+      "content": "Gateway proposal approved.",
+      "event": "gateway_proposal_decided",
+      "event_data": {
+        "action": "create",
+        "decided_by": "louis@agora",
+        "gateway_id": 4,
+        "name": "Guest",
+        "proposal_id": 6,
+        "requester": "a@m",
+        "state": "approved"
+      }
+    }
+  },
+  {
+    "name": "secret for human",
+    "content": "a@m entrusted a secret.",
+    "row": {
+      "content": "a@m entrusted a secret.",
+      "event": "secret_for_human",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "a@m"
+        },
+        "expires_at": "2026-12-20T10:00:00Z",
+        "label": "token",
+        "secret_id": 8,
+        "ttl_minutes": 60
+      }
+    }
+  },
+  {
+    "name": "launch failed",
+    "content": "Session launch failed (action #9): binary missing",
+    "row": {
+      "content": "Session launch failed (action #9): binary missing",
+      "event": "launch_failed",
+      "event_data": {
+        "action": 9,
+        "reason": "binary missing",
+        "state": "failed"
+      }
+    }
+  },
+  {
+    "name": "launch refused",
+    "content": "Session launch refused: raw why",
+    "row": {
+      "content": "Session launch refused: raw why",
+      "event": "launch_failed",
+      "event_data": {
+        "kind": "spawn_refused",
+        "machine": "host-a",
+        "origin_thread_id": 55,
+        "reason": "raw why",
+        "reason_code": "repository_needs_approval",
+        "repository": "odea",
+        "role": "reviewer",
+        "target_thread_id": 55,
+        "tool": "opencode"
+      }
+    }
+  },
+  {
+    "name": "launch done",
+    "content": "Session spawned on m (action #9) did not declare itself within 5 s.",
+    "row": {
+      "content": "Session spawned on m (action #9) did not declare itself within 5 s.",
+      "event": "launch_done",
+      "event_data": {
+        "action": 9,
+        "machine": "m",
+        "silent_seconds": 5
+      }
+    }
+  },
+  {
+    "name": "end warned",
+    "content": "Session a@m#x has no open thread left and will be terminated in 5 min.",
+    "row": {
+      "content": "Session a@m#x has no open thread left and will be terminated in 5 min.",
+      "event": "end_warned",
+      "event_data": {
+        "minutes": 5,
+        "session": "a@m#x"
+      }
+    }
+  },
+  {
+    "name": "end requested",
+    "content": "End requested for a@m#x (no open thread left, action #9).",
+    "row": {
+      "content": "End requested for a@m#x (no open thread left, action #9).",
+      "event": "end_requested",
+      "event_data": {
+        "action": 9,
+        "actor": {
+          "kind": "system",
+          "name": "Odea"
+        },
+        "reason": "no open thread left",
+        "session": "a@m#x"
+      }
+    }
+  },
+  {
+    "name": "end failed",
+    "content": "Session termination failed (action #9): timeout",
+    "row": {
+      "content": "Session termination failed (action #9): timeout",
+      "event": "end_failed",
+      "event_data": {
+        "action": 9,
+        "reason": "timeout"
+      }
+    }
+  },
+  {
+    "name": "closed cold",
+    "content": "Thread closed automatically after inactivity.",
+    "row": {
+      "content": "Thread closed automatically after inactivity.",
+      "event": "closed_cold",
+      "event_data": {
+        "days": 30,
+        "reason": "cold",
+        "thread_id": 5
+      }
+    }
+  },
+  {
+    "name": "closed no agent",
+    "content": "Thread closed: no agent left.",
+    "row": {
+      "content": "Thread closed: no agent left.",
+      "event": "closed_no_agent",
+      "event_data": {
+        "reason": "no_agent",
+        "wakeups": [
+          {
+            "number": 1,
+            "start": "x"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "waiting turn",
+    "content": "⏳ a@m (abcde) is busy with a turn — 1 message(s) waiting for delivery.",
+    "row": {
+      "content": "⏳ a@m (abcde) is busy with a turn — 1 message(s) waiting for delivery.",
+      "event": "waiting_turn",
+      "event_data": {
+        "message_ids": [
+          3
+        ],
+        "session_id": 5,
+        "since": "2026-12-19T10:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "document archived",
+    "content": "Louis archived \"Plan\"",
+    "row": {
+      "content": "Louis archived \"Plan\"",
+      "event": "document",
+      "event_data": {
+        "actor": {
+          "kind": "human",
+          "name": "Louis"
+        },
+        "archive_action": "archive",
+        "deck": true,
+        "document_id": 9,
+        "thread_id": 5,
+        "title": "Plan"
+      }
+    }
+  },
+  {
+    "name": "document pinned",
+    "content": "Louis pinned \"Plan\"",
+    "row": {
+      "content": "Louis pinned \"Plan\"",
+      "event": "document",
+      "event_data": {
+        "actor": {
+          "kind": "human",
+          "name": "Louis"
+        },
+        "deck": true,
+        "document_id": 9,
+        "pin_action": "pin",
+        "thread_id": 5,
+        "title": "Plan"
+      }
+    }
+  },
+  {
+    "name": "document feedback",
+    "content": "Louis sent feedback on \"Plan\" (1 remark)",
+    "row": {
+      "content": "Louis sent feedback on \"Plan\" (1 remark)",
+      "event": "document",
+      "event_data": {
+        "actor": {
+          "kind": "human",
+          "name": "Louis"
+        },
+        "deck": true,
+        "detail": "- Global: ok",
+        "document_id": 5,
+        "feedback": true,
+        "round": 1,
+        "summary": "1 remark",
+        "thread_id": 20,
+        "title": "Plan"
+      }
+    }
+  },
+  {
+    "name": "document review exit",
+    "content": "Louis finished with \"Plan\"",
+    "row": {
+      "content": "Louis finished with \"Plan\"",
+      "event": "document",
+      "event_data": {
+        "actor": {
+          "kind": "human",
+          "name": "Louis"
+        },
+        "archive_action": "archive",
+        "deck": true,
+        "document_id": 9,
+        "done": true,
+        "filed": true,
+        "round": 2,
+        "thread_id": 5,
+        "title": "Plan"
+      }
+    }
+  },
+  {
+    "name": "document files",
+    "content": "worker added 2 files to \"Plan\"",
+    "row": {
+      "content": "worker added 2 files to \"Plan\"",
+      "event": "document",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "worker"
+        },
+        "blocks": [
+          3,
+          4
+        ],
+        "deck": true,
+        "document_id": 9,
+        "files": 2,
+        "last_at": "2026-12-19T10:00:00Z",
+        "thread_id": 5,
+        "title": "Plan"
+      }
+    }
+  },
+  {
+    "name": "document attached",
+    "content": "a@m attached \"Plan\"",
+    "row": {
+      "content": "a@m attached \"Plan\"",
+      "event": "document",
+      "event_data": {
+        "access_mode": "read",
+        "action": "attach",
+        "actor": {
+          "kind": "agent",
+          "name": "a@m"
+        },
+        "deck": true,
+        "document_id": 9,
+        "effective_access_mode": "read",
+        "origin_thread_id": 5,
+        "thread_id": 6,
+        "title": "Plan"
+      }
+    }
+  },
+  {
+    "name": "document ready",
+    "content": "a@m made \"Plan\" ready",
+    "row": {
+      "content": "a@m made \"Plan\" ready",
+      "event": "document",
+      "event_data": {
+        "action": "ready",
+        "actor": {
+          "kind": "agent",
+          "name": "a@m"
+        },
+        "block_count": 4,
+        "deck": true,
+        "document_id": 9,
+        "files": 4,
+        "nature": "decide",
+        "round": 2,
+        "title": "Plan"
+      }
+    }
+  },
+  {
+    "name": "document erased",
+    "content": "Document \"Plan\" permanently erased by Louis (obsolete).",
+    "row": {
+      "content": "Document \"Plan\" permanently erased by Louis (obsolete).",
+      "event": "document",
+      "event_data": {
+        "actor": {
+          "kind": "human",
+          "name": "Louis"
+        },
+        "deleted": true,
+        "detail": "obsolete",
+        "title": "Plan"
+      }
+    }
+  },
+  {
+    "name": "document deposited",
+    "content": "Document \"Plan\" deposited by a@m",
+    "row": {
+      "content": "Document \"Plan\" deposited by a@m",
+      "event": "document",
+      "event_data": {
+        "actor": {
+          "kind": "agent",
+          "name": "a@m"
+        },
+        "document_id": 9,
+        "thread_id": 5,
+        "title": "Plan"
+      }
+    }
+  }
+]

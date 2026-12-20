@@ -425,15 +425,15 @@ export async function loadViewDocsThread(tid, refresh = null) {
 // -- system-line openers leading to the document layer ------------------------------------
 
 addEventListener('odea:document', async (ev) => {
-  const { tid, message } = ev.detail || {};
+  const { tid, message } = /** @type {CustomEvent} */ (ev).detail || {};
   if (!tid || !message) return;
   const ed = message.event_data || {};
-  if (ed.travail_id) {
-    const ref = openingRef(ed.document, ed.travail_id);
+  if (ed.deck_id) {
+    const ref = openingRef(ed.document_id, ed.deck_id);
     if (ref) openDocumentsScreen(tid, ref);
     return;
   }
-  let id = ed.document;
+  let id = ed.document_id;
   let deckId = null;
   if (!id) {
     const r = await api('GET', `/api/v3/threads/${tid}/documents?limit=200&order=recent`).catch(() => null);
@@ -447,10 +447,10 @@ addEventListener('odea:document', async (ev) => {
 });
 
 addEventListener('odea:travail', async (ev) => {
-  const { tid, message } = ev.detail || {};
+  const { tid, message } = /** @type {CustomEvent} */ (ev).detail || {};
   if (!tid || !message) return;
   const ed = message.event_data || {};
-  let id = ed.travail_id || ed.document;
+  let id = ed.deck_id || ed.document_id;
   if (!id) {
     const r = await api('GET', `/api/v3/threads/${tid}/decks?limit=200`).catch(() => null);
     id = lineDocument(message, (r && r.items) || []);

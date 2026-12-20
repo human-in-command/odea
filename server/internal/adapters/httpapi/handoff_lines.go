@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 
 	"odea/server/internal/domain"
 )
@@ -17,8 +18,11 @@ func (rt *Router) shareHandoffLines(ctx context.Context, viewerUserID int64, ite
 	var lines []line
 	var ids []int64
 	for i := range items {
-		data, ok := items[i].EventData.(map[string]any)
-		if !ok || items[i].Kind != domain.MessageKindSystem || !domain.IsHandoffLine(data) {
+		if items[i].Kind != domain.MessageKindSystem {
+			continue
+		}
+		var data map[string]any
+		if json.Unmarshal(items[i].EventData, &data) != nil || !domain.IsHandoffLine(data) {
 			continue
 		}
 		lines = append(lines, line{&items[i], data})
@@ -50,7 +54,13 @@ func (rt *Router) shareHandoffLines(ctx context.Context, viewerUserID int64, ite
 	}
 	for _, l := range lines {
 		if !own[domain.HandoffLineID(l.data)] {
-			l.item.Content, l.item.EventData = domain.SharedHandoffLine(l.data)
+			content, shared := domain.SharedHandoffLine(l.data)
+			l.item.Content = content
+			b, err := json.Marshal(shared)
+			if err != nil {
+				continue
+			}
+			l.item.EventData = servedEventData(canonicalRawJSON(b))
 		}
 	}
 }

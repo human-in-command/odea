@@ -212,21 +212,21 @@ type modelSelectionChoiceJSON struct {
 }
 
 type modelSelectionFallbackJSON struct {
-	Model       string   `json:"model"`
-	Effort      string   `json:"effort"`
-	Tool        string   `json:"tool"`
-	ToolAccount string   `json:"tool_account"`
-	Provider    string   `json:"provider"`
-	Rank        int      `json:"rank"`
-	Slug        string   `json:"slug"`
-	Role        string   `json:"role"`
-	Filling     *float64 `json:"filling"`
+	Model       string           `json:"model"`
+	Effort      string           `json:"effort"`
+	Tool        string           `json:"tool"`
+	ToolAccount string           `json:"tool_account"`
+	Provider    string           `json:"provider"`
+	Rank        int              `json:"rank"`
+	Slug        string           `json:"slug"`
+	Role        domain.ModelRole `json:"role"`
+	Filling     *float64         `json:"filling"`
 }
 
 type modelSelectionLevelEntryJSON struct {
 	Rank        int                           `json:"rank"`
 	Slug        string                        `json:"slug"`
-	Role        string                        `json:"role"`
+	Role        domain.ModelRole              `json:"role"`
 	Saturated   bool                          `json:"saturated"`
 	Explanation string                        `json:"explanation"`
 	Candidates  []modelSelectionCandidateJSON `json:"candidates"`
@@ -236,7 +236,7 @@ type modelSelectionLevelEntryJSON struct {
 	ToolAccount *string                       `json:"tool_account,omitempty"`
 	// Filling is present (possibly null) only when a choice exists: the
 	// raw form keeps a nil reading as an explicit JSON null.
-	Filling  json.RawMessage             `json:"filling,omitempty"`
+	Filling  optionalNull[float64]       `json:"filling,omitzero"`
 	Choice   *modelSelectionChoiceJSON   `json:"choice,omitempty"`
 	Fallback *modelSelectionFallbackJSON `json:"fallback,omitempty"`
 }
@@ -262,7 +262,7 @@ func renderModelSelectionLevelEntry(lv app.ModelSelectionLevelView) modelSelecti
 	entry := modelSelectionLevelEntryJSON{
 		Rank:        lv.Rank,
 		Slug:        lv.Slug,
-		Role:        lv.Role,
+		Role:        domain.ModelRole(lv.Role),
 		Saturated:   lv.Saturated,
 		Explanation: lv.Explanation,
 		Candidates:  candidates,
@@ -276,7 +276,7 @@ func renderModelSelectionLevelEntry(lv app.ModelSelectionLevelView) modelSelecti
 		entry.Effort = &effort
 		entry.Tool = &tool
 		entry.ToolAccount = &account
-		entry.Filling, _ = json.Marshal(lv.Choice.Filling)
+		entry.Filling = optPtr(lv.Choice.Filling)
 		entry.Choice = &modelSelectionChoiceJSON{
 			Model:    model,
 			Effort:   effort,
@@ -296,7 +296,7 @@ func renderModelSelectionLevelEntry(lv app.ModelSelectionLevelView) modelSelecti
 			Provider:    lv.Fallback.Model.Account,
 			Rank:        lv.Fallback.Model.Rank,
 			Slug:        fbRole,
-			Role:        fbRole,
+			Role:        domain.ModelRole(fbRole),
 			Filling:     lv.Fallback.Filling,
 		}
 	}
@@ -415,8 +415,8 @@ type toolAccountSavedJSON struct {
 	Provider   string            `json:"provider"`
 	Label      string            `json:"label"`
 	Quotas     []quotaWindowJSON `json:"quotas"`
-	NextReadAt any               `json:"next_read_at"`
-	Error      any               `json:"error"`
+	NextReadAt *string           `json:"next_read_at"`
+	Error      *string           `json:"error"`
 }
 
 type putToolAccountsResponseJSON struct {
@@ -444,7 +444,7 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 			ErrorCode     string            `json:"error_code"`
 			Deferred      bool              `json:"deferred"`
 			Request       bool              `json:"request"`
-			Contract      any               `json:"contract"`
+			Contract      json.RawMessage   `json:"contract"`
 			Present       json.RawMessage   `json:"present"`
 			Missing       json.RawMessage   `json:"missing"`
 			MissingCodes  map[string]string `json:"missing_codes"`
@@ -478,8 +478,13 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 			ErrorCode:     ta.ErrorCode,
 			Deferred:      ta.Deferred,
 			Request:       ta.Request,
-			Contract:      ta.Contract,
 			MissingCodes:  ta.MissingCodes,
+		}
+		if len(ta.Contract) > 0 {
+			if err := json.Unmarshal(ta.Contract, &item.Contract); err != nil {
+				WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
+				return
+			}
 		}
 		if len(ta.Present) > 0 {
 			if err := json.Unmarshal(ta.Present, &item.Present); err != nil {
@@ -527,8 +532,8 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 			Provider:   s.Provider,
 			Label:      s.Label,
 			Quotas:     qs,
-			NextReadAt: nullableTime(s.NextReadAt),
-			Error:      nullableString(s.Error),
+			NextReadAt: nullableTimeStr(s.NextReadAt),
+			Error:      nullableStrPtr(s.Error),
 		})
 	}
 	WriteJSON(w, http.StatusOK, putToolAccountsResponseJSON{ToolAccounts: resp})

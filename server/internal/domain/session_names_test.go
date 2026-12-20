@@ -13,7 +13,8 @@ func TestNameSessions(t *testing.T) {
 		"reason":  "app-claude@box#klmno",
 		"id":      int64(3),
 	}
-	refs := SessionRefsIn(data)
+	refs := map[string]string{}
+	AddSessionRefs(refs, data)
 	if want := map[string]string{"app-claude@box#abcde": "abcde", "app-codex@box#fghij": "fghij"}; !reflect.DeepEqual(refs, want) {
 		t.Fatalf("refs = %v, want %v", refs, want)
 	}

@@ -83,9 +83,9 @@ func guestEmptyViewFixture() app.GuestView {
 func guestMetaFixture() map[int64]guestMessageMeta {
 	return map[int64]guestMessageMeta{
 		1: {author: "Louis", kind: "human", replyTo: wireFixtureI64(9)},
-		2: {author: "Odea", kind: "system", evtData: map[string]any{"par": "passerelle", "etape": "entree", "par_qui": "louis", "expire_le": "2026-12-03T10:00:00Z"}},
-		3: {kind: "guest", evtData: map[string]any{"by": "gateway", "stage": "closing", "who": "visiteur", "deadline": "2026-12-04T10:00:00Z"}},
-		4: {kind: "agent", evtData: map[string]any{"par": "autre"}},
+		2: {author: "Odea", kind: "system", event: strPtr("invited"), evtData: []byte(`{"par":"passerelle","etape":"entree","par_qui":"louis","qui":"visiteur","expire_le":"2026-12-03T10:00:00Z"}`)},
+		3: {kind: "guest", event: strPtr("removed"), evtData: []byte(`{"cause":"gateway","removed":"visiteur","actor":{"name":"visiteur"},"gateway":{"step":"expired","deadline":"2026-12-04T10:00:00Z"}}`)},
+		4: {kind: "agent", event: strPtr("invited"), evtData: []byte(`{"par":"autre"}`)},
 		// message 5 has no metadata row.
 	}
 }

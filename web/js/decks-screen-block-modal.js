@@ -145,7 +145,7 @@ export function createDeckBlockModal({
           replyBox)));
     bModal.hidden = false;
     clear(bModal).append(panel);
-    renderMermaid(panel);
+    renderMermaid();
   }
 
   function openBlockModal(id) {

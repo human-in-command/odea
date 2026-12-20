@@ -7,7 +7,7 @@
  * `network-scene.js` or `network-monitor.js`.
  */
 
-import { localizeServerText, tn, tp } from './i18n-pure.js';
+import { noticeText, tn, tp } from './i18n-pure.js';
 import {
   $, sessionAddress, ageS, ago, agoView, all, appendAll, modelBadge, clear, errorBox,
   ORDER_STATE, SESSION_STATE, sessionState, h, lifeAgeS, now, navigate, identText,
@@ -23,7 +23,7 @@ import { livelinessState, listedSessions, replaySlice } from './network-pure.js'
 import { formatAgentAddress } from './agent-address-pure.js';
 import {
   threadAAddStrip, handoffNoteStrip, handoffStrip, renameStrip, terminateStrip, menuButton,
-  endEffect, openThreads, sessionItems, readSessions, forgetSessions, endText,
+  canEndEffect, endEffect, openThreads, sessionItems, readSessions, forgetSessions, endText,
 } from './session-actions.js';
 import { agentColor, fmtNum } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
@@ -248,7 +248,7 @@ export function renderOvSessions(w, ctx) {
              (blockedText(s) ? `\n${blockedText(s)}` : '') +
              (textPresence(s) ? `\n${textPresence(s)}` : '') +
              (s.metrics ? `\n${measuresText(s.metrics)}` : '') +
-             (s.warning ? `\n${localizeServerText(s.warning)}` : '') +
+             (s.warning_code ? `\n${noticeText(s.warning_code)}` : '') +
              (s.handed_off ? `\n${ctx.relayedText(s)}` : '') +
              `\n${tp('net.msgs_on_period', { msgs: tn('net.n_msgs', s.messages), periode: ctx.periodLabel() })} · ${nf}` +
              (s.recent ? `\n${ctx.recentsText(s.recent)}` : ''),
@@ -465,7 +465,7 @@ function sheetSession(s, ctx) {
       class: 'link', type: 'button', text: `#${f.id} ${f.subject}`,
       onclick: () => { navigate(`/threads/${f.id}`); } }))) : tp('ss.no_open_thread')) : '…'),
     kv(tp('net.kv_end'), e ? endText(e) : '…', e ? `fin ${e.mode}` : ''),
-    e && e.active ? h('button', { class: 'btn danger ov-send', type: 'button', text: tp('ss.end_btn'),
+    canEndEffect(e) ? h('button', { class: 'btn danger ov-send', type: 'button', text: tp('ss.end_btn'),
       'aria-label': tp('ss.end_aria', { nom: doSessionName(s) }), disabled: !!(stripSheet && stripSheet.sid === s.session_id),
       onclick: () => putDown(terminateStrip([ui], { fermer: close, apres: after })) }) : null,
     stripSheet && stripSheet.sid === s.session_id ? stripSheet.el : null);

@@ -43,7 +43,7 @@ func (t resolvedTarget) displayRef() string {
 }
 
 func isHumanAgentType(agentType string) bool {
-	return strings.EqualFold(agentType, "human")
+	return domain.IsHumanAgentType(agentType)
 }
 
 // CanReadThread reports whether actor may read threadID under the exact
@@ -266,10 +266,16 @@ func (s *MessagingService) resolveActorIdentity(ctx context.Context, actor domai
 			)
 		}
 		sid := actor.SessionID
+		handle := actor.Handle()
+		if handle == "" {
+			// A session actor that carries no names: the agent's own handle
+			// names the lines it writes.
+			handle, _ = s.repo.GetAgentHandle(ctx, actor.AgentID)
+		}
 		return resolvedActorIdentity{
 			agentID:   actor.AgentID,
 			sessionID: &sid,
-			handle:    actor.Handle(),
+			handle:    handle,
 		}, nil
 	case domain.ActorOperator:
 		if s.auth == nil || actor.UserID <= 0 {

@@ -19,7 +19,7 @@ func TestLaunchMachineBlocker(t *testing.T) {
 		alive         bool
 		installations int
 		hasOffer      bool
-		want          string
+		want          LaunchBlockerReason
 	}{
 		{"connected, no agent installed", true, 0, false, LaunchBlockerConnectedNoAgent},
 		{"connected, tools unaccepted", true, 2, false, LaunchBlockerConnectedNoTool},

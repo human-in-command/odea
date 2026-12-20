@@ -223,14 +223,22 @@ func (s *SessionService) CloseSession(ctx context.Context, actor domain.Actor, s
 	if detail.EndedAt != nil {
 		return detail, nil
 	}
-	endReason := "detached"
-	switch strings.ToLower(strings.TrimSpace(reason)) {
-	case "restarted", "detached", "expired", "token_revoked":
-		endReason = strings.ToLower(strings.TrimSpace(reason))
-	}
 	now := s.clock.Now().UTC()
 	var closed domain.SessionDetail
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		openAct, findErr := s.sessions.FindOpenTerminateAction(txCtx, sessionID)
+		if findErr != nil {
+			return findErr
+		}
+		var openStop *apiv3.SessionEndReason
+		if openAct != nil {
+			r, rErr := terminateActionEndReason(*openAct)
+			if rErr != nil {
+				return rErr
+			}
+			openStop = &r
+		}
+		endReason := domain.ResolveObservedEnd(openStop)
 		var txErr error
 		closed, txErr = s.sessions.CloseSession(txCtx, sessionID, endReason, now)
 		return txErr
@@ -241,11 +249,11 @@ func (s *SessionService) CloseSession(ctx context.Context, actor domain.Actor, s
 // CapabilityDefinition describes one entry in the structured connector
 // capability vocabulary returned by GET /api/v3/capabilities.
 type CapabilityDefinition struct {
-	ID     string `json:"id"`
-	Label  string `json:"label"`
-	Level  string `json:"level"`
-	Scope  string `json:"scope"`
-	Method string `json:"method"`
+	ID     string                 `json:"id"`
+	Label  string                 `json:"label"`
+	Level  domain.CapabilityLevel `json:"level"`
+	Scope  domain.CapabilityScope `json:"scope"`
+	Method string                 `json:"method"`
 }
 
 var capabilityCatalog = []CapabilityDefinition{
@@ -357,27 +365,47 @@ var capabilityCatalog = []CapabilityDefinition{
 }
 
 // Capabilities returns the API v3 server capability catalog.
-func (s *SessionService) Capabilities() map[string]any {
+// ServerCapabilitiesFeatures lists feature flags exposed on GET /api/v3/capabilities.
+type ServerCapabilitiesFeatures struct {
+	Enrollment bool `json:"enrollment"`
+	Machines   bool `json:"machines"`
+	Metrics    bool `json:"metrics"`
+	Sessions   bool `json:"sessions"`
+	Welcome    bool `json:"welcome"`
+}
+
+// ServerCapabilities is the GET /api/v3/capabilities response payload.
+type ServerCapabilities struct {
+	APIVersion    string                     `json:"api_version"`
+	Auth          []string                   `json:"auth"`
+	Capabilities  []CapabilityDefinition     `json:"capabilities"`
+	Contract      int                        `json:"contract"`
+	Features      ServerCapabilitiesFeatures `json:"features"`
+	ServerVersion string                     `json:"server_version"`
+	Version       int                        `json:"version"`
+}
+
+func (s *SessionService) Capabilities() ServerCapabilities {
 	ver := s.version
 	if ver == "" {
 		ver = "dev"
 	}
 	caps := make([]CapabilityDefinition, len(capabilityCatalog))
 	copy(caps, capabilityCatalog)
-	return map[string]any{
-		"version":        2,
-		"contract":       1,
-		"capabilities":   caps,
-		"api_version":    "v3",
-		"server_version": ver,
-		"features": map[string]bool{
-			"enrollment": true,
-			"sessions":   true,
-			"welcome":    true,
-			"machines":   true,
-			"metrics":    true,
+	return ServerCapabilities{
+		Version:       2,
+		Contract:      1,
+		Capabilities:  caps,
+		APIVersion:    "v3",
+		ServerVersion: ver,
+		Features: ServerCapabilitiesFeatures{
+			Enrollment: true,
+			Sessions:   true,
+			Welcome:    true,
+			Machines:   true,
+			Metrics:    true,
 		},
-		"auth": []string{
+		Auth: []string{
 			"machine_token",
 			"session_header",
 			"interface_cookie",

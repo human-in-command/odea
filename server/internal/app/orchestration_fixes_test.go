@@ -202,7 +202,11 @@ func TestNormalizeToolAliasAndSpawnFailureFormatting(t *testing.T) {
 		State:      domain.ActionStateFailed,
 		Parameters: []byte(`{"tool":"claude-code","machine":"worker-host","role":"reviewer"}`),
 	}
-	content, evData := formatSpawnFailureMessage(act, "binary missing", "")
+	content, failure := formatSpawnFailureMessage(act, "binary missing", "")
+	_, evData, err := domain.EncodeEventFields(failure)
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
 	wantContent := "Session launch failed (action #42, claude-code on worker-host, role: reviewer): binary missing"
 	if content != wantContent {
 		t.Fatalf("formatSpawnFailureMessage content = %q, want %q", content, wantContent)
@@ -214,7 +218,8 @@ func TestNormalizeToolAliasAndSpawnFailureFormatting(t *testing.T) {
 	if _, ok := ev["reason_code"]; ok {
 		t.Fatalf("no reason_code without a code: %v", ev)
 	}
-	_, evData = formatSpawnFailureMessage(act, "tool excluded", "tool_excluded")
+	_, failure = formatSpawnFailureMessage(act, "tool excluded", "tool_excluded")
+	_, evData, _ = domain.EncodeEventFields(failure)
 	_ = json.Unmarshal(evData, &ev)
 	if got := ev["reason_code"]; got != "tool_excluded" {
 		t.Fatalf("reason_code = %v, want tool_excluded", got)
@@ -235,8 +240,12 @@ func TestFormatSpawnRefusalMessageCarriesRefusalDetails(t *testing.T) {
 		"repository": "odea", "path": "/home/dev/odea", "machine_id": int64(7), "key": "/home/dev/odea",
 		"label": "Anthropic Pro", "resets_at": "2026-01-01T14:00:00Z",
 	}
-	_, evData := formatSpawnRefusalMessage("reviewer", "host-a", "opencode", "", "raw why",
+	_, refusal := formatSpawnRefusalMessage("reviewer", "host-a", "opencode", "", "raw why",
 		"repository_needs_approval", details, 55, 55)
+	_, evData, err := domain.EncodeEventFields(refusal)
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
 	var ev map[string]any
 	if err := json.Unmarshal(evData, &ev); err != nil {
 		t.Fatalf("unmarshal event_data: %v", err)

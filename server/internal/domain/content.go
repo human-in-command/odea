@@ -351,17 +351,17 @@ func (g GatewayRecord) AllowedActions() []string {
 }
 
 // State reports the lifecycle state of a gateway at now.
-func (g GatewayRecord) State(now time.Time) string {
+func (g GatewayRecord) State(now time.Time) GatewayState {
 	if g.RevokedAt != nil {
-		return "revoked"
+		return GatewayStateRevoked
 	}
 	if !g.ExpiresAt.After(now) {
-		return "expired"
+		return GatewayStateExpired
 	}
 	if g.ActivatedAt != nil {
-		return "active"
+		return GatewayStateActive
 	}
-	return "to_activate"
+	return GatewayStateToActivate
 }
 
 // HistoryScope returns the wire label describing whether prior history is visible.

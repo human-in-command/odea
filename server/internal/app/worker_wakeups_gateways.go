@@ -4,7 +4,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"math"
@@ -64,19 +63,20 @@ func (s *WorkerService) stopWakeupsOnClosedThreads(ctx context.Context, now time
 		}
 		var stopped bool
 		err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-			ok, err := s.repo.StopWakeup(txCtx, w.ID, domain.WakeupStateStopped, reason, now)
+			ok, err := s.repo.StopWakeup(txCtx, w.ID, string(domain.WakeupStateStopped), reason, now)
 			if err != nil || !ok {
 				return err
 			}
 			stopped = true
 			if w.ThreadState != domain.ThreadStateArchived {
-				evData, _ := json.Marshal(map[string]any{
-					"what":   "stopped",
-					"n":      w.Number,
-					"reason": reason,
+				wakeEvent, evData, encErr := domain.EncodeEventFields(domain.WakeEvent{
+					HasNumber: true, Number: w.Number, Reason: reason, What: domain.WakeWhatStop,
 				})
+				if encErr != nil {
+					return encErr
+				}
 				content := fmt.Sprintf("Wake-up #%d stopped (%s).", w.Number, reason)
-				_, _, err = s.repo.InsertSystemMessage(txCtx, w.ThreadID, content, "wake", evData, nil, nil, now)
+				_, _, err = s.repo.InsertSystemMessage(txCtx, w.ThreadID, content, wakeEvent, evData, nil, nil, now)
 			}
 			return err
 		})
@@ -147,7 +147,7 @@ func (s *WorkerService) processDueWakeup(txCtx context.Context, w ports.WorkerWa
 		if w.ThreadState == domain.ThreadStateArchived {
 			reason = "thread_archived"
 		}
-		ok, err := s.repo.StopWakeup(txCtx, w.ID, domain.WakeupStateStopped, reason, now)
+		ok, err := s.repo.StopWakeup(txCtx, w.ID, string(domain.WakeupStateStopped), reason, now)
 		if err != nil {
 			return dueWakeupOutcome{}, err
 		}
@@ -169,20 +169,21 @@ func (s *WorkerService) processDueWakeup(txCtx context.Context, w ports.WorkerWa
 // stopWakeupWithoutRecipients stops a due wakeup with no recipients left.
 func (s *WorkerService) stopWakeupWithoutRecipients(txCtx context.Context, w ports.WorkerWakeupRow, now time.Time) (dueWakeupOutcome, error) {
 	const reason = "missing_recipient"
-	ok, err := s.repo.StopWakeup(txCtx, w.ID, domain.WakeupStateStopped, reason, now)
+	ok, err := s.repo.StopWakeup(txCtx, w.ID, string(domain.WakeupStateStopped), reason, now)
 	if err != nil {
 		return dueWakeupOutcome{}, err
 	}
 	if !ok {
 		return dueWakeupOutcome{}, nil
 	}
-	evData, _ := json.Marshal(map[string]any{
-		"what":   "stopped",
-		"n":      w.Number,
-		"reason": reason,
+	wakeEvent, evData, err := domain.EncodeEventFields(domain.WakeEvent{
+		HasNumber: true, Number: w.Number, Reason: reason, What: domain.WakeWhatStop,
 	})
+	if err != nil {
+		return dueWakeupOutcome{}, err
+	}
 	content := fmt.Sprintf("Wake-up #%d stopped (no recipients left to deliver to).", w.Number)
-	if _, _, err := s.repo.InsertSystemMessage(txCtx, w.ThreadID, content, "wake", evData, nil, nil, now); err != nil {
+	if _, _, err := s.repo.InsertSystemMessage(txCtx, w.ThreadID, content, wakeEvent, evData, nil, nil, now); err != nil {
 		return dueWakeupOutcome{}, err
 	}
 	return dueWakeupOutcome{
@@ -209,26 +210,30 @@ func (s *WorkerService) fireDueWakeup(txCtx context.Context, w ports.WorkerWakeu
 		newState = domain.WakeupStateDone
 		endReason = "completed"
 	}
-	evPayload := map[string]any{
-		"what":         "occurrence",
-		"n":            w.Number,
-		"text":         w.Body,
-		"who":          w.SetByHandle,
-		"delivered_to": recipients,
+	occurrence := domain.WakeEvent{
+		Actor:       domain.AgentEventActor(w.SetByHandle),
+		DeliveredTo: &recipients,
+		HasNumber:   true,
+		Number:      w.Number,
+		Text:        w.Body,
+		What:        domain.WakeWhatOccurrence,
 	}
 	if nextFire != nil {
-		evPayload["next_fire_at"] = nextFire.UTC().Format(time.RFC3339)
+		occurrence.NextFireAt = nextFire.UTC().Format(time.RFC3339)
 	}
-	evBytes, _ := json.Marshal(evPayload)
+	wakeEvent, evBytes, err := domain.EncodeEventFields(occurrence)
+	if err != nil {
+		return dueWakeupOutcome{}, err
+	}
 	content := fmt.Sprintf("Wake-up #%d (set by %s): %s", w.Number, w.SetByHandle, w.Body)
-	msgID, inserted, err := s.repo.InsertSystemMessage(txCtx, w.ThreadID, content, "wake", evBytes, nil, nil, now)
+	msgID, inserted, err := s.repo.InsertSystemMessage(txCtx, w.ThreadID, content, wakeEvent, evBytes, nil, nil, now)
 	if err != nil {
 		return dueWakeupOutcome{}, err
 	}
 	if !inserted {
 		return dueWakeupOutcome{}, nil
 	}
-	if err := s.repo.MarkWakeupFired(txCtx, w.ID, msgID, recipients, nextFire, newState, endReason, now); err != nil {
+	if err := s.repo.MarkWakeupFired(txCtx, w.ID, msgID, recipients, nextFire, string(newState), endReason, now); err != nil {
 		return dueWakeupOutcome{}, err
 	}
 	return dueWakeupOutcome{
@@ -333,14 +338,18 @@ func (s *WorkerService) expireGatewayRow(ctx context.Context, gw ports.WorkerGat
 	if posted {
 		return 0, nil, nil
 	}
-	evData, _ := json.Marshal(map[string]any{
-		"by":           "gateway",
-		"gateway":      gw.ID,
-		"who":          gw.Name,
-		"stage":        "expired",
-		"deadline":     deadlineStr,
-		"never_joined": gw.ActivatedAt == nil,
+	neverJoined := gw.ActivatedAt == nil
+	removeEvent, evData, err := domain.EncodeEventFields(domain.RemovedEvent{
+		Actor: domain.EventActor{Kind: domain.EventActorGateway, Name: gw.Name},
+		Cause: domain.RemoveCauseGateway,
+		Gateway: &domain.GatewayEventDetail{
+			Deadline: deadlineStr, GatewayID: gw.ID, NeverJoined: &neverJoined, Step: domain.GatewayStepExpired,
+		},
+		Removed: gw.Name,
 	})
+	if err != nil {
+		return 0, nil, err
+	}
 	content := fmt.Sprintf("Guest gateway %q expired.", gw.Name)
 	if gw.ActivatedAt == nil {
 		content = fmt.Sprintf("Guest gateway %q expired before the guest joined.", gw.Name)
@@ -349,7 +358,7 @@ func (s *WorkerService) expireGatewayRow(ctx context.Context, gw ports.WorkerGat
 	var inserted bool
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var txErr error
-		msgID, inserted, txErr = s.repo.InsertSystemMessage(txCtx, gw.ThreadID, content, "removed", evData, &gw.AgentID, nil, now)
+		msgID, inserted, txErr = s.repo.InsertSystemMessage(txCtx, gw.ThreadID, content, removeEvent, evData, &gw.AgentID, nil, now)
 		return txErr
 	})
 	if err != nil {
@@ -379,20 +388,17 @@ func (s *WorkerService) warnGatewayRow(ctx context.Context, gw ports.WorkerGatew
 	if posted {
 		return 0, nil, nil
 	}
-	evData, _ := json.Marshal(map[string]any{
-		"by":       "gateway",
-		"gateway":  gw.ID,
-		"who":      gw.Name,
-		"stage":    "soon",
-		"deadline": deadlineStr,
-	})
 	mins := max(1, int(math.Round(remaining.Minutes())))
+	soonEvent, evData, err := domain.EncodeEventFields(domain.GatewaySoonEvent(gw.ID, gw.Name, deadlineStr, mins))
+	if err != nil {
+		return 0, nil, err
+	}
 	content := fmt.Sprintf("Guest gateway %q expires in %d min.", gw.Name, mins)
 	var msgID int64
 	var inserted bool
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var txErr error
-		msgID, inserted, txErr = s.repo.InsertSystemMessage(txCtx, gw.ThreadID, content, "invited", evData, &gw.AgentID, nil, now)
+		msgID, inserted, txErr = s.repo.InsertSystemMessage(txCtx, gw.ThreadID, content, soonEvent, evData, &gw.AgentID, nil, now)
 		return txErr
 	})
 	if err != nil {

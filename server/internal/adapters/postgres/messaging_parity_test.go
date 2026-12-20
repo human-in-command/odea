@@ -176,7 +176,7 @@ func TestMessagingParitySuite(t *testing.T) {
 			ThreadID:  teamThread.ID,
 			AgentID:   agentA1.ID,
 			SessionID: &sessA1.ID,
-			Role:      domain.ParticipantRoleMember,
+			Role:      string(domain.ParticipantRoleMember),
 			JoinedAt:  now,
 		}); err != nil {
 			t.Fatalf("add announcer participant: %v", err)
@@ -239,7 +239,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		if err := json.Unmarshal(joinDataRaw, &joinData); err != nil {
 			t.Fatalf("unmarshal join event_data: %v", err)
 		}
-		if joinData["who"] != "alice_parity@agora" || joinData["by"] != "human" {
+		if joinData["participant"] != "alice_parity@agora" || joinData["cause"] != "requested" {
 			t.Fatalf("unexpected join event_data: %v", joinData)
 		}
 
@@ -294,7 +294,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		if err := json.Unmarshal(leftDataRaw, &leftData); err != nil {
 			t.Fatalf("unmarshal left event_data: %v", err)
 		}
-		if leftData["who"] != "alice_parity@agora" || leftData["reason"] != "stepping back" || leftData["by"] != "human" {
+		if leftData["who"] != "alice_parity@agora" || leftData["reason"] != "stepping back" || leftActor(leftData)["kind"] != "human" {
 			t.Fatalf("unexpected left event_data: %v", leftData)
 		}
 	})
@@ -354,7 +354,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		`, th.ID, agentA2.ID, sessA2.ID).Scan(&succRole); err != nil {
 			t.Fatalf("query successor role: %v", err)
 		}
-		if succRole != domain.ParticipantRoleCreator {
+		if succRole != string(domain.ParticipantRoleCreator) {
 			t.Fatalf("successor role = %q, want %q", succRole, domain.ParticipantRoleCreator)
 		}
 		var decisionCount int
@@ -497,7 +497,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateWakeup(14h30, times=600): %v", err)
 		}
-		if wkRes.Wakeup.State != domain.WakeupStateActive {
+		if wkRes.Wakeup.State != string(domain.WakeupStateActive) {
 			t.Fatalf("wakeup state = %q, want active", wkRes.Wakeup.State)
 		}
 
@@ -516,9 +516,15 @@ func TestMessagingParitySuite(t *testing.T) {
 		`, wkRes.Wakeup.ID).Scan(&state, &endReason, &nextFire, &finishedAt); err != nil {
 			t.Fatalf("query wakeup after close: %v", err)
 		}
-		if state != domain.WakeupStateStopped || endReason != "thread_closed" || nextFire != nil || finishedAt == nil {
+		if state != string(domain.WakeupStateStopped) || endReason != "thread_closed" || nextFire != nil || finishedAt == nil {
 			t.Fatalf("wakeup not synchronously stopped on close: state=%q end_reason=%q next_fire=%v finished_at=%v",
 				state, endReason, nextFire, finishedAt)
 		}
 	})
+}
+
+// leftActor is the actor object of a typed event.
+func leftActor(data map[string]any) map[string]any {
+	actor, _ := data["actor"].(map[string]any)
+	return actor
 }

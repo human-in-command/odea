@@ -105,7 +105,7 @@ func (s *OrchestrationService) ReportTurnFailure(ctx context.Context, actor doma
 	now := s.clock.Now().UTC()
 	var (
 		content, event string
-		evData         []byte
+		lineEvent      domain.ThreadEvent
 		posted         = map[int64]int64{}
 		retryAct       *domain.Action
 		retryTermAct   *domain.Action
@@ -140,15 +140,10 @@ func (s *OrchestrationService) ReportTurnFailure(ctx context.Context, actor doma
 				return txErr
 			}
 			act.State = domain.ActionStateFailed
-			event = "launch_failed"
-			content, evData = formatSpawnFailureMessage(act, cause, "")
-			var ev map[string]any
-			_ = json.Unmarshal(evData, &ev)
-			ev["sign_in"] = in.SignIn
-			evData, _ = json.Marshal(ev)
-			tool, _ := ev["tool"].(string)
-			machine, _ := ev["machine"].(string)
-			content, _ = formatSpawnFailureMessage(act, failureLine(cause, tool, machine, in.SignIn, kind), "")
+			_, launchEv := formatSpawnFailureMessage(act, cause, "")
+			launchEv.SignIn = in.SignIn
+			content, _ = formatSpawnFailureMessage(act, failureLine(cause, launchEv.Tool, launchEv.Machine, in.SignIn, kind), "")
+			lineEvent = launchEv
 			target, origin := extractSpawnActionThreads(act)
 			threadIDs = uniquePositiveThreadIDs(target, origin)
 			// #1007 chain: an Odea-chosen launch whose first turn failed with a
@@ -160,25 +155,19 @@ func (s *OrchestrationService) ReportTurnFailure(ctx context.Context, actor doma
 					return txErr
 				}
 				if retry != nil && known {
-					// The connector is told to end the failed session (it would
-					// otherwise keep a conversation that can wake up); the
-					// server-side close takes the only reason CloseSession knows,
-					// the real one is in the terminate action.
-					termParams, _ := json.Marshal(buildTerminateActionParams(terminatePayloadInput{
-						MachineID:  sess.MachineID,
-						SessionID:  sess.ID,
-						Tool:       sess.Adapter,
-						SessionKey: sess.SessionKey,
-						Code:       sess.Code,
-						PID:        sess.PID,
-						CWD:        sess.CWD,
-						Reason:     "retried on another subscription (launch chain)",
-						SpawnAct:   &act,
-					}))
+					// End the failed session on the connector and in Odea with reason failed.
+					termParams, txErr := marshalTerminateActionParams(terminatePayloadInput{
+						MachineID: sess.MachineID, SessionID: sess.ID, Tool: sess.Adapter,
+						SessionKey: sess.SessionKey, Code: sess.Code, PID: sess.PID, CWD: sess.CWD,
+						Reason: "retried on another subscription (launch chain)", EndReason: apiv3.SessionEndFailed, SpawnAct: &act,
+					})
+					if txErr != nil {
+						return txErr
+					}
 					termAct, txErr := s.repo.CreateAction(txCtx, domain.Action{
 						Type:            domain.ActionTypeSessionTerminate,
 						TargetSessionID: &sess.ID,
-						RequesterKind:   "operator",
+						RequesterKind:   domain.RequesterKindOperator,
 						RequesterHandle: "Odea",
 						OriginThreadID:  act.OriginThreadID,
 						ParentActionID:  &act.ID,
@@ -191,7 +180,7 @@ func (s *OrchestrationService) ReportTurnFailure(ctx context.Context, actor doma
 						return txErr
 					}
 					retryTermAct = &termAct
-					if _, txErr = s.sessions.CloseSession(txCtx, sess.ID, "detached", now); txErr != nil {
+					if _, txErr = s.sessions.CloseSession(txCtx, sess.ID, apiv3.SessionEndFailed, now); txErr != nil {
 						return txErr
 					}
 					if txErr = s.repo.RemoveSessionFromOpenThreads(txCtx, sess.ID); txErr != nil {
@@ -210,13 +199,15 @@ func (s *OrchestrationService) ReportTurnFailure(ctx context.Context, actor doma
 				label = sess.Handle() + "#" + role
 			}
 			// An alert about a participant, like the one on exhausted credit.
-			event = "invited"
 			content = fmt.Sprintf("%s can no longer be woken, its messages wait: %s", label,
 				failureLine(cause, sess.Adapter, sess.MachineName, in.SignIn, kind))
-			evData, _ = json.Marshal(map[string]any{
-				"by": "wake_failed", "par": "wake_failed", "session": label, "session_id": sess.ID, "tool": sess.Adapter, "machine": sess.MachineName,
-				"reason": cause, "sign_in": in.SignIn,
-			})
+			lineEvent = domain.InvitedEvent{
+				Cause: domain.InviteCauseWakeFailed,
+				WakeFail: &domain.WakeFailDetail{
+					Machine: sess.MachineName, Reason: cause, Session: label, SessionID: sess.ID,
+					SignIn: in.SignIn, Tool: sess.Adapter,
+				},
+			}
 			threadIDs = uniquePositiveThreadIDs(threadID)
 			if in.GaveUp {
 				// The connector gave up: whoever launched the session is
@@ -237,13 +228,21 @@ func (s *OrchestrationService) ReportTurnFailure(ctx context.Context, actor doma
 			refusals := domain.AppendRefusal(domain.RefusalsOfParams(act.Parameters), providerOfAction(act), "", cause)
 			if formatted := domain.FormatRefusalList(refusals); formatted != "" {
 				content += "; " + formatted
-				var ev map[string]any
-				_ = json.Unmarshal(evData, &ev)
 				// The sentence already gives this attempt's cause: the event's
 				// refusals list only the attempts before it, so the interface
 				// does not say the last one twice (#1007 B).
-				ev["refusals"] = domain.RefusalsOfParams(act.Parameters)
-				evData, _ = json.Marshal(ev)
+				if launchEv, ok := lineEvent.(domain.LaunchFailedEvent); ok {
+					launchEv.Refusals = domain.ChainRefusalsOf(domain.RefusalsOfParams(act.Parameters))
+					lineEvent = launchEv
+				}
+			}
+		}
+		var evData []byte
+		if len(threadIDs) > 0 {
+			var encErr error
+			event, evData, encErr = domain.EncodeEventFields(lineEvent)
+			if encErr != nil {
+				return encErr
 			}
 		}
 		for _, tid := range threadIDs {

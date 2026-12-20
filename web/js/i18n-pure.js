@@ -1655,6 +1655,17 @@ export const DICT = {
     'ev.closed_no_agent': 'Fil fermé automatiquement : plus aucun participant actif',
     'ev.closed_no_agent_wakeups': ' — {n} réveil(s) annulé(s) : {liste}',
     'ev.reopened_thread': '{qui} a rouvert le fil : {motif}',
+    'ev.reopened_thread_bare': '{qui} a rouvert le fil',
+    'ev.credit_moved': '{qui} a été déplacée de {fournisseur} vers {cible} ({cause})',
+    'ev.credit_moved_bare': '{qui} a été déplacée de {fournisseur} vers {cible}',
+    'ev.moved_cause_exhausted': 'abonnement épuisé',
+    'ev.moved_cause_suspended': 'abonnement suspendu',
+    'ev.moved_cause_launch_failures': 'lancements en échec répétés',
+    'ev.moved_cause_note_deadline_expired': 'note de relève non déposée à temps',
+    'ev.moved_cause_turn_cut': 'tour coupé par une limite d’usage',
+    'ev.turn_cut_wait': 'Limite d’usage atteinte pour {qui} ({fournisseur}) : la session attend la levée de la limite, puis reprend',
+    'ev.auto_handoffs_suspended': 'Relèves automatiques suspendues après {n} tentatives échouées',
+    'ev.orphan_end_failed': 'La fin d’une session a échoué (action n° {action}) : {raison}',
     'ev.session_renamed': '{qui} renommée en « {role} » par {par}',
     'ev.thread_renamed': '{qui} a renommé le fil : « {ancien} » → « {nouveau} »',
     'ev.bloc_status': '{qui} {verbe} « {extrait} »{apres}',
@@ -1667,7 +1678,7 @@ export const DICT = {
     'ev.closed_question': '{qui} a fermé la question',
     'ev.question_reminder': 'Un rappel est posé sur la question pour le {quand}',
     'ev.holds_mandate': '{qui} porte la parole de l’humain dans ce fil',
-    'ev.left_thread_session_ended': '{qui} a quitté le fil : session terminée',
+    'ev.left_thread_session_ended': '{qui} a quitté le fil : session {raison}',
     'ev.left_thread_org_departure': '{qui} a quitté le fil : départ de l’organisation',
     'ev.left_thread_team_removal': '{qui} a quitté le fil : retrait de l’équipe',
     'ev.no_longer_available_to': '{qui} n’est plus à disposition de {equipe}',
@@ -1708,6 +1719,7 @@ export const DICT = {
     'ev.action_launch_failed': 'Le lancement a échoué{suite}',
     'ev.action_wake_failed': 'ne peut plus être réveillée',
     'ev.action_end_failed': 'La fin de {session} a échoué',
+    'ev.action_orphan_end_failed': 'La fin d’une session a échoué',
     'ev.action_auto_closed': 'Fil fermé automatiquement',
     'ev.action_closed_no_agent': 'Fil fermé : plus aucun participant actif',
     'ev.no_message_for': 'Aucun message depuis {jours} j',
@@ -2127,7 +2139,6 @@ export const DICT = {
     'msg.on_the_document': 'Sur le document ',
     'msg.to_read': 'à lire',
     'msg.to_decide': 'à trancher',
-    'msg.left_thread': ' a quitté le fil{raison}',
     'msg.deleted_by': 'Effacé par {qui} le {quand} : {raison}',
     'msg.published_despite_guard': 'Publié malgré la garde anti-secrets : {secrets}',
     'msg.withdrawn_by': 'Retiré par ',
@@ -3737,6 +3748,11 @@ export const DICT = {
     'ss.ctx_unmeasured_tip': 'contexte non mesuré',
     'ss.ctx_no_win': '{val} · sans fenêtre',
     'ss.ctx_pct': 'contexte {p} %',
+    'ss.fin_stopped': 'arrêtée',
+    'ss.fin_handoff': 'relevée',
+    'ss.fin_hibernated': 'mise en veille',
+    'ss.fin_left': 'partie d’elle-même',
+    'ss.fin_failed': 'en échec',
     'ss.fin_expired': 'expirée',
     'ss.fin_ended': 'terminée',
     'ss.fin_relaunched': 'relancée',
@@ -4363,9 +4379,6 @@ export const DICT = {
     'bulle.wait_many': '{n} questions t’attendent {ou} — y aller',
     'bulle.below': 'plus bas',
     'bulle.above': 'plus haut',
-    'depart.left': '{nom} a quitté le fil',
-    'depart.left_reason': '{nom} a quitté le fil — raison : {raison}',
-    'depart.a_session': 'une session',
     'modele.src_measured': 'servi, lu par le connecteur',
     'modele.src_requested': 'demandé au lancement',
     'modele.tip_model': 'modèle : {id}',
@@ -4933,13 +4946,10 @@ export const DICT = {
     'srv.no_push_deliverer': 'Cette session n’a pas de livreur actif.',
     'srv.no_open_or_spawn': 'Aucune session ouverte et impossible à lancer sur cette machine.',
     'srv.no_active_connector': 'non déclarée : aucun connecteur actif',
-    'srv.not_wakeable_agora_only': 'processus non réveillable : la session se ferme dans Odea uniquement',
     'srv.no_connector_host': 'aucun connecteur sur cette machine',
     'srv.no_machine_reads_account': 'aucune machine ne lit ce compte',
-    'srv.no_listener': 'aucun livreur à l’écoute',
     'srv.session_ended': 'la session est terminée',
     'srv.not_declared': 'non déclaré par le connecteur',
-    'srv.tool_cannot': 'Odea ne sait pas le faire avec cet outil',
     'srv.tool_excluded': 'outil exclu par son propriétaire : à réinclure dans la vue Machines (bouton Utiliser)',
     'srv.tool_to_confirm': 'outil détecté : son propriétaire doit l’accepter dans la vue Machines (bouton Utiliser)',
     'ev.tool_to_confirm': 'L’outil {outil} sur {machine} est détecté et attend la décision de son propriétaire : seul le propriétaire peut l’accepter, page Machines (bouton Utiliser).',
@@ -4949,12 +4959,6 @@ export const DICT = {
     'ev.account_exhausted': 'L’abonnement {label} n’a plus de crédit pour {outil} : laisse Odea choisir avec un niveau, attends la remise à zéro, ou confirme le lancement malgré l’épuisement.',
     'ev.account_exhausted_reset': 'Remise à {reset}.',
     'srv.no_account_attached': 'aucun abonnement rattaché à cette session',
-    'srv.reads_by_polling': 'elle lit ses fils elle-même, sans livreur',
-    'srv.warn_no_open_session': '{nom} n’a aucune session ouverte : il ne lira qu’à sa prochaine session',
-    'srv.warn_ide_turn': '{nom} reçoit au prochain tour de l’IDE',
-    'srv.warn_not_woken': '{nom} ne sera pas réveillée par Odea',
-    'srv.not_received': 'La session {code} ({qui}) n’a pas reçu le message #{id} dans ce fil depuis {duree} alors que son poste semble en ligne ; vérifie le connecteur sur ce poste.',
-    'srv.warn_not_woken_reason': '{nom} ne sera pas réveillée par Odea : {raison}',
 
     'ref.thread': 'fil « {title} »',
     'ref.doc_in_thread': 'document « {title} » dans « {thread} »',
@@ -6576,6 +6580,17 @@ export const DICT = {
     'ev.closed_no_agent': 'Thread closed automatically: no active participant left',
     'ev.closed_no_agent_wakeups': ' — {n} wake-up(s) cancelled: {liste}',
     'ev.reopened_thread': '{qui} reopened the thread: {motif}',
+    'ev.reopened_thread_bare': '{qui} reopened the thread',
+    'ev.credit_moved': '{qui} was moved from {fournisseur} to {cible} ({cause})',
+    'ev.credit_moved_bare': '{qui} was moved from {fournisseur} to {cible}',
+    'ev.moved_cause_exhausted': 'subscription exhausted',
+    'ev.moved_cause_suspended': 'subscription suspended',
+    'ev.moved_cause_launch_failures': 'repeated launch failures',
+    'ev.moved_cause_note_deadline_expired': 'handoff note not deposited in time',
+    'ev.moved_cause_turn_cut': 'turn cut by a usage limit',
+    'ev.turn_cut_wait': 'Usage limit reached for {qui} ({fournisseur}): the session waits for the limit to lift, then resumes',
+    'ev.auto_handoffs_suspended': 'Automatic handoffs suspended after {n} failed attempts',
+    'ev.orphan_end_failed': 'Ending a session failed (action #{action}): {raison}',
     'ev.session_renamed': '{qui} renamed “{role}” by {par}',
     'ev.thread_renamed': '{qui} renamed the thread: “{ancien}” → “{nouveau}”',
     'ev.bloc_status': '{qui} {verbe} “{extrait}”{apres}',
@@ -6588,7 +6603,7 @@ export const DICT = {
     'ev.closed_question': '{qui} closed the question',
     'ev.question_reminder': 'A reminder is set on the question for {quand}',
     'ev.holds_mandate': '{qui} speaks for the human in this thread',
-    'ev.left_thread_session_ended': '{qui} left the thread: session ended',
+    'ev.left_thread_session_ended': '{qui} left the thread: session {raison}',
     'ev.left_thread_org_departure': '{qui} left the thread: left the organization',
     'ev.left_thread_team_removal': '{qui} left the thread: removed from the team',
     'ev.no_longer_available_to': '{qui} is no longer available to {equipe}',
@@ -6629,6 +6644,7 @@ export const DICT = {
     'ev.action_launch_failed': 'The launch failed{suite}',
     'ev.action_wake_failed': 'can no longer be woken',
     'ev.action_end_failed': 'Ending {session} failed',
+    'ev.action_orphan_end_failed': 'Ending a session failed',
     'ev.action_auto_closed': 'Thread closed automatically',
     'ev.action_closed_no_agent': 'Thread closed: no active participant left',
     'ev.no_message_for': 'No message for {jours} d',
@@ -7048,7 +7064,6 @@ export const DICT = {
     'msg.on_the_document': 'On document ',
     'msg.to_read': 'to read',
     'msg.to_decide': 'to decide',
-    'msg.left_thread': ' left the thread{raison}',
     'msg.deleted_by': 'Deleted by {qui} on {quand}: {raison}',
     'msg.published_despite_guard': 'Published despite the secret guard: {secrets}',
     'msg.withdrawn_by': 'Withdrawn by ',
@@ -8658,6 +8673,11 @@ export const DICT = {
     'ss.ctx_unmeasured_tip': 'context not measured',
     'ss.ctx_no_win': '{val} · unknown window',
     'ss.ctx_pct': 'context {p}%',
+    'ss.fin_stopped': 'stopped',
+    'ss.fin_handoff': 'handed over',
+    'ss.fin_hibernated': 'put to sleep',
+    'ss.fin_left': 'left by itself',
+    'ss.fin_failed': 'failed',
     'ss.fin_expired': 'expired',
     'ss.fin_ended': 'ended',
     'ss.fin_relaunched': 'relaunched',
@@ -9284,9 +9304,6 @@ export const DICT = {
     'bulle.wait_many': '{n} questions await you {ou} — go to them',
     'bulle.below': 'below',
     'bulle.above': 'above',
-    'depart.left': '{nom} left the thread',
-    'depart.left_reason': '{nom} left the thread — reason: {raison}',
-    'depart.a_session': 'a session',
     'modele.src_measured': 'served, read by connector',
     'modele.src_requested': 'requested at launch',
     'modele.tip_model': 'model: {id}',
@@ -9855,13 +9872,10 @@ export const DICT = {
     'srv.no_push_deliverer': 'Session has no active push deliverer.',
     'srv.no_open_or_spawn': 'No open session and cannot be spawned on this host.',
     'srv.no_active_connector': 'not declared: no active connector',
-    'srv.not_wakeable_agora_only': 'process not wakeable: session closes in Odea only',
     'srv.no_connector_host': 'no connector on this host',
     'srv.no_machine_reads_account': 'no machine reads this account',
-    'srv.no_listener': 'no active push deliverer',
     'srv.session_ended': 'session has ended',
     'srv.not_declared': 'not declared by the connector',
-    'srv.tool_cannot': 'Odea cannot do it with this tool',
     'srv.tool_excluded': 'tool excluded by its owner: include it again in the Machines view (Use button)',
     'srv.tool_to_confirm': 'tool detected: its owner must accept it in the Machines view (Use button)',
     'ev.tool_to_confirm': 'Tool {outil} on {machine} is detected and waits for its owner’s decision: only the owner can accept it, Machines page (Use button).',
@@ -9871,12 +9885,6 @@ export const DICT = {
     'ev.account_exhausted': 'The {label} subscription has no credit left for {outil}: let Odea choose with a level, wait for the reset, or confirm the launch anyway.',
     'ev.account_exhausted_reset': 'It resets at {reset}.',
     'srv.no_account_attached': 'no subscription attached to this session',
-    'srv.reads_by_polling': 'reads its threads by polling (no push deliverer)',
-    'srv.warn_no_open_session': '{nom} has no open session: it will only read on its next session',
-    'srv.warn_ide_turn': '{nom} receives on the next IDE turn',
-    'srv.warn_not_woken': '{nom} will not be woken by Odea',
-    'srv.not_received': 'Session {code} ({qui}) has not received message #{id} in this thread for {duree} while its machine appears online; check the connector on that machine.',
-    'srv.warn_not_woken_reason': '{nom} will not be woken by Odea: {raison}',
 
     'ref.thread': 'thread “{title}”',
     'ref.doc_in_thread': 'document “{title}” in “{thread}”',
@@ -9896,73 +9904,26 @@ export const DICT = {
   },
 };
 
-const SERVER_TEXT_KEYS = {
-  'Session has no active push deliverer.': 'srv.no_push_deliverer',
-  'No open session and cannot be spawned on this host.': 'srv.no_open_or_spawn',
-  'not declared: no active connector': 'srv.no_active_connector',
-  'non déclarée : aucun connecteur actif': 'srv.no_active_connector',
-  'process not wakeable: session closes in Odea only': 'srv.not_wakeable_agora_only',
-  'no connector on this host': 'srv.no_connector_host',
-  'aucun connecteur sur cette machine': 'srv.no_connector_host',
-  'no machine reads this account': 'srv.no_machine_reads_account',
-  'aucune machine ne lit ce compte': 'srv.no_machine_reads_account',
-  'no active push deliverer': 'srv.no_listener',
-  'session has ended': 'srv.session_ended',
-  'not declared': 'srv.not_declared',
-  'no account attached to this session': 'srv.no_account_attached',
-  'tool_to_confirm': 'srv.tool_to_confirm',
-  'tool_excluded': 'srv.tool_excluded',
-  'aucun livreur à l\'écoute': 'srv.no_listener',
-  'aucun livreur à l’écoute': 'srv.no_listener',
-  'aucun livreur a l\'ecoute': 'srv.no_listener',
-};
+/**
+ * The notices the server decides, by code (`warning_code`, `unavailable_code`,
+ * `reason_code`): the screen writes the sentence, in the language of the person.
+ */
+export const NOTICE_CODES = Object.freeze([
+  'no_push_deliverer', 'no_open_or_spawn', 'no_active_connector', 'no_connector_host',
+  'no_machine_reads_account', 'session_ended', 'not_declared', 'no_account_attached',
+  'tool_to_confirm', 'tool_excluded',
+]);
 
-/** @type {Array.<[RegExp, (m: RegExpMatchArray) => string]>} */
-const SERVER_TEXT_PATTERNS = [
-  [/^Session (.+?) \((.+?)\) has not received message (\d+) in this thread for (.+?) while its machine appears online; check the connector on that machine\.$/i,
-    (m) => tp('srv.not_received', { code: m[1], qui: m[2], id: m[3], duree: m[4] })],
-  [/^(.+?)\s+has no open session\s*:\s*it will only read on its next session$/i,
-    (m) => tp('srv.warn_no_open_session', { nom: m[1] })],
-  [/^(.+?)\s+receives on the next IDE turn$/i,
-    (m) => tp('srv.warn_ide_turn', { nom: m[1] })],
-  [/^(.+?)\s+will not be woken by Odea\s*:\s*(.+)$/i,
-    (m) => tp('srv.warn_not_woken_reason', { nom: m[1], raison: localizeServerText(m[2]) })],
-  [/^(.+?)\s+will not be woken by Odea$/i,
-    (m) => tp('srv.warn_not_woken', { nom: m[1] })],
-  // A connector's reason for a capability its adapter lacks, with the method's name.
-  [/^(?:adapter \S+ does not implement|l['’]adaptateur \S+ n['’]impl[ée]mente pas) \w+\(\)/i,
-    () => tp('srv.tool_cannot')],
-  [/^no active push deliverer\b/i,
-    () => tp('srv.no_listener')],
-  [/^reads its threads by polling\b/i,
-    () => tp('srv.reads_by_polling')],
-  [/^(.+?)\s+n['’]a aucune session ouverte\s*:\s*il ne lira qu['’]à sa prochaine session$/i,
-    (m) => tp('srv.warn_no_open_session', { nom: m[1] })],
-  [/^(.+?)\s+reçoit au prochain tour de l['’]IDE$/i,
-    (m) => tp('srv.warn_ide_turn', { nom: m[1] })],
-  [/^(.+?)\s+ne sera pas réveillée? par Odea\s*:\s*(.+)$/i,
-    (m) => tp('srv.warn_not_woken_reason', { nom: m[1], raison: localizeServerText(m[2]) })],
-  [/^(.+?)\s+ne sera pas réveillée? par Odea$/i,
-    (m) => tp('srv.warn_not_woken', { nom: m[1] })],
-  [/^aucun livreur [àa] l['’][ée]coute\b/i,
-    () => tp('srv.no_listener')],
-  [/^la session est termin[ée]e$/i,
-    () => tp('srv.session_ended')],
-  [/^elle lit ses fils elle-m[êe]me\b/i,
-    () => tp('srv.reads_by_polling')],
-];
-
-/** Translates known canonical server strings into the active UI language. */
-export function localizeServerText(text) {
-  if (typeof text !== 'string' || !text) return text;
-  const trimmed = text.trim();
-  const key = SERVER_TEXT_KEYS[trimmed];
-  if (key) return tp(key);
-  for (const [re, format] of SERVER_TEXT_PATTERNS) {
-    const m = trimmed.match(re);
-    if (m) return format(m);
-  }
-  return text;
+/**
+ * The sentence of a notice code; `fallback` (the free text of a connector) when the code is
+ * absent or unknown, '' when there is neither.
+ * @param {string|null|undefined} code
+ * @param {string|null|undefined} [fallback]
+ * @returns {string}
+ */
+export function noticeText(code, fallback) {
+  if (typeof code === 'string' && NOTICE_CODES.includes(code)) return tp(`srv.${code}`);
+  return fallback || '';
 }
 
 // The language applied to the interface, set by `i18n.js` (or the guest page); `fr`

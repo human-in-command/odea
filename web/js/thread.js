@@ -175,7 +175,7 @@ export async function jumpToMessage(id, anchor) {
   if (!f || f.id !== id) { loadThread(id); return; }
   let el = f.box.querySelector(`[data-mid="${anchor}"]`);
   const loadMoreBtn = f.box.querySelector(':scope > .load-more');
-  const oldestLoadedId = oldestThreadMessageId(msgsById.values(), id);
+  const oldestLoadedId = oldestThreadMessageId(/** @type {any} */ (msgsById.values()), id);
   const action = sameThreadAnchorAction({ inDom: !!el, anchor, oldestLoadedId, hasMore: !!loadMoreBtn });
   if (action === 'scroll') {
     highlightAnchor(el, true);
@@ -204,7 +204,7 @@ function threadStruct(t) {
 function threadParticipantsSig(t, codes) {
   return JSON.stringify([
     (t.participants || []).map((p) => [p.handle, p.name, p.machine, p.agent_type,
-      p.repo, p.session_id, p.session_code, p.session_role, p.role, p.warning,
+      p.repo, p.session_id, p.session_code, p.session_role, p.role, p.warning_code,
       p.launch, p.model, p.effort, p.level, p.requested_level, p.takeover_of,
       p.metrics ? [p.metrics.state, p.metrics.percent, p.metrics.context_used,
         p.metrics.in_turn, p.metrics.stale, p.metrics.value_stale] : null]),
@@ -422,6 +422,6 @@ export async function loadThread(id, keep) {
 afterAction('fil', () => followThread(true));
 
 addEventListener('odea:masques', (ev) => {
-  const { tid } = ev.detail || {};
+  const { tid } = /** @type {CustomEvent} */ (ev).detail || {};
   if (tid && tid === threadId) loadThread(tid, true);
 });

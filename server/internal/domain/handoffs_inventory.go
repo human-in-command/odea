@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -106,6 +107,24 @@ func HandoffMemoryAidLines(threads []HandoffThreadInventory) []string {
 		lines = append(lines, truncateRunes(current, HandoffMemoryAidMax))
 	}
 	return lines
+}
+
+// LaunchedToolChange returns the tool a successor was really launched with when
+// it differs from the predecessor's tool, "" otherwise. The launch action is the
+// single source of truth: the wake-up, the note timeout rescue and the retry on
+// another subscription all write the tool they launch with there.
+func LaunchedToolChange(launchParams []byte, predecessorTool string) string {
+	var p struct {
+		Tool string `json:"tool"`
+	}
+	if len(launchParams) == 0 || json.Unmarshal(launchParams, &p) != nil {
+		return ""
+	}
+	launched := strings.TrimSpace(p.Tool)
+	if launched == "" || launched == strings.TrimSpace(predecessorTool) {
+		return ""
+	}
+	return launched
 }
 
 // CheckHandoffAttachment validates whether a declaring successor may take over

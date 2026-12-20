@@ -234,7 +234,7 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM messages
 		WHERE thread_id = $1 AND kind = 'system' AND event = 'invited'
-		  AND event_data->>'by' = 'handoff' AND event_data->>'stage' = $2
+		  AND event_data->>'cause' = 'handoff' AND event_data->'handoff'->>'stage' = $2
 	`, thread1ID, domain.HandoffLineStageLaunchRequested).Scan(&launchLineCount); err != nil {
 		t.Fatalf("count launch_requested stage line: %v", err)
 	}

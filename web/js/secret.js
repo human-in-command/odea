@@ -182,7 +182,7 @@ export function openSecretRevealModal({ label, value, onClose }) {
   let visible = false;
   let copyTimer = null;
   let closed = false;
-  const beforeFocus = document.activeElement;
+  const beforeFocus = /** @type {HTMLElement|null} */ (document.activeElement);
 
   const titleEl = h('h2', { id: 'secret-modal-title', class: 'secret-modal-title' },
     icon('cadenas'),

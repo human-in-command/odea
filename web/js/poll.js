@@ -12,7 +12,7 @@ import { createPollRegistry } from './poll-pure.js';
 
 const registry = createPollRegistry({
   setInterval: (fn, ms) => setInterval(fn, ms),
-  clearInterval: (id) => clearInterval(id),
+  clearInterval: (id) => clearInterval(/** @type {number} */ (id)),
   isHidden: () => typeof document !== 'undefined' && !!document.hidden,
   isResuming: () => inResumption(),
 });

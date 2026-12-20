@@ -234,7 +234,7 @@ func (rt *Router) postedMessage(ctx context.Context, actor domain.Actor, humanHa
 	return uiPostedMessage{
 		ID:       msgID,
 		ThreadID: threadID,
-		Kind:     "message",
+		Kind:     domain.MessageKindMessage,
 		Author: uiPostedMessageAuthor{
 			Handle:      authorLogin + "@agora",
 			Name:        authorDisplay,

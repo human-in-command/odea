@@ -15,7 +15,7 @@ import { forAgents, forPicker, forTargets, forValue, lengthWarning, loadPresets,
 import { messageLimitErrorText, messageTooLong } from './message-length-pure.js';
 import { ptPost } from './for-you.js';
 import { t as tr } from './i18n.js';
-import { localizeServerText, tp } from './i18n-pure.js';
+import { noticeText, tp } from './i18n-pure.js';
 import { authorName, messageEl, msgsById, renderMermaid } from './messages.js';
 import { presetsPanel } from './presets-ui.js';
 import { excerpt, passageOf, QUOTABLE_SELECTOR, quickReplyState, resolveReplyTarget,
@@ -76,7 +76,7 @@ function messageZone(msg) {
 }
 
 addEventListener('odea:citer', (ev) => {
-  const { el, tid, mid, message, passage: crossing } = ev.detail || {};
+  const { el, tid, mid, message, passage: crossing } = /** @type {CustomEvent} */ (ev).detail || {};
   if (tid != null && mid != null && crossing) {
     prepareQuote(Number(tid), Number(mid), crossing, message || null);
     return;
@@ -149,11 +149,11 @@ addEventListener('scroll', () => { if (quoteButton && !quoteButton.hidden) place
   { capture: true, passive: true });
 addEventListener('resize', followSelection);
 addEventListener('odea:reponse-image', (ev) => {
-  const { tid, piece: attachment } = ev.detail || {};
+  const { tid, piece: attachment } = /** @type {CustomEvent} */ (ev).detail || {};
   if (tid && attachment) prepareAnswerImage(tid, attachment);
 });
 addEventListener('odea:repondre-message', (ev) => {
-  const { tid, message } = ev.detail || {};
+  const { tid, message } = /** @type {CustomEvent} */ (ev).detail || {};
   if (tid && message) prepareReplyMessage(tid, message);
 });
 
@@ -195,8 +195,8 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
   const updateWarning = () => {
     const v = forWhom.sel.value;
     const lines = activeTargets()
-      .filter((p) => p.warning && (!v || forValue(p) === v))
-      .map((p) => h('div', { text: `⚠ ${localizeServerText(p.warning)}` }));
+      .filter((p) => p.warning_code && (!v || forValue(p) === v))
+      .map((p) => h('div', { text: `⚠ ${noticeText(p.warning_code)}` }));
     clear(warningBox).append(...lines);
   };
   forWhom.sel.addEventListener('change', updateWarning);
@@ -381,7 +381,7 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
       const b = h('button', { class: 'btn small cmp-rac', type: 'button',
         text: it.libelle,
         title: tp('fil.send_preset_tip') });
-      b.addEventListener('click', () => post(it.contenu, b, !clearDraftAfter(it)));
+      b.addEventListener('click', () => post(it.contenu, b, !/** @type {any} */ (clearDraftAfter)(it)));
       row.appendChild(b);
     }
   }

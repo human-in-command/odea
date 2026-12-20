@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -200,6 +199,13 @@ func (r *WorkerRepo) maybeExcludeAfterRepeatedAbandons(ctx context.Context, sess
 	return suspendAutoHandoffsAfterAbandon(ctx, QuerierFromContext(ctx, r.pool), sessionID, now)
 }
 
+// autoHandoffBreakerLine is the thread line that says automatic handoffs stop.
+func autoHandoffBreakerLine(sessionID int64, label string, abandoned int) (string, string, []byte, error) {
+	content := domain.HandoffLineAutoSuspended(label, abandoned)
+	event, data, err := domain.EncodeEventFields(domain.AutoHandoffSuspendedEvent(sessionID, abandoned))
+	return content, event, data, err
+}
+
 // suspendAutoHandoffsAfterAbandon applies the automatic handoff circuit
 // breaker once a handoff was abandoned: when the session's abandoned
 // automatic relays reach the domain threshold, the session receives no
@@ -255,11 +261,10 @@ func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID i
 	if role != nil && *role != "" {
 		label = fmt.Sprintf("%s (%s)", label, *role)
 	}
-	content := domain.HandoffLineAutoSuspended(label, abandoned)
-	data, _ := json.Marshal(map[string]any{
-		"session_id":     sessionID,
-		"abandoned_auto": abandoned,
-	})
+	content, launchEvent, data, err := autoHandoffBreakerLine(sessionID, label, abandoned)
+	if err != nil {
+		return err
+	}
 	rows, err := q.Query(ctx, `
 		SELECT t.id
 		FROM threads t
@@ -288,7 +293,7 @@ func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID i
 	for _, threadID := range threadIDs {
 		// The launch_failed event covers the outcome of the failed launches;
 		// the event vocabulary is closed by a schema check.
-		if _, _, err := insertSystemMessage(ctx, q, threadID, content, "launch_failed", data, &agentID, &sessionID, now); err != nil {
+		if _, _, err := insertSystemMessage(ctx, q, threadID, content, launchEvent, data, &agentID, &sessionID, now); err != nil {
 			return err
 		}
 	}

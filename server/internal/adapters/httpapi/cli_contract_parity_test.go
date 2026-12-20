@@ -59,7 +59,7 @@ func TestCLIContractWakeupPresentationAndFields(t *testing.T) {
 	}
 
 	got := wakeupToJSON(wk, now, nil)
-	if got.NextLabel == nil || got.NextLabel == "" {
+	if got.NextLabel == nil || *got.NextLabel == "" {
 		t.Fatalf("expected non-empty next_label, got %v", got.NextLabel)
 	}
 	if got.Cadence == "" {
@@ -71,7 +71,7 @@ func TestCLIContractWakeupPresentationAndFields(t *testing.T) {
 	if got.MaxTimes != 6 || got.MaxFires != 6 {
 		t.Fatalf("expected max_times=6 and max_fires=6, got max_times=%v max_fires=%v", got.MaxTimes, got.MaxFires)
 	}
-	if got.SetBy != "worker@host-a" {
+	if got.SetBy == nil || *got.SetBy != "worker@host-a" {
 		t.Fatalf("set_by=%v, want worker@host-a", got.SetBy)
 	}
 

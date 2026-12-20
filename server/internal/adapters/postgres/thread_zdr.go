@@ -66,12 +66,14 @@ func (r *WorkerRepo) ListThreadZDRNotices(ctx context.Context, threadIDs []int64
 		out = append(out, n)
 		return nil
 	}, `
-		SELECT thread_id, COALESCE(event_data->>'subscription', ''), COALESCE(event_data->>'client', '') = 'true'
+		SELECT thread_id,
+		       COALESCE(event_data->'zdr'->>'subscription', event_data->>'subscription', ''),
+		       COALESCE(event_data->'zdr'->>'client', event_data->>'client', '') = 'true'
 		FROM messages
 		WHERE thread_id = ANY($1::bigint[])
 		  AND kind = 'system'
 		  AND event = 'invited'
-		  AND event_data->>'by' = $2`, threadIDs, domain.ThreadZDREvent)
+		  AND (event_data->>'cause' = $2 OR event_data->>'by' = $2)`, threadIDs, domain.ThreadZDREvent)
 	if err != nil {
 		return nil, fmt.Errorf("list ZDR lines of threads: %w", err)
 	}

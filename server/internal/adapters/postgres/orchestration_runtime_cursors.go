@@ -15,7 +15,7 @@ import (
 
 // upsertDeliveryThreadReceipts advances the session's thread receipts, using the
 // incremental out-of-order window after the first acknowledgement.
-func (r *OrchestrationRepo) upsertDeliveryThreadReceipts(ctx context.Context, q Querier, sessionID, agentID, prevMsg, newMsg int64, mode string, now time.Time) error {
+func (r *OrchestrationRepo) upsertDeliveryThreadReceipts(ctx context.Context, q Querier, sessionID, agentID, prevMsg, newMsg int64, mode domain.WakeMode, now time.Time) error {
 	var err error
 	if prevMsg > 0 {
 		// Incremental window matches the out-of-order commit lookback in
@@ -78,7 +78,7 @@ func (r *OrchestrationRepo) upsertDeliveryThreadReceipts(ctx context.Context, q 
 }
 
 // markRequestsReceivedOnCursor marks the acknowledged request statuses received.
-func markRequestsReceivedOnCursor(ctx context.Context, q Querier, sessionID, agentID, prevMsg, newMsg int64, mode string, now time.Time) error {
+func markRequestsReceivedOnCursor(ctx context.Context, q Querier, sessionID, agentID, prevMsg, newMsg int64, mode domain.WakeMode, now time.Time) error {
 	_, err := q.Exec(ctx, `
 		UPDATE request_statuses rs
 		SET received_at = COALESCE(rs.received_at, $5),
@@ -97,7 +97,7 @@ func markRequestsReceivedOnCursor(ctx context.Context, q Querier, sessionID, age
 }
 
 // markBreadcrumbsReceivedOnCursor marks the acknowledged breadcrumbs received.
-func markBreadcrumbsReceivedOnCursor(ctx context.Context, q Querier, sessionID, agentID, prevBC, newBC int64, mode string, now time.Time) error {
+func markBreadcrumbsReceivedOnCursor(ctx context.Context, q Querier, sessionID, agentID, prevBC, newBC int64, mode domain.WakeMode, now time.Time) error {
 	_, err := q.Exec(ctx, `
 		UPDATE breadcrumbs b
 		SET received_at = COALESCE(b.received_at, $5),
@@ -118,12 +118,12 @@ func markBreadcrumbsReceivedOnCursor(ctx context.Context, q Querier, sessionID, 
 func (r *OrchestrationRepo) AdvanceDeliveryCursor(
 	ctx context.Context,
 	sessionID, msgCursor, bcCursor int64,
-	mode string,
+	mode domain.WakeMode,
 	now time.Time,
 ) (int64, int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	if mode != "push" && mode != "poll" {
-		mode = "push"
+	if !mode.Valid() {
+		mode = domain.WakeModePush
 	}
 	var (
 		agentID         int64

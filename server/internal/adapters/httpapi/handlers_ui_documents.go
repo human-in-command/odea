@@ -329,7 +329,7 @@ type deckInboxPageJSON struct {
 	Items      []deckInboxItemJSON `json:"items"`
 	Total      int                 `json:"total"`
 	HasMore    bool                `json:"has_more"`
-	NextCursor any                 `json:"next_cursor"`
+	NextCursor *string             `json:"next_cursor"`
 	Counts     deckViewCountsJSON  `json:"counts"`
 }
 
@@ -355,9 +355,10 @@ func (rt *Router) renderDeckInboxPage(
 	end := min(start+params.limit, total)
 	pageSlice := filtered[start:end]
 	hasMore := end < total
-	var nextCursor any
+	var nextCursor *string
 	if hasMore {
-		nextCursor = fmt.Sprintf("o%d", end)
+		c := fmt.Sprintf("o%d", end)
+		nextCursor = &c
 	}
 
 	pageDeckIDs := make([]int64, 0, len(pageSlice))

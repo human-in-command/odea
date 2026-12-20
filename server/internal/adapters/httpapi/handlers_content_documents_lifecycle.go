@@ -8,7 +8,6 @@ import (
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
-	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleArchiveDocument(w http.ResponseWriter, r *http.Request) {
@@ -21,10 +20,6 @@ func (rt *Router) handleRestoreDocument(w http.ResponseWriter, r *http.Request) 
 
 func (rt *Router) handleDocumentArchiveToggle(w http.ResponseWriter, r *http.Request, archive bool) {
 	actor, _ := ActorFromContext(r.Context())
-	if rt.deps.DB == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
-		return
-	}
 	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
@@ -53,26 +48,30 @@ func (rt *Router) handleDocumentArchiveToggle(w http.ResponseWriter, r *http.Req
 	now := rt.deps.Clock.Now().UTC()
 	var archAt *time.Time
 	var archBy *string
-	opVal := "restaurer"
+	archiveAction := domain.DocumentArchiveActionRestore
 	msgText := fmt.Sprintf("%s restored %q", whoName, doc.Title)
 	if archive {
 		archAt = &now
 		archBy = &whoName
-		opVal = "archiver"
+		archiveAction = domain.DocumentArchiveActionArchive
 		msgText = fmt.Sprintf("%s archived %q", whoName, doc.Title)
+	}
+	_, rawEventData, err := domain.EncodeEventFields(domain.DocumentEvent{
+		Actor:         domain.HumanEventActor(whoName),
+		ArchiveAction: archiveAction,
+		DocumentID:    docID,
+		ThreadID:      threadID,
+		Title:         doc.Title,
+	})
+	if err != nil {
+		WriteError(w, r, rt.deps.Logger, fmt.Errorf("encode document archive event: %w", err))
+		return
 	}
 	mid, err := rt.deps.Content.ArchiveDocument(r.Context(), threadID, docID, archAt, archBy, app.DocumentSystemEvent{
 		CausedByAgent: actorAgentID,
 		Content:       msgText,
-		EventData: map[string]any{
-			"par":         "humain",
-			"qui":         whoName,
-			"titre":       doc.Title,
-			"document":    docID,
-			"fil":         threadID,
-			"archive_doc": opVal,
-		},
-		Now: now,
+		EventData:     rawEventData,
+		Now:           now,
 	})
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
@@ -98,10 +97,6 @@ func (rt *Router) handleUnpinDocument(w http.ResponseWriter, r *http.Request) {
 
 func (rt *Router) handleDocumentPinToggle(w http.ResponseWriter, r *http.Request, pin bool) {
 	actor, _ := ActorFromContext(r.Context())
-	if rt.deps.DB == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
-		return
-	}
 	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)

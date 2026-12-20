@@ -80,7 +80,7 @@ export function createDeckCard({
                 bodyBox.classList.remove('faint');
                 if (kind === 'markdown') {
                   clear(bodyBox).appendChild(renderedText(b.id, txt, 'msg-body trv-md'));
-                  renderMermaid(bodyBox);
+                  renderMermaid();
                 } else if (kind === 'html') {
                   const iframe = h('iframe', {
                     class: 'trv-html-frame',

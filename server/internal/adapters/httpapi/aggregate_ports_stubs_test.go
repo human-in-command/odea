@@ -570,11 +570,11 @@ func (r *f1StubSessionRepo) ListWelcomeOpenThreads(context.Context, int64, int64
 	return nil, nil
 }
 
-func (r *f1StubSessionRepo) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, string, time.Time) ([]domain.WelcomeRequestItem, int, error) {
+func (r *f1StubSessionRepo) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeRequestItem, int, error) {
 	return nil, 0, nil
 }
 
-func (r *f1StubSessionRepo) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, string, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
+func (r *f1StubSessionRepo) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
 	return nil, 0, nil
 }
 

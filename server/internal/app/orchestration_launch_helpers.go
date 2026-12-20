@@ -293,7 +293,7 @@ func (s *OrchestrationService) launchCreateThreadWithParticipants(ctx context.Co
 				attachedDocs = append(attachedDocs, domain.AttachedDocSummary{
 					ID:         dk.ID,
 					Title:      dk.Title,
-					AccessMode: domain.EffectiveDeckAccessMode(dk.IsOrigin, dk.AccessMode, dk.OriginHasActiveGateway),
+					AccessMode: domain.DeckAccessMode(domain.EffectiveDeckAccessMode(dk.IsOrigin, dk.AccessMode, dk.OriginHasActiveGateway)),
 				})
 			}
 		}

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
 )
@@ -85,10 +86,12 @@ func buildMachineOpenSessionItem(
 		HasAccount:       hasAccount,
 		Deliverer:        sr.Deliverer,
 	})
-	var capsAny any = caps
+	var capsMap map[string]json.RawMessage
 	if declObj != nil {
 		// Its connector did speak: what is left unsaid is not its absence.
-		capsAny = rewriteCapabilityReasonNotDeclared(caps)
+		capsMap = rewriteCapabilityReasonNotDeclared(caps)
+	} else {
+		capsMap = capsToRawMap(caps)
 	}
 	return machineSessionItemJSON{
 		SessionID:         sr.SessionID,
@@ -96,12 +99,12 @@ func buildMachineOpenSessionItem(
 		Handle:            sr.Handle,
 		AgentType:         sr.AgentType,
 		WakeMode:          sr.WakeMode,
-		Wakeup:            machineWakeupJSON{Mode: sr.WakeMode, Source: "declaration", Yes: hasDeliverer, Reason: wakeupReason},
+		Wakeup:            machineWakeupJSON{Mode: string(sr.WakeMode), Source: "declaration", Yes: hasDeliverer, Reason: wakeupReason},
 		Waiting:           nil,
 		VocabularyVersion: 2,
 		Declaration:       declObj,
 		Source:            sourceVal,
-		Capabilities:      capsAny,
+		Capabilities:      capsMap,
 		Metrics: buildSessionMetricsView(now, SessionMetricsInput{
 			Model:          sr.Model,
 			AgentType:      sr.AgentType,
@@ -116,7 +119,7 @@ func buildMachineOpenSessionItem(
 			LastSeenAt:     &sr.LastSeenAt,
 			DeclaredModels: lookupDeclaredModelsForSession(instRes.instModels, mr.ID, sr.AgentType),
 		}),
-		Role:          nullableString(sr.Role),
+		Role:          nullableStrPtr(sr.Role),
 		Repo:          sr.Repo,
 		Adapter:       sr.Adapter,
 		ColorSlot:     slotIdx,
@@ -126,24 +129,24 @@ func buildMachineOpenSessionItem(
 		State:         liveState,
 		Presence:      presVal,
 		PresenceNote:  presNote,
-		PresenceAt:    nullableTime(presAt),
+		PresenceAt:    nullableTimeStr(presAt),
 		StartedAt:     sr.StartedAt.UTC().Format(time.RFC3339Nano),
 		LastSeenAt:    sr.LastSeenAt.UTC().Format(time.RFC3339Nano),
 		ToolAccountID: sr.ToolAccountID,
-		Provider:      nullableString(sr.AccountProvider),
-		AccountLabel:  nullableString(sr.AccountLabel),
+		Provider:      nullableStrPtr(sr.AccountProvider),
+		AccountLabel:  nullableStrPtr(sr.AccountLabel),
 		Model:         sr.Model,
 		Shell:         sr.Shell,
 	}
 }
 
-func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) any {
+func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) map[string]capabilityEntryJSON {
 	defaultCaps := map[string]capabilityEntryJSON{
 		"odea/host.fs.browse": {
-			State:  "no",
-			Kind:   string(apiv3.CapabilityUnavailable),
-			Reason: json.RawMessage(`"no connector on this host"`),
-			Level:  "machine",
+			State:      domain.CapabilityAnswerNo,
+			Kind:       string(apiv3.CapabilityUnavailable),
+			ReasonCode: ptrOf(string(domain.NoticeNoConnectorHost)),
+			Level:      domain.CapabilityLevelMachine,
 		},
 	}
 	if machDecl == nil {
@@ -235,8 +238,8 @@ func buildInventoryToolsJSON(
 			Tool:          tName,
 			State:         st,
 			Installed:     installed,
-			Version:       tm["version"],
-			SourceVersion: tm["source_version"],
+			Version:       decodeJSONStringPtr(tm["version"]),
+			SourceVersion: decodeJSONStringPtr(tm["source_version"]),
 			Family:        toolFamilyName(tName),
 			Level:         instRes.instLevelByTool[tName],
 			Deprecated:    false,
@@ -302,9 +305,9 @@ func buildInventoryAccountsJSON(invRaw map[string]json.RawMessage) []inventoryAc
 		}
 		invAccounts = append(invAccounts, inventoryAccountJSON{
 			Provider:         stringFromRawMap(am, "provider", "fournisseur"),
-			Label:            lbl,
+			Label:            decodeJSONStringPtr(lbl),
 			State:            normalizeInventoryState(stringFromRawMap(am, "state", "etat")),
-			StableIdentifier: stabID,
+			StableIdentifier: decodeJSONStringPtr(stabID),
 		})
 	}
 	return invAccounts

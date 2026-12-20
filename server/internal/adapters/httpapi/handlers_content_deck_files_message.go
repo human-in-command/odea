@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -23,19 +22,19 @@ func formatDeckFileAdditionContent(whoName string, count int, deckTitle string) 
 	return fmt.Sprintf("%s added %d files to %q", whoName, count, deckTitle)
 }
 
-// deckFileEvent is the event data of a thread message that reports files added
-// to a deck. Fields follow the sorted JSON names, the order the former map
-// encoder used.
-type deckFileEvent struct {
-	Blocs    []int64 `json:"blocs"`
-	Dernier  string  `json:"dernier"`
-	Document int64   `json:"document"`
-	Fichiers int     `json:"fichiers"`
-	Fil      int64   `json:"fil"`
-	Par      string  `json:"par"`
-	Qui      string  `json:"qui"`
-	Titre    string  `json:"titre"`
-	Travail  bool    `json:"travail"`
+// deckFilesEvent is the typed event of a thread message that reports files
+// added to a deck.
+func deckFilesEvent(in deckFileGroupInput, blocks []int64, count int, now time.Time) domain.DocumentEvent {
+	return domain.DocumentEvent{
+		Actor:      domain.NamedEventActor(in.by, in.whoName),
+		Blocks:     blocks,
+		Deck:       true,
+		DocumentID: in.deckID,
+		Files:      count,
+		LastAt:     now.Format(time.RFC3339Nano),
+		ThreadID:   in.threadID,
+		Title:      in.title,
+	}
 }
 
 // deckFileGroupInput is what a file addition says about itself when it is
@@ -51,58 +50,48 @@ type deckFileGroupInput struct {
 
 // groupDeckFileEvent folds one more file into the event data of the previous
 // file message, when that message holds a file count, was last touched within
-// the grouping window and not in the future. It keeps every key it does not
-// own. It reports false when the new file must open a message of its own.
+// the grouping window and not in the future. The data it returns is the document
+// event re-encoded from the typed one, so only the keys of a document event
+// remain. It reports false when the new file must open a message of its own.
 func groupDeckFileEvent(rawEventData []byte, createdAt, now time.Time, in deckFileGroupInput) ([]byte, int, bool, error) {
-	var prevData map[string]any
-	if len(rawEventData) == 0 || json.Unmarshal(rawEventData, &prevData) != nil || prevData == nil {
+	if len(rawEventData) == 0 {
 		return nil, 0, false, nil
 	}
-	prevCount := 0
-	if f, ok := prevData["fichiers"].(float64); ok && f >= 1 {
-		prevCount = int(f)
+	decoded, err := domain.DecodeThreadEvent(string(domain.EventKindDocument), rawEventData, "", "")
+	prev, isDocument := decoded.(domain.DocumentEvent)
+	if !isDocument || (err != nil && !errors.Is(err, domain.ErrIncompleteEvent)) {
+		return nil, 0, false, nil
 	}
-	gap := now.Sub(lastDeckFileAt(prevData, createdAt))
+	prevCount := prev.Files
+	gap := now.Sub(lastDeckFileAt(prev.LastAt, createdAt))
 	if prevCount < 1 || gap < 0 || gap > deckFileGroupingWindow {
 		return nil, 0, false, nil
 	}
 	newCount := prevCount + 1
 	var blocs []int64
-	if rawBlocs, ok := prevData["blocs"].([]any); ok {
-		for _, b := range rawBlocs {
-			if bf, ok := b.(float64); ok && bf > 0 {
-				blocs = append(blocs, int64(bf))
-			}
+	for _, b := range prev.Blocks {
+		if b > 0 {
+			blocs = append(blocs, b)
 		}
 	}
 	blocs = append(blocs, in.blockID)
-	prevData["par"] = in.by
-	prevData["qui"] = in.whoName
-	prevData["titre"] = in.title
-	prevData["document"] = in.deckID
-	prevData["fil"] = in.threadID
-	prevData["travail"] = true
-	prevData["fichiers"] = newCount
-	prevData["blocs"] = blocs
-	prevData["dernier"] = now.Format(time.RFC3339Nano)
-	updatedRaw, err := json.Marshal(prevData)
+	_, updatedRaw, err := domain.EncodeEventFields(deckFilesEvent(in, blocs, newCount, now))
 	if err != nil {
-		return nil, 0, false, fmt.Errorf("marshal grouped deck event_data: %w", err)
+		return nil, 0, false, fmt.Errorf("encode grouped deck event: %w", err)
 	}
 	return updatedRaw, newCount, true, nil
 }
 
 // lastDeckFileAt is when the previous file message was last touched: its
-// "dernier" stamp when it holds a readable one, else the message creation time.
-func lastDeckFileAt(prevData map[string]any, createdAt time.Time) time.Time {
-	rawLast, ok := prevData["dernier"].(string)
-	if !ok || rawLast == "" {
+// last-touched stamp when it holds a readable one, else the message creation time.
+func lastDeckFileAt(lastAt string, createdAt time.Time) time.Time {
+	if lastAt == "" {
 		return createdAt.UTC()
 	}
-	if parsed, err := time.Parse(time.RFC3339Nano, rawLast); err == nil {
+	if parsed, err := time.Parse(time.RFC3339Nano, lastAt); err == nil {
 		return parsed.UTC()
 	}
-	if parsed, err := time.Parse(time.RFC3339, rawLast); err == nil {
+	if parsed, err := time.Parse(time.RFC3339, lastAt); err == nil {
 		return parsed.UTC()
 	}
 	return createdAt.UTC()
@@ -119,8 +108,8 @@ func lastDeckFileMessage(ctx context.Context, tx pgx.Tx, threadID, causedByAgent
 		  AND event = 'document'
 		  AND deleted_at IS NULL
 		  AND caused_by_agent = $2
-		  AND event_data ? 'fichiers'
-		  AND event_data->>'document' = $3
+		  AND (event_data ? 'fichiers' OR event_data ? 'files')
+		  AND COALESCE(event_data->>'document_id', event_data->>'document') = $3
 		ORDER BY id DESC
 		LIMIT 1
 		FOR UPDATE
@@ -198,17 +187,9 @@ func (rt *Router) upsertDeckFileAdditionMessage(
 		}
 	}
 
-	eventData := deckFileEvent{
-		Blocs:    []int64{blockID},
-		Dernier:  now.Format(time.RFC3339Nano),
-		Document: deckID,
-		Fichiers: 1,
-		Fil:      th.ID,
-		Par:      by,
-		Qui:      whoName,
-		Titre:    deckTitle,
-		Travail:  true,
-	}
+	eventData := deckFilesEvent(deckFileGroupInput{
+		by: by, whoName: whoName, title: deckTitle, deckID: deckID, threadID: th.ID, blockID: blockID,
+	}, []int64{blockID}, 1, now)
 	content := formatDeckFileAdditionContent(whoName, 1, deckTitle)
 	msgID, err := rt.insertDeckSystemMessage(ctx, tx, th, causedByAgent, content, eventData, now)
 	if err != nil {

@@ -260,20 +260,20 @@ type connectorInstallationsResponseJSON struct {
 }
 
 type rawInstallationAccount struct {
-	Provider       string `json:"provider"`
-	AccountKey     string `json:"account_key"`
-	Key            string `json:"key"`
-	AccountLabel   string `json:"account_label"`
-	Label          string `json:"label"`
-	AccountType    string `json:"account_type"`
-	Type           string `json:"type"`
-	BillingTier    string `json:"billing_tier"`
-	Models         []any  `json:"models"`
-	MaxSlots       *int   `json:"max_slots"`
-	AvailableSlots *int   `json:"available_slots"`
-	Available      *bool  `json:"available"`
-	Status         string `json:"status"`
-	Warm           *bool  `json:"warm"`
+	Provider       string            `json:"provider"`
+	AccountKey     string            `json:"account_key"`
+	Key            string            `json:"key"`
+	AccountLabel   string            `json:"account_label"`
+	Label          string            `json:"label"`
+	AccountType    string            `json:"account_type"`
+	Type           string            `json:"type"`
+	BillingTier    string            `json:"billing_tier"`
+	Models         []json.RawMessage `json:"models"`
+	MaxSlots       *int              `json:"max_slots"`
+	AvailableSlots *int              `json:"available_slots"`
+	Available      *bool             `json:"available"`
+	Status         string            `json:"status"`
+	Warm           *bool             `json:"warm"`
 }
 
 type rawInstallation struct {
@@ -288,12 +288,12 @@ type rawInstallation struct {
 	Present          map[string]json.RawMessage `json:"present"`
 	Missing          map[string]json.RawMessage `json:"missing"`
 	MissingKinds     map[string]string          `json:"missing_kinds"`
-	Models           []any                      `json:"models"`
+	Models           []json.RawMessage          `json:"models"`
 	Subscription     string                     `json:"subscription"`
-	Repositories     []any                      `json:"repositories"`
+	Repositories     []json.RawMessage          `json:"repositories"`
 	Permission       string                     `json:"permission"`
-	Stale            []any                      `json:"stale"`
-	Gaps             []any                      `json:"gaps"`
+	Stale            []json.RawMessage          `json:"stale"`
+	Gaps             []json.RawMessage          `json:"gaps"`
 	TestedMinVersion string                     `json:"tested_min_version"`
 	TestedMaxVersion string                     `json:"tested_max_version"`
 	CompatStatus     string                     `json:"compat_status"`
@@ -314,13 +314,23 @@ func installationAccountInputs(accounts []rawInstallationAccount) []app.Installa
 		if accType == "" {
 			accType = strings.TrimSpace(a.Type)
 		}
+		var models []any
+		if a.Models != nil {
+			models = make([]any, 0, len(a.Models))
+			for _, raw := range a.Models {
+				var v any
+				if err := json.Unmarshal(raw, &v); err == nil {
+					models = append(models, v)
+				}
+			}
+		}
 		accountsIn = append(accountsIn, app.InstallationAccountInput{
 			Provider:       a.Provider,
 			AccountKey:     accKey,
 			AccountLabel:   accLabel,
 			AccountType:    accType,
 			BillingTier:    a.BillingTier,
-			Models:         a.Models,
+			Models:         models,
 			MaxSlots:       a.MaxSlots,
 			AvailableSlots: a.AvailableSlots,
 			Available:      a.Available,
@@ -334,10 +344,10 @@ func installationAccountInputs(accounts []rawInstallationAccount) []app.Installa
 func (rt *Router) handlePutConnectorInstallations(w http.ResponseWriter, r *http.Request) {
 	actor, _ := ActorFromContext(r.Context())
 	var body struct {
-		Contract      any                        `json:"contract"`
+		Contract      json.RawMessage            `json:"contract"`
 		Connector     map[string]json.RawMessage `json:"connector"`
 		Machine       map[string]json.RawMessage `json:"machine"`
-		Roots         []any                      `json:"roots"`
+		Roots         []json.RawMessage          `json:"roots"`
 		Inventory     map[string]json.RawMessage `json:"inventory"`
 		System        map[string]json.RawMessage `json:"system"`
 		Installations []rawInstallation          `json:"installations"`
@@ -386,12 +396,17 @@ func (rt *Router) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 	}
 
 	// Persist machine-level declaration metadata (connector, capabilities, roots, inventory, system).
+	hasContract := len(body.Contract) > 0 && string(body.Contract) != "null"
 	if rt.deps.DB != nil && actor.MachineID > 0 &&
-		(body.Contract != nil || len(body.Connector) > 0 || len(body.Machine) > 0 || len(body.Roots) > 0 || len(body.Inventory) > 0 || len(body.System) > 0) {
+		(hasContract || len(body.Connector) > 0 || len(body.Machine) > 0 || len(body.Roots) > 0 || len(body.Inventory) > 0 || len(body.System) > 0) {
 		nowStr := rt.deps.Clock.Now().UTC().Format(time.RFC3339Nano)
+		var contractRaw json.RawMessage
+		if hasContract {
+			contractRaw = body.Contract
+		}
 		machCaps := machineDeclarationCaps{
 			DeclaredAt: nowStr,
-			Contract:   body.Contract,
+			Contract:   contractRaw,
 			Connector:  body.Connector,
 			Roots:      body.Roots,
 			Inventory:  body.Inventory,
@@ -468,7 +483,7 @@ func (rt *Router) buildSpawnInstruction(ctx context.Context, a domain.Action, pa
 			docs := make([]domain.AttachedDocSummary, 0, len(rawDocs))
 			for _, item := range rawDocs {
 				if id := int64(item.ID); id > 0 {
-					docs = append(docs, domain.AttachedDocSummary{ID: id, Title: item.Title, AccessMode: item.AccessMode})
+					docs = append(docs, domain.AttachedDocSummary{ID: id, Title: item.Title, AccessMode: domain.DeckAccessMode(item.AccessMode)})
 				}
 			}
 			instr = domain.AppendAttachedDocsToInstruction(instr, threadID, docs)

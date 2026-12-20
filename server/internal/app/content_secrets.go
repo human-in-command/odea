@@ -163,7 +163,7 @@ func (s *ContentService) entrustSecretInTx(ctx context.Context, thread domain.Th
 	if notePtr != nil {
 		placeholder = fmt.Sprintf("[Secret entrusted: %s]", *notePtr)
 	}
-	msgID, err := s.repo.AppendThreadMessage(ctx, thread, "message", &agentID, sessionID, nil, nil, placeholder, nil, nil, now)
+	msgID, err := s.repo.AppendThreadMessage(ctx, thread, "message", &agentID, sessionID, nil, nil, placeholder, nil, nil, nil, now)
 	if err != nil {
 		return EntrustSecretResult{}, err
 	}

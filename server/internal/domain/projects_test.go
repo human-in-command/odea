@@ -80,7 +80,7 @@ func TestCheckSheetPreflight(t *testing.T) {
 	issues := CheckSheetPreflight(dirty, opts)
 	kinds := make(map[string]bool)
 	for _, iss := range issues {
-		kinds[iss.Kind] = true
+		kinds[string(iss.Kind)] = true
 	}
 	for _, wantKind := range []string{
 		"machine_name", "agent_handle", "other_repository",

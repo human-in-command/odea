@@ -14,19 +14,19 @@ import (
 )
 
 type launchOfferJSON struct {
-	InstallationID int64  `json:"installation_id"`
-	Machine        string `json:"machine"`
-	Tool           string `json:"tool"`
-	Version        string `json:"version"`
-	Capabilities   any    `json:"capabilities"`
-	Models         []any  `json:"models"`
+	InstallationID int64                      `json:"installation_id"`
+	Machine        string                     `json:"machine"`
+	Tool           string                     `json:"tool"`
+	Version        string                     `json:"version"`
+	Capabilities   map[string]json.RawMessage `json:"capabilities"`
+	Models         []launchModelJSON          `json:"models"`
 	// RequiresModel: the tool cannot be launched while Models is empty.
-	RequiresModel     bool             `json:"requires_model,omitempty"`
-	Repositories      []launchRepoJSON `json:"repositories"`
-	RepositoryDetails []launchRepoJSON `json:"repository_details"`
-	Provider          string           `json:"provider,omitempty"`
-	AccountLabel      string           `json:"account_label,omitempty"`
-	Accounts          any              `json:"accounts,omitempty"`
+	RequiresModel     bool                     `json:"requires_model,omitempty"`
+	Repositories      []launchRepoJSON         `json:"repositories"`
+	RepositoryDetails []launchRepoJSON         `json:"repository_details"`
+	Provider          string                   `json:"provider,omitempty"`
+	AccountLabel      string                   `json:"account_label,omitempty"`
+	Accounts          []launchOfferAccountJSON `json:"accounts,omitempty"`
 }
 
 type launchRepoJSON struct {
@@ -36,10 +36,19 @@ type launchRepoJSON struct {
 	AllSpaces bool     `json:"all_spaces"`
 }
 
+type launchUnavailableOfferJSON struct {
+	Deprecated bool   `json:"deprecated,omitempty"`
+	Family     string `json:"family,omitempty"`
+	Level      string `json:"level,omitempty"`
+	Machine    string `json:"machine,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	Tool       string `json:"tool,omitempty"`
+}
+
 type launchOffersResponseJSON struct {
-	Active      bool              `json:"active"`
-	Offers      []launchOfferJSON `json:"offers"`
-	Unavailable []any             `json:"unavailable"`
+	Active      bool                         `json:"active"`
+	Offers      []launchOfferJSON            `json:"offers"`
+	Unavailable []launchUnavailableOfferJSON `json:"unavailable"`
 	// MachinesWithoutOffer: connected machines that offer no launch, with
 	// why (no agent installed / no accepted tool) — never "no machine" (#1039).
 	MachinesWithoutOffer []launchMachineBlockerJSON `json:"machines_without_offer,omitempty"`
@@ -48,17 +57,17 @@ type launchOffersResponseJSON struct {
 }
 
 type launchMachineBlockerJSON struct {
-	Machine    string `json:"machine"`
-	ReasonCode string `json:"reason_code"`
+	Machine    string                     `json:"machine"`
+	ReasonCode domain.LaunchBlockerReason `json:"reason_code"`
 }
 
 type launchActionJSON struct {
-	ID          int64  `json:"id"`
-	ActionID    int64  `json:"action_id"`
-	Type        string `json:"type"`
-	State       string `json:"state"`
-	ThreadID    int64  `json:"thread_id"`
-	RequestedAt string `json:"requested_at"`
+	ID          int64              `json:"id"`
+	ActionID    int64              `json:"action_id"`
+	Type        string             `json:"type"`
+	State       domain.ActionState `json:"state"`
+	ThreadID    int64              `json:"thread_id"`
+	RequestedAt string             `json:"requested_at"`
 }
 
 func (rt *Router) queryLaunchOffers(ctx context.Context, userID int64) ([]launchOfferJSON, []launchMachineBlockerJSON, bool, error) {
@@ -94,7 +103,7 @@ func (rt *Router) queryLaunchOffers(ctx context.Context, userID int64) ([]launch
 			Machine:           inst.MachineName,
 			Tool:              inst.Tool,
 			Version:           derefStrPtr(entry.Version),
-			Capabilities:      rawMapToAnyMap(caps),
+			Capabilities:      canonicalRawMap(caps),
 			Models:            models,
 			RequiresModel:     domain.RequiresKnownModel(inst.Tool),
 			Repositories:      repos,
@@ -181,8 +190,27 @@ func attachLaunchRepoSpaces(repos []launchRepoJSON, idx *domain.ProjectIndex, ma
 		repos[i].AllSpaces = set.AllSpaces
 	}
 }
-func extractLaunchOfferModels(caps map[string]json.RawMessage) []any {
-	out := make([]any, 0)
+
+// launchModelJSON is a model a tool declares: a bare name, or an object with
+// its own id and details.
+type launchModelJSON struct {
+	name   string
+	object map[string]json.RawMessage
+}
+
+// WebContractType declares the TypeScript shape MarshalJSON writes: a bare name
+// or the object the tool declared.
+func (launchModelJSON) WebContractType() string { return "string | Record<string, Untyped>" }
+
+func (m launchModelJSON) MarshalJSON() ([]byte, error) {
+	if m.object != nil {
+		return unescapedJSON(m.object), nil
+	}
+	return unescapedJSON(m.name), nil
+}
+
+func extractLaunchOfferModels(caps map[string]json.RawMessage) []launchModelJSON {
+	out := make([]launchModelJSON, 0)
 	if caps == nil {
 		return out
 	}
@@ -194,7 +222,7 @@ func extractLaunchOfferModels(caps map[string]json.RawMessage) []any {
 		var s string
 		if json.Unmarshal(item, &s) == nil {
 			if t := strings.TrimSpace(s); t != "" {
-				out = append(out, t)
+				out = append(out, launchModelJSON{name: t})
 			}
 			continue
 		}
@@ -203,7 +231,7 @@ func extractLaunchOfferModels(caps map[string]json.RawMessage) []any {
 			continue
 		}
 		if stringFromRawMap(m, "id") != "" {
-			out = append(out, rawMapToAnyMap(m))
+			out = append(out, launchModelJSON{object: canonicalRawMap(m)})
 		}
 	}
 	return out
@@ -278,7 +306,7 @@ func (rt *Router) handleUIGetLaunchOffers(w http.ResponseWriter, r *http.Request
 	WriteJSON(w, http.StatusOK, launchOffersResponseJSON{
 		Active:               true,
 		Offers:               offers,
-		Unavailable:          []any{},
+		Unavailable:          []launchUnavailableOfferJSON{},
 		MachinesWithoutOffer: withoutOffer,
 		HasThread:            hasThread,
 	})
@@ -307,7 +335,7 @@ func (rt *Router) handleUIGetThreadLaunch(w http.ResponseWriter, r *http.Request
 	WriteJSON(w, http.StatusOK, launchOffersResponseJSON{
 		Active:               true,
 		Offers:               offers,
-		Unavailable:          []any{},
+		Unavailable:          []launchUnavailableOfferJSON{},
 		MachinesWithoutOffer: withoutOffer,
 		HasThread:            hasThread,
 	})
@@ -375,7 +403,7 @@ func (rt *Router) handleUILaunchInThread(w http.ResponseWriter, r *http.Request)
 			ID:          res.Action.ID,
 			ActionID:    res.Action.ID,
 			Type:        res.Action.Type,
-			State:       res.Action.State,
+			State:       domain.ActionState(res.Action.State),
 			ThreadID:    threadID,
 			RequestedAt: res.Action.RequestedAt.UTC().Format(time.RFC3339Nano),
 		})

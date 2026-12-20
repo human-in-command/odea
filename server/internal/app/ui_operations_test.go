@@ -163,7 +163,7 @@ func TestRequestSessionCompact(t *testing.T) {
 	if err != nil {
 		t.Fatalf("idempotent compact error: %v", err)
 	}
-	if existing.Created || existing.ID != 42 || existing.Reason != "existing" {
+	if existing.Created || existing.ID != 42 || existing.Reason == nil || *existing.Reason != "existing" {
 		t.Fatalf("unexpected existing compact result: %+v", existing)
 	}
 
@@ -172,10 +172,10 @@ func TestRequestSessionCompact(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new compact error: %v", err)
 	}
-	if !created.Created || created.ID != 101 || created.Percentage != 75 {
+	if !created.Created || created.ID != 101 || created.Percentage == nil || *created.Percentage != 75 {
 		t.Fatalf("unexpected created compact result: %+v", created)
 	}
-	if !strings.Contains(created.HumanLine.(string), "75%") {
+	if created.HumanLine == nil || !strings.Contains(*created.HumanLine, "75%") {
 		t.Fatalf("expected 75%% in human_line, got %v", created.HumanLine)
 	}
 	if repo.lastCompact.RequesterHandle != "alice@agora" {

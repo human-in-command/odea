@@ -106,13 +106,7 @@ func messageToJSON(m domain.Message, actor domain.Actor) messageJSON {
 
 func messageToJSONForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]agentIdentityRow, sessMap map[int64]sessionRuntimeRow, threadTeamName string) messageJSON {
 	authorObj, externalMark, deletedBy := messageAuthorForViewer(m, actor, agentsMap, sessMap, threadTeamName)
-	var parsedOpts any
-	if len(m.Options) > 0 {
-		var tmp any
-		if json.Unmarshal(m.Options, &tmp) == nil {
-			parsedOpts = tmp
-		}
-	}
+	parsedOpts := canonicalRawJSON(m.Options)
 	msgContent := m.Content
 	if m.Kind == domain.MessageKindSystem {
 		msgContent = domain.SanitizeSystemText(m.Content, masksForSystemMessage(m, nil, actor.UserID, agentsMap, sessMap))
@@ -121,44 +115,37 @@ func messageToJSONForViewer(m domain.Message, actor domain.Actor, agentsMap map[
 	out := messageJSON{
 		ID:               m.ID,
 		ThreadID:         m.ThreadID,
-		Kind:             m.Kind,
+		Kind:             domain.MessageKind(m.Kind),
 		Author:           authorObj,
 		AuthorAgent:      m.AuthorAgent,
 		AuthorSession:    m.AuthorSession,
 		Content:          msgContent,
-		Summary:          nullableString(m.Summary),
+		Summary:          nullableStrPtr(m.Summary),
 		ReplyTo:          m.ReplyTo,
 		ReplyToDefaulted: m.ReplyToDefaulted,
 		Options:          parsedOpts,
 		Recommended:      m.Recommended,
-		Event:            nullableString(m.Event),
 		Carrier:          m.Carrier,
 		Files:            messageFilesToJSON(m.Files),
 		CreatedAt:        m.CreatedAt.UTC().Format(time.RFC3339Nano),
 		Deleted:          m.DeletedAt != nil,
-		DeletedAt:        nullableTime(m.DeletedAt),
-		DeletedBy:        nullableString(deletedBy),
-		DeletedReason:    nullableString(m.DeletedReason),
+		DeletedAt:        nullableTimeStr(m.DeletedAt),
+		DeletedBy:        nullableStrPtr(deletedBy),
+		DeletedReason:    nullableStrPtr(m.DeletedReason),
 		Hidden:           m.ArchivedAt != nil,
-		HiddenAt:         nullableTime(m.ArchivedAt),
-		HiddenBy:         nullableString(m.ArchivedBy),
+		HiddenAt:         nullableTimeStr(m.ArchivedAt),
+		HiddenBy:         nullableStrPtr(m.ArchivedBy),
 		Reactions:        reactionGroupsToJSON(domain.GroupReactions(maskedRx, actor)),
 	}
 	if externalMark != nil {
 		out.External = externalMark
 	}
-	if len(m.EventData) > 0 {
-		var parsedEventData any
-		if json.Unmarshal(m.EventData, &parsedEventData) == nil && parsedEventData != nil {
-			out.EventData = parsedEventData
-		}
-	}
 	out.Request = messageRequestForViewer(m, actor, agentsMap, parsedOpts)
 	return out
 }
 
-func messageAuthorForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]agentIdentityRow, sessMap map[int64]sessionRuntimeRow, threadTeamName string) (any, *externalMarkJSON, string) {
-	var authorObj any
+func messageAuthorForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]agentIdentityRow, sessMap map[int64]sessionRuntimeRow, threadTeamName string) (messageAuthor, *externalMarkJSON, string) {
+	var authorObj messageAuthor
 	var externalMark *externalMarkJSON
 	deletedBy := m.DeletedBy
 	if m.AuthorAgent != nil {
@@ -190,7 +177,7 @@ func messageAuthorForViewer(m domain.Message, actor domain.Actor, agentsMap map[
 				AgentType:   "",
 				Repo:        "aucun",
 				SessionID:   m.AuthorSession,
-				SessionCode: nullableString(m.AuthorCode),
+				SessionCode: nullableStrPtr(m.AuthorCode),
 				SessionRole: nil,
 			}
 			if m.AuthorDisplayName != "" {
@@ -235,17 +222,13 @@ func messageExternalMark(ident agentIdentityRow, actor domain.Actor, threadTeamN
 			extName = ident.Name
 		}
 	}
-	var teamVal any
-	if threadTeamName != "" {
-		teamVal = threadTeamName
-	}
 	return &externalMarkJSON{
 		Name: extName,
-		Team: teamVal,
+		Team: nullableStrPtr(threadTeamName),
 	}
 }
 
-func messageRequestForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]agentIdentityRow, parsedOpts any) *messageRequestJSON {
+func messageRequestForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]agentIdentityRow, parsedOpts json.RawMessage) *messageRequestJSON {
 	if m.Kind != domain.MessageKindRequest {
 		return nil
 	}
@@ -310,7 +293,7 @@ func requestStatusToJSONForViewer(rs domain.RequestStatus, viewerUserID int64, a
 		}
 	}
 	recipient := rs.RecipientHandle()
-	sessCodeVal := nullableString(rs.SessionCode)
+	sessCodeVal := nullableStrPtr(rs.SessionCode)
 	var refVal *string
 	var pubSrc string
 	var ownerDisp *string
@@ -336,11 +319,11 @@ func requestStatusToJSONForViewer(rs domain.RequestStatus, viewerUserID int64, a
 		SessionCode: sessCodeVal,
 		Recipient:   recipient,
 		Line:        recipient,
-		State:       rs.State(),
-		StartedAt:   nullableTime(rs.StartedAt),
+		State:       domain.WelcomeRequestState(rs.State()),
+		StartedAt:   nullableTimeStr(rs.StartedAt),
 		ETAMinutes:  rs.ETAMinutes,
-		DoneAt:      nullableTime(rs.DoneAt),
-		Result:      nullableString(rs.Result),
+		DoneAt:      nullableTimeStr(rs.DoneAt),
+		Result:      nullableStrPtr(rs.Result),
 	}
 	if foreignAgent && hasIdent {
 		out.Ref = refVal

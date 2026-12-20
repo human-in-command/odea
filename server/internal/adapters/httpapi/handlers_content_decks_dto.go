@@ -48,15 +48,15 @@ type deckChoiceResponse struct {
 
 // deckThreadLinkResponse is one thread the deck is attached to, besides its origin.
 type deckThreadLinkResponse struct {
-	ThreadID      int64   `json:"thread_id"`
-	ThreadSubject string  `json:"thread_subject"`
-	ThreadState   string  `json:"thread_state"`
-	IsOrigin      bool    `json:"is_origin"`
-	AccessMode    string  `json:"access_mode"`
-	Pinned        bool    `json:"pinned"`
-	PinnedAt      *string `json:"pinned_at"`
-	PinnedBy      *string `json:"pinned_by"`
-	AttachedAt    string  `json:"attached_at"`
+	ThreadID      int64                 `json:"thread_id"`
+	ThreadSubject string                `json:"thread_subject"`
+	ThreadState   domain.ThreadState    `json:"thread_state"`
+	IsOrigin      bool                  `json:"is_origin"`
+	AccessMode    domain.DeckAccessMode `json:"access_mode"`
+	Pinned        bool                  `json:"pinned"`
+	PinnedAt      *string               `json:"pinned_at"`
+	PinnedBy      *string               `json:"pinned_by"`
+	AttachedAt    string                `json:"attached_at"`
 }
 
 // deckResponse is the deck wire shape. Blocks stay the block object's own payload,
@@ -67,17 +67,17 @@ type deckResponse struct {
 	OriginThreadID         int64                    `json:"origin_thread_id"`
 	OriginThreadSubject    string                   `json:"origin_thread_subject"`
 	IsOrigin               bool                     `json:"is_origin"`
-	AccessMode             string                   `json:"access_mode"`
-	EffectiveAccessMode    string                   `json:"effective_access_mode"`
+	AccessMode             domain.DeckAccessMode    `json:"access_mode"`
+	EffectiveAccessMode    domain.DeckAccessMode    `json:"effective_access_mode"`
 	OriginHasActiveGateway bool                     `json:"origin_has_active_gateway"`
 	AttachedThreads        []deckThreadLinkResponse `json:"attached_threads"`
 	AttachedCount          int                      `json:"attached_count"`
 	Title                  string                   `json:"title"`
-	Nature                 string                   `json:"nature"`
+	Nature                 domain.DeckNature        `json:"nature"`
 	Choices                []deckChoiceResponse     `json:"choices"`
 	LaidOut                bool                     `json:"laid_out"`
-	Audience               string                   `json:"audience"`
-	State                  string                   `json:"state"`
+	Audience               domain.DocumentAudience  `json:"audience"`
+	State                  domain.DeckState         `json:"state"`
 	Round                  int                      `json:"round"`
 	ReadyAt                *string                  `json:"ready_at"`
 	ReviewedAt             *string                  `json:"reviewed_at"`
@@ -115,9 +115,9 @@ func deckChoicesToJSON(choices []domain.DeckChoice) []deckChoiceResponse {
 }
 
 func deckToJSON(d domain.Deck, includeBlocks bool) deckResponse {
-	state := d.State
+	state := domain.DeckState(d.State)
 	if state == "" {
-		state = "ready"
+		state = domain.DeckStateReady
 	}
 	round := d.Round
 	if round <= 0 {
@@ -145,16 +145,16 @@ func deckToJSON(d domain.Deck, includeBlocks bool) deckResponse {
 		OriginThreadID:         originThreadID,
 		OriginThreadSubject:    d.OriginThreadSubject,
 		IsOrigin:               d.IsOrigin,
-		AccessMode:             accessMode,
-		EffectiveAccessMode:    effectiveMode,
+		AccessMode:             domain.DeckAccessMode(accessMode),
+		EffectiveAccessMode:    domain.DeckAccessMode(effectiveMode),
 		OriginHasActiveGateway: d.OriginHasActiveGateway,
 		AttachedThreads:        attachedJSON,
 		AttachedCount:          attachedCount,
 		Title:                  d.Title,
-		Nature:                 d.Nature,
+		Nature:                 domain.DeckNature(d.Nature),
 		Choices:                deckChoicesToJSON(domain.DeckChoicesOf(d.Blocks)),
 		LaidOut:                domain.DeckLaidOut(d.Blocks),
-		Audience:               d.Audience,
+		Audience:               domain.DocumentAudience(d.Audience),
 		State:                  state,
 		Round:                  round,
 		ReadyAt:                optionalTimeString(d.ReadyAt),
@@ -188,9 +188,9 @@ func deckThreadLinkToJSON(l domain.DeckThreadLink) deckThreadLinkResponse {
 	return deckThreadLinkResponse{
 		ThreadID:      l.ThreadID,
 		ThreadSubject: l.ThreadSubject,
-		ThreadState:   l.ThreadState,
+		ThreadState:   domain.ThreadState(l.ThreadState),
 		IsOrigin:      l.IsOrigin,
-		AccessMode:    mode,
+		AccessMode:    domain.DeckAccessMode(mode),
 		Pinned:        l.PinnedAt != nil,
 		PinnedAt:      optionalTimeString(l.PinnedAt),
 		PinnedBy:      optionalString(l.PinnedBy),
@@ -211,11 +211,11 @@ func deckThreadLinksToJSON(links []domain.DeckThreadLink) ([]deckThreadLinkRespo
 
 // deckHumanState is the human read state of one deck.
 type deckHumanState struct {
-	Human    *string `json:"human"`
-	State    string  `json:"state"`
-	Comment  *string `json:"comment"`
-	OpenedAt *string `json:"opened_at"`
-	FiledAt  *string `json:"filed_at"`
+	Human    *string               `json:"human"`
+	State    domain.HumanReadState `json:"state"`
+	Comment  *string               `json:"comment"`
+	OpenedAt *string               `json:"opened_at"`
+	FiledAt  *string               `json:"filed_at"`
 }
 
 // deckListItemResponse is one row of the deck list, with the aggregates its screen
@@ -252,7 +252,7 @@ type deckDetailResponse struct {
 	ToReview      int                 `json:"to_review"`
 	HumanState    deckHumanState      `json:"human_state"`
 	Feedback      *deckFeedbackLookup `json:"feedback,omitempty"`
-	Refs          map[string]any      `json:"refs,omitempty"`
+	Refs          *textRefsResponse   `json:"refs,omitempty"`
 }
 
 type deckReadyResponse struct {
@@ -262,10 +262,12 @@ type deckReadyResponse struct {
 	Files  int          `json:"files"`
 }
 
+// deckVisitResponse is the outcome of recording a deck visit. News is always
+// null on this route.
 type deckVisitResponse struct {
-	OK     bool   `json:"ok"`
-	SeenAt string `json:"seen_at"`
-	News   any    `json:"news"`
+	OK     bool          `json:"ok"`
+	SeenAt string        `json:"seen_at"`
+	News   *deckNewsJSON `json:"news"`
 }
 
 // applyDeckListPreview copies the deck preview onto a list row, keeping an empty
@@ -296,9 +298,9 @@ type deckAttachResponse struct {
 	Title               string                   `json:"title"`
 	OriginThreadID      int64                    `json:"origin_thread_id"`
 	TargetThreadID      int64                    `json:"target_thread_id"`
-	AccessMode          string                   `json:"access_mode"`
-	EffectiveAccessMode string                   `json:"effective_access_mode"`
-	Audience            string                   `json:"audience"`
+	AccessMode          domain.DeckAccessMode    `json:"access_mode"`
+	EffectiveAccessMode domain.DeckAccessMode    `json:"effective_access_mode"`
+	Audience            domain.DocumentAudience  `json:"audience"`
 	Already             bool                     `json:"already"`
 	MessageID           int64                    `json:"message_id"`
 	AttachedThreads     []deckThreadLinkResponse `json:"attached_threads"`
@@ -324,13 +326,13 @@ type deckThreadsResponse struct {
 }
 
 type deckAccessModeResponse struct {
-	DocumentID          int64  `json:"document_id"`
-	DeckID              int64  `json:"deck_id"`
-	Title               string `json:"title"`
-	OriginThreadID      int64  `json:"origin_thread_id"`
-	TargetThreadID      int64  `json:"target_thread_id"`
-	AccessMode          string `json:"access_mode"`
-	EffectiveAccessMode string `json:"effective_access_mode"`
-	Changed             bool   `json:"changed"`
-	MessageID           int64  `json:"message_id"`
+	DocumentID          int64                 `json:"document_id"`
+	DeckID              int64                 `json:"deck_id"`
+	Title               string                `json:"title"`
+	OriginThreadID      int64                 `json:"origin_thread_id"`
+	TargetThreadID      int64                 `json:"target_thread_id"`
+	AccessMode          domain.DeckAccessMode `json:"access_mode"`
+	EffectiveAccessMode domain.DeckAccessMode `json:"effective_access_mode"`
+	Changed             bool                  `json:"changed"`
+	MessageID           int64                 `json:"message_id"`
 }

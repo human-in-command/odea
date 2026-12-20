@@ -26,9 +26,9 @@ type threadPinSetJSON struct {
 }
 
 type threadPinMarkJSON struct {
-	Kind  string `json:"kind"`
-	Note  any    `json:"note"`
-	Since string `json:"since"`
+	Kind  domain.ThreadMarkKind `json:"kind"`
+	Note  *string               `json:"note"`
+	Since string                `json:"since"`
 }
 
 type threadUnpinnedJSON struct {
@@ -44,9 +44,9 @@ type wakeupPreviewJSON struct {
 }
 
 type threadAccessJSON struct {
-	ID      int64  `json:"id"`
-	Access  string `json:"access"`
-	Changed bool   `json:"changed"`
+	ID      int64               `json:"id"`
+	Access  domain.ThreadAccess `json:"access"`
+	Changed bool                `json:"changed"`
 }
 
 type openThreadToTeamJSON struct {
@@ -107,7 +107,7 @@ func (rt *Router) handleUIPinThread(w http.ResponseWriter, r *http.Request) {
 		Pinned:   res.Pinned,
 		Already:  res.Already,
 		Mark: threadPinMarkJSON{
-			Kind:  res.Kind,
+			Kind:  domain.ThreadMarkKind(res.Kind),
 			Note:  nil,
 			Since: res.Since.Format(time.RFC3339Nano),
 		},
@@ -149,7 +149,7 @@ func (rt *Router) handleUISetThreadPin(w http.ResponseWriter, r *http.Request) {
 		ThreadID: res.ThreadID,
 		Pinned:   res.Pinned,
 		Mark: threadPinMarkJSON{
-			Kind:  res.Kind,
+			Kind:  domain.ThreadMarkKind(res.Kind),
 			Note:  res.Note,
 			Since: res.Since.Format(time.RFC3339Nano),
 		},
@@ -357,7 +357,7 @@ func (rt *Router) handleUISetThreadAccess(w http.ResponseWriter, r *http.Request
 	}
 	WriteJSON(w, http.StatusOK, threadAccessJSON{
 		ID:      res.ID,
-		Access:  res.Access,
+		Access:  domain.ThreadAccess(res.Access),
 		Changed: res.Changed,
 	})
 }

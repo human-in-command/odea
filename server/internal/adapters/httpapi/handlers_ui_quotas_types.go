@@ -1,11 +1,13 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 // Typed JSON contracts of GET /api/v3/ui/quotas, GET /api/v3/ui/quotas/forecast
@@ -38,65 +40,68 @@ type uiQuotaUsage7d struct {
 
 // uiQuotaReadable is the structured "quota_readable" verdict of an account.
 type uiQuotaReadable struct {
-	State  string  `json:"state"`
-	Code   *string `json:"code"`
-	Reason *string `json:"reason"`
+	State  domain.CapabilityAnswerState `json:"state"`
+	Code   *apiv3.QuotaReadCode         `json:"code"`
+	Reason *string                      `json:"reason"`
 }
 
 // uiQuotaMachineItem is one declared machine of an account's capabilities.
 type uiQuotaMachineItem struct {
-	Machine   string  `json:"machine"`
-	Tools     any     `json:"tools"`
-	SeenAt    any     `json:"seen_at"`
-	Error     any     `json:"error"`
-	ErrorCode *string `json:"error_code"`
-	State     string  `json:"state"`
-	Attached  bool    `json:"attached"`
+	Machine string `json:"machine"`
+	// Forwarded from the connector declaration.
+	Tools json.RawMessage `json:"tools"`
+	// Forwarded from the connector declaration.
+	SeenAt json.RawMessage `json:"seen_at"`
+	// Forwarded from the connector declaration.
+	Error     json.RawMessage         `json:"error"`
+	ErrorCode *apiv3.QuotaReadCode    `json:"error_code"`
+	State     domain.ToolAccountState `json:"state"`
+	Attached  bool                    `json:"attached"`
 }
 
 // uiQuotaWindowItem is one quota window row of an account.
 type uiQuotaWindowItem struct {
-	Scope       string   `json:"scope"`
-	Window      string   `json:"window"`
-	Utilization *float64 `json:"utilization"`
-	Unit        string   `json:"unit"`
-	Official    bool     `json:"official"`
-	ResetsAt    *string  `json:"resets_at"`
-	MeasuredAt  string   `json:"measured_at"`
-	Source      string   `json:"source"`
-	Reliability string   `json:"reliability"`
-	Machine     string   `json:"machine"`
+	Scope       string                  `json:"scope"`
+	Window      domain.UsageWindowName  `json:"window"`
+	Utilization *float64                `json:"utilization"`
+	Unit        domain.QuotaUnit        `json:"unit"`
+	Official    bool                    `json:"official"`
+	ResetsAt    *string                 `json:"resets_at"`
+	MeasuredAt  string                  `json:"measured_at"`
+	Source      string                  `json:"source"`
+	Reliability domain.QuotaReliability `json:"reliability"`
+	Machine     string                  `json:"machine"`
 }
 
 // uiQuotaAccountItem is one account entry of GET /api/v3/ui/quotas.
 type uiQuotaAccountItem struct {
-	ID                    int64                `json:"id"`
-	Provider              string               `json:"provider"`
-	ProviderLabel         string               `json:"provider_label"`
-	Label                 string               `json:"label"`
-	Type                  string               `json:"type"`
-	BillingTier           string               `json:"billing_tier"`
-	DetectedBillingTier   string               `json:"detected_billing_tier"`
-	BillingTierOverride   *string              `json:"billing_tier_override"`
-	EffectiveBillingTier  string               `json:"effective_billing_tier"`
-	BillingTierOverrideAt *string              `json:"billing_tier_override_at"`
-	PreferredTool         *string              `json:"preferred_tool"`
-	Key                   string               `json:"key"`
-	Plan                  any                  `json:"plan"`
-	ManualOnly            bool                 `json:"manual_only"`
-	Suspended             bool                 `json:"suspended"`
-	AutoPick              bool                 `json:"auto_pick"`
-	Machines              []uiQuotaMachineItem `json:"machines"`
-	Quotas                []uiQuotaWindowItem  `json:"quotas"`
-	Windows               []uiQuotaWindowItem  `json:"windows"`
-	ZDR                   string               `json:"zdr"`
-	Supervised            bool                 `json:"supervised"`
-	QuotaReadable         uiQuotaReadable      `json:"quota_readable"`
-	RetryAt               *string              `json:"retry_at"`
-	RetryAttempt          int                  `json:"retry_attempt"`
-	RetryReason           *string              `json:"retry_reason"`
-	Usage24h              uiQuotaUsageSummary  `json:"usage_24h"`
-	Usage7d               uiQuotaUsage7d       `json:"usage_7d"`
+	ID                    int64                  `json:"id"`
+	Provider              string                 `json:"provider"`
+	ProviderLabel         string                 `json:"provider_label"`
+	Label                 string                 `json:"label"`
+	Type                  domain.ToolAccountType `json:"type"`
+	BillingTier           domain.BillingTier     `json:"billing_tier"`
+	DetectedBillingTier   domain.BillingTier     `json:"detected_billing_tier"`
+	BillingTierOverride   *domain.BillingTier    `json:"billing_tier_override"`
+	EffectiveBillingTier  domain.BillingTier     `json:"effective_billing_tier"`
+	BillingTierOverrideAt *string                `json:"billing_tier_override_at"`
+	PreferredTool         *string                `json:"preferred_tool"`
+	Key                   string                 `json:"key"`
+	Plan                  *string                `json:"plan"`
+	ManualOnly            bool                   `json:"manual_only"`
+	Suspended             bool                   `json:"suspended"`
+	AutoPick              bool                   `json:"auto_pick"`
+	Machines              []uiQuotaMachineItem   `json:"machines"`
+	Quotas                []uiQuotaWindowItem    `json:"quotas"`
+	Windows               []uiQuotaWindowItem    `json:"windows"`
+	ZDR                   domain.ZDRMark         `json:"zdr"`
+	Supervised            bool                   `json:"supervised"`
+	QuotaReadable         uiQuotaReadable        `json:"quota_readable"`
+	RetryAt               *string                `json:"retry_at"`
+	RetryAttempt          int                    `json:"retry_attempt"`
+	RetryReason           *string                `json:"retry_reason"`
+	Usage24h              uiQuotaUsageSummary    `json:"usage_24h"`
+	Usage7d               uiQuotaUsage7d         `json:"usage_7d"`
 }
 
 // uiQuotasResponse is the top-level GET /api/v3/ui/quotas payload.
@@ -112,29 +117,59 @@ type uiQuotasDegradedResponse struct {
 	Accounts     []uiQuotaAccountItem `json:"accounts"`
 	ToolAccounts []uiQuotaAccountItem `json:"tool_accounts"`
 	Items        []uiQuotaAccountItem `json:"items"`
-	Scopes       []any                `json:"scopes"`
+	Scopes       []string             `json:"scopes"`
+}
+
+// quotaReadingPoint is one [unix_ts, utilization] reading in a quota series.
+type quotaReadingPoint struct {
+	At          int64
+	Utilization float64
+}
+
+// WebContractType declares the TypeScript tuple shape MarshalJSON writes.
+func (quotaReadingPoint) WebContractType() string { return "[number, number]" }
+
+// MarshalJSON encodes the reading as a 2-element JSON array.
+func (p quotaReadingPoint) MarshalJSON() ([]byte, error) {
+	return json.Marshal([2]any{p.At, p.Utilization})
+}
+
+// quotaForecastPoint is one [unix_ts, low, mid, high] projection point.
+type quotaForecastPoint struct {
+	At   int64
+	Low  float64
+	Mid  float64
+	High float64
+}
+
+// WebContractType declares the TypeScript tuple shape MarshalJSON writes.
+func (quotaForecastPoint) WebContractType() string { return "[number, number, number, number]" }
+
+// MarshalJSON encodes the projection point as a 4-element JSON array.
+func (p quotaForecastPoint) MarshalJSON() ([]byte, error) {
+	return json.Marshal([4]any{p.At, p.Low, p.Mid, p.High})
 }
 
 // uiQuotaForecast is the typed forecast object (null when history is too short).
 type uiQuotaForecast struct {
-	Verdict      string   `json:"verdict"`
-	FullAt       *string  `json:"full_at"`
-	FullEarliest *string  `json:"full_earliest"`
-	FullLatest   *string  `json:"full_latest"`
-	RecentPace   float64  `json:"recent_pace"`
-	UsualPace    float64  `json:"usual_pace"`
-	Points       [][4]any `json:"points"`
+	Verdict      domain.QuotaForecastVerdict `json:"verdict"`
+	FullAt       *string                     `json:"full_at"`
+	FullEarliest *string                     `json:"full_earliest"`
+	FullLatest   *string                     `json:"full_latest"`
+	RecentPace   float64                     `json:"recent_pace"`
+	UsualPace    float64                     `json:"usual_pace"`
+	Points       []quotaForecastPoint        `json:"points"`
 }
 
 // uiQuotasForecastItem is one window series of GET /api/v3/ui/quotas/forecast.
 type uiQuotasForecastItem struct {
-	ToolAccountID int64            `json:"tool_account_id"`
-	Scope         string           `json:"scope"`
-	Window        string           `json:"window"`
-	StartsAt      *string          `json:"starts_at"`
-	Readings      [][2]any         `json:"readings"`
-	Gaps          [][2]int64       `json:"gaps"`
-	Forecast      *uiQuotaForecast `json:"forecast"`
+	ToolAccountID int64                  `json:"tool_account_id"`
+	Scope         string                 `json:"scope"`
+	Window        domain.UsageWindowName `json:"window"`
+	StartsAt      *string                `json:"starts_at"`
+	Readings      []quotaReadingPoint    `json:"readings"`
+	Gaps          [][2]int64             `json:"gaps"`
+	Forecast      *uiQuotaForecast       `json:"forecast"`
 }
 
 // uiQuotasForecastResponse is the top-level forecast payload.
@@ -181,12 +216,12 @@ type uiSetPreferredToolResponse struct {
 
 // uiSetBillingTierResponse is the billing-tier response.
 type uiSetBillingTierResponse struct {
-	AccountID             int64   `json:"account_id"`
-	BillingTier           string  `json:"billing_tier"`
-	DetectedBillingTier   string  `json:"detected_billing_tier"`
-	BillingTierOverride   *string `json:"billing_tier_override"`
-	EffectiveBillingTier  string  `json:"effective_billing_tier"`
-	BillingTierOverrideAt *string `json:"billing_tier_override_at"`
+	AccountID             int64               `json:"account_id"`
+	BillingTier           domain.BillingTier  `json:"billing_tier"`
+	DetectedBillingTier   domain.BillingTier  `json:"detected_billing_tier"`
+	BillingTierOverride   *domain.BillingTier `json:"billing_tier_override"`
+	EffectiveBillingTier  domain.BillingTier  `json:"effective_billing_tier"`
+	BillingTierOverrideAt *string             `json:"billing_tier_override_at"`
 }
 
 // uiSetSuspendedResponse is the suspend/resume response.
@@ -248,16 +283,16 @@ func enrichQuotaAccountEntry(
 }
 
 // uiQuotaHistoryPoint is one measurement of GET /api/v3/ui/quotas/history.
-// utilization renders null when the row carried none; resets_at keeps the
-// any-typed formatTimePtr result (null when the row had no reset).
+// utilization renders null when the row carried none; resets_at is null when
+// the row had no reset.
 type uiQuotaHistoryPoint struct {
-	AccountID     int64    `json:"account_id"`
-	ToolAccountID int64    `json:"tool_account_id"`
-	Scope         string   `json:"scope"`
-	Window        string   `json:"window"`
-	Utilization   *float64 `json:"utilization"`
-	ResetsAt      any      `json:"resets_at"`
-	MeasuredAt    string   `json:"measured_at"`
+	AccountID     int64                  `json:"account_id"`
+	ToolAccountID int64                  `json:"tool_account_id"`
+	Scope         string                 `json:"scope"`
+	Window        domain.UsageWindowName `json:"window"`
+	Utilization   *float64               `json:"utilization"`
+	ResetsAt      *string                `json:"resets_at"`
+	MeasuredAt    string                 `json:"measured_at"`
 }
 
 // uiQuotaHistoryResponse is the top-level GET /api/v3/ui/quotas/history payload.

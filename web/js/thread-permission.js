@@ -47,6 +47,7 @@ function formatShellCommand(text) {
  */
 function commandHighlights(cmd) {
   if (!cmd) return [];
+  /** @type {Array<[RegExp, string]>} */
   const patterns = [
     [/\bdocker\s+compose\b/i, 'docker compose'],
     [/\bdocker\b/i, 'docker'],

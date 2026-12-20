@@ -4,7 +4,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -90,7 +89,7 @@ func (s *MessagingService) applyThreadGoal(
 			aid := ident.agentID
 			causedByAgent = &aid
 		}
-		content, rawEventData, err := buildThreadGoalEvent(decision, authorHandle)
+		content, rawEventData, err := buildThreadGoalEvent(actor, decision, authorHandle)
 		if err != nil {
 			return err
 		}
@@ -197,29 +196,25 @@ func (s *MessagingService) lockAuthorizedThreadForGoal(txCtx context.Context, ac
 }
 
 // buildThreadGoalEvent builds the goal system line and its event data.
-func buildThreadGoalEvent(decision domain.GoalUpdateDecision, authorHandle string) (string, []byte, error) {
-	evData := map[string]any{
-		"goal": decision.TargetGoal,
-		"but":  decision.TargetGoal,
-	}
-	if authorHandle != "" {
-		evData["qui"] = authorHandle
+func buildThreadGoalEvent(actor domain.Actor, decision domain.GoalUpdateDecision, authorHandle string) (string, []byte, error) {
+	ev := domain.GoalEvent{
+		Actor:     domain.EventActorOf(actor, authorHandle),
+		Confirmed: decision.Confirmed,
+		Goal:      decision.TargetGoal,
 	}
 	content := "Thread goal set: " + decision.TargetGoal
 	if decision.Confirmed {
-		evData["confirmed"] = true
 		if authorHandle != "" {
 			content = fmt.Sprintf("Thread goal confirmed by %s: %s", authorHandle, decision.TargetGoal)
 		} else {
 			content = "Thread goal confirmed: " + decision.TargetGoal
 		}
-	} else if decision.OldGoal != "" {
-		evData["ancien"] = decision.OldGoal
-		evData["old"] = decision.OldGoal
+	} else {
+		ev.Previous = decision.OldGoal
 	}
-	rawEventData, err := json.Marshal(evData)
+	_, rawEventData, err := domain.EncodeEventFields(ev)
 	if err != nil {
-		return "", nil, fmt.Errorf("marshal goal event data: %w", err)
+		return "", nil, err
 	}
 	return content, rawEventData, nil
 }
@@ -324,6 +319,13 @@ func (s *MessagingService) recordThreadClose(txCtx context.Context, th domain.Th
 	if err := s.stopWakeupsOnThreadClose(txCtx, th, ident, now); err != nil {
 		return updated, err
 	}
+	closedEvent, closedData, err := domain.EncodeEventFields(domain.ClosedEvent{
+		Actor:      domain.EventActorOf(actor, ident.handle),
+		Conclusion: conclusion,
+	})
+	if err != nil {
+		return updated, err
+	}
 	sysMsg, err := s.repo.CreateMessage(txCtx, domain.Message{
 		ThreadID:        th.ID,
 		OwnerUserID:     th.OwnerUserID,
@@ -332,7 +334,8 @@ func (s *MessagingService) recordThreadClose(txCtx context.Context, th domain.Th
 		CausedByAgent:   &ident.agentID,
 		CausedBySession: ident.sessionID,
 		Content:         fmt.Sprintf("Thread closed: %s", conclusion),
-		Event:           "closed",
+		Event:           closedEvent,
+		EventData:       closedData,
 		CreatedAt:       now,
 	})
 	if err != nil {
@@ -368,11 +371,15 @@ func (s *MessagingService) stopWakeupsOnThreadClose(txCtx context.Context, th do
 		return err
 	}
 	for _, num := range stoppedNumbers {
-		evData, _ := json.Marshal(map[string]any{
-			"what":   "stopped",
-			"n":      num,
-			"reason": "thread_closed",
+		wakeEvent, evData, err := domain.EncodeEventFields(domain.WakeEvent{
+			HasNumber: true,
+			Number:    num,
+			Reason:    "thread_closed",
+			What:      domain.WakeWhatStop,
 		})
+		if err != nil {
+			return err
+		}
 		if _, err := s.repo.CreateMessage(txCtx, domain.Message{
 			ThreadID:        th.ID,
 			OwnerUserID:     th.OwnerUserID,
@@ -381,7 +388,7 @@ func (s *MessagingService) stopWakeupsOnThreadClose(txCtx context.Context, th do
 			CausedByAgent:   &ident.agentID,
 			CausedBySession: ident.sessionID,
 			Content:         fmt.Sprintf("Wake-up #%d stopped (thread_closed).", num),
-			Event:           "wake",
+			Event:           wakeEvent,
 			EventData:       evData,
 			CreatedAt:       now,
 		}); err != nil {
@@ -468,6 +475,10 @@ func (s *MessagingService) postReopenThreadMessage(txCtx context.Context, th dom
 	if reason != "" {
 		content = fmt.Sprintf("Thread reopened: %s", reason)
 	}
+	reopenedEvent, reopenedData, err := domain.EncodeEventFields(domain.ReopenedEvent{Actor: domain.EventActorOf(actor, ident.handle), Reason: reason})
+	if err != nil {
+		return updated, err
+	}
 	sysMsg, err := s.repo.CreateMessage(txCtx, domain.Message{
 		ThreadID:        th.ID,
 		OwnerUserID:     th.OwnerUserID,
@@ -476,7 +487,8 @@ func (s *MessagingService) postReopenThreadMessage(txCtx context.Context, th dom
 		CausedByAgent:   &ident.agentID,
 		CausedBySession: ident.sessionID,
 		Content:         content,
-		Event:           "reopened",
+		Event:           reopenedEvent,
+		EventData:       reopenedData,
 		CreatedAt:       now,
 	})
 	if err != nil {

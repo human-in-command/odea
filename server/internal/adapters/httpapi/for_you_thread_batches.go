@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"odea/server/internal/domain"
@@ -125,8 +124,7 @@ func (rt *Router) loadLastVisibleMessages(ctx context.Context, actor domain.Acto
 type excerptRow struct {
 	tid, agentID, ownerUID           int64
 	author, aName, aType, aRepo, exc string
-	sCode, sRole, evt                *string
-	evtRaw                           []byte
+	sCode, sRole                     *string
 	createdAt                        time.Time
 }
 
@@ -139,10 +137,10 @@ func (rt *Router) loadThreadExcerpts(ctx context.Context, actor domain.Actor, id
 		       COALESCE(a.user_id, mach.owner_user_id, 0),
 		       s.code, s.role, a.agent_type, `+sessionRepoSQLExpr("'aucun'")+`,
 		       COALESCE(NULLIF(m.summary, ''), LEFT(m.content, 160)),
-		       m.created_at, m.event, m.event_data
+		       m.created_at
 		FROM unnest($1::bigint[]) AS t(tid)
 		JOIN LATERAL (
-		    SELECT id, author_agent, author_session, summary, content, created_at, event, event_data
+		    SELECT id, author_agent, author_session, summary, content, created_at
 		    FROM messages
 		    WHERE thread_id = t.tid AND kind != 'system' AND deleted_at IS NULL AND archived_at IS NULL
 		    ORDER BY id DESC
@@ -163,7 +161,7 @@ func (rt *Router) loadThreadExcerpts(ctx context.Context, actor domain.Actor, id
 	)
 	for rows.Next() {
 		var r excerptRow
-		if rows.Scan(&r.tid, &r.author, &r.agentID, &r.aName, &r.ownerUID, &r.sCode, &r.sRole, &r.aType, &r.aRepo, &r.exc, &r.createdAt, &r.evt, &r.evtRaw) != nil {
+		if rows.Scan(&r.tid, &r.author, &r.agentID, &r.aName, &r.ownerUID, &r.sCode, &r.sRole, &r.aType, &r.aRepo, &r.exc, &r.createdAt) != nil {
 			continue
 		}
 		if isForeignOwner(actor.UserID, r.ownerUID) && !isHumanAgentType(r.aType) && !domain.IsGuestAgentType(r.aType) {
@@ -179,10 +177,6 @@ func (rt *Router) loadThreadExcerpts(ctx context.Context, actor domain.Actor, id
 
 // excerptOf shows a message excerpt; a foreign agent keeps only a public name.
 func excerptOf(r excerptRow, viewerID int64, pub map[int64]domain.PublicAgentName) forYouExcerpt {
-	var evtData any
-	if len(r.evtRaw) > 0 {
-		_ = json.Unmarshal(r.evtRaw, &evtData)
-	}
 	isForeign := isForeignOwner(viewerID, r.ownerUID)
 	isGuest := isGatewayParticipant(r.aType, "", r.author)
 	out := forYouExcerpt{
@@ -192,8 +186,6 @@ func excerptOf(r excerptRow, viewerID int64, pub map[int64]domain.PublicAgentNam
 		AuteurSessionCode: r.sCode,
 		AuteurSessionRole: r.sRole,
 		CreatedAt:         r.createdAt.UTC().Format(time.RFC3339Nano),
-		Event:             r.evt,
-		EventData:         evtData,
 		Excerpt:           r.exc,
 		External:          isForeign || isGuest,
 	}

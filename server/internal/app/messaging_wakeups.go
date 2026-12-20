@@ -84,23 +84,13 @@ func (s *MessagingService) CreateWakeup(ctx context.Context, actor domain.Actor,
 			SetByAgent:      ident.agentID,
 			SetBySession:    ident.sessionID,
 			SetAt:           now,
-			State:           domain.WakeupStateActive,
+			State:           string(domain.WakeupStateActive),
 		})
 		if err != nil {
 			return err
 		}
 
-		sysMsg, err := s.repo.CreateMessage(txCtx, domain.Message{
-			ThreadID:        th.ID,
-			OwnerUserID:     th.OwnerUserID,
-			TeamID:          th.TeamID,
-			Kind:            domain.MessageKindSystem,
-			CausedByAgent:   &ident.agentID,
-			CausedBySession: ident.sessionID,
-			Content:         fmt.Sprintf("Wakeup #%d scheduled for %s.", wk.Number, wk.FirstFireAt.UTC().Format(time.RFC3339)),
-			Event:           "wake",
-			CreatedAt:       now,
-		})
+		sysMsg, err := s.postWakeupSetLine(txCtx, th, actor, ident, wk, body, now)
 		if err != nil {
 			return err
 		}
@@ -131,6 +121,34 @@ func (s *MessagingService) CreateWakeup(ctx context.Context, actor domain.Actor,
 		Wakeup:          created,
 		SystemMessageID: sysMsgID,
 	}, nil
+}
+
+// postWakeupSetLine writes the system line that says a wakeup was scheduled.
+func (s *MessagingService) postWakeupSetLine(txCtx context.Context, th domain.Thread, actor domain.Actor, ident resolvedActorIdentity, wk domain.Wakeup, body string, now time.Time) (domain.Message, error) {
+	wakeEvent, wakeData, err := domain.EncodeEventFields(domain.WakeEvent{
+		Actor:      domain.EventActorOf(actor, ident.handle),
+		Cadence:    domain.WakeCadenceLabel(wk.IntervalSeconds, wk.Days),
+		HasNumber:  true,
+		NextFireAt: wk.FirstFireAt.UTC().Format(time.RFC3339),
+		Number:     wk.Number,
+		Text:       body,
+		What:       domain.WakeWhatSet,
+	})
+	if err != nil {
+		return domain.Message{}, err
+	}
+	return s.repo.CreateMessage(txCtx, domain.Message{
+		ThreadID:        th.ID,
+		OwnerUserID:     th.OwnerUserID,
+		TeamID:          th.TeamID,
+		Kind:            domain.MessageKindSystem,
+		CausedByAgent:   &ident.agentID,
+		CausedBySession: ident.sessionID,
+		Content:         fmt.Sprintf("Wakeup #%d scheduled for %s.", wk.Number, wk.FirstFireAt.UTC().Format(time.RFC3339)),
+		Event:           wakeEvent,
+		EventData:       wakeData,
+		CreatedAt:       now,
+	})
 }
 
 // ListWakeups returns active (or all) wakeups on a thread.
@@ -191,6 +209,15 @@ func (s *MessagingService) DeleteWakeup(ctx context.Context, actor domain.Actor,
 			return err
 		}
 
+		wakeEvent, wakeData, err := domain.EncodeEventFields(domain.WakeEvent{
+			HasNumber: true,
+			Number:    number,
+			Reason:    "withdrawn",
+			What:      domain.WakeWhatStop,
+		})
+		if err != nil {
+			return err
+		}
 		sysMsg, err := s.repo.CreateMessage(txCtx, domain.Message{
 			ThreadID:        th.ID,
 			OwnerUserID:     th.OwnerUserID,
@@ -199,7 +226,8 @@ func (s *MessagingService) DeleteWakeup(ctx context.Context, actor domain.Actor,
 			CausedByAgent:   &ident.agentID,
 			CausedBySession: ident.sessionID,
 			Content:         fmt.Sprintf("Wakeup #%d withdrawn.", number),
-			Event:           "wake",
+			Event:           wakeEvent,
+			EventData:       wakeData,
 			CreatedAt:       now,
 		})
 		if err != nil {

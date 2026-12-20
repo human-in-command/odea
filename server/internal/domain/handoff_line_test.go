@@ -29,94 +29,94 @@ func TestHandoffEventData(t *testing.T) {
 	ctxUsed, threshold := 505000, 500000
 	medium := HandoffSetup{Tool: "claude-code", Model: "claude-opus-5-5", Effort: "medium"}
 	high := HandoffSetup{Tool: "claude-code", Model: "claude-opus-5-5", Effort: "high"}
-	base := func(m map[string]any, trigger string) map[string]any {
-		m["by"], m["handoff_id"], m["predecessor_session_id"], m["trigger"] = "handoff", int64(3), int64(7), trigger
-		return m
+	base := func(d HandoffDetail, trigger string) HandoffDetail {
+		d.HandoffID, d.PredecessorSessionID, d.Trigger = 3, 7, trigger
+		return d
 	}
 	cases := []struct {
 		name   string
 		h      Handoff
 		after  HandoffSetup
 		credit bool
-		want   map[string]any
+		want   HandoffDetail
 	}{
 		{"asked by the session itself",
 			Handoff{ID: 3, SessionID: 7, TriggerKind: "manual", RequesterKind: "agent", RequesterSessionID: &own, Reason: "a harder\ntask"}, high, false,
-			base(map[string]any{"requested_by": "agent", "reason": "a harder task",
-				"changes": map[string]any{"effort": []string{"medium", "high"}}}, "manual")},
+			base(HandoffDetail{RequestedBy: "agent", Reason: "a harder task",
+				Changes: map[string][2]string{"effort": {"medium", "high"}}}, "manual")},
 		{"asked by another session",
 			Handoff{ID: 3, SessionID: 7, TriggerKind: "manual", RequesterKind: "agent", RequesterSessionID: &other, Reason: "x"}, medium, false,
-			base(map[string]any{"requested_by": "agent", "requester": "someone", "reason": "x"}, "manual")},
+			base(HandoffDetail{RequestedBy: "agent", Requester: "someone", Reason: "x"}, "manual")},
 		{"asked by the human",
 			Handoff{ID: 3, SessionID: 7, TriggerKind: "manual", RequesterKind: "human"}, medium, false,
-			base(map[string]any{"requested_by": "human", "requester": "someone"}, "manual")},
+			base(HandoffDetail{RequestedBy: "human", Requester: "someone"}, "manual")},
 		{"automatic",
 			Handoff{ID: 3, SessionID: 7, TriggerKind: "auto", RequesterKind: "operator", Reason: "server text", TriggerContext: &ctxUsed, TriggerThreshold: &threshold}, medium, false,
-			base(map[string]any{"context": 505000, "threshold": 500000}, "auto")},
+			base(HandoffDetail{Context: &ctxUsed, Threshold: &threshold}, "auto")},
 		{"account switch",
 			Handoff{ID: 3, SessionID: 7, TriggerKind: "auto", RequesterKind: "operator", Reason: "server text"}, HandoffSetup{Tool: "gemini"}, true,
-			base(map[string]any{"account_switch": true,
-				"changes": map[string]any{"tool": []string{"claude-code", "gemini"}}}, "auto")},
+			base(HandoffDetail{AccountSwitch: true,
+				Changes: map[string][2]string{"tool": {"claude-code", "gemini"}}}, "auto")},
 	}
 	for _, c := range cases {
 		if got := HandoffEventData(c.h, "someone", medium, c.after, c.credit); !reflect.DeepEqual(got, c.want) {
-			t.Errorf("%s:\n got  %v\n want %v", c.name, got, c.want)
+			t.Errorf("%s:\n got  %+v\n want %+v", c.name, got, c.want)
 		}
 	}
 }
 
+func sharedLine(t *testing.T, ev InvitedEvent) (string, InvitedEvent, map[string]any) {
+	t.Helper()
+	data := encodedMap(t, ev)
+	content, shared := SharedHandoffLine(data)
+	return content, shared, encodedMap(t, shared)
+}
+
 func TestSharedHandoffLineKeepsOnlyTheSessions(t *testing.T) {
-	content, got := SharedHandoffLine(map[string]any{
-		"by": "handoff", "handoff_id": float64(3), "predecessor": "a@m#abcde", "invited": "a@m#fghij",
-		"predecessor_session_id": float64(7), "successor_session_id": float64(8),
-		"trigger": "manual", "requested_by": "human", "requester": "someone", "reason": "private",
-		"changes": map[string]any{"model": []string{"x", "y"}}, "context": 1, "threshold": 2, "anything_new": "x",
-	})
-	want := map[string]any{
-		"by": "handoff", "predecessor": "a@m#abcde", "invited": "a@m#fghij",
-		"predecessor_session_id": float64(7), "successor_session_id": float64(8),
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got %v, want %v", got, want)
+	two := 2
+	content, shared, served := sharedLine(t, InvitedEvent{Actor: AgentEventActor("boss@m"), Cause: InviteCauseHandoff, Handoff: &HandoffDetail{
+		HandoffID: 3, Predecessor: "a@m#abcde", Successor: "a@m#fghij", PredecessorSessionID: 7, SuccessorSessionID: 8,
+		Trigger: "manual", RequestedBy: "human", Requester: "someone", Reason: "private", Context: &two, Threshold: &two,
+		Changes: map[string][2]string{"model": {"x", "y"}},
+	}})
+	want := InvitedEvent{Actor: EventActor{Kind: EventActorSystem}, Cause: InviteCauseHandoff, Handoff: &HandoffDetail{
+		Predecessor: "a@m#abcde", Successor: "a@m#fghij", PredecessorSessionID: 7, SuccessorSessionID: 8,
+	}}
+	if !reflect.DeepEqual(shared, want) {
+		t.Errorf("got %+v, want %+v", shared, want)
 	}
 	if content != "handoff: a@m#abcde handed over to a@m#fghij" {
 		t.Errorf("content = %q", content)
 	}
-
-	_, old := SharedHandoffLine(map[string]any{"par": "relais", "relais_id": float64(3), "ancienne": "a", "releve": "b", "raison": "private", "modele": "x"})
-	if want := map[string]any{"par": "relais", "ancienne": "a", "releve": "b"}; !reflect.DeepEqual(old, want) {
-		t.Errorf("older line: got %v, want %v", old, want)
+	// The required keys are served: a screen reads the line as an invited event.
+	if _, ok := served["actor"]; !ok || served["cause"] != "handoff" {
+		t.Errorf("required keys missing: %v", served)
+	}
+	if actor, _ := served["actor"].(map[string]any); actor["name"] != nil {
+		t.Errorf("the system actor is named: %v", actor)
 	}
 }
 
 func TestSharedHandoffLineLifecycleStages(t *testing.T) {
-	c1, s1 := SharedHandoffLine(map[string]any{
-		"by": "handoff", "stage": HandoffLineStageNoteDeposited, "hibernated": true,
-		"handoff_id": float64(9), "predecessor": "a@m#Worker", "predecessor_session_id": float64(7),
-		"reason": "private", "changes": map[string]any{"model": []string{"x", "y"}},
-	})
-	want1 := map[string]any{
-		"by": "handoff", "stage": HandoffLineStageNoteDeposited, "hibernated": true,
-		"predecessor": "a@m#Worker", "predecessor_session_id": float64(7),
-	}
-	if !reflect.DeepEqual(s1, want1) {
-		t.Errorf("note_deposited shared = %v, want %v", s1, want1)
+	c1, s1, _ := sharedLine(t, InvitedEvent{Cause: InviteCauseHandoff, Handoff: &HandoffDetail{
+		Stage: HandoffLineStageNoteDeposited, Hibernated: true, HandoffID: 9,
+		Predecessor: "a@m#Worker", PredecessorSessionID: 7, Reason: "private",
+	}})
+	want1 := &HandoffDetail{Stage: HandoffLineStageNoteDeposited, Hibernated: true, Predecessor: "a@m#Worker", PredecessorSessionID: 7}
+	if !reflect.DeepEqual(s1.Handoff, want1) {
+		t.Errorf("note_deposited shared = %+v, want %+v", s1.Handoff, want1)
 	}
 	if c1 != "handoff: a@m#Worker deposited its handoff note (automatic warm hibernation, woken automatically by the next message)" {
 		t.Errorf("note_deposited content = %q", c1)
 	}
 
-	c2, s2 := SharedHandoffLine(map[string]any{
-		"by": "handoff", "stage": HandoffLineStageLaunchRequested,
-		"handoff_id": float64(9), "predecessor": "a@m#Worker", "predecessor_session_id": float64(7),
-		"action_id": float64(42), "reason": "private",
-	})
-	want2 := map[string]any{
-		"by": "handoff", "stage": HandoffLineStageLaunchRequested,
-		"predecessor": "a@m#Worker", "predecessor_session_id": float64(7),
-	}
-	if !reflect.DeepEqual(s2, want2) {
-		t.Errorf("launch_requested shared = %v, want %v", s2, want2)
+	c2, s2, _ := sharedLine(t, InvitedEvent{Cause: InviteCauseHandoff, Handoff: &HandoffDetail{
+		Stage: HandoffLineStageLaunchRequested, HandoffID: 9, Predecessor: "a@m#Worker", PredecessorSessionID: 7,
+		ActionID: 42, Reason: "private",
+	}})
+	want2 := &HandoffDetail{Stage: HandoffLineStageLaunchRequested, Predecessor: "a@m#Worker", PredecessorSessionID: 7}
+	if !reflect.DeepEqual(s2.Handoff, want2) {
+		t.Errorf("launch_requested shared = %+v, want %+v", s2.Handoff, want2)
 	}
 	if c2 != "handoff: successor launched for a@m#Worker" {
 		t.Errorf("launch_requested content = %q", c2)

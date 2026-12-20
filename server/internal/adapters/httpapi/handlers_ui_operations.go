@@ -38,20 +38,20 @@ func uiPermissionRowFromPort(row ports.ThreadPermissionRow) uiPermissionRow {
 }
 
 type threadPermissionsJSON struct {
-	ThreadID int64 `json:"thread_id"`
-	Items    []any `json:"items"`
+	ThreadID int64            `json:"thread_id"`
+	Items    []permissionCard `json:"items"`
 }
 
 type reconnectStartedJSON struct {
-	ID           string `json:"id"`
-	Tool         string `json:"tool"`
-	Step         string `json:"step"`
-	URL          any    `json:"url"`
-	UserCode     any    `json:"user_code"`
-	AwaitingCode bool   `json:"awaiting_code"`
-	Message      any    `json:"message"`
-	ExpiresAt    string `json:"expires_at"`
-	ExpiresOn    string `json:"expires_on"`
+	ID           string  `json:"id"`
+	Tool         string  `json:"tool"`
+	Step         string  `json:"step"`
+	URL          *string `json:"url"`
+	UserCode     *string `json:"user_code"`
+	AwaitingCode bool    `json:"awaiting_code"`
+	Message      *string `json:"message"`
+	ExpiresAt    string  `json:"expires_at"`
+	ExpiresOn    string  `json:"expires_on"`
 }
 
 type reconnectViewJSON struct {
@@ -66,35 +66,35 @@ type reconnectViewJSON struct {
 }
 
 type reconnectPasteJSON struct {
-	ID           string `json:"id"`
-	Tool         string `json:"tool"`
-	Step         string `json:"step"`
-	URL          any    `json:"url"`
-	UserCode     any    `json:"user_code"`
-	AwaitingCode bool   `json:"awaiting_code"`
-	Message      any    `json:"message"`
+	ID           string  `json:"id"`
+	Tool         string  `json:"tool"`
+	Step         string  `json:"step"`
+	URL          *string `json:"url"`
+	UserCode     *string `json:"user_code"`
+	AwaitingCode bool    `json:"awaiting_code"`
+	Message      *string `json:"message"`
 }
 
 type reconnectCancelJSON struct {
-	ID           string `json:"id"`
-	Tool         string `json:"tool"`
-	Step         string `json:"step"`
-	AwaitingCode bool   `json:"awaiting_code"`
-	Message      any    `json:"message"`
+	ID           string  `json:"id"`
+	Tool         string  `json:"tool"`
+	Step         string  `json:"step"`
+	AwaitingCode bool    `json:"awaiting_code"`
+	Message      *string `json:"message"`
 }
 
 type compactRequestJSON struct {
-	ID          int64  `json:"id"`
-	Type        string `json:"type"`
-	State       string `json:"state"`
-	SessionID   int64  `json:"session_id"`
-	Lane        any    `json:"lane"`
-	Reason      any    `json:"reason"`
-	HumanLine   any    `json:"human_line"`
-	Percentage  any    `json:"percentage"`
-	RequestedAt string `json:"requested_at"`
-	FinishedAt  any    `json:"finished_at"`
-	Result      any    `json:"result"`
+	ID          int64   `json:"id"`
+	Type        string  `json:"type"`
+	State       string  `json:"state"`
+	SessionID   int64   `json:"session_id"`
+	Lane        *string `json:"lane"`
+	Reason      *string `json:"reason"`
+	HumanLine   *string `json:"human_line"`
+	Percentage  *int    `json:"percentage"`
+	RequestedAt string  `json:"requested_at"`
+	FinishedAt  *string `json:"finished_at"`
+	Result      *string `json:"result"`
 }
 
 func (rt *Router) handleUIThreadPermissions(w http.ResponseWriter, r *http.Request) {
@@ -112,7 +112,7 @@ func (rt *Router) handleUIThreadPermissions(w http.ResponseWriter, r *http.Reque
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	items := make([]any, 0)
+	items := make([]permissionCard, 0)
 	inThread := map[int64]struct{}{}
 	if rt.deps.DB != nil {
 		if !rt.ensureUIService(w, r) {
@@ -124,18 +124,18 @@ func (rt *Router) handleUIThreadPermissions(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		for _, row := range rows {
-			items = append(items, buildUIPermissionCard(uiPermissionRowFromPort(row)))
+			items = append(items, permissionCard{request: buildUIPermissionCard(uiPermissionRowFromPort(row))})
 		}
 		inThread = threadSessions
 	}
 	// Priority per session: open request > wait card > raw activity.
 	now := rt.deps.Clock.Now().UTC()
-	var waitCards, activityCards []any
+	var waitCards, activityCards []permissionCard
 	for _, c := range rt.loadOpenPermissionWaitCards(r.Context(), actor.UserID) {
-		waitCards = append(waitCards, buildPermissionWaitCard(c, "action"))
+		waitCards = append(waitCards, permissionCard{wait: buildPermissionWaitCard(c, "action")})
 	}
 	for _, c := range rt.loadThreadActivityPermissionWaits(r.Context(), actor.UserID, threadID, now) {
-		activityCards = append(activityCards, buildPermissionWaitCard(c, "activity"))
+		activityCards = append(activityCards, permissionCard{wait: buildPermissionWaitCard(c, "activity")})
 	}
 	items = mergeThreadPermissionWaits(items, waitCards, activityCards, inThread)
 	WriteJSON(w, http.StatusOK, threadPermissionsJSON{
@@ -295,10 +295,10 @@ func (rt *Router) handleUIPasteReconnectCode(w http.ResponseWriter, r *http.Requ
 		ID:           updated.ID,
 		Tool:         updated.Tool,
 		Step:         updated.Step,
-		URL:          nullableString(updated.URL),
-		UserCode:     nullableString(updated.UserCode),
+		URL:          nullableStrPtr(updated.URL),
+		UserCode:     nullableStrPtr(updated.UserCode),
 		AwaitingCode: updated.AwaitingCode,
-		Message:      nullableString(updated.Message),
+		Message:      nullableStrPtr(updated.Message),
 	})
 }
 
@@ -330,7 +330,7 @@ func (rt *Router) handleUICancelReconnect(w http.ResponseWriter, r *http.Request
 		Tool:         updated.Tool,
 		Step:         updated.Step,
 		AwaitingCode: updated.AwaitingCode,
-		Message:      nullableString(updated.Message),
+		Message:      nullableStrPtr(updated.Message),
 	})
 }
 

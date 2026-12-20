@@ -298,7 +298,7 @@ func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessi
 // finished one whose session is open, has not finished its first turn
 // (firstTurnOverSQL, shared with ListOpenCreditSessions) and started less than
 // ChainAliveMaxAge ago.
-func (r *OrchestrationRepo) FindAliveChainLaunch(ctx context.Context, requesterKind string, requesterAgentID, requesterSessionID *int64, threadID int64, role string, now time.Time) (domain.Action, bool, error) {
+func (r *OrchestrationRepo) FindAliveChainLaunch(ctx context.Context, requesterKind domain.RequesterKind, requesterAgentID, requesterSessionID *int64, threadID int64, role string, now time.Time) (domain.Action, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var out domain.Action
 	// The chain-alive rule is the domain's (FirstTurnOver + ChainAliveMaxAge); the

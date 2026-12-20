@@ -224,21 +224,23 @@ func (s *ContentService) announceDeckAccessMode(ctx context.Context, actor domai
 	if err != nil {
 		return 0, err
 	}
-	eventData := map[string]any{
-		"action":                "access_mode",
-		"document":              deckID,
-		"titre":                 info.Title,
-		"fil":                   targetThreadID,
-		"origin_thread_id":      info.OriginThread.ID,
-		"access_mode":           accessMode,
-		"effective_access_mode": effectiveMode,
-		"qui":                   whoName,
-		"par":                   par,
-		"travail":               true,
+	accessEvent := domain.DocumentEvent{
+		AccessMode:          accessMode,
+		Actor:               domain.NamedEventActor(par, whoName),
+		Deck:                true,
+		DocumentID:          deckID,
+		EffectiveAccessMode: effectiveMode,
+		OriginThreadID:      info.OriginThread.ID,
+		ThreadID:            targetThreadID,
+		Title:               info.Title,
 	}
 	content := fmt.Sprintf("%s changed access mode on document #%d %q to %s", whoName, deckID, info.Title, accessMode)
+	event, rawEventData, err := domain.EncodeEventFields(accessEvent)
+	if err != nil {
+		return 0, err
+	}
 	return s.repo.AppendThreadSystemMessage(
-		ctx, targetSummary, actorAgentID, actorSessionID, content, "document", eventData, now,
+		ctx, targetSummary, actorAgentID, actorSessionID, content, event, rawEventData, now,
 	)
 }
 

@@ -43,7 +43,7 @@ type overviewSessRow struct {
 	handle, agentName, repo, agentType     string
 	startedAt, lastSeenAt                  time.Time
 	endedAt                                *time.Time
-	wakeMode                               string
+	wakeMode                               domain.WakeMode
 	model, reasoning, delivBlocked         *string
 	deliverer                              *string
 	delivererAt, heartbeatAt               *time.Time

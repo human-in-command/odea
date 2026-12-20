@@ -153,7 +153,7 @@ func (rt *Router) handlePushDrifts(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	items := make([]any, 0, len(res.Items))
+	items := make([]pushDriftsItem, 0, len(res.Items))
 	for _, it := range res.Items {
 		if it.Drift != nil {
 			items = append(items, driftPushItemJSON{
@@ -230,7 +230,7 @@ type presenceJSON struct {
 	Machine       string                   `json:"machine"`
 	Path          string                   `json:"path"`
 	Role          string                   `json:"role"`
-	ArchivedAt    any                      `json:"archived_at"`
+	ArchivedAt    *string                  `json:"archived_at"`
 	UpdatedAt     string                   `json:"updated_at"`
 	UpdatedBy     string                   `json:"updated_by"`
 	Measured      *domain.MeasuredPresence `json:"measured"`
@@ -238,30 +238,34 @@ type presenceJSON struct {
 }
 
 type driftJSON struct {
-	ID           int64  `json:"id"`
-	RepositoryID int64  `json:"repository_id"`
-	MachineID    int64  `json:"machine_id"`
-	Machine      string `json:"machine"`
-	Fingerprint  string `json:"fingerprint"`
-	Kind         string `json:"kind"`
-	Subject      string `json:"subject"`
-	Summary      string `json:"summary"`
-	Details      any    `json:"details"`
-	DetectedAt   string `json:"detected_at"`
-	ResolvedAt   any    `json:"resolved_at"`
-	ResolvedBy   any    `json:"resolved_by"`
-	Resolution   any    `json:"resolution"`
+	ID           int64            `json:"id"`
+	RepositoryID int64            `json:"repository_id"`
+	MachineID    int64            `json:"machine_id"`
+	Machine      string           `json:"machine"`
+	Fingerprint  string           `json:"fingerprint"`
+	Kind         domain.DriftKind `json:"kind"`
+	Subject      string           `json:"subject"`
+	Summary      string           `json:"summary"`
+	Details      json.RawMessage  `json:"details"`
+	DetectedAt   string           `json:"detected_at"`
+	ResolvedAt   *string          `json:"resolved_at"`
+	ResolvedBy   *string          `json:"resolved_by"`
+	Resolution   *string          `json:"resolution"`
 }
 
 type mandateJSON struct {
-	ID         int64  `json:"id"`
-	Scope      string `json:"scope"`
-	Exceptions string `json:"exceptions"`
-	GrantedAt  string `json:"granted_at"`
-	GrantedBy  string `json:"granted_by"`
-	RevokedAt  any    `json:"revoked_at"`
-	RevokedBy  any    `json:"revoked_by"`
-	Active     bool   `json:"active"`
+	ID         int64   `json:"id"`
+	Scope      string  `json:"scope"`
+	Exceptions string  `json:"exceptions"`
+	GrantedAt  string  `json:"granted_at"`
+	GrantedBy  string  `json:"granted_by"`
+	RevokedAt  *string `json:"revoked_at"`
+	RevokedBy  *string `json:"revoked_by"`
+	Active     bool    `json:"active"`
+}
+
+type pushDriftsItem interface {
+	isPushDriftsItem()
 }
 
 type driftPushItemJSON struct {
@@ -271,6 +275,8 @@ type driftPushItemJSON struct {
 	Status      string `json:"status"`
 }
 
+func (driftPushItemJSON) isPushDriftsItem() {}
+
 type driftPushNoDriftJSON struct {
 	RepositoryID *int64 `json:"repository_id"`
 	DriftID      *int64 `json:"drift_id"`
@@ -278,13 +284,15 @@ type driftPushNoDriftJSON struct {
 	Status       string `json:"status"`
 }
 
+func (driftPushNoDriftJSON) isPushDriftsItem() {}
+
 type pushDriftsPayload struct {
-	Machine      string `json:"machine"`
-	Created      int    `json:"created"`
-	Deduplicated int    `json:"deduplicated"`
-	Ignored      int    `json:"ignored"`
-	Recorded     int    `json:"recorded"`
-	Items        []any  `json:"items"`
+	Machine      string           `json:"machine"`
+	Created      int              `json:"created"`
+	Deduplicated int              `json:"deduplicated"`
+	Ignored      int              `json:"ignored"`
+	Recorded     int              `json:"recorded"`
+	Items        []pushDriftsItem `json:"items"`
 }
 
 func presenceToJSON(p domain.RepositoryPresence) presenceJSON {
@@ -296,7 +304,7 @@ func presenceToJSON(p domain.RepositoryPresence) presenceJSON {
 		Machine:       p.MachineName,
 		Path:          p.Path,
 		Role:          p.Role,
-		ArchivedAt:    formatOptionalTime(p.ArchivedAt),
+		ArchivedAt:    nullableTimeStr(p.ArchivedAt),
 		UpdatedAt:     p.UpdatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedBy:     p.UpdatedBy,
 		Measured:      &measured,
@@ -311,14 +319,14 @@ func driftToJSON(d domain.RepositoryDrift) driftJSON {
 		MachineID:    d.MachineID,
 		Machine:      d.MachineName,
 		Fingerprint:  d.Fingerprint,
-		Kind:         d.Kind,
+		Kind:         domain.DriftKind(d.Kind),
 		Subject:      d.Subject,
 		Summary:      d.Summary,
-		Details:      d.Details,
+		Details:      rawJSONOrNull(d.Details),
 		DetectedAt:   d.DetectedAt.UTC().Format(time.RFC3339Nano),
-		ResolvedAt:   formatOptionalTime(d.ResolvedAt),
-		ResolvedBy:   nullableStringJSON(d.ResolvedBy),
-		Resolution:   nullableStringJSON(d.Resolution),
+		ResolvedAt:   nullableTimeStr(d.ResolvedAt),
+		ResolvedBy:   nullableStrPtr(d.ResolvedBy),
+		Resolution:   nullableStrPtr(d.Resolution),
 	}
 }
 
@@ -329,8 +337,8 @@ func mandateToJSON(m domain.RepositoryMandate) mandateJSON {
 		Exceptions: m.Exceptions,
 		GrantedAt:  m.GrantedAt.UTC().Format(time.RFC3339Nano),
 		GrantedBy:  m.GrantedBy,
-		RevokedAt:  formatOptionalTime(m.RevokedAt),
-		RevokedBy:  nullableStringJSON(m.RevokedBy),
+		RevokedAt:  nullableTimeStr(m.RevokedAt),
+		RevokedBy:  nullableStrPtr(m.RevokedBy),
 		Active:     m.RevokedAt == nil,
 	}
 }

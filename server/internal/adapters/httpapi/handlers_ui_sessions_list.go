@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 type uiSessionBuildContext struct {
@@ -181,7 +182,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 		BillingTier:     sessionBillingTierPtr(sr.BillingTier),
 		Model:           sr.Model,
 		Effort:          effort,
-		Level:           resolvedSessionLevelVal(sr.AgentType, sr.Model, effortLevel, bCtx.levelChoices, bCtx.levelOverrides),
+		Level:           resolvedSessionLevelPtr(sr.AgentType, sr.Model, effortLevel, bCtx.levelChoices, bCtx.levelOverrides),
 		RequestedLevel:  usageStrPtr(bCtx.requestedLevels[sr.ID]),
 		HotEffort:       supportsHotEffort(sr.InstCaps, sr.Caps),
 		RequestedEffort: reqEffortVal,
@@ -197,15 +198,15 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 		},
 		LastSeenAt:      sr.LastSeenAt.UTC().Format(time.RFC3339Nano),
 		LastPulseAt:     usageTimeStrPtr(lastPulseAt),
-		State:           liveState,
+		State:           domain.SessionState(liveState),
 		Answer:          uiSessionAnswerFrom(answer),
 		DeliveryBlocked: sr.DelivBlocked,
 		StartedAt:       sr.StartedAt.UTC().Format(time.RFC3339Nano),
 		EndedAt:         usageTimeStrPtr(sr.EndedAt),
-		EndReason:       sr.EndReason,
+		EndReason:       uiSessionEndReasonPtr(sr.EndReason),
 		End:             buildUISessionEndPolicy(sr, isSpawned, sr.Deliverer),
 		RequestedEnd:    reqEndVal,
-		Metrics: buildSessionMetricsView(bCtx.now, SessionMetricsInput{
+		Metrics: ptrOf(buildSessionMetricsView(bCtx.now, SessionMetricsInput{
 			Model:          sr.Model,
 			AgentType:      sr.AgentType,
 			ContextUsed:    sr.CtxUsed,
@@ -219,7 +220,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 			InTurn:         inTurn,
 			LastSeenAt:     &sr.LastSeenAt,
 			DeclaredModels: lookupDeclaredModelsForSession(bCtx.declaredModels, sr.MachineID, sr.AgentType),
-		}),
+		})),
 		CompactionRequested: compReqVal,
 		Presence:            presVal,
 		PresenceNote:        presNote,
@@ -227,6 +228,16 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 		Handoff:             buildUISessionHandoff(sr),
 		TakeoverOf:          takeoverVal,
 	}
+}
+
+// uiSessionEndReasonPtr converts a nullable end_reason column string into
+// the typed *apiv3.SessionEndReason wire field.
+func uiSessionEndReasonPtr(raw *string) *apiv3.SessionEndReason {
+	if raw == nil || *raw == "" {
+		return nil
+	}
+	r := apiv3.SessionEndReason(*raw)
+	return &r
 }
 
 // nullableBillingTier exposes a typed billing tier as a string, or nil when unset.
@@ -286,7 +297,7 @@ func buildUISessionThreads(parts []ports.AgentThreadParticipationRow, sessionID 
 			Subject:       pr.Subject,
 			Participating: true,
 			BySession:     pr.SessionID != nil,
-			State:         pr.State,
+			State:         domain.ThreadState(pr.State),
 		}
 		if pr.State == "open" {
 			if _, dup := seenOpen[pr.ThreadID]; !dup {
@@ -322,9 +333,9 @@ func buildUISessionHandoff(sr ports.UISessionListRow) *uiSessionHandoff {
 	}
 	return &uiSessionHandoff{
 		ID:      *sr.HandoffID,
-		State:   *sr.HandoffState,
+		State:   domain.HandoffState(*sr.HandoffState),
 		HasNote: sr.HandoffHasNote != nil && *sr.HandoffHasNote,
-		Trigger: derefStrPtr(sr.HandoffTrigger),
+		Trigger: domain.HandoffTrigger(derefStrPtr(sr.HandoffTrigger)),
 		Reason:  derefStrPtr(sr.HandoffReason),
 	}
 }
@@ -368,7 +379,7 @@ func buildUISessionEndPolicy(sr ports.UISessionListRow, isSpawned bool, delivere
 func buildUISessionActionRef(ref app.UISessionsActionRef, includeLevel bool) *uiSessionActionRef {
 	out := &uiSessionActionRef{
 		ID:          ref.ID,
-		State:       ref.State,
+		State:       domain.ActionState(ref.State),
 		RequestedAt: ref.RequestedAt.UTC().Format(time.RFC3339Nano),
 	}
 	if includeLevel && ref.Level != "" {

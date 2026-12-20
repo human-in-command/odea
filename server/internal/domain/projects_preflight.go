@@ -284,7 +284,7 @@ func (p preflightScan) add(kind, matched, msg, suggestion string) {
 	p.seen[sig] = struct{}{}
 	*p.issues = append(*p.issues, PreflightIssue{
 		Field:      p.field,
-		Kind:       kind,
+		Kind:       PreflightIssueKind(kind),
 		Matched:    matched,
 		Message:    msg,
 		Suggestion: suggestion,
@@ -412,7 +412,7 @@ func ValidateSheetFields(sheet ShowableSheet, refs []ReferenceEntry, projectKey 
 	if len(sheet.Responsibilities) > ProjectTextMax {
 		problems = append(problems, apiv3.FieldProblem{Name: "responsibilities", Problem: fmt.Sprintf("at most %d characters", ProjectTextMax)})
 	}
-	status := strings.TrimSpace(sheet.Status)
+	status := strings.TrimSpace(string(sheet.Status))
 	if status == "" {
 		status = "active"
 	}

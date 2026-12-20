@@ -277,9 +277,9 @@ func (r *WorkerRepo) CreditPauseNoticeAlreadyPosted(ctx context.Context, threadI
 			  AND kind = 'system'
 			  AND deleted_at IS NULL
 			  AND event = 'invited'
-			  AND event_data->>'by' = 'credit_exhausted'
-			  AND lower(COALESCE(event_data->>'provider', '')) = $2
-			  AND event_data->>'reset_cycle' = $3
+			  AND (event_data->>'cause' = 'credit_exhausted' OR event_data->>'by' = 'credit_exhausted')
+			  AND lower(COALESCE(event_data->'credit'->>'provider', event_data->>'provider', '')) = $2
+			  AND COALESCE(event_data->'credit'->>'reset_cycle', event_data->>'reset_cycle') = $3
 		)
 	`, threadID, strings.ToLower(strings.TrimSpace(provider)), resetCycle).Scan(&exists)
 	if err != nil {

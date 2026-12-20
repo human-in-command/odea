@@ -41,8 +41,17 @@ func GuestThreadLine(kind, event, content string, data map[string]any, gw Gatewa
 		// The same event carries alerts and pending invitations: only an
 		// invited participant who is in the thread has arrived.
 		invited, _ := data["invite"].(string)
+		if invited == "" {
+			invited, _ = data["invitee"].(string)
+		}
 		waiting, _ := data["attente"].(string)
-		if invited == "" || data["state"] != nil || data["pending"] != nil || (waiting != "" && waiting != "acceptee") {
+		pending, _ := data["pending"].(string)
+		cause, _ := data["cause"].(string)
+		if invited == "" || data["state"] != nil ||
+			(pending != "" && pending != string(InvitePendingStateAccepted)) ||
+			(data["pending"] != nil && pending == "") ||
+			(waiting != "" && waiting != "acceptee") ||
+			(cause != "" && cause != string(InviteCauseRequested) && cause != string(InviteCauseLaunch)) {
 			return "", false
 		}
 		return GuestLineJoined, true
@@ -80,7 +89,10 @@ func GuestAuthorName(author ActorIdentity, gw GatewayRecord) string {
 }
 
 func isGatewayLine(data map[string]any) bool {
-	if data["par"] == "passerelle" || data["by"] == "gateway" {
+	if data["par"] == "passerelle" || data["by"] == "gateway" || data["cause"] == "gateway" {
+		return true
+	}
+	if _, nested := data["gateway"].(map[string]any); nested {
 		return true
 	}
 	_, ok := lineID(data, gatewayIDKeys...)
@@ -91,8 +103,13 @@ func isOwnGatewayLine(data map[string]any, gw GatewayRecord, otherNames map[stri
 	if id, ok := lineID(data, gatewayIDKeys...); ok {
 		return id == gw.ID
 	}
+	if nested, ok := data["gateway"].(map[string]any); ok {
+		if id, ok := lineID(nested, "gateway_id"); ok {
+			return id == gw.ID
+		}
+	}
 	// Older lines only name the guest.
-	for _, key := range []string{"qui", "who", "name"} {
+	for _, key := range []string{"qui", "who", "name", "invitee", "participant", "removed"} {
 		if who, _ := data[key].(string); who != "" {
 			_, shared := otherNames[who]
 			return who == gw.Name && !shared
@@ -102,7 +119,7 @@ func isOwnGatewayLine(data map[string]any, gw GatewayRecord, otherNames map[stri
 }
 
 func isHandoffLine(data map[string]any) bool {
-	if data["par"] == "relais" || data["by"] == "handoff" {
+	if data["par"] == "relais" || data["by"] == "handoff" || data["cause"] == "handoff" {
 		return true
 	}
 	for _, key := range []string{"handoff", "handoff_id", "relais_id", "releve", "ancienne", "successor", "predecessor"} {

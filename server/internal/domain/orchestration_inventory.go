@@ -8,10 +8,13 @@ import (
 // Repository inventory choices and session termination lineage.
 
 // Session termination mode identifiers.
+type TerminateMode string
+
+// Termination modes.
 const (
-	TerminateModeProcess   = "process"
-	TerminateModeAgoraOnly = "agora_seul"
-	TerminateModeNone      = "none"
+	TerminateModeProcess   TerminateMode = "process"
+	TerminateModeAgoraOnly TerminateMode = "agora_seul"
+	TerminateModeNone      TerminateMode = "none"
 
 	// DeadSessionInactiveAfter is the silence threshold beyond which an
 	// unblocked session without declared wakeup capability is treated as dead

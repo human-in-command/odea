@@ -74,21 +74,21 @@ type eraseAttachmentJSON struct {
 }
 
 type eraseMessageJSON struct {
-	ID             int64  `json:"id"`
-	ThreadID       int64  `json:"thread_id"`
-	Kind           string `json:"kind"`
-	Content        string `json:"content"`
-	Summary        any    `json:"summary"`
-	ReplyTo        any    `json:"reply_to"`
-	CreatedAt      string `json:"created_at"`
-	Deleted        bool   `json:"deleted"`
-	DeletedAt      any    `json:"deleted_at"`
-	DeletedBy      any    `json:"deleted_by"`
-	DeletedReason  any    `json:"deleted_reason"`
-	Hidden         bool   `json:"hidden"`
-	HiddenAt       any    `json:"hidden_at"`
-	HiddenBy       any    `json:"hidden_by"`
-	AlreadyDeleted bool   `json:"already_deleted"`
+	ID             int64              `json:"id"`
+	ThreadID       int64              `json:"thread_id"`
+	Kind           domain.MessageKind `json:"kind"`
+	Content        string             `json:"content"`
+	Summary        *string            `json:"summary"`
+	ReplyTo        *int64             `json:"reply_to"`
+	CreatedAt      string             `json:"created_at"`
+	Deleted        bool               `json:"deleted"`
+	DeletedAt      *string            `json:"deleted_at"`
+	DeletedBy      *string            `json:"deleted_by"`
+	DeletedReason  *string            `json:"deleted_reason"`
+	Hidden         bool               `json:"hidden"`
+	HiddenAt       *string            `json:"hidden_at"`
+	HiddenBy       *string            `json:"hidden_by"`
+	AlreadyDeleted bool               `json:"already_deleted"`
 }
 
 func (rt *Router) handleUIEraseDocument(w http.ResponseWriter, r *http.Request) {
@@ -165,18 +165,18 @@ func (rt *Router) handleUIEraseMessage(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, eraseMessageJSON{
 		ID:             res.ID,
 		ThreadID:       res.ThreadID,
-		Kind:           res.Kind,
+		Kind:           domain.MessageKind(res.Kind),
 		Content:        "",
 		Summary:        nil,
 		ReplyTo:        res.ReplyTo,
 		CreatedAt:      res.CreatedAt.UTC().Format(time.RFC3339Nano),
 		Deleted:        true,
-		DeletedAt:      formatTimePtr(res.DeletedAt),
-		DeletedBy:      nullableStringPtr(res.DeletedBy),
-		DeletedReason:  nullableStringPtr(res.DeletedReason),
+		DeletedAt:      nullableTimeStr(res.DeletedAt),
+		DeletedBy:      res.DeletedBy,
+		DeletedReason:  res.DeletedReason,
 		Hidden:         res.Hidden,
-		HiddenAt:       formatTimePtr(res.HiddenAt),
-		HiddenBy:       nullableStringPtr(res.HiddenBy),
+		HiddenAt:       nullableTimeStr(res.HiddenAt),
+		HiddenBy:       res.HiddenBy,
 		AlreadyDeleted: res.AlreadyDeleted,
 	})
 }

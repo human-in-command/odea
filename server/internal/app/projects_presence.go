@@ -290,8 +290,7 @@ func (s *ProjectsService) collectPresentSheets(ctx context.Context, actor domain
 		if p.OwnerUserID == nil || *p.OwnerUserID != actor.UserID {
 			continue
 		}
-		switch strings.ToLower(p.AgentType) {
-		case "humain", "human", "application", "invite", "guest":
+		if domain.AgentTypeNature(p.AgentType) != domain.AgentNatureTool {
 			continue
 		}
 		matched, err := s.resolveRepoForParticipant(ctx, p, actor.UserID, forgeMap, ownerRepos, presMap)
@@ -301,8 +300,8 @@ func (s *ProjectsService) collectPresentSheets(ctx context.Context, actor domain
 		if matched == nil {
 			continue
 		}
-		addedByAgent := (p.AddedByType != "" && !strings.EqualFold(p.AddedByType, "human")) ||
-			(p.AddedByType == "" && p.ThreadCreatedByType != "" && !strings.EqualFold(p.ThreadCreatedByType, "human"))
+		addedByAgent := (p.AddedByType != "" && !domain.IsHumanAgentType(p.AddedByType)) ||
+			(p.AddedByType == "" && p.ThreadCreatedByType != "" && !domain.IsHumanAgentType(p.ThreadCreatedByType))
 		if existing, ok := present[matched.ID]; ok {
 			if !addedByAgent {
 				existing.allAddedByAgent = false

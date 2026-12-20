@@ -72,14 +72,18 @@ func (s *ContentService) proposeGatewayAction(ctx context.Context, actor domain.
 		default:
 			content = fmt.Sprintf("%s proposed a guest gateway %q (%dh), waiting for operator approval", actor.Handle(), gw.Name, durH)
 		}
-		_, err = s.repo.AppendThreadSystemMessage(txCtx, thread, &agentID, &sessionID, content, "gateway_proposal", map[string]any{
-			"proposal_id":       out.ID,
-			"action":            action,
-			"target_gateway_id": targetID,
-			"name":              gw.Name,
-			"duration_h":        durH,
-			"requester":         actor.Handle(),
-		}, now)
+		event, rawEventData, err := domain.EncodeEventFields(domain.GatewayProposalEvent{
+			Action:          domain.GatewayProposalAction(action),
+			DurationHours:   durH,
+			Name:            gw.Name,
+			ProposalID:      out.ID,
+			Requester:       actor.Handle(),
+			TargetGatewayID: targetID,
+		})
+		if err != nil {
+			return err
+		}
+		_, err = s.repo.AppendThreadSystemMessage(txCtx, thread, &agentID, &sessionID, content, event, rawEventData, now)
 		return err
 	})
 	if err != nil {

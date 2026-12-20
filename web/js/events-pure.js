@@ -27,132 +27,37 @@
  *   values of the withdrawal in `qui` and `raison`; the separate pill no longer exists when
  *   the card is there). A failure (`lancement_echec`, `fin_echec`) stays a line of its own.
  *
- * Pure logic (neither DOM nor network; imports only the translation, `tp` and `tn` of
- * i18n-pure.js):
+ * Pure logic (neither DOM nor network; imports only `*-pure.js` modules: the translation, the
+ * spawn-refusal and handoff helpers, and the four events-*-pure.js below). The renderer of each kind lives with its family: events-lifecycle-pure.js,
+ * events-documents-pure.js, events-notices-pure.js; the shared helpers in events-shared-pure.js.
  * unit tests in tests/front/evenements-645.test.mjs.
  */
 
-import { localizedPublicName } from './agent-name-pure.js';
-import { renderHandoffEvent } from './handoff-events-pure.js';
-import { tn, tp, currentAppLanguage } from './i18n-pure.js';
-import { chainRefusalList, failureReason, formatSpawnRefusalHeadline, isStructuredSpawnRefusal, renderSpawnRefusal } from './spawn-refusal-pure.js';
-import { dateTime } from './wakeups-display-pure.js';
+import { DOCUMENT_RENDERERS, documentText } from './events-documents-pure.js';
+import { LIFECYCLE_RENDERERS, closedColdDays, gatewayRendering, removedBySystem } from './events-lifecycle-pure.js';
+import { NOTICE_RENDERERS, scheduledWakeupRendering } from './events-notices-pure.js';
+import {
+  actorName, awaitingDelivery, becauseNote, chainNote, creditProvider, creditResumption, creditWait,
+  creditWindow, payload, readableName, sessionName, zdrSessions, zdrSubscription,
+  detail,
+} from './events-shared-pure.js';
+import { tn, tp } from './i18n-pure.js';
+import { failureReason, formatSpawnRefusalHeadline, isStructuredSpawnRefusal } from './spawn-refusal-pure.js';
 
-// The parts of a "credit exhausted" line: the subscription, the window and when it resets.
-const PROVIDER_NAMES = { anthropic: 'Claude', google: 'Gemini', zai: 'GLM', openai: 'ChatGPT' };
+export { awaitingDelivery, readableName };
 
-function creditProvider(d) {
-  return d.provider_libelle || PROVIDER_NAMES[d.provider] || d.provider;
-}
-
-function creditWindow(d) {
-  if (d.fenetre === 'week' || d.fenetre === 'semaine') return tp('machines.week');
-  return d.fenetre || tp('ev.quota');
-}
-
-/** What a session out of credit waits for: on a client project, no other subscription. */
-function creditWait(d) {
-  return tp(d.client_zdr ? 'ev.client_zdr_waits' : 'ev.waiting_resume');
-}
-
-/** The subscription of a "not ZDR" line, and the sessions of the client's project on it. */
-const zdrSubscription = (d) => PROVIDER_NAMES[d.subscription] || d.label;
-const zdrSessions = (d) => (d.sessions || []).join(', ') || tp('ev.a_session');
-
-function creditResumption(d) {
-  const when = d.remise_paris || (d.resets_at ? dateTime(d.resets_at) : '');
-  return when ? tp('ev.resumes', { quand: when }) : '';
-}
-
-/**
- * The display name of an `event_data` value, which until then carried technical addresses.
- * See the module header.
- */
-export function readableName(s) {
-  if (s == null) return tp('ev.a_session');
-  const raw = String(s).trim();
-  if (!raw) return tp('ev.a_session');
-  // The session code after # ("…@nomade#Parti socialiste"), before anything: a role can
-  // itself carry quotation marks ("Conducteur du cycle « … »").
-  const hash = raw.indexOf('#');
-  if (hash !== -1 && !raw.slice(hash + 1).includes('@')) {
-    const code = raw.slice(hash + 1).trim();
-    if (code) return code;
-  }
-  // The quoted role at the end of the address ("…@workstation « Expert UX »").
-  const roleName = raw.match(/«\s*([^»]+)»\s*$/);
-  if (roleName) return roleName[1].trim();
-  const atSign = raw.indexOf('@');
-  if (atSign === -1) return localizedPublicName(raw);
-  const local = raw.slice(0, atSign).trim();
-  if (!local) return raw;
-  // A handle without a hyphen is a human's: their name, capitalized.
-  if (!local.includes('-')) return local.charAt(0).toUpperCase() + local.slice(1);
-  return local; // an agent: repository-tool, without the machine
-}
-
-/**
- * The session a value names: the readable name of an address that may carry the role
- * ("…@workstation « Expert UX »") or the code ("…#Lot 638").
- */
-const sessionName = (s) => readableName(s);
-
-/**
- * `event_data` of a message, always an object (the database carries JSON; an older line,
- * nothing).
- */
-const payload = (m) => (m && typeof m.event_data === 'object' && m.event_data) || {};
-
-/**
- * What an agent said when it imposed the tool, model or effort of a session it launched
- * (`because`, written by the server on the arrival line): ` : « … »`, or nothing. The text is
- * the agent's own, never verified: it goes through `textContent` like the rest of the line.
- */
-function becauseNote(d) {
-  const reason = d && typeof d.because === 'string' ? d.because.replace(/\s+/g, ' ').trim() : '';
-  return reason ? tp('ev.because_note', { raison: reason }) : '';
-}
-
-/**
- * The note of a launch chain's start line (#1007): the subscription the session started
- * with, and what was refused before, each with its cause — ` : « … »`-style, appended to
- * the arrival line. An older line has no `refusals`: nothing is invented.
- */
-function chainNote(d) {
-  const provider = d && typeof d.provider === 'string' ? d.provider.trim() : '';
-  const liste = chainRefusalList(d);
-  return provider && liste ? tp('ev.chain_note', { fournisseur: provider, refus: liste }) : '';
-}
-
-/**
- * Why a participant entered (`reason`, written by the server on the arrival line, `raison` once
- * the interface has normalized it): `: …`, or nothing. An older line has no reason: the sentence
- * then stops after the name, and no reason is invented (#943).
- */
-function entryReason(d) {
-  const raw = d ? (typeof d.raison === 'string' ? d.raison : d.reason) : '';
-  const reason = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : '';
-  return reason ? tp('ev.entry_reason', { raison: reason }) : '';
-}
+/** The renderer of each kind of event alone, by family of events. */
+const KIND_RENDERERS = { ...LIFECYCLE_RENDERERS, ...DOCUMENT_RENDERERS, ...NOTICE_RENDERERS };
 
 const invitationByLaunch = (m) =>
-  m && m.event === 'invited' && payload(m).par === 'lancement';
+  m && m.event === 'invited' && payload(m).cause === 'launch';
 const withdrawalBySystem = (m) =>
-  m && m.event === 'removed' && payload(m).par === 'systeme';
+  m && m.event === 'removed' && removedBySystem(payload(m));
 const isDeckFileAddition = (m) => {
   if (!m || m.kind !== 'system' || m.event !== 'document') return false;
   const d = payload(m);
-  return Number(d.fichiers) > 0 && d.document != null;
+  return Number(d.files) > 0 && d.document_id != null;
 };
-
-/**
- * Does the ⏳ line carry the session's ✅ (`reactions`: the pills of the message, `{emoji,
- * …}`)?
- */
-export function awaitingDelivery(m) {
-  return !!(m && m.event === 'waiting_turn'
-    && (m.reactions || []).some((p) => p && p.emoji === '✅'));
-}
 
 /**
  * The withdrawal line of a question, WITHOUT its card (the card is outside the pages read):
@@ -161,33 +66,14 @@ export function awaitingDelivery(m) {
  */
 function loneWithdrawnQuestionRendering(withdrawn) {
   const d = payload(withdrawn);
-  const who = readableName(d.qui);
+  const who = readableName(actorName(d));
   return {
     famille: 'question', ton: null, qui: null,
-    texte: tp('ev.question_withdrawn_by', { qui: who }) + (d.raison ? ` — ${d.raison}` : ''),
+    texte: tp('ev.question_withdrawn_by', { qui: who }) + (d.reason ? ` — ${d.reason}` : ''),
     demande: null, titre: null,
   };
 }
 
-/**
- * The life of a guest by code (`par == 'passerelle'`, `domain/events.py::_passerelle`):
- * `qui` there is the GUEST, `par_qui` the person acting, not the fields of a session
- * invitation.
- */
-function gatewayRendering(event, d) {
-  const guest = String(d.qui || '');
-  const par = d.par_qui ? readableName(d.par_qui) : '';
-  const step = d.etape || (event === 'joined' ? 'entree' : null);
-  const line = (family, tone, who, key) => ({ famille: family, ton: tone, qui: who,
-    texte: tp(`ev.guest_${key}`, { qui: guest, par, dans: d.dans || '' }) });
-  if (step === 'code') return line('arrivee', null, par, 'code');
-  if (step === 'entree') return line('arrivee', 'live', guest, 'entree');
-  if (step === 'revoque') return line('sortie', null, par, 'revoque');
-  if (step === 'prolonge') return line('arrivee', null, par, 'prolonge');
-  if (step === 'bientot') return line('echec', 'warn', null, 'bientot');
-  if (step === 'expiree') return line('sortie', null, null, d.jamais_entre ? 'jamais' : 'expiree');
-  return null;
-}
 
 /**
  * The line of an event (or of an already merged group). Returns `{famille, ton, texte, qui,
@@ -201,17 +87,6 @@ export function eventRendering(m) {
   return groupRendering([m]);
 }
 
-/**
- * The scheduling line of a wake-up, from its server sentence ("Wakeup #41 scheduled for
- * 2026-12-08T08:28:04Z."), as a short local line ("Réveil 41 programmé pour le 08/12
- * 09:28", Paris time); null for any other content.
- */
-function scheduledWakeupRendering(m) {
-  const sm = /^Wakeup #(\d+) scheduled for (\S+?)\.?$/.exec((m && m.content) || '');
-  const quand = sm ? dateTime(sm[2]) : '';
-  return quand ? { famille: 'reveil', ton: null, qui: null,
-    texte: tp('ev.wakeup_scheduled', { n: sm[1], quand }) } : null;
-}
 
 /**
  * The line of an event group: the sentence of the sequence, or that of the kind alone. Pure.
@@ -219,7 +94,7 @@ function scheduledWakeupRendering(m) {
 function groupRendering(members) {
   const first = members[0];
   const d = payload(first);
-  if (d.par === 'passerelle' && ['invited', 'joined', 'removed'].includes(first.event)) {
+  if (d.cause === 'gateway' && ['invited', 'joined', 'removed'].includes(first.event)) {
     const rendered = gatewayRendering(first.event, d);
     if (rendered) return rendered;
   }
@@ -230,8 +105,8 @@ function groupRendering(members) {
   const invitationData = members.find(invitationByLaunch);
   if (invitationData) {
     const launch = members.find((m) => m.event === 'launch');
-    const launchedBy = launch ? tp('ev.launched_by', { qui: readableName(payload(launch).qui) }) : '';
-    const who = sessionName(payload(invitationData).invite);
+    const launchedBy = launch ? tp('ev.launched_by', { qui: readableName(actorName(payload(launch))) }) : '';
+    const who = sessionName(payload(invitationData).invitee);
     return { famille: 'arrivee', ton: 'live', qui: who,
       texte: tp('ev.joined_thread', { qui: who }) + launchedBy + becauseNote(payload(invitationData)) + chainNote(payload(invitationData)) };
   }
@@ -241,17 +116,17 @@ function groupRendering(members) {
   const withdrawal = members.find(withdrawalBySystem);
   if (members.length > 1 && (endDone || endRequested || withdrawal)) {
     const session = sessionName((endDone && payload(endDone).session)
-      || (endRequested && payload(endRequested).session) || payload(withdrawal).retire);
-    const par = endRequested ? tp('ev.by', { qui: readableName(payload(endRequested).qui) }) : '';
+      || (endRequested && payload(endRequested).session) || payload(withdrawal).removed);
+    const par = endRequested ? tp('ev.by', { qui: readableName(actorName(payload(endRequested))) }) : '';
     return { famille: 'sortie', ton: null, qui: session,
       texte: tp('ev.ended', { qui: session }) + par + (withdrawal ? tp('ev.and_left') : '') };
   }
   // The opening of the thread and its goal: "Emma a ouvert le fil — but : « … »".
   const goal = members.find((m) => m.event === 'goal');
   if (goal && first.event === 'opened') {
-    const who = readableName(d.qui);
+    const who = readableName(actorName(d));
     return { famille: 'fil', ton: null, qui: who,
-      texte: tp('ev.opened_thread_goal', { qui: who, but: payload(goal).but }) };
+      texte: tp('ev.opened_thread_goal', { qui: who, but: payload(goal).goal }) };
   }
   // The withdrawn question: its line alone (the card is elsewhere), or the group card +
   // line: the card keeps its place, reduced.
@@ -262,23 +137,23 @@ function groupRendering(members) {
     const announcement = first.request && first.request.announcement;
     const title = first.summary
       || String(first.content || '').split('\n')[0].trim();
-    const whoWithdraws = readableName(rd.qui);
+    const whoWithdraws = readableName(actorName(rd));
     return {
       famille: 'question', ton: null, qui: null,
       texte: tp(announcement ? 'ev.announcement_withdrawn_by' : 'ev.question_withdrawn_by', { qui: whoWithdraws })
-        + (rd.raison ? ` — ${rd.raison}` : ''),
+        + (rd.reason ? ` — ${rd.reason}` : ''),
       demande: first, annonce: !!announcement,
-      quiRetire: whoWithdraws, raison: rd.raison || null, titre: title,
+      quiRetire: whoWithdraws, raison: rd.reason || null, titre: title,
     };
   }
 
   // Consecutive file-addition pills for the same deck and author collapse into a single
   // grouped pill summing their file counts.
   if (members.length > 1 && isDeckFileAddition(first)) {
-    const totalFiles = members.reduce((sum, x) => sum + (Number(payload(x).fichiers) || 0), 0);
+    const totalFiles = members.reduce((sum, x) => sum + (Number(payload(x).files) || 0), 0);
     const lastPayload = payload(members[members.length - 1]);
-    const mergedData = { ...d, ...lastPayload, fichiers: totalFiles };
-    const who = readableName(mergedData.qui);
+    const mergedData = { ...d, ...lastPayload, files: totalFiles };
+    const who = readableName(actorName(mergedData));
     return { famille: 'document', ton: 'accent', qui: who, texte: documentText(mergedData), mergedData };
   }
 
@@ -288,376 +163,19 @@ function groupRendering(members) {
     const scheduled = scheduledWakeupRendering(first);
     if (scheduled) return scheduled;
   }
-
   // -- kinds alone
-  // ------------------------------------------------------------------------------
-  switch (first.event) {
-    case 'opened': {
-      // "Without me": opened for others, the creator does not enter.
-      const link = d.hors ? tp('ev.for') : tp('ev.with');
-      const withIt = Array.isArray(d.avec) ? `${link}${d.avec.map(readableName).join(', ')}` : '';
-      const forWhom = d.lancement ? tp('ev.to_launch') : withIt;
-      const who = readableName(d.qui);
-      return { famille: 'fil', ton: null, qui: who, texte: tp('ev.opened_thread', { qui: who }) + forWhom };
-    }
-    case 'goal': {
-      const who = readableName(d.qui);
-      if (d.confirmed || d.reconfirme) {
-        return { famille: 'fil', ton: null, qui: who,
-          texte: tp('ev.goal_confirmed', { qui: who, but: d.but }) };
-      }
-      return { famille: 'fil', ton: null, qui: who,
-        texte: tp(d.ancien ? 'ev.goal_replaced' : 'ev.goal_set', { qui: who, but: d.but }) };
-    }
-    case 'launch': {
-      const roleName = d.role ? ` ${tp('ev.quoted', { texte: d.role })}` : '';
-      const who = readableName(d.qui);
-      return { famille: 'arrivee', ton: 'live', qui: who,
-        texte: tp('ev.requested_session', { qui: who }) + roleName };
-    }
-    case 'launch_done':
-      return { famille: 'arrivee', ton: 'live', qui: null,
-        texte: tp('ev.session_launched') + (d.machine ? tp('ev.on_machine', { machine: d.machine }) : '') };
-    case 'spawn_refused':
-      return renderSpawnRefusal(d);
-    case 'launch_failed':
-      if (isStructuredSpawnRefusal(first.event, d)) {
-        return renderSpawnRefusal(d);
-      }
-      return { famille: 'echec', ton: 'warn', qui: null,
-        texte: tp('ev.launch_failed', { suite: d.machine ? tp('ev.on_machine', { machine: d.machine }) : '', raison: d.raison }) };
-    case 'invited': {
-      // Alert in the thread of a session blocked on exhausted credit.
-      if (d.par === 'credit_epuise') {
-        const who = sessionName(d.session);
-        if (d.suspended) {
-          return { famille: 'echec', ton: 'warn', qui: who,
-            texte: tp('ev.waits_suspended', { qui: who, fournisseur: creditProvider(d) }) };
-        }
-        const u = Math.round(Number(d.utilisation) || 100);
-        const resumption = creditResumption(d);
-        const next = d.outil_cible ? tp('ev.auto_switch_to', { outil: d.outil_cible }) : creditWait(d);
-        return { famille: 'echec', ton: 'warn', qui: who,
-          texte: tp('ev.credit_exhausted', { qui: who, fournisseur: creditProvider(d), fenetre: creditWindow(d), pct: u, reprise: resumption, suite: next }) };
-      }
-      if (d.par === 'zdr') {
-        // A client's project meets a subscription that is not ZDR (domain/thread_zdr.go).
-        return d.client
-          ? { famille: 'echec', ton: 'warn', qui: null,
-            texte: tp('ev.zdr_client', { qui: zdrSessions(d), abonnement: zdrSubscription(d) }) }
-          : { famille: 'zdr', ton: 'warn', qui: null,
-            texte: tp('ev.zdr_talk', { abonnement: zdrSubscription(d) }) };
-      }
-      if (d.par === 'wake_failed') {
-        return { famille: 'echec', ton: 'warn', qui: sessionName(d.session),
-          texte: tp('ev.wake_failed', { qui: sessionName(d.session), raison: failureReason(d) }) };
-      }
-      if (d.par === 'relais' || d.by === 'handoff') {
-        return renderHandoffEvent(d, readableName);
-      }
-      if (d.attente === 'expiree') {
-        return { famille: 'arrivee', ton: null, qui: null,
-          texte: tp('ev.invitation_expired', { invite: readableName(d.invite), qui: readableName(d.qui) }) };
-      }
-      if (d.attente === 'acceptee') {
-        const who = readableName(d.invite);
-        return { famille: 'arrivee', ton: 'live', qui: who,
-          texte: tp('ev.invited_by', { qui: who, par: readableName(d.qui) }) + entryReason(d) };
-      }
-      const pendingWait = d.attente === 'posee' ? tp('ev.pending_dash') : '';
-      const who = readableName(d.invite);
-      return { famille: 'arrivee', ton: d.attente === 'posee' ? null : 'live', qui: who,
-        texte: tp('ev.invited_by', { qui: who, par: readableName(d.qui) }) + entryReason(d) + pendingWait };
-    }
-    case 'joined': {
-      const who = readableName(d.qui);
-      // A launched session whose launcher imposed a choice: by whom, and why.
-      const note = d.by === 'launch' ? becauseNote(d) + chainNote(d) : '';
-      const launcher = note && d.who ? tp('ev.launched_by', { qui: readableName(d.who) }) : '';
-      if (d.by === 'launch') {
-        return { famille: 'arrivee', ton: 'live', qui: who,
-          texte: tp('ev.joined_thread', { qui: who }) + launcher + note };
-      }
-      // Came in by itself: the line says so, and why (#943).
-      return { famille: 'arrivee', ton: 'live', qui: who,
-        texte: tp('ev.came_on_own', { qui: who }) + entryReason(d) };
-    }
-    case 'removed': {
-      const who = readableName(d.retire);
-      return { famille: 'sortie', ton: null, qui: who, texte: withdrawalText(d) };
-    }
-    case 'left': {
-      if (d.auto) break; // automatic departure: the server's text (neutral)
-      const who = readableName((d.qui || {}).nom);
-      return { famille: 'sortie', ton: null, qui: who,
-        texte: tp('ev.left_thread', { qui: who }) + (d.raison ? tp('ev.reason_label', { raison: d.raison }) : '') };
-    }
-    case 'end_requested':
-      return { famille: 'sortie', ton: null, qui: null,
-        texte: tp('ev.end_requested', { qui: readableName(d.qui), session: sessionName(d.session) }) };
-    case 'end_done': {
-      const who = sessionName(d.session);
-      return { famille: 'sortie', ton: null, qui: who, texte: tp('ev.ended', { qui: who }) };
-    }
-    case 'end_failed':
-      return { famille: 'echec', ton: 'warn', qui: null,
-        texte: tp('ev.end_failed', { session: sessionName(d.session), raison: d.raison }) };
-    case 'closed': {
-      const who = readableName(d.qui);
-      // Conclusion proposed, not required: without it, "Emma a fermé le fil", nothing
-      // invented.
-      return { famille: 'fermeture', ton: null, qui: who,
-        texte: tp('ev.closed_thread', { qui: who }) + (d.conclusion ? tp('ev.conclusion', { texte: d.conclusion }) : '') };
-    }
-    case 'closed_cold':
-      return { famille: 'echec', ton: 'warn', qui: null,
-        texte: tp('ev.auto_closed', { jours: d.jours }) };
-    case 'closed_no_agent': {
-      // The wake-ups the close cancelled are named, never dropped silently.
-      const list = Array.isArray(d.wakeups) ? d.wakeups : [];
-      const named = list.map((w) => `#${w.number} « ${w.start} »`).join(', ');
-      return { famille: 'echec', ton: 'warn', qui: null,
-        texte: tp('ev.closed_no_agent') + (list.length ? tp('ev.closed_no_agent_wakeups', { n: list.length, liste: named }) : '') };
-    }
-    case 'reopened': {
-      const who = readableName(d.qui);
-      return { famille: 'fil', ton: null, qui: who, texte: tp('ev.reopened_thread', { qui: who, motif: d.motif }) };
-    }
-    case 'renamed': {
-      if ('session' in d) {
-        const who = sessionName(d.session);
-        return { famille: 'fil', ton: null, qui: who,
-          texte: tp('ev.session_renamed', { qui: who, role: d.role, par: readableName(d.qui) }) };
-      }
-      const who = readableName(d.qui);
-      return { famille: 'fil', ton: null, qui: who,
-        texte: tp('ev.thread_renamed', { qui: who, ancien: d.ancien, nouveau: d.nouveau }) };
-    }
-    case 'document': {
-      const who = readableName(d.qui);
-      return { famille: 'document', ton: 'accent', qui: who, texte: documentText(d) };
-    }
-    case 'block_status': {
-      const who = readableName(d.qui);
-      const v = statusVerb(d.statut);
-      return { famille: 'document', ton: 'accent', qui: who,
-        texte: tp('ev.bloc_status', { qui: who, verbe: v.avant, extrait: d.extrait, apres: v.apres }),
-        libelle: localizeBlockStatusLabel(d.statut, d.libelle), document: d.document || null, bloc: d.bloc || null };
-    }
-    case 'block_remark': {
-      const who = readableName(d.qui);
-      return { famille: 'document', ton: 'accent', qui: who,
-        texte: tp('ev.remark_on_bloc', { qui: who, extrait: d.extrait }),
-        libelle: null, document: d.document || null, bloc: d.bloc || null };
-    }
-    case 'document_remark': {
-      const who = readableName(d.qui);
-      return { famille: 'document', ton: 'accent', qui: who,
-        texte: tp('ev.remark_on_doc', { qui: who, titre: d.titre }),
-        libelle: null, document: d.document || null };
-    }
-    case 'wake': {
-      if (d.n == null) {
-        return scheduledWakeupRendering(first)
-          || { famille: 'reveil', ton: null, qui: null, texte: first.content || '' };
-      }
-      if (d.quoi === 'pose') {
-        return { famille: 'reveil', ton: null, qui: null,
-          texte: tp('ev.wakeup_set', { n: d.n, qui: readableName(d.qui), texte: d.texte, cadence: d.cadence }) };
-      }
-      if (d.quoi === 'arret') {
-        return { famille: 'reveil', ton: null, qui: null,
-          texte: tp('ev.wakeup_stopped', { n: d.n, raison: d.raison }) };
-      }
-      return { famille: 'reveil', ton: null, qui: null, texte: tp('ev.wakeup', { n: d.n, texte: d.texte }) };
-    }
-    case 'question_reminder': {
-      // `remind_at` in the event data, shown in local time; the raw content is only a fallback.
-      const at = d.remind_at ? new Date(d.remind_at) : null;
-      if (!at || Number.isNaN(at.getTime())) {
-        return { famille: 'question', ton: null, qui: null, texte: first.content || '' };
-      }
-      const when = at.toLocaleString(currentAppLanguage() === 'en' ? 'en-GB' : 'fr-FR',
-        { dateStyle: 'short', timeStyle: 'short' });
-      return { famille: 'question', ton: null, qui: null, texte: tp('ev.question_reminder', { quand: when }) };
-    }
-    case 'question_closed': {
-      const who = readableName(d.qui);
-      return { famille: 'question', ton: null, qui: who, texte: tp('ev.closed_question', { qui: who }) };
-    }
-    case 'mandate': {
-      const who = readableName(d.qui);
-      return { famille: 'mandat', ton: null, qui: who,
-        texte: tp('ev.holds_mandate', { qui: who }) };
-    }
-    case 'waiting_turn':
-      // The server's text; "remis ✅" when the session has received the messages (its ✅
-      // reaction on the line).
-      return { famille: 'neutre', ton: null, qui: null, texte: first.content || '',
-        libelle: awaitingDelivery(first) ? tp('ev.remis') : null };
-    case 'secret_for_human': {
-      const who = readableName(d.qui);
-      const label = d.label != null ? String(d.label).trim() : '';
-      return {
-        famille: 'secret',
-        ton: 'accent',
-        qui: who,
-        texte: label
-          ? tp('ev.secret_for_human', { qui: who, label })
-          : tp('ev.secret_for_human_bare', { qui: who }),
-      };
-    }
-    case 'invite_pending': {
-      const owner = String(d.owner_name || '').trim() || tp('ev.a_session');
-      const agent = String(d.agent_name || '').trim() || tp('ev.a_session');
-      const requester = readableName(d.requester_handle);
-      return {
-        famille: 'arrivee',
-        ton: 'warn',
-        qui: null,
-        texte: tp('ev.invite_pending', { owner, agent, requester }),
-      };
-    }
-    case 'gateway_proposal': {
-      const action = d.action === 'rearm' || d.action === 'extend' || d.action === 'revoke' ? d.action : 'create';
-      const rawContent = String((first && first.content) || '');
-      let name = String(d.name || '').trim();
-      if (!name) {
-        const m = rawContent.match(/"([^"]+)"/);
-        if (m) name = m[1].trim();
-      }
-      if (!name) break;
-      const rawAuthor = first && first.author && (first.author.session_role || first.author.session_code || first.author.handle || first.author.name);
-      let rawRequester = d.requester || d.qui || rawAuthor || '';
-      if (!rawRequester) {
-        const m = rawContent.match(/^(\S+)\s+proposed\b/);
-        if (m) rawRequester = m[1];
-      }
-      const who = readableName(rawRequester);
-      const hours = Number(d.duration_h) || 0;
-      const duration = hours && hours % 24 === 0
-        ? tp('pt.gw_prop_days', { n: hours / 24 })
-        : tp('pt.gw_prop_hours', { n: hours });
-      return {
-        famille: 'arrivee',
-        ton: 'warn',
-        qui: who,
-        texte: tp(`ev.gw_prop_${action}`, { qui: who, nom: name, duree: duration }),
-      };
-    }
-    case 'gateway_proposal_decided': {
-      let action = d.action === 'rearm' || d.action === 'extend' || d.action === 'revoke' ? d.action : 'create';
-      let state = d.state === 'rejected' ? 'rejected' : 'approved';
-      let name = String(d.name || '').trim();
-      let decidedBy = String(d.decided_by || d.par_qui || '').trim();
-      let reason = String(d.reason || '').trim();
-      if (!name || !decidedBy) {
-        const rawContent = String((first && first.content) || '');
-        const m = rawContent.match(/^Guest gateway "([^"]+)" (?:(rearm|extension|revocation) )?proposed by \S+ was (approved|declined) by ([^:]+?)(?::\s*(.+))?$/);
-        if (m) {
-          if (!name) name = m[1].trim();
-          if (m[2] === 'rearm') action = 'rearm';
-          else if (m[2] === 'extension') action = 'extend';
-          else if (m[2] === 'revocation') action = 'revoke';
-          if (!d.state) state = m[3] === 'declined' ? 'rejected' : 'approved';
-          if (!decidedBy) decidedBy = m[4].trim();
-          if (!reason && m[5]) reason = m[5].trim();
-        }
-      }
-      if (!name || !decidedBy) break;
-      const par = readableName(decidedBy);
-      const texte = tp(`ev.gw_prop_${state}_${action}`, { par, nom: name })
-        + (state === 'rejected' && reason ? ` — ${reason}` : '');
-      return {
-        famille: state === 'approved' ? 'arrivee' : 'sortie',
-        ton: state === 'approved' ? 'live' : null,
-        qui: par,
-        texte,
-      };
-    }
-  }
+  const renderer = Object.hasOwn(KIND_RENDERERS, first.event) ? KIND_RENDERERS[first.event] : null;
+  const rendered = renderer ? renderer(d, first) : null;
+  if (rendered) return rendered;
   // An unknown kind, or an older line without an event: the server's text, as is (neutral
   // rendering).
   return { famille: 'neutre', ton: null, qui: null,
     texte: (first && first.content) || '' };
 }
 
-/**
- * Leaving the thread, all routes ("domain/events.py::_retrait"), with the display name; the
- * consequences (creation passed on, mandate lifted) stay in the detail.
- */
-function withdrawalText(d) {
-  const who = readableName(d.retire);
-  if (d.quitte) return tp('ev.left_thread', { qui: who });
-  if (d.par === 'systeme') return tp('ev.left_thread_session_ended', { qui: who });
-  if (d.par === 'depart') return tp('ev.left_thread_org_departure', { qui: who });
-  if (d.par === 'equipe') return tp('ev.left_thread_team_removal', { qui: who });
-  if (d.par === 'disposition') return tp('ev.no_longer_available_to', { qui: who, equipe: d.equipe });
-  if (d.sortie) return tp('ev.went_out', { qui: who });
-  return tp('ev.removed_by', { qui: who, par: readableName(d.qui) });
-}
 
-/**
- * The deposit of a document, the opening of a deck, adding files, archiving, deletion
- * ("domain/events.py::_document").
- */
-function documentText(d) {
-  const who = readableName(d.qui);
-  const said = (key) => tp(key, { qui: who, titre: d.titre });
-  if (d.action === 'ready') return said('ev.ready_doc');
-  if (d.action === 'attach') {
-    const ro = d.effective_access_mode === 'read' || d.access_mode === 'read';
-    return tp(ro ? 'ev.attached_doc_ro' : 'ev.attached_doc', { qui: who, titre: d.titre, origin: d.origin_thread_id || '' });
-  }
-  if (d.action === 'detach') return said('ev.detached_doc');
-  if (d.fichiers) {
-    return tp('ev.added_files_to', { qui: who, fichiers: tn('ev.n_files', d.fichiers), titre: d.titre });
-  }
-  // A new version of the document (`deposer --remplace`).
-  if (d.version != null) return tp('ev.updated_doc', { qui: who, titre: d.titre, version: d.version });
-  if (d.archive_doc === 'restaurer') return said('ev.restored_doc');
-  // The human's "I'm done"
-  if (d.archive_doc === 'archiver' && d.fini) return said('ev.done_with_doc');
-  if (d.archive_doc === 'archiver') return said('ev.archived_doc');
-  // Pin or unpin a document of the thread
-  if (d.epingle_doc === 'epingler') return said('ev.pinned_doc');
-  if (d.epingle_doc === 'desepingler') return said('ev.unpinned_doc');
-  if (d.retours) return said('ev.sent_feedback') + (d.resume ? ` (${d.resume})` : '');
-  if (d.travail) return said('ev.opened_assembly');
-  if (d.supprime) return said('ev.deleted_doc');
-  return said('ev.deposited_doc');
-}
 
-/**
- * The action of a decision on a block: the wording that says the status. The default choices
- * have their verb, their feminine variants too (keys come from the set label: "Retenue" →
- * `retenue`), and a free choice reads "has decided" (its label is shown next to it). Pure.
- */
-function localizeBlockStatusLabel(status, label) {
-  if (!label) return null;
-  const folded = String(label).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  if ((status === 'retenu' || status === 'kept') && (folded === 'retained' || folded === 'kept' || folded === 'keep' || folded === 'retenu' || folded === 'garder')) {
-    return tp('trv.st_kept');
-  }
-  if ((status === 'a_refaire' || status === 'to_redo') && (folded === 'to redo' || folded === 'redo' || folded === 'a refaire' || folded === 'reprendre')) {
-    return tp('trv.st_redo');
-  }
-  if ((status === 'ecarte' || status === 'discarded') && (folded === 'discarded' || folded === 'discard' || folded === 'ecarte' || folded === 'ecarter')) {
-    return tp('trv.st_discarded');
-  }
-  return label;
-}
 
-function statusVerb(status) {
-  switch (status) {
-    case 'retenu': case 'retenue': case 'kept': return { avant: tp('ev.v_kept'), apres: '' };
-    case 'ecarte': case 'ecartee': case 'discarded': return { avant: tp('ev.v_rejected'), apres: '' };
-    case 'a_refaire': case 'to_redo': return { avant: tp('ev.v_marked'), apres: tp('ev.to_redo') };
-    case 'a_revoir': return { avant: tp('ev.v_marked'), apres: tp('ev.to_review') };
-    case 'a_voir': case 'to_review': return { avant: tp('ev.v_deferred'), apres: tp('ev.to_see') };
-    default: return { avant: tp('ev.v_decided'), apres: '' };
-  }
-}
 
 /**
  * The line of a human action on a block of a review deck: `block_status` (the decision) or
@@ -710,8 +228,8 @@ export function pageWithdrawals(groups) {
     const m = g && g.m;
     if (m && m.event === 'request_withdrawn' && !(g.rendu && g.rendu.demande)) {
       const d = payload(m);
-      values.set(Number(d.demande), { qui: readableName(d.qui), raison: d.raison || null });
-      lines.set(Number(d.demande), m.id);
+      values.set(Number(d.request_id), { qui: readableName(actorName(d)), raison: d.reason || null });
+      lines.set(Number(d.request_id), m.id);
     }
   }
   const absorbed = new Set();
@@ -734,7 +252,7 @@ export function pageWithdrawals(groups) {
  */
 export function withdrawnQuestion(question, line) {
   const d = payload(line);
-  return { ...question, removed_at: line.created_at, removal_reason: d.raison || null };
+  return { ...question, removed_at: line.created_at, removal_reason: d.reason || null };
 }
 
 /**
@@ -757,7 +275,7 @@ function groupAccepts(group, m) {
   if (!eventRendering(m)) return false; // a normal message closes any group
   if (!group.rendu) {
     return first.kind === 'request' && firstOnes.length === 1
-      && m.event === 'request_withdrawn' && payload(m).demande === first.id;
+      && m.event === 'request_withdrawn' && payload(m).request_id === first.id;
   }
   // Arrival: spawn, then spawn done, then entry.
   if (events.includes('launch')) {
@@ -776,14 +294,14 @@ function groupAccepts(group, m) {
   // Withdrawn question: the card, then its line.
   if (first.kind === 'request') {
     return firstOnes.length === 1 && m.event === 'request_withdrawn'
-      && payload(m).demande === first.id;
+      && payload(m).request_id === first.id;
   }
   // Consecutive file-addition pills for the same deck and author.
   if (isDeckFileAddition(first) && isDeckFileAddition(m)) {
     const d1 = payload(first);
     const d2 = payload(m);
-    return Number(d1.document) === Number(d2.document)
-      && readableName(d1.qui) === readableName(d2.qui);
+    return Number(d1.document_id) === Number(d2.document_id)
+      && readableName(actorName(d1)) === readableName(actorName(d2));
   }
   return false;
 }
@@ -800,13 +318,40 @@ function groupAccepts(group, m) {
  *  Returns `{ niveau, qui, action, sousTitre }` or `null`. Pure.
  */
 /**
+ * The alert of a launch that failed: the breaker of automatic handoffs says its own sentence.
+ * @param {any} d
+ */
+function launchFailedAlert(d) {
+  if (!d.reason && d.abandoned_auto > 0) {
+    return { niveau: 'alerte', qui: null,
+      action: tp('ev.auto_handoffs_suspended', { n: d.abandoned_auto }), sousTitre: null };
+  }
+  return { niveau: 'alerte', qui: null,
+    action: tp('ev.action_launch_failed', { suite: d.machine ? tp('ev.on_machine', { machine: d.machine }) : '' }),
+    sousTitre: d.reason || null };
+}
+
+/**
+ * The alert of an end that failed: before any session was known, only the action is.
+ * @param {any} d
+ */
+function endFailedAlert(d) {
+  if (!d.session && d.action > 0) {
+    return { niveau: 'alerte', qui: null, action: tp('ev.action_orphan_end_failed'), sousTitre: d.reason || null };
+  }
+  return { niveau: 'alerte', qui: null,
+    action: tp('ev.action_end_failed', { session: sessionName(d.session) }),
+    sousTitre: d.reason || null };
+}
+
+/**
  * Whether `m` is a file-addition pill for a document currently in `draft` state.
  * Draft file additions are hidden in the thread view; historical pills without a draft state stay visible.
  */
 export function isDraftFilePill(m, docState = null) {
   if (!m || m.kind !== 'system' || m.event !== 'document') return false;
   const d = payload(m);
-  if (!(Number(d.fichiers) > 0) || d.action === 'ready') return false;
+  if (!(Number(d.files) > 0) || d.action === 'ready') return false;
   return d.state === 'draft' || !!(docState && docState.state === 'draft');
 }
 
@@ -814,13 +359,13 @@ export function classifyEvent(m, docState = null) {
   if (!m || m.kind !== 'system' || !m.event) return null;
   const d = payload(m);
   if (m.event === 'document') {
-    if (d.retours || d.archive_doc || d.epingle_doc || d.supprime || d.destinataire === 'note') return null;
+    if (d.feedback || d.archive_action || d.pin_action || d.deleted || d.audience === 'note') return null;
     if (isDraftFilePill(m, docState)) return null;
     // A document or deck already decided / filed / archived / empty, or a deck opening
     // followed by files added to the same deck, goes back down to a discreet Level 3 pill.
     if (docState && docState.regle) return null;
-    const who = readableName(d.qui);
-    const title = d.titre || null;
+    const who = readableName(actorName(d));
+    const title = d.title || null;
     if (d.action === 'ready') {
       const round = Number(d.round) > 1 ? Number(d.round) : null;
       const nature = d.nature === 'decide' ? 'decide' : 'read';
@@ -839,9 +384,9 @@ export function classifyEvent(m, docState = null) {
         attachmentIds,
       };
     }
-    if (d.travail && !d.fichiers && docState && docState.suiviFichiers) return null;
-    if (d.fichiers) {
-      const n = d.fichiers;
+    if (d.deck && !d.files && docState && docState.suiviFichiers) return null;
+    if (d.files) {
+      const n = d.files;
       return { niveau: 'action', qui: who,
         action: tp('ev.action_added_files', { fichiers: tn('ev.n_files', n) }), sousTitre: title };
     }
@@ -849,26 +394,27 @@ export function classifyEvent(m, docState = null) {
       return { niveau: 'action', qui: who,
         action: tp('ev.action_updated', { version: d.version }), sousTitre: title };
     }
-    if (d.travail) {
+    if (d.deck) {
       return { niveau: 'action', qui: who,
         action: tp('ev.action_opened_assembly'), sousTitre: title };
     }
     return { niveau: 'action', qui: who,
       action: tp('ev.action_added_doc'), sousTitre: title };
   }
-  if (m.event === 'invited' && d.par === 'credit_epuise') {
-    const who = sessionName(d.session);
-    if (d.suspended) {
+  if (m.event === 'invited' && d.cause === 'credit_exhausted') {
+    const c = detail(d.credit);
+    const who = sessionName(c.session);
+    if (c.suspended) {
       return { niveau: 'alerte', qui: who,
-        action: tp('ev.action_waits_suspended', { fournisseur: creditProvider(d) }),
+        action: tp('ev.action_waits_suspended', { fournisseur: creditProvider(c) }),
         sousTitre: tp('ev.suspended_resume_hint') };
     }
-    const u = Math.round(Number(d.utilisation) || 100);
-    const resumption = creditResumption(d);
-    const next = d.outil_cible ? tp('ev.switch_to', { outil: d.outil_cible }) : creditWait(d);
+    const u = Math.round(Number(c.utilization) || 100);
+    const resumption = creditResumption(c);
+    const next = c.target_tool ? tp('ev.switch_to', { outil: c.target_tool }) : creditWait(c);
     return { niveau: 'alerte', qui: who,
-      action: tp('ev.action_blocked', { fournisseur: creditProvider(d) }),
-      sousTitre: tp('ev.subtitle_window', { fenetre: creditWindow(d), pct: u, reprise: resumption, suite: next }) };
+      action: tp('ev.action_blocked', { fournisseur: creditProvider(c) }),
+      sousTitre: tp('ev.subtitle_window', { fenetre: creditWindow(c), pct: u, reprise: resumption, suite: next }) };
   }
   if (isStructuredSpawnRefusal(m.event, d)) {
     const reason = failureReason(d);
@@ -879,37 +425,30 @@ export function classifyEvent(m, docState = null) {
       sousTitre: reason || null,
     };
   }
-  if (m.event === 'launch_failed') {
-    return { niveau: 'alerte', qui: null,
-      action: tp('ev.action_launch_failed', { suite: d.machine ? tp('ev.on_machine', { machine: d.machine }) : '' }),
-      sousTitre: d.raison || null };
-  }
-  if (m.event === 'invited' && d.par === 'zdr' && d.client) {
-    return { niveau: 'alerte', qui: zdrSessions(d),
-      action: tp('ev.action_zdr_client', { abonnement: zdrSubscription(d) }),
+  if (m.event === 'launch_failed') return launchFailedAlert(d);
+  if (m.event === 'invited' && d.cause === 'zdr' && d.zdr && d.zdr.client) {
+    return { niveau: 'alerte', qui: zdrSessions(d.zdr),
+      action: tp('ev.action_zdr_client', { abonnement: zdrSubscription(d.zdr) }),
       sousTitre: tp('ev.zdr_client_hint') };
   }
-  if (m.event === 'invited' && d.par === 'wake_failed') {
-    return { niveau: 'alerte', qui: sessionName(d.session),
-      action: tp('ev.action_wake_failed'), sousTitre: failureReason(d) || null };
+  if (m.event === 'invited' && d.cause === 'wake_failed') {
+    const w = detail(d.wake_fail);
+    return { niveau: 'alerte', qui: sessionName(w.session),
+      action: tp('ev.action_wake_failed'), sousTitre: failureReason(w) || null };
   }
-  if (m.event === 'end_failed') {
-    return { niveau: 'alerte', qui: null,
-      action: tp('ev.action_end_failed', { session: sessionName(d.session) }),
-      sousTitre: d.raison || null };
-  }
+  if (m.event === 'end_failed') return endFailedAlert(d);
   if (m.event === 'closed_cold') {
     return { niveau: 'alerte', qui: null,
       action: tp('ev.action_auto_closed'),
-      sousTitre: d.jours != null ? tp('ev.no_message_for', { jours: d.jours }) : null };
+      sousTitre: closedColdDays(d) != null ? tp('ev.no_message_for', { jours: closedColdDays(d) }) : null };
   }
   if (m.event === 'closed_no_agent') {
     return { niveau: 'alerte', qui: null, action: tp('ev.action_closed_no_agent'), sousTitre: null };
   }
-  if (m.event === 'invited' && d.attente === 'expiree') {
+  if (m.event === 'invited' && d.pending === 'expired') {
     return { niveau: 'alerte', qui: null,
       action: tp('ev.action_invitation_expired'),
-      sousTitre: tp('ev.invited_by_paren', { qui: readableName(d.invite), par: readableName(d.qui) }) };
+      sousTitre: tp('ev.invited_by_paren', { qui: readableName(d.invitee), par: readableName(actorName(d)) }) };
   }
   if (m.event === 'invite_pending') {
     const owner = String(d.owner_name || '').trim() || tp('ev.a_session');

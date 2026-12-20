@@ -11,17 +11,7 @@ test('Go handoff invited event renders cleanly without undefined', () => {
     id: 1001,
     kind: 'system',
     event: 'invited',
-    event_data: {
-      par: 'relais',
-      by: 'handoff',
-      handoff_id: 852,
-      releve: 'claude-code@host-a#new34',
-      invited: 'claude-code@host-a#new34',
-      ancienne: 'claude-code@host-a#old12',
-      predecessor: 'claude-code@host-a#old12',
-      declencheur: 'auto',
-      trigger: 'auto',
-    },
+    event_data: { cause: 'handoff', handoff: { predecessor: 'claude-code@host-a#old12', predecessor: 'claude-code@host-a#old12', successor: 'claude-code@host-a#new34', trigger: 'auto', handoff_id: 852 }, invited: 'claude-code@host-a#new34', trigger: 'auto' },
     content: 'handoff: claude-code@host-a#old12 handed over to claude-code@host-a#new34',
   };
   const r = eventRendering(m);
@@ -31,8 +21,8 @@ test('Go handoff invited event renders cleanly without undefined', () => {
 });
 
 test('threadLineSign recognizes canonical English read/decide natures', () => {
-  const readSign = threadLineSign({ event: 'document', event_data: { nature: 'read', fichiers: 2 } });
-  const decideSign = threadLineSign({ event: 'document', event_data: { nature: 'decide', fichiers: 0 } });
+  const readSign = threadLineSign({ event: 'document', event_data: { files: 2, nature: 'read' } });
+  const decideSign = threadLineSign({ event: 'document', event_data: { files: 0, nature: 'decide' } });
   assert.notEqual(readSign, decideSign);
   assert.equal(readSign, threadLineSign({ event: 'document', event_data: { nature: 'lire' } }));
   assert.equal(decideSign, threadLineSign({ event: 'document', event_data: { nature: 'trancher' } }));

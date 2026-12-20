@@ -121,7 +121,7 @@ type declareSessionIdentity struct {
 	cleanRoot   string
 	cleanCWD    string
 	sessionKey  string
-	wakeMode    string
+	wakeMode    domain.WakeMode
 }
 
 func validateDeclareSessionInput(actor domain.Actor, in DeclareSessionInput) (declareSessionIdentity, error) {
@@ -157,7 +157,7 @@ func validateDeclareSessionInput(actor domain.Actor, in DeclareSessionInput) (de
 	repo := domain.NormalizeRepositorySlug(in.Repo)
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
-		if strings.EqualFold(agentType, "application") {
+		if domain.AgentTypeNature(agentType) == domain.AgentNatureApplication {
 			return declareSessionIdentity{}, domain.InvalidInput(
 				apiv3.CodeIncompleteIdentity,
 				"An application session must declare an explicit name.",
@@ -200,17 +200,17 @@ func validateDeclareSessionInput(actor domain.Actor, in DeclareSessionInput) (de
 	}, nil
 }
 
-func declareWakeMode(rawWakeMode, agentType, adapter string) string {
+func declareWakeMode(rawWakeMode, agentType, adapter string) domain.WakeMode {
 	switch strings.ToLower(strings.TrimSpace(rawWakeMode)) {
 	case "poussee", "push":
-		return "push"
+		return domain.WakeModePush
 	case "sondage", "poll":
-		return "poll"
+		return domain.WakeModePoll
 	default:
-		if agentType == "application" || adapter == "poll" || adapter == "sondage" || adapter == "api" {
-			return "poll"
+		if domain.AgentTypeNature(agentType) == domain.AgentNatureApplication || adapter == "poll" || adapter == "sondage" || adapter == "api" {
+			return domain.WakeModePoll
 		}
-		return "push"
+		return domain.WakeModePush
 	}
 }
 
@@ -257,10 +257,10 @@ func (s *SessionService) attachExistingDeclaredSessionInTx(txCtx context.Context
 				Field:     "role",
 				Announced: idn.role,
 				Applied:   existing.Role,
-				HeldBy: map[string]any{
-					"session_id": holder.ID,
-					"code":       holder.Code,
-					"role":       holder.Role,
+				HeldBy: &domain.RoleHolderSummary{
+					SessionID: holder.ID,
+					Code:      holder.Code,
+					Role:      holder.Role,
 				},
 				Why: fmt.Sprintf("Role %q is already held by open session %q (#%d) of %s.", idn.role, holder.Code, holder.ID, existing.Handle()),
 			})
@@ -302,10 +302,10 @@ func (s *SessionService) createDeclaredSessionInTx(txCtx context.Context, actor 
 				Field:     "role",
 				Announced: roleToCreate,
 				Applied:   "",
-				HeldBy: map[string]any{
-					"session_id": holder.ID,
-					"code":       holder.Code,
-					"role":       holder.Role,
+				HeldBy: &domain.RoleHolderSummary{
+					SessionID: holder.ID,
+					Code:      holder.Code,
+					Role:      holder.Role,
 				},
 				Why: fmt.Sprintf("Role %q is already held by open session %q (#%d) of %s@%s.", roleToCreate, holder.Code, holder.ID, agent.Name, actor.MachineName),
 			})

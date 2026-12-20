@@ -247,7 +247,7 @@ function drawList(list, items, total, complete) {
  */
 function drawSections(box, items) {
   for (const s of classifyThreads(items, { maintenantMs: Date.now(), participe: iTakePart,
-    nonLu: (t) => unreadThread(t.id, t) })) {
+    nonLu: (/** @type {any} */ t) => unreadThread(t.id, t) })) {
     box.appendChild(sectionHeader(s, 'fils', () => drawSections(clear(box), itemsLast)));
     if (foldedSection(s, 'fils')) continue;
     // Each 1-1 thread under the thread of its announcement.

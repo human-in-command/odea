@@ -358,11 +358,9 @@ func (rt *Router) queryArbitrationTelemetry(ctx context.Context) arbitrationTele
 		byTool = append(byTool, arbitrationToolCountJSON{ChosenTool: tl.Key, Count: tl.Count})
 	}
 	for _, row := range data.Recent {
-		var quota any
+		quota := json.RawMessage("{}")
 		if len(row.RawQuota) > 0 && json.Valid(row.RawQuota) {
 			quota = json.RawMessage(row.RawQuota)
-		} else {
-			quota = struct{}{}
 		}
 		recent = append(recent, arbitrationRecentJSON{
 			ID:              row.ID,
@@ -438,12 +436,7 @@ func (c *uiTelemetryCollector) CountFrontSince(since time.Time) int64 {
 	}
 	var count int64
 	for _, ev := range c.frontRecent {
-		raw, _ := ev["received_at"].(string)
-		if raw == "" {
-			continue
-		}
-		ts, err := time.Parse(time.RFC3339Nano, raw)
-		if err == nil && !ts.Before(since) {
+		if !ev.receivedAt.Before(since) {
 			count++
 		}
 	}

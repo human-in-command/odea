@@ -159,7 +159,7 @@ func buildOverviewQuotas(rows []ports.OverviewQuotaRow) (map[int64][]overviewQuo
 			Window:      normalizeQuotaWindow(q.WindowName),
 			Utilization: q.Utilization,
 			Unit:        unit,
-			ResetsAt:    formatTimePtr(q.ResetsAt),
+			ResetsAt:    nullableTimeStr(q.ResetsAt),
 			MeasuredAt:  q.MeasuredAt.UTC().Format(time.RFC3339Nano),
 			Source:      q.Source,
 			Reliability: normRel,
@@ -203,10 +203,7 @@ func buildOverviewToolAccounts(now time.Time, snap app.MachinesOverviewSnapshot,
 		if provLabel == "" {
 			provLabel = providerDisplayLabel(ta.Provider)
 		}
-		var planVal any
-		if p := stringFromRawMap(decl, "plan"); p != "" {
-			planVal = p
-		}
+		planVal := nullableStrPtr(stringFromRawMap(decl, "plan"))
 		quotaReadable := buildQuotaReadableJSON(decl, latestMeasuredByAccount[ta.ID], now)
 		accMachines, mainVal := buildOverviewToolAccountMachines(ta, decl, idx, aliasMachinesByAccount[ta.ID])
 
@@ -237,13 +234,13 @@ func buildOverviewToolAccounts(now time.Time, snap app.MachinesOverviewSnapshot,
 			Provider:              ta.Provider,
 			ProviderLabel:         provLabel,
 			Label:                 ta.Label,
-			Type:                  ta.Type,
+			Type:                  domain.ToolAccountType(ta.Type),
 			BillingTier:           string(effectiveTier),
 			DetectedBillingTier:   string(detectedTier),
-			BillingTierOverride:   nullableBillingTier(ta.BillingTierOverride),
+			BillingTierOverride:   nullableStrPtr(string(ta.BillingTierOverride)),
 			EffectiveBillingTier:  string(effectiveTier),
-			BillingTierOverrideAt: nullableTime(ta.BillingTierOverrideAt),
-			PreferredTool:         nullableString(ta.PreferredTool),
+			BillingTierOverrideAt: nullableTimeStr(ta.BillingTierOverrideAt),
+			PreferredTool:         nullableStrPtr(ta.PreferredTool),
 			CreatedAt:             ta.CreatedAt.UTC().Format(time.RFC3339Nano),
 			Plan:                  planVal,
 			ManualOnly:            manualOnlyIDs[ta.ID],
@@ -269,7 +266,7 @@ func buildOverviewToolAccounts(now time.Time, snap app.MachinesOverviewSnapshot,
 	return out
 }
 
-func buildOverviewToolAccountMachines(ta ports.OverviewToolAccountRow, decl map[string]json.RawMessage, idx *machinesOverviewIndexes, aliasMachines map[string]bool) ([]toolAccountMachineEntryJSON, any) {
+func buildOverviewToolAccountMachines(ta ports.OverviewToolAccountRow, decl map[string]json.RawMessage, idx *machinesOverviewIndexes, aliasMachines map[string]bool) ([]toolAccountMachineEntryJSON, *string) {
 	postesMap := rawSubMap(decl, "postes")
 	if postesMap == nil {
 		postesMap = rawSubMap(decl, "machines")
@@ -285,10 +282,7 @@ func buildOverviewToolAccountMachines(ta ports.OverviewToolAccountRow, decl map[
 			}
 		}
 	}
-	var mainVal any
-	if mainName != "" {
-		mainVal = mainName
-	}
+	mainVal := nullableStrPtr(mainName)
 
 	mNames := make([]string, 0, len(postesMap))
 	for mn := range postesMap {
@@ -352,9 +346,8 @@ func buildToolAccountMachineEntry(ta ports.OverviewToolAccountRow, mn string, pm
 	if v := stringFromRawMap(pm, "erreur", "error"); v != "" {
 		entry.Error = &v
 	}
-	if ec := domain.ExtractMachineErrorCode(rawMapToAnyMap(pm), rawMapToAnyMap(decl)); ec != "" {
-		code := string(ec)
-		entry.ErrorCode = &code
+	if ec := domain.ExtractMachineErrorCode(decodeDeclarationObject(pm), decodeDeclarationObject(decl)); ec != "" {
+		entry.ErrorCode = &ec
 	}
 	return entry, st
 }

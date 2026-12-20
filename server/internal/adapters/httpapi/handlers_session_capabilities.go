@@ -38,12 +38,6 @@ func (rt *Router) handleGetSessionCapabilities(w http.ResponseWriter, r *http.Re
 	}
 	now := rt.deps.Clock.Now().UTC()
 
-	// Fallback when no direct DB pool is wired (service-only unit tests).
-	if rt.deps.DB == nil {
-		rt.handleGetSessionCapabilitiesFallback(w, r, actor, sessionID)
-		return
-	}
-
 	snap, err := rt.deps.Sessions.GetSessionCapabilitiesSnapshot(r.Context(), actor, sessionID)
 	if err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
@@ -81,61 +75,23 @@ func (rt *Router) handleGetSessionCapabilities(w http.ResponseWriter, r *http.Re
 		DeclaredModels: lookupDeclaredModelsForSession(instModels, row.MachineID, row.AgentType),
 	})
 
-	WriteJSON(w, http.StatusOK, map[string]any{
-		"session_id":         row.SessionID,
-		"code":               row.Code,
-		"handle":             handle,
-		"agent_type":         row.AgentType,
-		"wake_mode":          row.WakeMode,
-		"wakeup":             wakeupObj,
-		"waiting":            nil,
-		"vocabulary_version": 2,
-		"declaration":        declObj,
-		"source":             sourceVal,
-		"capabilities":       caps,
-		"metrics":            metricsView,
-		"launched":           buildSessionLaunchedSummary(snap.Launched),
-		"usage":              buildSessionUsageSummary(row),
-		"quota":              buildSessionQuotaSummary(snap.HasAccount, snap.Account, snap.Quotas),
-		"effort":             buildSessionEffortSummary(row.Reasoning),
-	})
-}
-
-func (rt *Router) handleGetSessionCapabilitiesFallback(w http.ResponseWriter, r *http.Request, actor domain.Actor, sessionID int64) {
-	detail, err := rt.deps.Sessions.GetSession(r.Context(), actor, sessionID)
-	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	caps := defaultSessionCapabilitiesMap()
-	wakeYes := detail.EndedAt == nil && strings.EqualFold(detail.WakeMode, "push")
-	wakeReason := "no active push deliverer"
-	if wakeYes {
-		wakeReason = "delivered by connector"
-		caps["odea/session.wake.push"] = map[string]any{
-			"state":  "yes",
-			"kind":   "yes",
-			"reason": nil,
-			"level":  "session",
-		}
-	}
-	WriteJSON(w, http.StatusOK, map[string]any{
-		"session_id":         detail.ID,
-		"code":               detail.Code,
-		"handle":             detail.Handle(),
-		"agent_type":         detail.AgentType,
-		"wake_mode":          detail.WakeMode,
-		"wakeup":             map[string]any{"mode": detail.WakeMode, "source": "declaration", "yes": wakeYes, "reason": wakeReason},
-		"waiting":            nil,
-		"vocabulary_version": 2,
-		"declaration":        nil,
-		"source":             nil,
-		"capabilities":       caps,
-		"metrics":            nil,
-		"launched":           []map[string]any{},
-		"usage":              nil,
-		"quota":              nil,
-		"effort":             nil,
+	WriteJSON(w, http.StatusOK, sessionCapabilitiesResponse{
+		AgentType:         row.AgentType,
+		Capabilities:      caps,
+		Code:              row.Code,
+		Declaration:       declObj,
+		Effort:            buildSessionEffortSummary(row.Reasoning),
+		Handle:            handle,
+		Launched:          buildSessionLaunchedSummary(snap.Launched),
+		Metrics:           metricsView,
+		Quota:             buildSessionQuotaSummary(snap.HasAccount, snap.Account, snap.Quotas),
+		SessionID:         row.SessionID,
+		Source:            capabilitiesSourcePtr(sourceVal),
+		Usage:             buildSessionUsageSummary(row),
+		VocabularyVersion: 2,
+		Waiting:           nil,
+		WakeMode:          row.WakeMode,
+		Wakeup:            wakeupObj,
 	})
 }
 
@@ -163,7 +119,7 @@ func buildDeclaredModelsMapFromRaw(machineID int64, rows []ports.InstallationDec
 	return out
 }
 
-func buildSessionWakeupSummary(wakeMode string, endedAt *time.Time, deliverer *string, caps map[string]any) map[string]any {
+func buildSessionWakeupSummary(wakeMode domain.WakeMode, endedAt *time.Time, deliverer *string, caps map[string]capabilityEntryJSON) sessionWakeupSummaryJSON {
 	hasDeliverer := endedAt == nil && deliverer != nil && *deliverer == "connector"
 	wakeSource := "declaration"
 	wakeReason := "no active push deliverer"
@@ -172,60 +128,73 @@ func buildSessionWakeupSummary(wakeMode string, endedAt *time.Time, deliverer *s
 		wakeSource = "ended"
 		wakeReason = "session has ended"
 		wakeYes = false
-	} else if wc, ok := caps["odea/session.wake.push"].(map[string]any); ok {
-		if st, _ := wc["state"].(string); st == "yes" {
+	} else if wc, ok := caps["odea/session.wake.push"]; ok {
+		switch wc.State {
+		case "yes":
 			wakeYes = true
 			wakeSource = "connector"
 			wakeReason = "delivered by connector"
-		} else if st == "no" {
-			if r, _ := wc["reason"].(string); r != "" && r != "not declared: no active connector" {
+		case "no":
+			r := wc.reasonText()
+			if wc.ReasonCode != nil && domain.NoticeCodeFromConnectorReason(*wc.ReasonCode) != "" {
+				r = *wc.ReasonCode
+			}
+			if r != "" {
 				wakeYes = false
 				wakeSource = "connector"
 				wakeReason = r
 			}
 		}
 	}
-	return map[string]any{
-		"mode":   wakeMode,
-		"source": wakeSource,
-		"yes":    wakeYes,
-		"reason": wakeReason,
+	return sessionWakeupSummaryJSON{
+		Mode:   wakeMode,
+		Reason: wakeReason,
+		Source: domain.WakeupSource(wakeSource),
+		Yes:    wakeYes,
 	}
 }
 
-func buildSessionUsageSummary(row ports.SessionCapabilitiesRow) any {
+func capabilitiesSourcePtr(s *string) *domain.CapabilitiesSource {
+	if s == nil {
+		return nil
+	}
+	v := domain.CapabilitiesSource(*s)
+	return &v
+}
+
+func buildSessionUsageSummary(row ports.SessionCapabilitiesRow) *sessionUsageSummaryJSON {
 	if row.TokensInput == nil && row.TokensOutput == nil &&
 		row.TokensCacheRead == nil && row.TokensCacheWrite == nil &&
 		row.TokensRequestCount == nil {
 		return nil
 	}
-	return map[string]any{
-		"input":       derefInt64Ptr(row.TokensInput),
-		"output":      derefInt64Ptr(row.TokensOutput),
-		"cache_read":  derefInt64Ptr(row.TokensCacheRead),
-		"cache_write": derefInt64Ptr(row.TokensCacheWrite),
-		"requests":    derefIntPtr(row.TokensRequestCount),
-		"at":          nullableTime(row.TokensAt),
+	return &sessionUsageSummaryJSON{
+		At:         nullableTimeStr(row.TokensAt),
+		CacheRead:  derefInt64Ptr(row.TokensCacheRead),
+		CacheWrite: derefInt64Ptr(row.TokensCacheWrite),
+		Input:      derefInt64Ptr(row.TokensInput),
+		Output:     derefInt64Ptr(row.TokensOutput),
+		Requests:   derefIntPtr(row.TokensRequestCount),
 	}
 }
 
-func buildSessionEffortSummary(reasoning *string) any {
+func buildSessionEffortSummary(reasoning *string) *sessionEffortSummaryJSON {
 	if reasoning == nil || strings.TrimSpace(*reasoning) == "" {
 		return nil
 	}
-	return map[string]any{
-		"level":  strings.TrimSpace(*reasoning),
-		"source": "measured",
+	return &sessionEffortSummaryJSON{
+		Level:  strings.TrimSpace(*reasoning),
+		Source: "measured",
 	}
 }
 
-func buildSessionQuotaSummary(hasAccount bool, acc ports.SessionToolAccountSummary, rows []ports.SessionQuotaRow) any {
+func buildSessionQuotaSummary(hasAccount bool, acc ports.SessionToolAccountSummary, rows []ports.SessionQuotaRow) *sessionQuotaSummaryJSON {
 	if !hasAccount {
 		return nil
 	}
 	type qEntry struct {
 		measuredAt time.Time
-		payload    map[string]any
+		payload    sessionQuotaWindowJSON
 	}
 	byKey := make(map[string]qEntry)
 	keys := make([]string, 0)
@@ -235,13 +204,13 @@ func buildSessionQuotaSummary(hasAccount bool, acc ports.SessionToolAccountSumma
 		k := normSc + "\x00" + normW
 		item := qEntry{
 			measuredAt: q.MeasuredAt.UTC(),
-			payload: map[string]any{
-				"scope":       normSc,
-				"window":      normW,
-				"utilization": q.Utilization,
-				"unit":        quotaUnit(normW),
-				"resets_at":   formatTimePtr(q.ResetsAt),
-				"measured_at": q.MeasuredAt.UTC().Format(time.RFC3339Nano),
+			payload: sessionQuotaWindowJSON{
+				MeasuredAt:  q.MeasuredAt.UTC().Format(time.RFC3339Nano),
+				ResetsAt:    nullableTimeStr(q.ResetsAt),
+				Scope:       normSc,
+				Unit:        domain.QuotaUnit(quotaUnit(normW)),
+				Utilization: q.Utilization,
+				Window:      normW,
 			},
 		}
 		if prev, ok := byKey[k]; !ok {
@@ -251,40 +220,40 @@ func buildSessionQuotaSummary(hasAccount bool, acc ports.SessionToolAccountSumma
 			byKey[k] = item
 		}
 	}
-	wins := make([]map[string]any, 0, len(keys))
+	wins := make([]sessionQuotaWindowJSON, 0, len(keys))
 	for _, k := range keys {
 		wins = append(wins, byKey[k].payload)
 	}
-	return map[string]any{
-		"provider":     acc.Provider,
-		"tool_account": acc.Label,
-		"windows":      wins,
+	return &sessionQuotaSummaryJSON{
+		Provider:    acc.Provider,
+		ToolAccount: acc.Label,
+		Windows:     wins,
 	}
 }
 
-func buildSessionLaunchedSummary(rows []ports.SessionLaunchedActionRow) []map[string]any {
-	launched := make([]map[string]any, 0, len(rows))
+func buildSessionLaunchedSummary(rows []ports.SessionLaunchedActionRow) []sessionLaunchedItemJSON {
+	launched := make([]sessionLaunchedItemJSON, 0, len(rows))
 	for _, act := range rows {
-		var threadObj any
+		var threadObj *sessionLaunchedThreadJSON
 		if act.ThreadID != nil && *act.ThreadID > 0 {
-			threadObj = map[string]any{
-				"id":      *act.ThreadID,
-				"subject": derefStrPtr(act.ThreadSubject),
+			threadObj = &sessionLaunchedThreadJSON{
+				ID:      *act.ThreadID,
+				Subject: derefStrPtr(act.ThreadSubject),
 			}
 		}
 		lastActivity := act.RequestedAt.UTC()
 		if act.LastActivityAt != nil && act.LastActivityAt.After(lastActivity) {
 			lastActivity = act.LastActivityAt.UTC()
 		}
-		launched = append(launched, map[string]any{
-			"action_id":     act.ActionID,
-			"session_id":    act.TargetSessionID,
-			"code":          act.TargetCode,
-			"role":          act.TargetRole,
-			"thread":        threadObj,
-			"since":         act.RequestedAt.UTC().Format(time.RFC3339Nano),
-			"declared":      act.TargetSessionID != nil && *act.TargetSessionID > 0,
-			"last_activity": lastActivity.Format(time.RFC3339Nano),
+		launched = append(launched, sessionLaunchedItemJSON{
+			ActionID:     act.ActionID,
+			Code:         act.TargetCode,
+			Declared:     act.TargetSessionID != nil && *act.TargetSessionID > 0,
+			LastActivity: lastActivity.Format(time.RFC3339Nano),
+			Role:         act.TargetRole,
+			SessionID:    act.TargetSessionID,
+			Since:        act.RequestedAt.UTC().Format(time.RFC3339Nano),
+			Thread:       threadObj,
 		})
 	}
 	return launched
@@ -300,90 +269,35 @@ type effectiveCapabilitiesInput struct {
 	Deliverer        *string
 }
 
-func extractDeclarationMaps(raw []byte) (hostMap, presentMap, missingMap map[string]any) {
+func extractDeclarationMaps(raw []byte) (hostMap, presentMap, missingMap map[string]json.RawMessage) {
 	hostMap, presentMap, missingMap, _, _ = extractDeclarationParts(raw)
 	return hostMap, presentMap, missingMap
 }
 
-func extractDeclarationParts(raw []byte) (hostMap, presentMap, missingMap, missingKindsMap, missingCodesMap map[string]any) {
+func extractDeclarationParts(raw []byte) (hostMap, presentMap, missingMap, missingKindsMap, missingCodesMap map[string]json.RawMessage) {
 	if len(raw) == 0 {
 		return nil, nil, nil, nil, nil
 	}
-	var root map[string]any
+	var root map[string]json.RawMessage
 	if json.Unmarshal(raw, &root) != nil || len(root) == 0 {
 		return nil, nil, nil, nil, nil
 	}
 	hostMap = root
-	if nested, ok := root["poste"].(map[string]any); ok {
-		hostMap = nested
-	} else if nested, ok := root["host"].(map[string]any); ok {
+	if nested := rawSubMap(root, "poste", "host"); nested != nil {
 		hostMap = nested
 	}
-	presentMap, _ = hostMap["present"].(map[string]any)
-	if presentMap == nil {
-		presentMap, _ = hostMap["presentes"].(map[string]any)
-	}
-	missingMap, _ = hostMap["missing"].(map[string]any)
-	if missingMap == nil {
-		missingMap, _ = hostMap["absentes"].(map[string]any)
-	}
-	missingKindsMap, _ = hostMap["missing_kinds"].(map[string]any)
-	missingCodesMap, _ = hostMap["missing_codes"].(map[string]any)
+	presentMap = rawSubMap(hostMap, "present", "presentes")
+	missingMap = rawSubMap(hostMap, "missing", "absentes")
+	missingKindsMap = rawSubMap(hostMap, "missing_kinds")
+	missingCodesMap = rawSubMap(hostMap, "missing_codes")
 	return hostMap, presentMap, missingMap, missingKindsMap, missingCodesMap
-}
-
-func resolveMissingCapabilityKind(key, reason string, missingKinds, missingCodes map[string]any) apiv3.CapabilityAbsenceKind {
-	if missingKinds != nil {
-		if raw, ok := missingKinds[key].(string); ok {
-			if k := apiv3.NormalizeCapabilityAbsenceKind(raw); k != "" {
-				return k
-			}
-		}
-	}
-	if missingCodes != nil {
-		if raw, ok := missingCodes[key].(string); ok {
-			if code := apiv3.NormalizeQuotaReadCode(raw); code != "" {
-				if code == apiv3.QuotaReadUnmeasured {
-					return apiv3.CapabilityUnsupported
-				}
-				return apiv3.CapabilityUnavailable
-			}
-		}
-	}
-	return inferMissingCapabilityKind(reason)
 }
 
 func inferMissingCapabilityKind(reason string) apiv3.CapabilityAbsenceKind {
 	return domain.InferMissingCapabilityKind(reason)
 }
 
-func buildPresentCapabilityEntry(key string, rawVal any) map[string]any {
-	entry := map[string]any{
-		"state":  "yes",
-		"kind":   "yes",
-		"reason": nil,
-		"level":  capabilityLevel(key),
-	}
-	vm, ok := rawVal.(map[string]any)
-	if !ok {
-		return entry
-	}
-	if via := stringFromAnyMap(vm, "via"); via != "" {
-		entry["via"] = via
-	}
-	if rel := normalizeReliability(stringFromAnyMap(vm, "reliability", "fiabilite")); rel != "" {
-		entry["reliability"] = rel
-	}
-	if prec := stringFromAnyMap(vm, "precision"); prec != "" {
-		entry["precision"] = prec
-	}
-	if modes, ok := vm["modes"]; ok && modes != nil {
-		entry["modes"] = modes
-	}
-	return entry
-}
-
-func applyCapabilityScopeDeclaration(caps map[string]any, scope string, raw []byte, allowAnyScope bool) (declaredKeys map[string]bool) {
+func applyCapabilityScopeDeclaration(caps map[string]capabilityEntryJSON, scope string, raw []byte, allowAnyScope bool) (declaredKeys map[string]bool) {
 	declaredKeys = make(map[string]bool)
 	_, presentMap, missingMap, missingKindsMap, missingCodesMap := extractDeclarationParts(raw)
 	for k, rawVal := range presentMap {
@@ -391,62 +305,61 @@ func applyCapabilityScopeDeclaration(caps map[string]any, scope string, raw []by
 			continue
 		}
 		declaredKeys[k] = true
-		caps[k] = buildPresentCapabilityEntry(k, rawVal)
+		caps[k] = buildPresentCapabilityEntryFromRaw(k, rawVal)
 	}
 	for k, rawVal := range missingMap {
 		if !allowAnyScope && capabilityLevel(k) != scope {
 			continue
 		}
 		declaredKeys[k] = true
-		reason, _ := rawVal.(string)
-		kind := resolveMissingCapabilityKind(k, reason, missingKindsMap, missingCodesMap)
-		caps[k] = map[string]any{
-			"state":  "no",
-			"kind":   string(kind),
-			"reason": reason,
-			"level":  capabilityLevel(k),
-		}
+		var reason string
+		_ = json.Unmarshal(rawVal, &reason)
+		kind := resolveMissingCapabilityKindFromRaw(k, reason, missingKindsMap, missingCodesMap)
+		caps[k] = absentCapabilityEntry(string(kind), reason, capabilityLevel(k))
 	}
 	return declaredKeys
 }
 
-func extractCapabilitiesDeclarationMeta(sessionCaps []byte) (declObj any, sourceVal any) {
-	hostMap, presentMap, _ := extractDeclarationMaps(sessionCaps)
+func rawKeyNonNull(m map[string]json.RawMessage, keys ...string) bool {
+	for _, k := range keys {
+		if raw, ok := m[k]; ok && len(raw) > 0 && string(raw) != "null" {
+			return true
+		}
+	}
+	return false
+}
+
+func extractCapabilitiesDeclarationMeta(sessionCaps []byte) (*capabilityDeclarationJSON, *string) {
+	hostMap, presentMap, missingMap := extractDeclarationMaps(sessionCaps)
 	if hostMap == nil {
 		return nil, nil
 	}
-	toolVal := stringFromAnyMap(hostMap, "tool", "outil")
-	verVal := stringFromAnyMap(hostMap, "version")
-	declAt := stringFromAnyMap(hostMap, "declared_at", "declare_le")
+	toolVal := stringFromRawMap(hostMap, "tool", "outil")
+	verVal := stringFromRawMap(hostMap, "version")
+	declAt := stringFromRawMap(hostMap, "declared_at", "declare_le")
 	contractVal := hostMap["contract"]
-	if contractVal == nil {
+	if len(contractVal) == 0 || string(contractVal) == "null" {
 		contractVal = hostMap["contrat"]
 	}
-	if toolVal != "" || verVal != "" || declAt != "" || presentMap != nil || hostMap["missing"] != nil || hostMap["absentes"] != nil {
-		declObj = map[string]any{
-			"tool":        nullableString(toolVal),
-			"version":     nullableString(verVal),
-			"contract":    contractVal,
-			"declared_at": nullableString(declAt),
-		}
-		sourceVal = "connector"
+	if toolVal != "" || verVal != "" || declAt != "" || presentMap != nil || missingMap != nil || rawKeyNonNull(hostMap, "missing", "absentes") {
+		return &capabilityDeclarationJSON{
+			Contract:   contractVal,
+			DeclaredAt: nullableStrPtr(declAt),
+			Tool:       nullableStrPtr(toolVal),
+			Version:    nullableStrPtr(verVal),
+		}, ptrOf("connector")
 	}
-	return declObj, sourceVal
+	return nil, nil
 }
 
-func buildSessionEffectiveCapabilitiesFull(in effectiveCapabilitiesInput) (map[string]any, any, any) {
-	caps := defaultSessionCapabilitiesMap()
+func buildSessionEffectiveCapabilitiesFull(in effectiveCapabilitiesInput) (map[string]capabilityEntryJSON, *capabilityDeclarationJSON, *string) {
+	caps := defaultSessionCapabilities()
 	declObj, sourceVal := extractCapabilitiesDeclarationMeta(in.SessionCaps)
 
 	// Ended sessions have zero effective capabilities.
 	if in.EndedAt != nil {
 		for k := range caps {
-			caps[k] = map[string]any{
-				"state":  "no",
-				"kind":   string(apiv3.CapabilityUnavailable),
-				"reason": "session has ended",
-				"level":  "session",
-			}
+			caps[k] = codedAbsentCapabilityEntry(apiv3.CapabilityUnavailable, "session", domain.NoticeSessionEnded)
 		}
 		return caps, declObj, sourceVal
 	}
@@ -457,12 +370,7 @@ func buildSessionEffectiveCapabilitiesFull(in effectiveCapabilitiesInput) (map[s
 	if !in.HasAccount {
 		for k := range caps {
 			if capabilityLevel(k) == "tool_account" {
-				caps[k] = map[string]any{
-					"state":  "no",
-					"kind":   string(apiv3.CapabilityUnavailable),
-					"reason": "no account attached to this session",
-					"level":  "tool_account",
-				}
+				caps[k] = codedAbsentCapabilityEntry(apiv3.CapabilityUnavailable, "tool_account", domain.NoticeNoAccountAttached)
 			}
 		}
 	} else {
@@ -476,12 +384,7 @@ func buildSessionEffectiveCapabilitiesFull(in effectiveCapabilitiesInput) (map[s
 	// declaration did not already settle odea/session.wake.push (preserving
 	// explicit wake refusals such as IDE_TURN "receives on the next IDE turn").
 	if !sessionDeclared["odea/session.wake.push"] && in.Deliverer != nil && *in.Deliverer == "connector" {
-		caps["odea/session.wake.push"] = map[string]any{
-			"state":  "yes",
-			"kind":   "yes",
-			"reason": nil,
-			"level":  "session",
-		}
+		caps["odea/session.wake.push"] = presentCapabilityEntry("session")
 	}
 	return caps, declObj, sourceVal
 }

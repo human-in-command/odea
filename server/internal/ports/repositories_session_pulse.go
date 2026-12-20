@@ -3,6 +3,8 @@ package ports
 import (
 	"context"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // PulseAgentRow holds the agent and owning machine metadata needed by the
@@ -44,7 +46,7 @@ type PulseOpenSessionRow struct {
 	SessionKey        string
 	StartedAt         time.Time
 	LastSeenAt        time.Time
-	WakeMode          string
+	WakeMode          domain.WakeMode
 	Deliverer         *string
 	HeartbeatAt       *time.Time
 	PID               *int

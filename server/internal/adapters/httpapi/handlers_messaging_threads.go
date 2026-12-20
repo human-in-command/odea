@@ -64,7 +64,7 @@ func (rt *Router) handleLeaveThread(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, leaveThreadPayload{
 		ThreadID:        res.ThreadID,
 		Removed:         res.RemovedHandle,
-		Reason:          nullableString(res.Reason),
+		Reason:          nullableStrPtr(res.Reason),
 		SystemMessageID: res.SystemMessageID,
 	})
 }
@@ -165,7 +165,7 @@ func (rt *Router) handleReleaseAnnouncement(w http.ResponseWriter, r *http.Reque
 		ThreadID:  res.ThreadID,
 		Announcement: announcementReleasedJSON{
 			State:      "open",
-			ReleasedAt: nullableTime(res.ReleasedAt),
+			ReleasedAt: nullableTimeStr(res.ReleasedAt),
 			Team:       announcementTeamJSON{ID: res.TeamID, Name: res.TeamName},
 			Mine:       false,
 		},
@@ -261,10 +261,10 @@ func (rt *Router) handleListThreads(w http.ResponseWriter, r *http.Request) {
 	}
 	var page app.ThreadPage
 	var contexts map[int64]threadContext
-	var total any
+	var total *int
 	if contextMode == domain.SpaceKeyAll {
 		page, err = rt.deps.Messaging.ListThreads(r.Context(), actor, in)
-		total = page.Total
+		total = &page.Total
 	} else {
 		// Filtered: the exact total needs the context of every thread the list covers, so it
 		// is computed once per read of the list, on its first page (no cursor); later pages
@@ -282,7 +282,7 @@ func (rt *Router) handleListThreads(w http.ResponseWriter, r *http.Request) {
 		Items:      items,
 		Total:      total,
 		HasMore:    page.HasMore,
-		NextCursor: nullableString(page.NextCursor),
+		NextCursor: nullableStrPtr(page.NextCursor),
 		Thresholds: threadThresholdsJSON{
 			ThreadActiveMin: 10,
 			ThreadIdleMin:   60,
@@ -305,9 +305,9 @@ func (rt *Router) handleGetThread(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, rt.buildThreadDetailJSON(r.Context(), actor, detail))
 }
 
-func (rt *Router) listThreadsForContext(ctx context.Context, actor domain.Actor, in app.ListThreadsInput, contextMode string, afterID, beforeID int64) (app.ThreadPage, map[int64]threadContext, any, error) {
+func (rt *Router) listThreadsForContext(ctx context.Context, actor domain.Actor, in app.ListThreadsInput, contextMode string, afterID, beforeID int64) (app.ThreadPage, map[int64]threadContext, *int, error) {
 	var known map[int64]threadContext
-	var total any
+	var total *int
 	if afterID == 0 && beforeID == 0 {
 		ids, err := rt.deps.Messaging.ListThreadIDs(ctx, actor, in)
 		if err != nil {
@@ -320,7 +320,7 @@ func (rt *Router) listThreadsForContext(ctx context.Context, actor domain.Actor,
 				visible++
 			}
 		}
-		total = visible
+		total = &visible
 	}
 	page, contexts, err := rt.listThreadsInContext(ctx, actor, in, contextMode, known)
 	if err != nil {
@@ -374,7 +374,7 @@ func (rt *Router) handleInviteParticipant(w http.ResponseWriter, r *http.Request
 		WriteJSON(w, http.StatusAccepted, invitePendingPayload{
 			Pending:           true,
 			PendingInvitation: true,
-			Status:            "pending_owner_approval",
+			Status:            domain.InviteStatusPendingOwnerApproval,
 			InviteID:          res.PendingInvite.ID,
 			ThreadID:          threadID,
 			Participant: pendingParticipantJSON{
@@ -389,7 +389,7 @@ func (rt *Router) handleInviteParticipant(w http.ResponseWriter, r *http.Request
 		WriteJSON(w, http.StatusAccepted, inviteOfflinePayload{
 			Added:             false,
 			PendingInvitation: true,
-			Status:            "waiting_for_session",
+			Status:            domain.InviteStatusWaitingForSession,
 			InvitationID:      res.OfflineInvitationID,
 			ThreadID:          threadID,
 			ExpiresAt:         res.OfflineExpiresAt.UTC().Format(time.RFC3339),

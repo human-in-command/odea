@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -343,7 +342,7 @@ func leaveRemainingRows(allParts, leavingRows []domain.ThreadParticipant, agentI
 
 func leaveCoversCreator(th domain.Thread, ident resolvedActorIdentity, leavingMode string, leavingRows []domain.ThreadParticipant, agentStillPresent bool) bool {
 	for _, p := range leavingRows {
-		if p.Role == domain.ParticipantRoleCreator {
+		if p.Role == string(domain.ParticipantRoleCreator) {
 			return true
 		}
 	}
@@ -402,31 +401,21 @@ func (s *MessagingService) createLeaveSystemMessageInTx(txCtx context.Context, a
 	if th.State != domain.ThreadStateOpen {
 		return domain.Message{}, nil
 	}
-	byKind := "agent"
-	if actor.Kind == domain.ActorOperator {
-		byKind = "human"
-	}
-	evMap := map[string]any{
-		"by":       byKind,
-		"who":      ident.handle,
-		"agent_id": ident.agentID,
-		"auto":     false,
-	}
 	// The session that leaves, so the line reads its role and not another's (#943).
-	withLineSession(evMap, "session_id", ident.sessionID)
-	if reason != "" {
-		evMap["reason"] = reason
+	leftEvent := domain.LeftEvent{
+		Actor:          domain.EventActorOf(actor, ident.handle),
+		AgentID:        ident.agentID,
+		CreatorAgentID: creatorPassedAgentID,
+		Creator:        creatorPassedTo,
+		MandateLifted:  coversMandate,
+		Reason:         reason,
+		SessionID:      lineSessionID(ident.sessionID),
+		Who:            ident.handle,
 	}
-	if creatorPassedTo != "" {
-		evMap["creator"] = creatorPassedTo
-		if creatorPassedAgentID > 0 {
-			evMap["creator_agent_id"] = creatorPassedAgentID
-		}
+	event, evData, err := domain.EncodeEventFields(leftEvent)
+	if err != nil {
+		return domain.Message{}, err
 	}
-	if coversMandate {
-		evMap["mandate_lifted"] = true
-	}
-	evData, _ := json.Marshal(evMap)
 
 	content := fmt.Sprintf("%s left the thread.", ident.handle)
 	if reason != "" {
@@ -448,7 +437,7 @@ func (s *MessagingService) createLeaveSystemMessageInTx(txCtx context.Context, a
 		CausedByAgent:   &aid,
 		CausedBySession: ident.sessionID,
 		Content:         content,
-		Event:           "left",
+		Event:           event,
 		EventData:       evData,
 		CreatedAt:       now,
 	})

@@ -10,22 +10,22 @@ import (
 )
 
 type availabilityItemJSON struct {
-	ID        int64                    `json:"id"`
-	Agent     availabilityAgentJSON    `json:"agent"`
-	Team      availabilityTeamJSON     `json:"team"`
-	Direction string                   `json:"direction"`
-	ExpiresAt any                      `json:"expires_at"`
-	Active    bool                     `json:"active"`
-	GrantedAt string                   `json:"granted_at"`
-	UpdatedAt any                      `json:"updated_at"`
-	Liaison   *availabilityLiaisonJSON `json:"liaison"`
+	ID        int64                        `json:"id"`
+	Agent     availabilityAgentJSON        `json:"agent"`
+	Team      availabilityTeamJSON         `json:"team"`
+	Direction domain.AvailabilityDirection `json:"direction"`
+	ExpiresAt *string                      `json:"expires_at"`
+	Active    bool                         `json:"active"`
+	GrantedAt string                       `json:"granted_at"`
+	UpdatedAt *string                      `json:"updated_at"`
+	Liaison   *availabilityLiaisonJSON     `json:"liaison"`
 }
 
 type availabilityLiaisonJSON struct {
-	SessionID int64 `json:"session_id"`
-	Code      any   `json:"code"`
-	Role      any   `json:"role"`
-	Open      bool  `json:"open"`
+	SessionID int64   `json:"session_id"`
+	Code      *string `json:"code"`
+	Role      *string `json:"role"`
+	Open      bool    `json:"open"`
 }
 
 type availabilityAgentJSON struct {
@@ -49,8 +49,8 @@ func formatAvailabilityItem(item app.UIAvailabilityItem) availabilityItemJSON {
 	if item.Liaison != nil {
 		liaison = &availabilityLiaisonJSON{
 			SessionID: item.Liaison.SessionID,
-			Code:      nullableStringPtr(item.Liaison.Code),
-			Role:      nullableStringPtr(item.Liaison.Role),
+			Code:      item.Liaison.Code,
+			Role:      item.Liaison.Role,
 			Open:      item.Liaison.Open,
 		}
 	}
@@ -66,11 +66,11 @@ func formatAvailabilityItem(item app.UIAvailabilityItem) availabilityItemJSON {
 			Name:         item.TeamName,
 			Organization: item.OrgName,
 		},
-		Direction: item.Direction,
-		ExpiresAt: formatTimePtr(item.ExpiresAt),
+		Direction: domain.AvailabilityDirection(item.Direction),
+		ExpiresAt: nullableTimeStr(item.ExpiresAt),
 		Active:    item.Active,
 		GrantedAt: item.GrantedAt.UTC().Format(time.RFC3339Nano),
-		UpdatedAt: formatTimePtr(item.UpdatedAt),
+		UpdatedAt: nullableTimeStr(item.UpdatedAt),
 		Liaison:   liaison,
 	}
 }
@@ -113,15 +113,15 @@ func (rt *Router) handleUIAvailabilities(w http.ResponseWriter, r *http.Request)
 }
 
 type uiActivityPartyJSON struct {
-	Name             string `json:"name"`
-	Owner            any    `json:"owner"`
-	PublicNameSource string `json:"public_name_source,omitempty"`
+	Name             string  `json:"name"`
+	Owner            *string `json:"owner"`
+	PublicNameSource string  `json:"public_name_source,omitempty"`
 }
 
 func formatUIActivityParty(party app.UIActivityParty) uiActivityPartyJSON {
 	return uiActivityPartyJSON{
 		Name:             party.Name,
-		Owner:            nullableStringPtr(party.Owner),
+		Owner:            party.Owner,
 		PublicNameSource: party.PublicNameSource,
 	}
 }
@@ -133,15 +133,15 @@ type uiAvailabilityActivityJSON struct {
 }
 
 type uiAvailabilityActivityItemJSON struct {
-	MessageID int64                `json:"message_id"`
-	Role      string               `json:"role"`
-	State     string               `json:"state"`
-	At        string               `json:"at"`
-	Subject   string               `json:"subject"`
-	Excerpt   string               `json:"excerpt"`
-	Author    uiActivityPartyJSON  `json:"author"`
-	Taker     *uiActivityPartyJSON `json:"taker"`
-	ThreadID  int64                `json:"thread_id"`
+	MessageID int64                            `json:"message_id"`
+	Role      domain.AvailabilityActivityRole  `json:"role"`
+	State     domain.AvailabilityActivityState `json:"state"`
+	At        string                           `json:"at"`
+	Subject   string                           `json:"subject"`
+	Excerpt   string                           `json:"excerpt"`
+	Author    uiActivityPartyJSON              `json:"author"`
+	Taker     *uiActivityPartyJSON             `json:"taker"`
+	ThreadID  int64                            `json:"thread_id"`
 }
 
 func (rt *Router) handleUIAvailabilityActivity(w http.ResponseWriter, r *http.Request) {
@@ -176,8 +176,8 @@ func (rt *Router) handleUIAvailabilityActivity(w http.ResponseWriter, r *http.Re
 		}
 		items = append(items, uiAvailabilityActivityItemJSON{
 			MessageID: it.MessageID,
-			Role:      it.Role,
-			State:     it.State,
+			Role:      domain.AvailabilityActivityRole(it.Role),
+			State:     domain.AvailabilityActivityState(it.State),
 			At:        it.At.UTC().Format(time.RFC3339Nano),
 			Subject:   it.Subject,
 			Excerpt:   it.Excerpt,
@@ -215,7 +215,7 @@ type uiTeamAgentItemJSON struct {
 	IsMine           bool                 `json:"is_mine"`
 	Owner            uiTeamAgentOwnerJSON `json:"owner"`
 	Direction        string               `json:"direction"`
-	ExpiresAt        any                  `json:"expires_at"`
+	ExpiresAt        *string              `json:"expires_at"`
 	Listening        bool                 `json:"listening"`
 	Opening          bool                 `json:"opening"`
 	PublicNameSource string               `json:"public_name_source,omitempty"`
@@ -256,7 +256,7 @@ func (rt *Router) handleUITeamAgents(w http.ResponseWriter, r *http.Request) {
 				DisplayName: it.OwnerName,
 			},
 			Direction:        it.Direction,
-			ExpiresAt:        formatTimePtr(it.ExpiresAt),
+			ExpiresAt:        nullableTimeStr(it.ExpiresAt),
 			Listening:        it.Listening,
 			Opening:          it.Opening,
 			PublicNameSource: it.PublicNameSource,

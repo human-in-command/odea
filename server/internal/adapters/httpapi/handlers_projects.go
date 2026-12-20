@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
@@ -308,13 +307,13 @@ func (rt *Router) handleProjectsSummary(w http.ResponseWriter, r *http.Request) 
 			DisplayName:     it.DisplayName,
 			Title:           it.Title,
 			Mission:         it.Mission,
-			Status:          it.Status,
+			Status:          domain.ProjectStatus(it.Status),
 			ProjectKey:      it.ProjectKey,
 			CurrentVersion:  it.CurrentVersion,
-			ModifiedAt:      formatOptionalTime(it.ModifiedAt),
-			VerifiedAt:      formatOptionalTime(it.VerifiedAt),
+			ModifiedAt:      nullableTimeStr(it.ModifiedAt),
+			VerifiedAt:      nullableTimeStr(it.VerifiedAt),
 			Stale:           it.Stale,
-			Mark:            nullableStringJSON(it.Mark),
+			Mark:            nullableStrPtr(it.Mark),
 			OpenDriftsCount: it.OpenDriftsCount,
 			Spaces:          nonNilStrings(it.Spaces),
 			AllSpaces:       it.AllSpaces,
@@ -403,23 +402,23 @@ type projectListPayload struct {
 }
 
 type projectSummaryJSON struct {
-	ID              int64          `json:"id"`
-	CanonicalKey    string         `json:"canonical_key"`
-	KeyAliases      []string       `json:"key_aliases"`
-	DisplayName     string         `json:"display_name"`
-	Title           string         `json:"title"`
-	Mission         string         `json:"mission"`
-	Status          string         `json:"status"`
-	ProjectKey      *string        `json:"project_key"`
-	CurrentVersion  int            `json:"current_version"`
-	ModifiedAt      any            `json:"modified_at"`
-	VerifiedAt      any            `json:"verified_at"`
-	Stale           bool           `json:"stale"`
-	Mark            any            `json:"mark"`
-	OpenDriftsCount int            `json:"open_drifts_count"`
-	Spaces          []string       `json:"spaces"`
-	AllSpaces       bool           `json:"all_spaces"`
-	Presences       []presenceJSON `json:"presences"`
+	ID              int64                `json:"id"`
+	CanonicalKey    string               `json:"canonical_key"`
+	KeyAliases      []string             `json:"key_aliases"`
+	DisplayName     string               `json:"display_name"`
+	Title           string               `json:"title"`
+	Mission         string               `json:"mission"`
+	Status          domain.ProjectStatus `json:"status"`
+	ProjectKey      *string              `json:"project_key"`
+	CurrentVersion  int                  `json:"current_version"`
+	ModifiedAt      *string              `json:"modified_at"`
+	VerifiedAt      *string              `json:"verified_at"`
+	Stale           bool                 `json:"stale"`
+	Mark            *string              `json:"mark"`
+	OpenDriftsCount int                  `json:"open_drifts_count"`
+	Spaces          []string             `json:"spaces"`
+	AllSpaces       bool                 `json:"all_spaces"`
+	Presences       []presenceJSON       `json:"presences"`
 }
 
 type projectsSummaryPayload struct {
@@ -432,18 +431,4 @@ func nonNilStrings(in []string) []string {
 		return []string{}
 	}
 	return in
-}
-
-func formatOptionalTime(t *time.Time) any {
-	if t == nil {
-		return nil
-	}
-	return t.UTC().Format(time.RFC3339Nano)
-}
-
-func nullableStringJSON(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }

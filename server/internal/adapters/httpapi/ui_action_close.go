@@ -94,7 +94,7 @@ func (rt *Router) handleUICloseAction(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, r, rt.deps.Logger, domain.Conflict(apiv3.CodeAlreadyResolved, "Action is already seen or closed.", "Refresh the view."))
 			return
 		}
-		WriteJSON(w, http.StatusOK, uiCloseActionSeenResponse{ID: actionID, Type: actionType, State: domain.ActionStateRequested, Seen: true})
+		WriteJSON(w, http.StatusOK, uiCloseActionSeenResponse{ID: actionID, Type: actionType, State: domain.ActionState(domain.ActionStateRequested), Seen: true})
 		return
 	}
 	tag, err := rt.deps.DB.Exec(r.Context(), `
@@ -112,5 +112,5 @@ func (rt *Router) handleUICloseAction(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, domain.Conflict(apiv3.CodeAlreadyResolved, "Action is already closed.", "Refresh the view."))
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiCloseActionResponse{ID: actionID, Type: actionType, State: st, FinishedAt: uiActionFinishedAt(now)})
+	WriteJSON(w, http.StatusOK, uiCloseActionResponse{ID: actionID, Type: actionType, State: domain.ActionState(st), FinishedAt: uiActionFinishedAt(now)})
 }

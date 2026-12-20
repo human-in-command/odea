@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -50,7 +49,10 @@ func (s *UIService) RemindUIQuestion(ctx context.Context, actor domain.Actor, re
 	}
 	now := s.clock.Now().UTC()
 	at := now.Add(d)
-	eventData, _ := json.Marshal(map[string]any{"request_id": requestID, "remind_at": at.Format(time.RFC3339)})
+	_, eventData, err := domain.EncodeEventFields(domain.QuestionReminderEvent{RequestID: requestID, RemindAt: at.Format(time.RFC3339)})
+	if err != nil {
+		return RemindUIQuestionResult{}, err
+	}
 	msgID, err := s.repo.SetQuestionReminderTx(ctx, ports.SetQuestionReminderParams{
 		RequestID:         requestID,
 		UserID:            actor.UserID,

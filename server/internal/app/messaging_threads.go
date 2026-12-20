@@ -266,7 +266,7 @@ func (s *MessagingService) addCreateThreadParticipants(txCtx context.Context, th
 		ThreadID:  thread.ID,
 		AgentID:   creator.agentID,
 		SessionID: creator.sessionID,
-		Role:      domain.ParticipantRoleCreator,
+		Role:      string(domain.ParticipantRoleCreator),
 		JoinedAt:  now,
 		AddedBy:   &creator.agentID,
 		ReadsFrom: 0,
@@ -278,7 +278,7 @@ func (s *MessagingService) addCreateThreadParticipants(txCtx context.Context, th
 			ThreadID:  thread.ID,
 			AgentID:   t.agentID,
 			SessionID: t.sessionID,
-			Role:      domain.ParticipantRoleMember,
+			Role:      string(domain.ParticipantRoleMember),
 			JoinedAt:  now,
 			AddedBy:   &creator.agentID,
 			ReadsFrom: 0,
@@ -303,6 +303,10 @@ func (s *MessagingService) addCreateThreadParticipants(txCtx context.Context, th
 
 // openCreateThreadSystemMessage posts the thread-opened system message.
 func (s *MessagingService) openCreateThreadSystemMessage(txCtx context.Context, thread domain.Thread, creator resolvedActorIdentity, now time.Time) (domain.Message, error) {
+	event, eventData, err := domain.EncodeEventFields(domain.OpenedEvent{Actor: domain.AgentEventActor(creator.handle)})
+	if err != nil {
+		return domain.Message{}, err
+	}
 	sysMsg, err := s.repo.CreateMessage(txCtx, domain.Message{
 		ThreadID:        thread.ID,
 		OwnerUserID:     thread.OwnerUserID,
@@ -311,7 +315,8 @@ func (s *MessagingService) openCreateThreadSystemMessage(txCtx context.Context, 
 		CausedByAgent:   &creator.agentID,
 		CausedBySession: creator.sessionID,
 		Content:         fmt.Sprintf("Thread opened: %s", thread.Subject),
-		Event:           "opened",
+		Event:           event,
+		EventData:       eventData,
 		CreatedAt:       now,
 	})
 	if err != nil {

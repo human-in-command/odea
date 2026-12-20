@@ -31,17 +31,17 @@ type detailParticipantsBuilder struct {
 type detailSessionFields struct {
 	code, role     *string
 	endedAt        *string
-	capabilities   any
+	capabilities   *sessionCapabilitiesSummaryJSON
 	metrics        sessionMetricsView
 	model, effort  *string
-	level          any
+	level          *string
 	requestedLevel *string
-	warning        *string
-	state          any
+	warningCode    *string
+	state          *string
 	answer         *sessionAnswerView
-	activity       any
+	activity       *sessionActivityView
 	inTurn         *bool
-	presence       any
+	presence       threadDetailPresence
 	presenceNote   *string
 	presenceAt     *string
 }
@@ -90,7 +90,7 @@ func (b *detailParticipantsBuilder) participants(sorted []domain.ThreadParticipa
 			meParticipant = true
 			isExact := p.SessionID != nil && *p.SessionID == b.actor.SessionID
 			if isExact || !callerExactSessionMatch {
-				callerMe = threadCallerResponse{Participant: true, ReadsFrom: ptrOf(p.ReadsFrom), Role: ptrOf(p.Role)}
+				callerMe = threadCallerResponse{Participant: true, ReadsFrom: ptrOf(p.ReadsFrom), Role: ptrOf(domain.ParticipantRole(p.Role))}
 				if isExact {
 					callerExactSessionMatch = true
 				}
@@ -157,13 +157,13 @@ func (b *detailParticipantsBuilder) participant(p domain.ThreadParticipant) (thr
 		ReadsFrom:      p.ReadsFrom,
 		Repo:           &repo,
 		RequestedLevel: sess.requestedLevel,
-		Role:           p.Role,
+		Role:           domain.ParticipantRole(p.Role),
 		SessionCode:    sess.code,
 		SessionEndedAt: sess.endedAt,
 		SessionID:      p.SessionID,
 		SessionRole:    sess.role,
 		State:          sess.state,
-		Warning:        sess.warning,
+		WarningCode:    sess.warningCode,
 	}
 	if isForeign {
 		resp.Machine, resp.Repo = nil, nil
@@ -224,7 +224,7 @@ func (b *detailParticipantsBuilder) maskForeign(resp *threadDetailParticipantRes
 	resp.Model = nil
 	resp.Effort = nil
 	resp.Level = nil
-	resp.Warning = nil
+	resp.WarningCode = nil
 	resp.Name = ident.publicNameForForeign()
 	if resp.AddedBy != nil {
 		if cIdent, ok := b.agentsMap[b.th.CreatedBy]; ok && isForeignOwner(b.actor.UserID, cIdent.OwnerUserID) && !isHumanAgentType(cIdent.AgentType) {
@@ -275,8 +275,9 @@ func (b *detailParticipantsBuilder) sessionFields(p domain.ThreadParticipant, id
 	}
 	si, ok := b.sessMap[*p.SessionID]
 	if !ok {
-		f.capabilities = parseSessionCapabilitiesSummary(nil, false)
-		f.warning = ptrOf(noPushDelivererWarning)
+		summary := parseSessionCapabilitiesSummary(nil, false)
+		f.capabilities = &summary
+		f.warningCode = ptrOf(string(domain.NoticeNoPushDeliverer))
 		return f
 	}
 	f.code = nullableStrPtr(si.code)
@@ -288,11 +289,13 @@ func (b *detailParticipantsBuilder) sessionFields(p domain.ThreadParticipant, id
 	if partOID == 0 {
 		partOID = p.OwnerUserID
 	}
-	f.level = resolvedSessionLevelVal(p.AgentType, si.model, effortStringFromVal(si.reasoning), b.levelChoicesByOwner[partOID], b.levelOverridesByOwner[partOID])
+	f.level = resolvedSessionLevelPtr(p.AgentType, si.model, effortStringFromVal(si.reasoning), b.levelChoicesByOwner[partOID], b.levelOverridesByOwner[partOID])
 	f.requestedLevel = nullableStrPtr(b.requestedLevels[*p.SessionID])
 	var inTurn *bool
 	if si.presence != nil {
-		f.presence = nullableString(si.presence.Presence)
+		if si.presence.Presence != "" {
+			f.presence = presenceString(si.presence.Presence)
+		}
 		f.presenceNote = nullableStrPtr(si.presence.PresenceNote)
 		f.presenceAt = nullableTimeStr(si.presence.PresenceAt)
 		inTurn = si.presence.InTurn
@@ -302,7 +305,7 @@ func (b *detailParticipantsBuilder) sessionFields(p domain.ThreadParticipant, id
 		LastSeenAt: &si.lastSeenAt, Presence: si.presence,
 		HasDisconnection: si.hasDisconnection, DeliveryBlocked: si.deliveryBlocked,
 	}, b.deliveryStates[*p.SessionID]))
-	f.state = answer.State
+	f.state = ptrOf(answer.State)
 	f.answer = sessionAnswerJSON(answer)
 	activity, actInTurn := buildSessionActivityView(b.now, si.endedAt, si.presence, si.caps)
 	f.activity = activity
@@ -328,18 +331,16 @@ func (b *detailParticipantsBuilder) sessionFields(p domain.ThreadParticipant, id
 		for _, k := range defaultSessionCapabilityKeys {
 			noMap[k] = "session has ended"
 		}
-		f.capabilities = map[string]any{"yes": []string{}, "no": noMap}
+		f.capabilities = &sessionCapabilitiesSummaryJSON{No: noMap, Yes: []string{}}
 	} else {
-		f.capabilities = parseSessionCapabilitiesSummary(si.caps, hasDeliverer)
+		summary := parseSessionCapabilitiesSummary(si.caps, hasDeliverer)
+		f.capabilities = &summary
 	}
 	if si.endedAt == nil && !hasDeliverer {
-		f.warning = ptrOf(noPushDelivererWarning)
+		f.warningCode = ptrOf(string(domain.NoticeNoPushDeliverer))
 	}
 	return f
 }
-
-// noPushDelivererWarning is what a live session with no push deliverer shows.
-const noPushDelivererWarning = "Session has no active push deliverer."
 
 // addHumanPresence gives the human participants their presence and the time of
 // their last message in the thread.
@@ -354,7 +355,9 @@ func (rt *Router) addHumanPresence(ctx context.Context, viewerUserID, threadID i
 			continue
 		}
 		uid := *parts[i].UserID
-		parts[i].Presence = pres[uid]
+		if p := pres[uid]; p != nil {
+			parts[i].Presence = p
+		}
 		var lmPtr *time.Time
 		if at, hasMsg := lastMsgs[uid]; hasMsg {
 			lmPtr = &at

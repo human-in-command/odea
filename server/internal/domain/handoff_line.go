@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -46,96 +47,95 @@ type HandoffSetup struct {
 	Effort string
 }
 
-// HandoffEventData builds the data of the handoff line of a thread: what
+// HandoffEventData builds the detail of the handoff line of a thread: what
 // started the handoff, what changes, and the reason. What is not known is
-// left out.
-func HandoffEventData(h Handoff, requester string, before, after HandoffSetup, creditSwitch bool) map[string]any {
-	out := map[string]any{
-		"by":                     "handoff",
-		"handoff_id":             h.ID,
-		"predecessor_session_id": h.SessionID,
-		"trigger":                h.TriggerKind,
+// left out. The caller adds the stage, the predecessor and the successor.
+func HandoffEventData(h Handoff, requester string, before, after HandoffSetup, creditSwitch bool) HandoffDetail {
+	out := HandoffDetail{
+		HandoffID:            h.ID,
+		PredecessorSessionID: h.SessionID,
+		Trigger:              h.TriggerKind,
 	}
 	switch {
 	case creditSwitch:
-		out["account_switch"] = true
+		out.AccountSwitch = true
 	case h.TriggerKind == HandoffTriggerAuto, h.TriggerKind == HandoffTriggerHibernate:
 		if h.TriggerContext != nil && h.TriggerThreshold != nil {
-			out["context"] = *h.TriggerContext
-			out["threshold"] = *h.TriggerThreshold
+			ctx, threshold := *h.TriggerContext, *h.TriggerThreshold
+			out.Context = &ctx
+			out.Threshold = &threshold
 		}
 	default:
-		if h.RequesterKind == "agent" || h.RequesterKind == "human" {
-			out["requested_by"] = h.RequesterKind
+		if h.RequesterKind == RequesterKindAgent || h.RequesterKind == RequesterKindHuman {
+			out.RequestedBy = string(h.RequesterKind)
 			// The session that asked for its own handoff needs no name.
 			if requester != "" && (h.RequesterSessionID == nil || *h.RequesterSessionID != h.SessionID) {
-				out["requester"] = requester
+				out.Requester = requester
 			}
 		}
 		if reason := strings.Join(strings.Fields(h.Reason), " "); reason != "" {
-			out["reason"] = truncateRunes(reason, HandoffReasonMax)
+			out.Reason = truncateRunes(reason, HandoffReasonMax)
 		}
 	}
-	changes := map[string]any{}
+	changes := map[string][2]string{}
 	if before.Tool != "" && after.Tool != "" && !strings.EqualFold(before.Tool, after.Tool) {
-		changes["tool"] = []string{before.Tool, after.Tool}
+		changes["tool"] = [2]string{before.Tool, after.Tool}
 	}
 	if before.Model != "" && after.Model != "" && CanonicalModelID(before.Model) != CanonicalModelID(after.Model) {
-		changes["model"] = []string{before.Model, after.Model}
+		changes["model"] = [2]string{before.Model, after.Model}
 	}
 	if before.Effort != "" && after.Effort != "" && !strings.EqualFold(before.Effort, after.Effort) {
-		changes["effort"] = []string{before.Effort, after.Effort}
+		changes["effort"] = [2]string{before.Effort, after.Effort}
 	}
 	if len(changes) > 0 {
-		out["changes"] = changes
+		out.Changes = changes
 	}
 	return out
 }
 
-// handoffLineShared are the fields of a handoff line anyone in the thread reads:
-// which session handed off, its lifecycle stage, and which session took over.
-// The second half names older lines.
-var handoffLineShared = []string{
-	"by", "stage", "hibernated", "predecessor", "predecessor_session_id", "invited", "successor_session_id",
-	"par", "ancienne", "releve",
-}
-
 // IsHandoffLine reports whether the data of a system line is a handoff's.
 func IsHandoffLine(data map[string]any) bool {
-	return data["by"] == "handoff" || data["par"] == "relais"
+	return data["cause"] == string(InviteCauseHandoff)
 }
 
 // HandoffLineID is the handoff a line is about, 0 when the line does not say.
 func HandoffLineID(data map[string]any) int64 {
-	id, _ := lineID(data, "handoff_id", "relais_id")
+	nested, _ := data["handoff"].(map[string]any)
+	id, _ := lineID(nested, "handoff_id")
 	return id
 }
 
-// SharedHandoffLine keeps of a handoff line what anyone in the thread reads.
-func SharedHandoffLine(data map[string]any) (content string, shared map[string]any) {
-	shared = make(map[string]any, len(handoffLineShared))
-	for _, k := range handoffLineShared {
-		if v, ok := data[k]; ok {
-			shared[k] = v
-		}
+// SharedHandoffLine is the handoff line anyone in the thread reads: which session
+// handed off, its lifecycle stage and which session took over. It is an invited
+// event whose actor is Odea without a name, so nothing else of the line leaves.
+func SharedHandoffLine(data map[string]any) (content string, shared InvitedEvent) {
+	var detail HandoffDetail
+	if raw, err := json.Marshal(data["handoff"]); err == nil {
+		_ = json.Unmarshal(raw, &detail)
 	}
-	text := func(keys ...string) string {
-		for _, k := range keys {
-			if v, _ := shared[k].(string); v != "" {
-				return v
-			}
+	kept := HandoffDetail{
+		Hibernated:           detail.Hibernated,
+		Predecessor:          detail.Predecessor,
+		PredecessorSessionID: detail.PredecessorSessionID,
+		Stage:                detail.Stage,
+		Successor:            detail.Successor,
+		SuccessorSessionID:   detail.SuccessorSessionID,
+	}
+	shared = InvitedEvent{Actor: EventActor{Kind: EventActorSystem}, Cause: InviteCauseHandoff, Handoff: &kept}
+	text := func(v string) string {
+		if v != "" {
+			return v
 		}
 		return "a session"
 	}
-	pred := text("predecessor", "ancienne")
-	switch stage, _ := shared["stage"].(string); stage {
+	pred := text(kept.Predecessor)
+	switch kept.Stage {
 	case HandoffLineStageNoteDeposited:
-		hib, _ := shared["hibernated"].(bool)
-		return HandoffNoteDepositedContent(pred, hib), shared
+		return HandoffNoteDepositedContent(pred, kept.Hibernated), shared
 	case HandoffLineStageLaunchRequested:
 		return HandoffLaunchRequestedContent(pred), shared
 	default:
-		return HandoffLineContent(pred, text("invited", "releve")), shared
+		return HandoffLineContent(pred, text(kept.Successor)), shared
 	}
 }
 

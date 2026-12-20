@@ -159,11 +159,19 @@ func (s *ContentService) DepositGatewayDocument(ctx context.Context, actor domai
 		if err != nil {
 			return err
 		}
-		ev := "document"
 		dID := created.ID
 		aID := gw.AgentID
 		msgText := fmt.Sprintf("Document %q deposited by guest %s", title, gw.Name)
-		if _, err := s.repo.AppendThreadMessage(txCtx, thread, "system", nil, nil, &aID, nil, msgText, &dID, &ev, now); err != nil {
+		ev, evData, err := domain.EncodeEventFields(domain.DocumentEvent{
+			Actor:      domain.EventActor{Kind: domain.EventActorGateway, Name: gw.Name},
+			DocumentID: dID,
+			ThreadID:   gw.ThreadID,
+			Title:      title,
+		})
+		if err != nil {
+			return err
+		}
+		if _, err := s.repo.AppendThreadMessage(txCtx, thread, "system", nil, nil, &aID, nil, msgText, &dID, &ev, evData, now); err != nil {
 			return err
 		}
 		doc = created

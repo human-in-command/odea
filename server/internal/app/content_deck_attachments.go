@@ -313,24 +313,27 @@ func (s *ContentService) announceDeckAttachment(ctx context.Context, targetThrea
 	if err != nil {
 		return 0, err
 	}
-	eventData := map[string]any{
-		"action":                "attach",
-		"document":              deckID,
-		"titre":                 info.Title,
-		"fil":                   targetThreadID,
-		"origin_thread_id":      info.OriginThread.ID,
-		"access_mode":           accessMode,
-		"effective_access_mode": effectiveMode,
-		"qui":                   whoName,
-		"par":                   par,
-		"travail":               true,
+	attachEvent := domain.DocumentEvent{
+		AccessMode:          accessMode,
+		Action:              domain.DocumentActionAttach,
+		Actor:               domain.NamedEventActor(par, whoName),
+		Deck:                true,
+		DocumentID:          deckID,
+		EffectiveAccessMode: effectiveMode,
+		OriginThreadID:      info.OriginThread.ID,
+		ThreadID:            targetThreadID,
+		Title:               info.Title,
 	}
 	content := fmt.Sprintf("%s attached document #%d %q (origin: thread #%d)", whoName, deckID, info.Title, info.OriginThread.ID)
 	if effectiveMode == domain.DeckAccessModeRead {
 		content += " [read-only]"
 	}
+	event, rawEventData, err := domain.EncodeEventFields(attachEvent)
+	if err != nil {
+		return 0, err
+	}
 	return s.repo.AppendThreadSystemMessage(
-		ctx, targetSummary, actorAgentID, actorSessionID, content, "document", eventData, now,
+		ctx, targetSummary, actorAgentID, actorSessionID, content, event, rawEventData, now,
 	)
 }
 
@@ -362,19 +365,22 @@ func (s *ContentService) announceDeckDetachment(ctx context.Context, actor domai
 	if err != nil {
 		return 0, err
 	}
-	eventData := map[string]any{
-		"action":           "detach",
-		"document":         deckID,
-		"titre":            info.Title,
-		"fil":              targetThreadID,
-		"origin_thread_id": info.OriginThread.ID,
-		"qui":              whoName,
-		"par":              par,
-		"travail":          true,
+	detachEvent := domain.DocumentEvent{
+		Action:         domain.DocumentActionDetach,
+		Actor:          domain.NamedEventActor(par, whoName),
+		Deck:           true,
+		DocumentID:     deckID,
+		OriginThreadID: info.OriginThread.ID,
+		ThreadID:       targetThreadID,
+		Title:          info.Title,
 	}
 	content := fmt.Sprintf("%s detached document #%d %q from this thread", whoName, deckID, info.Title)
+	event, rawEventData, err := domain.EncodeEventFields(detachEvent)
+	if err != nil {
+		return 0, err
+	}
 	return s.repo.AppendThreadSystemMessage(
-		ctx, targetSummary, actorAgentID, actorSessionID, content, "document", eventData, now,
+		ctx, targetSummary, actorAgentID, actorSessionID, content, event, rawEventData, now,
 	)
 }
 

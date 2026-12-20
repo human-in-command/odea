@@ -54,11 +54,11 @@ export function formWakeup(t) {
     closeX);
 
   // -- 3 tabs by intent
-  const TABS = [
+  const TABS = /** @type {Array<[string, string, () => SVGSVGElement]>} */ ([
     ['dans', 'rev.tab_in', icIn],
     ['date', 'rev.tab_at', icCalendar],
     ['recurrent', 'rev.tab_recurring', icLoop],
-  ];
+  ]);
   const tabsBtn = TABS.map(([id, label, icFn]) => h('button', {
     class: 'rev-tab', type: 'button', dataset: { onglet: id },
     'aria-pressed': String(id === 'dans'),

@@ -42,7 +42,7 @@ export function exhaustedFailureText(d) {
 
 /** The cause of a failure, then what to do when Odea knows it. */
 export function failureReason(d) {
-  const reason = String(d.reason || d.raison || '').trim();
+  const reason = String(d.reason || '').trim();
   if (d.sign_in) {
     const what = tp('ev.sign_in_again', { outil: d.tool || '', suite: d.machine ? tp('ev.on_machine', { machine: d.machine }) : '' });
     return reason ? `${reason}. ${what}` : what;

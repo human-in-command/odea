@@ -141,11 +141,15 @@ func (rt *Router) prepareUIFileDocumentInputs(
 				item.RecordNotification = true
 				content, eventData, emit := buildDeckReviewExitMessage(prep.thread.ID, prep.deck, whoName, prep.remarks)
 				if emit {
+					_, rawEventData, err := domain.EncodeEventFields(eventData)
+					if err != nil {
+						return nil, fmt.Errorf("encode review exit event: %w", err)
+					}
 					item.SystemMessage = &app.UIDeckSystemMessage{
 						Thread:        prep.thread,
 						CausedByAgent: humanAgentID,
 						Content:       content,
-						EventData:     eventData,
+						EventData:     rawEventData,
 					}
 				}
 			} else if notifyImmediate {

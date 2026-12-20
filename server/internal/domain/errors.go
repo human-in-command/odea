@@ -11,6 +11,7 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"odea/shared/apiv3"
 )
@@ -174,6 +175,17 @@ func (r *Refusal) WithDetails(details map[string]any) *Refusal {
 			cp.Details[k] = v
 		}
 	}
+	return &cp
+}
+
+// WithDetail returns a shallow copy of the refusal with one structured detail entry.
+func (r *Refusal) WithDetail(key string, value any) *Refusal {
+	cp := *r
+	cp.Details = make(map[string]any, len(r.Details)+1)
+	for k, v := range r.Details {
+		cp.Details[k] = v
+	}
+	cp.Details[key] = value
 	return &cp
 }
 
@@ -389,4 +401,18 @@ func genericInternalError() apiv3.ErrorResponse {
 		"An unexpected internal error occurred.",
 		"Retry later or contact an operator if the problem persists.",
 	)
+}
+
+// StaleBlockVersion returns the 409 Conflict refusal for an optimistic-lock
+// version mismatch on a block edit, with the current version metadata.
+func StaleBlockVersion(currentVersion int, currentBy string, updatedAt time.Time) *Refusal {
+	return Conflict(
+		apiv3.CodeStaleVersion,
+		"Block version mismatch.",
+		"Reload the block and retry with its current version.",
+	).WithDetails(map[string]any{
+		"current_version": currentVersion,
+		"current_by":      currentBy,
+		"current_at":      updatedAt.UTC().Format(time.RFC3339Nano),
+	})
 }

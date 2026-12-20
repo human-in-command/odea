@@ -1,6 +1,76 @@
 package httpapi
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
+
+// optionalNull is a JSON field that is absent in its zero value, null when set
+// with nil, or the marshaled value of T. Used with `,omitzero`.
+type optionalNull[T any] struct {
+	set   bool
+	value *T
+}
+
+func optValue[T any](v T) optionalNull[T] { return optionalNull[T]{set: true, value: &v} }
+
+func optNull[T any]() optionalNull[T] { return optionalNull[T]{set: true} }
+
+func optPtr[T any](p *T) optionalNull[T] {
+	if p == nil {
+		return optNull[T]()
+	}
+	v := *p
+	return optValue(v)
+}
+
+// IsZero reports whether the field should be omitted under `,omitzero`.
+func (o optionalNull[T]) IsZero() bool { return !o.set }
+
+// MarshalJSON writes null when set without a value, or the JSON encoding of T.
+func (o optionalNull[T]) MarshalJSON() ([]byte, error) {
+	if o.value == nil {
+		return []byte("null"), nil
+	}
+	return json.Marshal(*o.value)
+}
+
+// WebContractType declares the TypeScript shape MarshalJSON writes, for
+// odea-webcontract: "%s | null" is instantiated with the type argument.
+func (optionalNull[T]) WebContractType() string { return "%s | null" }
+
+// decodeJSONStringPtr decodes a JSON string into *string, returning nil for
+// empty, null, or non-string values.
+func decodeJSONStringPtr(raw json.RawMessage) *string {
+	if len(raw) == 0 {
+		return nil
+	}
+	var s *string
+	if json.Unmarshal(raw, &s) != nil {
+		return nil
+	}
+	return s
+}
+
+// decodeStringSlice decodes a JSON array of strings per element, returning a
+// non-nil empty slice when raw is empty, null, or invalid.
+func decodeStringSlice(raw []byte) []string {
+	if len(raw) == 0 {
+		return []string{}
+	}
+	var items []json.RawMessage
+	if json.Unmarshal(raw, &items) != nil || items == nil {
+		return []string{}
+	}
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		var s string
+		if json.Unmarshal(it, &s) == nil {
+			out = append(out, s)
+		}
+	}
+	return out
+}
 
 // derefStrPtr is shared by the UI handlers of several files (quotas, pulse,
 // machines, content…): it lives here, in one small named file, not in whichever
@@ -27,10 +97,34 @@ func nullableStrPtr(s string) *string {
 
 // nullableTimeStr is the typed twin of nullableTime: nil stays nil, otherwise
 // the RFC3339Nano text, so dates on the wire keep their exact text form.
+// nullableTimeStr is the typed twin of nullableTime: nil stays nil, otherwise
+// the RFC3339Nano text, so dates on the wire keep their exact text form.
 func nullableTimeStr(t *time.Time) *string {
 	if t == nil {
 		return nil
 	}
 	s := t.UTC().Format(time.RFC3339Nano)
 	return &s
+}
+
+// canonicalRawJSON decodes raw JSON into any and re-encodes it, preserving
+// alphabetical map key order, compact whitespace, and float64 formatting;
+// invalid, empty, or JSON-null input returns nil so omitempty fields stay
+// absent instead of rendering "null".
+func canonicalRawJSON(raw []byte) json.RawMessage {
+	if len(raw) == 0 {
+		return nil
+	}
+	var v any
+	if json.Unmarshal(raw, &v) != nil {
+		return nil
+	}
+	if v == nil {
+		return nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	return json.RawMessage(b)
 }

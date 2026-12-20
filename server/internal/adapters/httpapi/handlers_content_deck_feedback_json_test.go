@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"odea/server/internal/domain"
@@ -50,19 +51,22 @@ func TestBuildDeckFeedbackMessage(t *testing.T) {
 	if content != wantContent {
 		t.Errorf("content changed\n got: %q\nwant: %q", content, wantContent)
 	}
-	raw, _ := json.Marshal(data)
-	wantData := `{"detail":"- **Remarks (1)**:\n  - Global: Seule","document":5,"fil":20,"par":"humain","qui":"Louis","resume":"1 remark","retours":true,"round":1,"titre":"Plan","travail":true}`
-	if string(raw) != wantData {
-		t.Errorf("event data changed\n got: %s\nwant: %s", raw, wantData)
+	want := domain.DocumentEvent{
+		Actor: domain.HumanEventActor("Louis"), Deck: true, Detail: "- **Remarks (1)**:\n  - Global: Seule", DocumentID: 5,
+		Feedback: true, Round: 1, Summary: "1 remark", ThreadID: 20, Title: "Plan",
+	}
+	if !reflect.DeepEqual(data, want) {
+		t.Errorf("event changed\n got: %+v\nwant: %+v", data, want)
 	}
 
 	content, data = buildDeckFeedbackMessage(20, domain.Deck{ID: 5, Title: "Plan", Round: 3}, "Louis", nil)
 	if want := "Louis sent feedback on \"Plan\" — odea deck read 20 5"; content != want {
 		t.Errorf("empty content changed\n got: %q\nwant: %q", content, want)
 	}
-	raw, _ = json.Marshal(data)
-	wantData = `{"document":5,"fil":20,"par":"humain","qui":"Louis","retours":true,"round":3,"titre":"Plan","travail":true}`
-	if string(raw) != wantData {
-		t.Errorf("empty event data changed\n got: %s\nwant: %s", raw, wantData)
+	want = domain.DocumentEvent{
+		Actor: domain.HumanEventActor("Louis"), Deck: true, DocumentID: 5, Feedback: true, Round: 3, ThreadID: 20, Title: "Plan",
+	}
+	if !reflect.DeepEqual(data, want) {
+		t.Errorf("empty event changed\n got: %+v\nwant: %+v", data, want)
 	}
 }

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -42,7 +43,7 @@ type ReplaceDocumentResult struct {
 type DocumentSystemEvent struct {
 	CausedByAgent int64
 	Content       string
-	EventData     map[string]any
+	EventData     json.RawMessage
 	Now           time.Time
 }
 
@@ -123,11 +124,19 @@ func (s *ContentService) DepositDocument(ctx context.Context, actor domain.Actor
 		if err != nil {
 			return err
 		}
-		ev := "document"
 		docID := created.ID
 		msgText := fmt.Sprintf("Document %q deposited by %s", title, actor.Handle())
+		ev, evData, err := domain.EncodeEventFields(domain.DocumentEvent{
+			Actor:      domain.AgentEventActor(actor.Handle()),
+			DocumentID: docID,
+			ThreadID:   threadID,
+			Title:      title,
+		})
+		if err != nil {
+			return err
+		}
 		if _, err := s.repo.AppendThreadMessage(
-			txCtx, thread, "system", nil, nil, &agentID, &sessID, msgText, &docID, &ev, now,
+			txCtx, thread, "system", nil, nil, &agentID, &sessID, msgText, &docID, &ev, evData, now,
 		); err != nil {
 			return err
 		}
@@ -226,11 +235,21 @@ func (s *ContentService) replaceDocumentCurrent(ctx context.Context, actor domai
 
 // appendDocumentVersionMessage records the system line of a published version.
 func (s *ContentService) appendDocumentVersionMessage(ctx context.Context, thread domain.ThreadSummary, actor domain.Actor, agentID, sessID int64, updated domain.Document, now time.Time) (int64, error) {
-	ev := "document"
 	dID := updated.ID
 	msgText := fmt.Sprintf("%s updated %q (v%d)", actor.Handle(), updated.Title, updated.Version)
+	version := updated.Version
+	ev, evData, err := domain.EncodeEventFields(domain.DocumentEvent{
+		Actor:      domain.AgentEventActor(actor.Handle()),
+		DocumentID: dID,
+		ThreadID:   thread.ID,
+		Title:      updated.Title,
+		Version:    &version,
+	})
+	if err != nil {
+		return 0, err
+	}
 	return s.repo.AppendThreadMessage(
-		ctx, thread, "system", nil, nil, &agentID, &sessID, msgText, &dID, &ev, now,
+		ctx, thread, "system", nil, nil, &agentID, &sessID, msgText, &dID, &ev, evData, now,
 	)
 }
 

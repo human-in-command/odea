@@ -64,7 +64,7 @@ type parsedConnectorAck struct {
 	sessionID int64
 	msgCur    int64
 	bcCur     int64
-	wakeMode  string
+	wakeMode  domain.WakeMode
 }
 
 // parseConnectorAcks deduplicates valid acks by session_id (largest
@@ -374,11 +374,14 @@ func (s *OrchestrationService) recordAnnounceTurnWait(ctx context.Context, sess 
 func (s *OrchestrationService) createAnnounceTurnWaitInTx(txCtx context.Context, sess domain.SessionDetail, th domain.Thread, messageIDs []int64, since, now time.Time) (int64, error) {
 	sid := sess.ID
 	aid := sess.AgentID
-	eventData, _ := json.Marshal(map[string]any{
-		"session_id":  sess.ID,
-		"message_ids": messageIDs,
-		"since":       since.UTC().Format(time.RFC3339),
+	waitEvent, eventData, err := domain.EncodeEventFields(domain.WaitingTurnEvent{
+		MessageIDs: messageIDs,
+		SessionID:  sess.ID,
+		Since:      since.UTC().Format(time.RFC3339),
 	})
+	if err != nil {
+		return 0, err
+	}
 	lineText := fmt.Sprintf("⏳ %s (%s) is busy with a turn — %d message(s) waiting for delivery.", sess.Handle(), sess.Code, len(messageIDs))
 	createdMsg, err := s.messaging.repo.CreateMessage(txCtx, domain.Message{
 		ThreadID:        th.ID,
@@ -388,7 +391,7 @@ func (s *OrchestrationService) createAnnounceTurnWaitInTx(txCtx context.Context,
 		CausedByAgent:   &aid,
 		CausedBySession: &sid,
 		Content:         lineText,
-		Event:           "waiting_turn",
+		Event:           waitEvent,
 		EventData:       eventData,
 		CreatedAt:       now,
 	})

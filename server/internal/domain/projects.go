@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"regexp"
 	"time"
 )
@@ -92,22 +93,22 @@ type ReferenceEntry struct {
 
 // ShowableSheet holds the externally showable fields of a repository sheet.
 type ShowableSheet struct {
-	Title            string   `json:"title"`
-	Mission          string   `json:"mission"`
-	Purpose          string   `json:"purpose"`
-	WhatToAsk        []string `json:"what_to_ask"`
-	Responsibilities string   `json:"responsibilities"`
-	OutOfScope       []string `json:"out_of_scope"`
-	Status           string   `json:"status,omitempty"`
+	Title            string        `json:"title"`
+	Mission          string        `json:"mission"`
+	Purpose          string        `json:"purpose"`
+	WhatToAsk        []string      `json:"what_to_ask"`
+	Responsibilities string        `json:"responsibilities"`
+	OutOfScope       []string      `json:"out_of_scope"`
+	Status           ProjectStatus `json:"status,omitempty"`
 }
 
 // PreflightIssue describes one violation detected by the anti-leak pre-flight check.
 type PreflightIssue struct {
-	Field      string `json:"field"`
-	Kind       string `json:"kind"`
-	Matched    string `json:"matched"`
-	Message    string `json:"message"`
-	Suggestion string `json:"suggestion"`
+	Field      string             `json:"field"`
+	Kind       PreflightIssueKind `json:"kind"`
+	Matched    string             `json:"matched"`
+	Message    string             `json:"message"`
+	Suggestion string             `json:"suggestion"`
 }
 
 // RepositorySheetVersion is a versioned snapshot of a repository sheet.
@@ -163,11 +164,58 @@ type RepositoryPresence struct {
 	MachineOnline bool
 }
 
+// SheetDiffValue holds a before/after value in a SheetDiffEntry: string,
+// []string, []diffReference, or null (plus any legacy stored JSON).
+type SheetDiffValue struct {
+	raw json.RawMessage
+}
+
+// NewSheetDiffValue wraps a typed diff value for JSON serialization.
+func NewSheetDiffValue(v any) SheetDiffValue {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return SheetDiffValue{raw: json.RawMessage("null")}
+	}
+	return SheetDiffValue{raw: b}
+}
+
+// Raw returns the underlying JSON bytes of the diff value.
+func (v SheetDiffValue) Raw() json.RawMessage { return v.raw }
+
+// MarshalJSON encodes the stored JSON value, or null when unset.
+func (v SheetDiffValue) MarshalJSON() ([]byte, error) {
+	if len(v.raw) == 0 {
+		return []byte("null"), nil
+	}
+	return v.raw, nil
+}
+
+// UnmarshalJSON canonicalizes any JSON value into SheetDiffValue (sorting
+// object keys like encoding/json on any) and treats JSON null as absent.
+func (v *SheetDiffValue) UnmarshalJSON(data []byte) error {
+	if len(data) == 0 {
+		v.raw = nil
+		return nil
+	}
+	var parsed any
+	if err := json.Unmarshal(data, &parsed); err != nil || parsed == nil {
+		v.raw = nil
+		return nil
+	}
+	b, err := json.Marshal(parsed)
+	if err != nil {
+		v.raw = nil
+		return nil
+	}
+	v.raw = b
+	return nil
+}
+
 // SheetDiffEntry records one changed field between two sheet versions.
 type SheetDiffEntry struct {
-	Field  string `json:"field"`
-	Before any    `json:"before"`
-	After  any    `json:"after"`
+	Field  string         `json:"field"`
+	Before SheetDiffValue `json:"before"`
+	After  SheetDiffValue `json:"after"`
 }
 
 // RepositoryAlert represents an owner review alert for a repository sheet.

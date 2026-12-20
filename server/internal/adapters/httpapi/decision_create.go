@@ -18,7 +18,7 @@ type decisionCreatedResponse struct {
 	Author      string                `json:"author"`
 	CreatedAt   string                `json:"created_at"`
 	ID          int64                 `json:"id"`
-	Kind        string                `json:"kind"`
+	Kind        domain.DecisionKind   `json:"kind"`
 	MessageID   *int64                `json:"message_id"`
 	SaidBy      *decisionHumanSpeaker `json:"said_by"`
 	SaidByHuman bool                  `json:"said_by_human"`
@@ -122,7 +122,7 @@ func (rt *Router) handleCreateDecision(w http.ResponseWriter, r *http.Request) {
 		Author:      authorName,
 		CreatedAt:   now.Format(time.RFC3339Nano),
 		ID:          decID,
-		Kind:        "decision",
+		Kind:        domain.DecisionKindDecision,
 		MessageID:   body.MessageID,
 		SaidBy:      speaker,
 		SaidByHuman: saidByHuman,

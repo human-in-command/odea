@@ -14,12 +14,12 @@ import (
 // threadRenameResponse is a thread after a rename call. Fields follow the
 // sorted JSON names, the order the former map encoder used.
 type threadRenameResponse struct {
-	Goal            string `json:"goal"`
-	ID              int64  `json:"id"`
-	Renamed         bool   `json:"renamed"`
-	State           string `json:"state"`
-	Subject         string `json:"subject"`
-	SystemMessageID *int64 `json:"system_message_id,omitempty"`
+	Goal            string             `json:"goal"`
+	ID              int64              `json:"id"`
+	Renamed         bool               `json:"renamed"`
+	State           domain.ThreadState `json:"state"`
+	Subject         string             `json:"subject"`
+	SystemMessageID *int64             `json:"system_message_id,omitempty"`
 }
 
 func (rt *Router) handleRenameThread(w http.ResponseWriter, r *http.Request) {
@@ -72,13 +72,20 @@ func (rt *Router) handleRenameThread(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	resp := threadRenameResponse{Goal: goal, ID: threadID, State: th.State, Subject: subj}
+	resp := threadRenameResponse{Goal: goal, ID: threadID, State: domain.ThreadState(th.State), Subject: subj}
 	if th.Subject != subj {
 		if _, err := rt.deps.DB.Exec(r.Context(), `UPDATE threads SET subject = $1 WHERE id = $2`, subj, threadID); err != nil {
 			WriteError(w, r, rt.deps.Logger, fmt.Errorf("rename thread %d: %w", threadID, err))
 			return
 		}
-		sysMsgID := rt.insertThreadParitySystemMessage(r.Context(), th, fmt.Sprintf("Thread renamed to %q.", subj), "renamed", map[string]any{"old": th.Subject, "new": subj})
+		renameEvent, eventData, evErr := domain.EncodeEventFields(domain.RenamedEvent{
+			Actor: domain.EventActorOf(actor, actor.Handle()), New: subj, Old: th.Subject,
+		})
+		if evErr != nil {
+			WriteError(w, r, rt.deps.Logger, fmt.Errorf("encode rename event: %w", evErr))
+			return
+		}
+		sysMsgID := rt.insertThreadParitySystemMessage(r.Context(), th, fmt.Sprintf("Thread renamed to %q.", subj), renameEvent, eventData)
 		resp.Renamed = true
 		resp.SystemMessageID = &sysMsgID
 	}

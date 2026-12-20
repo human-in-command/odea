@@ -14,7 +14,7 @@ func (rt *Router) loadOperatorHumanAgentIDs(ctx context.Context, userID, primary
 	if primaryAgentID > 0 {
 		humanIDs = append(humanIDs, primaryAgentID)
 	}
-	if rt.deps.DB == nil || userID <= 0 {
+	if userID <= 0 {
 		return humanIDs
 	}
 	hRows, hErr := rt.deps.DB.Query(ctx, `
@@ -40,33 +40,32 @@ func (rt *Router) loadOperatorHumanAgentIDs(ctx context.Context, userID, primary
 // finishing a deck review (validate, archive done=true, or filing with open
 // remarks). Open remarks are never auto-resolved so the author can still read
 // and resolve them after seeing the summary.
-func buildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, map[string]any, bool) {
+func buildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool) {
 	if len(remarks) == 0 && deck.Nature != "decide" {
-		return "", nil, false
+		return "", domain.DocumentEvent{}, false
 	}
-	eventData := map[string]any{
-		"par":         "humain",
-		"qui":         whoName,
-		"titre":       deck.Title,
-		"document":    deck.ID,
-		"fil":         threadID,
-		"travail":     true,
-		"archive_doc": "archiver",
-		"fini":        true,
-		"range":       true,
+	eventData := domain.DocumentEvent{
+		Actor:         domain.HumanEventActor(whoName),
+		ArchiveAction: domain.DocumentArchiveActionArchive,
+		Deck:          true,
+		DocumentID:    deck.ID,
+		Done:          true,
+		Filed:         true,
 		// the round "I'm done" closes: the round history dates it there (#136)
-		"round": max(deck.Round, 1),
+		Round:    max(deck.Round, 1),
+		ThreadID: threadID,
+		Title:    deck.Title,
 	}
 	if len(remarks) == 0 {
 		return fmt.Sprintf("%s finished with %q", whoName, deck.Title), eventData, true
 	}
 	shortSummary, detail := buildFeedbackSummaries(deck, deck.Blocks, remarks)
-	eventData["retours"] = true
+	eventData.Feedback = true
 	if shortSummary != "" {
-		eventData["resume"] = shortSummary
+		eventData.Summary = shortSummary
 	}
 	if detail != "" {
-		eventData["detail"] = detail
+		eventData.Detail = detail
 	}
 	head := fmt.Sprintf("%s finished with %q", whoName, deck.Title)
 	if shortSummary != "" {

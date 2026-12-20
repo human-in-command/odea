@@ -29,7 +29,7 @@ func (s *OrchestrationService) completeHandoffInAttachTx(
 	oldSess, hasOldSess, predLabel := s.attachPredecessor(txCtx, handoff)
 	switch handoff.State {
 	case domain.HandoffStateLaunch, domain.HandoffStateNote:
-		handled, err := s.checkHandoffAttachmentGuard(txCtx, handoff, oldSess, hasOldSess, sess, predLabel, now)
+		handled, err := s.checkHandoffAttachmentGuard(txCtx, handoff, oldSess, hasOldSess, sess, predLabel, act.Parameters, now)
 		if err != nil {
 			return false, 0, nil, err
 		}
@@ -81,22 +81,12 @@ func (s *OrchestrationService) attachPredecessor(txCtx context.Context, handoff 
 
 // checkHandoffAttachmentGuard guards against cross-agent / mismatched machine
 // or repository attachments, abandoning the handoff on a mismatch.
-func (s *OrchestrationService) checkHandoffAttachmentGuard(txCtx context.Context, handoff domain.Handoff, oldSess domain.SessionDetail, hasOldSess bool, sess domain.SessionDetail, predLabel string, now time.Time) (bool, error) {
+func (s *OrchestrationService) checkHandoffAttachmentGuard(txCtx context.Context, handoff domain.Handoff, oldSess domain.SessionDetail, hasOldSess bool, sess domain.SessionDetail, predLabel string, launchParams []byte, now time.Time) (bool, error) {
 	if !hasOldSess {
 		return false, nil
 	}
-	expectedTool := ""
-	if len(handoff.Parameters) > 0 {
-		var pMap map[string]any
-		if json.Unmarshal(handoff.Parameters, &pMap) == nil {
-			if t, ok := pMap["tool"].(string); ok {
-				expectedTool = strings.TrimSpace(t)
-			}
-			if tc, ok := pMap["tool_changed"].(bool); ok && !tc {
-				expectedTool = ""
-			}
-		}
-	}
+	// The tool the successor was really launched with, not the stored request.
+	expectedTool := domain.LaunchedToolChange(launchParams, inferSessionTool(oldSess.Adapter, oldSess.AgentType))
 	reason := domain.CheckHandoffAttachment(
 		oldSess.AgentID, sess.AgentID,
 		oldSess.MachineID, sess.MachineID,
@@ -120,7 +110,7 @@ func (s *OrchestrationService) checkHandoffAttachmentGuard(txCtx context.Context
 		return false, err
 	}
 	sid := sess.ID
-	if _, bErr := s.repo.InsertSessionBreadcrumb(txCtx, sess.AgentID, &sid, domain.BreadcrumbKindSignal, domain.HandoffLineLateSuccessor(predLabel), now); bErr != nil {
+	if _, bErr := s.repo.InsertSessionBreadcrumb(txCtx, sess.AgentID, &sid, domain.BreadcrumbKindSignal, domain.HandoffLineLateSuccessor(predLabel, hasOldSess && oldSess.EndedAt != nil), now); bErr != nil {
 		return false, bErr
 	}
 	return true, nil
@@ -130,11 +120,14 @@ func (s *OrchestrationService) checkHandoffAttachmentGuard(txCtx context.Context
 func (s *OrchestrationService) completeAttachedHandoff(txCtx context.Context, handoff domain.Handoff, oldSess domain.SessionDetail, sess domain.SessionDetail, predLabel string, now time.Time) (bool, []domain.HandoffTransferredThread, error) {
 	succLabel := fmt.Sprintf("%s#%s", sess.Handle(), sess.Code)
 	relayContent := domain.HandoffLineContent(predLabel, succLabel)
-	evData := s.handoffEventData(txCtx, handoff, oldSess)
-	evData["successor_session_id"] = sess.ID
-	evData["predecessor"] = predLabel
-	evData["invited"] = succLabel
-	relayEvData, _ := json.Marshal(evData)
+	detail := s.handoffEventData(txCtx, handoff, oldSess)
+	detail.SuccessorSessionID = sess.ID
+	detail.Predecessor = predLabel
+	detail.Successor = succLabel
+	_, relayEvData, encErr := domain.EncodeEventFields(domain.InvitedEvent{Cause: domain.InviteCauseHandoff, Handoff: &detail})
+	if encErr != nil {
+		return false, nil, encErr
+	}
 	done, transferredThreads, txErr := s.repo.CompleteHandoffAttachment(
 		txCtx, handoff.ID, handoff.SessionID, sess.AgentID, sess.ID, relayContent, relayEvData, now,
 	)
@@ -150,7 +143,7 @@ func (s *OrchestrationService) noteLateSuccessorOnAbandoned(txCtx context.Contex
 		return err
 	}
 	sid := sess.ID
-	line := domain.HandoffLineLateSuccessor(predLabel)
+	line := domain.HandoffLineLateSuccessor(predLabel, s.predecessorEnded(txCtx, handoff))
 	if _, bErr := s.repo.InsertSessionBreadcrumb(txCtx, sess.AgentID, &sid, domain.BreadcrumbKindSignal, line, now); bErr != nil {
 		return bErr
 	}
@@ -327,7 +320,7 @@ func (s *OrchestrationService) depositHibernateHandoffNote(ctx context.Context, 
 	s.publishHandoffStageLines(ctx, updatedHandoff.ID, stageLines, now)
 	ownerID := sess.OwnerUserID
 	recordHandoffNoteConduct(ctx, s.conductRepo, s.logger, trimmed, sess.AgentID, sess.ID, &ownerID, now)
-	termAct, termErr := s.TerminateSession(ctx, actor, sess.ID, "Warm hibernation: handoff note deposited.")
+	termAct, termErr := s.terminateSessionWithReason(ctx, actor, sess.ID, "Warm hibernation: handoff note deposited.", apiv3.SessionEndHibernated)
 	if termErr != nil {
 		var domErr *domain.Refusal
 		if !errors.As(termErr, &domErr) || domErr.Code != apiv3.CodeSessionEnded {
@@ -569,4 +562,10 @@ func (s *OrchestrationService) rearbitrateSetAsideChoice(ctx context.Context, se
 	}
 	*prep = alt
 	return true, nil
+}
+
+// predecessorEnded reports whether the handoff's predecessor session has ended.
+func (s *OrchestrationService) predecessorEnded(txCtx context.Context, handoff domain.Handoff) bool {
+	oldSess, hasOldSess, _ := s.attachPredecessor(txCtx, handoff)
+	return hasOldSess && oldSess.EndedAt != nil
 }

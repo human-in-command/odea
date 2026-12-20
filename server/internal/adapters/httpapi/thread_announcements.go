@@ -7,24 +7,32 @@ import (
 	"odea/server/internal/domain"
 )
 
+// announcementTakenBy is the taker of an announcement: either the full
+// *agentIdentityResponse or announcementTakenBySession when the agent is unknown.
+type announcementTakenBy interface {
+	isAnnouncementTakenBy()
+}
+
 // announcementResponse is the announcement of a message: who took it, if
 // anyone. taken_by is the taker's identity object, or only their session id
 // when the agent is unknown; null while the announcement is open.
 type announcementResponse struct {
-	Mine           bool                 `json:"mine"`
-	State          string               `json:"state"`
-	TakenAt        *string              `json:"taken_at"`
-	TakenBy        any                  `json:"taken_by"`
-	TakenByAgent   *int64               `json:"taken_by_agent"`
-	TakenBySession *int64               `json:"taken_by_session"`
-	Team           announcementTeamJSON `json:"team"`
-	TeamID         int64                `json:"team_id"`
+	Mine           bool                         `json:"mine"`
+	State          domain.AnnouncementWireState `json:"state"`
+	TakenAt        *string                      `json:"taken_at"`
+	TakenBy        announcementTakenBy          `json:"taken_by"`
+	TakenByAgent   *int64                       `json:"taken_by_agent"`
+	TakenBySession *int64                       `json:"taken_by_session"`
+	Team           announcementTeamJSON         `json:"team"`
+	TeamID         int64                        `json:"team_id"`
 }
 
 // announcementTakenBySession is taken_by when the taking agent could not be loaded.
 type announcementTakenBySession struct {
 	SessionID *int64 `json:"session_id"`
 }
+
+func (announcementTakenBySession) isAnnouncementTakenBy() {}
 
 // announcementRow is an announcement as read from the database, with who
 // holds it if anyone.
@@ -112,7 +120,7 @@ func announcementToJSON(actor domain.Actor, r announcementRow, agentsMap map[int
 
 // announcementTakerIdentity is the taker's identity object, carrying the
 // session it took the announcement with.
-func announcementTakerIdentity(actor domain.Actor, r announcementRow, ident agentIdentityRow, sessMap map[int64]sessionRuntimeRow) any {
+func announcementTakerIdentity(actor domain.Actor, r announcementRow, ident agentIdentityRow, sessMap map[int64]sessionRuntimeRow) announcementTakenBy {
 	if r.takenBySession != nil {
 		ident.SessionID = r.takenBySession
 		if sr, ok := sessMap[*r.takenBySession]; ok {

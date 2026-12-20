@@ -11,36 +11,36 @@ import (
 // the sorted JSON names, the order the former map encoder used.
 type forYouThreadJSON struct {
 	forYouThreadContext
-	BackgroundJobAgents  []string          `json:"background_job_agents"`
-	Excerpts             []forYouExcerpt   `json:"excerpts"`
-	Goal                 *string           `json:"goal"`
-	HasBackgroundJob     bool              `json:"has_background_job"`
-	HasWorkingAgent      bool              `json:"has_working_agent"`
-	LastActivityAt       string            `json:"last_activity_at"`
-	LastMessageAuthor    *string           `json:"last_message_author"`
-	LastMessageID        int64             `json:"last_message_id"`
-	LastMessageKind      *string           `json:"last_message_kind"`
-	LastMessageSilent    bool              `json:"last_message_silent"`
-	LastVisibleMessageID int64             `json:"last_visible_message_id"`
-	Mark                 *forYouThreadMark `json:"mark"`
-	MeParticipant        bool              `json:"me_participant"`
-	NextWakeup           *forYouNextWakeup `json:"next_wakeup"`
-	Pinned               bool              `json:"pinned"`
-	Scope                string            `json:"scope"`
-	State                string            `json:"state"`
-	Subject              string            `json:"subject"`
-	ThreadID             int64             `json:"thread_id"`
-	WorkingAgents        []string          `json:"working_agents"`
-	WorkingVia           *string           `json:"working_via"`
+	BackgroundJobAgents  []string            `json:"background_job_agents"`
+	Excerpts             []forYouExcerpt     `json:"excerpts"`
+	Goal                 *string             `json:"goal"`
+	HasBackgroundJob     bool                `json:"has_background_job"`
+	HasWorkingAgent      bool                `json:"has_working_agent"`
+	LastActivityAt       string              `json:"last_activity_at"`
+	LastMessageAuthor    *string             `json:"last_message_author"`
+	LastMessageID        int64               `json:"last_message_id"`
+	LastMessageKind      *domain.MessageKind `json:"last_message_kind"`
+	LastMessageSilent    bool                `json:"last_message_silent"`
+	LastVisibleMessageID int64               `json:"last_visible_message_id"`
+	Mark                 *forYouThreadMark   `json:"mark"`
+	MeParticipant        bool                `json:"me_participant"`
+	NextWakeup           *forYouNextWakeup   `json:"next_wakeup"`
+	Pinned               bool                `json:"pinned"`
+	Scope                string              `json:"scope"`
+	State                domain.ThreadState  `json:"state"`
+	Subject              string              `json:"subject"`
+	ThreadID             int64               `json:"thread_id"`
+	WorkingAgents        []string            `json:"working_agents"`
+	WorkingVia           *string             `json:"working_via"`
 }
 
 func (t *forYouThreadJSON) threadID() int64 { return t.ThreadID }
 
 // forYouThreadMark is the pin or other mark the viewer put on a thread.
 type forYouThreadMark struct {
-	Kind  string  `json:"kind"`
-	Note  *string `json:"note"`
-	Since string  `json:"since"`
+	Kind  domain.ThreadMarkKind `json:"kind"`
+	Note  *string               `json:"note"`
+	Since string                `json:"since"`
 }
 
 // forYouNextWakeup is the next active wakeup of a thread.
@@ -59,8 +59,6 @@ type forYouExcerpt struct {
 	AuteurSessionCode *string `json:"auteur_session_code"`
 	AuteurSessionRole *string `json:"auteur_session_role"`
 	CreatedAt         string  `json:"created_at"`
-	Event             *string `json:"event"`
-	EventData         any     `json:"event_data"`
 	Excerpt           string  `json:"excerpt"`
 	External          bool    `json:"external,omitempty"`
 	PublicNameSource  *string `json:"public_name_source,omitempty"`
@@ -174,7 +172,7 @@ func threadCardOf(row openThreadRow, d threadCardData) forYouThreadJSON {
 		LastVisibleMessageID: row.lastMid,
 		MeParticipant:        row.meParticipant,
 		Scope:                row.scope,
-		State:                row.state,
+		State:                domain.ThreadState(row.state),
 		Subject:              row.subject,
 		ThreadID:             row.id,
 	}
@@ -182,7 +180,7 @@ func threadCardOf(row openThreadRow, d threadCardData) forYouThreadJSON {
 		card.Excerpts = make([]forYouExcerpt, 0)
 	}
 	if row.pinKind != nil && row.pinnedAt != nil {
-		card.Mark = &forYouThreadMark{Kind: *row.pinKind, Note: row.pinNote, Since: row.pinnedAt.UTC().Format(time.RFC3339Nano)}
+		card.Mark = &forYouThreadMark{Kind: domain.ThreadMarkKind(*row.pinKind), Note: row.pinNote, Since: row.pinnedAt.UTC().Format(time.RFC3339Nano)}
 		card.Pinned = *row.pinKind == "pin"
 	}
 	if nw, ok := d.wakeups[row.id]; ok {
@@ -190,7 +188,7 @@ func threadCardOf(row openThreadRow, d threadCardData) forYouThreadJSON {
 	}
 	if lv, ok := d.lastVis[row.id]; ok {
 		card.LastVisibleMessageID = lv.id
-		card.LastMessageKind = optionalString(lv.kind)
+		card.LastMessageKind = nullableMessageKindPtr(lv.kind)
 		card.LastMessageAuthor = lv.author
 		card.LastMessageSilent = row.lastMid > 0 && lv.id > 0 && row.lastMid > lv.id
 	}

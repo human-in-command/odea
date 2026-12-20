@@ -39,8 +39,8 @@ func (rt *Router) lookupDeckFeedback(ctx context.Context, actor domain.Actor, th
 		FROM messages
 		WHERE thread_id = ANY($2::bigint[])
 		  AND event = 'document'
-		  AND (event_data->>'document') ~ '^[0-9]+$'
-		  AND (event_data->>'document')::bigint = $1
+		  AND COALESCE(event_data->>'document_id', event_data->>'document') ~ '^[0-9]+$'
+		  AND COALESCE(event_data->>'document_id', event_data->>'document')::bigint = $1
 		  AND (COALESCE((event_data->>'travail')::boolean, false) OR COALESCE((event_data->>'deck')::boolean, false))
 		  AND (
 		        COALESCE((event_data->>'retours')::boolean, false)

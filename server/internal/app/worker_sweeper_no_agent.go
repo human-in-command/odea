@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 
 	"time"
 
@@ -62,11 +61,11 @@ func (s *WorkerService) closeThreadWithoutAgent(ctx context.Context, threadID in
 		if err != nil {
 			return err
 		}
-		evData, err := json.Marshal(noAgentCloseEventData(cancelled))
+		noAgentEvent, evData, err := domain.EncodeEventFields(noAgentCloseEvent(cancelled))
 		if err != nil {
 			return err
 		}
-		if _, _, err := s.repo.InsertSystemMessage(txCtx, threadID, domain.NoAgentCloseLine(cancelled), domain.ThreadEventClosedNoAgent, evData, nil, nil, now); err != nil {
+		if _, _, err := s.repo.InsertSystemMessage(txCtx, threadID, domain.NoAgentCloseLine(cancelled), noAgentEvent, evData, nil, nil, now); err != nil {
 			return err
 		}
 		closed = true
@@ -75,10 +74,10 @@ func (s *WorkerService) closeThreadWithoutAgent(ctx context.Context, threadID in
 	return closed, err
 }
 
-func noAgentCloseEventData(cancelled []domain.CancelledWakeup) map[string]any {
-	wakeups := make([]map[string]any, 0, len(cancelled))
+func noAgentCloseEvent(cancelled []domain.CancelledWakeup) domain.ClosedNoAgentEvent {
+	wakeups := make([]domain.CancelledWakeupItem, 0, len(cancelled))
 	for _, w := range cancelled {
-		wakeups = append(wakeups, map[string]any{"number": w.Number, "start": domain.WakeupStart(w.Body)})
+		wakeups = append(wakeups, domain.CancelledWakeupItem{Number: w.Number, Start: domain.WakeupStart(w.Body)})
 	}
-	return map[string]any{"reason": domain.ThreadClosedReasonNoAgent, "wakeups": wakeups}
+	return domain.ClosedNoAgentEvent{Reason: string(domain.ThreadClosedReasonNoAgent), Wakeups: wakeups}
 }

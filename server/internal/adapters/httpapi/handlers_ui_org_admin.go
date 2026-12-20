@@ -19,13 +19,13 @@ type orgRenamedJSON struct {
 }
 
 type invitationCreatedJSON struct {
-	ID        int64  `json:"id"`
-	Code      string `json:"code"`
-	Role      string `json:"role"`
-	TeamID    *int64 `json:"team_id"`
-	Label     any    `json:"label"`
-	Email     any    `json:"email"`
-	ExpiresAt string `json:"expires_at"`
+	ID        int64   `json:"id"`
+	Code      string  `json:"code"`
+	Role      string  `json:"role"`
+	TeamID    *int64  `json:"team_id"`
+	Label     *string `json:"label"`
+	Email     *string `json:"email"`
+	ExpiresAt string  `json:"expires_at"`
 }
 
 type invitationRevokedJSON struct {
@@ -148,8 +148,8 @@ func (rt *Router) handleUICreateInvitation(w http.ResponseWriter, r *http.Reques
 		Code:      res.Code,
 		Role:      res.Role,
 		TeamID:    res.TeamID,
-		Label:     nullableStringPtr(res.Label),
-		Email:     nullableStringPtr(res.Email),
+		Label:     res.Label,
+		Email:     res.Email,
 		ExpiresAt: res.ExpiresAt.Format(time.RFC3339Nano),
 	})
 }

@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -436,18 +435,22 @@ func (r *UIRepo) announceSingleWithdrawalTx(ctx context.Context, now time.Time, 
 	if liftMandate {
 		content += fmt.Sprintf(" Mandate lifted: %s, who held it, is gone. The mandate is free (floating).", agentName)
 	}
-	evData, _ := json.Marshal(map[string]any{
-		"agent":          agentName,
-		"agent_id":       p.agentID,
-		"team":           teamName,
-		"withdrawn_by":   byLabel,
-		"mandate_lifted": liftMandate,
+	event, evData, err := domain.EncodeEventFields(domain.RemovedEvent{
+		Actor:         domain.HumanEventActor(byLabel),
+		AgentID:       p.agentID,
+		Cause:         domain.RemoveCauseAvailability,
+		MandateLifted: liftMandate,
+		Removed:       agentName,
+		Team:          teamName,
 	})
+	if err != nil {
+		return fmt.Errorf("encode withdrawal line in thread %d: %w", p.threadID, err)
+	}
 	var msgID int64
 	if err := q.QueryRow(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, content, event, event_data, created_at)
-		VALUES ($1, $2, $3, 'system', $4, 'removed', $5, $6) RETURNING id`,
-		p.threadID, ownerUserID, teamID, content, evData, now).Scan(&msgID); err != nil {
+		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7) RETURNING id`,
+		p.threadID, ownerUserID, teamID, content, event, evData, now).Scan(&msgID); err != nil {
 		return fmt.Errorf("write withdrawal line in thread %d: %w", p.threadID, err)
 	}
 	if _, err := q.Exec(ctx, `

@@ -181,14 +181,15 @@ func deckRoundSummaries(ctx context.Context, q Querier, deck domain.Deck, deckID
 		SELECT
 			COALESCE((event_data->>'round')::int, 1) AS rnd,
 			event_data->>'action' AS act,
-			COALESCE((event_data->>'retours')::boolean, FALSE) OR COALESCE((event_data->>'fini')::boolean, FALSE) AS is_review,
+			COALESCE((event_data->>'retours')::boolean, FALSE) OR COALESCE((event_data->>'fini')::boolean, FALSE)
+			  OR COALESCE((event_data->>'feedback')::boolean, FALSE) OR COALESCE((event_data->>'done')::boolean, FALSE) AS is_review,
 			created_at
 		FROM messages
 		WHERE thread_id IN (SELECT thread_id FROM deck_threads WHERE deck_id = $1)
 		  AND kind = 'system'
 		  AND event = 'document'
 		  AND deleted_at IS NULL
-		  AND event_data->>'document' = $2
+		  AND COALESCE(event_data->>'document_id', event_data->>'document') = $2
 		ORDER BY id ASC
 	`, deckID, fmt.Sprintf("%d", deckID)); err == nil {
 		for rows.Next() {

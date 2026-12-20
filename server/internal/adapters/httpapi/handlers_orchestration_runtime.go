@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/app"
+	"odea/server/internal/domain"
 )
 
 func (rt *Router) handleConnectorReconnect(w http.ResponseWriter, r *http.Request) {
@@ -77,11 +78,11 @@ func (rt *Router) handleConnectorReconnectStep(w http.ResponseWriter, r *http.Re
 }
 
 type connectorAckEntryJSON struct {
-	SessionID int64   `json:"session_id"`
-	Taken     bool    `json:"taken"`
-	Cursor    *string `json:"cursor,omitempty"`
-	Code      *string `json:"code,omitempty"`
-	Cause     *string `json:"cause,omitempty"`
+	SessionID int64                    `json:"session_id"`
+	Taken     bool                     `json:"taken"`
+	Cursor    *string                  `json:"cursor,omitempty"`
+	Code      *domain.ConnectorAckCode `json:"code,omitempty"`
+	Cause     *string                  `json:"cause,omitempty"`
 }
 
 type connectorAcksResponseJSON struct {
@@ -125,7 +126,7 @@ func (rt *Router) handleConnectorAcks(w http.ResponseWriter, r *http.Request) {
 			cursor := res.Cursor
 			entry.Cursor = &cursor
 		} else {
-			code := res.Code
+			code := domain.ConnectorAckCode(res.Code)
 			entry.Code = &code
 			cause := res.Cause
 			entry.Cause = &cause
@@ -136,10 +137,10 @@ func (rt *Router) handleConnectorAcks(w http.ResponseWriter, r *http.Request) {
 }
 
 type claimDeliveryResponseJSON struct {
-	OK        bool   `json:"ok"`
-	SessionID int64  `json:"session_id"`
-	Deliverer string `json:"deliverer"`
-	ClaimedAt string `json:"claimed_at"`
+	OK        bool             `json:"ok"`
+	SessionID int64            `json:"session_id"`
+	Deliverer domain.Deliverer `json:"deliverer"`
+	ClaimedAt string           `json:"claimed_at"`
 }
 
 func (rt *Router) handleConnectorClaimDelivery(w http.ResponseWriter, r *http.Request) {
@@ -169,7 +170,7 @@ func (rt *Router) handleConnectorClaimDelivery(w http.ResponseWriter, r *http.Re
 	WriteJSON(w, http.StatusOK, claimDeliveryResponseJSON{
 		OK:        true,
 		SessionID: claimed.SessionID,
-		Deliverer: claimed.Deliverer,
+		Deliverer: domain.Deliverer(claimed.Deliverer),
 		ClaimedAt: claimed.ClaimedAt.UTC().Format(time.RFC3339Nano),
 	})
 }
@@ -370,15 +371,15 @@ func (rt *Router) handleConnectorChoices(w http.ResponseWriter, r *http.Request)
 }
 
 type toolConnectionSavedJSON struct {
-	Tool      string `json:"tool"`
-	State     string `json:"state"`
-	Since     any    `json:"since"`
-	ExpiresOn any    `json:"expires_on"`
-	Reconnect bool   `json:"reconnect"`
-	Reason    any    `json:"reason"`
-	Source    any    `json:"source"`
-	Pending   *int   `json:"pending"`
-	UpdatedAt string `json:"updated_at"`
+	Tool      string  `json:"tool"`
+	State     string  `json:"state"`
+	Since     *string `json:"since"`
+	ExpiresOn *string `json:"expires_on"`
+	Reconnect bool    `json:"reconnect"`
+	Reason    *string `json:"reason"`
+	Source    *string `json:"source"`
+	Pending   *int    `json:"pending"`
+	UpdatedAt string  `json:"updated_at"`
 }
 
 type putToolConnectionsResponseJSON struct {
@@ -440,11 +441,11 @@ func (rt *Router) handleConnectorToolConnections(w http.ResponseWriter, r *http.
 		out = append(out, toolConnectionSavedJSON{
 			Tool:      tc.Tool,
 			State:     tc.State,
-			Since:     nullableTime(tc.Since),
-			ExpiresOn: nullableTime(tc.ExpiresOn),
+			Since:     nullableTimeStr(tc.Since),
+			ExpiresOn: nullableTimeStr(tc.ExpiresOn),
 			Reconnect: tc.Reconnect,
-			Reason:    nullableString(tc.Reason),
-			Source:    nullableString(tc.Source),
+			Reason:    nullableStrPtr(tc.Reason),
+			Source:    nullableStrPtr(tc.Source),
 			Pending:   tc.Pending,
 			UpdatedAt: tc.UpdatedAt.UTC().Format(time.RFC3339Nano),
 		})

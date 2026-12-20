@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // The `caps map[string]any` inputs below decode arbitrary connector JSONB
@@ -36,18 +37,18 @@ func accountMachineToJSON(name string, p, caps map[string]any) uiQuotaMachineIte
 	if tools == nil {
 		tools = []any{}
 	}
-	var errCodeVal *string
+	var errCodeVal *apiv3.QuotaReadCode
 	if ec := domain.ExtractMachineErrorCode(p, caps); ec != "" {
-		v := string(ec)
+		v := ec
 		errCodeVal = &v
 	}
 	return uiQuotaMachineItem{
 		Machine:   name,
-		Tools:     tools,
-		SeenAt:    firstNonNil(p, "seen_at", "vu_le"),
-		Error:     firstNonNil(p, "error", "erreur"),
+		Tools:     rawJSONOrNull(tools),
+		SeenAt:    rawJSONOrNull(firstNonNil(p, "seen_at", "vu_le")),
+		Error:     rawJSONOrNull(firstNonNil(p, "error", "erreur")),
 		ErrorCode: errCodeVal,
-		State:     normalizeAccountMachineState(firstMapString(p, "state", "etat")),
+		State:     domain.ToolAccountState(normalizeAccountMachineState(firstMapString(p, "state", "etat"))),
 	}
 }
 
@@ -89,10 +90,12 @@ func normalizeAccountMachineState(raw string) string {
 	}
 }
 
-// rawMapToAnyMap decodes a raw declaration object into the decoded form the
-// domain quota readers consume. A nil or non-object input yields a nil map,
-// exactly as decoding it directly would.
-func rawMapToAnyMap(m map[string]json.RawMessage) (out map[string]any) {
+// decodeDeclarationObject decodes a raw declaration object into the document the
+// domain quota readers (EvaluateQuotaReadable, ExtractMachineErrorCode) take:
+// connector JSONB whose keys and values the server never defines. It is the one
+// place that bridge is made, and it feeds no response. A nil or non-object input
+// yields a nil map, exactly as decoding it directly would.
+func decodeDeclarationObject(m map[string]json.RawMessage) (out map[string]any) {
 	b, err := json.Marshal(m)
 	if err != nil {
 		return nil
@@ -112,10 +115,10 @@ func anyToRawMap(v any) map[string]json.RawMessage {
 }
 
 func buildQuotaReadableJSON(caps map[string]json.RawMessage, latestMeasured *time.Time, now time.Time) uiQuotaReadable {
-	qr := domain.EvaluateQuotaReadable(rawMapToAnyMap(caps), latestMeasured, now)
-	out := uiQuotaReadable{State: qr.State}
+	qr := domain.EvaluateQuotaReadable(decodeDeclarationObject(caps), latestMeasured, now)
+	out := uiQuotaReadable{State: domain.CapabilityAnswerState(qr.State)}
 	if qr.Code != "" {
-		v := string(qr.Code)
+		v := qr.Code
 		out.Code = &v
 	}
 	if qr.Reason != "" {

@@ -358,7 +358,7 @@ func (r *WorkerRepo) MarkWakeupFired(
 		finishedAt *time.Time
 		reasonPtr  *string
 	)
-	if state != domain.WakeupStateActive {
+	if state != string(domain.WakeupStateActive) {
 		finishedAt = &now
 		if endReason != "" {
 			reasonPtr = &endReason
@@ -446,10 +446,16 @@ func (r *WorkerRepo) GatewayNoticeAlreadyPosted(ctx context.Context, threadID, g
 			FROM messages
 			WHERE thread_id = $1
 			  AND kind = 'system'
-			  AND event_data->>'by' = 'gateway'
-			  AND event_data->>'gateway' = $2
-			  AND event_data->>'stage' = $3
-			  AND event_data->>'deadline' = $4
+			  AND (
+			      (event_data->>'by' = 'gateway'
+			       AND event_data->>'gateway' = $2
+			       AND event_data->>'stage' = $3
+			       AND event_data->>'deadline' = $4)
+			      OR (event_data->>'cause' = 'gateway'
+			       AND event_data->'gateway'->>'gateway_id' = $2
+			       AND event_data->'gateway'->>'step' = $3
+			       AND event_data->'gateway'->>'deadline' = $4)
+			  )
 		)
 	`, threadID, strconv.FormatInt(gatewayID, 10), stage, deadline.UTC().Format(time.RFC3339)).Scan(&exists)
 	if err != nil {

@@ -19,20 +19,21 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 		if ev != "invited" || norm == nil {
 			t.Fatalf("handoff invited event was stripped: ev=%q norm=%v", ev, norm)
 		}
-		if norm["par"] != "relais" {
-			t.Errorf("expected par=relais, got %v", norm["par"])
+		h, _ := norm["handoff"].(map[string]any)
+		if norm["cause"] != "handoff" {
+			t.Errorf("expected cause=handoff, got %v", norm["cause"])
 		}
-		if norm["releve"] != "claude-code@host-a#new34" {
-			t.Errorf("expected releve=claude-code@host-a#new34, got %v", norm["releve"])
+		if h["successor"] != "claude-code@host-a#new34" {
+			t.Errorf("expected successor=claude-code@host-a#new34, got %v", h["successor"])
 		}
-		if norm["ancienne"] != "claude-code@host-a#old12" {
-			t.Errorf("expected ancienne=claude-code@host-a#old12, got %v", norm["ancienne"])
+		if h["predecessor"] != "claude-code@host-a#old12" {
+			t.Errorf("expected predecessor=claude-code@host-a#old12, got %v", h["predecessor"])
 		}
-		if norm["declencheur"] != "auto" {
-			t.Errorf("expected declencheur=auto, got %v", norm["declencheur"])
+		if h["trigger"] != "auto" {
+			t.Errorf("expected trigger=auto, got %v", h["trigger"])
 		}
-		if norm["handoff_id"] != 852 {
-			t.Errorf("expected handoff_id=852, got %v", norm["handoff_id"])
+		if h["handoff_id"] != float64(852) {
+			t.Errorf("expected handoff_id=852, got %v", h["handoff_id"])
 		}
 	})
 
@@ -49,7 +50,8 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 		if ev != "invited" || norm == nil {
 			t.Fatalf("note_deposited event was stripped: ev=%q norm=%v", ev, norm)
 		}
-		if norm["par"] != "relais" || norm["stage"] != "note_deposited" || norm["hibernated"] != true || norm["ancienne"] != "claude-code@host-a#Worker" {
+		h1, _ := norm["handoff"].(map[string]any)
+		if norm["cause"] != "handoff" || h1["stage"] != "note_deposited" || h1["hibernated"] != true || h1["predecessor"] != "claude-code@host-a#Worker" {
 			t.Errorf("unexpected note_deposited norm=%v", norm)
 		}
 
@@ -64,12 +66,13 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 		if ev2 != "invited" || norm2 == nil {
 			t.Fatalf("launch_requested event was stripped: ev=%q norm=%v", ev2, norm2)
 		}
-		if norm2["par"] != "relais" || norm2["stage"] != "launch_requested" || norm2["ancienne"] != "claude-code@host-a#Worker" {
+		h2, _ := norm2["handoff"].(map[string]any)
+		if norm2["cause"] != "handoff" || h2["stage"] != "launch_requested" || h2["predecessor"] != "claude-code@host-a#Worker" {
 			t.Errorf("unexpected launch_requested norm=%v", norm2)
 		}
 	})
 
-	t.Run("credit_exhausted invited event preserves utilisation and fenetre", func(t *testing.T) {
+	t.Run("credit_exhausted invited event preserves utilization and window", func(t *testing.T) {
 		raw := map[string]any{
 			"by":          "credit_exhausted",
 			"session":     "claude-code@host-a#abc12",
@@ -81,7 +84,8 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 		if ev != "invited" || norm == nil {
 			t.Fatalf("credit_exhausted event was stripped: ev=%q norm=%v", ev, norm)
 		}
-		if norm["par"] != "credit_epuise" || norm["fenetre"] != "5h" || norm["utilisation"] != 98 {
+		c, _ := norm["credit"].(map[string]any)
+		if norm["cause"] != "credit_exhausted" || c["window"] != "5h" || c["utilization"] != float64(98) {
 			t.Errorf("unexpected credit_exhausted norm=%v", norm)
 		}
 	})
@@ -89,7 +93,8 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 	t.Run("zdr line keeps its fields for the interface", func(t *testing.T) {
 		raw := map[string]any{"by": "zdr", "subscription": "anthropic", "label": "Claude Code", "client": false}
 		ev, norm := normalizeSystemEvent("invited", raw, "Claude Code is not ZDR", "")
-		if ev != "invited" || norm["par"] != "zdr" || norm["label"] != "Claude Code" {
+		z, _ := norm["zdr"].(map[string]any)
+		if ev != "invited" || norm["cause"] != "zdr" || z["label"] != "Claude Code" {
 			t.Fatalf("zdr line was stripped: ev=%q norm=%v", ev, norm)
 		}
 	})
@@ -106,8 +111,35 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 		if ev != "joined" || norm == nil {
 			t.Fatalf("launch joined event was stripped: ev=%q norm=%v", ev, norm)
 		}
-		if norm["qui"] != "claude-code@host-a#spw99" {
-			t.Errorf("expected qui=claude-code@host-a#spw99, got %v", norm["qui"])
+		actor, _ := norm["actor"].(map[string]any)
+		if norm["participant"] != "claude-code@host-a#spw99" {
+			t.Errorf("expected participant=claude-code@host-a#spw99, got %v", norm["participant"])
+		}
+		if norm["cause"] != "launch" || actor["name"] != "operator@agora" {
+			t.Errorf("expected cause=launch and actor operator@agora, got %v", norm)
+		}
+	})
+
+	t.Run("removed session ended, muted, and unknown cause by the system", func(t *testing.T) {
+		ev, norm := normalizeSystemEvent("removed", map[string]any{
+			"auto": true, "cause": "session_terminee", "par": "systeme", "retire": "a@m#C29",
+		}, "a@m#C29 a quitté le fil : session terminée", "")
+		if ev != "removed" || norm == nil || norm["cause"] != "session_ended" || norm["removed"] != "a@m#C29" {
+			t.Fatalf("session_terminee got (%q, %#v)", ev, norm)
+		}
+
+		ev2, norm2 := normalizeSystemEvent("removed", map[string]any{
+			"cause": "sourdine", "par": "systeme", "quitte": true, "retire": "a@m#C12",
+		}, "a@m#C12 a quitté le fil", "")
+		if ev2 != "removed" || norm2 == nil || norm2["cause"] != "muted" || norm2["removed"] != "a@m#C12" {
+			t.Fatalf("sourdine got (%q, %#v)", ev2, norm2)
+		}
+
+		ev3, norm3 := normalizeSystemEvent("removed", map[string]any{
+			"cause": "unknown_cause", "par": "systeme", "retire": "a@m#C1",
+		}, "", "")
+		if ev3 != "removed" || norm3 == nil || norm3["removed"] != "a@m#C1" {
+			t.Fatalf("unknown cause with par=systeme got (%q, %#v)", ev3, norm3)
 		}
 	})
 }

@@ -175,7 +175,7 @@ func TestFormatTaskDeliveryMessage(t *testing.T) {
 	if err := json.Unmarshal(raw, &meta); err != nil {
 		t.Fatalf("unmarshal event_data: %v", err)
 	}
-	if meta["kind"] != TaskDeliveryEventKind || meta["status"] != TaskDeliveryStatusDelivered {
+	if meta["kind"] != TaskDeliveryEventKind || meta["status"] != string(TaskDeliveryStatusDelivered) {
 		t.Fatalf("unexpected meta: %v", meta)
 	}
 	if outObj, ok := meta["output"].(map[string]any); !ok || outObj["ok"] != true {
@@ -196,7 +196,7 @@ func TestFormatTaskDeliveryMessage(t *testing.T) {
 	if err := json.Unmarshal(bRaw, &bMeta); err != nil {
 		t.Fatalf("unmarshal blocked event_data: %v", err)
 	}
-	if bMeta["status"] != TaskDeliveryStatusBlocked || bMeta["blocked"] != "Cannot access upstream API" {
+	if bMeta["status"] != string(TaskDeliveryStatusBlocked) || bMeta["blocked"] != "Cannot access upstream API" {
 		t.Fatalf("unexpected blocked meta: %v", bMeta)
 	}
 }

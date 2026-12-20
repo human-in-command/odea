@@ -277,12 +277,10 @@
 /* Participants in the Editorial theme: each speaker keeps an identity colour in the name, the
    dot and the avatar initials. The hue is blended with the text colour so that it reads as a
    tinted ink rather than a saturated label competing with the gold. */
-:root[data-palette="editorial"] .msg-name,
-:root[data-palette="editorial"] .msg-departure-who {
+:root[data-palette="editorial"] .msg-name {
   color: color-mix(in oklab, var(--sess, var(--text-strong)) 88%, var(--text-strong));
 }
-:root[data-theme="clair"][data-palette="editorial"] .msg-name,
-:root[data-theme="clair"][data-palette="editorial"] .msg-departure-who {
+:root[data-theme="clair"][data-palette="editorial"] .msg-name {
   color: color-mix(in oklab, var(--sess-light, var(--sess, var(--text-strong))) 88%, var(--text-strong));
 }
 :root[data-palette="editorial"] .sess-dot { width: 8px; height: 8px; background: color-mix(in oklab, var(--sess, var(--muted)) 58%, var(--muted)); }
@@ -290,8 +288,6 @@
 :root[data-palette="editorial"] #thread-main .thread-stream .msg-av, :root[data-palette="editorial"] .pt-av, :root[data-palette="editorial"] .trv-av, :root[data-palette="editorial"] #view-sessions .ss-o-i, :root[data-palette="editorial"] .msg-departure-ic { color: color-mix(in oklab, var(--sess, var(--muted)) 58%, var(--muted)); }
 :root[data-theme="clair"][data-palette="editorial"] #thread-main .thread-stream .msg-av, :root[data-theme="clair"][data-palette="editorial"] .pt-av, :root[data-theme="clair"][data-palette="editorial"] .trv-av, :root[data-theme="clair"][data-palette="editorial"] #view-sessions .ss-o-i, :root[data-theme="clair"][data-palette="editorial"] .msg-departure-ic { color: color-mix(in oklab, var(--sess-light, var(--sess, var(--muted))) 58%, var(--muted)); }
 :root[data-palette="editorial"] #thread-main .thread-stream .msg-av { background: var(--panel-2); border-color: var(--line); }
-:root[data-palette="editorial"] .departure-preview { border-left-color: color-mix(in oklab, var(--sess, var(--muted)) 58%, var(--muted)); }
-:root[data-theme="clair"][data-palette="editorial"] .departure-preview { border-left-color: color-mix(in oklab, var(--sess-light, var(--sess, var(--muted))) 58%, var(--muted)); }
 /* Teams screen in the Editorial theme: the organisation name is a page title like the others,
    each human carries the gold point, and the list of teams sits on the page without a second
    frame around the team cards. */

@@ -120,7 +120,7 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 	}
 
 	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "reviewer", PlatformAdmin: true}
-	agentActor := domain.Actor{Kind: domain.ActorSession, UserID: userID, AgentID: agentID, SessionID: sessionID, SessionCode: "wrk01", AgentName: "worker"}
+	agentActor := domain.Actor{Kind: domain.ActorSession, UserID: userID, AgentID: agentID, SessionID: sessionID, SessionCode: "wrk01", AgentName: "worker", MachineName: "testbox"}
 
 	var logBuf bytes.Buffer
 	rt := &Router{

@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -109,17 +108,17 @@ func (rt *Router) readSessionDeckThread(ctx context.Context, actor domain.Actor,
 	return ts, nil
 }
 
-func (rt *Router) insertDeckSystemMessage(ctx context.Context, tx pgx.Tx, th domain.ThreadSummary, causedByAgent int64, content string, eventData any, now time.Time) (int64, error) {
-	rawEventData, err := json.Marshal(eventData)
+func (rt *Router) insertDeckSystemMessage(ctx context.Context, tx pgx.Tx, th domain.ThreadSummary, causedByAgent int64, content string, ev domain.DocumentEvent, now time.Time) (int64, error) {
+	event, rawEventData, err := domain.EncodeEventFields(ev)
 	if err != nil {
-		return 0, fmt.Errorf("marshal event_data: %w", err)
+		return 0, fmt.Errorf("encode event_data: %w", err)
 	}
 	var msgID int64
 	err = tx.QueryRow(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, author_agent, caused_by_agent, content, event, event_data, created_at)
-		VALUES ($1, $2, $3, 'system', NULL, $4, $5, 'document', $6::jsonb, $7)
+		VALUES ($1, $2, $3, 'system', NULL, $4, $5, $6, $7::jsonb, $8)
 		RETURNING id
-	`, th.ID, th.OwnerUserID, th.TeamID, causedByAgent, content, rawEventData, now).Scan(&msgID)
+	`, th.ID, th.OwnerUserID, th.TeamID, causedByAgent, content, event, rawEventData, now).Scan(&msgID)
 	if err != nil {
 		return 0, fmt.Errorf("insert deck system message: %w", err)
 	}

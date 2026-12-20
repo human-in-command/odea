@@ -158,6 +158,7 @@ type gatewayReplyAppender interface {
 		replyTo *int64,
 		viewingDoc *int64,
 		event *string,
+		eventData json.RawMessage,
 		now time.Time,
 	) (int64, error)
 }
@@ -199,9 +200,9 @@ func (s *ContentService) PostGatewayMessage(ctx context.Context, actor domain.Ac
 		agentID := gw.AgentID
 		var id int64
 		if appender, ok := s.repo.(gatewayReplyAppender); ok {
-			id, err = appender.AppendThreadMessageWithReply(txCtx, thread, "message", &agentID, nil, nil, nil, body, replyTo, nil, nil, now)
+			id, err = appender.AppendThreadMessageWithReply(txCtx, thread, "message", &agentID, nil, nil, nil, body, replyTo, nil, nil, nil, now)
 		} else {
-			id, err = s.repo.AppendThreadMessage(txCtx, thread, "message", &agentID, nil, nil, nil, body, nil, nil, now)
+			id, err = s.repo.AppendThreadMessage(txCtx, thread, "message", &agentID, nil, nil, nil, body, nil, nil, nil, now)
 		}
 		if err != nil {
 			return err

@@ -193,7 +193,7 @@ export function createMarkdownEngine({ resolvedRefs, mathEl, waitingInMaths, obs
    */
   function renderText(text) {
     const out = [];
-    for (const chunk of parseMarkdownChunks(text)) {
+    for (const chunk of /** @type {Array<{ type: 'blocks', lines: string[] } | { type: 'math', content: string } | { type: 'code', language: string, content: string }>} */ (parseMarkdownChunks(text))) {
       if (chunk.type === 'blocks') {
         renderBlocks(chunk.lines, out);
         continue;

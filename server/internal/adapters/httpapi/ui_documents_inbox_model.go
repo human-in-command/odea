@@ -299,13 +299,15 @@ func sortDeckInboxItems(items []deckInboxItem) {
 }
 
 func (it deckInboxItem) toJSON() deckInboxItemJSON {
-	var commentVal any
+	var commentVal *domain.DeckInboxComment
 	if it.comment != nil && *it.comment != "" {
-		commentVal = *it.comment
+		v := domain.DeckInboxComment(*it.comment)
+		commentVal = &v
 	}
-	var pinnedByVal any
+	var pinnedByVal *string
 	if it.row.PinnedBy != nil && *it.row.PinnedBy != "" {
-		pinnedByVal = *it.row.PinnedBy
+		v := *it.row.PinnedBy
+		pinnedByVal = &v
 	}
 	versionMax := it.row.VersionMax
 	if versionMax < 1 {
@@ -331,30 +333,30 @@ func (it deckInboxItem) toJSON() deckInboxItemJSON {
 		OriginThreadID:      originThreadID,
 		OriginThreadSubject: originThreadSubject,
 		IsOrigin:            it.row.IsOrigin,
-		AccessMode:          accessMode,
+		AccessMode:          domain.DeckAccessMode(accessMode),
 		AttachedThreads:     attachedJSON,
 		AttachedCount:       attachedCount,
 		Title:               it.row.Title,
-		Nature:              it.row.Nature,
-		Audience:            it.row.Audience,
+		Nature:              domain.DeckNature(it.row.Nature),
+		Audience:            domain.DeckAudience(it.row.Audience),
 		DeckState:           it.row.DeckState,
 		Round:               it.row.Round,
 		ToReview:            it.toReview,
 		Blocks:              it.row.LiveBlocks,
 		ActivityAt:          it.activityAt.UTC().Format(time.RFC3339Nano),
-		SeenAt:              nullableTime(it.row.SeenAt),
+		SeenAt:              nullableTimeStr(it.row.SeenAt),
 		News:                it.news.toJSON(),
-		State:               it.state,
+		State:               domain.ForYouItemState(it.state),
 		Comment:             commentVal,
-		OpenedAt:            nullableTime(it.row.OpenedAt),
-		FiledAt:             nullableTime(it.row.FiledAt),
-		ArchivedAt:          nullableTime(it.row.ArchivedAt),
+		OpenedAt:            nullableTimeStr(it.row.OpenedAt),
+		FiledAt:             nullableTimeStr(it.row.FiledAt),
+		ArchivedAt:          nullableTimeStr(it.row.ArchivedAt),
 		Pinned:              it.row.PinnedAt != nil,
-		PinnedAt:            nullableTime(it.row.PinnedAt),
+		PinnedAt:            nullableTimeStr(it.row.PinnedAt),
 		PinnedBy:            pinnedByVal,
 		Author:              it.row.Author,
-		AuthorRole:          nullableString(it.row.AuthorRole),
-		ThreadState:         it.row.ThreadState,
+		AuthorRole:          nullableStrPtr(it.row.AuthorRole),
+		ThreadState:         domain.ThreadState(it.row.ThreadState),
 		CreatedAt:           it.row.CreatedAt.UTC().Format(time.RFC3339Nano),
 		VersionMax:          versionMax,
 		Resuming:            it.resuming,
@@ -455,18 +457,6 @@ func buildDeckExcerpt(content string) string {
 	return joined
 }
 
-func applyDeckPreview(item map[string]any, p deckPreview) {
-	ids := p.PreviewAttachmentIDs
-	if ids == nil {
-		ids = []int64{}
-	}
-	item["preview_attachment_ids"] = ids
-	item["excerpt"] = p.Excerpt
-	item["has_images"] = p.HasImages
-	item["has_text"] = p.HasText
-	item["has_files"] = p.HasFiles
-}
-
 func applyDeckPreviewToItemJSON(item *deckInboxItemJSON, p deckPreview) {
 	ids := p.PreviewAttachmentIDs
 	if ids == nil {
@@ -479,17 +469,24 @@ func applyDeckPreviewToItemJSON(item *deckInboxItemJSON, p deckPreview) {
 	item.HasFiles = p.HasFiles
 }
 
-// deckInboxItemsToMaps converts typed deck items to the decoded-object form
-// the For You context enrichment in ui_parity.go operates on.
-func deckInboxItemsToMaps(items []deckInboxItemJSON) []map[string]any {
-	out := make([]map[string]any, 0, len(items))
-	for _, item := range items {
-		m := rawMapToAnyMap(anyToRawMap(item))
-		if m != nil {
-			m["id"] = item.ID
-			m["thread_id"] = item.ThreadID
-		}
-		out = append(out, m)
+// threadID, setSpaces and spaceSet let For You tag a deck or document item with
+// the spaces of its thread and filter on them. A tagged item always carries
+// both spaces and all_spaces, as the inbox items do.
+func (it *deckInboxItemJSON) threadID() int64 { return it.ThreadID }
+
+func (it *deckInboxItemJSON) setSpaces(set domain.SpaceSet) {
+	spaces := nonNilStrings(set.Keys)
+	it.Spaces = &spaces
+	it.AllSpaces = &set.AllSpaces
+}
+
+func (it deckInboxItemJSON) spaceSet() domain.SpaceSet {
+	var set domain.SpaceSet
+	if it.Spaces != nil {
+		set.Keys = *it.Spaces
 	}
-	return out
+	if it.AllSpaces != nil {
+		set.AllSpaces = *it.AllSpaces
+	}
+	return set
 }

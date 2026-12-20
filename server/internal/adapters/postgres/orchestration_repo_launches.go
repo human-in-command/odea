@@ -549,8 +549,10 @@ func (r *OrchestrationRepo) ThreadForWakeFailure(ctx context.Context, sessionID 
 		      JOIN messages f ON f.thread_id = mine.thread_id
 		      WHERE mine.session_id = $1
 		        AND f.event = 'invited'
-		        AND f.event_data->>'by' = 'wake_failed'
-		        AND f.event_data->>'session_id' = ($1::bigint)::text
+		        AND (
+		            (f.event_data->>'by' = 'wake_failed' AND f.event_data->>'session_id' = ($1::bigint)::text)
+		            OR (f.event_data->>'cause' = 'wake_failed' AND f.event_data->'wake_fail'->>'session_id' = ($1::bigint)::text)
+		        )
 		        AND NOT EXISTS (
 		            SELECT 1 FROM messages m
 		            WHERE m.author_session = $1 AND m.created_at > f.created_at

@@ -89,5 +89,5 @@ func (rt *Router) handleUISetSessionEffort(w http.ResponseWriter, r *http.Reques
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiSetSessionEffortResponse{ID: act.ID, ActionID: act.ID, State: act.State, SessionID: sessionID, Reasoning: reasoning})
+	WriteJSON(w, http.StatusOK, uiSetSessionEffortResponse{ID: act.ID, ActionID: act.ID, State: domain.ActionState(act.State), SessionID: sessionID, Reasoning: reasoning})
 }

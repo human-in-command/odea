@@ -1,11 +1,13 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
 
 	"odea/server/internal/app"
+	"odea/server/internal/domain"
 )
 
 type rotationResponseJSON struct {
@@ -50,10 +52,10 @@ func (rt *Router) handleConnectorRotation(w http.ResponseWriter, r *http.Request
 }
 
 type putPermissionResponseJSON struct {
-	OK        bool   `json:"ok"`
-	ID        int64  `json:"id"`
-	RequestID string `json:"request_id"`
-	State     string `json:"state"`
+	OK        bool                          `json:"ok"`
+	ID        int64                         `json:"id"`
+	RequestID string                        `json:"request_id"`
+	State     domain.PermissionRequestState `json:"state"`
 }
 
 func (rt *Router) handleConnectorPutPermissions(w http.ResponseWriter, r *http.Request) {
@@ -62,20 +64,27 @@ func (rt *Router) handleConnectorPutPermissions(w http.ResponseWriter, r *http.R
 		return
 	}
 	var body struct {
-		SessionID      int64    `json:"session_id"`
-		RequestID      string   `json:"request_id"`
-		Type           string   `json:"type"`
-		Tool           string   `json:"tool"`
-		Input          any      `json:"input"`
-		InputTruncated bool     `json:"input_truncated"`
-		InputSHA256    string   `json:"input_sha256"`
-		Options        []string `json:"options"`
-		Since          string   `json:"since"`
-		ExpiresOn      string   `json:"expires_on"`
+		SessionID      int64           `json:"session_id"`
+		RequestID      string          `json:"request_id"`
+		Type           string          `json:"type"`
+		Tool           string          `json:"tool"`
+		Input          json.RawMessage `json:"input"`
+		InputTruncated bool            `json:"input_truncated"`
+		InputSHA256    string          `json:"input_sha256"`
+		Options        []string        `json:"options"`
+		Since          string          `json:"since"`
+		ExpiresOn      string          `json:"expires_on"`
 	}
 	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
+	}
+	var inputAny any
+	if len(body.Input) > 0 {
+		if err := json.Unmarshal(body.Input, &inputAny); err != nil {
+			WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
+			return
+		}
 	}
 	since, err := parseOptionalTimestamp(body.Since, "since")
 	if err != nil {
@@ -92,7 +101,7 @@ func (rt *Router) handleConnectorPutPermissions(w http.ResponseWriter, r *http.R
 		RequestID:      body.RequestID,
 		Type:           body.Type,
 		Tool:           body.Tool,
-		Input:          body.Input,
+		Input:          inputAny,
 		InputTruncated: body.InputTruncated,
 		InputSHA256:    body.InputSHA256,
 		Options:        body.Options,
@@ -107,17 +116,17 @@ func (rt *Router) handleConnectorPutPermissions(w http.ResponseWriter, r *http.R
 		OK:        true,
 		ID:        saved.ID,
 		RequestID: saved.RequestID,
-		State:     saved.State,
+		State:     domain.PermissionRequestState(saved.State),
 	})
 }
 
 type permissionAnswerResponseJSON struct {
-	RequestID   string `json:"request_id"`
-	State       string `json:"state"`
-	Decision    any    `json:"decision"`
-	Reason      any    `json:"reason"`
-	InputSHA256 any    `json:"input_sha256"`
-	DecidedAt   any    `json:"decided_at"`
+	RequestID   string                        `json:"request_id"`
+	State       domain.PermissionRequestState `json:"state"`
+	Decision    *domain.PermissionDecision    `json:"decision"`
+	Reason      *string                       `json:"reason"`
+	InputSHA256 *string                       `json:"input_sha256"`
+	DecidedAt   *string                       `json:"decided_at"`
 }
 
 func (rt *Router) handleConnectorPermissionAnswer(w http.ResponseWriter, r *http.Request) {
@@ -140,21 +149,21 @@ func (rt *Router) handleConnectorPermissionAnswer(w http.ResponseWriter, r *http
 	}
 	WriteJSON(w, http.StatusOK, permissionAnswerResponseJSON{
 		RequestID:   pr.RequestID,
-		State:       pr.State,
-		Decision:    nullableString(pr.Decision),
-		Reason:      nullableString(pr.Reason),
-		InputSHA256: nullableString(pr.InputSHA256),
-		DecidedAt:   nullableTime(pr.DecidedAt),
+		State:       domain.PermissionRequestState(pr.State),
+		Decision:    decisionPtr(pr.Decision),
+		Reason:      nullableStrPtr(pr.Reason),
+		InputSHA256: nullableStrPtr(pr.InputSHA256),
+		DecidedAt:   nullableTimeStr(pr.DecidedAt),
 	})
 }
 
 type decidePermissionResponseJSON struct {
-	ID        int64  `json:"id"`
-	RequestID string `json:"request_id"`
-	State     string `json:"state"`
-	Decision  any    `json:"decision"`
-	Reason    any    `json:"reason"`
-	DecidedAt any    `json:"decided_at"`
+	ID        int64                         `json:"id"`
+	RequestID string                        `json:"request_id"`
+	State     domain.PermissionRequestState `json:"state"`
+	Decision  *domain.PermissionDecision    `json:"decision"`
+	Reason    *string                       `json:"reason"`
+	DecidedAt *string                       `json:"decided_at"`
 }
 
 func (rt *Router) handleDecidePermission(w http.ResponseWriter, r *http.Request) {
@@ -177,11 +186,19 @@ func (rt *Router) handleDecidePermission(w http.ResponseWriter, r *http.Request)
 	WriteJSON(w, http.StatusOK, decidePermissionResponseJSON{
 		ID:        updated.ID,
 		RequestID: updated.RequestID,
-		State:     updated.State,
-		Decision:  nullableString(updated.Decision),
-		Reason:    nullableString(updated.Reason),
-		DecidedAt: nullableTime(updated.DecidedAt),
+		State:     domain.PermissionRequestState(updated.State),
+		Decision:  decisionPtr(updated.Decision),
+		Reason:    nullableStrPtr(updated.Reason),
+		DecidedAt: nullableTimeStr(updated.DecidedAt),
 	})
+}
+
+func decisionPtr(s string) *domain.PermissionDecision {
+	if s == "" {
+		return nil
+	}
+	d := domain.PermissionDecision(s)
+	return &d
 }
 
 func (rt *Router) handleConnectorDeletePermission(w http.ResponseWriter, r *http.Request) {

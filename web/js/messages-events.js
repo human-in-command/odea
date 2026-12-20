@@ -1,15 +1,14 @@
 /*
  * Odea v2 — messages-events.js:
  * Odea system events rendered as centered pills (icon, merged sequences, document/deck
- * state pills, pending invite links, live event merging) and voluntary departure previews.
+ * state pills, pending invite links, live event merging).
  *
  * Native ES module, no build tool; wired by messages.js.
  */
 
-import { $$, api, clear, doSessionName, errorBox, h, sessionStyle, timeDateWhen, when } from './core.js';
+import { $$, api, clear, doSessionName, errorBox, h, timeDateWhen, when } from './core.js';
 import { thumbnail } from './attachments.js';
 import { isDeckLine } from './decks-pure.js';
-import { departureText, startColor } from './departure-pure.js';
 import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadLineDocumentStatus,
   threadLineSign } from './documents-pure.js';
 import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
@@ -58,44 +57,6 @@ function eventIcon(family) {
   return svg;
 }
 
-/** The exit icon (a door, an arrow leaving it), line style. */
-function outputIcon() {
-  const svg = document.createElementNS(NS_SVG, 'svg');
-  for (const [k, v] of [['viewBox', '0 0 16 16'], ['width', '16'], ['height', '16'],
-    ['aria-hidden', 'true'], ['class', 'ic-depart']]) svg.setAttribute(k, v);
-  for (const d of ['M9.5 3V2.5a1 1 0 0 0-1-1h-5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1V13',
-    'M6.5 8h8', 'M12 5.5 14.5 8 12 10.5']) {
-    const p = document.createElementNS(NS_SVG, 'path');
-    for (const [k, v] of [['d', d], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.4'],
-      ['stroke-linejoin', 'round'], ['stroke-linecap', 'round']]) p.setAttribute(k, v);
-    svg.appendChild(p);
-  }
-  return svg;
-}
-
-/**
- * The colors of whoever leaves: those of the thread if it carries their code (the same
- * register as their messages), else the color of their repository.
- */
-function departureStyle(start) {
-  const q = start.qui || {};
-  if (q.code) return sessionStyle(q.code, q.repo);
-  const c = startColor(start.slot, start.hex);
-  return c ? `--sess:${c.sombre};--sess-light:${c.clair}` : null;
-}
-
-/**
- * The line of a departure in a preview ("For You"; the thread list no longer shows it):
- * icon, "X left the thread — reason: ...", in the session's color.
- */
-export function previewDepartureEl(start, cls) {
-  return h('div', { class: 'departure-preview' + (cls ? ' ' + cls : ''), style: departureStyle(start),
-    title: departureText(start) },
-  h('span', { class: 'msg-departure-ic' }, outputIcon()),
-  h('span', { class: 'departure-preview-x' }, h('b', { class: 'msg-departure-who', text: start.nom }),
-    tp('msg.left_thread', { raison: start.raison ? ` — ${start.raison}` : '' })));
-}
-
 function threadDocsSignature(lines) {
   return (lines || []).map((l) => {
     const e = l && (l.state || (l.human_state && l.human_state.state) || '');
@@ -123,13 +84,13 @@ export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {
 
   function aLineFilesFor(m) {
     const d = m && m.event_data;
-    if (!d || !d.travail || d.fichiers) return false;
+    if (!d || !d.deck || d.files) return false;
     for (const x of getMsgsById().values()) {
       if (!x || x.id === m.id || x.thread_id !== m.thread_id || x.event !== 'document') continue;
       const xd = x.event_data;
-      if (!xd || !xd.fichiers) continue;
-      if (d.document != null && xd.document != null && Number(d.document) === Number(xd.document)) return true;
-      if (d.titre && xd.titre && d.titre === xd.titre) return true;
+      if (!xd || !xd.files) continue;
+      if (d.document_id != null && xd.document_id != null && Number(d.document_id) === Number(xd.document_id)) return true;
+      if (d.title && xd.title && d.title === xd.title) return true;
     }
     return false;
   }
@@ -161,8 +122,8 @@ export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {
     const time = h('span', { class: 'msg-sys-t', text: when(m.created_at) });
     const detail = h('div', { class: 'msg-sys-detail', hidden: true },
       group.membres.map((x) => h('div', { class: 'msg-sys-detail-x', text: x.content })));
-    const handoffMember = group.membres.find((x) => x.event_data && (x.event_data.handoff_id || x.event_data.relais_id));
-    const handoffId = handoffMember ? Number(handoffMember.event_data.handoff_id || handoffMember.event_data.relais_id) : 0;
+    const handoffMember = group.membres.find((x) => x.event_data && (x.event_data.handoff && x.event_data.handoff.handoff_id));
+    const handoffId = handoffMember ? Number(handoffMember.event_data.handoff.handoff_id) : 0;
     let handoffNoteLoaded = false;
     const detailButton = h('button', { class: 'msg-sys-link', type: 'button',
       'aria-expanded': 'false', text: tp('msg.detail'),
@@ -197,7 +158,7 @@ export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {
           title: (isDeckLine(m) || opensBlock) ? tp('msg.open_deck') : tp('msg.open_doc'),
           onclick: () => window.dispatchEvent(new CustomEvent(
             (isDeckLine(m) || opensRemark || opensBlock
-              || ((isArchiveLine(m) || isPinLine(m)) && m.event_data.travail))
+              || ((isArchiveLine(m) || isPinLine(m)) && m.event_data.deck))
               ? 'odea:travail' : 'odea:document',
             { detail: { tid: m.thread_id, message: m } })) })
         : detailButton;
@@ -228,7 +189,7 @@ export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {
         level.qui ? h('b', { class: 'msg-sys-who', text: level.qui }) : null,
         level.qui ? ' ' : null,
         level.action,
-        opensDoc && !(m.event_data && m.event_data.retours) ? h('span', {
+        opensDoc && !(m.event_data && m.event_data.feedback) ? h('span', {
           class: `doc-sign ${signDecide ? 'trancher' : 'lire'}`,
           text: textSign }) : null,
         roundBadge,
@@ -265,13 +226,13 @@ export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {
         h('span', { class: 'msg-sys-pill' },
           icon, textValue,
           r.libelle ? h('span', { class: 'doc-sign msg-sys-tag', text: r.libelle }) : null,
-          opensDoc && !(m.event_data && m.event_data.retours) ? h('span', {
+          opensDoc && !(m.event_data && m.event_data.feedback) ? h('span', {
             class: `doc-sign ${discreetSign.cls}`,
             text: discreetSign.texte }) : null,
           roundBadge,
           receivedBy(m) ? h('span', { class: 'msg-sys-received', text: receivedBy(m), title: delivery(m) }) : null,
           link,
-          m.event_data && m.event_data.retours && m.event_data.detail ? detailButton : null,
+          m.event_data && m.event_data.feedback && m.event_data.detail ? detailButton : null,
           time)),
       detail);
   }
@@ -301,7 +262,7 @@ export function createEventPills({ getMsgsById, renderText, renderMessageEl }) {
   function addEvent(box, m) {
     const msgsById = getMsgsById();
     if (m.event === 'request_withdrawn') {
-      const aimed = m.event_data ? m.event_data.demande : null;
+      const aimed = m.event_data ? m.event_data.request_id : null;
       let question = aimed != null ? msgsById.get(Number(aimed)) : null;
       if (question) {
         question = withdrawnQuestion(question, m);

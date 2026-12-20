@@ -19,13 +19,13 @@ type questionAnswerJSON struct {
 }
 
 type questionAnswerMessageJSON struct {
-	ID        int64  `json:"id"`
-	ThreadID  int64  `json:"thread_id"`
-	Kind      string `json:"kind"`
-	Author    string `json:"author"`
-	Content   string `json:"content"`
-	ReplyTo   int64  `json:"reply_to"`
-	CreatedAt string `json:"created_at"`
+	ID        int64              `json:"id"`
+	ThreadID  int64              `json:"thread_id"`
+	Kind      domain.MessageKind `json:"kind"`
+	Author    string             `json:"author"`
+	Content   string             `json:"content"`
+	ReplyTo   int64              `json:"reply_to"`
+	CreatedAt string             `json:"created_at"`
 }
 
 type questionAnswerRequestJSON struct {
@@ -56,12 +56,12 @@ type questionRemindJSON struct {
 }
 
 type requestActionJSON struct {
-	OK           bool   `json:"ok"`
-	RequestID    int64  `json:"request_id"`
-	ThreadID     int64  `json:"thread_id"`
-	Taken        bool   `json:"taken"`
-	Announcement any    `json:"announcement"`
-	TakeID       *int64 `json:"take_id,omitempty"`
+	OK           bool                  `json:"ok"`
+	RequestID    int64                 `json:"request_id"`
+	ThreadID     int64                 `json:"thread_id"`
+	Taken        bool                  `json:"taken"`
+	Announcement *announcementResponse `json:"announcement"`
+	TakeID       *int64                `json:"take_id,omitempty"`
 }
 
 func (rt *Router) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request) {
@@ -112,7 +112,7 @@ func (rt *Router) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request)
 		Message: questionAnswerMessageJSON{
 			ID:        res.ReplyMessageID,
 			ThreadID:  res.ThreadID,
-			Kind:      "message",
+			Kind:      domain.MessageKindMessage,
 			Author:    res.AuthorHandle,
 			Content:   res.Content,
 			ReplyTo:   res.RequestID,
