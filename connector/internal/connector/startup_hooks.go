@@ -58,7 +58,7 @@ func (c *Connector) confirmedTools() map[string]bool {
 	defer c.mu.Unlock()
 	out := map[string]bool{}
 	for name, st := range c.states {
-		if st == "confirme" && c.installations[name] != nil {
+		if st == "confirmed" && c.installations[name] != nil {
 			out[name] = true
 		}
 	}

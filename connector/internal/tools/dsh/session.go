@@ -22,10 +22,11 @@ type Projection struct {
 	// Tokens: tokenUsage.totals (cumulative over the session). Input is the
 	// uncached input; cache read is apart.
 	Tokens struct {
-		Input      int64 `json:"uncachedInputTokens"`
-		Output     int64 `json:"outputTokens"`
-		CacheRead  int64 `json:"cacheReadTokens"`
-		CacheWrite int64 `json:"cacheWriteTokens"`
+		Input          int64 `json:"uncachedInputTokens"`
+		Output         int64 `json:"outputTokens"`
+		CacheRead      int64 `json:"cacheReadTokens"`
+		CacheWrite     int64 `json:"cacheWriteTokens"`
+		WithCacheWrite bool  `json:"-"`
 	} `json:"-"`
 	// Context: contextPressure — the fill level (pressureTokens) and the
 	// window (contextWindow) of the model in use.
@@ -42,10 +43,10 @@ type projectionFile struct {
 			TokenUsage struct {
 				Val struct {
 					Totals struct {
-						Input      int64 `json:"uncachedInputTokens"`
-						Output     int64 `json:"outputTokens"`
-						CacheRead  int64 `json:"cacheReadTokens"`
-						CacheWrite int64 `json:"cacheWriteTokens"`
+						Input      int64  `json:"uncachedInputTokens"`
+						Output     int64  `json:"outputTokens"`
+						CacheRead  int64  `json:"cacheReadTokens"`
+						CacheWrite *int64 `json:"cacheWriteTokens"`
 					} `json:"totals"`
 				} `json:"val"`
 			} `json:"tokenUsage"`
@@ -79,7 +80,10 @@ func ParseProjection(raw []byte) Projection {
 	p.Tokens.Input = rows.TokenUsage.Val.Totals.Input
 	p.Tokens.Output = rows.TokenUsage.Val.Totals.Output
 	p.Tokens.CacheRead = rows.TokenUsage.Val.Totals.CacheRead
-	p.Tokens.CacheWrite = rows.TokenUsage.Val.Totals.CacheWrite
+	if rows.TokenUsage.Val.Totals.CacheWrite != nil {
+		p.Tokens.CacheWrite = *rows.TokenUsage.Val.Totals.CacheWrite
+		p.Tokens.WithCacheWrite = true
+	}
 	p.Context = rows.ContextPressure.Val.PressureTokens
 	p.Window = rows.ContextPressure.Val.ContextWindow
 	p.Provider = rows.ModelSelection.Val.LastUsed.Provider

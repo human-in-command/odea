@@ -15,25 +15,24 @@ import (
 	"net/http"
 
 	"odea/connector/internal/api"
-	"odea/connector/internal/words"
 	"odea/shared/apiv3"
 )
 
 // The states of a checked name.
 const (
-	NameFree         = "libre"        // nobody bears this name: new enrollment
-	NameExists       = "existe"       // a machine of this name has an active token
-	NameRetired      = "retiree"      // a retired machine of the same account bears this name
-	NameBound        = "liee"         // the code reinstalls this machine ("Réinstaller" of the interface)
-	NameUnverifiable = "inverifiable" // Odea unreachable, or the code refused (said)
+	NameFree         = "free"         // nobody bears this name: new enrollment
+	NameExists       = "exists"       // a machine of this name has an active token
+	NameRetired      = "retired"      // a retired machine of the same account bears this name
+	NameBound        = "linked"       // the code reinstalls this machine ("Reconnect" of the interface)
+	NameUnverifiable = "unverifiable" // Odea unreachable, or the code refused (said)
 )
 
 // NameCheck: what the page and the text say about the chosen name.
 type NameCheck struct {
 	Machine string `json:"machine"`
-	State   string `json:"etat"`
-	Bound   string `json:"liee,omitempty"`
-	Merged  string `json:"fusionnee,omitempty"` // the machine a retired one was merged into
+	State   string `json:"state"`
+	Bound   string `json:"linked,omitempty"`
+	Merged  string `json:"merged_into,omitempty"` // the machine a retired one was merged into
 	Message string `json:"message"`
 }
 
@@ -70,7 +69,7 @@ func buildNameCheck(name, servedMachine, state, mergedInto, linked string) (*Nam
 	if servedMachine != "" {
 		v.Machine = servedMachine
 	}
-	switch words.Local(words.NameState, state) {
+	switch state {
 	case NameFree:
 		v.State, v.Message = NameFree, fmt.Sprintf("%s: name available on Odea", v.Machine)
 		return v, true

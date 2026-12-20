@@ -13,6 +13,11 @@ type MessagingRepository interface {
 	PublicAgentNameResolver
 	ThreadZDRRepository
 	ThreadEntryMandateRepository
+	ThreadReadRepository
+	ThreadActionsRepository
+	DecisionRepository
+	UIMessagePostRepository
+	ThreadViewRepository
 	RequestDetailRepository
 	ThreadDecisionsRepository
 	ThreadDetailListRepository

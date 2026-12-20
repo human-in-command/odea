@@ -187,6 +187,7 @@ func (a *Agent) noteSession(c *conversation, info Projection, ok bool, requests 
 		}
 		t.Input, t.Output = info.Tokens.Input, info.Tokens.Output
 		t.CacheRead, t.CacheWrite = info.Tokens.CacheRead, info.Tokens.CacheWrite
+		t.WithCacheWrite = info.Tokens.WithCacheWrite
 		if info.Context > 0 {
 			t.Context, t.ContextAt = info.Context, nowISO()
 			t.Window = info.Window
