@@ -1392,7 +1392,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IncidentsListJSON'
+                $ref: '#/components/schemas/IncidentsIncidentsListJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1412,7 +1412,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IncidentsAcceptedJSON'
+                $ref: '#/components/schemas/IncidentsIncidentsAcceptedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8578,7 +8578,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IncidentsListJSON'
+                $ref: '#/components/schemas/IncidentsIncidentsListJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -32953,7 +32953,7 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/HumanSecretListItem'
-    IncidentsAcceptedJSON:
+    IncidentsIncidentsAcceptedJSON:
       type: object
       required:
         - accepted
@@ -32967,7 +32967,7 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/DomainConnectorIncident'
-    IncidentsListJSON:
+    IncidentsIncidentsListJSON:
       type: object
       required:
         - incidents

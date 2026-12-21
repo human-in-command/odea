@@ -17,6 +17,7 @@ import (
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/adapters/valkey"
 	"odea/server/internal/app"
+	incidentsapp "odea/server/internal/app/incidents"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -247,7 +248,7 @@ func newWorkerConfig(cfg config) app.WorkerConfig {
 type workerParts struct {
 	svc       *app.WorkerService
 	metrics   *httpx.Metrics
-	incidents *app.IncidentService
+	incidents *incidentsapp.Service
 }
 
 func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.Pool, repos repositories, svcs services, st stores) workerParts {
@@ -265,7 +266,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		}
 	})
 
-	incidentSvc := app.NewIncidentService(repos.incident, clk, logger, metrics)
+	incidentSvc := incidentsapp.NewService(repos.incident, clk, logger, metrics)
 	svcs.orchestration.SetIncidentService(incidentSvc)
 	stuckDetector := app.NewStuckSessionDetector(
 		repos.worker,

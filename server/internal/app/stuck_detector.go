@@ -11,6 +11,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	incidentports "odea/server/internal/ports/incidents"
 )
 
 const (
@@ -87,11 +88,11 @@ type messageNotReceivedDetails struct {
 // detect stuck agents and emit deduplicated critical incidents and Prometheus metrics.
 type StuckSessionDetector struct {
 	workerRepo   ports.WorkerRepository
-	incidentRepo ports.IncidentRepository
+	incidentRepo incidentports.IncidentRepository
 	ephemeral    ports.EphemeralStore
 	clock        ports.Clock
 	logger       *slog.Logger
-	metrics      ports.IncidentMetrics
+	metrics      incidentports.IncidentMetrics
 	cfg          StuckSessionConfig
 
 	mu               sync.Mutex
@@ -102,11 +103,11 @@ type StuckSessionDetector struct {
 // NewStuckSessionDetector creates a StuckSessionDetector with its dependencies.
 func NewStuckSessionDetector(
 	workerRepo ports.WorkerRepository,
-	incidentRepo ports.IncidentRepository,
+	incidentRepo incidentports.IncidentRepository,
 	ephemeral ports.EphemeralStore,
 	clk ports.Clock,
 	logger *slog.Logger,
-	metrics ports.IncidentMetrics,
+	metrics incidentports.IncidentMetrics,
 	cfg StuckSessionConfig,
 ) *StuckSessionDetector {
 	if clk == nil {
