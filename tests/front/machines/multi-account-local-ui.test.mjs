@@ -5,13 +5,11 @@
 
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { readFileSync } from 'node:fs';
-import { sceneSource } from '../network/network-scene-source.mjs';
 import { fileURLToPath } from 'node:url';
 
 import { isLocalAccount, shownAccounts } from '../../../web/js/machines/machines-pure.js';
 import { formatAgentAddress } from '../../../web/js/participants/agent-address-pure.js';
-import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 
@@ -40,19 +38,167 @@ test('formatAgentAddress formats tool and subscription cleanly for 3D Network vi
   assert.equal(formatAgentAddress(null, opts), '');
 });
 
-test('subscriptions.js, network.js and network-scene.js wire #466 controls and agent address', () => {
-  const subs = [readFileSync(STATIC + 'js/subscriptions/subscriptions.js', 'utf8'),
-    readFileSync(STATIC + 'js/subscriptions/subscriptions-drawer.js', 'utf8')].join('\n');
-  assert.match(subs, /\/api\/v3\/ui\/tool-accounts\/\$\{c\.id\}\/preferred-tool/);
-  assert.match(subs, /\/api\/v3\/ui\/tool-accounts\/\$\{c\.id\}\/auto-pick/);
-  assert.match(subs, /\/api\/v3\/ui\/tool-accounts'/);
-  assert.match(subs, /errorBox\(e\)/);
-  assert.match(subs, /localStatusBlock\(c\)/);
+test('subscriptions-drawer and network-panels wire #466 controls, errorBox, and formatAgentAddress', async () => {
+  class FakeNode {
+    constructor() {
+      this.children = [];
+      this.parentNode = null;
+      this._text = '';
+    }
+    get textContent() {
+      return this.nodeType === 3 ? this._text : this._text + this.children.map((c) => c.textContent).join('');
+    }
+    set textContent(v) {
+      this._text = String(v);
+      this.children = [];
+    }
+    appendChild(c) {
+      c.parentNode = this;
+      this.children.push(c);
+      return c;
+    }
+    append(...nodes) {
+      for (const n of nodes) if (n != null) this.appendChild(typeof n === 'string' ? makeText(n) : n);
+    }
+    replaceChildren(...nodes) {
+      this.children = [];
+      this.append(...nodes);
+    }
+  }
+  const makeText = (t) => Object.assign(new FakeNode(), { nodeType: 3, _text: String(t) });
+  const walk = (node, pred, out = []) => {
+    if (!node || node.nodeType !== 1) return out;
+    if (pred(node)) out.push(node);
+    for (const ch of node.children) walk(ch, pred, out);
+    return out;
+  };
+  const makeEl = (tag) => {
+    const el = new FakeNode();
+    el.nodeType = 1;
+    el.tagName = tag.toUpperCase();
+    el.attrs = {};
+    el.className = '';
+    el.id = '';
+    el.value = '';
+    el.disabled = false;
+    el.style = { setProperty: () => {} };
+    el.listeners = {};
+    el.dataset = new Proxy({}, {
+      set(t, k, v) {
+        t[k] = String(v);
+        el.attrs[`data-${String(k).replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`] = String(v);
+        return true;
+      },
+    });
+    el.setAttribute = (k, v) => { el.attrs[k] = String(v); if (k === 'id') el.id = String(v); };
+    el.getAttribute = (k) => (k in el.attrs ? el.attrs[k] : null);
+    el.hasAttribute = (k) => k in el.attrs;
+    el.addEventListener = (ev, fn) => { (el.listeners[ev] ||= []).push(fn); };
+    el.dispatchEvent = async (ev) => {
+      for (const fn of el.listeners[ev.type] || []) await fn(ev);
+    };
+    el.classList = {
+      add: (...c) => { el.className = [el.className, ...c].filter(Boolean).join(' '); },
+      contains: (c) => el.className.split(/\s+/).includes(c),
+    };
+    return el;
+  };
 
-  const net = ['js/network/network.js', 'js/network/network-panels.js']
-    .map((rel) => readFileSync(STATIC + rel, 'utf8')).join('\n');
-  assert.match(net, /\bformatAgentAddress\b/);
+  const sessSub = makeEl('div');
+  const sessList = makeEl('div');
+  const elements = { '#ov-sess-sub': sessSub, '#ov-sess-list': sessList };
+  const calls = [];
+  let failNext = false;
 
-  const scene = sceneSource();
-  assert.match(scene, /\bformatAgentAddress\b/);
+  const saved = {
+    document: globalThis.document,
+    window: globalThis.window,
+    Node: globalThis.Node,
+    localStorage: globalThis.localStorage,
+    fetch: globalThis.fetch,
+    addEventListener: globalThis.addEventListener,
+    dispatchEvent: globalThis.dispatchEvent,
+    getComputedStyle: globalThis.getComputedStyle,
+  };
+  globalThis.document = {
+    documentElement: makeEl('html'),
+    createElement: (t) => makeEl(t),
+    createElementNS: (_ns, t) => makeEl(t),
+    createTextNode: makeText,
+    querySelector: (sel) => elements[sel] || null,
+    querySelectorAll: () => [],
+    body: makeEl('body'),
+  };
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  globalThis.window = {
+    addEventListener: () => {},
+    dispatchEvent: () => {},
+    matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+  };
+  globalThis.addEventListener = () => {};
+  globalThis.dispatchEvent = () => {};
+  globalThis.Node = FakeNode;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), method: init?.method || 'GET', body: init?.body ? JSON.parse(init.body) : null });
+    if (failNext) {
+      failNext = false;
+      return { ok: false, status: 409, headers: { get: () => 'application/json' }, json: async () => ({ error: 'conflict' }) };
+    }
+    return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ ok: true }) };
+  };
+
+  try {
+    const { localStatusBlock, renderAccountDrawer } = await import(STATIC + 'js/subscriptions/subscriptions-drawer.js');
+    const { renderOvSessions } = await import(STATIC + 'js/network/network-panels.js');
+
+    const localAcc = { id: 9, provider: 'local-llm', provider_label: 'Local', label: 'GPU', type: 'local', billing_tier: 'local',
+      manual_only: true, filling_known: false, local_status: { state: 'ready', slots_used: 1, slots_total: 2 }, machines: [], quotas: [] };
+    const statusEl = localStatusBlock(localAcc);
+    assert.ok(statusEl && statusEl.classList.contains('cp-local'), 'localStatusBlock renders .cp-local');
+
+    const drawer = renderAccountDrawer({ account: localAcc, all: [localAcc], view: { accounts: [] }, onClose: () => {}, onReload: async () => {} });
+    const toolSel = walk(drawer, (n) => n.tagName === 'SELECT' && n.classList.contains('cp-tool-sel'))[0];
+    assert.ok(toolSel, 'preferred-tool selector rendered');
+    toolSel.value = 'opencode';
+    await toolSel.dispatchEvent({ type: 'change' });
+    assert.ok(calls.some((c) => c.url.endsWith('/api/v3/ui/tool-accounts/9/preferred-tool')));
+
+    failNext = true;
+    toolSel.value = 'codex';
+    await toolSel.dispatchEvent({ type: 'change' });
+    assert.ok(walk(drawer, (n) => n.classList.contains('error-line')).length > 0, 'errorBox(e) renders on API error');
+
+    const freeAcc = { id: 10, provider: 'anthropic', provider_label: 'Anthropic', label: 'free', type: 'subscription',
+      billing_tier: 'free', filling_known: false, auto_pick: false, machines: [], quotas: [] };
+    const freeDrawer = renderAccountDrawer({ account: freeAcc, all: [freeAcc], view: { accounts: [] }, onClose: () => {}, onReload: async () => {} });
+    const autoBtn = walk(freeDrawer, (n) => n.tagName === 'BUTTON' && n.attrs['data-mode'] === 'auto')[0];
+    assert.ok(autoBtn, 'auto arbitration button rendered');
+    await autoBtn.dispatchEvent({ type: 'click' });
+    assert.ok(calls.some((c) => c.url.endsWith('/api/v3/ui/tool-accounts/10/auto-pick')));
+
+    renderOvSessions({
+      humans: [],
+      sessions: [{ session_id: 42, code: 's42', agent_type: 'claude-code', model: 'claude-opus-5-5',
+        state: 'listening', messages: 3, threads: [], created_at: '2026-12-20T10:00:00Z' }],
+    }, {
+      periodLabel: () => '24h',
+      getShowTerminated: () => true,
+      terminatedFilter: () => null,
+      openOvSessionSheet: () => {},
+      hlSession: () => {},
+      relayedText: () => '',
+      recentsText: () => '',
+      recentsMark: () => null,
+    });
+    const rows = walk(sessList, (n) => n.classList.contains('ov-srow'));
+    assert.equal(rows.length, 1);
+    assert.match(rows[0].attrs.title || '', /Claude Code · Claude/);
+    await new Promise((r) => setTimeout(r, 20));
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  }
 });

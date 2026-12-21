@@ -4,7 +4,6 @@
 // (participants-gauge.js) — all redrawn from the Subscriptions mark (tool-icons.js).
 // COMMAND: node --test tests/front/machines/tool-icons-parity.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -12,16 +11,8 @@ const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const { OUTILS, ICONES } = await import(STATIC + 'js/core/outils.js');
 const { DRAWN_ICONS } = await import(STATIC + 'js/network/network-icons.js');
 const { toolOf } = await import(STATIC + 'js/network/network-pure.js');
-
-// participants-gauge.js and tool-icons.js touch the DOM: their tables are read as text.
-const table = (file, opening) => {
-  const src = readFileSync(STATIC + file, 'utf8');
-  const from = src.indexOf(opening);
-  return src.slice(from, src.indexOf('\n};', from));
-};
-const strokes = table('js/participants/participants-gauge.js', 'const TOOL_STROKES = {');
-const marks = table('js/machines/tool-icons.js', 'const DRAWINGS = {');
-const hasOwn = (block, key) => new RegExp(`(?:^|\\n)\\s*'${key}'\\s*:|(?:^|\\n)\\s*${key}\\s*:`).test(block);
+const { TOOL_STROKES } = await import(STATIC + 'js/participants/participants-gauge.js');
+const { DRAWINGS } = await import(STATIC + 'js/machines/tool-icons.js');
 
 test('every connectable tool has a drawing of its own in the three places', () => {
   const connectable = Object.entries(OUTILS).filter(([, f]) => f.fournisseur);
@@ -31,8 +22,8 @@ test('every connectable tool has a drawing of its own in the three places', () =
     assert.notEqual(f.icone, 'autre', `${id} falls back to the neutral icon`);
     assert.ok(Object.hasOwn(ICONES, f.icone), `${id}: ${f.icone} is not in ICONES`);
     assert.ok(DRAWN_ICONS.includes(f.icone), `${id}: ${f.icone} is not drawn in the Network view`);
-    assert.ok(hasOwn(strokes, f.icone), `${id}: ${f.icone} is not drawn beside a participant`);
-    assert.ok(hasOwn(marks, id), `${id} has no mark on the Subscriptions screen`);
+    assert.ok(Object.hasOwn(TOOL_STROKES, f.icone), `${id}: ${f.icone} is not drawn beside a participant`);
+    assert.ok(Object.hasOwn(DRAWINGS, id), `${id} has no mark on the Subscriptions screen`);
   }
 });
 

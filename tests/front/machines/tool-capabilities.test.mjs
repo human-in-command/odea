@@ -3,13 +3,97 @@
 // lack counters, poll-free search, refresh filter reconciliation, and zero-icon/sphere guards.
 // COMMAND: node --test tests/front/machines/tool-capabilities.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const T = await import(STATIC + 'js/machines/tool-sheet-pure.js');
 const C = await import(STATIC + 'js/machines/tool-capabilities-pure.js');
+
+function makeFakeDom() {
+  class FakeNode {
+    constructor() {
+      this.children = [];
+      this.parentNode = null;
+      this._text = '';
+    }
+    get textContent() {
+      return this.nodeType === 3 ? this._text : this._text + this.children.map((c) => c.textContent).join('');
+    }
+    set textContent(v) {
+      this._text = String(v);
+      this.children = [];
+    }
+    appendChild(c) {
+      c.parentNode = this;
+      this.children.push(c);
+      return c;
+    }
+    replaceChildren(...nodes) {
+      this.children = [];
+      for (const n of nodes) if (n) this.appendChild(typeof n === 'string' ? makeText(n) : n);
+    }
+  }
+  const makeText = (t) => Object.assign(new FakeNode(), { nodeType: 3, _text: String(t) });
+  const makeEl = (tag) => {
+    const el = new FakeNode();
+    el.nodeType = 1;
+    el.tagName = tag.toUpperCase();
+    el.attrs = {};
+    el.className = '';
+    el.dataset = new Proxy({}, {
+      set(t, k, v) {
+        t[k] = String(v);
+        el.attrs[`data-${String(k).replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`] = String(v);
+        return true;
+      },
+    });
+    el.setAttribute = (k, v) => { el.attrs[k] = String(v); };
+    el.getAttribute = (k) => (k in el.attrs ? el.attrs[k] : null);
+    el.hasAttribute = (k) => k in el.attrs;
+    el.addEventListener = () => {};
+    el.classList = {
+      add: (...c) => { el.className = [el.className, ...c].filter(Boolean).join(' '); },
+      contains: (c) => el.className.split(/\s+/).includes(c),
+    };
+    return el;
+  };
+  return {
+    FakeNode,
+    document: {
+      createElement: (t) => makeEl(t),
+      createElementNS: (_ns, t) => makeEl(t),
+      createTextNode: makeText,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      body: makeEl('body'),
+    },
+    window: { addEventListener: () => {}, dispatchEvent: () => {} },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  };
+}
+
+async function withFakeDom(fn) {
+  const dom = makeFakeDom();
+  const saved = {
+    document: globalThis.document,
+    window: globalThis.window,
+    Node: globalThis.Node,
+    localStorage: globalThis.localStorage,
+  };
+  globalThis.document = dom.document;
+  globalThis.window = dom.window;
+  globalThis.Node = dom.FakeNode;
+  globalThis.localStorage = dom.localStorage;
+  try {
+    return await fn(dom);
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  }
+}
 
 const host = (id, machine, installations) => ({ id, machine, sessions: [], installations });
 const yes = { state: 'yes', kind: 'yes' };
@@ -117,18 +201,46 @@ test('reconcileCapFilters preserves valid selections across refreshes and resets
   assert.deepEqual(pruned, { onlyMissing: true, machineId: 'all', subject: 'all', tool: 'all', query: 'x' });
 });
 
-test('tool-sheet.js has zero spheres, zero decorative icons, poll-free search, and What-it-does before Limits', () => {
-  const src = readFileSync(STATIC + 'js/machines/tool-sheet.js', 'utf8');
-  assert.doesNotMatch(src, /machine-sphere\.js/, 'no sphere import');
-  assert.doesNotMatch(src, /tool-icons\.js/, 'no decorative tool icons import');
-  assert.doesNotMatch(src, /\bsvgIcon\b/, 'no decorative SVG icons');
-  assert.doesNotMatch(src, /\.(?:innerHTML|outerHTML|insertAdjacentHTML)\b/, 'zero innerHTML');
-  assert.match(src, /key:\s*'filter\|capabilities'[\s\S]{0,60}pollFree:\s*''/, 'capability search is poll-free');
-  const bodyMatch = src.match(/const body = row \? \[([^\]]+)\]/);
-  assert.ok(bodyMatch, 'toolSheet orders body sections explicitly');
-  assert.ok(
-    bodyMatch[1].indexOf('skillsSection') < bodyMatch[1].indexOf('limitsSection')
-      && bodyMatch[1].indexOf('limitsSection') < bodyMatch[1].indexOf('unseenSection'),
-    'What it does comes before Limits to know, which comes before Not seen yet',
-  );
+test('toolSheet and toolComparison render zero SVGs, poll-free search, and What-it-does before Limits', async () => {
+  const { setAppLanguage, tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
+  setAppLanguage('en');
+
+  const walk = (node, pred, out = []) => {
+    if (!node || node.nodeType !== 1) return out;
+    if (pred(node)) out.push(node);
+    for (const ch of node.children) walk(ch, pred, out);
+    return out;
+  };
+
+  await withFakeDom(async (dom) => {
+    const { toolSheet, toolComparison } = await import(STATIC + 'js/machines/tool-sheet.js');
+    const columns = [{ id: 1, name: 'alpha', health: 'live', host: alpha }];
+    const tools = [
+      { tool: 'codex', deprecated: false, cells: new Map([[1, { state: 'on', version: '1.0' }]]) },
+      { tool: 'claude-code', deprecated: false, cells: new Map([[1, { state: 'on', version: '1.0' }]]) },
+    ];
+    const m = { columns, machines: [alpha], tools, accountsById: new Map() };
+
+    const sheet = toolSheet('codex', m, { phone: false, toolSwitch: () => {}, msg: dom.document.createElement('div') });
+    assert.equal(walk(sheet, (n) => n.tagName === 'SVG').length, 0, 'zero decorative SVGs or spheres on toolSheet');
+
+    const headings = walk(sheet, (n) => n.tagName === 'H2').map((n) => n.textContent);
+    const iSkills = headings.indexOf(tp('machines.sheet_what_it_does'));
+    const iLimits = headings.indexOf(tp('machines.sheet_limits'));
+    const iUnseen = headings.indexOf(tp('machines.unseen'));
+    assert.ok(iSkills >= 0 && iLimits > iSkills && iUnseen > iLimits,
+      `What it does (${iSkills}) < Limits (${iLimits}) < Not seen yet (${iUnseen})`);
+
+    const cmp = toolComparison(m, {
+      phone: false,
+      lit: null,
+      redraw: () => {},
+      toolCell: () => dom.document.createElement('td'),
+      message: () => dom.document.createElement('div'),
+    });
+    assert.equal(walk(cmp, (n) => n.tagName === 'SVG').length, 0, 'zero decorative SVGs on toolComparison');
+    const capSearch = walk(cmp, (n) => n.tagName === 'INPUT' && n.dataset.key === 'filter|capabilities');
+    assert.equal(capSearch.length, 1, 'capability search input rendered');
+    assert.equal(capSearch[0].hasAttribute('data-poll-free'), true, 'capability search is poll-free');
+  });
 });

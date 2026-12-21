@@ -2,7 +2,6 @@
 // (tool-sheet-pure.js — neither DOM nor network).
 // COMMAND: node --test tests/front/machines/tool-sheet.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
