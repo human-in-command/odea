@@ -331,6 +331,25 @@ func TestReportTurnFailureSetsSessionState(t *testing.T) {
 			t.Fatalf("state cause must be hint then cause: %+v", repo.blockage)
 		}
 	})
+
+	t.Run("quota on first turn after session wrote sets blockage without posting wake failure", func(t *testing.T) {
+		svc, repo := newEnv(true)
+		repo.written = true
+		in := TurnFailureInput{SessionKey: "key", Cause: "Free usage limit reached", Kind: "quota", FirstTurn: true}
+		res, err := svc.ReportTurnFailure(ctx, conn, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Said || res.Wait || len(repo.sysMsgs) != 0 {
+			t.Fatalf("quota after writing must set blockage silently for the relay: res=%+v lines=%+v", res, repo.sysMsgs)
+		}
+		if len(repo.blockage) != 1 || repo.blockage[0].sessionID != 5 {
+			t.Fatalf("blockage state must be recorded: %+v", repo.blockage)
+		}
+		if repo.spawn.State != domain.ActionStateDone {
+			t.Fatalf("spawn must remain done: got %q", repo.spawn.State)
+		}
+	})
 }
 
 func TestReportTurnSuccessClearsOnlyTurnState(t *testing.T) {

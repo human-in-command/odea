@@ -35,14 +35,15 @@ type TurnFailureResult struct {
 // get the same line as a spawn that never started. A session that can no longer be woken is said once, in the open thread where
 // it was last needed, until it writes again.
 type turnFailureTarget struct {
-	key     string
-	cause   string
-	kind    apiv3.TurnFailureKind
-	sess    domain.SessionDetail
-	known   bool
-	act     domain.Action
-	spawned bool
-	wait    bool
+	key       string
+	cause     string
+	kind      apiv3.TurnFailureKind
+	sess      domain.SessionDetail
+	known     bool
+	firstTurn bool
+	act       domain.Action
+	spawned   bool
+	wait      bool
 }
 
 func parseTurnFailureInput(actor domain.Actor, in TurnFailureInput) (string, string, apiv3.TurnFailureKind, error) {
@@ -102,6 +103,7 @@ func (s *Service) resolveTurnFailureTarget(ctx context.Context, actor domain.Act
 		firstTurn = !written
 	}
 
+	out.firstTurn = firstTurn
 	if firstTurn {
 		if out.known {
 			out.act, err = s.stores.Actions.FindSpawnActionForSession(ctx, out.sess.ID, actor.MachineID, key)
@@ -192,7 +194,7 @@ func (s *Service) applyTurnFailureInTx(
 		if err := s.stores.Delivery.SetTurnFailureBlockage(txCtx, target.sess.ID, blockageCause(target.cause, target.kind), string(target.kind), now); err != nil {
 			return "", nil, nil, err
 		}
-		if !in.FirstTurn && target.kind == apiv3.TurnFailureQuota {
+		if !target.firstTurn && target.kind == apiv3.TurnFailureQuota {
 			return "", nil, nil, nil
 		}
 	}
