@@ -53,7 +53,7 @@ const MODULES = ['app.js', 'shell/app-auth.js', 'shell/app-chrome.js', 'shell/sc
   'gateway-pure.js', 'thread-gateway.js', 'participants/guest-presence-pure.js', 'composer/sketch.js', 'composer/sketch-render.js', 'composer/sketch-pure.js',
   'readers/readers.js', 'readers/readers-shared.js', 'readers/readers-office.js', 'readers/readers-text-archives.js', 'readers/readers-pure.js', 'participants/model-selection-pure.js', 'core/telemetry.js', 'core/telemetry-pure.js',
   'projects/repositories.js', 'projects/repositories-shared.js', 'projects/repositories-catalog.js', 'projects/repositories-cards.js',
-  'projects/repositories-governance.js', 'projects/repositories-forms.js', 'projects/repositories-pure.js', 'core/context-filter.js', 'core/context-filter-pure.js', 'subscriptions.js', 'subscriptions-drawer.js', 'subscriptions-view-pure.js',
+  'projects/repositories-governance.js', 'projects/repositories-forms.js', 'projects/repositories-pure.js', 'core/context-filter.js', 'core/context-filter-pure.js', 'subscriptions/subscriptions.js', 'subscriptions/subscriptions-drawer.js', 'subscriptions/subscriptions-view-pure.js',
   'i18n/i18n.js', 'i18n/i18n-pure.js',
   'i18n/i18n-admin-pure.js', 'i18n/i18n-decks-pure.js', 'i18n/i18n-decks-work-pure.js',
   'i18n/i18n-documents-pure.js', 'i18n/i18n-events-pure.js', 'i18n/i18n-for-you-ops-pure.js',

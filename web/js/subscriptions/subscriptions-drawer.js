@@ -9,16 +9,16 @@
  * Leaf module: never imports `subscriptions.js`. Native ES module, no build tool.
  */
 
-import { ago, api, clear, errorBox, h, parse, span, toolName, when } from './core/core.js';
-import { tn, tp } from './i18n/i18n-pure.js';
-import { formatDecimal, formatInteger, formatPercent } from './core/formats-pure.js';
+import { ago, api, clear, errorBox, h, parse, span, toolName, when } from '../core/core.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
+import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.js';
 import {
   accountArbitrationMode,
   arbitrationModeSteps,
   quotaLevelTier,
   QUOTA_WINDOW_KEYS,
-} from './plans/account-quota-pure.js';
-import { action } from './machines.js';
+} from '../plans/account-quota-pure.js';
+import { action } from '../machines.js';
 import {
   accountMarkToggles,
   isLocalAccount,
@@ -26,16 +26,16 @@ import {
   machineState,
   quotaUnmeasured,
   reliability,
-} from './machines-pure.js';
-import { refreshPlans } from './plans/plans.js';
+} from '../machines-pure.js';
+import { refreshPlans } from '../plans/plans.js';
 import {
   accountLiveUsage,
   compactTokens,
   localizeCause,
   quotaDisplay,
   scopeLabel,
-} from './plans/plan-metering.js';
-import { accountFilling, trendPaths } from './plans/levels-panel-pure.js';
+} from '../plans/plan-metering.js';
+import { accountFilling, trendPaths } from '../plans/levels-panel-pure.js';
 import {
   accountToolOptions,
   chooseModel,
@@ -43,8 +43,8 @@ import {
   localAccountStatus,
   restoreLevel,
   subscriptionShortName,
-} from './plans/subscription-models-pure.js';
-import { toolIcon } from './tool-icons.js';
+} from '../plans/subscription-models-pure.js';
+import { toolIcon } from '../tool-icons.js';
 import {
   accountIconKey,
   accountPlanSubtitle,
