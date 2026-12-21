@@ -530,6 +530,7 @@ jobs:
           CONN_PID=""
           cleanup_enroll() {
             [ -n "$CONN_PID" ] && kill "$CONN_PID" >/dev/null 2>&1 || true
+            wait "$CONN_PID" 2>/dev/null || true
             rm -rf "$TMPHOME" "$COOKIES"
           }
           curl -fsS -c "$COOKIES" -H "Content-Type: application/json" -H "X-Odea-Interface: 1" \
