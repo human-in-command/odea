@@ -383,7 +383,7 @@ function createExploreController({ filterHost, bodyHost, options, io, initialFil
       if (typeof location === 'undefined') return;
       filter = parseExploreUrlSearch(location.search);
       detailsById.clear();
-      void reload();
+      void reload(undefined, { includeSubscriptions: planUsageOpenRequests(filter).exploreIncludeSubscriptions });
     },
     destroy: () => { destroyed = true; rangeCtrl.destroy(); },
   };
