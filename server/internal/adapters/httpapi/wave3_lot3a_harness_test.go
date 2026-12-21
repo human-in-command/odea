@@ -109,7 +109,7 @@ func setupW3Harness(t *testing.T) *w3Harness {
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-w3")
 	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
-	contentSvc := app.NewContentService(tx, contentRepo, nil, clk, ring)
+	contentSvc := newTestContentService(tx, contentRepo, nil, clk, ring)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetSecretKeys(ring)

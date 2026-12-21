@@ -79,7 +79,7 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
@@ -435,7 +435,7 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
@@ -844,7 +844,7 @@ func TestQuotaReadableStructuredCodesParity(t *testing.T) {
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,
@@ -1030,7 +1030,7 @@ func TestUIQuotasOmitsElapsedResetWindows(t *testing.T) {
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{

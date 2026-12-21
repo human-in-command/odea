@@ -1,0 +1,21 @@
+package content
+
+import (
+	"context"
+	"time"
+
+	"odea/server/internal/domain"
+)
+
+// SecretRepository persists AEAD-encrypted agent and human secrets.
+type SecretRepository interface {
+	CreateSecret(ctx context.Context, rec domain.SecretRecord, env domain.SecretEnvelope, recipientSessionIDs []int64) (domain.SecretRecord, error)
+	CreateHumanSecret(ctx context.Context, rec domain.SecretRecord, env domain.SecretEnvelope) (domain.SecretRecord, error)
+	GetSecretForRecipient(ctx context.Context, threadID, secretID, sessionID int64) (domain.SecretRecord, domain.SecretEnvelope, *time.Time, error)
+	ListHumanSecrets(ctx context.Context, threadID int64, now time.Time, limit int) ([]domain.HumanSecretMeta, error)
+	GetHumanSecretForUpdate(ctx context.Context, threadID, secretID int64) (domain.SecretRecord, domain.SecretEnvelope, error)
+	ConsumeHumanSecret(ctx context.Context, secretID, userID int64, now time.Time) error
+	DestroyHumanSecret(ctx context.Context, secretID, userID int64, now time.Time) error
+	MarkSecretReceived(ctx context.Context, secretID, sessionID int64, now time.Time) (bool, error)
+	EraseSecret(ctx context.Context, secretID int64, reason string, now time.Time) error
+}

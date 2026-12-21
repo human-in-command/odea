@@ -13,8 +13,10 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
+	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 	sessionports "odea/server/internal/ports/session"
 	"odea/shared/apiv3"
 )
@@ -65,7 +67,7 @@ func (r *pulseTestSessionRepo) ListActiveToolOutages(context.Context, []int64) (
 }
 
 type pulseTestContentRepo struct {
-	ports.ContentRepository
+	contentports.ThreadScopeRepository
 	userMember    map[int64]bool
 	summaries     map[int64]domain.ThreadSummary
 	teamScope     map[int64]bool
@@ -177,7 +179,7 @@ func TestHandlePulseTrees_RedactsUnreadableThreadsAndLaunchers(t *testing.T) {
 		userMember: map[int64]bool{10: true, 99: false},
 	}
 	clk := ports.NewFakeClock(now)
-	content := app.NewContentService(nil, contentRepo, nil, clk, domain.SecretKeyRing{})
+	content := contentapp.NewService(nil, contentapp.Stores{Threads: contentRepo}, nil, clk, domain.SecretKeyRing{})
 	rt := newPulseTestHandler(clk, sessRepo)
 	rt.deps.FilterReadableThreadIDs = content.FilterReadableThreadIDs
 
@@ -337,7 +339,7 @@ func TestHandlePulseTrees_FailClosedWhenContentNilAndSessionActorScope(t *testin
 		h.deps.LoadProjectIndex = ui.LoadProjectIndex
 		h.deps.ListSessionProjectRows = ui.ListSessionProjectRows
 		if withContent {
-			h.deps.FilterReadableThreadIDs = app.NewContentService(nil, newContentRepo(), nil, clk, domain.SecretKeyRing{}).FilterReadableThreadIDs
+			h.deps.FilterReadableThreadIDs = contentapp.NewService(nil, contentapp.Stores{Threads: newContentRepo()}, nil, clk, domain.SecretKeyRing{}).FilterReadableThreadIDs
 		}
 		return h
 	}

@@ -76,7 +76,7 @@ func TestContractParityP0Batch2(t *testing.T) {
 	})
 	sessSvc := newTestSessionService(txMgr, sessRepo, eph, clk, "test")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
-	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	projSvc := newTestProjectsService(txMgr, projRepo, clk)

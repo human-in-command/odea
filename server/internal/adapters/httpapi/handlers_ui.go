@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
@@ -101,24 +102,24 @@ type uiDocumentAuthor struct {
 
 // Fields follow the sorted JSON names, the order the former map encoder used.
 type uiDocumentDetailResponse struct {
-	ArchivedAt    *string                 `json:"archived_at"`
-	ArchivedBy    string                  `json:"archived_by"`
-	Audience      string                  `json:"audience"`
-	Author        uiDocumentAuthor        `json:"author"`
-	Blocks        *[]blockResponse        `json:"blocks,omitempty"`
-	Content       string                  `json:"content"`
-	CreatedAt     string                  `json:"created_at"`
-	DeckID        *int64                  `json:"deck_id"`
-	ID            int64                   `json:"id"`
-	Pinned        bool                    `json:"pinned"`
-	PinnedAt      *string                 `json:"pinned_at"`
-	PinnedBy      string                  `json:"pinned_by"`
-	Refs          *httpx.TextRefsResponse `json:"refs,omitempty"`
-	SecretLike    []string                `json:"secret_like"`
-	ThreadID      int64                   `json:"thread_id"`
-	ThreadSubject string                  `json:"thread_subject"`
-	Title         string                  `json:"title"`
-	Version       int                     `json:"version"`
+	ArchivedAt    *string                      `json:"archived_at"`
+	ArchivedBy    string                       `json:"archived_by"`
+	Audience      string                       `json:"audience"`
+	Author        uiDocumentAuthor             `json:"author"`
+	Blocks        *[]contenthttp.BlockResponse `json:"blocks,omitempty"`
+	Content       string                       `json:"content"`
+	CreatedAt     string                       `json:"created_at"`
+	DeckID        *int64                       `json:"deck_id"`
+	ID            int64                        `json:"id"`
+	Pinned        bool                         `json:"pinned"`
+	PinnedAt      *string                      `json:"pinned_at"`
+	PinnedBy      string                       `json:"pinned_by"`
+	Refs          *httpx.TextRefsResponse      `json:"refs,omitempty"`
+	SecretLike    []string                     `json:"secret_like"`
+	ThreadID      int64                        `json:"thread_id"`
+	ThreadSubject string                       `json:"thread_subject"`
+	Title         string                       `json:"title"`
+	Version       int                          `json:"version"`
 }
 
 func (rt *Router) handleUIGetDocument(w http.ResponseWriter, r *http.Request) {
@@ -184,11 +185,11 @@ func (rt *Router) handleUIGetDocument(w http.ResponseWriter, r *http.Request) {
 	}
 	if row.DeckID != nil && rt.deps.Content != nil {
 		if deck, dErr := rt.deps.Content.GetDeck(r.Context(), actor, row.ThreadID, *row.DeckID, httpx.QueryBool(r, "archived")); dErr == nil {
-			blocks := make([]blockResponse, 0, len(deck.Blocks))
+			blocks := make([]contenthttp.BlockResponse, 0, len(deck.Blocks))
 			for _, b := range deck.Blocks {
-				blocks = append(blocks, blockToJSON(b))
+				blocks = append(blocks, contenthttp.BlockToJSON(b))
 			}
-			rt.enrichBlocksWithPreviousVerdicts(r.Context(), blocks)
+			contenthttp.EnrichBlocksWithPreviousVerdicts(r.Context(), rt.deps.Content, blocks)
 			out.Blocks = &blocks
 		}
 	}

@@ -9,8 +9,11 @@ import (
 	"net/http/httptest"
 	"slices"
 	"testing"
+
+	contentports "odea/server/internal/ports/content"
 	"time"
 
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
@@ -72,11 +75,12 @@ func TestPublishUIEventSkipsTeamChannelWhenNil(t *testing.T) {
 }
 
 type remarkMaskStubContentRepo struct {
-	ports.ContentRepository
-	target ports.RemarkResolutionTarget
+	contentports.RemarkResolveRepository
+	contentports.ThreadScopeRepository
+	target contentports.RemarkResolutionTarget
 }
 
-func (r *remarkMaskStubContentRepo) GetRemarkForResolution(_ context.Context, _, _ int64) (ports.RemarkResolutionTarget, error) {
+func (r *remarkMaskStubContentRepo) GetRemarkForResolution(_ context.Context, _, _ int64) (contentports.RemarkResolutionTarget, error) {
 	return r.target, nil
 }
 
@@ -137,7 +141,7 @@ func TestHandleRemarkResolutionMasksForeignAuthor(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
 	contentRepo := &remarkMaskStubContentRepo{
-		target: ports.RemarkResolutionTarget{
+		target: contentports.RemarkResolutionTarget{
 			Remark: domain.BlockRemark{
 				ID:       5,
 				ThreadID: 10,
@@ -152,10 +156,10 @@ func TestHandleRemarkResolutionMasksForeignAuthor(t *testing.T) {
 				},
 			},
 			DeckOwner: 99,
-			Deck:      ports.LockedBlockDeck{DeckID: 1, OriginID: 10, IsOrigin: true, AccessMode: domain.DeckAccessModeEdit, OwnerAgent: 99},
+			Deck:      contentports.LockedBlockDeck{DeckID: 1, OriginID: 10, IsOrigin: true, AccessMode: domain.DeckAccessModeEdit, OwnerAgent: 99},
 		},
 	}
-	contentSvc := app.NewContentService(nil, contentRepo, nil, clk, domain.SecretKeyRing{})
+	contentSvc := newTestContentService(nil, contentRepo, nil, clk, domain.SecretKeyRing{})
 	contentSvc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 		return tid == 10, nil
 	})
@@ -174,14 +178,22 @@ func TestHandleRemarkResolutionMasksForeignAuthor(t *testing.T) {
 	req.SetPathValue("remark_id", "5")
 	req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, op))
 	rec := httptest.NewRecorder()
-	rt.handleResolveRemark(rec, req)
+	contenthttp.NewHandler(contenthttp.Deps{
+		Logger:                 logger,
+		Clock:                  clk,
+		Content:                contentSvc,
+		Reads:                  rt.reads(),
+		LoadVisibleThread:      rt.loadVisibleThreadForContent,
+		EnsureHumanAgent:       rt.ensureHumanAgent,
+		LookupHumanDisplayName: rt.lookupHumanDisplayName,
+	}).HandleResolveRemark(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
 	}
 	var resp struct {
 		Remark struct {
-			Author actorIdentityResponse `json:"author"`
+			Author httpx.ActorIdentityResponse `json:"author"`
 		} `json:"remark"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {

@@ -11,16 +11,46 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 	"time"
 )
 
-// ContentRepo implements ports.ContentRepository backed by PostgreSQL.
+// ContentRepo implements the contentports repository interfaces backed by PostgreSQL.
 type ContentRepo struct {
 	pool *pgxpool.Pool
 }
 
-var _ ports.ContentRepository = (*ContentRepo)(nil)
+var (
+	_ contentports.ThreadScopeRepository       = (*ContentRepo)(nil)
+	_ contentports.DocumentRepository          = (*ContentRepo)(nil)
+	_ contentports.AttachmentRepository        = (*ContentRepo)(nil)
+	_ contentports.AttachmentArchiveRepository = (*ContentRepo)(nil)
+	_ contentports.DeckRepository              = (*ContentRepo)(nil)
+	_ contentports.DeckReadStateRepository     = (*ContentRepo)(nil)
+	_ contentports.BlockCoreRepository         = (*ContentRepo)(nil)
+	_ contentports.BlockReadRepository         = (*ContentRepo)(nil)
+	_ contentports.BlockMoveRepository         = (*ContentRepo)(nil)
+	_ contentports.BlockPanelRepository        = (*ContentRepo)(nil)
+	_ contentports.BlockArchiveRepository      = (*ContentRepo)(nil)
+	_ contentports.BlockCorrectionRepository   = (*ContentRepo)(nil)
+	_ contentports.ProposalAcceptRepository    = (*ContentRepo)(nil)
+	_ contentports.BlockEditRepository         = (*ContentRepo)(nil)
+	_ contentports.DeckFileMessageRepository   = (*ContentRepo)(nil)
+	_ contentports.DeckInsertRepository        = (*ContentRepo)(nil)
+	_ contentports.DeckReviewRepository        = (*ContentRepo)(nil)
+	_ contentports.DeckThreadRepository        = (*ContentRepo)(nil)
+	_ contentports.BreadcrumbRepository        = (*ContentRepo)(nil)
+	_ contentports.GatewayRepository           = (*ContentRepo)(nil)
+	_ contentports.GatewayProposalRepository   = (*ContentRepo)(nil)
+	_ contentports.ProposalRepository          = (*ContentRepo)(nil)
+	_ contentports.RemarkRepository            = (*ContentRepo)(nil)
+	_ contentports.RemarkResolveRepository     = (*ContentRepo)(nil)
+	_ contentports.SecretRepository            = (*ContentRepo)(nil)
+	_ contentports.SupportRepository           = (*ContentRepo)(nil)
+	_ contentports.WarningRepository           = (*ContentRepo)(nil)
+	_ contentports.UIDocumentActionsRepository = (*ContentRepo)(nil)
+	_ contentports.UIDocumentsReadRepository   = (*ContentRepo)(nil)
+)
 
 // NewContentRepo creates a ContentRepo bound to pool.
 func NewContentRepo(pool *pgxpool.Pool) *ContentRepo {

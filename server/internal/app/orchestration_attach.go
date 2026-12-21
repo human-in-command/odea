@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -360,7 +361,7 @@ func (s *OrchestrationService) attachLaunchDocsInTx(txCtx context.Context, actor
 			continue
 		}
 		seen[docID] = struct{}{}
-		res, err := s.content.AttachDeckInTx(txCtx, actor, tid, docID, AttachDeckOptions{AccessMode: accessMode})
+		res, err := s.content.AttachDeckInTx(txCtx, actor, tid, docID, contentapp.AttachDeckOptions{AccessMode: accessMode})
 		if err != nil {
 			return nil, err
 		}

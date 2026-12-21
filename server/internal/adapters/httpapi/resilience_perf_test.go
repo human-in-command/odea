@@ -209,7 +209,7 @@ func TestWriteErrorContextCancellationAndTimeout(t *testing.T) {
 }
 
 func TestThumbnailCacheLRUAndCoalescing(t *testing.T) {
-	cache := newThumbnailCache(64, 2)
+	cache := httpx.NewThumbnailCache(64, 2)
 
 	var buildCalls atomic.Int32
 	started := make(chan struct{})
@@ -218,18 +218,18 @@ func TestThumbnailCacheLRUAndCoalescing(t *testing.T) {
 	const workers = 6
 	var wg sync.WaitGroup
 	wg.Add(workers)
-	results := make([]cachedThumbnail, workers)
+	results := make([]httpx.CachedThumbnail, workers)
 	errs := make([]error, workers)
 
 	for i := 0; i < workers; i++ {
 		go func(idx int) {
 			defer wg.Done()
-			results[idx], errs[idx] = cache.GetOrBuild("sha-a:m", func() (cachedThumbnail, error) {
+			results[idx], errs[idx] = cache.GetOrBuild("sha-a:m", func() (httpx.CachedThumbnail, error) {
 				if buildCalls.Add(1) == 1 {
 					close(started)
 				}
 				<-release
-				return cachedThumbnail{contentType: "image/png", data: []byte("0123456789abcdef")}, nil
+				return httpx.CachedThumbnail{ContentType: "image/png", Data: []byte("0123456789abcdef")}, nil
 			})
 		}(i)
 	}
@@ -247,23 +247,23 @@ func TestThumbnailCacheLRUAndCoalescing(t *testing.T) {
 		t.Fatalf("concurrent burst invoked build %d times, want 1", got)
 	}
 	for i := 0; i < workers; i++ {
-		if errs[i] != nil || string(results[i].data) != "0123456789abcdef" {
-			t.Fatalf("worker %d got (%q, %v)", i, string(results[i].data), errs[i])
+		if errs[i] != nil || string(results[i].Data) != "0123456789abcdef" {
+			t.Fatalf("worker %d got (%q, %v)", i, string(results[i].Data), errs[i])
 		}
 	}
 
 	// Second call must hit cache without calling build.
-	val, err := cache.GetOrBuild("sha-a:m", func() (cachedThumbnail, error) {
+	val, err := cache.GetOrBuild("sha-a:m", func() (httpx.CachedThumbnail, error) {
 		buildCalls.Add(1)
-		return cachedThumbnail{}, errors.New("unexpected rebuild")
+		return httpx.CachedThumbnail{}, errors.New("unexpected rebuild")
 	})
-	if err != nil || string(val.data) != "0123456789abcdef" || buildCalls.Load() != 1 {
+	if err != nil || string(val.Data) != "0123456789abcdef" || buildCalls.Load() != 1 {
 		t.Fatalf("cache hit failed: val=%+v err=%v calls=%d", val, err, buildCalls.Load())
 	}
 
 	// Inserting two more entries into a maxEntries=2 cache must evict sha-a:m.
-	cache.Put("sha-b:m", cachedThumbnail{contentType: "image/png", data: []byte("bbbbbbbbbbbbbbbb")})
-	cache.Put("sha-c:m", cachedThumbnail{contentType: "image/png", data: []byte("cccccccccccccccc")})
+	cache.Put("sha-b:m", httpx.CachedThumbnail{ContentType: "image/png", Data: []byte("bbbbbbbbbbbbbbbb")})
+	cache.Put("sha-c:m", httpx.CachedThumbnail{ContentType: "image/png", Data: []byte("cccccccccccccccc")})
 	if _, ok := cache.Get("sha-a:m"); ok {
 		t.Fatalf("expected sha-a:m to be evicted by LRU cap")
 	}
@@ -278,20 +278,20 @@ func TestThumbnailCacheLRUAndCoalescing(t *testing.T) {
 func TestResizeImageMaxSideFastPaths(t *testing.T) {
 	nrgba := image.NewNRGBA(image.Rect(0, 0, 800, 400))
 	nrgba.SetNRGBA(0, 0, color.NRGBA{R: 120, G: 200, B: 80, A: 255})
-	outN := resizeImageMaxSide(nrgba, 200)
+	outN := httpx.ResizeImageMaxSide(nrgba, 200)
 	if outN.Bounds().Dx() != 200 || outN.Bounds().Dy() != 100 {
 		t.Fatalf("NRGBA resized bounds = %v, want 200x100", outN.Bounds())
 	}
 
 	rgba := image.NewRGBA(image.Rect(0, 0, 400, 800))
 	rgba.SetRGBA(0, 0, color.RGBA{R: 60, G: 60, B: 60, A: 128})
-	outR := resizeImageMaxSide(rgba, 200)
+	outR := httpx.ResizeImageMaxSide(rgba, 200)
 	if outR.Bounds().Dx() != 100 || outR.Bounds().Dy() != 200 {
 		t.Fatalf("RGBA resized bounds = %v, want 100x200", outR.Bounds())
 	}
 
 	ycbcr := image.NewYCbCr(image.Rect(0, 0, 600, 300), image.YCbCrSubsampleRatio420)
-	outY := resizeImageMaxSide(ycbcr, 150)
+	outY := httpx.ResizeImageMaxSide(ycbcr, 150)
 	if outY.Bounds().Dx() != 150 || outY.Bounds().Dy() != 75 {
 		t.Fatalf("YCbCr resized bounds = %v, want 150x75", outY.Bounds())
 	}

@@ -9,10 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
-func (r *ContentRepo) ListBlockVersionSnapshots(ctx context.Context, blockIDs []int64) ([]ports.BlockVersionSnapshot, error) {
+func (r *ContentRepo) ListBlockVersionSnapshots(ctx context.Context, blockIDs []int64) ([]contentports.BlockVersionSnapshot, error) {
 	if len(blockIDs) == 0 {
 		return nil, nil
 	}
@@ -28,9 +28,9 @@ func (r *ContentRepo) ListBlockVersionSnapshots(ctx context.Context, blockIDs []
 	}
 	defer rows.Close()
 
-	var out []ports.BlockVersionSnapshot
+	var out []contentports.BlockVersionSnapshot
 	for rows.Next() {
-		var sn ports.BlockVersionSnapshot
+		var sn contentports.BlockVersionSnapshot
 		if rows.Scan(&sn.BlockID, &sn.Version, &sn.Status, &sn.Content) == nil {
 			out = append(out, sn)
 		}

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -357,7 +358,7 @@ func (s *MessagingService) attachCreateThreadDocuments(txCtx context.Context, ac
 			continue
 		}
 		seenDocs[docID] = struct{}{}
-		res, err := s.content.AttachDeckInTx(txCtx, actor, thread.ID, docID, AttachDeckOptions{AccessMode: accessMode})
+		res, err := s.content.AttachDeckInTx(txCtx, actor, thread.ID, docID, contentapp.AttachDeckOptions{AccessMode: accessMode})
 		if err != nil {
 			return 0, err
 		}

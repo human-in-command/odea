@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
+	contentapp "odea/server/internal/app/content"
 	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/dbtrace"
 	"odea/server/internal/domain"
@@ -202,7 +202,8 @@ func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 	mustExec(`INSERT INTO block_versions (block_id, version, operation, content, position, by_agent, at) VALUES ($1, 2, 'edit', 'hi2', 1, $2, $3)`, blk1, ownerAgent, now)
 	mustExec(`INSERT INTO block_remarks (block_id, deck_id, thread_id, body, by_agent, at) VALUES ($1, $2, $3, 'note', $4, $5), ($1, $2, $3, 'mine', $6, $5)`, blk1, deckID, thOwn, ownerAgent, now, humanOwner)
 
-	contentSvc := app.NewContentService(postgres.NewTxManager(pool), postgres.NewContentRepo(pool), nil, ports.NewFakeClock(now), domain.SecretKeyRing{})
+	contentRepo := postgres.NewContentRepo(pool)
+	contentSvc := contentapp.NewService(postgres.NewTxManager(pool), contentapp.Stores{UIDocReads: contentRepo}, nil, ports.NewFakeClock(now), domain.SecretKeyRing{})
 	newsCtx, newsCounter := dbtrace.WithCounter(ctx)
 	news, err := contentSvc.LoadDeckNewsBulk(newsCtx, owner, []int64{deckID}, map[int64]struct{}{humanOwner: {}})
 	if err != nil {

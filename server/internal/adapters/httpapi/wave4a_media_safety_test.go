@@ -6,6 +6,9 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	contenthttp "odea/server/internal/adapters/httpapi/content"
+	"odea/server/internal/adapters/httpapi/httpx"
 	"time"
 )
 
@@ -31,36 +34,36 @@ func zipFilesWith(t *testing.T, names ...string) []*zip.File {
 }
 
 func TestWave4AZipPreviewRefusal(t *testing.T) {
-	if got := zipPreviewRefusal(zipFilesWith(t, "a.txt", "b.txt")); got != "" {
+	if got := contenthttp.ZipPreviewRefusal(zipFilesWith(t, "a.txt", "b.txt")); got != "" {
 		t.Fatalf("small archive refused: %q", got)
 	}
-	many := make([]*zip.File, maxZipPreviewEntries+1)
+	many := make([]*zip.File, httpx.MaxZipPreviewEntries+1)
 	for i := range many {
 		many[i] = &zip.File{}
 	}
-	if got := zipPreviewRefusal(many); got != "too_many_entries" {
+	if got := contenthttp.ZipPreviewRefusal(many); got != "too_many_entries" {
 		t.Fatalf("many entries = %q", got)
 	}
 	huge := []*zip.File{
-		{FileHeader: zip.FileHeader{UncompressedSize64: maxZipPreviewUncompressed / 2}},
-		{FileHeader: zip.FileHeader{UncompressedSize64: maxZipPreviewUncompressed/2 + 1}},
+		{FileHeader: zip.FileHeader{UncompressedSize64: httpx.MaxZipPreviewUncompressed / 2}},
+		{FileHeader: zip.FileHeader{UncompressedSize64: httpx.MaxZipPreviewUncompressed/2 + 1}},
 	}
-	if got := zipPreviewRefusal(huge); got != "uncompressed_too_large" {
+	if got := contenthttp.ZipPreviewRefusal(huge); got != "uncompressed_too_large" {
 		t.Fatalf("declared bomb = %q", got)
 	}
 	overflow := []*zip.File{
 		{FileHeader: zip.FileHeader{UncompressedSize64: ^uint64(0)}},
 		{FileHeader: zip.FileHeader{UncompressedSize64: 10}},
 	}
-	if got := zipPreviewRefusal(overflow); got != "uncompressed_too_large" {
+	if got := contenthttp.ZipPreviewRefusal(overflow); got != "uncompressed_too_large" {
 		t.Fatalf("overflowing sizes = %q", got)
 	}
 }
 
 func TestWave4AMediaDecodePoolIsBounded(t *testing.T) {
 	var releases []func()
-	for i := 0; i < mediaDecodeConcurrency; i++ {
-		rel, err := acquireMediaDecode(context.Background())
+	for i := 0; i < httpx.MediaDecodeConcurrency; i++ {
+		rel, err := httpx.AcquireMediaDecode(context.Background())
 		if err != nil {
 			t.Fatalf("acquire %d: %v", i, err)
 		}
@@ -68,11 +71,11 @@ func TestWave4AMediaDecodePoolIsBounded(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	if _, err := acquireMediaDecode(ctx); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := httpx.AcquireMediaDecode(ctx); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("saturated pool err = %v, want deadline exceeded", err)
 	}
 	releases[0]()
-	rel, err := acquireMediaDecode(context.Background())
+	rel, err := httpx.AcquireMediaDecode(context.Background())
 	if err != nil {
 		t.Fatalf("acquire after release: %v", err)
 	}
@@ -81,10 +84,10 @@ func TestWave4AMediaDecodePoolIsBounded(t *testing.T) {
 }
 
 func TestWave4AThumbnailLimits(t *testing.T) {
-	if maxThumbnailPixels > 32_000_000 {
-		t.Fatalf("thumbnail pixel ceiling %d is too high for bounded decoding", maxThumbnailPixels)
+	if contenthttp.MaxThumbnailPixels > 32_000_000 {
+		t.Fatalf("thumbnail pixel ceiling %d is too high for bounded decoding", contenthttp.MaxThumbnailPixels)
 	}
-	if maxWebPThumbnailBytes > maxCacheableThumbBytes {
-		t.Fatalf("WebP passthrough ceiling %d exceeds the cacheable thumbnail size", maxWebPThumbnailBytes)
+	if httpx.MaxWebPThumbnailBytes > httpx.MaxCacheableThumbBytes {
+		t.Fatalf("WebP passthrough ceiling %d exceeds the cacheable thumbnail size", httpx.MaxWebPThumbnailBytes)
 	}
 }

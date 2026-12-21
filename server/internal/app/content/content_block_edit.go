@@ -1,0 +1,325 @@
+package content
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"odea/server/internal/domain"
+	contentports "odea/server/internal/ports/content"
+	"odea/shared/apiv3"
+)
+
+// DecodeBlockChoicesFunc decodes and validates the choices a call gives to a block
+// of the given type in a deck of the given audience.
+type DecodeBlockChoicesFunc func(raw []json.RawMessage, blockType, audience string) ([]domain.DeckChoice, error)
+
+// EditBlockInput carries one edit of a block. Nil fields are left unchanged.
+type EditBlockInput struct {
+	ThreadID      int64
+	BlockID       int64
+	AgentID       int64
+	SessionID     *int64
+	Version       int
+	Content       *string
+	Caption       *string
+	Attachment    *int64
+	Choices       *[]json.RawMessage // an empty array removes them
+	Beside        *bool
+	DecodeChoices DecodeBlockChoicesFunc
+}
+
+// onlyPlaces tells that the call changes nothing but the block's place.
+func (in EditBlockInput) onlyPlaces() bool {
+	return in.Content == nil && in.Caption == nil && in.Attachment == nil && in.Choices == nil
+}
+
+// blockFields are the values an edit writes.
+type blockFields struct {
+	content      *string
+	caption      *string
+	attachmentID *int64
+}
+
+// EditBlock applies one block edit in a transaction, then refreshes the nature
+// of its deck.
+func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBlockInput) error {
+	now := s.clock.Now().UTC()
+	var deckID int64
+	var changed bool
+	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		lock, lockErr := s.stores.BlockEdits.LockBlockDeckForEdit(txCtx, in.ThreadID, in.BlockID)
+		var err error
+		deckID, err = s.lockedBlockDeckEditable(txCtx, actor, lock, lockErr, blockNotFound())
+		if err != nil {
+			return err
+		}
+		row, err := s.stores.BlockEdits.LoadBlockEditRow(txCtx, in.BlockID)
+		if err != nil {
+			return mapBlockNotFound(err)
+		}
+		if err := checkBlockEditable(row, in); err != nil {
+			return err
+		}
+		if row.PanelID != nil {
+			if ref := domain.CheckPanelContent(row.BlockType, in.Choices != nil, in.Beside != nil, false); ref != nil {
+				return ref
+			}
+		}
+		if in.Beside != nil {
+			if err := s.placeBlock(txCtx, actor, in.ThreadID, deckID, in.BlockID, row.BlockType, *in.Beside); err != nil {
+				return err
+			}
+		}
+		if in.onlyPlaces() {
+			// Only its place changes: neither its version, nor the verdict it received.
+			return nil
+		}
+		changed = true
+		fields, err := s.editedBlockFields(txCtx, row, in)
+		if err != nil {
+			return err
+		}
+		choices, err := editedBlockChoices(&row, in)
+		if err != nil {
+			return err
+		}
+		return s.writeBlockEdit(txCtx, blockEditWrite{
+			row: row, deckID: deckID, fields: fields, choices: choices, in: in, now: now,
+		})
+	})
+	if err != nil || !changed {
+		return err
+	}
+	return s.RefreshDeckNature(ctx, deckID)
+}
+
+// checkBlockEditable refuses archived decks and blocks, and a stale version.
+func checkBlockEditable(row contentports.BlockEditRow, in EditBlockInput) error {
+	if row.DeckArchived != nil {
+		return domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first.")
+	}
+	if row.Archived != nil {
+		return domain.Conflict(apiv3.CodeDocumentArchived, "This block is archived.", "Restore the block before editing it.")
+	}
+	if in.Version <= 0 {
+		return domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Field 'version' is required to edit a block.",
+			"Provide the current block version to prevent conflicting edits.",
+			apiv3.FieldProblem{Name: "version", Problem: "must be a positive integer"},
+		)
+	}
+	if in.Version != row.Version {
+		currentBy := row.UpdatedBy
+		if row.UpdatedBy != "" && row.UpdatedOn != "" {
+			currentBy = row.UpdatedBy + "@" + row.UpdatedOn
+		}
+		return domain.StaleBlockVersion(row.Version, currentBy, row.UpdatedAt)
+	}
+	return nil
+}
+
+// editedBlockFields validates the attachment, content and caption of an edit
+// and returns the values the block takes.
+func (s *Service) editedBlockFields(ctx context.Context, row contentports.BlockEditRow, in EditBlockInput) (blockFields, error) {
+	f := blockFields{content: row.Content, caption: row.Caption, attachmentID: row.AttachmentID}
+	if in.Attachment != nil {
+		if err := s.checkBlockAttachment(ctx, row.BlockType, *in.Attachment, in.ThreadID); err != nil {
+			return f, err
+		}
+		attID := *in.Attachment
+		f.attachmentID = &attID
+	}
+	if in.Content != nil {
+		c, err := validBlockContent(row.BlockType, *in.Content)
+		if err != nil {
+			return f, err
+		}
+		f.content = &c
+	}
+	if in.Caption != nil {
+		caption, err := validBlockCaption(row.BlockType, *in.Caption)
+		if err != nil {
+			return f, err
+		}
+		f.caption = caption
+	}
+	return f, nil
+}
+
+func (s *Service) checkBlockAttachment(ctx context.Context, blockType string, attachmentID, threadID int64) error {
+	if domain.BlockType(blockType) == domain.BlockTypeText {
+		return domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Text blocks do not have an attachment; edit 'content' instead.",
+			"Provide 'content' for text blocks.",
+			apiv3.FieldProblem{Name: "attachment", Problem: "not supported on text blocks"},
+		)
+	}
+	if attachmentID <= 0 {
+		return domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Attachment ID must be a positive integer.",
+			"Provide a valid attachment identifier.",
+			apiv3.FieldProblem{Name: "attachment", Problem: "must be a positive integer"},
+		)
+	}
+	exists, err := s.stores.BlockEdits.BlockAttachmentVisible(ctx, attachmentID, threadID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return domain.NotFound(
+			apiv3.CodeAttachmentMissing,
+			"Attachment not found in this thread.",
+			"Verify the attachment ID.",
+		)
+	}
+	return nil
+}
+
+func validBlockContent(blockType, content string) (string, error) {
+	if domain.BlockType(blockType) == domain.BlockTypeAttachment {
+		return "", domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Attachment blocks do not have text content; edit 'caption' instead.",
+			"Provide 'caption' for attachment blocks.",
+		)
+	}
+	var (
+		c   string
+		ref *domain.Refusal
+	)
+	if domain.BlockType(blockType) == domain.BlockTypeSection {
+		c, ref = domain.ValidateSectionContent(content)
+	} else {
+		c, ref = domain.ValidateDocumentContent(content)
+	}
+	if ref != nil {
+		return "", ref
+	}
+	return c, nil
+}
+
+// validBlockCaption returns the trimmed caption, nil when it is empty.
+func validBlockCaption(blockType, caption string) (*string, error) {
+	if domain.BlockType(blockType) == domain.BlockTypeText {
+		return nil, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Text blocks do not have a caption; edit 'content' instead.",
+			"Provide 'content' for text blocks.",
+		)
+	}
+	capStr := strings.TrimSpace(caption)
+	if capStr == "" {
+		return nil, nil
+	}
+	if utf8.RuneCountInString(capStr) > domain.BlockCaptionMaxLen {
+		return nil, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Caption exceeds 500 characters.",
+			"Shorten the caption.",
+		)
+	}
+	return &capStr, nil
+}
+
+// editedBlockChoices returns the choices after the edit, and stores the new
+// encoded choices on the row when the call replaces them.
+func editedBlockChoices(row *contentports.BlockEditRow, in EditBlockInput) ([]domain.DeckChoice, error) {
+	choices := domain.BlockChoices(row.BlockType, row.Content, row.ChoicesRaw, row.DeckNature, domain.ParseDeckChoices(row.DeckChoiceRaw))
+	if in.Choices == nil {
+		return choices, nil
+	}
+	choices, err := in.DecodeChoices(*in.Choices, row.BlockType, row.DeckAudience)
+	if err != nil {
+		return nil, err
+	}
+	if row.ChoicesRaw, err = domain.EncodeBlockChoices(choices); err != nil {
+		return nil, fmt.Errorf("encode block choices: %w", err)
+	}
+	return choices, nil
+}
+
+// blockEditWrite gathers what writeBlockEdit stores.
+type blockEditWrite struct {
+	row     contentports.BlockEditRow
+	deckID  int64
+	fields  blockFields
+	choices []domain.DeckChoice
+	in      EditBlockInput
+	now     time.Time
+}
+
+// nextBlockStatus is the verdict a block holds after an edit: a changed
+// question, a reviewed or delivered deck or a resumed choice asks it again.
+func nextBlockStatus(row contentports.BlockEditRow, choices []domain.DeckChoice, replacesChoices bool) *string {
+	status := row.Status
+	if replacesChoices {
+		// other choices ask another question: the former verdict stays in block_versions
+		status = domain.UndecidedBlockStatus(choices)
+	}
+	deckState := domain.DeckState(row.DeckState)
+	switch {
+	case deckState == domain.DeckStateReviewed:
+		return domain.UndecidedBlockStatus(choices)
+	case deckState == domain.DeckStateReady && domain.IsBlockDecided(row.Status):
+		// In-place versioning: keep the old verdict in block_versions at the
+		// current version and reset the block status to to_review so the
+		// reviewer sees the updated version with its previous verdict and diff.
+		return domain.UndecidedBlockStatus(choices)
+	case row.Status != nil && domain.ChoiceResumes(*row.Status, choices):
+		return domain.UndecidedBlockStatus(choices)
+	}
+	return status
+}
+
+func (s *Service) writeBlockEdit(ctx context.Context, w blockEditWrite) error {
+	round := w.row.DeckRound
+	if round <= 0 {
+		round = 1
+	}
+	deckState := domain.DeckState(w.row.DeckState)
+	if deckState == domain.DeckStateReviewed {
+		round++
+		if err := s.stores.BlockEdits.AdvanceDeckRoundOnBlockEdit(ctx, w.deckID, round); err != nil {
+			return err
+		}
+	}
+	update := contentports.BlockEditUpdate{
+		BlockID: w.in.BlockID, Content: w.fields.content, AttachmentID: w.fields.attachmentID, Caption: w.fields.caption,
+		Version: w.row.Version + 1, Status: nextBlockStatus(w.row, w.choices, w.in.Choices != nil),
+		AgentID: w.in.AgentID, SessionID: w.in.SessionID, At: w.now, ChoicesRaw: w.row.ChoicesRaw,
+	}
+	if err := s.stores.BlockEdits.UpdateBlockEdit(ctx, update); err != nil {
+		return err
+	}
+	if err := s.stores.BlockEdits.InsertBlockEditVersion(ctx, update, round, w.row.Position, w.row.Archived != nil); err != nil {
+		return err
+	}
+	// an edited content asks the decision of its panel again, as an edited panel does
+	delivered := deckState == domain.DeckStateReviewed || deckState == domain.DeckStateReady
+	return s.askPanelAgain(ctx, w.in.BlockID, w.in.AgentID, w.in.SessionID, w.now,
+		func(status string, choices []domain.DeckChoice) bool { return delivered || sentBack(status, choices) })
+}
+
+// placeBlock puts a block beside the panel before it, or below it.
+func (s *Service) placeBlock(ctx context.Context, actor domain.Actor, threadID, deckID, blockID int64, blockType string, beside bool) error {
+	if beside {
+		if ref := domain.CheckBesideType(blockType); ref != nil {
+			return ref
+		}
+		deck, err := s.GetDeck(ctx, actor, threadID, deckID, false)
+		if err != nil {
+			return err
+		}
+		if ref := domain.CheckBeside(domain.BlocksBefore(deck.Blocks, blockID)); ref != nil {
+			return ref
+		}
+	}
+	return s.stores.BlockEdits.SetBlockBeside(ctx, blockID, beside)
+}

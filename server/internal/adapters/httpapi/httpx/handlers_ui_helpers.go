@@ -294,3 +294,11 @@ func RawSubMap(m map[string]json.RawMessage, keys ...string) map[string]json.Raw
 	}
 	return nil
 }
+
+// DeckNewsJSON summarizes unread deck changes for the documents inbox.
+type DeckNewsJSON struct {
+	Added    int `json:"added"`
+	Modified int `json:"modified"`
+	Remarks  int `json:"remarks"`
+	Replies  int `json:"replies"`
+}
