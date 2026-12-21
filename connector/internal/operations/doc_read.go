@@ -6,24 +6,25 @@ import (
 	"strings"
 
 	"odea/connector/internal/local"
+	"odea/shared/apiv3"
 )
 
 // -- doc list --
 
-func docMultiThreadMark(d *deckPayload) string {
+func docMultiThreadMark(d *apiv3.DeckResponse, isOriginSet bool) string {
 	if d == nil {
 		return ""
 	}
-	if d.IsOrigin.set && !d.IsOrigin.val {
+	if isOriginSet && !d.IsOrigin {
 		var parts []string
-		if oid, ok := d.OriginThreadID.Int64(); ok && oid > 0 {
-			parts = append(parts, fmt.Sprintf("from thread #%d", oid))
+		if d.OriginThreadID > 0 {
+			parts = append(parts, fmt.Sprintf("from thread #%d", d.OriginThreadID))
 		}
-		mode := d.EffectiveAccessMode.String()
+		mode := d.EffectiveAccessMode
 		if mode == "" {
-			mode = d.AccessMode.String()
+			mode = d.AccessMode
 		}
-		if mode == "read" {
+		if mode == apiv3.DeckAccessModeRead {
 			parts = append(parts, "read-only")
 		}
 		if len(parts) > 0 {
@@ -31,30 +32,40 @@ func docMultiThreadMark(d *deckPayload) string {
 		}
 		return ""
 	}
-	if n, ok := d.AttachedCount.Int64(); ok && n > 0 {
+	if d.AttachedCount > 0 {
 		word := "thread"
-		if n > 1 {
+		if d.AttachedCount > 1 {
 			word = "threads"
 		}
-		return fmt.Sprintf(" · +%d %s", n, word)
+		return fmt.Sprintf(" · +%d %s", d.AttachedCount, word)
 	}
 	return ""
 }
 
+func deckBlocks(d *apiv3.DeckResponse) []apiv3.BlockResponse {
+	if d == nil || d.Blocks == nil {
+		return nil
+	}
+	return *d.Blocks
+}
+
 func (g *Operations) docList(thread string) (Output, error) {
-	var r deckListResp
+	var r apiv3.DeckListResponse
 	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks"+Q(Param{"limit", 200}), &r)
 	if err != nil {
 		return Output{}, err
 	}
+	rawItems := rawArrayObjects(raw, "items")
 	var pins, others []string
 	for i := range r.Items {
 		d := &r.Items[i]
-		pyD := toPyJSONObject(d)
-		line := "#" + d.ID.String() + " \"" + OneLine(d.Title.String(), 100) + "\"" + archiveMarkText(d.ArchivedAt.String()) + pinMarkText(d.ArchivedAt.String(), d.PinnedAt.String()) +
-			" · " + docStateLabel(d) + " · " + docNatureLabel(d) + " · " + docRoundLabel(d) +
-			" · " + nBlocks(d.BlockCount) + " · " + formatWho(d.Owner) + audienceMark(pyD) + docMultiThreadMark(d)
-		if d.ArchivedAt.String() == "" && d.PinnedAt.String() != "" {
+		isOriginSet := i < len(rawItems) && rawHasNonNullField(rawItems[i], "is_origin")
+		archivedAt := derefStr(d.ArchivedAt)
+		pinnedAt := derefStr(d.PinnedAt)
+		line := "#" + strconv.FormatInt(d.ID, 10) + " \"" + OneLine(d.Title, 100) + "\"" + archiveMarkText(archivedAt) + pinMarkText(archivedAt, pinnedAt) +
+			" · " + docStateLabel(&d.DeckResponse) + " · " + docNatureLabel(&d.DeckResponse) + " · " + docRoundLabel(&d.DeckResponse) +
+			" · " + nBlocks(d.BlockCount) + " · " + formatWho(d.Owner) + audienceMark(audienceFromDeckListItem(d)) + docMultiThreadMark(&d.DeckResponse, isOriginSet)
+		if archivedAt == "" && pinnedAt != "" {
 			pins = append(pins, line)
 		} else {
 			others = append(others, line)
@@ -69,29 +80,26 @@ func (g *Operations) docList(thread string) (Output, error) {
 
 // -- doc read --
 
-func blockNumber(b *blockPayload, index int) string {
-	if b != nil {
-		if p, ok := b.Position.Int64(); ok && p > 0 {
-			return strconv.FormatInt(p, 10)
-		}
+func blockNumber(b *apiv3.BlockResponse, index int) string {
+	if b != nil && b.Position > 0 {
+		return strconv.Itoa(b.Position)
 	}
 	return strconv.Itoa(index + 1)
 }
 
-func (g *Operations) cacheDeckBlocks(thread, deckID string, d *deckPayload) {
+func (g *Operations) cacheDeckBlocks(thread, deckID string, d *apiv3.DeckResponse) {
 	if g.blockCache == nil || d == nil {
 		return
 	}
+	blocks := deckBlocks(d)
 	var activeBlockID string
 	activeCount := 0
-	for i := range d.Blocks {
-		b := &d.Blocks[i]
-		bid := b.ID.String()
-		ver, _ := b.Version.Int64()
+	for i := range blocks {
+		b := &blocks[i]
+		bid := strconv.FormatInt(b.ID, 10)
 		pos := blockNumber(b, i)
-		content := b.Content.String()
-		g.blockCache.RememberBlock(g.sid, thread, deckID, pos, bid, ver, content)
-		if !b.Archived && b.Type.String() != "section" {
+		g.blockCache.RememberBlock(g.sid, thread, deckID, pos, bid, int64(b.Version), derefStr(b.Content))
+		if !b.Archived && b.Type != apiv3.BlockTypeSection {
 			activeCount++
 			activeBlockID = bid
 		}
@@ -106,15 +114,16 @@ func (g *Operations) docRead(thread, rawTarget string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	var d deckPayload
+	var d apiv3.DeckDetailResponse
 	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+deckID, &d)
 	if err != nil {
 		return Output{}, err
 	}
-	g.cacheDeckBlocks(thread, deckID, &d)
+	g.cacheDeckBlocks(thread, deckID, &d.DeckResponse)
+	blocks := deckBlocks(&d.DeckResponse)
 
 	if blockRef != "" {
-		b, pos := matchDeckBlock(d.Blocks, blockRef)
+		b, pos := matchDeckBlock(blocks, blockRef)
 		if b == nil {
 			return Output{}, &local.LocalRefusal{
 				Code:     "not_found",
@@ -126,26 +135,28 @@ func (g *Operations) docRead(thread, rawTarget string) (Output, error) {
 		return Output{Text: attached(lines), Raw: raw}, nil
 	}
 
-	pyD := toPyJSONObject(&d)
+	pinnedAt := derefStr(d.PinnedAt)
+	archivedAt := derefStr(d.ArchivedAt)
+	deckIDStr := strconv.FormatInt(d.ID, 10)
 	lines := []string{
-		"# " + d.Title.String() + " (doc #" + d.ID.String() + pinMarkText(d.ArchivedAt.String(), d.PinnedAt.String()) +
-			" · " + docStateLabel(&d) + " · " + docNatureLabel(&d) + " · " + docRoundLabel(&d) +
-			" · " + nBlocks(d.BlockCount) + " · " + formatWho(d.Owner) + audienceMark(pyD) + ")",
+		"# " + d.Title + " (doc #" + deckIDStr + pinMarkText(archivedAt, pinnedAt) +
+			" · " + docStateLabel(&d.DeckResponse) + " · " + docNatureLabel(&d.DeckResponse) + " · " + docRoundLabel(&d.DeckResponse) +
+			" · " + nBlocks(d.BlockCount) + " · " + formatWho(d.Owner) + audienceMark(audienceFromDeck(&d.DeckResponse, raw)) + ")",
 	}
-	lines = append(lines, docOriginLines(&d)...)
-	if d.ArchivedAt.String() != "" {
+	lines = append(lines, docOriginLines(&d.DeckResponse, rawHasNonNullField(raw, "is_origin"))...)
+	if archivedAt != "" {
 		by := ""
-		if p := d.ArchivedBy.String(); p != "" {
+		if p := derefStr(d.ArchivedBy); p != "" {
 			by = " by " + p
 		}
-		lines = append(lines, "archived"+by+" · "+HM(d.ArchivedAt.String())+
-			" — read-only; to restore: odea doc restore "+thread+" "+d.ID.String())
+		lines = append(lines, "archived"+by+" · "+HM(archivedAt)+
+			" — read-only; to restore: odea doc restore "+thread+" "+deckIDStr)
 	}
 	if globals := remarkLines(d.GlobalRemarks); len(globals) > 0 {
 		lines = append(append(lines, "", "document remarks:"), globals...)
 	}
-	for i := range d.Blocks {
-		b := &d.Blocks[i]
+	for i := range blocks {
+		b := &blocks[i]
 		pos := blockNumber(b, i)
 		lines = append(lines, "")
 		lines = append(lines, formatDocBlock(deckID, pos, b)...)
@@ -155,32 +166,32 @@ func (g *Operations) docRead(thread, rawTarget string) (Output, error) {
 
 // docOriginLines: where the document comes from (attached from another thread) or
 // the threads it is shared in.
-func docOriginLines(d *deckPayload) []string {
-	if d.IsOrigin.set && !d.IsOrigin.val {
-		oid, ok := d.OriginThreadID.Int64()
-		if !ok || oid <= 0 {
+func docOriginLines(d *apiv3.DeckResponse, isOriginSet bool) []string {
+	if isOriginSet && !d.IsOrigin {
+		if d.OriginThreadID <= 0 {
 			return nil
 		}
-		meta := "attached from thread #" + strconv.FormatInt(oid, 10)
-		if subj := OneLine(d.OriginThreadSubject.String(), 80); subj != "" {
-			meta = "attached from thread \"" + subj + "\" (#" + strconv.FormatInt(oid, 10) + ")"
+		oidStr := strconv.FormatInt(d.OriginThreadID, 10)
+		meta := "attached from thread #" + oidStr
+		if subj := OneLine(d.OriginThreadSubject, 80); subj != "" {
+			meta = "attached from thread \"" + subj + "\" (#" + oidStr + ")"
 		}
-		mode := d.EffectiveAccessMode.String()
+		mode := d.EffectiveAccessMode
 		if mode == "" {
-			mode = d.AccessMode.String()
+			mode = d.AccessMode
 		}
-		if mode == "read" {
+		if mode == apiv3.DeckAccessModeRead {
 			meta += " · read-only"
 		}
 		return []string{meta}
 	}
 	var shared []string
 	for _, ao := range d.AttachedThreads {
-		item := "#" + ao.ThreadID.String()
-		if subj := OneLine(ao.ThreadSubject.String(), 60); subj != "" {
+		item := "#" + strconv.FormatInt(ao.ThreadID, 10)
+		if subj := OneLine(ao.ThreadSubject, 60); subj != "" {
 			item += " \"" + subj + "\""
 		}
-		if ao.AccessMode.String() == "read" {
+		if ao.AccessMode == apiv3.DeckAccessModeRead {
 			item += " [read-only]"
 		}
 		shared = append(shared, item)
@@ -191,26 +202,26 @@ func docOriginLines(d *deckPayload) []string {
 	return []string{"shared in: " + strings.Join(shared, ", ")}
 }
 
-func formatDocBlock(deckID, pos string, b *blockPayload) []string {
+func formatDocBlock(deckID, pos string, b *apiv3.BlockResponse) []string {
 	label := deckID + "." + pos
-	if b.Type.String() == "section" {
-		head := "══ " + label + " section · " + b.Heading.String() + " · v" +
-			b.Version.String() + " · " + formatWho(b.Owner)
+	if b.Type == apiv3.BlockTypeSection {
+		head := "══ " + label + " section · " + derefStr(b.Heading) + " · v" +
+			strconv.Itoa(b.Version) + " · " + formatWho(b.Owner)
 		if b.Archived {
 			head += " · archived"
 		}
 		head += nRemarks(b)
 		lines := []string{head}
-		if desc := b.Description.String(); desc != "" {
+		if desc := derefStr(b.Description); desc != "" {
 			lines = append(lines, desc)
 		}
-		if b.Attachment.present() {
+		if b.Attachment != nil {
 			lines = append(lines, readAttachment(b))
 		}
 		return append(lines, blockRemarks(b)...)
 	}
-	head := "── " + label + " · v" + b.Version.String() + blockStatus(b.Status.String(), choiceLabels(b)) + " · " +
-		formatWho(b.Owner) + " · " + HM(b.ModifiedAt.String()) + choicesMark(b) + placeMark(b)
+	head := "── " + label + " · v" + strconv.Itoa(b.Version) + blockStatus(derefStr(b.Status), choiceLabels(b)) + " · " +
+		formatWho(b.Owner) + " · " + HM(b.ModifiedAt) + choicesMark(b) + placeMark(b)
 	if b.Archived {
 		head += " · archived"
 	}
@@ -219,7 +230,7 @@ func formatDocBlock(deckID, pos string, b *blockPayload) []string {
 	return append(lines, blockRemarks(b)...)
 }
 
-func matchDeckBlock(blocks []blockPayload, blockRef string) (*blockPayload, string) {
+func matchDeckBlock(blocks []apiv3.BlockResponse, blockRef string) (*apiv3.BlockResponse, string) {
 	// First match by position / 1-based index (matches <n>.<pos> printed by doc read).
 	for i := range blocks {
 		b := &blocks[i]
@@ -231,20 +242,20 @@ func matchDeckBlock(blocks []blockPayload, blockRef string) (*blockPayload, stri
 	// Fallback: match by raw block ID.
 	for i := range blocks {
 		b := &blocks[i]
-		if b.ID.String() == blockRef {
+		if strconv.FormatInt(b.ID, 10) == blockRef {
 			return b, blockNumber(b, i)
 		}
 	}
 	return nil, ""
 }
 
-func resolveSingleBlock(blocks []blockPayload, deckID string) (*blockPayload, string, error) {
-	var found *blockPayload
+func resolveSingleBlock(blocks []apiv3.BlockResponse, deckID string) (*apiv3.BlockResponse, string, error) {
+	var found *apiv3.BlockResponse
 	var foundPos string
 	count := 0
 	for i := range blocks {
 		b := &blocks[i]
-		if b.Archived || b.Type.String() == "section" {
+		if b.Archived || b.Type == apiv3.BlockTypeSection {
 			continue
 		}
 		count++

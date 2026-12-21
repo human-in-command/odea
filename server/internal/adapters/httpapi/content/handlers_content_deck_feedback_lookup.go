@@ -5,15 +5,10 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
-// deckFeedbackLookup is the last feedback round of a deck: when the human sent it,
-// and the blocks an agent added or edited since. Fields follow the sorted JSON
-// names, the order the former map encoder used.
-type deckFeedbackLookup struct {
-	At  string  `json:"at"`
-	New []int64 `json:"new"`
-}
+type deckFeedbackLookup = apiv3.DeckFeedbackLookup
 
 // lookupDeckFeedback returns the last feedback round of a deck of nature
 // "decide", or nil when there is none or the lookup fails.

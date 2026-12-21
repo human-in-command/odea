@@ -6,6 +6,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func (h *Handler) maskDeckForViewer(ctx context.Context, viewerUserID int64, d *domain.Deck) {
@@ -46,48 +47,10 @@ type deckChoiceResponse = httpx.DeckChoiceResponse
 // DeckThreadLinkResponse is one thread the deck is attached to, besides its origin.
 type DeckThreadLinkResponse = httpx.DeckThreadLinkResponse
 
-// DeckResponse is the deck wire shape. Blocks stay the block object's own payload,
-// so they are only present when the reader asked for them.
-type DeckResponse struct {
-	ID                     int64                       `json:"id"`
-	ThreadID               int64                       `json:"thread_id"`
-	OriginThreadID         int64                       `json:"origin_thread_id"`
-	OriginThreadSubject    string                      `json:"origin_thread_subject"`
-	IsOrigin               bool                        `json:"is_origin"`
-	AccessMode             domain.DeckAccessMode       `json:"access_mode"`
-	EffectiveAccessMode    domain.DeckAccessMode       `json:"effective_access_mode"`
-	OriginHasActiveGateway bool                        `json:"origin_has_active_gateway"`
-	AttachedThreads        []DeckThreadLinkResponse    `json:"attached_threads"`
-	AttachedCount          int                         `json:"attached_count"`
-	Title                  string                      `json:"title"`
-	Nature                 domain.DeckNature           `json:"nature"`
-	Choices                []deckChoiceResponse        `json:"choices"`
-	LaidOut                bool                        `json:"laid_out"`
-	Audience               domain.DocumentAudience     `json:"audience"`
-	State                  domain.DeckState            `json:"state"`
-	Round                  int                         `json:"round"`
-	ReadyAt                *string                     `json:"ready_at"`
-	ReviewedAt             *string                     `json:"reviewed_at"`
-	LegacyDocumentID       *int64                      `json:"legacy_document_id"`
-	Owner                  httpx.ActorIdentityResponse `json:"owner"`
-	CreatedAt              string                      `json:"created_at"`
-	Archived               bool                        `json:"archived"`
-	ArchivedAt             *string                     `json:"archived_at"`
-	ArchivedBy             *string                     `json:"archived_by"`
-	Pinned                 bool                        `json:"pinned"`
-	PinnedAt               *string                     `json:"pinned_at"`
-	PinnedBy               *string                     `json:"pinned_by"`
-	BlockCount             int                         `json:"block_count"`
-	Blocks                 *[]BlockResponse            `json:"blocks,omitempty"`
-	Rounds                 *[]deckRoundResponse        `json:"rounds,omitempty"`
-}
+// DeckResponse aliases apiv3.DeckResponse.
+type DeckResponse = apiv3.DeckResponse
 
-// deckRoundResponse is one round of the deck timeline.
-type deckRoundResponse struct {
-	N          int     `json:"n"`
-	ReadyAt    *string `json:"ready_at"`
-	ReviewedAt *string `json:"reviewed_at"`
-}
+type deckRoundResponse = apiv3.DeckRoundResponse
 
 func deckChoicesToJSON(choices []domain.DeckChoice) []deckChoiceResponse {
 	out := make([]deckChoiceResponse, 0, len(choices))
@@ -169,58 +132,17 @@ func DeckToJSON(d domain.Deck, includeBlocks bool) DeckResponse {
 
 var DeckThreadLinksToJSON = httpx.DeckThreadLinksToJSON
 
-// deckHumanState is the human read state of one deck.
-type deckHumanState struct {
-	Human    *string               `json:"human"`
-	State    domain.HumanReadState `json:"state"`
-	Comment  *string               `json:"comment"`
-	OpenedAt *string               `json:"opened_at"`
-	FiledAt  *string               `json:"filed_at"`
-}
+type deckHumanState = apiv3.DocumentHumanState
 
-// deckListItemResponse is one row of the deck list, with the aggregates its screen
-// shows and the preview of the content.
-type deckListItemResponse struct {
-	DeckResponse
-	AudienceHuman        *string        `json:"audience_human"`
-	ModifiedAt           string         `json:"modified_at"`
-	Remarks              int            `json:"remarks"`
-	ToReview             int            `json:"to_review"`
-	VersionMax           int            `json:"version_max"`
-	HumanState           deckHumanState `json:"human_state"`
-	PreviewAttachmentIDs []int64        `json:"preview_attachment_ids"`
-	Excerpt              string         `json:"excerpt"`
-	HasImages            bool           `json:"has_images"`
-	HasText              bool           `json:"has_text"`
-	HasFiles             bool           `json:"has_files"`
-}
+type deckListItemResponse = apiv3.DeckListItemResponse
 
-type deckListResponse struct {
-	Items      []deckListItemResponse `json:"items"`
-	Total      int                    `json:"total"`
-	HasMore    bool                   `json:"has_more"`
-	NextCursor *string                `json:"next_cursor"`
-}
+type deckListResponse = apiv3.DeckListResponse
 
 // deckDetailResponse is one deck read, with the aggregates only the detail screen
 // asks for. Feedback and refs stay absent when there is nothing to report.
-type deckDetailResponse struct {
-	DeckResponse
-	ModifiedAt    string                  `json:"modified_at"`
-	GlobalRemarks []remarkResponse        `json:"global_remarks"`
-	OpenProposals int                     `json:"open_proposals"`
-	ToReview      int                     `json:"to_review"`
-	HumanState    deckHumanState          `json:"human_state"`
-	Feedback      *deckFeedbackLookup     `json:"feedback,omitempty"`
-	Refs          *httpx.TextRefsResponse `json:"refs,omitempty"`
-}
+type deckDetailResponse = apiv3.DeckDetailResponse
 
-type deckReadyResponse struct {
-	Deck   DeckResponse `json:"deck"`
-	Round  int          `json:"round"`
-	Blocks int          `json:"blocks"`
-	Files  int          `json:"files"`
-}
+type deckReadyResponse = apiv3.DeckReadyResponse
 
 // deckVisitResponse is the outcome of recording a deck visit. News is always
 // null on this route.
@@ -244,55 +166,12 @@ func applyDeckListPreview(item *deckListItemResponse, p DeckPreview) {
 	item.HasFiles = p.HasFiles
 }
 
-// deckLifecycleResponse is a deck returned by an archive, pin or audience gesture,
-// with the agents the gesture woke.
-type deckLifecycleResponse struct {
-	DeckResponse
-	Woken []string `json:"woken"`
-}
+type deckLifecycleResponse = apiv3.DeckLifecycleResponse
 
-// deckAttachResponse is the outcome of attaching a deck to another thread.
-type deckAttachResponse struct {
-	DocumentID          int64                    `json:"document_id"`
-	DeckID              int64                    `json:"deck_id"`
-	Title               string                   `json:"title"`
-	OriginThreadID      int64                    `json:"origin_thread_id"`
-	TargetThreadID      int64                    `json:"target_thread_id"`
-	AccessMode          domain.DeckAccessMode    `json:"access_mode"`
-	EffectiveAccessMode domain.DeckAccessMode    `json:"effective_access_mode"`
-	Audience            domain.DocumentAudience  `json:"audience"`
-	Already             bool                     `json:"already"`
-	MessageID           int64                    `json:"message_id"`
-	AttachedThreads     []DeckThreadLinkResponse `json:"attached_threads"`
-	AttachedCount       int                      `json:"attached_count"`
-}
+type deckAttachResponse = apiv3.DeckAttachResponse
 
-type deckDetachResponse struct {
-	DocumentID     int64  `json:"document_id"`
-	DeckID         int64  `json:"deck_id"`
-	Title          string `json:"title"`
-	OriginThreadID int64  `json:"origin_thread_id"`
-	TargetThreadID int64  `json:"target_thread_id"`
-	Detached       bool   `json:"detached"`
-	MessageID      int64  `json:"message_id"`
-}
+type deckDetachResponse = apiv3.DeckDetachResponse
 
-type deckThreadsResponse struct {
-	DocumentID      int64                    `json:"document_id"`
-	OriginThreadID  int64                    `json:"origin_thread_id"`
-	Threads         []DeckThreadLinkResponse `json:"threads"`
-	AttachedThreads []DeckThreadLinkResponse `json:"attached_threads"`
-	AttachedCount   int                      `json:"attached_count"`
-}
+type deckThreadsResponse = apiv3.DeckThreadsResponse
 
-type deckAccessModeResponse struct {
-	DocumentID          int64                 `json:"document_id"`
-	DeckID              int64                 `json:"deck_id"`
-	Title               string                `json:"title"`
-	OriginThreadID      int64                 `json:"origin_thread_id"`
-	TargetThreadID      int64                 `json:"target_thread_id"`
-	AccessMode          domain.DeckAccessMode `json:"access_mode"`
-	EffectiveAccessMode domain.DeckAccessMode `json:"effective_access_mode"`
-	Changed             bool                  `json:"changed"`
-	MessageID           int64                 `json:"message_id"`
-}
+type deckAccessModeResponse = apiv3.DeckAccessModeResponse

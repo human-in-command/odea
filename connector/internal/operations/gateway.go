@@ -4,31 +4,15 @@
 // the thread, on its own: the same route as the thread's button.
 package operations
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+
+	"odea/shared/apiv3"
+)
 
 var gatewayStates = map[string]string{
 	"to_activate": "code to share", "active": "joined", "expired": "expired", "revoked": "revoked",
-}
-
-type gatewayItem struct {
-	ID           jsonID  `json:"id"`
-	Name         jsonStr `json:"name"`
-	State        jsonStr `json:"state"`
-	ExpiresOn    jsonStr `json:"expires_on"`
-	Permissions  jsonStr `json:"permissions"`
-	HistoryScope jsonStr `json:"history_scope"`
-	ReadUpTo     jsonID  `json:"read_up_to"`
-	Code         jsonStr `json:"code"`
-	Link         jsonStr `json:"link"`
-	Action       jsonStr `json:"action"`
-	DurationH    jsonID  `json:"duration_h"`
-	Message      jsonStr `json:"message"`
-	ToSend       jsonStr `json:"to_send"`
-	Doc          jsonStr `json:"doc"`
-}
-
-type gatewaysListResponse struct {
-	Gateways jsonObjList[gatewayItem] `json:"gateways"`
 }
 
 type gatewayCreateRequest struct {
@@ -47,58 +31,63 @@ type gatewayRearmRequest struct {
 	History   *bool  `json:"history,omitempty"`
 }
 
+func isGatewayProposalRaw(raw any) bool {
+	return decodeFieldFromRaw[string](raw, "state") == string(apiv3.GatewayProposalWirePending) ||
+		decodeFieldFromRaw[string](raw, "action") != ""
+}
+
 // gatewayLine: "#3 Jean (guest) · joined · until 2026-11-21 10:00 UTC".
-func gatewayLine(p gatewayItem) string {
-	currentState := p.State.Val
+func gatewayLine(p apiv3.GatewayResponse) string {
+	currentState := string(p.State)
 	if l, ok := gatewayStates[currentState]; ok {
 		currentState = l
 	}
-	exp := p.ExpiresOn.Val
+	exp := p.ExpiresOn
 	if len(exp) >= 16 {
 		exp = strings.Replace(exp[:16], "T", " ", 1) + " UTC"
 	}
-	l := "#" + p.ID.String() + " " + p.Name.Val + " (guest) · " + currentState + " · until " + exp
-	if p.Permissions.Val != "" {
-		l += " · " + p.Permissions.Val
+	l := "#" + strconv.FormatInt(p.ID, 10) + " " + p.Name + " (guest) · " + currentState + " · until " + exp
+	if p.Permissions != "" {
+		l += " · " + string(p.Permissions)
 	}
-	switch p.HistoryScope.Val {
-	case "all":
+	switch p.HistoryScope {
+	case apiv3.GatewayHistoryScopeAll:
 		l += " · reads full history"
-	case "since_entry", "since_creation":
+	case "since_entry", apiv3.GatewayHistoryScopeSinceCreation:
 		l += " · reads since joining"
 	}
-	if ru := p.ReadUpTo.String(); ru != "" && ru != "0" {
-		l += " · read up to #" + ru
+	if p.ReadUpTo != nil && *p.ReadUpTo != 0 {
+		l += " · read up to #" + strconv.FormatInt(*p.ReadUpTo, 10)
 	}
-	if p.Code.Val != "" {
-		l += "\n   code: " + p.Code.Val + "\n   link: " + p.Link.Val
+	if code := derefStr(p.Code.Ptr()); code != "" {
+		l += "\n   code: " + code + "\n   link: " + derefStr(p.Link.Ptr())
 	}
 	return l
 }
 
 // proposalLine: "#7 Agent guest (guest) · pending approval · 168h", then the
 // server's own explanation.
-func proposalLine(p gatewayItem) string {
-	action := p.Action.Val
+func proposalLine(p apiv3.GatewayProposalResponse) string {
+	action := string(p.Action)
 	status := "pending approval"
 	if action == "rearm" || action == "extend" || action == "revoke" {
 		status = action + " · pending approval"
 	}
-	l := "#" + p.ID.String() + " " + p.Name.Val + " (guest) · " + status
+	l := "#" + strconv.FormatInt(p.ID, 10) + " " + p.Name + " (guest) · " + status
 	if action != "revoke" {
-		l += " · " + p.DurationH.String() + "h"
-		if p.Permissions.Val != "" {
-			l += " · " + p.Permissions.Val
+		l += " · " + strconv.Itoa(p.DurationH) + "h"
+		if p.Permissions != "" {
+			l += " · " + string(p.Permissions)
 		}
-		switch p.HistoryScope.Val {
-		case "all":
+		switch p.HistoryScope {
+		case apiv3.GatewayHistoryScopeAll:
 			l += " · reads full history"
-		case "since_creation", "since_entry":
+		case apiv3.GatewayHistoryScopeSinceCreation, "since_entry":
 			l += " · reads since joining"
 		}
 	}
-	if p.Message.Val != "" {
-		l += "\n" + p.Message.Val
+	if p.Message != "" {
+		l += "\n" + p.Message
 	}
 	return l
 }
@@ -107,24 +96,25 @@ func proposalLine(p gatewayItem) string {
 // link to the guide served by Odea) if the code can still be used; the full
 // doc stays behind --doc. An older server (without to_send): the full doc,
 // as before.
-func withSend(p gatewayItem) string {
-	if p.ToSend.Val == "" {
+func withSend(p apiv3.GatewayResponse) string {
+	toSend := derefStr(p.ToSend.Ptr())
+	if toSend == "" {
 		return withDoc(p)
 	}
-	return gatewayLine(p) + "\n\nto send to the guest (private channel):\n" + p.ToSend.Val +
-		"\n\n(full doc, code included: --doc " + p.ID.String() + ")"
+	return gatewayLine(p) + "\n\nto send to the guest (private channel):\n" + toSend +
+		"\n\n(full doc, code included: --doc " + strconv.FormatInt(p.ID, 10) + ")"
 }
 
 // withDoc: the line, then the full agent doc if the code can still be used.
-func withDoc(p gatewayItem) string {
+func withDoc(p apiv3.GatewayResponse) string {
 	l := gatewayLine(p)
-	if p.ToSend.Val != "" {
-		l += "\n\nto send to the guest (private channel):\n" + p.ToSend.Val
+	if toSend := derefStr(p.ToSend.Ptr()); toSend != "" {
+		l += "\n\nto send to the guest (private channel):\n" + toSend
 	}
-	if p.Doc.Val != "" {
-		l += "\n\n" + p.Doc.Val
-	} else if p.State.Val != "to_activate" {
-		l += "\n(the code has been used or is no longer valid: --rearm " + p.ID.String() + " creates a new one)"
+	if doc := derefStr(p.Doc.Ptr()); doc != "" {
+		l += "\n\n" + doc
+	} else if p.State != apiv3.GatewayStateToActivate {
+		l += "\n(the code has been used or is no longer valid: --rearm " + strconv.FormatInt(p.ID, 10) + " creates a new one)"
 	}
 	return l
 }
@@ -145,14 +135,17 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 		if err != nil {
 			return Output{}, err
 		}
-		r, raw, err := decodeReply[gatewayItem](rawResp)
-		if err != nil {
-			return Output{}, err
+		raw := rawOrEmpty(rawResp)
+		if isGatewayProposalRaw(rawResp) {
+			var p apiv3.GatewayProposalResponse
+			if err := decodeContentValue(rawResp, &p); err != nil {
+				return Output{}, err
+			}
+			return Output{Text: "ok gateway proposed — waiting for operator approval (nothing to share yet)\n" + proposalLine(p), Raw: raw}, nil
 		}
-		// An agent session only files a proposal: no code exists until an
-		// operator approves it.
-		if r.State.Val == "pending_approval" {
-			return Output{Text: "ok gateway proposed — waiting for operator approval (nothing to share yet)\n" + proposalLine(r), Raw: raw}, nil
+		var r apiv3.GatewayResponse
+		if err := decodeContentValue(rawResp, &r); err != nil {
+			return Output{}, err
 		}
 		return Output{Text: "ok gateway created — share through another channel (single use)\n" + withSend(r), Raw: raw}, nil
 	case a.String("revoke") != "":
@@ -160,12 +153,17 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 		if err != nil {
 			return Output{}, err
 		}
-		r, raw, err := decodeReply[gatewayItem](rawResp)
-		if err != nil {
-			return Output{}, err
+		raw := rawOrEmpty(rawResp)
+		if isGatewayProposalRaw(rawResp) {
+			var p apiv3.GatewayProposalResponse
+			if err := decodeContentValue(rawResp, &p); err != nil {
+				return Output{}, err
+			}
+			return Output{Text: "ok gateway revocation proposed — waiting for operator approval\n" + proposalLine(p), Raw: raw}, nil
 		}
-		if r.State.Val == "pending_approval" {
-			return Output{Text: "ok gateway revocation proposed — waiting for operator approval\n" + proposalLine(r), Raw: raw}, nil
+		var r apiv3.GatewayResponse
+		if err := decodeContentValue(rawResp, &r); err != nil {
+			return Output{}, err
 		}
 		return Output{Text: "ok revoked\n" + gatewayLine(r), Raw: raw}, nil
 	case a.String("extend") != "":
@@ -173,12 +171,17 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 		if err != nil {
 			return Output{}, err
 		}
-		r, raw, err := decodeReply[gatewayItem](rawResp)
-		if err != nil {
-			return Output{}, err
+		raw := rawOrEmpty(rawResp)
+		if isGatewayProposalRaw(rawResp) {
+			var p apiv3.GatewayProposalResponse
+			if err := decodeContentValue(rawResp, &p); err != nil {
+				return Output{}, err
+			}
+			return Output{Text: "ok gateway extension proposed — waiting for operator approval\n" + proposalLine(p), Raw: raw}, nil
 		}
-		if r.State.Val == "pending_approval" {
-			return Output{Text: "ok gateway extension proposed — waiting for operator approval\n" + proposalLine(r), Raw: raw}, nil
+		var r apiv3.GatewayResponse
+		if err := decodeContentValue(rawResp, &r); err != nil {
+			return Output{}, err
 		}
 		return Output{Text: "ok access extended (same code, same token)\n" + gatewayLine(r), Raw: raw}, nil
 	case a.String("rearm") != "":
@@ -191,12 +194,17 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 		if err != nil {
 			return Output{}, err
 		}
-		r, raw, err := decodeReply[gatewayItem](rawResp)
-		if err != nil {
-			return Output{}, err
+		raw := rawOrEmpty(rawResp)
+		if isGatewayProposalRaw(rawResp) {
+			var p apiv3.GatewayProposalResponse
+			if err := decodeContentValue(rawResp, &p); err != nil {
+				return Output{}, err
+			}
+			return Output{Text: "ok gateway rearm proposed — waiting for operator approval (nothing to share yet)\n" + proposalLine(p), Raw: raw}, nil
 		}
-		if r.State.Val == "pending_approval" {
-			return Output{Text: "ok gateway rearm proposed — waiting for operator approval (nothing to share yet)\n" + proposalLine(r), Raw: raw}, nil
+		var r apiv3.GatewayResponse
+		if err := decodeContentValue(rawResp, &r); err != nil {
+			return Output{}, err
 		}
 		return Output{Text: "ok new code (previous access ends)\n" + withSend(r), Raw: raw}, nil
 	}
@@ -204,13 +212,14 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := decodeReply[gatewaysListResponse](rawResp)
-	if err != nil {
+	var r apiv3.GatewayListResponse
+	if err := decodeContentValue(rawResp, &r); err != nil {
 		return Output{}, err
 	}
+	raw := rawOrEmpty(rawResp)
 	if a.String("doc") != "" {
 		for _, p := range r.Gateways {
-			if p.ID.String() == a.String("doc") {
+			if strconv.FormatInt(p.ID, 10) == a.String("doc") {
 				return Output{Text: withDoc(p), Raw: raw}, nil
 			}
 		}

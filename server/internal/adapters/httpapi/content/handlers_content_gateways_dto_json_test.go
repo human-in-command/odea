@@ -11,6 +11,7 @@ import (
 	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 const gatewayWireBaseURL = "https://odea.example"
@@ -61,19 +62,20 @@ func TestGatewayJSONWireShape(t *testing.T) {
 			t.Fatalf("%s: marshal: %v", name, err)
 		}
 		check("plain", name, string(raw), plain[name])
-		raw, _ = json.Marshal(base.withEntryLink("CODE", gatewayWireBaseURL))
+		raw, _ = json.Marshal(gatewayWithEntryLink(base, "CODE", gatewayWireBaseURL))
 		check("with code", name, string(raw), expandGatewayDoc(t, withCode[name]))
-		raw, _ = json.Marshal(base.withHiddenEntryLink(gatewayWireBaseURL))
+		raw, _ = json.Marshal(gatewayWithHiddenEntryLink(base, gatewayWireBaseURL))
 		check("hidden", name, string(raw), hidden[name])
 	}
 }
 
 // textOf is the string of an optional text, "" when absent or null.
-func textOf(o optionalText) string {
-	if o.text == nil {
+func textOf(o apiv3.OptionalNull[string]) string {
+	p := o.Ptr()
+	if p == nil {
 		return ""
 	}
-	return *o.text
+	return *p
 }
 
 // publicGatewayHandler is a handler that only knows its public address and clock.
@@ -123,7 +125,7 @@ func TestGatewayListItemLinksUsePublicURL(t *testing.T) {
 		t.Fatalf("listed link = %q, doc link = %q, want the public address", textOf(shown.Link), textOf(shown.DocLink))
 	}
 	hidden := (&Handler{}).gatewayListItem(gw, now, base, "", false)
-	if hidden.Link.text != nil || hidden.Code.text != nil || textOf(hidden.DocLink) != "https://odea.example.com/gateway/doc" {
+	if hidden.Link.Ptr() != nil || hidden.Code.Ptr() != nil || textOf(hidden.DocLink) != "https://odea.example.com/gateway/doc" {
 		t.Fatalf("a reader without the secrets keeps only the guide location on the public address, got %+v", hidden)
 	}
 }

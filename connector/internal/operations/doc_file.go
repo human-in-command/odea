@@ -1,6 +1,9 @@
 package operations
 
-import "odea/connector/internal/grammar"
+import (
+	"odea/connector/internal/grammar"
+	"odea/shared/apiv3"
+)
 
 // -- file command (`odea file` / `agora fichier`) --
 
@@ -31,7 +34,7 @@ func (g *Operations) fileCmd(a A, _ *string) (Output, error) {
 	if len(rest) != 2 || !isPositiveInt(rest[0]) || !isPositiveInt(rest[1]) {
 		return Output{}, usage("file "+act+" requires <thread> <n>", "odea file "+act+" <thread> <n>")
 	}
-	var r fileActionResp
+	var r apiv3.AttachmentArchiveResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+rest[0]+"/attachments/"+rest[1]+"/"+act, nil, &r)
 	if err != nil {
 		return Output{}, err
@@ -43,5 +46,5 @@ func (g *Operations) fileCmd(a A, _ *string) (Output, error) {
 	if r.Already {
 		return Output{Text: "already " + done, Raw: raw}, nil
 	}
-	return Output{Text: "file \"" + OneLine(r.Name.String(), 100) + "\" " + done, Raw: raw}, nil
+	return Output{Text: "file \"" + OneLine(r.Name, 100) + "\" " + done, Raw: raw}, nil
 }

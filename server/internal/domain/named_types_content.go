@@ -5,21 +5,15 @@ import "odea/shared/apiv3"
 // Closed lists of the document objects: blocks and their remarks. Same rules as
 // the messaging lists: untyped constants, X(s) for a stored value, Valid for input.
 
-// RemarkAnchorState tells whether the passage a remark is anchored on still reads
-// the same in its block (computed, never stored).
-type RemarkAnchorState string
+// RemarkAnchorState aliases apiv3.RemarkAnchorState so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type RemarkAnchorState = apiv3.RemarkAnchorState
 
 // AllRemarkAnchorStates returns every remark anchor state.
-func AllRemarkAnchorStates() []RemarkAnchorState {
-	return []RemarkAnchorState{AnchorStateIntact, AnchorStateFound, AnchorStateModified}
-}
+func AllRemarkAnchorStates() []RemarkAnchorState { return apiv3.AllRemarkAnchorStates() }
 
-// Valid reports whether s is one of the closed list.
-func (s RemarkAnchorState) Valid() bool { return inList(s, AllRemarkAnchorStates()) }
-
-// BlockVersionOperation is the change a block version records
-// (block_versions.operation).
-type BlockVersionOperation string
+// BlockVersionOperation aliases apiv3.BlockVersionOperation.
+type BlockVersionOperation = apiv3.BlockVersionOperation
 
 // Block version operations.
 const (
@@ -33,14 +27,8 @@ const (
 
 // AllBlockVersionOperations returns every block version operation.
 func AllBlockVersionOperations() []BlockVersionOperation {
-	return []BlockVersionOperation{
-		BlockVersionAdd, BlockVersionEdit, BlockVersionMove,
-		BlockVersionArchive, BlockVersionStatus, BlockVersionRestore,
-	}
+	return apiv3.AllBlockVersionOperations()
 }
-
-// Valid reports whether o is one of the closed list.
-func (o BlockVersionOperation) Valid() bool { return inList(o, AllBlockVersionOperations()) }
 
 // HumanSecretState is the lifecycle state of an Agent-to-Human secret.
 type HumanSecretState string
@@ -88,25 +76,11 @@ func AllMessageSecretStates() []MessageSecretState {
 // Valid reports whether s is one of the closed list.
 func (s MessageSecretState) Valid() bool { return inList(s, AllMessageSecretStates()) }
 
-// GatewayPermission is the capability mode of a guest gateway.
-type GatewayPermission string
+// GatewayPermission aliases apiv3.GatewayPermission.
+type GatewayPermission = apiv3.GatewayPermission
 
-// AllGatewayPermissions returns every gateway permission mode.
-func AllGatewayPermissions() []GatewayPermission {
-	return []GatewayPermission{
-		GatewayPermissionReadWrite,
-		GatewayPermissionReadOnly,
-		GatewayPermissionWriteOnly,
-		GatewayPermissionReadAsk,
-	}
-}
-
-// Valid reports whether p is one of the closed list.
-func (p GatewayPermission) Valid() bool { return inList(p, AllGatewayPermissions()) }
-
-// GatewayHistoryScope describes whether prior thread history is visible through
-// a guest gateway.
-type GatewayHistoryScope string
+// GatewayHistoryScope aliases apiv3.GatewayHistoryScope.
+type GatewayHistoryScope = apiv3.GatewayHistoryScope
 
 // Gateway history scopes.
 const (
@@ -114,34 +88,11 @@ const (
 	GatewayHistoryScopeSinceCreation = "since_creation"
 )
 
-// AllGatewayHistoryScopes returns every gateway history scope.
-func AllGatewayHistoryScopes() []GatewayHistoryScope {
-	return []GatewayHistoryScope{GatewayHistoryScopeAll, GatewayHistoryScopeSinceCreation}
-}
+// GatewayProposalAction aliases apiv3.GatewayProposalAction.
+type GatewayProposalAction = apiv3.GatewayProposalAction
 
-// Valid reports whether s is one of the closed list.
-func (s GatewayHistoryScope) Valid() bool { return inList(s, AllGatewayHistoryScopes()) }
-
-// GatewayProposalAction is the action requested by a gateway proposal
-// (gateway_proposals.action).
-type GatewayProposalAction string
-
-// AllGatewayProposalActions returns every gateway proposal action.
-func AllGatewayProposalActions() []GatewayProposalAction {
-	return []GatewayProposalAction{
-		GatewayProposalActionCreate,
-		GatewayProposalActionRearm,
-		GatewayProposalActionExtend,
-		GatewayProposalActionRevoke,
-	}
-}
-
-// Valid reports whether a is one of the closed list.
-func (a GatewayProposalAction) Valid() bool { return inList(a, AllGatewayProposalActions()) }
-
-// GatewayProposalWireState is the wire state of a gateway proposal response:
-// a stored "pending" proposal is emitted as "pending_approval".
-type GatewayProposalWireState string
+// GatewayProposalWireState aliases apiv3.GatewayProposalWireState.
+type GatewayProposalWireState = apiv3.GatewayProposalWireState
 
 // Gateway proposal wire states.
 const (
@@ -152,39 +103,22 @@ const (
 
 // AllGatewayProposalWireStates returns every gateway proposal wire state.
 func AllGatewayProposalWireStates() []GatewayProposalWireState {
-	return []GatewayProposalWireState{
-		GatewayProposalWirePending,
-		GatewayProposalWireApproved,
-		GatewayProposalWireRejected,
-	}
+	return apiv3.AllGatewayProposalWireStates()
 }
 
-// Valid reports whether s is one of the closed list.
-func (s GatewayProposalWireState) Valid() bool { return inList(s, AllGatewayProposalWireStates()) }
-
-// GatewayState is the lifecycle state of a guest gateway.
-type GatewayState string
+// GatewayState aliases apiv3.GatewayState.
+type GatewayState = apiv3.GatewayState
 
 // Gateway lifecycle states.
 const (
-	GatewayStateActive     GatewayState = "active"
-	GatewayStateExpired    GatewayState = "expired"
-	GatewayStateRevoked    GatewayState = "revoked"
-	GatewayStateToActivate GatewayState = "to_activate"
+	GatewayStateActive     = apiv3.GatewayStateActive
+	GatewayStateExpired    = apiv3.GatewayStateExpired
+	GatewayStateRevoked    = apiv3.GatewayStateRevoked
+	GatewayStateToActivate = apiv3.GatewayStateToActivate
 )
 
 // AllGatewayStates returns every gateway lifecycle state.
-func AllGatewayStates() []GatewayState {
-	return []GatewayState{
-		GatewayStateActive,
-		GatewayStateExpired,
-		GatewayStateRevoked,
-		GatewayStateToActivate,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s GatewayState) Valid() bool { return inList(s, AllGatewayStates()) }
+func AllGatewayStates() []GatewayState { return apiv3.AllGatewayStates() }
 
 // ForYouItemState is the state of a card in the "For You" inbox.
 type ForYouItemState string
@@ -214,40 +148,24 @@ func (s ForYouItemState) Valid() bool { return inList(s, AllForYouItemStates()) 
 // shared action DTOs use the closed list defined once in shared/apiv3.
 type DeckAccessMode = apiv3.DeckAccessMode
 
-// BlockType is the kind of a deck block.
-type BlockType string
+// BlockType aliases apiv3.BlockType.
+type BlockType = apiv3.BlockType
 
 // Block types.
 const (
-	BlockTypeAttachment BlockType = "attachment"
-	BlockTypeSection    BlockType = "section"
-	BlockTypeText       BlockType = "text"
+	BlockTypeAttachment = apiv3.BlockTypeAttachment
+	BlockTypeSection    = apiv3.BlockTypeSection
+	BlockTypeText       = apiv3.BlockTypeText
 )
 
-// AllBlockTypes returns every block type.
-func AllBlockTypes() []BlockType {
-	return []BlockType{BlockTypeAttachment, BlockTypeSection, BlockTypeText}
-}
-
-// Valid reports whether t is one of the closed list.
-func (t BlockType) Valid() bool { return inList(t, AllBlockTypes()) }
-
-// DeckNature is whether a deck asks for a decision or only reading.
-type DeckNature string
+// DeckNature aliases apiv3.DeckNature.
+type DeckNature = apiv3.DeckNature
 
 // Deck natures.
 const (
-	DeckNatureDecide DeckNature = "decide"
-	DeckNatureRead   DeckNature = "read"
+	DeckNatureDecide = apiv3.DeckNatureDecide
+	DeckNatureRead   = apiv3.DeckNatureRead
 )
-
-// AllDeckNatures returns every deck nature.
-func AllDeckNatures() []DeckNature {
-	return []DeckNature{DeckNatureDecide, DeckNatureRead}
-}
-
-// Valid reports whether n is one of the closed list.
-func (n DeckNature) Valid() bool { return inList(n, AllDeckNatures()) }
 
 // DeckAudience is who a deck is addressed to.
 type DeckAudience string
@@ -331,22 +249,14 @@ func AllProposalStates() []ProposalState {
 // Valid reports whether s is one of the closed list.
 func (s ProposalState) Valid() bool { return inList(s, AllProposalStates()) }
 
-// DocumentAudience is who a document or deck is aimed at.
-type DocumentAudience string
+// DocumentAudience aliases apiv3.DocumentAudience.
+type DocumentAudience = apiv3.DocumentAudience
 
 // Document audiences.
 const (
-	DocumentAudienceAgents DocumentAudience = "agents"
-	DocumentAudienceHuman  DocumentAudience = "human"
+	DocumentAudienceAgents = apiv3.DocumentAudienceAgents
+	DocumentAudienceHuman  = apiv3.DocumentAudienceHuman
 )
-
-// AllDocumentAudiences returns every document audience.
-func AllDocumentAudiences() []DocumentAudience {
-	return []DocumentAudience{DocumentAudienceAgents, DocumentAudienceHuman}
-}
-
-// Valid reports whether a is one of the closed list.
-func (a DocumentAudience) Valid() bool { return inList(a, AllDocumentAudiences()) }
 
 // DeckFeedbackAction is the action taken in a deck feedback request.
 type DeckFeedbackAction string
@@ -474,38 +384,28 @@ func AllAttachmentPreviewKinds() []AttachmentPreviewKind {
 // Valid reports whether k is one of the closed list.
 func (k AttachmentPreviewKind) Valid() bool { return inList(k, AllAttachmentPreviewKinds()) }
 
-// DeckState is the lifecycle state of a deck.
-type DeckState string
+// DeckState aliases apiv3.DeckState.
+type DeckState = apiv3.DeckState
 
 // Deck states.
 const (
-	DeckStateDraft    DeckState = "draft"
-	DeckStateReady    DeckState = "ready"
-	DeckStateReviewed DeckState = "reviewed"
+	DeckStateDraft    = apiv3.DeckStateDraft
+	DeckStateReady    = apiv3.DeckStateReady
+	DeckStateReviewed = apiv3.DeckStateReviewed
 )
 
 // AllDeckStates returns every deck state.
-func AllDeckStates() []DeckState {
-	return []DeckState{DeckStateDraft, DeckStateReady, DeckStateReviewed}
-}
+func AllDeckStates() []DeckState { return apiv3.AllDeckStates() }
 
-// Valid reports whether s is one of the closed list.
-func (s DeckState) Valid() bool { return inList(s, AllDeckStates()) }
-
-// HumanReadState is the human read state of a deck or document.
-type HumanReadState string
+// HumanReadState aliases apiv3.HumanReadState.
+type HumanReadState = apiv3.HumanReadState
 
 // Human read states.
 const (
-	HumanReadStateNew   HumanReadState = "new"
-	HumanReadStateOpen  HumanReadState = "open"
-	HumanReadStateFiled HumanReadState = "filed"
+	HumanReadStateNew   = apiv3.HumanReadStateNew
+	HumanReadStateOpen  = apiv3.HumanReadStateOpen
+	HumanReadStateFiled = apiv3.HumanReadStateFiled
 )
 
 // AllHumanReadStates returns every human read state.
-func AllHumanReadStates() []HumanReadState {
-	return []HumanReadState{HumanReadStateNew, HumanReadStateOpen, HumanReadStateFiled}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s HumanReadState) Valid() bool { return inList(s, AllHumanReadStates()) }
+func AllHumanReadStates() []HumanReadState { return apiv3.AllHumanReadStates() }

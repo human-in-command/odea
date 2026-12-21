@@ -8,6 +8,7 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/grammar"
+	"odea/shared/apiv3"
 )
 
 type blockMoveRequest struct {
@@ -96,19 +97,19 @@ func (g *Operations) block(a A, text *string) (Output, error) {
 	case "restore":
 		path += "/restore"
 	}
-	var r blockPayload
+	var r apiv3.BlockResponse
 	raw, err := g.sendTyped(method, path, body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	t := "ok block #" + r.ID.String() + " v" + r.Version.String()
+	t := "ok block #" + strconv.FormatInt(r.ID, 10) + " v" + strconv.Itoa(r.Version)
 	switch action {
 	case "move":
-		t += " · position " + r.Position.String()
+		t += " · position " + strconv.Itoa(r.Position)
 	case "archive":
-		t = "ok block #" + r.ID.String() + " archived (v" + r.Version.String() + ")"
+		t = "ok block #" + strconv.FormatInt(r.ID, 10) + " archived (v" + strconv.Itoa(r.Version) + ")"
 	case "restore":
-		t = "ok block #" + r.ID.String() + " restored (v" + r.Version.String() + ")"
+		t = "ok block #" + strconv.FormatInt(r.ID, 10) + " restored (v" + strconv.Itoa(r.Version) + ")"
 	}
 	return Output{Text: t + " · thread " + thread, Raw: raw}, nil
 }
@@ -151,17 +152,21 @@ func (g *Operations) blockAdd(a A, text *string) (Output, error) {
 	if a.Bool("confirm") {
 		body.Confirm = true
 	}
-	var r blockPayload
+	var r apiv3.BlockCreatedResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks/"+doc+"/blocks"+secretOk(a), body, &r)
 	if err != nil {
 		return Output{}, err
 	}
+	bType, bID, bVer, bDocID, bPos := r.Type, r.ID, r.Version, r.DocumentID, r.Position
+	if bID == 0 && r.Block.ID > 0 {
+		bType, bID, bVer, bDocID, bPos = r.Block.Type, r.Block.ID, r.Block.Version, r.Block.DocumentID, r.Block.Position
+	}
 	what := "block"
-	if r.Type.String() == "section" {
+	if bType == apiv3.BlockTypeSection {
 		what = "section"
 	}
-	return Output{Text: "ok " + what + " #" + r.ID.String() + " v" + r.Version.String() + " · deck #" +
-		r.DocumentID.String() + " · position " + r.Position.String() + " · thread " + thread, Raw: raw}, nil
+	return Output{Text: "ok " + what + " #" + strconv.FormatInt(bID, 10) + " v" + strconv.Itoa(bVer) + " · deck #" +
+		strconv.FormatInt(bDocID, 10) + " · position " + strconv.Itoa(bPos) + " · thread " + thread, Raw: raw}, nil
 }
 
 // checkBlockAddOptions: the options a section does not take.
@@ -244,17 +249,19 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 	if err != nil {
 		return Output{}, err
 	}
-	var po uploadAttachmentResp
-	if err := decodeJSONValue(pr, &po); err != nil {
+	var po apiv3.AttachmentUploadResponse
+	if err := decodeContentValue(pr, &po); err != nil {
 		return Output{}, err
 	}
 	var attIDStr, attName string
-	if po.Attachment.present() {
-		if id, ok := po.Attachment.ID.Int64(); ok {
-			body.Attachment = &id
-		}
-		attIDStr = po.Attachment.ID.String()
-		attName = po.Attachment.Name.String()
+	if po.Attachment.ID > 0 {
+		id := po.Attachment.ID
+		body.Attachment = &id
+		attIDStr = strconv.FormatInt(id, 10)
+		attName = po.Attachment.Name
+	} else if id := decodeFieldFromRaw[int64](pr, "id"); id > 0 {
+		body.Attachment = &id
+		attIDStr = strconv.FormatInt(id, 10)
 	}
 	if a.Any("caption") != nil {
 		c := a.String("caption")
@@ -266,7 +273,7 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 	if a.Bool("confirm") {
 		body.Confirm = true
 	}
-	var r blockPayload
+	var r apiv3.BlockCreatedResponse
 	rawSection, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks/"+doc+"/blocks"+secretOk(a), body, &r)
 	if err != nil {
 		var ra *api.Refusal
@@ -282,14 +289,25 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 	}
 	var pID, pName string
 	var size int
-	if r.Attachment.present() {
-		pID = r.Attachment.ID.String()
-		pName = r.Attachment.Name.String()
-		size, _ = r.Attachment.Size.Int()
+	att := r.Block.Attachment
+	if att == nil && r.Block.ID == 0 {
+		var fb apiv3.BlockResponse
+		if decodeContentValue(rawSection, &fb) == nil {
+			att = fb.Attachment
+		}
 	}
-	return Output{Text: "ok section #" + r.ID.String() + " v" + r.Version.String() + " · file #" +
+	if att != nil {
+		pID = strconv.FormatInt(att.ID, 10)
+		pName = att.Name
+		size = int(att.Size)
+	}
+	bID, bVer, bDocID, bPos := r.ID, r.Version, r.DocumentID, r.Position
+	if bID == 0 && r.Block.ID > 0 {
+		bID, bVer, bDocID, bPos = r.Block.ID, r.Block.Version, r.Block.DocumentID, r.Block.Position
+	}
+	return Output{Text: "ok section #" + strconv.FormatInt(bID, 10) + " v" + strconv.Itoa(bVer) + " · file #" +
 		pID + " " + pName + " · " + readableSize(size) + " · deck #" +
-		r.DocumentID.String() + " · position " + r.Position.String() + " · thread " + thread,
+		strconv.FormatInt(bDocID, 10) + " · position " + strconv.Itoa(bPos) + " · thread " + thread,
 		Raw: struct {
 			Piece   any `json:"piece"`
 			Section any `json:"section"`
@@ -327,28 +345,28 @@ func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	var o blockFileResp
-	if err := decodeJSONValue(raw, &o); err != nil {
+	var o apiv3.DeckFileResponse
+	if err := decodeContentValue(raw, &o); err != nil {
 		return Output{}, err
 	}
 	var bID, bVer, bDocID, bPos, pID, pName string
 	var size int
-	if o.Block.present() {
-		bID = o.Block.ID.String()
-		bVer = o.Block.Version.String()
-		bDocID = o.Block.DocumentID.String()
-		bPos = o.Block.Position.String()
-		if o.Block.Attachment.present() {
-			pID = o.Block.Attachment.ID.String()
-			pName = o.Block.Attachment.Name.String()
-			size, _ = o.Block.Attachment.Size.Int()
+	if o.Block.ID > 0 {
+		bID = strconv.FormatInt(o.Block.ID, 10)
+		bVer = strconv.Itoa(o.Block.Version)
+		bDocID = strconv.FormatInt(o.Block.DocumentID, 10)
+		bPos = strconv.Itoa(o.Block.Position)
+		if o.Block.Attachment != nil {
+			pID = strconv.FormatInt(o.Block.Attachment.ID, 10)
+			pName = o.Block.Attachment.Name
+			size = int(o.Block.Attachment.Size)
 		}
 	}
 	t := "ok block #" + bID + " v" + bVer + " · file #" + pID + " " +
 		pName + " · " + readableSize(size) + " · deck #" + bDocID +
 		" · position " + bPos + " · thread " + thread
-	if o.Line.present() && o.Line.ID.String() != "" {
-		t += " (thread line #" + o.Line.ID.String()
+	if o.Line != nil && o.Line.ID > 0 {
+		t += " (thread line #" + strconv.FormatInt(o.Line.ID, 10)
 		if o.Line.Grouped {
 			t += ", grouped"
 		}
@@ -370,33 +388,39 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 	if rt, ok := int64Arg(a.Any("reply_to")); ok {
 		body.ReplyRef = &rt
 	}
-	var r blockRemarkResp
+	var r apiv3.BlockRemarkCreatedResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/blocks/"+n+"/remarks"+secretOk(a), body, &r)
 	if err != nil {
 		return Output{}, err
 	}
+	legacy := decodeLegacyRemarkExtras(raw)
 	var remID string
-	if r.Remark.present() {
-		remID = r.Remark.ID.String()
+	if r.Remark.ID > 0 {
+		remID = strconv.FormatInt(r.Remark.ID, 10)
 	}
-	t := "ok remark #" + remID + " on block #" + r.BlockID.String()
+	t := "ok remark #" + remID + " on block #" + strconv.FormatInt(r.BlockID, 10)
 	if a.Any("quote") != nil {
 		t += " (passage quoted)"
 	}
-	if a.Any("reply_to") != nil && r.AnchorResumed {
+	anchorResumed := r.AnchorResumed != nil && *r.AnchorResumed
+	if a.Any("reply_to") != nil && anchorResumed {
 		t += " (reply to #" + argString(a.Any("reply_to")) + ", on its passage)"
 	}
-	if who := r.Woken.String(); who != "" {
+	who := strings.Join(r.Woken, ", ")
+	if who == "" {
+		who = legacy.woken
+	}
+	if who != "" {
 		t += " · " + who + " notified"
 	}
 	t += " · thread " + thread
 	// the targeted remark without an anchor, then the server's neutral
 	// reminder.
-	if a.Any("reply_to") != nil && !r.AnchorResumed {
+	if a.Any("reply_to") != nil && !anchorResumed {
 		t += "\n#" + argString(a.Any("reply_to")) + " does not quote a passage: reply without anchor"
 	}
-	if r.Reminder.present() {
-		t += "\nreminder: " + r.Reminder.Text.String()
+	if legacy.reminder != "" {
+		t += "\nreminder: " + legacy.reminder
 	}
 	return Output{Text: t, Raw: raw}, nil
 }
@@ -409,7 +433,7 @@ func (g *Operations) blockResolve(a A, action string) (Output, error) {
 	if action == "reopen" {
 		route = "reopen"
 	}
-	var r blockRemarkResp
+	var r apiv3.RemarkResolutionResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/remarks/"+n+"/"+route, nil, &r)
 	if err != nil {
 		return Output{}, err
@@ -419,8 +443,8 @@ func (g *Operations) blockResolve(a A, action string) (Output, error) {
 		done, already = "reopened", "open"
 	}
 	var remID string
-	if r.Remark.present() {
-		remID = r.Remark.ID.String()
+	if r.Remark.ID > 0 {
+		remID = strconv.FormatInt(r.Remark.ID, 10)
 	}
 	t := "ok remark #" + remID + " " + done
 	if r.Already {
@@ -432,7 +456,7 @@ func (g *Operations) blockResolve(a A, action string) (Output, error) {
 func (g *Operations) blockRead(a A) (Output, error) {
 	path := "/api/v3/threads/" + a.String("thread") + "/blocks/" + a.String("n")
 	if !a.Bool("versions") {
-		var b blockPayload
+		var b apiv3.BlockResponse
 		raw, err := g.getTyped(path, &b)
 		if err != nil {
 			return Output{}, err
@@ -441,45 +465,45 @@ func (g *Operations) blockRead(a A) (Output, error) {
 		lines = append(lines, blockProposals(&b, a.String("thread"))...)
 		return Output{Text: attached(lines), Raw: raw}, nil
 	}
-	var r blockVersionsResp
+	var r apiv3.BlockVersionsResponse
 	raw, err := g.getTyped(path+"/versions", &r)
 	if err != nil {
 		return Output{}, err
 	}
 	b := r.Block
-	if !b.present() {
-		b = &blockPayload{}
-	}
 	versions := r.Versions
+	rawVersions := rawArrayObjects(raw, "versions")
 	if len(versions) == 0 {
 		versions = r.Items
+		rawVersions = rawArrayObjects(raw, "items")
 	}
-	lines := []string{blockHead(b)}
+	lines := []string{blockHead(&b)}
 	for i := range versions {
 		v := &versions[i]
-		t := "── v" + v.Version.String() + " · " + v.Operation.String() + " · " + formatWho(v.By) + " · " + HM(v.At.String())
-		if p, ok := v.Position.Int64(); ok {
-			t += " · position " + strconv.FormatInt(p, 10)
+		t := "── v" + strconv.Itoa(v.Version) + " · " + string(v.Operation) + " · " + formatWho(v.By) + " · " + HM(v.At)
+		if i < len(rawVersions) && rawHasNonNullField(rawVersions[i], "position") {
+			t += " · position " + strconv.Itoa(v.Position)
+		} else if v.Position > 0 {
+			t += " · position " + strconv.Itoa(v.Position)
 		}
 		if v.Archived {
 			t += " · archived"
 		}
-		if v.Operation.String() == "status" {
-			t += blockStatus(v.Status.String(), nil)
+		if v.Operation == apiv3.BlockVersionStatus {
+			t += blockStatus(derefStr(v.Status), nil)
 		}
-		if p := v.Proposal.String(); p != "" {
-			t += " · proposal #" + p
+		if v.Proposal != nil {
+			t += " · proposal #" + strconv.FormatInt(*v.Proposal, 10)
 		}
-		body := v.Content.String()
+		body := derefStr(v.Content)
 		if body == "" {
-			att := v.Attachment.String()
-			if att == "" {
-				att = v.PieceID.String()
+			att := "?"
+			if v.Attachment != nil {
+				att = strconv.FormatInt(*v.Attachment, 10)
+			} else if v.PieceID != nil {
+				att = strconv.FormatInt(*v.PieceID, 10)
 			}
-			if att == "" {
-				att = "?"
-			}
-			body = "[attachment #" + att + "] " + v.Caption.String()
+			body = "[attachment #" + att + "] " + derefStr(v.Caption)
 		}
 		lines = append(lines, "", t, body)
 	}
@@ -488,9 +512,9 @@ func (g *Operations) blockRead(a A) (Output, error) {
 
 // blockHead: "block #412 · v3 · text · to review · deck #7 · owner · modified
 // HH:MM by …".
-func blockHead(b *blockPayload) string {
-	t := "block #" + b.ID.String() + " · v" + b.Version.String() + " · " + b.Type.String() + blockStatus(b.Status.String(), choiceLabels(b)) + choicesMark(b) + " · deck #" +
-		b.DocumentID.String() + " · " + formatWho(b.Owner) + " · modified " + HM(b.ModifiedAt.String()) +
+func blockHead(b *apiv3.BlockResponse) string {
+	t := "block #" + strconv.FormatInt(b.ID, 10) + " · v" + strconv.Itoa(b.Version) + " · " + string(b.Type) + blockStatus(derefStr(b.Status), choiceLabels(b)) + choicesMark(b) + " · deck #" +
+		strconv.FormatInt(b.DocumentID, 10) + " · " + formatWho(b.Owner) + " · modified " + HM(b.ModifiedAt) +
 		" by " + formatWho(b.ModifiedBy)
 	if b.Archived {
 		t += " · archived"

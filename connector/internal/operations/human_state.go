@@ -3,22 +3,10 @@
 package operations
 
 import (
-	"encoding/json"
 	"strings"
 
-	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
-
-type humanStateDetail struct {
-	State    jsonStr `json:"state"`
-	Comment  jsonStr `json:"comment"`
-	OpenedAt jsonStr `json:"opened_at"`
-	FiledAt  jsonStr `json:"filed_at"`
-}
-
-type humanStateEnvelope struct {
-	HumanState jsonObj[humanStateDetail] `json:"human_state"`
-}
 
 // when: "on 30/10 14:12", or "at 14:12" today (HM).
 func when(iso string) string {
@@ -33,25 +21,25 @@ func when(iso string) string {
 // (opened then filed: not necessarily read to the end), "filed unopened on
 // …", "decided on …", "auto-filed"; empty without `human_state` (no human in
 // the thread, or an older server).
-func humanState(e humanStateDetail) string {
-	switch e.State.Val {
-	case "new":
+func humanState(e apiv3.DocumentHumanState) string {
+	switch e.State {
+	case apiv3.HumanReadStateNew:
 		return "new"
-	case "open":
-		return "opened " + when(e.OpenedAt.Val)
+	case apiv3.HumanReadStateOpen:
+		return "opened " + when(derefStr(e.OpenedAt))
 	case "modified":
 		return "modified since visit"
-	case "filed":
-		switch e.Comment.Val {
+	case apiv3.HumanReadStateFiled:
+		switch derefStr(e.Comment) {
 		case "read":
-			return "read " + when(e.FiledAt.Val)
+			return "read " + when(derefStr(e.FiledAt))
 		case "unopened":
-			return "filed unopened " + when(e.FiledAt.Val)
+			return "filed unopened " + when(derefStr(e.FiledAt))
 		case "decided":
-			return "decided " + when(e.FiledAt.Val)
+			return "decided " + when(derefStr(e.FiledAt))
 		case "automatic":
-			if e.OpenedAt.Val != "" {
-				return "auto-filed (opened " + when(e.OpenedAt.Val) + ")"
+			if openedAt := derefStr(e.OpenedAt); openedAt != "" {
+				return "auto-filed (opened " + when(openedAt) + ")"
 			}
 			return "auto-filed, unopened"
 		}
@@ -62,19 +50,11 @@ func humanState(e humanStateDetail) string {
 
 // humanStateMark: "· read on 30/10 14:12" at the end of a line; nothing
 // without a state.
-func humanStateMark(d *pyjson.Object) string {
-	if d == nil {
+func humanStateMark(hs *apiv3.DocumentHumanState) string {
+	if hs == nil {
 		return ""
 	}
-	b, err := json.Marshal(d)
-	if err != nil {
-		return ""
-	}
-	var env humanStateEnvelope
-	if err := json.Unmarshal(b, &env); err != nil || !env.HumanState.Set {
-		return ""
-	}
-	if t := humanState(env.HumanState.Val); t != "" {
+	if t := humanState(*hs); t != "" {
 		return " · " + t
 	}
 	return ""

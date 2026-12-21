@@ -2,9 +2,11 @@ package operations
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"odea/connector/internal/local"
+	"odea/shared/apiv3"
 )
 
 // -- doc reply --
@@ -37,20 +39,21 @@ func (g *Operations) docReply(a A, rest []string, text *string) (Output, error) 
 			"odea doc reply "+thread+" "+rest[1]+" \"Done\"")
 	}
 
-	var d deckPayload
+	var d apiv3.DeckResponse
 	if _, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+deckID, &d); err != nil {
 		return Output{}, err
 	}
 	g.cacheDeckBlocks(thread, deckID, &d)
-	var b *blockPayload
+	blocks := deckBlocks(&d)
+	var b *apiv3.BlockResponse
 	var pos string
 	if blockRef == "" {
-		b, pos, err = resolveSingleBlock(d.Blocks, deckID)
+		b, pos, err = resolveSingleBlock(blocks, deckID)
 		if err != nil {
 			return Output{}, err
 		}
 	} else {
-		b, pos = matchDeckBlock(d.Blocks, blockRef)
+		b, pos = matchDeckBlock(blocks, blockRef)
 		if b == nil {
 			return Output{}, &local.LocalRefusal{
 				Code:     "not_found",
@@ -63,22 +66,20 @@ func (g *Operations) docReply(a A, rest []string, text *string) (Output, error) 
 	// Find latest open remark on this block, if any.
 	var latestOpenID *int64
 	for _, rm := range b.Remarks {
-		if !hasRawValue(rm.ResolvedAt) {
-			if id, ok := rm.ID.Int64(); ok {
-				v := id
-				latestOpenID = &v
-			}
+		if derefStr(rm.ResolvedAt) == "" && rm.ID > 0 {
+			v := rm.ID
+			latestOpenID = &v
 		}
 	}
 	body := docReplyRequest{Body: replyText, ReplyTo: latestOpenID}
-	var resp blockRemarkResp
-	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/blocks/"+b.ID.String()+"/remarks", body, &resp)
+	var resp apiv3.BlockRemarkCreatedResponse
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/blocks/"+strconv.FormatInt(b.ID, 10)+"/remarks", body, &resp)
 	if err != nil {
 		return Output{}, err
 	}
 	var remID string
-	if resp.Remark.present() {
-		remID = resp.Remark.ID.String()
+	if resp.Remark.ID > 0 {
+		remID = strconv.FormatInt(resp.Remark.ID, 10)
 	}
 	line := "ok remark #" + remID + " on doc #" + deckID + "." + pos
 	if latestOpenID != nil {
@@ -97,7 +98,7 @@ func (g *Operations) docReady(a A, rest []string) (Output, error) {
 	}
 	thread, docID := rest[0], rest[1]
 	body := docReadyRequest{Withdraw: a.Bool("withdraw")}
-	var r docReadyResp
+	var r apiv3.DeckReadyResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks/"+docID+"/ready", body, &r)
 	if err != nil {
 		return Output{}, err
@@ -106,8 +107,8 @@ func (g *Operations) docReady(a A, rest []string) (Output, error) {
 		return Output{Text: "ok doc #" + docID + " back to draft · thread " + thread, Raw: raw}, nil
 	}
 	roundStr := ""
-	if rv, ok := r.Round.Int64(); ok && rv > 0 {
-		roundStr = fmt.Sprintf(" (round %d)", rv)
+	if r.Round > 0 {
+		roundStr = fmt.Sprintf(" (round %d)", r.Round)
 	}
 	return Output{Text: g.seenByHuman("ok doc #"+docID+" ready"+roundStr+" · thread "+thread, thread, docID, true), Raw: raw}, nil
 }

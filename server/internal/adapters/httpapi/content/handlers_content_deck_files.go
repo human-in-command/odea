@@ -10,20 +10,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// deckFileLineResponse is the thread message that reports the file.
-type deckFileLineResponse struct {
-	Grouped bool  `json:"grouped"`
-	ID      int64 `json:"id"`
-}
+type deckFileLineResponse = apiv3.DeckFileLineResponse
 
-// deckFileResponse is the answer of a file deposit. Fields follow the sorted JSON
-// names, the order the former map encoder used. line is left out when no message
-// reported the file.
-type deckFileResponse struct {
-	Block BlockResponse         `json:"block"`
-	Line  *deckFileLineResponse `json:"line,omitempty"`
-	Round int                   `json:"round"`
-}
+type deckFileResponse = apiv3.DeckFileResponse
 
 func deckFileToJSON(block BlockResponse, round int, msgID int64, grouped bool) deckFileResponse {
 	resp := deckFileResponse{Block: block, Round: round}

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/url"
 	"path/filepath"
+
+	"odea/shared/apiv3"
 )
 
 // -- write --
@@ -84,15 +86,19 @@ func (g *Operations) write(a A, text *string) (Output, error) {
 			if err != nil {
 				return Output{}, err
 			}
-			uo, _, err := decodeReply[attachmentUploadResponse](ur)
-			if err != nil {
+			var uo apiv3.AttachmentUploadResponse
+			if err := decodeContentValue(ur, &uo); err != nil {
 				return Output{}, err
 			}
-			idRaw := uo.Attachment.Val.ID.Raw()
-			if idRaw == nil {
-				idRaw = uo.ID.Raw()
+			attID := uo.Attachment.ID
+			if attID == 0 {
+				attID = decodeFieldFromRaw[int64](ur, "id")
 			}
-			fileIDs = append(fileIDs, idRaw)
+			if attID > 0 {
+				if rawID, err := json.Marshal(attID); err == nil {
+					fileIDs = append(fileIDs, json.RawMessage(rawID))
+				}
+			}
 		}
 	}
 

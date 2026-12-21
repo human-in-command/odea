@@ -1,11 +1,12 @@
 package content
 
 import (
-	"odea/server/internal/adapters/httpapi/httpx"
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // BlockResponse is the block wire shape, shared by the deck, the block
@@ -113,52 +114,13 @@ func BlockToJSON(b domain.Block) BlockResponse {
 	}
 }
 
-// blockVersionItem is one version in a block's history. attachment and piece_id
-// carry the same attachment id; content, caption, status and proposal are null
-// when the version has none.
-type blockVersionItem struct {
-	Archived   bool                         `json:"archived"`
-	At         string                       `json:"at"`
-	Attachment *int64                       `json:"attachment"`
-	By         httpx.ActorIdentityResponse  `json:"by"`
-	Caption    *string                      `json:"caption"`
-	Content    *string                      `json:"content"`
-	Operation  domain.BlockVersionOperation `json:"operation"`
-	PieceID    *int64                       `json:"piece_id"`
-	Position   int                          `json:"position"`
-	Proposal   *int64                       `json:"proposal"`
-	// exception: version status is a deck-authored choice key (open list), stored as written.
-	Status  *string `json:"status"`
-	Version int     `json:"version"`
-}
+type blockVersionItem = apiv3.BlockVersionItem
 
-// blockVersionsResponse is GET .../blocks/{id}/versions, newest first. items and
-// versions are the same list, always [] when empty, never null.
-type blockVersionsResponse struct {
-	Block    BlockResponse      `json:"block"`
-	Items    []blockVersionItem `json:"items"`
-	Total    int                `json:"total"`
-	Versions []blockVersionItem `json:"versions"`
-}
+type blockVersionsResponse = apiv3.BlockVersionsResponse
 
-// blockCreatedResponse is POST .../decks/{id}/blocks: the new block, with its
-// identifiers repeated at the top level.
-type blockCreatedResponse struct {
-	Block      BlockResponse    `json:"block"`
-	DocumentID int64            `json:"document_id"`
-	ID         int64            `json:"id"`
-	Position   int              `json:"position"`
-	Round      int              `json:"round"`
-	Type       domain.BlockType `json:"type"`
-	Version    int              `json:"version"`
-}
+type blockCreatedResponse = apiv3.BlockCreatedResponse
 
-// blockChangedResponse is the answer of a change to one block (status): the
-// block as it now reads and who was woken, [] when nobody.
-type blockChangedResponse struct {
-	Block BlockResponse `json:"block"`
-	Woken []string      `json:"woken"`
-}
+type blockChangedResponse = apiv3.BlockChangedResponse
 
 // blockCorrectedResponse is a human correction of a block: the accepted
 // proposal that records it, the block, and who was woken ([] when nobody).

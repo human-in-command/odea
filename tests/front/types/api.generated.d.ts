@@ -181,8 +181,164 @@ export interface Apiv3AttachedDocSummary {
   access_mode: Apiv3DeckAccessMode;
 }
 
+/** Go: odea/shared/apiv3.AttachmentArchiveResponse */
+export interface Apiv3AttachmentArchiveResponse {
+  already: boolean;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  id: number;
+  name: string;
+  thread_id: number;
+}
+
+/** Go: odea/shared/apiv3.AttachmentListResponse */
+export interface Apiv3AttachmentListResponse {
+  items: Apiv3AttachmentResponse[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+/** Go: odea/shared/apiv3.AttachmentResponse */
+export interface Apiv3AttachmentResponse {
+  id: number;
+  thread_id: number;
+  message_id: number | null;
+  name: string;
+  type: string;
+  content_type: string;
+  size: number;
+  sha256: string;
+  author: Apiv3ActorIdentity;
+  created_at: string;
+  archived_at: string | null;
+  archived_by: string | null;
+  deck_id?: number;
+  document_title?: string;
+}
+
+/** Go: odea/shared/apiv3.AttachmentUploadMessage */
+export interface Apiv3AttachmentUploadMessage {
+  id: number;
+  display?: Apiv3MessageDisplay;
+}
+
+/** Go: odea/shared/apiv3.AttachmentUploadResponse */
+export interface Apiv3AttachmentUploadResponse {
+  attachment: Apiv3AttachmentResponse;
+  message?: Apiv3AttachmentUploadMessage;
+}
+
 /** Go: odea/shared/apiv3.BillingTier */
 export type Apiv3BillingTier = 'free' | 'local' | 'paid';
+
+/** Go: odea/shared/apiv3.BlockAttachment */
+export interface Apiv3BlockAttachment {
+  deleted: boolean;
+  id: number;
+  name: string;
+  size: number;
+  type: string;
+}
+
+/** Go: odea/shared/apiv3.BlockChangedResponse */
+export interface Apiv3BlockChangedResponse {
+  block: Apiv3BlockResponse;
+  woken: string[] | null;
+}
+
+/** Go: odea/shared/apiv3.BlockCreatedResponse */
+export interface Apiv3BlockCreatedResponse {
+  block: Apiv3BlockResponse;
+  document_id: number;
+  id: number;
+  position: number;
+  round: number;
+  type: Apiv3BlockType;
+  version: number;
+}
+
+/** Go: odea/shared/apiv3.BlockPreviousVerdict */
+export interface Apiv3BlockPreviousVerdict {
+  status: string;
+  version: number;
+}
+
+/** Go: odea/shared/apiv3.BlockRemarkCreatedResponse */
+export interface Apiv3BlockRemarkCreatedResponse {
+  anchor_resumed?: boolean;
+  block_id: number;
+  remark: Apiv3RemarkResponse;
+  replies_to?: number;
+  woken: string[] | null;
+}
+
+/** Go: odea/shared/apiv3.BlockResponse */
+export interface Apiv3BlockResponse {
+  archived: boolean;
+  archived_at: string | null;
+  attachment: Apiv3BlockAttachment | null;
+  author: Apiv3ActorIdentity;
+  beside: boolean | null;
+  caption: string | null;
+  choices: Apiv3DeckChoice[] | null;
+  content: string | null;
+  created_at: string;
+  deck_id: number;
+  description: string | null;
+  document_id: number;
+  heading: string | null;
+  heading_only: boolean;
+  id: number;
+  modified_at: string;
+  modified_by: Apiv3ActorIdentity;
+  open_proposals: number[] | null;
+  owner: Apiv3ActorIdentity;
+  panel: number | null;
+  position: number;
+  previous_content?: string;
+  previous_verdict?: Apiv3BlockPreviousVerdict;
+  remarks: Apiv3RemarkResponse[] | null;
+  round: number;
+  secret_like: string[] | null;
+  section: number | null;
+  status: string | null;
+  thread_id: number;
+  title: string | null;
+  type: Apiv3BlockType;
+  version: number;
+}
+
+/** Go: odea/shared/apiv3.BlockType */
+export type Apiv3BlockType = 'attachment' | 'section' | 'text';
+
+/** Go: odea/shared/apiv3.BlockVersionItem */
+export interface Apiv3BlockVersionItem {
+  archived: boolean;
+  at: string;
+  attachment: number | null;
+  by: Apiv3ActorIdentity;
+  caption: string | null;
+  content: string | null;
+  operation: Apiv3BlockVersionOperation;
+  piece_id: number | null;
+  position: number;
+  proposal: number | null;
+  status: string | null;
+  version: number;
+}
+
+/** Go: odea/shared/apiv3.BlockVersionOperation */
+export type Apiv3BlockVersionOperation = 'add' | 'archive' | 'edit' | 'move' | 'restore' | 'status';
+
+/** Go: odea/shared/apiv3.BlockVersionsResponse */
+export interface Apiv3BlockVersionsResponse {
+  block: Apiv3BlockResponse;
+  items: Apiv3BlockVersionItem[] | null;
+  total: number;
+  versions: Apiv3BlockVersionItem[] | null;
+}
 
 /** Go: odea/shared/apiv3.BreadcrumbItem */
 export interface Apiv3BreadcrumbItem {
@@ -380,6 +536,282 @@ export interface Apiv3ConnectorWaitSessionPage {
 /** Go: odea/shared/apiv3.DeckAccessMode */
 export type Apiv3DeckAccessMode = 'edit' | 'read';
 
+/** Go: odea/shared/apiv3.DeckAccessModeResponse */
+export interface Apiv3DeckAccessModeResponse {
+  document_id: number;
+  deck_id: number;
+  title: string;
+  origin_thread_id: number;
+  target_thread_id: number;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  changed: boolean;
+  message_id: number;
+}
+
+/** Go: odea/shared/apiv3.DeckAttachResponse */
+export interface Apiv3DeckAttachResponse {
+  document_id: number;
+  deck_id: number;
+  title: string;
+  origin_thread_id: number;
+  target_thread_id: number;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  audience: Apiv3DocumentAudience;
+  already: boolean;
+  message_id: number;
+  attached_threads: Apiv3DeckThreadLinkResponse[] | null;
+  attached_count: number;
+}
+
+/** Go: odea/shared/apiv3.DeckChoice */
+export interface Apiv3DeckChoice {
+  key: string;
+  label: string;
+  resume: boolean;
+}
+
+/** Go: odea/shared/apiv3.DeckDetachResponse */
+export interface Apiv3DeckDetachResponse {
+  document_id: number;
+  deck_id: number;
+  title: string;
+  origin_thread_id: number;
+  target_thread_id: number;
+  detached: boolean;
+  message_id: number;
+}
+
+/** Go: odea/shared/apiv3.DeckDetailResponse */
+export interface Apiv3DeckDetailResponse {
+  id: number;
+  thread_id: number;
+  origin_thread_id: number;
+  origin_thread_subject: string;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  origin_has_active_gateway: boolean;
+  attached_threads: Apiv3DeckThreadLinkResponse[] | null;
+  attached_count: number;
+  title: string;
+  nature: Apiv3DeckNature;
+  choices: Apiv3DeckChoice[] | null;
+  laid_out: boolean;
+  audience: Apiv3DocumentAudience;
+  state: Apiv3DeckState;
+  round: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+  legacy_document_id: number | null;
+  owner: Apiv3ActorIdentity;
+  created_at: string;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  block_count: number;
+  blocks?: Apiv3BlockResponse[];
+  rounds?: Apiv3DeckRoundResponse[];
+  modified_at: string;
+  global_remarks: Apiv3RemarkResponse[] | null;
+  open_proposals: number;
+  to_review: number;
+  human_state: Apiv3DocumentHumanState;
+  feedback?: Apiv3DeckFeedbackLookup;
+  refs?: Apiv3TextRefsResponse;
+}
+
+/** Go: odea/shared/apiv3.DeckFeedbackLookup */
+export interface Apiv3DeckFeedbackLookup {
+  at: string;
+  new: number[] | null;
+}
+
+/** Go: odea/shared/apiv3.DeckFileLineResponse */
+export interface Apiv3DeckFileLineResponse {
+  grouped: boolean;
+  id: number;
+}
+
+/** Go: odea/shared/apiv3.DeckFileResponse */
+export interface Apiv3DeckFileResponse {
+  block: Apiv3BlockResponse;
+  line?: Apiv3DeckFileLineResponse;
+  round: number;
+}
+
+/** Go: odea/shared/apiv3.DeckLifecycleResponse */
+export interface Apiv3DeckLifecycleResponse {
+  id: number;
+  thread_id: number;
+  origin_thread_id: number;
+  origin_thread_subject: string;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  origin_has_active_gateway: boolean;
+  attached_threads: Apiv3DeckThreadLinkResponse[] | null;
+  attached_count: number;
+  title: string;
+  nature: Apiv3DeckNature;
+  choices: Apiv3DeckChoice[] | null;
+  laid_out: boolean;
+  audience: Apiv3DocumentAudience;
+  state: Apiv3DeckState;
+  round: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+  legacy_document_id: number | null;
+  owner: Apiv3ActorIdentity;
+  created_at: string;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  block_count: number;
+  blocks?: Apiv3BlockResponse[];
+  rounds?: Apiv3DeckRoundResponse[];
+  woken: string[] | null;
+}
+
+/** Go: odea/shared/apiv3.DeckListItemResponse */
+export interface Apiv3DeckListItemResponse {
+  id: number;
+  thread_id: number;
+  origin_thread_id: number;
+  origin_thread_subject: string;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  origin_has_active_gateway: boolean;
+  attached_threads: Apiv3DeckThreadLinkResponse[] | null;
+  attached_count: number;
+  title: string;
+  nature: Apiv3DeckNature;
+  choices: Apiv3DeckChoice[] | null;
+  laid_out: boolean;
+  audience: Apiv3DocumentAudience;
+  state: Apiv3DeckState;
+  round: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+  legacy_document_id: number | null;
+  owner: Apiv3ActorIdentity;
+  created_at: string;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  block_count: number;
+  blocks?: Apiv3BlockResponse[];
+  rounds?: Apiv3DeckRoundResponse[];
+  audience_human: string | null;
+  modified_at: string;
+  remarks: number;
+  to_review: number;
+  version_max: number;
+  human_state: Apiv3DocumentHumanState;
+  preview_attachment_ids: number[] | null;
+  excerpt: string;
+  has_images: boolean;
+  has_text: boolean;
+  has_files: boolean;
+}
+
+/** Go: odea/shared/apiv3.DeckListResponse */
+export interface Apiv3DeckListResponse {
+  items: Apiv3DeckListItemResponse[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+/** Go: odea/shared/apiv3.DeckNature */
+export type Apiv3DeckNature = 'decide' | 'read';
+
+/** Go: odea/shared/apiv3.DeckReadyResponse */
+export interface Apiv3DeckReadyResponse {
+  deck: Apiv3DeckResponse;
+  round: number;
+  blocks: number;
+  files: number;
+}
+
+/** Go: odea/shared/apiv3.DeckResponse */
+export interface Apiv3DeckResponse {
+  id: number;
+  thread_id: number;
+  origin_thread_id: number;
+  origin_thread_subject: string;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  origin_has_active_gateway: boolean;
+  attached_threads: Apiv3DeckThreadLinkResponse[] | null;
+  attached_count: number;
+  title: string;
+  nature: Apiv3DeckNature;
+  choices: Apiv3DeckChoice[] | null;
+  laid_out: boolean;
+  audience: Apiv3DocumentAudience;
+  state: Apiv3DeckState;
+  round: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+  legacy_document_id: number | null;
+  owner: Apiv3ActorIdentity;
+  created_at: string;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  block_count: number;
+  blocks?: Apiv3BlockResponse[];
+  rounds?: Apiv3DeckRoundResponse[];
+}
+
+/** Go: odea/shared/apiv3.DeckRoundResponse */
+export interface Apiv3DeckRoundResponse {
+  n: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+}
+
+/** Go: odea/shared/apiv3.DeckState */
+export type Apiv3DeckState = 'draft' | 'ready' | 'reviewed';
+
+/** Go: odea/shared/apiv3.DeckThreadLinkResponse */
+export interface Apiv3DeckThreadLinkResponse {
+  thread_id: number;
+  thread_subject: string;
+  thread_state: Apiv3ThreadState;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  attached_at: string;
+}
+
+/** Go: odea/shared/apiv3.DeckThreadsResponse */
+export interface Apiv3DeckThreadsResponse {
+  document_id: number;
+  origin_thread_id: number;
+  threads: Apiv3DeckThreadLinkResponse[] | null;
+  attached_threads: Apiv3DeckThreadLinkResponse[] | null;
+  attached_count: number;
+}
+
 /** Go: odea/shared/apiv3.DeclareSameResponse */
 export interface Apiv3DeclareSameResponse {
   merge_id: number;
@@ -501,6 +933,119 @@ export interface Apiv3DisplayPreferenceResponse {
   display: Apiv3MessageDisplay;
 }
 
+/** Go: odea/shared/apiv3.DocumentAudience */
+export type Apiv3DocumentAudience = 'agents' | 'human';
+
+/** Go: odea/shared/apiv3.DocumentDetailResponse */
+export interface Apiv3DocumentDetailResponse {
+  id: number;
+  thread_id: number;
+  deck_id: number | null;
+  title: string;
+  version: number;
+  author: Apiv3ActorIdentity;
+  audience: Apiv3DocumentAudience;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  created_at: string;
+  archived_at: string | null;
+  archived_by: string | null;
+  secret_like: string[] | null;
+  content?: string;
+  human_state: Apiv3DocumentHumanState;
+  refs?: Apiv3TextRefsResponse;
+}
+
+/** Go: odea/shared/apiv3.DocumentHumanState */
+export interface Apiv3DocumentHumanState {
+  human: string | null;
+  state: Apiv3HumanReadState;
+  comment: string | null;
+  opened_at: string | null;
+  filed_at: string | null;
+}
+
+/** Go: odea/shared/apiv3.DocumentListItemResponse */
+export interface Apiv3DocumentListItemResponse {
+  id: number;
+  thread_id: number;
+  deck_id: number | null;
+  title: string;
+  version: number;
+  author: Apiv3ActorIdentity;
+  audience: Apiv3DocumentAudience;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  created_at: string;
+  archived_at: string | null;
+  archived_by: string | null;
+  secret_like: string[] | null;
+  content?: string;
+  audience_human: string | null;
+  remarks: number;
+  human_state: Apiv3DocumentHumanState;
+  preview_attachment_ids: number[] | null;
+  excerpt: string;
+  has_images: boolean;
+  has_text: boolean;
+  has_files: boolean;
+}
+
+/** Go: odea/shared/apiv3.DocumentListResponse */
+export interface Apiv3DocumentListResponse {
+  items: Apiv3DocumentListItemResponse[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+/** Go: odea/shared/apiv3.DocumentMessageLine */
+export interface Apiv3DocumentMessageLine {
+  id: number;
+}
+
+/** Go: odea/shared/apiv3.DocumentReplaceResponse */
+export interface Apiv3DocumentReplaceResponse {
+  id: number;
+  thread_id: number;
+  deck_id: number | null;
+  title: string;
+  version: number;
+  author: Apiv3ActorIdentity;
+  audience: Apiv3DocumentAudience;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  created_at: string;
+  archived_at: string | null;
+  archived_by: string | null;
+  secret_like: string[] | null;
+  content?: string;
+  unchanged: boolean;
+  line?: Apiv3DocumentMessageLine;
+}
+
+/** Go: odea/shared/apiv3.DocumentResponse */
+export interface Apiv3DocumentResponse {
+  id: number;
+  thread_id: number;
+  deck_id: number | null;
+  title: string;
+  version: number;
+  author: Apiv3ActorIdentity;
+  audience: Apiv3DocumentAudience;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  created_at: string;
+  archived_at: string | null;
+  archived_by: string | null;
+  secret_like: string[] | null;
+  content?: string;
+}
+
 /** Go: odea/shared/apiv3.Drift */
 export interface Apiv3Drift {
   id: number;
@@ -550,6 +1095,17 @@ export interface Apiv3EnrollTokenResponse {
 /** Go: odea/shared/apiv3.EnrollmentKind */
 export type Apiv3EnrollmentKind = 'application' | 'machine';
 
+/** Go: odea/shared/apiv3.EntrustHumanSecretResponse */
+export interface Apiv3EntrustHumanSecretResponse {
+  expires_at: string;
+  for_human: boolean;
+  id: number;
+  label: string;
+  message_id: number;
+  thread_id: number;
+  ttl_minutes: number;
+}
+
 /** Go: odea/shared/apiv3.ForgeAlias */
 export interface Apiv3ForgeAlias {
   id: number;
@@ -558,6 +1114,66 @@ export interface Apiv3ForgeAlias {
   created_at: string;
   created_by: string;
 }
+
+/** Go: odea/shared/apiv3.GatewayHistoryScope */
+export type Apiv3GatewayHistoryScope = 'all' | 'since_creation';
+
+/** Go: odea/shared/apiv3.GatewayListResponse */
+export interface Apiv3GatewayListResponse {
+  gateways: Apiv3GatewayResponse[] | null;
+}
+
+/** Go: odea/shared/apiv3.GatewayPermission */
+export type Apiv3GatewayPermission = 'read_ask' | 'read_only' | 'read_write' | 'write_only';
+
+/** Go: odea/shared/apiv3.GatewayProposalAction */
+export type Apiv3GatewayProposalAction = 'create' | 'extend' | 'rearm' | 'revoke';
+
+/** Go: odea/shared/apiv3.GatewayProposalResponse */
+export interface Apiv3GatewayProposalResponse {
+  action: Apiv3GatewayProposalAction;
+  created_at: string;
+  duration_h: number;
+  history_scope: Apiv3GatewayHistoryScope;
+  id: number;
+  message: string;
+  name: string;
+  permissions: Apiv3GatewayPermission;
+  requester_handle: string;
+  state: Apiv3GatewayProposalWireState;
+  target_gateway_id: number | null;
+  thread_id: number;
+}
+
+/** Go: odea/shared/apiv3.GatewayProposalWireState */
+export type Apiv3GatewayProposalWireState = 'approved' | 'pending_approval' | 'rejected';
+
+/** Go: odea/shared/apiv3.GatewayResponse */
+export interface Apiv3GatewayResponse {
+  activated_at: string | null;
+  code?: string | null;
+  created_at: string;
+  created_by: string;
+  doc?: string | null;
+  doc_link?: string | null;
+  expires_on: string;
+  history_scope: Apiv3GatewayHistoryScope;
+  id: number;
+  link?: string | null;
+  listening: boolean;
+  name: string;
+  permissions: Apiv3GatewayPermission;
+  read_up_to: number | null;
+  revoked_by: string | null;
+  revoked_on: string | null;
+  seen_on: string | null;
+  state: Apiv3GatewayState;
+  thread_id: number;
+  to_send?: string | null;
+}
+
+/** Go: odea/shared/apiv3.GatewayState */
+export type Apiv3GatewayState = 'active' | 'expired' | 'revoked' | 'to_activate';
 
 /** Go: odea/shared/apiv3.Handoff */
 export interface Apiv3Handoff {
@@ -611,6 +1227,9 @@ export type Apiv3HandoffState = 'abandoned' | 'done' | 'handoff_note' | 'hiberna
 
 /** Go: odea/shared/apiv3.HandoffTrigger */
 export type Apiv3HandoffTrigger = 'auto' | 'hibernate' | 'manual';
+
+/** Go: odea/shared/apiv3.HumanReadState */
+export type Apiv3HumanReadState = 'filed' | 'new' | 'open';
 
 /** Go: odea/shared/apiv3.Installation */
 export interface Apiv3Installation {
@@ -1409,6 +2028,35 @@ export interface Apiv3ReferenceEntry {
 /** Go: odea/shared/apiv3.RelaunchState */
 export type Apiv3RelaunchState = 'none' | 'parallel' | 'question' | 'restarted';
 
+/** Go: odea/shared/apiv3.RemarkAnchorState */
+export type Apiv3RemarkAnchorState = 'found' | 'intact' | 'modified';
+
+/** Go: odea/shared/apiv3.RemarkResolutionResponse */
+export interface Apiv3RemarkResolutionResponse {
+  already: boolean;
+  remark: Apiv3RemarkResponse;
+}
+
+/** Go: odea/shared/apiv3.RemarkResponse */
+export interface Apiv3RemarkResponse {
+  anchor: Untyped;
+  anchor_state: Apiv3RemarkAnchorState | null;
+  anchor_version: number | null;
+  at: string;
+  author: Apiv3ActorIdentity;
+  block: number | null;
+  block_id: number | null;
+  body: string;
+  by: Apiv3ActorIdentity;
+  created_at: string;
+  id: number;
+  reply_to: number | null;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  round: number;
+  secret_like: string[] | null;
+}
+
 /** Go: odea/shared/apiv3.RepoMachineSummary */
 export interface Apiv3RepoMachineSummary {
   machine: string;
@@ -1761,8 +2409,39 @@ export interface Apiv3TerminateSessionResponse {
   mode: Apiv3TerminateMode;
 }
 
+/** Go: odea/shared/apiv3.TextRefDocument */
+export interface Apiv3TextRefDocument {
+  thread_id: number;
+  thread_title: string;
+  title: string;
+}
+
+/** Go: odea/shared/apiv3.TextRefMessage */
+export interface Apiv3TextRefMessage {
+  author: string;
+  created_at?: string;
+  thread_id: number;
+  thread_title: string;
+}
+
+/** Go: odea/shared/apiv3.TextRefThread */
+export interface Apiv3TextRefThread {
+  title: string;
+}
+
+/** Go: odea/shared/apiv3.TextRefsResponse */
+export interface Apiv3TextRefsResponse {
+  decks?: Record<string, Apiv3TextRefDocument>;
+  documents?: Record<string, Apiv3TextRefDocument>;
+  messages?: Record<string, Apiv3TextRefMessage>;
+  threads?: Record<string, Apiv3TextRefThread>;
+}
+
 /** Go: odea/shared/apiv3.ThreadMandateMode */
 export type Apiv3ThreadMandateMode = 'fixed' | 'floating';
+
+/** Go: odea/shared/apiv3.ThreadState */
+export type Apiv3ThreadState = 'archived' | 'closed' | 'open';
 
 /** Go: odea/shared/apiv3.ToolAccountMachineEntry */
 export interface Apiv3ToolAccountMachineEntry {
@@ -2738,80 +3417,10 @@ export interface AutoHandoffSettingsResponse {
   today: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/httpx.BlockAttachmentResponse */
-export interface BlockAttachmentResponse {
-  deleted: boolean;
-  id: number;
-  name: string;
-  size: number;
-  type: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/httpx.BlockPreviousVerdictResponse */
-export interface BlockPreviousVerdictResponse {
-  status: string;
-  version: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/httpx.BlockResponse */
-export interface BlockResponse {
-  archived: boolean;
-  archived_at: string | null;
-  attachment: BlockAttachmentResponse | null;
-  author: Apiv3ActorIdentity;
-  beside: boolean | null;
-  caption: string | null;
-  choices: DeckChoiceResponse[] | null;
-  content: string | null;
-  created_at: string;
-  deck_id: number;
-  description: string | null;
-  document_id: number;
-  heading: string | null;
-  heading_only: boolean;
-  id: number;
-  modified_at: string;
-  modified_by: Apiv3ActorIdentity;
-  open_proposals: number[] | null;
-  owner: Apiv3ActorIdentity;
-  panel: number | null;
-  position: number;
-  previous_content?: string;
-  previous_verdict?: BlockPreviousVerdictResponse;
-  remarks: RemarkResponse[] | null;
-  round: number;
-  secret_like: string[] | null;
-  section: number | null;
-  status: string | null;
-  thread_id: number;
-  title: string | null;
-  type: DomainBlockType;
-  version: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/content.approveGatewayProposalResponse */
 export interface ContentApproveGatewayProposalResponse {
-  action: DomainGatewayProposalAction;
-  gateway: ContentGatewayResponse;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.attachmentArchiveResponse */
-export interface ContentAttachmentArchiveResponse {
-  already: boolean;
-  archived: boolean;
-  archived_at: string | null;
-  archived_by: string | null;
-  id: number;
-  name: string;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.attachmentListResponse */
-export interface ContentAttachmentListResponse {
-  items: ContentAttachmentResponse[] | null;
-  total: number;
-  has_more: boolean;
-  next_cursor: string | null;
+  action: Apiv3GatewayProposalAction;
+  gateway: Apiv3GatewayResponse;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.attachmentPreviewFallbackResponse */
@@ -2931,24 +3540,6 @@ export interface ContentAttachmentPreviewZipResponse {
   name: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.attachmentResponse */
-export interface ContentAttachmentResponse {
-  id: number;
-  thread_id: number;
-  message_id: number | null;
-  name: string;
-  type: string;
-  content_type: string;
-  size: number;
-  sha256: string;
-  author: Apiv3ActorIdentity;
-  created_at: string;
-  archived_at: string | null;
-  archived_by: string | null;
-  deck_id?: number;
-  document_title?: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/content.attachmentTokenResponse */
 export interface ContentAttachmentTokenResponse {
   token: string;
@@ -2956,73 +3547,11 @@ export interface ContentAttachmentTokenResponse {
   expires_in_s: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.attachmentUploadMessage */
-export interface ContentAttachmentUploadMessage {
-  id: number;
-  display?: Apiv3MessageDisplay;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.attachmentUploadResponse */
-export interface ContentAttachmentUploadResponse {
-  attachment: ContentAttachmentResponse;
-  message?: ContentAttachmentUploadMessage;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.blockChangedResponse */
-export interface ContentBlockChangedResponse {
-  block: BlockResponse;
-  woken: string[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/content.blockCorrectedResponse */
 export interface ContentBlockCorrectedResponse {
-  block: BlockResponse;
+  block: Apiv3BlockResponse;
   proposal: ContentProposalDetailResponse;
   woken: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.blockCreatedResponse */
-export interface ContentBlockCreatedResponse {
-  block: BlockResponse;
-  document_id: number;
-  id: number;
-  position: number;
-  round: number;
-  type: DomainBlockType;
-  version: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.blockRemarkCreatedResponse */
-export interface ContentBlockRemarkCreatedResponse {
-  anchor_resumed?: boolean;
-  block_id: number;
-  remark: RemarkResponse;
-  replies_to?: number;
-  woken: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.blockVersionItem */
-export interface ContentBlockVersionItem {
-  archived: boolean;
-  at: string;
-  attachment: number | null;
-  by: Apiv3ActorIdentity;
-  caption: string | null;
-  content: string | null;
-  operation: DomainBlockVersionOperation;
-  piece_id: number | null;
-  position: number;
-  proposal: number | null;
-  status: string | null;
-  version: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.blockVersionsResponse */
-export interface ContentBlockVersionsResponse {
-  block: BlockResponse;
-  items: ContentBlockVersionItem[] | null;
-  total: number;
-  versions: ContentBlockVersionItem[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.claimSecretResponse */
@@ -3031,88 +3560,6 @@ export interface ContentClaimSecretResponse {
   id: number;
   note: string | null;
   secret: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckAccessModeResponse */
-export interface ContentDeckAccessModeResponse {
-  document_id: number;
-  deck_id: number;
-  title: string;
-  origin_thread_id: number;
-  target_thread_id: number;
-  access_mode: Apiv3DeckAccessMode;
-  effective_access_mode: Apiv3DeckAccessMode;
-  changed: boolean;
-  message_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckAttachResponse */
-export interface ContentDeckAttachResponse {
-  document_id: number;
-  deck_id: number;
-  title: string;
-  origin_thread_id: number;
-  target_thread_id: number;
-  access_mode: Apiv3DeckAccessMode;
-  effective_access_mode: Apiv3DeckAccessMode;
-  audience: DomainDocumentAudience;
-  already: boolean;
-  message_id: number;
-  attached_threads: DeckThreadLinkResponse[] | null;
-  attached_count: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckDetachResponse */
-export interface ContentDeckDetachResponse {
-  document_id: number;
-  deck_id: number;
-  title: string;
-  origin_thread_id: number;
-  target_thread_id: number;
-  detached: boolean;
-  message_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckDetailResponse */
-export interface ContentDeckDetailResponse {
-  id: number;
-  thread_id: number;
-  origin_thread_id: number;
-  origin_thread_subject: string;
-  is_origin: boolean;
-  access_mode: Apiv3DeckAccessMode;
-  effective_access_mode: Apiv3DeckAccessMode;
-  origin_has_active_gateway: boolean;
-  attached_threads: DeckThreadLinkResponse[] | null;
-  attached_count: number;
-  title: string;
-  nature: DomainDeckNature;
-  choices: DeckChoiceResponse[] | null;
-  laid_out: boolean;
-  audience: DomainDocumentAudience;
-  state: DomainDeckState;
-  round: number;
-  ready_at: string | null;
-  reviewed_at: string | null;
-  legacy_document_id: number | null;
-  owner: Apiv3ActorIdentity;
-  created_at: string;
-  archived: boolean;
-  archived_at: string | null;
-  archived_by: string | null;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  block_count: number;
-  blocks?: BlockResponse[];
-  rounds?: ContentDeckRoundResponse[];
-  modified_at: string;
-  global_remarks: RemarkResponse[] | null;
-  open_proposals: number;
-  to_review: number;
-  human_state: ContentDeckHumanState;
-  feedback?: ContentDeckFeedbackLookup;
-  refs?: TextRefsResponse;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.deckFeedbackActionResponse */
@@ -3127,136 +3574,10 @@ export interface ContentDeckFeedbackActionResponse {
   woken: string[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.deckFeedbackLookup */
-export interface ContentDeckFeedbackLookup {
-  at: string;
-  new: number[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckFileLineResponse */
-export interface ContentDeckFileLineResponse {
-  grouped: boolean;
-  id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckFileResponse */
-export interface ContentDeckFileResponse {
-  block: BlockResponse;
-  line?: ContentDeckFileLineResponse;
-  round: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckHumanState */
-export interface ContentDeckHumanState {
-  human: string | null;
-  state: DomainHumanReadState;
-  comment: string | null;
-  opened_at: string | null;
-  filed_at: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckLifecycleResponse */
-export interface ContentDeckLifecycleResponse {
-  id: number;
-  thread_id: number;
-  origin_thread_id: number;
-  origin_thread_subject: string;
-  is_origin: boolean;
-  access_mode: Apiv3DeckAccessMode;
-  effective_access_mode: Apiv3DeckAccessMode;
-  origin_has_active_gateway: boolean;
-  attached_threads: DeckThreadLinkResponse[] | null;
-  attached_count: number;
-  title: string;
-  nature: DomainDeckNature;
-  choices: DeckChoiceResponse[] | null;
-  laid_out: boolean;
-  audience: DomainDocumentAudience;
-  state: DomainDeckState;
-  round: number;
-  ready_at: string | null;
-  reviewed_at: string | null;
-  legacy_document_id: number | null;
-  owner: Apiv3ActorIdentity;
-  created_at: string;
-  archived: boolean;
-  archived_at: string | null;
-  archived_by: string | null;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  block_count: number;
-  blocks?: BlockResponse[];
-  rounds?: ContentDeckRoundResponse[];
-  woken: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckListItemResponse */
-export interface ContentDeckListItemResponse {
-  id: number;
-  thread_id: number;
-  origin_thread_id: number;
-  origin_thread_subject: string;
-  is_origin: boolean;
-  access_mode: Apiv3DeckAccessMode;
-  effective_access_mode: Apiv3DeckAccessMode;
-  origin_has_active_gateway: boolean;
-  attached_threads: DeckThreadLinkResponse[] | null;
-  attached_count: number;
-  title: string;
-  nature: DomainDeckNature;
-  choices: DeckChoiceResponse[] | null;
-  laid_out: boolean;
-  audience: DomainDocumentAudience;
-  state: DomainDeckState;
-  round: number;
-  ready_at: string | null;
-  reviewed_at: string | null;
-  legacy_document_id: number | null;
-  owner: Apiv3ActorIdentity;
-  created_at: string;
-  archived: boolean;
-  archived_at: string | null;
-  archived_by: string | null;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  block_count: number;
-  blocks?: BlockResponse[];
-  rounds?: ContentDeckRoundResponse[];
-  audience_human: string | null;
-  modified_at: string;
-  remarks: number;
-  to_review: number;
-  version_max: number;
-  human_state: ContentDeckHumanState;
-  preview_attachment_ids: number[] | null;
-  excerpt: string;
-  has_images: boolean;
-  has_text: boolean;
-  has_files: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckListResponse */
-export interface ContentDeckListResponse {
-  items: ContentDeckListItemResponse[] | null;
-  total: number;
-  has_more: boolean;
-  next_cursor: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckReadyResponse */
-export interface ContentDeckReadyResponse {
-  deck: ContentDeckResponse;
-  round: number;
-  blocks: number;
-  files: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/content.deckRemarkItem */
 export interface ContentDeckRemarkItem {
   anchor: Untyped;
-  anchor_state: DomainRemarkAnchorState | null;
+  anchor_state: Apiv3RemarkAnchorState | null;
   anchor_version: number | null;
   author: Apiv3ActorIdentity;
   block: number | null;
@@ -3274,59 +3595,8 @@ export interface ContentDeckRemarkListResponse {
   has_more: boolean;
   items: ContentDeckRemarkItem[] | null;
   next_cursor: string | null;
-  refs?: TextRefsResponse;
+  refs?: Apiv3TextRefsResponse;
   total: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.DeckResponse */
-export interface ContentDeckResponse {
-  id: number;
-  thread_id: number;
-  origin_thread_id: number;
-  origin_thread_subject: string;
-  is_origin: boolean;
-  access_mode: Apiv3DeckAccessMode;
-  effective_access_mode: Apiv3DeckAccessMode;
-  origin_has_active_gateway: boolean;
-  attached_threads: DeckThreadLinkResponse[] | null;
-  attached_count: number;
-  title: string;
-  nature: DomainDeckNature;
-  choices: DeckChoiceResponse[] | null;
-  laid_out: boolean;
-  audience: DomainDocumentAudience;
-  state: DomainDeckState;
-  round: number;
-  ready_at: string | null;
-  reviewed_at: string | null;
-  legacy_document_id: number | null;
-  owner: Apiv3ActorIdentity;
-  created_at: string;
-  archived: boolean;
-  archived_at: string | null;
-  archived_by: string | null;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  block_count: number;
-  blocks?: BlockResponse[];
-  rounds?: ContentDeckRoundResponse[];
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckRoundResponse */
-export interface ContentDeckRoundResponse {
-  n: number;
-  ready_at: string | null;
-  reviewed_at: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckThreadsResponse */
-export interface ContentDeckThreadsResponse {
-  document_id: number;
-  origin_thread_id: number;
-  threads: DeckThreadLinkResponse[] | null;
-  attached_threads: DeckThreadLinkResponse[] | null;
-  attached_count: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.destroyHumanSecretResponse */
@@ -3334,127 +3604,6 @@ export interface ContentDestroyHumanSecretResponse {
   destroyed: boolean;
   id: number;
   thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.documentDetailResponse */
-export interface ContentDocumentDetailResponse {
-  id: number;
-  thread_id: number;
-  deck_id: number | null;
-  title: string;
-  version: number;
-  author: Apiv3ActorIdentity;
-  audience: DomainDocumentAudience;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  created_at: string;
-  archived_at: string | null;
-  archived_by: string | null;
-  secret_like: string[] | null;
-  content?: string;
-  human_state: ContentDocumentHumanState;
-  refs?: TextRefsResponse;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.documentHumanState */
-export interface ContentDocumentHumanState {
-  human: string | null;
-  state: DomainHumanReadState;
-  comment: string | null;
-  opened_at: string | null;
-  filed_at: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.documentListItemResponse */
-export interface ContentDocumentListItemResponse {
-  id: number;
-  thread_id: number;
-  deck_id: number | null;
-  title: string;
-  version: number;
-  author: Apiv3ActorIdentity;
-  audience: DomainDocumentAudience;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  created_at: string;
-  archived_at: string | null;
-  archived_by: string | null;
-  secret_like: string[] | null;
-  content?: string;
-  audience_human: string | null;
-  remarks: number;
-  human_state: ContentDocumentHumanState;
-  preview_attachment_ids: number[] | null;
-  excerpt: string;
-  has_images: boolean;
-  has_text: boolean;
-  has_files: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.documentListResponse */
-export interface ContentDocumentListResponse {
-  items: ContentDocumentListItemResponse[] | null;
-  total: number;
-  has_more: boolean;
-  next_cursor: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.documentMessageLine */
-export interface ContentDocumentMessageLine {
-  id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.documentReplaceResponse */
-export interface ContentDocumentReplaceResponse {
-  id: number;
-  thread_id: number;
-  deck_id: number | null;
-  title: string;
-  version: number;
-  author: Apiv3ActorIdentity;
-  audience: DomainDocumentAudience;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  created_at: string;
-  archived_at: string | null;
-  archived_by: string | null;
-  secret_like: string[] | null;
-  content?: string;
-  unchanged: boolean;
-  line?: ContentDocumentMessageLine;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.DocumentResponse */
-export interface ContentDocumentResponse {
-  id: number;
-  thread_id: number;
-  deck_id: number | null;
-  title: string;
-  version: number;
-  author: Apiv3ActorIdentity;
-  audience: DomainDocumentAudience;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  created_at: string;
-  archived_at: string | null;
-  archived_by: string | null;
-  secret_like: string[] | null;
-  content?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.entrustHumanSecretResponse */
-export interface ContentEntrustHumanSecretResponse {
-  expires_at: string;
-  for_human: boolean;
-  id: number;
-  label: string;
-  message_id: number;
-  thread_id: number;
-  ttl_minutes: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.entrustSecretResponse */
@@ -3492,11 +3641,6 @@ export interface ContentGatewayDocumentResponse {
   version: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.gatewayListResponse */
-export interface ContentGatewayListResponse {
-  gateways: ContentGatewayResponse[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/content.gatewayMeJSON */
 export interface ContentGatewayMeJSON {
   id: number;
@@ -3517,46 +3661,6 @@ export interface ContentGatewayMessagePostedJSON {
   reply_to?: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.gatewayProposalResponse */
-export interface ContentGatewayProposalResponse {
-  action: DomainGatewayProposalAction;
-  created_at: string;
-  duration_h: number;
-  history_scope: DomainGatewayHistoryScope;
-  id: number;
-  message: string;
-  name: string;
-  permissions: DomainGatewayPermission;
-  requester_handle: string;
-  state: DomainGatewayProposalWireState;
-  target_gateway_id: number | null;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.gatewayResponse */
-export interface ContentGatewayResponse {
-  activated_at: string | null;
-  code?: string | null;
-  created_at: string;
-  created_by: string;
-  doc?: string | null;
-  doc_link?: string | null;
-  expires_on: string;
-  history_scope: DomainGatewayHistoryScope;
-  id: number;
-  link?: string | null;
-  listening: boolean;
-  name: string;
-  permissions: DomainGatewayPermission;
-  read_up_to: number | null;
-  revoked_by: string | null;
-  revoked_on: string | null;
-  seen_on: string | null;
-  state: DomainGatewayState;
-  thread_id: number;
-  to_send?: string | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/content.globalRemarkCreatedResponse */
 export interface ContentGlobalRemarkCreatedResponse {
   document_id: number;
@@ -3567,7 +3671,7 @@ export interface ContentGlobalRemarkCreatedResponse {
 /** Go: odea/server/internal/adapters/httpapi/content.globalRemarkResponse */
 export interface ContentGlobalRemarkResponse {
   anchor: Untyped;
-  anchor_state: DomainRemarkAnchorState | null;
+  anchor_state: Apiv3RemarkAnchorState | null;
   anchor_version: number | null;
   at: string;
   author: Apiv3ActorIdentity;
@@ -3636,13 +3740,13 @@ export interface ContentGuestViewResponse {
   gateway: number;
   header?: string;
   help: string;
-  history_scope: DomainGatewayHistoryScope;
+  history_scope: Apiv3GatewayHistoryScope;
   last: number;
   messages: ContentGuestMessageResponse[] | null;
   more_remaining: boolean;
   name: string;
   older: boolean;
-  permissions: DomainGatewayPermission;
+  permissions: Apiv3GatewayPermission;
   subject: string;
   thread: number;
   token?: string;
@@ -3669,7 +3773,7 @@ export interface ContentHumanSecretListResponse {
 
 /** Go: odea/server/internal/adapters/httpapi/content.proposalAcceptResponse */
 export interface ContentProposalAcceptResponse {
-  block: BlockResponse;
+  block: Apiv3BlockResponse;
   proposal: ContentProposalDetailResponse;
   woken: string[] | null;
 }
@@ -3745,13 +3849,7 @@ export interface ContentProposalWithdrawResponse {
 
 /** Go: odea/server/internal/adapters/httpapi/content.rejectGatewayProposalResponse */
 export interface ContentRejectGatewayProposalResponse {
-  proposal: ContentGatewayProposalResponse;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.remarkResolutionResponse */
-export interface ContentRemarkResolutionResponse {
-  already: boolean;
-  remark: RemarkResponse;
+  proposal: Apiv3GatewayProposalResponse;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.revealHumanSecretResponse */
@@ -3764,32 +3862,12 @@ export interface ContentRevealHumanSecretResponse {
   value: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/httpx.DeckChoiceResponse */
-export interface DeckChoiceResponse {
-  key: string;
-  label: string;
-  resume: boolean;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/httpx.DeckNewsJSON */
 export interface DeckNewsJSON {
   added: number;
   modified: number;
   remarks: number;
   replies: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/httpx.DeckThreadLinkResponse */
-export interface DeckThreadLinkResponse {
-  thread_id: number;
-  thread_subject: string;
-  thread_state: DomainThreadState;
-  is_origin: boolean;
-  access_mode: Apiv3DeckAccessMode;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  attached_at: string;
 }
 
 /** Go: odea/server/internal/domain.AccountCreditState */
@@ -3861,12 +3939,6 @@ export interface DomainBlockStatusEvent {
   status?: DomainBlockDecisionStatus;
   title?: string;
 }
-
-/** Go: odea/server/internal/domain.BlockType */
-export type DomainBlockType = 'attachment' | 'section' | 'text';
-
-/** Go: odea/server/internal/domain.BlockVersionOperation */
-export type DomainBlockVersionOperation = 'add' | 'archive' | 'edit' | 'move' | 'restore' | 'status';
 
 /** Go: odea/server/internal/domain.CacheGapBucket */
 export interface DomainCacheGapBucket {
@@ -4072,20 +4144,11 @@ export type DomainDeckFeedbackState = 'filed' | 'modified' | 'open';
 /** Go: odea/server/internal/domain.DeckInboxComment */
 export type DomainDeckInboxComment = 'automatic' | 'decided' | 'read' | 'unopened';
 
-/** Go: odea/server/internal/domain.DeckNature */
-export type DomainDeckNature = 'decide' | 'read';
-
-/** Go: odea/server/internal/domain.DeckState */
-export type DomainDeckState = 'draft' | 'ready' | 'reviewed';
-
 /** Go: odea/server/internal/domain.DocumentAction */
 export type DomainDocumentAction = 'attach' | 'detach' | 'ready';
 
 /** Go: odea/server/internal/domain.DocumentArchiveAction */
 export type DomainDocumentArchiveAction = 'archive' | 'restore';
-
-/** Go: odea/server/internal/domain.DocumentAudience */
-export type DomainDocumentAudience = 'agents' | 'human';
 
 /** Go: odea/server/internal/domain.DocumentEvent */
 export interface DomainDocumentEvent {
@@ -4187,21 +4250,12 @@ export interface DomainGatewayEventDetail {
   step: DomainGatewayStep;
 }
 
-/** Go: odea/server/internal/domain.GatewayHistoryScope */
-export type DomainGatewayHistoryScope = 'all' | 'since_creation';
-
-/** Go: odea/server/internal/domain.GatewayPermission */
-export type DomainGatewayPermission = 'read_ask' | 'read_only' | 'read_write' | 'write_only';
-
 /** Go: odea/server/internal/domain.GatewayPresenceState */
 export type DomainGatewayPresenceState = 'active' | 'never' | 'seen' | 'silent';
 
-/** Go: odea/server/internal/domain.GatewayProposalAction */
-export type DomainGatewayProposalAction = 'create' | 'extend' | 'rearm' | 'revoke';
-
 /** Go: odea/server/internal/domain.GatewayProposalDecidedEvent */
 export interface DomainGatewayProposalDecidedEvent {
-  action?: DomainGatewayProposalAction;
+  action?: Apiv3GatewayProposalAction;
   decided_by?: string;
   gateway_id?: number;
   name?: string;
@@ -4213,10 +4267,10 @@ export interface DomainGatewayProposalDecidedEvent {
 
 /** Go: odea/server/internal/domain.GatewayProposalEvent */
 export interface DomainGatewayProposalEvent {
-  action?: DomainGatewayProposalAction;
+  action?: Apiv3GatewayProposalAction;
   duration_h?: number;
   name?: string;
-  permissions?: DomainGatewayPermission;
+  permissions?: Apiv3GatewayPermission;
   proposal_id?: number;
   requester?: string;
   target_gateway_id?: number;
@@ -4224,12 +4278,6 @@ export interface DomainGatewayProposalEvent {
 
 /** Go: odea/server/internal/domain.GatewayProposalState */
 export type DomainGatewayProposalState = 'approved' | 'rejected';
-
-/** Go: odea/server/internal/domain.GatewayProposalWireState */
-export type DomainGatewayProposalWireState = 'approved' | 'pending_approval' | 'rejected';
-
-/** Go: odea/server/internal/domain.GatewayState */
-export type DomainGatewayState = 'active' | 'expired' | 'revoked' | 'to_activate';
 
 /** Go: odea/server/internal/domain.GatewayStep */
 export type DomainGatewayStep = 'code' | 'entry' | 'expired' | 'extended' | 'revoked' | 'soon';
@@ -4314,9 +4362,6 @@ export type DomainHealthStatus = 'degraded' | 'ok';
 
 /** Go: odea/server/internal/domain.HumanPresenceState */
 export type DomainHumanPresenceState = 'offline' | 'online' | 'recent';
-
-/** Go: odea/server/internal/domain.HumanReadState */
-export type DomainHumanReadState = 'filed' | 'new' | 'open';
 
 /** Go: odea/server/internal/domain.HumanSecretState */
 export type DomainHumanSecretState = 'available' | 'consumed' | 'destroyed' | 'expired';
@@ -4565,9 +4610,6 @@ export interface DomainQuestionReminderEvent {
   request_id?: number;
 }
 
-/** Go: odea/server/internal/domain.RemarkAnchorState */
-export type DomainRemarkAnchorState = 'found' | 'intact' | 'modified';
-
 /** Go: odea/server/internal/domain.RemoveCause */
 export type DomainRemoveCause = 'availability' | 'departure' | 'gateway' | 'left_self' | 'muted' | 'requested' | 'session_ended' | 'system' | 'team';
 
@@ -4700,9 +4742,6 @@ export type DomainThreadMarkKind = 'background' | 'pin' | 'waiting';
 
 /** Go: odea/server/internal/domain.ThreadSheetState */
 export type DomainThreadSheetState = 'approved' | 'hidden' | 'not_showable' | 'pending';
-
-/** Go: odea/server/internal/domain.ThreadState */
-export type DomainThreadState = 'archived' | 'closed' | 'open';
 
 /** Go: odea/server/internal/domain.ThreadTier */
 export type DomainThreadTier = 'archived' | 'cold' | 'fresh' | 'warm';
@@ -5384,7 +5423,7 @@ export interface MessagingMessagesPageResponse {
   reactions: Record<string, ReactionGroupJSON[] | null> | null;
   reads_from: number;
   received_upto: number | null;
-  refs?: TextRefsResponse;
+  refs?: Apiv3TextRefsResponse;
   secrets?: Record<string, MessagingMessageSecretResponse>;
   total: number;
 }
@@ -5725,7 +5764,7 @@ export interface MessagingThreadDetailResponse {
   reopened_at: string | null;
   scope: string;
   spaces: string[] | null;
-  state: DomainThreadState;
+  state: Apiv3ThreadState;
   subject: string;
   system_message_id?: number;
   team: MessagingThreadTeamResponse | null;
@@ -5746,7 +5785,7 @@ export interface MessagingThreadGuestResponse {
   permissions: string;
   presence: UIGatewayPresence | null;
   seen_at: string | null;
-  state: DomainGatewayState;
+  state: Apiv3GatewayState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/messaging.threadHandoffResponse */
@@ -5768,7 +5807,7 @@ export interface MessagingThreadJSON {
   goal_reviewed_at: string | null;
   goal_reviewed_by: string | null;
   goal_messages_since: number;
-  state: DomainThreadState;
+  state: Apiv3ThreadState;
   scope: string;
   access: DomainThreadAccess;
   team_visibility: string;
@@ -5837,7 +5876,7 @@ export interface MessagingThreadListItemResponse {
   refers_to: number | null;
   scope: string;
   spaces: string[] | null;
-  state: DomainThreadState;
+  state: Apiv3ThreadState;
   subject: string;
   team: MessagingThreadTeamResponse | null;
   team_visibility: string | null;
@@ -5898,7 +5937,7 @@ export interface MessagingThreadRenameResponse {
   goal: string;
   id: number;
   renamed: boolean;
-  state: DomainThreadState;
+  state: Apiv3ThreadState;
   subject: string;
   system_message_id?: number;
 }
@@ -5966,7 +6005,7 @@ export interface MessagingThreadWakeupResponse {
 /** Go: odea/server/internal/adapters/httpapi/messaging.uiPostMessageResponse */
 export interface MessagingUiPostMessageResponse {
   message: MessagingUiPostedMessage;
-  refs?: TextRefsResponse;
+  refs?: Apiv3TextRefsResponse;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/messaging.uiPostedMessage */
@@ -6490,26 +6529,6 @@ export interface RefusalCount {
   count: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/httpx.RemarkResponse */
-export interface RemarkResponse {
-  anchor: Untyped;
-  anchor_state: DomainRemarkAnchorState | null;
-  anchor_version: number | null;
-  at: string;
-  author: Apiv3ActorIdentity;
-  block: number | null;
-  block_id: number | null;
-  body: string;
-  by: Apiv3ActorIdentity;
-  created_at: string;
-  id: number;
-  reply_to: number | null;
-  resolved_at: string | null;
-  resolved_by: string | null;
-  round: number;
-  secret_like: string[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/httpx.RequestStatusJSON */
 export interface RequestStatusJSON {
   id: number;
@@ -6857,7 +6876,7 @@ export interface SessionUiSessionThreadRef {
   subject: string;
   participating: boolean;
   by_session: boolean;
-  state?: DomainThreadState;
+  state?: Apiv3ThreadState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/session.uiSessionThreads */
@@ -7036,34 +7055,6 @@ export interface SpacesListJSON {
   items: SpaceJSON[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/httpx.TextRefDocument */
-export interface TextRefDocument {
-  thread_id: number;
-  thread_title: string;
-  title: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/httpx.TextRefMessage */
-export interface TextRefMessage {
-  author: string;
-  created_at?: string;
-  thread_id: number;
-  thread_title: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/httpx.TextRefThread */
-export interface TextRefThread {
-  title: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/httpx.TextRefsResponse */
-export interface TextRefsResponse {
-  decks?: Record<string, TextRefDocument>;
-  documents?: Record<string, TextRefDocument>;
-  messages?: Record<string, TextRefMessage>;
-  threads?: Record<string, TextRefThread>;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/httpx.ThreadGoalResultResponse */
 export interface ThreadGoalResultResponse {
   confirmed: boolean;
@@ -7074,7 +7065,7 @@ export interface ThreadGoalResultResponse {
   goal_stale: boolean;
   hint?: string;
   id: number;
-  state: DomainThreadState;
+  state: Apiv3ThreadState;
   subject: string;
   system_message_id: number;
 }
@@ -7151,7 +7142,7 @@ export interface UiAdminThreadClosedJSON {
   id: number;
   subject: string;
   goal: string | null;
-  state: DomainThreadState;
+  state: Apiv3ThreadState;
   closed_at: string;
   closed_reason: DomainThreadClosedReason;
   conclusion: string | null;
@@ -7163,7 +7154,7 @@ export interface UiAdminThreadRenamedJSON {
   id: number;
   subject: string;
   goal: string | null;
-  state: DomainThreadState;
+  state: Apiv3ThreadState;
   renamed: boolean;
   system_message_id?: number;
 }
@@ -7173,7 +7164,7 @@ export interface UiAdminThreadReopenedJSON {
   id: number;
   subject: string;
   goal: string | null;
-  state: DomainThreadState;
+  state: Apiv3ThreadState;
   reopened_at: string;
   system_message_id: number;
 }
@@ -7327,10 +7318,10 @@ export interface UiDeckInboxItemJSON {
   origin_thread_subject: string;
   is_origin: boolean;
   access_mode: Apiv3DeckAccessMode;
-  attached_threads: DeckThreadLinkResponse[] | null;
+  attached_threads: Apiv3DeckThreadLinkResponse[] | null;
   attached_count: number;
   title: string;
-  nature: DomainDeckNature;
+  nature: Apiv3DeckNature;
   audience: DomainDeckAudience;
   deck_state: string;
   round: number;
@@ -7349,7 +7340,7 @@ export interface UiDeckInboxItemJSON {
   pinned_by: string | null;
   author: string;
   author_role: string | null;
-  thread_state: DomainThreadState;
+  thread_state: Apiv3ThreadState;
   created_at: string;
   version_max: number;
   resuming: boolean;
@@ -7411,7 +7402,7 @@ export interface UiDocumentDetailResponse {
   archived_by: string;
   audience: string;
   author: UiDocumentAuthor;
-  blocks?: BlockResponse[];
+  blocks?: Apiv3BlockResponse[];
   content: string;
   created_at: string;
   deck_id: number | null;
@@ -7419,7 +7410,7 @@ export interface UiDocumentDetailResponse {
   pinned: boolean;
   pinned_at: string | null;
   pinned_by: string;
-  refs?: TextRefsResponse;
+  refs?: Apiv3TextRefsResponse;
   secret_like: string[] | null;
   thread_id: number;
   thread_subject: string;
@@ -7665,7 +7656,7 @@ export interface UiForYouPayloadJSON {
   permissions: (PermissionRequestCard | PermissionWaitCard)[] | null;
   project_alerts: ForYouProjectAlertJSON[] | null;
   questions: UiForYouQuestionJSON[] | null;
-  refs?: TextRefsResponse;
+  refs?: Apiv3TextRefsResponse;
   short_code: boolean;
   threads: UiForYouThreadJSON[] | null;
   unapproved_repositories: ForYouUnapprovedRepoJSON[] | null;
@@ -7727,7 +7718,7 @@ export interface UiForYouThreadJSON {
   next_wakeup: UiForYouNextWakeup | null;
   pinned: boolean;
   scope: string;
-  state: DomainThreadState;
+  state: Apiv3ThreadState;
   subject: string;
   thread_id: number;
   working_agents: string[] | null;
@@ -8143,7 +8134,7 @@ export interface UiNetworkSession {
 export interface UiNetworkThread {
   id: number;
   subject: string;
-  state: DomainThreadState;
+  state: Apiv3ThreadState;
   message_count: number;
   last_activity_at: string;
 }
@@ -8399,7 +8390,7 @@ export interface UiOverviewSharedThread {
   id: number;
   subject: string;
   visibility: string;
-  state: DomainThreadState;
+  state: Apiv3ThreadState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.overviewSharing */
@@ -8461,7 +8452,7 @@ export interface UiOverviewTeamRef {
 export interface UiOverviewThread {
   id: number;
   subject: string;
-  state: DomainThreadState;
+  state: Apiv3ThreadState;
   team_id: number | null;
   members: string[] | null;
   human_members: UiOverviewHumanMemberRef[] | null;
@@ -9337,8 +9328,8 @@ export interface Routes {
   'DELETE /api/v3/ui/spaces/{key}': SpaceDeletedJSON;
   'DELETE /api/v3/ui/teams/{team_id}': UiTeamDeletedJSON;
   'DELETE /api/v3/ui/teams/{team_id}/members/{login}': UiTeamMemberRemovedJSON;
-  'DELETE /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}': ContentAttachmentArchiveResponse;
-  'DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id}': ContentDocumentResponse;
+  'DELETE /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}': Apiv3AttachmentArchiveResponse;
+  'DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id}': Apiv3DocumentResponse;
   'DELETE /api/v3/ui/threads/{thread_id}/messages/{message_id}': MessagingMessageHiddenResponse;
   'DELETE /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': MessagingReactionResultJSON;
   'DELETE /api/v3/ui/threads/{thread_id}/pin': UiThreadUnpinnedJSON;
@@ -9396,20 +9387,20 @@ export interface Routes {
   'GET /api/v3/sessions/{session_id}/welcome': Apiv3SessionWelcomeResponse;
   'GET /api/v3/threads': MessagingListThreadsPayload;
   'GET /api/v3/threads/{thread_id}': MessagingThreadDetailResponse;
-  'GET /api/v3/threads/{thread_id}/attachments': ContentAttachmentListResponse;
+  'GET /api/v3/threads/{thread_id}/attachments': Apiv3AttachmentListResponse;
   'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/preview': ContentAttachmentPreviewFallbackResponse | ContentAttachmentPreviewImageResponse | ContentAttachmentPreviewPDFResponse | ContentAttachmentPreviewRefusalResponse | ContentAttachmentPreviewUnavailableKindResponse | ContentAttachmentPreviewVideoResponse | ContentAttachmentPreviewZipResponse;
   'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/token': ContentAttachmentTokenResponse;
-  'GET /api/v3/threads/{thread_id}/blocks/{block_id}': BlockResponse;
+  'GET /api/v3/threads/{thread_id}/blocks/{block_id}': Apiv3BlockResponse;
   'GET /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentProposalListResponse;
-  'GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions': ContentBlockVersionsResponse;
+  'GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions': Apiv3BlockVersionsResponse;
   'GET /api/v3/threads/{thread_id}/decisions': MessagingThreadDecisionListResponse;
-  'GET /api/v3/threads/{thread_id}/decks': ContentDeckListResponse;
-  'GET /api/v3/threads/{thread_id}/decks/{document_id}': ContentDeckDetailResponse;
+  'GET /api/v3/threads/{thread_id}/decks': Apiv3DeckListResponse;
+  'GET /api/v3/threads/{thread_id}/decks/{document_id}': Apiv3DeckDetailResponse;
   'GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks': ContentDeckRemarkListResponse;
-  'GET /api/v3/threads/{thread_id}/decks/{document_id}/threads': ContentDeckThreadsResponse;
-  'GET /api/v3/threads/{thread_id}/documents': ContentDocumentListResponse;
-  'GET /api/v3/threads/{thread_id}/documents/{document_id}': ContentDocumentDetailResponse;
-  'GET /api/v3/threads/{thread_id}/gateways': ContentGatewayListResponse;
+  'GET /api/v3/threads/{thread_id}/decks/{document_id}/threads': Apiv3DeckThreadsResponse;
+  'GET /api/v3/threads/{thread_id}/documents': Apiv3DocumentListResponse;
+  'GET /api/v3/threads/{thread_id}/documents/{document_id}': Apiv3DocumentDetailResponse;
+  'GET /api/v3/threads/{thread_id}/gateways': Apiv3GatewayListResponse;
   'GET /api/v3/threads/{thread_id}/messages': MessagingMessagesPageResponse;
   'GET /api/v3/threads/{thread_id}/proposals/{proposal_id}': ContentProposalDetailResponse;
   'GET /api/v3/threads/{thread_id}/requests': MessagingThreadRequestsPayload;
@@ -9462,20 +9453,20 @@ export interface Routes {
   'GET /api/v3/ui/telemetry': UiTelemetrySnapshot;
   'GET /api/v3/ui/threads': MessagingListThreadsPayload;
   'GET /api/v3/ui/threads/{thread_id}': MessagingThreadDetailResponse;
-  'GET /api/v3/ui/threads/{thread_id}/attachments': ContentAttachmentListResponse;
+  'GET /api/v3/ui/threads/{thread_id}/attachments': Apiv3AttachmentListResponse;
   'GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/preview': ContentAttachmentPreviewFallbackResponse | ContentAttachmentPreviewImageResponse | ContentAttachmentPreviewPDFResponse | ContentAttachmentPreviewRefusalResponse | ContentAttachmentPreviewUnavailableKindResponse | ContentAttachmentPreviewVideoResponse | ContentAttachmentPreviewZipResponse;
   'GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/token': ContentAttachmentTokenResponse;
-  'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}': BlockResponse;
-  'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions': ContentBlockVersionsResponse;
+  'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}': Apiv3BlockResponse;
+  'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions': Apiv3BlockVersionsResponse;
   'GET /api/v3/ui/threads/{thread_id}/candidates': SessionCandidatesResponse;
   'GET /api/v3/ui/threads/{thread_id}/decisions': MessagingThreadDecisionListResponse;
-  'GET /api/v3/ui/threads/{thread_id}/decks': ContentDeckListResponse;
-  'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}': ContentDeckDetailResponse;
+  'GET /api/v3/ui/threads/{thread_id}/decks': Apiv3DeckListResponse;
+  'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}': Apiv3DeckDetailResponse;
   'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks': ContentDeckRemarkListResponse;
-  'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads': ContentDeckThreadsResponse;
-  'GET /api/v3/ui/threads/{thread_id}/documents': ContentDocumentListResponse;
-  'GET /api/v3/ui/threads/{thread_id}/documents/{document_id}': ContentDocumentDetailResponse;
-  'GET /api/v3/ui/threads/{thread_id}/gateways': ContentGatewayListResponse;
+  'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads': Apiv3DeckThreadsResponse;
+  'GET /api/v3/ui/threads/{thread_id}/documents': Apiv3DocumentListResponse;
+  'GET /api/v3/ui/threads/{thread_id}/documents/{document_id}': Apiv3DocumentDetailResponse;
+  'GET /api/v3/ui/threads/{thread_id}/gateways': Apiv3GatewayListResponse;
   'GET /api/v3/ui/threads/{thread_id}/launch': UiLaunchOffersResponseJSON;
   'GET /api/v3/ui/threads/{thread_id}/messages': MessagingMessagesPageResponse;
   'GET /api/v3/ui/threads/{thread_id}/permissions': UiThreadPermissionsJSON;
@@ -9493,16 +9484,16 @@ export interface Routes {
   'PATCH /api/v3/admin/presets/{preset_id}': UiPreset;
   'PATCH /api/v3/sessions/{session_id}': Apiv3Session;
   'PATCH /api/v3/threads/{thread_id}': MessagingThreadRenameResponse;
-  'PATCH /api/v3/threads/{thread_id}/blocks/{block_id}': BlockResponse;
-  'PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': ContentDeckAccessModeResponse;
+  'PATCH /api/v3/threads/{thread_id}/blocks/{block_id}': Apiv3BlockResponse;
+  'PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': Apiv3DeckAccessModeResponse;
   'PATCH /api/v3/threads/{thread_id}/goal': ThreadGoalResultResponse;
   'PATCH /api/v3/ui/availabilities/{availability_id}': UiAvailabilityWithLaunchJSON;
   'PATCH /api/v3/ui/organizations/{org_id}': UiOrgRenamedJSON;
   'PATCH /api/v3/ui/passkeys/{factor_id}': AuthPasskeyIDLabelJSON;
   'PATCH /api/v3/ui/spaces/{key}': SpaceJSON;
   'PATCH /api/v3/ui/threads/{thread_id}': MessagingThreadRenameResponse;
-  'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': BlockResponse;
-  'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': ContentDeckAccessModeResponse;
+  'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': Apiv3BlockResponse;
+  'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': Apiv3DeckAccessModeResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/goal': ThreadGoalResultResponse;
   'POST /api/v3/actions/{action_id}/terminate': Apiv3TerminateLaunchActionResponse;
   'POST /api/v3/admin/enrollments/{user_code}/approve': EnrollmentJSON;
@@ -9564,39 +9555,39 @@ export interface Routes {
   'POST /api/v3/sessions/{session_id}/repository-end-check': Apiv3RepositoryEndCheckResponse;
   'POST /api/v3/sessions/{session_id}/terminate': Apiv3TerminateSessionResponse;
   'POST /api/v3/threads': MessagingThreadJSON;
-  'POST /api/v3/threads/{thread_id}/attachments': ContentAttachmentUploadResponse;
-  'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/archive': ContentAttachmentArchiveResponse;
-  'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/restore': ContentAttachmentArchiveResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive': BlockResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/move': BlockResponse;
+  'POST /api/v3/threads/{thread_id}/attachments': Apiv3AttachmentUploadResponse;
+  'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/archive': Apiv3AttachmentArchiveResponse;
+  'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/restore': Apiv3AttachmentArchiveResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks': ContentBlockRemarkCreatedResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore': BlockResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/status': ContentBlockChangedResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict': ContentBlockChangedResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks': Apiv3BlockRemarkCreatedResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/status': Apiv3BlockChangedResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict': Apiv3BlockChangedResponse;
   'POST /api/v3/threads/{thread_id}/close': MessagingThreadJSON;
   'POST /api/v3/threads/{thread_id}/decisions': MessagingDecisionCreatedResponse;
-  'POST /api/v3/threads/{thread_id}/decks': ContentDeckResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/archive': ContentDeckLifecycleResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/attach': ContentDeckAttachResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/blocks': ContentBlockCreatedResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/detach': ContentDeckDetachResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/files': ContentDeckFileResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/pin': ContentDeckResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/ready': ContentDeckReadyResponse;
+  'POST /api/v3/threads/{thread_id}/decks': Apiv3DeckResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/archive': Apiv3DeckLifecycleResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/attach': Apiv3DeckAttachResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/blocks': Apiv3BlockCreatedResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/detach': Apiv3DeckDetachResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/files': Apiv3DeckFileResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/pin': Apiv3DeckResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/ready': Apiv3DeckReadyResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks': ContentGlobalRemarkCreatedResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/restore': ContentDeckResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin': ContentDeckResponse;
-  'POST /api/v3/threads/{thread_id}/documents': ContentDocumentResponse;
-  'POST /api/v3/threads/{thread_id}/documents/{document_id}/archive': ContentDocumentResponse;
-  'POST /api/v3/threads/{thread_id}/documents/{document_id}/pin': ContentDocumentResponse;
-  'POST /api/v3/threads/{thread_id}/documents/{document_id}/restore': ContentDocumentResponse;
-  'POST /api/v3/threads/{thread_id}/documents/{document_id}/unpin': ContentDocumentResponse;
-  'POST /api/v3/threads/{thread_id}/documents/{document_id}/version': ContentDocumentReplaceResponse;
-  'POST /api/v3/threads/{thread_id}/gateways': ContentGatewayProposalResponse | ContentGatewayResponse;
-  'POST /api/v3/threads/{thread_id}/gateways/{pid}/extend': ContentGatewayProposalResponse | ContentGatewayResponse;
-  'POST /api/v3/threads/{thread_id}/gateways/{pid}/rearm': ContentGatewayProposalResponse | ContentGatewayResponse;
-  'POST /api/v3/threads/{thread_id}/gateways/{pid}/revoke': ContentGatewayProposalResponse | ContentGatewayResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/restore': Apiv3DeckResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin': Apiv3DeckResponse;
+  'POST /api/v3/threads/{thread_id}/documents': Apiv3DocumentResponse;
+  'POST /api/v3/threads/{thread_id}/documents/{document_id}/archive': Apiv3DocumentResponse;
+  'POST /api/v3/threads/{thread_id}/documents/{document_id}/pin': Apiv3DocumentResponse;
+  'POST /api/v3/threads/{thread_id}/documents/{document_id}/restore': Apiv3DocumentResponse;
+  'POST /api/v3/threads/{thread_id}/documents/{document_id}/unpin': Apiv3DocumentResponse;
+  'POST /api/v3/threads/{thread_id}/documents/{document_id}/version': Apiv3DocumentReplaceResponse;
+  'POST /api/v3/threads/{thread_id}/gateways': Apiv3GatewayProposalResponse | Apiv3GatewayResponse;
+  'POST /api/v3/threads/{thread_id}/gateways/{pid}/extend': Apiv3GatewayProposalResponse | Apiv3GatewayResponse;
+  'POST /api/v3/threads/{thread_id}/gateways/{pid}/rearm': Apiv3GatewayProposalResponse | Apiv3GatewayResponse;
+  'POST /api/v3/threads/{thread_id}/gateways/{pid}/revoke': Apiv3GatewayProposalResponse | Apiv3GatewayResponse;
   'POST /api/v3/threads/{thread_id}/goal': ThreadGoalResultResponse;
   'POST /api/v3/threads/{thread_id}/goal/confirm': ThreadGoalResultResponse;
   'POST /api/v3/threads/{thread_id}/join': MessagingJoinThreadPayload;
@@ -9615,11 +9606,11 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject': ContentProposalDecisionResponse;
   'POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw': ContentProposalWithdrawResponse;
   'POST /api/v3/threads/{thread_id}/reject-join': MessagingThreadJoinRejectedJSON;
-  'POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen': ContentRemarkResolutionResponse;
-  'POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve': ContentRemarkResolutionResponse;
+  'POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen': Apiv3RemarkResolutionResponse;
+  'POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve': Apiv3RemarkResolutionResponse;
   'POST /api/v3/threads/{thread_id}/reopen': MessagingThreadJSON;
   'POST /api/v3/threads/{thread_id}/requests': MessagingCreateRequestPayload;
-  'POST /api/v3/threads/{thread_id}/secrets': ContentEntrustHumanSecretResponse | ContentEntrustSecretResponse;
+  'POST /api/v3/threads/{thread_id}/secrets': Apiv3EntrustHumanSecretResponse | ContentEntrustSecretResponse;
   'POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim': ContentClaimSecretResponse;
   'POST /api/v3/threads/{thread_id}/sessions': Apiv3LaunchResult;
   'POST /api/v3/threads/{thread_id}/wakeups': MessagingCreateWakeupPayload;
@@ -9696,41 +9687,41 @@ export interface Routes {
   'POST /api/v3/ui/telemetry': UiTelemetryAcceptedResponse;
   'POST /api/v3/ui/telemetry/reset': UiTelemetrySnapshot;
   'POST /api/v3/ui/threads': MessagingThreadJSON;
-  'POST /api/v3/ui/threads/{thread_id}/attachments': ContentAttachmentUploadResponse;
-  'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/archive': ContentAttachmentArchiveResponse;
+  'POST /api/v3/ui/threads/{thread_id}/attachments': Apiv3AttachmentUploadResponse;
+  'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/archive': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/erase': UiEraseAttachmentJSON;
-  'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/restore': ContentAttachmentArchiveResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': BlockResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': BlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/restore': Apiv3AttachmentArchiveResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': ContentBlockRemarkCreatedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': BlockResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status': ContentBlockChangedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict': ContentBlockChangedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': Apiv3BlockRemarkCreatedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status': Apiv3BlockChangedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict': Apiv3BlockChangedResponse;
   'POST /api/v3/ui/threads/{thread_id}/close': MessagingThreadJSON;
   'POST /api/v3/ui/threads/{thread_id}/decisions': MessagingDecisionCreatedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive': ContentDeckLifecycleResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/attach': ContentDeckAttachResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience': ContentDeckLifecycleResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/detach': ContentDeckDetachResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive': Apiv3DeckLifecycleResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/attach': Apiv3DeckAttachResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience': Apiv3DeckLifecycleResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/detach': Apiv3DeckDetachResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/feedback': ContentDeckFeedbackActionResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files': ContentDeckFileResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin': ContentDeckResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready': ContentDeckReadyResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files': Apiv3DeckFileResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin': Apiv3DeckResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready': Apiv3DeckReadyResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks': ContentGlobalRemarkCreatedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore': ContentDeckResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections': BlockResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin': ContentDeckResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore': Apiv3DeckResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections': Apiv3BlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin': Apiv3DeckResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/visit': UiVisitDeckResponseJSON;
-  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive': ContentDocumentResponse;
+  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive': Apiv3DocumentResponse;
   'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/erase': UiEraseDocumentJSON;
-  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin': ContentDocumentResponse;
-  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/restore': ContentDocumentResponse;
-  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin': ContentDocumentResponse;
-  'POST /api/v3/ui/threads/{thread_id}/gateways': ContentGatewayProposalResponse | ContentGatewayResponse;
-  'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/extend': ContentGatewayProposalResponse | ContentGatewayResponse;
-  'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/rearm': ContentGatewayProposalResponse | ContentGatewayResponse;
-  'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/revoke': ContentGatewayProposalResponse | ContentGatewayResponse;
+  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin': Apiv3DocumentResponse;
+  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/restore': Apiv3DocumentResponse;
+  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin': Apiv3DocumentResponse;
+  'POST /api/v3/ui/threads/{thread_id}/gateways': Apiv3GatewayProposalResponse | Apiv3GatewayResponse;
+  'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/extend': Apiv3GatewayProposalResponse | Apiv3GatewayResponse;
+  'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/rearm': Apiv3GatewayProposalResponse | Apiv3GatewayResponse;
+  'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/revoke': Apiv3GatewayProposalResponse | Apiv3GatewayResponse;
   'POST /api/v3/ui/threads/{thread_id}/goal': ThreadGoalResultResponse;
   'POST /api/v3/ui/threads/{thread_id}/goal/confirm': ThreadGoalResultResponse;
   'POST /api/v3/ui/threads/{thread_id}/join': MessagingJoinThreadPayload;
@@ -9750,11 +9741,11 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept': ContentProposalAcceptResponse;
   'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject': ContentProposalDecisionResponse;
   'POST /api/v3/ui/threads/{thread_id}/reject-join': MessagingThreadJoinRejectedJSON;
-  'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen': ContentRemarkResolutionResponse;
-  'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve': ContentRemarkResolutionResponse;
+  'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen': Apiv3RemarkResolutionResponse;
+  'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve': Apiv3RemarkResolutionResponse;
   'POST /api/v3/ui/threads/{thread_id}/reopen': MessagingThreadJSON;
   'POST /api/v3/ui/threads/{thread_id}/requests': MessagingCreateRequestPayload;
-  'POST /api/v3/ui/threads/{thread_id}/secrets': ContentEntrustHumanSecretResponse | ContentEntrustSecretResponse;
+  'POST /api/v3/ui/threads/{thread_id}/secrets': Apiv3EntrustHumanSecretResponse | ContentEntrustSecretResponse;
   'POST /api/v3/ui/threads/{thread_id}/secrets/{secret_id}/reveal': ContentRevealHumanSecretResponse;
   'POST /api/v3/ui/threads/{thread_id}/sessions': Apiv3LaunchResult;
   'POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}': ThreadSheetVisibilityPayload;

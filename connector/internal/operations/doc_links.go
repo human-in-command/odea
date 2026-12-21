@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 // -- doc attach|detach --
@@ -92,19 +94,21 @@ func (g *Operations) docAttach(a A, rest []string) (Output, error) {
 		}
 		body.Audience = "human"
 	}
-	var r docAttachResp
+	var r apiv3.DeckAttachResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+pathThread+"/decks/"+docID+"/attach", body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	resolvedID := r.DocumentID.String()
-	if resolvedID == "" {
-		resolvedID = r.DeckID.String()
+	resolvedID := ""
+	if r.DocumentID > 0 {
+		resolvedID = strconv.FormatInt(r.DocumentID, 10)
+	} else if r.DeckID > 0 {
+		resolvedID = strconv.FormatInt(r.DeckID, 10)
 	}
 	if resolvedID == "" {
 		resolvedID = docID
 	}
-	title := OneLine(r.Title.String(), 100)
+	title := OneLine(r.Title, 100)
 	if r.Already {
 		return Output{Text: "ok doc #" + resolvedID + " already attached to thread " + targetThread, Raw: raw}, nil
 	}
@@ -113,14 +117,14 @@ func (g *Operations) docAttach(a A, rest []string) (Output, error) {
 		line += " \"" + title + "\""
 	}
 	line += " attached to thread " + targetThread
-	if oid, ok := r.OriginThreadID.Int64(); ok && oid > 0 {
-		line += fmt.Sprintf(" (origin: thread #%d)", oid)
+	if r.OriginThreadID > 0 {
+		line += fmt.Sprintf(" (origin: thread #%d)", r.OriginThreadID)
 	}
-	mode := r.EffectiveAccessMode.String()
+	mode := r.EffectiveAccessMode
 	if mode == "" {
-		mode = r.AccessMode.String()
+		mode = r.AccessMode
 	}
-	if mode == "read" {
+	if mode == apiv3.DeckAccessModeRead {
 		line += " [read-only]"
 	}
 	return Output{Text: line, Raw: raw}, nil
@@ -148,19 +152,21 @@ func (g *Operations) docDetach(_ A, rest []string) (Output, error) {
 		return Output{}, usage("doc detach requires <thread> <doc>",
 			"odea doc detach <thread> <doc>")
 	}
-	var r docAttachResp
+	var r apiv3.DeckDetachResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+pathThread+"/decks/"+docID+"/detach", body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	resolvedID := r.DocumentID.String()
-	if resolvedID == "" {
-		resolvedID = r.DeckID.String()
+	resolvedID := ""
+	if r.DocumentID > 0 {
+		resolvedID = strconv.FormatInt(r.DocumentID, 10)
+	} else if r.DeckID > 0 {
+		resolvedID = strconv.FormatInt(r.DeckID, 10)
 	}
 	if resolvedID == "" {
 		resolvedID = docID
 	}
-	title := OneLine(r.Title.String(), 100)
+	title := OneLine(r.Title, 100)
 	line := "ok doc #" + resolvedID
 	if title != "" {
 		line += " \"" + title + "\""
@@ -190,22 +196,22 @@ func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 		if err != nil {
 			return Output{}, err
 		}
-		var r blockPayload
+		var r apiv3.BlockResponse
 		raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/blocks/"+blockID+"/"+act, versionRequest{Version: ver}, &r)
 		if err != nil {
 			return Output{}, err
 		}
-		if newVer, ok := r.Version.Int64(); ok && newVer > 0 && g.blockCache != nil {
-			g.blockCache.RememberBlock(g.sid, thread, deckID, pos, blockID, newVer, r.Content.String())
+		if r.Version > 0 && g.blockCache != nil {
+			g.blockCache.RememberBlock(g.sid, thread, deckID, pos, blockID, int64(r.Version), derefStr(r.Content))
 		}
 		done := "archived"
 		if act == "restore" {
 			done = "restored"
 		}
-		return Output{Text: "ok doc #" + deckID + "." + pos + " " + done + " (v" + r.Version.String() + ") · thread " + thread, Raw: raw}, nil
+		return Output{Text: "ok doc #" + deckID + "." + pos + " " + done + " (v" + strconv.Itoa(r.Version) + ") · thread " + thread, Raw: raw}, nil
 	}
 
-	var r deckPayload
+	var r apiv3.DeckResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks/"+deckID+"/"+act, nil, &r)
 	if err != nil {
 		return Output{}, err
@@ -216,7 +222,7 @@ func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 		"pin":     "pinned",
 		"unpin":   "unpinned",
 	}[act]
-	title := OneLine(r.Title.String(), 100)
+	title := OneLine(r.Title, 100)
 	if title != "" {
 		return Output{Text: "ok doc #" + deckID + " \"" + title + "\" " + done + " · thread " + thread, Raw: raw}, nil
 	}

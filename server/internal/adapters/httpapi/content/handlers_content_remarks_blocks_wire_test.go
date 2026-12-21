@@ -264,9 +264,9 @@ func TestTextRefsAddKeysDecks(t *testing.T) {
 	if !refs.Empty() {
 		t.Fatal("new refs must be empty")
 	}
-	refs.Add(1, httpx.TextRefRow{Kind: "deck", Id: 4, ThreadID: 8, Title: "Shared", ThreadTitle: "Other"})
-	refs.Add(1, httpx.TextRefRow{Kind: "deck_origin", Id: 4, ThreadID: 5, Title: "Shared", ThreadTitle: "Origin"})
-	refs.Add(1, httpx.TextRefRow{Kind: "deck", Id: 4, ThreadID: 9, Title: "Shared", ThreadTitle: "Third"})
+	httpx.AddTextRef(refs, 1, httpx.TextRefRow{Kind: "deck", Id: 4, ThreadID: 8, Title: "Shared", ThreadTitle: "Other"})
+	httpx.AddTextRef(refs, 1, httpx.TextRefRow{Kind: "deck_origin", Id: 4, ThreadID: 5, Title: "Shared", ThreadTitle: "Origin"})
+	httpx.AddTextRef(refs, 1, httpx.TextRefRow{Kind: "deck", Id: 4, ThreadID: 9, Title: "Shared", ThreadTitle: "Third"})
 	if got := refs.Decks["4"].ThreadID; got != 5 {
 		t.Fatalf("deck 4 under its id = thread %d, want the origin thread 5", got)
 	}
@@ -275,7 +275,7 @@ func TestTextRefsAddKeysDecks(t *testing.T) {
 			t.Fatalf("missing scoped deck key %s", k)
 		}
 	}
-	refs.Add(1, httpx.TextRefRow{Kind: "unknown", Id: 1})
+	httpx.AddTextRef(refs, 1, httpx.TextRefRow{Kind: "unknown", Id: 1})
 	if len(refs.Threads)+len(refs.Messages)+len(refs.Documents) != 0 {
 		t.Fatal("an unknown kind must be ignored")
 	}

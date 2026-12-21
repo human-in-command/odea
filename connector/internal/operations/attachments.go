@@ -17,12 +17,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode"
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
+	"odea/shared/apiv3"
 )
 
 // MaxAttachment: the cap of an attachment read by the connector (the CHECK of the
@@ -50,32 +52,9 @@ type attachmentOutputRaw struct {
 	Path       string `json:"chemin"`
 }
 
-type uploadedAttachmentInfo struct {
-	ID   jsonID  `json:"id"`
-	Name jsonStr `json:"name"`
-	Type jsonStr `json:"type"`
-	Size jsonInt `json:"size"`
-}
-
-type attachmentCarrierMsg struct {
-	ID      jsonID  `json:"id"`
-	Display jsonStr `json:"display"`
-}
-
-type attachmentUploadResponse struct {
-	Attachment jsonObj[uploadedAttachmentInfo] `json:"attachment"`
-	ID         jsonID                          `json:"id"`
-	Message    jsonObj[attachmentCarrierMsg]   `json:"message"`
-}
-
 type uploadMessageRaw struct {
 	Upload  any `json:"depot"`
 	Message any `json:"message"`
-}
-
-type archiveFileResponse struct {
-	Already jsonBool `json:"already"`
-	Name    jsonStr  `json:"name"`
 }
 
 // SafeName: the file name of an attachment — last segment (/ or \), without
@@ -332,13 +311,23 @@ func (g *Operations) joinPath(a A, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	o, _, err := decodeReply[attachmentUploadResponse](r)
-	if err != nil {
+	var o apiv3.AttachmentUploadResponse
+	if err := decodeContentValue(r, &o); err != nil {
 		return Output{}, err
 	}
-	p, m := o.Attachment.Val, o.Message.Val
-	line := "ok attachment #" + p.ID.String() + " · " + p.Name.Val + " · " + readableSize(int(p.Size.Val)) + " · " +
-		p.Type.Val + large(m.Display.Val) + " · thread " + thread + " (#" + m.ID.String() + ")"
+	p := o.Attachment
+	attID := p.ID
+	if attID == 0 {
+		attID = decodeFieldFromRaw[int64](r, "id")
+	}
+	var msgID int64
+	var msgDisplay string
+	if o.Message != nil {
+		msgID = o.Message.ID
+		msgDisplay = string(o.Message.Display)
+	}
+	line := "ok attachment #" + strconv.FormatInt(attID, 10) + " · " + p.Name + " · " + readableSize(int(p.Size)) + " · " +
+		p.Type + large(msgDisplay) + " · thread " + thread + " (#" + strconv.FormatInt(msgID, 10) + ")"
 	if text == nil || local.StripPy(*text) == "" {
 		return Output{Text: line, Raw: r}, nil
 	}
@@ -378,13 +367,14 @@ func (g *Operations) setFileArchive(a A, action string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := decodeReply[archiveFileResponse](rawResp)
-	if err != nil {
+	var r apiv3.AttachmentArchiveResponse
+	if err := decodeContentValue(rawResp, &r); err != nil {
 		return Output{}, err
 	}
+	raw := rawOrEmpty(rawResp)
 	done := map[string]string{"archiver": "archived", "restaurer": "restored"}[action]
-	if r.Already.Val {
+	if r.Already {
 		return Output{Text: "already " + done, Raw: raw}, nil
 	}
-	return Output{Text: "attachment \"" + OneLine(r.Name.Val, 100) + "\" " + done, Raw: raw}, nil
+	return Output{Text: "attachment \"" + OneLine(r.Name, 100) + "\" " + done, Raw: raw}, nil
 }

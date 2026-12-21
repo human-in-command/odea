@@ -1,18 +1,17 @@
 package operations
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+
+	"odea/shared/apiv3"
+)
 
 type secretCreateRequest struct {
 	Label      string `json:"label"`
 	Value      string `json:"value"`
 	ForHuman   bool   `json:"for_human"`
 	TTLMinutes int64  `json:"ttl_minutes"`
-}
-
-type secretCreateResponse struct {
-	ID         jsonID  `json:"id"`
-	Label      jsonStr `json:"label"`
-	TTLMinutes jsonID  `json:"ttl_minutes"`
 }
 
 // secret entrusts an encrypted one-time secret for the human participant of a thread.
@@ -42,18 +41,18 @@ func (g *Operations) secret(a A, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	res, raw, err := decodeReply[secretCreateResponse](r)
-	if err != nil {
+	var res apiv3.EntrustHumanSecretResponse
+	if err := decodeContentValue(r, &res); err != nil {
 		return Output{}, err
 	}
-	label := res.Label.Val
+	label := res.Label
 	if label == "" {
 		label = a.String("label")
 	}
-	ttl := res.TTLMinutes.String()
-	if ttl == "" {
-		ttl = "15"
+	ttl := "15"
+	if res.TTLMinutes > 0 {
+		ttl = strconv.Itoa(res.TTLMinutes)
 	}
-	line := fmt.Sprintf("ok secret #%s %q entrusted for human · thread %s · expires in %s min", res.ID.String(), label, a.String("thread"), ttl)
-	return Output{Text: line, Raw: raw}, nil
+	line := fmt.Sprintf("ok secret #%d %q entrusted for human · thread %s · expires in %s min", res.ID, label, a.String("thread"), ttl)
+	return Output{Text: line, Raw: rawOrEmpty(r)}, nil
 }

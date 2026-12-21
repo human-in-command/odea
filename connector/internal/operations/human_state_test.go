@@ -1,11 +1,11 @@
 package operations
 
 import (
+	"odea/connector/internal/pyjson"
 	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 	"testing"
 	"time"
-
-	"odea/connector/internal/pyjson"
 )
 
 // The human's reading state, as agents read it at the end of a line of
@@ -41,7 +41,9 @@ func TestHumanState(t *testing.T) {
 		{pyjson.O("id", int64(1), "etat_humain", nil), ""},
 		{pyjson.O("id", int64(1)), ""},
 	} {
-		if got := humanStateMark(pyjson.Obj(v3fake.Fixture("GET /api/v3/threads/88/documents/1", c.d))); got != c.expected {
+		raw := v3fake.Fixture("GET /api/v3/threads/88/documents/1", c.d)
+		hs := decodeFieldFromRaw[*apiv3.DocumentHumanState](raw, "human_state")
+		if got := humanStateMark(hs); got != c.expected {
 			t.Errorf("%v : %q, attendu %q", c.d, got, c.expected)
 		}
 	}

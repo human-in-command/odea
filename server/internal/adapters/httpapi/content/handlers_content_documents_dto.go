@@ -5,73 +5,23 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
-// DocumentResponse is the single-document wire shape: content is only present
-// when the reader asked for it (detail reads, not list reads).
-type DocumentResponse struct {
-	ID         int64                       `json:"id"`
-	ThreadID   int64                       `json:"thread_id"`
-	DeckID     *int64                      `json:"deck_id"`
-	Title      string                      `json:"title"`
-	Version    int                         `json:"version"`
-	Author     httpx.ActorIdentityResponse `json:"author"`
-	Audience   domain.DocumentAudience     `json:"audience"`
-	Pinned     bool                        `json:"pinned"`
-	PinnedAt   *string                     `json:"pinned_at"`
-	PinnedBy   *string                     `json:"pinned_by"`
-	CreatedAt  string                      `json:"created_at"`
-	ArchivedAt *string                     `json:"archived_at"`
-	ArchivedBy *string                     `json:"archived_by"`
-	// SecretLike is always an empty array: documents are not scanned for secrets.
-	SecretLike []string `json:"secret_like"`
-	Content    *string  `json:"content,omitempty"`
-}
+// DocumentResponse aliases apiv3.DocumentResponse.
+type DocumentResponse = apiv3.DocumentResponse
 
-// documentHumanState is the human read state of a document: a document carries no
-// review state of its own today, so every read reports the same default.
-type documentHumanState struct {
-	Human    *string               `json:"human"`
-	State    domain.HumanReadState `json:"state"`
-	Comment  *string               `json:"comment"`
-	OpenedAt *string               `json:"opened_at"`
-	FiledAt  *string               `json:"filed_at"`
-}
+type documentHumanState = apiv3.DocumentHumanState
 
-type documentListItemResponse struct {
-	DocumentResponse
-	AudienceHuman        *string            `json:"audience_human"`
-	Remarks              int                `json:"remarks"`
-	HumanState           documentHumanState `json:"human_state"`
-	PreviewAttachmentIDs []int64            `json:"preview_attachment_ids"`
-	Excerpt              string             `json:"excerpt"`
-	HasImages            bool               `json:"has_images"`
-	HasText              bool               `json:"has_text"`
-	HasFiles             bool               `json:"has_files"`
-}
+type documentListItemResponse = apiv3.DocumentListItemResponse
 
-type documentListResponse struct {
-	Items      []documentListItemResponse `json:"items"`
-	Total      int                        `json:"total"`
-	HasMore    bool                       `json:"has_more"`
-	NextCursor *string                    `json:"next_cursor"`
-}
+type documentListResponse = apiv3.DocumentListResponse
 
-type documentDetailResponse struct {
-	DocumentResponse
-	HumanState documentHumanState      `json:"human_state"`
-	Refs       *httpx.TextRefsResponse `json:"refs,omitempty"`
-}
+type documentDetailResponse = apiv3.DocumentDetailResponse
 
-type documentReplaceResponse struct {
-	DocumentResponse
-	Unchanged bool                 `json:"unchanged"`
-	Line      *documentMessageLine `json:"line,omitempty"`
-}
+type documentReplaceResponse = apiv3.DocumentReplaceResponse
 
-type documentMessageLine struct {
-	ID int64 `json:"id"`
-}
+type documentMessageLine = apiv3.DocumentMessageLine
 
 func DocumentToJSON(d domain.Document, includeContent bool) DocumentResponse {
 	out := DocumentResponse{

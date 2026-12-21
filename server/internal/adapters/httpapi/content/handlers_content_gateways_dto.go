@@ -13,57 +13,10 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
-// optionalText is a string field that is either absent from the JSON, null, or
-// a string. The zero value is absent.
-type optionalText struct {
-	set  bool
-	text *string
-}
-
-func textValue(s string) optionalText { return optionalText{set: true, text: &s} }
-
-func textNull() optionalText { return optionalText{set: true} }
-
-func (o optionalText) IsZero() bool { return !o.set }
-
-// WebContractType declares the TypeScript shape MarshalJSON writes, for the
-// generated screen types (odea-webcontract).
-func (optionalText) WebContractType() string { return "string | null" }
-
-func (o optionalText) MarshalJSON() ([]byte, error) {
-	if o.text == nil {
-		return []byte("null"), nil
-	}
-	return json.Marshal(*o.text)
-}
-
-// gatewayResponse is the gateway wire shape. Fields follow the sorted JSON names,
-// the order the former map encoder used. code, doc, doc_link, link and to_send
-// are absent until the entry link is set, and then hold either the value or null.
-type gatewayResponse struct {
-	ActivatedAt  *string                    `json:"activated_at"`
-	Code         optionalText               `json:"code,omitzero"`
-	CreatedAt    string                     `json:"created_at"`
-	CreatedBy    string                     `json:"created_by"`
-	Doc          optionalText               `json:"doc,omitzero"`
-	DocLink      optionalText               `json:"doc_link,omitzero"`
-	ExpiresOn    string                     `json:"expires_on"`
-	HistoryScope domain.GatewayHistoryScope `json:"history_scope"`
-	ID           int64                      `json:"id"`
-	Link         optionalText               `json:"link,omitzero"`
-	Listening    bool                       `json:"listening"`
-	Name         string                     `json:"name"`
-	Permissions  domain.GatewayPermission   `json:"permissions"`
-	ReadUpTo     *int64                     `json:"read_up_to"`
-	RevokedBy    *string                    `json:"revoked_by"`
-	RevokedOn    *string                    `json:"revoked_on"`
-	SeenOn       *string                    `json:"seen_on"`
-	State        domain.GatewayState        `json:"state"`
-	ThreadID     int64                      `json:"thread_id"`
-	ToSend       optionalText               `json:"to_send,omitzero"`
-}
+type gatewayResponse = apiv3.GatewayResponse
 
 func (h *Handler) gatewayToJSON(gw domain.GatewayRecord, now time.Time) gatewayResponse {
 	return gatewayResponse{
@@ -85,27 +38,27 @@ func (h *Handler) gatewayToJSON(gw domain.GatewayRecord, now time.Time) gatewayR
 	}
 }
 
-// withEntryLink adds the one-time code, the entry link, the ready-to-send
+// gatewayWithEntryLink adds the one-time code, the entry link, the ready-to-send
 // message, and the Markdown API guide.
-func (g gatewayResponse) withEntryLink(code, baseURL string) gatewayResponse {
+func gatewayWithEntryLink(g gatewayResponse, code, baseURL string) gatewayResponse {
 	link := baseURL + "/guest#" + code
 	docLink := baseURL + "/gateway/doc"
-	g.Code = textValue(code)
-	g.Link = textValue(link)
-	g.ToSend = textValue(fmt.Sprintf("%s\nCode: %s\nAgent guide: %s", link, code, docLink))
-	g.DocLink = textValue(docLink)
-	g.Doc = textValue(renderGatewayDocMarkdown(baseURL))
+	g.Code = apiv3.OptValue(code)
+	g.Link = apiv3.OptValue(link)
+	g.ToSend = apiv3.OptValue(fmt.Sprintf("%s\nCode: %s\nAgent guide: %s", link, code, docLink))
+	g.DocLink = apiv3.OptValue(docLink)
+	g.Doc = apiv3.OptValue(renderGatewayDocMarkdown(baseURL))
 	return g
 }
 
-// withHiddenEntryLink marks the code, the link and the guide as null, for a
+// gatewayWithHiddenEntryLink marks the code, the link and the guide as null, for a
 // reader who may not see the secrets, and keeps the guide location.
-func (g gatewayResponse) withHiddenEntryLink(baseURL string) gatewayResponse {
-	g.Code = textNull()
-	g.Link = textNull()
-	g.Doc = textNull()
-	g.ToSend = textNull()
-	g.DocLink = textValue(baseURL + "/gateway/doc")
+func gatewayWithHiddenEntryLink(g gatewayResponse, baseURL string) gatewayResponse {
+	g.Code = apiv3.OptNull[string]()
+	g.Link = apiv3.OptNull[string]()
+	g.Doc = apiv3.OptNull[string]()
+	g.ToSend = apiv3.OptNull[string]()
+	g.DocLink = apiv3.OptValue(baseURL + "/gateway/doc")
 	return g
 }
 
@@ -114,33 +67,14 @@ func (g gatewayResponse) withHiddenEntryLink(baseURL string) gatewayResponse {
 func (h *Handler) gatewayListItem(gw domain.GatewayRecord, now time.Time, baseURL, code string, hasCode bool) gatewayResponse {
 	item := h.gatewayToJSON(gw, now)
 	if hasCode {
-		return item.withEntryLink(code, baseURL)
+		return gatewayWithEntryLink(item, code, baseURL)
 	}
-	return item.withHiddenEntryLink(baseURL)
+	return gatewayWithHiddenEntryLink(item, baseURL)
 }
 
-// gatewayListResponse is the answer of the gateway list.
-type gatewayListResponse struct {
-	Gateways []gatewayResponse `json:"gateways"`
-}
+type gatewayListResponse = apiv3.GatewayListResponse
 
-// gatewayProposalResponse is the wire shape of a guest gateway proposal.
-// target_gateway_id is null for a create proposal; all other fields are always
-// present.
-type gatewayProposalResponse struct {
-	Action          domain.GatewayProposalAction    `json:"action"`
-	CreatedAt       string                          `json:"created_at"`
-	DurationH       int                             `json:"duration_h"`
-	HistoryScope    domain.GatewayHistoryScope      `json:"history_scope"`
-	ID              int64                           `json:"id"`
-	Message         string                          `json:"message"`
-	Name            string                          `json:"name"`
-	Permissions     domain.GatewayPermission        `json:"permissions"`
-	RequesterHandle string                          `json:"requester_handle"`
-	State           domain.GatewayProposalWireState `json:"state"`
-	TargetGatewayID *int64                          `json:"target_gateway_id"`
-	ThreadID        int64                           `json:"thread_id"`
-}
+type gatewayProposalResponse = apiv3.GatewayProposalResponse
 
 // approveGatewayProposalResponse is returned when approving a gateway proposal.
 // Both fields are always present.
