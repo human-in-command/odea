@@ -1,12 +1,12 @@
 package cursor
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 type cursorTrialWelcomeContext struct {
@@ -46,29 +46,17 @@ func TestCursorIDEStartWelcomeDecodeTolerance(t *testing.T) {
 	sig := contract.Signal{Tool: IDETool, Key: ideConv, PID: 300, WithPID: true, Cwd: "/repo", Source: "startup"}
 
 	t.Run("canonical_with_extra", func(t *testing.T) {
-		decl, err := pyjson.Load([]byte(`{"session_id":70,"code":"cu70","outcome":"created","role":"dev","identity":{"name":"cur","handle":"cur@m"},"extra":1}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		sheet, err := pyjson.Load([]byte(`{"session_id":70,"text":"Cursor Sheet\n","access":"command"}`))
-		if err != nil {
-			t.Fatal(err)
-		}
+		decl := json.RawMessage(`{"session_id":70,"code":"cu70","outcome":"created","role":"dev","identity":{"name":"cur","handle":"cur@m"},"extra":1}`)
+		sheet := json.RawMessage(`{"session_id":70,"text":"Cursor Sheet\n","access":"command"}`)
 		res := ide.StartWelcome(cursorTrialWelcomeContext{declareResp: decl, sheetResp: sheet}, sig, 0, false, false)
 		if !res.WithSessionID || res.SessionID != 70 || !strings.Contains(res.Output, "Cursor Sheet") {
 			t.Fatalf("unexpected result: %+v", res)
 		}
 	})
 
-	t.Run("wrong_types_fall_back_to_pyjson", func(t *testing.T) {
-		decl, err := pyjson.Load([]byte(`{"session_id":71,"code":123,"identity":{"name":456}}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		sheet, err := pyjson.Load([]byte(`{"text":789}`))
-		if err != nil {
-			t.Fatal(err)
-		}
+	t.Run("wrong_types_fall_back_to_tolerant_decode", func(t *testing.T) {
+		decl := json.RawMessage(`{"session_id":71,"code":123,"identity":{"name":456}}`)
+		sheet := json.RawMessage(`{"text":789}`)
 		res := ide.StartWelcome(cursorTrialWelcomeContext{declareResp: decl, sheetResp: sheet}, sig, 0, false, false)
 		if !res.WithSessionID || res.SessionID != 71 || !strings.Contains(res.Output, "789") {
 			t.Fatalf("unexpected fallback result: %+v", res)
@@ -78,16 +66,12 @@ func TestCursorIDEStartWelcomeDecodeTolerance(t *testing.T) {
 
 func TestCursorDecodeMissingFields(t *testing.T) {
 	for _, raw := range []string{`{"session_id":80}`, `{"session_id":80,"identity":null}`} {
-		decl, err := pyjson.Load([]byte(raw))
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, _, _, _, _, ident := decodeCursorDeclareSession(decl)
-		if ident.Has("name") || ident.Has("handle") || ident.Has("machine") {
-			t.Fatalf("raw %s: identity rebuilt: %s", raw, pyjson.Dumps(ident, -1))
+		_, _, _, _, _, ident := decodeCursorDeclareSession(json.RawMessage(raw))
+		if ident.Name != "" || ident.Handle != "" || ident.Machine != "" {
+			t.Fatalf("raw %s: identity rebuilt: %+v", raw, ident)
 		}
 	}
-	for _, raw := range []any{nil, pyjson.New()} {
+	for _, raw := range []any{nil, json.RawMessage(`{}`)} {
 		_, _, code, role, name, _ := decodeCursorDeclareSession(raw)
 		if code != "" || role != "" || name != "" {
 			t.Fatalf("missing fields read as %q", []string{code, role, name})

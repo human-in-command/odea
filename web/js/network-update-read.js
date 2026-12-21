@@ -10,7 +10,7 @@
 
 import { activeLayers } from './network-links.js';
 import { armedWakeup, longPeriod, permanentTags, sizeScale } from './network-pure.js';
-import { collectB2SharingModel, nodeVisibleUnderLayers } from './share-pure.js';
+import { collectB2SharingModel, nodeVisibleUnderLayers } from './threads/share-pure.js';
 import { getWindowHours, sceneWindow, threadLiveliness } from './network-view-state.js';
 import { temperature } from './network-timeline.js';
 import { graph } from './network-graph.js';

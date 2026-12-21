@@ -37,7 +37,7 @@ import {
   docExcerpt,
   matchesContentType,
   filterBy,
-} from '../../web/js/all-documents-pure.js';
+} from '../../web/js/documents/all-documents-pure.js';
 import {
   deckRoundTabs,
   isDeckLine,
@@ -334,12 +334,12 @@ test('document preview helpers extract preview_attachment_ids, excerpt, and filt
 
 test('global and thread Documents views share unified document-card and omit obsolete shape filter', async () => {
   const { readFileSync } = await import('node:fs');
-  const allDocsPure = await import('../../web/js/all-documents-pure.js');
+  const allDocsPure = await import('../../web/js/documents/all-documents-pure.js');
   assert.equal('SHAPES' in allDocsPure, false);
   assert.equal('forme' in allDocsPure.viewState({ forme: 'assemblage' }), false);
 
-  const allDocsSrc = readFileSync(new URL('../../web/js/all-documents.js', import.meta.url), 'utf8');
-  const docsScreenSrc = readFileSync(new URL('../../web/js/documents-screen.js', import.meta.url), 'utf8');
+  const allDocsSrc = readFileSync(new URL('../../web/js/documents/all-documents.js', import.meta.url), 'utf8');
+  const docsScreenSrc = readFileSync(new URL('../../web/js/documents/documents-screen.js', import.meta.url), 'utf8');
   assert.match(allDocsSrc, /from '\.\/document-card\.js'/);
   assert.match(docsScreenSrc, /from '\.\/document-card\.js'/);
   assert.doesNotMatch(allDocsSrc, /docs-shapes|data-forme|SHAPES/);

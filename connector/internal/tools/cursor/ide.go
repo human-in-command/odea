@@ -22,11 +22,12 @@ import (
 	"time"
 
 	"odea/connector/internal/api"
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/deliveries"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
+	"odea/connector/internal/tools/turnspine"
 	"odea/shared/apiv3"
 	"odea/shared/toolcompat"
 )
@@ -34,7 +35,7 @@ import (
 // IDE: the adapter.
 type IDE struct {
 	machine contract.Machine
-	conf    *pyjson.Object
+	conf    *config.ToolConfig
 	// cursorFolder: `~/.cursor`; boites: the root of the mailboxes; parent: the
 	// parent process of the hook shim; candidats: the locations of Cursor.exe —
 	// replaceable by tests.
@@ -55,10 +56,7 @@ type IDE struct {
 
 // NewIDE: the adapter of the IDE. `conf`: its section of the machine
 // configuration (nil: defaults).
-func NewIDE(m contract.Machine, conf *pyjson.Object, journal func(string)) *IDE {
-	if conf == nil {
-		conf = pyjson.New()
-	}
+func NewIDE(m contract.Machine, conf *config.ToolConfig, journal func(string)) *IDE {
 	i := &IDE{machine: m, conf: conf, cursorFolder: cursorFolder(), mailboxes: CursorMailboxes(),
 		attachments: CursorAttachments(), parent: os.Getppid,
 		Journal: journal}
@@ -125,8 +123,8 @@ func versionScript(exe, goos string) string {
 // known locations); absent: nil, without error.
 func (i *IDE) DetectInstallation() (*contract.Installation, error) {
 	var b, other string
-	if v := i.conf.Get("binaire"); pyjson.Truthy(v) {
-		b = firstFile([]string{machine.Expand(pyjson.Str(v))})
+	if i.conf != nil && i.conf.Binary != "" {
+		b = firstFile([]string{machine.Expand(i.conf.Binary)})
 	} else {
 		c := i.candidates()
 		b = firstFile(c)
@@ -245,7 +243,7 @@ func (i *IDE) DeliverCondition(s *contract.LocalSession) string {
 // OpenDelivery: contract.Delivers — the conversation's box.
 func (i *IDE) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	if !ConversationRe.MatchString(s.Key) {
-		return nil, contract.NewRefusal("invalid Cursor conversation (%s)", pyjson.ReprString(s.Key))
+		return nil, contract.NewRefusal("invalid Cursor conversation (%q)", s.Key)
 	}
 	b := mailboxOf(i.mailboxes, s.Key)
 	if err := prepare(b); err != nil {
@@ -278,32 +276,98 @@ func commandLine(name string) string {
 		"conversations, and an inherited ODEA_SESSION_* would target another session)."
 }
 
-// textField reads a text of a loosely typed response: empty when absent.
-func textField(o *pyjson.Object, key string) string {
-	return pyjson.Str(pyjson.Or(o.Get(key), ""))
+type tolerantDeclareResponse struct {
+	SessionID json.RawMessage `json:"session_id"`
+	Code      json.RawMessage `json:"code"`
+	Role      json.RawMessage `json:"role"`
+	Identity  json.RawMessage `json:"identity"`
 }
 
-func decodeCursorDeclareSession(r any) (sid int64, ok bool, code, role, name string, ident *pyjson.Object) {
-	ro := pyjson.Obj(r)
-	identObj := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
-	if r != nil {
-		var resp apiv3.DeclareSessionResponse
-		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil && resp.SessionID > 0 {
-			return resp.SessionID, true, resp.Code, resp.Role, resp.Identity.Name, identObj
-		}
+type tolerantIdentity struct {
+	Machine   json.RawMessage `json:"machine"`
+	Repo      json.RawMessage `json:"repo"`
+	AgentType json.RawMessage `json:"agent_type"`
+	Handle    json.RawMessage `json:"handle"`
+	Name      json.RawMessage `json:"name"`
+}
+
+type tolerantWelcomeResponse struct {
+	Text json.RawMessage `json:"text"`
+}
+
+func rawScalarString(raw json.RawMessage) string {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" || s[0] == '{' || s[0] == '[' {
+		return ""
 	}
-	sidVal, sidOK := pyjson.Int(ro.Get("session_id"))
-	return sidVal, sidOK && sidVal > 0, textField(ro, "code"), textField(ro, "role"), textField(identObj, "name"), identObj
+	var str string
+	if json.Unmarshal(raw, &str) == nil {
+		return str
+	}
+	return s
+}
+
+func rawInt64(raw json.RawMessage) (int64, bool) {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || strings.ContainsAny(s, ".eE") {
+		return 0, false
+	}
+	var n int64
+	if json.Unmarshal(raw, &n) == nil {
+		return n, true
+	}
+	return 0, false
+}
+
+func decodeCursorDeclareSession(r any) (sid int64, ok bool, code, role, name string, ident contract.WelcomeIdentity) {
+	if r == nil {
+		return 0, false, "", "", "", contract.WelcomeIdentity{}
+	}
+	b, err := json.Marshal(r)
+	if err != nil {
+		return 0, false, "", "", "", contract.WelcomeIdentity{}
+	}
+	var resp apiv3.DeclareSessionResponse
+	if json.Unmarshal(b, &resp) == nil && resp.SessionID > 0 {
+		id := contract.WelcomeIdentity{
+			Machine: resp.Identity.Machine, Repo: resp.Identity.Repo,
+			AgentType: resp.Identity.AgentType, Handle: resp.Identity.Handle, Name: resp.Identity.Name,
+		}
+		return resp.SessionID, true, resp.Code, resp.Role, resp.Identity.Name, id
+	}
+	var tol tolerantDeclareResponse
+	if json.Unmarshal(b, &tol) != nil {
+		return 0, false, "", "", "", contract.WelcomeIdentity{}
+	}
+	var tid tolerantIdentity
+	if len(tol.Identity) > 0 {
+		_ = json.Unmarshal(tol.Identity, &tid)
+	}
+	id := contract.WelcomeIdentity{
+		Machine: rawScalarString(tid.Machine), Repo: rawScalarString(tid.Repo),
+		AgentType: rawScalarString(tid.AgentType), Handle: rawScalarString(tid.Handle), Name: rawScalarString(tid.Name),
+	}
+	sidVal, sidOK := rawInt64(tol.SessionID)
+	return sidVal, sidOK && sidVal > 0, rawScalarString(tol.Code), rawScalarString(tol.Role), id.Name, id
 }
 
 func decodeCursorWelcomeText(r any) string {
-	if r != nil {
-		var resp apiv3.SessionWelcomeResponse
-		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil {
-			return strings.TrimRight(resp.Text, "\n")
-		}
+	if r == nil {
+		return ""
 	}
-	return strings.TrimRight(textField(pyjson.Obj(r), "text"), "\n")
+	b, err := json.Marshal(r)
+	if err != nil {
+		return ""
+	}
+	var resp apiv3.SessionWelcomeResponse
+	if json.Unmarshal(b, &resp) == nil {
+		return strings.TrimRight(resp.Text, "\n")
+	}
+	var tol tolerantWelcomeResponse
+	if json.Unmarshal(b, &tol) == nil {
+		return strings.TrimRight(rawScalarString(tol.Text), "\n")
+	}
+	return ""
 }
 
 // StartWelcome: contract.CustomWelcome — declaration, welcome sheet,
@@ -347,10 +411,7 @@ func (i *IDE) StartWelcome(a contract.WelcomeContext, sig contract.Signal, peerP
 		lines = append(lines, fmt.Sprintf("welcome sheet unreachable: GET /api/v3/sessions/%d/welcome.", sid))
 	}
 	if !received {
-		identStr := func(k string) string { v, _ := ident.Get(k).(string); return v }
-		idLine := a.IdentityLine(contract.WelcomeIdentity{
-			Machine: identStr("machine"), Repo: identStr("repo"), AgentType: identStr("agent_type"), Handle: identStr("handle"), Name: identStr("name"),
-		}, sid, code, role)
+		idLine := a.IdentityLine(ident, sid, code, role)
 		lines = append([]string{idLine}, lines...)
 	}
 	lines = append(lines, commandLine(name))
@@ -395,12 +456,7 @@ type ideDelivery struct {
 }
 
 func (l *ideDelivery) Deliver(text string, msg map[string]any) error {
-	ident := ""
-	if msg != nil {
-		if v, ok := msg["id"]; ok && pyjson.Truthy(v) {
-			ident = pyjson.Str(v)
-		}
-	}
+	ident := turnspine.TruthyString(msg["id"])
 	if ident == "" { // a connector notice: delivered, never acknowledged
 		h := sha1.Sum([]byte(text))
 		ident = fmt.Sprintf("avis-%s-%d", hex.EncodeToString(h[:])[:12], time.Now().UnixMilli())

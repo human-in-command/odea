@@ -17,7 +17,7 @@ import { linkShown } from './network-sieve.js';
 import { mix } from './network-render-kit.js';
 import { nodeWorks } from './network-session-state.js';
 import { readActivity } from './activity/activity.js';
-import { threadLinks } from './share-pure.js';
+import { threadLinks } from './threads/share-pure.js';
 import { tracking } from './network-tracking.js';
 import { usesVaultArc } from './network-links.js';
 import { vault } from './network-style.js';

@@ -7,7 +7,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { WORDS, isReading } from './documents-pure.js';
+import { WORDS, isReading } from './documents/documents-pure.js';
 import { files } from './decks-attachments-pure.js';
 
 /** Operator endpoint to reopen a closed thread without leaving the current document. */

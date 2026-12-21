@@ -14,6 +14,7 @@ package cursor
 // takes nothing. Always exit code 0 and a JSON object on the output.
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
@@ -21,10 +22,13 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/grammar"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/shim"
 	"odea/connector/internal/tools/turnspine"
 )
+
+type agentHookOutput struct {
+	AdditionalContext string `json:"additional_context,omitempty"`
+}
 
 // turnKeyVar: in a turn's environment, the key of its Odea session.
 const turnKeyVar = "ODEA_CURSOR_TURN"
@@ -42,9 +46,10 @@ func (*Agent) Events() []string { return []string{"start", "after-tool"} }
 // Run: contract.Shim.
 func (a *Agent) Run(evt string, stdin []byte, environ []string, svc contract.ShimService, output, errs io.Writer) (code int) {
 	said := false
-	say := func(o *pyjson.Object) error {
+	say := func(o agentHookOutput) error {
 		said = true
-		_, err := fmt.Fprintln(output, pyjson.Dumps(o, -1))
+		b, _ := json.Marshal(o)
+		_, err := fmt.Fprintln(output, string(b))
 		return err
 	}
 	defer func() {
@@ -53,11 +58,12 @@ func (a *Agent) Run(evt string, stdin []byte, environ []string, svc contract.Shi
 			code = 0
 		}
 		if !said {
-			_ = say(pyjson.New())
+			_ = say(agentHookOutput{})
 		}
 	}()
 	env := shim.EnvMap(environ)
-	conv := conversationOf(shim.JSONInput(stdin))
+	in, _ := parseHookInput(stdin)
+	conv := conversationOf(in)
 	if conv == "" || env["ODEA_OFF"] == "1" {
 		return 0
 	}
@@ -86,7 +92,7 @@ func (a *Agent) Run(evt string, stdin []byte, environ []string, svc contract.Shi
 	}
 	// Read only once Cursor was given them: said here, then confirmed. Without
 	// this confirmation the connector delivers them again.
-	if say(pyjson.O("additional_context", t)) == nil {
+	if say(agentHookOutput{AdditionalContext: t}) == nil {
 		sig.Name = shim.String(resp["hand"])
 		svc.Send(contract.SignalCursorShim, sig, agentShimTimeout, false)
 	}

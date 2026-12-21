@@ -8,7 +8,6 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/claude"
 	"odea/connector/internal/tools/codex"
 	"odea/connector/internal/tools/cursor"
@@ -29,13 +28,6 @@ func toolConf(conf *config.MachineConfig, name string) *config.ToolConfig {
 	return tc
 }
 
-func legacyIDEConf(tc *config.ToolConfig) *pyjson.Object {
-	if tc == nil || tc.Binary == "" {
-		return nil
-	}
-	return pyjson.O("binaire", tc.Binary)
-}
-
 // All: the adapters, in the Python registration order (Claude Code, then
 // ZCode), then Cursor (the IDE and its CLI), then Codex (the daemon adapter),
 // then Gemini, OpenCode, Pi, DeepSeek Harness, Mistral Vibe and Grok Build
@@ -48,7 +40,7 @@ func All(m contract.Machine, conf *config.MachineConfig, journal func(string)) [
 		claude.New(m, toolConf(conf, claude.Tool), journal),
 		claude.NewDesktop(m, toolConf(conf, claude.DesktopTool), os.Getenv("LOCALAPPDATA"), machine.PersonalFolder()),
 		zcode.New(m, toolConf(conf, zcode.Tool), journal),
-		cursor.NewIDE(m, legacyIDEConf(toolConf(conf, cursor.IDETool)), journal),
+		cursor.NewIDE(m, toolConf(conf, cursor.IDETool), journal),
 		cursor.NewAgent(m, toolConf(conf, cursor.AgentTool), journal),
 		codex.New(m, toolConf(conf, codex.Tool), journal),
 		gemini.New(m, toolConf(conf, gemini.Tool), journal),

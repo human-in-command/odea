@@ -7,8 +7,8 @@
 
 import { api, clear, errorBox, h, when } from './core/core.js';
 import { rememberRefs, renderMermaid } from './messages/messages.js';
-import { originThreadInfo, attachedThreadsList, lineState as listState, archiveBannerLabel, filedBannerLabel, wordsOf } from './documents-pure.js';
-import { setAffordanceScroll } from './documents.js';
+import { originThreadInfo, attachedThreadsList, lineState as listState, archiveBannerLabel, filedBannerLabel, wordsOf } from './documents/documents-pure.js';
+import { setAffordanceScroll } from './documents/documents.js';
 import { remarkListPath, documentChoices, blockChoices, accounts, isContent, withPanels, isLiveSection, remarkList, sections, onlyNew, filteredView, phoneView } from './decks-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { isReadOnlyKind, threadBannerState } from './decks-pure.js';

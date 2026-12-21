@@ -15,7 +15,7 @@ import { drawPerimeter } from './network-perimeter.js';
 import { editorialSilverMat } from './network-metal.js';
 import { fadeIsland, islandTexture, plateTexture } from './network-plates.js';
 import { graph } from './network-graph.js';
-import { nodeVisibleUnderLayers } from './share-pure.js';
+import { nodeVisibleUnderLayers } from './threads/share-pure.js';
 import { paletteScene } from './network-palette.js';
 import { rendered } from './network-renders.js';
 import { reposTints } from './network-g5-facts.js';

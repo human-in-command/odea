@@ -26,7 +26,7 @@
  *
  * Pure logic (neither DOM nor network; only imports sessions-pure.js and attachments-pure.js, also
  * pure): unit tests in tests/front/for-you/for-you-card-author.test.mjs,
- * tests/front/nom-provisoire-535.test.mjs, tests/front/documents-584.test.mjs,
+ * tests/front/nom-provisoire-535.test.mjs, tests/front/documents/documents-vocabulary.test.mjs,
  * tests/front/for-you/for-you-cards-stack.test.mjs,
  * tests/front/for-you/for-you-parts-and-alerts.test.mjs,
  * tests/front/for-you/for-you-choose-and-send.test.mjs, and

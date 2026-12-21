@@ -20,9 +20,9 @@ import { canonicalPath, innerPath, pathFromHash, pathParts } from './core/paths-
 import { isSameThreadPath } from './core/anchor-pure.js';
 import { parseGoPath, resolvedPath, resolvePath } from './core/refs-pure.js';
 import { armNotification, refreshForYou } from './for-you/for-you.js';
-import { openThread } from './thread-list.js';
-import { followThread, setHuman } from './thread.js';
-import { refFromPath } from './documents-screen-pure.js';
+import { openThread } from './threads/thread-list.js';
+import { followThread, setHuman } from './threads/thread.js';
+import { refFromPath } from './documents/documents-screen-pure.js';
 import { startPlans } from './plans/plans.js';
 import { followRevisionActivity, startActivity } from './activity/activity.js';
 import { startSuccessorAuto } from './sessions/auto-handoff.js';

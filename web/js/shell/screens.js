@@ -10,10 +10,10 @@
 import { $, api, clear, h } from '../core/core.js';
 import { POLL_DELAY_MS } from '../core/core-pure.js';
 import { current } from './state.js';
-import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from '../all-documents-pure.js';
+import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from '../documents/all-documents-pure.js';
 import { tn } from '../i18n/i18n-pure.js';
 import { refreshForYou } from '../for-you/for-you.js';
-import { loadThreads, refreshThreads } from '../thread-list.js';
+import { loadThreads, refreshThreads } from '../threads/thread-list.js';
 import { loadMachineScreen } from '../machines/machines.js';
 import { loadSubscriptions } from '../subscriptions/subscriptions.js';
 import { measureRenderedView } from '../core/telemetry.js';
@@ -51,7 +51,7 @@ function loadSceneMod() {
 
 /** Lazy-loads the thread document layer module. */
 function loadDocsMod() {
-  return docsP || (docsP = import('../documents-screen.js').then(
+  return docsP || (docsP = import('../documents/documents-screen.js').then(
     (m) => (docsMod = m),
     (e) => { docsP = null; throw e; },
   ));
@@ -137,7 +137,7 @@ function loadDocuments(full, opts) {
   if (!el) return;
   if (!documentsView) {
     if (!documentsP) {
-      documentsP = import('../all-documents.js').then((m) => {
+      documentsP = import('../documents/all-documents.js').then((m) => {
         clear(el);
         documentsView = m.mount(el, {
           lire: (filePath, options) => api('GET', filePath, undefined, options),

@@ -201,7 +201,7 @@ test('reviewBarLabels uses document wording for read-kind documents and deck wor
 
 test('decks-screen.js and documents-screen.js wire reopen banner, read-only footer, and modal notice', () => {
   const decksSrc = deckScreenSource();   // the screen and the factories cut out of it
-  const docsSrc = fs.readFileSync(STATIC_ROOT + 'documents-screen.js', 'utf8');
+  const docsSrc = fs.readFileSync(STATIC_ROOT + 'documents/documents-screen.js', 'utf8');
 
   assert.match(decksSrc, /threadBannerState\(/);
   assert.match(decksSrc, /threadReopenPath\(tid\)/);

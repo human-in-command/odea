@@ -8,7 +8,7 @@
 import { tp } from './i18n/i18n-pure.js';
 import { api, clear, errorBox, h } from './core/core.js';
 import { renderText } from './messages/messages.js';
-import { archivedDocumentMessage } from './documents-pure.js';
+import { archivedDocumentMessage } from './documents/documents-pure.js';
 import {
   remarkPath, remarkBody, messagesLabel, placeMargin, remarkList, replaceBlock, mergeBlockRemark,
   locate, squeeze, situate, segmentsText, headerBody, isSection, versionsPath, compare,
