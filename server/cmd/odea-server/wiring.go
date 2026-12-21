@@ -22,6 +22,7 @@ import (
 	incidentsapp "odea/server/internal/app/incidents"
 	machinesapp "odea/server/internal/app/machines"
 	messagingapp "odea/server/internal/app/messaging"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	projectsapp "odea/server/internal/app/projects"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
@@ -181,7 +182,7 @@ type services struct {
 	sessions      *sessionapp.Service
 	messaging     *messagingapp.Service
 	content       *contentapp.Service
-	orchestration *app.OrchestrationService
+	orchestration *orchestrationapp.Service
 	projects      *projectsapp.Service
 	ui            *app.UIService
 }
@@ -230,6 +231,53 @@ func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos
 	messagingSvc.SetLogger(logger)
 	messagingSvc.SetLocation(cfg.Location)
 	return messagingSvc
+}
+
+func newOrchestrationService(
+	logger *slog.Logger,
+	clk ports.Clock,
+	repos repositories,
+	st stores,
+	messagingSvc *messagingapp.Service,
+	contentSvc *contentapp.Service,
+) *orchestrationapp.Service {
+	orchestrationSvc := orchestrationapp.NewService(repos.txMgr, orchestrationapp.Stores{
+		ToolAccounts:        repos.orchestration,
+		Installations:       repos.orchestration,
+		InstallAccounts:     repos.orchestration,
+		Launches:            repos.orchestration,
+		LaunchApprovals:     repos.orchestration,
+		Actions:             repos.orchestration,
+		Handoffs:            repos.orchestration,
+		HandoffCore:         repos.orchestration,
+		HandoffContext:      repos.orchestration,
+		HandoffReminders:    repos.orchestration,
+		WarmHibernate:       repos.orchestration,
+		ConnectorConfig:     repos.orchestration,
+		ConnectorBatch:      repos.orchestration,
+		Permissions:         repos.orchestration,
+		PermissionWaits:     repos.orchestration,
+		PermissionLifecycle: repos.orchestration,
+		Reconnect:           repos.orchestration,
+		MachineTokens:       repos.orchestration,
+		Delivery:            repos.orchestration,
+		DeliveryParity:      repos.orchestration,
+		Secrets:             repos.orchestration,
+		Compactions:         repos.orchestration,
+		Levels:              repos.orchestration,
+		LevelsPanel:         repos.orchestration,
+		Authz:               repos.orchestration,
+		Routing:             repos.orchestration,
+		AccountMerge:        repos.orchestration,
+		ProjectMarks:        repos.orchestration,
+		ThreadZDR:           repos.orchestration,
+	}, repos.machine, repos.session, messagingSvc, st.eventBus, clk)
+	messagingSvc.SetHibernatedHandoffWaker(orchestrationSvc)
+	orchestrationSvc.SetContentService(contentSvc)
+	orchestrationSvc.SetSecretKeys(st.secretKeys)
+	orchestrationSvc.SetConductRepository(repos.conduct)
+	orchestrationSvc.SetLogger(logger)
+	return orchestrationSvc
 }
 
 func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos repositories, st stores) services {
@@ -308,14 +356,9 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	contentSvc.SetEventBus(st.eventBus)
 	messagingSvc.SetContentService(contentSvc)
 	contentSvc.SetThreadReadChecker(messagingSvc.CanReadThread)
-	orchestrationSvc := app.NewOrchestrationService(repos.txMgr, repos.orchestration, repos.machine, repos.session, messagingSvc, st.eventBus, clk)
-	messagingSvc.SetHibernatedHandoffWaker(orchestrationSvc)
-	orchestrationSvc.SetContentService(contentSvc)
+	orchestrationSvc := newOrchestrationService(logger, clk, repos, st, messagingSvc, contentSvc)
 	uiSvc := app.NewUIService(repos.ui, clk, ServerVersion)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, orchestrationSvc, uiSvc)
-	orchestrationSvc.SetSecretKeys(st.secretKeys)
-	orchestrationSvc.SetConductRepository(repos.conduct)
-	orchestrationSvc.SetLogger(logger)
 	sessionSvc.SetSpawnAttacher(orchestrationSvc)
 	return services{
 		auth:          authSvc,
@@ -373,6 +416,9 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 	workerSvc.SetExpiredHandoffRescuer(svcs.orchestration)
 
 	metrics := httpx.NewMetrics(func() httpx.DBPoolStats {
+		if pool == nil {
+			return httpx.DBPoolStats{}
+		}
 		ps := pool.Stat()
 		return httpx.DBPoolStats{
 			AcquiredConns: ps.AcquiredConns(),
@@ -423,7 +469,31 @@ func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clo
 	svcs := newServices(cfg, logger, clk, repos, st)
 	worker := newWorker(cfg, clk, logger, pool, repos, svcs, st)
 
-	handler := httpapi.NewRouter(httpapi.Dependencies{
+	handler := httpapi.NewRouter(newHTTPDependencies(
+		cfg, clk, logger, runCtx,
+		func(checkCtx context.Context) error { return pool.Ping(checkCtx) },
+		pool != nil,
+		postgres.NewCommandUsageRepo(pool),
+		repos, svcs, worker, st, build,
+	))
+	return handler, worker.svc, nil
+}
+
+func newHTTPDependencies(
+	cfg config,
+	clk ports.Clock,
+	logger *slog.Logger,
+	runCtx context.Context,
+	readyCheck func(context.Context) error,
+	dbReady bool,
+	cmdUsage ports.CommandUsageRepository,
+	repos repositories,
+	svcs services,
+	worker workerParts,
+	st stores,
+	build buildInfo,
+) httpapi.Dependencies {
+	return httpapi.Dependencies{
 		Version:          build.version,
 		Commit:           build.commit,
 		Clock:            clk,
@@ -431,8 +501,8 @@ func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clo
 		Logger:           logger,
 		Metrics:          worker.metrics,
 		ShutdownCtx:      runCtx,
-		ReadyCheck:       func(checkCtx context.Context) error { return pool.Ping(checkCtx) },
-		DBReady:          pool != nil,
+		ReadyCheck:       readyCheck,
+		DBReady:          dbReady,
 		Auth:             svcs.auth,
 		Enrollment:       svcs.enrollment,
 		Machines:         svcs.machines,
@@ -444,16 +514,15 @@ func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clo
 		UI:               svcs.ui,
 		Incidents:        worker.incidents,
 		Conduct:          repos.conduct,
-		CommandUsage:     postgres.NewCommandUsageRepo(pool),
+		CommandUsage:     cmdUsage,
 		PublicAgentNames: repos.messaging,
 		TeamContexts:     repos.ui,
-		EventBus:         eventBus,
-		Ephemeral:        ephemeral,
+		EventBus:         st.eventBus,
+		Ephemeral:        st.ephemeral,
 		PasskeyRPID:      cfg.PasskeyRPID,
 		PasskeyOrigin:    cfg.PublicURL,
 		PublicURL:        cfg.PublicURL,
 		StaticDir:        cfg.StaticDir,
 		BinariesDir:      cfg.BinariesDir,
-	})
-	return handler, worker.svc, nil
+	}
 }

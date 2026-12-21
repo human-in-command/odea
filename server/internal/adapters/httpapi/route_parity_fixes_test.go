@@ -26,6 +26,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 func TestStaticSPARootsAndGuestSubpaths(t *testing.T) {
@@ -156,7 +157,7 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 	sessSvc := newTestSessionService(txMgr, sessRepo, eph, clk, "test")
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	projSvc := newTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")

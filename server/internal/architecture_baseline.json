@@ -1,19 +1,7 @@
 {
   "app_ports_assertions": {
-    "server/internal/app/config_drift.go": 0,
-    "server/internal/app/connector_batch.go": 0,
-    "server/internal/app/handoff_service.go": 0,
-    "server/internal/app/levels_panel.go": 0,
-    "server/internal/app/levels_panel_models.go": 0,
-    "server/internal/app/orchestration_runtime_service.go": 0,
-    "server/internal/app/orchestration_service.go": 0,
-    "server/internal/app/permission_lifecycle.go": 0,
-    "server/internal/app/project_marks.go": 0,
-    "server/internal/app/spawn_suspension.go": 0,
     "server/internal/app/stuck_detector.go": 0,
-    "server/internal/app/task_delivery_service.go": 0,
     "server/internal/app/thread_zdr.go": 0,
-    "server/internal/app/turn_failure.go": 0,
     "server/internal/app/ui_service.go": 0,
     "server/internal/app/worker_service.go": 0
   },
@@ -180,9 +168,9 @@
     "connector/internal/v3fake/v3fake.go": 9
   },
   "connector_untyped_maps_total": 124,
-  "flat_app_files": 96,
-  "flat_httpapi_files": 104,
-  "flat_ports_files": 42,
+  "flat_app_files": 48,
+  "flat_httpapi_files": 93,
+  "flat_ports_files": 37,
   "forbidden_imports": {},
   "french_identifiers": {
     "connector/cmd/odea/connector_service.go": 0,
@@ -219,8 +207,6 @@
     "server/internal/adapters/httpapi/for_you_threads.go": 0,
     "server/internal/adapters/httpapi/handlers.go": 0,
     "server/internal/adapters/httpapi/handlers_command_usage.go": 0,
-    "server/internal/adapters/httpapi/handlers_handoffs.go": 0,
-    "server/internal/adapters/httpapi/handlers_orchestration.go": 0,
     "server/internal/adapters/httpapi/handlers_ui.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_actions_types.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_auth_factors.go": 0,
@@ -259,7 +245,6 @@
     "server/internal/adapters/httpapi/handlers_ui_thread_settings.go": 0,
     "server/internal/adapters/httpapi/human_agent.go": 0,
     "server/internal/adapters/httpapi/launch_weight.go": 0,
-    "server/internal/adapters/httpapi/levels_panel.go": 0,
     "server/internal/adapters/httpapi/machine_browse.go": 0,
     "server/internal/adapters/httpapi/machine_launch_scope.go": 0,
     "server/internal/adapters/httpapi/overview_context.go": 0,
@@ -292,7 +277,6 @@
   },
   "httpapi_sql_total": 0,
   "httpapi_untyped_maps": {
-    "server/internal/adapters/httpapi/capabilities_ingest.go": 0,
     "server/internal/adapters/httpapi/data_marks.go": 0,
     "server/internal/adapters/httpapi/ephemeral_wiring.go": 0,
     "server/internal/adapters/httpapi/for_you_build.go": 0,
@@ -302,9 +286,7 @@
     "server/internal/adapters/httpapi/for_you_sessions.go": 0,
     "server/internal/adapters/httpapi/handlers.go": 0,
     "server/internal/adapters/httpapi/handlers_command_usage.go": 0,
-    "server/internal/adapters/httpapi/handlers_handoffs.go": 0,
     "server/internal/adapters/httpapi/handlers_machine_actions.go": 0,
-    "server/internal/adapters/httpapi/handlers_orchestration.go": 0,
     "server/internal/adapters/httpapi/handlers_tool_account_actions.go": 0,
     "server/internal/adapters/httpapi/handlers_ui.go": 0,
     "server/internal/adapters/httpapi/handlers_ui_actions_types.go": 0,
@@ -345,7 +327,6 @@
     "server/internal/adapters/httpapi/httpx/quota_readable.go": 9,
     "server/internal/adapters/httpapi/httpx/system_events.go": 2,
     "server/internal/adapters/httpapi/launch_weight.go": 0,
-    "server/internal/adapters/httpapi/levels_panel.go": 0,
     "server/internal/adapters/httpapi/machine_browse.go": 0,
     "server/internal/adapters/httpapi/machine_launch_scope.go": 0,
     "server/internal/adapters/httpapi/messaging/handoff_lines.go": 2,
@@ -401,19 +382,15 @@
     "server/internal/adapters/postgres/delivery_repo.go": 267,
     "server/internal/adapters/postgres/warm_hibernate_repo.go": 147,
     "server/internal/adapters/postgres/worker_repo_handoffs.go": 124,
-    "server/internal/app/config_drift.go": 122,
     "server/internal/app/content/content_attachments.go": 123,
-    "server/internal/app/handoff_service.go": 234,
     "server/internal/app/machines/enrollment_service.go": 164,
-    "server/internal/app/task_delivery_service.go": 204,
-    "server/internal/app/turn_failure.go": 260
+    "server/internal/app/orchestration/config_drift.go": 122
   },
   "ports_oversized_interfaces": {
-    "OrchestrationRepository": 153,
     "UIRepository": 228,
     "WorkerRepository": 76
   },
-  "ports_oversized_interfaces_count": 3,
+  "ports_oversized_interfaces_count": 2,
   "server_regexp_calls": {
     "server/internal/adapters/httpapi/auth/handlers_onboarding.go": 4,
     "server/internal/adapters/httpapi/content/handlers_content_attachments_media.go": 2,

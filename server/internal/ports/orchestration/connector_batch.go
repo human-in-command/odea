@@ -1,0 +1,29 @@
+package orchestration
+
+import (
+	"context"
+
+	"odea/server/internal/domain"
+)
+
+// ConnectorSessionGuard is the minimal session state a connector batch needs to
+// accept or refuse an item: existence, owning machine, ended state and the
+// previously recorded context_used (for compaction detection).
+type ConnectorSessionGuard struct {
+	SessionID   int64
+	MachineID   int64
+	Ended       bool
+	ContextUsed *int
+	Model       string
+	Reasoning   string
+}
+
+// ConnectorBatchRepository is the set-based persistence used by the connector
+// metrics and activity routes. Batches must not contain duplicate sessions.
+type ConnectorBatchRepository interface {
+	// GetConnectorSessionGuards returns a guard per existing session ID;
+	// unknown IDs are absent from the map.
+	GetConnectorSessionGuards(ctx context.Context, sessionIDs []int64) (map[int64]ConnectorSessionGuard, error)
+	UpsertSessionMetricsBatch(ctx context.Context, recs []domain.SessionMetricRecord) error
+	UpsertActivityMinutesBatch(ctx context.Context, recs []domain.ActivityMinuteRecord) error
+}

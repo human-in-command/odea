@@ -8,10 +8,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-var _ ports.OrchestrationRoutingRepository = (*OrchestrationRepo)(nil)
+var _ orchestrationports.RoutingRepository = (*OrchestrationRepo)(nil)
 
 func (r *OrchestrationRepo) FindActiveOwnedMachineIDByName(ctx context.Context, ownerUserID int64, name string) (int64, error) {
 	var id int64
@@ -29,7 +29,7 @@ func (r *OrchestrationRepo) FindActiveOwnedMachineIDByName(ctx context.Context, 
 	return id, err
 }
 
-func (r *OrchestrationRepo) ListSessionPathCandidates(ctx context.Context, canAdmin bool, ownerUserID int64, code, handle string) ([]ports.SessionPathCandidateRow, error) {
+func (r *OrchestrationRepo) ListSessionPathCandidates(ctx context.Context, canAdmin bool, ownerUserID int64, code, handle string) ([]orchestrationports.SessionPathCandidateRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT s.id, a.name || '@' || m.name, s.code, COALESCE(s.role, ''),
 			       LOWER(s.code) = LOWER($3), s.ended_at IS NULL
@@ -47,9 +47,9 @@ func (r *OrchestrationRepo) ListSessionPathCandidates(ctx context.Context, canAd
 		return nil, fmt.Errorf("resolve session %q: %w", code, err)
 	}
 	defer rows.Close()
-	var out []ports.SessionPathCandidateRow
+	var out []orchestrationports.SessionPathCandidateRow
 	for rows.Next() {
-		var c ports.SessionPathCandidateRow
+		var c orchestrationports.SessionPathCandidateRow
 		if err := rows.Scan(&c.ID, &c.Handle, &c.Code, &c.Role, &c.ByCode, &c.IsLive); err != nil {
 			return nil, fmt.Errorf("scan session candidate: %w", err)
 		}

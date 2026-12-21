@@ -21,6 +21,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
 )
 
@@ -104,7 +105,7 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	uiRepo := postgres.NewUIRepo(pool)
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
 		Users:          authRepo,

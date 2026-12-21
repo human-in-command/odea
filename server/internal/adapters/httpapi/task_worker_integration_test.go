@@ -15,9 +15,9 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
+	"odea/server/internal/testorchestration"
 )
 
 func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
@@ -59,7 +59,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-task-worker")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
-	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))

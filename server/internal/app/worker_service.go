@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -170,12 +171,12 @@ type pendingMachineEvent struct {
 // end-without-thread, silent launches, deck filing breadcrumbs) and the
 // 10-minute periodic sweeper (thread freshness, idle sessions, orphan actions,
 // handoffs, invitations, availabilities, and retention purges).
-// WarmHibernateOrchestrator is the subset of OrchestrationService used by
+// WarmHibernateOrchestrator is the subset of orchestrationapp.Service used by
 // WorkerService to request warm hibernation handoffs, wake hibernated
 // handoffs when scheduled wakeups fire, and end sleeping sessions the
 // end-without-thread loop has kept waiting through its grace period.
 type WarmHibernateOrchestrator interface {
-	RequestHandoff(ctx context.Context, actor domain.Actor, sessionID int64, in RequestHandoffInput) (domain.Handoff, error)
+	RequestHandoff(ctx context.Context, actor domain.Actor, sessionID int64, in orchestrationapp.RequestHandoffInput) (domain.Handoff, error)
 	WakeHibernatedHandoffsForThread(ctx context.Context, threadID int64, excludeSessionID *int64) (int, error)
 	GetDeliverySessionStates(ctx context.Context, sessionIDs []int64) (map[int64]domain.DeliverySessionState, error)
 	// EndSleepingSession ends a sleeping session on behalf of the
@@ -194,8 +195,8 @@ type WorkerService struct {
 	cfg                 WorkerConfig
 	stuck               *StuckSessionDetector
 	warmHibernate       WarmHibernateOrchestrator
-	handoffRescuer      ExpiredHandoffRescuer
-	handoffNoteReminder HandoffNoteReminderSweeper
+	handoffRescuer      orchestrationapp.ExpiredHandoffRescuer
+	handoffNoteReminder orchestrationapp.HandoffNoteReminderSweeper
 
 	mu                   sync.Mutex
 	creditAlertsSent     map[creditAlertKey]time.Time
@@ -224,12 +225,12 @@ func (s *WorkerService) SetWarmHibernateOrchestrator(o WarmHibernateOrchestrator
 // expired manual handoffs still waiting for a handoff note. The same service
 // sweeps due handoff-note reminders (#858), so it is attached here too when
 // it implements that sweep.
-func (s *WorkerService) SetExpiredHandoffRescuer(r ExpiredHandoffRescuer) {
+func (s *WorkerService) SetExpiredHandoffRescuer(r orchestrationapp.ExpiredHandoffRescuer) {
 	if s == nil {
 		return
 	}
 	s.handoffRescuer = r
-	if sweeper, ok := r.(HandoffNoteReminderSweeper); ok {
+	if sweeper, ok := r.(orchestrationapp.HandoffNoteReminderSweeper); ok {
 		s.handoffNoteReminder = sweeper
 	}
 }

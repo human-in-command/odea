@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
 // loadExhaustedQuotasAndPausedAccounts reads exhausted quota windows and
@@ -118,7 +118,7 @@ func loadExhaustedQuotasAndPausedAccounts(
 func (r *OrchestrationRepo) GetOwnerCreditAndSuspensionStates(
 	ctx context.Context,
 	ownerUserID int64,
-	sessions []ports.DeliverySessionCreditInput,
+	sessions []orchestrationports.DeliverySessionCreditInput,
 	instProvByMachineTool map[int64]map[string]string,
 ) (map[int64]domain.DeliverySessionState, error) {
 	out := make(map[int64]domain.DeliverySessionState, len(sessions))

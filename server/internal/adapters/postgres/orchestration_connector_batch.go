@@ -8,15 +8,15 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-var _ ports.ConnectorBatchRepository = (*OrchestrationRepo)(nil)
+var _ orchestrationports.ConnectorBatchRepository = (*OrchestrationRepo)(nil)
 
 // GetConnectorSessionGuards loads machine, ended state and last context_used for
 // many sessions in one query.
-func (r *OrchestrationRepo) GetConnectorSessionGuards(ctx context.Context, sessionIDs []int64) (map[int64]ports.ConnectorSessionGuard, error) {
-	out := make(map[int64]ports.ConnectorSessionGuard, len(sessionIDs))
+func (r *OrchestrationRepo) GetConnectorSessionGuards(ctx context.Context, sessionIDs []int64) (map[int64]orchestrationports.ConnectorSessionGuard, error) {
+	out := make(map[int64]orchestrationports.ConnectorSessionGuard, len(sessionIDs))
 	if len(sessionIDs) == 0 {
 		return out, nil
 	}
@@ -34,7 +34,7 @@ func (r *OrchestrationRepo) GetConnectorSessionGuards(ctx context.Context, sessi
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var g ports.ConnectorSessionGuard
+		var g orchestrationports.ConnectorSessionGuard
 		if err := rows.Scan(&g.SessionID, &g.MachineID, &g.Ended, &g.ContextUsed, &g.Model, &g.Reasoning); err != nil {
 			return nil, fmt.Errorf("scan connector session guard: %w", err)
 		}

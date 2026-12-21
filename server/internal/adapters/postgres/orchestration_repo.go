@@ -11,19 +11,37 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 	"strings"
 	"time"
 )
 
-// OrchestrationRepo implements ports.OrchestrationRepository backed by PostgreSQL.
+// OrchestrationRepo implements the orchestration domain port interfaces backed by PostgreSQL.
 type OrchestrationRepo struct {
 	pool  *pgxpool.Pool
 	clock ports.Clock
 }
 
-var _ ports.OrchestrationRepository = (*OrchestrationRepo)(nil)
-var _ ports.OrchestrationAuthzRepository = (*OrchestrationRepo)(nil)
-var _ ports.OrchestrationLevelRepository = (*OrchestrationRepo)(nil)
+var (
+	_ orchestrationports.ToolAccountRepository             = (*OrchestrationRepo)(nil)
+	_ orchestrationports.InstallationRepository            = (*OrchestrationRepo)(nil)
+	_ orchestrationports.InstallationAccountsRepository    = (*OrchestrationRepo)(nil)
+	_ orchestrationports.LaunchRepository                  = (*OrchestrationRepo)(nil)
+	_ orchestrationports.LaunchApprovalRepository          = (*OrchestrationRepo)(nil)
+	_ orchestrationports.ActionRepository                  = (*OrchestrationRepo)(nil)
+	_ orchestrationports.HandoffCoreRepository             = (*OrchestrationRepo)(nil)
+	_ orchestrationports.ConnectorConfigRepository         = (*OrchestrationRepo)(nil)
+	_ orchestrationports.PermissionRepository              = (*OrchestrationRepo)(nil)
+	_ orchestrationports.ReconnectRepository               = (*OrchestrationRepo)(nil)
+	_ orchestrationports.MachineTokenRepository            = (*OrchestrationRepo)(nil)
+	_ orchestrationports.DeliveryRepository                = (*OrchestrationRepo)(nil)
+	_ orchestrationports.ConnectorDeliveryParityRepository = (*OrchestrationRepo)(nil)
+	_ orchestrationports.CompactionLifecycleRepository     = (*OrchestrationRepo)(nil)
+	_ orchestrationports.OrchestrationLevelRepository      = (*OrchestrationRepo)(nil)
+	_ orchestrationports.AuthzRepository                   = (*OrchestrationRepo)(nil)
+	_ ports.ProjectMarksRepository                         = (*OrchestrationRepo)(nil)
+	_ ports.ThreadZDRRepository                            = (*OrchestrationRepo)(nil)
+)
 
 // NewOrchestrationRepo creates an OrchestrationRepo bound to pool.
 func NewOrchestrationRepo(pool *pgxpool.Pool) *OrchestrationRepo {

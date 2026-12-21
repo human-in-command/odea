@@ -21,6 +21,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	"odea/server/internal/testorchestration"
 )
 
 type quotasTestClock struct {
@@ -78,7 +79,7 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
@@ -434,7 +435,7 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
@@ -843,7 +844,7 @@ func TestQuotaReadableStructuredCodesParity(t *testing.T) {
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
@@ -1029,7 +1030,7 @@ func TestUIQuotasOmitsElapsedResetWindows(t *testing.T) {
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")

@@ -15,11 +15,13 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
+	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
 )
 
@@ -171,7 +173,7 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 	bus := &auditBus{}
 
 	msgSvc := newTestMessagingService(txMgr, msgRepo, authRepo, bus, clk)
-	orchSvc := NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	sessSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
 		Lifecycle:    sessRepo,
 		Queries:      sessRepo,
@@ -260,7 +262,7 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 	}
 
 	// 1. Request handoff then deposit handoff note.
-	handoff, err := orchSvc.RequestHandoff(ctx, machActor, predSessionID, RequestHandoffInput{
+	handoff, err := orchSvc.RequestHandoff(ctx, machActor, predSessionID, orchestrationapp.RequestHandoffInput{
 		Reason: "Context full",
 	})
 	if err != nil {
@@ -378,7 +380,7 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 		t.Fatalf("enable auto_successor: %v", err)
 	}
 	highCtx := 250000
-	acks, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []ConnectorSessionMetricInput{
+	acks, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
 		{SessionID: predSessionID, ContextUsed: &highCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -395,7 +397,7 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 	`, succID, agentID, userID, clk.now.Add(-10*time.Minute)); err != nil {
 		t.Fatalf("insert abandoned handoff: %v", err)
 	}
-	acks2, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []ConnectorSessionMetricInput{
+	acks2, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
 		{SessionID: succID, ContextUsed: &highCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {

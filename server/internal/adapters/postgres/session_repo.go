@@ -15,6 +15,7 @@ import (
 
 	"odea/server/internal/domain"
 	authports "odea/server/internal/ports/auth"
+	orchestrationports "odea/server/internal/ports/orchestration"
 	sessionports "odea/server/internal/ports/session"
 	"odea/shared/apiv3"
 )
@@ -25,9 +26,10 @@ type SessionRepo struct {
 }
 
 var (
-	_ sessionports.Lifecycle  = (*SessionRepo)(nil)
-	_ sessionports.Queries    = (*SessionRepo)(nil)
-	_ authports.SessionLookup = (*SessionRepo)(nil)
+	_ sessionports.Lifecycle          = (*SessionRepo)(nil)
+	_ sessionports.Queries            = (*SessionRepo)(nil)
+	_ authports.SessionLookup         = (*SessionRepo)(nil)
+	_ orchestrationports.SessionStore = (*SessionRepo)(nil)
 )
 
 // NewSessionRepo creates a SessionRepo bound to pool.

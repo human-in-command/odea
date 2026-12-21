@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -80,7 +80,7 @@ func (rt *Router) handleUIHandoffsBatch(w http.ResponseWriter, r *http.Request) 
 			results = append(results, uiHandoffBatchResult{SessionID: sid, Status: 500, Reason: "orchestration not configured"})
 			continue
 		}
-		h, err := rt.deps.Orchestration.RequestHandoff(r.Context(), actor, sid, app.RequestHandoffInput{})
+		h, err := rt.deps.Orchestration.RequestHandoff(r.Context(), actor, sid, orchestrationapp.RequestHandoffInput{})
 		if err != nil {
 			refusedCount++
 			results = append(results, uiHandoffBatchResult{SessionID: sid, Status: httpStatusFromErr(err), Reason: err.Error()})

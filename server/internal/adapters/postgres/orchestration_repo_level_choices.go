@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
 // Per-level model choices storage (user_level_model_choices, #838). New small
@@ -48,7 +48,7 @@ func (r *OrchestrationRepo) ListUserLevelModelChoices(ctx context.Context, owner
 // UpsertUserLevelModelChoices writes the owner's per-level choices: resetKeys are
 // deleted first ("restore"), then each choice is upserted — model_id ” stored as
 // is means "no model at this level". Old user_level_overrides rows are untouched.
-func (r *OrchestrationRepo) UpsertUserLevelModelChoices(ctx context.Context, ownerUserID int64, choices []domain.LevelModelChoice, resetKeys []ports.LevelChoiceKey, now time.Time) error {
+func (r *OrchestrationRepo) UpsertUserLevelModelChoices(ctx context.Context, ownerUserID int64, choices []domain.LevelModelChoice, resetKeys []orchestrationports.LevelChoiceKey, now time.Time) error {
 	if ownerUserID <= 0 {
 		return nil
 	}

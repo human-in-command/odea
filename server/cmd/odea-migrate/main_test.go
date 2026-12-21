@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"odea/server/internal/testmessaging"
+	"odea/server/internal/testorchestration"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -875,7 +876,7 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		UIDocActions:      contentRepo,
 		UIDocReads:        contentRepo,
 	}, objStore, clk, ring)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
 	projSvc := projectsapp.NewService(txMgr, projectsapp.Stores{
 		Projects:     projRepo,
 		Repositories: projRepo,

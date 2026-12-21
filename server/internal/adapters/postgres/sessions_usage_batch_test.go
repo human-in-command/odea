@@ -10,7 +10,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/dbtrace"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 	"odea/server/internal/testpg"
 )
 
@@ -222,9 +222,9 @@ func TestUISessionsAndCreditStateBoundsQueriesAndKeepsNullSpawn(t *testing.T) {
 	if len(installs) != 1 || installs[0].AccountProvider != "anthropic" {
 		t.Fatalf("unexpected installations: %+v", installs)
 	}
-	creditInputs := make([]ports.DeliverySessionCreditInput, 0, len(rows))
+	creditInputs := make([]orchestrationports.DeliverySessionCreditInput, 0, len(rows))
 	for _, r := range rows {
-		creditInputs = append(creditInputs, ports.DeliverySessionCreditInput{
+		creditInputs = append(creditInputs, orchestrationports.DeliverySessionCreditInput{
 			SessionID: r.ID, MachineID: r.MachineID, Adapter: r.Adapter,
 			AgentType: r.AgentType, Model: "claude-sonnet-5-5", LinkedProvider: r.AccountProvider,
 		})

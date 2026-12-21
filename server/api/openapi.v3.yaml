@@ -162,7 +162,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TerminateLaunchActionResponseJSON'
+                $ref: '#/components/schemas/OrchestrationTerminateLaunchActionResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1328,7 +1328,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectorChoicesResponseJSON'
+                $ref: '#/components/schemas/OrchestrationConnectorChoicesResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1487,7 +1487,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectorQuotasResponseJSON'
+                $ref: '#/components/schemas/OrchestrationConnectorQuotasResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2037,7 +2037,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PutToolConnectionsResponseJSON'
+                $ref: '#/components/schemas/OrchestrationPutToolConnectionsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2106,7 +2106,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectorWaitResponseJSON'
+                $ref: '#/components/schemas/OrchestrationConnectorWaitResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3967,7 +3967,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3995,7 +3995,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4045,7 +4045,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeliverTaskResponseJSON'
+                $ref: '#/components/schemas/OrchestrationDeliverTaskResponseJSON'
         '409':
           description: Output does not match task_contract output_schema or session has no task contract (session stays alive)
           content:
@@ -4218,7 +4218,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SetSessionEffortResponseJSON'
+                $ref: '#/components/schemas/OrchestrationSetSessionEffortResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4244,7 +4244,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HandoffRequestResponseJSON'
+                $ref: '#/components/schemas/OrchestrationHandoffRequestResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4279,7 +4279,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HandoffDepositResponseJSON'
+                $ref: '#/components/schemas/OrchestrationHandoffDepositResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4448,7 +4448,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HandoffRequestResponseJSON'
+                $ref: '#/components/schemas/OrchestrationHandoffRequestResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4477,7 +4477,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TerminateSessionResponseJSON'
+                $ref: '#/components/schemas/OrchestrationTerminateSessionResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7125,7 +7125,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8209,7 +8209,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9214,7 +9214,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListUIHandoffsResponseJSON'
+                $ref: '#/components/schemas/OrchestrationListUIHandoffsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9272,7 +9272,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MarkHandoffSeenResponseJSON'
+                $ref: '#/components/schemas/OrchestrationMarkHandoffSeenResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9881,7 +9881,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ModelSelectionViewJSON'
+                $ref: '#/components/schemas/OrchestrationModelSelectionViewJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9937,7 +9937,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ModelSelectionViewJSON'
+                $ref: '#/components/schemas/OrchestrationModelSelectionViewJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9970,7 +9970,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LevelsPanelJSON'
+                $ref: '#/components/schemas/OrchestrationLevelsPanelJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10523,7 +10523,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DecidePermissionResponseJSON'
+                $ref: '#/components/schemas/OrchestrationDecidePermissionResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11674,7 +11674,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListUIHandoffsResponseJSON'
+                $ref: '#/components/schemas/OrchestrationListUIHandoffsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11723,7 +11723,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11745,7 +11745,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11881,7 +11881,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HandoffRequestResponseJSON'
+                $ref: '#/components/schemas/OrchestrationHandoffRequestResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11951,7 +11951,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TerminateSessionResponseJSON'
+                $ref: '#/components/schemas/OrchestrationTerminateSessionResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15816,7 +15816,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -16042,7 +16042,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListUIToolAccountsResponseJSON'
+                $ref: '#/components/schemas/OrchestrationListUIToolAccountsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -25666,7 +25666,7 @@ components:
           $ref: '#/components/schemas/AvailabilityItemJSON'
         launch:
           anyOf:
-            - $ref: '#/components/schemas/LaunchResultJSON'
+            - $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
             - type: 'null'
     BreadcrumbResponse:
       description: breadcrumbResponse is one breadcrumb on the wire. Fields follow the sorted JSON names, the order the former map encoder used.
@@ -25866,105 +25866,6 @@ components:
             - requested
         type:
           type: string
-    ConnectorChoicesResponseJSON:
-      type: object
-      required:
-        - ok
-        - repositories
-        - roots
-        - tool_accounts
-        - tools
-        - trusted_roots
-        - version
-      properties:
-        ok:
-          type: boolean
-        repositories:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-        roots:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-        tool_accounts:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-        tools:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-        trusted_roots:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-        version:
-          type: string
-    ConnectorQuotasResponseJSON:
-      type: object
-      required:
-        - items
-        - quotas
-      properties:
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3QuotaWindow'
-        quotas:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3QuotaWindow'
-    ConnectorWaitResponseJSON:
-      type: object
-      required:
-        - actions
-        - rejected
-        - server_time
-        - sessions
-        - to_reread
-        - woken
-      properties:
-        actions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3Action'
-        rejected:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3ConnectorWaitRejected'
-        served_version:
-          type: string
-        server_time:
-          type: string
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3ConnectorWaitSessionPage'
-        to_reread:
-          type: boolean
-        woken:
-          type: boolean
     ContentApproveGatewayProposalResponse:
       description: approveGatewayProposalResponse is returned when approving a gateway proposal. Both fields are always present.
       type: object
@@ -29245,46 +29146,6 @@ components:
           type: integer
         value:
           type: string
-    DecidePermissionResponseJSON:
-      type: object
-      required:
-        - decided_at
-        - decision
-        - id
-        - reason
-        - request_id
-        - state
-      properties:
-        decided_at:
-          type:
-            - string
-            - 'null'
-        decision:
-          type:
-            - string
-            - 'null'
-          enum:
-            - allow
-            - deny
-            - null
-        id:
-          type: integer
-        reason:
-          type:
-            - string
-            - 'null'
-        request_id:
-          type: string
-        state:
-          type: string
-          enum:
-            - allowed
-            - answered_elsewhere
-            - cancelled
-            - denied
-            - expired
-            - open
-            - withdrawn
     DeckInboxItemJSON:
       type: object
       required:
@@ -29555,29 +29416,6 @@ components:
             - 'null'
           items:
             type: string
-    DeliverTaskResponseJSON:
-      type: object
-      required:
-        - message
-        - message_id
-        - status
-        - thread_id
-      properties:
-        message:
-          $ref: '#/components/schemas/MessageJSON'
-        message_id:
-          type: integer
-        status:
-          type: string
-          enum:
-            - blocked
-            - delivered
-        termination:
-          $ref: '#/components/schemas/Apiv3Action'
-        termination_action_id:
-          type: integer
-        thread_id:
-          type: integer
     DomainAccountQuotaDelta:
       type: object
       required:
@@ -32795,137 +32633,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/RefusalCount'
-    HandoffDepositResponseJSON:
-      type: object
-      required:
-        - handoff
-        - line
-      properties:
-        action:
-          $ref: '#/components/schemas/Apiv3Action'
-        handoff:
-          $ref: '#/components/schemas/HandoffJSON'
-        line:
-          type: string
-    HandoffFeedbackJSON:
-      type: object
-      required:
-        - state
-      properties:
-        deadline:
-          type: string
-        returned_at:
-          type: string
-        state:
-          type: string
-          enum:
-            - expected
-            - returned
-            - silent
-    HandoffJSON:
-      type: object
-      required:
-        - abandoned_at
-        - action_id
-        - agent_id
-        - deposited_at
-        - done_at
-        - due_at
-        - handoff_note
-        - id
-        - reason
-        - requested_at
-        - requester_handle
-        - requester_kind
-        - seen_at
-        - session_id
-        - state
-        - successor_session_id
-        - trigger_kind
-      properties:
-        abandoned_at:
-          type:
-            - string
-            - 'null'
-        action_id:
-          type:
-            - integer
-            - 'null'
-        agent_id:
-          type: integer
-        deposited_at:
-          type:
-            - string
-            - 'null'
-        done_at:
-          type:
-            - string
-            - 'null'
-        due_at:
-          type:
-            - string
-            - 'null'
-        feedback:
-          $ref: '#/components/schemas/HandoffFeedbackJSON'
-        handoff_note:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        reason:
-          type:
-            - string
-            - 'null'
-        requested_at:
-          type: string
-        requester_handle:
-          type: string
-        requester_kind:
-          type: string
-          enum:
-            - agent
-            - human
-            - operator
-        seen_at:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type: integer
-        state:
-          type: string
-          enum:
-            - abandoned
-            - done
-            - handoff_note
-            - hibernated
-            - launch
-        successor_session_id:
-          type:
-            - integer
-            - 'null'
-        trigger_kind:
-          type: string
-          enum:
-            - auto
-            - hibernate
-            - manual
-    HandoffRequestResponseJSON:
-      type: object
-      required:
-        - handoff
-        - id
-        - line
-      properties:
-        handoff:
-          $ref: '#/components/schemas/HandoffJSON'
-        id:
-          type: integer
-        level_fallback:
-          $ref: '#/components/schemas/LevelFallbackJSON'
-        line:
-          type: string
     IncidentsAcceptedJSON:
       type: object
       required:
@@ -33257,59 +32964,6 @@ components:
             - 'null'
           items:
             type: string
-    LaunchResultJSON:
-      type: object
-      required:
-        - action
-        - action_id
-        - id
-        - model
-        - rank
-        - state
-        - tool
-      properties:
-        account_label:
-          type: string
-        action:
-          $ref: '#/components/schemas/Apiv3Action'
-        action_id:
-          type: integer
-        attached_docs:
-          type: array
-          items:
-            $ref: '#/components/schemas/Apiv3AttachedDocSummary'
-        brief_message_id:
-          type: integer
-        effort:
-          type: string
-        id:
-          type: integer
-        level_fallback:
-          $ref: '#/components/schemas/LevelFallbackJSON'
-        model:
-          type: string
-        provider:
-          type: string
-        rank:
-          type: integer
-        state:
-          type: string
-          enum:
-            - cancelled
-            - done
-            - failed
-            - in_progress
-            - rejected
-            - requested
-        task_contract:
-          $ref: '#/components/schemas/Apiv3TaskContract'
-        thread_id:
-          type: integer
-        tool:
-          type: string
-        warning:
-          description: What the data marks say of the thread the session joins.
-          type: string
     LaunchUnavailableOfferJSON:
       type: object
       properties:
@@ -33331,526 +32985,6 @@ components:
           type: string
         tool:
           type: string
-    LevelFallbackJSON:
-      description: Present when the requested level could not be served.
-      type: object
-      required:
-        - line
-        - obtained
-        - reason
-        - requested
-      properties:
-        line:
-          type: string
-        obtained:
-          type: string
-        reason:
-          type: string
-        requested:
-          type: string
-    LevelsPanelAccountJSON:
-      type: object
-      required:
-        - billing_tier
-        - filling
-        - history
-        - id
-        - label
-        - order
-        - pace
-        - provider
-        - resets_at
-        - retry_at
-        - retry_attempt
-        - retry_reason
-        - state
-        - trend_24h
-        - used
-        - weight
-      properties:
-        billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        filling:
-          description: How full its fullest window is, 0 to 100; null without a reading.
-          type:
-            - number
-            - 'null'
-        history:
-          description: Filling over the last 7 days, oldest first; null where nothing was measured.
-          type:
-            - array
-            - 'null'
-          items:
-            type:
-              - number
-              - 'null'
-        id:
-          description: One of the accounts of the provider; what is set on it holds for all.
-          type: integer
-        label:
-          type: string
-        order:
-          type:
-            - integer
-            - 'null'
-        pace:
-          description: Credit left to spend relative to time left before reset on its longest window (1 = on pace, >1 = room to spend, <1 = going too fast); null without a reading.
-          type:
-            - number
-            - 'null'
-        provider:
-          type: string
-        resets_at:
-          type:
-            - string
-            - 'null'
-        retry_at:
-          type:
-            - string
-            - 'null'
-        retry_attempt:
-          type: integer
-        retry_reason:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - active
-            - manual_only
-            - suspended
-        trend_24h:
-          type:
-            - number
-            - 'null'
-        used:
-          type:
-            - number
-            - 'null'
-        weight:
-          description: How often the owner wants it picked against the others.
-          type: string
-          enum:
-            - less
-            - more
-            - normal
-    LevelsPanelCandidateJSON:
-      type: object
-      required:
-        - billing_tier
-        - effort
-        - eligible
-        - filling
-        - model
-        - overridden
-        - pace
-        - provider
-        - reason
-        - retry_at
-        - retry_attempt
-        - retry_reason
-        - saturated
-        - selected
-        - tool
-      properties:
-        billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        effort:
-          type: string
-        eligible:
-          type: boolean
-        filling:
-          type:
-            - number
-            - 'null'
-        model:
-          type: string
-        overridden:
-          type: boolean
-        pace:
-          type:
-            - number
-            - 'null'
-        provider:
-          type: string
-        reason:
-          type: string
-        retry_at:
-          type:
-            - string
-            - 'null'
-        retry_attempt:
-          type: integer
-        retry_reason:
-          type:
-            - string
-            - 'null'
-        saturated:
-          type: boolean
-        selected:
-          type: boolean
-        tool:
-          type: string
-    LevelsPanelChoiceItemJSON:
-      description: levelsPanelChoiceItemJSON is one stored per-level model choice (#838); model_id "" means "no model at this level".
-      type: object
-      required:
-        - model_id
-        - provider
-        - rank
-        - tool
-      properties:
-        model_id:
-          type: string
-        provider:
-          type: string
-        rank:
-          type: integer
-        tool:
-          type: string
-    LevelsPanelChoiceJSON:
-      type: object
-      required:
-        - effort
-        - model
-        - provider
-        - rank
-        - tool
-      properties:
-        effort:
-          type: string
-        model:
-          type: string
-        provider:
-          type: string
-        rank:
-          type: integer
-        tool:
-          type: string
-    LevelsPanelHandoffJSON:
-      type: object
-      required:
-        - at
-        - from
-        - id
-        - name
-        - session_id
-        - thread_id
-        - to
-        - trigger
-      properties:
-        at:
-          type: string
-        from:
-          $ref: '#/components/schemas/LevelsPanelModelEffortJSON'
-        id:
-          type: integer
-        name:
-          type: string
-        session_id:
-          type:
-            - integer
-            - 'null'
-        thread_id:
-          type:
-            - integer
-            - 'null'
-        to:
-          $ref: '#/components/schemas/LevelsPanelModelEffortJSON'
-        trigger:
-          type: string
-          enum:
-            - auto
-            - hibernate
-            - manual
-    LevelsPanelJSON:
-      type: object
-      required:
-        - accounts
-        - choices
-        - evaluated_at
-        - handoffs
-        - launches
-        - levels
-        - models
-        - next_launch
-        - sessions
-      properties:
-        accounts:
-          description: The subscriptions, in the order they are picked.
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/LevelsPanelAccountJSON'
-        choices:
-          description: Choices are the owner's stored per-level model choices (#838).
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/LevelsPanelChoiceItemJSON'
-        evaluated_at:
-          type: string
-        handoffs:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/LevelsPanelHandoffJSON'
-        launches:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/LevelsPanelLaunchJSON'
-        levels:
-          description: The cognitive levels, ascending, as a launch would be arbitrated now.
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/LevelsPanelLevelJSON'
-        models:
-          description: The models the machines offer, with the level each serves.
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/LevelsPanelModelJSON'
-        next_launch:
-          description: The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project; null when nothing can be started.
-          anyOf:
-            - $ref: '#/components/schemas/LevelsPanelNextLaunchJSON'
-            - type: 'null'
-        sessions:
-          description: The open sessions, with the level of the model each runs.
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/LevelsPanelSessionJSON'
-    LevelsPanelLaunchJSON:
-      type: object
-      required:
-        - at
-        - effort
-        - fallback
-        - id
-        - level
-        - model
-        - name
-        - requested_level
-        - session_id
-        - thread_id
-      properties:
-        at:
-          type: string
-        effort:
-          type: string
-        fallback:
-          type: boolean
-        id:
-          type: integer
-        level:
-          description: Empty when a model was imposed.
-          type: string
-          enum:
-            - advanced
-            - basic
-            - expert
-            - max
-            - standard
-        model:
-          type: string
-        name:
-          type: string
-        requested_level:
-          description: Cognitive level explicitly requested when this session was spawned.
-          type: string
-        session_id:
-          type:
-            - integer
-            - 'null'
-        thread_id:
-          type:
-            - integer
-            - 'null'
-    LevelsPanelLevelJSON:
-      type: object
-      required:
-        - candidates
-        - chosen
-        - rank
-        - reason
-        - slug
-      properties:
-        candidates:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/LevelsPanelCandidateJSON'
-        chosen:
-          anyOf:
-            - $ref: '#/components/schemas/LevelsPanelChoiceJSON'
-            - type: 'null'
-        rank:
-          type: integer
-        reason:
-          description: best_quota, fallback, saturated_best_quota, or empty when nothing can serve the level.
-          type: string
-        slug:
-          type: string
-    LevelsPanelModelEffortJSON:
-      type: object
-      required:
-        - effort
-        - model
-      properties:
-        effort:
-          type: string
-        model:
-          type: string
-    LevelsPanelModelJSON:
-      type: object
-      required:
-        - current
-        - default_rank
-        - effort
-        - model
-        - provider
-        - rank
-        - serves_ranks
-        - tool
-        - up_to_rank
-      properties:
-        current:
-          description: At its level, the one its subscription gives now.
-          type: boolean
-        default_rank:
-          description: The level the grid gives it; 0 when it gives none.
-          type: integer
-        effort:
-          type: string
-        model:
-          description: The identifier of PUT /ui/model-selection/levels.
-          type: string
-        provider:
-          type: string
-        rank:
-          description: '0: it only runs when named.'
-          type: integer
-        serves_ranks:
-          description: The levels the model serves under the owner's per-level choices (#838).
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        tool:
-          type: string
-        up_to_rank:
-          description: The inclusive highest level served by an up_to range; 0 when there is none.
-          type: integer
-    LevelsPanelNextLaunchJSON:
-      type: object
-      required:
-        - level
-        - provider
-      properties:
-        level:
-          type: string
-          enum:
-            - advanced
-            - basic
-            - expert
-            - max
-            - standard
-        provider:
-          type: string
-    LevelsPanelSessionJSON:
-      type: object
-      required:
-        - code
-        - effort
-        - id
-        - level
-        - model
-        - name
-        - requested_level
-      properties:
-        code:
-          type: string
-        effort:
-          type: string
-        id:
-          type: integer
-        level:
-          type:
-            - string
-            - 'null'
-          enum:
-            - advanced
-            - basic
-            - expert
-            - max
-            - standard
-            - null
-        model:
-          type: string
-        name:
-          type: string
-        requested_level:
-          description: Cognitive level explicitly requested when this session was spawned.
-          type:
-            - string
-            - 'null'
-    ListUIHandoffsResponseJSON:
-      type: object
-      required:
-        - handoffs
-        - items
-      properties:
-        handoffs:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/HandoffJSON'
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/HandoffJSON'
-    ListUIToolAccountsResponseJSON:
-      type: object
-      required:
-        - items
-        - tool_accounts
-      properties:
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ToolAccountViewJSON'
-        tool_accounts:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ToolAccountViewJSON'
     ListVersionsPayload:
       description: ListVersionsPayload is the wire DTO for GET /api/v3/projects/{repo_id}/versions.
       type: object
@@ -35215,16 +34349,6 @@ components:
             - 'null'
         scope:
           type: string
-    MarkHandoffSeenResponseJSON:
-      type: object
-      required:
-        - handoff
-        - seen
-      properties:
-        handoff:
-          $ref: '#/components/schemas/HandoffJSON'
-        seen:
-          type: boolean
     MergedRepositoryJSON:
       description: MergedRepositoryJSON is the wire DTO for a merged source repository entry.
       type: object
@@ -38524,7 +37648,913 @@ components:
           type: string
         withdrawn_by:
           type: string
-    ModelSelectionCandidateJSON:
+    NetworkColorJSON:
+      type: object
+      required:
+        - color
+        - repo
+        - slot
+      properties:
+        color:
+          type:
+            - string
+            - 'null'
+        repo:
+          type: string
+        slot:
+          type:
+            - integer
+            - 'null'
+    OpenThreadToTeamJSON:
+      type: object
+      required:
+        - id
+        - ok
+        - team_visibility
+      properties:
+        id:
+          type: integer
+        ok:
+          type: boolean
+        team_visibility:
+          type: string
+    OrchestrationConnectorChoicesResponseJSON:
+      type: object
+      required:
+        - ok
+        - repositories
+        - roots
+        - tool_accounts
+        - tools
+        - trusted_roots
+        - version
+      properties:
+        ok:
+          type: boolean
+        repositories:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+        roots:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+        tool_accounts:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+        tools:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+        trusted_roots:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+        version:
+          type: string
+    OrchestrationConnectorQuotasResponseJSON:
+      type: object
+      required:
+        - items
+        - quotas
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3QuotaWindow'
+        quotas:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3QuotaWindow'
+    OrchestrationConnectorWaitResponseJSON:
+      type: object
+      required:
+        - actions
+        - rejected
+        - server_time
+        - sessions
+        - to_reread
+        - woken
+      properties:
+        actions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Action'
+        rejected:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ConnectorWaitRejected'
+        served_version:
+          type: string
+        server_time:
+          type: string
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ConnectorWaitSessionPage'
+        to_reread:
+          type: boolean
+        woken:
+          type: boolean
+    OrchestrationDecidePermissionResponseJSON:
+      type: object
+      required:
+        - decided_at
+        - decision
+        - id
+        - reason
+        - request_id
+        - state
+      properties:
+        decided_at:
+          type:
+            - string
+            - 'null'
+        decision:
+          type:
+            - string
+            - 'null'
+          enum:
+            - allow
+            - deny
+            - null
+        id:
+          type: integer
+        reason:
+          type:
+            - string
+            - 'null'
+        request_id:
+          type: string
+        state:
+          type: string
+          enum:
+            - allowed
+            - answered_elsewhere
+            - cancelled
+            - denied
+            - expired
+            - open
+            - withdrawn
+    OrchestrationDeliverTaskResponseJSON:
+      type: object
+      required:
+        - message
+        - message_id
+        - status
+        - thread_id
+      properties:
+        message:
+          $ref: '#/components/schemas/MessageJSON'
+        message_id:
+          type: integer
+        status:
+          type: string
+          enum:
+            - blocked
+            - delivered
+        termination:
+          $ref: '#/components/schemas/Apiv3Action'
+        termination_action_id:
+          type: integer
+        thread_id:
+          type: integer
+    OrchestrationHandoffDepositResponseJSON:
+      type: object
+      required:
+        - handoff
+        - line
+      properties:
+        action:
+          $ref: '#/components/schemas/Apiv3Action'
+        handoff:
+          $ref: '#/components/schemas/OrchestrationHandoffJSON'
+        line:
+          type: string
+    OrchestrationHandoffFeedbackJSON:
+      type: object
+      required:
+        - state
+      properties:
+        deadline:
+          type: string
+        returned_at:
+          type: string
+        state:
+          type: string
+          enum:
+            - expected
+            - returned
+            - silent
+    OrchestrationHandoffJSON:
+      type: object
+      required:
+        - abandoned_at
+        - action_id
+        - agent_id
+        - deposited_at
+        - done_at
+        - due_at
+        - handoff_note
+        - id
+        - reason
+        - requested_at
+        - requester_handle
+        - requester_kind
+        - seen_at
+        - session_id
+        - state
+        - successor_session_id
+        - trigger_kind
+      properties:
+        abandoned_at:
+          type:
+            - string
+            - 'null'
+        action_id:
+          type:
+            - integer
+            - 'null'
+        agent_id:
+          type: integer
+        deposited_at:
+          type:
+            - string
+            - 'null'
+        done_at:
+          type:
+            - string
+            - 'null'
+        due_at:
+          type:
+            - string
+            - 'null'
+        feedback:
+          $ref: '#/components/schemas/OrchestrationHandoffFeedbackJSON'
+        handoff_note:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        reason:
+          type:
+            - string
+            - 'null'
+        requested_at:
+          type: string
+        requester_handle:
+          type: string
+        requester_kind:
+          type: string
+          enum:
+            - agent
+            - human
+            - operator
+        seen_at:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - abandoned
+            - done
+            - handoff_note
+            - hibernated
+            - launch
+        successor_session_id:
+          type:
+            - integer
+            - 'null'
+        trigger_kind:
+          type: string
+          enum:
+            - auto
+            - hibernate
+            - manual
+    OrchestrationHandoffRequestResponseJSON:
+      type: object
+      required:
+        - handoff
+        - id
+        - line
+      properties:
+        handoff:
+          $ref: '#/components/schemas/OrchestrationHandoffJSON'
+        id:
+          type: integer
+        level_fallback:
+          $ref: '#/components/schemas/OrchestrationLevelFallbackJSON'
+        line:
+          type: string
+    OrchestrationLaunchResultJSON:
+      type: object
+      required:
+        - action
+        - action_id
+        - id
+        - model
+        - rank
+        - state
+        - tool
+      properties:
+        account_label:
+          type: string
+        action:
+          $ref: '#/components/schemas/Apiv3Action'
+        action_id:
+          type: integer
+        attached_docs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3AttachedDocSummary'
+        brief_message_id:
+          type: integer
+        effort:
+          type: string
+        id:
+          type: integer
+        level_fallback:
+          $ref: '#/components/schemas/OrchestrationLevelFallbackJSON'
+        model:
+          type: string
+        provider:
+          type: string
+        rank:
+          type: integer
+        state:
+          type: string
+          enum:
+            - cancelled
+            - done
+            - failed
+            - in_progress
+            - rejected
+            - requested
+        task_contract:
+          $ref: '#/components/schemas/Apiv3TaskContract'
+        thread_id:
+          type: integer
+        tool:
+          type: string
+        warning:
+          description: What the data marks say of the thread the session joins.
+          type: string
+    OrchestrationLevelFallbackJSON:
+      description: Present when the requested level could not be served.
+      type: object
+      required:
+        - line
+        - obtained
+        - reason
+        - requested
+      properties:
+        line:
+          type: string
+        obtained:
+          type: string
+        reason:
+          type: string
+        requested:
+          type: string
+    OrchestrationLevelsPanelAccountJSON:
+      type: object
+      required:
+        - billing_tier
+        - filling
+        - history
+        - id
+        - label
+        - order
+        - pace
+        - provider
+        - resets_at
+        - retry_at
+        - retry_attempt
+        - retry_reason
+        - state
+        - trend_24h
+        - used
+        - weight
+      properties:
+        billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        filling:
+          description: How full its fullest window is, 0 to 100; null without a reading.
+          type:
+            - number
+            - 'null'
+        history:
+          description: Filling over the last 7 days, oldest first; null where nothing was measured.
+          type:
+            - array
+            - 'null'
+          items:
+            type:
+              - number
+              - 'null'
+        id:
+          description: One of the accounts of the provider; what is set on it holds for all.
+          type: integer
+        label:
+          type: string
+        order:
+          type:
+            - integer
+            - 'null'
+        pace:
+          description: Credit left to spend relative to time left before reset on its longest window (1 = on pace, >1 = room to spend, <1 = going too fast); null without a reading.
+          type:
+            - number
+            - 'null'
+        provider:
+          type: string
+        resets_at:
+          type:
+            - string
+            - 'null'
+        retry_at:
+          type:
+            - string
+            - 'null'
+        retry_attempt:
+          type: integer
+        retry_reason:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - active
+            - manual_only
+            - suspended
+        trend_24h:
+          type:
+            - number
+            - 'null'
+        used:
+          type:
+            - number
+            - 'null'
+        weight:
+          description: How often the owner wants it picked against the others.
+          type: string
+          enum:
+            - less
+            - more
+            - normal
+    OrchestrationLevelsPanelCandidateJSON:
+      type: object
+      required:
+        - billing_tier
+        - effort
+        - eligible
+        - filling
+        - model
+        - overridden
+        - pace
+        - provider
+        - reason
+        - retry_at
+        - retry_attempt
+        - retry_reason
+        - saturated
+        - selected
+        - tool
+      properties:
+        billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        effort:
+          type: string
+        eligible:
+          type: boolean
+        filling:
+          type:
+            - number
+            - 'null'
+        model:
+          type: string
+        overridden:
+          type: boolean
+        pace:
+          type:
+            - number
+            - 'null'
+        provider:
+          type: string
+        reason:
+          type: string
+        retry_at:
+          type:
+            - string
+            - 'null'
+        retry_attempt:
+          type: integer
+        retry_reason:
+          type:
+            - string
+            - 'null'
+        saturated:
+          type: boolean
+        selected:
+          type: boolean
+        tool:
+          type: string
+    OrchestrationLevelsPanelChoiceItemJSON:
+      description: levelsPanelChoiceItemJSON is one stored per-level model choice (#838); model_id "" means "no model at this level".
+      type: object
+      required:
+        - model_id
+        - provider
+        - rank
+        - tool
+      properties:
+        model_id:
+          type: string
+        provider:
+          type: string
+        rank:
+          type: integer
+        tool:
+          type: string
+    OrchestrationLevelsPanelChoiceJSON:
+      type: object
+      required:
+        - effort
+        - model
+        - provider
+        - rank
+        - tool
+      properties:
+        effort:
+          type: string
+        model:
+          type: string
+        provider:
+          type: string
+        rank:
+          type: integer
+        tool:
+          type: string
+    OrchestrationLevelsPanelHandoffJSON:
+      type: object
+      required:
+        - at
+        - from
+        - id
+        - name
+        - session_id
+        - thread_id
+        - to
+        - trigger
+      properties:
+        at:
+          type: string
+        from:
+          $ref: '#/components/schemas/OrchestrationLevelsPanelModelEffortJSON'
+        id:
+          type: integer
+        name:
+          type: string
+        session_id:
+          type:
+            - integer
+            - 'null'
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        to:
+          $ref: '#/components/schemas/OrchestrationLevelsPanelModelEffortJSON'
+        trigger:
+          type: string
+          enum:
+            - auto
+            - hibernate
+            - manual
+    OrchestrationLevelsPanelJSON:
+      type: object
+      required:
+        - accounts
+        - choices
+        - evaluated_at
+        - handoffs
+        - launches
+        - levels
+        - models
+        - next_launch
+        - sessions
+      properties:
+        accounts:
+          description: The subscriptions, in the order they are picked.
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationLevelsPanelAccountJSON'
+        choices:
+          description: Choices are the owner's stored per-level model choices (#838).
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationLevelsPanelChoiceItemJSON'
+        evaluated_at:
+          type: string
+        handoffs:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationLevelsPanelHandoffJSON'
+        launches:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationLevelsPanelLaunchJSON'
+        levels:
+          description: The cognitive levels, ascending, as a launch would be arbitrated now.
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationLevelsPanelLevelJSON'
+        models:
+          description: The models the machines offer, with the level each serves.
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationLevelsPanelModelJSON'
+        next_launch:
+          description: The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project; null when nothing can be started.
+          anyOf:
+            - $ref: '#/components/schemas/OrchestrationLevelsPanelNextLaunchJSON'
+            - type: 'null'
+        sessions:
+          description: The open sessions, with the level of the model each runs.
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationLevelsPanelSessionJSON'
+    OrchestrationLevelsPanelLaunchJSON:
+      type: object
+      required:
+        - at
+        - effort
+        - fallback
+        - id
+        - level
+        - model
+        - name
+        - requested_level
+        - session_id
+        - thread_id
+      properties:
+        at:
+          type: string
+        effort:
+          type: string
+        fallback:
+          type: boolean
+        id:
+          type: integer
+        level:
+          description: Empty when a model was imposed.
+          type: string
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+        model:
+          type: string
+        name:
+          type: string
+        requested_level:
+          description: Cognitive level explicitly requested when this session was spawned.
+          type: string
+        session_id:
+          type:
+            - integer
+            - 'null'
+        thread_id:
+          type:
+            - integer
+            - 'null'
+    OrchestrationLevelsPanelLevelJSON:
+      type: object
+      required:
+        - candidates
+        - chosen
+        - rank
+        - reason
+        - slug
+      properties:
+        candidates:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationLevelsPanelCandidateJSON'
+        chosen:
+          anyOf:
+            - $ref: '#/components/schemas/OrchestrationLevelsPanelChoiceJSON'
+            - type: 'null'
+        rank:
+          type: integer
+        reason:
+          description: best_quota, fallback, saturated_best_quota, or empty when nothing can serve the level.
+          type: string
+        slug:
+          type: string
+    OrchestrationLevelsPanelModelEffortJSON:
+      type: object
+      required:
+        - effort
+        - model
+      properties:
+        effort:
+          type: string
+        model:
+          type: string
+    OrchestrationLevelsPanelModelJSON:
+      type: object
+      required:
+        - current
+        - default_rank
+        - effort
+        - model
+        - provider
+        - rank
+        - serves_ranks
+        - tool
+        - up_to_rank
+      properties:
+        current:
+          description: At its level, the one its subscription gives now.
+          type: boolean
+        default_rank:
+          description: The level the grid gives it; 0 when it gives none.
+          type: integer
+        effort:
+          type: string
+        model:
+          description: The identifier of PUT /ui/model-selection/levels.
+          type: string
+        provider:
+          type: string
+        rank:
+          description: '0: it only runs when named.'
+          type: integer
+        serves_ranks:
+          description: The levels the model serves under the owner's per-level choices (#838).
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        tool:
+          type: string
+        up_to_rank:
+          description: The inclusive highest level served by an up_to range; 0 when there is none.
+          type: integer
+    OrchestrationLevelsPanelNextLaunchJSON:
+      type: object
+      required:
+        - level
+        - provider
+      properties:
+        level:
+          type: string
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+        provider:
+          type: string
+    OrchestrationLevelsPanelSessionJSON:
+      type: object
+      required:
+        - code
+        - effort
+        - id
+        - level
+        - model
+        - name
+        - requested_level
+      properties:
+        code:
+          type: string
+        effort:
+          type: string
+        id:
+          type: integer
+        level:
+          type:
+            - string
+            - 'null'
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+            - null
+        model:
+          type: string
+        name:
+          type: string
+        requested_level:
+          description: Cognitive level explicitly requested when this session was spawned.
+          type:
+            - string
+            - 'null'
+    OrchestrationListUIHandoffsResponseJSON:
+      type: object
+      required:
+        - handoffs
+        - items
+      properties:
+        handoffs:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationHandoffJSON'
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationHandoffJSON'
+    OrchestrationListUIToolAccountsResponseJSON:
+      type: object
+      required:
+        - items
+        - tool_accounts
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationToolAccountViewJSON'
+        tool_accounts:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationToolAccountViewJSON'
+    OrchestrationMarkHandoffSeenResponseJSON:
+      type: object
+      required:
+        - handoff
+        - seen
+      properties:
+        handoff:
+          $ref: '#/components/schemas/OrchestrationHandoffJSON'
+        seen:
+          type: boolean
+    OrchestrationModelSelectionCandidateJSON:
       type: object
       required:
         - default_rank
@@ -38570,7 +38600,7 @@ components:
             type: integer
         tool:
           type: string
-    ModelSelectionChoiceItemJSON:
+    OrchestrationModelSelectionChoiceItemJSON:
       description: modelSelectionChoiceItemJSON is one stored per-level model choice (#838). ModelID "" means "no model at this level".
       type: object
       required:
@@ -38587,7 +38617,7 @@ components:
           type: integer
         tool:
           type: string
-    ModelSelectionChoiceJSON:
+    OrchestrationModelSelectionChoiceJSON:
       type: object
       required:
         - effort
@@ -38611,7 +38641,7 @@ components:
           type: integer
         tool:
           type: string
-    ModelSelectionFallbackJSON:
+    OrchestrationModelSelectionFallbackJSON:
       type: object
       required:
         - effort
@@ -38650,7 +38680,7 @@ components:
           type: string
         tool_account:
           type: string
-    ModelSelectionLevelEntryJSON:
+    OrchestrationModelSelectionLevelEntryJSON:
       type: object
       required:
         - candidates
@@ -38665,15 +38695,15 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ModelSelectionCandidateJSON'
+            $ref: '#/components/schemas/OrchestrationModelSelectionCandidateJSON'
         choice:
-          $ref: '#/components/schemas/ModelSelectionChoiceJSON'
+          $ref: '#/components/schemas/OrchestrationModelSelectionChoiceJSON'
         effort:
           type: string
         explanation:
           type: string
         fallback:
-          $ref: '#/components/schemas/ModelSelectionFallbackJSON'
+          $ref: '#/components/schemas/OrchestrationModelSelectionFallbackJSON'
         filling:
           description: 'Filling is present (possibly null) only when a choice exists: the raw form keeps a nil reading as an explicit JSON null.'
           type: number
@@ -38697,7 +38727,7 @@ components:
           type: string
         tool_account:
           type: string
-    ModelSelectionViewJSON:
+    OrchestrationModelSelectionViewJSON:
       type: object
       required:
         - choices
@@ -38711,55 +38741,276 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ModelSelectionChoiceItemJSON'
+            $ref: '#/components/schemas/OrchestrationModelSelectionChoiceItemJSON'
         levels:
           type:
             - object
             - 'null'
           additionalProperties:
-            $ref: '#/components/schemas/ModelSelectionLevelEntryJSON'
+            $ref: '#/components/schemas/OrchestrationModelSelectionLevelEntryJSON'
         tiers:
           description: The cognitive levels with their candidates, the same entries as levels.
           type:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ModelSelectionLevelEntryJSON'
+            $ref: '#/components/schemas/OrchestrationModelSelectionLevelEntryJSON'
         tool_accounts:
           type:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ToolAccountViewJSON'
-    NetworkColorJSON:
+            $ref: '#/components/schemas/OrchestrationToolAccountViewJSON'
+    OrchestrationPutToolConnectionsResponseJSON:
       type: object
       required:
-        - color
-        - repo
-        - slot
+        - ok
+        - tool_connections
       properties:
-        color:
+        ok:
+          type: boolean
+        tool_connections:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationToolConnectionSavedJSON'
+    OrchestrationSetSessionEffortResponseJSON:
+      type: object
+      required:
+        - action_id
+        - id
+        - reasoning
+        - session_id
+        - state
+      properties:
+        action_id:
+          type: integer
+        id:
+          type: integer
+        reasoning:
+          type: string
+        session_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - cancelled
+            - done
+            - failed
+            - in_progress
+            - rejected
+            - requested
+    OrchestrationTerminateLaunchActionResponseJSON:
+      type: object
+      required:
+        - action
+        - action_id
+        - launch
+      properties:
+        action:
+          $ref: '#/components/schemas/Apiv3Action'
+        action_id:
+          type: integer
+        launch:
+          type: integer
+        session_id:
+          type: integer
+    OrchestrationTerminateSessionResponseJSON:
+      type: object
+      required:
+        - action
+        - action_id
+        - mode
+        - session_id
+      properties:
+        action:
+          $ref: '#/components/schemas/Apiv3Action'
+        action_id:
+          type: integer
+        mode:
+          type: string
+          enum:
+            - agora_seul
+            - none
+            - process
+        session_id:
+          type: integer
+    OrchestrationToolAccountScopeJSON:
+      type: object
+      required:
+        - filling
+        - saturated
+      properties:
+        filling:
+          type:
+            - number
+            - 'null'
+        saturated:
+          type: boolean
+    OrchestrationToolAccountViewJSON:
+      type: object
+      required:
+        - active_sessions
+        - auto_pick
+        - billing_tier
+        - billing_tier_override
+        - billing_tier_override_at
+        - detected_billing_tier
+        - effective_billing_tier
+        - filling
+        - id
+        - idle_sessions
+        - installations
+        - key
+        - label
+        - manual_only
+        - preferred_tool
+        - provider
+        - quotas
+        - saturated
+        - scopes
+        - state
+        - suspended
+        - type
+        - windows
+      properties:
+        active_sessions:
+          type: integer
+        auto_pick:
+          type: boolean
+        billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        billing_tier_override:
           type:
             - string
             - 'null'
-        repo:
+          enum:
+            - free
+            - local
+            - paid
+            - null
+        billing_tier_override_at:
+          type:
+            - string
+            - 'null'
+        detected_billing_tier:
           type: string
-        slot:
+          enum:
+            - free
+            - local
+            - paid
+        effective_billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        filling:
+          type:
+            - number
+            - 'null'
+        id:
+          type: integer
+        idle_sessions:
+          type: integer
+        installations:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Installation'
+        key:
+          type: string
+        label:
+          type: string
+        manual_only:
+          type: boolean
+        preferred_tool:
+          type:
+            - string
+            - 'null'
+        provider:
+          type: string
+        quotas:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3QuotaWindow'
+        saturated:
+          type: boolean
+        scopes:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/OrchestrationToolAccountScopeJSON'
+        state:
+          type: string
+          enum:
+            - ok
+            - preventive
+            - wall
+        suspended:
+          type: boolean
+        type:
+          type: string
+        windows:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3QuotaWindow'
+    OrchestrationToolConnectionSavedJSON:
+      type: object
+      required:
+        - expires_on
+        - pending
+        - reason
+        - reconnect
+        - since
+        - source
+        - state
+        - tool
+        - updated_at
+      properties:
+        expires_on:
+          type:
+            - string
+            - 'null'
+        pending:
           type:
             - integer
             - 'null'
-    OpenThreadToTeamJSON:
-      type: object
-      required:
-        - id
-        - ok
-        - team_visibility
-      properties:
-        id:
-          type: integer
-        ok:
+        reason:
+          type:
+            - string
+            - 'null'
+        reconnect:
           type: boolean
-        team_visibility:
+        since:
+          type:
+            - string
+            - 'null'
+        source:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - connected
+            - degraded
+            - disconnected
+            - unknown
+        tool:
+          type: string
+        updated_at:
           type: string
     OrgAccountStateJSON:
       type: object
@@ -39530,20 +39781,6 @@ components:
           type: string
         recorded:
           type: integer
-    PutToolConnectionsResponseJSON:
-      type: object
-      required:
-        - ok
-        - tool_connections
-      properties:
-        ok:
-          type: boolean
-        tool_connections:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ToolConnectionSavedJSON'
     QuestionAnswerJSON:
       type: object
       required:
@@ -42304,32 +42541,6 @@ components:
           type: integer
         tokens:
           type: integer
-    SetSessionEffortResponseJSON:
-      type: object
-      required:
-        - action_id
-        - id
-        - reasoning
-        - session_id
-        - state
-      properties:
-        action_id:
-          type: integer
-        id:
-          type: integer
-        reasoning:
-          type: string
-        session_id:
-          type: integer
-        state:
-          type: string
-          enum:
-            - cancelled
-            - done
-            - failed
-            - in_progress
-            - rejected
-            - requested
     SheetDiffEntryJSON:
       description: SheetDiffEntryJSON is the wire DTO for a sheet diff entry.
       type: object
@@ -42708,41 +42919,6 @@ components:
             - 'null'
           items:
             type: integer
-    TerminateLaunchActionResponseJSON:
-      type: object
-      required:
-        - action
-        - action_id
-        - launch
-      properties:
-        action:
-          $ref: '#/components/schemas/Apiv3Action'
-        action_id:
-          type: integer
-        launch:
-          type: integer
-        session_id:
-          type: integer
-    TerminateSessionResponseJSON:
-      type: object
-      required:
-        - action
-        - action_id
-        - mode
-        - session_id
-      properties:
-        action:
-          $ref: '#/components/schemas/Apiv3Action'
-        action_id:
-          type: integer
-        mode:
-          type: string
-          enum:
-            - agora_seul
-            - none
-            - process
-        session_id:
-          type: integer
     TextRefDocument:
       description: TextRefDocument is a referenced document or deck.
       type: object
@@ -42999,136 +43175,6 @@ components:
           enum:
             - no
             - yes
-    ToolAccountScopeJSON:
-      type: object
-      required:
-        - filling
-        - saturated
-      properties:
-        filling:
-          type:
-            - number
-            - 'null'
-        saturated:
-          type: boolean
-    ToolAccountViewJSON:
-      type: object
-      required:
-        - active_sessions
-        - auto_pick
-        - billing_tier
-        - billing_tier_override
-        - billing_tier_override_at
-        - detected_billing_tier
-        - effective_billing_tier
-        - filling
-        - id
-        - idle_sessions
-        - installations
-        - key
-        - label
-        - manual_only
-        - preferred_tool
-        - provider
-        - quotas
-        - saturated
-        - scopes
-        - state
-        - suspended
-        - type
-        - windows
-      properties:
-        active_sessions:
-          type: integer
-        auto_pick:
-          type: boolean
-        billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        billing_tier_override:
-          type:
-            - string
-            - 'null'
-          enum:
-            - free
-            - local
-            - paid
-            - null
-        billing_tier_override_at:
-          type:
-            - string
-            - 'null'
-        detected_billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        effective_billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        filling:
-          type:
-            - number
-            - 'null'
-        id:
-          type: integer
-        idle_sessions:
-          type: integer
-        installations:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3Installation'
-        key:
-          type: string
-        label:
-          type: string
-        manual_only:
-          type: boolean
-        preferred_tool:
-          type:
-            - string
-            - 'null'
-        provider:
-          type: string
-        quotas:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3QuotaWindow'
-        saturated:
-          type: boolean
-        scopes:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            $ref: '#/components/schemas/ToolAccountScopeJSON'
-        state:
-          type: string
-          enum:
-            - ok
-            - preventive
-            - wall
-        suspended:
-          type: boolean
-        type:
-          type: string
-        windows:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3QuotaWindow'
     ToolAccountWeightResponse:
       description: toolAccountWeightResponse is the updated launch weight of an account's provider.
       type: object
@@ -43147,52 +43193,6 @@ components:
             - less
             - more
             - normal
-    ToolConnectionSavedJSON:
-      type: object
-      required:
-        - expires_on
-        - pending
-        - reason
-        - reconnect
-        - since
-        - source
-        - state
-        - tool
-        - updated_at
-      properties:
-        expires_on:
-          type:
-            - string
-            - 'null'
-        pending:
-          type:
-            - integer
-            - 'null'
-        reason:
-          type:
-            - string
-            - 'null'
-        reconnect:
-          type: boolean
-        since:
-          type:
-            - string
-            - 'null'
-        source:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - connected
-            - degraded
-            - disconnected
-            - unknown
-        tool:
-          type: string
-        updated_at:
-          type: string
     UIGatewayPresence:
       description: 'UIGatewayPresence is the public presence object of a code gateway (guest): all four keys are always on the wire, the nullable ones as null.'
       type: object

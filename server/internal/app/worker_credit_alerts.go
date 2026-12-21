@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -285,7 +286,7 @@ func pickFailoverTarget(
 		if inst.MachineID != machineID {
 			continue
 		}
-		if isSyntheticInstallation(inst) || isInstallationNotSpawnable(inst, nil) {
+		if orchestrationapp.IsSyntheticInstallation(inst) || orchestrationapp.IsInstallationNotSpawnable(inst, nil) {
 			continue
 		}
 		if !installationHasHealthyProvider(inst, accounts, failingProviders) {
@@ -467,7 +468,7 @@ func (s *WorkerService) wakeCreditResetMachines(ctx context.Context, ownerID int
 			continue
 		}
 		tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
-		prov := resolveSessionCreditProvider(sess, tool, inputs.installations, inputs.accounts, inputs.accountByID)
+		prov := orchestrationapp.ResolveSessionCreditProvider(sess, tool, inputs.installations, inputs.accounts, inputs.accountByID)
 		if prov == "" {
 			continue
 		}

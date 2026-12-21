@@ -8,10 +8,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-var _ ports.LevelsPanelRepository = (*OrchestrationRepo)(nil)
+var _ orchestrationports.LevelsPanelRepository = (*OrchestrationRepo)(nil)
 
 // maxQuotaHistoryRows bounds one read of quota_history, newest measures first.
 const maxQuotaHistoryRows = 20000

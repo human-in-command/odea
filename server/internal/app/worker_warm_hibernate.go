@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -106,7 +107,7 @@ func (s *WorkerService) evaluateAndTriggerWarmHibernate(ctx context.Context, row
 		UserID:    row.OwnerUserID,
 		UserLogin: row.OwnerLogin,
 	}
-	_, hErr := s.warmHibernate.RequestHandoff(ctx, opActor, row.SessionID, RequestHandoffInput{
+	_, hErr := s.warmHibernate.RequestHandoff(ctx, opActor, row.SessionID, orchestrationapp.RequestHandoffInput{
 		Reason:           dec.Reason,
 		TriggerKind:      domain.HandoffTriggerHibernate,
 		TriggerContext:   dec.TriggerContext,

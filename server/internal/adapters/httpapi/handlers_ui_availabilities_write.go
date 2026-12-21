@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
 	"odea/server/internal/app"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -71,17 +73,17 @@ func (rt *Router) spawnAvailabilityLiaison(
 	actor domain.Actor,
 	availabilityID int64,
 	prep *app.UILiaisonLaunchPrep,
-) (app.LaunchSessionResult, error) {
+) (orchestrationapp.LaunchSessionResult, error) {
 	avID := availabilityID
-	return rt.deps.Orchestration.LaunchSession(ctx, actor, app.LaunchSessionInput{
+	return rt.deps.Orchestration.LaunchSession(ctx, actor, orchestrationapp.LaunchSessionInput{
 		Machine: prep.MachineName, Tool: prep.Tool, Model: prep.Model,
 		Role: prep.Role, Brief: prep.Brief, Repo: prep.Repo, AvailabilityID: &avID,
 	})
 }
 
 type availabilityWithLaunchJSON struct {
-	Availability availabilityItemJSON `json:"availability"`
-	Launch       *launchResultJSON    `json:"launch"`
+	Availability availabilityItemJSON                `json:"availability"`
+	Launch       *orchestrationhttp.LaunchResultJSON `json:"launch"`
 }
 
 type stopLiaisonJSON struct {
@@ -133,14 +135,14 @@ func (rt *Router) handleUICreateAvailability(w http.ResponseWriter, r *http.Requ
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	var launchPayload *launchResultJSON
+	var launchPayload *orchestrationhttp.LaunchResultJSON
 	if res.LaunchPrep != nil {
 		launchRes, err := rt.spawnAvailabilityLiaison(r.Context(), actor, res.AvailabilityID, res.LaunchPrep)
 		if err != nil {
 			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
-		l := launchResultToJSON(launchRes)
+		l := orchestrationhttp.LaunchResultToJSON(launchRes)
 		launchPayload = &l
 	}
 	view, err := rt.loadAvailabilityViewByID(r.Context(), actor.UserID, res.AvailabilityID, res.Now)
@@ -224,14 +226,14 @@ func (rt *Router) handleUIPatchAvailability(w http.ResponseWriter, r *http.Reque
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	var launchPayload *launchResultJSON
+	var launchPayload *orchestrationhttp.LaunchResultJSON
 	if res.LaunchPrep != nil {
 		launchRes, err := rt.spawnAvailabilityLiaison(r.Context(), actor, res.AvailabilityID, res.LaunchPrep)
 		if err != nil {
 			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
-		l := launchResultToJSON(launchRes)
+		l := orchestrationhttp.LaunchResultToJSON(launchRes)
 		launchPayload = &l
 	}
 	view, err := rt.loadAvailabilityViewByID(r.Context(), actor.UserID, res.AvailabilityID, res.Now)

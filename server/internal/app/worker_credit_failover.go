@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -195,7 +196,7 @@ func (s *WorkerService) collectCreditBlockedSessions(ctx context.Context, ownerI
 // an unavailable subscription while something awaits it.
 func (s *WorkerService) classifyCreditBlockedSession(ctx context.Context, sess ports.WorkerCreditSession, ownerID int64, inputs *creditFailoverInputs, now time.Time) (creditBlockedSession, bool) {
 	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
-	prov := resolveSessionCreditProvider(sess, tool, inputs.installations, inputs.accounts, inputs.accountByID)
+	prov := orchestrationapp.ResolveSessionCreditProvider(sess, tool, inputs.installations, inputs.accounts, inputs.accountByID)
 	if prov == "" {
 		return creditBlockedSession{}, false
 	}
@@ -280,7 +281,7 @@ type creditFailoverArbiterContext struct {
 func (s *WorkerService) buildCreditFailoverArbiter(ctx context.Context, ownerID int64, inputs *creditFailoverInputs, now time.Time) creditFailoverArbiterContext {
 	quotaAccounts := make(map[string]domain.QuotaAccount, len(inputs.quotasByProv))
 	for prov, windows := range inputs.quotasByProv {
-		quotaAccounts[prov] = buildQuotaAccount(prov, windows, now)
+		quotaAccounts[prov] = orchestrationapp.BuildQuotaAccount(prov, windows, now)
 	}
 	arbiter := domain.NewDefaultArbiter()
 	arbiter.ManualOnly = inputs.manualOnly
@@ -458,12 +459,12 @@ func (s *WorkerService) executeCreditSwitch(ctx context.Context, ownerID int64, 
 			handoffID = created.ID
 		}
 		paramsMap["handoff_id"] = handoffID
-		resolvedAcc := resolveFailoverTargetAccount(*targetInst, target, inputs.accounts, inputs.quotas, arbiterCtx.activeByAccount, now)
+		resolvedAcc := orchestrationapp.ResolveFailoverTargetAccount(*targetInst, target, inputs.accounts, inputs.quotas, arbiterCtx.activeByAccount, now)
 		if resolvedAcc.Suspended != nil || resolvedAcc.OutOfCatalog != nil {
 			return domain.ErrConflict
 		}
 		targetAccountID := resolvedAcc.AccountID
-		populateActionAccountParams(paramsMap, targetAccountID, resolvedAcc.Provider, inputs.accounts)
+		orchestrationapp.PopulateActionAccountParams(paramsMap, targetAccountID, resolvedAcc.Provider, inputs.accounts)
 		params, _ := json.Marshal(paramsMap)
 		var txErr error
 		act, txErr = s.repo.CreateWorkerAction(txCtx, domain.Action{
@@ -497,7 +498,7 @@ func (s *WorkerService) executeCreditSwitch(ctx context.Context, ownerID int64, 
 }
 
 func (s *WorkerService) sessionProjectMarks(ctx context.Context, ownerID, sessionID int64) (domain.ProjectMarks, error) {
-	return sessionProjectMarks(ctx, s.repo, ownerID, sessionID)
+	return orchestrationapp.SessionProjectMarks(ctx, s.repo, ownerID, sessionID)
 }
 
 // creditSessionIdle reports whether a session is between two turns; known is

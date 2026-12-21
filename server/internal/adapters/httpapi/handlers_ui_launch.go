@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -381,7 +381,7 @@ func (rt *Router) handleUILaunchInThread(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if rt.deps.Orchestration != nil {
-		res, err := rt.deps.Orchestration.LaunchSession(r.Context(), actor, app.LaunchSessionInput{
+		res, err := rt.deps.Orchestration.LaunchSession(r.Context(), actor, orchestrationapp.LaunchSessionInput{
 			ThreadID:         threadID,
 			Machine:          body.Machine,
 			Tool:             body.Tool,

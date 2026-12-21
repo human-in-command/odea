@@ -173,13 +173,13 @@ func (h *Handler) loadUISessionsDeliveryStates(ctx context.Context, userID int64
 		}
 		instProvByMachineTool[inst.MachineID][normTool] = inst.AccountProvider
 	}
-	inputs := make([]ports.DeliverySessionCreditInput, 0, len(snap.Sessions))
+	inputs := make([]DeliverySessionCreditInput, 0, len(snap.Sessions))
 	for _, sr := range snap.Sessions {
 		linkedProv := sr.AccountProvider
 		if sr.ToolAccountID == nil && sr.InstallationID != nil {
 			linkedProv = instProvByID[*sr.InstallationID]
 		}
-		inputs = append(inputs, ports.DeliverySessionCreditInput{
+		inputs = append(inputs, DeliverySessionCreditInput{
 			SessionID:      sr.ID,
 			MachineID:      sr.MachineID,
 			Adapter:        sr.Adapter,

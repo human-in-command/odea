@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
 type ownerToolAccountRow struct {
@@ -174,27 +174,27 @@ SELECT
 // LoadOwnerToolAccountData loads an owner's tool accounts, quota windows, and
 // active machine installations (including installation accounts and shared
 // subscription models) in one PostgreSQL round-trip.
-func (r *OrchestrationRepo) LoadOwnerToolAccountData(ctx context.Context, ownerUserID int64) (ports.OwnerToolAccountData, error) {
+func (r *OrchestrationRepo) LoadOwnerToolAccountData(ctx context.Context, ownerUserID int64) (orchestrationports.OwnerToolAccountData, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var accountsJSON, quotasJSON, installationsJSON []byte
 	if err := q.QueryRow(ctx, loadOwnerToolAccountDataSQL, ownerUserID).Scan(
 		&accountsJSON, &quotasJSON, &installationsJSON,
 	); err != nil {
-		return ports.OwnerToolAccountData{}, fmt.Errorf("load tool account data for owner %d: %w", ownerUserID, err)
+		return orchestrationports.OwnerToolAccountData{}, fmt.Errorf("load tool account data for owner %d: %w", ownerUserID, err)
 	}
 	accounts, err := decodeOwnerToolAccounts(accountsJSON)
 	if err != nil {
-		return ports.OwnerToolAccountData{}, fmt.Errorf("decode tool accounts for owner %d: %w", ownerUserID, err)
+		return orchestrationports.OwnerToolAccountData{}, fmt.Errorf("decode tool accounts for owner %d: %w", ownerUserID, err)
 	}
 	quotas, err := decodeOwnerQuotas(quotasJSON)
 	if err != nil {
-		return ports.OwnerToolAccountData{}, fmt.Errorf("decode quotas for owner %d: %w", ownerUserID, err)
+		return orchestrationports.OwnerToolAccountData{}, fmt.Errorf("decode quotas for owner %d: %w", ownerUserID, err)
 	}
 	installations, err := decodeOwnerInstallations(installationsJSON)
 	if err != nil {
-		return ports.OwnerToolAccountData{}, fmt.Errorf("decode installations for owner %d: %w", ownerUserID, err)
+		return orchestrationports.OwnerToolAccountData{}, fmt.Errorf("decode installations for owner %d: %w", ownerUserID, err)
 	}
-	return ports.OwnerToolAccountData{
+	return orchestrationports.OwnerToolAccountData{
 		Accounts:      accounts,
 		Quotas:        quotas,
 		Installations: installations,
