@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -31,15 +32,15 @@ func adminEnrollmentsWindow(r *http.Request) (stateFilter string, limit int) {
 // loadAdminEnrollments reads the enrollments from UI.ListAdminEnrollments when
 // a database pool is configured, or from UI.GetForYou when DB is nil (matching
 // the previous no-database fallback).
-func (rt *Router) loadAdminEnrollments(ctx context.Context, actor domain.Actor, stateFilter string, limit int, now time.Time) []enrollmentJSON {
-	items := make([]enrollmentJSON, 0)
+func (rt *Router) loadAdminEnrollments(ctx context.Context, actor domain.Actor, stateFilter string, limit int, now time.Time) []machineshttp.EnrollmentJSON {
+	items := make([]machineshttp.EnrollmentJSON, 0)
 	if rt.deps.UI == nil {
 		return items
 	}
 	if rt.deps.DBReady {
 		if rows, err := rt.deps.UI.ListAdminEnrollments(ctx, actor, stateFilter, limit); err == nil {
 			for _, e := range rows {
-				items = append(items, enrollmentToJSON(e, now))
+				items = append(items, machineshttp.EnrollmentToJSON(e, now))
 			}
 		}
 		return items
@@ -47,7 +48,7 @@ func (rt *Router) loadAdminEnrollments(ctx context.Context, actor domain.Actor, 
 	if data, err := rt.deps.UI.GetForYou(ctx, actor); err == nil {
 		for _, e := range data.PendingEnrollments {
 			if e.ExpiresAt.After(now) && (stateFilter == "all" || e.State == stateFilter) {
-				items = append(items, enrollmentToJSON(e, now))
+				items = append(items, machineshttp.EnrollmentToJSON(e, now))
 			}
 		}
 	}

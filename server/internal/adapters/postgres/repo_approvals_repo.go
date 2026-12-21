@@ -8,10 +8,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
-var _ ports.RepoApprovalRepository = (*MachineRepo)(nil)
+var _ machinesports.RepoApprovals = (*MachineRepo)(nil)
 
 // GetMachineOwnerUserID returns the owner_user_id for a machine, or domain.ErrNotFound.
 func (r *MachineRepo) GetMachineOwnerUserID(ctx context.Context, machineID int64) (int64, error) {
@@ -34,9 +34,9 @@ func (r *MachineRepo) FindActiveMachineForApproval(
 	ownerUserID int64,
 	machineName string,
 	fallbackMachineID int64,
-) (ports.MachineOwnerTarget, error) {
+) (machinesports.MachineOwnerTarget, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var target ports.MachineOwnerTarget
+	var target machinesports.MachineOwnerTarget
 	var err error
 	switch {
 	case machineName != "" && ownerUserID > 0:
@@ -63,13 +63,13 @@ func (r *MachineRepo) FindActiveMachineForApproval(
 			WHERE id = $1 AND retired_at IS NULL
 		`, fallbackMachineID).Scan(&target.MachineID, &target.MachineName, &target.OwnerUserID)
 	default:
-		return ports.MachineOwnerTarget{}, domain.ErrNotFound
+		return machinesports.MachineOwnerTarget{}, domain.ErrNotFound
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ports.MachineOwnerTarget{}, domain.ErrNotFound
+		return machinesports.MachineOwnerTarget{}, domain.ErrNotFound
 	}
 	if err != nil {
-		return ports.MachineOwnerTarget{}, fmt.Errorf("find active machine for approval: %w", err)
+		return machinesports.MachineOwnerTarget{}, fmt.Errorf("find active machine for approval: %w", err)
 	}
 	return target, nil
 }
@@ -117,9 +117,9 @@ func (r *MachineRepo) ListIgnoredRepoKeysForMachine(ctx context.Context, machine
 
 // FindInstallationForRepoApproval finds the matching tool installation on a machine,
 // falling back to the earliest installation on that machine if no tool matches.
-func (r *MachineRepo) FindInstallationForRepoApproval(ctx context.Context, machineID int64, tool string) (ports.MachineInstallationCapsRow, error) {
+func (r *MachineRepo) FindInstallationForRepoApproval(ctx context.Context, machineID int64, tool string) (machinesports.MachineInstallationCapsRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	row := ports.MachineInstallationCapsRow{MachineID: machineID}
+	row := machinesports.MachineInstallationCapsRow{MachineID: machineID}
 	var err error
 	if tool != "" {
 		err = q.QueryRow(ctx, `
@@ -129,7 +129,7 @@ func (r *MachineRepo) FindInstallationForRepoApproval(ctx context.Context, machi
 			LIMIT 1
 		`, machineID, tool).Scan(&row.ID, &row.Capabilities)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return ports.MachineInstallationCapsRow{}, fmt.Errorf("find installation by tool: %w", err)
+			return machinesports.MachineInstallationCapsRow{}, fmt.Errorf("find installation by tool: %w", err)
 		}
 	}
 	if err != nil || row.ID == 0 {
@@ -142,10 +142,10 @@ func (r *MachineRepo) FindInstallationForRepoApproval(ctx context.Context, machi
 		`, machineID).Scan(&row.ID, &row.Capabilities)
 	}
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.ID == 0) {
-		return ports.MachineInstallationCapsRow{}, domain.ErrNotFound
+		return machinesports.MachineInstallationCapsRow{}, domain.ErrNotFound
 	}
 	if err != nil {
-		return ports.MachineInstallationCapsRow{}, fmt.Errorf("find fallback installation: %w", err)
+		return machinesports.MachineInstallationCapsRow{}, fmt.Errorf("find fallback installation: %w", err)
 	}
 	return row, nil
 }
@@ -160,7 +160,7 @@ func (r *MachineRepo) UpdateInstallationCapabilities(ctx context.Context, instal
 }
 
 // ListOwnedActiveMachineNames lists IDs and names of active non-retired machines owned by ownerUserID.
-func (r *MachineRepo) ListOwnedActiveMachineNames(ctx context.Context, ownerUserID int64) ([]ports.OwnedMachineNameRow, error) {
+func (r *MachineRepo) ListOwnedActiveMachineNames(ctx context.Context, ownerUserID int64) ([]machinesports.OwnedMachineNameRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT id, name
@@ -173,9 +173,9 @@ func (r *MachineRepo) ListOwnedActiveMachineNames(ctx context.Context, ownerUser
 	}
 	defer rows.Close()
 
-	var out []ports.OwnedMachineNameRow
+	var out []machinesports.OwnedMachineNameRow
 	for rows.Next() {
-		var row ports.OwnedMachineNameRow
+		var row machinesports.OwnedMachineNameRow
 		if err := rows.Scan(&row.ID, &row.Name); err != nil {
 			return nil, fmt.Errorf("scan owned active machine name: %w", err)
 		}
@@ -188,7 +188,7 @@ func (r *MachineRepo) ListOwnedActiveMachineNames(ctx context.Context, ownerUser
 }
 
 // ListInventoryChoicesForMachines returns inventory_choices with decided_at for the given machines.
-func (r *MachineRepo) ListInventoryChoicesForMachines(ctx context.Context, machineIDs []int64) ([]ports.RepoApprovalInventoryChoiceRow, error) {
+func (r *MachineRepo) ListInventoryChoicesForMachines(ctx context.Context, machineIDs []int64) ([]machinesports.RepoApprovalInventoryChoiceRow, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
 	}
@@ -204,9 +204,9 @@ func (r *MachineRepo) ListInventoryChoicesForMachines(ctx context.Context, machi
 	}
 	defer rows.Close()
 
-	var out []ports.RepoApprovalInventoryChoiceRow
+	var out []machinesports.RepoApprovalInventoryChoiceRow
 	for rows.Next() {
-		var row ports.RepoApprovalInventoryChoiceRow
+		var row machinesports.RepoApprovalInventoryChoiceRow
 		if err := rows.Scan(&row.MachineID, &row.Kind, &row.Key, &row.State, &row.DecidedAt); err != nil {
 			return nil, fmt.Errorf("scan inventory choice for approval: %w", err)
 		}
@@ -219,7 +219,7 @@ func (r *MachineRepo) ListInventoryChoicesForMachines(ctx context.Context, machi
 }
 
 // ListIgnoredReposForMachines returns ignored_repositories rows for the given machines.
-func (r *MachineRepo) ListIgnoredReposForMachines(ctx context.Context, machineIDs []int64) ([]ports.MachineIgnoredRepoRow, error) {
+func (r *MachineRepo) ListIgnoredReposForMachines(ctx context.Context, machineIDs []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
 	}
@@ -234,9 +234,9 @@ func (r *MachineRepo) ListIgnoredReposForMachines(ctx context.Context, machineID
 	}
 	defer rows.Close()
 
-	var out []ports.MachineIgnoredRepoRow
+	var out []machinesports.MachineIgnoredRepoRow
 	for rows.Next() {
-		var row ports.MachineIgnoredRepoRow
+		var row machinesports.MachineIgnoredRepoRow
 		if err := rows.Scan(&row.MachineID, &row.Key); err != nil {
 			return nil, fmt.Errorf("scan ignored repo for approval: %w", err)
 		}
@@ -249,7 +249,7 @@ func (r *MachineRepo) ListIgnoredReposForMachines(ctx context.Context, machineID
 }
 
 // ListInstallationsCapsForMachines returns installation tool and capabilities rows for the given machines.
-func (r *MachineRepo) ListInstallationsCapsForMachines(ctx context.Context, machineIDs []int64) ([]ports.MachineInstallationCapsRow, error) {
+func (r *MachineRepo) ListInstallationsCapsForMachines(ctx context.Context, machineIDs []int64) ([]machinesports.MachineInstallationCapsRow, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
 	}
@@ -265,9 +265,9 @@ func (r *MachineRepo) ListInstallationsCapsForMachines(ctx context.Context, mach
 	}
 	defer rows.Close()
 
-	var out []ports.MachineInstallationCapsRow
+	var out []machinesports.MachineInstallationCapsRow
 	for rows.Next() {
-		var row ports.MachineInstallationCapsRow
+		var row machinesports.MachineInstallationCapsRow
 		if err := rows.Scan(&row.MachineID, &row.Tool, &row.Capabilities, &row.MeasuredAt); err != nil {
 			return nil, fmt.Errorf("scan installation caps for approval: %w", err)
 		}

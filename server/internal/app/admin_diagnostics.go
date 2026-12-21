@@ -2,33 +2,9 @@ package app
 
 import (
 	"context"
-	"time"
 
 	"odea/server/internal/ports"
 )
-
-// AdminMachineDetails is what the admin machine inventory adds to its machines.
-type AdminMachineDetails struct {
-	Tokens     []ports.AdminMachineTokenRow
-	MergedInto map[int64]string
-	Identities []ports.AdminMachineIdentityRow
-}
-
-// GetAdminMachineDetails reads, best effort, the active tokens, merge targets and agent
-// identities of machines; a part that cannot be read stays empty.
-func (s *MachineService) GetAdminMachineDetails(ctx context.Context, machineIDs []int64, pulseCutoff time.Time) AdminMachineDetails {
-	var d AdminMachineDetails
-	if tokens, err := s.machines.ListActiveMachineTokens(ctx, machineIDs); err == nil {
-		d.Tokens = tokens
-	}
-	if merged, err := s.machines.ListMergedIntoNames(ctx, machineIDs); err == nil {
-		d.MergedInto = merged
-	}
-	if identities, err := s.machines.ListMachineAgentIdentities(ctx, machineIDs, pulseCutoff); err == nil {
-		d.Identities = identities
-	}
-	return d
-}
 
 // ListConnectorSessionMeta returns, best effort, the deliverer and last measure of sessions.
 func (s *SessionService) ListConnectorSessionMeta(ctx context.Context, sessionIDs []int64) []ports.ConnectorSessionMeta {

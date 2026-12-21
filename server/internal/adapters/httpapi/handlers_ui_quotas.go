@@ -71,7 +71,7 @@ func newQuotaAccountEntry(s ports.UIQuotaAccountRow, caps quotaCaps) *uiQuotaAcc
 		Type:                  s.Type,
 		BillingTier:           effectiveTier,
 		DetectedBillingTier:   detectedTier,
-		BillingTierOverride:   sessionBillingTierPtr(s.BillingTierOverride),
+		BillingTierOverride:   httpx.SessionBillingTierPtr(s.BillingTierOverride),
 		EffectiveBillingTier:  effectiveTier,
 		BillingTierOverrideAt: usageTimeStrPtr(s.BillingTierOverrideAt),
 		PreferredTool:         usageStrPtr(s.PreferredTool),

@@ -15,6 +15,7 @@ import (
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -70,8 +71,19 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 			SessionsLookup: sessionRepo,
 			Gateways:       gatewayRepo,
 		}, clk),
-		Enrollment:    app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk),
-		Machines:      app.NewMachineService(machineRepo),
+		Enrollment: machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+			Machines:      machineRepo,
+			Tokens:        machineRepo,
+			Lifecycle:     machineRepo,
+			Enrollments:   machineRepo,
+			Installations: machineRepo,
+		}, clk),
+		Machines: machinesapp.NewService(machinesapp.Stores{
+			Machines:      machineRepo,
+			Overview:      machineRepo,
+			RepoApprovals: machineRepo,
+			AdminDetails:  machineRepo,
+		}),
 		Sessions:      app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
 		Messaging:     messagingSvc,
 		Content:       app.NewContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),

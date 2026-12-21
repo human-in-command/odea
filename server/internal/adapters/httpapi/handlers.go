@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	incidentsapp "odea/server/internal/app/incidents"
+	machinesapp "odea/server/internal/app/machines"
 	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -30,8 +31,8 @@ type Dependencies struct {
 
 	DBReady          bool // a database backs the instance
 	Auth             *authapp.Service
-	Enrollment       *app.EnrollmentService
-	Machines         *app.MachineService
+	Enrollment       *machinesapp.EnrollmentService
+	Machines         *machinesapp.Service
 	Sessions         *app.SessionService
 	Messaging        *app.MessagingService
 	Content          *app.ContentService
@@ -54,13 +55,7 @@ type Dependencies struct {
 	PublicURL            string // public address handed to guests; same option as PasskeyOrigin
 }
 
-const (
-	healthWriteProbeTTL       = 60 * time.Second
-	enrollRequestIPRateLimit  = 60
-	enrollRequestIPRateWindow = time.Minute
-	enrollTokenIPRateLimit    = 60
-	enrollTokenIPRateWindow   = time.Minute
-)
+const healthWriteProbeTTL = 60 * time.Second
 
 func (rt *Router) probeDBWrite(ctx context.Context, now time.Time, force bool) (ok bool, checkedAt time.Time, errMsg string) {
 	if !rt.deps.DBReady || rt.deps.Auth == nil {
@@ -91,71 +86,6 @@ func (rt *Router) probeDBWrite(ctx context.Context, now time.Time, force bool) (
 	rt.healthWriteAt = now
 	rt.healthWriteErr = ""
 	return true, now, ""
-}
-
-func (rt *Router) handleListAdminMachines(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	includeRetired := r.URL.Query().Get("retired") == "true" || r.URL.Query().Get("retired") == "1"
-	// kind narrows the rows: "machine" leaves out the internal entries (the web
-	// interface, the guest gateway), which no connector runs on.
-	kind := r.URL.Query().Get("kind")
-	if kind != "" && kind != "machine" && kind != "application" {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Machine kind must be 'machine' or 'application'.",
-			"Use kind=machine or kind=application, or leave it out.",
-			apiv3.FieldProblem{Name: "kind", Problem: "must be machine or application"},
-		))
-		return
-	}
-	list, err := rt.deps.Machines.ListAdminMachines(r.Context(), actor, includeRetired)
-	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-
-	machineIDs := make([]int64, 0, len(list))
-	for _, m := range list {
-		machineIDs = append(machineIDs, m.ID)
-	}
-
-	activeTokens := make(map[int64]*adminMachineTokenJSON)
-	mergedInto := make(map[int64]string)
-	identitiesByMachine := make(map[int64][]adminMachineIdentityJSON)
-	if rt.deps.Machines != nil && len(machineIDs) > 0 {
-		details := rt.deps.Machines.GetAdminMachineDetails(r.Context(), machineIDs, rt.deps.Clock.Now().UTC().Add(-90*time.Second))
-		for _, t := range details.Tokens {
-			activeTokens[t.MachineID] = &adminMachineTokenJSON{
-				IssuedAt:   t.IssuedAt.UTC().Format(time.RFC3339Nano),
-				IssuedVia:  t.IssuedVia,
-				LastUsedAt: httpx.NullableTimeStr(t.LastUsedAt),
-				UsesCount:  t.UsesCount,
-				LastIP:     t.LastIP,
-			}
-		}
-		for id, name := range details.MergedInto {
-			mergedInto[id] = name
-		}
-		for _, id := range details.Identities {
-			identitiesByMachine[id.MachineID] = append(identitiesByMachine[id.MachineID], adminMachineIdentityJSON{
-				Name:              id.Name,
-				AgentType:         id.AgentType,
-				Repo:              id.Repo,
-				SessionsOpen:      id.SessionsOpen,
-				SessionsListening: id.SessionsListening,
-				LastSeenAt:        httpx.NullableTimeStr(id.LastSeenAt),
-			})
-		}
-	}
-
-	items := assembleAdminMachines(list, activeTokens, mergedInto, identitiesByMachine, kind, actor.UserID)
-	httpx.WriteJSON(w, http.StatusOK, listAdminMachinesResponseJSON{
-		Items:      items,
-		Machines:   items,
-		Total:      len(items),
-		HasMore:    false,
-		NextCursor: nil,
-	})
 }
 
 func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Request) {

@@ -129,25 +129,6 @@ export interface ActorIdentityResponse {
   session_role: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.adminMachineIdentityJSON */
-export interface AdminMachineIdentityJSON {
-  name: string;
-  agent_type: string;
-  repo: string;
-  sessions_open: number;
-  sessions_listening: number;
-  last_seen_at: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.adminMachineTokenJSON */
-export interface AdminMachineTokenJSON {
-  issued_at: string;
-  issued_via: string;
-  last_used_at: string | null;
-  uses_count: number;
-  last_ip: string | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.adminThreadClosedJSON */
 export interface AdminThreadClosedJSON {
   id: number;
@@ -2354,7 +2335,7 @@ export interface CandidatesResponse {
   thread_id?: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.capabilityDeclarationJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.CapabilityDeclarationJSON */
 export interface CapabilityDeclarationJSON {
   contract: Untyped;
   declared_at: string | null;
@@ -2362,7 +2343,7 @@ export interface CapabilityDeclarationJSON {
   version: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.capabilityEntryJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.CapabilityEntryJSON */
 export interface CapabilityEntryJSON {
   state: DomainCapabilityAnswerState;
   kind: DomainCapabilityEntryKind;
@@ -2425,15 +2406,6 @@ export interface ConnectorChoicesResponseJSON {
 export interface ConnectorQuotasResponseJSON {
   quotas: Apiv3QuotaWindow[] | null;
   items: Apiv3QuotaWindow[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.connectorRevokeResponseJSON */
-export interface ConnectorRevokeResponseJSON {
-  revoked: boolean;
-  machine: string;
-  reason: string;
-  revoked_at: string;
-  sessions_ended: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.connectorWaitResponseJSON */
@@ -4226,23 +4198,6 @@ export interface DriftPushNoDriftJSON {
   status: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.enrollmentJSON */
-export interface EnrollmentJSON {
-  user_code: string;
-  machine: string;
-  account: string;
-  kind: Apiv3EnrollmentKind;
-  state: DomainEnrollmentState;
-  requested_ip: string | null;
-  requested_at: string;
-  expires_at: string;
-  expires_in_s: number;
-  polls_count: number;
-  decided_at: string | null;
-  decided_by: string;
-  decision_note: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.entrustHumanSecretResponse */
 export interface EntrustHumanSecretResponse {
   expires_at: string;
@@ -4547,7 +4502,7 @@ export interface ForYouPayloadJSON {
   decks: DeckInboxItemJSON[] | null;
   disconnections: ForYouDisconnectionJSON[] | null;
   documents: DeckInboxItemJSON[] | null;
-  enrollments: EnrollmentJSON[] | null;
+  enrollments: MachinesEnrollmentJSON[] | null;
   factor_changes: ForYouFactorChangeJSON[] | null;
   gateway_proposals: ForYouGatewayProposalJSON[] | null;
   guide: DomainNewcomerGuide | null;
@@ -4560,7 +4515,7 @@ export interface ForYouPayloadJSON {
   refs?: TextRefsResponse;
   short_code: boolean;
   threads: ForYouThreadJSON[] | null;
-  unapproved_repositories: ForYouUnapprovedRepoJSON[] | null;
+  unapproved_repositories: MachinesForYouUnapprovedRepoJSON[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ForYouProjectAlertJSON */
@@ -4652,19 +4607,6 @@ export interface ForYouThreadMark {
   kind: DomainThreadMarkKind;
   note: string | null;
   since: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouUnapprovedRepoJSON */
-export interface ForYouUnapprovedRepoJSON {
-  all_spaces: boolean;
-  key: string;
-  machine: string;
-  machine_id: number;
-  name: string;
-  path: string;
-  requested_at: string | null;
-  spaces: string[] | null;
-  tools: string[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ForgeAliasJSON */
@@ -4946,33 +4888,6 @@ export interface IncidentsAcceptedJSON {
 /** Go: odea/server/internal/adapters/httpapi/incidents.listJSON */
 export interface IncidentsListJSON {
   incidents: DomainConnectorIncident[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.inventoryAccountJSON */
-export interface InventoryAccountJSON {
-  provider: string;
-  label: string | null;
-  state: DomainToolAccountState;
-  stable_identifier: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.inventoryRootJSON */
-export interface InventoryRootJSON {
-  path: string;
-  state: DomainToolAccountState;
-  trust_new: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.inventoryToolJSON */
-export interface InventoryToolJSON {
-  tool: string;
-  state: DomainToolAccountState;
-  installed: boolean;
-  version: string | null;
-  source_version: string | null;
-  family: string;
-  level: number;
-  deprecated: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.invitationAcceptJSON */
@@ -5340,15 +5255,6 @@ export interface LevelsPanelSessionJSON {
   requested_level: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.listAdminMachinesResponseJSON */
-export interface ListAdminMachinesResponseJSON {
-  items: MachineRecordJSON[] | null;
-  machines: MachineRecordJSON[] | null;
-  total: number;
-  has_more: boolean;
-  next_cursor: string | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.listSessionsResponseJSON */
 export interface ListSessionsResponseJSON {
   sessions: Apiv3Session[] | null;
@@ -5367,12 +5273,6 @@ export interface ListThreadsPayload {
 export interface ListUIHandoffsResponseJSON {
   handoffs: HandoffJSON[] | null;
   items: HandoffJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.listUIMachinesResponseJSON */
-export interface ListUIMachinesResponseJSON {
-  machines: MachineRecordJSON[] | null;
-  items: MachineRecordJSON[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.listUIToolAccountsResponseJSON */
@@ -5437,44 +5337,6 @@ export interface MachineChoicesResponse {
   items: MachineChoiceItem[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.machineConnectorJSON */
-export interface MachineConnectorJSON {
-  version: string;
-  fingerprint: string;
-  contract: Untyped;
-  declared_at: string | null;
-  seen_at: string | null;
-  alive: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.machineInstallationJSON */
-export interface MachineInstallationJSON {
-  id: number;
-  tool: string;
-  version: string | null;
-  state: DomainToolAccountState;
-  tool_account_id: number | null;
-  credential_missing?: boolean;
-  capabilities: Record<string, CapabilityEntryJSON> | null;
-  declaration: Record<string, Untyped> | null;
-  agora_model: string | null;
-  model_descriptions: Record<string, ModelDescriptionJSON> | null;
-  measured_at: string | null;
-  tested_min_version: string | null;
-  tested_max_version: string | null;
-  compat_status: string;
-  family: string;
-  level: number;
-  deprecated: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.machineInventoryJSON */
-export interface MachineInventoryJSON {
-  tools: InventoryToolJSON[] | null;
-  roots: InventoryRootJSON[] | null;
-  tool_accounts: InventoryAccountJSON[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/httpx.MachineJSON */
 export interface MachineJSON {
   id: number;
@@ -5498,66 +5360,11 @@ export interface MachineMergedJSON {
   sessions_ended: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.machineOverviewJSON */
-export interface MachineOverviewJSON {
-  id: number;
-  machine: string;
-  mine: boolean;
-  kind: DomainMachineKind;
-  system: Untyped;
-  connector: MachineConnectorJSON | null;
-  access_cut: boolean;
-  capabilities: Record<string, CapabilityEntryJSON> | null;
-  roots: string[] | null;
-  inventory: MachineInventoryJSON | null;
-  installations: MachineInstallationJSON[] | null;
-  sessions: MachineSessionItemJSON[] | null;
-  repositories: MachineRepositoryJSON[] | null;
-  missing_repositories: number;
-  repositories_to_check: number;
-  to_confirm: number;
-  tool_accounts: number[] | null;
-  owner?: string;
-  launches_elsewhere?: boolean;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.machineProjectDismissedJSON */
 export interface MachineProjectDismissedJSON {
   machine: string;
   key: string;
   ignored: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.machineRecordJSON */
-export interface MachineRecordJSON {
-  id: number;
-  machine: string;
-  name: string;
-  kind: DomainMachineKind;
-  is_operator: boolean;
-  is_interface: boolean;
-  active_sessions: number;
-  created_at: string;
-  retired: boolean;
-  retired_at: string | null;
-  active_token: AdminMachineTokenJSON | null;
-  identities: AdminMachineIdentityJSON[] | null;
-  merged_into: string | null;
-  mine?: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.machineRepositoryJSON */
-export interface MachineRepositoryJSON {
-  key: string;
-  path: string;
-  name: string;
-  tools: string[] | null;
-  state: DomainToolAccountState;
-  checked: boolean;
-  under_root: string | null;
-  declared: boolean;
-  ignored: boolean;
-  missing: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.machineRetiredJSON */
@@ -5576,14 +5383,207 @@ export interface MachineRevokedJSON {
   sessions_ended: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.machineSessionItemJSON */
-export interface MachineSessionItemJSON {
+/** Go: odea/server/internal/adapters/httpapi/machines.AdminMachineIdentityJSON */
+export interface MachinesAdminMachineIdentityJSON {
+  name: string;
+  agent_type: string;
+  repo: string;
+  sessions_open: number;
+  sessions_listening: number;
+  last_seen_at: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.AdminMachineTokenJSON */
+export interface MachinesAdminMachineTokenJSON {
+  issued_at: string;
+  issued_via: string;
+  last_used_at: string | null;
+  uses_count: number;
+  last_ip: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.connectorRevokeResponseJSON */
+export interface MachinesConnectorRevokeResponseJSON {
+  revoked: boolean;
+  machine: string;
+  reason: string;
+  revoked_at: string;
+  sessions_ended: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.EnrollmentJSON */
+export interface MachinesEnrollmentJSON {
+  user_code: string;
+  machine: string;
+  account: string;
+  kind: Apiv3EnrollmentKind;
+  state: DomainEnrollmentState;
+  requested_ip: string | null;
+  requested_at: string;
+  expires_at: string;
+  expires_in_s: number;
+  polls_count: number;
+  decided_at: string | null;
+  decided_by: string;
+  decision_note: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.ForYouUnapprovedRepoJSON */
+export interface MachinesForYouUnapprovedRepoJSON {
+  all_spaces: boolean;
+  key: string;
+  machine: string;
+  machine_id: number;
+  name: string;
+  path: string;
+  requested_at: string | null;
+  spaces: string[] | null;
+  tools: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.inventoryAccountJSON */
+export interface MachinesInventoryAccountJSON {
+  provider: string;
+  label: string | null;
+  state: DomainToolAccountState;
+  stable_identifier: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.inventoryRootJSON */
+export interface MachinesInventoryRootJSON {
+  path: string;
+  state: DomainToolAccountState;
+  trust_new: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.inventoryToolJSON */
+export interface MachinesInventoryToolJSON {
+  tool: string;
+  state: DomainToolAccountState;
+  installed: boolean;
+  version: string | null;
+  source_version: string | null;
+  family: string;
+  level: number;
+  deprecated: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.ListAdminMachinesResponseJSON */
+export interface MachinesListAdminMachinesResponseJSON {
+  items: MachinesMachineRecordJSON[] | null;
+  machines: MachinesMachineRecordJSON[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.ListUIMachinesResponseJSON */
+export interface MachinesListUIMachinesResponseJSON {
+  machines: MachinesMachineRecordJSON[] | null;
+  items: MachinesMachineRecordJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.machineConnectorJSON */
+export interface MachinesMachineConnectorJSON {
+  version: string;
+  fingerprint: string;
+  contract: Untyped;
+  declared_at: string | null;
+  seen_at: string | null;
+  alive: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.machineInstallationJSON */
+export interface MachinesMachineInstallationJSON {
+  id: number;
+  tool: string;
+  version: string | null;
+  state: DomainToolAccountState;
+  tool_account_id: number | null;
+  credential_missing?: boolean;
+  capabilities: Record<string, CapabilityEntryJSON> | null;
+  declaration: Record<string, Untyped> | null;
+  agora_model: string | null;
+  model_descriptions: Record<string, MachinesModelDescriptionJSON> | null;
+  measured_at: string | null;
+  tested_min_version: string | null;
+  tested_max_version: string | null;
+  compat_status: string;
+  family: string;
+  level: number;
+  deprecated: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.machineInventoryJSON */
+export interface MachinesMachineInventoryJSON {
+  tools: MachinesInventoryToolJSON[] | null;
+  roots: MachinesInventoryRootJSON[] | null;
+  tool_accounts: MachinesInventoryAccountJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.machineOverviewJSON */
+export interface MachinesMachineOverviewJSON {
+  id: number;
+  machine: string;
+  mine: boolean;
+  kind: DomainMachineKind;
+  system: Untyped;
+  connector: MachinesMachineConnectorJSON | null;
+  access_cut: boolean;
+  capabilities: Record<string, CapabilityEntryJSON> | null;
+  roots: string[] | null;
+  inventory: MachinesMachineInventoryJSON | null;
+  installations: MachinesMachineInstallationJSON[] | null;
+  sessions: MachinesMachineSessionItemJSON[] | null;
+  repositories: MachinesMachineRepositoryJSON[] | null;
+  missing_repositories: number;
+  repositories_to_check: number;
+  to_confirm: number;
+  tool_accounts: number[] | null;
+  owner?: string;
+  launches_elsewhere?: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.MachineRecordJSON */
+export interface MachinesMachineRecordJSON {
+  id: number;
+  machine: string;
+  name: string;
+  kind: DomainMachineKind;
+  is_operator: boolean;
+  is_interface: boolean;
+  active_sessions: number;
+  created_at: string;
+  retired: boolean;
+  retired_at: string | null;
+  active_token: MachinesAdminMachineTokenJSON | null;
+  identities: MachinesAdminMachineIdentityJSON[] | null;
+  merged_into: string | null;
+  mine?: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.machineRepositoryJSON */
+export interface MachinesMachineRepositoryJSON {
+  key: string;
+  path: string;
+  name: string;
+  tools: string[] | null;
+  state: DomainToolAccountState;
+  checked: boolean;
+  under_root: string | null;
+  declared: boolean;
+  ignored: boolean;
+  missing: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.machineSessionItemJSON */
+export interface MachinesMachineSessionItemJSON {
   session_id: number;
   code: string;
   handle: string;
   agent_type: string;
   wake_mode: Apiv3WakeMode;
-  wakeup: MachineWakeupJSON;
+  wakeup: MachinesMachineWakeupJSON;
   waiting: string | null;
   vocabulary_version: number;
   declaration: CapabilityDeclarationJSON | null;
@@ -5612,20 +5612,88 @@ export interface MachineSessionItemJSON {
   all_spaces?: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.machineWakeupJSON */
-export interface MachineWakeupJSON {
+/** Go: odea/server/internal/adapters/httpapi/machines.machineWakeupJSON */
+export interface MachinesMachineWakeupJSON {
   mode: Apiv3WakeMode;
   source: string;
   yes: boolean;
   reason: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.machinesOverviewResponseJSON */
-export interface MachinesOverviewResponseJSON {
+/** Go: odea/server/internal/adapters/httpapi/machines.machinesOverviewResponseJSON */
+export interface MachinesMachinesOverviewResponseJSON {
   vocabulary_version: number;
   now: string;
-  machines: MachineOverviewJSON[] | null;
-  tool_accounts: OverviewToolAccountJSON[] | null;
+  machines: MachinesMachineOverviewJSON[] | null;
+  tool_accounts: MachinesOverviewToolAccountJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.modelDescriptionJSON */
+export interface MachinesModelDescriptionJSON {
+  rank: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.overviewAliasJSON */
+export interface MachinesOverviewAliasJSON {
+  machine: string;
+  set_at: string;
+  set_by: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.overviewQuotaJSON */
+export interface MachinesOverviewQuotaJSON {
+  scope: string;
+  window: string;
+  utilization: number | null;
+  unit: string;
+  resets_at: string | null;
+  measured_at: string;
+  source: string;
+  reliability: string;
+  official: boolean;
+  machine: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.overviewToolAccountJSON */
+export interface MachinesOverviewToolAccountJSON {
+  id: number;
+  provider: string;
+  provider_label: string;
+  label: string;
+  type: DomainToolAccountType;
+  billing_tier: Apiv3BillingTier;
+  detected_billing_tier: Apiv3BillingTier;
+  billing_tier_override: Apiv3BillingTier | null;
+  effective_billing_tier: Apiv3BillingTier;
+  billing_tier_override_at: string | null;
+  preferred_tool: string | null;
+  created_at: string;
+  plan: string | null;
+  manual_only: boolean;
+  suspended: boolean;
+  auto_pick: boolean;
+  filling_known: boolean;
+  zdr: string;
+  supervised: boolean;
+  stable_identifier: boolean;
+  local_to: string | null;
+  main: string | null;
+  quota_readable: UiQuotaReadable;
+  machines: MachinesToolAccountMachineEntryJSON[] | null;
+  attached: MachinesOverviewAliasJSON[] | null;
+  quotas: MachinesOverviewQuotaJSON[] | null;
+  declaration: Record<string, Untyped> | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.toolAccountMachineEntryJSON */
+export interface MachinesToolAccountMachineEntryJSON {
+  machine: string;
+  tools: string[] | null;
+  seen_at: string | null;
+  error: string | null;
+  error_code: Apiv3QuotaReadCode | null;
+  state: DomainToolAccountState;
+  attached: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.MandateHistoryJSON */
@@ -5857,11 +5925,6 @@ export interface MessagesPageResponse {
   total: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.modelDescriptionJSON */
-export interface ModelDescriptionJSON {
-  rank: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.modelSelectionCandidateJSON */
 export interface ModelSelectionCandidateJSON {
   tool: string;
@@ -6027,58 +6090,6 @@ export interface OrgMemberRemovedJSON {
 export interface OrgRenamedJSON {
   id: number;
   name: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.overviewAliasJSON */
-export interface OverviewAliasJSON {
-  machine: string;
-  set_at: string;
-  set_by: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.overviewQuotaJSON */
-export interface OverviewQuotaJSON {
-  scope: string;
-  window: string;
-  utilization: number | null;
-  unit: string;
-  resets_at: string | null;
-  measured_at: string;
-  source: string;
-  reliability: string;
-  official: boolean;
-  machine: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.overviewToolAccountJSON */
-export interface OverviewToolAccountJSON {
-  id: number;
-  provider: string;
-  provider_label: string;
-  label: string;
-  type: DomainToolAccountType;
-  billing_tier: Apiv3BillingTier;
-  detected_billing_tier: Apiv3BillingTier;
-  billing_tier_override: Apiv3BillingTier | null;
-  effective_billing_tier: Apiv3BillingTier;
-  billing_tier_override_at: string | null;
-  preferred_tool: string | null;
-  created_at: string;
-  plan: string | null;
-  manual_only: boolean;
-  suspended: boolean;
-  auto_pick: boolean;
-  filling_known: boolean;
-  zdr: string;
-  supervised: boolean;
-  stable_identifier: boolean;
-  local_to: string | null;
-  main: string | null;
-  quota_readable: UiQuotaReadable;
-  machines: ToolAccountMachineEntryJSON[] | null;
-  attached: OverviewAliasJSON[] | null;
-  quotas: OverviewQuotaJSON[] | null;
-  declaration: Record<string, Untyped> | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.OwnServiceJSON */
@@ -7600,17 +7611,6 @@ export interface ThreadWakeupResponse {
   times: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.toolAccountMachineEntryJSON */
-export interface ToolAccountMachineEntryJSON {
-  machine: string;
-  tools: string[] | null;
-  seen_at: string | null;
-  error: string | null;
-  error_code: Apiv3QuotaReadCode | null;
-  state: DomainToolAccountState;
-  attached: boolean;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.toolAccountMarksResponse */
 export interface ToolAccountMarksResponse {
   account_id: number;
@@ -7823,7 +7823,7 @@ export interface UiDocumentDetailResponse {
 
 /** Go: odea/server/internal/adapters/httpapi.uiEnrollmentsResponse */
 export interface UiEnrollmentsResponse {
-  items: EnrollmentJSON[] | null;
+  items: MachinesEnrollmentJSON[] | null;
   total: number;
   has_more: boolean;
   next_cursor: string | null;
@@ -9316,7 +9316,7 @@ export interface Routes {
   'GET /api/v3/activity/history': ActivityHistoryResponseJSON;
   'GET /api/v3/admin/enrollments': UiEnrollmentsResponse;
   'GET /api/v3/admin/feedback': AuthAdminFeedbackListJSON;
-  'GET /api/v3/admin/machines': ListAdminMachinesResponseJSON;
+  'GET /api/v3/admin/machines': MachinesListAdminMachinesResponseJSON;
   'GET /api/v3/admin/overview': AuthAdminConsoleOverviewJSON;
   'GET /api/v3/admin/presets': UiPresetsListResponse;
   'GET /api/v3/admin/refusals': AuthAdminRefusalsResponseJSON;
@@ -9332,14 +9332,14 @@ export interface Routes {
   'GET /api/v3/connector/reconnect': Apiv3ReconnectFlowResponse;
   'GET /api/v3/connector/sessions': Apiv3ConnectorSessionsResponse;
   'GET /api/v3/connector/sessions/{session_id}/welcome': Apiv3SessionWelcomeResponse;
-  'GET /api/v3/enroll/{code}': EnrollmentJSON;
+  'GET /api/v3/enroll/{code}': MachinesEnrollmentJSON;
   'GET /api/v3/forge-aliases': ForgeAliasesPayload;
   'GET /api/v3/gateway/documents/{doc_id}': GatewayDocumentResponse;
   'GET /api/v3/gateway/me': GatewayMeJSON;
   'GET /api/v3/gateway/thread': GuestViewResponse;
   'GET /api/v3/gateway/wait': GuestViewResponse;
   'GET /api/v3/health': ApiHealthResponseJSON;
-  'GET /api/v3/machines': MachinesOverviewResponseJSON;
+  'GET /api/v3/machines': MachinesMachinesOverviewResponseJSON;
   'GET /api/v3/me': AuthCallerMeResponse;
   'GET /api/v3/me/display': UiDisplayResponse;
   'GET /api/v3/me/requests': MyRequestsPayload;
@@ -9399,7 +9399,7 @@ export interface Routes {
   'GET /api/v3/ui/incidents': IncidentsListJSON;
   'GET /api/v3/ui/launch': LaunchOffersResponseJSON;
   'GET /api/v3/ui/logins': UiLoginsResponse;
-  'GET /api/v3/ui/machines': ListUIMachinesResponseJSON;
+  'GET /api/v3/ui/machines': MachinesListUIMachinesResponseJSON;
   'GET /api/v3/ui/machines/choices': MachineChoicesResponse;
   'GET /api/v3/ui/me': UiMeResponse;
   'GET /api/v3/ui/me/display': UiDisplayResponse;
@@ -9473,8 +9473,8 @@ export interface Routes {
   'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': DeckAccessModeResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/goal': ThreadGoalResultResponse;
   'POST /api/v3/actions/{action_id}/terminate': TerminateLaunchActionResponseJSON;
-  'POST /api/v3/admin/enrollments/{user_code}/approve': EnrollmentJSON;
-  'POST /api/v3/admin/enrollments/{user_code}/deny': EnrollmentJSON;
+  'POST /api/v3/admin/enrollments/{user_code}/approve': MachinesEnrollmentJSON;
+  'POST /api/v3/admin/enrollments/{user_code}/deny': MachinesEnrollmentJSON;
   'POST /api/v3/admin/machines/{id}/merge': MachineMergedJSON;
   'POST /api/v3/admin/machines/{id}/revoke': MachineRevokedJSON;
   'POST /api/v3/admin/machines/{id}/withdraw': MachineRetiredJSON;
@@ -9490,7 +9490,7 @@ export interface Routes {
   'POST /api/v3/connector/incidents': IncidentsAcceptedJSON;
   'POST /api/v3/connector/out-of-credit': Apiv3OutOfCreditResponse;
   'POST /api/v3/connector/reconnect/{id}': Apiv3ReconnectStepResponse;
-  'POST /api/v3/connector/revoke': ConnectorRevokeResponseJSON;
+  'POST /api/v3/connector/revoke': MachinesConnectorRevokeResponseJSON;
   'POST /api/v3/connector/rotation': Apiv3RotationResponse;
   'POST /api/v3/connector/sessions/{session_id}/delivery': Apiv3ClaimDeliveryResponse;
   'POST /api/v3/connector/sessions/{session_id}/pending': Apiv3PendingLineResponse;
@@ -9597,7 +9597,7 @@ export interface Routes {
   'POST /api/v3/ui/documents/file': FileDocumentsResponseJSON;
   'POST /api/v3/ui/documents/new': TakeOutDocumentsResponseJSON;
   'POST /api/v3/ui/documents/unfile': TakeOutDocumentsResponseJSON;
-  'POST /api/v3/ui/enroll/{user_code}/approve': EnrollmentJSON;
+  'POST /api/v3/ui/enroll/{user_code}/approve': MachinesEnrollmentJSON;
   'POST /api/v3/ui/forge-aliases': UiForgeAliasItem;
   'POST /api/v3/ui/gateway-proposals/{id}/approve': ApproveGatewayProposalResponse;
   'POST /api/v3/ui/gateway-proposals/{id}/reject': RejectGatewayProposalResponse;

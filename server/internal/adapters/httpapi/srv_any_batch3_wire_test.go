@@ -114,7 +114,7 @@ func TestSrvAnyBatch3WireParity(t *testing.T) {
 			return json.RawMessage(out)
 		}
 
-		caps := map[string]capabilityEntryJSON{
+		caps := map[string]httpx.CapabilityEntryJSON{
 			"rewritten": {State: domain.CapabilityAnswerNo, Kind: "unavailable", Reason: httpx.PtrOf("offline"), ReasonCode: httpx.PtrOf(string(domain.NoticeNoActiveConnector)), Level: domain.CapabilityLevelSession},
 			"untouched": {State: domain.CapabilityAnswerYes, Kind: "available", Level: domain.CapabilityLevelMachine},
 		}
@@ -122,7 +122,7 @@ func TestSrvAnyBatch3WireParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		gotBytes, err := json.Marshal(rewriteCapabilityReasonNotDeclared(caps))
+		gotBytes, err := json.Marshal(httpx.RewriteCapabilityReasonNotDeclared(caps))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -130,8 +130,8 @@ func TestSrvAnyBatch3WireParity(t *testing.T) {
 			t.Fatalf("rewriteCapabilityReasonNotDeclared = %s, want %s", gotBytes, wantBytes)
 		}
 
-		wantNil, _ := json.Marshal(legacyRewrite(map[string]capabilityEntryJSON(nil)))
-		gotNil, _ := json.Marshal(rewriteCapabilityReasonNotDeclared(nil))
+		wantNil, _ := json.Marshal(legacyRewrite(map[string]httpx.CapabilityEntryJSON(nil)))
+		gotNil, _ := json.Marshal(httpx.RewriteCapabilityReasonNotDeclared(nil))
 		if string(gotNil) != string(wantNil) {
 			t.Fatalf("nil rewrite = %s, want %s", gotNil, wantNil)
 		}

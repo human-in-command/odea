@@ -1,4 +1,4 @@
-package app
+package machines
 
 import (
 	"context"
@@ -7,25 +7,24 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
 type repoApprovalFakeRepo struct {
-	*lot1aMachineRepo
 	ownerByMachine   map[int64]int64
-	activeTarget     ports.MachineOwnerTarget
+	activeTarget     machinesports.MachineOwnerTarget
 	findTargetErr    error
 	choiceState      string
 	choiceStateErr   error
 	ignoredKeys      []string
-	installRow       ports.MachineInstallationCapsRow
+	installRow       machinesports.MachineInstallationCapsRow
 	findInstallErr   error
 	updatedInstID    int64
 	updatedCaps      []byte
-	ownedMachines    []ports.OwnedMachineNameRow
-	inventoryChoices []ports.RepoApprovalInventoryChoiceRow
-	ignoredRows      []ports.MachineIgnoredRepoRow
-	installRows      []ports.MachineInstallationCapsRow
+	ownedMachines    []machinesports.OwnedMachineNameRow
+	inventoryChoices []machinesports.RepoApprovalInventoryChoiceRow
+	ignoredRows      []machinesports.MachineIgnoredRepoRow
+	installRows      []machinesports.MachineInstallationCapsRow
 }
 
 func (f *repoApprovalFakeRepo) GetMachineOwnerUserID(_ context.Context, machineID int64) (int64, error) {
@@ -35,7 +34,7 @@ func (f *repoApprovalFakeRepo) GetMachineOwnerUserID(_ context.Context, machineI
 	return 0, domain.ErrNotFound
 }
 
-func (f *repoApprovalFakeRepo) FindActiveMachineForApproval(context.Context, int64, string, int64) (ports.MachineOwnerTarget, error) {
+func (f *repoApprovalFakeRepo) FindActiveMachineForApproval(context.Context, int64, string, int64) (machinesports.MachineOwnerTarget, error) {
 	return f.activeTarget, f.findTargetErr
 }
 
@@ -47,7 +46,7 @@ func (f *repoApprovalFakeRepo) ListIgnoredRepoKeysForMachine(context.Context, in
 	return f.ignoredKeys, nil
 }
 
-func (f *repoApprovalFakeRepo) FindInstallationForRepoApproval(context.Context, int64, string) (ports.MachineInstallationCapsRow, error) {
+func (f *repoApprovalFakeRepo) FindInstallationForRepoApproval(context.Context, int64, string) (machinesports.MachineInstallationCapsRow, error) {
 	return f.installRow, f.findInstallErr
 }
 
@@ -57,19 +56,19 @@ func (f *repoApprovalFakeRepo) UpdateInstallationCapabilities(_ context.Context,
 	return nil
 }
 
-func (f *repoApprovalFakeRepo) ListOwnedActiveMachineNames(context.Context, int64) ([]ports.OwnedMachineNameRow, error) {
+func (f *repoApprovalFakeRepo) ListOwnedActiveMachineNames(context.Context, int64) ([]machinesports.OwnedMachineNameRow, error) {
 	return f.ownedMachines, nil
 }
 
-func (f *repoApprovalFakeRepo) ListInventoryChoicesForMachines(context.Context, []int64) ([]ports.RepoApprovalInventoryChoiceRow, error) {
+func (f *repoApprovalFakeRepo) ListInventoryChoicesForMachines(context.Context, []int64) ([]machinesports.RepoApprovalInventoryChoiceRow, error) {
 	return f.inventoryChoices, nil
 }
 
-func (f *repoApprovalFakeRepo) ListIgnoredReposForMachines(context.Context, []int64) ([]ports.MachineIgnoredRepoRow, error) {
+func (f *repoApprovalFakeRepo) ListIgnoredReposForMachines(context.Context, []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
 	return f.ignoredRows, nil
 }
 
-func (f *repoApprovalFakeRepo) ListInstallationsCapsForMachines(context.Context, []int64) ([]ports.MachineInstallationCapsRow, error) {
+func (f *repoApprovalFakeRepo) ListInstallationsCapsForMachines(context.Context, []int64) ([]machinesports.MachineInstallationCapsRow, error) {
 	return f.installRows, nil
 }
 
@@ -78,11 +77,10 @@ func TestRecordRepositoryApprovalRefusal_SkipsConfirmedExcludedAndIgnored(t *tes
 
 	for _, state := range []string{"confirmed", "excluded"} {
 		repo := &repoApprovalFakeRepo{
-			lot1aMachineRepo: &lot1aMachineRepo{},
-			activeTarget:     ports.MachineOwnerTarget{MachineID: 10, MachineName: "devbox", OwnerUserID: 1},
-			choiceState:      state,
+			activeTarget: machinesports.MachineOwnerTarget{MachineID: 10, MachineName: "devbox", OwnerUserID: 1},
+			choiceState:  state,
 		}
-		svc := NewMachineService(repo)
+		svc := NewService(Stores{RepoApprovals: repo})
 		res, err := svc.RecordRepositoryApprovalRefusal(context.Background(), RepoApprovalRefusalInput{
 			ActorUserID: 1,
 			MachineName: "devbox",
@@ -96,12 +94,11 @@ func TestRecordRepositoryApprovalRefusal_SkipsConfirmedExcludedAndIgnored(t *tes
 	}
 
 	repoIgnored := &repoApprovalFakeRepo{
-		lot1aMachineRepo: &lot1aMachineRepo{},
-		activeTarget:     ports.MachineOwnerTarget{MachineID: 10, MachineName: "devbox", OwnerUserID: 1},
-		choiceStateErr:   domain.ErrNotFound,
-		ignoredKeys:      []string{"/srv/repos/ignored"},
+		activeTarget:   machinesports.MachineOwnerTarget{MachineID: 10, MachineName: "devbox", OwnerUserID: 1},
+		choiceStateErr: domain.ErrNotFound,
+		ignoredKeys:    []string{"/srv/repos/ignored"},
 	}
-	svc := NewMachineService(repoIgnored)
+	svc := NewService(Stores{RepoApprovals: repoIgnored})
 	res, err := svc.RecordRepositoryApprovalRefusal(context.Background(), RepoApprovalRefusalInput{
 		ActorUserID: 1,
 		MachineName: "devbox",
@@ -117,18 +114,17 @@ func TestRecordRepositoryApprovalRefusal_SkipsConfirmedExcludedAndIgnored(t *tes
 func TestRecordRepositoryApprovalRefusal_PersistsRequestedAtAndReturnsRecorded(t *testing.T) {
 	now := time.Date(2026, 4, 1, 12, 30, 0, 0, time.UTC)
 	repo := &repoApprovalFakeRepo{
-		lot1aMachineRepo: &lot1aMachineRepo{},
-		ownerByMachine:   map[int64]int64{10: 2},
-		activeTarget:     ports.MachineOwnerTarget{MachineID: 10, MachineName: "devbox", OwnerUserID: 2},
-		choiceStateErr:   domain.ErrNotFound,
-		installRow: ports.MachineInstallationCapsRow{
+		ownerByMachine: map[int64]int64{10: 2},
+		activeTarget:   machinesports.MachineOwnerTarget{MachineID: 10, MachineName: "devbox", OwnerUserID: 2},
+		choiceStateErr: domain.ErrNotFound,
+		installRow: machinesports.MachineInstallationCapsRow{
 			ID:           42,
 			MachineID:    10,
 			Tool:         "codex",
 			Capabilities: []byte(`{"repositories":[{"name":"other","path":"/srv/other"}]}`),
 		},
 	}
-	svc := NewMachineService(repo)
+	svc := NewService(Stores{RepoApprovals: repo})
 	res, err := svc.RecordRepositoryApprovalRefusal(context.Background(), RepoApprovalRefusalInput{
 		ActorMachineID: 10,
 		Tool:           "codex",
@@ -158,21 +154,20 @@ func TestListUnapprovedRepositories_MergesFiltersAndSorts(t *testing.T) {
 	tOld := time.Date(2026, 4, 1, 10, 0, 0, 0, time.UTC)
 	tNew := time.Date(2026, 4, 1, 11, 0, 0, 0, time.UTC)
 	repo := &repoApprovalFakeRepo{
-		lot1aMachineRepo: &lot1aMachineRepo{},
-		ownedMachines: []ports.OwnedMachineNameRow{
+		ownedMachines: []machinesports.OwnedMachineNameRow{
 			{ID: 10, Name: "alpha"},
 			{ID: 20, Name: "beta"},
 		},
-		inventoryChoices: []ports.RepoApprovalInventoryChoiceRow{
+		inventoryChoices: []machinesports.RepoApprovalInventoryChoiceRow{
 			{MachineID: 10, Kind: "tool", Key: "excluded_tool", State: "excluded", DecidedAt: tOld},
 			{MachineID: 10, Kind: "repository", Key: "/srv/confirmed", State: "confirmed", DecidedAt: tOld},
 			{MachineID: 10, Kind: "repository", Key: "/srv/detected", State: "detected", DecidedAt: tOld},
 			{MachineID: 10, Kind: "trusted_root", Key: "/srv/trusted", State: "confirmed", DecidedAt: tOld},
 		},
-		ignoredRows: []ports.MachineIgnoredRepoRow{
+		ignoredRows: []machinesports.MachineIgnoredRepoRow{
 			{MachineID: 10, Key: "/srv/ignored"},
 		},
-		installRows: []ports.MachineInstallationCapsRow{
+		installRows: []machinesports.MachineInstallationCapsRow{
 			{
 				MachineID:    10,
 				Tool:         "excluded_tool",
@@ -195,7 +190,7 @@ func TestListUnapprovedRepositories_MergesFiltersAndSorts(t *testing.T) {
 			},
 		},
 	}
-	svc := NewMachineService(repo)
+	svc := NewService(Stores{RepoApprovals: repo})
 	res := svc.ListUnapprovedRepositories(context.Background(), 1, []PendingRefusedRepo{
 		{MachineID: 20, Key: "/srv/refused", Path: "/srv/refused", Name: "refused", Tool: "claude", RequestedAt: tNew},
 		{MachineID: 10, Key: "/srv/confirmed", Path: "/srv/confirmed", Name: "confirmed", Tool: "codex", RequestedAt: tNew},

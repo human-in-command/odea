@@ -20,6 +20,7 @@ import (
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	machinesapp "odea/server/internal/app/machines"
 	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -81,8 +82,19 @@ func TestProjectsParity5BPG17(t *testing.T) {
 		SessionsLookup: sessionRepo,
 		Gateways:       gatewayRepo,
 	}, clk)
-	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
-	machineSvc := app.NewMachineService(machineRepo)
+	enrollSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+		Machines:      machineRepo,
+		Tokens:        machineRepo,
+		Lifecycle:     machineRepo,
+		Enrollments:   machineRepo,
+		Installations: machineRepo,
+	}, clk)
+	machineSvc := machinesapp.NewService(machinesapp.Stores{
+		Machines:      machineRepo,
+		Overview:      machineRepo,
+		RepoApprovals: machineRepo,
+		AdminDetails:  machineRepo,
+	})
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, nil, clk)
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)

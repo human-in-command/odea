@@ -1,4 +1,4 @@
-package app
+package machines
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
 // RepoApprovalRefusalInput carries the details of a repository_not_approved spawn refusal.
@@ -74,7 +74,7 @@ type UnapprovedReposResult struct {
 
 // RecordRepositoryApprovalRefusal validates and persists a repository_not_approved
 // refusal into the target installation's capabilities so it survives restarts.
-func (s *MachineService) RecordRepositoryApprovalRefusal(
+func (s *Service) RecordRepositoryApprovalRefusal(
 	ctx context.Context,
 	in RepoApprovalRefusalInput,
 ) (RepoApprovalRefusalResult, error) {
@@ -92,11 +92,11 @@ func (s *MachineService) RecordRepositoryApprovalRefusal(
 
 	lookupOwner := in.ActorUserID
 	if lookupOwner <= 0 && in.ActorMachineID > 0 {
-		if oid, err := s.machines.GetMachineOwnerUserID(ctx, in.ActorMachineID); err == nil {
+		if oid, err := s.stores.RepoApprovals.GetMachineOwnerUserID(ctx, in.ActorMachineID); err == nil {
 			lookupOwner = oid
 		}
 	}
-	target, err := s.machines.FindActiveMachineForApproval(ctx, lookupOwner, machineName, in.ActorMachineID)
+	target, err := s.stores.RepoApprovals.FindActiveMachineForApproval(ctx, lookupOwner, machineName, in.ActorMachineID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return RepoApprovalRefusalResult{}, nil
@@ -107,13 +107,13 @@ func (s *MachineService) RecordRepositoryApprovalRefusal(
 		return RepoApprovalRefusalResult{}, nil
 	}
 
-	if state, stErr := s.machines.GetRepositoryInventoryChoiceState(ctx, target.MachineID, key); stErr == nil {
+	if state, stErr := s.stores.RepoApprovals.GetRepositoryInventoryChoiceState(ctx, target.MachineID, key); stErr == nil {
 		norm := strings.ToLower(strings.TrimSpace(state))
 		if norm == "confirmed" || norm == "excluded" {
 			return RepoApprovalRefusalResult{}, nil
 		}
 	}
-	if ignoredKeys, igErr := s.machines.ListIgnoredRepoKeysForMachine(ctx, target.MachineID); igErr == nil {
+	if ignoredKeys, igErr := s.stores.RepoApprovals.ListIgnoredRepoKeysForMachine(ctx, target.MachineID); igErr == nil {
 		for _, k := range ignoredKeys {
 			if k == rawPath || domain.SameRepoPath(k, key) {
 				return RepoApprovalRefusalResult{}, nil
@@ -137,7 +137,7 @@ func (s *MachineService) RecordRepositoryApprovalRefusal(
 	}, nil
 }
 
-func (s *MachineService) persistRefusedRepoInInstallationCaps(
+func (s *Service) persistRefusedRepoInInstallationCaps(
 	ctx context.Context,
 	machineID int64,
 	tool, key, rawPath, repoName string,
@@ -146,7 +146,7 @@ func (s *MachineService) persistRefusedRepoInInstallationCaps(
 	if machineID <= 0 || key == "" {
 		return
 	}
-	inst, err := s.machines.FindInstallationForRepoApproval(ctx, machineID, tool)
+	inst, err := s.stores.RepoApprovals.FindInstallationForRepoApproval(ctx, machineID, tool)
 	if err != nil || inst.ID == 0 {
 		return
 	}
@@ -185,12 +185,12 @@ func (s *MachineService) persistRefusedRepoInInstallationCaps(
 	if mErr != nil {
 		return
 	}
-	_ = s.machines.UpdateInstallationCapabilities(ctx, inst.ID, updatedRaw)
+	_ = s.stores.RepoApprovals.UpdateInstallationCapabilities(ctx, inst.ID, updatedRaw)
 }
 
 // ListUnapprovedRepositories returns unapproved repositories across all active
 // machines owned by ownerUserID, merged with in-memory refused repositories.
-func (s *MachineService) ListUnapprovedRepositories(
+func (s *Service) ListUnapprovedRepositories(
 	ctx context.Context,
 	ownerUserID int64,
 	inMemoryRefused []PendingRefusedRepo,
@@ -198,7 +198,7 @@ func (s *MachineService) ListUnapprovedRepositories(
 	if ownerUserID <= 0 {
 		return UnapprovedReposResult{}
 	}
-	machines, err := s.machines.ListOwnedActiveMachineNames(ctx, ownerUserID)
+	machines, err := s.stores.RepoApprovals.ListOwnedActiveMachineNames(ctx, ownerUserID)
 	if err != nil || len(machines) == 0 {
 		return UnapprovedReposResult{}
 	}
@@ -215,9 +215,9 @@ func (s *MachineService) ListUnapprovedRepositories(
 		return UnapprovedReposResult{}
 	}
 
-	choices, _ := s.machines.ListInventoryChoicesForMachines(ctx, machineIDs)
-	ignored, _ := s.machines.ListIgnoredReposForMachines(ctx, machineIDs)
-	installs, _ := s.machines.ListInstallationsCapsForMachines(ctx, machineIDs)
+	choices, _ := s.stores.RepoApprovals.ListInventoryChoicesForMachines(ctx, machineIDs)
+	ignored, _ := s.stores.RepoApprovals.ListIgnoredReposForMachines(ctx, machineIDs)
+	installs, _ := s.stores.RepoApprovals.ListInstallationsCapsForMachines(ctx, machineIDs)
 
 	inv := classifyMachineInventoryChoices(choices)
 	ignoredRepos := buildIgnoredReposMap(ignored)
@@ -256,7 +256,7 @@ type classifiedInventoryChoices struct {
 	trustedRoots    map[int64][]string
 }
 
-func classifyMachineInventoryChoices(rows []ports.RepoApprovalInventoryChoiceRow) classifiedInventoryChoices {
+func classifyMachineInventoryChoices(rows []machinesports.RepoApprovalInventoryChoiceRow) classifiedInventoryChoices {
 	out := classifiedInventoryChoices{
 		toolState:    make(map[int64]map[string]string),
 		repoState:    make(map[int64]map[string]string),
@@ -298,7 +298,7 @@ func classifyMachineInventoryChoices(rows []ports.RepoApprovalInventoryChoiceRow
 	return out
 }
 
-func buildIgnoredReposMap(rows []ports.MachineIgnoredRepoRow) map[int64]map[string]bool {
+func buildIgnoredReposMap(rows []machinesports.MachineIgnoredRepoRow) map[int64]map[string]bool {
 	out := make(map[int64]map[string]bool)
 	for _, r := range rows {
 		if out[r.MachineID] == nil {
@@ -374,7 +374,7 @@ func mergeInstallationRepoCandidates(
 	candidates map[StaleRefusedRepoKey]*repoCandidateAcc,
 	machineNames map[int64]string,
 	toolState map[int64]map[string]string,
-	installs []ports.MachineInstallationCapsRow,
+	installs []machinesports.MachineInstallationCapsRow,
 ) {
 	for _, inst := range installs {
 		if toolState[inst.MachineID] != nil && toolState[inst.MachineID][strings.ToLower(strings.TrimSpace(inst.Tool))] == "excluded" {

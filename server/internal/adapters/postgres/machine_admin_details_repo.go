@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"time"
 
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
-var _ ports.AdminMachineDetailsRepository = (*MachineRepo)(nil)
+var _ machinesports.AdminDetails = (*MachineRepo)(nil)
 
-func (r *MachineRepo) ListActiveMachineTokens(ctx context.Context, machineIDs []int64) ([]ports.AdminMachineTokenRow, error) {
+func (r *MachineRepo) ListActiveMachineTokens(ctx context.Context, machineIDs []int64) ([]machinesports.AdminMachineTokenRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT machine_id, issued_at, issued_via, last_used_at, uses_count, last_ip
 			FROM machine_tokens
@@ -20,9 +20,9 @@ func (r *MachineRepo) ListActiveMachineTokens(ctx context.Context, machineIDs []
 		return nil, fmt.Errorf("list active machine tokens: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.AdminMachineTokenRow
+	var out []machinesports.AdminMachineTokenRow
 	for rows.Next() {
-		var row ports.AdminMachineTokenRow
+		var row machinesports.AdminMachineTokenRow
 		if rows.Scan(&row.MachineID, &row.IssuedAt, &row.IssuedVia, &row.LastUsedAt, &row.UsesCount, &row.LastIP) == nil {
 			out = append(out, row)
 		}
@@ -52,7 +52,7 @@ func (r *MachineRepo) ListMergedIntoNames(ctx context.Context, machineIDs []int6
 	return out, nil
 }
 
-func (r *MachineRepo) ListMachineAgentIdentities(ctx context.Context, machineIDs []int64, pulseCutoff time.Time) ([]ports.AdminMachineIdentityRow, error) {
+func (r *MachineRepo) ListMachineAgentIdentities(ctx context.Context, machineIDs []int64, pulseCutoff time.Time) ([]machinesports.AdminMachineIdentityRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT a.machine_id, a.name, a.agent_type, COALESCE(NULLIF(a.repo, ''), 'aucun'),
 			       COUNT(s.id) FILTER (WHERE s.ended_at IS NULL) AS sessions_open,
@@ -69,9 +69,9 @@ func (r *MachineRepo) ListMachineAgentIdentities(ctx context.Context, machineIDs
 		return nil, fmt.Errorf("list machine agent identities: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.AdminMachineIdentityRow
+	var out []machinesports.AdminMachineIdentityRow
 	for rows.Next() {
-		var row ports.AdminMachineIdentityRow
+		var row machinesports.AdminMachineIdentityRow
 		if rows.Scan(&row.MachineID, &row.Name, &row.AgentType, &row.Repo, &row.SessionsOpen, &row.SessionsListening, &row.LastSeenAt) == nil {
 			out = append(out, row)
 		}

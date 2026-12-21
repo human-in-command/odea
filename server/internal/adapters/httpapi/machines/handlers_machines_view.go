@@ -1,4 +1,4 @@
-package httpapi
+package machines
 
 import (
 	"context"
@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
 type overviewRepoAccum struct {
@@ -31,12 +31,12 @@ type machineInstallationsResult struct {
 	reposByKey        map[string]*overviewRepoAccum
 }
 
-func (rt *Router) buildMachineOverviewJSON(
+func (h *Handler) buildMachineOverviewJSON(
 	ctx context.Context,
 	actor domain.Actor,
 	contextMode string,
 	now time.Time,
-	detail app.MachineOverviewDetail,
+	detail machinesapp.MachineOverviewDetail,
 	idx *machinesOverviewIndexes,
 	machIdx **domain.ProjectIndex,
 ) machineOverviewJSON {
@@ -56,11 +56,11 @@ func (rt *Router) buildMachineOverviewJSON(
 	accessCut := detail.TokenActivity.AccessCut
 	instRes.maxMeasuredAt = httpx.NewestTime(instRes.maxMeasuredAt, detail.TokenActivity.LastUsedAt)
 
-	reposOut, reposToCheck, missingRepos := rt.buildMachineRepositories(ctx, actor.UserID, mr.ID, contextMode, instRes.reposByKey, idx, machIdx)
+	reposOut, reposToCheck, missingRepos := h.buildMachineRepositories(ctx, actor.UserID, mr.ID, contextMode, instRes.reposByKey, idx, machIdx)
 	connectorObj, inventoryObj, toConfirmCount := buildMachineConnectorAndInventory(
 		mr.ID, mr.Name, machDecl, accessCut, instRes.maxMeasuredAt, now, instRes, idx,
 	)
-	sOut := rt.buildMachineOpenSessionsJSON(ctx, mr, now, detail.OpenSessions, instRes, idx.accountCaps)
+	sOut := h.buildMachineOpenSessionsJSON(ctx, mr, now, detail.OpenSessions, instRes, idx.accountCaps)
 
 	sysObj := httpx.CanonicalRawJSON(mr.System)
 	capsObj := buildMachineCapabilitiesJSON(machDecl)
@@ -105,7 +105,7 @@ func (rt *Router) buildMachineOverviewJSON(
 
 func buildMachineInstallationsAndRepos(
 	machineID int64,
-	installations []ports.OverviewInstallationRow,
+	installations []machinesports.OverviewInstallationRow,
 	idx *machinesOverviewIndexes,
 ) machineInstallationsResult {
 	res := machineInstallationsResult{
@@ -139,7 +139,7 @@ func buildMachineInstallationsAndRepos(
 		}
 		lvl, instCapsOut := collectInstallationDecl(inst.Tool, instState, declMap, res.reposByKey)
 		res.instLevelByTool[inst.Tool] = lvl
-		modelDescs := normalizeInstallationDeclarationModels(declMap, inst.Tool)
+		modelDescs := NormalizeInstallationDeclarationModels(declMap, inst.Tool)
 		res.instsOut = append(res.instsOut, machineInstallationJSON{
 			ID:                inst.ID,
 			Tool:              inst.Tool,
@@ -180,10 +180,10 @@ func collectInstallationDecl(
 	tool, instState string,
 	declMap map[string]json.RawMessage,
 	reposByKey map[string]*overviewRepoAccum,
-) (int, map[string]capabilityEntryJSON) {
+) (int, map[string]httpx.CapabilityEntryJSON) {
 	// Compute level (spawn=4, terminate=2) and collect declared repositories.
 	lvl := 0
-	instCapsOut := make(map[string]capabilityEntryJSON)
+	instCapsOut := make(map[string]httpx.CapabilityEntryJSON)
 	if declMap == nil {
 		return lvl, instCapsOut
 	}
@@ -192,7 +192,7 @@ func collectInstallationDecl(
 	missingKinds := httpx.RawSubMap(declMap, "missing_kinds")
 	missingCodes := httpx.RawSubMap(declMap, "missing_codes")
 	for cid, rawVal := range pres {
-		instCapsOut[cid] = buildPresentCapabilityEntryFromRaw(cid, rawVal)
+		instCapsOut[cid] = httpx.BuildPresentCapabilityEntryFromRaw(cid, rawVal)
 		switch cid {
 		case "odea/host.session.spawn":
 			lvl += 4
@@ -204,8 +204,8 @@ func collectInstallationDecl(
 		if _, exists := instCapsOut[cid]; !exists {
 			var reason string
 			_ = json.Unmarshal(whyRaw, &reason)
-			kind := resolveMissingCapabilityKindFromRaw(cid, reason, missingKinds, missingCodes)
-			instCapsOut[cid] = missingCapabilityEntry(string(kind), whyRaw, capabilityLevel(cid))
+			kind := httpx.ResolveMissingCapabilityKindFromRaw(cid, reason, missingKinds, missingCodes)
+			instCapsOut[cid] = httpx.MissingCapabilityEntry(string(kind), whyRaw, httpx.CapabilityLevel(cid))
 		}
 	}
 	if instState != "excluded" && instState != "absent" {
@@ -253,7 +253,7 @@ func firstInstallationRepoList(declMap map[string]json.RawMessage) []json.RawMes
 	return nil
 }
 
-func (rt *Router) buildMachineRepositories(
+func (h *Handler) buildMachineRepositories(
 	ctx context.Context,
 	userID, machineID int64,
 	contextMode string,
@@ -279,7 +279,7 @@ func (rt *Router) buildMachineRepositories(
 		acc := reposByKey[key]
 		// The Work / Personal filter: a repository of the other context's project is
 		// absent, and counts nowhere (to check, missing).
-		if !rt.isMachineRepoVisibleInContext(ctx, userID, machineID, contextMode, acc, machIdx) {
+		if !h.isMachineRepoVisibleInContext(ctx, userID, machineID, contextMode, acc, machIdx) {
 			continue
 		}
 		tList := sortedMapKeys(acc.tools)
@@ -311,7 +311,7 @@ func (rt *Router) buildMachineRepositories(
 	return reposOut, reposToCheck, missingRepos
 }
 
-func (rt *Router) isMachineRepoVisibleInContext(
+func (h *Handler) isMachineRepoVisibleInContext(
 	ctx context.Context,
 	userID, machineID int64,
 	contextMode string,
@@ -322,7 +322,7 @@ func (rt *Router) isMachineRepoVisibleInContext(
 		return true
 	}
 	if *machIdx == nil {
-		*machIdx = rt.loadProjectIndex(ctx, userID)
+		*machIdx = h.deps.LoadProjectIndex(ctx, userID)
 	}
 	var set domain.SpaceSet
 	if p, ok := (*machIdx).Resolve(domain.SessionProjectInput{

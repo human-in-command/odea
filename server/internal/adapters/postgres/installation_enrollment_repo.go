@@ -9,14 +9,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
-var _ ports.InstallationEnrollmentRepository = (*MachineRepo)(nil)
+var _ machinesports.InstallationEnrollment = (*MachineRepo)(nil)
 
-func (r *MachineRepo) GetInstallationCodeByHash(ctx context.Context, codeHash string) (ports.InstallationCodeRecord, error) {
+func (r *MachineRepo) GetInstallationCodeByHash(ctx context.Context, codeHash string) (machinesports.InstallationCodeRecord, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var rec ports.InstallationCodeRecord
+	var rec machinesports.InstallationCodeRecord
 	err := q.QueryRow(ctx, `
 		SELECT owner_user_id, machine_id, created_at, expires_at, used_at
 		FROM installation_codes
@@ -24,16 +24,16 @@ func (r *MachineRepo) GetInstallationCodeByHash(ctx context.Context, codeHash st
 	`, codeHash).Scan(&rec.OwnerUserID, &rec.MachineID, &rec.CreatedAt, &rec.ExpiresAt, &rec.UsedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.InstallationCodeRecord{}, domain.ErrNotFound
+			return machinesports.InstallationCodeRecord{}, domain.ErrNotFound
 		}
-		return ports.InstallationCodeRecord{}, fmt.Errorf("lookup installation code: %w", err)
+		return machinesports.InstallationCodeRecord{}, fmt.Errorf("lookup installation code: %w", err)
 	}
 	return rec, nil
 }
 
-func (r *MachineRepo) LockInstallationCodeByHash(ctx context.Context, codeHash string) (ports.InstallationCodeRecord, error) {
+func (r *MachineRepo) LockInstallationCodeByHash(ctx context.Context, codeHash string) (machinesports.InstallationCodeRecord, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var rec ports.InstallationCodeRecord
+	var rec machinesports.InstallationCodeRecord
 	err := q.QueryRow(ctx, `
 		SELECT id, owner_user_id, machine_id, created_at, expires_at, used_at
 		FROM installation_codes
@@ -42,16 +42,16 @@ func (r *MachineRepo) LockInstallationCodeByHash(ctx context.Context, codeHash s
 	`, codeHash).Scan(&rec.ID, &rec.OwnerUserID, &rec.MachineID, &rec.CreatedAt, &rec.ExpiresAt, &rec.UsedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.InstallationCodeRecord{}, domain.ErrNotFound
+			return machinesports.InstallationCodeRecord{}, domain.ErrNotFound
 		}
-		return ports.InstallationCodeRecord{}, fmt.Errorf("lock installation code: %w", err)
+		return machinesports.InstallationCodeRecord{}, fmt.Errorf("lock installation code: %w", err)
 	}
 	return rec, nil
 }
 
-func (r *MachineRepo) GetBoundMachineReturnInfo(ctx context.Context, machineID int64) (ports.InstallationBoundMachine, error) {
+func (r *MachineRepo) GetBoundMachineReturnInfo(ctx context.Context, machineID int64) (machinesports.InstallationBoundMachine, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	out := ports.InstallationBoundMachine{ID: machineID}
+	out := machinesports.InstallationBoundMachine{ID: machineID}
 	err := q.QueryRow(ctx, `
 		SELECT m.name, m.is_operator, m.retired_at, COALESCE(target.name, '')
 		FROM machines m
@@ -60,9 +60,9 @@ func (r *MachineRepo) GetBoundMachineReturnInfo(ctx context.Context, machineID i
 	`, machineID).Scan(&out.Return.Name, &out.IsOperator, &out.Return.RetiredAt, &out.Return.MergedInto)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.InstallationBoundMachine{}, domain.ErrNotFound
+			return machinesports.InstallationBoundMachine{}, domain.ErrNotFound
 		}
-		return ports.InstallationBoundMachine{}, fmt.Errorf("lookup bound machine %d: %w", machineID, err)
+		return machinesports.InstallationBoundMachine{}, fmt.Errorf("lookup bound machine %d: %w", machineID, err)
 	}
 	out.Name = out.Return.Name
 	return out, nil
@@ -113,17 +113,17 @@ func (r *MachineRepo) CountActiveTokensForOwnerMachineName(ctx context.Context, 
 	return count, nil
 }
 
-func (r *MachineRepo) GetBoundMachineForEnroll(ctx context.Context, machineID int64) (ports.InstallationBoundMachine, error) {
+func (r *MachineRepo) GetBoundMachineForEnroll(ctx context.Context, machineID int64) (machinesports.InstallationBoundMachine, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out ports.InstallationBoundMachine
+	var out machinesports.InstallationBoundMachine
 	err := q.QueryRow(ctx, `
 		SELECT id, name, is_interface, is_operator FROM machines WHERE id = $1
 	`, machineID).Scan(&out.ID, &out.Name, &out.IsInterface, &out.IsOperator)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.InstallationBoundMachine{}, domain.ErrNotFound
+			return machinesports.InstallationBoundMachine{}, domain.ErrNotFound
 		}
-		return ports.InstallationBoundMachine{}, fmt.Errorf("lookup bound machine %d: %w", machineID, err)
+		return machinesports.InstallationBoundMachine{}, fmt.Errorf("lookup bound machine %d: %w", machineID, err)
 	}
 	return out, nil
 }
@@ -143,9 +143,9 @@ func (r *MachineRepo) HasInterfaceMachineNameCollision(ctx context.Context, name
 	return collision, nil
 }
 
-func (r *MachineRepo) FindUnboundMachineForEnroll(ctx context.Context, ownerUserID *int64, name string) (ports.InstallationUnboundMachine, error) {
+func (r *MachineRepo) FindUnboundMachineForEnroll(ctx context.Context, ownerUserID *int64, name string) (machinesports.InstallationUnboundMachine, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out ports.InstallationUnboundMachine
+	var out machinesports.InstallationUnboundMachine
 	err := q.QueryRow(ctx, `
 		SELECT id, retired_at, is_operator FROM machines
 		WHERE owner_user_id = $1 AND name = $2 AND is_interface = FALSE
@@ -154,9 +154,9 @@ func (r *MachineRepo) FindUnboundMachineForEnroll(ctx context.Context, ownerUser
 	`, ownerUserID, name).Scan(&out.ID, &out.RetiredAt, &out.IsOperator)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.InstallationUnboundMachine{}, domain.ErrNotFound
+			return machinesports.InstallationUnboundMachine{}, domain.ErrNotFound
 		}
-		return ports.InstallationUnboundMachine{}, fmt.Errorf("lookup machine %q: %w", name, err)
+		return machinesports.InstallationUnboundMachine{}, fmt.Errorf("lookup machine %q: %w", name, err)
 	}
 	return out, nil
 }
@@ -219,9 +219,9 @@ func (r *MachineRepo) MarkInstallationCodeUsed(ctx context.Context, codeID int64
 	return nil
 }
 
-func (r *MachineRepo) GetMachineKindAndInterface(ctx context.Context, machineID int64) (ports.ConnectorSelfRevokeMachine, error) {
+func (r *MachineRepo) GetMachineKindAndInterface(ctx context.Context, machineID int64) (machinesports.ConnectorSelfRevokeMachine, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out ports.ConnectorSelfRevokeMachine
+	var out machinesports.ConnectorSelfRevokeMachine
 	err := q.QueryRow(ctx, `
 		SELECT kind, is_interface
 		FROM machines
@@ -229,9 +229,9 @@ func (r *MachineRepo) GetMachineKindAndInterface(ctx context.Context, machineID 
 	`, machineID).Scan(&out.Kind, &out.IsInterface)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.ConnectorSelfRevokeMachine{}, domain.ErrNotFound
+			return machinesports.ConnectorSelfRevokeMachine{}, domain.ErrNotFound
 		}
-		return ports.ConnectorSelfRevokeMachine{}, fmt.Errorf("lookup connector machine %d: %w", machineID, err)
+		return machinesports.ConnectorSelfRevokeMachine{}, fmt.Errorf("lookup connector machine %d: %w", machineID, err)
 	}
 	return out, nil
 }

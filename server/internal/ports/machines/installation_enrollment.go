@@ -1,4 +1,4 @@
-package ports
+package machines
 
 import (
 	"context"
@@ -39,9 +39,9 @@ type ConnectorSelfRevokeMachine struct {
 	IsInterface bool
 }
 
-// InstallationEnrollmentRepository manages installation code verification,
+// InstallationEnrollment manages installation code verification,
 // installation enrollment, and connector self-revocation persistence.
-type InstallationEnrollmentRepository interface {
+type InstallationEnrollment interface {
 	GetInstallationCodeByHash(ctx context.Context, codeHash string) (InstallationCodeRecord, error)
 	LockInstallationCodeByHash(ctx context.Context, codeHash string) (InstallationCodeRecord, error)
 	GetBoundMachineReturnInfo(ctx context.Context, machineID int64) (InstallationBoundMachine, error)

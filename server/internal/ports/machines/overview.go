@@ -1,4 +1,4 @@
-package ports
+package machines
 
 import (
 	"context"
@@ -125,8 +125,8 @@ type OverviewMachineSessionRow struct {
 	MeasuredFor     *time.Time
 }
 
-// MachineOverviewRepository reads the machines overview projection.
-type MachineOverviewRepository interface {
+// Overview reads the machines overview projection.
+type Overview interface {
 	ListOverviewMachines(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewMachineRow, error)
 	ListMachineInventoryChoices(ctx context.Context, machineIDs []int64) ([]MachineInventoryChoiceRow, error)
 	ListMachineIgnoredRepos(ctx context.Context, machineIDs []int64) ([]MachineIgnoredRepoRow, error)

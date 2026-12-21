@@ -128,7 +128,7 @@ func (rt *Router) handleUIForYou(w http.ResponseWriter, r *http.Request) {
 	}
 	payload := rt.buildUIForYouJSON(r.Context(), actor, data)
 	timer.Mark("build_json")
-	unapprovedRepos := rt.loadForYouUnapprovedRepositories(r.Context(), actor.UserID)
+	unapprovedRepos := rt.machinesHandler.LoadForYouUnapprovedRepositories(r.Context(), actor.UserID)
 	timer.Mark("unapproved_repos")
 	payload.UnapprovedRepositories = unapprovedRepos
 	payload.Badge += len(payload.UnapprovedRepositories)

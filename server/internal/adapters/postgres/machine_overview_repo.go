@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
-var _ ports.MachineOverviewRepository = (*MachineRepo)(nil)
+var _ machinesports.Overview = (*MachineRepo)(nil)
 
 // ListOverviewMachines lists active non-operator machines visible to the caller.
-func (r *MachineRepo) ListOverviewMachines(ctx context.Context, platformAdmin bool, userID int64) ([]ports.OverviewMachineRow, error) {
+func (r *MachineRepo) ListOverviewMachines(ctx context.Context, platformAdmin bool, userID int64) ([]machinesports.OverviewMachineRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT m.id, m.name, m.kind, m.system, m.capabilities, m.owner_user_id, u.login, m.launches_elsewhere
@@ -25,9 +25,9 @@ func (r *MachineRepo) ListOverviewMachines(ctx context.Context, platformAdmin bo
 	}
 	defer rows.Close()
 
-	var out []ports.OverviewMachineRow
+	var out []machinesports.OverviewMachineRow
 	for rows.Next() {
-		var mr ports.OverviewMachineRow
+		var mr machinesports.OverviewMachineRow
 		if err := rows.Scan(&mr.ID, &mr.Name, &mr.Kind, &mr.System, &mr.Capabilities, &mr.OwnerUserID, &mr.OwnerLogin, &mr.LaunchesElsewhere); err != nil {
 			return nil, fmt.Errorf("scan overview machine: %w", err)
 		}
@@ -40,7 +40,7 @@ func (r *MachineRepo) ListOverviewMachines(ctx context.Context, platformAdmin bo
 }
 
 // ListMachineInventoryChoices lists inventory_choices for the given machines in decision order.
-func (r *MachineRepo) ListMachineInventoryChoices(ctx context.Context, machineIDs []int64) ([]ports.MachineInventoryChoiceRow, error) {
+func (r *MachineRepo) ListMachineInventoryChoices(ctx context.Context, machineIDs []int64) ([]machinesports.MachineInventoryChoiceRow, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
 	}
@@ -56,9 +56,9 @@ func (r *MachineRepo) ListMachineInventoryChoices(ctx context.Context, machineID
 	}
 	defer rows.Close()
 
-	var out []ports.MachineInventoryChoiceRow
+	var out []machinesports.MachineInventoryChoiceRow
 	for rows.Next() {
-		var row ports.MachineInventoryChoiceRow
+		var row machinesports.MachineInventoryChoiceRow
 		if err := rows.Scan(&row.MachineID, &row.Kind, &row.Key, &row.State); err != nil {
 			return nil, fmt.Errorf("scan machine inventory choice: %w", err)
 		}
@@ -71,7 +71,7 @@ func (r *MachineRepo) ListMachineInventoryChoices(ctx context.Context, machineID
 }
 
 // ListMachineIgnoredRepos lists ignored_repositories for the given machines.
-func (r *MachineRepo) ListMachineIgnoredRepos(ctx context.Context, machineIDs []int64) ([]ports.MachineIgnoredRepoRow, error) {
+func (r *MachineRepo) ListMachineIgnoredRepos(ctx context.Context, machineIDs []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
 	}
@@ -86,9 +86,9 @@ func (r *MachineRepo) ListMachineIgnoredRepos(ctx context.Context, machineIDs []
 	}
 	defer rows.Close()
 
-	var out []ports.MachineIgnoredRepoRow
+	var out []machinesports.MachineIgnoredRepoRow
 	for rows.Next() {
-		var row ports.MachineIgnoredRepoRow
+		var row machinesports.MachineIgnoredRepoRow
 		if err := rows.Scan(&row.MachineID, &row.Key); err != nil {
 			return nil, fmt.Errorf("scan machine ignored repo: %w", err)
 		}
@@ -101,7 +101,7 @@ func (r *MachineRepo) ListMachineIgnoredRepos(ctx context.Context, machineIDs []
 }
 
 // ListOverviewToolAccountChoices lists manual_only, suspended, and auto_pick choices visible to the caller.
-func (r *MachineRepo) ListOverviewToolAccountChoices(ctx context.Context, platformAdmin bool, userID int64) ([]ports.OverviewToolAccountChoiceRow, error) {
+func (r *MachineRepo) ListOverviewToolAccountChoices(ctx context.Context, platformAdmin bool, userID int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT tac.tool_account_id, tac.kind, tac.state
@@ -115,9 +115,9 @@ func (r *MachineRepo) ListOverviewToolAccountChoices(ctx context.Context, platfo
 	}
 	defer rows.Close()
 
-	var out []ports.OverviewToolAccountChoiceRow
+	var out []machinesports.OverviewToolAccountChoiceRow
 	for rows.Next() {
-		var row ports.OverviewToolAccountChoiceRow
+		var row machinesports.OverviewToolAccountChoiceRow
 		if err := rows.Scan(&row.ToolAccountID, &row.Kind, &row.State); err != nil {
 			return nil, fmt.Errorf("scan overview tool account choice: %w", err)
 		}
@@ -130,7 +130,7 @@ func (r *MachineRepo) ListOverviewToolAccountChoices(ctx context.Context, platfo
 }
 
 // ListOverviewQuotas lists quota rows for tool accounts visible to the caller.
-func (r *MachineRepo) ListOverviewQuotas(ctx context.Context, platformAdmin bool, userID int64) ([]ports.OverviewQuotaRow, error) {
+func (r *MachineRepo) ListOverviewQuotas(ctx context.Context, platformAdmin bool, userID int64) ([]machinesports.OverviewQuotaRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT q.tool_account_id, q.scope, q.window_name, q.utilization,
@@ -145,9 +145,9 @@ func (r *MachineRepo) ListOverviewQuotas(ctx context.Context, platformAdmin bool
 	}
 	defer rows.Close()
 
-	var out []ports.OverviewQuotaRow
+	var out []machinesports.OverviewQuotaRow
 	for rows.Next() {
-		var row ports.OverviewQuotaRow
+		var row machinesports.OverviewQuotaRow
 		if err := rows.Scan(
 			&row.ToolAccountID, &row.Scope, &row.WindowName, &row.Utilization,
 			&row.ResetsAt, &row.MeasuredAt, &row.Source, &row.Reliability, &row.Machine,
@@ -163,7 +163,7 @@ func (r *MachineRepo) ListOverviewQuotas(ctx context.Context, platformAdmin bool
 }
 
 // ListOverviewToolAccountAliases lists tool_account_aliases for tool accounts visible to the caller.
-func (r *MachineRepo) ListOverviewToolAccountAliases(ctx context.Context, platformAdmin bool, userID int64) ([]ports.OverviewAccountAliasRow, error) {
+func (r *MachineRepo) ListOverviewToolAccountAliases(ctx context.Context, platformAdmin bool, userID int64) ([]machinesports.OverviewAccountAliasRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT taa.tool_account_id, taa.machine, taa.set_at, taa.set_by_user
@@ -177,9 +177,9 @@ func (r *MachineRepo) ListOverviewToolAccountAliases(ctx context.Context, platfo
 	}
 	defer rows.Close()
 
-	var out []ports.OverviewAccountAliasRow
+	var out []machinesports.OverviewAccountAliasRow
 	for rows.Next() {
-		var row ports.OverviewAccountAliasRow
+		var row machinesports.OverviewAccountAliasRow
 		if err := rows.Scan(&row.ToolAccountID, &row.Machine, &row.SetAt, &row.SetByUser); err != nil {
 			return nil, fmt.Errorf("scan overview tool account alias: %w", err)
 		}
@@ -192,7 +192,7 @@ func (r *MachineRepo) ListOverviewToolAccountAliases(ctx context.Context, platfo
 }
 
 // ListOverviewToolAccounts lists tool_accounts visible to the caller.
-func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, platformAdmin bool, userID int64) ([]ports.OverviewToolAccountRow, error) {
+func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, platformAdmin bool, userID int64) ([]machinesports.OverviewToolAccountRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT id, provider, label, type, billing_tier, COALESCE(billing_tier_override, ''), billing_tier_override_at,
@@ -206,9 +206,9 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, platformAdmi
 	}
 	defer rows.Close()
 
-	var out []ports.OverviewToolAccountRow
+	var out []machinesports.OverviewToolAccountRow
 	for rows.Next() {
-		var row ports.OverviewToolAccountRow
+		var row machinesports.OverviewToolAccountRow
 		if err := rows.Scan(
 			&row.ID, &row.Provider, &row.Label, &row.Type, &row.BillingTier,
 			&row.BillingTierOverride, &row.BillingTierOverrideAt, &row.PreferredTool,
@@ -252,9 +252,9 @@ func (r *MachineRepo) ListMachineConfirmedRoots(ctx context.Context, machineID i
 }
 
 // GetMachineTokenActivity returns the latest active token timestamp and whether all tokens are revoked.
-func (r *MachineRepo) GetMachineTokenActivity(ctx context.Context, machineID int64) (ports.MachineTokenActivityRow, error) {
+func (r *MachineRepo) GetMachineTokenActivity(ctx context.Context, machineID int64) (machinesports.MachineTokenActivityRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var row ports.MachineTokenActivityRow
+	var row machinesports.MachineTokenActivityRow
 	err := q.QueryRow(ctx, `
 		SELECT MAX(last_used_at) FILTER (WHERE revoked_at IS NULL),
 		       COUNT(*) > 0 AND COUNT(*) FILTER (WHERE revoked_at IS NULL) = 0
@@ -262,13 +262,13 @@ func (r *MachineRepo) GetMachineTokenActivity(ctx context.Context, machineID int
 		WHERE machine_id = $1
 	`, machineID).Scan(&row.LastUsedAt, &row.AccessCut)
 	if err != nil {
-		return ports.MachineTokenActivityRow{}, fmt.Errorf("get machine token activity: %w", err)
+		return machinesports.MachineTokenActivityRow{}, fmt.Errorf("get machine token activity: %w", err)
 	}
 	return row, nil
 }
 
 // ListMachineOverviewInstallations lists installations for a machine ordered by tool.
-func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, machineID int64) ([]ports.OverviewInstallationRow, error) {
+func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, machineID int64) ([]machinesports.OverviewInstallationRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT id, tool, version, tool_account_id, capabilities, measured_at,
@@ -282,9 +282,9 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 	}
 	defer rows.Close()
 
-	var out []ports.OverviewInstallationRow
+	var out []machinesports.OverviewInstallationRow
 	for rows.Next() {
-		var row ports.OverviewInstallationRow
+		var row machinesports.OverviewInstallationRow
 		if err := rows.Scan(
 			&row.ID, &row.Tool, &row.Version, &row.ToolAccountID, &row.Capabilities,
 			&row.MeasuredAt, &row.TestedMinVersion, &row.TestedMaxVersion, &row.CompatStatus,
@@ -300,7 +300,7 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 }
 
 // ListMachineOpenSessions lists open sessions with deliverer and metrics for a machine.
-func (r *MachineRepo) ListMachineOpenSessions(ctx context.Context, machineID int64, machineName string) ([]ports.OverviewMachineSessionRow, error) {
+func (r *MachineRepo) ListMachineOpenSessions(ctx context.Context, machineID int64, machineName string) ([]machinesports.OverviewMachineSessionRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT s.id, s.code, COALESCE(s.role, ''), a.name, a.name || '@' || $2, a.agent_type,
@@ -321,9 +321,9 @@ func (r *MachineRepo) ListMachineOpenSessions(ctx context.Context, machineID int
 	}
 	defer rows.Close()
 
-	var out []ports.OverviewMachineSessionRow
+	var out []machinesports.OverviewMachineSessionRow
 	for rows.Next() {
-		var row ports.OverviewMachineSessionRow
+		var row machinesports.OverviewMachineSessionRow
 		if err := rows.Scan(
 			&row.SessionID, &row.Code, &row.Role, &row.AgentName, &row.Handle, &row.AgentType,
 			&row.Adapter, &row.Repo, &row.StartedAt, &row.LastSeenAt, &row.WakeMode,

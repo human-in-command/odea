@@ -1,25 +1,33 @@
-package app
+package machines
 
 import (
 	"context"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 	"odea/shared/apiv3"
 )
 
-// MachineService provides machine directory queries for agents and operators.
-type MachineService struct {
-	machines ports.MachineRepository
+// Stores groups the machine repositories used by Service.
+type Stores struct {
+	Machines      machinesports.Machines
+	Overview      machinesports.Overview
+	RepoApprovals machinesports.RepoApprovals
+	AdminDetails  machinesports.AdminDetails
 }
 
-// NewMachineService wires a MachineService with its repository.
-func NewMachineService(machines ports.MachineRepository) *MachineService {
-	return &MachineService{machines: machines}
+// Service provides machine directory queries for agents and operators.
+type Service struct {
+	stores Stores
+}
+
+// NewService wires a machine Service with its repositories.
+func NewService(stores Stores) *Service {
+	return &Service{stores: stores}
 }
 
 // ListMachines returns active machines visible to the authenticated actor.
-func (s *MachineService) ListMachines(ctx context.Context, actor domain.Actor, includeRetired bool) ([]domain.Machine, error) {
+func (s *Service) ListMachines(ctx context.Context, actor domain.Actor, includeRetired bool) ([]domain.Machine, error) {
 	if !actor.IsAuthenticated() {
 		return nil, domain.Unauthorized(
 			apiv3.CodeMissingToken,
@@ -31,11 +39,11 @@ func (s *MachineService) ListMachines(ctx context.Context, actor domain.Actor, i
 	if actor.CanAdmin() {
 		ownerFilter = 0
 	}
-	return s.machines.ListMachines(ctx, ownerFilter, includeRetired)
+	return s.stores.Machines.ListMachines(ctx, ownerFilter, includeRetired)
 }
 
 // ListAdminMachines returns the full machine inventory for platform operators.
-func (s *MachineService) ListAdminMachines(ctx context.Context, actor domain.Actor, includeRetired bool) ([]domain.Machine, error) {
+func (s *Service) ListAdminMachines(ctx context.Context, actor domain.Actor, includeRetired bool) ([]domain.Machine, error) {
 	if !actor.CanAdmin() {
 		return nil, domain.Forbidden(
 			apiv3.CodeNotOperator,
@@ -43,7 +51,7 @@ func (s *MachineService) ListAdminMachines(ctx context.Context, actor domain.Act
 			"Authenticate as a platform operator and retry.",
 		)
 	}
-	return s.machines.ListMachines(ctx, 0, includeRetired)
+	return s.stores.Machines.ListMachines(ctx, 0, includeRetired)
 }
 
 // ValidateSelfRevoke verifies that the caller is an enrolled,

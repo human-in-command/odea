@@ -1,4 +1,4 @@
-package app
+package machines
 
 import (
 	"context"
@@ -6,59 +6,58 @@ import (
 	"testing"
 	"time"
 
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
 type machineOverviewFakeRepo struct {
-	*lot1aMachineRepo
-	machines          []ports.OverviewMachineRow
+	machines          []machinesports.OverviewMachineRow
 	machinesErr       error
-	choices           []ports.MachineInventoryChoiceRow
+	choices           []machinesports.MachineInventoryChoiceRow
 	choicesCalled     bool
-	ignored           []ports.MachineIgnoredRepoRow
+	ignored           []machinesports.MachineIgnoredRepoRow
 	ignoredCalled     bool
-	accountChoices    []ports.OverviewToolAccountChoiceRow
-	quotas            []ports.OverviewQuotaRow
-	aliases           []ports.OverviewAccountAliasRow
-	accounts          []ports.OverviewToolAccountRow
+	accountChoices    []machinesports.OverviewToolAccountChoiceRow
+	quotas            []machinesports.OverviewQuotaRow
+	aliases           []machinesports.OverviewAccountAliasRow
+	accounts          []machinesports.OverviewToolAccountRow
 	accountsErr       error
 	rootsByMachine    map[int64][]string
 	rootsErr          error
-	tokenByMachine    map[int64]ports.MachineTokenActivityRow
+	tokenByMachine    map[int64]machinesports.MachineTokenActivityRow
 	tokenErr          error
-	instsByMachine    map[int64][]ports.OverviewInstallationRow
+	instsByMachine    map[int64][]machinesports.OverviewInstallationRow
 	instsErr          error
-	sessionsByMachine map[int64][]ports.OverviewMachineSessionRow
+	sessionsByMachine map[int64][]machinesports.OverviewMachineSessionRow
 	sessionsErr       error
 }
 
-func (f *machineOverviewFakeRepo) ListOverviewMachines(context.Context, bool, int64) ([]ports.OverviewMachineRow, error) {
+func (f *machineOverviewFakeRepo) ListOverviewMachines(context.Context, bool, int64) ([]machinesports.OverviewMachineRow, error) {
 	return f.machines, f.machinesErr
 }
 
-func (f *machineOverviewFakeRepo) ListMachineInventoryChoices(context.Context, []int64) ([]ports.MachineInventoryChoiceRow, error) {
+func (f *machineOverviewFakeRepo) ListMachineInventoryChoices(context.Context, []int64) ([]machinesports.MachineInventoryChoiceRow, error) {
 	f.choicesCalled = true
 	return f.choices, nil
 }
 
-func (f *machineOverviewFakeRepo) ListMachineIgnoredRepos(context.Context, []int64) ([]ports.MachineIgnoredRepoRow, error) {
+func (f *machineOverviewFakeRepo) ListMachineIgnoredRepos(context.Context, []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
 	f.ignoredCalled = true
 	return f.ignored, nil
 }
 
-func (f *machineOverviewFakeRepo) ListOverviewToolAccountChoices(context.Context, bool, int64) ([]ports.OverviewToolAccountChoiceRow, error) {
+func (f *machineOverviewFakeRepo) ListOverviewToolAccountChoices(context.Context, bool, int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
 	return f.accountChoices, nil
 }
 
-func (f *machineOverviewFakeRepo) ListOverviewQuotas(context.Context, bool, int64) ([]ports.OverviewQuotaRow, error) {
+func (f *machineOverviewFakeRepo) ListOverviewQuotas(context.Context, bool, int64) ([]machinesports.OverviewQuotaRow, error) {
 	return f.quotas, nil
 }
 
-func (f *machineOverviewFakeRepo) ListOverviewToolAccountAliases(context.Context, bool, int64) ([]ports.OverviewAccountAliasRow, error) {
+func (f *machineOverviewFakeRepo) ListOverviewToolAccountAliases(context.Context, bool, int64) ([]machinesports.OverviewAccountAliasRow, error) {
 	return f.aliases, nil
 }
 
-func (f *machineOverviewFakeRepo) ListOverviewToolAccounts(context.Context, bool, int64) ([]ports.OverviewToolAccountRow, error) {
+func (f *machineOverviewFakeRepo) ListOverviewToolAccounts(context.Context, bool, int64) ([]machinesports.OverviewToolAccountRow, error) {
 	return f.accounts, f.accountsErr
 }
 
@@ -69,21 +68,21 @@ func (f *machineOverviewFakeRepo) ListMachineConfirmedRoots(_ context.Context, m
 	return f.rootsByMachine[machineID], nil
 }
 
-func (f *machineOverviewFakeRepo) GetMachineTokenActivity(_ context.Context, machineID int64) (ports.MachineTokenActivityRow, error) {
+func (f *machineOverviewFakeRepo) GetMachineTokenActivity(_ context.Context, machineID int64) (machinesports.MachineTokenActivityRow, error) {
 	if f.tokenErr != nil {
-		return ports.MachineTokenActivityRow{}, f.tokenErr
+		return machinesports.MachineTokenActivityRow{}, f.tokenErr
 	}
 	return f.tokenByMachine[machineID], nil
 }
 
-func (f *machineOverviewFakeRepo) ListMachineOverviewInstallations(_ context.Context, machineID int64) ([]ports.OverviewInstallationRow, error) {
+func (f *machineOverviewFakeRepo) ListMachineOverviewInstallations(_ context.Context, machineID int64) ([]machinesports.OverviewInstallationRow, error) {
 	if f.instsErr != nil {
 		return nil, f.instsErr
 	}
 	return f.instsByMachine[machineID], nil
 }
 
-func (f *machineOverviewFakeRepo) ListMachineOpenSessions(_ context.Context, machineID int64, _ string) ([]ports.OverviewMachineSessionRow, error) {
+func (f *machineOverviewFakeRepo) ListMachineOpenSessions(_ context.Context, machineID int64, _ string) ([]machinesports.OverviewMachineSessionRow, error) {
 	if f.sessionsErr != nil {
 		return nil, f.sessionsErr
 	}
@@ -92,13 +91,12 @@ func (f *machineOverviewFakeRepo) ListMachineOpenSessions(_ context.Context, mac
 
 func TestGetMachinesOverviewSnapshotEmptyMachinesStillLoadsToolAccounts(t *testing.T) {
 	repo := &machineOverviewFakeRepo{
-		lot1aMachineRepo: &lot1aMachineRepo{},
-		accountChoices:   []ports.OverviewToolAccountChoiceRow{{ToolAccountID: 7, Kind: "manual_only", State: "confirmed"}},
-		quotas:           []ports.OverviewQuotaRow{{ToolAccountID: 7, Scope: "account", WindowName: "5h"}},
-		aliases:          []ports.OverviewAccountAliasRow{{ToolAccountID: 7, Machine: "workstation", SetByUser: "alice"}},
-		accounts:         []ports.OverviewToolAccountRow{{ID: 7, Provider: "anthropic", Label: "Alice Pro"}},
+		accountChoices: []machinesports.OverviewToolAccountChoiceRow{{ToolAccountID: 7, Kind: "manual_only", State: "confirmed"}},
+		quotas:         []machinesports.OverviewQuotaRow{{ToolAccountID: 7, Scope: "account", WindowName: "5h"}},
+		aliases:        []machinesports.OverviewAccountAliasRow{{ToolAccountID: 7, Machine: "workstation", SetByUser: "alice"}},
+		accounts:       []machinesports.OverviewToolAccountRow{{ID: 7, Provider: "anthropic", Label: "Alice Pro"}},
 	}
-	svc := NewMachineService(repo)
+	svc := NewService(Stores{Overview: repo})
 
 	snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), false, 1)
 	if err != nil {
@@ -118,26 +116,25 @@ func TestGetMachinesOverviewSnapshotEmptyMachinesStillLoadsToolAccounts(t *testi
 func TestGetMachinesOverviewSnapshotFullAggregation(t *testing.T) {
 	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	repo := &machineOverviewFakeRepo{
-		lot1aMachineRepo: &lot1aMachineRepo{},
-		machines: []ports.OverviewMachineRow{
+		machines: []machinesports.OverviewMachineRow{
 			{ID: 10, Name: "devbox", Kind: "machine", OwnerUserID: 1, OwnerLogin: "alice"},
 		},
-		choices: []ports.MachineInventoryChoiceRow{{MachineID: 10, Kind: "tool", Key: "codex", State: "confirmed"}},
-		ignored: []ports.MachineIgnoredRepoRow{{MachineID: 10, Key: "/tmp/ignored"}},
+		choices: []machinesports.MachineInventoryChoiceRow{{MachineID: 10, Kind: "tool", Key: "codex", State: "confirmed"}},
+		ignored: []machinesports.MachineIgnoredRepoRow{{MachineID: 10, Key: "/tmp/ignored"}},
 		rootsByMachine: map[int64][]string{
 			10: {"/srv/repos"},
 		},
-		tokenByMachine: map[int64]ports.MachineTokenActivityRow{
+		tokenByMachine: map[int64]machinesports.MachineTokenActivityRow{
 			10: {LastUsedAt: &now, AccessCut: false},
 		},
-		instsByMachine: map[int64][]ports.OverviewInstallationRow{
+		instsByMachine: map[int64][]machinesports.OverviewInstallationRow{
 			10: {{ID: 21, Tool: "codex", CompatStatus: "compatible"}},
 		},
-		sessionsByMachine: map[int64][]ports.OverviewMachineSessionRow{
+		sessionsByMachine: map[int64][]machinesports.OverviewMachineSessionRow{
 			10: {{SessionID: 42, Code: "ab12c", AgentName: "codex-1", Handle: "codex-1@devbox", AgentType: "codex"}},
 		},
 	}
-	svc := NewMachineService(repo)
+	svc := NewService(Stores{Overview: repo})
 
 	snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), true, 1)
 	if err != nil {
@@ -164,15 +161,14 @@ func TestGetMachinesOverviewSnapshotFullAggregation(t *testing.T) {
 func TestGetMachinesOverviewSnapshotBestEffortErrors(t *testing.T) {
 	boom := errors.New("db unavailable")
 	repo := &machineOverviewFakeRepo{
-		lot1aMachineRepo: &lot1aMachineRepo{},
-		machines:         []ports.OverviewMachineRow{{ID: 10, Name: "devbox"}},
-		accountsErr:      boom,
-		rootsErr:         boom,
-		tokenErr:         boom,
-		instsErr:         boom,
-		sessionsErr:      boom,
+		machines:    []machinesports.OverviewMachineRow{{ID: 10, Name: "devbox"}},
+		accountsErr: boom,
+		rootsErr:    boom,
+		tokenErr:    boom,
+		instsErr:    boom,
+		sessionsErr: boom,
 	}
-	svc := NewMachineService(repo)
+	svc := NewService(Stores{Overview: repo})
 
 	snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), false, 2)
 	if err != nil {

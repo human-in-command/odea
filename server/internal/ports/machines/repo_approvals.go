@@ -1,4 +1,4 @@
-package ports
+package machines
 
 import (
 	"context"
@@ -36,9 +36,9 @@ type RepoApprovalInventoryChoiceRow struct {
 	DecidedAt time.Time
 }
 
-// RepoApprovalRepository manages machine, installation, and inventory queries
+// RepoApprovals manages machine, installation, and inventory queries
 // required to record repository approval refusals and list unapproved repositories.
-type RepoApprovalRepository interface {
+type RepoApprovals interface {
 	GetMachineOwnerUserID(ctx context.Context, machineID int64) (int64, error)
 	FindActiveMachineForApproval(ctx context.Context, ownerUserID int64, machineName string, fallbackMachineID int64) (MachineOwnerTarget, error)
 	GetRepositoryInventoryChoiceState(ctx context.Context, machineID int64, canonicalKey string) (string, error)

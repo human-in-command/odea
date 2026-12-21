@@ -112,7 +112,6 @@ func (b *spawnCatalogTestEventBus) Subscribe(_ context.Context, _ ...string) (po
 }
 
 type spawnCatalogTestMachineRepo struct {
-	ports.MachineRepository
 	mach domain.Machine
 }
 
@@ -121,6 +120,10 @@ func (r *spawnCatalogTestMachineRepo) GetMachineByOwnerAndName(_ context.Context
 		return r.mach, nil
 	}
 	return domain.Machine{}, domain.ErrNotFound
+}
+
+func (r *spawnCatalogTestMachineRepo) ListMachines(_ context.Context, _ int64, _ bool) ([]domain.Machine, error) {
+	return nil, nil
 }
 
 type spawnCatalogTestTx struct{}

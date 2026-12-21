@@ -7,7 +7,6 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
-	"odea/shared/apiv3"
 )
 
 // Compile-time checks for newly embedded aggregate sub-ports on test stubs.
@@ -23,8 +22,6 @@ var (
 	_ ports.ThreadZDRRepository                  = (*lot1aSessionRepo)(nil)
 	_ ports.AgentNewsRepository                  = (*lot1aSessionRepo)(nil)
 	_ ports.WelcomeRepository                    = (*lot1aSessionRepo)(nil)
-	_ ports.MachineTokenOverlapChecker           = (*lot1aMachineRepo)(nil)
-	_ ports.EnrollmentApprovalRepository         = (*lot1aMachineRepo)(nil)
 	_ ports.ThreadZDRNoticeRepository            = (*failoverStubWorkerRepo)(nil)
 	_ ports.HandoffRepository                    = (*lot1aOrchRepo)(nil)
 	_ ports.WarmHibernateHandoffRepository       = (*lot1aOrchRepo)(nil)
@@ -408,58 +405,6 @@ func (r *lot1aSessionRepo) ListSharedExternalThreads(context.Context, int64, int
 
 func (r *lot1aSessionRepo) LoadThreadZDR(context.Context, int64, ports.ThreadZDRScope) (*domain.ThreadZDR, error) {
 	return nil, nil
-}
-
-// --- *lot1aMachineRepo ---
-
-func (r *lot1aMachineRepo) IsMachineTokenActive(context.Context, int64, int64) (bool, error) {
-	return false, nil
-}
-
-func (r *lot1aMachineRepo) HasActiveMachineToken(context.Context, int64) (bool, error) {
-	return false, nil
-}
-
-func (r *lot1aMachineRepo) ApproveEnrollmentWithOptions(context.Context, int64, int64, string, bool, string, time.Time) (domain.Enrollment, error) {
-	return domain.Enrollment{}, domain.ErrNotFound
-}
-
-func (r *lot1aMachineRepo) EndMachineSessions(context.Context, int64, apiv3.SessionEndReason, time.Time) (int64, error) {
-	return 0, nil
-}
-
-func (r *lot1aMachineRepo) LockMachineReturn(context.Context, int64) (domain.MachineReturn, error) {
-	return domain.MachineReturn{}, nil
-}
-
-func (r *lot1aMachineRepo) BringMachineBack(context.Context, int64, time.Time) error {
-	return nil
-}
-
-// --- *spawnCatalogTestMachineRepo ---
-
-func (r *spawnCatalogTestMachineRepo) IsMachineTokenActive(context.Context, int64, int64) (bool, error) {
-	return false, nil
-}
-
-func (r *spawnCatalogTestMachineRepo) HasActiveMachineToken(context.Context, int64) (bool, error) {
-	return false, nil
-}
-
-func (r *spawnCatalogTestMachineRepo) ApproveEnrollmentWithOptions(context.Context, int64, int64, string, bool, string, time.Time) (domain.Enrollment, error) {
-	return domain.Enrollment{}, domain.ErrNotFound
-}
-
-func (r *spawnCatalogTestMachineRepo) EndMachineSessions(context.Context, int64, apiv3.SessionEndReason, time.Time) (int64, error) {
-	return 0, nil
-}
-
-func (r *spawnCatalogTestMachineRepo) LockMachineReturn(context.Context, int64) (domain.MachineReturn, error) {
-	return domain.MachineReturn{}, nil
-}
-
-func (r *spawnCatalogTestMachineRepo) BringMachineBack(context.Context, int64, time.Time) error {
-	return nil
 }
 
 // --- *stubOrchRepo ---
