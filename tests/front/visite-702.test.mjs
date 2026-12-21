@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
 const P = await import(js('decks-pure.js'));
-const D = await import(js('documents-pure.js'));
+const D = await import(js('documents/documents-pure.js'));
 
 const VU = '2026-10-30T10:00:00Z';
 

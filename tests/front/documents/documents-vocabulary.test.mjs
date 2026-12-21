@@ -4,17 +4,17 @@
 // (`odea piece …`) is no longer shown to the human; an excerpt of For You reads
 // without ** nor `; the viewer opened from a document only browses its images, titled
 // with the caption. The single card of the rail and the layer of the thread replace
-// the cards per type and the full-screen view (tests/front/docs-fil-598.test.mjs).
+// the cards per type and the full-screen view (tests/front/documents/thread-documents-layer.test.mjs).
 //
 // COMMAND (from the repository root):
-//   node tests/front/documents-584.test.mjs
+//   node tests/front/documents/documents-vocabulary.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
-const D = await import(js('documents-pure.js'));
+const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
+const D = await import(js('documents/documents-pure.js'));
 const P = await import(js('attachments/attachments-pure.js'));
 const PT = await import(js('for-you/for-you-pure.js'));
 const T = await import(js('decks-pure.js'));
@@ -28,7 +28,7 @@ const trv = (id, modified_at, title = `travail ${id}`) => ({ id, title, created_
 
 // -- vocabulary --------------------------------------------------------------------------
 
-test('lexique : un document de travail se dit « à trancher », un Markdown « à lire »', () => {
+test('vocabulary: a review deck says "à trancher", a Markdown says "à lire"', () => {
   assert.equal(D.sign({ genre: 'travail' }), 'à trancher');
   assert.equal(D.sign({ genre: 'texte' }), 'à lire');
   assert.equal(D.lineAccount({ genre: 'travail', blocks: 9 }, 2), '9 blocs · 2 remarques');
@@ -36,7 +36,7 @@ test('lexique : un document de travail se dit « à trancher », un Markdown « 
   assert.equal(D.lineAccount({ genre: 'texte' }, 0), '0 remarque');
 });
 
-test('lexique : ni « pièce » ni « dépôt » pour une image ou un fichier', () => {
+test('vocabulary: neither "pièce" nor "dépôt" for an image or a file', () => {
   assert.equal(D.deleteLabel({ genre: 'image' }), 'Supprimer l’image');
   assert.equal(D.deleteLabel({ genre: 'pdf' }), 'Supprimer le fichier');
   assert.equal(D.deleteLabel({ genre: 'texte' }), 'Supprimer le document');
@@ -49,7 +49,7 @@ test('lexique : ni « pièce » ni « dépôt » pour une image ou un fichier', 
 
 // -- review decks counted ------------------------------------------------------------------
 
-test('fusion : les documents de travail entrent dans la carte, date de modification', () => {
+test('merge: review decks enter the card, ordered by modification date', () => {
   const l = D.merge([doc(1, '2026-10-09T10:00:00Z')], [pj(2, '2026-10-09T11:00:00Z')],
     [trv(3, '2026-10-09T12:00:00Z')]);
   // attachments have their own line, at the bottom of the card.
@@ -62,7 +62,7 @@ test('fusion : les documents de travail entrent dans la carte, date de modificat
   assert.equal(D.merge([doc(1, 'a')], null).length, 1);
 });
 
-test('la carte du rail et le saut du téléphone comptent les documents, jamais les images', () => {
+test('rail card and phone jump count documents, never images', () => {
   const l = D.merge([], [pj(1, '2026-10-09T11:00:00Z'), pj(2, '2026-10-09T11:01:00Z')],
     [trv(5, '2026-10-09T09:00:00Z')]);
   const c = D.documentsCard(l);
@@ -78,7 +78,7 @@ test('la carte du rail et le saut du téléphone comptent les documents, jamais 
 const ligne = (data, created_at = '2026-10-09T21:00:00Z') => ({ id: 9405, kind: 'system', event: 'document',
   event_data: data, created_at, content: 'Document « X » déposé par agent' });
 
-test('ligne de dépôt : reconnue, mais ni l’ouverture d’un document de travail ni une suppression', () => {
+test('deposit line: recognized, but neither opening a review deck nor a deletion', () => {
   assert.equal(D.isDepositLine(ligne({ actor: { name: 'a' }, title: 'X' })), true);
   assert.equal(D.isDepositLine(ligne({ title: 'X', deck: true })), false);
   assert.equal(D.isDepositLine(ligne({ title: 'X', deleted: true })), false);
@@ -86,7 +86,7 @@ test('ligne de dépôt : reconnue, mais ni l’ouverture d’un document de trav
   assert.equal(D.isDepositLine(null), false);
 });
 
-test('ligne de dépôt : son document par le titre et l’heure ; un numéro porté l’emporte', () => {
+test('deposit line: its document by title and time; an explicit id takes precedence', () => {
   const docs = [
     { id: 70, title: 'X', created_at: '2026-10-08T10:00:00Z' },
     { id: 72, title: 'X', created_at: '2026-10-09T21:00:00Z' },
@@ -105,7 +105,7 @@ test('ligne de dépôt : son document par le titre et l’heure ; un numéro por
 
 const PORTEUR = '1 pièce jointe : P1-accueil.png (277 Ko, image/png) — `odea piece 140 79`';
 
-test('message porteur : la ligne des agents se reconnaît et se retire', () => {
+test('carrier message: agents line is recognized and stripped', () => {
   assert.deepEqual(P.readCarrier(PORTEUR), { nom: 'P1-accueil.png', taille: '277 Ko', type: 'image/png', fil: 140, piece: 79 });
   assert.deepEqual(P.readCarrier('1 pièce jointe : a (b).zip (archive ZIP, 1,5 Mo, application/zip) — `odea piece 3 4`'),
     { nom: 'a (b).zip', taille: '1,5 Mo', type: 'application/zip', fil: 3, piece: 4 });
@@ -115,7 +115,7 @@ test('message porteur : la ligne des agents se reconnaît et se retire', () => {
   assert.equal(P.noCarrierText('rien à voir'), 'rien à voir');
 });
 
-test('message porteur : son résumé lisible, image ou fichier', () => {
+test('carrier message: readable summary, image or file', () => {
   assert.equal(P.carrierSummary(PORTEUR), 'Image : P1-accueil.png (277 Ko)');
   assert.equal(P.carrierSummary('1 pièce jointe : r.pdf (2 Ko, application/pdf) — `odea piece 1 2`'), 'Fichier : r.pdf (2 Ko)');
   // cut by the limit of an excerpt: the name stays, the command goes
@@ -126,7 +126,7 @@ test('message porteur : son résumé lisible, image ou fichier', () => {
 
 // -- For You ---------------------------------------------------------------------------------
 
-test('extrait de Pour toi : ni ** ni ` ni ligne des agents', () => {
+test('For You excerpt: no ** nor ` nor agents line', () => {
   assert.equal(PT.readableExcerpt('**En ligne ce soir**, un `rechargement` suffit'), 'En ligne ce soir, un rechargement suffit');
   assert.equal(PT.readableExcerpt('**Premier essai** : la session est bien **déclarée** (session 226'),
     'Premier essai : la session est bien déclarée (session 226');
@@ -145,7 +145,7 @@ test('extrait de Pour toi : ni ** ni ` ni ligne des agents', () => {
 const bloc = (id, extra = {}) => ({ id, type: 'attachment', archived: false, caption: `légende ${id}`, created_at: 't', author: { name: 'a' },
   attachment: { id: id + 100, name: `f${id}.png`, type: 'image/png', size: 1, deleted: false }, ...extra });
 
-test('visionneuse d’un document : ses images seulement, dans l’ordre, titrées à la légende', () => {
+test('document viewer: its images only, in order, titled by caption', () => {
   const blocs = [bloc(1), { id: 2, type: 'text', content: 'x' }, bloc(3, { caption: null }),
     bloc(4, { attachment: { id: 104, name: 'r.pdf', type: 'application/pdf' } }),
     bloc(5, { attachment: { id: 105, name: 'f5.png', type: 'image/png', deleted: true } }), bloc(6, { attachment: { id: 101, name: 'f1.png', type: 'image/png' } })];

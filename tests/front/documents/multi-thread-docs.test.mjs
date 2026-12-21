@@ -1,4 +1,4 @@
-// Pure unit tests for multi-thread live documents (#37):
+// Pure unit tests for multi-thread live documents:
 // - documents-pure.js helpers (detachPath, isAttachedDocument, isEffectiveReadOnly,
 //   attachedThreadsList, attachedThreadsCount, attachedThreadsBadge, originThreadInfo)
 // - all-documents-pure.js line() badge projection and lineSignature()
@@ -7,7 +7,7 @@
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 import {
   detachPath,
   isAttachedDocument,
@@ -16,9 +16,9 @@ import {
   attachedThreadsCount,
   attachedThreadsBadge,
   originThreadInfo,
-} from '../../web/js/documents-pure.js';
-import { line, lineSignature } from '../../web/js/all-documents-pure.js';
-import { eventRendering } from '../../web/js/events/events-pure.js';
+} from '../../../web/js/documents/documents-pure.js';
+import { line, lineSignature } from '../../../web/js/documents/all-documents-pure.js';
+import { eventRendering } from '../../../web/js/events/events-pure.js';
 
 describe('multi-thread documents pure helpers', () => {
   afterEach(() => setAppLanguage('fr'));

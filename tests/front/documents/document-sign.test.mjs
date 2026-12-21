@@ -4,16 +4,16 @@
 // screen all go through `signeDocument`.
 //
 // COMMAND (from the repository root):
-//   node tests/front/signe-620.test.mjs
+//   node tests/front/documents/document-sign.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
+const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 let D; let T; let P;
 try {
-  D = await import(js('documents-pure.js'));
-  T = await import(js('all-documents-pure.js'));
+  D = await import(js('documents/documents-pure.js'));
+  T = await import(js('documents/all-documents-pure.js'));
   P = await import(js('decks-pure.js'));
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
@@ -23,25 +23,25 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
 }
 
-cas('à trancher : le reste à voir après le point médian', () => {
+cas('to decide: remaining count after middle dot', () => {
   assert.deepEqual(D.documentSign('decide', 3),
     { libelle: 'à trancher · 3', classe: 'trancher', aide: 'assemblage à trancher, 3 blocs à voir' });
   assert.equal(D.documentSign('decide', 1).aide, 'assemblage à trancher, 1 bloc à voir');
 });
 
-cas('plus rien à voir : « tranché », sa classe à lui', () => {
+cas('nothing left to review: "tranché" with its own class', () => {
   assert.deepEqual(D.documentSign('decide', 0),
     { libelle: 'tranché', classe: 'tranche', aide: 'assemblage tranché, plus rien à voir' });
 });
 
-cas('sans a_voir (serveur d’avant) ou valeur douteuse : « à trancher » comme aujourd’hui', () => {
+cas('without to_review (older server) or invalid value: "à trancher" as before', () => {
   for (const x of [undefined, null, '', '2', -1, 1.5, NaN]) {
     assert.deepEqual(D.documentSign('decide', x),
       { libelle: 'à trancher', classe: 'trancher', aide: 'assemblage à trancher, bloc par bloc' }, String(x));
   }
 });
 
-cas('à lire : « à lire », même avec a_voir', () => {
+cas('to read: "à lire", even with to_review', () => {
   for (const x of [undefined, 0, 4]) {
     assert.deepEqual(D.documentSign('read', x), { libelle: 'à lire', classe: 'lire', aide: 'document à lire' });
   }
@@ -49,38 +49,38 @@ cas('à lire : « à lire », même avec a_voir', () => {
 
 const RIEN = { added: 0, modified: 0, remarks: 0, replies: 0 };
 
-cas('à lire, ouvert et rien de neuf depuis : « lu »', () => {
+cas('to read, opened and nothing new since: "lu"', () => {
   assert.deepEqual(D.documentSign('read', 0, { seen_at: '2026-10-10T09:55:42Z', news: RIEN }),
     { libelle: 'lu', classe: 'lu', aide: 'document lu, rien de neuf depuis' });
   assert.equal(D.documentSign('read', 0, { seen_at: '2026-10-10T09:55:42Z' }).libelle, 'lu');
 });
 
-cas('à lire, jamais ouvert, du neuf depuis, ou inconnu : « à lire »', () => {
+cas('to read, never opened, news since, or unknown: "à lire"', () => {
   for (const vu of [undefined, null, {}, { seen_at: null, news: RIEN },
     { seen_at: '2026-10-10T09:55:42Z', news: { ...RIEN, added: 1 } }]) {
     assert.equal(D.documentSign('read', 0, vu).libelle, 'à lire', JSON.stringify(vu));
   }
 });
 
-cas('« lu » ne vaut que pour un document à lire', () => {
+cas('"lu" only applies to a to-read document', () => {
   assert.equal(D.documentSign('decide', 2, { seen_at: '2026-10-10T09:55:42Z', news: RIEN }).libelle, 'à trancher · 2');
 });
 
-cas('carte du fil : une ligne vue sans nouveauté est « lue »', () => {
+cas('thread card: a seen line without news is "lu"', () => {
   const l = { cle: 't141', titre: 't', genre: 'travail', nature: 'read', to_review: 0 };
   assert.equal(D.sign(l), 'à lire');
   assert.equal(D.sign({ ...l, seen_at: '2026-10-10T09:55:42Z' }), 'lu');
   assert.equal(D.signClass({ ...l, seen_at: '2026-10-10T09:55:42Z' }), 'lu');
 });
 
-cas('vue Documents : vu_le et nouveautes de l’item', () => {
+cas('Documents view: seen_at and news on item', () => {
   const it = { id: 141, thread_id: 140, title: 'x', nature: 'read', to_review: 0, activity_at: '2026-10-10T07:04:00Z' };
   assert.equal(T.line({ ...it, seen_at: '2026-10-10T09:55:42Z', news: RIEN }).signe, 'lu');
   assert.equal(T.line({ ...it, seen_at: null, news: RIEN }).signe, 'à lire');
   assert.equal(T.line({ ...it, seen_at: '2026-10-10T09:55:42Z', news: { ...RIEN, remarks: 2 } }).signe, 'à lire');
 });
 
-cas('carte du fil : la ligne porte a_voir, le signe et la classe le suivent', () => {
+cas('thread card: line carries to_review, sign and class follow it', () => {
   const [l] = D.merge([], null, [{ id: 138, title: 't', nature: 'decide', to_review: 0, block_count: 3,
     created_at: '2026-10-10T08:00:00Z', owner: {} }]);
   assert.equal(l.to_review, 0);
@@ -92,7 +92,7 @@ cas('carte du fil : la ligne porte a_voir, le signe et la classe le suivent', ()
   assert.equal(D.sign(ancien), 'à trancher');
 });
 
-cas('vue Documents : la ligne d’un item suit a_voir', () => {
+cas('Documents view: item line follows to_review', () => {
   const it = { id: 7, thread_id: 140, title: 'x', nature: 'decide', activity_at: '2026-10-10T07:04:00Z' };
   const t = T.line({ ...it, to_review: 0 });
   assert.equal(t.signe, 'tranché');
@@ -104,7 +104,7 @@ cas('vue Documents : la ligne d’un item suit a_voir', () => {
   assert.equal(T.line({ ...it, nature: 'read', to_review: 1 }).signe, 'à lire');
 });
 
-cas('écran du document : le reste se recompte des blocs, en-têtes et remarques humaines comprises', () => {
+cas('document screen: remaining count recomputed from blocks, including headings and human remarks', () => {
   const humain = { author: { agent_type: 'human' } };
   const blocs = [
     { id: 1, type: 'text', content: '## Section\ncourt', heading_only: true, status: null },

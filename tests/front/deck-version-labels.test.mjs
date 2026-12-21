@@ -30,6 +30,6 @@ test('diff is hidden by default and the toggle starts off', () => {
 });
 
 test('document card shows a single version badge when a round is present', () => {
-  const src = read('document-card.js');
+  const src = read('documents/document-card.js');
   assert.match(src, /\(versionMax && !round\)/);
 });

@@ -6,7 +6,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { isReading } from './documents-pure.js';
+import { isReading } from './documents/documents-pure.js';
 import { DEFAULT_CHOICE, filterId, filtersOf } from './decks-choices-pure.js';
 
 export const HEADING = /^\s{0,3}#{1,6}\s+\S/;

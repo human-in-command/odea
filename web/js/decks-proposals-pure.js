@@ -7,7 +7,7 @@
  */
 
 import { tn, tp } from './i18n/i18n-pure.js';
-import { WORDS } from './documents-pure.js';
+import { WORDS } from './documents/documents-pure.js';
 import { DEFAULT_CHOICE, statusLabel } from './decks-choices-pure.js';
 import { lines } from './decks-blocks-pure.js';
 import { CAPTION_MAX } from './decks-attachments-pure.js';

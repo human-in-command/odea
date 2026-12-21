@@ -10,7 +10,7 @@
  * here on the whole list of the chip. The server already sorts by activity.
  */
 
-import { hasFilters, pruneFilters } from './core/filter-bar-pure.js';
+import { hasFilters, pruneFilters } from '../core/filter-bar-pure.js';
 import { API_VIEWS, DEFAULT_VIEW, VIEW_KEYS, isAgentNote, isDraftDocument, isReading, viewState } from './all-documents-basics-pure.js';
 import { documentDims } from './all-documents-groups-pure.js';
 

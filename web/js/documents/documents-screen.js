@@ -21,8 +21,8 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { $, api, clear, errorBox, h, HUMAN_TYPE, navigate, when, timeDateWhen } from './core/core.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { $, api, clear, errorBox, h, HUMAN_TYPE, navigate, when, timeDateWhen } from '../core/core.js';
 import { layerPath, threadPath, validRef } from './documents-screen-pure.js';
 import {
   detachPath, isAttachedDocument, attachedThreadsBadge, originThreadInfo, lineState,
@@ -30,16 +30,16 @@ import {
   stateWord, lineAccount, lineHelp as docLineHelp, fileAwayHelp, sign, signClass,
 } from './documents-pure.js';
 import { loadViewDocsThread, setAffordanceScroll } from './documents.js';
-import { pinIcon } from './attachments/attachments.js';
-import { divertAnswer } from './viewer/viewer.js';
-import { authorName } from './messages/messages.js';
-import { proposalsLabel, documentProposals, threadBannerState, threadReopenPath } from './decks-pure.js';
+import { pinIcon } from '../attachments/attachments.js';
+import { divertAnswer } from '../viewer/viewer.js';
+import { authorName } from '../messages/messages.js';
+import { proposalsLabel, documentProposals, threadBannerState, threadReopenPath } from '../decks-pure.js';
 import {
   DOC_FILTERS, CONTENT_TYPES, docProgress, docRound, docPreviewAttachmentIds, docExcerpt,
   matchesContentType, isDraftDocument, isAgentNote, isReading,
 } from './all-documents-pure.js';
 import { buildDocumentCard, cardIcon } from './document-card.js';
-import { mountWork } from './decks-screen.js';
+import { mountWork } from '../decks-screen.js';
 import { mountMarkdown, mountFiles } from './documents-screen-views.js';
 
 let layer = null;        // { tid, ref, racine, corps, titreDoc, fin, outils, travail, minuteur, avant }

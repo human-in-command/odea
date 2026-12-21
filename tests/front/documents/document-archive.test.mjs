@@ -3,13 +3,13 @@
 // Neither DOM nor network.
 //
 // COMMAND (from the repository root):
-//   node tests/front/archive-605.test.mjs
+//   node tests/front/documents/document-archive.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
-const D = await import(js('documents-pure.js'));
+const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
+const D = await import(js('documents/documents-pure.js'));
 const T = await import(js('decks-pure.js'));
 
 const doc = (id, extra = {}) => ({ id, title: `doc ${id}`, created_at: '2026-10-01T10:00:00Z',
@@ -24,14 +24,14 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
 }
 
-cas('le bandeau et la route', () => {
+cas('banner and route', () => {
   assert.equal(D.archiveBannerLabel('Emma', '10/10 02:14'), 'Archivé par Emma, le 10/10 02:14');
   assert.equal(D.archiveBannerLabel(null, '—'), 'Archivé par quelqu’un, le —');
   assert.equal(D.archivePath(88, 'texte', 41, 'archive'), '/api/v3/ui/threads/88/documents/41/archive');
   assert.equal(D.archivePath(140, 'travail', 6, 'restore'), '/api/v3/ui/threads/140/decks/6/restore');
 });
 
-cas('la ligne d’archive n’est pas un dépôt', () => {
+cas('archive line is not a deposit', () => {
   const md = ligne({ actor: { name: 'Emma' }, title: 'Notes', document_id: 41, archive_action: 'archive' });
   const tr = ligne({ actor: { name: 'Expert' }, title: 'Plan', deck: true, document_id: 6, archive_action: 'restore' });
   assert.equal(D.isArchiveLine(md), true);
@@ -43,7 +43,7 @@ cas('la ligne d’archive n’est pas un dépôt', () => {
   assert.equal(D.isArchiveLine(ligne({ title: 'Notes', archive_action: 'autre' })), false);
 });
 
-cas('le 409 document_archive se dit en clair, un autre refus non', () => {
+cas('409 document_archived is stated plainly, other refusals are not', () => {
   const e = { status: 409, body: { error: 'document_archived' } };
   assert.equal(D.archivedDocumentMessage(e), 'Ce document est archivé. Restaure-le pour y écrire.');
   assert.equal(D.archivedDocumentMessage({ status: 409, body: { error: 'thread_closed' } }), null);

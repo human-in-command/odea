@@ -1,15 +1,15 @@
-// Pure unit tests (#132): filing takes a document out of "For you", never out of the
+// Pure unit tests: filing takes a document out of "For you", never out of the
 // thread's documents card; the card's "Filed (N)" fold lists the filed ones.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/thread-card-filed-132.test.mjs
+//   node --test tests/front/documents/thread-card-filed.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const D = await import(fileURLToPath(new URL('../../web/js/documents-pure.js', import.meta.url)));
-const I = await import(fileURLToPath(new URL('../../web/js/i18n/i18n-pure.js', import.meta.url)));
+const D = await import(fileURLToPath(new URL('../../../web/js/documents/documents-pure.js', import.meta.url)));
+const I = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)));
 
 test('a filed deck goes to the filed group of the card, not out of it', () => {
   const lines = [

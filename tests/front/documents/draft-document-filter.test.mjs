@@ -1,14 +1,14 @@
-// Pure unit tests (#130): only a first draft is left out of the human's lists; a deck back
+// Pure unit tests: only a first draft is left out of the human's lists; a deck back
 // in draft for a later round (its author revising it) stays listed.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/deck-draft-130.test.mjs
+//   node --test tests/front/documents/draft-document-filter.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const T = await import(fileURLToPath(new URL('../../web/js/all-documents-pure.js', import.meta.url)));
+const T = await import(fileURLToPath(new URL('../../../web/js/documents/all-documents-pure.js', import.meta.url)));
 
 test('a first draft is a draft', () => {
   assert.equal(T.isDraftDocument({ deck_state: 'draft', round: 1 }), true);
