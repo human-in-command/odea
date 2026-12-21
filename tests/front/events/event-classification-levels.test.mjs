@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyEvent, eventRendering } from '../../web/js/events-pure.js';
-import { indexThreadDocuments, threadLineDocumentStatus } from '../../web/js/documents-pure.js';
-import { parisDateTime } from '../../web/js/core/core-pure.js';
+import { classifyEvent, eventRendering } from '../../../web/js/events/events-pure.js';
+import { indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents-pure.js';
+import { parisDateTime } from '../../../web/js/core/core-pure.js';
 
 const sys = (event, event_data = {}) => ({ id: 1, kind: 'system', event, event_data, content: '' });
 
-test('Niveau 1 (action) — fichiers ajoutés, assemblage ouvert, document déposé, nouvelle version', () => {
+test('Level 1 (action) — files added, deck opened, document deposited, new version', () => {
   const f = classifyEvent(sys('document', { actor: { name: 'cartes-gemini@host' }, title: 'Plateau Grimdark', files: 3 }));
   assert.equal(f.niveau, 'action');
   assert.equal(f.qui, 'cartes-gemini');
@@ -26,7 +26,7 @@ test('Niveau 1 (action) — fichiers ajoutés, assemblage ouvert, document dépo
   assert.match(v.action, /v2/);
 });
 
-test('Niveau 2 (alerte) — crédit épuisé, échec lancement/fin, fermeture froid, invitation expirée', () => {
+test('Level 2 (alert) — credit exhausted, launch/end failure, cold close, expired invite', () => {
   const c = classifyEvent(sys('invited', { cause: 'credit_exhausted', credit: { session: 'web-portal-zcode@host « Dev T-2425 »', provider: 'zai', provider_label: 'GLM Coding Plan', window: '5h', utilization: 100.2, reset_time: '01:29', target_tool: 'gemini' } }));
   assert.equal(c.niveau, 'alerte');
   assert.match(c.action, /GLM Coding Plan/);
@@ -48,7 +48,7 @@ test('Niveau 2 (alerte) — crédit épuisé, échec lancement/fin, fermeture fr
   assert.equal(classifyEvent(sys('invited', { invitee: 'a@m', actor: { name: 'emma@odea' }, pending: 'expired' })).niveau, 'alerte');
 });
 
-test('Niveau 3 (discret -> null) — retours humains, archives, notes, passations, entrées/sorties', () => {
+test('Level 3 (discreet -> null) — human feedback, archives, notes, handoffs, joins/leaves', () => {
   assert.equal(classifyEvent(sys('document', { actor: { name: 'emma@odea' }, title: 'Maquettes', feedback: true })), null);
   assert.equal(classifyEvent(sys('document', { actor: { name: 'emma@odea' }, title: 'Maquettes', archive_action: 'archive' })), null);
   assert.equal(classifyEvent(sys('document', { actor: { name: 'a@m' }, title: 'Brief interne', audience: 'note' })), null);
@@ -57,7 +57,7 @@ test('Niveau 3 (discret -> null) — retours humains, archives, notes, passation
   assert.equal(classifyEvent(sys('waiting_turn', { session: 'a@m' })), null);
 });
 
-test('document/assemblage déjà tranché, rangé, lu, archivé ou note redescend en Niveau 3 discret', () => {
+test('document or deck already decided, filed, read, archived, or note drops back to discreet Level 3', () => {
   const index = indexThreadDocuments([
     { genre: 'travail', cle: 't1148', id: 1148, titre: 'Maquettes', nature: 'decide', blocks: 7, to_review: 0 },
     { genre: 'travail', cle: 't1149', id: 1149, titre: 'En cours', nature: 'decide', blocks: 4, to_review: 2 },
@@ -121,7 +121,7 @@ test('document/assemblage déjà tranché, rangé, lu, archivé ou note redescen
   assert.equal(classifyEvent(mSupp, sSupp), null);
 });
 
-test('dateHeureParis rend toujours JJ/MM HH:MM (heure de Paris), même le jour même', () => {
+test('parisDateTime always renders DD/MM HH:MM (Paris time), even on the same day', () => {
   // Even for today, DD/MM is kept (no shortening to HH:MM)
   const aujourdhui = new Date();
   const renduAuj = parisDateTime(aujourdhui.toISOString());

@@ -9,8 +9,8 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { eventRendering, mergeEvents } from '../../web/js/events-pure.js';
-import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
+import { eventRendering, mergeEvents } from '../../../web/js/events/events-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const ev = (event, d, extra = {}) => ({ id: 1, kind: 'system', event, event_data: d, content: 'server text', ...extra });
 const CASES = [

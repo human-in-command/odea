@@ -16,7 +16,7 @@ import { attachmentEl, enlargeImage, icon as attachmentIcon, lineEl, thumbnail }
 import { attachmentPath, displayOf, isStandaloneCarrier, lineKind, messageFiles, noCarrierText,
   readableSize, rendered as attachmentRendered, tokenPath } from './attachments-pure.js';
 import { carriesHide } from './documents-pure.js';
-import { eventRendering } from './events-pure.js';
+import { eventRendering } from './events/events-pure.js';
 import { readableExcerpt } from './for-you-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { participantOwnerLabel } from './core/layout-pure.js';

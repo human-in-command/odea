@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
 const FY = await import(STATIC + 'js/for-you-pure.js');
-const EV = await import(STATIC + 'js/events-pure.js');
+const EV = await import(STATIC + 'js/events/events-pure.js');
 const GP = await import(STATIC + 'js/guest-presence-pure.js');
 const { setAppLanguage, tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
 

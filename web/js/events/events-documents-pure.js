@@ -6,13 +6,13 @@
  * ...}`, or null to leave the line to the neutral rendering (the server's text). Pure.
  */
 
-import { tn, tp } from './i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import { actorName, readableName } from './events-shared-pure.js';
 
 /**
  * The data of the event named K, as the server serves it (one shape per event name).
- * @template {keyof import('../../tests/front/types/api.generated.js').EventDataByName} K
- * @typedef {import('../../tests/front/types/api.generated.js').EventDataByName[K]} EventDataOf
+ * @template {keyof import('../../../tests/front/types/api.generated.js').EventDataByName} K
+ * @typedef {import('../../../tests/front/types/api.generated.js').EventDataByName[K]} EventDataOf
  */
 
 
