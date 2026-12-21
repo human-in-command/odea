@@ -219,8 +219,15 @@ func (p *Page) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && (r.URL.Path == "/" || r.URL.Path == "/style.css" || r.URL.Path == "/texts.js" || r.URL.Path == "/app.js"):
 		p.static(w, r.URL.Path)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/detection":
-		p.json(w, http.StatusOK, map[string]any{"detection": p.Detection,
-			"reste_s": int(time.Until(p.start.Add(p.Duration)).Seconds()), "ensuite": p.Again})
+		p.json(w, http.StatusOK, struct {
+			Detection *Detection `json:"detection"`
+			ResteS    int        `json:"reste_s"`
+			Ensuite   string     `json:"ensuite"`
+		}{
+			Detection: p.Detection,
+			ResteS:    int(time.Until(p.start.Add(p.Duration)).Seconds()),
+			Ensuite:   p.Again,
+		})
 	case r.Method == http.MethodGet && r.URL.Path == "/api/avancement":
 		v := p.Progress.View()
 		if v.Finished {
@@ -274,7 +281,7 @@ type validation struct {
 
 func (p *Page) checkName(w http.ResponseWriter, name string) {
 	if p.Detection.Enrolled || p.Detection.verify == nil {
-		p.json(w, http.StatusOK, map[string]any{"machine": name, "state": NameUnverifiable, "message": ""})
+		p.json(w, http.StatusOK, NameCheck{Machine: name, State: NameUnverifiable, Message: ""})
 		return
 	}
 	if !ValidMachineName(name) {

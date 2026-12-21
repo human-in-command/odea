@@ -26,7 +26,7 @@ import {
   unfilteredPath,
   withContextParam,
 } from '../../web/js/core/context-filter-pure.js';
-import { forYouParts } from '../../web/js/for-you-pure.js';
+import { forYouParts } from '../../web/js/for-you/for-you-pure.js';
 
 const memory = (init = {}) => {
   const m = { ...init };

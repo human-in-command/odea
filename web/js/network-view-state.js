@@ -9,7 +9,7 @@
 
 import { now } from './core/core.js';
 import { tp } from './i18n/i18n-pure.js';
-import { DEFAULT_NETWORK_LAYERS } from './share-pure.js';
+import { DEFAULT_NETWORK_LAYERS } from './threads/share-pure.js';
 import { knownState } from './activity/activity-pure.js';
 import { activitySession, workingOnes } from './activity/activity.js';
 import {

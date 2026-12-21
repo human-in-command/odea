@@ -148,19 +148,28 @@ func decodeResponse(raw []byte) (Response, error) {
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()
-	var v any
-	if err := d.Decode(&v); err != nil || d.More() {
+	var msg json.RawMessage
+	if err := d.Decode(&msg); err != nil || d.More() {
 		return nil, &Unreachable{"exchange interrupted (JSONDecodeError)"}
 	}
-	m, ok := v.(map[string]any)
-	if !ok {
+	trimmed := bytes.TrimSpace(msg)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return nil, &Unreachable{"unreadable answer of the connector"}
 	}
-	m = fromOlderResponse(m)
+	translated, err := fromOlderResponseBytes(trimmed)
+	if err != nil {
+		return nil, &Unreachable{"unreadable answer of the connector"}
+	}
+	dec := json.NewDecoder(bytes.NewReader(translated))
+	dec.UseNumber()
+	var m Response
+	if err := dec.Decode(&m); err != nil || m == nil {
+		return nil, &Unreachable{"unreadable answer of the connector"}
+	}
 	if _, ok := m["output"].(string); !ok {
 		return nil, &Unreachable{"unreadable answer of the connector"}
 	}
-	return Response(m), nil
+	return m, nil
 }
 
 // encode: UTF-8 JSON, without HTML escaping (the Python:

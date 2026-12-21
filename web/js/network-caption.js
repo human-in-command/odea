@@ -11,7 +11,7 @@ import { LIVELINESS, tierAge } from './network-pure.js';
 import { SLOT_COLORS, repoColor, repoSlot } from './network-palette.js';
 import { freeColor, repoBase } from './core/tints-pure.js';
 import { graph } from './network-graph.js';
-import { hasActiveSharing } from './share-pure.js';
+import { hasActiveSharing } from './threads/share-pure.js';
 import { tp } from './i18n/i18n-pure.js';
 
 /**

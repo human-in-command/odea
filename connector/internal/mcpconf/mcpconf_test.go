@@ -13,27 +13,31 @@ import (
 const testSecret = "synthetic-test-key-000"
 
 func TestParseSkipsDisabledAndReportsUnknown(t *testing.T) {
-	doc := map[string]any{
-		"mcpServers": map[string]any{
-			"tracker": map[string]any{
-				"type":          "http",
-				"url":           "https://api.plan.example.com/mcp",
-				"headersHelper": "printf '{\"x-api-key\":\"%s\"}' \"$KEY\"",
+	raw := `{
+		"mcpServers": {
+			"tracker": {
+				"type": "http",
+				"url": "https://api.plan.example.com/mcp",
+				"headersHelper": "printf '{\"x-api-key\":\"%s\"}' \"$KEY\""
 			},
-			"off": map[string]any{
-				"type":     "http",
-				"url":      "https://off.example.com/mcp",
-				"disabled": true,
+			"off": {
+				"type": "http",
+				"url": "https://off.example.com/mcp",
+				"disabled": true
 			},
-			"echo": map[string]any{
+			"echo": {
 				"command": "echo",
-				"args":    []any{"hello"},
-				"env":     map[string]any{"DEBUG": "1"},
+				"args": ["hello"],
+				"env": {"DEBUG": "1"}
 			},
-			"unknown": map[string]any{"type": "ws"},
-		},
+			"unknown": {"type": "ws"}
+		}
+	}`
+	var doc projectFileJSON
+	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
+		t.Fatal(err)
 	}
-	servers, notes := Parse(doc)
+	servers, notes := parseProjectDoc(doc)
 	if len(servers) != 2 {
 		t.Fatalf("expected 2 servers, got %+v", servers)
 	}
@@ -53,7 +57,7 @@ func TestToACPHTTPAndStdio(t *testing.T) {
 		{Name: "tracker", Kind: "http", URL: "https://api.example.com/mcp", Helper: "helper-cmd"},
 		{Name: "local", Kind: "stdio", Command: "python3", Args: []string{"srv.py"}, Env: map[string]string{"DEBUG": "1"}},
 	}
-	acp, err := ToACP(servers, map[string]map[string]string{
+	acp, err := toACPTyped(servers, map[string]map[string]string{
 		"tracker": {"X-Api-Key": testSecret, "Accept": "application/json"},
 	}, nil)
 	if err != nil {
@@ -62,18 +66,18 @@ func TestToACPHTTPAndStdio(t *testing.T) {
 	if len(acp) != 2 {
 		t.Fatalf("expected 2 ACP entries, got %d", len(acp))
 	}
-	if acp[0]["type"] != "http" || acp[0]["name"] != "tracker" || acp[0]["url"] != "https://api.example.com/mcp" {
+	if acp[0].Type != "http" || acp[0].Name != "tracker" || acp[0].URL != "https://api.example.com/mcp" {
 		t.Fatalf("http entry = %+v", acp[0])
 	}
-	hdrs := acp[0]["headers"].([]map[string]string)
-	if len(hdrs) != 2 || hdrs[0]["name"] != "Accept" || hdrs[1]["name"] != "X-Api-Key" || hdrs[1]["value"] != testSecret {
+	hdrs := acp[0].Headers
+	if len(hdrs) != 2 || hdrs[0].Name != "Accept" || hdrs[1].Name != "X-Api-Key" || hdrs[1].Value != testSecret {
 		t.Fatalf("http headers = %+v", hdrs)
 	}
-	if acp[1]["name"] != "local" || acp[1]["command"] != "python3" {
+	if acp[1].Name != "local" || acp[1].Command != "python3" {
 		t.Fatalf("stdio entry = %+v", acp[1])
 	}
-	env := acp[1]["env"].([]map[string]string)
-	if len(env) != 1 || env[0]["name"] != "DEBUG" || env[0]["value"] != "1" {
+	env := acp[1].Env
+	if len(env) != 1 || env[0].Name != "DEBUG" || env[0].Value != "1" {
 		t.Fatalf("stdio env = %+v", env)
 	}
 }

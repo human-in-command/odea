@@ -14,7 +14,7 @@ const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
 const I = await import(js('i18n/i18n-pure.js'));
 const P = await import(js('participants/human-presence-pure.js'));
 const G = await import(js('network-g5-pure.js'));
-const S = await import(js('share-pure.js'));
+const S = await import(js('threads/share-pure.js'));
 
 test('presence i18n keys exist in French and English', () => {
   for (const k of ['hp.online', 'hp.recent', 'hp.offline', 'hp.never']) {

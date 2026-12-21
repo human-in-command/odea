@@ -19,14 +19,14 @@ test('quotable zones cover the rendered body and the folded summary text', () =>
 });
 
 test('the floating quote button resolves the selection through the shared selector', () => {
-  const src = read('js/thread-composer.js');
+  const src = read('js/threads/thread-composer.js');
   const fn = src.slice(src.indexOf('function quotableSelection('), src.indexOf('function placeButtonQuote('));
   assert.match(fn, /closest\(QUOTABLE_SELECTOR\)/);
   assert.doesNotMatch(fn, /closest\('\.msg-body'\)/);
 });
 
 test('a quote without thread id falls back to the live message card and keeps the author', () => {
-  const src = read('js/thread-composer.js');
+  const src = read('js/threads/thread-composer.js');
   const start = src.indexOf("addEventListener('odea:citer'");
   const handler = src.slice(start, src.indexOf('let quoteButton', start));
   assert.match(handler, /el\.isConnected/);
