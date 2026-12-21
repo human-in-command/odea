@@ -126,6 +126,19 @@ export function deckRoundTabs(doc, latestRoundOverride = null, roundsOverride = 
 
 
 /**
+ * Selects the single version badge to show on a document card (`Version N` when a
+ * multi-round review is present, otherwise `vN` when `versionMax` is set), or `null`.
+ * @param {{ versionMax?: number | null, round?: number | null }} [opts]
+ * @returns {{ cls: 'ver' | 'round', text: string } | null}
+ */
+export function documentVersionBadge({ versionMax = null, round = null } = {}) {
+  if (round) return { cls: 'round', text: tp('docs.round_n', { n: round }) };
+  if (versionMax) return { cls: 'ver', text: `v${versionMax}` };
+  return null;
+}
+
+
+/**
  * The number of the document this line opens: the one it carries; for an older line (without
  * number), the document with the same title opened at the same instant, else the last with
  * the same title; null if nothing matches.

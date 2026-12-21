@@ -9,7 +9,7 @@ import { api, appendAll, clear, h } from '../core/core.js';
 import { bindMenu } from '../core/menu.js';
 import { summary, deckRoundTabs, isCard } from './decks-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { threadReopenPath, reviewBarLabels, reviewBarPrimaryLabel, reviewBarEndActions } from './decks-pure.js';
+import { threadBannerState, threadReopenPath, reviewBarLabels, reviewBarPrimaryLabel, reviewBarEndActions } from './decks-pure.js';
 
 /** @param {{ d: any, state: any, local: any, isPastRound: () => boolean, openThread: () => boolean, reopenThread: (btn?: HTMLElement | null) => void, read: () => void, archiveAction: (action: string) => void, listAction: (action: string) => void }} ctx */
 function buildReadOnlyReviewActions({
@@ -17,12 +17,13 @@ function buildReadOnlyReviewActions({
 }) {
   const filed = !!(state.humain && state.humain.state === 'filed');
   const roActions = [];
-  if (local.threadState === 'closed') {
+  const tb = threadBannerState(local.threadState ? { state: local.threadState } : null);
+  if (tb && tb.canReopen) {
     const reopenBtn = h('button', {
       class: 'btn primary trv-review-reopen',
       type: 'button',
-      text: tp('te.reopen_thread_short'),
-      title: tp('te.reopen_to_comment'),
+      text: tb.reopenShortLabel,
+      title: tb.reopenLabel,
     });
     reopenBtn.addEventListener('click', () => reopenThread(reopenBtn));
     roActions.push(reopenBtn);

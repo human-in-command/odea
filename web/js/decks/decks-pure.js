@@ -22,7 +22,7 @@ export {
 } from './decks-blocks-pure.js';
 
 export {
-  blockSign, chipLabel, conflict, deckRoundTabs, isDeckLine, lineDocument,
+  blockSign, chipLabel, conflict, deckRoundTabs, documentVersionBadge, isDeckLine, lineDocument,
   mergeBlockRemark, mergeBlockUpdate, mergeConflict, onBlockLabel, positionLabel, remarkList,
   remarkListPath, remarkPath, remarksLabel, replaceBlock, summaryLabel
 } from './decks-merge-pure.js';
