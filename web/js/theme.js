@@ -5,7 +5,7 @@
  * (theme-pure.js). Any change emits `odea:theme` (messages.js redraws Mermaid;
  * network-scene.js switches palette and 3D scene live).
  */
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { h } from './core.js';
 import {
   CHOICES, KEY, PALETTE_KEY, FLOOR_KEY, STYLE_3D_KEY,
@@ -15,7 +15,7 @@ import {
   normalizeChoice, normalizePalette, normalizeFloor, normalizeStyle3d,
   PALETTES, FLOORS, STYLES_3D, effectiveTheme, supportsLightPalette,
 } from './theme-pure.js';
-import { t } from './i18n.js';
+import { t } from './i18n/i18n.js';
 
 function storage() {
   try { return window.localStorage; } catch (e) { return null; }

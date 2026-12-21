@@ -8,7 +8,7 @@
  * sessions-tables.js.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { editorialSlotColors, SESSION_STATE, h, hasRepo, doSessionName, textPresence, tag,
   toolName } from './core.js';
 import { formatAgentAddress } from './agent-address-pure.js';

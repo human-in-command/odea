@@ -169,7 +169,7 @@ const S = await import(fileURLToPath(
 const F = await import(fileURLToPath(
   new URL('../../web/js/formats-pure.js', import.meta.url)));
 const I = await import(fileURLToPath(
-  new URL('../../web/js/i18n-pure.js', import.meta.url)));
+  new URL('../../web/js/i18n/i18n-pure.js', import.meta.url)));
 
 egal('nombres courts : la virgule décimale suit la langue', () => {
   // French first, said explicitly: app.js's boot in the sandbox above may have left

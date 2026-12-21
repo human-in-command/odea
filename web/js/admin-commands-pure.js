@@ -23,7 +23,7 @@
  * @property {Array.<{agent_id: number, handle: string, uses: number, refused: number, errors: number}>} by_agent
  */
 
-import { currentAppLanguage } from './i18n-pure.js';
+import { currentAppLanguage } from './i18n/i18n-pure.js';
 
 const LABELS = {
   en: {

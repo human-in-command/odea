@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { setAppLanguage } from '../../web/js/i18n-pure.js';
+import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 import * as P from '../../web/js/admin-commands-pure.js';
 
 const agent = (handle, uses, errors, refused = 0) => ({ agent_id: 1, agent_handle: handle, uses, errors, refused });

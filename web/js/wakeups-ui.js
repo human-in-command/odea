@@ -15,9 +15,9 @@
  * Logic without DOM: wakeups-pure.js (tests: tests/front). Native ES module.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { api, clear, errorBox, h } from './core.js';
-import { t as tr } from './i18n.js';
+import { t as tr } from './i18n/i18n.js';
 import { loadPresets } from './composer.js';
 import {
   today, creationBodyOptionA, scheduleBodyOptionA, initialStateOptionA, TIMES_MAX,

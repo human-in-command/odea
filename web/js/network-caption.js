@@ -12,7 +12,7 @@ import { SLOT_COLORS, repoColor, repoSlot } from './network-palette.js';
 import { freeColor, repoBase } from './tints-pure.js';
 import { graph } from './network-graph.js';
 import { hasActiveSharing } from './share-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 /**
  * Recenters the legend: the real thresholds of window.thresholds, and the dots of

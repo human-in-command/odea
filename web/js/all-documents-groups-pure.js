@@ -5,7 +5,7 @@
  * author with copied-version merging, and the batch action labels. Pure: no DOM, no network.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { formatDayMonth, formatHourMinute, formatWeekday, parisDayKey } from './formats-pure.js';
 import { applyFilters, holdsWords } from './filter-bar-pure.js';
 import { readKind, documentSign, whatsNewLabel, attachedThreadsBadge, attachedThreadsCount, attachedThreadsList } from './documents-pure.js';

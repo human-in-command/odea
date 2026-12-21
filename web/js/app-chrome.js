@@ -9,8 +9,8 @@
 
 import { $, $$, clear, h } from './core.js';
 import { displayGroup } from './attachments.js';
-import { applyLanguageDom, languageGroup } from './i18n.js';
-import { tp } from './i18n-pure.js';
+import { applyLanguageDom, languageGroup } from './i18n/i18n.js';
+import { tp } from './i18n/i18n-pure.js';
 import { bindMenu } from './menu.js';
 import { SCREENS, moreViewIds } from './screens-pure.js';
 import { themeGroup } from './theme.js';

@@ -10,7 +10,7 @@
 import { $, $$, sessionAddress, api, modelBadge, h, HUMAN_TYPE, identText, doSessionName,
   textPresence, when } from './core.js';
 import { formatAgentAddress } from './agent-address-pure.js';
-import { noticeText, tp } from './i18n-pure.js';
+import { noticeText, tp } from './i18n/i18n-pure.js';
 import { presenceLine, guestsSig, isGatewayParticipant } from './guest-presence-pure.js';
 import { humanPresenceLine, humanLastMessageText } from './human-presence-pure.js';
 import { hibernatedBadge, showsHibernatedBadge } from './warm-hibernate-pure.js';
@@ -24,7 +24,7 @@ import { teamParticipantTitle, participantOwnerLabel, groupTeamParticipants } fr
 import { menuButton, closeMenu, humanItems, doOpenMenu } from './session-actions.js';
 import { canRemoveParticipant, isMyLine } from './session-actions-pure.js';
 import { participantMarkEl } from './activity.js';
-import { t as tr } from './i18n.js';
+import { t as tr } from './i18n/i18n.js';
 import { gauge, measuresText, toolIcon } from './participants-gauge.js';
 import { addButton, attachThreadStrip, leaveStrip, participantActions, readLaunch,
   setStrip } from './participants-actions.js';

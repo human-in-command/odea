@@ -25,8 +25,8 @@ import { $, $$, api, appendAll, clear, h, HUMAN_TYPE, navigate } from './core.js
 import { bindDialog } from './dialog.js';
 import { registerPoll } from './poll.js';
 import { createRereadGate } from './change-pure.js';
-import { t as tr } from './i18n.js';
-import { tp } from './i18n-pure.js';
+import { t as tr } from './i18n/i18n.js';
+import { tp } from './i18n/i18n-pure.js';
 import { duration, agentState, sessionActivityState, sessionWorking, sessionBackgroundJob,
   transitiveWorkingThreads, parseServerWorkingThreads, parseServerBackgroundJobThreads,
   workingDiamondLabel, backgroundJobLabel, workingIds, indexItems, kTokens, STATE_LABEL, stateLine,

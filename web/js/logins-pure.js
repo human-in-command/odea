@@ -33,7 +33,7 @@
  * @property {string} navigateur
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 const CODE_MIN = 8;
 export const CODE_MAX = 128;

@@ -8,7 +8,7 @@
  */
 
 import { now } from './core.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { DEFAULT_NETWORK_LAYERS } from './share-pure.js';
 import { knownState } from './activity-pure.js';
 import { activitySession, workingOnes } from './activity.js';

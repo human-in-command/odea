@@ -10,7 +10,7 @@
  * from the server (`prochain`, `cadence`: Paris time).
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { parisParts } from './formats-pure.js';
 
 /**

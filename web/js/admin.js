@@ -13,7 +13,7 @@ import { returnControl } from './machine-connect.js';
 import { mergeCandidates, mergeSummary, reasonCounter, refusalLabel,
   withdrawalCause, withdrawalSummary } from './machines-pure.js';
 import { enrollmentReminder } from './for-you-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 
 export { loadLogins } from './admin-logins.js';
 

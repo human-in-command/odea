@@ -11,7 +11,7 @@ import { readableSize, SIZE_MAX } from './attachments-pure.js';
 import { pageCategory, isAttachedDocument } from './documents-pure.js';
 import { downloadMarkdown } from './documents.js';
 import { filterBanner, currentBlock, hiddenDrafts, statusClass, textKey, accounts, panelContents, filtersOf, usefulFilters, keptBeforeFilter, keptRenders, leftToReview } from './decks-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { openOnesOf } from './decks-pure.js';
 import { maxDocumentVersion } from './decks-pure.js';
 

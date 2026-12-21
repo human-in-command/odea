@@ -6,7 +6,7 @@
  * Native ES module, no build tool; imported by sessions.js.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { modelPill } from './model-pure.js';
 import { ago, modelBadge, h, doSessionName, textPresence, viewText, when } from './core.js';
 import { menuButton, openThreads } from './session-actions.js';

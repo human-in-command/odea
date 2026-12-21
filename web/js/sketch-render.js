@@ -7,7 +7,7 @@
  * Native ES module, no build tool; leaf module imported by `sketch.js`.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { toneColor, strokeWidthPx } from './sketch-pure.js';
 
 export function cloneObjects(list) {

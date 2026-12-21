@@ -20,7 +20,7 @@ import {
   resolveInvitationTeamName,
   splitInvitations,
 } from './people-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { ROLE, STATE, isSyntheticEmail, state, emailField, say, confirm, copy } from './people-ui.js';
 
 // -- Level 2 drawers (+ New team, + Invite) ----------------------------------------------

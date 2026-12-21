@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { compactLaunchAccountSummary, launchAccountChip } from '../../web/js/model-selection-pure.js';
-import { DICT } from '../../web/js/i18n-pure.js';
+import { DICT } from '../../web/js/i18n/i18n-pure.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const NOW = Date.parse('2026-11-23T21:00:00Z');

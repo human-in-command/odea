@@ -13,7 +13,7 @@
 
 // @ts-check
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 const MANDATE_HOLDER = new Set([502, 503, 504]);
 const PROBES_MS = [1000, 1500, 2000, 3000, 5000];

@@ -15,7 +15,7 @@
 
 import { appendAll, clear, h } from './core.js';
 import { bindDialog } from './dialog.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { canNarrow, facetOptions, hasFilters, holdsWords, pillText, searchOptions, toggleValue,
   withValues } from './filter-bar-pure.js';
 

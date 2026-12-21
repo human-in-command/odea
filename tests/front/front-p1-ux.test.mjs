@@ -8,7 +8,7 @@ import {
   orderSubscriptionAccounts,
   ribbonOverflowState,
 } from '../../web/js/account-quota-pure.js';
-import { DICT } from '../../web/js/i18n-pure.js';
+import { DICT } from '../../web/js/i18n/i18n-pure.js';
 
 const read = (rel) => readFileSync(new URL(`../../web/${rel}`, import.meta.url), 'utf8');
 const lines = (rel) => read(rel).split('\n').length - 1;

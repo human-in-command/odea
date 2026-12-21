@@ -71,7 +71,7 @@
  * @typedef {Map.<string|number, string>} NameMap
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { briefLabel, sessionLevelInfo } from './model-pure.js';
 import { canonicalAccountName } from './account-quota-pure.js';
 

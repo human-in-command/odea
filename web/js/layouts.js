@@ -13,7 +13,7 @@
 /** @template {keyof import('../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../tests/front/types/api.generated.js').Reply<R>} Reply */
 import { api, clear, errorBox, h } from './core.js';
 import { unfilteredPath } from './context-filter-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { stopByDefault, liaisonStop, changeBody, directionLabel, withdrawalText,
   toLocalField, expiryLabel, teamAgentOptions, teamHumanOptions, machineLentSummary } from './layout-pure.js';
 

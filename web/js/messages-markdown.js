@@ -8,7 +8,7 @@
  */
 
 import { copyButton, h } from './core.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { parseBlocks, parseMarkdownChunks } from './markdown-pure.js';
 import { innerPath } from './paths-pure.js';
 import { renderRefText, resolveInlineCodeRef, splitRefs } from './refs-pure.js';

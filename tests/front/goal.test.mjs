@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { goalStaleLine, canConfirmGoal, goalCardSig } from '../../web/js/goal-pure.js';
 import { eventRendering } from '../../web/js/events-pure.js';
-import * as I from '../../web/js/i18n-pure.js';
+import * as I from '../../web/js/i18n/i18n-pure.js';
 
 const tpFor = (lang) => (key, params) => {
   I.setAppLanguage(lang);

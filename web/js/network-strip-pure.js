@@ -5,7 +5,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { parisDayKey } from './formats-pure.js';
 
 // -- the time strip ---------------------------------------------------------------

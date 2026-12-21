@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { briefLabel, modelPill, sessionLevelInfo } from '../../web/js/model-pure.js';
-import { setAppLanguage } from '../../web/js/i18n-pure.js';
+import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 test('le libellé court : Claude en « Famille x.y », le reste au dernier segment', () => {
   assert.equal(briefLabel('claude-sonnet-5-5'), 'Sonnet 5.5');

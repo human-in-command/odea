@@ -39,7 +39,7 @@
 /** The forecast payload of GET /api/v3/ui/quotas/forecast. */
 /** @typedef {{quotas?: ForecastEntry[]}} ForecastData */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { formatDateTime, formatDayMonth, formatDecimal, formatHourMinute, formatPercent, formatShortDayTime,
   parisDayKey } from './formats-pure.js';
 import { BUCKETS_WEEK, normalizeScope } from './plan-metering.js';

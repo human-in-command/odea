@@ -15,7 +15,7 @@
  * @typedef {import('../../tests/front/types/api.js').QuotaReadCode} QuotaReadCode
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { formatDecimal, formatInteger, formatPercent } from './formats-pure.js';
 import { QUOTA_LEVEL_THRESHOLDS } from './account-quota-pure.js';
 

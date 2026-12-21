@@ -17,7 +17,7 @@
  * @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageContextBucket} Apiv3UsageContextBucket
  */
 
-import { currentAppLanguage, normalizeLanguage, translate } from './i18n-pure.js';
+import { currentAppLanguage, normalizeLanguage, translate } from './i18n/i18n-pure.js';
 import { formatDateTime, formatDecimal, formatInteger, formatPercent, formatShortDayDateTime,
   formatShortDayTime, formatTokensShort, formatUsd } from './formats-pure.js';
 import { moment } from './quota-forecast-pure.js';

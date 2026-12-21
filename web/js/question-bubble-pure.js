@@ -6,7 +6,7 @@
 // scroll (like a mark in the scrollbar). Clicking scrolls back up to it. Pure: geometry in,
 // bubbles out.
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 /**
  * @typedef {object} QuestionCard

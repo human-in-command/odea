@@ -7,7 +7,7 @@
 import { clear, h } from './core.js';
 import { bindDialog } from './dialog.js';
 import { renderText } from './messages.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import {
   summary, blockChoices, statusClass, headerBody, isHeader, isSection, isTouch, swiped,
   stackBottom, summaryLabel, positionLabel, chipLabel, remarksLabel, statusLabel,

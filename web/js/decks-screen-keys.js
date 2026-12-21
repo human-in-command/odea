@@ -9,7 +9,7 @@ import { api } from './core.js';
 import { whatsNewLabel } from './documents-pure.js';
 import { recordVisitDocument } from './documents.js';
 import { blockChoices, visitOnOpen, keyStroke } from './decks-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { gridNeighbor } from './decks-pure.js';
 import { BUREAU_WIDTH } from './decks-screen-shared.js';
 

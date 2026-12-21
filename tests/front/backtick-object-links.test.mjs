@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const R = await import(fileURLToPath(new URL('../../web/js/refs-pure.js', import.meta.url)));
 const M = await import(fileURLToPath(new URL('../../web/js/markdown-pure.js', import.meta.url)));
-const I = await import(fileURLToPath(new URL('../../web/js/i18n-pure.js', import.meta.url)));
+const I = await import(fileURLToPath(new URL('../../web/js/i18n/i18n-pure.js', import.meta.url)));
 
 const NOW = new Date(2026, 11, 8, 21, 30, 0);
 const SAME_DAY = new Date(2026, 11, 8, 14, 5, 0).toISOString();

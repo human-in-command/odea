@@ -8,7 +8,7 @@
  * `readers-text-archives.js`.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { clear, h } from './core.js';
 import {
   parsePptxPresentation, nameExtension, extractPptxSlideModel, filterAndSortTable,

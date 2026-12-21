@@ -10,7 +10,7 @@
  * (`tp`, i18n-pure.js) and the effort level (`effortLevel`, model-pure.js).
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { effortLevel } from './model-pure.js';
 
 export const MODEL_SELECTION_ROLES = [

@@ -13,7 +13,7 @@ import { current } from './state.js';
 import { graph } from './network-graph.js';
 import { hideTip } from './network-tips.js';
 import { humLabel } from './network-names.js';
-import { noticeText, tp } from './i18n-pure.js';
+import { noticeText, tp } from './i18n/i18n-pure.js';
 
 // -- thread with a session by double click ----------------------
 //

@@ -10,7 +10,7 @@
  * Native ES module, DOM-free pure logic, no build tool.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { compactTokens } from './plan-metering-ribbon-pure.js';
 import { formatInteger } from './formats-pure.js';
 import { localAccountStatus } from './subscription-models-pure.js';

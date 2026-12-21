@@ -38,7 +38,7 @@ import { mergeAccountDetails } from './subscription-models-pure.js';
 import { byPressure, forecastOf, forecastSentence, periodBurn } from './quota-forecast-pure.js';
 import { renderLevelsPanel } from './levels-panel.js';
 import { collapseLevelsExpansion, resetLevelsExpansion } from './levels-panel.js';
-import { currentAppLanguage, tp } from './i18n-pure.js';
+import { currentAppLanguage, tp } from './i18n/i18n-pure.js';
 import { ribbonOverflowState, stableSnapshot } from './account-quota-pure.js';
 import { MONTH_WINDOWS, UI_ENTRY_KEYS, chevronSvg, compactDue, entryKey,
          tagLabel } from './plans-shared.js';

@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const P = await import(fileURLToPath(new URL('../../web/js/sessions-usage-pure.js', import.meta.url)));
 const S = await import(fileURLToPath(new URL('../../web/js/sessions-pure.js', import.meta.url)));
 const FB = await import(fileURLToPath(new URL('../../web/js/filter-bar-pure.js', import.meta.url)));
-const I18N = await import(fileURLToPath(new URL('../../web/js/i18n-pure.js', import.meta.url)));
+const I18N = await import(fileURLToPath(new URL('../../web/js/i18n/i18n-pure.js', import.meta.url)));
 
 const h24 = 3600e3;
 const now = Date.parse('2026-12-15T12:00:00Z');

@@ -20,8 +20,8 @@ import { paletteScene } from './network-palette.js';
 import { rendered } from './network-renders.js';
 import { reposTints } from './network-g5-facts.js';
 import { sieve } from './network-sieve.js';
-import { tp } from './i18n-pure.js';
-import { t as tr } from './i18n.js';
+import { tp } from './i18n/i18n-pure.js';
+import { t as tr } from './i18n/i18n.js';
 
 const da = /** @type {{ piste: string, sol: string, solY: number, disqueIle: [number, number], bordIle: [number, number] }} */ (DA);
 

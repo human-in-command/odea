@@ -8,7 +8,7 @@ import { api, clear, h, when } from './core.js';
 import { openDialog } from './dialog.js';
 import { authorName } from './messages.js';
 import { archivedDocumentMessage } from './documents-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import {
   afterForSection, movePath, sectionsPath, sectionBlocks, sectionContent, moveBody,
   SECTION_DESCRIPTION_MAX, SECTION_TITLE_MAX, targetsList, isSection, isLiveSection,

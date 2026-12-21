@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const web = (rel) => fileURLToPath(new URL(`../../web/${rel}`, import.meta.url));
 const P = await import(web('js/auto-handoff-pure.js'));
-const I = await import(web('js/i18n-pure.js'));
+const I = await import(web('js/i18n/i18n-pure.js'));
 
 test('wakeupsPauseIndicator is hidden unless wakeups_paused is true', () => {
   assert.equal(P.wakeupsPauseIndicator(null), null);

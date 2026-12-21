@@ -15,7 +15,7 @@ try {
   P = await import(fileURLToPath(new URL(dossier + 'secret-pure.js', import.meta.url)));
   C = await import(fileURLToPath(new URL(dossier + 'change-pure.js', import.meta.url)));
   E = await import(fileURLToPath(new URL(dossier + 'events-pure.js', import.meta.url)));
-  I = await import(fileURLToPath(new URL(dossier + 'i18n-pure.js', import.meta.url)));
+  I = await import(fileURLToPath(new URL(dossier + 'i18n/i18n-pure.js', import.meta.url)));
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

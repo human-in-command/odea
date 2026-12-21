@@ -30,7 +30,7 @@
  * pourtoi-choisir-641.test.mjs and pourtoi-en-place-134.test.mjs.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { initials } from './formats-pure.js';
 import { displayName } from './sessions-pure.js';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from './agent-name-pure.js';

@@ -7,7 +7,7 @@
  * Native ES module, no build tool; leaf module imported by `viewer.js`.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { appendAll, clear, h, doSessionName, when } from './core.js';
 import { blockContext, viewerChoiceShortcut } from './viewer-pure.js';
 

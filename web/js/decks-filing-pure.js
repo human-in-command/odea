@@ -6,7 +6,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { swiped } from './decks-choices-pure.js';
 import { HEADER_MAX, isContent, isLiveSection, isSection, sections } from './decks-blocks-pure.js';
 

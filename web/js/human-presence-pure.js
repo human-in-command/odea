@@ -32,7 +32,7 @@
  * @property {boolean} [includeEmpty]
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 /** @param {number|string|null|undefined} s @returns {string} */
 const compactDuration = (s) => {

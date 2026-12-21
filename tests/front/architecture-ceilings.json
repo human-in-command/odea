@@ -54,7 +54,7 @@
     "filter-bar.js": 169,
     "for-you-questions.js": 210,
     "for-you-stack.js": 146,
-    "i18n.js": 155,
+    "i18n/i18n.js": 155,
     "machines-cells.js": 445,
     "messages-actions.js": 242,
     "messages-card.js": 352,

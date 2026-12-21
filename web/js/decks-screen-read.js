@@ -10,7 +10,7 @@ import { rememberRefs, renderMermaid } from './messages.js';
 import { originThreadInfo, attachedThreadsList, lineState as listState, archiveBannerLabel, filedBannerLabel, wordsOf } from './documents-pure.js';
 import { setAffordanceScroll } from './documents.js';
 import { remarkListPath, documentChoices, blockChoices, accounts, isContent, withPanels, isLiveSection, remarkList, sections, onlyNew, filteredView, phoneView } from './decks-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { isReadOnlyKind, threadBannerState } from './decks-pure.js';
 
 /** the document of the deck screen as it is read: what is visible, the blocks and panels, the reading mode, the names, the help line, and the read of the document from the server with its banners. */

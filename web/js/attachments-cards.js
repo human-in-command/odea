@@ -6,7 +6,7 @@
  * Imports `attachments-media.js`; never imports `attachments.js` or `attachments-composer.js`.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { clear, h } from './core.js';
 import { detectAttachmentReader } from './readers-pure.js';
 import { inlineReaderCard, openReaderAttachment } from './readers.js';

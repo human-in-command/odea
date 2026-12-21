@@ -9,7 +9,7 @@ import { api } from './core.js';
 import { authorName } from './messages.js';
 import { archivedDocumentMessage } from './documents-pure.js';
 import { blockChoices, conflict, focusAfterDecision, mergeConflict, replaceBlock, mergeBlockUpdate, clickStatus, nextAfter, neighbor } from './decks-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 /** the gestures on a block in the deck screen: the signal line, choosing a block, going to the next, turning a card, deciding and its buttons, and where the focus goes after a decision. */
 export function createDeckDecide({

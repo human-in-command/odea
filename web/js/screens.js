@@ -11,7 +11,7 @@ import { $, api, clear, h } from './core.js';
 import { POLL_DELAY_MS } from './core-pure.js';
 import { current } from './state.js';
 import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from './all-documents-pure.js';
-import { tn } from './i18n-pure.js';
+import { tn } from './i18n/i18n-pure.js';
 import { refreshForYou } from './for-you.js';
 import { loadThreads, refreshThreads } from './thread-list.js';
 import { loadMachineScreen } from './machines.js';

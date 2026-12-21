@@ -33,7 +33,7 @@ import {
   sparklinePaths,
   usageSparklineModel,
 } from '../../web/js/subscriptions-view-pure.js';
-import { DICT, setAppLanguage, tn } from '../../web/js/i18n-pure.js';
+import { DICT, setAppLanguage, tn } from '../../web/js/i18n/i18n-pure.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');

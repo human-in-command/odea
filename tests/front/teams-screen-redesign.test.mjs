@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
 const P = await import(STATIC + 'js/people-pure.js');
-const { setAppLanguage, tn, tp } = await import(STATIC + 'js/i18n-pure.js');
+const { setAppLanguage, tn, tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
 
 test('normalizePeopleTab defaults to teams and accepts members', () => {
   assert.equal(P.normalizePeopleTab('teams'), 'teams');

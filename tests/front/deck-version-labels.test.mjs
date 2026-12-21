@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
-const I = await import(STATIC + 'js/i18n-pure.js');
+const I = await import(STATIC + 'js/i18n/i18n-pure.js');
 const read = (f) => readFileSync(STATIC + 'js/' + f, 'utf8');
 
 test('version labels read "Version N" in both languages', () => {

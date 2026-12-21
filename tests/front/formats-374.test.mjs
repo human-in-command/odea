@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const JS = fileURLToPath(new URL('../../web/js/', import.meta.url));
-const I = await import(JS + 'i18n-pure.js');
+const I = await import(JS + 'i18n/i18n-pure.js');
 const F = await import(JS + 'formats-pure.js');
 
 const INSTANT = new Date('2026-11-25T17:05:09Z'); // 18:05:09 Paris time (CET, UTC+1)

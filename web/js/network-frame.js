@@ -15,7 +15,7 @@ import { h } from './core.js';
 import { radiusOf } from './network-sizes.js';
 import { rendered } from './network-renders.js';
 import { ruleFooter } from './network-follow.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { usefulZone } from './network-zone.js';
 import { viewTag } from './network-tags.js';
 
