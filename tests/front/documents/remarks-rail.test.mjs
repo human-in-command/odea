@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/documents/${f}`, import.meta.url));
-const source = ['documents.js', 'documents-remarks.js'].map((f) => readFileSync(js(f), 'utf8')).join('\n');
+const source = ['documents.js', 'documents-rail-store.js', 'documents-remarks.js'].map((f) => readFileSync(js(f), 'utf8')).join('\n');
 const P = await import(js('documents-pure.js'));
 
 // -- documents.js: no more re-reading of the thread on opening -------------------------------

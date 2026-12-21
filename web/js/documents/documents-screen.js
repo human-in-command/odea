@@ -29,7 +29,8 @@ import {
   wordsOf, lineNature, isNew, isNote, whatsNewLabel, dateRange as filedDate, filedWord,
   stateWord, lineAccount, lineHelp as docLineHelp, fileAwayHelp, sign, signClass,
 } from './documents-pure.js';
-import { loadViewDocsThread, setAffordanceScroll } from './documents.js';
+import { loadViewDocsThread } from './documents-rail-store.js';
+import { setAffordanceScroll } from './documents-remarks.js';
 import { pinIcon } from '../attachments/attachments.js';
 import { divertAnswer } from '../viewer/viewer.js';
 import { authorName } from '../messages/messages.js';
