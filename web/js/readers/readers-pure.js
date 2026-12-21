@@ -14,6 +14,7 @@
  */
 
 import { tp } from '../i18n/i18n-pure.js';
+import { attachmentName } from '../attachments/attachments-pure.js';
 const EXT_DOCX = new Set(['docx', 'docm', 'dotx', 'dotm']);
 const EXT_SPREADSHEET = new Set(['xlsx', 'xlsm', 'xlsb', 'xltx', 'xltm', 'xls', 'ods', 'fods', 'numbers', 'csv', 'tsv']);
 const EXT_PPTX = new Set(['pptx', 'pptm', 'ppsx', 'ppsm', 'potx', 'potm']);
@@ -79,7 +80,7 @@ export function nameExtension(name) {
 export function detectAttachmentReader(attachment) {
   if (!attachment) return null;
   const type = String(attachment.type || attachment.content_type || '').toLowerCase();
-  const ext = nameExtension(attachment.name || attachment.nom);
+  const ext = nameExtension(attachmentName(attachment));
 
   if (type === 'application/pdf' || (ext === 'pdf' && type === 'application/octet-stream')) {
     return { mode: 'pdf', etiquette: 'PDF', action: tp('pieces.read_pdf'), ext: 'pdf' };

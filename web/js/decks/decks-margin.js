@@ -12,7 +12,7 @@ import { archivedDocumentMessage } from '../documents/documents-pure.js';
 import {
   remarkPath, remarkBody, messagesLabel, placeMargin, remarkList, replaceBlock, mergeBlockRemark,
   locate, squeeze, situate, segmentsText, headerBody, isSection, versionsPath, compare,
-  splitYellow, withdrawalLabel, carry, referenceVersion,
+  splitYellow, withdrawalLabel, carry, referenceVersion, responseVersions,
 } from './decks-pure.js';
 import { createMarginCards } from './decks-margin-cards.js';
 
@@ -185,9 +185,9 @@ export function mountMargin({ etat: state, tid, docId, hote: hostName, centre: c
   function versionsOf(b) {
     const x = histories.get(b.id);
     if (x && x.version === b.version) return x.versions;
-    const y = { version: b.version, versions: null };
+    const y = /** @type {{ version: number, versions: unknown[] | null }} */ ({ version: b.version, versions: null });
     histories.set(b.id, y);
-    api('GET', versionsPath(tid, b.id)).then((r) => { y.versions = (r && (r.versions || r.items)) || []; }, () => { y.versions = []; })
+    api('GET', versionsPath(tid, b.id)).then((r) => { y.versions = responseVersions(r); }, () => { y.versions = []; })
       .then(() => {
         if (state.demonte || histories.get(b.id) !== y || !y.versions.length || reread) return;
         reread = requestAnimationFrame(() => {

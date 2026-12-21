@@ -286,3 +286,22 @@ export function versionLine(v, nameIt, choice = DEFAULT_CHOICE) {
 export function recentVersions(versions) {
   return [...(versions || [])].sort((a, b) => b.version - a.version);
 }
+
+/**
+ * Versions array from a block versions response (`versions` with legacy `items` fallback).
+ * @template T
+ * @param {{ versions?: T[], items?: T[] } | null | undefined} response
+ * @returns {T[]}
+ */
+export function responseVersions(response) {
+  return (response && (response.versions || response.items)) || [];
+}
+
+/**
+ * Whether a block version carries an attachment (`attachment` with legacy `piece_id` fallback).
+ * @param {{ attachment?: unknown, piece_id?: unknown } | null | undefined} version
+ * @returns {boolean}
+ */
+export function versionHasAttachment(version) {
+  return !!version && (version.attachment != null || version.piece_id != null);
+}

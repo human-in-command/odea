@@ -301,6 +301,34 @@ export function entryMarks(f) {
   return [f.chiffre ? tp('pieces.encrypted') : null, f.suspect ? tp('pieces.suspicious_path') : null].filter(Boolean);
 }
 
+/**
+ * Canonical attachment display name (`name` with legacy `nom` fallback).
+ * @param {{ name?: string, nom?: string } | null | undefined} attachment
+ * @returns {string}
+ */
+export function attachmentName(attachment) {
+  return (attachment && (attachment.name || attachment.nom)) || '';
+}
+
+/**
+ * Canonical attachment byte size (`size` with legacy `size_bytes` / `taille` fallback).
+ * @param {{ size?: number, size_bytes?: number, taille?: number } | null | undefined} attachment
+ * @returns {number}
+ */
+export function attachmentSize(attachment) {
+  if (!attachment) return 0;
+  return attachment.size ?? attachment.size_bytes ?? attachment.taille ?? 0;
+}
+
+/**
+ * Canonical attachment author (`author` with legacy `auteur` fallback).
+ * @param {{ author?: unknown, auteur?: unknown } | null | undefined} attachment
+ * @returns {unknown}
+ */
+export function attachmentAuthor(attachment) {
+  return (attachment && (attachment.author || attachment.auteur)) || null;
+}
+
 /** How many files of a folder show before "… N others". */
 
 export {

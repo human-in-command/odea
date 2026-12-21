@@ -1,17 +1,19 @@
 // Contract tests for rich attachment reader detection/rendering and block version payloads.
 // Runs with Node's built-in test runner without DOM or network.
 
-import { deckScreenSource } from '../decks/decks-screen-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
-const staticDir = new URL('../../../web/js/', import.meta.url);
-const readersPure = await import(fileURLToPath(new URL('readers/readers-pure.js', staticDir)));
-const readersSrc = fs.readFileSync(new URL('readers/readers.js', staticDir), 'utf8');
-const decksScreenSrc = deckScreenSource()   // the screen and the factories cut out of it;
-const decksMarginSrc = fs.readFileSync(new URL('decks/decks-margin.js', staticDir), 'utf8');
+import {
+  attachmentAuthor,
+  attachmentName,
+  attachmentSize,
+} from '../../../web/js/attachments/attachments-pure.js';
+import {
+  responseVersions,
+  versionHasAttachment,
+} from '../../../web/js/decks/decks-pure.js';
+import { detectAttachmentReader } from '../../../web/js/readers/readers-pure.js';
 
 test('detectAttachmentReader accepts canonical v3 name/size fields across all rich formats', () => {
   const cases = [
@@ -31,22 +33,39 @@ test('detectAttachmentReader accepts canonical v3 name/size fields across all ri
     [{ name: 'archive.zip', content_type: 'application/zip', size_bytes: 1500 }, 'zip'],
   ];
   for (const [att, expectedMode] of cases) {
-    const info = readersPure.detectAttachmentReader(att);
+    const info = detectAttachmentReader(att);
     assert.ok(info, `expected reader for ${att.name}`);
     assert.equal(info.mode, expectedMode, `wrong reader mode for ${att.name}`);
   }
-  assert.equal(readersPure.detectAttachmentReader({ name: 'photo.png', type: 'image/png', size: 100 }), null);
+  assert.equal(detectAttachmentReader({ name: 'photo.png', type: 'image/png', size: 100 }), null);
 });
 
-test('readers.js uses canonical name/size fields with legacy fallback and no bare attachment.nom/taille', () => {
-  assert.match(readersSrc, /attachment\.name \|\| attachment\.nom/);
-  assert.match(readersSrc, /attachment\.size \?\? attachment\.size_bytes \?\? attachment\.taille/);
-  assert.equal(/\battachment\.nom\b/.test(readersSrc.replace(/attachment\.name \|\| attachment\.nom/g, '')), false);
-  assert.equal(/\battachment\.taille\b/.test(readersSrc.replace(/attachment\.size \?\? attachment\.size_bytes \?\? attachment\.taille/g, '')), false);
+test('attachmentName, attachmentSize, and attachmentAuthor resolve canonical fields with legacy fallbacks', () => {
+  assert.equal(attachmentName({ name: 'v3.pdf', nom: 'v2.pdf' }), 'v3.pdf');
+  assert.equal(attachmentName({ nom: 'legacy.pdf' }), 'legacy.pdf');
+  assert.equal(attachmentName(null), '');
+
+  assert.equal(attachmentSize({ size: 0, size_bytes: 10, taille: 20 }), 0);
+  assert.equal(attachmentSize({ size_bytes: 512, taille: 999 }), 512);
+  assert.equal(attachmentSize({ taille: 256 }), 256);
+  assert.equal(attachmentSize(null), 0);
+
+  const v3Author = { name: 'owner' };
+  const legacyAuthor = { name: 'legacy' };
+  assert.equal(attachmentAuthor({ author: v3Author, auteur: legacyAuthor }), v3Author);
+  assert.equal(attachmentAuthor({ auteur: legacyAuthor }), legacyAuthor);
+  assert.equal(attachmentAuthor(null), null);
 });
 
-test('decks-screen.js and decks-margin.js read versions/items and attachment/piece_id', () => {
-  assert.match(decksScreenSrc, /r\.versions \|\| r\.items/);
-  assert.match(decksScreenSrc, /v\.attachment != null \|\| v\.piece_id != null/);
-  assert.match(decksMarginSrc, /r\.versions \|\| r\.items/);
+test('responseVersions and versionHasAttachment handle canonical and legacy block version payloads', () => {
+  const v3 = [{ version: 2, attachment: { id: 9 } }];
+  const legacy = [{ version: 1, piece_id: 5 }];
+  assert.deepEqual(responseVersions({ versions: v3, items: legacy }), v3);
+  assert.deepEqual(responseVersions({ items: legacy }), legacy);
+  assert.deepEqual(responseVersions(null), []);
+
+  assert.equal(versionHasAttachment({ attachment: { id: 9 } }), true);
+  assert.equal(versionHasAttachment({ piece_id: 5 }), true);
+  assert.equal(versionHasAttachment({ content: 'text only' }), false);
+  assert.equal(versionHasAttachment(null), false);
 });

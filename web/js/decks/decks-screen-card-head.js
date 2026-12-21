@@ -11,7 +11,7 @@ import { authorName, renderInline, renderMermaid } from '../messages/messages.js
 import { imageFrame, fileCard, thumbnail } from '../attachments/attachments.js';
 import { blockChoices, statusClass, headerBody, isHeader, isSection, isLiveSection, documentImages, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, imageRank, headerTitle, keyStroke, fileOf, classifyDeckAttachment } from './decks-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
-import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions } from './decks-pure.js';
+import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions, responseVersions, versionHasAttachment } from './decks-pure.js';
 import { blockCommentButtonState } from './decks-pure.js';
 import { ic, windowName, nameIt } from './decks-screen-shared.js';
 
@@ -292,10 +292,10 @@ export function createDeckCardHead({
       close.addEventListener('click', () => closeWindow());
       api('GET', versionsPath(tid, id)).then((r) => {
         if (!list.isConnected) return;
-        const versionItems = (r && (r.versions || r.items)) || [];
+        const versionItems = responseVersions(r);
         clear(list).append(...recentVersions(versionItems).map((v) => {
           const l = versionLine(v, nameIt, blockChoices(b0));
-          const hasAttachment = v.attachment != null || v.piece_id != null;
+          const hasAttachment = versionHasAttachment(v);
           const text = ['add', 'edit'].includes(v.operation) ? (hasAttachment ? v.caption : v.content) : null;
           return h('li', { class: `trv-hist-l${l.proposition ? ' prop' : ''}` },
             h('span', { class: 'trv-hist-v', text: `v${v.version}` }),
