@@ -1,8 +1,8 @@
 {
   "access-pure.js": 2,
   "account-quota-pure.js": 11,
-  "activity-pure.js": 73,
-  "activity.js": 56,
+  "activity/activity-pure.js": 73,
+  "activity/activity.js": 56,
   "admin-commands-pure.js": 15,
   "admin-conduct-pure.js": 16,
   "admin-console-pure.js": 30,

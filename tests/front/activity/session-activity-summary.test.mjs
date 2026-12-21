@@ -4,21 +4,21 @@
 // (sessions-pure.js). No import in the tested modules, neither DOM nor network.
 //
 // COMMAND (from the repository root):
-//   node tests/front/activite-661.test.mjs
+//   node tests/front/activity/session-activity-summary.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const js = (nom) => fileURLToPath(new URL(`../../web/js/${nom}`, import.meta.url));
+const js = (nom) => fileURLToPath(new URL(`../../../web/js/${nom}`, import.meta.url));
 let A; let P;
-try { A = await import(js('activity-pure.js')); P = await import(js('sessions-pure.js')); } catch (e) {
-  console.error(`ÉCHEC : ${e.message}`); process.exit(1);
+try { A = await import(js('activity/activity-pure.js')); P = await import(js('sessions-pure.js')); } catch (e) {
+  console.error(`FAIL: ${e.message}`); process.exit(1);
 }
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { echecs += 1; console.error(`FAIL: ${nom}\n  ${e.message}`); }
 }
 
 const NOW = Date.parse('2026-10-12T17:30:00Z');
@@ -31,7 +31,7 @@ const rep = (...sessions) => ({ now: new Date(NOW).toISOString(), machines: [{ m
 
 // -- states and labels -----------------------------------------------------------------------
 
-cas('un état connu : travaille, attend, inactif ; inconnu, périmé ou absent : null', () => {
+cas('known state: working, waiting, idle; unknown, stale or missing: null', () => {
   assert.equal(A.knownState(act('working')), 'working');
   assert.equal(A.knownState(act('waiting')), 'waiting');
   assert.equal(A.knownState(act('idle')), 'idle');
@@ -42,13 +42,13 @@ cas('un état connu : travaille, attend, inactif ; inconnu, périmé ou absent :
   assert.equal(A.knownState({ state: 'autre' }), null);
 });
 
-cas('« en veille » est le libellé de inactif, et seulement un libellé', () => {
+cas('idle label is only a display label', () => {
   assert.equal(A.STATE_LABEL.idle, 'au repos');
   assert.equal(A.STATE_LABEL.working, 'travaille');
   assert.equal(A.STATE_LABEL.waiting, 'attend');
 });
 
-cas('les détails du connecteur en mots ; un mot inconnu reste tel quel', () => {
+cas('connector details in words; an unknown word stays as is', () => {
   assert.equal(A.detailText('working', 'commande'), 'lance une commande');
   assert.equal(A.detailText('working', 'tour'), 'tour en cours');
   assert.equal(A.detailText('working', 'outil'), 'utilise un outil');
@@ -61,7 +61,7 @@ cas('les détails du connecteur en mots ; un mot inconnu reste tel quel', () => 
   assert.equal(A.detailText('idle', 'tour'), null);
 });
 
-cas('la ligne d\'état : libellé, détail, depuis ; sans date, pas de « depuis »', () => {
+cas('state line: label, detail, since; without date, no since', () => {
   const l = A.stateLine(S(1, { activity: act('working', { detail: 'commande', since: ilYa(720) }) }), NOW);
   assert.deepEqual(l, { etat: 'working', libelle: 'travaille', detail: 'lance une commande', depuisS: 720 });
   assert.equal(A.stateText(l), 'travaille · lance une commande · depuis 12 min');
@@ -72,7 +72,7 @@ cas('la ligne d\'état : libellé, détail, depuis ; sans date, pas de « depuis
   assert.equal(A.stateLine(S(4, { activity: null }), NOW), null);
 });
 
-cas('les durées : secondes, minutes, heures, jours', () => {
+cas('durations: seconds, minutes, hours, days', () => {
   assert.equal(A.duration(30), '30 s');
   assert.equal(A.duration(130), '2 min');
   assert.equal(A.duration(7300), '2 h');
@@ -84,7 +84,7 @@ cas('les durées : secondes, minutes, heures, jours', () => {
 
 // -- tokens -----------------------------------------------------------------------------------
 
-cas('les tokens en court : 812, 9,4 k, 38 k, 9,9 M, 12 M', () => {
+cas('short tokens: 812, 9,4 k, 38 k, 9,9 M, 12 M', () => {
   assert.equal(A.kTokens(812), '812');
   assert.equal(A.kTokens(9001), '9 k');
   assert.equal(A.kTokens(9400), '9,4 k');
@@ -96,14 +96,14 @@ cas('les tokens en court : 812, 9,4 k, 38 k, 9,9 M, 12 M', () => {
   assert.equal(A.kTokens(null), null);
 });
 
-cas('tokens / h = la sortie de la dernière heure ; sans mesure, « — »', () => {
+cas('tokens / h = last hour output; without measurement, dash', () => {
   assert.equal(A.tokensPerHour(S(1, { last_hour: heure(38412) })), 38412);
   assert.equal(A.tokensPerHourText(S(1, { last_hour: heure(38412) })), '38 k / h');
   assert.equal(A.tokensPerHourText(S(2)), '—');
   assert.equal(A.tokensPerHour(S(3, { last_hour: { working_seconds: 10 } })), null);
 });
 
-cas('le survol des tokens : la sortie d\'abord, puis les autres compteurs séparés', () => {
+cas('token hover title: output first, then other counters on separate lines', () => {
   const t = A.tokensTitle(S(1, { last_hour: heure(38412, { working_seconds: 1460, requests: 92 }) })).split('\n');
   assert.equal(t[0], 'tokens produits sur la dernière heure : 38 k');
   assert.ok(t.includes('4,1 M de cache lu'));
@@ -114,20 +114,20 @@ cas('le survol des tokens : la sortie d\'abord, puis les autres compteurs sépar
   assert.equal(A.tokensTitle(S(3)), 'tokens non mesurés pour cette session');
 });
 
-cas('la part de l\'heure travaillée, bornée entre 0 et 1', () => {
+cas('worked share of the hour, clamped between 0 and 1', () => {
   assert.equal(A.timePart(S(1, { last_hour: heure(1, { working_seconds: 1800 }) })), 0.5);
   assert.equal(A.timePart(S(2, { last_hour: heure(1, { working_seconds: 5000 }) })), 1);
   assert.equal(A.timePart(S(3)), null);
 });
 
-cas('le total de la colonne : la somme des sorties mesurées ; aucune mesure, null', () => {
+cas('column total: sum of measured outputs; no measurement, null', () => {
   assert.equal(A.totalTokensPerHour([S(1, { last_hour: heure(38000) }), S(2), S(3, { last_hour: heure(112000) })]), 150000);
   assert.equal(A.totalTokensPerHour([S(1), S(2)]), null);
 });
 
 // -- index, agents, top bar --------------------------------------------------------------------
 
-cas('à plat, chaque session porte son poste et son handle agent@machine', () => {
+cas('flattened, each session carries its machine and agent@machine handle', () => {
   const l = A.flatten({ machines: [{ machine: 'host', sessions: [S(1)] }, { machine: 'portable', sessions: [S(2)] }] });
   assert.deepEqual(l.map((s) => [s.id, s.machine, s.handle]),
     [[1, 'host', 'depot-claude@host'], [2, 'portable', 'depot-claude@portable']]);
@@ -137,7 +137,7 @@ cas('à plat, chaque session porte son poste et son handle agent@machine', () =>
   assert.equal(A.flatten(null).length, 0);
 });
 
-cas('un agent entier : travaille si l\'une travaille, sinon attend, sinon en veille si toutes sont connues', () => {
+cas('whole agent: working if any works, else waiting, else idle if all known', () => {
   assert.equal(A.agentState([S(1), S(2, { activity: act('working') })]), 'working');
   assert.equal(A.agentState([S(1), S(2, { activity: act('waiting') })]), 'waiting');
   assert.equal(A.agentState([S(1), S(2)]), 'idle');
@@ -147,7 +147,7 @@ cas('un agent entier : travaille si l\'une travaille, sinon attend, sinon en vei
   assert.equal(A.carrierSession([]), null);
 });
 
-cas('la barre du haut : qui travaille, qui attend, la plus consommatrice d\'abord', () => {
+cas('top bar: who is working, who is waiting, highest consumer first', () => {
   const r = A.topSummary(rep(
     S(1, { in_turn: true, activity: act('working', { since: ilYa(100) }), last_hour: heure(38000) }),
     S(2, { in_turn: true, activity: act('working', { since: ilYa(700) }), last_hour: heure(112000) }),
@@ -161,7 +161,7 @@ cas('la barre du haut : qui travaille, qui attend, la plus consommatrice d\'abor
   assert.equal(A.topText(r), '3 travaillent · 1 attend');
 });
 
-cas('la barre du haut : « · M attend » omis à zéro ; périmée ou inconnue seulement, la barre se tait', () => {
+cas('top bar: waiting part omitted at zero; stale or unknown only, bar stays silent', () => {
   assert.equal(A.topText(A.topSummary(rep(S(1, { in_turn: true, activity: act('working') })), NOW)), '1 travaille');
   assert.equal(A.topText(A.topSummary(rep(S(1)), NOW)), '0 travaille');
   const vide = A.topSummary(rep(S(1, { activity: act('unknown', { stale: true }) }), S(2, { activity: null })), NOW);
@@ -171,7 +171,7 @@ cas('la barre du haut : « · M attend » omis à zéro ; périmée ou inconnue 
 });
 
 
-cas('le nom d\'une session : son rôle, sinon « dépôt · code » ; l\'outil en clair', () => {
+cas('session name: its role, else repo · code; plain tool name', () => {
   assert.equal(A.activityName(S(1)), 'Session 1');
   assert.equal(A.activityName(S(2, { role: null })), 'depot · c2');
   assert.equal(A.activityName(S(3, { role: null, repo: 'aucun' })), 'c3');
@@ -190,7 +190,7 @@ const L = (id, o = {}) => ({ id, code: `c${id}`, role: `Session ${id}`, repo: 'd
 
 // the column follows the ids that are working (the header's rule), not the
 // connector state nor the Sessions line.
-cas('Sessions : les ids qui travaillent → Travaillent ; le reste en veille', () => {
+cas('Sessions: working ids -> Working; the rest in idle', () => {
   const recente = { last_activity: { at: new Date(NOW - 60000).toISOString(), source: 'message' } };
   const etats = new Map([[1, 'working'], [3, 'idle']]);
   const r = P.arrangeSessions([L(1), L(2), L(3), L(4, recente)], NOW, new Set([2, 3]), etats);
@@ -199,7 +199,7 @@ cas('Sessions : les ids qui travaillent → Travaillent ; le reste en veille', (
   assert.equal(r.nettoyer.length, 0);
 });
 
-cas('Sessions : qui travaille ou attend n\'est jamais à nettoyer, même sans fil', () => {
+cas('Sessions: working or waiting is never marked for cleanup, even without thread', () => {
   const etats = new Map([[4, 'waiting'], [5, 'idle']]);
   const r = P.arrangeSessions([L(1, { no_open_thread: true }), L(2), L(3, { state: 'injoignable' }),
     L(4, { no_open_thread: true }), L(5, { no_open_thread: true })], NOW, new Set([1]), etats);
@@ -208,7 +208,7 @@ cas('Sessions : qui travaille ou attend n\'est jamais à nettoyer, même sans fi
   assert.deepEqual(r.veille.map((s) => s.id), [2, 4]);
 });
 
-cas('Sessions : Au travail en une carte par session, dans l\'ordre des fils, chacune avec son fil', () => {
+cas('Sessions: Working as one card per session, in thread order, each with its thread', () => {
   const groupes = [{ fil: { id: 7, sujet: 'chaud' }, recents: 5, sessions: [L(1), L(2)] },
     { fil: null, recents: 0, sessions: [L(3)] }];
   assert.deepEqual(P.flattenByThread(groupes).map(({ s, fil }) => [s.id, fil && fil.id]), [[1, 7], [2, 7], [3, null]]);

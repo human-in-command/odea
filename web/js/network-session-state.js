@@ -7,12 +7,12 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { activitySession } from './activity.js';
+import { activitySession } from './activity/activity.js';
 import { agentColor, paletteScene, repoSlot } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { graph } from './network-graph.js';
 import { h, sessionState } from './core/core.js';
-import { isBackgroundJobDetail, knownState, sessionActivityState } from './activity-pure.js';
+import { isBackgroundJobDetail, knownState, sessionActivityState } from './activity/activity-pure.js';
 import { showsHibernatedBadge } from './warm-hibernate-pure.js';
 import { tracking } from './network-tracking.js';
 import { workingSynced } from './network-pure.js';

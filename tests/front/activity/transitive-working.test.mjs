@@ -12,14 +12,14 @@ import {
   threadBackgroundJobInfo,
   BACKGROUND_JOB,
   BACKGROUND_JOB_EN,
-} from '../../web/js/activity-pure.js';
+} from '../../../web/js/activity/activity-pure.js';
 import {
   forYouThreadWorking,
   forYouThreadBackgroundJob,
   forYouParts,
   threadSignature,
-} from '../../web/js/for-you-pure.js';
-import { setAppLanguage, currentAppLanguage } from '../../web/js/i18n/i18n-pure.js';
+} from '../../../web/js/for-you-pure.js';
+import { setAppLanguage, currentAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 
 test('sessionWorking and sessionBackgroundJob cleanly separate active LLM work from background jobs', () => {

@@ -19,14 +19,14 @@
  * module load.
  */
 
-import { currentContextFilter } from './core/context-filter.js';
-import { isFiltering, unfilteredPath } from './core/context-filter-pure.js';
-import { $, $$, api, appendAll, clear, h, HUMAN_TYPE, navigate } from './core/core.js';
-import { bindDialog } from './core/dialog.js';
-import { registerPoll } from './core/poll.js';
-import { createRereadGate } from './core/change-pure.js';
-import { t as tr } from './i18n/i18n.js';
-import { tp } from './i18n/i18n-pure.js';
+import { currentContextFilter } from '../core/context-filter.js';
+import { isFiltering, unfilteredPath } from '../core/context-filter-pure.js';
+import { $, $$, api, appendAll, clear, h, HUMAN_TYPE, navigate } from '../core/core.js';
+import { bindDialog } from '../core/dialog.js';
+import { registerPoll } from '../core/poll.js';
+import { createRereadGate } from '../core/change-pure.js';
+import { t as tr } from '../i18n/i18n.js';
+import { tp } from '../i18n/i18n-pure.js';
 import { duration, agentState, sessionActivityState, sessionWorking, sessionBackgroundJob,
   transitiveWorkingThreads, parseServerWorkingThreads, parseServerBackgroundJobThreads,
   workingDiamondLabel, backgroundJobLabel, workingIds, indexItems, kTokens, STATE_LABEL, stateLine,

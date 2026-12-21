@@ -3,7 +3,7 @@
 // COMMAND: node --test tests/front/context-filter-screens.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { topSummary } from '../../web/js/activity-pure.js';
+import { topSummary } from '../../web/js/activity/activity-pure.js';
 import { pruneDocumentFilters } from '../../web/js/all-documents-pure.js';
 import { pruneFilters } from '../../web/js/core/filter-bar-pure.js';
 import { repoIndex } from '../../web/js/machines-pure.js';
