@@ -1,0 +1,329 @@
+// Unit tests for Usage screen call planning and per-gesture call counts (#1530).
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  buildExploreApiUrl,
+  defaultExploreFilter,
+} from '../../../web/js/usage/usage-explore-pure.js';
+import {
+  exploreFilterEquals,
+  isUnfiltered24hFilter,
+  planExplorerGesture,
+  planUsageOpenRequests,
+} from '../../../web/js/usage/usage-calls-pure.js';
+
+class MockNode {}
+
+function makeMockElement(tagName) {
+  const listeners = new Map();
+  const attrs = new Map();
+  const el = Object.assign(new MockNode(), {
+    tagName: String(tagName).toUpperCase(),
+    nodeType: 1,
+    children: [],
+    className: '',
+    textContent: '',
+    value: '',
+    hidden: false,
+    tabIndex: 0,
+    dataset: {},
+    style: { props: {}, setProperty(k, v) { this.props[k] = v; } },
+    classList: {
+      add() {},
+      remove() {},
+      toggle() {},
+      contains() { return false; },
+    },
+    setAttribute(k, v) { attrs.set(k, String(v)); },
+    getAttribute(k) { return attrs.get(k) ?? null; },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const arr = listeners.get(type);
+      if (arr) listeners.set(type, arr.filter((f) => f !== fn));
+    },
+    dispatch(type, ev = {}) {
+      for (const fn of listeners.get(type) || []) fn(ev);
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (n == null) continue;
+        el.children.push(typeof n === 'string' ? Object.assign(new MockNode(), { nodeType: 3, textContent: n, children: [] }) : n);
+      }
+    },
+    appendChild(n) { el.append(n); return n; },
+    removeChild(c) { el.children = el.children.filter((x) => x !== c); return c; },
+    replaceChildren(...nodes) { el.children = []; el.append(...nodes); },
+    getBoundingClientRect() { return { left: 0, width: 300, top: 0, height: 200 }; },
+    setPointerCapture() {},
+    focus() {},
+  });
+  Object.defineProperty(el, 'firstChild', { get() { return el.children[0] || null; } });
+  Object.defineProperty(el, 'childNodes', { get() { return el.children; } });
+  return el;
+}
+
+function findNodes(root, pred, out = []) {
+  if (!root || typeof root !== 'object') return out;
+  if (pred(root)) out.push(root);
+  for (const ch of root.children || []) findNodes(ch, pred, out);
+  return out;
+}
+
+async function withMockDom(fn) {
+  const prevDoc = globalThis.document;
+  const prevNode = globalThis.Node;
+  const prevAdd = globalThis.addEventListener;
+  const prevRem = globalThis.removeEventListener;
+  globalThis.Node = /** @type {typeof Node} */ (/** @type {unknown} */ (MockNode));
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({
+    createElement: (tag) => makeMockElement(tag),
+    createElementNS: (_ns, tag) => makeMockElement(tag),
+    createTextNode: (txt) => Object.assign(new MockNode(), { nodeType: 3, textContent: txt, children: [] }),
+    querySelector: () => null,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  try {
+    return await fn();
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.Node = prevNode;
+    globalThis.addEventListener = prevAdd;
+    globalThis.removeEventListener = prevRem;
+  }
+}
+
+function sampleResponse() {
+  return /** @type {any} */ ({
+    window: '24h',
+    since: '2026-12-19T12:00:00Z',
+    until: '2026-12-20T12:00:00Z',
+    step_s: 1800,
+    bar_count: 48,
+    filter: {
+      window: '24h',
+      from: '2026-12-19T12:00:00Z',
+      to: '2026-12-20T12:00:00Z',
+      metric: 'calls',
+      group_by: 'level',
+    },
+    rhythm: {
+      step_s: 1800,
+      bar_count: 48,
+      bars: [
+        {
+          bar: 0,
+          start: '2026-12-19T12:00:00Z',
+          end: '2026-12-19T12:30:00Z',
+          measures: {
+            calls: 5, calls_partial: false,
+            input: 100, input_partial: false,
+            cache_write: 0, cache_write_partial: false,
+            cache_read: 200, cache_read_partial: false,
+            output: 50, output_partial: false,
+            total_input: 100, total_input_partial: false,
+          },
+          segments: [],
+        },
+      ],
+      median_active: {
+        active_bars: 1,
+        measures: {
+          calls: 5, calls_partial: false,
+          input: 100, input_partial: false,
+          cache_write: 0, cache_write_partial: false,
+          cache_read: 200, cache_read_partial: false,
+          output: 50, output_partial: false,
+          total_input: 100, total_input_partial: false,
+        },
+      },
+    },
+    compare: {
+      group_by: 'level',
+      sessions: 1,
+      total: {
+        calls: 5, calls_partial: false,
+        input: 100, input_partial: false,
+        cache_write: 0, cache_write_partial: false,
+        cache_read: 200, cache_read_partial: false,
+        output: 50, output_partial: false,
+        total_input: 100, total_input_partial: false,
+      },
+      rows: [
+        {
+          key: 'standard',
+          label: 'Standard',
+          sessions: 1,
+          share_pct: 100,
+          measures: {
+            calls: 5, calls_partial: false,
+            input: 100, input_partial: false,
+            cache_write: 0, cache_write_partial: false,
+            cache_read: 200, cache_read_partial: false,
+            output: 50, output_partial: false,
+            total_input: 100, total_input_partial: false,
+          },
+        },
+      ],
+    },
+    sessions: [
+      {
+        id: 701,
+        code: 's701',
+        role: 'Dev',
+        agent: 'odea-claude',
+        agent_type: 'claude-code',
+        tool: 'claude-code',
+        machine: 'box',
+        repository: 'odea',
+        spaces: ['dev'],
+        all_spaces: false,
+        engine: 'anthropic',
+        provider: 'anthropic',
+        messages: 1,
+        messages_total: 1,
+        tokens: 350,
+        input: 100,
+        output: 50,
+        cache_read: 200,
+        cache_write: 0,
+        cache_write_measure: 'measured',
+        requests: 5,
+        requests_measure: 'measured',
+        open: false,
+        started_at: '2026-12-20T08:00:00Z',
+        bars: [],
+        measures: {
+          calls: 5, calls_partial: false,
+          input: 100, input_partial: false,
+          cache_write: 0, cache_write_partial: false,
+          cache_read: 200, cache_read_partial: false,
+          output: 50, output_partial: false,
+          total_input: 100, total_input_partial: false,
+        },
+      },
+    ],
+  });
+}
+
+test('planUsageOpenRequests shares a single call when unfiltered 24h', () => {
+  const def = defaultExploreFilter();
+  assert.equal(isUnfiltered24hFilter(def), true);
+  assert.equal(isUnfiltered24hFilter({ ...def, metric: 'input', groupBy: 'tool' }), true);
+  assert.deepEqual(planUsageOpenRequests(def), {
+    fetchTopSeparately: false,
+    exploreIncludeSubscriptions: true,
+  });
+
+  for (const filtered of [
+    { ...def, window: /** @type {const} */ ('7d') },
+    { ...def, tool: 'claude-code' },
+    { ...def, project: 'odea' },
+    { ...def, level: /** @type {const} */ ('standard') },
+    { ...def, billingTier: /** @type {const} */ ('paid') },
+    { ...def, toolAccountId: 3 },
+    { ...def, sliceFrom: '2026-12-20T08:00:00Z', sliceTo: '2026-12-20T09:00:00Z' },
+  ]) {
+    assert.equal(isUnfiltered24hFilter(filtered), false);
+    assert.deepEqual(planUsageOpenRequests(filtered), {
+      fetchTopSeparately: true,
+      exploreIncludeSubscriptions: false,
+    });
+  }
+});
+
+test('planExplorerGesture skips no-op clicks and disables subscriptions on changed filters', () => {
+  const def = defaultExploreFilter();
+  assert.equal(exploreFilterEquals(def, { ...def }), true);
+  assert.deepEqual(planExplorerGesture(def, { ...def }), {
+    shouldFetch: false,
+    includeSubscriptions: false,
+  });
+  assert.deepEqual(planExplorerGesture(def, { ...def, window: '7d' }), {
+    shouldFetch: true,
+    includeSubscriptions: false,
+  });
+  assert.match(buildExploreApiUrl(def, { includeSubscriptions: false }), /include_subscriptions=false/);
+  assert.doesNotMatch(buildExploreApiUrl(def), /include_subscriptions=/);
+});
+
+test('mounted Explorer makes 1 initial call with subscriptions and 1 call without subscriptions per changed gesture', async () => {
+  await withMockDom(async () => {
+    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
+    /** @type {string[]} */
+    const usageCalls = [];
+    /** @type {number[]} */
+    const minuteCalls = [];
+    let onDataCount = 0;
+
+    const host = makeMockElement('div');
+    const ctrl = mountUsageExplore(/** @type {HTMLElement} */ (/** @type {unknown} */ (host)), {
+      initialSearch: '',
+      enableMinuteFetch: true,
+      onData: () => { onDataCount += 1; },
+      fetchUsage: async (url) => {
+        usageCalls.push(url);
+        return sampleResponse();
+      },
+      fetchMinutes: async (id) => {
+        minuteCalls.push(id);
+        return {
+          session_id: id,
+          tool: 'claude-code',
+          from: '2026-12-20T08:00:00Z',
+          to: '2026-12-20T09:00:00Z',
+          totals: sampleResponse().sessions[0].measures,
+          minutes: [{
+            minute: '2026-12-20T08:10:00Z',
+            working_seconds: 55,
+            measures: sampleResponse().sessions[0].measures,
+          }],
+        };
+      },
+    });
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.equal(usageCalls.length, 1);
+    assert.equal(onDataCount, 1);
+    assert.doesNotMatch(usageCalls[0], /include_subscriptions=false/);
+
+    // No-op click on already-active 24h chip issues 0 calls.
+    const btn24h = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === '24 h')[0];
+    assert.ok(btn24h);
+    btn24h.dispatch('click');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(usageCalls.length, 1);
+
+    // Clicking 7d window issues 1 call with include_subscriptions=false.
+    const btn7d = findNodes(host, (n) => n.tagName === 'BUTTON' && (n.textContent === '7 j' || n.textContent === '7 d'))[0];
+    assert.ok(btn7d);
+    btn7d.dispatch('click');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(usageCalls.length, 2);
+    assert.match(usageCalls[1], /window=7d/);
+    assert.match(usageCalls[1], /include_subscriptions=false/);
+
+    // Expanding then collapsing a session row issues 1 minute call and 0 usage calls.
+    const expandBtn = findNodes(host, (n) => n.className && n.className.includes('ue-expand-btn'))[0];
+    assert.ok(expandBtn);
+    expandBtn.dispatch('click');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(usageCalls.length, 2);
+    assert.equal(minuteCalls.length, 1);
+
+    const collapseBtn = findNodes(host, (n) => n.className && n.className.includes('ue-expand-btn'))[0];
+    collapseBtn.dispatch('click');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(usageCalls.length, 2);
+    assert.equal(minuteCalls.length, 1);
+
+    ctrl.destroy();
+  });
+});

@@ -12,6 +12,7 @@ import { $, afterAction, api, clear, h } from '../core/core.js';
 import { t as tr } from '../i18n/i18n.js';
 import { renderUsageTop } from './usage-top.js';
 import { mountUsageExplore } from './usage-explore.js';
+import { isUnfiltered24hFilter, planUsageOpenRequests } from './usage-calls-pure.js';
 
 export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot';
 
@@ -50,7 +51,21 @@ function ensureMounted(el) {
       topEl,
       exploreEl),
   );
-  exploreCtrl = mountUsageExplore(exploreEl, { enableMinuteFetch: true });
+  exploreCtrl = mountUsageExplore(exploreEl, {
+    enableMinuteFetch: true,
+    handleContextFilter: false,
+    onData: (res, filter) => {
+      if (isUnfiltered24hFilter(filter)) {
+        usage = res;
+        renderUsageTop(topSlotEl, usage);
+      }
+    },
+    onError: (_err, filter) => {
+      if (isUnfiltered24hFilter(filter) && !usage) {
+        renderUsageTop(topSlotEl, null);
+      }
+    },
+  });
 }
 
 /**
@@ -65,9 +80,14 @@ export async function loadUsage(full, opts) {
   ensureMounted(el);
   if (!firstMount && !full && el.querySelector('.ue-range-pop, .ue-bars-track:hover')) return;
 
+  const currentFilter = exploreCtrl ? exploreCtrl.getFilter() : null;
+  const plan = planUsageOpenRequests(currentFilter);
+
   if (!firstMount && exploreCtrl) {
-    void exploreCtrl.refresh(opts);
+    void exploreCtrl.refresh(opts, { includeSubscriptions: plan.exploreIncludeSubscriptions });
   }
+  if (!plan.fetchTopSeparately) return;
+
   const seq = ++reqSeq;
   try {
     const u = /** @type {Reply<'GET /api/v3/ui/usage'>} */ (

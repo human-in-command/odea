@@ -727,6 +727,6 @@ test('buildExploreMinutesUrl omits empty bounds on default windows and caps span
 test('usage.js mounts mountUsageExplore into #usage-explore-slot alongside #usage-top-slot', () => {
   const usageSrc = read('web/js/usage/usage.js');
   assert.match(usageSrc, /export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot'/);
-  assert.match(usageSrc, /mountUsageExplore\(exploreEl,\s*\{\s*enableMinuteFetch:\s*true\s*\}\)/);
+  assert.match(usageSrc, /mountUsageExplore\(exploreEl,\s*\{[\s\S]*enableMinuteFetch:\s*true/);
   assert.match(usageSrc, /renderUsageTop\(topSlotEl, usage\)/);
 });
