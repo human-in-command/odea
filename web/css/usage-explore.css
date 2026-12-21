@@ -27,6 +27,7 @@
 
 .ue-root,
 .ue-body-host { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ue-body-host.is-loading { opacity: .68; transition: opacity .12s ease; cursor: progress; }
 .ue-empty { margin: 0; padding: 28px 16px; text-align: center; color: var(--muted); font-size: 13.5px; }
 .ue-sub { font: 500 12px/1.3 var(--mono); color: var(--faint); }
 .ue-num { font: 500 12.5px/1.3 var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
@@ -285,6 +286,27 @@
 .ue-min-head,
 .ue-min-row { display: grid; grid-template-columns: 58px repeat(6, minmax(64px, 1fr)) minmax(110px, 1.4fr); gap: 8px; padding: 5px 4px; border-bottom: 1px solid var(--line); font-size: 12px; }
 .ue-min-head { font: 600 10px/1.2 var(--mono); text-transform: uppercase; color: var(--faint); }
+.ue-sessions-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.ue-show-more-btn {
+  min-height: 30px;
+  padding: 5px 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text);
+  font: 500 12.5px/1.2 var(--sans);
+  cursor: pointer;
+}
+.ue-show-more-btn:hover { border-color: var(--accent); color: var(--accent); }
 
 @media (max-width: 980px) {
   .ue-explore-grid { grid-template-columns: 1fr; }

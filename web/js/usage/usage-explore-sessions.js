@@ -28,6 +28,10 @@ import {
   originLabel,
   sessionPrimaryTitle,
 } from './usage-explore-pure.js';
+import {
+  EXPLORE_SESSIONS_PAGE_SIZE,
+  paginateExploreSessions,
+} from './usage-explore-view-pure.js';
 
 /**
  * @typedef {object} SessionDetailCacheEntry
@@ -256,30 +260,50 @@ function renderSessionRow(s, activeMetric, isExpanded, detailEntry, minuteFetchS
 }
 
 /**
- * Renders Notable sessions panel (Point 8).
+ * Renders Notable sessions panel (Point 8) with bounded client-side pagination while
+ * preserving the full-list total count and `sum(sessions) == compare.total` invariant.
  * @param {object} opts
  * @param {UiUsageSessionItem[] | null | undefined} opts.sessions
  * @param {Apiv3UsageMetric} opts.metric
  * @param {Set<number>} opts.expandedIds
  * @param {Map<number, SessionDetailCacheEntry>} opts.detailsById
  * @param {boolean} opts.minuteFetchSupported
+ * @param {number} [opts.visibleLimit]
+ * @param {() => void} [opts.onShowMore]
  * @param {(sessionId: number) => void} opts.onToggleExpand
  * @returns {HTMLElement}
  */
 export function renderSessionsPanel({
-  sessions, metric, expandedIds, detailsById, minuteFetchSupported, onToggleExpand,
+  sessions, metric, expandedIds, detailsById, minuteFetchSupported, visibleLimit, onShowMore, onToggleExpand,
 }) {
-  const list = Array.isArray(sessions) ? sessions : [];
+  const page = paginateExploreSessions(sessions, visibleLimit);
+  const nextStep = Math.min(EXPLORE_SESSIONS_PAGE_SIZE, page.remaining);
+
   return h('section', { class: 'panel ue-sessions', dataset: { ueSection: 'sessions' } },
     h('div', { class: 'ue-sec-head' },
       h('div', { class: 'ue-sec-title' },
         h('h2', { text: tr('usage_explore.sessions_title') }),
-        h('span', { class: 'ue-sub', text: tn('usage_explore.sessions_count', list.length) })),
+        h('span', { class: 'ue-sub', dataset: { ueSessionsTotal: String(page.total) }, text: tn('usage_explore.sessions_count', page.total) }),
+        page.hasMore ? h('span', {
+          class: 'ue-sub',
+          dataset: { ueSessionsShown: String(page.shown) },
+          text: tp('usage_explore.sessions_shown_of', { shown: page.shown, total: page.total }),
+        }) : null),
       h('span', { class: 'ue-sub', text: tr('usage_explore.estimate_note') })),
-    list.length === 0
+    page.total === 0
       ? h('p', { class: 'ue-empty', text: tr('usage_explore.empty_data') })
-      : h('div', { class: 'ue-sess-list' },
-        list.map((s) => renderSessionRow(
-          s, metric, expandedIds.has(s.id), detailsById.get(s.id), minuteFetchSupported, onToggleExpand,
-        ))));
+      : [
+        h('div', { class: 'ue-sess-list' },
+          page.items.map((s) => renderSessionRow(
+            s, metric, expandedIds.has(s.id), detailsById.get(s.id), minuteFetchSupported, onToggleExpand,
+          ))),
+        page.hasMore && onShowMore ? h('div', { class: 'ue-sessions-more' },
+          h('button', {
+            type: 'button',
+            class: 'ue-show-more-btn',
+            dataset: { ueShowMoreSessions: '1' },
+            onclick: onShowMore,
+            text: tn('usage_explore.sessions_show_more', page.remaining, { step: nextStep }),
+          })) : null,
+      ]);
 }

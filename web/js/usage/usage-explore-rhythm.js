@@ -21,6 +21,7 @@ import { t as tr } from '../i18n/i18n.js';
 import { h } from '../core/core.js';
 import {
   EXPLORE_GROUP_BYS,
+  EXPLORE_LEVELS,
   MEASURE_META,
   compareRowDisplayLabel,
   formatMeasureDisplay,
@@ -184,6 +185,20 @@ function wireRhythmInteractions(trackEl, barEls, vm, metric, tipEl, onSelectSlic
   trackEl.addEventListener('pointerleave', () => { tipEl.hidden = true; });
   trackEl.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && vm.slice) { ev.preventDefault(); onClearSlice(); return; }
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      const focused = barEls.findIndex((el) => el === document.activeElement);
+      if (focused >= 0) {
+        ev.preventDefault();
+        const range = sliceRangeFromBars(vm.bars, focused, focused);
+        if (!range) return;
+        if (vm.slice && vm.slice.startBar === range.startBar && vm.slice.endBar === range.endBar) {
+          onClearSlice();
+        } else {
+          onSelectSlice(range.sliceFrom, range.sliceTo);
+        }
+      }
+      return;
+    }
     const step = ev.key === 'ArrowLeft' ? -1 : (ev.key === 'ArrowRight' ? 1 : 0);
     if (!step) return;
     const focused = barEls.findIndex((el) => el === document.activeElement);
@@ -289,15 +304,37 @@ function isCompareRowFiltered(row, groupBy, filter) {
 
 /** @param {Apiv3UsageCompareRow} row @param {Apiv3UsageGroupBy} groupBy @returns {boolean} */
 function canFilterCompareRow(row, groupBy) {
-  if (row.key === 'unknown' || row.key === 'unassigned') return false;
+  if (row.key === 'unknown' || row.key === 'unassigned' || row.key === '?' || row.key === 'none') return false;
   if (groupBy === 'billing_tier') return row.key === 'paid' || row.key === 'free' || row.key === 'local';
-  if (groupBy === 'level' || groupBy === 'tool' || groupBy === 'project') return true;
+  if (groupBy === 'level') return EXPLORE_LEVELS.includes(/** @type {import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel} */ (row.key));
+  if (groupBy === 'tool' || groupBy === 'project') return true;
   if (groupBy === 'account') return row.tool_account_id != null && row.tool_account_id > 0;
   return false;
 }
 
 /**
+ * Updates Compare `group_by` pill highlights and subtitle in place for immediate feedback
+ * before the server responds (zero full list redraw).
+ * @param {HTMLElement | null} host
+ * @param {Apiv3UsageGroupBy} selectedGroup
+ */
+export function syncCompareGroupByPills(host, selectedGroup) {
+  if (!host || typeof host.querySelectorAll !== 'function') return;
+  const subEl = host.querySelector('[data-ue-compare-group-label]');
+  if (subEl) subEl.textContent = groupByLabel(selectedGroup);
+  for (const btn of host.querySelectorAll('[data-ue-group-by]')) {
+    const htmlBtn = /** @type {HTMLElement} */ (btn);
+    const key = (htmlBtn.dataset && htmlBtn.dataset.ueGroupBy) || btn.getAttribute('data-ue-group-by');
+    const on = key === selectedGroup;
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+}
+
+/**
  * Renders the Compare breakdown panel (Point 7).
+ * Highlights the active `group_by` pill from `filter.groupBy` immediately while binding
+ * row display & filtering to the loaded `compare.group_by`.
  * @param {object} opts
  * @param {Apiv3UsageCompare | null | undefined} opts.compare
  * @param {ExploreFilterState} opts.filter
@@ -307,7 +344,8 @@ function canFilterCompareRow(row, groupBy) {
  * @returns {HTMLElement}
  */
 export function renderComparePanel({ compare, filter, slots, onGroupBy, onToggleCompareRow }) {
-  const activeGroup = (compare && compare.group_by) || filter.groupBy;
+  const selectedGroup = filter.groupBy;
+  const dataGroup = (compare && compare.group_by) || filter.groupBy;
   const rows = (compare && Array.isArray(compare.rows)) ? compare.rows : [];
   const metric = filter.metric;
   const totalDisp = compare
@@ -320,12 +358,13 @@ export function renderComparePanel({ compare, filter, slots, onGroupBy, onToggle
     h('div', { class: 'ue-sec-head' },
       h('div', { class: 'ue-sec-title' },
         h('h2', { text: tr('usage_explore.compare_title') }),
-        h('span', { class: 'ue-sub', text: groupByLabel(activeGroup) })),
+        h('span', { class: 'ue-sub', dataset: { ueCompareGroupLabel: '1' }, text: groupByLabel(selectedGroup) })),
       h('div', { class: 'ue-group-pills', role: 'group', 'aria-label': tr('usage_explore.group_by_label') },
         primaryGroups.filter((g) => EXPLORE_GROUP_BYS.includes(g)).map((g) => h('button', {
           type: 'button',
-          class: `ue-chip${activeGroup === g ? ' is-on' : ''}`,
-          'aria-pressed': activeGroup === g ? 'true' : 'false',
+          class: `ue-chip${selectedGroup === g ? ' is-on' : ''}`,
+          dataset: { ueGroupBy: g },
+          'aria-pressed': selectedGroup === g ? 'true' : 'false',
           onclick: () => onGroupBy(g),
           text: groupByLabel(g),
         })))),
@@ -336,21 +375,21 @@ export function renderComparePanel({ compare, filter, slots, onGroupBy, onToggle
         h('span', { class: 'ta-r', text: tr('usage_explore.compare_col_measure') }),
         h('span', { class: 'ta-r', text: tr('usage_explore.compare_col_share') })),
       rows.map((r) => {
-        const lbl = compareRowDisplayLabel(r, activeGroup);
+        const lbl = compareRowDisplayLabel(r, dataGroup);
         const f = measureFieldValue(r.measures, metric);
         const disp = formatMeasureDisplay(f.value, f.partial, metric);
         const slot = slots.get(r.key) ?? 0;
         const shareTxt = r.share_pct != null ? formatPercent(r.share_pct, 1) : '—';
         const shareWidth = r.share_pct != null ? Math.max(2, Math.min(100, r.share_pct)) : 0;
-        const clickable = canFilterCompareRow(r, activeGroup);
-        const active = isCompareRowFiltered(r, activeGroup, filter);
+        const clickable = canFilterCompareRow(r, dataGroup);
+        const active = isCompareRowFiltered(r, dataGroup, filter);
 
         const labelNode = clickable ? h('button', {
           type: 'button',
           class: `ue-cmp-btn${active ? ' is-on' : ''}`,
           title: tp('usage_explore.compare_filter_tip', { label: lbl }),
           'aria-pressed': active ? 'true' : 'false',
-          onclick: () => onToggleCompareRow(r, activeGroup),
+          onclick: () => onToggleCompareRow(r, dataGroup),
         }, h('i', { class: `ue-leg-dot ue-cs-${slot}` }), h('span', { text: lbl })) : h('span', { class: 'ue-cmp-lbl' },
           h('i', { class: `ue-leg-dot ue-cs-${slot}` }), h('span', { text: lbl }));
 

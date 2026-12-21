@@ -1,8 +1,8 @@
 // @ts-check
 /*
  * Odea v2 — usage-explore-pure.js: pure filter/URL state, measure formatting,
- * unknown/partial handling, and option extraction for the Usage exploration
- * view (#1381). Zero DOM, zero browser globals, zero network.
+ * and unknown/partial handling for the Usage exploration view (#1381).
+ * Zero DOM, zero browser globals, zero network.
  */
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier */
@@ -13,7 +13,6 @@
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMeasureTotals} Apiv3UsageMeasureTotals */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
-/** @typedef {Reply<'GET /api/v3/ui/usage'>} UiUsageResponse */
 /** @typedef {NonNullable<Reply<'GET /api/v3/ui/usage'>['sessions']>[number]} UiUsageSessionItem */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageWindowName} Apiv3UsageWindowName */
 
@@ -412,8 +411,9 @@ export function exploreLevelLabel(level, languageCode) {
 /** @param {Apiv3UsageCompareRow} row @param {Apiv3UsageGroupBy} groupBy @param {string} [languageCode] @returns {string} */
 export function compareRowDisplayLabel(row, groupBy, languageCode) {
   const lang = languageCode || currentAppLanguage();
-  if (row.key === 'unknown') return translate(lang, 'usage_explore.compare_unknown');
+  if (row.key === 'unknown' || row.key === '?') return translate(lang, 'usage_explore.compare_unknown');
   if (row.key === 'unassigned') return translate(lang, 'usage_explore.compare_unassigned');
+  if (groupBy === 'thread' && row.key === 'none') return translate(lang, 'usage_explore.session_no_thread');
   if (groupBy === 'billing_tier') return originLabel(row.key, lang);
   if (groupBy === 'level') return exploreLevelLabel(row.key, lang) || row.label;
   if (groupBy === 'tool') return toolDisplayName(row.key) || row.label;
@@ -432,51 +432,6 @@ export function sessionPrimaryTitle(session, languageCode) {
   if (repoTool) return repoTool;
   if (session.agent) return session.agent;
   return translate(lang, 'ss.session_n', { id: session.id });
-}
-
-/** Extracts selectable filter options (accounts, projects, tools) from the current response. */
-/**
- * @param {UiUsageResponse | null | undefined} response
- * @param {ExploreFilterState} filter
- * @returns {{ accounts: Array<{ id: number, label: string }>, projects: string[], tools: string[] }}
- */
-export function extractExploreFilterOptions(response, filter) {
-  /** @type {Map<number, string>} */
-  const accountsMap = new Map();
-  /** @type {Set<string>} */
-  const projectsSet = new Set();
-  /** @type {Set<string>} */
-  const toolsSet = new Set();
-
-  const sessions = (response && Array.isArray(response.sessions)) ? response.sessions : [];
-  for (const s of sessions) {
-    if (s.tool_account_id && s.tool_account_id > 0) {
-      const lbl = (s.account_label || s.provider || `#${s.tool_account_id}`).trim();
-      if (!accountsMap.has(s.tool_account_id)) accountsMap.set(s.tool_account_id, lbl);
-    }
-    if (s.repository && s.repository.trim()) projectsSet.add(s.repository.trim());
-    if (s.tool && s.tool.trim()) toolsSet.add(s.tool.trim().toLowerCase());
-  }
-
-  const compareRows = (response && response.compare && Array.isArray(response.compare.rows)) ? response.compare.rows : [];
-  for (const r of compareRows) {
-    if (r.tool_account_id && r.tool_account_id > 0 && !accountsMap.has(r.tool_account_id)) {
-      accountsMap.set(r.tool_account_id, (r.label || `#${r.tool_account_id}`).trim());
-    }
-  }
-
-  if (filter.toolAccountId && !accountsMap.has(filter.toolAccountId)) {
-    accountsMap.set(filter.toolAccountId, `#${filter.toolAccountId}`);
-  }
-  if (filter.project && !projectsSet.has(filter.project)) projectsSet.add(filter.project);
-  if (filter.tool && !toolsSet.has(filter.tool)) toolsSet.add(filter.tool);
-
-  const accounts = [...accountsMap.entries()]
-    .map(([id, label]) => ({ id, label }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-  const projects = [...projectsSet].sort((a, b) => a.localeCompare(b));
-  const tools = [...toolsSet].sort((a, b) => toolDisplayName(a).localeCompare(toolDisplayName(b)));
-  return { accounts, projects, tools };
 }
 
 /** Formats an ISO timestamp or ms to `YYYY-MM-DDTHH:mm` in Paris time for datetime-local inputs. */

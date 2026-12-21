@@ -203,6 +203,7 @@
     "../../web/js/usage/usage-calls-pure.js",
     "../../web/js/usage/usage-explore-chart-pure.js",
     "../../web/js/usage/usage-explore-pure.js",
+    "../../web/js/usage/usage-explore-view-pure.js",
     "../../web/js/usage/usage-top-pure.js",
     "../../web/js/viewer/viewer-pure.js",
     "../../web/js/wakeups/wakeups-display-pure.js",

@@ -16,6 +16,7 @@ import {
   readServerTiming,
   imageSummary,
   extractRejectionMessage,
+  formatSelectAction,
 } from './telemetry-pure.js';
 
 const collector = createFrontCollector();
@@ -50,6 +51,41 @@ export function recordCallFront(info) {
     serverTiming: readServerTiming(info.serverTimingBrut),
     vue: currentScreen(),
   });
+}
+
+/**
+ * Measures an in-view interactive render (e.g. filter/metric/pagination) up to the next
+ * animation frame (`requestAnimationFrame`) and reports slow renders with `detail`.
+ * @template T
+ * @param {string} view
+ * @param {string} detail
+ * @param {() => T} launch
+ * @returns {T}
+ */
+export function measureRenderedInteraction(view, detail, launch) {
+  const t0 = perfNow();
+  /** @type {T} */
+  let res;
+  try {
+    res = launch();
+  } catch (e) {
+    collector.noterRendu(view, perfNow() - t0, undefined, detail);
+    throw e;
+  }
+  const finish = () => {
+    const isHidden = typeof document !== 'undefined' && document.hidden;
+    if (typeof requestAnimationFrame === 'function' && !isHidden) {
+      requestAnimationFrame(() => collector.noterRendu(view, perfNow() - t0, undefined, detail));
+    } else {
+      collector.noterRendu(view, perfNow() - t0, undefined, detail);
+    }
+  };
+  if (res && typeof (/** @type {{ then?: unknown }} */ (res)).then === 'function') {
+    /** @type {Promise<unknown>} */ (/** @type {unknown} */ (res)).then(finish, finish);
+  } else {
+    finish();
+  }
+  return res;
 }
 
 /** Measures the load + first paint (`requestAnimationFrame`) of a view. */
@@ -144,6 +180,20 @@ export function startTelemetry() {
     if (!t) return;
     const txt = (t.getAttribute('aria-label') || t.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 48);
     if (txt) actionLast = `clic « ${txt} »`;
+  }, { capture: true, passive: true });
+
+  document.addEventListener('change', (ev) => {
+    const target = /** @type {Element|null} */ (ev.target);
+    if (!target || target.tagName !== 'SELECT') return;
+    const sel = /** @type {HTMLSelectElement} */ (target);
+    const opt = sel.selectedOptions && sel.selectedOptions[0]
+      ? sel.selectedOptions[0].textContent
+      : (sel.options && sel.selectedIndex >= 0 && sel.options[sel.selectedIndex]
+        ? sel.options[sel.selectedIndex].textContent
+        : sel.value);
+    const lbl = sel.getAttribute('aria-label') || sel.getAttribute('name') || '';
+    const formatted = formatSelectAction(lbl, opt);
+    if (formatted) actionLast = formatted;
   }, { capture: true, passive: true });
 
   window.addEventListener('error', (ev) => {
