@@ -24,7 +24,7 @@ func TestConnectorActionsDecodeTolerance(t *testing.T) {
 	cases := []struct {
 		name           string
 		raw            string
-		vc             any
+		vc             configVersion
 		wantHasCfg     bool
 		wantCfgChanged bool
 		wantServed     string
@@ -60,7 +60,7 @@ func TestConnectorActionsDecodeTolerance(t *testing.T) {
 				"served_version":"0.1.94",
 				"extra":true
 			}`,
-			vc:             "4",
+			vc:             configVersionFromString("4"),
 			wantHasCfg:     true,
 			wantCfgChanged: true,
 			wantServed:     "0.1.94",
@@ -71,7 +71,7 @@ func TestConnectorActionsDecodeTolerance(t *testing.T) {
 		{
 			name:           "empty_actions_and_same_config",
 			raw:            `{"actions":[],"items":[],"server_time":"2026-12-20T10:00:01Z","configuration":"5","served_version":null}`,
-			vc:             "5",
+			vc:             configVersionFromString("5"),
 			wantHasCfg:     true,
 			wantCfgChanged: false,
 			wantServed:     "",
@@ -87,7 +87,7 @@ func TestConnectorActionsDecodeTolerance(t *testing.T) {
 		{
 			name:           "wrong_types_fall_back_to_pyjson",
 			raw:            `{"actions":[{"id":"42","type":"odea/host.session.spawn","parameters":{"tool":"claude-code"}}],"configuration":7,"served_version":"0.1.95"}`,
-			vc:             "6",
+			vc:             configVersionFromString("6"),
 			wantHasCfg:     true,
 			wantCfgChanged: true,
 			wantServed:     "0.1.95",
@@ -114,10 +114,10 @@ func TestConnectorActionsDecodeTolerance(t *testing.T) {
 			if hasCfg != tc.wantHasCfg {
 				t.Fatalf("hasCfg = %v, want %v", hasCfg, tc.wantHasCfg)
 			}
-			if tc.wantCfgChanged && pyjson.Equal(cfg, tc.vc) {
+			if tc.wantCfgChanged && cfg.Equal(tc.vc) {
 				t.Fatalf("expected config change from %#v to %#v", tc.vc, cfg)
 			}
-			if tc.wantHasCfg && !tc.wantCfgChanged && tc.vc != nil && !pyjson.Equal(cfg, tc.vc) {
+			if tc.wantHasCfg && !tc.wantCfgChanged && tc.vc.Truthy() && !cfg.Equal(tc.vc) {
 				t.Fatalf("expected config match: got %#v, vc %#v", cfg, tc.vc)
 			}
 			if served != tc.wantServed {

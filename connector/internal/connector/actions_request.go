@@ -160,21 +160,21 @@ func catalogModel(o contract.Tool, model string) bool {
 	return false
 }
 
-func decodeTypedConnectorActions(raw []byte) (cfgVersion any, hasCfgVersion bool, servedVersion string, actions []decodedAction, ok bool) {
+func decodeTypedConnectorActions(raw []byte) (cfgVersion configVersion, hasCfgVersion bool, servedVersion string, actions []decodedAction, ok bool) {
 	if len(raw) == 0 {
-		return nil, false, "", nil, false
+		return configVersion{}, false, "", nil, false
 	}
 	var resp apiv3.ConnectorActionsResponse
 	if json.Unmarshal(raw, &resp) != nil {
-		return nil, false, "", nil, false
+		return configVersion{}, false, "", nil, false
 	}
 	for _, a := range resp.Actions {
 		if a.ID <= 0 {
-			return nil, false, "", nil, false
+			return configVersion{}, false, "", nil, false
 		}
 	}
 	if resp.Configuration != nil && *resp.Configuration != "" {
-		cfgVersion = *resp.Configuration
+		cfgVersion = configVersionFromString(*resp.Configuration)
 		hasCfgVersion = true
 	}
 	if resp.ServedVersion != nil {
@@ -206,20 +206,20 @@ type rawConnectorActionsResponse struct {
 	ServedVersion json.RawMessage      `json:"served_version"`
 }
 
-func decodeConnectorActionsResponse(raw []byte, rep any) (cfgVersion any, hasCfgVersion bool, servedVersion string, actions []decodedAction) {
+func decodeConnectorActionsResponse(raw []byte, rep any) (cfgVersion configVersion, hasCfgVersion bool, servedVersion string, actions []decodedAction) {
 	payload := marshalRawFallback(raw, rep)
 	if cfg, hasCfg, served, acts, ok := decodeTypedConnectorActions(payload); ok {
 		return cfg, hasCfg, served, acts
 	}
 	if len(payload) == 0 {
-		return nil, false, "", nil
+		return configVersion{}, false, "", nil
 	}
 	var resp rawConnectorActionsResponse
 	if json.Unmarshal(payload, &resp) != nil {
-		return nil, false, "", nil
+		return configVersion{}, false, "", nil
 	}
 	if rawTruthy(resp.Configuration) {
-		cfgVersion = rawAny(resp.Configuration)
+		cfgVersion = newConfigVersion(resp.Configuration)
 		hasCfgVersion = true
 	}
 	if !rawIsNull(resp.ServedVersion) {

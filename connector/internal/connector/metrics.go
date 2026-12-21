@@ -24,7 +24,7 @@ type MetricsView struct {
 
 // ItemView is the typed JSON wire form of Item.
 type ItemView struct {
-	SessionID    any                            `json:"session_id"`
+	SessionID    *int64                         `json:"session_id"`
 	Tool         string                         `json:"tool"`
 	Contract     int                            `json:"contract"`
 	Version      *string                        `json:"version"`
@@ -122,7 +122,7 @@ func MetricToSend(lastOne, fresh *Metrics, sinceS float64) bool {
 
 // Item: the element of an open session (`element`).
 type Item struct {
-	SessionID    any
+	SessionID    *int64
 	Tool         string
 	Version      string
 	Present      *OrderedMap[PresentCapability]

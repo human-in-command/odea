@@ -13,7 +13,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 func isAgora(err error) (bool, int) {
@@ -92,15 +91,15 @@ func (c *Connector) Loop() {
 			c.mu.Lock()
 			vc := c.configVersion
 			c.mu.Unlock()
-			if pyjson.Truthy(vc) {
-				path += "&configuration=" + pyjson.Str(vc)
+			if vc.Truthy() {
+				path += "&configuration=" + vc.String()
 			}
 			raw, r, err := c.CallRaw("GET", path, nil, (WaitS+15)*time.Second, 0)
 			if err != nil {
 				return err
 			}
 			cfgVersion, hasCfgVersion, servedVersion, actions := decodeConnectorActionsResponse(raw, r)
-			if hasCfgVersion && !pyjson.Equal(cfgVersion, vc) {
+			if hasCfgVersion && !cfgVersion.Equal(vc) {
 				c.mu.Lock()
 				c.configToReread = true
 				c.mu.Unlock()

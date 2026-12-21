@@ -65,7 +65,7 @@ func TestBuiltBodiesFollowServerContract(t *testing.T) {
 		Reasoning: s("max"), Nature: s(contract.NatureCumulative), State: s(contract.FailureState), Reason: s("r")}
 	p, a := ToOrderedDeclaration(map[string]contract.State{
 		"odea/session.busy.read": contract.Yes{Via: "x", Reliability: contract.Observed, Detail: "d"}})
-	item := &Item{SessionID: int64(1), Tool: "claude-code", Version: "1", Present: p, Missing: a, Metrics: m}
+	item := &Item{SessionID: i(1), Tool: "claude-code", Version: "1", Present: p, Missing: a, Metrics: m}
 	back := pyjson.Obj(accepted(t, "PUT", "/api/v3/connector/sessions/metrics",
 		pyjson.O("sessions", []any{item.View()})))
 	sent := pyjson.Obj(pyjson.Obj(pyjson.List(back.Get("sessions"))[0]).Get("mesures"))
@@ -73,12 +73,12 @@ func TestBuiltBodiesFollowServerContract(t *testing.T) {
 		t.Errorf("measurement values: %s", pyjson.Dumps(sent, -1))
 	}
 
-	activity := &SessionActivity{SessionID: int64(1), WithActivity: true,
+	activity := &SessionActivity{SessionID: i(1), WithActivity: true,
 		Activity: contract.Activity{State: contract.ActivityWaiting, Detail: "d", Since: "x",
 			PermissionTool: "Bash", PermissionDescription: "ls"},
 		Tokens: &contract.Tokens{Input: 1, WithCacheWrite: true, WithRequests: true}}
 	accepted(t, "PUT", "/api/v3/connector/activity", pyjson.O("sessions", []any{activity.View()}))
-	activityWithoutOptionals := &SessionActivity{SessionID: int64(1),
+	activityWithoutOptionals := &SessionActivity{SessionID: i(1),
 		Tokens: &contract.Tokens{Input: 1}}
 	accepted(t, "PUT", "/api/v3/connector/activity", pyjson.O("sessions", []any{activityWithoutOptionals.View()}))
 
