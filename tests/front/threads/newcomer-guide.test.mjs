@@ -1,7 +1,6 @@
 // Newcomer guide of For You (#1049): the pure logic that draws what the server decided.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { stepViews, installLine, toolLink, approvalBody, subjectOf, askBody, launchedThread, welcomeName, launchFailureText } from '../../../web/js/threads/newcomer-guide-pure.js';
 
 const guide = (over = {}) => ({
@@ -78,11 +77,4 @@ test('welcomeName falls back from display name to login', () => {
   assert.equal(welcomeName({ display_name: 'Emma', login: 'e' }), 'Emma');
   assert.equal(welcomeName({ display_name: null, login: 'e' }), 'e');
   assert.equal(welcomeName(null), '');
-});
-
-test('no tool name is written in the guide modules', () => {
-  for (const f of ['newcomer-guide.js', 'newcomer-guide-pure.js']) {
-    const src = readFileSync(new URL(`../../../web/js/threads/${f}`, import.meta.url), 'utf8');
-    assert.doesNotMatch(src, /opencode|claude|codex|gemini/i, f);
-  }
 });

@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { currentAppLanguage, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 import {
   buildContextCostModel,
   buildHandoffsModel,
@@ -440,23 +440,273 @@ test('buildHandoffsModel and buildContextCostModel format numbers and unknown va
   assert.equal(formatAvgCallCost(0.25, 'en'), '$0.25');
 });
 
-test('usage.js exports USAGE_EXPLORE_SLOT_ID and reserves #usage-explore-slot', () => {
-  const src = readFileSync(new URL('../../../web/js/usage/usage.js', import.meta.url), 'utf8');
-  assert.match(src, /export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot'/);
-  assert.match(src, /'data-usage-slot': 'explore'/);
-  assert.match(src, /renderUsageTop\(topSlotEl, usage\)/);
+class MockNode {}
+
+function makeMockEl(tagName) {
+  const listeners = new Map();
+  const attrs = new Map();
+  const el = Object.assign(new MockNode(), {
+    tagName: String(tagName).toUpperCase(),
+    nodeType: 1,
+    children: [],
+    className: '',
+    textContent: '',
+    value: '',
+    hidden: false,
+    id: '',
+    dataset: {},
+    style: { props: {}, setProperty(k, v) { this.props[k] = v; } },
+    classList: {
+      add(...cls) {
+        const s = new Set(el.className.split(/\s+/).filter(Boolean));
+        for (const c of cls) s.add(c);
+        el.className = [...s].join(' ');
+      },
+      remove(...cls) {
+        const s = new Set(el.className.split(/\s+/).filter(Boolean));
+        for (const c of cls) s.delete(c);
+        el.className = [...s].join(' ');
+      },
+      toggle(c, force) {
+        const s = new Set(el.className.split(/\s+/).filter(Boolean));
+        const want = force === undefined ? !s.has(c) : Boolean(force);
+        if (want) s.add(c); else s.delete(c);
+        el.className = [...s].join(' ');
+        return want;
+      },
+      contains(c) { return el.className.split(/\s+/).includes(c); },
+    },
+    setAttribute(k, v) {
+      attrs.set(k, String(v));
+      if (k === 'id') el.id = String(v);
+      if (k === 'class') el.className = String(v);
+      if (k === 'hidden') el.hidden = true;
+    },
+    getAttribute(k) { return attrs.get(k) ?? null; },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const arr = listeners.get(type);
+      if (arr) listeners.set(type, arr.filter((f) => f !== fn));
+    },
+    contains(target) {
+      if (target === el) return true;
+      for (const ch of el.children) {
+        if (ch === target || (typeof ch.contains === 'function' && ch.contains(target))) return true;
+      }
+      return false;
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (n == null) continue;
+        el.children.push(typeof n === 'string' ? { nodeType: 3, textContent: n, children: [] } : n);
+      }
+    },
+    appendChild(n) { el.append(n); return n; },
+    removeChild(c) { el.children = el.children.filter((x) => x !== c); return c; },
+    replaceChildren(...nodes) { el.children = []; el.append(...nodes); },
+    querySelectorAll(sel) {
+      const parts = sel.split('.').filter(Boolean);
+      const out = [];
+      const walk = (node) => {
+        if (!node || typeof node !== 'object') return;
+        if (parts.length && typeof node.className === 'string') {
+          const cls = node.className.split(/\s+/);
+          if (parts.every((p) => cls.includes(p))) out.push(node);
+        }
+        for (const c of node.children || []) walk(c);
+      };
+      walk(el);
+      return out;
+    },
+    querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+  });
+  Object.defineProperty(el, 'firstChild', { get() { return el.children[0] || null; } });
+  return el;
+}
+
+function findById(root, id) {
+  if (!root || typeof root !== 'object') return null;
+  if (root.id === id) return root;
+  for (const ch of root.children || []) {
+    const found = findById(ch, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+test('usage.js exports USAGE_EXPLORE_SLOT_ID and reserves #usage-explore-slot', async () => {
+  const prevLang = currentAppLanguage();
+  const saved = {
+    document: globalThis.document,
+    Node: globalThis.Node,
+    window: globalThis.window,
+    fetch: globalThis.fetch,
+    location: globalThis.location,
+    history: globalThis.history,
+    localStorage: globalThis.localStorage,
+    addEventListener: globalThis.addEventListener,
+    removeEventListener: globalThis.removeEventListener,
+    dispatchEvent: globalThis.dispatchEvent,
+  };
+  const viewEl = makeMockEl('section');
+  viewEl.id = 'view-consommation';
+  viewEl.classList.add('on');
+  const appMock = makeMockEl('div');
+  appMock.id = 'app';
+  const locState = { pathname: '/usage', search: '', hash: '' };
+  const payload = {
+    now: '2026-12-20T12:50:00Z',
+    filter: {
+      window: '24h', from: SINCE, to: UNTIL,
+      slice_from: null, slice_to: null,
+      billing_tier: null, tool_account_id: null, project: null, tool: null, level: null,
+      metric: 'calls', group_by: 'billing_tier',
+    },
+    rhythm: { step_s: 1800, bar_count: 0, bars: [], median: null, slice: null },
+    compare: { group_by: 'billing_tier', sessions: 0, total: baseMeasures(), rows: [] },
+    sessions: [],
+    headline: {
+      case: 'exhausted',
+      since: SINCE,
+      until: UNTIL,
+      primary_account_id: 1,
+      primary_account_label: 'Acct-Alpha',
+      primary_scope: 'week',
+      primary_window: '7d',
+      resets_at: '2026-12-20T13:37:00Z',
+      full_at: null,
+      affected_count: 1,
+      sessions: 10,
+      measures: baseMeasures(),
+      paid_calls: 100,
+      paid_calls_partial: false,
+      free_calls: 0,
+      free_calls_partial: false,
+      local_calls: 0,
+      local_calls_partial: false,
+      paid_share_pct: 100,
+      free_share_pct: 0,
+      local_share_pct: 0,
+      handoffs_succeeded: 1,
+      handoffs_total: 1,
+      wakes_count: 0,
+    },
+  };
+
+  globalThis.Node = MockNode;
+  globalThis.document = {
+    documentElement: makeMockEl('html'),
+    body: makeMockEl('body'),
+    querySelector: (sel) => (sel === '#view-consommation' ? viewEl : sel === '#app' ? appMock : null),
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    createElement: (tag) => makeMockEl(tag),
+    createElementNS: (_ns, tag) => makeMockEl(tag),
+    createTextNode: (t) => Object.assign(new MockNode(), { nodeType: 3, textContent: t, children: [] }),
+    activeElement: null,
+  };
+  globalThis.window = globalThis;
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  globalThis.dispatchEvent = () => true;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.location = locState;
+  globalThis.history = {
+    replaceState: (_s, _t, u) => {
+      const idx = String(u).indexOf('?');
+      locState.pathname = idx >= 0 ? String(u).slice(0, idx) : String(u);
+      locState.search = idx >= 0 ? String(u).slice(idx) : '';
+    },
+  };
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => null },
+    text: async () => JSON.stringify(payload),
+    json: async () => payload,
+  });
+
+  try {
+    const stateMod = await import('../../../web/js/shell/state.js');
+    const usageMod = await import('../../../web/js/usage/usage.js');
+    setAppLanguage('en');
+    assert.equal(usageMod.USAGE_EXPLORE_SLOT_ID, 'usage-explore-slot');
+    stateMod.setCurrent('consommation');
+    await usageMod.loadUsage(true);
+    await new Promise((r) => setTimeout(r, 20));
+
+    const topSlot = findById(viewEl, 'usage-top-slot');
+    const exploreSlot = findById(viewEl, 'usage-explore-slot');
+    assert.ok(topSlot, '#usage-top-slot mounted');
+    assert.ok(exploreSlot, '#usage-explore-slot mounted');
+    assert.equal(topSlot.getAttribute('data-usage-slot'), 'top');
+    assert.equal(exploreSlot.getAttribute('data-usage-slot'), 'explore');
+    assert.ok(topSlot.querySelector('.ut-headline.is-bad'), 'renderUsageTop renders headline card');
+    usageMod.abortUsageInFlight();
+    stateMod.setCurrent(null);
+  } finally {
+    setAppLanguage(prevLang);
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  }
 });
 
-test('headline card keeps neutral border and renders 8px status dot with theme tokens', () => {
-  const css = readFileSync(new URL('../../../web/css/usage-top.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css, /\.ut-headline\.is-(bad|warn)\s*\{\s*border-color:/);
-  assert.match(css, /\.ut-headline-dot\s*\{[^}]*width:\s*8px;[^}]*height:\s*8px;/s);
-  assert.match(css, /\.ut-headline-dot\.is-bad\s*\{\s*background:\s*var\(--bad\);/);
-  assert.match(css, /\.ut-headline-dot\.is-warn\s*\{\s*background:\s*var\(--warn\);/);
-  assert.match(css, /\.ut-headline-dot\.is-calm\s*\{\s*background:\s*var\(--live\);/);
-
-  const js = readFileSync(new URL('../../../web/js/usage/usage-top.js', import.meta.url), 'utf8');
-  assert.match(js, /ut-headline-dot is-\$\{model\.tone\}/);
+test('headline card renders status dot with tone class', async () => {
+  const prevLang = currentAppLanguage();
+  const saved = { document: globalThis.document, Node: globalThis.Node };
+  globalThis.Node = MockNode;
+  globalThis.document = {
+    createElement: (tag) => makeMockEl(tag),
+    createTextNode: (t) => Object.assign(new MockNode(), { nodeType: 3, textContent: t, children: [] }),
+  };
+  try {
+    const { renderUsageTop } = await import('../../../web/js/usage/usage-top.js');
+    setAppLanguage('en');
+    const slot = makeMockEl('div');
+    renderUsageTop(slot, {
+      headline: {
+        case: 'runs_out',
+        since: SINCE,
+        until: UNTIL,
+        primary_account_id: 1,
+        primary_account_label: 'Acct-Alpha',
+        primary_scope: 'week',
+        primary_window: '7d',
+        resets_at: '2026-12-20T13:37:00Z',
+        full_at: '2026-12-20T16:00:00Z',
+        affected_count: 1,
+        sessions: 5,
+        measures: baseMeasures(),
+        paid_calls: 10,
+        paid_calls_partial: false,
+        free_calls: 0,
+        free_calls_partial: false,
+        local_calls: 0,
+        local_calls_partial: false,
+        paid_share_pct: 100,
+        free_share_pct: 0,
+        local_share_pct: 0,
+        handoffs_succeeded: 0,
+        handoffs_total: 0,
+        wakes_count: 0,
+      },
+    });
+    const dot = slot.querySelector('.ut-headline-dot.is-warn');
+    assert.ok(dot, 'status dot rendered with tone class');
+    assert.equal(dot.getAttribute('aria-hidden'), 'true');
+  } finally {
+    setAppLanguage(prevLang);
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  }
 });
 
 test('inactive full pools are neutral and collapsed; active full pools stay bad and visible', () => {

@@ -710,6 +710,40 @@ cas('every session list stacks on a phone, so no "⋯" falls outside the screen'
   }
 });
 
+cas('usage-explore.css never uses --warn gold (reserved for humans)', () => {
+  const css = readFileSync(STATIC + 'css/usage-explore.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.equal(/var\(--warn/.test(css), false, 'gold (--warn) is reserved for humans, never usage-explore.css');
+});
+
+cas('usage-explore.css keeps touch-action: none on the draggable rhythm bar track', () => {
+  const css = readFileSync(STATIC + 'css/usage-explore.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\.ue-bars-track\s*\{[^}]*touch-action\s*:\s*none\s*;/s);
+});
+
+cas('usage-explore.css collapses exploration and session grids to single-column on mobile', () => {
+  const css = readFileSync(STATIC + 'css/usage-explore.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const mobile = /@media\s*\(max-width:\s*980px\)\s*\{([\s\S]*?\n\})/.exec(css);
+  assert.ok(mobile, 'max-width: 980px media block missing in usage-explore.css');
+  assert.match(mobile[1], /\.ue-explore-grid\s*\{[^}]*grid-template-columns\s*:\s*1fr\s*;/);
+  assert.match(mobile[1], /\.ue-sess-main\s*\{[^}]*grid-template-columns\s*:\s*1fr\s*;/);
+});
+
+cas('thread-shell.css lifts max-width on wide Markdown blocks while keeping 76ch prose width', () => {
+  const css = readFileSync(STATIC + 'css/thread-shell.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(
+    css,
+    /#thread-main\s+\.thread-stream\s+\.msg:not\(\.mine\):has\(\.mermaid-block,\s*\.table-wrap,\s*\.code-block,\s*pre,\s*\.math-block\)\s*\{[^}]*max-width:\s*none\s*;/s,
+  );
+  assert.match(
+    css,
+    /#thread-main\s+\.thread-stream\s+\.msg\.mine:has\(\.mermaid-block,\s*\.table-wrap,\s*\.code-block,\s*pre,\s*\.math-block\)\s*\{[^}]*max-width:\s*100%\s*;/s,
+  );
+  assert.match(
+    css,
+    /\.msg:not\(\.mine\):has\(\.mermaid-block,\s*\.table-wrap,\s*\.code-block,\s*pre,\s*\.math-block\)\s*>\s*\.msg-body\s*>\s*:not\(\.mermaid-block,\s*\.table-wrap,\s*\.code-block,\s*pre,\s*\.math-block,\s*\.scroll-frame\)\s*\{[^}]*max-width:\s*76ch\s*;/s,
+  );
+});
+
 // The contrast table, for the report: node tests/front/theme.test.mjs --rapport
 if (process.argv.includes('--rapport')) {
   for (const [nom, j] of TOUTES_PALETTES) {
