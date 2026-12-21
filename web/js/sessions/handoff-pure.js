@@ -2,7 +2,7 @@
  * Odea v2 — the user's interface, handoff-pure.js: handing off a session: the session writes
  * its handoff, Odea spawns a successor in the same place that takes over its threads, then
  * ends the old one (or marks it "handed off" if it is held outside Odea). The logic of the
- * screen, pure (neither DOM nor network), tested by node tests/front/relais.test.mjs: the ⋯
+ * screen, pure (neither DOM nor network), tested by node tests/front/sessions/session-handoff.test.mjs: the ⋯
  * menu action, the tag of the row of the Sessions view, the effect said before sending, the
  * "Abandoned handoffs" card of "For You".
  * The same action in the "Participants" panel of a thread; the successor says it has come

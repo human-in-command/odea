@@ -14,7 +14,7 @@
 // (zcode: a free field), or [] when it takes none at spawn (cursor: no field), and
 // `default_effort`, Odea's default for the tool (set in odea.yaml), which
 // prefills. A server that says nothing keeps the former form (no field).
-// Tests: tests/front/effort-lancement-95.test.mjs.
+// Tests: tests/front/machines/spawn-effort-field.test.mjs.
 
 /** The shape of a level, the server's (`RE_RAISONNEMENT` of the domain). */
 export const EFFORT_SHAPE = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,39}$/;
