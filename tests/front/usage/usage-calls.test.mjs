@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { translate } from '../../../web/js/i18n/i18n-pure.js';
 import {
   buildExploreApiUrl,
   defaultExploreFilter,
@@ -280,6 +279,7 @@ test('planExplorerGesture skips no-op clicks and disables subscriptions on chang
 test('mounted Explorer makes 1 initial call with subscriptions and 1 call without subscriptions per changed gesture', async () => {
   await withMockDom(async () => {
     const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
+    const { t: tr } = await import('../../../web/js/i18n/i18n.js');
     /** @type {string[]} */
     const usageCalls = [];
     /** @type {number[]} */
@@ -356,6 +356,7 @@ test('mounted Explorer makes 1 initial call with subscriptions and 1 call withou
 test('filtered click before open response resolves fetches Explorer without subscriptions plus 24h top', async () => {
   await withMockDom(async () => {
     const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
+    const { t: tr } = await import('../../../web/js/i18n/i18n.js');
     /** @type {string[]} */
     const usageCalls = [];
     /** @type {Array<(val: any) => void>} */
@@ -409,6 +410,7 @@ test('filtered click before open response resolves fetches Explorer without subs
 test('unfiltered 24h click (metric) before open response resolves makes 1 call with subscriptions and fills top', async () => {
   await withMockDom(async () => {
     const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
+    const { t: tr } = await import('../../../web/js/i18n/i18n.js');
     /** @type {string[]} */
     const usageCalls = [];
     /** @type {Array<(val: any) => void>} */
@@ -434,7 +436,7 @@ test('unfiltered 24h click (metric) before open response resolves makes 1 call w
     });
 
     assert.equal(usageCalls.length, 1);
-    const inputLabel = translate('usage_explore.metric_input');
+    const inputLabel = tr('usage_explore.metric_input');
     const btnInput = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === inputLabel)[0];
     assert.ok(btnInput);
     btnInput.dispatch('click');
