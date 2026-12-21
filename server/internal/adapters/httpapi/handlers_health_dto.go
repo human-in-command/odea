@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	incidentshttp "odea/server/internal/adapters/httpapi/incidents"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -192,7 +193,7 @@ func (rt *Router) registerRoutes() {
 	rt.registerThreadEntryMandateRoutes()
 	rt.registerUIOrgAndAvailabilityRoutes(rt.mux)
 	rt.registerGatewayDocRoutes()
-	rt.registerIncidentRoutes()
+	incidentshttp.Register(rt.mux, rt.deps.Incidents, rt.deps.Clock, rt.deps.Logger)
 	rt.registerCommandUsageRoutes()
 	rt.registerAdminTelemetryRoutes()
 	rt.registerStaticRoutes()

@@ -87,16 +87,7 @@ func (rt *Router) registerOrchestrationRoutes() {
 }
 
 func (rt *Router) requireConnectorMachine(w http.ResponseWriter, r *http.Request) (domain.Actor, bool) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	if !actor.IsAuthenticated() || actor.MachineName == "" {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
-			apiv3.CodeAccessDenied,
-			"A machine token is required for connector endpoints.",
-			"Authenticate with X-Odea-Token.",
-		))
-		return domain.Actor{}, false
-	}
-	return actor, true
+	return httpx.RequireConnectorMachine(w, r, rt.deps.Logger)
 }
 
 func (rt *Router) handleStartReconnect(w http.ResponseWriter, r *http.Request) {

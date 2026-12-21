@@ -1,4 +1,4 @@
-package app
+package incidents
 
 import (
 	"context"
@@ -9,30 +9,31 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	incidentports "odea/server/internal/ports/incidents"
 )
 
-// IncidentService validates, normalizes, persists, logs, and meters connector incidents.
-type IncidentService struct {
-	repo    ports.IncidentRepository
+// Service validates, normalizes, persists, logs, and meters connector incidents.
+type Service struct {
+	repo    incidentports.IncidentRepository
 	clock   ports.Clock
 	logger  *slog.Logger
-	metrics ports.IncidentMetrics
+	metrics incidentports.IncidentMetrics
 }
 
-// NewIncidentService creates an IncidentService with its dependencies.
-func NewIncidentService(
-	repo ports.IncidentRepository,
+// NewService creates a Service with its dependencies.
+func NewService(
+	repo incidentports.IncidentRepository,
 	clk ports.Clock,
 	logger *slog.Logger,
-	metrics ports.IncidentMetrics,
-) *IncidentService {
+	metrics incidentports.IncidentMetrics,
+) *Service {
 	if clk == nil {
 		clk = ports.RealClock{}
 	}
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &IncidentService{
+	return &Service{
 		repo:    repo,
 		clock:   clk,
 		logger:  logger,
@@ -42,7 +43,7 @@ func NewIncidentService(
 
 // Ingest normalizes and persists a batch of connector incidents, emits structured logs,
 // and increments Prometheus counters.
-func (s *IncidentService) Ingest(ctx context.Context, actor domain.Actor, inputs []domain.ConnectorIncident) ([]domain.ConnectorIncident, error) {
+func (s *Service) Ingest(ctx context.Context, actor domain.Actor, inputs []domain.ConnectorIncident) ([]domain.ConnectorIncident, error) {
 	if len(inputs) == 0 {
 		return []domain.ConnectorIncident{}, nil
 	}
@@ -70,7 +71,7 @@ func (s *IncidentService) Ingest(ctx context.Context, actor domain.Actor, inputs
 // RecordOnceForSession records an incident only if no incident of the same kind
 // already exists for in.SessionCode. It returns (saved, true, nil) when a new
 // incident was inserted, or (nil, false, nil) when one already exists.
-func (s *IncidentService) RecordOnceForSession(ctx context.Context, actor domain.Actor, in domain.ConnectorIncident) (*domain.ConnectorIncident, bool, error) {
+func (s *Service) RecordOnceForSession(ctx context.Context, actor domain.Actor, in domain.ConnectorIncident) (*domain.ConnectorIncident, bool, error) {
 	now := s.clock.Now().UTC()
 	inc := normalizeIncident(actor, in, now)
 	if inc.SessionCode == "" {
@@ -120,7 +121,7 @@ func normalizeIncident(actor domain.Actor, in domain.ConnectorIncident, now time
 	}
 }
 
-func (s *IncidentService) emitIncidentTelemetry(inc domain.ConnectorIncident) {
+func (s *Service) emitIncidentTelemetry(inc domain.ConnectorIncident) {
 	if s.metrics != nil {
 		s.metrics.IncConnectorIncident(string(inc.Kind), inc.Severity)
 	}
@@ -142,7 +143,7 @@ func (s *IncidentService) emitIncidentTelemetry(inc domain.ConnectorIncident) {
 }
 
 // List returns recent connector incidents matching filter ordered by created_at DESC.
-func (s *IncidentService) List(ctx context.Context, filter domain.IncidentFilter) ([]domain.ConnectorIncident, error) {
+func (s *Service) List(ctx context.Context, filter domain.IncidentFilter) ([]domain.ConnectorIncident, error) {
 	filter.Limit = domain.NormalizeIncidentLimit(filter.Limit)
 	filter.Kind = strings.TrimSpace(filter.Kind)
 	filter.Severity = strings.TrimSpace(filter.Severity)

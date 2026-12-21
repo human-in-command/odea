@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	incidentsapp "odea/server/internal/app/incidents"
 	"odea/server/internal/domain"
 )
 
@@ -86,7 +87,7 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 	machRepo := postgres.NewMachineRepo(pool)
 	sessRepo := postgres.NewSessionRepo(pool)
 	incRepo := postgres.NewIncidentRepo(pool)
-	incSvc := NewIncidentService(incRepo, clk, nil, nil)
+	incSvc := incidentsapp.NewService(incRepo, clk, nil, nil)
 	orchSvc := NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
 	orchSvc.SetIncidentService(incSvc)
 

@@ -10,6 +10,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
+	incidentsapp "odea/server/internal/app/incidents"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -36,7 +37,7 @@ type Dependencies struct {
 	Orchestration    *app.OrchestrationService
 	Projects         *app.ProjectsService
 	UI               *app.UIService
-	Incidents        *app.IncidentService
+	Incidents        *incidentsapp.Service
 	Conduct          ports.ConductRepository
 	CommandUsage     ports.CommandUsageRepository
 	PublicAgentNames ports.PublicAgentNameResolver

@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	incidentsapp "odea/server/internal/app/incidents"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -29,7 +30,7 @@ type OrchestrationService struct {
 	quotaSlots  *quotaReadSlots
 	secretKeys  *domain.SecretKeyRing
 	conductRepo ports.ConductRepository
-	incidents   *IncidentService
+	incidents   *incidentsapp.Service
 	logger      *slog.Logger
 
 	permissionWaitThreshold *time.Duration
@@ -65,9 +66,9 @@ func (s *OrchestrationService) SetConductRepository(repo ports.ConductRepository
 	s.conductRepo = repo
 }
 
-// SetIncidentService attaches an optional IncidentService so session metrics
+// SetIncidentService attaches an optional incidents.Service so session metrics
 // can record launch config drift incidents.
-func (s *OrchestrationService) SetIncidentService(incidents *IncidentService) {
+func (s *OrchestrationService) SetIncidentService(incidents *incidentsapp.Service) {
 	s.incidents = incidents
 }
 

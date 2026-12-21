@@ -17,7 +17,7 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	incidentsapp "odea/server/internal/app/incidents"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -136,7 +136,7 @@ func newIncidentTestRouter(t *testing.T, clk *ports.FakeClock) (*Router, *httpx.
 	repo := &memIncidentRepo{}
 	metrics := httpx.NewMetrics(nil)
 	logger := slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))
-	svc := app.NewIncidentService(repo, clk, logger, metrics)
+	svc := incidentsapp.NewService(repo, clk, logger, metrics)
 	rt := &Router{
 		deps: Dependencies{
 			Clock:     clk,
