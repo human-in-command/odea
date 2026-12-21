@@ -13,6 +13,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	messagingapp "odea/server/internal/app/messaging"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // threadContextScanPagesMax bounds how many pages of the unfiltered list one filtered request
@@ -263,7 +264,7 @@ func (h *Handler) handleListMyRequests(w http.ResponseWriter, r *http.Request) {
 	items := make([]myRequestItemJSON, 0, len(page.Items))
 	for _, entry := range page.Items {
 		item := myRequestItemJSON{
-			MessageJSON: httpx.MessageToJSONForViewer(entry.Message, actor, agentsMap, sessMap, teamNames[entry.Message.ThreadID]),
+			Message: httpx.MessageToJSONForViewer(entry.Message, actor, agentsMap, sessMap, teamNames[entry.Message.ThreadID]),
 			Thread: myRequestThreadJSON{
 				ID:      entry.Message.ThreadID,
 				Subject: entry.ThreadSubject,
@@ -293,33 +294,13 @@ func (h *Handler) lookupThreadTeamNames(ctx context.Context, threadIDs []int64) 
 	return out
 }
 
-type myRequestThreadJSON struct {
-	ID      int64  `json:"id"`
-	Subject string `json:"subject"`
-	Type    string `json:"type"`
-}
+type myRequestThreadJSON = apiv3.MyRequestThread
 
-type myRequestSummaryJSON struct {
-	Statuses   []httpx.RequestStatusJSON  `json:"statuses"`
-	Recipients []httpx.RequestStatusJSON  `json:"recipients"`
-	Open       int                        `json:"open"`
-	State      domain.WelcomeRequestState `json:"state"`
-	ForMe      bool                       `json:"for_me"`
-}
+type myRequestSummaryJSON = apiv3.MyRequestSummary
 
-type myRequestItemJSON struct {
-	httpx.MessageJSON
-	Thread  myRequestThreadJSON      `json:"thread"`
-	Request myRequestSummaryJSON     `json:"request"`
-	Mine    *httpx.RequestStatusJSON `json:"mine"`
-}
+type myRequestItemJSON = apiv3.MyRequestItem
 
-type myRequestsPayload struct {
-	Items      []myRequestItemJSON `json:"items"`
-	Total      int                 `json:"total"`
-	HasMore    bool                `json:"has_more"`
-	NextCursor *string             `json:"next_cursor"`
-}
+type myRequestsPayload = apiv3.MyRequestsResponse
 
 // summarizeMyRequest returns the overall state of a request's statuses and the caller's own status.
 func summarizeMyRequest(list []domain.RequestStatus, viewerUserID, agentID int64, sessionID *int64, agentsMap map[int64]httpx.AgentIdentityRow) (myRequestSummaryJSON, *httpx.RequestStatusJSON) {

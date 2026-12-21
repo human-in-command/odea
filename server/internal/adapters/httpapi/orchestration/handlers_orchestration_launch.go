@@ -342,14 +342,7 @@ func (h *Handler) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Re
 	httpx.WriteJSON(w, http.StatusCreated, LaunchResultToJSON(res))
 }
 
-type deliverTaskResponseJSON struct {
-	Status              domain.TaskDeliveryStatus `json:"status"`
-	ThreadID            int64                     `json:"thread_id"`
-	MessageID           int64                     `json:"message_id"`
-	Message             httpx.MessageJSON         `json:"message"`
-	Termination         *apiv3.Action             `json:"termination,omitempty"`
-	TerminationActionID *int64                    `json:"termination_action_id,omitempty"`
-}
+type deliverTaskResponseJSON = apiv3.DeliverTaskResponse
 
 func (h *Handler) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())

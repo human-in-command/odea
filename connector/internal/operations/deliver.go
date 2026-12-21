@@ -9,10 +9,12 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/grammar"
+	"odea/shared/apiv3"
 )
 
 // OutputSchemaMaxBytes matches the server's TaskContractMaxBytes limit (32 KiB).
@@ -114,13 +116,6 @@ type deliverRequest struct {
 	Summary  string          `json:"summary,omitempty"`
 }
 
-type deliverResponse struct {
-	Status              jsonStr `json:"status"`
-	MessageID           jsonID  `json:"message_id"`
-	ThreadID            jsonID  `json:"thread_id"`
-	TerminationActionID jsonID  `json:"termination_action_id"`
-}
-
 func (g *Operations) deliver(a A, text *string) (Output, error) {
 	inlineRaw := strings.TrimSpace(a.String("payload"))
 	stdinRaw := ""
@@ -185,24 +180,24 @@ func (g *Operations) deliver(a A, text *string) (Output, error) {
 		}
 		return Output{}, err
 	}
-	res, raw, err := decodeReply[deliverResponse](rawResp)
+	res, raw, err := decodeMessagingReply[apiv3.DeliverTaskResponse](rawResp)
 	if err != nil {
 		return Output{}, err
 	}
 
-	status := res.Status.Val
+	status := string(res.Status)
 	if status == "" {
 		status = "delivered"
 	}
 	out := "ok " + status
-	if res.MessageID.Truthy() {
-		out += " #" + res.MessageID.String()
+	if res.MessageID != 0 {
+		out += " #" + strconv.FormatInt(res.MessageID, 10)
 	}
-	if res.ThreadID.Truthy() {
-		out += " · thread " + res.ThreadID.String()
+	if res.ThreadID != 0 {
+		out += " · thread " + strconv.FormatInt(res.ThreadID, 10)
 	}
-	if res.TerminationActionID.Truthy() {
-		out += " · termination requested (action " + res.TerminationActionID.String() + ")"
+	if res.TerminationActionID != nil && *res.TerminationActionID != 0 {
+		out += " · termination requested (action " + strconv.FormatInt(*res.TerminationActionID, 10) + ")"
 	}
 	return Output{Text: out, Raw: raw}, nil
 }

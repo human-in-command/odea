@@ -6,109 +6,18 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
-// threadListItemResponse is one thread of the thread list on the wire. Fields
-// follow the sorted JSON names, the order the former map encoder used. The
-// context fields (spaces, all_spaces, context_projects, awaits_me, my_wakeup)
-// are filled after the item is built, once the contexts are loaded.
-type threadListItemResponse struct {
-	Access               domain.ThreadAccess             `json:"access"`
-	AllSpaces            bool                            `json:"all_spaces"`
-	AwaitsMe             bool                            `json:"awaits_me"`
-	BackgroundJobAgents  []string                        `json:"background_job_agents"`
-	ContextProjects      []string                        `json:"context_projects"`
-	CreatedAt            string                          `json:"created_at"`
-	CreatedBy            *httpx.AgentIdentityResponse    `json:"created_by"`
-	Dimmed               bool                            `json:"dimmed"`
-	Entry                domain.ThreadEntry              `json:"entry"`
-	Goal                 *string                         `json:"goal"`
-	GoalDate             *string                         `json:"goal_date"`
-	GoalMessagesSince    int                             `json:"goal_messages_since"`
-	GoalReviewedAt       *string                         `json:"goal_reviewed_at"`
-	GoalReviewedBy       *string                         `json:"goal_reviewed_by"`
-	GoalStale            bool                            `json:"goal_stale"`
-	HasBackgroundJob     bool                            `json:"has_background_job"`
-	HasWorkingAgent      bool                            `json:"has_working_agent"`
-	ID                   int64                           `json:"id"`
-	LastActivityAt       string                          `json:"last_activity_at"`
-	LastDeparture        *string                         `json:"last_departure"`
-	LastMessageAuthor    *string                         `json:"last_message_author"`
-	LastMessageID        *int64                          `json:"last_message_id"`
-	LastMessageKind      *domain.MessageKind             `json:"last_message_kind"`
-	LastMessageSilent    bool                            `json:"last_message_silent"`
-	LastVisibleMessageID *int64                          `json:"last_visible_message_id"`
-	Mandate              threadMandateResponse           `json:"mandate"`
-	Mark                 *threadMarkResponse             `json:"mark"`
-	MeParticipant        bool                            `json:"me_participant"`
-	MessagesCount        int                             `json:"messages_count"`
-	MyWakeup             bool                            `json:"my_wakeup"`
-	NextWakeup           *threadNextWakeupResponse       `json:"next_wakeup"`
-	OpenRequests         int                             `json:"open_requests"`
-	Participant          bool                            `json:"participant"`
-	Participants         []threadListParticipantResponse `json:"participants"`
-	ParticipantsCount    int                             `json:"participants_count"`
-	Pinned               bool                            `json:"pinned"`
-	RefersTo             *int64                          `json:"refers_to"`
-	Scope                string                          `json:"scope"`
-	Spaces               []string                        `json:"spaces"`
-	State                domain.ThreadState              `json:"state"`
-	Subject              string                          `json:"subject"`
-	Team                 *threadTeamResponse             `json:"team"`
-	TeamVisibility       *string                         `json:"team_visibility"`
-	Tier                 domain.ThreadTier               `json:"tier"`
-	Type                 domain.ThreadType               `json:"type"`
-	WorkingAgents        []string                        `json:"working_agents"`
-	WorkingVia           *string                         `json:"working_via"`
-}
+type threadListItemResponse = apiv3.ThreadListItem
 
-// threadMandateResponse is the mandate of a thread; holder is always null.
-type threadMandateResponse struct {
-	Holder *string                  `json:"holder"`
-	Mode   domain.ThreadMandateMode `json:"mode"`
-}
+type threadMandateResponse = apiv3.ThreadMandate
 
-// threadMarkResponse is the pin or mark the viewer set on a thread.
-type threadMarkResponse struct {
-	Kind  domain.ThreadMarkKind `json:"kind"`
-	Note  *string               `json:"note"`
-	Since string                `json:"since"`
-}
+type threadMarkResponse = apiv3.ThreadMark
 
-// threadNextWakeupResponse is the next active wakeup of a thread.
-type threadNextWakeupResponse struct {
-	At        string `json:"at"`
-	Body      string `json:"body"`
-	Recurring bool   `json:"recurring"`
-}
+type threadNextWakeupResponse = apiv3.ThreadNextWakeup
 
-// threadListParticipantResponse is one participant of a thread in the list.
-// The fields from display_name to ref only appear for a foreign agent, and
-// account_label, model, provider and tool_account_id only for an own session.
-type threadListParticipantResponse struct {
-	AccountLabel     string  `json:"account_label,omitempty"`
-	AgentType        string  `json:"agent_type"`
-	DisplayName      *string `json:"display_name,omitempty"`
-	External         bool    `json:"external,omitempty"`
-	Handle           *string `json:"handle"`
-	Machine          *string `json:"machine"`
-	Messages         int     `json:"messages"`
-	Model            string  `json:"model,omitempty"`
-	Name             string  `json:"name"`
-	OwnerDisplayName string  `json:"owner_display_name,omitempty"`
-	Presence         *string `json:"presence"`
-	PresenceAt       *string `json:"presence_at"`
-	PresenceNote     *string `json:"presence_note"`
-	Provider         string  `json:"provider,omitempty"`
-	PublicNameSource *string `json:"public_name_source,omitempty"`
-	Ref              string  `json:"ref,omitempty"`
-	Repo             *string `json:"repo"`
-	Role             string  `json:"role"`
-	SessionCode      *string `json:"session_code"`
-	SessionID        *int64  `json:"session_id"`
-	SessionRole      *string `json:"session_role"`
-	ToolAccountID    *int64  `json:"tool_account_id,omitempty"`
-}
+type threadListParticipantResponse = apiv3.ThreadListParticipant
 
 // threadListParticipantToJSON renders one participant for the viewer: a
 // foreign owner's machine and repo are hidden, and a foreign agent shows only
@@ -170,14 +79,14 @@ func threadListParticipantToJSON(viewerUserID int64, p domain.ThreadParticipant,
 		item.External = true
 	}
 	if !foreignAgent && si != nil {
-		item.setOwnedSessionQuadruplet(si.ToolAccountID, si.Provider, si.AccountLabel, si.Model)
+		setOwnedSessionQuadruplet(&item, si.ToolAccountID, si.Provider, si.AccountLabel, si.Model)
 	}
 	return item
 }
 
 // setOwnedSessionQuadruplet adds the account of an own session: a blank value
 // stays absent.
-func (p *threadListParticipantResponse) setOwnedSessionQuadruplet(toolAccountID *int64, provider, accountLabel string, model *string) {
+func setOwnedSessionQuadruplet(p *threadListParticipantResponse, toolAccountID *int64, provider, accountLabel string, model *string) {
 	if toolAccountID != nil && *toolAccountID > 0 {
 		p.ToolAccountID = httpx.PtrOf(*toolAccountID)
 	}

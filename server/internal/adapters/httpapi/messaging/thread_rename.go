@@ -10,16 +10,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// threadRenameResponse is a thread after a rename call. Fields follow the
-// sorted JSON names, the order the former map encoder used.
-type threadRenameResponse struct {
-	Goal            string             `json:"goal"`
-	ID              int64              `json:"id"`
-	Renamed         bool               `json:"renamed"`
-	State           domain.ThreadState `json:"state"`
-	Subject         string             `json:"subject"`
-	SystemMessageID *int64             `json:"system_message_id,omitempty"`
-}
+type threadRenameResponse = apiv3.ThreadRenameResponse
 
 func (h *Handler) HandleRenameThread(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())

@@ -33,8 +33,8 @@ const (
 
 // Thread participant roles.
 const (
-	ParticipantRoleCreator ParticipantRole = "creator"
-	ParticipantRoleMember  ParticipantRole = "member"
+	ParticipantRoleCreator = apiv3.ParticipantRoleCreator
+	ParticipantRoleMember  = apiv3.ParticipantRoleMember
 )
 
 // Message kinds.
@@ -53,10 +53,10 @@ const (
 
 // Wakeup lifecycle states.
 const (
-	WakeupStateActive    WakeupState = "active"
-	WakeupStateDone      WakeupState = "done"
-	WakeupStateWithdrawn WakeupState = "withdrawn"
-	WakeupStateStopped   WakeupState = "stopped"
+	WakeupStateActive    = apiv3.WakeupStateActive
+	WakeupStateDone      = apiv3.WakeupStateDone
+	WakeupStateWithdrawn = apiv3.WakeupStateWithdrawn
+	WakeupStateStopped   = apiv3.WakeupStateStopped
 )
 
 // Breadcrumb kinds.
