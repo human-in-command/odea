@@ -1,4 +1,4 @@
-package httpapi
+package auth
 
 import (
 	"context"
@@ -16,28 +16,28 @@ import (
 // endpoint must answer 403 not_platform_admin to every authenticated
 // non-admin, and only the platform administrator's interface session may read the overview shape.
 
-func adminConsoleRouter() *Router {
-	return &Router{deps: Dependencies{
+func adminConsoleHandler() *handler {
+	return &handler{deps: Deps{
 		Version: "test-admin-console",
 		Commit:  "testcommit",
 		Clock:   ports.RealClock{},
 	}}
 }
 
-func callAdminOverview(rt *Router, actor *domain.Actor) (*httptest.ResponseRecorder, map[string]any) {
+func callAdminOverview(h *handler, actor *domain.Actor) (*httptest.ResponseRecorder, map[string]any) {
 	req := httptest.NewRequest(http.MethodGet, "/api/v3/admin/overview", nil)
 	if actor != nil {
 		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, *actor))
 	}
 	rec := httptest.NewRecorder()
-	rt.handleAdminConsoleOverview(rec, req)
+	h.handleAdminConsoleOverview(rec, req)
 	var body map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &body)
 	return rec, body
 }
 
 func TestAdminConsoleOverviewRejectsEveryNonAdmin(t *testing.T) {
-	rt := adminConsoleRouter()
+	h := adminConsoleHandler()
 
 	cases := []struct {
 		name  string
@@ -54,7 +54,7 @@ func TestAdminConsoleOverviewRejectsEveryNonAdmin(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			rec, body := callAdminOverview(rt, tc.actor)
+			rec, body := callAdminOverview(h, tc.actor)
 			if rec.Code != tc.want {
 				t.Fatalf("status = %d, want %d (body: %s)", rec.Code, tc.want, rec.Body.String())
 			}
@@ -66,7 +66,7 @@ func TestAdminConsoleOverviewRejectsEveryNonAdmin(t *testing.T) {
 }
 
 func TestAdminConsoleOverviewAnswersPlatformAdmins(t *testing.T) {
-	rt := adminConsoleRouter()
+	h := adminConsoleHandler()
 	admins := []struct {
 		name  string
 		actor domain.Actor
@@ -77,7 +77,7 @@ func TestAdminConsoleOverviewAnswersPlatformAdmins(t *testing.T) {
 	}
 	for _, tc := range admins {
 		t.Run(tc.name, func(t *testing.T) {
-			rec, body := callAdminOverview(rt, &tc.actor)
+			rec, body := callAdminOverview(h, &tc.actor)
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status = %d, want 200 (body: %s)", rec.Code, rec.Body.String())
 			}
@@ -97,5 +97,16 @@ func TestAdminConsoleOverviewAnswersPlatformAdmins(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAdminConsoleMachineJSONWireParity(t *testing.T) {
+	got, err := json.Marshal(adminConsoleMachineJSON{Name: "m1", OwnerLogin: "alice", OwnerName: "Alice", Online: false, Retired: false, LastSeenAt: nil})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"name":"m1","owner_login":"alice","owner_name":"Alice","online":false,"retired":false,"last_seen_at":null}`
+	if string(got) != want {
+		t.Fatalf("got %s, want %s", got, want)
 	}
 }

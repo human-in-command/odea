@@ -1,4 +1,4 @@
-package ports
+package auth
 
 import (
 	"context"
@@ -28,8 +28,8 @@ type AuthFactorAlertParams struct {
 	Browser string
 }
 
-// PasskeyRepository manages WebAuthn passkey factors and factor-change alerts.
-type PasskeyRepository interface {
+// Passkeys manages WebAuthn passkey factors and factor-change alerts.
+type Passkeys interface {
 	GetPasskeyFactorByCredentialID(ctx context.Context, credentialID string) (PasskeyLoginFactor, error)
 	UpdatePasskeyFactorUsage(ctx context.Context, factorID int64, data []byte, lastUsedAt time.Time) error
 	GetUserPasskeyIdentity(ctx context.Context, userID int64) (email, displayName string, err error)

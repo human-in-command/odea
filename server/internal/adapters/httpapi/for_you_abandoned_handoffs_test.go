@@ -13,6 +13,7 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/ports"
 )
@@ -31,7 +32,17 @@ func TestUIForYouAbandonedHandoffsFiltering(t *testing.T) {
 	gatewayRepo := postgres.NewGatewayRepo(pool)
 	uiRepo := postgres.NewUIRepo(pool)
 
-	authSvc := app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machineRepo,
+		SessionsLookup: sessionRepo,
+		Gateways:       gatewayRepo,
+	}, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{

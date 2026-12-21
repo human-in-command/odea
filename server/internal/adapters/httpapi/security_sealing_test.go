@@ -17,6 +17,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -130,7 +131,17 @@ func TestSecuritySealing_PG17(t *testing.T) {
 	contentSvc := app.NewContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephem)
-	authSvc := app.NewAuthService(txMgr, authRepo, machRepo, sessRepo, gwRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machRepo,
+		SessionsLookup: sessRepo,
+		Gateways:       gwRepo,
+	}, clk)
 	authSvc.SetEphemeralStore(ephem)
 	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machRepo, clk)
 	machSvc := app.NewMachineService(machRepo)

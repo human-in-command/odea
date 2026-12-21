@@ -12,8 +12,10 @@ import (
 	"testing"
 	"time"
 
+	authhttp "odea/server/internal/adapters/httpapi/auth"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/testpg"
@@ -22,34 +24,26 @@ import (
 
 func TestWave1Lot1B_EffectivePasskeyOriginFallback(t *testing.T) {
 	t.Run("configured origin wins over client Origin header", func(t *testing.T) {
-		rt := &Router{deps: Dependencies{
-			PasskeyRPID:   "odea.example.com",
-			PasskeyOrigin: "https://odea.example.com",
-		}}
 		req := httptest.NewRequest(http.MethodPost, "https://odea.example.com/api/v3/ui/passkeys/register", nil)
 		req.Header.Set("Origin", "https://evil.example")
-		if got := rt.effectivePasskeyOrigin(req); got != "https://odea.example.com" {
-			t.Fatalf("effectivePasskeyOrigin = %q, want %q", got, "https://odea.example.com")
+		if got := authhttp.EffectivePasskeyOrigin(req, "odea.example.com", "https://odea.example.com"); got != "https://odea.example.com" {
+			t.Fatalf("EffectivePasskeyOrigin = %q, want %q", got, "https://odea.example.com")
 		}
 	})
 
 	t.Run("empty PasskeyOrigin derives https from RPID and ignores client Origin header", func(t *testing.T) {
-		rt := &Router{deps: Dependencies{
-			PasskeyRPID: "odea.example.com",
-		}}
 		req := httptest.NewRequest(http.MethodPost, "http://odea.example.com/api/v3/ui/passkeys/register", nil)
 		req.Header.Set("Origin", "https://attacker.invalid")
-		if got := rt.effectivePasskeyOrigin(req); got != "https://odea.example.com" {
-			t.Fatalf("effectivePasskeyOrigin = %q, want %q", got, "https://odea.example.com")
+		if got := authhttp.EffectivePasskeyOrigin(req, "odea.example.com", ""); got != "https://odea.example.com" {
+			t.Fatalf("EffectivePasskeyOrigin = %q, want %q", got, "https://odea.example.com")
 		}
 	})
 
 	t.Run("empty PasskeyOrigin and RPID derives https from request host and ignores Origin", func(t *testing.T) {
-		rt := &Router{deps: Dependencies{}}
 		req := httptest.NewRequest(http.MethodPost, "http://portal.internal:8443/api/v3/ui/passkeys/register", nil)
 		req.Header.Set("Origin", "https://evil.invalid")
-		if got := rt.effectivePasskeyOrigin(req); got != "https://portal.internal" {
-			t.Fatalf("effectivePasskeyOrigin = %q, want %q", got, "https://portal.internal")
+		if got := authhttp.EffectivePasskeyOrigin(req, "", ""); got != "https://portal.internal" {
+			t.Fatalf("EffectivePasskeyOrigin = %q, want %q", got, "https://portal.internal")
 		}
 	})
 }
@@ -102,7 +96,17 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 	contentSvc := app.NewContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	authSvc := app.NewAuthService(txMgr, authRepo, machRepo, sessRepo, gwRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machRepo,
+		SessionsLookup: sessRepo,
+		Gateways:       gwRepo,
+	}, clk)
 	authSvc.SetEphemeralStore(ephemeral)
 	enrSvc := app.NewEnrollmentService(txMgr, authRepo, machRepo, clk)
 	machSvc := app.NewMachineService(machRepo)
@@ -522,7 +526,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		}
 
 		// Verify new_ip computation via AuthService.Login with distinct remote IPs.
-		if _, err := authSvc.Login(ctx, app.LoginInput{
+		if _, err := authSvc.Login(ctx, authapp.LoginInput{
 			Login:     "admin@example.com",
 			Code:      "super-secret-code-1234",
 			RemoteIP:  "10.10.0.1",
@@ -539,7 +543,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		}
 
 		// Second login from same IP -> new_ip=false.
-		if _, err := authSvc.Login(ctx, app.LoginInput{
+		if _, err := authSvc.Login(ctx, authapp.LoginInput{
 			Login:     "adminuser",
 			Code:      "super-secret-code-1234",
 			RemoteIP:  "10.10.0.1",
@@ -556,7 +560,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		}
 
 		// Failed login from a never-seen IP -> ok=false, new_ip=false.
-		if _, err := authSvc.Login(ctx, app.LoginInput{
+		if _, err := authSvc.Login(ctx, authapp.LoginInput{
 			Login:     "adminuser",
 			Code:      "wrong-code-1234",
 			RemoteIP:  "10.10.0.2",
@@ -573,7 +577,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		}
 
 		// Successful login from that new IP -> new_ip=true.
-		if _, err := authSvc.Login(ctx, app.LoginInput{
+		if _, err := authSvc.Login(ctx, authapp.LoginInput{
 			Login:     "admin@example.com",
 			Code:      "super-secret-code-1234",
 			RemoteIP:  "10.10.0.2",

@@ -1,4 +1,4 @@
-package ports
+package auth
 
 import (
 	"context"
@@ -128,9 +128,9 @@ type AdminConsoleMachineRow struct {
 	LastSeenAt *time.Time
 }
 
-// AdminTelemetryRepository manages agent feedback persistence and admin
+// AdminTelemetry manages agent feedback persistence and admin
 // telemetry/console queries.
-type AdminTelemetryRepository interface {
+type AdminTelemetry interface {
 	CreateAgentFeedback(ctx context.Context, p CreateAgentFeedbackParams) (AgentFeedbackRow, error)
 	ListAgentFeedback(ctx context.Context, statusFilter string, limit int) ([]AgentFeedbackRow, error)
 	UpdateAgentFeedback(ctx context.Context, id int64, status, triageNote *string) (AgentFeedbackRow, error)

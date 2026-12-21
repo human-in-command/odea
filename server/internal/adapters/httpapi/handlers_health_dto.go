@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	authhttp "odea/server/internal/adapters/httpapi/auth"
 	"odea/server/internal/adapters/httpapi/httpx"
 	incidentshttp "odea/server/internal/adapters/httpapi/incidents"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
@@ -20,13 +21,12 @@ import (
 type Router struct {
 	deps              Dependencies
 	mux               *http.ServeMux
-	passkeys          *passkeyCeremonyStore
+	passkeys          *authhttp.PasskeyCeremonyStore
 	telemetry         *httpx.UiTelemetryCollector
 	functionalMetrics *httpx.FunctionalMetricsTracker
 	thumbCache        *thumbnailCache
 	presence          *httpx.UserPresenceTracker
-	installLimitMu    sync.Mutex
-	installMemLimits  map[string]ports.RateLimitState
+	ipLimiter         *httpx.IPRateLimiter
 	healthWriteMu     sync.Mutex
 	healthWriteAt     time.Time
 	healthWriteOK     bool
@@ -78,12 +78,12 @@ func NewRouter(deps Dependencies) http.Handler {
 	r := &Router{
 		deps:              deps,
 		mux:               http.NewServeMux(),
-		passkeys:          newPasskeyCeremonyStore(deps.Ephemeral),
+		passkeys:          authhttp.NewPasskeyCeremonyStore(deps.Ephemeral),
 		telemetry:         httpx.NewUITelemetryCollector(deps.Clock.Now().UTC()),
 		functionalMetrics: httpx.NewFunctionalMetricsTracker(),
 		thumbCache:        newThumbnailCache(defaultThumbCacheMaxBytes, defaultThumbCacheMaxEntries),
 		presence:          httpx.NewUserPresenceTracker(),
-		installMemLimits:  make(map[string]ports.RateLimitState),
+		ipLimiter:         httpx.NewIPRateLimiter(deps.Ephemeral, deps.Clock),
 	}
 	r.registerRoutes()
 
@@ -92,7 +92,7 @@ func NewRouter(deps Dependencies) http.Handler {
 	authed := authenticate(deps.Auth, deps.Logger)(h)
 	h = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if (req.Method == http.MethodGet || req.Method == http.MethodHead) && req.URL.Path == "/api/v3/onboarding" {
-			r.handleOnboardingText(w, req)
+			authhttp.HandleOnboardingText(w, req)
 			return
 		}
 		authed.ServeHTTP(w, req)
@@ -146,15 +146,6 @@ func (rt *Router) registerRoutes() {
 	rt.mux.HandleFunc("GET /readyz", rt.handleReadyz)
 	rt.mux.Handle("GET /metrics", rt.deps.Metrics)
 	rt.mux.HandleFunc("GET /api/v3/health", rt.handleAPIHealth)
-	rt.mux.HandleFunc("GET /api/v3/onboarding", rt.handleOnboardingText)
-
-	// Admin diagnostics
-	rt.mux.HandleFunc("GET /api/v3/admin/refusals", rt.handleAdminRefusals)
-	rt.mux.HandleFunc("GET /api/v3/admin/write-refusals", rt.handleAdminWriteRefusals)
-
-	// Setup and human UI login
-	rt.mux.HandleFunc("POST /api/v3/ui/setup", rt.handleUISetup)
-	rt.mux.HandleFunc("POST /api/v3/ui/login", rt.handleUILogin)
 
 	// Machine enrollment device flow
 	rt.mux.HandleFunc("POST /api/v3/enroll", rt.handleEnroll)
@@ -182,21 +173,36 @@ func (rt *Router) registerRoutes() {
 	rt.mux.HandleFunc("GET /api/v3/connector/sessions", rt.handleListConnectorSessions)
 	rt.mux.HandleFunc("GET /api/v3/ui/sessions", rt.handleUIListSessionsParity)
 
+	authhttp.Register(rt.mux, authhttp.Deps{
+		Version:           rt.deps.Version,
+		Commit:            rt.deps.Commit,
+		Clock:             rt.deps.Clock,
+		Logger:            rt.deps.Logger,
+		Metrics:           rt.deps.Metrics,
+		Telemetry:         rt.telemetry,
+		FunctionalMetrics: rt.functionalMetrics,
+		Auth:              rt.deps.Auth,
+		Conduct:           rt.deps.Conduct,
+		Reads:             rt.reads(),
+		RateLimiter:       rt.rateLimiter(),
+		Passkeys:          rt.passkeys,
+		BinariesDir:       rt.deps.BinariesDir,
+		PasskeyRPID:       rt.deps.PasskeyRPID,
+		PasskeyOrigin:     rt.deps.PasskeyOrigin,
+		QueryCommandUsage: rt.queryCommandUsage,
+	})
 	rt.registerMessagingRoutes()
 	rt.registerContentRoutes()
 	rt.registerOrchestrationRoutes()
 	projectshttp.Register(rt.mux, rt.deps.Projects, rt.reads(), rt.deps.Logger)
 	rt.registerUIRoutes()
 	rt.registerUIActionRoutes()
-	rt.registerPasskeyRoutes()
-	rt.registerOnboardingRoutes()
 	rt.registerObjectActionRoutes()
 	rt.registerThreadEntryMandateRoutes()
 	rt.registerUIOrgAndAvailabilityRoutes(rt.mux)
 	rt.registerGatewayDocRoutes()
 	incidentshttp.Register(rt.mux, rt.deps.Incidents, rt.deps.Clock, rt.deps.Logger)
 	rt.registerCommandUsageRoutes()
-	rt.registerAdminTelemetryRoutes()
 	rt.registerStaticRoutes()
 }
 

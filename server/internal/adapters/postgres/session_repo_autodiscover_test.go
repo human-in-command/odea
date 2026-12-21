@@ -8,6 +8,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -31,10 +32,20 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 	projRepo := postgres.NewProjectsRepo(pool)
 	eph := postgres.NewEphemeralStore(pool, clk)
 
-	authSvc := app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machineRepo,
+		SessionsLookup: sessionRepo,
+		Gateways:       gatewayRepo,
+	}, clk)
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, eph, clk, "test")
 
-	setupRes, err := authSvc.Setup(ctx, app.SetupInput{
+	setupRes, err := authSvc.Setup(ctx, authapp.SetupInput{
 		Login:            "owner_auto",
 		Email:            "owner_auto@example.test",
 		DisplayName:      "Owner Auto",

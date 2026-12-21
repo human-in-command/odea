@@ -5,17 +5,18 @@ import (
 	"time"
 
 	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 )
 
 var (
-	_ ports.AdminRefusalsRepository       = (*fakeAuthRepo)(nil)
+	_ authports.AdminRefusals             = (*fakeAuthRepo)(nil)
 	_ ports.AdminMachineDetailsRepository = (*fakeMachineRepo)(nil)
 )
 
-func (f *fakeAuthRepo) ListAuthRefusals(context.Context, int, int) ([]ports.AuthRefusalRow, int64, error) {
+func (f *fakeAuthRepo) ListAuthRefusals(context.Context, int, int) ([]authports.AuthRefusalRow, int64, error) {
 	return nil, 0, nil
 }
-func (f *fakeAuthRepo) ListWriteRefusals(context.Context, ports.WriteRefusalFilter, int, int) ([]ports.WriteRefusalRow, int64, error) {
+func (f *fakeAuthRepo) ListWriteRefusals(context.Context, authports.WriteRefusalFilter, int, int) ([]authports.WriteRefusalRow, int64, error) {
 	return nil, 0, nil
 }
 func (f *fakeAuthRepo) ProbeWrite(context.Context, time.Time) error { return nil }

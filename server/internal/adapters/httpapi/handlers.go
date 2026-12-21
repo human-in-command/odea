@@ -4,16 +4,16 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"strconv"
-	"strings"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	incidentsapp "odea/server/internal/app/incidents"
 	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 	"odea/shared/apiv3"
 )
 
@@ -29,7 +29,7 @@ type Dependencies struct {
 	ShutdownCtx context.Context
 
 	DBReady          bool // a database backs the instance
-	Auth             *app.AuthService
+	Auth             *authapp.Service
 	Enrollment       *app.EnrollmentService
 	Machines         *app.MachineService
 	Sessions         *app.SessionService
@@ -56,8 +56,6 @@ type Dependencies struct {
 
 const (
 	healthWriteProbeTTL       = 60 * time.Second
-	setupIPRateLimitMax       = 20
-	setupIPRateLimitWindow    = time.Minute
 	enrollRequestIPRateLimit  = 60
 	enrollRequestIPRateWindow = time.Minute
 	enrollTokenIPRateLimit    = 60
@@ -93,164 +91,6 @@ func (rt *Router) probeDBWrite(ctx context.Context, now time.Time, force bool) (
 	rt.healthWriteAt = now
 	rt.healthWriteErr = ""
 	return true, now, ""
-}
-
-type authRefusalEntryJSON struct {
-	Reason   string `json:"reason"`
-	Subject  string `json:"subject"`
-	SourceIP string `json:"source_ip"`
-	FirstAt  string `json:"first_at"`
-	LastAt   string `json:"last_at"`
-	Count    int    `json:"count"`
-}
-
-type adminRefusalsResponseJSON struct {
-	Items      []authRefusalEntryJSON `json:"items"`
-	Total      int64                  `json:"total"`
-	HasMore    bool                   `json:"has_more"`
-	NextCursor *string                `json:"next_cursor"`
-}
-
-func (rt *Router) handleAdminRefusals(w http.ResponseWriter, r *http.Request) {
-	actor, ok := httpx.ActorFromContext(r.Context())
-	if !ok || !actor.CanAdmin() {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
-			apiv3.CodeNotOperator,
-			"Platform administrator privileges are required to inspect refusals.",
-			"Authenticate as a platform administrator and retry.",
-		))
-		return
-	}
-	limit := httpx.QueryInt(r, "limit", 50)
-	if limit < 1 {
-		limit = 1
-	}
-	if limit > 200 {
-		limit = 200
-	}
-	offset := 0
-	if rawAfter := strings.TrimSpace(r.URL.Query().Get("after")); rawAfter != "" {
-		if parsed, err := strconv.Atoi(rawAfter); err == nil && parsed > 0 {
-			offset = parsed
-		}
-	}
-
-	items := make([]authRefusalEntryJSON, 0)
-	var total int64
-	if rt.deps.Auth != nil {
-		rows, count, err := rt.deps.Auth.ListAuthRefusals(r.Context(), limit, offset)
-		if err != nil {
-			httpx.WriteError(w, r, rt.deps.Logger, err)
-			return
-		}
-		total = count
-		for _, row := range rows {
-			items = append(items, authRefusalEntryJSON{
-				Reason:   row.Reason,
-				Subject:  row.Subject,
-				SourceIP: row.SourceIP,
-				FirstAt:  row.FirstAt.UTC().Format(time.RFC3339Nano),
-				LastAt:   row.LastAt.UTC().Format(time.RFC3339Nano),
-				Count:    row.Count,
-			})
-		}
-	}
-
-	hasMore := int64(offset+len(items)) < total
-	var nextCursor *string
-	if hasMore {
-		nextCursor = httpx.PtrOf(strconv.Itoa(offset + len(items)))
-	}
-	httpx.WriteJSON(w, http.StatusOK, adminRefusalsResponseJSON{
-		Items:      items,
-		Total:      total,
-		HasMore:    hasMore,
-		NextCursor: nextCursor,
-	})
-}
-
-type writeRefusalEntryJSON struct {
-	ID        int64   `json:"id"`
-	At        string  `json:"at"`
-	SessionID *int64  `json:"session_id"`
-	AgentID   *int64  `json:"agent_id"`
-	ThreadID  *int64  `json:"thread_id"`
-	Operation string  `json:"operation"`
-	Status    int     `json:"status"`
-	Code      string  `json:"code"`
-	UserAgent *string `json:"user_agent"`
-}
-
-type adminWriteRefusalsResponseJSON struct {
-	Items      []writeRefusalEntryJSON `json:"items"`
-	Total      int64                   `json:"total"`
-	HasMore    bool                    `json:"has_more"`
-	NextCursor *string                 `json:"next_cursor"`
-}
-
-func (rt *Router) handleAdminWriteRefusals(w http.ResponseWriter, r *http.Request) {
-	actor, ok := httpx.ActorFromContext(r.Context())
-	if !ok || !actor.CanAdmin() {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
-			apiv3.CodeNotOperator,
-			"Platform administrator privileges are required to inspect write refusals.",
-			"Authenticate as a platform administrator and retry.",
-		))
-		return
-	}
-	limit := httpx.QueryInt(r, "limit", 50)
-	if limit < 1 {
-		limit = 1
-	}
-	if limit > 200 {
-		limit = 200
-	}
-	offset := 0
-	if rawAfter := strings.TrimSpace(r.URL.Query().Get("after")); rawAfter != "" {
-		if parsed, err := strconv.Atoi(rawAfter); err == nil && parsed > 0 {
-			offset = parsed
-		}
-	}
-	codeFilter, sinceTime, ok := rt.parseAdminWriteRefusalFilters(w, r)
-	if !ok {
-		return
-	}
-
-	items := make([]writeRefusalEntryJSON, 0)
-	var total int64
-	if rt.deps.Auth != nil {
-		rows, count, err := rt.deps.Auth.ListWriteRefusals(r.Context(), ports.WriteRefusalFilter{Code: codeFilter, Since: sinceTime}, limit, offset)
-		if err != nil {
-			httpx.WriteError(w, r, rt.deps.Logger, err)
-			return
-		}
-		total = count
-		for _, row := range rows {
-			items = append(items, writeRefusalEntryJSON{
-				ID:        row.ID,
-				At:        row.At.UTC().Format(time.RFC3339Nano),
-				SessionID: row.SessionID,
-				AgentID:   row.AgentID,
-				ThreadID:  row.ThreadID,
-				Operation: row.Operation,
-				Status:    row.Status,
-				Code:      row.Code,
-				UserAgent: row.UserAgent,
-			})
-		}
-	}
-
-	hasMore := int64(offset+len(items)) < total
-	var nextCursor *string
-	if hasMore {
-		nextCursor = httpx.PtrOf(strconv.Itoa(offset + len(items)))
-	}
-	httpx.WriteJSON(w, http.StatusOK, adminWriteRefusalsResponseJSON{
-		Items:      items,
-		Total:      total,
-		HasMore:    hasMore,
-		NextCursor: nextCursor,
-	})
 }
 
 func (rt *Router) handleListAdminMachines(w http.ResponseWriter, r *http.Request) {
@@ -388,7 +228,7 @@ func (rt *Router) reads() *httpx.ReadModel {
 }
 
 // authenticate is the authentication middleware over the auth service.
-func authenticate(authSvc *app.AuthService, logger *slog.Logger) func(http.Handler) http.Handler {
+func authenticate(authSvc *authapp.Service, logger *slog.Logger) func(http.Handler) http.Handler {
 	var resolve func(context.Context, httpx.AuthCredentials) (domain.Actor, error)
 	if authSvc != nil {
 		resolve = func(ctx context.Context, c httpx.AuthCredentials) (domain.Actor, error) {
@@ -398,14 +238,14 @@ func authenticate(authSvc *app.AuthService, logger *slog.Logger) func(http.Handl
 	return httpx.AuthMiddleware(resolve, logger, isPublicOrigin, isReservedPath)
 }
 
-func serviceCredentials(c httpx.AuthCredentials) app.AuthCredentials {
-	return app.NewAuthCredentials(string(c.MachineToken), c.SessionRef, string(c.InterfaceCookie),
+func serviceCredentials(c httpx.AuthCredentials) authports.AuthCredentials {
+	return authports.NewAuthCredentials(string(c.MachineToken), c.SessionRef, string(c.InterfaceCookie),
 		c.HasInterfaceHdr, string(c.GatewayToken), c.RemoteIP, c.UserAgent)
 }
 
-func isPublicOrigin(ip string) bool { return app.ClassifyOrigin(ip) == "public" }
+func isPublicOrigin(ip string) bool { return authapp.ClassifyOrigin(ip) == "public" }
 
-func extractCredentials(r *http.Request) app.AuthCredentials {
+func extractCredentials(r *http.Request) authports.AuthCredentials {
 	return serviceCredentials(httpx.ExtractCredentials(r, isPublicOrigin))
 }
 
