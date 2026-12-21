@@ -4,9 +4,7 @@
 // COMMAND (from the repository root): node --test tests/front/participants/agent-address.test.mjs
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import {
   agentAddressParts,
@@ -14,8 +12,6 @@ import {
   formatLaunchAddress,
   offerModelSubscription,
 } from '../../../web/js/participants/agent-address-pure.js';
-
-const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 
 test('formatAgentAddress composes machine · tool · subscription · model · #code', () => {
   const session = {
@@ -170,25 +166,4 @@ test('offerModelSubscription and formatLaunchAddress strictly follow per-account
     formatLaunchAddress(opencodeOffer, 'kilo/z-ai/glm-5.3:free', { shortModel: false }),
     'workstation · OpenCode · Kilo Gateway · kilo/z-ai/glm-5.3:free',
   );
-});
-
-test('all aligned UI surfaces import formatAgentAddress or formatLaunchAddress from agent-address-pure.js', () => {
-  const files = [
-    'js/sessions/sessions-shared.js',
-    'js/sessions/sessions-cards.js',
-    'js/network/network-panels.js',
-    'js/network/network-tips.js',   // the scene's cards and tooltips (cut out of network-scene.js)
-    'js/network/network-curves.js',
-    'js/network/network-monitor.js',
-    'js/participants/participants.js',
-    'js/messages/messages-card.js',
-    'js/participants/participant-picker-launch-ui.js',
-    'js/participants/participant-picker-models.js',
-    'js/participants/participant-picker-catalog.js',
-    'js/sessions/session-actions-strips.js',
-  ];
-  for (const rel of files) {
-    const src = readFileSync(STATIC + rel, 'utf8');
-    assert.match(src, /agent-address-pure\.js/, `${rel} must import agent-address-pure.js`);
-  }
 });

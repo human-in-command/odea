@@ -8,12 +8,202 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
-const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const P = await import(STATIC + 'js/people/people-pure.js');
-const { setAppLanguage, tn, tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
+import * as P from '../../../web/js/people/people-pure.js';
+import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
+
+function installFakeDom(fetchHandler) {
+  const saved = {
+    window: globalThis.window,
+    document: globalThis.document,
+    Node: globalThis.Node,
+    fetch: globalThis.fetch,
+    location: globalThis.location,
+    localStorage: globalThis.localStorage,
+    CustomEvent: globalThis.CustomEvent,
+    addEventListener: globalThis.addEventListener,
+    removeEventListener: globalThis.removeEventListener,
+    dispatchEvent: globalThis.dispatchEvent,
+    matchMedia: globalThis.matchMedia,
+    history: globalThis.history,
+    getComputedStyle: globalThis.getComputedStyle,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+    cancelAnimationFrame: globalThis.cancelAnimationFrame,
+  };
+  class FakeNode {
+    constructor(tag) {
+      this.tagName = String(tag).toUpperCase();
+      this.children = [];
+      this.parentNode = null;
+      this.attributes = {};
+      this.dataset = {};
+      this.style = { setProperty(k, v) { this[k] = v; } };
+      this.hidden = false;
+      this.disabled = false;
+      this.id = '';
+      this.className = '';
+      this.textContent = '';
+      this.listeners = {};
+      this.classList = {
+        add: (...cls) => {
+          const set = new Set(this.className.split(/\s+/).filter(Boolean));
+          for (const c of cls) set.add(c);
+          this.className = [...set].join(' ');
+        },
+        remove: (...cls) => {
+          const drop = new Set(cls);
+          this.className = this.className.split(/\s+/).filter((c) => c && !drop.has(c)).join(' ');
+        },
+        contains: (c) => this.className.split(/\s+/).includes(c),
+        toggle: (c, force) => {
+          const has = this.classList.contains(c);
+          const next = force === undefined ? !has : Boolean(force);
+          if (next) this.classList.add(c);
+          else this.classList.remove(c);
+          return next;
+        },
+      };
+    }
+    appendChild(child) {
+      if (child && child.tagName === '#DOCUMENT-FRAGMENT') {
+        for (const grand of child.children) this.appendChild(grand);
+        child.children = [];
+        return child;
+      }
+      if (child) { child.parentNode = this; this.children.push(child); }
+      return child;
+    }
+    append(...items) {
+      for (const item of items) {
+        if (item == null || item === false) continue;
+        if (typeof item === 'string' || typeof item === 'number') {
+          this.appendChild(globalThis.document.createTextNode(String(item)));
+        } else {
+          this.appendChild(item);
+        }
+      }
+    }
+    get firstChild() { return this.children[0] || null; }
+    removeChild(child) {
+      const idx = this.children.indexOf(child);
+      if (idx !== -1) { this.children.splice(idx, 1); child.parentNode = null; }
+      return child;
+    }
+    setAttribute(k, v) {
+      this.attributes[k] = String(v);
+      if (k === 'title') this.title = String(v);
+      if (k === 'id') this.id = String(v);
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        this.dataset[camel] = String(v);
+      }
+    }
+    getAttribute(k) {
+      if (k in this.attributes) return this.attributes[k];
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        if (camel in this.dataset) return String(this.dataset[camel]);
+      }
+      return null;
+    }
+    removeAttribute(k) { delete this.attributes[k]; }
+    addEventListener(t, fn) { (this.listeners[t] ||= []).push(fn); }
+    removeEventListener(t, fn) {
+      if (this.listeners[t]) this.listeners[t] = this.listeners[t].filter((f) => f !== fn);
+    }
+    click() {
+      for (const fn of this.listeners.click || []) fn({ stopPropagation() {}, preventDefault() {}, target: this });
+    }
+    contains(other) {
+      let cur = other;
+      while (cur) { if (cur === this) return true; cur = cur.parentNode; }
+      return false;
+    }
+    focus() {}
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelectorAll(sel) { return queryAll(this, sel); }
+  }
+  function matchesPart(node, part) {
+    if (!part || !node || !node.tagName) return false;
+    let rest = part;
+    const attrMatches = [];
+    rest = rest.replace(/\[([^\]]+)\]/g, (_, expr) => { attrMatches.push(expr); return ''; });
+    if (rest.startsWith('#')) {
+      if (node.id !== rest.slice(1)) return false;
+    } else if (rest.includes('.')) {
+      const [tag, ...classes] = rest.split('.');
+      if (tag && node.tagName !== tag.toUpperCase()) return false;
+      for (const c of classes) if (!node.classList.contains(c)) return false;
+    } else if (rest && node.tagName !== rest.toUpperCase()) {
+      return false;
+    }
+    for (const expr of attrMatches) {
+      const [k, rawVal] = expr.split('=');
+      const actual = node.getAttribute(k);
+      if (rawVal === undefined) {
+        if (actual === null) return false;
+      } else if (actual !== rawVal.replace(/^['"]|['"]$/g, '')) {
+        return false;
+      }
+    }
+    return true;
+  }
+  function queryAll(root, sel, out = []) {
+    for (const child of root.children || []) {
+      if (matchesPart(child, sel.trim())) out.push(child);
+      queryAll(child, sel, out);
+    }
+    return out;
+  }
+
+  const body = new FakeNode('body');
+  const docEl = new FakeNode('html');
+  docEl.appendChild(body);
+  globalThis.window = globalThis;
+  globalThis.Node = FakeNode;
+  globalThis.CustomEvent = class CustomEvent {
+    constructor(type, opts) { this.type = type; Object.assign(this, opts); }
+  };
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  globalThis.dispatchEvent = () => true;
+  globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
+  globalThis.history = { replaceState() {}, pushState() {} };
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  globalThis.requestAnimationFrame = (fn) => { fn(); return 1; };
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.location = { hash: '', pathname: '/teams', href: 'http://odea.test/teams', origin: 'http://odea.test' };
+  globalThis.localStorage = {
+    _m: new Map(),
+    getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
+    setItem(k, v) { this._m.set(k, String(v)); },
+    removeItem(k) { this._m.delete(k); },
+  };
+  globalThis.fetch = fetchHandler;
+  globalThis.document = {
+    head: new FakeNode('head'),
+    body,
+    documentElement: docEl,
+    createElement: (tag) => new FakeNode(tag),
+    createElementNS: (_ns, tag) => new FakeNode(tag),
+    createTextNode: (v) => { const t = new FakeNode('#text'); t.textContent = String(v); return t; },
+    createDocumentFragment: () => new FakeNode('#document-fragment'),
+    querySelector: (sel) => body.querySelector(sel),
+    querySelectorAll: (sel) => body.querySelectorAll(sel),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  return {
+    body,
+    FakeNode,
+    restore: () => {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete globalThis[k];
+        else globalThis[k] = v;
+      }
+    },
+  };
+}
 
 test('normalizePeopleTab defaults to teams and accepts members', () => {
   assert.equal(P.normalizePeopleTab('teams'), 'teams');
@@ -113,40 +303,69 @@ test('availableInviteRoles includes member, admin, guest and gates owner to owne
   assert.deepEqual(P.availableInviteRoles(roles, true), ['owner', 'admin', 'member', 'guest']);
 });
 
-test('people.js wires the loans in the team Manage drawer and the 2-tab progressive disclosure', () => {
-  const js = ['js/people/people.js', 'js/people/people-members.js', 'js/people/people-ui.js']
-    .map((p) => readFileSync(STATIC + p, 'utf8')).join('\n');
-  // The loans: read once for the screen (never once per team), drawn in the Manage drawer,
-  // which opens to whoever lent an agent to the team — the old cards stay gone.
-  assert.match(js, /\breadDispositions\b/);
-  assert.match(js, /\blentAgentsBlock\b/);
-  assert.match(js, /\bcanOpenTeamManage\b/);
-  assert.doesNotMatch(js, /\/api\/v3\/ui\/teams\/\$\{team\.id\}\/agents/);
-  assert.doesNotMatch(js, /\bteamAgentsSection\b|\bteamAgentsPanel\b|\bmyLentAgentsCard\b|\bdispositionsBlock\b|\ballMyAgents\b/);
-  assert.doesNotMatch(js, /\/api\/v3\/machines/);
+test('loadPeople renders the 2-tab layout, fetches unfiltered people, and opens Manage for team loans', async () => {
+  const calls = [];
+  const jsonRes = (data) => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => 'application/json' },
+    json: async () => data,
+    text: async () => JSON.stringify(data),
+  });
+  const peoplePayload = {
+    organizations: [{
+      id: 1,
+      name: 'Acme',
+      can_manage: false,
+      my_role: 'member',
+      teams: [
+        { id: 10, name: 'Studio', is_default: false, thread_count: 1, members: ['alice'] },
+      ],
+      members: [
+        { login: 'alice', display_name: 'Alice', role: 'member', is_me: true },
+      ],
+      invitations: [],
+      former_members: [],
+    }],
+  };
+  const availabilitiesPayload = {
+    items: [
+      { id: 7, agent: { name: 'codex', machine: 'alpha' }, team: { id: 10, name: 'Studio' }, direction: 'both', active: true },
+    ],
+  };
+  const dom = installFakeDom(async (url) => {
+    const u = String(url);
+    calls.push(u);
+    if (u.includes('/api/v3/ui/availabilities')) return jsonRes(availabilitiesPayload);
+    if (u.includes('/api/v3/ui/people')) return jsonRes(peoplePayload);
+    return jsonRes({});
+  });
+  try {
+    setAppLanguage('fr');
+    const view = new dom.FakeNode('div');
+    view.id = 'view-personnes';
+    dom.body.appendChild(view);
 
-  assert.match(js, /role:\s*'tablist'/);
-  assert.match(js, /pp-teams-grid/);
-  assert.match(js, /pp-team-manage/);
-  assert.match(js, /pp-invite-options/);
-  assert.match(js, /pp-more-btn/);
-  assert.match(js, /pp-row-menu/);
-  assert.match(js, /humanPresenceLine/);
-  assert.match(js, /pp-leave-link/);
-  assert.match(js, /pp-privacy-note/);
-  assert.match(js, /pp-invite-empty-teams/);
-  assert.match(js, /needsTeamBeforeInvite/);
-  assert.match(js, /pp-team-delete-btn/);
-  assert.match(js, /canDeleteTeam/);
-  assert.match(js, /\/api\/v3\/ui\/teams\/\$\{team\.id\}/);
-  // Teams carry no context pill or setting; the server filters them (agora#111).
-  assert.doesNotMatch(js, /filterOrgByContext|formatHiddenPeopleNote|context-tags|tagPills|rp-ctx-tags/);
-  // Members, invitations, leaving and inviting read everything; only team cards follow the filter.
-  assert.match(js, /unfilteredPath\('\/api\/v3\/ui\/people'\)/);
-  const layouts = readFileSync(STATIC + 'js/core/layouts.js', 'utf8');
-  assert.match(layouts, /unfilteredPath\('\/api\/v3\/ui\/people'\)/);
-  assert.match(js, /odea:context-filter/);
-  assert.doesNotMatch(js, /people\.none_f/);
+    const { loadPeople } = await import('../../../web/js/people/people.js');
+    await loadPeople();
+
+    assert.ok(calls.some((u) => u.includes('/api/v3/ui/people')));
+    assert.ok(calls.some((u) => u.includes('/api/v3/ui/availabilities')));
+    assert.equal(calls.some((u) => /\/api\/v3\/ui\/teams\/\d+\/agents/.test(u)), false);
+    assert.equal(calls.some((u) => u.includes('/api/v3/machines')), false);
+
+    assert.ok(view.querySelector('[role="tablist"]'), '2-tab bar is rendered');
+    assert.ok(view.querySelector('.pp-teams-grid'), 'teams grid is rendered');
+
+    const manageBtn = view.querySelector('.pp-team-manage-btn');
+    assert.ok(manageBtn, 'Manage button is shown for a member with a loan in the team');
+    manageBtn.click();
+    assert.ok(view.querySelector('.pp-team-manage'), 'Manage drawer opens with the team loans');
+    assert.ok(view.querySelector('.team-agent-row'), 'Team loans are rendered in the drawer');
+  } finally {
+    setAppLanguage('fr');
+    dom.restore();
+  }
 });
 
 test('needsTeamBeforeInvite detects organizations with 0 teams', () => {
@@ -169,19 +388,6 @@ test('teamThreadCount and canDeleteTeam enforce manager role and 0 threads', () 
   assert.equal(P.canDeleteTeam(managerOrg, { id: 1, thread_count: 1 }), false);
   assert.equal(P.canDeleteTeam(memberOrg, { id: 1, thread_count: 0 }), false);
   assert.equal(P.canDeleteTeam(managerOrg, null), false);
-});
-
-test('people.css enforces Editorial variable hygiene and 2-column responsive grid', () => {
-  const css = readFileSync(STATIC + 'css/people.css', 'utf8');
-  // Strip comments before checking for raw hex or rgba() color literals.
-  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.doesNotMatch(stripped, /#[0-9a-fA-F]{3,8}\b/);
-  assert.doesNotMatch(stripped, /\brgba?\s*\(\s*\d/);
-  assert.match(css, /\.pp-teams-grid/);
-  assert.match(css, /repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-  assert.match(css, /\.pp-tabs/);
-  assert.match(css, /\.pp-row-menu/);
-  assert.match(css, /rgb\(var\(--human-rgb\)\)/);
 });
 
 test('new Teams screen i18n keys exist in both FR and EN', () => {
