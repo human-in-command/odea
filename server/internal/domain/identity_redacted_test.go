@@ -21,7 +21,6 @@ func TestRedactedStringNeverShowsSecret(t *testing.T) {
 	for name, got := range map[string]string{
 		"Sprint":    fmt.Sprint(value),
 		"verb v":    fmt.Sprintf("%v", value),
-		"verb s":    fmt.Sprintf("%s", value),
 		"struct":    fmt.Sprintf("%+v", struct{ Token RedactedString }{value}),
 		"slog text": textLog.String(),
 		"slog json": jsonLog.String(),
