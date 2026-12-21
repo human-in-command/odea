@@ -336,3 +336,38 @@ func TestSessionWeightAndCostFamilyAndLevelFallback(t *testing.T) {
 		t.Fatalf("unpriced model with max level weight = %v, want 2000 (no name substring)", got)
 	}
 }
+
+func TestAttributeSessionQuotaSharesMixedPricedAndUnpriced(t *testing.T) {
+	t.Parallel()
+
+	accID := int64(42)
+	deltas := map[int64]AccountQuotaDelta{
+		42: {AccountID: 42, Provider: "anthropic", Window: "week", DeltaPct: 50.0, UncertaintyPct: 20},
+	}
+	sessions := []SessionWeightInput{
+		// Priced claude-opus-5-5 ($4.00/M input): 1M input -> 4,000,000 micro-USD.
+		{SessionID: 1, ToolAccountID: &accID, Tool: "claude-code", Provider: "anthropic", Model: "claude-opus-5-5", Input: 1_000_000},
+		// Unpriced standard model ($1.00/M reference input): 1M input -> 1,000,000 micro-USD.
+		{SessionID: 2, ToolAccountID: &accID, Tool: "claude-code", Provider: "anthropic", Model: "unpriced-custom-model", Level: string(apiv3.CognitiveLevelStandard), Input: 1_000_000},
+	}
+	shares, byProv := AttributeSessionQuotaShares(deltas, sessions)
+	if !approxEqual(shares[1], 40.0, 1e-9) || !approxEqual(shares[2], 10.0, 1e-9) {
+		t.Fatalf("mixed priced/unpriced shares = %+v, want {1: 40, 2: 10} (4:1 micro-USD ratio)", shares)
+	}
+	if !approxEqual(byProv["anthropic"].WeightedTotal, 5_000_000, 1e-6) {
+		t.Fatalf("WeightedTotal = %v, want 5000000 micro-USD", byProv["anthropic"].WeightedTotal)
+	}
+
+	// Unpriced fallback also respects split 5m/1h cache writes and tool TTL on the same micro-USD scale.
+	unpriced1h := SessionQuotaWeight(SessionWeightInput{
+		Tool:         "claude-code",
+		Model:        "unpriced-custom-model",
+		Level:        string(apiv3.CognitiveLevelStandard),
+		CacheWrite:   1_000_000,
+		CacheWrite1h: int64Ptr(1_000_000),
+	})
+	// $1.00/M * 2.0 (1h ratio) * 1M = 2,000,000 micro-USD.
+	if !approxEqual(unpriced1h, 2_000_000, 1e-6) {
+		t.Fatalf("unpriced 1h cache write weight = %v, want 2000000 micro-USD", unpriced1h)
+	}
+}

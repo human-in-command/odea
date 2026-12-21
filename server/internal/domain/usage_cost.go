@@ -59,9 +59,22 @@ func (c *ModelCatalog) ComputeSessionCostUSD(in SessionCostInput) *float64 {
 	return &usd
 }
 
+// unpricedFallbackPricing is the standard-tier USD-per-million reference pricing
+// used when a model has no catalog or family pricing, keeping ComputeSessionQuotaWeight
+// in micro-USD across both priced and unpriced sessions.
+var unpricedFallbackPricing = ModelPricingSpec{
+	InputPerM:            1.0,
+	OutputPerM:           5.0,
+	CacheWrite5mRatio:    1.25,
+	CacheWrite1hRatio:    2.0,
+	CacheReadRatio:       0.10,
+	DefaultCacheWriteTTL: CacheWriteTTL5m,
+}
+
 // ComputeSessionQuotaWeight computes a session's relative quota consumption
-// weight from the catalog's single pricing and cache-ratio table when priced,
-// falling back to the closed cognitive-level weight profile when unpriced.
+// weight in micro-USD from the catalog's single pricing and cache-ratio table
+// when priced, or from unpricedFallbackPricing scaled by the closed cognitive
+// level multiplier when unpriced.
 func (c *ModelCatalog) ComputeSessionQuotaWeight(in SessionWeightInput) float64 {
 	if pricing, defaultTTL, ok := c.ResolveModelPricing(in.Model, in.Tool); ok {
 		return computeTokenCostMicrosUSD(
@@ -70,23 +83,16 @@ func (c *ModelCatalog) ComputeSessionQuotaWeight(in SessionWeightInput) float64 
 			in.CacheWrite5m, in.CacheWrite1h, in.PromptTokensPerCall,
 		)
 	}
-	cw := clampNonNeg(in.CacheWrite)
-	if cw == 0 && (in.CacheWrite5m != nil || in.CacheWrite1h != nil) {
-		if in.CacheWrite5m != nil {
-			cw += clampNonNeg(*in.CacheWrite5m)
-		}
-		if in.CacheWrite1h != nil {
-			cw += clampNonNeg(*in.CacheWrite1h)
-		}
-	}
-	raw := float64(clampNonNeg(in.Input))*1.0 +
-		float64(cw)*1.25 +
-		float64(clampNonNeg(in.CacheRead))*0.10 +
-		float64(clampNonNeg(in.Output))*5.0
-	if raw <= 0 {
+	defaultTTL := effectiveCacheWriteTTL(c, unpricedFallbackPricing, in.Tool)
+	micros := computeTokenCostMicrosUSD(
+		unpricedFallbackPricing, defaultTTL,
+		in.Input, in.Output, in.CacheRead, in.CacheWrite,
+		in.CacheWrite5m, in.CacheWrite1h, in.PromptTokensPerCall,
+	)
+	if micros <= 0 {
 		return 0
 	}
-	return raw * levelFallbackWeightMultiplier(in.Level)
+	return micros * levelFallbackWeightMultiplier(in.Level)
 }
 
 // ResolveModelPricing resolves the pricing specification and effective default

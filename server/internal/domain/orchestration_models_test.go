@@ -109,3 +109,19 @@ func TestCatalogDrivenProviderAndToolPoliciesWithOverrides(t *testing.T) {
 		t.Errorf("expected instance-added acme provider in UnknownFillings, got %+v", unknown)
 	}
 }
+
+func TestCanonicalModelIDStripsAllCatalogPrefixes(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]string{
+		"xai.grok-4.7":                 "grok-4.7",
+		"eu.mistral.mistral-large-4":   "mistral-large-4",
+		"cursor.composer-2":            "composer-2",
+		"us.anthropic.claude-opus-5-5": "claude-opus-5-5",
+	}
+	for in, want := range cases {
+		if got := CanonicalModelID(in); got != want {
+			t.Errorf("CanonicalModelID(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
