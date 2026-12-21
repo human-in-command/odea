@@ -250,7 +250,7 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 		return Output{}, err
 	}
 	var attIDStr, attName string
-	if po.Attachment != nil {
+	if po.Attachment.present() {
 		if id, ok := po.Attachment.ID.Int64(); ok {
 			body.Attachment = &id
 		}
@@ -283,7 +283,7 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 	}
 	var pID, pName string
 	var size int
-	if r.Attachment != nil {
+	if r.Attachment.present() {
 		pID = r.Attachment.ID.String()
 		pName = r.Attachment.Name.String()
 		size, _ = r.Attachment.Size.Int()
@@ -334,12 +334,12 @@ func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 	}
 	var bID, bVer, bDocID, bPos, pID, pName string
 	var size int
-	if o.Block != nil {
+	if o.Block.present() {
 		bID = o.Block.ID.String()
 		bVer = o.Block.Version.String()
 		bDocID = o.Block.DocumentID.String()
 		bPos = o.Block.Position.String()
-		if o.Block.Attachment != nil {
+		if o.Block.Attachment.present() {
 			pID = o.Block.Attachment.ID.String()
 			pName = o.Block.Attachment.Name.String()
 			size, _ = o.Block.Attachment.Size.Int()
@@ -348,7 +348,7 @@ func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 	t := "ok block #" + bID + " v" + bVer + " · file #" + pID + " " +
 		pName + " · " + readableSize(size) + " · deck #" + bDocID +
 		" · position " + bPos + " · thread " + thread
-	if o.Line != nil && o.Line.ID.String() != "" {
+	if o.Line.present() && o.Line.ID.String() != "" {
 		t += " (thread line #" + o.Line.ID.String()
 		if o.Line.Grouped {
 			t += ", grouped"
@@ -377,7 +377,7 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 		return Output{}, err
 	}
 	var remID string
-	if r.Remark != nil {
+	if r.Remark.present() {
 		remID = r.Remark.ID.String()
 	}
 	t := "ok remark #" + remID + " on block #" + r.BlockID.String()
@@ -396,7 +396,7 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 	if a.v("reply_to") != nil && !r.AnchorResumed {
 		t += "\n#" + argString(a.v("reply_to")) + " does not quote a passage: reply without anchor"
 	}
-	if r.Reminder != nil {
+	if r.Reminder.present() {
 		t += "\nreminder: " + r.Reminder.Text.String()
 	}
 	return Output{Text: t, Raw: raw}, nil
@@ -420,7 +420,7 @@ func (g *Operations) blockResolve(a A, action string) (Output, error) {
 		done, already = "reopened", "open"
 	}
 	var remID string
-	if r.Remark != nil {
+	if r.Remark.present() {
 		remID = r.Remark.ID.String()
 	}
 	t := "ok remark #" + remID + " " + done
@@ -448,7 +448,7 @@ func (g *Operations) blockRead(a A) (Output, error) {
 		return Output{}, err
 	}
 	b := r.Block
-	if b == nil {
+	if !b.present() {
 		b = &blockPayload{}
 	}
 	versions := r.Versions

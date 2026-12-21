@@ -205,7 +205,7 @@ func (g *Operations) uploadEditFile(thread, path string) (*int64, error) {
 	if err := decodeJSONValue(ur, &resp); err != nil {
 		return nil, err
 	}
-	if resp.Attachment != nil {
+	if resp.Attachment.present() {
 		if id, ok := resp.Attachment.ID.Int64(); ok {
 			return &id, nil
 		}

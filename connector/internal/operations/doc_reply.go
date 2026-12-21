@@ -77,7 +77,7 @@ func (g *Operations) docReply(a A, rest []string, text *string) (Output, error) 
 		return Output{}, err
 	}
 	var remID string
-	if resp.Remark != nil {
+	if resp.Remark.present() {
 		remID = resp.Remark.ID.String()
 	}
 	line := "ok remark #" + remID + " on doc #" + deckID + "." + pos

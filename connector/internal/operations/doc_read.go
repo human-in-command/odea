@@ -204,7 +204,7 @@ func formatDocBlock(deckID, pos string, b *blockPayload) []string {
 		if desc := b.Description.String(); desc != "" {
 			lines = append(lines, desc)
 		}
-		if b.Attachment != nil {
+		if b.Attachment.present() {
 			lines = append(lines, readAttachment(b))
 		}
 		return append(lines, blockRemarks(b)...)

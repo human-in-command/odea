@@ -662,3 +662,56 @@ func TestTypedRequestBodyPresence(t *testing.T) {
 		t.Errorf("expected explicit withdraw:false, got %+v", readyBody)
 	}
 }
+
+func TestTolerantWrongTypedNestedObjects(t *testing.T) {
+	sv, _ := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
+		switch {
+		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/10":
+			return jsonResp(200, map[string]any{
+				"id": 10, "title": "Deck", "state": "ready",
+				"blocks": []any{
+					map[string]any{
+						"id":         101,
+						"position":   1,
+						"version":    1,
+						"type":       "attachment",
+						"attachment": "x",
+					},
+					map[string]any{
+						"id":         102,
+						"position":   2,
+						"version":    1,
+						"type":       "section",
+						"heading":    "Sec",
+						"attachment": []any{1, 2},
+					},
+				},
+			})
+		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/blocks/101/remarks":
+			return jsonResp(201, map[string]any{
+				"remark":   "bad-remark",
+				"block_id": 101,
+				"reminder": 123,
+			})
+		}
+		return jsonResp(404, map[string]any{"error": "not_found"})
+	})
+
+	rRead := runCLI(t, sv, []string{"doc", "42", "10"}, nil)
+	if code, _ := pyjson.Int(rRead.Get("code")); code != grammar.OK {
+		t.Fatalf("doc read failed with wrong-typed attachment: %s", rRead.Get("output"))
+	}
+	readOut := s(rRead.Get("output"))
+	if !strings.Contains(readOut, "[attachment]") || !strings.Contains(readOut, "Sec") {
+		t.Errorf("expected both blocks preserved on wrong-typed attachment, got:\n%s", readOut)
+	}
+
+	remarkText := "Looks good"
+	rRem := runCLI(t, sv, []string{"block", "remark", "42", "101"}, &remarkText)
+	if code, _ := pyjson.Int(rRem.Get("code")); code != grammar.OK {
+		t.Fatalf("block remark failed with wrong-typed remark/reminder: %s", rRem.Get("output"))
+	}
+	if !strings.Contains(s(rRem.Get("output")), "on block #101") {
+		t.Errorf("unexpected remark output: %s", rRem.Get("output"))
+	}
+}

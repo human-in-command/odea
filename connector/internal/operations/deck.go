@@ -177,7 +177,7 @@ func (g *Operations) workRead(a A, thread string) (Output, error) {
 				lines = append(lines, desc)
 			}
 			// the attachment the section carries (the context image)
-			if b.Attachment != nil {
+			if b.Attachment.present() {
 				lines = append(lines, readAttachment(b))
 			}
 			lines = append(lines, blockRemarks(b)...)
@@ -350,7 +350,7 @@ func blockBody(b *blockPayload) string {
 func readAttachment(b *blockPayload) string {
 	p := b.Attachment
 	t := "[attachment"
-	if p != nil {
+	if p.present() {
 		name := p.Name.String()
 		if name == "" {
 			name = "?"

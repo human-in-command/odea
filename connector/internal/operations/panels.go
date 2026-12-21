@@ -194,7 +194,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 			continue
 		}
 		note(o.Round)
-		if o.Block != nil {
+		if o.Block.present() {
 			d.labels = append(d.labels, remember(o.Block, "")+" ("+f.name+")")
 			if !p.each && opening == "" {
 				opening = d.lastID
@@ -318,7 +318,7 @@ func panelContent(b *blockPayload) string {
 		return "text \"" + OneLine(firstLine(b.Content.String()), 60) + "\""
 	}
 	var name, attType string
-	if b.Attachment != nil {
+	if b.Attachment.present() {
 		name = b.Attachment.Name.String()
 		attType = b.Attachment.Type.String()
 	}

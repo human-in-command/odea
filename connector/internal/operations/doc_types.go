@@ -134,6 +134,19 @@ func (s *laxSlice[T]) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+func unmarshalObjectOrAbsent[T any](data []byte, dst *T, absent *bool) error {
+	b := bytes.TrimSpace(data)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) || b[0] != '{' {
+		*absent = true
+		return nil
+	}
+	if json.Unmarshal(b, dst) != nil {
+		*absent = true
+		return nil
+	}
+	return nil
+}
+
 type wireWho struct {
 	absent      bool
 	Handle      laxString `json:"handle"`
@@ -143,19 +156,8 @@ type wireWho struct {
 }
 
 func (w *wireWho) UnmarshalJSON(data []byte) error {
-	b := bytes.TrimSpace(data)
-	if len(b) == 0 || bytes.Equal(b, []byte("null")) || b[0] != '{' {
-		w.absent = true
-		return nil
-	}
 	type rawWireWho wireWho
-	var parsed rawWireWho
-	if json.Unmarshal(b, &parsed) != nil {
-		w.absent = true
-		return nil
-	}
-	*w = wireWho(parsed)
-	return nil
+	return unmarshalObjectOrAbsent(data, (*rawWireWho)(w), &w.absent)
 }
 
 func formatWho(w *wireWho) string {
@@ -222,6 +224,7 @@ type docChoiceResp struct {
 }
 
 type attachmentInfo struct {
+	absent  bool
 	ID      strictInt `json:"id"`
 	Name    laxString `json:"name"`
 	Type    laxString `json:"type"`
@@ -229,7 +232,15 @@ type attachmentInfo struct {
 	Deleted laxBool   `json:"deleted"`
 }
 
+func (a *attachmentInfo) present() bool { return a != nil && !a.absent }
+
+func (a *attachmentInfo) UnmarshalJSON(data []byte) error {
+	type rawAttachmentInfo attachmentInfo
+	return unmarshalObjectOrAbsent(data, (*rawAttachmentInfo)(a), &a.absent)
+}
+
 type remarkItem struct {
+	absent      bool
 	ID          strictInt       `json:"id"`
 	By          *wireWho        `json:"by"`
 	At          laxString       `json:"at"`
@@ -239,11 +250,19 @@ type remarkItem struct {
 	Body        laxString       `json:"body"`
 }
 
+func (r *remarkItem) present() bool { return r != nil && !r.absent }
+
+func (r *remarkItem) UnmarshalJSON(data []byte) error {
+	type rawRemarkItem remarkItem
+	return unmarshalObjectOrAbsent(data, (*rawRemarkItem)(r), &r.absent)
+}
+
 type remarkAnchor struct {
 	Quote laxString `json:"quote"`
 }
 
 type blockPayload struct {
+	absent        bool
 	ID            strictInt               `json:"id"`
 	DocumentID    strictInt               `json:"document_id"`
 	Position      strictInt               `json:"position"`
@@ -266,6 +285,13 @@ type blockPayload struct {
 	Remarks       laxSlice[remarkItem]    `json:"remarks"`
 	OpenProposals laxSlice[strictInt]     `json:"open_proposals"`
 	Round         strictInt               `json:"round"`
+}
+
+func (b *blockPayload) present() bool { return b != nil && !b.absent }
+
+func (b *blockPayload) UnmarshalJSON(data []byte) error {
+	type rawBlockPayload blockPayload
+	return unmarshalObjectOrAbsent(data, (*rawBlockPayload)(b), &b.absent)
 }
 
 type attachedThreadItem struct {
@@ -343,7 +369,15 @@ type docReadyResp struct {
 }
 
 type blockRemarkReminder struct {
-	Text laxString `json:"text"`
+	absent bool
+	Text   laxString `json:"text"`
+}
+
+func (r *blockRemarkReminder) present() bool { return r != nil && !r.absent }
+
+func (r *blockRemarkReminder) UnmarshalJSON(data []byte) error {
+	type rawBlockRemarkReminder blockRemarkReminder
+	return unmarshalObjectOrAbsent(data, (*rawBlockRemarkReminder)(r), &r.absent)
 }
 
 type blockRemarkResp struct {
@@ -356,8 +390,16 @@ type blockRemarkResp struct {
 }
 
 type blockFileLine struct {
+	absent  bool
 	ID      strictInt `json:"id"`
 	Grouped laxBool   `json:"grouped"`
+}
+
+func (l *blockFileLine) present() bool { return l != nil && !l.absent }
+
+func (l *blockFileLine) UnmarshalJSON(data []byte) error {
+	type rawBlockFileLine blockFileLine
+	return unmarshalObjectOrAbsent(data, (*rawBlockFileLine)(l), &l.absent)
 }
 
 type blockFileResp struct {
