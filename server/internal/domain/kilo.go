@@ -1,7 +1,5 @@
 package domain
 
-import "strings"
-
 // Kilo Gateway, served by OpenCode under the "kilo" provider, is a free-tier
 // account only: the connector declares a "kilo" subscription account at the
 // free billing tier, and offers only its `:free` models and its free
@@ -15,10 +13,3 @@ import "strings"
 // (server/models/opencode__kilo.json): a line carries no path, and what the
 // machine declares completes it, as for OpenRouter's router.
 const KiloFreeRouter = "kilo/kilo-auto/free"
-
-// kiloOfferAllowed reports whether a machine-offered model identifier may be
-// selected for the Kilo provider: `kilo/…`, a `:free` variant or the free
-// auto-router. The identifier is already lowercased by the caller.
-func kiloOfferAllowed(m string) bool {
-	return strings.HasPrefix(m, "kilo/") && (strings.HasSuffix(m, ":free") || m == KiloFreeRouter)
-}

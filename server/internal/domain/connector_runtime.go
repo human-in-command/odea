@@ -267,17 +267,9 @@ func ParseRotationSuccessorID(revokedBy, revokedReason string) (int64, bool) {
 	return id, true
 }
 
-var reconnectAllowedHosts = map[string][]string{
-	"claude-code":  {"claude.com", "claude.ai", "anthropic.com"},
-	"cursor-agent": {"cursor.com"},
-	"grok":         {"auth.x.ai", "x.ai", "grok.com"},
-	"zcode":        {"z.ai"},
-}
-
 // IsReconnectableTool reports whether the tool has a configured reconnect host allowlist.
 func IsReconnectableTool(tool string) bool {
-	hosts, ok := reconnectAllowedHosts[strings.ToLower(strings.TrimSpace(tool))]
-	return ok && len(hosts) > 0
+	return len(ActiveModelCatalog().AllowedReconnectHosts(tool)) > 0
 }
 
 // AllowedReconnectURL reports whether rawURL is a valid https:// login URL
@@ -287,8 +279,8 @@ func AllowedReconnectURL(tool, rawURL string) bool {
 	if rawURL == "" || len(rawURL) > MaxReconnectURLLength || !strings.HasPrefix(rawURL, "https://") {
 		return false
 	}
-	hosts, ok := reconnectAllowedHosts[strings.ToLower(strings.TrimSpace(tool))]
-	if !ok || len(hosts) == 0 {
+	hosts := ActiveModelCatalog().AllowedReconnectHosts(tool)
+	if len(hosts) == 0 {
 		return false
 	}
 	u, err := url.Parse(rawURL)
@@ -339,27 +331,7 @@ type ToolOutage struct {
 
 // ToolDisplayName returns the human-readable name for a canonical tool identifier.
 func ToolDisplayName(tool string) string {
-	switch strings.ToLower(strings.TrimSpace(tool)) {
-	case "claude-code", "claude":
-		return "Claude Code"
-	case "codex":
-		return "Codex"
-	case "cursor-agent":
-		return "Cursor"
-	case "cursor-ide":
-		return "Cursor IDE"
-	case "gemini":
-		return "Gemini"
-	case "grok":
-		return "Grok"
-	case "zcode":
-		return "ZCode"
-	default:
-		if t := strings.TrimSpace(tool); t != "" {
-			return t
-		}
-		return "the tool"
-	}
+	return ActiveModelCatalog().ToolDisplayName(tool)
 }
 
 // FormatToolOutageText formats a concise outage notice for pulse and write responses.

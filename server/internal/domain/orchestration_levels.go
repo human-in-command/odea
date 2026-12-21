@@ -41,34 +41,6 @@ var (
 		MaxRank:      "max",
 	}
 
-	providerOfTool = map[string]string{
-		"claude-code":  "anthropic",
-		"gemini":       "google",
-		"zcode":        "zai",
-		"cursor-agent": "cursor",
-		"cursor-ide":   "cursor",
-		"opencode":     "opencode", // served without any account
-		"pi":           "openrouter",
-		"dsh":          "openrouter",
-		"vibe":         "mistral",
-		"grok":         "xai",
-		"codex":        "openai",
-	}
-
-	toolAliases = map[string]string{
-		"claude":       "claude-code",
-		"claude_code":  "claude-code",
-		"claudecode":   "claude-code",
-		"gemini-cli":   "gemini",
-		"gemini_cli":   "gemini",
-		"cursor":       "cursor-agent",
-		"cursor_agent": "cursor-agent",
-		"codex-cli":    "codex",
-		"codex_cli":    "codex",
-		"open-code":    "opencode",
-		"open_code":    "opencode",
-	}
-
 	levelAliases = map[string]int{
 		"basic":    BasicRank,
 		"10":       BasicRank,

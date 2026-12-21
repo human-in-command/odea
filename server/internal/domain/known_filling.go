@@ -66,8 +66,10 @@ func UnknownFillings(accounts []ToolAccount, quotas []QuotaWindow, now time.Time
 	if len(accounts) == 0 {
 		return out
 	}
-	for _, prov := range providerOfTool {
-		out[prov] = !readProviders[prov]
+	for _, t := range ActiveModelCatalog().Tools {
+		if prov := strings.ToLower(strings.TrimSpace(t.NativeProvider)); prov != "" {
+			out[prov] = !readProviders[prov]
+		}
 	}
 	perUse := false
 	owned := make(map[string]bool)

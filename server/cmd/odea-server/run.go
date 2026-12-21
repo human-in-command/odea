@@ -40,8 +40,9 @@ func logStartup(logger *slog.Logger, cfg config, buildVersion, buildCommit strin
 	)
 }
 
-// logInstanceModels loads the instance's own model files and logs the outcome.
-func logInstanceModels(logger *slog.Logger, modelsDir string) {
+// loadInstanceCatalogAndModels loads the instance's own catalog and model grid
+// files and logs the outcome.
+func loadInstanceCatalogAndModels(logger *slog.Logger, modelsDir string) {
 	if modelsDir == "" {
 		return
 	}
@@ -65,7 +66,7 @@ func run(ctx context.Context, cfg config, clk ports.Clock, logger *slog.Logger, 
 	buildVersion := resolveBuildVersion(ServerVersion)
 	buildCommit := resolveBuildCommit(ServerCommit)
 	logStartup(logger, cfg, buildVersion, buildCommit)
-	logInstanceModels(logger, cfg.ModelsDir)
+	loadInstanceCatalogAndModels(logger, cfg.ModelsDir)
 
 	runCtx, cancelFn := context.WithCancel(ctx)
 	defer cancelFn()

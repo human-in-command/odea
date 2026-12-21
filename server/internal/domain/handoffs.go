@@ -78,10 +78,6 @@ const (
 	HandoffReturnSilent   = "silent"
 )
 
-var (
-	reHandoffReasoning = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_-]{0,39}$`)
-)
-
 // HandoffRequestSummary describes an open request on a handed-over thread.
 type HandoffRequestSummary struct {
 	ID        int64

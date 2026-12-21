@@ -267,7 +267,7 @@ func lastInsideThread(threads []HandoffThreadInventory) *HandoffThreadInventory 
 
 // ToolSupportsIsolation reports whether targetTool supports worktree spawn isolation.
 func ToolSupportsIsolation(targetTool string) bool {
-	return strings.EqualFold(NormalizeToolAlias(targetTool), "claude-code")
+	return ActiveModelCatalog().ToolSupportsIsolation(targetTool)
 }
 
 // IsolationForSuccessor returns the inherited spawn isolation ("worktree" or "").
@@ -289,33 +289,7 @@ func IsolationForSuccessor(prevParams map[string]any, targetTool string, toolCha
 
 // ToolAcceptsReasoning reports whether a reasoning level is valid for targetTool.
 func ToolAcceptsReasoning(targetTool, reasoning string) bool {
-	r := strings.TrimSpace(reasoning)
-	if r == "" {
-		return true
-	}
-	if !reHandoffReasoning.MatchString(r) {
-		return false
-	}
-	switch strings.ToLower(NormalizeToolAlias(targetTool)) {
-	case "claude-code":
-		switch strings.ToLower(r) {
-		case "low", "medium", "high", "xhigh", "max":
-			return true
-		default:
-			return false
-		}
-	case "zcode":
-		return true
-	case "gemini", "codex":
-		switch strings.ToLower(r) {
-		case "low", "medium", "high", "xhigh":
-			return true
-		default:
-			return false
-		}
-	default:
-		return false
-	}
+	return ActiveModelCatalog().ToolAcceptsReasoning(targetTool, reasoning)
 }
 
 // ReconcileModelEffort drops a reasoning level that contradicts the effort fixed

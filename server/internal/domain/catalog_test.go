@@ -99,8 +99,9 @@ func TestShippedCatalogValid(t *testing.T) {
 			t.Fatalf("DefaultToolOrder() = %v missing %q", cat.DefaultToolOrder(), wantOrder)
 		}
 	}
-	if !slices.Equal(cat.DefaultToolOrder(), defaultToolOrder) {
-		t.Fatalf("DefaultToolOrder() = %v, want %v", cat.DefaultToolOrder(), defaultToolOrder)
+	wantDefaultOrder := []string{"pi", "opencode", "dsh"}
+	if !slices.Equal(cat.DefaultToolOrder(), wantDefaultOrder) {
+		t.Fatalf("DefaultToolOrder() = %v, want %v", cat.DefaultToolOrder(), wantDefaultOrder)
 	}
 }
 
@@ -277,12 +278,38 @@ func TestCatalogZeroOverrideParity(t *testing.T) {
 
 	cat := ShippedModelCatalog()
 
-	for alias, want := range toolAliases {
+	wantAliases := map[string]string{
+		"claude":       "claude-code",
+		"claude_code":  "claude-code",
+		"claudecode":   "claude-code",
+		"gemini-cli":   "gemini",
+		"gemini_cli":   "gemini",
+		"cursor":       "cursor-agent",
+		"cursor_agent": "cursor-agent",
+		"codex-cli":    "codex",
+		"codex_cli":    "codex",
+		"open-code":    "opencode",
+		"open_code":    "opencode",
+	}
+	for alias, want := range wantAliases {
 		if got := cat.NormalizeToolAlias(alias); got != want {
 			t.Errorf("NormalizeToolAlias(%q) = %q, want %q", alias, got, want)
 		}
 	}
-	for tool, want := range providerOfTool {
+	wantProviders := map[string]string{
+		"claude-code":  "anthropic",
+		"gemini":       "google",
+		"zcode":        "zai",
+		"cursor-agent": "cursor",
+		"cursor-ide":   "cursor",
+		"opencode":     "opencode",
+		"pi":           "openrouter",
+		"dsh":          "openrouter",
+		"vibe":         "mistral",
+		"grok":         "xai",
+		"codex":        "openai",
+	}
+	for tool, want := range wantProviders {
 		if got := cat.ProviderOfTool(tool); got != want {
 			t.Errorf("ProviderOfTool(%q) = %q, want %q", tool, got, want)
 		}
@@ -300,7 +327,13 @@ func TestCatalogZeroOverrideParity(t *testing.T) {
 			}
 		}
 	}
-	for tool, wantHosts := range reconnectAllowedHosts {
+	wantHostsByTool := map[string][]string{
+		"claude-code":  {"claude.com", "claude.ai", "anthropic.com"},
+		"cursor-agent": {"cursor.com"},
+		"grok":         {"auth.x.ai", "x.ai", "grok.com"},
+		"zcode":        {"z.ai"},
+	}
+	for tool, wantHosts := range wantHostsByTool {
 		if got := cat.AllowedReconnectHosts(tool); !slices.Equal(got, wantHosts) {
 			t.Errorf("AllowedReconnectHosts(%q) = %v, want %v", tool, got, wantHosts)
 		}

@@ -493,7 +493,7 @@
     "server/internal/domain/conduct.go": 11,
     "server/internal/domain/conduct_events.go": 5,
     "server/internal/domain/content.go": 6,
-    "server/internal/domain/handoffs.go": 2,
+    "server/internal/domain/handoffs.go": 1,
     "server/internal/domain/messaging.go": 1,
     "server/internal/domain/model_grid.go": 2,
     "server/internal/domain/orchestration.go": 1,
@@ -504,5 +504,5 @@
     "server/internal/domain/usage_reasoning.go": 1,
     "server/internal/domain/welcome_sheet.go": 2
   },
-  "server_regexp_total": 76
+  "server_regexp_total": 75
 }

@@ -5,10 +5,6 @@ import "strings"
 // Which tool carries a launch, once the subscription and the model are chosen: several
 // tools can use the same subscription with the same model.
 
-// defaultToolOrder is the order of the tools that can use any subscription, the lightest
-// first. It applies when the subscription names no preferred tool.
-var defaultToolOrder = []string{"pi", "opencode", "dsh"}
-
 // PreferredToolsOf is the tool the owner set on each subscription, by provider.
 func PreferredToolsOf(accounts []ToolAccount) map[string]string {
 	out := make(map[string]string)
@@ -34,12 +30,13 @@ func (a Arbiter) toolPlace(m AvailableModel) int {
 	if IsNativeProvider(m.Tool, m.Account) {
 		return 1
 	}
-	for i, name := range defaultToolOrder {
+	order := ActiveModelCatalog().DefaultToolOrder()
+	for i, name := range order {
 		if tool == name {
 			return 2 + i
 		}
 	}
-	return 2 + len(defaultToolOrder)
+	return 2 + len(order)
 }
 
 // withBestTool returns the chosen model under the tool that should carry it, among the
