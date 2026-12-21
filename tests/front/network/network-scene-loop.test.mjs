@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
+const dossier = '../../../web/js/';
 const { createSceneLoop } = await import(
   fileURLToPath(new URL(dossier + 'network/network-pure.js', import.meta.url))
 );
@@ -34,7 +34,7 @@ function horlogeEtRaf() {
   };
 }
 
-test('creerBoucleScene : tourne sur /reseau, se coupe à 0 Hz ailleurs et repart proprement', () => {
+test('createSceneLoop: runs on /reseau, stops at 0 Hz elsewhere and resumes cleanly', () => {
   const h = horlogeEtRaf();
   let visible = true;
   const dts = [];
@@ -73,7 +73,7 @@ test('creerBoucleScene : tourne sur /reseau, se coupe à 0 Hz ailleurs et repart
   assert.deepEqual(dts, [16, 20]);
 });
 
-test('creerBoucleScene : arreter() annule immédiatement le frame en attente', () => {
+test('createSceneLoop: stop() immediately cancels the pending frame', () => {
   const h = horlogeEtRaf();
   const boucle = createSceneLoop({
     planifier: h.planifier,

@@ -3,13 +3,13 @@
 // participants panel).
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/gateway-cleanup-and-teammates.test.mjs
+//   node --test tests/front/threads/gateway-cleanup-and-teammates.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const staticPath = (rel) => fileURLToPath(new URL(`../../web/${rel}`, import.meta.url));
+const staticPath = (rel) => fileURLToPath(new URL(`../../../web/${rel}`, import.meta.url));
 const I = await import(staticPath('js/i18n/i18n-pure.js'));
 const GW = await import(staticPath('js/threads/gateway-pure.js'));
 const GP = await import(staticPath('js/participants/guest-presence-pure.js'));

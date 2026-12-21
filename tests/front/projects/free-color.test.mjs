@@ -5,17 +5,17 @@
 // tokens; choosing a slot again comes back to the palette.
 //
 // COMMAND (from the repository root):
-//   node tests/front/couleur-libre-23.test.mjs
+//   node tests/front/projects/free-color.test.mjs
 import assert from 'node:assert/strict';
 
-const js = (f) => import(new URL(`../../web/js/${f}`, import.meta.url));
+const js = (f) => import(new URL(`../../../web/js/${f}`, import.meta.url));
 const T = await js('core/tints-pure.js');
 const S = await js('sessions/sessions-pure.js');
 
 let n = 0, echecs = 0;
 function cas(nom, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.log(`# ÉCHEC : ${nom}\n#   ${e.message.split('\n')[0]}`); }
+  try { f(); } catch (e) { echecs += 1; console.log(`# FAIL: ${nom}\n#   ${e.message.split('\n')[0]}`); }
 }
 
 const pire = (c, fonds) => Math.min(...fonds.map((f) => T.contrast(c, f)));
@@ -28,26 +28,26 @@ const FAMILLE = (hex) => Math.hypot(...T.oklab(hex).slice(1)) > 0.04;   // enoug
 
 // -- the base of a repository ------------------------------------------------------
 
-cas('couleur libre : #rrggbb seulement, en minuscules', () => {
+cas('free color: #rrggbb only, lowercase', () => {
   assert.equal(T.freeColor('#A0B1C2'), '#a0b1c2');
   for (const v of [null, undefined, '', 'rouge', '#abc', '#a0b1c2ff', 'a0b1c2', '#g0b1c2', 3]) {
     assert.equal(T.freeColor(v), null, String(v));
   }
 });
 
-cas('la base d’un dépôt : la couleur libre l’emporte sur la case', () => {
+cas('repository base: free color overrides preset slot', () => {
   assert.equal(T.repoBase({ slot: 3, hex: '#C0FFEE' }), '#c0ffee');
   assert.equal(T.repoBase({ slot: null, hex: '#c0ffee' }), '#c0ffee');
 });
 
-cas('sans couleur libre, ou une couleur invalide : la case', () => {
+cas('without free color, or with an invalid color: preset slot', () => {
   assert.equal(T.repoBase({ slot: 3, hex: null }), T.SLOT_COLORS[3]);
   assert.equal(T.repoBase({ slot: 3 }), T.SLOT_COLORS[3]);
   assert.equal(T.repoBase({ slot: 3, hex: 'rouge' }), T.SLOT_COLORS[3]);
   assert.equal(T.repoBase({ slot: 17 }), T.SLOT_COLORS[3]);   // modulo, like the scene
 });
 
-cas('ni case ni couleur : rien', () => {
+cas('neither slot nor color: null', () => {
   assert.equal(T.repoBase({}), null);
   assert.equal(T.repoBase(), null);
   assert.equal(T.repoBase({ slot: null, hex: null }), null);
@@ -55,7 +55,7 @@ cas('ni case ni couleur : rien', () => {
 
 // -- the contrast, on both themes --------------------------------------------------
 
-cas('4,5:1 tenu sur les deux thèmes, y compris très sombre ou très claire', () => {
+cas('4.5:1 held on both themes, including very dark or very light colors', () => {
   for (const c of [...EXTREMES, ...AU_HASARD]) {
     for (const [nom, fonds] of [['sombre', T.DARK_BACKGROUNDS], ['clair', T.LIGHT_BACKGROUNDS]]) {
       for (const x of T.shades(c, 4, fonds)) {
@@ -65,46 +65,46 @@ cas('4,5:1 tenu sur les deux thèmes, y compris très sombre ou très claire', (
   }
 });
 
-cas('une couleur qui tient déjà le contraste reste telle quelle', () => {
+cas('a color that already meets contrast stays unchanged', () => {
   assert.equal(T.shades('#ffff00', 1, T.DARK_BACKGROUNDS)[0], '#ffff00');
   assert.equal(T.shades('#0000ff', 1, T.LIGHT_BACKGROUNDS)[0], '#0000ff');
   assert.equal(T.shades('#3a6cb7', 1, T.LIGHT_BACKGROUNDS)[0], '#3a6cb7');
 });
 
-cas('la correction est minimale : juste au-dessus du seuil', () => {
+cas('correction is minimal: just above the threshold', () => {
   for (const [c, fonds] of [['#000000', T.DARK_BACKGROUNDS], ['#202060', T.DARK_BACKGROUNDS],
     ['#ffffff', T.LIGHT_BACKGROUNDS], ['#ffff00', T.LIGHT_BACKGROUNDS], ['#e0ffe0', T.LIGHT_BACKGROUNDS]]) {
     const x = T.shades(c, 1, fonds)[0];
     assert.notEqual(x, c);
-    assert.ok(pire(x, fonds) < 4.8, `${c} → ${x} : ${pire(x, fonds).toFixed(2)}, plus que le nécessaire`);
+    assert.ok(pire(x, fonds) < 4.8, `${c} → ${x}: ${pire(x, fonds).toFixed(2)}, more than needed`);
   }
 });
 
-cas('sur fond sombre on éclaircit, sur fond clair on assombrit', () => {
+cas('on dark background it lightens, on light background it darkens', () => {
   const L = (c) => T.oklab(c)[0];
   assert.ok(L(T.shades('#202060', 1, T.DARK_BACKGROUNDS)[0]) > L('#202060'));
   assert.ok(L(T.shades('#ffff00', 1, T.LIGHT_BACKGROUNDS)[0]) < L('#ffff00'));
 });
 
-cas('la teinte se garde', () => {
+cas('hue is preserved', () => {
   for (const c of [...EXTREMES, ...AU_HASARD].filter(FAMILLE)) {
     for (const fonds of [T.DARK_BACKGROUNDS, T.LIGHT_BACKGROUNDS]) {
       const x = T.shades(c, 1, fonds)[0];
       if (!FAMILLE(x)) continue;
       const d = Math.abs(((T.tintOk(x) - T.tintOk(c)) + 540) % 360 - 180);
-      assert.ok(d < 6, `${c} → ${x} : la teinte tourne de ${d.toFixed(1)}°`);
+      assert.ok(d < 6, `${c} → ${x}: hue shifts by ${d.toFixed(1)}°`);
     }
   }
 });
 
-cas('les cases du palet ne changent pas (même correction qu’avant)', () => {
+cas('palette slots stay unchanged (same correction as before)', () => {
   assert.deepEqual(T.SLOT_COLORS.map((c) => T.shades(c, 1, T.DARK_BACKGROUNDS)[0]), T.SLOT_COLORS);
   assert.equal(T.shades('#79afff', 1, T.LIGHT_BACKGROUNDS)[0], '#3a6cb7');
 });
 
 // -- the scene of the Network view -------------------------------------------------
 
-cas('la scène : 5:1 sur ses fonds, dans les deux thèmes', () => {
+cas('scene: 5:1 on its backgrounds, in both themes', () => {
   for (const c of [...EXTREMES, ...AU_HASARD]) {
     const s = T.sceneTint(c, false); const k = T.sceneTint(c, true);
     assert.ok(pire(s, T.DARK_SCENE_BACKGROUNDS) >= T.SCENE_CONTRAST, `${c} → ${s} (sombre)`);
@@ -113,7 +113,7 @@ cas('la scène : 5:1 sur ses fonds, dans les deux thèmes', () => {
   assert.equal(T.DARK_SCENE_BACKGROUNDS[0], '#03050b');   // --scene-fond of the dark theme (Sidéral)
 });
 
-cas('la scène : variante assombrie en clair, comme le jeton d’une case', () => {
+cas('scene: darkened variant on light theme, like a slot token', () => {
   const L = (c) => T.oklab(c)[0];
   assert.equal(T.sceneTint('#C0FFEE', false), '#c0ffee');
   assert.ok(L(T.sceneTint('#c0ffee', true)) < L('#c0ffee'));
@@ -128,7 +128,7 @@ const registre = (t, fonds = T.DARK_BACKGROUNDS) => {
   return r;
 };
 
-cas('dans un fil, la couleur libre du dépôt donne la teinte de ses sessions', () => {
+cas('in a thread, repository free color sets its sessions tint', () => {
   const r = registre({ slots: { lien: 1 }, colors: { lien: '#c0ffee' } });
   assert.equal(r.couleur('aaa', 'lien'), '#c0ffee');
   const b = r.couleur('bbb', 'lien');
@@ -136,14 +136,14 @@ cas('dans un fil, la couleur libre du dépôt donne la teinte de ses sessions', 
   assert.ok(Math.abs(T.tintOk(b) - T.tintOk('#c0ffee')) < 6);
 });
 
-cas('dans un fil, une couleur libre très sombre tient le contraste des deux thèmes', () => {
+cas('in a thread, a very dark free color holds contrast on both themes', () => {
   for (const fonds of [T.DARK_BACKGROUNDS, T.LIGHT_BACKGROUNDS]) {
     const r = registre({ slots: { lien: 1 }, colors: { lien: '#000000' } }, fonds);
     for (const code of ['a', 'b', 'c']) assert.ok(pire(r.couleur(code, 'lien'), fonds) >= 4.5);
   }
 });
 
-cas('retour au palet : sans couleur libre, la case revient', () => {
+cas('back to palette: without free color, slot returns', () => {
   const r = registre({ slots: { lien: 1 }, colors: { lien: '#c0ffee' } });
   assert.equal(r.couleur('aaa', 'lien'), '#c0ffee');
   r.poser({ slots: { lien: 1 }, colors: {} });
@@ -152,7 +152,7 @@ cas('retour au palet : sans couleur libre, la case revient', () => {
   assert.equal(r.couleur('aaa', 'lien'), T.SLOT_COLORS[1]);
 });
 
-cas('une couleur libre sans case connue suffit ; un dépôt « aucun » reste en repli', () => {
+cas('a free color without a known slot suffices; a "none" repository stays fallback', () => {
   const r = registre({ slots: {}, colors: { lien: '#c0ffee', aucun: '#ff0000' } });
   assert.equal(r.couleur('aaa', 'lien'), '#c0ffee');
   assert.equal(r.couleur('bbb', 'aucun'), 'repli0');
@@ -160,7 +160,7 @@ cas('une couleur libre sans case connue suffit ; un dépôt « aucun » reste en
 
 // -- lists and starting values -----------------------------------------------------
 
-cas('les couleurs libres des dépôts, lues dans la vue Réseau', () => {
+cas('free colors of repositories, read in the Network view', () => {
   const m = S.repoColors([{ repo: 'a', color_slot: 2, color_hex: '#C0FFEE' },
     { repo: 'a', color_slot: 2, color_hex: '#000000' }, { repo: 'b', color_slot: 1, color_hex: null },
     { repo: 'c', color_slot: 1, color_hex: 'rouge' }, { repo: null, color_hex: '#ffffff' },
@@ -169,5 +169,5 @@ cas('les couleurs libres des dépôts, lues dans la vue Réseau', () => {
   assert.deepEqual([...S.repoSlots([{ repo: 'a', color_slot: 2, color_hex: '#c0ffee' }])], [['a', 2]]);
 });
 
-console.log(`${n - echecs}/${n} cas verts`);
+console.log(`${n - echecs}/${n} cases passed`);
 process.exit(echecs ? 1 : 0);

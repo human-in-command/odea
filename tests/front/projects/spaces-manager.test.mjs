@@ -1,5 +1,5 @@
-// Tests for issue #62: user-defined spaces selector, inline manager, and project pills.
-// COMMAND: node --test tests/front/espaces-62.test.mjs
+// Tests for user-defined spaces selector, inline manager, and project pills.
+// COMMAND: node --test tests/front/projects/spaces-manager.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,16 +14,16 @@ import {
   nextProjectSpaces,
   projectSpaceLabel,
   withContextParam,
-} from '../../web/js/core/context-filter-pure.js';
+} from '../../../web/js/core/context-filter-pure.js';
 
 const REPOS_JS = [
-  readFileSync(new URL('../../web/js/projects/repositories.js', import.meta.url), 'utf8'),
-  readFileSync(new URL('../../web/js/projects/repositories-catalog.js', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../../web/js/projects/repositories.js', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../../web/js/projects/repositories-catalog.js', import.meta.url), 'utf8'),
 ].join('\n');
-const FILTER_JS = readFileSync(new URL('../../web/js/core/context-filter.js', import.meta.url), 'utf8');
+const FILTER_JS = readFileSync(new URL('../../../web/js/core/context-filter.js', import.meta.url), 'utf8');
 const MACHINES_JS = [
-  readFileSync(new URL('../../web/js/machines/machines.js', import.meta.url), 'utf8'),
-  readFileSync(new URL('../../web/js/machines/machines-inventory.js', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../../web/js/machines/machines.js', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../../web/js/machines/machines-inventory.js', import.meta.url), 'utf8'),
 ].join('\n');
 
 const SPACES = [

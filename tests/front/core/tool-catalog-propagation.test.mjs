@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const source = fileURLToPath(new URL('../../web/js/', import.meta.url));
+const source = fileURLToPath(new URL('../../../web/js/', import.meta.url));
 const dossier = mkdtempSync(join(tmpdir(), 'agora-214-'));
 after(() => rmSync(dossier, { recursive: true, force: true }));
 cpSync(source, dossier, { recursive: true });
@@ -29,7 +29,7 @@ const F = await imp('plans/plan-metering.js');
 const I = await imp('network/network-icons.js');
 const O = await imp('core/outils.js');
 
-test('outil factice : scène, activité, effort, forfaits', () => {
+test('synthetic tool: network scene, activity, effort, plans', () => {
   assert.equal(R.toolOf('factice'), 'codex');
   assert.equal(R.accountOf('factice', null), 'glm');
   assert.equal(A.shortTool('factice'), 'Fac');

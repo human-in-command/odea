@@ -9,16 +9,15 @@
 // polling no longer goes; ages are computed client-side from the absolute timestamp.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/lot-c-60.test.mjs
+//   node --test tests/front/core/etag-revalidation-and-clock.test.mjs
 //
-// core-pure.js imports nothing: the server is a fake, the resume a spy (same setup
-// as lot-e-60.test.mjs).
+// core-pure.js imports nothing: the server is a fake, the resume a spy.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
+const dossier = '../../../web/js/';
 const N = await import(fileURLToPath(new URL(dossier + 'core/core-pure.js', import.meta.url)));
 const R = await import(fileURLToPath(new URL(dossier + 'core/reconnect-pure.js', import.meta.url)));
 const P = await import(fileURLToPath(new URL(dossier + 'for-you/for-you-pure.js', import.meta.url)));
@@ -70,7 +69,7 @@ function lecteur(serveur) {
 
 const siNoneMatch = (requete) => requete.headers['If-None-Match'];
 
-test('un 304 rend la donnée mémorisée : le même objet, jamais le bandeau', async () => {
+test('a 304 returns the memorized data: the same object, never the resume banner', async () => {
   const s = serveurFaux([() => OK({ v: 7 }, '"e1"'), () => INCHANGE(), () => INCHANGE()]);
   const { call, reprises } = lecteur(s);
   const premier = await call('GET', '/api/ui/pour-toi');
@@ -83,7 +82,7 @@ test('un 304 rend la donnée mémorisée : le même objet, jamais le bandeau', a
   assert.equal(reprises(), 0);                               // a 304 lights nothing
 });
 
-test('donnée changée : 200, nouvel ETag, la mémoire suit', async () => {
+test('changed data: 200, new ETag, memory updates', async () => {
   const s = serveurFaux([() => OK({ v: 1 }, '"e1"'), () => OK({ v: 2 }, '"e2"')]);
   const { call } = lecteur(s);
   assert.deepEqual(await call('GET', '/api/pulse'), { v: 1 });
@@ -91,7 +90,7 @@ test('donnée changée : 200, nouvel ETag, la mémoire suit', async () => {
   assert.equal(siNoneMatch(s.appels[1].requete), '"e1"');    // the old ETag offered
 });
 
-test('sans ETag dans la réponse, rien n\'est mémorisé, rien n\'est conditionné', async () => {
+test('without an ETag in the response, nothing is memorized or conditioned', async () => {
   const s = serveurFaux([() => OK({ v: 1 }), () => OK({ v: 1 })]);
   const { call } = lecteur(s);
   await call('GET', '/api/threads/7');
@@ -99,7 +98,7 @@ test('sans ETag dans la réponse, rien n\'est mémorisé, rien n\'est conditionn
   assert.equal(siNoneMatch(s.appels[1].requete), undefined);
 });
 
-test('la mémoire est bornée : les 200 derniers chemins, le plus vieux sort', async () => {
+test('memory is bounded: the last 200 paths, oldest evicted', async () => {
   const reponses = [];
   for (let i = 0; i <= N.MEMORY_MAX + 1; i++) reponses.push(() => OK({}, `"e${i}"`));
   const s = serveurFaux(reponses);
@@ -115,7 +114,7 @@ test('la mémoire est bornée : les 200 derniers chemins, le plus vieux sort', a
   assert.equal(siNoneMatch(dernier.requete), `"e${N.MEMORY_MAX + 1}"`);
 });
 
-test('un POST n\'est jamais mémorisé : le GET d\'après repart nu', async () => {
+test('a POST is never memorized: the next GET starts bare', async () => {
   const s = serveurFaux([() => OK({ ok: true }, '"e1"'), () => OK({ ok: true }, '"e1"'),
     () => OK({ v: 1 }, '"e2"')]);
   const { call } = lecteur(s);
@@ -126,7 +125,7 @@ test('un POST n\'est jamais mémorisé : le GET d\'après repart nu', async () =
   assert.equal(siNoneMatch(s.appels[2].requete), undefined); // nothing kept from POSTs
 });
 
-test('un GET avec corps n\'est pas mémorisé (la clé de fusion, elle, ne bouge pas)', async () => {
+test('a GET with a body is not memorized (its coalescing key stays separate)', async () => {
   const s = serveurFaux([() => OK({ v: 1 }, '"e1"'), () => OK({ v: 1 }, '"e1"'),
     () => OK({ v: 1 }, '"e1"')]);
   const { call } = lecteur(s);
@@ -138,7 +137,7 @@ test('un GET avec corps n\'est pas mémorisé (la clé de fusion, elle, ne bouge
   assert.equal(siNoneMatch(s.appels[2].requete), undefined);
 });
 
-test('une erreur ordinaire (404) ne remplace pas la mémoire : le suivant reconditionne', async () => {
+test('an ordinary error (404) does not overwrite memory: the next request reconditions', async () => {
   const s = serveurFaux([() => OK({ v: 1 }, '"e1"'), () => ({ ok: false, status: 404,
     headers: { get: () => null }, json: async () => null }), () => INCHANGE()]);
   const { call, reprises } = lecteur(s);
@@ -159,7 +158,7 @@ const avecDate = (corps, etag, dateServeur) => ({ ok: true, status: 200,
     : String(n).toLowerCase() === 'date' ? dateServeur : null) },
   json: async () => corps });
 
-test('l\'en-tête Date de chaque réponse règle l\'horloge du serveur, un 304 aussi', async () => {
+test('the Date header of each response sets the server clock, including 304', async () => {
   N.clock.decalageMs = 0;
   const dateServeur = new Date(Date.now() + 5000).toUTCString();
   const attendu = Date.parse(dateServeur); // the Date header is precise to the second
@@ -172,7 +171,7 @@ test('l\'en-tête Date de chaque réponse règle l\'horloge du serveur, un 304 a
   assert.ok(Math.abs(N.clock.decalageMs - decalage) < 50);
 });
 
-test('sans en-tête Date, le décalage connu reste', async () => {
+test('without a Date header, the known offset stays', async () => {
   N.clock.decalageMs = 7000;
   const s = serveurFaux([() => OK({ v: 1 }, '"e1"')]);
   const { call } = lecteur(s);
@@ -181,7 +180,7 @@ test('sans en-tête Date, le décalage connu reste', async () => {
   N.clock.decalageMs = 0;
 });
 
-test('ageMinute : le compte en minutes pleines qu\'affichait age_min', () => {
+test('ageMinute: full minutes elapsed', () => {
   const mtn = Date.parse('2026-10-20T10:05:30Z');
   assert.equal(P.ageMinute('2026-10-20T10:00:00Z', mtn), 5); // 5 min 30 s: 5 full minutes
   assert.equal(P.ageMinute('2026-10-20T10:05:00Z', mtn), 0);
@@ -189,7 +188,7 @@ test('ageMinute : le compte en minutes pleines qu\'affichait age_min', () => {
   assert.equal(P.ageMinute('illisible', mtn), null);
 });
 
-test('depuisFenetre : le since du serveur pour les jours, sinon la grille des tranches', () => {
+test('sinceWindow: server since for day periods, otherwise bucket grid', () => {
   const mtn = Date.parse('2026-10-20T10:03:27Z');
   // 10:03:27 → 5 min grid = 10:00; the 3 h period (36 × 5) starts at 10:00 - 175 min,
   // its last slot [10:00, 10:05) is partial and contains now.

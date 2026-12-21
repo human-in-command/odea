@@ -14,12 +14,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
+const dossier = '../../../web/js/';
 const { createRaceTokens } = await import(
   fileURLToPath(new URL(dossier + 'core/core-pure.js', import.meta.url))
 );
 
-test('creerJetonsCourse : bascule A -> B invalide immédiatement A', () => {
+test('createRaceTokens: switching A -> B immediately invalidates A', () => {
   const course = createRaceTokens();
   const perimeA = course.nouveau(10);
   assert.equal(perimeA(10), false);
@@ -32,7 +32,7 @@ test('creerJetonsCourse : bascule A -> B invalide immédiatement A', () => {
   assert.equal(perimeB(20), false);
 });
 
-test('creerJetonsCourse : aller-retour rapide A -> B -> A invalide le premier A', () => {
+test('createRaceTokens: quick round trip A -> B -> A invalidates the first A', () => {
   const course = createRaceTokens();
   const perimeA1 = course.nouveau(10);
   const perimeB = course.nouveau(20);
@@ -44,7 +44,7 @@ test('creerJetonsCourse : aller-retour rapide A -> B -> A invalide le premier A'
   assert.equal(perimeA2(10), false);
 });
 
-test('creerJetonsCourse : double rechargement du même fil ne garde que le dernier', () => {
+test('createRaceTokens: double reload of the same thread keeps only the latest', () => {
   const course = createRaceTokens();
   const premier = course.nouveau(42);
   const second = course.nouveau(42);

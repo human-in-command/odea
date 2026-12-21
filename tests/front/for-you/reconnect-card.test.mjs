@@ -2,18 +2,18 @@
 // step.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/reconnecter-207.test.mjs
+//   node --test tests/front/for-you/reconnect-card.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { reconnectState } from '../../web/js/for-you/for-you-pure.js';
+import { reconnectState } from '../../../web/js/for-you/for-you-pure.js';
 
-test('sans flux : le bouton Reconnecter', () => {
+test('without a flow: the Reconnect button', () => {
   assert.deepEqual(reconnectState(null, 'host'),
     { vue: 'bouton', bouton: 'Reconnecter', ligne: '', suivre: false });
 });
 
-test('les étapes en cours se suivent, la page puis le code', () => {
+test('in-progress steps follow one another, the page then the code', () => {
   assert.equal(reconnectState({ step: 'request' }, 'host').ligne, 'Lancement du login sur host…');
   const reqAlias = reconnectState({ step: 'requested' }, 'host');
   assert.equal(reqAlias.vue, 'attente');
@@ -32,7 +32,7 @@ test('les étapes en cours se suivent, la page puis le code', () => {
   assert.equal(v.annuler, false);
 });
 
-test('les issues : fait, échec à recommencer', () => {
+test('outcomes: done, failure to retry', () => {
   const f = reconnectState({ step: 'done', message: 'Claude est reconnecté' }, 'host');
   assert.equal(f.vue, 'fait');
   assert.equal(f.suivre, false);

@@ -1,12 +1,12 @@
 // Pure unit tests for Work / Personal context filtering across the remaining screens,
-// the top Activity bar, and the Participant Picker modals (PR 3, agora#43).
-// COMMAND: node --test tests/front/context-filter-screens.test.mjs
+// the top Activity bar, and the Participant Picker modals.
+// COMMAND: node --test tests/front/core/context-filter-screens.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { topSummary } from '../../web/js/activity/activity-pure.js';
-import { pruneDocumentFilters } from '../../web/js/documents/all-documents-pure.js';
-import { pruneFilters } from '../../web/js/core/filter-bar-pure.js';
-import { repoIndex } from '../../web/js/machines/machines-pure.js';
+import { topSummary } from '../../../web/js/activity/activity-pure.js';
+import { pruneDocumentFilters } from '../../../web/js/documents/all-documents-pure.js';
+import { pruneFilters } from '../../../web/js/core/filter-bar-pure.js';
+import { repoIndex } from '../../../web/js/machines/machines-pure.js';
 
 const NOW = Date.parse('2026-12-08T12:00:00Z');
 

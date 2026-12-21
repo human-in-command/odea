@@ -1,16 +1,16 @@
 // Pure unit tests: an attachment of any type. The selector has no filter any more,
 // nothing is refused on the announced type (size and emptiness only); a file the server
 // does not recognize (`application/octet-stream`) shows as a generic "file" card,
-// always downloaded, without preview. Server: test_tout_type_677.py.
+// always downloaded, without preview.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/tout-type-677.test.mjs
+//   node --test tests/front/attachments/any-type-attachment.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const js = (nom) => fileURLToPath(new URL(`../../web/js/${nom}`, import.meta.url));
+const js = (nom) => fileURLToPath(new URL(`../../../web/js/${nom}`, import.meta.url));
 const P = await import(js('attachments/attachments-pure.js'));
 const T = await import(js('decks/decks-pure.js'));
 const D = await import(js('documents/documents-pure.js'));
@@ -18,11 +18,11 @@ const D = await import(js('documents/documents-pure.js'));
 const MO = 1024 * 1024;
 const GEN = 'application/octet-stream';
 
-test('le sélecteur propose tout fichier', () => {
+test('the file picker accepts any file', () => {
   assert.equal(P.ACCEPT, '');
 });
 
-test('aucun type annoncé ne se refuse avant l’envoi', () => {
+test('no announced type is refused before sending', () => {
   for (const type of ['text/markdown', 'text/plain', 'text/html', 'image/svg+xml',
     'application/x-msdownload', 'application/gzip', 'video/mp4', '']) {
     assert.equal(P.refusalBeforeSend({ name: 'x', type, size: 10 }), null, type);
@@ -30,14 +30,14 @@ test('aucun type annoncé ne se refuse avant l’envoi', () => {
   }
 });
 
-test('la taille et le vide se refusent toujours', () => {
+test('oversized and empty files are still refused', () => {
   assert.match(P.refusalBeforeSend({ name: 'notes.md', type: 'text/markdown', size: 0 }), /vide/);
   assert.match(P.refusalBeforeSend({ name: 'film.mp4', type: 'video/mp4', size: 100 * MO + 1 }), /100 Mo/);
   assert.match(T.refusalBeforeDeposit({ name: 'film.mp4', type: 'video/mp4', size: 100 * MO + 1 }), /100 Mo/);
   assert.match(T.refusalBeforeDeposit({ name: 'v.md', type: 'text/markdown', size: 0 }), /vide/);
 });
 
-test('le générique se montre en carte « fichier »', () => {
+test('generic files render as a "file" card', () => {
   assert.equal(P.GENERIC, GEN);
   assert.equal(P.rendered({ type: GEN }), 'fichier');
   assert.equal(P.lineKind({ type: GEN }), 'fichier');
@@ -47,20 +47,20 @@ test('le générique se montre en carte « fichier »', () => {
   assert.equal(P.rendered({ type: 'image/svg+xml' }), null);
 });
 
-test('le générique n’a pas d’aperçu à demander', () => {
+test('generic files have no preview to request', () => {
   assert.equal(P.hasPreview({ type: GEN }), false);
   for (const type of ['image/png', 'application/pdf', 'application/zip']) assert.equal(P.hasPreview({ type }), true, type);
   assert.equal(P.hasPreview(null), false);
 });
 
-test('la ligne des agents d’un générique se lit', () => {
+test('the agent carrier line of a generic file is parsed', () => {
   const l = '1 pièce jointe : notes.md (2 Ko, application/octet-stream) — `odea piece 88 14`';
   assert.deepEqual(P.readCarrier(l), { nom: 'notes.md', taille: '2 Ko', type: GEN, fil: 88, piece: 14 });
   assert.equal(P.noCarrierText(l), '');
   assert.equal(P.carrierSummary(l), 'Fichier : notes.md (2 Ko)');
 });
 
-test('dans un assemblage : une carte fichier, groupée comme un PDF', () => {
+test('in a deck: a file card, grouped like a PDF', () => {
   const b = { id: 3, type: 'attachment', attachment: { id: 9, type: GEN, name: 'notes.md' } };
   assert.equal(T.attachmentKind(b), 'fichier');
   assert.equal(D.attachmentKind(GEN), 'fichier');

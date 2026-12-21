@@ -3,22 +3,22 @@
 // former display. Neither DOM nor network.
 //
 // COMMAND (from the repository root):
-//   node tests/front/lot-d-565.test.mjs
+//   node tests/front/messages/message-hide-archive-erase.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
+const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 const D = await import(js('documents/documents-pure.js'));
 const P = await import(js('attachments/attachments-pure.js'));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { echecs += 1; console.error(`FAIL: ${nom}\n  ${e.message}`); }
 }
 
-cas('un serveur sans le lot D se reconnaît à l’absence des champs', () => {
+cas('a server without hide/archive support is detected by missing fields', () => {
   assert.equal(D.carriesHide({ id: 1, content: 'x' }), false);
   assert.equal(D.carriesHide({ id: 1, hidden: false }), true);
   assert.equal(D.carriesHide(null), false);
@@ -26,7 +26,7 @@ cas('un serveur sans le lot D se reconnaît à l’absence des champs', () => {
   assert.equal(D.carriesAttachmentArchive({ id: 3, archived_at: null }), true);
 });
 
-cas('les routes : /api, jamais /v2 ; masquer et effacer ne passent pas par DELETE', () => {
+cas('routes: /api/v3, never /v2; hide and erase do not use DELETE', () => {
   assert.equal(D.hidePath(140, 9, true), '/api/v3/threads/140/messages/9/hide');
   assert.equal(D.hidePath(140, 9, false), '/api/v3/threads/140/messages/9/unhide');
   assert.equal(D.attachmentArchivePath(140, 12, 'archiver'), '/api/v3/ui/threads/140/attachments/12/archiver');
@@ -38,7 +38,7 @@ cas('les routes : /api, jamais /v2 ; masquer et effacer ne passent pas par DELET
   assert.deepEqual(D.eraseBody('piece', 'x'), { reason: 'x' });
 });
 
-cas('la ligne d’un message masqué dit qui et quand', () => {
+cas('hidden message line shows who and when', () => {
   assert.equal(D.hiderName('emma@odea', 'emma@odea', 'Emma'), 'Emma');
   assert.equal(D.hiderName('emma@odea', 'claude@host', 'Expert'), 'emma');
   assert.equal(D.hiderName('operateur:host'), 'l’opérateur');
@@ -47,7 +47,7 @@ cas('la ligne d’un message masqué dit qui et quand', () => {
   assert.equal(D.hiddenLabel('Emma', ''), 'Message masqué par Emma');
 });
 
-cas('les pièces archivées sont à part, le filtre les compte', () => {
+cas('archived attachments are separated and counted by the filter', () => {
   const p = D.partitionAttachments([{ id: 1 }, { id: 2, archived_at: '2026-10-10T10:00:00Z' }, { id: 3, archived_at: null }]);
   assert.deepEqual(p.vivantes.map((x) => x.id), [1, 3]);
   assert.deepEqual(p.archivees.map((x) => x.id), [2]);
@@ -58,7 +58,7 @@ cas('les pièces archivées sont à part, le filtre les compte', () => {
   assert.equal(P.archivedLabel({}), 'Pièce archivée');
 });
 
-cas('la raison d’un effacement est obligatoire, 500 caractères au plus', () => {
+cas('erasure reason is mandatory, at most 500 characters', () => {
   assert.equal(D.erasureCause(''), null);
   assert.equal(D.erasureCause('   \n '), null);
   assert.equal(D.erasureCause('  un jeton publié  '), 'un jeton publié');
@@ -66,7 +66,7 @@ cas('la raison d’un effacement est obligatoire, 500 caractères au plus', () =
   assert.equal(D.erasureCause('x'.repeat(501)), null);
 });
 
-cas('la fenêtre dit l’irréversible et renvoie au geste qui range', () => {
+cas('dialog warns of irreversibility and points to the reversible action', () => {
   const m = D.eraseText('message', '');
   assert.equal(m.titre, 'Effacer définitivement ce message');
   assert.match(m.avis, /^Le contenu/);
@@ -81,7 +81,7 @@ cas('la fenêtre dit l’irréversible et renvoie au geste qui range', () => {
   assert.equal(D.eraseText('document', 'Plan').titre, 'Effacer définitivement ce document');
 });
 
-cas('422 reason_required et 409 system_line dits en clair, le reste à la boîte d’erreur', () => {
+cas('422 reason_required and 409 system_line are explained plainly, others go to the error box', () => {
   const e = (status, error) => ({ status, body: { error } });
   assert.match(D.eraseRefusal(e(422, 'reason_required')), /raison est obligatoire/);
   assert.match(D.eraseRefusal(e(409, 'system_line')), /ne s’efface pas/);
@@ -89,5 +89,5 @@ cas('422 reason_required et 409 system_line dits en clair, le reste à la boîte
   assert.equal(D.eraseRefusal(null), null);
 });
 
-console.log(`${n - echecs}/${n} cas`);
+console.log(`${n - echecs}/${n} cases`);
 process.exit(echecs ? 1 : 0);

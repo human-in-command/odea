@@ -1,9 +1,9 @@
-// Wave 4b Lot 1: route-level dynamic import() keeps heavy secondary screens out of the
+// Route-level dynamic import() keeps heavy secondary screens out of the
 // static boot graph of web/js/app.js while preserving zero-bundler literal specifiers and
 // architecture.test.mjs size caps.
 //
 // COMMAND (from repository root):
-//   node --test tests/front/front-p2-lazy-routes.test.mjs
+//   node --test tests/front/shell/lazy-screen-routes.test.mjs
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(TEST_DIR, '..', '..');
+const REPO_ROOT = path.resolve(TEST_DIR, '..', '..', '..');
 const JS_DIR = path.join(REPO_ROOT, 'web', 'js');
 
 function readJs(name) {
