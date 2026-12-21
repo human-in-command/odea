@@ -47,13 +47,8 @@ var closeService func()
 // so that the two sides never diverge again (they did: the senders kept the
 // French key when the reader took the English one, and every stop on request
 // was refused as unreadable).
-func stopPayload(version string) map[string]any {
-	return map[string]any{"for": version, "pour": version}
-}
-
-type stopSignalPayload struct {
-	For  string `json:"for"`
-	Pour string `json:"pour"`
+func stopPayload(version string) stopSignalPayload {
+	return stopSignalPayload{For: version, Pour: version}
 }
 
 // stopPurpose: the version the "stop" signal is asked for ("" if absent):

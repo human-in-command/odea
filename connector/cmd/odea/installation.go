@@ -458,11 +458,11 @@ const restartVersionWait = 45 * time.Second
 // service); service of a version without this signal: none known, the
 // restart happens without waiting (as before the wait existed).
 func serviceTurnsInFlight(m contract.Machine, version string, hints map[string]string) []string {
-	signal := map[string]any{}
+	var signal turnsInFlightSignalPayload
 	if version != "" {
-		signal["update"] = version
+		signal.Update = version
 		if len(hints) > 0 {
-			signal["hints"] = hints
+			signal.Hints = hints
 		}
 	}
 	rep := shim.SendSignal(m, turnsInFlightSignal, signal, 5*time.Second, false)
@@ -499,10 +499,7 @@ func drainHints() map[string]string {
 // without these signals, or unreachable: nothing — the restart will also
 // wait for the turns started in the meantime, nothing else changes.
 func suspendServiceDelivery(m contract.Machine, reason string, journal func(string)) {
-	signal := map[string]any{}
-	if reason != "" {
-		signal["reason"] = reason
-	}
+	signal := suspendSignal{Reason: reason}
 	if shim.SendSignal(m, suspendDeliverySignal, signal, 5*time.Second, false) == nil {
 		journal("update: the delivery of the service is not suspended (unknown signal or unreachable service)")
 	}

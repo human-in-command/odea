@@ -397,7 +397,7 @@ func reportUnreadable(m contract.Machine, g *grammar.Grammar, argv []string) {
 			break
 		}
 	}
-	shim.SendSignal(m, operations.UsageSignal, map[string]any{"command": name, "hints": sessionHints(g)}, 300*time.Millisecond, false)
+	shim.SendSignal(m, operations.UsageSignal, usageSignal{Command: name, Hints: sessionHints(g)}, 300*time.Millisecond, false)
 }
 
 // countFrench records the French words of a call answered without the service.

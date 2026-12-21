@@ -5,10 +5,15 @@ import "testing"
 // A hook input written on Windows (UTF-8 byte order mark at the head) reads
 // like the others.
 func TestJSONInputWithBOM(t *testing.T) {
-	if m := JSONInput([]byte("\xef\xbb\xbf{\"session_id\": \"c\"}")); m["session_id"] != "c" {
-		t.Fatalf("%v", m)
+	isWrite := func(_ []string, name string) bool { return name == "write" }
+	bom := []byte("\xef\xbb\xbf{\"agent_id\":\"sub-1\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"odea write 1\"}}")
+	if got := SubagentRefusalBytes(bom, isWrite); got == "" {
+		t.Fatalf("expected refusal with UTF-8 BOM, got empty")
 	}
-	if m := JSONInput([]byte("pas du json")); len(m) != 0 {
-		t.Fatalf("%v", m)
+	if got := SubagentRefusalBytes([]byte("pas du json"), isWrite); got != "" {
+		t.Fatalf("expected empty on invalid JSON, got %q", got)
+	}
+	if got := SubagentRefusalBytes(nil, isWrite); got != "" {
+		t.Fatalf("expected empty on nil, got %q", got)
 	}
 }
