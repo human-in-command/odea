@@ -27,6 +27,12 @@ func (r *failoverClientProjectRepo) LoadSessionProjectInput(context.Context, int
 	return domain.SessionProjectInput{CWD: "/srv/repo", MachineID: 5}, nil
 }
 
+func (r *failoverClientProjectRepo) stores() Stores {
+	s := r.failoverStubWorkerRepo.stores()
+	s.ProjectMarks = r
+	return s
+}
+
 // An emergency switch names the model of the successor under the exact ID its tool
 // declares, as a launch does: the host connector refuses any other. The grid names
 // glm-5.3 outright, so only the catalog of the tool says how the machine spells it.
@@ -126,16 +132,16 @@ func TestCreditFailoverUsesDeclaredModelIDs(t *testing.T) {
 			if tc.prepare != nil {
 				tc.prepare(repo)
 			}
-			var worker testAllWorkerPorts = repo
+			stores := repo.stores()
 			if tc.client {
 				for i := range repo.accounts[1] {
 					if repo.accounts[1][i].ID == 3 {
 						repo.accounts[1][i].ZDR = domain.ZDRMarkYes // the subscription a client project accepts
 					}
 				}
-				worker = &failoverClientProjectRepo{repo}
+				stores = (&failoverClientProjectRepo{repo}).stores()
 			}
-			svc := newTestService(failoverStubTx{}, worker, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+			svc := newTestService(failoverStubTx{}, stores, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 			if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 				t.Fatalf("RunCreditFailoverTick: %v", err)
 			}
@@ -184,6 +190,13 @@ func (r *failoverMarkedProjectRepo) ListInventoryChoicesByMachine(context.Contex
 			State:     domain.ChoiceStateConfirmed,
 		},
 	}, nil
+}
+
+func (r *failoverMarkedProjectRepo) stores() Stores {
+	s := r.failoverStubWorkerRepo.stores()
+	s.ProjectMarks = r
+	s.CreditArbitration = r
+	return s
 }
 
 func TestCreditFailoverMultiAccountRespectsProjectMarks(t *testing.T) {
@@ -243,7 +256,7 @@ func TestCreditFailoverMultiAccountRespectsProjectMarks(t *testing.T) {
 				},
 			}}
 			worker := &failoverMarkedProjectRepo{failoverStubWorkerRepo: repo, project: tc.project}
-			svc := newTestService(failoverStubTx{}, worker, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+			svc := newTestService(failoverStubTx{}, worker.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 			if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 				t.Fatalf("RunCreditFailoverTick: %v", err)
 			}

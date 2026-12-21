@@ -17,29 +17,29 @@ type loadedHandoffContext struct {
 
 func loadHandoffContext(
 	ctx context.Context,
-	rescueRepo workerports.CreditRescueRepository,
+	ctxRepo workerports.CreditHandoffContextRepository,
 	sessionID, agentID int64,
 	now time.Time,
 ) loadedHandoffContext {
-	if rescueRepo == nil {
+	if ctxRepo == nil {
 		return loadedHandoffContext{}
 	}
 	var loaded loadedHandoffContext
-	if inv, err := rescueRepo.BuildSessionThreadInventory(ctx, sessionID, agentID, now); err == nil {
+	if inv, err := ctxRepo.BuildSessionThreadInventory(ctx, sessionID, agentID, now); err == nil {
 		loaded.threads = inv
 	}
-	if l, err := rescueRepo.ListAliveSpawnedSessions(ctx, sessionID); err == nil {
+	if l, err := ctxRepo.ListAliveSpawnedSessions(ctx, sessionID); err == nil {
 		loaded.launched = l
 	}
 	return loaded
 }
 
-func resolveRescueOriginalContext(ctx context.Context, rescueRepo workerports.CreditRescueRepository, sess workerports.CreditSession) (string, string) {
+func resolveRescueOriginalContext(ctx context.Context, ctxRepo workerports.CreditHandoffContextRepository, sess workerports.CreditSession) (string, string) {
 	role, brief := sess.Role, sess.LaunchBrief
-	if rescueRepo == nil {
+	if ctxRepo == nil {
 		return role, brief
 	}
-	resolvedRole, resolvedBrief, err := rescueRepo.ResolveHandoffOriginalContext(ctx, sess.SessionID)
+	resolvedRole, resolvedBrief, err := ctxRepo.ResolveHandoffOriginalContext(ctx, sess.SessionID)
 	if err != nil {
 		return role, brief
 	}
@@ -61,7 +61,7 @@ func (s *Service) buildRescueHandoffInstruction(
 	targetTool, targetModel, reasoning string,
 	now time.Time,
 ) string {
-	loaded := loadHandoffContext(ctx, s.stores.CreditRescue, sess.SessionID, sess.AgentID, now)
+	loaded := loadHandoffContext(ctx, s.stores.CreditHandoffCtx, sess.SessionID, sess.AgentID, now)
 
 	choice := &domain.HandoffChoice{
 		Tool: targetTool,
@@ -75,7 +75,7 @@ func (s *Service) buildRescueHandoffInstruction(
 		choice.Reasoning = &r
 	}
 	oldLabel := fmt.Sprintf("%s@%s#%s", sess.AgentName, sess.MachineName, sess.Code)
-	originalRole, originalBrief := resolveRescueOriginalContext(ctx, s.stores.CreditRescue, sess)
+	originalRole, originalBrief := resolveRescueOriginalContext(ctx, s.stores.CreditHandoffCtx, sess)
 	return domain.BuildSuccessorInstruction(domain.HandoffInstructionInput{
 		Requester:      "Odea",
 		OldSession:     oldLabel,

@@ -11,7 +11,6 @@ import (
 )
 
 type noAgentWorkerRepo struct {
-	testAllWorkerPorts
 	threads   []workerports.ThreadPresence
 	closed    []int64
 	stopped   []string
@@ -43,6 +42,14 @@ func (r *noAgentWorkerRepo) StopThreadWakeups(_ context.Context, _ int64, reason
 	return r.wakeups, nil
 }
 
+func (r *noAgentWorkerRepo) GetThreadAudience(_ context.Context, _ int64) (workerports.ThreadAudience, error) {
+	return workerports.ThreadAudience{}, nil
+}
+
+func (r *noAgentWorkerRepo) InsertBreadcrumb(_ context.Context, _ int64, _, _ *int64, _, _ string, _ *int64, _ time.Time) (int64, error) {
+	return 0, nil
+}
+
 func (r *noAgentWorkerRepo) InsertSystemMessage(_ context.Context, _ int64, content, event string, data []byte, _, _ *int64, _ time.Time) (int64, bool, error) {
 	r.lines = append(r.lines, content)
 	r.events = append(r.events, event)
@@ -63,7 +70,7 @@ func TestSweepThreadsWithoutAgentClosesAndNamesCancelledWakeups(t *testing.T) {
 	}
 	svc := &Service{
 		tx:     stubTxManager{},
-		stores: Stores{ThreadFreshness: repo, ThreadOutputs: repo},
+		stores: Stores{AgentlessThreads: repo, ThreadOutputs: repo},
 		cfg:    Config{NoAgentCloseAfter: domain.NoAgentCloseAfter},
 	}
 	n, evs, err := svc.sweepThreadsWithoutAgent(context.Background(), now)

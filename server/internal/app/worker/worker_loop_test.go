@@ -10,10 +10,8 @@ import (
 	"time"
 )
 
-// lockStubWorkerRepo releases or holds its advisory lock on demand; every other
-// repository method stays unimplemented because the tested paths never reach it.
+// lockStubWorkerRepo implements LockRepository only.
 type lockStubWorkerRepo struct {
-	testAllWorkerPorts
 	acquired bool
 	onLock   func()
 }
@@ -28,10 +26,10 @@ func (r *lockStubWorkerRepo) WithAdvisoryLock(_ context.Context, _ int64, fn fun
 	return true, fn(context.Background())
 }
 
-func newLoopTestService(t *testing.T, repo testAllWorkerPorts, buf *bytes.Buffer) *Service {
+func newLoopTestService(t *testing.T, repo *lockStubWorkerRepo, buf *bytes.Buffer) *Service {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(buf, nil))
-	return newTestService(nil, repo, nil, nil, nil, logger, Config{DisableSweeper: true})
+	return newTestService(nil, Stores{Locks: repo}, nil, nil, nil, logger, Config{DisableSweeper: true})
 }
 
 func TestServiceRunShutsDownCleanly(t *testing.T) {
@@ -47,7 +45,7 @@ func TestServiceRunShutsDownCleanly(t *testing.T) {
 			once.Do(func() { close(ticked) })
 		},
 	}
-	svc := newTestService(nil, repo, nil, nil, nil, slog.New(slog.DiscardHandler), Config{
+	svc := newTestService(nil, Stores{Locks: repo}, nil, nil, nil, slog.New(slog.DiscardHandler), Config{
 		FastInterval:    5 * time.Millisecond,
 		SweeperInterval: 5 * time.Millisecond,
 		StaggerLoops:    false,

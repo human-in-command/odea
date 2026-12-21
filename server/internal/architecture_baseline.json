@@ -296,14 +296,9 @@
     "ui.UIRecentRepository": 7,
     "ui.UIThreadSettingsRepository": 10,
     "ui.UIVisibilityRepository": 9,
-    "ui.ViewsRepository": 7,
-    "worker.CleanupRepository": 9,
-    "worker.CreditFailoverReadRepository": 10,
-    "worker.CreditRescueRepository": 9,
-    "worker.HandoffSweepRepository": 7,
-    "worker.ThreadFreshnessRepository": 7
+    "ui.ViewsRepository": 7
   },
-  "ports_oversized_interfaces_count": 67,
+  "ports_oversized_interfaces_count": 62,
   "server_regexp_calls": {
     "server/internal/adapters/httpapi/auth/handlers_onboarding.go": 4,
     "server/internal/adapters/httpapi/content/handlers_content_attachments_media.go": 2,

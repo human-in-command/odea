@@ -29,7 +29,7 @@ func TestTurnCutSessionMovesOrWaits(t *testing.T) {
 		// The source account shows no measured limit: the turn cut alone says it.
 		repo.quotas[1] = repo.quotas[1][1:]
 		mutate(repo)
-		svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+		svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 		if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 			t.Fatalf("RunCreditFailoverTick: %v", err)
 		}

@@ -289,7 +289,7 @@ func (s *Service) tryRescueExpiredHandoff(ctx context.Context, h workerports.Act
 }
 
 func (s *Service) sweepPendingInvitations(ctx context.Context, now time.Time) (int, []pendingThreadEvent, error) {
-	due, err := s.stores.Cleanup.ListDuePendingInvitations(ctx, now)
+	due, err := s.stores.AccessExpiry.ListDuePendingInvitations(ctx, now)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -300,7 +300,7 @@ func (s *Service) sweepPendingInvitations(ctx context.Context, now time.Time) (i
 	for _, inv := range due {
 		var expired bool
 		err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-			ok, err := s.stores.Cleanup.ExpirePendingInvitation(txCtx, inv.ID, now)
+			ok, err := s.stores.AccessExpiry.ExpirePendingInvitation(txCtx, inv.ID, now)
 			if err != nil || !ok {
 				return err
 			}
@@ -340,7 +340,7 @@ func (s *Service) sweepPendingInvitations(ctx context.Context, now time.Time) (i
 }
 
 func (s *Service) sweepExpiredAvailabilities(ctx context.Context, now time.Time) (int, []pendingThreadEvent, error) {
-	expiredRows, err := s.stores.Cleanup.ListExpiredAvailabilities(ctx, now)
+	expiredRows, err := s.stores.AccessExpiry.ListExpiredAvailabilities(ctx, now)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -355,7 +355,7 @@ func (s *Service) sweepExpiredAvailabilities(ctx context.Context, now time.Time)
 		)
 		err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 			var txErr error
-			tids, done, txErr = s.stores.Cleanup.ExpireAvailability(txCtx, av, now)
+			tids, done, txErr = s.stores.AccessExpiry.ExpireAvailability(txCtx, av, now)
 			return txErr
 		})
 		if err != nil {

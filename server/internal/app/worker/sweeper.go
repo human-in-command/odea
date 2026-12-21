@@ -411,13 +411,13 @@ func (s *Service) settleOrphanLaunch(ctx context.Context, act workerports.Orphan
 			return err
 		}
 	}
-	_, _, err := s.stores.HandoffSweep.AbandonHandoffByLaunchAction(ctx, act.ID, "Successor launch expired: "+reason, now)
+	_, _, err := s.stores.HandoffActionSweep.AbandonHandoffByLaunchAction(ctx, act.ID, "Successor launch expired: "+reason, now)
 	return err
 }
 
 // settleOrphanTerminate marks the handoff end failed and reports the failed termination.
 func (s *Service) settleOrphanTerminate(ctx context.Context, act workerports.OrphanAction, reason string, now time.Time) error {
-	if err := s.stores.HandoffSweep.MarkHandoffEndFailedByAction(ctx, act.ID); err != nil {
+	if err := s.stores.HandoffActionSweep.MarkHandoffEndFailedByAction(ctx, act.ID); err != nil {
 		return err
 	}
 	if act.OriginThreadID == nil {

@@ -30,7 +30,7 @@ func TestCreditFailoverKeepsTheLaunchLevel(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo, eph := failoverScenario(now)
 			repo.creditSess[1][0].LaunchParams = []byte(tc.launch)
-			svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+			svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 			if _, err := svc.RunCreditFailoverTick(context.Background()); err != nil {
 				t.Fatalf("RunCreditFailoverTick: %v", err)
 			}

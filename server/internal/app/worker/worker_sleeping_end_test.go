@@ -71,7 +71,7 @@ func TestRunEndWithoutThreadTick_SleepingCandidateWarnsWithoutBreadcrumb(t *test
 		activeThreadSessionID: map[int64]bool{},
 		endPromptAt:           map[int64]*time.Time{},
 	}
-	svc := newTestService(stubTxManager{}, repo, bus, nil, clk, logger, Config{})
+	svc := newTestService(stubTxManager{}, repo.stores(), bus, nil, clk, logger, Config{})
 	svc.SetWarmHibernateOrchestrator(&fakeWarmHibernateOrchestrator{})
 
 	if n, err := svc.RunEndWithoutThreadTick(ctx); err != nil || n != 1 {
@@ -111,7 +111,7 @@ func TestRunEndWithoutThreadTick_SleepingCandidateEndedAfterGrace(t *testing.T) 
 		endPromptAt:           map[int64]*time.Time{401: ptrTo(t0)},
 	}
 	orch := &fakeWarmHibernateOrchestrator{moved: true}
-	svc := newTestService(stubTxManager{}, repo, bus, nil, clk, logger, Config{})
+	svc := newTestService(stubTxManager{}, repo.stores(), bus, nil, clk, logger, Config{})
 	svc.SetWarmHibernateOrchestrator(orch)
 
 	clk.now = t0.Add(31 * time.Minute)
@@ -148,7 +148,7 @@ func TestRunEndWithoutThreadTick_SleepingWakeUpWins(t *testing.T) {
 		endPromptAt:           map[int64]*time.Time{401: ptrTo(t0)},
 	}
 	orch := &fakeWarmHibernateOrchestrator{moved: false}
-	svc := newTestService(stubTxManager{}, repo, bus, nil, clk, logger, Config{})
+	svc := newTestService(stubTxManager{}, repo.stores(), bus, nil, clk, logger, Config{})
 	svc.SetWarmHibernateOrchestrator(orch)
 
 	if n, err := svc.RunEndWithoutThreadTick(ctx); err != nil || n != 0 {
@@ -175,7 +175,7 @@ func TestRunEndWithoutThreadTick_SleepingWithoutOrchestratorIsSkipped(t *testing
 		activeThreadSessionID: map[int64]bool{},
 		endPromptAt:           map[int64]*time.Time{401: ptrTo(t0)},
 	}
-	svc := newTestService(stubTxManager{}, repo, bus, nil, clk, logger, Config{})
+	svc := newTestService(stubTxManager{}, repo.stores(), bus, nil, clk, logger, Config{})
 
 	if n, err := svc.RunEndWithoutThreadTick(ctx); err != nil || n != 0 {
 		t.Fatalf("no-orchestrator tick: n=%d err=%v", n, err)

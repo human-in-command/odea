@@ -110,15 +110,19 @@ type SweptPermissionRequest struct {
 	State     string
 }
 
-// ThreadFreshnessRepository closes stale or agentless threads and archives old closed threads.
+// ThreadFreshnessRepository closes stale threads and archives old closed threads.
 type ThreadFreshnessRepository interface {
 	ListThreadsDueForColdClose(ctx context.Context, cutoff time.Time) ([]FreshnessThread, error)
 	ColdCloseThread(ctx context.Context, threadID int64, cutoff, now time.Time) (bool, error)
+	ListThreadsDueForArchive(ctx context.Context, cutoff time.Time) ([]FreshnessThread, error)
+	ArchiveThread(ctx context.Context, threadID int64, now time.Time) (bool, error)
+}
+
+// AgentlessThreadRepository closes threads with no remaining live agents and stops their wakeups.
+type AgentlessThreadRepository interface {
 	ListThreadPresenceFacts(ctx context.Context, onlyThreadID int64) ([]ThreadPresence, error)
 	CloseThreadNoAgent(ctx context.Context, threadID int64, now time.Time) (bool, error)
 	StopThreadWakeups(ctx context.Context, threadID int64, reason string, now time.Time) ([]domain.CancelledWakeup, error)
-	ListThreadsDueForArchive(ctx context.Context, cutoff time.Time) ([]FreshnessThread, error)
-	ArchiveThread(ctx context.Context, threadID int64, now time.Time) (bool, error)
 }
 
 // SessionExpiryRepository expires idle sessions and removes them from threads.
@@ -129,8 +133,6 @@ type SessionExpiryRepository interface {
 
 // HandoffSweepRepository sweeps overdue active handoffs and pending gentle ends.
 type HandoffSweepRepository interface {
-	AbandonHandoffByLaunchAction(ctx context.Context, actionID int64, reason string, now time.Time) (int64, bool, error)
-	MarkHandoffEndFailedByAction(ctx context.Context, actionID int64) error
 	ListActiveHandoffs(ctx context.Context) ([]ActiveHandoff, error)
 	AbandonHandoff(ctx context.Context, handoffID int64, reason string, now time.Time) (bool, error)
 	SilentlyCancelHandoff(ctx context.Context, handoffID int64, reason string, now time.Time) (bool, error)
@@ -138,16 +140,26 @@ type HandoffSweepRepository interface {
 	CompletePendingHandoffEnd(ctx context.Context, handoffID int64, endMode string, endActionID *int64) (bool, error)
 }
 
-// CleanupRepository sweeps invitations, availabilities, retention rows,
-// unattached attachments, ended-session compactions, and stale permission waits.
+// HandoffActionSweepRepository updates handoffs when orphan launch or end actions expire.
+type HandoffActionSweepRepository interface {
+	AbandonHandoffByLaunchAction(ctx context.Context, actionID int64, reason string, now time.Time) (int64, bool, error)
+	MarkHandoffEndFailedByAction(ctx context.Context, actionID int64) error
+}
+
+// CleanupRepository sweeps retention rows, unattached attachments,
+// ended-session compactions, and stale permission waits.
 type CleanupRepository interface {
-	ListDuePendingInvitations(ctx context.Context, now time.Time) ([]PendingInvitation, error)
-	ExpirePendingInvitation(ctx context.Context, id int64, now time.Time) (bool, error)
-	ListExpiredAvailabilities(ctx context.Context, now time.Time) ([]ExpiredAvailability, error)
-	ExpireAvailability(ctx context.Context, av ExpiredAvailability, now time.Time) ([]int64, bool, error)
 	PurgeOldRecords(ctx context.Context, activityCutoff, authCutoff time.Time, maxRowsPerTable int) (PurgeCounts, error)
 	ArchiveUnattachedAttachments(ctx context.Context, olderThan, now time.Time) (int64, error)
 	CancelCompactionsOfEndedSessions(ctx context.Context, now time.Time) ([]int64, error)
 	ClosePermissionWaitsOfEndedSessions(ctx context.Context, now time.Time) ([]int64, error)
 	SweepPermissionRequests(ctx context.Context, now time.Time) ([]SweptPermissionRequest, error)
+}
+
+// AccessExpiryRepository expires overdue pending invitations and team availabilities.
+type AccessExpiryRepository interface {
+	ListDuePendingInvitations(ctx context.Context, now time.Time) ([]PendingInvitation, error)
+	ExpirePendingInvitation(ctx context.Context, id int64, now time.Time) (bool, error)
+	ListExpiredAvailabilities(ctx context.Context, now time.Time) ([]ExpiredAvailability, error)
+	ExpireAvailability(ctx context.Context, av ExpiredAvailability, now time.Time) ([]int64, bool, error)
 }

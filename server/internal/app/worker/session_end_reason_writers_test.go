@@ -12,13 +12,20 @@ import (
 )
 
 type endWritersWorkerRepoStub struct {
-	testAllWorkerPorts
 	created []domain.Action
 	nextID  int64
 }
 
 func (w *endWritersWorkerRepoStub) FindSpawnActionForSession(_ context.Context, _ int64, _ int64, _ string) (domain.Action, error) {
 	return domain.Action{}, domain.ErrNotFound
+}
+
+func (w *endWritersWorkerRepoStub) ListOpenActions(_ context.Context) ([]workerports.OrphanAction, error) {
+	return nil, nil
+}
+
+func (w *endWritersWorkerRepoStub) FailOrphanAction(_ context.Context, _ int64, _ string, _ []byte, _ time.Time) (bool, error) {
+	return false, nil
 }
 
 func (w *endWritersWorkerRepoStub) CreateWorkerAction(_ context.Context, a domain.Action) (domain.Action, error) {
@@ -28,12 +35,48 @@ func (w *endWritersWorkerRepoStub) CreateWorkerAction(_ context.Context, a domai
 	return a, nil
 }
 
+func (w *endWritersWorkerRepoStub) ListActiveHandoffs(_ context.Context) ([]workerports.ActiveHandoff, error) {
+	return nil, nil
+}
+
+func (w *endWritersWorkerRepoStub) AbandonHandoff(_ context.Context, _ int64, _ string, _ time.Time) (bool, error) {
+	return false, nil
+}
+
+func (w *endWritersWorkerRepoStub) SilentlyCancelHandoff(_ context.Context, _ int64, _ string, _ time.Time) (bool, error) {
+	return false, nil
+}
+
+func (w *endWritersWorkerRepoStub) ListPendingHandoffEnds(_ context.Context) ([]workerports.PendingHandoffEnd, error) {
+	return nil, nil
+}
+
 func (w *endWritersWorkerRepoStub) CompletePendingHandoffEnd(_ context.Context, _ int64, _ string, _ *int64) (bool, error) {
 	return true, nil
 }
 
+func (w *endWritersWorkerRepoStub) ListThreadlessSessions(_ context.Context) ([]workerports.ThreadlessSession, error) {
+	return nil, nil
+}
+
+func (w *endWritersWorkerRepoStub) SetSessionWithoutThreadWarnedAt(_ context.Context, _ int64, _ time.Time) (bool, error) {
+	return false, nil
+}
+
 func (w *endWritersWorkerRepoStub) ClearSessionWithoutThreadWarnedAt(_ context.Context, _ int64) error {
 	return nil
+}
+
+func (w *endWritersWorkerRepoStub) ClearWithoutThreadWarnedForActiveThreadSessions(_ context.Context) error {
+	return nil
+}
+
+func (w *endWritersWorkerRepoStub) GetThreadAudience(_ context.Context, _ int64) (workerports.ThreadAudience, error) {
+	return workerports.ThreadAudience{}, nil
+}
+
+func (w *endWritersWorkerRepoStub) InsertBreadcrumb(_ context.Context, _ int64, _, _ *int64, _, _ string, _ *int64, _ time.Time) (int64, error) {
+	return 0, nil
 }
 
 func (w *endWritersWorkerRepoStub) InsertSystemMessage(_ context.Context, _ int64, _, _ string, _ []byte, _, _ *int64, _ time.Time) (int64, bool, error) {
@@ -56,7 +99,12 @@ func TestWorkerTerminateCreatorsWriteClosedEndReason(t *testing.T) {
 	}
 
 	wRepo := &endWritersWorkerRepoStub{}
-	wSvc := newTestService(stubTxManager{}, wRepo, nil, nil, &stubClock{now: now}, nil, Config{})
+	wSvc := newTestService(stubTxManager{}, Stores{
+		Actions:            wRepo,
+		HandoffSweep:       wRepo,
+		ThreadlessSessions: wRepo,
+		ThreadOutputs:      wRepo,
+	}, nil, nil, &stubClock{now: now}, nil, Config{})
 
 	var act domain.Action
 	var done bool
