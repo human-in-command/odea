@@ -9,7 +9,6 @@ package delivery
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -118,7 +117,7 @@ func TestPendingAckMessageIsNeverWrittenAgain(t *testing.T) {
 				t.Fatalf("after entry: acking %v, toAck %q", s.acking, s.toAck)
 			}
 			l.Deposit(s, []json.RawMessage{item(10, 35, "S"), item(12, 35, "S")})
-			if len(f.depositedList) != 2 || f.msgs[1]["id"] != "12" {
+			if len(f.depositedList) != 2 || f.msgs[1] == nil || f.msgs[1].ID != "12" {
 				t.Fatalf("read, not acknowledged: writes %v", f.msgs)
 			}
 			// Acknowledged: nothing left kept aside.
@@ -182,7 +181,7 @@ func TestRealFailureRetryIsNotDelayedByTheLongPoll(t *testing.T) {
 	var ids []string
 	for _, m := range bad.msgs {
 		if m != nil {
-			ids = append(ids, fmt.Sprint(m["id"]))
+			ids = append(ids, m.ID)
 		}
 	}
 	if strings.Join(ids, ",") != "10,11" || sb.failingNow {

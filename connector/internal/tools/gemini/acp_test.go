@@ -468,7 +468,7 @@ func TestFullACPCycleLaunchMidTurnDeliveryAndTermination(t *testing.T) {
 	}
 	defer liv.Close()
 
-	if err := liv.Deliver("[msg 201] Es-tu bloquée ?", map[string]any{"id": "201", "fil": "10"}); err != nil {
+	if err := liv.Deliver("[msg 201] Es-tu bloquée ?", &contract.DeliveryMessage{ID: "201", Thread: "10"}); err != nil {
 		t.Fatal(err)
 	}
 	a.jobs.Wait()
@@ -506,7 +506,7 @@ func TestFullACPCycleLaunchMidTurnDeliveryAndTermination(t *testing.T) {
 	srv.blockTurn = unblock
 	srv.mu.Unlock()
 
-	if err := liv.Deliver("[msg 301] Tour long", map[string]any{"id": "301", "fil": "10"}); err != nil {
+	if err := liv.Deliver("[msg 301] Tour long", &contract.DeliveryMessage{ID: "301", Thread: "10"}); err != nil {
 		t.Fatal(err)
 	}
 	// Wait until prompt 301 has entered the in-memory server.
@@ -530,7 +530,7 @@ func TestFullACPCycleLaunchMidTurnDeliveryAndTermination(t *testing.T) {
 	if _, _, inProgress := liv.(contract.CurrentTurn).CurrentTurn(); inProgress {
 		t.Fatal("TourEnCours encore vrai alors que PostInvocation est en place")
 	}
-	if err := liv.Deliver("[msg 302] Urgent en plein tour", map[string]any{"id": "302", "fil": "10"}); err != nil {
+	if err := liv.Deliver("[msg 302] Urgent en plein tour", &contract.DeliveryMessage{ID: "302", Thread: "10"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -611,7 +611,7 @@ func TestResumeOldPrintSessionInACPAndPurgedSession(t *testing.T) {
 	}
 	defer liv.Close()
 
-	if err := liv.Deliver("[msg 500] Reprise en ACP", map[string]any{"id": "500", "fil": "10"}); err != nil {
+	if err := liv.Deliver("[msg 500] Reprise en ACP", &contract.DeliveryMessage{ID: "500", Thread: "10"}); err != nil {
 		t.Fatal(err)
 	}
 	a.jobs.Wait()
@@ -634,7 +634,7 @@ func TestResumeOldPrintSessionInACPAndPurgedSession(t *testing.T) {
 	srv.unknownOnes[oldPConv] = true
 	srv.mu.Unlock()
 
-	if err := liv.Deliver("[msg 501] Après purge", map[string]any{"id": "501", "fil": "10"}); err != nil {
+	if err := liv.Deliver("[msg 501] Après purge", &contract.DeliveryMessage{ID: "501", Thread: "10"}); err != nil {
 		t.Fatal(err)
 	}
 	a.jobs.Wait()
@@ -858,7 +858,7 @@ func TestACPSteeringDuringBackgroundTaskAfterFinished(t *testing.T) {
 	}
 	defer liv.Close()
 
-	if err := liv.Deliver("[msg 17] Où ça en est ?", map[string]any{"id": "17", "fil": "10"}); err != nil {
+	if err := liv.Deliver("[msg 17] Où ça en est ?", &contract.DeliveryMessage{ID: "17", Thread: "10"}); err != nil {
 		t.Fatal(err)
 	}
 	<-prompt2Seen
@@ -869,7 +869,7 @@ func TestACPSteeringDuringBackgroundTaskAfterFinished(t *testing.T) {
 	if occ, ok, err := a.ReadTurnState(loc); err != nil || !ok || !occ {
 		t.Fatalf("LireEtatDuTour pendant pas actif du prompt n°2 : occ=%v ok=%v err=%v", occ, ok, err)
 	}
-	if err := liv.Deliver("[msg 18] Complément en plein pas", map[string]any{"id": "18", "fil": "10"}); err != nil {
+	if err := liv.Deliver("[msg 18] Complément en plein pas", &contract.DeliveryMessage{ID: "18", Thread: "10"}); err != nil {
 		t.Fatal(err)
 	}
 	svc := &fakeShimService{agent: a}
@@ -1001,14 +1001,14 @@ func TestDoubleACPSteeringDuringBackgroundTask(t *testing.T) {
 	}
 	defer liv.Close()
 
-	if err := liv.Deliver("PING-1", map[string]any{"id": "61", "fil": "42"}); err != nil {
+	if err := liv.Deliver("PING-1", &contract.DeliveryMessage{ID: "61", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	<-prompt2Seen
 
 	// Prompt #2 has NOT returned yet (sleep 90 is still running), but PING-2A must
 	// trigger the 2nd steering at once!
-	if err := liv.Deliver("PING-2A", map[string]any{"id": "62", "fil": "42"}); err != nil {
+	if err := liv.Deliver("PING-2A", &contract.DeliveryMessage{ID: "62", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	<-prompt3Seen
@@ -1018,7 +1018,7 @@ func TestDoubleACPSteeringDuringBackgroundTask(t *testing.T) {
 	// Even when step 16 (`PLANNER_RESPONSE` without tool_calls) appears on disk just
 	// before the injected step, `16 <= 16` keeps `busyForDelivery` true: PING-2C
 	// does NOT send a 4th concurrent session/prompt and goes through PostInvocation!
-	if err := liv.Deliver("PING-2B", map[string]any{"id": "63", "fil": "42"}); err != nil {
+	if err := liv.Deliver("PING-2B", &contract.DeliveryMessage{ID: "63", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	svc := &fakeShimService{agent: a}
@@ -1038,7 +1038,7 @@ func TestDoubleACPSteeringDuringBackgroundTask(t *testing.T) {
 	if !a.busyForDelivery(convObj) {
 		t.Fatal("occupePourLivraison faux juste après injection PostInvocation (force_continue)")
 	}
-	if err := liv.Deliver("PING-2C", map[string]any{"id": "64", "fil": "42"}); err != nil {
+	if err := liv.Deliver("PING-2C", &contract.DeliveryMessage{ID: "64", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	// The next PostInvocation during the continued step consumes PING-2C cleanly.
@@ -1224,14 +1224,14 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 
 	// 2. Sending 901: while it is in flight before any session/update, Entrees() MUST
 	//    be empty, and a duplicate Deliver(901) must be ignored.
-	if err := liv.Deliver("MSG-901", map[string]any{"id": "901", "fil": "43"}); err != nil {
+	if err := liv.Deliver("MSG-901", &contract.DeliveryMessage{ID: "901", Thread: "43"}); err != nil {
 		t.Fatal(err)
 	}
 	<-prompt2FailureSeen
 	if pre := liv.(contract.Entered).Entered(); len(pre) != 0 {
 		t.Fatalf("accusé prématuré avant confirmation ACP : %v", pre)
 	}
-	if err := liv.Deliver("MSG-901", map[string]any{"id": "901", "fil": "43"}); err != nil {
+	if err := liv.Deliver("MSG-901", &contract.DeliveryMessage{ID: "901", Thread: "43"}); err != nil {
 		t.Fatal(err)
 	}
 	// Trigger the 429 error on prompt 2: remettreEnFile puts 901 back at the head and
@@ -1248,7 +1248,7 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 
 	// 3. Send 902 as steering of prompt 3: prompt 3 yields with `errorOnSteer`
 	//    (-32800 cancelled), but 901 must NEVER be stacked again nor duplicated!
-	if err := liv.Deliver("MSG-902", map[string]any{"id": "902", "fil": "43"}); err != nil {
+	if err := liv.Deliver("MSG-902", &contract.DeliveryMessage{ID: "902", Thread: "43"}); err != nil {
 		t.Fatal(err)
 	}
 	<-prompt4SteerSeen
@@ -1286,7 +1286,7 @@ func TestAsyncPromptFailureRequeueSteeringErrorAndRelayEviction(t *testing.T) {
 	a.mu.Unlock()
 	a.persist()
 
-	if err := liv.Deliver("MSG-903", map[string]any{"id": "903", "fil": "43"}); err != nil {
+	if err := liv.Deliver("MSG-903", &contract.DeliveryMessage{ID: "903", Thread: "43"}); err != nil {
 		t.Fatal(err)
 	}
 	<-prompt5EvictionSeen
@@ -1496,7 +1496,7 @@ func TestCutACPTurnWithoutTranscriptClosureDoesNotLockSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer liv.Close()
-	if err := liv.Deliver("MSG-21", map[string]any{"id": "21", "fil": "10"}); err != nil {
+	if err := liv.Deliver("MSG-21", &contract.DeliveryMessage{ID: "21", Thread: "10"}); err != nil {
 		t.Fatal(err)
 	}
 	select {

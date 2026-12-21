@@ -139,7 +139,7 @@ func TestBackgroundWakePrintFallbacks(t *testing.T) {
 	b, cli, _ := bgBench(t)
 	cli.response = func([]string) (int, string) { return 1, "erreur" }
 	l := b.delivery(bgKey, filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("un message pour la session", map[string]any{"id": 40}); err != nil {
+	if err := l.Deliver("un message pour la session", &contract.DeliveryMessage{ID: "40"}); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
@@ -178,7 +178,7 @@ func TestBackgroundWakeCopy(t *testing.T) {
 		return 0, ""
 	}
 	l := b.delivery(bgKey, filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("un message pour la session", map[string]any{"id": 41}); err != nil {
+	if err := l.Deliver("un message pour la session", &contract.DeliveryMessage{ID: "41"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)
@@ -205,7 +205,7 @@ func TestWakeLiveConversationNothingLaunched(t *testing.T) {
 		[]byte(`{"pid": 4242, "sessionId": "`+bgKey+`", "procStart": "1"}`), 0o600)
 	b.m.put(4242, true)
 	l := b.delivery(bgKey, filepath.Join(t.TempDir(), "ancienne.sock"))
-	if err := l.Deliver("un message pour la session", map[string]any{"id": 42}); err != nil {
+	if err := l.Deliver("un message pour la session", &contract.DeliveryMessage{ID: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)
@@ -220,7 +220,7 @@ func TestBackgroundWakeTranscriptMissing(t *testing.T) {
 	b, cli, transcript := bgBench(t)
 	os.Remove(transcript)
 	l := b.delivery(bgKey, filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("un message pour la session", map[string]any{"id": 43}); err != nil {
+	if err := l.Deliver("un message pour la session", &contract.DeliveryMessage{ID: "43"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)
@@ -251,7 +251,7 @@ func TestWakeLinkedConversationAlwaysP(t *testing.T) {
 	b.c.lmu.Lock()
 	b.c.byKey(key).Name, b.c.byKey(key).RemoteControl = "terminal", true
 	b.c.lmu.Unlock()
-	if err := l.Deliver("un message pour la session", map[string]any{"id": 44}); err != nil {
+	if err := l.Deliver("un message pour la session", &contract.DeliveryMessage{ID: "44"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)
@@ -277,7 +277,7 @@ func TestBackgroundWakeOldEntry(t *testing.T) {
 	os.WriteFile(filepath.Join(d, "state.json"), []byte(`{"name": "agora-55-expert-agora", "state": "blocked",
 		"respawnFlags": ["--permission-mode", "bypassPermissions", "-n", "agora-55-expert-agora", "--remote-control", "--model", "claude-sonnet-5-5"]}`), 0o600)
 	l := b.delivery(bgKey, filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("un message pour la session", map[string]any{"id": 45}); err != nil {
+	if err := l.Deliver("un message pour la session", &contract.DeliveryMessage{ID: "45"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)
@@ -339,7 +339,7 @@ func TestBackgroundWakeRmRefused(t *testing.T) {
 	b, cli, transcript := bgBench(t)
 	stoppedJob(t, b, cli, transcript, 1)
 	l := b.delivery(bgKey, filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("un message pour la session", map[string]any{"id": 49}); err != nil {
+	if err := l.Deliver("un message pour la session", &contract.DeliveryMessage{ID: "49"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)
@@ -401,7 +401,7 @@ func TestWakeLiveConversationNeverRm(t *testing.T) {
 		[]byte(`{"pid": 4242, "sessionId": "`+bgKey+`", "procStart": "1"}`), 0o600)
 	b.m.put(4242, true)
 	l := b.delivery(bgKey, filepath.Join(t.TempDir(), "ancienne.sock"))
-	if err := l.Deliver("un message pour la session", map[string]any{"id": 51}); err != nil {
+	if err := l.Deliver("un message pour la session", &contract.DeliveryMessage{ID: "51"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)
@@ -473,7 +473,7 @@ func TestFailedWakeIsSummedUpInTheLog(t *testing.T) {
 		return 0, ""
 	}
 	l := b.delivery(bgKey, filepath.Join(t.TempDir(), "gone.sock"))
-	if err := l.Deliver("a message", map[string]any{"id": 41}); err != nil {
+	if err := l.Deliver("a message", &contract.DeliveryMessage{ID: "41"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)

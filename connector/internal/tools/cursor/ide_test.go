@@ -458,14 +458,14 @@ func TestIDEDeliveryByStopAndPostToolUse(t *testing.T) {
 	i, m := newTrialIDE(t)
 	writeSession(mailboxOf(i.mailboxes, ideConv), "controlwindows-cursor-ide")
 	l := openIDEDelivery(t, i)
-	if err := l.Deliver("[fil 12] emma : tu peux relire ?", map[string]any{"id": "m-81"}); err != nil {
+	if err := l.Deliver("[fil 12] emma : tu peux relire ?", &contract.DeliveryMessage{ID: "m-81"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := l.Deliver("[fil 12] emma : merci", map[string]any{"id": "m-82"}); err != nil {
+	if err := l.Deliver("[fil 12] emma : merci", &contract.DeliveryMessage{ID: "m-82"}); err != nil {
 		t.Fatal(err)
 	}
 	// Dropped again (same id): never duplicated.
-	l.Deliver("[fil 12] emma : tu peux relire ?", map[string]any{"id": "m-81"})
+	l.Deliver("[fil 12] emma : tu peux relire ?", &contract.DeliveryMessage{ID: "m-81"})
 	v, _ := execute(t, i, "stop", ideStopInput, nil, &fakeService{})
 	f := v.FollowupMessage
 	if strings.Count(f, "tu peux relire") != 1 || !strings.Contains(f, "merci") ||
@@ -482,7 +482,7 @@ func TestIDEDeliveryByStopAndPostToolUse(t *testing.T) {
 	if v, n := execute(t, i, "stop", ideStopInput, nil, &fakeService{}); n != 0 {
 		t.Fatalf("plus rien à livrer : %+v", v)
 	}
-	l.Deliver("[fil 12] emma : encore une", map[string]any{"id": "m-83"})
+	l.Deliver("[fil 12] emma : encore une", &contract.DeliveryMessage{ID: "m-83"})
 	v, _ = execute(t, i, "apres-outil", idePromptInput, nil, &fakeService{})
 	if !strings.Contains(v.AdditionalContext, "encore une") {
 		t.Fatalf("postToolUse : %+v", v)
@@ -500,7 +500,7 @@ func TestIDEDeliveryByStopAndPostToolUse(t *testing.T) {
 func TestIDEDeliveryUnsubscribedNothingGoesOut(t *testing.T) {
 	i, _ := newTrialIDE(t)
 	l := openIDEDelivery(t, i)
-	l.Deliver("x", map[string]any{"id": "m-1"})
+	l.Deliver("x", &contract.DeliveryMessage{ID: "m-1"})
 	v, n := execute(t, i, "stop", ideStopInput, nil, &fakeService{unsubscribedSet: map[string]bool{ideConv: true}})
 	if n != 0 {
 		t.Fatalf("désabonnée : %+v", v)
@@ -514,5 +514,20 @@ func TestIDESeveralConversationsPerWindow(t *testing.T) {
 	}
 	if listener, ack, footer := contract.Properties(i); listener || !ack || !footer {
 		t.Fatalf("propriétés %v %v %v", listener, ack, footer)
+	}
+}
+
+func TestIDEDeliveryNoticeNilAndEmptyID(t *testing.T) {
+	i, _ := newTrialIDE(t)
+	l := openIDEDelivery(t, i)
+	if err := l.Deliver("notice nil", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Deliver("notice empty", &contract.DeliveryMessage{Thread: "12"}); err != nil {
+		t.Fatal(err)
+	}
+	u, _, _ := subfolders(l.mailbox)
+	if got := len(jsonFiles(u)); got != 2 {
+		t.Fatalf("unread notices = %d, want 2", got)
 	}
 }

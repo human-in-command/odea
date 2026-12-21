@@ -37,7 +37,7 @@ func TestRaceEndDuringJobRemoval(t *testing.T) {
 		return rm(cmd)
 	}
 	l := b.delivery(bgKey, filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("un message pour la session", map[string]any{"id": 60}); err != nil {
+	if err := l.Deliver("un message pour la session", &contract.DeliveryMessage{ID: "60"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)
@@ -88,7 +88,7 @@ func TestRaceEndDuringLaunch(t *testing.T) {
 		return bg(cmd)
 	}
 	l := b.delivery(bgKey, filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("un message pour la session", map[string]any{"id": 61}); err != nil {
+	if err := l.Deliver("un message pour la session", &contract.DeliveryMessage{ID: "61"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)

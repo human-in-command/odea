@@ -102,7 +102,7 @@ func steerBench(t *testing.T, replay string) (*Agent, *fakeRelay, *relayTurn, *t
 // once a user message of the turn's events carries its marker.
 func TestSteerEntersOnlyWhenTheEventsShowIt(t *testing.T) {
 	_, srv, turn, q, out := steerBench(t, "")
-	if err := q.Deliver("hello there", map[string]any{"id": "191977"}); err != nil {
+	if err := q.Deliver("hello there", &contract.DeliveryMessage{ID: "191977"}); err != nil {
 		t.Fatal(err)
 	}
 	line := srv.next(t)
@@ -136,7 +136,7 @@ func TestSteerEntersOnlyWhenTheEventsShowIt(t *testing.T) {
 // for the next turn.
 func TestSteerNotSeenGoesBackToTheQueue(t *testing.T) {
 	_, srv, turn, q, _ := steerBench(t, "")
-	_ = q.Deliver("late", map[string]any{"id": "7"})
+	_ = q.Deliver("late", &contract.DeliveryMessage{ID: "7"})
 	srv.next(t)
 	srv.hangUp()
 	<-turn.Finished()
@@ -160,7 +160,7 @@ func TestSettledShutsTheEngineDownAndStopsSteering(t *testing.T) {
 		t.Fatalf("terminated: %v", terminated)
 	}
 	mu.Unlock()
-	_ = q.Deliver("after the end", map[string]any{"id": "8"})
+	_ = q.Deliver("after the end", &contract.DeliveryMessage{ID: "8"})
 	eventually(t, "message waits for the next turn", func() bool { return q.Pending() == 1 })
 	if len(srv.got) != 0 {
 		t.Fatal("written after the end of the turn")
@@ -173,7 +173,7 @@ func TestSettledShutsTheEngineDownAndStopsSteering(t *testing.T) {
 // turn is over — seen: entered, never delivered again.
 func TestSteerSentAtTheEndIsDecidedByTheEvents(t *testing.T) {
 	_, srv, turn, q, _ := steerBench(t, "")
-	_ = q.Deliver("at the wire", map[string]any{"id": "9"})
+	_ = q.Deliver("at the wire", &contract.DeliveryMessage{ID: "9"})
 	m := turnspine.MarkersIn(srv.next(t))
 	srv.send(userEvent("message_end", turnspine.HandMarker(m[0].Hand, m[0].IDs)))
 	srv.hangUp() // the connector may not have read the marker line yet
@@ -217,7 +217,7 @@ func TestRedeliveryAfterRestartIsNotSteeredAgain(t *testing.T) {
 	if err := os.WriteFile(out, []byte(seen), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_ = q.Deliver("already there", map[string]any{"id": "55"})
+	_ = q.Deliver("already there", &contract.DeliveryMessage{ID: "55"})
 	if len(srv.got) != 0 {
 		t.Fatal("sent a second time")
 	}
@@ -238,7 +238,7 @@ func TestUnrecordedLineDoesNotStopADelivery(t *testing.T) {
 	if err := os.WriteFile(out, []byte(seen), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_ = q.Deliver("stop now", map[string]any{"id": "55"})
+	_ = q.Deliver("stop now", &contract.DeliveryMessage{ID: "55"})
 	srv.next(t)
 	srv.hangUp()
 	<-turn.Finished()

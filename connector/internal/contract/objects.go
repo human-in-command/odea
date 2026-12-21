@@ -2,7 +2,10 @@
 // by the contract between the connector, the adapters and Odea.
 package contract
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Installation: a tool found on this machine.
 type Installation struct {
@@ -222,7 +225,7 @@ type Signal struct {
 	// (`CLAUDE_JOB_DIR`), from which the `claude` hook shim draws it.
 	Action     int64
 	Job        string
-	RateLimits map[string]any
+	RateLimits json.RawMessage
 }
 
 // PermissionRequest: a permission the tool is waiting for, as the hook shim
@@ -288,18 +291,24 @@ func (s Signal) View() map[string]any {
 	if s.Job != "" {
 		o["job"] = s.Job
 	}
-	if s.RateLimits != nil {
+	if len(s.RateLimits) > 0 {
 		o["rate_limits"] = s.RateLimits
 	}
 	return o
 }
 
+// DeliveryMessage carries the Odea identifiers of a delivered message (`nil`
+// or empty `ID` for a notice from the connector).
+type DeliveryMessage struct {
+	ID     string
+	Thread string
+}
+
 // Delivery: the channel of a session the connector delivers to
-// (`agora_contrat.Livraison`). `msg` carries at least `id` (the number of
-// the message, or nil for a notice from the connector), and `fil` (its
-// thread: the pointer of a cut message). Error of Deliver: *Failure.
+// (`agora_contrat.Livraison`). `msg` carries the message ID and its thread
+// (`nil` or empty `ID` for a notice from the connector). Error of Deliver: *Failure.
 type Delivery interface {
-	Deliver(text string, msg map[string]any) error
+	Deliver(text string, msg *DeliveryMessage) error
 	// Pulse: is the session still alive? (alive, why, endDecided).
 	// endDecided: the end comes from a decision taken BEFORE this pulse (for
 	// example odea/session.terminate already set) — not from a death

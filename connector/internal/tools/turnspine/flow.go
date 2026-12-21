@@ -196,38 +196,6 @@ func RenderReadopted[C BaseConv](c *Core[C], cv C, ev *Persisted, output, errs s
 }
 
 // Done: the turn process has finished.
-// TruthyString formats a truthy scalar boundary value as a string ("" for nil/false/0).
-func TruthyString(v any) string {
-	if v == nil {
-		return ""
-	}
-	switch x := v.(type) {
-	case string:
-		return x
-	case bool:
-		if !x {
-			return ""
-		}
-		return "true"
-	case int:
-		if x == 0 {
-			return ""
-		}
-		return fmt.Sprint(x)
-	case int64:
-		if x == 0 {
-			return ""
-		}
-		return fmt.Sprint(x)
-	case float64:
-		if x == 0 {
-			return ""
-		}
-		return fmt.Sprint(x)
-	default:
-		return fmt.Sprint(x)
-	}
-}
 
 // Done: whether a turn has finished.
 func Done(t Turn) bool {

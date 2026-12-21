@@ -40,12 +40,12 @@ func (m *startsMachine) ProcessStart(pid int) (string, error) {
 
 type fakeDeliverer struct{ sid int64 }
 
-func (l fakeDeliverer) Deliver(string, map[string]any) error { return nil }
-func (l fakeDeliverer) Pulse() (bool, string, bool)          { return true, "", false }
-func (l fakeDeliverer) Refresh(contract.Signal)              {}
-func (l fakeDeliverer) Detail() string                       { return "" }
-func (l fakeDeliverer) SessionID() int64                     { return l.sid }
-func (l fakeDeliverer) Close() error                         { return nil }
+func (l fakeDeliverer) Deliver(string, *contract.DeliveryMessage) error { return nil }
+func (l fakeDeliverer) Pulse() (bool, string, bool)                     { return true, "", false }
+func (l fakeDeliverer) Refresh(contract.Signal)                         {}
+func (l fakeDeliverer) Detail() string                                  { return "" }
+func (l fakeDeliverer) SessionID() int64                                { return l.sid }
+func (l fakeDeliverer) Close() error                                    { return nil }
 
 type shutdown struct {
 	pid   int

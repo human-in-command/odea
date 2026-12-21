@@ -68,7 +68,7 @@ func TestWakeBlockedOnLoginKeepsMessage(t *testing.T) {
 		return code, out
 	}
 	l := b.delivery(bgKey, filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("Où ça en est ? message de Emma", map[string]any{"id": 65036}); err != nil {
+	if err := l.Deliver("Où ça en est ? message de Emma", &contract.DeliveryMessage{ID: "65036"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)
@@ -134,7 +134,7 @@ func TestPrintTurnBlockedOnLogin(t *testing.T) {
 	key := "cse_07LoGiN"
 	b.known("job1", key, t.TempDir())
 	l := b.delivery(key, filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("bonjour, un message assez long pour un marqueur", map[string]any{"id": 9}); err != nil {
+	if err := l.Deliver("bonjour, un message assez long pour un marqueur", &contract.DeliveryMessage{ID: "9"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)

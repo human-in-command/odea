@@ -129,7 +129,7 @@ func TestLaunchAndResumePassProjectMCPServersToACP(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenDelivery: %v", err)
 	}
-	if err := del.Deliver("Follow-up", map[string]any{"id": "m1"}); err != nil {
+	if err := del.Deliver("Follow-up", &contract.DeliveryMessage{ID: "m1"}); err != nil {
 		t.Fatalf("Deliver: %v", err)
 	}
 	a.jobs.Wait()

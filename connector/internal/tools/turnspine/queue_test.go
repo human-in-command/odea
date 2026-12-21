@@ -151,14 +151,14 @@ func TestQueueDeliverDedupsAndEnters(t *testing.T) {
 	h.convs["k"] = &fakeConv{key: "k"}
 	q := NewQueue(h, "k")
 	h.deliv.Keep("k", q)
-	if err := q.Deliver("m1", map[string]any{"id": "1", "fil": "42"}); err != nil {
+	if err := q.Deliver("m1", &contract.DeliveryMessage{ID: "1", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(h.batches) != 1 || len(h.batches[0]) != 1 || h.batches[0][0].ID != "1" {
 		t.Fatalf("one batch of one entry: %+v", h.batches)
 	}
 	// the same id again before Entered() is consumed: not queued again
-	if err := q.Deliver("m1 again", map[string]any{"id": "1", "fil": "42"}); err != nil {
+	if err := q.Deliver("m1 again", &contract.DeliveryMessage{ID: "1", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	if q.Pending() != 0 || len(h.batches) != 1 {
@@ -221,7 +221,7 @@ func TestQueueAckNotDeliveredTwiceAcrossRestart(t *testing.T) {
 	h.deliv.Keep("k", q)
 	q.ResumeAcks()
 	// the server re-delivers the same message after the restart
-	if err := q.Deliver("17 again", map[string]any{"id": "17", "fil": "42"}); err != nil {
+	if err := q.Deliver("17 again", &contract.DeliveryMessage{ID: "17", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	if q.Pending() != 0 || len(h.batches) != 0 {
@@ -232,7 +232,7 @@ func TestQueueAckNotDeliveredTwiceAcrossRestart(t *testing.T) {
 	h2.convs["k"] = &fakeConv{key: "k", acks: []string{"20"}}
 	q2 := NewQueue(h2, "k")
 	h2.deliv.Keep("k", q2)
-	if err := q2.Deliver("20", map[string]any{"id": "20"}); err != nil {
+	if err := q2.Deliver("20", &contract.DeliveryMessage{ID: "20"}); err != nil {
 		t.Fatal(err)
 	}
 	if q2.Pending() != 0 || len(h2.batches) != 0 {
@@ -250,7 +250,7 @@ func TestQueueRequeuesOnFailure(t *testing.T) {
 	h.convs["k"] = &fakeConv{key: "k"}
 	q := NewQueue(h, "k")
 	h.deliv.Keep("k", q)
-	if err := q.Deliver("m", map[string]any{"id": "9"}); err != nil {
+	if err := q.Deliver("m", &contract.DeliveryMessage{ID: "9"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(h.batches) != 1 {
@@ -273,7 +273,7 @@ func TestQueueHonorsTheTurnsOwnRetryFacts(t *testing.T) {
 	h.convs["k"] = &fakeConv{key: "k"}
 	q := NewQueue(h, "k")
 	h.deliv.Keep("k", q)
-	if err := q.Deliver("m", map[string]any{"id": "9"}); err != nil {
+	if err := q.Deliver("m", &contract.DeliveryMessage{ID: "9"}); err != nil {
 		t.Fatal(err)
 	}
 	q.mu.Lock()
@@ -298,7 +298,7 @@ func TestQueueGaveUpDropsBatch(t *testing.T) {
 	h.convs["k"] = &fakeConv{key: "k"}
 	q := NewQueue(h, "k")
 	h.deliv.Keep("k", q)
-	if err := q.Deliver("m", map[string]any{"id": "9", "fil": "42"}); err != nil {
+	if err := q.Deliver("m", &contract.DeliveryMessage{ID: "9", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(h.batches) != 1 {
@@ -312,7 +312,7 @@ func TestQueueGaveUpDropsBatch(t *testing.T) {
 	}
 	// a later deliver works normally again (failures reset, no backoff wait)
 	h.outcome = TurnEntered
-	if err := q.Deliver("m2", map[string]any{"id": "10", "fil": "42"}); err != nil {
+	if err := q.Deliver("m2", &contract.DeliveryMessage{ID: "10", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(h.batches) != 2 || q.Pending() != 0 {
@@ -435,7 +435,7 @@ func TestQueueAckNotDeliveredTwiceAfterEnteredDrained(t *testing.T) {
 	if got := q.Entered(); len(got) != 1 || got[0] != "17" {
 		t.Fatalf("resumed ack missing: %v", got)
 	}
-	if err := q.Deliver("brief from stream", map[string]any{"id": "17", "fil": "42"}); err != nil {
+	if err := q.Deliver("brief from stream", &contract.DeliveryMessage{ID: "17", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	if q.Pending() != 0 || len(h.batches) != 0 {
@@ -443,5 +443,32 @@ func TestQueueAckNotDeliveredTwiceAfterEnteredDrained(t *testing.T) {
 	}
 	if got := q.Entered(); len(got) != 1 || got[0] != "17" {
 		t.Fatalf("entered must still report 17 for server ack: %v", got)
+	}
+}
+
+func TestDeliverMessageNoticeAndEmptyID(t *testing.T) {
+	t.Parallel()
+	h := newFakeHooks()
+	h.convs["k"] = &fakeConv{key: "k"}
+	q := NewQueue(h, "k")
+	if err := q.Deliver("notice nil", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.Deliver("notice empty", &contract.DeliveryMessage{Thread: "42"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.Deliver("msg 99", &contract.DeliveryMessage{ID: "99", Thread: "42"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.Deliver("msg 99 dup", &contract.DeliveryMessage{ID: "99", Thread: "42"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.batches) != 3 {
+		t.Fatalf("batches = %d, want 3: %+v", len(h.batches), h.batches)
+	}
+	if h.batches[0][0].ID != "" || h.batches[0][0].Thread != "" ||
+		h.batches[1][0].ID != "" || h.batches[1][0].Thread != "42" ||
+		h.batches[2][0].ID != "99" || h.batches[2][0].Thread != "42" {
+		t.Fatalf("unexpected batches: %+v", h.batches)
 	}
 }

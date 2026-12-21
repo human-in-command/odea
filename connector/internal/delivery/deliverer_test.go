@@ -14,7 +14,7 @@ import (
 
 type fakeDelivery struct {
 	depositedList []string
-	msgs          []map[string]any // `id` and `fil` of each drop-off
+	msgs          []*contract.DeliveryMessage // `id` and `fil` of each drop-off
 	alive         bool
 	endDecided    bool // termination already decided by an action (not an observed death)
 	closed        bool
@@ -23,7 +23,7 @@ type fakeDelivery struct {
 	err           error // returned by Deliver when set
 }
 
-func (f *fakeDelivery) Deliver(t string, msg map[string]any) error {
+func (f *fakeDelivery) Deliver(t string, msg *contract.DeliveryMessage) error {
 	if f.err != nil {
 		return f.err
 	}
@@ -144,7 +144,7 @@ func TestDelivererServeDepositAck(t *testing.T) {
 	}
 	// each message leaves with its number and its thread (the pointer of a
 	// message the tool would cut).
-	if len(liv.msgs) != 2 || liv.msgs[1]["id"] != "12" || liv.msgs[1]["fil"] != "35" {
+	if len(liv.msgs) != 2 || liv.msgs[1] == nil || liv.msgs[1].ID != "12" || liv.msgs[1].Thread != "35" {
 		t.Errorf("msg : %v", liv.msgs)
 	}
 	last := calls[len(calls)-1]

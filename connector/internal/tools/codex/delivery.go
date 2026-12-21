@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"sync"
 	"time"
 
@@ -82,42 +81,10 @@ func (c *Codex) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (con
 	return c.deliveries.Keep(s.Key, l), nil
 }
 
-func msgIDString(v any) string {
-	if v == nil {
-		return ""
-	}
-	switch x := v.(type) {
-	case string:
-		return x
-	case bool:
-		if x {
-			return "true"
-		}
-		return ""
-	case int:
-		if x == 0 {
-			return ""
-		}
-		return strconv.Itoa(x)
-	case int64:
-		if x == 0 {
-			return ""
-		}
-		return strconv.FormatInt(x, 10)
-	case float64:
-		if x == 0 {
-			return ""
-		}
-		return strconv.FormatFloat(x, 'f', -1, 64)
-	default:
-		return fmt.Sprint(x)
-	}
-}
-
 // clientIdent: the client identifier of a message (`agora-<number>`), or, for a
 // connector notice (without a number), by the hash of its text.
-func clientIdent(text string, rawID any) string {
-	if id := msgIDString(rawID); id != "" {
+func clientIdent(text, id string) string {
+	if id != "" {
 		return "agora-" + state.Safe(id)
 	}
 	h := sha1.Sum([]byte(text))
@@ -125,12 +92,12 @@ func clientIdent(text string, rawID any) string {
 }
 
 // Deliver: contract.Delivery.
-func (l *codexDelivery) Deliver(text string, msg map[string]any) error {
-	var rawID any
+func (l *codexDelivery) Deliver(text string, msg *contract.DeliveryMessage) error {
+	var id string
 	if msg != nil {
-		rawID = msg["id"]
+		id = msg.ID
 	}
-	client := clientIdent(text, rawID)
+	client := clientIdent(text, id)
 	l.mu.Lock()
 	if l.handed[client] {
 		l.mu.Unlock()

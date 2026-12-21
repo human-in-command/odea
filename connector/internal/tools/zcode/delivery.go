@@ -149,25 +149,10 @@ func newDelivery(z *ZCode, s *contract.LocalSession, v contract.Lock, deadS floa
 	return l, nil
 }
 
-func (l *zcodeDelivery) Deliver(text string, msg map[string]any) error {
-	ident := ""
+func (l *zcodeDelivery) Deliver(text string, msg *contract.DeliveryMessage) error {
+	var ident string
 	if msg != nil {
-		switch v := msg["id"].(type) {
-		case string:
-			ident = v
-		case int:
-			if v != 0 {
-				ident = strconv.Itoa(v)
-			}
-		case int64:
-			if v != 0 {
-				ident = strconv.FormatInt(v, 10)
-			}
-		case float64:
-			if v != 0 {
-				ident = strconv.FormatFloat(v, 'f', -1, 64)
-			}
-		}
+		ident = msg.ID
 	}
 	if ident == "" {
 		h := sha1.Sum([]byte(text))
