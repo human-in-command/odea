@@ -11,8 +11,8 @@
 
 import { api, errorBox, h, navigate } from './core/core.js';
 import { tp } from './i18n/i18n-pure.js';
-import { browserSystem } from './machine-connect-pure.js';
-import { connectInline, stopConnect } from './machine-connect.js';
+import { browserSystem } from './machines/machine-connect-pure.js';
+import { connectInline, stopConnect } from './machines/machine-connect.js';
 import { approvalBody, askBody, installLine, launchFailureText, launchedThread, stepViews, toolLink } from './newcomer-guide-pure.js';
 
 // What survives a redraw of the screen: the question being typed, a request in flight, the

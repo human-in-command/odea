@@ -174,7 +174,7 @@ export const SCREENS = [
     id: 'postes',
     route: 'machines',
     formerRoutes: ['postes', 'enrolements', 'enrollments', 'machine-tokens'],
-    module: '../machines.js',
+    module: '../machines/machines.js',
     titleKey: 'nav.postes',
     ariaKey: 'nav.postes',
     nav: true,

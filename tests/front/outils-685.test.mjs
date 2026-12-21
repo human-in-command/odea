@@ -13,7 +13,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const P = await import(fileURLToPath(new URL(
-  '../../web/js/machines-pure.js', import.meta.url)));
+  '../../web/js/machines/machines-pure.js', import.meta.url)));
 
 // The observed shape: demo first (the server sorts by machine), without ZCode.
 const OFFRES = [

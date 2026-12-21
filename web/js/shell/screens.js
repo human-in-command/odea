@@ -14,7 +14,7 @@ import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from '../
 import { tn } from '../i18n/i18n-pure.js';
 import { refreshForYou } from '../for-you.js';
 import { loadThreads, refreshThreads } from '../thread-list.js';
-import { loadMachineScreen } from '../machines.js';
+import { loadMachineScreen } from '../machines/machines.js';
 import { loadSubscriptions } from '../subscriptions/subscriptions.js';
 import { measureRenderedView } from '../core/telemetry.js';
 
