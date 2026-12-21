@@ -25,17 +25,20 @@
  * (`cardAction`): an unchanged card keeps its node, only a new question enters.
  *
  * Pure logic (neither DOM nor network; only imports sessions-pure.js and attachments-pure.js, also
- * pure): unit tests in tests/front/pourtoi-origine.test.mjs, nom-provisoire-535.test.mjs,
- * documents-584.test.mjs, pourtoi-cartes-611.test.mjs, pourtoi-628.test.mjs,
- * pourtoi-choisir-641.test.mjs and pourtoi-en-place-134.test.mjs.
+ * pure): unit tests in tests/front/for-you/for-you-card-author.test.mjs,
+ * tests/front/nom-provisoire-535.test.mjs, tests/front/documents-584.test.mjs,
+ * tests/front/for-you/for-you-cards-stack.test.mjs,
+ * tests/front/for-you/for-you-parts-and-alerts.test.mjs,
+ * tests/front/for-you/for-you-choose-and-send.test.mjs, and
+ * tests/front/for-you/for-you-in-place-updates.test.mjs.
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { initials } from './core/formats-pure.js';
-import { displayName } from './sessions/sessions-pure.js';
-import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from './participants/agent-name-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { initials } from '../core/formats-pure.js';
+import { displayName } from '../sessions/sessions-pure.js';
+import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from '../participants/agent-name-pure.js';
 export { initials };
-import { carrierSummary } from './attachments/attachments-pure.js';
+import { carrierSummary } from '../attachments/attachments-pure.js';
 
 /** The enrollment reminder in the active language. */
 export function enrollmentReminder() { return tp('enrol.reminder'); }

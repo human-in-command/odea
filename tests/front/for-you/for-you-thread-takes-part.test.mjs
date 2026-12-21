@@ -1,11 +1,11 @@
 // "For You" files a thread the signed-in human does not take part in (a personal thread
 // between agents only, a thread they only follow) apart from their own threads, under the
 // rule of the thread column: never under "My threads" nor "Quiet", always "Between agents".
-// COMMAND: node --test tests/front/for-you-thread-takes-part.test.mjs
+// COMMAND: node --test tests/front/for-you/for-you-thread-takes-part.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyThreads } from '../../web/js/thread-sections-pure.js';
-import { forYouThreadTakesPart } from '../../web/js/for-you-pure.js';
+import { classifyThreads } from '../../../web/js/thread-sections-pure.js';
+import { forYouThreadTakesPart } from '../../../web/js/for-you/for-you-pure.js';
 
 const NOW = Date.parse('2026-12-12T12:00:00Z');
 const ago = (hours) => new Date(NOW - hours * 3600e3).toISOString();

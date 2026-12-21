@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { reconnectState } from '../../web/js/for-you-pure.js';
+import { reconnectState } from '../../web/js/for-you/for-you-pure.js';
 
 test('sans flux : le bouton Reconnecter', () => {
   assert.deepEqual(reconnectState(null, 'host'),

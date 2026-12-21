@@ -3,25 +3,25 @@
 // request (for-you-pure.js — no import, neither DOM nor network).
 //
 // COMMAND (from the repository root):
-//   node tests/front/pourtoi-origine.test.mjs
+//   node tests/front/for-you/for-you-card-author.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../web/js/for-you-pure.js', import.meta.url));
+  '../../../web/js/for-you/for-you-pure.js', import.meta.url));
 let P;
-try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+try { P = await import(chemin); } catch (e) { console.error(`FAILED: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { echecs += 1; console.error(`FAILED: ${nom}\n  ${e.message}`); }
 }
 
 // -- the author of a card --------------------------------------------------
 
-cas('un agent à soi : le rôle en clair, adresse complète et dépôt en petit', () => {
+cas('own agent: plain role, full address and repository in small', () => {
   const a = P.cardAuthor({ handle: 'forge-demo-claude@host', session_code: 'zuduc',
     session_role: 'devops', repo: 'forge-demo' });
   assert.equal(a.nom, 'devops');
@@ -29,13 +29,13 @@ cas('un agent à soi : le rôle en clair, adresse complète et dépôt en petit'
   assert.equal(a.depot, 'forge-demo');
 });
 
-cas('sans rôle, le code nomme la session', () => {
+cas('without a role, the code names the session', () => {
   const a = P.cardAuthor({ handle: 'x-claude@host', session_code: 'k4f2' });
   assert.equal(a.nom, 'k4f2');
   assert.equal(a.adresse, 'x-claude@host#k4f2');
 });
 
-cas('un agent d’autrui : sans machine ni dépôt, rien n’est réinventé', () => {
+cas('someone else’s agent: no machine or repository, nothing is invented', () => {
   const a = P.cardAuthor({ handle: 'forge-demo-claude', session_code: 'zuduc',
     session_role: 'devops', repo: null });
   assert.equal(a.nom, 'devops');
@@ -44,26 +44,26 @@ cas('un agent d’autrui : sans machine ni dépôt, rien n’est réinventé', (
   assert.ok(!a.adresse.includes('@'));
 });
 
-cas('sans session : le nom de l’agent, l’adresse est le handle', () => {
+cas('without a session: the agent name, address is the handle', () => {
   const a = P.cardAuthor({ handle: 'forge-demo-claude@host' });
   assert.equal(a.nom, 'forge-demo-claude');
   assert.equal(a.adresse, 'forge-demo-claude@host');
 });
 
-cas('sans rien : « un agent », pas d’adresse', () => {
+cas('with nothing: "un agent", no address', () => {
   const a = P.cardAuthor({ handle: '' });
   assert.equal(a.nom, 'un agent');
   assert.equal(a.adresse, '');
   assert.equal(a.depot, null);
 });
 
-cas('la petite ligne : l’adresse seule (le dépôt est en en-tête)', () => {
+cas('the small line: address alone (the repository is in the header)', () => {
   assert.equal(P.smallLine({ nom: 'a', adresse: 'a@m#c', depot: 'dep' }), 'a@m#c');
   assert.equal(P.smallLine({ nom: 'a', adresse: 'a#c', depot: null }), 'a#c');
   assert.equal(P.smallLine({ nom: 'a', adresse: '', depot: null }), '');
 });
 
-cas('l’en-tête : le nom, puis le dépôt s’il y en a un', () => {
+cas('the header: the name, then the repository if there is one', () => {
   assert.deepEqual(P.cardHead('Expert Odea', { nom: 'x', adresse: 'a', depot: 'demo-ops' }),
     { nom: 'Expert Odea', depot: 'demo-ops' });
   assert.deepEqual(P.cardHead('Expert Odea', { nom: 'x', adresse: 'a', depot: null }),
@@ -71,14 +71,14 @@ cas('l’en-tête : le nom, puis le dépôt s’il y en a un', () => {
   assert.deepEqual(P.cardHead('', { depot: 'd' }), { nom: 'un agent', depot: 'd' });
 });
 
-cas('auteurDeQuestion lit les champs serveur d’une question', () => {
+cas('questionAuthor reads the server fields of a question', () => {
   const a = P.questionAuthor({ author_handle: 'x@m', author_session_code: 'c1',
     author_session_role: 'scribe', author_repo: 'dep' });
   assert.deepEqual(a, { nom: 'scribe', adresse: 'x@m#c1', depot: 'dep' });
   assert.equal(P.questionAuthor({ author_handle: null }).nom, 'un agent');
 });
 
-cas('auteurDeDemande lit une demande d’entrée', () => {
+cas('requestAuthor reads a join request', () => {
   const a = P.requestAuthor({ agent: 'x-claude', who: 'x-claude@m', session_role: 'ops',
     session_code: 'zz', ref: 'x-claude@m#zz', repository: 'dep' });
   assert.deepEqual(a, { nom: 'ops', adresse: 'x-claude@m#zz', depot: 'dep' });
@@ -96,7 +96,7 @@ const ENROL = { user_code: 'ABC-234', machine: 'laptop-de-x', kind: 'machine',
   expires_at: '2026-10-08T15:10:00Z' };
 const MONTRE = Date.parse('2026-10-08T15:00:00Z');
 
-cas('la ligne d’enrôlement dit machine, type, IP, code, âge', () => {
+cas('the enrollment line says machine, kind, IP, code, age', () => {
   const t = P.enrollmentText(ENROL, MONTRE);
   assert.match(t, /laptop-de-x/);
   assert.match(t, /203\.0\.113\.9/);
@@ -104,7 +104,7 @@ cas('la ligne d’enrôlement dit machine, type, IP, code, âge', () => {
   assert.match(t, /20 min/);
 });
 
-cas('une application se dit application ; IP absente : « adresse inconnue »', () => {
+cas('an application says application; missing IP: "adresse inconnue"', () => {
   assert.match(P.enrollmentText({ ...ENROL, kind: 'application' }, MONTRE), /application/);
   assert.match(P.enrollmentText({ ...ENROL, requested_ip: null }, MONTRE), /adresse inconnue/);
 });

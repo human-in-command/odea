@@ -18,7 +18,7 @@ import {
   forYouThreadBackgroundJob,
   forYouParts,
   threadSignature,
-} from '../../../web/js/for-you-pure.js';
+} from '../../../web/js/for-you/for-you-pure.js';
 import { setAppLanguage, currentAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 
