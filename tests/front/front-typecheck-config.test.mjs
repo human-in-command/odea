@@ -39,8 +39,8 @@ test('the progressive ratchet covers at least the sixty-six migrated pure module
     'web/js/usage/usage-explore-pure.js',
     'web/js/usage/usage-explore-chart-pure.js',
     'web/js/sessions/warm-hibernate-pure.js',
-    'web/js/admin-conduct-pure.js',
-    'web/js/admin-commands-pure.js',
+    'web/js/admin/admin-conduct-pure.js',
+    'web/js/admin/admin-commands-pure.js',
     'web/js/machines/machines-list-pure.js',
     'web/js/machines/machines-pending-pure.js',
     'web/js/machines/tool-capabilities-pure.js',
@@ -70,7 +70,7 @@ test('the progressive ratchet covers at least the sixty-six migrated pure module
     'web/js/goal-pure.js',
     'web/js/participants/guest-presence-pure.js',
     'web/js/participants/human-presence-pure.js',
-    'web/js/logins-pure.js',
+    'web/js/admin/logins-pure.js',
     'web/js/machines/machine-connect-pure.js',
     'web/js/messages/mounting-pure.js',
     'web/js/neighborhood-pure.js',
@@ -81,7 +81,7 @@ test('the progressive ratchet covers at least the sixty-six migrated pure module
     'web/js/network-cockpit-pure.js',
     'web/js/question-bubble-pure.js',
     'web/js/network-filter-pure.js',
-    'web/js/passkeys-pure.js',
+    'web/js/admin/passkeys-pure.js',
     'web/js/composer/quote-pure.js',
     'web/js/composer/shortcuts-pure.js',
     'web/js/one-to-one-thread-pure.js',
@@ -97,7 +97,7 @@ test('the progressive ratchet covers at least the sixty-six migrated pure module
     'web/js/messages/reactions-pure.js',
     'web/js/machines/machines-view-pure.js',
     'web/js/composer/markdown-pure.js',
-    'web/js/admin-console-pure.js',
+    'web/js/admin/admin-console-pure.js',
   ];
   const filesFromRoot = config.files.map((f) => relative(ROOT, resolve(dirname(TSCONFIG), f)).replace(/\\/g, '/'));
   const jsFilesFromRoot = filesFromRoot.filter((p) => p.startsWith('web/js/') && p.endsWith('.js'));

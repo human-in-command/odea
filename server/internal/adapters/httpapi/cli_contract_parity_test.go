@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -189,7 +190,7 @@ func TestCLIContractCapabilitiesMetricsAgeAndMachinesModels(t *testing.T) {
 	if err := json.Unmarshal(declBytes, &decl); err != nil {
 		t.Fatal(err)
 	}
-	descs := normalizeInstallationDeclarationModels(decl, "claude-code")
+	descs := machineshttp.NormalizeInstallationDeclarationModels(decl, "claude-code")
 	var models []map[string]any
 	if err := json.Unmarshal(decl["models"], &models); err != nil || len(models) != 2 {
 		t.Fatalf("expected 2 normalized models, got %v", string(decl["models"]))

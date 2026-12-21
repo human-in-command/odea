@@ -171,15 +171,6 @@ type uiSessionsListResponse struct {
 	AutoHandoff    *autoHandoffSettingsResponse `json:"auto_handoff"`
 }
 
-// sessionBillingTierPtr exposes a typed billing tier, nil when unset.
-func sessionBillingTierPtr(t domain.BillingTier) *domain.BillingTier {
-	if t == "" {
-		return nil
-	}
-	v := t
-	return &v
-}
-
 // sessionPresenceFields extracts the presence-related fields of a session row.
 func buildUISessionPresenceFields(presPtr *ports.SessionPresence) (*bool, *time.Time, *domain.PresenceState, *string, *time.Time) {
 	if presPtr == nil {

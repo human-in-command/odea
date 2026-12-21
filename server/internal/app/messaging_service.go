@@ -22,6 +22,12 @@ type HibernatedHandoffWaker interface {
 	WakeHibernatedHandoffsForMessage(ctx context.Context, threadID int64, excludeSessionID *int64, msg domain.Message, replyParentSession *int64, humanAuthor bool) (int, []domain.SleepingSession, error)
 }
 
+// UserLookup resolves user records by ID or login for messaging authorization.
+type UserLookup interface {
+	GetUserByID(ctx context.Context, id int64) (domain.User, error)
+	GetUserByLogin(ctx context.Context, login string) (domain.User, error)
+}
+
 // MessagingService implements use cases for threads, participants, messages,
 // requests, reactions, wakeups, and real-time event fan-out.
 type MessagingService struct {

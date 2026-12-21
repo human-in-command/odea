@@ -15,59 +15,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-type adminMachineTokenJSON struct {
-	IssuedAt   string  `json:"issued_at"`
-	IssuedVia  string  `json:"issued_via"`
-	LastUsedAt *string `json:"last_used_at"`
-	UsesCount  int64   `json:"uses_count"`
-	LastIP     *string `json:"last_ip"`
-}
-
-type adminMachineIdentityJSON struct {
-	Name              string  `json:"name"`
-	AgentType         string  `json:"agent_type"`
-	Repo              string  `json:"repo"`
-	SessionsOpen      int     `json:"sessions_open"`
-	SessionsListening int     `json:"sessions_listening"`
-	LastSeenAt        *string `json:"last_seen_at"`
-}
-
-type listAdminMachinesResponseJSON struct {
-	Items      []machineRecordJSON `json:"items"`
-	Machines   []machineRecordJSON `json:"machines"`
-	Total      int                 `json:"total"`
-	HasMore    bool                `json:"has_more"`
-	NextCursor *string             `json:"next_cursor"`
-}
-
-type listMachinesResponseJSON struct {
-	Machines []machineRecordJSON `json:"machines"`
-}
-
-type listUIMachinesResponseJSON struct {
-	Machines []machineRecordJSON `json:"machines"`
-	Items    []machineRecordJSON `json:"items"`
-}
-
-func (rt *Router) handleListUIMachines(w http.ResponseWriter, r *http.Request) {
-	actor, err := rt.requireUIOperator(r)
-	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	includeRetired := r.URL.Query().Get("retired") == "true" || r.URL.Query().Get("retired") == "1"
-	list, err := rt.deps.Machines.ListMachines(r.Context(), actor, includeRetired)
-	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	items := make([]machineRecordJSON, 0, len(list))
-	for _, m := range list {
-		items = append(items, machineToJSON(m))
-	}
-	httpx.WriteJSON(w, http.StatusOK, listUIMachinesResponseJSON{Machines: items, Items: items})
-}
-
 func (rt *Router) handleCapabilities(w http.ResponseWriter, _ *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, rt.deps.Sessions.Capabilities())
 }
@@ -329,35 +276,6 @@ func (rt *Router) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 		EndReason: nullableSessionEndReason(closed.EndReason),
 		Reason:    httpx.NullableStrPtr(strings.TrimSpace(body.Reason)),
 	})
-}
-
-func assembleAdminMachines(list []domain.Machine, activeTokens map[int64]*adminMachineTokenJSON, mergedInto map[int64]string, identitiesByMachine map[int64][]adminMachineIdentityJSON, kind string, viewerUserID int64) []machineRecordJSON {
-	items := make([]machineRecordJSON, 0, len(list))
-	for _, m := range list {
-		var tok *adminMachineTokenJSON
-		if t, ok := activeTokens[m.ID]; ok {
-			tok = t
-		}
-		if m.IsOperator {
-			continue // not a machine
-		}
-		if kind != "" && m.Kind != kind {
-			continue
-		}
-		obj := machineToJSON(m)
-		obj.ActiveToken = tok
-		// `mine`: the caller owns the machine.
-		mine := m.OwnerUserID == viewerUserID
-		obj.Mine = &mine
-		if idents := identitiesByMachine[m.ID]; idents != nil {
-			obj.Identities = idents
-		}
-		if target, ok := mergedInto[m.ID]; ok && target != "" {
-			obj.MergedInto = &target
-		}
-		items = append(items, obj)
-	}
-	return items
 }
 
 // uiEventChannels lists the event channels the actor's stream subscribes to:

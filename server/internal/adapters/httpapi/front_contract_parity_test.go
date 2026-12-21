@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -115,7 +116,7 @@ func TestFrontContractDeckInboxIncludesDeckStateAndRound(t *testing.T) {
 func TestFrontContractEnrollmentIncludesDecidedAt(t *testing.T) {
 	now := time.Date(2026, 12, 7, 15, 0, 0, 0, time.UTC)
 	decided := now.Add(-10 * time.Minute)
-	got := enrollmentToJSON(domain.Enrollment{
+	got := machineshttp.EnrollmentToJSON(domain.Enrollment{
 		UserCode:    "ABC123",
 		MachineName: "workstation",
 		Kind:        "machine",
@@ -129,7 +130,7 @@ func TestFrontContractEnrollmentIncludesDecidedAt(t *testing.T) {
 		t.Fatalf("decided_at=%v, want %s", got.DecidedAt, decided.UTC().Format(time.RFC3339Nano))
 	}
 
-	pending := enrollmentToJSON(domain.Enrollment{
+	pending := machineshttp.EnrollmentToJSON(domain.Enrollment{
 		UserCode:    "DEF456",
 		MachineName: "laptop",
 		Kind:        "machine",

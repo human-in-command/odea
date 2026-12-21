@@ -16,6 +16,7 @@ import (
 	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 )
 
 type sseTargetsStubUIRepo struct {
@@ -195,7 +196,7 @@ func TestHandleRemarkResolutionMasksForeignAuthor(t *testing.T) {
 }
 
 type signedAttachmentStubMachRepo struct {
-	ports.MachineRepository
+	authports.MachineTokenStore
 	machineCalls int
 }
 

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -16,27 +17,27 @@ type forYouProjectAlertJSON = httpx.ForYouProjectAlertJSON
 // Lists are always [] (never null); guide is null once an agent has replied;
 // refs is absent when there are no questions or no resolved references.
 type forYouPayloadJSON struct {
-	AbandonedHandoffs      []forYouHandoffJSON         `json:"abandoned_handoffs"`
-	Badge                  int                         `json:"badge"`
-	Compactions            []forYouCompactionJSON      `json:"compactions"`
-	ContextSessions        []forYouContextSessionJSON  `json:"context_sessions"`
-	Decks                  []deckInboxItemJSON         `json:"decks"`
-	Disconnections         []forYouDisconnectionJSON   `json:"disconnections"`
-	Documents              []deckInboxItemJSON         `json:"documents"`
-	Enrollments            []enrollmentJSON            `json:"enrollments"`
-	FactorChanges          []forYouFactorChangeJSON    `json:"factor_changes"`
-	GatewayProposals       []forYouGatewayProposalJSON `json:"gateway_proposals"`
-	Guide                  *domain.NewcomerGuide       `json:"guide"`
-	JoinRequests           []forYouJoinRequestJSON     `json:"join_requests"`
-	NewLogins              []forYouLoginJSON           `json:"new_logins"`
-	PendingAgentInvites    []forYouAgentInviteJSON     `json:"pending_agent_invites"`
-	Permissions            []permissionCard            `json:"permissions"`
-	ProjectAlerts          []forYouProjectAlertJSON    `json:"project_alerts"`
-	Questions              []forYouQuestionJSON        `json:"questions"`
-	Refs                   *httpx.TextRefsResponse     `json:"refs,omitempty"`
-	ShortCode              bool                        `json:"short_code"`
-	Threads                []forYouThreadJSON          `json:"threads"`
-	UnapprovedRepositories []forYouUnapprovedRepoJSON  `json:"unapproved_repositories"`
+	AbandonedHandoffs      []forYouHandoffJSON                     `json:"abandoned_handoffs"`
+	Badge                  int                                     `json:"badge"`
+	Compactions            []forYouCompactionJSON                  `json:"compactions"`
+	ContextSessions        []forYouContextSessionJSON              `json:"context_sessions"`
+	Decks                  []deckInboxItemJSON                     `json:"decks"`
+	Disconnections         []forYouDisconnectionJSON               `json:"disconnections"`
+	Documents              []deckInboxItemJSON                     `json:"documents"`
+	Enrollments            []machineshttp.EnrollmentJSON           `json:"enrollments"`
+	FactorChanges          []forYouFactorChangeJSON                `json:"factor_changes"`
+	GatewayProposals       []forYouGatewayProposalJSON             `json:"gateway_proposals"`
+	Guide                  *domain.NewcomerGuide                   `json:"guide"`
+	JoinRequests           []forYouJoinRequestJSON                 `json:"join_requests"`
+	NewLogins              []forYouLoginJSON                       `json:"new_logins"`
+	PendingAgentInvites    []forYouAgentInviteJSON                 `json:"pending_agent_invites"`
+	Permissions            []permissionCard                        `json:"permissions"`
+	ProjectAlerts          []forYouProjectAlertJSON                `json:"project_alerts"`
+	Questions              []forYouQuestionJSON                    `json:"questions"`
+	Refs                   *httpx.TextRefsResponse                 `json:"refs,omitempty"`
+	ShortCode              bool                                    `json:"short_code"`
+	Threads                []forYouThreadJSON                      `json:"threads"`
+	UnapprovedRepositories []machineshttp.ForYouUnapprovedRepoJSON `json:"unapproved_repositories"`
 }
 
 // forYouSections are the lists of the For You payload.
@@ -53,7 +54,7 @@ type forYouSections struct {
 	disconnections   []forYouDisconnectionJSON
 	alerts           []forYouProjectAlertJSON
 	newLogins        []forYouLoginJSON
-	enrollments      []enrollmentJSON
+	enrollments      []machineshttp.EnrollmentJSON
 	factorChanges    []forYouFactorChangeJSON
 	pendingInvites   []forYouAgentInviteJSON
 	gatewayProposals []forYouGatewayProposalJSON
@@ -64,7 +65,7 @@ func (rt *Router) buildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 	timer := httpx.StageTimerFromContext(ctx)
 	s := forYouSections{
 		questions:        forYouQuestions(data.PendingRequests, now),
-		enrollments:      make([]enrollmentJSON, 0, len(data.PendingEnrollments)),
+		enrollments:      make([]machineshttp.EnrollmentJSON, 0, len(data.PendingEnrollments)),
 		threads:          make([]forYouThreadJSON, 0),
 		documents:        make([]deckInboxItemJSON, 0),
 		decks:            make([]deckInboxItemJSON, 0),
@@ -79,7 +80,7 @@ func (rt *Router) buildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 		gatewayProposals: make([]forYouGatewayProposalJSON, 0),
 	}
 	for _, e := range data.PendingEnrollments {
-		s.enrollments = append(s.enrollments, enrollmentToJSON(e, now))
+		s.enrollments = append(s.enrollments, machineshttp.EnrollmentToJSON(e, now))
 	}
 	s.alerts = rt.loadForYouProjectAlerts(ctx, actor, data, now)
 	timer.Mark("project_alerts")
@@ -147,7 +148,7 @@ func (rt *Router) forYouPayload(ctx context.Context, actor domain.Actor, data po
 		Questions:              s.questions,
 		ShortCode:              false,
 		Threads:                s.threads,
-		UnapprovedRepositories: make([]forYouUnapprovedRepoJSON, 0),
+		UnapprovedRepositories: make([]machineshttp.ForYouUnapprovedRepoJSON, 0),
 	}
 	if len(s.questions) > 0 {
 		out.Refs = rt.reads().ResolveTextRefs(ctx, actor, forYouQuestionRefTexts(s.questions)...)

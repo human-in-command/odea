@@ -3,6 +3,7 @@ package httpapi
 import (
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/shared/apiv3"
 )
 
@@ -11,11 +12,11 @@ import (
 // replace, so an upgrading machine keeps its unavailable kind.
 func TestInferMissingCapabilityKindToolDecisionCodes(t *testing.T) {
 	for _, reason := range []string{"tool_to_confirm", "tool_excluded"} {
-		if got := inferMissingCapabilityKind(reason); got != apiv3.CapabilityUnavailable {
+		if got := httpx.InferMissingCapabilityKind(reason); got != apiv3.CapabilityUnavailable {
 			t.Errorf("inferMissingCapabilityKind(%q) = %q, want unavailable", reason, got)
 		}
 	}
-	if got := inferMissingCapabilityKind("tool detected on this machine, to be confirmed by the owner"); got != apiv3.CapabilityUnavailable {
+	if got := httpx.InferMissingCapabilityKind("tool detected on this machine, to be confirmed by the owner"); got != apiv3.CapabilityUnavailable {
 		t.Errorf("legacy sentence no longer inferred: %q", got)
 	}
 }

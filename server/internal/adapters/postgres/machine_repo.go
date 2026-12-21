@@ -11,22 +11,22 @@ import (
 
 	"odea/server/internal/adapters/machinereturn"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
+	machinesports "odea/server/internal/ports/machines"
 	"odea/shared/apiv3"
 )
 
-// MachineRepo implements ports.MachineRepository backed by PostgreSQL.
+// MachineRepo implements the machine domain port interfaces backed by PostgreSQL.
 type MachineRepo struct {
 	pool *pgxpool.Pool
 }
 
 var (
-	_ ports.MachineRepository            = (*MachineRepo)(nil)
-	_ ports.MachineTokenOverlapChecker   = (*MachineRepo)(nil)
-	_ ports.EnrollmentApprovalRepository = (*MachineRepo)(nil)
-	_ ports.MachineLifecycleRepository   = (*MachineRepo)(nil)
-	_ authports.MachineTokenStore        = (*MachineRepo)(nil)
+	_ machinesports.Machines      = (*MachineRepo)(nil)
+	_ machinesports.Tokens        = (*MachineRepo)(nil)
+	_ machinesports.Lifecycle     = (*MachineRepo)(nil)
+	_ machinesports.Enrollments   = (*MachineRepo)(nil)
+	_ authports.MachineTokenStore = (*MachineRepo)(nil)
 )
 
 // NewMachineRepo creates a MachineRepo bound to pool.

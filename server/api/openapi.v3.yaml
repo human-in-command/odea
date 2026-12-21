@@ -344,7 +344,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EnrollmentJSON'
+                $ref: '#/components/schemas/MachinesEnrollmentJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -379,7 +379,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EnrollmentJSON'
+                $ref: '#/components/schemas/MachinesEnrollmentJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -492,7 +492,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListAdminMachinesResponseJSON'
+                $ref: '#/components/schemas/MachinesListAdminMachinesResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1730,7 +1730,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectorRevokeResponseJSON'
+                $ref: '#/components/schemas/MachinesConnectorRevokeResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2237,7 +2237,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EnrollmentJSON'
+                $ref: '#/components/schemas/MachinesEnrollmentJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2587,7 +2587,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachinesOverviewResponseJSON'
+                $ref: '#/components/schemas/MachinesMachinesOverviewResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8488,7 +8488,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EnrollmentJSON'
+                $ref: '#/components/schemas/MachinesEnrollmentJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9611,7 +9611,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListUIMachinesResponseJSON'
+                $ref: '#/components/schemas/MachinesListUIMachinesResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -21235,53 +21235,6 @@ components:
             - 'null'
         session_role:
           type: string
-    AdminMachineIdentityJSON:
-      type: object
-      required:
-        - agent_type
-        - last_seen_at
-        - name
-        - repo
-        - sessions_listening
-        - sessions_open
-      properties:
-        agent_type:
-          type: string
-        last_seen_at:
-          type:
-            - string
-            - 'null'
-        name:
-          type: string
-        repo:
-          type: string
-        sessions_listening:
-          type: integer
-        sessions_open:
-          type: integer
-    AdminMachineTokenJSON:
-      type: object
-      required:
-        - issued_at
-        - issued_via
-        - last_ip
-        - last_used_at
-        - uses_count
-      properties:
-        issued_at:
-          type: string
-        issued_via:
-          type: string
-        last_ip:
-          type:
-            - string
-            - 'null'
-        last_used_at:
-          type:
-            - string
-            - 'null'
-        uses_count:
-          type: integer
     AdminThreadClosedJSON:
       type: object
       required:
@@ -27102,7 +27055,7 @@ components:
         thread_id:
           type: integer
     CapabilityDeclarationJSON:
-      description: capabilityDeclarationJSON is the connector declaration metadata on a session. contract, declared_at, tool and version are null when unset.
+      description: CapabilityDeclarationJSON is the connector declaration metadata on a session. contract, declared_at, tool and version are null when unset.
       type: object
       required:
         - contract
@@ -27124,6 +27077,7 @@ components:
             - string
             - 'null'
     CapabilityEntryJSON:
+      description: CapabilityEntryJSON describes one resolved capability entry for a machine, installation, or session.
       type: object
       required:
         - kind
@@ -27337,25 +27291,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3QuotaWindow'
-    ConnectorRevokeResponseJSON:
-      type: object
-      required:
-        - machine
-        - reason
-        - revoked
-        - revoked_at
-        - sessions_ended
-      properties:
-        machine:
-          type: string
-        reason:
-          type: string
-        revoked:
-          type: boolean
-        revoked_at:
-          type: string
-        sessions_ended:
-          type: integer
     ConnectorWaitResponseJSON:
       type: object
       required:
@@ -31302,62 +31237,6 @@ components:
             - 'null'
         status:
           type: string
-    EnrollmentJSON:
-      type: object
-      required:
-        - account
-        - decided_at
-        - decided_by
-        - decision_note
-        - expires_at
-        - expires_in_s
-        - kind
-        - machine
-        - polls_count
-        - requested_at
-        - requested_ip
-        - state
-        - user_code
-      properties:
-        account:
-          type: string
-        decided_at:
-          type:
-            - string
-            - 'null'
-        decided_by:
-          type: string
-        decision_note:
-          type: string
-        expires_at:
-          type: string
-        expires_in_s:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - application
-            - machine
-        machine:
-          type: string
-        polls_count:
-          type: integer
-        requested_at:
-          type: string
-        requested_ip:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - approved
-            - delivered
-            - expired
-            - pending
-            - rejected
-        user_code:
-          type: string
     EntrustHumanSecretResponse:
       description: entrustHumanSecretResponse is returned when entrusting a secret for a human. All fields are always present.
       type: object
@@ -32219,7 +32098,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/EnrollmentJSON'
+            $ref: '#/components/schemas/MachinesEnrollmentJSON'
         factor_changes:
           type:
             - array
@@ -32289,7 +32168,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ForYouUnapprovedRepoJSON'
+            $ref: '#/components/schemas/MachinesForYouUnapprovedRepoJSON'
     ForYouProjectAlertJSON:
       description: ForYouProjectAlertJSON is the wire DTO for a For You project alert.
       type: object
@@ -32591,48 +32470,6 @@ components:
             - 'null'
         since:
           type: string
-    ForYouUnapprovedRepoJSON:
-      description: forYouUnapprovedRepoJSON is one unapproved repository card in For You. requested_at is null when no spawn refusal has been recorded; tools and spaces are always [], never null.
-      type: object
-      required:
-        - all_spaces
-        - key
-        - machine
-        - machine_id
-        - name
-        - path
-        - requested_at
-        - spaces
-        - tools
-      properties:
-        all_spaces:
-          type: boolean
-        key:
-          type: string
-        machine:
-          type: string
-        machine_id:
-          type: integer
-        name:
-          type: string
-        path:
-          type: string
-        requested_at:
-          type:
-            - string
-            - 'null'
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        tools:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
     ForgeAliasJSON:
       description: ForgeAliasJSON is the wire DTO for a forge host alias.
       type: object
@@ -33434,86 +33271,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/DomainConnectorIncident'
-    InventoryAccountJSON:
-      type: object
-      required:
-        - label
-        - provider
-        - stable_identifier
-        - state
-      properties:
-        label:
-          type:
-            - string
-            - 'null'
-        provider:
-          type: string
-        stable_identifier:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - absent
-            - confirmed
-            - detected
-            - excluded
-    InventoryRootJSON:
-      type: object
-      required:
-        - path
-        - state
-        - trust_new
-      properties:
-        path:
-          type: string
-        state:
-          type: string
-          enum:
-            - absent
-            - confirmed
-            - detected
-            - excluded
-        trust_new:
-          type: boolean
-    InventoryToolJSON:
-      type: object
-      required:
-        - deprecated
-        - family
-        - installed
-        - level
-        - source_version
-        - state
-        - tool
-        - version
-      properties:
-        deprecated:
-          type: boolean
-        family:
-          type: string
-        installed:
-          type: boolean
-        level:
-          type: integer
-        source_version:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - absent
-            - confirmed
-            - detected
-            - excluded
-        tool:
-          type: string
-        version:
-          type:
-            - string
-            - 'null'
     InvitationAcceptJSON:
       type: object
       required:
@@ -34535,35 +34292,6 @@ components:
           type:
             - string
             - 'null'
-    ListAdminMachinesResponseJSON:
-      type: object
-      required:
-        - has_more
-        - items
-        - machines
-        - next_cursor
-        - total
-      properties:
-        has_more:
-          type: boolean
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachineRecordJSON'
-        machines:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachineRecordJSON'
-        next_cursor:
-          type:
-            - string
-            - 'null'
-        total:
-          type: integer
     ListSessionsResponseJSON:
       type: object
       required:
@@ -34620,24 +34348,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/HandoffJSON'
-    ListUIMachinesResponseJSON:
-      type: object
-      required:
-        - items
-        - machines
-      properties:
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachineRecordJSON'
-        machines:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachineRecordJSON'
     ListUIToolAccountsResponseJSON:
       type: object
       required:
@@ -34825,7 +34535,398 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/MachineChoiceItem'
-    MachineConnectorJSON:
+    MachineJSON:
+      description: MachineJSON is the wire DTO for a project machine summary.
+      type: object
+      required:
+        - id
+        - kind
+        - name
+        - online
+      properties:
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - application
+            - machine
+        name:
+          type: string
+        online:
+          type: boolean
+    MachineLaunchesElsewhereResponse:
+      description: machineLaunchesElsewhereResponse is the updated launches_elsewhere flag of a machine.
+      type: object
+      required:
+        - id
+        - launches_elsewhere
+        - machine
+      properties:
+        id:
+          type: integer
+        launches_elsewhere:
+          type: boolean
+        machine:
+          type: string
+    MachineMergedJSON:
+      type: object
+      required:
+        - machine
+        - merged_into
+        - ok
+        - sessions_ended
+      properties:
+        machine:
+          type: string
+        merged_into:
+          type: string
+        ok:
+          type: boolean
+        sessions_ended:
+          type: integer
+    MachineProjectDismissedJSON:
+      type: object
+      required:
+        - ignored
+        - key
+        - machine
+      properties:
+        ignored:
+          type: boolean
+        key:
+          type: string
+        machine:
+          type: string
+    MachineRetiredJSON:
+      type: object
+      required:
+        - machine
+        - ok
+        - retired_at
+        - sessions_ended
+      properties:
+        machine:
+          type: string
+        ok:
+          type: boolean
+        retired_at:
+          type: string
+        sessions_ended:
+          type: integer
+    MachineRevokedJSON:
+      type: object
+      required:
+        - machine
+        - ok
+        - revoked_at
+        - sessions_ended
+      properties:
+        machine:
+          type: string
+        ok:
+          type: boolean
+        revoked_at:
+          type: string
+        sessions_ended:
+          type: integer
+    MachinesAdminMachineIdentityJSON:
+      description: AdminMachineIdentityJSON describes a non-human agent of a machine in admin inventory.
+      type: object
+      required:
+        - agent_type
+        - last_seen_at
+        - name
+        - repo
+        - sessions_listening
+        - sessions_open
+      properties:
+        agent_type:
+          type: string
+        last_seen_at:
+          type:
+            - string
+            - 'null'
+        name:
+          type: string
+        repo:
+          type: string
+        sessions_listening:
+          type: integer
+        sessions_open:
+          type: integer
+    MachinesAdminMachineTokenJSON:
+      description: AdminMachineTokenJSON describes the active token of a machine in admin inventory.
+      type: object
+      required:
+        - issued_at
+        - issued_via
+        - last_ip
+        - last_used_at
+        - uses_count
+      properties:
+        issued_at:
+          type: string
+        issued_via:
+          type: string
+        last_ip:
+          type:
+            - string
+            - 'null'
+        last_used_at:
+          type:
+            - string
+            - 'null'
+        uses_count:
+          type: integer
+    MachinesConnectorRevokeResponseJSON:
+      type: object
+      required:
+        - machine
+        - reason
+        - revoked
+        - revoked_at
+        - sessions_ended
+      properties:
+        machine:
+          type: string
+        reason:
+          type: string
+        revoked:
+          type: boolean
+        revoked_at:
+          type: string
+        sessions_ended:
+          type: integer
+    MachinesEnrollmentJSON:
+      description: EnrollmentJSON is the wire representation of a device-flow enrollment request.
+      type: object
+      required:
+        - account
+        - decided_at
+        - decided_by
+        - decision_note
+        - expires_at
+        - expires_in_s
+        - kind
+        - machine
+        - polls_count
+        - requested_at
+        - requested_ip
+        - state
+        - user_code
+      properties:
+        account:
+          type: string
+        decided_at:
+          type:
+            - string
+            - 'null'
+        decided_by:
+          type: string
+        decision_note:
+          type: string
+        expires_at:
+          type: string
+        expires_in_s:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - application
+            - machine
+        machine:
+          type: string
+        polls_count:
+          type: integer
+        requested_at:
+          type: string
+        requested_ip:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - approved
+            - delivered
+            - expired
+            - pending
+            - rejected
+        user_code:
+          type: string
+    MachinesForYouUnapprovedRepoJSON:
+      description: ForYouUnapprovedRepoJSON is one unapproved repository card in For You. requested_at is null when no spawn refusal has been recorded; tools and spaces are always [], never null.
+      type: object
+      required:
+        - all_spaces
+        - key
+        - machine
+        - machine_id
+        - name
+        - path
+        - requested_at
+        - spaces
+        - tools
+      properties:
+        all_spaces:
+          type: boolean
+        key:
+          type: string
+        machine:
+          type: string
+        machine_id:
+          type: integer
+        name:
+          type: string
+        path:
+          type: string
+        requested_at:
+          type:
+            - string
+            - 'null'
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        tools:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+    MachinesInventoryAccountJSON:
+      type: object
+      required:
+        - label
+        - provider
+        - stable_identifier
+        - state
+      properties:
+        label:
+          type:
+            - string
+            - 'null'
+        provider:
+          type: string
+        stable_identifier:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - absent
+            - confirmed
+            - detected
+            - excluded
+    MachinesInventoryRootJSON:
+      type: object
+      required:
+        - path
+        - state
+        - trust_new
+      properties:
+        path:
+          type: string
+        state:
+          type: string
+          enum:
+            - absent
+            - confirmed
+            - detected
+            - excluded
+        trust_new:
+          type: boolean
+    MachinesInventoryToolJSON:
+      type: object
+      required:
+        - deprecated
+        - family
+        - installed
+        - level
+        - source_version
+        - state
+        - tool
+        - version
+      properties:
+        deprecated:
+          type: boolean
+        family:
+          type: string
+        installed:
+          type: boolean
+        level:
+          type: integer
+        source_version:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - absent
+            - confirmed
+            - detected
+            - excluded
+        tool:
+          type: string
+        version:
+          type:
+            - string
+            - 'null'
+    MachinesListAdminMachinesResponseJSON:
+      description: ListAdminMachinesResponseJSON is the response payload for GET /api/v3/admin/machines.
+      type: object
+      required:
+        - has_more
+        - items
+        - machines
+        - next_cursor
+        - total
+      properties:
+        has_more:
+          type: boolean
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MachinesMachineRecordJSON'
+        machines:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MachinesMachineRecordJSON'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        total:
+          type: integer
+    MachinesListUIMachinesResponseJSON:
+      description: ListUIMachinesResponseJSON is the response payload for GET /api/v3/ui/machines.
+      type: object
+      required:
+        - items
+        - machines
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MachinesMachineRecordJSON'
+        machines:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MachinesMachineRecordJSON'
+    MachinesMachineConnectorJSON:
       type: object
       required:
         - alive
@@ -34850,7 +34951,7 @@ components:
             - 'null'
         version:
           type: string
-    MachineInstallationJSON:
+    MachinesMachineInstallationJSON:
       type: object
       required:
         - agora_model
@@ -34906,7 +35007,7 @@ components:
             - object
             - 'null'
           additionalProperties:
-            $ref: '#/components/schemas/ModelDescriptionJSON'
+            $ref: '#/components/schemas/MachinesModelDescriptionJSON'
         state:
           type: string
           enum:
@@ -34932,7 +35033,7 @@ components:
           type:
             - string
             - 'null'
-    MachineInventoryJSON:
+    MachinesMachineInventoryJSON:
       type: object
       required:
         - roots
@@ -34944,70 +35045,20 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/InventoryRootJSON'
+            $ref: '#/components/schemas/MachinesInventoryRootJSON'
         tool_accounts:
           type:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/InventoryAccountJSON'
+            $ref: '#/components/schemas/MachinesInventoryAccountJSON'
         tools:
           type:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/InventoryToolJSON'
-    MachineJSON:
-      description: MachineJSON is the wire DTO for a project machine summary.
-      type: object
-      required:
-        - id
-        - kind
-        - name
-        - online
-      properties:
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - application
-            - machine
-        name:
-          type: string
-        online:
-          type: boolean
-    MachineLaunchesElsewhereResponse:
-      description: machineLaunchesElsewhereResponse is the updated launches_elsewhere flag of a machine.
-      type: object
-      required:
-        - id
-        - launches_elsewhere
-        - machine
-      properties:
-        id:
-          type: integer
-        launches_elsewhere:
-          type: boolean
-        machine:
-          type: string
-    MachineMergedJSON:
-      type: object
-      required:
-        - machine
-        - merged_into
-        - ok
-        - sessions_ended
-      properties:
-        machine:
-          type: string
-        merged_into:
-          type: string
-        ok:
-          type: boolean
-        sessions_ended:
-          type: integer
-    MachineOverviewJSON:
+            $ref: '#/components/schemas/MachinesInventoryToolJSON'
+    MachinesMachineOverviewJSON:
       type: object
       required:
         - access_cut
@@ -35038,7 +35089,7 @@ components:
             $ref: '#/components/schemas/CapabilityEntryJSON'
         connector:
           anyOf:
-            - $ref: '#/components/schemas/MachineConnectorJSON'
+            - $ref: '#/components/schemas/MachinesMachineConnectorJSON'
             - type: 'null'
         id:
           type: integer
@@ -35047,10 +35098,10 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/MachineInstallationJSON'
+            $ref: '#/components/schemas/MachinesMachineInstallationJSON'
         inventory:
           anyOf:
-            - $ref: '#/components/schemas/MachineInventoryJSON'
+            - $ref: '#/components/schemas/MachinesMachineInventoryJSON'
             - type: 'null'
         kind:
           type: string
@@ -35072,7 +35123,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/MachineRepositoryJSON'
+            $ref: '#/components/schemas/MachinesMachineRepositoryJSON'
         repositories_to_check:
           type: integer
         roots:
@@ -35086,7 +35137,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/MachineSessionItemJSON'
+            $ref: '#/components/schemas/MachinesMachineSessionItemJSON'
         system: {}
         to_confirm:
           type: integer
@@ -35096,20 +35147,8 @@ components:
             - 'null'
           items:
             type: integer
-    MachineProjectDismissedJSON:
-      type: object
-      required:
-        - ignored
-        - key
-        - machine
-      properties:
-        ignored:
-          type: boolean
-        key:
-          type: string
-        machine:
-          type: string
-    MachineRecordJSON:
+    MachinesMachineRecordJSON:
+      description: MachineRecordJSON is the wire representation of a machine entry in list views.
       type: object
       required:
         - active_sessions
@@ -35130,7 +35169,7 @@ components:
           type: integer
         active_token:
           anyOf:
-            - $ref: '#/components/schemas/AdminMachineTokenJSON'
+            - $ref: '#/components/schemas/MachinesAdminMachineTokenJSON'
             - type: 'null'
         created_at:
           type: string
@@ -35141,7 +35180,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/AdminMachineIdentityJSON'
+            $ref: '#/components/schemas/MachinesAdminMachineIdentityJSON'
         is_interface:
           type: boolean
         is_operator:
@@ -35167,7 +35206,7 @@ components:
           type:
             - string
             - 'null'
-    MachineRepositoryJSON:
+    MachinesMachineRepositoryJSON:
       type: object
       required:
         - checked
@@ -35212,39 +35251,7 @@ components:
           type:
             - string
             - 'null'
-    MachineRetiredJSON:
-      type: object
-      required:
-        - machine
-        - ok
-        - retired_at
-        - sessions_ended
-      properties:
-        machine:
-          type: string
-        ok:
-          type: boolean
-        retired_at:
-          type: string
-        sessions_ended:
-          type: integer
-    MachineRevokedJSON:
-      type: object
-      required:
-        - machine
-        - ok
-        - revoked_at
-        - sessions_ended
-      properties:
-        machine:
-          type: string
-        ok:
-          type: boolean
-        revoked_at:
-          type: string
-        sessions_ended:
-          type: integer
-    MachineSessionItemJSON:
+    MachinesMachineSessionItemJSON:
       type: object
       required:
         - account_label
@@ -35387,8 +35394,8 @@ components:
             - poll
             - push
         wakeup:
-          $ref: '#/components/schemas/MachineWakeupJSON'
-    MachineWakeupJSON:
+          $ref: '#/components/schemas/MachinesMachineWakeupJSON'
+    MachinesMachineWakeupJSON:
       type: object
       required:
         - mode
@@ -35407,7 +35414,7 @@ components:
           type: string
         yes:
           type: boolean
-    MachinesOverviewResponseJSON:
+    MachinesMachinesOverviewResponseJSON:
       type: object
       required:
         - machines
@@ -35420,7 +35427,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/MachineOverviewJSON'
+            $ref: '#/components/schemas/MachinesMachineOverviewJSON'
         now:
           type: string
         tool_accounts:
@@ -35428,9 +35435,249 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/OverviewToolAccountJSON'
+            $ref: '#/components/schemas/MachinesOverviewToolAccountJSON'
         vocabulary_version:
           type: integer
+    MachinesModelDescriptionJSON:
+      type: object
+      required:
+        - rank
+      properties:
+        rank:
+          type: integer
+    MachinesOverviewAliasJSON:
+      type: object
+      required:
+        - machine
+        - set_at
+        - set_by
+      properties:
+        machine:
+          type: string
+        set_at:
+          type: string
+        set_by:
+          type: string
+    MachinesOverviewQuotaJSON:
+      type: object
+      required:
+        - machine
+        - measured_at
+        - official
+        - reliability
+        - resets_at
+        - scope
+        - source
+        - unit
+        - utilization
+        - window
+      properties:
+        machine:
+          type: string
+        measured_at:
+          type: string
+        official:
+          type: boolean
+        reliability:
+          type: string
+        resets_at:
+          type:
+            - string
+            - 'null'
+        scope:
+          type: string
+        source:
+          type: string
+        unit:
+          type: string
+        utilization:
+          type:
+            - number
+            - 'null'
+        window:
+          type: string
+    MachinesOverviewToolAccountJSON:
+      type: object
+      required:
+        - attached
+        - auto_pick
+        - billing_tier
+        - billing_tier_override
+        - billing_tier_override_at
+        - created_at
+        - declaration
+        - detected_billing_tier
+        - effective_billing_tier
+        - filling_known
+        - id
+        - label
+        - local_to
+        - machines
+        - main
+        - manual_only
+        - plan
+        - preferred_tool
+        - provider
+        - provider_label
+        - quota_readable
+        - quotas
+        - stable_identifier
+        - supervised
+        - suspended
+        - type
+        - zdr
+      properties:
+        attached:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MachinesOverviewAliasJSON'
+        auto_pick:
+          type: boolean
+        billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        billing_tier_override:
+          type:
+            - string
+            - 'null'
+          enum:
+            - free
+            - local
+            - paid
+            - null
+        billing_tier_override_at:
+          type:
+            - string
+            - 'null'
+        created_at:
+          type: string
+        declaration:
+          type:
+            - object
+            - 'null'
+          additionalProperties: {}
+        detected_billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        effective_billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        filling_known:
+          type: boolean
+        id:
+          type: integer
+        label:
+          type: string
+        local_to:
+          type:
+            - string
+            - 'null'
+        machines:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MachinesToolAccountMachineEntryJSON'
+        main:
+          type:
+            - string
+            - 'null'
+        manual_only:
+          type: boolean
+        plan:
+          type:
+            - string
+            - 'null'
+        preferred_tool:
+          type:
+            - string
+            - 'null'
+        provider:
+          type: string
+        provider_label:
+          type: string
+        quota_readable:
+          $ref: '#/components/schemas/UiQuotaReadable'
+        quotas:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MachinesOverviewQuotaJSON'
+        stable_identifier:
+          type: boolean
+        supervised:
+          type: boolean
+        suspended:
+          type: boolean
+        type:
+          type: string
+          enum:
+            - api
+            - local
+            - subscription
+        zdr:
+          type: string
+    MachinesToolAccountMachineEntryJSON:
+      type: object
+      required:
+        - attached
+        - error
+        - error_code
+        - machine
+        - seen_at
+        - state
+        - tools
+      properties:
+        attached:
+          type: boolean
+        error:
+          type:
+            - string
+            - 'null'
+        error_code:
+          type:
+            - string
+            - 'null'
+          enum:
+            - auth_failed
+            - no_endpoint
+            - no_machine
+            - no_recent_rate_limit
+            - rate_limited
+            - read_failed
+            - unmeasured
+            - null
+        machine:
+          type: string
+        seen_at:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - absent
+            - confirmed
+            - detected
+            - excluded
+        tools:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
     MandateHistoryJSON:
       description: MandateHistoryJSON is the wire DTO for a repository mandate history entry.
       type: object
@@ -36154,13 +36401,6 @@ components:
             $ref: '#/components/schemas/MessageSecretResponse'
         total:
           type: integer
-    ModelDescriptionJSON:
-      type: object
-      required:
-        - rank
-      properties:
-        rank:
-          type: integer
     ModelSelectionCandidateJSON:
       type: object
       required:
@@ -36636,190 +36876,6 @@ components:
         id:
           type: integer
         name:
-          type: string
-    OverviewAliasJSON:
-      type: object
-      required:
-        - machine
-        - set_at
-        - set_by
-      properties:
-        machine:
-          type: string
-        set_at:
-          type: string
-        set_by:
-          type: string
-    OverviewQuotaJSON:
-      type: object
-      required:
-        - machine
-        - measured_at
-        - official
-        - reliability
-        - resets_at
-        - scope
-        - source
-        - unit
-        - utilization
-        - window
-      properties:
-        machine:
-          type: string
-        measured_at:
-          type: string
-        official:
-          type: boolean
-        reliability:
-          type: string
-        resets_at:
-          type:
-            - string
-            - 'null'
-        scope:
-          type: string
-        source:
-          type: string
-        unit:
-          type: string
-        utilization:
-          type:
-            - number
-            - 'null'
-        window:
-          type: string
-    OverviewToolAccountJSON:
-      type: object
-      required:
-        - attached
-        - auto_pick
-        - billing_tier
-        - billing_tier_override
-        - billing_tier_override_at
-        - created_at
-        - declaration
-        - detected_billing_tier
-        - effective_billing_tier
-        - filling_known
-        - id
-        - label
-        - local_to
-        - machines
-        - main
-        - manual_only
-        - plan
-        - preferred_tool
-        - provider
-        - provider_label
-        - quota_readable
-        - quotas
-        - stable_identifier
-        - supervised
-        - suspended
-        - type
-        - zdr
-      properties:
-        attached:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OverviewAliasJSON'
-        auto_pick:
-          type: boolean
-        billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        billing_tier_override:
-          type:
-            - string
-            - 'null'
-          enum:
-            - free
-            - local
-            - paid
-            - null
-        billing_tier_override_at:
-          type:
-            - string
-            - 'null'
-        created_at:
-          type: string
-        declaration:
-          type:
-            - object
-            - 'null'
-          additionalProperties: {}
-        detected_billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        effective_billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        filling_known:
-          type: boolean
-        id:
-          type: integer
-        label:
-          type: string
-        local_to:
-          type:
-            - string
-            - 'null'
-        machines:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ToolAccountMachineEntryJSON'
-        main:
-          type:
-            - string
-            - 'null'
-        manual_only:
-          type: boolean
-        plan:
-          type:
-            - string
-            - 'null'
-        preferred_tool:
-          type:
-            - string
-            - 'null'
-        provider:
-          type: string
-        provider_label:
-          type: string
-        quota_readable:
-          $ref: '#/components/schemas/UiQuotaReadable'
-        quotas:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/OverviewQuotaJSON'
-        stable_identifier:
-          type: boolean
-        supervised:
-          type: boolean
-        suspended:
-          type: boolean
-        type:
-          type: string
-          enum:
-            - api
-            - local
-            - subscription
-        zdr:
           type: string
     OwnServiceJSON:
       description: OwnServiceJSON is the wire DTO for an owner's published service.
@@ -41702,55 +41758,6 @@ components:
           type: integer
         times:
           type: integer
-    ToolAccountMachineEntryJSON:
-      type: object
-      required:
-        - attached
-        - error
-        - error_code
-        - machine
-        - seen_at
-        - state
-        - tools
-      properties:
-        attached:
-          type: boolean
-        error:
-          type:
-            - string
-            - 'null'
-        error_code:
-          type:
-            - string
-            - 'null'
-          enum:
-            - auth_failed
-            - no_endpoint
-            - no_machine
-            - no_recent_rate_limit
-            - rate_limited
-            - read_failed
-            - unmeasured
-            - null
-        machine:
-          type: string
-        seen_at:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - absent
-            - confirmed
-            - detected
-            - excluded
-        tools:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
     ToolAccountMarksResponse:
       description: toolAccountMarksResponse is the answer of POST /api/v3/ui/tool-accounts/{account_id}/marks. Every field is always present; none are nullable or optional.
       type: object
@@ -42374,7 +42381,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/EnrollmentJSON'
+            $ref: '#/components/schemas/MachinesEnrollmentJSON'
         next_cursor:
           type:
             - string
