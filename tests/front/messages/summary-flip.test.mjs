@@ -6,7 +6,7 @@
 // unfolding, and the form a message takes at the width of the window.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/summary-flip.test.mjs
+//   node --test tests/front/messages/summary-flip.test.mjs
 
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,10 +26,10 @@ import {
   shouldCollapseRestoreScroll,
   shouldFlipOnKey,
   createSummaryFlipStore,
-} from '../../web/js/summary-flip-pure.js';
-import { setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
+} from '../../../web/js/messages/summary-flip-pure.js';
+import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
 
-const WEB = fileURLToPath(new URL('../../web/', import.meta.url));
+const WEB = fileURLToPath(new URL('../../../web/', import.meta.url));
 // The widths of a window the recette of GH #406 replays: a phone, and a desktop screen.
 const PHONE_WIDTH = 390;
 const DESKTOP_WIDTH = 1440;
@@ -351,15 +351,15 @@ describe('summary-flip wiring: CSS, z-index layering, i18n (Hybrid A + C)', () =
 
 // -- the card unfolded in a fake DOM -------------------------------------------------------
 //
-// messages.js mounted without a browser, as in the sandbox of katex-60.test.mjs. The fake
+// messages.js mounted without a browser, as in the sandbox of katex-on-demand.test.mjs. The fake
 // DOM is honest enough to build a message card, to unfold it and to read what the lazy
 // loaders put in the <head>. The full face of a summary card is built at unfolding, long
 // after the render passes that follow the mounting of the thread: the unfolding itself
 // asks for the rendering of what that face carries, and never for a bundle it has no use
 // for.
 
-const MESSAGES_JS = fileURLToPath(new URL('../../web/js/messages.js', import.meta.url));
-const APP_JS = fileURLToPath(new URL('../../web/js/app.js', import.meta.url));
+const MESSAGES_JS = fileURLToPath(new URL('../../../web/js/messages/messages.js', import.meta.url));
+const APP_JS = fileURLToPath(new URL('../../../web/js/app.js', import.meta.url));
 const MERMAID_JS = '/static/vendor/mermaid/mermaid.min.js';
 const KATEX_JS = '/static/vendor/katex/katex.min.js';
 const KATEX_CSS = '/static/vendor/katex/katex.min.css';
@@ -662,7 +662,7 @@ class FakeDocument extends FakeNode {
     return null;
   }
   // The static page is not reproduced: a query of the document that finds nothing gets a
-  // loose node, as in the sandbox of katex-60.test.mjs, for the modules that wire its
+  // loose node, as in the sandbox of katex-on-demand.test.mjs, for the modules that wire its
   // controls when evaluated. The render passes search with querySelectorAll, a real one.
   querySelector(selector) {
     return this.querySelectorAll(selector)[0] || new FakeNode(this, 'div');

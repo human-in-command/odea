@@ -6,7 +6,7 @@
  */
 
 import { api, clear, errorBox, h, when } from './core/core.js';
-import { rememberRefs, renderMermaid } from './messages.js';
+import { rememberRefs, renderMermaid } from './messages/messages.js';
 import { originThreadInfo, attachedThreadsList, lineState as listState, archiveBannerLabel, filedBannerLabel, wordsOf } from './documents-pure.js';
 import { setAffordanceScroll } from './documents.js';
 import { remarkListPath, documentChoices, blockChoices, accounts, isContent, withPanels, isLiveSection, remarkList, sections, onlyNew, filteredView, phoneView } from './decks-pure.js';

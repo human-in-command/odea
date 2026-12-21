@@ -7,11 +7,11 @@
  * Native ES module, no build tool; wired by messages.js.
  */
 
-import { copyButton, h } from './core/core.js';
-import { tp } from './i18n/i18n-pure.js';
-import { parseBlocks, parseMarkdownChunks } from './composer/markdown-pure.js';
-import { innerPath } from './core/paths-pure.js';
-import { renderRefText, resolveInlineCodeRef, splitRefs } from './core/refs-pure.js';
+import { copyButton, h } from '../core/core.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { parseBlocks, parseMarkdownChunks } from '../composer/markdown-pure.js';
+import { innerPath } from '../core/paths-pure.js';
+import { renderRefText, resolveInlineCodeRef, splitRefs } from '../core/refs-pure.js';
 
 const LINK_SCHEMA = /^(https?:\/\/|mailto:)/i;
 const SCHEMA_IMAGE = /^https?:\/\//i;

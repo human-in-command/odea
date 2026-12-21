@@ -11,8 +11,8 @@ import { MESSAGE_MAX, messageLength } from './message-length-pure.js';
 import { all, api, clear, h, HUMAN_TYPE, humanAgent, doSessionName } from '../core/core.js';
 import { bindDialog } from '../core/dialog.js';
 import { presetBus } from './shortcuts-pure.js';
-import { insertAtCursor } from '../reactions-pure.js';
-import { emojisPickerEl } from '../reactions.js';
+import { insertAtCursor } from '../messages/reactions-pure.js';
+import { emojisPickerEl } from '../messages/reactions.js';
 import { t as tr } from '../i18n/i18n.js';
 
 // A human message: the cap comes from the server (`apiv3.MessageMaxLen` in

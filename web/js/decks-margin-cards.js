@@ -6,7 +6,7 @@
 
 import { tp } from './i18n/i18n-pure.js';
 import { api, clear, h, sessionStyle, when } from './core/core.js';
-import { authorName, renderText } from './messages.js';
+import { authorName, renderText } from './messages/messages.js';
 import { initials } from './one-to-one-thread-pure.js';
 import {
   toResolve, resolutionPath, quoteTooLong, messagesLabel, modifiedLabel, resolvedLabel,

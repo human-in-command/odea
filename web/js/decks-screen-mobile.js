@@ -6,7 +6,7 @@
 
 import { clear, h } from './core/core.js';
 import { bindDialog } from './core/dialog.js';
-import { renderText } from './messages.js';
+import { renderText } from './messages/messages.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import {
   summary, blockChoices, statusClass, headerBody, isHeader, isSection, isTouch, swiped,

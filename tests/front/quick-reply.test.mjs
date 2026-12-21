@@ -135,7 +135,7 @@ test('i18n dictionaries provide FR and EN strings for quick reply', () => {
 });
 
 test('messages.js, thread.js, composer.js, and odea.css wire quick reply cleanly', () => {
-  const messagesSrc = ['js/messages.js', 'js/messages-actions.js']
+  const messagesSrc = ['js/messages/messages.js', 'js/messages/messages-actions.js']
     .map((rel) => fs.readFileSync(staticPath(rel), 'utf8')).join('\n');
   const threadSrc = ['js/thread.js', 'js/thread-composer.js']
     .map((rel) => fs.readFileSync(staticPath(rel), 'utf8')).join('\n');

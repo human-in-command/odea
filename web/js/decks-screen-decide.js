@@ -6,7 +6,7 @@
  */
 
 import { api } from './core/core.js';
-import { authorName } from './messages.js';
+import { authorName } from './messages/messages.js';
 import { archivedDocumentMessage } from './documents-pure.js';
 import { blockChoices, conflict, focusAfterDecision, mergeConflict, replaceBlock, mergeBlockUpdate, clickStatus, nextAfter, neighbor } from './decks-pure.js';
 import { tp } from './i18n/i18n-pure.js';
