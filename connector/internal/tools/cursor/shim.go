@@ -30,7 +30,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/local"
 	"odea/connector/internal/shim"
 )
 
@@ -159,12 +158,12 @@ func (i *IDE) shimStart(data hookInput, ok bool, env map[string]string, svc cont
 		return
 	}
 	sig := contract.Signal{Tool: IDETool, Key: conv, PID: pid, WithPID: true, Cwd: root, Source: "startup"}
-	resp := local.Response(svc.Send(contract.SignalStart, sig, startTimeout, true))
+	resp := svc.Send(contract.SignalStart, sig, startTimeout, true)
 	if resp == nil {
 		ignore("connector unreachable (" + i.machine.LogHint() + ")")
 		return
 	}
-	if r := shim.String(resp["refusal"]); r != "" {
+	if r := resp.Refusal(); r != "" {
 		ignore("refused by machine service (" + r + ")")
 	}
 	if s := strings.TrimSpace(resp.Output()); s != "" {

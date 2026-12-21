@@ -83,10 +83,8 @@ func socketState(m contract.Machine, d time.Duration, signal string) (v string, 
 	if rep == nil {
 		return "", false, false
 	}
-	if l, ok := rep["signals"].([]any); ok {
-		for _, x := range l {
-			known = known || x == signal
-		}
+	for _, x := range rep.Strings("signals") {
+		known = known || x == signal
 	}
 	return update.PingVersion(rep), true, known
 }

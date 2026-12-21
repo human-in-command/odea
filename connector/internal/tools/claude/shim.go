@@ -309,15 +309,13 @@ func shimStart(data claudeHookInput, env map[string]string, svc contract.ShimSer
 		shim.Say(output, "Odea — CLAUDE_PID missing from hook environment: session not declared.")
 		return ignore("CLAUDE_PID missing from environment")
 	}
-	rawResp := local.Response(svc.Send(contract.SignalStart, sig, startTimeout, true))
+	rawResp := svc.Send(contract.SignalStart, sig, startTimeout, true)
 	if rawResp == nil {
 		shim.Say(output, unavailable(m))
 		return ignore("connector unreachable (" + m.LogHint() + ")")
 	}
 	var resp startServiceResponse
-	if b, err := json.Marshal(rawResp); err == nil {
-		_ = json.Unmarshal(b, &resp)
-	}
+	_ = rawResp.Decode(&resp)
 	if s := string(resp.Output); s != "" {
 		if !strings.HasSuffix(s, "\n") {
 			s += "\n"
@@ -404,9 +402,7 @@ func shimStop(data claudeHookInput, env map[string]string, svc contract.ShimServ
 		return 0
 	}
 	var resp stopServiceResponse
-	if b, err := json.Marshal(rawResp); err == nil {
-		_ = json.Unmarshal(b, &resp)
-	}
+	_ = rawResp.Decode(&resp)
 	if !bool(resp.Ask) {
 		return 0
 	}

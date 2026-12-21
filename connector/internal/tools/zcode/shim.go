@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/shim"
 )
@@ -92,8 +91,6 @@ func marshalCompact(v any) string {
 	return strings.TrimSuffix(buf.String(), "\n")
 }
 
-func chain(v any) string { return shim.String(v) }
-
 // CutLine: the last line of a context cut by sayContext.
 const CutLine = "[… truncated by Odea: odea welcome --full]"
 
@@ -166,8 +163,11 @@ func repoAllowed(repo, cwd string, pid int, env map[string]string, svc contract.
 	}
 	why := "connector unreachable or does not support this signal"
 	if resp := svc.Send(contract.SignalZCodeRepository, sig, depositTimeout, false); resp != nil {
-		if b, ok := resp["allowed"].(bool); ok {
-			return b
+		var reply struct {
+			Allowed *bool `json:"allowed"`
+		}
+		if resp.Decode(&reply) == nil && reply.Allowed != nil {
+			return *reply.Allowed
 		}
 		why = "connector does not have a project list for ZCode yet"
 	}
@@ -293,10 +293,10 @@ func welcomeShim(data zcodeHookInput, env map[string]string, liveWatch bool, svc
 		sayContext(output, []string{unavailable(m)})
 		return ignore("connector unreachable (" + m.LogHint() + ")")
 	}
-	if r := chain(resp["refusal"]); r != "" {
+	if r := resp.Refusal(); r != "" {
 		ignore("refused by machine service (" + r + ")")
 	}
-	sayContext(output, []string{local.Response(resp).Output()})
+	sayContext(output, []string{resp.Output()})
 	return 0
 }
 
@@ -331,22 +331,6 @@ func promptShim(data zcodeHookInput, env map[string]string, svc contract.ShimSer
 	return 0
 }
 
-func boolField(v any) bool {
-	switch x := v.(type) {
-	case bool:
-		return x
-	case string:
-		return x != ""
-	case float64:
-		return x != 0
-	case int:
-		return x != 0
-	case int64:
-		return x != 0
-	}
-	return false
-}
-
 // shimStop follows `garde_fin_de_tour`: a session on Odea whose watch is not
 // running has its turn end blocked once; when the watch is healthy (or absent),
 // checks whether work was merged into the repository's main branch to ask the
@@ -370,8 +354,12 @@ func shimStop(data zcodeHookInput, env map[string]string, svc contract.ShimServi
 	}
 	if svc != nil && !svc.Unsubscribed(sess) {
 		resp := svc.Send(contract.SignalEndCheck, contract.Signal{Tool: "zcode", Key: sess}, 5*time.Second, false)
-		if resp != nil && boolField(resp["ask"]) {
-			if question := strings.TrimSpace(chain(resp["question"])); question != "" {
+		var endReply struct {
+			Ask      bool   `json:"ask"`
+			Question string `json:"question"`
+		}
+		if resp != nil && resp.Decode(&endReply) == nil && endReply.Ask {
+			if question := strings.TrimSpace(endReply.Question); question != "" {
 				shim.Say(output, marshalCompact(blockDecisionOutput{
 					Decision: "block",
 					Reason:   question,

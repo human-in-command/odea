@@ -61,6 +61,7 @@ func TestDecodeResponse(t *testing.T) {
 	for raw, reason := range map[string]string{
 		`[1]`:                   "unreadable answer of the connector",
 		`{"sortie": 3}`:         "unreadable answer of the connector",
+		`{"output": null}`:      "unreadable answer of the connector",
 		`{"code": 0}`:           "unreadable answer of the connector",
 		`{`:                     "exchange interrupted (JSONDecodeError)",
 		"{\"sortie\":\"\xff\"}": "exchange interrupted (UnicodeDecodeError)",
@@ -110,5 +111,66 @@ func TestCommandAddress(t *testing.T) {
 	}
 	if a := CommandAddress(m, "/x.sock", "/h"); a != "/x.sock" {
 		t.Errorf("ODEA_SOCKET : %s", a)
+	}
+}
+
+func TestResponseWireFormatAndTypedAccessors(t *testing.T) {
+	var nilResp *Response
+	if nilResp.Output() != "" || nilResp.Code(1) != 1 || nilResp.String("connector") != "" || nilResp.Strings("signals") != nil {
+		t.Fatalf("nil Response should return zero values")
+	}
+
+	raw := []byte(`{"v":2,"code":0,"output":"pong","notes":["ok"],"connector":"1","signals":["start","stop"],"tools":[{"tool":"claude"}]}`)
+	r, err := decodeResponse(raw)
+	if err != nil {
+		t.Fatalf("decodeResponse: %v", err)
+	}
+	if v, ok := r.Int64("v"); !ok || v != 2 {
+		t.Fatalf("Int64(v) = %d, %v", v, ok)
+	}
+	if r.String("connector") != "1" {
+		t.Fatalf("String(connector) = %q", r.String("connector"))
+	}
+	sigs := r.Strings("signals")
+	if len(sigs) != 2 || sigs[0] != "start" || sigs[1] != "stop" {
+		t.Fatalf("Strings(signals) = %v", sigs)
+	}
+	if _, ok := r.Field("tools"); !ok {
+		t.Fatalf("Field(tools) missing")
+	}
+	if _, ok := r.Field("absent"); ok {
+		t.Fatalf("Field(absent) should be false")
+	}
+	marshaled, err := json.Marshal(r)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	if !bytes.Equal(marshaled, raw) {
+		t.Fatalf("wire mismatch:\n got: %s\nwant: %s", marshaled, raw)
+	}
+	var decoded struct {
+		Connector string `json:"connector"`
+		Output    string `json:"output"`
+	}
+	if err := r.Decode(&decoded); err != nil {
+		t.Fatalf("Decode: %v", err)
+	}
+	if decoded.Connector != "1" || decoded.Output != "pong" {
+		t.Fatalf("decoded = %+v", decoded)
+	}
+}
+
+func TestResponseNullElementsIgnored(t *testing.T) {
+	r, err := decodeResponse([]byte(`{"code":0,"output":"ok","signals":["start",null,42,"stop"],"notes":[null,"n1",null]}`))
+	if err != nil {
+		t.Fatalf("decodeResponse: %v", err)
+	}
+	sigs := r.Strings("signals")
+	if len(sigs) != 2 || sigs[0] != "start" || sigs[1] != "stop" {
+		t.Fatalf("Strings(signals) = %v, want [start stop]", sigs)
+	}
+	notes := r.Notes()
+	if len(notes) != 1 || notes[0] != "n1" {
+		t.Fatalf("Notes() = %v, want [n1]", notes)
 	}
 }

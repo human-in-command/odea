@@ -466,14 +466,7 @@ func serviceTurnsInFlight(m contract.Machine, version string, hints map[string]s
 		}
 	}
 	rep := shim.SendSignal(m, turnsInFlightSignal, signal, 5*time.Second, false)
-	l, _ := rep["turns"].([]any)
-	var out []string
-	for _, t := range l {
-		if s, ok := t.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
+	return rep.Strings("turns")
 }
 
 // drainHints: the identification variables set in the command's

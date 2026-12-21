@@ -17,7 +17,6 @@ import (
 	"io"
 	"net"
 	"os"
-	"strconv"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -35,33 +34,6 @@ func Platform() string { return machine.Platform() }
 type Unreachable struct{ Reason string }
 
 func (e *Unreachable) Error() string { return e.Reason }
-
-// Response is the connector's response: `{v, code, output, notes, ...}`. The
-// fields are decoded with UseNumber; the rest is kept as is.
-type Response map[string]any
-
-// Output is the text to print.
-func (r Response) Output() string { s, _ := r["output"].(string); return s }
-
-// Notes: the connector's notes (on error output).
-func (r Response) Notes() []any { n, _ := r["notes"].([]any); return n }
-
-// Code follows the Python's `main()`: an integer from 0 to 127, otherwise
-// REFUSAL (1). A Python boolean is an integer (True → 1).
-func (r Response) Code(refusal int) int {
-	switch c := r["code"].(type) {
-	case bool:
-		if c {
-			return 1
-		}
-		return 0
-	case json.Number:
-		if n, err := strconv.ParseInt(string(c), 10, 64); err == nil && n >= 0 && n < 128 {
-			return int(n)
-		}
-	}
-	return refusal
-}
 
 // Limits of the protocol (agora_commandes.py).
 type Limits struct {
@@ -101,7 +73,7 @@ func pyErrorName(m contract.Machine, err error) string {
 // Send sends a request to the connector and returns its response. Error:
 // always *Unreachable. `m`: the machine, to name a system error as Python
 // would (SystemErrorName).
-func Send(m contract.Machine, address string, query any, lim Limits) (Response, error) {
+func Send(m contract.Machine, address string, query any, lim Limits) (*Response, error) {
 	if address == "" {
 		return nil, &Unreachable{"local socket not supported under " + Platform()}
 	}
@@ -142,7 +114,7 @@ func Send(m contract.Machine, address string, query any, lim Limits) (Response, 
 
 // decodeResponse checks the response as the Python does: a JSON object whose
 // `output` is a text.
-func decodeResponse(raw []byte) (Response, error) {
+func decodeResponse(raw []byte) (*Response, error) {
 	if !validUTF8(raw) {
 		return nil, &Unreachable{"exchange interrupted (UnicodeDecodeError)"}
 	}
@@ -160,16 +132,19 @@ func decodeResponse(raw []byte) (Response, error) {
 	if err != nil {
 		return nil, &Unreachable{"unreadable answer of the connector"}
 	}
-	dec := json.NewDecoder(bytes.NewReader(translated))
-	dec.UseNumber()
-	var m Response
-	if err := dec.Decode(&m); err != nil || m == nil {
+	var r Response
+	if err := r.UnmarshalJSON(translated); err != nil || r.fields == nil {
 		return nil, &Unreachable{"unreadable answer of the connector"}
 	}
-	if _, ok := m["output"].(string); !ok {
+	outputRaw, ok := r.Field("output")
+	if !ok {
 		return nil, &Unreachable{"unreadable answer of the connector"}
 	}
-	return m, nil
+	var outStr string
+	if !unmarshalJSONString(outputRaw, &outStr) {
+		return nil, &Unreachable{"unreadable answer of the connector"}
+	}
+	return &r, nil
 }
 
 // encode: UTF-8 JSON, without HTML escaping (the Python:
@@ -281,7 +256,7 @@ func Hold(m contract.Machine, address string, query any) (net.Conn, error) {
 
 // ReadResponse: the response of a held request (blocking). Error: the
 // connection closed or unreadable (*Unreachable).
-func ReadResponse(m contract.Machine, conn net.Conn, max int) (Response, error) {
+func ReadResponse(m contract.Machine, conn net.Conn, max int) (*Response, error) {
 	raw, err := readFrame(conn, max, nil)
 	if err != nil {
 		var ec *frameError

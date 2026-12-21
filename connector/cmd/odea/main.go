@@ -216,7 +216,7 @@ func runState(m contract.Machine, output io.Writer) int {
 		fmt.Fprintln(output, connectorMissingLine(address, err, held, pid, runtime.GOOS))
 		return grammar.UNREACHABLE
 	}
-	quel, _ := rep["connector"].(string)
+	quel := rep.String("connector")
 	// "connector" is the version of the local socket; the version of the
 	// binary, from 0.1.40.
 	vb := update.PingVersion(rep)
@@ -227,12 +227,13 @@ func runState(m contract.Machine, output io.Writer) int {
 	// the tools as the service sees them, and the gap with this terminal
 	// (its PATH is not the service's).
 	if r := shim.SendSignal(m, connector.ToolSignal, nil, 10*time.Second, false); r != nil {
-		for _, l := range connector.ToolLines(connector.ToolsFromResponse(r["tools"]), terminalPath) {
+		toolsRaw, _ := r.Field("tools")
+		for _, l := range connector.ToolLines(connector.ToolsFromResponse(toolsRaw), terminalPath) {
 			fmt.Fprintln(output, l)
 		}
 		// the files of the old Odea, as the connector found them (an older
 		// connector does not say them: nothing).
-		if v, ok := r["stale"]; ok {
+		if v, ok := r.Field("stale"); ok {
 			for _, l := range connector.StaleLines(connector.StaleFromResponse(v)) {
 				fmt.Fprintln(output, l)
 			}
@@ -351,11 +352,7 @@ func command(m contract.Machine, argv []string, entry *os.File, output, errs io.
 			"Odea (%s)\n", err, m.LogHint())
 		return grammar.UNREACHABLE
 	}
-	for _, n := range rep.Notes() {
-		s, ok := n.(string)
-		if !ok {
-			s = fmt.Sprint(n)
-		}
+	for _, s := range rep.Notes() {
 		if strings.HasPrefix(s, "→ ") {
 			fmt.Fprintln(errs, s)
 		} else {

@@ -61,7 +61,7 @@ The hook's input (JSON) is read on the standard input. No token is read.
 // `odea wait`, `odea off`, `odea state`, `command`).
 func localAddress(m contract.Machine) string { return shim.LocalAddress(m) }
 
-func sendSignal(m contract.Machine, name string, sig any, timeout time.Duration, restart bool) local.Response {
+func sendSignal(m contract.Machine, name string, sig any, timeout time.Duration, restart bool) *local.Response {
 	return shim.SendSignal(m, name, sig, timeout, restart)
 }
 

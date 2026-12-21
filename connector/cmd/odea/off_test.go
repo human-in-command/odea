@@ -79,13 +79,23 @@ func TestSetMarkFormatAndUnsubscribed(t *testing.T) {
 }
 
 func TestOffSocketReplyWireFormat(t *testing.T) {
-	full := local.Response{
-		"code":                json.Number("0"),
-		"output":              "",
-		"delivery":            "delivery stopped for session 42 (nothing was dropped off).",
-		"detachment":          "Odea session 42 detached: no more wake-ups for it.",
-		"session_key":         "sess-42",
-		"repository_question": "keep tracking?",
+	full, err := local.NewResponse(struct {
+		Code               int    `json:"code"`
+		Output             string `json:"output"`
+		Delivery           string `json:"delivery"`
+		Detachment         string `json:"detachment"`
+		SessionKey         string `json:"session_key"`
+		RepositoryQuestion string `json:"repository_question"`
+	}{
+		Code:               0,
+		Output:             "",
+		Delivery:           "delivery stopped for session 42 (nothing was dropped off).",
+		Detachment:         "Odea session 42 detached: no more wake-ups for it.",
+		SessionKey:         "sess-42",
+		RepositoryQuestion: "keep tracking?",
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	raw, err := json.Marshal(full)
 	if err != nil {
@@ -101,9 +111,15 @@ func TestOffSocketReplyWireFormat(t *testing.T) {
 		t.Fatalf("unexpected offSocketReply: %+v", got)
 	}
 
-	simple := local.Response{
-		"code":   json.Number("1"),
-		"output": "refusal unknown_session",
+	simple, err := local.NewResponse(struct {
+		Code   int    `json:"code"`
+		Output string `json:"output"`
+	}{
+		Code:   1,
+		Output: "refusal unknown_session",
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	simpleRaw, err := json.Marshal(simple)
 	if err != nil {

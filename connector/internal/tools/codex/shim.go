@@ -30,7 +30,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/shim"
 )
@@ -205,10 +204,10 @@ func (c *Codex) shimStart(hasKeys bool, data codexShimInput, env map[string]stri
 		ignore("connector unreachable (" + c.machine.LogHint() + ")")
 		return
 	}
-	if r, _ := resp["refusal"].(string); r != "" {
+	if r := resp.Refusal(); r != "" {
 		ignore("refused by machine service (" + r + ")")
 	}
-	sayContext(output, local.Response(resp).Output())
+	sayContext(output, resp.Output())
 }
 
 // shimStop: the fallback box, collected at the end of a turn.

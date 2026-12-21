@@ -11,13 +11,13 @@ import (
 
 type fakeZCodeStopService struct {
 	unsub    bool
-	resp     map[string]any
+	resp     *contract.ShimReply
 	called   int
 	lastSig  string
 	lastBody contract.Signal
 }
 
-func (f *fakeZCodeStopService) Send(name string, payload contract.Signal, _ time.Duration, _ bool) map[string]any {
+func (f *fakeZCodeStopService) Send(name string, payload contract.Signal, _ time.Duration, _ bool) *contract.ShimReply {
 	f.called++
 	f.lastSig = name
 	f.lastBody = payload
@@ -29,11 +29,15 @@ func (f *fakeZCodeStopService) Log(string)               {}
 func TestZCodeShimStopAsksRepositoryQuestionOnce(t *testing.T) {
 	z := New(nil, nil, nil)
 	svc := &fakeZCodeStopService{
-		resp: map[string]any{
-			"code":     0,
-			"ask":      true,
-			"question": "Does your work change what this repository does?",
-		},
+		resp: contract.NewShimReply(struct {
+			Code     int    `json:"code"`
+			Ask      bool   `json:"ask"`
+			Question string `json:"question"`
+		}{
+			Code:     0,
+			Ask:      true,
+			Question: "Does your work change what this repository does?",
+		}),
 	}
 	var out, errs bytes.Buffer
 	stdin := []byte(`{"sessionId":"sess_test_end_check_001"}`)

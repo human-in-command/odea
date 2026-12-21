@@ -182,9 +182,7 @@ func runOff(m contract.Machine, argv []string, output io.Writer) int {
 		return grammar.REFUSAL
 	}
 	var reply offSocketReply
-	if rawReply, err := json.Marshal(rep); err == nil {
-		_ = json.Unmarshal(rawReply, &reply)
-	}
+	_ = rep.Decode(&reply)
 	if reply.Delivery == nil {
 		if s := rep.Output(); s != "" {
 			fmt.Fprintln(output, s)

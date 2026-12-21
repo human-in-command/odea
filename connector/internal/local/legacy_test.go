@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"net"
-	"strconv"
 	"testing"
 	"time"
 
@@ -20,8 +19,8 @@ type recordedLegacyReq struct {
 
 // olderService: an exchange with a service of the first protocol, French
 // envelope and signals. It records the requests of its own version.
-func olderService(t *testing.T, seen *[]recordedLegacyReq) func([]byte) (Response, error) {
-	return func(raw []byte) (Response, error) {
+func olderService(t *testing.T, seen *[]recordedLegacyReq) func([]byte) (*Response, error) {
+	return func(raw []byte) (*Response, error) {
 		var req recordedLegacyReq
 		if err := json.Unmarshal(raw, &req); err != nil {
 			t.Fatal(err)
@@ -49,10 +48,10 @@ func TestFallbackToOlderServiceForPingAndStop(t *testing.T) {
 	service := olderService(t, &seen)
 
 	rep, err := askAgainBytes([]byte(`{"v":2,"command":"ping"}`), service)
-	if err != nil || rep.Output() != "pong" || rep["connector"] != "1" || rep["version"] != "0.1.40" {
+	if err != nil || rep.Output() != "pong" || rep.String("connector") != "1" || rep.String("version") != "0.1.40" {
 		t.Fatalf("ping: %v %v", rep, err)
 	}
-	if got := rep["signals"].([]any); got[0] != contract.SignalStop || got[1] != contract.SignalStart || got[2] != contract.SignalTools {
+	if got := rep.Strings("signals"); len(got) < 3 || got[0] != contract.SignalStop || got[1] != contract.SignalStart || got[2] != contract.SignalTools {
 		t.Errorf("signals: %v", got)
 	}
 
@@ -69,7 +68,9 @@ func TestFallbackToOlderServiceForPingAndStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _ := json.Marshal([]any{rep["tools"], rep["stale"]})
+	toolsRaw, _ := rep.Field("tools")
+	staleRaw, _ := rep.Field("stale")
+	got, _ := json.Marshal([]json.RawMessage{toolsRaw, staleRaw})
 	want := `[[{"launch":{"reason":"non","yes":false},"state":"confirmed","tool":"zcode"}],[{"kind":"skill","path":"/x"}]]`
 	if string(got) != want {
 		t.Errorf("views: %s", got)
@@ -95,7 +96,14 @@ func TestOlderVersionRefusalOnly(t *testing.T) {
 		{1, 1, "refus occupe : 8 commandes en cours", false},
 		{1, 0, "pong", false},
 	} {
-		rep := Response{"v": json.Number(strconv.Itoa(c.version)), "code": json.Number(strconv.Itoa(c.code)), "output": c.output}
+		rep, err := NewResponse(struct {
+			V      int    `json:"v"`
+			Code   int    `json:"code"`
+			Output string `json:"output"`
+		}{c.version, c.code, c.output})
+		if err != nil {
+			t.Fatal(err)
+		}
 		if v, ok := olderVersion(rep, 2); ok != c.older || (ok && v != 1) {
 			t.Errorf("%+v: %d %v", c, v, ok)
 		}

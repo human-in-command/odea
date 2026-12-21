@@ -217,9 +217,7 @@ func (c *Claude) shimPermission(data claudeHookInput, env map[string]string, svc
 	rawResp := sp.RequestPermission(d, PermissionDeadline+permissionMargin)
 	var resp permissionServiceResponse
 	if rawResp != nil {
-		if b, err := json.Marshal(rawResp); err == nil {
-			_ = json.Unmarshal(b, &resp)
-		}
+		_ = rawResp.Decode(&resp)
 	}
 	if b := PermissionOutput(c, d, resp); b != nil {
 		_, _ = output.Write(b)

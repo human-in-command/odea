@@ -84,12 +84,12 @@ type fakeService struct {
 	mu              sync.Mutex
 	commands        []string
 	sentOnes        []contract.Signal
-	response        map[string]any
+	response        *contract.ShimReply
 	journal         []string
 	unsubscribedSet map[string]bool
 }
 
-func (s *fakeService) Send(command string, sig contract.Signal, _ time.Duration, _ bool) map[string]any {
+func (s *fakeService) Send(command string, sig contract.Signal, _ time.Duration, _ bool) *contract.ShimReply {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.commands = append(s.commands, command)
