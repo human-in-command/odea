@@ -7,14 +7,16 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	workerports "odea/server/internal/ports/worker"
 )
+
+var _ workerports.CleanupRepository = (*WorkerRepo)(nil)
 
 // Cleanup repository: expired invitations and availabilities, old records
 // and unattached attachments.
 
 // --- 12. Sweeper: Pending Invitations ---
-func (r *WorkerRepo) ListDuePendingInvitations(ctx context.Context, now time.Time) ([]ports.WorkerPendingInvitation, error) {
+func (r *WorkerRepo) ListDuePendingInvitations(ctx context.Context, now time.Time) ([]workerports.PendingInvitation, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT pi.id, pi.thread_id, pi.agent_id,
@@ -33,9 +35,9 @@ func (r *WorkerRepo) ListDuePendingInvitations(ctx context.Context, now time.Tim
 	}
 	defer rows.Close()
 
-	var out []ports.WorkerPendingInvitation
+	var out []workerports.PendingInvitation
 	for rows.Next() {
-		var inv ports.WorkerPendingInvitation
+		var inv workerports.PendingInvitation
 		if err := rows.Scan(
 			&inv.ID, &inv.ThreadID, &inv.AgentID, &inv.AgentHandle,
 			&inv.InvitedByKind, &inv.InvitedByLabel,
@@ -62,7 +64,7 @@ func (r *WorkerRepo) ExpirePendingInvitation(ctx context.Context, id int64, now 
 }
 
 // --- 13. Sweeper: Availabilities ---
-func (r *WorkerRepo) ListExpiredAvailabilities(ctx context.Context, now time.Time) ([]ports.WorkerExpiredAvailability, error) {
+func (r *WorkerRepo) ListExpiredAvailabilities(ctx context.Context, now time.Time) ([]workerports.ExpiredAvailability, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT av.id, av.agent_id, a.name, av.team_id, tm.name,
@@ -81,9 +83,9 @@ func (r *WorkerRepo) ListExpiredAvailabilities(ctx context.Context, now time.Tim
 	}
 	defer rows.Close()
 
-	var out []ports.WorkerExpiredAvailability
+	var out []workerports.ExpiredAvailability
 	for rows.Next() {
-		var av ports.WorkerExpiredAvailability
+		var av workerports.ExpiredAvailability
 		if err := rows.Scan(
 			&av.ID, &av.AgentID, &av.AgentName, &av.TeamID, &av.TeamName,
 			&av.GrantedBy, &av.OwnerName, &av.ExpiresAt,
@@ -95,7 +97,7 @@ func (r *WorkerRepo) ListExpiredAvailabilities(ctx context.Context, now time.Tim
 	return out, rows.Err()
 }
 
-func (r *WorkerRepo) ExpireAvailability(ctx context.Context, av ports.WorkerExpiredAvailability, now time.Time) ([]int64, bool, error) {
+func (r *WorkerRepo) ExpireAvailability(ctx context.Context, av workerports.ExpiredAvailability, now time.Time) ([]int64, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	tag, err := q.Exec(ctx, `
 		UPDATE availabilities
@@ -199,9 +201,9 @@ func (r *WorkerRepo) PurgeOldRecords(
 	ctx context.Context,
 	activityCutoff, authCutoff time.Time,
 	maxRowsPerTable int,
-) (ports.WorkerPurgeCounts, error) {
+) (workerports.PurgeCounts, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var counts ports.WorkerPurgeCounts
+	var counts workerports.PurgeCounts
 
 	tag, err := q.Exec(ctx, `DELETE FROM activity_minutes WHERE minute < $1`, activityCutoff)
 	if err != nil {

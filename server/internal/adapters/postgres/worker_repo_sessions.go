@@ -9,7 +9,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	workerports "odea/server/internal/ports/worker"
+)
+
+var (
+	_ workerports.ThreadlessSessionRepository = (*WorkerRepo)(nil)
+	_ workerports.SilentLaunchRepository      = (*WorkerRepo)(nil)
+	_ workerports.DeckFilingRepository        = (*WorkerRepo)(nil)
 )
 
 // Session housekeeping repository: threadless sessions, silent launches,
@@ -19,7 +25,7 @@ import (
 // ListThreadlessSessions selects spawned sessions with no open thread, open or
 // asleep: a sleeping session — ended, with a hibernated handoff — follows the
 // same rule as an open one (#1020).
-func (r *WorkerRepo) ListThreadlessSessions(ctx context.Context) ([]ports.WorkerThreadlessSession, error) {
+func (r *WorkerRepo) ListThreadlessSessions(ctx context.Context) ([]workerports.ThreadlessSession, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT s.id, a.id, a.name, m.id, m.name, s.code, COALESCE(s.role, ''),
@@ -91,9 +97,9 @@ func (r *WorkerRepo) ListThreadlessSessions(ctx context.Context) ([]ports.Worker
 	}
 	defer rows.Close()
 
-	var out []ports.WorkerThreadlessSession
+	var out []workerports.ThreadlessSession
 	for rows.Next() {
-		var ts ports.WorkerThreadlessSession
+		var ts workerports.ThreadlessSession
 		if err := rows.Scan(
 			&ts.SessionID, &ts.AgentID, &ts.AgentName, &ts.MachineID, &ts.MachineName,
 			&ts.Code, &ts.Role, &ts.Adapter, &ts.AgentType, &ts.SessionKey,
@@ -161,7 +167,7 @@ func (r *WorkerRepo) ClearWithoutThreadWarnedForActiveThreadSessions(ctx context
 }
 
 // --- 6. Silent Launches ---
-func (r *WorkerRepo) ListSilentLaunches(ctx context.Context, olderThan, newerThan time.Time) ([]ports.WorkerSilentLaunch, error) {
+func (r *WorkerRepo) ListSilentLaunches(ctx context.Context, olderThan, newerThan time.Time) ([]workerports.SilentLaunch, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT a.id, a.origin_thread_id, COALESCE(m.name, '?'), a.parameters, a.finished_at
@@ -194,9 +200,9 @@ func (r *WorkerRepo) ListSilentLaunches(ctx context.Context, olderThan, newerTha
 	}
 	defer rows.Close()
 
-	var out []ports.WorkerSilentLaunch
+	var out []workerports.SilentLaunch
 	for rows.Next() {
-		var sl ports.WorkerSilentLaunch
+		var sl workerports.SilentLaunch
 		if err := rows.Scan(&sl.ActionID, &sl.OriginThreadID, &sl.MachineName, &sl.Parameters, &sl.FinishedAt); err != nil {
 			return nil, fmt.Errorf("scan silent launch: %w", err)
 		}
@@ -244,7 +250,7 @@ func (r *WorkerRepo) DoneSessionChain(ctx context.Context, sessionID int64) ([]d
 	return doneSessionChain(ctx, QuerierFromContext(ctx, r.pool), sessionID)
 }
 
-func (r *WorkerRepo) ListPendingFilings(ctx context.Context, olderThan time.Time) ([]ports.WorkerPendingFiling, error) {
+func (r *WorkerRepo) ListPendingFilings(ctx context.Context, olderThan time.Time) ([]workerports.PendingFiling, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT dr.user_id, u.display_name, d.id, d.title, d.audience,
@@ -264,9 +270,9 @@ func (r *WorkerRepo) ListPendingFilings(ctx context.Context, olderThan time.Time
 	}
 	defer rows.Close()
 
-	var out []ports.WorkerPendingFiling
+	var out []workerports.PendingFiling
 	for rows.Next() {
-		var f ports.WorkerPendingFiling
+		var f workerports.PendingFiling
 		if err := rows.Scan(
 			&f.UserID, &f.UserName, &f.DeckID, &f.DeckTitle, &f.DeckAudience,
 			&f.CreatedSession, &f.ThreadID, &f.ThreadSubject, &f.ThreadState,
@@ -298,7 +304,7 @@ func (r *WorkerRepo) MarkFilingsSignalled(ctx context.Context, userID int64, dec
 }
 
 // --- 8. Sweeper: Thread Freshness ---
-func (r *WorkerRepo) ListThreadsDueForColdClose(ctx context.Context, cutoff time.Time) ([]ports.WorkerFreshnessThread, error) {
+func (r *WorkerRepo) ListThreadsDueForColdClose(ctx context.Context, cutoff time.Time) ([]workerports.FreshnessThread, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT t.id, t.state, t.owner_user_id, t.team_id, t.last_activity_at, t.closed_at
@@ -395,7 +401,7 @@ func (r *WorkerRepo) ColdCloseThread(ctx context.Context, threadID int64, cutoff
 	return tag.RowsAffected() > 0, nil
 }
 
-func (r *WorkerRepo) ListThreadsDueForArchive(ctx context.Context, cutoff time.Time) ([]ports.WorkerFreshnessThread, error) {
+func (r *WorkerRepo) ListThreadsDueForArchive(ctx context.Context, cutoff time.Time) ([]workerports.FreshnessThread, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT t.id, t.state, t.owner_user_id, t.team_id, t.last_activity_at, t.closed_at
@@ -439,10 +445,10 @@ func (r *WorkerRepo) ArchiveThread(ctx context.Context, threadID int64, now time
 	return tag.RowsAffected() > 0, nil
 }
 
-func scanFreshnessThreads(rows pgx.Rows) ([]ports.WorkerFreshnessThread, error) {
-	var out []ports.WorkerFreshnessThread
+func scanFreshnessThreads(rows pgx.Rows) ([]workerports.FreshnessThread, error) {
+	var out []workerports.FreshnessThread
 	for rows.Next() {
-		var t ports.WorkerFreshnessThread
+		var t workerports.FreshnessThread
 		if err := rows.Scan(&t.ID, &t.State, &t.OwnerUserID, &t.TeamID, &t.LastActivityAt, &t.ClosedAt); err != nil {
 			return nil, fmt.Errorf("scan freshness thread: %w", err)
 		}
@@ -453,7 +459,7 @@ func scanFreshnessThreads(rows pgx.Rows) ([]ports.WorkerFreshnessThread, error) 
 
 // ListOpenSessionsForStuckCheck returns all currently open non-human sessions
 // for stuck-session detection.
-func (r *WorkerRepo) ListOpenSessionsForStuckCheck(ctx context.Context) ([]ports.WorkerActiveSession, error) {
+func (r *WorkerRepo) ListOpenSessionsForStuckCheck(ctx context.Context) ([]workerports.ActiveSession, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT s.id,
@@ -479,9 +485,9 @@ func (r *WorkerRepo) ListOpenSessionsForStuckCheck(ctx context.Context) ([]ports
 	}
 	defer rows.Close()
 
-	var out []ports.WorkerActiveSession
+	var out []workerports.ActiveSession
 	for rows.Next() {
-		var row ports.WorkerActiveSession
+		var row workerports.ActiveSession
 		if err := rows.Scan(
 			&row.SessionID,
 			&row.Code,

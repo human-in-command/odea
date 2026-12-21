@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"odea/server/internal/app"
+	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -158,7 +158,7 @@ func startHTTPServer(runCtx context.Context, cancelFn context.CancelFunc, cfg co
 
 // startWorkerLoop runs the background worker until runCtx ends; without a
 // worker service (no database) it only waits for the shutdown.
-func startWorkerLoop(runCtx context.Context, logger *slog.Logger, workerSvc *app.WorkerService, wg *sync.WaitGroup) {
+func startWorkerLoop(runCtx context.Context, logger *slog.Logger, workerSvc *workerapp.Service, wg *sync.WaitGroup) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()

@@ -7,7 +7,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	workerports "odea/server/internal/ports/worker"
 )
 
 // Receipt lag is the only fault the not-received alert reads (#1039): a
@@ -150,7 +150,7 @@ func TestWorkerRepoMessageNotReceivedCandidatesPG17(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListMessageNotReceivedCandidates (successor): %v", err)
 	}
-	var succ *ports.MessageNotReceivedCandidate
+	var succ *workerports.MessageNotReceivedCandidate
 	for i := range cands {
 		if cands[i].SessionID == succSess.ID {
 			succ = &cands[i]

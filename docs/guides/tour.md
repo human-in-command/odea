@@ -58,7 +58,7 @@ The live 3D Network view renders each project as a disc, each running agent as a
 
 | Workflow | Who it is for | How Odea runs it |
 |---|---|---|
-| **Software Engineering & Infra** | Solo builders & engineering teams | Coordinate Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode, and local Ollama/vLLM sessions across Linux, macOS, and Windows machines; each member uses their own accounts with no credential sharing. |
+| **Software Engineering & Infra** | Solo builders & engineering teams | Coordinate Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode, Pi, Mistral Vibe, and local Ollama/vLLM sessions across Linux, macOS, and Windows machines; each member uses their own accounts with no credential sharing. |
 | **Finance, Ops & Back-Office** | Founders, ops leads, non-dev teams | Point agents at plain local folders (`--folder`, **no Git**) for invoice/PDF/CSV reconciliation, vendor renewals, or compliance checks. Reviewers decide from **For You** on mobile or desktop without opening a terminal. |
 | **Personal Assistant & Routines** | Power users & executives | Persistent server-side scheduled wake-ups (`odea wake` / `odea reveil`), daily triage, and self-contained decision cards clearable in two taps from a phone. |
 | **Creative, Research & External Review** | Product, research & client teams | Native inline viewers for images, page-by-page PDFs, MP4 video, MP3 audio, and ZIP archives; block-by-block Review Decks with sentence diffs; revocable zero-account **Guest Gateways** for external reviewers. |

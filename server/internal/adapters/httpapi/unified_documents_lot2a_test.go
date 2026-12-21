@@ -22,9 +22,11 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
+	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testworker"
 	"odea/shared/apiv3"
 )
 
@@ -86,7 +88,7 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 	orchSvc.SetEphemeralStore(ephemeral)
 	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
-	workerSvc := app.NewWorkerService(txMgr, workerRepo, nil, ephemeral, clk, logger, app.DefaultWorkerConfig())
+	workerSvc := testworker.New(txMgr, workerRepo, nil, ephemeral, clk, logger, workerapp.DefaultConfig())
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral:     ephemeral,

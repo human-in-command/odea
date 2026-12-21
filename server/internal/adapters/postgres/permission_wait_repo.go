@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	orchestrationports "odea/server/internal/ports/orchestration"
+	workerports "odea/server/internal/ports/worker"
 )
 
 var _ orchestrationports.PermissionWaitRepository = (*OrchestrationRepo)(nil)
@@ -198,7 +198,7 @@ func (r *OrchestrationRepo) MarkPermissionRequestDelivered(ctx context.Context, 
 // SweepPermissionRequests closes the open permission requests whose session
 // has ended (cancelled) or whose deadline has passed (expired) and returns the
 // closed request IDs with their final state.
-func sweepPermissionRequests(ctx context.Context, q Querier, now time.Time) ([]ports.SweptPermissionRequest, error) {
+func sweepPermissionRequests(ctx context.Context, q Querier, now time.Time) ([]workerports.SweptPermissionRequest, error) {
 	rows, err := q.Query(ctx, `
 		UPDATE permission_requests pr
 		SET state = CASE WHEN s.ended_at IS NOT NULL THEN 'cancelled' ELSE 'expired' END,
@@ -215,9 +215,9 @@ func sweepPermissionRequests(ctx context.Context, q Querier, now time.Time) ([]p
 		return nil, fmt.Errorf("sweep permission requests: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.SweptPermissionRequest
+	var out []workerports.SweptPermissionRequest
 	for rows.Next() {
-		var sw ports.SweptPermissionRequest
+		var sw workerports.SweptPermissionRequest
 		if err := rows.Scan(&sw.ID, &sw.RequestID, &sw.MachineID, &sw.SessionID, &sw.State); err != nil {
 			return nil, err
 		}
@@ -226,12 +226,10 @@ func sweepPermissionRequests(ctx context.Context, q Querier, now time.Time) ([]p
 	return out, rows.Err()
 }
 
-var _ ports.WorkerPermissionSweeper = (*WorkerRepo)(nil)
-
 func (r *WorkerRepo) ClosePermissionWaitsOfEndedSessions(ctx context.Context, now time.Time) ([]int64, error) {
 	return closePermissionWaitsOfEndedSessions(ctx, QuerierFromContext(ctx, r.pool), now)
 }
 
-func (r *WorkerRepo) SweepPermissionRequests(ctx context.Context, now time.Time) ([]ports.SweptPermissionRequest, error) {
+func (r *WorkerRepo) SweepPermissionRequests(ctx context.Context, now time.Time) ([]workerports.SweptPermissionRequest, error) {
 	return sweepPermissionRequests(ctx, QuerierFromContext(ctx, r.pool), now)
 }

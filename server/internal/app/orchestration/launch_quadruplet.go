@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	"odea/shared/apiv3"
 )
 
@@ -304,12 +303,19 @@ func PopulateActionAccountParams(
 	}
 }
 
+// CreditSessionProviderInput identifies an open session for provider resolution.
+type CreditSessionProviderInput struct {
+	ToolAccountID *int64
+	Model         string
+	MachineID     int64
+}
+
 // ResolveSessionCreditProvider returns the provider of an open session for
 // credit failover and reset wake-ups, preferring the session's own recorded
 // tool_account_id and model-derived account before falling back to the
 // installation's default provider.
 func ResolveSessionCreditProvider(
-	sess ports.WorkerCreditSession,
+	sess CreditSessionProviderInput,
 	tool string,
 	installations []domain.Installation,
 	accounts []domain.ToolAccount,

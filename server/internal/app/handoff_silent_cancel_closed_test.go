@@ -8,11 +8,12 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	sessionapp "odea/server/internal/app/session"
+	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testworker"
 )
 
 // TestSilentCancelHandoffOnSessionClosePG17 verifies on real PostgreSQL 17
@@ -69,9 +70,9 @@ func TestSilentCancelHandoffOnSessionClosePG17(t *testing.T) {
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
 
-	workerCfg := app.DefaultWorkerConfig()
+	workerCfg := workerapp.DefaultConfig()
 	workerCfg.Location = time.UTC
-	workerSvc := app.NewWorkerService(tx, workerRepo, bus, eph, clk, logger, workerCfg)
+	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerCfg)
 
 	var ownerID, machineID, agentID int64
 	if err := pool.QueryRow(ctx, `

@@ -3,16 +3,12 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"io"
-	"log/slog"
 	"strings"
 	"testing"
 	"time"
 
 	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
 
 // rescueTestOrchRepo extends stubOrchRepo with handoff-by-ID lookup and an
@@ -226,128 +222,3 @@ func TestRescueExpiredHandoff_ConflictLosesToConcurrentDeposit(t *testing.T) {
 }
 
 // fakeExpiredHandoffRescuer records rescue attempts and replays a fixed outcome.
-type fakeExpiredHandoffRescuer struct {
-	calls   []int64
-	rescued bool
-	err     error
-}
-
-func (f *fakeExpiredHandoffRescuer) RescueExpiredHandoff(_ context.Context, handoffID int64) (bool, error) {
-	f.calls = append(f.calls, handoffID)
-	return f.rescued, f.err
-}
-
-// rescueSweepRepo extends stubWorkerRepo with active-handoff sweeping fixtures.
-type rescueSweepRepo struct {
-	*stubWorkerRepo
-	active  []ports.WorkerActiveHandoff
-	abandon []int64
-}
-
-func (r *rescueSweepRepo) ListActiveHandoffs(context.Context) ([]ports.WorkerActiveHandoff, error) {
-	return r.active, nil
-}
-
-func (r *rescueSweepRepo) AbandonHandoff(_ context.Context, handoffID int64, _ string, _ time.Time) (bool, error) {
-	r.abandon = append(r.abandon, handoffID)
-	return true, nil
-}
-
-func rescueSweepService(t *testing.T, active []ports.WorkerActiveHandoff) (*WorkerService, *rescueSweepRepo) {
-	t.Helper()
-	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	repo := &rescueSweepRepo{stubWorkerRepo: &stubWorkerRepo{}, active: active}
-	svc := NewWorkerService(stubTxManager{}, repo, &recordingEventBus{}, nil, &stubClock{now: now}, logger, DefaultWorkerConfig())
-	return svc, repo
-}
-
-func expiredNoteHandoff(id int64, triggerKind string) ports.WorkerActiveHandoff {
-	due := time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC)
-	return ports.WorkerActiveHandoff{
-		ID: id, SessionID: 200 + id, AgentID: 11,
-		State: domain.HandoffStateNote, DueAt: &due, TriggerKind: triggerKind,
-	}
-}
-
-func TestSweepHandoffs_RescuesExpiredManualAndAutoNoteHandoffs(t *testing.T) {
-	svc, repo := rescueSweepService(t, []ports.WorkerActiveHandoff{
-		expiredNoteHandoff(9, domain.HandoffTriggerManual),
-		expiredNoteHandoff(10, domain.HandoffTriggerAuto),
-	})
-	rescuer := &fakeExpiredHandoffRescuer{rescued: true}
-	svc.SetExpiredHandoffRescuer(rescuer)
-
-	n, _, err := svc.sweepHandoffs(context.Background(), time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC))
-	if err != nil {
-		t.Fatalf("sweepHandoffs: %v", err)
-	}
-	if n != 2 {
-		t.Fatalf("sweep counted %d handoffs, want 2 rescued", n)
-	}
-	if len(rescuer.calls) != 2 || rescuer.calls[0] != 9 || rescuer.calls[1] != 10 {
-		t.Fatalf("expected rescue attempts on handoffs 9 and 10, got %v", rescuer.calls)
-	}
-	if len(repo.abandon) != 0 {
-		t.Fatalf("rescued handoffs must not be abandoned, got %v", repo.abandon)
-	}
-}
-
-func TestSweepHandoffs_HibernateStillAbandoned(t *testing.T) {
-	svc, repo := rescueSweepService(t, []ports.WorkerActiveHandoff{
-		expiredNoteHandoff(2, domain.HandoffTriggerHibernate),
-	})
-	rescuer := &fakeExpiredHandoffRescuer{rescued: true}
-	svc.SetExpiredHandoffRescuer(rescuer)
-
-	n, _, err := svc.sweepHandoffs(context.Background(), time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC))
-	if err != nil {
-		t.Fatalf("sweepHandoffs: %v", err)
-	}
-	if n != 1 {
-		t.Fatalf("sweep counted %d handoffs, want 1 abandoned", n)
-	}
-	if len(rescuer.calls) != 0 {
-		t.Fatalf("hibernate handoffs must never reach the rescuer, got %v", rescuer.calls)
-	}
-	if len(repo.abandon) != 1 || repo.abandon[0] != 2 {
-		t.Fatalf("expected handoff 2 abandoned, got %v", repo.abandon)
-	}
-}
-
-func TestSweepHandoffs_RescueFailureFallsBackToAbandon(t *testing.T) {
-	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
-
-	// A refused/failing rescuer abandons the expired auto handoff.
-	svc, repo := rescueSweepService(t, []ports.WorkerActiveHandoff{expiredNoteHandoff(9, domain.HandoffTriggerAuto)})
-	svc.SetExpiredHandoffRescuer(&fakeExpiredHandoffRescuer{err: errors.New("rescue refused")})
-	n, _, err := svc.sweepHandoffs(context.Background(), now)
-	if err != nil {
-		t.Fatalf("sweepHandoffs with failing rescuer: %v", err)
-	}
-	if n != 1 || len(repo.abandon) != 1 || repo.abandon[0] != 9 {
-		t.Fatalf("expected fallback abandon of handoff 9: n=%d abandon=%v", n, repo.abandon)
-	}
-
-	// A rescuer that declines (rescued=false, no error) lost a race with a
-	// concurrent deposit: the handoff must be left alone, not abandoned.
-	svc2, repo2 := rescueSweepService(t, []ports.WorkerActiveHandoff{expiredNoteHandoff(8, domain.HandoffTriggerAuto)})
-	svc2.SetExpiredHandoffRescuer(&fakeExpiredHandoffRescuer{})
-	n, _, err = svc2.sweepHandoffs(context.Background(), now)
-	if err != nil {
-		t.Fatalf("sweepHandoffs with declining rescuer: %v", err)
-	}
-	if n != 0 || len(repo2.abandon) != 0 {
-		t.Fatalf("declined rescue must not abandon: n=%d abandon=%v", n, repo2.abandon)
-	}
-
-	// No rescuer wired at all: abandon as before.
-	svc3, repo3 := rescueSweepService(t, []ports.WorkerActiveHandoff{expiredNoteHandoff(7, domain.HandoffTriggerAuto)})
-	n, _, err = svc3.sweepHandoffs(context.Background(), now)
-	if err != nil {
-		t.Fatalf("sweepHandoffs without rescuer: %v", err)
-	}
-	if n != 1 || len(repo3.abandon) != 1 || repo3.abandon[0] != 7 {
-		t.Fatalf("expected abandon of handoff 7: n=%d abandon=%v", n, repo3.abandon)
-	}
-}

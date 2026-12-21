@@ -17,11 +17,12 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
+	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testworker"
 )
 
 func rtJSON(t *testing.T, srv *httptest.Server, method, path string, body any, headers map[string]string) (*http.Response, []byte) {
@@ -117,10 +118,10 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 	orchSvc.SetEphemeralStore(eph)
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	workerCfg := app.DefaultWorkerConfig()
+	workerCfg := workerapp.DefaultConfig()
 	workerCfg.SilentLaunchDelay = 90 * time.Second
 	workerCfg.SilentLaunchWindow = 30 * time.Minute
-	workerSvc := app.NewWorkerService(tx, workerRepo, bus, eph, clk, logger, workerCfg)
+	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerCfg)
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Version:       "test-spawn",

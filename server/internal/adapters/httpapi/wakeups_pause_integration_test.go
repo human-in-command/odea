@@ -14,7 +14,9 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
+	"odea/server/internal/testworker"
 )
 
 func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
@@ -46,9 +48,9 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 	uiSvc := app.NewUIService(uiRepo, clk, "test-pause")
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
-	workerCfg := app.DefaultWorkerConfig()
+	workerCfg := workerapp.DefaultConfig()
 	workerCfg.Location = time.UTC
-	workerSvc := app.NewWorkerService(tx, workerRepo, bus, eph, clk, logger, workerCfg)
+	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerCfg)
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Version:   "test-pause",
