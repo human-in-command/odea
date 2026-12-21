@@ -14,8 +14,9 @@ import { MESSAGE_MAX, messageLimitErrorText, messageTooLong } from '../composer/
 import { presetsPanel } from '../composer/presets-ui.js';
 import { bindMenu } from '../core/menu.js';
 import { PROGRESS_CHECK, placePresets } from '../composer/shortcuts-pure.js';
+import { ptPost } from './for-you-post.js';
 import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, markRead, newPill, pin,
-  foldedSection } from '../threads/thread.js';
+  foldedSection } from '../threads/thread-cards.js';
 import { classifyThreads } from '../threads/thread-sections-pure.js';
 import { openNewThread } from '../participants/participants.js';
 import { refNodes, rememberRefs, renderText } from '../messages/messages.js';
@@ -244,50 +245,6 @@ export function ptQuestion(q, settings = {}) {
     qstat);
   if (q.thread_id != null) block.dataset.tid = String(q.thread_id);
   return block;
-}
-
-/**
- * Post a user message in a thread; returns true on success. The error shows in `statut`.
- * `docWatching`: the document the remark looks at. `pour`: the address of the thread session
- * (`handle#code`) or the handle of the agent that the message designates. Both are in the
- * body only when set.
- */
-export async function ptPost(threadId, content, status, docWatching, forWhom, aAnswers, onError) {
-  // The server bound is refused here, with the reason, rather than cut without warning; the
-  // cap and the code-point count come from message-length-pure.js.
-  const tooLong = messageTooLong(content, MESSAGE_MAX, 'pt.msg_too_long');
-  if (tooLong.tooLong) {
-    if (status) clear(status).appendChild(h('div', { class: 'error-line', role: 'alert',
-      text: tooLong.text }));
-    return false;
-  }
-  try {
-    const body = { thread_id: threadId, content };
-    if (docWatching != null) body.viewing_doc = docWatching;
-    if (forWhom) body.for = forWhom;
-    if (aAnswers) body.reply_to = aAnswers; // reply on an image
-    const r = await api('POST', '/api/v3/ui/message', body);
-    if (r) rememberRefs(r.refs, [content]);
-    // The message just written is not news. The refresh signal leaves 80 ms later: the seen
-    // marker is already set.
-    const msg = r && r.message;
-    const mid = msg && msg.id;
-    if (mid) markRead(threadId, mid);
-    // Returns the canonical `message` object (truthy for all existing callers `if (await
-    // ptPost(...))`, and directly usable by the local-first composer of `thread.js` without
-    // waiting for a poll tick!).
-    return msg || true;
-  } catch (e) {
-    // The server may refuse a length the client cap did not predict: it names its own bound,
-    // and the text stays with the caller. 403: not a participant, the error shows as is.
-    const refusal = messageLimitErrorText(e, content, 'pt.msg_too_long');
-    if (refusal) {
-      if (status) clear(status).appendChild(h('div', { class: 'error-line', role: 'alert',
-        text: refusal }));
-    } else if (e.status !== 401 && status) clear(status).appendChild(errorBox(e));
-    if (typeof onError === 'function') onError(e);
-    return false;
-  }
 }
 
 // A single subscriber for all cards (they are often replaced): a created, set or deleted

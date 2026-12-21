@@ -2,21 +2,34 @@
  * Odea v2 — thread-prefs.js:
  * Shared leaf helpers for threads: thread icons (`ic`), header tags/pills (`accessPill`,
  * `scopePill`, `spaceHeadPill`, `threadTagsHead`), participation checks (`iTakePart`,
- * `threadWithoutAgent`), browser-local drafts/read-state/tracked-threads/section-folding,
- * waiting line, and the pushpin marks menu (`pin`).
+ * `threadWithoutAgent`), and preserved re-exports from `thread-cards.js`.
  *
  * Native ES module, no build tool; leaf module imported by thread*.js.
  */
 
-import { $, $$, ago, api, h, HUMAN_TYPE, tag, THREAD_STATE, when } from '../core/core.js';
-import { bindMenu, positionFloatingMenu } from '../core/menu.js';
+import { ago, h, HUMAN_TYPE, tag, THREAD_STATE } from '../core/core.js';
 import { accessLabel, accessTooltip } from './access-pure.js';
 import { currentSpaces } from '../core/context-filter.js';
 import { spaceBadgeView, spacesCatalogSig } from '../core/context-filter-pure.js';
 import { t as tr } from '../i18n/i18n.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
-import { brandItems, brandOf, clickGesture, isFolded, isNew, MARKS, NOTE_MAX,
-  seenAfterReading, sinceDays } from './thread-sections-pure.js';
+
+export {
+  foldedSection,
+  getHumanHandle,
+  isTracking,
+  keepThread,
+  markRead,
+  markSeen,
+  newPill,
+  pin,
+  sectionHeader,
+  setHuman,
+  threadDraft,
+  toggleTracking,
+  tracked,
+  unreadThread,
+  waitingLine,
+} from './thread-cards.js';
 
 // -- open thread icons, line style (24 x 24) ----------------------------------------------
 
@@ -128,237 +141,4 @@ export function iTakePart(t) {
 /** "active ..." in the line under the title. */
 export function threadEssence(t) {
   return tr('time.active_ago', { ago: ago(t.last_activity_at) });
-}
-
-// -- drafts, read state, tracked threads & section folding --------------------------------
-
-const CMP_STORE = 'odea.cmp.';
-export function threadDraft(tid) {
-  try { return localStorage.getItem(CMP_STORE + tid) || ''; } catch (e) { return ''; }
-}
-export function keepThread(tid, v) {
-  try {
-    if (v) localStorage.setItem(CMP_STORE + tid, v);
-    else localStorage.removeItem(CMP_STORE + tid);
-  } catch (e) { /* in memory */ }
-}
-
-function readJson(key, fallback) {
-  try { return JSON.parse(localStorage.getItem(key) || 'null') || fallback; } catch (e) { return fallback; }
-}
-function writeJson(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* memory */ } }
-function seenUpTo(tid) { return readJson('odea.vu', {})[tid] || 0; }
-
-export function markSeen(tid, mid) {
-  if (!mid) return;
-  const seen = readJson('odea.vu', {});
-  const after = seenAfterReading(seen[tid], mid);
-  if (after !== (seen[tid] || 0)) { seen[tid] = after; writeJson('odea.vu', seen); }
-}
-
-/** Writing in the thread counts as reading up to that message. */
-export function markRead(tid, mid) { markSeen(tid, mid); }
-export function tracked() { return readJson('odea.suivis', []); }
-export function isTracking(tid) { return tracked().includes(tid); }
-export function toggleTracking(tid) {
-  const l = tracked();
-  writeJson('odea.suivis', l.includes(tid) ? l.filter((x) => x !== tid) : [...l, tid]);
-}
-
-let handleHuman = null;
-export function setHuman(login) {
-  handleHuman = login ? `${String(login)}@odea` : null;
-}
-export function getHumanHandle() {
-  return handleHuman;
-}
-
-/** Does the thread have unread messages (in THIS browser)? */
-export function unreadThread(tid, threadOrId) {
-  const thread = threadOrId && typeof threadOrId === 'object' ? threadOrId : { last_message_id: threadOrId };
-  return isNew(thread, seenUpTo(tid), handleHuman);
-}
-
-/** The "new" dot: strong for the user's/followed threads, discreet for others, null if read. */
-export function newPill(tid, threadOrId, strong) {
-  if (!unreadThread(tid, threadOrId)) return null;
-  return h('span', { class: 'nouveau' + (strong ? ' fort' : ''), title: tp('fil.new_since_tip'),
-    text: strong ? tr('threads.new_badge') : '' });
-}
-
-function prefsSections(screen) { return readJson('odea.sections.' + screen, {}); }
-export function foldedSection(s, screen) { return isFolded(s, prefsSections(screen)); }
-
-const TRACES = {
-  epingle: ['M10.2 1.6 14.4 5.8 12.9 6.4 10.6 8.7 10.9 11.6 9.9 12.6 7 9.7 3.1 13.6 2.4 12.9 6.3 9 3.4 6.1 4.4 5.1 7.3 5.4 9.6 3.1Z'],
-  attente: ['M4 2h8M4 14h8', 'M5 2.2v1.6c0 1.6 3 3 3 4.2 0-1.2 3-2.6 3-4.2V2.2M5 13.8v-1.6c0-1.6 3-3 3-4.2 0 1.2 3 2.6 3 4.2v1.6'],
-  fond: ['M8 2.5 14 5.5 8 8.5 2 5.5Z', 'M2 8.5 8 11.5 14 8.5', 'M2 11 8 14 14 11'],
-};
-
-function icMark(kind, full) {
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('width', '13');
-  svg.setAttribute('height', '13');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', 'ic-mark ic-' + kind);
-  for (const d of TRACES[kind]) {
-    const p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', d);
-    p.setAttribute('fill', kind === 'epingle' && full ? 'currentColor' : 'none');
-    p.setAttribute('stroke', 'currentColor');
-    p.setAttribute('stroke-width', '1.3');
-    p.setAttribute('stroke-linejoin', 'round');
-    p.setAttribute('stroke-linecap', 'round');
-    svg.appendChild(p);
-  }
-  return svg;
-}
-
-function icMarkSection(key) {
-  const m = MARKS.find((x) => x.section === key);
-  return m ? icMark(m.kind, true) : null;
-}
-
-/** Collapsible section header with chevron, mark icon, thread count, and unread dot. */
-export function sectionHeader(s, screen, after) {
-  const folded = foldedSection(s, screen);
-  const point = folded && s.nonLus > 0;
-  const b = h('button', { class: 'fsec' + (folded ? ' replie' : ''), type: 'button',
-    'aria-expanded': folded ? 'false' : 'true', dataset: { sec: s.cle },
-    title: point ? tp('fil.n_unread', { n: s.nonLus, fils: tn('ev.n_threads', s.nonLus) }) : undefined },
-  h('span', { class: 'fsec-chevron', 'aria-hidden': 'true', text: folded ? '▸' : '▾' }),
-  icMarkSection(s.cle),
-  h('span', { class: 'fsec-titre', text: tr('threads.sec_' + s.cle) || s.titre }),
-  h('span', { class: 'fsec-n', text: `· ${s.items.length}` }),
-  point ? h('span', { class: 'nouveau', 'aria-label': tp('fil.unread') }) : null,
-  s.cle === 'calmes' ? h('span', { class: 'fsec-hint', text: '> 24 h' }) : null);
-  b.addEventListener('click', () => {
-    const p = prefsSections(screen);
-    p[s.cle] = !folded;
-    writeJson('odea.sections.' + screen, p);
-    after();
-  });
-  return b;
-}
-
-/** The waiting line of a "Waiting" thread: the note and since when, or null. */
-export function waitingLine(t, cls) {
-  if (brandOf(t) !== 'attente') return null;
-  const m = (t && t.mark) || {};
-  const at = m.since || m.depuis;
-  const since = sinceDays(at, Date.now());
-  return h('div', { class: cls, title: at ? tp('fil.waiting_since', { quand: when(at) }) : undefined },
-    h('span', { class: 'note', text: m.note ? tp('fil.waiting_for_note', { note: m.note }) : tp('fil.waiting_lower') }),
-    since ? h('span', { class: 'depuis', text: since }) : null);
-}
-
-// -- the pushpin marks menu ---------------------------------------------------------------
-
-let markMenuCtrl = null;
-let markMenuAnchor = null;
-
-function openMenuMark(anchor, t, putDown) {
-  if (markMenuCtrl) markMenuCtrl.close(false);
-  const currentOne = brandOf(t);
-  const el = h('div', { class: 'gs-menu mq-menu', role: 'menu', 'aria-label': tp('fil.thread_mark') },
-    h('div', { class: 'gs-menu-title', text: tp('fil.thread_mark') }));
-  const status = h('div', { class: 'gs-help err', role: 'status' });
-  const ctrl = bindMenu({
-    trigger: anchor,
-    panel: el,
-    itemSelector: '.mq-item',
-    focusSelector: '.mq-item.coche, .mq-item',
-    portal: true,
-    closeOnItemClick: false,
-    closeOnScroll: true,
-    closeOnResize: true,
-    removeOnClose: true,
-    bindTriggerClick: false,
-    bindTriggerKeyDown: false,
-    onClose: () => {
-      if (markMenuCtrl === ctrl) {
-        markMenuCtrl = null;
-        markMenuAnchor = null;
-      }
-    },
-  });
-  const act = async (kind, note) => {
-    status.textContent = '';
-    el.classList.add('busy');
-    try {
-      await putDown(kind, note);
-      ctrl.close(false);
-    } catch (e) {
-      el.classList.remove('busy');
-      if (e.status !== 401) status.textContent = (e.body && e.body.why) || tp('fil.gesture_refused');
-    }
-  };
-  const field = h('input', { class: 'mq-note', type: 'text', maxlength: String(NOTE_MAX),
-    placeholder: tp('fil.waiting_ph'), 'aria-label': tp('fil.waiting_aria'),
-    value: (t.mark && t.mark.note) || '' });
-  const validate = h('button', { class: 'chip on', type: 'button', text: tp('fil.set') });
-  const formNote = h('div', { class: 'mq-form', hidden: true }, field,
-    h('div', { class: 'mq-form-act' }, validate,
-      h('span', { class: 'mq-compte', text: tp('fil.chars_at_most', { max: NOTE_MAX }) })));
-  validate.addEventListener('click', () => act('attente', field.value));
-  field.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') { ev.preventDefault(); act('attente', field.value); }
-  });
-  for (const it of brandItems(currentOne)) {
-    const b = h('button', { class: 'gs-item mq-item' + (it.coche ? ' coche' : ''), type: 'button',
-      role: 'menuitemradio', 'aria-checked': it.coche ? 'true' : 'false' },
-    h('span', { class: 'gs-label' }, it.kind ? icMark(it.kind, true) : null, it.geste,
-      it.coche ? h('span', { class: 'mq-coche', text: '✓', 'aria-hidden': 'true' }) : null),
-    h('span', { class: 'gs-help', text: it.aide }));
-    b.addEventListener('click', () => {
-      const k = clickGesture(it);
-      if (k === 'attente') {
-        formNote.hidden = false;
-        positionFloatingMenu(el, anchor, { maxWidth: 280, fallbackHeight: 160 });
-        field.focus();
-        return;
-      }
-      act(k, null);
-    });
-    el.appendChild(b);
-    if (it.kind === 'attente') el.appendChild(formNote);
-  }
-  el.appendChild(status);
-  el.addEventListener('click', (ev) => ev.stopPropagation());
-  document.body.appendChild(el);
-  markMenuCtrl = ctrl;
-  markMenuAnchor = anchor;
-  ctrl.open({ trigger: anchor, focus: false });
-  positionFloatingMenu(el, anchor, { maxWidth: 280, fallbackHeight: 160 });
-  ctrl.focusFirst();
-}
-
-/** The pushpin of a thread row opening the marks menu. */
-export function pin(tid, t) {
-  const kind = brandOf(t);
-  const name = { epingle: 'fil.mark_pinned', attente: 'fil.mark_waiting', fond: 'fil.mark_background' }[kind];
-  const label = kind ? tp('fil.mark_of', { nom: tp(name) }) : tp('fil.mark_thread');
-  const s = h('span', { class: 'tpin' + (kind ? ` on mq-${kind}` : ''), role: 'button', tabindex: '0',
-    'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': label, title: label },
-  icMark(kind || 'epingle', !!kind));
-  const putDown = async (k, note) => {
-    if (k === null) await api('DELETE', `/api/v3/ui/threads/${tid}/pin`);
-    else await api('PUT', `/api/v3/ui/threads/${tid}/pin`, { kind: k, note: k === 'attente' ? note : null });
-  };
-  const toggle = (ev) => {
-    ev.stopPropagation();
-    ev.preventDefault();
-    if (markMenuCtrl && markMenuCtrl.isOpen() && markMenuAnchor === s) {
-      markMenuCtrl.close(true);
-      return;
-    }
-    openMenuMark(s, t, putDown);
-  };
-  s.addEventListener('click', toggle);
-  s.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'ArrowDown') toggle(ev);
-  });
-  return s;
 }

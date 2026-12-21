@@ -19,7 +19,7 @@ import {
   archivedAttachmentLabel, archivedDocumentMessage, partitionAttachments,
   carriesAttachmentArchive, openingRef, deletionRefusal, archiveReturn,
 } from './documents-pure.js';
-import { loadRemarks, setAffordanceScroll, composeRemark, suppression, downloadMarkdown } from './documents.js';
+import { loadRemarks, setAffordanceScroll, composeRemark, suppression, downloadMarkdown } from './documents-remarks.js';
 import { imageFrame, icon, pinIcon, audioReader, textReader, download, zoneVideo } from '../attachments/attachments.js';
 import { detectAttachmentReader } from '../readers/readers-pure.js';
 import { inlineReaderCard } from '../readers/readers.js';
