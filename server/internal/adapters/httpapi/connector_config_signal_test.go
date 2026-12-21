@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"testing"
 	"time"
 
@@ -100,7 +99,7 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 	}
 	var cookieHeader string
 	for _, c := range setupResp.Cookies() {
-		if strings.Contains(c.Name, "odea_interface") {
+		if c.Name == "__Host-odea_interface" {
 			cookieHeader = c.Name + "=" + c.Value
 		}
 	}
