@@ -25,7 +25,7 @@ func TestReadConfigDecodeTolerance(t *testing.T) {
 		wantTools   map[string]string
 		wantRepos   map[string]string
 		wantPubKey  string
-		wantVersion any
+		wantVersion configVersion
 	}{
 		{
 			name:        "canonical_with_extra_and_unknown_choice_state",
@@ -34,7 +34,7 @@ func TestReadConfigDecodeTolerance(t *testing.T) {
 			wantTools:   map[string]string{"claude-code": "confirmed"},
 			wantRepos:   map[string]string{"/Repo/A": "confirmed"},
 			wantPubKey:  "pk-test-1",
-			wantVersion: "9",
+			wantVersion: configVersionFromString("9"),
 		},
 		{
 			name:        "empty_object",
@@ -42,7 +42,7 @@ func TestReadConfigDecodeTolerance(t *testing.T) {
 			wantMachine: "",
 			wantTools:   map[string]string{},
 			wantRepos:   map[string]string{},
-			wantVersion: nil,
+			wantVersion: configVersion{},
 		},
 		{
 			name:        "null_fields",
@@ -50,7 +50,7 @@ func TestReadConfigDecodeTolerance(t *testing.T) {
 			wantMachine: "",
 			wantTools:   map[string]string{},
 			wantRepos:   map[string]string{},
-			wantVersion: nil,
+			wantVersion: configVersion{},
 		},
 		{
 			name:        "wrong_types_fall_back_to_pyjson",
@@ -58,7 +58,7 @@ func TestReadConfigDecodeTolerance(t *testing.T) {
 			wantMachine: "42",
 			wantTools:   map[string]string{"claude-code": "confirmed"},
 			wantRepos:   map[string]string{"/repo/b": "excluded"},
-			wantVersion: float64(7),
+			wantVersion: newConfigVersion([]byte("7")),
 		},
 	}
 
@@ -70,9 +70,12 @@ func TestReadConfigDecodeTolerance(t *testing.T) {
 			}
 			oldChoices, oldName, oldVer, oldPK := decodeConnectorConfig(nil, parsed)
 			newChoices, newName, newVer, newPK := decodeConnectorConfig([]byte(tc.raw), parsed)
-			if !reflect.DeepEqual(newChoices, oldChoices) || newName != oldName || newPK != oldPK || !pyjson.Equal(newVer, oldVer) {
+			if !reflect.DeepEqual(newChoices, oldChoices) || newName != oldName || newPK != oldPK || !newVer.Equal(oldVer) {
 				t.Fatalf("parity mismatch: new=(%v,%q,%#v,%q) old=(%v,%q,%#v,%q)",
 					newChoices, newName, newVer, newPK, oldChoices, oldName, oldVer, oldPK)
+			}
+			if !newVer.Equal(tc.wantVersion) {
+				t.Fatalf("version = %q, want %q", newVer.String(), tc.wantVersion.String())
 			}
 			if newName != tc.wantMachine {
 				t.Fatalf("machine = %q, want %q", newName, tc.wantMachine)

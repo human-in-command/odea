@@ -172,7 +172,7 @@ type Connector struct {
 	mu             sync.Mutex
 	choices        Choices
 	machineName    string
-	configVersion  any
+	configVersion  configVersion
 	configToReread bool
 	rawRules       *contract.Rules
 	rules          *contract.Rules

@@ -19,7 +19,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // The paces (variables: trials shorten them).
@@ -29,21 +28,38 @@ var (
 	ConnectionsAgeS      = 30 * time.Minute
 )
 
-func dateOrNone(t time.Time) any {
+// ToolConnectionView is the typed wire entry for a tool in PUT /api/v3/connector/tool-connections.
+type ToolConnectionView struct {
+	Tool      string  `json:"tool"`
+	State     string  `json:"state"`
+	Since     *string `json:"since"`
+	ExpiresOn *string `json:"expires_on"`
+	Reconnect bool    `json:"reconnect,omitempty"`
+	Reason    string  `json:"reason,omitempty"`
+	Source    string  `json:"source,omitempty"`
+	Pending   *int    `json:"pending,omitempty"`
+}
+
+type putToolConnectionsBody struct {
+	ToolConnections []ToolConnectionView `json:"tool_connections"`
+}
+
+func dateOrNone(t time.Time) *string {
 	if t.IsZero() {
 		return nil
 	}
-	return t.UTC().Format("2006-01-02T15:04:05.000Z")
+	s := t.UTC().Format("2006-01-02T15:04:05.000Z")
+	return &s
 }
 
 // ConnectionsView: the connection state of each served tool that can tell it,
 // in the sent form.
-func (c *Connector) ConnectionsView() []any {
+func (c *Connector) ConnectionsView() []ToolConnectionView {
 	servedTools := map[string]bool{}
 	for _, n := range c.ServedTools() {
 		servedTools[n] = true
 	}
-	out := []any{}
+	out := []ToolConnectionView{}
 	outage := false
 	defer func() { c.reconnectableOutage.Store(outage) }()
 	for _, o := range c.Tools {
@@ -52,23 +68,28 @@ func (c *Connector) ConnectionsView() []any {
 			continue
 		}
 		e := readConnection(cx)
-		x := pyjson.O("tool", o.Name(), "state", e.State, "since", dateOrNone(e.Since),
-			"expires_on", dateOrNone(e.ExpiresAt))
+		item := ToolConnectionView{
+			Tool:      o.Name(),
+			State:     e.State,
+			Since:     dateOrNone(e.Since),
+			ExpiresOn: dateOrNone(e.ExpiresAt),
+		}
 		// the tool can redo its login from the card.
 		if _, ok := o.(contract.Reconnection); ok {
-			x.Set("reconnect", true)
+			item.Reconnect = true
 			outage = outage || e.State == contract.Disconnected
 		}
 		if e.Reason != "" {
-			x.Set("reason", contract.Prefix(e.Reason, 300))
+			item.Reason = contract.Prefix(e.Reason, 300)
 		}
 		if e.Source != "" {
-			x.Set("source", contract.Prefix(e.Source, 200))
+			item.Source = contract.Prefix(e.Source, 200)
 		}
 		if e.Pending >= 0 {
-			x.Set("pending", e.Pending)
+			p := e.Pending
+			item.Pending = &p
 		}
-		out = append(out, x)
+		out = append(out, item)
 	}
 	return out
 }
@@ -85,31 +106,21 @@ func readConnection(cx contract.Connection) (e contract.ConnectionState) {
 
 // reconnectedTools (pure): the tools whose state went from "disconnected" to "connected"
 // between two readings.
-func reconnectedTools(before map[string]string, view []any) []string {
+func reconnectedTools(before map[string]string, view []ToolConnectionView) []string {
 	var out []string
-	for _, x := range view {
-		o := pyjson.Obj(x)
-		if o == nil {
-			continue
-		}
-		tool, _ := o.Get("tool").(string)
-		state, _ := o.Get("state").(string)
-		if tool != "" && state == contract.Connected && before[tool] == contract.Disconnected {
-			out = append(out, tool)
+	for _, item := range view {
+		if item.Tool != "" && item.State == contract.Connected && before[item.Tool] == contract.Disconnected {
+			out = append(out, item.Tool)
 		}
 	}
 	return out
 }
 
 // connectionStates: tool -> state of a view.
-func connectionStates(view []any) map[string]string {
+func connectionStates(view []ToolConnectionView) map[string]string {
 	out := map[string]string{}
-	for _, x := range view {
-		if o := pyjson.Obj(x); o != nil {
-			tool, _ := o.Get("tool").(string)
-			state, _ := o.Get("state").(string)
-			out[tool] = state
-		}
+	for _, item := range view {
+		out[item.Tool] = item.State
 	}
 	return out
 }
@@ -134,7 +145,7 @@ func (c *Connector) refreshModelsOf(tools []string) {
 }
 
 // connectionsSignature: what, when changed, makes the push leave.
-func connectionsSignature(view []any) string {
+func connectionsSignature(view []ToolConnectionView) string {
 	b, _ := json.Marshal(view)
 	return string(b)
 }
@@ -159,7 +170,7 @@ func (c *Connector) ConnectionsLoop() {
 		now := time.Now()
 		ready := agedAt.IsZero() || now.Sub(agedAt) >= ConnectionsAgeS
 		if len(view) > 0 && ready && (sig != said || now.Sub(saidAt) >= ConnectionsReminderS) {
-			_, err := c.call("PUT", "/api/v3/connector/tool-connections", pyjson.O("tool_connections", view))
+			_, err := c.call("PUT", "/api/v3/connector/tool-connections", putToolConnectionsBody{ToolConnections: view})
 			switch {
 			case err == nil:
 				said, saidAt, agedAt = sig, now, time.Time{}

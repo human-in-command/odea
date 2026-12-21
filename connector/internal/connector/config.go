@@ -18,7 +18,6 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/update"
 	"odea/shared/apiv3"
 )
@@ -71,6 +70,51 @@ func choicesFromConfigResponse(resp apiv3.ConnectorConfigResponse) Choices {
 	return out
 }
 
+type rawChoicesFields struct {
+	Tools        json.RawMessage `json:"tools"`
+	Roots        json.RawMessage `json:"roots"`
+	ToolAccounts json.RawMessage `json:"tool_accounts"`
+	Repositories json.RawMessage `json:"repositories"`
+	TrustedRoots json.RawMessage `json:"trusted_roots"`
+}
+
+func choicesFromRawFields(fields rawChoicesFields) Choices {
+	out := Choices{}
+	sets := []struct {
+		kind string
+		raw  json.RawMessage
+	}{
+		{"tools", fields.Tools},
+		{"roots", fields.Roots},
+		{"tool_accounts", fields.ToolAccounts},
+		{"repositories", fields.Repositories},
+		{"trusted_roots", fields.TrustedRoots},
+	}
+	for _, s := range sets {
+		out[s.kind] = map[string]string{}
+		if rawIsNull(s.raw) {
+			continue
+		}
+		var m map[string]json.RawMessage
+		if json.Unmarshal(s.raw, &m) != nil {
+			continue
+		}
+		for k, rawVal := range m {
+			v, ok := rawString(rawVal)
+			if !ok || (v != "confirmed" && v != "excluded") {
+				continue
+			}
+			if s.kind == "repositories" {
+				if k = machine.RepositoryKey(k); k == "" {
+					continue
+				}
+			}
+			out[s.kind][k] = v
+		}
+	}
+	return out
+}
+
 // ReadChoices follows `lire_choix` (pure).
 func ReadChoices(cfg any) Choices {
 	switch v := cfg.(type) {
@@ -82,23 +126,19 @@ func ReadChoices(cfg any) Choices {
 	case apiv3.ConnectorConfigResponse:
 		return choicesFromConfigResponse(v)
 	}
-	o := pyjson.Obj(cfg)
-	out := Choices{}
-	for _, g := range choiceKinds {
-		out[g] = map[string]string{}
-		gr := pyjson.Obj(o.Get(g))
-		for _, k := range gr.Keys() {
-			if v, ok := gr.Get(k).(string); ok && (v == "confirmed" || v == "excluded") {
-				if g == "repositories" {
-					if k = machine.RepositoryKey(k); k == "" {
-						continue
-					}
-				}
-				out[g][k] = v
-			}
-		}
+	payload := marshalRawFallback(nil, cfg)
+	if len(payload) == 0 {
+		return choicesFromConfigResponse(apiv3.ConnectorConfigResponse{})
 	}
-	return out
+	var resp apiv3.ConnectorConfigResponse
+	if json.Unmarshal(payload, &resp) == nil {
+		return choicesFromConfigResponse(resp)
+	}
+	var fields rawChoicesFields
+	if json.Unmarshal(payload, &fields) != nil {
+		return choicesFromConfigResponse(apiv3.ConnectorConfigResponse{})
+	}
+	return choicesFromRawFields(fields)
 }
 
 // TrustedRoots (B): the confirmed roots that carry the "trust new
@@ -236,7 +276,7 @@ func MetricsConf(conf *config.MachineConfig) *float64 {
 }
 
 // Hide follows `masquer`: an abbreviated account identifier.
-func Hide(ident string) any {
+func Hide(ident string) *string {
 	if ident == "" {
 		return nil
 	}
@@ -250,7 +290,8 @@ func Hide(ident string) any {
 			parts[i] = string(r) + "…"
 		}
 	}
-	return strings.Join(parts, ":")
+	out := strings.Join(parts, ":")
+	return &out
 }
 
 // ReadConf follows `lire_conf`: missing → empty configuration; unreadable → error.
@@ -266,31 +307,54 @@ func ReadConf(path string) (*config.MachineConfig, error) {
 	return config.DecodeConfig(b)
 }
 
-func decodeConnectorConfig(raw []byte, cfg any) (choices Choices, name string, version any, pubKey string) {
-	if len(raw) > 0 {
-		var resp apiv3.ConnectorConfigResponse
-		if json.Unmarshal(raw, &resp) == nil {
-			if resp.Version != "" {
-				version = resp.Version
-			} else if o := pyjson.Obj(cfg); o != nil {
-				version = o.Get("version")
+type rawConnectorConfigResponse struct {
+	Machine        json.RawMessage `json:"machine"`
+	Version        json.RawMessage `json:"version"`
+	Tools          json.RawMessage `json:"tools"`
+	Roots          json.RawMessage `json:"roots"`
+	ToolAccounts   json.RawMessage `json:"tool_accounts"`
+	Repositories   json.RawMessage `json:"repositories"`
+	TrustedRoots   json.RawMessage `json:"trusted_roots"`
+	PublicationKey json.RawMessage `json:"publication_key"`
+}
+
+func decodeConnectorConfig(raw []byte, cfg any) (choices Choices, name string, version configVersion, pubKey string) {
+	payload := marshalRawFallback(raw, cfg)
+	if len(payload) == 0 {
+		return choicesFromConfigResponse(apiv3.ConnectorConfigResponse{}), "", configVersion{}, ""
+	}
+	var resp apiv3.ConnectorConfigResponse
+	if json.Unmarshal(payload, &resp) == nil {
+		if resp.Version != "" {
+			version = configVersionFromString(resp.Version)
+		} else {
+			var ver struct {
+				Version json.RawMessage `json:"version"`
 			}
-			return choicesFromConfigResponse(resp), resp.Machine, version, resp.PublicationKey
+			if json.Unmarshal(payload, &ver) == nil {
+				version = newConfigVersion(ver.Version)
+			}
 		}
+		return choicesFromConfigResponse(resp), resp.Machine, version, resp.PublicationKey
 	}
-	choices = ReadChoices(cfg)
-	o := pyjson.Obj(cfg)
-	if v := o.Get("machine"); pyjson.Truthy(v) {
-		name = pyjson.Str(v)
+	var rawResp rawConnectorConfigResponse
+	if json.Unmarshal(payload, &rawResp) != nil {
+		return choicesFromConfigResponse(apiv3.ConnectorConfigResponse{}), "", configVersion{}, ""
 	}
-	version = o.Get("version")
-	if o != nil {
-		pubKey, _ = o.Get("publication_key").(string)
-	}
+	choices = choicesFromRawFields(rawChoicesFields{
+		Tools:        rawResp.Tools,
+		Roots:        rawResp.Roots,
+		ToolAccounts: rawResp.ToolAccounts,
+		Repositories: rawResp.Repositories,
+		TrustedRoots: rawResp.TrustedRoots,
+	})
+	name = rawStrOrEmpty(rawResp.Machine)
+	version = newConfigVersion(rawResp.Version)
+	pubKey, _ = rawString(rawResp.PublicationKey)
 	return choices, name, version, pubKey
 }
 
-func (c *Connector) applyConfigValues(choices Choices, name string, version any) bool {
+func (c *Connector) applyConfigValues(choices Choices, name string, version configVersion) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	change := !equalChoices(choices, c.choices) || name != c.machineName
@@ -309,27 +373,24 @@ func (c *Connector) applyConfigValues(choices Choices, name string, version any)
 // ApplyConfig follows `appliquer_configuration`; true if
 // something changed (it must be discovered and declared again).
 func (c *Connector) ApplyConfig(cfg any) bool {
-	choices, name, version, _ := decodeConnectorConfig(nil, cfg)
 	switch v := cfg.(type) {
 	case *apiv3.ConnectorConfigResponse:
-		if v != nil {
-			choices = choicesFromConfigResponse(*v)
-			name = v.Machine
-			if v.Version != "" {
-				version = v.Version
-			} else {
-				version = nil
-			}
+		if v == nil {
+			return c.applyConfigValues(choicesFromConfigResponse(apiv3.ConnectorConfigResponse{}), "", configVersion{})
 		}
-	case apiv3.ConnectorConfigResponse:
-		choices = choicesFromConfigResponse(v)
-		name = v.Machine
+		var ver configVersion
 		if v.Version != "" {
-			version = v.Version
-		} else {
-			version = nil
+			ver = configVersionFromString(v.Version)
 		}
+		return c.applyConfigValues(choicesFromConfigResponse(*v), v.Machine, ver)
+	case apiv3.ConnectorConfigResponse:
+		var ver configVersion
+		if v.Version != "" {
+			ver = configVersionFromString(v.Version)
+		}
+		return c.applyConfigValues(choicesFromConfigResponse(v), v.Machine, ver)
 	}
+	choices, name, version, _ := decodeConnectorConfig(nil, cfg)
 	return c.applyConfigValues(choices, name, version)
 }
 
@@ -364,7 +425,7 @@ func (c *Connector) ReadConfig() (bool, error) {
 			l = strings.Join(states, ", ")
 		}
 		c.Journal(fmt.Sprintf("owner choices applied (version %s): %d tool(s), %d root(s), %d account(s), %d project(s) enabled; %s",
-			pyjson.Str(c.configVersion), checkedList(c.choices["tools"]), checkedList(c.choices["roots"]), checkedList(c.choices["tool_accounts"]),
+			c.configVersion.String(), checkedList(c.choices["tools"]), checkedList(c.choices["roots"]), checkedList(c.choices["tool_accounts"]),
 			checkedList(c.choices["repositories"]), l))
 		c.mu.Unlock()
 	}
