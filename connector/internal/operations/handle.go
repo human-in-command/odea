@@ -1,8 +1,11 @@
 package operations
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -89,8 +92,8 @@ func (sv *Service) versionsCache() *BlockVersionCache {
 
 // legacyAliasInfo returns the X-Odea-Alias header value and stderr hint line
 // for retired document/file commands.
-func legacyAliasInfo(name string, args map[string]any) (aliasName, hint string) {
-	op, _ := args["operation"].(string)
+func legacyAliasInfo(name string, args A) (aliasName, hint string) {
+	op := args.s("operation")
 	switch name {
 	case "deposit":
 		if args["replaces"] != nil {
@@ -173,9 +176,9 @@ func (sv *Service) Sessions(freshList time.Duration) ([]*pyjson.Object, error) {
 		return nil, err
 	}
 	var readOnes []*pyjson.Object
-	for _, x := range iterable(pyjson.Or(pyjson.Obj(orElse(r)).Get("sessions"), []any{})) {
-		if o := pyjson.Obj(x); o != nil {
-			readOnes = append(readOnes, o)
+	for _, x := range iterable(pyjson.Or(pyjson.Obj(r).Get("sessions"), []any{})) {
+		if item := pyjson.Obj(x); item != nil {
+			readOnes = append(readOnes, item)
 		}
 	}
 	sv.mu.Lock()
@@ -219,13 +222,13 @@ func (sv *Service) rep(code int, output string, notes []string) *pyjson.Object {
 // Hint follows `_indice`: what Odea says in routes, said again as a
 // command. The thread without a goal is no longer a refusal on Odea's side
 // (a reminder, printed by Reminders): only the unread messages remain.
-func Hint(e *api.Refusal, args map[string]any) string {
-	thread, ok := args["thread"]
-	if !ok || thread == nil {
+func Hint(e *api.Refusal, args A) string {
+	thread := args.s("thread")
+	if thread == "" {
 		return ""
 	}
 	if e.ErrorName == "not_received" {
-		return " (odea read " + pyjson.Str(thread) + " --new, then write again)"
+		return " (odea read " + thread + " --new, then write again)"
 	}
 	return ""
 }
@@ -242,156 +245,76 @@ func typeLabel(err error) string {
 // code, output, notes}`. Does not panic.
 func (sv *Service) Handle(req any, pid int, aPID bool) (out *pyjson.Object) {
 	u, start := &use{}, time.Now()
-	out = sv.handle(req, pid, aPID, u)
-	sv.count(u, out, time.Since(start))
+	var code int
+	out, code = sv.handle(req, pid, aPID, u)
+	sv.count(u, code, time.Since(start))
 	return out
 }
 
-func (sv *Service) handle(req any, pid int, aPID bool, u *use) (out *pyjson.Object) {
-	g := sv.Grammar
-	m, ok := req.(map[string]any)
-	if !ok {
-		return sv.rep(grammar.USAGE, "usage: unreadable request (a JSON object is expected)", nil)
+type handleRequest struct {
+	V       strictInt                 `json:"v"`
+	RawV    json.RawMessage           `json:"-"`
+	Command json.RawMessage           `json:"command"`
+	Signal  json.RawMessage           `json:"signal"`
+	Args    json.RawMessage           `json:"args"`
+	French  laxSlice[json.RawMessage] `json:"french"`
+	Body    json.RawMessage           `json:"body"`
+	Hints   json.RawMessage           `json:"hints"`
+	Session laxString                 `json:"session"`
+	Tmp     laxString                 `json:"tmp"`
+	JSON    laxBool                   `json:"json"`
+}
+
+func decodeHandleNumberOrString(raw json.RawMessage) any {
+	b := bytes.TrimSpace(raw)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
+		return nil
 	}
-	if !pyjson.Equal(m["v"], int64(g.Protocol)) {
-		return sv.rep(grammar.REFUSAL, fmt.Sprintf("refusal version: the command speaks protocol %s, "+
-			"the connector %d → wait for both to update (next session start), or run odea install again",
-			pyjson.Repr(m["v"]), g.Protocol), nil)
+	var out any
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	if dec.Decode(&out) != nil {
+		return nil
 	}
-	name, _ := m["command"].(string)
-	if name == "ping" {
-		r := sv.rep(grammar.OK, "pong", nil)
-		r.Set("connector", Version)
-		if sv.BinaryVersion != "" {
-			r.Set("version", sv.BinaryVersion)
-		}
-		var sig []any
-		for _, k := range sortedList(sv.Signals) {
-			sig = append(sig, k)
-		}
-		if sig == nil {
-			sig = []any{}
-		}
-		r.Set("signals", sig)
-		return r
-	}
-	if f, ok := sv.Signals[name]; ok && name != "" {
-		return sv.signal(name, f, m["signal"], pid, aPID)
-	}
-	if g.Resolve(name) == "help" {
-		cmd := ""
-		if a, ok := m["args"].(map[string]any); ok {
-			if c, ok := a["command"].(string); ok {
-				cmd = c
-			}
-		}
-		t, err := g.Help(cmd)
-		if err != nil {
-			return sv.rep(grammar.USAGE, usageLine(err), nil)
-		}
-		return sv.rep(grammar.OK, strings.TrimRight(t, "\n"), nil)
-	}
-	shownName := name
-	if _, ok := m["command"].(string); !ok {
-		shownName = pyjson.Str(m["command"])
-	}
-	u.command = commandName(g, name)
-	args, err := g.Validate(shownName, m["args"])
-	if err != nil {
-		return sv.rep(grammar.USAGE, usageLine(err), nil)
-	}
-	if u.command == "projects" {
-		op, _ := args["operation"].(string)
-		u.command = projectsUsage(op)
-	}
-	cmd := g.Command(name)
-	if sv.FrenchUse != "" {
-		var words []string
-		if list, ok := m["french"].([]any); ok && len(list) <= 20 {
-			for _, x := range list {
-				if w, ok := x.(string); ok && len(w) <= 40 {
-					words = append(words, w)
-				}
-			}
-		}
-		state.CountFrench(sv.FrenchUse, words)
-	}
-	var text *string
-	if t, present := m["body"]; present && t != nil {
-		ts, ok := t.(string)
-		if !ok || len(ts) > g.Limits.MaxText {
-			return sv.rep(grammar.USAGE, fmt.Sprintf("usage: unreadable or too long a text (%d bytes at most)", g.Limits.MaxText), nil)
-		}
-		text = &ts
-	}
-	if cmd.Text == "requis" && (text == nil || local.StripPy(*text) == "") {
-		return sv.rep(grammar.USAGE, "usage: "+cmd.NameText+" expected on standard input → odea "+cmd.Name+" … <<'EOF' … EOF", nil)
-	}
+	return out
+}
+
+func extractHandleHints(rawHints map[string]json.RawMessage, allowed []string) map[string]string {
 	hints := map[string]string{}
-	if rawOnes, ok := m["hints"].(map[string]any); ok {
-		for _, k := range g.Hints {
-			v, ok := rawOnes[k]
+	for _, k := range allowed {
+		raw, ok := rawHints[k]
+		if !ok {
+			continue
+		}
+		b := bytes.TrimSpace(raw)
+		if len(b) == 0 || bytes.Equal(b, []byte("null")) {
+			continue
+		}
+		var sv string
+		if b[0] == '"' {
+			if json.Unmarshal(b, &sv) != nil {
+				continue
+			}
+		} else {
+			var n strictInt
+			if json.Unmarshal(b, &n) != nil {
+				continue
+			}
+			v, ok := n.Int64()
 			if !ok {
 				continue
 			}
-			var sv string
-			switch x := v.(type) {
-			case string:
-				sv = x
-			default:
-				if n, ok := pyjson.Int(x); ok && !isBool(x) {
-					sv = fmt.Sprint(n)
-				} else {
-					continue
-				}
-			}
-			if local.StripPy(sv) != "" {
-				hints[k] = sv
-			}
+			sv = strconv.FormatInt(v, 10)
+		}
+		if local.StripPy(sv) != "" {
+			hints[k] = sv
 		}
 	}
-	explicit, _ := m["session"].(string)
-	ident, err := sv.Identifier(pid, aPID, hints, explicit)
-	if err != nil {
-		u.err = err
-		var rl *local.LocalRefusal
-		var ra *api.Refusal
-		var inj *api.Unreachable
-		switch {
-		case errors.As(err, &rl):
-			parentDiag := ""
-			if rl.Code == "unknown_session" {
-				ppid, comm, ok := parentProcessInfo(sv.Machine, pid, aPID)
-				parentDiag = formatParentDiagnostic(ppid, comm, ok)
-			}
-			sv.journal(fmt.Sprintf("command %s refused: %s (pid %s%s)", name, rl.Code, pidText(pid, aPID), parentDiag))
-			return sv.rep(grammar.REFUSAL, rl.Line(), nil)
-		case errors.As(err, &ra):
-			return sv.rep(grammar.REFUSAL, AgoraRefusal(ra), nil)
-		case errors.As(err, &inj):
-			return sv.rep(grammar.REFUSAL, "refusal agora_unreachable: "+inj.Error()+" → retry in a minute", nil)
-		}
-		return sv.rep(grammar.REFUSAL, "refusal connector_error: "+typeLabel(err)+" in \""+name+"\" → retry; if it comes back, tell the machine's owner", nil)
-	}
-	u.session = ident.SessionID
-	if sv.ToolState != nil && ident.AgentType != "" && sv.ToolState(ident.AgentType) == "excluded" {
-		u.slug = "excluded_tool"
-		sv.journal(fmt.Sprintf("command %s refused: tool %s excluded", name, ident.AgentType))
-		return sv.rep(grammar.REFUSAL, "refusal excluded_tool: "+ident.AgentType+" is excluded by the owner on this "+
-			"machine (Machines view of Odea): its sessions are not served → "+
-			"nothing to do here; the owner can confirm it in the Machines view", nil)
-	}
-	notes := append([]string(nil), ident.Notes...)
-	if ident.Source != "ascendance" {
-		notes = append(notes, "session "+ident.SessionName()+" recognized by "+ident.Detail)
-	}
-	for _, n := range ident.Notes {
-		sv.journal(fmt.Sprintf("identification: session %d, discrepancy: %s", ident.SessionID, n))
-	}
-	aliasName, aliasHint := legacyAliasInfo(name, args)
-	if aliasHint != "" {
-		notes = append(notes, aliasHint)
-	}
+	return hints
+}
+
+func (sv *Service) buildOperations(ident *local.Identification, aliasName string) *Operations {
+	g := sv.Grammar
 	gs := NewOnes(func(meth, path string, body any) (any, error) {
 		if aliasName != "" && sv.APIWithAlias != nil {
 			return sv.APIWithAlias(aliasName, meth, path, body, ident.SessionID)
@@ -425,48 +348,216 @@ func (sv *Service) handle(req any, pid int, aPID bool, u *use) (out *pyjson.Obje
 		gs.wakeupLines = func() []string { return sv.Wakeup(ident.SessionID) }
 	}
 	if len(sv.Tools) > 0 {
-		gs.localMetric = func() (bool, *pyjson.Object) { return sv.localMetricOf(ident) }
+		gs.localMetric = func() (bool, *sessionMetric) { return sv.localMetricOf(ident) }
 	}
-	// the command's temporary folder (its own, not the connector's), where
-	// `odea file` / `odea attachment` writes by default.
-	if t, ok := m["tmp"].(string); ok && (name == "attachment" || name == "file") {
-		args[TempKey] = t
+	return gs
+}
+
+func (sv *Service) handlePing() *pyjson.Object {
+	rep := sv.rep(grammar.OK, "pong", nil)
+	rep.Set("connector", Version)
+	if sv.BinaryVersion != "" {
+		rep.Set("version", sv.BinaryVersion)
+	}
+	var sig []any
+	for _, k := range sortedList(sv.Signals) {
+		sig = append(sig, k)
+	}
+	if sig == nil {
+		sig = []any{}
+	}
+	rep.Set("signals", sig)
+	return rep
+}
+
+func (sv *Service) handleHelp(rawArgs json.RawMessage) (int, string) {
+	var helpArgs struct {
+		Command laxString `json:"command"`
+	}
+	_ = json.Unmarshal(rawArgs, &helpArgs)
+	t, err := sv.Grammar.Help(helpArgs.Command.String())
+	if err != nil {
+		return grammar.USAGE, usageLine(err)
+	}
+	return grammar.OK, strings.TrimRight(t, "\n")
+}
+
+func recordFrenchWords(path string, raw []json.RawMessage) {
+	if path == "" {
+		return
+	}
+	var words []string
+	if len(raw) <= 20 {
+		for _, x := range raw {
+			var w string
+			if json.Unmarshal(x, &w) == nil && len(w) <= 40 {
+				words = append(words, w)
+			}
+		}
+	}
+	state.CountFrench(path, words)
+}
+
+func readHandleBody(raw json.RawMessage, maxText int) (*string, bool) {
+	if !hasRawValue(raw) {
+		return nil, true
+	}
+	var ts string
+	if json.Unmarshal(raw, &ts) != nil || len(ts) > maxText {
+		return nil, false
+	}
+	return &ts, true
+}
+
+func (sv *Service) handle(req any, pid int, aPID bool, u *use) (*pyjson.Object, int) {
+	g := sv.Grammar
+	var r handleRequest
+	if !isJSONObjectRaw(req) || decodeRawJSON(req, &r) != nil {
+		return sv.rep(grammar.USAGE, "usage: unreadable request (a JSON object is expected)", nil), grammar.USAGE
+	}
+	if v, ok := r.V.Int64(); !ok || v != int64(g.Protocol) {
+		var raw struct {
+			V json.RawMessage `json:"v"`
+		}
+		_ = decodeRawJSON(req, &raw)
+		return sv.rep(grammar.REFUSAL, fmt.Sprintf("refusal version: the command speaks protocol %s, "+
+			"the connector %d → wait for both to update (next session start), or run odea install again",
+			pyjson.Repr(decodeHandleNumberOrString(raw.V)), g.Protocol), nil), grammar.REFUSAL
+	}
+	var name string
+	_ = json.Unmarshal(r.Command, &name)
+	if name == "ping" {
+		return sv.handlePing(), grammar.OK
+	}
+	if f, ok := sv.Signals[name]; ok && name != "" {
+		out := sv.signal(name, f, decodeHandleNumberOrString(r.Signal), pid, aPID)
+		c, _ := pyjson.IntValue(out.Get("code"))
+		return out, c
+	}
+	if g.Resolve(name) == "help" {
+		c, out := sv.handleHelp(r.Args)
+		return sv.rep(c, out, nil), c
+	}
+	shownName := name
+	if shownName == "" {
+		var cmdStr laxString
+		_ = json.Unmarshal(r.Command, &cmdStr)
+		shownName = cmdStr.String()
+	}
+	u.command = commandName(g, name)
+	args, err := g.Validate(shownName, decodeHandleNumberOrString(r.Args))
+	if err != nil {
+		return sv.rep(grammar.USAGE, usageLine(err), nil), grammar.USAGE
+	}
+	if u.command == "projects" {
+		u.command = projectsUsage(A(args).s("operation"))
+	}
+	cmd := g.Command(name)
+	recordFrenchWords(sv.FrenchUse, r.French)
+	text, bodyOK := readHandleBody(r.Body, g.Limits.MaxText)
+	if !bodyOK {
+		return sv.rep(grammar.USAGE, fmt.Sprintf("usage: unreadable or too long a text (%d bytes at most)", g.Limits.MaxText), nil), grammar.USAGE
+	}
+	if cmd.Text == "requis" && (text == nil || local.StripPy(*text) == "") {
+		return sv.rep(grammar.USAGE, "usage: "+cmd.NameText+" expected on standard input → odea "+cmd.Name+" … <<'EOF' … EOF", nil), grammar.USAGE
+	}
+	var hints map[string]json.RawMessage
+	_ = decodeRawJSON(r.Hints, &hints)
+	ident, err := sv.Identifier(pid, aPID, extractHandleHints(hints, g.Hints), r.Session.String())
+	if err != nil {
+		u.err = err
+		c, msg := sv.handleIdentifyError(name, pid, aPID, err)
+		return sv.rep(c, msg, nil), c
+	}
+	c, msg, notes := sv.executeIdentified(name, ident, A(args), text, r.Tmp.String(), bool(r.JSON), u)
+	return sv.rep(c, msg, notes), c
+}
+
+func (sv *Service) executeIdentified(name string, ident *local.Identification, args A, text *string, tmp string, asJSON bool, u *use) (int, string, []string) {
+	u.session = ident.SessionID
+	if sv.ToolState != nil && ident.AgentType != "" && sv.ToolState(ident.AgentType) == "excluded" {
+		u.slug = "excluded_tool"
+		sv.journal(fmt.Sprintf("command %s refused: tool %s excluded", name, ident.AgentType))
+		return grammar.REFUSAL, "refusal excluded_tool: " + ident.AgentType + " is excluded by the owner on this " +
+			"machine (Machines view of Odea): its sessions are not served → " +
+			"nothing to do here; the owner can confirm it in the Machines view", nil
+	}
+	notes := append([]string(nil), ident.Notes...)
+	if ident.Source != "ascendance" {
+		notes = append(notes, "session "+ident.SessionName()+" recognized by "+ident.Detail)
+	}
+	for _, n := range ident.Notes {
+		sv.journal(fmt.Sprintf("identification: session %d, discrepancy: %s", ident.SessionID, n))
+	}
+	aliasName, aliasHint := legacyAliasInfo(name, args)
+	if aliasHint != "" {
+		notes = append(notes, aliasHint)
+	}
+	gs := sv.buildOperations(ident, aliasName)
+	if tmp != "" && (name == "attachment" || name == "file") {
+		args[TempKey] = tmp
 	}
 	f := Table[name]
 	if f == nil {
 		u.slug = "connector_error"
-		return sv.rep(grammar.REFUSAL, "refusal connector_error: AttributeError in \""+name+"\" → "+
-			"retry; if it comes back, tell the machine's owner", notes)
+		return grammar.REFUSAL, "refusal connector_error: AttributeError in \"" + name + "\" → " +
+			"retry; if it comes back, tell the machine's owner", notes
 	}
-	s, err := call(f, gs, A(args), text)
+	s, err := call(f, gs, args, text)
 	if err != nil {
 		u.err = err
-		var rl *local.LocalRefusal
-		var ra *api.Refusal
-		var inj *api.Unreachable
-		switch {
-		case errors.As(err, &rl):
-			if rl.Code == "usage" {
-				return sv.rep(grammar.USAGE, "usage: "+rl.Why+" → "+rl.WhatToDo, notes)
-			}
-			return sv.rep(grammar.REFUSAL, rl.Line(), notes)
-		case errors.As(err, &ra):
-			sv.journal(fmt.Sprintf("command %s session %d: refusal %s", name, ident.SessionID, ra.ErrorName))
-			return sv.rep(grammar.REFUSAL, AgoraRefusal(ra)+Hint(ra, args), notes)
-		case errors.As(err, &inj):
-			return sv.rep(grammar.REFUSAL, "refusal agora_unreachable: "+inj.Error()+" → retry in a minute; "+
-				"if it does not come back, tell the machine's owner outside Odea", notes)
-		}
-		sv.journal(fmt.Sprintf("command %s: error %s", name, typeLabel(err)))
-		return sv.rep(grammar.REFUSAL, "refusal connector_error: "+typeLabel(err)+" in \""+name+"\" → "+
-			"retry; if it comes back, tell the machine's owner", notes)
+		c, msg := sv.handleCommandError(name, ident.SessionID, args, err)
+		return c, msg, notes
 	}
 	what := "refusal"
 	if s.Code == grammar.OK {
 		what = "ok"
 	}
 	sv.journal(fmt.Sprintf("command %s session %d (%s): %s", name, ident.SessionID, ident.Source, what))
-	return sv.rep(s.Code, s.Output(pyjson.Truthy(m["json"])), notes)
+	return s.Code, s.Output(asJSON), notes
+}
+
+func (sv *Service) handleIdentifyError(name string, pid int, aPID bool, err error) (int, string) {
+	var rl *local.LocalRefusal
+	var ra *api.Refusal
+	var inj *api.Unreachable
+	switch {
+	case errors.As(err, &rl):
+		parentDiag := ""
+		if rl.Code == "unknown_session" {
+			ppid, comm, ok := parentProcessInfo(sv.Machine, pid, aPID)
+			parentDiag = formatParentDiagnostic(ppid, comm, ok)
+		}
+		sv.journal(fmt.Sprintf("command %s refused: %s (pid %s%s)", name, rl.Code, pidText(pid, aPID), parentDiag))
+		return grammar.REFUSAL, rl.Line()
+	case errors.As(err, &ra):
+		return grammar.REFUSAL, AgoraRefusal(ra)
+	case errors.As(err, &inj):
+		return grammar.REFUSAL, "refusal agora_unreachable: " + inj.Error() + " → retry in a minute"
+	}
+	return grammar.REFUSAL, "refusal connector_error: " + typeLabel(err) + " in \"" + name + "\" → retry; if it comes back, tell the machine's owner"
+}
+
+func (sv *Service) handleCommandError(name string, sid int64, args A, err error) (int, string) {
+	var rl *local.LocalRefusal
+	var ra *api.Refusal
+	var inj *api.Unreachable
+	switch {
+	case errors.As(err, &rl):
+		if rl.Code == "usage" {
+			return grammar.USAGE, "usage: " + rl.Why + " → " + rl.WhatToDo
+		}
+		return grammar.REFUSAL, rl.Line()
+	case errors.As(err, &ra):
+		sv.journal(fmt.Sprintf("command %s session %d: refusal %s", name, sid, ra.ErrorName))
+		return grammar.REFUSAL, AgoraRefusal(ra) + Hint(ra, args)
+	case errors.As(err, &inj):
+		return grammar.REFUSAL, "refusal agora_unreachable: " + inj.Error() + " → retry in a minute; " +
+			"if it does not come back, tell the machine's owner outside Odea"
+	}
+	sv.journal(fmt.Sprintf("command %s: error %s", name, typeLabel(err)))
+	return grammar.REFUSAL, "refusal connector_error: " + typeLabel(err) + " in \"" + name + "\" → " +
+		"retry; if it comes back, tell the machine's owner"
 }
 
 // call: an operation, a panic becoming an error (a broken operation does

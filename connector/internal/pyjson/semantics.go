@@ -327,9 +327,3 @@ func printable(r rune) bool {
 	}
 	return unicode.IsGraphic(r) || unicode.IsPrint(r)
 }
-
-// PySpace: a blank in the Python sense (`str.isspace`), plus the ASCII
-// file/group/record/unit separators (0x1c-0x1f, which Python also counts as
-// blanks) — a shared utility (there were 4 identical copies: tools/claude,
-// gestes, tools/zcode, grammaire).
-func PySpace(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f) }

@@ -7,6 +7,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"strings"
 
 	"odea/connector/internal/grammar"
@@ -43,7 +44,7 @@ type Operations struct {
 	// localMetric: direct local reading of the session's context on the
 	// machine when Odea has not yet received its first periodic reading;
 	// `canMeasure` says whether the tool can measure this session.
-	localMetric func() (canMeasure bool, metric *pyjson.Object)
+	localMetric func() (canMeasure bool, metric *sessionMetric)
 	// blockCache: remembers block versions read by `odea doc` so `odea doc edit`
 	// sends `version` automatically.
 	blockCache *BlockVersionCache
@@ -57,12 +58,12 @@ func NewOnes(call Call, ident *local.Identification, g *grammar.Grammar) *Operat
 // A: the arguments validated by the grammar.
 type A map[string]any
 
-func (a A) b(k string) bool { return pyjson.Truthy(a[k]) }
+func (a A) b(k string) bool { return truthyVal(a[k]) }
 func (a A) s(k string) string {
 	if a[k] == nil {
 		return ""
 	}
-	return pyjson.Str(a[k])
+	return strVal(a[k])
 }
 func (a A) v(k string) any { return a[k] }
 
@@ -109,47 +110,38 @@ var Table = map[string]action{
 	"usage": (*Operations).usageCmd,
 }
 
-// orElse: `r or {}` (an empty response becomes an empty object).
-func orElse(r any) any {
-	if pyjson.Truthy(r) {
-		return r
-	}
-	return pyjson.New()
-}
-
-// obj: the response as an object (empty otherwise); `.get` on something else
-// than an object would raise AttributeError in Python: ErrPasObjet.
-func obj(r any) (*pyjson.Object, error) {
-	if o, ok := r.(*pyjson.Object); ok {
-		return o, nil
-	}
-	if !pyjson.Truthy(r) {
-		return pyjson.New(), nil
-	}
-	return nil, &OperationError{"AttributeError"}
-}
-
 // OperationError: an internal error of an operation (its Python type).
 type OperationError struct{ Type string }
 
 func (e *OperationError) Error() string { return e.Type }
 
-func (g *Operations) get(path string) (*pyjson.Object, any, error) {
-	r, err := g.call("GET", path, nil)
-	if err != nil {
-		return nil, nil, err
+func (g *Operations) sendRuntime(method, path string, body any, dst any) (any, error) {
+	if body != nil {
+		if _, ok := body.(*pyjson.Object); !ok {
+			if rawBody, mErr := json.Marshal(body); mErr == nil {
+				if loaded, lErr := pyjson.Load(rawBody); lErr == nil {
+					body = loaded
+				}
+			}
+		}
 	}
-	o, err := obj(r)
-	return o, orElse(r), err
-}
-
-func (g *Operations) sending(method, path string, body any) (*pyjson.Object, any, error) {
 	r, err := g.call(method, path, body)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	o, err := obj(r)
-	return o, orElse(r), err
+	if isFalsyJSONRaw(r) {
+		if dst != nil {
+			_ = decodeRawJSON(json.RawMessage("{}"), dst)
+		}
+		return json.RawMessage("{}"), nil
+	}
+	if r != nil && !isJSONObjectRaw(r) {
+		return nil, &OperationError{"AttributeError"}
+	}
+	if dst != nil {
+		_ = decodeRawJSON(r, dst)
+	}
+	return orElseRaw(r), nil
 }
 
 func usage(why, what string) error {

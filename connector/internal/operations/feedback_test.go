@@ -41,11 +41,12 @@ func TestFeedbackSubmitWithDetailAndOptions(t *testing.T) {
 	if gotBody == nil {
 		t.Fatal("expected non-nil request body")
 	}
+	tid, tidOK := pyjson.IntValue(gotBody.Get("thread_id"))
 	if gotBody.Get("category") != "friction" ||
 		gotBody.Get("title") != "Clarify spawn refusal" ||
 		gotBody.Get("detail") != detail ||
 		gotBody.Get("command") != "odea spawn" ||
-		gotBody.Get("thread_id") != int64(42) {
+		!tidOK || tid != 42 {
 		t.Fatalf("unexpected request body: %v", gotBody)
 	}
 }

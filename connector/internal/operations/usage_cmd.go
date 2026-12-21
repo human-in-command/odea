@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -29,12 +28,17 @@ func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	_, raw, err := g.get("/api/v3/usage" + Q(params...))
+	var payload apiv3.UsageResponse
+	raw, err := g.call("GET", "/api/v3/usage"+Q(params...), nil)
 	if err != nil {
 		return Output{}, err
 	}
-	var payload apiv3.UsageResponse
-	if err := decodePyJSON(raw, &payload); err != nil {
+	if isFalsyJSONRaw(raw) {
+		raw = json.RawMessage("{}")
+	} else if raw != nil && !isJSONObjectRaw(raw) {
+		return Output{}, &OperationError{"AttributeError"}
+	}
+	if err := decodeRawJSON(raw, &payload); err != nil {
 		return Output{}, fmt.Errorf("decode usage response: %w", err)
 	}
 	return Output{
@@ -44,7 +48,7 @@ func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) usageSessionCmd(a A, now time.Time) (Output, error) {
-	sid, ok := pyjson.IntValue(a.v("usage_session"))
+	sid, ok := intArg(a.v("usage_session"))
 	if !ok || sid <= 0 {
 		return Output{}, usage("--usage-session must be a positive integer", "odea help usage")
 	}
@@ -53,12 +57,17 @@ func (g *Operations) usageSessionCmd(a A, now time.Time) (Output, error) {
 		return Output{}, err
 	}
 	path := "/api/v3/usage/sessions/" + url.PathEscape(strconv.Itoa(sid)) + "/minutes" + Q(params...)
-	_, raw, err := g.get(path)
+	var payload apiv3.UsageSessionMinutesResponse
+	raw, err := g.call("GET", path, nil)
 	if err != nil {
 		return Output{}, err
 	}
-	var payload apiv3.UsageSessionMinutesResponse
-	if err := decodePyJSON(raw, &payload); err != nil {
+	if isFalsyJSONRaw(raw) {
+		raw = json.RawMessage("{}")
+	} else if raw != nil && !isJSONObjectRaw(raw) {
+		return Output{}, &OperationError{"AttributeError"}
+	}
+	if err := decodeRawJSON(raw, &payload); err != nil {
 		return Output{}, fmt.Errorf("decode usage session minutes response: %w", err)
 	}
 	return Output{
@@ -190,11 +199,6 @@ func resolveUsageTimeParam(raw string, now time.Time) (time.Time, error) {
 		return time.Date(u.Year(), u.Month(), u.Day(), clock.Hour(), clock.Minute(), 0, 0, time.UTC), nil
 	}
 	return time.Time{}, fmt.Errorf("expected RFC3339 or HH:MM UTC")
-}
-
-func decodePyJSON(raw any, dst any) error {
-	encoded := pyjson.Dumps(raw, 0)
-	return json.Unmarshal([]byte(encoded), dst)
 }
 
 func renderUsageText(p *apiv3.UsageResponse, showHandoffs bool) string {
