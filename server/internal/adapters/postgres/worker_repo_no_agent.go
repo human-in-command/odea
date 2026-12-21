@@ -12,7 +12,10 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-var _ workerports.ThreadFreshnessRepository = (*WorkerRepo)(nil)
+var (
+	_ workerports.ThreadFreshnessRepository = (*WorkerRepo)(nil)
+	_ workerports.AgentlessThreadRepository = (*WorkerRepo)(nil)
+)
 
 // ListThreadPresenceFacts: the sessions of non-human agents that took part in
 // a thread are those of its message authors and its participants. Participant

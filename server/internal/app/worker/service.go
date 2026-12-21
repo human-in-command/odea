@@ -176,16 +176,21 @@ type Stores struct {
 	Secrets            workerports.SecretRepository
 	Actions            workerports.ActionRepository
 	CreditRead         workerports.CreditFailoverReadRepository
+	CreditOwnerConfig  workerports.CreditOwnerConfigRepository
 	CreditArbitration  workerports.CreditArbitrationRepository
 	CreditRescue       workerports.CreditRescueRepository
+	CreditHandoffCtx   workerports.CreditHandoffContextRepository
 	ThreadlessSessions workerports.ThreadlessSessionRepository
 	SilentLaunches     workerports.SilentLaunchRepository
 	DeckFilings        workerports.DeckFilingRepository
 	WarmHibernate      workerports.WarmHibernateRepository
 	ThreadFreshness    workerports.ThreadFreshnessRepository
+	AgentlessThreads   workerports.AgentlessThreadRepository
 	SessionExpiry      workerports.SessionExpiryRepository
 	HandoffSweep       workerports.HandoffSweepRepository
+	HandoffActionSweep workerports.HandoffActionSweepRepository
 	Cleanup            workerports.CleanupRepository
+	AccessExpiry       workerports.AccessExpiryRepository
 	StuckSessions      workerports.StuckSessionRepository
 	ProjectMarks       ports.ProjectMarksRepository
 	ThreadZDR          ports.ThreadZDRNoticeRepository

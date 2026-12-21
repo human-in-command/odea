@@ -46,7 +46,9 @@ func rescueSweepService(t *testing.T, active []workerports.ActiveHandoff) (*Serv
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	repo := &rescueSweepRepo{stubWorkerRepo: &stubWorkerRepo{}, active: active}
-	svc := newTestService(stubTxManager{}, repo, &recordingEventBus{}, nil, &stubClock{now: now}, logger, DefaultConfig())
+	s := repo.stores()
+	s.HandoffSweep = repo
+	svc := newTestService(stubTxManager{}, s, &recordingEventBus{}, nil, &stubClock{now: now}, logger, DefaultConfig())
 	return svc, repo
 }
 

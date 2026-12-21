@@ -14,10 +14,12 @@ import (
 )
 
 var (
-	_ workerports.ActionRepository             = (*WorkerRepo)(nil)
-	_ workerports.CreditFailoverReadRepository = (*WorkerRepo)(nil)
-	_ workerports.CreditArbitrationRepository  = (*WorkerRepo)(nil)
-	_ workerports.CreditRescueRepository       = (*WorkerRepo)(nil)
+	_ workerports.ActionRepository               = (*WorkerRepo)(nil)
+	_ workerports.CreditFailoverReadRepository   = (*WorkerRepo)(nil)
+	_ workerports.CreditOwnerConfigRepository    = (*WorkerRepo)(nil)
+	_ workerports.CreditArbitrationRepository    = (*WorkerRepo)(nil)
+	_ workerports.CreditRescueRepository         = (*WorkerRepo)(nil)
+	_ workerports.CreditHandoffContextRepository = (*WorkerRepo)(nil)
 )
 
 // Credit anti-cascade repository: tool accounts, quotas, arbitration inputs,

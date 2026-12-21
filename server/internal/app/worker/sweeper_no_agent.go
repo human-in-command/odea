@@ -12,7 +12,7 @@ import (
 // thread's facts, ends its wake-ups, and writes one system line that names the
 // wake-ups it cancelled: none is dropped silently.
 func (s *Service) sweepThreadsWithoutAgent(ctx context.Context, now time.Time) (int, []pendingThreadEvent, error) {
-	candidates, err := s.stores.ThreadFreshness.ListThreadPresenceFacts(ctx, 0)
+	candidates, err := s.stores.AgentlessThreads.ListThreadPresenceFacts(ctx, 0)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -48,15 +48,15 @@ func (s *Service) sweepThreadsWithoutAgent(ctx context.Context, now time.Time) (
 func (s *Service) closeThreadWithoutAgent(ctx context.Context, threadID int64, now time.Time) (bool, error) {
 	var closed bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		fresh, err := s.stores.ThreadFreshness.ListThreadPresenceFacts(txCtx, threadID)
+		fresh, err := s.stores.AgentlessThreads.ListThreadPresenceFacts(txCtx, threadID)
 		if err != nil || len(fresh) != 1 || !domain.ShouldCloseForNoAgent(fresh[0].Facts, now, s.cfg.NoAgentCloseAfter) {
 			return err
 		}
-		ok, err := s.stores.ThreadFreshness.CloseThreadNoAgent(txCtx, threadID, now)
+		ok, err := s.stores.AgentlessThreads.CloseThreadNoAgent(txCtx, threadID, now)
 		if err != nil || !ok {
 			return err
 		}
-		cancelled, err := s.stores.ThreadFreshness.StopThreadWakeups(txCtx, threadID, "thread_closed", now)
+		cancelled, err := s.stores.AgentlessThreads.StopThreadWakeups(txCtx, threadID, "thread_closed", now)
 		if err != nil {
 			return err
 		}

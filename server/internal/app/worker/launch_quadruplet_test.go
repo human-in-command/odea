@@ -48,7 +48,7 @@ func TestCreditFailoverResolvesSameProviderAccountWithMostMargin(t *testing.T) {
 		},
 	}}
 
-	svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+	svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 	if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 		t.Fatalf("RunCreditFailoverTick: %v", err)
 	}

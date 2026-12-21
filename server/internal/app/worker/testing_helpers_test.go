@@ -12,60 +12,16 @@ import (
 
 func boolPtr(v bool) *bool { return &v }
 
-type testAllWorkerPorts interface {
-	workerports.LockRepository
-	workerports.ThreadOutputRepository
-	workerports.WakeupRepository
-	workerports.GatewayRepository
-	workerports.SecretRepository
-	workerports.ActionRepository
-	workerports.CreditFailoverReadRepository
-	workerports.CreditArbitrationRepository
-	workerports.CreditRescueRepository
-	workerports.ThreadlessSessionRepository
-	workerports.SilentLaunchRepository
-	workerports.DeckFilingRepository
-	workerports.WarmHibernateRepository
-	workerports.ThreadFreshnessRepository
-	workerports.SessionExpiryRepository
-	workerports.HandoffSweepRepository
-	workerports.CleanupRepository
-	workerports.StuckSessionRepository
-	ports.ProjectMarksRepository
-	ports.ThreadZDRNoticeRepository
-}
-
 func newTestService(
 	tx ports.TxManager,
-	repo testAllWorkerPorts,
+	stores Stores,
 	bus ports.EventBus,
 	ephemeral ports.EphemeralStore,
 	clk ports.Clock,
 	logger *slog.Logger,
 	cfg Config,
 ) *Service {
-	return NewService(tx, Stores{
-		Locks:              repo,
-		ThreadOutputs:      repo,
-		Wakeups:            repo,
-		Gateways:           repo,
-		Secrets:            repo,
-		Actions:            repo,
-		CreditRead:         repo,
-		CreditArbitration:  repo,
-		CreditRescue:       repo,
-		ThreadlessSessions: repo,
-		SilentLaunches:     repo,
-		DeckFilings:        repo,
-		WarmHibernate:      repo,
-		ThreadFreshness:    repo,
-		SessionExpiry:      repo,
-		HandoffSweep:       repo,
-		Cleanup:            repo,
-		StuckSessions:      repo,
-		ProjectMarks:       repo,
-		ThreadZDR:          repo,
-	}, bus, ephemeral, clk, logger, cfg)
+	return NewService(tx, stores, bus, ephemeral, clk, logger, cfg)
 }
 
 type stubTxManager struct{}
@@ -99,8 +55,6 @@ func (b *recordingEventBus) Subscribe(_ context.Context, _ ...string) (ports.Sub
 }
 
 type stubWorkerRepo struct {
-	testAllWorkerPorts
-
 	// Credit failover fixtures.
 	owners        []int64
 	autoSwitch    map[int64]bool
@@ -127,6 +81,24 @@ type stubWorkerRepo struct {
 	breadcrumbs  []string
 	nextActionID int64
 	nextMsgID    int64
+}
+
+func (r *stubWorkerRepo) stores() Stores {
+	return Stores{
+		Locks:              r,
+		ThreadOutputs:      r,
+		Actions:            r,
+		CreditRead:         r,
+		CreditOwnerConfig:  r,
+		CreditArbitration:  r,
+		CreditRescue:       r,
+		CreditHandoffCtx:   r,
+		ThreadlessSessions: r,
+		HandoffSweep:       r,
+		Cleanup:            r,
+		ProjectMarks:       r,
+		ThreadZDR:          r,
+	}
 }
 
 func (r *stubWorkerRepo) WithAdvisoryLock(ctx context.Context, _ int64, fn func(ctx context.Context) error) (bool, error) {
@@ -196,6 +168,10 @@ func (r *stubWorkerRepo) ListUserLevelModelChoices(context.Context, int64) ([]do
 	return nil, nil
 }
 
+func (r *stubWorkerRepo) ListHeldMessages(context.Context, int64, time.Time) (map[int64]workerports.HeldMessages, error) {
+	return nil, nil
+}
+
 func (r *stubWorkerRepo) ListOpenCreditSessions(_ context.Context, ownerID int64, _ time.Time) ([]workerports.CreditSession, error) {
 	return r.creditSess[ownerID], nil
 }
@@ -226,6 +202,14 @@ func (r *stubWorkerRepo) CountLaterThreadLaunches(context.Context, int64, int64,
 
 func (r *stubWorkerRepo) ListLineageLeftAccounts(context.Context, int64, time.Time) ([]domain.LeftAccount, error) {
 	return nil, nil
+}
+
+func (r *stubWorkerRepo) SetSessionTurnWait(context.Context, int64, time.Time) error {
+	return nil
+}
+
+func (r *stubWorkerRepo) ClearSessionTurnCut(context.Context, int64) error {
+	return nil
 }
 
 func (r *stubWorkerRepo) CreateAutoHandoff(_ context.Context, h domain.Handoff) (domain.Handoff, error) {
@@ -342,8 +326,20 @@ func (r *stubWorkerRepo) ListOpenActions(context.Context) ([]workerports.OrphanA
 	return nil, nil
 }
 
+func (r *stubWorkerRepo) FailOrphanAction(context.Context, int64, string, []byte, time.Time) (bool, error) {
+	return false, nil
+}
+
 func (r *stubWorkerRepo) ListActiveHandoffs(_ context.Context) ([]workerports.ActiveHandoff, error) {
 	return nil, nil
+}
+
+func (r *stubWorkerRepo) AbandonHandoff(context.Context, int64, string, time.Time) (bool, error) {
+	return false, nil
+}
+
+func (r *stubWorkerRepo) SilentlyCancelHandoff(context.Context, int64, string, time.Time) (bool, error) {
+	return false, nil
 }
 
 func (r *stubWorkerRepo) ListPendingHandoffEnds(_ context.Context) ([]workerports.PendingHandoffEnd, error) {

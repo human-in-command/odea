@@ -66,7 +66,6 @@ func (e *failoverStubEphemeral) GetPresences(_ context.Context, ids []int64) (ma
 }
 
 type failoverStubWorkerRepo struct {
-	testAllWorkerPorts
 	owners         []int64
 	autoSwitch     map[int64]bool
 	accounts       map[int64][]domain.ToolAccount
@@ -92,6 +91,21 @@ type failoverStubWorkerRepo struct {
 	nextActID      int64
 	left           []domain.LeftAccount
 	cutCleared     int
+}
+
+func (r *failoverStubWorkerRepo) stores() Stores {
+	return Stores{
+		Locks:              r,
+		ThreadOutputs:      r,
+		Actions:            r,
+		CreditRead:         r,
+		CreditOwnerConfig:  r,
+		CreditArbitration:  r,
+		CreditRescue:       r,
+		CreditHandoffCtx:   r,
+		ThreadlessSessions: r,
+		ProjectMarks:       r,
+	}
 }
 
 func (r *failoverStubWorkerRepo) WithAdvisoryLock(ctx context.Context, _ int64, fn func(context.Context) error) (bool, error) {
@@ -183,6 +197,9 @@ func (r *failoverStubWorkerRepo) CreateWorkerAction(_ context.Context, a domain.
 	r.actions = append(r.actions, a)
 	return a, nil
 }
+func (r *failoverStubWorkerRepo) GetThreadAudience(_ context.Context, _ int64) (workerports.ThreadAudience, error) {
+	return workerports.ThreadAudience{}, nil
+}
 func (r *failoverStubWorkerRepo) InsertSystemMessage(_ context.Context, _ int64, content, _ string, _ []byte, _, _ *int64, _ time.Time) (int64, bool, error) {
 	r.sysMsgs++
 	r.sysMsgContents = append(r.sysMsgContents, content)
@@ -249,6 +266,12 @@ func (r *failoverStubWorkerRepo) ClearSessionTurnCut(_ context.Context, sessionI
 
 func (r *failoverStubWorkerRepo) FindSpawnActionForSession(context.Context, int64, int64, string) (domain.Action, error) {
 	return domain.Action{}, domain.ErrNotFound
+}
+func (r *failoverStubWorkerRepo) ListOpenActions(context.Context) ([]workerports.OrphanAction, error) {
+	return nil, nil
+}
+func (r *failoverStubWorkerRepo) FailOrphanAction(context.Context, int64, string, []byte, time.Time) (bool, error) {
+	return false, nil
 }
 
 // failoverScenario is a session on an exhausted Claude subscription, at rest, with
@@ -365,7 +388,7 @@ func TestCreditFailoverRule(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo, eph := failoverScenario(now)
 			tc.mutate(scenario{repo, eph})
-			svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+			svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 			if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 				t.Fatalf("RunCreditFailoverTick: %v", err)
 			}
@@ -413,7 +436,7 @@ func TestCreditFailoverDuplicateRelaunchEndsSession(t *testing.T) {
 	repo, eph := failoverScenario(now)
 	repo.laterLaunches = 1                   // the requester relaunched the same role in thread 42
 	repo.creditSess[1][0].NeverWorked = true // never wrote, never finished a turn
-	svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+	svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 	if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 		t.Fatalf("RunCreditFailoverTick: %v", err)
 	}
@@ -432,7 +455,7 @@ func TestCreditFailoverDuplicateRelaunchEndsSession(t *testing.T) {
 	}
 	// Without a later launch, the same session is relayed as usual.
 	repo2, eph2 := failoverScenario(now)
-	svc2 := newTestService(failoverStubTx{}, repo2, nil, eph2, &failoverStubClock{now: now}, logger, DefaultConfig())
+	svc2 := newTestService(failoverStubTx{}, repo2.stores(), nil, eph2, &failoverStubClock{now: now}, logger, DefaultConfig())
 	if _, err := svc2.RunCreditFailoverTick(ctx); err != nil {
 		t.Fatalf("second RunCreditFailoverTick: %v", err)
 	}
@@ -444,7 +467,7 @@ func TestCreditFailoverDuplicateRelaunchEndsSession(t *testing.T) {
 	repo3, eph3 := failoverScenario(now)
 	repo3.laterLaunches = 1
 	repo3.creditSess[1][0].NeverWorked = false
-	svc3 := newTestService(failoverStubTx{}, repo3, nil, eph3, &failoverStubClock{now: now}, logger, DefaultConfig())
+	svc3 := newTestService(failoverStubTx{}, repo3.stores(), nil, eph3, &failoverStubClock{now: now}, logger, DefaultConfig())
 	if _, err := svc3.RunCreditFailoverTick(ctx); err != nil {
 		t.Fatalf("third RunCreditFailoverTick: %v", err)
 	}
@@ -461,7 +484,7 @@ func TestCreditFailoverLeavesRunningChainSessionsAlone(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	repo, eph := failoverScenario(now)
 	repo.creditSess[1][0].ChainRunning = true
-	svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+	svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 	if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 		t.Fatalf("RunCreditFailoverTick: %v", err)
 	}
@@ -487,7 +510,7 @@ func TestCreditFailoverNoBackAndForthNearTheLimit(t *testing.T) {
 		repo.creditSess[1] = append(repo.creditSess[1], s)
 		eph.presences[id] = ports.SessionPresence{InTurn: &inTurn}
 	}
-	svc := newTestService(failoverStubTx{}, repo, nil, eph, clk, logger, DefaultConfig())
+	svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, clk, logger, DefaultConfig())
 	for minute := 0; minute < 120; minute++ {
 		clk.now = start.Add(time.Duration(minute) * time.Minute)
 		waiting := clk.now.Add(-time.Minute)
@@ -544,7 +567,7 @@ func TestEndWithoutThreadNoticeTrailAntiLoop(t *testing.T) {
 		},
 	}
 
-	svc := newTestService(failoverStubTx{}, repo, nil, eph, clk, logger, DefaultConfig())
+	svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, clk, logger, DefaultConfig())
 
 	// 1. Tick 1 at t0: idle & threadless -> warns once and sets without_thread_warned_at = t0.
 	if n, err := svc.RunEndWithoutThreadTick(ctx); err != nil || n != 1 {
@@ -609,6 +632,11 @@ func (r *failoverStubRescueRepo) ListAliveSpawnedSessions(_ context.Context, _ i
 }
 func (r *failoverStubRescueRepo) ResolveHandoffOriginalContext(context.Context, int64) (string, string, error) {
 	return r.originalRole, r.originalBrief, nil
+}
+func (r *failoverStubRescueRepo) stores() Stores {
+	s := r.failoverStubWorkerRepo.stores()
+	s.CreditHandoffCtx = r
+	return s
 }
 
 func TestCreditFailoverRescueInstructionAndReasoningFilter(t *testing.T) {
@@ -693,7 +721,7 @@ func TestCreditFailoverRescueInstructionAndReasoningFilter(t *testing.T) {
 		},
 	}
 
-	svc := newTestService(failoverStubTx{}, repo, nil, failoverPresences(401, false), clk, logger, DefaultConfig())
+	svc := newTestService(failoverStubTx{}, repo.stores(), nil, failoverPresences(401, false), clk, logger, DefaultConfig())
 	effects, err := svc.RunCreditFailoverTick(ctx)
 	if err != nil {
 		t.Fatalf("RunCreditFailoverTick: %v", err)
@@ -783,7 +811,7 @@ func TestSuspendedSubscriptionSwitchesSessions(t *testing.T) {
 			repo.quotas[1][0].Utilization = &used
 			repo.held = map[int64]workerports.HeldMessages{100: {Since: heldSince, ThreadIDs: []int64{42}}}
 			tc.mutate(repo)
-			svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+			svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 			if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 				t.Fatalf("RunCreditFailoverTick: %v", err)
 			}
@@ -859,7 +887,7 @@ func TestRepeatedLaunchFailuresSwitchSessions(t *testing.T) {
 			repo.quotas[1][0].Utilization = &used // Anthropic not exhausted; only failing launches.
 			repo.launchOutcomes = map[int64][]domain.ProviderLaunchOutcome{1: threeFailures("anthropic")}
 			tc.mutate(repo)
-			svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+			svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 			if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 				t.Fatalf("RunCreditFailoverTick: %v", err)
 			}
@@ -913,7 +941,7 @@ func TestCreditFailoverTargetCooldownAndResetWake(t *testing.T) {
 		repo.recentSwitches = map[int64][]domain.RecentCreditSwitch{
 			1: {{TargetProvider: "google", SwitchedAt: now.Add(-2 * time.Minute)}},
 		}
-		svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+		svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 		if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 			t.Fatalf("RunCreditFailoverTick: %v", err)
 		}
@@ -936,7 +964,7 @@ func TestCreditFailoverTargetCooldownAndResetWake(t *testing.T) {
 		repo.quotas[1][0].ResetsAt = &resetAt
 
 		clk := &failoverStubClock{now: resetAt.Add(10 * time.Second)}
-		svc := newTestService(failoverStubTx{}, repo, bus, eph, clk, logger, DefaultConfig())
+		svc := newTestService(failoverStubTx{}, repo.stores(), bus, eph, clk, logger, DefaultConfig())
 		if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 			t.Fatalf("RunCreditFailoverTick (+10s): %v", err)
 		}

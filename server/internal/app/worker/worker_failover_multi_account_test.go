@@ -20,6 +20,12 @@ func (r *failoverMultiAccountRepo) ListOpenSessionsForArbitration(_ context.Cont
 	return r.openArbSessions[ownerID], nil
 }
 
+func (r *failoverMultiAccountRepo) stores() Stores {
+	s := r.failoverStubWorkerRepo.stores()
+	s.CreditArbitration = r
+	return s
+}
+
 func nonZDRRepoChoices(machineID int64, cwd string) []domain.InventoryChoice {
 	return []domain.InventoryChoice{
 		{
@@ -78,7 +84,7 @@ func TestCreditFailoverArbiterInputs(t *testing.T) {
 			},
 		}
 
-		svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+		svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 		if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 			t.Fatalf("RunCreditFailoverTick: %v", err)
 		}
@@ -140,7 +146,7 @@ func TestCreditFailoverArbiterInputs(t *testing.T) {
 			},
 		}
 
-		svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+		svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 		if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 			t.Fatalf("RunCreditFailoverTick: %v", err)
 		}
@@ -239,7 +245,7 @@ func TestCreditFailoverArbiterInputs(t *testing.T) {
 					}
 				}
 
-				svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+				svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 				if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 					t.Fatalf("RunCreditFailoverTick: %v", err)
 				}
@@ -300,7 +306,7 @@ func TestCreditFailoverIntraToolMultiAccount(t *testing.T) {
 			{ToolAccountID: secondaryID, WindowName: "5h", Utilization: &room, MeasuredAt: now},
 		}
 
-		svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+		svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 		if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 			t.Fatalf("RunCreditFailoverTick: %v", err)
 		}
@@ -334,7 +340,7 @@ func TestCreditFailoverIntraToolMultiAccount(t *testing.T) {
 			},
 		}
 
-		svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+		svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 		if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 			t.Fatalf("RunCreditFailoverTick: %v", err)
 		}
@@ -364,7 +370,7 @@ func TestCreditFailoverIntraToolMultiAccount(t *testing.T) {
 			Capabilities:  json.RawMessage(`{"state":"confirmed"}`),
 		}}
 
-		svc := newTestService(failoverStubTx{}, repo, nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
+		svc := newTestService(failoverStubTx{}, repo.stores(), nil, eph, &failoverStubClock{now: now}, logger, DefaultConfig())
 		if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 			t.Fatalf("RunCreditFailoverTick: %v", err)
 		}

@@ -74,19 +74,24 @@ type CreditSession struct {
 	LaunchParams []byte
 }
 
-// CreditFailoverReadRepository loads accounts, quotas, installations, and
-// open sessions evaluated by the credit failover loop.
+// CreditFailoverReadRepository loads owners, accounts, quotas, launch outcomes,
+// held messages, and open sessions evaluated by the credit failover loop.
 type CreditFailoverReadRepository interface {
 	ListToolAccountOwners(ctx context.Context) ([]int64, error)
-	GetOwnerAutoSwitchOnUnavailable(ctx context.Context, ownerUserID int64) (bool, error)
 	ListOwnerToolAccounts(ctx context.Context, ownerUserID int64) ([]domain.ToolAccount, error)
 	ListOwnerQuotas(ctx context.Context, ownerUserID int64) ([]domain.QuotaWindow, error)
-	ListOwnerInstallations(ctx context.Context, ownerUserID int64) ([]domain.Installation, error)
-	ListUserLevelOverrides(ctx context.Context, ownerUserID int64) ([]domain.UserLevelOverride, error)
-	ListUserLevelModelChoices(ctx context.Context, ownerUserID int64) ([]domain.LevelModelChoice, error)
 	ListRecentProviderLaunchOutcomes(ctx context.Context, ownerUserID int64, since time.Time) ([]domain.ProviderLaunchOutcome, error)
 	ListHeldMessages(ctx context.Context, ownerUserID int64, since time.Time) (map[int64]HeldMessages, error)
 	ListOpenCreditSessions(ctx context.Context, ownerUserID int64, aliveCutoff time.Time) ([]CreditSession, error)
+}
+
+// CreditOwnerConfigRepository loads owner auto-switch preferences,
+// installations, and level model choices for credit failover.
+type CreditOwnerConfigRepository interface {
+	GetOwnerAutoSwitchOnUnavailable(ctx context.Context, ownerUserID int64) (bool, error)
+	ListOwnerInstallations(ctx context.Context, ownerUserID int64) ([]domain.Installation, error)
+	ListUserLevelOverrides(ctx context.Context, ownerUserID int64) ([]domain.UserLevelOverride, error)
+	ListUserLevelModelChoices(ctx context.Context, ownerUserID int64) ([]domain.LevelModelChoice, error)
 }
 
 // CreditArbitrationRepository reads cooldowns, pause-notice deduplication, and
@@ -100,7 +105,7 @@ type CreditArbitrationRepository interface {
 }
 
 // CreditRescueRepository persists turn-cut state, duplicate-relaunch checks,
-// and emergency rescue handoffs and instructions.
+// and emergency rescue handoffs.
 type CreditRescueRepository interface {
 	CountLaterThreadLaunches(ctx context.Context, ownerUserID, threadID int64, role string, after time.Time, excludeActionID int64) (int, error)
 	ListLineageLeftAccounts(ctx context.Context, sessionID int64, since time.Time) ([]domain.LeftAccount, error)
@@ -108,6 +113,11 @@ type CreditRescueRepository interface {
 	ClearSessionTurnCut(ctx context.Context, sessionID int64) error
 	CreateAutoHandoff(ctx context.Context, h domain.Handoff) (domain.Handoff, error)
 	UpdateHandoffRescueLaunch(ctx context.Context, handoffID int64, note string, actionID int64, now time.Time) (bool, error)
+}
+
+// CreditHandoffContextRepository loads original role/brief, thread inventory,
+// and spawned sessions to build emergency rescue handoff instructions.
+type CreditHandoffContextRepository interface {
 	ResolveHandoffOriginalContext(ctx context.Context, sessionID int64) (string, string, error)
 	BuildSessionThreadInventory(ctx context.Context, sessionID, agentID int64, now time.Time) ([]domain.HandoffThreadInventory, error)
 	ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, error)

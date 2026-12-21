@@ -12,7 +12,10 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-var _ workerports.HandoffSweepRepository = (*WorkerRepo)(nil)
+var (
+	_ workerports.HandoffSweepRepository       = (*WorkerRepo)(nil)
+	_ workerports.HandoffActionSweepRepository = (*WorkerRepo)(nil)
+)
 
 // Handoff repository: orphan actions, live and abandoned handoffs, pending
 // ends and successor inventory.

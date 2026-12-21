@@ -10,7 +10,10 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-var _ workerports.CleanupRepository = (*WorkerRepo)(nil)
+var (
+	_ workerports.CleanupRepository      = (*WorkerRepo)(nil)
+	_ workerports.AccessExpiryRepository = (*WorkerRepo)(nil)
+)
 
 // Cleanup repository: expired invitations and availabilities, old records
 // and unattached attachments.

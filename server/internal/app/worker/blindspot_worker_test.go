@@ -94,7 +94,7 @@ func TestRunCreditFailoverTick_IncludesNameAndReasoning(t *testing.T) {
 				301: {SessionID: 301, InTurn: &inTurnFalse},
 			},
 		}
-		svc := newTestService(stubTxManager{}, repo, bus, eph, clk, logger, DefaultConfig())
+		svc := newTestService(stubTxManager{}, repo.stores(), bus, eph, clk, logger, DefaultConfig())
 		if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 			t.Fatalf("RunCreditFailoverTick: %v", err)
 		}
@@ -174,7 +174,7 @@ func TestRunEndWithoutThreadTick_PersistsAcrossRestartAndClearsOnActiveThread(t 
 	}
 
 	// First instance warns once and persists end_prompt_at.
-	svc1 := newTestService(stubTxManager{}, repo, bus, nil, clk, logger, Config{})
+	svc1 := newTestService(stubTxManager{}, repo.stores(), bus, nil, clk, logger, Config{})
 	if n, err := svc1.RunEndWithoutThreadTick(ctx); err != nil || n != 1 {
 		t.Fatalf("first tick: n=%d err=%v", n, err)
 	}
@@ -188,7 +188,7 @@ func TestRunEndWithoutThreadTick_PersistsAcrossRestartAndClearsOnActiveThread(t 
 	// Simulate server restart with a brand-new Service after 10 minutes (< 30m grace):
 	// must NOT re-emit end_warned and must NOT terminate yet.
 	clk.now = t0.Add(10 * time.Minute)
-	svc2 := newTestService(stubTxManager{}, repo, bus, nil, clk, logger, Config{})
+	svc2 := newTestService(stubTxManager{}, repo.stores(), bus, nil, clk, logger, Config{})
 	if n, err := svc2.RunEndWithoutThreadTick(ctx); err != nil || n != 0 {
 		t.Fatalf("post-restart mid-grace tick: n=%d err=%v", n, err)
 	}
@@ -215,7 +215,7 @@ func TestRunEndWithoutThreadTick_PersistsAcrossRestartAndClearsOnActiveThread(t 
 
 	// Restart again right before grace expires, then advance past 30m from t0+20m.
 	clk.now = t0.Add(51 * time.Minute)
-	svc3 := newTestService(stubTxManager{}, repo, bus, nil, clk, logger, Config{})
+	svc3 := newTestService(stubTxManager{}, repo.stores(), bus, nil, clk, logger, Config{})
 	if n, err := svc3.RunEndWithoutThreadTick(ctx); err != nil || n != 1 {
 		t.Fatalf("grace-elapsed tick: n=%d err=%v", n, err)
 	}
@@ -264,7 +264,7 @@ func TestSweepHandoffs_GentleEndUsesTerminatePayloadBuilder(t *testing.T) {
 		},
 	}
 
-	svc := newTestService(stubTxManager{}, repo, bus, nil, clk, logger, DefaultConfig())
+	svc := newTestService(stubTxManager{}, repo.stores(), bus, nil, clk, logger, DefaultConfig())
 	n, _, err := svc.sweepHandoffs(ctx, now)
 	if err != nil || n != 1 {
 		t.Fatalf("sweepHandoffs: n=%d err=%v", n, err)

@@ -373,19 +373,19 @@ func (s *Service) loadCreditFailoverInputs(ctx context.Context, ownerID int64, n
 	if err != nil {
 		return nil, err
 	}
-	autoSwitch, err := s.stores.CreditRead.GetOwnerAutoSwitchOnUnavailable(ctx, ownerID)
+	autoSwitch, err := s.stores.CreditOwnerConfig.GetOwnerAutoSwitchOnUnavailable(ctx, ownerID)
 	if err != nil {
 		return nil, err
 	}
-	installations, err := s.stores.CreditRead.ListOwnerInstallations(ctx, ownerID)
+	installations, err := s.stores.CreditOwnerConfig.ListOwnerInstallations(ctx, ownerID)
 	if err != nil {
 		return nil, err
 	}
-	overrides, err := s.stores.CreditRead.ListUserLevelOverrides(ctx, ownerID)
+	overrides, err := s.stores.CreditOwnerConfig.ListUserLevelOverrides(ctx, ownerID)
 	if err != nil {
 		return nil, err
 	}
-	choices, err := s.stores.CreditRead.ListUserLevelModelChoices(ctx, ownerID)
+	choices, err := s.stores.CreditOwnerConfig.ListUserLevelModelChoices(ctx, ownerID)
 	if err != nil {
 		return nil, err
 	}
