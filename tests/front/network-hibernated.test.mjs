@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { listedSessions, shrinkWindow, withoutTerminated } from '../../web/js/network-pure.js';
-import { isHibernatedSession } from '../../web/js/warm-hibernate-pure.js';
+import { isHibernatedSession } from '../../web/js/sessions/warm-hibernate-pure.js';
 
 const sess = (code, state, repo, messages, extra = {}) => ({ session_id: Number(code.replace(/\D/g, '')) || 1,
   code, chain: code, agent_handle: `claude@${repo || 'x'}`, role: `role ${code}`, repo, state,

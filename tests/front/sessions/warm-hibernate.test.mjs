@@ -1,17 +1,17 @@
 // Pure unit tests: warm hibernation operator settings & distinct Hibernated session state (#478).
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/warm-hibernate-478.test.mjs
+//   node --test tests/front/sessions/warm-hibernate.test.mjs
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const web = (rel) => fileURLToPath(new URL(`../../web/${rel}`, import.meta.url));
-const WH = await import(web('js/warm-hibernate-pure.js'));
-const S = await import(web('js/sessions-pure.js'));
-const H = await import(web('js/handoff-pure.js'));
+const web = (rel) => fileURLToPath(new URL(`../../../web/${rel}`, import.meta.url));
+const WH = await import(web('js/sessions/warm-hibernate-pure.js'));
+const S = await import(web('js/sessions/sessions-pure.js'));
+const H = await import(web('js/sessions/handoff-pure.js'));
 const I = await import(web('js/i18n/i18n-pure.js'));
 
 test('WARM_HIBERNATE_BOUNDS matches server domain bounds and defaults', () => {
@@ -213,14 +213,14 @@ test('hibernatedBadge and handoffTag localize cleanly in FR and EN', () => {
 });
 
 test('UI controllers and CSS tokens wire warm hibernation cleanly', () => {
-  const ah = readFileSync(web('js/auto-handoff.js'), 'utf8');
+  const ah = readFileSync(web('js/sessions/auto-handoff.js'), 'utf8');
   assert.match(ah, /warm_hibernate_enabled/);
   assert.match(ah, /warm_hibernate_idle_minutes/);
   assert.match(ah, /warm_hibernate_context_min/);
   assert.match(ah, /warm_hibernate_fallback_requests/);
   assert.match(ah, /warm_hibernate_fallback_tokens/);
 
-  const sess = [readFileSync(web('js/sessions.js'), 'utf8'), readFileSync(web('js/sessions-tables.js'), 'utf8')].join('\n');
+  const sess = [readFileSync(web('js/sessions/sessions.js'), 'utf8'), readFileSync(web('js/sessions/sessions-tables.js'), 'utf8')].join('\n');
   assert.match(sess, /splitSessionTabs/);
   assert.match(sess, /hibernatedTable/);
   assert.match(sess, /ss-hib-badge/);

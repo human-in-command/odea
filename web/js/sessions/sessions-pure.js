@@ -20,8 +20,8 @@
  * nom-provisoire-535.test.mjs, sessions-v2-612.test.mjs.
  */
 
-import { tn, tp } from './i18n/i18n-pure.js';
-import { working } from './activity/activity-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
+import { working } from '../activity/activity-pure.js';
 import { isHibernatedSession } from './warm-hibernate-pure.js';
 import { ALERT_THRESHOLD } from './sessions-gauges-pure.js';
 import { SESSION_PERIODS, sessionAccountKey, sessionEstimatedCost, sessionPeriods,

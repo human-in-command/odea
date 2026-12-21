@@ -26,8 +26,8 @@ import { workingOnes } from './activity/activity.js';
 import { createFilterBar, filterKinds, networkFilter } from './network-filter.js';
 import { filterCounts, keptForState, scheduledThreads, seatedCodes } from './network-filter-pure.js';
 import { agentColor, colorsHuman, fmtNum, paletteScene, REDUCED } from './network-palette.js';
-import { hibernatedBadge, isHibernatedSession, showsHibernatedBadge } from './warm-hibernate-pure.js';
-import { sessionAnswerLine } from './session-answer-pure.js';
+import { hibernatedBadge, isHibernatedSession, showsHibernatedBadge } from './sessions/warm-hibernate-pure.js';
+import { sessionAnswerLine } from './sessions/session-answer-pure.js';
 import { momentLabel, replayCut, sliceText } from './network-timeline.js';
 
 const LINES_MONITOR = 6;

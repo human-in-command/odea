@@ -1,18 +1,18 @@
-// the "Terminer les N" button of the À nettoyer group, on the phone.
+// the "Terminer les N" button of the To clean group, on the phone.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanButton } from '../../web/js/sessions-pure.js';
+import { cleanButton } from '../../../web/js/sessions/sessions-pure.js';
 
-test('N compte celles dont la fin peut partir', () => {
+test('N counts those whose end can be sent', () => {
   const b = cleanButton(['process', 'process', 'odea_only', 'non', 'demandee']);
   assert.deepEqual(b, { n: 3, libelle: 'Terminer les 3', desactive: false });
 });
 
-test('une seule : « Terminer la session »', () => {
+test('a single one: "Terminer la session"', () => {
   assert.equal(cleanButton(['non', 'process']).libelle, 'Terminer la session');
 });
 
-test('aucune terminable : désactivé, et il le dit', () => {
+test('none terminable: disabled, and it says so', () => {
   assert.deepEqual(cleanButton(['non', 'demandee']), { n: 0, libelle: 'Aucune ne peut être terminée', desactive: true });
   assert.equal(cleanButton([]).desactive, true);
 });

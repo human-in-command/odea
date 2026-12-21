@@ -18,7 +18,7 @@
 
 /**
  * A session row of the Sessions view.
- * @typedef {import('../../tests/front/types/api.js').UISessionRow} UISessionRow
+ * @typedef {import('../../../tests/front/types/api.js').UISessionRow} UISessionRow
  */
 
 /**
@@ -73,7 +73,7 @@
  * @property {string|null} [code]
  */
 
-import { tn, tp } from './i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 
 const ACTIVE_ONES = ['handoff_note', 'launch'];
 

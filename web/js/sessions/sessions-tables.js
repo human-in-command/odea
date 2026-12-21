@@ -6,15 +6,15 @@
  * Native ES module, no build tool; imported by sessions.js.
  */
 
-import { tn, tp } from './i18n/i18n-pure.js';
-import { modelPill } from './participants/model-pure.js';
-import { ago, modelBadge, h, doSessionName, textPresence, viewText, when } from './core/core.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
+import { modelPill } from '../participants/model-pure.js';
+import { ago, modelBadge, h, doSessionName, textPresence, viewText, when } from '../core/core.js';
 import { menuButton, openThreads } from './session-actions.js';
 import { hibernatedBadge } from './warm-hibernate-pure.js';
-import { blockedText } from './core/core-pure.js';
+import { blockedText } from '../core/core-pure.js';
 import { sessionAnswerLine, sessionAnswerState } from './session-answer-pure.js';
-import { activitySession } from './activity/activity.js';
-import { duration, timePart } from './activity/activity-pure.js';
+import { activitySession } from '../activity/activity.js';
+import { duration, timePart } from '../activity/activity-pure.js';
 import { isOpen, shownState, measureState, groupOpen, groupByMachine, workGauge, ringLevel,
   regroup, contextText, maxText, contextTitle, sessionUsageText, sessionUsageTitle } from './sessions-pure.js';
 import { V2_STATE, allSlot, contextMarker, endLabel, greyedMeta, linksThreads, nameTitle,

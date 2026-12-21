@@ -15,12 +15,12 @@
 
 /**
  * Session row shapes as served by /api/v3/ui/sessions.
- * @typedef {import('../../tests/front/types/api.js').UISessionRow} UISessionRow
- * @typedef {import('../../tests/front/types/api.js').BillingTier} BillingTier
+ * @typedef {import('../../../tests/front/types/api.js').UISessionRow} UISessionRow
+ * @typedef {import('../../../tests/front/types/api.js').BillingTier} BillingTier
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { API_PRICES } from './plans/api-prices.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { API_PRICES } from '../plans/api-prices.js';
 
 /** The provider/account a session runs on: its account label first, else its provider. */
 /** @param {UISessionRow|null|undefined} s @returns {string} */

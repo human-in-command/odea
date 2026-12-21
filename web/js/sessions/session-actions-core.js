@@ -6,10 +6,10 @@
  * Native ES module, no build tool; leaf module re-exported by `session-actions.js`.
  */
 
-import { $, api, clear, h, doSessionName } from './core/core.js';
-import { formatApiError } from './core/core-pure.js';
-import { unfilteredPath } from './core/context-filter-pure.js';
-import { tn, tp } from './i18n/i18n-pure.js';
+import { $, api, clear, h, doSessionName } from '../core/core.js';
+import { formatApiError } from '../core/core-pure.js';
+import { unfilteredPath } from '../core/context-filter-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import { toTerminate, endEffect, endText } from './session-actions-pure.js';
 
 // -- the server's "Sessions" view, shared and briefly cached ------------------------------

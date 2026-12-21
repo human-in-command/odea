@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const web = (rel) => fileURLToPath(new URL(`../../web/${rel}`, import.meta.url));
-const P = await import(web('js/auto-handoff-pure.js'));
+const P = await import(web('js/sessions/auto-handoff-pure.js'));
 const I = await import(web('js/i18n/i18n-pure.js'));
 
 test('wakeupsPauseIndicator is hidden unless wakeups_paused is true', () => {
@@ -57,7 +57,7 @@ test('header markup, controller and stylesheet wire the pause indicator with CSS
   const html = readFileSync(web('index.html'), 'utf8');
   assert.match(html, /id="wakeups-paused-ind"/);
 
-  const js = readFileSync(web('js/auto-handoff.js'), 'utf8');
+  const js = readFileSync(web('js/sessions/auto-handoff.js'), 'utf8');
   assert.match(js, /wakeupsPauseIndicator/);
   assert.match(js, /wakeupsPauseSwitch/);
   assert.match(js, /#wakeups-paused-ind/);

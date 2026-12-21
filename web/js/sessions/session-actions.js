@@ -7,10 +7,10 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { h } from './core/core.js';
-import { openDialog } from './core/dialog.js';
-import { tp } from './i18n/i18n-pure.js';
-import { openFloatingMenu, positionFloatingMenu } from './core/menu.js';
+import { h } from '../core/core.js';
+import { openDialog } from '../core/dialog.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { openFloatingMenu, positionFloatingMenu } from '../core/menu.js';
 import { sessionItems as pureSessionItems } from './session-actions-pure.js';
 import { forgetSessions } from './session-actions-core.js';
 import { effortStrip } from './session-actions-strips.js';
