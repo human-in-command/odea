@@ -353,8 +353,8 @@ func installedBinary(ch state.Paths) bool {
 
 // reparerBinaires: connector.RepairBinaries on the configuration read,
 // rewritten (backup first) if it changes.
-func reparerBinaires(m contract.Machine, path string, conf *pyjson.Object, log func(string)) {
-	lines, change := connector.RepairBinaries(conf, connector.Executables(tools.All(m, pyjson.New(), nil)),
+func reparerBinaires(m contract.Machine, path string, conf *config.MachineConfig, log func(string)) {
+	lines, change := connector.RepairBinaries(conf, connector.Executables(tools.All(m, nil, nil)),
 		machine.PersonalFolder(), func(exe string) string {
 			p, err := exec.LookPath(exe)
 			if err != nil {
@@ -375,7 +375,11 @@ func reparerBinaires(m contract.Machine, path string, conf *pyjson.Object, log f
 			return
 		}
 	}
-	if err := machine.WriteAtomic(p, config.Encode(conf), 0o600); err != nil {
+	content, err := config.EncodeConfig(conf)
+	if err == nil {
+		err = machine.WriteAtomic(p, content, 0o600)
+	}
+	if err != nil {
 		log(fmt.Sprintf("tools: %s not rewritten (%v)", p, err))
 	}
 }

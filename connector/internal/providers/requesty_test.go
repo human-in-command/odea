@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"odea/connector/internal/pyjson"
+	"odea/connector/internal/config"
 	"odea/shared/apiv3"
 )
 
@@ -105,7 +105,8 @@ func TestRequestyDetection(t *testing.T) {
 		home := t.TempDir()
 		writeRequestyHomeFile(t, home, filepath.Join(".local", "share", "opencode", "auth.json"),
 			`{"requesty":{"type":"api","key":"`+requestyTestSecret+`"}}`)
-		p := &Requesty{conf: pyjson.O("enabled", false), home: home, dataHome: filepath.Join(home, "xdg")}
+		enFalse := false
+		p := &Requesty{conf: &config.AccountConfig{Enabled: &enFalse}, home: home, dataHome: filepath.Join(home, "xdg")}
 		accs, err := p.MachineAccounts()
 		if err != nil || len(accs) != 0 {
 			t.Fatalf("disabled config must return no accounts, got (%+v, %v)", accs, err)
@@ -162,8 +163,9 @@ func TestRequestyOptionalQuotaAndBackoffDistinction(t *testing.T) {
 	now := time.Date(2026, 12, 13, 14, 0, 0, 0, time.UTC)
 	statusCode := http.StatusOK
 	respBody := `{"plan":"requesty-free","daily":{"used":25,"limit":100}}`
+	enTrue := true
 	p := &Requesty{
-		conf:     pyjson.O("enabled", true, "quota_url", "http://127.0.0.1:8080/quota"),
+		conf:     &config.AccountConfig{Enabled: &enTrue, QuotaURL: "http://127.0.0.1:8080/quota"},
 		home:     t.TempDir(),
 		dataHome: filepath.Join(t.TempDir(), "xdg"),
 		now:      func() time.Time { return now },

@@ -31,7 +31,7 @@ func (a *Agent) allowedGlobalMCPs() []string {
 	a.mu.Lock()
 	wired := mcpconf.CloneAllowedGlobals(a.allowedGlobals)
 	a.mu.Unlock()
-	return mcpconf.MergeAllowedGlobals(wired, mcpconf.ReadAllowedGlobals(a.conf))
+	return mcpconf.MergeAllowedGlobals(wired, mcpconf.ReadAllowedGlobals(a.conf.GlobalMCPs()))
 }
 
 // checkGlobalMCP verifies `~/.gemini/config/mcp_config.json` against the

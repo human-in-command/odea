@@ -2,6 +2,7 @@
 package installation
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -11,12 +12,12 @@ import (
 	"time"
 
 	"odea/connector/internal/api"
+	"odea/connector/internal/config"
 	"odea/connector/internal/connector"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/update"
 )
 
@@ -305,25 +306,29 @@ func sameContents(a, b string) bool {
 func (in *installation) configure(exclusions []string, binaries map[string]string, av *Progress) error {
 	conf, err := readConf(in.c.Config)
 	if err != nil {
-		return fmt.Errorf("%s : %v", in.c.Config, err)
+		return fmt.Errorf("%s : %w", in.c.Config, err)
 	}
-	before := pyjson.Dumps(conf, 1)
-	if pyjson.Str(conf.Get("url")) != in.url {
-		conf.Set("url", in.url)
+	before, err := config.EncodeConfig(conf)
+	if err != nil {
+		return fmt.Errorf("%s : %w", in.c.Config, err)
 	}
-	// A type assertion, not pyjson.Str: an absent key would read "None" and the
-	// publication key would never be pinned.
-	pinned, _ := conf.Get("cle_publication").(string)
-	if in.publicationKey != "" && strings.TrimSpace(pinned) == "" {
+	if conf.URL != in.url {
+		conf.URL = in.url
+	}
+	if in.publicationKey != "" && strings.TrimSpace(conf.PublicationKey) == "" {
 		if _, err := update.ParsePublicKey(in.publicationKey); err == nil {
-			conf.Set("cle_publication", strings.TrimSpace(in.publicationKey))
+			conf.PublicationKey = strings.TrimSpace(in.publicationKey)
 		}
 	}
 	AddExclusions(conf, exclusions)
 	// The path of each selected tool, which the service's reduced PATH would
 	// not necessarily find (nvm…).
 	connector.SetBinaries(conf, binaries)
-	if pyjson.Dumps(conf, 1) == before && machine.IsRegularFile(in.c.Config) {
+	after, err := config.EncodeConfig(conf)
+	if err != nil {
+		return fmt.Errorf("%s : %w", in.c.Config, err)
+	}
+	if bytes.Equal(after, before) && machine.IsRegularFile(in.c.Config) {
 		av.Row("config.json: already up to date")
 		return nil
 	}

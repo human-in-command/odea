@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 type simulatedMachine struct {
@@ -33,7 +33,7 @@ func outageBench(t *testing.T) (*ZCode, *testJournal) {
 	d := t.TempDir()
 	j := &testJournal{}
 	z := &ZCode{gitRoot: fakeRepo, checked: tickedProject, machine: &simulatedMachine{}, base: filepath.Join(d, "absente.sqlite"),
-		mailboxes: filepath.Join(d, "mailbox"), stateDir: filepath.Join(d, "etat"), conf: pyjson.New(),
+		mailboxes: filepath.Join(d, "mailbox"), stateDir: filepath.Join(d, "etat"), conf: &config.ToolConfig{},
 		metrics: map[string]datedMetric{}, launchedList: map[string]*launchedConversation{},
 		Journal: j.write, holding: holding{byFolder: map[string]*heldEngine{},
 			build: func(SentinelConfig) (EngineHold, error) {

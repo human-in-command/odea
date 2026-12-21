@@ -2,7 +2,9 @@ package gemini
 
 import (
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,21 +38,12 @@ func (a *Agent) environment(extra map[string]string, role string, sup [][2]strin
 
 func (a *Agent) confEnv() map[string]string {
 	out := map[string]string{}
-	eo := pyjson.Obj(a.conf.Get("env"))
-	for _, k := range eo.Keys() {
-		out[k] = pyjson.Str(eo.Get(k))
-	}
+	maps.Copy(out, a.conf.OrEmpty().Env)
 	return out
 }
 
 func (a *Agent) confArgs() []string {
-	var out []string
-	for _, x := range pyjson.List(a.conf.Get("args")) {
-		if s, ok := x.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
+	return slices.Clone(a.conf.OrEmpty().Args)
 }
 
 // Launch: contract.Launches — the session declared under the job, then its first

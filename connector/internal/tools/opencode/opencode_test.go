@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -144,7 +144,7 @@ func TestModelAllowedAcceptsTheFreeRouter(t *testing.T) {
 // there as well, a paid OpenRouter model still is not.
 func TestCatalogModelsKeepTheRouterFromTheConfiguration(t *testing.T) {
 	a := newTestAgent()
-	a.Conf = pyjson.O("modeles", []any{FreeRouter, "openrouter/openai/gpt-4o-mini"})
+	a.Conf = &config.ToolConfig{Models: []config.ModelConfig{{ID: FreeRouter, Bare: true}, {ID: "openrouter/openai/gpt-4o-mini", Bare: true}}}
 	if l := a.CatalogModels(); len(l) != 1 || l[0].ID != FreeRouter {
 		t.Fatalf("configured catalogue = %+v, want the free router alone", l)
 	}
@@ -340,7 +340,7 @@ func TestCatalogModelsFollowsWiredProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newTestAgent()
-	a.Conf = pyjson.New()
+	a.Conf = &config.ToolConfig{}
 	a.Candidates = func() []string { return []string{bin} }
 	a.readModels = func(bin, provider string) (string, error) {
 		if provider == "groq" {

@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/cursor"
 )
 
@@ -36,9 +36,13 @@ type Cursor struct {
 	quotaErr    error
 }
 
-func newCursor(conf *pyjson.Object) *Cursor {
+func newCursor(conf *config.AccountConfig) *Cursor {
+	var tc *config.ToolConfig
+	if conf != nil && !conf.Disabled && conf.Binary != "" {
+		tc = &config.ToolConfig{Binary: conf.Binary}
+	}
 	f := &Cursor{cacheTTL: cursorCacheTTL, probe: func() (*cursor.Account, error) {
-		bin := cursor.AccountBinary(conf)
+		bin := cursor.AccountBinary(tc)
 		if bin == "" {
 			return nil, cursor.ErrMissing
 		}

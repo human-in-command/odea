@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 const streamOK = `{"role":"system","content":"You are Vibe","message_id":"msg-sys-1"}
@@ -346,7 +346,7 @@ func TestLaunchResumeContextAndRateLimitLifecycle(t *testing.T) {
 	turnNum := 0
 
 	a := &Agent{
-		conf:        pyjson.New(),
+		conf:        &config.ToolConfig{},
 		goos:        "linux",
 		home:        filepath.Join(tmp, "home"),
 		fileState:   filepath.Join(tmp, "vibe.json"),
@@ -552,7 +552,7 @@ func TestBuiltinModelsKnown(t *testing.T) {
 func TestCatalogModelsBuiltinListFollowsTheVibeVersion(t *testing.T) {
 	for version, want := range map[string]int{"2.22.0": 0, "": 0, "3.1.5": 4} {
 		a := &Agent{
-			conf:       pyjson.New(),
+			conf:       &config.ToolConfig{},
 			home:       t.TempDir(),
 			getenv:     func(string) string { return "" },
 			candidates: func() []string { return nil },

@@ -20,8 +20,8 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // gitTimeout: validating a repository (about 28 ms measured on a Windows
@@ -29,7 +29,7 @@ import (
 const gitTimeout = 10 * time.Second
 
 // DiscoveryConf: WindowsDiscoveryConf on this machine.
-func DiscoveryConf(conf *pyjson.Object) *contract.Rules {
+func DiscoveryConf(conf *config.MachineConfig) *contract.Rules {
 	return WindowsDiscoveryConf(conf, WindowsEnv{Profile: PersonalFolder(), Drive: os.Getenv("SystemDrive"),
 		Exists: IsDir, Cloud: onCloudVolume, Env: os.Getenv})
 }

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"odea/connector/internal/pyjson"
+	"odea/connector/internal/config"
 )
 
 func TestVerboseModelsRejectsTruncatedOutput(t *testing.T) {
@@ -46,7 +46,7 @@ func TestCatalogModelsRefusesTruncatedOutputAndRetries(t *testing.T) {
 	calls := 0
 	var logs []string
 	a := newTestAgent()
-	a.Conf = pyjson.New()
+	a.Conf = &config.ToolConfig{}
 	a.Candidates = func() []string { return []string{bin} }
 	a.Journal = func(s string) { logs = append(logs, s) }
 	a.WireAccountProvider("openrouter")

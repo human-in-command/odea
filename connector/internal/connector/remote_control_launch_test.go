@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
@@ -21,12 +22,12 @@ func TestLaunchRemoteControlOnlyIfMachineAsks(t *testing.T) {
 	}
 	for _, c := range []struct {
 		name string
-		conf *pyjson.Object
+		conf *config.MachineConfig
 		want bool
 	}{
-		{"défaut", pyjson.New(), false},
-		{"explicite faux", pyjson.O("outils", pyjson.O("cursor-agent", pyjson.O("remote_control", false))), false},
-		{"explicite vrai", pyjson.O("outils", pyjson.O("cursor-agent", pyjson.O("remote_control", true))), true},
+		{"défaut", &config.MachineConfig{}, false},
+		{"explicite faux", remoteControlSetting(false), false},
+		{"explicite vrai", remoteControlSetting(true), true},
 	} {
 		o := &launcherTool{}
 		cn := &Connector{Conf: c.conf, Machine: machine.LocalePath(), Tools: []contract.Tool{o},
@@ -44,4 +45,8 @@ func TestLaunchRemoteControlOnlyIfMachineAsks(t *testing.T) {
 			t.Errorf("%s : RemoteControl %v, attendu %v", c.name, o.received.RemoteControl, c.want)
 		}
 	}
+}
+
+func remoteControlSetting(enabled bool) *config.MachineConfig {
+	return &config.MachineConfig{Tools: map[string]*config.ToolConfig{"cursor-agent": {RemoteControl: &enabled}}}
 }

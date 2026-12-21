@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -56,7 +56,7 @@ func newTestAgent(t *testing.T) (*Agent, *fakeMachine) {
 	d := t.TempDir()
 	m := &fakeMachine{live: map[int]bool{}}
 	a := &Agent{
-		Core:        turnspine.NewCore[*conversation](Tool, m, pyjson.New(), func(string) {}),
+		Core:        turnspine.NewCore[*conversation](Tool, m, &config.ToolConfig{}, func(string) {}),
 		sessionsDir: filepath.Join(d, "pi-sessions"),
 	}
 	a.wire()

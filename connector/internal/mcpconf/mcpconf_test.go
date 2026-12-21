@@ -8,8 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
 const testSecret = "synthetic-test-key-000"
@@ -202,14 +200,15 @@ func TestReadProjectFileSymlinkAndReadAllowedGlobals(t *testing.T) {
 	}
 
 	// ReadAllowedGlobals distinguishes absent (nil) from present empty ([]string{}).
-	if got := ReadAllowedGlobals(pyjson.New()); got != nil {
+	if got := ReadAllowedGlobals(nil); got != nil {
 		t.Fatalf("absent allowed_global_mcps must return nil, got %#v", got)
 	}
-	if got := ReadAllowedGlobals(pyjson.O("allowed_global_mcps", []any{})); got == nil || len(got) != 0 {
+	empty := []string{}
+	if got := ReadAllowedGlobals(&empty); got == nil || len(got) != 0 {
 		t.Fatalf("present empty allowed_global_mcps must return non-nil empty slice, got %#v", got)
 	}
-	conf := pyjson.O("allowed_global_mcps", []any{" b ", "a", "b", ""})
-	got := ReadAllowedGlobals(conf)
+	list := []string{" b ", "a", "b", ""}
+	got := ReadAllowedGlobals(&list)
 	if !slices.Equal(got, []string{"a", "b"}) {
 		t.Fatalf("ReadAllowedGlobals = %v", got)
 	}

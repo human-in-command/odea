@@ -32,7 +32,7 @@ import (
 
 // startConnectorService: the local socket, the reception of the hook
 // shims, delivery, and the background loops — until the service stops.
-func startConnectorService(c *connector.Connector, conf *pyjson.Object, locks []contract.Lock, ch state.Paths, errConf error, log func(string)) int {
+func startConnectorService(c *connector.Connector, conf *config.MachineConfig, locks []contract.Lock, ch state.Paths, errConf error, log func(string)) int {
 	g, err := grammar.Embedded()
 	if err != nil {
 		log(fmt.Sprintf("grammar: %v", err))
@@ -417,7 +417,7 @@ func quietOutage() float64 {
 // reception and the watches of the service. The state of the served sessions
 // is ~/.odea/etat/livraisons.json (0600), messaging tokens included (on
 // disk, purged when the session dies).
-func serviceDelivery(c *connector.Connector, conf *pyjson.Object, log func(string)) (*delivery.Deliverer, *delivery.Welcome, *delivery.Watches) {
+func serviceDelivery(c *connector.Connector, conf *config.MachineConfig, log func(string)) (*delivery.Deliverer, *delivery.Welcome, *delivery.Watches) {
 	call := func(m, ch string, body any, d time.Duration, s int64) (any, error) {
 		return c.AgentCall(delivery.Agent, m, ch, body, d, s)
 	}
@@ -426,7 +426,7 @@ func serviceDelivery(c *connector.Connector, conf *pyjson.Object, log func(strin
 	}
 	watches := &delivery.Watches{}
 	var l *delivery.Deliverer
-	if b, ok := conf.Get("livraison").(bool); ok && !b {
+	if conf.Delivery != nil && !*conf.Delivery {
 		log("delivery disabled (\"livraison\": false): no push, sessions read their threads")
 	} else {
 		l = delivery.NewDeliverer(call, c.Tools, c.Machine)

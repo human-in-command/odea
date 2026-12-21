@@ -19,8 +19,8 @@ import (
 	"sort"
 	"strings"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // WindowsDepth: the default depth on Windows (measured on a real
@@ -219,29 +219,28 @@ type WindowsEnv struct {
 }
 
 // WindowsDiscoveryConf follows DiscoveryConf on Windows: nil if
-// `"decouverte": false`. The roots of the configuration are ADDED to the
-// default roots; past sessions are not used (not ported); the period is that
-// of Unix.
-func WindowsDiscoveryConf(conf *pyjson.Object, e WindowsEnv) *contract.Rules {
-	var raw any = pyjson.New()
-	if conf.Has("decouverte") {
-		raw = conf.Get("decouverte")
+// `"discovery": false` (`"decouverte": false`). The roots of the configuration
+// are ADDED to the default roots; past sessions are not used (not ported); the
+// period is that of Unix.
+func WindowsDiscoveryConf(conf *config.MachineConfig, e WindowsEnv) *contract.Rules {
+	var d *config.DiscoveryConfig
+	if conf != nil {
+		d = conf.Discovery
 	}
-	if b, ok := raw.(bool); ok && !b {
+	if d != nil && d.Disabled {
 		return nil
 	}
-	d := pyjson.Obj(raw)
 	if d == nil {
-		d = pyjson.New()
+		d = &config.DiscoveryConfig{}
 	}
-	fallback := !pyjson.Truthy(d.Get("racines"))
+	fallback := len(d.Roots) == 0
 	reader := e.Drive
 	if reader == "" {
 		reader = "C:"
 	}
 	sources := []string{e.Profile, reader + `\Sources`}
 	if !fallback {
-		sources = append(sources, iterate(d.Get("racines"))...)
+		sources = append(sources, d.Roots...)
 	}
 	roots, keys := []string{}, map[string]bool{}
 	for _, s := range sources {
@@ -253,32 +252,29 @@ func WindowsDiscoveryConf(conf *pyjson.Object, e WindowsEnv) *contract.Rules {
 		roots = append(roots, c)
 	}
 	prof := WindowsDepth
-	if d.Has("profondeur") {
-		if n, ok := pyInt(d.Get("profondeur")); ok {
-			prof = n
-		}
+	if d.Depth != nil {
+		prof = *d.Depth
 	}
 	period := DiscoveryS
-	if v := d.Get("toutes_les_s"); pyjson.Truthy(v) {
-		if f, ok := pyFloat(v); ok {
-			period = f
-		}
+	if d.EveryS != nil && *d.EveryS != 0 {
+		period = *d.EveryS
 	}
 	excl := append(append([]string(nil), Exclusions...), WindowsExclusions...)
-	if d.Get("exclusions") != nil {
-		excl = iterate(d.Get("exclusions"))
+	if d.Exclusions != nil {
+		excl = append([]string(nil), *d.Exclusions...)
 	}
 	for _, v := range OneDriveVariables {
 		if p := WindowsPath(e.Env(v)); p != "" && !contract.Contains(excl, p) {
 			excl = append(excl, p)
 		}
 	}
+	hidden := d.Hidden != nil && *d.Hidden
 	return &contract.Rules{
 		Roots:        roots,
 		DefaultRoots: fallback,
 		Depth:        max(0, min(MaxDepth, prof)),
 		Exclusions:   excl,
-		Hidden:       pyjson.Truthy(d.Get("caches")),
+		Hidden:       hidden,
 		Sessions:     false,
 		EveryS:       math.Max(MinDiscoveryS, period),
 	}

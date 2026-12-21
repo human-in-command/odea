@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
-func claudeBench(t *testing.T, conf *pyjson.Object) *Claude {
+func claudeBench(t *testing.T, conf *config.ToolConfig) *Claude {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
@@ -110,8 +110,8 @@ func TestCatalogFailureKeepsSuccess(t *testing.T) {
 // The tool's section in the config replaces everything — strings and described
 // entries, as the server-side declaration — without touching the account.
 func TestCatalogConfigTakesPriority(t *testing.T) {
-	conf := pyjson.O("modeles", []any{"claude-opus-5-5",
-		pyjson.O("id", "claude-sonnet-5-5", "libelle", "Sonnet 5.5", "defaut", true)})
+	conf := &config.ToolConfig{Models: []config.ModelConfig{{ID: "claude-opus-5-5", Bare: true},
+		{ID: "claude-sonnet-5-5", Label: "Sonnet 5.5", Default: true}}}
 	c := claudeBench(t, conf)
 	c.readAPIModels = func() ([]contract.CatalogModel, error) {
 		t.Fatal("la config posée, le compte n'est pas lu")

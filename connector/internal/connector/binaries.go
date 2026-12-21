@@ -19,9 +19,9 @@ import (
 	"sort"
 	"strings"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 // ExecutableTool: a tool and the name of its executable.
@@ -54,29 +54,24 @@ func samePath(a, b, goos string) bool {
 	return filepath.Clean(a) == filepath.Clean(b)
 }
 
-func toolSection(conf *pyjson.Object, tool string, create bool) *pyjson.Object {
-	o := pyjson.Obj(conf.Get("outils"))
-	if o == nil {
-		if !create {
-			return nil
-		}
-		o = pyjson.New()
-		conf.Set("outils", o)
+// writableToolSection: the tool's section, created (or replacing a legacy
+// boolean) when needed.
+func writableToolSection(conf *config.MachineConfig, tool string) *config.ToolConfig {
+	if conf.Tools == nil {
+		conf.Tools = map[string]*config.ToolConfig{}
 	}
-	s := pyjson.Obj(o.Get(tool))
-	if s == nil && create {
-		s = pyjson.New()
-		o.Set(tool, s)
+	s := conf.Tools[tool]
+	if s == nil || s.Disabled {
+		s = &config.ToolConfig{}
+		conf.Tools[tool] = s
 	}
 	return s
 }
 
 // ConfiguredBinary: `tools.<outil>.binary` ("": none).
-func ConfiguredBinary(conf *pyjson.Object, tool string) string {
-	if s := toolSection(conf, tool, false); s != nil {
-		if v := s.Get("binaire"); pyjson.Truthy(v) {
-			return pyjson.Str(v)
-		}
+func ConfiguredBinary(conf *config.MachineConfig, tool string) string {
+	if s := conf.ToolSection(tool); s != nil && !s.Disabled {
+		return s.Binary
 	}
 	return ""
 }
@@ -84,7 +79,7 @@ func ConfiguredBinary(conf *pyjson.Object, tool string) string {
 // SetBinaries: the installer writes the detected path of each tool
 // (absolute), unless a configured binary already exists. Returns true if the
 // configuration changed.
-func SetBinaries(conf *pyjson.Object, paths map[string]string) bool {
+func SetBinaries(conf *config.MachineConfig, paths map[string]string) bool {
 	change := false
 	var names []string
 	for n := range paths {
@@ -99,7 +94,7 @@ func SetBinaries(conf *pyjson.Object, paths map[string]string) bool {
 		if c := ConfiguredBinary(conf, n); c != "" && (samePath(c, p, runtime.GOOS) || machine.IsExecutable(machine.Expand(c), runtime.GOOS)) {
 			continue
 		}
-		toolSection(conf, n, true).Set("binaire", p)
+		writableToolSection(conf, n).Binary = p
 		change = true
 	}
 	return change
@@ -108,11 +103,11 @@ func SetBinaries(conf *pyjson.Object, paths map[string]string) bool {
 // RepairBinaries: at the connector's startup. `chemin(exe)`: the lookup in
 // the service's PATH. Returns one log line per deviation, and true if the
 // configuration changed (to be rewritten).
-func RepairBinaries(conf *pyjson.Object, tools []ExecutableTool, home string, path func(exe string) string) ([]string, bool) {
+func RepairBinaries(conf *config.MachineConfig, tools []ExecutableTool, home string, path func(exe string) string) ([]string, bool) {
 	return reparerBinaires(conf, tools, home, path, runtime.GOOS)
 }
 
-func reparerBinaires(conf *pyjson.Object, tools []ExecutableTool, home string, path func(exe string) string, goos string) ([]string, bool) {
+func reparerBinaires(conf *config.MachineConfig, tools []ExecutableTool, home string, path func(exe string) string, goos string) ([]string, bool) {
 	var lines []string
 	change := false
 	for _, o := range tools {
@@ -122,11 +117,11 @@ func reparerBinaires(conf *pyjson.Object, tools []ExecutableTool, home string, p
 				continue // present, or the PATH finds it where it is configured
 			}
 			if p := machine.KnownExecutable(home, o.Executable, goos); p != "" {
-				toolSection(conf, o.Tool, true).Set("binaire", p)
+				writableToolSection(conf, o.Tool).Binary = p
 				change = true
 				lines = append(lines, fmt.Sprintf("%s: configured binary %s missing, found at %s (config.json updated)", o.Tool, configured, p))
 			} else if p := path(o.Executable); p != "" {
-				toolSection(conf, o.Tool, true).Set("binaire", p)
+				writableToolSection(conf, o.Tool).Binary = p
 				change = true
 				lines = append(lines, fmt.Sprintf("%s: configured binary %s missing, found in PATH at %s (config.json updated)", o.Tool, configured, p))
 			} else {
@@ -138,7 +133,7 @@ func reparerBinaires(conf *pyjson.Object, tools []ExecutableTool, home string, p
 			continue
 		}
 		if p := machine.KnownExecutable(home, o.Executable, goos); p != "" {
-			toolSection(conf, o.Tool, true).Set("binaire", p)
+			writableToolSection(conf, o.Tool).Binary = p
 			change = true
 			lines = append(lines, fmt.Sprintf("%s: outside service PATH, found at %s (written to config.json, tools.%s.binary)", o.Tool, p, o.Tool))
 		}

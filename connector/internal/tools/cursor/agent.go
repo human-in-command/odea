@@ -12,11 +12,11 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/loginpilot"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/mcpconf"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
 	"odea/shared/toolcompat"
@@ -76,7 +76,7 @@ type Agent struct {
 
 // NewAgent: the adapter of the CLI. `conf`: its section of the machine
 // configuration (nil: defaults).
-func NewAgent(m contract.Machine, conf *pyjson.Object, journal func(string)) *Agent {
+func NewAgent(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
 	a := &Agent{
 		Core:         turnspine.NewCore[*conversation](AgentTool, m, conf, journal),
 		readModels:   readCLIModels,

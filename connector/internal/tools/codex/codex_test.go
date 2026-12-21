@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/hooks"
-	"odea/connector/internal/pyjson"
 )
 
 // The capabilities the adapter must hold (first three work items).
@@ -105,7 +105,7 @@ func trialCodex(t *testing.T, m contract.Machine) *Codex {
 	if m == nil {
 		m = &trialMachine{}
 	}
-	c := New(m, pyjson.O("home", filepath.Join(d, "h")), nil)
+	c := New(m, &config.ToolConfig{Home: filepath.Join(d, "h")}, nil)
 	c.mailboxes = filepath.Join(d, "e")
 	t.Cleanup(func() {
 		if dm := c.daemonIfStarted(); dm != nil {

@@ -27,21 +27,21 @@ import (
 	"path/filepath"
 	"strings"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
 // OpenAI: the machine's ChatGPT account (Codex).
 type OpenAI struct {
-	conf          *pyjson.Object
+	conf          *config.AccountConfig
 	home          string
 	getenv        func(string) string
 	SessionQuotas func() *contract.Quotas
 }
 
-func newOpenAI(conf *pyjson.Object) *OpenAI {
+func newOpenAI(conf *config.AccountConfig) *OpenAI {
 	return &OpenAI{conf: conf, home: machine.PersonalFolder(), getenv: os.Getenv}
 }
 
@@ -59,11 +59,11 @@ func (*OpenAI) AllMeans() map[string]contract.Means {
 	}
 }
 
-// authPath: Codex's login file (the section's `identifiants`, `$CODEX_HOME/auth.json`
-// or `~/.codex/auth.json`).
+// authPath: Codex's login file (the section's `credentials` / `identifiants`,
+// `$CODEX_HOME/auth.json` or `~/.codex/auth.json`).
 func (o *OpenAI) authPath() string {
-	if v := o.conf.Get("identifiants"); pyjson.Truthy(v) {
-		return machine.Expand(pyjson.Str(v))
+	if o.conf != nil && !o.conf.Disabled && o.conf.Credentials != "" {
+		return machine.Expand(o.conf.Credentials)
 	}
 	if o.getenv != nil {
 		if ch := strings.TrimSpace(o.getenv("CODEX_HOME")); ch != "" {
@@ -156,12 +156,12 @@ func (o *OpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 		return nil, nil
 	}
 	label := openAILabel(plan)
-	if v := o.conf.Get("libelle"); pyjson.Truthy(v) {
-		label = contract.Truncate(pyjson.Str(v), 100)
+	if o.conf != nil && !o.conf.Disabled && o.conf.Label != "" {
+		label = contract.Truncate(o.conf.Label, 100)
 	}
 	tools := []string{"codex"}
-	if t := texts(o.conf.Get("outils")); len(t) > 0 {
-		tools = t
+	if o.conf != nil && !o.conf.Disabled && len(o.conf.Tools) > 0 {
+		tools = append([]string(nil), o.conf.Tools...)
 	}
 	conf := map[string]any{"cle": ident}
 	if plan != "" {

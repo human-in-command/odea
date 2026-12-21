@@ -52,9 +52,9 @@ func confPath(explicit string) string {
 
 // tokenPath: `token_file` of the configuration, otherwise
 // ODEA_TOKEN_FILE, otherwise ~/.odea/token (with fallback to legacy ~/.odea/jeton).
-func tokenPath(conf *pyjson.Object) string {
-	if v := conf.Get("token_file"); pyjson.Truthy(v) {
-		return pyjson.Str(v)
+func tokenPath(conf *config.MachineConfig) string {
+	if conf.TokenFile != "" {
+		return conf.TokenFile
 	}
 	if v := config.Read().TokenFile; v != "" {
 		return v
@@ -117,7 +117,7 @@ func readOptions(argv []string) connectorOptions {
 func runStateDetect(m contract.Machine, o connectorOptions, output io.Writer) int {
 	conf, err := connector.ReadConf(confPath(o.config))
 	if err != nil {
-		conf = pyjson.New()
+		conf = &config.MachineConfig{}
 	}
 	journal := func(m string) {
 		_, _ = fmt.Fprintln(os.Stderr, "odea-connector: "+m)
@@ -173,7 +173,7 @@ func runConnector(m contract.Machine, argv []string, output io.Writer) int {
 }
 
 // primeConnector prepares config, token, lock and initial detection.
-func primeConnector(m contract.Machine, o connectorOptions) (c *connector.Connector, conf *pyjson.Object, locks []contract.Lock, ch state.Paths, log func(string), code int, ok bool, errConf error) {
+func primeConnector(m contract.Machine, o connectorOptions) (c *connector.Connector, conf *config.MachineConfig, locks []contract.Lock, ch state.Paths, log func(string), code int, ok bool, errConf error) {
 	log = func(msg string) {
 		_, _ = fmt.Fprintln(os.Stderr, time.Now().Format("2006-01-02T15:04:05")+" odea-connector: "+msg)
 	}

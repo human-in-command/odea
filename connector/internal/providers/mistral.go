@@ -29,9 +29,9 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -47,7 +47,7 @@ const (
 
 // Mistral: the machine's Mistral account (Mistral Vibe CLI).
 type Mistral struct {
-	conf   *pyjson.Object
+	conf   *config.AccountConfig
 	home   string
 	getenv func(string) string
 	// fetch: GET /v1/billing/budget and /v1/billing/subscription (replaceable by tests).
@@ -59,7 +59,7 @@ type Mistral struct {
 	err    error
 }
 
-func newMistral(conf *pyjson.Object) *Mistral {
+func newMistral(conf *config.AccountConfig) *Mistral {
 	return &Mistral{
 		conf:   conf,
 		home:   machine.PersonalFolder(),
@@ -94,8 +94,8 @@ func (m *Mistral) vibeHome() string {
 
 // envVarName: the environment variable carrying the Mistral API key.
 func (m *Mistral) envVarName() string {
-	if v := m.conf.Get("env_var"); pyjson.Truthy(v) {
-		if s := strings.TrimSpace(pyjson.Str(v)); s != "" {
+	if m.conf != nil && !m.conf.Disabled {
+		if s := strings.TrimSpace(m.conf.EnvVar); s != "" {
 			return s
 		}
 	}
@@ -121,8 +121,8 @@ func validMistralKey(raw string) string {
 // key: the API key read from configured file, Vibe's `.env`, or process
 // environment ("": none found). Never stored on the struct.
 func (m *Mistral) key() string {
-	if v := m.conf.Get("cle_fichier"); pyjson.Truthy(v) {
-		p := machine.Expand(pyjson.Str(v))
+	if m.conf != nil && !m.conf.Disabled && m.conf.KeyFile != "" {
+		p := machine.Expand(m.conf.KeyFile)
 		if b, err := os.ReadFile(p); err == nil {
 			if k := validMistralKey(string(b)); k != "" {
 				return k
@@ -131,8 +131,8 @@ func (m *Mistral) key() string {
 	}
 	envVar := m.envVarName()
 	envPath := ""
-	if v := m.conf.Get("env_file"); pyjson.Truthy(v) {
-		envPath = machine.Expand(pyjson.Str(v))
+	if m.conf != nil && !m.conf.Disabled && m.conf.EnvFile != "" {
+		envPath = machine.Expand(m.conf.EnvFile)
 	} else if vh := m.vibeHome(); vh != "" {
 		envPath = filepath.Join(vh, ".env")
 	}
@@ -161,8 +161,8 @@ func (m *Mistral) MachineAccounts() ([]contract.LocalAccount, error) {
 	sum := sha256.Sum256([]byte(k))
 	k = ""
 	label := "Mistral (Vibe)"
-	if v := m.conf.Get("libelle"); pyjson.Truthy(v) {
-		label = contract.Truncate(pyjson.Str(v), 100)
+	if m.conf != nil && !m.conf.Disabled && m.conf.Label != "" {
+		label = contract.Truncate(m.conf.Label, 100)
 	}
 	return []contract.LocalAccount{{
 		Provider: "mistral",
