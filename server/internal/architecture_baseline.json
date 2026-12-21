@@ -27,7 +27,7 @@
     "server/internal/app/worker_service.go": 0
   },
   "app_ports_assertions_total": 0,
-  "connector_pyjson_total": 1583,
+  "connector_pyjson_total": 1573,
   "connector_pyjson_uses": {
     "connector/cmd/odea/connector.go": 0,
     "connector/cmd/odea/connector_service.go": 23,
