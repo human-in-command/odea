@@ -7,7 +7,7 @@
 
 import { clear, h } from './core/core.js';
 import { authorName, renderText } from './messages/messages.js';
-import { readableSize, SIZE_MAX } from './attachments-pure.js';
+import { readableSize, SIZE_MAX } from './attachments/attachments-pure.js';
 import { pageCategory, isAttachedDocument } from './documents-pure.js';
 import { downloadMarkdown } from './documents.js';
 import { filterBanner, currentBlock, hiddenDrafts, statusClass, textKey, accounts, panelContents, filtersOf, usefulFilters, keptBeforeFilter, keptRenders, leftToReview } from './decks-pure.js';

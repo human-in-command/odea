@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { tokenPath, attachmentPath } from '../../web/js/attachments-pure.js';
+import { tokenPath, attachmentPath } from '../../../web/js/attachments/attachments-pure.js';
 
-const root = new URL('../../web/', import.meta.url);
+const root = new URL('../../../web/', import.meta.url);
 
 test('non-image attachment capsule opens via signed attachment token URL', () => {
   const src = ['js/messages/messages.js', 'js/messages/messages-card.js']

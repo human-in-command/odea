@@ -9,7 +9,7 @@
  */
 
 import { $$, clear, h } from '../core/core.js';
-import { wireMarkdown } from '../attachments.js';
+import { wireMarkdown } from '../attachments/attachments.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { createRefsStore, mergeRefs } from '../core/refs-pure.js';
 import { createSummaryFlipStore } from './summary-flip-pure.js';

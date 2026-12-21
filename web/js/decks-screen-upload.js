@@ -4,8 +4,8 @@
  */
 
 import { clear, sendFile, h } from './core/core.js';
-import { wireRepo, icon } from './attachments.js';
-import { fileKind, pasteName, readableSize } from './attachments-pure.js';
+import { wireRepo, icon } from './attachments/attachments.js';
+import { fileKind, pasteName, readableSize } from './attachments/attachments-pure.js';
 import { tp } from './i18n/i18n-pure.js';
 import {
   ACK_MS, fileDepositPath, withPanels, CAPTION_MAX, addLabel, progression,

@@ -8,8 +8,8 @@
  */
 
 import { $, $$, clear, h, HUMAN_TYPE } from './core/core.js';
-import { attachmentsZone, wireRepo } from './attachments.js';
-import { pendingAttachments, readableSize, SIZE_MAX } from './attachments-pure.js';
+import { attachmentsZone, wireRepo } from './attachments/attachments.js';
+import { pendingAttachments, readableSize, SIZE_MAX } from './attachments/attachments-pure.js';
 import { forAgents, forPicker, forTargets, forValue, lengthWarning, loadPresets,
   presetsBus, zoneEmojis } from './composer/composer.js';
 import { messageLimitErrorText, messageTooLong } from './composer/message-length-pure.js';

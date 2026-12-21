@@ -17,7 +17,7 @@ import {
   canMergeCarrierIntoText,
   groupHumanCarriers,
   isStandaloneCarrier,
-} from '../../web/js/attachments-pure.js';
+} from '../../web/js/attachments/attachments-pure.js';
 import {
   classifyEvent,
   eventRendering,
