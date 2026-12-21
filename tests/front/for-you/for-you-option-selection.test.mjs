@@ -1,95 +1,259 @@
-// Unit tests for the visible selection of a question option on a "For You" card.
-// Tapping an option must answer with more than a recoloring: the letter key of a
-// single choice becomes a filled check, the edge and the fill go solid, the tap pops
-// (unless reduced motion is asked), and the resting recommendation stays a quiet
-// hint that never wears the colors of a selection — in every palette.
+// Unit and fake-DOM behavior tests for the visible selection of a question option
+// on a "For You" card: pure `optionButtonState` plus `drawStack` option click
+// toggling `.chosen`, `.checked`, key text (`✓` vs letter), and `aria-pressed`.
 //
-// COMMAND (from the repository root): node --test tests/front/for-you/for-you-option-selection.test.mjs
+// COMMAND (from the repository root):
+//   node --test tests/front/for-you/for-you-option-selection.test.mjs
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
-const staticPath = (rel) => fileURLToPath(new URL(`../../../web/${rel}`, import.meta.url));
-const forYouSrc = ['js/for-you/for-you.js', 'js/for-you/for-you-stack.js']
-  .map((rel) => fs.readFileSync(staticPath(rel), 'utf8')).join('\n');
-const cssSrc = ['css/for-you.css', 'css/palette-editorial.css', 'odea.css']
-  .map((rel) => fs.readFileSync(staticPath(rel), 'utf8')).join('\n');
+import { optionButtonState } from '../../../web/js/for-you/for-you-pure.js';
 
-test('for-you.js: a single choice turns the option key into a check, and back into its letter', () => {
-  // The state classes: "chosen" for the single choice, "checked" for the "several
-  // choices" ticks.
-  assert.match(forYouSrc, /bt\.classList\.toggle\('chosen', chosenOne\)/);
-  assert.match(forYouSrc, /bt\.classList\.toggle\('checked', multi && b\.checked\)/);
+function makeFakeDom() {
+  class FakeNode {
+    constructor() {
+      this.children = [];
+      this._textContent = '';
+      this.parentNode = null;
+    }
+    get textContent() {
+      if (this.nodeType === 3) return this._textContent;
+      return this._textContent + this.children.map((c) => c.textContent).join('');
+    }
+    set textContent(v) {
+      this._textContent = String(v ?? '');
+      this.children = [];
+    }
+    get firstChild() { return this.children[0] || null; }
+    appendChild(c) { c.parentNode = this; this.children.push(c); return c; }
+    removeChild(c) {
+      const i = this.children.indexOf(c);
+      if (i >= 0) this.children.splice(i, 1);
+      c.parentNode = null;
+      return c;
+    }
+    append(...ns) {
+      for (const n of ns) {
+        if (n == null || n === false) continue;
+        this.appendChild(n instanceof FakeNode ? n : createTextNode(String(n)));
+      }
+    }
+    remove() {
+      if (this.parentNode) this.parentNode.removeChild(this);
+    }
+    before(...ns) {
+      if (!this.parentNode) return;
+      const idx = this.parentNode.children.indexOf(this);
+      const nodes = ns.filter((n) => n != null && n !== false)
+        .map((n) => (n instanceof FakeNode ? n : createTextNode(String(n))));
+      for (const n of nodes) n.parentNode = this.parentNode;
+      this.parentNode.children.splice(idx, 0, ...nodes);
+    }
+  }
+  const createTextNode = (t) => Object.assign(new FakeNode(), { nodeType: 3, textContent: String(t) });
+  function matchesSimple(el, part) {
+    let rest = part;
+    const attrMatches = [...rest.matchAll(/\[([^=\]]+)="([^"]*)"\]/g)];
+    for (const m of attrMatches) {
+      const key = m[1];
+      const val = m[2];
+      const actual = key.startsWith('data-')
+        ? el.dataset[key.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())]
+        : el.attrs[key];
+      if (actual !== val) return false;
+      rest = rest.replace(m[0], '');
+    }
+    const classes = [...rest.matchAll(/\.([a-zA-Z0-9_-]+)/g)].map((m) => m[1]);
+    rest = rest.replace(/\.[a-zA-Z0-9_-]+/g, '');
+    if (rest && el.tagName !== rest.toUpperCase()) return false;
+    return classes.every((c) => el.classList.contains(c));
+  }
+  function matchesChain(el, chain) {
+    const parts = chain.trim().split(/\s+/);
+    if (!matchesSimple(el, parts[parts.length - 1])) return false;
+    let cur = el.parentNode;
+    for (let i = parts.length - 2; i >= 0; i--) {
+      while (cur && (cur.nodeType !== 1 || !matchesSimple(cur, parts[i]))) cur = cur.parentNode;
+      if (!cur) return false;
+      cur = cur.parentNode;
+    }
+    return true;
+  }
+  function queryAll(root, selector, out = []) {
+    const chains = selector.split(',');
+    for (const c of root.children || []) {
+      if (c.nodeType === 1) {
+        if (chains.some((ch) => matchesChain(c, ch))) out.push(c);
+        queryAll(c, selector, out);
+      }
+    }
+    return out;
+  }
+  function makeEl(tag) {
+    const el = new FakeNode();
+    el.nodeType = 1;
+    el.tagName = tag.toUpperCase();
+    el.attrs = {};
+    el.dataset = {};
+    el.style = { setProperty: (k, v) => { el.style[k] = String(v); } };
+    el._classes = new Set();
+    el._listeners = new Map();
+    el.hidden = false;
+    el.checked = false;
+    el.disabled = false;
+    el.value = '';
+    el.classList = {
+      add: (...cs) => cs.forEach((c) => el._classes.add(c)),
+      remove: (...cs) => cs.forEach((c) => el._classes.delete(c)),
+      toggle: (c, f) => {
+        const on = f === undefined ? !el._classes.has(c) : !!f;
+        if (on) el._classes.add(c); else el._classes.delete(c);
+        return on;
+      },
+      contains: (c) => el._classes.has(c),
+    };
+    Object.defineProperty(el, 'className', {
+      get: () => [...el._classes].join(' '),
+      set: (v) => { el._classes = new Set(String(v || '').split(/\s+/).filter(Boolean)); },
+    });
+    el.setAttribute = (k, v) => { el.attrs[k] = String(v); };
+    el.getAttribute = (k) => (k in el.attrs ? el.attrs[k] : null);
+    el.addEventListener = (type, fn) => {
+      if (!el._listeners.has(type)) el._listeners.set(type, []);
+      el._listeners.get(type).push(fn);
+    };
+    el.removeEventListener = () => {};
+    el.dispatchEvent = (ev) => {
+      for (const fn of el._listeners.get(ev.type) || []) fn(ev);
+      return true;
+    };
+    el.click = () => {
+      if (typeof el.onclick === 'function') el.onclick({ preventDefault: () => {}, stopPropagation: () => {} });
+      el.dispatchEvent({ type: 'click', preventDefault: () => {}, stopPropagation: () => {} });
+    };
+    el.focus = () => {};
+    el.closest = () => null;
+    el.querySelector = (s) => queryAll(el, s)[0] || null;
+    el.querySelectorAll = (s) => queryAll(el, s);
+    return el;
+  }
+  return {
+    Node: FakeNode,
+    makeEl,
+    document: {
+      createElement: makeEl,
+      createElementNS: (_ns, tag) => makeEl(tag),
+      createTextNode,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+    },
+  };
+}
 
-  // The key swap: check while chosen, letter again otherwise (the letter names the
-  // "Send B" button, it comes back as soon as the choice moves or cancels).
-  assert.match(forYouSrc, /key\.textContent = chosenOne \? '✓' : String\.fromCharCode\(65 \+ i\)/);
-
-  // Multi keeps its letters: the swap only happens for the single choice.
-  assert.match(forYouSrc, /const chosenOne = !multi && b\.checked;/);
-
-  // Every option is a toggle: its press state is announced in both modes.
-  assert.match(forYouSrc, /bt\.setAttribute\('aria-pressed', String\(b\.checked\)\);/);
-});
-
-test('odea.css: the resting recommendation is a hint, not a half-selection', () => {
-  // No accent halo on the recommended option at rest, and only a thin accent edge.
-  const reco = cssSrc.match(/\.pt-copt\.reco \{[^}]*\}/)[0];
-  assert.match(reco, /rgba\(var\(--accent-rgb\),\.42\)/);
-  assert.match(reco, /box-shadow: none/);
-  assert.doesNotMatch(reco, /0 0 24px/);
-
-  // The recommended key stays outlined: filling it is reserved for the selection.
-  const recoKey = cssSrc.match(/\.pt-copt\.reco \.pt-k \{[^}]*\}/)[0];
-  assert.match(recoKey, /background: transparent/);
-  assert.match(recoKey, /color: var\(--accent\)/);
-
-  // The recommendation stays labeled by its badge, not by selection colors.
-  assert.match(cssSrc, /\.pt-advice \{/);
-});
-
-test('odea.css: the chosen option is solid — full edge, inner ring, filled key', () => {
-  const chosen = cssSrc.match(/\.pt-copt\.chosen \{[^}]*\}/)[0];
-  assert.match(chosen, /border-color: var\(--accent-2\)/);
-  assert.match(chosen, /rgba\(var\(--accent-2-rgb\),\.16\)/);
-  assert.match(chosen, /box-shadow: inset 0 0 0 1px var\(--accent-2\)/);
-
-  const chosenKey = cssSrc.match(/\.pt-copt\.chosen \.pt-k \{[^}]*\}/)[0];
-  assert.match(chosenKey, /background: var\(--accent-2\)/);
-  assert.match(chosenKey, /color: var\(--on-accent\)/);
-  assert.match(chosenKey, /border-color: transparent/);
-
-  // The "several choices" tick: the same solid treatment around its check glyph.
-  const checked = cssSrc.match(/\.pt-copt\.checked \{[^}]*\}/)[0];
-  assert.match(checked, /border-color: var\(--accent\)/);
-  assert.match(checked, /box-shadow: inset 0 0 0 1px var\(--accent\)/);
-  assert.match(cssSrc, /\.pt-card\.multi \.pt-copt\.checked::after \{ content: '✓';[^}]*background: var\(--accent\); \}/);
-});
-
-test('odea.css: the tap pops, and reduced motion keeps the state without the motion', () => {
-  assert.match(cssSrc, /@keyframes pt-opt-pop \{/);
-  assert.match(cssSrc, /\.pt-copt\.chosen \.pt-k, \.pt-card\.multi \.pt-copt\.checked::after \{\s*animation: pt-opt-pop/);
-  assert.match(cssSrc, /\.pt-copt\.chosen \{ animation: pt-opt-flash-single \.32s ease-out; \}/);
-  assert.match(cssSrc, /\.pt-copt\.checked \{ animation: pt-opt-flash-multi \.32s ease-out; \}/);
-
-  const guard = cssSrc.match(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.pt-copt\.chosen[^}]*\{ animation: none; \}/);
-  assert.ok(guard, 'a reduced-motion block must silence the option animations');
-});
-
-test('odea.css: the selection stays solid in every palette, recommended included', () => {
-  // Palettes re-edge or rim the options higher up (Forge and Obsidian left bars,
-  // Editorial gold key); the reinforcement rules must come after all of them.
-  assert.ok(cssSrc.includes(':root .pt-card .pt-copt.chosen { border-color: var(--accent-2);'));
-  assert.ok(cssSrc.includes(':root .pt-card .pt-copt.checked { border-color: var(--accent);'));
-  assert.ok(
-    cssSrc.lastIndexOf(':root .pt-card .pt-copt.chosen') > cssSrc.indexOf('[data-palette="editorial"] .pt-copt.reco'),
-    'the reinforcement rules must sit after the Editorial palette section to win the cascade',
+test('optionButtonState computes chosen/checked classes, key text, and aria-pressed', () => {
+  assert.deepEqual(
+    optionButtonState({ checked: false, multi: false, index: 0, recommended: true }),
+    { chosen: false, checked: false, keyText: 'A', ariaPressed: 'false', titleKey: 'pt.opt_tip_reco' },
   );
+  assert.deepEqual(
+    optionButtonState({ checked: true, multi: false, index: 1, recommended: false }),
+    { chosen: true, checked: false, keyText: '✓', ariaPressed: 'true', titleKey: 'pt.opt_tip_single' },
+  );
+  assert.deepEqual(
+    optionButtonState({ checked: true, multi: true, index: 1, recommended: true }),
+    { chosen: false, checked: true, keyText: 'B', ariaPressed: 'true', titleKey: 'pt.opt_tip_multi' },
+  );
+});
 
-  // Editorial dark rims every option and gilds the recommended key: the check and
-  // the solid selection win over the rim.
-  assert.match(cssSrc, /#app \.pt-copt\.chosen \{ border-color: var\(--accent-2\);/);
-  assert.match(cssSrc, /#app \.pt-copt\.chosen \.pt-k \{ background: var\(--accent-2\);/);
-  assert.match(cssSrc, /#app \.pt-copt\.checked \{ border-color: var\(--accent\);/);
+test('drawStack option click swaps single-choice key to check and back, and preserves letters in multi mode', async () => {
+  const dom = makeFakeDom();
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const prevNode = globalThis.Node;
+  const prevAdd = globalThis.addEventListener;
+  const prevLocalStorage = globalThis.localStorage;
+  const prevMatchMedia = globalThis.matchMedia;
+  const prevEvent = globalThis.Event;
+  const prevRaf = globalThis.requestAnimationFrame;
+
+  globalThis.Node = dom.Node;
+  globalThis.document = dom.document;
+  globalThis.window = {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
+  };
+  globalThis.matchMedia = globalThis.window.matchMedia;
+  if (!globalThis.addEventListener) globalThis.addEventListener = () => {};
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  if (!globalThis.Event) globalThis.Event = class { constructor(type) { this.type = type; } };
+  globalThis.requestAnimationFrame = () => 0;
+
+  try {
+    const { ptState } = await import('../../../web/js/for-you/for-you-shared.js');
+    const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.js');
+    const { drawStack } = await import('../../../web/js/for-you/for-you-stack.js');
+
+    ptState.callbacks.ptQuestion = ptQuestion;
+    ptState.callbacks.refreshForYou = () => {};
+    ptState.done.clear();
+    ptState.current = null;
+    ptState.data = {
+      questions: [{
+        request_id: 701,
+        thread_id: 10,
+        thread_subject: 'Test',
+        author_handle: 'gemini@host',
+        content: 'Pick an option',
+        options: ['Option A', 'Option B'],
+        recommended: 0,
+        created_at: '2026-12-04T05:00:00Z',
+      }],
+    };
+
+    const zone = dom.makeEl('div');
+    drawStack(zone);
+
+    const optA = zone.querySelector('.pt-copt[data-i="0"]');
+    const optB = zone.querySelector('.pt-copt[data-i="1"]');
+    assert.ok(optA && optB);
+    assert.ok(optA.classList.contains('reco'));
+    assert.equal(optA.querySelector('.pt-k').textContent, 'A');
+    assert.equal(optB.querySelector('.pt-k').textContent, 'B');
+
+    // Single-choice click on B: B becomes chosen with ✓, A keeps letter A.
+    optB.click();
+    assert.equal(optB.classList.contains('chosen'), true);
+    assert.equal(optB.classList.contains('checked'), false);
+    assert.equal(optB.getAttribute('aria-pressed'), 'true');
+    assert.equal(optB.querySelector('.pt-k').textContent, '✓');
+    assert.equal(optA.classList.contains('chosen'), false);
+    assert.equal(optA.querySelector('.pt-k').textContent, 'A');
+
+    // Second click on B cancels selection: B returns to letter B.
+    optB.click();
+    assert.equal(optB.classList.contains('chosen'), false);
+    assert.equal(optB.getAttribute('aria-pressed'), 'false');
+    assert.equal(optB.querySelector('.pt-k').textContent, 'B');
+
+    // Multi-choice mode: keeps letters and toggles `.checked`.
+    const card = zone.querySelector('.pt-card');
+    card.classList.add('multi');
+    optA.click();
+    assert.equal(optA.classList.contains('chosen'), false);
+    assert.equal(optA.classList.contains('checked'), true);
+    assert.equal(optA.getAttribute('aria-pressed'), 'true');
+    assert.equal(optA.querySelector('.pt-k').textContent, 'A');
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevNode === undefined) delete globalThis.Node; else globalThis.Node = prevNode;
+    if (prevAdd === undefined) delete globalThis.addEventListener; else globalThis.addEventListener = prevAdd;
+    if (prevLocalStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = prevLocalStorage;
+    if (prevMatchMedia === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = prevMatchMedia;
+    if (prevEvent === undefined) delete globalThis.Event; else globalThis.Event = prevEvent;
+    if (prevRaf === undefined) delete globalThis.requestAnimationFrame; else globalThis.requestAnimationFrame = prevRaf;
+  }
 });

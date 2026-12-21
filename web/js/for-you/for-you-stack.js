@@ -14,7 +14,7 @@ import {
   cardAction, questionSignature, questionAuthor as questionCardAuthor, enterSends,
   afterWithdrawal, classifyGesture, currentItem, splitOption, keepAlive, selectionState,
   initials, bodyMode, stackOrder, later, progressValue, bringBackLate, CLICK_THRESHOLD,
-  following, questionTitle,
+  following, questionTitle, optionButtonState,
 } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
 import {
@@ -222,18 +222,15 @@ function decisionCard(q, zone) {
     slots().forEach((b, i) => {
       const bt = opts && $(`.pt-copt[data-i="${i}"]`, opts);
       if (!bt) return;
-      const chosenOne = !multi && b.checked;
-      bt.classList.toggle('chosen', chosenOne);
-      bt.classList.toggle('checked', multi && b.checked);
+      const st = optionButtonState({ checked: b.checked, multi, index: i, recommended: q.recommended === i });
+      bt.classList.toggle('chosen', st.chosen);
+      bt.classList.toggle('checked', st.checked);
       // A single choice says yes with its key: the letter becomes a filled check.
       // "Several choices" keeps every letter, its ticks sit on the side.
       const key = $('.pt-k', bt);
-      if (key) key.textContent = chosenOne ? '✓' : String.fromCharCode(65 + i);
-      bt.setAttribute('aria-pressed', String(b.checked));
-      const reco = q.recommended === i;
-      bt.title = multi ? tp('pt.opt_tip_multi')
-        : reco ? tp('pt.opt_tip_reco')
-          : tp('pt.opt_tip_single');
+      if (key) key.textContent = st.keyText;
+      bt.setAttribute('aria-pressed', st.ariaPressed);
+      bt.title = tp(st.titleKey);
     });
     const state = selectionState({ coches: checkedList(), multi });
     if (button) {
