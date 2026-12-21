@@ -482,13 +482,13 @@
   },
   "ports_oversized_interfaces": {
     "AuthRepository": 40,
-    "ContentRepository": 182,
+    "ContentRepository": 180,
     "MachineRepository": 59,
     "MessagingRepository": 159,
     "OrchestrationRepository": 153,
-    "ProjectsRepository": 85,
+    "ProjectsRepository": 86,
     "SessionRepository": 79,
-    "UIRepository": 229,
+    "UIRepository": 228,
     "WorkerRepository": 76
   },
   "ports_oversized_interfaces_count": 9,
