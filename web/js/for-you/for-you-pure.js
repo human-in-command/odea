@@ -266,6 +266,26 @@ export function keepAlive(tard, aliveList) {
   return (tard || []).filter((x) => v.has(x));
 }
 
+/**
+ * Visual and ARIA state of an option button in a "For You" question card:
+ * single-choice swaps the letter key for a check and sets `chosen`;
+ * multi-choice keeps the letter key and sets `checked`.
+ * @param {{ checked?: boolean, multi?: boolean, index?: number, recommended?: boolean }} [opts]
+ * @returns {{ chosen: boolean, checked: boolean, keyText: string, ariaPressed: string, titleKey: string }}
+ */
+export function optionButtonState({ checked = false, multi = false, index = 0, recommended = false } = {}) {
+  const isChecked = !!checked;
+  const isMulti = !!multi;
+  const chosen = !isMulti && isChecked;
+  const letter = String.fromCharCode(65 + index);
+  const keyText = chosen ? '✓' : letter;
+  const ariaPressed = String(isChecked);
+  const titleKey = isMulti ? 'pt.opt_tip_multi'
+    : recommended ? 'pt.opt_tip_reco'
+      : 'pt.opt_tip_single';
+  return { chosen, checked: isMulti && isChecked, keyText, ariaPressed, titleKey };
+}
+
 /** Beyond this, progress is a continuous bar, no longer segments. */
 
 import { ageMinute } from './for-you-sections-pure.js';

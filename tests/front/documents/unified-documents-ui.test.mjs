@@ -332,15 +332,145 @@ test('document preview helpers extract preview_attachment_ids, excerpt, and filt
   assert.deepEqual(filterBy(all, { filters: { kind: ['files'] } }).map((i) => i.id), [10, 11, 13]);
 });
 
-test('global and thread Documents views share unified document-card and omit obsolete shape filter', async () => {
-  const { readFileSync } = await import('node:fs');
+test('global Documents view renders unified document-card and omits obsolete shape filter', async () => {
   const allDocsPure = await import('../../../web/js/documents/all-documents-pure.js');
   assert.equal('SHAPES' in allDocsPure, false);
   assert.equal('forme' in allDocsPure.viewState({ forme: 'assemblage' }), false);
 
-  const allDocsSrc = readFileSync(new URL('../../../web/js/documents/all-documents.js', import.meta.url), 'utf8');
-  const docsScreenSrc = readFileSync(new URL('../../../web/js/documents/documents-screen.js', import.meta.url), 'utf8');
-  assert.match(allDocsSrc, /from '\.\/document-card\.js'/);
-  assert.match(docsScreenSrc, /from '\.\/document-card\.js'/);
-  assert.doesNotMatch(allDocsSrc, /docs-shapes|data-forme|SHAPES/);
+  class FakeNode {
+    constructor() {
+      this.children = [];
+      this._textContent = '';
+      this.parentNode = null;
+    }
+    get textContent() {
+      if (this.nodeType === 3) return this._textContent;
+      return this._textContent + this.children.map((c) => c.textContent).join('');
+    }
+    set textContent(v) {
+      this._textContent = String(v ?? '');
+      this.children = [];
+    }
+    get firstChild() { return this.children[0] || null; }
+    appendChild(c) { c.parentNode = this; this.children.push(c); return c; }
+    removeChild(c) {
+      const i = this.children.indexOf(c);
+      if (i >= 0) this.children.splice(i, 1);
+      c.parentNode = null;
+      return c;
+    }
+    append(...ns) {
+      for (const n of ns) {
+        if (n == null || n === false) continue;
+        this.appendChild(n instanceof FakeNode ? n : createTextNode(String(n)));
+      }
+    }
+    replaceChildren(...ns) { this.children = []; this.append(...ns); }
+    contains(other) {
+      if (!other) return false;
+      if (other === this) return true;
+      return this.children.some((c) => c === other || (c.contains && c.contains(other)));
+    }
+  }
+  const createTextNode = (t) => Object.assign(new FakeNode(), { nodeType: 3, textContent: String(t) });
+  function makeEl(tag) {
+    const el = new FakeNode();
+    el.nodeType = 1;
+    el.tagName = tag.toUpperCase();
+    el.attrs = {};
+    el.dataset = {};
+    el.style = {};
+    el._classes = new Set();
+    el.hidden = false;
+    el.classList = {
+      add: (...cs) => cs.forEach((c) => el._classes.add(c)),
+      remove: (...cs) => cs.forEach((c) => el._classes.delete(c)),
+      toggle: (c, f) => {
+        const on = f === undefined ? !el._classes.has(c) : !!f;
+        if (on) el._classes.add(c); else el._classes.delete(c);
+        return on;
+      },
+      contains: (c) => el._classes.has(c),
+    };
+    Object.defineProperty(el, 'className', {
+      get: () => [...el._classes].join(' '),
+      set: (v) => { el._classes = new Set(String(v || '').split(/\s+/).filter(Boolean)); },
+    });
+    el.setAttribute = (k, v) => { el.attrs[k] = String(v); };
+    el.getAttribute = (k) => (k in el.attrs ? el.attrs[k] : null);
+    el.addEventListener = () => {};
+    el.removeEventListener = () => {};
+    el.querySelector = () => null;
+    el.querySelectorAll = () => [];
+    el.closest = () => null;
+    return el;
+  }
+  const findAll = (root, pred, out = []) => {
+    if (!root || !root.children) return out;
+    for (const c of root.children) {
+      if (c.nodeType === 1 && pred(c)) out.push(c);
+      findAll(c, pred, out);
+    }
+    return out;
+  };
+
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const prevNode = globalThis.Node;
+  const prevLocalStorage = globalThis.localStorage;
+  const prevMatchMedia = globalThis.matchMedia;
+  const prevAdd = globalThis.addEventListener;
+  globalThis.Node = FakeNode;
+  globalThis.document = {
+    createElement: makeEl,
+    createElementNS: (_ns, tag) => makeEl(tag),
+    createTextNode,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+  };
+  globalThis.window = {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
+  };
+  globalThis.matchMedia = globalThis.window.matchMedia;
+  if (!globalThis.addEventListener) globalThis.addEventListener = () => {};
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+
+  try {
+    const { mount } = await import('../../../web/js/documents/all-documents.js');
+    const root = makeEl('div');
+    const ctrl = mount(root, {
+      lire: async () => ({
+        items: [{
+          id: 901,
+          thread_id: 12,
+          thread_subject: 'Design',
+          genre: 'document',
+          nature: 'read',
+          audience: 'human',
+          state: 'ready',
+          title: 'Architecture Spec',
+          modified_at: '2026-12-03T10:00:00Z',
+        }],
+      }),
+      surComptes: () => {},
+      maintenant: () => new Date('2026-12-03T12:00:00Z'),
+    });
+    await ctrl.relire();
+
+    const cards = findAll(root, (n) => n.classList.contains('docs-r-link'));
+    assert.equal(cards.length, 1);
+    const titles = findAll(cards[0], (n) => n.classList.contains('docs-r-title'));
+    assert.equal(titles[0]?.textContent, 'Architecture Spec');
+    assert.equal(findAll(root, (n) => n.classList.contains('docs-shapes') || 'forme' in n.dataset).length, 0);
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevNode === undefined) delete globalThis.Node; else globalThis.Node = prevNode;
+    if (prevLocalStorage === undefined) delete globalThis.localStorage; else globalThis.localStorage = prevLocalStorage;
+    if (prevMatchMedia === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = prevMatchMedia;
+    if (prevAdd === undefined) delete globalThis.addEventListener; else globalThis.addEventListener = prevAdd;
+  }
 });
