@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { translate } from '../../../web/js/i18n/i18n-pure.js';
 import {
   buildExploreApiUrl,
   defaultExploreFilter,
@@ -433,7 +434,8 @@ test('unfiltered 24h click (metric) before open response resolves makes 1 call w
     });
 
     assert.equal(usageCalls.length, 1);
-    const btnInput = findNodes(host, (n) => n.tagName === 'BUTTON' && (n.textContent === 'Entrée' || n.textContent === 'Input'))[0];
+    const inputLabel = translate('usage_explore.metric_input');
+    const btnInput = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === inputLabel)[0];
     assert.ok(btnInput);
     btnInput.dispatch('click');
     assert.equal(usageCalls.length, 2);
