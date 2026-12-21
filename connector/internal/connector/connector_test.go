@@ -41,7 +41,7 @@ func TestRestraint(t *testing.T) {
 		}
 	}
 	p, a := ToOrderedDeclaration(map[string]contract.State{"odea/session.busy.read": contract.Yes{Via: "x", Reliability: "observe"}})
-	e1 := &Item{SessionID: int64(61), Tool: "claude-code", Version: "2.1", Present: p, Missing: a, Metrics: base}
+	e1 := &Item{SessionID: i(61), Tool: "claude-code", Version: "2.1", Present: p, Missing: a, Metrics: base}
 	e2 := *e1
 	if !ToRepeat(nil, e1, 0) || ToRepeat(e1, &e2, 10) || !ToRepeat(e1, &e2, 120) {
 		t.Error("a_redire : fraîcheur")
@@ -49,6 +49,14 @@ func TestRestraint(t *testing.T) {
 	e2.Version = "2.2"
 	if !ToRepeat(e1, &e2, 10) {
 		t.Error("a_redire : version")
+	}
+	zeroID, _ := json.Marshal((&Item{SessionID: i(0), Tool: "claude-code", Present: p, Missing: a, Metrics: &Metrics{}}).View())
+	if !strings.Contains(string(zeroID), `"session_id":0,`) {
+		t.Errorf("zero session_id omitted or mangled: %s", zeroID)
+	}
+	nilID, _ := json.Marshal((&Item{SessionID: nil, Tool: "claude-code", Present: p, Missing: a, Metrics: &Metrics{}}).View())
+	if !strings.Contains(string(nilID), `"session_id":null,`) {
+		t.Errorf("nil session_id must serialize as null: %s", nilID)
 	}
 }
 
@@ -67,7 +75,7 @@ func TestChoicesAndRules(t *testing.T) {
 	if OutsideRootsExcluded("/c/x", r) || !OutsideRootsExcluded("/d", r) || EffectiveRules(nil, ch) != nil {
 		t.Error("hors racines exclues")
 	}
-	if Hide("anthropic:6bc3abcd:14a8efgh") != "anthropic:6bc3…:14a8…" || Hide("") != nil {
+	if gotHide := Hide("anthropic:6bc3abcd:14a8efgh"); gotHide == nil || *gotHide != "anthropic:6bc3…:14a8…" || Hide("") != nil {
 		t.Error("masquer")
 	}
 	conf, _ := config.DecodeConfig([]byte(`{"outils": {"zcode": false}, "mesures": {"toutes_les_s": 2}}`))

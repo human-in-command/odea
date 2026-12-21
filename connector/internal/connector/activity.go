@@ -5,6 +5,7 @@ package connector
 
 import (
 	"fmt"
+	"strconv"
 	"time"
 
 	"odea/connector/internal/contract"
@@ -35,7 +36,7 @@ type ActivityTokensView struct {
 
 // SessionActivityView is the typed wire entry for a session in PUT /api/v3/connector/activity.
 type SessionActivityView struct {
-	SessionID any                 `json:"session_id"`
+	SessionID *int64              `json:"session_id"`
 	Activity  *ActivityDetailView `json:"activity,omitempty"`
 	Tokens    *ActivityTokensView `json:"tokens,omitempty"`
 }
@@ -48,10 +49,17 @@ type activitySessionsBody struct {
 // false: the capability is not held (nothing to say); held but the tool
 // cannot tell, State is "unknown".
 type SessionActivity struct {
-	SessionID    any
+	SessionID    *int64
 	WithActivity bool
 	Activity     contract.Activity
 	Tokens       *contract.Tokens
+}
+
+func sessionIDKey(sid *int64) string {
+	if sid == nil {
+		return "None"
+	}
+	return strconv.FormatInt(*sid, 10)
 }
 
 func (a *SessionActivity) empty() bool { return a == nil || (!a.WithActivity && a.Tokens == nil) }
@@ -125,7 +133,7 @@ func cut(s string, n int) string {
 
 // readActivity: the activity and tokens of a session, according to the held
 // capabilities. nil: neither.
-func readActivity(o contract.Tool, s *contract.LocalSession, states map[string]contract.State, sid any) (a *SessionActivity, err error) {
+func readActivity(o contract.Tool, s *contract.LocalSession, states map[string]contract.State, sid *int64) (a *SessionActivity, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			a, err = nil, fmt.Errorf("%T", r)
@@ -208,7 +216,7 @@ func (c *Connector) sendActivitiesAfter(readOnes []*SessionActivity, opened map[
 	}
 	var batch []*SessionActivity
 	for _, a := range readOnes {
-		k := anyStr(a.SessionID)
+		k := sessionIDKey(a.SessionID)
 		e, ok := c.activities[k]
 		if ok && e.seq > roundSeq {
 			// A newer reading (e.g. FlushSessionUsage) was already sent after
@@ -243,7 +251,7 @@ func (c *Connector) sendActivitiesAfter(readOnes []*SessionActivity, opened map[
 	// A refusal is not retried at each round: at the next change, or after
 	// RepeatS, like a send.
 	for _, a := range batch {
-		k := anyStr(a.SessionID)
+		k := sessionIDKey(a.SessionID)
 		if x, ok := refusal[k]; ok {
 			c.Journal(fmt.Sprintf("activity for session %s refused: %s (%s)", k, x.code, x.reason))
 		}

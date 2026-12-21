@@ -555,10 +555,7 @@ func (c *Connector) localAccountViews() []LocalAccountView {
 		if it.Identifier != nil {
 			ident = *it.Identifier
 		}
-		var masked *string
-		if s, ok := Hide(ident).(string); ok {
-			masked = &s
-		}
+		masked := Hide(ident)
 		accountList = append(accountList, LocalAccountView{
 			Provider:   it.Provider,
 			Label:      it.Label,
