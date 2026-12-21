@@ -387,12 +387,6 @@ func (d *modelDescription) UnmarshalJSON(data []byte) error {
 	return unmarshalObjectOrAbsent(data, (*rawDesc)(d), &d.absent)
 }
 
-type servedVersionsResponse struct {
-	Version  laxString                  `json:"version"`
-	Machines json.RawMessage            `json:"machines"`
-	Targets  map[string]json.RawMessage `json:"targets"`
-}
-
 type launchRequestBody struct {
 	Machine          any             `json:"machine"`
 	Tool             any             `json:"tool,omitempty"`

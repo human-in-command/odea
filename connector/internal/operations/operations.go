@@ -141,8 +141,6 @@ func usage(why, what string) error {
 
 func attached(l []string) string { return strings.Join(l, "\n") }
 
-func s(v any) string { return pyjson.Str(v) }
-
 func textOf(t *string) any {
 	if t == nil {
 		return nil

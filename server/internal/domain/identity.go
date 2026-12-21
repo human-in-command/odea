@@ -42,14 +42,14 @@ func (RedactedString) String() string {
 }
 
 // ActorKind identifies the authentication class of an incoming request.
-type ActorKind string
+type ActorKind = apiv3.ActorKind
 
 const (
-	ActorAnonymous ActorKind = "anonymous"
-	ActorMachine   ActorKind = "machine"
-	ActorSession   ActorKind = "session"
-	ActorOperator  ActorKind = "operator"
-	ActorGateway   ActorKind = "gateway"
+	ActorAnonymous = apiv3.ActorAnonymous
+	ActorMachine   = apiv3.ActorMachine
+	ActorSession   = apiv3.ActorSession
+	ActorOperator  = apiv3.ActorOperator
+	ActorGateway   = apiv3.ActorGateway
 )
 
 // Actor represents the authenticated principal resolved at the HTTP boundary.

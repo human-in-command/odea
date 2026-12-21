@@ -2611,7 +2611,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthCallerMeResponse'
+                $ref: '#/components/schemas/Apiv3CallerMeResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2633,7 +2633,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UiDisplayResponse'
+                $ref: '#/components/schemas/Apiv3DisplayPreferenceResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2660,7 +2660,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UiDisplayResponse'
+                $ref: '#/components/schemas/Apiv3DisplayPreferenceResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9823,7 +9823,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UiDisplayResponse'
+                $ref: '#/components/schemas/Apiv3DisplayPreferenceResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9851,7 +9851,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UiDisplayResponse'
+                $ref: '#/components/schemas/Apiv3DisplayPreferenceResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -20986,57 +20986,8 @@ components:
           type: string
         session_count:
           type: integer
-    ActorIdentityResponse:
-      description: 'ActorIdentityResponse is the actor identity wire shape. Fields follow the sorted JSON names, the order the former map encoder used. An external actor shows its public name only: handle, machine, repo and session code are null, and the owner and reference keys appear only when set. An internal actor never carries the external keys.'
-      type: object
-      required:
-        - agent_type
-        - handle
-        - machine
-        - name
-        - repo
-        - session_code
-        - session_id
-        - session_role
-      properties:
-        agent_type:
-          type: string
-        display_name:
-          type: string
-        external:
-          type: boolean
-        handle:
-          type:
-            - string
-            - 'null'
-        machine:
-          type:
-            - string
-            - 'null'
-        name:
-          type: string
-        owner_display_name:
-          type: string
-        public_name_source:
-          type: string
-        ref:
-          type: string
-        repo:
-          type:
-            - string
-            - 'null'
-        session_code:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type:
-            - integer
-            - 'null'
-        session_role:
-          type: string
     AgentIdentityResponse:
-      description: 'AgentIdentityResponse is how an agent shows to a viewer: who they are, and, for their own agents, the account behind the session. Keys are in alphabetical order, the order the old map encoder wrote them in.'
+      description: AgentIdentityResponse wraps apiv3.AgentIdentity to satisfy the local messageAuthor and announcementTakenBy marker interfaces.
       type: object
       required:
         - agent_type
@@ -21363,6 +21314,54 @@ components:
           type: integer
         taken:
           type: boolean
+    Apiv3ActorIdentity:
+      type: object
+      required:
+        - agent_type
+        - handle
+        - machine
+        - name
+        - repo
+        - session_code
+        - session_id
+        - session_role
+      properties:
+        agent_type:
+          type: string
+        display_name:
+          type: string
+        external:
+          type: boolean
+        handle:
+          type:
+            - string
+            - 'null'
+        machine:
+          type:
+            - string
+            - 'null'
+        name:
+          type: string
+        owner_display_name:
+          type: string
+        public_name_source:
+          type: string
+        ref:
+          type: string
+        repo:
+          type:
+            - string
+            - 'null'
+        session_code:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type:
+            - integer
+            - 'null'
+        session_role:
+          type: string
     Apiv3AttachedDocSummary:
       type: object
       required:
@@ -21379,6 +21378,45 @@ components:
           type: integer
         title:
           type: string
+    Apiv3CallerMeResponse:
+      type: object
+      required:
+        - agent_id
+        - agent_name
+        - handle
+        - kind
+        - login
+        - machine
+        - machine_id
+        - session_id
+        - user_id
+      properties:
+        agent_id:
+          type: integer
+        agent_name:
+          type: string
+        code:
+          type: string
+        handle:
+          type: string
+        kind:
+          type: string
+          enum:
+            - anonymous
+            - gateway
+            - machine
+            - operator
+            - session
+        login:
+          type: string
+        machine:
+          type: string
+        machine_id:
+          type: integer
+        session_id:
+          type: integer
+        user_id:
+          type: integer
     Apiv3ClaimDeliveryResponse:
       type: object
       required:
@@ -21932,6 +21970,16 @@ components:
           type: integer
         subject:
           type: string
+    Apiv3DisplayPreferenceResponse:
+      type: object
+      required:
+        - display
+      properties:
+        display:
+          type: string
+          enum:
+            - inline
+            - large
     Apiv3EnrollResponse:
       type: object
       required:
@@ -25018,46 +25066,6 @@ components:
           type: string
         subject:
           type: string
-    AuthCallerMeResponse:
-      description: callerMeResponse is the caller's identity. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - agent_id
-        - agent_name
-        - handle
-        - kind
-        - login
-        - machine
-        - machine_id
-        - session_id
-        - user_id
-      properties:
-        agent_id:
-          type: integer
-        agent_name:
-          type: string
-        code:
-          type: string
-        handle:
-          type: string
-        kind:
-          type: string
-          enum:
-            - anonymous
-            - gateway
-            - machine
-            - operator
-            - session
-        login:
-          type: string
-        machine:
-          type: string
-        machine_id:
-          type: integer
-        session_id:
-          type: integer
-        user_id:
-          type: integer
     AuthFeedbackTelemetryJSON:
       type: object
       required:
@@ -25578,7 +25586,7 @@ components:
             - $ref: '#/components/schemas/BlockAttachmentResponse'
             - type: 'null'
         author:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         beside:
           type:
             - boolean
@@ -25618,7 +25626,7 @@ components:
         modified_at:
           type: string
         modified_by:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         open_proposals:
           type:
             - array
@@ -25626,7 +25634,7 @@ components:
           items:
             type: integer
         owner:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         panel:
           type:
             - integer
@@ -26173,7 +26181,7 @@ components:
             - string
             - 'null'
         author:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         content_type:
           type: string
         created_at:
@@ -26343,7 +26351,7 @@ components:
             - integer
             - 'null'
         by:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         caption:
           type:
             - string
@@ -26659,7 +26667,7 @@ components:
         origin_thread_subject:
           type: string
         owner:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         pinned:
           type: boolean
         pinned_at:
@@ -26920,7 +26928,7 @@ components:
         origin_thread_subject:
           type: string
         owner:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         pinned:
           type: boolean
         pinned_at:
@@ -27091,7 +27099,7 @@ components:
         origin_thread_subject:
           type: string
         owner:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         pinned:
           type: boolean
         pinned_at:
@@ -27208,7 +27216,7 @@ components:
             - integer
             - 'null'
         author:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         block:
           type:
             - integer
@@ -27359,7 +27367,7 @@ components:
         origin_thread_subject:
           type: string
         owner:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         pinned:
           type: boolean
         pinned_at:
@@ -27486,7 +27494,7 @@ components:
             - agents
             - human
         author:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         content:
           type: string
         created_at:
@@ -27600,7 +27608,7 @@ components:
             - string
             - 'null'
         author:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         content:
           type: string
         created_at:
@@ -27714,7 +27722,7 @@ components:
             - agents
             - human
         author:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         content:
           type: string
         created_at:
@@ -27785,7 +27793,7 @@ components:
             - agents
             - human
         author:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         content:
           type: string
         created_at:
@@ -28174,7 +28182,7 @@ components:
         at:
           type: string
         author:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         block:
           type:
             - integer
@@ -28186,7 +28194,7 @@ components:
         body:
           type: string
         by:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         created_at:
           type: string
         id:
@@ -28525,7 +28533,7 @@ components:
         at:
           type: string
         author:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         base_version:
           type: integer
         block_id:
@@ -28635,7 +28643,7 @@ components:
         at:
           type: string
         author:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         base_version:
           type: integer
         block_id:
@@ -37611,7 +37619,7 @@ components:
         at:
           type: string
         author:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         block:
           type:
             - integer
@@ -37623,7 +37631,7 @@ components:
         body:
           type: string
         by:
-          $ref: '#/components/schemas/ActorIdentityResponse'
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
         created_at:
           type: string
         id:
@@ -41363,16 +41371,6 @@ components:
           type: string
         ok:
           type: boolean
-    UiDisplayResponse:
-      type: object
-      required:
-        - display
-      properties:
-        display:
-          type: string
-          enum:
-            - inline
-            - large
     UiDocumentAuthor:
       description: Fields follow the sorted JSON names, the order the former map encoder used.
       type: object

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 // -- machines --
@@ -22,7 +24,7 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 	// machine, no alert is possible (and the Python witness of the empty
 	// operation keeps its single call). Nothing published (the call fails):
 	// no alert.
-	var served *servedVersionsResponse
+	var served *apiv3.OnboardingVersions
 	servedOnRequest := false
 	items := resp.Machines
 	if len(items) == 0 {
@@ -46,8 +48,9 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 			currentState = "no connector"
 		}
 		if !servedOnRequest {
-			var sv servedVersionsResponse
-			if _, svErr := g.getRuntime("/api/v3/onboarding/agora/versions", &sv); svErr == nil {
+			if r, svErr := g.call("GET", "/api/v3/onboarding/agora/versions", nil); svErr == nil && isJSONObjectRaw(r) {
+				var sv apiv3.OnboardingVersions
+				decodeOnboardingVersionsRaw(r, &sv)
 				served = &sv
 			}
 			servedOnRequest = true

@@ -16,6 +16,8 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
+func s(v any) string { return pyjson.Str(v) }
+
 // The witnesses: the Python's `ServeurLocal.traiter`, produced once, with a
 // scripted fake API (testdata/temoins_python.json). Each case is replayed:
 // same calls to Odea (method, path, body, session), same response, byte for
@@ -371,5 +373,36 @@ func TestServiceSignalRawReplyOrderingAndFallbacks(t *testing.T) {
 	boomOut := sv.Handle([]byte(`{"v":`+json.Number(string(rune('0'+g.Protocol))).String()+`,"command":"boom"}`), 0, false)
 	if !bytes.Contains(boomOut, []byte(`"code":1`)) || !bytes.Contains(boomOut, []byte(`connector_error`)) {
 		t.Fatalf("boom = %s", string(boomOut))
+	}
+}
+
+func TestServiceSessionsLegacySkipInvalid(t *testing.T) {
+	sv := &Service{
+		API: func(method, path string, _ any, _ int64) (any, error) {
+			return json.RawMessage(`{"sessions":[null,{},{"code":"ab12"},{"session_id":15,"code":"ok15"}]}`), nil
+		},
+	}
+	got, err := sv.Sessions(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].SessionID != 15 || got[0].Code != "ok15" {
+		t.Fatalf("unexpected sessions: %+v", got)
+	}
+}
+
+func TestRoleLegacySessionResponse(t *testing.T) {
+	g := &Operations{
+		sid: 61,
+		call: v3fake.Call(t, func(method, path string, body any) (any, error) {
+			return json.RawMessage(`{"session_id":"61","role":"reviewer"}`), nil
+		}),
+	}
+	out, err := g.role(A{"role": grammar.Str("reviewer")}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Text != `ok role "reviewer"` {
+		t.Fatalf("unexpected output: %q", out.Text)
 	}
 }

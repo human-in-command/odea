@@ -187,10 +187,6 @@ func (h *whoHandlesHit) UnmarshalJSON(data []byte) error {
 
 func (h *whoHandlesHit) present() bool { return !h.absent }
 
-type meResponse struct {
-	Machine laxString `json:"machine"`
-}
-
 type projectProposeResponse struct {
 	Status      laxString `json:"status"`
 	MachineID   strictInt `json:"machine_id"`

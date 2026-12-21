@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"odea/connector/internal/contract"
+	"odea/shared/apiv3"
 )
 
 // MaxAncestry: levels walked up from the command's process.
@@ -157,9 +158,35 @@ type SessionEntry struct {
 	HasPID     bool   `json:"-"`
 }
 
-// UnmarshalJSON decodes a session entry with strict integer session_id/pid and
-// scalar-tolerant code/handle fields.
+// SessionEntryFromAPIV3 converts a canonical apiv3.Session into a local
+// SessionEntry.
+func SessionEntryFromAPIV3(sess apiv3.Session) SessionEntry {
+	out := SessionEntry{
+		SessionID: sess.SessionID,
+		Code:      sess.Code,
+		Handle:    sess.Handle,
+		AgentType: sess.AgentType,
+	}
+	if sess.SessionKey != nil {
+		out.SessionKey = *sess.SessionKey
+		out.HasKey = true
+	}
+	if sess.PID != nil {
+		out.PID = int64(*sess.PID)
+		out.HasPID = true
+	}
+	return out
+}
+
+// UnmarshalJSON decodes a session entry from apiv3.Session when canonical,
+// falling back to strict integer session_id/pid and scalar-tolerant
+// code/handle fields for older servers.
 func (s *SessionEntry) UnmarshalJSON(b []byte) error {
+	var sess apiv3.Session
+	if json.Unmarshal(b, &sess) == nil && sess.SessionID > 0 {
+		*s = SessionEntryFromAPIV3(sess)
+		return nil
+	}
 	type rawSession struct {
 		SessionID  json.RawMessage `json:"session_id"`
 		Code       json.RawMessage `json:"code"`

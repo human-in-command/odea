@@ -316,7 +316,7 @@ func (g *Operations) role(a A, _ *string) (Output, error) {
 	if a.Bool("clear") {
 		body.Role = nil
 	}
-	var resp sessionPatchResponse
+	var resp apiv3.Session
 	raw, err := g.settle(body, &resp)
 	if err != nil {
 		return Output{}, err
@@ -324,7 +324,7 @@ func (g *Operations) role(a A, _ *string) (Output, error) {
 	if a.Bool("clear") {
 		return Output{Text: "ok role cleared", Raw: raw}, nil
 	}
-	roleName := resp.Role.String()
+	roleName := resp.Role
 	if roleName == "" {
 		roleName = a.String("role")
 	}

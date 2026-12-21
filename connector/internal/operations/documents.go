@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"odea/connector/internal/api"
+	"odea/shared/apiv3"
 )
 
 type documentDepositRequest struct {
@@ -192,8 +193,8 @@ func versionMarkVal(v strictInt, since int) string {
 
 // large: "· large" when the send is displayed large in the thread;
 // nothing for inline, the ordinary display.
-func large(v any) string {
-	if s(v) == "large" {
+func large(v string) string {
+	if v == "large" {
 		return " · large"
 	}
 	return ""
@@ -202,19 +203,19 @@ func large(v any) string {
 // display: the agent's default, read (without a value) or set.
 func (g *Operations) display(a A, _ *string) (Output, error) {
 	if a.Any("value") == nil {
-		var r displayResp
+		var r apiv3.DisplayPreferenceResponse
 		raw, err := g.getTyped("/api/v3/me/display", &r)
 		if err != nil {
 			return Output{}, err
 		}
-		return Output{Text: "default display: " + r.Display.String(), Raw: raw}, nil
+		return Output{Text: "default display: " + string(r.Display), Raw: raw}, nil
 	}
-	var r displayResp
+	var r apiv3.DisplayPreferenceResponse
 	raw, err := g.sendTyped("PUT", "/api/v3/me/display", displayRequest{Display: a.String("value")}, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok default display: " + r.Display.String(), Raw: raw}, nil
+	return Output{Text: "ok default display: " + string(r.Display), Raw: raw}, nil
 }
 
 // archiveMarkText: "(archived)" when the list carries a date.

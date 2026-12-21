@@ -19,23 +19,6 @@ export interface ActiveAgentJSON {
   last_seen_at: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/httpx.ActorIdentityResponse */
-export interface ActorIdentityResponse {
-  agent_type: string;
-  display_name?: string;
-  external?: boolean;
-  handle: string | null;
-  machine: string | null;
-  name: string;
-  owner_display_name?: string;
-  public_name_source?: string;
-  ref?: string;
-  repo: string | null;
-  session_code: string | null;
-  session_id: number | null;
-  session_role: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/httpx.AgentIdentityResponse */
 export interface AgentIdentityResponse {
   account_label?: string;
@@ -151,6 +134,26 @@ export interface Apiv3ActivityAckEntry {
   reason?: string;
 }
 
+/** Go: odea/shared/apiv3.ActorIdentity */
+export interface Apiv3ActorIdentity {
+  agent_type: string;
+  display_name?: string;
+  external?: boolean;
+  handle: string | null;
+  machine: string | null;
+  name: string;
+  owner_display_name?: string;
+  public_name_source?: string;
+  ref?: string;
+  repo: string | null;
+  session_code: string | null;
+  session_id: number | null;
+  session_role: string;
+}
+
+/** Go: odea/shared/apiv3.ActorKind */
+export type Apiv3ActorKind = 'anonymous' | 'gateway' | 'machine' | 'operator' | 'session';
+
 /** Go: odea/shared/apiv3.AttachedDocSummary */
 export interface Apiv3AttachedDocSummary {
   id: number;
@@ -163,6 +166,20 @@ export type Apiv3BillingTier = 'free' | 'local' | 'paid';
 
 /** Go: odea/shared/apiv3.BreadcrumbKind */
 export type Apiv3BreadcrumbKind = 'invitation' | 'life_sign' | 'reaction' | 'restart' | 'signal';
+
+/** Go: odea/shared/apiv3.CallerMeResponse */
+export interface Apiv3CallerMeResponse {
+  agent_id: number;
+  agent_name: string;
+  code?: string;
+  handle: string;
+  kind: Apiv3ActorKind;
+  login: string;
+  machine: string;
+  machine_id: number;
+  session_id: number;
+  user_id: number;
+}
 
 /** Go: odea/shared/apiv3.CapabilityStaleKind */
 export type Apiv3CapabilityStaleKind = 'guide' | 'skill';
@@ -392,6 +409,11 @@ export interface Apiv3DeliveryThreadRef {
   subject: string;
 }
 
+/** Go: odea/shared/apiv3.DisplayPreferenceResponse */
+export interface Apiv3DisplayPreferenceResponse {
+  display: Apiv3MessageDisplay;
+}
+
 /** Go: odea/shared/apiv3.EnrollRepoState */
 export type Apiv3EnrollRepoState = 'exists' | 'free' | 'linked' | 'retired';
 
@@ -477,6 +499,9 @@ export interface Apiv3LevelFallback {
 
 /** Go: odea/shared/apiv3.MeasureState */
 export type Apiv3MeasureState = 'measured' | 'not_reported';
+
+/** Go: odea/shared/apiv3.MessageDisplay */
+export type Apiv3MessageDisplay = 'inline' | 'large';
 
 /** Go: odea/shared/apiv3.MessageFile */
 export interface Apiv3MessageFile {
@@ -1555,20 +1580,6 @@ export interface AuthAuthRefusalEntryJSON {
   count: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/auth.callerMeResponse */
-export interface AuthCallerMeResponse {
-  agent_id: number;
-  agent_name: string;
-  code?: string;
-  handle: string;
-  kind: DomainActorKind;
-  login: string;
-  machine: string;
-  machine_id: number;
-  session_id: number;
-  user_id: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/auth.feedbackTelemetryJSON */
 export interface AuthFeedbackTelemetryJSON {
   open_count: number;
@@ -1786,7 +1797,7 @@ export interface BlockResponse {
   archived: boolean;
   archived_at: string | null;
   attachment: BlockAttachmentResponse | null;
-  author: ActorIdentityResponse;
+  author: Apiv3ActorIdentity;
   beside: boolean | null;
   caption: string | null;
   choices: DeckChoiceResponse[] | null;
@@ -1799,9 +1810,9 @@ export interface BlockResponse {
   heading_only: boolean;
   id: number;
   modified_at: string;
-  modified_by: ActorIdentityResponse;
+  modified_by: Apiv3ActorIdentity;
   open_proposals: number[] | null;
-  owner: ActorIdentityResponse;
+  owner: Apiv3ActorIdentity;
   panel: number | null;
   position: number;
   previous_content?: string;
@@ -1996,7 +2007,7 @@ export interface ContentAttachmentResponse {
   content_type: string;
   size: number;
   sha256: string;
-  author: ActorIdentityResponse;
+  author: Apiv3ActorIdentity;
   created_at: string;
   archived_at: string | null;
   archived_by: string | null;
@@ -2014,7 +2025,7 @@ export interface ContentAttachmentTokenResponse {
 /** Go: odea/server/internal/adapters/httpapi/content.attachmentUploadMessage */
 export interface ContentAttachmentUploadMessage {
   id: number;
-  display?: DomainMessageDisplay;
+  display?: Apiv3MessageDisplay;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.attachmentUploadResponse */
@@ -2061,7 +2072,7 @@ export interface ContentBlockVersionItem {
   archived: boolean;
   at: string;
   attachment: number | null;
-  by: ActorIdentityResponse;
+  by: Apiv3ActorIdentity;
   caption: string | null;
   content: string | null;
   operation: DomainBlockVersionOperation;
@@ -2150,7 +2161,7 @@ export interface ContentDeckDetailResponse {
   ready_at: string | null;
   reviewed_at: string | null;
   legacy_document_id: number | null;
-  owner: ActorIdentityResponse;
+  owner: Apiv3ActorIdentity;
   created_at: string;
   archived: boolean;
   archived_at: string | null;
@@ -2232,7 +2243,7 @@ export interface ContentDeckLifecycleResponse {
   ready_at: string | null;
   reviewed_at: string | null;
   legacy_document_id: number | null;
-  owner: ActorIdentityResponse;
+  owner: Apiv3ActorIdentity;
   created_at: string;
   archived: boolean;
   archived_at: string | null;
@@ -2268,7 +2279,7 @@ export interface ContentDeckListItemResponse {
   ready_at: string | null;
   reviewed_at: string | null;
   legacy_document_id: number | null;
-  owner: ActorIdentityResponse;
+  owner: Apiv3ActorIdentity;
   created_at: string;
   archived: boolean;
   archived_at: string | null;
@@ -2313,7 +2324,7 @@ export interface ContentDeckRemarkItem {
   anchor: Untyped;
   anchor_state: DomainRemarkAnchorState | null;
   anchor_version: number | null;
-  author: ActorIdentityResponse;
+  author: Apiv3ActorIdentity;
   block: number | null;
   block_id: number | null;
   body: string;
@@ -2355,7 +2366,7 @@ export interface ContentDeckResponse {
   ready_at: string | null;
   reviewed_at: string | null;
   legacy_document_id: number | null;
-  owner: ActorIdentityResponse;
+  owner: Apiv3ActorIdentity;
   created_at: string;
   archived: boolean;
   archived_at: string | null;
@@ -2398,7 +2409,7 @@ export interface ContentDocumentDetailResponse {
   deck_id: number | null;
   title: string;
   version: number;
-  author: ActorIdentityResponse;
+  author: Apiv3ActorIdentity;
   audience: DomainDocumentAudience;
   pinned: boolean;
   pinned_at: string | null;
@@ -2428,7 +2439,7 @@ export interface ContentDocumentListItemResponse {
   deck_id: number | null;
   title: string;
   version: number;
-  author: ActorIdentityResponse;
+  author: Apiv3ActorIdentity;
   audience: DomainDocumentAudience;
   pinned: boolean;
   pinned_at: string | null;
@@ -2468,7 +2479,7 @@ export interface ContentDocumentReplaceResponse {
   deck_id: number | null;
   title: string;
   version: number;
-  author: ActorIdentityResponse;
+  author: Apiv3ActorIdentity;
   audience: DomainDocumentAudience;
   pinned: boolean;
   pinned_at: string | null;
@@ -2489,7 +2500,7 @@ export interface ContentDocumentResponse {
   deck_id: number | null;
   title: string;
   version: number;
-  author: ActorIdentityResponse;
+  author: Apiv3ActorIdentity;
   audience: DomainDocumentAudience;
   pinned: boolean;
   pinned_at: string | null;
@@ -2625,11 +2636,11 @@ export interface ContentGlobalRemarkResponse {
   anchor_state: DomainRemarkAnchorState | null;
   anchor_version: number | null;
   at: string;
-  author: ActorIdentityResponse;
+  author: Apiv3ActorIdentity;
   block: number | null;
   block_id: number | null;
   body: string;
-  by: ActorIdentityResponse;
+  by: Apiv3ActorIdentity;
   created_at: string;
   id: number;
   resolved_at: string | null;
@@ -2744,7 +2755,7 @@ export interface ContentProposalDecisionResponse {
 /** Go: odea/server/internal/adapters/httpapi/content.proposalDetailResponse */
 export interface ContentProposalDetailResponse {
   at: string;
-  author: ActorIdentityResponse;
+  author: Apiv3ActorIdentity;
   base_version: number;
   block_id: number;
   block_version: number;
@@ -2776,7 +2787,7 @@ export interface ContentProposalListResponse {
 /** Go: odea/server/internal/adapters/httpapi/content.ProposalResponse */
 export interface ContentProposalResponse {
   at: string;
-  author: ActorIdentityResponse;
+  author: Apiv3ActorIdentity;
   base_version: number;
   block_id: number;
   caption: string | null;
@@ -2874,9 +2885,6 @@ export interface DomainAccountQuotaDelta {
 
 /** Go: odea/server/internal/domain.ActivityState */
 export type DomainActivityState = 'idle' | 'unknown' | 'waiting' | 'working';
-
-/** Go: odea/server/internal/domain.ActorKind */
-export type DomainActorKind = 'anonymous' | 'gateway' | 'machine' | 'operator' | 'session';
 
 /** Go: odea/server/internal/domain.AgentFeedbackStatus */
 export type DomainAgentFeedbackStatus = 'open' | 'resolved' | 'triaged' | 'wontfix';
@@ -3617,9 +3625,6 @@ export interface DomainMeasuredPresence {
   ports: string[] | null;
   domains: string[] | null;
 }
-
-/** Go: odea/server/internal/domain.MessageDisplay */
-export type DomainMessageDisplay = 'inline' | 'large';
 
 /** Go: odea/server/internal/domain.MessageEvent */
 export type DomainMessageEvent = 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'closed_no_agent' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'gateway_proposal' | 'gateway_proposal_decided' | 'goal' | 'invite_approved' | 'invite_pending' | 'invite_refused' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'question_reminder' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'secret_for_human' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
@@ -4858,7 +4863,7 @@ export interface MessagingMessageItemResponse {
   deleted_by: string | null;
   deleted_reason: string | null;
   delivery?: MessagingMessageDeliveryResponse;
-  display?: DomainMessageDisplay;
+  display?: Apiv3MessageDisplay;
   event?: DomainMessageEvent;
   event_data?: DomainThreadEvent;
   evidence: MessagingMessageEvidenceJSON[] | null;
@@ -6176,11 +6181,11 @@ export interface RemarkResponse {
   anchor_state: DomainRemarkAnchorState | null;
   anchor_version: number | null;
   at: string;
-  author: ActorIdentityResponse;
+  author: Apiv3ActorIdentity;
   block: number | null;
   block_id: number | null;
   body: string;
-  by: ActorIdentityResponse;
+  by: Apiv3ActorIdentity;
   created_at: string;
   id: number;
   reply_to: number | null;
@@ -7373,11 +7378,6 @@ export interface UiDetachToolAccountResponse {
   account_id: number;
   machine: string;
   detached: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/ui.DisplayResponse */
-export interface UiDisplayResponse {
-  display: DomainMessageDisplay;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.DocumentAuthor */
@@ -9372,8 +9372,8 @@ export interface Routes {
   'GET /api/v3/gateway/wait': ContentGuestViewResponse;
   'GET /api/v3/health': ApiHealthResponseJSON;
   'GET /api/v3/machines': MachinesMachinesOverviewResponseJSON;
-  'GET /api/v3/me': AuthCallerMeResponse;
-  'GET /api/v3/me/display': UiDisplayResponse;
+  'GET /api/v3/me': Apiv3CallerMeResponse;
+  'GET /api/v3/me/display': Apiv3DisplayPreferenceResponse;
   'GET /api/v3/me/requests': MessagingMyRequestsPayload;
   'GET /api/v3/onboarding/agora/versions': Apiv3OnboardingVersions;
   'GET /api/v3/projects': ProjectListPayload;
@@ -9434,7 +9434,7 @@ export interface Routes {
   'GET /api/v3/ui/machines': MachinesListUIMachinesResponseJSON;
   'GET /api/v3/ui/machines/choices': UiMachineChoicesResponse;
   'GET /api/v3/ui/me': UiMeResponse;
-  'GET /api/v3/ui/me/display': UiDisplayResponse;
+  'GET /api/v3/ui/me/display': Apiv3DisplayPreferenceResponse;
   'GET /api/v3/ui/messages/{message_id}/thread': UiMessageThreadResponse;
   'GET /api/v3/ui/model-selection': OrchestrationModelSelectionViewJSON;
   'GET /api/v3/ui/model-selection/panel': OrchestrationLevelsPanelJSON;
@@ -9778,7 +9778,7 @@ export interface Routes {
   'PUT /api/v3/connector/sessions/{session_id}/welcome': Apiv3ServedWelcomeResponse;
   'PUT /api/v3/connector/tool-accounts': Apiv3PutToolAccountsResponse;
   'PUT /api/v3/connector/tool-connections': OrchestrationPutToolConnectionsResponseJSON;
-  'PUT /api/v3/me/display': UiDisplayResponse;
+  'PUT /api/v3/me/display': Apiv3DisplayPreferenceResponse;
   'PUT /api/v3/projects/{repo_id}/presences/{machine}': ProjectViewJSON;
   'PUT /api/v3/projects/{repo_id}/presences/{machine}/measured': ProjectViewJSON;
   'PUT /api/v3/projects/{repo_id}/sheet': ProjectViewJSON;
@@ -9787,7 +9787,7 @@ export interface Routes {
   'PUT /api/v3/threads/{thread_id}/goal': ThreadGoalResultResponse;
   'PUT /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': MessagingReactionResultJSON;
   'PUT /api/v3/ui/machines/{id}/launches-elsewhere': UiMachineLaunchesElsewhereResponse;
-  'PUT /api/v3/ui/me/display': UiDisplayResponse;
+  'PUT /api/v3/ui/me/display': Apiv3DisplayPreferenceResponse;
   'PUT /api/v3/ui/model-selection/levels': OrchestrationModelSelectionViewJSON;
   'PUT /api/v3/ui/network/color': UiNetworkColorJSON;
   'PUT /api/v3/ui/projects/{repo_id}/client-zdr': ProjectViewJSON;

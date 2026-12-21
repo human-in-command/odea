@@ -7,6 +7,7 @@ import (
 
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // `odea terminer` accepts a role (spaces, accents) besides a number or a
@@ -316,6 +317,8 @@ func TestLate(t *testing.T) {
 		"cibles", pyjson.O("linux-amd64", pyjson.O("sha256", "x"), "windows-amd64", pyjson.O("sha256", "y")))
 	restricted := pyjson.O("version", "0.1.98", "machines", []any{"host", "demo"},
 		"cibles", pyjson.O("linux-amd64", pyjson.O("sha256", "x")))
+	nullMachines := pyjson.O("version", "0.1.98", "machines", nil,
+		"cibles", pyjson.O("linux-amd64", pyjson.O("sha256", "x")))
 	cases := []struct {
 		name    string
 		served  *pyjson.Object
@@ -328,17 +331,17 @@ func TestLate(t *testing.T) {
 		{"restreinte ailleurs", restricted, "windows-amd64", "nomade", ""},
 		{"restreinte à lui sans sa cible", restricted, "windows-amd64", "demo",
 			"no windows-amd64 binary in 0.1.98"},
+		{"machines null", nullMachines, "windows-amd64", "demo", ""},
 		{"rien de servi", nil, "windows-amd64", "demo", ""},
 		{"cible inconnue", served, "", "demo", ""},
 	}
 	for _, c := range cases {
-		var offered *servedVersionsResponse
+		var offered *apiv3.OnboardingVersions
 		if c.served != nil {
 			rawOffered := v3fake.Fixture("GET /api/v3/onboarding/agora/versions", c.served)
-			var sv servedVersionsResponse
-			if err := decodeRawJSON(rawOffered, &sv); err == nil {
-				offered = &sv
-			}
+			var sv apiv3.OnboardingVersions
+			decodeOnboardingVersionsRaw(rawOffered, &sv)
+			offered = &sv
 		}
 		if seen := Late(offered, c.target, c.machine); seen != c.want {
 			t.Errorf("%s : %q, veut %q", c.name, seen, c.want)
