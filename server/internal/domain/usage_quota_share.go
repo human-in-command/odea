@@ -110,37 +110,30 @@ type AccountQuotaDelta struct {
 // SessionWeightInput provides the counters needed to weight a session's share
 // of its account's observed quota delta.
 type SessionWeightInput struct {
-	SessionID     int64
-	ToolAccountID *int64
-	Provider      string
-	Model         string
-	Level         string
-	Input         int64
-	Output        int64
-	CacheRead     int64
-	CacheWrite    int64
+	SessionID           int64
+	ToolAccountID       *int64
+	Tool                string
+	Provider            string
+	Model               string
+	Level               string
+	Input               int64
+	Output              int64
+	CacheRead           int64
+	CacheWrite          int64
+	CacheWrite5m        *int64
+	CacheWrite1h        *int64
+	PromptTokensPerCall *int64
 }
 
 // PrimaryQuotaWindowForProvider returns the primary stable quota window, optional
 // primary scope filter, and honest uncertainty estimate (%) for a provider.
-// Unmeasured providers (e.g. opencode, xai, mistral, local) return measurable=false.
+// Unmeasured providers return measurable=false.
 func PrimaryQuotaWindowForProvider(provider string) (window, primaryScope string, uncertaintyPct int, measurable bool) {
-	switch strings.ToLower(strings.TrimSpace(provider)) {
-	case "zai":
-		return "week", "", 15, true
-	case "google":
-		return "week", "gemini", 20, true
-	case "anthropic":
-		return "week", "", 20, true
-	case "cursor":
-		return "cycle", "", 25, true
-	case "openai":
-		return "month", "", 30, true
-	case "openrouter":
-		return "day", "", 25, true
-	default:
+	qw, ok := ActiveModelCatalog().PrimaryQuotaWindow(provider)
+	if !ok {
 		return "", "", 0, false
 	}
+	return qw.Window, qw.Scope, qw.DefaultUncertaintyPct, true
 }
 
 // ComputePositiveQuotaDelta accumulates positive utilization increments across
@@ -231,41 +224,10 @@ func ComputeAccountQuotaDeltas(samples []QuotaHistorySample) map[int64]AccountQu
 }
 
 // SessionQuotaWeight estimates a session's relative quota consumption weight
-// without letting high cache_read volume dominate fresh input/output tokens.
+// using the catalog's single pricing and cache-ratio table when priced, or the
+// closed cognitive-level fallback profile when unpriced.
 func SessionQuotaWeight(in SessionWeightInput) float64 {
-	raw := float64(in.Input)*1.0 +
-		float64(in.CacheWrite)*1.25 +
-		float64(in.CacheRead)*0.10 +
-		float64(in.Output)*5.0
-	if raw <= 0 {
-		return 0
-	}
-	return raw * modelTierWeightMultiplier(in.Level, in.Model)
-}
-
-func modelTierWeightMultiplier(level, model string) float64 {
-	lvl := strings.ToLower(strings.TrimSpace(level))
-	switch lvl {
-	case "max", "ultimate", "expert":
-		return 2.0
-	case "advanced":
-		return 1.3
-	case "basic":
-		return 0.6
-	case "standard":
-		return 1.0
-	}
-	m := strings.ToLower(strings.TrimSpace(model))
-	switch {
-	case strings.Contains(m, "xhigh"), strings.Contains(m, "opus"), strings.Contains(m, "-max"):
-		return 2.0
-	case strings.Contains(m, "high"), strings.Contains(m, "sonnet"):
-		return 1.3
-	case strings.Contains(m, "hydrogen"), strings.Contains(m, "haiku"), strings.Contains(m, "mini"), strings.Contains(m, "flash"):
-		return 0.6
-	default:
-		return 1.0
-	}
+	return ActiveModelCatalog().ComputeSessionQuotaWeight(in)
 }
 
 // AttributeSessionQuotaShares distributes each account's observed positive quota
@@ -352,14 +314,10 @@ func groupDeltasByProvider(deltas map[int64]AccountQuotaDelta, sumByAcc map[int6
 }
 
 // multiProviderTool reports whether a tool's sessions may carry a model of any
-// provider: one of the known remote providers by prefix, or a local endpoint's
-// id as prefix (e.g. ep0/qwen4-35b-a3b on a local subscription).
+// provider, as declared in the catalog.
 func multiProviderTool(tool string) bool {
-	switch NormalizeToolAlias(tool) {
-	case "opencode", "pi", "dsh":
-		return true
-	}
-	return false
+	t, ok := ActiveModelCatalog().Tool(tool)
+	return ok && t.MultiProvider
 }
 
 // ResolveUsageSessionProvider determines which provider a usage session draws on,
