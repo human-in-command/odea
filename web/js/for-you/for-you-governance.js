@@ -8,16 +8,16 @@
  * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` modules.
  */
 
-import { ago, api, appendAll, clear, errorBox, h, navigate, span, now, copyText } from './core/core.js';
-import { displayName } from './sessions/sessions-pure.js';
-import { alertText } from './admin/logins-pure.js';
-import { tn, tp } from './i18n/i18n-pure.js';
+import { ago, api, appendAll, clear, errorBox, h, navigate, span, now, copyText } from '../core/core.js';
+import { displayName } from '../sessions/sessions-pure.js';
+import { alertText } from '../admin/logins-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import {
   requestAuthor, ageMinute, enrollmentReminder, enrollmentText, initials,
   forYouBadgeCount, pendingInviteView, gatewayProposalView, unapprovedRepositoryView,
 } from './for-you-pure.js';
-import { t } from './i18n/i18n.js';
-import { formatDiffValue, formatPreflightField, formatProjectAlertSummary } from './projects/repositories-pure.js';
+import { t } from '../i18n/i18n.js';
+import { formatDiffValue, formatPreflightField, formatProjectAlertSummary } from '../projects/repositories-pure.js';
 import {
   ptState, ptRemaining, updateForYouBadge, forYouSpaceBadge, forYouCorner,
   showForYouToast, authorHeader, authorSmall,

@@ -66,7 +66,7 @@ server/internal/app/worker_service_test.go	10.0.0.2
 server/internal/domain/projects_test.go	10.0.0.5
 
 # Synthetic RFC1918 IP shown in the first-login alert UI unit test.
-tests/front/pourtoi-628.test.mjs	10.0.0.4
+tests/front/for-you/for-you-parts-and-alerts.test.mjs	10.0.0.4
 
 # Synthetic 6-digit message IDs used in ACP turn-state unit tests.
 connector/internal/tools/gemini/acp_test.go	[msg 100001]

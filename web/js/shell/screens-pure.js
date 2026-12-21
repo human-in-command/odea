@@ -37,7 +37,7 @@ export const SCREENS = [
     id: 'pourtoi',
     route: '',
     formerRoutes: ['pourtoi', 'pour-toi', 'for-you'],
-    module: '../for-you.js',
+    module: '../for-you/for-you.js',
     titleKey: 'nav.pourtoi',
     ariaKey: 'nav.pourtoi',
     nav: true,

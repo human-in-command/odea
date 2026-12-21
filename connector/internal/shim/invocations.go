@@ -5,10 +5,9 @@ package shim
 // the other analyzes the structure of the script).
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
-
-	"odea/connector/internal/pyjson"
 )
 
 // SubagentReason: the reason for the refusal.
@@ -100,19 +99,46 @@ func AgoraSubcommand(argv []string) string {
 	return ""
 }
 
-// SubagentRefusal follows `refus_sous_agent`: the reason for the refusal if a
-// SUB-AGENT (`agent_id` in the input) runs a writing `odea` command; ""
-// otherwise. `isWrite(argv, nom)` judges the whole call (`odea bloc
-// lire` reads, `odea bloc ajouter` writes).
-func SubagentRefusal(data map[string]any, isWrite func(argv []string, name string) bool) string {
-	if data == nil || !pyjson.Truthy(data["agent_id"]) {
+type subagentToolInput struct {
+	Command string `json:"command"`
+}
+
+type subagentInput struct {
+	AgentID   any               `json:"agent_id"`
+	ToolName  string            `json:"tool_name"`
+	ToolInput subagentToolInput `json:"tool_input"`
+}
+
+func isTruthy(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case string:
+		return x != ""
+	case json.Number:
+		f, err := x.Float64()
+		return err != nil || f != 0
+	case int64:
+		return x != 0
+	case int:
+		return x != 0
+	case float64:
+		return x != 0
+	case []any:
+		return len(x) > 0
+	case []string:
+		return len(x) > 0
+	}
+	return true
+}
+
+func subagentRefusal(in subagentInput, isWrite func(argv []string, name string) bool) string {
+	if !isTruthy(in.AgentID) || in.ToolName != "Bash" {
 		return ""
 	}
-	if s, _ := data["tool_name"].(string); s != "Bash" {
-		return ""
-	}
-	input, _ := data["tool_input"].(map[string]any)
-	cmd, _ := input["command"].(string)
+	cmd := in.ToolInput.Command
 	if cmd == "" || !strings.Contains(cmd, command) {
 		return ""
 	}
@@ -122,4 +148,23 @@ func SubagentRefusal(data map[string]any, isWrite func(argv []string, name strin
 		}
 	}
 	return ""
+}
+
+// SubagentRefusal follows `refus_sous_agent`: the reason for the refusal if a
+// SUB-AGENT (`agent_id` in the input) runs a writing `odea` command; ""
+// otherwise. `isWrite(argv, nom)` judges the whole call (`odea bloc
+// lire` reads, `odea bloc ajouter` writes).
+func SubagentRefusal(data map[string]any, isWrite func(argv []string, name string) bool) string {
+	if data == nil {
+		return ""
+	}
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return ""
+	}
+	var in subagentInput
+	if json.Unmarshal(raw, &in) != nil {
+		return ""
+	}
+	return subagentRefusal(in, isWrite)
 }

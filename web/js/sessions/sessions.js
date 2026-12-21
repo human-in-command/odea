@@ -29,7 +29,7 @@ import { threadAAddStrip, handoffNoteStrip, handoffStrip, batchHandoffStrip, ren
 import { noHandoffCause, handoffBatch } from './handoff-pure.js';
 import { counter as autoCounter } from './auto-handoff-pure.js';
 import { isHibernatedSession, splitSessionTabs } from './warm-hibernate-pure.js';
-import { sessionsSilent } from '../for-you.js';
+import { sessionsSilent } from '../for-you/for-you.js';
 import { openNewThread } from '../participants/participants.js';
 import { missedTick } from '../core/core-pure.js';
 import { knownStates, readActivity, workingOnes } from '../activity/activity.js';

@@ -7,8 +7,6 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"odea/connector/internal/pyjson"
 )
 
 // pyRepr returns Python's `repr(s)` for a string: the usage messages quote
@@ -69,12 +67,14 @@ func pyPrintable(r rune) bool {
 	return unicode.IsGraphic(r) || unicode.IsPrint(r)
 }
 
+func pySpace(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f) }
+
 // pyInt follows Python's `int(text)` in base 10: surrounding blanks,
 // sign, underscores between digits. ASCII digits only (Python also accepts
 // decimal digits of other scripts: an accepted deviation). Returns an int64,
 // or a json.Number if the value overflows (Python has no limit).
 func pyInt(text string) (any, bool) {
-	t := strings.TrimFunc(text, pyjson.PySpace)
+	t := strings.TrimFunc(text, pySpace)
 	sign := ""
 	if t != "" && (t[0] == '+' || t[0] == '-') {
 		if t[0] == '-' {
@@ -108,7 +108,7 @@ func pyInt(text string) (any, bool) {
 	return json.Number(n.String()), true
 }
 
-func stripPy(s string) string { return strings.TrimFunc(s, pyjson.PySpace) }
+func stripPy(s string) string { return strings.TrimFunc(s, pySpace) }
 
 // negative: a negative number is a positional, not an option.
 func negative(t string) bool {

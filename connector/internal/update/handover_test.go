@@ -195,17 +195,24 @@ func TestFallbackReason(t *testing.T) {
 // in all versions up to 0.1.39 —, never the version of the binary. Only a
 // semver "version" field is one.
 func TestPingVersion(t *testing.T) {
+	type pingCase struct {
+		Code       int64    `json:"code,omitempty"`
+		Sortie     string   `json:"sortie,omitempty"`
+		Connecteur string   `json:"connecteur,omitempty"`
+		Signaux    []string `json:"signaux,omitempty"`
+		Version    any      `json:"version,omitempty"`
+	}
 	for _, c := range []struct {
 		name string
-		rep  map[string]any
+		rep  any
 		v    string
 	}{
-		{"l'Demo : 0.1.36 répond « 1 »", map[string]any{"code": int64(0), "sortie": "pong", "connecteur": "1", "signaux": []any{}}, ""},
-		{"0.1.39 : « 1 » et le signal arreter", map[string]any{"connecteur": "1", "signaux": []any{"arreter"}}, ""},
-		{"à partir de 0.1.40 : le champ version", map[string]any{"connecteur": "1", "version": "0.1.40"}, "0.1.40"},
-		{"une préversion", map[string]any{"connecteur": "1", "version": "0.1.40-essai.1"}, "0.1.40-essai.1"},
-		{"une compilation locale", map[string]any{"connecteur": "1", "version": "dev"}, ""},
-		{"un nombre", map[string]any{"version": int64(1)}, ""},
+		{"l'Demo : 0.1.36 répond « 1 »", pingCase{Code: 0, Sortie: "pong", Connecteur: "1", Signaux: []string{}}, ""},
+		{"0.1.39 : « 1 » et le signal arreter", pingCase{Connecteur: "1", Signaux: []string{"arreter"}}, ""},
+		{"à partir de 0.1.40 : le champ version", pingCase{Connecteur: "1", Version: "0.1.40"}, "0.1.40"},
+		{"une préversion", pingCase{Connecteur: "1", Version: "0.1.40-essai.1"}, "0.1.40-essai.1"},
+		{"une compilation locale", pingCase{Connecteur: "1", Version: "dev"}, ""},
+		{"un nombre", pingCase{Version: int64(1)}, ""},
 		{"socket muette", nil, ""},
 	} {
 		if v := PingVersion(c.rep); v != c.v {
