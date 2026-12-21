@@ -31,3 +31,16 @@ func TestSkeleton(t *testing.T) {
 		t.Error(m.System())
 	}
 }
+
+func TestLocalePathGuardUnderTesting(t *testing.T) {
+	m := LocalePath()
+	if _, ok := m.(testMachine); !ok {
+		t.Fatalf("LocalePath() under testing.Testing() returned %T, want testMachine", m)
+	}
+	if m.Service() != nil {
+		t.Errorf("Service() = %v, want nil under testing", m.Service())
+	}
+	if m.PointerPath() != nil {
+		t.Errorf("PointerPath() = %v, want nil under testing", m.PointerPath())
+	}
+}
