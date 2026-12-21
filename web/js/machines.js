@@ -25,7 +25,7 @@ import { contextMode } from './core/context-filter-pure.js';
 import { currentContextFilter } from './core/context-filter.js';
 import { readDispositions } from './core/layouts.js';
 import { machinesSheet } from './machines-pure.js';
-import { placeRepositories } from './repositories-pure.js';
+import { placeRepositories } from './projects/repositories-pure.js';
 import { missedTick } from './core/core-pure.js';
 import { pendingActions, restorable, sameSkip, sameSnapshot, snapshotOf,
   typingSkip } from './machines-view-pure.js';

@@ -6,8 +6,8 @@
  * Native ES module, no build tool; imported by repositories.js.
  */
 
-import { api, h } from './core/core.js';
-import { tp } from './i18n/i18n-pure.js';
+import { api, h } from '../core/core.js';
+import { tp } from '../i18n/i18n-pure.js';
 import {
   activeMandate,
   revokedMandates,
