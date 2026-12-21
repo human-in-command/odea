@@ -11,7 +11,7 @@ import {
 import {
   classifyPollMessages,
   createLocalMessage,
-} from '../../web/js/shortcuts-pure.js';
+} from '../../web/js/composer/shortcuts-pure.js';
 
 test('JEU_RAPIDE inclut 😘, 😂 et 🔥, recherche bisou et accepte tout émoji Unicode collé', () => {
   const rapides = QUICK_SET.map(([e]) => e);

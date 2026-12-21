@@ -11,8 +11,8 @@
  * No DOM or network dependency: testable by Node alone.
  */
 
-import { currentAppLanguage, tp } from './i18n/i18n-pure.js';
-import { parisParts } from './core/formats-pure.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { parisParts } from '../core/formats-pure.js';
 const PNG_KEY = 'odea:croquis';
 export const DEFAULT_CANVAS = [1080, 380];
 

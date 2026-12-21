@@ -8,7 +8,7 @@ import {
   canQuickReply,
   resolveReplyTarget,
   quickReplyState,
-} from '../../web/js/quote-pure.js';
+} from '../../web/js/composer/quote-pure.js';
 import { setAppLanguage, currentAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
 
 const staticPath = (rel) => fileURLToPath(new URL(`../../web/${rel}`, import.meta.url));
@@ -139,7 +139,7 @@ test('messages.js, thread.js, composer.js, and odea.css wire quick reply cleanly
     .map((rel) => fs.readFileSync(staticPath(rel), 'utf8')).join('\n');
   const threadSrc = ['js/thread.js', 'js/thread-composer.js']
     .map((rel) => fs.readFileSync(staticPath(rel), 'utf8')).join('\n');
-  const composerSrc = fs.readFileSync(staticPath('js/composer.js'), 'utf8');
+  const composerSrc = fs.readFileSync(staticPath('js/composer/composer.js'), 'utf8');
   const cssSrc = [staticPath('odea.css'), staticPath('css/thread-messages.css'), staticPath('css/reactions.css')]
     .map((p) => fs.readFileSync(p, 'utf8')).join('\n');
 

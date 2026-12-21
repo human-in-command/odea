@@ -10,7 +10,7 @@
 
 import { $, $$, afterAction, api, clear, errorBox, h } from './core/core.js';
 import { missedTick } from './core/core-pure.js';
-import { forPicker, lengthWarning } from './composer.js';
+import { forPicker, lengthWarning } from './composer/composer.js';
 import { deletable, deleteLabel, deletionPath, deletionQuestion, deletionRefusal } from './documents-pure.js';
 import { markdownFileName } from './download-pure.js';
 import { ptPost } from './for-you.js';

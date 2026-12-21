@@ -4,52 +4,52 @@
 // lists, tables, headings, separators).
 //
 // COMMAND (from the repository root):
-//   node tests/front/markdown.test.mjs
+//   node tests/front/composer/markdown-blocks.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
+const dossier = '../../../web/js/composer/';
 let M;
 try {
   M = await import(fileURLToPath(new URL(dossier + 'markdown-pure.js', import.meta.url)));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+} catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { echecs += 1; console.error(`FAIL: ${nom}\n  ${e.message}`); }
 }
 const A = (texte) => M.parseBlocks(texte.split('\n'));
 const p = (text) => ({ type: 'para', text });
 
 // -- quotes -------------------------------------------------------------
 
-cas('citation d’une ligne', () => {
+cas('single-line quote', () => {
   assert.deepEqual(A('> bonjour'), [{ type: 'quote', children: [p('bonjour')] }]);
 });
 
-cas('citation sur plusieurs lignes : une seule citation, un seul paragraphe, sans « > »', () => {
+cas('multi-line quote: single quote, single paragraph, without ">"', () => {
   assert.deepEqual(A('> première ligne\n> deuxième ligne\n> troisième'),
     [{ type: 'quote', children: [p('première ligne deuxième ligne troisième')] }]);
 });
 
-cas('« > » sans espace et indentation jusqu’à trois espaces', () => {
+cas('">" without space and indentation up to three spaces', () => {
   assert.deepEqual(A('>collé\n   > indenté'),
     [{ type: 'quote', children: [p('collé indenté')] }]);
 });
 
-cas('ligne « > » vide : sépare deux paragraphes de la citation', () => {
+cas('empty ">" line: separates two paragraphs inside a quote', () => {
   assert.deepEqual(A('> un\n>\n> deux'),
     [{ type: 'quote', children: [p('un'), p('deux')] }]);
 });
 
-cas('citation imbriquée « > > »', () => {
+cas('nested quote "> >"', () => {
   assert.deepEqual(A('> externe\n> > interne\n> > suite'),
     [{ type: 'quote', children: [p('externe'), { type: 'quote', children: [p('interne suite')] }] }]);
 });
 
-cas('citation contenant une liste, un titre', () => {
+cas('quote containing a list and a heading', () => {
   assert.deepEqual(A('> ## Titre\n> - a\n> - b'),
     [{ type: 'quote', children: [
       { type: 'heading', level: 2, text: 'Titre' },
@@ -57,15 +57,15 @@ cas('citation contenant une liste, un titre', () => {
         { text: 'a', children: [] }, { text: 'b', children: [] }] }] }]);
 });
 
-cas('suite paresseuse : une ligne sans « > » après une ligne de citation la prolonge', () => {
+cas('lazy continuation: a line without ">" after a quote line extends it', () => {
   assert.deepEqual(A('> début\nsuite'), [{ type: 'quote', children: [p('début suite')] }]);
 });
 
-cas('ligne vide : la citation se ferme, le paragraphe suivant est à part', () => {
+cas('blank line: quote closes, next paragraph is separate', () => {
   assert.deepEqual(A('> cité\n\nnormal'), [{ type: 'quote', children: [p('cité')] }, p('normal')]);
 });
 
-cas('un titre, un séparateur ou une puce après une citation la ferment', () => {
+cas('a heading, separator, or bullet after a quote closes it', () => {
   assert.deepEqual(A('> cité\n# T'), [{ type: 'quote', children: [p('cité')] }, { type: 'heading', level: 1, text: 'T' }]);
   assert.deepEqual(A('> cité\n---'), [{ type: 'quote', children: [p('cité')] }, { type: 'hr' }]);
   assert.deepEqual(A('> cité\n- puce'),
@@ -73,49 +73,49 @@ cas('un titre, un séparateur ou une puce après une citation la ferment', () =>
       { type: 'list', ordered: false, start: 1, items: [{ text: 'puce', children: [] }] }]);
 });
 
-cas('paragraphe puis citation sans ligne vide : le paragraphe est interrompu', () => {
+cas('paragraph then quote without blank line: paragraph is interrupted', () => {
   assert.deepEqual(A('avant\n> cité'), [p('avant'), { type: 'quote', children: [p('cité')] }]);
 });
 
-cas('« > » en milieu de ligne n’est pas une citation', () => {
+cas('">" in the middle of a line is not a quote', () => {
   assert.deepEqual(A('a > b'), [p('a > b')]);
 });
 
 // -- lists --------------------------------------------------------------
 
-cas('liste à puces simple', () => {
+cas('simple bullet list', () => {
   assert.deepEqual(A('- a\n- b\n* c'),
     [{ type: 'list', ordered: false, start: 1, items: [
       { text: 'a', children: [] }, { text: 'b', children: [] }, { text: 'c', children: [] }] }]);
 });
 
-cas('liste numérotée qui ne part pas de 1 garde son départ', () => {
+cas('numbered list not starting at 1 keeps its start index', () => {
   assert.deepEqual(A('3. a\n4. b'),
     [{ type: 'list', ordered: true, start: 3, items: [
       { text: 'a', children: [] }, { text: 'b', children: [] }] }]);
 });
 
-cas('texte d’un item coupé à la ligne suivante : un seul item', () => {
+cas('list item text wrapped onto next line: single item', () => {
   assert.deepEqual(A('1. premier élément qui\ncontinue ici\n2. deuxième'),
     [{ type: 'list', ordered: true, start: 1, items: [
       { text: 'premier élément qui continue ici', children: [] },
       { text: 'deuxième', children: [] }] }]);
 });
 
-cas('suite indentée d’un item, puce comme numéro', () => {
+cas('indented continuation of an item, bullet or numbered', () => {
   assert.deepEqual(A('- une puce\n  qui continue\n  encore\n- autre'),
     [{ type: 'list', ordered: false, start: 1, items: [
       { text: 'une puce qui continue encore', children: [] }, { text: 'autre', children: [] }] }]);
 });
 
-cas('suite après une sous-liste : prolonge le dernier item', () => {
+cas('continuation after a nested list: extends the last item', () => {
   assert.deepEqual(A('- a\n  - b\n  suite de b'),
     [{ type: 'list', ordered: false, start: 1, items: [
       { text: 'a', children: [{ type: 'list', ordered: false, start: 1, items: [
         { text: 'b suite de b', children: [] }] }] }] }]);
 });
 
-cas('listes imbriquées par l’indentation', () => {
+cas('nested lists by indentation', () => {
   assert.deepEqual(A('- a\n  - b\n- c'),
     [{ type: 'list', ordered: false, start: 1, items: [
       { text: 'a', children: [{ type: 'list', ordered: false, start: 1, items: [
@@ -123,43 +123,43 @@ cas('listes imbriquées par l’indentation', () => {
       { text: 'c', children: [] }] }]);
 });
 
-cas('puces puis numéros au même niveau : deux listes sœurs', () => {
+cas('bullets then numbers at the same level: two sibling lists', () => {
   const r = A('- a\n1. b');
   assert.equal(r.length, 2);
   assert.equal(r[0].ordered, false);
   assert.equal(r[1].ordered, true);
 });
 
-cas('une liste survit à une ligne vide entre deux items', () => {
+cas('a list survives a blank line between two items', () => {
   assert.deepEqual(A('- a\n\n- b'),
     [{ type: 'list', ordered: false, start: 1, items: [
       { text: 'a', children: [] }, { text: 'b', children: [] }] }]);
 });
 
-cas('ligne vide puis texte non-item : la liste se ferme, paragraphe à part', () => {
+cas('blank line then non-item text: list closes, separate paragraph', () => {
   assert.deepEqual(A('- a\n\ntexte'),
     [{ type: 'list', ordered: false, start: 1, items: [{ text: 'a', children: [] }] }, p('texte')]);
 });
 
-cas('un titre, un séparateur, une citation ou un tableau interrompent l’item', () => {
+cas('a heading, separator, quote, or table interrupts the item', () => {
   assert.deepEqual(A('- a\n## T').map((b) => b.type), ['list', 'heading']);
   assert.deepEqual(A('- a\n---').map((b) => b.type), ['list', 'hr']);
   assert.deepEqual(A('- a\n> q').map((b) => b.type), ['list', 'quote']);
   assert.deepEqual(A('- a\n| x | y |\n|---|---|\n| 1 | 2 |').map((b) => b.type), ['list', 'table']);
 });
 
-cas('`**gras**` en tête de ligne après un item : suite, pas une puce', () => {
+cas('`**bold**` at start of line after an item: continuation, not a bullet', () => {
   assert.deepEqual(A('- a\n**gras** suite'),
     [{ type: 'list', ordered: false, start: 1, items: [{ text: 'a **gras** suite', children: [] }] }]);
 });
 
 // -- paragraphs, headings, separators, tables ---------------------------
 
-cas('lignes d’un paragraphe recousues en une', () => {
+cas('paragraph lines joined into one', () => {
   assert.deepEqual(A('une ligne\nla suite\n\nautre'), [p('une ligne la suite'), p('autre')]);
 });
 
-cas('titres 1 à 3 ; #35 et #### n’en sont pas', () => {
+cas('headings 1 to 3; #35 and #### are not headings', () => {
   assert.deepEqual(A('# a\n## b\n### c'), [
     { type: 'heading', level: 1, text: 'a' }, { type: 'heading', level: 2, text: 'b' },
     { type: 'heading', level: 3, text: 'c' }]);
@@ -167,24 +167,24 @@ cas('titres 1 à 3 ; #35 et #### n’en sont pas', () => {
   assert.deepEqual(A('#### x'), [p('#### x')]);
 });
 
-cas('séparateurs --- *** ___ et « * * * » (pas une puce)', () => {
+cas('separators --- *** ___ and "* * *" (not a bullet)', () => {
   for (const s of ['---', '***', '___', '* * *', '- - -']) assert.deepEqual(A(s), [{ type: 'hr' }], s);
 });
 
-cas('tableau GFM : en-tête, alignements, lignes ; sépare du paragraphe suivant', () => {
+cas('GFM table: header, alignments, rows; separated from following paragraph', () => {
   assert.deepEqual(A('| a | b |\n|:--|--:|\n| 1 | 2 |\n\nfin'), [
     { type: 'table', head: ['a', 'b'], aligns: ['l', 'r'], rows: [['1', '2']] }, p('fin')]);
 });
 
-cas('cellule avec \\| protégé', () => {
+cas('cell with escaped \\|', () => {
   const t = A('| a |\n|---|\n| x\\|y |')[0];
   assert.deepEqual(t.rows, [['x|y']]);
 });
 
-cas('texte vide et lignes vides : rien', () => {
+cas('empty text and blank lines: nothing', () => {
   assert.deepEqual(A(''), []);
   assert.deepEqual(A('\n\n'), []);
 });
 
-console.log(`${n - echecs}/${n} cas`);
+console.log(`${n - echecs}/${n} cases`);
 if (echecs) process.exit(1);

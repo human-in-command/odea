@@ -9,11 +9,11 @@
 
 import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessionName,
   now } from './core/core.js';
-import { lengthWarning, forPicker, presetsBus, loadPresets } from './composer.js';
-import { MESSAGE_MAX, messageLimitErrorText, messageTooLong } from './message-length-pure.js';
-import { presetsPanel } from './presets-ui.js';
+import { lengthWarning, forPicker, presetsBus, loadPresets } from './composer/composer.js';
+import { MESSAGE_MAX, messageLimitErrorText, messageTooLong } from './composer/message-length-pure.js';
+import { presetsPanel } from './composer/presets-ui.js';
 import { bindMenu } from './core/menu.js';
-import { PROGRESS_CHECK, placePresets } from './shortcuts-pure.js';
+import { PROGRESS_CHECK, placePresets } from './composer/shortcuts-pure.js';
 import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, markRead, newPill, pin,
   foldedSection } from './thread.js';
 import { classifyThreads } from './thread-sections-pure.js';

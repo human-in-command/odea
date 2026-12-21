@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { QUOTABLE_SELECTOR } from '../../web/js/quote-pure.js';
+import { QUOTABLE_SELECTOR } from '../../web/js/composer/quote-pure.js';
 
 const WEB = new URL('../../web/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, WEB), 'utf8');

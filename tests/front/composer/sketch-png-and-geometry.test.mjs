@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {
   crc32, extractPngChunk, injectPngChunk, smoothPoints,
   sketchName, normalizeScene, touchObject,
-} from '../../web/js/sketch-pure.js';
-import { singleAttachment, carrierSummary, noCarrierText } from '../../web/js/attachments-pure.js';
+} from '../../../web/js/composer/sketch-pure.js';
+import { singleAttachment, carrierSummary, noCarrierText } from '../../../web/js/attachments-pure.js';
 
 function pngMinimal() {
   const sig = [137, 80, 78, 71, 13, 10, 26, 10];
@@ -30,8 +30,8 @@ function pngMinimal() {
   ]));
 }
 
-describe('sketch-pure (chunk PNG bi-couche, lissage et gomme par objet)', () => {
-  it('injecte et relit sans perte la scène UTF-8 dans un chunk PNG iTXt', () => {
+describe('sketch-pure (two-layer PNG chunk, smoothing, and per-object eraser)', () => {
+  it('injects and reads back the UTF-8 scene losslessly in a PNG iTXt chunk', () => {
     const base = pngMinimal();
     assert.equal(extractPngChunk(base), null);
 
@@ -52,7 +52,7 @@ describe('sketch-pure (chunk PNG bi-couche, lissage et gomme par objet)', () => 
     assert.deepEqual(extractPngChunk(reEnrichi), scene2);
   });
 
-  it('lisse les micro-tremblements de souris et détecte le clic de gomme par objet', () => {
+  it('smooths pointer micro-jitter and detects per-object eraser clicks', () => {
     const pts = smoothPoints([[10, 10], [10.5, 10.3], [11, 10.4], [30, 25], [30.2, 25.1], [60, 40]]);
     assert.deepEqual(pts, [[10, 10], [30, 25], [60, 40]]);
 
@@ -69,7 +69,7 @@ describe('sketch-pure (chunk PNG bi-couche, lissage et gomme par objet)', () => 
     assert.match(sketchName(new Date('2026-11-22T08:45:12Z')), /^croquis-2026-11-22-\d{6}\.png$/);
   });
 
-  it('masque les lignes [croquis] pour Emma dans l’UI tout en gardant pieceSeule', () => {
+  it('hides [croquis] lines in the UI while preserving singleAttachment', () => {
     const contenu = [
       '1 pièce jointe : croquis-2026-11-22-094512.png (34 Ko, image/png) — `odea piece 2517 2215`',
       '  [croquis] Toile 960×540 — 1 cadre, 1 flèche :',
