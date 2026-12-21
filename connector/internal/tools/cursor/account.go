@@ -7,6 +7,7 @@ package cursor
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -16,7 +17,6 @@ import (
 
 	"odea/connector/internal/config"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -102,6 +102,15 @@ func keySegment(s string) string {
 	return out
 }
 
+type cursorAboutResponse struct {
+	SubscriptionTier string `json:"subscriptionTier"`
+}
+
+func isJSONObject(b []byte) bool {
+	trimmed := bytes.TrimSpace(b)
+	return len(trimmed) > 0 && trimmed[0] == '{'
+}
+
 // ReadAccount: the account, from the JSON outputs of `status` and `about`.
 // ErrNotLoggedIn if the CLI says it is not; another error if an output is
 // unreadable. Pure.
@@ -109,30 +118,33 @@ func ReadAccount(status, about []byte) (*Account, error) {
 	if bytes.Contains(status, []byte("Authentication required")) {
 		return nil, ErrNotLoggedIn
 	}
-	v, err := pyjson.Load(status)
-	s := pyjson.Obj(v)
-	if err != nil || s == nil {
+	var s cursorStatusResponse
+	if !isJSONObject(status) || json.Unmarshal(status, &s) != nil {
 		return nil, errors.New("cursor-agent status: unreadable output")
 	}
-	if co, _ := s.Get("isAuthenticated").(bool); !co {
+	if s.IsAuthenticated == nil || !*s.IsAuthenticated {
 		return nil, ErrNotLoggedIn
 	}
-	u := pyjson.Obj(s.Get("userInfo"))
 	c := &Account{}
-	c.Team, _ = u.Get("teamName").(string)
-	c.Email, _ = u.Get("email").(string)
-	c.TeamID = u.Get("teamId") != nil
-	if id, ok := pyjson.Int(u.Get("userId")); ok {
-		c.User = strconv.FormatInt(id, 10)
-	} else if s, ok := u.Get("userId").(string); ok {
-		c.User = s
+	if s.UserInfo != nil {
+		c.Team = s.UserInfo.TeamName
+		c.Email = s.UserInfo.Email
+		tid := bytes.TrimSpace(s.UserInfo.TeamID)
+		c.TeamID = len(tid) > 0 && string(tid) != "null"
+		if id, ok := rawInt64(s.UserInfo.UserID); ok {
+			c.User = strconv.FormatInt(id, 10)
+		} else {
+			var uid string
+			if json.Unmarshal(s.UserInfo.UserID, &uid) == nil {
+				c.User = uid
+			}
+		}
 	}
-	a, err := pyjson.Load(about)
-	ab := pyjson.Obj(a)
-	if err != nil || ab == nil {
+	var ab cursorAboutResponse
+	if !isJSONObject(about) || json.Unmarshal(about, &ab) != nil {
 		return nil, errors.New("cursor-agent about: unreadable output")
 	}
-	c.Subscription, _ = ab.Get("subscriptionTier").(string)
+	c.Subscription = ab.SubscriptionTier
 	if strings.TrimSpace(c.Subscription) == "" {
 		return nil, errors.New("cursor-agent about: subscription missing")
 	}

@@ -425,7 +425,7 @@ func appendAnswered(out, sid string, msgs []sessionMessage, text string) {
 		_, _ = w.WriteString(line + "\n")
 	}
 	if text != "" {
-		b, _ := json.Marshal(map[string]any{"type": "odea_text", "sessionID": sid, "part": map[string]string{"text": text}})
+		b, _ := json.Marshal(odeaEvent{Type: "odea_text", SessionID: sid, Part: odeaEventPart{Text: text}})
 		_, _ = w.WriteString(string(b) + "\n")
 	}
 	_, _ = w.WriteString(`{"type":"odea_entered_done"}` + "\n")

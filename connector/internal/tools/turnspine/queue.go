@@ -13,7 +13,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/deliveries"
-	"odea/connector/internal/pyjson"
 )
 
 // Entry: one queued message.
@@ -181,15 +180,8 @@ func (q *Queue[C]) appendEnteredLocked(id string) {
 
 // Deliver: contract.Delivery — queue one message (deduplicated by id).
 func (q *Queue[C]) Deliver(text string, msg map[string]any) error {
-	id, thread := "", ""
-	if msg != nil {
-		if v, ok := msg["id"]; ok && pyjson.Truthy(v) {
-			id = pyjson.Str(v)
-		}
-		if v, ok := msg["fil"]; ok && pyjson.Truthy(v) {
-			thread = pyjson.Str(v)
-		}
-	}
+	id := TruthyString(msg["id"])
+	thread := TruthyString(msg["fil"])
 	if id != "" && AlreadyAcked(q.hooks, q.key, id) {
 		q.mu.Lock()
 		if q.acked == nil {
