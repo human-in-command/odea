@@ -225,7 +225,7 @@ test('UI controllers and CSS tokens wire warm hibernation cleanly', () => {
   assert.match(sess, /hibernatedTable/);
   assert.match(sess, /ss-hib-badge/);
 
-  const ppl = readFileSync(web('js/participants.js'), 'utf8');
+  const ppl = readFileSync(web('js/participants/participants.js'), 'utf8');
   // The badge goes through the predicate that lets a session which will not answer
   // for now show its reason instead (#895).
   assert.match(ppl, /showsHibernatedBadge/);

@@ -5,7 +5,7 @@
  * /api/v3/ui/threads/{id}/leave `{raison}`; without it the server answers 422
  * `raison_requise`.
  *
- * Pure logic (neither DOM nor network): unit tests in tests/front/depart-534.test.mjs.
+ * Pure logic (neither DOM nor network): unit tests in tests/front/participants/departure-reason.test.mjs.
  */
 
 // @ts-check

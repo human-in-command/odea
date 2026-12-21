@@ -10,15 +10,15 @@
  * shared context object.
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { api, clear, h, toolName } from './core/core.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { api, clear, h, toolName } from '../core/core.js';
 import { offerModelSubscription } from './agent-address-pure.js';
 import { launchRefusalText } from './spawn-refusal-pure.js';
 import {
   autoLaunchRole, chosenModelLabel, creationModel, currentIndex, includeAutoDraft,
   initialModel, launchSelectionFields, listText, modelCatalog, pickerKey,
   regroupModelsByBase, toolLabel,
-} from './machines-pure.js';
+} from '../machines-pure.js';
 
 let lineNumber = 0;
 let cacheQuotas = { lu: 0, comptes: [] };

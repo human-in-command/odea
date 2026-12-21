@@ -19,7 +19,7 @@ const table = (file, opening) => {
   const from = src.indexOf(opening);
   return src.slice(from, src.indexOf('\n};', from));
 };
-const strokes = table('js/participants-gauge.js', 'const TOOL_STROKES = {');
+const strokes = table('js/participants/participants-gauge.js', 'const TOOL_STROKES = {');
 const marks = table('js/tool-icons.js', 'const DRAWINGS = {');
 const hasOwn = (block, key) => new RegExp(`(?:^|\\n)\\s*'${key}'\\s*:|(?:^|\\n)\\s*${key}\\s*:`).test(block);
 

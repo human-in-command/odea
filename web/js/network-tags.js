@@ -10,7 +10,7 @@
 
 import { $, appendAll, clear, doSessionName, h, sessionState } from './core/core.js';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.js';
-import { GAUGE_THRESHOLD, measureAge } from './participants.js';
+import { GAUGE_THRESHOLD, measureAge } from './participants/participants.js';
 import { activitySession } from './activity/activity.js';
 import { backgroundJob } from './network-session-state.js';
 import { contextText, measureState } from './sessions-pure.js';
@@ -20,7 +20,7 @@ import { detailsSession } from './network-tips.js';
 import { duration, kTokens, knownState, tokensPerHourText } from './activity/activity-pure.js';
 import { graph } from './network-graph.js';
 import { liveContextMetrics, showsHibernatedBadge } from './warm-hibernate-pure.js';
-import { modelPill } from './model-pure.js';
+import { modelPill } from './participants/model-pure.js';
 import { paletteScene } from './network-palette.js';
 import { passes } from './network-sieve.js';
 import { repoG5 } from './network-g5-facts.js';

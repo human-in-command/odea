@@ -10,15 +10,15 @@
  * shared context object.
  */
 
-import { noticeText, tp } from './i18n/i18n-pure.js';
-import { api, clear, h, hasRepo, HUMAN_TYPE, doSessionName, toolName } from './core/core.js';
+import { noticeText, tp } from '../i18n/i18n-pure.js';
+import { api, clear, h, hasRepo, HUMAN_TYPE, doSessionName, toolName } from '../core/core.js';
 import { formatAgentAddress } from './agent-address-pure.js';
-import { working } from './activity/activity.js';
+import { working } from '../activity/activity.js';
 import {
   agentName, approvalBody, approvalRequested, connectedMachineBlockerLine, filterCards, footerText,
   inviteCards as cardsGuest, launchSentence, missingRefusal, noSessionFold,
   sessionInitials, splitSessionsByRepo,
-} from './machines-pure.js';
+} from '../machines-pure.js';
 import { exhaustedRefusal } from './participant-picker-models.js';
 import { launchRefusalText } from './spawn-refusal-pure.js';
 

@@ -72,7 +72,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { briefLabel, sessionLevelInfo } from './model-pure.js';
+import { briefLabel, sessionLevelInfo } from './participants/model-pure.js';
 import { canonicalAccountName } from './account-quota-pure.js';
 
 const RE_EFFORT_SUFFIX = /-(low|medium|high|xhigh|max)$/i;

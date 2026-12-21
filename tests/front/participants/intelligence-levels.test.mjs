@@ -4,17 +4,17 @@
 // session with its exact model + effort hover tooltip. The wiring of the participant badge and of the
 // plans "Intelligence levels" summary is checked at source level, like i18n.test.mjs does.
 //
-// COMMAND (from the repository root): node --test tests/front/intelligence-levels.test.mjs
+// COMMAND (from the repository root): node --test tests/front/participants/intelligence-levels.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { COGNITIVE_TIERS, cognitiveTierRank, cognitiveTierOfRank, cognitiveTierForSession } from '../../web/js/model-selection-pure.js';
-import { DICT, setAppLanguage, translate } from '../../web/js/i18n/i18n-pure.js';
+import { COGNITIVE_TIERS, cognitiveTierRank, cognitiveTierOfRank, cognitiveTierForSession } from '../../../web/js/participants/model-selection-pure.js';
+import { DICT, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.js';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 
 // A model-selection view as served by GET /api/v3/ui/model-selection.
 const SELECTION = {
@@ -163,7 +163,7 @@ test('the new i18n keys hold their EN/FR parity', () => {
 });
 
 test('the participant card wires the tier badge and its hover tooltip', () => {
-  const src = readFileSync(STATIC + 'js/participants.js', 'utf8');
+  const src = readFileSync(STATIC + 'js/participants/participants.js', 'utf8');
   // the badge resolves through the pure helper, from the arbitration view (60 s cache)
   assert.match(src, /import \{ cognitiveTierForSession \} from '\.\/model-selection-pure\.js'/);
   assert.match(src, /api\('GET', '\/api\/v3\/ui\/model-selection'\)/);

@@ -10,20 +10,20 @@ import {
   resolveModelInCatalog,
   modelSelectionAccountSummary,
   modelSelectionScopeLabel,
-} from '../../web/js/model-selection-pure.js';
-import { currentAppLanguage, setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
-import { eventRendering } from '../../web/js/events/events-pure.js';
+} from '../../../web/js/participants/model-selection-pure.js';
+import { currentAppLanguage, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { eventRendering } from '../../../web/js/events/events-pure.js';
 
 const NOW = Date.parse('2026-11-23T21:00:00Z');
 
-test('vocabulaire des 5 rôles d’arbitrage', () => {
+test('vocabulary of the 5 arbitration roles', () => {
   assert.deepEqual(
     MODEL_SELECTION_ROLES.map((r) => [r.rang, r.libelle]),
     [[10, 'Basique'], [20, 'Standard'], [30, 'Avancé'], [40, 'Expert'], [50, 'Ultime']],
   );
 });
 
-test('lissage clef de base ↔ identifiant de catalogue', () => {
+test('base key normalization <-> catalog identifier', () => {
   const cat = [
     { id: 'gemini-4-neon-low' },
     { id: 'gemini-4-neon-medium', default: true },
@@ -48,7 +48,7 @@ test('lissage clef de base ↔ identifiant de catalogue', () => {
   assert.equal(resolveModelInCatalog('inconnu', cat), '');
 });
 
-test('échéances courtes de remise à zéro', () => {
+test('short reset due dates', () => {
   assert.equal(shortDueDate('2026-11-23T21:45:00Z', NOW), '45\u00a0min');
   assert.equal(shortDueDate('2026-11-23T23:30:00Z', NOW), '2h30');
   assert.equal(shortDueDate('2026-11-25T21:00:00Z', NOW), '2\u00a0j');
@@ -61,7 +61,7 @@ test('échéances courtes de remise à zéro', () => {
   assert.equal(rem.dans, '7\u00a0j');
 });
 
-test('cartes de rôles, saturation rang 40 et repli', () => {
+test('role cards, rank 40 saturation and fallback', () => {
   const vue = {
     tool_accounts: [
       { provider: 'anthropic', label: 'Claude', filling: 100, saturated: true, windows: [] },
@@ -99,7 +99,7 @@ test('cartes de rôles, saturation rang 40 et repli', () => {
   assert.equal(cps[1].remise.dans, '7\u00a0j');
 });
 
-test('trace d’arbitrage rendue dans la ligne de relais', () => {
+test('arbitration trace rendered in the handoff line', () => {
   const g = eventRendering({
     kind: 'system',
     event: 'invited',
@@ -134,7 +134,7 @@ test('modelSelectionRoleCards prefers explicit target.tool over provider fallbac
   assert.equal(coord.disponible, true);
 });
 
-test('une carte sans offre sur ce poste ne nomme aucun modèle étranger (#1039)', () => {
+test('a card with no offer on this machine names no foreign model', () => {
   const view = {
     levels: {
       40: { role: 'expert', model: 'claude-fable-5-2', tool_account: 'anthropic', tool: 'claude-code', filling: 12, saturated: false, explanation: 'claude-fable-5-2 (anthropic)' },

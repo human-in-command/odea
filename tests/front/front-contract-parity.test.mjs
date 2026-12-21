@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { presenceLine, isGatewayParticipant } from '../../web/js/guest-presence-pure.js';
+import { presenceLine, isGatewayParticipant } from '../../web/js/participants/guest-presence-pure.js';
 import { secretState } from '../../web/js/messages/secret-pure.js';
 import { bubble, whoText } from '../../web/js/messages/reactions-pure.js';
 

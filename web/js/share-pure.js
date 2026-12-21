@@ -18,7 +18,7 @@
  */
 
 /** "Essai › Recette"; '' without a team. */
-import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from './agent-name-pure.js';
+import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from './participants/agent-name-pure.js';
 export function teamLabel(sharing) {
   const t = sharing && sharing.team;
   return t ? [t.organization, t.name].filter(Boolean).join(' › ') : '';

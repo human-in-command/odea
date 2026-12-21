@@ -1,5 +1,5 @@
 // The session level / model pill, pure logic (neither DOM nor network:
-// tests/front/modele-pur-159.test.mjs).
+// tests/front/participants/model-pill.test.mjs).
 //
 // ONE writing rule, wherever the human reads the tier/model of a session:
 //   - when the Odea cognitive level is known (basic / standard / advanced / expert / max),
@@ -43,7 +43,7 @@
  * @property {string} titre
  */
 
-import { tp } from './i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 
 /**
  * The identifier of a model without its effort level: the connector sometimes returns

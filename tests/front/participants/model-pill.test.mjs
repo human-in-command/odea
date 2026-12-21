@@ -1,11 +1,11 @@
 // Pure tests: the writing rule of the "model · effort" pill.
-//   node --test tests/front/modele-pur-159.test.mjs
+//   node --test tests/front/participants/model-pill.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { briefLabel, modelPill, sessionLevelInfo } from '../../web/js/model-pure.js';
-import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
+import { briefLabel, modelPill, sessionLevelInfo } from '../../../web/js/participants/model-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
-test('le libellé court : Claude en « Famille x.y », le reste au dernier segment', () => {
+test('short label: Claude as "Family x.y", others at last segment', () => {
   assert.equal(briefLabel('claude-sonnet-5-5'), 'Sonnet 5.5');
   assert.equal(briefLabel('claude-opus-5-5'), 'Opus 5.5');
   assert.equal(briefLabel('claude-opus-5-5-fast'), 'Opus 5.5 Fast');
@@ -16,7 +16,7 @@ test('le libellé court : Claude en « Famille x.y », le reste au dernier segme
   assert.equal(briefLabel(null), '');
 });
 
-test('modèle puis effort connu', () => {
+test('model with known effort', () => {
   const p = modelPill('claude-sonnet-5-5', { level: 'medium', source: 'metric' });
   assert.equal(p.texte, 'Sonnet 5.5 · medium');
   assert.equal(p.effort, 'medium');
@@ -29,7 +29,7 @@ test('modèle puis effort connu', () => {
   assert.equal(modelPill('gemini-4-carbon-medium', { level: 'medium', source: 'metric' }).texte, 'Carbon 4 · medium');
 });
 
-test('effort inconnu : le modèle seul, jamais « défaut de l’outil »', () => {
+test('unknown effort: model only, never "tool default"', () => {
   for (const e of [null, undefined, {}, { level: '' }]) {
     const p = modelPill('claude-opus-5-5', e);
     assert.equal(p.texte, 'Opus 5.5');
@@ -38,17 +38,17 @@ test('effort inconnu : le modèle seul, jamais « défaut de l’outil »', () =
   }
 });
 
-test('sans modèle : rien', () => {
+test('without model: nothing', () => {
   assert.equal(modelPill(null, { level: 'high' }), null);
   assert.equal(modelPill('', null), null);
 });
 
-test('libelleModele (puces, camemberts « Par modèle ») dit comme la pastille', async () => {
+test('modelLabel (chips, "By model" pie charts) matches the pill', async () => {
   // core.js pulls the DOM: the delegation is checked in its source.
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../../web/js/core/core.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../../../web/js/core/core.js', import.meta.url), 'utf8');
   assert.match(src, /export function modelLabel\(m\) \{ return briefLabel\(m\); \}/);
-  const { baseModel } = await import('../../web/js/model-pure.js');
+  const { baseModel } = await import('../../../web/js/participants/model-pure.js');
   assert.equal(baseModel('claude-sonnet-5-5-medium'), 'claude-sonnet-5-5');
   assert.equal(baseModel('claude-opus-5-5-fast'), 'claude-opus-5-5-fast');
   // catalog entries keep their declared label
@@ -104,7 +104,7 @@ test('resolved Odea level replaces raw model · effort on the pill, keeping deta
 
 test('all session pill surfaces pass the resolved Odea level to modelBadge / modelPill', async () => {
   const { readFileSync } = await import('node:fs');
-  const read = (rel) => readFileSync(new URL(`../../web/js/${rel}`, import.meta.url), 'utf8');
+  const read = (rel) => readFileSync(new URL(`../../../web/js/${rel}`, import.meta.url), 'utf8');
 
   assert.match(read('core/core.js'), /export function modelBadge\(model, effort, level = null\)/);
   assert.match(read('core/core.js'), /class: 'tag modele ppl-niveau'/);
@@ -117,7 +117,7 @@ test('all session pill surfaces pass the resolved Odea level to modelBadge / mod
   assert.match(read('network-tags.js'), /modelPill\(s\.model \|\| \(m && m\.model\), s\.effort, s\)/);
   // Usage exploration sessions render the unified model/level pill via modelPill.
   assert.match(read('usage-explore-sessions.js'), /modelPill\(s\.model,.*s\.level\)/);
-  assert.match(read('participants.js'), /tier \|\| modelBadge\(p\.model, p\.effort, p\)/);
+  assert.match(read('participants/participants.js'), /tier \|\| modelBadge\(p\.model, p\.effort, p\)/);
   assert.match(read('thread.js'), /p\.model, p\.effort, p\.level/);
 });
 

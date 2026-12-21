@@ -10,10 +10,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { compactLaunchAccountSummary, launchAccountChip } from '../../web/js/model-selection-pure.js';
-import { DICT } from '../../web/js/i18n/i18n-pure.js';
+import { compactLaunchAccountSummary, launchAccountChip } from '../../../web/js/participants/model-selection-pure.js';
+import { DICT } from '../../../web/js/i18n/i18n-pure.js';
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const NOW = Date.parse('2026-11-23T21:00:00Z');
 
 test('compactLaunchAccountSummary deduplicates providers regardless of case', () => {
@@ -68,14 +68,14 @@ test('launchAccountChip renders a saturated account without a reading', () => {
 });
 
 test('participant-picker-dom.js folds the manual tool/model picker behind a closed details', () => {
-  const js = readFileSync(`${ROOT}web/js/participant-picker-dom.js`, 'utf8');
+  const js = readFileSync(`${ROOT}web/js/participants/participant-picker-dom.js`, 'utf8');
   assert.ok(js.includes("'fp-manual-override'"), 'the manual override is a <details class="fp-manual-override">');
   assert.ok(js.includes("tp('cp.manual_override')"), 'its summary uses the i18n key cp.manual_override');
 });
 
 test('participant-picker-launch.js and -ui.js keep the arbitration level as the source of truth', () => {
-  const js = readFileSync(`${ROOT}web/js/participant-picker-launch.js`, 'utf8');
-  const ui = readFileSync(`${ROOT}web/js/participant-picker-launch-ui.js`, 'utf8');
+  const js = readFileSync(`${ROOT}web/js/participants/participant-picker-launch.js`, 'utf8');
+  const ui = readFileSync(`${ROOT}web/js/participants/participant-picker-launch-ui.js`, 'utf8');
   assert.ok(ui.includes('compactLaunchAccountSummary'), 'the banner uses the compact, deduplicated chips');
   assert.ok(/function ensureToolValid\(\) \{\s*\/\/ A chosen arbitration level/.test(js),
     'ensureToolValid preserves a chosen level across project or machine changes');

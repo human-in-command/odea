@@ -23,7 +23,7 @@ import { followIslands } from './network-follow.js';
 import { graph } from './network-graph.js';
 import { labelSet, resolveTags, resolveTagsG5, viewTag } from './network-tags.js';
 import { linkMaterial, updateGlows } from './network-links.js';
-import { presenceHaloOpacity } from './human-presence-pure.js';
+import { presenceHaloOpacity } from './participants/human-presence-pure.js';
 import { rendered } from './network-renders.js';
 import { setColumn } from './network-g5.js';
 import { setTitlesIslets, updateTitlesIslets } from './network-islets.js';

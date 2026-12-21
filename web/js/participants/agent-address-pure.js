@@ -4,7 +4,7 @@
  * `machine · tool · subscription · model` together with its session identifier.
  *
  * Pure module (no DOM, no network, no browser globals); tested by
- * `tests/front/agent-address.test.mjs`.
+ * `tests/front/participants/agent-address.test.mjs`.
  */
 
 // @ts-check
@@ -78,7 +78,7 @@
  * @property {OfferAccount[]} [accounts]
  */
 
-import { OUTILS, providerName, toolDisplayName } from './core/outils.js';
+import { OUTILS, providerName, toolDisplayName } from '../core/outils.js';
 import { briefLabel } from './model-pure.js';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from './agent-name-pure.js';
 

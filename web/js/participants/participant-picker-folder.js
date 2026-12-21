@@ -4,10 +4,10 @@
  * Native ES module, no build tool; wired through the shared context object.
  */
 
-/** @template {keyof import('../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../tests/front/types/api.generated.js').Reply<R>} Reply */
-import { tp } from './i18n/i18n-pure.js';
-import { api, clear, h } from './core/core.js';
-import { machineForRepo } from './machines-pure.js';
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+import { tp } from '../i18n/i18n-pure.js';
+import { api, clear, h } from '../core/core.js';
+import { machineForRepo } from '../machines-pure.js';
 
 function buildFolderBrowserDom() {
   const pathNav = h('span', { class: 'lc-nav-path' });

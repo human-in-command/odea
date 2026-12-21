@@ -6,11 +6,11 @@
  * Native ES module, no build tool; leaf module re-exported by `participants.js`.
  */
 
-import { ago, h, parse, when } from './core/core.js';
-import { tp } from './i18n/i18n-pure.js';
-import { decimalMark } from './core/formats-pure.js';
-import { GAUGE_THRESHOLD } from './sessions-pure.js';
-import { toolOf } from './network-pure.js';
+import { ago, h, parse, when } from '../core/core.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { decimalMark } from '../core/formats-pure.js';
+import { GAUGE_THRESHOLD } from '../sessions-pure.js';
+import { toolOf } from '../network-pure.js';
 
 // -- context gauge -----------------------------------------------------------------------
 //

@@ -589,7 +589,7 @@ test('unit: freeSuffixParsingHits catches :free/-free parsing but not class name
 });
 
 const FROZEN_FREE_SUFFIX_PARSING = {
-  'web/js/model-pure.js': 2,
+  'web/js/participants/model-pure.js': 2,
 };
 
 test('guardrail 7: :free/-free suffix parsing never exceeds the frozen counts', () => {

@@ -14,7 +14,7 @@ import { appEl, current, docRef, showLock, threadId } from '../shell/state.js';
 import { mergeScopes, actionScope, affectedViews } from './change-pure.js';
 import { probeDelay, actionFailure, unavailable, bannerText } from './reconnect-pure.js';
 import { createReader, formatApiError, recordServerClock } from './core-pure.js';
-import { briefLabel, modelPill } from '../model-pure.js';
+import { briefLabel, modelPill } from '../participants/model-pure.js';
 import { recordCallFront } from './telemetry.js';
 import { loadFilter, withContextParam } from './context-filter-pure.js';
 

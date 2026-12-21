@@ -9,7 +9,7 @@
  * "fallback", the interface translates the neutral label in the active UI
  * language ("agent de <personne> · <outil>" / "agent of <person> · <tool>").
  *
- * Pure logic (no DOM, no network): tested in tests/front/agent-public-name.test.mjs.
+ * Pure logic (no DOM, no network): tested in tests/front/participants/agent-public-name.test.mjs.
  */
 
 // @ts-check
@@ -40,7 +40,7 @@
  * @property {string} [author_ref]
  */
 
-import { tp } from './i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 
 const TOOL_LABELS = Object.freeze({
   'claude-code': 'Claude Code',

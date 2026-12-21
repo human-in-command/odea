@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { briefLabel, modelPill } from '../../web/js/model-pure.js';
+import { briefLabel, modelPill } from '../../web/js/participants/model-pure.js';
 import { threadSessionItems } from '../../web/js/session-actions-pure.js';
 import { layerPath, refFromPath, validRef } from '../../web/js/documents-screen-pure.js';
 import { eventRendering } from '../../web/js/events/events-pure.js';
