@@ -75,7 +75,7 @@ func (a *Agent) prepareMCP(folder string) ([][2]string, error) {
 	}
 	ours := false
 	if mcpconf.FilePresent(path) {
-		doc, err := mcpconf.ReadObject(path)
+		doc, err := mcpconf.ReadCursorDoc(path)
 		if err != nil || !isOurMCP(doc) {
 			a.journal("mcp %s: .cursor/mcp.json already present, not translated", folder)
 			return nil, nil
@@ -95,7 +95,7 @@ func (a *Agent) prepareMCP(folder string) ([][2]string, error) {
 	}
 	doc, env, notes2 := mcpconf.TranslateCursor(pr.Servers, resolvedSet, nil)
 	notes := append(append([]string(nil), pr.Notes...), notes2...)
-	if len(serversOf(doc)) == 0 && !ours {
+	if len(doc.Servers) == 0 && !ours {
 		for _, n := range notes {
 			a.journal("mcp %s : %s", folder, n)
 		}
@@ -125,15 +125,6 @@ func (a *Agent) prepareMCP(folder string) ([][2]string, error) {
 
 // isOurMCP: any non-empty mark is ours, including legacy pre-0.4.0 "agoraMcp",
 // so that files written by an earlier connector are still recognized.
-func isOurMCP(doc map[string]any) bool {
-	if s, _ := doc[mcpMarkKey].(string); s != "" {
-		return true
-	}
-	s, _ := doc["agoraMcp"].(string)
-	return s != ""
-}
-
-func serversOf(doc map[string]any) map[string]any {
-	m, _ := doc["mcpServers"].(map[string]any)
-	return m
+func isOurMCP(doc mcpconf.CursorDoc) bool {
+	return doc.Mark != "" || doc.LegacyMark != ""
 }

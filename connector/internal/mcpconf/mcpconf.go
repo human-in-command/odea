@@ -217,18 +217,14 @@ func activeEntryNames(doc projectFileJSON) []string {
 }
 
 // Parse extracts active MCP server definitions from a Claude Code `.mcp.json`
-// document. Entries with `"disabled": true` are skipped silently; malformed or
-// unsupported entries are reported in notes. Pure boundary adapter.
-func Parse(doc map[string]any) ([]Server, []string) {
-	if doc == nil {
-		return nil, nil
-	}
-	b, err := json.Marshal(doc)
-	if err != nil {
+// JSON document. Entries with `"disabled": true` are skipped silently; malformed
+// or unsupported entries are reported in notes. Pure boundary adapter.
+func Parse(raw []byte) ([]Server, []string) {
+	if len(raw) == 0 {
 		return nil, nil
 	}
 	var parsed projectFileJSON
-	if json.Unmarshal(b, &parsed) != nil || !parsed.present {
+	if json.Unmarshal(raw, &parsed) != nil || !parsed.present {
 		return nil, nil
 	}
 	return parseProjectDoc(parsed)

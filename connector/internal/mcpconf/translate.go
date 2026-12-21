@@ -19,15 +19,18 @@ type ACPEntry struct {
 	Type    string      `json:"type,omitempty"`
 	Name    string      `json:"name"`
 	URL     string      `json:"url,omitempty"`
-	Headers []ACPHeader `json:"headers,omitempty"`
+	Headers []ACPHeader `json:"headers,omitzero"`
 	Command string      `json:"command,omitempty"`
-	Args    []string    `json:"args,omitempty"`
-	Env     []ACPHeader `json:"env,omitempty"`
+	Args    []string    `json:"args,omitzero"`
+	Env     []ACPHeader `json:"env,omitzero"`
 }
 
-// toACPTyped converts parsed project servers and resolved helper headers into
-// typed ACP 1.0 entries. Pure.
-func toACPTyped(servers []Server, resolved map[string]map[string]string, failures map[string]string) ([]ACPEntry, error) {
+// ToACP converts parsed project servers and resolved helper headers into the
+// typed ACP 1.0 `mcpServers` slice accepted by `agy acp` `session/new` and
+// `session/resume`. Returns a deterministic error if any server failed its
+// headersHelper, uses an unsupported transport (`sse`), or carries a hardcoded
+// secret in a stdio `env` block. Pure boundary adapter.
+func ToACP(servers []Server, resolved map[string]map[string]string, failures map[string]string) ([]ACPEntry, error) {
 	if len(failures) > 0 {
 		return nil, errors.New(FormatHelperFailures(failures))
 	}
@@ -77,45 +80,6 @@ func toACPTyped(servers []Server, resolved map[string]map[string]string, failure
 	return out, nil
 }
 
-// ToACP converts parsed project servers and resolved helper headers into the
-// ACP 1.0 `mcpServers` slice accepted by `agy acp` `session/new` and
-// `session/resume`. Returns a deterministic error if any server failed its
-// headersHelper, uses an unsupported transport (`sse`), or carries a hardcoded
-// secret in a stdio `env` block. Pure boundary adapter.
-func ToACP(servers []Server, resolved map[string]map[string]string, failures map[string]string) ([]map[string]any, error) {
-	entries, err := toACPTyped(servers, resolved, failures)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]map[string]any, len(entries))
-	for i, e := range entries {
-		if e.Type == "http" {
-			out[i] = map[string]any{
-				"type":    e.Type,
-				"name":    e.Name,
-				"url":     e.URL,
-				"headers": pairsToMaps(e.Headers),
-			}
-			continue
-		}
-		out[i] = map[string]any{
-			"name":    e.Name,
-			"command": e.Command,
-			"args":    e.Args,
-			"env":     pairsToMaps(e.Env),
-		}
-	}
-	return out, nil
-}
-
-func pairsToMaps(pairs []ACPHeader) []map[string]string {
-	out := make([]map[string]string, len(pairs))
-	for i, p := range pairs {
-		out[i] = map[string]string{"name": p.Name, "value": p.Value}
-	}
-	return out
-}
-
 func toNamedPairs(m map[string]string) []ACPHeader {
 	if len(m) == 0 {
 		return []ACPHeader{}
@@ -145,11 +109,16 @@ type CursorServerEntry struct {
 
 // CursorDoc is a typed `.cursor/mcp.json` document.
 type CursorDoc struct {
-	Mark    string
-	Servers map[string]CursorServerEntry
+	Mark       string                       `json:"odeaMcp"`
+	LegacyMark string                       `json:"agoraMcp,omitempty"`
+	Servers    map[string]CursorServerEntry `json:"mcpServers"`
 }
 
-func translateCursorTyped(servers []Server, resolved map[string]map[string]string, failures map[string]string) (CursorDoc, [][2]string, []string) {
+// TranslateCursor builds the typed `.cursor/mcp.json` document (carrying
+// CursorMark) and the turn environment variables (`ODEA_MCP_<SERVER>_<HEADER>`).
+// Resolved headers and literal secret headers never appear in the returned
+// document. Pure boundary adapter.
+func TranslateCursor(servers []Server, resolved map[string]map[string]string, failures map[string]string) (CursorDoc, [][2]string, []string) {
 	out := map[string]CursorServerEntry{}
 	var env [][2]string
 	var notes []string
@@ -176,37 +145,6 @@ func translateCursorTyped(servers []Server, resolved map[string]map[string]strin
 		}
 	}
 	return CursorDoc{Mark: CursorMark, Servers: out}, env, notes
-}
-
-// TranslateCursor builds the `.cursor/mcp.json` document (carrying CursorMark)
-// and the turn environment variables (`ODEA_MCP_<SERVER>_<HEADER>`). Resolved
-// headers and literal secret headers never appear in the returned document.
-// Pure boundary adapter.
-func TranslateCursor(servers []Server, resolved map[string]map[string]string, failures map[string]string) (map[string]any, [][2]string, []string) {
-	doc, env, notes := translateCursorTyped(servers, resolved, failures)
-	out := make(map[string]any, len(doc.Servers))
-	for name, s := range doc.Servers {
-		m := map[string]any{"type": s.Type}
-		if s.Type == "stdio" {
-			m["command"] = s.Command
-			if len(s.Args) > 0 {
-				m["args"] = s.Args
-			}
-			if len(s.Env) > 0 {
-				m["env"] = s.Env
-			}
-			if s.Cwd != "" {
-				m["cwd"] = s.Cwd
-			}
-		} else {
-			m["url"] = s.URL
-			if len(s.Headers) > 0 {
-				m["headers"] = s.Headers
-			}
-		}
-		out[name] = m
-	}
-	return map[string]any{CursorMarkKey: doc.Mark, "mcpServers": out}, env, notes
 }
 
 // cursorHTTPEntry: the `.cursor/mcp.json` entry of an http or sse server; secret

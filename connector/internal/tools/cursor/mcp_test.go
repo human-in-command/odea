@@ -18,35 +18,57 @@ import (
 // nor in a log, nor in a helper error.
 const fakeKey = "synthetic-cursor-key"
 
-func docTaskBoard() map[string]any {
-	return map[string]any{
-		"mcpServers": map[string]any{
-			"task-board": map[string]any{
-				"type":          "http",
-				"url":           "https://api.plan.example.com/mcp",
-				"headersHelper": "printf '{\"x-api-key\":\"%s\"}' \"$(cat ~/.config/task-board/agent.key)\"",
+func docTaskBoard() []byte {
+	return []byte(`{
+		"mcpServers": {
+			"task-board": {
+				"type": "http",
+				"url": "https://api.plan.example.com/mcp",
+				"headersHelper": "printf '{\"x-api-key\":\"%s\"}' \"$(cat ~/.config/task-board/agent.key)\""
 			},
-			"echo": map[string]any{
+			"echo": {
 				"command": "echo",
-				"args":    []any{"hello"},
-				"env":     map[string]any{"DEBUG": "1"},
+				"args": ["hello"],
+				"env": {"DEBUG": "1"}
 			},
-			"secret": map[string]any{
+			"secret": {
 				"command": "tool",
-				"env":     map[string]any{"API_KEY": fakeKey},
+				"env": {"API_KEY": "` + fakeKey + `"}
 			},
-			"unknown": map[string]any{"type": "ws"},
-		},
-	}
+			"unknown": {"type": "ws"}
+		}
+	}`)
 }
 
 func TestEarlierMCPMarkRecognized(t *testing.T) {
-	for mark, ours := range map[any]bool{mcpMark: true, "earlier": true, "": false, 1.0: false, nil: false} {
-		if isOurMCP(map[string]any{mcpMarkKey: mark}) != ours {
-			t.Errorf("mark %v: expected %v", mark, ours)
+	dir := t.TempDir()
+	cases := []struct {
+		name string
+		raw  string
+		ours bool
+	}{
+		{"current", `{"` + mcpMarkKey + `":"` + mcpMark + `"}`, true},
+		{"earlier", `{"` + mcpMarkKey + `":"earlier"}`, true},
+		{"empty", `{"` + mcpMarkKey + `":""}`, false},
+		{"number", `{"` + mcpMarkKey + `":1.0}`, false},
+		{"null", `{"` + mcpMarkKey + `":null}`, false},
+		{"legacy-current", `{"agoraMcp":"` + mcpMark + `"}`, true},
+		{"legacy-earlier", `{"agoraMcp":"earlier"}`, true},
+		{"legacy-empty", `{"agoraMcp":""}`, false},
+		{"legacy-number", `{"agoraMcp":1.0}`, false},
+		{"legacy-null", `{"agoraMcp":null}`, false},
+	}
+	for _, tc := range cases {
+		p := filepath.Join(dir, tc.name+".json")
+		if err := os.WriteFile(p, []byte(tc.raw), 0o600); err != nil {
+			t.Fatal(err)
 		}
-		if isOurMCP(map[string]any{"agoraMcp": mark}) != ours {
-			t.Errorf("legacy agoraMcp mark %v: expected %v", mark, ours)
+		doc, err := mcpconf.ReadCursorDoc(p)
+		if err != nil {
+			t.Fatalf("%s: ReadCursorDoc: %v", tc.name, err)
+		}
+		if isOurMCP(doc) != tc.ours {
+			t.Errorf("%s: expected %v, got %v", tc.name, tc.ours, !tc.ours)
 		}
 	}
 }
@@ -59,8 +81,8 @@ func TestMCPPureTranslation(t *testing.T) {
 	doc, env, notes2 := mcpconf.TranslateCursor(servers, map[string]map[string]string{
 		"task-board": {"x-api-key": fakeKey, "x_api_key": fakeKey},
 	}, nil)
-	if doc[mcpMarkKey] != mcpMark {
-		t.Fatalf("mark %v", doc[mcpMarkKey])
+	if doc.Mark != mcpMark {
+		t.Fatalf("mark %v", doc.Mark)
 	}
 	raw, err := json.Marshal(doc)
 	if err != nil {
@@ -72,22 +94,20 @@ func TestMCPPureTranslation(t *testing.T) {
 			t.Fatalf("file must not carry %q: %s", forbidden, text)
 		}
 	}
-	docServers := doc["mcpServers"].(map[string]any)
-	tb := docServers["task-board"].(map[string]any)
-	headers := tb["headers"].(map[string]string)
-	if tb["url"] != "https://api.plan.example.com/mcp" ||
-		headers["x-api-key"] != "${env:ODEA_MCP_TASK_BOARD_X_API_KEY}" ||
-		headers["x_api_key"] != "${env:ODEA_MCP_TASK_BOARD_X_API_KEY_2}" {
+	tb := doc.Servers["task-board"]
+	if tb.URL != "https://api.plan.example.com/mcp" ||
+		tb.Headers["x-api-key"] != "${env:ODEA_MCP_TASK_BOARD_X_API_KEY}" ||
+		tb.Headers["x_api_key"] != "${env:ODEA_MCP_TASK_BOARD_X_API_KEY_2}" {
 		t.Fatalf("task-board %+v", tb)
 	}
-	echo := docServers["echo"].(map[string]any)
-	if echo["command"] != "echo" || echo["env"].(map[string]string)["DEBUG"] != "1" {
+	echo := doc.Servers["echo"]
+	if echo.Command != "echo" || echo.Env["DEBUG"] != "1" {
 		t.Fatalf("stdio %+v", echo)
 	}
-	if _, ok := docServers["secret"]; ok {
+	if _, ok := doc.Servers["secret"]; ok {
 		t.Fatal("stdio with secret copied")
 	}
-	if _, ok := docServers["unknown"]; ok {
+	if _, ok := doc.Servers["unknown"]; ok {
 		t.Fatal("unknown type kept")
 	}
 	if len(env) != 2 || env[0] != [2]string{"ODEA_MCP_TASK_BOARD_X_API_KEY", fakeKey} ||
@@ -100,22 +120,22 @@ func TestMCPPureTranslation(t *testing.T) {
 }
 
 func TestMCPLiteralSecretHeader(t *testing.T) {
-	servers, notes := mcpconf.Parse(map[string]any{
-		"mcpServers": map[string]any{
-			"other": map[string]any{
-				"type": "remote", "url": "https://example.com/mcp",
-				"headers": map[string]any{"Accept": "application/json", "x-api-key": fakeKey},
-			},
-		},
-	})
+	servers, notes := mcpconf.Parse([]byte(`{
+		"mcpServers": {
+			"other": {
+				"type": "remote",
+				"url": "https://example.com/mcp",
+				"headers": {"Accept": "application/json", "x-api-key": "` + fakeKey + `"}
+			}
+		}
+	}`))
 	if len(notes) != 0 || len(servers) != 1 || servers[0].Kind != "http" {
 		t.Fatalf("servers %+v notes %q", servers, notes)
 	}
 	doc, env, _ := mcpconf.TranslateCursor(servers, nil, nil)
-	other := doc["mcpServers"].(map[string]any)["other"].(map[string]any)
-	headers := other["headers"].(map[string]string)
-	if headers["Accept"] != "application/json" || headers["x-api-key"] != "${env:ODEA_MCP_OTHER_X_API_KEY}" {
-		t.Fatalf("headers %+v", headers)
+	other := doc.Servers["other"]
+	if other.Headers["Accept"] != "application/json" || other.Headers["x-api-key"] != "${env:ODEA_MCP_OTHER_X_API_KEY}" {
+		t.Fatalf("headers %+v", other.Headers)
 	}
 	if len(env) != 1 || env[0][1] != fakeKey {
 		t.Fatalf("env %+v", env)

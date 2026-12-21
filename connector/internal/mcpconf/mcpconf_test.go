@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -57,7 +58,7 @@ func TestToACPHTTPAndStdio(t *testing.T) {
 		{Name: "tracker", Kind: "http", URL: "https://api.example.com/mcp", Helper: "helper-cmd"},
 		{Name: "local", Kind: "stdio", Command: "python3", Args: []string{"srv.py"}, Env: map[string]string{"DEBUG": "1"}},
 	}
-	acp, err := toACPTyped(servers, map[string]map[string]string{
+	acp, err := ToACP(servers, map[string]map[string]string{
 		"tracker": {"X-Api-Key": testSecret, "Accept": "application/json"},
 	}, nil)
 	if err != nil {
@@ -227,6 +228,57 @@ func TestReadProjectFileSymlinkAndReadAllowedGlobals(t *testing.T) {
 	}
 	if got := CloneAllowedGlobals([]string{}); got == nil || len(got) != 0 {
 		t.Fatalf("CloneAllowedGlobals([]) must stay non-nil empty, got %#v", got)
+	}
+}
+
+func TestReadCursorDocAndWriteObject(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "mcp.json")
+	doc := CursorDoc{
+		Mark: CursorMark,
+		Servers: map[string]CursorServerEntry{
+			"api": {Type: "http", URL: "https://example.com/mcp?a=1&b=2"},
+		},
+	}
+	if err := WriteObject(path, doc); err != nil {
+		t.Fatalf("WriteObject: %v", err)
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+		t.Fatalf("expected mode 0600, got %o", fi.Mode().Perm())
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "\n  \"mcpServers\": {") {
+		t.Fatalf("expected 2-space indent, got:\n%s", string(raw))
+	}
+	if !strings.Contains(string(raw), "a=1&b=2") {
+		t.Fatalf("expected unescaped HTML (&), got:\n%s", string(raw))
+	}
+	got, err := ReadCursorDoc(path)
+	if err != nil {
+		t.Fatalf("ReadCursorDoc: %v", err)
+	}
+	if got.Mark != CursorMark || got.LegacyMark != "" || got.Servers["api"].URL != doc.Servers["api"].URL {
+		t.Fatalf("ReadCursorDoc = %+v", got)
+	}
+
+	legacyPath := filepath.Join(dir, "legacy.json")
+	writeFile(t, legacyPath, `{"agoraMcp":"earlier","mcpServers":{}}`)
+	legacy, err := ReadCursorDoc(legacyPath)
+	if err != nil || legacy.LegacyMark != "earlier" || legacy.Mark != "" {
+		t.Fatalf("legacy ReadCursorDoc = %+v, err=%v", legacy, err)
+	}
+
+	arrPath := filepath.Join(dir, "arr.json")
+	writeFile(t, arrPath, `[]`)
+	if _, err := ReadCursorDoc(arrPath); err == nil {
+		t.Fatal("expected error for non-object JSON")
 	}
 }
 
