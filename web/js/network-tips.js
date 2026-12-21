@@ -8,7 +8,7 @@
 
 import { $, ago, agoView, appendAll, clear, doSessionName, h, sessionAddress, sessionState, statePill, textPresence, toolLabel } from './core/core.js';
 import { armedWakeup, livelinessState, sessionFactsText } from './network-pure.js';
-import { clockIcon } from './wakeups-display.js';
+import { clockIcon } from './wakeups/wakeups-display.js';
 import { periodLabel, threadLiveliness } from './network-view-state.js';
 import { fmtNum } from './network-palette.js';
 import { formatAgentAddress } from './agent-address-pure.js';
@@ -19,7 +19,7 @@ import { humanLastMessageText, humanPresenceLine } from './human-presence-pure.j
 import { noticeText, tn, tp } from './i18n/i18n-pure.js';
 import { sessionAnswerLine } from './session-answer-pure.js';
 import { teamLabel, who } from './share-pure.js';
-import { wakeupTip } from './wakeups-display-pure.js';
+import { wakeupTip } from './wakeups/wakeups-display-pure.js';
 
 // -- hover tooltip (node or line) --------------------------------------
 

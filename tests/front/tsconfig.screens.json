@@ -220,9 +220,9 @@
     "../../web/js/usage.js",
     "../../web/js/viewer/viewer-deck-pane.js",
     "../../web/js/viewer/viewer.js",
-    "../../web/js/wakeups-display.js",
-    "../../web/js/wakeups-ui-sections.js",
-    "../../web/js/wakeups-ui.js",
+    "../../web/js/wakeups/wakeups-display.js",
+    "../../web/js/wakeups/wakeups-ui-sections.js",
+    "../../web/js/wakeups/wakeups-ui.js",
     "./types/api.d.ts"
   ]
 }

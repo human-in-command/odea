@@ -15,7 +15,7 @@ import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
   isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from '../events/events-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { getCurrentUser } from '../shell/state.js';
-import { delivery, receivedBy } from '../wakeups-pure.js';
+import { delivery, receivedBy } from '../wakeups/wakeups-pure.js';
 
 export const NS_SVG = 'http://www.w3.org/2000/svg';
 

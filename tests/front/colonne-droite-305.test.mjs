@@ -4,7 +4,7 @@ import { briefLabel, modelPill } from '../../web/js/model-pure.js';
 import { threadSessionItems } from '../../web/js/session-actions-pure.js';
 import { layerPath, refFromPath, validRef } from '../../web/js/documents-screen-pure.js';
 import { eventRendering } from '../../web/js/events/events-pure.js';
-import { sortActiveWakeups } from '../../web/js/wakeups-display-pure.js';
+import { sortActiveWakeups } from '../../web/js/wakeups/wakeups-display-pure.js';
 import { splitThreadDecisions } from '../../web/js/one-to-one-thread-pure.js';
 
 describe('colonne de droite épurée (2 cartes utiles, 0 ligne grisée)', () => {
