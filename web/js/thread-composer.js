@@ -13,7 +13,7 @@ import { pendingAttachments, readableSize, SIZE_MAX } from './attachments/attach
 import { forAgents, forPicker, forTargets, forValue, lengthWarning, loadPresets,
   presetsBus, zoneEmojis } from './composer/composer.js';
 import { messageLimitErrorText, messageTooLong } from './composer/message-length-pure.js';
-import { ptPost } from './for-you.js';
+import { ptPost } from './for-you/for-you.js';
 import { t as tr } from './i18n/i18n.js';
 import { noticeText, tp } from './i18n/i18n-pure.js';
 import { authorName, messageEl, msgsById, renderMermaid } from './messages/messages.js';

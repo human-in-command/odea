@@ -30,12 +30,12 @@
  * pourtoi-choisir-641.test.mjs and pourtoi-en-place-134.test.mjs.
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { initials } from './core/formats-pure.js';
-import { displayName } from './sessions/sessions-pure.js';
-import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from './participants/agent-name-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { initials } from '../core/formats-pure.js';
+import { displayName } from '../sessions/sessions-pure.js';
+import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from '../participants/agent-name-pure.js';
 export { initials };
-import { carrierSummary } from './attachments/attachments-pure.js';
+import { carrierSummary } from '../attachments/attachments-pure.js';
 
 /** The enrollment reminder in the active language. */
 export function enrollmentReminder() { return tp('enrol.reminder'); }

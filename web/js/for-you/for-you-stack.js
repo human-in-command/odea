@@ -7,16 +7,16 @@
  * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` modules.
  */
 
-import { $, $$, api, sessionAddress, clear, h, navigate, sessionStyle } from './core/core.js';
-import { refNodes, refPlainText, renderText } from './messages/messages.js';
-import { tn, tp } from './i18n/i18n-pure.js';
+import { $, $$, api, sessionAddress, clear, h, navigate, sessionStyle } from '../core/core.js';
+import { refNodes, refPlainText, renderText } from '../messages/messages.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import {
   cardAction, questionSignature, questionAuthor as questionCardAuthor, enterSends,
   afterWithdrawal, classifyGesture, currentItem, splitOption, keepAlive, selectionState,
   initials, bodyMode, stackOrder, later, progressValue, bringBackLate, CLICK_THRESHOLD,
   following, questionTitle,
 } from './for-you-pure.js';
-import { t } from './i18n/i18n.js';
+import { t } from '../i18n/i18n.js';
 import {
   PHONE, ptState, readLater, writeLater, forYouCorner, doIcon, shortAge, authorSmall,
   doQuestionAuthor, questionAuthor, goalOf, threadBut,

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { reconnectPaintKey } = await import(new URL('../../web/js/for-you-pure.js', import.meta.url));
+const { reconnectPaintKey } = await import(new URL('../../../web/js/for-you/for-you-pure.js', import.meta.url));
 
 test('the same flow reread gives the same key', () => {
   const a = { id: 'r1', step: 'link', url: 'https://x.test/a', awaiting_code: true };

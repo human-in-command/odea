@@ -214,7 +214,7 @@ test('complete EN coverage of the 5 showcase screens (zero residual FR labels)',
   const verifs = [
     ['js/activity/activity.js', /' travaillent'/],
     ['js/sessions/auto-handoff.js', /text:\s*'Relais auto'/],
-    ['js/for-you.js', /pill\('À trancher'|text:\s*'✦ conseillé'|text:\s*'Envoyer'|text:\s*'clore la question'/],
+    ['js/for-you/for-you.js', /pill\('À trancher'|text:\s*'✦ conseillé'|text:\s*'Envoyer'|text:\s*'clore la question'/],
     ['js/thread.js', /text:\s*'But du fil'|text:\s*'Réveils'|text:\s*'Détails & historique'|text:\s*'Raccourcis'/],
     ['js/composer/composer.js', /text:\s*'Pour :'|text:\s*'Émojis'|text:\s*'tous'/],
     ['js/attachments/attachments.js', /text:\s*'Ajouter un fichier…'/],
@@ -338,7 +338,7 @@ test('the tables recognizing server sentences are gone', () => {
 
 test('MODEL_SELECTION_ROLES and RESTARTS follow active language', async () => {
   const M = await import(STATIC + 'js/participants/model-selection-pure.js');
-  const F = await import(STATIC + 'js/for-you-pure.js');
+  const F = await import(STATIC + 'js/for-you/for-you-pure.js');
   try {
     I.setAppLanguage('fr');
     assert.equal(M.MODEL_SELECTION_ROLES[0].libelle, 'Basique');

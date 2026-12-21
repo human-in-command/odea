@@ -19,7 +19,7 @@ import { startUp } from './shell/startup-pure.js';
 import { canonicalPath, innerPath, pathFromHash, pathParts } from './core/paths-pure.js';
 import { isSameThreadPath } from './core/anchor-pure.js';
 import { parseGoPath, resolvedPath, resolvePath } from './core/refs-pure.js';
-import { armNotification, refreshForYou } from './for-you.js';
+import { armNotification, refreshForYou } from './for-you/for-you.js';
 import { openThread } from './thread-list.js';
 import { followThread, setHuman } from './thread.js';
 import { refFromPath } from './documents-screen-pure.js';

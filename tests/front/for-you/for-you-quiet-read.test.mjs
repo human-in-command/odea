@@ -1,9 +1,9 @@
 // New-question notifications of "For you": a quiet read (first read, or the first one after a
 // Work / Personal filter change) marks questions seen without notifying (agora#111).
-// COMMAND: node --test tests/front/for-you-quiet-read.test.mjs
+// COMMAND: node --test tests/front/for-you/for-you-quiet-read.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newQuestionsToNotify } from '../../web/js/for-you-pure.js';
+import { newQuestionsToNotify } from '../../../web/js/for-you/for-you-pure.js';
 
 const q = (id) => ({ request_id: id });
 
