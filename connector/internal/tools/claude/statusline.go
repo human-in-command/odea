@@ -91,11 +91,11 @@ func parseResetsAt(raw json.RawMessage) *int64 {
 	if !rawIsPresent(raw) {
 		return nil
 	}
-	if n, ok := rawInt(raw); ok && n > 0 {
+	if n, ok := rawStrictInt(raw); ok && n > 0 {
 		v64 := int64(n)
 		return &v64
 	}
-	if f, ok := rawFloat64(raw); ok && f > 0 && !math.IsNaN(f) && !math.IsInf(f, 0) {
+	if f, ok := rawStrictFloat64(raw); ok && f > 0 && !math.IsNaN(f) && !math.IsInf(f, 0) {
 		n := int64(f)
 		return &n
 	}

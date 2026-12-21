@@ -173,4 +173,20 @@ func TestTolerantDecodingWithWrongTypedAndNullFields(t *testing.T) {
 	if act, ok := RegistryActivity(&reg); !ok || act.State != contract.ActivityWaiting || act.Detail != "" {
 		t.Fatalf("RegistryActivity = (%+v, %v), want waiting with empty detail", act, ok)
 	}
+	// placedHook and Projects must skip wrong-typed sibling entries.
+	dir := t.TempDir()
+	settingsPath := filepath.Join(dir, "settings.json")
+	if err := os.WriteFile(settingsPath, []byte(`{"hooks":{"OtherEvent":"bad","PermissionRequest":["bad-group",{"hooks":["bad-item",{"command":"/x/odea shim claude permission"}]}]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !placedHook(dir, "PermissionRequest", placedPermissionRe) {
+		t.Fatal("placedHook failed when a sibling event/group/item had an unexpected type")
+	}
+	claudeJSON := filepath.Join(dir, ".claude.json")
+	if err := os.WriteFile(claudeJSON, []byte(`{"projects":{"/bad":"not-an-object","/ok":{"hasTrustDialogAccepted":true}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !IsApproved("/ok", Projects(claudeJSON)) {
+		t.Fatal("IsApproved failed when a sibling project entry was not an object")
+	}
 }

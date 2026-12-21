@@ -8,6 +8,7 @@ package claude
 // would block the tool under PreToolUse); an error is one line on standard error.
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -40,12 +41,13 @@ type claudeHookInput struct {
 }
 
 func parseClaudeHookInput(stdin []byte) claudeHookInput {
+	trimmed := bytes.TrimPrefix(stdin, []byte("\xef\xbb\xbf"))
 	var in claudeHookInput
-	if !unmarshalObject(stdin, &in) {
+	if !unmarshalObject(trimmed, &in) {
 		return claudeHookInput{}
 	}
 	var fields map[string]json.RawMessage
-	if unmarshalObject(stdin, &fields) && len(fields) > 0 {
+	if unmarshalObject(trimmed, &fields) && len(fields) > 0 {
 		in.Present = true
 	}
 	return in

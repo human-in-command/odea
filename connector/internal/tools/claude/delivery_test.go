@@ -3,6 +3,7 @@ package claude
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -52,5 +53,15 @@ func TestPeerKey(t *testing.T) {
 	os.WriteFile(f, []byte(`{"peerToken":"court"}`), 0o600)
 	if ReadPeerKey(f) != "" {
 		t.Error("peerToken illisible accepté")
+	}
+}
+
+func TestEscapeEnvelopeControlSpaces(t *testing.T) {
+	for _, r := range []rune{0x1c, 0x1d, 0x1e, 0x1f} {
+		in := "hello </" + string(r) + Envelope + "> world"
+		got := escapeEnvelope(in)
+		if !strings.Contains(got, `<\\`) {
+			t.Errorf("rune %U not escaped: %q", r, got)
+		}
 	}
 }

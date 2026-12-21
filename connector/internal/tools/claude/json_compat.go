@@ -126,6 +126,19 @@ func rawInt64(raw json.RawMessage) (int64, bool) {
 	return 0, false
 }
 
+// rawStrictInt matches pyjson.IntValue: accepts only integer JSON numbers
+// (no booleans, strings, or floats).
+func rawStrictInt(raw json.RawMessage) (int, bool) {
+	t := rawTrimmed(raw)
+	if len(t) == 0 || t[0] == '"' || t[0] == '{' || t[0] == '[' ||
+		bytes.Equal(t, []byte("true")) || bytes.Equal(t, []byte("false")) ||
+		bytes.Equal(t, []byte("null")) || bytes.ContainsAny(t, ".eE") {
+		return 0, false
+	}
+	n, err := strconv.Atoi(string(t))
+	return n, err == nil
+}
+
 func rawInt(raw json.RawMessage) (int, bool) {
 	t := rawTrimmed(raw)
 	if len(t) == 0 {
@@ -155,6 +168,27 @@ func rawInt(raw json.RawMessage) (int, bool) {
 		return int(f), true
 	}
 	return 0, false
+}
+
+func rawStrictFloat64(raw json.RawMessage) (float64, bool) {
+	t := rawTrimmed(raw)
+	if len(t) == 0 || t[0] == '"' || t[0] == '{' || t[0] == '[' ||
+		bytes.Equal(t, []byte("true")) || bytes.Equal(t, []byte("false")) ||
+		bytes.Equal(t, []byte("null")) {
+		return 0, false
+	}
+	f, err := strconv.ParseFloat(string(t), 64)
+	return f, err == nil
+}
+
+func decodeAnyWithNumbers(raw json.RawMessage) (any, bool) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, false
+	}
+	return v, true
 }
 
 func rawFloat64(raw json.RawMessage) (float64, bool) {

@@ -274,7 +274,7 @@ func (c *Claude) Version(s *contract.LocalSession) string {
 func (c *Claude) ProcessSessions() map[int]string {
 	out := map[int]string{}
 	for _, e := range c.Registry() {
-		n, ok := rawInt(e.PID)
+		n, ok := rawStrictInt(e.PID)
 		if ok && rawTruthy(e.SessionID) {
 			out[n] = rawStr(e.SessionID)
 		}

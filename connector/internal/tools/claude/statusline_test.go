@@ -95,6 +95,11 @@ func TestShimStatusLineSendsSignalOnlyWithRateLimits(t *testing.T) {
 	if svc.timeout != statusLineSignalTimeout || svc.timeout > 300*time.Millisecond {
 		t.Fatalf("expected short non-blocking statusLine timeout (%v), got %v", statusLineSignalTimeout, svc.timeout)
 	}
+
+	snaps := ParseStatusLineRateLimits(json.RawMessage(`{"five_hour":{"used_percentage":12.0,"resets_at":true}}`))
+	if len(snaps) != 1 || snaps[0].resetsAt != nil {
+		t.Fatalf("expected boolean resets_at to be ignored, got %+v", snaps)
+	}
 }
 
 func TestCatalogModelsStoredLoginDisabled(t *testing.T) {

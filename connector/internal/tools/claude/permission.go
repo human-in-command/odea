@@ -41,7 +41,11 @@ func CallDescription(tool string, entry json.RawMessage) string {
 			return strings.TrimSpace(v)
 		}
 	}
-	s, err := compactJSON(entry)
+	var target any = entry
+	if v, ok := decodeAnyWithNumbers(entry); ok {
+		target = v
+	}
+	s, err := compactJSON(target)
 	if err != nil {
 		return ""
 	}

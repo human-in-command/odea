@@ -182,18 +182,6 @@ func endOfFile(path string, size int64) (string, error) {
 	return strings.ToValidUTF8(b.String(), "�"), nil
 }
 
-type settingsHooksFile struct {
-	Hooks map[string][]settingsHookGroup `json:"hooks"`
-}
-
-type settingsHookGroup struct {
-	Hooks []settingsHookItem `json:"hooks"`
-}
-
-type settingsHookItem struct {
-	Command flexString `json:"command"`
-}
-
 // placedHook: is a hook of the event `evt` whose command matches `re` set in
 // `<root>/settings.json`?
 func placedHook(root, evt string, re *regexp.Regexp) bool {
@@ -201,13 +189,31 @@ func placedHook(root, evt string, re *regexp.Regexp) bool {
 	if err != nil {
 		return false
 	}
-	var s settingsHooksFile
-	if json.Unmarshal(b, &s) != nil {
+	var top struct {
+		Hooks json.RawMessage `json:"hooks"`
+	}
+	if !unmarshalObject(b, &top) {
 		return false
 	}
-	for _, g := range s.Hooks[evt] {
-		for _, h := range g.Hooks {
-			if h.Command != "" && re.MatchString(string(h.Command)) {
+	var events map[string]json.RawMessage
+	if !unmarshalObject(top.Hooks, &events) {
+		return false
+	}
+	for _, rawGroup := range unmarshalArray(events[evt]) {
+		var grp struct {
+			Hooks json.RawMessage `json:"hooks"`
+		}
+		if !unmarshalObject(rawGroup, &grp) {
+			continue
+		}
+		for _, rawItem := range unmarshalArray(grp.Hooks) {
+			var item struct {
+				Command flexString `json:"command"`
+			}
+			if !unmarshalObject(rawItem, &item) {
+				continue
+			}
+			if item.Command != "" && re.MatchString(string(item.Command)) {
 				return true
 			}
 		}
@@ -219,21 +225,26 @@ type projectTrust struct {
 	HasTrustDialogAccepted strictBool `json:"hasTrustDialogAccepted"`
 }
 
-type claudeProjectsFile struct {
-	Projects map[string]projectTrust `json:"projects"`
-}
-
 // Projects follows `projets`: `~/.claude.json` `projects` key, only READ.
 func Projects(path string) map[string]projectTrust {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil
 	}
-	var f claudeProjectsFile
-	if json.Unmarshal(b, &f) != nil {
+	var f struct {
+		Projects map[string]json.RawMessage `json:"projects"`
+	}
+	if !unmarshalObject(b, &f) || len(f.Projects) == 0 {
 		return nil
 	}
-	return f.Projects
+	out := make(map[string]projectTrust, len(f.Projects))
+	for k, raw := range f.Projects {
+		var t projectTrust
+		if unmarshalObject(raw, &t) {
+			out[k] = t
+		}
+	}
+	return out
 }
 
 // IsApproved: the directory ITSELF has `hasTrustDialogAccepted: true` in

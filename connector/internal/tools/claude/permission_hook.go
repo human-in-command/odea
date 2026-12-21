@@ -149,7 +149,11 @@ func RequestFromHook(data claudeHookInput, now time.Time, id string) (contract.P
 	}
 	var rawInput any = struct{}{}
 	if rawIsPresent(data.ToolInput) {
-		rawInput = data.ToolInput
+		if v, ok := decodeAnyWithNumbers(data.ToolInput); ok {
+			rawInput = v
+		} else {
+			rawInput = data.ToolInput
+		}
 	}
 	entry, err := textInput(rawInput)
 	if err != nil {

@@ -31,6 +31,10 @@ import (
 
 func attestable(m string) bool { return m == "bypass" || m == "prompting" }
 
+func pySpace(r rune) bool {
+	return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f)
+}
+
 // escapeEnvelope: `re.sub(r"<(?!\\)(?=/?\s*cross-session-message)",
 // r"<\\\\", texte, flags=re.I)`: a `<` that would open an envelope tag in the
 // body becomes `<\\`.
@@ -47,7 +51,7 @@ func escapeEnvelope(text string) string {
 			continue
 		}
 		r := strings.TrimPrefix(rest, "/")
-		r = strings.TrimLeftFunc(r, unicode.IsSpace)
+		r = strings.TrimLeftFunc(r, pySpace)
 		if len(r) >= len(Envelope) && strings.EqualFold(r[:len(Envelope)], Envelope) {
 			b.WriteString(`\\`)
 		}

@@ -148,7 +148,6 @@ func TestPermissionOutput(t *testing.T) {
 	for name, r := range map[string]permissionServiceResponse{
 		"muet":           {},
 		"ouverte":        resp("", ""),
-		"expiree":        resp("", ""),
 		"toujours":       resp("toujours", ""),
 		"autre entrée":   {Decision: "allow", InputSHA256: flexString(strings.Repeat("0", 64))},
 		"sans empreinte": {Decision: "allow"},
@@ -254,5 +253,21 @@ func TestPermissionHookPlaced(t *testing.T) {
 	}
 	if _, ok := any(c).(contract.AnswersPermission); !ok {
 		t.Error("Claude n'implémente pas contrat.RepondPermission")
+	}
+}
+
+func TestRequestFromHookNormalizesEscapesAndKeyOrder(t *testing.T) {
+	in := claudeHookInput{
+		Present:   true,
+		SessionID: "cle-1",
+		ToolName:  "Bash",
+		ToolInput: []byte(`{"z":"a\u00e9","a":1}`),
+	}
+	d, err := RequestFromHook(in, trialNow, "abcdefghijklmnopqrstuv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Input != `{"a":1,"z":"aé"}` {
+		t.Fatalf("normalized input = %q, want sorted keys and decoded escape", d.Input)
 	}
 }

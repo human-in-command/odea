@@ -165,7 +165,7 @@ func responseModels(raw []byte) ([]contract.CatalogModel, error) {
 			continue
 		}
 		window := 0
-		if n, ok := rawInt(o.MaxInputTokens); ok && n >= 1 {
+		if n, ok := rawStrictInt(o.MaxInputTokens); ok && n >= 1 {
 			window = n
 		}
 		if len(out) >= contract.MaxModels {

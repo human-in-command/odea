@@ -105,3 +105,11 @@ func TestShimAgoraOffNoLongerPointsToSkill(t *testing.T) {
 		t.Errorf("ODEA_OFF output must not reference a legacy skill: %q", output.String())
 	}
 }
+
+func TestParseClaudeHookInputWithUTF8BOM(t *testing.T) {
+	bom := []byte("\xef\xbb\xbf" + `{"session_id":"cle-bom","agent_id":"sub-1"}`)
+	in := parseClaudeHookInput(bom)
+	if !in.Present || string(in.SessionID) != "cle-bom" || !rawTruthy(in.AgentID) {
+		t.Fatalf("BOM-prefixed hook input not decoded: %+v", in)
+	}
+}
