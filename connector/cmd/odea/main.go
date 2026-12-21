@@ -161,6 +161,23 @@ func runVersion(argv []string, output io.Writer) int {
 	return grammar.OK
 }
 
+type pingQuery struct {
+	V       int    `json:"v"`
+	Command string `json:"command"`
+}
+
+type commandQuery struct {
+	V       int               `json:"v"`
+	Command string            `json:"command"`
+	Args    any               `json:"args"`
+	Body    *string           `json:"body"`
+	JSON    bool              `json:"json"`
+	Session *string           `json:"session"`
+	Hints   map[string]string `json:"hints"`
+	French  []string          `json:"french"`
+	Tmp     string            `json:"tmp,omitempty"`
+}
+
 // runState: read only. The version, the single folder, its checked pointers,
 // whether the connector answers ("ping", without session or write), its
 // tools and the files of the old Odea it found.
@@ -187,7 +204,7 @@ func runState(m contract.Machine, output io.Writer) int {
 		return grammar.REFUSAL
 	}
 	address := localAddress(m)
-	rep, err := local.SendCompat(m, address, map[string]any{"v": g.Protocol, "command": "ping"},
+	rep, err := local.SendCompat(m, address, pingQuery{V: g.Protocol, Command: "ping"},
 		local.Limits{MaxReply: g.Limits.MaxReply, Timeout: 10 * time.Second})
 	if err != nil {
 		// "absent", and whether a process still holds the lock.
@@ -303,14 +320,21 @@ func command(m contract.Machine, argv []string, entry *os.File, output, errs io.
 			r.Args["output_schema"] = normalized
 		}
 	}
-	hints := sessionHints(g)
-	query := map[string]any{"v": g.Protocol, "command": r.Command, "args": r.Args,
-		"body": text, "json": r.JSON, "session": r.Session, "hints": hints, "french": r.French}
 	if cwdErr == nil {
 		commandPaths(r.Command, r.Args, current)
 	}
+	query := commandQuery{
+		V:       g.Protocol,
+		Command: r.Command,
+		Args:    r.Args,
+		Body:    text,
+		JSON:    r.JSON,
+		Session: r.Session,
+		Hints:   sessionHints(g),
+		French:  r.French,
+	}
 	if r.Command == "attachment" || r.Command == "file" {
-		query["tmp"] = os.TempDir()
+		query.Tmp = os.TempDir()
 	}
 	address := localAddress(m)
 	rep, err := local.Send(m, address, query, local.Limits{
@@ -373,11 +397,7 @@ func reportUnreadable(m contract.Machine, g *grammar.Grammar, argv []string) {
 			break
 		}
 	}
-	hints := map[string]any{}
-	for k, v := range sessionHints(g) {
-		hints[k] = v
-	}
-	shim.SendSignal(m, operations.UsageSignal, map[string]any{"command": name, "hints": hints}, 300*time.Millisecond, false)
+	shim.SendSignal(m, operations.UsageSignal, map[string]any{"command": name, "hints": sessionHints(g)}, 300*time.Millisecond, false)
 }
 
 // countFrench records the French words of a call answered without the service.

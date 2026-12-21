@@ -294,17 +294,6 @@ type ConfigView struct {
 	apiv3.ConnectorConfigResponse
 }
 
-// Get preserves legacy field lookup for callers outside this package.
-func (c *ConfigView) Get(key string) any {
-	if c == nil {
-		return nil
-	}
-	if key == "machine" {
-		return c.Machine
-	}
-	return nil
-}
-
 func configurationRaw(url, token string) ([]byte, *ConfigView, error) {
 	cl := api.New(url, token)
 	raw, _, err := cl.DoRaw("GET", "/api/v3/connector/config", nil, "")

@@ -47,18 +47,18 @@ func startConnectorService(c *connector.Connector, conf *config.MachineConfig, l
 	// of messages — the sessions resumed at startup from the state (their
 	// cursors are at Odea's). "livraison": false: no push (the sessions are
 	// declared, they read their threads).
-	deliverer, accueil, watches := serviceDelivery(c, conf, log)
+	deliverer, welcome, watches := serviceDelivery(c, conf, log)
 	// `odea welcome` adds the connector's wake-up line for the session, like
 	// the hook.
-	service.Wakeup = accueil.WakeupOf
+	service.Wakeup = welcome.WakeupOf
 	if deliverer != nil {
 		// Release (without detaching) the served session when the connector
 		// has just reported its termination action — see
 		// internal/connector.Connector.AfterTerminate.
 		c.AfterTerminate = func(tool, key, why string) { deliverer.DropByKey(tool, key, why) }
 	}
-	wireToolsToConnector(c, accueil)
-	registerCoreSignals(service, c, deliverer, accueil, log)
+	wireToolsToConnector(c, welcome)
+	registerCoreSignals(service, c, deliverer, welcome, log)
 	registerDrainSignals(service, c, deliverer, log)
 	registerToolSignals(service, c, log)
 	longOnes := map[string]local.LongCommand{}
@@ -88,7 +88,7 @@ func startConnectorService(c *connector.Connector, conf *config.MachineConfig, l
 		os.Exit(0)
 	}()
 	resumeDelivery(c, deliverer, log)
-	startServiceLoops(c, ch, shut, log, deliverer, accueil)
+	startServiceLoops(c, ch, shut, log, deliverer, welcome)
 	c.Loop()
 	return grammar.OK
 }
@@ -104,15 +104,34 @@ func decodeCommandUsageAccepted(raw []byte) (apiv3.CommandUsageAcceptedResponse,
 	return resp, true
 }
 
+type usageTotalEntry struct {
+	SessionID int64  `json:"session_id"`
+	Command   string `json:"command"`
+	Outcome   string `json:"outcome"`
+	Error     string `json:"error"`
+	LeMS      int    `json:"le_ms"`
+	Uses      int64  `json:"uses"`
+}
+
+type usageTotalsBody struct {
+	Totals []usageTotalEntry `json:"totals"`
+}
+
 // newUsageCollector: counts the commands run on this machine and sends the totals to Odea.
 func newUsageCollector(c *connector.Connector) *cmdusage.Collector {
 	return &cmdusage.Collector{Send: func(totals []cmdusage.Total) error {
-		list := make([]any, len(totals))
+		list := make([]usageTotalEntry, len(totals))
 		for i, t := range totals {
-			list[i] = pyjson.O("session_id", t.Session, "command", t.Command, "outcome", t.Outcome,
-				"error", t.Error, "le_ms", t.LeMS, "uses", t.Uses)
+			list[i] = usageTotalEntry{
+				SessionID: t.Session,
+				Command:   t.Command,
+				Outcome:   t.Outcome,
+				Error:     t.Error,
+				LeMS:      t.LeMS,
+				Uses:      t.Uses,
+			}
 		}
-		raw, _, err := c.CallRaw("POST", "/api/v3/connector/usage", pyjson.O("totals", list), 10*time.Second, 0)
+		raw, _, err := c.CallRaw("POST", "/api/v3/connector/usage", usageTotalsBody{Totals: list}, 10*time.Second, 0)
 		if err != nil {
 			return err
 		}
@@ -161,7 +180,7 @@ func newOperationsService(c *connector.Connector, g *grammar.Grammar, ch state.P
 }
 
 // wireToolsToConnector: what the tools take from the connector (trust, approval, declaration).
-func wireToolsToConnector(c *connector.Connector, accueil *delivery.Welcome) {
+func wireToolsToConnector(c *connector.Connector, welcome *delivery.Welcome) {
 	// The trust of a folder (cursor-agent --trust) comes from the roots
 	// confirmed in Odea, nothing else. And the repository must be approved
 	// in Odea — ticked, or under a trusted root (claude-code,
@@ -178,23 +197,23 @@ func wireToolsToConnector(c *connector.Connector, accueil *delivery.Welcome) {
 	// connector itself, which spawned them.
 	for _, o := range c.Tools {
 		if d, ok := o.(contract.DeclaredByConnector); ok {
-			d.WireDeclaration(accueil.DeclareLaunched)
+			d.WireDeclaration(welcome.DeclareLaunched)
 		}
 		// The short welcome sheet, when the first prompt overflows.
 		if f, ok := o.(contract.WelcomeSheetByConnector); ok {
-			f.WireWelcomeSheet(accueil.ReadWelcomeSheet)
+			f.WireWelcomeSheet(welcome.ReadWelcomeSheet)
 		}
 	}
 }
 
 // registerCoreSignals: the hook shim signals and the incident handler.
-func registerCoreSignals(service *operations.Service, c *connector.Connector, deliverer *delivery.Deliverer, accueil *delivery.Welcome, log func(string)) {
-	unsub := &delivery.Unsubscription{Call: accueil.Call, Deliverer: deliverer, Welcome: accueil, Journal: log,
+func registerCoreSignals(service *operations.Service, c *connector.Connector, deliverer *delivery.Deliverer, welcome *delivery.Welcome, log func(string)) {
+	unsub := &delivery.Unsubscription{Call: welcome.Call, Deliverer: deliverer, Welcome: welcome, Journal: log,
 		Sessions:   func() ([]*pyjson.Object, error) { return service.Sessions(operations.SessionsRereadS) },
 		Identifier: service.Identifier}
 	service.Signals = map[string]operations.Signal{
-		contract.SignalStart:      signalOf(accueil.Start),
-		contract.SignalEndCheck:   signalOf(accueil.EndCheck),
+		contract.SignalStart:      signalOf(welcome.Start),
+		contract.SignalEndCheck:   signalOf(welcome.EndCheck),
 		contract.SignalOff:        unsub.Off,
 		contract.SignalRateLimits: recordRateLimitsHandler(c),
 		"incident":                incidentSignalHandler(),
@@ -243,7 +262,7 @@ func registerDrainSignals(service *operations.Service, c *connector.Connector, d
 			return pyjson.O("code", grammar.OK, "output", "no delivery on this service"), nil
 		}
 		reason := "update asked at the socket"
-		if r := stringField(sig, "reason"); r != "" {
+		if r := decodeSignalFields(sig).Reason; r != "" {
 			reason = r
 		}
 		deliverer.Suspend(reason)
@@ -339,8 +358,8 @@ func resumeDelivery(c *connector.Connector, deliverer *delivery.Deliverer, log f
 }
 
 // startServiceLoops: the background loops of the service.
-func startServiceLoops(c *connector.Connector, ch state.Paths, shut func(), log func(string), deliverer *delivery.Deliverer, accueil *delivery.Welcome) {
-	go accueil.Loop()
+func startServiceLoops(c *connector.Connector, ch state.Paths, shut func(), log func(string), deliverer *delivery.Deliverer, welcome *delivery.Welcome) {
+	go welcome.Loop()
 	go c.AccountsLoop()
 	go c.RotationLoop()     // the machine's token is renewed
 	go c.ConnectionsLoop()  // the connection state of the tools, at each heartbeat
@@ -354,18 +373,26 @@ func startServiceLoops(c *connector.Connector, ch state.Paths, shut func(), log 
 	}
 }
 
-func stringField(raw any, key string) string {
-	switch v := raw.(type) {
-	case map[string]any:
-		s, _ := v[key].(string)
-		return s
-	default:
-		if obj := pyjson.Obj(raw); obj != nil {
-			s, _ := obj.Get(key).(string)
-			return s
-		}
+type socketSignalFields struct {
+	Reason     string `json:"reason"`
+	Key        string `json:"key"`
+	Name       string `json:"name"`
+	Source     string `json:"source"`
+	Repository string `json:"repository"`
+	Cwd        string `json:"cwd"`
+}
+
+func decodeSignalFields(raw any) socketSignalFields {
+	if raw == nil {
+		return socketSignalFields{}
 	}
-	return ""
+	b, err := json.Marshal(raw)
+	if err != nil {
+		return socketSignalFields{}
+	}
+	var out socketSignalFields
+	_ = json.Unmarshal(b, &out)
+	return out
 }
 
 func adaptSignalFunc(f contract.SignalFunc) operations.Signal {
@@ -374,12 +401,13 @@ func adaptSignalFunc(f contract.SignalFunc) operations.Signal {
 		if s, ok := raw.(contract.Signal); ok {
 			sig = s
 		} else {
+			fields := decodeSignalFields(raw)
 			sig = contract.Signal{
-				Key:        stringField(raw, "key"),
-				Name:       stringField(raw, "name"),
-				Source:     stringField(raw, "source"),
-				Repository: stringField(raw, "repository"),
-				Cwd:        stringField(raw, "cwd"),
+				Key:        fields.Key,
+				Name:       fields.Name,
+				Source:     fields.Source,
+				Repository: fields.Repository,
+				Cwd:        fields.Cwd,
 			}
 		}
 		reply, err := f(contract.SignalRequest{Signal: sig, PeerPID: pid, HasPID: hasPID})
@@ -410,7 +438,7 @@ func adaptSignalFunc(f contract.SignalFunc) operations.Signal {
 	}
 }
 
-// signalOf: a hook shim signal (`accueil.Start`), in the
+// signalOf: a hook shim signal (`welcome.Start`), in the
 // format of the operations.
 func signalOf(f func(any, int, bool) *pyjson.Object) operations.Signal {
 	return func(sig any, pid int, aPID bool) (*pyjson.Object, error) { return f(sig, pid, aPID), nil }

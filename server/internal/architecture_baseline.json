@@ -18,13 +18,13 @@
     "server/internal/app/worker_service.go": 0
   },
   "app_ports_assertions_total": 0,
-  "connector_pyjson_total": 197,
+  "connector_pyjson_total": 185,
   "connector_pyjson_uses": {
     "connector/cmd/odea/connector.go": 0,
-    "connector/cmd/odea/connector_service.go": 21,
-    "connector/cmd/odea/connector_update.go": 7,
-    "connector/cmd/odea/installation.go": 3,
-    "connector/cmd/odea/off.go": 2,
+    "connector/cmd/odea/connector_service.go": 18,
+    "connector/cmd/odea/connector_update.go": 3,
+    "connector/cmd/odea/installation.go": 0,
+    "connector/cmd/odea/off.go": 0,
     "connector/internal/api/api.go": 5,
     "connector/internal/connector/accounts.go": 0,
     "connector/internal/connector/actions.go": 0,
@@ -100,12 +100,12 @@
     "connector/internal/v3fake/v3fake.go": 9
   },
   "connector_untyped_maps": {
-    "connector/cmd/odea/connector_service.go": 1,
-    "connector/cmd/odea/connector_update.go": 5,
+    "connector/cmd/odea/connector_service.go": 0,
+    "connector/cmd/odea/connector_update.go": 2,
     "connector/cmd/odea/installation.go": 2,
-    "connector/cmd/odea/main.go": 5,
+    "connector/cmd/odea/main.go": 2,
     "connector/cmd/odea/main_text.go": 2,
-    "connector/cmd/odea/off.go": 2,
+    "connector/cmd/odea/off.go": 1,
     "connector/cmd/odea/shim.go": 6,
     "connector/internal/api/api.go": 4,
     "connector/internal/connector/actions.go": 1,
@@ -179,14 +179,14 @@
     "connector/internal/tools/zcode/turns.go": 1,
     "connector/internal/v3fake/v3fake.go": 9
   },
-  "connector_untyped_maps_total": 136,
+  "connector_untyped_maps_total": 128,
   "flat_app_files": 96,
   "flat_httpapi_files": 104,
   "flat_ports_files": 42,
   "forbidden_imports": {},
   "french_identifiers": {
-    "connector/cmd/odea/connector_service.go": 4,
-    "connector/cmd/odea/shim.go": 1,
+    "connector/cmd/odea/connector_service.go": 0,
+    "connector/cmd/odea/shim.go": 0,
     "connector/internal/api/api.go": 5,
     "connector/internal/api/download.go": 1,
     "connector/internal/providers/cursor_quota.go": 0,
@@ -204,7 +204,7 @@
     "server/internal/adapters/httpapi/machines/handlers_machines.go": 1,
     "server/internal/domain/content_validation.go": 2
   },
-  "french_identifiers_total": 27,
+  "french_identifiers_total": 22,
   "httpapi_sql_calls": {
     "server/internal/adapters/httpapi/breadcrumbs_list.go": 0,
     "server/internal/adapters/httpapi/data_marks.go": 0,

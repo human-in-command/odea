@@ -6,11 +6,13 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/grammar"
+	"odea/connector/internal/installation"
 	"odea/connector/internal/state"
 )
 
@@ -84,5 +86,44 @@ func TestRunEnrollPersistsURLAndMachineInConfig(t *testing.T) {
 	}
 	if got := localURL("", paths); got != baseURL {
 		t.Errorf("localURL after enroll = %q, want %q", got, baseURL)
+	}
+}
+
+func TestLocalURLRejectsNonString(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		content string
+		envURL  string
+		want    string
+	}{
+		{"numeric url falls back to env", `{"url": 123}`, "https://env.example.com/", "https://env.example.com"},
+		{"bool url falls back to default", `{"url": true}`, "", installation.DefaultURL},
+		{"object url falls back to env", `{"url": {"href": "https://bad.example.com"}}`, "https://env.example.com", "https://env.example.com"},
+		{"array url falls back to default", `{"url": ["https://bad.example.com"]}`, "", installation.DefaultURL},
+		{"null url falls back to env", `{"url": null}`, "https://env.example.com", "https://env.example.com"},
+		{"string url with trailing slash wins over env", `{"url": "https://cfg.example.com///"}`, "https://env.example.com", "https://cfg.example.com"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
+			t.Setenv("ODEA_URL", tc.envURL)
+			paths, err := state.Here()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(filepath.Dir(paths.Config), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(paths.Config, []byte(tc.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if got := localURL("", paths); got != tc.want {
+				t.Fatalf("localURL() = %q, want %q", got, tc.want)
+			}
+			if got := localURL("https://explicit.example.com/", paths); got != "https://explicit.example.com" {
+				t.Fatalf("explicit localURL() = %q, want https://explicit.example.com", got)
+			}
+		})
 	}
 }
