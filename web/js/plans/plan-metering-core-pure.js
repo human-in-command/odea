@@ -402,3 +402,104 @@ export function isShortWindowTension(shortWin, stale = false) {
   const tier = levelTier(shortWin, false);
   return tier === 'warn' || tier === 'blocked';
 }
+
+/**
+ * Runs of consecutive non-null indices of `points` within `[from, to)`.
+ * @param {Array.<number|null>} points
+ * @param {number} from
+ * @param {number} to
+ * @returns {number[][]}
+ */
+export function runsOf(points, from, to) {
+  const out = [];
+  /** @type {number[]|null} */
+  let cur = null;
+  for (let k = from; k < to; k++) {
+    if (points[k] == null) { cur = null; continue; }
+    if (!cur) { cur = []; out.push(cur); }
+    cur.push(k);
+  }
+  return out;
+}
+
+/**
+ * Prepares stacked per-scope curves for the multi-scope detail sheet: each scope uses
+ * its own vertical scale (`peak || 1`), preserving canonical order and bucket gaps.
+ * @param {Array.<{scope: string, points: Array.<number|null>, total?: number, peak?: number}>|null|undefined} curves
+ * @returns {Array.<{scope: string, cls: string, peak: number, scale: number, points: Array.<number|null>, ratios: Array.<number|null>}>}
+ */
+export function stackedScopeCurves(curves) {
+  if (!Array.isArray(curves) || !curves.length) return [];
+  return curves.map((c, i) => {
+    const peak = typeof c.peak === 'number' && Number.isFinite(c.peak) && c.peak > 0 ? c.peak : 0;
+    const scale = peak || 1;
+    const points = Array.isArray(c.points) ? c.points : [];
+    return {
+      scope: c.scope,
+      cls: i % 2 ? 'b' : 'a',
+      peak,
+      scale,
+      points,
+      ratios: points.map((v) => (v == null || !Number.isFinite(v) ? null : v / scale)),
+    };
+  });
+}
+
+/**
+ * Computes the complete pure geometry and labels for each scope in the multi-scope
+ * detail sheet (`weekCurveScopes`): independent vertical scale, SVG `d` paths for
+ * contiguous runs, isolated dots, final dot, peak text, and accessible aria label.
+ * @param {Array.<{scope: string, points: Array.<number|null>, total?: number, peak?: number}>|null|undefined} curves
+ * @param {{step?: number, days?: number, width?: number, height?: number}} [opts]
+ * @returns {Array.<{scope: string, label: string, cls: string, peak: number, peakText: string, aria: string, hours: number, segments: Array.<{lineD: string, areaD: string}>, isolatedPoints: Array.<{cx: string, cy: string}>, endPoint: {cx: string, cy: string}|null}>}
+ */
+export function scopeCurveModels(curves, { step = 4, days = 7, width = 168, height = 28 } = {}) {
+  return stackedScopeCurves(curves).map((c) => {
+    const label = c.scope ? scopeLabel(c.scope, { short: true }) : tp('forfaits.scope_general_short');
+    const peakFmt = formatPercent(c.peak, 1);
+    const aria = `${label} — ${tp('forfaits.curve_aria', { pas: step, n: days, pic: peakFmt })}`;
+    const n = c.ratios.length;
+    const X = (/** @type {number} */ k) => (n > 1 ? width * k / (n - 1) : width);
+    const Y = (/** @type {number} */ r) => (height - 3) * (1 - r) + 1.5;
+    const line = (/** @type {number[]} */ run) =>
+      run.map((k, j) => `${j ? 'L' : 'M'}${X(k).toFixed(1)} ${Y(/** @type {number} */ (c.ratios[k])).toFixed(1)}`).join('');
+    const runs = runsOf(c.ratios, 0, n);
+    const lastRun = runs.length ? runs[runs.length - 1] : null;
+    const end = lastRun ? lastRun[lastRun.length - 1] : null;
+    const segments = [];
+    const isolatedPoints = [];
+    for (const run of runs) {
+      if (run.length < 2) {
+        if (run[0] !== end) {
+          isolatedPoints.push({
+            cx: X(run[0]).toFixed(1),
+            cy: Y(/** @type {number} */ (c.ratios[run[0]])).toFixed(1),
+          });
+        }
+        continue;
+      }
+      const lineD = line(run);
+      const x0 = X(run[0]).toFixed(1);
+      const x1 = X(run[run.length - 1]).toFixed(1);
+      segments.push({
+        lineD,
+        areaD: `${lineD}L${x1} ${height - 1}L${x0} ${height - 1}Z`,
+      });
+    }
+    const endPoint = end != null
+      ? { cx: X(end).toFixed(1), cy: Y(/** @type {number} */ (c.ratios[end])).toFixed(1) }
+      : null;
+    return {
+      scope: c.scope,
+      label,
+      cls: c.cls,
+      peak: c.peak,
+      peakText: tp('forfaits.credit_peak', { pic: peakFmt, pas: step }),
+      aria,
+      hours: c.points.length * step || width,
+      segments,
+      isolatedPoints,
+      endPoint,
+    };
+  });
+}

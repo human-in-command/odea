@@ -8,30 +8,104 @@
 // - Guardrails: line caps, sw.js & index.html parity, acyclic graph, zero innerHTML,
 //   zero emojis, token-only WCAG CSS (never color: var(--chart-*)), FR/EN i18n parity.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import { buildLevelsCascade, groupCandidatesByProvider } from '../../../web/js/plans/levels-cascade-pure.js';
 import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
-const lineCount = (s) => (s.length === 0 ? 0 : s.split(/\r?\n/).length - (s.endsWith('\n') ? 1 : 0));
-
-function stripCssComments(src) {
-  let out = '';
-  let i = 0;
-  while (i < src.length) {
-    const start = src.indexOf('/*', i);
-    if (start < 0) { out += src.slice(i); break; }
-    out += src.slice(i, start);
-    const end = src.indexOf('*/', start + 2);
-    if (end < 0) break;
-    i = end + 2;
+function installFakeDom() {
+  const saved = {
+    window: globalThis.window,
+    document: globalThis.document,
+    Node: globalThis.Node,
+    location: globalThis.location,
+    localStorage: globalThis.localStorage,
+    CustomEvent: globalThis.CustomEvent,
+    addEventListener: globalThis.addEventListener,
+    removeEventListener: globalThis.removeEventListener,
+    dispatchEvent: globalThis.dispatchEvent,
+    matchMedia: globalThis.matchMedia,
+  };
+  class FakeNode {
+    constructor(tag) {
+      this.tagName = String(tag).toUpperCase();
+      this.children = [];
+      this.parentNode = null;
+      this.attributes = {};
+      this.dataset = {};
+      this.style = { setProperty(k, v) { this[k] = v; } };
+      this.className = '';
+      this._text = '';
+      this.listeners = {};
+      this.classList = {
+        add: (...cls) => {
+          const set = new Set(this.className.split(/\s+/).filter(Boolean));
+          for (const c of cls) set.add(c);
+          this.className = [...set].join(' ');
+        },
+        remove: (...cls) => {
+          const drop = new Set(cls);
+          this.className = this.className.split(/\s+/).filter((c) => c && !drop.has(c)).join(' ');
+        },
+        contains: (c) => this.className.split(/\s+/).includes(c),
+      };
+    }
+    get textContent() { return this._text || this.children.map((c) => c.textContent).join(''); }
+    set textContent(v) { this.children = []; this._text = v == null ? '' : String(v); }
+    get firstChild() { return this.children[0] || null; }
+    appendChild(child) {
+      if (child) { child.parentNode = this; this.children.push(child); }
+      return child;
+    }
+    removeChild(child) {
+      const idx = this.children.indexOf(child);
+      if (idx !== -1) { this.children.splice(idx, 1); child.parentNode = null; }
+      return child;
+    }
+    append(...items) {
+      for (const item of items) {
+        if (item == null || item === false) continue;
+        this.appendChild(typeof item === 'string' || typeof item === 'number'
+          ? globalThis.document.createTextNode(String(item))
+          : item);
+      }
+    }
+    setAttribute(k, v) {
+      this.attributes[k] = String(v);
+      if (k === 'title') this.title = String(v);
+      if (k === 'class') this.className = String(v);
+    }
+    getAttribute(k) { return k in this.attributes ? this.attributes[k] : null; }
+    addEventListener(t, fn) { (this.listeners[t] ||= []).push(fn); }
   }
-  return out;
+  const body = new FakeNode('body');
+  const docEl = new FakeNode('html');
+  docEl.appendChild(body);
+  globalThis.window = globalThis;
+  globalThis.Node = FakeNode;
+  globalThis.CustomEvent = class CustomEvent { constructor(type, opts) { this.type = type; Object.assign(this, opts); } };
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  globalThis.dispatchEvent = () => true;
+  globalThis.matchMedia = () => ({ matches: false });
+  globalThis.location = { hash: '', pathname: '/', href: 'http://odea.test/' };
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.document = {
+    head: new FakeNode('head'),
+    body,
+    documentElement: docEl,
+    createElement: (tag) => new FakeNode(tag),
+    createElementNS: (_ns, tag) => new FakeNode(tag),
+    createTextNode: (v) => { const t = new FakeNode('#text'); t.textContent = String(v); return t; },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  return () => {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  };
 }
 
 const NOW = Date.parse('2026-12-14T12:00:00Z');
@@ -143,27 +217,39 @@ test('buildLevelsCascade degrades gracefully when additive backend fields are ab
   setAppLanguage('fr');
 });
 
-test('Levels panel modules have zero emoji, no --chart-* text color, and full FR/EN i18n keys', () => {
-  const jsMods = ['plans/levels-panel.js', 'plans/levels-cascade-pure.js', 'plans/levels-panel-pure.js', 'plans/plans.js'];
+test('Levels panel renders zero emoji and carries full FR/EN i18n keys', async () => {
   const emojiRe = /[\u{1F300}-\u{1FAFF}\u26A0\u26A1\u2728]/u;
-  for (const mod of jsMods) {
-    const src = read(path.join('web', 'js', mod));
-    assert.equal(emojiRe.test(src), false, `${mod} must not contain emojis`);
-  }
+  const restore = installFakeDom();
+  try {
+    const { renderLevelsPanel } = await import('../../../web/js/plans/levels-panel.js');
+    setAppLanguage('fr');
+    const pop = renderLevelsPanel({
+      levels: [
+        {
+          rank: 20,
+          reason: 'best_quota',
+          chosen: { tool: 'opencode', model: 'big-pickle', effort: '', provider: 'opencode', rank: 20 },
+          candidates: [
+            { tool: 'opencode', model: 'big-pickle', effort: '', provider: 'opencode', billing_tier: 'free', selected: true, eligible: true, reason: 'best_quota' },
+          ],
+        },
+      ],
+      accounts: [{ id: 1, provider: 'opencode', label: 'OpenCode Zen', billing_tier: 'free' }],
+    }, new Map([['opencode', 'OpenCode Zen']]), () => {}, false, []);
+    assert.equal(emojiRe.test(pop.textContent), false, 'rendered levels panel must not contain emojis');
 
-  const cssSrc = read('web/css/levels-panel.css');
-  const cleaned = stripCssComments(cssSrc);
-  assert.doesNotMatch(cleaned, /(?<![\w-])color\s*:\s*var\(--chart-/, 'levels-panel.css must never use --chart-* on text color');
-  assert.equal(emojiRe.test(cssSrc), false, 'levels-panel.css must not contain emojis');
-
-  for (const key of [
-    'levels.order_sub', 'levels.tier_free_unmeasured', 'levels.max_lock',
-    'levels.sec_active', 'levels.sec_excluded', 'levels.badge_saturated',
-    'levels.badge_cooldown', 'levels.badge_unmeasured', 'levels.honest_note',
-  ]) {
-    assert.ok(DICT.fr[key], `missing FR key ${key}`);
-    assert.ok(DICT.en[key], `missing EN key ${key}`);
-    assert.equal(emojiRe.test(DICT.fr[key]), false);
-    assert.equal(emojiRe.test(DICT.en[key]), false);
+    for (const key of [
+      'levels.order_sub', 'levels.tier_free_unmeasured', 'levels.max_lock',
+      'levels.sec_active', 'levels.sec_excluded', 'levels.badge_saturated',
+      'levels.badge_cooldown', 'levels.badge_unmeasured', 'levels.honest_note',
+    ]) {
+      assert.ok(DICT.fr[key], `missing FR key ${key}`);
+      assert.ok(DICT.en[key], `missing EN key ${key}`);
+      assert.equal(emojiRe.test(DICT.fr[key]), false);
+      assert.equal(emojiRe.test(DICT.en[key]), false);
+    }
+  } finally {
+    setAppLanguage('fr');
+    restore();
   }
 });

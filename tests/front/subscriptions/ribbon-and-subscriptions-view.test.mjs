@@ -7,10 +7,7 @@
 //   badges, 7-day real consumption sparklines, progressive-disclosure side drawer, and
 //   graceful fallbacks when backend telemetry fields are absent.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import {
   PLANS_GROUP_FOLDED_KEY,
@@ -34,24 +31,6 @@ import {
   usageSparklineModel,
 } from '../../../web/js/subscriptions/subscriptions-view-pure.js';
 import { DICT, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.js';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
-const lineCount = (s) => (s.length === 0 ? 0 : s.split(/\r?\n/).length - (s.endsWith('\n') ? 1 : 0));
-
-function stripCssComments(src) {
-  let out = '';
-  let i = 0;
-  while (i < src.length) {
-    const start = src.indexOf('/*', i);
-    if (start < 0) { out += src.slice(i); break; }
-    out += src.slice(i, start);
-    const end = src.indexOf('*/', start + 2);
-    if (end < 0) break;
-    i = end + 2;
-  }
-  return out;
-}
 
 function memoryStorage() {
   const map = new Map();

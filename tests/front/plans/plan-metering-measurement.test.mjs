@@ -16,7 +16,6 @@
 // plan-metering.js imports nothing (neither DOM nor core.js): it evaluates on its
 // own.
 
-import { readFileSync } from 'node:fs';
 import { REQUEST_HIST_MIN, QUOTA_READ_CODES, normalizeQuotaReadCode, shortCause, localizeCause, accountCause,
          measureLast, shownWindows, mainScope, scopeLabel, windowBurn, blockState, shortWindow,
          tokensByProvider, weekMarkers, windowSerie,
@@ -92,25 +91,6 @@ egal('unknown prose falls back cleanly short EN', shortCause('raw adapter detail
 egal('unknown prose falls back cleanly detail EN', localizeCause('raw adapter detail (429)'),
   'the quota could not be read for a technical reason');
 setAppLanguage('fr');
-
-// Static guardrail: plan-metering modules must contain zero prose-parsing regexes or localizeServerText calls.
-const planMeteringSrc = [
-  '../../../web/js/plans/plan-metering.js',
-  '../../../web/js/plans/plan-metering-core-pure.js',
-  '../../../web/js/plans/plan-metering-ribbon-pure.js',
-].map((rel) => readFileSync(new URL(rel, import.meta.url), 'utf8')).join('\n');
-for (const forbidden of [
-  /CODEX_NO_RECENT_RATE_LIMIT_RE/,
-  /QUOTA_ENDPOINT_MISSING/,
-  /QUOTA_READING_UNSUPPORTED/,
-  /QUOTA_READING_METHOD_UNSUPPORTED/,
-  /localizeServerText/,
-  /lire_quotas|read_quotas/,
-  /injoignable/,
-  /\\bHTTP /,
-]) {
-  egal(`zero prose regex guardrail ${forbidden}`, forbidden.test(planMeteringSrc), false);
-}
 
 // -- accountCause: structured code resolution ------------------------------------
 egal('lisible non avec code',
@@ -202,6 +182,26 @@ egal('codex sans session récente, mesure périmée : figure conservée en mode 
 e = blockState([{ ...compte429, quota_readable: { state: 'no', code: 'rate_limited', reason: 'HTTP 429' } }], NOW);
 egal('une vraie panne de lecture reste rouge', [e.degrade, e.causeCode, e.cause, e.causeDetail != null, e.lastObserved],
   [true, 'rate_limited', '429', true, false]);
+
+// Behavior guardrail: unknown prose is never parsed into structured failure causes;
+// accountCause and blockState always resolve arbitrary prose strings to read_failed.
+for (const prose of [
+  'HTTP 429 Too Many Requests',
+  'adapter foo does not implement lire_quotas()',
+  'read_quotas endpoint injoignable',
+  'no quota endpoint measured',
+]) {
+  egal(`accountCause prose never parsed (${prose})`,
+    accountCause({ quota_readable: { state: 'no', reason: prose }, machines: [] }),
+    'read_failed');
+  egal(`machine prose never parsed (${prose})`,
+    accountCause({ quota_readable: { state: 'yes' }, machines: [{ error: prose, seen_at: il_y_a(1) }] }),
+    'read_failed');
+  const st = blockState([{ quotas: [q('week', 50, 10)], quota_readable: { state: 'no', reason: prose }, machines: [] }], NOW);
+  setAppLanguage('en');
+  egal(`blockState prose falls back to reading failed (${prose})`, [st.causeCode, localizeCause(st.causeCode, { short: true })], ['read_failed', 'reading failed']);
+  setAppLanguage('fr');
+}
 
 // -- fenetreCourte: the shortest measured window ------------------------------
 egal('5h avant semaine (Claude, GLM)', shortWindow([{ quotas: [q('week', 87, 5), q('5h', 10, 5)] }]), '5h');

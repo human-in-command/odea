@@ -46,6 +46,9 @@ export {
   levelTier,
   isShortWindowTension,
   windowLengthRank,
+  runsOf,
+  stackedScopeCurves,
+  scopeCurveModels,
 } from './plan-metering-core-pure.js';
 
 export {
@@ -287,24 +290,4 @@ export function scopeCreditCurves(scopes, accountIds, hist, window, nowMs,
     out.push({ scope, points, total: summary.total, peak: summary.peak });
   }
   return out.length >= 2 ? out : null;
-}
-
-/**
- * Prepares stacked per-scope curves for the multi-scope detail sheet.
- */
-export function stackedScopeCurves(curves) {
-  if (!Array.isArray(curves) || !curves.length) return [];
-  return curves.map((c, i) => {
-    const peak = Number.isFinite(c.peak) && c.peak > 0 ? c.peak : 0;
-    const scale = peak || 1;
-    const points = Array.isArray(c.points) ? c.points : [];
-    return {
-      scope: c.scope,
-      cls: i % 2 ? 'b' : 'a',
-      peak,
-      scale,
-      points,
-      ratios: points.map((v) => (v == null || !Number.isFinite(v) ? null : v / scale)),
-    };
-  });
 }
