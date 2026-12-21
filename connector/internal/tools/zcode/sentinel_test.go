@@ -40,7 +40,7 @@ func plugClient(t *testing.T, headers Headers) (*Client, *fake) {
 		Headers: headers, Journal: func(string) {},
 		CallTimeout: 2 * time.Second,
 	}, calls: map[string]chan rpcEnvelope{},
-		evReveil: make(chan struct{}, 1), done: make(chan struct{})}
+		evWake: make(chan struct{}, 1), done: make(chan struct{})}
 	c.stdin = wClient
 	f := &fake{receivedOnes: map[string]rpcEnvelope{}, receivedMu: make(chan struct{}, 1)}
 	f.write = func(obj any) {
@@ -162,7 +162,7 @@ func TestClientCallToleratesNonIntErrorCodeAndStringError(t *testing.T) {
 		t.Fatal(err)
 	}
 	c2 := &Client{cfg: SentinelConfig{CallTimeout: 2 * time.Second}, calls: map[string]chan rpcEnvelope{},
-		evReveil: make(chan struct{}, 1), done: make(chan struct{})}
+		evWake: make(chan struct{}, 1), done: make(chan struct{})}
 	c2.stdin = wClient
 	go func() {
 		defer rMoteur.Close()

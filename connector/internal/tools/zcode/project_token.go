@@ -548,7 +548,7 @@ func oauthAuthentication(path, origin string, params authRequestParams) (authRes
 			accountType = t
 		}
 	}
-	access, err := zcodevault.Entry(path, familyOf(pid).entreeAccessToken())
+	access, err := zcodevault.Entry(path, familyOf(pid).accessTokenEntry())
 	if err != nil {
 		return authResponse{}, err
 	}

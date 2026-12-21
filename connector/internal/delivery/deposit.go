@@ -160,6 +160,10 @@ func (l *Deliverer) pendingAck(s *Served, id string) bool {
 	return ok && seq > s.pollSeq
 }
 
+type depositFailureDetails struct {
+	SessionID int64 `json:"session_id"`
+}
+
 func (l *Deliverer) failure(s *Served, detail string) {
 	now := l.Clock()
 	firstFailure := !s.failingNow
@@ -172,9 +176,9 @@ func (l *Deliverer) failure(s *Served, detail string) {
 			Agent:       s.Signal.Name,
 			Tool:        s.Tool,
 			Message:     fmt.Sprintf("deposit refused for session %d: %s", s.SessionID, detail),
-			Details: map[string]any{
-				"session_id": s.SessionID,
-			},
+			Details: incidents.MarshalDetails(depositFailureDetails{
+				SessionID: s.SessionID,
+			}),
 		})
 	}
 	l.journal(fmt.Sprintf("deposit refused for session %d: %s; retrying in %.0f s", s.SessionID, detail, s.backoff))

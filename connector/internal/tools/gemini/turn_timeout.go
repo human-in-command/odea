@@ -38,6 +38,14 @@ func newest(a, b time.Time) time.Time {
 	return a
 }
 
+// acpTurnTimeoutDetails is the JSON payload for Incident.Details on an ACP turn timeout.
+type acpTurnTimeoutDetails struct {
+	Reason         string `json:"reason"`
+	StalledMinutes int    `json:"stalled_minutes"`
+	PromptID       int64  `json:"prompt_id"`
+	TimeoutMinutes int    `json:"timeout_minutes"`
+}
+
 // acpTurnSnapshot: the state of an in-flight ACP turn read under Agent.mu.
 type acpTurnSnapshot struct {
 	inTurn       bool
@@ -144,12 +152,12 @@ func (a *Agent) expireStalledACPTurn(c *conversation) bool {
 		SessionCode: s.code,
 		Tool:        "gemini",
 		Message:     "gemini ACP turn stalled with no progress for " + strconv.Itoa(mins) + "m",
-		Details: map[string]any{
-			"reason":          "acp_turn_timeout",
-			"stalled_minutes": mins,
-			"prompt_id":       s.promptID,
-			"timeout_minutes": int(timeout / time.Minute),
-		},
+		Details: incidents.MarshalDetails(acpTurnTimeoutDetails{
+			Reason:         "acp_turn_timeout",
+			StalledMinutes: mins,
+			PromptID:       s.promptID,
+			TimeoutMinutes: int(timeout / time.Minute),
+		}),
 		OccurredAt: now.UTC().Format(time.RFC3339Nano),
 	})
 	return true

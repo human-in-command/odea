@@ -21,6 +21,7 @@ func TestReporterSyncSuccessAndTruncation(t *testing.T) {
 		gotMethod string
 		gotPath   string
 		gotToken  string
+		gotRaw    string
 		gotBody   Incident
 	)
 	r := New("https://odea.example.test/", func() string { return "agora2-secret" }, "box-1")
@@ -30,6 +31,7 @@ func TestReporterSyncSuccessAndTruncation(t *testing.T) {
 			gotPath = req.URL.Path
 			gotToken = req.Header.Get("X-Odea-Token")
 			raw, _ := io.ReadAll(req.Body)
+			gotRaw = string(raw)
 			_ = json.Unmarshal(raw, &gotBody)
 			return &http.Response{
 				StatusCode: http.StatusCreated,
@@ -46,7 +48,9 @@ func TestReporterSyncSuccessAndTruncation(t *testing.T) {
 		SessionCode: "rem99",
 		Tool:        "claude",
 		Message:     strings.Repeat("é", 600),
-		Details:     map[string]any{"event": "unknown"},
+		Details: MarshalDetails(struct {
+			Event string `json:"event"`
+		}{Event: "unknown"}),
 	})
 	if err != nil {
 		t.Fatalf("ReportSync() error = %v", err)
@@ -62,6 +66,20 @@ func TestReporterSyncSuccessAndTruncation(t *testing.T) {
 	}
 	if utf8.RuneCountInString(gotBody.Message) != maxMsgRunes {
 		t.Errorf("message rune count = %d, want %d", utf8.RuneCountInString(gotBody.Message), maxMsgRunes)
+	}
+	if !strings.Contains(gotRaw, `"details":{"event":"unknown"}`) {
+		t.Errorf("expected marshaled details in payload, got %s", gotRaw)
+	}
+
+	// Empty Details must be omitted from the JSON payload.
+	if err := r.ReportSync(context.Background(), Incident{
+		Kind:    KindOther,
+		Message: "no details",
+	}); err != nil {
+		t.Fatalf("ReportSync() without details error = %v", err)
+	}
+	if strings.Contains(gotRaw, `"details"`) {
+		t.Errorf("expected empty details to be omitted, got %s", gotRaw)
 	}
 }
 

@@ -88,7 +88,7 @@ func vaultState(path string) contract.ConnectionState {
 		switch {
 		case strings.HasPrefix(n, "account-provider:coding-plan:account:zai-") && strings.HasSuffix(n, ":api-key"):
 			key = true
-		case n == zcodevault.ZaiAccessTokenEntry || n == bigmodelFamily.entreeAccessToken():
+		case n == zcodevault.ZaiAccessTokenEntry || n == bigmodelFamily.accessTokenEntry():
 			if oauth == "" || n == zcodevault.ZaiAccessTokenEntry {
 				oauth = n
 			}

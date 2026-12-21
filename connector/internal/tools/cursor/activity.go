@@ -49,10 +49,10 @@ func ContextAfterTurn(before int64, u cursorTokens) int64 {
 	return before + u.Input + u.CacheWrite + u.Output
 }
 
-// usageResultat: the `usage` of a turn's result. The CLI writes it in camelCase
+// usageResult: the `usage` of a turn's result. The CLI writes it in camelCase
 // (inputTokens excluding cache, cumulated over the turn); an older version wrote
 // it in snake_case.
-type usageResultat struct {
+type usageResult struct {
 	InputTokens      *int64 `json:"inputTokens"`
 	OutputTokens     *int64 `json:"outputTokens"`
 	CacheReadTokens  *int64 `json:"cacheReadTokens"`
@@ -83,8 +83,8 @@ func ResultUsage(output string) (cursorTokens, bool) {
 			continue
 		}
 		var r struct {
-			Type  string         `json:"type"`
-			Usage *usageResultat `json:"usage"`
+			Type  string       `json:"type"`
+			Usage *usageResult `json:"usage"`
 		}
 		if json.Unmarshal([]byte(l), &r) != nil || r.Type != "result" || r.Usage == nil {
 			continue

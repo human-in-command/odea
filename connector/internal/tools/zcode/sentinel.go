@@ -111,9 +111,9 @@ type Client struct {
 
 	// unbounded event queue: nothing is thrown away (from an expert review — a lost end
 	// of turn leaves the session "in a turn" forever).
-	evMu     sync.Mutex
-	evFile   []Event
-	evReveil chan struct{}
+	evMu   sync.Mutex
+	evFile []Event
+	evWake chan struct{}
 
 	errMu     sync.Mutex
 	errBounds []byte // the last ~16 KB of the engine's standard error
@@ -252,7 +252,7 @@ func (c *Client) handle(line []byte) {
 		c.evFile = append(c.evFile, ev)
 		c.evMu.Unlock()
 		select {
-		case c.evReveil <- struct{}{}:
+		case c.evWake <- struct{}{}:
 		default:
 		}
 	}
@@ -269,7 +269,7 @@ func (c *Client) Events() <-chan Event {
 			if seen >= len(c.evFile) {
 				c.evMu.Unlock()
 				select {
-				case <-c.evReveil:
+				case <-c.evWake:
 					continue
 				case <-c.done:
 					c.evMu.Lock()
