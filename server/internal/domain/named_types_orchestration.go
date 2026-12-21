@@ -2,19 +2,9 @@ package domain
 
 import "odea/shared/apiv3"
 
-// ActionState is the state of a connector action (actions.state).
-type ActionState string
-
-// AllActionStates returns every action state.
-func AllActionStates() []ActionState {
-	return []ActionState{
-		ActionStateRequested, ActionStateRejected, ActionStateInProgress,
-		ActionStateDone, ActionStateFailed, ActionStateCancelled,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s ActionState) Valid() bool { return inList(s, AllActionStates()) }
+// ActionState aliases apiv3.ActionState so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
+type ActionState = apiv3.ActionState
 
 // HandoffState is the state of a session handoff (handoffs.state).
 type HandoffState string
@@ -56,35 +46,20 @@ func AllHandoffReturnStates() []HandoffReturnState {
 // Valid reports whether s is one of the closed list.
 func (s HandoffReturnState) Valid() bool { return inList(s, AllHandoffReturnStates()) }
 
-// PermissionRequestState is the lifecycle state of a permission wait request.
-type PermissionRequestState string
+// PermissionRequestState aliases apiv3.PermissionRequestState so domain,
+// httpapi, and connector share the closed list defined once in shared/apiv3.
+type PermissionRequestState = apiv3.PermissionRequestState
 
 // Permission request states.
 const (
-	PermissionRequestStateOpen              PermissionRequestState = "open"
-	PermissionRequestStateAllowed           PermissionRequestState = "allowed"
-	PermissionRequestStateDenied            PermissionRequestState = "denied"
-	PermissionRequestStateExpired           PermissionRequestState = "expired"
-	PermissionRequestStateAnsweredElsewhere PermissionRequestState = "answered_elsewhere"
-	PermissionRequestStateWithdrawn         PermissionRequestState = "withdrawn"
-	PermissionRequestStateCancelled         PermissionRequestState = "cancelled"
+	PermissionRequestStateOpen              = apiv3.PermissionRequestStateOpen
+	PermissionRequestStateAllowed           = apiv3.PermissionRequestStateAllowed
+	PermissionRequestStateDenied            = apiv3.PermissionRequestStateDenied
+	PermissionRequestStateExpired           = apiv3.PermissionRequestStateExpired
+	PermissionRequestStateAnsweredElsewhere = apiv3.PermissionRequestStateAnsweredElsewhere
+	PermissionRequestStateWithdrawn         = apiv3.PermissionRequestStateWithdrawn
+	PermissionRequestStateCancelled         = apiv3.PermissionRequestStateCancelled
 )
-
-// AllPermissionRequestStates returns every permission request state.
-func AllPermissionRequestStates() []PermissionRequestState {
-	return []PermissionRequestState{
-		PermissionRequestStateOpen,
-		PermissionRequestStateAllowed,
-		PermissionRequestStateDenied,
-		PermissionRequestStateExpired,
-		PermissionRequestStateAnsweredElsewhere,
-		PermissionRequestStateWithdrawn,
-		PermissionRequestStateCancelled,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s PermissionRequestState) Valid() bool { return inList(s, AllPermissionRequestStates()) }
 
 // PulseState is the live activity state reported by a connector pulse.
 type PulseState string
@@ -114,8 +89,9 @@ type QuotaReliability = apiv3.QuotaReliability
 // Assumed reliability value (official and observed live in free_backoff.go).
 const QuotaReliabilityAssumed = "assumed"
 
-// ReconnectStep is the step of an interactive tool reconnection flow.
-type ReconnectStep string
+// ReconnectStep aliases apiv3.ReconnectStep so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
+type ReconnectStep = apiv3.ReconnectStep
 
 // Reconnect flow steps.
 const (
@@ -130,18 +106,4 @@ const (
 )
 
 // AllReconnectSteps returns every reconnect flow step.
-func AllReconnectSteps() []ReconnectStep {
-	return []ReconnectStep{
-		ReconnectStepRequest,
-		ReconnectStepLink,
-		ReconnectStepCode,
-		ReconnectStepVerification,
-		ReconnectStepDone,
-		ReconnectStepFailed,
-		ReconnectStepExpired,
-		ReconnectStepCancelled,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s ReconnectStep) Valid() bool { return inList(s, AllReconnectSteps()) }
+func AllReconnectSteps() []ReconnectStep { return apiv3.AllReconnectSteps() }

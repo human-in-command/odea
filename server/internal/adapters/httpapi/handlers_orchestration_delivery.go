@@ -12,14 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-type connectorActionsResponseJSON struct {
-	Actions       []actionJSON `json:"actions"`
-	Items         []actionJSON `json:"items"`
-	ServerTime    string       `json:"server_time"`
-	Configuration *string      `json:"configuration,omitempty"`
-	ServedVersion *string      `json:"served_version,omitempty"`
-}
-
 func (rt *Router) handleConnectorActions(w http.ResponseWriter, r *http.Request) {
 	actor, _ := ActorFromContext(r.Context())
 	waitDur, err := parseWaitSeconds(r.URL.Query().Get("wait"), 25*time.Second)
@@ -35,11 +27,11 @@ func (rt *Router) handleConnectorActions(w http.ResponseWriter, r *http.Request)
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	items := make([]actionJSON, 0, len(res.Actions))
+	items := make([]apiv3.Action, 0, len(res.Actions))
 	for _, a := range res.Actions {
 		items = append(items, rt.connectorActionToJSON(r.Context(), a))
 	}
-	resp := connectorActionsResponseJSON{
+	resp := apiv3.ConnectorActionsResponse{
 		Actions:    items,
 		Items:      items,
 		ServerTime: rt.deps.Clock.Now().UTC().Format(time.RFC3339Nano),
@@ -59,7 +51,7 @@ func (rt *Router) handleConnectorActions(w http.ResponseWriter, r *http.Request)
 type connectorWaitResponseJSON struct {
 	Sessions      []apiv3.ConnectorWaitSessionPage `json:"sessions"`
 	Rejected      []apiv3.ConnectorWaitRejected    `json:"rejected"`
-	Actions       []actionJSON                     `json:"actions"`
+	Actions       []apiv3.Action                   `json:"actions"`
 	Woken         bool                             `json:"woken"`
 	ToReread      bool                             `json:"to_reread"`
 	ServerTime    string                           `json:"server_time"`
@@ -152,7 +144,7 @@ func (rt *Router) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
 		}
 		rejectedJSON = append(rejectedJSON, entry)
 	}
-	actionsJSON := make([]actionJSON, 0, len(res.Actions))
+	actionsJSON := make([]apiv3.Action, 0, len(res.Actions))
 	for _, a := range res.Actions {
 		actionsJSON = append(actionsJSON, rt.connectorActionToJSON(r.Context(), a))
 	}
@@ -301,10 +293,6 @@ func deliveryItemToJSON(it domain.DeliveryItem) apiv3.DeliveryItem {
 	return deliveryMessageItem(it)
 }
 
-type connectorActionResultResponseJSON struct {
-	Action actionJSON `json:"action"`
-}
-
 func (rt *Router) handleConnectorActionResult(w http.ResponseWriter, r *http.Request) {
 	actor, _ := ActorFromContext(r.Context())
 	actionID, err := parsePositiveID(r.PathValue("action_id"), "action_id")
@@ -358,7 +346,7 @@ func (rt *Router) handleConnectorActionResult(w http.ResponseWriter, r *http.Req
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, connectorActionResultResponseJSON{
+	WriteJSON(w, http.StatusOK, apiv3.ConnectorActionResultResponse{
 		Action: actionToJSON(updated),
 	})
 }

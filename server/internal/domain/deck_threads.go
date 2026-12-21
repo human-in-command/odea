@@ -53,13 +53,9 @@ func (p ThreadDeckPolicy) IsClosed() bool {
 	return strings.EqualFold(strings.TrimSpace(p.Access), ThreadAccessInvitation)
 }
 
-// AttachedDocSummary is a compact descriptor of a document attached during
-// thread creation or session spawn, used in spawn instructions.
-type AttachedDocSummary struct {
-	ID         int64          `json:"id"`
-	Title      string         `json:"title"`
-	AccessMode DeckAccessMode `json:"access_mode"`
-}
+// AttachedDocSummary aliases apiv3.AttachedDocSummary so domain, httpapi, and
+// shared action DTOs use a single definition.
+type AttachedDocSummary = apiv3.AttachedDocSummary
 
 // NormalizeDeckAccessMode validates and normalizes an attachment access mode.
 // Empty defaults to "edit".

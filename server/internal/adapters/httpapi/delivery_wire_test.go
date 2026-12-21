@@ -94,7 +94,7 @@ func TestDeliveryWireBytesFrozen(t *testing.T) {
 				Cause:     "Session has ended.",
 				Successor: &successor,
 			}},
-			Actions:       []actionJSON{},
+			Actions:       []apiv3.Action{},
 			Woken:         true,
 			ToReread:      false,
 			ServerTime:    at.Format(time.RFC3339Nano),

@@ -10,32 +10,10 @@ import (
 	"odea/shared/apiv3"
 )
 
-type actionJSON struct {
-	ID                   int64                       `json:"id"`
-	Type                 string                      `json:"type"`
-	TargetSessionID      *int64                      `json:"target_session_id"`
-	TargetInstallationID *int64                      `json:"target_installation_id"`
-	TargetToolAccountID  *int64                      `json:"target_tool_account_id"`
-	RequesterKind        domain.RequesterKind        `json:"requester_kind"`
-	RequesterHandle      string                      `json:"requester_handle"`
-	OriginThreadID       *int64                      `json:"origin_thread_id"`
-	Depth                int                         `json:"depth"`
-	State                domain.ActionState          `json:"state"`
-	Parameters           json.RawMessage             `json:"parameters"`
-	Result               json.RawMessage             `json:"result"`
-	RequestedAt          string                      `json:"requested_at"`
-	FinishedAt           *string                     `json:"finished_at"`
-	ThreadID             *int64                      `json:"thread_id,omitempty"`
-	BriefMessageID       *int64                      `json:"brief_message_id,omitempty"`
-	Tool                 *string                     `json:"tool,omitempty"`
-	AttachedDocs         []domain.AttachedDocSummary `json:"attached_docs,omitempty"`
-	TaskContract         *domain.TaskContract        `json:"task_contract,omitempty"`
-}
-
 type launchResultJSON struct {
 	ID             int64                       `json:"id"`
-	State          domain.ActionState          `json:"state"`
-	Action         actionJSON                  `json:"action"`
+	State          apiv3.ActionState           `json:"state"`
+	Action         apiv3.Action                `json:"action"`
 	ActionID       int64                       `json:"action_id"`
 	Tool           string                      `json:"tool"`
 	Model          string                      `json:"model"`
@@ -245,8 +223,8 @@ func levelFallbackToJSON(f *domain.LevelFallback) levelFallbackJSON {
 	}
 }
 
-func actionToJSON(a domain.Action) actionJSON {
-	out := actionJSON{
+func actionToJSON(a domain.Action) apiv3.Action {
+	out := apiv3.Action{
 		ID:                   a.ID,
 		Type:                 a.Type,
 		TargetSessionID:      a.TargetSessionID,
@@ -256,7 +234,7 @@ func actionToJSON(a domain.Action) actionJSON {
 		RequesterHandle:      a.RequesterHandle,
 		OriginThreadID:       a.OriginThreadID,
 		Depth:                a.Depth,
-		State:                domain.ActionState(a.State),
+		State:                apiv3.ActionState(a.State),
 		Parameters:           rawJSONValue(a.Parameters),
 		Result:               rawJSONValue(a.Result),
 		RequestedAt:          a.RequestedAt.UTC().Format(time.RFC3339Nano),
