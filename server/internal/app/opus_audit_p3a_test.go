@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 )
 
@@ -355,7 +356,21 @@ func TestAvailabilityLiaisonAttachedOnDeclareSessionPostgres(t *testing.T) {
 	machRepo := postgres.NewMachineRepo(pool)
 	sessRepo := postgres.NewSessionRepo(pool)
 	orchSvc := NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
-	sessSvc := NewSessionService(txMgr, sessRepo, nil, clk, "test")
+	sessSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
+		Lifecycle:    sessRepo,
+		Queries:      sessRepo,
+		News:         sessRepo,
+		Welcome:      sessRepo,
+		Activity:     sessRepo,
+		Capabilities: sessRepo,
+		Pulse:        sessRepo,
+		Support:      sessRepo,
+		UIList:       sessRepo,
+		Usage:        sessRepo,
+		UsageBatch:   sessRepo,
+		AdminMeta:    sessRepo,
+		ThreadZDR:    sessRepo,
+	}, nil, clk, "test")
 	sessSvc.SetSpawnAttacher(orchSvc)
 
 	machActor := domain.Actor{
@@ -364,7 +379,7 @@ func TestAvailabilityLiaisonAttachedOnDeclareSessionPostgres(t *testing.T) {
 		MachineID:   machineID,
 		MachineName: "mach-" + suffix,
 	}
-	res, err := sessSvc.DeclareSession(ctx, machActor, DeclareSessionInput{
+	res, err := sessSvc.DeclareSession(ctx, machActor, sessionapp.DeclareSessionInput{
 		AgentType:  "claude",
 		Adapter:    "claude",
 		Name:       "liaison-" + suffix,
@@ -397,7 +412,7 @@ func TestAvailabilityLiaisonAttachedOnDeclareSessionPostgres(t *testing.T) {
 	`, fmt.Sprintf(`{"machine_id": %d, "session_key": %q, "availability_id": %d}`, machineID, sessionKey2, availabilityID), now).Scan(&action2ID); err != nil {
 		t.Fatalf("insert spawn action 2: %v", err)
 	}
-	if _, err := sessSvc.DeclareSession(ctx, machActor, DeclareSessionInput{
+	if _, err := sessSvc.DeclareSession(ctx, machActor, sessionapp.DeclareSessionInput{
 		AgentType:  "claude",
 		Adapter:    "claude",
 		Name:       "liaison2-" + suffix,
@@ -430,7 +445,7 @@ func TestAvailabilityLiaisonAttachedOnDeclareSessionPostgres(t *testing.T) {
 	`, fmt.Sprintf(`{"machine_id": %d, "session_key": %q, "availability_id": %d}`, machineID, sessionKey3, availabilityID), now).Scan(&action3ID); err != nil {
 		t.Fatalf("insert spawn action 3: %v", err)
 	}
-	res3, err := sessSvc.DeclareSession(ctx, machActor, DeclareSessionInput{
+	res3, err := sessSvc.DeclareSession(ctx, machActor, sessionapp.DeclareSessionInput{
 		AgentType:  "claude",
 		Adapter:    "claude",
 		Name:       "liaison3-" + suffix,

@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
-var _ ports.SessionUsageRepository = (*SessionRepo)(nil)
+var _ sessionports.SessionUsageRepository = (*SessionRepo)(nil)
 
 // ListOwnerRepoColors returns the repository color slot assignments for ownerUserID.
 func (r *SessionRepo) ListOwnerRepoColors(ctx context.Context, ownerUserID int64) (map[string]int, error) {
@@ -39,7 +39,7 @@ func (r *SessionRepo) ListOwnerRepoColors(ctx context.Context, ownerUserID int64
 
 // ListUsageSessions returns non-human sessions owned by ownerUserID that are
 // either still open before until or have activity minutes in [since, until).
-func (r *SessionRepo) ListUsageSessions(ctx context.Context, ownerUserID int64, since, until time.Time) ([]ports.UsageSessionRow, error) {
+func (r *SessionRepo) ListUsageSessions(ctx context.Context, ownerUserID int64, since, until time.Time) ([]sessionports.UsageSessionRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT s.id, COALESCE(s.code, ''), COALESCE(s.role, ''), a.name, a.agent_type, m.name,
@@ -74,9 +74,9 @@ func (r *SessionRepo) ListUsageSessions(ctx context.Context, ownerUserID int64, 
 	}
 	defer rows.Close()
 
-	var out []ports.UsageSessionRow
+	var out []sessionports.UsageSessionRow
 	for rows.Next() {
-		var row ports.UsageSessionRow
+		var row sessionports.UsageSessionRow
 		if err := rows.Scan(
 			&row.ID, &row.Code, &row.Role, &row.Agent, &row.AgentType, &row.Machine, &row.Repo, &row.Adapter,
 			&row.ToolAccountID, &row.AccountProvider, &row.AccountLabel, &row.BillingTier,
@@ -97,7 +97,7 @@ func (r *SessionRepo) ListUsageSessions(ctx context.Context, ownerUserID int64, 
 // ListSessionSpawnActions returns spawn action metadata for sessionIDs by
 // joining through sessions.spawn_action_id (with a target_session_id fallback
 // for legacy sessions whose spawn_action_id is NULL).
-func (r *SessionRepo) ListSessionSpawnActions(ctx context.Context, sessionIDs []int64) ([]ports.SessionSpawnActionRow, error) {
+func (r *SessionRepo) ListSessionSpawnActions(ctx context.Context, sessionIDs []int64) ([]sessionports.SessionSpawnActionRow, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
@@ -116,9 +116,9 @@ func (r *SessionRepo) ListSessionSpawnActions(ctx context.Context, sessionIDs []
 	}
 	defer rows.Close()
 
-	var out []ports.SessionSpawnActionRow
+	var out []sessionports.SessionSpawnActionRow
 	for rows.Next() {
-		var row ports.SessionSpawnActionRow
+		var row sessionports.SessionSpawnActionRow
 		if err := rows.Scan(&row.SessionID, &row.ResultRaw, &row.RequesterHandle, &row.OriginThreadID, &row.ParametersRaw); err != nil {
 			return nil, fmt.Errorf("scan session spawn action: %w", err)
 		}
@@ -225,8 +225,8 @@ func (r *SessionRepo) ListSessionMessageCounts(
 	ctx context.Context,
 	sessionIDs []int64,
 	since, until time.Time,
-) (map[int64]ports.SessionMessageCounts, error) {
-	out := make(map[int64]ports.SessionMessageCounts, len(sessionIDs))
+) (map[int64]sessionports.SessionMessageCounts, error) {
+	out := make(map[int64]sessionports.SessionMessageCounts, len(sessionIDs))
 	if len(sessionIDs) == 0 {
 		return out, nil
 	}
@@ -248,7 +248,7 @@ func (r *SessionRepo) ListSessionMessageCounts(
 
 	for rows.Next() {
 		var sid int64
-		var c ports.SessionMessageCounts
+		var c sessionports.SessionMessageCounts
 		if err := rows.Scan(&sid, &c.InWindow, &c.Total); err != nil {
 			return nil, fmt.Errorf("scan session message count: %w", err)
 		}
@@ -305,10 +305,10 @@ func (r *SessionRepo) ListOwnerAccountUsageSummary(
 	ctx context.Context,
 	ownerUserID int64,
 	now time.Time,
-) (ports.OwnerAccountUsageSummary, error) {
-	res := ports.OwnerAccountUsageSummary{
-		ByAccount:  make(map[int64]ports.AccountUsageSummary),
-		ByProvider: make(map[string]ports.AccountUsageSummary),
+) (sessionports.OwnerAccountUsageSummary, error) {
+	res := sessionports.OwnerAccountUsageSummary{
+		ByAccount:  make(map[int64]sessionports.AccountUsageSummary),
+		ByProvider: make(map[string]sessionports.AccountUsageSummary),
 	}
 	since7d := now.UTC().Add(-7 * 24 * time.Hour)
 	since24h := now.UTC().Add(-24 * time.Hour)
@@ -392,7 +392,7 @@ func newAccountUsageAccumulator() *accountUsageAccumulator {
 	}
 }
 
-func (a *accountUsageAccumulator) add(res *ports.OwnerAccountUsageSummary, row accountUsageRow) {
+func (a *accountUsageAccumulator) add(res *sessionports.OwnerAccountUsageSummary, row accountUsageRow) {
 	tok := row.inTok + row.outTok + row.crTok + row.cwTok
 	if row.accID != nil && *row.accID > 0 {
 		id := *row.accID
@@ -415,7 +415,7 @@ func (a *accountUsageAccumulator) add(res *ports.OwnerAccountUsageSummary, row a
 	}
 }
 
-func (a *accountUsageAccumulator) finalize(res *ports.OwnerAccountUsageSummary) {
+func (a *accountUsageAccumulator) finalize(res *sessionports.OwnerAccountUsageSummary) {
 	for id, sum := range res.ByAccount {
 		sum.Last7d.Sessions = int64(len(a.accSess7d[id]))
 		sum.Last24h.Sessions = int64(len(a.accSess24[id]))
@@ -428,7 +428,7 @@ func (a *accountUsageAccumulator) finalize(res *ports.OwnerAccountUsageSummary) 
 	}
 }
 
-func applyAccountUsageRow(sum *ports.AccountUsageSummary, row accountUsageRow, tok int64) {
+func applyAccountUsageRow(sum *sessionports.AccountUsageSummary, row accountUsageRow, tok int64) {
 	addAccountBucket(&sum.Last7d, tok, row)
 	if row.dayIdx >= 0 && row.dayIdx < 7 {
 		sum.Daily7d[row.dayIdx] += tok
@@ -438,7 +438,7 @@ func applyAccountUsageRow(sum *ports.AccountUsageSummary, row accountUsageRow, t
 	}
 }
 
-func addAccountBucket(b *ports.AccountUsageBucket, tok int64, row accountUsageRow) {
+func addAccountBucket(b *sessionports.AccountUsageBucket, tok int64, row accountUsageRow) {
 	b.Tokens += tok
 	b.Input += row.inTok
 	b.Output += row.outTok
@@ -516,7 +516,7 @@ func (r *SessionRepo) ListUsageCacheMinutes(
 // cycle, one entry per query in the same order. An account without activity in
 // the cycle has zero tokens and zero sessions; requests are reported only when
 // at least one active session in the cycle reports them (matching ListUsageSessions).
-func (r *SessionRepo) ListOwnerAccountCycleVolumes(ctx context.Context, ownerUserID int64, cycles []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
+func (r *SessionRepo) ListOwnerAccountCycleVolumes(ctx context.Context, ownerUserID int64, cycles []sessionports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
 	if len(cycles) == 0 {
 		return nil, nil
 	}

@@ -41,7 +41,7 @@ import {
 import {
   deckRoundTabs,
   isDeckLine,
-} from '../../web/js/decks-pure.js';
+} from '../../web/js/decks/decks-pure.js';
 
 const HUMAN = { handle: 'operator@odea', agent_type: 'human' };
 const AGENT = { handle: 'worker-claude@host', agent_type: 'agent' };

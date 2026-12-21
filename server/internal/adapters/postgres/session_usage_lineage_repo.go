@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
 // ListSessionLineage loads every completed handoff chain that touches one of
@@ -15,8 +15,8 @@ func (r *SessionRepo) ListSessionLineage(
 	ctx context.Context,
 	ownerUserID int64,
 	sessionIDs []int64,
-) (ports.SessionLineageData, error) {
-	var out ports.SessionLineageData
+) (sessionports.SessionLineageData, error) {
+	var out sessionports.SessionLineageData
 	if len(sessionIDs) == 0 {
 		return out, nil
 	}
@@ -47,7 +47,7 @@ func (r *SessionRepo) ListSessionLineage(
 	var ids []int64
 	seen := map[int64]struct{}{}
 	for edges.Next() {
-		var e ports.HandoffLineageEdge
+		var e sessionports.HandoffLineageEdge
 		if err := edges.Scan(&e.PredecessorID, &e.SuccessorID, &e.TriggerKind, &e.RequestedAt, &e.DoneAt); err != nil {
 			return out, fmt.Errorf("scan handoff lineage edge: %w", err)
 		}
@@ -82,7 +82,7 @@ func (r *SessionRepo) ListSessionLineage(
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var row ports.LineageSessionRow
+		var row sessionports.LineageSessionRow
 		var tier string
 		if err := rows.Scan(&row.ID, &row.Code, &row.Role, &row.Tool, &row.Model, &tier, &row.AccountLabel, &row.StartedAt, &row.EndedAt); err != nil {
 			return out, fmt.Errorf("scan lineage session: %w", err)

@@ -29,9 +29,16 @@ type viewSource interface {
 	UserSpaceExists(ctx context.Context, userID int64, key string) (bool, error)
 }
 
+// DeclaredModelsRow holds the raw models JSON an installation declares, with its machine.
+type DeclaredModelsRow struct {
+	MachineID int64
+	Tool      string
+	ModelsRaw []byte
+}
+
 // installationSource tells what the tools installed on machines declare.
 type installationSource interface {
-	ListInstallationsDeclaredModels(ctx context.Context, machineIDs []int64) []ports.MachineDeclaredModelsRow
+	ListInstallationsDeclaredModels(ctx context.Context, machineIDs []int64) []DeclaredModelsRow
 	ListActiveToolOutages(ctx context.Context, machineIDs []int64, now time.Time) ([]domain.ToolOutage, error)
 }
 

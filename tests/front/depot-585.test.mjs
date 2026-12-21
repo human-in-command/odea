@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (nom) => fileURLToPath(new URL(`../../web/js/${nom}`, import.meta.url));
-const T = await import(js('decks-pure.js'));
+const T = await import(js('decks/decks-pure.js'));
 const D = await import(js('documents/documents-pure.js'));
 
 const erreur = (status, body) => ({ status, body });

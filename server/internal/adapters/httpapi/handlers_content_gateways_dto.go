@@ -1,12 +1,19 @@
 package httpapi
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/app"
 	"odea/server/internal/domain"
+	sessionports "odea/server/internal/ports/session"
 )
 
 // optionalText is a string field that is either absent from the JSON, null, or
@@ -158,4 +165,122 @@ type gatewayDocumentResponse struct {
 	ID      int64  `json:"id"`
 	Title   string `json:"title"`
 	Version int    `json:"version"`
+}
+
+type guestMessageMeta struct {
+	author  string
+	kind    string
+	replyTo *int64
+	event   *string
+	evtData []byte
+}
+
+func (rt *Router) enrichGuestViewJSON(ctx context.Context, v app.GuestView) guestViewResponse {
+	out := guestViewToJSON(v)
+	if rt.deps.Sessions == nil || len(v.Messages) == 0 {
+		return out
+	}
+	mids := make([]int64, 0, len(v.Messages))
+	for _, m := range v.Messages {
+		mids = append(mids, m.ID)
+	}
+	rows, err := rt.deps.Sessions.ListGuestMessageMeta(ctx, mids)
+	if err != nil || len(rows) == 0 {
+		return out
+	}
+	applyGuestMessageMeta(&out, parseGuestMessageMeta(rows))
+	return out
+}
+
+// applyGuestMessageMeta overlays the stored author, kind, reply target and
+// gateway access step on each message that has a metadata row.
+func applyGuestMessageMeta(view *guestViewResponse, metaMap map[int64]guestMessageMeta) {
+	for i := range view.Messages {
+		m := &view.Messages[i]
+		gm, exists := metaMap[m.ID]
+		if !exists {
+			continue
+		}
+		if gm.author != "" {
+			m.Author = gm.author
+		}
+		m.Kind = domain.GuestMessageAuthorKind(gm.kind)
+		m.AnswerTo = gm.replyTo
+		if gm.event != nil {
+			m.Access = guestGatewayAccess(*gm.event, gm.evtData)
+		}
+	}
+}
+
+func parseGuestMessageMeta(rows []sessionports.GuestMessageMetaRow) map[int64]guestMessageMeta {
+	metaMap := make(map[int64]guestMessageMeta, len(rows))
+	for _, row := range rows {
+		gm := guestMessageMeta{replyTo: row.ReplyTo, event: row.Event}
+		gm.evtData = row.EventData
+		switch {
+		case row.Kind == "system":
+			gm.kind = "system"
+			gm.author = "Odea"
+		case httpx.IsHumanAgentType(row.AgentType):
+			gm.kind = "human"
+			if row.AgentName != "" {
+				first, size := utf8.DecodeRuneInString(row.AgentName)
+				gm.author = strings.ToUpper(string(first)) + row.AgentName[size:]
+			} else {
+				gm.author = row.UserDisplayName
+			}
+		case row.AgentType == "invite" || row.AgentType == "guest":
+			gm.kind = "guest"
+			if row.AgentType == "invite" {
+				gm.author = row.AgentName
+			}
+		default:
+			// The view already carries the name the guest may read.
+			gm.kind = "agent"
+		}
+		metaMap[row.ID] = gm
+	}
+	return metaMap
+}
+
+// guestGatewayAccess reads the access step off a gateway event, or returns nil
+// when the event was not raised by a gateway. The event is read once, by the
+// domain decoder, whatever shape the row was stored in.
+func guestGatewayAccess(event string, raw []byte) *guestAccessResponse {
+	if len(raw) == 0 {
+		return nil
+	}
+	decoded, err := domain.DecodeThreadEvent(event, raw, "", "")
+	if err != nil && !errors.Is(err, domain.ErrIncompleteEvent) {
+		return nil
+	}
+	var actor domain.EventActor
+	var gw *domain.GatewayEventDetail
+	switch ev := decoded.(type) {
+	case domain.InvitedEvent:
+		if ev.Cause == domain.InviteCauseGateway {
+			actor, gw = ev.Actor, ev.Gateway
+		}
+	case domain.JoinedEvent:
+		if ev.Cause == domain.JoinCauseGateway {
+			actor, gw = ev.Actor, ev.Gateway
+		}
+	case domain.RemovedEvent:
+		if ev.Cause == domain.RemoveCauseGateway {
+			actor, gw = ev.Actor, ev.Gateway
+		}
+	}
+	if gw == nil {
+		return nil
+	}
+	var expiresOn json.RawMessage
+	if gw.Deadline != "" {
+		var buf bytes.Buffer
+		enc := json.NewEncoder(&buf)
+		enc.SetEscapeHTML(false)
+		if enc.Encode(gw.Deadline) == nil {
+			expiresOn = bytes.TrimRight(buf.Bytes(), "\n")
+		}
+	}
+	return &guestAccessResponse{Step: string(gw.Step), By: actor.Name, ExpiresOn: expiresOn}
 }

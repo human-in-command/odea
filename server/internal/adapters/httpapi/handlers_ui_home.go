@@ -106,7 +106,7 @@ func (rt *Router) handleUIMe(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleUIForYou(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := httpx.NewStageTimer(reqcache.WithProjectIndexes(withPublicNameCache(r.Context())))
+	ctx, timer := httpx.NewStageTimer(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context())))
 	r = r.WithContext(ctx)
 	defer func() { timer.LogRouteIfSlow(rt.deps.Logger, "GET /api/v3/ui/for-you", httpx.ForYouSlowThreshold) }()
 	actor, _ := httpx.ActorFromContext(r.Context())
@@ -139,7 +139,7 @@ func (rt *Router) handleUIForYou(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleUIOverview(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := httpx.NewStageTimer(reqcache.WithProjectIndexes(withPublicNameCache(r.Context())))
+	ctx, timer := httpx.NewStageTimer(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context())))
 	r = r.WithContext(ctx)
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {

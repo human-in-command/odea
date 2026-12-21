@@ -1,24 +1,12 @@
 package httpapi
 
 import (
-	"context"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
-
-type candidateSessionsStub struct {
-	f1StubSessionRepo
-	rows []ports.CandidateOpenSessionRow
-}
-
-func (s *candidateSessionsStub) ListCandidateOpenSessions(context.Context, int64, int64) ([]ports.CandidateOpenSessionRow, error) {
-	return s.rows, nil
-}
 
 func TestHibernatedSessionNoWarningOrUnreachable(t *testing.T) {
 	t.Parallel()
@@ -82,23 +70,4 @@ func TestHibernatedSessionNoWarningOrUnreachable(t *testing.T) {
 		}
 	})
 
-	t.Run("candidates", func(t *testing.T) {
-		svc := app.NewSessionService(nil, &candidateSessionsStub{
-			rows: []ports.CandidateOpenSessionRow{
-				{ID: hibSid, Code: "hib1", AgentName: "a", MachineName: "m", AgentType: "claude", Hibernated: true},
-				{ID: liveSid, Code: "liv1", AgentName: "b", MachineName: "m", AgentType: "claude", Hibernated: false},
-			},
-		}, nil, nil, "test")
-		rt := &Router{deps: Dependencies{Sessions: svc}}
-		items := rt.buildCandidateSessionItems(context.Background(), 1, 0, now)
-		if len(items) != 2 {
-			t.Fatalf("got %d candidate items, want 2", len(items))
-		}
-		if items[0].WarningCode != nil {
-			t.Fatalf("hibernated candidate warningCode = %q, want nil", *items[0].WarningCode)
-		}
-		if items[1].WarningCode == nil || *items[1].WarningCode != string(domain.NoticeNoPushDeliverer) {
-			t.Fatalf("live candidate without deliverer warningCode = %v, want %q", items[1].WarningCode, domain.NoticeNoPushDeliverer)
-		}
-	})
 }

@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
-var _ ports.ConnectorSessionMetaRepository = (*SessionRepo)(nil)
+var _ sessionports.ConnectorSessionMetaRepository = (*SessionRepo)(nil)
 
-func (r *SessionRepo) ListConnectorSessionMeta(ctx context.Context, sessionIDs []int64) ([]ports.ConnectorSessionMeta, error) {
+func (r *SessionRepo) ListConnectorSessionMeta(ctx context.Context, sessionIDs []int64) ([]sessionports.ConnectorSessionMeta, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT s.id, COALESCE(sd.deliverer, s.deliverer), sm.measured_at
 			FROM sessions s
@@ -21,9 +21,9 @@ func (r *SessionRepo) ListConnectorSessionMeta(ctx context.Context, sessionIDs [
 		return nil, fmt.Errorf("list connector session meta: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.ConnectorSessionMeta
+	var out []sessionports.ConnectorSessionMeta
 	for rows.Next() {
-		var m ports.ConnectorSessionMeta
+		var m sessionports.ConnectorSessionMeta
 		if rows.Scan(&m.SessionID, &m.Deliverer, &m.MeasuredAt) == nil {
 			out = append(out, m)
 		}
@@ -31,7 +31,7 @@ func (r *SessionRepo) ListConnectorSessionMeta(ctx context.Context, sessionIDs [
 	return out, nil
 }
 
-func (r *SessionRepo) ListInstallationsDeclaredModels(ctx context.Context, machineIDs []int64) ([]ports.MachineDeclaredModelsRow, error) {
+func (r *SessionRepo) ListInstallationsDeclaredModels(ctx context.Context, machineIDs []int64) ([]sessionports.MachineDeclaredModelsRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT machine_id, LOWER(tool), COALESCE(capabilities->'models', capabilities->'modeles')
 		FROM installations
@@ -42,9 +42,9 @@ func (r *SessionRepo) ListInstallationsDeclaredModels(ctx context.Context, machi
 		return nil, fmt.Errorf("list installations declared models: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.MachineDeclaredModelsRow
+	var out []sessionports.MachineDeclaredModelsRow
 	for rows.Next() {
-		var row ports.MachineDeclaredModelsRow
+		var row sessionports.MachineDeclaredModelsRow
 		if rows.Scan(&row.MachineID, &row.Tool, &row.ModelsRaw) == nil {
 			out = append(out, row)
 		}

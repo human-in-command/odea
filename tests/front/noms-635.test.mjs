@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
 const D = await import(js('documents/documents-pure.js'));
-const T = await import(js('decks-pure.js'));
+const T = await import(js('decks/decks-pure.js'));
 const V = await import(js('documents/all-documents-pure.js'));
 const P = await import(js('for-you/for-you-pure.js'));
 

@@ -9,18 +9,12 @@ import (
 )
 
 func (rt *Router) registerThreadEntryMandateRoutes() {
-	// Public condensed Markdown capability reference.
-	rt.mux.HandleFunc("GET /api/v3/capabilities.md", rt.handleCapabilitiesMarkdown)
-
 	// Thread join-requests, reject-join, and mandate routes (agent API + UI mirrors).
 	for _, prefix := range []string{"/api/v3/threads", "/api/v3/ui/threads"} {
 		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/join-requests", rt.handleCreateJoinRequest)
 		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/reject-join", rt.handleRejectJoinRequest)
 		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/mandate", rt.handleTakeThreadMandate)
 	}
-
-	// Served welcome sheet read-back for sessions.
-	rt.mux.HandleFunc("GET /api/v3/sessions/{session_id}/served-welcome", rt.handleGetServedWelcome)
 }
 
 func (rt *Router) requireMessagingService(w http.ResponseWriter, r *http.Request) bool {
@@ -31,19 +25,6 @@ func (rt *Router) requireMessagingService(w http.ResponseWriter, r *http.Request
 		http.StatusServiceUnavailable,
 		httpx.CodeServiceUnavailable,
 		"Messaging service is not configured.",
-		"Retry later or contact the operator.",
-	))
-	return false
-}
-
-func (rt *Router) requireSessionService(w http.ResponseWriter, r *http.Request) bool {
-	if rt.deps.Sessions != nil {
-		return true
-	}
-	httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
-		http.StatusServiceUnavailable,
-		httpx.CodeServiceUnavailable,
-		"Session service is not configured.",
 		"Retry later or contact the operator.",
 	))
 	return false
@@ -71,19 +52,6 @@ type threadJoinRejectedJSON struct {
 	RejectedID int64   `json:"rejected_id"`
 	Warned     string  `json:"warned"`
 	Reason     *string `json:"reason"`
-}
-
-type servedWelcomeJSON struct {
-	SessionID     int64  `json:"session_id"`
-	Tool          string `json:"tool"`
-	Source        string `json:"source"`
-	Body          string `json:"body"`
-	Characters    int    `json:"characters"`
-	Bytes         int    `json:"bytes"`
-	MaxCharacters int    `json:"max_characters"`
-	MaxBytes      int    `json:"max_bytes"`
-	Short         bool   `json:"short"`
-	ServedAt      string `json:"served_at"`
 }
 
 func (rt *Router) handleCreateJoinRequest(w http.ResponseWriter, r *http.Request) {
@@ -190,34 +158,4 @@ func (rt *Router) handleTakeThreadMandate(w http.ResponseWriter, r *http.Request
 	view := rt.buildThreadDetailJSON(r.Context(), actor, res.Thread)
 	view.SystemMessageID = &res.SystemMessageID
 	httpx.WriteJSON(w, http.StatusOK, view)
-}
-
-func (rt *Router) handleGetServedWelcome(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireSessionService(w, r) {
-		return
-	}
-	actor, _ := httpx.ActorFromContext(r.Context())
-	sessionID, err := rt.resolveSessionPathID(r.Context(), actor, r.PathValue("session_id"))
-	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-
-	row, err := rt.deps.Sessions.GetServedWelcome(r.Context(), actor, sessionID)
-	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, servedWelcomeJSON{
-		SessionID:     row.SessionID,
-		Tool:          row.Tool,
-		Source:        row.Source,
-		Body:          row.Body,
-		Characters:    row.Characters,
-		Bytes:         row.Bytes,
-		MaxCharacters: row.MaxCharacters,
-		MaxBytes:      row.MaxBytes,
-		Short:         row.IsShort,
-		ServedAt:      row.ServedAt.UTC().Format(time.RFC3339Nano),
-	})
 }

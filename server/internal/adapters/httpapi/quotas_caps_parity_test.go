@@ -75,7 +75,7 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		RepoApprovals: machineRepo,
 		AdminDetails:  machineRepo,
 	})
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
@@ -431,7 +431,7 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 		RepoApprovals: machineRepo,
 		AdminDetails:  machineRepo,
 	})
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
@@ -840,7 +840,7 @@ func TestQuotaReadableStructuredCodesParity(t *testing.T) {
 		RepoApprovals: machineRepo,
 		AdminDetails:  machineRepo,
 	})
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
@@ -1026,7 +1026,7 @@ func TestUIQuotasOmitsElapsedResetWindows(t *testing.T) {
 		RepoApprovals: machineRepo,
 		AdminDetails:  machineRepo,
 	})
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)

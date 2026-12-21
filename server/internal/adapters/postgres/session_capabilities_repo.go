@@ -8,16 +8,16 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
-var _ ports.SessionCapabilitiesRepository = (*SessionRepo)(nil)
+var _ sessionports.SessionCapabilitiesRepository = (*SessionRepo)(nil)
 
 // GetSessionCapabilitiesRow loads the session, agent, machine, installation,
 // and metrics columns needed to compute effective capabilities.
-func (r *SessionRepo) GetSessionCapabilitiesRow(ctx context.Context, sessionID int64) (ports.SessionCapabilitiesRow, error) {
+func (r *SessionRepo) GetSessionCapabilitiesRow(ctx context.Context, sessionID int64) (sessionports.SessionCapabilitiesRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var row ports.SessionCapabilitiesRow
+	var row sessionports.SessionCapabilitiesRow
 	err := q.QueryRow(ctx, `
 		SELECT s.id, s.code, a.name, a.agent_type,
 		       m.id, m.name, m.owner_user_id,
@@ -50,9 +50,9 @@ func (r *SessionRepo) GetSessionCapabilitiesRow(ctx context.Context, sessionID i
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.SessionCapabilitiesRow{}, domain.ErrNotFound
+			return sessionports.SessionCapabilitiesRow{}, domain.ErrNotFound
 		}
-		return ports.SessionCapabilitiesRow{}, fmt.Errorf("query session capabilities %d: %w", sessionID, err)
+		return sessionports.SessionCapabilitiesRow{}, fmt.Errorf("query session capabilities %d: %w", sessionID, err)
 	}
 	return row, nil
 }
@@ -64,9 +64,9 @@ func (r *SessionRepo) ResolveSessionToolAccount(
 	toolAccountID *int64,
 	ownerUserID int64,
 	provider string,
-) (ports.SessionToolAccountSummary, bool, error) {
+) (sessionports.SessionToolAccountSummary, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out ports.SessionToolAccountSummary
+	var out sessionports.SessionToolAccountSummary
 	var err error
 	if toolAccountID != nil && *toolAccountID > 0 {
 		err = q.QueryRow(ctx, `
@@ -81,20 +81,20 @@ func (r *SessionRepo) ResolveSessionToolAccount(
 			LIMIT 1
 		`, ownerUserID, provider).Scan(&out.ID, &out.Provider, &out.Label, &out.CapabilitiesRaw)
 	} else {
-		return ports.SessionToolAccountSummary{}, false, nil
+		return sessionports.SessionToolAccountSummary{}, false, nil
 	}
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.SessionToolAccountSummary{}, false, nil
+			return sessionports.SessionToolAccountSummary{}, false, nil
 		}
-		return ports.SessionToolAccountSummary{}, false, fmt.Errorf("resolve session tool account: %w", err)
+		return sessionports.SessionToolAccountSummary{}, false, fmt.Errorf("resolve session tool account: %w", err)
 	}
 	return out, out.ID > 0, nil
 }
 
 // ListInstallationDeclaredModelsRaw returns the raw models JSON declared by
 // installations on machineID.
-func (r *SessionRepo) ListInstallationDeclaredModelsRaw(ctx context.Context, machineID int64) ([]ports.InstallationDeclaredModelsRow, error) {
+func (r *SessionRepo) ListInstallationDeclaredModelsRaw(ctx context.Context, machineID int64) ([]sessionports.InstallationDeclaredModelsRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT LOWER(tool), COALESCE(capabilities->'models', capabilities->'modeles')
@@ -107,9 +107,9 @@ func (r *SessionRepo) ListInstallationDeclaredModelsRaw(ctx context.Context, mac
 	}
 	defer rows.Close()
 
-	var out []ports.InstallationDeclaredModelsRow
+	var out []sessionports.InstallationDeclaredModelsRow
 	for rows.Next() {
-		var item ports.InstallationDeclaredModelsRow
+		var item sessionports.InstallationDeclaredModelsRow
 		if err := rows.Scan(&item.Tool, &item.ModelsRaw); err != nil {
 			return nil, fmt.Errorf("scan installation declared models for machine %d: %w", machineID, err)
 		}
@@ -122,7 +122,7 @@ func (r *SessionRepo) ListInstallationDeclaredModelsRaw(ctx context.Context, mac
 }
 
 // ListToolAccountQuotas returns all recorded quota rows for toolAccountID.
-func (r *SessionRepo) ListToolAccountQuotas(ctx context.Context, toolAccountID int64) ([]ports.SessionQuotaRow, error) {
+func (r *SessionRepo) ListToolAccountQuotas(ctx context.Context, toolAccountID int64) ([]sessionports.SessionQuotaRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT scope, window_name, utilization, resets_at, measured_at
@@ -135,9 +135,9 @@ func (r *SessionRepo) ListToolAccountQuotas(ctx context.Context, toolAccountID i
 	}
 	defer rows.Close()
 
-	var out []ports.SessionQuotaRow
+	var out []sessionports.SessionQuotaRow
 	for rows.Next() {
-		var item ports.SessionQuotaRow
+		var item sessionports.SessionQuotaRow
 		if err := rows.Scan(&item.Scope, &item.WindowName, &item.Utilization, &item.ResetsAt, &item.MeasuredAt); err != nil {
 			return nil, fmt.Errorf("scan quota for tool account %d: %w", toolAccountID, err)
 		}
@@ -150,7 +150,7 @@ func (r *SessionRepo) ListToolAccountQuotas(ctx context.Context, toolAccountID i
 }
 
 // ListSessionLaunchedActions returns active spawn/launch actions requested by sessionID.
-func (r *SessionRepo) ListSessionLaunchedActions(ctx context.Context, sessionID int64) ([]ports.SessionLaunchedActionRow, error) {
+func (r *SessionRepo) ListSessionLaunchedActions(ctx context.Context, sessionID int64) ([]sessionports.SessionLaunchedActionRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT act.id, act.target_session_id, ls.code, ls.role,
@@ -169,9 +169,9 @@ func (r *SessionRepo) ListSessionLaunchedActions(ctx context.Context, sessionID 
 	}
 	defer rows.Close()
 
-	var out []ports.SessionLaunchedActionRow
+	var out []sessionports.SessionLaunchedActionRow
 	for rows.Next() {
-		var item ports.SessionLaunchedActionRow
+		var item sessionports.SessionLaunchedActionRow
 		if err := rows.Scan(
 			&item.ActionID, &item.TargetSessionID, &item.TargetCode, &item.TargetRole,
 			&item.ThreadID, &item.ThreadSubject, &item.RequestedAt, &item.LastActivityAt,
