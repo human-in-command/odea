@@ -7,15 +7,15 @@
  * Native ES module, no build tool; wired by messages.js.
  */
 
-import { $$, api, clear, copyNotice, copyText, errorBox, h, when } from './core/core.js';
-import { openDialog } from './core/dialog.js';
-import { bindMenu, fillMenuItems } from './core/menu.js';
-import { noCarrierText } from './attachments-pure.js';
+import { $$, api, clear, copyNotice, copyText, errorBox, h, when } from '../core/core.js';
+import { openDialog } from '../core/dialog.js';
+import { bindMenu, fillMenuItems } from '../core/menu.js';
+import { noCarrierText } from '../attachments-pure.js';
 import { CAUSE_MAX, eraseBody, erasePath, eraseRefusal, eraseText, erasureCause, hiddenLabel,
-  hidePath, hiderName } from './documents-pure.js';
-import { tp } from './i18n/i18n-pure.js';
-import { textToCopy } from './composer/markdown-pure.js';
-import { canQuickReply } from './composer/quote-pure.js';
+  hidePath, hiderName } from '../documents-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { textToCopy } from '../composer/markdown-pure.js';
+import { canQuickReply } from '../composer/quote-pure.js';
 import { openPalette } from './reactions.js';
 import { canReact } from './reactions-pure.js';
 

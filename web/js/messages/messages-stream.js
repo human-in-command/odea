@@ -6,14 +6,14 @@
  * Native ES module, no build tool; wired by messages.js.
  */
 
-import { api, errorBox, h, HUMAN_TYPE } from './core/core.js';
-import { anchorStep } from './core/anchor-pure.js';
+import { api, errorBox, h, HUMAN_TYPE } from '../core/core.js';
+import { anchorStep } from '../core/anchor-pure.js';
 import { canMergeCarrierIntoText, continuationOf, groupHumanCarriers, isDeckCarrierBubble,
-  isStandaloneCarrier, messageFiles } from './attachments-pure.js';
-import { answeredQuestion, isDraftFilePill, mergeEvents, pageWithdrawals } from './events/events-pure.js';
-import { tp } from './i18n/i18n-pure.js';
+  isStandaloneCarrier, messageFiles } from '../attachments-pure.js';
+import { answeredQuestion, isDraftFilePill, mergeEvents, pageWithdrawals } from '../events/events-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 import { EVERYTHING, slice, SLICE } from './mounting-pure.js';
-import { chronological, topAfterAppend } from './one-to-one-thread-pure.js';
+import { chronological, topAfterAppend } from '../one-to-one-thread-pure.js';
 
 /**
  * Builds the thread-stream loader, grouping renderer, and live append helpers bound to a

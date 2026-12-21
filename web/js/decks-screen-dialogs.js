@@ -6,7 +6,7 @@
 
 import { api, clear, h, when } from './core/core.js';
 import { openDialog } from './core/dialog.js';
-import { authorName } from './messages.js';
+import { authorName } from './messages/messages.js';
 import { archivedDocumentMessage } from './documents-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import {

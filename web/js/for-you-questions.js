@@ -18,7 +18,7 @@ import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, mark
   foldedSection } from './thread.js';
 import { classifyThreads } from './thread-sections-pure.js';
 import { openNewThread } from './participants.js';
-import { refNodes, rememberRefs, renderText } from './messages.js';
+import { refNodes, rememberRefs, renderText } from './messages/messages.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { compareKeys, threadSignature, RESTARTS, questionAuthor as questionCardAuthor,
   readableExcerpt, forYouThreadWorking, forYouThreadBackgroundJob,

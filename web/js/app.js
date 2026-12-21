@@ -41,7 +41,7 @@ import { followNetworkActivity, hasNetworkGraph, loadScreen, refreshBadgeDocumen
   setProjectsTarget, syncAdminRole, syncNetworkScene, syncThreadsDocsLayer } from './shell/screens.js';
 import './composer/composer.js';
 import './participants.js';
-import './messages.js';
+import './messages/messages.js';
 
 // -- auth & header chrome bootstrap -------------------------------------------------------
 

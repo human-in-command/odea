@@ -18,12 +18,12 @@ import { goalCardSig } from './goal-pure.js';
 import { t as tr } from './i18n/i18n.js';
 import { tp } from './i18n/i18n-pure.js';
 import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,
-  rememberMessagePageRefs, renderMermaid } from './messages.js';
+  rememberMessagePageRefs, renderMermaid } from './messages/messages.js';
 import { whoLabel } from './one-to-one-thread-pure.js';
 import { peopleCard, readListening, updateGuestsOfThread, updateMarksListening } from './participants.js';
 import { bubbleLabel, questionBubbles, stickAfterNewMessages } from './question-bubble-pure.js';
-import { followReactions } from './reactions.js';
-import { readHumanSecretsThread, setHumanSecretsThread, stateSecretEl } from './secret.js';
+import { followReactions } from './messages/reactions.js';
+import { readHumanSecretsThread, setHumanSecretsThread, stateSecretEl } from './messages/secret.js';
 import { classifyPollMessages } from './composer/shortcuts-pure.js';
 import { busy, current, threadId } from './shell/state.js';
 import { readPermissionsThread, setPermissionsThread } from './thread-permission.js';

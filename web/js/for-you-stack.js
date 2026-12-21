@@ -8,7 +8,7 @@
  */
 
 import { $, $$, api, sessionAddress, clear, h, navigate, sessionStyle } from './core/core.js';
-import { refNodes, refPlainText, renderText } from './messages.js';
+import { refNodes, refPlainText, renderText } from './messages/messages.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import {
   cardAction, questionSignature, questionAuthor as questionCardAuthor, enterSends,

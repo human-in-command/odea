@@ -16,11 +16,11 @@ import { messageLimitErrorText, messageTooLong } from './composer/message-length
 import { ptPost } from './for-you.js';
 import { t as tr } from './i18n/i18n.js';
 import { noticeText, tp } from './i18n/i18n-pure.js';
-import { authorName, messageEl, msgsById, renderMermaid } from './messages.js';
+import { authorName, messageEl, msgsById, renderMermaid } from './messages/messages.js';
 import { presetsPanel } from './composer/presets-ui.js';
 import { excerpt, passageOf, QUOTABLE_SELECTOR, quickReplyState, resolveReplyTarget,
   withQuote } from './composer/quote-pure.js';
-import { zoneSecret } from './secret.js';
+import { zoneSecret } from './messages/secret.js';
 import { clearDraftAfter, createLocalMessage, rowSignature, shortcutFor,
   shortcutRow } from './composer/shortcuts-pure.js';
 import { sketchZone } from './composer/sketch.js';

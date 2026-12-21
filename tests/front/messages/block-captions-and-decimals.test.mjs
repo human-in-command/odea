@@ -2,10 +2,10 @@
 // hand-built numbers following the active language. Captions go through
 // messages.js (`renderInline`, the `inline` engine of `renderText` without the
 // block structure), mounted in a sandbox — a fake DOM, no browser (pattern of
-// katex-60.test.mjs). The number formatters are pure modules, imported directly.
+// katex-on-demand.test.mjs). The number formatters are pure modules, imported directly.
 //
 // COMMAND (from the repository root):
-//   node tests/front/legendes-373.test.mjs
+//   node tests/front/messages/block-captions-and-decimals.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -28,9 +28,9 @@ async function egalAsync(nom, f) {
 }
 
 const CHEMIN_MESSAGES = fileURLToPath(
-  new URL('../../web/js/messages.js', import.meta.url));
+  new URL('../../../web/js/messages/messages.js', import.meta.url));
 const CHEMIN_APP = fileURLToPath(
-  new URL('../../web/js/app.js', import.meta.url));
+  new URL('../../../web/js/app.js', import.meta.url));
 
 // -- the sandbox ---------------------------------------------------------------
 
@@ -163,13 +163,13 @@ await egalAsync('légende : astérisque orphelin et chaîne vide ne lèvent pas'
 // -- decimal mark of the short numbers ---------------------------------------------
 
 const A = await import(fileURLToPath(
-  new URL('../../web/js/activity/activity-pure.js', import.meta.url)));
+  new URL('../../../web/js/activity/activity-pure.js', import.meta.url)));
 const S = await import(fileURLToPath(
-  new URL('../../web/js/sessions-pure.js', import.meta.url)));
+  new URL('../../../web/js/sessions-pure.js', import.meta.url)));
 const F = await import(fileURLToPath(
-  new URL('../../web/js/core/formats-pure.js', import.meta.url)));
+  new URL('../../../web/js/core/formats-pure.js', import.meta.url)));
 const I = await import(fileURLToPath(
-  new URL('../../web/js/i18n/i18n-pure.js', import.meta.url)));
+  new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)));
 
 egal('nombres courts : la virgule décimale suit la langue', () => {
   // French first, said explicitly: app.js's boot in the sandbox above may have left

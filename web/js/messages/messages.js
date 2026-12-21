@@ -8,13 +8,13 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $$, clear, h } from './core/core.js';
-import { wireMarkdown } from './attachments.js';
-import { tp } from './i18n/i18n-pure.js';
-import { createRefsStore, mergeRefs } from './core/refs-pure.js';
+import { $$, clear, h } from '../core/core.js';
+import { wireMarkdown } from '../attachments.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { createRefsStore, mergeRefs } from '../core/refs-pure.js';
 import { createSummaryFlipStore } from './summary-flip-pure.js';
-import { MERMAID_TOKENS, mermaidVariables } from './shell/theme-pure.js';
-import { openImage } from './viewer.js';
+import { MERMAID_TOKENS, mermaidVariables } from '../shell/theme-pure.js';
+import { openImage } from '../viewer.js';
 import { createMessageActions, eraseWindow, menuPoints } from './messages-actions.js';
 import { announcementOf, createMessageCardRenderer, deliveryEl, stateAnnouncement,
   withdrawnOf } from './messages-card.js';
