@@ -25,4 +25,3 @@ export const DECK_SCREEN_MODULES = [
 ];
 
 export const moduleSource = (name) => readFileSync(JS + name, 'utf8');
-export const deckScreenSource = () => DECK_SCREEN_MODULES.map(moduleSource).join('\n');
