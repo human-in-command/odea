@@ -126,9 +126,13 @@ func (s *laxSlice[T]) UnmarshalJSON(data []byte) error {
 			continue
 		}
 		var item T
-		if json.Unmarshal(trimmed, &item) == nil {
-			out = append(out, item)
+		if json.Unmarshal(trimmed, &item) != nil {
+			continue
 		}
+		if opt, ok := any(&item).(interface{ present() bool }); ok && !opt.present() {
+			continue
+		}
+		out = append(out, item)
 	}
 	*s = out
 	return nil

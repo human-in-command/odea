@@ -580,6 +580,12 @@ func TestTolerantDocAndDeckDecode(t *testing.T) {
 	if !strings.Contains(readOut, "attached from thread #9") || !strings.Contains(readOut, "Body text") || !strings.Contains(readOut, "Keep going") {
 		t.Errorf("unexpected doc read output: %s", readOut)
 	}
+	if !strings.Contains(readOut, "· 1 remark") || strings.Contains(readOut, "2 remarks") {
+		t.Errorf("expected junk remark skipped in count, got:\n%s", readOut)
+	}
+	if strings.Count(readOut, "── 10.") != 1 || strings.Count(readOut, "── remark #") != 1 {
+		t.Errorf("expected junk block and remark skipped without phantoms, got:\n%s", readOut)
+	}
 }
 
 func TestTypedRequestBodyPresence(t *testing.T) {
