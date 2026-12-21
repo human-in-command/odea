@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $ } from './core.js';
+import { $ } from './core/core.js';
 import { PLATE_MIN_PX } from './network-g5-facts.js';
 import { currentZone } from './network-zone.js';
 import { graph } from './network-graph.js';

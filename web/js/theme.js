@@ -6,7 +6,7 @@
  * network-scene.js switches palette and 3D scene live).
  */
 import { tp } from './i18n/i18n-pure.js';
-import { h } from './core.js';
+import { h } from './core/core.js';
 import {
   CHOICES, KEY, PALETTE_KEY, FLOOR_KEY, STYLE_3D_KEY,
   writeChoice, writePalette, writeFloor, writeStyle3d,

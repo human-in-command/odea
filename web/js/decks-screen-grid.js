@@ -3,7 +3,7 @@
  * desktop grid, and mobile grid rendering extracted from decks-screen.js.
  */
 
-import { clear, h, when } from './core.js';
+import { clear, h, when } from './core/core.js';
 import { authorName, renderMermaid } from './messages.js';
 import { icon, thumbnail } from './attachments.js';
 import { rendered } from './attachments-pure.js';

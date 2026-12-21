@@ -5,7 +5,7 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
-import { api } from './core.js';
+import { api } from './core/core.js';
 import { authorName } from './messages.js';
 import { archivedDocumentMessage } from './documents-pure.js';
 import { blockChoices, conflict, focusAfterDecision, mergeConflict, replaceBlock, mergeBlockUpdate, clickStatus, nextAfter, neighbor } from './decks-pure.js';

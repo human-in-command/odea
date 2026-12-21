@@ -15,7 +15,7 @@ const source = fileURLToPath(new URL('../../web/js/', import.meta.url));
 const dossier = mkdtempSync(join(tmpdir(), 'agora-214-'));
 after(() => rmSync(dossier, { recursive: true, force: true }));
 cpSync(source, dossier, { recursive: true });
-const fiche = join(dossier, 'outils.js');
+const fiche = join(dossier, 'core/outils.js');
 writeFileSync(fiche, readFileSync(fiche, 'utf8') + `
 OUTILS.factice = { famille: 'fac', nom: 'Fac', icone: 'codex', compte: 'glm',
   fournisseur: 'acme', releve_auto: true };
@@ -27,7 +27,7 @@ const A = await imp('activity-pure.js');
 const G = await imp('session-actions-pure.js');
 const F = await imp('plan-metering.js');
 const I = await imp('network-icons.js');
-const O = await imp('outils.js');
+const O = await imp('core/outils.js');
 
 test('outil factice : scène, activité, effort, forfaits', () => {
   assert.equal(R.toolOf('factice'), 'codex');

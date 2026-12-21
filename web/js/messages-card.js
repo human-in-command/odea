@@ -8,7 +8,7 @@
  */
 
 import { api, clear, doSessionName, errorBox, h, HUMAN_TYPE, identText, sessionAddress,
-  sessionStyle, tag, when } from './core.js';
+  sessionStyle, tag, when } from './core/core.js';
 import { formatAgentAddress } from './agent-address-pure.js';
 import { working } from './activity.js';
 import { isExternalAgent, shouldAppendOwner } from './agent-name-pure.js';
@@ -19,7 +19,7 @@ import { carriesHide } from './documents-pure.js';
 import { eventRendering } from './events-pure.js';
 import { readableExcerpt } from './for-you-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
-import { participantOwnerLabel } from './layout-pure.js';
+import { participantOwnerLabel } from './core/layout-pure.js';
 import { initials } from './one-to-one-thread-pure.js';
 import { longPress, reactButton, reactionsRow } from './reactions.js';
 import { canReact } from './reactions-pure.js';

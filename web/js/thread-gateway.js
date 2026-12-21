@@ -2,9 +2,9 @@
 // an account, find it again each time while unused, revoke it, or make another one for the
 // same guest.
 
-import { api, clear, copyText, errorBox, h } from './core.js';
+import { api, clear, copyText, errorBox, h } from './core/core.js';
 import { tp } from './i18n/i18n-pure.js';
-import { formatShortDateTime } from './formats-pure.js';
+import { formatShortDateTime } from './core/formats-pure.js';
 import {
   DEFAULT_DURATION, DEFAULT_PERMISSION, DURATIONS, PERMISSIONS,
   actionsList, stateLabel, datesLine, validName, normalizePermissions, permissionLabel,

@@ -5,7 +5,7 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
-import { clear, h } from './core.js';
+import { clear, h } from './core/core.js';
 import { authorName, renderText } from './messages.js';
 import { readableSize, SIZE_MAX } from './attachments-pure.js';
 import { pageCategory, isAttachedDocument } from './documents-pure.js';
@@ -15,7 +15,7 @@ import { tp } from './i18n/i18n-pure.js';
 import { openOnesOf } from './decks-pure.js';
 import { maxDocumentVersion } from './decks-pure.js';
 
-/** @param {ReturnType<typeof import('./menu.js').bindMenu>} menuCtrl @param {HTMLElement} bMenu @param {HTMLElement} menu @param {boolean} isOpen */
+/** @param {ReturnType<typeof import('./core/menu.js').bindMenu>} menuCtrl @param {HTMLElement} bMenu @param {HTMLElement} menu @param {boolean} isOpen */
 function syncMenuOpenState(menuCtrl, bMenu, menu, isOpen) {
   if (!isOpen) {
     if (menuCtrl.isOpen()) menuCtrl.close(false);

@@ -6,9 +6,9 @@
  * Native ES module, no build tool; imported by repositories.js.
  */
 
-import { api, clear, h } from './core.js';
+import { api, clear, h } from './core/core.js';
 import { tp } from './i18n/i18n-pure.js';
-import { spacePills, nextProjectSpaces, contextLabels } from './context-filter-pure.js';
+import { spacePills, nextProjectSpaces, contextLabels } from './core/context-filter-pure.js';
 import {
   formatPreflightIssue,
   formatReferenceLines,

@@ -6,8 +6,8 @@
  * Native ES module, no build tool; imports thread-prefs.js and thread-rail.js only.
  */
 
-import { $, $$, api, clear, errorBox, h, navigate } from './core.js';
-import { bindMenu, hasOpenMenu } from './menu.js';
+import { $, $$, api, clear, errorBox, h, navigate } from './core/core.js';
+import { bindMenu, hasOpenMenu } from './core/menu.js';
 import { accessAction, accessBody } from './access-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { openLabel } from './one-to-one-thread-pure.js';

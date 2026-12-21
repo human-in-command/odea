@@ -8,15 +8,15 @@
  * Leaf module: never imports `for-you.js` or any sibling `for-you-*.js` module.
  */
 
-import { $, $$, h, doSessionName, span, now } from './core.js';
+import { $, $$, h, doSessionName, span, now } from './core/core.js';
 import { tp } from './i18n/i18n-pure.js';
 import {
   ageMinute, cardHead, smallLine, forYouParts, disconnectionsTitle,
   unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
 } from './for-you-pure.js';
 import { t } from './i18n/i18n.js';
-import { currentSpaces } from './context-filter.js';
-import { spaceBadgeView } from './context-filter-pure.js';
+import { currentSpaces } from './core/context-filter.js';
+import { spaceBadgeView } from './core/context-filter-pure.js';
 
 export const PT_STORE = 'odea.pt.'; // prefix of the drafts, followed by request_id
 // outside the draft prefix (`ptCollect` does not see them)

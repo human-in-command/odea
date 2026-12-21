@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, api, h, timeDateWhen, when } from './core.js';
+import { $, api, h, timeDateWhen, when } from './core/core.js';
 import { tp } from './i18n/i18n-pure.js';
 import { threadId } from './state.js';
 import {

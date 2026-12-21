@@ -19,7 +19,7 @@
 
 import { currentAppLanguage, normalizeLanguage, translate } from './i18n/i18n-pure.js';
 import { formatDateTime, formatDecimal, formatInteger, formatPercent, formatShortDayDateTime,
-  formatShortDayTime, formatTokensShort, formatUsd } from './formats-pure.js';
+  formatShortDayTime, formatTokensShort, formatUsd } from './core/formats-pure.js';
 import { moment } from './quota-forecast-pure.js';
 
 const IMMINENT_MS = 2 * 3600e3;

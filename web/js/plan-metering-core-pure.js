@@ -16,7 +16,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { formatDecimal, formatInteger, formatPercent } from './formats-pure.js';
+import { formatDecimal, formatInteger, formatPercent } from './core/formats-pure.js';
 import { QUOTA_LEVEL_THRESHOLDS } from './account-quota-pure.js';
 
 // A measure older than 60 min is stale: same threshold as the server.

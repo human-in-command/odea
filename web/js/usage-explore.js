@@ -19,12 +19,12 @@
 /** @typedef {import('./usage-explore-pure.js').UsageSessionMinutesPayload} UsageSessionMinutesPayload */
 /** @typedef {import('./usage-explore-sessions.js').SessionDetailCacheEntry} SessionDetailCacheEntry */
 
-import { formatShortDayTime } from './formats-pure.js';
+import { formatShortDayTime } from './core/formats-pure.js';
 import { tp } from './i18n/i18n-pure.js';
 import { t as tr } from './i18n/i18n.js';
-import { appendAll, clear, errorBox, h } from './core.js';
-import { bindDialog } from './dialog.js';
-import { toolDisplayName } from './outils.js';
+import { appendAll, clear, errorBox, h } from './core/core.js';
+import { bindDialog } from './core/dialog.js';
+import { toolDisplayName } from './core/outils.js';
 import {
   EXPLORE_LEVELS,
   EXPLORE_METRICS,
@@ -262,12 +262,12 @@ function renderFilterBar({
  */
 function resolveExploreIO(options) {
   const fetchUsage = options.fetchUsage || (async (url, reqOpts) => {
-    const core = await import('./core.js');
+    const core = await import('./core/core.js');
     return /** @type {UiUsageResponse} */ (await core.api('GET', url, undefined, reqOpts));
   });
   const minuteFetchSupported = Boolean(options.fetchMinutes || options.enableMinuteFetch);
   const fetchMinutes = options.fetchMinutes || (async (sessionId, curFilter) => {
-    const core = await import('./core.js');
+    const core = await import('./core/core.js');
     return /** @type {UsageSessionMinutesPayload} */ (
       await core.api('GET', buildExploreMinutesUrl(sessionId, curFilter))
     );
@@ -399,7 +399,7 @@ function applyExploreRange(fromRaw, toRaw, filter, onInvalid, onValid) {
  * Creates the shared dialog controller for the custom range popover.
  * @param {{ pop: HTMLElement | null, btn: HTMLElement | null }} rangeRefs
  * @param {() => void} onDismiss
- * @returns {import('./dialog.js').DialogController}
+ * @returns {import('./core/dialog.js').DialogController}
  */
 function createRangeDialogCtrl(rangeRefs, onDismiss) {
   return bindDialog({
@@ -443,7 +443,7 @@ async function fetchSessionMinutesEntry({ sessionId, filter, fetchMinutes, detai
 
 /**
  * Syncs the custom range popover with the shared dialog controller.
- * @param {import('./dialog.js').DialogController | null} rangeCtrl
+ * @param {import('./core/dialog.js').DialogController | null} rangeCtrl
  * @param {boolean} rangeOpen
  * @param {{ pop: HTMLElement | null, btn: HTMLElement | null }} rangeRefs
  */
@@ -488,7 +488,7 @@ export function mountUsageExplore(rootEl, options = {}) {
   const detailsById = new Map();
   /** @type {{ pop: HTMLElement | null, btn: HTMLElement | null }} */
   const rangeRefs = { pop: null, btn: null };
-  /** @type {import('./dialog.js').DialogController | null} */
+  /** @type {import('./core/dialog.js').DialogController | null} */
   let rangeCtrl = null;
   rangeCtrl = createRangeDialogCtrl(rangeRefs, () => {
     if (!rangeOpen) return;

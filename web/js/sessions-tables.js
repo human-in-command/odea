@@ -8,10 +8,10 @@
 
 import { tn, tp } from './i18n/i18n-pure.js';
 import { modelPill } from './model-pure.js';
-import { ago, modelBadge, h, doSessionName, textPresence, viewText, when } from './core.js';
+import { ago, modelBadge, h, doSessionName, textPresence, viewText, when } from './core/core.js';
 import { menuButton, openThreads } from './session-actions.js';
 import { hibernatedBadge } from './warm-hibernate-pure.js';
-import { blockedText } from './core-pure.js';
+import { blockedText } from './core/core-pure.js';
 import { sessionAnswerLine, sessionAnswerState } from './session-answer-pure.js';
 import { activitySession } from './activity.js';
 import { duration, timePart } from './activity-pure.js';

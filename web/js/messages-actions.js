@@ -7,9 +7,9 @@
  * Native ES module, no build tool; wired by messages.js.
  */
 
-import { $$, api, clear, copyNotice, copyText, errorBox, h, when } from './core.js';
-import { openDialog } from './dialog.js';
-import { bindMenu, fillMenuItems } from './menu.js';
+import { $$, api, clear, copyNotice, copyText, errorBox, h, when } from './core/core.js';
+import { openDialog } from './core/dialog.js';
+import { bindMenu, fillMenuItems } from './core/menu.js';
 import { noCarrierText } from './attachments-pure.js';
 import { CAUSE_MAX, eraseBody, erasePath, eraseRefusal, eraseText, erasureCause, hiddenLabel,
   hidePath, hiderName } from './documents-pure.js';

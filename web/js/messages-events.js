@@ -6,7 +6,7 @@
  * Native ES module, no build tool; wired by messages.js.
  */
 
-import { $$, api, clear, doSessionName, errorBox, h, timeDateWhen, when } from './core.js';
+import { $$, api, clear, doSessionName, errorBox, h, timeDateWhen, when } from './core/core.js';
 import { thumbnail } from './attachments.js';
 import { isDeckLine } from './decks-pure.js';
 import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadLineDocumentStatus,

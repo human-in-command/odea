@@ -20,7 +20,7 @@ const reactionsSrc = readFileSync(
   'utf8',
 );
 const menuSrc = readFileSync(
-  fileURLToPath(new URL('../../web/js/menu.js', import.meta.url)),
+  fileURLToPath(new URL('../../web/js/core/menu.js', import.meta.url)),
   'utf8',
 );
 const cssSrc = readFileSync(

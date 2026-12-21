@@ -2,7 +2,7 @@
  * The quick filters of the Network view: the choice (one page long, never stored), and the
  * bar that carries it, above the scene on a computer, above the monitor on a phone.
  */
-import { h } from './core.js';
+import { h } from './core/core.js';
 import { tp } from './i18n/i18n-pure.js';
 import { activitySession } from './activity.js';
 import { isBackgroundJobDetail, knownState, sessionActivityState } from './activity-pure.js';

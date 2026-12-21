@@ -8,7 +8,7 @@
  */
 
 import { ago, all, api, byRepo, clear, errorBox, h, hasRepo, ident,
-  ageS, machineLabel, repoHead, span, tag, when } from './core.js';
+  ageS, machineLabel, repoHead, span, tag, when } from './core/core.js';
 import { returnControl } from './machine-connect.js';
 import { mergeCandidates, mergeSummary, reasonCounter, refusalLabel,
   withdrawalCause, withdrawalSummary } from './machines-pure.js';

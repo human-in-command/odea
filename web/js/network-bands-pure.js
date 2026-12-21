@@ -17,7 +17,7 @@
 
 // @ts-check
 
-import { OUTILS, providerName } from './outils.js';
+import { OUTILS, providerName } from './core/outils.js';
 import { canonicalAccountName } from './account-quota-pure.js';
 import { machineOf } from './network-pure.js';
 

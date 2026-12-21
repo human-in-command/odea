@@ -18,8 +18,8 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { api, h, navigate } from './core.js';
-import { openDialog } from './dialog.js';
+import { api, h, navigate } from './core/core.js';
+import { openDialog } from './core/dialog.js';
 import { cachedArbitration, cachedQuotas, createModels } from './participant-picker-models.js';
 import { createCatalog } from './participant-picker-catalog.js';
 import { buildLaunchPanel, buildModalShell, buildPlaceDom, buildThreadHeader } from './participant-picker-dom.js';

@@ -6,7 +6,7 @@
  * Native ES module, no build tool; imported lazily through people.js and people-members.js.
  */
 
-import { $, api, call, clear, errorBox, h, tag, when } from './core.js';
+import { $, api, call, clear, errorBox, h, tag, when } from './core/core.js';
 import { CODE_MAX, codeMatches } from './logins-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { t } from './i18n/i18n.js';

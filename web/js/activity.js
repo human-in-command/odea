@@ -19,12 +19,12 @@
  * module load.
  */
 
-import { currentContextFilter } from './context-filter.js';
-import { isFiltering, unfilteredPath } from './context-filter-pure.js';
-import { $, $$, api, appendAll, clear, h, HUMAN_TYPE, navigate } from './core.js';
-import { bindDialog } from './dialog.js';
-import { registerPoll } from './poll.js';
-import { createRereadGate } from './change-pure.js';
+import { currentContextFilter } from './core/context-filter.js';
+import { isFiltering, unfilteredPath } from './core/context-filter-pure.js';
+import { $, $$, api, appendAll, clear, h, HUMAN_TYPE, navigate } from './core/core.js';
+import { bindDialog } from './core/dialog.js';
+import { registerPoll } from './core/poll.js';
+import { createRereadGate } from './core/change-pure.js';
 import { t as tr } from './i18n/i18n.js';
 import { tp } from './i18n/i18n-pure.js';
 import { duration, agentState, sessionActivityState, sessionWorking, sessionBackgroundJob,

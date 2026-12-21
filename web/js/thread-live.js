@@ -8,8 +8,8 @@
  * Native ES module, no build tool; imports thread-prefs.js and thread-rail.js only.
  */
 
-import { $, $$, api, clear, h, HUMAN_TYPE, ifText } from './core.js';
-import { createGuard, POLL_DELAY_MS } from './core-pure.js';
+import { $, $$, api, clear, h, HUMAN_TYPE, ifText } from './core/core.js';
+import { createGuard, POLL_DELAY_MS } from './core/core-pure.js';
 import { readActivity } from './activity.js';
 import { linesToReread } from './decks-pure.js';
 import { readWorksRail, setDocuments } from './documents.js';

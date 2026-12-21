@@ -9,8 +9,8 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { clear, errorBox, h, readFile, doSessionName, when } from './core.js';
-import { openDialog } from './dialog.js';
+import { clear, errorBox, h, readFile, doSessionName, when } from './core/core.js';
+import { openDialog } from './core/dialog.js';
 import { attachmentPath, readableSize } from './attachments-pure.js';
 import { detectAttachmentReader } from './readers-pure.js';
 import { wireMarkdownReader } from './readers-shared.js';

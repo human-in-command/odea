@@ -4,7 +4,7 @@
  * (lock screen, first run, tabs, menu, filters) and synchronization across tabs.
  */
 
-import { $, $$, h } from '../core.js';
+import { $, $$, h } from '../core/core.js';
 import { KEY, writeLanguage, LANGUAGES, effectiveLanguage, LABELS, readLanguage, normalizeLanguage, setAppLanguage, translate } from './i18n-pure.js';
 import { SCREENS } from '../screens-pure.js';
 

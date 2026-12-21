@@ -9,10 +9,10 @@
  */
 
 import { $, $$, afterAction, api, clear, clearTints, errorBox, h, ifText,
-  navigate, signal } from './core.js';
-import { createRaceTokens } from './core-pure.js';
+  navigate, signal } from './core/core.js';
+import { createRaceTokens } from './core/core-pure.js';
 import { accessLabel } from './access-pure.js';
-import { anchorFromHash, oldestThreadMessageId, sameThreadAnchorAction } from './anchor-pure.js';
+import { anchorFromHash, oldestThreadMessageId, sameThreadAnchorAction } from './core/anchor-pure.js';
 import { loadDocuments } from './documents.js';
 import { goalCardSig } from './goal-pure.js';
 import { tp } from './i18n/i18n-pure.js';

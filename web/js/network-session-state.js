@@ -11,7 +11,7 @@ import { activitySession } from './activity.js';
 import { agentColor, paletteScene, repoSlot } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { graph } from './network-graph.js';
-import { h, sessionState } from './core.js';
+import { h, sessionState } from './core/core.js';
 import { isBackgroundJobDetail, knownState, sessionActivityState } from './activity-pure.js';
 import { showsHibernatedBadge } from './warm-hibernate-pure.js';
 import { tracking } from './network-tracking.js';

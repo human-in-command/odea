@@ -6,7 +6,7 @@
  * Native ES module, no build tool; imported by repositories.js.
  */
 
-import { $, api, clear, h } from './core.js';
+import { $, api, clear, h } from './core/core.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import {
   FILTERS,

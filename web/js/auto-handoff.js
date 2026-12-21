@@ -15,9 +15,9 @@
  */
 
 /** @template {keyof import('../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../tests/front/types/api.generated.js').Reply<R>} Reply */
-import { $, api, appendAll, clear, h } from './core.js';
-import { bindDialog } from './dialog.js';
-import { registerPoll } from './poll.js';
+import { $, api, appendAll, clear, h } from './core/core.js';
+import { bindDialog } from './core/dialog.js';
+import { registerPoll } from './core/poll.js';
 import { t as tr } from './i18n/i18n.js';
 import { tp } from './i18n/i18n-pure.js';
 import { button, counter, explanation, k, thresholds, wakeupsPauseIndicator, wakeupsPauseSwitch } from './auto-handoff-pure.js';

@@ -8,7 +8,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $ } from './core.js';
+import { $ } from './core/core.js';
 import { FADE_MS, born } from './network-birth.js';
 import { REDUCED, STATE_THREAD, colorsHuman, colorsThread, paletteScene } from './network-palette.js';
 import { accountOf, machineOf, threadDressing, toolOf } from './network-pure.js';

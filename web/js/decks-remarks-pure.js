@@ -7,7 +7,7 @@
  */
 
 import { tn, tp } from './i18n/i18n-pure.js';
-import { parisDayKey, parisParts } from './formats-pure.js';
+import { parisDayKey, parisParts } from './core/formats-pure.js';
 import { lines } from './decks-blocks-pure.js';
 import { CITATION_MAX, squeeze, tighten } from './decks-anchors-pure.js';
 

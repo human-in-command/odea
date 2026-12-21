@@ -9,10 +9,10 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, ago, api, clear, errorBox, h, parse, span, when } from './core.js';
+import { $, ago, api, clear, errorBox, h, parse, span, when } from './core/core.js';
 import { stamp } from './state.js';
 import { currentAppLanguage, tp } from './i18n/i18n-pure.js';
-import { formatInteger } from './formats-pure.js';
+import { formatInteger } from './core/formats-pure.js';
 import {
   accountArbitrationMode,
   orderSubscriptionAccounts,
@@ -28,7 +28,7 @@ import {
   subscriptionCardId,
   subscriptionShortName,
 } from './subscription-models-pure.js';
-import { missedTick } from './core-pure.js';
+import { missedTick } from './core/core-pure.js';
 import { toolIcon } from './tool-icons.js';
 import {
   SUBS_INACTIVE_OPEN_KEY,

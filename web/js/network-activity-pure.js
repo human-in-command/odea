@@ -6,7 +6,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { initials as baseInitials } from './formats-pure.js';
+import { initials as baseInitials } from './core/formats-pure.js';
 import { moment } from './network-strip-pure.js';
 
 // -- the activity monitor ------------------------------------------------------------

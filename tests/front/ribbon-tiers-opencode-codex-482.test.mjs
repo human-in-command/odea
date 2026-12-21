@@ -25,7 +25,7 @@ import {
   shortCause,
 } from '../../web/js/plan-metering.js';
 import { subscriptionShortName } from '../../web/js/subscription-models-pure.js';
-import { providerName, subscriptionToolPair, toolDisplayName } from '../../web/js/outils.js';
+import { providerName, subscriptionToolPair, toolDisplayName } from '../../web/js/core/outils.js';
 import { DICT, setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 const NOW = Date.parse('2026-10-07T18:40:00Z');

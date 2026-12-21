@@ -6,7 +6,7 @@
  */
 
 import { currentAppLanguage, tn, tp } from './i18n/i18n-pure.js';
-import { h } from './core.js';
+import { h } from './core/core.js';
 import { t as tr } from './i18n/i18n.js';
 import {
   containedInBox, toneColor, extractPngChunk, injectPngChunk,

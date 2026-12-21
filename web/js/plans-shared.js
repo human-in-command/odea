@@ -6,7 +6,7 @@
  * Leaf module: never imports `plans.js`, `plans-tiles.js` or `plans-popover.js`.
  */
 
-import { ago, parse, span } from './core.js';
+import { ago, parse, span } from './core/core.js';
 import { shortDueDate } from './model-selection-pure.js';
 import { tp } from './i18n/i18n-pure.js';
 import { QUOTA_RELIABILITY_KEYS, QUOTA_WINDOW_KEYS } from './account-quota-pure.js';

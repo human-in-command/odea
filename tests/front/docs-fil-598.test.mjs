@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
 const P = await import(js('documents-pure.js'));
 const E = await import(js('documents-screen-pure.js'));
-const C = await import(js('paths-pure.js'));
+const C = await import(js('core/paths-pure.js'));
 
 // -- the address of the layer ----------------------------------------------------------------
 

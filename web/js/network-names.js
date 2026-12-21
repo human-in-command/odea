@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, h } from './core.js';
+import { $, h } from './core/core.js';
 import { armedWakeup } from './network-pure.js';
 import { clockIcon } from './wakeups-display.js';
 import { dateOrTime, wakeupTip } from './wakeups-display-pure.js';

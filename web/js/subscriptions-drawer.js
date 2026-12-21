@@ -9,9 +9,9 @@
  * Leaf module: never imports `subscriptions.js`. Native ES module, no build tool.
  */
 
-import { ago, api, clear, errorBox, h, parse, span, toolName, when } from './core.js';
+import { ago, api, clear, errorBox, h, parse, span, toolName, when } from './core/core.js';
 import { tn, tp } from './i18n/i18n-pure.js';
-import { formatDecimal, formatInteger, formatPercent } from './formats-pure.js';
+import { formatDecimal, formatInteger, formatPercent } from './core/formats-pure.js';
 import {
   accountArbitrationMode,
   arbitrationModeSteps,

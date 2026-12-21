@@ -6,7 +6,7 @@
  * Native ES module, no build tool; leaf module initialized by app.js.
  */
 
-import { $, call, navigate } from './core.js';
+import { $, call, navigate } from './core/core.js';
 import { appEl, registerLockHandler, setCurrent } from './state.js';
 import { forgetForYou } from './for-you.js';
 import { applyLanguageDom, t } from './i18n/i18n.js';

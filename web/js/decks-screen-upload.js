@@ -3,7 +3,7 @@
  * tray for review decks, extracted from decks-screen.js.
  */
 
-import { clear, sendFile, h } from './core.js';
+import { clear, sendFile, h } from './core/core.js';
 import { wireRepo, icon } from './attachments.js';
 import { fileKind, pasteName, readableSize } from './attachments-pure.js';
 import { tp } from './i18n/i18n-pure.js';

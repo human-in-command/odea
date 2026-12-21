@@ -8,7 +8,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, appendAll, h } from './core.js';
+import { $, appendAll, h } from './core/core.js';
 import { OFFERED_RENDERS, RENDERS, rendered, renderedName } from './network-renders.js';
 import { createFilterBar } from './network-filter.js';
 import { frameView, reframeTitle } from './network-frame.js';

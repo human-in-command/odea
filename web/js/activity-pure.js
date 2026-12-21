@@ -19,8 +19,8 @@
  */
 
 import { tn, tp } from './i18n/i18n-pure.js';
-import { decimalMark } from './formats-pure.js';
-import { OUTILS as TOOLS } from './outils.js';
+import { decimalMark } from './core/formats-pure.js';
+import { OUTILS as TOOLS } from './core/outils.js';
 
 const KNOWN_STATES = ['working', 'waiting', 'idle'];
 

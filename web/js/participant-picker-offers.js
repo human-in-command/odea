@@ -5,7 +5,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { api, h } from './core.js';
+import { api, h } from './core/core.js';
 import {
   connectedMachines, initialMachine, machineForRepo, machineRepos, offersWithoutModel, repoIndex, threadContext,
   withoutBlockedTools,

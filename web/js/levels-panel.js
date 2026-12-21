@@ -9,7 +9,7 @@
  * Native ES module, zero bundler, DOM-node construction only, zero emojis.
  */
 
-import { clear, h } from './core.js';
+import { clear, h } from './core/core.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { toolIcon } from './tool-icons.js';
 import { buildLevelsCascade } from './levels-cascade-pure.js';

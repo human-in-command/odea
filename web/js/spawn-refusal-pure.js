@@ -11,7 +11,7 @@
  */
 
 import { currentAppLanguage, tp } from './i18n/i18n-pure.js';
-import { formatDateTime } from './formats-pure.js';
+import { formatDateTime } from './core/formats-pure.js';
 
 export function formatSpawnRefusalHeadline(d) {
   const isEn = currentAppLanguage() === 'en';

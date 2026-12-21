@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
 let T;
 try {
-  T = await import(STATIC + 'js/tints-pure.js');
+  T = await import(STATIC + 'js/core/tints-pure.js');
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

@@ -13,7 +13,7 @@
 // @ts-check
 
 import { tn, tp } from './i18n/i18n-pure.js';
-import { formatInteger } from './formats-pure.js';
+import { formatInteger } from './core/formats-pure.js';
 import { readableName } from './events-pure.js';
 
 /**

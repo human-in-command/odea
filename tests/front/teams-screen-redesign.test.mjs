@@ -143,7 +143,7 @@ test('people.js wires the loans in the team Manage drawer and the 2-tab progress
   assert.doesNotMatch(js, /filterOrgByContext|formatHiddenPeopleNote|context-tags|tagPills|rp-ctx-tags/);
   // Members, invitations, leaving and inviting read everything; only team cards follow the filter.
   assert.match(js, /unfilteredPath\('\/api\/v3\/ui\/people'\)/);
-  const layouts = readFileSync(STATIC + 'js/layouts.js', 'utf8');
+  const layouts = readFileSync(STATIC + 'js/core/layouts.js', 'utf8');
   assert.match(layouts, /unfilteredPath\('\/api\/v3\/ui\/people'\)/);
   assert.match(js, /odea:context-filter/);
   assert.doesNotMatch(js, /people\.none_f/);

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { topSummary } from '../../web/js/activity-pure.js';
 import { pruneDocumentFilters } from '../../web/js/all-documents-pure.js';
-import { pruneFilters } from '../../web/js/filter-bar-pure.js';
+import { pruneFilters } from '../../web/js/core/filter-bar-pure.js';
 import { repoIndex } from '../../web/js/machines-pure.js';
 
 const NOW = Date.parse('2026-12-08T12:00:00Z');
