@@ -18,7 +18,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools"
 )
@@ -53,7 +52,7 @@ func Uninstall(o UninstallOptions) int {
 	} else {
 		say("  %s", l)
 	}
-	for _, out := range tools.All(o.Machine, pyjson.New(), nil) {
+	for _, out := range tools.All(o.Machine, nil, nil) {
 		h, ok := out.(contract.Hooks)
 		if !ok {
 			continue
@@ -78,7 +77,7 @@ func Uninstall(o UninstallOptions) int {
 		say("  %s", line)
 	}
 	// The minimal skill an installer used to set, if it is intact.
-	for _, s := range toolSkills(tools.All(o.Machine, pyjson.New(), nil)) {
+	for _, s := range toolSkills(tools.All(o.Machine, nil, nil)) {
 		if l, err := RemoveMinimalSkill(s.Folder); err != nil {
 			say("  skill odea %s : %v", s.Label, err)
 		} else if l != "" {
@@ -125,8 +124,8 @@ func detachSessions(c state.Paths) []string {
 	}
 	conf, _ := readConf(c.Config)
 	url := DefaultURL
-	if u, ok := conf.Get("url").(string); ok && u != "" {
-		url = u
+	if conf != nil && conf.URL != "" {
+		url = conf.URL
 	}
 	if url == "" {
 		return []string{"sessions: Odea URL missing, detach skipped"}

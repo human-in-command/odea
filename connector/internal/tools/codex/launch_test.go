@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // movedClock: the clock of readyDaemon in tests. It runs like the real one; the
@@ -87,7 +87,7 @@ func TestLaunchFollowsProjectApproval(t *testing.T) {
 	if err := os.WriteFile(exe, []byte("not run"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c.conf = pyjson.O("binaire", exe)
+	c.conf = &config.ToolConfig{Binary: exe}
 	started := false
 	c.startDaemon = func() error { started = true; return errors.New("no daemon in this test") }
 	folder := t.TempDir()
@@ -144,7 +144,7 @@ func TestLaunchRefusals(t *testing.T) {
 	if err := os.WriteFile(exe, []byte("not run"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c.conf = pyjson.O("binaire", exe) // any regular file: the folder checks come next
+	c.conf = &config.ToolConfig{Binary: exe} // any regular file: the folder checks come next
 	for name, l := range map[string]contract.Launch{
 		"relative folder": {Folder: "rel", Instruction: "x"},
 		"missing folder":  {Folder: "/nonexistent-dir-for-test", Instruction: "x"},

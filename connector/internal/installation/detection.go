@@ -18,7 +18,6 @@ import (
 	"odea/connector/internal/connector"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/claude"
 )
 
@@ -40,8 +39,8 @@ func DefaultName() string {
 
 // Context: what detection already knows.
 type Context struct {
-	Conf        *pyjson.Object // local configuration (config.json)
-	MachineName string         // proposed (not enrolled) or known (enrolled)
+	Conf        *config.MachineConfig // local configuration (config.json)
+	MachineName string                // proposed (not enrolled) or known (enrolled)
 	Enrolled    bool
 	Choices     connector.Choices // those of Odea (--revoir); nil otherwise
 	// LegacyInstall: where to look for the old installation; nil: not looked for.
@@ -64,7 +63,7 @@ func Detect(ctx Context, m contract.Machine) *Detection {
 	}
 	conf := ctx.Conf
 	if conf == nil {
-		conf = pyjson.New()
+		conf = &config.MachineConfig{}
 	}
 	c := connector.New(conf, "", m, silent)
 	c.Detect()

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 func TestOpenCodeZenDetectionFromAuthAndConfig(t *testing.T) {
@@ -79,8 +79,9 @@ func TestOpenCodeZenDetectionFromAuthAndConfig(t *testing.T) {
 
 	t.Run("disabled in connector config suppresses detection", func(t *testing.T) {
 		home := t.TempDir()
+		enFalse := false
 		p := &OpenCodeZen{
-			conf:     pyjson.O("enabled", false),
+			conf:     &config.AccountConfig{Enabled: &enFalse},
 			home:     home,
 			dataHome: filepath.Join(home, "xdg"),
 		}
@@ -99,8 +100,9 @@ func TestOpenCodeZenOptionalQuotaAndBackoffDistinction(t *testing.T) {
 	calls := 0
 
 	home := t.TempDir()
+	enTrue := true
 	p := &OpenCodeZen{
-		conf:     pyjson.O("enabled", true, "quota_url", "http://127.0.0.1:8080/quota"),
+		conf:     &config.AccountConfig{Enabled: &enTrue, QuotaURL: "http://127.0.0.1:8080/quota"},
 		home:     home,
 		dataHome: filepath.Join(home, "xdg"),
 		now:      func() time.Time { return now },
@@ -289,8 +291,9 @@ func TestOpenCodeZenZeroConfigCLIAutoDetection(t *testing.T) {
 	t.Run("disabled config skips CLI probe", func(t *testing.T) {
 		home := t.TempDir()
 		probed := false
+		enFalse := false
 		p := &OpenCodeZen{
-			conf:     pyjson.O("enabled", false),
+			conf:     &config.AccountConfig{Enabled: &enFalse},
 			home:     home,
 			dataHome: filepath.Join(home, "xdg"),
 			findBin: func(string) string {
@@ -314,7 +317,7 @@ func TestOpenCodeZenZeroConfigCLIAutoDetection(t *testing.T) {
 		home := t.TempDir()
 		probed := false
 		p := &OpenCodeZen{
-			conf:     pyjson.O("quota_url", "http://127.0.0.1:8080/quota"),
+			conf:     &config.AccountConfig{QuotaURL: "http://127.0.0.1:8080/quota"},
 			home:     home,
 			dataHome: filepath.Join(home, "xdg"),
 			findBin: func(string) string {

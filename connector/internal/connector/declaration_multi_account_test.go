@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/providers"
@@ -138,7 +139,7 @@ func TestDeclarationEmitsAccountsWithCatalogAndLocalMetadata(t *testing.T) {
 
 	m := machine.LocalePath()
 	c := &Connector{
-		Conf:      pyjson.New(),
+		Conf:      &config.MachineConfig{},
 		Machine:   m,
 		Tools:     []contract.Tool{ocStub},
 		Providers: []contract.Provider{zenProv, orProv, localProv},
@@ -245,7 +246,7 @@ func TestLaunchActionForwardsProviderAccountAndColdStartMargin(t *testing.T) {
 	repoDir := filepath.Join(root, "demo")
 	m := machine.LocalePath()
 	c := &Connector{
-		Conf:      pyjson.New(),
+		Conf:      &config.MachineConfig{},
 		Machine:   m,
 		Tools:     []contract.Tool{ocStub},
 		Providers: []contract.Provider{localProv},

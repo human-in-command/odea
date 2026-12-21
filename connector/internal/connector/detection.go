@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -260,9 +262,9 @@ func (c *Connector) Reread(withAgora bool) bool {
 	newList := map[string]repos{}
 	for _, name := range launchers {
 		var explicitList []machine.Pair
-		dep := pyjson.Obj(c.toolConf(name).Get("depots"))
-		for _, k := range dep.Keys() {
-			explicitList = append(explicitList, machine.Pair{Name: k, Path: machine.Expand(pyjson.Str(dep.Get(k)))})
+		dep := c.toolConf(name).Repositories
+		for _, k := range slices.Sorted(maps.Keys(dep)) {
+			explicitList = append(explicitList, machine.Pair{Name: k, Path: machine.Expand(dep[k])})
 		}
 		lines := machine.Discover(rules, sessions, explicitList, c.Journal)
 		if rules != nil {

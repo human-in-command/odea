@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 func TestXAIAuthIdentifier(t *testing.T) {
@@ -271,7 +271,7 @@ func TestXAIMachineAccountsAndNoSecrets(t *testing.T) {
 	if err := os.WriteFile(keyFile, []byte("  "+secret+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	xFile := &XAI{conf: pyjson.O("cle_fichier", keyFile), home: dir2, getenv: noEnv}
+	xFile := &XAI{conf: &config.AccountConfig{KeyFile: keyFile}, home: dir2, getenv: noEnv}
 	accs, err = xFile.MachineAccounts()
 	if err != nil || len(accs) != 1 || xFile.Identifier(accs[0]) != id {
 		t.Fatalf("key file mismatch: accs=%+v err=%v want=%q", accs, err, id)

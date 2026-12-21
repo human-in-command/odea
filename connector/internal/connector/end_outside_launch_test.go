@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
@@ -17,7 +18,7 @@ import (
 )
 
 func claudeConnector(t *testing.T, o contract.Tool) *Connector {
-	return &Connector{Conf: pyjson.New(), Machine: machine.LocalePath(), Tools: []contract.Tool{o},
+	return &Connector{Conf: &config.MachineConfig{}, Machine: machine.LocalePath(), Tools: []contract.Tool{o},
 		Journal: func(string) {},
 		states:  map[string]string{o.Name(): "confirmed"},
 		installations: map[string]*contract.Installation{o.Name(): {Tool: o.Name(), Binary: "/nulle/part/claude",
@@ -42,7 +43,7 @@ func throwawayClaude(t *testing.T) (*claude.Claude, string) {
 	if err := os.MkdirAll(filepath.Join(root, "sessions"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	return claude.New(machine.LocalePath(), pyjson.O("claude_dir", root), nil), root
+	return claude.New(machine.LocalePath(), &config.ToolConfig{ClaudeDir: root}, nil), root
 }
 
 // The installation declaration carries `modes` in the existing

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/turnspine"
 	"odea/connector/internal/turnwatch"
 )
@@ -54,7 +54,7 @@ func TestSupportsParallelAccountsAndMultiAccountCatalog(t *testing.T) {
 
 	var calls []string
 	a := newTestAgent()
-	a.Conf = pyjson.New()
+	a.Conf = &config.ToolConfig{}
 	a.Candidates = func() []string { return []string{bin} }
 	a.readModels = func(_ string, provider string) (string, error) {
 		calls = append(calls, provider)
@@ -116,7 +116,7 @@ func TestParallelMultiAccountLaunchesWithoutInterference(t *testing.T) {
 	var nextSID int64 = 100
 
 	a := newTestAgent()
-	a.Conf = pyjson.New()
+	a.Conf = &config.ToolConfig{}
 	a.Goos = "linux"
 	a.Home = filepath.Join(tmp, "home")
 	a.FileState = filepath.Join(tmp, "state", "opencode.json")
@@ -287,7 +287,7 @@ func TestColdStartMarginAnd503ShortBackoffDistinctFrom429(t *testing.T) {
 	now := time.Date(2026, 12, 13, 16, 0, 0, 0, time.UTC)
 
 	a := newTestAgent()
-	a.Conf = pyjson.New()
+	a.Conf = &config.ToolConfig{}
 	a.Goos = "linux"
 	a.Home = filepath.Join(tmp, "home")
 	a.FileState = filepath.Join(tmp, "state", "opencode.json")
@@ -416,7 +416,7 @@ func TestResume503ReportsTurnFailureAndEscalatesBackoff(t *testing.T) {
 		Conversation: "ses_503loop",
 	}
 	a := newTestAgent()
-	a.Conf = pyjson.New()
+	a.Conf = &config.ToolConfig{}
 	a.Goos = "linux"
 	a.Home = filepath.Join(tmp, "home")
 	a.FileState = filepath.Join(tmp, "state", "opencode.json")
@@ -490,7 +490,7 @@ func TestWithdrawnModelGivesUpAtOnce(t *testing.T) {
 		Conversation: "ses_gone0042",
 	}
 	a := newTestAgent()
-	a.Conf = pyjson.New()
+	a.Conf = &config.ToolConfig{}
 	a.Goos = "linux"
 	a.Home = filepath.Join(tmp, "home")
 	a.FileState = filepath.Join(tmp, "state", "opencode.json")
@@ -565,7 +565,7 @@ func TestBareNotFoundGivesUpAtOnce(t *testing.T) {
 		Conversation: "ses_bare0042",
 	}
 	a := newTestAgent()
-	a.Conf = pyjson.New()
+	a.Conf = &config.ToolConfig{}
 	a.Goos = "linux"
 	a.Home = filepath.Join(tmp, "home")
 	a.FileState = filepath.Join(tmp, "state", "opencode.json")

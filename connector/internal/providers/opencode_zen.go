@@ -30,9 +30,9 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -46,7 +46,7 @@ const (
 
 // OpenCodeZen detects and optionally reads quotas for OpenCode Zen Free accounts.
 type OpenCodeZen struct {
-	conf          *pyjson.Object
+	conf          *config.AccountConfig
 	home          string
 	dataHome      string
 	now           func() time.Time
@@ -68,7 +68,7 @@ type OpenCodeZen struct {
 	err    error
 }
 
-func newOpenCodeZen(conf *pyjson.Object) *OpenCodeZen {
+func newOpenCodeZen(conf *config.AccountConfig) *OpenCodeZen {
 	return &OpenCodeZen{
 		conf:          conf,
 		home:          machine.PersonalFolder(),
@@ -102,42 +102,34 @@ func (o *OpenCodeZen) clock() time.Time {
 }
 
 func (o *OpenCodeZen) disabled() bool {
-	if o.conf == nil || !o.conf.Has("enabled") {
+	if o.conf == nil {
 		return false
 	}
-	return !pyjson.Truthy(o.conf.Get("enabled"))
+	if o.conf.Disabled {
+		return true
+	}
+	return o.conf.Enabled != nil && !*o.conf.Enabled
 }
 
 func (o *OpenCodeZen) quotaURL() string {
-	if o.conf == nil {
+	if o.conf == nil || o.conf.Disabled {
 		return ""
 	}
-	if v := o.conf.Get("quota_url"); pyjson.Truthy(v) {
-		return strings.TrimSpace(pyjson.Str(v))
-	}
-	return ""
+	return strings.TrimSpace(o.conf.QuotaURL)
 }
 
 func (o *OpenCodeZen) label() string {
-	if o.conf != nil {
-		for _, k := range []string{"label", "libelle"} {
-			if v := o.conf.Get(k); pyjson.Truthy(v) {
-				if s := strings.TrimSpace(pyjson.Str(v)); s != "" {
-					return contract.Truncate(s, 100)
-				}
-			}
+	if o.conf != nil && !o.conf.Disabled {
+		if s := strings.TrimSpace(o.conf.Label); s != "" {
+			return contract.Truncate(s, 100)
 		}
 	}
 	return "OpenCode Zen"
 }
 
 func (o *OpenCodeZen) tools() []string {
-	if o.conf != nil {
-		for _, k := range []string{"tools", "outils"} {
-			if t := texts(o.conf.Get(k)); len(t) > 0 {
-				return t
-			}
-		}
+	if o.conf != nil && !o.conf.Disabled && len(o.conf.Tools) > 0 {
+		return append([]string(nil), o.conf.Tools...)
 	}
 	return []string{"opencode"}
 }
@@ -145,10 +137,10 @@ func (o *OpenCodeZen) tools() []string {
 // authPaths returns candidate locations of OpenCode's auth.json.
 func (o *OpenCodeZen) authPaths() []string {
 	var paths []string
-	if o.conf != nil {
-		for _, k := range []string{"auth_file", "identifiants"} {
-			if v := o.conf.Get(k); pyjson.Truthy(v) {
-				paths = append(paths, machine.Expand(pyjson.Str(v)))
+	if o.conf != nil && !o.conf.Disabled {
+		for _, s := range []string{o.conf.AuthFile, o.conf.Credentials} {
+			if s != "" {
+				paths = append(paths, machine.Expand(s))
 			}
 		}
 	}
@@ -167,10 +159,10 @@ func (o *OpenCodeZen) authPaths() []string {
 // keyFile returns the path to a key file configured in connector config or
 // OpenCode's config (`provider.opencode.options.apiKey: "{file:...}"`).
 func (o *OpenCodeZen) keyFile() string {
-	if o.conf != nil {
-		for _, k := range []string{"key_file", "cle_fichier", "token_file"} {
-			if v := o.conf.Get(k); pyjson.Truthy(v) {
-				return machine.Expand(pyjson.Str(v))
+	if o.conf != nil && !o.conf.Disabled {
+		for _, s := range []string{o.conf.KeyFile, o.conf.TokenFile} {
+			if s != "" {
+				return machine.Expand(s)
 			}
 		}
 	}
@@ -192,11 +184,9 @@ func (o *OpenCodeZen) keyFile() string {
 // readToken reads an optional OpenCode Zen API/OAuth token in memory without
 // ever logging or storing it in Conf.
 func (o *OpenCodeZen) readToken() string {
-	if o.conf != nil {
-		if v := o.conf.Get("env_var"); pyjson.Truthy(v) {
-			if k := cleanSecret(os.Getenv(strings.TrimSpace(pyjson.Str(v))), openCodeZenMaxKeyLen); k != "" {
-				return k
-			}
+	if o.conf != nil && !o.conf.Disabled && o.conf.EnvVar != "" {
+		if k := cleanSecret(os.Getenv(strings.TrimSpace(o.conf.EnvVar)), openCodeZenMaxKeyLen); k != "" {
+			return k
 		}
 	}
 	if p := o.keyFile(); p != "" {
@@ -302,7 +292,7 @@ func (o *OpenCodeZen) MachineAccounts() ([]contract.LocalAccount, error) {
 		return nil, nil
 	}
 	token := o.readToken()
-	configured := o.conf != nil
+	configured := o.conf != nil && !o.conf.Disabled
 	detected := configured || token != "" || o.authMentionsZen() || o.configMentionsZen() || o.cliHasFreeModels()
 	if !detected {
 		return nil, nil
@@ -324,17 +314,12 @@ func (o *OpenCodeZen) MachineAccounts() ([]contract.LocalAccount, error) {
 }
 
 func (o *OpenCodeZen) accountKey(token string) string {
-	if o.conf != nil {
-		for _, k := range []string{"account_key", "key"} {
-			if v := o.conf.Get(k); pyjson.Truthy(v) {
-				s := strings.TrimSpace(pyjson.Str(v))
-				if s != "" {
-					if !strings.Contains(s, ":") {
-						return openCodeZenProvider + ":" + s
-					}
-					return s
-				}
+	if o.conf != nil && !o.conf.Disabled {
+		if s := strings.TrimSpace(o.conf.AccountKey); s != "" {
+			if !strings.Contains(s, ":") {
+				return openCodeZenProvider + ":" + s
 			}
+			return s
 		}
 	}
 	if token != "" {

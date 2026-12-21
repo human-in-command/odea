@@ -25,11 +25,11 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/deliveries"
 	"odea/connector/internal/loginpilot"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/shared/toolcompat"
 )
@@ -81,7 +81,7 @@ type ZCode struct {
 	followedSet sync.WaitGroup
 
 	machine   contract.Machine
-	conf      *pyjson.Object
+	conf      *config.ToolConfig
 	base      string
 	mailboxes string
 	stateDir  string
@@ -123,13 +123,13 @@ type ZCode struct {
 }
 
 // New: `OutilZCode(machine, conf)`. `journal`: injected (nil: silent).
-func New(m contract.Machine, conf *pyjson.Object, journal func(string)) *ZCode {
+func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *ZCode {
 	if conf == nil {
-		conf = pyjson.New()
+		conf = &config.ToolConfig{}
 	}
 	base := Base
-	if v := conf.Get("base"); pyjson.Truthy(v) {
-		base = pyjson.Str(v)
+	if conf.Base != "" {
+		base = conf.Base
 	} else if v := os.Getenv("ODEA_ZCODE_DB"); v != "" {
 		base = v
 	}
@@ -231,8 +231,8 @@ func (z *ZCode) Detail(id string, ctx any) string {
 // at its known locations (on Windows, the desktop installation puts no CLI in the
 // PATH — the CLI lives in the app, the connector starts it directly).
 func (z *ZCode) Binary() string {
-	if b := z.conf.Get("binaire"); pyjson.Truthy(b) {
-		p := machine.Expand(pyjson.Str(b))
+	if z.conf.OrEmpty().Binary != "" {
+		p := machine.Expand(z.conf.OrEmpty().Binary)
 		if executable(p, z.machine.Name()) {
 			return p
 		}
@@ -402,8 +402,8 @@ func (z *ZCode) Version(s *contract.LocalSession) string {
 // DeadAfterS follows `morte_apres_s`.
 func (z *ZCode) DeadAfterS() float64 {
 	raw := ""
-	if v := z.conf.Get("morte_apres_min"); pyjson.Truthy(v) {
-		raw = pyjson.Str(v)
+	if v := z.conf.OrEmpty().DeadAfterMin; v != nil && *v != 0 {
+		raw = strconv.FormatFloat(*v, 'g', -1, 64)
 	} else {
 		raw = os.Getenv("ODEA_ZCODE_DEAD_AFTER_MIN")
 	}

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -56,7 +56,7 @@ func newTestAgent(t *testing.T) (*Agent, *fakeMachine) {
 	d := t.TempDir()
 	m := &fakeMachine{live: map[int]bool{}}
 	a := &Agent{
-		Core:       turnspine.NewCore[*conversation](Tool, m, pyjson.New(), func(string) {}),
+		Core:       turnspine.NewCore[*conversation](Tool, m, &config.ToolConfig{}, func(string) {}),
 		homeDir:    filepath.Join(d, "dsh-home"),
 		patchesDir: filepath.Join(d, "dsh-patches"),
 	}
@@ -340,10 +340,10 @@ func TestLocalSubscriptionLaunchAndNextTurnAfterRestart(t *testing.T) {
 	a, _ := newTestAgent(t)
 	// the local endpoint's address comes from the machine configuration — it
 	// survives a restart, a spawn's env would not
-	a.Conf = pyjson.O("env", pyjson.O(
-		"DEEPSEEK_BASE_URL", "http://127.0.0.1:8080/v1",
-		"DEEPSEEK_API_KEY", "local-key",
-	))
+	a.Conf = &config.ToolConfig{Env: map[string]string{
+		"DEEPSEEK_BASE_URL": "http://127.0.0.1:8080/v1",
+		"DEEPSEEK_API_KEY":  "local-key",
+	}}
 	repo := filepath.Join(a.Home, "repo")
 	var firstArgv []string
 	orig := a.LaunchFile

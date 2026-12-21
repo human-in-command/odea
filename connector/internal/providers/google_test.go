@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"odea/connector/internal/pyjson"
+	"odea/connector/internal/config"
 )
 
 func TestGoogleMachineAccountsWithJetskiState(t *testing.T) {
@@ -25,7 +25,7 @@ func TestGoogleMachineAccountsWithJetskiState(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	g := &Google{conf: pyjson.O(), home: home, fetchUsage: agyUsage}
+	g := &Google{conf: &config.AccountConfig{}, home: home, fetchUsage: agyUsage}
 	if accounts, err := g.MachineAccounts(); err != nil || len(accounts) != 0 {
 		t.Fatalf("expected 0 accounts without state file, got %+v err=%v", accounts, err)
 	}

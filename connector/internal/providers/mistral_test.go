@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -121,7 +121,7 @@ func TestMistralAccountFromKeyFileAndEnvOverride(t *testing.T) {
 		t.Fatal(err)
 	}
 	mFile := &Mistral{
-		conf:   pyjson.O("cle_fichier", keyPath, "libelle", "Mistral Perso"),
+		conf:   &config.AccountConfig{KeyFile: keyPath, Label: "Mistral Perso"},
 		home:   tmp,
 		getenv: func(string) string { return "env-key-beta" },
 	}
@@ -405,7 +405,7 @@ func TestMistralReadQuotasCacheAndNoKeyLeak(t *testing.T) {
 	}
 	fetchCalls := 0
 	m := &Mistral{
-		conf:   pyjson.O("cle_fichier", keyPath),
+		conf:   &config.AccountConfig{KeyFile: keyPath},
 		home:   tmp,
 		getenv: func(string) string { return "" },
 		fetch: func(url, what, key string) ([]byte, error) {
@@ -444,7 +444,7 @@ func TestMistralReadQuotasCacheAndNoKeyLeak(t *testing.T) {
 	}
 	// Also test error case: auth failure should not leak key in error message
 	mErr := &Mistral{
-		conf:   pyjson.O("cle_fichier", keyPath),
+		conf:   &config.AccountConfig{KeyFile: keyPath},
 		home:   tmp,
 		getenv: func(string) string { return "" },
 		fetch: func(url, what, key string) ([]byte, error) {

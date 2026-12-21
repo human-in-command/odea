@@ -29,11 +29,11 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/deliveries"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/mcpconf"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/shared/toolcompat"
 )
@@ -117,7 +117,7 @@ type Agent struct {
 	acpTurnIdleTimeout time.Duration
 
 	machine contract.Machine
-	conf    *pyjson.Object
+	conf    *config.ToolConfig
 	goos    string
 	// Replaceable by tests: the locations of the CLI, the git root of a directory
 	// (main repository) and its working root (the worktree), the persisted state,
@@ -185,9 +185,9 @@ func (a *Agent) OnPlanExhausted(fn func(provider, window string, resumed time.Ti
 
 // New: the agy adapter. `conf`: its section of the machine configuration
 // (nil: defaults).
-func New(m contract.Machine, conf *pyjson.Object, journal func(string)) *Agent {
+func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
 	if conf == nil {
-		conf = pyjson.New()
+		conf = &config.ToolConfig{}
 	}
 	a := &Agent{machine: m, conf: conf, goos: m.Name(), gitRoot: machine.GitRoot,
 		workRoot:      machine.WorkRoot,
@@ -278,9 +278,7 @@ func agentCandidates(goos, home string) []string {
 // known locations).
 func (a *Agent) binary(conf string) string {
 	if conf == "" {
-		if v := a.conf.Get("binaire"); pyjson.Truthy(v) {
-			conf = pyjson.Str(v)
-		}
+		conf = a.conf.OrEmpty().Binary
 	}
 	if conf != "" {
 		return firstFile([]string{machine.Expand(conf)})

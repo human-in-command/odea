@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // windowsTrialMachine: a machine that says "windows" (Binary and the conditions
@@ -26,10 +26,7 @@ func (m *windowsTrialMachine) DetachedLaunchProven() bool { return m.proven }
 // trialZCode: a ZCode with only detection plugged in.
 func trialZCode(t *testing.T, m contract.Machine, binary string) *ZCode {
 	t.Helper()
-	conf := pyjson.New()
-	if binary != "" {
-		conf.Set("binaire", binary)
-	}
+	conf := &config.ToolConfig{Binary: binary}
 	return New(m, conf, nil)
 }
 

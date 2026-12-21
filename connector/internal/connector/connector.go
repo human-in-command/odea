@@ -22,6 +22,7 @@
 package connector
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"os"
@@ -37,7 +38,6 @@ import (
 	"odea/connector/internal/machine"
 	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/providers"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/stale"
 	"odea/connector/internal/tools"
 	"odea/shared/apiv3"
@@ -108,7 +108,7 @@ type repos struct {
 
 // Connector: the state of the service.
 type Connector struct {
-	Conf    *pyjson.Object
+	Conf    *config.MachineConfig
 	URL     string
 	token   string
 	tokenMu sync.RWMutex
@@ -228,20 +228,16 @@ func (c *Connector) TakeRereadSessions() bool {
 // New follows `Connecteur.__init__`. `m`: the machine, injected by the
 // caller — never `nil`: the assembly point (cmd/odea) creates it only once
 // (`machine.LocalePath()`).
-func New(conf *pyjson.Object, token string, m contract.Machine, journal func(string)) *Connector {
+func New(conf *config.MachineConfig, token string, m contract.Machine, journal func(string)) *Connector {
 	if journal == nil {
 		journal = func(m string) {
 			_, _ = fmt.Fprintln(os.Stderr, time.Now().Format("2006-01-02T15:04:05")+" odea-connector: "+m)
 		}
 	}
-	url := ""
-	if v := conf.Get("url"); pyjson.Truthy(v) {
-		url = pyjson.Str(v)
-	} else if v := config.Read().URL; v != "" {
-		url = v
-	} else {
-		url = DefaultURL
+	if conf == nil {
+		conf = &config.MachineConfig{}
 	}
+	url := cmp.Or(conf.URL, config.Read().URL, DefaultURL)
 	c := &Connector{Conf: conf, URL: strings.TrimRight(url, "/"), token: token, Machine: m, Journal: journal,
 		choices: ReadChoices(nil), configToReread: true, wakeup: make(chan struct{}, 1),
 		updateWake:     make(chan struct{}, 1),
@@ -249,8 +245,8 @@ func New(conf *pyjson.Object, token string, m contract.Machine, journal func(str
 		installations:  map[string]*contract.Installation{}, repos: map[string]repos{}}
 	c.rawRules = machine.DiscoveryConf(conf)
 	c.rules = EffectiveRules(c.rawRules, c.choices)
-	c.Tools = tools.All(m, pyjson.Obj(conf.Get("outils")), journal)
-	allowedGlobalMCPs := mcpconf.ReadAllowedGlobals(conf)
+	c.Tools = tools.All(m, conf, journal)
+	allowedGlobalMCPs := mcpconf.ReadAllowedGlobals(conf.GlobalMCPs())
 	useClaudeStoredLogin := ClaudeStoredLoginQuota(conf)
 	c.states = map[string]string{}
 	for _, o := range c.Tools {
@@ -268,7 +264,7 @@ func New(conf *pyjson.Object, token string, m contract.Machine, journal func(str
 			p.SetStoredLoginQuota(useClaudeStoredLogin)
 		}
 	}
-	c.Providers = providers.All(pyjson.Obj(conf.Get("comptes")), zcodeCredentials(c.Tools))
+	c.Providers = providers.All(conf, zcodeCredentials(c.Tools))
 	for _, f := range c.Providers {
 		if cu, ok := f.(*providers.Cursor); ok {
 			cu.Journal = c.Journal
@@ -282,10 +278,8 @@ func New(conf *pyjson.Object, token string, m contract.Machine, journal func(str
 		}
 	}
 	c.QuotasS = QuotasS
-	if v := conf.Get("quotas_toutes_les_s"); pyjson.Truthy(v) {
-		if f, ok := pyFloat(v); ok {
-			c.QuotasS = math.Max(MinQuotasS, f)
-		}
+	if v := conf.QuotasEveryS; v != nil && *v != 0 {
+		c.QuotasS = math.Max(MinQuotasS, *v)
 	}
 	c.Metrics = MetricsConf(conf)
 	c.Fingerprint = Fingerprint()
@@ -322,22 +316,22 @@ func sessionQuotasFor(all []contract.Tool, provider string) func() *contract.Quo
 	return nil
 }
 
-// toolConf: the tool's section in the configuration (empty object
+// toolConf: the tool's section in the configuration (empty section
 // otherwise).
-func (c *Connector) toolConf(name string) *pyjson.Object {
-	if o := pyjson.Obj(pyjson.Obj(c.Conf.Get("outils")).Get(name)); o != nil {
-		return o
+func (c *Connector) toolConf(name string) *config.ToolConfig {
+	if t := c.Conf.ToolSection(name); t != nil && !t.Disabled {
+		return t
 	}
-	return pyjson.New()
+	return &config.ToolConfig{}
 }
 
 // LaunchPermission: the permission mode with which the connector spawns
-// the sessions of tool `nom` (`outils.<nom>.permission` of its
+// the sessions of tool `nom` (`tools.<nom>.permission` of its
 // configuration, `bypassPermissions` by default) — that of each spawn action
 // (actions.go), of the machine's declaration, and of the "Permissions" line
 // of the welcome of a session born from an action.
 func (c *Connector) LaunchPermission(name string) string {
-	return pyjson.Str(pyjson.Or(c.toolConf(name).Get("permission"), "bypassPermissions"))
+	return cmp.Or(c.toolConf(name).Permission, "bypassPermissions")
 }
 
 func (c *Connector) tool(name string) contract.Tool {

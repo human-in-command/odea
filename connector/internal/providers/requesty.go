@@ -35,9 +35,9 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -63,7 +63,7 @@ var requestyDefaultWhitelist = []string{
 
 // Requesty detects and optionally reads quotas for Requesty free accounts.
 type Requesty struct {
-	conf          *pyjson.Object
+	conf          *config.AccountConfig
 	home          string
 	dataHome      string
 	now           func() time.Time
@@ -85,7 +85,7 @@ type Requesty struct {
 	err    error
 }
 
-func newRequesty(conf *pyjson.Object) *Requesty {
+func newRequesty(conf *config.AccountConfig) *Requesty {
 	return &Requesty{
 		conf:          conf,
 		home:          machine.PersonalFolder(),
@@ -119,42 +119,34 @@ func (r *Requesty) clock() time.Time {
 }
 
 func (r *Requesty) disabled() bool {
-	if r.conf == nil || !r.conf.Has("enabled") {
+	if r.conf == nil {
 		return false
 	}
-	return !pyjson.Truthy(r.conf.Get("enabled"))
+	if r.conf.Disabled {
+		return true
+	}
+	return r.conf.Enabled != nil && !*r.conf.Enabled
 }
 
 func (r *Requesty) quotaURL() string {
-	if r.conf == nil {
+	if r.conf == nil || r.conf.Disabled {
 		return ""
 	}
-	if v := r.conf.Get("quota_url"); pyjson.Truthy(v) {
-		return strings.TrimSpace(pyjson.Str(v))
-	}
-	return ""
+	return strings.TrimSpace(r.conf.QuotaURL)
 }
 
 func (r *Requesty) label() string {
-	if r.conf != nil {
-		for _, key := range []string{"label", "libelle"} {
-			if v := r.conf.Get(key); pyjson.Truthy(v) {
-				if s := strings.TrimSpace(pyjson.Str(v)); s != "" {
-					return contract.Truncate(s, 100)
-				}
-			}
+	if r.conf != nil && !r.conf.Disabled {
+		if s := strings.TrimSpace(r.conf.Label); s != "" {
+			return contract.Truncate(s, 100)
 		}
 	}
 	return "Requesty"
 }
 
 func (r *Requesty) tools() []string {
-	if r.conf != nil {
-		for _, key := range []string{"tools", "outils"} {
-			if t := texts(r.conf.Get(key)); len(t) > 0 {
-				return t
-			}
-		}
+	if r.conf != nil && !r.conf.Disabled && len(r.conf.Tools) > 0 {
+		return append([]string(nil), r.conf.Tools...)
 	}
 	return []string{"opencode"}
 }
@@ -162,10 +154,10 @@ func (r *Requesty) tools() []string {
 // authPaths returns candidate locations of OpenCode's auth.json.
 func (r *Requesty) authPaths() []string {
 	var paths []string
-	if r.conf != nil {
-		for _, key := range []string{"auth_file", "identifiants"} {
-			if v := r.conf.Get(key); pyjson.Truthy(v) {
-				paths = append(paths, machine.Expand(pyjson.Str(v)))
+	if r.conf != nil && !r.conf.Disabled {
+		for _, s := range []string{r.conf.AuthFile, r.conf.Credentials} {
+			if s != "" {
+				paths = append(paths, machine.Expand(s))
 			}
 		}
 	}
@@ -184,10 +176,10 @@ func (r *Requesty) authPaths() []string {
 // keyFile returns the path to a key file configured in connector config or
 // OpenCode's config (`provider.requesty.options.apiKey: "{file:...}"`).
 func (r *Requesty) keyFile() string {
-	if r.conf != nil {
-		for _, key := range []string{"key_file", "cle_fichier", "token_file"} {
-			if v := r.conf.Get(key); pyjson.Truthy(v) {
-				return machine.Expand(pyjson.Str(v))
+	if r.conf != nil && !r.conf.Disabled {
+		for _, s := range []string{r.conf.KeyFile, r.conf.TokenFile} {
+			if s != "" {
+				return machine.Expand(s)
 			}
 		}
 	}
@@ -209,11 +201,9 @@ func (r *Requesty) keyFile() string {
 // readToken reads an optional Requesty API/OAuth token in memory without
 // ever logging or storing it in Conf.
 func (r *Requesty) readToken() string {
-	if r.conf != nil {
-		if v := r.conf.Get("env_var"); pyjson.Truthy(v) {
-			if key := cleanSecret(os.Getenv(strings.TrimSpace(pyjson.Str(v))), requestyMaxKeyLen); key != "" {
-				return key
-			}
+	if r.conf != nil && !r.conf.Disabled && r.conf.EnvVar != "" {
+		if key := cleanSecret(os.Getenv(strings.TrimSpace(r.conf.EnvVar)), requestyMaxKeyLen); key != "" {
+			return key
 		}
 	}
 	if p := r.keyFile(); p != "" {
@@ -250,8 +240,8 @@ func (r *Requesty) whitelist() []string {
 			}
 		}
 	}
-	if r.conf != nil {
-		if wl := NormalizeRequestyWhitelist(texts(r.conf.Get("whitelist"))); len(wl) > 0 {
+	if r.conf != nil && !r.conf.Disabled {
+		if wl := NormalizeRequestyWhitelist(r.conf.Whitelist); len(wl) > 0 {
 			return wl
 		}
 	}
@@ -343,7 +333,7 @@ func (r *Requesty) MachineAccounts() ([]contract.LocalAccount, error) {
 		return nil, nil
 	}
 	token := r.readToken()
-	configured := r.conf != nil
+	configured := r.conf != nil && !r.conf.Disabled
 	detected := configured || token != "" || r.authMentionsRequesty() || r.configMentionsRequesty() || r.cliHasWhitelistedModels()
 	if !detected {
 		return nil, nil
@@ -365,17 +355,12 @@ func (r *Requesty) MachineAccounts() ([]contract.LocalAccount, error) {
 }
 
 func (r *Requesty) accountKey(token string) string {
-	if r.conf != nil {
-		for _, key := range []string{"account_key", "key"} {
-			if v := r.conf.Get(key); pyjson.Truthy(v) {
-				s := strings.TrimSpace(pyjson.Str(v))
-				if s != "" {
-					if !strings.Contains(s, ":") {
-						return requestyProvider + ":" + s
-					}
-					return s
-				}
+	if r.conf != nil && !r.conf.Disabled {
+		if s := strings.TrimSpace(r.conf.AccountKey); s != "" {
+			if !strings.Contains(s, ":") {
+				return requestyProvider + ":" + s
 			}
+			return s
 		}
 	}
 	if token != "" {

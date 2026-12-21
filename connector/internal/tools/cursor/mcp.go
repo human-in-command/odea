@@ -38,7 +38,7 @@ func (a *Agent) allowedGlobalMCPs() []string {
 	a.Mu.Lock()
 	wired := mcpconf.CloneAllowedGlobals(a.allowedGlobals)
 	a.Mu.Unlock()
-	return mcpconf.MergeAllowedGlobals(wired, mcpconf.ReadAllowedGlobals(a.Conf))
+	return mcpconf.MergeAllowedGlobals(wired, mcpconf.ReadAllowedGlobals(a.Conf.GlobalMCPs()))
 }
 
 // checkGlobalMCP verifies `~/.cursor/mcp.json` against the opt-in

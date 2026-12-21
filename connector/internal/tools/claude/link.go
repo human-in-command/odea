@@ -2,8 +2,10 @@
 package claude
 
 import (
+	"slices"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
 )
@@ -12,7 +14,7 @@ import (
 // attestation when it gives one (bypass → bypassPermissions, prompting →
 // default), otherwise the permission of the machine configuration, otherwise
 // bypassPermissions: like ZCode's yolo, the wake-up must be able to act.
-func resumeMode(mode string, conf *pyjson.Object) string {
+func resumeMode(mode string, conf *config.ToolConfig) string {
 	switch mode {
 	case "bypass":
 		return "bypassPermissions"
@@ -20,14 +22,8 @@ func resumeMode(mode string, conf *pyjson.Object) string {
 		return "default"
 	}
 	p := "bypassPermissions"
-	if conf != nil {
-		if v := conf.Get("permission"); pyjson.Truthy(v) {
-			for _, x := range Permissions {
-				if x == pyjson.Str(v) {
-					p = pyjson.Str(v)
-				}
-			}
-		}
+	if conf != nil && slices.Contains(Permissions, conf.Permission) {
+		p = conf.Permission
 	}
 	return p
 }

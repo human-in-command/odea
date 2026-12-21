@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -190,14 +192,22 @@ func OutsideRootsExcluded(path string, r *contract.Rules) bool {
 }
 
 // IgnoredSettings follows `reglages_ignores` (pure).
-func IgnoredSettings(conf *pyjson.Object) []string {
+func IgnoredSettings(conf *config.MachineConfig) []string {
+	if conf == nil {
+		return nil
+	}
 	var out []string
-	for _, g := range []string{"outils", "comptes"} {
-		gr := pyjson.Obj(conf.Get(g))
-		for _, k := range gr.Keys() {
-			if b, ok := gr.Get(k).(bool); ok && !b {
-				out = append(out, g+"."+k+" = false no longer excludes: exclude in Odea's Machines view")
-			}
+	ignored := func(key string) {
+		out = append(out, key+" = false no longer excludes: exclude in Odea's Machines view")
+	}
+	for _, name := range slices.Sorted(maps.Keys(conf.Tools)) {
+		if t := conf.Tools[name]; t != nil && t.Disabled {
+			ignored("tools." + name)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(conf.Accounts)) {
+		if a := conf.Accounts[name]; a != nil && a.Disabled {
+			ignored("accounts." + name)
 		}
 	}
 	return out
@@ -206,48 +216,23 @@ func IgnoredSettings(conf *pyjson.Object) []string {
 // ClaudeStoredLoginQuota reports whether reading Claude Code quota and
 // model list through the stored login is enabled (true by default; false only
 // when `claude_stored_login_quota` is explicitly false in config.json). Pure.
-func ClaudeStoredLoginQuota(conf *pyjson.Object) bool {
-	if conf == nil {
-		return true
-	}
-	if b, ok := conf.Get("claude_stored_login_quota").(bool); ok && !b {
-		return false
-	}
-	return true
+func ClaudeStoredLoginQuota(conf *config.MachineConfig) bool {
+	return conf == nil || conf.ClaudeStoredLoginQuota == nil || *conf.ClaudeStoredLoginQuota
 }
 
-// MetricsConf follows `conf_mesures`: nil if `"mesures": false`.
-func MetricsConf(conf *pyjson.Object) *float64 {
-	var raw any = pyjson.New()
-	if conf.Has("mesures") {
-		raw = conf.Get("mesures")
-	}
-	if b, ok := raw.(bool); ok && !b {
-		return nil
-	}
+// MetricsConf follows `conf_mesures`: nil if `"metrics": false`.
+func MetricsConf(conf *config.MachineConfig) *float64 {
 	tick := MetricsTickS
-	if v := pyjson.Obj(raw).Get("toutes_les_s"); pyjson.Truthy(v) {
-		if f, ok := pyFloat(v); ok {
-			tick = f
+	if conf != nil && conf.Metrics != nil {
+		if conf.Metrics.Disabled {
+			return nil
+		}
+		if v := conf.Metrics.EveryS; v != nil && *v != 0 {
+			tick = *v
 		}
 	}
 	t := math.Max(MinMetricsTickS, tick)
 	return &t
-}
-
-func pyFloat(v any) (float64, bool) {
-	if s, ok := v.(string); ok {
-		var f float64
-		_, err := fmt.Sscan(strings.TrimSpace(s), &f)
-		return f, err == nil
-	}
-	if b, ok := v.(bool); ok {
-		if b {
-			return 1, true
-		}
-		return 0, true
-	}
-	return pyjson.Number(v)
 }
 
 // Hide follows `masquer`: an abbreviated account identifier.
@@ -268,25 +253,17 @@ func Hide(ident string) any {
 	return strings.Join(parts, ":")
 }
 
-// ReadConf follows `lire_conf`: missing → empty object; unreadable → error.
-func ReadConf(path string) (*pyjson.Object, error) {
+// ReadConf follows `lire_conf`: missing → empty configuration; unreadable → error.
+func ReadConf(path string) (*config.MachineConfig, error) {
 	p := machine.Expand(path)
 	b, err := os.ReadFile(p)
 	if errors.Is(err, os.ErrNotExist) {
-		return pyjson.New(), nil
+		return &config.MachineConfig{}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	v, err := pyjson.Load(b)
-	if err != nil {
-		return nil, err
-	}
-	o := pyjson.Obj(v)
-	if o == nil {
-		return nil, errors.New("JSON object expected")
-	}
-	return config.Internal(o), nil
+	return config.DecodeConfig(b)
 }
 
 func decodeConnectorConfig(raw []byte, cfg any) (choices Choices, name string, version any, pubKey string) {

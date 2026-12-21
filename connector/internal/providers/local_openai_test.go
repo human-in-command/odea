@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -77,14 +77,15 @@ func TestLocalOpenAIPollStatusAndZeroInference(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rawConf := pyjson.O(
-		"base_url", "http://127.0.0.1:8080",
-		"token_file", tokenFile,
-		"label", "Local Inference",
-		"provider_id", "local-llm",
-		"tools", []any{"opencode"},
-		"cold_start_margin_s", 45,
-	)
+	margin := 45.0
+	rawConf := &config.AccountConfig{
+		BaseURL:          "http://127.0.0.1:8080",
+		TokenFile:        tokenFile,
+		Label:            "Local Inference",
+		ProviderID:       "local-llm",
+		Tools:            []string{"opencode"},
+		ColdStartMarginS: &margin,
+	}
 	p := newLocalOpenAI(rawConf)
 	p.client = client
 

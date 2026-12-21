@@ -6,18 +6,18 @@ import (
 	"strings"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools"
 )
 
-func load(t *testing.T, s string) *pyjson.Object {
+func load(t *testing.T, s string) *config.MachineConfig {
 	t.Helper()
-	v, err := pyjson.Load([]byte(s))
+	cfg, err := config.DecodeConfig([]byte(s))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return pyjson.Obj(v)
+	return cfg
 }
 
 func testDetection() *Detection {
@@ -72,7 +72,7 @@ func TestExclusions(t *testing.T) {
 	if !AddExclusions(conf, []string{"/h/docker"}) || AddExclusions(conf, []string{"/h/docker"}) {
 		t.Fatal("ajout puis idempotence")
 	}
-	l := pyjson.List(pyjson.Obj(conf.Get("decouverte")).Get("exclusions"))
+	l := *conf.Discovery.Exclusions
 	if l[0] != "node_modules" || l[len(l)-1] != "/h/docker" {
 		t.Fatalf("%v", l)
 	}
@@ -142,7 +142,7 @@ func TestPageSecurity(t *testing.T) {
 
 // No tool on the machine: the list names those Odea connects, each once.
 func TestListNoTool(t *testing.T) {
-	names := knownTools(tools.All(machine.LocalePath(), pyjson.New(), func(string) {}))
+	names := knownTools(tools.All(machine.LocalePath(), nil, func(string) {}))
 	all := strings.Join(names, ", ")
 	for _, n := range []string{"Claude Code", "Codex", "Cursor", "Gemini"} {
 		if strings.Count(all+",", n+",") != 1 {

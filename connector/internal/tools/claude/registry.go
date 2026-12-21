@@ -18,8 +18,8 @@ import (
 // Binary: the configuration (`binaire`, executable), otherwise `claude` in the
 // PATH or at the known locations.
 func (c *Claude) Binary() string {
-	if b := c.conf.Get("binaire"); pyjson.Truthy(b) {
-		p := machine.Expand(pyjson.Str(b))
+	if c.conf.OrEmpty().Binary != "" {
+		p := machine.Expand(c.conf.OrEmpty().Binary)
 		if executable(p, c.machine.Name()) {
 			return p
 		}

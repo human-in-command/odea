@@ -138,7 +138,7 @@ func TestCLIPermission(t *testing.T) {
 	if len(allow) != 3 || allow[0] != "Shell(ls)" || allow[2] != "Shell(agora-autre)" {
 		t.Fatalf("après retrait : %v", allow)
 	}
-	if pyjson.Dumps(root.Get("authInfo"), -1) != pyjson.Dumps(load(t, configWithSecret).Get("authInfo"), -1) {
+	if pyjson.Dumps(root.Get("authInfo"), -1) != pyjson.Dumps(secretAuthInfo(t), -1) {
 		t.Fatal("authInfo changé au retrait")
 	}
 	if root.Keys()[0] != "authInfo" || pyjson.Dumps(root.Get("version"), -1) != "1" {
@@ -284,7 +284,11 @@ func readRaw(t *testing.T, path string) string {
 
 func loadConfig(t *testing.T, path string) *pyjson.Object {
 	t.Helper()
-	return load(t, readRaw(t, path))
+	v, err := pyjson.Load([]byte(readRaw(t, path)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pyjson.Obj(v)
 }
 
 func backupCount(t *testing.T, dir string) int {
@@ -303,4 +307,13 @@ func firstBackup(t *testing.T, dir string) string {
 		t.Fatal(err)
 	}
 	return filepath.Join(dir, l[0].Name())
+}
+
+func secretAuthInfo(t *testing.T) any {
+	t.Helper()
+	v, err := pyjson.Load([]byte(configWithSecret))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pyjson.Obj(v).Get("authInfo")
 }

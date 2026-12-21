@@ -14,9 +14,9 @@ package claude
 import (
 	"path/filepath"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 // DesktopTool: the tool name (agent_type).
@@ -24,15 +24,15 @@ const DesktopTool = "claude-desktop"
 
 // Desktop: the detection adapter.
 type Desktop struct {
-	conf       *pyjson.Object
+	conf       *config.ToolConfig
 	candidates func() []string
 }
 
 // NewDesktop: `conf` is its configuration section (nil: defaults);
 // `binaire` forces the location there.
-func NewDesktop(m contract.Machine, conf *pyjson.Object, localAppData, home string) *Desktop {
+func NewDesktop(m contract.Machine, conf *config.ToolConfig, localAppData, home string) *Desktop {
 	if conf == nil {
-		conf = pyjson.New()
+		conf = &config.ToolConfig{}
 	}
 	b := &Desktop{conf: conf}
 	b.candidates = func() []string { return desktopCandidates(m.Name(), localAppData, home) }
@@ -65,8 +65,8 @@ func desktopCandidates(goos, localAppData, home string) []string {
 // DetectInstallation: the application, otherwise nil without error.
 func (b *Desktop) DetectInstallation() (*contract.Installation, error) {
 	cands := b.candidates()
-	if v := b.conf.Get("binaire"); pyjson.Truthy(v) {
-		cands = []string{machine.Expand(pyjson.Str(v))}
+	if b.conf.OrEmpty().Binary != "" {
+		cands = []string{machine.Expand(b.conf.OrEmpty().Binary)}
 	}
 	for _, c := range cands {
 		if c != "" && machine.IsRegularFile(c) {

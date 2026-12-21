@@ -40,10 +40,10 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/deliveries"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
@@ -82,7 +82,7 @@ type Claude struct {
 	// repository ticked.
 	cmu      sync.Mutex
 	checked  func(repo string) bool
-	conf     *pyjson.Object
+	conf     *config.ToolConfig
 	root     string
 	stateDir string
 
@@ -154,11 +154,9 @@ type Claude struct {
 // only `installation` respected $CLAUDE_CONFIG_DIR). Order: `claude_dir` from the
 // machine configuration, otherwise $CLAUDE_CONFIG_DIR, otherwise ~/.claude.
 // Returns an expanded path (~, absolute).
-func ConfigFolder(conf *pyjson.Object) string {
-	if conf != nil {
-		if v := conf.Get("claude_dir"); pyjson.Truthy(v) {
-			return machine.Expand(pyjson.Str(v))
-		}
+func ConfigFolder(conf *config.ToolConfig) string {
+	if conf != nil && conf.ClaudeDir != "" {
+		return machine.Expand(conf.ClaudeDir)
 	}
 	if cd := os.Getenv("CLAUDE_CONFIG_DIR"); cd != "" {
 		return machine.Expand(cd)
@@ -168,9 +166,9 @@ func ConfigFolder(conf *pyjson.Object) string {
 
 // New: `OutilClaudeCode(machine, conf)`. `conf`: the tool's section in the
 // machine configuration (nil: defaults). `journal`: injected (nil: silent).
-func New(m contract.Machine, conf *pyjson.Object, journal func(string)) *Claude {
+func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Claude {
 	if conf == nil {
-		conf = pyjson.New()
+		conf = &config.ToolConfig{}
 	}
 	stateDir := state.StateDir()
 	removeLaunchLeftovers(stateDir)

@@ -37,9 +37,9 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -241,47 +241,29 @@ func normalizeLocalProviderID(id string) string {
 	return DefaultLocalProviderID
 }
 
-// ParseLocalEndpoints parses `comptes.local` configuration (a single object, an
-// array of objects, or `{endpoints: [...]}`) into LocalEndpointConfig entries.
-func ParseLocalEndpoints(raw any) []LocalEndpointConfig {
-	if raw == nil {
+// ParseLocalEndpoints parses `accounts.local` / `comptes.local` configuration
+// (a single object, an array of objects, or `{endpoints: [...]}`) into
+// LocalEndpointConfig entries.
+func ParseLocalEndpoints(conf *config.AccountConfig) []LocalEndpointConfig {
+	rawEndpoints := conf.LocalEndpoints()
+	if len(rawEndpoints) == 0 {
 		return nil
 	}
-	var objs []*pyjson.Object
-	switch v := raw.(type) {
-	case *pyjson.Object:
-		if v == nil {
-			return nil
-		}
-		if list := pyjson.List(v.Get("endpoints")); len(list) > 0 {
-			for _, item := range list {
-				if o := pyjson.Obj(item); o != nil {
-					objs = append(objs, o)
-				}
-			}
-		} else {
-			objs = append(objs, v)
-		}
-	case []any:
-		for _, item := range v {
-			if o := pyjson.Obj(item); o != nil {
-				objs = append(objs, o)
-			}
-		}
-	}
-
 	var out []LocalEndpointConfig
-	for _, o := range objs {
-		baseURL := strings.TrimRight(objStr(o, "base_url"), "/")
+	for _, ep := range rawEndpoints {
+		if ep == nil || ep.Disabled {
+			continue
+		}
+		baseURL := strings.TrimRight(strings.TrimSpace(ep.BaseURL), "/")
 		if baseURL == "" {
 			continue
 		}
-		statusURL := objStr(o, "status_url")
+		statusURL := strings.TrimSpace(ep.StatusURL)
 		if statusURL == "" {
 			statusURL = baseURL + "/status"
 		}
-		provID := normalizeLocalProviderID(objStr(o, "provider_id"))
-		label := objStr(o, "label")
+		provID := normalizeLocalProviderID(strings.TrimSpace(ep.ProviderID))
+		label := strings.TrimSpace(ep.Label)
 		if label == "" {
 			if provID == DefaultLocalProviderID {
 				label = "Local OpenAI"
@@ -289,38 +271,27 @@ func ParseLocalEndpoints(raw any) []LocalEndpointConfig {
 				label = "Local (" + provID + ")"
 			}
 		}
-		tools := texts(o.Get("tools"))
+		tools := append([]string(nil), ep.Tools...)
 		if len(tools) == 0 {
 			tools = []string{"opencode", "pi", "dsh"}
 		}
 		var margin time.Duration
-		if sec, ok := pyjson.Number(o.Get("cold_start_margin_s")); ok && sec > 0 {
-			margin = time.Duration(sec * float64(time.Second))
+		if ep.ColdStartMarginS != nil && *ep.ColdStartMarginS > 0 {
+			margin = time.Duration(*ep.ColdStartMarginS * float64(time.Second))
 		}
 		out = append(out, LocalEndpointConfig{
 			BaseURL:         baseURL,
 			StatusURL:       statusURL,
-			TokenFile:       objStr(o, "token_file"),
-			EnvVar:          objStr(o, "env_var"),
+			TokenFile:       strings.TrimSpace(ep.TokenFile),
+			EnvVar:          strings.TrimSpace(ep.EnvVar),
 			Label:           contract.Truncate(label, 100),
 			ProviderID:      provID,
 			Tools:           tools,
-			AccountKey:      objStr(o, "account_key"),
+			AccountKey:      strings.TrimSpace(ep.AccountKey),
 			ColdStartMargin: margin,
 		})
 	}
 	return out
-}
-
-func objStr(o *pyjson.Object, key string) string {
-	v := o.Get(key)
-	if v == nil {
-		return ""
-	}
-	if s, ok := v.(string); ok {
-		return strings.TrimSpace(s)
-	}
-	return ""
 }
 
 // LocalOpenAI is the generic provider for local OpenAI-compatible servers.
@@ -333,9 +304,9 @@ type LocalOpenAI struct {
 	backoffs map[string]*TransientBackoff
 }
 
-func newLocalOpenAI(raw any) *LocalOpenAI {
+func newLocalOpenAI(conf *config.AccountConfig) *LocalOpenAI {
 	return &LocalOpenAI{
-		endpoints: ParseLocalEndpoints(raw),
+		endpoints: ParseLocalEndpoints(conf),
 		client:    &http.Client{Timeout: localStatusTimeout},
 		now:       time.Now,
 		backoffs:  map[string]*TransientBackoff{},

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
@@ -71,7 +72,7 @@ func TestLaunchWithModeIgnoredAndLogged(t *testing.T) {
 	}
 	o := &launcherTool{}
 	var journal []string
-	c := &Connector{Conf: pyjson.New(), Machine: machine.LocalePath(), Tools: []contract.Tool{o},
+	c := &Connector{Conf: &config.MachineConfig{}, Machine: machine.LocalePath(), Tools: []contract.Tool{o},
 		Journal:       func(l string) { journal = append(journal, l) },
 		states:        map[string]string{o.Name(): "confirmed"},
 		installations: map[string]*contract.Installation{o.Name(): {Binary: "/nulle/part/cursor-agent"}},

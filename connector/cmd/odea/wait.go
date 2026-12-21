@@ -10,12 +10,11 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/grammar"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools"
 )
 
 func runWait(m contract.Machine, argv []string, output io.Writer) int {
-	for _, o := range tools.All(m, pyjson.New(), nil) {
+	for _, o := range tools.All(m, nil, nil) {
 		if v, ok := o.(contract.Watch); ok {
 			return v.Wait(argv, output)
 		}

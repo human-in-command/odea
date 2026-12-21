@@ -28,7 +28,7 @@ func (z *ZCode) allowedGlobalMCPs() []string {
 	z.mu.Lock()
 	wired := mcpconf.CloneAllowedGlobals(z.allowedGlobals)
 	z.mu.Unlock()
-	return mcpconf.MergeAllowedGlobals(wired, mcpconf.ReadAllowedGlobals(z.conf))
+	return mcpconf.MergeAllowedGlobals(wired, mcpconf.ReadAllowedGlobals(z.conf.GlobalMCPs()))
 }
 
 func (z *ZCode) checkGlobalMCP() error {

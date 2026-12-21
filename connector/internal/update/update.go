@@ -28,7 +28,6 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/connector/internal/version"
 	"odea/shared/apiv3"
@@ -77,21 +76,20 @@ func KeysWith(extraOnes ...string) map[string]ed25519.PublicKey {
 	return out
 }
 
-// KeysFromConfig: keys known by the binary PLUS `cle_publication` and
-// `cles_publication` pinned in `~/.odea/config.json`.
+// KeysFromConfig: keys known by the binary PLUS `publication_key` and
+// `publication_keys` (`cle_publication` / `cles_publication`) pinned in
+// `~/.odea/config.json`.
 func KeysFromConfig(configPath string) map[string]ed25519.PublicKey {
 	var extra []string
 	if configPath != "" {
 		if b, err := os.ReadFile(configPath); err == nil {
-			if v, err := pyjson.Load(b); err == nil {
-				if o := config.Internal(pyjson.Obj(v)); o != nil {
-					if s, ok := o.Get("cle_publication").(string); ok && strings.TrimSpace(s) != "" {
+			if cfg, err := config.DecodeConfig(b); err == nil {
+				if strings.TrimSpace(cfg.PublicationKey) != "" {
+					extra = append(extra, cfg.PublicationKey)
+				}
+				for _, s := range cfg.PublicationKeys {
+					if strings.TrimSpace(s) != "" {
 						extra = append(extra, s)
-					}
-					for _, x := range pyjson.List(o.Get("cles_publication")) {
-						if s, ok := x.(string); ok && strings.TrimSpace(s) != "" {
-							extra = append(extra, s)
-						}
 					}
 				}
 			}
@@ -100,9 +98,9 @@ func KeysFromConfig(configPath string) map[string]ed25519.PublicKey {
 	return KeysWith(extra...)
 }
 
-// PinPublicationKey: TOFU — pins `cle` in `cle_publication` of
-// `configPath` if there is none yet. Never a silent replacement of an
-// already pinned key: returns (false, err) if the key differs.
+// PinPublicationKey: TOFU — pins `key` in `publication_key` of `configPath` if
+// there is none yet. Never a silent replacement of an already pinned key:
+// returns (false, err) if the key differs.
 func PinPublicationKey(configPath, key string) (bool, error) {
 	key = strings.TrimSpace(key)
 	if key == "" || configPath == "" {
@@ -112,28 +110,31 @@ func PinPublicationKey(configPath, key string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var conf *pyjson.Object
+	var cfg *config.MachineConfig
 	b, err := os.ReadFile(configPath)
 	if errors.Is(err, os.ErrNotExist) {
-		conf = pyjson.New()
+		cfg = &config.MachineConfig{}
 	} else if err != nil {
 		return false, err
 	} else {
-		v, err := pyjson.Load(b)
-		if err != nil || pyjson.Obj(v) == nil {
+		cfg, err = config.DecodeConfig(b)
+		if err != nil {
 			return false, errors.New("unreadable config.json")
 		}
-		conf = config.Internal(pyjson.Obj(v))
 	}
-	if existing, ok := conf.Get("cle_publication").(string); ok && strings.TrimSpace(existing) != "" {
+	if existing := strings.TrimSpace(cfg.PublicationKey); existing != "" {
 		if cur, err := ParsePublicKey(existing); err == nil && KeyID(cur) == KeyID(fresh) {
 			return false, nil
 		}
 		return false, fmt.Errorf("signing key already pinned (%s), refusing new key (%s)",
-			strings.TrimSpace(existing)[:min(12, len(strings.TrimSpace(existing)))], KeyID(fresh))
+			existing[:min(12, len(existing))], KeyID(fresh))
 	}
-	conf.Set("cle_publication", key)
-	if err := machine.WriteAtomic(configPath, config.Encode(conf), 0o600); err != nil {
+	cfg.PublicationKey = key
+	encoded, err := config.EncodeConfig(cfg)
+	if err != nil {
+		return false, err
+	}
+	if err := machine.WriteAtomic(configPath, encoded, 0o600); err != nil {
 		return false, err
 	}
 	return true, nil
