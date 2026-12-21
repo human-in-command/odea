@@ -173,7 +173,7 @@ export const SCREEN_LOADERS = {
   postes: ({ opts }) => loadMachineScreen(opts),
   abonnements: ({ opts }) => loadSubscriptions(opts),
   depots: ({ opts }) => loadProjects(opts),
-  sessions: ({ full, opts }) => import('../sessions.js').then((m) => m.loadSessions(full, opts)),
+  sessions: ({ full, opts }) => import('../sessions/sessions.js').then((m) => m.loadSessions(full, opts)),
   consommation: ({ full, opts }) => import('../usage/usage.js').then((m) => m.loadUsage(full, opts)),
   personnes: ({ opts }) => import('../people/people.js').then((m) => m.loadPeople(opts)),
   connexions: ({ opts }) => import('../admin.js').then((m) => m.loadLogins(opts)),

@@ -108,7 +108,7 @@ test('all session pill surfaces pass the resolved Odea level to modelBadge / mod
 
   assert.match(read('core/core.js'), /export function modelBadge\(model, effort, level = null\)/);
   assert.match(read('core/core.js'), /class: 'tag modele ppl-niveau'/);
-  const sessionsSrc = [read('sessions.js'), read('sessions-cards.js'), read('sessions-tables.js')].join('\n');
+  const sessionsSrc = [read('sessions/sessions.js'), read('sessions/sessions-cards.js'), read('sessions/sessions-tables.js')].join('\n');
   assert.match(sessionsSrc, /modelBadge\(s\.model, s\.effort, s\)/);
   assert.match(sessionsSrc, /modelPill\(s\.model, s\.effort, s\)/);
   const networkSrc = [read('network.js'), read('network-panels.js')].join('\n');

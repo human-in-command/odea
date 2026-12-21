@@ -174,8 +174,8 @@ test('offerModelSubscription and formatLaunchAddress strictly follow per-account
 
 test('all aligned UI surfaces import formatAgentAddress or formatLaunchAddress from agent-address-pure.js', () => {
   const files = [
-    'js/sessions-shared.js',
-    'js/sessions-cards.js',
+    'js/sessions/sessions-shared.js',
+    'js/sessions/sessions-cards.js',
     'js/network-panels.js',
     'js/network-tips.js',   // the scene's cards and tooltips (cut out of network-scene.js)
     'js/network-curves.js',
@@ -185,7 +185,7 @@ test('all aligned UI surfaces import formatAgentAddress or formatLaunchAddress f
     'js/participants/participant-picker-launch-ui.js',
     'js/participants/participant-picker-models.js',
     'js/participants/participant-picker-catalog.js',
-    'js/session-actions-strips.js',
+    'js/sessions/session-actions-strips.js',
   ];
   for (const rel of files) {
     const src = readFileSync(STATIC + rel, 'utf8');

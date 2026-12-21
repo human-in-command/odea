@@ -3,13 +3,13 @@
 // import, neither DOM nor network).
 //
 // COMMAND (from the repository root):
-//   node tests/front/sessions-groupes.test.mjs
+//   node tests/front/sessions/sessions-groups-selection.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../web/js/sessions-pure.js', import.meta.url));
+  '../../../web/js/sessions/sessions-pure.js', import.meta.url));
 let P;
 try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
@@ -25,36 +25,36 @@ const tout = () => true;
 
 // -- grouping by machine ------------------------------------------------------------
 
-cas('groupes par poste : ordre alphabétique des postes, ordre reçu gardé dans le groupe', () => {
+cas('groups by machine: alphabetical machine order, received order kept inside the group', () => {
   const r = P.groupByMachine([s(1, 'thinkpad'), s(2, 'demo'), s(3, 'thinkpad'), s(4, 'demo')]);
   assert.deepEqual(r.map((g) => g.titre), ['demo', 'thinkpad']);
   assert.deepEqual(ids(r[0].lignes), [2, 4]);
   assert.deepEqual(ids(r[1].lignes), [1, 3]);
 });
 
-cas('groupes : la clé est stable et préfixée, distincte du titre', () => {
+cas('groups: the key is stable and prefixed, distinct from the title', () => {
   const r = P.groupByMachine([s(1, 'demo')]);
   assert.equal(r[0].cle, 'poste:demo');
 });
 
-cas('groupes : une session sans poste va dans « sans poste », en dernier', () => {
+cas('groups: a session without machine goes into "sans poste", last', () => {
   const r = P.groupByMachine([s(1, null), s(2, 'zeta'), s(3, '')]);
   assert.deepEqual(r.map((g) => g.titre), ['zeta', 'sans poste']);
   assert.deepEqual(ids(r[1].lignes), [1, 3]);
 });
 
-cas('groupes : liste vide ou absente → aucun groupe', () => {
+cas('groups: empty or missing list -> no group', () => {
   assert.deepEqual(P.groupByMachine([]), []);
   assert.deepEqual(P.groupByMachine(null), []);
 });
 
-cas('regrouper seulement à plusieurs postes', () => {
+cas('regroup only with several machines', () => {
   assert.equal(P.regroup([s(1, 'a'), s(2, 'a')]), false);
   assert.equal(P.regroup([s(1, 'a'), s(2, 'b')]), true);
   assert.equal(P.regroup([]), false);
 });
 
-cas('le poste d’une session en groupe : les compteurs de chaque groupe', () => {
+cas('a session machine in group: the counts of each group', () => {
   const r = P.groupByMachine([s(1, 'a'), s(2, 'a'), s(3, 'b')]);
   assert.deepEqual(r.map((g) => g.lignes.length), [2, 1]);
 });
@@ -63,7 +63,7 @@ cas('le poste d’une session en groupe : les compteurs de chaque groupe', () =>
 
 const cochableImpair = (x) => x.id % 2 === 1;
 
-cas('état de sélection : aucune / partielle / toutes, sur les seules cochables', () => {
+cas('selection state: none / partial / all, on checkable ones only', () => {
   const l = [s(1, 'a'), s(2, 'a'), s(3, 'a'), s(5, 'a')];
   assert.deepEqual(P.selectionState(l, new Set(), cochableImpair),
     { cochables: 3, cochees: 0, etat: 'aucune' });
@@ -73,44 +73,44 @@ cas('état de sélection : aucune / partielle / toutes, sur les seules cochables
     { cochables: 3, cochees: 3, etat: 'toutes' });
 });
 
-cas('état : une sélection hors de la liste visible ne compte pas', () => {
+cas('state: a selection outside the visible list does not count', () => {
   const r = P.selectionState([s(1, 'a'), s(3, 'a')], new Set([1, 99]), tout);
   assert.equal(r.cochees, 1);
   assert.equal(r.etat, 'partielle');
 });
 
-cas('état : rien de cochable → aucune, case à désactiver', () => {
+cas('state: nothing checkable -> none, checkbox to disable', () => {
   const r = P.selectionState([s(2, 'a')], new Set(), cochableImpair);
   assert.deepEqual(r, { cochables: 0, cochees: 0, etat: 'aucune' });
 });
 
-cas('basculer : ni toutes cochées → on coche toutes les cochables visibles', () => {
+cas('toggle: not all checked -> check all visible checkable ones', () => {
   const r = P.toggleSelection([s(1, 'a'), s(2, 'a'), s(3, 'a')], new Set([7]), cochableImpair);
   assert.deepEqual([...r].sort(), [1, 3, 7]);
 });
 
-cas('basculer : toutes cochées → on décoche celles de la liste, pas les autres', () => {
+cas('toggle: all checked -> uncheck those in the list, not the others', () => {
   const r = P.toggleSelection([s(1, 'a'), s(3, 'a')], new Set([1, 3, 7]), cochableImpair);
   assert.deepEqual([...r], [7]);
 });
 
-cas('basculer : état partiel → on complète', () => {
+cas('toggle: partial state -> complete', () => {
   const r = P.toggleSelection([s(1, 'a'), s(3, 'a')], new Set([1]), tout);
   assert.deepEqual([...r].sort(), [1, 3]);
 });
 
-cas('basculer : ne modifie pas l’ensemble reçu', () => {
+cas('toggle: does not mutate the received set', () => {
   const avant = new Set([1]);
   P.toggleSelection([s(1, 'a'), s(3, 'a')], avant, tout);
   assert.deepEqual([...avant], [1]);
 });
 
-cas('basculer : rien de cochable → sélection inchangée', () => {
+cas('toggle: nothing checkable -> selection unchanged', () => {
   const r = P.toggleSelection([s(2, 'a')], new Set([7]), cochableImpair);
   assert.deepEqual([...r], [7]);
 });
 
-cas('basculer un groupe n’atteint pas les autres groupes', () => {
+cas('toggling one group does not affect other groups', () => {
   const gs = P.groupByMachine([s(1, 'a'), s(3, 'b')]);
   const r = P.toggleSelection(gs[0].lignes, new Set(), tout);
   assert.deepEqual([...r], [1]);
@@ -118,7 +118,7 @@ cas('basculer un groupe n’atteint pas les autres groupes', () => {
 
 // -- memory of the folded groups -------------------------------------------------------
 
-cas('plis : lecture tolérante (vide, illisible, mauvais type)', () => {
+cas('folds: tolerant reading (empty, unreadable, wrong type)', () => {
   assert.deepEqual([...P.readFolds(null)], []);
   assert.deepEqual([...P.readFolds('')], []);
   assert.deepEqual([...P.readFolds('{pas du json')], []);
@@ -126,13 +126,13 @@ cas('plis : lecture tolérante (vide, illisible, mauvais type)', () => {
   assert.deepEqual([...P.readFolds('["poste:a", 3, "poste:b"]')], ['poste:a', 'poste:b']);
 });
 
-cas('plis : écriture puis lecture rend le même ensemble, ordre stable', () => {
+cas('folds: write then read returns the same set, stable order', () => {
   const t = P.writtenFolds(new Set(['poste:b', 'poste:a']));
   assert.equal(t, '["poste:a","poste:b"]');
   assert.deepEqual([...P.readFolds(t)].sort(), ['poste:a', 'poste:b']);
 });
 
-cas('plis : replier ajoute, ouvrir retire, sur une copie', () => {
+cas('folds: collapse adds, open removes, on a copy', () => {
   const a = new Set(['poste:a']);
   const b = P.withFold(a, 'poste:b', false);
   assert.deepEqual([...b].sort(), ['poste:a', 'poste:b']);
@@ -140,7 +140,7 @@ cas('plis : replier ajoute, ouvrir retire, sur une copie', () => {
   assert.deepEqual([...P.withFold(b, 'poste:a', true)], ['poste:b']);
 });
 
-cas('plis : un groupe est ouvert par défaut', () => {
+cas('folds: a group is open by default', () => {
   assert.equal(P.isOpen(new Set(), 'poste:a'), true);
   assert.equal(P.isOpen(new Set(['poste:a']), 'poste:a'), false);
 });

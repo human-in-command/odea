@@ -8,12 +8,12 @@
 
 /**
  * The context measure of a session row (`metrics` of GET /api/v3/ui/sessions).
- * @typedef {import('../../tests/front/types/api.js').UISessionMetrics} UISessionMetrics
+ * @typedef {import('../../../tests/front/types/api.js').UISessionMetrics} UISessionMetrics
  */
 
 /**
  * A session row, for the context alert predicate.
- * @typedef {import('../../tests/front/types/api.js').UISessionRow} UISessionRow
+ * @typedef {import('../../../tests/front/types/api.js').UISessionRow} UISessionRow
  */
 
 /**
@@ -26,8 +26,8 @@
  * @property {string} titre
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { decimalMark } from './core/formats-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { decimalMark } from '../core/formats-pure.js';
 import { isHibernatedSession } from './warm-hibernate-pure.js';
 
 /**

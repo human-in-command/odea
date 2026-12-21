@@ -23,7 +23,7 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
 
 /**
  * A session row of GET /api/v3/ui/sessions.
- * @typedef {import('../../tests/front/types/api.js').UISessionRow} UISessionRow
+ * @typedef {import('../../../tests/front/types/api.js').UISessionRow} UISessionRow
  */
 
 /**
@@ -99,9 +99,9 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  * @property {string} [display_name]
  */
 
-import { tn, tp } from './i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import { handoffNoteItem, handoffItem } from './handoff-pure.js';
-import { FAMILLES as FAMILIES, OUTILS as TOOLS } from './core/outils.js';
+import { FAMILLES as FAMILIES, OUTILS as TOOLS } from '../core/outils.js';
 
 const HUMAN = 'human';
 

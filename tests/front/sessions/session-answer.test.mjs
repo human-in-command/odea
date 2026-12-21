@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { answerMoment, sessionAnswerLine, sessionAnswerState } from '../../web/js/session-answer-pure.js';
+import { answerMoment, sessionAnswerLine, sessionAnswerState } from '../../../web/js/sessions/session-answer-pure.js';
 
 const NOON = Date.parse('2026-01-01T12:00:00Z');
 

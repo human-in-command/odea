@@ -13,7 +13,7 @@ import { replayCut } from './network-timeline.js';
 import { graph } from './network-graph.js';
 import { h, sessionState } from './core/core.js';
 import { isBackgroundJobDetail, knownState, sessionActivityState } from './activity/activity-pure.js';
-import { showsHibernatedBadge } from './warm-hibernate-pure.js';
+import { showsHibernatedBadge } from './sessions/warm-hibernate-pure.js';
 import { tracking } from './network-tracking.js';
 import { workingSynced } from './network-pure.js';
 

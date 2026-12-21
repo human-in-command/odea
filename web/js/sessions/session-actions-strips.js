@@ -6,18 +6,18 @@
  * Native ES module, no build tool; re-exported by `session-actions.js`.
  */
 
-import { $, all, api, clear, errorBox, h, navigate, doSessionName, toolName } from './core/core.js';
-import { formatLaunchAddress, offerModelSubscription } from './participants/agent-address-pure.js';
-import { unfilteredPath } from './core/context-filter-pure.js';
-import { openNewThread } from './participants/participant-picker.js';
-import { EFFORT_MAX, sortThreadsByRepo, modelCatalog, effortField } from './machines-pure.js';
-import { tn, tp } from './i18n/i18n-pure.js';
-import { renderText } from './messages/messages.js';
+import { $, all, api, clear, errorBox, h, navigate, doSessionName, toolName } from '../core/core.js';
+import { formatLaunchAddress, offerModelSubscription } from '../participants/agent-address-pure.js';
+import { unfilteredPath } from '../core/context-filter-pure.js';
+import { openNewThread } from '../participants/participant-picker.js';
+import { EFFORT_MAX, sortThreadsByRepo, modelCatalog, effortField } from '../machines-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
+import { renderText } from '../messages/messages.js';
 import { handoffBodyUI, handoffEffect, shortHandoffEffect, batchHandoffEffect, sessionHandoffOffers,
   handoffBatch, handoffResult, handoffNoteThreadsText } from './handoff-pure.js';
 import { addableThreads, oneToOneThread, refSession } from './session-actions-pure.js';
 import { forgetSessions, strip } from './session-actions-core.js';
-import { exhaustedRefusal } from './participants/participant-picker-models.js';
+import { exhaustedRefusal } from '../participants/participant-picker-models.js';
 
 /**
  * The "hand off" strip (optional choice of tool, model and effort on the same machine): the

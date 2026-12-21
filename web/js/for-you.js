@@ -19,7 +19,7 @@ import { appEl, current, getCurrentUser } from './shell/state.js';
 import { welcomeName } from './newcomer-guide-pure.js';
 import { createRereadGate } from './core/change-pure.js';
 import { tracked } from './thread.js';
-import { contextAlerts, ALERT_THRESHOLD } from './sessions-pure.js';
+import { contextAlerts, ALERT_THRESHOLD } from './sessions/sessions-pure.js';
 import { rememberRefs } from './messages/messages.js';
 import { alertText } from './logins-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';

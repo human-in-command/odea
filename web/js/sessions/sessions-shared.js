@@ -8,19 +8,19 @@
  * sessions-tables.js.
  */
 
-import { tp } from './i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 import { editorialSlotColors, SESSION_STATE, h, hasRepo, doSessionName, textPresence, tag,
-  toolName } from './core/core.js';
-import { formatAgentAddress } from './participants/agent-address-pure.js';
+  toolName } from '../core/core.js';
+import { formatAgentAddress } from '../participants/agent-address-pure.js';
 import { endEffect, endText } from './session-actions.js';
 import { handoffTag, noHandoffCause, successorOf } from './handoff-pure.js';
 import { tags as autoTags } from './auto-handoff-pure.js';
 import { hibernatedContextView, isHibernatedSession } from './warm-hibernate-pure.js';
-import { sessionInitials } from './machines-pure.js';
-import { blockedText } from './core/core-pure.js';
-import { repoBase, createTints, LIGHT_BACKGROUNDS, DARK_BACKGROUNDS, sessionFold } from './core/tints-pure.js';
-import { activitySession } from './activity/activity.js';
-import { duration, timePart } from './activity/activity-pure.js';
+import { sessionInitials } from '../machines-pure.js';
+import { blockedText } from '../core/core-pure.js';
+import { repoBase, createTints, LIGHT_BACKGROUNDS, DARK_BACKGROUNDS, sessionFold } from '../core/tints-pure.js';
+import { activitySession } from '../activity/activity.js';
+import { duration, timePart } from '../activity/activity-pure.js';
 import { toggleSelection, shownState, selectionState, endException, shortenedThreads,
   contextTooLarge, ALERT_THRESHOLD, contextGauge, workGauge, ringLevel, maxText } from './sessions-pure.js';
 

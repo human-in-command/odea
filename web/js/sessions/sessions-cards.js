@@ -6,15 +6,15 @@
  * Native ES module, no build tool; imported by sessions.js.
  */
 
-import { tn, tp } from './i18n/i18n-pure.js';
-import { ago, modelBadge, h, doSessionName, svgIcon, viewText } from './core/core.js';
-import { formatAgentAddress } from './participants/agent-address-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
+import { ago, modelBadge, h, doSessionName, svgIcon, viewText } from '../core/core.js';
+import { formatAgentAddress } from '../participants/agent-address-pure.js';
 import { threadAAddStrip, terminateStrip, menuButton, endEffect, openThreadWith } from './session-actions.js';
-import { blockedText } from './core/core-pure.js';
+import { blockedText } from '../core/core-pure.js';
 import { sessionAnswerLine } from './session-answer-pure.js';
-import { activityOf, activitySession } from './activity/activity.js';
+import { activityOf, activitySession } from '../activity/activity.js';
 import { duration, kTokens, shortTool, stateText, tokensPerHourText, tokensTitle,
-  totalTokensPerHour } from './activity/activity-pure.js';
+  totalTokensPerHour } from '../activity/activity-pure.js';
 import { flattenByThread, cleanButton, shownState, selectionEffect, groupByRepo, groupByThread,
   limitTo, sessionUsageText, sessionUsageTitle } from './sessions-pure.js';
 import { CAUSE, V2_STATE, allSlot, contextMarker, dotted, gauges, nameTitle, repo, ring,

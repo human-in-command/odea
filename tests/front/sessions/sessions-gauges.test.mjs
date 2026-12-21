@@ -1,9 +1,9 @@
 // two named gauges (work, context), a single threshold rule.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as S from '../../web/js/sessions-pure.js';
+import * as S from '../../../web/js/sessions/sessions-pure.js';
 
-test('une seule règle de seuils : 50 / 85', () => {
+test('a single threshold rule: 50 / 85', () => {
   assert.deepEqual({ ...S.GAUGE_THRESHOLD }, { haut: 85, moyen: 50 });
   assert.equal(S.ALERT_THRESHOLD, 85);
   assert.equal(S.ringLevel(49), 'bas');
@@ -13,7 +13,7 @@ test('une seule règle de seuils : 50 / 85', () => {
   assert.equal(S.ringLevel(null), 'inconnu');
 });
 
-test('jaugeTravail : minutes par heure, tiret sans mesure, zéro grisé', () => {
+test('workGauge: minutes per hour, dash without measure, greyed zero', () => {
   const t = S.workGauge(0.7);
   assert.equal(t.texte, '42 min/h'); assert.equal(t.niveau, 'travail');
   const z = S.workGauge(0);
@@ -22,7 +22,7 @@ test('jaugeTravail : minutes par heure, tiret sans mesure, zéro grisé', () => 
   assert.equal(n.texte, '—'); assert.equal(n.niveau, 'inconnu');
 });
 
-test('jaugeContexte : chiffre, niveau et états dits en toutes lettres', () => {
+test('contextGauge: number, level and states spelled out', () => {
   const m = (o) => ({ context_used: 1000, context_max: 200000, percent: 78, ...o });
   const a = S.contextGauge(m());
   assert.equal(a.texte, '78 %'); assert.equal(a.niveau, 'moyen'); assert.equal(a.part, 0.78);
@@ -35,7 +35,7 @@ test('jaugeContexte : chiffre, niveau et états dits en toutes lettres', () => {
   assert.match(S.contextGauge(m({ percent: null, context_max: null })).texte, /sans fenêtre/);
 });
 
-test('contexteTropGros : au-delà de 85 %, session ouverte seulement', () => {
+test('contextTooLarge: above 85%, open session only', () => {
   const s = (p, o) => ({ metrics: { percent: p }, ...o });
   assert.equal(S.contextTooLarge(s(86)), true);
   assert.equal(S.contextTooLarge(s(85)), false);

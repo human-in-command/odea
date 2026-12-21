@@ -25,7 +25,7 @@ import { followThread, setHuman } from './thread.js';
 import { refFromPath } from './documents-screen-pure.js';
 import { startPlans } from './plans/plans.js';
 import { followRevisionActivity, startActivity } from './activity/activity.js';
-import { startSuccessorAuto } from './auto-handoff.js';
+import { startSuccessorAuto } from './sessions/auto-handoff.js';
 import { startContextFilter, syncContextFilterView } from './core/context-filter.js';
 import { startTelemetry } from './core/telemetry.js';
 import { askMachines } from './machines.js';

@@ -7,7 +7,7 @@
 
 import { paletteScene } from './network-palette.js';
 import { DA } from './network-style.js';
-import { isHibernatedSession } from './warm-hibernate-pure.js';
+import { isHibernatedSession } from './sessions/warm-hibernate-pure.js';
 
 /**
  * The shaft and glow according to the state: working, full and luminous; at rest, reduced to
