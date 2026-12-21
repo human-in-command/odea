@@ -5,7 +5,7 @@
  * size, the rendering of an attachment and its routes. The server remains the judge: it
  * reads the type from the content (domain/attachments.py). The ZIP archive, which an Office file
  * also is; Odea never opens it. No imports, neither DOM nor network: testable by node alone
- * (tests/front/pieces.test.mjs).
+ * (tests/front/attachments/attachment-validation-and-rendering.test.mjs).
  *
  * The line of the carrier message intended for agents ("1 attachment: … — `odea piece F
  * P`", domain/attachments.texte_porteur) is read here, so as not to show it to the human; the
