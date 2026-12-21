@@ -2,28 +2,61 @@
 package operations
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"path/filepath"
-
-	"odea/connector/internal/pyjson"
 )
 
 // -- write --
 
-func (g *Operations) post(thread string, body *pyjson.Object, secretOK bool) (*pyjson.Object, any, error) {
+type postedMessageDetail struct {
+	ID      jsonID                  `json:"id"`
+	Request jsonObj[requestMetaObj] `json:"request"`
+}
+
+type postMessageResponse struct {
+	Message             jsonObj[postedMessageDetail] `json:"message"`
+	Reminders           jsonObjList[reminderItem]    `json:"reminders"`
+	PendingDeliveryNote jsonStr                      `json:"pending_delivery_note"`
+	UnwokenNote         jsonStr                      `json:"unwoken_note"`
+}
+
+type writeRequest struct {
+	Content *string           `json:"content"`
+	Files   []json.RawMessage `json:"files,omitempty"`
+	Summary *string           `json:"summary,omitempty"`
+	ReplyTo *int64            `json:"reply_to,omitempty"`
+}
+
+type hideResponse struct {
+	Already jsonBool `json:"already"`
+}
+
+type reactResponse struct {
+	Emoji    jsonStr  `json:"emoji"`
+	Label    jsonStr  `json:"label"`
+	Change   jsonBool `json:"change"`
+	Notified jsonBool `json:"notified"`
+}
+
+func (g *Operations) post(thread string, body any, secretOK bool) (postMessageResponse, any, error) {
 	var p any
 	if secretOK {
 		p = "true"
 	}
-	return g.sending("POST", "/api/v3/threads/"+thread+"/messages"+Q(Param{"allow_secret_like", p}), body)
+	rawResp, err := g.callTyped("POST", "/api/v3/threads/"+thread+"/messages"+Q(Param{"allow_secret_like", p}), body)
+	if err != nil {
+		return postMessageResponse{}, nil, err
+	}
+	return decodeReply[postMessageResponse](rawResp)
 }
 
 func (g *Operations) write(a A, text *string) (Output, error) {
 	thread := a.s("thread")
-	files := pyjson.List(a.v("file"))
+	files := extractArgStringList(a.v("file"))
 
-	var fileIDs []any
+	var fileIDs []json.RawMessage
 	if len(files) > 0 {
 		if g.depositFile == nil {
 			return Output{}, &OperationError{"DepotIndisponible"}
@@ -34,8 +67,7 @@ func (g *Operations) write(a A, text *string) (Output, error) {
 			data []byte
 		}
 		pending := make([]pendingFile, 0, len(files))
-		for _, f := range files {
-			path := s(f)
+		for _, path := range files {
 			data, err := ReadFile(path, MaxAttachment)
 			if err != nil {
 				return Output{}, err
@@ -52,47 +84,46 @@ func (g *Operations) write(a A, text *string) (Output, error) {
 			if err != nil {
 				return Output{}, err
 			}
-			uo, err := obj(ur)
+			uo, _, err := decodeReply[attachmentUploadResponse](ur)
 			if err != nil {
 				return Output{}, err
 			}
-			att := pyjson.Obj(orElse(uo.Get("attachment")))
-			id := att.Get("id")
-			if id == nil {
-				id = uo.Get("id")
+			idRaw := uo.Attachment.Val.ID.Raw()
+			if idRaw == nil {
+				idRaw = uo.ID.Raw()
 			}
-			fileIDs = append(fileIDs, id)
+			fileIDs = append(fileIDs, idRaw)
 		}
 	}
 
-	body := pyjson.O("content", textOf(text))
-	if len(fileIDs) > 0 {
-		body.Set("files", fileIDs)
+	body := writeRequest{
+		Content: text,
+		Files:   fileIDs,
 	}
 	if a.b("summary") {
-		body.Set("summary", a.v("summary"))
+		sum := a.s("summary")
+		body.Summary = &sum
 	}
 	if a.v("reply_to") != nil {
-		body.Set("reply_to", a.v("reply_to"))
+		body.ReplyTo = strictArgInt64Ptr(a.v("reply_to"))
 	}
 	r, raw, err := g.post(thread, body, a.b("secret_ok"))
 	if err != nil {
 		return Output{}, err
 	}
-	m := pyjson.Obj(orElse(r.Get("message")))
-	head := "ok #" + s(m.Get("id"))
+	head := "ok #" + r.Message.Val.ID.String()
 	if len(fileIDs) == 1 {
 		head += " · 1 file"
 	} else if len(fileIDs) > 1 {
 		head += fmt.Sprintf(" · %d files", len(fileIDs))
 	}
 	head += " · thread " + thread
-	lines := append([]string{head}, Reminders(r)...)
-	if pyjson.Truthy(r.Get("pending_delivery_note")) {
-		lines = append(lines, OneLine(r.Get("pending_delivery_note"), 300))
+	lines := append([]string{head}, formatReminders(r.Reminders)...)
+	if r.PendingDeliveryNote.Val != "" {
+		lines = append(lines, OneLine(r.PendingDeliveryNote.Val, 300))
 	}
-	if pyjson.Truthy(r.Get("unwoken_note")) {
-		lines = append(lines, OneLine(r.Get("unwoken_note"), 400))
+	if r.UnwokenNote.Val != "" {
+		lines = append(lines, OneLine(r.UnwokenNote.Val, 400))
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
@@ -108,12 +139,16 @@ func (g *Operations) unhide(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) setHidden(a A, action, done string) (Output, error) {
-	r, raw, err := g.sending("POST", "/api/v3/threads/"+a.s("thread")+"/messages/"+a.s("message")+"/"+action, nil)
+	rawResp, err := g.call("POST", "/api/v3/threads/"+a.s("thread")+"/messages/"+a.s("message")+"/"+action, nil)
+	if err != nil {
+		return Output{}, err
+	}
+	r, raw, err := decodeReply[hideResponse](rawResp)
 	if err != nil {
 		return Output{}, err
 	}
 	already := ""
-	if pyjson.Truthy(r.Get("already")) {
+	if r.Already.Val {
 		already = " (already done)"
 	}
 	return Output{Text: "ok #" + a.s("message") + " " + done + already + " · thread " + a.s("thread"), Raw: raw}, nil
@@ -129,12 +164,16 @@ func (g *Operations) react(a A, _ *string) (Output, error) {
 		method = "DELETE"
 	}
 	path := "/api/v3/threads/" + a.s("thread") + "/messages/" + a.s("message") + "/reactions/" + url.PathEscape(a.s("reaction"))
-	r, raw, err := g.sending(method, path, nil)
+	rawResp, err := g.call(method, path, nil)
 	if err != nil {
 		return Output{}, err
 	}
-	head := "ok #" + a.s("message") + " " + s(r.Get("emoji"))
-	change := pyjson.Truthy(r.Get("change"))
+	r, raw, err := decodeReply[reactResponse](rawResp)
+	if err != nil {
+		return Output{}, err
+	}
+	head := "ok #" + a.s("message") + " " + r.Emoji.Val
+	change := r.Change.Val
 	var text string
 	if a.b("remove") {
 		text = head + " removed"
@@ -143,12 +182,12 @@ func (g *Operations) react(a A, _ *string) (Output, error) {
 		}
 		text += " · thread " + a.s("thread")
 	} else {
-		text = head + " " + s(r.Get("label"))
+		text = head + " " + r.Label.Val
 		if !change {
 			text += " (already set)"
 		}
 		text += " · thread " + a.s("thread")
-		if pyjson.Truthy(r.Get("notified")) {
+		if r.Notified.Val {
 			text += " · author notified"
 		}
 	}

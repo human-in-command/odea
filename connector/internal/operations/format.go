@@ -9,6 +9,8 @@
 package operations
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"strings"
@@ -31,6 +33,8 @@ var Paris = func() *time.Location {
 
 // Now: the clock (replaced in tests).
 var Now = time.Now
+
+func pySpace(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f) }
 
 // ISODate follows `_dt`: `datetime.fromisoformat` (a final `Z` accepted);
 // without a time zone: UTC.
@@ -83,7 +87,15 @@ func HM(iso any) string {
 // OneLine follows `une_ligne`: blanks reduced, `n` characters at most (the
 // last one becomes "…").
 func OneLine(text any, n int) string {
-	t := strings.Join(strings.FieldsFunc(pyjson.Str(pyjson.Or(text, "")), pyjson.PySpace), " ")
+	rawText := ""
+	if text != nil {
+		if s, ok := text.(string); ok {
+			rawText = s
+		} else if scalar, ok := scalarString(text); ok {
+			rawText = scalar
+		}
+	}
+	t := strings.Join(strings.FieldsFunc(rawText, pySpace), " ")
 	r := []rune(t)
 	if len(r) <= n {
 		return t
@@ -91,22 +103,63 @@ func OneLine(text any, n int) string {
 	return string(r[:n-1]) + "…"
 }
 
+type whoInfo struct {
+	Handle      jsonStr `json:"handle"`
+	Name        jsonStr `json:"name"`
+	SessionCode jsonID  `json:"session_code"`
+	SessionRole jsonStr `json:"session_role"`
+}
+
+func (w whoInfo) nonEmpty() bool {
+	return w.Handle.Set || w.Name.Set || w.SessionCode.Set || w.SessionRole.Set
+}
+
+func formatWhoInfo(w whoInfo) string {
+	h := w.Handle.Val
+	if h == "" {
+		h = w.Name.Val
+	}
+	if h == "" {
+		h = "?"
+	}
+	if w.SessionCode.Truthy() {
+		h += "#" + w.SessionCode.String()
+	}
+	if w.SessionRole.Val != "" {
+		return h + " \"" + w.SessionRole.Val + "\""
+	}
+	return h
+}
+
 // Who formats an identity as `handle#<code> "<role>"` when a session code is
 // present (or `handle#<code>` without role), and `handle` (or `handle "<role>"`)
 // otherwise.
 func Who(ident any) string {
-	o, ok := ident.(*pyjson.Object)
-	if !ok || o == nil {
+	if ident == nil {
 		return "Odea"
 	}
-	h := pyjson.Str(pyjson.Or(pyjson.Or(o.Get("handle"), o.Get("name")), "?"))
-	if code := o.Get("session_code"); pyjson.Truthy(code) {
-		h += "#" + pyjson.Str(code)
+	switch w := ident.(type) {
+	case whoInfo:
+		return formatWhoInfo(w)
+	case *whoInfo:
+		if w == nil {
+			return "Odea"
+		}
+		return formatWhoInfo(*w)
 	}
-	if role := o.Get("session_role"); pyjson.Truthy(role) {
-		return h + " \"" + pyjson.Str(role) + "\""
+	b, err := json.Marshal(ident)
+	if err != nil {
+		return "Odea"
 	}
-	return h
+	b = bytes.TrimSpace(b)
+	if len(b) == 0 || b[0] != '{' {
+		return "Odea"
+	}
+	var w whoInfo
+	if err := json.Unmarshal(b, &w); err != nil {
+		return "Odea"
+	}
+	return formatWhoInfo(w)
 }
 
 // threadRef names a thread the way a human reads it — `"Release checklist"
@@ -121,9 +174,12 @@ func threadRef(id string, subject any) string {
 
 // AgoraRefusal follows `refus_agora`: an Odea refusal in one line.
 func AgoraRefusal(e *api.Refusal) string {
-	c := e.PyBody
-	why := OneLine(pyjson.Or(c.Get("why"), fmt.Sprintf("HTTP %d", e.Code)), 600)
-	what := OneLine(pyjson.Or(c.Get("what_to_do"), ""), 600)
+	why := e.Why()
+	if why == "" {
+		why = fmt.Sprintf("HTTP %d", e.Code)
+	}
+	why = OneLine(why, 600)
+	what := OneLine(e.WhatToDo(), 600)
 	l := "refusal " + e.ErrorName + ": " + why
 	if what != "" {
 		l += " → " + what
@@ -131,46 +187,99 @@ func AgoraRefusal(e *api.Refusal) string {
 	return l
 }
 
-// Message follows `message`: `[#2750 10:42] author « role »`, then the text.
-func Message(m *pyjson.Object) string {
-	head := "[#" + pyjson.Str(m.Get("id")) + " " + HM(m.Get("created_at")) + "]"
-	if pyjson.Equal(m.Get("kind"), "system") {
-		return head + " · " + OneLine(m.Get("content"), 300)
+type messageFileItem struct {
+	ID       jsonID   `json:"id"`
+	Name     jsonStr  `json:"name"`
+	Archived jsonBool `json:"archived"`
+}
+
+type messageForItem struct {
+	ForMe       jsonBool `json:"for_me"`
+	Handle      jsonStr  `json:"handle"`
+	Name        jsonStr  `json:"name"`
+	SessionCode jsonID   `json:"session_code"`
+	SessionRole jsonStr  `json:"session_role"`
+}
+
+type messageRequestItem struct {
+	Text jsonStr `json:"text"`
+}
+
+type messageItem struct {
+	ID               jsonID                       `json:"id"`
+	ThreadID         jsonID                       `json:"thread_id"`
+	CreatedAt        jsonStr                      `json:"created_at"`
+	Kind             jsonStr                      `json:"kind"`
+	Content          jsonStr                      `json:"content"`
+	Deleted          jsonBool                     `json:"deleted"`
+	DeletedBy        jsonStr                      `json:"deleted_by"`
+	DeletedReason    jsonStr                      `json:"deleted_reason"`
+	ReplyTo          jsonID                       `json:"reply_to"`
+	ReplyToDefaulted jsonBool                     `json:"reply_to_defaulted"`
+	Author           jsonObj[whoInfo]             `json:"author"`
+	For              jsonObj[messageForItem]      `json:"for"`
+	Files            jsonObjList[messageFileItem] `json:"files"`
+	Options          jsonStrList                  `json:"options"`
+	Recommended      jsonInt                      `json:"recommended"`
+	Request          jsonObj[messageRequestItem]  `json:"request"`
+}
+
+func messageAuthorText(a jsonObj[whoInfo]) string {
+	if !a.Set {
+		return "Odea"
 	}
-	if pyjson.Truthy(m.Get("deleted")) {
-		l := head + " " + Who(m.Get("author")) + " — deleted by " + pyjson.Str(pyjson.Or(m.Get("deleted_by"), "?"))
-		if pyjson.Truthy(m.Get("deleted_reason")) {
-			l += " (" + OneLine(m.Get("deleted_reason"), 120) + ")"
+	return formatWhoInfo(a.Val)
+}
+
+// Message follows `message`: `[#2750 10:42] author « role »`, then the text.
+func Message(m messageItem) string {
+	head := "[#" + m.ID.String() + " " + HM(m.CreatedAt.Val) + "]"
+	if m.Kind.Val == "system" {
+		return head + " · " + OneLine(m.Content.Val, 300)
+	}
+	if m.Deleted.Val {
+		deletedBy := m.DeletedBy.Val
+		if deletedBy == "" {
+			deletedBy = "?"
+		}
+		l := head + " " + messageAuthorText(m.Author) + " — deleted by " + deletedBy
+		if m.DeletedReason.Val != "" {
+			l += " (" + OneLine(m.DeletedReason.Val, 120) + ")"
 		}
 		return l
 	}
 	var extra []string
-	if pyjson.Truthy(m.Get("reply_to")) && !pyjson.Truthy(m.Get("reply_to_defaulted")) {
-		extra = append(extra, "reply to #"+pyjson.Str(m.Get("reply_to")))
+	if m.ReplyTo.Truthy() && !m.ReplyToDefaulted.Val {
+		extra = append(extra, "reply to #"+m.ReplyTo.String())
 	}
-	if pyjson.Equal(m.Get("kind"), "request") {
+	if m.Kind.Val == "request" {
 		extra = append(extra, "request")
 	}
-	if purpose := pyjson.Obj(m.Get("for")); purpose != nil {
-		if pyjson.Truthy(purpose.Get("for_me")) {
+	if m.For.Set {
+		if m.For.Val.ForMe.Val {
 			extra = append(extra, "for you")
 		} else {
-			extra = append(extra, "for "+Who(purpose))
+			extra = append(extra, "for "+formatWhoInfo(whoInfo{
+				Handle:      m.For.Val.Handle,
+				Name:        m.For.Val.Name,
+				SessionCode: m.For.Val.SessionCode,
+				SessionRole: m.For.Val.SessionRole,
+			}))
 		}
 	}
-	firstOne := head + " " + Who(m.Get("author"))
+	firstOne := head + " " + messageAuthorText(m.Author)
 	if len(extra) > 0 {
 		firstOne += " · " + strings.Join(extra, " · ")
 	}
 	lines := []string{firstOne}
 	files := fileLines(m)
-	if content := pyjson.Str(pyjson.Or(m.Get("content"), "")); content != "" || len(files) == 0 {
-		lines = append(lines, content)
+	if m.Content.Val != "" || len(files) == 0 {
+		lines = append(lines, m.Content.Val)
 	}
 	lines = append(lines, files...)
-	lines = append(lines, Options(m)...)
-	if req := pyjson.Obj(m.Get("request")); req != nil && pyjson.Truthy(req.Get("text")) {
-		for _, l := range SplitLines(pyjson.Str(req.Get("text"))) {
+	lines = append(lines, Options(m.Options, m.Recommended)...)
+	if m.Request.Set && m.Request.Val.Text.Val != "" {
+		for _, l := range SplitLines(m.Request.Val.Text.Val) {
 			lines = append(lines, "  → "+l)
 		}
 	}
@@ -178,59 +287,20 @@ func Message(m *pyjson.Object) string {
 }
 
 // fileLines: one line per file of a message, with the command that reads it.
-func fileLines(m *pyjson.Object) []string {
+func fileLines(m messageItem) []string {
 	var out []string
-	for _, v := range pyjson.List(m.Get("files")) {
-		f := pyjson.Obj(v)
-		if f == nil || pyjson.Truthy(f.Get("archived")) {
+	for _, f := range m.Files {
+		if f.Archived.Val {
 			continue
 		}
-		n := pyjson.Str(f.Get("id"))
-		out = append(out, "File \""+OneLine(f.Get("name"), 120)+"\" (#"+n+") — to read it: odea file "+pyjson.Str(m.Get("thread_id"))+" "+n)
-	}
-	return out
-}
-
-// SplitLines follows `str.splitlines()`.
-func SplitLines(s string) []string {
-	var out []string
-	r := []rune(s)
-	start := 0
-	for i := 0; i < len(r); i++ {
-		switch r[i] {
-		case '\n', '\x0b', '\x0c', '\x1c', '\x1d', '\x1e', '\x85', ' ', ' ':
-			out = append(out, string(r[start:i]))
-			start = i + 1
-		case '\r':
-			out = append(out, string(r[start:i]))
-			if i+1 < len(r) && r[i+1] == '\n' {
-				i++
-			}
-			start = i + 1
-		}
-	}
-	if start < len(r) {
-		out = append(out, string(r[start:]))
-	}
-	return out
-}
-
-// Options follows `_options`.
-func Options(m *pyjson.Object) []string {
-	var out []string
-	reco := m.Get("recommended")
-	for i, o := range iterable(pyjson.Or(m.Get("options"), []any{})) {
-		l := fmt.Sprintf("  %d. %s", i+1, pyjson.Str(o))
-		if reco != nil && pyjson.Equal(reco, int64(i)) {
-			l += " (recommended)"
-		}
-		out = append(out, l)
+		n := f.ID.String()
+		out = append(out, "File \""+OneLine(f.Name.Val, 120)+"\" (#"+n+") — to read it: odea file "+m.ThreadID.String()+" "+n)
 	}
 	return out
 }
 
 // iterable: the elements of a list, the keys of an object, the characters of
-// a text (what `for x in v` walks in Python).
+// a text (what `for x in v` walks in Python); kept for untouched callers.
 func iterable(v any) []any {
 	switch x := v.(type) {
 	case []any:
@@ -251,14 +321,69 @@ func iterable(v any) []any {
 	return nil
 }
 
-// Reminders follows `_rappels`: the conduct reminders of a write.
-func Reminders(r any) []string {
+// callTyped encodes a typed request struct into the *pyjson.Object boundary
+// expected by v3fake and untouched callers, then invokes g.call.
+func (g *Operations) callTyped(method, path string, body any) (any, error) {
+	if body == nil {
+		return g.call(method, path, nil)
+	}
+	b, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	v, err := pyjson.Load(b)
+	if err != nil {
+		return nil, err
+	}
+	return g.call(method, path, v)
+}
+
+// SplitLines follows `str.splitlines()`.
+func SplitLines(s string) []string {
 	var out []string
-	o := pyjson.Obj(r)
-	for _, x := range iterable(pyjson.Or(o.Get("reminders"), []any{})) {
-		if xo := pyjson.Obj(x); xo != nil {
-			out = append(out, "reminder "+pyjson.Str(pyjson.Or(xo.Get("rule"), ""))+": "+OneLine(xo.Get("line"), 400))
+	r := []rune(s)
+	start := 0
+	for i := 0; i < len(r); i++ {
+		switch r[i] {
+		case '\n', '\x0b', '\x0c', '\x1c', '\x1d', '\x1e', '\x85', '\u2028', '\u2029':
+			out = append(out, string(r[start:i]))
+			start = i + 1
+		case '\r':
+			out = append(out, string(r[start:i]))
+			if i+1 < len(r) && r[i+1] == '\n' {
+				i++
+			}
+			start = i + 1
 		}
+	}
+	if start < len(r) {
+		out = append(out, string(r[start:]))
+	}
+	return out
+}
+
+// Options follows `_options`.
+func Options(opts []string, reco jsonInt) []string {
+	var out []string
+	for i, o := range opts {
+		l := fmt.Sprintf("  %d. %s", i+1, o)
+		if reco.Set && reco.Val == int64(i) {
+			l += " (recommended)"
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+type reminderItem struct {
+	Rule jsonStr `json:"rule"`
+	Line jsonStr `json:"line"`
+}
+
+func formatReminders(items []reminderItem) []string {
+	var out []string
+	for _, xo := range items {
+		out = append(out, "reminder "+xo.Rule.Val+": "+OneLine(xo.Line.Val, 400))
 	}
 	return out
 }
@@ -271,9 +396,9 @@ type Output struct {
 }
 
 // Output follows `Sortie.rendu`.
-func (s Output) Output(json bool) string {
-	if json && s.Raw != nil {
-		return pyjson.Dumps(s.Raw, 1)
+func (s Output) Output(jsonOut bool) string {
+	if jsonOut && s.Raw != nil {
+		return encodeJSONIndent(s.Raw)
 	}
 	return s.Text
 }
@@ -295,7 +420,11 @@ func Q(params ...Param) string {
 		if b, ok := p.Val.(bool); ok && !b {
 			continue
 		}
-		parts = append(parts, url.QueryEscape(p.Key)+"="+url.QueryEscape(pyjson.Str(p.Val)))
+		val, ok := scalarString(p.Val)
+		if !ok {
+			val = fmt.Sprint(p.Val)
+		}
+		parts = append(parts, url.QueryEscape(p.Key)+"="+url.QueryEscape(val))
 	}
 	if len(parts) == 0 {
 		return ""
@@ -306,7 +435,7 @@ func Q(params ...Param) string {
 // HumanTime: the time when the human spoke, HH:MM (today, Paris time) or
 // ISO 8601 as is.
 func HumanTime(value string) string {
-	v := strings.TrimFunc(value, pyjson.PySpace)
+	v := strings.TrimFunc(value, pySpace)
 	if (len([]rune(v)) == 4 || len([]rune(v)) == 5) && strings.Contains(v, ":") {
 		h, mn, _ := strings.Cut(v, ":")
 		if digits(h) && digits(mn) {

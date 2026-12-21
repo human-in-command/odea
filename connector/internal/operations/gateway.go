@@ -4,68 +4,101 @@
 // the thread, on its own: the same route as the thread's button.
 package operations
 
-import (
-	"strings"
-
-	"odea/connector/internal/pyjson"
-)
+import "strings"
 
 var gatewayStates = map[string]string{
 	"to_activate": "code to share", "active": "joined", "expired": "expired", "revoked": "revoked",
 }
 
+type gatewayItem struct {
+	ID           jsonID  `json:"id"`
+	Name         jsonStr `json:"name"`
+	State        jsonStr `json:"state"`
+	ExpiresOn    jsonStr `json:"expires_on"`
+	Permissions  jsonStr `json:"permissions"`
+	HistoryScope jsonStr `json:"history_scope"`
+	ReadUpTo     jsonID  `json:"read_up_to"`
+	Code         jsonStr `json:"code"`
+	Link         jsonStr `json:"link"`
+	Action       jsonStr `json:"action"`
+	DurationH    jsonID  `json:"duration_h"`
+	Message      jsonStr `json:"message"`
+	ToSend       jsonStr `json:"to_send"`
+	Doc          jsonStr `json:"doc"`
+}
+
+type gatewaysListResponse struct {
+	Gateways jsonObjList[gatewayItem] `json:"gateways"`
+}
+
+type gatewayCreateRequest struct {
+	Name        string `json:"name"`
+	DurationH   *int64 `json:"duration_h,omitempty"`
+	Permissions string `json:"permissions,omitempty"`
+	History     bool   `json:"history"`
+}
+
+type gatewayExtendRequest struct {
+	DurationH *int64 `json:"duration_h,omitempty"`
+}
+
+type gatewayRearmRequest struct {
+	DurationH *int64 `json:"duration_h,omitempty"`
+	History   *bool  `json:"history,omitempty"`
+}
+
 // gatewayLine: "#3 Jean (guest) · joined · until 2026-11-21 10:00 UTC".
-func gatewayLine(p *pyjson.Object) string {
-	currentState := pyjson.Str(p.Get("state"))
+func gatewayLine(p gatewayItem) string {
+	currentState := p.State.Val
 	if l, ok := gatewayStates[currentState]; ok {
 		currentState = l
 	}
-	exp := pyjson.Str(p.Get("expires_on"))
+	exp := p.ExpiresOn.Val
 	if len(exp) >= 16 {
 		exp = strings.Replace(exp[:16], "T", " ", 1) + " UTC"
 	}
-	l := "#" + pyjson.Str(p.Get("id")) + " " + pyjson.Str(p.Get("name")) + " (guest) · " + currentState + " · until " + exp
-	if pyjson.Truthy(p.Get("permissions")) {
-		l += " · " + pyjson.Str(p.Get("permissions"))
+	l := "#" + p.ID.String() + " " + p.Name.Val + " (guest) · " + currentState + " · until " + exp
+	if p.Permissions.Val != "" {
+		l += " · " + p.Permissions.Val
 	}
-	switch pyjson.Str(p.Get("history_scope")) {
+	switch p.HistoryScope.Val {
 	case "all":
 		l += " · reads full history"
 	case "since_entry", "since_creation":
 		l += " · reads since joining"
 	}
-	if ru := pyjson.Str(p.Get("read_up_to")); ru != "" && ru != "0" {
+	if ru := p.ReadUpTo.String(); ru != "" && ru != "0" {
 		l += " · read up to #" + ru
 	}
-	if pyjson.Truthy(p.Get("code")) {
-		l += "\n   code: " + pyjson.Str(p.Get("code")) + "\n   link: " + pyjson.Str(p.Get("link"))
+	if p.Code.Val != "" {
+		l += "\n   code: " + p.Code.Val + "\n   link: " + p.Link.Val
 	}
 	return l
 }
 
 // proposalLine: "#7 Agent guest (guest) · pending approval · 168h", then the
 // server's own explanation.
-func proposalLine(p *pyjson.Object) string {
-	action := pyjson.Str(p.Get("action"))
+func proposalLine(p gatewayItem) string {
+	action := p.Action.Val
 	status := "pending approval"
 	if action == "rearm" || action == "extend" || action == "revoke" {
 		status = action + " · pending approval"
 	}
-	l := "#" + pyjson.Str(p.Get("id")) + " " + pyjson.Str(p.Get("name")) + " (guest) · " + status
+	l := "#" + p.ID.String() + " " + p.Name.Val + " (guest) · " + status
 	if action != "revoke" {
-		l += " · " + pyjson.Str(p.Get("duration_h")) + "h"
-		if pyjson.Truthy(p.Get("permissions")) {
-			l += " · " + pyjson.Str(p.Get("permissions"))
+		l += " · " + p.DurationH.String() + "h"
+		if p.Permissions.Val != "" {
+			l += " · " + p.Permissions.Val
 		}
-		switch pyjson.Str(p.Get("history_scope")) {
+		switch p.HistoryScope.Val {
 		case "all":
 			l += " · reads full history"
 		case "since_creation", "since_entry":
 			l += " · reads since joining"
 		}
 	}
-	if m := pyjson.Str(p.Get("message")); m != "" {
-		l += "\n" + m
+	if p.Message.Val != "" {
+		l += "\n" + p.Message.Val
 	}
 	return l
 }
@@ -74,114 +107,121 @@ func proposalLine(p *pyjson.Object) string {
 // link to the guide served by Odea) if the code can still be used; the full
 // doc stays behind --doc. An older server (without to_send): the full doc,
 // as before.
-func withSend(p *pyjson.Object) string {
-	if !pyjson.Truthy(p.Get("to_send")) {
+func withSend(p gatewayItem) string {
+	if p.ToSend.Val == "" {
 		return withDoc(p)
 	}
-	return gatewayLine(p) + "\n\nto send to the guest (private channel):\n" + pyjson.Str(p.Get("to_send")) +
-		"\n\n(full doc, code included: --doc " + pyjson.Str(p.Get("id")) + ")"
+	return gatewayLine(p) + "\n\nto send to the guest (private channel):\n" + p.ToSend.Val +
+		"\n\n(full doc, code included: --doc " + p.ID.String() + ")"
 }
 
 // withDoc: the line, then the full agent doc if the code can still be used.
-func withDoc(p *pyjson.Object) string {
+func withDoc(p gatewayItem) string {
 	l := gatewayLine(p)
-	if pyjson.Truthy(p.Get("to_send")) {
-		l += "\n\nto send to the guest (private channel):\n" + pyjson.Str(p.Get("to_send"))
+	if p.ToSend.Val != "" {
+		l += "\n\nto send to the guest (private channel):\n" + p.ToSend.Val
 	}
-	if pyjson.Truthy(p.Get("doc")) {
-		l += "\n\n" + pyjson.Str(p.Get("doc"))
-	} else if pyjson.Str(p.Get("state")) != "to_activate" {
-		l += "\n(the code has been used or is no longer valid: --rearm " + pyjson.Str(p.Get("id")) + " creates a new one)"
+	if p.Doc.Val != "" {
+		l += "\n\n" + p.Doc.Val
+	} else if p.State.Val != "to_activate" {
+		l += "\n(the code has been used or is no longer valid: --rearm " + p.ID.String() + " creates a new one)"
 	}
 	return l
 }
 
 func (g *Operations) gateway(a A, _ *string) (Output, error) {
 	base := "/api/v3/threads/" + a.s("thread") + "/gateways"
-	duration := a.v("duration")
+	duration := strictArgInt64Ptr(a.v("duration"))
 	switch {
 	case a.s("create") != "":
-		body := pyjson.O("name", a.v("create"))
-		if duration != nil {
-			body.Set("duration_h", duration)
+		body := gatewayCreateRequest{
+			Name:        a.s("create"),
+			DurationH:   duration,
+			Permissions: a.s("mode"),
+			// the whole history, or since they entered (Odea's default, the safest).
+			History: a.s("history") == "all",
 		}
-		if mode := a.s("mode"); mode != "" {
-			body.Set("permissions", mode)
+		rawResp, err := g.callTyped("POST", base, body)
+		if err != nil {
+			return Output{}, err
 		}
-		// the whole history, or since they entered (Odea's default, the
-		// safest).
-		body.Set("history", a.s("history") == "all")
-		r, raw, err := g.sending("POST", base, body)
+		r, raw, err := decodeReply[gatewayItem](rawResp)
 		if err != nil {
 			return Output{}, err
 		}
 		// An agent session only files a proposal: no code exists until an
 		// operator approves it.
-		if pyjson.Str(r.Get("state")) == "pending_approval" {
+		if r.State.Val == "pending_approval" {
 			return Output{Text: "ok gateway proposed — waiting for operator approval (nothing to share yet)\n" + proposalLine(r), Raw: raw}, nil
 		}
 		return Output{Text: "ok gateway created — share through another channel (single use)\n" + withSend(r), Raw: raw}, nil
 	case a.s("revoke") != "":
-		r, raw, err := g.sending("POST", base+"/"+a.s("revoke")+"/revoke", nil)
+		rawResp, err := g.call("POST", base+"/"+a.s("revoke")+"/revoke", nil)
 		if err != nil {
 			return Output{}, err
 		}
-		if pyjson.Str(r.Get("state")) == "pending_approval" {
+		r, raw, err := decodeReply[gatewayItem](rawResp)
+		if err != nil {
+			return Output{}, err
+		}
+		if r.State.Val == "pending_approval" {
 			return Output{Text: "ok gateway revocation proposed — waiting for operator approval\n" + proposalLine(r), Raw: raw}, nil
 		}
 		return Output{Text: "ok revoked\n" + gatewayLine(r), Raw: raw}, nil
 	case a.s("extend") != "":
-		body := pyjson.New()
-		if duration != nil {
-			body.Set("duration_h", duration)
-		}
-		r, raw, err := g.sending("POST", base+"/"+a.s("extend")+"/extend", body)
+		rawResp, err := g.callTyped("POST", base+"/"+a.s("extend")+"/extend", gatewayExtendRequest{DurationH: duration})
 		if err != nil {
 			return Output{}, err
 		}
-		if pyjson.Str(r.Get("state")) == "pending_approval" {
+		r, raw, err := decodeReply[gatewayItem](rawResp)
+		if err != nil {
+			return Output{}, err
+		}
+		if r.State.Val == "pending_approval" {
 			return Output{Text: "ok gateway extension proposed — waiting for operator approval\n" + proposalLine(r), Raw: raw}, nil
 		}
 		return Output{Text: "ok access extended (same code, same token)\n" + gatewayLine(r), Raw: raw}, nil
 	case a.s("rearm") != "":
-		body := pyjson.New()
-		if duration != nil {
-			body.Set("duration_h", duration)
-		}
+		body := gatewayRearmRequest{DurationH: duration}
 		if h := a.s("history"); h != "" {
-			body.Set("history", h == "all" || h == "tout")
+			hist := h == "all" || h == "tout"
+			body.History = &hist
 		}
-		r, raw, err := g.sending("POST", base+"/"+a.s("rearm")+"/rearm", body)
+		rawResp, err := g.callTyped("POST", base+"/"+a.s("rearm")+"/rearm", body)
 		if err != nil {
 			return Output{}, err
 		}
-		if pyjson.Str(r.Get("state")) == "pending_approval" {
+		r, raw, err := decodeReply[gatewayItem](rawResp)
+		if err != nil {
+			return Output{}, err
+		}
+		if r.State.Val == "pending_approval" {
 			return Output{Text: "ok gateway rearm proposed — waiting for operator approval (nothing to share yet)\n" + proposalLine(r), Raw: raw}, nil
 		}
 		return Output{Text: "ok new code (previous access ends)\n" + withSend(r), Raw: raw}, nil
 	}
-	r, raw, err := g.get(base)
+	rawResp, err := g.call("GET", base, nil)
 	if err != nil {
 		return Output{}, err
 	}
-	ps := pyjson.List(r.Get("gateways"))
+	r, raw, err := decodeReply[gatewaysListResponse](rawResp)
+	if err != nil {
+		return Output{}, err
+	}
 	if a.s("doc") != "" {
-		for _, x := range ps {
-			p := pyjson.Obj(x)
-			if p != nil && pyjson.Str(p.Get("id")) == a.s("doc") {
+		for _, p := range r.Gateways {
+			if p.ID.String() == a.s("doc") {
 				return Output{Text: withDoc(p), Raw: raw}, nil
 			}
 		}
 		return Output{Text: "no gateway " + a.s("doc") + " in thread " + a.s("thread"), Raw: raw, Code: 1}, nil
 	}
-	if len(ps) == 0 {
+	if len(r.Gateways) == 0 {
 		return Output{Text: "no gateway on thread " + a.s("thread") + " — create one: odea gateway " + a.s("thread") + " --create <name>", Raw: raw}, nil
 	}
-	lines := make([]string, 0, len(ps))
-	for _, x := range ps {
-		if p := pyjson.Obj(x); p != nil {
-			lines = append(lines, gatewayLine(p))
-		}
+	lines := make([]string, 0, len(r.Gateways))
+	for _, p := range r.Gateways {
+		lines = append(lines, gatewayLine(p))
 	}
 	return Output{Text: strings.Join(lines, "\n") + "\n(message to send and full doc: --doc <n>)", Raw: raw}, nil
 }

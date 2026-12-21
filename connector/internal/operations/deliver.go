@@ -13,7 +13,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/grammar"
-	"odea/connector/internal/pyjson"
 )
 
 // OutputSchemaMaxBytes matches the server's TaskContractMaxBytes limit (32 KiB).
@@ -23,9 +22,9 @@ var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 
 // ResolveOutputSchema loads an inline JSON Schema string or @path/to/schema.json
 // file, validates its JSON syntax and object shape locally before any HTTP call,
-// and returns the parsed object alongside a normalized argument value (with
+// and returns the raw JSON object alongside a normalized argument value (with
 // @file resolved to an absolute path when cwd is provided).
-func ResolveOutputSchema(raw, cwd string) (*pyjson.Object, string, error) {
+func ResolveOutputSchema(raw, cwd string) (json.RawMessage, string, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return nil, "", usage(
@@ -85,21 +84,7 @@ func ResolveOutputSchema(raw, cwd string) (*pyjson.Object, string, error) {
 			"provide a JSON Schema object starting with '{' (e.g. '{\"type\":\"object\"}')",
 		)
 	}
-	val, err := pyjson.Load(data)
-	if err != nil {
-		return nil, "", usage(
-			fmt.Sprintf("--output-schema is not valid JSON: %v", err),
-			"fix the JSON syntax and retry",
-		)
-	}
-	objVal := pyjson.Obj(val)
-	if objVal == nil {
-		return nil, "", usage(
-			"--output-schema must be a JSON object",
-			"provide a JSON Schema object starting with '{'",
-		)
-	}
-	return objVal, normalized, nil
+	return json.RawMessage(data), normalized, nil
 }
 
 // FormatDeliverConflict formats a 409 Conflict refusal returned by
@@ -107,16 +92,10 @@ func ResolveOutputSchema(raw, cwd string) (*pyjson.Object, string, error) {
 // was rejected and what to do before retrying.
 func FormatDeliverConflict(e *api.Refusal) string {
 	why := strings.TrimSpace(e.Why())
-	if why == "" && e.PyBody != nil && pyjson.Truthy(e.PyBody.Get("why")) {
-		why = strings.TrimSpace(pyjson.Str(e.PyBody.Get("why")))
-	}
 	if why == "" {
 		why = fmt.Sprintf("HTTP %d", e.Code)
 	}
 	what := strings.TrimSpace(e.WhatToDo())
-	if what == "" && e.PyBody != nil && pyjson.Truthy(e.PyBody.Get("what_to_do")) {
-		what = strings.TrimSpace(pyjson.Str(e.PyBody.Get("what_to_do")))
-	}
 	name := e.ErrorName
 	if name == "" {
 		name = "conflict"
@@ -126,6 +105,20 @@ func FormatDeliverConflict(e *api.Refusal) string {
 		msg += "\nwhat_to_do: " + what
 	}
 	return msg
+}
+
+type deliverRequest struct {
+	Blocked  string          `json:"blocked,omitempty"`
+	Output   json.RawMessage `json:"output,omitempty"`
+	ThreadID *int64          `json:"thread_id,omitempty"`
+	Summary  string          `json:"summary,omitempty"`
+}
+
+type deliverResponse struct {
+	Status              jsonStr `json:"status"`
+	MessageID           jsonID  `json:"message_id"`
+	ThreadID            jsonID  `json:"thread_id"`
+	TerminationActionID jsonID  `json:"termination_action_id"`
 }
 
 func (g *Operations) deliver(a A, text *string) (Output, error) {
@@ -159,9 +152,9 @@ func (g *Operations) deliver(a A, text *string) (Output, error) {
 		)
 	}
 
-	body := pyjson.O()
+	var body deliverRequest
 	if hasBlocked {
-		body.Set("blocked", blockedRaw)
+		body.Blocked = blockedRaw
 	} else {
 		raw := inlineRaw
 		if !hasInline {
@@ -174,24 +167,17 @@ func (g *Operations) deliver(a A, text *string) (Output, error) {
 				"fix the JSON syntax and retry (odea deliver --json '{...}' or via standard input)",
 			)
 		}
-		val, err := pyjson.Load(data)
-		if err != nil {
-			return Output{}, usage(
-				fmt.Sprintf("delivery payload is not valid JSON: %v", err),
-				"fix the JSON syntax and retry",
-			)
-		}
-		body.Set("output", val)
+		body.Output = json.RawMessage(data)
 	}
 
 	if a.b("thread") {
-		body.Set("thread_id", a.v("thread"))
+		body.ThreadID = strictArgInt64Ptr(a.v("thread"))
 	}
 	if summary := strings.TrimSpace(a.s("summary")); summary != "" {
-		body.Set("summary", summary)
+		body.Summary = summary
 	}
 
-	r, raw, err := g.sending("POST", "/api/v3/sessions/me/deliver", body)
+	rawResp, err := g.callTyped("POST", "/api/v3/sessions/me/deliver", body)
 	if err != nil {
 		var ra *api.Refusal
 		if errors.As(err, &ra) && ra.Code == http.StatusConflict {
@@ -199,17 +185,24 @@ func (g *Operations) deliver(a A, text *string) (Output, error) {
 		}
 		return Output{}, err
 	}
+	res, raw, err := decodeReply[deliverResponse](rawResp)
+	if err != nil {
+		return Output{}, err
+	}
 
-	status := s(pyjson.Or(r.Get("status"), "delivered"))
+	status := res.Status.Val
+	if status == "" {
+		status = "delivered"
+	}
 	out := "ok " + status
-	if pyjson.Truthy(r.Get("message_id")) {
-		out += " #" + s(r.Get("message_id"))
+	if res.MessageID.Truthy() {
+		out += " #" + res.MessageID.String()
 	}
-	if pyjson.Truthy(r.Get("thread_id")) {
-		out += " · thread " + s(r.Get("thread_id"))
+	if res.ThreadID.Truthy() {
+		out += " · thread " + res.ThreadID.String()
 	}
-	if pyjson.Truthy(r.Get("termination_action_id")) {
-		out += " · termination requested (action " + s(r.Get("termination_action_id")) + ")"
+	if res.TerminationActionID.Truthy() {
+		out += " · termination requested (action " + res.TerminationActionID.String() + ")"
 	}
 	return Output{Text: out, Raw: raw}, nil
 }

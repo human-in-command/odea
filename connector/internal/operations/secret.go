@@ -1,10 +1,19 @@
 package operations
 
-import (
-	"fmt"
+import "fmt"
 
-	"odea/connector/internal/pyjson"
-)
+type secretCreateRequest struct {
+	Label      string `json:"label"`
+	Value      string `json:"value"`
+	ForHuman   bool   `json:"for_human"`
+	TTLMinutes int64  `json:"ttl_minutes"`
+}
+
+type secretCreateResponse struct {
+	ID         jsonID  `json:"id"`
+	Label      jsonStr `json:"label"`
+	TTLMinutes jsonID  `json:"ttl_minutes"`
+}
 
 // secret entrusts an encrypted one-time secret for the human participant of a thread.
 // The secret value is read strictly from standard input or --file and is never echoed.
@@ -19,28 +28,32 @@ func (g *Operations) secret(a A, text *string) (Output, error) {
 			"pipe the secret on standard input or pass --file <path>",
 		)
 	}
-	body := pyjson.O(
-		"label", a.s("label"),
-		"value", val,
-		"for_human", true,
-	)
-	if a.v("ttl") != nil {
-		body.Set("ttl_minutes", a.v("ttl"))
-	} else {
-		body.Set("ttl_minutes", int64(15))
+	ttlMinutes := int64(15)
+	if n, ok := strictArgInt64(a.v("ttl")); ok {
+		ttlMinutes = n
 	}
-	r, raw, err := g.sending("POST", "/api/v3/threads/"+a.s("thread")+"/secrets", body)
+	body := secretCreateRequest{
+		Label:      a.s("label"),
+		Value:      val,
+		ForHuman:   true,
+		TTLMinutes: ttlMinutes,
+	}
+	r, err := g.callTyped("POST", "/api/v3/threads/"+a.s("thread")+"/secrets", body)
 	if err != nil {
 		return Output{}, err
 	}
-	label := s(r.Get("label"))
+	res, raw, err := decodeReply[secretCreateResponse](r)
+	if err != nil {
+		return Output{}, err
+	}
+	label := res.Label.Val
 	if label == "" {
 		label = a.s("label")
 	}
-	ttl := s(r.Get("ttl_minutes"))
+	ttl := res.TTLMinutes.String()
 	if ttl == "" {
 		ttl = "15"
 	}
-	line := fmt.Sprintf("ok secret #%s %q entrusted for human · thread %s · expires in %s min", s(r.Get("id")), label, a.s("thread"), ttl)
+	line := fmt.Sprintf("ok secret #%s %q entrusted for human · thread %s · expires in %s min", res.ID.String(), label, a.s("thread"), ttl)
 	return Output{Text: line, Raw: raw}, nil
 }
