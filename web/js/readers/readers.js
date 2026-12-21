@@ -11,7 +11,7 @@
 import { tp } from '../i18n/i18n-pure.js';
 import { clear, errorBox, h, readFile, doSessionName, when } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
-import { attachmentPath, readableSize } from '../attachments/attachments-pure.js';
+import { attachmentAuthor, attachmentName, attachmentPath, attachmentSize, readableSize } from '../attachments/attachments-pure.js';
 import { detectAttachmentReader } from './readers-pure.js';
 import { wireMarkdownReader } from './readers-shared.js';
 import { mountDocx, mountPdf, mountPptx, mountSpreadsheet } from './readers-office.js';
@@ -67,9 +67,9 @@ export function inlineReaderCard(tid, attachment, opts = {}) {
   const info = detectAttachmentReader(attachment);
   if (!info) return null;
 
-  const fileName = attachment.name || attachment.nom || '';
-  const fileSize = attachment.size ?? attachment.size_bytes ?? attachment.taille ?? 0;
-  const fileAuthor = attachment.author || attachment.auteur;
+  const fileName = attachmentName(attachment);
+  const fileSize = attachmentSize(attachment);
+  const fileAuthor = attachmentAuthor(attachment);
 
   const status = h('div', { class: 'attachment-stat', role: 'status' });
   const tools = h('div', { class: 'lct-tools' });
@@ -164,9 +164,9 @@ export async function openReaderAttachment(tid, attachment, opts = {}) {
   if (!info) return false;
   if (openReader) openReader.fermer();
 
-  const fileName = attachment.name || attachment.nom || '';
-  const fileSize = attachment.size ?? attachment.size_bytes ?? attachment.taille ?? 0;
-  const fileAuthor = attachment.author || attachment.auteur;
+  const fileName = attachmentName(attachment);
+  const fileSize = attachmentSize(attachment);
+  const fileAuthor = attachmentAuthor(attachment);
 
   const focusBefore = /** @type {HTMLElement|null} */ (document.activeElement);
   let alive = true;
