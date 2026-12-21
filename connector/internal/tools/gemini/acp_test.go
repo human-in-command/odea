@@ -57,10 +57,37 @@ type memoryACPServer struct {
 	previousSteer    chan struct{}
 	closed           bool
 	receivedEnv      []string
-	newMCPServers    [][]any
-	resumedMCPs      [][]any
+	newMCPServers    [][]testMCPServer
+	resumedMCPs      [][]testMCPServer
 	closeS2CStream   func()
 }
+
+type testMCPHeader struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+type testMCPServer struct {
+	Name    string          `json:"name"`
+	Command string          `json:"command,omitempty"`
+	Type    string          `json:"type,omitempty"`
+	URL     string          `json:"url,omitempty"`
+	Headers []testMCPHeader `json:"headers,omitempty"`
+}
+
+type testRPCMsg struct {
+	JSONRPC string `json:"jsonrpc"`
+	ID      *int64 `json:"id,omitempty"`
+	Method  string `json:"method,omitempty"`
+	Params  any    `json:"params,omitempty"`
+	Result  any    `json:"result,omitempty"`
+	Error   *struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+	} `json:"error,omitempty"`
+}
+
+func rpcID(id int64) *int64 { return &id }
 
 func (s *memoryACPServer) plug(cfg acpConfig) (acpEngine, error) {
 	s.mu.Lock()
@@ -99,38 +126,49 @@ func (s *memoryACPServer) loop(r *bufio.Reader, w *io.PipeWriter) {
 		line, err := r.ReadBytes('\n')
 		if len(line) > 0 {
 			var req struct {
-				ID     int64          `json:"id"`
-				Method string         `json:"method"`
-				Params map[string]any `json:"params"`
+				ID     int64           `json:"id"`
+				Method string          `json:"method"`
+				Params json.RawMessage `json:"params"`
 			}
 			if json.Unmarshal(line, &req) == nil && req.Method != "" {
 				switch req.Method {
 				case "initialize":
-					write(map[string]any{
-						"jsonrpc": "2.0",
-						"id":      req.ID,
-						"result":  map[string]any{"protocolVersion": 1},
+					write(testRPCMsg{
+						JSONRPC: "2.0",
+						ID:      rpcID(req.ID),
+						Result: struct {
+							ProtocolVersion int `json:"protocolVersion"`
+						}{1},
 					})
 				case "session/new":
+					var p struct {
+						MCPServers []testMCPServer `json:"mcpServers"`
+					}
+					_ = json.Unmarshal(req.Params, &p)
 					s.mu.Lock()
-					if raw, ok := req.Params["mcpServers"].([]any); ok {
-						s.newMCPServers = append(s.newMCPServers, raw)
+					if p.MCPServers != nil {
+						s.newMCPServers = append(s.newMCPServers, p.MCPServers)
 					}
 					sid := s.createdSession
 					if sid == "" {
 						sid = "aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb"
 					}
 					s.mu.Unlock()
-					write(map[string]any{
-						"jsonrpc": "2.0",
-						"id":      req.ID,
-						"result":  map[string]any{"sessionId": sid},
+					write(testRPCMsg{
+						JSONRPC: "2.0",
+						ID:      rpcID(req.ID),
+						Result:  acpSessionResult{SessionID: sid},
 					})
 				case "session/resume":
-					sid, _ := req.Params["sessionId"].(string)
+					var p struct {
+						SessionID  string          `json:"sessionId"`
+						MCPServers []testMCPServer `json:"mcpServers"`
+					}
+					_ = json.Unmarshal(req.Params, &p)
+					sid := p.SessionID
 					s.mu.Lock()
-					if raw, ok := req.Params["mcpServers"].([]any); ok {
-						s.resumedMCPs = append(s.resumedMCPs, raw)
+					if p.MCPServers != nil {
+						s.resumedMCPs = append(s.resumedMCPs, p.MCPServers)
 					}
 					inc := s.unknownOnes[sid]
 					if !inc {
@@ -138,38 +176,46 @@ func (s *memoryACPServer) loop(r *bufio.Reader, w *io.PipeWriter) {
 					}
 					s.mu.Unlock()
 					if inc {
-						write(map[string]any{
-							"jsonrpc": "2.0",
-							"id":      req.ID,
-							"error":   map[string]any{"code": -32603, "message": "Failed to read session " + sid},
+						write(testRPCMsg{
+							JSONRPC: "2.0",
+							ID:      rpcID(req.ID),
+							Error: &struct {
+								Code    int    `json:"code"`
+								Message string `json:"message"`
+							}{Code: -32603, Message: "Failed to read session " + sid},
 						})
 					} else {
-						write(map[string]any{
-							"jsonrpc": "2.0",
-							"id":      req.ID,
-							"result":  map[string]any{"sessionId": sid},
+						write(testRPCMsg{
+							JSONRPC: "2.0",
+							ID:      rpcID(req.ID),
+							Result:  acpSessionResult{SessionID: sid},
 						})
 					}
 				case "session/set_model":
-					mid, _ := req.Params["modelId"].(string)
+					var p acpSetModelParams
+					_ = json.Unmarshal(req.Params, &p)
+					mid := p.ModelID
 					s.mu.Lock()
 					s.placedModels = append(s.placedModels, mid)
 					s.mu.Unlock()
 					if mid == "modele-inconnu" {
-						write(map[string]any{
-							"jsonrpc": "2.0",
-							"id":      req.ID,
-							"error":   map[string]any{"code": -32602, "message": "Unknown model ID: " + mid},
+						write(testRPCMsg{
+							JSONRPC: "2.0",
+							ID:      rpcID(req.ID),
+							Error: &struct {
+								Code    int    `json:"code"`
+								Message string `json:"message"`
+							}{Code: -32602, Message: "Unknown model ID: " + mid},
 						})
 					} else {
-						write(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": map[string]any{}})
+						write(testRPCMsg{JSONRPC: "2.0", ID: rpcID(req.ID), Result: struct{}{}})
 					}
 				case "session/prompt":
+					var p acpPromptParams
+					_ = json.Unmarshal(req.Params, &p)
 					var txt string
-					if pr, ok := req.Params["prompt"].([]any); ok && len(pr) > 0 {
-						if m, ok := pr[0].(map[string]any); ok {
-							txt, _ = m["text"].(string)
-						}
+					if len(p.Prompt) > 0 {
+						txt = p.Prompt[0].Text
 					}
 					s.mu.Lock()
 					s.prompts = append(s.prompts, txt)
@@ -202,33 +248,54 @@ func (s *memoryACPServer) loop(r *bufio.Reader, w *io.PipeWriter) {
 					}
 					if fnErr != nil {
 						if er := fnErr(num, txt); er != nil {
-							write(map[string]any{
-								"jsonrpc": "2.0",
-								"id":      req.ID,
-								"error":   map[string]any{"code": er.Code, "message": er.Message},
+							write(testRPCMsg{
+								JSONRPC: "2.0",
+								ID:      rpcID(req.ID),
+								Error: &struct {
+									Code    int    `json:"code"`
+									Message string `json:"message"`
+								}{Code: er.Code, Message: er.Message},
 							})
 							continue
 						}
 					}
 
 					go func(reqID int64, n int64, blk, bgWaiting, mySteer chan struct{}, errSteer *acpRPCError) {
-						write(map[string]any{
-							"jsonrpc": "2.0",
-							"method":  "session/update",
-							"params": map[string]any{
-								"update": map[string]any{"sessionUpdate": "usage_update", "used": 12000 + n*500, "size": 1048576},
+						write(testRPCMsg{
+							JSONRPC: "2.0",
+							Method:  "session/update",
+							Params: struct {
+								Update struct {
+									SessionUpdate string `json:"sessionUpdate"`
+									Used          int64  `json:"used"`
+									Size          int64  `json:"size"`
+								} `json:"update"`
+							}{
+								Update: struct {
+									SessionUpdate string `json:"sessionUpdate"`
+									Used          int64  `json:"used"`
+									Size          int64  `json:"size"`
+								}{SessionUpdate: "usage_update", Used: 12000 + n*500, Size: 1048576},
 							},
 						})
 						if blk != nil {
 							<-blk
 						}
-						write(map[string]any{
-							"jsonrpc": "2.0",
-							"method":  "session/update",
-							"params": map[string]any{
-								"update": map[string]any{
-									"sessionUpdate": "agent_message_chunk",
-									"content":       map[string]any{"type": "text", "text": "Terminé."},
+						write(testRPCMsg{
+							JSONRPC: "2.0",
+							Method:  "session/update",
+							Params: struct {
+								Update struct {
+									SessionUpdate string        `json:"sessionUpdate"`
+									Content       acpPromptPart `json:"content"`
+								} `json:"update"`
+							}{
+								Update: struct {
+									SessionUpdate string        `json:"sessionUpdate"`
+									Content       acpPromptPart `json:"content"`
+								}{
+									SessionUpdate: "agent_message_chunk",
+									Content:       acpPromptPart{Type: "text", Text: "Terminé."},
 								},
 							},
 						})
@@ -241,24 +308,30 @@ func (s *memoryACPServer) loop(r *bufio.Reader, w *io.PipeWriter) {
 							}
 						}
 						if yielded && errSteer != nil {
-							write(map[string]any{
-								"jsonrpc": "2.0",
-								"id":      reqID,
-								"error":   map[string]any{"code": errSteer.Code, "message": errSteer.Message},
+							write(testRPCMsg{
+								JSONRPC: "2.0",
+								ID:      rpcID(reqID),
+								Error: &struct {
+									Code    int    `json:"code"`
+									Message string `json:"message"`
+								}{Code: errSteer.Code, Message: errSteer.Message},
 							})
 							return
 						}
-						write(map[string]any{
-							"jsonrpc": "2.0",
-							"id":      reqID,
-							"result": map[string]any{
-								"stopReason": "end_turn",
-								"usage": map[string]any{
-									"inputTokens":       2000,
-									"outputTokens":      100,
-									"thoughtTokens":     50,
-									"cachedReadTokens":  8000,
-									"cachedWriteTokens": 0,
+						write(testRPCMsg{
+							JSONRPC: "2.0",
+							ID:      rpcID(reqID),
+							Result: struct {
+								StopReason string         `json:"stopReason"`
+								Usage      acpPromptUsage `json:"usage"`
+							}{
+								StopReason: "end_turn",
+								Usage: acpPromptUsage{
+									InputTokens:       2000,
+									OutputTokens:      100,
+									ThoughtTokens:     50,
+									CachedReadTokens:  8000,
+									CachedWriteTokens: 0,
 								},
 							},
 						})
