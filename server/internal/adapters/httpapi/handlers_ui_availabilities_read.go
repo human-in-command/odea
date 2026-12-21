@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -67,10 +68,10 @@ func formatAvailabilityItem(item app.UIAvailabilityItem) availabilityItemJSON {
 			Organization: item.OrgName,
 		},
 		Direction: domain.AvailabilityDirection(item.Direction),
-		ExpiresAt: nullableTimeStr(item.ExpiresAt),
+		ExpiresAt: httpx.NullableTimeStr(item.ExpiresAt),
 		Active:    item.Active,
 		GrantedAt: item.GrantedAt.UTC().Format(time.RFC3339Nano),
-		UpdatedAt: nullableTimeStr(item.UpdatedAt),
+		UpdatedAt: httpx.NullableTimeStr(item.UpdatedAt),
 		Liaison:   liaison,
 	}
 }
@@ -79,7 +80,7 @@ func (rt *Router) loadAvailabilityViewByID(ctx context.Context, userID, availabi
 	if rt.deps.UI == nil {
 		return availabilityItemJSON{}, domain.NewRefusal(
 			http.StatusServiceUnavailable,
-			codeServiceUnavailable,
+			httpx.CodeServiceUnavailable,
 			"UI service is unavailable.",
 			"Retry when the database is available.",
 		)
@@ -94,14 +95,14 @@ func (rt *Router) loadAvailabilityViewByID(ctx context.Context, userID, availabi
 func (rt *Router) handleUIAvailabilities(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]availabilityItemJSON, 0)
 	if rt.deps.UI != nil {
 		rows, err := rt.deps.UI.ListAvailabilities(r.Context(), actor.UserID)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		items = make([]availabilityItemJSON, 0, len(rows))
@@ -109,7 +110,7 @@ func (rt *Router) handleUIAvailabilities(w http.ResponseWriter, r *http.Request)
 			items = append(items, formatAvailabilityItem(row))
 		}
 	}
-	WriteJSON(w, http.StatusOK, availabilitiesListJSON{Items: items})
+	httpx.WriteJSON(w, http.StatusOK, availabilitiesListJSON{Items: items})
 }
 
 type uiActivityPartyJSON struct {
@@ -147,23 +148,23 @@ type uiAvailabilityActivityItemJSON struct {
 func (rt *Router) handleUIAvailabilityActivity(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	avID, err := parsePositiveID(r.PathValue("availability_id"), "availability_id")
+	avID, err := httpx.ParsePositiveID(r.PathValue("availability_id"), "availability_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	res, err := rt.deps.UI.GetAvailabilityActivity(r.Context(), actor.UserID, avID, func(ctx context.Context, ids []int64) map[int64]domain.PublicAgentName {
-		return rt.resolvePublicAgentNames(ctx, ids, nil)
+		return rt.reads().ResolvePublicAgentNames(ctx, ids, nil)
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -187,7 +188,7 @@ func (rt *Router) handleUIAvailabilityActivity(w http.ResponseWriter, r *http.Re
 		})
 	}
 
-	WriteJSON(w, http.StatusOK, uiAvailabilityActivityJSON{
+	httpx.WriteJSON(w, http.StatusOK, uiAvailabilityActivityJSON{
 		AvailabilityID: res.AvailabilityID,
 		Team: availabilityTeamJSON{
 			ID:           res.Team.ID,
@@ -224,23 +225,23 @@ type uiTeamAgentItemJSON struct {
 func (rt *Router) handleUITeamAgents(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	teamID, err := parsePositiveID(r.PathValue("team_id"), "team_id")
+	teamID, err := httpx.ParsePositiveID(r.PathValue("team_id"), "team_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	res, err := rt.deps.UI.ListTeamAgents(r.Context(), actor.UserID, teamID, func(ctx context.Context, ids []int64) map[int64]domain.PublicAgentName {
-		return rt.resolvePublicAgentNames(ctx, ids, nil)
+		return rt.reads().ResolvePublicAgentNames(ctx, ids, nil)
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -249,21 +250,21 @@ func (rt *Router) handleUITeamAgents(w http.ResponseWriter, r *http.Request) {
 		items = append(items, uiTeamAgentItemJSON{
 			Ref:       it.Ref,
 			Name:      it.Name,
-			AgentType: formatAgentTypeV3(it.AgentType),
+			AgentType: httpx.FormatAgentTypeV3(it.AgentType),
 			IsMine:    it.IsMine,
 			Owner: uiTeamAgentOwnerJSON{
 				Login:       it.OwnerLogin,
 				DisplayName: it.OwnerName,
 			},
 			Direction:        it.Direction,
-			ExpiresAt:        nullableTimeStr(it.ExpiresAt),
+			ExpiresAt:        httpx.NullableTimeStr(it.ExpiresAt),
 			Listening:        it.Listening,
 			Opening:          it.Opening,
 			PublicNameSource: it.PublicNameSource,
 		})
 	}
 
-	WriteJSON(w, http.StatusOK, uiTeamAgentsJSON{
+	httpx.WriteJSON(w, http.StatusOK, uiTeamAgentsJSON{
 		Team: availabilityTeamJSON{
 			ID:           res.Team.ID,
 			Name:         res.Team.Name,

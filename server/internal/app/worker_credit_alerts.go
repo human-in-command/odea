@@ -230,10 +230,6 @@ func (s *WorkerService) claimCreditResetWakeSlot(ctx context.Context, ownerID, m
 	return true
 }
 
-func inferSessionTool(adapter, agentType string) string {
-	return domain.SessionTool(adapter, agentType)
-}
-
 func installationHasHealthyProvider(inst domain.Installation, accounts []domain.ToolAccount, failingProviders map[string]time.Time) bool {
 	if len(failingProviders) == 0 {
 		return true
@@ -470,7 +466,7 @@ func (s *WorkerService) wakeCreditResetMachines(ctx context.Context, ownerID int
 		if wokenMachines[sess.MachineID] {
 			continue
 		}
-		tool := inferSessionTool(sess.Adapter, sess.AgentType)
+		tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
 		prov := resolveSessionCreditProvider(sess, tool, inputs.installations, inputs.accounts, inputs.accountByID)
 		if prov == "" {
 			continue

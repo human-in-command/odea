@@ -11,19 +11,19 @@ import { $, $$, clear, h, HUMAN_TYPE } from './core/core.js';
 import { attachmentsZone, wireRepo } from './attachments.js';
 import { pendingAttachments, readableSize, SIZE_MAX } from './attachments-pure.js';
 import { forAgents, forPicker, forTargets, forValue, lengthWarning, loadPresets,
-  presetsBus, zoneEmojis } from './composer.js';
-import { messageLimitErrorText, messageTooLong } from './message-length-pure.js';
+  presetsBus, zoneEmojis } from './composer/composer.js';
+import { messageLimitErrorText, messageTooLong } from './composer/message-length-pure.js';
 import { ptPost } from './for-you.js';
 import { t as tr } from './i18n/i18n.js';
 import { noticeText, tp } from './i18n/i18n-pure.js';
-import { authorName, messageEl, msgsById, renderMermaid } from './messages.js';
-import { presetsPanel } from './presets-ui.js';
+import { authorName, messageEl, msgsById, renderMermaid } from './messages/messages.js';
+import { presetsPanel } from './composer/presets-ui.js';
 import { excerpt, passageOf, QUOTABLE_SELECTOR, quickReplyState, resolveReplyTarget,
-  withQuote } from './quote-pure.js';
-import { zoneSecret } from './secret.js';
+  withQuote } from './composer/quote-pure.js';
+import { zoneSecret } from './messages/secret.js';
 import { clearDraftAfter, createLocalMessage, rowSignature, shortcutFor,
-  shortcutRow } from './shortcuts-pure.js';
-import { sketchZone } from './sketch.js';
+  shortcutRow } from './composer/shortcuts-pure.js';
+import { sketchZone } from './composer/sketch.js';
 import { onAnswer } from './viewer.js';
 import { getHumanHandle, ic, keepThread, threadDraft } from './thread-prefs.js';
 

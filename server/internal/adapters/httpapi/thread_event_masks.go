@@ -1,14 +1,15 @@
 package httpapi
 
 import (
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
 // sanitizeSystemEventDataWithMasks names the agents of a line's event data field
 // by field: the same handle can stand twice through two sessions of one agent,
 // and each field reads the role of its own session (#943).
-func sanitizeSystemEventDataWithMasks(data eventData, masks []domain.AgentTextMask) eventData {
-	return eventData(sanitizeSystemEventObject(data, masks, ""))
+func sanitizeSystemEventDataWithMasks(data httpx.EventData, masks []domain.AgentTextMask) httpx.EventData {
+	return httpx.EventData(sanitizeSystemEventObject(data, masks, ""))
 }
 
 // sanitizeSystemEventObject walks an object of the event data; a nested field is

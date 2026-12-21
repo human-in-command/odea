@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -426,13 +427,13 @@ func (s *OrchestrationService) attachSpawnedSessionByKeyAfterResult(ctx context.
 // completing terminate action carries a valid written end_reason so a bad
 // action is refused without marking it done.
 func (s *OrchestrationService) validatedTerminateEndReason(act domain.Action, state string) (apiv3.SessionEndReason, error) {
-	if !isTerminateActionType(act.Type) || state != domain.ActionStateDone || s.sessions == nil {
+	if !domain.IsTerminateActionType(act.Type) || state != domain.ActionStateDone || s.sessions == nil {
 		return "", nil
 	}
 	if terminateResultSessionID(act) <= 0 {
 		return "", nil
 	}
-	return terminateActionEndReason(act)
+	return shared.TerminateActionEndReason(act)
 }
 
 // closeTerminatedSessionInTx marks the target session as ended inside the

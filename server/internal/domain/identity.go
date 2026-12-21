@@ -105,6 +105,20 @@ func (a Actor) Handle() string {
 	return ""
 }
 
+// ActorAuthorLabel returns the canonical display author label for an actor.
+func ActorAuthorLabel(actor Actor) string {
+	if h := actor.Handle(); h != "" {
+		return h
+	}
+	if actor.UserLogin != "" {
+		return FormatHumanHandle(actor.UserLogin)
+	}
+	if actor.MachineName != "" {
+		return actor.MachineName
+	}
+	return "system"
+}
+
 // User is a human account on the Odea platform.
 type User struct {
 	ID            int64

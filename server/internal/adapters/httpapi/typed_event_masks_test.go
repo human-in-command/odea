@@ -1,26 +1,27 @@
 package httpapi
 
-// The typed JSON of EncodeThreadEvent (#1163) names agents in nested objects
-// (actor, handoff, wake_fail, credit...): a reader who may not read the agent
-// must read none of its handle, bare name, machine or role, whatever event
-// carries them.
-
 import (
 	"encoding/json"
 	"strings"
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
+// The typed JSON of EncodeThreadEvent (#1163) names agents in nested objects
+// (actor, handoff, wake_fail, credit...): a reader who may not read the agent
+// must read none of its handle, bare name, machine or role, whatever event
+// carries them.
+
 // readTypedLine reads a line the way applyEvent does: normalized, then masked.
-func readTypedLine(t *testing.T, ev domain.ThreadEvent, content string, viewer int64, roles map[int64]string, idents ...agentIdentityRow) (string, string) {
+func readTypedLine(t *testing.T, ev domain.ThreadEvent, content string, viewer int64, roles map[int64]string, idents ...httpx.AgentIdentityRow) (string, string) {
 	t.Helper()
 	kind, raw, err := domain.EncodeThreadEvent(ev)
 	if err != nil {
 		t.Fatalf("encode %T: %v", ev, err)
 	}
-	agentsMap := make(map[int64]agentIdentityRow, len(idents))
+	agentsMap := make(map[int64]httpx.AgentIdentityRow, len(idents))
 	for _, ident := range idents {
 		agentsMap[ident.AgentID] = ident
 	}
@@ -30,7 +31,7 @@ func readTypedLine(t *testing.T, ev domain.ThreadEvent, content string, viewer i
 	if err := json.Unmarshal(raw, &stored); err != nil {
 		t.Fatal(err)
 	}
-	_, data := normalizeSystemEvent(m.Event, stored, content, "")
+	_, data := httpx.NormalizeSystemEvent(m.Event, stored, content, "")
 	out, err := json.Marshal(sanitizeSystemEventDataWithMasks(data, masks))
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +41,7 @@ func readTypedLine(t *testing.T, ev domain.ThreadEvent, content string, viewer i
 
 func TestTypedEventsLeakNoMaskedAgentName(t *testing.T) {
 	const entrantSess, inviterSess = int64(51), int64(52)
-	inviter := agentIdentityRow{AgentID: 8, Handle: "alice@pc", Name: "alice", Machine: "pc", AgentType: "claude-code", PublicName: "Alice · Claude Code", OwnerUserID: 42}
+	inviter := httpx.AgentIdentityRow{AgentID: 8, Handle: "alice@pc", Name: "alice", Machine: "pc", AgentType: "claude-code", PublicName: "Alice · Claude Code", OwnerUserID: 42}
 	actor := domain.EventActor{Kind: domain.EventActorAgent, Name: "alice@pc"}
 	roles := map[int64]string{entrantSess: lineRole, inviterSess: "PO Odea"}
 	cases := []struct {
@@ -76,7 +77,7 @@ func TestTypedEventsLeakNoMaskedAgentName(t *testing.T) {
 
 func TestTypedInviteLineNamesBothSidesForTheOwner(t *testing.T) {
 	const entrantSess, inviterSess = int64(51), int64(52)
-	inviter := agentIdentityRow{AgentID: 8, Handle: "alice@pc", Name: "alice", Machine: "pc", AgentType: "claude-code", PublicName: "Alice · Claude Code", OwnerUserID: 42}
+	inviter := httpx.AgentIdentityRow{AgentID: 8, Handle: "alice@pc", Name: "alice", Machine: "pc", AgentType: "claude-code", PublicName: "Alice · Claude Code", OwnerUserID: 42}
 	ev := domain.InvitedEvent{
 		Actor: domain.EventActor{Kind: domain.EventActorAgent, Name: "alice@pc"}, Cause: domain.InviteCauseRequested, Invitee: lineHandle,
 		AgentID: 7, SessionID: entrantSess, ByAgentID: 8, BySessionID: inviterSess,

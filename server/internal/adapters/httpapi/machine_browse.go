@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -66,21 +67,21 @@ type browseTarget struct {
 func (rt *Router) handleUIMachinesBrowse(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.UI == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("database pool not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("database pool not configured"))
 		return
 	}
 	var body machineBrowseRequest
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	machineName := strings.TrimSpace(body.Machine)
 	if machineName == "" {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Machine name is required.",
 			"Specify the target machine name.",
@@ -90,12 +91,12 @@ func (rt *Router) handleUIMachinesBrowse(w http.ResponseWriter, r *http.Request)
 	}
 	target, err := rt.loadBrowseTarget(r.Context(), actor, machineName, strings.TrimSpace(body.Tool))
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	actionID, err := rt.requestBrowseAction(r.Context(), actor, body, machineName, target)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	state, resultRaw, cancelled, err := rt.awaitBrowseAction(r.Context(), actionID, browseWait(body.WaitMS))
@@ -103,16 +104,16 @@ func (rt *Router) handleUIMachinesBrowse(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	resMap, err := rt.settleBrowseResult(r.Context(), state, resultRaw, actionID, machineName)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	entries := rawEntriesOrEmpty(resMap["entries"])
-	WriteJSON(w, http.StatusOK, machineBrowseResponse{
+	httpx.WriteJSON(w, http.StatusOK, machineBrowseResponse{
 		ActionID:   actionID,
 		Entries:    entries,
 		Machine:    machineName,

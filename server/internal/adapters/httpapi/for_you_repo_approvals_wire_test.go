@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -33,7 +34,7 @@ func TestForYouUnapprovedRepoWireUnchanged(t *testing.T) {
 			"name":         c.Name,
 			"tools":        tools,
 			"requested_at": reqAtVal,
-			"spaces":       nonNilStrings(spaceSet.Keys),
+			"spaces":       httpx.NonNilStrings(spaceSet.Keys),
 			"all_spaces":   spaceSet.AllSpaces,
 		}
 	}

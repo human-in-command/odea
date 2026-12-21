@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -26,7 +27,7 @@ func (s *OrchestrationService) terminateSessionWithReason(ctx context.Context, a
 		return domain.Action{}, err
 	}
 	now := s.clock.Now().UTC()
-	tool := inferSessionTool(sess.Adapter, sess.AgentType)
+	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
 	termCtx := s.terminationContextFor(ctx, actor, sess)
 	actorLineage, launchRequesterIDs := s.terminationLineageRequesters(ctx, actor, sess, termCtx.spawnAct)
 	if err := checkTerminationLauncher(actor, sess, actorLineage, launchRequesterIDs); err != nil {
@@ -454,7 +455,7 @@ func (s *OrchestrationService) EndSleepingSession(ctx context.Context, sessionID
 }
 
 func (s *OrchestrationService) queueTerminateAction(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, tool, reason string, endReason apiv3.SessionEndReason, now time.Time, termCtx terminationContext) (domain.Action, error) {
-	paramsJSON, err := marshalTerminateActionParams(terminatePayloadInput{
+	paramsJSON, err := shared.MarshalTerminateActionParams(shared.TerminatePayloadInput{
 		MachineID:  sess.MachineID,
 		SessionID:  sess.ID,
 		Tool:       tool,

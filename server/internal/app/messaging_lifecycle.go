@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -118,7 +119,7 @@ func (s *MessagingService) applyThreadGoal(
 		th = loaded
 		goalAgentID = causedByAgent
 		goalSessionID = ident.sessionID
-		goalOwnerID = resolveOwnerID(loaded.OwnerUserID, actor.UserID)
+		goalOwnerID = shared.ResolveOwnerID(loaded.OwnerUserID, actor.UserID)
 		res = domain.ThreadGoalResult{
 			ThreadID:        loaded.ID,
 			Subject:         loaded.Subject,
@@ -142,7 +143,7 @@ func (s *MessagingService) applyThreadGoal(
 	if res.Confirmed {
 		origin = "confirm_goal"
 	}
-	recordGoalConduct(ctx, s.conductRepo, s.logger, res.ThreadID, res.Goal, res.Confirmed, origin, goalAgentID, goalSessionID, goalOwnerID, now)
+	shared.RecordGoalConduct(ctx, s.conductRepo, s.logger, res.ThreadID, res.Goal, res.Confirmed, origin, goalAgentID, goalSessionID, goalOwnerID, now)
 	return res, nil
 }
 
@@ -228,7 +229,7 @@ func (s *MessagingService) CloseThread(ctx context.Context, actor domain.Actor, 
 	now := s.clock.Now().UTC()
 	closed, parts, notifyMach, notifyUsers, threadOwnerID, err := s.closeThreadInTx(ctx, actor, in, now)
 	if err != nil {
-		recordConductGuardrailBlock(ctx, s.conductRepo, s.logger, actor, in.ThreadID, threadOwnerID, "close_thread", now, err)
+		shared.RecordConductGuardrailBlock(ctx, s.conductRepo, s.logger, actor, in.ThreadID, threadOwnerID, "close_thread", now, err)
 		return domain.ThreadDetail{}, err
 	}
 	s.publishThreadEvent(ctx, closed, notifyMach, notifyUsers, "thread_state_changed", map[string]any{

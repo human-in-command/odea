@@ -120,7 +120,7 @@ func TestGoalEndpointsReturnNonBlockingHint(t *testing.T) {
 	router := NewRouter(Dependencies{
 		Version:    "test-goal-hint",
 		Logger:     logger,
-		DB:         pool,
+		DBReady:    true,
 		Auth:       authSvc,
 		Enrollment: enrSvc,
 		Machines:   machSvc,

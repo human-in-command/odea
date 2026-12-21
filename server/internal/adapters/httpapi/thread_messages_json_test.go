@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -22,11 +23,11 @@ func messagesPageFixture() (*messagesPageData, []domain.Message, domain.Actor) {
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 	own, foreign := int64(11), int64(12)
 	sess := int64(21)
-	agents := map[int64]agentIdentityRow{
+	agents := map[int64]httpx.AgentIdentityRow{
 		own:     {AgentID: own, Handle: "a@m1", Name: "a", Machine: "m1", AgentType: "claude", Repo: "odea", OwnerUserID: 1},
 		foreign: {AgentID: foreign, Handle: "x@m9", Name: "x", Machine: "m9", AgentType: "codex", PublicName: "Pub", PublicNameSource: "agent", OwnerUserID: 2},
 	}
-	sessions := map[int64]sessionRuntimeRow{sess: {code: "k3", role: "lead"}}
+	sessions := map[int64]httpx.SessionRuntimeRow{sess: {Code: "k3", Role: "lead"}}
 	d := &messagesPageData{
 		agentsMap: agents, sessMap: sessions,
 		extras: map[int64]messageExtra{

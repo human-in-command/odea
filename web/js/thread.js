@@ -16,10 +16,10 @@ import { anchorFromHash, oldestThreadMessageId, sameThreadAnchorAction } from '.
 import { loadDocuments } from './documents.js';
 import { goalCardSig } from './goal-pure.js';
 import { tp } from './i18n/i18n-pure.js';
-import { clearMsgsById, loadMessages, msgsById, recordParticipation, renderMermaid } from './messages.js';
+import { clearMsgsById, loadMessages, msgsById, recordParticipation, renderMermaid } from './messages/messages.js';
 import { atBottom, isHidden, newOnesLabel, visibilityLine, whoLabel } from './one-to-one-thread-pure.js';
 import { peopleCard, readListening } from './participants.js';
-import { readHumanSecretsThread, setHumanSecretsThread, threadSecretsZone } from './secret.js';
+import { readHumanSecretsThread, setHumanSecretsThread, threadSecretsZone } from './messages/secret.js';
 import { threadId } from './shell/state.js';
 import { panelGateway } from './thread-gateway.js';
 import { readPermissionsThread, setPermissionsThread, threadPermissionsZone } from './thread-permission.js';

@@ -65,10 +65,11 @@ func TestUIUsageReasoningBreakdownIntegration(t *testing.T) {
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     eph,
 		Version:       "test",
 		Logger:        logger,
 		Clock:         clk,
-		DB:            pool,
+		DBReady:       true,
 		EventBus:      bus,
 		Auth:          authSvc,
 		Machines:      machSvc,

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -59,12 +60,12 @@ type adminThreadRenamedJSON struct {
 func (rt *Router) handleAdminCloseThread(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -72,8 +73,8 @@ func (rt *Router) handleAdminCloseThread(w http.ResponseWriter, r *http.Request)
 		Confirm    bool   `json:"confirm"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
@@ -85,7 +86,7 @@ func (rt *Router) handleAdminCloseThread(w http.ResponseWriter, r *http.Request)
 		return id, err
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if len(res.Pending) > 0 {
@@ -96,7 +97,7 @@ func (rt *Router) handleAdminCloseThread(w http.ResponseWriter, r *http.Request)
 				Recipients: item.Recipients,
 			})
 		}
-		WriteJSON(w, http.StatusConflict, adminThreadClosePendingJSON{
+		httpx.WriteJSON(w, http.StatusConflict, adminThreadClosePendingJSON{
 			Error:   string(apiv3.CodePendingRequests),
 			Message: fmt.Sprintf("This thread still has %d open request(s).", len(pendingList)),
 			Hint:    "Resolve the open requests first or retry with confirm=true.",
@@ -106,7 +107,7 @@ func (rt *Router) handleAdminCloseThread(w http.ResponseWriter, r *http.Request)
 	}
 
 	rt.publishUIEvent(r.Context(), "message.created", threadID, messageCreatedEventJSON{ThreadID: threadID, MessageID: res.SystemMessageID})
-	WriteJSON(w, http.StatusOK, adminThreadClosedJSON{
+	httpx.WriteJSON(w, http.StatusOK, adminThreadClosedJSON{
 		ID:              res.ThreadID,
 		Subject:         res.Subject,
 		Goal:            res.Goal,
@@ -121,20 +122,20 @@ func (rt *Router) handleAdminCloseThread(w http.ResponseWriter, r *http.Request)
 func (rt *Router) handleAdminReopenThread(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Reason string `json:"reason"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
@@ -143,12 +144,12 @@ func (rt *Router) handleAdminReopenThread(w http.ResponseWriter, r *http.Request
 	}
 	res, err := rt.deps.UI.AdminReopenThread(r.Context(), actor, threadID, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	rt.publishUIEvent(r.Context(), "message.created", threadID, messageCreatedEventJSON{ThreadID: threadID, MessageID: res.SystemMessageID})
-	WriteJSON(w, http.StatusOK, adminThreadReopenedJSON{
+	httpx.WriteJSON(w, http.StatusOK, adminThreadReopenedJSON{
 		ID:              res.ThreadID,
 		Subject:         res.Subject,
 		Goal:            res.Goal,
@@ -161,19 +162,19 @@ func (rt *Router) handleAdminReopenThread(w http.ResponseWriter, r *http.Request
 func (rt *Router) handleAdminRenameThread(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Subject string `json:"subject"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -181,11 +182,11 @@ func (rt *Router) handleAdminRenameThread(w http.ResponseWriter, r *http.Request
 	}
 	res, err := rt.deps.UI.AdminRenameThread(r.Context(), actor, threadID, body.Subject)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !res.Renamed {
-		WriteJSON(w, http.StatusOK, adminThreadRenamedJSON{
+		httpx.WriteJSON(w, http.StatusOK, adminThreadRenamedJSON{
 			ID:      res.ThreadID,
 			Subject: res.Subject,
 			Goal:    res.Goal,
@@ -197,7 +198,7 @@ func (rt *Router) handleAdminRenameThread(w http.ResponseWriter, r *http.Request
 
 	rt.publishUIEvent(r.Context(), "message.created", threadID, messageCreatedEventJSON{ThreadID: threadID, MessageID: res.SystemMessageID})
 	systemMessageID := res.SystemMessageID
-	WriteJSON(w, http.StatusOK, adminThreadRenamedJSON{
+	httpx.WriteJSON(w, http.StatusOK, adminThreadRenamedJSON{
 		ID:              res.ThreadID,
 		Subject:         res.Subject,
 		Goal:            res.Goal,

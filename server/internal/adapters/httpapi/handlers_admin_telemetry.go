@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -79,7 +80,7 @@ func (rt *Router) registerAdminTelemetryRoutes() {
 }
 
 func (rt *Router) requirePlatformAdmin(r *http.Request) (domain.Actor, error) {
-	actor, ok := ActorFromContext(r.Context())
+	actor, ok := httpx.ActorFromContext(r.Context())
 	if !ok || !actor.IsAuthenticated() {
 		return domain.Actor{}, domain.Unauthorized(apiv3.CodeMissingToken, "Authentication is required for this endpoint.", "Sign in as a platform administrator and retry.")
 	}
@@ -106,18 +107,18 @@ func actorFeedbackHandle(actor domain.Actor) string {
 }
 
 func (rt *Router) handleCreateFeedback(w http.ResponseWriter, r *http.Request) {
-	actor, ok := ActorFromContext(r.Context())
+	actor, ok := httpx.ActorFromContext(r.Context())
 	if !ok || !actor.IsAuthenticated() {
-		WriteError(w, r, rt.deps.Logger, domain.Unauthorized(apiv3.CodeMissingToken, "Authentication is required to submit feedback.", "Authenticate with a session, machine, or operator credential and retry."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Unauthorized(apiv3.CodeMissingToken, "Authentication is required to submit feedback.", "Authenticate with a session, machine, or operator credential and retry."))
 		return
 	}
 	if rt.deps.Auth == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("auth service is not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("auth service is not configured"))
 		return
 	}
 	var req createFeedbackRequest
-	if err := DecodeJSON(w, r, &req, 64<<10); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &req, 64<<10); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var ownerUserID, sessionID *int64
@@ -134,64 +135,64 @@ func (rt *Router) handleCreateFeedback(w http.ResponseWriter, r *http.Request) {
 		Category: req.Category, Title: req.Title, Detail: req.Detail, Command: req.Command, ThreadID: req.ThreadID,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, feedbackRowToJSON(row))
+	httpx.WriteJSON(w, http.StatusCreated, feedbackRowToJSON(row))
 }
 
 func (rt *Router) handleAdminListFeedback(w http.ResponseWriter, r *http.Request) {
 	if _, err := rt.requirePlatformAdmin(r); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Auth == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("auth service is not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("auth service is not configured"))
 		return
 	}
 	rows, err := rt.deps.Auth.ListAgentFeedback(r.Context(), r.URL.Query().Get("status"), r.URL.Query().Get("limit"))
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]agentFeedbackItem, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, feedbackRowToJSON(row))
 	}
-	WriteJSON(w, http.StatusOK, adminFeedbackListJSON{Items: items, Count: len(items)})
+	httpx.WriteJSON(w, http.StatusOK, adminFeedbackListJSON{Items: items, Count: len(items)})
 }
 
 func (rt *Router) handleAdminPatchFeedback(w http.ResponseWriter, r *http.Request) {
 	if _, err := rt.requirePlatformAdmin(r); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Auth == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("auth service is not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("auth service is not configured"))
 		return
 	}
 	id, err := strconv.ParseInt(strings.TrimSpace(r.PathValue("id")), 10, 64)
 	if err != nil || id <= 0 {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Path parameter 'id' must be a positive integer.", "Pass a valid feedback ID."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Path parameter 'id' must be a positive integer.", "Pass a valid feedback ID."))
 		return
 	}
 	var req patchFeedbackRequest
-	if err := DecodeJSON(w, r, &req, 32<<10); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &req, 32<<10); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	row, err := rt.deps.Auth.UpdateAgentFeedback(r.Context(), app.UpdateAgentFeedbackInput{ID: id, Status: req.Status, TriageNote: req.TriageNote})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, feedbackRowToJSON(row))
+	httpx.WriteJSON(w, http.StatusOK, feedbackRowToJSON(row))
 }
 
 func (rt *Router) handleAdminFunctionalTelemetry(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requirePlatformAdmin(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -206,7 +207,7 @@ func (rt *Router) handleAdminFunctionalTelemetry(w http.ResponseWriter, r *http.
 	conduct := rt.queryConductTelemetry(ctx, actor.UserID, now)
 	commands := rt.queryCommandUsage(ctx, actor.UserID, now)
 
-	WriteJSON(w, http.StatusOK, adminTelemetryJSON{
+	httpx.WriteJSON(w, http.StatusOK, adminTelemetryJSON{
 		ServerTime:  now.Format(time.RFC3339Nano),
 		Endpoints:   endpoints,
 		Handoffs:    handoffs,
@@ -254,7 +255,7 @@ func (rt *Router) maskConductAgentHandles(ctx context.Context, viewerUserID int6
 			continue
 		}
 		for _, a := range w.ByAgent {
-			if a.AgentID <= 0 || !isForeignOwner(viewerUserID, a.OwnerUserID) {
+			if a.AgentID <= 0 || !httpx.IsForeignOwner(viewerUserID, a.OwnerUserID) {
 				continue
 			}
 			if _, ok := seen[a.AgentID]; !ok {
@@ -266,14 +267,14 @@ func (rt *Router) maskConductAgentHandles(ctx context.Context, viewerUserID int6
 	if len(foreignIDs) == 0 {
 		return
 	}
-	pubNames := rt.resolvePublicAgentNames(ctx, foreignIDs, nil)
+	pubNames := rt.reads().ResolvePublicAgentNames(ctx, foreignIDs, nil)
 	for _, w := range windows {
 		if w == nil || len(w.ByAgent) == 0 {
 			continue
 		}
 		for i := range w.ByAgent {
 			a := &w.ByAgent[i]
-			if !isForeignOwner(viewerUserID, a.OwnerUserID) {
+			if !httpx.IsForeignOwner(viewerUserID, a.OwnerUserID) {
 				continue
 			}
 			if pn, ok := pubNames[a.AgentID]; ok && strings.TrimSpace(pn.Name) != "" {
@@ -423,22 +424,4 @@ func (rt *Router) queryTechnicalTelemetry(ctx context.Context, now time.Time) te
 		ConnectorIncidents24h: incidents24h,
 		DBOK:                  dbOK,
 	}
-}
-func (c *uiTelemetryCollector) CountFrontSince(since time.Time) int64 {
-	if c == nil {
-		return 0
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	if !c.startedAt.Before(since) {
-		return c.frontTotal
-	}
-	var count int64
-	for _, ev := range c.frontRecent {
-		if !ev.receivedAt.Before(since) {
-			count++
-		}
-	}
-	return count
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -14,7 +15,7 @@ import (
 func formerDeckInboxItemsToMaps(items []deckInboxItemJSON) []map[string]any {
 	out := make([]map[string]any, 0, len(items))
 	for _, item := range items {
-		m := rawMapToDecoded(anyToRawMap(item))
+		m := rawMapToDecoded(httpx.AnyToRawMap(item))
 		if m != nil {
 			m["id"] = item.ID
 			m["thread_id"] = item.ThreadID
@@ -43,10 +44,10 @@ func TestForYouDeckItemsWire(t *testing.T) {
 	former := formerDeckInboxItemsToMaps(items)
 	setItemSpaces(former[0], domain.SpaceSet{Keys: []string{"work"}})
 	setItemSpaces(former[1], domain.SpaceSet{AllSpaces: true})
-	items[0].setSpaces(domain.SpaceSet{Keys: []string{"work"}})
-	items[1].setSpaces(domain.SpaceSet{AllSpaces: true})
+	items[0].SetSpaces(domain.SpaceSet{Keys: []string{"work"}})
+	items[1].SetSpaces(domain.SpaceSet{AllSpaces: true})
 	assertSameJSONValue(t, "decks", former, items)
-	if got := items[0].spaceSet(); len(got.Keys) != 1 || got.Keys[0] != "work" {
+	if got := items[0].SpaceSet(); len(got.Keys) != 1 || got.Keys[0] != "work" {
 		t.Errorf("spaceSet = %+v", got)
 	}
 }
@@ -58,9 +59,9 @@ func TestLaunchOfferCapabilitiesAndModelsWire(t *testing.T) {
 		"extra":  json.RawMessage(`{"z":[1e3,2],"a":"<b>"}`),
 		"nul":    json.RawMessage(`null`),
 	}
-	formerModels := []any{"m1", "m2", rawMapToDecoded(anyToRawMap(map[string]any{"id": "m3", "z": 1.5, "a": "<x>&", "n": nil}))}
+	formerModels := []any{"m1", "m2", rawMapToDecoded(httpx.AnyToRawMap(map[string]any{"id": "m3", "z": 1.5, "a": "<x>&", "n": nil}))}
 	assertSameWire(t, "models", formerModels, extractLaunchOfferModels(caps))
-	assertSameWire(t, "capabilities", rawMapToDecoded(caps), canonicalRawMap(caps))
-	assertSameWire(t, "nil capabilities", rawMapToDecoded(nil), canonicalRawMap(nil))
+	assertSameWire(t, "capabilities", rawMapToDecoded(caps), httpx.CanonicalRawMap(caps))
+	assertSameWire(t, "nil capabilities", rawMapToDecoded(nil), httpx.CanonicalRawMap(nil))
 	assertSameWire(t, "no models", []any{}, extractLaunchOfferModels(nil))
 }

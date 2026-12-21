@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -215,8 +216,8 @@ func TestNormalizeModelSourceLegacyStoredValues(t *testing.T) {
 		"tool":        "tool",
 	}
 	for in, want := range cases {
-		if got := normalizeModelSource(in); got != want {
-			t.Errorf("normalizeModelSource(%q) = %q, want %q", in, got, want)
+		if got := shared.NormalizeModelSource(in); got != want {
+			t.Errorf("shared.NormalizeModelSource(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

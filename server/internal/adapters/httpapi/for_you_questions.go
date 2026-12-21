@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -13,7 +14,7 @@ import (
 // follow the sorted JSON names, the order the former map encoder used. A
 // foreign author shows only what the viewer may know.
 type forYouQuestionJSON struct {
-	forYouSpaces
+	httpx.ForYouSpaces
 	AuthorAgentType        string          `json:"author_agent_type,omitempty"`
 	AuthorExternal         bool            `json:"author_external,omitempty"`
 	AuthorHandle           string          `json:"author_handle"`
@@ -36,7 +37,7 @@ type forYouQuestionJSON struct {
 	ThreadSubject          string          `json:"thread_subject"`
 }
 
-func (q *forYouQuestionJSON) threadID() int64 { return q.ThreadID }
+func (q *forYouQuestionJSON) SpacedThreadID() int64 { return q.ThreadID }
 
 // forYouQuestions lists the pending requests as For You questions.
 func forYouQuestions(pending []ports.UIPendingRequest, now time.Time) []forYouQuestionJSON {
@@ -48,7 +49,7 @@ func forYouQuestions(pending []ports.UIPendingRequest, now time.Time) []forYouQu
 }
 
 func forYouQuestionOf(q ports.UIPendingRequest, now time.Time) forYouQuestionJSON {
-	opts := canonicalRawJSON(q.Options)
+	opts := httpx.CanonicalRawJSON(q.Options)
 	content := strings.TrimSpace(q.Content)
 	if content == "" {
 		content = strings.TrimSpace(q.Summary)
@@ -73,7 +74,7 @@ func forYouQuestionOf(q ports.UIPendingRequest, now time.Time) forYouQuestionJSO
 	if q.AuthorExternal {
 		out.AuthorExternal = true
 		if q.AuthorAgentType != "" {
-			out.AuthorAgentType = formatAgentTypeV3(q.AuthorAgentType)
+			out.AuthorAgentType = httpx.FormatAgentTypeV3(q.AuthorAgentType)
 		}
 		out.AuthorPublicNameSource = q.AuthorPublicNameSource
 		out.AuthorOwnerDisplayName = q.AuthorOwnerName
@@ -93,7 +94,7 @@ func forYouQuestionRefTexts(questions []forYouQuestionJSON) []string {
 		if q.Summary != "" {
 			refTexts = append(refTexts, q.Summary)
 		}
-		refTexts = appendOptionRefTexts(refTexts, q.Options)
+		refTexts = httpx.AppendOptionRefTexts(refTexts, q.Options)
 	}
 	return refTexts
 }

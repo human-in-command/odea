@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -38,16 +39,16 @@ func (s *ContentService) ActivateGateway(ctx context.Context, rawCode string) (A
 	if trimmed == "" || normalized == "" {
 		return ActivateGatewayResult{}, gatewayClosedErr()
 	}
-	exactHash := SHA256Hex(trimmed)
-	legacyHash := SHA256Hex(normalized)
+	exactHash := shared.SHA256Hex(trimmed)
+	legacyHash := shared.SHA256Hex(normalized)
 	now := s.clock.Now().UTC()
 
-	tokenHex, err := randomHex(32)
+	tokenHex, err := shared.RandomHex(32)
 	if err != nil {
 		return ActivateGatewayResult{}, err
 	}
 	rawToken := "agi-" + tokenHex
-	tokenHash := SHA256Hex(rawToken)
+	tokenHash := shared.SHA256Hex(rawToken)
 
 	var gw domain.GatewayRecord
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {

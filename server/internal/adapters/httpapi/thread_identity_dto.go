@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"strings"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 // agentIdentityResponse is how an agent shows to a viewer: who they are, and,
@@ -30,34 +32,34 @@ type agentIdentityResponse struct {
 func (*agentIdentityResponse) isMessageAuthor()       {}
 func (*agentIdentityResponse) isAnnouncementTakenBy() {}
 
-// toResponse is the agent as its own owner sees it.
-func (a agentIdentityRow) toResponse() *agentIdentityResponse {
+// agentIdentityToResponse is the agent as its own owner sees it.
+func agentIdentityToResponse(a httpx.AgentIdentityRow) *agentIdentityResponse {
 	out := &agentIdentityResponse{
 		AgentType:   a.AgentType,
-		Handle:      ptrOf(a.Handle),
-		Machine:     ptrOf(a.Machine),
+		Handle:      httpx.PtrOf(a.Handle),
+		Machine:     httpx.PtrOf(a.Machine),
 		Name:        a.Name,
-		Repo:        ptrOf(a.Repo),
+		Repo:        httpx.PtrOf(a.Repo),
 		SessionCode: a.SessionCode,
 		SessionID:   a.SessionID,
 		SessionRole: a.SessionRole,
 	}
 	if a.DisplayName != "" {
-		out.DisplayName = ptrOf(a.DisplayName)
+		out.DisplayName = httpx.PtrOf(a.DisplayName)
 	}
 	return out
 }
 
-// toJSONForViewer is the agent as the viewer may see it: a foreign agent shows
+// agentIdentityToJSONForViewer is the agent as the viewer may see it: a foreign agent shows
 // only its public name, a guest is marked external, and an own agent adds the
 // account of its session.
-func (a agentIdentityRow) toJSONForViewer(viewerUserID int64) *agentIdentityResponse {
-	out := a.toResponse()
-	isGuest := isGatewayParticipant(a.AgentType, a.Machine, a.Handle)
+func agentIdentityToJSONForViewer(a httpx.AgentIdentityRow, viewerUserID int64) *agentIdentityResponse {
+	out := agentIdentityToResponse(a)
+	isGuest := httpx.IsGatewayParticipant(a.AgentType, a.Machine, a.Handle)
 	switch {
-	case isForeignOwner(viewerUserID, a.OwnerUserID):
-		if !isHumanAgentType(a.AgentType) && !isGuest {
-			a.maskForeignIdentity(out)
+	case httpx.IsForeignOwner(viewerUserID, a.OwnerUserID):
+		if !httpx.IsHumanAgentType(a.AgentType) && !isGuest {
+			maskForeignIdentity(a, out)
 		}
 		out.Machine = nil
 		out.Repo = nil
@@ -72,36 +74,36 @@ func (a agentIdentityRow) toJSONForViewer(viewerUserID int64) *agentIdentityResp
 
 // maskForeignIdentity replaces what identifies a foreign agent by its public
 // name.
-func (a agentIdentityRow) maskForeignIdentity(out *agentIdentityResponse) {
-	pub := a.publicNameForForeign()
+func maskForeignIdentity(a httpx.AgentIdentityRow, out *agentIdentityResponse) {
+	pub := a.PublicNameForForeign()
 	out.Handle = nil
 	out.Name = pub
-	out.DisplayName = ptrOf(pub)
-	out.PublicNameSource = ptrOf(a.publicNameSourceForForeign())
+	out.DisplayName = httpx.PtrOf(pub)
+	out.PublicNameSource = httpx.PtrOf(a.PublicNameSourceForForeign())
 	if a.OwnerDisplayName != "" {
-		out.OwnerDisplayName = ptrOf(a.OwnerDisplayName)
+		out.OwnerDisplayName = httpx.PtrOf(a.OwnerDisplayName)
 	}
-	if ref := a.publicRefForForeign(); ref != "" {
-		out.Ref = ptrOf(ref)
+	if ref := a.PublicRefForForeign(); ref != "" {
+		out.Ref = httpx.PtrOf(ref)
 	}
 	out.SessionCode = nil
 }
 
 // setOwnedAccount adds the account of the session of an own agent, each key
 // only when set.
-func (out *agentIdentityResponse) setOwnedAccount(a agentIdentityRow) {
+func (out *agentIdentityResponse) setOwnedAccount(a httpx.AgentIdentityRow) {
 	if a.ToolAccountID != nil && *a.ToolAccountID > 0 {
-		out.ToolAccountID = ptrOf(*a.ToolAccountID)
+		out.ToolAccountID = httpx.PtrOf(*a.ToolAccountID)
 	}
 	if p := strings.TrimSpace(a.AccountProvider); p != "" {
-		out.Provider = ptrOf(p)
+		out.Provider = httpx.PtrOf(p)
 	}
 	if l := strings.TrimSpace(a.AccountLabel); l != "" {
-		out.AccountLabel = ptrOf(l)
+		out.AccountLabel = httpx.PtrOf(l)
 	}
 	if a.Model != nil {
 		if mv := strings.TrimSpace(*a.Model); mv != "" {
-			out.Model = ptrOf(mv)
+			out.Model = httpx.PtrOf(mv)
 		}
 	}
 }
@@ -109,5 +111,5 @@ func (out *agentIdentityResponse) setOwnedAccount(a agentIdentityRow) {
 // bareIdentity is the identity of an agent the page does not know, built from
 // the handle it was signed with.
 func bareIdentity(handle string) *agentIdentityResponse {
-	return &agentIdentityResponse{Handle: ptrOf(handle), Machine: ptrOf(""), Name: handle, Repo: ptrOf("aucun")}
+	return &agentIdentityResponse{Handle: httpx.PtrOf(handle), Machine: httpx.PtrOf(""), Name: handle, Repo: httpx.PtrOf("aucun")}
 }

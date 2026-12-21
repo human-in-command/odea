@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -26,28 +27,28 @@ func (b blockPatchRequest) onlyPlaces() bool {
 }
 
 func (rt *Router) handlePatchBlock(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if err := rt.requireDB(); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	blockID, err := parsePositiveID(r.PathValue("block_id"), "block_id")
+	blockID, err := httpx.ParsePositiveID(r.PathValue("block_id"), "block_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body blockPatchRequest
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if body.onlyPlaces() && body.Beside == nil {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Provide 'content', 'caption', 'attachment', 'choices' or 'beside' to edit a block.",
 			"Supply the updated text content, caption, attachment ID, choices or place.",
@@ -55,19 +56,19 @@ func (rt *Router) handlePatchBlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := rt.loadThreadForDeckAction(r.Context(), actor, threadID, true); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if err := rt.editBlock(r.Context(), actor, threadID, blockID, body); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	blk, err := rt.loadBlockJSON(r.Context(), actor, threadID, blockID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, blk)
+	httpx.WriteJSON(w, http.StatusOK, blk)
 }
 
 // editBlock applies one block edit through the content service.

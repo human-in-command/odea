@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"encoding/json"
+	"sort"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -106,7 +108,7 @@ type sessionCapabilitiesResponse struct {
 	Effort            *sessionEffortSummaryJSON      `json:"effort"`
 	Handle            string                         `json:"handle"`
 	Launched          []sessionLaunchedItemJSON      `json:"launched"`
-	Metrics           sessionMetricsView             `json:"metrics"`
+	Metrics           httpx.SessionMetricsView       `json:"metrics"`
 	Quota             *sessionQuotaSummaryJSON       `json:"quota"`
 	SessionID         int64                          `json:"session_id"`
 	Source            *domain.CapabilitiesSource     `json:"source"`
@@ -115,4 +117,40 @@ type sessionCapabilitiesResponse struct {
 	Waiting           *string                        `json:"waiting"`
 	WakeMode          domain.WakeMode                `json:"wake_mode"`
 	Wakeup            sessionWakeupSummaryJSON       `json:"wakeup"`
+}
+
+// defaultSessionCapabilities is the capability table of a session before any
+// declaration: every known capability absent, at its own level.
+func defaultSessionCapabilities() map[string]capabilityEntryJSON {
+	out := make(map[string]capabilityEntryJSON, len(httpx.DefaultSessionCapabilityKeys))
+	for _, k := range httpx.DefaultSessionCapabilityKeys {
+		out[k] = codedAbsentCapabilityEntry(apiv3.CapabilityUnavailable, capabilityLevel(k), domain.NoticeNoActiveConnector)
+	}
+	return out
+}
+
+func parseSessionCapabilitiesSummary(raw []byte, hasActiveDeliverer bool) sessionCapabilitiesSummaryJSON {
+	present, missing := httpx.ParseSessionCapabilitiesRaw(raw)
+	yes := make([]string, 0, len(present))
+	for k := range present {
+		yes = append(yes, k)
+	}
+	sort.Strings(yes)
+	no := make(map[string]string, len(httpx.DefaultSessionCapabilityKeys))
+	for k, v := range missing {
+		no[k] = v
+	}
+	defaultReason := "not declared: no active connector"
+	if hasActiveDeliverer {
+		defaultReason = "not declared"
+	}
+	for _, k := range httpx.DefaultSessionCapabilityKeys {
+		if _, ok := present[k]; ok {
+			continue
+		}
+		if _, ok := no[k]; !ok {
+			no[k] = defaultReason
+		}
+	}
+	return sessionCapabilitiesSummaryJSON{No: no, Yes: yes}
 }

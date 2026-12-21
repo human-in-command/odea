@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -113,7 +114,7 @@ func TestHandleGetRequestUniform404AndFailClosed(t *testing.T) {
 	callAs := func(actor domain.Actor, msgID string) (int, map[string]any) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v3/requests/"+msgID, nil)
 		req.SetPathValue("message_id", msgID)
-		req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 		rec := httptest.NewRecorder()
 		rt.handleGetRequest(rec, req)
 		var out map[string]any

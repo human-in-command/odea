@@ -43,7 +43,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		Version:       "test-lot-m",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

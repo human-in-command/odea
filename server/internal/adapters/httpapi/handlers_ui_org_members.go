@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -32,30 +33,30 @@ type orgAccountStateJSON struct {
 func (rt *Router) handleUIAddTeamMember(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	teamID, err := parsePositiveID(r.PathValue("team_id"), "team_id")
+	teamID, err := httpx.ParsePositiveID(r.PathValue("team_id"), "team_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Login string `json:"login"`
 	}
 	if err := decodeJSONBody(r, &body); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	login, err := rt.deps.UI.AddTeamMember(r.Context(), actor.UserID, teamID, body.Login)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, teamMemberAddedJSON{
+	httpx.WriteJSON(w, http.StatusOK, teamMemberAddedJSON{
 		TeamID: teamID,
 		Login:  login,
 	})
@@ -64,24 +65,24 @@ func (rt *Router) handleUIAddTeamMember(w http.ResponseWriter, r *http.Request) 
 func (rt *Router) handleUIRemoveTeamMember(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	teamID, err := parsePositiveID(r.PathValue("team_id"), "team_id")
+	teamID, err := httpx.ParsePositiveID(r.PathValue("team_id"), "team_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	loginParam := strings.TrimSpace(r.PathValue("login"))
 	res, err := rt.deps.UI.RemoveTeamMember(r.Context(), actor.UserID, teamID, loginParam)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, teamMemberRemovedJSON{
+	httpx.WriteJSON(w, http.StatusOK, teamMemberRemovedJSON{
 		TeamID:      teamID,
 		Login:       res.Login,
 		ThreadsLeft: res.ThreadsLeft,
@@ -91,23 +92,23 @@ func (rt *Router) handleUIRemoveTeamMember(w http.ResponseWriter, r *http.Reques
 func (rt *Router) handleUILeaveOrganization(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	orgID, err := parsePositiveID(r.PathValue("org_id"), "org_id")
+	orgID, err := httpx.ParsePositiveID(r.PathValue("org_id"), "org_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.UI.LeaveOrganization(r.Context(), actor.UserID, orgID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, orgMemberRemovedJSON{
+	httpx.WriteJSON(w, http.StatusOK, orgMemberRemovedJSON{
 		OrganizationID: orgID,
 		Login:          res.Login,
 		ThreadsLeft:    res.ThreadsLeft,
@@ -117,23 +118,23 @@ func (rt *Router) handleUILeaveOrganization(w http.ResponseWriter, r *http.Reque
 func (rt *Router) handleUIRemoveOrgMember(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	orgID, err := parsePositiveID(r.PathValue("org_id"), "org_id")
+	orgID, err := httpx.ParsePositiveID(r.PathValue("org_id"), "org_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.UI.RemoveOrgMember(r.Context(), actor.UserID, orgID, r.PathValue("login"))
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, orgMemberRemovedJSON{
+	httpx.WriteJSON(w, http.StatusOK, orgMemberRemovedJSON{
 		OrganizationID: orgID,
 		Login:          res.Login,
 		ThreadsLeft:    res.ThreadsLeft,
@@ -151,23 +152,23 @@ func (rt *Router) handleUIEnableAccount(w http.ResponseWriter, r *http.Request) 
 func (rt *Router) handleUISetAccountState(w http.ResponseWriter, r *http.Request, targetState string) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	orgID, err := parsePositiveID(r.PathValue("org_id"), "org_id")
+	orgID, err := httpx.ParsePositiveID(r.PathValue("org_id"), "org_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	login, err := rt.deps.UI.SetOrgAccountState(r.Context(), actor.UserID, orgID, r.PathValue("login"), targetState)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, orgAccountStateJSON{
+	httpx.WriteJSON(w, http.StatusOK, orgAccountStateJSON{
 		Login: login,
 		State: domain.OrgAccountState(targetState),
 	})

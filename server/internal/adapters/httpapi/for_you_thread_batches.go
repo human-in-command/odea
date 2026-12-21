@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -36,8 +37,8 @@ func (rt *Router) loadNextWakeups(ctx context.Context, ids []int64, into map[int
 // isForeignNamed tells that the author is a non-human, non-guest agent of
 // another owner: the viewer sees a public name instead.
 func isForeignNamedLastVisible(r ports.UIForYouLastVisibleRow, viewerID int64) bool {
-	return r.Author != nil && r.AgentID > 0 && isForeignOwner(viewerID, r.OwnerUserID) &&
-		!isHumanAgentType(r.AgentType) && !domain.IsGuestAgentType(r.AgentType)
+	return r.Author != nil && r.AgentID > 0 && httpx.IsForeignOwner(viewerID, r.OwnerUserID) &&
+		!httpx.IsHumanAgentType(r.AgentType) && !domain.IsGuestAgentType(r.AgentType)
 }
 
 // loadLastVisibleMessages reads the latest visible message of each thread; the
@@ -56,7 +57,7 @@ func (rt *Router) loadLastVisibleMessages(ctx context.Context, actor domain.Acto
 			foreignIDs = append(foreignIDs, r.AgentID)
 		}
 	}
-	pub := rt.resolvePublicAgentNames(ctx, foreignIDs, nil)
+	pub := rt.reads().ResolvePublicAgentNames(ctx, foreignIDs, nil)
 	for _, r := range list {
 		author := r.Author
 		if isForeignNamedLastVisible(r, actor.UserID) {
@@ -82,11 +83,11 @@ func (rt *Router) loadThreadExcerpts(ctx context.Context, actor domain.Actor, id
 	}
 	var foreignIDs []int64
 	for _, r := range list {
-		if isForeignOwner(actor.UserID, r.OwnerUserID) && !isHumanAgentType(r.AgentType) && !domain.IsGuestAgentType(r.AgentType) {
+		if httpx.IsForeignOwner(actor.UserID, r.OwnerUserID) && !httpx.IsHumanAgentType(r.AgentType) && !domain.IsGuestAgentType(r.AgentType) {
 			foreignIDs = append(foreignIDs, r.AgentID)
 		}
 	}
-	pub := rt.resolvePublicAgentNames(ctx, foreignIDs, nil)
+	pub := rt.reads().ResolvePublicAgentNames(ctx, foreignIDs, nil)
 	for _, r := range list {
 		into[r.ThreadID] = append(into[r.ThreadID], excerptOf(r, actor.UserID, pub))
 	}
@@ -94,8 +95,8 @@ func (rt *Router) loadThreadExcerpts(ctx context.Context, actor domain.Actor, id
 
 // excerptOf shows a message excerpt; a foreign agent keeps only a public name.
 func excerptOf(r ports.UIForYouExcerptRow, viewerID int64, pub map[int64]domain.PublicAgentName) forYouExcerpt {
-	isForeign := isForeignOwner(viewerID, r.OwnerUserID)
-	isGuest := isGatewayParticipant(r.AgentType, "", r.Author)
+	isForeign := httpx.IsForeignOwner(viewerID, r.OwnerUserID)
+	isGuest := httpx.IsGatewayParticipant(r.AgentType, "", r.Author)
 	out := forYouExcerpt{
 		Author:            r.Author,
 		AuthorRepo:        r.Repo,
@@ -107,7 +108,7 @@ func excerptOf(r ports.UIForYouExcerptRow, viewerID int64, pub map[int64]domain.
 		External:          isForeign || isGuest,
 	}
 	if isForeign {
-		if !isHumanAgentType(r.AgentType) && !isGuest {
+		if !httpx.IsHumanAgentType(r.AgentType) && !isGuest {
 			pn, ok := pub[r.AgentID]
 			if !ok {
 				pn = domain.ResolvePublicAgentName(domain.PublicAgentNameInput{AgentType: r.AgentType})

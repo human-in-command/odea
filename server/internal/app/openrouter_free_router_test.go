@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -35,7 +36,7 @@ func opencodeModels(models []domain.AvailableModel) []domain.AvailableModel {
 // A machine that declares the router gets it from the grid, under the identifier
 // it declares, at standard (GH #403).
 func TestResolveArbitrableModelsGivesTheFreeRouterWhereItIsDeclared(t *testing.T) {
-	models := opencodeModels(resolveArbitrableModels([]domain.Installation{
+	models := opencodeModels(shared.ResolveArbitrableModels([]domain.Installation{
 		opencodeDeclaring(domain.OpenRouterFreeRouter, "openrouter/google/gemma-4-31b-it:free"),
 	}))
 	if len(models) != 1 {
@@ -48,7 +49,7 @@ func TestResolveArbitrableModelsGivesTheFreeRouterWhereItIsDeclared(t *testing.T
 	// The owner's choice moves it, by either of its names.
 	for _, id := range []string{"free", domain.OpenRouterFreeRouter} {
 		chosen := []domain.LevelModelChoice{{Tool: "opencode", Provider: "openrouter", LevelRank: domain.StandardRank, ModelID: id}}
-		models := opencodeModels(resolveArbitrableModelsWithChoices([]domain.Installation{opencodeDeclaring(domain.OpenRouterFreeRouter)}, chosen, nil))
+		models := opencodeModels(shared.ResolveArbitrableModelsWithChoices([]domain.Installation{opencodeDeclaring(domain.OpenRouterFreeRouter)}, chosen, nil))
 		if len(models) != 1 || models[0].ID != domain.OpenRouterFreeRouter || !models[0].ServesRank(domain.StandardRank) {
 			t.Errorf("router chosen for standard by %q = %+v", id, models)
 		}
@@ -64,12 +65,12 @@ func TestResolveArbitrableModelsChangesNothingWithoutTheFreeRouter(t *testing.T)
 		"no catalog at all":         {{ID: 1, MachineID: 10, Tool: "opencode"}},
 		"beside a declared catalog": {{ID: 1, MachineID: 10, Tool: "opencode"}, {ID: 2, MachineID: 10, Tool: "claude-code", Capabilities: []byte(`{"models":["claude-sonnet-5-5"]}`)}},
 	} {
-		if models := opencodeModels(resolveArbitrableModels(insts)); len(models) != 0 {
+		if models := opencodeModels(shared.ResolveArbitrableModels(insts)); len(models) != 0 {
 			t.Errorf("%s: OpenCode models = %+v, want none", name, models)
 		}
 	}
 	// With no installation at all, the whole grid is offered: less the bare "free".
-	all := resolveArbitrableModels(nil)
+	all := shared.ResolveArbitrableModels(nil)
 	if i := slices.IndexFunc(all, func(m domain.AvailableModel) bool { return m.ID == "free" }); i >= 0 {
 		t.Errorf("the bare name of the router is offered: %+v", all[i])
 	}
@@ -79,7 +80,7 @@ func TestResolveArbitrableModelsChangesNothingWithoutTheFreeRouter(t *testing.T)
 	// What the owner adds follows the same rule: a paid OpenRouter model is never
 	// offered, though nothing on the machine declares a catalog.
 	paid := []domain.LevelModelChoice{{Tool: "opencode", Provider: "openrouter", LevelRank: domain.StandardRank, ModelID: "openrouter/openai/gpt-4o-mini"}}
-	if models := opencodeModels(resolveArbitrableModelsWithChoices([]domain.Installation{opencodeDeclaring()}, paid, nil)); len(models) != 0 {
+	if models := opencodeModels(shared.ResolveArbitrableModelsWithChoices([]domain.Installation{opencodeDeclaring()}, paid, nil)); len(models) != 0 {
 		t.Errorf("a paid OpenRouter model the owner adds is offered: %+v", models)
 	}
 }
@@ -90,7 +91,7 @@ func TestResolveArbitrableModelsLeavesTheFreeRouterOutOfClientZDRProject(t *test
 	accounts := []domain.ToolAccount{{ID: 7, Provider: "openrouter"}}
 	client := domain.ProjectMarks{ClientZDR: true}
 	usable := domain.InstallationsForProject(insts, accounts, client)
-	models := domain.ModelsOffered(resolveArbitrableModelsForAccounts(usable, accounts, nil, nil), usable, accounts, client, true)
+	models := domain.ModelsOffered(shared.ResolveArbitrableModelsForAccounts(usable, accounts, nil, nil), usable, accounts, client, true)
 	if len(models) != 0 {
 		t.Fatalf("a client ZDR project is offered %+v", models)
 	}

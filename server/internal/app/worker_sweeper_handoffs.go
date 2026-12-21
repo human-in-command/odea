@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -222,10 +223,10 @@ func (s *WorkerService) launchPendingHandoffEnd(txCtx context.Context, pe ports.
 		spawnCopy := spawnAct
 		spawnActPtr = &spawnCopy
 	}
-	params, pErr := marshalTerminateActionParams(terminatePayloadInput{
+	params, pErr := shared.MarshalTerminateActionParams(shared.TerminatePayloadInput{
 		MachineID:  pe.MachineID,
 		SessionID:  pe.SessionID,
-		Tool:       inferSessionTool(pe.Adapter, pe.AgentType),
+		Tool:       domain.InferSessionTool(pe.Adapter, pe.AgentType),
 		SessionKey: pe.SessionKey,
 		Code:       pe.Code,
 		PID:        pe.PID,

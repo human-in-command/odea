@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -36,7 +37,7 @@ func TestTypedDocumentEventsReachTheWire(t *testing.T) {
 		if err := json.Unmarshal(raw, &stored); err != nil {
 			t.Fatal(err)
 		}
-		_, wire := normalizeSystemEvent(string(kind), stored, "", "")
+		_, wire := httpx.NormalizeSystemEvent(string(kind), stored, "", "")
 		if actorName(wire) == "" {
 			t.Errorf("%s: no actor on the wire: %v", c.name, wire)
 		}

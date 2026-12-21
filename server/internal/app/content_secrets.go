@@ -90,7 +90,7 @@ func (s *ContentService) EntrustSecret(ctx context.Context, actor domain.Actor, 
 		ttl = domain.SecretMaxTTL
 	}
 
-	aad := secretAAD(threadID)
+	aad := domain.SecretAAD(threadID)
 	env, err := domain.SealSecret(s.secretKeys, aad, []byte(in.Secret))
 	if err != nil {
 		return EntrustSecretResult{}, err
@@ -195,7 +195,7 @@ func (s *ContentService) ClaimSecret(ctx context.Context, actor domain.Actor, th
 		)
 	}
 	now := s.clock.Now().UTC()
-	aad := secretAAD(threadID)
+	aad := domain.SecretAAD(threadID)
 
 	var (
 		res        ClaimSecretResult

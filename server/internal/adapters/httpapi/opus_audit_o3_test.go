@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
@@ -59,14 +60,14 @@ func TestOriginClassificationAndClientIP(t *testing.T) {
 	proxiedReq := httptest.NewRequest(http.MethodPost, "/api/v3/ui/login", nil)
 	proxiedReq.RemoteAddr = "127.0.0.1:41234"
 	proxiedReq.Header.Set("X-Forwarded-For", "198.51.100.77, 10.0.0.1")
-	if got := clientIP(proxiedReq); got != "198.51.100.77" {
+	if got := httpx.ClientIP(proxiedReq); got != "198.51.100.77" {
 		t.Errorf("clientIP(loopback proxy XFF) = %q, want 198.51.100.77", got)
 	}
 
 	realIPReq := httptest.NewRequest(http.MethodPost, "/api/v3/ui/login", nil)
 	realIPReq.RemoteAddr = "[::1]:41234"
 	realIPReq.Header.Set("X-Real-IP", "198.51.100.88")
-	if got := clientIP(realIPReq); got != "198.51.100.88" {
+	if got := httpx.ClientIP(realIPReq); got != "198.51.100.88" {
 		t.Errorf("clientIP(loopback proxy X-Real-IP) = %q, want 198.51.100.88", got)
 	}
 
@@ -74,7 +75,7 @@ func TestOriginClassificationAndClientIP(t *testing.T) {
 	spoofedReq.RemoteAddr = "198.51.100.55:41234"
 	spoofedReq.Header.Set("X-Forwarded-For", "127.0.0.1")
 	spoofedReq.Header.Set("X-Real-IP", "127.0.0.1")
-	if got := clientIP(spoofedReq); got != "198.51.100.55" {
+	if got := httpx.ClientIP(spoofedReq); got != "198.51.100.55" {
 		t.Errorf("clientIP(non-loopback spoofed XFF) = %q, want 198.51.100.55", got)
 	}
 }
@@ -112,7 +113,7 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		Version:       "test-o3",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

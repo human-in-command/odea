@@ -7,21 +7,22 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	deckID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -29,29 +30,29 @@ func (rt *Router) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 		LegacyDone bool `json:"fini"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		_ = DecodeJSON(w, r, &body, defaultMaxJSONBytes)
+		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
 	}
 	done := body.Done || body.LegacyDone
 
 	th, err := rt.loadThreadForDeckAction(r.Context(), actor, threadID, true)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	deck, err := rt.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, true)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	deckID = deck.ID
 	actorAgentID, _, whoName, err := rt.lookupDeckActor(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	effectiveMode, myRemarks, err := rt.deckArchivePrecheck(r.Context(), actor, threadID, deck, actorAgentID, done)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -70,7 +71,7 @@ func (rt *Router) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 		Now:           now,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if msgIDPtr != nil {
@@ -78,7 +79,7 @@ func (rt *Router) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 	}
 	updated, err := rt.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	out := deckToJSON(updated, true)
@@ -89,42 +90,42 @@ func (rt *Router) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 		}
 		rt.wakeHibernatedThread(r.Context(), threadID)
 	}
-	WriteJSON(w, http.StatusOK, deckLifecycleResponse{deckResponse: out, Woken: woken})
+	httpx.WriteJSON(w, http.StatusOK, deckLifecycleResponse{deckResponse: out, Woken: woken})
 }
 
 func (rt *Router) handleRestoreDeck(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	deckID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadThreadForDeckAction(r.Context(), actor, threadID, true); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	deck, err := rt.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, true)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	deckID = deck.ID
 	if ref := domain.CanArchiveDeckInThread(deck.IsOrigin, deck.OriginThreadID); ref != nil {
-		WriteError(w, r, rt.deps.Logger, ref)
+		httpx.WriteError(w, r, rt.deps.Logger, ref)
 		return
 	}
 	if err := rt.deps.Content.CanEditDeck(r.Context(), actor, deck.OwnerAgent); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	actorAgentID, _, whoName, err := rt.lookupDeckActor(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -138,7 +139,7 @@ func (rt *Router) handleRestoreDeck(w http.ResponseWriter, r *http.Request) {
 		Title:         deck.Title,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("encode deck restore event: %w", err))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("encode deck restore event: %w", err))
 		return
 	}
 	mid, err := rt.deps.Content.ArchiveDeck(r.Context(), threadID, deckID, nil, nil, app.DeckSystemEvent{
@@ -148,17 +149,17 @@ func (rt *Router) handleRestoreDeck(w http.ResponseWriter, r *http.Request) {
 		Now:           now,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rt.publishThreadMessageWakeup(r.Context(), threadID, mid, domain.MessageKindSystem)
 
 	updated, err := rt.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, deckToJSON(updated, true))
+	httpx.WriteJSON(w, http.StatusOK, deckToJSON(updated, true))
 }
 
 func (rt *Router) handlePinDeck(w http.ResponseWriter, r *http.Request) {
@@ -170,38 +171,38 @@ func (rt *Router) handleUnpinDeck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleDeckPinToggle(w http.ResponseWriter, r *http.Request, pin bool) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	deckID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadThreadForDeckAction(r.Context(), actor, threadID, true); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	deck, err := rt.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	deckID = deck.ID
 	if deck.ArchivedAt != nil {
-		WriteError(w, r, rt.deps.Logger, domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first."))
 		return
 	}
 	if err := rt.deps.Content.CanEditDeck(r.Context(), actor, deck.OwnerAgent); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	actorAgentID, _, whoName, err := rt.lookupDeckActor(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -225,7 +226,7 @@ func (rt *Router) handleDeckPinToggle(w http.ResponseWriter, r *http.Request, pi
 		Title:      deck.Title,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("encode deck pin event: %w", err))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("encode deck pin event: %w", err))
 		return
 	}
 	mid, err := rt.deps.Content.PinDeck(r.Context(), deckID, threadID, pinAt, pinBy, app.DeckSystemEvent{
@@ -235,41 +236,41 @@ func (rt *Router) handleDeckPinToggle(w http.ResponseWriter, r *http.Request, pi
 		Now:           now,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rt.publishThreadMessageWakeup(r.Context(), threadID, mid, domain.MessageKindSystem)
 
 	updated, err := rt.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, deckToJSON(updated, true))
+	httpx.WriteJSON(w, http.StatusOK, deckToJSON(updated, true))
 }
 
 func (rt *Router) handleSetDeckAudience(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	deckID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Audience       string `json:"audience"`
 		LegacyAudience string `json:"destinataire"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	aud := strings.ToLower(strings.TrimSpace(body.Audience))
@@ -282,30 +283,30 @@ func (rt *Router) handleSetDeckAudience(w http.ResponseWriter, r *http.Request) 
 	case "agents":
 		aud = "agents"
 	default:
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid audience value.", "Use 'human' or 'agents'."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid audience value.", "Use 'human' or 'agents'."))
 		return
 	}
 	if _, err := rt.loadThreadForDeckAction(r.Context(), actor, threadID, false); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	deck, err := rt.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	deckID = deck.ID
 	if deck.Nature == "decide" && aud == "agents" {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "A review deck to decide always targets the human.", "Keep audience as 'human'."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "A review deck to decide always targets the human.", "Keep audience as 'human'."))
 		return
 	}
 	if _, err := rt.deps.Content.SetDeckAudience(r.Context(), deck.ID, aud); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	updated, err := rt.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	out := deckToJSON(updated, true)
@@ -319,7 +320,7 @@ func (rt *Router) handleSetDeckAudience(w http.ResponseWriter, r *http.Request) 
 			woken = append(woken, name)
 		}
 	}
-	WriteJSON(w, http.StatusOK, deckLifecycleResponse{deckResponse: out, Woken: woken})
+	httpx.WriteJSON(w, http.StatusOK, deckLifecycleResponse{deckResponse: out, Woken: woken})
 }
 
 // deckArchiveParams carries everything the archive gesture records: the actor, the

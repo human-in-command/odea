@@ -45,7 +45,7 @@ func (rt *Router) forYouPermissions(ctx context.Context, userID int64, now time.
 func (rt *Router) appendPermissionWaitCards(ctx context.Context, userID int64, cards []permissionCard) []permissionCard {
 	withRequest := make(map[int64]struct{}, len(cards))
 	for _, pc := range cards {
-		withRequest[pc.sessionID()] = struct{}{}
+		withRequest[pc.SpacedSessionID()] = struct{}{}
 	}
 	for _, wc := range rt.loadOpenPermissionWaitCards(ctx, userID) {
 		if wc.Seen {

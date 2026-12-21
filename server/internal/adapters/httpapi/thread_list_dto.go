@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -113,27 +114,27 @@ type threadListParticipantResponse struct {
 // foreign owner's machine and repo are hidden, and a foreign agent shows only
 // its public name. handle is the participant's resolved handle; si is the
 // runtime row of its session, nil when it has none.
-func threadListParticipantToJSON(viewerUserID int64, p domain.ThreadParticipant, handle string, ident agentIdentityRow, si *sessionRuntimeRow, messages int) threadListParticipantResponse {
+func threadListParticipantToJSON(viewerUserID int64, p domain.ThreadParticipant, handle string, ident httpx.AgentIdentityRow, si *httpx.SessionRuntimeRow, messages int) threadListParticipantResponse {
 	repo := ident.Repo
 	if repo == "" {
 		repo = "aucun"
 	}
 	var sCode, sRole, presVal, presNote, presAt *string
 	if si != nil {
-		sCode = nullableStrPtr(si.code)
-		sRole = nullableStrPtr(si.role)
-		if si.presence != nil {
-			presVal = nullableStrPtr(si.presence.Presence)
-			presNote = nullableStrPtr(si.presence.PresenceNote)
-			presAt = nullableTimeStr(si.presence.PresenceAt)
+		sCode = httpx.NullableStrPtr(si.Code)
+		sRole = httpx.NullableStrPtr(si.Role)
+		if si.Presence != nil {
+			presVal = httpx.NullableStrPtr(si.Presence.Presence)
+			presNote = httpx.NullableStrPtr(si.Presence.PresenceNote)
+			presAt = httpx.NullableTimeStr(si.Presence.PresenceAt)
 		}
 	}
 	partOwnerID := ident.OwnerUserID
 	if partOwnerID == 0 {
 		partOwnerID = p.OwnerUserID
 	}
-	isForeign := isForeignOwner(viewerUserID, partOwnerID)
-	foreignAgent := isForeign && !isHumanAgentType(p.AgentType) && !isHumanAgentType(ident.AgentType)
+	isForeign := httpx.IsForeignOwner(viewerUserID, partOwnerID)
+	foreignAgent := isForeign && !httpx.IsHumanAgentType(p.AgentType) && !httpx.IsHumanAgentType(ident.AgentType)
 	partName := p.AgentName
 	if ident.Name != "" {
 		partName = ident.Name
@@ -144,10 +145,10 @@ func threadListParticipantToJSON(viewerUserID int64, p domain.ThreadParticipant,
 	}
 	if foreignAgent {
 		handleVal, sCode, presNote = nil, nil, nil
-		partName = ident.publicNameForForeign()
+		partName = ident.PublicNameForForeign()
 	}
 	item := threadListParticipantResponse{
-		AgentType:    formatAgentTypeV3(p.AgentType),
+		AgentType:    httpx.FormatAgentTypeV3(p.AgentType),
 		Handle:       handleVal,
 		Machine:      machineVal,
 		Messages:     messages,
@@ -163,13 +164,13 @@ func threadListParticipantToJSON(viewerUserID int64, p domain.ThreadParticipant,
 	}
 	if foreignAgent {
 		item.DisplayName = &partName
-		item.PublicNameSource = ptrOf(ident.publicNameSourceForForeign())
+		item.PublicNameSource = httpx.PtrOf(ident.PublicNameSourceForForeign())
 		item.OwnerDisplayName = ident.OwnerDisplayName
-		item.Ref = ident.publicRefForForeign()
+		item.Ref = ident.PublicRefForForeign()
 		item.External = true
 	}
 	if !foreignAgent && si != nil {
-		item.setOwnedSessionQuadruplet(si.toolAccountID, si.provider, si.accountLabel, si.model)
+		item.setOwnedSessionQuadruplet(si.ToolAccountID, si.Provider, si.AccountLabel, si.Model)
 	}
 	return item
 }
@@ -178,7 +179,7 @@ func threadListParticipantToJSON(viewerUserID int64, p domain.ThreadParticipant,
 // stays absent.
 func (p *threadListParticipantResponse) setOwnedSessionQuadruplet(toolAccountID *int64, provider, accountLabel string, model *string) {
 	if toolAccountID != nil && *toolAccountID > 0 {
-		p.ToolAccountID = ptrOf(*toolAccountID)
+		p.ToolAccountID = httpx.PtrOf(*toolAccountID)
 	}
 	p.Provider = strings.TrimSpace(provider)
 	p.AccountLabel = strings.TrimSpace(accountLabel)

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -35,7 +36,7 @@ type usageComputedView struct {
 }
 
 func (rt *Router) requireUsageActor(r *http.Request) (domain.Actor, error) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() {
 		return domain.Actor{}, domain.Unauthorized(
 			apiv3.CodeMissingToken,
@@ -246,7 +247,7 @@ func (rt *Router) computeUsageView(
 	win domain.UsageWindow,
 	filters domain.UsageQueryFilters,
 	now time.Time,
-	timer *stageTimer,
+	timer *httpx.StageTimer,
 ) usageComputedView {
 	view := usageComputedView{
 		sessionSpaces: make(map[int64]domain.SpaceSet),
@@ -258,7 +259,7 @@ func (rt *Router) computeUsageView(
 		view.loadErr = errors.New("usage snapshot unavailable: sessions service not configured")
 	} else {
 		snap, subData, err := rt.deps.Sessions.GetUIUsageViewData(ctx, actor.UserID, filters.Since, filters.Until, win, now, actor.Kind != domain.ActorSession)
-		timer.mark("snapshot")
+		timer.Mark("snapshot")
 		if err != nil {
 			view.loadErr = fmt.Errorf("load usage snapshot: %w", err)
 		} else {
@@ -266,8 +267,8 @@ func (rt *Router) computeUsageView(
 			view.sessionSpaces, view.checkedSpaces = rt.resolveInitialUsageSpaces(ctx, actor, snap.Sessions)
 			callerSpaces, callerKnown := view.sessionSpaces[actor.SessionID]
 
-			view.levelOverrides = rt.loadUserLevelOverridesByOwners(ctx, []int64{actor.UserID})[actor.UserID]
-			view.levelChoices = rt.loadUserLevelModelChoicesByOwners(ctx, []int64{actor.UserID})[actor.UserID]
+			view.levelOverrides = rt.reads().LoadUserLevelOverridesByOwners(ctx, []int64{actor.UserID})[actor.UserID]
+			view.levelChoices = rt.reads().LoadUserLevelModelChoicesByOwners(ctx, []int64{actor.UserID})[actor.UserID]
 
 			visible := make([]ports.UsageSessionRow, 0, len(snap.Sessions))
 			for _, row := range snap.Sessions {
@@ -282,7 +283,7 @@ func (rt *Router) computeUsageView(
 				sub := domain.BuildUsageSubscriptions(subData.Accounts, subData.History, subData.Volumes, now.Add(-24*time.Hour), now)
 				view.subscriptions = &sub
 			}
-			timer.mark("spaces_and_subs")
+			timer.Mark("spaces_and_subs")
 		}
 	}
 
@@ -294,7 +295,7 @@ func (rt *Router) computeUsageView(
 		view.handoffs = &hs
 	}
 	rt.attachUsageLineage(ctx, actor, contextMode, &view)
-	timer.mark("lineage")
+	timer.Mark("lineage")
 	if view.loadErr == nil {
 		items := make([]apiv3.UsageSessionItem, 0, len(view.screen.Sessions))
 		for _, sess := range view.screen.Sessions {
@@ -332,12 +333,12 @@ func buildUsageScreenInputs(
 		if r.Model != nil {
 			modelStr = strings.TrimSpace(*r.Model)
 		}
-		rawReasoning := effortStringFromVal(r.Reasoning)
+		rawReasoning := httpx.EffortStringFromVal(r.Reasoning)
 		sessReasoning := domain.EffectiveMinuteReasoning("", rawReasoning, modelStr)
 		launcherVal, threadIDVal, threadSubjVal, levelCog := resolveUsageInputLaunchAndLevel(r, snap, rawReasoning, levelChoices, levelOverrides)
 		contextMax := r.ContextMax
 		if contextMax == nil {
-			contextMax = resolveContextWindow(modelStr, nil, nil).Value
+			contextMax = httpx.ResolveContextWindow(modelStr, nil, nil).Value
 		}
 
 		out = append(out, domain.UsageScreenSessionInput{
@@ -388,12 +389,12 @@ func resolveUsageInputLaunchAndLevel(
 				threadSubjVal = usageStrPtr(subj)
 			}
 		}
-		if lvl := parseActionLaunchLevel(li.ParametersRaw); lvl != "" {
+		if lvl := httpx.ParseActionLaunchLevel(li.ParametersRaw); lvl != "" {
 			levelStr = &lvl
 		}
 	}
 	if levelStr == nil {
-		levelStr = resolvedSessionLevelPtr(r.Adapter, r.Model, rawReasoning, levelChoices, levelOverrides)
+		levelStr = httpx.ResolvedSessionLevelPtr(r.Adapter, r.Model, rawReasoning, levelChoices, levelOverrides)
 	}
 	if levelStr != nil {
 		lv := apiv3.CognitiveLevel(*levelStr)
@@ -403,36 +404,36 @@ func resolveUsageInputLaunchAndLevel(
 }
 
 func (rt *Router) handleUsage(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := newStageTimer(reqcache.WithProjectIndexes(withPublicNameCache(r.Context())))
+	ctx, timer := httpx.NewStageTimer(reqcache.WithProjectIndexes(withPublicNameCache(r.Context())))
 	r = r.WithContext(ctx)
-	defer func() { timer.logRouteIfSlow(rt.deps.Logger, "GET /api/v3/usage", uiUsageSlowThreshold) }()
+	defer func() { timer.LogRouteIfSlow(rt.deps.Logger, "GET /api/v3/usage", httpx.UiUsageSlowThreshold) }()
 
 	actor, err := rt.requireUsageActor(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	contextMode, err := rt.contextModeParam(r)
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
 	win, _, filters, err := rt.parseUsageQueryFilters(r, now)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	view := rt.computeUsageView(r.Context(), actor, contextMode, win, filters, now, timer)
 	if view.loadErr != nil {
-		WriteError(w, r, rt.deps.Logger, view.loadErr)
+		httpx.WriteError(w, r, rt.deps.Logger, view.loadErr)
 		return
 	}
 	sessions := make([]apiv3.UsageSessionItem, 0, len(view.screen.Sessions))
 	for _, s := range view.screen.Sessions {
 		sessions = append(sessions, s.Item)
 	}
-	WriteJSON(w, http.StatusOK, apiv3.UsageResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.UsageResponse{
 		Now:           now.Format(time.RFC3339Nano),
 		Filter:        view.screen.Filter,
 		Handoffs:      view.handoffs,
@@ -442,7 +443,7 @@ func (rt *Router) handleUsage(w http.ResponseWriter, r *http.Request) {
 		Compare:       view.screen.Compare,
 		Sessions:      sessions,
 	})
-	timer.mark("write_json")
+	timer.Mark("write_json")
 }
 
 // attachUsageLineage fills the lineage of the sessions that took part in a

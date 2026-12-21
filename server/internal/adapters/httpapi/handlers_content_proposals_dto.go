@@ -3,6 +3,7 @@ package httpapi
 import (
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -99,7 +100,7 @@ func proposalToJSON(p domain.BlockProposal) proposalResponse {
 		State:          domain.ProposalState(p.State),
 		Author:         actorIdentityToJSON(p.Author),
 		At:             p.At.UTC().Format(time.RFC3339Nano),
-		DecidedAt:      optionalTimeString(p.DecidedAt),
+		DecidedAt:      httpx.OptionalTimeString(p.DecidedAt),
 		DecisionReason: p.DecisionReason,
 		ResultVersion:  p.ResultVersion,
 		SecretLike:     []string{},
@@ -122,7 +123,7 @@ func proposalDetailToJSON(p domain.BlockProposal, blockVersion int, decidedBy, d
 		State:          domain.ProposalState(p.State),
 		Author:         actorIdentityToJSON(p.Author),
 		At:             p.At.UTC().Format(time.RFC3339Nano),
-		DecidedAt:      optionalTimeString(p.DecidedAt),
+		DecidedAt:      httpx.OptionalTimeString(p.DecidedAt),
 		DecisionReason: p.DecisionReason,
 		ResultVersion:  p.ResultVersion,
 		SecretLike:     []string{},

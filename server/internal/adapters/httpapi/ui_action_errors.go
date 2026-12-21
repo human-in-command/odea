@@ -11,7 +11,7 @@ import (
 // --- Helpers ---
 
 func (rt *Router) requireDB() error {
-	if rt.deps.DB == nil {
+	if !rt.deps.DBReady {
 		return fmt.Errorf("database pool not configured")
 	}
 	return nil

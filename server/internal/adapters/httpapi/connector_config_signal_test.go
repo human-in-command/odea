@@ -47,7 +47,7 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 		Version:       "test-config-signal",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

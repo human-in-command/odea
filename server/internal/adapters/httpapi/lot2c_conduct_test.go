@@ -42,10 +42,11 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 	orchSvc.SetEphemeralStore(eph)
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     eph,
 		Version:       "test-conduct",
 		Clock:         clk,
 		Logger:        slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

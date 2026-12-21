@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -30,25 +31,25 @@ type postRecipient struct {
 func (rt *Router) handleUIPostMessage(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Messaging == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("messaging service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("messaging service not configured"))
 		return
 	}
 	var body uiPostMessageRequest
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if body.ThreadID <= 0 {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "thread_id must be a positive integer.", "Provide a valid thread_id."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "thread_id must be a positive integer.", "Provide a valid thread_id."))
 		return
 	}
 	content := strings.TrimSpace(body.Content)
 	if content == "" {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Message content cannot be empty.", "Provide non-empty content."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Message content cannot be empty.", "Provide non-empty content."))
 		return
 	}
 	// The interface visibility rule stays the gate before the service call: a
@@ -56,27 +57,27 @@ func (rt *Router) handleUIPostMessage(w http.ResponseWriter, r *http.Request) {
 	// interface may show.
 	t, err := rt.loadVisibleThread(r.Context(), actor.UserID, body.ThreadID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if t.State != "open" {
-		WriteError(w, r, rt.deps.Logger, domain.Conflict(apiv3.CodeThreadClosed, "Cannot post to a closed or archived thread.", "Reopen the thread first."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Conflict(apiv3.CodeThreadClosed, "Cannot post to a closed or archived thread.", "Reopen the thread first."))
 		return
 	}
 	_, humanHandle, err := rt.ensureHumanAgent(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if err := rt.checkPostReferences(r.Context(), t.ID, body); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var recipient postRecipient
 	if body.For != nil && strings.TrimSpace(*body.For) != "" {
 		recipient, err = rt.resolvePostRecipient(r.Context(), actor, t, *body.For)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
@@ -91,14 +92,14 @@ func (rt *Router) handleUIPostMessage(w http.ResponseWriter, r *http.Request) {
 		AuthorParticipant: true,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	resp := uiPostMessageResponse{Message: rt.postedMessage(r.Context(), actor, humanHandle, msg.ID, t.ID, msg.Content, body, msg.CreatedAt.UTC())}
-	if refs := rt.resolveTextRefs(r.Context(), actor, msg.Content); refs != nil {
+	if refs := rt.reads().ResolveTextRefs(r.Context(), actor, msg.Content); refs != nil {
 		resp.Refs = refs
 	}
-	WriteJSON(w, http.StatusCreated, resp)
+	httpx.WriteJSON(w, http.StatusCreated, resp)
 }
 
 // checkPostReferences requires the viewed document and the replied message to

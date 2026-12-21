@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 // The typed quotas/forecast/account-action responses must reproduce the exact
@@ -26,7 +28,7 @@ func TestUIQuotasJSONContract(t *testing.T) {
 	acc := uiQuotaAccountItem{
 		ID: 5, Provider: "zai", ProviderLabel: "Z.AI", Label: "GLM", Type: "subscription",
 		BillingTier: "paid", DetectedBillingTier: "paid", EffectiveBillingTier: "paid",
-		Machines: make([]uiQuotaMachineItem, 0),
+		Machines: make([]httpx.UiQuotaMachineItem, 0),
 		Quotas:   make([]uiQuotaWindowItem, 0),
 		Windows:  make([]uiQuotaWindowItem, 0),
 		ZDR:      "none",

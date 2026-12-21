@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -22,7 +23,7 @@ type messageItemResponse struct {
 	Delivery         *messageDeliveryResponse   `json:"delivery,omitempty"`
 	Display          domain.MessageDisplay      `json:"display,omitempty"`
 	Event            domain.MessageEvent        `json:"event,omitempty"`
-	EventData        servedEventData            `json:"event_data,omitempty"`
+	EventData        httpx.ServedEventData      `json:"event_data,omitempty"`
 	Evidence         []messageEvidenceJSON      `json:"evidence"`
 	External         *messageExternalResponse   `json:"external,omitempty"`
 	Files            []messageFileResponse      `json:"files"`
@@ -122,7 +123,7 @@ type messagesPageResponse struct {
 	Reactions    map[string][]reactionGroupJSON      `json:"reactions"`
 	ReadsFrom    int64                               `json:"reads_from"`
 	ReceivedUpto *int64                              `json:"received_upto"`
-	Refs         *textRefsResponse                   `json:"refs,omitempty"`
+	Refs         *httpx.TextRefsResponse             `json:"refs,omitempty"`
 	Secrets      map[string]messageSecretResponse    `json:"secrets,omitempty"`
 	Total        int                                 `json:"total"`
 }

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -17,7 +18,7 @@ import (
 func wireBytes(t *testing.T, v any) string {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	WriteJSON(rec, 200, v)
+	httpx.WriteJSON(rec, 200, v)
 	return rec.Body.String()
 }
 
@@ -70,7 +71,7 @@ func TestStoredJSONMatchesFormerDecodedValue(t *testing.T) {
 			map[string]any{"anchor": formerParseRawJSONOrNil([]byte(raw))},
 			struct {
 				Anchor json.RawMessage `json:"anchor"`
-			}{storedJSON([]byte(raw))})
+			}{httpx.StoredJSON([]byte(raw))})
 	}
 }
 
@@ -112,20 +113,20 @@ func TestDeckRemarkListWireUnchanged(t *testing.T) {
 		{"id": int64(8), "block": (*int64)(nil), "block_id": (*int64)(nil), "thread_id": int64(21), "body": "",
 			"author": actorIdentityToJSON(goldenAuthor()), "created_at": at.UTC().Format(time.RFC3339Nano),
 			"anchor": nil, "anchor_version": (*int)(nil), "anchor_state": nil,
-			"resolved_at": formatTimePtr(nil), "resolved_by": derefStrPtr(nil)},
+			"resolved_at": formatTimePtr(nil), "resolved_by": httpx.DerefStrPtr(nil)},
 	}
 	afterItems := []deckRemarkItem{
 		{ID: 7, Block: goldenI64(30), BlockID: goldenI64(30), ThreadID: 20, Body: "Fix [[thread:5|x]]",
 			Author: actorIdentityToJSON(goldenAuthor()), CreatedAt: at.UTC().Format(time.RFC3339Nano),
 			Anchor: anchor, AnchorVersion: &ver, AnchorState: state,
-			ResolvedAt: timeTextOrNil(&resolvedAt), ResolvedBy: "louis"},
+			ResolvedAt: httpx.TimeTextOrNil(&resolvedAt), ResolvedBy: "louis"},
 		{ID: 8, ThreadID: 21, Author: actorIdentityToJSON(goldenAuthor()), CreatedAt: at.UTC().Format(time.RFC3339Nano),
-			ResolvedAt: timeTextOrNil(nil), ResolvedBy: derefStrPtr(nil)},
+			ResolvedAt: httpx.TimeTextOrNil(nil), ResolvedBy: httpx.DerefStrPtr(nil)},
 	}
 	beforeRefs, afterRefs := goldenRefs()
 	assertSameWire(t, "page with more and refs",
 		map[string]any{"items": beforeItems, "total": 5, "has_more": true, "next_cursor": "8", "refs": beforeRefs},
-		deckRemarkListResponse{Items: afterItems, Total: 5, HasMore: true, NextCursor: ptrOf("8"), Refs: afterRefs})
+		deckRemarkListResponse{Items: afterItems, Total: 5, HasMore: true, NextCursor: httpx.PtrOf("8"), Refs: afterRefs})
 	assertSameWire(t, "empty page",
 		map[string]any{"items": make([]map[string]any, 0), "total": 0, "has_more": false, "next_cursor": nil},
 		deckRemarkListResponse{Items: make([]deckRemarkItem, 0)})
@@ -220,7 +221,7 @@ func TestBlockResponsesWireUnchanged(t *testing.T) {
 // goldenRefs builds the refs object the former maps made, and its typed twin,
 // for every kind: a thread, two messages (with and without a date), a document,
 // a deck under its id and its thread-scoped key.
-func goldenRefs() (map[string]any, *textRefsResponse) {
+func goldenRefs() (map[string]any, *httpx.TextRefsResponse) {
 	created := time.Date(2026, 12, 1, 10, 0, 0, 7, time.UTC)
 	msgWithDate := map[string]any{"thread_id": int64(5), "thread_title": "T <5>", "author": "agent-a"}
 	msgWithDate["created_at"] = created.UTC().Format(time.RFC3339Nano)
@@ -231,15 +232,15 @@ func goldenRefs() (map[string]any, *textRefsResponse) {
 		"documents": map[string]map[string]any{"3": doc},
 		"decks":     map[string]map[string]any{"4": doc, "5/4": doc},
 	}
-	tdoc := textRefDocument{ThreadID: 5, ThreadTitle: "T <5>", Title: "Plan & co"}
-	after := &textRefsResponse{
-		Threads: map[string]textRefThread{"5": {Title: "T <5>"}},
-		Messages: map[string]textRefMessage{
-			"9":  {ThreadID: 5, ThreadTitle: "T <5>", Author: "agent-a", CreatedAt: timeTextOrNil(&created)},
-			"10": {ThreadID: 5, ThreadTitle: "T <5>", Author: "b", CreatedAt: timeTextOrNil(nil)},
+	tdoc := httpx.TextRefDocument{ThreadID: 5, ThreadTitle: "T <5>", Title: "Plan & co"}
+	after := &httpx.TextRefsResponse{
+		Threads: map[string]httpx.TextRefThread{"5": {Title: "T <5>"}},
+		Messages: map[string]httpx.TextRefMessage{
+			"9":  {ThreadID: 5, ThreadTitle: "T <5>", Author: "agent-a", CreatedAt: httpx.TimeTextOrNil(&created)},
+			"10": {ThreadID: 5, ThreadTitle: "T <5>", Author: "b", CreatedAt: httpx.TimeTextOrNil(nil)},
 		},
-		Documents: map[string]textRefDocument{"3": tdoc},
-		Decks:     map[string]textRefDocument{"4": tdoc, "5/4": tdoc},
+		Documents: map[string]httpx.TextRefDocument{"3": tdoc},
+		Decks:     map[string]httpx.TextRefDocument{"4": tdoc, "5/4": tdoc},
 	}
 	return before, after
 }
@@ -251,21 +252,21 @@ func TestTextRefsWireUnchanged(t *testing.T) {
 	// A kind without a target is absent, not an empty object.
 	assertSameWire(t, "threads only",
 		map[string]any{"threads": map[string]map[string]any{"1": {"title": ""}}},
-		&textRefsResponse{Threads: map[string]textRefThread{"1": {}}, Messages: map[string]textRefMessage{},
-			Documents: map[string]textRefDocument{}, Decks: map[string]textRefDocument{}})
+		&httpx.TextRefsResponse{Threads: map[string]httpx.TextRefThread{"1": {}}, Messages: map[string]httpx.TextRefMessage{},
+			Documents: map[string]httpx.TextRefDocument{}, Decks: map[string]httpx.TextRefDocument{}})
 }
 
 // TestTextRefsAddKeysDecks pins how a deck is filed: under "thread/id" for each
 // thread, and under its id, which the origin thread wins whatever the row order.
 func TestTextRefsAddKeysDecks(t *testing.T) {
 	t.Parallel()
-	refs := newTextRefs()
-	if !refs.empty() {
+	refs := httpx.NewTextRefs()
+	if !refs.Empty() {
 		t.Fatal("new refs must be empty")
 	}
-	refs.add(1, textRefRow{kind: "deck", id: 4, threadID: 8, title: "Shared", threadTitle: "Other"})
-	refs.add(1, textRefRow{kind: "deck_origin", id: 4, threadID: 5, title: "Shared", threadTitle: "Origin"})
-	refs.add(1, textRefRow{kind: "deck", id: 4, threadID: 9, title: "Shared", threadTitle: "Third"})
+	refs.Add(1, httpx.TextRefRow{Kind: "deck", Id: 4, ThreadID: 8, Title: "Shared", ThreadTitle: "Other"})
+	refs.Add(1, httpx.TextRefRow{Kind: "deck_origin", Id: 4, ThreadID: 5, Title: "Shared", ThreadTitle: "Origin"})
+	refs.Add(1, httpx.TextRefRow{Kind: "deck", Id: 4, ThreadID: 9, Title: "Shared", ThreadTitle: "Third"})
 	if got := refs.Decks["4"].ThreadID; got != 5 {
 		t.Fatalf("deck 4 under its id = thread %d, want the origin thread 5", got)
 	}
@@ -274,7 +275,7 @@ func TestTextRefsAddKeysDecks(t *testing.T) {
 			t.Fatalf("missing scoped deck key %s", k)
 		}
 	}
-	refs.add(1, textRefRow{kind: "unknown", id: 1})
+	refs.Add(1, httpx.TextRefRow{Kind: "unknown", Id: 1})
 	if len(refs.Threads)+len(refs.Messages)+len(refs.Documents) != 0 {
 		t.Fatal("an unknown kind must be ignored")
 	}

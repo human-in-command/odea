@@ -176,7 +176,7 @@ func (s *AuthService) GetHandoffsTelemetry(ctx context.Context, recentLimit int)
 	if row.Recent == nil {
 		row.Recent = make([]ports.AdminHandoffRecentRow, 0)
 	}
-	row.AvgCompletionS = round2(row.AvgCompletionS)
+	row.AvgCompletionS = domain.Round2(row.AvgCompletionS)
 	return row
 }
 

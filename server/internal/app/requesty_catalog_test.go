@@ -3,6 +3,7 @@ package app
 import (
 	"testing"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -11,7 +12,7 @@ import (
 // A non-whitelisted Requesty model the machine declares is never offered —
 // only the zero-cost whitelist identifiers pass.
 func TestResolveArbitrableModelsGivesTheRequestyWhitelistedModels(t *testing.T) {
-	models := opencodeModels(resolveArbitrableModels([]domain.Installation{
+	models := opencodeModels(shared.ResolveArbitrableModels([]domain.Installation{
 		opencodeDeclaring(
 			"requesty/google/gemma-4-31b-it",
 			"requesty/nvidia/nemotron-3-ultra-550b-a55b",
@@ -56,7 +57,7 @@ func TestResolveArbitrableModelsWithoutRequestyModels(t *testing.T) {
 		"empty catalog":    {opencodeDeclaring()},
 		"openrouter alone": {opencodeDeclaring(domain.OpenRouterFreeRouter)},
 	} {
-		for _, m := range opencodeModels(resolveArbitrableModels(insts)) {
+		for _, m := range opencodeModels(shared.ResolveArbitrableModels(insts)) {
 			if m.Account == "requesty" {
 				t.Errorf("%s: requesty model offered without declaration: %+v", name, m)
 			}
@@ -72,7 +73,7 @@ func TestResolveArbitrableModelsLeavesRequestyOutOfClientZDRProject(t *testing.T
 	accounts := []domain.ToolAccount{{ID: 7, Provider: "requesty", BillingTier: domain.BillingTierFree, ZDR: domain.ZDRMarkYes}}
 	client := domain.ProjectMarks{ClientZDR: true}
 	usable := domain.InstallationsForProject(insts, accounts, client)
-	models := domain.ModelsOffered(resolveArbitrableModelsForAccounts(usable, accounts, nil, nil), usable, accounts, client, true)
+	models := domain.ModelsOffered(shared.ResolveArbitrableModelsForAccounts(usable, accounts, nil, nil), usable, accounts, client, true)
 	for _, m := range models {
 		if m.Account == "requesty" {
 			t.Fatalf("a client ZDR project is offered a Requesty model: %+v", m)

@@ -1,26 +1,27 @@
 package httpapi
 
+import (
+	"strings"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
+)
+
 // What an entry or departure line reads for its reader (#943): the role of the
 // agent's session for the reader who may read the agent, the public name for
 // every other. The name is resolved here, when the line is read; the line itself
 // keeps only the handle, which the mask of #877 finds. The same rule is applied
 // in postgres (delivery and gateway reads) through domain.AgentLineMask.
 
-import (
-	"strings"
-
-	"odea/server/internal/domain"
-)
-
 // systemMaskBuild collects the text masks a system message needs for one reader.
 type systemMaskBuild struct {
 	viewerUserID int64
-	agentsMap    map[int64]agentIdentityRow
+	agentsMap    map[int64]httpx.AgentIdentityRow
 	// speakers are the agents the line names, field by field: an agent is not a
 	// session, and one session of an agent can invite another session of the same
 	// agent, so the role is resolved per field (#943).
 	speakers     []domain.EntryLineSpeaker
-	sessMap      map[int64]sessionRuntimeRow
+	sessMap      map[int64]httpx.SessionRuntimeRow
 	entryLine    bool
 	writtenRoles map[string]string
 
@@ -36,7 +37,7 @@ func (b *systemMaskBuild) roleOfSession(sessionID int64) string {
 	if sessionID <= 0 {
 		return ""
 	}
-	return strings.TrimSpace(b.sessMap[sessionID].role)
+	return strings.TrimSpace(b.sessMap[sessionID].Role)
 }
 
 // masksForSystemMessage computes the exact agent text masks that apply to one
@@ -53,8 +54,8 @@ func masksForSystemMessage(
 	m domain.Message,
 	extraEventData []byte,
 	viewerUserID int64,
-	agentsMap map[int64]agentIdentityRow,
-	sessMap map[int64]sessionRuntimeRow,
+	agentsMap map[int64]httpx.AgentIdentityRow,
+	sessMap map[int64]httpx.SessionRuntimeRow,
 ) []domain.AgentTextMask {
 	if viewerUserID <= 0 || len(agentsMap) == 0 {
 		return nil
@@ -122,11 +123,11 @@ func explicitAgentIDs(m domain.Message, refs domain.SystemEventAgentRefs) []int6
 }
 
 // add masks one agent this reader may not read, once.
-func (b *systemMaskBuild) add(id int64, ident agentIdentityRow) {
+func (b *systemMaskBuild) add(id int64, ident httpx.AgentIdentityRow) {
 	if _, dup := b.masked[id]; dup {
 		return
 	}
-	if !isForeignOwner(b.viewerUserID, ident.OwnerUserID) || isHumanAgentType(ident.AgentType) || isGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle) {
+	if !httpx.IsForeignOwner(b.viewerUserID, ident.OwnerUserID) || httpx.IsHumanAgentType(ident.AgentType) || httpx.IsGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle) {
 		return
 	}
 	b.masked[id] = struct{}{}
@@ -158,7 +159,7 @@ func (b *systemMaskBuild) addByHandles(handles []string) {
 		if _, ok := b.matchedHandles[h]; ok {
 			continue
 		}
-		if b.viewerOwns(func(ident agentIdentityRow) bool { return ident.Handle == h }) {
+		if b.viewerOwns(func(ident httpx.AgentIdentityRow) bool { return ident.Handle == h }) {
 			continue
 		}
 		for id, ident := range b.agentsMap {
@@ -177,7 +178,7 @@ func (b *systemMaskBuild) addByBareNames(names []string) {
 		if _, ok := b.matchedBare[bn]; ok {
 			continue
 		}
-		if b.viewerOwns(func(ident agentIdentityRow) bool { return ident.Name == bn }) {
+		if b.viewerOwns(func(ident httpx.AgentIdentityRow) bool { return ident.Name == bn }) {
 			continue
 		}
 		for id, ident := range b.agentsMap {
@@ -189,7 +190,7 @@ func (b *systemMaskBuild) addByBareNames(names []string) {
 }
 
 // viewerOwns reports whether the reader owns an agent of this scope that matches.
-func (b *systemMaskBuild) viewerOwns(match func(agentIdentityRow) bool) bool {
+func (b *systemMaskBuild) viewerOwns(match func(httpx.AgentIdentityRow) bool) bool {
 	for _, ident := range b.agentsMap {
 		if ident.OwnerUserID == b.viewerUserID && match(ident) {
 			return true
@@ -225,7 +226,7 @@ func (b *systemMaskBuild) addReadable() {
 // in speaks for the same session, otherwise each field for itself — the text of
 // the line, where the handle stands twice, keeps the plain handle rather than
 // guess which session stands where.
-func (b *systemMaskBuild) addReadableSpeakers(ident agentIdentityRow, speakers []domain.EntryLineSpeaker) {
+func (b *systemMaskBuild) addReadableSpeakers(ident httpx.AgentIdentityRow, speakers []domain.EntryLineSpeaker) {
 	roles := make([]string, 0, len(speakers))
 	same := true
 	for _, speaker := range speakers {
@@ -257,10 +258,10 @@ func (b *systemMaskBuild) addReadableSpeakers(ident agentIdentityRow, speakers [
 // entryLineMask is what the entry and departure lines of a thread read for one
 // agent: the role of the session the line names, or the public name when the
 // reader may not read it (#943).
-func entryLineMask(ident agentIdentityRow, readable bool, role string, writtenRoles map[string]string) domain.AgentTextMask {
+func entryLineMask(ident httpx.AgentIdentityRow, readable bool, role string, writtenRoles map[string]string) domain.AgentTextMask {
 	public := ""
 	if !readable {
-		public = ident.publicNameForForeign()
+		public = ident.PublicNameForForeign()
 	}
 	mask := domain.AgentLineMask(ident.Handle, ident.Name, role, public, readable)
 	if written := writtenRoles[ident.Handle]; written != "" && written != role {

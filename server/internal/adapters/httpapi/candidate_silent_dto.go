@@ -1,12 +1,14 @@
 package httpapi
 
+import "odea/server/internal/adapters/httpapi/httpx"
+
 // Wire shapes of the thread candidates and the silent sessions. Fields follow
 // the sorted JSON names, the order the former map encoder used; every item
 // carries its derived spaces.
 
 // candidateSessionItem is an open session that can join a thread.
 type candidateSessionItem struct {
-	forYouSpaces
+	httpx.ForYouSpaces
 	Address     string  `json:"address"`
 	AgentType   string  `json:"agent_type"`
 	DisplayName string  `json:"display_name"`
@@ -25,7 +27,7 @@ type candidateSessionItem struct {
 // candidateAgentItem is an agent with no open session that can join a thread.
 // session_id and warning are null: it has neither.
 type candidateAgentItem struct {
-	forYouSpaces
+	httpx.ForYouSpaces
 	Address         string  `json:"address"`
 	AgentType       string  `json:"agent_type"`
 	Handle          string  `json:"handle"`
@@ -49,7 +51,7 @@ type candidatesResponse struct {
 
 // silentSessionJSON is one silent session of a silent thread.
 type silentSessionJSON struct {
-	forYouSpaces
+	httpx.ForYouSpaces
 	Address       string  `json:"address"`
 	Code          string  `json:"code"`
 	Handle        string  `json:"handle"`
@@ -63,7 +65,7 @@ type silentSessionJSON struct {
 
 // silentThreadJSON is a thread and its silent sessions.
 type silentThreadJSON struct {
-	forYouSpaces
+	httpx.ForYouSpaces
 	Sessions []silentSessionJSON `json:"sessions"`
 	Subject  string              `json:"subject"`
 	ThreadID int64               `json:"thread_id"`

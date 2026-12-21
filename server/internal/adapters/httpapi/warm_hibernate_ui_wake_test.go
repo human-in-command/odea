@@ -16,6 +16,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -59,7 +60,7 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 		Version:       "test-hib-ui",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,
@@ -314,7 +315,7 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
-		Version: "test-hib-file", Clock: clk, Logger: logger, DB: pool,
+		Version: "test-hib-file", Clock: clk, Logger: logger, DBReady: true,
 		Auth: authSvc, Enrollment: enrSvc, Machines: machSvc, Sessions: sessSvc,
 		Messaging: msgSvc, Content: contentSvc, Orchestration: orchSvc,
 		UI: uiSvc, EventBus: bus, Ephemeral: eph,
@@ -338,7 +339,7 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at)
 		VALUES ($1, $2, $3, $4)
-	`, app.SHA256Hex(cookie), ownerID, now, now.Add(24*time.Hour)); err != nil {
+	`, shared.SHA256Hex(cookie), ownerID, now, now.Add(24*time.Hour)); err != nil {
 		t.Fatalf("seed ui session: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `

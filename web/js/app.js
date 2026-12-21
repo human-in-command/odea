@@ -39,9 +39,9 @@ import { initChrome } from './shell/app-chrome.js';
 import { routeOfScreen, viewForPathHead } from './shell/screens-pure.js';
 import { followNetworkActivity, hasNetworkGraph, loadScreen, refreshBadgeDocuments,
   setProjectsTarget, syncAdminRole, syncNetworkScene, syncThreadsDocsLayer } from './shell/screens.js';
-import './composer.js';
+import './composer/composer.js';
 import './participants.js';
-import './messages.js';
+import './messages/messages.js';
 
 // -- auth & header chrome bootstrap -------------------------------------------------------
 

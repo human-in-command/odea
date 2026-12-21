@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -26,7 +27,7 @@ func adminConsoleRouter() *Router {
 func callAdminOverview(rt *Router, actor *domain.Actor) (*httptest.ResponseRecorder, map[string]any) {
 	req := httptest.NewRequest(http.MethodGet, "/api/v3/admin/overview", nil)
 	if actor != nil {
-		req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, *actor))
+		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, *actor))
 	}
 	rec := httptest.NewRecorder()
 	rt.handleAdminConsoleOverview(rec, req)

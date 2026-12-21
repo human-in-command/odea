@@ -3,6 +3,7 @@ package httpapi
 import (
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -38,8 +39,8 @@ type uiPostedMessage struct {
 // uiPostMessageResponse is the top-level POST /api/v3/ui/message response;
 // refs is only present when the text carries resolvable references.
 type uiPostMessageResponse struct {
-	Message uiPostedMessage   `json:"message"`
-	Refs    *textRefsResponse `json:"refs,omitempty"`
+	Message uiPostedMessage         `json:"message"`
+	Refs    *httpx.TextRefsResponse `json:"refs,omitempty"`
 }
 
 // uiTerminateBatchResult is one entry of the terminate-sessions batch results.

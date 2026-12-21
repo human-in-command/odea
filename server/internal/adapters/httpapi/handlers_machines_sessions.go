@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -29,7 +30,7 @@ func (rt *Router) buildMachineOpenSessionsJSON(
 	}
 	var presences map[int64]ports.SessionPresence
 	if rt.deps.Orchestration != nil {
-		presences = rt.deps.Orchestration.GetSessionPresences(ctx, sids)
+		presences = httpx.GetSessionPresences(ctx, rt.deps.Ephemeral, sids)
 	}
 	for slotIdx, sr := range sessions {
 		var presPtr *ports.SessionPresence
@@ -51,7 +52,7 @@ func buildMachineOpenSessionItem(
 	instRes machineInstallationsResult,
 	accountCaps map[int64][]byte,
 ) machineSessionItemJSON {
-	liveState := deriveSessionLiveState(now, nil, sr.Deliverer, sr.HeartbeatAt, presPtr)
+	liveState := httpx.DeriveSessionLiveState(now, nil, sr.Deliverer, sr.HeartbeatAt, presPtr)
 	var inTurn *bool
 	var presVal, presNote *string
 	var presAt *time.Time
@@ -105,7 +106,7 @@ func buildMachineOpenSessionItem(
 		Declaration:       declObj,
 		Source:            sourceVal,
 		Capabilities:      capsMap,
-		Metrics: buildSessionMetricsView(now, SessionMetricsInput{
+		Metrics: httpx.BuildSessionMetricsView(now, httpx.SessionMetricsInput{
 			Model:          sr.Model,
 			AgentType:      sr.AgentType,
 			ContextUsed:    sr.ContextUsed,
@@ -117,9 +118,9 @@ func buildMachineOpenSessionItem(
 			MeasuredFor:    sr.MeasuredFor,
 			InTurn:         inTurn,
 			LastSeenAt:     &sr.LastSeenAt,
-			DeclaredModels: lookupDeclaredModelsForSession(instRes.instModels, mr.ID, sr.AgentType),
+			DeclaredModels: httpx.LookupDeclaredModelsForSession(instRes.instModels, mr.ID, sr.AgentType),
 		}),
-		Role:          nullableStrPtr(sr.Role),
+		Role:          httpx.NullableStrPtr(sr.Role),
 		Repo:          sr.Repo,
 		Adapter:       sr.Adapter,
 		ColorSlot:     slotIdx,
@@ -129,12 +130,12 @@ func buildMachineOpenSessionItem(
 		State:         domain.SessionState(liveState),
 		Presence:      presVal,
 		PresenceNote:  presNote,
-		PresenceAt:    nullableTimeStr(presAt),
+		PresenceAt:    httpx.NullableTimeStr(presAt),
 		StartedAt:     sr.StartedAt.UTC().Format(time.RFC3339Nano),
 		LastSeenAt:    sr.LastSeenAt.UTC().Format(time.RFC3339Nano),
 		ToolAccountID: sr.ToolAccountID,
-		Provider:      nullableStrPtr(sr.AccountProvider),
-		AccountLabel:  nullableStrPtr(sr.AccountLabel),
+		Provider:      httpx.NullableStrPtr(sr.AccountProvider),
+		AccountLabel:  httpx.NullableStrPtr(sr.AccountLabel),
 		Model:         sr.Model,
 		Shell:         sr.Shell,
 	}
@@ -145,17 +146,17 @@ func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) map[strin
 		"odea/host.fs.browse": {
 			State:      domain.CapabilityAnswerNo,
 			Kind:       domain.CapabilityEntryKind(apiv3.CapabilityUnavailable),
-			ReasonCode: ptrOf(string(domain.NoticeNoConnectorHost)),
+			ReasonCode: httpx.PtrOf(string(domain.NoticeNoConnectorHost)),
 			Level:      domain.CapabilityLevelMachine,
 		},
 	}
 	if machDecl == nil {
 		return defaultCaps
 	}
-	pres := rawSubMap(machDecl, "presentes", "present")
-	abs := rawSubMap(machDecl, "absentes", "missing")
-	missingKinds := rawSubMap(machDecl, "missing_kinds")
-	missingCodes := rawSubMap(machDecl, "missing_codes")
+	pres := httpx.RawSubMap(machDecl, "presentes", "present")
+	abs := httpx.RawSubMap(machDecl, "absentes", "missing")
+	missingKinds := httpx.RawSubMap(machDecl, "missing_kinds")
+	missingCodes := httpx.RawSubMap(machDecl, "missing_codes")
 	mCaps := make(map[string]capabilityEntryJSON)
 	for cid, rawVal := range pres {
 		entry := buildPresentCapabilityEntryFromRaw(cid, rawVal)
@@ -204,9 +205,9 @@ func buildInventoryToolsJSON(
 	idx *machinesOverviewIndexes,
 ) ([]inventoryToolJSON, int) {
 	invTools := make([]inventoryToolJSON, 0)
-	rawTools, okTools := rawMessageList(invRaw, "tools")
+	rawTools, okTools := httpx.RawMessageList(invRaw, "tools")
 	if !okTools {
-		rawTools, okTools = rawMessageList(invRaw, "outils")
+		rawTools, okTools = httpx.RawMessageList(invRaw, "outils")
 	}
 	if !okTools {
 		return invTools, 0
@@ -217,7 +218,7 @@ func buildInventoryToolsJSON(
 		if json.Unmarshal(item, &tm) != nil || tm == nil {
 			continue
 		}
-		tName := stringFromRawMap(tm, "tool", "outil")
+		tName := httpx.StringFromRawMap(tm, "tool", "outil")
 		st := idx.chosenState(machineID, "tool", tName)
 		var installed bool
 		installedSet := false
@@ -238,9 +239,9 @@ func buildInventoryToolsJSON(
 			Tool:          tName,
 			State:         domain.ToolAccountState(st),
 			Installed:     installed,
-			Version:       decodeJSONStringPtr(tm["version"]),
-			SourceVersion: decodeJSONStringPtr(tm["source_version"]),
-			Family:        toolFamilyName(tName),
+			Version:       httpx.DecodeJSONStringPtr(tm["version"]),
+			SourceVersion: httpx.DecodeJSONStringPtr(tm["source_version"]),
+			Family:        httpx.ToolFamilyName(tName),
 			Level:         instRes.instLevelByTool[tName],
 			Deprecated:    false,
 		})
@@ -254,9 +255,9 @@ func buildInventoryRootsJSON(
 	idx *machinesOverviewIndexes,
 ) ([]inventoryRootJSON, int) {
 	invRoots := make([]inventoryRootJSON, 0)
-	rawRoots, okRoots := rawMessageList(invRaw, "roots")
+	rawRoots, okRoots := httpx.RawMessageList(invRaw, "roots")
 	if !okRoots {
-		rawRoots, okRoots = rawMessageList(invRaw, "racines")
+		rawRoots, okRoots = httpx.RawMessageList(invRaw, "racines")
 	}
 	if !okRoots {
 		return invRoots, 0
@@ -267,7 +268,7 @@ func buildInventoryRootsJSON(
 		if json.Unmarshal(item, &rm) != nil || rm == nil {
 			continue
 		}
-		rPath := stringFromRawMap(rm, "path", "chemin")
+		rPath := httpx.StringFromRawMap(rm, "path", "chemin")
 		st := idx.chosenState(machineID, "root", rPath)
 		if st == "detected" {
 			confirmCount++
@@ -283,9 +284,9 @@ func buildInventoryRootsJSON(
 
 func buildInventoryAccountsJSON(invRaw map[string]json.RawMessage) []inventoryAccountJSON {
 	invAccounts := make([]inventoryAccountJSON, 0)
-	rawAccs, okAccs := rawMessageList(invRaw, "accounts")
+	rawAccs, okAccs := httpx.RawMessageList(invRaw, "accounts")
 	if !okAccs {
-		rawAccs, okAccs = rawMessageList(invRaw, "comptes")
+		rawAccs, okAccs = httpx.RawMessageList(invRaw, "comptes")
 	}
 	if !okAccs {
 		return invAccounts
@@ -304,10 +305,10 @@ func buildInventoryAccountsJSON(invRaw map[string]json.RawMessage) []inventoryAc
 			stabID = am["identifiant_stable"]
 		}
 		invAccounts = append(invAccounts, inventoryAccountJSON{
-			Provider:         stringFromRawMap(am, "provider", "fournisseur"),
-			Label:            decodeJSONStringPtr(lbl),
-			State:            domain.ToolAccountState(normalizeInventoryState(stringFromRawMap(am, "state", "etat"))),
-			StableIdentifier: decodeJSONStringPtr(stabID),
+			Provider:         httpx.StringFromRawMap(am, "provider", "fournisseur"),
+			Label:            httpx.DecodeJSONStringPtr(lbl),
+			State:            domain.ToolAccountState(httpx.NormalizeInventoryState(httpx.StringFromRawMap(am, "state", "etat"))),
+			StableIdentifier: httpx.DecodeJSONStringPtr(stabID),
 		})
 	}
 	return invAccounts

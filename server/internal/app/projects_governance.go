@@ -172,12 +172,12 @@ func (s *ProjectsService) ResolveAlert(ctx context.Context, actor domain.Actor, 
 		if _, err := s.restoreVersion(ctx, actor, alert.RepositoryID, *alert.BaseVersion, note, false); err != nil {
 			return domain.RepositoryAlert{}, err
 		}
-		return s.repo.ResolveAlert(ctx, alert.ID, actorAuthorLabel(actor), resolution, now)
+		return s.repo.ResolveAlert(ctx, alert.ID, domain.ActorAuthorLabel(actor), resolution, now)
 	}
 	var resolved domain.RepositoryAlert
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
-		resolved, err = s.repo.ResolveAlert(txCtx, alert.ID, actorAuthorLabel(actor), resolution, now)
+		resolved, err = s.repo.ResolveAlert(txCtx, alert.ID, domain.ActorAuthorLabel(actor), resolution, now)
 		if err != nil {
 			return err
 		}
@@ -231,12 +231,12 @@ func (s *ProjectsService) DeclareSame(ctx context.Context, actor domain.Actor, f
 	var merge domain.RepositoryMerge
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
-		merge, err = s.repo.MergeRepositories(txCtx, actor.UserID, target.ID, source.ID, actorAuthorLabel(actor), now)
+		merge, err = s.repo.MergeRepositories(txCtx, actor.UserID, target.ID, source.ID, domain.ActorAuthorLabel(actor), now)
 		if err != nil {
 			return err
 		}
 		// The absorbed repository no longer owns review items: close them with the merge.
-		label := actorAuthorLabel(actor)
+		label := domain.ActorAuthorLabel(actor)
 		if _, err := s.repo.ResolveOpenAlertsForRepo(txCtx, source.ID, label, "superseded", nil, now); err != nil {
 			return err
 		}
@@ -278,7 +278,7 @@ func (s *ProjectsService) UnmergeProject(ctx context.Context, actor domain.Actor
 	var merge domain.RepositoryMerge
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
-		merge, err = s.repo.UnmergeRepository(txCtx, actor.UserID, repo.ID, actorAuthorLabel(actor), now)
+		merge, err = s.repo.UnmergeRepository(txCtx, actor.UserID, repo.ID, domain.ActorAuthorLabel(actor), now)
 		return err
 	})
 	if err != nil {
@@ -340,7 +340,7 @@ func (s *ProjectsService) SetMandate(ctx context.Context, actor domain.Actor, re
 			Scope:        cleanScope,
 			Exceptions:   cleanExc,
 			GrantedAt:    s.clock.Now().UTC(),
-			GrantedBy:    actorAuthorLabel(actor),
+			GrantedBy:    domain.ActorAuthorLabel(actor),
 		})
 		return err
 	})
@@ -364,7 +364,7 @@ func (s *ProjectsService) RevokeMandate(ctx context.Context, actor domain.Actor,
 	if err != nil {
 		return ProjectView{}, err
 	}
-	_, revoked, err := s.repo.RevokeRepositoryMandate(ctx, repo.ID, actorAuthorLabel(actor), s.clock.Now().UTC())
+	_, revoked, err := s.repo.RevokeRepositoryMandate(ctx, repo.ID, domain.ActorAuthorLabel(actor), s.clock.Now().UTC())
 	if err != nil {
 		return ProjectView{}, err
 	}

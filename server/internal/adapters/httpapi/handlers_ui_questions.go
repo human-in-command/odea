@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -67,7 +68,7 @@ type requestActionJSON struct {
 func (rt *Router) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -76,12 +77,12 @@ func (rt *Router) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request)
 		Body      *string `json:"body"`
 		Text      *string `json:"text"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.UI == nil {
-		WriteError(w, r, rt.deps.Logger, errors.New("ui service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, errors.New("ui service not configured"))
 		return
 	}
 	answerText := ""
@@ -97,7 +98,7 @@ func (rt *Router) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request)
 		AnswerText: answerText,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -106,7 +107,7 @@ func (rt *Router) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request)
 		MessageID: res.ReplyMessageID,
 	})
 	rt.wakeHibernatedThread(r.Context(), res.ThreadID)
-	WriteJSON(w, http.StatusOK, questionAnswerJSON{
+	httpx.WriteJSON(w, http.StatusOK, questionAnswerJSON{
 		RequestID: res.RequestID,
 		ThreadID:  res.ThreadID,
 		Message: questionAnswerMessageJSON{
@@ -130,28 +131,28 @@ func (rt *Router) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request)
 func (rt *Router) handleUICloseQuestion(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	reqID, err := parsePositiveID(r.PathValue("request_id"), "request_id")
+	reqID, err := httpx.ParsePositiveID(r.PathValue("request_id"), "request_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Comment string `json:"comment"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		_ = DecodeJSON(w, r, &body, defaultMaxJSONBytes)
+		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
 	}
 	if rt.deps.UI == nil {
-		WriteError(w, r, rt.deps.Logger, errors.New("ui service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, errors.New("ui service not configured"))
 		return
 	}
 
 	res, err := rt.deps.UI.CloseUIQuestion(r.Context(), actor, reqID, body.Comment)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -159,7 +160,7 @@ func (rt *Router) handleUICloseQuestion(w http.ResponseWriter, r *http.Request) 
 		ThreadID:  res.ThreadID,
 		MessageID: res.SystemMessageID,
 	})
-	WriteJSON(w, http.StatusOK, questionCloseJSON{
+	httpx.WriteJSON(w, http.StatusOK, questionCloseJSON{
 		RequestID: res.RequestID,
 		ThreadID:  res.ThreadID,
 		Withdrawal: questionWithdrawalJSON{
@@ -174,32 +175,32 @@ func (rt *Router) handleUICloseQuestion(w http.ResponseWriter, r *http.Request) 
 func (rt *Router) handleUIRequestAction(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	reqID, err := parsePositiveID(r.PathValue("request_id"), "request_id")
+	reqID, err := httpx.ParsePositiveID(r.PathValue("request_id"), "request_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	action := strings.ToLower(strings.TrimSpace(r.PathValue("action")))
 	if action != "take" && action != "release" {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Unsupported request action.", "Use 'take' or 'release'."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Unsupported request action.", "Use 'take' or 'release'."))
 		return
 	}
 	if rt.deps.UI == nil {
-		WriteError(w, r, rt.deps.Logger, errors.New("ui service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, errors.New("ui service not configured"))
 		return
 	}
 	humanAgentID, _, err := rt.ensureHumanAgent(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	res, err := rt.deps.UI.ActOnUIAnnouncement(r.Context(), actor, reqID, humanAgentID, action)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -218,38 +219,38 @@ func (rt *Router) handleUIRequestAction(w http.ResponseWriter, r *http.Request) 
 		takeID := res.TakeID
 		payload.TakeID = &takeID
 	}
-	WriteJSON(w, http.StatusOK, payload)
+	httpx.WriteJSON(w, http.StatusOK, payload)
 }
 
 // handleUIRemindQuestion sets a "Remind me" time on a question card for the signed-in person.
 func (rt *Router) handleUIRemindQuestion(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		RequestID int64  `json:"request_id"`
 		Delay     string `json:"delay"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.UI == nil {
-		WriteError(w, r, rt.deps.Logger, errors.New("ui service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, errors.New("ui service not configured"))
 		return
 	}
 	res, err := rt.deps.UI.RemindUIQuestion(r.Context(), actor, body.RequestID, body.Delay)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rt.publishUIEvent(r.Context(), "message.created", res.ThreadID, messageCreatedEventJSON{
 		ThreadID:  res.ThreadID,
 		MessageID: res.SystemMessageID,
 	})
-	WriteJSON(w, http.StatusOK, questionRemindJSON{
+	httpx.WriteJSON(w, http.StatusOK, questionRemindJSON{
 		OK:        true,
 		RequestID: res.RequestID,
 		ThreadID:  res.ThreadID,

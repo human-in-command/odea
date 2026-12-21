@@ -285,3 +285,8 @@ func SessionTool(adapter, agentType string) string {
 	}
 	return ""
 }
+
+// InferSessionTool infers the canonical tool slug from an adapter or agent type.
+func InferSessionTool(adapter, agentType string) string {
+	return SessionTool(adapter, agentType)
+}

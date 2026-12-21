@@ -10,20 +10,21 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleSendBreadcrumb(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		To       string `json:"to"`
 		ThreadID int64  `json:"thread_id"`
 		Line     string `json:"line"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Messaging.SendBreadcrumb(r.Context(), actor, app.SendBreadcrumbInput{
@@ -32,11 +33,11 @@ func (rt *Router) handleSendBreadcrumb(w http.ResponseWriter, r *http.Request) {
 		Line:     body.Line,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	toVal := rt.maskAgentHandleForViewer(r.Context(), actor.UserID, res.Breadcrumb.ToAgent, res.ToHandle)
-	WriteJSON(w, http.StatusCreated, sendBreadcrumbPayload{
+	toVal := rt.reads().MaskAgentHandleForViewer(r.Context(), actor.UserID, res.Breadcrumb.ToAgent, res.ToHandle)
+	httpx.WriteJSON(w, http.StatusCreated, sendBreadcrumbPayload{
 		ID:        res.Breadcrumb.ID,
 		Kind:      domain.BreadcrumbKind(res.Breadcrumb.Kind),
 		Line:      res.Breadcrumb.Line,
@@ -47,27 +48,27 @@ func (rt *Router) handleSendBreadcrumb(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleWithdrawRequest(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	messageID, err := parsePositiveID(r.PathValue("message_id"), "message_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	messageID, err := httpx.ParsePositiveID(r.PathValue("message_id"), "message_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Reason string `json:"reason"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
 	res, err := rt.deps.Messaging.WithdrawRequest(r.Context(), actor, messageID, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, withdrawPayload{
+	httpx.WriteJSON(w, http.StatusOK, withdrawPayload{
 		RequestID: res.RequestID,
 		ThreadID:  res.ThreadID,
 		Withdrawal: withdrawalJSON{
@@ -80,11 +81,11 @@ func (rt *Router) handleWithdrawRequest(w http.ResponseWriter, r *http.Request) 
 }
 
 func (rt *Router) handlePostMessage(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
 		rt.recordWriteRefusal(r.Context(), r, actor, 0, err)
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -93,7 +94,7 @@ func (rt *Router) handlePostMessage(w http.ResponseWriter, r *http.Request) {
 
 	ct := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Type")))
 	if strings.HasPrefix(ct, "text/plain") {
-		limited := http.MaxBytesReader(w, r.Body, defaultMaxJSONBytes)
+		limited := http.MaxBytesReader(w, r.Body, httpx.DefaultMaxJSONBytes)
 		raw, err := io.ReadAll(limited)
 		if err != nil {
 			readErr := domain.InvalidInput(
@@ -102,7 +103,7 @@ func (rt *Router) handlePostMessage(w http.ResponseWriter, r *http.Request) {
 				"Send valid UTF-8 text.",
 			).WithCause(err)
 			rt.recordWriteRefusal(r.Context(), r, actor, threadID, readErr)
-			WriteError(w, r, rt.deps.Logger, readErr)
+			httpx.WriteError(w, r, rt.deps.Logger, readErr)
 			return
 		}
 		in.Content = string(raw)
@@ -124,9 +125,9 @@ func (rt *Router) handlePostMessage(w http.ResponseWriter, r *http.Request) {
 			} `json:"request"`
 			Recipients []string `json:"recipients"`
 		}
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			rt.recordWriteRefusal(r.Context(), r, actor, threadID, err)
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		in.Content = body.Content
@@ -153,7 +154,7 @@ func (rt *Router) handlePostMessage(w http.ResponseWriter, r *http.Request) {
 	msg, err := rt.deps.Messaging.PostMessage(r.Context(), actor, in)
 	if err != nil {
 		rt.recordWriteRefusal(r.Context(), r, actor, threadID, err)
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	msgJSON := rt.singleMessageToJSONForViewer(r.Context(), msg, actor)
@@ -180,7 +181,7 @@ func (rt *Router) handlePostMessage(w http.ResponseWriter, r *http.Request) {
 			msg.PendingDeliveryTotal,
 		)
 	}
-	WriteJSON(w, http.StatusCreated, resp)
+	httpx.WriteJSON(w, http.StatusCreated, resp)
 }
 
 func (rt *Router) singleMessageToJSONForViewer(ctx context.Context, msg domain.Message, actor domain.Actor) messageJSON {
@@ -197,10 +198,10 @@ func (rt *Router) singleMessageToJSONForViewer(ctx context.Context, msg domain.M
 			aIDs = append(aIDs, st.AgentID)
 		}
 	}
-	var aMap map[int64]agentIdentityRow
-	var sMap map[int64]sessionRuntimeRow
-	if rt.deps.DB != nil && len(aIDs) > 0 {
-		aMap, sMap = rt.lookupAgentIdentities(ctx, actor.UserID, aIDs, sIDs)
+	var aMap map[int64]httpx.AgentIdentityRow
+	var sMap map[int64]httpx.SessionRuntimeRow
+	if rt.deps.DBReady && len(aIDs) > 0 {
+		aMap, sMap = rt.reads().LookupAgentIdentities(ctx, actor.UserID, aIDs, sIDs)
 	}
 	return messageToJSONForViewer(msg, actor, aMap, sMap, "")
 }
@@ -215,9 +216,9 @@ func (rt *Router) recipientsStatusToJSONForViewer(ctx context.Context, list []do
 			ids = append(ids, r.AgentID)
 		}
 	}
-	var idents map[int64]agentIdentityRow
-	if rt.deps.DB != nil && len(ids) > 0 {
-		idents, _ = rt.lookupAgentIdentities(ctx, viewerUserID, ids, nil)
+	var idents map[int64]httpx.AgentIdentityRow
+	if rt.deps.DBReady && len(ids) > 0 {
+		idents, _ = rt.reads().LookupAgentIdentities(ctx, viewerUserID, ids, nil)
 	}
 	out := make([]recipientStatusJSON, 0, len(list))
 	for _, r := range list {
@@ -225,8 +226,8 @@ func (rt *Router) recipientsStatusToJSONForViewer(ctx context.Context, list []do
 		sessionCode := r.SessionCode
 		line := r.Line
 		if r.AgentID > 0 {
-			if ident, ok := idents[r.AgentID]; ok && isForeignOwner(viewerUserID, ident.OwnerUserID) && !isHumanAgentType(ident.AgentType) && !isGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle) {
-				handle = ident.publicNameForForeign()
+			if ident, ok := idents[r.AgentID]; ok && httpx.IsForeignOwner(viewerUserID, ident.OwnerUserID) && !httpx.IsHumanAgentType(ident.AgentType) && !httpx.IsGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle) {
+				handle = ident.PublicNameForForeign()
 				sessionCode = nil
 				if ident.Machine != "" {
 					line = strings.ReplaceAll(line, ident.Machine, "remote host")
@@ -241,7 +242,7 @@ func (rt *Router) recipientsStatusToJSONForViewer(ctx context.Context, list []do
 			Line:              line,
 			SessionsOpen:      r.SessionsOpen,
 			SessionsListening: r.SessionsListening,
-			LastSeenAt:        nullableTimeStr(r.LastSeenAt),
+			LastSeenAt:        httpx.NullableTimeStr(r.LastSeenAt),
 		})
 	}
 	return out
@@ -272,11 +273,11 @@ func conductRemindersToJSON(list []domain.ConductReminder) []conductReminderJSON
 }
 
 func (rt *Router) handleCreateRequest(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
 		rt.recordWriteRefusal(r.Context(), r, actor, 0, err)
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -288,9 +289,9 @@ func (rt *Router) handleCreateRequest(w http.ResponseWriter, r *http.Request) {
 		Options     []json.RawMessage `json:"options"`
 		Recommended *int              `json:"recommended"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		rt.recordWriteRefusal(r.Context(), r, actor, threadID, err)
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	recipients := body.Recipients
@@ -305,7 +306,7 @@ func (rt *Router) handleCreateRequest(w http.ResponseWriter, r *http.Request) {
 			apiv3.FieldProblem{Name: "recipients", Problem: "must contain at least one recipient"},
 		)
 		rt.recordWriteRefusal(r.Context(), r, actor, threadID, recErr)
-		WriteError(w, r, rt.deps.Logger, recErr)
+		httpx.WriteError(w, r, rt.deps.Logger, recErr)
 		return
 	}
 
@@ -339,10 +340,10 @@ func (rt *Router) handleCreateRequest(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		rt.recordWriteRefusal(r.Context(), r, actor, threadID, err)
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, createRequestPayload{
+	httpx.WriteJSON(w, http.StatusCreated, createRequestPayload{
 		Message:          rt.singleMessageToJSONForViewer(r.Context(), msg, actor),
 		RecipientsStatus: rt.recipientsStatusToJSONForViewer(r.Context(), msg.RecipientsStatus, actor.UserID),
 		Reminders:        conductRemindersToJSON(rt.withAgentNews(r, actor, msg.Reminders)),
@@ -351,32 +352,32 @@ func (rt *Router) handleCreateRequest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleListThreadRequests(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	q := r.URL.Query()
 	limit, err := parseOptionalInt(q.Get("limit"), "limit")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	afterID, err := parseOptionalCursor(q.Get("after"), "after")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	beforeID, err := parseOptionalCursor(q.Get("before"), "before")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	page, err := rt.deps.Messaging.ListThreadRequests(r.Context(), actor, threadID, q.Get("state"), limit, afterID, beforeID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	agentsMap, sessMap := rt.lookupMessageIdentities(r.Context(), actor.UserID, page.Items)
@@ -385,19 +386,19 @@ func (rt *Router) handleListThreadRequests(w http.ResponseWriter, r *http.Reques
 	for _, m := range page.Items {
 		items = append(items, messageToJSONForViewer(m, actor, agentsMap, sessMap, teamName))
 	}
-	WriteJSON(w, http.StatusOK, threadRequestsPayload{
+	httpx.WriteJSON(w, http.StatusOK, threadRequestsPayload{
 		Items:      items,
 		Total:      page.Total,
 		HasMore:    page.HasMore,
-		NextCursor: nullableStrPtr(page.NextCursor),
+		NextCursor: httpx.NullableStrPtr(page.NextCursor),
 	})
 }
 
 func (rt *Router) handleUpdateRequestStatus(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	requestID, err := parsePositiveID(r.PathValue("request_id"), "request_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	requestID, err := httpx.ParsePositiveID(r.PathValue("request_id"), "request_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -405,8 +406,8 @@ func (rt *Router) handleUpdateRequestStatus(w http.ResponseWriter, r *http.Reque
 		ETAMinutes *int   `json:"eta_minutes"`
 		Result     string `json:"result"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Messaging.UpdateRequestStatus(r.Context(), actor, app.UpdateRequestStatusInput{
@@ -416,7 +417,7 @@ func (rt *Router) handleUpdateRequestStatus(w http.ResponseWriter, r *http.Reque
 		Result:     body.Result,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rsAgentIDs := make([]int64, 0, len(res.All)+1)
@@ -428,8 +429,8 @@ func (rt *Router) handleUpdateRequestStatus(w http.ResponseWriter, r *http.Reque
 			rsAgentIDs = append(rsAgentIDs, rs.AgentID)
 		}
 	}
-	agentsMap, _ := rt.lookupAgentIdentities(r.Context(), actor.UserID, rsAgentIDs, nil)
-	WriteJSON(w, http.StatusOK, updateRequestStatusPayload{
+	agentsMap, _ := rt.reads().LookupAgentIdentities(r.Context(), actor.UserID, rsAgentIDs, nil)
+	httpx.WriteJSON(w, http.StatusOK, updateRequestStatusPayload{
 		RequestID: res.RequestID,
 		ThreadID:  res.ThreadID,
 		Status:    requestStatusToJSONForViewer(res.Status, actor.UserID, agentsMap),

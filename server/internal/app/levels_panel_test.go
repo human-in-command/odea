@@ -6,6 +6,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -463,7 +464,7 @@ func TestLevelsPanelLocalGridBasicFirstAndLocalUnavailable(t *testing.T) {
 		},
 	}
 	b.catalog = domain.ExpandLocalGridModels(domain.ModelsFor(insts), b.toolAccounts)
-	b.models = resolveArbitrableModelsForAccounts(insts, b.toolAccounts, nil, nil)
+	b.models = shared.ResolveArbitrableModelsForAccounts(insts, b.toolAccounts, nil, nil)
 
 	// Local endpoint ranks #1 on basic when healthy.
 	basic := b.panelLevel(domain.BasicRank)
@@ -517,7 +518,7 @@ func TestLocalGridAccountIsolationAndBareIDRejection(t *testing.T) {
 		"undeclared opencode": undeclaredInsts,
 		"no installations":    nil,
 	} {
-		for _, m := range resolveArbitrableModelsForAccounts(insts, localAccounts, nil, nil) {
+		for _, m := range shared.ResolveArbitrableModelsForAccounts(insts, localAccounts, nil, nil) {
 			if m.Account == "local-gpu" || m.Account == "local" {
 				t.Fatalf("%s: bare local model must be rejected, got %+v", name, m)
 			}
@@ -549,7 +550,7 @@ func TestLocalGridAccountIsolationAndBareIDRejection(t *testing.T) {
 		},
 	}
 	b.catalog = domain.ExpandLocalGridModels(domain.ModelsFor(insts), b.toolAccounts)
-	b.models = resolveArbitrableModelsForAccounts(insts, b.toolAccounts, nil, nil)
+	b.models = shared.ResolveArbitrableModelsForAccounts(insts, b.toolAccounts, nil, nil)
 
 	for _, m := range b.models {
 		if m.Account == "local-cpu" {
@@ -627,7 +628,7 @@ func TestLevelsPanelLocalProviderEndpointPrefix(t *testing.T) {
 		},
 	}
 	b.catalog = domain.ExpandLocalGridModels(domain.ModelsFor(insts), b.toolAccounts)
-	b.models = resolveArbitrableModelsForAccounts(insts, b.toolAccounts, nil, nil)
+	b.models = shared.ResolveArbitrableModelsForAccounts(insts, b.toolAccounts, nil, nil)
 
 	// offered under the endpoint's prefix, never as the remote same-bare-name model
 	foundLocal := false

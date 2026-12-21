@@ -8,25 +8,26 @@ import (
 	"net/http"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
 func (rt *Router) handleAttachmentPreview(w http.ResponseWriter, r *http.Request) {
 	clearWriteDeadline(w)
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	attID, err := parsePositiveID(r.PathValue("attachment_id"), "attachment_id")
+	attID, err := httpx.ParsePositiveID(r.PathValue("attachment_id"), "attachment_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	att, rc, err := rt.downloadAttachmentForRequest(r, actor, threadID, attID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	defer func() { _ = rc.Close() }()
@@ -51,7 +52,7 @@ func writeAttachmentImagePreview(w http.ResponseWriter, att domain.Attachment, r
 	headerBytes, _ := io.ReadAll(io.LimitReader(rc, 256*1024))
 	width, height, animated, format, ok := probeImageHeader(att.ContentType, headerBytes)
 	if !ok {
-		WriteJSON(w, http.StatusOK, attachmentPreviewUnavailableKindResponse{
+		httpx.WriteJSON(w, http.StatusOK, attachmentPreviewUnavailableKindResponse{
 			ID:          att.ID,
 			State:       "unavailable",
 			Reason:      "decode_failed",
@@ -62,7 +63,7 @@ func writeAttachmentImagePreview(w http.ResponseWriter, att domain.Attachment, r
 		})
 		return
 	}
-	WriteJSON(w, http.StatusOK, attachmentPreviewImageResponse{
+	httpx.WriteJSON(w, http.StatusOK, attachmentPreviewImageResponse{
 		ID:    att.ID,
 		State: "ready",
 		Image: attachmentPreviewSize{
@@ -83,7 +84,7 @@ func writeAttachmentImagePreview(w http.ResponseWriter, att domain.Attachment, r
 
 func writeAttachmentZipPreview(ctx context.Context, w http.ResponseWriter, att domain.Attachment, rc io.Reader) {
 	if isOfficeArchiveName(att.Name) {
-		WriteJSON(w, http.StatusOK, attachmentPreviewZipResponse{
+		httpx.WriteJSON(w, http.StatusOK, attachmentPreviewZipResponse{
 			ID:    att.ID,
 			State: "ready",
 			Zip: attachmentPreviewZip{
@@ -102,31 +103,31 @@ func writeAttachmentZipPreview(ctx context.Context, w http.ResponseWriter, att d
 		return
 	}
 	if att.SizeBytes > maxZipPreviewArchiveBytes {
-		WriteJSON(w, http.StatusOK, attachmentPreviewRefusalResponse{ID: att.ID, State: "unavailable", Reason: "too_large"})
+		httpx.WriteJSON(w, http.StatusOK, attachmentPreviewRefusalResponse{ID: att.ID, State: "unavailable", Reason: "too_large"})
 		return
 	}
 	release, acqErr := acquireMediaDecode(ctx)
 	if acqErr != nil {
-		WriteJSON(w, http.StatusOK, attachmentPreviewRefusalResponse{ID: att.ID, State: "unavailable", Reason: "busy"})
+		httpx.WriteJSON(w, http.StatusOK, attachmentPreviewRefusalResponse{ID: att.ID, State: "unavailable", Reason: "busy"})
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(rc, maxZipPreviewArchiveBytes+1))
 	release()
 	if err != nil {
-		WriteJSON(w, http.StatusOK, attachmentPreviewRefusalResponse{ID: att.ID, State: "unavailable", Reason: "read_failed"})
+		httpx.WriteJSON(w, http.StatusOK, attachmentPreviewRefusalResponse{ID: att.ID, State: "unavailable", Reason: "read_failed"})
 		return
 	}
 	if int64(len(raw)) > maxZipPreviewArchiveBytes {
-		WriteJSON(w, http.StatusOK, attachmentPreviewRefusalResponse{ID: att.ID, State: "unavailable", Reason: "too_large"})
+		httpx.WriteJSON(w, http.StatusOK, attachmentPreviewRefusalResponse{ID: att.ID, State: "unavailable", Reason: "too_large"})
 		return
 	}
 	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
 	if err != nil {
-		WriteJSON(w, http.StatusOK, attachmentPreviewRefusalResponse{ID: att.ID, State: "unavailable", Reason: "invalid_zip"})
+		httpx.WriteJSON(w, http.StatusOK, attachmentPreviewRefusalResponse{ID: att.ID, State: "unavailable", Reason: "invalid_zip"})
 		return
 	}
 	if reason := zipPreviewRefusal(zr.File); reason != "" {
-		WriteJSON(w, http.StatusOK, attachmentPreviewRefusalResponse{ID: att.ID, State: "unavailable", Reason: reason})
+		httpx.WriteJSON(w, http.StatusOK, attachmentPreviewRefusalResponse{ID: att.ID, State: "unavailable", Reason: reason})
 		return
 	}
 	const maxListed = 200
@@ -148,7 +149,7 @@ func writeAttachmentZipPreview(ctx context.Context, w http.ResponseWriter, att d
 			SuspectPath:    isSuspect,
 		})
 	}
-	WriteJSON(w, http.StatusOK, attachmentPreviewZipResponse{
+	httpx.WriteJSON(w, http.StatusOK, attachmentPreviewZipResponse{
 		ID:    att.ID,
 		State: "ready",
 		Zip: attachmentPreviewZip{
@@ -169,7 +170,7 @@ func writeAttachmentZipPreview(ctx context.Context, w http.ResponseWriter, att d
 func writeAttachmentPDFPreview(ctx context.Context, w http.ResponseWriter, att domain.Attachment, rc io.Reader) {
 	meta := probePDFMetadata(ctx, rc)
 	if meta.Protected {
-		WriteJSON(w, http.StatusOK, attachmentPreviewUnavailableKindResponse{
+		httpx.WriteJSON(w, http.StatusOK, attachmentPreviewUnavailableKindResponse{
 			ID:          att.ID,
 			State:       "unavailable",
 			Reason:      "pdf_protege",
@@ -184,7 +185,7 @@ func writeAttachmentPDFPreview(ctx context.Context, w http.ResponseWriter, att d
 	if meta.HasFormat {
 		fmtPt = &[2]int{meta.FormatPt[0], meta.FormatPt[1]}
 	}
-	WriteJSON(w, http.StatusOK, attachmentPreviewPDFResponse{
+	httpx.WriteJSON(w, http.StatusOK, attachmentPreviewPDFResponse{
 		ID:    att.ID,
 		State: "ready",
 		PDF: attachmentPreviewPDF{
@@ -205,7 +206,7 @@ func writeAttachmentVideoPreview(ctx context.Context, w http.ResponseWriter, att
 	if !ok {
 		return false
 	}
-	WriteJSON(w, http.StatusOK, attachmentPreviewVideoResponse{
+	httpx.WriteJSON(w, http.StatusOK, attachmentPreviewVideoResponse{
 		ID:          att.ID,
 		State:       "ready",
 		Video:       attachmentPreviewVideo(vmeta),
@@ -218,7 +219,7 @@ func writeAttachmentVideoPreview(ctx context.Context, w http.ResponseWriter, att
 }
 
 func writeAttachmentUnsupportedPreview(w http.ResponseWriter, att domain.Attachment) {
-	WriteJSON(w, http.StatusOK, attachmentPreviewFallbackResponse{
+	httpx.WriteJSON(w, http.StatusOK, attachmentPreviewFallbackResponse{
 		ID:          att.ID,
 		State:       "unavailable",
 		Reason:      "unsupported_type",

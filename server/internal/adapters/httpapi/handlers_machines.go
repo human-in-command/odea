@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -26,7 +27,7 @@ type machinesOverviewIndexes struct {
 func (idx *machinesOverviewIndexes) chosenState(machineID int64, kind, key string) string {
 	if mc := idx.choicesByMachine[machineID]; mc != nil {
 		if km := mc[kind]; km != nil {
-			if st, ok := km[choiceIndexKey(kind, key)]; ok {
+			if st, ok := km[httpx.ChoiceIndexKey(kind, key)]; ok {
 				return st
 			}
 		}
@@ -35,32 +36,32 @@ func (idx *machinesOverviewIndexes) chosenState(machineID int64, kind, key strin
 }
 
 func (rt *Router) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	contextMode, err := rt.contextModeParam(r)
+	actor, _ := httpx.ActorFromContext(r.Context())
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
 	machinesOut := make([]machineOverviewJSON, 0)
 	allToolAccounts := make([]overviewToolAccountJSON, 0)
 
-	if rt.deps.DB != nil && rt.deps.Machines != nil {
+	if rt.deps.DBReady && rt.deps.Machines != nil {
 		snap, err := rt.deps.Machines.GetMachinesOverviewSnapshot(r.Context(), actor.PlatformAdmin, actor.UserID)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		// A mark that cannot be read is said so, never shown as absent.
 		marksByAccount, err := rt.loadAccountMarks(r.Context(), actor.UserID, actor.PlatformAdmin)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		machinesOut, allToolAccounts = rt.assembleMachinesOverview(r.Context(), actor, contextMode, now, snap, marksByAccount)
 	}
 
-	WriteJSON(w, http.StatusOK, machinesOverviewResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, machinesOverviewResponseJSON{
 		VocabularyVersion: 2,
 		Now:               now.Format(time.RFC3339Nano),
 		Machines:          machinesOut,
@@ -96,8 +97,8 @@ func buildOverviewMachineIndexes(snap app.MachinesOverviewSnapshot) *machinesOve
 		idx.machineIDByName[mr.Name] = mr.ID
 	}
 	for _, c := range snap.Choices {
-		nk := normalizeInventoryKind(c.Kind)
-		ns := normalizeInventoryState(c.State)
+		nk := httpx.NormalizeInventoryKind(c.Kind)
+		ns := httpx.NormalizeInventoryState(c.State)
 		if idx.choicesByMachine[c.MachineID] == nil {
 			idx.choicesByMachine[c.MachineID] = make(map[string]map[string]string)
 		}
@@ -106,7 +107,7 @@ func buildOverviewMachineIndexes(snap app.MachinesOverviewSnapshot) *machinesOve
 		}
 		// Path kinds are indexed by their RepoPathKey: two spellings of one
 		// Windows folder are one row, the latest decision wins (ORDER BY).
-		idx.choicesByMachine[c.MachineID][nk][choiceIndexKey(nk, c.Key)] = ns
+		idx.choicesByMachine[c.MachineID][nk][httpx.ChoiceIndexKey(nk, c.Key)] = ns
 	}
 	for _, ig := range snap.IgnoredRepos {
 		if idx.ignoredByMachine[ig.MachineID] == nil {
@@ -148,7 +149,7 @@ func buildOverviewQuotas(rows []ports.OverviewQuotaRow) (map[int64][]overviewQuo
 			t := q.MeasuredAt.UTC()
 			latestMeasuredByAccount[q.ToolAccountID] = &t
 		}
-		normRel := normalizeQuotaReliability(q.Reliability)
+		normRel := httpx.NormalizeQuotaReliability(q.Reliability)
 		unit := "percent"
 		winLower := strings.ToLower(q.WindowName)
 		if strings.HasPrefix(winLower, "solde") || strings.HasPrefix(winLower, "balance") {
@@ -156,15 +157,15 @@ func buildOverviewQuotas(rows []ports.OverviewQuotaRow) (map[int64][]overviewQuo
 		}
 		quotasByAccount[q.ToolAccountID] = append(quotasByAccount[q.ToolAccountID], overviewQuotaJSON{
 			Scope:       q.Scope,
-			Window:      normalizeQuotaWindow(q.WindowName),
+			Window:      httpx.NormalizeQuotaWindow(q.WindowName),
 			Utilization: q.Utilization,
 			Unit:        unit,
-			ResetsAt:    nullableTimeStr(q.ResetsAt),
+			ResetsAt:    httpx.NullableTimeStr(q.ResetsAt),
 			MeasuredAt:  q.MeasuredAt.UTC().Format(time.RFC3339Nano),
 			Source:      q.Source,
 			Reliability: normRel,
 			Official:    normRel == "official",
-			Machine:     derefStrPtr(q.Machine),
+			Machine:     httpx.DerefStrPtr(q.Machine),
 		})
 	}
 	return quotasByAccount, latestMeasuredByAccount, quotaWindows
@@ -199,15 +200,15 @@ func buildOverviewToolAccounts(now time.Time, snap app.MachinesOverviewSnapshot,
 		if len(ta.Capabilities) > 0 {
 			_ = json.Unmarshal(ta.Capabilities, &decl)
 		}
-		provLabel := stringFromRawMap(decl, "provider_libelle", "provider_label")
+		provLabel := httpx.StringFromRawMap(decl, "provider_libelle", "provider_label")
 		if provLabel == "" {
-			provLabel = providerDisplayLabel(ta.Provider)
+			provLabel = httpx.ProviderDisplayLabel(ta.Provider)
 		}
-		planVal := nullableStrPtr(stringFromRawMap(decl, "plan"))
-		quotaReadable := buildQuotaReadableJSON(decl, latestMeasuredByAccount[ta.ID], now)
+		planVal := httpx.NullableStrPtr(httpx.StringFromRawMap(decl, "plan"))
+		quotaReadable := httpx.BuildQuotaReadableJSON(decl, latestMeasuredByAccount[ta.ID], now)
 		accMachines, mainVal := buildOverviewToolAccountMachines(ta, decl, idx, aliasMachinesByAccount[ta.ID])
 
-		localTo := localMachineFromAccountKey(ta.Key)
+		localTo := httpx.LocalMachineFromAccountKey(ta.Key)
 		stableID := ta.Key != "" && localTo == nil && !strings.Contains(ta.Key, ":ancien:")
 		attachedList := aliasesByAccount[ta.ID]
 		if attachedList == nil {
@@ -239,8 +240,8 @@ func buildOverviewToolAccounts(now time.Time, snap app.MachinesOverviewSnapshot,
 			DetectedBillingTier:   detectedTier,
 			BillingTierOverride:   sessionBillingTierPtr(ta.BillingTierOverride),
 			EffectiveBillingTier:  effectiveTier,
-			BillingTierOverrideAt: nullableTimeStr(ta.BillingTierOverrideAt),
-			PreferredTool:         nullableStrPtr(ta.PreferredTool),
+			BillingTierOverrideAt: httpx.NullableTimeStr(ta.BillingTierOverrideAt),
+			PreferredTool:         httpx.NullableStrPtr(ta.PreferredTool),
 			CreatedAt:             ta.CreatedAt.UTC().Format(time.RFC3339Nano),
 			Plan:                  planVal,
 			ManualOnly:            manualOnlyIDs[ta.ID],
@@ -267,11 +268,11 @@ func buildOverviewToolAccounts(now time.Time, snap app.MachinesOverviewSnapshot,
 }
 
 func buildOverviewToolAccountMachines(ta ports.OverviewToolAccountRow, decl map[string]json.RawMessage, idx *machinesOverviewIndexes, aliasMachines map[string]bool) ([]toolAccountMachineEntryJSON, *string) {
-	postesMap := rawSubMap(decl, "postes")
+	postesMap := httpx.RawSubMap(decl, "postes")
 	if postesMap == nil {
-		postesMap = rawSubMap(decl, "machines")
+		postesMap = httpx.RawSubMap(decl, "machines")
 	}
-	mainName := stringFromRawMap(decl, "principale", "main")
+	mainName := httpx.StringFromRawMap(decl, "principale", "main")
 	if mainName != "" {
 		if _, ok := postesMap[mainName]; !ok {
 			mainName = ""
@@ -282,7 +283,7 @@ func buildOverviewToolAccountMachines(ta ports.OverviewToolAccountRow, decl map[
 			}
 		}
 	}
-	mainVal := nullableStrPtr(mainName)
+	mainVal := httpx.NullableStrPtr(mainName)
 
 	mNames := make([]string, 0, len(postesMap))
 	for mn := range postesMap {
@@ -310,9 +311,9 @@ func buildOverviewToolAccountMachines(ta ports.OverviewToolAccountRow, decl map[
 
 func buildToolAccountMachineEntry(ta ports.OverviewToolAccountRow, mn string, pm, decl map[string]json.RawMessage, idx *machinesOverviewIndexes, attached bool) (toolAccountMachineEntryJSON, string) {
 	toolsList := make([]string, 0)
-	rawTools, okTools := rawMessageList(pm, "outils")
+	rawTools, okTools := httpx.RawMessageList(pm, "outils")
 	if !okTools {
-		rawTools, _ = rawMessageList(pm, "tools")
+		rawTools, _ = httpx.RawMessageList(pm, "tools")
 	}
 	for _, rtItem := range rawTools {
 		var s string
@@ -320,11 +321,11 @@ func buildToolAccountMachineEntry(ta ports.OverviewToolAccountRow, mn string, pm
 			toolsList = append(toolsList, s)
 		}
 	}
-	entryKey := stringFromRawMap(pm, "cle", "key")
+	entryKey := httpx.StringFromRawMap(pm, "cle", "key")
 	if entryKey == "" {
 		entryKey = ta.Key
 	}
-	st := normalizeInventoryState(stringFromRawMap(pm, "etat", "state"))
+	st := httpx.NormalizeInventoryState(httpx.StringFromRawMap(pm, "etat", "state"))
 	if mid, ok := idx.machineIDByName[mn]; ok {
 		if mc := idx.choicesByMachine[mid]; mc != nil && mc["tool_account"] != nil {
 			if cs, found := mc["tool_account"][entryKey]; found {
@@ -340,13 +341,13 @@ func buildToolAccountMachineEntry(ta ports.OverviewToolAccountRow, mn string, pm
 		State:    domain.ToolAccountState(st),
 		Attached: attached,
 	}
-	if v := stringFromRawMap(pm, "vu_le", "seen_at"); v != "" {
+	if v := httpx.StringFromRawMap(pm, "vu_le", "seen_at"); v != "" {
 		entry.SeenAt = &v
 	}
-	if v := stringFromRawMap(pm, "erreur", "error"); v != "" {
+	if v := httpx.StringFromRawMap(pm, "erreur", "error"); v != "" {
 		entry.Error = &v
 	}
-	if ec := domain.ExtractMachineErrorCode(decodeDeclarationObject(pm), decodeDeclarationObject(decl)); ec != "" {
+	if ec := domain.ExtractMachineErrorCode(httpx.DecodeDeclarationObject(pm), httpx.DecodeDeclarationObject(decl)); ec != "" {
 		entry.ErrorCode = &ec
 	}
 	return entry, st
@@ -357,9 +358,9 @@ func normalizeInstallationDeclarationModels(declMap map[string]json.RawMessage, 
 	if declMap == nil {
 		return descs
 	}
-	rawList, okModels := rawMessageList(declMap, "models")
+	rawList, okModels := httpx.RawMessageList(declMap, "models")
 	if !okModels {
-		rawList, _ = rawMessageList(declMap, "modeles")
+		rawList, _ = httpx.RawMessageList(declMap, "modeles")
 	}
 	if len(rawList) == 0 {
 		return descs
@@ -370,7 +371,7 @@ func normalizeInstallationDeclarationModels(declMap map[string]json.RawMessage, 
 		if json.Unmarshal(item, &m) != nil || m == nil {
 			continue
 		}
-		id := strings.TrimSpace(stringFromRawMap(m, "id"))
+		id := strings.TrimSpace(httpx.StringFromRawMap(m, "id"))
 		if id == "" {
 			continue
 		}

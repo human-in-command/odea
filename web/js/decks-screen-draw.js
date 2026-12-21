@@ -6,7 +6,7 @@
  */
 
 import { clear, h } from './core/core.js';
-import { authorName, renderText } from './messages.js';
+import { authorName, renderText } from './messages/messages.js';
 import { readableSize, SIZE_MAX } from './attachments-pure.js';
 import { pageCategory, isAttachedDocument } from './documents-pure.js';
 import { downloadMarkdown } from './documents.js';

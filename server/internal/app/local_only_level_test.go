@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -30,7 +31,7 @@ func TestLocalOnlyMachineFallsBackToBasicAtStandard(t *testing.T) {
 		Accounts:      []domain.InstallationAccount{{ToolAccountID: localID, Models: []byte(`["ep0/qwen4-35b-a3b"]`)}},
 	}}
 	b.catalog = domain.ExpandLocalGridModels(domain.ModelsFor(insts), b.toolAccounts)
-	b.models = resolveArbitrableModelsForAccounts(insts, b.toolAccounts, nil, nil)
+	b.models = shared.ResolveArbitrableModelsForAccounts(insts, b.toolAccounts, nil, nil)
 
 	if choice, _ := b.pick(domain.BasicRank); choice == nil || choice.Model.ID != "ep0/qwen4-35b-a3b" {
 		t.Fatalf("basic = %+v, want the local model", choice)

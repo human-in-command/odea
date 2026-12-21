@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 // The tests in this file prove that the typed responses of the telemetry,
@@ -18,7 +20,7 @@ import (
 func telemetryWireBytes(t *testing.T, v any) string {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	WriteJSON(rec, 200, v)
+	httpx.WriteJSON(rec, 200, v)
 	return rec.Body.String()
 }
 
@@ -47,7 +49,7 @@ func TestFirstRawSlogAttrFormatsValues(t *testing.T) {
 	}
 	var textBuf bytes.Buffer
 	textLog := slog.New(slog.NewTextHandler(&textBuf, nil))
-	textLog.Info("e", firstRawSlogAttr("status", ev, "status", "statut"), firstRawSlogAttr("missing", ev, "missing"))
+	textLog.Info("e", httpx.FirstRawSlogAttr("status", ev, "status", "statut"), httpx.FirstRawSlogAttr("missing", ev, "missing"))
 	if got := textBuf.String(); !strings.Contains(got, "status=12") || !strings.Contains(got, "missing=<nil>") {
 		t.Fatalf("text log = %q, want status=12 and missing=<nil>", got)
 	}
@@ -56,7 +58,7 @@ func TestFirstRawSlogAttrFormatsValues(t *testing.T) {
 func TestUITelemetryNilCollectorSnapshotWireUnchanged(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 19, 10, 0, 0, 123, time.UTC)
-	var nilCollector *uiTelemetryCollector
+	var nilCollector *httpx.UiTelemetryCollector
 	before := map[string]any{
 		"server_time": now.UTC().Format(time.RFC3339Nano),
 		"uptime_s":    0.0,
@@ -75,12 +77,12 @@ func TestUITelemetrySnapshotAndResetWireUnchanged(t *testing.T) {
 	start := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
 	now := start.Add(12500 * time.Millisecond)
 
-	c := newUITelemetryCollector(start)
+	c := httpx.NewUITelemetryCollector(start)
 	c.RecordHTTP("GET", "/api/v3/threads", "/api/v3/threads", 200, 15*time.Millisecond)
 	c.RecordHTTP("GET", "/api/v3/threads", "/api/v3/threads", 500, 45*time.Millisecond)
 	c.RecordHTTP("POST", "/api/v3/ui/logins/{login_id}/seen", "/api/v3/ui/logins/1/seen", 200, 5*time.Millisecond)
 
-	longDetail := "  <b>" + strings.Repeat("x", telemetryMaxJSErrorLen+20) + "&</b>  "
+	longDetail := "  <b>" + strings.Repeat("x", httpx.TelemetryMaxJSErrorLen+20) + "&</b>  "
 	rawEvents := `[
 		null,
 		{"kind":"js_error","view":"for-you","detail":` + func() string { b, _ := json.Marshal(longDetail); return string(b) }() + `,"nested":{"z":1,"a":"<tag>&"},"lineno":42},
@@ -117,7 +119,7 @@ func TestUITelemetrySnapshotAndResetWireUnchanged(t *testing.T) {
 		for k, v := range ev {
 			if (kind == "js_error" || kind == "js_unhandled_rejection") && (k == "detail" || k == "details" || k == "message") {
 				if s, ok := v.(string); ok {
-					entry[k] = truncateRunes(strings.TrimSpace(s), telemetryMaxJSErrorLen)
+					entry[k] = httpx.TruncateRunes(strings.TrimSpace(s), httpx.TelemetryMaxJSErrorLen)
 					continue
 				}
 			}
@@ -228,27 +230,27 @@ func TestUILoginsWireUnchanged(t *testing.T) {
 			ID:          1,
 			At:          at.UTC().Format(time.RFC3339Nano),
 			OK:          true,
-			Login:       textOrNil("alice"),
-			DisplayName: textOrNil("Alice <Admin & Ops>"),
+			Login:       httpx.TextOrNil("alice"),
+			DisplayName: httpx.TextOrNil("Alice <Admin & Ops>"),
 			IP:          "203.0.113.10",
 			Origin:      "https://odea.example",
 			Browser:     "Firefox",
 			NewIP:       false,
 			Method:      "passkey",
-			SeenAt:      timeTextOrNil(&seenAt),
+			SeenAt:      httpx.TimeTextOrNil(&seenAt),
 		},
 		{
 			ID:          2,
 			At:          at.UTC().Format(time.RFC3339Nano),
 			OK:          false,
-			Login:       textOrNil(""),
-			DisplayName: textOrNil(""),
+			Login:       httpx.TextOrNil(""),
+			DisplayName: httpx.TextOrNil(""),
 			IP:          "203.0.113.11",
 			Origin:      "",
 			Browser:     "",
 			NewIP:       true,
 			Method:      "password",
-			SeenAt:      timeTextOrNil(nil),
+			SeenAt:      httpx.TimeTextOrNil(nil),
 		},
 	}
 
@@ -281,10 +283,10 @@ func TestUIReconnectsWireUnchanged(t *testing.T) {
 			"machine_id":    &machineID,
 			"tool":          "claude",
 			"step":          "awaiting_code",
-			"url":           derefStrPtr(&urlStr),
-			"user_code":     derefStrPtr(&codeStr),
+			"url":           httpx.DerefStrPtr(&urlStr),
+			"user_code":     httpx.DerefStrPtr(&codeStr),
 			"awaiting_code": true,
-			"message":       derefStrPtr(&msgStr),
+			"message":       httpx.DerefStrPtr(&msgStr),
 			"created_at":    createdAt.UTC().Format(time.RFC3339Nano),
 			"expires_at":    expiresAt.UTC().Format(time.RFC3339Nano),
 		},
@@ -293,10 +295,10 @@ func TestUIReconnectsWireUnchanged(t *testing.T) {
 			"machine_id":    (*int64)(nil),
 			"tool":          "codex",
 			"step":          "pending",
-			"url":           derefStrPtr(nil),
-			"user_code":     derefStrPtr(nil),
+			"url":           httpx.DerefStrPtr(nil),
+			"user_code":     httpx.DerefStrPtr(nil),
 			"awaiting_code": false,
-			"message":       derefStrPtr(nil),
+			"message":       httpx.DerefStrPtr(nil),
 			"created_at":    createdAt.UTC().Format(time.RFC3339Nano),
 			"expires_at":    expiresAt.UTC().Format(time.RFC3339Nano),
 		},
@@ -307,10 +309,10 @@ func TestUIReconnectsWireUnchanged(t *testing.T) {
 			MachineID:    &machineID,
 			Tool:         "claude",
 			Step:         "awaiting_code",
-			URL:          derefStrPtr(&urlStr),
-			UserCode:     derefStrPtr(&codeStr),
+			URL:          httpx.DerefStrPtr(&urlStr),
+			UserCode:     httpx.DerefStrPtr(&codeStr),
 			AwaitingCode: true,
-			Message:      derefStrPtr(&msgStr),
+			Message:      httpx.DerefStrPtr(&msgStr),
 			CreatedAt:    createdAt.UTC().Format(time.RFC3339Nano),
 			ExpiresAt:    expiresAt.UTC().Format(time.RFC3339Nano),
 		},
@@ -319,10 +321,10 @@ func TestUIReconnectsWireUnchanged(t *testing.T) {
 			MachineID:    nil,
 			Tool:         "codex",
 			Step:         "pending",
-			URL:          derefStrPtr(nil),
-			UserCode:     derefStrPtr(nil),
+			URL:          httpx.DerefStrPtr(nil),
+			UserCode:     httpx.DerefStrPtr(nil),
 			AwaitingCode: false,
-			Message:      derefStrPtr(nil),
+			Message:      httpx.DerefStrPtr(nil),
 			CreatedAt:    createdAt.UTC().Format(time.RFC3339Nano),
 			ExpiresAt:    expiresAt.UTC().Format(time.RFC3339Nano),
 		},

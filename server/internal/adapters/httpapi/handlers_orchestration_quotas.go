@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -17,7 +18,7 @@ type connectorQuotasResponseJSON struct {
 }
 
 func (rt *Router) handlePutConnectorQuotas(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		Quotas []struct {
 			Provider     string   `json:"provider"`
@@ -33,8 +34,8 @@ func (rt *Router) handlePutConnectorQuotas(w http.ResponseWriter, r *http.Reques
 			Reliability  string   `json:"reliability"`
 		} `json:"quotas"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]app.QuotaItemInput, 0, len(body.Quotas))
@@ -45,12 +46,12 @@ func (rt *Router) handlePutConnectorQuotas(w http.ResponseWriter, r *http.Reques
 		}
 		resetsAt, err := parseOptionalTimestamp(q.ResetsAt, "resets_at")
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		measuredAt, err := parseOptionalTimestamp(q.MeasuredAt, "measured_at")
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		items = append(items, app.QuotaItemInput{
@@ -68,18 +69,18 @@ func (rt *Router) handlePutConnectorQuotas(w http.ResponseWriter, r *http.Reques
 	}
 	saved, err := rt.deps.Orchestration.UpsertConnectorQuotas(r.Context(), actor, items)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	out := make([]apiv3.QuotaWindow, 0, len(saved))
 	for _, qw := range saved {
 		out = append(out, quotaWindowToJSON(qw))
 	}
-	WriteJSON(w, http.StatusOK, connectorQuotasResponseJSON{Quotas: out, Items: out})
+	httpx.WriteJSON(w, http.StatusOK, connectorQuotasResponseJSON{Quotas: out, Items: out})
 }
 
 func (rt *Router) handlePostConnectorOutOfCredit(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		Provider  string `json:"provider"`
 		Tool      string `json:"tool"`
@@ -90,8 +91,8 @@ func (rt *Router) handlePostConnectorOutOfCredit(w http.ResponseWriter, r *http.
 		ResumesAt string `json:"resumes_at"`
 		Detail    string `json:"detail"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rawReset := strings.TrimSpace(body.ResetsAt)
@@ -100,7 +101,7 @@ func (rt *Router) handlePostConnectorOutOfCredit(w http.ResponseWriter, r *http.
 	}
 	resetsAt, err := parseOptionalTimestamp(rawReset, "resets_at")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Orchestration.ReportOutOfCredit(r.Context(), actor, app.OutOfCreditInput{
@@ -113,10 +114,10 @@ func (rt *Router) handlePostConnectorOutOfCredit(w http.ResponseWriter, r *http.
 		Detail:    body.Detail,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, apiv3.OutOfCreditResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.OutOfCreditResponse{
 		Recorded:         res.Recorded,
 		Provider:         res.Provider,
 		Scope:            res.Scope,
@@ -128,7 +129,7 @@ func (rt *Router) handlePostConnectorOutOfCredit(w http.ResponseWriter, r *http.
 }
 
 func (rt *Router) handlePostConnectorTurnFailure(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		SessionKey string `json:"session_key"`
 		Cause      string `json:"cause"`
@@ -137,36 +138,36 @@ func (rt *Router) handlePostConnectorTurnFailure(w http.ResponseWriter, r *http.
 		FirstTurn  bool   `json:"first_turn"`
 		GaveUp     bool   `json:"gave_up"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Orchestration.ReportTurnFailure(r.Context(), actor, app.TurnFailureInput{
 		SessionKey: body.SessionKey, Cause: body.Cause, Kind: body.Kind, SignIn: body.SignIn, FirstTurn: body.FirstTurn, GaveUp: body.GaveUp,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, apiv3.TurnFailureResponse{Said: res.Said, Wait: res.Wait})
+	httpx.WriteJSON(w, http.StatusOK, apiv3.TurnFailureResponse{Said: res.Said, Wait: res.Wait})
 }
 
 // handlePostConnectorTurnSuccess: a turn really succeeded — the only report
 // that clears a 'turn' failure state on the session.
 func (rt *Router) handlePostConnectorTurnSuccess(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		SessionKey string `json:"session_key"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if err := rt.deps.Orchestration.ReportTurnSuccess(r.Context(), actor, body.SessionKey); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, apiv3.TurnSuccessResponse{OK: true})
+	httpx.WriteJSON(w, http.StatusOK, apiv3.TurnSuccessResponse{OK: true})
 }
 
 type modelSelectionCandidateJSON struct {
@@ -218,7 +219,7 @@ type modelSelectionLevelEntryJSON struct {
 	ToolAccount *string                       `json:"tool_account,omitempty"`
 	// Filling is present (possibly null) only when a choice exists: the
 	// raw form keeps a nil reading as an explicit JSON null.
-	Filling  optionalNull[float64]       `json:"filling,omitzero"`
+	Filling  httpx.OptionalNull[float64] `json:"filling,omitzero"`
 	Choice   *modelSelectionChoiceJSON   `json:"choice,omitempty"`
 	Fallback *modelSelectionFallbackJSON `json:"fallback,omitempty"`
 }
@@ -258,7 +259,7 @@ func renderModelSelectionLevelEntry(lv app.ModelSelectionLevelView) modelSelecti
 		entry.Effort = &effort
 		entry.Tool = &tool
 		entry.ToolAccount = &account
-		entry.Filling = optPtr(lv.Choice.Filling)
+		entry.Filling = httpx.OptPtr(lv.Choice.Filling)
 		entry.Choice = &modelSelectionChoiceJSON{
 			Model:    model,
 			Effort:   effort,
@@ -335,22 +336,24 @@ func renderModelSelectionView(view app.ModelSelectionView) modelSelectionViewJSO
 }
 
 func (rt *Router) handleGetUIModelSelection(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := newStageTimer(r.Context())
+	ctx, timer := httpx.NewStageTimer(r.Context())
 	r = r.WithContext(ctx)
-	defer func() { timer.logRouteIfSlow(rt.deps.Logger, "GET /api/v3/ui/model-selection", slowStageThreshold) }()
-	actor, _ := ActorFromContext(r.Context())
+	defer func() {
+		timer.LogRouteIfSlow(rt.deps.Logger, "GET /api/v3/ui/model-selection", httpx.SlowStageThreshold)
+	}()
+	actor, _ := httpx.ActorFromContext(r.Context())
 	view, err := rt.deps.Orchestration.GetUIModelSelection(r.Context(), actor)
-	timer.mark("get_model_selection")
+	timer.Mark("get_model_selection")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, renderModelSelectionView(view))
-	timer.mark("write_json")
+	httpx.WriteJSON(w, http.StatusOK, renderModelSelectionView(view))
+	timer.Mark("write_json")
 }
 
 func (rt *Router) handlePutUIModelSelectionLevels(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		Choices []struct {
 			Tool     string  `json:"tool"`
@@ -360,7 +363,7 @@ func (rt *Router) handlePutUIModelSelectionLevels(w http.ResponseWriter, r *http
 		} `json:"choices"`
 	}
 	if err := decodeJSONBody(r, &body); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	inputs := make([]app.LevelChoiceInput, 0, len(body.Choices))
@@ -374,10 +377,10 @@ func (rt *Router) handlePutUIModelSelectionLevels(w http.ResponseWriter, r *http
 	}
 	view, err := rt.deps.Orchestration.SetUIModelSelectionLevels(r.Context(), actor, inputs)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, renderModelSelectionView(view))
+	httpx.WriteJSON(w, http.StatusOK, renderModelSelectionView(view))
 }
 
 type listUIToolAccountsResponseJSON struct {
@@ -386,22 +389,22 @@ type listUIToolAccountsResponseJSON struct {
 }
 
 func (rt *Router) handleListUIToolAccounts(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := newStageTimer(r.Context())
+	ctx, timer := httpx.NewStageTimer(r.Context())
 	r = r.WithContext(ctx)
-	defer func() { timer.logRouteIfSlow(rt.deps.Logger, "GET /api/v3/ui/tool-accounts", slowStageThreshold) }()
-	actor, _ := ActorFromContext(r.Context())
+	defer func() { timer.LogRouteIfSlow(rt.deps.Logger, "GET /api/v3/ui/tool-accounts", httpx.SlowStageThreshold) }()
+	actor, _ := httpx.ActorFromContext(r.Context())
 	list, err := rt.deps.Orchestration.ListUIToolAccounts(r.Context(), actor)
-	timer.mark("list_tool_accounts")
+	timer.Mark("list_tool_accounts")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]toolAccountViewJSON, 0, len(list))
 	for _, a := range list {
 		items = append(items, toolAccountViewToJSON(a))
 	}
-	WriteJSON(w, http.StatusOK, listUIToolAccountsResponseJSON{ToolAccounts: items, Items: items})
-	timer.mark("write_json")
+	httpx.WriteJSON(w, http.StatusOK, listUIToolAccountsResponseJSON{ToolAccounts: items, Items: items})
+	timer.Mark("write_json")
 }
 
 func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Request) {
@@ -438,8 +441,8 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 			} `json:"quotas"`
 		} `json:"tool_accounts"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]app.ConnectorToolAccountInput, 0, len(body.ToolAccounts))
@@ -463,19 +466,19 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 		}
 		if len(ta.Contract) > 0 {
 			if err := json.Unmarshal(ta.Contract, &item.Contract); err != nil {
-				WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
+				httpx.WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
 				return
 			}
 		}
 		if len(ta.Present) > 0 {
 			if err := json.Unmarshal(ta.Present, &item.Present); err != nil {
-				WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
+				httpx.WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
 				return
 			}
 		}
 		if len(ta.Missing) > 0 {
 			if err := json.Unmarshal(ta.Missing, &item.Missing); err != nil {
-				WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
+				httpx.WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
 				return
 			}
 		}
@@ -487,7 +490,7 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 			}
 			resetsAt, err := parseOptionalTimestamp(q.ResetsAt, "resets_at")
 			if err != nil {
-				WriteError(w, r, rt.deps.Logger, err)
+				httpx.WriteError(w, r, rt.deps.Logger, err)
 				return
 			}
 			qs = append(qs, app.ConnectorToolAccountQuotaInput{
@@ -499,7 +502,7 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 	}
 	saved, err := rt.deps.Orchestration.PutConnectorToolAccounts(r.Context(), actor, items)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	resp := make([]apiv3.ToolAccountSaved, 0, len(saved))
@@ -513,9 +516,9 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 			Provider:   s.Provider,
 			Label:      s.Label,
 			Quotas:     qs,
-			NextReadAt: nullableTimeStr(s.NextReadAt),
-			Error:      nullableStrPtr(s.Error),
+			NextReadAt: httpx.NullableTimeStr(s.NextReadAt),
+			Error:      httpx.NullableStrPtr(s.Error),
 		})
 	}
-	WriteJSON(w, http.StatusOK, apiv3.PutToolAccountsResponse{ToolAccounts: resp})
+	httpx.WriteJSON(w, http.StatusOK, apiv3.PutToolAccountsResponse{ToolAccounts: resp})
 }

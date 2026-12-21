@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -86,7 +87,7 @@ func TestSrvAnyLotH1WireParity(t *testing.T) {
 	t.Run("threadDetailParticipantResponse preserves state including nil, empty, and unknown", func(t *testing.T) {
 		assertFrozenWire(t, "will_not_answer", threadDetailParticipantResponse{
 			Role:  domain.ParticipantRoleMember,
-			State: ptrOf(domain.SessionState(domain.SessionStateWillNotAnswer)),
+			State: httpx.PtrOf(domain.SessionState(domain.SessionStateWillNotAnswer)),
 		}, `{"activity":null,"added_by":null,"agent_type":"","answer":null,"capabilities":null,"effort":null,"handle":null,"handoff":null,"hibernated":false,"in_turn":null,"is_mine":false,"joined_at":"","launch":null,"level":null,"machine":null,"metrics":null,"model":null,"name":"","presence":null,"presence_at":null,"presence_note":null,"reads_from":0,"repo":null,"requested_level":null,"role":"member","session_code":null,"session_ended_at":null,"session_id":null,"session_role":null,"state":"will_not_answer","takeover_of":null,"warning_code":null}`)
 
 		assertFrozenWire(t, "nil", threadDetailParticipantResponse{
@@ -95,7 +96,7 @@ func TestSrvAnyLotH1WireParity(t *testing.T) {
 
 		assertFrozenWire(t, "unknown", threadDetailParticipantResponse{
 			Role:  domain.ParticipantRoleMember,
-			State: ptrOf(domain.SessionState("legacy_state")),
+			State: httpx.PtrOf(domain.SessionState("legacy_state")),
 		}, `{"activity":null,"added_by":null,"agent_type":"","answer":null,"capabilities":null,"effort":null,"handle":null,"handoff":null,"hibernated":false,"in_turn":null,"is_mine":false,"joined_at":"","launch":null,"level":null,"machine":null,"metrics":null,"model":null,"name":"","presence":null,"presence_at":null,"presence_note":null,"reads_from":0,"repo":null,"requested_level":null,"role":"member","session_code":null,"session_ended_at":null,"session_id":null,"session_role":null,"state":"legacy_state","takeover_of":null,"warning_code":null}`)
 	})
 

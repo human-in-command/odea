@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -148,19 +149,19 @@ func (s *ContentService) applyRearmGateway(ctx context.Context, actor domain.Act
 		return CreateGatewayResult{}, err
 	}
 	dur := gatewayDuration(durationHours)
-	salt, err := randomHex(16)
+	salt, err := shared.RandomHex(16)
 	if err != nil {
 		return CreateGatewayResult{}, err
 	}
 	formattedCode, ok := s.DeriveGatewayCode(salt)
 	if !ok {
-		rawCode, err := randomFromAlphabet(gatewayCodeAlphabet, 20)
+		rawCode, err := shared.RandomFromAlphabet(gatewayCodeAlphabet, 20)
 		if err != nil {
 			return CreateGatewayResult{}, err
 		}
 		formattedCode = "agp-" + strings.ToLower(rawCode)
 	}
-	codeHash := SHA256Hex(formattedCode)
+	codeHash := shared.SHA256Hex(formattedCode)
 	now := s.clock.Now().UTC()
 	var sinceMsgID *int64
 	if includeHistory != nil && !*includeHistory {

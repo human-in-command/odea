@@ -43,7 +43,7 @@ func TestSpawnToolValidationAndAsyncFailureEchoIntegration(t *testing.T) {
 		Version:       "test-spawn-validation",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

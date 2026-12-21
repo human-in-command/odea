@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -80,7 +81,7 @@ func (s *UIService) PreviewInvitation(ctx context.Context, code string) (UIInvit
 	if !ok {
 		return UIInvitationPreviewResult{}, checkInvitationUsable(false, nil, nil, time.Time{}, now)
 	}
-	row, err := s.repo.GetInvitationPreviewByHash(ctx, SHA256Hex(normCode))
+	row, err := s.repo.GetInvitationPreviewByHash(ctx, shared.SHA256Hex(normCode))
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return UIInvitationPreviewResult{}, checkInvitationUsable(false, nil, nil, time.Time{}, now)
@@ -119,7 +120,7 @@ func (s *UIService) AcceptInvitation(ctx context.Context, in UIAcceptInvitationI
 	if !ok {
 		return UIAcceptInvitationResult{}, checkInvitationUsable(false, nil, nil, time.Time{}, now)
 	}
-	codeHash := SHA256Hex(normCode)
+	codeHash := shared.SHA256Hex(normCode)
 	if in.AsCurrentUser && in.CurrentUserID <= 0 {
 		return UIAcceptInvitationResult{}, domain.Unauthorized(
 			apiv3.CodeInterfaceLocked,
@@ -234,7 +235,7 @@ func (s *UIService) prepareNewInvitationUser(ctx context.Context, codeHash strin
 			apiv3.FieldProblem{Name: "personal_code", Problem: "format"},
 		)
 	}
-	codeFactorHash, err := HashPersonalCode(*in.PersonalCode)
+	codeFactorHash, err := shared.HashPersonalCode(*in.PersonalCode)
 	if err != nil {
 		return "", "", nil, fmt.Errorf("hash personal code: %w", err)
 	}
@@ -395,7 +396,7 @@ func buildInvitationSession(now time.Time, isHTTPS bool, rawIP, rawUA string) (s
 	ip = domain.TruncateRunes(ip, 64)
 	ua := domain.TruncateRunes(strings.TrimSpace(rawUA), 200)
 	return rawToken, &ports.InvitationSessionParams{
-		TokenHash: SHA256Hex(rawToken),
+		TokenHash: shared.SHA256Hex(rawToken),
 		ExpiresAt: now.Add(ttl),
 		ClientIP:  ip,
 		Origin:    origin,

@@ -309,9 +309,9 @@ func (rt *Router) filterRecentByContext(ctx context.Context, userID int64, paylo
 	if len(ids) == 0 {
 		return
 	}
-	contexts := rt.loadThreadContexts(ctx, userID, ids)
+	contexts := rt.reads().LoadThreadContexts(ctx, userID, ids)
 	visible := func(threadID int64) bool {
-		return domain.SpaceSetVisible(contexts[threadID].spaces, mode)
+		return domain.SpaceSetVisible(contexts[threadID].Spaces, mode)
 	}
 	items := make([]uiRecentItem, 0, len(payload.Items))
 	for _, it := range payload.Items {
@@ -354,11 +354,11 @@ func (rt *Router) pulseForeignSessionsVisible(ctx context.Context, userID int64,
 		threadsOf[row.SessionID] = append(threadsOf[row.SessionID], row.ThreadID)
 		tids = append(tids, row.ThreadID)
 	}
-	contexts := rt.loadThreadContexts(ctx, userID, tids)
+	contexts := rt.reads().LoadThreadContexts(ctx, userID, tids)
 	for sid, ths := range threadsOf {
 		visible := false
 		for _, tid := range ths {
-			if domain.SpaceSetVisible(contexts[tid].spaces, mode) {
+			if domain.SpaceSetVisible(contexts[tid].Spaces, mode) {
 				visible = true
 				break
 			}

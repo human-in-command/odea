@@ -3,6 +3,8 @@ package httpapi
 import (
 	"net/http"
 	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 // uiReconnectItem is one reconnect stream in GET /api/v3/ui/reconnects.
@@ -31,16 +33,16 @@ type uiReconnectsResponse struct {
 func (rt *Router) handleUIReconnects(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if err := rt.ensureReconnectTable(r.Context()); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rows, err := rt.deps.UI.ListUIReconnects(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]uiReconnectItem, 0, len(rows))
@@ -50,15 +52,15 @@ func (rt *Router) handleUIReconnects(w http.ResponseWriter, r *http.Request) {
 			MachineID:    row.MachineID,
 			Tool:         row.Tool,
 			Step:         row.Step,
-			URL:          derefStrPtr(row.URL),
-			UserCode:     derefStrPtr(row.UserCode),
+			URL:          httpx.DerefStrPtr(row.URL),
+			UserCode:     httpx.DerefStrPtr(row.UserCode),
 			AwaitingCode: row.AwaitingCode,
-			Message:      derefStrPtr(row.Message),
+			Message:      httpx.DerefStrPtr(row.Message),
 			CreatedAt:    row.CreatedAt.UTC().Format(time.RFC3339Nano),
 			ExpiresAt:    row.ExpiresAt.UTC().Format(time.RFC3339Nano),
 		})
 	}
-	WriteJSON(w, http.StatusOK, uiReconnectsResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiReconnectsResponse{
 		Items: items,
 		Count: len(items),
 	})

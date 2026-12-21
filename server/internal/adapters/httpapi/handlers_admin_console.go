@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -88,7 +89,7 @@ type adminConsoleMachineJSON struct {
 
 func (rt *Router) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Request) {
 	if _, err := rt.requireAdminConsoleOperator(r); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
@@ -140,11 +141,11 @@ func (rt *Router) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Requ
 			OwnerName:  m.OwnerName,
 			Online:     m.Online,
 			Retired:    m.Retired,
-			LastSeenAt: nullableTimeStr(m.LastSeenAt),
+			LastSeenAt: httpx.NullableTimeStr(m.LastSeenAt),
 		})
 	}
 
-	WriteJSON(w, http.StatusOK, adminConsoleOverviewJSON{
+	httpx.WriteJSON(w, http.StatusOK, adminConsoleOverviewJSON{
 		System:        system,
 		Users:         users,
 		Organizations: organizations,

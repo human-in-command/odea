@@ -3,6 +3,7 @@ package httpapi
 import (
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -174,22 +175,7 @@ func attachmentToJSON(a domain.Attachment) attachmentResponse {
 		SHA256:      a.SHA256,
 		Author:      actorIdentityToJSON(a.Author),
 		CreatedAt:   a.CreatedAt.UTC().Format(time.RFC3339Nano),
-		ArchivedAt:  optionalTimeString(a.ArchivedAt),
-		ArchivedBy:  optionalString(a.ArchivedBy),
+		ArchivedAt:  httpx.OptionalTimeString(a.ArchivedAt),
+		ArchivedBy:  httpx.OptionalString(a.ArchivedBy),
 	}
-}
-
-func optionalTimeString(t *time.Time) *string {
-	if t == nil {
-		return nil
-	}
-	out := t.UTC().Format(time.RFC3339Nano)
-	return &out
-}
-
-func optionalString(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }

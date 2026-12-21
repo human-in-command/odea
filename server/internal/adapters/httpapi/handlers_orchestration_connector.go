@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/shared/apiv3"
 )
@@ -29,7 +30,7 @@ func (rt *Router) handleConnectorConfig(w http.ResponseWriter, r *http.Request) 
 	}
 	cfg, err := rt.deps.Orchestration.GetConnectorConfig(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	insts := make([]apiv3.Installation, 0, len(cfg.Installations))
@@ -41,7 +42,7 @@ func (rt *Router) handleConnectorConfig(w http.ResponseWriter, r *http.Request) 
 	toolAccounts := choiceStateMap(cfg.ToolAccounts)
 	repositories := choiceStateMap(cfg.Repositories)
 	trustedRoots := choiceStateMap(cfg.TrustedRoots)
-	WriteJSON(w, http.StatusOK, apiv3.ConnectorConfigResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorConfigResponse{
 		Machine:      cfg.Machine,
 		Account:      cfg.Account,
 		Version:      cfg.Version,
@@ -72,10 +73,10 @@ func (rt *Router) handleConnectorFolders(w http.ResponseWriter, r *http.Request)
 	}
 	folders, err := rt.deps.Orchestration.GetConnectorFolders(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, apiv3.ConnectorFoldersResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorFoldersResponse{
 		Machine: actor.MachineName,
 		Folders: folders,
 	})
@@ -110,7 +111,7 @@ func (rt *Router) decodeRawObjectField(w http.ResponseWriter, r *http.Request, r
 		return true
 	}
 	if err := json.Unmarshal(raw, dst); err != nil {
-		WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
+		httpx.WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
 		return false
 	}
 	return true
@@ -141,7 +142,7 @@ func (rt *Router) connectorSessionMetricItems(w http.ResponseWriter, r *http.Req
 		}
 		measuredFor, err := parseOptionalTimestamp(s.Metrics.MeasuredFor, "measured_for")
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return nil, false
 		}
 		item.MeasuredFor = measuredFor
@@ -196,7 +197,7 @@ func sessionMetricAckEntries(acks []app.ConnectorSessionAck) []apiv3.SessionMetr
 }
 
 func (rt *Router) handleConnectorSessionsMetrics(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := newStageTimer(r.Context())
+	ctx, timer := httpx.NewStageTimer(r.Context())
 	r = r.WithContext(ctx)
 	actor, ok := rt.requireConnectorMachine(w, r)
 	if !ok {
@@ -204,23 +205,23 @@ func (rt *Router) handleConnectorSessionsMetrics(w http.ResponseWriter, r *http.
 	}
 	batchSize := 0
 	defer func() {
-		timer.logBatchIfSlow(rt.deps.Logger, "PUT /api/v3/connector/sessions/metrics", actor.MachineID, batchSize)
+		timer.LogBatchIfSlow(rt.deps.Logger, "PUT /api/v3/connector/sessions/metrics", actor.MachineID, batchSize)
 	}()
 	var body connectorSessionsMetricsRequest
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	batchSize = len(body.Sessions)
-	timer.mark("decode")
+	timer.Mark("decode")
 	items, ok := rt.connectorSessionMetricItems(w, r, body.Sessions)
 	if !ok {
 		return
 	}
 	acks, err := rt.deps.Orchestration.PutConnectorSessionMetrics(r.Context(), actor, items)
-	timer.mark("persist")
+	timer.Mark("persist")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	idleSessionIDs := make(map[int64]bool, len(items))
@@ -230,7 +231,7 @@ func (rt *Router) handleConnectorSessionsMetrics(w http.ResponseWriter, r *http.
 		}
 	}
 	rt.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, "session.metrics")
-	WriteJSON(w, http.StatusOK, apiv3.SessionsMetricsResponse{Sessions: sessionMetricAckEntries(acks)})
+	httpx.WriteJSON(w, http.StatusOK, apiv3.SessionsMetricsResponse{Sessions: sessionMetricAckEntries(acks)})
 }
 
 type connectorActivityPermissionRequest struct {
@@ -321,7 +322,7 @@ func activityAckEntries(acks []app.ConnectorSessionAck) []apiv3.ActivityAckEntry
 }
 
 func (rt *Router) handleConnectorActivity(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := newStageTimer(r.Context())
+	ctx, timer := httpx.NewStageTimer(r.Context())
 	r = r.WithContext(ctx)
 	actor, ok := rt.requireConnectorMachine(w, r)
 	if !ok {
@@ -329,20 +330,20 @@ func (rt *Router) handleConnectorActivity(w http.ResponseWriter, r *http.Request
 	}
 	batchSize := 0
 	defer func() {
-		timer.logBatchIfSlow(rt.deps.Logger, "PUT /api/v3/connector/activity", actor.MachineID, batchSize)
+		timer.LogBatchIfSlow(rt.deps.Logger, "PUT /api/v3/connector/activity", actor.MachineID, batchSize)
 	}()
 	var body connectorActivityRequest
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	batchSize = len(body.Sessions)
-	timer.mark("decode")
+	timer.Mark("decode")
 	items := connectorActivityItems(body.Sessions)
 	acks, err := rt.deps.Orchestration.PutConnectorActivity(r.Context(), actor, items)
-	timer.mark("persist")
+	timer.Mark("persist")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	idleSessionIDs := make(map[int64]bool, len(items))
@@ -352,5 +353,5 @@ func (rt *Router) handleConnectorActivity(w http.ResponseWriter, r *http.Request
 		}
 	}
 	rt.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, "session.activity")
-	WriteJSON(w, http.StatusOK, apiv3.ConnectorActivityResponse{Sessions: activityAckEntries(acks)})
+	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorActivityResponse{Sessions: activityAckEntries(acks)})
 }

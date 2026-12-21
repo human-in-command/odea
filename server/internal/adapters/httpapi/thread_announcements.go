@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -45,7 +46,7 @@ func (rt *Router) buildAnnouncementMap(ctx context.Context, actor domain.Actor, 
 	}
 
 	agentIDs, sessIDs := announcementTakerIDs(rawRows)
-	agentsMap, sessMap := rt.lookupAgentIdentities(ctx, actor.UserID, agentIDs, sessIDs)
+	agentsMap, sessMap := rt.reads().LookupAgentIdentities(ctx, actor.UserID, agentIDs, sessIDs)
 	for _, r := range rawRows {
 		out[r.MsgID] = announcementToJSON(actor, r, agentsMap, sessMap)
 	}
@@ -69,10 +70,10 @@ func announcementTakerIDs(rows []ports.AnnouncementRow) (agentIDs, sessIDs []int
 
 // announcementToJSON renders an announcement for the viewer: open, or taken by
 // an agent and whether that taker is the viewer.
-func announcementToJSON(actor domain.Actor, r ports.AnnouncementRow, agentsMap map[int64]agentIdentityRow, sessMap map[int64]sessionRuntimeRow) announcementResponse {
+func announcementToJSON(actor domain.Actor, r ports.AnnouncementRow, agentsMap map[int64]httpx.AgentIdentityRow, sessMap map[int64]httpx.SessionRuntimeRow) announcementResponse {
 	resp := announcementResponse{
 		State:          "open",
-		TakenAt:        nullableTimeStr(r.TakenAt),
+		TakenAt:        httpx.NullableTimeStr(r.TakenAt),
 		TakenByAgent:   r.TakenByAgent,
 		TakenBySession: r.TakenBySession,
 		Team:           announcementTeamJSON{ID: r.TeamID, Name: r.TeamName},
@@ -94,26 +95,26 @@ func announcementToJSON(actor domain.Actor, r ports.AnnouncementRow, agentsMap m
 
 // announcementTakerIdentity is the taker's identity object, carrying the
 // session it took the announcement with.
-func announcementTakerIdentity(actor domain.Actor, r ports.AnnouncementRow, ident agentIdentityRow, sessMap map[int64]sessionRuntimeRow) announcementTakenBy {
+func announcementTakerIdentity(actor domain.Actor, r ports.AnnouncementRow, ident httpx.AgentIdentityRow, sessMap map[int64]httpx.SessionRuntimeRow) announcementTakenBy {
 	if r.TakenBySession != nil {
 		ident.SessionID = r.TakenBySession
 		if sr, ok := sessMap[*r.TakenBySession]; ok {
-			if sr.code != "" {
-				c := sr.code
+			if sr.Code != "" {
+				c := sr.Code
 				ident.SessionCode = &c
 			}
-			if sr.role != "" {
-				rl := sr.role
+			if sr.Role != "" {
+				rl := sr.Role
 				ident.SessionRole = &rl
 			}
 		}
 	}
-	return ident.toJSONForViewer(actor.UserID)
+	return agentIdentityToJSONForViewer(ident, actor.UserID)
 }
 
 // announcementIsMine tells whether the viewer holds the announcement: the same
 // session of the same agent, or their own human agent without a session.
-func announcementIsMine(actor domain.Actor, r ports.AnnouncementRow, ident agentIdentityRow, known bool) bool {
+func announcementIsMine(actor domain.Actor, r ports.AnnouncementRow, ident httpx.AgentIdentityRow, known bool) bool {
 	if actor.AgentID > 0 && *r.TakenByAgent == actor.AgentID &&
 		((actor.SessionID == 0 && r.TakenBySession == nil) || (r.TakenBySession != nil && *r.TakenBySession == actor.SessionID)) {
 		return true

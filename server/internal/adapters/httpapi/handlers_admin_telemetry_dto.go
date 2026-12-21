@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -13,14 +14,14 @@ type adminFeedbackListJSON struct {
 }
 
 type adminTelemetryJSON struct {
-	ServerTime  string                        `json:"server_time"`
-	Endpoints   []FunctionalEndpointStat      `json:"endpoints"`
-	Handoffs    handoffsTelemetryJSON         `json:"handoffs"`
-	Arbitration arbitrationTelemetryJSON      `json:"arbitration"`
-	Feedback    feedbackTelemetryJSON         `json:"feedback"`
-	Technical   technicalTelemetryJSON        `json:"technical"`
-	Conduct     domain.ConductTelemetryReport `json:"conduct"`
-	Commands    domain.CommandUsageReport     `json:"commands"`
+	ServerTime  string                         `json:"server_time"`
+	Endpoints   []httpx.FunctionalEndpointStat `json:"endpoints"`
+	Handoffs    handoffsTelemetryJSON          `json:"handoffs"`
+	Arbitration arbitrationTelemetryJSON       `json:"arbitration"`
+	Feedback    feedbackTelemetryJSON          `json:"feedback"`
+	Technical   technicalTelemetryJSON         `json:"technical"`
+	Conduct     domain.ConductTelemetryReport  `json:"conduct"`
+	Commands    domain.CommandUsageReport      `json:"commands"`
 }
 
 type handoffsTelemetryJSON struct {

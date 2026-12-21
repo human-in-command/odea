@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -494,7 +495,7 @@ func (s *OrchestrationService) StartReconnectStream(ctx context.Context, actor d
 		)
 	}
 	if strings.TrimSpace(streamID) == "" {
-		suffix, err := randomHex(12)
+		suffix, err := shared.RandomHex(12)
 		if err != nil {
 			return domain.ReconnectStream{}, err
 		}

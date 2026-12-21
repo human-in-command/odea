@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -71,10 +72,10 @@ func gatewayToJSON(gw domain.GatewayRecord, now time.Time) gatewayResponse {
 		CreatedBy:    gw.CreatedBy,
 		CreatedAt:    gw.CreatedAt.UTC().Format(time.RFC3339Nano),
 		ExpiresOn:    gw.ExpiresAt.UTC().Format(time.RFC3339Nano),
-		ActivatedAt:  timeTextOrNil(gw.ActivatedAt),
-		SeenOn:       timeTextOrNil(gw.LastSeenAt),
-		RevokedOn:    timeTextOrNil(gw.RevokedAt),
-		RevokedBy:    textOrNil(gw.RevokedByUser),
+		ActivatedAt:  httpx.TimeTextOrNil(gw.ActivatedAt),
+		SeenOn:       httpx.TimeTextOrNil(gw.LastSeenAt),
+		RevokedOn:    httpx.TimeTextOrNil(gw.RevokedAt),
+		RevokedBy:    httpx.TextOrNil(gw.RevokedByUser),
 	}
 }
 

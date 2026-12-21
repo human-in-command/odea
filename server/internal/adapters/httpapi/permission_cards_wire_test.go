@@ -118,15 +118,15 @@ func TestPermissionCardSpacesWire(t *testing.T) {
 	card := permissionCard{request: buildUIPermissionCard(row)}
 	assertSameJSONValue(t, "untagged", formerPermissionRequestCard(row), card)
 
-	card.setSpaces(domain.SpaceSet{})
+	card.SetSpaces(domain.SpaceSet{})
 	tagged := formerPermissionRequestCard(row)
 	setItemSpaces(tagged, domain.SpaceSet{})
 	assertSameJSONValue(t, "tagged without spaces", tagged, card)
 
-	card.setSpaces(domain.SpaceSet{Keys: []string{"work"}, AllSpaces: true})
+	card.SetSpaces(domain.SpaceSet{Keys: []string{"work"}, AllSpaces: true})
 	setItemSpaces(tagged, domain.SpaceSet{Keys: []string{"work"}, AllSpaces: true})
 	assertSameJSONValue(t, "tagged", tagged, card)
-	if got := card.spaceSet(); !got.AllSpaces || len(got.Keys) != 1 {
+	if got := card.SpaceSet(); !got.AllSpaces || len(got.Keys) != 1 {
 		t.Errorf("spaceSet = %+v", got)
 	}
 }
@@ -137,7 +137,7 @@ func TestMergeThreadPermissionWaitsPrefersTheOpenRequest(t *testing.T) {
 	wait := permissionCard{wait: &permissionWaitCard{SessionID: 1, Since: "a"}}
 	other := permissionCard{wait: &permissionWaitCard{SessionID: 2, Since: "a"}}
 	out := mergeThreadPermissionWaits([]permissionCard{req}, []permissionCard{wait, other}, nil, map[int64]struct{}{1: {}, 2: {}})
-	if len(out) != 2 || out[0].sessionID() != 2 || out[1].request == nil {
+	if len(out) != 2 || out[0].SpacedSessionID() != 2 || out[1].request == nil {
 		t.Fatalf("merge = %+v", out)
 	}
 }

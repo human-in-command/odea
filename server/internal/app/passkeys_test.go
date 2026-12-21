@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -172,7 +173,7 @@ func TestCompletePasskeyLogin_RefusalsAndSuccess(t *testing.T) {
 func TestPasskeyLifecycle_ProfileRegisterRenameWithdrawAlert(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	hash, err := hashPersonalCode("correct-horse-code")
+	hash, err := shared.HashPersonalCode("correct-horse-code")
 	if err != nil {
 		t.Fatalf("hashPersonalCode: %v", err)
 	}

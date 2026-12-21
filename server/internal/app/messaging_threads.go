@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -39,7 +40,7 @@ func (s *MessagingService) CreateThread(ctx context.Context, actor domain.Actor,
 		"subject":   created.Subject,
 	}, now)
 	s.wakeHibernatedForOpenThread(ctx, created, creatorSessionID, "thread_created", 0)
-	recordGoalConduct(
+	shared.RecordGoalConduct(
 		ctx,
 		s.conductRepo,
 		s.logger,
@@ -47,9 +48,9 @@ func (s *MessagingService) CreateThread(ctx context.Context, actor domain.Actor,
 		created.Goal,
 		false,
 		"create_thread",
-		optionalPositiveInt64(creatorAgentID),
+		shared.OptionalPositiveInt64(creatorAgentID),
 		creatorSessionID,
-		resolveOwnerID(created.OwnerUserID, actor.UserID),
+		shared.ResolveOwnerID(created.OwnerUserID, actor.UserID),
 		now,
 	)
 	return s.buildThreadDetail(ctx, created, participants)

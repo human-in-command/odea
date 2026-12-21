@@ -3,6 +3,8 @@ package httpapi
 import (
 	"net/http"
 	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 // uiLoginItem is one sign-in record in GET /api/v3/ui/logins. display_name,
@@ -37,10 +39,10 @@ type uiLoginSeenResponse struct {
 func (rt *Router) handleUILogins(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	limit := queryInt(r, "limit", 100)
+	limit := httpx.QueryInt(r, "limit", 100)
 	if limit <= 0 || limit > 200 {
 		limit = 100
 	}
@@ -49,7 +51,7 @@ func (rt *Router) handleUILogins(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := rt.deps.UI.ListUILogins(r.Context(), actor, limit)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]uiLoginItem, 0, len(rows))
@@ -58,17 +60,17 @@ func (rt *Router) handleUILogins(w http.ResponseWriter, r *http.Request) {
 			ID:          row.ID,
 			At:          row.At.UTC().Format(time.RFC3339Nano),
 			OK:          row.OK,
-			Login:       textOrNil(row.Login),
-			DisplayName: textOrNil(row.DisplayName),
+			Login:       httpx.TextOrNil(row.Login),
+			DisplayName: httpx.TextOrNil(row.DisplayName),
 			IP:          row.IP,
 			Origin:      row.Origin,
 			Browser:     row.Browser,
 			NewIP:       row.NewIP,
 			Method:      row.Method,
-			SeenAt:      timeTextOrNil(row.SeenAt),
+			SeenAt:      httpx.TimeTextOrNil(row.SeenAt),
 		})
 	}
-	WriteJSON(w, http.StatusOK, uiLoginsResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiLoginsResponse{
 		Items: items,
 		All:   actor.CanAdmin(),
 	})
@@ -77,20 +79,20 @@ func (rt *Router) handleUILogins(w http.ResponseWriter, r *http.Request) {
 func (rt *Router) handleUILoginSeen(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	loginID, err := parsePositiveID(r.PathValue("login_id"), "login_id")
+	loginID, err := httpx.ParsePositiveID(r.PathValue("login_id"), "login_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
 	if err := rt.deps.UI.MarkUILoginSeen(r.Context(), actor, loginID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiLoginSeenResponse{OK: true, ID: loginID})
+	httpx.WriteJSON(w, http.StatusOK, uiLoginSeenResponse{OK: true, ID: loginID})
 }

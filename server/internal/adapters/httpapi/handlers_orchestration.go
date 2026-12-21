@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -86,9 +87,9 @@ func (rt *Router) registerOrchestrationRoutes() {
 }
 
 func (rt *Router) requireConnectorMachine(w http.ResponseWriter, r *http.Request) (domain.Actor, bool) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() || actor.MachineName == "" {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 			apiv3.CodeAccessDenied,
 			"A machine token is required for connector endpoints.",
 			"Authenticate with X-Odea-Token.",
@@ -99,15 +100,15 @@ func (rt *Router) requireConnectorMachine(w http.ResponseWriter, r *http.Request
 }
 
 func (rt *Router) handleStartReconnect(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		MachineID int64  `json:"machine_id"`
 		Machine   string `json:"machine"`
 		ID        string `json:"id"`
 		Tool      string `json:"tool"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	machineID := body.MachineID
@@ -118,11 +119,11 @@ func (rt *Router) handleStartReconnect(w http.ResponseWriter, r *http.Request) {
 	}
 	created, err := rt.deps.Orchestration.StartReconnectStream(r.Context(), actor, machineID, body.ID, body.Tool)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	flow := reconnectStreamToJSON(created)
-	WriteJSON(w, http.StatusCreated, apiv3.ReconnectFlowResponse{Flow: &flow})
+	httpx.WriteJSON(w, http.StatusCreated, apiv3.ReconnectFlowResponse{Flow: &flow})
 }
 
 type sessionPathCandidate struct {
@@ -200,7 +201,7 @@ func (rt *Router) resolveSessionPathID(ctx context.Context, actor domain.Actor, 
 		parsedID = id
 		isNumeric = true
 	}
-	if rt.deps.DB != nil {
+	if rt.deps.DBReady {
 		// Qualified forms: "#code" or "agent@machine#code".
 		handle, code := splitSessionPathRef(ref)
 		byCode, byRole, err := rt.loadSessionPathCandidates(ctx, actor, ref, handle, code)
@@ -313,7 +314,7 @@ func installationAccountInputs(accounts []rawInstallationAccount) []app.Installa
 }
 
 func (rt *Router) handlePutConnectorInstallations(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		Contract      json.RawMessage            `json:"contract"`
 		Connector     map[string]json.RawMessage `json:"connector"`
@@ -324,8 +325,8 @@ func (rt *Router) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		Installations []rawInstallation          `json:"installations"`
 		Tools         []rawInstallation          `json:"tools"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	raw := body.Installations
@@ -339,7 +340,7 @@ func (rt *Router) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 			it.Models, it.Subscription, it.Repositories, it.Permission, it.Stale, it.Gaps,
 		)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+			httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 				apiv3.CodeInvalidField,
 				"Request body is not valid JSON.",
 				"Send a valid JSON object matching the API contract.",
@@ -362,13 +363,13 @@ func (rt *Router) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 	}
 	saved, err := rt.deps.Orchestration.UpsertConnectorInstallations(r.Context(), actor, items)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	// Persist machine-level declaration metadata (connector, capabilities, roots, inventory, system).
 	hasContract := len(body.Contract) > 0 && string(body.Contract) != "null"
-	if rt.deps.DB != nil && actor.MachineID > 0 &&
+	if rt.deps.DBReady && actor.MachineID > 0 &&
 		(hasContract || len(body.Connector) > 0 || len(body.Machine) > 0 || len(body.Roots) > 0 || len(body.Inventory) > 0 || len(body.System) > 0) {
 		nowStr := rt.deps.Clock.Now().UTC().Format(time.RFC3339Nano)
 		var contractRaw json.RawMessage
@@ -396,7 +397,7 @@ func (rt *Router) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 	for _, inst := range saved {
 		out = append(out, installationToJSON(inst))
 	}
-	WriteJSON(w, http.StatusOK, apiv3.ConnectorInstallationsResponse{Installations: out, Items: out})
+	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorInstallationsResponse{Installations: out, Items: out})
 }
 
 func applyConnectorActionRepoFolderExclusion(params map[string]json.RawMessage) {

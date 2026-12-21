@@ -203,19 +203,6 @@ func (s *ProjectsService) confidentialityNotice(ctx context.Context, actor domai
 	return "", nil
 }
 
-func actorAuthorLabel(actor domain.Actor) string {
-	if h := actor.Handle(); h != "" {
-		return h
-	}
-	if actor.UserLogin != "" {
-		return domain.FormatHumanHandle(actor.UserLogin)
-	}
-	if actor.MachineName != "" {
-		return actor.MachineName
-	}
-	return "system"
-}
-
 func (s *ProjectsService) loadOwnerRepo(ctx context.Context, actor domain.Actor, repoID int64) (domain.Repository, bool, error) {
 	liaison, err := s.isLiaison(ctx, actor)
 	if err != nil {

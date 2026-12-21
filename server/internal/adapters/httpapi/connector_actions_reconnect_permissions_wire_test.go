@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -154,7 +155,7 @@ func TestConnectorActionsReconnectPermissionsWireBytes(t *testing.T) {
 			Decision:    &dec,
 			Reason:      &reason,
 			InputSHA256: &sha,
-			DecidedAt:   nullableTimeStr(&finished),
+			DecidedAt:   httpx.NullableTimeStr(&finished),
 		})
 		if err != nil {
 			t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -87,8 +88,8 @@ func (rt *Router) loadOverviewAvailabilities(ctx context.Context, userID int64, 
 		rawRows = append(rawRows, r)
 	}
 
-	pubNames := rt.resolvePublicAgentNames(ctx, foreignAgentIDs, nil)
-	teamTagsByID, tagErr := rt.loadTeamContextTagsByIDs(ctx, availTeamIDs)
+	pubNames := rt.reads().ResolvePublicAgentNames(ctx, foreignAgentIDs, nil)
+	teamTagsByID, tagErr := rt.reads().LoadTeamContextTagsByIDs(ctx, availTeamIDs)
 	if tagErr != nil {
 		if rt.deps.Logger != nil {
 			rt.deps.Logger.ErrorContext(ctx, "load overview availability team context tags failed", "error", tagErr, "user_id", userID)
@@ -129,14 +130,14 @@ func (rt *Router) loadOverviewAvailabilities(ctx context.Context, userID int64, 
 					ID:           r.teamID,
 					Name:         r.teamName,
 					Organization: r.orgName,
-					ContextTags:  nonNilContextTags(teamTagsByID[r.teamID]),
+					ContextTags:  httpx.NonNilContextTags(teamTagsByID[r.teamID]),
 				})
 			}
 		}
 
 		var sessionRole *string
 		if r.liaisonSessionID != nil {
-			sessionRole = nullableStrPtr(r.liaisonRole)
+			sessionRole = httpx.NullableStrPtr(r.liaisonRole)
 		}
 
 		liaisonEntry := uiOverviewLiaison{
@@ -151,10 +152,10 @@ func (rt *Router) loadOverviewAvailabilities(ctx context.Context, userID int64, 
 				Name:           r.teamName,
 				OrganizationID: r.orgID,
 				Organization:   r.orgName,
-				ContextTags:    nonNilContextTags(teamTagsByID[r.teamID]),
+				ContextTags:    httpx.NonNilContextTags(teamTagsByID[r.teamID]),
 			},
 			Direction:        r.direction,
-			ExpiresAt:        nullableTimeStr(r.expiresAt),
+			ExpiresAt:        httpx.NullableTimeStr(r.expiresAt),
 			Listening:        listening,
 			Opening:          opening,
 			Open:             openLiaison,
@@ -176,7 +177,7 @@ func (rt *Router) loadOverviewAvailabilities(ctx context.Context, userID int64, 
 			Opening:          opening,
 			Open:             openLiaison,
 			SessionCode:      sessCodeVal,
-			ExpiresAt:        nullableTimeStr(r.expiresAt),
+			ExpiresAt:        httpx.NullableTimeStr(r.expiresAt),
 			PublicNameSource: pubSrc,
 		}
 		out.agentsByTeam[r.teamID] = append(out.agentsByTeam[r.teamID], teamAgentEntry)
@@ -298,8 +299,8 @@ func (rt *Router) loadOverviewSharingSummary(
 				}
 			}
 		}
-		pres := rt.presenceForUsers(ctx, memberIDs)
-		lastMsgs := rt.lastMessageForUsers(ctx, userID, memberIDs, 0)
+		pres := rt.reads().PresenceForUsers(ctx, memberIDs)
+		lastMsgs := rt.reads().LastMessageForUsers(ctx, userID, memberIDs, 0)
 		now := rt.deps.Clock.Now().UTC()
 		for _, list := range membersByTeam {
 			for i := range list {
@@ -309,7 +310,7 @@ func (rt *Router) loadOverviewSharingSummary(
 				if at, hasMsg := lastMsgs[m.UserID]; hasMsg {
 					lmPtr = &at
 				}
-				lmAt, lmSince := formatLastMessageFields(lmPtr, now)
+				lmAt, lmSince := httpx.FormatLastMessageFields(lmPtr, now)
 				m.LastMessageAt = lmAt
 				m.LastMessageSinceS = lmSince
 			}
@@ -335,7 +336,7 @@ func (rt *Router) loadOverviewSharingSummary(
 		}
 	}
 
-	summaryTeamTags, tagErr := rt.loadTeamContextTagsByIDs(ctx, teamIDs)
+	summaryTeamTags, tagErr := rt.reads().LoadTeamContextTagsByIDs(ctx, teamIDs)
 	if tagErr != nil {
 		if rt.deps.Logger != nil {
 			rt.deps.Logger.ErrorContext(ctx, "load overview sharing team context tags failed", "error", tagErr, "user_id", userID)
@@ -368,7 +369,7 @@ func (rt *Router) loadOverviewSharingSummary(
 			OrganizationID: ti.orgID,
 			Organization:   ti.orgName,
 			IsDefault:      ti.isDefault,
-			ContextTags:    nonNilContextTags(summaryTeamTags[ti.id]),
+			ContextTags:    httpx.NonNilContextTags(summaryTeamTags[ti.id]),
 			Members:        members,
 			Agents:         agents,
 			SharedThreads:  thOut,

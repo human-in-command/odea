@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -232,7 +233,7 @@ func (s *SessionService) CloseSession(ctx context.Context, actor domain.Actor, s
 		}
 		var openStop *apiv3.SessionEndReason
 		if openAct != nil {
-			r, rErr := terminateActionEndReason(*openAct)
+			r, rErr := shared.TerminateActionEndReason(*openAct)
 			if rErr != nil {
 				return rErr
 			}

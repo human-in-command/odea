@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -315,7 +316,7 @@ func TestBuildTerminateActionParams_SpawnedAndOutsideLaunch(t *testing.T) {
 			ID:     77,
 			Result: json.RawMessage(`{"job":"bg-abc123","session_key":"sk-from-spawn"}`),
 		}
-		got, err := buildTerminateActionParams(terminatePayloadInput{
+		got, err := shared.BuildTerminateActionParams(shared.TerminatePayloadInput{
 			MachineID: 3,
 			SessionID: 10,
 			Tool:      "claude-code",
@@ -354,7 +355,7 @@ func TestBuildTerminateActionParams_SpawnedAndOutsideLaunch(t *testing.T) {
 			ID:     88,
 			Result: json.RawMessage(`{"status":"done","data":{"job":"job-nested-9"}}`),
 		}
-		got, err := buildTerminateActionParams(terminatePayloadInput{
+		got, err := shared.BuildTerminateActionParams(shared.TerminatePayloadInput{
 			MachineID:  3,
 			SessionID:  11,
 			Tool:       "claude-code",
@@ -371,7 +372,7 @@ func TestBuildTerminateActionParams_SpawnedAndOutsideLaunch(t *testing.T) {
 	})
 
 	t.Run("outside launch via session key", func(t *testing.T) {
-		got, err := buildTerminateActionParams(terminatePayloadInput{
+		got, err := shared.BuildTerminateActionParams(shared.TerminatePayloadInput{
 			MachineID:  3,
 			SessionID:  12,
 			Tool:       "claude-code",
@@ -397,7 +398,7 @@ func TestBuildTerminateActionParams_SpawnedAndOutsideLaunch(t *testing.T) {
 	})
 
 	t.Run("outside launch via pid when session key empty", func(t *testing.T) {
-		got, err := buildTerminateActionParams(terminatePayloadInput{
+		got, err := shared.BuildTerminateActionParams(shared.TerminatePayloadInput{
 			MachineID: 3,
 			SessionID: 13,
 			Tool:      "claude-code",
@@ -416,13 +417,13 @@ func TestBuildTerminateActionParams_SpawnedAndOutsideLaunch(t *testing.T) {
 
 	t.Run("rejects missing or legacy end_reason", func(t *testing.T) {
 		for _, bad := range []apiv3.SessionEndReason{"", apiv3.SessionEndDetached, apiv3.SessionEndRestarted, "banana"} {
-			if _, err := buildTerminateActionParams(terminatePayloadInput{
+			if _, err := shared.BuildTerminateActionParams(shared.TerminatePayloadInput{
 				MachineID: 3,
 				SessionID: 14,
 				Tool:      "claude-code",
 				EndReason: bad,
 			}); err == nil {
-				t.Fatalf("buildTerminateActionParams(%q) succeeded, expected error", bad)
+				t.Fatalf("shared.BuildTerminateActionParams(%q) succeeded, expected error", bad)
 			}
 		}
 	})

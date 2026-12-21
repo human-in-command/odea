@@ -4,46 +4,47 @@ import (
 	"context"
 	"net/http"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleAcceptProposal(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	if rt.deps.DB == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
+	actor, _ := httpx.ActorFromContext(r.Context())
+	if !rt.deps.DBReady {
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	proposalID, err := parsePositiveID(r.PathValue("proposal_id"), "proposal_id")
+	proposalID, err := httpx.ParsePositiveID(r.PathValue("proposal_id"), "proposal_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadThreadForDeckAction(r.Context(), actor, threadID, true); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	blockID, err := rt.acceptProposal(r.Context(), actor, threadID, proposalID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	propJSON, err := rt.loadProposalJSON(r.Context(), actor, threadID, proposalID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	blkJSON, err := rt.loadBlockJSON(r.Context(), actor, threadID, blockID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, proposalAcceptResponse{
+	httpx.WriteJSON(w, http.StatusOK, proposalAcceptResponse{
 		Proposal: propJSON,
 		Block:    blkJSON,
 		Woken:    rt.warnProposer(r.Context(), actor, threadID, proposalID, true),

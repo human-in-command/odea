@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -155,24 +156,6 @@ func offersModel(models []domain.AvailableModel, tool, modelID string) bool {
 	return false
 }
 
-// levelFallbackOf reads the level fallback recorded in launch or handoff
-// parameters, nil when there is none.
-func levelFallbackOf(params map[string]any) *domain.LevelFallback {
-	raw, ok := params["level_fallback"].(map[string]any)
-	if !ok {
-		return nil
-	}
-	f := &domain.LevelFallback{
-		Requested: jsonString(raw, "requested"),
-		Obtained:  jsonString(raw, "obtained"),
-		Reason:    jsonString(raw, "reason"),
-	}
-	if f.Requested == "" {
-		return nil
-	}
-	return f
-}
-
 // HandoffLevelFallback returns the level fallback of a handoff, nil when its
 // successor gets the level asked for.
 func HandoffLevelFallback(h domain.Handoff) *domain.LevelFallback {
@@ -180,47 +163,13 @@ func HandoffLevelFallback(h domain.Handoff) *domain.LevelFallback {
 	if len(h.Parameters) == 0 || json.Unmarshal(h.Parameters, &params) != nil {
 		return nil
 	}
-	return levelFallbackOf(params)
-}
-
-// extractDeclaredModelIDs parses declared model identifiers from an
-// installation's JSON capabilities payload, supporting both
-// {"models": [{"id": "..."}]} and {"models": ["..."]}.
-func extractDeclaredModelIDs(rawCaps []byte) []string {
-	if len(rawCaps) == 0 {
-		return nil
-	}
-	var capDoc struct {
-		Models []json.RawMessage `json:"models"`
-	}
-	if json.Unmarshal(rawCaps, &capDoc) != nil || len(capDoc.Models) == 0 {
-		return nil
-	}
-	out := make([]string, 0, len(capDoc.Models))
-	for _, raw := range capDoc.Models {
-		var s string
-		if json.Unmarshal(raw, &s) == nil {
-			if id := strings.TrimSpace(s); id != "" {
-				out = append(out, id)
-			}
-			continue
-		}
-		var obj struct {
-			ID string `json:"id"`
-		}
-		if json.Unmarshal(raw, &obj) == nil {
-			if id := strings.TrimSpace(obj.ID); id != "" {
-				out = append(out, id)
-			}
-		}
-	}
-	return out
+	return shared.LevelFallbackOf(params)
 }
 
 // toolDeclaresModels reports whether one of the installations declares a model catalog.
 func toolDeclaresModels(insts []domain.Installation) bool {
 	for _, inst := range insts {
-		if len(extractDeclaredModelIDs(inst.Capabilities)) > 0 {
+		if len(domain.ExtractDeclaredModelIDs(inst.Capabilities)) > 0 {
 			return true
 		}
 	}
@@ -232,7 +181,7 @@ func toolDeclaresModels(insts []domain.Installation) bool {
 // The canonical key lets a bare grid name resolve a `:free` declared id
 // (e.g. "glm-5.3" for "kilo/z-ai/glm-5.3:free"), as in arbitration_catalog.
 func buildDeclaredModelMap(rawCaps []byte) map[string]string {
-	ids := extractDeclaredModelIDs(rawCaps)
+	ids := domain.ExtractDeclaredModelIDs(rawCaps)
 	if len(ids) == 0 {
 		return nil
 	}
@@ -256,39 +205,6 @@ func buildDeclaredModelMap(rawCaps []byte) map[string]string {
 	return declared
 }
 
-// matchDeclaredModel checks whether modelID is present in declared (built by
-// buildDeclaredModelMap), checking exact match, BareModelID, and
-// -medium/-high/-low suffix resolution.
-func matchDeclaredModel(declared map[string]string, modelID string) (string, bool) {
-	if len(declared) == 0 {
-		return "", false
-	}
-	low := strings.ToLower(strings.TrimSpace(modelID))
-	if low == "" {
-		return "", false
-	}
-	if exact, ok := declared[low]; ok {
-		return exact, true
-	}
-	bare := domain.BareModelID(modelID)
-	if bare != "" && bare != low {
-		if exact, ok := declared[bare]; ok {
-			return exact, true
-		}
-	}
-	for _, suffix := range []string{"-medium", "-high", "-low"} {
-		if exact, ok := declared[low+suffix]; ok {
-			return exact, true
-		}
-		if bare != "" && bare != low {
-			if exact, ok := declared[bare+suffix]; ok {
-				return exact, true
-			}
-		}
-	}
-	return "", false
-}
-
 func findInstallationByIDOrTool(installations []domain.Installation, targetInstID *int64, tool string) *domain.Installation {
 	if targetInstID != nil {
 		for i := range installations {
@@ -307,10 +223,6 @@ func findInstallationByIDOrTool(installations []domain.Installation, targetInstI
 		}
 	}
 	return nil
-}
-
-func extractDeclaredModelIDsFromArray(rawArray []byte) []string {
-	return domain.ExtractDeclaredModelIDsFromArray(rawArray)
 }
 
 // buildQuotaAccount gathers the quota windows of a provider by scope, leaving out those
@@ -394,7 +306,7 @@ func roundedPace(pace *float64) *float64 {
 	if pace == nil {
 		return nil
 	}
-	rounded := round2(*pace)
+	rounded := domain.Round2(*pace)
 	return &rounded
 }
 

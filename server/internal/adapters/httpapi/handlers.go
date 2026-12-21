@@ -8,8 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -23,11 +22,11 @@ type Dependencies struct {
 	Clock       ports.Clock
 	Location    *time.Location // instance time zone (nil: UTC)
 	Logger      *slog.Logger
-	Metrics     *Metrics
+	Metrics     *httpx.Metrics
 	ReadyCheck  func(ctx context.Context) error
 	ShutdownCtx context.Context
 
-	DB               *pgxpool.Pool
+	DBReady          bool // a database backs the instance
 	Auth             *app.AuthService
 	Enrollment       *app.EnrollmentService
 	Machines         *app.MachineService
@@ -64,7 +63,7 @@ const (
 )
 
 func (rt *Router) probeDBWrite(ctx context.Context, now time.Time, force bool) (ok bool, checkedAt time.Time, errMsg string) {
-	if rt.deps.DB == nil || rt.deps.Auth == nil {
+	if !rt.deps.DBReady || rt.deps.Auth == nil {
 		if rt.deps.ReadyCheck != nil {
 			if err := rt.deps.ReadyCheck(ctx); err != nil {
 				return false, now, err.Error()
@@ -111,16 +110,16 @@ type adminRefusalsResponseJSON struct {
 }
 
 func (rt *Router) handleAdminRefusals(w http.ResponseWriter, r *http.Request) {
-	actor, ok := ActorFromContext(r.Context())
+	actor, ok := httpx.ActorFromContext(r.Context())
 	if !ok || !actor.CanAdmin() {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 			apiv3.CodeNotOperator,
 			"Platform administrator privileges are required to inspect refusals.",
 			"Authenticate as a platform administrator and retry.",
 		))
 		return
 	}
-	limit := queryInt(r, "limit", 50)
+	limit := httpx.QueryInt(r, "limit", 50)
 	if limit < 1 {
 		limit = 1
 	}
@@ -139,7 +138,7 @@ func (rt *Router) handleAdminRefusals(w http.ResponseWriter, r *http.Request) {
 	if rt.deps.Auth != nil {
 		rows, count, err := rt.deps.Auth.ListAuthRefusals(r.Context(), limit, offset)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		total = count
@@ -158,9 +157,9 @@ func (rt *Router) handleAdminRefusals(w http.ResponseWriter, r *http.Request) {
 	hasMore := int64(offset+len(items)) < total
 	var nextCursor *string
 	if hasMore {
-		nextCursor = ptrOf(strconv.Itoa(offset + len(items)))
+		nextCursor = httpx.PtrOf(strconv.Itoa(offset + len(items)))
 	}
-	WriteJSON(w, http.StatusOK, adminRefusalsResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, adminRefusalsResponseJSON{
 		Items:      items,
 		Total:      total,
 		HasMore:    hasMore,
@@ -188,16 +187,16 @@ type adminWriteRefusalsResponseJSON struct {
 }
 
 func (rt *Router) handleAdminWriteRefusals(w http.ResponseWriter, r *http.Request) {
-	actor, ok := ActorFromContext(r.Context())
+	actor, ok := httpx.ActorFromContext(r.Context())
 	if !ok || !actor.CanAdmin() {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 			apiv3.CodeNotOperator,
 			"Platform administrator privileges are required to inspect write refusals.",
 			"Authenticate as a platform administrator and retry.",
 		))
 		return
 	}
-	limit := queryInt(r, "limit", 50)
+	limit := httpx.QueryInt(r, "limit", 50)
 	if limit < 1 {
 		limit = 1
 	}
@@ -220,7 +219,7 @@ func (rt *Router) handleAdminWriteRefusals(w http.ResponseWriter, r *http.Reques
 	if rt.deps.Auth != nil {
 		rows, count, err := rt.deps.Auth.ListWriteRefusals(r.Context(), ports.WriteRefusalFilter{Code: codeFilter, Since: sinceTime}, limit, offset)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		total = count
@@ -242,9 +241,9 @@ func (rt *Router) handleAdminWriteRefusals(w http.ResponseWriter, r *http.Reques
 	hasMore := int64(offset+len(items)) < total
 	var nextCursor *string
 	if hasMore {
-		nextCursor = ptrOf(strconv.Itoa(offset + len(items)))
+		nextCursor = httpx.PtrOf(strconv.Itoa(offset + len(items)))
 	}
-	WriteJSON(w, http.StatusOK, adminWriteRefusalsResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, adminWriteRefusalsResponseJSON{
 		Items:      items,
 		Total:      total,
 		HasMore:    hasMore,
@@ -253,13 +252,13 @@ func (rt *Router) handleAdminWriteRefusals(w http.ResponseWriter, r *http.Reques
 }
 
 func (rt *Router) handleListAdminMachines(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	includeRetired := r.URL.Query().Get("retired") == "true" || r.URL.Query().Get("retired") == "1"
 	// kind narrows the rows: "machine" leaves out the internal entries (the web
 	// interface, the guest gateway), which no connector runs on.
 	kind := r.URL.Query().Get("kind")
 	if kind != "" && kind != "machine" && kind != "application" {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Machine kind must be 'machine' or 'application'.",
 			"Use kind=machine or kind=application, or leave it out.",
@@ -269,7 +268,7 @@ func (rt *Router) handleListAdminMachines(w http.ResponseWriter, r *http.Request
 	}
 	list, err := rt.deps.Machines.ListAdminMachines(r.Context(), actor, includeRetired)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -287,7 +286,7 @@ func (rt *Router) handleListAdminMachines(w http.ResponseWriter, r *http.Request
 			activeTokens[t.MachineID] = &adminMachineTokenJSON{
 				IssuedAt:   t.IssuedAt.UTC().Format(time.RFC3339Nano),
 				IssuedVia:  t.IssuedVia,
-				LastUsedAt: nullableTimeStr(t.LastUsedAt),
+				LastUsedAt: httpx.NullableTimeStr(t.LastUsedAt),
 				UsesCount:  t.UsesCount,
 				LastIP:     t.LastIP,
 			}
@@ -302,13 +301,13 @@ func (rt *Router) handleListAdminMachines(w http.ResponseWriter, r *http.Request
 				Repo:              id.Repo,
 				SessionsOpen:      id.SessionsOpen,
 				SessionsListening: id.SessionsListening,
-				LastSeenAt:        nullableTimeStr(id.LastSeenAt),
+				LastSeenAt:        httpx.NullableTimeStr(id.LastSeenAt),
 			})
 		}
 	}
 
 	items := assembleAdminMachines(list, activeTokens, mergedInto, identitiesByMachine, kind, actor.UserID)
-	WriteJSON(w, http.StatusOK, listAdminMachinesResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, listAdminMachinesResponseJSON{
 		Items:      items,
 		Machines:   items,
 		Total:      len(items),
@@ -318,10 +317,10 @@ func (rt *Router) handleListAdminMachines(w http.ResponseWriter, r *http.Request
 }
 
 func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	list, err := rt.deps.Sessions.ListConnectorSessions(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := sessionsToJSON(list)
@@ -340,16 +339,74 @@ func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Req
 		}
 		for i, s := range list {
 			if cm, ok := metaByID[s.ID]; ok {
-				items[i].Deliverer = optPtr(cm.deliverer)
-				items[i].MeasuredAt = optPtr(nullableTimeStr(cm.measuredAt))
+				items[i].Deliverer = httpx.OptPtr(cm.deliverer)
+				items[i].MeasuredAt = httpx.OptPtr(httpx.NullableTimeStr(cm.measuredAt))
 			} else {
-				items[i].Deliverer = optNull[string]()
-				items[i].MeasuredAt = optNull[string]()
+				items[i].Deliverer = httpx.OptNull[string]()
+				items[i].MeasuredAt = httpx.OptNull[string]()
 			}
 		}
 	}
-	WriteJSON(w, http.StatusOK, apiv3.ConnectorSessionsResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorSessionsResponse{
 		Machine:  actor.MachineName,
 		Sessions: items,
 	})
+}
+
+// reads wires the shared read model to the services of the instance.
+func (rt *Router) reads() *httpx.ReadModel {
+	rd := &httpx.ReadModel{
+		Clock:            rt.deps.Clock,
+		Ephemeral:        rt.deps.Ephemeral,
+		PublicAgentNames: rt.deps.PublicAgentNames,
+		Teams:            rt.deps.TeamContexts,
+		PresenceTracker:  rt.presence,
+		NameCacheFrom:    requestPublicNames,
+		DBReady:          rt.deps.DBReady,
+	}
+	if rt.deps.Messaging != nil {
+		rd.Messaging = rt.deps.Messaging
+	}
+	if ui := rt.deps.UI; ui != nil {
+		rd.UI = ui
+		rd.LoadContexts = func(ctx context.Context, userID int64, threadIDs []int64) map[int64]httpx.ThreadContext {
+			return threadContextsFromApp(ui.LoadThreadContexts(ctx, userID, threadIDs))
+		}
+		rd.LoadContextsWith = func(ctx context.Context, userID int64, threadIDs []int64, idx *domain.ProjectIndex) map[int64]httpx.ThreadContext {
+			return threadContextsFromApp(ui.LoadThreadContextsWith(ctx, userID, threadIDs, idx))
+		}
+	}
+	if rt.deps.Sessions != nil {
+		rd.Sessions = rt.deps.Sessions
+	}
+	if rt.deps.Orchestration != nil {
+		rd.Orchestration = rt.deps.Orchestration
+	}
+	return rd
+}
+
+// authenticate is the authentication middleware over the auth service.
+func authenticate(authSvc *app.AuthService, logger *slog.Logger) func(http.Handler) http.Handler {
+	var resolve func(context.Context, httpx.AuthCredentials) (domain.Actor, error)
+	if authSvc != nil {
+		resolve = func(ctx context.Context, c httpx.AuthCredentials) (domain.Actor, error) {
+			return authSvc.ResolveActor(ctx, serviceCredentials(c))
+		}
+	}
+	return httpx.AuthMiddleware(resolve, logger, isPublicOrigin, isReservedPath)
+}
+
+func serviceCredentials(c httpx.AuthCredentials) app.AuthCredentials {
+	return app.NewAuthCredentials(string(c.MachineToken), c.SessionRef, string(c.InterfaceCookie),
+		c.HasInterfaceHdr, string(c.GatewayToken), c.RemoteIP, c.UserAgent)
+}
+
+func isPublicOrigin(ip string) bool { return app.ClassifyOrigin(ip) == "public" }
+
+func extractCredentials(r *http.Request) app.AuthCredentials {
+	return serviceCredentials(httpx.ExtractCredentials(r, isPublicOrigin))
+}
+
+func readInterfaceCookie(r *http.Request) string {
+	return httpx.ReadInterfaceCookie(r, isPublicOrigin)
 }

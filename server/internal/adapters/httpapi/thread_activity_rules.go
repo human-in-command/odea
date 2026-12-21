@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -28,7 +29,7 @@ func isPresenceActivityStale(now time.Time, pres *ports.SessionPresence) bool {
 		t := pres.LastSeenAt
 		refAt = &t
 	}
-	return refAt != nil && now.Sub(*refAt) > activityStaleWindow
+	return refAt != nil && now.Sub(*refAt) > httpx.ActivityStaleWindow
 }
 
 // isSessionWorking reports whether an open session's live presence indicates
@@ -57,7 +58,7 @@ func isSessionWorking(now time.Time, pres *ports.SessionPresence) bool {
 			t := pres.LastSeenAt
 			refAt = &t
 		}
-		if refAt == nil || now.Sub(*refAt) <= inTurnBusyWindow {
+		if refAt == nil || now.Sub(*refAt) <= httpx.InTurnBusyWindow {
 			return true
 		}
 	}

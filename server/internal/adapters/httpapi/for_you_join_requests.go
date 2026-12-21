@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -12,7 +13,7 @@ import (
 // External, owner_display_name, and public_name_source are absent when unset;
 // repository, session_code, and session_role serialize as null when unset.
 type forYouJoinRequestJSON struct {
-	forYouSpaces
+	httpx.ForYouSpaces
 	Agent            string  `json:"agent"`
 	AgentType        string  `json:"agent_type"`
 	External         bool    `json:"external,omitempty"`
@@ -30,7 +31,7 @@ type forYouJoinRequestJSON struct {
 	Who              string  `json:"who"`
 }
 
-func (j *forYouJoinRequestJSON) threadID() int64 { return j.ThreadID }
+func (j *forYouJoinRequestJSON) SpacedThreadID() int64 { return j.ThreadID }
 
 func (rt *Router) loadForYouJoinRequests(ctx context.Context, userID int64, now time.Time) []forYouJoinRequestJSON {
 	joinRequestsOut := make([]forYouJoinRequestJSON, 0)
@@ -52,8 +53,8 @@ func (rt *Router) loadForYouJoinRequests(ctx context.Context, userID int64, now 
 			}
 		}
 	}
-	pubNames := rt.resolvePublicAgentNames(ctx, foreignIDs, nil)
-	availByTeam := rt.lookupAgentAvailabilityRefsByTeams(ctx, teamIDs, foreignIDs)
+	pubNames := rt.reads().ResolvePublicAgentNames(ctx, foreignIDs, nil)
+	availByTeam := rt.reads().LookupAgentAvailabilityRefsByTeams(ctx, teamIDs, foreignIDs)
 	for _, r := range rawList {
 		joinRequestsOut = append(joinRequestsOut, buildForYouJoinRequest(userID, r, pubNames, availByTeam))
 	}
@@ -112,7 +113,7 @@ func buildForYouJoinRequest(
 	}
 	return forYouJoinRequestJSON{
 		Agent:            agentOut,
-		AgentType:        formatAgentTypeV3(r.AgentType),
+		AgentType:        httpx.FormatAgentTypeV3(r.AgentType),
 		External:         !own,
 		ID:               r.ID,
 		OwnerDisplayName: ownerDisp,

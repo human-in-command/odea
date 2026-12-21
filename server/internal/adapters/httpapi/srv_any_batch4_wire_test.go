@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -15,7 +16,7 @@ func TestSrvAnyBatch4WireParity(t *testing.T) {
 			TakenBy:   "bob",
 			TakenAt:   "2026-12-19T10:00:00Z",
 			Team:      announcementTeamJSON{ID: 7, Name: "support"},
-			SessionID: ptrOf(int64(3)),
+			SessionID: httpx.PtrOf(int64(3)),
 			Mine:      true,
 		}
 		got, err := json.Marshal(taken)
@@ -43,7 +44,7 @@ func TestSrvAnyBatch4WireParity(t *testing.T) {
 
 		releasedSet := announcementReleasedJSON{
 			State:      domain.AnnouncementStateDone,
-			ReleasedAt: ptrOf("2026-12-19T11:00:00Z"),
+			ReleasedAt: httpx.PtrOf("2026-12-19T11:00:00Z"),
 			Team:       announcementTeamJSON{ID: 1, Name: "t"},
 			Mine:       false,
 		}
@@ -75,7 +76,7 @@ func TestSrvAnyBatch4WireParity(t *testing.T) {
 		leaveSet := leaveThreadPayload{
 			ThreadID:        1,
 			Removed:         "alice",
-			Reason:          ptrOf("bye"),
+			Reason:          httpx.PtrOf("bye"),
 			SystemMessageID: 9,
 		}
 		gotSet, err := json.Marshal(leaveSet)
@@ -106,13 +107,13 @@ func TestSrvAnyBatch4WireParity(t *testing.T) {
 
 		recipSet := recipientStatusJSON{
 			Handle:            "a",
-			SessionCode:       ptrOf("sc"),
+			SessionCode:       httpx.PtrOf("sc"),
 			State:             "active",
 			Live:              true,
 			Line:              "l",
 			SessionsOpen:      1,
 			SessionsListening: 2,
-			LastSeenAt:        ptrOf("2026-12-19T10:00:00Z"),
+			LastSeenAt:        httpx.PtrOf("2026-12-19T10:00:00Z"),
 		}
 		gotSet, err = json.Marshal(recipSet)
 		if err != nil {
@@ -132,27 +133,27 @@ func TestSrvAnyBatch4WireParity(t *testing.T) {
 			Body:            "check",
 			FirstFireAt:     "2026-12-19T09:00:00Z",
 			FirstAtTime:     "09:00",
-			IntervalSeconds: ptrOf(300),
-			Days:            ptrOf("mon"),
+			IntervalSeconds: httpx.PtrOf(300),
+			Days:            httpx.PtrOf("mon"),
 			EndsAt:          "2026-12-20T09:00:00Z",
-			NextFireAt:      ptrOf("2026-12-19T09:05:00Z"),
-			NextAt:          ptrOf("09:05"),
-			NextLabel:       ptrOf("next"),
+			NextFireAt:      httpx.PtrOf("2026-12-19T09:05:00Z"),
+			NextAt:          httpx.PtrOf("09:05"),
+			NextLabel:       httpx.PtrOf("next"),
 			FireCount:       0,
 			Times:           1,
 			MaxTimes:        5,
 			MaxFires:        5,
 			Cadence:         "fixed",
 			EndLabel:        "end",
-			FinishedLabel:   ptrOf("fin"),
-			LastFiredAt:     ptrOf("2026-12-19T09:00:00Z"),
-			LastAtTime:      ptrOf("09:00"),
-			SetBy:           ptrOf("alice"),
+			FinishedLabel:   httpx.PtrOf("fin"),
+			LastFiredAt:     httpx.PtrOf("2026-12-19T09:00:00Z"),
+			LastAtTime:      httpx.PtrOf("09:00"),
+			SetBy:           httpx.PtrOf("alice"),
 			SetAt:           "2026-12-19T08:00:00Z",
 			SetOn:           "2026-12-19",
 			State:           "active",
-			EndReason:       ptrOf("done"),
-			FinishedAt:      ptrOf("2026-12-19T09:30:00Z"),
+			EndReason:       httpx.PtrOf("done"),
+			FinishedAt:      httpx.PtrOf("2026-12-19T09:30:00Z"),
 		}
 		got, err := json.Marshal(w)
 		if err != nil {
@@ -208,12 +209,12 @@ func TestSrvAnyBatch4WireParity(t *testing.T) {
 			t.Fatalf("session presence = %s, want %q", got, "online")
 		}
 
-		var humanPres threadDetailPresence = &uiUserPresence{
+		var humanPres threadDetailPresence = threadDetailUserPresence{&httpx.UiUserPresence{
 			State:      "online",
-			LastSeenAt: ptrOf("2026-12-19T10:00:00Z"),
-			SinceS:     ptrOf(int64(42)),
+			LastSeenAt: httpx.PtrOf("2026-12-19T10:00:00Z"),
+			SinceS:     httpx.PtrOf(int64(42)),
 			Online:     true,
-		}
+		}}
 		got, err = json.Marshal(humanPres)
 		if err != nil {
 			t.Fatal(err)
@@ -242,9 +243,9 @@ func TestSrvAnyBatch4WireParity(t *testing.T) {
 		}
 
 		erased := messageSecretResponse{
-			ErasedAt:   ptrOf("2026-12-19T10:30:00Z"),
+			ErasedAt:   httpx.PtrOf("2026-12-19T10:30:00Z"),
 			ExpiresAt:  "2026-12-19T11:00:00Z",
-			Reason:     ptrOf("timeout"),
+			Reason:     httpx.PtrOf("timeout"),
 			Received:   1,
 			Recipients: 2,
 			State:      domain.MessageSecretStateErased,
@@ -260,7 +261,7 @@ func TestSrvAnyBatch4WireParity(t *testing.T) {
 	})
 
 	t.Run("canonicalRawJSON treats JSON null as absent on omitempty fields", func(t *testing.T) {
-		got := canonicalRawJSON([]byte(`null`))
+		got := httpx.CanonicalRawJSON([]byte(`null`))
 		if got != nil {
 			t.Fatalf("canonicalRawJSON(null) = %v, want nil", got)
 		}
@@ -270,7 +271,7 @@ func TestSrvAnyBatch4WireParity(t *testing.T) {
 			ThreadID:  2,
 			Kind:      domain.MessageKindMessage,
 			Content:   "hi",
-			EventData: servedEventData(got),
+			EventData: httpx.ServedEventData(got),
 		}
 		marshalled, err := json.Marshal(item)
 		if err != nil {

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -65,8 +66,8 @@ func humanSecretListItemFromMeta(s domain.HumanSecretMeta) humanSecretListItem {
 		CreatedAt:    s.CreatedAt.UTC().Format(time.RFC3339Nano),
 		ExpiresAt:    s.ExpiresAt.UTC().Format(time.RFC3339Nano),
 		Status:       domain.HumanSecretState(s.Status),
-		ConsumedAt:   nullableTimeStr(s.ConsumedAt),
-		DestroyedAt:  nullableTimeStr(s.DestroyedAt),
+		ConsumedAt:   httpx.NullableTimeStr(s.ConsumedAt),
+		DestroyedAt:  httpx.NullableTimeStr(s.DestroyedAt),
 	}
 }
 

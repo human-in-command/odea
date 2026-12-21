@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -17,10 +18,10 @@ func (rt *Router) handleWritePresence(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
-	repoID, err := parsePositiveID(r.PathValue("repo_id"), "repo_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	machine := strings.TrimSpace(r.PathValue("machine"))
@@ -28,26 +29,26 @@ func (rt *Router) handleWritePresence(w http.ResponseWriter, r *http.Request) {
 		Path string `json:"path"`
 		Role string `json:"role"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	view, err := rt.deps.Projects.WritePresence(r.Context(), actor, repoID, machine, body.Path, body.Role)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
 }
 
 func (rt *Router) handleWriteMeasuredPresence(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
-	repoID, err := parsePositiveID(r.PathValue("repo_id"), "repo_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	machine := strings.TrimSpace(r.PathValue("machine"))
@@ -60,8 +61,8 @@ func (rt *Router) handleWriteMeasuredPresence(w http.ResponseWriter, r *http.Req
 		Path          string   `json:"path"`
 		MeasuredAt    string   `json:"measured_at"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	ports := make([]string, 0, len(body.Ports))
@@ -72,7 +73,7 @@ func (rt *Router) handleWriteMeasuredPresence(w http.ResponseWriter, r *http.Req
 		case float64:
 			ports = append(ports, strconv.FormatInt(int64(v), 10))
 		default:
-			WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+			httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 				apiv3.CodeInvalidField,
 				fmt.Sprintf("ports[%d] must be a string or integer.", i),
 				"Provide port numbers as integers or strings.",
@@ -90,17 +91,17 @@ func (rt *Router) handleWriteMeasuredPresence(w http.ResponseWriter, r *http.Req
 		MeasuredAt:    body.MeasuredAt,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
 }
 
 func (rt *Router) handlePushDrifts(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		Machine string `json:"machine"`
 		Drifts  []struct {
@@ -116,8 +117,8 @@ func (rt *Router) handlePushDrifts(w http.ResponseWriter, r *http.Request) {
 			DetectedAt   string          `json:"detected_at"`
 		} `json:"drifts"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	inputs := make([]domain.DriftInput, 0, len(body.Drifts))
@@ -135,7 +136,7 @@ func (rt *Router) handlePushDrifts(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(d.Details) > 0 {
 			if err := json.Unmarshal(d.Details, &input.Details); err != nil {
-				WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+				httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 					apiv3.CodeInvalidField,
 					"Request body is not valid JSON.",
 					"Send a valid JSON object matching the API contract.",
@@ -150,7 +151,7 @@ func (rt *Router) handlePushDrifts(w http.ResponseWriter, r *http.Request) {
 		Drifts:  inputs,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]pushDriftsItem, 0, len(res.Items))
@@ -169,7 +170,7 @@ func (rt *Router) handlePushDrifts(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 	}
-	WriteJSON(w, http.StatusOK, pushDriftsPayload{
+	httpx.WriteJSON(w, http.StatusOK, pushDriftsPayload{
 		Machine:      res.Machine,
 		Created:      res.Created,
 		Deduplicated: res.Deduplicated,
@@ -183,44 +184,44 @@ func (rt *Router) handleSetMandate(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
-	repoID, err := parsePositiveID(r.PathValue("repo_id"), "repo_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Scope      string `json:"scope"`
 		Exceptions string `json:"exceptions"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	view, err := rt.deps.Projects.SetMandate(r.Context(), actor, repoID, body.Scope, body.Exceptions)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
 }
 
 func (rt *Router) handleRevokeMandate(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
-	repoID, err := parsePositiveID(r.PathValue("repo_id"), "repo_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	view, err := rt.deps.Projects.RevokeMandate(r.Context(), actor, repoID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
 }
 
 type presenceJSON struct {
@@ -304,7 +305,7 @@ func presenceToJSON(p domain.RepositoryPresence) presenceJSON {
 		Machine:       p.MachineName,
 		Path:          p.Path,
 		Role:          p.Role,
-		ArchivedAt:    nullableTimeStr(p.ArchivedAt),
+		ArchivedAt:    httpx.NullableTimeStr(p.ArchivedAt),
 		UpdatedAt:     p.UpdatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedBy:     p.UpdatedBy,
 		Measured:      &measured,
@@ -322,11 +323,11 @@ func driftToJSON(d domain.RepositoryDrift) driftJSON {
 		Kind:         domain.DriftKind(d.Kind),
 		Subject:      d.Subject,
 		Summary:      d.Summary,
-		Details:      rawJSONOrNull(d.Details),
+		Details:      httpx.RawJSONOrNull(d.Details),
 		DetectedAt:   d.DetectedAt.UTC().Format(time.RFC3339Nano),
-		ResolvedAt:   nullableTimeStr(d.ResolvedAt),
-		ResolvedBy:   nullableStrPtr(d.ResolvedBy),
-		Resolution:   nullableStrPtr(d.Resolution),
+		ResolvedAt:   httpx.NullableTimeStr(d.ResolvedAt),
+		ResolvedBy:   httpx.NullableStrPtr(d.ResolvedBy),
+		Resolution:   httpx.NullableStrPtr(d.Resolution),
 	}
 }
 
@@ -337,8 +338,8 @@ func mandateToJSON(m domain.RepositoryMandate) mandateJSON {
 		Exceptions: m.Exceptions,
 		GrantedAt:  m.GrantedAt.UTC().Format(time.RFC3339Nano),
 		GrantedBy:  m.GrantedBy,
-		RevokedAt:  nullableTimeStr(m.RevokedAt),
-		RevokedBy:  nullableStrPtr(m.RevokedBy),
+		RevokedAt:  httpx.NullableTimeStr(m.RevokedAt),
+		RevokedBy:  httpx.NullableStrPtr(m.RevokedBy),
 		Active:     m.RevokedAt == nil,
 	}
 }

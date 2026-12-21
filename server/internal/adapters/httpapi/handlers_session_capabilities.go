@@ -7,30 +7,31 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleGetSessionCapabilities(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() {
-		WriteError(w, r, rt.deps.Logger, domain.Unauthorized(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Unauthorized(
 			apiv3.CodeMissingToken,
 			"Authentication is required.",
 			"Provide a valid session, machine, or operator credential.",
 		))
 		return
 	}
-	sessionID, err := parsePositiveID(r.PathValue("session_id"), "session_id")
+	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Sessions == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 			http.StatusServiceUnavailable,
-			codeServiceUnavailable,
+			httpx.CodeServiceUnavailable,
 			"Session service is unavailable.",
 			"Retry the request shortly.",
 		))
@@ -40,7 +41,7 @@ func (rt *Router) handleGetSessionCapabilities(w http.ResponseWriter, r *http.Re
 
 	snap, err := rt.deps.Sessions.GetSessionCapabilitiesSnapshot(r.Context(), actor, sessionID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -60,7 +61,7 @@ func (rt *Router) handleGetSessionCapabilities(w http.ResponseWriter, r *http.Re
 	inTurn := rt.lookupSessionInTurn(r.Context(), row.SessionID)
 	instModels := buildDeclaredModelsMapFromRaw(row.MachineID, snap.DeclaredModelsRaw)
 
-	metricsView := buildSessionMetricsView(now, SessionMetricsInput{
+	metricsView := httpx.BuildSessionMetricsView(now, httpx.SessionMetricsInput{
 		Model:          row.Model,
 		AgentType:      row.AgentType,
 		ContextUsed:    row.ContextUsed,
@@ -72,10 +73,10 @@ func (rt *Router) handleGetSessionCapabilities(w http.ResponseWriter, r *http.Re
 		MeasuredFor:    row.MeasuredFor,
 		InTurn:         inTurn,
 		LastSeenAt:     &row.LastSeenAt,
-		DeclaredModels: lookupDeclaredModelsForSession(instModels, row.MachineID, row.AgentType),
+		DeclaredModels: httpx.LookupDeclaredModelsForSession(instModels, row.MachineID, row.AgentType),
 	})
 
-	WriteJSON(w, http.StatusOK, sessionCapabilitiesResponse{
+	httpx.WriteJSON(w, http.StatusOK, sessionCapabilitiesResponse{
 		AgentType:         row.AgentType,
 		Capabilities:      caps,
 		Code:              row.Code,
@@ -99,7 +100,7 @@ func (rt *Router) lookupSessionInTurn(ctx context.Context, sessionID int64) *boo
 	if rt.deps.Orchestration == nil {
 		return nil
 	}
-	presences := rt.deps.Orchestration.GetSessionPresences(ctx, []int64{sessionID})
+	presences := httpx.GetSessionPresences(ctx, rt.deps.Ephemeral, []int64{sessionID})
 	if presences == nil {
 		return nil
 	}
@@ -109,11 +110,11 @@ func (rt *Router) lookupSessionInTurn(ctx context.Context, sessionID int64) *boo
 	return nil
 }
 
-func buildDeclaredModelsMapFromRaw(machineID int64, rows []ports.InstallationDeclaredModelsRow) map[machineToolKey][]DeclaredModelWindow {
-	out := make(map[machineToolKey][]DeclaredModelWindow, len(rows))
+func buildDeclaredModelsMapFromRaw(machineID int64, rows []ports.InstallationDeclaredModelsRow) map[httpx.MachineToolKey][]httpx.DeclaredModelWindow {
+	out := make(map[httpx.MachineToolKey][]httpx.DeclaredModelWindow, len(rows))
 	for _, item := range rows {
-		if parsed := parseDeclaredModelsJSON(item.ModelsRaw); len(parsed) > 0 {
-			out[machineToolKey{machineID: machineID, tool: item.Tool}] = parsed
+		if parsed := httpx.ParseDeclaredModelsJSON(item.ModelsRaw); len(parsed) > 0 {
+			out[httpx.MachineToolKey{MachineID: machineID, Tool: item.Tool}] = parsed
 		}
 	}
 	return out
@@ -169,7 +170,7 @@ func buildSessionUsageSummary(row ports.SessionCapabilitiesRow) *sessionUsageSum
 		return nil
 	}
 	return &sessionUsageSummaryJSON{
-		At:                nullableTimeStr(row.TokensAt),
+		At:                httpx.NullableTimeStr(row.TokensAt),
 		CacheRead:         derefInt64Ptr(row.TokensCacheRead),
 		CacheWrite:        row.TokensCacheWrite,
 		CacheWriteMeasure: apiv3.MeasureStateOf(row.TokensCacheWrite != nil),
@@ -202,15 +203,15 @@ func buildSessionQuotaSummary(hasAccount bool, acc ports.SessionToolAccountSumma
 	keys := make([]string, 0)
 	for _, q := range rows {
 		normSc := strings.ToLower(strings.TrimSpace(q.Scope))
-		normW := normalizeQuotaWindow(q.WindowName)
+		normW := httpx.NormalizeQuotaWindow(q.WindowName)
 		k := normSc + "\x00" + normW
 		item := qEntry{
 			measuredAt: q.MeasuredAt.UTC(),
 			payload: sessionQuotaWindowJSON{
 				MeasuredAt:  q.MeasuredAt.UTC().Format(time.RFC3339Nano),
-				ResetsAt:    nullableTimeStr(q.ResetsAt),
+				ResetsAt:    httpx.NullableTimeStr(q.ResetsAt),
 				Scope:       normSc,
-				Unit:        domain.QuotaUnit(quotaUnit(normW)),
+				Unit:        domain.QuotaUnit(httpx.QuotaUnit(normW)),
 				Utilization: q.Utilization,
 				Window:      normW,
 			},
@@ -240,7 +241,7 @@ func buildSessionLaunchedSummary(rows []ports.SessionLaunchedActionRow) []sessio
 		if act.ThreadID != nil && *act.ThreadID > 0 {
 			threadObj = &sessionLaunchedThreadJSON{
 				ID:      *act.ThreadID,
-				Subject: derefStrPtr(act.ThreadSubject),
+				Subject: httpx.DerefStrPtr(act.ThreadSubject),
 			}
 		}
 		lastActivity := act.RequestedAt.UTC()
@@ -285,13 +286,13 @@ func extractDeclarationParts(raw []byte) (hostMap, presentMap, missingMap, missi
 		return nil, nil, nil, nil, nil
 	}
 	hostMap = root
-	if nested := rawSubMap(root, "poste", "host"); nested != nil {
+	if nested := httpx.RawSubMap(root, "poste", "host"); nested != nil {
 		hostMap = nested
 	}
-	presentMap = rawSubMap(hostMap, "present", "presentes")
-	missingMap = rawSubMap(hostMap, "missing", "absentes")
-	missingKindsMap = rawSubMap(hostMap, "missing_kinds")
-	missingCodesMap = rawSubMap(hostMap, "missing_codes")
+	presentMap = httpx.RawSubMap(hostMap, "present", "presentes")
+	missingMap = httpx.RawSubMap(hostMap, "missing", "absentes")
+	missingKindsMap = httpx.RawSubMap(hostMap, "missing_kinds")
+	missingCodesMap = httpx.RawSubMap(hostMap, "missing_codes")
 	return hostMap, presentMap, missingMap, missingKindsMap, missingCodesMap
 }
 
@@ -336,9 +337,9 @@ func extractCapabilitiesDeclarationMeta(sessionCaps []byte) (*capabilityDeclarat
 	if hostMap == nil {
 		return nil, nil
 	}
-	toolVal := stringFromRawMap(hostMap, "tool", "outil")
-	verVal := stringFromRawMap(hostMap, "version")
-	declAt := stringFromRawMap(hostMap, "declared_at", "declare_le")
+	toolVal := httpx.StringFromRawMap(hostMap, "tool", "outil")
+	verVal := httpx.StringFromRawMap(hostMap, "version")
+	declAt := httpx.StringFromRawMap(hostMap, "declared_at", "declare_le")
 	contractVal := hostMap["contract"]
 	if len(contractVal) == 0 || string(contractVal) == "null" {
 		contractVal = hostMap["contrat"]
@@ -346,10 +347,10 @@ func extractCapabilitiesDeclarationMeta(sessionCaps []byte) (*capabilityDeclarat
 	if toolVal != "" || verVal != "" || declAt != "" || presentMap != nil || missingMap != nil || rawKeyNonNull(hostMap, "missing", "absentes") {
 		return &capabilityDeclarationJSON{
 			Contract:   contractVal,
-			DeclaredAt: nullableStrPtr(declAt),
-			Tool:       nullableStrPtr(toolVal),
-			Version:    nullableStrPtr(verVal),
-		}, ptrOf("connector")
+			DeclaredAt: httpx.NullableStrPtr(declAt),
+			Tool:       httpx.NullableStrPtr(toolVal),
+			Version:    httpx.NullableStrPtr(verVal),
+		}, httpx.PtrOf("connector")
 	}
 	return nil, nil
 }

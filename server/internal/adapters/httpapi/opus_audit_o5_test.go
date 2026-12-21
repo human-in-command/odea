@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
@@ -33,7 +34,7 @@ func TestDeriveSessionLiveStateUsesBusy(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := deriveSessionLiveState(now, nil, nil, nil, tc.pres)
+			got := httpx.DeriveSessionLiveState(now, nil, nil, nil, tc.pres)
 			if got != "busy" {
 				t.Fatalf("deriveSessionLiveState(%s) = %q, want %q", tc.name, got, "busy")
 			}
@@ -112,7 +113,7 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		Version:       "test-o5",
 		Clock:         clk,
 		Logger:        slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

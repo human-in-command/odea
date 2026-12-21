@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -56,8 +57,8 @@ func int64Keys(set map[int64]struct{}) []int64 {
 type threadListBuilder struct {
 	actor         domain.Actor
 	now           time.Time
-	agentsMap     map[int64]agentIdentityRow
-	sessMap       map[int64]sessionRuntimeRow
+	agentsMap     map[int64]httpx.AgentIdentityRow
+	sessMap       map[int64]httpx.SessionRuntimeRow
 	teamsMap      map[int64]threadTeamMeta
 	workingMap    map[int64]threadWorkingState
 	humanAgentID  int64
@@ -73,8 +74,8 @@ type threadListBuilder struct {
 // buildThreadListItemsJSON renders a page of the thread list. `contexts` holds the threads'
 // derived work/personal contexts when the caller already loaded them (context filter); nil
 // loads them here.
-func (rt *Router) buildThreadListItemsJSON(ctx context.Context, actor domain.Actor, items []domain.ThreadDetail, contexts map[int64]threadContext) []threadListItemResponse {
-	timer := stageTimerFromContext(ctx)
+func (rt *Router) buildThreadListItemsJSON(ctx context.Context, actor domain.Actor, items []domain.ThreadDetail, contexts map[int64]httpx.ThreadContext) []threadListItemResponse {
+	timer := httpx.StageTimerFromContext(ctx)
 	out := make([]threadListItemResponse, 0, len(items))
 	if len(items) == 0 {
 		return out
@@ -82,12 +83,12 @@ func (rt *Router) buildThreadListItemsJSON(ctx context.Context, actor domain.Act
 
 	ids := collectThreadListIDs(items)
 	b := &threadListBuilder{actor: actor, now: rt.deps.Clock.Now().UTC()}
-	b.agentsMap, b.sessMap = rt.lookupThreadListIdentities(ctx, actor.UserID, ids.agents, ids.sessions)
+	b.agentsMap, b.sessMap = rt.reads().LookupThreadListIdentities(ctx, actor.UserID, ids.agents, ids.sessions)
 	b.teamsMap = rt.lookupThreadTeams(ctx, ids.teams)
-	timer.mark("identities")
+	timer.Mark("identities")
 
 	b.workingMap = rt.computeThreadsWorkingState(ctx, actor.UserID, ids.threads, false)
-	timer.mark("working_state")
+	timer.Mark("working_state")
 	b.humanAgentID = rt.loadThreadListHumanAgentID(ctx, actor.UserID)
 	b.pins = rt.loadThreadListPins(ctx, actor.UserID, ids.threads)
 	b.msgCounts, b.partMsgCounts = rt.loadThreadListMessageCounts(ctx, ids.threads)
@@ -99,11 +100,11 @@ func (rt *Router) buildThreadListItemsJSON(ctx context.Context, actor domain.Act
 	for _, th := range items {
 		out = append(out, b.item(th))
 	}
-	timer.mark("per_thread_data")
+	timer.Mark("per_thread_data")
 	if contexts == nil {
-		contexts = rt.loadThreadContexts(ctx, actor.UserID, ids.threads)
+		contexts = rt.reads().LoadThreadContexts(ctx, actor.UserID, ids.threads)
 	}
-	timer.mark("contexts")
+	timer.Mark("contexts")
 	for i, th := range items {
 		setThreadListItemContext(&out[i], contexts[th.ID])
 	}
@@ -114,7 +115,7 @@ func (rt *Router) buildThreadListItemsJSON(ctx context.Context, actor domain.Act
 // built from its handle when the agent is unknown.
 func (b *threadListBuilder) createdBy(th domain.ThreadDetail) *agentIdentityResponse {
 	if ident, ok := b.agentsMap[th.CreatedBy]; ok {
-		return ident.toJSONForViewer(b.actor.UserID)
+		return agentIdentityToJSONForViewer(ident, b.actor.UserID)
 	}
 	if th.CreatedByHandle == "" {
 		return nil
@@ -129,8 +130,8 @@ func (b *threadListBuilder) participants(th domain.ThreadDetail) (parts []thread
 	sortedParts := make([]domain.ThreadParticipant, len(th.Participants))
 	copy(sortedParts, th.Participants)
 	sort.Slice(sortedParts, func(i, j int) bool {
-		hi := participantHandleV3(sortedParts[i], b.agentsMap)
-		hj := participantHandleV3(sortedParts[j], b.agentsMap)
+		hi := httpx.ParticipantHandleV3(sortedParts[i], b.agentsMap)
+		hj := httpx.ParticipantHandleV3(sortedParts[j], b.agentsMap)
 		if hi != hj {
 			return hi < hj
 		}
@@ -151,10 +152,10 @@ func (b *threadListBuilder) participants(th domain.ThreadDetail) (parts []thread
 		if handle == "" {
 			handle = p.Handle()
 		}
-		if isGatewayParticipant(p.AgentType, p.MachineName, handle) || isGatewayParticipant(ident.AgentType, ident.Machine, handle) {
+		if httpx.IsGatewayParticipant(p.AgentType, p.MachineName, handle) || httpx.IsGatewayParticipant(ident.AgentType, ident.Machine, handle) {
 			continue
 		}
-		var si *sessionRuntimeRow
+		var si *httpx.SessionRuntimeRow
 		if p.SessionID != nil {
 			if row, ok := b.sessMap[*p.SessionID]; ok {
 				si = &row
@@ -184,7 +185,7 @@ func (b *threadListBuilder) item(th domain.ThreadDetail) threadListItemResponse 
 
 	var teamVis *string
 	if th.Scope == "team" && th.TeamVisibility != "" {
-		teamVis = ptrOf(th.TeamVisibility)
+		teamVis = httpx.PtrOf(th.TeamVisibility)
 	}
 
 	reviewedAt := domain.GoalReviewedAt(th.Goal, th.GoalReviewedAt, th.CreatedAt)
@@ -192,7 +193,7 @@ func (b *threadListBuilder) item(th domain.ThreadDetail) threadListItemResponse 
 	goalStale := false
 	goalMessagesSince := 0
 	if reviewedAt != nil {
-		goalDate = ptrOf(domain.GoalShortDate(reviewedAt))
+		goalDate = httpx.PtrOf(domain.GoalShortDate(reviewedAt))
 		goalMessagesSince = b.goalMsgsSince[th.ID]
 		goalStale = domain.GoalIsStale(th.Goal, reviewedAt, goalMessagesSince, b.now)
 	}
@@ -207,7 +208,7 @@ func (b *threadListBuilder) item(th domain.ThreadDetail) threadListItemResponse 
 	lm := b.lastMsgInfo[th.ID]
 	lastVisibleID := th.LastMessageID
 	if lm.id > 0 {
-		lastVisibleID = ptrOf(lm.id)
+		lastVisibleID = httpx.PtrOf(lm.id)
 	}
 	lastMessageSilent := th.LastMessageID != nil && *th.LastMessageID > 0 && lm.id > 0 && *th.LastMessageID > lm.id
 
@@ -224,16 +225,16 @@ func (b *threadListBuilder) item(th domain.ThreadDetail) threadListItemResponse 
 	working := b.workingMap[th.ID]
 	return threadListItemResponse{
 		Access:               domain.ThreadAccess(normalizeAccessV3(th.Access)),
-		BackgroundJobAgents:  nonNilStrings(working.BackgroundJobAgents),
+		BackgroundJobAgents:  httpx.NonNilStrings(working.BackgroundJobAgents),
 		CreatedAt:            th.CreatedAt.UTC().Format(time.RFC3339Nano),
 		CreatedBy:            b.createdBy(th),
 		Dimmed:               false,
 		Entry:                domain.ThreadEntry(threadListEntryMode(th, callerParticipant)),
-		Goal:                 nullableStrPtr(th.Goal),
+		Goal:                 httpx.NullableStrPtr(th.Goal),
 		GoalDate:             goalDate,
 		GoalMessagesSince:    goalMessagesSince,
-		GoalReviewedAt:       nullableTimeStr(reviewedAt),
-		GoalReviewedBy:       nullableStrPtr(b.maskText(th.GoalReviewedBy)),
+		GoalReviewedAt:       httpx.NullableTimeStr(reviewedAt),
+		GoalReviewedBy:       httpx.NullableStrPtr(b.maskText(th.GoalReviewedBy)),
 		GoalStale:            goalStale,
 		HasBackgroundJob:     working.HasBackgroundJob,
 		HasWorkingAgent:      working.HasWorkingAgent,
@@ -262,22 +263,22 @@ func (b *threadListBuilder) item(th domain.ThreadDetail) threadListItemResponse 
 		TeamVisibility:       teamVis,
 		Tier:                 domain.ThreadTier(computeThreadTier(th.LastActivityAt, b.now)),
 		Type:                 domain.ThreadType(th.Type),
-		WorkingAgents:        nonNilStrings(working.WorkingAgents),
-		WorkingVia:           nullableStrPtr(working.Via),
+		WorkingAgents:        httpx.NonNilStrings(working.WorkingAgents),
+		WorkingVia:           httpx.NullableStrPtr(working.Via),
 	}
 }
 
 // setThreadListItemContext fills the context fields of a list item: the same
 // five keys, with the same non-nil defaults, as threadContextJSON.
-func setThreadListItemContext(item *threadListItemResponse, c threadContext) {
-	item.Spaces = nonNilStrings(c.spaces.Keys)
-	item.AllSpaces = c.spaces.AllSpaces
-	item.ContextProjects = nonNilStrings(c.projects)
-	item.AwaitsMe = c.awaitsMe
-	item.MyWakeup = c.myWakeup
+func setThreadListItemContext(item *threadListItemResponse, c httpx.ThreadContext) {
+	item.Spaces = httpx.NonNilStrings(c.Spaces.Keys)
+	item.AllSpaces = c.Spaces.AllSpaces
+	item.ContextProjects = httpx.NonNilStrings(c.Projects)
+	item.AwaitsMe = c.AwaitsMe
+	item.MyWakeup = c.MyWakeup
 }
 
 // maskText: a handle written as text, as the viewer may read it.
 func (b *threadListBuilder) maskText(handle string) string {
-	return maskFromRows(b.actor.UserID, b.agentsMap)(handle)
+	return httpx.MaskFromRows(b.actor.UserID, b.agentsMap)(handle)
 }

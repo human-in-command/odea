@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -15,7 +16,7 @@ import (
 func bootWireBytes(t *testing.T, v any) string {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	WriteJSON(rec, http.StatusOK, v)
+	httpx.WriteJSON(rec, http.StatusOK, v)
 	return rec.Body.String()
 }
 
@@ -227,7 +228,7 @@ func TestSSEResponsesWireUnchanged(t *testing.T) {
 			"channels":    []string{"user_42", "team_7"},
 			"server_time": now.UTC().Format(time.RFC3339Nano),
 		},
-		sseConnectedPayload{
+		httpx.SseConnectedPayload{
 			UserID:     42,
 			Channels:   []string{"user_42", "team_7"},
 			ServerTime: now.UTC().Format(time.RFC3339Nano),
@@ -235,7 +236,7 @@ func TestSSEResponsesWireUnchanged(t *testing.T) {
 	)
 
 	// Without payload (empty or invalid JSON) -> payload key absent.
-	gotNoPayload, err := marshalSSEChange("user_42", "thread.created", nil, now)
+	gotNoPayload, err := httpx.MarshalSSEChange("user_42", "thread.created", nil, now)
 	if err != nil {
 		t.Fatalf("marshalSSEChange no payload: %v", err)
 	}
@@ -250,7 +251,7 @@ func TestSSEResponsesWireUnchanged(t *testing.T) {
 
 	// With valid JSON payload -> payload key present.
 	raw := []byte(`{"thread_id":5}`)
-	gotWithPayload, err := marshalSSEChange("user_42", "message.created", raw, now)
+	gotWithPayload, err := httpx.MarshalSSEChange("user_42", "message.created", raw, now)
 	if err != nil {
 		t.Fatalf("marshalSSEChange with payload: %v", err)
 	}

@@ -24,7 +24,7 @@ import { imageFrame, icon, pinIcon, audioReader, textReader, download, zoneVideo
 import { detectAttachmentReader } from './readers-pure.js';
 import { inlineReaderCard } from './readers.js';
 import { divertAnswer, recordImages } from './viewer.js';
-import { authorName, eraseWindow, menuPoints, rememberRefs, renderText, renderMermaid } from './messages.js';
+import { authorName, eraseWindow, menuPoints, rememberRefs, renderText, renderMermaid } from './messages/messages.js';
 import { readableSize } from './attachments-pure.js';
 
 // -- a Markdown document: reading, remarks on the right --------------------------------------

@@ -14,6 +14,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/dbtrace"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -49,7 +50,7 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	orchSvc.SetEphemeralStore(eph)
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Version: "test", Clock: clk, Logger: logger, DB: pool, Ephemeral: eph,
+		Version: "test", Clock: clk, Logger: logger, DBReady: true, Ephemeral: eph,
 		Auth:          app.NewAuthService(txMgr, authRepo, machRepo, sessRepo, gwRepo, clk),
 		Enrollment:    app.NewEnrollmentService(txMgr, authRepo, machRepo, clk),
 		Machines:      app.NewMachineService(machRepo),
@@ -83,7 +84,7 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	mustExec(`INSERT INTO memberships (organization_id, user_id, role) VALUES ($1, $2, 'admin'), ($1, $3, 'member'), ($1, $4, 'member')`, orgID, owner, foreignOwner1, foreignOwner2)
 
 	cookie := "tok-fy-perf-ceiling"
-	mustExec(`INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at) VALUES ($1, $2, $3, $4)`, app.SHA256Hex(cookie), owner, now, now.Add(24*time.Hour))
+	mustExec(`INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at) VALUES ($1, $2, $3, $4)`, shared.SHA256Hex(cookie), owner, now, now.Add(24*time.Hour))
 
 	machOwn := one(`INSERT INTO machines (name, owner_user_id, kind, is_operator, is_interface, created_at) VALUES ('op-box', $1, 'machine', FALSE, FALSE, $2) RETURNING id`, owner, now)
 	machF1 := one(`INSERT INTO machines (name, owner_user_id, kind, is_operator, is_interface, created_at) VALUES ('f1-box', $1, 'machine', FALSE, FALSE, $2) RETURNING id`, foreignOwner1, now)

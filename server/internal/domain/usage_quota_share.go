@@ -167,7 +167,7 @@ func ComputePositiveQuotaDelta(samples []QuotaHistorySample) float64 {
 		}
 		prev = cur
 	}
-	return round2(delta)
+	return Round2(delta)
 }
 
 // ComputeAccountQuotaDeltas filters raw quota_history samples to each measured
@@ -261,7 +261,7 @@ func AttributeSessionQuotaShares(
 
 	for sid, accID := range matchedAcc {
 		if d, totalW := deltas[accID], sumByAcc[accID]; d.DeltaPct > 0 && totalW > 0 {
-			shares[sid] = round2(d.DeltaPct * weights[sid] / totalW)
+			shares[sid] = Round2(d.DeltaPct * weights[sid] / totalW)
 		}
 	}
 	return shares, groupDeltasByProvider(deltas, sumByAcc)
@@ -305,7 +305,7 @@ func groupDeltasByProvider(deltas map[int64]AccountQuotaDelta, sumByAcc map[int6
 		if prov == "" {
 			continue
 		}
-		d.WeightedTotal = round2(sumByAcc[id])
+		d.WeightedTotal = Round2(sumByAcc[id])
 		if prev, exists := byProvider[prov]; !exists || d.DeltaPct > prev.DeltaPct {
 			byProvider[prov] = d
 		}
@@ -352,6 +352,7 @@ func ResolveUsageSessionProvider(accountProvider, model, agentType, adapter stri
 	return ProviderOfTool(adapter)
 }
 
-func round2(v float64) float64 {
+// Round2 rounds v to two decimal places.
+func Round2(v float64) float64 {
 	return math.Round(v*100) / 100
 }

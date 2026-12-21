@@ -364,5 +364,5 @@ func (s *OrchestrationService) RepositoryEndCheck(
 
 // endCheckAuthorLabel returns the label under which an actor's sheet verifications are recorded.
 func endCheckAuthorLabel(actor domain.Actor) string {
-	return actorAuthorLabel(actor)
+	return domain.ActorAuthorLabel(actor)
 }
