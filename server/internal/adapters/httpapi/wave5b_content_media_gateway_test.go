@@ -337,7 +337,7 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 	contentSvc.SetEventBus(bus)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	projectsSvc := app.NewProjectsService(txMgr, projectsRepo, clk)
+	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := NewRouter(Dependencies{

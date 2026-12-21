@@ -1,4 +1,4 @@
-package app
+package projects
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	projectports "odea/server/internal/ports/projects"
 )
 
 type projectsViewTestClock struct{ now time.Time }
@@ -15,26 +15,27 @@ type projectsViewTestClock struct{ now time.Time }
 func (c projectsViewTestClock) Now() time.Time { return c.now }
 
 type projectsViewStubRepo struct {
-	ports.ProjectsRepository
+	projectports.Views
+	projectports.Repositories
 
 	liaison, liaisonCalled bool
 	liaisonErr             error
-	activeAgents           []ports.ProjectActiveAgentRow
+	activeAgents           []projectports.ActiveAgentRow
 	activeAgentsErr        error
 	activeAgentsCalled     bool
-	mandates               []ports.RepositoryMandateHistoryRow
+	mandates               []projectports.RepositoryMandateHistoryRow
 	mandatesErr            error
 	mandatesCalled         bool
-	merged                 []ports.RepositoryMergedSourceRow
+	merged                 []projectports.RepositoryMergedSourceRow
 	mergedErr              error
 	mergedCalled           bool
-	authors                ports.SheetVersionAuthorsRow
+	authors                projectports.SheetVersionAuthorsRow
 	authorsErr             error
 	authorsCalled          bool
-	aliases                []ports.ForgeAliasRow
+	aliases                []domain.ForgeAliasRow
 	aliasesErr             error
 	aliasesCalled          bool
-	machines               []ports.ProjectMachineRow
+	machines               []projectports.ProjectMachineRow
 	machinesErr            error
 	keys                   map[int64]string
 	keysErr                error
@@ -43,7 +44,7 @@ type projectsViewStubRepo struct {
 	diffsErr               error
 	diffsCalled            bool
 	disputedRepos          []domain.Repository
-	forYouOpenAlerts       []ports.ForYouOpenAlertRow
+	forYouOpenAlerts       []projectports.ForYouOpenAlertRow
 	forYouOpenAlertsErr    error
 	forYouOpenAlertsCalled int
 }
@@ -52,27 +53,27 @@ func (r *projectsViewStubRepo) IsSessionLiaison(context.Context, int64) (bool, e
 	r.liaisonCalled = true
 	return r.liaison, r.liaisonErr
 }
-func (r *projectsViewStubRepo) ListProjectActiveAgents(context.Context, string, int64) ([]ports.ProjectActiveAgentRow, error) {
+func (r *projectsViewStubRepo) ListProjectActiveAgents(context.Context, string, int64) ([]projectports.ActiveAgentRow, error) {
 	r.activeAgentsCalled = true
 	return r.activeAgents, r.activeAgentsErr
 }
-func (r *projectsViewStubRepo) ListRepositoryMandateHistory(context.Context, int64, int64) ([]ports.RepositoryMandateHistoryRow, error) {
+func (r *projectsViewStubRepo) ListRepositoryMandateHistory(context.Context, int64, int64) ([]projectports.RepositoryMandateHistoryRow, error) {
 	r.mandatesCalled = true
 	return r.mandates, r.mandatesErr
 }
-func (r *projectsViewStubRepo) ListRepositoryMergedSources(context.Context, int64, int64) ([]ports.RepositoryMergedSourceRow, error) {
+func (r *projectsViewStubRepo) ListRepositoryMergedSources(context.Context, int64, int64) ([]projectports.RepositoryMergedSourceRow, error) {
 	r.mergedCalled = true
 	return r.merged, r.mergedErr
 }
-func (r *projectsViewStubRepo) GetSheetVersionAuthors(context.Context, int64) (ports.SheetVersionAuthorsRow, error) {
+func (r *projectsViewStubRepo) GetSheetVersionAuthors(context.Context, int64) (projectports.SheetVersionAuthorsRow, error) {
 	r.authorsCalled = true
 	return r.authors, r.authorsErr
 }
-func (r *projectsViewStubRepo) ListForgeAliasesByOwner(context.Context, int64) ([]ports.ForgeAliasRow, error) {
+func (r *projectsViewStubRepo) ListForgeAliasesByOwner(context.Context, int64) ([]domain.ForgeAliasRow, error) {
 	r.aliasesCalled = true
 	return r.aliases, r.aliasesErr
 }
-func (r *projectsViewStubRepo) ListProjectMachines(context.Context, bool, int64) ([]ports.ProjectMachineRow, error) {
+func (r *projectsViewStubRepo) ListProjectMachines(context.Context, bool, int64) ([]projectports.ProjectMachineRow, error) {
 	return r.machines, r.machinesErr
 }
 func (r *projectsViewStubRepo) ListRepositoryKeysByIDs(context.Context, []int64) (map[int64]string, error) {
@@ -86,7 +87,7 @@ func (r *projectsViewStubRepo) ListRepositoryAlertDiffs(context.Context, []int64
 func (r *projectsViewStubRepo) ListDisputedRepositories(context.Context, int64) ([]domain.Repository, error) {
 	return r.disputedRepos, nil
 }
-func (r *projectsViewStubRepo) ListForYouOpenAlerts(context.Context, int64) ([]ports.ForYouOpenAlertRow, error) {
+func (r *projectsViewStubRepo) ListForYouOpenAlerts(context.Context, int64) ([]projectports.ForYouOpenAlertRow, error) {
 	r.forYouOpenAlertsCalled++
 	return r.forYouOpenAlerts, r.forYouOpenAlertsErr
 }
@@ -94,7 +95,7 @@ func (r *projectsViewStubRepo) ListForYouOpenAlerts(context.Context, int64) ([]p
 func TestProjectsViewsEmptyGuardsSkipRepo(t *testing.T) {
 	t.Parallel()
 	repo := &projectsViewStubRepo{}
-	svc := NewProjectsService(nil, repo, projectsViewTestClock{now: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)})
+	svc := NewService(nil, Stores{Views: repo, Repositories: repo}, projectsViewTestClock{now: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)})
 	ctx := context.Background()
 
 	if ok, err := svc.IsSessionLiaison(ctx, 0); err != nil || ok || repo.liaisonCalled {
@@ -130,13 +131,13 @@ func TestListProjectMachinesComputesOnlineLiveness(t *testing.T) {
 	staleConn := now.Add(-5 * time.Minute)
 	freshSess := now.Add(-60 * time.Second)
 	repo := &projectsViewStubRepo{
-		machines: []ports.ProjectMachineRow{
+		machines: []projectports.ProjectMachineRow{
 			{ID: 1, Name: "host-a", Kind: "machine", Live: domain.MachineLiveness{ConnectorSeenAt: &freshConn}},
 			{ID: 2, Name: "host-b", Kind: "machine", Live: domain.MachineLiveness{ConnectorSeenAt: &staleConn}},
 			{ID: 3, Name: "host-c", Kind: "machine", Live: domain.MachineLiveness{SessionSeenAt: &freshSess}},
 		},
 	}
-	svc := NewProjectsService(nil, repo, projectsViewTestClock{now: now})
+	svc := NewService(nil, Stores{Views: repo, Repositories: repo}, projectsViewTestClock{now: now})
 
 	items, err := svc.ListProjectMachines(context.Background(), false, 7)
 	if err != nil {
@@ -166,7 +167,7 @@ func TestProjectsViewsPassThroughAndErrors(t *testing.T) {
 		keysErr:         errBoom,
 		diffsErr:        errBoom,
 	}
-	errSvc := NewProjectsService(nil, errRepo, projectsViewTestClock{now: time.Now().UTC()})
+	errSvc := NewService(nil, Stores{Views: errRepo, Repositories: errRepo}, projectsViewTestClock{now: time.Now().UTC()})
 	if _, err := errSvc.IsSessionLiaison(ctx, 1); !errors.Is(err, errBoom) {
 		t.Fatalf("expected liaison error, got %v", err)
 	}
@@ -204,7 +205,7 @@ func TestForYouAlertsBatchedAndSorted(t *testing.T) {
 	older := now.Add(-10 * time.Minute)
 	newer := now.Add(-5 * time.Minute)
 	repo := &projectsViewStubRepo{
-		forYouOpenAlerts: []ports.ForYouOpenAlertRow{
+		forYouOpenAlerts: []projectports.ForYouOpenAlertRow{
 			{
 				Alert:         domain.RepositoryAlert{ID: 1, RepositoryID: 10, Kind: "sheet_edit", CreatedAt: older},
 				RepositoryKey: "org/older",
@@ -220,7 +221,7 @@ func TestForYouAlertsBatchedAndSorted(t *testing.T) {
 			},
 		},
 	}
-	svc := NewProjectsService(nil, repo, projectsViewTestClock{now: now})
+	svc := NewService(nil, Stores{Views: repo, Repositories: repo}, projectsViewTestClock{now: now})
 	got, err := svc.ForYouAlerts(context.Background(), 7)
 	if err != nil {
 		t.Fatalf("ForYouAlerts: %v", err)

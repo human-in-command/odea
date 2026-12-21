@@ -19,9 +19,23 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
+
+func newTestProjectsService(tx ports.TxManager, repo *postgres.ProjectsRepo, clk ports.Clock) *projectsapp.Service {
+	return projectsapp.NewService(tx, projectsapp.Stores{
+		Projects:     repo,
+		Repositories: repo,
+		Sheets:       repo,
+		Presence:     repo,
+		Governance:   repo,
+		Services:     repo,
+		Spaces:       repo,
+		Views:        repo,
+	}, clk)
+}
 
 func TestProjectsParity5BPG17(t *testing.T) {
 	defer goleak.VerifyNone(t,
@@ -63,7 +77,7 @@ func TestProjectsParity5BPG17(t *testing.T) {
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	projectsSvc := app.NewProjectsService(txMgr, projectsRepo, clk)
+	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{

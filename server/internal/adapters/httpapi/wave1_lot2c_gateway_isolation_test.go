@@ -56,7 +56,7 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	projectsSvc := app.NewProjectsService(txMgr, projectsRepo, clk)
+	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{

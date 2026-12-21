@@ -5,14 +5,15 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
 
 var _ ports.UIForgeAliasesRepository = (*UIRepo)(nil)
 
 // ListUIForgeAliases returns forge host aliases owned by ownerUserID ordered by alias host.
-func (r *UIRepo) ListUIForgeAliases(ctx context.Context, ownerUserID int64) ([]ports.ForgeAliasRow, error) {
-	items := make([]ports.ForgeAliasRow, 0)
+func (r *UIRepo) ListUIForgeAliases(ctx context.Context, ownerUserID int64) ([]domain.ForgeAliasRow, error) {
+	items := make([]domain.ForgeAliasRow, 0)
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT id, alias_host, canonical_host, created_at, created_by
 		FROM forge_aliases
@@ -24,7 +25,7 @@ func (r *UIRepo) ListUIForgeAliases(ctx context.Context, ownerUserID int64) ([]p
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var row ports.ForgeAliasRow
+		var row domain.ForgeAliasRow
 		if err := rows.Scan(&row.ID, &row.AliasHost, &row.CanonicalHost, &row.CreatedAt, &row.CreatedBy); err != nil {
 			return nil, fmt.Errorf("scan forge alias: %w", err)
 		}

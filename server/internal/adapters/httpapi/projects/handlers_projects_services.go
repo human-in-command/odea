@@ -1,4 +1,4 @@
-package httpapi
+package projects
 
 import (
 	"net/http"
@@ -6,12 +6,12 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 )
 
-func (rt *Router) handleListServices(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleListServices(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
@@ -19,29 +19,29 @@ func (rt *Router) handleListServices(w http.ResponseWriter, r *http.Request) {
 	if raw := strings.TrimSpace(r.URL.Query().Get("repository_id")); raw != "" {
 		id, err := httpx.ParsePositiveID(raw, "repository_id")
 		if err != nil {
-			httpx.WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, h.logger, err)
 			return
 		}
 		repoID = &id
 	}
 	state := r.URL.Query().Get("state")
-	list, err := rt.deps.Projects.ListServices(r.Context(), actor, repoID, state)
+	list, err := h.svc.ListServices(r.Context(), actor, repoID, state)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	items := make([]serviceItemJSON, 0, len(list))
+	items := make([]httpx.ServiceItemJSON, 0, len(list))
 	for _, s := range list {
 		items = append(items, serviceToJSON(s))
 	}
-	httpx.WriteJSON(w, http.StatusOK, servicesPayload{
+	httpx.WriteJSON(w, http.StatusOK, httpx.ServicesPayload{
 		Items: items,
 		Count: len(items),
 	})
 }
 
-func (rt *Router) handleCreateService(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleCreateService(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
@@ -53,10 +53,10 @@ func (rt *Router) handleCreateService(w http.ResponseWriter, r *http.Request) {
 		AudienceTarget string `json:"audience_target"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	svc, err := rt.deps.Projects.CreateServiceDraft(r.Context(), actor, app.CreateServiceInput{
+	svc, err := h.svc.CreateServiceDraft(r.Context(), actor, projectsapp.CreateServiceInput{
 		RepositoryID:   body.RepositoryID,
 		PublicName:     body.PublicName,
 		Description:    body.Description,
@@ -64,20 +64,20 @@ func (rt *Router) handleCreateService(w http.ResponseWriter, r *http.Request) {
 		AudienceTarget: body.AudienceTarget,
 	})
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, serviceToJSON(svc))
 }
 
-func (rt *Router) handlePublishService(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handlePublishService(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	svcID, err := httpx.ParsePositiveID(r.PathValue("service_id"), "service_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	var body struct {
@@ -88,10 +88,10 @@ func (rt *Router) handlePublishService(w http.ResponseWriter, r *http.Request) {
 		Description    *string `json:"description"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	svc, err := rt.deps.Projects.PublishService(r.Context(), actor, svcID, app.PublishServiceInput{
+	svc, err := h.svc.PublishService(r.Context(), actor, svcID, projectsapp.PublishServiceInput{
 		Action:         body.Action,
 		AudienceKind:   body.AudienceKind,
 		AudienceTarget: body.AudienceTarget,
@@ -99,40 +99,40 @@ func (rt *Router) handlePublishService(w http.ResponseWriter, r *http.Request) {
 		Description:    body.Description,
 	})
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, serviceToJSON(svc))
 }
 
-func (rt *Router) handleListPublishedServicesCollector(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleListPublishedServicesCollector(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
-	list, err := rt.deps.Projects.ListPublishedServicesForCollector(r.Context(), actor)
+	list, err := h.svc.ListPublishedServicesForCollector(r.Context(), actor)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	items := make([]serviceItemJSON, 0, len(list))
+	items := make([]httpx.ServiceItemJSON, 0, len(list))
 	for _, s := range list {
 		items = append(items, serviceToJSON(s))
 	}
-	httpx.WriteJSON(w, http.StatusOK, servicesPayload{
+	httpx.WriteJSON(w, http.StatusOK, httpx.ServicesPayload{
 		Items: items,
 		Count: len(items),
 	})
 }
 
-func (rt *Router) handleWriteServiceExposure(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleWriteServiceExposure(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	svcID, err := httpx.ParsePositiveID(r.PathValue("service_id"), "service_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	var body struct {
@@ -144,10 +144,10 @@ func (rt *Router) handleWriteServiceExposure(w http.ResponseWriter, r *http.Requ
 		MeasuredAt   string   `json:"measured_at"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	svc, err := rt.deps.Projects.WriteServiceExposure(r.Context(), actor, svcID, app.ServiceExposureInput{
+	svc, err := h.svc.WriteServiceExposure(r.Context(), actor, svcID, projectsapp.ServiceExposureInput{
 		Public:       body.Public,
 		AuthRequired: body.AuthRequired,
 		BindScope:    body.BindScope,
@@ -156,64 +156,17 @@ func (rt *Router) handleWriteServiceExposure(w http.ResponseWriter, r *http.Requ
 		MeasuredAt:   body.MeasuredAt,
 	})
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, serviceToJSON(svc))
 }
 
-type serviceItemJSON interface {
-	isServiceItemJSON()
-}
-
-type externalServiceJSON struct {
-	ID             int64   `json:"id"`
-	PublicName     string  `json:"public_name"`
-	Description    string  `json:"description"`
-	AudienceKind   string  `json:"audience_kind"`
-	AudienceTarget string  `json:"audience_target"`
-	State          string  `json:"state"`
-	PublishedAt    *string `json:"published_at"`
-	Own            bool    `json:"own"`
-}
-
-func (externalServiceJSON) isServiceItemJSON() {}
-
-type ownServiceJSON struct {
-	ID                    int64                        `json:"id"`
-	RepositoryID          int64                        `json:"repository_id"`
-	RepositoryDisplayName string                       `json:"repository_display_name"`
-	PublicName            string                       `json:"public_name"`
-	Description           string                       `json:"description"`
-	AudienceKind          string                       `json:"audience_kind"`
-	AudienceTarget        string                       `json:"audience_target"`
-	State                 string                       `json:"state"`
-	Exposure              *domain.ServiceExposure      `json:"exposure"`
-	ExposureMeasuredAt    *string                      `json:"exposure_measured_at"`
-	ExposureMeasuredBy    *string                      `json:"exposure_measured_by"`
-	ExposureAudit         *domain.ServiceExposureAudit `json:"exposure_audit"`
-	CreatedAt             string                       `json:"created_at"`
-	CreatedBy             string                       `json:"created_by"`
-	UpdatedAt             string                       `json:"updated_at"`
-	PublishedAt           *string                      `json:"published_at"`
-	PublishedBy           *string                      `json:"published_by"`
-	WithdrawnAt           *string                      `json:"withdrawn_at"`
-	WithdrawnBy           *string                      `json:"withdrawn_by"`
-	Own                   bool                         `json:"own"`
-}
-
-func (ownServiceJSON) isServiceItemJSON() {}
-
-type servicesPayload struct {
-	Items []serviceItemJSON `json:"items"`
-	Count int               `json:"count"`
-}
-
 // -- JSON serializers --------------------------------------------------------
 
-func serviceToJSON(s domain.PublishedService) serviceItemJSON {
+func serviceToJSON(s domain.PublishedService) httpx.ServiceItemJSON {
 	if s.External {
-		return externalServiceJSON{
+		return httpx.ExternalServiceJSON{
 			ID:             s.ID,
 			PublicName:     s.PublicName,
 			Description:    s.Description,
@@ -224,7 +177,7 @@ func serviceToJSON(s domain.PublishedService) serviceItemJSON {
 			Own:            false,
 		}
 	}
-	return ownServiceJSON{
+	return httpx.OwnServiceJSON{
 		ID:                    s.ID,
 		RepositoryID:          s.RepositoryID,
 		RepositoryDisplayName: s.RepositoryDisplayName,

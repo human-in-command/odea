@@ -5,9 +5,12 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	projectshttp "odea/server/internal/adapters/httpapi/projects"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
+
+type forYouProjectAlertJSON = httpx.ForYouProjectAlertJSON
 
 // forYouPayloadJSON is the response of GET /api/v3/ui/for-you.
 // Lists are always [] (never null); guide is null once an agent has replied;
@@ -232,4 +235,12 @@ func (rt *Router) applyForYouSessionSpaces(ctx context.Context, userID int64, s 
 	for i := range s.permissions {
 		s.permissions[i].SetSpaces(spaces[s.permissions[i].SpacedSessionID()])
 	}
+}
+
+func (rt *Router) loadForYouProjectAlerts(ctx context.Context, actor domain.Actor, data ports.UIForYouData, _ time.Time) []forYouProjectAlertJSON {
+	var uiAlerts projectshttp.UIForYouAlertsLookup
+	if rt.deps.UI != nil {
+		uiAlerts = rt.deps.UI
+	}
+	return projectshttp.LoadForYouProjectAlerts(ctx, rt.deps.Projects, uiAlerts, actor, data)
 }

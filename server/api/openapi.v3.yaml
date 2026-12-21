@@ -20901,6 +20901,7 @@ components:
             - human
           description: Pass "human" to atomically promote an agents-only document to audience="human" during attach.
     ActiveAgentJSON:
+      description: ActiveAgentJSON is the wire DTO for an active agent on a project.
       type: object
       required:
         - agent_id
@@ -21702,6 +21703,7 @@ components:
         tool_account_id:
           type: integer
     AlertJSON:
+      description: AlertJSON is the wire DTO for a repository review alert.
       type: object
       required:
         - actor_label
@@ -26792,6 +26794,7 @@ components:
         via:
           type: string
     CheckSheetPayload:
+      description: CheckSheetPayload is the wire DTO for POST /api/v3/projects/{repo_id}/sheet/check.
       type: object
       required:
         - issues
@@ -28467,6 +28470,7 @@ components:
         to_decide:
           type: integer
     DeclareSamePayload:
+      description: DeclareSamePayload is the wire DTO for POST /api/v3/projects/same.
       type: object
       required:
         - absorbed_display_name
@@ -30776,6 +30780,7 @@ components:
         subscription:
           type: string
     DriftJSON:
+      description: DriftJSON is the wire DTO for a repository drift.
       type: object
       required:
         - details
@@ -30831,6 +30836,7 @@ components:
         summary:
           type: string
     DriftPushItemJSON:
+      description: DriftPushItemJSON is a recorded/deduplicated drift item in PushDriftsPayload.
       type: object
       required:
         - details
@@ -30895,6 +30901,7 @@ components:
         summary:
           type: string
     DriftPushNoDriftJSON:
+      description: DriftPushNoDriftJSON is an ignored/no-drift item in PushDriftsPayload.
       type: object
       required:
         - drift_id
@@ -31176,6 +31183,7 @@ components:
             - string
             - 'null'
     ExternalServiceJSON:
+      description: ExternalServiceJSON is the wire DTO for an external published service.
       type: object
       required:
         - audience_kind
@@ -31919,6 +31927,7 @@ components:
           items:
             $ref: '#/components/schemas/ForYouUnapprovedRepoJSON'
     ForYouProjectAlertJSON:
+      description: ForYouProjectAlertJSON is the wire DTO for a For You project alert.
       type: object
       required:
         - actor_label
@@ -32261,6 +32270,7 @@ components:
           items:
             type: string
     ForgeAliasJSON:
+      description: ForgeAliasJSON is the wire DTO for a forge host alias.
       type: object
       required:
         - alias_host
@@ -32280,6 +32290,7 @@ components:
         id:
           type: integer
     ForgeAliasesPayload:
+      description: ForgeAliasesPayload is the wire DTO for the forge aliases list response.
       type: object
       required:
         - items
@@ -34355,6 +34366,7 @@ components:
           items:
             $ref: '#/components/schemas/ToolAccountViewJSON'
     ListVersionsPayload:
+      description: ListVersionsPayload is the wire DTO for GET /api/v3/projects/{repo_id}/versions.
       type: object
       required:
         - count
@@ -34655,6 +34667,7 @@ components:
           items:
             $ref: '#/components/schemas/InventoryToolJSON'
     MachineJSON:
+      description: MachineJSON is the wire DTO for a project machine summary.
       type: object
       required:
         - id
@@ -35128,6 +35141,7 @@ components:
         vocabulary_version:
           type: integer
     MandateHistoryJSON:
+      description: MandateHistoryJSON is the wire DTO for a repository mandate history entry.
       type: object
       required:
         - active
@@ -35160,6 +35174,7 @@ components:
         scope:
           type: string
     MandateJSON:
+      description: MandateJSON is the wire DTO for a repository mandate.
       type: object
       required:
         - active
@@ -35202,6 +35217,7 @@ components:
         seen:
           type: boolean
     MergedRepositoryJSON:
+      description: MergedRepositoryJSON is the wire DTO for a merged source repository entry.
       type: object
       required:
         - canonical_key
@@ -36515,6 +36531,7 @@ components:
         zdr:
           type: string
     OwnServiceJSON:
+      description: OwnServiceJSON is the wire DTO for an owner's published service.
       type: object
       required:
         - audience_kind
@@ -37135,6 +37152,7 @@ components:
         unwoken_note:
           type: string
     PresenceJSON:
+      description: PresenceJSON is the wire DTO for a repository presence.
       type: object
       required:
         - archived_at
@@ -37176,6 +37194,7 @@ components:
         updated_by:
           type: string
     ProjectListPayload:
+      description: ProjectListPayload is the wire DTO for GET /api/v3/projects and /ui/projects.
       type: object
       required:
         - count
@@ -37202,6 +37221,7 @@ components:
         summary:
           $ref: '#/components/schemas/ProjectListSummaryJSON'
     ProjectListSummaryJSON:
+      description: ProjectListSummaryJSON is the wire DTO for project list summary counters.
       type: object
       required:
         - active
@@ -37227,6 +37247,7 @@ components:
         without_sheet:
           type: integer
     ProjectSummaryJSON:
+      description: ProjectSummaryJSON is the wire DTO for a single project summary item.
       type: object
       required:
         - all_spaces
@@ -37305,6 +37326,7 @@ components:
             - string
             - 'null'
     ProjectViewJSON:
+      description: ProjectViewJSON is the wire DTO for a project view.
       type: object
       required:
         - active_agents
@@ -37453,6 +37475,7 @@ components:
           items:
             $ref: '#/components/schemas/SheetVersionJSON'
     ProjectsSummaryPayload:
+      description: ProjectsSummaryPayload is the wire DTO for GET /api/v3/projects/summary.
       type: object
       required:
         - count
@@ -38122,6 +38145,7 @@ components:
         inactive_after_min:
           type: number
     PushDriftsPayload:
+      description: PushDriftsPayload is the wire DTO for POST /api/v3/projects/drifts.
       type: object
       required:
         - created
@@ -39014,6 +39038,7 @@ components:
         tool:
           type: string
     ServicesPayload:
+      description: ServicesPayload is the wire DTO for GET /api/v3/services and /ui/services.
       type: object
       required:
         - count
@@ -39501,6 +39526,7 @@ components:
             - rejected
             - requested
     SheetDiffEntryJSON:
+      description: SheetDiffEntryJSON is the wire DTO for a sheet diff entry.
       type: object
       required:
         - after
@@ -39552,6 +39578,7 @@ components:
         field:
           type: string
     SheetVersionJSON:
+      description: SheetVersionJSON is the wire DTO for a repository sheet version.
       type: object
       required:
         - author_kind
@@ -39739,6 +39766,7 @@ components:
         thread_id:
           type: integer
     SpaceDeletedJSON:
+      description: SpaceDeletedJSON is the wire DTO for DELETE /api/v3/ui/spaces/{key}.
       type: object
       required:
         - deleted
@@ -39746,6 +39774,7 @@ components:
         deleted:
           type: string
     SpaceJSON:
+      description: SpaceJSON is the wire DTO for a space.
       type: object
       required:
         - is_default
@@ -39762,6 +39791,7 @@ components:
         project_count:
           type: integer
     SpacesListJSON:
+      description: SpacesListJSON is the wire DTO for GET /api/v3/ui/spaces.
       type: object
       required:
         - items
@@ -41307,6 +41337,7 @@ components:
         total:
           type: integer
     ThreadSheetItemJSON:
+      description: ThreadSheetItemJSON is the wire DTO for an item in UiThreadSheetsPayload.
       type: object
       required:
         - can_manage
@@ -41347,6 +41378,7 @@ components:
             - not_showable
             - pending
     ThreadSheetVisibilityPayload:
+      description: ThreadSheetVisibilityPayload is the wire DTO for POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}.
       type: object
       required:
         - decided_at
@@ -41371,6 +41403,7 @@ components:
         thread_id:
           type: integer
     ThreadSheetsPayload:
+      description: ThreadSheetsPayload is the wire DTO for GET /api/v3/threads/{thread_id}/sheets.
       type: object
       required:
         - count
@@ -45892,6 +45925,7 @@ components:
         status:
           type: integer
     UiThreadSheetsPayload:
+      description: UiThreadSheetsPayload is the wire DTO for GET /api/v3/ui/threads/{thread_id}/sheets.
       type: object
       required:
         - count
@@ -46442,6 +46476,7 @@ components:
       type: object
       additionalProperties: true
     UnmergePayload:
+      description: UnmergePayload is the wire DTO for POST /api/v3/projects/{repo_id}/unmerge.
       type: object
       required:
         - merge_id

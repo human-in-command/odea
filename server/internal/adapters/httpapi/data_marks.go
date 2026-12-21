@@ -8,7 +8,6 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
-	"odea/shared/apiv3"
 )
 
 // The owner's data marks (domain/data_marks.go): what they say of a subscription and of
@@ -69,62 +68,4 @@ func (rt *Router) handleUISetToolAccountMarks(w http.ResponseWriter, r *http.Req
 		Supervised: m.Supervised,
 		ZDR:        domain.ZDRMark(m.ZDR.Wire()),
 	})
-}
-
-func (rt *Router) handleSetClientZDR(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
-		return
-	}
-	actor, _ := httpx.ActorFromContext(r.Context())
-	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
-	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	var body struct {
-		ClientZDR *bool `json:"client_zdr"`
-	}
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	if body.ClientZDR == nil {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "client_zdr boolean is required.", "Send {\"client_zdr\": true} or {\"client_zdr\": false}."))
-		return
-	}
-	view, err := rt.deps.Projects.SetClientZDR(r.Context(), actor, repoID, *body.ClientZDR)
-	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
-}
-
-func (rt *Router) handleSetNoSupervised(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
-		return
-	}
-	actor, _ := httpx.ActorFromContext(r.Context())
-	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
-	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	var body struct {
-		NoSupervised *bool `json:"no_supervised"`
-	}
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	if body.NoSupervised == nil {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "no_supervised boolean is required.", "Send {\"no_supervised\": true} or {\"no_supervised\": false}."))
-		return
-	}
-	view, err := rt.deps.Projects.SetNoSupervised(r.Context(), actor, repoID, *body.NoSupervised)
-	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
 }

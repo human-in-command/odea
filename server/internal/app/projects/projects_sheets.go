@@ -1,4 +1,4 @@
-package app
+package projects
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 // -- Sheet pre-flight, write, verify, dispute, versions & restore ------------
 
 // CheckSheet runs the anti-leak pre-flight check without persisting.
-func (s *ProjectsService) CheckSheet(ctx context.Context, actor domain.Actor, repoID int64, in SheetWriteInput) ([]domain.PreflightIssue, error) {
+func (s *Service) CheckSheet(ctx context.Context, actor domain.Actor, repoID int64, in SheetWriteInput) ([]domain.PreflightIssue, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
 		return nil, err
@@ -61,12 +61,12 @@ func buildShowableSheet(repo domain.Repository, in SheetWriteInput) (domain.Show
 
 // remoteKeyChange resolves the canonical-key change a sheet write requests
 // through its remote field, with the display-name candidates it implies.
-func (s *ProjectsService) remoteKeyChange(ctx context.Context, repo domain.Repository, in SheetWriteInput) (newKey string, candidates []string, err error) {
+func (s *Service) remoteKeyChange(ctx context.Context, repo domain.Repository, in SheetWriteInput) (newKey string, candidates []string, err error) {
 	rawRemote := strings.TrimSpace(in.Remote)
 	if rawRemote == "" {
 		return "", nil, nil
 	}
-	forgeMap, err := s.forgeAliasMap(ctx, repo.OwnerUserID)
+	forgeMap, err := s.ForgeAliasMap(ctx, repo.OwnerUserID)
 	if err != nil {
 		return "", nil, err
 	}
@@ -105,7 +105,7 @@ func sheetAuthor(actor domain.Actor) (kind string, agentID, sessionID *int64) {
 
 // writeSheetInTx applies the canonical-key change, the rename, the new sheet
 // version and the alert/drift resolution inside one transaction.
-func (s *ProjectsService) writeSheetInTx(ctx context.Context, actor domain.Actor, repo domain.Repository, sheet domain.ShowableSheet, status, newName, newCanonicalKey string, nextDisplayCandidates []string, in SheetWriteInput, authorKind string, authorAgentID, authorSessionID *int64, now time.Time) error {
+func (s *Service) writeSheetInTx(ctx context.Context, actor domain.Actor, repo domain.Repository, sheet domain.ShowableSheet, status, newName, newCanonicalKey string, nextDisplayCandidates []string, in SheetWriteInput, authorKind string, authorAgentID, authorSessionID *int64, now time.Time) error {
 	return s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.promoteSheetKey(txCtx, repo, newCanonicalKey, nextDisplayCandidates, now); err != nil {
 			return err
@@ -119,11 +119,11 @@ func (s *ProjectsService) writeSheetInTx(ctx context.Context, actor domain.Actor
 
 // promoteSheetKey applies the canonical-key change of a sheet write, with the
 // display-name candidates a remote change implies.
-func (s *ProjectsService) promoteSheetKey(ctx context.Context, repo domain.Repository, newCanonicalKey string, nextDisplayCandidates []string, now time.Time) error {
+func (s *Service) promoteSheetKey(ctx context.Context, repo domain.Repository, newCanonicalKey string, nextDisplayCandidates []string, now time.Time) error {
 	if newCanonicalKey == "" {
 		return nil
 	}
-	if err := s.repo.PromoteRepositoryCanonicalKey(ctx, repo.OwnerUserID, repo.ID, newCanonicalKey, repo.CanonicalKey, now); err != nil {
+	if err := s.stores.Repositories.PromoteRepositoryCanonicalKey(ctx, repo.OwnerUserID, repo.ID, newCanonicalKey, repo.CanonicalKey, now); err != nil {
 		if errors.Is(err, domain.ErrConflict) {
 			return domain.Conflict(
 				apiv3.CodeRepositoryExists,
@@ -134,7 +134,7 @@ func (s *ProjectsService) promoteSheetKey(ctx context.Context, repo domain.Repos
 		return err
 	}
 	if len(nextDisplayCandidates) > 0 {
-		if _, _, err := s.repo.UpdateRepositoryDisplayNameIfAvailable(ctx, repo.OwnerUserID, repo.ID, nextDisplayCandidates, now); err != nil {
+		if _, _, err := s.stores.Repositories.UpdateRepositoryDisplayNameIfAvailable(ctx, repo.OwnerUserID, repo.ID, nextDisplayCandidates, now); err != nil {
 			return err
 		}
 	}
@@ -143,11 +143,11 @@ func (s *ProjectsService) promoteSheetKey(ctx context.Context, repo domain.Repos
 
 // renameSheetRepo applies the explicit display-name change of a sheet write,
 // refusing a name another project already carries.
-func (s *ProjectsService) renameSheetRepo(ctx context.Context, repo domain.Repository, newName string, now time.Time) error {
+func (s *Service) renameSheetRepo(ctx context.Context, repo domain.Repository, newName string, now time.Time) error {
 	if newName == "" || newName == repo.DisplayName {
 		return nil
 	}
-	_, renamed, err := s.repo.UpdateRepositoryDisplayNameIfAvailable(ctx, repo.OwnerUserID, repo.ID, []string{newName}, now)
+	_, renamed, err := s.stores.Repositories.UpdateRepositoryDisplayNameIfAvailable(ctx, repo.OwnerUserID, repo.ID, []string{newName}, now)
 	if err != nil && !errors.Is(err, domain.ErrConflict) {
 		return err
 	}
@@ -163,15 +163,15 @@ func (s *ProjectsService) renameSheetRepo(ctx context.Context, repo domain.Repos
 
 // writeSheetVersion creates the next sheet version and settles what it
 // supersedes (open alerts and drifts), raising an edit alert when needed.
-func (s *ProjectsService) writeSheetVersion(ctx context.Context, actor domain.Actor, repo domain.Repository, sheet domain.ShowableSheet, status string, in SheetWriteInput, authorKind string, authorAgentID, authorSessionID *int64, now time.Time) error {
+func (s *Service) writeSheetVersion(ctx context.Context, actor domain.Actor, repo domain.Repository, sheet domain.ShowableSheet, status string, in SheetWriteInput, authorKind string, authorAgentID, authorSessionID *int64, now time.Time) error {
 	var prev *domain.RepositorySheetVersion
 	if repo.CurrentVersion > 0 {
-		if p, err := s.repo.GetSheetVersion(ctx, repo.ID, repo.CurrentVersion); err == nil {
+		if p, err := s.stores.Sheets.GetSheetVersion(ctx, repo.ID, repo.CurrentVersion); err == nil {
 			prev = &p
 		}
 	}
 	nextVersion := repo.CurrentVersion + 1
-	created, err := s.repo.CreateSheetVersion(ctx, domain.RepositorySheetVersion{
+	created, err := s.stores.Sheets.CreateSheetVersion(ctx, domain.RepositorySheetVersion{
 		RepositoryID:     repo.ID,
 		Version:          nextVersion,
 		Title:            sheet.Title,
@@ -196,22 +196,22 @@ func (s *ProjectsService) writeSheetVersion(ctx context.Context, actor domain.Ac
 	if err != nil {
 		return err
 	}
-	if err := s.repo.UpdateRepositorySheetMeta(ctx, repo.ID, nextVersion, status, true, now); err != nil {
+	if err := s.stores.Projects.UpdateRepositorySheetMeta(ctx, repo.ID, nextVersion, status, true, now); err != nil {
 		return err
 	}
 	var supersede []string // nil resolves every open alert (a human edit settles them all)
 	if authorKind != "human" {
 		supersede = []string{"dispute_unanswered"}
 	}
-	if _, err := s.repo.ResolveOpenAlertsForRepo(ctx, repo.ID, domain.ActorAuthorLabel(actor), "superseded", supersede, now); err != nil {
+	if _, err := s.stores.Governance.ResolveOpenAlertsForRepo(ctx, repo.ID, domain.ActorAuthorLabel(actor), "superseded", supersede, now); err != nil {
 		return err
 	}
-	if _, err := s.repo.ResolveOpenDriftsForRepo(ctx, repo.ID, domain.ActorAuthorLabel(actor), "sheet_updated", now); err != nil {
+	if _, err := s.stores.Presence.ResolveOpenDriftsForRepo(ctx, repo.ID, domain.ActorAuthorLabel(actor), "sheet_updated", now); err != nil {
 		return err
 	}
 	if alert := domain.DetectEditAlert(prev, created, now); alert != nil {
 		alert.OwnerUserID = repo.OwnerUserID
-		if _, err := s.repo.CreateAlert(ctx, *alert); err != nil {
+		if _, err := s.stores.Governance.CreateAlert(ctx, *alert); err != nil {
 			return err
 		}
 	}
@@ -220,12 +220,12 @@ func (s *ProjectsService) writeSheetVersion(ctx context.Context, actor domain.Ac
 
 // WriteSheet validates and persists a new version of a project sheet after the
 // anti-leak pre-flight, applying the requested remote-key or display-name change.
-func (s *ProjectsService) WriteSheet(ctx context.Context, actor domain.Actor, repoID int64, in SheetWriteInput) (ProjectView, error) {
+func (s *Service) WriteSheet(ctx context.Context, actor domain.Actor, repoID int64, in SheetWriteInput) (ProjectView, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
 		return ProjectView{}, err
 	}
-	presences, err := s.repo.ListPresencesForRepo(ctx, repo.ID)
+	presences, err := s.stores.Presence.ListPresencesForRepo(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -277,7 +277,7 @@ func (s *ProjectsService) WriteSheet(ctx context.Context, actor domain.Actor, re
 	if err := s.writeSheetInTx(ctx, actor, repo, sheet, status, newName, newCanonicalKey, nextDisplayCandidates, in, authorKind, authorAgentID, authorSessionID, now); err != nil {
 		return ProjectView{}, err
 	}
-	updated, err := s.repo.GetRepository(ctx, repo.ID)
+	updated, err := s.stores.Repositories.GetRepository(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -285,12 +285,12 @@ func (s *ProjectsService) WriteSheet(ctx context.Context, actor domain.Actor, re
 }
 
 // VerifySheet marks a repository sheet as verified and resolves open drifts.
-func (s *ProjectsService) VerifySheet(ctx context.Context, actor domain.Actor, repoID int64) (ProjectView, error) {
+func (s *Service) VerifySheet(ctx context.Context, actor domain.Actor, repoID int64) (ProjectView, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
 		return ProjectView{}, err
 	}
-	presences, err := s.repo.ListPresencesForRepo(ctx, repo.ID)
+	presences, err := s.stores.Presence.ListPresencesForRepo(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -315,16 +315,16 @@ func (s *ProjectsService) VerifySheet(ctx context.Context, actor domain.Actor, r
 	now := s.clock.Now().UTC()
 	label := domain.ActorAuthorLabel(actor)
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if err := s.repo.VerifyRepository(txCtx, repo.ID, label, now); err != nil {
+		if err := s.stores.Projects.VerifyRepository(txCtx, repo.ID, label, now); err != nil {
 			return err
 		}
-		_, err := s.repo.ResolveOpenDriftsForRepo(txCtx, repo.ID, label, "verified", now)
+		_, err := s.stores.Presence.ResolveOpenDriftsForRepo(txCtx, repo.ID, label, "verified", now)
 		return err
 	})
 	if err != nil {
 		return ProjectView{}, err
 	}
-	updated, err := s.repo.GetRepository(ctx, repo.ID)
+	updated, err := s.stores.Repositories.GetRepository(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -332,7 +332,7 @@ func (s *ProjectsService) VerifySheet(ctx context.Context, actor domain.Actor, r
 }
 
 // DisputeSheet marks a repository sheet as disputed with a mandatory reason.
-func (s *ProjectsService) DisputeSheet(ctx context.Context, actor domain.Actor, repoID int64, reason string) (ProjectView, error) {
+func (s *Service) DisputeSheet(ctx context.Context, actor domain.Actor, repoID int64, reason string) (ProjectView, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
 		return ProjectView{}, err
@@ -347,10 +347,10 @@ func (s *ProjectsService) DisputeSheet(ctx context.Context, actor domain.Actor, 
 		)
 	}
 	now := s.clock.Now().UTC()
-	if err := s.repo.MarkRepository(ctx, repo.ID, "disputed", cleanReason, domain.ActorAuthorLabel(actor), now); err != nil {
+	if err := s.stores.Projects.MarkRepository(ctx, repo.ID, "disputed", cleanReason, domain.ActorAuthorLabel(actor), now); err != nil {
 		return ProjectView{}, err
 	}
-	updated, err := s.repo.GetRepository(ctx, repo.ID)
+	updated, err := s.stores.Repositories.GetRepository(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -358,21 +358,21 @@ func (s *ProjectsService) DisputeSheet(ctx context.Context, actor domain.Actor, 
 }
 
 // ListVersions lists all sheet versions of a repository.
-func (s *ProjectsService) ListVersions(ctx context.Context, actor domain.Actor, repoID int64) ([]domain.RepositorySheetVersion, error) {
+func (s *Service) ListVersions(ctx context.Context, actor domain.Actor, repoID int64) ([]domain.RepositorySheetVersion, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
 		return nil, err
 	}
-	return s.repo.ListSheetVersions(ctx, repo.ID)
+	return s.stores.Sheets.ListSheetVersions(ctx, repo.ID)
 }
 
 // GetVersion returns one sheet version of a repository.
-func (s *ProjectsService) GetVersion(ctx context.Context, actor domain.Actor, repoID int64, version int) (domain.RepositorySheetVersion, error) {
+func (s *Service) GetVersion(ctx context.Context, actor domain.Actor, repoID int64, version int) (domain.RepositorySheetVersion, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
 		return domain.RepositorySheetVersion{}, err
 	}
-	v, err := s.repo.GetSheetVersion(ctx, repo.ID, version)
+	v, err := s.stores.Sheets.GetSheetVersion(ctx, repo.ID, version)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.RepositorySheetVersion{}, domain.NotFound(
@@ -387,11 +387,11 @@ func (s *ProjectsService) GetVersion(ctx context.Context, actor domain.Actor, re
 }
 
 // RestoreVersion restores an older sheet version as a new version (operator only).
-func (s *ProjectsService) RestoreVersion(ctx context.Context, actor domain.Actor, repoID int64, version int, reason string) (ProjectView, error) {
+func (s *Service) RestoreVersion(ctx context.Context, actor domain.Actor, repoID int64, version int, reason string) (ProjectView, error) {
 	return s.restoreVersion(ctx, actor, repoID, version, reason, true)
 }
 
-func (s *ProjectsService) restoreVersion(ctx context.Context, actor domain.Actor, repoID int64, version int, reason string, resolveAlerts bool) (ProjectView, error) {
+func (s *Service) restoreVersion(ctx context.Context, actor domain.Actor, repoID int64, version int, reason string, resolveAlerts bool) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can restore a previous sheet version.", "Use the web interface to restore a sheet version."); ref != nil {
 		return ProjectView{}, ref
 	}
@@ -399,7 +399,7 @@ func (s *ProjectsService) restoreVersion(ctx context.Context, actor domain.Actor
 	if err != nil {
 		return ProjectView{}, err
 	}
-	oldVer, err := s.repo.GetSheetVersion(ctx, repo.ID, version)
+	oldVer, err := s.stores.Sheets.GetSheetVersion(ctx, repo.ID, version)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return ProjectView{}, domain.NotFound(apiv3.CodeNotFound, "Sheet version not found.", "Check the version number.")
@@ -424,7 +424,7 @@ func (s *ProjectsService) restoreVersion(ctx context.Context, actor domain.Actor
 	restoredFrom := oldVer.Version
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		nextVer := repo.CurrentVersion + 1
-		if _, err := s.repo.CreateSheetVersion(txCtx, domain.RepositorySheetVersion{
+		if _, err := s.stores.Sheets.CreateSheetVersion(txCtx, domain.RepositorySheetVersion{
 			RepositoryID:     repo.ID,
 			Version:          nextVer,
 			Title:            oldVer.Title,
@@ -446,27 +446,27 @@ func (s *ProjectsService) restoreVersion(ctx context.Context, actor domain.Actor
 		}); err != nil {
 			return err
 		}
-		if err := s.repo.UpdateRepositorySheetMeta(txCtx, repo.ID, nextVer, oldVer.Status, true, now); err != nil {
+		if err := s.stores.Projects.UpdateRepositorySheetMeta(txCtx, repo.ID, nextVer, oldVer.Status, true, now); err != nil {
 			return err
 		}
 		if !preflightOK {
 			markReason := fmt.Sprintf("Restored from v%d with %d pre-flight issue(s) or empty title", version, len(issues))
-			if err := s.repo.MarkRepository(txCtx, repo.ID, "to_review", markReason, label, now); err != nil {
+			if err := s.stores.Projects.MarkRepository(txCtx, repo.ID, "to_review", markReason, label, now); err != nil {
 				return err
 			}
 		}
 		if resolveAlerts {
-			if _, err := s.repo.ResolveOpenAlertsForRepo(txCtx, repo.ID, label, "superseded", nil, now); err != nil {
+			if _, err := s.stores.Governance.ResolveOpenAlertsForRepo(txCtx, repo.ID, label, "superseded", nil, now); err != nil {
 				return err
 			}
 		}
-		_, err := s.repo.ResolveOpenDriftsForRepo(txCtx, repo.ID, label, "sheet_updated", now)
+		_, err := s.stores.Presence.ResolveOpenDriftsForRepo(txCtx, repo.ID, label, "sheet_updated", now)
 		return err
 	})
 	if err != nil {
 		return ProjectView{}, err
 	}
-	updated, err := s.repo.GetRepository(ctx, repo.ID)
+	updated, err := s.stores.Repositories.GetRepository(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}

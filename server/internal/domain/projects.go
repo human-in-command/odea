@@ -447,6 +447,15 @@ type ForgeAlias struct {
 	CanonicalHost string
 }
 
+// ForgeAliasRow holds a forge host alias owned by a user.
+type ForgeAliasRow struct {
+	ID            int64
+	AliasHost     string
+	CanonicalHost string
+	CreatedAt     time.Time
+	CreatedBy     string
+}
+
 // Regular expressions of the project domain (key, preflight and search scans).
 
 var scpRemoteRe = regexp.MustCompile(`^(?:[^@/\s]+@)?([A-Za-z0-9._-]+):([^/].*)$`)

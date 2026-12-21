@@ -15,6 +15,7 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -47,7 +48,7 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 	machineSvc := app.NewMachineService(machineRepo)
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, eph, clk, "test")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
-	projSvc := app.NewProjectsService(txMgr, projRepo, clk)
+	projSvc := projectsapp.NewService(txMgr, projectsapp.Stores{Projects: projRepo, Repositories: projRepo, Sheets: projRepo, Presence: projRepo, Governance: projRepo, Services: projRepo, Spaces: projRepo, Views: projRepo}, clk)
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:    "test",

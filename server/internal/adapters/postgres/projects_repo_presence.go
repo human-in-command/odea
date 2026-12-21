@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	projectports "odea/server/internal/ports/projects"
 	"strings"
 	"time"
 )
@@ -222,16 +222,16 @@ func (r *ProjectsRepo) GetSessionCWD(ctx context.Context, sessionID int64) (stri
 	return derefText(cwd), nil
 }
 
-func (r *ProjectsRepo) GetSessionRepoContext(ctx context.Context, sessionID int64) (ports.SessionRepoContext, error) {
+func (r *ProjectsRepo) GetSessionRepoContext(ctx context.Context, sessionID int64) (projectports.SessionRepoContext, error) {
 	var cwd, root *string
-	var out ports.SessionRepoContext
+	var out projectports.SessionRepoContext
 	err := r.q(ctx).QueryRow(ctx, `SELECT cwd, repo_root, repository_id FROM sessions WHERE id = $1`, sessionID).
 		Scan(&cwd, &root, &out.RepositoryID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.SessionRepoContext{}, nil
+			return projectports.SessionRepoContext{}, nil
 		}
-		return ports.SessionRepoContext{}, err
+		return projectports.SessionRepoContext{}, err
 	}
 	out.CWD, out.RepoRoot = derefText(cwd), derefText(root)
 	return out, nil
