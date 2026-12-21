@@ -13,8 +13,10 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	messagingapp "odea/server/internal/app/messaging"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 	"odea/shared/apiv3"
 )
 
@@ -51,7 +53,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	workerRepo := postgres.NewWorkerRepo(pool)
 
 	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
-	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
 	msgSvc.SetHibernatedHandoffWaker(orchSvc)
@@ -534,7 +536,7 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 	workerRepo := postgres.NewWorkerRepo(pool)
 
 	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
-	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
 	msgSvc.SetHibernatedHandoffWaker(orchSvc)
@@ -853,7 +855,7 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 	workerRepo := postgres.NewWorkerRepo(pool)
 
 	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
-	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
 	msgSvc.SetHibernatedHandoffWaker(orchSvc)
@@ -1059,7 +1061,7 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 
 	// Classic handoff: DepositHandoffNote emits both note_deposited (hibernated absent) and launch_requested.
 	classicSessID, classicThreadID := seedAttachedSession(99)
-	if _, err := orchSvc.RequestHandoff(ctx, opActor, classicSessID, app.RequestHandoffInput{
+	if _, err := orchSvc.RequestHandoff(ctx, opActor, classicSessID, orchestrationapp.RequestHandoffInput{
 		Reason: "classic check",
 	}); err != nil {
 		t.Fatalf("RequestHandoff classic: %v", err)
@@ -1121,7 +1123,7 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 	workerRepo := postgres.NewWorkerRepo(pool)
 
 	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
-	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
 

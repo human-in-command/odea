@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -925,8 +926,8 @@ func TestCreditFailoverTargetCooldownAndResetWake(t *testing.T) {
 		if _, err := svc.RunCreditFailoverTick(ctx); err != nil {
 			t.Fatalf("RunCreditFailoverTick (+30s): %v", err)
 		}
-		if len(bus.events) != 1 || bus.events[0].Channel != machineDeliveryChannel(5) || bus.events[0].Type != "credit.resumed" {
-			t.Fatalf("events at resets_at+30s = %+v, want 1 credit.resumed on %s", bus.events, machineDeliveryChannel(5))
+		if len(bus.events) != 1 || bus.events[0].Channel != orchestrationapp.MachineDeliveryChannel(5) || bus.events[0].Type != "credit.resumed" {
+			t.Fatalf("events at resets_at+30s = %+v, want 1 credit.resumed on %s", bus.events, orchestrationapp.MachineDeliveryChannel(5))
 		}
 
 		// Second tick for the same reset cycle must not duplicate the wake.

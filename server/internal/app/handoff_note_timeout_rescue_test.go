@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -65,7 +66,7 @@ func rescueTestSession(sessionID int64) domain.SessionDetail {
 	}
 }
 
-func rescueTestService(t *testing.T, handoff domain.Handoff, conflict, sessionEnded bool) (*OrchestrationService, *rescueTestOrchRepo) {
+func rescueTestService(t *testing.T, handoff domain.Handoff, conflict, sessionEnded bool) (*orchestrationapp.Service, *rescueTestOrchRepo) {
 	t.Helper()
 	handoffParams, _ := json.Marshal(map[string]any{"tool": "codex"})
 	if handoff.Parameters == nil {
@@ -83,7 +84,7 @@ func rescueTestService(t *testing.T, handoff domain.Handoff, conflict, sessionEn
 		sess.EndedAt = &ended
 	}
 	sessRepo := &stubSessionRepo{sessions: map[int64]domain.SessionDetail{handoff.SessionID: sess}}
-	svc := NewOrchestrationService(stubTxManager{}, repo, nil, sessRepo, nil, &recordingEventBus{}, clk)
+	svc := newTestOrchestrationService(stubTxManager{}, repo, nil, sessRepo, nil, &recordingEventBus{}, clk)
 	return svc, repo
 }
 
@@ -105,7 +106,8 @@ func TestRescueExpiredHandoff_LaunchesEmergencySuccessor(t *testing.T) {
 			if updated.State != domain.HandoffStateLaunch {
 				t.Fatalf("expected handoff state launch, got %q", updated.State)
 			}
-			if updated.HandoffNote != expiredHandoffRescueNote {
+			const wantRescueNote = "Odea emergency relaunch: the predecessor did not deposit a handoff note before the deadline."
+			if updated.HandoffNote != wantRescueNote {
 				t.Fatalf("unexpected stored rescue note: %q", updated.HandoffNote)
 			}
 			if len(repo.created) != 1 {

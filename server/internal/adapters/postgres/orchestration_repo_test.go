@@ -10,9 +10,10 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
@@ -36,7 +37,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	clk := ports.NewFakeClock(now)
 
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
 
 	user, err := authRepo.CreateUser(ctx, domain.User{
 		Login: "orch_owner", DisplayName: "Owner", Email: "owner@example.test", PlatformAdmin: true, State: "active",
@@ -73,7 +74,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	}
 
 	// 1. Upsert installations with SemVer compatibility columns.
-	insts, err := orchSvc.UpsertConnectorInstallations(ctx, machineActor, []app.InstallationItemInput{
+	insts, err := orchSvc.UpsertConnectorInstallations(ctx, machineActor, []orchestrationapp.InstallationItemInput{
 		{
 			Tool:             "gemini",
 			Version:          "1.4.2",
@@ -118,7 +119,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	// 2. Upsert per-scope quotas (google gemini vs claude-gpt) and verify quota_history append.
 	u20, u95, u40 := 20.0, 95.0, 40.0
 	resets := now.Add(4 * time.Hour)
-	quotas, err := orchSvc.UpsertConnectorQuotas(ctx, machineActor, []app.QuotaItemInput{
+	quotas, err := orchSvc.UpsertConnectorQuotas(ctx, machineActor, []orchestrationapp.QuotaItemInput{
 		{Provider: "google", Scope: "gemini", WindowName: "5h", Utilization: &u20, ResetsAt: &resets, Reliability: "official"},
 		{Provider: "google", Scope: "claude-gpt", WindowName: "5h", Utilization: &u95, ResetsAt: &resets, Reliability: "official"},
 		{Provider: "anthropic", Scope: "", WindowName: "5h", Utilization: &u40, ResetsAt: &resets, Reliability: "observed"},
@@ -131,11 +132,11 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	}
 
 	// 3. Top-tier level max (rank 50) needs a cited human approval for an agent.
-	_, err = orchSvc.LaunchSession(ctx, agentActor, app.LaunchSessionInput{
+	_, err = orchSvc.LaunchSession(ctx, agentActor, orchestrationapp.LaunchSessionInput{
 		Machine: mach.Name,
 		Level:   "max",
 		Role:    "top-tier-refused",
-		NewThread: &app.NewThreadSpec{
+		NewThread: &orchestrationapp.NewThreadSpec{
 			Subject: "Agent top-tier level launch",
 		},
 	})
@@ -164,22 +165,22 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PostMessage agent approval: %v", err)
 	}
-	_, err = orchSvc.LaunchSession(ctx, agentActor, app.LaunchSessionInput{
+	_, err = orchSvc.LaunchSession(ctx, agentActor, orchestrationapp.LaunchSessionInput{
 		Machine:    mach.Name,
 		Level:      "max",
 		Role:       "self-approved",
 		ApprovedBy: agentMsg.ID,
-		NewThread:  &app.NewThreadSpec{Subject: "Agent self-approved max"},
+		NewThread:  &orchestrationapp.NewThreadSpec{Subject: "Agent self-approved max"},
 	})
 	if !errors.As(err, &maxRef) || maxRef.Status != 403 || maxRef.Code != domain.CodeApprovalNotHuman {
 		t.Fatalf("expected an agent-authored approval to be refused with 403 %s, got %v", domain.CodeApprovalNotHuman, err)
 	}
-	_, err = orchSvc.LaunchSession(ctx, agentActor, app.LaunchSessionInput{
+	_, err = orchSvc.LaunchSession(ctx, agentActor, orchestrationapp.LaunchSessionInput{
 		Machine:    mach.Name,
 		Level:      "max",
 		Role:       "unknown-approval",
 		ApprovedBy: 999999999,
-		NewThread:  &app.NewThreadSpec{Subject: "Agent max with unknown approval"},
+		NewThread:  &orchestrationapp.NewThreadSpec{Subject: "Agent max with unknown approval"},
 	})
 	if !errors.As(err, &maxRef) || maxRef.Status != 404 || maxRef.Code != domain.CodeApprovalNotFound {
 		t.Fatalf("expected an unknown approval to be refused with 404 %s, got %v", domain.CodeApprovalNotFound, err)
@@ -242,11 +243,11 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	// Give subscriber a brief moment to attach before publishing.
 	time.Sleep(150 * time.Millisecond)
 
-	launchRes, err := orchSvc.LaunchSession(ctx, humanActor, app.LaunchSessionInput{
+	launchRes, err := orchSvc.LaunchSession(ctx, humanActor, orchestrationapp.LaunchSessionInput{
 		Machine: mach.Name,
 		Level:   "max",
 		Role:    "human-override",
-		NewThread: &app.NewThreadSpec{
+		NewThread: &orchestrationapp.NewThreadSpec{
 			Subject: "Human reserved level launch",
 		},
 	})
@@ -272,7 +273,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	}
 
 	// Report action result and verify idempotency refusal on second completion.
-	doneAct, err := orchSvc.ReportActionResult(ctx, machineActor, launchRes.Action.ID, app.ActionResultInput{
+	doneAct, err := orchSvc.ReportActionResult(ctx, machineActor, launchRes.Action.ID, orchestrationapp.ActionResultInput{
 		State:  domain.ActionStateDone,
 		Result: map[string]any{"pid": 4242},
 	})
@@ -282,7 +283,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	if doneAct.State != domain.ActionStateDone || doneAct.FinishedAt == nil {
 		t.Fatalf("expected done action with finished_at, got %+v", doneAct)
 	}
-	if _, err := orchSvc.ReportActionResult(ctx, machineActor, launchRes.Action.ID, app.ActionResultInput{
+	if _, err := orchSvc.ReportActionResult(ctx, machineActor, launchRes.Action.ID, orchestrationapp.ActionResultInput{
 		State: domain.ActionStateDone,
 	}); domain.HTTPStatusOf(err) != 409 {
 		t.Fatalf("expected 409 on double completion, got %v", err)
@@ -298,14 +299,14 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	}
 
 	// 6. Handoffs: create, enforce unique active handoff (409), list, and mark seen.
-	ho, err := orchSvc.RequestHandoff(ctx, agentActor, sess.ID, app.RequestHandoffInput{
+	ho, err := orchSvc.RequestHandoff(ctx, agentActor, sess.ID, orchestrationapp.RequestHandoffInput{
 		Reason:       "context full",
 		DelayMinutes: 5,
 	})
 	if err != nil {
 		t.Fatalf("RequestHandoff: %v", err)
 	}
-	if _, err := orchSvc.RequestHandoff(ctx, agentActor, sess.ID, app.RequestHandoffInput{
+	if _, err := orchSvc.RequestHandoff(ctx, agentActor, sess.ID, orchestrationapp.RequestHandoffInput{
 		Reason: "duplicate",
 	}); domain.HTTPStatusOf(err) != 409 {
 		t.Fatalf("expected 409 handoff_in_progress on duplicate handoff, got %v", err)
@@ -322,7 +323,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 
 	// 7. Out-of-credit with optional session_id: auto_switch_on_unavailable must be OFF by default.
 	sid := sess.ID
-	ooc, err := orchSvc.ReportOutOfCredit(ctx, machineActor, app.OutOfCreditInput{
+	ooc, err := orchSvc.ReportOutOfCredit(ctx, machineActor, orchestrationapp.OutOfCreditInput{
 		Provider:  "google",
 		Scope:     "gemini",
 		Window:    "5h",
@@ -390,7 +391,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		t.Fatalf("PostMessage 2: %v", err)
 	}
 
-	acks1, err := orchSvc.AckConnectorDelivery(ctx, machineActor, []app.ConnectorAckInput{
+	acks1, err := orchSvc.AckConnectorDelivery(ctx, machineActor, []orchestrationapp.ConnectorAckInput{
 		{SessionID: sess.ID, UpTo: fmt.Sprintf("%d.0", msg1.ID)},
 		{SessionID: 999999999, UpTo: "1.0"},
 		{SessionID: sess.ID, UpTo: "not-a-cursor"},
@@ -403,7 +404,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	}
 
 	// Incremental ack advancing from prevMsg > 0 to msg2.ID.
-	acks2, err := orchSvc.AckConnectorDelivery(ctx, machineActor, []app.ConnectorAckInput{
+	acks2, err := orchSvc.AckConnectorDelivery(ctx, machineActor, []orchestrationapp.ConnectorAckInput{
 		{SessionID: sess.ID, UpTo: fmt.Sprintf("%d.0", msg2.ID)},
 	})
 	if err != nil {
@@ -582,7 +583,7 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 	now := time.Date(2026, 12, 13, 18, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
 
 	user, err := authRepo.CreateUser(ctx, domain.User{
 		Login: "ooc_owner", DisplayName: "OOC Owner", Email: "ooc@example.test", PlatformAdmin: true, State: "active",
@@ -642,14 +643,14 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 	m1Actor := domain.Actor{Kind: domain.ActorMachine, UserID: user.ID, MachineID: m1.ID, MachineName: m1.Name}
 	m2Actor := domain.Actor{Kind: domain.ActorMachine, UserID: user.ID, MachineID: m2.ID, MachineName: m2.Name}
 
-	if _, err := orchSvc.ReportOutOfCredit(ctx, m1Actor, app.OutOfCreditInput{
+	if _, err := orchSvc.ReportOutOfCredit(ctx, m1Actor, orchestrationapp.OutOfCreditInput{
 		Provider: "xai", Tool: "grok", Window: "5h",
 	}); err != nil {
 		t.Fatalf("ReportOutOfCredit(m1, xai): %v", err)
 	}
 
 	// Even when m2 (which has no xai installation) reports xai OOC, tier 2 picks xaiActive.
-	if _, err := orchSvc.ReportOutOfCredit(ctx, m2Actor, app.OutOfCreditInput{
+	if _, err := orchSvc.ReportOutOfCredit(ctx, m2Actor, orchestrationapp.OutOfCreditInput{
 		Provider: "xai", Window: "week",
 	}); err != nil {
 		t.Fatalf("ReportOutOfCredit(m2, xai): %v", err)
@@ -719,7 +720,7 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 		t.Fatalf("upsert m2 installation_account: %v", err)
 	}
 
-	if _, err := orchSvc.ReportOutOfCredit(ctx, m2Actor, app.OutOfCreditInput{
+	if _, err := orchSvc.ReportOutOfCredit(ctx, m2Actor, orchestrationapp.OutOfCreditInput{
 		Provider: "anthropic", Tool: "claude-code", Window: "5h",
 	}); err != nil {
 		t.Fatalf("ReportOutOfCredit(m2, anthropic): %v", err)
@@ -786,7 +787,7 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 	if gotMistral.ID != mistralOrphan.ID {
 		t.Fatalf("GetToolAccountByOwnerAndProvider(mistral) = id %d, want orphan id %d", gotMistral.ID, mistralOrphan.ID)
 	}
-	if _, err := orchSvc.ReportOutOfCredit(ctx, m1Actor, app.OutOfCreditInput{
+	if _, err := orchSvc.ReportOutOfCredit(ctx, m1Actor, orchestrationapp.OutOfCreditInput{
 		Provider: "mistral", Window: "5h",
 	}); err != nil {
 		t.Fatalf("ReportOutOfCredit(m1, mistral): %v", err)

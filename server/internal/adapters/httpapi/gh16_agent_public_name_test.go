@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"odea/server/internal/adapters/httpapi/httpx"
+	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
@@ -18,6 +19,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testmessaging"
+	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
 	"strings"
 	"testing"
@@ -50,7 +52,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
 		Users:          authRepo,
@@ -571,7 +573,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		var sawSheet, sawFallback bool
 		for _, it := range items {
 			masked := domain.MaskCrossOwnerDeliveryItem(it, bobID)
-			payload := deliveryItemToJSON(masked)
+			payload := orchestrationhttp.DeliveryItemToJSON(masked)
 			b, _ := json.Marshal(payload)
 			s := string(b)
 			assertNoAliceLeak(t, "deliveryItemToJSON", s)
@@ -765,7 +767,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		sawLeaveDelivery := false
 		for _, it := range delivItems {
 			masked := domain.MaskCrossOwnerDeliveryItem(it, bobID)
-			b, _ := json.Marshal(deliveryItemToJSON(masked))
+			b, _ := json.Marshal(orchestrationhttp.DeliveryItemToJSON(masked))
 			s := string(b)
 			assertNoAliceLeak(t, "delivery system message", s)
 			if it.MessageKind == domain.MessageKindSystem && strings.Contains(it.Content, "left the thread") {

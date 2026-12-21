@@ -25,6 +25,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 func newP2BTestEnv(t *testing.T) (*httptest.Server, *ports.FakeClock, func(string, string, any, map[string]string) (*http.Response, map[string]any), *postgres.AuthRepo, *authapp.Service, *postgres.EphemeralStore, *httpapi.Dependencies, *pgxpool.Pool) {
@@ -79,7 +80,7 @@ func newP2BTestEnv(t *testing.T) (*httptest.Server, *ports.FakeClock, func(strin
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")

@@ -21,6 +21,7 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 func TestWave1Lot2A_AllowedReconnectURL(t *testing.T) {
@@ -168,7 +169,7 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-lot2a")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
-	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-lot2a")
 

@@ -12,6 +12,7 @@ import (
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 // TestSilentCancelHandoffOnSessionClosePG17 verifies on real PostgreSQL 17
@@ -64,7 +65,7 @@ func TestSilentCancelHandoffOnSessionClosePG17(t *testing.T) {
 		ThreadZDR:    sessRepo,
 	}, eph, clk, "test")
 	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
-	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
 

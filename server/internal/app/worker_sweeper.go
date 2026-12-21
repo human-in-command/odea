@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -185,7 +186,7 @@ func (s *WorkerService) publishSweptPermissions(ctx context.Context, swept []por
 	}
 	for _, sw := range swept {
 		raw, _ := json.Marshal(map[string]any{"request_id": sw.RequestID, "state": sw.State})
-		_ = s.bus.Publish(ctx, permissionChannel(sw.RequestID), ports.Event{
+		_ = s.bus.Publish(ctx, orchestrationapp.PermissionChannel(sw.RequestID), ports.Event{
 			Type:       "permission.closed",
 			Payload:    raw,
 			OccurredAt: now,

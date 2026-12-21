@@ -9,14 +9,15 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
 
-// reminderFakeRepo is an in-memory OrchestrationRepository narrow double for
+// reminderFakeRepo is an in-memory orchestration double for
 // the reminder path; only the methods the reminder service calls are real.
 type reminderFakeRepo struct {
-	ports.OrchestrationRepository
+	testAllOrchestrationPorts
 	mu               sync.Mutex
 	handoff          domain.Handoff
 	delivery         domain.DeliverySessionState
@@ -125,7 +126,7 @@ func (b *reminderRecordingBus) Subscribe(_ context.Context, _ ...string) (ports.
 
 var reminderTestAckedAt = time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
 
-func newReminderFixture(now time.Time) (*reminderFakeRepo, *reminderFakeEphemeral, *reminderRecordingBus, *stubClock, *OrchestrationService) {
+func newReminderFixture(now time.Time) (*reminderFakeRepo, *reminderFakeEphemeral, *reminderRecordingBus, *stubClock, *orchestrationapp.Service) {
 	ackedAt := reminderTestAckedAt
 	bcID := int64(42)
 	busyAt := ackedAt.Add(5 * time.Second)
@@ -146,7 +147,7 @@ func newReminderFixture(now time.Time) (*reminderFakeRepo, *reminderFakeEphemera
 	}}
 	bus := &reminderRecordingBus{}
 	clk := &stubClock{now: now}
-	svc := NewOrchestrationService(stubTxManager{}, repo, nil, nil, nil, bus, clk)
+	svc := newTestOrchestrationService(stubTxManager{}, repo, nil, nil, nil, bus, clk)
 	svc.SetEphemeralStore(eph)
 	return repo, eph, bus, clk, svc
 }
@@ -174,9 +175,9 @@ func TestMaybeSendHandoffNoteReminder_TurnEndAfterMixedLot(t *testing.T) {
 	if repo.handoff.DueAt == nil || !repo.handoff.DueAt.Equal(wantDue) {
 		t.Fatalf("due_at = %v, want grace-extended %v", repo.handoff.DueAt, wantDue)
 	}
-	if len(bus.events) != 1 || bus.events[0].Channel != machineDeliveryChannel(7) ||
+	if len(bus.events) != 1 || bus.events[0].Channel != orchestrationapp.MachineDeliveryChannel(7) ||
 		bus.events[0].Type != "handoff.note_reminder" {
-		t.Fatalf("bus events = %+v, want one handoff.note_reminder on %s", bus.events, machineDeliveryChannel(7))
+		t.Fatalf("bus events = %+v, want one handoff.note_reminder on %s", bus.events, orchestrationapp.MachineDeliveryChannel(7))
 	}
 
 	// A second evaluation (metrics + activity + handler double trigger) is a no-op.
@@ -319,7 +320,7 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 	machRepo := postgres.NewMachineRepo(pool)
 	clk := &p2aFakeClock{now: now0}
 	bus := &reminderRecordingBus{}
-	orchSvc := NewOrchestrationService(postgres.NewTxManager(pool), orchRepo, machRepo, sessRepo, nil, bus, clk)
+	orchSvc := newTestOrchestrationService(postgres.NewTxManager(pool), orchRepo, machRepo, sessRepo, nil, bus, clk)
 	eph := &reminderFakeEphemeral{}
 	orchSvc.SetEphemeralStore(eph)
 
@@ -334,7 +335,7 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 	_ = agentAID
 
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}
-	h, err := orchSvc.RequestHandoff(ctx, actor, sessAID, RequestHandoffInput{Reason: "handoff note reminder postgres test"})
+	h, err := orchSvc.RequestHandoff(ctx, actor, sessAID, orchestrationapp.RequestHandoffInput{Reason: "handoff note reminder postgres test"})
 	if err != nil {
 		t.Fatalf("RequestHandoff: %v", err)
 	}
@@ -351,7 +352,7 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 
 	// Connector acknowledges the mixed lot up to the signal breadcrumb.
 	machineActor := domain.Actor{Kind: domain.ActorMachine, MachineID: machineID, UserID: userID}
-	acks, err := orchSvc.AckConnectorDelivery(ctx, machineActor, []ConnectorAckInput{{
+	acks, err := orchSvc.AckConnectorDelivery(ctx, machineActor, []orchestrationapp.ConnectorAckInput{{
 		SessionID: sessAID,
 		UpTo:      fmt.Sprintf("0.%d", *h.NoteSignalBCID),
 	}})
@@ -430,12 +431,12 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 	}
 	wakes := 0
 	for _, ev := range bus.events {
-		if ev.Type == "handoff.note_reminder" && ev.Channel == machineDeliveryChannel(machineID) {
+		if ev.Type == "handoff.note_reminder" && ev.Channel == orchestrationapp.MachineDeliveryChannel(machineID) {
 			wakes++
 		}
 	}
 	if wakes != 1 {
-		t.Fatalf("delivery wakes = %d, want exactly 1 on %s (events=%+v)", wakes, machineDeliveryChannel(machineID), bus.events)
+		t.Fatalf("delivery wakes = %d, want exactly 1 on %s (events=%+v)", wakes, orchestrationapp.MachineDeliveryChannel(machineID), bus.events)
 	}
 
 	// The sweeper finds no candidate any more and stays silent.

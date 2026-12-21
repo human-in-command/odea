@@ -21,6 +21,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 // TestTransitiveThreadActivityInListAndForYouPG17 verifies server-side direct
@@ -49,7 +50,7 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 		t.Fatalf("secret key ring: %v", err)
 	}
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:   "test",
@@ -438,7 +439,7 @@ func TestTransitiveWorkingNoSidewaysPG17(t *testing.T) {
 		t.Fatalf("secret key ring: %v", err)
 	}
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:   "test",

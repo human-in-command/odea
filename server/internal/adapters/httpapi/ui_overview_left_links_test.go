@@ -20,6 +20,7 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 // TestUIOverviewLeftLinksPG17 verifies agora#104 on GET /api/v3/ui/overview:
@@ -53,7 +54,7 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 		t.Fatalf("secret key ring: %v", err)
 	}
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	sessionports "odea/server/internal/ports/session"
@@ -78,7 +77,7 @@ func (r *f1StubSessionRepo) SetSessionTaskContract(context.Context, int64, []byt
 }
 
 type f1StubOrchRepo struct {
-	ports.OrchestrationRepository
+	testAllOrchestrationPorts
 	created []domain.Action
 }
 
@@ -107,7 +106,7 @@ func TestHandleUISetSessionEffort_DelegatesToOrchestrationService(t *testing.T) 
 		},
 	}
 	orchRepo := &f1StubOrchRepo{}
-	orchSvc := app.NewOrchestrationService(f1StubTxManager{}, orchRepo, nil, sessRepo, nil, bus, f1StubClock{now: now})
+	orchSvc := newTestOrchestrationService(f1StubTxManager{}, orchRepo, nil, sessRepo, nil, bus, f1StubClock{now: now})
 
 	rt := &Router{
 		deps: Dependencies{

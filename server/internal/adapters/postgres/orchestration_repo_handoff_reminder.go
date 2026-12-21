@@ -13,7 +13,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
+
+var _ orchestrationports.HandoffReminderRepository = (*OrchestrationRepo)(nil)
 
 // RecordHandoffNoteSignal stores the id of the initial signal breadcrumb
 // posted by RequestHandoff on the handoff row. It only fills an empty slot so

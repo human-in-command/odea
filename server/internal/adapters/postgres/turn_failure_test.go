@@ -8,9 +8,10 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 // TestTurnFailureWrites checks that a spawn already reported done can be failed
@@ -117,7 +118,7 @@ func TestFirstTurnFailureFailsOnlyASpawnThatWroteNothing(t *testing.T) {
 	t.Cleanup(func() { _ = bus.Close() })
 	tx, clk := postgres.NewTxManager(pool), ports.NewFakeClock(now)
 	msgSvc := testmessaging.New(tx, postgres.NewMessagingRepo(pool), authRepo, bus, clk)
-	svc := app.NewOrchestrationService(tx, orch, machines, sessions, msgSvc, bus, clk)
+	svc := testorchestration.New(tx, orch, machines, sessions, msgSvc, bus, clk)
 
 	owner, err := authRepo.CreateUser(ctx, domain.User{Login: "first_owner", DisplayName: "Owner", Email: "owner@example.test", State: "active"})
 	if err != nil {
@@ -178,7 +179,7 @@ func TestFirstTurnFailureFailsOnlyASpawnThatWroteNothing(t *testing.T) {
 				t.Fatalf("create action: %v", err)
 			}
 
-			res, err := svc.ReportTurnFailure(ctx, conn, app.TurnFailureInput{SessionKey: key, Cause: "connection lost", FirstTurn: true})
+			res, err := svc.ReportTurnFailure(ctx, conn, orchestrationapp.TurnFailureInput{SessionKey: key, Cause: "connection lost", FirstTurn: true})
 			if err != nil || res.Wait != tc.wrote || res.Said == tc.wrote {
 				t.Fatalf("report: %+v (%v)", res, err)
 			}

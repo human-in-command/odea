@@ -18,6 +18,7 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
+	"odea/server/internal/testorchestration"
 )
 
 // TestWarmHibernatePulseVisibilityAndInviteWakePG17 verifies end-to-end on
@@ -75,7 +76,7 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-hib-pulse")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
-	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	msgSvc.SetHibernatedHandoffWaker(orchSvc)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-hib-pulse")

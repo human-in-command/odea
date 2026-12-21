@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -428,11 +429,11 @@ func (s *WorkerService) publishMachineEvents(ctx context.Context, events []pendi
 			continue
 		}
 		channels := []string{
-			actionChannel(ev.MachineID),
-			connectorChannel(ev.MachineID),
+			orchestrationapp.ActionChannel(ev.MachineID),
+			orchestrationapp.ConnectorChannel(ev.MachineID),
 		}
 		if ev.DeliveryOnly {
-			channels = []string{machineDeliveryChannel(ev.MachineID)}
+			channels = []string{orchestrationapp.MachineDeliveryChannel(ev.MachineID)}
 		}
 		for _, ch := range channels {
 			_ = s.bus.Publish(ctx, ch, ports.Event{

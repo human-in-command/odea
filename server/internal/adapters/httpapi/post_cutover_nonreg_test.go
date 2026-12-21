@@ -18,9 +18,10 @@ import (
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/testmessaging"
+	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
 	"strings"
 	"sync"
@@ -168,7 +169,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 
 	// Seed baseline user, machine, agent, session, and thread.
@@ -252,7 +253,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 	}
 	rt.registerMessagingRoutes()
 	rt.registerTestContentRoutes()
-	rt.registerOrchestrationRoutes()
+	rt.registerTestOrchestrationRoutes()
 	t.Cleanup(func() {
 		if t.Failed() && logBuf.Len() > 0 {
 			t.Logf("server logs:\n%s", logBuf.String())
@@ -579,7 +580,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 		}
 
 		// 1. RequestHandoff with immediate note on session with empty role -> falls back to AgentName ("builder").
-		h1, err := orchSvc.RequestHandoff(ctx, opActor, sessionID, app.RequestHandoffInput{
+		h1, err := orchSvc.RequestHandoff(ctx, opActor, sessionID, orchestrationapp.RequestHandoffInput{
 			HandoffNote: "Immediate relay note for successor.",
 			Reason:      "manual test",
 		})
@@ -614,7 +615,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			SessionCode: "rev02",
 			AgentName:   "builder",
 		}
-		if _, err := orchSvc.RequestHandoff(ctx, opActor, session2ID, app.RequestHandoffInput{
+		if _, err := orchSvc.RequestHandoff(ctx, opActor, session2ID, orchestrationapp.RequestHandoffInput{
 			Reason: "two-step relay",
 		}); err != nil {
 			t.Fatalf("RequestHandoff (two-step): %v", err)
@@ -655,7 +656,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 
 		used1 := 220000
 		maxCtx := 300000
-		acks1, err := orchSvc.PutConnectorSessionMetrics(ctx, machineActor, []app.ConnectorSessionMetricInput{
+		acks1, err := orchSvc.PutConnectorSessionMetrics(ctx, machineActor, []orchestrationapp.ConnectorSessionMetricInput{
 			{
 				SessionID:   session3ID,
 				ContextUsed: &used1,
@@ -687,7 +688,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 		// 10 minutes later: cooldown MUST block a repeated auto-handoff.
 		clk.Advance(10 * time.Minute)
 		used2 := 225000
-		acks2, err := orchSvc.PutConnectorSessionMetrics(ctx, machineActor, []app.ConnectorSessionMetricInput{
+		acks2, err := orchSvc.PutConnectorSessionMetrics(ctx, machineActor, []orchestrationapp.ConnectorSessionMetricInput{
 			{
 				SessionID:   session3ID,
 				ContextUsed: &used2,
@@ -706,7 +707,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 		// 55 more minutes later (65m total > 1h): cooldown expired, auto-handoff may trigger again.
 		clk.Advance(55 * time.Minute)
 		used3 := 230000
-		acks3, err := orchSvc.PutConnectorSessionMetrics(ctx, machineActor, []app.ConnectorSessionMetricInput{
+		acks3, err := orchSvc.PutConnectorSessionMetrics(ctx, machineActor, []orchestrationapp.ConnectorSessionMetricInput{
 			{
 				SessionID:   session3ID,
 				ContextUsed: &used3,

@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	messagingapp "odea/server/internal/app/messaging"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 // TestWarmHibernateWakeKeepsSetupAndFallsBackPG17 checks, on real PostgreSQL 17,
@@ -42,7 +42,7 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 
 	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
-	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
 	msgSvc.SetHibernatedHandoffWaker(orchSvc)

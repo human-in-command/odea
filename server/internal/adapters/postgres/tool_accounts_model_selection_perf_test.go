@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	"odea/server/internal/dbtrace"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
 )
 
@@ -355,7 +355,7 @@ func TestToolAccountsAndModelSelectionQueriesAndParity(t *testing.T) {
 	}
 
 	// 3. Service-level dbtrace ceilings and response parity.
-	svc := app.NewOrchestrationService(nil, orchRepo, machRepo, sessionRepo, nil, nil, ports.NewFakeClock(now))
+	svc := testorchestration.New(nil, orchRepo, machRepo, sessionRepo, nil, nil, ports.NewFakeClock(now))
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: user.ID}
 
 	lightCtx, lightCounter := dbtrace.WithCounter(ctx)

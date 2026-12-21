@@ -21,6 +21,7 @@ import (
 	"odea/server/internal/dbtrace"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 // TestForYouEndpointQueryCeilingPG17 exercises GET /api/v3/ui/for-you on a
@@ -49,7 +50,7 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	projectsRepo := postgres.NewProjectsRepo(pool)
 	uiRepo := postgres.NewUIRepo(pool)
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(eph)
 
 	router := httpapi.NewRouter(httpapi.Dependencies{

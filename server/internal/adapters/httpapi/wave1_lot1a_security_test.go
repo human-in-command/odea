@@ -20,6 +20,7 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
+	"odea/server/internal/testorchestration"
 	"odea/shared/apiv3"
 )
 
@@ -73,7 +74,7 @@ func setupLot1APGHarness(t *testing.T) *lot1aPGHarness {
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-lot1a")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
-	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
