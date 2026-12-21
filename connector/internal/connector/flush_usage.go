@@ -23,13 +23,13 @@ const FlushUsageS = 4 * time.Second
 // flushTarget (pure): the session a terminate action names, as its key and
 // its server id (nil when the action does not carry one). ok false: the
 // action names no session (a terminate by job only), nothing to flush.
-func flushTarget(p ActionParameters) (key string, sid any, ok bool) {
+func flushTarget(p ActionParameters) (key string, sid *int64, ok bool) {
 	key, _ = rawString(p.SessionKey)
 	if key == "" {
 		return "", nil, false
 	}
 	if n, found := rawInt64(p.SessionID); found {
-		sid = n
+		sid = &n
 	}
 	return key, sid, true
 }
@@ -57,7 +57,7 @@ func sessionIDOfKey(sessions []ServedSession, key string) (int64, bool) {
 // forcing the send: the cadence of the round no longer applies to a session
 // about to disappear. A missing session, a tool that does not read tokens or
 // a failed call is logged and forgotten — never an error for the caller.
-func (c *Connector) FlushSessionUsage(name, key string, sid any) {
+func (c *Connector) FlushSessionUsage(name, key string, sid *int64) {
 	if key == "" {
 		return
 	}
@@ -88,7 +88,7 @@ func (c *Connector) FlushSessionUsage(name, key string, sid any) {
 			c.Journal(fmt.Sprintf("final usage flush of %s %s: session not served by Odea", name, key))
 			return
 		}
-		sid = n
+		sid = &n
 	}
 	states := contract.CapabilitiesOf(o, contract.LevelTool, contract.ScopeSession, s)
 	c.activityMu.Lock()
@@ -101,7 +101,7 @@ func (c *Connector) FlushSessionUsage(name, key string, sid any) {
 	if a == nil || a.Tokens == nil {
 		return // no tokens to say (capability absent or nothing counted)
 	}
-	k := anyStr(a.SessionID)
+	k := sessionIDKey(a.SessionID)
 	if e, ok := c.activities[k]; ok && sameSessionActivity(e.a, a) {
 		return // identical reading already sent
 	}

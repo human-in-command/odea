@@ -4,15 +4,14 @@ import (
 	"testing"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 func TestReconnectedToolsOnlyOnTheWayBack(t *testing.T) {
-	view := []any{
-		pyjson.O("tool", "alpha", "state", contract.Connected),
-		pyjson.O("tool", "beta", "state", contract.Connected),
-		pyjson.O("tool", "gamma", "state", contract.Disconnected),
-		pyjson.O("tool", "delta", "state", contract.Connected),
+	view := []ToolConnectionView{
+		{Tool: "alpha", State: contract.Connected},
+		{Tool: "beta", State: contract.Connected},
+		{Tool: "gamma", State: contract.Disconnected},
+		{Tool: "delta", State: contract.Connected},
 	}
 	before := map[string]string{
 		"alpha": contract.Disconnected, // back: refresh
