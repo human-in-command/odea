@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -32,7 +33,7 @@ func queryPanel(r *http.Request) (*int64, error) {
 	if raw == "" {
 		return nil, nil
 	}
-	id, err := parsePositiveID(raw, "panel")
+	id, err := httpx.ParsePositiveID(raw, "panel")
 	if err != nil {
 		return nil, err
 	}

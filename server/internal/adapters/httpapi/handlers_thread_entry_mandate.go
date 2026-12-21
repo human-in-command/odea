@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -26,9 +27,9 @@ func (rt *Router) requireMessagingService(w http.ResponseWriter, r *http.Request
 	if rt.deps.Messaging != nil {
 		return true
 	}
-	WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+	httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 		http.StatusServiceUnavailable,
-		codeServiceUnavailable,
+		httpx.CodeServiceUnavailable,
 		"Messaging service is not configured.",
 		"Retry later or contact the operator.",
 	))
@@ -39,9 +40,9 @@ func (rt *Router) requireSessionService(w http.ResponseWriter, r *http.Request) 
 	if rt.deps.Sessions != nil {
 		return true
 	}
-	WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+	httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 		http.StatusServiceUnavailable,
-		codeServiceUnavailable,
+		httpx.CodeServiceUnavailable,
 		"Session service is not configured.",
 		"Retry later or contact the operator.",
 	))
@@ -89,34 +90,34 @@ func (rt *Router) handleCreateJoinRequest(w http.ResponseWriter, r *http.Request
 	if !rt.requireMessagingService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Reason string `json:"reason"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	res, err := rt.deps.Messaging.CreateJoinRequest(r.Context(), actor, threadID, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if res.Free {
-		WriteJSON(w, http.StatusCreated, joinRequestFreeJSON{
+		httpx.WriteJSON(w, http.StatusCreated, joinRequestFreeJSON{
 			ThreadID: res.ThreadID,
 			Free:     true,
 			Warned:   res.Warned,
 		})
 		return
 	}
-	WriteJSON(w, http.StatusCreated, joinRequestCreatedJSON{
+	httpx.WriteJSON(w, http.StatusCreated, joinRequestCreatedJSON{
 		ID:        res.ID,
 		ThreadID:  res.ThreadID,
 		Free:      false,
@@ -131,10 +132,10 @@ func (rt *Router) handleRejectJoinRequest(w http.ResponseWriter, r *http.Request
 	if !rt.requireMessagingService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -142,23 +143,23 @@ func (rt *Router) handleRejectJoinRequest(w http.ResponseWriter, r *http.Request
 		Reason string `json:"reason"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
 
 	res, err := rt.deps.Messaging.RejectJoinRequest(r.Context(), actor, threadID, body.Target, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, threadJoinRejectedJSON{
+	httpx.WriteJSON(w, http.StatusOK, threadJoinRejectedJSON{
 		OK:         true,
 		ThreadID:   res.ThreadID,
 		RejectedID: res.RejectedID,
 		Warned:     res.Warned,
-		Reason:     nullableStrPtr(res.Reason),
+		Reason:     httpx.NullableStrPtr(res.Reason),
 	})
 }
 
@@ -166,48 +167,48 @@ func (rt *Router) handleTakeThreadMandate(w http.ResponseWriter, r *http.Request
 	if !rt.requireMessagingService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		HumanSpokeAt string `json:"human_spoke_at"`
 		Line         string `json:"line"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	res, err := rt.deps.Messaging.TakeThreadMandate(r.Context(), actor, threadID, body.HumanSpokeAt, body.Line)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	view := rt.buildThreadDetailJSON(r.Context(), actor, res.Thread)
 	view.SystemMessageID = &res.SystemMessageID
-	WriteJSON(w, http.StatusOK, view)
+	httpx.WriteJSON(w, http.StatusOK, view)
 }
 
 func (rt *Router) handleGetServedWelcome(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireSessionService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	sessionID, err := rt.resolveSessionPathID(r.Context(), actor, r.PathValue("session_id"))
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	row, err := rt.deps.Sessions.GetServedWelcome(r.Context(), actor, sessionID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, servedWelcomeJSON{
+	httpx.WriteJSON(w, http.StatusOK, servedWelcomeJSON{
 		SessionID:     row.SessionID,
 		Tool:          row.Tool,
 		Source:        row.Source,

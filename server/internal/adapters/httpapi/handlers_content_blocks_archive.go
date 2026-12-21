@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -17,37 +18,37 @@ func (rt *Router) handleRestoreBlock(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleBlockArchiveToggle(w http.ResponseWriter, r *http.Request, archive bool) {
-	actor, _ := ActorFromContext(r.Context())
-	if rt.deps.DB == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
+	actor, _ := httpx.ActorFromContext(r.Context())
+	if !rt.deps.DBReady {
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	blockID, err := parsePositiveID(r.PathValue("block_id"), "block_id")
+	blockID, err := httpx.ParsePositiveID(r.PathValue("block_id"), "block_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Version int `json:"version"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		_ = DecodeJSON(w, r, &body, defaultMaxJSONBytes)
+		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
 	}
 	if err := rt.toggleBlockArchive(r.Context(), actor, threadID, blockID, archive, body.Version); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	blk, err := rt.loadBlockJSON(r.Context(), actor, threadID, blockID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, blk)
+	httpx.WriteJSON(w, http.StatusOK, blk)
 }
 
 // toggleBlockArchive archives or restores a block through the content service.

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"odea/server/internal/adapters/httpapi"
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 // presenceJSON pins the exact wire shape of a user presence object: all four
@@ -21,7 +21,7 @@ func presenceJSON(t *testing.T, v any) string {
 
 func TestUserPresenceTrackerStates(t *testing.T) {
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
-	tr := httpapi.NewUserPresenceTracker()
+	tr := httpx.NewUserPresenceTracker()
 
 	if got := presenceJSON(t, tr.Snapshot(1, now, nil)); got != `{"state":"offline","last_seen_at":null,"since_s":null,"online":false}` {
 		t.Fatalf("never seen = %s", got)

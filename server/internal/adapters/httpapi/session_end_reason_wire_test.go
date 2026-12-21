@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/shared/apiv3"
 )
 
@@ -42,9 +43,9 @@ func TestSessionEndReasonWireParity(t *testing.T) {
 			}
 			newPayload := deleteSessionResponseJSON{
 				SessionID: 42,
-				EndedAt:   nullableTimeStr(&at),
+				EndedAt:   httpx.NullableTimeStr(&at),
 				EndReason: nullableSessionEndReason(tc.reason),
-				Reason:    nullableStrPtr("manual stop"),
+				Reason:    httpx.NullableStrPtr("manual stop"),
 			}
 			oldBytes, err := json.Marshal(oldPayload)
 			if err != nil {

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
 )
@@ -30,8 +31,8 @@ func stringFromAnyMap(m map[string]any, keys ...string) string {
 }
 
 func formerDefaultSessionCapabilitiesMap() map[string]any {
-	out := make(map[string]any, len(defaultSessionCapabilityKeys))
-	for _, k := range defaultSessionCapabilityKeys {
+	out := make(map[string]any, len(httpx.DefaultSessionCapabilityKeys))
+	for _, k := range httpx.DefaultSessionCapabilityKeys {
 		lvl := "session"
 		switch k {
 		case "odea/host.session.spawn", "odea/session.terminate", "odea/session.effort.set", "odea/host.sessions.list", "odea/host.models.list":
@@ -61,7 +62,7 @@ func formerPresentCapabilityEntry(key string, rawVal any) map[string]any {
 	if via := stringFromAnyMap(vm, "via"); via != "" {
 		entry["via"] = via
 	}
-	if rel := normalizeReliability(stringFromAnyMap(vm, "reliability", "fiabilite")); rel != "" {
+	if rel := httpx.NormalizeReliability(stringFromAnyMap(vm, "reliability", "fiabilite")); rel != "" {
 		entry["reliability"] = rel
 	}
 	if prec := stringFromAnyMap(vm, "precision"); prec != "" {
@@ -108,7 +109,7 @@ func TestAbsentCapabilityEntryWire(t *testing.T) {
 func TestSessionCapabilitiesSummaryWire(t *testing.T) {
 	t.Parallel()
 	former := func(raw []byte, hasDeliverer bool) map[string]any {
-		present, missing := parseSessionCapabilitiesRaw(raw)
+		present, missing := httpx.ParseSessionCapabilitiesRaw(raw)
 		yes := make([]string, 0, len(present))
 		for k := range present {
 			yes = append(yes, k)
@@ -122,7 +123,7 @@ func TestSessionCapabilitiesSummaryWire(t *testing.T) {
 		if hasDeliverer {
 			reason = "not declared"
 		}
-		for _, k := range defaultSessionCapabilityKeys {
+		for _, k := range httpx.DefaultSessionCapabilityKeys {
 			if _, ok := present[k]; ok {
 				continue
 			}
@@ -192,7 +193,7 @@ func TestSessionUsageEffortQuotaLaunchedWire(t *testing.T) {
 		"provider":     "anthropic",
 		"tool_account": "work <main>",
 		"windows": []map[string]any{{
-			"scope": "model", "window": "5h", "utilization": &util, "unit": quotaUnit("5h"),
+			"scope": "model", "window": "5h", "utilization": &util, "unit": httpx.QuotaUnit("5h"),
 			"resets_at": later.UTC().Format(time.RFC3339Nano), "measured_at": ts.UTC().Format(time.RFC3339Nano),
 		}},
 	}
@@ -254,7 +255,7 @@ func TestCapabilitiesDeclarationAndResponseWire(t *testing.T) {
 	formerWakeup := map[string]any{"mode": "push", "source": "declaration", "yes": false, "reason": "no active push deliverer"}
 	assertSameWire(t, "wakeup", formerWakeup, wakeup)
 
-	metrics := buildSessionMetricsView(time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC), SessionMetricsInput{AgentType: "claude"})
+	metrics := httpx.BuildSessionMetricsView(time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC), httpx.SessionMetricsInput{AgentType: "claude"})
 	resp := sessionCapabilitiesResponse{
 		AgentType: "claude", Capabilities: caps, Code: "vdp9y", Declaration: declObj,
 		Effort: nil, Handle: "a@m", Launched: []sessionLaunchedItemJSON{}, Metrics: metrics,

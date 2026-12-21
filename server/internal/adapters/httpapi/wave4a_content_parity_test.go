@@ -20,6 +20,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -76,7 +77,8 @@ func newWave4aEnv(t *testing.T) *wave4aEnv {
 	projectsSvc := app.NewProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Version: "test", Logger: logger, Clock: clk, DB: pool,
+		Ephemeral: ephemeral,
+		Version:   "test", Logger: logger, Clock: clk, DBReady: true,
 		Auth: authSvc, Enrollment: enrollSvc, Machines: machineSvc, Sessions: sessionSvc,
 		Messaging: messagingSvc, Content: contentSvc, Orchestration: orchSvc,
 		Projects: projectsSvc, UI: uiSvc,
@@ -94,7 +96,7 @@ func newWave4aEnv(t *testing.T) *wave4aEnv {
 		VALUES ('wave4a', 'Wave4A', 'wave4a@example.test', TRUE, $1) RETURNING id`, now).Scan(&e.userID))
 	e.cookie = "tok-wave4a"
 	_, err = pool.Exec(ctx, `INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at) VALUES ($1, $2, $3, $4)`,
-		app.SHA256Hex(e.cookie), e.userID, now, now.Add(24*time.Hour))
+		shared.SHA256Hex(e.cookie), e.userID, now, now.Add(24*time.Hour))
 	must("ui session", err)
 	must("machine", pool.QueryRow(ctx, `INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface, created_at)
 		VALUES ($1, 'box', 'machine', TRUE, FALSE, $2) RETURNING id`, e.userID, now).Scan(&machineID))

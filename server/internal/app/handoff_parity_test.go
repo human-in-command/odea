@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -729,7 +730,7 @@ func TestHandoffLevelEffortAndStatedFallbackPostgres(t *testing.T) {
 				if tc.wantEffort != "" && params["reasoning"] != tc.wantEffort {
 					t.Fatalf("effort = %v, want %s", params["reasoning"], tc.wantEffort)
 				}
-				f := levelFallbackOf(params)
+				f := shared.LevelFallbackOf(params)
 				if tc.wantObtained == "" {
 					if f != nil {
 						t.Fatalf("unexpected fallback %+v", f)

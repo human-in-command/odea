@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -83,12 +84,12 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (LoginResult, er
 		}
 		return LoginResult{}, fmt.Errorf("load code factor: %w", err)
 	}
-	if !verifyPersonalCode(in.Code, factorData) {
+	if !shared.VerifyPersonalCode(in.Code, factorData) {
 		_ = s.auth.RecordUILogin(ctx, &user.ID, false, remoteIP, origin, in.UserAgent, "code")
 		return LoginResult{}, s.loginFailureRefusal(ctx, limitKeys, now)
 	}
 	s.clearLoginFailures(ctx, limitKeys)
-	rawCookie, err := randomHex(32)
+	rawCookie, err := shared.RandomHex(32)
 	if err != nil {
 		return LoginResult{}, fmt.Errorf("generate ui session token: %w", err)
 	}
@@ -147,7 +148,7 @@ func (s *AuthService) lookupLoginUser(ctx context.Context, login string) (domain
 func (s *AuthService) createLoginUISession(ctx context.Context, user domain.User, rawCookie string, shortCode bool, remoteIP, origin, userAgent string, now, expiresAt time.Time) error {
 	return s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.auth.CreateUISession(txCtx, domain.UISession{
-			TokenHash: SHA256Hex(rawCookie),
+			TokenHash: shared.SHA256Hex(rawCookie),
 			UserID:    user.ID,
 			ShortCode: shortCode,
 			CreatedAt: now,
@@ -362,7 +363,7 @@ func (s *AuthService) SessionState(ctx context.Context, cookieToken string) (UIS
 	if strings.TrimSpace(cookieToken) == "" {
 		return state, nil
 	}
-	sess, user, err := s.auth.GetUISessionByTokenHash(ctx, SHA256Hex(cookieToken))
+	sess, user, err := s.auth.GetUISessionByTokenHash(ctx, shared.SHA256Hex(cookieToken))
 	if err != nil {
 		return state, nil
 	}
@@ -381,7 +382,7 @@ func (s *AuthService) Logout(ctx context.Context, cookieToken string) error {
 	if trimmed == "" {
 		return nil
 	}
-	return s.auth.DeleteUISessionByTokenHash(ctx, SHA256Hex(trimmed))
+	return s.auth.DeleteUISessionByTokenHash(ctx, shared.SHA256Hex(trimmed))
 }
 
 // VerifyUserCode re-verifies the personal access code of userID for sensitive
@@ -420,7 +421,7 @@ func (s *AuthService) VerifyUserCode(ctx context.Context, userID int64, login, c
 		}
 		return fmt.Errorf("load code factor: %w", err)
 	}
-	if !verifyPersonalCode(code, factorData) {
+	if !shared.VerifyPersonalCode(code, factorData) {
 		_ = s.auth.RecordUILogin(ctx, &userID, false, ip, origin, userAgent, "code")
 		if lockSec := s.recordLoginFailure(ctx, limitKeys, now); lockSec > 0 {
 			return domain.NewRefusal(
@@ -450,7 +451,7 @@ func (s *AuthService) IssueUISession(ctx context.Context, user domain.User, remo
 			"Contact a platform administrator.",
 		)
 	}
-	rawCookie, err := randomHex(32)
+	rawCookie, err := shared.RandomHex(32)
 	if err != nil {
 		return LoginResult{}, fmt.Errorf("generate ui session token: %w", err)
 	}
@@ -461,7 +462,7 @@ func (s *AuthService) IssueUISession(ctx context.Context, user domain.User, remo
 	}
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.auth.CreateUISession(txCtx, domain.UISession{
-			TokenHash: SHA256Hex(rawCookie),
+			TokenHash: shared.SHA256Hex(rawCookie),
 			UserID:    user.ID,
 			ShortCode: false,
 			CreatedAt: now,

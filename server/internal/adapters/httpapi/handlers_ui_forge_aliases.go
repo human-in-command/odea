@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 // Fields follow the sorted JSON names, the order the former map encoder used.
@@ -29,7 +31,7 @@ type uiForgeAliasDeleteResponse struct {
 func (rt *Router) handleUIForgeAliases(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -37,7 +39,7 @@ func (rt *Router) handleUIForgeAliases(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := rt.deps.UI.ListUIForgeAliases(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]uiForgeAliasItem, 0, len(rows))
@@ -50,7 +52,7 @@ func (rt *Router) handleUIForgeAliases(w http.ResponseWriter, r *http.Request) {
 			CreatedBy:     row.CreatedBy,
 		})
 	}
-	WriteJSON(w, http.StatusOK, uiForgeAliasesResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiForgeAliasesResponse{
 		Items: items,
 	})
 }
@@ -58,7 +60,7 @@ func (rt *Router) handleUIForgeAliases(w http.ResponseWriter, r *http.Request) {
 func (rt *Router) handleUICreateForgeAlias(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -70,8 +72,8 @@ func (rt *Router) handleUICreateForgeAlias(w http.ResponseWriter, r *http.Reques
 		Alias         string `json:"alias"`
 		Canonical     string `json:"canonical"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	aliasHost := body.AliasHost
@@ -84,10 +86,10 @@ func (rt *Router) handleUICreateForgeAlias(w http.ResponseWriter, r *http.Reques
 	}
 	row, err := rt.deps.UI.UpsertUIForgeAlias(r.Context(), actor, aliasHost, canonHost)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, uiForgeAliasItem{
+	httpx.WriteJSON(w, http.StatusCreated, uiForgeAliasItem{
 		ID:            row.ID,
 		AliasHost:     row.AliasHost,
 		CanonicalHost: row.CanonicalHost,
@@ -99,22 +101,22 @@ func (rt *Router) handleUICreateForgeAlias(w http.ResponseWriter, r *http.Reques
 func (rt *Router) handleUIDeleteForgeAlias(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	aliasID, err := parsePositiveID(r.PathValue("alias_id"), "alias_id")
+	aliasID, err := httpx.ParsePositiveID(r.PathValue("alias_id"), "alias_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if err := rt.deps.UI.DeleteUIForgeAlias(r.Context(), actor, aliasID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiForgeAliasDeleteResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiForgeAliasDeleteResponse{
 		OK:      true,
 		ID:      aliasID,
 		Removed: aliasID,

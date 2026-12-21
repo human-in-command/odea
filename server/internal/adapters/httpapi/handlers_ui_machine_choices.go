@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -29,16 +30,16 @@ type machineChoicesResponse struct {
 func (rt *Router) handleUIMachineChoices(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.UI == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("database pool not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("database pool not configured"))
 		return
 	}
 	rows, err := rt.deps.UI.ListUIMachineChoices(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	choicesMap := make(map[string]map[string]map[string]string)
@@ -63,7 +64,7 @@ func (rt *Router) handleUIMachineChoices(w http.ResponseWriter, r *http.Request)
 			State:     row.State,
 		})
 	}
-	WriteJSON(w, http.StatusOK, machineChoicesResponse{
+	httpx.WriteJSON(w, http.StatusOK, machineChoicesResponse{
 		Choices: choicesMap,
 		Count:   len(items),
 		Items:   items,

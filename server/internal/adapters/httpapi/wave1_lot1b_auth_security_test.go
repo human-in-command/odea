@@ -14,6 +14,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
@@ -114,7 +115,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		Version:       "test-w1-1b",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,
@@ -450,7 +451,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		succTok := "agora2-successortoken0000000000000000000000000000000"
 		createdSucc, err := machRepo.CreateMachineToken(ctx, domain.MachineToken{
 			MachineID: rotMachID,
-			TokenHash: app.SHA256Hex(succTok),
+			TokenHash: shared.SHA256Hex(succTok),
 			IssuedAt:  now,
 			IssuedVia: "enrollment",
 		})
@@ -484,7 +485,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		// Even if a brand-new token is later issued on the machine (different ID), the old rotation:<old_succ> must remain dead.
 		if _, err := machRepo.CreateMachineToken(ctx, domain.MachineToken{
 			MachineID: rotMachID,
-			TokenHash: app.SHA256Hex("agora2-thirdtoken00000000000000000000000000000000000"),
+			TokenHash: shared.SHA256Hex("agora2-thirdtoken00000000000000000000000000000000000"),
 			IssuedAt:  clk.Now().UTC(),
 			IssuedVia: "enrollment",
 		}); err != nil {

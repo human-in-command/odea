@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -12,12 +13,12 @@ import (
 func (rt *Router) handleUIPeople(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	contextMode, err := rt.contextModeParam(r)
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	orgs := make([]uiPeopleOrgEntry, 0)
@@ -32,7 +33,7 @@ func (rt *Router) handleUIPeople(w http.ResponseWriter, r *http.Request) {
 		}
 		appOrgs, peopleErr := rt.deps.UI.ListPeopleOrganizations(r.Context(), actor)
 		if peopleErr != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("load people organizations: %w", peopleErr))
+			httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("load people organizations: %w", peopleErr))
 			return
 		}
 		orgs = make([]uiPeopleOrgEntry, 0, len(appOrgs))
@@ -44,7 +45,7 @@ func (rt *Router) handleUIPeople(w http.ResponseWriter, r *http.Request) {
 			filterPeopleByContext(orgs, rt.teamsVisibleUnder(r.Context(), actor.UserID, peopleTeamIDs(orgs), contextMode))
 		}
 	}
-	WriteJSON(w, http.StatusOK, uiPeopleResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiPeopleResponse{
 		Me:            mePayload,
 		PlatformAdmin: actor.CanAdmin(),
 		Roles:         []string{"owner", "admin", "member", "guest"},
@@ -79,7 +80,7 @@ func peopleOrgEntryToJSON(o app.UIPeopleOrgEntry) uiPeopleOrgEntry {
 	teams := make([]uiPeopleTeam, 0, len(o.Teams))
 	for _, tm := range o.Teams {
 		item := newUIPeopleTeam(tm.ID, tm.Name, tm.IsDefault, tm.CreatedAt, tm.ThreadCount)
-		item.ContextTags = nonNilContextTags(tm.ContextTags)
+		item.ContextTags = httpx.NonNilContextTags(tm.ContextTags)
 		item.Members = tm.Members
 		teams = append(teams, item)
 	}
@@ -88,10 +89,10 @@ func peopleOrgEntryToJSON(o app.UIPeopleOrgEntry) uiPeopleOrgEntry {
 		invitations = append(invitations, uiPeopleInvitation{
 			ID:        inv.ID,
 			TeamID:    inv.TeamID,
-			Team:      derefStrPtr(inv.Team),
+			Team:      httpx.DerefStrPtr(inv.Team),
 			Role:      inv.Role,
-			Label:     derefStrPtr(inv.Label),
-			Email:     derefStrPtr(inv.Email),
+			Label:     httpx.DerefStrPtr(inv.Label),
+			Email:     httpx.DerefStrPtr(inv.Email),
 			CreatedAt: inv.CreatedAt.UTC().Format(time.RFC3339Nano),
 			ExpiresAt: inv.ExpiresAt.UTC().Format(time.RFC3339Nano),
 			UsedAt:    timePtrStr(inv.UsedAt),

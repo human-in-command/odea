@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -27,7 +28,7 @@ type forYouDisconnectionJSON struct {
 // forYouAgentInviteJSON is a team invitation waiting for the owner of the
 // agent it targets.
 type forYouAgentInviteJSON struct {
-	forYouSpaces
+	httpx.ForYouSpaces
 	CreatedAt         string `json:"created_at"`
 	ID                int64  `json:"id"`
 	Reason            string `json:"reason"`
@@ -42,12 +43,12 @@ type forYouAgentInviteJSON struct {
 	ThreadSubject     string `json:"thread_subject"`
 }
 
-func (i *forYouAgentInviteJSON) threadID() int64 { return i.ThreadID }
+func (i *forYouAgentInviteJSON) SpacedThreadID() int64 { return i.ThreadID }
 
 // forYouGatewayProposalJSON is a guest gateway proposal waiting for an
 // operator's decision.
 type forYouGatewayProposalJSON struct {
-	forYouSpaces
+	httpx.ForYouSpaces
 	Action          string `json:"action"`
 	CreatedAt       string `json:"created_at"`
 	DurationH       int    `json:"duration_h"`
@@ -62,7 +63,7 @@ type forYouGatewayProposalJSON struct {
 	ThreadSubject   string `json:"thread_subject"`
 }
 
-func (p *forYouGatewayProposalJSON) threadID() int64 { return p.ThreadID }
+func (p *forYouGatewayProposalJSON) SpacedThreadID() int64 { return p.ThreadID }
 
 // mapForYouDisconnections maps the disconnected tools of the viewer's machines.
 func mapForYouDisconnections(rows []ports.UIForYouDisconnectionRow) []forYouDisconnectionJSON {
@@ -72,11 +73,11 @@ func mapForYouDisconnections(rows []ports.UIForYouDisconnectionRow) []forYouDisc
 			ID:            fmt.Sprintf("%d:%s", row.MachineID, row.Tool),
 			Machine:       row.Machine,
 			MachineID:     row.MachineID,
-			Reason:        optionalString(row.Reason),
+			Reason:        httpx.OptionalString(row.Reason),
 			Reconnectable: row.Reconnectable,
-			Since:         optionalTimeString(row.Since),
+			Since:         httpx.OptionalTimeString(row.Since),
 			Tool:          row.Tool,
-			ToolName:      providerDisplayLabel(row.Tool),
+			ToolName:      httpx.ProviderDisplayLabel(row.Tool),
 			Type:          "tool_disconnected",
 		})
 	}

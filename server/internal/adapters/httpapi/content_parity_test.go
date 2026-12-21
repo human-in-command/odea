@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
@@ -375,7 +376,7 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 	var logBuf bytes.Buffer
 	rt := &Router{
 		deps: Dependencies{
-			DB:        pool,
+			DBReady:   true,
 			Content:   contentSvc,
 			Messaging: msgSvc,
 			UI:        app.NewUIService(postgres.NewUIRepo(pool), clk, "test"),
@@ -402,7 +403,7 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 		rec := httptest.NewRecorder()
 		rt.mux.ServeHTTP(rec, req)
 		return rec
@@ -586,7 +587,7 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 	// 6. Deposit raw file into deck.
 	fileReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/files?name=notes.txt&caption=Meeting+notes", threadID, deckID), strings.NewReader("hello deck file"))
 	fileReq.Header.Set("Content-Type", "text/plain")
-	fileReq = fileReq.WithContext(context.WithValue(fileReq.Context(), actorContextKey{}, opActor))
+	fileReq = fileReq.WithContext(context.WithValue(fileReq.Context(), httpx.ActorContextKey{}, opActor))
 	recFile := httptest.NewRecorder()
 	rt.mux.ServeHTTP(recFile, fileReq)
 	if recFile.Code != http.StatusCreated {

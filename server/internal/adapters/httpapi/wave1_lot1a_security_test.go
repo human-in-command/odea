@@ -58,7 +58,7 @@ func setupLot1APGHarness(t *testing.T) *lot1aPGHarness {
 		Version:       "test-lot1a",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

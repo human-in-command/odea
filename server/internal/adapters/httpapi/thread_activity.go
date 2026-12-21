@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -224,10 +225,10 @@ func (rt *Router) visibleWorkingThreadsJSON(ctx context.Context, actor domain.Ac
 			out[strconv.FormatInt(tid, 10)] = workingThreadStateJSON{
 				HasWorkingAgent:     st.HasWorkingAgent,
 				Direct:              st.Direct,
-				Via:                 nullableStrPtr(st.Via),
-				WorkingAgents:       nonNilStrings(st.WorkingAgents),
+				Via:                 httpx.NullableStrPtr(st.Via),
+				WorkingAgents:       httpx.NonNilStrings(st.WorkingAgents),
 				HasBackgroundJob:    st.HasBackgroundJob,
-				BackgroundJobAgents: nonNilStrings(st.BackgroundJobAgents),
+				BackgroundJobAgents: httpx.NonNilStrings(st.BackgroundJobAgents),
 			}
 		}
 	}

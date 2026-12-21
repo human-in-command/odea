@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -55,7 +56,7 @@ func (rt *Router) saveInstallRateLimit(ctx context.Context, key string, st ports
 }
 
 func (rt *Router) checkInstallRateLimit(ctx context.Context, r *http.Request) error {
-	ip := strings.TrimSpace(clientIP(r))
+	ip := strings.TrimSpace(httpx.ClientIP(r))
 	if ip == "" {
 		return nil
 	}
@@ -141,7 +142,7 @@ func decodeAndHashInstallationCode(w http.ResponseWriter, r *http.Request) (code
 		Code    string `json:"code"`
 		Machine string `json:"machine"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		return "", "", err
 	}
 	if defect := installationCodeDefect(body.Code); defect != "" {
@@ -155,21 +156,21 @@ func decodeAndHashInstallationCode(w http.ResponseWriter, r *http.Request) (code
 func (rt *Router) handleVerifyEnrollInstallation(w http.ResponseWriter, r *http.Request) {
 	setNoStore(w)
 	if err := rt.checkInstallRateLimit(r.Context(), r); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	codeHash, machine, err := decodeAndHashInstallationCode(w, r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Enrollment == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("enrollment service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("enrollment service not configured"))
 		return
 	}
 	res, err := rt.deps.Enrollment.VerifyInstallationCode(r.Context(), codeHash, machine)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	resp := apiv3.InstallationVerifyResponse{State: res.State}
@@ -178,32 +179,32 @@ func (rt *Router) handleVerifyEnrollInstallation(w http.ResponseWriter, r *http.
 		linked := res.Linked
 		resp.Linked = &linked
 	case domain.EnrollRepoStateRetired:
-		resp.MergedInto = nullableStrPtr(res.MergedInto)
+		resp.MergedInto = httpx.NullableStrPtr(res.MergedInto)
 	}
-	WriteJSON(w, http.StatusOK, resp)
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 func (rt *Router) handleEnrollInstallation(w http.ResponseWriter, r *http.Request) {
 	setNoStore(w)
 	if err := rt.checkInstallRateLimit(r.Context(), r); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	codeHash, machine, err := decodeAndHashInstallationCode(w, r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Enrollment == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("enrollment service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("enrollment service not configured"))
 		return
 	}
-	res, err := rt.deps.Enrollment.EnrollInstallation(r.Context(), codeHash, machine, clientIP(r))
+	res, err := rt.deps.Enrollment.EnrollInstallation(r.Context(), codeHash, machine, httpx.ClientIP(r))
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, apiv3.InstallationEnrollResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.InstallationEnrollResponse{
 		Token:          res.Token,
 		Machine:        res.Machine,
 		Kind:           apiv3.EnrollmentKind(res.Kind),
@@ -221,21 +222,21 @@ func (rt *Router) handleConnectorRevoke(w http.ResponseWriter, r *http.Request) 
 		Reason string `json:"reason"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
 	if rt.deps.Enrollment == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("enrollment service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("enrollment service not configured"))
 		return
 	}
 	res, err := rt.deps.Enrollment.RevokeConnectorSelf(r.Context(), actor, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, connectorRevokeResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, connectorRevokeResponseJSON{
 		Revoked:       res.Revoked,
 		Machine:       res.Machine,
 		Reason:        res.Reason,

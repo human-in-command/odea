@@ -1,6 +1,9 @@
 package httpapi
 
-import "odea/server/internal/domain"
+import (
+	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
+)
 
 // threadDetailResponse is a thread on the wire. Fields follow the sorted JSON
 // names, the order the former map encoder used. The context fields (spaces,
@@ -61,7 +64,7 @@ type threadDetailResponse struct {
 }
 
 // threadDetailPresence is the presence of a thread participant: either a
-// presenceString for a session or *uiUserPresence for a human.
+// presenceString for a session or a threadDetailUserPresence for a human.
 type threadDetailPresence interface {
 	isThreadDetailPresence()
 }
@@ -70,16 +73,22 @@ type presenceString string
 
 func (presenceString) isThreadDetailPresence() {}
 
+// threadDetailUserPresence is a human's presence as a thread participant
+// carries it: the same JSON object as the presence it embeds.
+type threadDetailUserPresence struct{ *httpx.UiUserPresence }
+
+func (threadDetailUserPresence) isThreadDetailPresence() {}
+
 // threadDetailParticipantResponse is one participant of a thread. The fields
 // display_name to ref only appear for a foreign agent (display_name also for
 // an agent with a display name), account_label, provider and tool_account_id
 // for an own session, and user_id and the last message fields for a human.
 type threadDetailParticipantResponse struct {
 	AccountLabel      string                          `json:"account_label,omitempty"`
-	Activity          *sessionActivityView            `json:"activity"`
+	Activity          *httpx.SessionActivityView      `json:"activity"`
 	AddedBy           *string                         `json:"added_by"`
 	AgentType         string                          `json:"agent_type"`
-	Answer            *sessionAnswerView              `json:"answer"`
+	Answer            *httpx.SessionAnswerView        `json:"answer"`
 	Capabilities      *sessionCapabilitiesSummaryJSON `json:"capabilities"`
 	DisplayName       *string                         `json:"display_name,omitempty"`
 	Effort            *string                         `json:"effort"`
@@ -96,10 +105,10 @@ type threadDetailParticipantResponse struct {
 	Level             *domain.CognitiveLevel          `json:"level"`
 	Machine           *string                         `json:"machine"`
 	// null: nil when the participant has no active session.
-	Metrics          sessionMetricsView `json:"metrics"`
-	Model            *string            `json:"model"`
-	Name             string             `json:"name"`
-	OwnerDisplayName string             `json:"owner_display_name,omitempty"`
+	Metrics          httpx.SessionMetricsView `json:"metrics"`
+	Model            *string                  `json:"model"`
+	Name             string                   `json:"name"`
+	OwnerDisplayName string                   `json:"owner_display_name,omitempty"`
 	// null: nil when the participant has no presence reading.
 	Presence         threadDetailPresence   `json:"presence"`
 	PresenceAt       *string                `json:"presence_at"`

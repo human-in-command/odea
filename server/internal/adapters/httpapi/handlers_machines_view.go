@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -21,7 +22,7 @@ type overviewRepoAccum struct {
 
 type machineInstallationsResult struct {
 	instsOut          []machineInstallationJSON
-	instModels        map[machineToolKey][]DeclaredModelWindow
+	instModels        map[httpx.MachineToolKey][]httpx.DeclaredModelWindow
 	instLevelByTool   map[string]int
 	instCapsByTool    map[string][]byte
 	instAccountByTool map[string]int64
@@ -53,7 +54,7 @@ func (rt *Router) buildMachineOverviewJSON(
 	// Access cut: the machine had a token and has none left, so it cannot call
 	// Odea until someone reconnects it.
 	accessCut := detail.TokenActivity.AccessCut
-	instRes.maxMeasuredAt = newestTime(instRes.maxMeasuredAt, detail.TokenActivity.LastUsedAt)
+	instRes.maxMeasuredAt = httpx.NewestTime(instRes.maxMeasuredAt, detail.TokenActivity.LastUsedAt)
 
 	reposOut, reposToCheck, missingRepos := rt.buildMachineRepositories(ctx, actor.UserID, mr.ID, contextMode, instRes.reposByKey, idx, machIdx)
 	connectorObj, inventoryObj, toConfirmCount := buildMachineConnectorAndInventory(
@@ -61,7 +62,7 @@ func (rt *Router) buildMachineOverviewJSON(
 	)
 	sOut := rt.buildMachineOpenSessionsJSON(ctx, mr, now, detail.OpenSessions, instRes, idx.accountCaps)
 
-	sysObj := canonicalRawJSON(mr.System)
+	sysObj := httpx.CanonicalRawJSON(mr.System)
 	capsObj := buildMachineCapabilitiesJSON(machDecl)
 
 	machAccountIDs := idx.accountIDsByMachine[mr.Name]
@@ -109,7 +110,7 @@ func buildMachineInstallationsAndRepos(
 ) machineInstallationsResult {
 	res := machineInstallationsResult{
 		instsOut:          make([]machineInstallationJSON, 0),
-		instModels:        make(map[machineToolKey][]DeclaredModelWindow),
+		instModels:        make(map[httpx.MachineToolKey][]httpx.DeclaredModelWindow),
 		instLevelByTool:   make(map[string]int),
 		instCapsByTool:    make(map[string][]byte),
 		instAccountByTool: make(map[string]int64),
@@ -117,7 +118,7 @@ func buildMachineInstallationsAndRepos(
 		reposByKey:        make(map[string]*overviewRepoAccum),
 	}
 	for _, inst := range installations {
-		res.maxMeasuredAt = newestTime(res.maxMeasuredAt, inst.MeasuredAt)
+		res.maxMeasuredAt = httpx.NewestTime(res.maxMeasuredAt, inst.MeasuredAt)
 		res.instCapsByTool[strings.ToLower(inst.Tool)] = inst.Capabilities
 		if inst.ToolAccountID != nil {
 			res.instAccountByTool[strings.ToLower(inst.Tool)] = *inst.ToolAccountID
@@ -125,13 +126,13 @@ func buildMachineInstallationsAndRepos(
 		var declMap map[string]json.RawMessage
 		if len(inst.Capabilities) > 0 {
 			_ = json.Unmarshal(inst.Capabilities, &declMap)
-			if dm := parseInstallationModelsFromCaps(inst.Capabilities); len(dm) > 0 {
-				res.instModels[machineToolKey{machineID: machineID, tool: strings.ToLower(inst.Tool)}] = dm
+			if dm := httpx.ParseInstallationModelsFromCaps(inst.Capabilities); len(dm) > 0 {
+				res.instModels[httpx.MachineToolKey{MachineID: machineID, Tool: strings.ToLower(inst.Tool)}] = dm
 			}
 		}
 		instState := idx.chosenState(machineID, "tool", inst.Tool)
 		if declMap != nil {
-			if rawSt := stringFromRawMap(declMap, "etat", "state"); rawSt == "absent" {
+			if rawSt := httpx.StringFromRawMap(declMap, "etat", "state"); rawSt == "absent" {
 				instState = "absent"
 				res.absentTools[inst.Tool] = true
 			}
@@ -150,11 +151,11 @@ func buildMachineInstallationsAndRepos(
 			Declaration:       declMap,
 			AgoraModel:        nil,
 			ModelDescriptions: modelDescs,
-			MeasuredAt:        nullableTimeStr(inst.MeasuredAt),
+			MeasuredAt:        httpx.NullableTimeStr(inst.MeasuredAt),
 			TestedMinVersion:  inst.TestedMinVersion,
 			TestedMaxVersion:  inst.TestedMaxVersion,
 			CompatStatus:      inst.CompatStatus,
-			Family:            toolFamilyName(inst.Tool),
+			Family:            httpx.ToolFamilyName(inst.Tool),
 			Level:             lvl,
 			Deprecated:        false,
 		})
@@ -166,7 +167,7 @@ func buildMachineInstallationsAndRepos(
 				res.reposByKey[key] = &overviewRepoAccum{
 					key:   key,
 					path:  key,
-					name:  repoBaseName(key),
+					name:  httpx.RepoBaseName(key),
 					tools: make(map[string]bool),
 				}
 			}
@@ -186,10 +187,10 @@ func collectInstallationDecl(
 	if declMap == nil {
 		return lvl, instCapsOut
 	}
-	pres := rawSubMap(declMap, "presentes", "present")
-	abs := rawSubMap(declMap, "absentes", "missing")
-	missingKinds := rawSubMap(declMap, "missing_kinds")
-	missingCodes := rawSubMap(declMap, "missing_codes")
+	pres := httpx.RawSubMap(declMap, "presentes", "present")
+	abs := httpx.RawSubMap(declMap, "absentes", "missing")
+	missingKinds := httpx.RawSubMap(declMap, "missing_kinds")
+	missingCodes := httpx.RawSubMap(declMap, "missing_codes")
 	for cid, rawVal := range pres {
 		instCapsOut[cid] = buildPresentCapabilityEntryFromRaw(cid, rawVal)
 		switch cid {
@@ -220,16 +221,16 @@ func collectInstallationRepos(tool string, declMap map[string]json.RawMessage, r
 		if json.Unmarshal(item, &dm) != nil || dm == nil {
 			continue
 		}
-		rawPath := stringFromRawMap(dm, "chemin", "path")
+		rawPath := httpx.StringFromRawMap(dm, "chemin", "path")
 		key := domain.RepoPathKey(rawPath)
 		if key == "" {
 			continue
 		}
 		acc := reposByKey[key]
 		if acc == nil {
-			rName := stringFromRawMap(dm, "nom", "name")
+			rName := httpx.StringFromRawMap(dm, "nom", "name")
 			if rName == "" {
-				rName = repoBaseName(key)
+				rName = httpx.RepoBaseName(key)
 			}
 			acc = &overviewRepoAccum{
 				key:   key,
@@ -245,7 +246,7 @@ func collectInstallationRepos(tool string, declMap map[string]json.RawMessage, r
 
 func firstInstallationRepoList(declMap map[string]json.RawMessage) []json.RawMessage {
 	for _, key := range []string{"depots_detail", "repositories_detail", "repositories", "depots"} {
-		if list, ok := rawMessageList(declMap, key); ok {
+		if list, ok := httpx.RawMessageList(declMap, key); ok {
 			return list
 		}
 	}
@@ -369,8 +370,8 @@ func buildMachineConnectorAndInventory(
 		return nil, nil, toConfirmCount
 	}
 
-	co := rawSubMap(machDecl, "connecteur", "connector")
-	alive := !accessCut && connectorAlive(maxMeasuredAt, now)
+	co := httpx.RawSubMap(machDecl, "connecteur", "connector")
+	alive := !accessCut && httpx.ConnectorAlive(maxMeasuredAt, now)
 	contractRaw, hasContract := machDecl["contract"]
 	if !hasContract || string(contractRaw) == "null" {
 		contractRaw = machDecl["contrat"]
@@ -380,16 +381,16 @@ func buildMachineConnectorAndInventory(
 		declaredAtRaw = machDecl["declare_le"]
 	}
 	connectorObj := &machineConnectorJSON{
-		Version:     stringFromRawMap(co, "version"),
-		Fingerprint: stringFromRawMap(co, "fingerprint", "empreinte"),
+		Version:     httpx.StringFromRawMap(co, "version"),
+		Fingerprint: httpx.StringFromRawMap(co, "fingerprint", "empreinte"),
 		Contract:    contractRaw,
-		DeclaredAt:  decodeJSONStringPtr(declaredAtRaw),
-		SeenAt:      nullableTimeStr(maxMeasuredAt),
+		DeclaredAt:  httpx.DecodeJSONStringPtr(declaredAtRaw),
+		SeenAt:      httpx.NullableTimeStr(maxMeasuredAt),
 		Alive:       alive,
 	}
 
 	var inventoryObj *machineInventoryJSON
-	invRaw := rawSubMap(machDecl, "inventory", "inventaire")
+	invRaw := httpx.RawSubMap(machDecl, "inventory", "inventaire")
 	if invRaw != nil {
 		invTools, toolConfirm := buildInventoryToolsJSON(machineID, invRaw, instRes, idx)
 		invRoots, rootConfirm := buildInventoryRootsJSON(machineID, invRaw, idx)

@@ -52,7 +52,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 		Version:       "test-golden",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

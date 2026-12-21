@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strconv"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -14,7 +15,7 @@ import (
 
 // permissionRequestCard is an open permission request of a session.
 type permissionRequestCard struct {
-	*forYouSpaces
+	*httpx.ForYouSpaces
 	AgentType        *string  `json:"agent_type"`
 	Command          string   `json:"command"`
 	CommandTruncated bool     `json:"command_truncated"`
@@ -43,7 +44,7 @@ type permissionRequestCard struct {
 // permissionWaitCard is a session blocked on a permission: from its wait
 // action (source "action") or read from live activity (source "activity").
 type permissionWaitCard struct {
-	*forYouSpaces
+	*httpx.ForYouSpaces
 	AgentType   *string          `json:"agent_type"`
 	Description *string          `json:"description"`
 	Handle      string           `json:"handle"`
@@ -96,7 +97,7 @@ func (c permissionCard) MarshalJSON() ([]byte, error) {
 	return json.Marshal(c.request)
 }
 
-func (c permissionCard) sessionID() int64 {
+func (c permissionCard) SpacedSessionID() int64 {
 	if c.wait != nil {
 		return c.wait.SessionID
 	}
@@ -110,26 +111,26 @@ func (c permissionCard) since() string {
 	return c.request.Since
 }
 
-func (c permissionCard) spaces() *forYouSpaces {
+func (c permissionCard) spaces() *httpx.ForYouSpaces {
 	if c.wait != nil {
-		return c.wait.forYouSpaces
+		return c.wait.ForYouSpaces
 	}
-	return c.request.forYouSpaces
+	return c.request.ForYouSpaces
 }
 
-func (c permissionCard) spaceSet() domain.SpaceSet {
+func (c permissionCard) SpaceSet() domain.SpaceSet {
 	if s := c.spaces(); s != nil {
-		return s.spaceSet()
+		return s.SpaceSet()
 	}
 	return domain.SpaceSet{}
 }
 
-func (c *permissionCard) setSpaces(set domain.SpaceSet) {
-	spaces := &forYouSpaces{}
-	spaces.setSpaces(set)
+func (c *permissionCard) SetSpaces(set domain.SpaceSet) {
+	spaces := &httpx.ForYouSpaces{}
+	spaces.SetSpaces(set)
 	if c.wait != nil {
-		c.wait.forYouSpaces = spaces
+		c.wait.ForYouSpaces = spaces
 		return
 	}
-	c.request.forYouSpaces = spaces
+	c.request.ForYouSpaces = spaces
 }

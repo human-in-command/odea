@@ -4075,7 +4075,7 @@ export interface EraseMessageJSON {
   already_deleted: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.eventDataByName */
+/** Go: odea/server/internal/adapters/httpapi/httpx.EventDataByName */
 export interface EventDataByName {
   block_remark: DomainBlockRemarkEvent;
   block_status: DomainBlockStatusEvent;
@@ -4113,7 +4113,7 @@ export interface EventDataByName {
   wake: DomainWakeEvent;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.eventDataContract */
+/** Go: odea/server/internal/adapters/httpapi/httpx.eventDataContract */
 export interface EventDataContract {
   by_name: EventDataByName;
   unknown: Record<string, Untyped>;
@@ -4462,7 +4462,7 @@ export interface ForgeAliasesPayload {
   items: ForgeAliasJSON[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.FunctionalEndpointStat */
+/** Go: odea/server/internal/adapters/httpapi/httpx.FunctionalEndpointStat */
 export interface FunctionalEndpointStat {
   route: string;
   method: string;
@@ -6531,7 +6531,7 @@ export interface ReconnectViewJSON {
   expires_at: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.RefusalCount */
+/** Go: odea/server/internal/adapters/httpapi/httpx.RefusalCount */
 export interface RefusalCount {
   code: string;
   count: number;
@@ -6740,7 +6740,7 @@ export interface ServicesPayload {
   count: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.sessionActivityView */
+/** Go: odea/server/internal/adapters/httpapi/httpx.SessionActivityView */
 export interface SessionActivityView {
   age_s: number | null;
   detail: string | null;
@@ -6750,7 +6750,7 @@ export interface SessionActivityView {
   state: DomainActivityState;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.sessionAnswerView */
+/** Go: odea/server/internal/adapters/httpapi/httpx.SessionAnswerView */
 export interface SessionAnswerView {
   reason: string;
   until: string | null;
@@ -6806,7 +6806,7 @@ export interface SessionLaunchedThreadJSON {
   subject: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.sessionMetricsFailed */
+/** Go: odea/server/internal/adapters/httpapi/httpx.sessionMetricsFailed */
 export interface SessionMetricsFailed {
   model: string | null;
   nature: string;
@@ -6818,7 +6818,7 @@ export interface SessionMetricsFailed {
   percent: number | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.sessionMetricsMeasured */
+/** Go: odea/server/internal/adapters/httpapi/httpx.SessionMetricsMeasured */
 export interface SessionMetricsMeasured {
   model: string | null;
   nature: string;
@@ -6839,7 +6839,7 @@ export interface SessionMetricsMeasured {
   value_stale: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.sessionMetricsView */
+/** Go: odea/server/internal/adapters/httpapi/httpx.SessionMetricsView */
 export type SessionMetricsView = SessionMetricsFailed | SessionMetricsMeasured;
 
 /** Go: odea/server/internal/adapters/httpapi.sessionQuotaSummaryJSON */
@@ -7080,14 +7080,14 @@ export interface TerminateSessionResponseJSON {
   mode: DomainTerminateMode;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.textRefDocument */
+/** Go: odea/server/internal/adapters/httpapi/httpx.TextRefDocument */
 export interface TextRefDocument {
   thread_id: number;
   thread_title: string;
   title: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.textRefMessage */
+/** Go: odea/server/internal/adapters/httpapi/httpx.TextRefMessage */
 export interface TextRefMessage {
   author: string;
   created_at?: string;
@@ -7095,12 +7095,12 @@ export interface TextRefMessage {
   thread_title: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.textRefThread */
+/** Go: odea/server/internal/adapters/httpapi/httpx.TextRefThread */
 export interface TextRefThread {
   title: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.textRefsResponse */
+/** Go: odea/server/internal/adapters/httpapi/httpx.TextRefsResponse */
 export interface TextRefsResponse {
   decks?: Record<string, TextRefDocument>;
   documents?: Record<string, TextRefDocument>;
@@ -8575,7 +8575,7 @@ export interface UiQuotaHistoryResponse {
   measurements: UiQuotaHistoryPoint[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiQuotaMachineItem */
+/** Go: odea/server/internal/adapters/httpapi/httpx.UiQuotaMachineItem */
 export interface UiQuotaMachineItem {
   machine: string;
   tools: Untyped;
@@ -8586,7 +8586,7 @@ export interface UiQuotaMachineItem {
   attached: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiQuotaReadable */
+/** Go: odea/server/internal/adapters/httpapi/httpx.UiQuotaReadable */
 export interface UiQuotaReadable {
   state: DomainCapabilityAnswerState;
   code: Apiv3QuotaReadCode | null;
@@ -8970,31 +8970,31 @@ export interface UiTelemetryAcceptedResponse {
   accepted: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiTelemetryBack */
+/** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryBack */
 export interface UiTelemetryBack {
   routes: UiTelemetryRouteStat[] | null;
   total_errors?: number;
   total_requests?: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiTelemetryEmptyObject */
+/** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryEmptyObject */
 export interface UiTelemetryEmptyObject {}
 
-/** Go: odea/server/internal/adapters/httpapi.uiTelemetryFrontServer */
+/** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryFrontServer */
 export interface UiTelemetryFrontServer {
   par_genre_vue: UiTelemetryKindViewCount[] | null;
   recents: (Record<string, Untyped> | null)[] | null;
   total_evenements: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiTelemetryKindViewCount */
+/** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryKindViewCount */
 export interface UiTelemetryKindViewCount {
   count: number;
   kind: string;
   view: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiTelemetryRouteStat */
+/** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryRouteStat */
 export interface UiTelemetryRouteStat {
   avg_ms: number;
   count: number;
@@ -9005,7 +9005,7 @@ export interface UiTelemetryRouteStat {
   route: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiTelemetrySnapshot */
+/** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetrySnapshot */
 export interface UiTelemetrySnapshot {
   back: UiTelemetryBack;
   front_serveur: UiTelemetryFrontServer;
@@ -9174,7 +9174,7 @@ export interface UiUserJSON {
   platform_admin: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiUserPresence */
+/** Go: odea/server/internal/adapters/httpapi/httpx.UiUserPresence */
 export interface UiUserPresence {
   state: DomainHumanPresenceState;
   last_seen_at: string | null;

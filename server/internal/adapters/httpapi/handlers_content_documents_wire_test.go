@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -77,11 +78,11 @@ func TestDeckVisitAndDocumentWireUnchanged(t *testing.T) {
 			Author:     actorIdentityToJSON(doc.Author),
 			Audience:   doc.Audience,
 			Pinned:     doc.PinnedAt != nil,
-			PinnedAt:   optionalTimeString(doc.PinnedAt),
-			PinnedBy:   optionalString(doc.PinnedBy),
+			PinnedAt:   httpx.OptionalTimeString(doc.PinnedAt),
+			PinnedBy:   httpx.OptionalString(doc.PinnedBy),
 			CreatedAt:  doc.CreatedAt.UTC().Format(time.RFC3339Nano),
-			ArchivedAt: optionalTimeString(doc.ArchivedAt),
-			ArchivedBy: optionalString(doc.ArchivedBy),
+			ArchivedAt: httpx.OptionalTimeString(doc.ArchivedAt),
+			ArchivedBy: httpx.OptionalString(doc.ArchivedBy),
 			SecretLike: []any{},
 		}
 		if includeContent {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -157,17 +158,17 @@ func deckToJSON(d domain.Deck, includeBlocks bool) deckResponse {
 		Audience:               domain.DocumentAudience(d.Audience),
 		State:                  state,
 		Round:                  round,
-		ReadyAt:                optionalTimeString(d.ReadyAt),
-		ReviewedAt:             optionalTimeString(d.ReviewedAt),
+		ReadyAt:                httpx.OptionalTimeString(d.ReadyAt),
+		ReviewedAt:             httpx.OptionalTimeString(d.ReviewedAt),
 		LegacyDocumentID:       d.LegacyDocumentID,
 		Owner:                  actorIdentityToJSON(d.Owner),
 		CreatedAt:              d.CreatedAt.UTC().Format(time.RFC3339Nano),
 		Archived:               d.ArchivedAt != nil,
-		ArchivedAt:             optionalTimeString(d.ArchivedAt),
-		ArchivedBy:             optionalString(d.ArchivedBy),
+		ArchivedAt:             httpx.OptionalTimeString(d.ArchivedAt),
+		ArchivedBy:             httpx.OptionalString(d.ArchivedBy),
 		Pinned:                 d.PinnedAt != nil,
-		PinnedAt:               optionalTimeString(d.PinnedAt),
-		PinnedBy:               optionalString(d.PinnedBy),
+		PinnedAt:               httpx.OptionalTimeString(d.PinnedAt),
+		PinnedBy:               httpx.OptionalString(d.PinnedBy),
 		BlockCount:             panelCount,
 	}
 	if includeBlocks {
@@ -192,8 +193,8 @@ func deckThreadLinkToJSON(l domain.DeckThreadLink) deckThreadLinkResponse {
 		IsOrigin:      l.IsOrigin,
 		AccessMode:    domain.DeckAccessMode(mode),
 		Pinned:        l.PinnedAt != nil,
-		PinnedAt:      optionalTimeString(l.PinnedAt),
-		PinnedBy:      optionalString(l.PinnedBy),
+		PinnedAt:      httpx.OptionalTimeString(l.PinnedAt),
+		PinnedBy:      httpx.OptionalString(l.PinnedBy),
 		AttachedAt:    l.AttachedAt.UTC().Format(time.RFC3339Nano),
 	}
 }
@@ -246,13 +247,13 @@ type deckListResponse struct {
 // asks for. Feedback and refs stay absent when there is nothing to report.
 type deckDetailResponse struct {
 	deckResponse
-	ModifiedAt    string              `json:"modified_at"`
-	GlobalRemarks []remarkResponse    `json:"global_remarks"`
-	OpenProposals int                 `json:"open_proposals"`
-	ToReview      int                 `json:"to_review"`
-	HumanState    deckHumanState      `json:"human_state"`
-	Feedback      *deckFeedbackLookup `json:"feedback,omitempty"`
-	Refs          *textRefsResponse   `json:"refs,omitempty"`
+	ModifiedAt    string                  `json:"modified_at"`
+	GlobalRemarks []remarkResponse        `json:"global_remarks"`
+	OpenProposals int                     `json:"open_proposals"`
+	ToReview      int                     `json:"to_review"`
+	HumanState    deckHumanState          `json:"human_state"`
+	Feedback      *deckFeedbackLookup     `json:"feedback,omitempty"`
+	Refs          *httpx.TextRefsResponse `json:"refs,omitempty"`
 }
 
 type deckReadyResponse struct {

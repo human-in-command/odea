@@ -2,8 +2,10 @@ package httpapi
 
 import (
 	"context"
-	"odea/server/internal/domain"
 	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
 )
 
 // overviewThreadBatch holds the batch-loaded per-thread data (messages, members, wakeups,
@@ -18,7 +20,7 @@ type overviewThreadBatch struct {
 	totalMsgsByThread    map[int64]int
 }
 
-func (rt *Router) loadOverviewThreads(ctx context.Context, actor domain.Actor, now, recentCutoff, windowStart time.Time, allTime bool, buckets, bucketMin int, resolveChainCode func(string) string, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, timer *stageTimer) (threadsOut []uiOverviewThread, openThreadsCount int) {
+func (rt *Router) loadOverviewThreads(ctx context.Context, actor domain.Actor, now, recentCutoff, windowStart time.Time, allTime bool, buckets, bucketMin int, resolveChainCode func(string) string, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, timer *httpx.StageTimer) (threadsOut []uiOverviewThread, openThreadsCount int) {
 	// Load all visible open threads (never evicted by closed threads) plus non-archived
 	// closed threads with activity in the window.
 	thList, thIDs, ovTeamIDs := rt.scanOverviewThreadRows(ctx, actor, windowStart, allTime)
@@ -35,7 +37,7 @@ func (rt *Router) loadOverviewThreads(ctx context.Context, actor domain.Actor, n
 		threadsOut = append(threadsOut, rt.buildOverviewThreadEntry(ot, acc, batch, ovTeamTags, allHPPresence, sharedThreadsByTeam))
 	}
 
-	timer.mark("threads")
+	timer.Mark("threads")
 	return threadsOut, openThreadsCount
 }
 
@@ -72,7 +74,7 @@ func (rt *Router) scanOverviewThreadRows(ctx context.Context, actor domain.Actor
 // loadOverviewTeamTags loads the context tags of the threads' teams; a failed read leaves them
 // nil, exactly as before.
 func (rt *Router) loadOverviewTeamTags(ctx context.Context, actor domain.Actor, ovTeamIDs []int64) map[int64][]string {
-	ovTeamTags, ovTeamTagErr := rt.loadTeamContextTagsByIDs(ctx, ovTeamIDs)
+	ovTeamTags, ovTeamTagErr := rt.reads().LoadTeamContextTagsByIDs(ctx, ovTeamIDs)
 	if ovTeamTagErr != nil {
 		if rt.deps.Logger != nil {
 			rt.deps.Logger.ErrorContext(ctx, "load overview thread team context tags failed", "error", ovTeamTagErr, "user_id", actor.UserID)
@@ -210,12 +212,12 @@ func (rt *Router) loadOverviewThreadLast3(ctx context.Context, actor domain.Acto
 				excerpt:     lr.Excerpt,
 				ts:          lr.CreatedAt,
 			}
-			if r.agentID > 0 && isForeignOwner(actor.UserID, r.authorOwner) && !isHumanAgentType(r.aType) && !domain.IsGuestAgentType(r.aType) {
+			if r.agentID > 0 && httpx.IsForeignOwner(actor.UserID, r.authorOwner) && !httpx.IsHumanAgentType(r.aType) && !domain.IsGuestAgentType(r.aType) {
 				foreignL3IDs = append(foreignL3IDs, r.agentID)
 			}
 			rawL3 = append(rawL3, r)
 		}
-		l3Pub := rt.resolvePublicAgentNames(ctx, foreignL3IDs, nil)
+		l3Pub := rt.reads().ResolvePublicAgentNames(ctx, foreignL3IDs, nil)
 		for _, r := range rawL3 {
 			out[r.tid] = append(out[r.tid], buildOverviewLast3Entry(actor.UserID, r, l3Pub))
 		}
@@ -231,17 +233,17 @@ func (rt *Router) resolveOverviewThreadPublicNames(ctx context.Context, actor do
 			continue
 		}
 		for _, mr := range thMsgsByID[ot.id] {
-			if mr.aID != nil && *mr.aID > 0 && isForeignOwner(actor.UserID, mr.ownerUserID) && !isHumanAgentType(mr.aType) && !domain.IsGuestAgentType(mr.aType) {
+			if mr.aID != nil && *mr.aID > 0 && httpx.IsForeignOwner(actor.UserID, mr.ownerUserID) && !httpx.IsHumanAgentType(mr.aType) && !domain.IsGuestAgentType(mr.aType) {
 				extMsgAgentIDs = append(extMsgAgentIDs, *mr.aID)
 			}
 		}
 	}
-	return rt.resolvePublicAgentNames(ctx, extMsgAgentIDs, nil)
+	return rt.reads().ResolvePublicAgentNames(ctx, extMsgAgentIDs, nil)
 }
 
 // loadOverviewHumanPresence preloads the human participant presence across all open threads
 // in a single batch.
-func (rt *Router) loadOverviewHumanPresence(ctx context.Context, thList []overviewThreadRow, batch overviewThreadBatch) map[int64]*uiUserPresence {
+func (rt *Router) loadOverviewHumanPresence(ctx context.Context, thList []overviewThreadRow, batch overviewThreadBatch) map[int64]*httpx.UiUserPresence {
 	var allHPIDs []int64
 	allHPSeen := make(map[int64]struct{})
 	add := func(uid int64) {
@@ -257,18 +259,18 @@ func (rt *Router) loadOverviewHumanPresence(ctx context.Context, thList []overvi
 			add(hm.userID)
 		}
 		for _, mr := range batch.thMsgsByID[ot.id] {
-			if mr.aID != nil && isHumanAgentType(mr.aType) {
+			if mr.aID != nil && httpx.IsHumanAgentType(mr.aType) {
 				add(mr.ownerUserID)
 			}
 		}
 	}
-	return rt.presenceForUsers(ctx, allHPIDs)
+	return rt.reads().PresenceForUsers(ctx, allHPIDs)
 }
 
 // buildOverviewLast3Entry builds one `last3` line: external authors lose their session code,
 // foreign non-human authors get a resolved public name.
 func buildOverviewLast3Entry(userID int64, r overviewLast3Row, l3Pub map[int64]domain.PublicAgentName) uiOverviewLast3 {
-	isForeign := isForeignOwner(userID, r.authorOwner)
+	isForeign := httpx.IsForeignOwner(userID, r.authorOwner)
 	isExternal := isForeign || domain.IsGuestAgentType(r.aType)
 	codeVal := r.aCode
 	authorName := r.aName
@@ -276,7 +278,7 @@ func buildOverviewLast3Entry(userID int64, r overviewLast3Row, l3Pub map[int64]d
 	if isExternal {
 		codeVal = nil
 	}
-	if isForeign && r.agentID > 0 && !isHumanAgentType(r.aType) && !domain.IsGuestAgentType(r.aType) {
+	if isForeign && r.agentID > 0 && !httpx.IsHumanAgentType(r.aType) && !domain.IsGuestAgentType(r.aType) {
 		if pn, ok := l3Pub[r.agentID]; ok {
 			authorName = pn.Name
 			pubSrc = &pn.Source

@@ -278,7 +278,7 @@ func (r *Renderer) claim(n *types.Named) string {
 func claimTypeName(target *types.Package, n *types.Named, owners map[string]string) (string, error) {
 	obj := n.Obj()
 	name := upperFirst(obj.Name())
-	if obj.Pkg() != nil && obj.Pkg() != target {
+	if obj.Pkg() != nil && obj.Pkg() != target && !isShared(target, obj.Pkg()) {
 		name = upperFirst(obj.Pkg().Name()) + name
 	}
 	for i := 0; i < n.TypeArgs().Len(); i++ {
@@ -298,6 +298,26 @@ func claimTypeName(target *types.Package, n *types.Named, owners map[string]stri
 	}
 	owners[name] = key
 	return name, nil
+}
+
+// wireMember is the type a member of a sealed union puts on the wire: a struct
+// that only embeds a pointer (a wrapper adding the sealing method to a type of
+// another package) is that embedded type.
+func wireMember(t types.Type) types.Type {
+	s, ok := t.Underlying().(*types.Struct)
+	if !ok || s.NumFields() != 1 || !s.Field(0).Embedded() || s.Tag(0) != "" {
+		return t
+	}
+	if ptr, ok := types.Unalias(s.Field(0).Type()).(*types.Pointer); ok {
+		return ptr.Elem()
+	}
+	return t
+}
+
+// isShared reports the package of HTTP primitives shared under target: moving a
+// type there must not rename it in the contract, unlike a domain sub-package.
+func isShared(target, pkg *types.Package) bool {
+	return target != nil && pkg.Path() == target.Path()+"/httpx"
 }
 
 func upperFirst(s string) string {
@@ -326,7 +346,7 @@ func (r *Renderer) sealedMembers(n *types.Named, iface *types.Interface) []strin
 			continue
 		}
 		if types.Implements(types.NewPointer(tn.Type()), iface) {
-			members = append(members, r.expr(tn.Type()).elem())
+			members = append(members, r.expr(wireMember(tn.Type())).elem())
 		}
 	}
 	if len(members) == 0 {

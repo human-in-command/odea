@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
@@ -526,7 +527,7 @@ func TestAuthServiceRefreshesSessionLastSeenDebouncedPostgres(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO machine_tokens (machine_id, token_hash, issued_at, issued_via)
 		VALUES ($1, $2, $3, 'enrollment')
-	`, machineID, SHA256Hex(rawTok), t0); err != nil {
+	`, machineID, shared.SHA256Hex(rawTok), t0); err != nil {
 		t.Fatalf("insert machine token: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `

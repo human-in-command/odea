@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -197,7 +198,7 @@ func (rt *Router) resolvePulseForeignNames(ctx context.Context, viewerUserID int
 	if len(foreignIDs) == 0 {
 		return nil
 	}
-	return rt.resolvePublicAgentNames(ctx, foreignIDs, sessByAgent)
+	return rt.reads().ResolvePublicAgentNames(ctx, foreignIDs, sessByAgent)
 }
 
 func isForeignPulseAgent(viewerUserID, ownerUserID int64, agentType string) bool {
@@ -227,7 +228,7 @@ func maskPulseAgentIdentity(
 	if n := strings.TrimSpace(agentName); n != "" {
 		return n, true
 	}
-	return nameOnly(rawHandle), true
+	return httpx.NameOnly(rawHandle), true
 }
 
 func buildPulseVisibleLaunchers(

@@ -1,5 +1,14 @@
 package httpapi
 
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
+)
+
 // What an entry or departure line reads for its reader (#943): the role of the
 // session the line speaks of, for the reader who may read the agent, and the
 // public name for every other. The name is resolved here, when the line is read,
@@ -9,14 +18,6 @@ package httpapi
 // Pure: the agent identities and the session roles are handed to the pass, no
 // database is involved.
 
-import (
-	"encoding/json"
-	"strings"
-	"testing"
-
-	"odea/server/internal/domain"
-)
-
 const (
 	lineHandle = "api-claude@workstation"
 	linePublic = "Billing Platform · Claude Code"
@@ -24,8 +25,8 @@ const (
 	lineSess   = int64(41)
 )
 
-func lineIdent(ownerUserID int64) agentIdentityRow {
-	return agentIdentityRow{
+func lineIdent(ownerUserID int64) httpx.AgentIdentityRow {
+	return httpx.AgentIdentityRow{
 		AgentID:     7,
 		Handle:      lineHandle,
 		Name:        "api-claude",
@@ -37,17 +38,17 @@ func lineIdent(ownerUserID int64) agentIdentityRow {
 }
 
 // sessionRows builds what the pass reads: the role of each session by its id.
-func sessionRows(roles map[int64]string) map[int64]sessionRuntimeRow {
-	out := make(map[int64]sessionRuntimeRow, len(roles))
+func sessionRows(roles map[int64]string) map[int64]httpx.SessionRuntimeRow {
+	out := make(map[int64]httpx.SessionRuntimeRow, len(roles))
 	for id, role := range roles {
-		out[id] = sessionRuntimeRow{role: role}
+		out[id] = httpx.SessionRuntimeRow{Role: role}
 	}
 	return out
 }
 
-func readLine(t *testing.T, m domain.Message, viewerUserID int64, roles map[int64]string, idents ...agentIdentityRow) (string, map[string]any) {
+func readLine(t *testing.T, m domain.Message, viewerUserID int64, roles map[int64]string, idents ...httpx.AgentIdentityRow) (string, map[string]any) {
 	t.Helper()
-	agentsMap := make(map[int64]agentIdentityRow, len(idents))
+	agentsMap := make(map[int64]httpx.AgentIdentityRow, len(idents))
 	for _, ident := range idents {
 		agentsMap[ident.AgentID] = ident
 	}
@@ -201,7 +202,7 @@ func TestInviteLineNamesBothSides(t *testing.T) {
 	}
 	m := lineMessage(t, "invited", raw, lineHandle+"#Billing Liaison invited by alice@pc: the picture in msg 42.")
 	roles := map[int64]string{inviteeSess: lineRole, inviterSess: "PO Odea"}
-	inviter := agentIdentityRow{
+	inviter := httpx.AgentIdentityRow{
 		AgentID:     8,
 		Handle:      "alice@pc",
 		Name:        "alice",

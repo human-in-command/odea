@@ -4,11 +4,12 @@ import (
 	"encoding/json"
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
 func setItemSpaces(item map[string]any, set domain.SpaceSet) {
-	item["spaces"] = nonNilStrings(set.Keys)
+	item["spaces"] = httpx.NonNilStrings(set.Keys)
 	item["all_spaces"] = set.AllSpaces
 }
 
@@ -198,7 +199,7 @@ func TestForYouJoinRequestMatchesFormerMap(t *testing.T) {
 			ThreadSubject:    tc.threadSubj,
 			Who:              tc.who,
 		}
-		after.setSpaces(tc.spaces)
+		after.SetSpaces(tc.spaces)
 
 		assertSameJSONValue(t, tc.name, before, after)
 		if b, a := wireBytes(t, before), wireBytes(t, after); len(b) != len(a) {
@@ -260,7 +261,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 
 	// Populated payload with HTML characters, refs, guide, and unapproved repositories.
 	qs := []forYouQuestionJSON{{RequestID: 1, ThreadID: 10, Content: "A < B & C"}}
-	refs := &textRefsResponse{Threads: map[string]textRefThread{"10": {Title: "S & T"}}}
+	refs := &httpx.TextRefsResponse{Threads: map[string]httpx.TextRefThread{"10": {Title: "S & T"}}}
 	guide := &domain.NewcomerGuide{Machine: "box", Agents: []domain.GuideAgent{}, Others: []domain.GuideTool{}}
 	unapprovedBefore := []map[string]any{
 		{

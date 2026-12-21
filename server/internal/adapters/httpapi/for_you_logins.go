@@ -3,6 +3,7 @@ package httpapi
 import (
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -40,13 +41,13 @@ func mapForYouNewLogins(rows []ports.UIForYouLoginRow) []forYouLoginJSON {
 	for _, row := range rows {
 		out = append(out, forYouLoginJSON{
 			At:      row.At.UTC().Format(time.RFC3339Nano),
-			Browser: optionalString(row.Browser),
+			Browser: httpx.OptionalString(row.Browser),
 			ID:      row.ID,
-			IP:      optionalString(row.IP),
-			Method:  optionalString(row.Method),
+			IP:      httpx.OptionalString(row.IP),
+			Method:  httpx.OptionalString(row.Method),
 			NewIP:   row.NewIP,
 			OK:      row.OK,
-			Origin:  optionalString(row.Origin),
+			Origin:  httpx.OptionalString(row.Origin),
 		})
 	}
 	return out
@@ -59,12 +60,12 @@ func mapForYouFactorChanges(rows []ports.UIForYouFactorChangeRow) []forYouFactor
 		out = append(out, forYouFactorChangeJSON{
 			Action:  row.Action,
 			At:      row.At.UTC().Format(time.RFC3339Nano),
-			Browser: optionalString(row.Browser),
+			Browser: httpx.OptionalString(row.Browser),
 			ID:      row.ID,
-			IP:      optionalString(row.IP),
+			IP:      httpx.OptionalString(row.IP),
 			Kind:    row.Kind,
-			Label:   optionalString(row.Label),
-			Origin:  optionalString(row.Origin),
+			Label:   httpx.OptionalString(row.Label),
+			Origin:  httpx.OptionalString(row.Origin),
 			Text:    factorChangeText(row.Action, row.Label),
 		})
 	}

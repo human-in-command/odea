@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -114,7 +115,7 @@ func (r *pulseTestPubNames) ResolveThreadAgentIDsByRefs(context.Context, int64, 
 func callPulseHandler(t *testing.T, rt *Router, actor domain.Actor, path string) (int, pulseResponseJSON, string) {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, path, nil)
-	req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+	req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 	rec := httptest.NewRecorder()
 	rt.handlePulseParity(rec, req)
 	var body pulseResponseJSON

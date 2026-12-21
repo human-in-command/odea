@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -98,6 +99,6 @@ func (s *OrchestrationService) loadArbitrationBoardWithAccounts(ctx context.Cont
 	// The known installations go in unfiltered: filtering suspended ones here
 	// first would leave an empty list that no longer says whether any
 	// installation was known at all (#732).
-	b.models = resolveArbitrableModelsForAccounts(installations, accounts, b.choices, b.overrides)
+	b.models = shared.ResolveArbitrableModelsForAccounts(installations, accounts, b.choices, b.overrides)
 	return b, nil
 }

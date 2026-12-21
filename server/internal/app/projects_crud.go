@@ -304,7 +304,7 @@ func (s *ProjectsService) createProjectInTx(ctx context.Context, actor domain.Ac
 					Path:         strings.TrimSpace(in.Path),
 					Role:         strings.TrimSpace(in.Role),
 					UpdatedAt:    now,
-					UpdatedBy:    actorAuthorLabel(actor),
+					UpdatedBy:    domain.ActorAuthorLabel(actor),
 				})
 				if err != nil {
 					return err

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -262,7 +263,7 @@ func TestUIListDocumentsHandlerValidation(t *testing.T) {
 	rt := &Router{deps: Dependencies{}}
 	operatorActor := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 	withOp := func(req *http.Request) *http.Request {
-		return req.WithContext(context.WithValue(req.Context(), actorContextKey{}, operatorActor))
+		return req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, operatorActor))
 	}
 
 	req := withOp(httptest.NewRequest(http.MethodGet, "/api/v3/ui/documents?view=bogus", nil))

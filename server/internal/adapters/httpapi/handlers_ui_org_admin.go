@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 )
 
@@ -49,7 +50,7 @@ type teamDeletedJSON struct {
 func (rt *Router) handleUICreateOrganization(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -59,15 +60,15 @@ func (rt *Router) handleUICreateOrganization(w http.ResponseWriter, r *http.Requ
 		Name string `json:"name"`
 	}
 	if err := decodeJSONBody(r, &body); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.UI.CreateOrganization(r.Context(), actor.UserID, body.Name)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, orgCreatedJSON{
+	httpx.WriteJSON(w, http.StatusCreated, orgCreatedJSON{
 		ID:            res.ID,
 		Name:          res.Name,
 		DefaultTeamID: res.DefaultTeamID,
@@ -77,30 +78,30 @@ func (rt *Router) handleUICreateOrganization(w http.ResponseWriter, r *http.Requ
 func (rt *Router) handleUIRenameOrganization(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	orgID, err := parsePositiveID(r.PathValue("org_id"), "org_id")
+	orgID, err := httpx.ParsePositiveID(r.PathValue("org_id"), "org_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Name string `json:"name"`
 	}
 	if err := decodeJSONBody(r, &body); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	name, err := rt.deps.UI.RenameOrganization(r.Context(), actor.UserID, orgID, body.Name)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, orgRenamedJSON{
+	httpx.WriteJSON(w, http.StatusOK, orgRenamedJSON{
 		ID:   orgID,
 		Name: name,
 	})
@@ -109,15 +110,15 @@ func (rt *Router) handleUIRenameOrganization(w http.ResponseWriter, r *http.Requ
 func (rt *Router) handleUICreateInvitation(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	orgID, err := parsePositiveID(r.PathValue("org_id"), "org_id")
+	orgID, err := httpx.ParsePositiveID(r.PathValue("org_id"), "org_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -127,7 +128,7 @@ func (rt *Router) handleUICreateInvitation(w http.ResponseWriter, r *http.Reques
 		Email  *string `json:"email"`
 	}
 	if err := decodeJSONBody(r, &body); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.UI.CreateInvitation(r.Context(), app.UICreateInvitationInput{
@@ -139,11 +140,11 @@ func (rt *Router) handleUICreateInvitation(w http.ResponseWriter, r *http.Reques
 		Email:       body.Email,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	WriteJSON(w, http.StatusCreated, invitationCreatedJSON{
+	httpx.WriteJSON(w, http.StatusCreated, invitationCreatedJSON{
 		ID:        res.ID,
 		Code:      res.Code,
 		Role:      res.Role,
@@ -157,28 +158,28 @@ func (rt *Router) handleUICreateInvitation(w http.ResponseWriter, r *http.Reques
 func (rt *Router) handleUIRevokeInvitation(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	orgID, err := parsePositiveID(r.PathValue("org_id"), "org_id")
+	orgID, err := httpx.ParsePositiveID(r.PathValue("org_id"), "org_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	invID, err := parsePositiveID(r.PathValue("invitation_id"), "invitation_id")
+	invID, err := httpx.ParsePositiveID(r.PathValue("invitation_id"), "invitation_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	revokedAt, err := rt.deps.UI.RevokeInvitation(r.Context(), actor.UserID, orgID, invID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, invitationRevokedJSON{
+	httpx.WriteJSON(w, http.StatusOK, invitationRevokedJSON{
 		ID:        invID,
 		RevokedAt: revokedAt.Format(time.RFC3339Nano),
 	})
@@ -187,30 +188,30 @@ func (rt *Router) handleUIRevokeInvitation(w http.ResponseWriter, r *http.Reques
 func (rt *Router) handleUICreateTeam(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	orgID, err := parsePositiveID(r.PathValue("org_id"), "org_id")
+	orgID, err := httpx.ParsePositiveID(r.PathValue("org_id"), "org_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Name string `json:"name"`
 	}
 	if err := decodeJSONBody(r, &body); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.UI.CreateTeam(r.Context(), actor.UserID, orgID, body.Name)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, teamCreatedJSON{
+	httpx.WriteJSON(w, http.StatusCreated, teamCreatedJSON{
 		ID:             res.ID,
 		Name:           res.Name,
 		OrganizationID: res.OrganizationID,
@@ -221,23 +222,23 @@ func (rt *Router) handleUICreateTeam(w http.ResponseWriter, r *http.Request) {
 func (rt *Router) handleUIDeleteTeam(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	teamID, err := parsePositiveID(r.PathValue("team_id"), "team_id")
+	teamID, err := httpx.ParsePositiveID(r.PathValue("team_id"), "team_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.UI.DeleteTeam(r.Context(), actor.UserID, teamID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, teamDeletedJSON{
+	httpx.WriteJSON(w, http.StatusOK, teamDeletedJSON{
 		ID:      res.ID,
 		Name:    res.Name,
 		Deleted: true,

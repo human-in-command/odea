@@ -14,6 +14,7 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -44,7 +45,7 @@ func TestUsageCacheEfficiencyEndpoint(t *testing.T) {
 	sessSvc := app.NewSessionService(txMgr, sessRepo, eph, clk, "test-usage-cache")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Version: "test-usage-cache", Logger: logger, Clock: clk, DB: pool, EventBus: bus,
+		Version: "test-usage-cache", Logger: logger, Clock: clk, DBReady: true, EventBus: bus,
 		Auth: authSvc, Enrollment: enrollSvc, Machines: machSvc, Sessions: sessSvc,
 	})
 	ts := httptest.NewServer(router)
@@ -63,7 +64,7 @@ func TestUsageCacheEfficiencyEndpoint(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at)
 		VALUES ($1, $2, $3, $4)
-	`, app.SHA256Hex(cookie), ownerID, now, now.Add(24*time.Hour)); err != nil {
+	`, shared.SHA256Hex(cookie), ownerID, now, now.Add(24*time.Hour)); err != nil {
 		t.Fatalf("seed ui session: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -81,12 +82,12 @@ func (s *OrchestrationService) RequestHandoff(ctx context.Context, actor domain.
 	}
 	created, launchAction, stageLines, notifiedNote, err := s.createRequestedHandoff(ctx, actor, creation)
 	if err != nil {
-		recordConductGuardrailBlock(ctx, s.conductRepo, s.logger, actor, 0, &ownerID, "request_handoff", now, err)
+		shared.RecordConductGuardrailBlock(ctx, s.conductRepo, s.logger, actor, 0, &ownerID, "request_handoff", now, err)
 		return domain.Handoff{}, err
 	}
 	s.publishRequestedHandoffResult(ctx, sess, created, launchAction, stageLines, notifiedNote, now)
 	if strings.TrimSpace(in.HandoffNote) != "" {
-		recordHandoffNoteConduct(ctx, s.conductRepo, s.logger, in.HandoffNote, sess.AgentID, sess.ID, &ownerID, now)
+		shared.RecordHandoffNoteConduct(ctx, s.conductRepo, s.logger, in.HandoffNote, sess.AgentID, sess.ID, &ownerID, now)
 	}
 	return created, nil
 }
@@ -171,7 +172,7 @@ func (s *OrchestrationService) prepareRequestedHandoff(ctx context.Context, acto
 		prep.LaunchChoice = domain.HandoffLaunchChoice(handoffNamesExplicitChoice(in))
 		if prepErr != nil {
 			ownerID := sess.OwnerUserID
-			recordConductGuardrailBlock(ctx, s.conductRepo, s.logger, actor, 0, &ownerID, "request_handoff", s.clock.Now().UTC(), prepErr)
+			shared.RecordConductGuardrailBlock(ctx, s.conductRepo, s.logger, actor, 0, &ownerID, "request_handoff", s.clock.Now().UTC(), prepErr)
 			return preparedHandoff{}, 0, prepErr
 		}
 	}

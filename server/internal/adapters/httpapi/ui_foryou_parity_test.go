@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -146,15 +147,15 @@ func TestQuotaNormalizationHelpers(t *testing.T) {
 		"week":    "week",
 	}
 	for in, want := range cases {
-		if got := normalizeQuotaWindow(in); got != want {
+		if got := httpx.NormalizeQuotaWindow(in); got != want {
 			t.Fatalf("normalizeQuotaWindow(%q) = %q, want %q", in, got, want)
 		}
 	}
 
-	if got := providerDisplayLabel("anthropic"); got != "Claude" {
+	if got := httpx.ProviderDisplayLabel("anthropic"); got != "Claude" {
 		t.Fatalf("providerDisplayLabel(anthropic) = %q, want Claude", got)
 	}
-	if got := providerDisplayLabel("zai"); got != "Z.AI" {
+	if got := httpx.ProviderDisplayLabel("zai"); got != "Z.AI" {
 		t.Fatalf("providerDisplayLabel(zai) = %q, want Z.AI", got)
 	}
 }

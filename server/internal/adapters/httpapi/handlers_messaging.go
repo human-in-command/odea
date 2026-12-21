@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -72,29 +73,23 @@ const threadContextScanPagesMax = 25
 // the cursor of the last thread it consumed. It also returns the derived contexts of the
 // threads it keeps, so they are not loaded twice. `known` holds contexts already derived
 // for the list (first page); a thread missing from it is derived here.
-func (rt *Router) listThreadsInContext(ctx context.Context, actor domain.Actor, in app.ListThreadsInput, mode string, known map[int64]threadContext) (app.ThreadPage, map[int64]threadContext, error) {
+func (rt *Router) listThreadsInContext(ctx context.Context, actor domain.Actor, in app.ListThreadsInput, mode string, known map[int64]httpx.ThreadContext) (app.ThreadPage, map[int64]httpx.ThreadContext, error) {
 	limit := domain.ClampPageLimit(in.Limit)
 	in.Limit = limit
 	out := app.ThreadPage{Items: make([]domain.ThreadDetail, 0, limit)}
-	contexts := make(map[int64]threadContext, limit)
+	contexts := make(map[int64]httpx.ThreadContext, limit)
 	for pages := 0; pages < threadContextScanPagesMax; pages++ {
 		page, err := rt.deps.Messaging.ListThreads(ctx, actor, in)
 		if err != nil {
 			return app.ThreadPage{}, nil, err
 		}
-		ids := make([]int64, 0, len(page.Items))
-		for _, th := range page.Items {
-			if _, ok := known[th.ID]; !ok {
-				ids = append(ids, th.ID)
-			}
-		}
-		pageContexts := rt.loadThreadContexts(ctx, actor.UserID, ids)
+		pageContexts := rt.unknownThreadContexts(ctx, actor.UserID, page.Items, known)
 		for _, th := range page.Items {
 			c, ok := known[th.ID]
 			if !ok {
 				c = pageContexts[th.ID]
 			}
-			if !domain.SpaceSetVisible(c.spaces, mode) {
+			if !domain.SpaceSetVisible(c.Spaces, mode) {
 				continue
 			}
 			if len(out.Items) == limit {
@@ -129,6 +124,18 @@ func (rt *Router) listThreadsInContext(ctx context.Context, actor domain.Actor, 
 		}
 	}
 	return out, contexts, nil
+}
+
+// unknownThreadContexts derives the context of the threads of a page that
+// known does not hold.
+func (rt *Router) unknownThreadContexts(ctx context.Context, userID int64, threads []domain.ThreadDetail, known map[int64]httpx.ThreadContext) map[int64]httpx.ThreadContext {
+	ids := make([]int64, 0, len(threads))
+	for _, th := range threads {
+		if _, ok := known[th.ID]; !ok {
+			ids = append(ids, th.ID)
+		}
+	}
+	return rt.reads().LoadThreadContexts(ctx, userID, ids)
 }
 
 func (rt *Router) recordWriteRefusal(ctx context.Context, r *http.Request, actor domain.Actor, threadID int64, err error) {
@@ -202,30 +209,30 @@ func parseRawRequestOptions(raw []json.RawMessage) []string {
 }
 
 func (rt *Router) handleListMessages(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := newStageTimer(r.Context())
+	ctx, timer := httpx.NewStageTimer(r.Context())
 	r = r.WithContext(ctx)
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	q := r.URL.Query()
 	limit, err := parseOptionalInt(q.Get("limit"), "limit")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rawAfter := strings.TrimSpace(q.Get("after"))
 	rawBefore := strings.TrimSpace(q.Get("before"))
 	afterID, err := parseOptionalCursor(rawAfter, "after")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	beforeID, err := parseOptionalCursor(rawBefore, "before")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	includeHidden := q.Get("hidden") == "true" || q.Get("hidden") == "1"
@@ -242,7 +249,7 @@ func (rt *Router) handleListMessages(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	timer.mark("receipt_resume")
+	timer.Mark("receipt_resume")
 	page, err := rt.deps.Messaging.ListMessages(r.Context(), actor, app.ListMessagesInput{
 		ThreadID:      threadID,
 		IncludeHidden: includeHidden,
@@ -251,43 +258,43 @@ func (rt *Router) handleListMessages(w http.ResponseWriter, r *http.Request) {
 		BeforeID:      beforeID,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if page.ReceivedUpto == 0 && resumedFromReceipt > 0 {
 		page.ReceivedUpto = resumedFromReceipt
 	}
 
-	timer.mark("list_messages")
+	timer.Mark("list_messages")
 
 	payload := rt.buildMessagesPageJSON(r.Context(), actor, threadID, page)
-	WriteJSON(w, http.StatusOK, payload)
-	timer.mark("write_json")
-	timer.logIfSlow(rt.deps.Logger, "GET /threads/{id}/messages", threadID, len(page.Items))
+	httpx.WriteJSON(w, http.StatusOK, payload)
+	timer.Mark("write_json")
+	timer.LogIfSlow(rt.deps.Logger, "GET /threads/{id}/messages", threadID, len(page.Items))
 }
 
 func (rt *Router) handleListMyRequests(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	q := r.URL.Query()
 	limit, err := parseOptionalInt(q.Get("limit"), "limit")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	afterID, err := parseOptionalCursor(q.Get("after"), "after")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	beforeID, err := parseOptionalCursor(q.Get("before"), "before")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	page, err := rt.deps.Messaging.ListMyRequests(r.Context(), actor, q.Get("state"), limit, afterID, beforeID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -352,11 +359,11 @@ func (rt *Router) handleListMyRequests(w http.ResponseWriter, r *http.Request) {
 		items = append(items, item)
 	}
 
-	WriteJSON(w, http.StatusOK, myRequestsPayload{
+	httpx.WriteJSON(w, http.StatusOK, myRequestsPayload{
 		Items:      items,
 		Total:      page.Total,
 		HasMore:    page.HasMore,
-		NextCursor: nullableStrPtr(page.NextCursor),
+		NextCursor: httpx.NullableStrPtr(page.NextCursor),
 	})
 }
 

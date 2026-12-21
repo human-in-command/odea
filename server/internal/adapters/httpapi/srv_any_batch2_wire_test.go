@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -117,7 +118,7 @@ func TestSrvAnyBatch2ProjectsWireParity(t *testing.T) {
 				ID: 7, Agent: availabilityAgentJSON{ID: 1, Name: "a", Machine: "m1"},
 				Team:      availabilityTeamJSON{ID: 2, Name: "Core", Organization: "Org"},
 				Direction: "out", ExpiresAt: nil, Active: true, GrantedAt: "2026-12-19T10:00:00Z",
-				UpdatedAt: nil, Liaison: &availabilityLiaisonJSON{SessionID: 9, Code: nil, Role: ptrOf("helper"), Open: true},
+				UpdatedAt: nil, Liaison: &availabilityLiaisonJSON{SessionID: 9, Code: nil, Role: httpx.PtrOf("helper"), Open: true},
 			},
 			Launch: nil,
 		})

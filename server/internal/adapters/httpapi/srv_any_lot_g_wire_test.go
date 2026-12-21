@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -77,8 +78,8 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 
 	t.Run("modelSelectionLevelEntryJSON filling optionalNull", func(t *testing.T) {
 		absent, _ := json.Marshal(modelSelectionLevelEntryJSON{Candidates: []modelSelectionCandidateJSON{}})
-		nullVal, _ := json.Marshal(modelSelectionLevelEntryJSON{Candidates: []modelSelectionCandidateJSON{}, Filling: optNull[float64]()})
-		numVal, _ := json.Marshal(modelSelectionLevelEntryJSON{Candidates: []modelSelectionCandidateJSON{}, Filling: optValue(42.5)})
+		nullVal, _ := json.Marshal(modelSelectionLevelEntryJSON{Candidates: []modelSelectionCandidateJSON{}, Filling: httpx.OptNull[float64]()})
+		numVal, _ := json.Marshal(modelSelectionLevelEntryJSON{Candidates: []modelSelectionCandidateJSON{}, Filling: httpx.OptValue(42.5)})
 		if string(absent) != `{"rank":0,"slug":"","role":"","saturated":false,"explanation":"","candidates":[]}` {
 			t.Fatalf("absent filling = %s", absent)
 		}
@@ -183,7 +184,7 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 			"seen_at": "",
 			"error":   map[string]any{"code": "timeout"},
 		}
-		got := accountMachineToJSON("host-a", p, nil)
+		got := httpx.AccountMachineToJSON("host-a", p, nil)
 		b, err := json.Marshal(got)
 		if err != nil {
 			t.Fatal(err)
@@ -192,7 +193,7 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 		if string(b) != want {
 			t.Fatalf("accountMachineToJSON mismatch:\n got: %s\nwant: %s", b, want)
 		}
-		absent := accountMachineToJSON("host-b", map[string]any{}, nil)
+		absent := httpx.AccountMachineToJSON("host-b", map[string]any{}, nil)
 		bAbs, err := json.Marshal(absent)
 		if err != nil {
 			t.Fatal(err)

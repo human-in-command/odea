@@ -5,6 +5,9 @@ import (
 	"context"
 	"fmt"
 	"image"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+
 	_ "image/gif"
 	"image/jpeg"
 	"image/png"
@@ -19,30 +22,30 @@ import (
 
 func (rt *Router) handleAttachmentThumbnail(w http.ResponseWriter, r *http.Request) {
 	clearWriteDeadline(w)
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	attID, err := parsePositiveID(r.PathValue("attachment_id"), "attachment_id")
+	attID, err := httpx.ParsePositiveID(r.PathValue("attachment_id"), "attachment_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	maxSide, sizeParam, err := attachmentThumbnailSize(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	att, err := rt.getAttachmentMetadataForRequest(r, actor, threadID, attID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if att.ArchivedAt != nil {
-		WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 			http.StatusGone,
 			apiv3.CodeAttachmentWithdrawn,
 			"Attachment has been erased or archived and its thumbnail is no longer available.",
@@ -52,7 +55,7 @@ func (rt *Router) handleAttachmentThumbnail(w http.ResponseWriter, r *http.Reque
 	}
 	page, err := attachmentThumbnailPage(r, att.ContentType)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -68,13 +71,13 @@ func (rt *Router) handleAttachmentThumbnail(w http.ResponseWriter, r *http.Reque
 	}
 
 	if !attachmentThumbnailSupported(att.ContentType) {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound("thumbnail_unavailable", "Thumbnail is not available for this attachment type.", "Download the attachment directly."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound("thumbnail_unavailable", "Thumbnail is not available for this attachment type.", "Download the attachment directly."))
 		return
 	}
 
 	thumbVal, err := rt.renderAttachmentThumbnail(r.Context(), att, maxSide, page, variantSuffix)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 

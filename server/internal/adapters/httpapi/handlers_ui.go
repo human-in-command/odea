@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -82,7 +83,7 @@ func (rt *Router) registerUIRoutes() {
 }
 
 func (rt *Router) requireUIOperator(r *http.Request) (domain.Actor, error) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() {
 		return domain.Actor{}, domain.Unauthorized(
 			apiv3.CodeMissingToken,
@@ -102,11 +103,11 @@ func (rt *Router) requireUIOperator(r *http.Request) (domain.Actor, error) {
 
 func (rt *Router) handleSelfDoc(w http.ResponseWriter, _ *http.Request) {
 	if rt.deps.UI != nil {
-		WriteJSON(w, http.StatusOK, rt.deps.UI.SelfDoc())
+		httpx.WriteJSON(w, http.StatusOK, rt.deps.UI.SelfDoc())
 		return
 	}
 	svc := app.NewUIService(nil, rt.deps.Clock, rt.deps.Version)
-	WriteJSON(w, http.StatusOK, svc.SelfDoc())
+	httpx.WriteJSON(w, http.StatusOK, svc.SelfDoc())
 }
 
 func extractInterfaceCookie(r *http.Request) string {
@@ -124,35 +125,35 @@ type uiDocumentAuthor struct {
 
 // Fields follow the sorted JSON names, the order the former map encoder used.
 type uiDocumentDetailResponse struct {
-	ArchivedAt    *string           `json:"archived_at"`
-	ArchivedBy    string            `json:"archived_by"`
-	Audience      string            `json:"audience"`
-	Author        uiDocumentAuthor  `json:"author"`
-	Blocks        *[]blockResponse  `json:"blocks,omitempty"`
-	Content       string            `json:"content"`
-	CreatedAt     string            `json:"created_at"`
-	DeckID        *int64            `json:"deck_id"`
-	ID            int64             `json:"id"`
-	Pinned        bool              `json:"pinned"`
-	PinnedAt      *string           `json:"pinned_at"`
-	PinnedBy      string            `json:"pinned_by"`
-	Refs          *textRefsResponse `json:"refs,omitempty"`
-	SecretLike    []string          `json:"secret_like"`
-	ThreadID      int64             `json:"thread_id"`
-	ThreadSubject string            `json:"thread_subject"`
-	Title         string            `json:"title"`
-	Version       int               `json:"version"`
+	ArchivedAt    *string                 `json:"archived_at"`
+	ArchivedBy    string                  `json:"archived_by"`
+	Audience      string                  `json:"audience"`
+	Author        uiDocumentAuthor        `json:"author"`
+	Blocks        *[]blockResponse        `json:"blocks,omitempty"`
+	Content       string                  `json:"content"`
+	CreatedAt     string                  `json:"created_at"`
+	DeckID        *int64                  `json:"deck_id"`
+	ID            int64                   `json:"id"`
+	Pinned        bool                    `json:"pinned"`
+	PinnedAt      *string                 `json:"pinned_at"`
+	PinnedBy      string                  `json:"pinned_by"`
+	Refs          *httpx.TextRefsResponse `json:"refs,omitempty"`
+	SecretLike    []string                `json:"secret_like"`
+	ThreadID      int64                   `json:"thread_id"`
+	ThreadSubject string                  `json:"thread_subject"`
+	Title         string                  `json:"title"`
+	Version       int                     `json:"version"`
 }
 
 func (rt *Router) handleUIGetDocument(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	docID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	docID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -161,7 +162,7 @@ func (rt *Router) handleUIGetDocument(w http.ResponseWriter, r *http.Request) {
 
 	row, err := rt.deps.UI.GetUIDocument(r.Context(), actor, docID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	aud := "human"
@@ -180,8 +181,8 @@ func (rt *Router) handleUIGetDocument(w http.ResponseWriter, r *http.Request) {
 		Machine:   &machine,
 		AgentType: row.AgentType,
 	}
-	if isForeignOwner(actor.UserID, row.OwnerUserID) {
-		if !isHumanAgentType(row.AgentType) {
+	if httpx.IsForeignOwner(actor.UserID, row.OwnerUserID) {
+		if !httpx.IsHumanAgentType(row.AgentType) {
 			author.Handle = nil
 		}
 		author.Machine = nil
@@ -197,16 +198,16 @@ func (rt *Router) handleUIGetDocument(w http.ResponseWriter, r *http.Request) {
 		Version:       ver,
 		Audience:      aud,
 		Pinned:        row.PinnedAt != nil,
-		PinnedAt:      nullableTimeStr(row.PinnedAt),
-		PinnedBy:      derefStrPtr(row.PinnedBy),
+		PinnedAt:      httpx.NullableTimeStr(row.PinnedAt),
+		PinnedBy:      httpx.DerefStrPtr(row.PinnedBy),
 		Author:        author,
 		CreatedAt:     row.CreatedAt.UTC().Format(time.RFC3339Nano),
-		ArchivedAt:    nullableTimeStr(row.ArchivedAt),
-		ArchivedBy:    derefStrPtr(row.ArchivedBy),
+		ArchivedAt:    httpx.NullableTimeStr(row.ArchivedAt),
+		ArchivedBy:    httpx.DerefStrPtr(row.ArchivedBy),
 		SecretLike:    make([]string, 0),
 	}
 	if row.DeckID != nil && rt.deps.Content != nil {
-		if deck, dErr := rt.deps.Content.GetDeck(r.Context(), actor, row.ThreadID, *row.DeckID, queryBool(r, "archived")); dErr == nil {
+		if deck, dErr := rt.deps.Content.GetDeck(r.Context(), actor, row.ThreadID, *row.DeckID, httpx.QueryBool(r, "archived")); dErr == nil {
 			blocks := make([]blockResponse, 0, len(deck.Blocks))
 			for _, b := range deck.Blocks {
 				blocks = append(blocks, blockToJSON(b))
@@ -215,8 +216,8 @@ func (rt *Router) handleUIGetDocument(w http.ResponseWriter, r *http.Request) {
 			out.Blocks = &blocks
 		}
 	}
-	if refs := rt.resolveTextRefs(r.Context(), actor, row.Content); refs != nil {
+	if refs := rt.reads().ResolveTextRefs(r.Context(), actor, row.Content); refs != nil {
 		out.Refs = refs
 	}
-	WriteJSON(w, http.StatusOK, out)
+	httpx.WriteJSON(w, http.StatusOK, out)
 }

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -22,12 +23,12 @@ type callerMeResponse struct {
 }
 
 func (rt *Router) handleGetMe(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() {
-		WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
+		httpx.WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
-	WriteJSON(w, http.StatusOK, callerMeResponse{
+	httpx.WriteJSON(w, http.StatusOK, callerMeResponse{
 		AgentID:   actor.AgentID,
 		AgentName: actor.AgentName,
 		Code:      actor.SessionCode,

@@ -392,7 +392,7 @@ func (s *WorkerService) failOrphanAction(ctx context.Context, act ports.WorkerOr
 			_, _, err = s.repo.AbandonHandoffByLaunchAction(txCtx, act.ID, "Successor launch expired: "+reason, now)
 			return err
 		}
-		if isTerminateActionType(act.Type) {
+		if domain.IsTerminateActionType(act.Type) {
 			if err := s.repo.MarkHandoffEndFailedByAction(txCtx, act.ID); err != nil {
 				return err
 			}
@@ -416,10 +416,6 @@ func (s *WorkerService) failOrphanAction(ctx context.Context, act ports.WorkerOr
 
 func isLaunchActionType(t string) bool {
 	return t == "odea/host.session.spawn" || t == "launch"
-}
-
-func isTerminateActionType(t string) bool {
-	return t == "odea/session.terminate" || t == "terminate"
 }
 
 func isCompactActionType(t string) bool {

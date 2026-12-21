@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -174,7 +175,7 @@ func (s *UIService) CreateInvitation(ctx context.Context, in UICreateInvitationI
 		return UICreateInvitationResult{}, err
 	}
 	normCode, _ := normalizeInvitationCode(code)
-	codeHash := SHA256Hex(normCode)
+	codeHash := shared.SHA256Hex(normCode)
 	now := s.clock.Now().UTC()
 	expiresAt := now.Add(orgInvitationTTL)
 

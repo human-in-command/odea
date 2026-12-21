@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"odea/server/db/migrations"
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -130,10 +131,10 @@ func TestMigration000014Embedded(t *testing.T) {
 	}
 }
 
-func newIncidentTestRouter(t *testing.T, clk *ports.FakeClock) (*Router, *Metrics, *memIncidentRepo) {
+func newIncidentTestRouter(t *testing.T, clk *ports.FakeClock) (*Router, *httpx.Metrics, *memIncidentRepo) {
 	t.Helper()
 	repo := &memIncidentRepo{}
-	metrics := NewMetrics(nil)
+	metrics := httpx.NewMetrics(nil)
 	logger := slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))
 	svc := app.NewIncidentService(repo, clk, logger, metrics)
 	rt := &Router{
@@ -150,7 +151,7 @@ func newIncidentTestRouter(t *testing.T, clk *ports.FakeClock) (*Router, *Metric
 }
 
 func withActor(r *http.Request, actor domain.Actor) *http.Request {
-	return r.WithContext(context.WithValue(r.Context(), actorContextKey{}, actor))
+	return r.WithContext(context.WithValue(r.Context(), httpx.ActorContextKey{}, actor))
 }
 
 func TestConnectorIncidentsIngestNormalizationTruncationAndMetrics(t *testing.T) {

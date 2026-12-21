@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -21,12 +22,12 @@ func TestBatch8WireParity(t *testing.T) {
 			PresenceAt   json.RawMessage `json:"presence_at,omitempty"`
 		}
 		type newSessionSubset struct {
-			ID           int64                              `json:"id"`
-			Deliverer    optionalNull[string]               `json:"deliverer,omitzero"`
-			MeasuredAt   optionalNull[string]               `json:"measured_at,omitzero"`
-			Presence     optionalNull[domain.PresenceState] `json:"presence,omitzero"`
-			PresenceNote optionalNull[string]               `json:"presence_note,omitzero"`
-			PresenceAt   optionalNull[string]               `json:"presence_at,omitzero"`
+			ID           int64                                    `json:"id"`
+			Deliverer    httpx.OptionalNull[string]               `json:"deliverer,omitzero"`
+			MeasuredAt   httpx.OptionalNull[string]               `json:"measured_at,omitzero"`
+			Presence     httpx.OptionalNull[domain.PresenceState] `json:"presence,omitzero"`
+			PresenceNote httpx.OptionalNull[string]               `json:"presence_note,omitzero"`
+			PresenceAt   httpx.OptionalNull[string]               `json:"presence_at,omitzero"`
 		}
 
 		ist := time.FixedZone("IST", 5*3600+30*60)
@@ -47,8 +48,8 @@ func TestBatch8WireParity(t *testing.T) {
 		oldMetaNil.MeasuredAt, _ = json.Marshal(nullableTime(nil))
 		newMetaNil := newSessionSubset{
 			ID:         2,
-			Deliverer:  optPtr((*string)(nil)),
-			MeasuredAt: optPtr(nullableTimeStr(nil)),
+			Deliverer:  httpx.OptPtr((*string)(nil)),
+			MeasuredAt: httpx.OptPtr(httpx.NullableTimeStr(nil)),
 		}
 		wantNil, _ := json.Marshal(oldMetaNil)
 		gotNil, _ := json.Marshal(newMetaNil)
@@ -58,7 +59,7 @@ func TestBatch8WireParity(t *testing.T) {
 
 		// 3. Connector meta missing (else branch) -> explicit null
 		oldElse := oldSessionJSON{ID: 3, Deliverer: json.RawMessage("null"), MeasuredAt: json.RawMessage("null")}
-		newElse := newSessionSubset{ID: 3, Deliverer: optNull[string](), MeasuredAt: optNull[string]()}
+		newElse := newSessionSubset{ID: 3, Deliverer: httpx.OptNull[string](), MeasuredAt: httpx.OptNull[string]()}
 		wantElse, _ := json.Marshal(oldElse)
 		gotElse, _ := json.Marshal(newElse)
 		if string(gotElse) != string(wantElse) {
@@ -74,11 +75,11 @@ func TestBatch8WireParity(t *testing.T) {
 		oldFull.PresenceAt, _ = json.Marshal(nullableTime(&ts))
 		newFull := newSessionSubset{
 			ID:           4,
-			Deliverer:    optPtr(&conn),
-			MeasuredAt:   optPtr(nullableTimeStr(&ts)),
-			Presence:     optValue(domain.PresenceState("busy")),
-			PresenceNote: optPtr(nullableStrPtr(note)),
-			PresenceAt:   optPtr(nullableTimeStr(&ts)),
+			Deliverer:    httpx.OptPtr(&conn),
+			MeasuredAt:   httpx.OptPtr(httpx.NullableTimeStr(&ts)),
+			Presence:     httpx.OptValue(domain.PresenceState("busy")),
+			PresenceNote: httpx.OptPtr(httpx.NullableStrPtr(note)),
+			PresenceAt:   httpx.OptPtr(httpx.NullableTimeStr(&ts)),
 		}
 		wantFull, _ := json.Marshal(oldFull)
 		gotFull, _ := json.Marshal(newFull)
@@ -96,13 +97,13 @@ func TestBatch8WireParity(t *testing.T) {
 			[]byte(`["sk-1","A < B & C"]`),
 		} {
 			want, _ := json.Marshal(decodeCanonicalRawSliceForTest(in))
-			got, _ := json.Marshal(decodeStringSlice(in))
+			got, _ := json.Marshal(httpx.DecodeStringSlice(in))
 			if string(got) != string(want) {
 				t.Fatalf("secret_like(%s) = %s, want %s", in, got, want)
 			}
 		}
 		// Per-element decoding does not discard valid strings when an invalid element is present.
-		gotMixed, _ := json.Marshal(decodeStringSlice([]byte(`["sk-1",123,"tok"]`)))
+		gotMixed, _ := json.Marshal(httpx.DecodeStringSlice([]byte(`["sk-1",123,"tok"]`)))
 		if string(gotMixed) != `["sk-1","tok"]` {
 			t.Fatalf("mixed secret_like = %s, want [\"sk-1\",\"tok\"]", gotMixed)
 		}
@@ -135,7 +136,7 @@ func decodeCanonicalRawSliceForTest(raw []byte) []json.RawMessage {
 	}
 	out := make([]json.RawMessage, 0, len(items))
 	for _, it := range items {
-		out = append(out, canonicalRawJSON(it))
+		out = append(out, httpx.CanonicalRawJSON(it))
 	}
 	return out
 }

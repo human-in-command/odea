@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -102,7 +103,7 @@ func (s *OrchestrationService) rescueHandoffSetup(
 			Depth:     1,
 		}
 		if prep.Tool == "" {
-			prep.Tool = inferSessionTool(sess.Adapter, sess.AgentType)
+			prep.Tool = domain.InferSessionTool(sess.Adapter, sess.AgentType)
 		}
 		project, err := s.loadHandoffProject(ctx, sess)
 		if err != nil {
@@ -119,7 +120,7 @@ func (s *OrchestrationService) rescueHandoffSetup(
 		return preparedHandoff{}, err
 	}
 	if !rearbitrated {
-		prep.LevelFallback = levelFallbackOf(handoffParams)
+		prep.LevelFallback = shared.LevelFallbackOf(handoffParams)
 		if prep.Choice != nil {
 			prep.Choice.Fallback = prep.LevelFallback
 		}

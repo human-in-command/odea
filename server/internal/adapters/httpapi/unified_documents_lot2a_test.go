@@ -18,6 +18,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -63,10 +64,11 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 	workerSvc := app.NewWorkerService(txMgr, workerRepo, nil, ephemeral, clk, logger, app.DefaultWorkerConfig())
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     ephemeral,
 		Version:       "test",
 		Logger:        logger,
 		Clock:         clk,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrollSvc,
 		Machines:      machineSvc,
@@ -119,7 +121,7 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at)
 		VALUES ($1, $2, $3, $4)
-	`, app.SHA256Hex(rawUITok), userAID, now, now.Add(24*time.Hour)); err != nil {
+	`, shared.SHA256Hex(rawUITok), userAID, now, now.Add(24*time.Hour)); err != nil {
 		t.Fatalf("seed ui_session: %v", err)
 	}
 
@@ -133,7 +135,7 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 		}
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO machine_tokens (machine_id, token_hash, issued_at, issued_via) VALUES ($1, $2, $3, 'bootstrap')
-		`, mID, app.SHA256Hex(rawTok), now); err != nil {
+		`, mID, shared.SHA256Hex(rawTok), now); err != nil {
 			t.Fatalf("seed token %s: %v", machName, err)
 		}
 		if err := pool.QueryRow(ctx, `
@@ -700,7 +702,7 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 			INSERT INTO attachments (thread_id, message_id, name, content_type, size_bytes, sha256, object_key, created_by, created_at)
 			VALUES ($1, NULL, 'orphan.png', 'image/png', 10, $2, 'threads/1/orphan.png', $3, $4)
 			RETURNING id
-		`, threadID, app.SHA256Hex("orphan"), agentA1ID, oldTime).Scan(&orphanAttID); err != nil {
+		`, threadID, shared.SHA256Hex("orphan"), agentA1ID, oldTime).Scan(&orphanAttID); err != nil {
 			t.Fatalf("seed orphan attachment: %v", err)
 		}
 		if _, err := workerSvc.RunSweeperTick(ctx); err != nil {

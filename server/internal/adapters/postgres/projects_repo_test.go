@@ -15,6 +15,7 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -85,7 +86,7 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 	}
 	rawTokA := "tok-machine-a-secret"
 	if _, err := machineRepo.CreateMachineToken(ctx, domain.MachineToken{
-		MachineID: machA.ID, TokenHash: app.SHA256Hex(rawTokA), IssuedAt: now, IssuedVia: "enrollment",
+		MachineID: machA.ID, TokenHash: shared.SHA256Hex(rawTokA), IssuedAt: now, IssuedVia: "enrollment",
 	}); err != nil {
 		t.Fatalf("create token A: %v", err)
 	}
@@ -98,7 +99,7 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 	}
 	rawTokB := "tok-machine-b-secret"
 	if _, err := machineRepo.CreateMachineToken(ctx, domain.MachineToken{
-		MachineID: machB.ID, TokenHash: app.SHA256Hex(rawTokB), IssuedAt: now, IssuedVia: "enrollment",
+		MachineID: machB.ID, TokenHash: shared.SHA256Hex(rawTokB), IssuedAt: now, IssuedVia: "enrollment",
 	}); err != nil {
 		t.Fatalf("create token B: %v", err)
 	}
@@ -327,7 +328,7 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO gateways (thread_id, name, agent_id, salt, code_hash, token_hash, created_by, created_by_user_id, created_at, expires_at, activated_at)
 		VALUES ($1, 'Guest', $2, 'salt', 'codehash123', $3, 'owner_a@odea', $4, $5, $6, $5)`,
-		extThreadID, gwAgent.ID, app.SHA256Hex(rawGWTok), setupRes.User.ID, now, now.Add(2*time.Hour),
+		extThreadID, gwAgent.ID, shared.SHA256Hex(rawGWTok), setupRes.User.ID, now, now.Add(2*time.Hour),
 	); err != nil {
 		t.Fatalf("insert gateway: %v", err)
 	}

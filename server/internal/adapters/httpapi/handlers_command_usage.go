@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -38,8 +39,8 @@ func (rt *Router) handlePostCommandUsage(w http.ResponseWriter, r *http.Request)
 	var req struct {
 		Totals []commandUsagePayload `json:"totals"`
 	}
-	if err := DecodeJSON(w, r, &req, 0); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &req, 0); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	totals := make([]domain.CommandUsageTotal, 0, len(req.Totals))
@@ -48,10 +49,10 @@ func (rt *Router) handlePostCommandUsage(w http.ResponseWriter, r *http.Request)
 	}
 	totals = domain.NormalizeCommandUsage(totals)
 	if err := rt.deps.CommandUsage.AddCommandUsage(r.Context(), actor.MachineID, rt.deps.Clock.Now(), totals); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, apiv3.CommandUsageAcceptedResponse{Accepted: len(totals)})
+	httpx.WriteJSON(w, http.StatusOK, apiv3.CommandUsageAcceptedResponse{Accepted: len(totals)})
 }
 
 func (rt *Router) queryCommandUsage(ctx context.Context, viewerUserID int64, now time.Time) domain.CommandUsageReport {
@@ -81,17 +82,17 @@ func (rt *Router) queryCommandUsage(ctx context.Context, viewerUserID int64, now
 func (rt *Router) maskCommandAgents(ctx context.Context, viewerUserID int64, w *domain.CommandUsageWindow) {
 	var foreign []int64
 	for _, a := range w.ByAgent {
-		if isForeignOwner(viewerUserID, a.OwnerUserID) {
+		if httpx.IsForeignOwner(viewerUserID, a.OwnerUserID) {
 			foreign = append(foreign, a.AgentID)
 		}
 	}
 	if len(foreign) == 0 {
 		return
 	}
-	names := rt.resolvePublicAgentNames(ctx, foreign, nil)
+	names := rt.reads().ResolvePublicAgentNames(ctx, foreign, nil)
 	for i := range w.ByAgent {
 		a := &w.ByAgent[i]
-		if !isForeignOwner(viewerUserID, a.OwnerUserID) {
+		if !httpx.IsForeignOwner(viewerUserID, a.OwnerUserID) {
 			continue
 		}
 		a.AgentHandle = fmt.Sprintf("agent #%d", a.AgentID)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -180,13 +181,6 @@ type forYouProjectAlertJSON struct {
 	CreatedAt      string                     `json:"created_at"`
 }
 
-// rawJSONOrNull marshals a pointer or optional value preserving the
-// present-as-null encoding of the previous untyped payloads.
-func rawJSONOrNull(v any) json.RawMessage {
-	b, _ := json.Marshal(v)
-	return b
-}
-
 func (rt *Router) lookupHumanDisplayName(ctx context.Context, userID int64) string {
 	if rt.deps.Sessions == nil || userID <= 0 {
 		return ""
@@ -261,7 +255,7 @@ func (rt *Router) buildProjectMandateHistoryJSON(ctx context.Context, repository
 		out = append(out, mandateHistoryJSON{
 			ID: row.ID, Scope: row.Scope, Exceptions: row.Exceptions,
 			Active: row.RevokedAt == nil, GrantedAt: row.GrantedAt.UTC().Format(time.RFC3339Nano),
-			GrantedBy: row.GrantedBy, RevokedAt: nullableTimeStr(row.RevokedAt), RevokedBy: row.RevokedBy,
+			GrantedBy: row.GrantedBy, RevokedAt: httpx.NullableTimeStr(row.RevokedAt), RevokedBy: row.RevokedBy,
 		})
 	}
 	return out
@@ -446,7 +440,7 @@ func buildForYouProjectAlertFallback(a ports.UIProjectAlert, diffVal []domain.Sh
 	if diffVal == nil {
 		diffVal = []domain.SheetDiffEntry{}
 	}
-	spaces := nonNilStrings(a.Spaces)
+	spaces := httpx.NonNilStrings(a.Spaces)
 	allSpaces := a.AllSpaces
 	return forYouProjectAlertJSON{
 		ID: a.ID, RepositoryID: a.RepositoryID, RepositoryKey: a.RepositoryKey,
@@ -480,13 +474,13 @@ func projectViewToJSON(pv app.ProjectView) projectViewJSON {
 	}
 	var modifiedAt *string
 	if pv.Sheet != nil {
-		modifiedAt = ptrOf(pv.Sheet.CreatedAt.UTC().Format(time.RFC3339Nano))
+		modifiedAt = httpx.PtrOf(pv.Sheet.CreatedAt.UTC().Format(time.RFC3339Nano))
 	}
 	out := projectViewJSON{
 		ID:              r.ID,
 		CanonicalKey:    r.CanonicalKey,
-		KeyAliases:      nonNilStrings(pv.KeyAliases),
-		Spaces:          nonNilStrings(r.Spaces),
+		KeyAliases:      httpx.NonNilStrings(pv.KeyAliases),
+		Spaces:          httpx.NonNilStrings(r.Spaces),
 		AllSpaces:       r.AllSpaces,
 		ClientZDR:       r.ClientZDR,
 		NoSupervised:    r.NoSupervised,
@@ -494,12 +488,12 @@ func projectViewToJSON(pv app.ProjectView) projectViewJSON {
 		Status:          domain.ProjectStatus(r.Status),
 		CurrentVersion:  r.CurrentVersion,
 		ModifiedAt:      modifiedAt,
-		VerifiedAt:      nullableTimeStr(r.VerifiedAt),
-		VerifiedBy:      nullableStrPtr(r.VerifiedBy),
-		Mark:            nullableStrPtr(r.Mark),
-		MarkReason:      nullableStrPtr(r.MarkReason),
-		MarkAt:          nullableTimeStr(r.MarkAt),
-		MarkBy:          nullableStrPtr(r.MarkBy),
+		VerifiedAt:      httpx.NullableTimeStr(r.VerifiedAt),
+		VerifiedBy:      httpx.NullableStrPtr(r.VerifiedBy),
+		Mark:            httpx.NullableStrPtr(r.Mark),
+		MarkReason:      httpx.NullableStrPtr(r.MarkReason),
+		MarkAt:          httpx.NullableTimeStr(r.MarkAt),
+		MarkBy:          httpx.NullableStrPtr(r.MarkBy),
 		MergedIntoID:    r.MergedIntoID,
 		CreatedAt:       r.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:       r.UpdatedAt.UTC().Format(time.RFC3339Nano),

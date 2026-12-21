@@ -31,7 +31,7 @@ func (rt *Router) teamsVisibleUnder(ctx context.Context, userID int64, teamIDs [
 		tids = append(tids, ref.ThreadID)
 	}
 	idx := rt.loadProjectIndex(ctx, userID)
-	contexts := rt.loadThreadContextsWith(ctx, userID, tids, idx)
+	contexts := rt.reads().LoadThreadContextsWith(ctx, userID, tids, idx)
 
 	availOf := make(map[int64][]domain.SpaceSet)
 	avails, err := rt.deps.UI.ListUserTeamAvailabilities(ctx, teamIDs, userID)
@@ -49,7 +49,7 @@ func (rt *Router) teamsVisibleUnder(ctx context.Context, userID int64, teamIDs [
 	for _, id := range teamIDs {
 		threadSets := make([]domain.SpaceSet, 0, len(threadsOf[id]))
 		for _, tid := range threadsOf[id] {
-			threadSets = append(threadSets, contexts[tid].spaces)
+			threadSets = append(threadSets, contexts[tid].Spaces)
 		}
 		out[id] = domain.TeamSpaceVisible(threadSets, availOf[id], mode)
 	}

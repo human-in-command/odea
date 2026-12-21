@@ -194,7 +194,7 @@ func (d *StuckSessionDetector) evaluateBusyTimeouts(ctx context.Context, session
 		if code == "" {
 			code = fmt.Sprintf("session-%d", sess.SessionID)
 		}
-		tool := inferSessionTool(sess.Adapter, sess.AgentType)
+		tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
 		details, _ := json.Marshal(map[string]any{
 			"reason":            domain.StuckReasonBusyTimeout,
 			"session_id":        sess.SessionID,
@@ -474,7 +474,7 @@ func (d *StuckSessionDetector) evaluateMessageNotReceived(ctx context.Context, n
 			code, c.AgentName, c.MachineName, c.LaggingMessageID, c.ThreadID, lag.Truncate(time.Second),
 		)
 		fired, err := d.recordStuckAlert(ctx, now, code, c.AgentName, c.MachineName,
-			inferSessionTool(c.Adapter, c.AgentType), domain.StuckReasonMessageNotReceived, msg, details)
+			domain.InferSessionTool(c.Adapter, c.AgentType), domain.StuckReasonMessageNotReceived, msg, details)
 		if err != nil {
 			return emitted, err
 		}

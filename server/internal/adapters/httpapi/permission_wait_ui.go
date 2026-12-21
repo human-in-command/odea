@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -17,19 +18,19 @@ const permissionWaitInstruction = "Reply in the session's tool."
 // raw activity) for the UI.
 func buildPermissionWaitCard(c ports.PermissionWaitCard, source string) *permissionWaitCard {
 	card := &permissionWaitCard{
-		AgentType:   nullableStrPtr(c.AgentType),
-		Description: nullableStrPtr(c.Description),
+		AgentType:   httpx.NullableStrPtr(c.AgentType),
+		Description: httpx.NullableStrPtr(c.Description),
 		Handle:      c.Handle,
 		Instruction: permissionWaitInstruction,
 		Machine:     c.Machine,
-		Repo:        nullableStrPtr(c.Repo),
+		Repo:        httpx.NullableStrPtr(c.Repo),
 		Seen:        c.Seen,
 		SessionCode: c.SessionCode,
 		SessionID:   c.SessionID,
-		SessionRole: nullableStrPtr(c.SessionRole),
+		SessionRole: httpx.NullableStrPtr(c.SessionRole),
 		Since:       c.Key,
 		Source:      source,
-		Tool:        nullableStrPtr(c.Tool),
+		Tool:        httpx.NullableStrPtr(c.Tool),
 		Type:        domain.ActionTypePermissionWait,
 	}
 	if source == "action" {
@@ -99,7 +100,7 @@ func mergeThreadPermissionWaits(requests, waitCards, activity []permissionCard, 
 	taken := map[int64]struct{}{}
 	add := func(list []permissionCard, filter bool) {
 		for _, c := range list {
-			sid := c.sessionID()
+			sid := c.SpacedSessionID()
 			if filter {
 				if _, ok := inThread[sid]; !ok {
 					continue

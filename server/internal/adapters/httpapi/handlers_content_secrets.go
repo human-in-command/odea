@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -18,10 +19,10 @@ import (
 // --- Encrypted Secrets ---
 
 func (rt *Router) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -35,8 +36,8 @@ func (rt *Router) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
 		TTLS                int     `json:"ttl_s"`
 		TTLMinutes          int     `json:"ttl_minutes"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	secretVal := body.Secret
@@ -59,7 +60,7 @@ func (rt *Router) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
 		TTLMinutes:          body.TTLMinutes,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rt.publishThreadMessageWakeup(r.Context(), threadID, res.Record.MessageID, domain.MessageKindSystem)
@@ -81,7 +82,7 @@ func (rt *Router) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
 		}); err == nil {
 			rt.publishSecretEvent(r.Context(), "message.created", threadID, res.OwnerUserID, 0, raw)
 		}
-		WriteJSON(w, http.StatusCreated, entrustHumanSecretResponse{
+		httpx.WriteJSON(w, http.StatusCreated, entrustHumanSecretResponse{
 			ID:         res.Record.ID,
 			ThreadID:   res.Record.ThreadID,
 			Label:      res.Label,
@@ -92,7 +93,7 @@ func (rt *Router) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	WriteJSON(w, http.StatusCreated, entrustSecretResponse{
+	httpx.WriteJSON(w, http.StatusCreated, entrustSecretResponse{
 		ID:             res.Record.ID,
 		MessageID:      res.Record.MessageID,
 		ThreadID:       res.Record.ThreadID,
@@ -104,22 +105,22 @@ func (rt *Router) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleListHumanSecrets(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	list, err := rt.deps.Content.ListHumanSecrets(r.Context(), actor, threadID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]humanSecretListItem, 0, len(list))
 	for _, s := range list {
 		items = append(items, humanSecretListItemFromMeta(s))
 	}
-	WriteJSON(w, http.StatusOK, humanSecretListResponse{
+	httpx.WriteJSON(w, http.StatusOK, humanSecretListResponse{
 		Items: items,
 	})
 }
@@ -129,20 +130,20 @@ func (rt *Router) handleRevealHumanSecret(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Pragma", "no-cache")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	secretID, err := parsePositiveID(r.PathValue("secret_id"), "secret_id")
+	secretID, err := httpx.ParsePositiveID(r.PathValue("secret_id"), "secret_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Content.RevealHumanSecret(r.Context(), actor, threadID, secretID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if raw, err := json.Marshal(secretConsumedEvent{
@@ -152,7 +153,7 @@ func (rt *Router) handleRevealHumanSecret(w http.ResponseWriter, r *http.Request
 	}); err == nil {
 		rt.publishSecretEvent(r.Context(), "secret.consumed", threadID, res.OwnerUserID, actor.UserID, raw)
 	}
-	WriteJSON(w, http.StatusOK, revealHumanSecretResponse{
+	httpx.WriteJSON(w, http.StatusOK, revealHumanSecretResponse{
 		ID:         res.ID,
 		ThreadID:   res.ThreadID,
 		Label:      res.Label,
@@ -163,20 +164,20 @@ func (rt *Router) handleRevealHumanSecret(w http.ResponseWriter, r *http.Request
 }
 
 func (rt *Router) handleDestroyHumanSecret(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	secretID, err := parsePositiveID(r.PathValue("secret_id"), "secret_id")
+	secretID, err := httpx.ParsePositiveID(r.PathValue("secret_id"), "secret_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Content.DestroyHumanSecret(r.Context(), actor, threadID, secretID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if raw, err := json.Marshal(secretDestroyedEvent{
@@ -186,7 +187,7 @@ func (rt *Router) handleDestroyHumanSecret(w http.ResponseWriter, r *http.Reques
 	}); err == nil {
 		rt.publishSecretEvent(r.Context(), "secret.destroyed", threadID, res.OwnerUserID, actor.UserID, raw)
 	}
-	WriteJSON(w, http.StatusOK, destroyHumanSecretResponse{
+	httpx.WriteJSON(w, http.StatusOK, destroyHumanSecretResponse{
 		ID:        res.ID,
 		ThreadID:  res.ThreadID,
 		Destroyed: res.Destroyed,
@@ -255,31 +256,31 @@ func (rt *Router) publishSecretEvent(ctx context.Context, eventType string, thre
 		_ = rt.deps.EventBus.Publish(ctx, fmt.Sprintf("thread_%d", threadID), ev)
 	}
 	if ownerUserID > 0 {
-		_ = rt.deps.EventBus.Publish(ctx, UIUserEventChannel(ownerUserID), ev)
+		_ = rt.deps.EventBus.Publish(ctx, httpx.UIUserEventChannel(ownerUserID), ev)
 	}
 	if actorUserID > 0 && actorUserID != ownerUserID {
-		_ = rt.deps.EventBus.Publish(ctx, UIUserEventChannel(actorUserID), ev)
+		_ = rt.deps.EventBus.Publish(ctx, httpx.UIUserEventChannel(actorUserID), ev)
 	}
 }
 
 func (rt *Router) handleClaimSecret(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	secretID, err := parsePositiveID(r.PathValue("secret_id"), "secret_id")
+	secretID, err := httpx.ParsePositiveID(r.PathValue("secret_id"), "secret_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Content.ClaimSecret(r.Context(), actor, threadID, secretID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, claimSecretResponse{
+	httpx.WriteJSON(w, http.StatusOK, claimSecretResponse{
 		ID:     res.ID,
 		Secret: res.Secret,
 		Note:   res.Note,

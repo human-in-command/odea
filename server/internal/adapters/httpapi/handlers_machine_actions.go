@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -11,12 +12,12 @@ import (
 func (rt *Router) requireMachineActionUI(w http.ResponseWriter, r *http.Request) (domain.Actor, int64, bool) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return domain.Actor{}, 0, false
 	}
-	id, err := parsePositiveID(r.PathValue("id"), "id")
+	id, err := httpx.ParsePositiveID(r.PathValue("id"), "id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return domain.Actor{}, 0, false
 	}
 	return actor, id, true
@@ -66,17 +67,17 @@ func (rt *Router) handleAdminRevokeMachine(w http.ResponseWriter, r *http.Reques
 		Reason string `json:"reason"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		_ = DecodeJSON(w, r, &body, defaultMaxJSONBytes)
+		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
 	res, err := rt.deps.UI.RevokeMachine(r.Context(), actor, id, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, machineRevokedJSON{
+	httpx.WriteJSON(w, http.StatusOK, machineRevokedJSON{
 		OK:            true,
 		Machine:       res.Machine,
 		RevokedAt:     res.RevokedAt.Format(time.RFC3339Nano),
@@ -93,17 +94,17 @@ func (rt *Router) handleAdminWithdrawMachine(w http.ResponseWriter, r *http.Requ
 		Reason string `json:"reason"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		_ = DecodeJSON(w, r, &body, defaultMaxJSONBytes)
+		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
 	res, err := rt.deps.UI.WithdrawMachine(r.Context(), actor, id, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, machineRetiredJSON{
+	httpx.WriteJSON(w, http.StatusOK, machineRetiredJSON{
 		OK:            true,
 		Machine:       res.Machine,
 		RetiredAt:     res.RetiredAt.Format(time.RFC3339Nano),
@@ -120,8 +121,8 @@ func (rt *Router) handleAdminMergeMachine(w http.ResponseWriter, r *http.Request
 		IntoID int64  `json:"into_id"`
 		Reason string `json:"reason"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -129,10 +130,10 @@ func (rt *Router) handleAdminMergeMachine(w http.ResponseWriter, r *http.Request
 	}
 	res, err := rt.deps.UI.MergeMachine(r.Context(), actor, id, body.IntoID, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, machineMergedJSON{
+	httpx.WriteJSON(w, http.StatusOK, machineMergedJSON{
 		OK:            true,
 		Machine:       res.Machine,
 		MergedInto:    res.MergedInto,
@@ -143,7 +144,7 @@ func (rt *Router) handleAdminMergeMachine(w http.ResponseWriter, r *http.Request
 func (rt *Router) handleUISetMachineChoice(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -153,8 +154,8 @@ func (rt *Router) handleUISetMachineChoice(w http.ResponseWriter, r *http.Reques
 		Key           string `json:"key"`
 		ToolAccountID *int64 `json:"tool_account_id"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -168,13 +169,13 @@ func (rt *Router) handleUISetMachineChoice(w http.ResponseWriter, r *http.Reques
 		ToolAccountID: body.ToolAccountID,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Orchestration != nil {
 		rt.deps.Orchestration.NotifyMachineConfigChanged(r.Context(), res.MachineID)
 	}
-	WriteJSON(w, http.StatusOK, machineChoiceJSON{
+	httpx.WriteJSON(w, http.StatusOK, machineChoiceJSON{
 		Machine:   res.Machine,
 		Kind:      domain.ChoiceKind(res.Kind),
 		Key:       res.Key,
@@ -186,7 +187,7 @@ func (rt *Router) handleUISetMachineChoice(w http.ResponseWriter, r *http.Reques
 func (rt *Router) handleUIDismissMachineProject(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -194,8 +195,8 @@ func (rt *Router) handleUIDismissMachineProject(w http.ResponseWriter, r *http.R
 		Key       string `json:"key"`
 		Ignored   *bool  `json:"ignored"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -203,10 +204,10 @@ func (rt *Router) handleUIDismissMachineProject(w http.ResponseWriter, r *http.R
 	}
 	res, err := rt.deps.UI.DismissMachineProject(r.Context(), actor, body.MachineID, body.Key, body.Ignored)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, machineProjectDismissedJSON{
+	httpx.WriteJSON(w, http.StatusOK, machineProjectDismissedJSON{
 		Machine: res.Machine,
 		Key:     res.Key,
 		Ignored: res.Ignored,

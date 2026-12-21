@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -23,7 +24,7 @@ type pulseSessionContext struct {
 	discoObj       *pulseDisconnectionJSON
 	presences      map[int64]ports.SessionPresence
 	sessSpaces     map[int64]domain.SpaceSet
-	declaredModels map[machineToolKey][]DeclaredModelWindow
+	declaredModels map[httpx.MachineToolKey][]httpx.DeclaredModelWindow
 	// One grouped read for the whole pulse (#895): the subscription each session
 	// draws on.
 	deliveryStates map[int64]domain.DeliverySessionState
@@ -56,14 +57,14 @@ func deliveryBlockedToJSON(reason *string, since *time.Time) *pulseDeliveryBlock
 	}
 	return &pulseDeliveryBlockedJSON{
 		Reason: strings.TrimSpace(*reason),
-		Since:  nullableTimeStr(since),
+		Since:  httpx.NullableTimeStr(since),
 	}
 }
 func (rt *Router) handlePulseParity(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	contextMode, err := rt.contextModeParam(r)
+	actor, _ := httpx.ActorFromContext(r.Context())
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
@@ -97,7 +98,7 @@ func (rt *Router) handlePulseParity(w http.ResponseWriter, r *http.Request) {
 	for _, m := range machOrder {
 		machinesOut = append(machinesOut, *byMachine[m])
 	}
-	WriteJSON(w, http.StatusOK, pulseResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, pulseResponseJSON{
 		Items:          items,
 		Total:          total,
 		HasMore:        hasMore,
@@ -126,17 +127,17 @@ func (rt *Router) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 	byMachine := make(map[string]*pulseMachineJSON)
 	machOrder := make([]string, 0)
 
-	declaredModels := rt.loadInstallationDeclaredModels(ctx, snap.MachineIDs)
+	declaredModels := rt.reads().LoadInstallationDeclaredModels(ctx, snap.MachineIDs)
 	thCountByAgent := rt.countPulseAgentThreads(ctx, actor.UserID, contextMode, snap)
 	endedCountByAgent := rt.countPulseEndedSessions(ctx, actor.UserID, contextMode, snap)
 
 	var presences map[int64]ports.SessionPresence
 	if rt.deps.Orchestration != nil && len(snap.AllOpenSessionIDs) > 0 {
-		presences = rt.deps.Orchestration.GetSessionPresences(ctx, snap.AllOpenSessionIDs)
+		presences = httpx.GetSessionPresences(ctx, rt.deps.Ephemeral, snap.AllOpenSessionIDs)
 	}
-	toolOutages := rt.loadActiveToolOutages(ctx, snap.MachineIDs, now)
+	toolOutages := rt.reads().LoadActiveToolOutages(ctx, snap.MachineIDs, now)
 	sessSpaces, sessProjects, callerProject := rt.loadPulseSessionProjects(ctx, actor, snap.AllOpenSessionIDs)
-	deliveryStates := rt.loadAnswerReadings(ctx, snap.AllOpenSessionIDs)
+	deliveryStates := rt.reads().LoadAnswerReadings(ctx, snap.AllOpenSessionIDs)
 	// Space filter. An own session: its project's spaces. Another user's
 	// session: like the Network view, it stays while it takes part in no thread or in
 	// one thread of the visible space.
@@ -165,13 +166,13 @@ func (rt *Router) assemblePulseItems(ctx context.Context, actor domain.Actor, co
 			machOrder = recordPulseMachineAgent(byMachine, machOrder, ar)
 		}
 
-		outage, hasOutage := toolOutages[toolOutageKey{
-			machineID: ar.MachineID,
-			tool:      strings.ToLower(strings.TrimSpace(ar.AgentType)),
+		outage, hasOutage := toolOutages[httpx.ToolOutageKey{
+			MachineID: ar.MachineID,
+			Tool:      strings.ToLower(strings.TrimSpace(ar.AgentType)),
 		}]
 		var discoObj *pulseDisconnectionJSON
 		if hasOutage && isOwned {
-			discoObj = &pulseDisconnectionJSON{Text: outage.Text, Since: nullableTimeStr(outage.Since), Tool: outage.Tool, Machine: outage.Machine}
+			discoObj = &pulseDisconnectionJSON{Text: outage.Text, Since: httpx.NullableTimeStr(outage.Since), Tool: outage.Tool, Machine: outage.Machine}
 		}
 		thCount := thCountByAgent[ar.ID]
 
@@ -211,12 +212,12 @@ func (rt *Router) countPulseAgentThreads(ctx context.Context, userID int64, cont
 		return counts
 	}
 	// The Work / Personal filter: only the threads of the visible context count.
-	var tctx map[int64]threadContext
+	var tctx map[int64]httpx.ThreadContext
 	if contextMode != domain.SpaceKeyAll {
-		tctx = rt.loadThreadContexts(ctx, userID, snap.ThreadIDs)
+		tctx = rt.reads().LoadThreadContexts(ctx, userID, snap.ThreadIDs)
 	}
 	for _, pr := range snap.ThreadPairs {
-		if tctx == nil || domain.SpaceSetVisible(tctx[pr.ThreadID].spaces, contextMode) {
+		if tctx == nil || domain.SpaceSetVisible(tctx[pr.ThreadID].Spaces, contextMode) {
 			counts[pr.AgentID]++
 		}
 	}
@@ -340,9 +341,9 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 		presPtr = &cp
 	}
 	subscription := sctx.deliveryStates[pr.SessionID]
-	answer := sessionAnswer(sctx.now, sessionLiveStateInput{
+	answer := httpx.SessionAnswer(sctx.now, httpx.SessionLiveStateInput{
 		Deliverer: pr.Deliverer, HeartbeatAt: pr.HeartbeatAt, LastSeenAt: &pr.LastSeenAt,
-		Presence: presPtr, HasDisconnection: sctx.hasOutage, DeliveryBlocked: derefStrPtr(pr.DeliveryBlocked),
+		Presence: presPtr, HasDisconnection: sctx.hasOutage, DeliveryBlocked: httpx.DerefStrPtr(pr.DeliveryBlocked),
 		Hibernated: pr.Hibernated, Suspended: subscription.Suspended,
 		CreditPaused: subscription.CreditPaused, CreditPausedUntil: subscription.CreditPausedUntil,
 	})
@@ -364,7 +365,7 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 		pf = extractPulsePresence(presPtr, sctx.isOwned)
 	}
 	sessKeyVal, pidVal, cwdVal := "", (*int)(nil), (*string)(nil)
-	var metricsVal *sessionMetricsView
+	var metricsVal *httpx.SessionMetricsView
 	var delivererVal *string
 	var delivBlockedVal *pulseDeliveryBlockedJSON
 	if sctx.isOwned {
@@ -373,18 +374,18 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 			delivBlockedVal = deliveryBlockedToJSON(pr.DeliveryBlocked, pr.DeliveryBlockedAt)
 			delivererVal = pr.Deliverer
 		}
-		mv := buildSessionMetricsView(sctx.now, SessionMetricsInput{
+		mv := httpx.BuildSessionMetricsView(sctx.now, httpx.SessionMetricsInput{
 			Model: pr.Model, AgentType: sctx.agentType, ContextUsed: pr.ContextUsed, ContextMax: pr.ContextMax,
 			Nature: pr.MetricNature, State: pr.MetricState, Reason: pr.MetricReason,
 			MeasuredAt: pr.MetricMeasuredAt, MeasuredFor: pr.MetricMeasuredFor, InTurn: pf.inTurn,
-			LastSeenAt: &pr.LastSeenAt, DeclaredModels: lookupDeclaredModelsForSession(sctx.declaredModels, sctx.machineID, sctx.agentType),
+			LastSeenAt: &pr.LastSeenAt, DeclaredModels: httpx.LookupDeclaredModelsForSession(sctx.declaredModels, sctx.machineID, sctx.agentType),
 		})
 		metricsVal = &mv
 	}
 	out := pulseSessionJSON{
 		SessionID:       pr.SessionID,
 		Code:            pr.Code,
-		Role:            nullableStrPtr(pr.Role),
+		Role:            httpx.NullableStrPtr(pr.Role),
 		State:           liveState,
 		InTurn:          pf.inTurn,
 		WakeMode:        pr.WakeMode,
@@ -394,7 +395,7 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 		SessionKey:      sessKeyVal,
 		StartedAt:       pr.StartedAt.UTC().Format(time.RFC3339Nano),
 		LastSeenAt:      pr.LastSeenAt.UTC().Format(time.RFC3339Nano),
-		LastPulseAt:     nullableTimeStr(pf.lastPulseAt),
+		LastPulseAt:     httpx.NullableTimeStr(pf.lastPulseAt),
 		PulseState:      pf.pulseState,
 		WaitingUntil:    nil,
 		Deliverer:       delivererVal,
@@ -407,13 +408,13 @@ func buildPulseSessionJSON(pr ports.PulseOpenSessionRow, sctx pulseSessionContex
 		CWD:             cwdVal,
 		Presence:        pf.presVal,
 		PresenceNote:    pf.presNote,
-		PresenceAt:      nullableTimeStr(pf.presAt),
+		PresenceAt:      httpx.NullableTimeStr(pf.presAt),
 		Metrics:         metricsVal,
 		End:             nil,
 		Disconnection:   sctx.discoObj,
 		DeliveryBlocked: delivBlockedVal,
 		Answer:          pulseAnswerFrom(answer),
-		Spaces:          nonNilStrings(sctx.sessSpaces[pr.SessionID].Keys),
+		Spaces:          httpx.NonNilStrings(sctx.sessSpaces[pr.SessionID].Keys),
 		AllSpaces:       sctx.sessSpaces[pr.SessionID].AllSpaces,
 	}
 	if pr.Hibernated {

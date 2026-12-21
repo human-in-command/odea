@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -69,7 +70,7 @@ func parseGuestMessageMeta(rows []ports.GuestMessageMetaRow) map[int64]guestMess
 		case row.Kind == "system":
 			gm.kind = "system"
 			gm.author = "Odea"
-		case isHumanAgentType(row.AgentType):
+		case httpx.IsHumanAgentType(row.AgentType):
 			gm.kind = "human"
 			if row.AgentName != "" {
 				first, size := utf8.DecodeRuneInString(row.AgentName)
@@ -133,26 +134,6 @@ func guestGatewayAccess(event string, raw []byte) *guestAccessResponse {
 	return &guestAccessResponse{Step: string(gw.Step), By: actor.Name, ExpiresOn: expiresOn}
 }
 
-type toolOutageKey struct {
-	machineID int64
-	tool      string
-}
-
-func (rt *Router) loadActiveToolOutages(ctx context.Context, machineIDs []int64, now time.Time) map[toolOutageKey]domain.ToolOutage {
-	out := make(map[toolOutageKey]domain.ToolOutage)
-	if rt.deps.Sessions == nil || len(machineIDs) == 0 {
-		return out
-	}
-	items, err := rt.deps.Sessions.ListActiveToolOutages(ctx, machineIDs, now)
-	if err != nil {
-		return out
-	}
-	for _, item := range items {
-		out[toolOutageKey{machineID: item.MachineID, tool: item.Tool}] = item
-	}
-	return out
-}
-
 func (rt *Router) requestedSessionLevels(ctx context.Context, sessionIDs []int64) map[int64]string {
 	if rt.deps.Sessions == nil || len(sessionIDs) == 0 {
 		return make(map[int64]string)
@@ -167,26 +148,26 @@ func (rt *Router) requestedSessionLevels(ctx context.Context, sessionIDs []int64
 func (rt *Router) handleUICandidatesParity(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	contextMode, err := rt.contextModeParam(r)
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var threadID int64
 	if raw := r.PathValue("thread_id"); raw != "" {
-		threadID, err = parsePositiveID(raw, "thread_id")
+		threadID, err = httpx.ParsePositiveID(raw, "thread_id")
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
 	now := rt.deps.Clock.Now().UTC()
 	sessionsOut := rt.buildCandidateSessionItems(r.Context(), actor.UserID, threadID, now)
 	agentsOut := rt.buildCandidateAgentItems(r.Context(), actor.UserID, threadID)
-	WriteJSON(w, http.StatusOK, candidatesResponse{
+	httpx.WriteJSON(w, http.StatusOK, candidatesResponse{
 		Agents:   keepContextItems(agentsOut, contextMode),
 		Sessions: keepContextItems(sessionsOut, contextMode),
 		ThreadID: threadID,
@@ -214,7 +195,7 @@ func (rt *Router) buildCandidateSessionItems(ctx context.Context, ownerUserID, t
 			addr = handle + " « " + row.Role + " »"
 		}
 		hasDeliverer := row.Deliverer != nil && strings.TrimSpace(*row.Deliverer) != "" && row.HeartbeatAt != nil && now.Sub(*row.HeartbeatAt) <= domain.ConnectorPulseWindow
-		warningCode := sessionWarningCodePtr(domain.SessionWarningInput{
+		warningCode := httpx.SessionWarningCodePtr(domain.SessionWarningInput{
 			Owned:        true,
 			Hibernated:   row.Hibernated,
 			HasDeliverer: hasDeliverer,
@@ -223,14 +204,14 @@ func (rt *Router) buildCandidateSessionItems(ctx context.Context, ownerUserID, t
 		sessionsOut = append(sessionsOut, candidateSessionItem{
 			Address: addr, AgentType: row.AgentType, DisplayName: dName, Handle: handle,
 			Machine: row.MachineName, Model: row.Model, Name: row.AgentName, Ref: handle + "#" + row.Code,
-			Repo: row.Repo, SessionCode: row.Code, SessionID: row.ID, SessionRole: nullableStrPtr(row.Role),
+			Repo: row.Repo, SessionCode: row.Code, SessionID: row.ID, SessionRole: httpx.NullableStrPtr(row.Role),
 			WarningCode: warningCode,
 		})
 	}
 	if len(sessionIDs) > 0 {
 		sessSpaces := rt.loadSessionSpaces(ctx, ownerUserID, sessionIDs)
 		for i := range sessionsOut {
-			sessionsOut[i].setSpaces(sessSpaces[sessionsOut[i].SessionID])
+			sessionsOut[i].SetSpaces(sessSpaces[sessionsOut[i].SessionID])
 		}
 	}
 	return sessionsOut
@@ -260,7 +241,7 @@ func (rt *Router) buildCandidateAgentItems(ctx context.Context, ownerUserID, thr
 		handle := row.AgentName + "@" + row.MachineName
 		var unavailableCode *string
 		if !app.CanSpawnToolOnMachine(row.AgentType, spawnableByMachine[row.MachineID]) {
-			unavailableCode = ptrOf(string(domain.NoticeNoOpenOrSpawn))
+			unavailableCode = httpx.PtrOf(string(domain.NoticeNoOpenOrSpawn))
 		}
 		agentsOut = append(agentsOut, candidateAgentItem{
 			Address: handle, AgentType: row.AgentType, Handle: handle,
@@ -283,6 +264,6 @@ func (rt *Router) attachCandidateAgentSpaces(ctx context.Context, ownerUserID in
 				set = domain.SpaceSet{Keys: domain.UnionSpaceKeys([][]string{p.Spaces}), AllSpaces: p.AllSpaces}
 			}
 		}
-		agentsOut[i].setSpaces(set)
+		agentsOut[i].SetSpaces(set)
 	}
 }

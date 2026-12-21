@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -24,20 +25,20 @@ type activityMachineJSON struct {
 }
 
 type activitySessionJSON struct {
-	ID            int64                 `json:"id"`
-	Code          string                `json:"code"`
-	Role          *string               `json:"role"`
-	Agent         string                `json:"agent"`
-	Tool          string                `json:"tool"`
-	Repo          string                `json:"repo"`
-	Spaces        []string              `json:"spaces"`
-	AllSpaces     bool                  `json:"all_spaces"`
-	Activity      *sessionActivityView  `json:"activity"`
-	Tokens        *activityTokensJSON   `json:"tokens"`
-	InTurn        bool                  `json:"in_turn"`
-	LastMessageAt *string               `json:"last_message_at"`
-	LastHour      *activityLastHourJSON `json:"last_hour"`
-	WhyNot        *activityWhyNotJSON   `json:"why_not,omitempty"`
+	ID            int64                      `json:"id"`
+	Code          string                     `json:"code"`
+	Role          *string                    `json:"role"`
+	Agent         string                     `json:"agent"`
+	Tool          string                     `json:"tool"`
+	Repo          string                     `json:"repo"`
+	Spaces        []string                   `json:"spaces"`
+	AllSpaces     bool                       `json:"all_spaces"`
+	Activity      *httpx.SessionActivityView `json:"activity"`
+	Tokens        *activityTokensJSON        `json:"tokens"`
+	InTurn        bool                       `json:"in_turn"`
+	LastMessageAt *string                    `json:"last_message_at"`
+	LastHour      *activityLastHourJSON      `json:"last_hour"`
+	WhyNot        *activityWhyNotJSON        `json:"why_not,omitempty"`
 }
 
 type activityTokensJSON struct {
@@ -97,10 +98,10 @@ type activityHistorySliceJSON struct {
 }
 
 func (rt *Router) handleActivityParity(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	contextMode, err := rt.contextModeParam(r)
+	actor, _ := httpx.ActorFromContext(r.Context())
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
@@ -108,11 +109,11 @@ func (rt *Router) handleActivityParity(w http.ResponseWriter, r *http.Request) {
 	byMachine := make(map[string][]activitySessionJSON)
 	machOrder := make([]string, 0)
 
-	if rt.deps.DB != nil && rt.deps.Sessions != nil {
+	if rt.deps.DBReady && rt.deps.Sessions != nil {
 		if snap, err := rt.deps.Sessions.GetActivitySnapshot(r.Context(), actor, machineFilter, now); err == nil {
 			var presences map[int64]ports.SessionPresence
 			if rt.deps.Orchestration != nil && len(snap.SessionIDs) > 0 {
-				presences = rt.deps.Orchestration.GetSessionPresences(r.Context(), snap.SessionIDs)
+				presences = httpx.GetSessionPresences(r.Context(), rt.deps.Ephemeral, snap.SessionIDs)
 			}
 			sessSpaces := rt.loadSessionSpaces(r.Context(), actor.UserID, snap.SessionIDs)
 
@@ -142,7 +143,7 @@ func (rt *Router) handleActivityParity(w http.ResponseWriter, r *http.Request) {
 			Sessions: byMachine[mach],
 		})
 	}
-	WriteJSON(w, http.StatusOK, activityResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, activityResponseJSON{
 		Now:            now.Format(time.RFC3339Nano),
 		Machines:       machinesOut,
 		WorkingThreads: rt.visibleWorkingThreadsJSON(r.Context(), actor),
@@ -166,7 +167,7 @@ func buildActivitySessionEntry(
 		cp := p
 		presPtr = &cp
 	}
-	actObj, inTurn := buildSessionActivityView(now, nil, presPtr, ar.CapabilitiesRaw)
+	actObj, inTurn := httpx.BuildSessionActivityView(now, nil, presPtr, ar.CapabilitiesRaw)
 
 	var lastMsgPtr *time.Time
 	if ts, ok := lastMessages[ar.SessionID]; ok {
@@ -177,16 +178,16 @@ func buildActivitySessionEntry(
 	entry := activitySessionJSON{
 		ID:            ar.SessionID,
 		Code:          ar.Code,
-		Role:          nullableStrPtr(ar.Role),
+		Role:          httpx.NullableStrPtr(ar.Role),
 		Agent:         ar.AgentName,
 		Tool:          ar.AgentType,
 		Repo:          repoVal,
-		Spaces:        nonNilStrings(spaces.Keys),
+		Spaces:        httpx.NonNilStrings(spaces.Keys),
 		AllSpaces:     spaces.AllSpaces,
 		Activity:      actObj,
 		Tokens:        buildActivityTokensJSON(ar, isOwned),
 		InTurn:        inTurn,
-		LastMessageAt: nullableTimeStr(lastMsgPtr),
+		LastMessageAt: httpx.NullableTimeStr(lastMsgPtr),
 		LastHour:      buildActivityLastHourJSON(ar.SessionID, isOwned, hourMap),
 	}
 	if isOwned {
@@ -236,26 +237,26 @@ func buildActivityLastHourJSON(sessionID int64, isOwned bool, hourMap map[int64]
 }
 func buildActivityWhyNotJSON(capsRaw []byte) activityWhyNotJSON {
 	var whyNot activityWhyNotJSON
-	if r := extractCapabilityMissingReason(capsRaw, "odea/session.activity.read"); r != "" {
+	if r := httpx.ExtractCapabilityMissingReason(capsRaw, "odea/session.activity.read"); r != "" {
 		whyNot.Activity = r
 	}
-	if r := extractCapabilityMissingReason(capsRaw, "odea/session.tokens.read"); r != "" {
+	if r := httpx.ExtractCapabilityMissingReason(capsRaw, "odea/session.tokens.read"); r != "" {
 		whyNot.Tokens = r
 	}
 	return whyNot
 }
 func (rt *Router) handleActivityHistoryParity(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	contextMode, err := rt.contextModeParam(r)
+	actor, _ := httpx.ActorFromContext(r.Context())
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
 
 	sinceMin, stepMin, machineFilter, err := parseActivityHistoryParams(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -263,10 +264,10 @@ func (rt *Router) handleActivityHistoryParity(w http.ResponseWriter, r *http.Req
 	startStr := baseStart.Format("2006-01-02T15:04Z")
 
 	sessionsOut := make([]activityHistorySessionJSON, 0)
-	if rt.deps.DB != nil && rt.deps.Sessions != nil {
+	if rt.deps.DBReady && rt.deps.Sessions != nil {
 		histSessions, gotStart, err := rt.deps.Sessions.GetActivityHistory(r.Context(), actor, machineFilter, sinceMin, stepMin, now)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		startStr = gotStart.Format("2006-01-02T15:04Z")
@@ -290,7 +291,7 @@ func (rt *Router) handleActivityHistoryParity(w http.ResponseWriter, r *http.Req
 		}
 	}
 
-	WriteJSON(w, http.StatusOK, activityHistoryResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, activityHistoryResponseJSON{
 		Now:      now.Format(time.RFC3339Nano),
 		Start:    startStr,
 		StepMin:  stepMin,
@@ -357,7 +358,7 @@ func buildActivityHistorySessionJSON(hs app.ActivityHistorySession, baseStart ti
 	return activityHistorySessionJSON{
 		ID:      hs.ID,
 		Code:    hs.Code,
-		Role:    nullableStrPtr(hs.Role),
+		Role:    httpx.NullableStrPtr(hs.Role),
 		Agent:   hs.Agent,
 		Tool:    hs.Tool,
 		Machine: hs.Machine,

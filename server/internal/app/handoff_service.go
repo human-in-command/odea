@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -257,7 +258,7 @@ func (s *OrchestrationService) prepareHandoffLaunch(
 	sess domain.SessionDetail,
 	in RequestHandoffInput,
 ) (preparedHandoff, error) {
-	currentTool := inferSessionTool(sess.Adapter, sess.AgentType)
+	currentTool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
 	rawReqTool := strings.TrimSpace(in.Tool)
 	if strings.EqualFold(rawReqTool, "auto") {
 		rawReqTool = ""
@@ -420,8 +421,8 @@ func (s *OrchestrationService) finishOldSession(
 			_ = s.repo.SetHandoffPendingEnd(ctx, handoff.ID, now)
 			return
 		}
-		tool := inferSessionTool(oldSess.Adapter, oldSess.AgentType)
-		paramsJSON, paramsErr := marshalTerminateActionParams(terminatePayloadInput{
+		tool := domain.InferSessionTool(oldSess.Adapter, oldSess.AgentType)
+		paramsJSON, paramsErr := shared.MarshalTerminateActionParams(shared.TerminatePayloadInput{
 			MachineID:  oldSess.MachineID,
 			SessionID:  oldSess.ID,
 			Tool:       tool,

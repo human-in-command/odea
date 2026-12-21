@@ -1,5 +1,7 @@
 package main
 
+import "odea/server/internal/adapters/httpapi/httpx"
+
 import (
 	"context"
 	"fmt"
@@ -244,7 +246,7 @@ func newWorkerConfig(cfg config) app.WorkerConfig {
 // workerParts groups the worker service with what the router also needs.
 type workerParts struct {
 	svc       *app.WorkerService
-	metrics   *httpapi.Metrics
+	metrics   *httpx.Metrics
 	incidents *app.IncidentService
 }
 
@@ -254,9 +256,9 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 	workerSvc.SetWarmHibernateOrchestrator(svcs.orchestration)
 	workerSvc.SetExpiredHandoffRescuer(svcs.orchestration)
 
-	metrics := httpapi.NewMetrics(func() httpapi.DBPoolStats {
+	metrics := httpx.NewMetrics(func() httpx.DBPoolStats {
 		ps := pool.Stat()
-		return httpapi.DBPoolStats{
+		return httpx.DBPoolStats{
 			AcquiredConns: ps.AcquiredConns(),
 			IdleConns:     ps.IdleConns(),
 			TotalConns:    ps.TotalConns(),
@@ -314,7 +316,7 @@ func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clo
 		Metrics:          worker.metrics,
 		ShutdownCtx:      runCtx,
 		ReadyCheck:       func(checkCtx context.Context) error { return pool.Ping(checkCtx) },
-		DB:               pool,
+		DBReady:          pool != nil,
 		Auth:             svcs.auth,
 		Enrollment:       svcs.enrollment,
 		Machines:         svcs.machines,

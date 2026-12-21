@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -45,7 +46,7 @@ func (s *OrchestrationService) inheritedSetup(ctx context.Context, sess domain.S
 		}
 	}
 	// The level of the launch holds while the session runs the model of that launch.
-	level = domain.LaunchLevelKept(inferSessionTool(sess.Adapter, sess.AgentType), model, reasoning, launchParams)
+	level = domain.LaunchLevelKept(domain.InferSessionTool(sess.Adapter, sess.AgentType), model, reasoning, launchParams)
 	return model, reasoning, level, depth, prevSpawnParams
 }
 
@@ -54,7 +55,7 @@ func (s *OrchestrationService) inheritedSetup(ctx context.Context, sess domain.S
 // the running model when the launch had none). It arbitrates nothing and refuses
 // nothing: a sleep costs nothing, and the wake-up arbitrates at that level.
 func (s *OrchestrationService) keptSetupHandoff(ctx context.Context, sess domain.SessionDetail) preparedHandoff {
-	tool := inferSessionTool(sess.Adapter, sess.AgentType)
+	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
 	model, reasoning, level, depth, prevSpawnParams := s.inheritedSetup(ctx, sess)
 	if level == "" {
 		levelChoices, levelLegacy := s.levelConfigOf(ctx, sess.OwnerUserID)
@@ -239,7 +240,7 @@ func (s *OrchestrationService) wakeLevelForHandoff(ctx context.Context, sess dom
 	}
 	tool := strings.TrimSpace(storedTool)
 	if tool == "" {
-		tool = inferSessionTool(sess.Adapter, sess.AgentType)
+		tool = domain.InferSessionTool(sess.Adapter, sess.AgentType)
 	}
 	model := strings.TrimSpace(storedModel)
 	reasoning := strings.TrimSpace(storedReasoning)
@@ -308,7 +309,7 @@ func (s *OrchestrationService) wakeSetup(
 		prep.LaunchChoice = domain.ChoiceOfMap(handoffParams)
 	}
 	if prep.LevelFallback == nil {
-		prep.LevelFallback = levelFallbackOf(handoffParams)
+		prep.LevelFallback = shared.LevelFallbackOf(handoffParams)
 		if prep.Choice != nil {
 			prep.Choice.Fallback = prep.LevelFallback
 		}

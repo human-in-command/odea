@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -86,7 +87,7 @@ func (s *OrchestrationService) checkHandoffAttachmentGuard(txCtx context.Context
 		return false, nil
 	}
 	// The tool the successor was really launched with, not the stored request.
-	expectedTool := domain.LaunchedToolChange(launchParams, inferSessionTool(oldSess.Adapter, oldSess.AgentType))
+	expectedTool := domain.LaunchedToolChange(launchParams, domain.InferSessionTool(oldSess.Adapter, oldSess.AgentType))
 	reason := domain.CheckHandoffAttachment(
 		oldSess.AgentID, sess.AgentID,
 		oldSess.MachineID, sess.MachineID,
@@ -221,7 +222,7 @@ func (s *OrchestrationService) DepositHandoffNote(ctx context.Context, actor dom
 		"handoff_id": updatedHandoff.ID,
 	})
 	ownerID := sess.OwnerUserID
-	recordHandoffNoteConduct(ctx, s.conductRepo, s.logger, trimmed, sess.AgentID, sess.ID, &ownerID, now)
+	shared.RecordHandoffNoteConduct(ctx, s.conductRepo, s.logger, trimmed, sess.AgentID, sess.ID, &ownerID, now)
 	return updatedHandoff, launchAction, nil
 }
 
@@ -319,7 +320,7 @@ func (s *OrchestrationService) depositHibernateHandoffNote(ctx context.Context, 
 	}
 	s.publishHandoffStageLines(ctx, updatedHandoff.ID, stageLines, now)
 	ownerID := sess.OwnerUserID
-	recordHandoffNoteConduct(ctx, s.conductRepo, s.logger, trimmed, sess.AgentID, sess.ID, &ownerID, now)
+	shared.RecordHandoffNoteConduct(ctx, s.conductRepo, s.logger, trimmed, sess.AgentID, sess.ID, &ownerID, now)
 	termAct, termErr := s.terminateSessionWithReason(ctx, actor, sess.ID, "Warm hibernation: handoff note deposited.", apiv3.SessionEndHibernated)
 	if termErr != nil {
 		var domErr *domain.Refusal
@@ -364,7 +365,7 @@ func (s *OrchestrationService) prepareHandoffDepositLaunch(ctx context.Context, 
 			Depth:     1,
 		}
 		if prep.Tool == "" {
-			prep.Tool = inferSessionTool(sess.Adapter, sess.AgentType)
+			prep.Tool = domain.InferSessionTool(sess.Adapter, sess.AgentType)
 		}
 		// The data marks hold whatever made the preparation fail.
 		project, err := s.loadHandoffProject(ctx, sess)
@@ -389,7 +390,7 @@ func (s *OrchestrationService) prepareHandoffDepositLaunch(ctx context.Context, 
 	}
 	if !rearbitrated {
 		// The level was arbitrated at the request: what it said then still holds.
-		prep.LevelFallback = levelFallbackOf(handoffParams)
+		prep.LevelFallback = shared.LevelFallbackOf(handoffParams)
 		if prep.Choice != nil {
 			prep.Choice.Fallback = prep.LevelFallback
 		}

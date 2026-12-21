@@ -102,7 +102,7 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Version:    "test-secrets",
-		DB:         pool,
+		DBReady:    true,
 		Clock:      clk,
 		Logger:     logger,
 		Auth:       authSvc,

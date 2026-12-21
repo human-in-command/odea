@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -108,45 +109,45 @@ type requestRow struct {
 }
 
 func (rt *Router) handleGetRequest(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
-		WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
+		httpx.WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
 	if !rt.requireMessagingService(w, r) {
 		return
 	}
-	messageID, err := parsePositiveID(r.PathValue("message_id"), "message_id")
+	messageID, err := httpx.ParsePositiveID(r.PathValue("message_id"), "message_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	row, err := rt.loadRequestRow(r.Context(), messageID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadThreadForDeckAction(r.Context(), actor, row.threadID, false); err != nil {
 		var ref *domain.Refusal
 		if errors.As(err, &ref) && (ref.Status == http.StatusNotFound || ref.Status == http.StatusForbidden) {
-			WriteError(w, r, rt.deps.Logger, requestNotFound(messageID))
+			httpx.WriteError(w, r, rt.deps.Logger, requestNotFound(messageID))
 			return
 		}
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if err := rt.checkRequestReadable(r.Context(), actor, row.threadID, messageID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	statuses, err := rt.loadRequestStatuses(r.Context(), messageID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	detail := buildRequestDetail(messageID, row, statuses)
-	namer := rt.agentNamerFor(r.Context(), actor.UserID, requestAgentIDs(detail)...)
-	WriteJSON(w, http.StatusOK, maskRequestDetail(detail, namer))
+	namer := rt.reads().AgentNamerFor(r.Context(), actor.UserID, requestAgentIDs(detail)...)
+	httpx.WriteJSON(w, http.StatusOK, maskRequestDetail(detail, namer))
 }
 
 func requestNotFound(messageID int64) error {
@@ -228,13 +229,13 @@ func (rt *Router) loadRequestStatuses(ctx context.Context, messageID int64) (req
 		line := formatRequestStatusLine(recipient, string(state), r.EtaMinutes, r.Result)
 		lines = append(lines, line)
 		out.Statuses = append(out.Statuses, requestStatusResponse{
-			DoneAt:     optionalTimeString(r.DoneAt),
+			DoneAt:     httpx.OptionalTimeString(r.DoneAt),
 			EtaMinutes: r.EtaMinutes,
 			Line:       line,
-			ReceivedAt: optionalTimeString(r.ReceivedAt),
+			ReceivedAt: httpx.OptionalTimeString(r.ReceivedAt),
 			Recipient:  recipient,
 			Result:     r.Result,
-			StartedAt:  optionalTimeString(r.StartedAt),
+			StartedAt:  httpx.OptionalTimeString(r.StartedAt),
 			State:      state,
 			agentID:    r.AgentID,
 		})
@@ -375,7 +376,7 @@ func requestAgentIDs(d requestDetailResponse) []int64 {
 // maskRequestDetail (pure): the request as the viewer may read it — the author, the
 // recipients and the author of the answer shown by their public name when they belong to
 // someone else (no machine, no session).
-func maskRequestDetail(d requestDetailResponse, name agentNamer) requestDetailResponse {
+func maskRequestDetail(d requestDetailResponse, name httpx.AgentNamer) requestDetailResponse {
 	d.Author = maskRequestIdentity(d.Author, name)
 	if d.Answer != nil {
 		a := *d.Answer
@@ -386,7 +387,7 @@ func maskRequestDetail(d requestDetailResponse, name agentNamer) requestDetailRe
 	return d
 }
 
-func maskRequestIdentity(id *requestIdentityResponse, name agentNamer) *requestIdentityResponse {
+func maskRequestIdentity(id *requestIdentityResponse, name httpx.AgentNamer) *requestIdentityResponse {
 	if id == nil {
 		return nil
 	}
@@ -399,7 +400,7 @@ func maskRequestIdentity(id *requestIdentityResponse, name agentNamer) *requestI
 	return &out
 }
 
-func maskRequestStatuses(s requestStatusesResponse, name agentNamer) requestStatusesResponse {
+func maskRequestStatuses(s requestStatusesResponse, name httpx.AgentNamer) requestStatusesResponse {
 	masked := make([]requestStatusResponse, len(s.Statuses))
 	lines := make([]string, len(s.Statuses))
 	for i, st := range s.Statuses {

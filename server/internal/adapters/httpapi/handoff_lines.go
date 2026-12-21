@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -47,7 +48,7 @@ func (rt *Router) shareHandoffLines(ctx context.Context, viewerUserID int64, ite
 			if err != nil {
 				continue
 			}
-			l.item.EventData = servedEventData(canonicalRawJSON(b))
+			l.item.EventData = httpx.ServedEventData(httpx.CanonicalRawJSON(b))
 		}
 	}
 }

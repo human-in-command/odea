@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -25,7 +26,7 @@ func TestSetInterfaceCookie_HTTPSAndHTTP(t *testing.T) {
 	// HTTP request sets odea_interface without Secure.
 	recHTTP := httptest.NewRecorder()
 	reqHTTP := httptest.NewRequest(http.MethodPost, "http://192.168.1.10:8080/api/v3/ui/login", nil)
-	setInterfaceCookie(recHTTP, reqHTTP, "tok-http", exp)
+	httpx.SetInterfaceCookie(recHTTP, reqHTTP, "tok-http", exp)
 	cookiesHTTP := recHTTP.Result().Cookies()
 	if len(cookiesHTTP) != 1 || cookiesHTTP[0].Name != "odea_interface" || cookiesHTTP[0].Secure {
 		t.Fatalf("unexpected HTTP cookies: %+v", cookiesHTTP)
@@ -35,7 +36,7 @@ func TestSetInterfaceCookie_HTTPSAndHTTP(t *testing.T) {
 	recHTTPS := httptest.NewRecorder()
 	reqHTTPS := httptest.NewRequest(http.MethodPost, "http://odea.example.com/api/v3/ui/login", nil)
 	reqHTTPS.Header.Set("X-Forwarded-Proto", "https")
-	setInterfaceCookie(recHTTPS, reqHTTPS, "tok-https", exp)
+	httpx.SetInterfaceCookie(recHTTPS, reqHTTPS, "tok-https", exp)
 	cookiesHTTPS := recHTTPS.Result().Cookies()
 	if len(cookiesHTTPS) != 1 || cookiesHTTPS[0].Name != "__Host-odea_interface" || !cookiesHTTPS[0].Secure || cookiesHTTPS[0].Path != "/" {
 		t.Fatalf("unexpected HTTPS cookies: %+v", cookiesHTTPS)
@@ -124,7 +125,7 @@ func TestPasskeyRegisterOptions_UserHandleFormat(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodPost, "http://localhost:8080/api/v3/ui/passkeys/options", bytes.NewBufferString(`{"label":"Test"}`))
 	req.Host = "localhost:8080"
-	ctx := context.WithValue(req.Context(), actorContextKey{}, domain.Actor{
+	ctx := context.WithValue(req.Context(), httpx.ActorContextKey{}, domain.Actor{
 		Kind:      domain.ActorOperator,
 		UserID:    42,
 		UserLogin: "alice",

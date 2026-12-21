@@ -17,6 +17,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -57,10 +58,11 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     ephemeral,
 		Version:       "test",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		EventBus:      bus,
 		Auth:          authSvc,
 		Enrollment:    enrollSvc,
@@ -138,7 +140,7 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO ui_sessions (token_hash, user_id, short_code, created_at, expires_at)
 			VALUES ($1, $2, FALSE, $3, $4)
-		`, app.SHA256Hex(u.tok), u.id, now, now.Add(24*time.Hour)); err != nil {
+		`, shared.SHA256Hex(u.tok), u.id, now, now.Add(24*time.Hour)); err != nil {
 			t.Fatalf("seed ui_session: %v", err)
 		}
 	}
@@ -223,7 +225,7 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 			INSERT INTO attachments (thread_id, message_id, name, content_type, size_bytes, sha256, object_key, created_by, created_at)
 			VALUES ($1, $2, 'leaked.txt', 'text/plain', 11, $3, $4, $5, $6)
 			RETURNING id
-		`, threadID, carrierMsgID, app.SHA256Hex("secret-data"), blobKey, workerAgentID, now).Scan(&attID); err != nil {
+		`, threadID, carrierMsgID, shared.SHA256Hex("secret-data"), blobKey, workerAgentID, now).Scan(&attID); err != nil {
 			t.Fatalf("seed attachment: %v", err)
 		}
 		if err := pool.QueryRow(ctx, `

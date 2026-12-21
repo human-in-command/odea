@@ -43,7 +43,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 		Version:       "test-task-worker",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

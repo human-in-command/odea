@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -11,12 +12,12 @@ import (
 // hidesWakeupSetter tells whether the one who set the wakeup is a foreign agent
 // whose name the viewer must not see.
 func hidesWakeupSetter(rw ports.RawThreadWakeup, viewerUserID int64) bool {
-	return isForeignOwner(viewerUserID, rw.SetByOwnerID) && !domain.IsHumanAgentType(rw.SetByType) && !domain.IsGuestAgentType(rw.SetByType)
+	return httpx.IsForeignOwner(viewerUserID, rw.SetByOwnerID) && !domain.IsHumanAgentType(rw.SetByType) && !domain.IsGuestAgentType(rw.SetByType)
 }
 
 // loadThreadWakeups loads the wakeups of a thread, split into the active ones
 // and the ended ones.
-func (rt *Router) loadThreadWakeups(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]agentIdentityRow) (active, ended []threadWakeupResponse) {
+func (rt *Router) loadThreadWakeups(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]httpx.AgentIdentityRow) (active, ended []threadWakeupResponse) {
 	active = make([]threadWakeupResponse, 0)
 	ended = make([]threadWakeupResponse, 0)
 	if rt.deps.Messaging == nil {
@@ -35,7 +36,7 @@ func (rt *Router) loadThreadWakeups(ctx context.Context, actor domain.Actor, thr
 			}
 		}
 	}
-	wakePubNames := rt.resolvePublicAgentNames(ctx, foreignWakeAgentIDs, nil)
+	wakePubNames := rt.reads().ResolvePublicAgentNames(ctx, foreignWakeAgentIDs, nil)
 	for _, rw := range rawWakes {
 		w := rawWakeupToJSON(rw, actor.UserID, nowWake, agentsMap, wakePubNames, rt.deps.Location)
 		if rw.State == "active" {
@@ -49,12 +50,12 @@ func (rt *Router) loadThreadWakeups(ctx context.Context, actor domain.Actor, thr
 
 // rawWakeupToJSON renders a wakeup for the viewer: the name of a foreign agent
 // that set it is replaced by its public one, and its session is hidden.
-func rawWakeupToJSON(rw ports.RawThreadWakeup, viewerUserID int64, now time.Time, agentsMap map[int64]agentIdentityRow, pubNames map[int64]domain.PublicAgentName, loc *time.Location) threadWakeupResponse {
+func rawWakeupToJSON(rw ports.RawThreadWakeup, viewerUserID int64, now time.Time, agentsMap map[int64]httpx.AgentIdentityRow, pubNames map[int64]domain.PublicAgentName, loc *time.Location) threadWakeupResponse {
 	setBy := rw.SetBy
 	setBySess := rw.SetBySess
 	if hidesWakeupSetter(rw, viewerUserID) {
 		if ident, ok := agentsMap[rw.SetByAgentID]; ok {
-			setBy = ident.publicNameForForeign()
+			setBy = ident.PublicNameForForeign()
 		} else if pn, ok := pubNames[rw.SetByAgentID]; ok {
 			setBy = pn.Name
 		} else {
@@ -68,30 +69,30 @@ func rawWakeupToJSON(rw ports.RawThreadWakeup, viewerUserID int64, now time.Time
 	pres := buildWakeupPresentation(now, rw.FirstAt, rw.EndsAt, rw.IntervalSec, rw.Days, rw.NextAt, rw.FinishedAt, loc)
 	var lastDeliveredAt *string
 	if rw.LastAt != nil && rw.LastDeliveredCount != nil && *rw.LastDeliveredCount > 0 {
-		lastDeliveredAt = ptrOf(rw.LastAt.UTC().Format(time.RFC3339Nano))
+		lastDeliveredAt = httpx.PtrOf(rw.LastAt.UTC().Format(time.RFC3339Nano))
 	}
 	return threadWakeupResponse{
 		Body:               rw.Body,
 		Cadence:            pres.Cadence,
-		Days:               nullableStrPtr(rw.Days),
+		Days:               httpx.NullableStrPtr(rw.Days),
 		EndLabel:           pres.EndLabel,
 		EndReason:          rw.EndReason,
 		EndsAt:             rw.EndsAt.UTC().Format(time.RFC3339Nano),
-		FinishedAt:         nullableTimeStr(rw.FinishedAt),
+		FinishedAt:         httpx.NullableTimeStr(rw.FinishedAt),
 		FinishedLabel:      pres.FinishedLabel,
 		FireCount:          rw.FireCount,
 		FirstAtTime:        rw.FirstAt.UTC().Format(time.RFC3339Nano),
 		IntervalSeconds:    rw.IntervalSec,
-		LastAtTime:         nullableTimeStr(rw.LastAt),
+		LastAtTime:         httpx.NullableTimeStr(rw.LastAt),
 		LastDeliveredAt:    lastDeliveredAt,
 		LastDeliveredCount: rw.LastDeliveredCount,
 		MaxFires:           pres.MaxTimes,
 		MaxTimes:           pres.MaxTimes,
-		NextAt:             nullableTimeStr(rw.NextAt),
+		NextAt:             httpx.NullableTimeStr(rw.NextAt),
 		NextLabel:          pres.NextLabel,
 		Number:             rw.Number,
-		SetBy:              nullableStrPtr(setBy),
-		SetBySession:       nullableStrPtr(setBySess),
+		SetBy:              httpx.NullableStrPtr(setBy),
+		SetBySession:       httpx.NullableStrPtr(setBySess),
 		SetOn:              rw.SetAt.UTC().Format(time.RFC3339Nano),
 		State:              domain.WakeupState(rw.State),
 		ThreadID:           rw.ThreadID,

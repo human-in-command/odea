@@ -47,7 +47,7 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 		Version:       "test-levels",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

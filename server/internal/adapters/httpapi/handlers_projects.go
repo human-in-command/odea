@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -68,33 +69,33 @@ func (rt *Router) registerProjectRoutes() {
 }
 
 func (rt *Router) handleListForgeAliases(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if actor.UserID <= 0 || actor.Kind == domain.ActorGateway {
-		WriteJSON(w, http.StatusOK, forgeAliasesPayload{Items: make([]forgeAliasJSON, 0)})
+		httpx.WriteJSON(w, http.StatusOK, forgeAliasesPayload{Items: make([]forgeAliasJSON, 0)})
 		return
 	}
 	if actor.Kind == domain.ActorSession && actor.SessionID > 0 && rt.deps.Projects != nil {
 		isLiaison, err := rt.deps.Projects.IsSessionLiaison(r.Context(), actor.SessionID)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("check liaison session: %w", err))
+			httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("check liaison session: %w", err))
 			return
 		}
 		if isLiaison {
-			WriteJSON(w, http.StatusOK, forgeAliasesPayload{Items: make([]forgeAliasJSON, 0)})
+			httpx.WriteJSON(w, http.StatusOK, forgeAliasesPayload{Items: make([]forgeAliasJSON, 0)})
 			return
 		}
 	}
 	items, err := rt.listForgeAliasesForOwner(r.Context(), actor.UserID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("list forge aliases: %w", err))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("list forge aliases: %w", err))
 		return
 	}
-	WriteJSON(w, http.StatusOK, forgeAliasesPayload{Items: items})
+	httpx.WriteJSON(w, http.StatusOK, forgeAliasesPayload{Items: items})
 }
 
 func (rt *Router) requireProjectsService(w http.ResponseWriter, r *http.Request) bool {
 	if rt.deps.Projects == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("projects service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("projects service not configured"))
 		return false
 	}
 	return true
@@ -104,17 +105,17 @@ func (rt *Router) handleListProjects(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
-	contextMode, err := rt.contextModeParam(r)
+	actor, _ := httpx.ActorFromContext(r.Context())
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	q := r.URL.Query().Get("q")
 	status := r.URL.Query().Get("status")
 	res, err := rt.deps.Projects.ListProjects(r.Context(), actor, q, status)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]projectViewJSON, 0, len(res.Items))
@@ -170,14 +171,14 @@ func (rt *Router) handleListProjects(w http.ResponseWriter, r *http.Request) {
 	if res.ConfidentialityNotice != "" {
 		payload.ConfidentialityNotice = res.ConfidentialityNotice
 	}
-	WriteJSON(w, http.StatusOK, payload)
+	httpx.WriteJSON(w, http.StatusOK, payload)
 }
 
 func (rt *Router) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		DisplayName string   `json:"display_name"`
 		Remote      string   `json:"remote"`
@@ -188,8 +189,8 @@ func (rt *Router) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		Spaces      []string `json:"spaces"`
 		AllSpaces   bool     `json:"all_spaces"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	view, err := rt.deps.Projects.CreateProject(r.Context(), actor, app.CreateProjectInput{
@@ -203,46 +204,46 @@ func (rt *Router) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 		AllSpaces:   body.AllSpaces,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, projectViewToJSON(view))
+	httpx.WriteJSON(w, http.StatusCreated, projectViewToJSON(view))
 }
 
 func (rt *Router) handleGetProject(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
-	repoID, err := parsePositiveID(r.PathValue("repo_id"), "repo_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	view, err := rt.deps.Projects.GetProject(r.Context(), actor, repoID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
 }
 
 func (rt *Router) handleGetProjectByNameQuery(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	name := strings.TrimSpace(r.URL.Query().Get("name"))
 	if name == "" {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "name query parameter is required.", "Pass ?name=<display_name>."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "name query parameter is required.", "Pass ?name=<display_name>."))
 		return
 	}
 	view, err := rt.deps.Projects.GetProjectByName(r.Context(), actor, name)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
 }
 
 func (rt *Router) handleGetProjectSub(w http.ResponseWriter, r *http.Request) {
@@ -252,13 +253,13 @@ func (rt *Router) handleGetProjectSub(w http.ResponseWriter, r *http.Request) {
 		if !rt.requireProjectsService(w, r) {
 			return
 		}
-		actor, _ := ActorFromContext(r.Context())
+		actor, _ := httpx.ActorFromContext(r.Context())
 		view, err := rt.deps.Projects.GetProjectByName(r.Context(), actor, strings.TrimSpace(sub))
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
-		WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+		httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
 		return
 	}
 	if sub == "versions" {
@@ -272,26 +273,26 @@ func (rt *Router) handleWhoHandles(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	topic := r.URL.Query().Get("topic")
 	res, err := rt.deps.Projects.WhoHandles(r.Context(), actor, topic)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, res)
+	httpx.WriteJSON(w, http.StatusOK, res)
 }
 
 func (rt *Router) handleProjectsSummary(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	status := r.URL.Query().Get("status")
 	machine := r.URL.Query().Get("machine")
 	items, err := rt.deps.Projects.ProjectsSummary(r.Context(), actor, status, machine)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	out := make([]projectSummaryJSON, 0, len(items))
@@ -303,24 +304,24 @@ func (rt *Router) handleProjectsSummary(w http.ResponseWriter, r *http.Request) 
 		out = append(out, projectSummaryJSON{
 			ID:              it.ID,
 			CanonicalKey:    it.CanonicalKey,
-			KeyAliases:      nonNilStrings(it.KeyAliases),
+			KeyAliases:      httpx.NonNilStrings(it.KeyAliases),
 			DisplayName:     it.DisplayName,
 			Title:           it.Title,
 			Mission:         it.Mission,
 			Status:          domain.ProjectStatus(it.Status),
 			ProjectKey:      it.ProjectKey,
 			CurrentVersion:  it.CurrentVersion,
-			ModifiedAt:      nullableTimeStr(it.ModifiedAt),
-			VerifiedAt:      nullableTimeStr(it.VerifiedAt),
+			ModifiedAt:      httpx.NullableTimeStr(it.ModifiedAt),
+			VerifiedAt:      httpx.NullableTimeStr(it.VerifiedAt),
 			Stale:           it.Stale,
-			Mark:            nullableStrPtr(it.Mark),
+			Mark:            httpx.NullableStrPtr(it.Mark),
 			OpenDriftsCount: it.OpenDriftsCount,
-			Spaces:          nonNilStrings(it.Spaces),
+			Spaces:          httpx.NonNilStrings(it.Spaces),
 			AllSpaces:       it.AllSpaces,
 			Presences:       pres,
 		})
 	}
-	WriteJSON(w, http.StatusOK, projectsSummaryPayload{
+	httpx.WriteJSON(w, http.StatusOK, projectsSummaryPayload{
 		Items: out,
 		Count: len(out),
 	})
@@ -330,52 +331,52 @@ func (rt *Router) handleUpdateKeys(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
-	repoID, err := parsePositiveID(r.PathValue("repo_id"), "repo_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		CanonicalKey string   `json:"canonical_key"`
 		KeyAliases   []string `json:"key_aliases"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	view, err := rt.deps.Projects.UpdateKeys(r.Context(), actor, repoID, body.CanonicalKey, body.KeyAliases)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
 }
 
 func (rt *Router) handleSetProjectSpaces(w http.ResponseWriter, r *http.Request) {
 	if !rt.requireProjectsService(w, r) {
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
-	repoID, err := parsePositiveID(r.PathValue("repo_id"), "repo_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Spaces    []string `json:"spaces"`
 		AllSpaces bool     `json:"all_spaces"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	view, err := rt.deps.Projects.SetRepositorySpaces(r.Context(), actor, repoID, body.Spaces, body.AllSpaces)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
 }
 
 type forgeAliasesPayload struct {
@@ -424,11 +425,4 @@ type projectSummaryJSON struct {
 type projectsSummaryPayload struct {
 	Items []projectSummaryJSON `json:"items"`
 	Count int                  `json:"count"`
-}
-
-func nonNilStrings(in []string) []string {
-	if in == nil {
-		return []string{}
-	}
-	return in
 }

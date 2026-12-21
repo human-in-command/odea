@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -22,10 +23,10 @@ func (rt *Router) threadToJSONForViewer(ctx context.Context, d domain.ThreadDeta
 			agentIDs = append(agentIDs, p.AgentID)
 		}
 	}
-	agentsMap, _ := rt.lookupAgentIdentities(ctx, viewerUserID, agentIDs, nil)
+	agentsMap, _ := rt.reads().LookupAgentIdentities(ctx, viewerUserID, agentIDs, nil)
 	var teamAvailRefs map[int64]string
 	if d.TeamID != nil && *d.TeamID > 0 {
-		teamAvailRefs = rt.lookupAgentAvailabilityRefs(ctx, *d.TeamID, agentIDs)
+		teamAvailRefs = rt.reads().LookupAgentAvailabilityRefs(ctx, *d.TeamID, agentIDs)
 	}
 	parts := make([]participantJSON, 0, len(d.Participants))
 	for _, p := range d.Participants {
@@ -42,11 +43,11 @@ func (rt *Router) threadToJSONForViewer(ctx context.Context, d domain.ThreadDeta
 		ID:                d.ID,
 		Type:              domain.ThreadType(d.Type),
 		Subject:           d.Subject,
-		Goal:              nullableStrPtr(d.Goal),
+		Goal:              httpx.NullableStrPtr(d.Goal),
 		GoalStale:         goalStale,
 		GoalDate:          goalDate,
-		GoalReviewedAt:    nullableTimeStr(reviewedAt),
-		GoalReviewedBy:    nullableStrPtr(maskFromRows(viewerUserID, agentsMap)(d.GoalReviewedBy)),
+		GoalReviewedAt:    httpx.NullableTimeStr(reviewedAt),
+		GoalReviewedBy:    httpx.NullableStrPtr(httpx.MaskFromRows(viewerUserID, agentsMap)(d.GoalReviewedBy)),
 		GoalMessagesSince: goalMsgsSince,
 		State:             domain.ThreadState(d.State),
 		Scope:             d.Scope,
@@ -56,23 +57,23 @@ func (rt *Router) threadToJSONForViewer(ctx context.Context, d domain.ThreadDeta
 		CreatedAt:         d.CreatedAt.UTC().Format(time.RFC3339Nano),
 		LastMessageID:     d.LastMessageID,
 		LastActivityAt:    d.LastActivityAt.UTC().Format(time.RFC3339Nano),
-		ClosedAt:          nullableTimeStr(d.ClosedAt),
-		ClosedBy:          nullableStrPtr(closedBy),
-		ClosedReason:      (*domain.ThreadClosedReason)(nullableStrPtr(d.ClosedReason)),
-		Conclusion:        nullableStrPtr(d.Conclusion),
-		ReopenedAt:        nullableTimeStr(d.ReopenedAt),
-		ArchivedAt:        nullableTimeStr(d.ArchivedAt),
+		ClosedAt:          httpx.NullableTimeStr(d.ClosedAt),
+		ClosedBy:          httpx.NullableStrPtr(closedBy),
+		ClosedReason:      (*domain.ThreadClosedReason)(httpx.NullableStrPtr(d.ClosedReason)),
+		Conclusion:        httpx.NullableStrPtr(d.Conclusion),
+		ReopenedAt:        httpx.NullableTimeStr(d.ReopenedAt),
+		ArchivedAt:        httpx.NullableTimeStr(d.ArchivedAt),
 		RefersTo:          d.RefersTo,
 		Participants:      parts,
 	}
 }
 
-func foreignHandleName(agentsMap map[int64]agentIdentityRow, viewerUserID, agentID int64, handle string) string {
+func foreignHandleName(agentsMap map[int64]httpx.AgentIdentityRow, viewerUserID, agentID int64, handle string) string {
 	if agentID <= 0 {
 		return handle
 	}
-	if ident, ok := agentsMap[agentID]; ok && isForeignOwner(viewerUserID, ident.OwnerUserID) && !isHumanAgentType(ident.AgentType) && !isGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle) {
-		return ident.publicNameForForeign()
+	if ident, ok := agentsMap[agentID]; ok && httpx.IsForeignOwner(viewerUserID, ident.OwnerUserID) && !httpx.IsHumanAgentType(ident.AgentType) && !httpx.IsGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle) {
+		return ident.PublicNameForForeign()
 	}
 	return handle
 }
@@ -82,7 +83,7 @@ func (rt *Router) threadGoalReviewFields(ctx context.Context, d domain.ThreadDet
 	goalMsgsSince := 0
 	goalStale := false
 	if reviewedAt != nil {
-		goalDate = ptrOf(domain.GoalShortDate(reviewedAt))
+		goalDate = httpx.PtrOf(domain.GoalShortDate(reviewedAt))
 		if rt.deps.Messaging != nil {
 			if n, err := rt.deps.Messaging.CountGoalMessagesSince(ctx, d.ID, *reviewedAt); err == nil {
 				goalMsgsSince = n
@@ -98,12 +99,12 @@ func (rt *Router) threadGoalReviewFields(ctx context.Context, d domain.ThreadDet
 }
 
 func (rt *Router) participantToJSONForViewer(ctx context.Context, p domain.ThreadParticipant, viewerUserID, teamID int64) participantJSON {
-	var agentsMap map[int64]agentIdentityRow
+	var agentsMap map[int64]httpx.AgentIdentityRow
 	var teamAvailRefs map[int64]string
-	if isForeignOwner(viewerUserID, p.OwnerUserID) && !isHumanAgentType(p.AgentType) && p.AgentID > 0 {
-		agentsMap, _ = rt.lookupAgentIdentities(ctx, viewerUserID, []int64{p.AgentID}, nil)
+	if httpx.IsForeignOwner(viewerUserID, p.OwnerUserID) && !httpx.IsHumanAgentType(p.AgentType) && p.AgentID > 0 {
+		agentsMap, _ = rt.reads().LookupAgentIdentities(ctx, viewerUserID, []int64{p.AgentID}, nil)
 		if teamID > 0 {
-			teamAvailRefs = rt.lookupAgentAvailabilityRefs(ctx, teamID, []int64{p.AgentID})
+			teamAvailRefs = rt.reads().LookupAgentAvailabilityRefs(ctx, teamID, []int64{p.AgentID})
 		}
 	}
 	return participantToJSONWithIdentity(p, viewerUserID, agentsMap, teamAvailRefs)
@@ -117,16 +118,16 @@ func participantToJSONForViewer(p domain.ThreadParticipant, viewerUserID int64) 
 	return participantToJSONWithIdentity(p, viewerUserID, nil, nil)
 }
 
-func participantToJSONWithIdentity(p domain.ThreadParticipant, viewerUserID int64, agentsMap map[int64]agentIdentityRow, teamAvailRefs map[int64]string) participantJSON {
-	isForeign := isForeignOwner(viewerUserID, p.OwnerUserID)
-	isHuman := isHumanAgentType(p.AgentType)
+func participantToJSONWithIdentity(p domain.ThreadParticipant, viewerUserID int64, agentsMap map[int64]httpx.AgentIdentityRow, teamAvailRefs map[int64]string) participantJSON {
+	isForeign := httpx.IsForeignOwner(viewerUserID, p.OwnerUserID)
+	isHuman := httpx.IsHumanAgentType(p.AgentType)
 	isGuest := domain.IsGuestAgentType(p.AgentType)
 	foreignMask := isForeign && !isHuman
 	foreignAgent := foreignMask && !isGuest
-	handleVal := ptrOf(p.Handle())
-	refVal := ptrOf(p.Ref())
-	machineVal := ptrOf(p.MachineName)
-	sessCodeVal := nullableStrPtr(p.SessionCode)
+	handleVal := httpx.PtrOf(p.Handle())
+	refVal := httpx.PtrOf(p.Ref())
+	machineVal := httpx.PtrOf(p.MachineName)
+	sessCodeVal := httpx.NullableStrPtr(p.SessionCode)
 	nameVal := p.AgentName
 	var pubSrc string
 	var ownerDisp *string
@@ -137,10 +138,10 @@ func participantToJSONWithIdentity(p domain.ThreadParticipant, viewerUserID int6
 		handleVal = nil
 		sessCodeVal = nil
 		if foreignAgent {
-			refVal = ptrOf(publicAgentRef(teamAvailRefs, p.AgentID))
+			refVal = httpx.PtrOf(httpx.PublicAgentRef(teamAvailRefs, p.AgentID))
 			if ident, ok := agentsMap[p.AgentID]; ok {
-				nameVal = ident.publicNameForForeign()
-				pubSrc = ident.publicNameSourceForForeign()
+				nameVal = ident.PublicNameForForeign()
+				pubSrc = ident.PublicNameSourceForForeign()
 				if ident.OwnerDisplayName != "" {
 					v := ident.OwnerDisplayName
 					ownerDisp = &v
@@ -154,7 +155,7 @@ func participantToJSONWithIdentity(p domain.ThreadParticipant, viewerUserID int6
 			if ident, ok := agentsMap[p.AgentID]; ok && ident.DisplayName != "" {
 				nameVal = ident.DisplayName
 			}
-			refVal = ptrOf(nameVal)
+			refVal = httpx.PtrOf(nameVal)
 		}
 	}
 	out := participantJSON{
@@ -164,7 +165,7 @@ func participantToJSONWithIdentity(p domain.ThreadParticipant, viewerUserID int6
 		Handle:      handleVal,
 		Ref:         refVal,
 		SessionCode: sessCodeVal,
-		SessionRole: nullableStrPtr(p.SessionRole),
+		SessionRole: httpx.NullableStrPtr(p.SessionRole),
 		Name:        nameVal,
 		Machine:     machineVal,
 		AgentType:   p.AgentType,
@@ -196,10 +197,10 @@ func wakeupToJSON(w domain.Wakeup, now time.Time, loc *time.Location) wakeupJSON
 		FirstFireAt:     w.FirstFireAt.UTC().Format(time.RFC3339Nano),
 		FirstAtTime:     w.FirstFireAt.UTC().Format(time.RFC3339Nano),
 		IntervalSeconds: w.IntervalSeconds,
-		Days:            nullableStrPtr(w.Days),
+		Days:            httpx.NullableStrPtr(w.Days),
 		EndsAt:          w.EndsAt.UTC().Format(time.RFC3339Nano),
-		NextFireAt:      nullableTimeStr(w.NextFireAt),
-		NextAt:          nullableTimeStr(w.NextFireAt),
+		NextFireAt:      httpx.NullableTimeStr(w.NextFireAt),
+		NextAt:          httpx.NullableTimeStr(w.NextFireAt),
 		NextLabel:       pres.NextLabel,
 		FireCount:       w.FireCount,
 		Times:           w.FireCount,
@@ -208,14 +209,14 @@ func wakeupToJSON(w domain.Wakeup, now time.Time, loc *time.Location) wakeupJSON
 		Cadence:         pres.Cadence,
 		EndLabel:        pres.EndLabel,
 		FinishedLabel:   pres.FinishedLabel,
-		LastFiredAt:     nullableTimeStr(w.LastFiredAt),
-		LastAtTime:      nullableTimeStr(w.LastFiredAt),
-		SetBy:           nullableStrPtr(w.SetByHandle()),
+		LastFiredAt:     httpx.NullableTimeStr(w.LastFiredAt),
+		LastAtTime:      httpx.NullableTimeStr(w.LastFiredAt),
+		SetBy:           httpx.NullableStrPtr(w.SetByHandle()),
 		SetAt:           w.SetAt.UTC().Format(time.RFC3339Nano),
 		SetOn:           w.SetAt.UTC().Format(time.RFC3339Nano),
 		State:           domain.WakeupState(w.State),
-		EndReason:       nullableStrPtr(w.EndReason),
-		FinishedAt:      nullableTimeStr(w.FinishedAt),
+		EndReason:       httpx.NullableStrPtr(w.EndReason),
+		FinishedAt:      httpx.NullableTimeStr(w.FinishedAt),
 	}
 }
 

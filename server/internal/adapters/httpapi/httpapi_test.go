@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/ports"
 )
 
@@ -17,8 +18,8 @@ func TestHealthMetricsAndErrorEnvelopes(t *testing.T) {
 	t.Parallel()
 
 	clk := ports.NewFakeClock(time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC))
-	metrics := NewMetrics(func() DBPoolStats {
-		return DBPoolStats{AcquiredConns: 1, IdleConns: 2, TotalConns: 3}
+	metrics := httpx.NewMetrics(func() httpx.DBPoolStats {
+		return httpx.DBPoolStats{AcquiredConns: 1, IdleConns: 2, TotalConns: 3}
 	})
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := NewRouter(Dependencies{
@@ -94,7 +95,7 @@ func TestDecodeJSONStrict(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/test", strings.NewReader(`{"a":1}{"b":2}`))
 		rec := httptest.NewRecorder()
 		var dst map[string]any
-		if err := DecodeJSON(rec, req, &dst, 1024); err == nil {
+		if err := httpx.DecodeJSON(rec, req, &dst, 1024); err == nil {
 			t.Fatal("expected error for trailing JSON token")
 		}
 	})
@@ -103,7 +104,7 @@ func TestDecodeJSONStrict(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/test", strings.NewReader(`{"a":"`+strings.Repeat("x", 200)+`"}`))
 		rec := httptest.NewRecorder()
 		var dst map[string]any
-		if err := DecodeJSON(rec, req, &dst, 64); err == nil {
+		if err := httpx.DecodeJSON(rec, req, &dst, 64); err == nil {
 			t.Fatal("expected error for oversized body")
 		}
 	})

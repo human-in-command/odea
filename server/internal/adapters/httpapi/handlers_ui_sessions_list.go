@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -17,7 +18,7 @@ import (
 type uiSessionBuildContext struct {
 	now             time.Time
 	snap            app.UISessionsSnapshot
-	declaredModels  map[machineToolKey][]DeclaredModelWindow
+	declaredModels  map[httpx.MachineToolKey][]httpx.DeclaredModelWindow
 	sessionSpaces   map[int64]domain.SpaceSet
 	presences       map[int64]ports.SessionPresence
 	requestedLevels map[int64]string
@@ -46,18 +47,18 @@ func supportsHotEffort(installationCaps, sessionCaps []byte) bool {
 }
 
 func (rt *Router) handleUIListSessionsParity(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := newStageTimer(reqcache.WithProjectIndexes(withPublicNameCache(r.Context())))
+	ctx, timer := httpx.NewStageTimer(reqcache.WithProjectIndexes(withPublicNameCache(r.Context())))
 	r = r.WithContext(ctx)
-	defer func() { timer.logRouteIfSlow(rt.deps.Logger, "GET /api/v3/ui/sessions", uiSessionsSlowThreshold) }()
+	defer func() { timer.LogRouteIfSlow(rt.deps.Logger, "GET /api/v3/ui/sessions", httpx.UiSessionsSlowThreshold) }()
 
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	contextMode, err := rt.contextModeParam(r)
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
@@ -66,20 +67,20 @@ func (rt *Router) handleUIListSessionsParity(w http.ResponseWriter, r *http.Requ
 	endedCount := 0
 	anyOpen := false
 
-	if rt.deps.DB != nil && rt.deps.Sessions != nil {
+	if rt.deps.DBReady && rt.deps.Sessions != nil {
 		snap, err := rt.deps.Sessions.GetUISessionsSnapshot(r.Context(), actor.UserID)
-		timer.mark("snapshot")
+		timer.Mark("snapshot")
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, fmt.Errorf("list ui sessions: %w", err))
+			httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("list ui sessions: %w", err))
 			return
 		}
 		sessionsOut, openCount, endedCount, anyOpen = rt.assembleUISessions(r.Context(), actor.UserID, contextMode, now, snap)
-		timer.mark("assemble")
+		timer.Mark("assemble")
 	}
 
 	autoHandoff, _ := rt.buildAutoHandoffPayload(r.Context(), actor.UserID)
-	timer.mark("auto_handoff")
-	WriteJSON(w, http.StatusOK, uiSessionsListResponse{
+	timer.Mark("auto_handoff")
+	httpx.WriteJSON(w, http.StatusOK, uiSessionsListResponse{
 		Sessions:       sessionsOut,
 		Open:           openCount,
 		Ended:          endedCount,
@@ -87,23 +88,23 @@ func (rt *Router) handleUIListSessionsParity(w http.ResponseWriter, r *http.Requ
 		Active:         anyOpen, // any open session, whatever the filter
 		AutoHandoff:    autoHandoff,
 	})
-	timer.mark("write_json")
+	timer.Mark("write_json")
 }
 
 func (rt *Router) assembleUISessions(ctx context.Context, userID int64, contextMode string, now time.Time, snap app.UISessionsSnapshot) ([]uiSessionItem, int, int, bool) {
 	var presences map[int64]ports.SessionPresence
 	if rt.deps.Orchestration != nil {
-		presences = rt.deps.Orchestration.GetSessionPresences(ctx, snap.SessionIDs)
+		presences = httpx.GetSessionPresences(ctx, rt.deps.Ephemeral, snap.SessionIDs)
 	}
 	bCtx := uiSessionBuildContext{
 		now:             now,
 		snap:            snap,
-		declaredModels:  declaredModelsFromInstallations(snap.Installations),
+		declaredModels:  httpx.DeclaredModelsFromInstallations(snap.Installations),
 		sessionSpaces:   rt.uiSessionSpacesFromSnapshot(ctx, userID, snap.Sessions),
 		presences:       presences,
 		requestedLevels: snap.RequestedLevels,
-		levelChoices:    rt.loadUserLevelModelChoicesByOwners(ctx, []int64{userID})[userID],
-		levelOverrides:  rt.loadUserLevelOverridesByOwners(ctx, []int64{userID})[userID],
+		levelChoices:    rt.reads().LoadUserLevelModelChoicesByOwners(ctx, []int64{userID})[userID],
+		levelOverrides:  rt.reads().LoadUserLevelOverridesByOwners(ctx, []int64{userID})[userID],
 		deliveryStates:  rt.loadUISessionsDeliveryStates(ctx, userID, snap),
 	}
 	sessionsOut := make([]uiSessionItem, 0, len(snap.Sessions))
@@ -179,7 +180,7 @@ func (rt *Router) loadUISessionsDeliveryStates(ctx context.Context, userID int64
 			MachineID:      sr.MachineID,
 			Adapter:        sr.Adapter,
 			AgentType:      sr.AgentType,
-			Model:          derefStrPtr(sr.Model),
+			Model:          httpx.DerefStrPtr(sr.Model),
 			LinkedProvider: linkedProv,
 		})
 	}
@@ -203,13 +204,13 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 		presPtr = &cp
 	}
 	subscription := bCtx.deliveryStates[sr.ID]
-	answer := sessionAnswer(bCtx.now, sessionLiveStateInput{
+	answer := httpx.SessionAnswer(bCtx.now, httpx.SessionLiveStateInput{
 		EndedAt:         sr.EndedAt,
 		Deliverer:       sr.Deliverer,
 		HeartbeatAt:     sr.HeartbeatAt,
 		LastSeenAt:      &sr.LastSeenAt,
 		Presence:        presPtr,
-		DeliveryBlocked: derefStrPtr(sr.DelivBlocked),
+		DeliveryBlocked: httpx.DerefStrPtr(sr.DelivBlocked),
 		Hibernated:      sr.HandoffState != nil && *sr.HandoffState == "hibernated",
 		Suspended:       subscription.Suspended,
 		CreditPaused:    subscription.CreditPaused, CreditPausedUntil: subscription.CreditPausedUntil,
@@ -232,7 +233,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 	reqEffortVal, reqEndVal, compReqVal, takeoverVal := buildUISessionOptionalRefs(bCtx.snap, sr.ID)
 
 	var levelPtr *domain.CognitiveLevel
-	if lv := resolvedSessionLevelPtr(sr.AgentType, sr.Model, effortLevel, bCtx.levelChoices, bCtx.levelOverrides); lv != nil {
+	if lv := httpx.ResolvedSessionLevelPtr(sr.AgentType, sr.Model, effortLevel, bCtx.levelChoices, bCtx.levelOverrides); lv != nil {
 		l := domain.CognitiveLevel(*lv)
 		levelPtr = &l
 	}
@@ -248,7 +249,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 		Machine:         sr.Machine,
 		AgentType:       sr.AgentType,
 		Repo:            sr.Repo,
-		Spaces:          nonNilStrings(bCtx.sessionSpaces[sr.ID].Keys),
+		Spaces:          httpx.NonNilStrings(bCtx.sessionSpaces[sr.ID].Keys),
 		AllSpaces:       bCtx.sessionSpaces[sr.ID].AllSpaces,
 		HasFolder:       strings.TrimSpace(sr.CWD) != "",
 		Tool:            sr.AgentType,
@@ -282,7 +283,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 		EndReason:       uiSessionEndReasonPtr(sr.EndReason),
 		End:             buildUISessionEndPolicy(sr, isSpawned, sr.Deliverer),
 		RequestedEnd:    reqEndVal,
-		Metrics: ptrOf(buildSessionMetricsView(bCtx.now, SessionMetricsInput{
+		Metrics: httpx.PtrOf(httpx.BuildSessionMetricsView(bCtx.now, httpx.SessionMetricsInput{
 			Model:          sr.Model,
 			AgentType:      sr.AgentType,
 			ContextUsed:    sr.CtxUsed,
@@ -295,7 +296,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 			EndedAt:        sr.EndedAt,
 			InTurn:         inTurn,
 			LastSeenAt:     &sr.LastSeenAt,
-			DeclaredModels: lookupDeclaredModelsForSession(bCtx.declaredModels, sr.MachineID, sr.AgentType),
+			DeclaredModels: httpx.LookupDeclaredModelsForSession(bCtx.declaredModels, sr.MachineID, sr.AgentType),
 		})),
 		CompactionRequested: compReqVal,
 		Presence:            presVal,
@@ -407,8 +408,8 @@ func buildUISessionHandoff(sr ports.UISessionListRow) *uiSessionHandoff {
 		ID:      *sr.HandoffID,
 		State:   domain.HandoffState(*sr.HandoffState),
 		HasNote: sr.HandoffHasNote != nil && *sr.HandoffHasNote,
-		Trigger: domain.HandoffTrigger(derefStrPtr(sr.HandoffTrigger)),
-		Reason:  derefStrPtr(sr.HandoffReason),
+		Trigger: domain.HandoffTrigger(httpx.DerefStrPtr(sr.HandoffTrigger)),
+		Reason:  httpx.DerefStrPtr(sr.HandoffReason),
 	}
 }
 

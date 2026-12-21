@@ -4,13 +4,14 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/ports"
 )
 
 func TestSessionWorkingVsBackgroundJob(t *testing.T) {
 	now := time.Date(2026, 12, 7, 16, 0, 0, 0, time.UTC)
 	fresh := now.Add(-30 * time.Second)
-	stale := now.Add(-activityStaleWindow - time.Minute)
+	stale := now.Add(-httpx.ActivityStaleWindow - time.Minute)
 	trueVal := true
 	falseVal := false
 

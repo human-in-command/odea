@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -238,7 +239,7 @@ func actionToJSON(a domain.Action) apiv3.Action {
 		Parameters:           rawJSONValue(a.Parameters),
 		Result:               rawJSONValue(a.Result),
 		RequestedAt:          a.RequestedAt.UTC().Format(time.RFC3339Nano),
-		FinishedAt:           nullableTimeStr(a.FinishedAt),
+		FinishedAt:           httpx.NullableTimeStr(a.FinishedAt),
 	}
 	if a.OriginThreadID != nil {
 		out.ThreadID = a.OriginThreadID
@@ -254,17 +255,17 @@ func handoffToJSON(h domain.Handoff, ret ...*domain.HandoffReturnStatus) handoff
 		State:              domain.HandoffState(h.State),
 		RequesterKind:      h.RequesterKind,
 		RequesterHandle:    h.RequesterHandle,
-		Reason:             nullableStrPtr(h.Reason),
-		HandoffNote:        nullableStrPtr(h.HandoffNote),
+		Reason:             httpx.NullableStrPtr(h.Reason),
+		HandoffNote:        httpx.NullableStrPtr(h.HandoffNote),
 		ActionID:           h.ActionID,
 		SuccessorSessionID: h.SuccessorSessionID,
 		TriggerKind:        domain.HandoffTrigger(h.TriggerKind),
 		RequestedAt:        h.RequestedAt.UTC().Format(time.RFC3339Nano),
-		DueAt:              nullableTimeStr(h.DueAt),
-		DepositedAt:        nullableTimeStr(h.DepositedAt),
-		DoneAt:             nullableTimeStr(h.DoneAt),
-		AbandonedAt:        nullableTimeStr(h.AbandonedAt),
-		SeenAt:             nullableTimeStr(h.SeenAt),
+		DueAt:              httpx.NullableTimeStr(h.DueAt),
+		DepositedAt:        httpx.NullableTimeStr(h.DepositedAt),
+		DoneAt:             httpx.NullableTimeStr(h.DoneAt),
+		AbandonedAt:        httpx.NullableTimeStr(h.AbandonedAt),
+		SeenAt:             httpx.NullableTimeStr(h.SeenAt),
 	}
 	if len(ret) > 0 && ret[0] != nil {
 		fb := handoffFeedbackJSON{
@@ -289,12 +290,12 @@ func installationToJSON(inst domain.Installation) apiv3.Installation {
 		MachineID:        inst.MachineID,
 		Machine:          inst.MachineName,
 		Tool:             inst.Tool,
-		Version:          nullableStrPtr(inst.Version),
+		Version:          httpx.NullableStrPtr(inst.Version),
 		ToolAccountID:    inst.ToolAccountID,
 		Capabilities:     rawJSONValue(inst.Capabilities),
-		MeasuredAt:       nullableTimeStr(inst.MeasuredAt),
-		TestedMinVersion: nullableStrPtr(inst.TestedMinVersion),
-		TestedMaxVersion: nullableStrPtr(inst.TestedMaxVersion),
+		MeasuredAt:       httpx.NullableTimeStr(inst.MeasuredAt),
+		TestedMinVersion: httpx.NullableStrPtr(inst.TestedMinVersion),
+		TestedMaxVersion: httpx.NullableStrPtr(inst.TestedMaxVersion),
 		CompatStatus:     apiv3.CompatStatus(inst.CompatStatus),
 	}
 	if len(inst.Accounts) > 0 {
@@ -308,7 +309,7 @@ func installationToJSON(inst domain.Installation) apiv3.Installation {
 				Available:      ia.Available,
 				Status:         installationAccountStatusPtr(ia.Status),
 				Warm:           ia.Warm,
-				MeasuredAt:     nullableTimeStr(ia.MeasuredAt),
+				MeasuredAt:     httpx.NullableTimeStr(ia.MeasuredAt),
 			})
 		}
 		out.Accounts = &accs
@@ -324,11 +325,11 @@ func quotaWindowToJSON(q domain.QuotaWindow) apiv3.QuotaWindow {
 		Window:        q.WindowName,
 		WindowName:    q.WindowName,
 		Utilization:   q.Utilization,
-		ResetsAt:      nullableTimeStr(q.ResetsAt),
+		ResetsAt:      httpx.NullableTimeStr(q.ResetsAt),
 		MeasuredAt:    q.MeasuredAt.UTC().Format(time.RFC3339Nano),
 		Source:        q.Source,
 		Reliability:   apiv3.QuotaReliability(q.Reliability),
-		Machine:       nullableStrPtr(q.Machine),
+		Machine:       httpx.NullableStrPtr(q.Machine),
 	}
 }
 
@@ -372,8 +373,8 @@ func toolAccountViewToJSON(v app.ToolAccountView) toolAccountViewJSON {
 		DetectedBillingTier:   detectedTier,
 		BillingTierOverride:   tierOverride,
 		EffectiveBillingTier:  effectiveTier,
-		BillingTierOverrideAt: nullableTimeStr(v.Account.BillingTierOverrideAt),
-		PreferredTool:         nullableStrPtr(v.Account.PreferredTool),
+		BillingTierOverrideAt: httpx.NullableTimeStr(v.Account.BillingTierOverrideAt),
+		PreferredTool:         httpx.NullableStrPtr(v.Account.PreferredTool),
 		Key:                   v.Account.Key,
 		ManualOnly:            v.Account.ManualOnly,
 		Suspended:             v.Account.Suspended,

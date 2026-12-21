@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -19,29 +20,29 @@ func (rt *Router) handleRestoreDocument(w http.ResponseWriter, r *http.Request) 
 }
 
 func (rt *Router) handleDocumentArchiveToggle(w http.ResponseWriter, r *http.Request, archive bool) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	docID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	docID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadThreadForDeckAction(r.Context(), actor, threadID, true); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	doc, err := rt.deps.Content.GetDocument(r.Context(), actor, threadID, docID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	actorAgentID, _, whoName, err := rt.lookupDeckActor(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -64,7 +65,7 @@ func (rt *Router) handleDocumentArchiveToggle(w http.ResponseWriter, r *http.Req
 		Title:         doc.Title,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("encode document archive event: %w", err))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("encode document archive event: %w", err))
 		return
 	}
 	mid, err := rt.deps.Content.ArchiveDocument(r.Context(), threadID, docID, archAt, archBy, app.DocumentSystemEvent{
@@ -74,17 +75,17 @@ func (rt *Router) handleDocumentArchiveToggle(w http.ResponseWriter, r *http.Req
 		Now:           now,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rt.publishThreadMessageWakeup(r.Context(), threadID, mid, domain.MessageKindSystem)
 
 	updated, err := rt.deps.Content.GetDocument(r.Context(), actor, threadID, docID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, documentToJSON(updated, true))
+	httpx.WriteJSON(w, http.StatusOK, documentToJSON(updated, true))
 }
 
 func (rt *Router) handlePinDocument(w http.ResponseWriter, r *http.Request) {
@@ -96,29 +97,29 @@ func (rt *Router) handleUnpinDocument(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleDocumentPinToggle(w http.ResponseWriter, r *http.Request, pin bool) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	docID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	docID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadThreadForDeckAction(r.Context(), actor, threadID, true); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	doc, err := rt.deps.Content.GetDocument(r.Context(), actor, threadID, docID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	_, _, whoName, err := rt.lookupDeckActor(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
@@ -132,15 +133,15 @@ func (rt *Router) handleDocumentPinToggle(w http.ResponseWriter, r *http.Request
 	// document must never come back pinned when the stored pin never moved.
 	if doc.DeckID != nil {
 		if err := rt.deps.Content.PinDocument(r.Context(), *doc.DeckID, threadID, pinAt, pinBy); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
 	rt.maskDocumentForViewer(r.Context(), actor.UserID, &doc)
 	out := documentToJSON(doc, true)
-	out.PinnedAt = optionalTimeString(pinAt)
+	out.PinnedAt = httpx.OptionalTimeString(pinAt)
 	out.PinnedBy = pinBy
-	WriteJSON(w, http.StatusOK, out)
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 func (rt *Router) maskDocumentForViewer(ctx context.Context, viewerUserID int64, d *domain.Document) {

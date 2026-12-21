@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -42,7 +43,7 @@ type uiVersionResponse struct {
 
 func (rt *Router) handleUISession(w http.ResponseWriter, r *http.Request) {
 	if rt.deps.Auth == nil {
-		WriteJSON(w, http.StatusOK, uiSessionResponse{
+		httpx.WriteJSON(w, http.StatusOK, uiSessionResponse{
 			Authenticated: false,
 			SetupRequired: true,
 			Lang:          detectRequestLang(r),
@@ -57,10 +58,10 @@ func (rt *Router) handleUISession(w http.ResponseWriter, r *http.Request) {
 	cookieVal := extractInterfaceCookie(r)
 	st, err := rt.deps.Auth.SessionState(r.Context(), cookieVal)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	lockedForS := rt.deps.Auth.CheckLoginLock(r.Context(), clientIP(r), "")
+	lockedForS := rt.deps.Auth.CheckLoginLock(r.Context(), httpx.ClientIP(r), "")
 	var userPayload *uiSessionUser
 	if st.User != nil {
 		userPayload = &uiSessionUser{
@@ -77,7 +78,7 @@ func (rt *Router) handleUISession(w http.ResponseWriter, r *http.Request) {
 			hasPasskeys = ok
 		}
 	}
-	WriteJSON(w, http.StatusOK, uiSessionResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiSessionResponse{
 		Authenticated: st.Authenticated,
 		SetupRequired: st.SetupRequired,
 		Lang:          detectRequestLang(r),
@@ -90,9 +91,9 @@ func (rt *Router) handleUISession(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleGetDisplay(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() {
-		WriteError(w, r, rt.deps.Logger, domain.Unauthorized(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Unauthorized(
 			apiv3.CodeMissingToken,
 			"Authentication is required.",
 			"Sign in or provide a valid session token.",
@@ -104,10 +105,10 @@ func (rt *Router) handleGetDisplay(w http.ResponseWriter, r *http.Request) {
 	}
 	val, err := rt.deps.UI.GetDisplayPreference(r.Context(), actor, strings.HasPrefix(r.URL.Path, "/api/v3/ui/"))
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiDisplayResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiDisplayResponse{
 		Display: val,
 	})
 }
@@ -119,13 +120,13 @@ func (rt *Router) handleSetDisplay(w http.ResponseWriter, r *http.Request) {
 		var err error
 		actor, err = rt.requireUIOperator(r)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	} else {
-		actor, _ = ActorFromContext(r.Context())
+		actor, _ = httpx.ActorFromContext(r.Context())
 		if !actor.IsAuthenticated() {
-			WriteError(w, r, rt.deps.Logger, domain.Unauthorized(
+			httpx.WriteError(w, r, rt.deps.Logger, domain.Unauthorized(
 				apiv3.CodeMissingToken,
 				"Authentication is required.",
 				"Sign in or provide a valid session token.",
@@ -139,16 +140,16 @@ func (rt *Router) handleSetDisplay(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Display string `json:"display"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	val, err := rt.deps.UI.SetDisplayPreference(r.Context(), actor, uiScoped, body.Display)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiDisplayResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiDisplayResponse{
 		Display: val,
 	})
 }
@@ -162,7 +163,7 @@ func (rt *Router) handleUIVersion(w http.ResponseWriter, _ *http.Request) {
 		ver = "dev"
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	WriteJSON(w, http.StatusOK, uiVersionResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiVersionResponse{
 		Version:     ver,
 		Stylesheets: rt.listStaticStylesheets(),
 		Modules:     rt.listStaticModules(),

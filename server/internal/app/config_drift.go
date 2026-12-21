@@ -76,7 +76,7 @@ func (s *OrchestrationService) maybeRecordLaunchConfigDrift(
 		tool = strings.TrimSpace(params.Tool)
 	}
 	if tool == "" {
-		tool = inferSessionTool(sess.Adapter, sess.AgentType)
+		tool = domain.InferSessionTool(sess.Adapter, sess.AgentType)
 	}
 
 	drift := domain.DetectLaunchConfigDrift(tool, reqModel, reqEffort, appliedModel, appliedReasoning)

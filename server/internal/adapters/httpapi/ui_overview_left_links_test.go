@@ -14,6 +14,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -52,10 +53,11 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     ephemeral,
 		Version:       "test",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk),
 		Enrollment:    app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk),
 		Machines:      app.NewMachineService(machineRepo),
@@ -111,7 +113,7 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	exec(`
 		INSERT INTO ui_sessions (token_hash, user_id, short_code, created_at, expires_at)
 		VALUES ($1, $2, FALSE, $3, $4)
-	`, app.SHA256Hex(ownerTok), ownerID, now, now.Add(24*time.Hour))
+	`, shared.SHA256Hex(ownerTok), ownerID, now, now.Add(24*time.Hour))
 
 	// Owner's machine, agent, and sessions.
 	ownerMachID := one(`INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'owner-box', 'machine') RETURNING id`, ownerID)

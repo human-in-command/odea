@@ -97,7 +97,7 @@ func setupW3Harness(t *testing.T) *w3Harness {
 		Version:          "test-w3",
 		Clock:            clk,
 		Logger:           logger,
-		DB:               pool,
+		DBReady:          true,
 		Auth:             authSvc,
 		Enrollment:       enrSvc,
 		Machines:         machSvc,

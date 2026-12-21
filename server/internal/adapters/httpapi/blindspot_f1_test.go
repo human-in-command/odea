@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -103,7 +104,7 @@ func TestHandleUISetSessionEffort_DelegatesToOrchestrationService(t *testing.T) 
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v3/ui/sessions/42/effort", bytes.NewBufferString(`{"reasoning":"xhigh"}`))
 	req.SetPathValue("session_id", "42")
-	req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, domain.Actor{
+	req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, domain.Actor{
 		Kind:      domain.ActorOperator,
 		UserID:    7,
 		UserLogin: "operator",

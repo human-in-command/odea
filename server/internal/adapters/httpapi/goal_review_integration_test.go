@@ -92,10 +92,11 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	orchSvc.SetEphemeralStore(eph)
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     eph,
 		Version:       "test-goal",
 		Clock:         clk,
 		Logger:        slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,
