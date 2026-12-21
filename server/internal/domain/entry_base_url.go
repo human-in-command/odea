@@ -22,7 +22,7 @@ const fallbackEntryHost = "odea.example"
 // when the connection or the forwarded protocol says so, its host is the Host
 // header, and an empty host falls back to a placeholder.
 func EntryBaseURL(publicURL string, requestSecure bool, requestHost string) string {
-	if origin, ok := publicOrigin(publicURL); ok {
+	if origin, ok := PublicOrigin(publicURL); ok {
 		return origin
 	}
 	scheme := "http"
@@ -36,8 +36,8 @@ func EntryBaseURL(publicURL string, requestSecure bool, requestHost string) stri
 	return scheme + "://" + host
 }
 
-// publicOrigin returns the normalized origin of a configured public address.
-func publicOrigin(raw string) (string, bool) {
+// PublicOrigin returns the normalized origin of a configured public address.
+func PublicOrigin(raw string) (string, bool) {
 	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
 	if raw == "" {
 		return "", false
