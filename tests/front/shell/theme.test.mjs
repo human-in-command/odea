@@ -324,7 +324,7 @@ cas('pre-render boot script reads the same keys and sets the same attributes', (
 
 const FONDS = ['bg', 'panel', 'panel-2'];
 // 3D Network: the scene follows the theme with its own tokens (`--scene-*`); its rules
-// (legend, labels, tools, tooltips) have their check in reseau-palette.test.mjs.
+// (legend, labels, tools, tooltips) have their check in network/network-palette.test.mjs.
 const SCENE_SEL = /\.g(legend|label|tip|tool)\b|float-tooltip|graph-|scene-/;
 /** The tokens carried by `color:` outside the scene: text. */
 const TEXTES = [...new Set([...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
