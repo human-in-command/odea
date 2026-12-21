@@ -35,7 +35,7 @@ import { initials } from './core/formats-pure.js';
 import { displayName } from './sessions-pure.js';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from './agent-name-pure.js';
 export { initials };
-import { carrierSummary } from './attachments-pure.js';
+import { carrierSummary } from './attachments/attachments-pure.js';
 
 /** The enrollment reminder in the active language. */
 export function enrollmentReminder() { return tp('enrol.reminder'); }

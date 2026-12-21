@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
 const D = await import(js('documents-pure.js'));
-const P = await import(js('attachments-pure.js'));
+const P = await import(js('attachments/attachments-pure.js'));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {

@@ -12,9 +12,9 @@ import { api, clear, doSessionName, errorBox, h, HUMAN_TYPE, identText, sessionA
 import { formatAgentAddress } from '../agent-address-pure.js';
 import { working } from '../activity/activity.js';
 import { isExternalAgent, shouldAppendOwner } from '../agent-name-pure.js';
-import { attachmentEl, enlargeImage, icon as attachmentIcon, lineEl, thumbnail } from '../attachments.js';
+import { attachmentEl, enlargeImage, icon as attachmentIcon, lineEl, thumbnail } from '../attachments/attachments.js';
 import { attachmentPath, displayOf, isStandaloneCarrier, lineKind, messageFiles, noCarrierText,
-  readableSize, rendered as attachmentRendered, tokenPath } from '../attachments-pure.js';
+  readableSize, rendered as attachmentRendered, tokenPath } from '../attachments/attachments-pure.js';
 import { carriesHide } from '../documents-pure.js';
 import { eventRendering } from '../events/events-pure.js';
 import { readableExcerpt } from '../for-you-pure.js';
