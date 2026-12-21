@@ -10,7 +10,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 )
 
 // `odea piece <fil> <n> [--vers <chemin>]`. Neither server nor socket: the
@@ -75,8 +74,11 @@ func TestAttachmentInTempDir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := pyjson.Obj(s.Raw)
-	path := pyjson.Str(raw.Get("chemin"))
+	raw, ok := s.Raw.(attachmentOutputRaw)
+	if !ok {
+		t.Fatalf("expected attachmentOutputRaw, got %T", s.Raw)
+	}
+	path := raw.Path
 	if filepath.Dir(filepath.Dir(path)) != tmp || filepath.Base(path) != "capture.png" ||
 		!strings.HasPrefix(filepath.Base(filepath.Dir(path)), "odea-piece-") {
 		t.Errorf("chemin : %s", path)
@@ -120,7 +122,10 @@ func TestAttachmentToFileOrFolder(t *testing.T) {
 	// An existing folder: the attachment's name is added to it.
 	s, err := attachmentOperation(t, fakeFilePath("rapport.pdf", "application/pdf", "%PDF-1.4"),
 		A{"thread": int64(88), "n": int64(12), "to": d})
-	if err != nil || pyjson.Str(pyjson.Obj(s.Raw).Get("chemin")) != filepath.Join(d, "rapport.pdf") {
+	if err != nil {
+		t.Fatalf("%v %v", s, err)
+	}
+	if raw, ok := s.Raw.(attachmentOutputRaw); !ok || raw.Path != filepath.Join(d, "rapport.pdf") {
 		t.Fatalf("%v %v", s, err)
 	}
 	if !strings.Contains(s.Text, "PDF") {

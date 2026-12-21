@@ -3,12 +3,93 @@ package operations
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
-
-	"odea/connector/internal/pyjson"
 )
 
 // -- read --
+
+type threadListItem struct {
+	ID                jsonID               `json:"id"`
+	Subject           jsonStr              `json:"subject"`
+	Tier              jsonStr              `json:"tier"`
+	State             jsonStr              `json:"state"`
+	ParticipantsCount jsonInt              `json:"participants_count"`
+	OpenRequests      jsonInt              `json:"open_requests"`
+	Goal              jsonStr              `json:"goal"`
+	GoalStale         jsonBool             `json:"goal_stale"`
+	GoalDate          jsonStr              `json:"goal_date"`
+	Participants      jsonObjList[whoInfo] `json:"participants"`
+	CreatedBy         jsonObj[whoInfo]     `json:"created_by"`
+	Entry             jsonStr              `json:"entry"`
+}
+
+type threadsListResponse struct {
+	Items jsonObjList[threadListItem] `json:"items"`
+	Total jsonInt                     `json:"total"`
+}
+
+type threadMandate struct {
+	Holder jsonObj[whoInfo] `json:"holder"`
+	Mode   jsonStr          `json:"mode"`
+}
+
+type threadStep struct {
+	ID     jsonID  `json:"id"`
+	Status jsonStr `json:"statut"`
+	Text   jsonStr `json:"texte"`
+}
+
+type threadParticipant struct {
+	Handle         jsonStr `json:"handle"`
+	Name           jsonStr `json:"name"`
+	SessionCode    jsonID  `json:"session_code"`
+	SessionRole    jsonStr `json:"session_role"`
+	Presence       jsonStr `json:"presence"`
+	SessionEndedAt jsonStr `json:"session_ended_at"`
+}
+
+type threadInvitation struct {
+	Agent           jsonStr `json:"agent"`
+	TargetAgentName jsonStr `json:"target_agent_name"`
+	ExpiresAt       jsonStr `json:"expires_at"`
+	ExpireLe        jsonStr `json:"expire_le"`
+}
+
+type threadDecision struct {
+	CreatedAt jsonStr `json:"created_at"`
+	Text      jsonStr `json:"text"`
+}
+
+type threadMe struct {
+	Participant jsonBool `json:"participant"`
+}
+
+type threadDetailResponse struct {
+	ID                 jsonID                         `json:"id"`
+	Subject            jsonStr                        `json:"subject"`
+	State              jsonStr                        `json:"state"`
+	Tier               jsonStr                        `json:"tier"`
+	CreatedBy          jsonObj[whoInfo]               `json:"created_by"`
+	CreatedAt          jsonStr                        `json:"created_at"`
+	Mandate            jsonObj[threadMandate]         `json:"mandate"`
+	Conclusion         jsonStr                        `json:"conclusion"`
+	Goal               jsonStr                        `json:"goal"`
+	GoalStale          jsonBool                       `json:"goal_stale"`
+	GoalDate           jsonStr                        `json:"goal_date"`
+	Steps              jsonObjList[threadStep]        `json:"steps"`
+	Participants       jsonObjList[threadParticipant] `json:"participants"`
+	PendingInvitations jsonObjList[threadInvitation]  `json:"pending_invitations"`
+	Decisions          jsonObjList[threadDecision]    `json:"decisions"`
+	DecisionsTotal     jsonInt                        `json:"decisions_total"`
+	Me                 jsonObj[threadMe]              `json:"me"`
+}
+
+type messagesListResponse struct {
+	Items   jsonObjList[messageItem] `json:"items"`
+	Note    jsonStr                  `json:"note"`
+	HasMore jsonBool                 `json:"has_more"`
+}
 
 func (g *Operations) threads(a A, _ *string) (Output, error) {
 	var currentState any = "open"
@@ -22,45 +103,48 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	ro, err := obj(r)
+	ro, raw, err := decodeReply[threadsListResponse](r)
 	if err != nil {
 		return Output{}, err
 	}
-	items := iterable(pyjson.Or(ro.Get("items"), []any{}))
 	var lines []string
-	for _, x := range items {
-		t := pyjson.Obj(x)
-		ref := "\"" + OneLine(t.Get("subject"), 80) + "\" (#" + s(t.Get("id")) + ")"
-		if state := s(pyjson.Or(pyjson.Or(t.Get("tier"), t.Get("state")), "")); state != "" {
+	for _, t := range ro.Items {
+		ref := "\"" + OneLine(t.Subject.Val, 80) + "\" (#" + t.ID.String() + ")"
+		state := t.Tier.Val
+		if state == "" {
+			state = t.State.Val
+		}
+		if state != "" {
 			ref += " " + state
 		}
 		bits := []string{ref}
-		if pyjson.Truthy(t.Get("state")) && !pyjson.Equal(t.Get("state"), "open") {
-			bits = append(bits, s(t.Get("state")))
+		if t.State.Val != "" && t.State.Val != "open" {
+			bits = append(bits, t.State.Val)
 		}
-		pc := t.Get("participants_count")
-		if !t.Has("participants_count") {
-			pc = "?"
+		pc := "?"
+		if t.ParticipantsCount.Set {
+			pc = strconv.FormatInt(t.ParticipantsCount.Val, 10)
+		} else if t.ParticipantsCount.Null {
+			pc = "None"
 		}
-		bits = append(bits, s(pc)+" part.")
-		if pyjson.Truthy(t.Get("open_requests")) {
-			bits = append(bits, s(t.Get("open_requests"))+" open request(s)")
+		bits = append(bits, pc+" part.")
+		if t.OpenRequests.Val != 0 {
+			bits = append(bits, strconv.FormatInt(t.OpenRequests.Val, 10)+" open request(s)")
 		}
 		lines = append(lines, strings.Join(bits, " · "))
-		if pyjson.Truthy(t.Get("goal")) {
+		if t.Goal.Val != "" {
 			tag := "  goal"
-			if pyjson.Truthy(t.Get("goal_stale")) {
+			if t.GoalStale.Val {
 				when := ""
-				if pyjson.Truthy(t.Get("goal_date")) {
-					when = " on " + s(t.Get("goal_date"))
+				if t.GoalDate.Val != "" {
+					when = " on " + t.GoalDate.Val
 				}
-				tag += " (set" + when + " — scope changed? odea goal " + s(t.Get("id")) + " \"…\" or --confirm)"
+				tag += " (set" + when + " — scope changed? odea goal " + t.ID.String() + " \"…\" or --confirm)"
 			}
-			lines = append(lines, tag+" : "+OneLine(t.Get("goal"), 160))
+			lines = append(lines, tag+" : "+OneLine(t.Goal.Val, 160))
 		}
 	}
-	total, _ := pyjson.Int(pyjson.Or(ro.Get("total"), int64(0)))
-	if rest := total - int64(len(items)); rest > 0 {
+	if rest := ro.Total.Val - int64(len(ro.Items)); rest > 0 {
 		lines = append(lines, fmt.Sprintf("+%d more", rest))
 	}
 	t := attached(lines)
@@ -71,7 +155,7 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 			t = "no open thread"
 		}
 	}
-	return Output{Text: t, Raw: r}, nil
+	return Output{Text: t, Raw: raw}, nil
 }
 
 // directory: all the threads the machine's owner sees, whether the session is
@@ -83,43 +167,44 @@ func (g *Operations) directory(currentState any, all bool) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	ro, err := obj(r)
+	ro, raw, err := decodeReply[threadsListResponse](r)
 	if err != nil {
 		return Output{}, err
 	}
-	items := iterable(pyjson.Or(ro.Get("items"), []any{}))
 	var lines []string
-	for _, x := range items {
-		t := pyjson.Obj(x)
-		ref := "\"" + OneLine(t.Get("subject"), 80) + "\" (#" + s(t.Get("id")) + ")"
-		if state := s(pyjson.Or(pyjson.Or(t.Get("tier"), t.Get("state")), "")); state != "" {
+	for _, t := range ro.Items {
+		ref := "\"" + OneLine(t.Subject.Val, 80) + "\" (#" + t.ID.String() + ")"
+		state := t.Tier.Val
+		if state == "" {
+			state = t.State.Val
+		}
+		if state != "" {
 			ref += " " + state
 		}
 		bits := []string{ref}
-		if pyjson.Truthy(t.Get("state")) && !pyjson.Equal(t.Get("state"), "open") {
-			bits = append(bits, s(t.Get("state")))
+		if t.State.Val != "" && t.State.Val != "open" {
+			bits = append(bits, t.State.Val)
 		}
-		bits = append(bits, fmt.Sprintf("%d part.", len(iterable(pyjson.Or(t.Get("participants"), []any{})))))
-		if c := pyjson.Obj(orElse(t.Get("created_by"))); c.Len() > 0 {
-			bits = append(bits, "created by "+Who(c))
+		bits = append(bits, fmt.Sprintf("%d part.", len(t.Participants)))
+		if t.CreatedBy.Set && t.CreatedBy.Val.nonEmpty() {
+			bits = append(bits, "created by "+formatWho(t.CreatedBy.Val))
 		}
-		switch {
-		case pyjson.Equal(t.Get("entry"), "participant"):
+		switch t.Entry.Val {
+		case "participant":
 			bits = append(bits, "you are in")
-		case pyjson.Equal(t.Get("entry"), "free"):
-			bits = append(bits, "open: odea join "+s(t.Get("id"))+" \"why you enter\"")
-		case pyjson.Equal(t.Get("entry"), "request"):
-			bits = append(bits, "odea request-join "+s(t.Get("id"))+" <reason>")
+		case "free":
+			bits = append(bits, "open: odea join "+t.ID.String()+" \"why you enter\"")
+		case "request":
+			bits = append(bits, "odea request-join "+t.ID.String()+" <reason>")
 		default:
 			bits = append(bits, "team thread: through your link only")
 		}
 		lines = append(lines, strings.Join(bits, " · "))
-		if pyjson.Truthy(t.Get("goal")) {
-			lines = append(lines, "  goal: "+OneLine(t.Get("goal"), 160))
+		if t.Goal.Val != "" {
+			lines = append(lines, "  goal: "+OneLine(t.Goal.Val, 160))
 		}
 	}
-	total, _ := pyjson.Int(pyjson.Or(ro.Get("total"), int64(0)))
-	if rest := total - int64(len(items)); rest > 0 {
+	if rest := ro.Total.Val - int64(len(ro.Items)); rest > 0 {
 		lines = append(lines, fmt.Sprintf("+%d more", rest))
 	}
 	t := attached(lines)
@@ -130,92 +215,114 @@ func (g *Operations) directory(currentState any, all bool) (Output, error) {
 			t = "no open thread"
 		}
 	}
-	return Output{Text: t, Raw: r}, nil
+	return Output{Text: t, Raw: raw}, nil
 }
 
 func (g *Operations) thread(a A, _ *string) (Output, error) {
-	t, raw, err := g.get("/api/v3/threads/" + a.s("thread"))
+	rawResp, err := g.call("GET", "/api/v3/threads/"+a.s("thread"), nil)
 	if err != nil {
 		return Output{}, err
 	}
-	head := "\"" + s(t.Get("subject")) + "\" (#" + s(t.Get("id")) + ") — " + s(t.Get("state"))
-	if pyjson.Truthy(t.Get("tier")) {
-		head += " (" + s(t.Get("tier")) + ")"
+	t, raw, err := decodeReply[threadDetailResponse](rawResp)
+	if err != nil {
+		return Output{}, err
 	}
-	head += ", opened by " + Who(t.Get("created_by")) + " on " + HM(t.Get("created_at"))
-	mandate := pyjson.Obj(orElse(t.Get("mandate")))
-	if pyjson.Truthy(mandate.Get("holder")) {
-		head += " ; mandate: " + Who(mandate.Get("holder")) + " (" + s(mandate.Get("mode")) + ")"
+	subj := "None"
+	if t.Subject.Set {
+		subj = t.Subject.Val
+	}
+	state := "None"
+	if t.State.Set {
+		state = t.State.Val
+	}
+	head := "\"" + subj + "\" (#" + t.ID.String() + ") — " + state
+	if t.Tier.Val != "" {
+		head += " (" + t.Tier.Val + ")"
+	}
+	createdBy := "Odea"
+	if t.CreatedBy.Set {
+		createdBy = formatWho(t.CreatedBy.Val)
+	}
+	head += ", opened by " + createdBy + " on " + HM(t.CreatedAt.Val)
+	if t.Mandate.Set && t.Mandate.Val.Holder.Set && t.Mandate.Val.Holder.Val.nonEmpty() {
+		head += " ; mandate: " + formatWho(t.Mandate.Val.Holder.Val) + " (" + t.Mandate.Val.Mode.Val + ")"
 	}
 	lines := []string{head}
-	if pyjson.Truthy(t.Get("conclusion")) {
-		lines = append(lines, "Conclusion: "+s(t.Get("conclusion")))
+	if t.Conclusion.Val != "" {
+		lines = append(lines, "Conclusion: "+t.Conclusion.Val)
 	}
-	if pyjson.Truthy(t.Get("goal")) {
+	if t.Goal.Val != "" {
 		tag := "Goal"
-		if pyjson.Truthy(t.Get("goal_stale")) {
+		if t.GoalStale.Val {
 			when := ""
-			if pyjson.Truthy(t.Get("goal_date")) {
-				when = " on " + s(t.Get("goal_date"))
+			if t.GoalDate.Val != "" {
+				when = " on " + t.GoalDate.Val
 			}
-			tag += " (set" + when + " — scope changed? odea goal " + s(t.Get("id")) + " \"…\" or --confirm)"
+			tag += " (set" + when + " — scope changed? odea goal " + t.ID.String() + " \"…\" or --confirm)"
 		}
-		lines = append(lines, tag+" : "+s(t.Get("goal")))
+		lines = append(lines, tag+" : "+t.Goal.Val)
 	} else {
-		lines = append(lines, "Goal: none — odea goal "+s(t.Get("id"))+" <sentence>")
+		lines = append(lines, "Goal: none — odea goal "+t.ID.String()+" <sentence>")
 	}
-	if steps := iterable(pyjson.Or(t.Get("steps"), []any{})); len(steps) > 0 {
-		var e []string
-		for _, x := range steps {
-			st := pyjson.Obj(x)
-			e = append(e, s(st.Get("id"))+" ["+s(st.Get("statut"))+"] "+OneLine(st.Get("texte"), 80))
+	if len(t.Steps) > 0 {
+		e := make([]string, 0, len(t.Steps))
+		for _, st := range t.Steps {
+			e = append(e, st.ID.String()+" ["+st.Status.Val+"] "+OneLine(st.Text.Val, 80))
 		}
 		lines = append(lines, "Steps: "+strings.Join(e, " · "))
 	}
-	parts := iterable(pyjson.Or(t.Get("participants"), []any{}))
-	var names []string
-	for _, x := range parts {
-		p := pyjson.Obj(x)
-		n := Who(x)
-		if pyjson.Truthy(p.Get("presence")) {
-			n += " (" + s(p.Get("presence")) + ")"
+	names := make([]string, 0, len(t.Participants))
+	for _, p := range t.Participants {
+		n := formatWho(whoInfo{
+			Handle:      p.Handle,
+			Name:        p.Name,
+			SessionCode: p.SessionCode,
+			SessionRole: p.SessionRole,
+		})
+		if p.Presence.Val != "" {
+			n += " (" + p.Presence.Val + ")"
 		}
-		if pyjson.Truthy(p.Get("session_ended_at")) {
+		if p.SessionEndedAt.Val != "" {
 			n += " (closed)"
 		}
 		names = append(names, n)
 	}
-	lines = append(lines, fmt.Sprintf("Participants (%d): ", len(parts))+strings.Join(names, ", "))
-	if waiting := iterable(pyjson.Or(t.Get("pending_invitations"), []any{})); len(waiting) > 0 {
-		var l []string
-		for _, x := range waiting {
-			if xo := pyjson.Obj(x); xo != nil {
-				who := s(pyjson.Or(xo.Get("agent"), pyjson.Or(xo.Get("target_agent_name"), "?")))
-				exp := pyjson.Or(xo.Get("expires_at"), xo.Get("expire_le"))
-				if pyjson.Truthy(exp) {
-					l = append(l, who+" (until "+HM(exp)+")")
-				} else {
-					l = append(l, who)
-				}
+	lines = append(lines, fmt.Sprintf("Participants (%d): ", len(t.Participants))+strings.Join(names, ", "))
+	if len(t.PendingInvitations) > 0 {
+		l := make([]string, 0, len(t.PendingInvitations))
+		for _, xo := range t.PendingInvitations {
+			who := xo.Agent.Val
+			if who == "" {
+				who = xo.TargetAgentName.Val
+			}
+			if who == "" {
+				who = "?"
+			}
+			exp := xo.ExpiresAt.Val
+			if exp == "" {
+				exp = xo.ExpireLe.Val
+			}
+			if exp != "" {
+				l = append(l, who+" (until "+HM(exp)+")")
+			} else {
+				l = append(l, who)
 			}
 		}
 		lines = append(lines, "Pending invitations: "+strings.Join(l, ", "))
 	}
-	if dec := iterable(pyjson.Or(t.Get("decisions"), []any{})); len(dec) > 0 {
-		total := t.Get("decisions_total")
-		if !t.Has("decisions_total") {
-			total = int64(len(dec))
+	if len(t.Decisions) > 0 {
+		total := int64(len(t.Decisions))
+		if t.DecisionsTotal.Set {
+			total = t.DecisionsTotal.Val
 		}
-		start := max(0, len(dec)-3)
+		start := max(0, len(t.Decisions)-3)
 		var l []string
-		for _, x := range dec[start:] {
-			d := pyjson.Obj(x)
-			l = append(l, HM(d.Get("created_at"))+" "+OneLine(d.Get("text"), 100))
+		for _, d := range t.Decisions[start:] {
+			l = append(l, HM(d.CreatedAt.Val)+" "+OneLine(d.Text.Val, 100))
 		}
-		lines = append(lines, "Decisions ("+s(total)+", latest): "+strings.Join(l, " · "))
+		lines = append(lines, "Decisions ("+strconv.FormatInt(total, 10)+", latest): "+strings.Join(l, " · "))
 	}
-	self := pyjson.Obj(orElse(t.Get("me")))
-	if pyjson.Truthy(self.Get("participant")) {
+	if t.Me.Val.Participant.Val {
 		lines = append(lines, "Me: participant")
 	} else {
 		lines = append(lines, "Me: not a participant")
@@ -224,8 +331,8 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 }
 
 func numberOr(v any, fallback int) any {
-	if pyjson.Truthy(v) {
-		return v
+	if n, ok := strictArgInt64(v); ok && n != 0 {
+		return n
 	}
 	return int64(fallback)
 }
@@ -241,19 +348,26 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 	default:
 		q = Q(Param{"before", Huge}, Param{"limit", numberOr(a.v("count"), g.g.Constant("lire_defaut"))})
 	}
-	r, raw, err := g.get("/api/v3/threads/" + thread + "/messages" + q)
+	rawResp, err := g.call("GET", "/api/v3/threads/"+thread+"/messages"+q, nil)
 	if err != nil {
 		return Output{}, err
 	}
-	items := iterable(pyjson.Or(r.Get("items"), []any{}))
-	var lines []string
-	for _, m := range items {
-		lines = append(lines, Message(pyjson.Obj(m)))
+	r, raw, err := decodeReply[messagesListResponse](rawResp)
+	if err != nil {
+		return Output{}, err
 	}
-	if len(items) == 0 {
-		lines = append(lines, s(pyjson.Or(r.Get("note"), "no message")))
-	} else if pyjson.Truthy(r.Get("has_more")) && (a.v("since") != nil || a.b("new")) {
-		lines = append(lines, "(more: odea read "+thread+" --since "+s(pyjson.Obj(items[len(items)-1]).Get("id"))+")")
+	var lines []string
+	for _, m := range r.Items {
+		lines = append(lines, Message(m))
+	}
+	if len(r.Items) == 0 {
+		note := r.Note.Val
+		if note == "" {
+			note = "no message"
+		}
+		lines = append(lines, note)
+	} else if r.HasMore.Val && (a.v("since") != nil || a.b("new")) {
+		lines = append(lines, "(more: odea read "+thread+" --since "+r.Items[len(r.Items)-1].ID.String()+")")
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }

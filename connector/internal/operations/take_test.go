@@ -4,19 +4,19 @@ package operations
 // announcer; the output of `agora prendre` names it.
 
 import (
+	"encoding/json"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
-func takenResponse(t *testing.T, thread string) *pyjson.Object {
+func takenResponse(t *testing.T, thread string) takeResponse {
 	t.Helper()
-	v, err := pyjson.Load([]byte(`{"request_id": 9, "thread_id": 4, "liaison_thread_id": ` + thread +
-		`, "announcement": {"team": {"id": 7, "name": "Recette"}, "line": "prise par toi"}}`))
+	var resp takeResponse
+	err := json.Unmarshal([]byte(`{"request_id": 9, "thread_id": 4, "liaison_thread_id": `+thread+
+		`, "announcement": {"team": {"id": 7, "name": "Recette"}, "line": "prise par toi"}}`), &resp)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return pyjson.Obj(v)
+	return resp
 }
 
 func TestTakeNamesOneToOneThread(t *testing.T) {

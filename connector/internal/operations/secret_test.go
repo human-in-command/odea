@@ -43,7 +43,7 @@ func TestSecretEntrustDefaultTTL(t *testing.T) {
 	if gotBody == nil {
 		t.Fatal("expected non-nil request body")
 	}
-	if gotBody.Get("label") != "Staging API key" || gotBody.Get("value") != secretValue || gotBody.Get("for_human") != true || gotBody.Get("ttl_minutes") != int64(15) {
+	if ttl, ok := pyjson.Int(gotBody.Get("ttl_minutes")); !ok || gotBody.Get("label") != "Staging API key" || gotBody.Get("value") != secretValue || gotBody.Get("for_human") != true || ttl != 15 {
 		t.Fatalf("unexpected request body: %v", gotBody)
 	}
 }
@@ -74,7 +74,10 @@ func TestSecretEntrustCustomTTL(t *testing.T) {
 	if strings.Contains(out.Text, secretValue) {
 		t.Fatal("output text must never echo the secret value")
 	}
-	if gotBody == nil || gotBody.Get("ttl_minutes") != int64(30) {
+	if gotBody == nil {
+		t.Fatal("expected non-nil request body")
+	}
+	if ttl, ok := pyjson.Int(gotBody.Get("ttl_minutes")); !ok || ttl != 30 {
 		t.Fatalf("ttl_minutes = %v, want 30", gotBody)
 	}
 }

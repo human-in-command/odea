@@ -23,7 +23,6 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 )
 
 // MaxAttachment: the cap of an attachment read by the connector (the CHECK of the
@@ -41,6 +40,43 @@ var extensions = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "i
 
 // Download: a binary GET on behalf of the session (injected by Handle).
 type Download func(path string) (*api.File, error)
+
+type attachmentOutputRaw struct {
+	Thread     any    `json:"fil"`
+	Attachment any    `json:"piece"`
+	Name       string `json:"nom"`
+	Type       string `json:"type"`
+	Size       int    `json:"taille"`
+	Path       string `json:"chemin"`
+}
+
+type attachmentInfo struct {
+	ID   jsonID  `json:"id"`
+	Name jsonStr `json:"name"`
+	Type jsonStr `json:"type"`
+	Size jsonInt `json:"size"`
+}
+
+type attachmentCarrierMsg struct {
+	ID      jsonID  `json:"id"`
+	Display jsonStr `json:"display"`
+}
+
+type attachmentUploadResponse struct {
+	Attachment jsonObj[attachmentInfo]       `json:"attachment"`
+	ID         jsonID                        `json:"id"`
+	Message    jsonObj[attachmentCarrierMsg] `json:"message"`
+}
+
+type uploadMessageRaw struct {
+	Upload  any `json:"depot"`
+	Message any `json:"message"`
+}
+
+type archiveFileResponse struct {
+	Already jsonBool `json:"already"`
+	Name    jsonStr  `json:"name"`
+}
 
 // SafeName: the file name of an attachment — last segment (/ or \), without
 // control characters or path punctuation, without a leading dot, bounded;
@@ -201,8 +237,14 @@ func (g *Operations) attachment(a A, _ *string) (Output, error) {
 	if err := write(path, f.Bytes); err != nil {
 		return Output{}, err
 	}
-	raw := pyjson.O("fil", a.v("thread"), "piece", a.v("n"), "nom", name, "type", f.Type,
-		"taille", len(f.Bytes), "chemin", path)
+	raw := attachmentOutputRaw{
+		Thread:     a.v("thread"),
+		Attachment: a.v("n"),
+		Name:       name,
+		Type:       f.Type,
+		Size:       len(f.Bytes),
+		Path:       path,
+	}
 	return Output{Text: "ok attachment #" + n + " · " + name + " · " + readableSize(len(f.Bytes)) + " · " +
 		f.Type + " → " + path + "\n" + advice(f.Type), Raw: raw}, nil
 }
@@ -290,19 +332,18 @@ func (g *Operations) joinPath(a A, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	o, err := obj(r)
+	o, _, err := decodeReply[attachmentUploadResponse](r)
 	if err != nil {
 		return Output{}, err
 	}
-	p, m := pyjson.Obj(orElse(o.Get("attachment"))), pyjson.Obj(orElse(o.Get("message")))
-	size, _ := pyjson.IntValue(p.Get("size"))
-	line := "ok attachment #" + s(p.Get("id")) + " · " + s(p.Get("name")) + " · " + readableSize(size) + " · " +
-		s(p.Get("type")) + large(m.Get("display")) + " · thread " + thread + " (#" + s(m.Get("id")) + ")"
+	p, m := o.Attachment.Val, o.Message.Val
+	line := "ok attachment #" + p.ID.String() + " · " + p.Name.Val + " · " + readableSize(int(p.Size.Val)) + " · " +
+		p.Type.Val + large(m.Display.Val) + " · thread " + thread + " (#" + m.ID.String() + ")"
 	if text == nil || local.StripPy(*text) == "" {
 		return Output{Text: line, Raw: r}, nil
 	}
-	rm, rawM, err := g.post(thread, pyjson.O("content", *text), a.b("secret_ok"))
-	raw := pyjson.O("depot", r, "message", rawM)
+	rm, rawM, err := g.post(thread, writeRequest{Content: text}, a.b("secret_ok"))
+	raw := uploadMessageRaw{Upload: r, Message: rawM}
 	var ra *api.Refusal
 	if errors.As(err, &ra) {
 		return Output{Text: line + "\n" + AgoraRefusal(ra) + Hint(ra, a) +
@@ -312,8 +353,7 @@ func (g *Operations) joinPath(a A, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	mm := pyjson.Obj(orElse(rm.Get("message")))
-	lines := append([]string{line + " ; message #" + s(mm.Get("id"))}, Reminders(rm)...)
+	lines := append([]string{line + " ; message #" + rm.Message.Val.ID.String()}, formatReminders(rm.Reminders)...)
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
 
@@ -334,13 +374,17 @@ func (g *Operations) setFileArchive(a A, action string) (Output, error) {
 	if a.s("kind") != "attachment" {
 		return g.setArchive(a, action)
 	}
-	r, raw, err := g.sending("POST", "/api/v3/threads/"+a.s("thread")+"/attachments/"+a.s("n")+"/"+routeAction[action], nil)
+	rawResp, err := g.call("POST", "/api/v3/threads/"+a.s("thread")+"/attachments/"+a.s("n")+"/"+routeAction[action], nil)
+	if err != nil {
+		return Output{}, err
+	}
+	r, raw, err := decodeReply[archiveFileResponse](rawResp)
 	if err != nil {
 		return Output{}, err
 	}
 	done := map[string]string{"archiver": "archived", "restaurer": "restored"}[action]
-	if pyjson.Truthy(r.Get("already")) {
+	if r.Already.Val {
 		return Output{Text: "already " + done, Raw: raw}, nil
 	}
-	return Output{Text: "attachment \"" + OneLine(r.Get("name"), 100) + "\" " + done, Raw: raw}, nil
+	return Output{Text: "attachment \"" + OneLine(r.Name.Val, 100) + "\" " + done, Raw: raw}, nil
 }
