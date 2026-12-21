@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { toolConnectionStatus } from '../../web/js/machines-tools-pure.js';
+import { toolConnectionStatus } from '../../../web/js/machines/machines-tools-pure.js';
 
 test('toolConnectionStatus reports not connected only when credentialMissing is true on active installation', () => {
   assert.equal(toolConnectionStatus(null), null);

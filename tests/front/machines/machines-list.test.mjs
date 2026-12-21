@@ -1,12 +1,12 @@
 // Pure unit tests: compact progressive-disclosure Machines list view model (#728, Lot 1)
 // (machines-list-pure.js — neither DOM nor network).
-// COMMAND: node --test tests/front/machines-list.test.mjs
+// COMMAND: node --test tests/front/machines/machines-list.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
-const L = await import(STATIC + 'js/machines-list-pure.js');
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+const L = await import(STATIC + 'js/machines/machines-list-pure.js');
 
 const col = (id, name, { health = 'live', owner = null, tools = [], repos = [], sessions = [] } = {}) => ({
   id,

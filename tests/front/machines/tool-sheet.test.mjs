@@ -1,13 +1,13 @@
 // Pure unit tests: the sheet of a tool and the comparison of the tools, Machines screen
 // (tool-sheet-pure.js — neither DOM nor network).
-// COMMAND: node --test tests/front/tool-sheet.test.mjs
+// COMMAND: node --test tests/front/machines/tool-sheet.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
-const T = await import(STATIC + 'js/tool-sheet-pure.js');
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+const T = await import(STATIC + 'js/machines/tool-sheet-pure.js');
 
 const host = (id, machine, more = {}) => ({ id, machine, sessions: [], installations: [], ...more });
 const yes = { state: 'yes', kind: 'yes' };

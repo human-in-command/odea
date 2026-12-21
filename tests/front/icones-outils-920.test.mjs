@@ -20,7 +20,7 @@ const table = (file, opening) => {
   return src.slice(from, src.indexOf('\n};', from));
 };
 const strokes = table('js/participants/participants-gauge.js', 'const TOOL_STROKES = {');
-const marks = table('js/tool-icons.js', 'const DRAWINGS = {');
+const marks = table('js/machines/tool-icons.js', 'const DRAWINGS = {');
 const hasOwn = (block, key) => new RegExp(`(?:^|\\n)\\s*'${key}'\\s*:|(?:^|\\n)\\s*${key}\\s*:`).test(block);
 
 test('every connectable tool has a drawing of its own in the three places', () => {

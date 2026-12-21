@@ -19,7 +19,7 @@
  * @property {string} machine
  * @property {string} label
  * @property {boolean} [enabled]
- * @property {import('../../tests/front/types/api.js').MachineChoiceBody|null} [body]
+ * @property {import('../../../tests/front/types/api.js').MachineChoiceBody|null} [body]
  */
 
 /**

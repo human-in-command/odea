@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
-const R = await import(STATIC + 'js/machine-connect-pure.js');
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+const R = await import(STATIC + 'js/machines/machine-connect-pure.js');
 
 test('canReconnect: a machine of mine that does not answer', () => {
   const p = (over) => ({ machine: 'box', kind: 'machine', mine: true, sessions: [], connector: { alive: false }, ...over });

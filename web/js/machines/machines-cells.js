@@ -8,18 +8,18 @@
  * Native ES module, no build tool; imported by machines.js.
  */
 
-import { ago, api, clear, errorBox, h, navigate, sessionState, toolName, when } from './core/core.js';
-import { enrollCard, machineAdmin } from './admin.js';
+import { ago, api, clear, errorBox, h, navigate, sessionState, toolName, when } from '../core/core.js';
+import { enrollCard, machineAdmin } from '../admin.js';
 import { toggleReconnect } from './machine-connect.js';
 import { canReconnect } from './machine-connect-pure.js';
-import { connectableTools, OUTILS, providerName } from './core/outils.js';
-import { doOpenMenu } from './sessions/session-actions.js';
-import { machineLentSummaryLine } from './core/layouts.js';
-import { tn, tp } from './i18n/i18n-pure.js';
+import { connectableTools, OUTILS, providerName } from '../core/outils.js';
+import { doOpenMenu } from '../sessions/session-actions.js';
+import { machineLentSummaryLine } from '../core/layouts.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import { deprecatedMark, mergeCandidates, repoSlot, trustedRoots } from './machines-pure.js';
 import { toolConnectionStatus } from './machines-tools-pure.js';
-import { machineSessionsPath } from './sessions/sessions-pure.js';
-import { projectPath, sheetlessPath } from './projects/repositories-pure.js';
+import { machineSessionsPath } from '../sessions/sessions-pure.js';
+import { projectPath, sheetlessPath } from '../projects/repositories-pure.js';
 import { filterItems, filterVisible, focusAfter, launchesElsewhere } from './machines-view-pure.js';
 import { bulkApprovePayload, focusAfterGroupBulk, PENDING_GROUPS_VISIBLE, pendingKindCounts,
   slicePendingGroups, summarizeBulkResult } from './machines-pending-pure.js';

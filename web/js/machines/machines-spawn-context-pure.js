@@ -5,7 +5,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { tp } from './i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 import { RE_EFFORT_LABEL } from './machines-model-variants-pure.js';
 import { connectedMachines, foldCard, machineRepos, repoIndex } from './machines-participants-pure.js';
 

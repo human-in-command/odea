@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
-const P = await import(STATIC + 'js/machines-pure.js');
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+const P = await import(STATIC + 'js/machines/machines-pure.js');
 
 const directory = (machine, more = {}) => ({
   id: machine, machine, sessions: [], installations: [], tool_accounts: [], connector: null, ...more,

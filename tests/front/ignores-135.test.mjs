@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const P = await import(fileURLToPath(new URL(
-  '../../web/js/machines-pure.js', import.meta.url)));
+  '../../web/js/machines/machines-pure.js', import.meta.url)));
 
 const depot = (x) => ({ key: '/s/a', path: '/s/a', name: 'a', tools: ['claude-code'],
   state: 'detected', checked: false, under_root: null, declared: true, ignored: false, ...x });

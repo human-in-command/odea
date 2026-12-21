@@ -2,15 +2,15 @@
 // per-kind breakdown, per-machine grouping, safe bulk-approve filtering (never enrollments),
 // progressive folding beyond 2 groups / 2 rows per group, state reconciliation, and bulk
 // outcome summaries.
-// COMMAND: node --test tests/front/machines-pending.test.mjs
+// COMMAND: node --test tests/front/machines/machines-pending.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const P = await import(fileURLToPath(new URL('../../web/js/machines-pending-pure.js', import.meta.url)));
-const V = await import(fileURLToPath(new URL('../../web/js/machines-view-pure.js', import.meta.url)));
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
+const P = await import(fileURLToPath(new URL('../../../web/js/machines/machines-pending-pure.js', import.meta.url)));
+const V = await import(fileURLToPath(new URL('../../../web/js/machines/machines-view-pure.js', import.meta.url)));
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 
 const makeItem = (kind, machineId, machine, key, extra = {}) => ({
   id: `${kind}|${machine}|${key}`,
@@ -203,7 +203,7 @@ test('summarizeBulkResult and focusAfterGroupBulk handle full success and partia
 
 test('tool accounts never appear in PENDING_KINDS and accountsLines never offers Confirm', () => {
   assert.equal(V.PENDING_KINDS.includes('tool_account'), false);
-  const invJs = readFileSync(STATIC + 'js/machines-inventory.js', 'utf8');
+  const invJs = readFileSync(STATIC + 'js/machines/machines-inventory.js', 'utf8');
   const fnStart = invJs.indexOf('export function accountsLines(');
   const fnEnd = invJs.indexOf('\n}\n', fnStart);
   const fnBody = invJs.slice(fnStart, fnEnd + 3);

@@ -2,7 +2,7 @@
 // the enrollment request stays pending while the For You screen redraws the guide card, and
 // the install line, the countdown and the expiry must answer to the card on the page, not to
 // the first draw.
-// COMMAND (from the repository root): node --test tests/front/machine-connect-inline.test.mjs
+// COMMAND (from the repository root): node --test tests/front/machines/machine-connect-inline.test.mjs
 
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -145,7 +145,7 @@ installGlobal('setInterval', (fn, ms) => { const id = nextInterval++; intervals.
 installGlobal('clearInterval', (id) => { intervals.delete(id); });
 Date.now = () => clock;
 
-const MC = await import('../../web/js/machine-connect.js');
+const MC = await import('../../../web/js/machines/machine-connect.js');
 
 after(() => {
   Date.now = realDateNow;

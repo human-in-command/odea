@@ -9,9 +9,9 @@
 
 import { ago, all, api, byRepo, clear, errorBox, h, hasRepo, ident,
   ageS, machineLabel, repoHead, span, tag, when } from './core/core.js';
-import { returnControl } from './machine-connect.js';
+import { returnControl } from './machines/machine-connect.js';
 import { mergeCandidates, mergeSummary, reasonCounter, refusalLabel,
-  withdrawalCause, withdrawalSummary } from './machines-pure.js';
+  withdrawalCause, withdrawalSummary } from './machines/machines-pure.js';
 import { enrollmentReminder } from './for-you-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 

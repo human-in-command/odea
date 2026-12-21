@@ -1,15 +1,15 @@
 // Pure unit tests for the filterable "Tools & capabilities" view (#728, Lot 3):
 // Missing only (strictly unsupported), machine filter, subject pills, tool isolation &
 // lack counters, poll-free search, refresh filter reconciliation, and zero-icon/sphere guards.
-// COMMAND: node --test tests/front/tool-capabilities.test.mjs
+// COMMAND: node --test tests/front/machines/tool-capabilities.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
-const T = await import(STATIC + 'js/tool-sheet-pure.js');
-const C = await import(STATIC + 'js/tool-capabilities-pure.js');
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+const T = await import(STATIC + 'js/machines/tool-sheet-pure.js');
+const C = await import(STATIC + 'js/machines/tool-capabilities-pure.js');
 
 const host = (id, machine, installations) => ({ id, machine, sessions: [], installations });
 const yes = { state: 'yes', kind: 'yes' };
@@ -118,7 +118,7 @@ test('reconcileCapFilters preserves valid selections across refreshes and resets
 });
 
 test('tool-sheet.js has zero spheres, zero decorative icons, poll-free search, and What-it-does before Limits', () => {
-  const src = readFileSync(STATIC + 'js/tool-sheet.js', 'utf8');
+  const src = readFileSync(STATIC + 'js/machines/tool-sheet.js', 'utf8');
   assert.doesNotMatch(src, /machine-sphere\.js/, 'no sphere import');
   assert.doesNotMatch(src, /tool-icons\.js/, 'no decorative tool icons import');
   assert.doesNotMatch(src, /\bsvgIcon\b/, 'no decorative SVG icons');

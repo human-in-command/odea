@@ -16,7 +16,7 @@
 
 /**
  * One capability declaration, as a connector reports it.
- * @typedef {import('../../tests/front/types/api.js').CapabilityDeclaration} CapabilityDeclaration
+ * @typedef {import('../../../tests/front/types/api.js').CapabilityDeclaration} CapabilityDeclaration
  */
 
 /**

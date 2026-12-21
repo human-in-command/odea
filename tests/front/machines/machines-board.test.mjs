@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
-const B = await import(STATIC + 'js/machines-board-pure.js');
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+const B = await import(STATIC + 'js/machines/machines-board-pure.js');
 
 const host = (id, machine, more = {}) => ({ id, machine, connector: { alive: true }, sessions: [], installations: [],
   inventory: { tools: [], roots: [] }, repositories: [], ...more });

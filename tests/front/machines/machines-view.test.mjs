@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
-const V = await import(STATIC + 'js/machines-view-pure.js');
-const { underRoot } = await import(STATIC + 'js/machines-pure.js');
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+const V = await import(STATIC + 'js/machines/machines-view-pure.js');
+const { underRoot } = await import(STATIC + 'js/machines/machines-pure.js');
 
 // -- the 20 s tick (F4)
 
@@ -180,7 +180,7 @@ test('filterVisible: from 8, and it does not vanish under the user\'s hands', ()
 test('a list filter is poll-free: busy() ignores it, the Machines view bounds its own wait', async () => {
   const { readFileSync } = await import('node:fs');
   const state = readFileSync(STATIC + 'js/shell/state.js', 'utf8');
-  const machines = readFileSync(STATIC + 'js/machines.js', 'utf8');
+  const machines = readFileSync(STATIC + 'js/machines/machines.js', 'utf8');
   const busyFn = state.slice(state.indexOf('export function busy('), state.indexOf('\n}\n', state.indexOf('export function busy(')));
   assert.match(busyFn, /data-poll-free/, 'busy() skips poll-free fields');
   assert.match(machines, /class: 'mb-filter'[\s\S]{0,300}pollFree: ''/, 'the filter of a list is poll-free');

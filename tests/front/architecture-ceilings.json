@@ -56,7 +56,8 @@
     "for-you-questions.js": 210,
     "for-you-stack.js": 146,
     "i18n/i18n.js": 155,
-    "machines-cells.js": 445,
+    "machines/machines-cells.js": 445,
+    "machines/tool-sheet.js": 134,
     "messages/messages-actions.js": 242,
     "messages/messages-card.js": 352,
     "messages/messages-events.js": 222,
@@ -85,7 +86,6 @@
     "thread-composer.js": 314,
     "thread-live.js": 325,
     "thread.js": 176,
-    "tool-sheet.js": 134,
     "viewer/viewer-deck-pane.js": 220,
     "viewer/viewer.js": 379,
     "wakeups/wakeups-ui.js": 353

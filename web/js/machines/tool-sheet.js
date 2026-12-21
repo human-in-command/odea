@@ -12,12 +12,12 @@
  * tool-capabilities-pure.js. Native ES module, no build tool.
  */
 
-import { h, toolName } from './core/core.js';
-import { noticeText, tn, tp } from './i18n/i18n-pure.js';
+import { h, toolName } from '../core/core.js';
+import { noticeText, tn, tp } from '../i18n/i18n-pure.js';
 import { nonNativeProvider } from './machines-board-pure.js';
 import { filterItems } from './machines-view-pure.js';
 import { deprecatedMark } from './machines-pure.js';
-import { OUTILS, providerName } from './core/outils.js';
+import { OUTILS, providerName } from '../core/outils.js';
 import { bySubject, compareRows, knowHow, shortVersion, TOOLS_PATH, toolPath, verdict } from './tool-sheet-pure.js';
 import { availableSubjects, DEFAULT_CAP_FILTERS, filterCapabilityRows, machinesForCapFilter,
   reconcileCapFilters, toolLackCounts, toolsForCapFilter } from './tool-capabilities-pure.js';

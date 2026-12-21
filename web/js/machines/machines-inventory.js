@@ -7,10 +7,10 @@
  * Native ES module, no build tool; imported by machines.js and machines-cells.js.
  */
 
-import { ago, api, clear, errorBox, h, svgIcon, tag, toolName, when } from './core/core.js';
-import { noticeText, tp } from './i18n/i18n-pure.js';
-import { contextLabels, projectSpaceLabel } from './core/context-filter-pure.js';
-import { currentSpaces } from './core/context-filter.js';
+import { ago, api, clear, errorBox, h, svgIcon, tag, toolName, when } from '../core/core.js';
+import { noticeText, tp } from '../i18n/i18n-pure.js';
+import { contextLabels, projectSpaceLabel } from '../core/context-filter-pure.js';
+import { currentSpaces } from '../core/context-filter.js';
 import { repoSlot, rootOption, toolsInOrder } from './machines-pure.js';
 import { isMine, machineHealth } from './machines-view-pure.js';
 

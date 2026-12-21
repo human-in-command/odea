@@ -10,7 +10,7 @@ import { $, all, api, clear, errorBox, h, navigate, doSessionName, toolName } fr
 import { formatLaunchAddress, offerModelSubscription } from '../participants/agent-address-pure.js';
 import { unfilteredPath } from '../core/context-filter-pure.js';
 import { openNewThread } from '../participants/participant-picker.js';
-import { EFFORT_MAX, sortThreadsByRepo, modelCatalog, effortField } from '../machines-pure.js';
+import { EFFORT_MAX, sortThreadsByRepo, modelCatalog, effortField } from '../machines/machines-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { renderText } from '../messages/messages.js';
 import { handoffBodyUI, handoffEffect, shortHandoffEffect, batchHandoffEffect, sessionHandoffOffers,

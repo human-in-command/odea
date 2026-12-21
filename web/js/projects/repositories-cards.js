@@ -15,8 +15,8 @@ import {
   projectMachines,
   sheetlessId,
 } from './repositories-pure.js';
-import { repoLine, sectionIgnores, tagConnector } from '../machines.js';
-import { trustedRoots } from '../machines-pure.js';
+import { repoLine, sectionIgnores, tagConnector } from '../machines/machines.js';
+import { trustedRoots } from '../machines/machines-pure.js';
 import { formatDateShort, pill, renderHostChip } from './repositories-shared.js';
 
 /**
