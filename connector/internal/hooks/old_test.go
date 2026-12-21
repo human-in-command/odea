@@ -58,9 +58,9 @@ func TestOldHook(t *testing.T) {
 
 func TestRemoveOldInMemory(t *testing.T) {
 	r := load(t, settingsP52)
-	evNode, _ := r.get("hooks")
-	ev := evNode.asObj()
-	removedList := removeIfTyped(ev, IsOldAgora)
+	evNode, _ := r.Get("hooks")
+	ev := evNode.AsObject()
+	removedList := removeIf(ev, IsOldAgora)
 	if len(removedList) != 3 {
 		t.Fatalf("3 entrées attendues, %d : %v", len(removedList), removedList)
 	}
@@ -103,15 +103,15 @@ func TestRemoveOldInMemory(t *testing.T) {
     ]
   }
 }`
-	if got := r.dumps(2); got != expected {
+	if got := r.Dumps(2); got != expected {
 		t.Fatalf("réécriture inattendue :\n%s", got)
 	}
 }
 
-func testFile(path string) toolFileTyped {
-	return toolFileTyped{Name: "claude", Path: path, Factory: testEntry,
-		Events: func(r *orderedObj, create bool) (*orderedObj, error) {
-			return subObjectTyped(r, "hooks", create, nil)
+func testFile(path string) ToolFile {
+	return ToolFile{Name: "claude", Path: path, Factory: testEntry,
+		Events: func(r *Object, create bool) (*Object, error) {
+			return SubObject(r, "hooks", create, nil)
 		}}
 }
 
@@ -122,7 +122,7 @@ func TestRemoveOldOnFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := testFile(path)
-	seenSet, err := f.old(IsOldAgora)
+	seenSet, err := f.Old(IsOldAgora)
 	if err != nil || len(seenSet) != 3 || !strings.Contains(seenSet[0], "agora-hook SessionStart") {
 		t.Fatalf("Anciens : %v %v", seenSet, err)
 	}
@@ -130,7 +130,7 @@ func TestRemoveOldOnFile(t *testing.T) {
 	if b, _ := os.ReadFile(path); string(b) != settingsP52 {
 		t.Fatal("Anciens a modifié le fichier")
 	}
-	l, err := f.removeOld(IsOldAgora, filepath.Join(d, "sauvegardes"))
+	l, err := f.RemoveOld(IsOldAgora, filepath.Join(d, "sauvegardes"))
 	if err != nil || !strings.Contains(l, "3 entry(ies)") {
 		t.Fatalf("RetirerAnciens : %q %v", l, err)
 	}
@@ -146,10 +146,10 @@ func TestRemoveOldOnFile(t *testing.T) {
 		t.Fatalf("une sauvegarde attendue : %v", s)
 	}
 	// A second pass: nothing to remove, nothing written.
-	if seenSet, _ := f.old(IsOldAgora); len(seenSet) != 0 {
+	if seenSet, _ := f.Old(IsOldAgora); len(seenSet) != 0 {
 		t.Fatalf("encore des anciens : %v", seenSet)
 	}
-	l, err = f.removeOld(IsOldAgora, filepath.Join(d, "sauvegardes"))
+	l, err = f.RemoveOld(IsOldAgora, filepath.Join(d, "sauvegardes"))
 	if err != nil || !strings.Contains(l, "nothing to remove") {
 		t.Fatalf("seconde passe : %q %v", l, err)
 	}
@@ -160,7 +160,7 @@ func TestRemoveOldUnreadable(t *testing.T) {
 	path := filepath.Join(d, "settings.json")
 	os.WriteFile(path, []byte("{pas du json"), 0o600)
 	f := testFile(path)
-	if _, err := f.removeOld(IsOldAgora, d); err == nil {
+	if _, err := f.RemoveOld(IsOldAgora, d); err == nil {
 		t.Fatal("un fichier illisible doit être refusé")
 	}
 	if b, _ := os.ReadFile(path); string(b) != "{pas du json" {
@@ -168,7 +168,7 @@ func TestRemoveOldUnreadable(t *testing.T) {
 	}
 	// Missing: nothing.
 	f = testFile(filepath.Join(d, "absent.json"))
-	if seenSet, err := f.old(IsOldAgora); err != nil || len(seenSet) != 0 {
+	if seenSet, err := f.Old(IsOldAgora); err != nil || len(seenSet) != 0 {
 		t.Fatalf("absent : %v %v", seenSet, err)
 	}
 }

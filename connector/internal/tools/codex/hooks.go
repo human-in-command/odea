@@ -19,7 +19,6 @@ import (
 	"strings"
 
 	"odea/connector/internal/hooks"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
@@ -38,13 +37,15 @@ func CodexHooks(bin string) []hooks.Hook {
 	}
 }
 
-func codexEntry(h hooks.Hook) *pyjson.Object {
-	o := pyjson.O("type", "command", "command", h.Command)
+func codexEntry(h hooks.Hook) *hooks.Object {
+	o := hooks.NewObject()
+	o.Set("type", hooks.StringNode("command"))
+	o.Set("command", hooks.StringNode(h.Command))
 	if h.Timeout > 0 {
-		o.Set("timeout", h.Timeout)
+		o.Set("timeout", hooks.IntNode(h.Timeout))
 	}
 	if h.Event == "SessionStart" {
-		o.Set("additionalContextLimit", contextLimit)
+		o.Set("additionalContextLimit", hooks.IntNode(contextLimit))
 	}
 	return o
 }
@@ -52,7 +53,7 @@ func codexEntry(h hooks.Hook) *pyjson.Object {
 // CodexFile: `<directory>/hooks.json`, `hooks`.
 func CodexFile(folder string) hooks.ToolFile {
 	return hooks.ToolFile{Name: "codex", Path: filepath.Join(folder, "hooks.json"), Factory: codexEntry,
-		Events: func(r *pyjson.Object, create bool) (*pyjson.Object, error) {
+		Events: func(r *hooks.Object, create bool) (*hooks.Object, error) {
 			return hooks.SubObject(r, "hooks", create, nil)
 		}}
 }

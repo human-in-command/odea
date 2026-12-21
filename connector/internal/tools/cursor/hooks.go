@@ -21,7 +21,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/hooks"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
@@ -64,69 +63,10 @@ func isAgentHook(cmd string) bool {
 
 func isIDEHook(cmd string) bool { return hooks.IsOurs(cmd) && !isAgentHook(cmd) }
 
-func cursorEntry(h hooks.Hook) *pyjson.Object { return pyjson.O("command", h.Command) }
-
-// flatMerge: hooks.Merge for a flat list `[{command, …}]` per event —
-// other people's entries are kept as they are and in their place, ours updated in
-// place (its other settings kept), added at the end otherwise, removed if no
-// longer wanted (the event with it, if it only carried ours). Error if a wanted
-// event is not a list: nothing is written then.
-func flatMerge(ev *pyjson.Object, wanted []hooks.Hook, build func(hooks.Hook) *pyjson.Object, ours func(string) bool) error {
-	byEvent := map[string]*hooks.Hook{}
-	for i := range wanted {
-		v := &wanted[i]
-		if x := ev.Get(v.Event); x != nil {
-			if _, ok := x.([]any); !ok {
-				return fmt.Errorf("`%s` is not a list", v.Event)
-			}
-		}
-		byEvent[v.Event] = v
-	}
-	placed := map[string]bool{}
-	for _, evt := range ev.Keys() {
-		l, ok := ev.Get(evt).([]any)
-		if !ok {
-			continue // not a list: not ours, left as is
-		}
-		var guard []any
-		touched := false
-		for _, x := range l {
-			o := pyjson.Obj(x)
-			cmd := ""
-			if o != nil {
-				cmd, _ = o.Get("command").(string)
-			}
-			if o == nil || !ours(cmd) {
-				guard = append(guard, x)
-				continue
-			}
-			touched = true
-			if v := byEvent[evt]; v != nil && !placed[evt] {
-				n := build(*v)
-				for _, k := range o.Keys() { // our extra settings are kept
-					if !n.Has(k) {
-						n.Set(k, o.Get(k))
-					}
-				}
-				guard = append(guard, n)
-				placed[evt] = true
-			}
-		}
-		if !touched {
-			continue
-		}
-		if len(guard) == 0 {
-			ev.Del(evt)
-			continue
-		}
-		ev.Set(evt, guard)
-	}
-	for _, v := range wanted {
-		if !placed[v.Event] {
-			ev.Set(v.Event, append(pyjson.List(ev.Get(v.Event)), build(v)))
-		}
-	}
-	return nil
+func cursorEntry(h hooks.Hook) *hooks.Object {
+	o := hooks.NewObject()
+	o.Set("command", hooks.StringNode(h.Command))
+	return o
 }
 
 // CursorFile: `<directory>/hooks.json`, `hooks` (`version` 1 set when the
@@ -138,12 +78,12 @@ func AgentFile(folder string) hooks.ToolFile { return cursorHooksFile(AgentTool,
 
 func cursorHooksFile(name, folder string, ours func(string) bool) hooks.ToolFile {
 	return hooks.ToolFile{Name: name, Path: filepath.Join(folder, "hooks.json"), Factory: cursorEntry,
-		Merge: func(ev *pyjson.Object, wanted []hooks.Hook, build func(hooks.Hook) *pyjson.Object) error {
-			return flatMerge(ev, wanted, build, ours)
+		Merge: func(ev *hooks.Object, wanted []hooks.Hook, build func(hooks.Hook) *hooks.Object) error {
+			return hooks.MergeFlat(ev, wanted, build, ours)
 		},
-		Events: func(r *pyjson.Object, create bool) (*pyjson.Object, error) {
+		Events: func(r *hooks.Object, create bool) (*hooks.Object, error) {
 			if create && !r.Has("hooks") && !r.Has("version") {
-				r.Set("version", 1)
+				r.Set("version", hooks.IntNode(1))
 			}
 			return hooks.SubObject(r, "hooks", create, nil)
 		}}
