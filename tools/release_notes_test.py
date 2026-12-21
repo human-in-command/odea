@@ -138,5 +138,55 @@ class FindPreviousTagTests(unittest.TestCase):
         self.assertIsNone(release_notes.find_previous_tag("v0.4.0"))
 
 
+class ExtractChangelogSectionTests(unittest.TestCase):
+    SAMPLE = (
+        "# Changelog\n\n"
+        "## v1.0.10 — 2026-12-22\n\n"
+        "Patch ten.\n\n"
+        "## v1.0.0 — 2026-12-20\n\n"
+        "First stable line.\n\n"
+        "### Upgrading from 0.5\n\n"
+        "- Update server first.\n\n"
+        "## v0.5.0 — 2026-12-17\n\n"
+        "Final section to EOF.\n"
+    )
+
+    def test_extracts_stable_section_with_subheadings(self) -> None:
+        expected = (
+            "## v1.0.0 — 2026-12-20\n\n"
+            "First stable line.\n\n"
+            "### Upgrading from 0.5\n\n"
+            "- Update server first.\n"
+        )
+        self.assertEqual(
+            release_notes.extract_changelog_section(self.SAMPLE, "v1.0.0"),
+            expected,
+        )
+
+    def test_ignores_release_candidate(self) -> None:
+        self.assertEqual(
+            release_notes.extract_changelog_section(self.SAMPLE, "v1.0.0-rc.1"),
+            "",
+        )
+
+    def test_missing_section_returns_empty(self) -> None:
+        self.assertEqual(
+            release_notes.extract_changelog_section(self.SAMPLE, "v9.9.9"),
+            "",
+        )
+
+    def test_last_section_runs_to_eof(self) -> None:
+        self.assertEqual(
+            release_notes.extract_changelog_section(self.SAMPLE, "v0.5.0"),
+            "## v0.5.0 — 2026-12-17\n\nFinal section to EOF.\n",
+        )
+
+    def test_prefix_neighbor_does_not_match(self) -> None:
+        self.assertEqual(
+            release_notes.extract_changelog_section(self.SAMPLE, "v1.0.1"),
+            "",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

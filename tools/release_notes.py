@@ -43,6 +43,28 @@ def strip_v(tag: str) -> str:
     return tag[1:] if tag.startswith("v") else tag
 
 
+def extract_changelog_section(changelog_text: str, tag: str) -> str:
+    """Extract the `## <tag>` section from CHANGELOG.md, or `""` for -rc / missing."""
+    if not tag or "-" in tag:
+        return ""
+    norm_tag = tag if tag.startswith("v") else f"v{tag}"
+    heading_re = re.compile(rf"^## {re.escape(norm_tag)}(?:\s|—|$)")
+    collected: list[str] = []
+    in_section = False
+    for line in changelog_text.splitlines():
+        if not in_section:
+            if heading_re.match(line):
+                in_section = True
+                collected.append(line)
+            continue
+        if line.startswith("## "):
+            break
+        collected.append(line)
+    while collected and not collected[-1].strip():
+        collected.pop()
+    return ("\n".join(collected) + "\n") if collected else ""
+
+
 def pr_to_entry(pr: dict) -> dict:
     """Convert a GitHub PR object into a changelog.json entry."""
     raw_title = (pr.get("title") or "").strip()
@@ -256,6 +278,16 @@ def main(argv: list[str] | None = None) -> int:
         default=os.environ.get("GITHUB_OUTPUT", ""),
         help="Optional GITHUB_OUTPUT file to write previous_tag",
     )
+    parser.add_argument(
+        "--changelog",
+        default="",
+        help="Optional CHANGELOG.md path to extract the release section from",
+    )
+    parser.add_argument(
+        "--notes-output",
+        default="",
+        help="Optional output path for the extracted CHANGELOG.md section",
+    )
     args = parser.parse_args(argv)
 
     token = os.environ.get("GITHUB_TOKEN", "")
@@ -285,6 +317,22 @@ def main(argv: list[str] | None = None) -> int:
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(changelog, indent=2) + "\n", encoding="utf-8")
+
+    if args.changelog and args.notes_output:
+        changelog_path = Path(args.changelog)
+        notes = (
+            extract_changelog_section(
+                changelog_path.read_text(encoding="utf-8"), args.tag
+            )
+            if changelog_path.is_file()
+            else ""
+        )
+        notes_path = Path(args.notes_output)
+        if notes:
+            notes_path.parent.mkdir(parents=True, exist_ok=True)
+            notes_path.write_text(notes, encoding="utf-8")
+        elif notes_path.exists():
+            notes_path.unlink()
 
     if args.github_output:
         with open(args.github_output, "a", encoding="utf-8") as fh:
