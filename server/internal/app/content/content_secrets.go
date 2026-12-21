@@ -129,7 +129,7 @@ func secretNotePtr(raw string) (*string, *domain.Refusal) {
 // list deduplicated, or the thread's active participant sessions.
 func (s *Service) secretRecipients(ctx context.Context, threadID int64, requested []int64) ([]int64, error) {
 	if len(requested) == 0 {
-		return s.stores.Threads.ListActiveParticipantSessionIDs(ctx, threadID)
+		return s.stores.ThreadAgents.ListActiveParticipantSessionIDs(ctx, threadID)
 	}
 	seen := make(map[int64]struct{}, len(requested))
 	deduped := make([]int64, 0, len(requested))
@@ -163,7 +163,7 @@ func (s *Service) entrustSecretInTx(ctx context.Context, thread domain.ThreadSum
 	if notePtr != nil {
 		placeholder = fmt.Sprintf("[Secret entrusted: %s]", *notePtr)
 	}
-	msgID, err := s.stores.Threads.AppendThreadMessage(ctx, thread, "message", &agentID, sessionID, nil, nil, placeholder, nil, nil, nil, now)
+	msgID, err := s.stores.ThreadMessages.AppendThreadMessage(ctx, thread, "message", &agentID, sessionID, nil, nil, placeholder, nil, nil, nil, now)
 	if err != nil {
 		return EntrustSecretResult{}, err
 	}

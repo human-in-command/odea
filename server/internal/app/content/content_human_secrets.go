@@ -171,12 +171,12 @@ func (s *Service) entrustSecretForHuman(ctx context.Context, actor domain.Actor,
 		if err != nil {
 			return err
 		}
-		msgID, err := s.stores.Threads.AppendThreadSystemMessage(txCtx, thread, &agentID, &sessionID, content, event, pendingData, now)
+		msgID, err := s.stores.ThreadMessages.AppendThreadSystemMessage(txCtx, thread, &agentID, &sessionID, content, event, pendingData, now)
 		if err != nil {
 			return err
 		}
 
-		rec, err := s.stores.Secrets.CreateHumanSecret(txCtx, domain.SecretRecord{
+		rec, err := s.stores.HumanSecrets.CreateHumanSecret(txCtx, domain.SecretRecord{
 			MessageID:     msgID,
 			ThreadID:      threadID,
 			Note:          &noteCopy,
@@ -196,7 +196,7 @@ func (s *Service) entrustSecretForHuman(ctx context.Context, actor domain.Actor,
 		if err != nil {
 			return err
 		}
-		if err := s.stores.Threads.UpdateMessageEventData(txCtx, msgID, rawEventData); err != nil {
+		if err := s.stores.ThreadMessages.UpdateMessageEventData(txCtx, msgID, rawEventData); err != nil {
 			return err
 		}
 
@@ -225,7 +225,7 @@ func (s *Service) ListHumanSecrets(ctx context.Context, actor domain.Actor, thre
 	if _, err := s.requireHumanSecretOperator(ctx, actor, threadID); err != nil {
 		return nil, err
 	}
-	return s.stores.Secrets.ListHumanSecrets(ctx, threadID, s.clock.Now().UTC(), 50)
+	return s.stores.HumanSecrets.ListHumanSecrets(ctx, threadID, s.clock.Now().UTC(), 50)
 }
 
 // RevealHumanSecret atomically decrypts an Agent-to-Human secret and wipes its
@@ -266,7 +266,7 @@ func (s *Service) RevealHumanSecret(ctx context.Context, actor domain.Actor, thr
 // expiry refusal through its second return (with a nil error so the erase
 // commits).
 func (s *Service) revealHumanSecretInTx(ctx context.Context, actor domain.Actor, threadID, secretID int64, aad []byte, ownerID int64, now time.Time) (RevealHumanSecretResult, error, error) {
-	rec, env, err := s.stores.Secrets.GetHumanSecretForUpdate(ctx, threadID, secretID)
+	rec, env, err := s.stores.HumanSecrets.GetHumanSecretForUpdate(ctx, threadID, secretID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return RevealHumanSecretResult{}, nil, domain.NotFound(apiv3.CodeNotFound, "Secret not found.", "Verify the secret ID and thread ID.")
@@ -305,7 +305,7 @@ func (s *Service) revealHumanSecretInTx(ctx context.Context, actor domain.Actor,
 	if err != nil {
 		return RevealHumanSecretResult{}, nil, fmt.Errorf("decrypt human secret %d: %w", rec.ID, err)
 	}
-	if err := s.stores.Secrets.ConsumeHumanSecret(ctx, rec.ID, actor.UserID, now); err != nil {
+	if err := s.stores.HumanSecrets.ConsumeHumanSecret(ctx, rec.ID, actor.UserID, now); err != nil {
 		return RevealHumanSecretResult{}, nil, err
 	}
 	label := ""
@@ -337,14 +337,14 @@ func (s *Service) DestroyHumanSecret(ctx context.Context, actor domain.Actor, th
 	}
 
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		rec, _, err := s.stores.Secrets.GetHumanSecretForUpdate(txCtx, threadID, secretID)
+		rec, _, err := s.stores.HumanSecrets.GetHumanSecretForUpdate(txCtx, threadID, secretID)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				return domain.NotFound(apiv3.CodeNotFound, "Secret not found.", "Verify the secret ID and thread ID.")
 			}
 			return err
 		}
-		return s.stores.Secrets.DestroyHumanSecret(txCtx, rec.ID, actor.UserID, now)
+		return s.stores.HumanSecrets.DestroyHumanSecret(txCtx, rec.ID, actor.UserID, now)
 	})
 	if err != nil {
 		return DestroyHumanSecretResult{}, err

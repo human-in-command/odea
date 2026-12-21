@@ -11,7 +11,10 @@ import (
 	contentports "odea/server/internal/ports/content"
 )
 
-var _ contentports.UIDocumentActionsRepository = (*ContentRepo)(nil)
+var (
+	_ contentports.UIDocumentActionsRepository = (*ContentRepo)(nil)
+	_ contentports.UIDocumentVisitRepository   = (*ContentRepo)(nil)
+)
 
 const visibleDeckThreadSQL = `(
 	(t.scope = 'personal' AND t.owner_user_id = $1)

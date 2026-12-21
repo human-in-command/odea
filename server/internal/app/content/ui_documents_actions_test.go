@@ -9,6 +9,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
 type uiDocsTestTx struct{}
@@ -22,7 +23,7 @@ func (uiDocsTestTx) WithinTxOptions(ctx context.Context, _ ports.TxOptions, fn f
 }
 
 type uiDocsTestRepo struct {
-	testAllContentPorts
+	contentports.ThreadMessageRepository
 
 	visible    bool
 	visibleErr error
@@ -103,10 +104,18 @@ func (r *uiDocsTestRepo) AppendThreadSystemMessage(
 	return r.nextMsgID, nil
 }
 
+func newUIDocsActionsTestService(repo *uiDocsTestRepo) *Service {
+	return NewService(uiDocsTestTx{}, Stores{
+		UIDocActions:   repo,
+		UIDocVisits:    repo,
+		ThreadMessages: repo,
+	}, nil, nil, domain.SecretKeyRing{})
+}
+
 func TestFileUIDocuments(t *testing.T) {
 	now := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
 	repo := &uiDocsTestRepo{nextMsgID: 900}
-	svc := newTestService(uiDocsTestTx{}, repo, nil, nil, domain.SecretKeyRing{})
+	svc := newUIDocsActionsTestService(repo)
 
 	res, err := svc.FileUIDocuments(context.Background(), FileUIDocumentsInput{
 		UserID: 7,
@@ -149,7 +158,7 @@ func TestFileUIDocuments(t *testing.T) {
 	}
 
 	repoErr := &uiDocsTestRepo{updateFiled: errors.New("boom")}
-	svcErr := newTestService(uiDocsTestTx{}, repoErr, nil, nil, domain.SecretKeyRing{})
+	svcErr := newUIDocsActionsTestService(repoErr)
 	if _, err := svcErr.FileUIDocuments(context.Background(), FileUIDocumentsInput{
 		UserID: 7,
 		Now:    now,
@@ -162,7 +171,7 @@ func TestFileUIDocuments(t *testing.T) {
 func TestTakeOutUIDocuments(t *testing.T) {
 	now := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
 	repo := &uiDocsTestRepo{}
-	svc := newTestService(uiDocsTestTx{}, repo, nil, nil, domain.SecretKeyRing{})
+	svc := newUIDocsActionsTestService(repo)
 
 	resUnfile, err := svc.TakeOutUIDocuments(context.Background(), TakeOutUIDocumentsInput{
 		UserID:     7,
@@ -209,7 +218,7 @@ func TestTakeOutUIDocuments(t *testing.T) {
 func TestIsDeckVisibleInThreadAndRecordVisit(t *testing.T) {
 	now := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
 	repo := &uiDocsTestRepo{visible: true}
-	svc := newTestService(uiDocsTestTx{}, repo, nil, nil, domain.SecretKeyRing{})
+	svc := newUIDocsActionsTestService(repo)
 
 	ok, err := svc.IsDeckVisibleInThread(context.Background(), 0, 2, 3)
 	if err != nil || ok {

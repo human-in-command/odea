@@ -31,16 +31,16 @@ func (s *Service) ResolveDeckIDInThread(ctx context.Context, actor domain.Actor,
 }
 
 func (s *Service) resolveDeckIDForThread(ctx context.Context, threadID, rawDocID int64) (int64, error) {
-	if _, err := s.stores.DeckThreads.GetDeckThreadLink(ctx, rawDocID, threadID); err == nil {
+	if _, err := s.stores.DeckThreadLinks.GetDeckThreadLink(ctx, rawDocID, threadID); err == nil {
 		return rawDocID, nil
 	} else if !errors.Is(err, domain.ErrNotFound) {
 		return 0, err
 	}
-	resolved, err := s.stores.DeckThreads.ResolveLegacyDocumentDeckID(ctx, rawDocID)
+	resolved, err := s.stores.DeckThreadPolicies.ResolveLegacyDocumentDeckID(ctx, rawDocID)
 	if err != nil {
 		return 0, err
 	}
-	if _, err := s.stores.DeckThreads.GetDeckThreadLink(ctx, resolved, threadID); err != nil {
+	if _, err := s.stores.DeckThreadLinks.GetDeckThreadLink(ctx, resolved, threadID); err != nil {
 		return 0, err
 	}
 	return resolved, nil
@@ -60,14 +60,14 @@ func (s *Service) ListDeckThreads(ctx context.Context, actor domain.Actor, threa
 		}
 		return nil, err
 	}
-	curLink, err := s.stores.DeckThreads.GetDeckThreadLink(ctx, deckID, threadID)
+	curLink, err := s.stores.DeckThreadLinks.GetDeckThreadLink(ctx, deckID, threadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return nil, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the deck ID.")
 		}
 		return nil, err
 	}
-	links, err := s.stores.DeckThreads.ListDeckThreads(ctx, deckID)
+	links, err := s.stores.DeckThreadLinks.ListDeckThreads(ctx, deckID)
 	if err != nil {
 		return nil, err
 	}
@@ -128,21 +128,21 @@ func (s *Service) setDeckAccessModeInTx(ctx context.Context, actor domain.Actor,
 		}
 		return SetDeckAccessModeResult{}, err
 	}
-	info, err := s.stores.DeckThreads.GetDeckPolicyInfo(ctx, deckID, now)
+	info, err := s.stores.DeckThreadPolicies.GetDeckPolicyInfo(ctx, deckID, now)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return SetDeckAccessModeResult{}, domain.NotFound(apiv3.CodeNotFound, "Document not found.", "Verify the document ID.")
 		}
 		return SetDeckAccessModeResult{}, err
 	}
-	link, err := s.stores.DeckThreads.GetDeckThreadLinkForUpdate(ctx, deckID, targetThreadID)
+	link, err := s.stores.DeckThreadLinks.GetDeckThreadLinkForUpdate(ctx, deckID, targetThreadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return SetDeckAccessModeResult{}, domain.NotFound(apiv3.CodeNotFound, "Document is not attached to this thread.", "Verify the target thread and document IDs.")
 		}
 		return SetDeckAccessModeResult{}, err
 	}
-	targetPol, err := s.stores.DeckThreads.GetThreadDeckPolicy(ctx, targetThreadID, now)
+	targetPol, err := s.stores.DeckThreadPolicies.GetThreadDeckPolicy(ctx, targetThreadID, now)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return SetDeckAccessModeResult{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the target thread ID.")
@@ -171,7 +171,7 @@ func (s *Service) setDeckAccessModeInTx(ctx context.Context, actor domain.Actor,
 	}); ref != nil {
 		return SetDeckAccessModeResult{}, ref
 	}
-	changed, err := s.stores.DeckThreads.UpdateDeckThreadAccessMode(ctx, deckID, targetThreadID, accessMode)
+	changed, err := s.stores.DeckThreadWrites.UpdateDeckThreadAccessMode(ctx, deckID, targetThreadID, accessMode)
 	if err != nil {
 		return SetDeckAccessModeResult{}, err
 	}
@@ -239,7 +239,7 @@ func (s *Service) announceDeckAccessMode(ctx context.Context, actor domain.Actor
 	if err != nil {
 		return 0, err
 	}
-	return s.stores.Threads.AppendThreadSystemMessage(
+	return s.stores.ThreadMessages.AppendThreadSystemMessage(
 		ctx, targetSummary, actorAgentID, actorSessionID, content, event, rawEventData, now,
 	)
 }
@@ -263,9 +263,9 @@ func (s *Service) checkDeckEditableInThreadTx(ctx context.Context, actor domain.
 	}
 	var link domain.DeckThreadLink
 	if forUpdate {
-		link, err = s.stores.DeckThreads.GetDeckThreadLinkForUpdate(ctx, deckID, threadID)
+		link, err = s.stores.DeckThreadLinks.GetDeckThreadLinkForUpdate(ctx, deckID, threadID)
 	} else {
-		link, err = s.stores.DeckThreads.GetDeckThreadLinkForShare(ctx, deckID, threadID)
+		link, err = s.stores.DeckThreadLinks.GetDeckThreadLinkForShare(ctx, deckID, threadID)
 	}
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -273,7 +273,7 @@ func (s *Service) checkDeckEditableInThreadTx(ctx context.Context, actor domain.
 		}
 		return err
 	}
-	info, err := s.stores.DeckThreads.GetDeckPolicyInfo(ctx, deckID, s.clock.Now().UTC())
+	info, err := s.stores.DeckThreadPolicies.GetDeckPolicyInfo(ctx, deckID, s.clock.Now().UTC())
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the deck ID.")
@@ -296,7 +296,7 @@ func (s *Service) checkDeckEditableInThreadTx(ctx context.Context, actor domain.
 
 // ThreadHasActiveGateway reports whether threadID currently has an active guest gateway.
 func (s *Service) ThreadHasActiveGateway(ctx context.Context, threadID int64) (bool, error) {
-	pol, err := s.stores.DeckThreads.GetThreadDeckPolicy(ctx, threadID, s.clock.Now().UTC())
+	pol, err := s.stores.DeckThreadPolicies.GetThreadDeckPolicy(ctx, threadID, s.clock.Now().UTC())
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return false, nil
@@ -308,7 +308,7 @@ func (s *Service) ThreadHasActiveGateway(ctx context.Context, threadID int64) (b
 
 // ListVisibleDeckThreadsBulk returns visible thread attachments for each deck ID.
 func (s *Service) ListVisibleDeckThreadsBulk(ctx context.Context, userID int64, deckIDs []int64) (map[int64][]domain.DeckThreadLink, error) {
-	return s.stores.DeckThreads.ListVisibleDeckThreadsBulk(ctx, userID, deckIDs)
+	return s.stores.DeckThreadLinks.ListVisibleDeckThreadsBulk(ctx, userID, deckIDs)
 }
 
 // FilterReadableThreadIDs returns the subset of threadIDs (always including

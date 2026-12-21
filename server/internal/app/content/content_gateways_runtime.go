@@ -75,9 +75,9 @@ func (s *Service) ActivateGateway(ctx context.Context, rawCode string) (Activate
 // activateGatewayInTx runs the transactional part of a gateway activation:
 // code lookup (exact then legacy hash), freshness and open-thread checks.
 func (s *Service) activateGatewayInTx(ctx context.Context, exactHash, legacyHash, tokenHash string, now time.Time) (domain.GatewayRecord, error) {
-	rec, err := s.stores.Gateways.GetGatewayByCodeHash(ctx, exactHash)
+	rec, err := s.stores.GatewayRuntime.GetGatewayByCodeHash(ctx, exactHash)
 	if errors.Is(err, domain.ErrNotFound) && legacyHash != exactHash {
-		rec, err = s.stores.Gateways.GetGatewayByCodeHash(ctx, legacyHash)
+		rec, err = s.stores.GatewayRuntime.GetGatewayByCodeHash(ctx, legacyHash)
 	}
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -98,7 +98,7 @@ func (s *Service) activateGatewayInTx(ctx context.Context, exactHash, legacyHash
 	if thread.State != "open" {
 		return domain.GatewayRecord{}, gatewayClosedErr()
 	}
-	activated, err := s.stores.Gateways.ActivateGateway(ctx, rec.ID, tokenHash, now)
+	activated, err := s.stores.GatewayRuntime.ActivateGateway(ctx, rec.ID, tokenHash, now)
 	if err != nil {
 		var ref *domain.Refusal
 		if errors.As(err, &ref) {
@@ -129,7 +129,7 @@ func (s *Service) GetGatewayMe(ctx context.Context, actor domain.Actor) (domain.
 	if err != nil {
 		return domain.GatewayRecord{}, err
 	}
-	_ = s.stores.Gateways.TouchGateway(ctx, gw.ID, s.clock.Now().UTC())
+	_ = s.stores.GatewayRuntime.TouchGateway(ctx, gw.ID, s.clock.Now().UTC())
 	return gw, nil
 }
 
@@ -142,7 +142,7 @@ func (s *Service) GetGatewayThread(ctx context.Context, actor domain.Actor, afte
 	if err := requireGatewayPermission(gw, gw.CanRead(), "reading thread messages"); err != nil {
 		return GuestView{}, err
 	}
-	_ = s.stores.Gateways.TouchGateway(ctx, gw.ID, s.clock.Now().UTC())
+	_ = s.stores.GatewayRuntime.TouchGateway(ctx, gw.ID, s.clock.Now().UTC())
 	return s.buildGuestView(ctx, gw, afterID)
 }
 
@@ -189,7 +189,7 @@ func (s *Service) PostGatewayMessage(ctx context.Context, actor domain.Actor, co
 			)
 		}
 		if cleanReplyTo != nil {
-			ok, err := s.stores.GatewayProposals.GatewayReplyTargetReadable(txCtx, gw.ThreadID, *cleanReplyTo, gw.SinceMessageID)
+			ok, err := s.stores.GatewayMessages.GatewayReplyTargetReadable(txCtx, gw.ThreadID, *cleanReplyTo, gw.SinceMessageID)
 			if err != nil {
 				return err
 			}
@@ -198,11 +198,11 @@ func (s *Service) PostGatewayMessage(ctx context.Context, actor domain.Actor, co
 			}
 		}
 		agentID := gw.AgentID
-		id, err := s.stores.Threads.AppendThreadMessageWithReply(txCtx, thread, "message", &agentID, nil, nil, nil, body, cleanReplyTo, nil, nil, nil, now)
+		id, err := s.stores.ThreadMessages.AppendThreadMessageWithReply(txCtx, thread, "message", &agentID, nil, nil, nil, body, cleanReplyTo, nil, nil, nil, now)
 		if err != nil {
 			return err
 		}
-		_ = s.stores.Gateways.TouchGateway(txCtx, gw.ID, now)
+		_ = s.stores.GatewayRuntime.TouchGateway(txCtx, gw.ID, now)
 		msgID = id
 		return nil
 	})
@@ -342,7 +342,7 @@ func (s *Service) appendGatewayQuestion(ctx context.Context, gw domain.GatewayRe
 			"Ask the operator to reopen the thread if discussion must continue.",
 		)
 	}
-	humanIDs, err := s.stores.GatewayProposals.ResolveThreadHumanAgentIDs(ctx, thread, now)
+	humanIDs, err := s.stores.GatewayMessages.ResolveThreadHumanAgentIDs(ctx, thread, now)
 	if err != nil {
 		return 0, err
 	}
@@ -353,10 +353,10 @@ func (s *Service) appendGatewayQuestion(ctx context.Context, gw domain.GatewayRe
 			"Ask the operator to join the thread first.",
 		)
 	}
-	id, err := s.stores.GatewayProposals.AppendThreadRequest(ctx, thread, gw.AgentID, body, summary, optionsJSON, recommended, humanIDs, now)
+	id, err := s.stores.GatewayMessages.AppendThreadRequest(ctx, thread, gw.AgentID, body, summary, optionsJSON, recommended, humanIDs, now)
 	if err != nil {
 		return 0, err
 	}
-	_ = s.stores.Gateways.TouchGateway(ctx, gw.ID, now)
+	_ = s.stores.GatewayRuntime.TouchGateway(ctx, gw.ID, now)
 	return id, nil
 }

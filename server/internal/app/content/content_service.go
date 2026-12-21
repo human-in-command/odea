@@ -27,35 +27,49 @@ const gatewayCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 // Stores groups the content persistence contracts used by Service.
 type Stores struct {
-	Threads           contentports.ThreadScopeRepository
-	Documents         contentports.DocumentRepository
-	Attachments       contentports.AttachmentRepository
-	AttachmentArchive contentports.AttachmentArchiveRepository
-	Decks             contentports.DeckRepository
-	DeckReads         contentports.DeckReadStateRepository
-	Blocks            contentports.BlockCoreRepository
-	BlockReads        contentports.BlockReadRepository
-	BlockMoves        contentports.BlockMoveRepository
-	BlockPanels       contentports.BlockPanelRepository
-	BlockArchives     contentports.BlockArchiveRepository
-	BlockCorrections  contentports.BlockCorrectionRepository
-	ProposalAccepts   contentports.ProposalAcceptRepository
-	BlockEdits        contentports.BlockEditRepository
-	DeckFileMessages  contentports.DeckFileMessageRepository
-	DeckInserts       contentports.DeckInsertRepository
-	DeckReviews       contentports.DeckReviewRepository
-	DeckThreads       contentports.DeckThreadRepository
-	Breadcrumbs       contentports.BreadcrumbRepository
-	Gateways          contentports.GatewayRepository
-	GatewayProposals  contentports.GatewayProposalRepository
-	Proposals         contentports.ProposalRepository
-	Remarks           contentports.RemarkRepository
-	RemarkResolves    contentports.RemarkResolveRepository
-	Secrets           contentports.SecretRepository
-	Support           contentports.SupportRepository
-	Warnings          contentports.WarningRepository
-	UIDocActions      contentports.UIDocumentActionsRepository
-	UIDocReads        contentports.UIDocumentsReadRepository
+	Threads            contentports.ThreadScopeRepository
+	ThreadAgents       contentports.ThreadAgentRepository
+	ThreadMessages     contentports.ThreadMessageRepository
+	Documents          contentports.DocumentRepository
+	Attachments        contentports.AttachmentRepository
+	AttachmentArchive  contentports.AttachmentArchiveRepository
+	Decks              contentports.DeckReadRepository
+	DeckLifecycle      contentports.DeckLifecycleRepository
+	DeckMetadata       contentports.DeckMetadataRepository
+	DeckReads          contentports.DeckReadStateRepository
+	Blocks             contentports.BlockCoreRepository
+	BlockFeedback      contentports.BlockFeedbackRepository
+	BlockReads         contentports.BlockReadRepository
+	BlockMoves         contentports.BlockMoveRepository
+	BlockPanels        contentports.BlockPanelRepository
+	BlockArchives      contentports.BlockArchiveRepository
+	BlockCorrections   contentports.BlockCorrectionRepository
+	ProposalAccepts    contentports.ProposalAcceptRepository
+	BlockEditReads     contentports.BlockEditReadRepository
+	BlockEditWrites    contentports.BlockEditWriteRepository
+	DeckFileMessages   contentports.DeckFileMessageRepository
+	DeckSectionInserts contentports.DeckSectionInsertRepository
+	DeckFileInserts    contentports.DeckFileInsertRepository
+	DeckReviews        contentports.DeckReviewRepository
+	DeckThreadPolicies contentports.DeckThreadPolicyRepository
+	DeckThreadLinks    contentports.DeckThreadLinkRepository
+	DeckThreadWrites   contentports.DeckThreadWriteRepository
+	Breadcrumbs        contentports.BreadcrumbRepository
+	GatewayRuntime     contentports.GatewayRuntimeRepository
+	GatewayManage      contentports.GatewayManageRepository
+	GatewayProposals   contentports.GatewayProposalRepository
+	GatewayMessages    contentports.GatewayMessageRepository
+	Proposals          contentports.ProposalRepository
+	RemarkReads        contentports.RemarkReadRepository
+	RemarkWrites       contentports.RemarkWriteRepository
+	RemarkResolves     contentports.RemarkResolveRepository
+	Secrets            contentports.SecretRepository
+	HumanSecrets       contentports.HumanSecretRepository
+	Support            contentports.SupportRepository
+	Warnings           contentports.WarningRepository
+	UIDocActions       contentports.UIDocumentActionsRepository
+	UIDocVisits        contentports.UIDocumentVisitRepository
+	UIDocReads         contentports.UIDocumentsReadRepository
 }
 
 // Service implements use cases for documents, attachments, review decks,
@@ -277,7 +291,7 @@ func (s *Service) requireThreadWriter(ctx context.Context, actor domain.Actor, t
 		return thread, actor.AgentID, &sID, nil
 	}
 	if actor.Kind == domain.ActorOperator {
-		humanAgentID, err := s.stores.Threads.EnsureHumanAgent(ctx, actor.UserID, actor.UserLogin, s.clock.Now().UTC())
+		humanAgentID, err := s.stores.ThreadAgents.EnsureHumanAgent(ctx, actor.UserID, actor.UserLogin, s.clock.Now().UTC())
 		if err != nil {
 			return domain.ThreadSummary{}, 0, nil, err
 		}
@@ -298,7 +312,7 @@ func (s *Service) requireGatewayActor(ctx context.Context, actor domain.Actor) (
 			"Activate a gateway code via POST /api/v3/gateway/activate first.",
 		)
 	}
-	gw, err := s.stores.Gateways.GetGatewayByID(ctx, actor.GatewayID)
+	gw, err := s.stores.GatewayRuntime.GetGatewayByID(ctx, actor.GatewayID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.GatewayRecord{}, domain.Unauthorized(apiv3.CodeUnknownToken, "Gateway not found.", "Request a new gateway invitation.")
@@ -357,7 +371,7 @@ func (s *Service) WarnAgent(
 	var who string
 	switch actor.Kind {
 	case domain.ActorOperator:
-		callerAgent, err = s.stores.Threads.EnsureHumanAgent(ctx, actor.UserID, actor.UserLogin, now)
+		callerAgent, err = s.stores.ThreadAgents.EnsureHumanAgent(ctx, actor.UserID, actor.UserLogin, now)
 		if err != nil {
 			return "", err
 		}

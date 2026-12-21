@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
@@ -11,7 +12,6 @@ import (
 )
 
 type guestPaginationRepo struct {
-	testAllContentPorts
 	rows     []contentports.GatewayMessageRow
 	gateways []domain.GatewayRecord
 	calls    int
@@ -36,8 +36,36 @@ func (r *guestPaginationRepo) ListGatewayMessages(_ context.Context, _ int64, si
 	return out, nil
 }
 
+func (r *guestPaginationRepo) GatewayReplyTargetReadable(_ context.Context, _, _ int64, _ *int64) (bool, error) {
+	return false, nil
+}
+
+func (r *guestPaginationRepo) ResolveThreadHumanAgentIDs(_ context.Context, _ domain.ThreadSummary, _ time.Time) ([]int64, error) {
+	return nil, nil
+}
+
+func (r *guestPaginationRepo) AppendThreadRequest(_ context.Context, _ domain.ThreadSummary, _ int64, _, _ string, _ []byte, _ *int, _ []int64, _ time.Time) (int64, error) {
+	return 0, nil
+}
+
 func (r *guestPaginationRepo) ListGateways(_ context.Context, _ int64) ([]domain.GatewayRecord, error) {
 	return r.gateways, nil
+}
+
+func (r *guestPaginationRepo) GetGatewayByCodeHash(_ context.Context, _ string) (domain.GatewayRecord, error) {
+	return domain.GatewayRecord{}, nil
+}
+
+func (r *guestPaginationRepo) GetGatewayByID(_ context.Context, _ int64) (domain.GatewayRecord, error) {
+	return domain.GatewayRecord{}, nil
+}
+
+func (r *guestPaginationRepo) ActivateGateway(_ context.Context, _ int64, _ string, _ time.Time) (domain.GatewayRecord, error) {
+	return domain.GatewayRecord{}, nil
+}
+
+func (r *guestPaginationRepo) TouchGateway(_ context.Context, _ int64, _ time.Time) error {
+	return nil
 }
 
 func guestVisibleMessageRow(id int64) contentports.GatewayMessageRow {
@@ -89,7 +117,7 @@ func TestReadGuestLinesFillsPagePastHiddenSystemLines(t *testing.T) {
 		rows = append(rows, guestVisibleMessageRow(lastRowID))
 
 		repo := &guestPaginationRepo{rows: rows}
-		svc := newTestService(nil, repo, nil, nil, domain.SecretKeyRing{})
+		svc := NewService(nil, Stores{GatewayMessages: repo, GatewayRuntime: repo}, nil, nil, domain.SecretKeyRing{})
 
 		page1, lastID1, more1, err := svc.readGuestLines(context.Background(), gw, 0)
 		if err != nil {
@@ -140,7 +168,7 @@ func TestReadGuestLinesFillsPagePastHiddenSystemLines(t *testing.T) {
 			rows = append(rows, guestVisibleMessageRow(int64(i+1)))
 		}
 		repo := &guestPaginationRepo{rows: rows}
-		svc := newTestService(nil, repo, nil, nil, domain.SecretKeyRing{})
+		svc := NewService(nil, Stores{GatewayMessages: repo, GatewayRuntime: repo}, nil, nil, domain.SecretKeyRing{})
 
 		page, lastID, more, err := svc.readGuestLines(context.Background(), gw, 0)
 		if err != nil {
@@ -165,7 +193,7 @@ func TestReadGuestLinesFillsPagePastHiddenSystemLines(t *testing.T) {
 			rows = append(rows, guestHiddenSystemRow(int64(i)))
 		}
 		repo := &guestPaginationRepo{rows: rows}
-		svc := newTestService(nil, repo, nil, nil, domain.SecretKeyRing{})
+		svc := NewService(nil, Stores{GatewayMessages: repo, GatewayRuntime: repo}, nil, nil, domain.SecretKeyRing{})
 
 		page, lastID, more, err := svc.readGuestLines(context.Background(), gw, 0)
 		if err != nil {

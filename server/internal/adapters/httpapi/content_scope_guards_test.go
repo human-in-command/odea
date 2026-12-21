@@ -18,6 +18,7 @@ import (
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	authapp "odea/server/internal/app/auth"
+	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
@@ -77,8 +78,6 @@ func TestPublishUIEventSkipsTeamChannelWhenNil(t *testing.T) {
 }
 
 type remarkMaskStubContentRepo struct {
-	contentports.RemarkResolveRepository
-	contentports.ThreadScopeRepository
 	target contentports.RemarkResolutionTarget
 }
 
@@ -90,8 +89,44 @@ func (r *remarkMaskStubContentRepo) ResolveBlockRemark(_ context.Context, _ int6
 	return nil
 }
 
+func (r *remarkMaskStubContentRepo) ReopenBlockRemark(_ context.Context, _ int64) error {
+	return nil
+}
+
 func (r *remarkMaskStubContentRepo) EnsureHumanAgent(_ context.Context, _ int64, _ string, _ time.Time) (int64, error) {
 	return 10, nil
+}
+
+func (r *remarkMaskStubContentRepo) GetAgentOwnerUserID(_ context.Context, _ int64) (int64, error) {
+	return 0, nil
+}
+
+func (r *remarkMaskStubContentRepo) EnsureGuestAgent(_ context.Context, _ int64, _ string, _ time.Time) (int64, error) {
+	return 0, nil
+}
+
+func (r *remarkMaskStubContentRepo) AddThreadParticipant(_ context.Context, _, _ int64, _ *int64, _ string, _ time.Time) error {
+	return nil
+}
+
+func (r *remarkMaskStubContentRepo) ListActiveParticipantSessionIDs(_ context.Context, _ int64) ([]int64, error) {
+	return nil, nil
+}
+
+func (r *remarkMaskStubContentRepo) GetThreadDeckPolicy(_ context.Context, threadID int64, _ time.Time) (domain.ThreadDeckPolicy, error) {
+	return domain.ThreadDeckPolicy{ID: threadID}, nil
+}
+
+func (r *remarkMaskStubContentRepo) ResolveDeckID(_ context.Context, rawID int64) (int64, error) {
+	return rawID, nil
+}
+
+func (r *remarkMaskStubContentRepo) ResolveLegacyDocumentDeckID(_ context.Context, legacyDocID int64) (int64, error) {
+	return legacyDocID, nil
+}
+
+func (r *remarkMaskStubContentRepo) GetDeckPolicyInfo(_ context.Context, _ int64, _ time.Time) (contentports.DeckPolicyInfo, error) {
+	return contentports.DeckPolicyInfo{}, nil
 }
 
 type remarkMaskStubMsgRepo struct {
@@ -164,7 +199,11 @@ func TestHandleRemarkResolutionMasksForeignAuthor(t *testing.T) {
 			Deck:      contentports.LockedBlockDeck{DeckID: 1, OriginID: 10, IsOrigin: true, AccessMode: domain.DeckAccessModeEdit, OwnerAgent: 99},
 		},
 	}
-	contentSvc := newTestContentService(nil, contentRepo, nil, clk, domain.SecretKeyRing{})
+	contentSvc := contentapp.NewService(nil, contentapp.Stores{
+		RemarkResolves:     contentRepo,
+		ThreadAgents:       contentRepo,
+		DeckThreadPolicies: contentRepo,
+	}, nil, clk, domain.SecretKeyRing{})
 	contentSvc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 		return tid == 10, nil
 	})

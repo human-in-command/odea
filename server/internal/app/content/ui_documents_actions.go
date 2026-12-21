@@ -120,7 +120,7 @@ func (s *Service) fileSingleUIDocument(
 	var msgID int64
 	if item.SystemMessage != nil {
 		sm := item.SystemMessage
-		mid, err := s.stores.Threads.AppendThreadSystemMessage(
+		mid, err := s.stores.ThreadMessages.AppendThreadSystemMessage(
 			ctx,
 			sm.Thread,
 			&sm.CausedByAgent,
@@ -178,7 +178,7 @@ func (s *Service) IsDeckVisibleInThread(ctx context.Context, userID, deckID, thr
 	if userID <= 0 || deckID <= 0 || threadID <= 0 {
 		return false, nil
 	}
-	return s.stores.UIDocActions.IsDeckVisibleInThread(ctx, userID, deckID, threadID)
+	return s.stores.UIDocVisits.IsDeckVisibleInThread(ctx, userID, deckID, threadID)
 }
 
 // RecordUIDeckVisit updates read/opened markers for a deck visit and returns
@@ -186,7 +186,7 @@ func (s *Service) IsDeckVisibleInThread(ctx context.Context, userID, deckID, thr
 func (s *Service) RecordUIDeckVisit(ctx context.Context, userID, deckID int64, hasNews bool, now time.Time) (bool, error) {
 	var cameBack bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		filedAt, err := s.stores.UIDocActions.GetDeckReadFiledAt(txCtx, userID, deckID)
+		filedAt, err := s.stores.UIDocVisits.GetDeckReadFiledAt(txCtx, userID, deckID)
 		if err != nil {
 			return err
 		}
@@ -194,7 +194,7 @@ func (s *Service) RecordUIDeckVisit(ctx context.Context, userID, deckID int64, h
 		if err := s.stores.UIDocActions.UpsertDeckReadMarker(txCtx, userID, deckID, now); err != nil {
 			return err
 		}
-		return s.stores.UIDocActions.UpdateDeckReadOpened(txCtx, userID, deckID, now, cameBack)
+		return s.stores.UIDocVisits.UpdateDeckReadOpened(txCtx, userID, deckID, now, cameBack)
 	})
 	if err != nil {
 		return false, err

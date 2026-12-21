@@ -72,7 +72,7 @@ func (s *Service) DepositDeckFile(ctx context.Context, in DepositDeckFileInput) 
 }
 
 func (s *Service) lockDeckForFile(ctx context.Context, actor domain.Actor, deckID, threadID int64) (string, int, error) {
-	lock, err := s.stores.DeckInserts.LockDeckAttachmentForFile(ctx, deckID, threadID)
+	lock, err := s.stores.DeckFileInserts.LockDeckAttachmentForFile(ctx, deckID, threadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return "", 0, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the deck ID.")
@@ -82,7 +82,7 @@ func (s *Service) lockDeckForFile(ctx context.Context, actor domain.Actor, deckI
 	if err := s.checkLockedDeckEditableInThread(ctx, actor, lock); err != nil {
 		return "", 0, err
 	}
-	deckState, deckRound, err := s.stores.DeckInserts.LockDeckForFile(ctx, deckID)
+	deckState, deckRound, err := s.stores.DeckFileInserts.LockDeckForFile(ctx, deckID)
 	if err != nil {
 		return "", 0, err
 	}
@@ -92,7 +92,7 @@ func (s *Service) lockDeckForFile(ctx context.Context, actor domain.Actor, deckI
 	if domain.DeckState(deckState) == domain.DeckStateReviewed {
 		deckRound++
 		deckState = string(domain.DeckStateDraft)
-		if err := s.stores.DeckInserts.AdvanceDeckRoundForFile(ctx, deckID, deckRound); err != nil {
+		if err := s.stores.DeckFileInserts.AdvanceDeckRoundForFile(ctx, deckID, deckRound); err != nil {
 			return "", 0, err
 		}
 	}
@@ -108,7 +108,7 @@ func (s *Service) insertDeckFileInTx(ctx context.Context, in DepositDeckFileInpu
 	if err != nil {
 		return DepositDeckFileResult{}, err
 	}
-	if err := s.stores.DeckInserts.ShiftDeckBlocksForFile(ctx, in.Deck.ID, pos); err != nil {
+	if err := s.stores.DeckFileInserts.ShiftDeckBlocksForFile(ctx, in.Deck.ID, pos); err != nil {
 		return DepositDeckFileResult{}, err
 	}
 	originThreadID := in.Deck.OriginThreadID
@@ -116,7 +116,7 @@ func (s *Service) insertDeckFileInTx(ctx context.Context, in DepositDeckFileInpu
 		originThreadID = in.Deck.ThreadID
 	}
 	status := domain.UndecidedBlockStatus(in.Choices)
-	blockID, err := s.stores.DeckInserts.InsertAttachmentBlock(ctx, contentports.InsertAttachmentBlockParams{
+	blockID, err := s.stores.DeckFileInserts.InsertAttachmentBlock(ctx, contentports.InsertAttachmentBlockParams{
 		DeckID:         in.Deck.ID,
 		OriginThreadID: originThreadID,
 		Position:       pos,
@@ -134,7 +134,7 @@ func (s *Service) insertDeckFileInTx(ctx context.Context, in DepositDeckFileInpu
 	if err != nil {
 		return DepositDeckFileResult{}, err
 	}
-	if err := s.stores.DeckInserts.InsertAttachmentBlockVersion(ctx, contentports.InsertAttachmentBlockVersionParams{
+	if err := s.stores.DeckFileInserts.InsertAttachmentBlockVersion(ctx, contentports.InsertAttachmentBlockVersionParams{
 		BlockID:      blockID,
 		Round:        deckRound,
 		AttachmentID: in.AttachmentID,
@@ -208,7 +208,7 @@ func (s *Service) upsertDeckFileAdditionMessage(
 		return 0, false, fmt.Errorf("encode event_data: %w", err)
 	}
 	content := formatDeckFileAdditionContent(whoName, 1, deckTitle)
-	msgID, err := s.stores.Threads.AppendThreadSystemMessage(ctx, th, &causedByAgent, nil, content, event, rawEventData, now)
+	msgID, err := s.stores.ThreadMessages.AppendThreadSystemMessage(ctx, th, &causedByAgent, nil, content, event, rawEventData, now)
 	if err != nil {
 		return 0, false, err
 	}

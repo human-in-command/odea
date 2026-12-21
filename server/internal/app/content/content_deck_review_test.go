@@ -23,7 +23,6 @@ func (tx *deckReviewStubTx) WithinTxOptions(ctx context.Context, _ ports.TxOptio
 }
 
 type deckReviewStubRepo struct {
-	testAllContentPorts
 	humanAgentIDs     []int64
 	seenUserID        int64
 	filedComment      string
@@ -67,7 +66,7 @@ func (r *deckReviewStubRepo) InsertDeckSystemMessage(_ context.Context, _ domain
 func TestLoadOperatorHumanAgentIDs(t *testing.T) {
 	t.Parallel()
 	repo := &deckReviewStubRepo{humanAgentIDs: []int64{7, 8, 9}}
-	svc := newTestService(nil, repo, nil, nil, domain.SecretKeyRing{})
+	svc := NewService(nil, Stores{DeckReviews: repo}, nil, nil, domain.SecretKeyRing{})
 
 	ids := svc.LoadOperatorHumanAgentIDs(context.Background(), 1, 7)
 	if !slices.Equal(ids, []int64{7, 8, 9}) {
@@ -81,7 +80,7 @@ func TestSendDeckFeedbackAndFinalizeReviewExit(t *testing.T) {
 	clk := ports.NewFakeClock(now)
 	repo := &deckReviewStubRepo{insertedMessageID: 404}
 	tx := &deckReviewStubTx{}
-	svc := newTestService(tx, repo, nil, clk, domain.SecretKeyRing{})
+	svc := NewService(tx, Stores{DeckReviews: repo}, nil, clk, domain.SecretKeyRing{})
 	ev := domain.DocumentEvent{Actor: domain.HumanEventActor("Louis"), Deck: true, DocumentID: 5, ThreadID: 10, Title: "Plan"}
 
 	msgID, err := svc.SendDeckFeedback(

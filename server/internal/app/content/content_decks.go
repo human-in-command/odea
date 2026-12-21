@@ -56,7 +56,7 @@ func (s *Service) CreateDeck(ctx context.Context, actor domain.Actor, threadID i
 	now := s.clock.Now().UTC()
 	var deck domain.Deck
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		created, err := s.stores.Decks.CreateDeck(txCtx, domain.Deck{
+		created, err := s.stores.DeckLifecycle.CreateDeck(txCtx, domain.Deck{
 			ThreadID:       threadID,
 			Title:          title,
 			OwnerAgent:     agentID,
@@ -107,7 +107,7 @@ func (s *Service) ListDecks(ctx context.Context, actor domain.Actor, threadID in
 		}
 		hasGW, ok := gwCache[originID]
 		if !ok {
-			if pol, pErr := s.stores.DeckThreads.GetThreadDeckPolicy(ctx, originID, now); pErr == nil {
+			if pol, pErr := s.stores.DeckThreadPolicies.GetThreadDeckPolicy(ctx, originID, now); pErr == nil {
 				hasGW = pol.HasActiveGateway
 			}
 			gwCache[originID] = hasGW
@@ -141,7 +141,7 @@ func (s *Service) GetDeckForRound(ctx context.Context, actor domain.Actor, threa
 	}
 	deck, rounds, err := s.stores.Decks.GetDeckForRound(ctx, threadID, deckID, includeArchived, round)
 	if errors.Is(err, domain.ErrNotFound) {
-		if resolved, rErr := s.stores.DeckThreads.ResolveLegacyDocumentDeckID(ctx, deckID); rErr == nil && resolved != deckID {
+		if resolved, rErr := s.stores.DeckThreadPolicies.ResolveLegacyDocumentDeckID(ctx, deckID); rErr == nil && resolved != deckID {
 			deck, rounds, err = s.stores.Decks.GetDeckForRound(ctx, threadID, resolved, includeArchived, round)
 		}
 	}
@@ -160,7 +160,7 @@ func (s *Service) GetDeckForRound(ctx context.Context, actor domain.Actor, threa
 func (s *Service) getDeckResolvingLegacy(ctx context.Context, threadID, deckID int64, includeArchived bool) (domain.Deck, error) {
 	deck, err := s.stores.Decks.GetDeck(ctx, threadID, deckID, includeArchived)
 	if errors.Is(err, domain.ErrNotFound) {
-		if resolved, rErr := s.stores.DeckThreads.ResolveLegacyDocumentDeckID(ctx, deckID); rErr == nil && resolved != deckID {
+		if resolved, rErr := s.stores.DeckThreadPolicies.ResolveLegacyDocumentDeckID(ctx, deckID); rErr == nil && resolved != deckID {
 			deck, err = s.stores.Decks.GetDeck(ctx, threadID, resolved, includeArchived)
 		}
 	}
@@ -180,7 +180,7 @@ func (s *Service) enrichDeckForActor(ctx context.Context, actor domain.Actor, th
 	if deck.OriginThreadID <= 0 {
 		deck.OriginThreadID = deck.ThreadID
 	}
-	if pol, err := s.stores.DeckThreads.GetThreadDeckPolicy(ctx, deck.OriginThreadID, s.clock.Now().UTC()); err == nil {
+	if pol, err := s.stores.DeckThreadPolicies.GetThreadDeckPolicy(ctx, deck.OriginThreadID, s.clock.Now().UTC()); err == nil {
 		deck.OriginHasActiveGateway = pol.HasActiveGateway
 	}
 	candidateTIDs := make([]int64, 0, len(deck.AttachedThreads)+len(deck.GlobalRemarks))
@@ -271,7 +271,7 @@ func (s *Service) SetDeckReady(ctx context.Context, actor domain.Actor, threadID
 
 // withdrawDeckReady withdraws a readiness marking and returns its result.
 func (s *Service) withdrawDeckReady(ctx context.Context, threadID, deckID int64) (SetDeckReadyResult, error) {
-	updated, blocks, files, err := s.stores.Decks.WithdrawDeckReady(ctx, threadID, deckID)
+	updated, blocks, files, err := s.stores.DeckLifecycle.WithdrawDeckReady(ctx, threadID, deckID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return SetDeckReadyResult{}, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the deck ID.")
@@ -289,7 +289,7 @@ func (s *Service) withdrawDeckReady(ctx context.Context, threadID, deckID int64)
 // markDeckReadyAndAnnounce marks the deck ready for review and records the
 // system announcement line of the new round.
 func (s *Service) markDeckReadyAndAnnounce(ctx context.Context, thread domain.ThreadSummary, actor domain.Actor, threadID, deckID, agentID int64, sessionID *int64, whoName, par string, now time.Time) (SetDeckReadyResult, error) {
-	updated, blocks, files, err := s.stores.Decks.MarkDeckReady(ctx, threadID, deckID, agentID, sessionID, now)
+	updated, blocks, files, err := s.stores.DeckLifecycle.MarkDeckReady(ctx, threadID, deckID, agentID, sessionID, now)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return SetDeckReadyResult{}, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the deck ID.")
@@ -314,7 +314,7 @@ func (s *Service) markDeckReadyAndAnnounce(ctx context.Context, thread domain.Th
 	if err != nil {
 		return SetDeckReadyResult{}, err
 	}
-	if _, err := s.stores.Threads.AppendThreadSystemMessage(
+	if _, err := s.stores.ThreadMessages.AppendThreadSystemMessage(
 		ctx, thread, &agentID, sessionID, content, event, rawEventData, now,
 	); err != nil {
 		return SetDeckReadyResult{}, err
@@ -337,7 +337,7 @@ func (s *Service) CanEditDeck(ctx context.Context, actor domain.Actor, ownerAgen
 	if actor.Kind == domain.ActorOperator || actor.CanAdmin() {
 		return nil
 	}
-	deckOwnerUserID, err := s.stores.Threads.GetAgentOwnerUserID(ctx, ownerAgentID)
+	deckOwnerUserID, err := s.stores.ThreadAgents.GetAgentOwnerUserID(ctx, ownerAgentID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Forbidden(
@@ -350,7 +350,7 @@ func (s *Service) CanEditDeck(ctx context.Context, actor domain.Actor, ownerAgen
 	}
 	actorOwnerUserID := actor.UserID
 	if actorOwnerUserID <= 0 && actor.AgentID > 0 {
-		actorOwnerUserID, err = s.stores.Threads.GetAgentOwnerUserID(ctx, actor.AgentID)
+		actorOwnerUserID, err = s.stores.ThreadAgents.GetAgentOwnerUserID(ctx, actor.AgentID)
 		if err != nil {
 			return err
 		}
@@ -391,7 +391,7 @@ func (s *Service) CanEditDeckInThread(ctx context.Context, actor domain.Actor, d
 // to the choices its blocks offer.
 func (s *Service) RefreshDeckNature(ctx context.Context, deckID int64) error {
 	return s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		return s.stores.Decks.RefreshDeckNature(txCtx, deckID)
+		return s.stores.DeckMetadata.RefreshDeckNature(txCtx, deckID)
 	})
 }
 
@@ -477,7 +477,7 @@ func (s *Service) ArchiveDeck(
 ) (int64, error) {
 	var msgID int64
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if err := s.stores.Decks.SetDeckArchived(txCtx, deckID, archivedAt, archivedBy); err != nil {
+		if err := s.stores.DeckMetadata.SetDeckArchived(txCtx, deckID, archivedAt, archivedBy); err != nil {
 			return err
 		}
 		thread, err := s.stores.Threads.GetThreadSummary(txCtx, threadID)
@@ -485,7 +485,7 @@ func (s *Service) ArchiveDeck(
 			return err
 		}
 		causedByAgent := msg.CausedByAgent
-		id, err := s.stores.Threads.AppendThreadSystemMessage(txCtx, thread, &causedByAgent, nil, msg.Content, "document", msg.EventData, msg.Now)
+		id, err := s.stores.ThreadMessages.AppendThreadSystemMessage(txCtx, thread, &causedByAgent, nil, msg.Content, "document", msg.EventData, msg.Now)
 		if err != nil {
 			return err
 		}
@@ -509,7 +509,7 @@ func (s *Service) PinDeck(
 ) (int64, error) {
 	var msgID int64
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if err := s.stores.Decks.SetDeckPinnedForThread(txCtx, deckID, threadID, pinnedAt, pinnedBy); err != nil {
+		if err := s.stores.DeckMetadata.SetDeckPinnedForThread(txCtx, deckID, threadID, pinnedAt, pinnedBy); err != nil {
 			return err
 		}
 		thread, err := s.stores.Threads.GetThreadSummary(txCtx, threadID)
@@ -517,7 +517,7 @@ func (s *Service) PinDeck(
 			return err
 		}
 		causedByAgent := msg.CausedByAgent
-		id, err := s.stores.Threads.AppendThreadSystemMessage(txCtx, thread, &causedByAgent, nil, msg.Content, "document", msg.EventData, msg.Now)
+		id, err := s.stores.ThreadMessages.AppendThreadSystemMessage(txCtx, thread, &causedByAgent, nil, msg.Content, "document", msg.EventData, msg.Now)
 		if err != nil {
 			return err
 		}
@@ -532,5 +532,5 @@ func (s *Service) PinDeck(
 
 // SetDeckAudience reclassifies a deck; it reports whether the stored value moved.
 func (s *Service) SetDeckAudience(ctx context.Context, deckID int64, audience string) (bool, error) {
-	return s.stores.DeckThreads.UpdateDeckAudience(ctx, deckID, audience)
+	return s.stores.DeckThreadWrites.UpdateDeckAudience(ctx, deckID, audience)
 }

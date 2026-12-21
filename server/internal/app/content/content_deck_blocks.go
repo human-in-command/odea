@@ -138,7 +138,7 @@ func (s *Service) addBlockInTx(ctx context.Context, actor domain.Actor, threadID
 	if err != nil {
 		return domain.Block{}, err
 	}
-	if err := s.stores.Decks.RefreshDeckNature(ctx, deckID); err != nil {
+	if err := s.stores.DeckMetadata.RefreshDeckNature(ctx, deckID); err != nil {
 		return domain.Block{}, err
 	}
 	return b, nil
@@ -272,7 +272,7 @@ func (s *Service) SetBlockStatus(ctx context.Context, actor domain.Actor, thread
 	now := s.clock.Now().UTC()
 	var updated domain.Block
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		humanAgentID, err := s.stores.Threads.EnsureHumanAgent(txCtx, actor.UserID, actor.UserLogin, now)
+		humanAgentID, err := s.stores.ThreadAgents.EnsureHumanAgent(txCtx, actor.UserID, actor.UserLogin, now)
 		if err != nil {
 			return err
 		}
@@ -311,7 +311,7 @@ func (s *Service) checkRemarkReplyTo(ctx context.Context, actor domain.Actor, th
 			apiv3.FieldProblem{Name: "reply_to", Problem: "must be a positive integer"},
 		)
 	}
-	parentDeckID, parentThreadID, err := s.stores.Blocks.GetRemarkScope(ctx, *replyTo)
+	parentDeckID, parentThreadID, err := s.stores.BlockFeedback.GetRemarkScope(ctx, *replyTo)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return remarkReplyToNotFound(*replyTo)
@@ -411,7 +411,7 @@ func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, thread
 			v := blk.Version
 			anchorVersion = &v
 		}
-		rm, err := s.stores.Blocks.CreateBlockRemark(txCtx, domain.BlockRemark{
+		rm, err := s.stores.BlockFeedback.CreateBlockRemark(txCtx, domain.BlockRemark{
 			BlockID:       &bID,
 			DeckID:        blk.DeckID,
 			ThreadID:      threadID,
@@ -514,7 +514,7 @@ func (s *Service) CreateBlockProposal(ctx context.Context, actor domain.Actor, t
 		if verBase <= 0 {
 			verBase = blk.Version
 		}
-		prop, err := s.stores.Blocks.CreateBlockProposal(txCtx, domain.BlockProposal{
+		prop, err := s.stores.BlockFeedback.CreateBlockProposal(txCtx, domain.BlockProposal{
 			BlockID:     blk.ID,
 			DeckID:      blk.DeckID,
 			ThreadID:    threadID,
@@ -544,7 +544,7 @@ func (s *Service) ListBlockProposals(ctx context.Context, actor domain.Actor, th
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return nil, err
 	}
-	props, err := s.stores.Blocks.ListBlockProposals(ctx, threadID, blockID)
+	props, err := s.stores.BlockFeedback.ListBlockProposals(ctx, threadID, blockID)
 	if err != nil {
 		return nil, err
 	}

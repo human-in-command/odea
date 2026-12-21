@@ -11,7 +11,10 @@ import (
 )
 
 type warningsStubRepo struct {
-	testAllContentPorts
+	contentports.WarningRepository
+	contentports.ThreadScopeRepository
+	contentports.ThreadAgentRepository
+	contentports.BreadcrumbRepository
 	audience       string
 	audienceErr    error
 	proposer       contentports.ProposalProposer
@@ -52,10 +55,19 @@ func (r *warningsStubRepo) InsertDeckBreadcrumb(_ context.Context, _ int64, _ *i
 	return 1, nil
 }
 
+func newWarningsTestService(repo *warningsStubRepo) *Service {
+	return NewService(nil, Stores{
+		Warnings:     repo,
+		Threads:      repo,
+		ThreadAgents: repo,
+		Breadcrumbs:  repo,
+	}, nil, ports.NewFakeClock(time.Now().UTC()), domain.SecretKeyRing{})
+}
+
 func TestIsBlockInHumanDeck(t *testing.T) {
 	t.Parallel()
 	repo := &warningsStubRepo{audience: " Human "}
-	svc := newTestService(nil, repo, nil, ports.NewFakeClock(time.Now().UTC()), domain.SecretKeyRing{})
+	svc := newWarningsTestService(repo)
 	if !svc.IsBlockInHumanDeck(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 10, 20) {
 		t.Fatal("expected true for human audience")
 	}
@@ -70,7 +82,7 @@ func TestWarnProposalAuthor(t *testing.T) {
 	repo := &warningsStubRepo{
 		proposer: contentports.ProposalProposer{ByAgent: 42, BlockID: 77},
 	}
-	svc := newTestService(nil, repo, nil, ports.NewFakeClock(time.Now().UTC()), domain.SecretKeyRing{})
+	svc := newWarningsTestService(repo)
 	woken, err := svc.WarnProposalAuthor(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 10, 33, true)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

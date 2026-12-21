@@ -115,7 +115,7 @@ func (s *Service) proposeGateway(ctx context.Context, actor domain.Actor, thread
 		if err != nil {
 			return err
 		}
-		_, err = s.stores.Threads.AppendThreadSystemMessage(txCtx, thread, &agentID, &sessionID, content, event, rawEventData, now)
+		_, err = s.stores.ThreadMessages.AppendThreadSystemMessage(txCtx, thread, &agentID, &sessionID, content, event, rawEventData, now)
 		return err
 	})
 	if err != nil {
@@ -216,7 +216,7 @@ func (s *Service) announceGatewayProposalApproved(ctx context.Context, prop doma
 	if err != nil {
 		return err
 	}
-	_, err = s.stores.Threads.AppendThreadSystemMessage(ctx, thread, prop.RequesterAgentID, prop.RequesterSession, content, event, rawEventData, now)
+	_, err = s.stores.ThreadMessages.AppendThreadSystemMessage(ctx, thread, prop.RequesterAgentID, prop.RequesterSession, content, event, rawEventData, now)
 	return err
 }
 
@@ -273,7 +273,7 @@ func (s *Service) RejectGatewayProposal(ctx context.Context, actor domain.Actor,
 		if err != nil {
 			return err
 		}
-		if _, err := s.stores.Threads.AppendThreadSystemMessage(txCtx, thread, prop.RequesterAgentID, prop.RequesterSession, content, event, rawEventData, now); err != nil {
+		if _, err := s.stores.ThreadMessages.AppendThreadSystemMessage(txCtx, thread, prop.RequesterAgentID, prop.RequesterSession, content, event, rawEventData, now); err != nil {
 			return err
 		}
 		prop.State = "rejected"
@@ -385,11 +385,11 @@ func (s *Service) issueGatewayInTx(ctx context.Context, actor domain.Actor, thre
 	if ownerID <= 0 && thread.OwnerUserID != nil {
 		ownerID = *thread.OwnerUserID
 	}
-	guestAgentID, err := s.stores.Threads.EnsureGuestAgent(ctx, ownerID, "guest-"+p.guestSuffix, p.now)
+	guestAgentID, err := s.stores.ThreadAgents.EnsureGuestAgent(ctx, ownerID, "guest-"+p.guestSuffix, p.now)
 	if err != nil {
 		return domain.GatewayRecord{}, err
 	}
-	if err := s.stores.Threads.AddThreadParticipant(ctx, threadID, guestAgentID, nil, "member", p.now); err != nil {
+	if err := s.stores.ThreadAgents.AddThreadParticipant(ctx, threadID, guestAgentID, nil, "member", p.now); err != nil {
 		return domain.GatewayRecord{}, err
 	}
 	var sinceMsgID *int64
@@ -408,7 +408,7 @@ func (s *Service) issueGatewayInTx(ctx context.Context, actor domain.Actor, thre
 	if createdByLabel == "" {
 		createdByLabel = "operator"
 	}
-	return s.stores.Gateways.CreateGateway(ctx, domain.GatewayRecord{
+	return s.stores.GatewayManage.CreateGateway(ctx, domain.GatewayRecord{
 		ThreadID:        threadID,
 		Name:            p.name,
 		AgentID:         guestAgentID,
@@ -429,7 +429,7 @@ func (s *Service) ListGateways(ctx context.Context, actor domain.Actor, threadID
 	if _, err := s.requireThreadReadable(ctx, actor, threadID); err != nil {
 		return nil, err
 	}
-	return s.stores.Gateways.ListGateways(ctx, threadID)
+	return s.stores.GatewayRuntime.ListGateways(ctx, threadID)
 }
 
 // RevokeGateway immediately revokes a guest gateway when called by an operator.
@@ -453,7 +453,7 @@ func (s *Service) applyRevokeGateway(ctx context.Context, actor domain.Actor, th
 		return CreateGatewayResult{}, err
 	}
 	now := s.clock.Now().UTC()
-	gw, err := s.stores.Gateways.RevokeGateway(ctx, threadID, gwID, actor.UserLogin, now)
+	gw, err := s.stores.GatewayManage.RevokeGateway(ctx, threadID, gwID, actor.UserLogin, now)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return CreateGatewayResult{}, domain.NotFound(apiv3.CodeNotFound, "Gateway not found or already revoked.", "Verify the gateway ID.")

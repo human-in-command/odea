@@ -37,16 +37,20 @@ type InsertAttachmentBlockVersionParams struct {
 	Now          time.Time
 }
 
-// DeckInsertRepository persists deck section and file block insertions
-// within a caller transaction.
-type DeckInsertRepository interface {
+// DeckSectionInsertRepository persists deck section block insertions within a
+// caller transaction.
+type DeckSectionInsertRepository interface {
 	LockDeckAttachmentForSection(ctx context.Context, deckID, threadID int64) (LockedBlockDeck, error)
 	GetDeckMaxBlockPosition(ctx context.Context, deckID int64) (int, error)
 	GetDeckPanelMaxPositionAfter(ctx context.Context, deckID, afterBlockID int64) (int, error)
 	ShiftDeckBlocksForSection(ctx context.Context, deckID int64, fromPosition int) error
 	InsertSectionBlock(ctx context.Context, deckID, originThreadID int64, pos int, content string, humanAgentID int64, now time.Time) (int64, error)
 	InsertSectionBlockVersion(ctx context.Context, blockID int64, content string, pos int, humanAgentID int64, now time.Time) error
+}
 
+// DeckFileInsertRepository persists deposited file block insertions within a
+// caller transaction.
+type DeckFileInsertRepository interface {
 	LockDeckAttachmentForFile(ctx context.Context, deckID, threadID int64) (LockedBlockDeck, error)
 	LockDeckForFile(ctx context.Context, deckID int64) (string, int, error)
 	AdvanceDeckRoundForFile(ctx context.Context, deckID int64, round int) error

@@ -186,11 +186,16 @@ type BlockEditUpdate struct {
 	ChoicesRaw   []byte
 }
 
-// BlockEditRepository persists the edit of a block.
-type BlockEditRepository interface {
+// BlockEditReadRepository locks and reads the block state required before
+// applying a block edit.
+type BlockEditReadRepository interface {
 	LockBlockDeckForEdit(ctx context.Context, threadID, blockID int64) (LockedBlockDeck, error)
 	LoadBlockEditRow(ctx context.Context, blockID int64) (BlockEditRow, error)
 	BlockAttachmentVisible(ctx context.Context, attachmentID, threadID int64) (bool, error)
+}
+
+// BlockEditWriteRepository persists the mutations of a block edit.
+type BlockEditWriteRepository interface {
 	AdvanceDeckRoundOnBlockEdit(ctx context.Context, deckID int64, round int) error
 	UpdateBlockEdit(ctx context.Context, u BlockEditUpdate) error
 	InsertBlockEditVersion(ctx context.Context, u BlockEditUpdate, round, position int, archived bool) error

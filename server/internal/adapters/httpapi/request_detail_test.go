@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	contentports "odea/server/internal/ports/content"
@@ -116,7 +117,7 @@ func TestHandleGetRequestUniform404AndFailClosed(t *testing.T) {
 			ThreadRead:       msgRepo,
 			ThreadIdentities: msgRepo,
 		}, nil, nil, clk),
-		Content: newTestContentService(nil, contentRepo, nil, clk, domain.SecretKeyRing{}),
+		Content: contentapp.NewService(nil, contentapp.Stores{Threads: contentRepo}, nil, clk, domain.SecretKeyRing{}),
 	}, mux: http.NewServeMux()}
 	rt.registerMessagingRoutes()
 

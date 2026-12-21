@@ -111,7 +111,7 @@ func (s *Service) addBlockRound(ctx context.Context, deck domain.Deck) (int, err
 		blockRound = 1
 	}
 	if deck.State == "reviewed" {
-		nextRound, err := s.stores.Decks.AdvanceDeckToNextRound(ctx, deck.ID)
+		nextRound, err := s.stores.DeckLifecycle.AdvanceDeckToNextRound(ctx, deck.ID)
 		if err != nil {
 			return 0, err
 		}

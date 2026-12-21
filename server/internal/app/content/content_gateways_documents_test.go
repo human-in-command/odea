@@ -22,7 +22,8 @@ var (
 // guestDocsRepo serves the documents and decks of one thread, the way the
 // repository does: a deck is reachable from a thread it is linked to.
 type guestDocsRepo struct {
-	testAllContentPorts
+	contentports.DocumentRepository
+	contentports.DeckReadRepository
 	rows  map[int64]domain.Document
 	decks map[int64]domain.Deck
 
@@ -85,7 +86,7 @@ func guestTestDeck(id int64, text string) domain.Deck {
 }
 
 func guestTestService(repo *guestDocsRepo) *Service {
-	return newTestService(nil, repo, nil, nil, domain.SecretKeyRing{})
+	return NewService(nil, Stores{Documents: repo, Decks: repo}, nil, nil, domain.SecretKeyRing{})
 }
 
 // guestTestList is what the guest's list shows, as numbers.
@@ -424,7 +425,10 @@ func TestGuestAttachedDeckAndRowOfTheSameNumber(t *testing.T) {
 // guestBoundRepo serves a thread with many documents and decks, honoring the limit
 // and the archived filter the way the repository does.
 type guestBoundRepo struct {
-	testAllContentPorts
+	contentports.ThreadScopeRepository
+	contentports.GatewayMessageRepository
+	contentports.DocumentRepository
+	contentports.DeckReadRepository
 	rows          int
 	decks         []domain.Deck
 	deckLimit     int
@@ -472,7 +476,12 @@ func TestGuestListIsCutOnlyPastItsBound(t *testing.T) {
 		{guestDocumentsListMax + 1, true, guestDocumentsListMax},
 	} {
 		repo := &guestBoundRepo{rows: tc.rows}
-		view, err := (newTestService(nil, repo, nil, nil, domain.SecretKeyRing{})).buildGuestView(context.Background(), gw, 0)
+		view, err := NewService(nil, Stores{
+			Threads:         repo,
+			GatewayMessages: repo,
+			Documents:       repo,
+			Decks:           repo,
+		}, nil, nil, domain.SecretKeyRing{}).buildGuestView(context.Background(), gw, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -496,7 +505,12 @@ func TestGuestArchivedDecksDoNotPushVisibleOnesOut(t *testing.T) {
 	visible := guestTestDeck(guestDocumentsListMax+10, "visible")
 	repo.decks = append(repo.decks, visible)
 
-	view, err := (newTestService(nil, repo, nil, nil, domain.SecretKeyRing{})).buildGuestView(context.Background(), gw, 0)
+	view, err := NewService(nil, Stores{
+		Threads:         repo,
+		GatewayMessages: repo,
+		Documents:       repo,
+		Decks:           repo,
+	}, nil, nil, domain.SecretKeyRing{}).buildGuestView(context.Background(), gw, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

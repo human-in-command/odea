@@ -66,7 +66,7 @@ func (s *Service) ArchiveDocument(
 			return err
 		}
 		causedByAgent := msg.CausedByAgent
-		id, err := s.stores.Threads.AppendThreadSystemMessage(txCtx, thread, &causedByAgent, nil, msg.Content, "document", msg.EventData, msg.Now)
+		id, err := s.stores.ThreadMessages.AppendThreadSystemMessage(txCtx, thread, &causedByAgent, nil, msg.Content, "document", msg.EventData, msg.Now)
 		if err != nil {
 			return err
 		}
@@ -84,7 +84,7 @@ func (s *Service) ArchiveDocument(
 // rather than swallowed: an error never answers a success.
 func (s *Service) PinDocument(ctx context.Context, deckID, threadID int64, pinnedAt *time.Time, pinnedBy *string) error {
 	return s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		return s.stores.Decks.SetDeckPinnedForThread(txCtx, deckID, threadID, pinnedAt, pinnedBy)
+		return s.stores.DeckMetadata.SetDeckPinnedForThread(txCtx, deckID, threadID, pinnedAt, pinnedBy)
 	})
 }
 
@@ -135,7 +135,7 @@ func (s *Service) DepositDocument(ctx context.Context, actor domain.Actor, threa
 		if err != nil {
 			return err
 		}
-		if _, err := s.stores.Threads.AppendThreadMessage(
+		if _, err := s.stores.ThreadMessages.AppendThreadMessage(
 			txCtx, thread, "system", nil, nil, &agentID, &sessID, msgText, &docID, &ev, evData, now,
 		); err != nil {
 			return err
@@ -248,7 +248,7 @@ func (s *Service) appendDocumentVersionMessage(ctx context.Context, thread domai
 	if err != nil {
 		return 0, err
 	}
-	return s.stores.Threads.AppendThreadMessage(
+	return s.stores.ThreadMessages.AppendThreadMessage(
 		ctx, thread, "system", nil, nil, &agentID, &sessID, msgText, &dID, &ev, evData, now,
 	)
 }

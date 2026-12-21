@@ -51,13 +51,13 @@ func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBloc
 	var deckID int64
 	var changed bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		lock, lockErr := s.stores.BlockEdits.LockBlockDeckForEdit(txCtx, in.ThreadID, in.BlockID)
+		lock, lockErr := s.stores.BlockEditReads.LockBlockDeckForEdit(txCtx, in.ThreadID, in.BlockID)
 		var err error
 		deckID, err = s.lockedBlockDeckEditable(txCtx, actor, lock, lockErr, blockNotFound())
 		if err != nil {
 			return err
 		}
-		row, err := s.stores.BlockEdits.LoadBlockEditRow(txCtx, in.BlockID)
+		row, err := s.stores.BlockEditReads.LoadBlockEditRow(txCtx, in.BlockID)
 		if err != nil {
 			return mapBlockNotFound(err)
 		}
@@ -168,7 +168,7 @@ func (s *Service) checkBlockAttachment(ctx context.Context, blockType string, at
 			apiv3.FieldProblem{Name: "attachment", Problem: "must be a positive integer"},
 		)
 	}
-	exists, err := s.stores.BlockEdits.BlockAttachmentVisible(ctx, attachmentID, threadID)
+	exists, err := s.stores.BlockEditReads.BlockAttachmentVisible(ctx, attachmentID, threadID)
 	if err != nil {
 		return err
 	}
@@ -286,7 +286,7 @@ func (s *Service) writeBlockEdit(ctx context.Context, w blockEditWrite) error {
 	deckState := domain.DeckState(w.row.DeckState)
 	if deckState == domain.DeckStateReviewed {
 		round++
-		if err := s.stores.BlockEdits.AdvanceDeckRoundOnBlockEdit(ctx, w.deckID, round); err != nil {
+		if err := s.stores.BlockEditWrites.AdvanceDeckRoundOnBlockEdit(ctx, w.deckID, round); err != nil {
 			return err
 		}
 	}
@@ -295,10 +295,10 @@ func (s *Service) writeBlockEdit(ctx context.Context, w blockEditWrite) error {
 		Version: w.row.Version + 1, Status: nextBlockStatus(w.row, w.choices, w.in.Choices != nil),
 		AgentID: w.in.AgentID, SessionID: w.in.SessionID, At: w.now, ChoicesRaw: w.row.ChoicesRaw,
 	}
-	if err := s.stores.BlockEdits.UpdateBlockEdit(ctx, update); err != nil {
+	if err := s.stores.BlockEditWrites.UpdateBlockEdit(ctx, update); err != nil {
 		return err
 	}
-	if err := s.stores.BlockEdits.InsertBlockEditVersion(ctx, update, round, w.row.Position, w.row.Archived != nil); err != nil {
+	if err := s.stores.BlockEditWrites.InsertBlockEditVersion(ctx, update, round, w.row.Position, w.row.Archived != nil); err != nil {
 		return err
 	}
 	// an edited content asks the decision of its panel again, as an edited panel does
@@ -321,5 +321,5 @@ func (s *Service) placeBlock(ctx context.Context, actor domain.Actor, threadID, 
 			return ref
 		}
 	}
-	return s.stores.BlockEdits.SetBlockBeside(ctx, blockID, beside)
+	return s.stores.BlockEditWrites.SetBlockBeside(ctx, blockID, beside)
 }
