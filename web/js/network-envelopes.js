@@ -13,7 +13,7 @@ import { currentZone } from './network-zone.js';
 import { editorialSilverMat } from './network-metal.js';
 import { graph } from './network-graph.js';
 import { nodeRadius, radiusOf } from './network-sizes.js';
-import { nodeVisibleUnderLayers, organizationSummary, outsideRepo, teamGroups } from './share-pure.js';
+import { nodeVisibleUnderLayers, organizationSummary, outsideRepo, teamGroups } from './threads/share-pure.js';
 import { paletteScene, repoColor, repoSlot } from './network-palette.js';
 import { rendered } from './network-renders.js';
 import { tn, tp } from './i18n/i18n-pure.js';

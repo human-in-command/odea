@@ -52,7 +52,7 @@ export const SCREENS = [
     id: 'threads',
     route: 'threads',
     formerRoutes: ['fils'],
-    module: '../thread-list.js',
+    module: '../threads/thread-list.js',
     titleKey: 'nav.threads',
     ariaKey: 'nav.threads',
     nav: true,

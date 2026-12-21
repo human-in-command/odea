@@ -118,7 +118,7 @@ test('all session pill surfaces pass the resolved Odea level to modelBadge / mod
   // Usage exploration sessions render the unified model/level pill via modelPill.
   assert.match(read('usage/usage-explore-sessions.js'), /modelPill\(s\.model,.*s\.level\)/);
   assert.match(read('participants/participants.js'), /tier \|\| modelBadge\(p\.model, p\.effort, p\)/);
-  assert.match(read('thread.js'), /p\.model, p\.effort, p\.level/);
+  assert.match(read('threads/thread.js'), /p\.model, p\.effort, p\.level/);
 });
 
 test('requested session level takes precedence over model-derived level and falls back when absent', () => {
