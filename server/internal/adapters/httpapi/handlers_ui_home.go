@@ -41,14 +41,6 @@ func (rt *Router) handleUILogout(w http.ResponseWriter, r *http.Request) {
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
 	})
-	http.SetCookie(w, &http.Cookie{
-		Name:     "odea_interface",
-		Value:    "",
-		Path:     "/",
-		MaxAge:   -1,
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-	})
 	httpx.WriteJSON(w, http.StatusOK, uiLogoutResponse{Ok: true})
 }
 func (rt *Router) handleUIMe(w http.ResponseWriter, r *http.Request) {

@@ -155,7 +155,7 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 		t.Fatalf("seed ui_session: %v", err)
 	}
 	ownerHeaders := map[string]string{
-		"Cookie":           "odea_interface=" + ownerTok,
+		"Cookie":           "__Host-odea_interface=" + ownerTok,
 		"X-Odea-Interface": "1",
 	}
 

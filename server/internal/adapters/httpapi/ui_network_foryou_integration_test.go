@@ -93,7 +93,7 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 	get := func(cookie, path string) map[string]any {
 		t.Helper()
 		req, _ := http.NewRequest(http.MethodGet, srv.URL+path, nil)
-		req.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookie})
+		req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
 		req.Header.Set("X-Odea-Interface", "1")
 		resp, err := srv.Client().Do(req)
 		if err != nil {
@@ -121,7 +121,7 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 	}
 	var cookie string
 	for _, c := range setupResp.Cookies() {
-		if c.Name == "odea_interface" {
+		if c.Name == "__Host-odea_interface" {
 			cookie = c.Value
 		}
 	}
@@ -336,7 +336,7 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 	}
 	var cookie string
 	for _, c := range setupResp.Cookies() {
-		if c.Name == "odea_interface" {
+		if c.Name == "__Host-odea_interface" {
 			cookie = c.Value
 		}
 	}
@@ -377,7 +377,7 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 	forYouJoinCount := func() int {
 		t.Helper()
 		req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/v3/ui/for-you", nil)
-		req.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookie})
+		req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
 		req.Header.Set("X-Odea-Interface", "1")
 		resp, err := srv.Client().Do(req)
 		if err != nil {
@@ -426,7 +426,7 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 	//    with error="session_ended" and no CLI-only "odea pulse" hint.
 	invBody := strings.NewReader(`{"participant":"joiner@host-a#jn101","history":true}`)
 	invReq, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/api/v3/ui/threads/%d/participants", srv.URL, threadID), invBody)
-	invReq.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookie})
+	invReq.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
 	invReq.Header.Set("Content-Type", "application/json")
 	invReq.Header.Set("X-Odea-Interface", "1")
 	invResp, err := srv.Client().Do(invReq)

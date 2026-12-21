@@ -945,7 +945,7 @@ func TestUIViewsAndSelfDoc(t *testing.T) {
 		req := httptest.NewRequest(method, path, nil)
 		req.RemoteAddr = "127.0.0.1:1234"
 		if withCookie {
-			req.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookieToken})
+			req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookieToken})
 			req.Header.Set("X-Odea-Interface", "1")
 		}
 		if withMachine {
@@ -1141,7 +1141,7 @@ func TestUIEventsSSEIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
-	req.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookieToken})
+	req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookieToken})
 
 	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
 	resp, err := client.Do(req)
@@ -1405,7 +1405,7 @@ func TestStaticFileServingAndAPI404Preservation(t *testing.T) {
 	t.Run("preserves 404 JSON envelope on unknown /api/v3/* routes", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v3/unknown-endpoint", nil)
 		req.RemoteAddr = "127.0.0.1:1234"
-		req.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookieToken})
+		req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookieToken})
 		req.Header.Set("X-Odea-Interface", "1")
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)

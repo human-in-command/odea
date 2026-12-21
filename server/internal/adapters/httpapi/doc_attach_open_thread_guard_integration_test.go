@@ -174,7 +174,7 @@ func TestDocAttachOpenThreadResolutionAndAgentsGuardIntegration(t *testing.T) {
 		t.Fatalf("seed ui session: %v", err)
 	}
 	ownerUIHdr := map[string]string{
-		"Cookie":           "odea_interface=" + ownerUITok,
+		"Cookie":           "__Host-odea_interface=" + ownerUITok,
 		"X-Odea-Interface": "1",
 	}
 

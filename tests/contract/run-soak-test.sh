@@ -210,9 +210,8 @@ def extract_cookie(hdrs):
     for val in hdrs.get_all("Set-Cookie") or []:
         c = SimpleCookie()
         c.load(val)
-        for name in ("__Host-odea_interface", "odea_interface"):
-            if name in c and c[name].value:
-                return c[name].value
+        if "__Host-odea_interface" in c and c["__Host-odea_interface"].value:
+            return c["__Host-odea_interface"].value
     return ""
 
 def scrape_metrics():
@@ -260,7 +259,7 @@ st, _, setup_hdrs = http_json(
 assert st == 201, f"setup failed: {st}"
 op_cookie = extract_cookie(setup_hdrs)
 assert op_cookie, "missing operator cookie"
-op_hdrs = {"Cookie": f"odea_interface={op_cookie}", "X-Odea-Interface": "1"}
+op_hdrs = {"Cookie": f"__Host-odea_interface={op_cookie}", "X-Odea-Interface": "1"}
 
 st, enroll_res, _ = http_json("POST", "/api/v3/enroll", body={"machine": "soak-wait-host", "account": "admin"})
 assert st in (200, 201)
@@ -308,7 +307,7 @@ def sse_worker(idx):
         req = urllib.request.Request(
             base_url + "/api/v3/ui/events",
             headers={
-                "Cookie": f"odea_interface={op_cookie}",
+                "Cookie": f"__Host-odea_interface={op_cookie}",
                 "Accept": "text/event-stream",
             },
             method="GET",

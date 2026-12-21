@@ -91,7 +91,7 @@ func (c *contractClient) authOperator(t *testing.T) reqOpt {
 		t.Fatalf("ODEA_CONTRACT_OPERATOR_COOKIE is required for operator UI contract tests")
 	}
 	return func(rc *reqConfig) {
-		rc.headers["Cookie"] = "odea_interface=" + c.operatorCookie
+		rc.headers["Cookie"] = "__Host-odea_interface=" + c.operatorCookie
 		rc.headers["X-Odea-Interface"] = "1"
 	}
 }

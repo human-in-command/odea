@@ -173,11 +173,11 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 		}
 	}
 	user1Headers := map[string]string{
-		"Cookie":           "odea_interface=" + user1UITok,
+		"Cookie":           "__Host-odea_interface=" + user1UITok,
 		"X-Odea-Interface": "1",
 	}
 	user2Headers := map[string]string{
-		"Cookie":           "odea_interface=" + user2UITok,
+		"Cookie":           "__Host-odea_interface=" + user2UITok,
 		"X-Odea-Interface": "1",
 	}
 

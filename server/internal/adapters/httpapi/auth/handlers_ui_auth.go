@@ -124,7 +124,7 @@ func (h *handler) handleUISetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.SetInterfaceCookie(w, r, res.CookieToken, res.ExpiresAt)
+	httpx.SetInterfaceCookie(w, res.CookieToken, res.ExpiresAt)
 	httpx.WriteJSON(w, http.StatusCreated, uiSetupResponseJSON{
 		User: uiUserJSON{
 			ID:            res.User.ID,
@@ -171,7 +171,7 @@ func (h *handler) handleUILogin(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	httpx.SetInterfaceCookie(w, r, res.CookieToken, res.ExpiresAt)
+	httpx.SetInterfaceCookie(w, res.CookieToken, res.ExpiresAt)
 	httpx.WriteJSON(w, http.StatusOK, uiLoginResponseJSON{
 		User: uiUserJSON{
 			ID:            res.User.ID,

@@ -223,7 +223,6 @@ func ObservabilityMiddleware(logger *slog.Logger, metrics *Metrics, telemetry *U
 func AuthMiddleware(
 	resolve func(context.Context, AuthCredentials) (domain.Actor, error),
 	logger *slog.Logger,
-	isPublicOrigin func(ip string) bool,
 	isReserved func(path string) bool,
 ) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -241,7 +240,7 @@ func AuthMiddleware(
 				return
 			}
 
-			creds := ExtractCredentials(r, isPublicOrigin)
+			creds := ExtractCredentials(r)
 			// Signed attachment download/preview/thumbnail requests carrying ?token=...
 			// are used by browser subresources (<img>, <a>, <video>) that send the
 			// session cookie automatically without X-Odea-Interface: 1. When no explicit
@@ -283,16 +282,9 @@ func AuthMiddleware(
 }
 
 // ReadInterfaceCookie returns the UI session cookie value for the request.
-// From a public IP, only the Secure "__Host-odea_interface" cookie is accepted;
-// the non-Secure LAN cookie "odea_interface" is ignored to prevent LAN-to-Internet replay.
-func ReadInterfaceCookie(r *http.Request, isPublicOrigin func(ip string) bool) string {
+// Only the Secure "__Host-odea_interface" cookie is accepted.
+func ReadInterfaceCookie(r *http.Request) string {
 	if c, err := r.Cookie("__Host-odea_interface"); err == nil && strings.TrimSpace(c.Value) != "" {
-		return c.Value
-	}
-	if isPublicOrigin(ClientIP(r)) {
-		return ""
-	}
-	if c, err := r.Cookie("odea_interface"); err == nil && strings.TrimSpace(c.Value) != "" {
 		return c.Value
 	}
 	return ""
@@ -310,7 +302,7 @@ type AuthCredentials struct {
 	UserAgent       string
 }
 
-func ExtractCredentials(r *http.Request, isPublicOrigin func(ip string) bool) AuthCredentials {
+func ExtractCredentials(r *http.Request) AuthCredentials {
 	machineToken := r.Header.Get("X-Odea-Token")
 	sessionRef := r.Header.Get("X-Odea-Session")
 	gatewayToken := r.Header.Get("X-Odea-Gateway")
@@ -321,7 +313,7 @@ func ExtractCredentials(r *http.Request, isPublicOrigin func(ip string) bool) Au
 		hasInterfaceHdr = true
 	}
 
-	cookieVal := ReadInterfaceCookie(r, isPublicOrigin)
+	cookieVal := ReadInterfaceCookie(r)
 
 	return AuthCredentials{
 		MachineToken:    domain.RedactedString(machineToken),

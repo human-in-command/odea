@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"odea/server/internal/testmessaging"
-	"strings"
 	"testing"
 	"time"
 
@@ -114,7 +113,7 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 	}
 	var cookieHeader string
 	for _, c := range setupResp.Cookies() {
-		if strings.Contains(c.Name, "odea_interface") {
+		if c.Name == "__Host-odea_interface" {
 			cookieHeader = c.Name + "=" + c.Value
 		}
 	}
@@ -489,7 +488,7 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 		}
 	}
 
-	headers := map[string]string{"X-Odea-Interface": "1", "Cookie": "odea_interface=" + cookie}
+	headers := map[string]string{"X-Odea-Interface": "1", "Cookie": "__Host-odea_interface=" + cookie}
 
 	// Case 1: filing without any remark is silent and must not wake the
 	// hibernated handoff.

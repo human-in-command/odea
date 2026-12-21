@@ -99,7 +99,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 	setupResp.Body.Close()
 	var opCookie string
 	for _, ck := range setupResp.Cookies() {
-		if ck.Name == "odea_interface" || ck.Name == "__Host-odea_interface" {
+		if ck.Name == "__Host-odea_interface" {
 			opCookie = ck.Name + "=" + ck.Value
 		}
 	}

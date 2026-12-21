@@ -247,7 +247,7 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	fetchOverview := func() (map[int64]ovThread, []ovHuman) {
 		t.Helper()
 		req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/v3/ui/overview?window_h=3", nil)
-		req.Header.Set("Cookie", "odea_interface="+ownerTok)
+		req.Header.Set("Cookie", "__Host-odea_interface="+ownerTok)
 		req.Header.Set("X-Odea-Interface", "1")
 		resp, err := srv.Client().Do(req)
 		if err != nil {

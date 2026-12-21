@@ -158,7 +158,7 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 	}
 	var ownerCookie *http.Cookie
 	for _, c := range resp.Cookies() {
-		if c.Name == "odea_interface" {
+		if c.Name == "__Host-odea_interface" {
 			ownerCookie = c
 			break
 		}
@@ -218,7 +218,7 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 	}
 	var partnerCookie *http.Cookie
 	for _, c := range accResp.Cookies() {
-		if c.Name == "odea_interface" {
+		if c.Name == "__Host-odea_interface" {
 			partnerCookie = c
 			break
 		}

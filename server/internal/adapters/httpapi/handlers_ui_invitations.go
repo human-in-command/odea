@@ -160,7 +160,7 @@ func (rt *Router) handleUIAcceptInvitation(w http.ResponseWriter, r *http.Reques
 		},
 	}
 	if res.NewUser {
-		httpx.SetInterfaceCookie(w, r, res.RawSessionToken, res.SessionExpiresAt)
+		httpx.SetInterfaceCookie(w, res.RawSessionToken, res.SessionExpiresAt)
 		authenticated := true
 		resp.Authenticated = &authenticated
 		expiresInS := res.SessionTTLSeconds

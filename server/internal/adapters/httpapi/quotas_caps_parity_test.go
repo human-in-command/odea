@@ -167,7 +167,7 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 			req.Header.Set(k, v)
 		}
 		if cookie != "" {
-			req.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookie})
+			req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
 			req.Header.Set("X-Odea-Interface", "1")
 		}
 		rec := httptest.NewRecorder()
@@ -506,7 +506,7 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 			req.Header.Set(k, v)
 		}
 		if cookie != "" {
-			req.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookie})
+			req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
 			req.Header.Set("X-Odea-Interface", "1")
 		}
 		rec := httptest.NewRecorder()
@@ -886,7 +886,7 @@ func TestQuotaReadableStructuredCodesParity(t *testing.T) {
 			req.Header.Set(k, v)
 		}
 		if cookie != "" {
-			req.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookie})
+			req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
 			req.Header.Set("X-Odea-Interface", "1")
 		}
 		rec := httptest.NewRecorder()
@@ -1086,7 +1086,7 @@ func TestUIQuotasOmitsElapsedResetWindows(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v3/ui/quotas", nil)
 	req.RemoteAddr = "127.0.0.1:1234"
-	req.AddCookie(&http.Cookie{Name: "odea_interface", Value: uiTok})
+	req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: uiTok})
 	req.Header.Set("X-Odea-Interface", "1")
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)

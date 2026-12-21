@@ -128,25 +128,14 @@ func IsHTTPSRequest(r *http.Request) bool {
 	return r != nil && (r.TLS != nil || strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https"))
 }
 
-func SetInterfaceCookie(w http.ResponseWriter, r *http.Request, token string, expires time.Time) {
-	if IsHTTPSRequest(r) {
-		http.SetCookie(w, &http.Cookie{
-			Name:     "__Host-odea_interface",
-			Value:    token,
-			Path:     "/",
-			Expires:  expires,
-			HttpOnly: true,
-			Secure:   true,
-			SameSite: http.SameSiteLaxMode,
-		})
-		return
-	}
+func SetInterfaceCookie(w http.ResponseWriter, token string, expires time.Time) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     "odea_interface",
+		Name:     "__Host-odea_interface",
 		Value:    token,
 		Path:     "/",
 		Expires:  expires,
 		HttpOnly: true,
+		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
 	})
 }

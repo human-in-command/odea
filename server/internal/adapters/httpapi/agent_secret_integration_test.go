@@ -190,7 +190,7 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 	}
 	var opCookie string
 	for _, c := range setupResp.Cookies() {
-		if c.Name == "odea_interface" || c.Name == "__Host-odea_interface" {
+		if c.Name == "__Host-odea_interface" {
 			opCookie = c.Name + "=" + c.Value
 			break
 		}

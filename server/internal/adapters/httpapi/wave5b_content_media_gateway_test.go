@@ -444,7 +444,7 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		req.RemoteAddr = "127.0.0.1:12345"
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Odea-Interface", "1")
-		req.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookie})
+		req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 		var out map[string]any

@@ -74,7 +74,7 @@ func TestE2EFullRecette(t *testing.T) {
 
 		// 1c. GET /api/v3/ui/session with fresh cookie.
 		rSess := c.do(t, http.MethodGet, "/api/v3/ui/session",
-			withHeader("Cookie", "odea_interface="+soloCookie),
+			withHeader("Cookie", "__Host-odea_interface="+soloCookie),
 			withHeader("X-Odea-Interface", "1"),
 		)
 		rSess.RequireStatus(t, http.StatusOK)
@@ -85,13 +85,13 @@ func TestE2EFullRecette(t *testing.T) {
 
 		// 1d. POST /api/v3/ui/logout and verify old cookie returns 401 afterwards.
 		rLogout := c.do(t, http.MethodPost, "/api/v3/ui/logout",
-			withHeader("Cookie", "odea_interface="+soloCookie),
+			withHeader("Cookie", "__Host-odea_interface="+soloCookie),
 			withHeader("X-Odea-Interface", "1"),
 		)
 		rLogout.RequireStatus(t, http.StatusOK)
 
 		rAfterLogout := c.do(t, http.MethodGet, "/api/v3/ui/me",
-			withHeader("Cookie", "odea_interface="+soloCookie),
+			withHeader("Cookie", "__Host-odea_interface="+soloCookie),
 			withHeader("X-Odea-Interface", "1"),
 		)
 		if rAfterLogout.Status != http.StatusUnauthorized {
@@ -1231,7 +1231,7 @@ func TestE2EFullRecette(t *testing.T) {
 			if err != nil {
 				return
 			}
-			req.Header.Set("Cookie", "odea_interface="+c.operatorCookie)
+			req.Header.Set("Cookie", "__Host-odea_interface="+c.operatorCookie)
 			req.Header.Set("X-Odea-Interface", "1")
 			req.Header.Set("Accept", "text/event-stream")
 			resp, err := (&http.Client{}).Do(req)
@@ -1532,7 +1532,7 @@ func extractInterfaceCookieFromResp(hdrs http.Header) string {
 		if len(kv) != 2 {
 			continue
 		}
-		if kv[0] == "__Host-odea_interface" || kv[0] == "odea_interface" {
+		if kv[0] == "__Host-odea_interface" {
 			return kv[1]
 		}
 	}
