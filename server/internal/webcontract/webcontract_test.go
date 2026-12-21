@@ -406,3 +406,147 @@ func (rt *Router) routes() { rt.mux.HandleFunc("GET /api/v3/x", rt.handle) }
 		t.Fatalf("cross-package WebContractType not resolved:\n%s", out)
 	}
 }
+
+func TestRoutesAndGenerateAcrossChildHTTPSubpackages(t *testing.T) {
+	httpxFset := token.NewFileSet()
+	httpxSrc := `package httpx
+import "net/http"
+type errorBody struct{ Error string ` + "`json:\"error\"`" + ` }
+func WriteJSON(w http.ResponseWriter, status int, payload any) {}
+func WriteError(w http.ResponseWriter, err error) { WriteJSON(w, 500, errorBody{}) }
+func SendOK(w http.ResponseWriter, payload any) { WriteJSON(w, 200, payload) }
+`
+	httpxFile, err := parser.ParseFile(httpxFset, "httpx.go", httpxSrc, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sharedStd := map[string]*types.Package{}
+	httpxImp := &fakeImporter{fset: httpxFset, done: sharedStd}
+	httpxPkg, err := Check("odea/fixture/api/httpx", httpxFset, []*ast.File{httpxFile}, httpxImp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sharedStd["odea/fixture/api/httpx"] = httpxPkg.Types
+
+	childFset := token.NewFileSet()
+	childSrc := `package incidents
+import (
+	"net/http"
+	"odea/fixture/api/httpx"
+)
+type detail interface{ isDetail() }
+type noteDetail struct{ Note string ` + "`json:\"note\"`" + ` }
+func (noteDetail) isDetail() {}
+type Incident struct {
+	ID int64 ` + "`json:\"id\"`" + `
+	// null: nil when absent.
+	Detail detail ` + "`json:\"detail\"`" + `
+	// exception: external provider status label.
+	Status string ` + "`json:\"status\"`" + `
+}
+type Created struct{ Kind string ` + "`json:\"kind\"`" + ` }
+type Handler struct{}
+func Register(mux *http.ServeMux, h *Handler) {
+	mux.HandleFunc("GET /api/v3/incidents/{id}", h.list)
+	mux.HandleFunc("POST /api/v3/incidents", h.create)
+}
+func parsePositiveID(s string) (int64, error) { return 0, nil }
+func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
+	if _, err := parsePositiveID(r.PathValue("id")); err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, 200, []Incident{})
+}
+func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
+	httpx.SendOK(w, Created{})
+}
+`
+	childFile, err := parser.ParseFile(childFset, "incidents.go", childSrc, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	childImp := &fakeImporter{fset: childFset, done: sharedStd}
+	childPkg, err := Check("odea/fixture/api/incidents", childFset, []*ast.File{childFile}, childImp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sharedStd["odea/fixture/api/incidents"] = childPkg.Types
+
+	rootFset := token.NewFileSet()
+	rootSrc := `package api
+import (
+	"net/http"
+	"odea/fixture/api/httpx"
+	"odea/fixture/api/incidents"
+)
+type Router struct{ mux *http.ServeMux }
+type RootHealth struct{ OK bool ` + "`json:\"ok\"`" + ` }
+func (rt *Router) routes() {
+	incidents.Register(rt.mux, nil)
+	rt.mux.HandleFunc("GET /api/v3/root", rt.root)
+}
+func (rt *Router) root(w http.ResponseWriter, r *http.Request) {
+	httpx.WriteJSON(w, 200, RootHealth{})
+}
+`
+	rootFile, err := parser.ParseFile(rootFset, "root.go", rootSrc, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootImp := &fakeImporter{fset: rootFset, done: sharedStd}
+	rootPkg, err := Check("odea/fixture/api", rootFset, []*ast.File{rootFile}, rootImp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootPkg.deps = map[string]*Package{
+		"odea/fixture/api/httpx":     httpxPkg,
+		"odea/fixture/api/incidents": childPkg,
+	}
+
+	routes, err := Routes(rootPkg, "/api/v3")
+	if err != nil {
+		t.Fatalf("Routes: %v", err)
+	}
+	if len(routes) != 3 {
+		t.Fatalf("len(routes) = %d, want 3 (%v)", len(routes), routes)
+	}
+	if routes[0].Pattern != "GET /api/v3/incidents/{id}" || len(routes[0].PathParams) != 1 || routes[0].PathParams[0].Type != "integer" {
+		t.Fatalf("unexpected child route 0: %+v", routes[0])
+	}
+
+	out, err := Generate(rootPkg, "/api/v3")
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	for _, want := range []string{
+		"'GET /api/v3/incidents/{id}': IncidentsIncident[] | null;",
+		"'POST /api/v3/incidents': IncidentsCreated;",
+		"'GET /api/v3/root': RootHealth;",
+		"detail: IncidentsDetail | null;",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("generated output missing %q:\n%s", want, out)
+		}
+	}
+
+	closedFields, err := ClosedListStringFields(rootPkg, "/api/v3")
+	if err != nil {
+		t.Fatalf("ClosedListStringFields: %v", err)
+	}
+	if len(closedFields) != 1 || closedFields[0].File != "incidents.go" || closedFields[0].Field != "kind" {
+		t.Fatalf("ClosedListStringFields = %v, want single finding for incidents.go kind", closedFields)
+	}
+
+	baseSpec := "openapi: 3.1.0\npaths:\n  /api/v3/incidents/existing:\n    get:\n      operationId: get_existing_incident\n      tags: [incidents]\n      security:\n        - MachineToken: []\n      responses:\n        '200':\n          description: ok\n  /api/v3/root:\n    get:\n      operationId: get_root\n      tags: [health]\n      security:\n        - MachineToken: []\n      responses:\n        '200':\n          description: ok\n"
+	updatedSpec, err := RewriteOpenAPI(rootPkg, "/api/v3", []byte(baseSpec))
+	if err != nil {
+		t.Fatalf("RewriteOpenAPI: %v", err)
+	}
+	specText := string(updatedSpec)
+	for _, want := range []string{"/api/v3/incidents/{id}:", "/api/v3/incidents:", "IncidentsIncident:"} {
+		if !strings.Contains(specText, want) {
+			t.Errorf("RewriteOpenAPI output missing %q:\n%s", want, specText)
+		}
+	}
+}

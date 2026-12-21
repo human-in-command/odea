@@ -19,9 +19,9 @@ import {
   range as filed, archiveQuestion, shortcut, fileable, regroupCopiedVersions, actionRequests,
   unfiltered, pruneDocumentFilters, lineSignature, nextAfter, batchPath,
 } from './all-documents-pure.js';
-import { missedTick } from './core-pure.js';
+import { missedTick } from './core/core-pure.js';
 import { buildDocumentCard, cardIcon } from './document-card.js';
-import { choiceChips, createFilterBar } from './filter-bar.js';
+import { choiceChips, createFilterBar } from './core/filter-bar.js';
 import { t } from './i18n/i18n.js';
 
 const MEMORY_KEY = 'odea.documents.vue';

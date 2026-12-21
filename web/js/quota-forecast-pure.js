@@ -41,7 +41,7 @@
 
 import { tp } from './i18n/i18n-pure.js';
 import { formatDateTime, formatDayMonth, formatDecimal, formatHourMinute, formatPercent, formatShortDayTime,
-  parisDayKey } from './formats-pure.js';
+  parisDayKey } from './core/formats-pure.js';
 import { BUCKETS_WEEK, normalizeScope } from './plan-metering.js';
 
 const HOUR = 3600e3;

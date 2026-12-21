@@ -3,7 +3,6 @@ package webcontract
 import (
 	"go/ast"
 	"go/constant"
-	"go/token"
 	"go/types"
 	"sort"
 	"strings"
@@ -136,38 +135,54 @@ func declaredShapes(pkg *Package) func(fn *types.Func) (string, bool) {
 	}
 }
 
-// nullableCommentFields collects struct fields annotated with a `// null`
-// comment so sealed-interface fields that can serialize as null emit `| null`.
-func nullableCommentFields(pkg *Package) map[token.Pos]bool {
-	out := map[token.Pos]bool{}
-	hasNullComment := func(cg *ast.CommentGroup) bool {
-		if cg == nil {
-			return false
-		}
-		for _, c := range cg.List {
-			text := strings.TrimSpace(strings.TrimPrefix(c.Text, "//"))
-			if strings.HasPrefix(text, "null:") {
-				return true
-			}
-		}
+// hasNullComment reports whether cg holds a `// null:` annotation.
+func hasNullComment(cg *ast.CommentGroup) bool {
+	if cg == nil {
 		return false
 	}
-	for _, file := range pkg.Files {
-		ast.Inspect(file, func(n ast.Node) bool {
-			st, ok := n.(*ast.StructType)
-			if !ok || st.Fields == nil {
-				return true
-			}
-			for _, f := range st.Fields.List {
-				if !hasNullComment(f.Doc) && !hasNullComment(f.Comment) {
-					continue
-				}
-				for _, name := range f.Names {
-					out[name.Pos()] = true
-				}
-			}
+	for _, c := range cg.List {
+		text := strings.TrimSpace(strings.TrimPrefix(c.Text, "//"))
+		if strings.HasPrefix(text, "null:") {
 			return true
-		})
+		}
+	}
+	return false
+}
+
+// collectNullFields records every `// null:` annotated struct field of file.
+func collectNullFields(p *Package, file *ast.File, out map[types.Object]bool) {
+	ast.Inspect(file, func(n ast.Node) bool {
+		st, ok := n.(*ast.StructType)
+		if !ok || st.Fields == nil {
+			return true
+		}
+		for _, f := range st.Fields.List {
+			if !hasNullComment(f.Doc) && !hasNullComment(f.Comment) {
+				continue
+			}
+			for _, name := range f.Names {
+				if obj := p.Info.Defs[name]; obj != nil {
+					out[obj] = true
+				}
+			}
+		}
+		return true
+	})
+}
+
+// nullableCommentFields collects struct fields annotated with a `// null:`
+// comment across pkg and its imported sub-packages so sealed-interface fields
+// that can serialize as null emit `| null`.
+func nullableCommentFields(pkg *Package) map[types.Object]bool {
+	out := map[types.Object]bool{}
+	pkgs, err := pkg.subpackages()
+	if err != nil {
+		pkgs = []*Package{pkg}
+	}
+	for _, p := range pkgs {
+		for _, file := range p.Files {
+			collectNullFields(p, file, out)
+		}
 	}
 	return out
 }

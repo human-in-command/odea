@@ -33,6 +33,9 @@
     "server/internal/app/worker_service.go": 0
   },
   "app_ports_assertions_total": 0,
+  "flat_app_files": 193,
+  "flat_httpapi_files": 267,
+  "flat_ports_files": 88,
   "forbidden_imports": {
     "server/internal/adapters/httpapi/block_panels.go": {
       "github.com/jackc/pgx/v5": 1
@@ -477,6 +480,18 @@
     "server/internal/app/task_delivery_service.go": 204,
     "server/internal/app/turn_failure.go": 260
   },
+  "ports_oversized_interfaces": {
+    "AuthRepository": 40,
+    "ContentRepository": 180,
+    "MachineRepository": 59,
+    "MessagingRepository": 159,
+    "OrchestrationRepository": 153,
+    "ProjectsRepository": 86,
+    "SessionRepository": 79,
+    "UIRepository": 228,
+    "WorkerRepository": 76
+  },
+  "ports_oversized_interfaces_count": 9,
   "server_regexp_calls": {
     "server/internal/adapters/httpapi/for_you_repo_approvals.go": 0,
     "server/internal/adapters/httpapi/handlers_content.go": 0,
@@ -493,7 +508,7 @@
     "server/internal/domain/conduct.go": 11,
     "server/internal/domain/conduct_events.go": 5,
     "server/internal/domain/content.go": 6,
-    "server/internal/domain/handoffs.go": 2,
+    "server/internal/domain/handoffs.go": 1,
     "server/internal/domain/messaging.go": 1,
     "server/internal/domain/model_grid.go": 2,
     "server/internal/domain/orchestration.go": 1,
@@ -504,5 +519,5 @@
     "server/internal/domain/usage_reasoning.go": 1,
     "server/internal/domain/welcome_sheet.go": 2
   },
-  "server_regexp_total": 76
+  "server_regexp_total": 75
 }

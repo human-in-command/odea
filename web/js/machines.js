@@ -15,18 +15,18 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, api, clear, errorBox, h, toolName } from './core.js';
-import { isPlatformAdmin, setBadge } from './state.js';
+import { $, api, clear, errorBox, h, toolName } from './core/core.js';
+import { isPlatformAdmin, setBadge } from './shell/state.js';
 import { freshAnnouncement, readAdminMachines, readEnrollments,
   removedBlock } from './admin.js';
 import { connectButton, connectPanel, reconnectButton, reconnectPanel } from './machine-connect.js';
 import { tn, tp } from './i18n/i18n-pure.js';
-import { contextMode } from './context-filter-pure.js';
-import { currentContextFilter } from './context-filter.js';
-import { readDispositions } from './layouts.js';
+import { contextMode } from './core/context-filter-pure.js';
+import { currentContextFilter } from './core/context-filter.js';
+import { readDispositions } from './core/layouts.js';
 import { machinesSheet } from './machines-pure.js';
 import { placeRepositories } from './repositories-pure.js';
-import { missedTick } from './core-pure.js';
+import { missedTick } from './core/core-pure.js';
 import { pendingActions, restorable, sameSkip, sameSnapshot, snapshotOf,
   typingSkip } from './machines-view-pure.js';
 import { anyLaunchRight, boardColumns, ignoredRepos, projectRows, toolRows,

@@ -1,12 +1,12 @@
 {
   "french_identifiers": {
+    "core/outils.js": 2,
     "network-electrons.js": 1,
     "network-frame.js": 1,
     "network-g5-layout-pure.js": 2,
     "network-loop.js": 3,
     "network-style-3d.js": 1,
-    "network-style.js": 1,
-    "outils.js": 2
+    "network-style.js": 1
   },
   "import_cycle_edges": {
     "decks-screen-actions.js": 1,
@@ -26,10 +26,11 @@
   },
   "max_function_lines": {
     "all-documents.js": 508,
-    "app-auth.js": 244,
-    "app-chrome.js": 193,
     "attachments-composer.js": 131,
     "auto-handoff.js": 137,
+    "core/filter-bar.js": 169,
+    "core/poll-pure.js": 129,
+    "core/telemetry-pure.js": 278,
     "decks-margin-cards.js": 249,
     "decks-margin.js": 377,
     "decks-screen-actions.js": 293,
@@ -51,7 +52,6 @@
     "decks-screen-upload.js": 202,
     "documents-screen-views.js": 147,
     "documents-screen.js": 236,
-    "filter-bar.js": 169,
     "for-you-questions.js": 210,
     "for-you-stack.js": 146,
     "i18n/i18n.js": 155,
@@ -68,7 +68,6 @@
     "people.js": 143,
     "plans-popover.js": 173,
     "plans.js": 146,
-    "poll-pure.js": 129,
     "presets-ui.js": 138,
     "readers-office.js": 183,
     "repositories-cards.js": 308,
@@ -79,9 +78,10 @@
     "sessions-cards.js": 180,
     "sessions-tables.js": 168,
     "share-pure.js": 156,
+    "shell/app-auth.js": 244,
+    "shell/app-chrome.js": 193,
     "sketch.js": 541,
     "summary-focus-sheet.js": 190,
-    "telemetry-pure.js": 278,
     "thread-composer.js": 314,
     "thread-live.js": 325,
     "thread.js": 176,

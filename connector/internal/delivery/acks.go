@@ -3,14 +3,77 @@
 package delivery
 
 import (
+	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
-// -- acknowledge ----------------------------------------------------------
+type decodedAckEntry struct {
+	sessionID int64
+	idLabel   string
+	taken     bool
+	code      string
+	cause     string
+}
+
+func deliveryAckCodeOrNone(c *apiv3.DeliveryAckCode) string {
+	if c == nil {
+		return "None"
+	}
+	return string(*c)
+}
+
+func strPtrOrNone(s *string) string {
+	if s == nil {
+		return "None"
+	}
+	return *s
+}
+
+func decodeConnectorAcks(raw []byte, rep any) []decodedAckEntry {
+	if len(raw) > 0 {
+		var resp apiv3.ConnectorAcksResponse
+		if json.Unmarshal(raw, &resp) == nil {
+			out := make([]decodedAckEntry, 0, len(resp.Acks))
+			valid := true
+			for _, a := range resp.Acks {
+				if a.SessionID <= 0 {
+					valid = false
+					break
+				}
+				out = append(out, decodedAckEntry{
+					sessionID: a.SessionID,
+					idLabel:   strconv.FormatInt(a.SessionID, 10),
+					taken:     a.Taken,
+					code:      deliveryAckCodeOrNone(a.Code),
+					cause:     strPtrOrNone(a.Cause),
+				})
+			}
+			if valid {
+				return out
+			}
+		}
+	}
+	list := pyjson.List(pyjson.Obj(rep).Get("acks"))
+	out := make([]decodedAckEntry, 0, len(list))
+	for _, x := range list {
+		xo := pyjson.Obj(x)
+		sid, _ := pyjson.Int(xo.Get("session_id"))
+		out = append(out, decodedAckEntry{
+			sessionID: sid,
+			idLabel:   pyjson.Str(xo.Get("session_id")),
+			taken:     pyjson.Truthy(xo.Get("taken")),
+			code:      pyjson.Str(xo.Get("code")),
+			cause:     pyjson.Str(xo.Get("cause")),
+		})
+	}
+	return out
+}
 
 // SendAcks follows `envoyer_accuses`: the pending acknowledgements, in
 // one batch.
@@ -45,20 +108,18 @@ func (l *Deliverer) SendAcks() {
 		bySid[a.sid] = a.upTo
 		idsOf[a.sid] = a.ids
 	}
-	r, err := l.Call("POST", "/api/v3/connector/acks", pyjson.O("acks", body), 15*time.Second, 0)
+	raw, r, err := l.callRaw("POST", "/api/v3/connector/acks", pyjson.O("acks", body), 15*time.Second, 0)
 	if err != nil {
 		l.journal(fmt.Sprintf("acks deferred (%s)", err))
 		return
 	}
 	updated := false
-	for _, x := range pyjson.List(pyjson.Obj(r).Get("acks")) {
-		xo := pyjson.Obj(x)
-		sid, _ := pyjson.Int(xo.Get("session_id"))
-		if !pyjson.Truthy(xo.Get("taken")) {
-			l.journal(fmt.Sprintf("ack refused for session %s: %s (%s)", pyjson.Str(xo.Get("session_id")),
-				pyjson.Str(xo.Get("code")), pyjson.Str(xo.Get("cause"))))
+	for _, entry := range decodeConnectorAcks(raw, r) {
+		sid := entry.sessionID
+		if !entry.taken {
+			l.journal(fmt.Sprintf("ack refused for session %s: %s (%s)", entry.idLabel, entry.code, entry.cause))
 		}
-		taken := pyjson.Truthy(xo.Get("taken"))
+		taken := entry.taken
 		l.mu.Lock()
 		if s := l.servedList[sid]; s != nil {
 			if s.toAck == bySid[sid] && s.toAck != "" {

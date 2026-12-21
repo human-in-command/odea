@@ -4,6 +4,7 @@
 package delivery
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // -- the served sessions ---------------------------------------------------
@@ -56,6 +58,7 @@ type Served struct {
 // acknowledgements, the life of the sessions.
 type Deliverer struct {
 	Call         Call
+	CallRaw      CallRaw
 	Tools        map[string]contract.Tool
 	Machine      contract.Machine
 	ToolState    func(string) string
@@ -107,6 +110,17 @@ func NewDeliverer(call Call, tools []contract.Tool, m contract.Machine) *Deliver
 	start := time.Now()
 	l.Clock = func() float64 { return time.Since(start).Seconds() }
 	return l
+}
+
+func (l *Deliverer) callRaw(method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
+	if l.CallRaw != nil {
+		return l.CallRaw(method, path, body, timeout, session)
+	}
+	if l.Call == nil {
+		return nil, nil, nil
+	}
+	v, err := l.Call(method, path, body, timeout, session)
+	return nil, v, err
 }
 
 func (l *Deliverer) journal(m string) {
@@ -303,7 +317,7 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 		}
 		fresh = true
 	}
-	r, err := l.Call("POST", fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", sid),
+	raw, r, err := l.callRaw("POST", fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", sid),
 		pyjson.O("deliverer", "connector"), 5*time.Second, 0)
 	if err != nil {
 		if !isAgora(err) {
@@ -328,7 +342,7 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 		what = "resumed"
 	}
 	end := ""
-	if !pyjson.Equal(pyjson.Obj(r).Get("deliverer"), "connector") {
+	if !decodeClaimDeliverer(raw, r) {
 		end = " (Odea response without deliverer)"
 	}
 	l.journal(fmt.Sprintf("session %d (%s) %s by connector%s", sid, name, what, end))
@@ -337,6 +351,16 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 		p = "by the machine connector"
 	}
 	return "delivered " + p, nil
+}
+
+func decodeClaimDeliverer(raw []byte, rep any) bool {
+	if len(raw) > 0 {
+		var resp apiv3.ClaimDeliveryResponse
+		if json.Unmarshal(raw, &resp) == nil {
+			return resp.Deliverer == apiv3.DelivererConnector
+		}
+	}
+	return pyjson.Equal(pyjson.Obj(rep).Get("deliverer"), string(apiv3.DelivererConnector))
 }
 
 func (l *Deliverer) commitServed(already *Served, delivered contract.Delivers, session *contract.LocalSession, liv contract.Delivery, sig contract.Signal) (contract.Delivery, error) {

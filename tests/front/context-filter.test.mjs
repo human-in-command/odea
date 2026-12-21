@@ -25,7 +25,7 @@ import {
   filterAppliesTo,
   unfilteredPath,
   withContextParam,
-} from '../../web/js/context-filter-pure.js';
+} from '../../web/js/core/context-filter-pure.js';
 import { forYouParts } from '../../web/js/for-you-pure.js';
 
 const memory = (init = {}) => {
@@ -286,7 +286,7 @@ test('unfilteredPath: a state or action read is never filtered, whatever the sel
 });
 
 test('the pure module filters no list: the server does (agora#111)', async () => {
-  const M = await import('../../web/js/context-filter-pure.js');
+  const M = await import('../../web/js/core/context-filter-pure.js');
   for (const gone of ['matchesContextFilter', 'filterByContext', 'threadVisible', 'filterThreads',
     'filterDocuments', 'hiddenContextNote', 'otherContextMode', 'threadAwaitsHuman']) {
     assert.equal(M[gone], undefined, gone);

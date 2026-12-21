@@ -65,7 +65,7 @@ export function mustReread(state, isMissing, now) {
 
 // The reread gate (`rereadDecision`, `createRereadGate`) lives in change-pure.js: the Network
 // view (agora#72), "For You", the thread list and the activity bar (agora#94) share it.
-export { REREAD_MIN_GAP_MS, REREAD_BUSY_RETRY_MS, rereadDecision } from './change-pure.js';
+export { REREAD_MIN_GAP_MS, REREAD_BUSY_RETRY_MS, rereadDecision } from './core/change-pure.js';
 
 /**
  * Electrons whose line does not exist yet: held until it appears, at most `attenteTraitMs`.

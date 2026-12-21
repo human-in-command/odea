@@ -73,18 +73,6 @@ func (rt *Router) handleConnectorReconnectStep(w http.ResponseWriter, r *http.Re
 	})
 }
 
-type connectorAckEntryJSON struct {
-	SessionID int64                   `json:"session_id"`
-	Taken     bool                    `json:"taken"`
-	Cursor    *string                 `json:"cursor,omitempty"`
-	Code      *domain.DeliveryAckCode `json:"code,omitempty"`
-	Cause     *string                 `json:"cause,omitempty"`
-}
-
-type connectorAcksResponseJSON struct {
-	Acks []connectorAckEntryJSON `json:"acks"`
-}
-
 func (rt *Router) handleConnectorAcks(w http.ResponseWriter, r *http.Request) {
 	actor, ok := rt.requireConnectorMachine(w, r)
 	if !ok {
@@ -112,9 +100,9 @@ func (rt *Router) handleConnectorAcks(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	ack := make([]connectorAckEntryJSON, 0, len(results))
+	ack := make([]apiv3.ConnectorAckEntry, 0, len(results))
 	for _, res := range results {
-		entry := connectorAckEntryJSON{
+		entry := apiv3.ConnectorAckEntry{
 			SessionID: res.SessionID,
 			Taken:     res.Taken,
 		}
@@ -129,14 +117,7 @@ func (rt *Router) handleConnectorAcks(w http.ResponseWriter, r *http.Request) {
 		}
 		ack = append(ack, entry)
 	}
-	WriteJSON(w, http.StatusOK, connectorAcksResponseJSON{Acks: ack})
-}
-
-type claimDeliveryResponseJSON struct {
-	OK        bool             `json:"ok"`
-	SessionID int64            `json:"session_id"`
-	Deliverer domain.Deliverer `json:"deliverer"`
-	ClaimedAt string           `json:"claimed_at"`
+	WriteJSON(w, http.StatusOK, apiv3.ConnectorAcksResponse{Acks: ack})
 }
 
 func (rt *Router) handleConnectorClaimDelivery(w http.ResponseWriter, r *http.Request) {
@@ -163,7 +144,7 @@ func (rt *Router) handleConnectorClaimDelivery(w http.ResponseWriter, r *http.Re
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, claimDeliveryResponseJSON{
+	WriteJSON(w, http.StatusOK, apiv3.ClaimDeliveryResponse{
 		OK:        true,
 		SessionID: claimed.SessionID,
 		Deliverer: domain.Deliverer(claimed.Deliverer),
@@ -186,10 +167,6 @@ func (rt *Router) handleConnectorReleaseDelivery(w http.ResponseWriter, r *http.
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-type pendingLineResponseJSON struct {
-	LineID int64 `json:"line_id"`
 }
 
 func (rt *Router) handleConnectorPending(w http.ResponseWriter, r *http.Request) {
@@ -224,12 +201,7 @@ func (rt *Router) handleConnectorPending(w http.ResponseWriter, r *http.Request)
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, pendingLineResponseJSON{LineID: lineID})
-}
-
-type pendingDeliveredResponseJSON struct {
-	OK     bool `json:"ok"`
-	Placed bool `json:"placed"`
+	WriteJSON(w, http.StatusOK, apiv3.PendingLineResponse{LineID: lineID})
 }
 
 func (rt *Router) handleConnectorPendingDelivered(w http.ResponseWriter, r *http.Request) {
@@ -252,19 +224,7 @@ func (rt *Router) handleConnectorPendingDelivered(w http.ResponseWriter, r *http
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, pendingDeliveredResponseJSON{OK: true, Placed: placed})
-}
-
-type servedWelcomeResponseJSON struct {
-	SessionID     int64  `json:"session_id"`
-	Tool          string `json:"tool"`
-	Source        string `json:"source"`
-	Characters    int    `json:"characters"`
-	Bytes         int    `json:"bytes"`
-	MaxCharacters int    `json:"max_characters"`
-	MaxBytes      int    `json:"max_bytes"`
-	Short         bool   `json:"short"`
-	ServedAt      string `json:"served_at"`
+	WriteJSON(w, http.StatusOK, apiv3.PendingDeliveredResponse{OK: true, Placed: placed})
 }
 
 func (rt *Router) handlePutServedWelcome(w http.ResponseWriter, r *http.Request) {
@@ -305,7 +265,7 @@ func (rt *Router) handlePutServedWelcome(w http.ResponseWriter, r *http.Request)
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, servedWelcomeResponseJSON{
+	WriteJSON(w, http.StatusOK, apiv3.ServedWelcomeResponse{
 		SessionID:     saved.SessionID,
 		Tool:          saved.Tool,
 		Source:        saved.Source,

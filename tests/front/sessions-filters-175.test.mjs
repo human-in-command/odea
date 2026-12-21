@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { machineFilter, sessionDims } from '../../web/js/sessions-pure.js';
-import { applyFilters, facetOptions } from '../../web/js/filter-bar-pure.js';
+import { applyFilters, facetOptions } from '../../web/js/core/filter-bar-pure.js';
 
 const names = { tool: (x) => `T:${x}`, model: (x) => `M:${x}`, end: (x) => `E:${x}`,
   baseModel: (x) => String(x || '').replace(/-high$/, '') };

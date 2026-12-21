@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $ } from './core.js';
+import { $ } from './core/core.js';
 import { drawEngraving, drawFramePlate, drawGlass, drawSlice } from './network-style.js';
 import { graph } from './network-graph.js';
 import { paletteScene } from './network-palette.js';

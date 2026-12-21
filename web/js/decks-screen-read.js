@@ -5,7 +5,7 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
-import { api, clear, errorBox, h, when } from './core.js';
+import { api, clear, errorBox, h, when } from './core/core.js';
 import { rememberRefs, renderMermaid } from './messages.js';
 import { originThreadInfo, attachedThreadsList, lineState as listState, archiveBannerLabel, filedBannerLabel, wordsOf } from './documents-pure.js';
 import { setAffordanceScroll } from './documents.js';

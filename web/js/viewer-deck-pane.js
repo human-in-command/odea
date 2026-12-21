@@ -8,7 +8,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { appendAll, clear, h, doSessionName, when } from './core.js';
+import { appendAll, clear, h, doSessionName, when } from './core/core.js';
 import { blockContext, viewerChoiceShortcut } from './viewer-pure.js';
 
 // A remark begun on the image of a block survives closing the view (Escape closes it with

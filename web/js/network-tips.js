@@ -6,7 +6,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, ago, agoView, appendAll, clear, doSessionName, h, sessionAddress, sessionState, statePill, textPresence, toolLabel } from './core.js';
+import { $, ago, agoView, appendAll, clear, doSessionName, h, sessionAddress, sessionState, statePill, textPresence, toolLabel } from './core/core.js';
 import { armedWakeup, livelinessState, sessionFactsText } from './network-pure.js';
 import { clockIcon } from './wakeups-display.js';
 import { periodLabel, threadLiveliness } from './network-view-state.js';

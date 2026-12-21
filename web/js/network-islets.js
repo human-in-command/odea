@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, h } from './core.js';
+import { $, h } from './core/core.js';
 import { frameView } from './network-frame.js';
 import { graph } from './network-graph.js';
 import { humKey } from './network-facts.js';

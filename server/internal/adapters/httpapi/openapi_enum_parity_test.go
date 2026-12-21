@@ -162,8 +162,8 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		}},
 		{property: "code", minEnums: 4, lists: []map[string]bool{
 			valuesOf(apiv3.AllConnectorAckCodes()),
-			valuesOf(domain.AllDeliveryAckCodes()),
-			valuesOf(domain.AllWaitRejectedCodes()),
+			valuesOf(apiv3.AllDeliveryAckCodes()),
+			valuesOf(apiv3.AllWaitRejectedCodes()),
 		}},
 		{property: "state", minEnums: 10, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllThreadStates()), valuesOf(apiv3.AllActionStates()),

@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, h } from './core.js';
+import { $, h } from './core/core.js';
 import { drawnHumanThreadCount, drawnSessionThreadCount } from './network-pure.js';
 import { graph } from './network-graph.js';
 import { replayCut } from './network-timeline.js';

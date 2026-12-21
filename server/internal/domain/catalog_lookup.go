@@ -284,3 +284,72 @@ func (c *ModelCatalog) ScopesForModel(tool, modelID, provider string) []string {
 	}
 	return []string{""}
 }
+
+// GuardModelRank returns the rank the max-tier guardrail assumes for a launch's
+// final model at the requested level, using the active catalog's provider
+// fail-closed policy when the model is not ranked by choices or the grid.
+func (c *ModelCatalog) GuardModelRank(tool, modelID, effort string, requestedRank int, choices []LevelModelChoice, legacy []UserLevelOverride) int {
+	if strings.TrimSpace(modelID) == "" {
+		return 0
+	}
+	if entry, ok := NamedModelEntry(tool, modelID, effort); ok {
+		eff := ApplyLevelChoices([]AvailableModel{entry}, choices, legacy)
+		if len(eff) > 0 {
+			return MaxGuardRank(eff[0], requestedRank)
+		}
+	}
+	if r, ok := EffectiveModelRank(tool, modelID, choices, legacy); ok {
+		return MaxGuardRank(AvailableModel{ID: modelID, Rank: r, Tool: c.NormalizeToolAlias(tool)}, requestedRank)
+	}
+	if c == nil {
+		return 0
+	}
+	raw := strings.ToLower(modelID)
+	canon := c.CanonicalModelID(modelID)
+	for _, provKey := range sortedMapKeys(c.Providers) {
+		p := c.Providers[provKey]
+		if p.MaxGuardPolicy != MaxGuardFailClosed {
+			continue
+		}
+		if matched, rank := matchFailClosedGuardProvider(p, raw, canon); matched {
+			return rank
+		}
+	}
+	return 0
+}
+
+func matchFailClosedGuardProvider(p ProviderSpec, rawLower, canon string) (bool, int) {
+	name := canon
+	matchedProvider := false
+	for _, rawTok := range p.MaxGuardVendorTokens {
+		tok := strings.ToLower(strings.TrimSpace(rawTok))
+		if tok == "" {
+			continue
+		}
+		if i := strings.LastIndex(name, tok+"."); i >= 0 {
+			name = name[i+len(tok)+1:]
+		}
+		if strings.Contains(rawLower, tok) {
+			matchedProvider = true
+		}
+	}
+	if !matchedProvider {
+		for _, rawPrefix := range p.MaxGuardPrefixes {
+			prefix := strings.ToLower(strings.TrimSpace(rawPrefix))
+			if prefix != "" && strings.HasPrefix(name, prefix) {
+				matchedProvider = true
+				break
+			}
+		}
+	}
+	if !matchedProvider {
+		return false, 0
+	}
+	for _, rawFam := range p.BelowMaxFamilies {
+		fam := strings.ToLower(strings.TrimSpace(rawFam))
+		if fam != "" && strings.HasPrefix(name, fam) {
+			return true, 0
+		}
+	}
+	return true, MaxRank
+}

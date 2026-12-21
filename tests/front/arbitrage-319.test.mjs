@@ -12,7 +12,7 @@ import {
   modelSelectionScopeLabel,
 } from '../../web/js/model-selection-pure.js';
 import { currentAppLanguage, setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
-import { eventRendering } from '../../web/js/events-pure.js';
+import { eventRendering } from '../../web/js/events/events-pure.js';
 
 const NOW = Date.parse('2026-11-23T21:00:00Z');
 

@@ -8,7 +8,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $ } from './core.js';
+import { $ } from './core/core.js';
 import { arrivalPlan, newIds, outOfFrame } from './network-pure.js';
 import { frameView, signalOutsideFrame } from './network-frame.js';
 import { graph } from './network-graph.js';

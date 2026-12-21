@@ -11,8 +11,8 @@
  * Native ES module, zero bundler, DOM-node construction only, zero emojis.
  */
 
-import { h, sessionStyle } from './core.js';
-import { openDialog } from './dialog.js';
+import { h, sessionStyle } from './core/core.js';
+import { openDialog } from './core/dialog.js';
 import { tp } from './i18n/i18n-pure.js';
 import { excerpt, passageOf } from './quote-pure.js';
 

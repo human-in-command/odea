@@ -16,8 +16,8 @@ import { tn, tp } from './i18n/i18n-pure.js';
 import {
   $, $$, api, afterAction, appendAll, clear, SESSION_STATE, PL_SESSION_STATE,
   fmtHM, fmtHMS, h, now, statePoint,
-} from './core.js';
-import { appEl, current, lockVisible, notePulseClock, POLL_MS } from './state.js';
+} from './core/core.js';
+import { appEl, current, lockVisible, notePulseClock, POLL_MS } from './shell/state.js';
 import {
   graph, setSceneCtx,
   updateGraph, noteOverviewMode,
@@ -28,14 +28,14 @@ import { resumeScene } from './network-bundle.js';
 import { highlight } from './network-pointer.js';
 import { oneProposeForOne } from './network-one-to-one.js';
 import { t as tr } from './i18n/i18n.js';
-import { missedTick } from './core-pure.js';
+import { missedTick } from './core/core-pure.js';
 import { collapseCockpit, createCockpitState, readCockpitTab } from './network-cockpit-pure.js';
 import {
   longPeriod, queryTokens, drawnText,
 } from './network-pure.js';
-import { createRereadGate } from './change-pure.js';
-import { contextMode } from './context-filter-pure.js';
-import { currentContextFilter } from './context-filter.js';
+import { createRereadGate } from './core/change-pure.js';
+import { contextMode } from './core/context-filter-pure.js';
+import { currentContextFilter } from './core/context-filter.js';
 import { readSessions } from './session-actions.js';
 import { fmtNum } from './network-palette.js';
 import {

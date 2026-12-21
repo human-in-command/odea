@@ -28,6 +28,7 @@ linters:
         domain-pure:
           files:
             - "**/server/internal/domain/*.go"
+            - "**/server/internal/domain/**/*.go"
             - "!$test"
           deny:
             - pkg: context
@@ -45,6 +46,7 @@ linters:
         app-pure:
           files:
             - "**/server/internal/app/*.go"
+            - "**/server/internal/app/**/*.go"
             - "!$test"
           deny:
             - pkg: net/http
@@ -58,6 +60,7 @@ linters:
           # and Dependencies.DB *pgxpool.Pool (handlers.go).
           files:
             - "**/server/internal/adapters/httpapi/*.go"
+            - "**/server/internal/adapters/httpapi/**/*.go"
             - "!$test"
             - "!**/server/internal/adapters/httpapi/block_panels.go"
             - "!**/server/internal/adapters/httpapi/handlers.go"
@@ -66,6 +69,702 @@ linters:
               desc: HTTP adapters must not depend on database/sql.
             - pkg: github.com/jackc/pgx
               desc: HTTP adapters must not depend on pgx.
+        httpx-no-app:
+          files:
+            - "**/server/internal/adapters/httpapi/httpx/*.go"
+            - "**/server/internal/adapters/httpapi/httpx/**/*.go"
+            - "!$test"
+          deny:
+            - pkg: odea/server/internal/app
+              desc: httpx shared HTTP primitives must not depend on any app package.
+        app-shared:
+          list-mode: strict
+          files:
+            - "**/server/internal/app/shared/*.go"
+            - "**/server/internal/app/shared/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - golang.org/x/crypto/scrypt
+            - golang.org/x/text/unicode/norm
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/app/shared
+          deny:
+            - pkg: database/sql
+              desc: app/shared must not depend on database/sql.
+            - pkg: odea/server/internal/ports/auth
+              desc: app/shared must not depend on domain ports.
+            - pkg: odea/server/internal/ports/content
+              desc: app/shared must not depend on domain ports.
+            - pkg: odea/server/internal/ports/incidents
+              desc: app/shared must not depend on domain ports.
+            - pkg: odea/server/internal/ports/machines
+              desc: app/shared must not depend on domain ports.
+            - pkg: odea/server/internal/ports/messaging
+              desc: app/shared must not depend on domain ports.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: app/shared must not depend on domain ports.
+            - pkg: odea/server/internal/ports/projects
+              desc: app/shared must not depend on domain ports.
+            - pkg: odea/server/internal/ports/session
+              desc: app/shared must not depend on domain ports.
+            - pkg: odea/server/internal/ports/ui
+              desc: app/shared must not depend on domain ports.
+            - pkg: odea/server/internal/ports/worker
+              desc: app/shared must not depend on domain ports.
+        app-auth:
+          list-mode: strict
+          files:
+            - "**/server/internal/app/auth/*.go"
+            - "**/server/internal/app/auth/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/app/shared
+            - odea/server/internal/app/auth
+          deny:
+            - pkg: odea/server/internal/ports/content
+              desc: app/auth cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: app/auth cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: app/auth cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: app/auth cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: app/auth cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: app/auth cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: app/auth cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: app/auth cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: app/auth cannot import foreign ports/worker.
+        app-content:
+          list-mode: strict
+          files:
+            - "**/server/internal/app/content/*.go"
+            - "**/server/internal/app/content/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/app/shared
+            - odea/server/internal/app/content
+          deny:
+            - pkg: odea/server/internal/ports/auth
+              desc: app/content cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/incidents
+              desc: app/content cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: app/content cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: app/content cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: app/content cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: app/content cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: app/content cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: app/content cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: app/content cannot import foreign ports/worker.
+        app-incidents:
+          list-mode: strict
+          files:
+            - "**/server/internal/app/incidents/*.go"
+            - "**/server/internal/app/incidents/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/app/shared
+            - odea/server/internal/app/incidents
+          deny:
+            - pkg: odea/server/internal/ports/auth
+              desc: app/incidents cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: app/incidents cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/machines
+              desc: app/incidents cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: app/incidents cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: app/incidents cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: app/incidents cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: app/incidents cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: app/incidents cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: app/incidents cannot import foreign ports/worker.
+        app-machines:
+          list-mode: strict
+          files:
+            - "**/server/internal/app/machines/*.go"
+            - "**/server/internal/app/machines/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/app/shared
+            - odea/server/internal/app/machines
+          deny:
+            - pkg: odea/server/internal/ports/auth
+              desc: app/machines cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: app/machines cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: app/machines cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/messaging
+              desc: app/machines cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: app/machines cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: app/machines cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: app/machines cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: app/machines cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: app/machines cannot import foreign ports/worker.
+        app-messaging:
+          list-mode: strict
+          files:
+            - "**/server/internal/app/messaging/*.go"
+            - "**/server/internal/app/messaging/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/app/shared
+            - odea/server/internal/app/messaging
+            - odea/server/internal/app/content
+          deny:
+            - pkg: odea/server/internal/ports/auth
+              desc: app/messaging cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: app/messaging cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: app/messaging cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: app/messaging cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: app/messaging cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: app/messaging cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: app/messaging cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: app/messaging cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: app/messaging cannot import foreign ports/worker.
+        app-orchestration:
+          list-mode: strict
+          files:
+            - "**/server/internal/app/orchestration/*.go"
+            - "**/server/internal/app/orchestration/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/app/shared
+            - odea/server/internal/app/orchestration
+            - odea/server/internal/app/messaging
+            - odea/server/internal/app/content
+            - odea/server/internal/app/incidents
+          deny:
+            - pkg: odea/server/internal/ports/auth
+              desc: app/orchestration cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: app/orchestration cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: app/orchestration cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: app/orchestration cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: app/orchestration cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/projects
+              desc: app/orchestration cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: app/orchestration cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: app/orchestration cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: app/orchestration cannot import foreign ports/worker.
+        app-projects:
+          list-mode: strict
+          files:
+            - "**/server/internal/app/projects/*.go"
+            - "**/server/internal/app/projects/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/app/shared
+            - odea/server/internal/app/projects
+          deny:
+            - pkg: odea/server/internal/ports/auth
+              desc: app/projects cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: app/projects cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: app/projects cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: app/projects cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: app/projects cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: app/projects cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/session
+              desc: app/projects cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: app/projects cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: app/projects cannot import foreign ports/worker.
+        app-session:
+          list-mode: strict
+          files:
+            - "**/server/internal/app/session/*.go"
+            - "**/server/internal/app/session/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/app/shared
+            - odea/server/internal/app/session
+          deny:
+            - pkg: odea/server/internal/ports/auth
+              desc: app/session cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: app/session cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: app/session cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: app/session cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: app/session cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: app/session cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: app/session cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/ui
+              desc: app/session cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: app/session cannot import foreign ports/worker.
+        app-ui:
+          list-mode: strict
+          files:
+            - "**/server/internal/app/ui/*.go"
+            - "**/server/internal/app/ui/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - golang.org/x/text/unicode/norm
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/app/shared
+            - odea/server/internal/app/ui
+          deny:
+            - pkg: odea/server/internal/ports/auth
+              desc: app/ui cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: app/ui cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: app/ui cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: app/ui cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: app/ui cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: app/ui cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: app/ui cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: app/ui cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/worker
+              desc: app/ui cannot import foreign ports/worker.
+        app-worker:
+          list-mode: strict
+          files:
+            - "**/server/internal/app/worker/*.go"
+            - "**/server/internal/app/worker/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/app/shared
+            - odea/server/internal/app/worker
+            - odea/server/internal/app/orchestration
+          deny:
+            - pkg: odea/server/internal/ports/auth
+              desc: app/worker cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: app/worker cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: app/worker cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: app/worker cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: app/worker cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: app/worker cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: app/worker cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: app/worker cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: app/worker cannot import foreign ports/ui.
+        httpapi-auth:
+          list-mode: strict
+          files:
+            - "**/server/internal/adapters/httpapi/auth/*.go"
+            - "**/server/internal/adapters/httpapi/auth/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/adapters/httpapi/httpx
+            - odea/server/internal/dbtrace
+            - odea/server/internal/reqcache
+            - odea/server/internal/app/auth
+          deny:
+            - pkg: database/sql
+              desc: httpapi/auth cannot depend on database/sql.
+            - pkg: odea/server/internal/ports/content
+              desc: httpapi/auth cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: httpapi/auth cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: httpapi/auth cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: httpapi/auth cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: httpapi/auth cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: httpapi/auth cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: httpapi/auth cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: httpapi/auth cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: httpapi/auth cannot import foreign ports/worker.
+        httpapi-content:
+          list-mode: strict
+          files:
+            - "**/server/internal/adapters/httpapi/content/*.go"
+            - "**/server/internal/adapters/httpapi/content/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - golang.org/x/image/webp
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/adapters/httpapi/httpx
+            - odea/server/internal/dbtrace
+            - odea/server/internal/reqcache
+            - odea/server/internal/app/content
+          deny:
+            - pkg: database/sql
+              desc: httpapi/content cannot depend on database/sql.
+            - pkg: odea/server/internal/ports/auth
+              desc: httpapi/content cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/incidents
+              desc: httpapi/content cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: httpapi/content cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: httpapi/content cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: httpapi/content cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: httpapi/content cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: httpapi/content cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: httpapi/content cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: httpapi/content cannot import foreign ports/worker.
+        httpapi-incidents:
+          list-mode: strict
+          files:
+            - "**/server/internal/adapters/httpapi/incidents/*.go"
+            - "**/server/internal/adapters/httpapi/incidents/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/adapters/httpapi/httpx
+            - odea/server/internal/dbtrace
+            - odea/server/internal/reqcache
+            - odea/server/internal/app/incidents
+          deny:
+            - pkg: database/sql
+              desc: httpapi/incidents cannot depend on database/sql.
+            - pkg: odea/server/internal/ports/auth
+              desc: httpapi/incidents cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: httpapi/incidents cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/machines
+              desc: httpapi/incidents cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: httpapi/incidents cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: httpapi/incidents cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: httpapi/incidents cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: httpapi/incidents cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: httpapi/incidents cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: httpapi/incidents cannot import foreign ports/worker.
+        httpapi-machines:
+          list-mode: strict
+          files:
+            - "**/server/internal/adapters/httpapi/machines/*.go"
+            - "**/server/internal/adapters/httpapi/machines/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/adapters/httpapi/httpx
+            - odea/server/internal/dbtrace
+            - odea/server/internal/reqcache
+            - odea/server/internal/app/machines
+          deny:
+            - pkg: database/sql
+              desc: httpapi/machines cannot depend on database/sql.
+            - pkg: odea/server/internal/ports/auth
+              desc: httpapi/machines cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: httpapi/machines cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: httpapi/machines cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/messaging
+              desc: httpapi/machines cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: httpapi/machines cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: httpapi/machines cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: httpapi/machines cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: httpapi/machines cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: httpapi/machines cannot import foreign ports/worker.
+        httpapi-messaging:
+          list-mode: strict
+          files:
+            - "**/server/internal/adapters/httpapi/messaging/*.go"
+            - "**/server/internal/adapters/httpapi/messaging/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/adapters/httpapi/httpx
+            - odea/server/internal/dbtrace
+            - odea/server/internal/reqcache
+            - odea/server/internal/app/messaging
+          deny:
+            - pkg: database/sql
+              desc: httpapi/messaging cannot depend on database/sql.
+            - pkg: odea/server/internal/ports/auth
+              desc: httpapi/messaging cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: httpapi/messaging cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: httpapi/messaging cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: httpapi/messaging cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: httpapi/messaging cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: httpapi/messaging cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: httpapi/messaging cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: httpapi/messaging cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: httpapi/messaging cannot import foreign ports/worker.
+        httpapi-orchestration:
+          list-mode: strict
+          files:
+            - "**/server/internal/adapters/httpapi/orchestration/*.go"
+            - "**/server/internal/adapters/httpapi/orchestration/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/adapters/httpapi/httpx
+            - odea/server/internal/dbtrace
+            - odea/server/internal/reqcache
+            - odea/server/internal/app/orchestration
+          deny:
+            - pkg: database/sql
+              desc: httpapi/orchestration cannot depend on database/sql.
+            - pkg: odea/server/internal/ports/auth
+              desc: httpapi/orchestration cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: httpapi/orchestration cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: httpapi/orchestration cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: httpapi/orchestration cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: httpapi/orchestration cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/projects
+              desc: httpapi/orchestration cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: httpapi/orchestration cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: httpapi/orchestration cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: httpapi/orchestration cannot import foreign ports/worker.
+        httpapi-projects:
+          list-mode: strict
+          files:
+            - "**/server/internal/adapters/httpapi/projects/*.go"
+            - "**/server/internal/adapters/httpapi/projects/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/adapters/httpapi/httpx
+            - odea/server/internal/dbtrace
+            - odea/server/internal/reqcache
+            - odea/server/internal/app/projects
+          deny:
+            - pkg: database/sql
+              desc: httpapi/projects cannot depend on database/sql.
+            - pkg: odea/server/internal/ports/auth
+              desc: httpapi/projects cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: httpapi/projects cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: httpapi/projects cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: httpapi/projects cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: httpapi/projects cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: httpapi/projects cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/session
+              desc: httpapi/projects cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: httpapi/projects cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: httpapi/projects cannot import foreign ports/worker.
+        httpapi-session:
+          list-mode: strict
+          files:
+            - "**/server/internal/adapters/httpapi/session/*.go"
+            - "**/server/internal/adapters/httpapi/session/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/adapters/httpapi/httpx
+            - odea/server/internal/dbtrace
+            - odea/server/internal/reqcache
+            - odea/server/internal/app/session
+          deny:
+            - pkg: database/sql
+              desc: httpapi/session cannot depend on database/sql.
+            - pkg: odea/server/internal/ports/auth
+              desc: httpapi/session cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: httpapi/session cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: httpapi/session cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: httpapi/session cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: httpapi/session cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: httpapi/session cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: httpapi/session cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/ui
+              desc: httpapi/session cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: httpapi/session cannot import foreign ports/worker.
+        httpapi-ui:
+          list-mode: strict
+          files:
+            - "**/server/internal/adapters/httpapi/ui/*.go"
+            - "**/server/internal/adapters/httpapi/ui/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/adapters/httpapi/httpx
+            - odea/server/internal/dbtrace
+            - odea/server/internal/reqcache
+            - odea/server/internal/app/ui
+          deny:
+            - pkg: database/sql
+              desc: httpapi/ui cannot depend on database/sql.
+            - pkg: odea/server/internal/ports/auth
+              desc: httpapi/ui cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: httpapi/ui cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: httpapi/ui cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: httpapi/ui cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: httpapi/ui cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: httpapi/ui cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: httpapi/ui cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: httpapi/ui cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/worker
+              desc: httpapi/ui cannot import foreign ports/worker.
 
   exclusions:
     rules:

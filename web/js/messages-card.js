@@ -8,7 +8,7 @@
  */
 
 import { api, clear, doSessionName, errorBox, h, HUMAN_TYPE, identText, sessionAddress,
-  sessionStyle, tag, when } from './core.js';
+  sessionStyle, tag, when } from './core/core.js';
 import { formatAgentAddress } from './agent-address-pure.js';
 import { working } from './activity.js';
 import { isExternalAgent, shouldAppendOwner } from './agent-name-pure.js';
@@ -16,15 +16,15 @@ import { attachmentEl, enlargeImage, icon as attachmentIcon, lineEl, thumbnail }
 import { attachmentPath, displayOf, isStandaloneCarrier, lineKind, messageFiles, noCarrierText,
   readableSize, rendered as attachmentRendered, tokenPath } from './attachments-pure.js';
 import { carriesHide } from './documents-pure.js';
-import { eventRendering } from './events-pure.js';
+import { eventRendering } from './events/events-pure.js';
 import { readableExcerpt } from './for-you-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
-import { participantOwnerLabel } from './layout-pure.js';
+import { participantOwnerLabel } from './core/layout-pure.js';
 import { initials } from './one-to-one-thread-pure.js';
 import { longPress, reactButton, reactionsRow } from './reactions.js';
 import { canReact } from './reactions-pure.js';
 import { secretEl } from './secret.js';
-import { getCurrentUser } from './state.js';
+import { getCurrentUser } from './shell/state.js';
 import { isSummaryFlipEligible, shouldCollapseRestoreScroll, shouldFlipOnKey } from './summary-flip-pure.js';
 import { chevronDownIcon, chevronUpIcon, focusExpandIcon, openFocusSheet } from './summary-focus-sheet.js';
 import { recordImages } from './viewer.js';

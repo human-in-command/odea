@@ -6,7 +6,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { parisDayKey } from './formats-pure.js';
+import { parisDayKey } from './core/formats-pure.js';
 
 // -- the time strip ---------------------------------------------------------------
 //

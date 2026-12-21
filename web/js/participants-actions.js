@@ -7,14 +7,14 @@
  */
 
 import { $, $$, all, api, SESSION_STATE, sessionState, h, navigate, agoView, HUMAN_TYPE,
-  doSessionName } from './core.js';
+  doSessionName } from './core/core.js';
 import { tp } from './i18n/i18n-pure.js';
-import { blockedText, POLL_DELAY_MS } from './core-pure.js';
+import { blockedText, POLL_DELAY_MS } from './core/core-pure.js';
 import { sessionAnswerLine } from './session-answer-pure.js';
-import { unfilteredPath } from './context-filter-pure.js';
-import { notePulseClock, getCurrentUser } from './state.js';
+import { unfilteredPath } from './core/context-filter-pure.js';
+import { notePulseClock, getCurrentUser } from './shell/state.js';
 import { participantsWindow, openNewThread } from './participant-picker.js';
-import { teamCandidates } from './layouts.js';
+import { teamCandidates } from './core/layouts.js';
 import { strip, orphelinesStrip, handoffNoteStrip, handoffStrip, renameStrip, terminateStrip,
   threadSessionItems, readSessions, forgetSessions } from './session-actions.js';
 import { canRemoveParticipant, orphanSessions } from './session-actions-pure.js';

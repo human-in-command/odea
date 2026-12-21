@@ -12,7 +12,7 @@
 import { tp } from './i18n/i18n-pure.js';
 import { modelName } from './levels-panel-pure.js';
 import { COGNITIVE_TIERS } from './model-selection-pure.js';
-import { OUTILS, subscriptionToolPair, toolDisplayName } from './outils.js';
+import { OUTILS, subscriptionToolPair, toolDisplayName } from './core/outils.js';
 import { canonicalAccountName, isLocalAccount } from './account-quota-pure.js';
 
 export { subscriptionToolPair, toolDisplayName };

@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, h } from './core.js';
+import { $, h } from './core/core.js';
 import { DA } from './network-style.js';
 import { G5 } from './network-g5-pure.js';
 import { G5_CAMERA } from './network-g5-facts.js';

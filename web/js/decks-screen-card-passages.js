@@ -4,7 +4,7 @@
  * extracted from decks-screen.js.
  */
 
-import { h } from './core.js';
+import { h } from './core/core.js';
 import {
   isSection, remarksLabel, anchorOf, passageMarks, nodeSlice, selectionOffsets,
 } from './decks-pure.js';

@@ -2,7 +2,6 @@ package webcontract
 
 import (
 	"fmt"
-	"go/token"
 	"go/types"
 	"sort"
 	"strings"
@@ -61,7 +60,7 @@ type Renderer struct {
 	pkg            *Package
 	target         *types.Package
 	declared       func(fn *types.Func) (string, bool)
-	nullableFields map[token.Pos]bool
+	nullableFields map[types.Object]bool
 	decls          map[string]string
 	owners         map[string]string
 	errs           []string

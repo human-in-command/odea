@@ -6,7 +6,7 @@
  * Native ES module, no build tool; imported by repositories.js and its sub-modules.
  */
 
-import { h, when } from './core.js';
+import { h, when } from './core/core.js';
 import { tp } from './i18n/i18n-pure.js';
 import { activeMandate } from './repositories-pure.js';
 

@@ -8,7 +8,7 @@
  * Native ES module, no build tool.
  */
 
-import { OUTILS as SHEETS } from './outils.js';
+import { OUTILS as SHEETS } from './core/outils.js';
 import {
   mainScope,
   normalizeScope,

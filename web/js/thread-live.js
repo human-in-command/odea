@@ -8,8 +8,8 @@
  * Native ES module, no build tool; imports thread-prefs.js and thread-rail.js only.
  */
 
-import { $, $$, api, clear, h, HUMAN_TYPE, ifText } from './core.js';
-import { createGuard, POLL_DELAY_MS } from './core-pure.js';
+import { $, $$, api, clear, h, HUMAN_TYPE, ifText } from './core/core.js';
+import { createGuard, POLL_DELAY_MS } from './core/core-pure.js';
 import { readActivity } from './activity.js';
 import { linesToReread } from './decks-pure.js';
 import { readWorksRail, setDocuments } from './documents.js';
@@ -25,7 +25,7 @@ import { bubbleLabel, questionBubbles, stickAfterNewMessages } from './question-
 import { followReactions } from './reactions.js';
 import { readHumanSecretsThread, setHumanSecretsThread, stateSecretEl } from './secret.js';
 import { classifyPollMessages } from './shortcuts-pure.js';
-import { busy, current, threadId } from './state.js';
+import { busy, current, threadId } from './shell/state.js';
 import { readPermissionsThread, setPermissionsThread } from './thread-permission.js';
 import { wakeupsSig } from './wakeups-pure.js';
 import { markSeen, threadEssence, threadWithoutAgent } from './thread-prefs.js';

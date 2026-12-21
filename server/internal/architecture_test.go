@@ -51,20 +51,25 @@ var (
 )
 
 type baseline struct {
-	LargeFiles              map[string]int            `json:"large_files"`
-	MaxFunctionLines        map[string]int            `json:"max_function_lines"`
-	FrenchIdentifiers       map[string]int            `json:"french_identifiers"`
-	FrenchIdentifiersTotal  int                       `json:"french_identifiers_total"`
-	LegacyParityFiles       []string                  `json:"legacy_parity_files"`
-	HTTPAPISQLCalls         map[string]int            `json:"httpapi_sql_calls"`
-	HTTPAPISQLTotal         int                       `json:"httpapi_sql_total"`
-	HTTPAPIUntypedMaps      map[string]int            `json:"httpapi_untyped_maps"`
-	HTTPAPIUntypedMapsTotal int                       `json:"httpapi_untyped_maps_total"`
-	ServerRegexpCalls       map[string]int            `json:"server_regexp_calls"`
-	ServerRegexpTotal       int                       `json:"server_regexp_total"`
-	AppPortsAssertions      map[string]int            `json:"app_ports_assertions"`
-	AppPortsAssertionsTotal int                       `json:"app_ports_assertions_total"`
-	ForbiddenImports        map[string]map[string]int `json:"forbidden_imports"`
+	LargeFiles                    map[string]int            `json:"large_files"`
+	MaxFunctionLines              map[string]int            `json:"max_function_lines"`
+	FrenchIdentifiers             map[string]int            `json:"french_identifiers"`
+	FrenchIdentifiersTotal        int                       `json:"french_identifiers_total"`
+	LegacyParityFiles             []string                  `json:"legacy_parity_files"`
+	HTTPAPISQLCalls               map[string]int            `json:"httpapi_sql_calls"`
+	HTTPAPISQLTotal               int                       `json:"httpapi_sql_total"`
+	HTTPAPIUntypedMaps            map[string]int            `json:"httpapi_untyped_maps"`
+	HTTPAPIUntypedMapsTotal       int                       `json:"httpapi_untyped_maps_total"`
+	ServerRegexpCalls             map[string]int            `json:"server_regexp_calls"`
+	ServerRegexpTotal             int                       `json:"server_regexp_total"`
+	AppPortsAssertions            map[string]int            `json:"app_ports_assertions"`
+	AppPortsAssertionsTotal       int                       `json:"app_ports_assertions_total"`
+	ForbiddenImports              map[string]map[string]int `json:"forbidden_imports"`
+	FlatAppFiles                  int                       `json:"flat_app_files"`
+	FlatHTTPAPIFiles              int                       `json:"flat_httpapi_files"`
+	FlatPortsFiles                int                       `json:"flat_ports_files"`
+	PortsOversizedInterfaces      map[string]int            `json:"ports_oversized_interfaces"`
+	PortsOversizedInterfacesCount int                       `json:"ports_oversized_interfaces_count"`
 }
 
 func loadBaseline(filePath string) (baseline, error) {
@@ -770,6 +775,7 @@ func TestArchitectureGate(t *testing.T) {
 		t.Fatalf("load baseline: %v", err)
 	}
 	failures := checkArchitecture(root, base)
+	failures = append(failures, checkDomainArchitecture(root, base)...)
 	if len(failures) > 0 {
 		t.Fatalf("Go architecture gate failed:\n%s", strings.Join(failures, "\n"))
 	}

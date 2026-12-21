@@ -11,7 +11,7 @@ import { FRAMING, framingBox, framingCorrection } from './network-pure.js';
 import { duration } from './activity-pure.js';
 import { envelopes } from './network-envelopes.js';
 import { graph } from './network-graph.js';
-import { h } from './core.js';
+import { h } from './core/core.js';
 import { radiusOf } from './network-sizes.js';
 import { rendered } from './network-renders.js';
 import { ruleFooter } from './network-follow.js';

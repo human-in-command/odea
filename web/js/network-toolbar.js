@@ -8,12 +8,12 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, appendAll, h } from './core.js';
+import { $, appendAll, h } from './core/core.js';
 import { OFFERED_RENDERS, RENDERS, rendered, renderedName } from './network-renders.js';
 import { createFilterBar } from './network-filter.js';
 import { frameView, reframeTitle } from './network-frame.js';
 import { graph } from './network-graph.js';
-import { themeGroup } from './theme.js';
+import { themeGroup } from './shell/theme.js';
 import { tp } from './i18n/i18n-pure.js';
 import { t as tr } from './i18n/i18n.js';
 import { updateCaption } from './network-caption.js';

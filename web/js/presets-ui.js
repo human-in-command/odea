@@ -8,7 +8,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { api, clear, errorBox, h } from './core.js';
+import { api, clear, errorBox, h } from './core/core.js';
 import { t } from './i18n/i18n.js';
 import { placeOf, PLACES } from './shortcuts-pure.js';
 import { lengthWarning, loadPresets } from './composer.js';

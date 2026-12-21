@@ -12,7 +12,7 @@
  */
 
 import { tn, tp } from './i18n/i18n-pure.js';
-import { h } from './core.js';
+import { h } from './core/core.js';
 import { dateTime, dateOrTime, shareBanner, wakeupTip } from './wakeups-display-pure.js';
 
 // The two strokes of the clock of the Wake-ups card (thread.js): the dial, the hands and the

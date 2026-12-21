@@ -10,7 +10,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { classifyEvent, eventRendering } from '../../web/js/events-pure.js';
+import { classifyEvent, eventRendering } from '../../web/js/events/events-pure.js';
 import { accountMarkToggles } from '../../web/js/machines-pure.js';
 import { DICT, setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 

@@ -22,7 +22,7 @@ import {
   classifyEvent,
   eventRendering,
   isDraftFilePill,
-} from '../../web/js/events-pure.js';
+} from '../../web/js/events/events-pure.js';
 import {
   isDefaultChoiceSet,
   viewerChoiceShortcut,

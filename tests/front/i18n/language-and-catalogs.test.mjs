@@ -263,7 +263,7 @@ test('review deck default choice labels localize in FR and EN while preserving c
 });
 
 test('block_status events handle canonical English status keys and localize default labels', async () => {
-  const E = await import(STATIC + 'js/events-pure.js');
+  const E = await import(STATIC + 'js/events/events-pure.js');
   const mk = (statut, libelle) => ({
     kind: 'system', event: 'block_status',
     event_data: { actor: { name: 'Emma' }, excerpt: 'Intro', label: libelle, block_id: 1, document_id: 2, status: statut },
@@ -374,7 +374,7 @@ test('thread goal placeholders, hint, and freshness reminder frame goal as stabl
 });
 
 test('formatApiError localizes 409 session_ended in FR and EN without leaking CLI hints', async () => {
-  const C = await import(STATIC + 'js/core-pure.js');
+  const C = await import(STATIC + 'js/core/core-pure.js');
   const structuredErr = {
     status: 409,
     body: {

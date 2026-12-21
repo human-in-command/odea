@@ -48,53 +48,35 @@ const (
 // AllConnectorAckCodes returns every connector acknowledgment rejection code.
 func AllConnectorAckCodes() []ConnectorAckCode { return apiv3.AllConnectorAckCodes() }
 
-// DeliveryAckCode is the rejection reason code for a connector delivery cursor acknowledgment.
-type DeliveryAckCode string
+// DeliveryAckCode aliases apiv3.DeliveryAckCode so domain, app, and httpapi
+// share the closed list defined once in shared/apiv3.
+type DeliveryAckCode = apiv3.DeliveryAckCode
 
 // Delivery acknowledgment rejection codes.
 const (
-	DeliveryAckFutureCursor  DeliveryAckCode = "future_cursor"
-	DeliveryAckInvalidCursor DeliveryAckCode = "invalid_cursor"
-	DeliveryAckSessionEnded  DeliveryAckCode = "session_ended"
-	DeliveryAckUnknown       DeliveryAckCode = "unknown"
+	DeliveryAckFutureCursor  = apiv3.DeliveryAckFutureCursor
+	DeliveryAckInvalidCursor = apiv3.DeliveryAckInvalidCursor
+	DeliveryAckSessionEnded  = apiv3.DeliveryAckSessionEnded
+	DeliveryAckUnknown       = apiv3.DeliveryAckUnknown
 )
 
 // AllDeliveryAckCodes returns every delivery acknowledgment rejection code.
-func AllDeliveryAckCodes() []DeliveryAckCode {
-	return []DeliveryAckCode{
-		DeliveryAckFutureCursor,
-		DeliveryAckInvalidCursor,
-		DeliveryAckSessionEnded,
-		DeliveryAckUnknown,
-	}
-}
+func AllDeliveryAckCodes() []DeliveryAckCode { return apiv3.AllDeliveryAckCodes() }
 
-// Valid reports whether c is one of the closed list.
-func (c DeliveryAckCode) Valid() bool { return inList(c, AllDeliveryAckCodes()) }
-
-// WaitRejectedCode is the reason a connector wait rejected a session cursor.
-type WaitRejectedCode string
+// WaitRejectedCode aliases apiv3.WaitRejectedCode so domain, app, and httpapi
+// share the closed list defined once in shared/apiv3.
+type WaitRejectedCode = apiv3.WaitRejectedCode
 
 // Wait rejection codes.
 const (
-	WaitRejectedInvalidCursor WaitRejectedCode = "invalid_cursor"
-	WaitRejectedNotClaimed    WaitRejectedCode = "not_claimed"
-	WaitRejectedSessionEnded  WaitRejectedCode = "session_ended"
-	WaitRejectedUnknown       WaitRejectedCode = "unknown"
+	WaitRejectedInvalidCursor = apiv3.WaitRejectedInvalidCursor
+	WaitRejectedNotClaimed    = apiv3.WaitRejectedNotClaimed
+	WaitRejectedSessionEnded  = apiv3.WaitRejectedSessionEnded
+	WaitRejectedUnknown       = apiv3.WaitRejectedUnknown
 )
 
 // AllWaitRejectedCodes returns every wait rejection code.
-func AllWaitRejectedCodes() []WaitRejectedCode {
-	return []WaitRejectedCode{
-		WaitRejectedInvalidCursor,
-		WaitRejectedNotClaimed,
-		WaitRejectedSessionEnded,
-		WaitRejectedUnknown,
-	}
-}
-
-// Valid reports whether c is one of the closed list.
-func (c WaitRejectedCode) Valid() bool { return inList(c, AllWaitRejectedCodes()) }
+func AllWaitRejectedCodes() []WaitRejectedCode { return apiv3.AllWaitRejectedCodes() }
 
 // PermissionDecision aliases apiv3.PermissionDecision so domain, httpapi, and
 // connector share the closed list defined once in shared/apiv3.
@@ -106,19 +88,14 @@ const (
 	PermissionDecisionDeny  = apiv3.PermissionDecisionDeny
 )
 
-// Deliverer is the connector that holds delivery of a session.
-type Deliverer string
+// Deliverer aliases apiv3.Deliverer so domain and httpapi share the closed list
+// defined once in shared/apiv3.
+type Deliverer = apiv3.Deliverer
 
 // Deliverers.
 const (
-	DelivererConnector Deliverer = "connector"
+	DelivererConnector = apiv3.DelivererConnector
 )
-
-// AllDeliverers returns every deliverer.
-func AllDeliverers() []Deliverer { return []Deliverer{DelivererConnector} }
-
-// Valid reports whether d is one of the closed list.
-func (d Deliverer) Valid() bool { return inList(d, AllDeliverers()) }
 
 // HealthStatus is the overall status reported by GET /api/v3/health.
 type HealthStatus string
@@ -245,22 +222,15 @@ const (
 	InstallationAccountStatusOffline = apiv3.InstallationAccountStatusOffline
 )
 
-// DeliveryItemKind is the kind of one connector delivery item.
-type DeliveryItemKind string
+// DeliveryItemKind aliases apiv3.DeliveryItemKind so domain and httpapi share
+// the closed list defined once in shared/apiv3.
+type DeliveryItemKind = apiv3.DeliveryItemKind
 
 // Delivery item kinds.
 const (
-	DeliveryItemKindBreadcrumb DeliveryItemKind = "breadcrumb"
-	DeliveryItemKindMessage    DeliveryItemKind = "message"
+	DeliveryItemKindBreadcrumb = apiv3.DeliveryItemKindBreadcrumb
+	DeliveryItemKindMessage    = apiv3.DeliveryItemKindMessage
 )
-
-// AllDeliveryItemKinds returns every delivery item kind.
-func AllDeliveryItemKinds() []DeliveryItemKind {
-	return []DeliveryItemKind{DeliveryItemKindBreadcrumb, DeliveryItemKindMessage}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k DeliveryItemKind) Valid() bool { return inList(k, AllDeliveryItemKinds()) }
 
 // EffectiveWakeMode is how a session is effectively woken: push or poll, or
 // on_message when it sleeps in a handoff. It extends WakeMode, it does not

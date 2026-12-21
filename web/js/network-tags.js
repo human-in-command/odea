@@ -8,7 +8,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, appendAll, clear, doSessionName, h, sessionState } from './core.js';
+import { $, appendAll, clear, doSessionName, h, sessionState } from './core/core.js';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.js';
 import { GAUGE_THRESHOLD, measureAge } from './participants.js';
 import { activitySession } from './activity.js';

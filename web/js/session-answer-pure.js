@@ -10,7 +10,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { formatDateTime, formatHourMinute, parisDayKey } from './formats-pure.js';
+import { formatDateTime, formatHourMinute, parisDayKey } from './core/formats-pure.js';
 
 /**
  * A moment an answer carries, at a glance: the hour the same Paris day, the day and the

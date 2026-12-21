@@ -15,10 +15,10 @@
 /** @typedef {import('./usage-explore-chart-pure.js').RhythmBarModel} RhythmBarModel */
 /** @typedef {import('./usage-explore-chart-pure.js').RhythmViewModel} RhythmViewModel */
 
-import { formatInteger, formatPercent } from './formats-pure.js';
+import { formatInteger, formatPercent } from './core/formats-pure.js';
 import { tp } from './i18n/i18n-pure.js';
 import { t as tr } from './i18n/i18n.js';
-import { h } from './core.js';
+import { h } from './core/core.js';
 import {
   EXPLORE_GROUP_BYS,
   MEASURE_META,

@@ -9,20 +9,10 @@ import (
 
 // CanonicalModelID strips what wraps a model family name so ranking sees the
 // model itself: an account or provider path ("account:zai-plan/GLM-5.3"), a
-// vendor prefix ("anthropic.claude-fable-5-2", "us.anthropic.claude-...") and
-// a version suffix after ':' ("...-v1:0"). Lowercase; "" for a blank id.
+// vendor prefix configured in the catalog ("us.anthropic.claude-...") and a
+// version suffix after ':' ("...-v1:0"). Lowercase; "" for a blank id.
 func CanonicalModelID(modelID string) string {
-	s := BareModelID(modelID)
-	if i := strings.IndexByte(s, ':'); i >= 0 {
-		s = s[:i]
-	}
-	for _, family := range []string{"claude-", "gemini-", "gpt-", "glm-"} {
-		if i := strings.Index(s, family); i > 0 {
-			s = s[i:]
-			break
-		}
-	}
-	return s
+	return ActiveModelCatalog().CanonicalModelID(modelID)
 }
 
 // EffectiveModelRank returns the rank of (tool, modelID) for its owner: the
@@ -58,49 +48,14 @@ func EffectiveModelRank(tool, modelID string, choices []LevelModelChoice, legacy
 	return 0, false
 }
 
-// belowMaxClaudeFamilies are the Anthropic families with no max model, with
-// Claude Code's aliases for them: an unlisted version of one of them (an
-// older claude-opus-4-x) is below the max tier. Fable, the max family, is
-// not listed.
-var belowMaxClaudeFamilies = []string{"claude-opus", "claude-sonnet", "claude-haiku", "opus", "sonnet", "haiku"}
-
 // GuardModelRank is the rank the max-tier guardrail assumes for a launch's
 // final model at the requested level (#838): MaxGuardRank of the model's catalog
 // entry under the owner's per-level choices — the catalog rank always counts,
-// and a choice for level max counts as max when max is requested. A model
-// nobody ranks counts as MaxRank only in the Anthropic family, the only one
-// with a max model (Fable), so an unknown or prefixed Claude id never slips
-// under the threshold; an unlisted Opus, Sonnet or Haiku stays below. Any
-// other unranked model (cursor "auto", "grok-build", a Mistral or OpenCode
-// model) and a blank model (the tool's own default, undeclared) rank 0.
+// and a choice for level max counts as max when max is requested. Unlisted
+// models follow the active catalog provider's max_guard_policy (fail-closed at
+// MaxRank outside below_max_families, or 0 otherwise).
 func GuardModelRank(tool, modelID, effort string, requestedRank int, choices []LevelModelChoice, legacy []UserLevelOverride) int {
-	if strings.TrimSpace(modelID) == "" {
-		return 0
-	}
-	if entry, ok := NamedModelEntry(tool, modelID, effort); ok {
-		eff := ApplyLevelChoices([]AvailableModel{entry}, choices, legacy)
-		if len(eff) > 0 {
-			return MaxGuardRank(eff[0], requestedRank)
-		}
-	}
-	if r, ok := EffectiveModelRank(tool, modelID, choices, legacy); ok {
-		return MaxGuardRank(AvailableModel{ID: modelID, Rank: r, Tool: NormalizeToolAlias(tool)}, requestedRank)
-	}
-	raw := strings.ToLower(modelID)
-	name := CanonicalModelID(modelID)
-	if i := strings.LastIndex(name, "anthropic."); i >= 0 {
-		name = name[i+len("anthropic."):]
-	}
-	anthropic := strings.HasPrefix(name, "claude-") || strings.HasPrefix(name, "fable") || strings.Contains(raw, "anthropic")
-	if !anthropic {
-		return 0
-	}
-	for _, family := range belowMaxClaudeFamilies {
-		if strings.HasPrefix(name, family) {
-			return 0
-		}
-	}
-	return MaxRank
+	return ActiveModelCatalog().GuardModelRank(tool, modelID, effort, requestedRank, choices, legacy)
 }
 
 // ModelRank returns the rank the grid gives a model, 0 when no line matches it.
@@ -144,19 +99,12 @@ func ResolveSessionLevel(tool, modelID, effort string, choices []LevelModelChoic
 
 // NormalizeToolAlias maps common CLI tool aliases to their canonical Odea tool name.
 func NormalizeToolAlias(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return ""
-	}
-	if canonical, ok := toolAliases[strings.ToLower(trimmed)]; ok {
-		return canonical
-	}
-	return trimmed
+	return ActiveModelCatalog().NormalizeToolAlias(raw)
 }
 
 // ProviderOfTool resolves the provider name for a known CLI tool.
 func ProviderOfTool(tool string) string {
-	return providerOfTool[strings.ToLower(NormalizeToolAlias(tool))]
+	return ActiveModelCatalog().ProviderOfTool(tool)
 }
 
 // OpenRouterFreeRouter is OpenRouter's Free Models Router: each request goes to a
@@ -167,40 +115,14 @@ func ProviderOfTool(tool string) string {
 const OpenRouterFreeRouter = "openrouter/openrouter/free"
 
 // OfferModelAllowed reports whether a machine-offered model identifier may be
-// selected for a provider whose catalog comes from the host offer. OpenRouter
-// and Kilo Gateway serve only their free identifiers, a `:free` model or the
-// provider's free router, and Requesty only its zero-cost whitelist models:
-// the zero-cost rule the OpenCode connector holds a spawn to. OpenCode Zen
-// requires the `opencode/<model>` identifier.
-// The bare names the grid gives these providers are not launchable as such, so
-// they are held out until completed by a machine's declared catalog.
+// selected for a provider according to its catalog offer_policy.
 func OfferModelAllowed(provider, modelID string) bool {
-	m := strings.ToLower(strings.TrimSpace(modelID))
-	if m == "" {
-		return false
-	}
-	switch strings.ToLower(strings.TrimSpace(provider)) {
-	case "openrouter":
-		return strings.HasSuffix(m, ":free") || m == OpenRouterFreeRouter
-	case "kilo":
-		return kiloOfferAllowed(m)
-	case "requesty":
-		return requestyOfferAllowed(m)
-	case "opencode":
-		return strings.HasPrefix(m, "opencode/") && len(m) > len("opencode/")
-	case "local":
-		i := strings.IndexByte(m, '/')
-		return i > 0 && !strings.HasSuffix(m, "/")
-	}
-	return true
+	return ActiveModelCatalog().OfferModelAllowed(provider, modelID)
 }
 
 // CautionFactor returns the provider caution multiplier tied to quota polling cadence.
 func CautionFactor(provider string) float64 {
-	if strings.ToLower(strings.TrimSpace(provider)) == "anthropic" {
-		return AnthropicCaution
-	}
-	return DefaultCaution
+	return ActiveModelCatalog().CautionFactor(provider)
 }
 
 // BareModelID normalizes a model identifier to lowercase and strips any
@@ -214,38 +136,10 @@ func BareModelID(modelID string) string {
 	return s
 }
 
-func bareModelID(modelID string) string {
-	return BareModelID(modelID)
-}
-
 // ScopesForModel returns the quota scopes applicable to a (tool, model, provider)
 // tuple, ordered from account-wide ("") to model-family scope.
 func ScopesForModel(tool, modelID, provider string) []string {
-	prov := strings.ToLower(strings.TrimSpace(provider))
-	if prov == "" {
-		prov = ProviderOfTool(tool)
-	}
-	m := bareModelID(modelID)
-	switch prov {
-	case "anthropic":
-		switch {
-		case strings.HasPrefix(m, "claude-fable"):
-			return []string{"", "fable"}
-		case strings.HasPrefix(m, "claude-opus"):
-			return []string{"", "opus"}
-		case strings.HasPrefix(m, "claude-sonnet"):
-			return []string{"", "sonnet"}
-		default:
-			return []string{""}
-		}
-	case "google":
-		if strings.HasPrefix(m, "claude-") || strings.HasPrefix(m, "gpt-") {
-			return []string{"", "claude-gpt"}
-		}
-		return []string{"", "gemini"}
-	default:
-		return []string{""}
-	}
+	return ActiveModelCatalog().ScopesForModel(tool, modelID, provider)
 }
 
 // ClassifyInFlightSession classifies an open session as "active", "idle", or "dormant".

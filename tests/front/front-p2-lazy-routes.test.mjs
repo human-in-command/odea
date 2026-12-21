@@ -111,7 +111,7 @@ test('heavy secondary screens are absent from the static boot graph of app.js', 
 });
 
 test('app.js and documents.js reference every lazy entry point via literal dynamic import()', () => {
-  const appDyn = new Set([...dynamicImports('app.js'), ...dynamicImports('screens.js')]);
+  const appDyn = new Set([...dynamicImports('app.js'), ...dynamicImports('shell/screens.js')]);
   for (const mod of [
     'network.js',
     'network-scene.js',

@@ -35,14 +35,18 @@ func patternParamNames(path string) []string {
 	return out
 }
 
-func (f *routeFinder) handlerPathParams(pattern string, handler ast.Expr) []RoutePathParam {
+func (f *routeFinder) handlerPathParams(callerPkg *Package, pattern string, handler ast.Expr) []RoutePathParam {
 	names := patternParamNames(routePath(pattern))
 	if len(names) == 0 {
 		return nil
 	}
 	kinds := map[string]string{} // "string" overrides "integer" when both usages exist
-	if obj := f.object(handler); obj != nil && f.bodies[obj] != nil {
-		f.collectPathParams(f.bodies[obj], nil, map[types.Object]bool{obj: true}, kinds)
+	if obj := f.object(callerPkg, handler); obj != nil {
+		if key, ok := funcKeyOf(obj); ok {
+			if entry, ok := f.bodies[key]; ok {
+				f.collectPathParams(entry.pkg, entry.decl, nil, map[funcKey]bool{key: true}, kinds)
+			}
+		}
 	}
 	out := make([]RoutePathParam, len(names))
 	for i, name := range names {
@@ -51,24 +55,24 @@ func (f *routeFinder) handlerPathParams(pattern string, handler ast.Expr) []Rout
 	return out
 }
 
-func (f *routeFinder) collectPathParams(fn *ast.FuncDecl, strSubst map[types.Object][]string, stack map[types.Object]bool, kinds map[string]string) {
+func (f *routeFinder) collectPathParams(curPkg *Package, fn *ast.FuncDecl, strSubst map[types.Object][]string, stack map[funcKey]bool, kinds map[string]string) {
 	if fn.Body == nil {
 		return
 	}
-	varUsage := collectVarPathValueUsage(f.pkg, fn.Body)
+	varUsage := collectVarPathValueUsage(curPkg, fn.Body)
 	handledCalls := map[*ast.CallExpr]bool{}
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		switch node := n.(type) {
 		case *ast.AssignStmt:
-			f.recordPathAssign(node, strSubst, varUsage, handledCalls, kinds)
+			f.recordPathAssign(curPkg, node, strSubst, varUsage, handledCalls, kinds)
 		case *ast.CallExpr:
-			f.recordPathCall(node, fn.Body, strSubst, stack, handledCalls, kinds)
+			f.recordPathCall(curPkg, node, fn.Body, strSubst, stack, handledCalls, kinds)
 		}
 		return true
 	})
 }
 
-func (f *routeFinder) recordPathAssign(stmt *ast.AssignStmt, strSubst map[types.Object][]string, varUsage map[types.Object]string, handledCalls map[*ast.CallExpr]bool, kinds map[string]string) {
+func (f *routeFinder) recordPathAssign(curPkg *Package, stmt *ast.AssignStmt, strSubst map[types.Object][]string, varUsage map[types.Object]string, handledCalls map[*ast.CallExpr]bool, kinds map[string]string) {
 	if len(stmt.Lhs) != len(stmt.Rhs) {
 		return
 	}
@@ -81,7 +85,7 @@ func (f *routeFinder) recordPathAssign(stmt *ast.AssignStmt, strSubst map[types.
 		if !ok {
 			continue
 		}
-		obj := assignedIdentObject(f.pkg, id)
+		obj := assignedIdentObject(curPkg, id)
 		if obj == nil {
 			continue
 		}
@@ -90,72 +94,80 @@ func (f *routeFinder) recordPathAssign(stmt *ast.AssignStmt, strSubst map[types.
 		if kind == "" {
 			kind = "string"
 		}
-		for _, paramName := range f.evalStringArg(pvCall.Args[0], strSubst) {
+		for _, paramName := range f.evalStringArg(curPkg, pvCall.Args[0], strSubst) {
 			mergeParamKind(kinds, paramName, kind)
 		}
 	}
 }
 
-func (f *routeFinder) recordPathCall(call *ast.CallExpr, body *ast.BlockStmt, strSubst map[types.Object][]string, stack map[types.Object]bool, handledCalls map[*ast.CallExpr]bool, kinds map[string]string) {
+func (f *routeFinder) recordPathCall(curPkg *Package, call *ast.CallExpr, body *ast.BlockStmt, strSubst map[types.Object][]string, stack map[funcKey]bool, handledCalls map[*ast.CallExpr]bool, kinds map[string]string) {
 	if isPathValueCall(call) {
 		if handledCalls[call] {
 			return
 		}
 		kind := directCallParamKind(body, call)
-		for _, paramName := range f.evalStringArg(call.Args[0], strSubst) {
+		for _, paramName := range f.evalStringArg(curPkg, call.Args[0], strSubst) {
 			mergeParamKind(kinds, paramName, kind)
 		}
 		return
 	}
-	callee := f.object(call.Fun)
+	callee := f.object(curPkg, call.Fun)
 	if callee == nil {
 		return
 	}
-	calleeBody := f.bodies[callee]
-	if calleeBody == nil || stack[callee] || !f.passesRequestOrString(call, strSubst) {
+	key, ok := funcKeyOf(callee)
+	if !ok {
 		return
 	}
-	stack[callee] = true
-	f.collectPathParams(calleeBody, f.calleeStringSubst(callee, call, strSubst), stack, kinds)
-	delete(stack, callee)
+	entry, ok := f.bodies[key]
+	if !ok || stack[key] || !f.passesRequestOrString(curPkg, call, strSubst) {
+		return
+	}
+	stack[key] = true
+	f.collectPathParams(entry.pkg, entry.decl, f.calleeStringSubst(curPkg, entry.pkg, entry.decl, callee, call, strSubst), stack, kinds)
+	delete(stack, key)
 }
 
-func (f *routeFinder) evalStringArg(arg ast.Expr, strSubst map[types.Object][]string) []string {
+func (f *routeFinder) evalStringArg(curPkg *Package, arg ast.Expr, strSubst map[types.Object][]string) []string {
 	arg = ast.Unparen(arg)
-	if tv := f.pkg.Info.Types[arg]; tv.Value != nil && tv.Value.Kind() == constant.String {
+	if tv := curPkg.Info.Types[arg]; tv.Value != nil && tv.Value.Kind() == constant.String {
 		return []string{constant.StringVal(tv.Value)}
 	}
 	if id, ok := arg.(*ast.Ident); ok {
-		if vals, ok := strSubst[f.pkg.Info.Uses[id]]; ok {
+		if vals, ok := strSubst[curPkg.Info.Uses[id]]; ok {
 			return vals
 		}
 	}
 	return nil
 }
 
-func (f *routeFinder) passesRequestOrString(call *ast.CallExpr, strSubst map[types.Object][]string) bool {
+func (f *routeFinder) passesRequestOrString(curPkg *Package, call *ast.CallExpr, strSubst map[types.Object][]string) bool {
 	for _, arg := range call.Args {
-		if t := f.pkg.Info.Types[arg].Type; t != nil && t.String() == "*net/http.Request" {
+		if t := curPkg.Info.Types[arg].Type; t != nil && t.String() == "*net/http.Request" {
 			return true
 		}
-		if len(f.evalStringArg(arg, strSubst)) > 0 {
+		if len(f.evalStringArg(curPkg, arg, strSubst)) > 0 {
 			return true
 		}
 	}
 	return false
 }
 
-func (f *routeFinder) calleeStringSubst(callee types.Object, call *ast.CallExpr, strSubst map[types.Object][]string) map[types.Object][]string {
+func (f *routeFinder) calleeStringSubst(callerPkg, calleePkg *Package, decl *ast.FuncDecl, callee types.Object, call *ast.CallExpr, strSubst map[types.Object][]string) map[types.Object][]string {
 	sig, ok := callee.Type().(*types.Signature)
 	if !ok || sig.Variadic() {
 		return nil
 	}
+	paramObjs := calleeParamObjects(calleePkg, decl)
 	next := map[types.Object][]string{}
-	for i := 0; i < sig.Params().Len() && i < len(call.Args); i++ {
+	for i := 0; i < sig.Params().Len() && i < len(call.Args) && i < len(paramObjs); i++ {
+		if paramObjs[i] == nil {
+			continue
+		}
 		param := sig.Params().At(i)
 		if b, ok := types.Unalias(param.Type()).(*types.Basic); ok && b.Kind() == types.String {
-			if vals := f.evalStringArg(call.Args[i], strSubst); len(vals) > 0 {
-				next[param] = vals
+			if vals := f.evalStringArg(callerPkg, call.Args[i], strSubst); len(vals) > 0 {
+				next[paramObjs[i]] = vals
 			}
 		}
 	}

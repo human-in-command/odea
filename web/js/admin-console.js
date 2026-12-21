@@ -12,9 +12,9 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, $$, ago, api, clear, errorBox, h, machineLabel, navigate, tag, when } from './core.js';
-import { missedTick } from './core-pure.js';
-import { getCurrentUser, stamp } from './state.js';
+import { $, $$, ago, api, clear, errorBox, h, machineLabel, navigate, tag, when } from './core/core.js';
+import { missedTick } from './core/core-pure.js';
+import { getCurrentUser, stamp } from './shell/state.js';
 import { admT, adminViewState, filterMachines, filterUsers, healthCards,
   readViewMode, sanitizeOverview, writeViewMode } from './admin-console-pure.js';
 import { buildConductCardModel, conductT, sanitizeConductTelemetry } from './admin-conduct-pure.js';

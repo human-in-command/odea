@@ -7,8 +7,8 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, h } from './core.js';
-import { current } from './state.js';
+import { $, h } from './core/core.js';
+import { current } from './shell/state.js';
 import { graph } from './network-graph.js';
 import { tp } from './i18n/i18n-pure.js';
 

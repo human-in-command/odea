@@ -6,7 +6,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { api, clear, errorBox, h } from './core.js';
+import { api, clear, errorBox, h } from './core/core.js';
 import { renderText } from './messages.js';
 import { archivedDocumentMessage } from './documents-pure.js';
 import {

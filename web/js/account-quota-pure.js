@@ -26,7 +26,7 @@
  * @property {Array.<object>} [quotas]
  */
 
-import { providerName } from './outils.js';
+import { providerName } from './core/outils.js';
 
 export const QUOTA_LEVEL_THRESHOLDS = Object.freeze({ orange: 70, darkOrange: 85 });
 

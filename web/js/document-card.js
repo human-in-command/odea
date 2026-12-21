@@ -9,7 +9,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { svgIcon } from './core.js';
+import { svgIcon } from './core/core.js';
 import { thumbnail } from './attachments.js';
 
 const ICON_PATHS = {

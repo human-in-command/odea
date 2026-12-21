@@ -101,7 +101,7 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
 
 import { tn, tp } from './i18n/i18n-pure.js';
 import { handoffNoteItem, handoffItem } from './handoff-pure.js';
-import { FAMILLES as FAMILIES, OUTILS as TOOLS } from './outils.js';
+import { FAMILLES as FAMILIES, OUTILS as TOOLS } from './core/outils.js';
 
 const HUMAN = 'human';
 

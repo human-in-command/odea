@@ -1,0 +1,25 @@
+// Pure unit tests: the ⏳ line of a message held by a turn in progress — the server
+// text, and "remis ✅" when the session reacted ✅ to it.
+//
+// COMMAND (from the repository root):
+//   node --test tests/front/events/waiting-turn-event.test.mjs
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const E = await import(fileURLToPath(new URL(
+  '../../../web/js/events/events-pure.js', import.meta.url)));
+
+const ligne = (reactions) => ({
+  id: 9, kind: 'system', event: 'waiting_turn', thread_id: 1,
+  content: '⏳ x est occupée par un tour en cours (depuis 21:30) : msg 5 lui sera remis à la fin du tour',
+  event_data: { session: 'x', depuis: '21:30', messages: [5] }, reactions,
+});
+
+test('waiting: server text without a label', () => {
+  const r = E.eventRendering(ligne([]));
+  assert.equal(r.texte, ligne([]).content);
+  assert.equal(r.libelle, null);
+});
+
