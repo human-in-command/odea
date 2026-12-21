@@ -256,22 +256,13 @@ func ReactionNotificationLine(who, emoji string, messageID int64, content string
 	return line
 }
 
-// RoleHolderSummary identifies the open session currently holding a role.
-type RoleHolderSummary struct {
-	Code      string `json:"code"`
-	Role      string `json:"role"`
-	SessionID int64  `json:"session_id"`
-}
+// RoleHolderSummary aliases apiv3.RoleHolderSummary so domain, app, and
+// shared session declaration DTOs use a single definition.
+type RoleHolderSummary = apiv3.RoleHolderSummary
 
-// SessionIgnoredField records a field that was accepted with a warning/override
-// during POST /api/v3/sessions (for example, an already-taken role).
-type SessionIgnoredField struct {
-	Field     string             `json:"field"`
-	Announced string             `json:"announced,omitempty"`
-	Applied   string             `json:"applied,omitempty"`
-	HeldBy    *RoleHolderSummary `json:"held_by,omitempty"`
-	Why       string             `json:"why"`
-}
+// SessionIgnoredField aliases apiv3.SessionIgnoredField so domain, app, and
+// shared session declaration DTOs use a single definition.
+type SessionIgnoredField = apiv3.SessionIgnoredField
 
 // RecipientStatus represents the real-time reachability state of a message
 // recipient returned on POST /messages and POST /requests.

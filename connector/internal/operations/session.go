@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // -- my session --
@@ -314,7 +315,13 @@ func (g *Operations) sheet(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	text := strings.TrimRight(s(pyjson.Or(r.Get("text"), "")), "\n")
+	var text string
+	var resp apiv3.SessionWelcomeResponse
+	if decodePyJSON(raw, &resp) == nil {
+		text = strings.TrimRight(resp.Text, "\n")
+	} else {
+		text = strings.TrimRight(s(pyjson.Or(r.Get("text"), "")), "\n")
+	}
 	// the wake-up line comes from the connector, which knows whether it
 	// delivers to the session (the server no longer says it) — added like
 	// the hook.

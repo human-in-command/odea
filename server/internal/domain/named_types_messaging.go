@@ -102,29 +102,17 @@ func AllAnnouncementStates() []AnnouncementState {
 // Valid reports whether s is one of the closed list.
 func (s AnnouncementState) Valid() bool { return inList(s, AllAnnouncementStates()) }
 
-// WelcomeRequestState is the delivery state of a request on a welcome sheet.
-type WelcomeRequestState string
+// WelcomeRequestState aliases apiv3.WelcomeRequestState so domain, httpapi,
+// and connector share the closed list defined once in shared/apiv3.
+type WelcomeRequestState = apiv3.WelcomeRequestState
 
 // Welcome request states.
 const (
-	WelcomeRequestStatePending    WelcomeRequestState = "pending"
-	WelcomeRequestStateReceived   WelcomeRequestState = "received"
-	WelcomeRequestStateInProgress WelcomeRequestState = "in_progress"
-	WelcomeRequestStateDone       WelcomeRequestState = "done"
+	WelcomeRequestStatePending    = apiv3.WelcomeRequestStatePending
+	WelcomeRequestStateReceived   = apiv3.WelcomeRequestStateReceived
+	WelcomeRequestStateInProgress = apiv3.WelcomeRequestStateInProgress
+	WelcomeRequestStateDone       = apiv3.WelcomeRequestStateDone
 )
-
-// AllWelcomeRequestStates returns every welcome request state.
-func AllWelcomeRequestStates() []WelcomeRequestState {
-	return []WelcomeRequestState{
-		WelcomeRequestStatePending,
-		WelcomeRequestStateReceived,
-		WelcomeRequestStateInProgress,
-		WelcomeRequestStateDone,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s WelcomeRequestState) Valid() bool { return inList(s, AllWelcomeRequestStates()) }
 
 // BreadcrumbKind aliases apiv3.BreadcrumbKind so domain, app, and httpapi
 // share the closed list defined once in shared/apiv3.
@@ -259,22 +247,15 @@ func AllThreadEntries() []ThreadEntry {
 // Valid reports whether e is one of the closed list.
 func (e ThreadEntry) Valid() bool { return inList(e, AllThreadEntries()) }
 
-// ThreadMandateMode is the mode of a thread's mandate.
-type ThreadMandateMode string
+// ThreadMandateMode aliases apiv3.ThreadMandateMode so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type ThreadMandateMode = apiv3.ThreadMandateMode
 
 // Thread mandate modes.
 const (
-	ThreadMandateModeFixed    ThreadMandateMode = "fixed"
-	ThreadMandateModeFloating ThreadMandateMode = "floating"
+	ThreadMandateModeFixed    = apiv3.ThreadMandateModeFixed
+	ThreadMandateModeFloating = apiv3.ThreadMandateModeFloating
 )
-
-// AllThreadMandateModes returns every thread mandate mode.
-func AllThreadMandateModes() []ThreadMandateMode {
-	return []ThreadMandateMode{ThreadMandateModeFixed, ThreadMandateModeFloating}
-}
-
-// Valid reports whether m is one of the closed list.
-func (m ThreadMandateMode) Valid() bool { return inList(m, AllThreadMandateModes()) }
 
 // ParticipantRole is the role of a participant in a thread.
 type ParticipantRole string
@@ -513,29 +494,18 @@ func AllOrgAccountStates() []OrgAccountState {
 // Valid reports whether s is one of the closed list.
 func (s OrgAccountState) Valid() bool { return inList(s, AllOrgAccountStates()) }
 
-// WelcomeRepoQuestionKind is the kind of a welcome repository question.
-type WelcomeRepoQuestionKind string
+// WelcomeRepoQuestionKind aliases apiv3.WelcomeRepoQuestionKind so domain,
+// httpapi, and connector share the closed list defined once in shared/apiv3.
+type WelcomeRepoQuestionKind = apiv3.WelcomeRepoQuestionKind
 
 // Welcome repository question kinds.
 const (
-	WelcomeRepoQuestionKindMissingSheet WelcomeRepoQuestionKind = "missing_sheet"
-	WelcomeRepoQuestionKindMachineDrift WelcomeRepoQuestionKind = "machine_drift"
-	WelcomeRepoQuestionKindToReview     WelcomeRepoQuestionKind = "to_review"
-	WelcomeRepoQuestionKindDisputed     WelcomeRepoQuestionKind = "disputed"
-	WelcomeRepoQuestionKindStale        WelcomeRepoQuestionKind = "stale"
+	WelcomeRepoQuestionKindMissingSheet = apiv3.WelcomeRepoQuestionKindMissingSheet
+	WelcomeRepoQuestionKindMachineDrift = apiv3.WelcomeRepoQuestionKindMachineDrift
+	WelcomeRepoQuestionKindToReview     = apiv3.WelcomeRepoQuestionKindToReview
+	WelcomeRepoQuestionKindDisputed     = apiv3.WelcomeRepoQuestionKindDisputed
+	WelcomeRepoQuestionKindStale        = apiv3.WelcomeRepoQuestionKindStale
 )
-
-// AllWelcomeRepoQuestionKinds returns every welcome repository question kind.
-func AllWelcomeRepoQuestionKinds() []WelcomeRepoQuestionKind {
-	return []WelcomeRepoQuestionKind{
-		WelcomeRepoQuestionKindMissingSheet, WelcomeRepoQuestionKindMachineDrift,
-		WelcomeRepoQuestionKindToReview, WelcomeRepoQuestionKindDisputed,
-		WelcomeRepoQuestionKindStale,
-	}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k WelcomeRepoQuestionKind) Valid() bool { return inList(k, AllWelcomeRepoQuestionKinds()) }
 
 // inList reports whether v is one of the listed values.
 func inList[T comparable](v T, all []T) bool {

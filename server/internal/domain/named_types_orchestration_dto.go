@@ -114,26 +114,17 @@ func AllHealthStatuses() []HealthStatus {
 // Valid reports whether s is one of the closed list.
 func (s HealthStatus) Valid() bool { return inList(s, AllHealthStatuses()) }
 
-// LaunchModelSource is how a launched session's model was chosen.
-type LaunchModelSource string
+// LaunchModelSource aliases apiv3.LaunchModelSource so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type LaunchModelSource = apiv3.LaunchModelSource
 
 // Launch model sources.
 const (
-	LaunchModelSourceOdea        LaunchModelSource = "odea"
-	LaunchModelSourceArbitration LaunchModelSource = "arbitration"
-	LaunchModelSourceRequested   LaunchModelSource = "requested"
-	LaunchModelSourceTool        LaunchModelSource = "tool"
+	LaunchModelSourceOdea        = apiv3.LaunchModelSourceOdea
+	LaunchModelSourceArbitration = apiv3.LaunchModelSourceArbitration
+	LaunchModelSourceRequested   = apiv3.LaunchModelSourceRequested
+	LaunchModelSourceTool        = apiv3.LaunchModelSourceTool
 )
-
-// AllLaunchModelSources returns every launch model source.
-func AllLaunchModelSources() []LaunchModelSource {
-	return []LaunchModelSource{
-		LaunchModelSourceOdea, LaunchModelSourceArbitration, LaunchModelSourceRequested, LaunchModelSourceTool,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s LaunchModelSource) Valid() bool { return inList(s, AllLaunchModelSources()) }
 
 // QuotaForecastVerdict aliases apiv3.QuotaForecastVerdict so domain, httpapi,
 // and connector share the closed list defined once in shared/apiv3.

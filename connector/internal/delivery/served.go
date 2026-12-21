@@ -8,6 +8,7 @@
 package delivery
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 const (
@@ -27,14 +29,35 @@ const (
 	maxServedText = 64000
 )
 
+func (a *Welcome) callRaw(method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
+	if a.CallRaw != nil {
+		return a.CallRaw(method, path, body, timeout, session)
+	}
+	if a.Call == nil {
+		return nil, nil, nil
+	}
+	v, err := a.Call(method, path, body, timeout, session)
+	return nil, v, err
+}
+
+func decodeSessionWelcomeText(raw []byte, rep any) string {
+	if len(raw) > 0 {
+		var resp apiv3.SessionWelcomeResponse
+		if json.Unmarshal(raw, &resp) == nil {
+			return strings.TrimRight(resp.Text, "\n")
+		}
+	}
+	return strings.TrimRight(pyjson.Str(pyjson.Or(pyjson.Obj(pyjson.Or(rep, pyjson.New())).Get("text"), "")), "\n")
+}
+
 // readSheet: the text of the session's welcome sheet, without its trailing
 // line breaks.
 func (a *Welcome) readSheet(sid int64, short bool) (string, error) {
-	sheet, err := a.Call("GET", welcomeSheetPath(sid, short), nil, 10*time.Second, sid)
+	raw, sheet, err := a.callRaw("GET", welcomeSheetPath(sid, short), nil, 10*time.Second, sid)
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimRight(pyjson.Str(pyjson.Or(pyjson.Obj(pyjson.Or(sheet, pyjson.New())).Get("text"), "")), "\n"), nil
+	return decodeSessionWelcomeText(raw, sheet), nil
 }
 
 // ReadWelcomeSheet: contract.WelcomeSheetByConnector — the welcome sheet of a session,

@@ -11,6 +11,7 @@ package cursor
 import (
 	"crypto/sha1"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -26,6 +27,7 @@ import (
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
+	"odea/shared/apiv3"
 	"odea/shared/toolcompat"
 )
 
@@ -276,6 +278,33 @@ func commandLine(name string) string {
 		"conversations, and an inherited ODEA_SESSION_* would target another session)."
 }
 
+func decodeCursorDeclareSession(r any) (sid int64, ok bool, code, role, name string, ident *pyjson.Object) {
+	ro := pyjson.Obj(r)
+	if r != nil {
+		var resp apiv3.DeclareSessionResponse
+		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil && resp.SessionID > 0 {
+			identObj := pyjson.Obj(ro.Get("identity"))
+			if identObj == nil {
+				identObj = pyjson.O("name", resp.Identity.Name, "handle", resp.Identity.Handle)
+			}
+			return resp.SessionID, true, resp.Code, resp.Role, resp.Identity.Name, identObj
+		}
+	}
+	sidVal, sidOK := pyjson.Int(ro.Get("session_id"))
+	identObj := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
+	return sidVal, sidOK && sidVal > 0, pyjson.Str(ro.Get("code")), pyjson.Str(ro.Get("role")), pyjson.Str(identObj.Get("name")), identObj
+}
+
+func decodeCursorWelcomeText(r any) string {
+	if r != nil {
+		var resp apiv3.SessionWelcomeResponse
+		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil {
+			return strings.TrimRight(resp.Text, "\n")
+		}
+	}
+	return strings.TrimRight(pyjson.Str(pyjson.Obj(r).Get("text")), "\n")
+}
+
 // StartWelcome: contract.CustomWelcome — declaration, welcome sheet,
 // and the conversation handed to the deliverer. The hook shim has already
 // filtered (identity, CLI, ODEA_OFF, unsubscribe); its output goes into the box,
@@ -293,13 +322,10 @@ func (i *IDE) StartWelcome(a contract.WelcomeContext, sig contract.Signal, peerP
 		}
 		return quietTime(fmt.Sprintf("unreachable (%s).", err))
 	}
-	ro := pyjson.Obj(r)
-	sid, ok := pyjson.Int(ro.Get("session_id"))
-	if !ok || sid <= 0 {
+	sid, ok, code, role, identName, ident := decodeCursorDeclareSession(r)
+	if !ok {
 		return quietTime("unexpected response from Odea on declaration.")
 	}
-	ident := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
-	code, role := pyjson.Str(pyjson.Or(ro.Get("code"), "")), pyjson.Str(pyjson.Or(ro.Get("role"), ""))
 	name := code
 	if name == "" {
 		name = fmt.Sprint(sid)
@@ -313,7 +339,7 @@ func (i *IDE) StartWelcome(a contract.WelcomeContext, sig contract.Signal, peerP
 	received := false
 	if sheet, err := a.Do("GET", fmt.Sprintf("/api/v3/sessions/%d/welcome?format=json&access=command", sid), nil,
 		10*time.Second, sid); err == nil {
-		if t := strings.TrimRight(pyjson.Str(pyjson.Or(pyjson.Obj(pyjson.Or(sheet, pyjson.New())).Get("text"), "")), "\n"); t != "" {
+		if t := decodeCursorWelcomeText(sheet); t != "" {
 			lines, received = append(lines, t), true
 		}
 	} else {
@@ -328,7 +354,7 @@ func (i *IDE) StartWelcome(a contract.WelcomeContext, sig contract.Signal, peerP
 	if l := a.DelivererOf(); l != nil {
 		s := sig
 		s.SessionID, s.WithSessionID, s.Access, s.Repository = sid, true, "commande", repo
-		s.Name = pyjson.Str(pyjson.Or(ident.Get("name"), ""))
+		s.Name = identName
 		v, err := a.ValidateSignal(s)
 		if err == nil {
 			_, err = l.ServeSignal(v, peerPID, aPID, false)

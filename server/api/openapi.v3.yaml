@@ -1950,7 +1950,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionWelcomeJSON'
+                $ref: '#/components/schemas/Apiv3SessionWelcomeResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3875,7 +3875,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeclareSessionResponseJSON'
+                $ref: '#/components/schemas/Apiv3DeclareSessionResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4314,9 +4314,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
-                  - $ref: '#/components/schemas/RepositoryEndCheckAskJSON'
-                  - $ref: '#/components/schemas/RepositoryEndCheckNoAskJSON'
+                $ref: '#/components/schemas/Apiv3RepositoryEndCheckResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4412,7 +4410,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionWelcomeJSON'
+                $ref: '#/components/schemas/Apiv3SessionWelcomeResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -22361,6 +22359,84 @@ components:
             $ref: '#/components/schemas/Apiv3DeliveryItem'
         session_id:
           type: integer
+    Apiv3DeclareSessionIdentity:
+      type: object
+      required:
+        - agent_type
+        - handle
+        - machine
+        - name
+        - repo
+      properties:
+        agent_type:
+          type: string
+        handle:
+          type: string
+        machine:
+          type: string
+        name:
+          type: string
+        repo:
+          type: string
+    Apiv3DeclareSessionResponse:
+      type: object
+      required:
+        - adapter
+        - code
+        - identity
+        - outcome
+        - relaunch_of
+        - relaunch_of_code
+        - relaunch_state
+        - repository_id
+        - role
+        - session_id
+        - wake_mode
+      properties:
+        adapter:
+          type: string
+        code:
+          type: string
+        identity:
+          $ref: '#/components/schemas/Apiv3DeclareSessionIdentity'
+        ignored:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3SessionIgnoredField'
+        outcome:
+          type: string
+          enum:
+            - attached
+            - created
+            - resumed
+        relaunch_of:
+          type:
+            - integer
+            - 'null'
+        relaunch_of_code:
+          type:
+            - string
+            - 'null'
+        relaunch_state:
+          type: string
+          enum:
+            - none
+            - parallel
+            - question
+            - restarted
+        repository_id:
+          type:
+            - integer
+            - 'null'
+        role:
+          type: string
+        session_id:
+          type: integer
+        wake_mode:
+          type: string
+          enum:
+            - poll
+            - push
     Apiv3DeliveryAuthor:
       type: object
       required:
@@ -22700,6 +22776,19 @@ components:
             - free
             - linked
             - retired
+    Apiv3LevelFallback:
+      type: object
+      required:
+        - obtained
+        - reason
+        - requested
+      properties:
+        obtained:
+          type: string
+        reason:
+          type: string
+        requested:
+          type: string
     Apiv3MessageFile:
       type: object
       required:
@@ -23105,6 +23194,45 @@ components:
           type:
             - string
             - 'null'
+    Apiv3RepositoryEndCheckResponse:
+      type: object
+      required:
+        - ask
+        - question
+      properties:
+        ask:
+          type: boolean
+        current_version:
+          type: integer
+        describe:
+          type: string
+        display_name:
+          type: string
+        edit:
+          type: string
+        question:
+          type:
+            - string
+            - 'null'
+        reason:
+          type: string
+        repository_id:
+          type: integer
+        verify:
+          type: string
+    Apiv3RoleHolderSummary:
+      type: object
+      required:
+        - code
+        - role
+        - session_id
+      properties:
+        code:
+          type: string
+        role:
+          type: string
+        session_id:
+          type: integer
     Apiv3RotationResponse:
       type: object
       required:
@@ -23227,6 +23355,22 @@ components:
           enum:
             - poll
             - push
+    Apiv3SessionIgnoredField:
+      type: object
+      required:
+        - field
+        - why
+      properties:
+        announced:
+          type: string
+        applied:
+          type: string
+        field:
+          type: string
+        held_by:
+          $ref: '#/components/schemas/Apiv3RoleHolderSummary'
+        why:
+          type: string
     Apiv3SessionMetricAckEntry:
       type: object
       required:
@@ -23251,6 +23395,136 @@ components:
           type: integer
         taken:
           type: boolean
+    Apiv3SessionWelcomeResponse:
+      type: object
+      required:
+        - access
+        - base_rules
+        - base_url
+        - birth
+        - breadcrumbs
+        - client_zdr_threads
+        - code
+        - commands
+        - gaps
+        - handle
+        - identity
+        - inbox_pending
+        - invitations
+        - lang
+        - machine
+        - news
+        - question_human
+        - repo
+        - repository
+        - requests
+        - role
+        - rules
+        - session
+        - session_id
+        - shared_external_threads
+        - short
+        - stale
+        - text
+        - threads
+        - waiting
+        - welcome
+      properties:
+        access:
+          type: string
+          enum:
+            - api
+            - command
+        base_rules:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        base_url:
+          type: string
+        birth:
+          $ref: '#/components/schemas/Apiv3WelcomeBirth'
+        breadcrumbs:
+          $ref: '#/components/schemas/Apiv3WelcomeBreadcrumbs'
+        client_zdr_threads:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        code:
+          type: string
+        commands:
+          type: string
+        gaps:
+          $ref: '#/components/schemas/Apiv3WelcomeGaps'
+        handle:
+          type: string
+        identity:
+          $ref: '#/components/schemas/Apiv3WelcomeIdentity'
+        inbox_pending:
+          type: integer
+        invitations:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3WelcomeInvitation'
+        lang:
+          type: string
+        machine:
+          type: string
+        news:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        question_human:
+          $ref: '#/components/schemas/Apiv3WelcomeAskHuman'
+        repo:
+          type: string
+        repository:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3WelcomeRepository'
+            - type: 'null'
+        requests:
+          $ref: '#/components/schemas/Apiv3WelcomeRequests'
+        role:
+          type: string
+        rules:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        session:
+          $ref: '#/components/schemas/Apiv3WelcomeSessionInfo'
+        session_id:
+          type: integer
+        shared_external_threads:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        short:
+          type: boolean
+        stale:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3WelcomeStaleItem'
+        text:
+          type: string
+        threads:
+          $ref: '#/components/schemas/Apiv3WelcomeThreads'
+        waiting:
+          $ref: '#/components/schemas/Apiv3WelcomeWaiting'
+        welcome:
+          type: string
     Apiv3SessionsMetricsResponse:
       type: object
       required:
@@ -24404,6 +24678,585 @@ components:
           type: string
         until:
           type: string
+    Apiv3WelcomeAskHuman:
+      type: object
+      required:
+        - handle
+        - name
+      properties:
+        handle:
+          type:
+            - string
+            - 'null'
+        name:
+          type:
+            - string
+            - 'null'
+    Apiv3WelcomeBirth:
+      type: object
+      required:
+        - kind
+      properties:
+        action:
+          type: integer
+        brief_message_id:
+          type: integer
+        first_thread:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - launched
+            - manual
+            - resumed
+            - successor
+        level_fallback:
+          $ref: '#/components/schemas/Apiv3LevelFallback'
+        model:
+          type: string
+        model_source:
+          type: string
+          enum:
+            - arbitration
+            - odea
+            - requested
+            - tool
+        name:
+          type: string
+        previous:
+          type: string
+        relaunch_of:
+          type: integer
+        signer:
+          type: string
+        thread:
+          $ref: '#/components/schemas/Apiv3WelcomeBirthThread'
+    Apiv3WelcomeBirthThread:
+      type: object
+      required:
+        - id
+        - participant
+        - subject
+      properties:
+        id:
+          type: integer
+        participant:
+          type: boolean
+        subject:
+          type: string
+    Apiv3WelcomeBreadcrumbItem:
+      type: object
+      required:
+        - created_at
+        - id
+        - kind
+        - line
+        - thread_id
+      properties:
+        created_at:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - invitation
+            - life_sign
+            - reaction
+            - restart
+            - signal
+        line:
+          type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+    Apiv3WelcomeBreadcrumbs:
+      type: object
+      required:
+        - items
+        - more
+        - total
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3WelcomeBreadcrumbItem'
+        more:
+          type: boolean
+        total:
+          type: integer
+    Apiv3WelcomeCompactThread:
+      type: object
+      required:
+        - id
+        - subject
+        - unreceived
+      properties:
+        id:
+          type: integer
+        subject:
+          type: string
+        unreceived:
+          type: integer
+    Apiv3WelcomeFreshThread:
+      type: object
+      required:
+        - goal
+        - goal_date
+        - goal_stale
+        - id
+        - last_activity_at
+        - mandate
+        - subject
+        - type
+        - unreceived
+      properties:
+        goal:
+          type:
+            - string
+            - 'null'
+        goal_date:
+          type:
+            - string
+            - 'null'
+        goal_stale:
+          type: boolean
+        id:
+          type: integer
+        last_activity_at:
+          type: string
+        mandate:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3WelcomeMandate'
+            - type: 'null'
+        subject:
+          type: string
+        type:
+          type: string
+        unreceived:
+          type: integer
+    Apiv3WelcomeGapItem:
+      type: object
+      required:
+        - instruction
+        - reading
+        - when
+      properties:
+        instruction:
+          type: string
+        reading:
+          type: string
+        when:
+          type: string
+    Apiv3WelcomeGaps:
+      type: object
+      required:
+        - items
+        - tool
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3WelcomeGapItem'
+        tool:
+          type: string
+    Apiv3WelcomeIdentity:
+      type: object
+      required:
+        - agent_type
+        - handle
+        - machine
+        - name
+        - repo
+        - session_code
+        - session_id
+        - session_role
+      properties:
+        agent_type:
+          type: string
+        handle:
+          type: string
+        machine:
+          type: string
+        name:
+          type: string
+        repo:
+          type: string
+        session_code:
+          type: string
+        session_id:
+          type: integer
+        session_role:
+          type:
+            - string
+            - 'null'
+    Apiv3WelcomeInvitation:
+      type: object
+      required:
+        - invited_by
+        - since
+        - subject
+        - thread_id
+      properties:
+        invited_by:
+          type: string
+        since:
+          type: string
+        subject:
+          type: string
+        thread_id:
+          type: integer
+    Apiv3WelcomeMandate:
+      type: object
+      required:
+        - holder
+        - mode
+      properties:
+        holder:
+          type: string
+        mode:
+          type: string
+          enum:
+            - fixed
+            - floating
+    Apiv3WelcomeRepoQuestion:
+      type: object
+      required:
+        - kind
+        - text
+      properties:
+        kind:
+          type: string
+          enum:
+            - disputed
+            - machine_drift
+            - missing_sheet
+            - stale
+            - to_review
+        text:
+          type: string
+    Apiv3WelcomeRepository:
+      type: object
+      required:
+        - current_version
+        - display_name
+        - mark
+        - mark_at
+        - mark_by
+        - mark_reason
+        - mission
+        - modified_at
+        - modified_date
+        - question
+        - repository_id
+        - stale
+        - status
+        - title
+        - verified_at
+        - verified_date
+      properties:
+        current_version:
+          type: integer
+        display_name:
+          type: string
+        mark:
+          type:
+            - string
+            - 'null'
+        mark_at:
+          type:
+            - string
+            - 'null'
+        mark_by:
+          type:
+            - string
+            - 'null'
+        mark_reason:
+          type:
+            - string
+            - 'null'
+        mission:
+          type: string
+        modified_at:
+          type:
+            - string
+            - 'null'
+        modified_date:
+          type:
+            - string
+            - 'null'
+        question:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3WelcomeRepoQuestion'
+            - type: 'null'
+        repository_id:
+          type: integer
+        stale:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - active
+            - archived
+        title:
+          type: string
+        verified_at:
+          type:
+            - string
+            - 'null'
+        verified_date:
+          type:
+            - string
+            - 'null'
+    Apiv3WelcomeRequestItem:
+      type: object
+      required:
+        - ago
+        - created_at
+        - eta_minutes
+        - from
+        - id
+        - received_at
+        - received_mode
+        - state
+        - thread
+      properties:
+        ago:
+          type: string
+        created_at:
+          type: string
+        eta_minutes:
+          type:
+            - integer
+            - 'null'
+        external:
+          type: boolean
+        from:
+          type: string
+        id:
+          type: integer
+        received_at:
+          type:
+            - string
+            - 'null'
+        received_mode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - poll
+            - push
+            - null
+        state:
+          type: string
+          enum:
+            - done
+            - in_progress
+            - pending
+            - received
+        thread:
+          $ref: '#/components/schemas/Apiv3WelcomeRequestThread'
+    Apiv3WelcomeRequestThread:
+      type: object
+      required:
+        - id
+        - subject
+      properties:
+        id:
+          type: integer
+        subject:
+          type: string
+    Apiv3WelcomeRequests:
+      type: object
+      required:
+        - items
+        - more
+        - total
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3WelcomeRequestItem'
+        more:
+          type: boolean
+        total:
+          type: integer
+    Apiv3WelcomeSessionInfo:
+      type: object
+      required:
+        - adapter
+        - code
+        - effective_mode
+        - id
+        - os
+        - presence
+        - presence_at
+        - presence_note
+        - relaunch_of
+        - relaunch_of_code
+        - relaunch_state
+        - role
+        - shell
+        - started_at
+        - wake_mode
+      properties:
+        adapter:
+          type: string
+        code:
+          type: string
+        effective_mode:
+          type: string
+          enum:
+            - poll
+            - push
+        id:
+          type: integer
+        os:
+          type:
+            - string
+            - 'null'
+        presence:
+          type:
+            - string
+            - 'null'
+          enum:
+            - available
+            - away
+            - busy
+            - null
+        presence_at:
+          type:
+            - string
+            - 'null'
+        presence_note:
+          type:
+            - string
+            - 'null'
+        relaunch_of:
+          type:
+            - integer
+            - 'null'
+        relaunch_of_code:
+          type:
+            - string
+            - 'null'
+        relaunch_state:
+          type: string
+          enum:
+            - none
+            - parallel
+            - question
+            - restarted
+        role:
+          type:
+            - string
+            - 'null'
+        shell:
+          type:
+            - string
+            - 'null'
+        started_at:
+          type: string
+        wake_mode:
+          type: string
+          enum:
+            - poll
+            - push
+    Apiv3WelcomeStaleItem:
+      type: object
+      required:
+        - kind
+        - lines
+        - path
+        - reasons
+      properties:
+        kind:
+          type: string
+          enum:
+            - guide
+            - skill
+        lines:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        path:
+          type: string
+        reasons:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        repository:
+          type: string
+    Apiv3WelcomeThreads:
+      type: object
+      required:
+        - hidden
+        - items
+        - more
+        - others
+        - others_total
+        - total
+        - unread
+        - unread_messages
+        - unread_threads
+      properties:
+        hidden:
+          type: integer
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3WelcomeFreshThread'
+        more:
+          type: boolean
+        others:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3WelcomeCompactThread'
+        others_total:
+          type: integer
+        total:
+          type: integer
+        unread:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3WelcomeCompactThread'
+        unread_messages:
+          type: integer
+        unread_threads:
+          type: integer
+    Apiv3WelcomeWaiting:
+      type: object
+      required:
+        - inbox
+        - requests
+        - unread_messages
+        - unread_threads
+      properties:
+        inbox:
+          type: integer
+        requests:
+          type: integer
+        unread_messages:
+          type: integer
+        unread_threads:
+          type: integer
     AppCapabilityDefinition:
       type: object
       required:
@@ -27642,84 +28495,6 @@ components:
             - 'null'
           items:
             type: string
-    DeclareSessionIdentityJSON:
-      type: object
-      required:
-        - agent_type
-        - handle
-        - machine
-        - name
-        - repo
-      properties:
-        agent_type:
-          type: string
-        handle:
-          type: string
-        machine:
-          type: string
-        name:
-          type: string
-        repo:
-          type: string
-    DeclareSessionResponseJSON:
-      type: object
-      required:
-        - adapter
-        - code
-        - identity
-        - outcome
-        - relaunch_of
-        - relaunch_of_code
-        - relaunch_state
-        - repository_id
-        - role
-        - session_id
-        - wake_mode
-      properties:
-        adapter:
-          type: string
-        code:
-          type: string
-        identity:
-          $ref: '#/components/schemas/DeclareSessionIdentityJSON'
-        ignored:
-          type: array
-          items:
-            $ref: '#/components/schemas/DomainSessionIgnoredField'
-        outcome:
-          type: string
-          enum:
-            - attached
-            - created
-            - resumed
-        relaunch_of:
-          type:
-            - integer
-            - 'null'
-        relaunch_of_code:
-          type:
-            - string
-            - 'null'
-        relaunch_state:
-          type: string
-          enum:
-            - none
-            - parallel
-            - question
-            - restarted
-        repository_id:
-          type:
-            - integer
-            - 'null'
-        role:
-          type: string
-        session_id:
-          type: integer
-        wake_mode:
-          type: string
-          enum:
-            - poll
-            - push
     DeleteSessionResponseJSON:
       type: object
       required:
@@ -29307,19 +30082,6 @@ components:
           type: string
         role:
           type: string
-    DomainLevelFallback:
-      type: object
-      required:
-        - obtained
-        - reason
-        - requested
-      properties:
-        obtained:
-          type: string
-        reason:
-          type: string
-        requested:
-          type: string
     DomainMandateEvent:
       type: object
       required:
@@ -29624,19 +30386,6 @@ components:
           type: string
         request_id:
           type: integer
-    DomainRoleHolderSummary:
-      type: object
-      required:
-        - code
-        - role
-        - session_id
-      properties:
-        code:
-          type: string
-        role:
-          type: string
-        session_id:
-          type: integer
     DomainSecretForHumanEvent:
       type: object
       required:
@@ -29740,22 +30489,6 @@ components:
           type: integer
         uncached_tokens:
           type: integer
-    DomainSessionIgnoredField:
-      type: object
-      required:
-        - field
-        - why
-      properties:
-        announced:
-          type: string
-        applied:
-          type: string
-        field:
-          type: string
-        held_by:
-          $ref: '#/components/schemas/DomainRoleHolderSummary'
-        why:
-          type: string
     DomainShowableSheet:
       type: object
       required:
@@ -29967,585 +30700,6 @@ components:
           type: boolean
         tool:
           type: string
-    DomainWelcomeAskHuman:
-      type: object
-      required:
-        - handle
-        - name
-      properties:
-        handle:
-          type:
-            - string
-            - 'null'
-        name:
-          type:
-            - string
-            - 'null'
-    DomainWelcomeBirth:
-      type: object
-      required:
-        - kind
-      properties:
-        action:
-          type: integer
-        brief_message_id:
-          type: integer
-        first_thread:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - launched
-            - manual
-            - resumed
-            - successor
-        level_fallback:
-          $ref: '#/components/schemas/DomainLevelFallback'
-        model:
-          type: string
-        model_source:
-          type: string
-          enum:
-            - arbitration
-            - odea
-            - requested
-            - tool
-        name:
-          type: string
-        previous:
-          type: string
-        relaunch_of:
-          type: integer
-        signer:
-          type: string
-        thread:
-          $ref: '#/components/schemas/DomainWelcomeBirthThread'
-    DomainWelcomeBirthThread:
-      type: object
-      required:
-        - id
-        - participant
-        - subject
-      properties:
-        id:
-          type: integer
-        participant:
-          type: boolean
-        subject:
-          type: string
-    DomainWelcomeBreadcrumbItem:
-      type: object
-      required:
-        - created_at
-        - id
-        - kind
-        - line
-        - thread_id
-      properties:
-        created_at:
-          type: string
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - invitation
-            - life_sign
-            - reaction
-            - restart
-            - signal
-        line:
-          type: string
-        thread_id:
-          type:
-            - integer
-            - 'null'
-    DomainWelcomeBreadcrumbs:
-      type: object
-      required:
-        - items
-        - more
-        - total
-      properties:
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainWelcomeBreadcrumbItem'
-        more:
-          type: boolean
-        total:
-          type: integer
-    DomainWelcomeCompactThread:
-      type: object
-      required:
-        - id
-        - subject
-        - unreceived
-      properties:
-        id:
-          type: integer
-        subject:
-          type: string
-        unreceived:
-          type: integer
-    DomainWelcomeFreshThread:
-      type: object
-      required:
-        - goal
-        - goal_date
-        - goal_stale
-        - id
-        - last_activity_at
-        - mandate
-        - subject
-        - type
-        - unreceived
-      properties:
-        goal:
-          type:
-            - string
-            - 'null'
-        goal_date:
-          type:
-            - string
-            - 'null'
-        goal_stale:
-          type: boolean
-        id:
-          type: integer
-        last_activity_at:
-          type: string
-        mandate:
-          anyOf:
-            - $ref: '#/components/schemas/DomainWelcomeMandate'
-            - type: 'null'
-        subject:
-          type: string
-        type:
-          type: string
-        unreceived:
-          type: integer
-    DomainWelcomeGapItem:
-      type: object
-      required:
-        - instruction
-        - reading
-        - when
-      properties:
-        instruction:
-          type: string
-        reading:
-          type: string
-        when:
-          type: string
-    DomainWelcomeGaps:
-      type: object
-      required:
-        - items
-        - tool
-      properties:
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainWelcomeGapItem'
-        tool:
-          type: string
-    DomainWelcomeIdentity:
-      type: object
-      required:
-        - agent_type
-        - handle
-        - machine
-        - name
-        - repo
-        - session_code
-        - session_id
-        - session_role
-      properties:
-        agent_type:
-          type: string
-        handle:
-          type: string
-        machine:
-          type: string
-        name:
-          type: string
-        repo:
-          type: string
-        session_code:
-          type: string
-        session_id:
-          type: integer
-        session_role:
-          type:
-            - string
-            - 'null'
-    DomainWelcomeInvitation:
-      type: object
-      required:
-        - invited_by
-        - since
-        - subject
-        - thread_id
-      properties:
-        invited_by:
-          type: string
-        since:
-          type: string
-        subject:
-          type: string
-        thread_id:
-          type: integer
-    DomainWelcomeMandate:
-      type: object
-      required:
-        - holder
-        - mode
-      properties:
-        holder:
-          type: string
-        mode:
-          type: string
-          enum:
-            - fixed
-            - floating
-    DomainWelcomeRepoQuestion:
-      type: object
-      required:
-        - kind
-        - text
-      properties:
-        kind:
-          type: string
-          enum:
-            - disputed
-            - machine_drift
-            - missing_sheet
-            - stale
-            - to_review
-        text:
-          type: string
-    DomainWelcomeRepository:
-      type: object
-      required:
-        - current_version
-        - display_name
-        - mark
-        - mark_at
-        - mark_by
-        - mark_reason
-        - mission
-        - modified_at
-        - modified_date
-        - question
-        - repository_id
-        - stale
-        - status
-        - title
-        - verified_at
-        - verified_date
-      properties:
-        current_version:
-          type: integer
-        display_name:
-          type: string
-        mark:
-          type:
-            - string
-            - 'null'
-        mark_at:
-          type:
-            - string
-            - 'null'
-        mark_by:
-          type:
-            - string
-            - 'null'
-        mark_reason:
-          type:
-            - string
-            - 'null'
-        mission:
-          type: string
-        modified_at:
-          type:
-            - string
-            - 'null'
-        modified_date:
-          type:
-            - string
-            - 'null'
-        question:
-          anyOf:
-            - $ref: '#/components/schemas/DomainWelcomeRepoQuestion'
-            - type: 'null'
-        repository_id:
-          type: integer
-        stale:
-          type: boolean
-        status:
-          type: string
-          enum:
-            - active
-            - archived
-        title:
-          type: string
-        verified_at:
-          type:
-            - string
-            - 'null'
-        verified_date:
-          type:
-            - string
-            - 'null'
-    DomainWelcomeRequestItem:
-      type: object
-      required:
-        - ago
-        - created_at
-        - eta_minutes
-        - from
-        - id
-        - received_at
-        - received_mode
-        - state
-        - thread
-      properties:
-        ago:
-          type: string
-        created_at:
-          type: string
-        eta_minutes:
-          type:
-            - integer
-            - 'null'
-        external:
-          type: boolean
-        from:
-          type: string
-        id:
-          type: integer
-        received_at:
-          type:
-            - string
-            - 'null'
-        received_mode:
-          type:
-            - string
-            - 'null'
-          enum:
-            - poll
-            - push
-            - null
-        state:
-          type: string
-          enum:
-            - done
-            - in_progress
-            - pending
-            - received
-        thread:
-          $ref: '#/components/schemas/DomainWelcomeRequestThread'
-    DomainWelcomeRequestThread:
-      type: object
-      required:
-        - id
-        - subject
-      properties:
-        id:
-          type: integer
-        subject:
-          type: string
-    DomainWelcomeRequests:
-      type: object
-      required:
-        - items
-        - more
-        - total
-      properties:
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainWelcomeRequestItem'
-        more:
-          type: boolean
-        total:
-          type: integer
-    DomainWelcomeSessionInfo:
-      type: object
-      required:
-        - adapter
-        - code
-        - effective_mode
-        - id
-        - os
-        - presence
-        - presence_at
-        - presence_note
-        - relaunch_of
-        - relaunch_of_code
-        - relaunch_state
-        - role
-        - shell
-        - started_at
-        - wake_mode
-      properties:
-        adapter:
-          type: string
-        code:
-          type: string
-        effective_mode:
-          type: string
-          enum:
-            - poll
-            - push
-        id:
-          type: integer
-        os:
-          type:
-            - string
-            - 'null'
-        presence:
-          type:
-            - string
-            - 'null'
-          enum:
-            - available
-            - away
-            - busy
-            - null
-        presence_at:
-          type:
-            - string
-            - 'null'
-        presence_note:
-          type:
-            - string
-            - 'null'
-        relaunch_of:
-          type:
-            - integer
-            - 'null'
-        relaunch_of_code:
-          type:
-            - string
-            - 'null'
-        relaunch_state:
-          type: string
-          enum:
-            - none
-            - parallel
-            - question
-            - restarted
-        role:
-          type:
-            - string
-            - 'null'
-        shell:
-          type:
-            - string
-            - 'null'
-        started_at:
-          type: string
-        wake_mode:
-          type: string
-          enum:
-            - poll
-            - push
-    DomainWelcomeStaleItem:
-      type: object
-      required:
-        - kind
-        - lines
-        - path
-        - reasons
-      properties:
-        kind:
-          type: string
-          enum:
-            - guide
-            - skill
-        lines:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        path:
-          type: string
-        reasons:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        repository:
-          type: string
-    DomainWelcomeThreads:
-      type: object
-      required:
-        - hidden
-        - items
-        - more
-        - others
-        - others_total
-        - total
-        - unread
-        - unread_messages
-        - unread_threads
-      properties:
-        hidden:
-          type: integer
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainWelcomeFreshThread'
-        more:
-          type: boolean
-        others:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainWelcomeCompactThread'
-        others_total:
-          type: integer
-        total:
-          type: integer
-        unread:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainWelcomeCompactThread'
-        unread_messages:
-          type: integer
-        unread_threads:
-          type: integer
-    DomainWelcomeWaiting:
-      type: object
-      required:
-        - inbox
-        - requests
-        - unread_messages
-        - unread_threads
-      properties:
-        inbox:
-          type: integer
-        requests:
-          type: integer
-        unread_messages:
-          type: integer
-        unread_threads:
-          type: integer
     DomainWhoHandlesResponse:
       type: object
       required:
@@ -38493,49 +38647,6 @@ components:
           type: integer
         thread_id:
           type: integer
-    RepositoryEndCheckAskJSON:
-      type: object
-      required:
-        - ask
-        - current_version
-        - describe
-        - display_name
-        - edit
-        - question
-        - repository_id
-        - verify
-      properties:
-        ask:
-          type: boolean
-        current_version:
-          type: integer
-        describe:
-          type: string
-        display_name:
-          type: string
-        edit:
-          type: string
-        question:
-          type: string
-        repository_id:
-          type: integer
-        verify:
-          type: string
-    RepositoryEndCheckNoAskJSON:
-      type: object
-      required:
-        - ask
-        - question
-        - reason
-      properties:
-        ask:
-          type: boolean
-        question:
-          type:
-            - string
-            - 'null'
-        reason:
-          type: string
     RequestActionJSON:
       type: object
       required:
@@ -39363,136 +39474,6 @@ components:
             - ended
         yes:
           type: boolean
-    SessionWelcomeJSON:
-      type: object
-      required:
-        - access
-        - base_rules
-        - base_url
-        - birth
-        - breadcrumbs
-        - client_zdr_threads
-        - code
-        - commands
-        - gaps
-        - handle
-        - identity
-        - inbox_pending
-        - invitations
-        - lang
-        - machine
-        - news
-        - question_human
-        - repo
-        - repository
-        - requests
-        - role
-        - rules
-        - session
-        - session_id
-        - shared_external_threads
-        - short
-        - stale
-        - text
-        - threads
-        - waiting
-        - welcome
-      properties:
-        access:
-          type: string
-          enum:
-            - api
-            - command
-        base_rules:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        base_url:
-          type: string
-        birth:
-          $ref: '#/components/schemas/DomainWelcomeBirth'
-        breadcrumbs:
-          $ref: '#/components/schemas/DomainWelcomeBreadcrumbs'
-        client_zdr_threads:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        code:
-          type: string
-        commands:
-          type: string
-        gaps:
-          $ref: '#/components/schemas/DomainWelcomeGaps'
-        handle:
-          type: string
-        identity:
-          $ref: '#/components/schemas/DomainWelcomeIdentity'
-        inbox_pending:
-          type: integer
-        invitations:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainWelcomeInvitation'
-        lang:
-          type: string
-        machine:
-          type: string
-        news:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        question_human:
-          $ref: '#/components/schemas/DomainWelcomeAskHuman'
-        repo:
-          type: string
-        repository:
-          anyOf:
-            - $ref: '#/components/schemas/DomainWelcomeRepository'
-            - type: 'null'
-        requests:
-          $ref: '#/components/schemas/DomainWelcomeRequests'
-        role:
-          type: string
-        rules:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        session:
-          $ref: '#/components/schemas/DomainWelcomeSessionInfo'
-        session_id:
-          type: integer
-        shared_external_threads:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        short:
-          type: boolean
-        stale:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainWelcomeStaleItem'
-        text:
-          type: string
-        threads:
-          $ref: '#/components/schemas/DomainWelcomeThreads'
-        waiting:
-          $ref: '#/components/schemas/DomainWelcomeWaiting'
-        welcome:
-          type: string
     SetSessionEffortResponseJSON:
       type: object
       required:
