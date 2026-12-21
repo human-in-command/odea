@@ -211,17 +211,23 @@ func (c *Codex) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	// Nobody sits at the screen to approve: never ask. The sandbox is set on
 	// the first turn (and holds for the next ones), see sandboxPolicy.
-	start := map[string]any{"cwd": folder, "approvalPolicy": "never"}
 	model := strings.TrimSpace(l.Model)
-	if model != "" {
-		start["model"] = model
-	}
 	effort := ""
 	if e := strings.ToLower(strings.TrimSpace(l.Reasoning)); e != "" && effortRe.MatchString(e) {
 		effort = e
+	}
+	start := struct {
+		Cwd             string `json:"cwd"`
+		ApprovalPolicy  string `json:"approvalPolicy"`
+		Model           string `json:"model,omitempty"`
+		ReasoningEffort string `json:"reasoningEffort,omitempty"`
+	}{
+		Cwd:            folder,
+		ApprovalPolicy: "never",
+		Model:          model,
 		// The thread's default effort: every turn of the thread serves it,
 		// the queued ones included (the first turn repeats it below).
-		start["reasoningEffort"] = e
+		ReasoningEffort: effort,
 	}
 	raw, err := d.Do(ThreadStartMethod, start, launchTimeout)
 	if err != nil {
@@ -243,13 +249,20 @@ func (c *Codex) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		c.archiveQuietly(d, thread)
 		return nil, contract.NewFailure("spawn record not written, Codex session not started: %v", err)
 	}
-	turn := map[string]any{"threadId": thread, "input": inputText(l.Instruction), "approvalPolicy": "never",
-		"sandboxPolicy": sandboxPolicy(folder, l.Permission)}
-	if model != "" {
-		turn["model"] = model
-	}
-	if effort != "" {
-		turn["effort"] = effort
+	turn := struct {
+		ThreadID       string           `json:"threadId"`
+		Input          []Input          `json:"input"`
+		ApprovalPolicy string           `json:"approvalPolicy"`
+		SandboxPolicy  codexSandboxSpec `json:"sandboxPolicy"`
+		Model          string           `json:"model,omitempty"`
+		Effort         string           `json:"effort,omitempty"`
+	}{
+		ThreadID:       thread,
+		Input:          inputText(l.Instruction),
+		ApprovalPolicy: "never",
+		SandboxPolicy:  sandboxPolicy(folder, l.Permission),
+		Model:          model,
+		Effort:         effort,
 	}
 	c.firstTurns.Store(thread, true)
 	if _, err := d.Do(TurnStartMethod, turn, launchTimeout); err != nil {
@@ -260,16 +273,22 @@ func (c *Codex) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	return &contract.LaunchedSession{Job: thread, Name: l.Name, Via: "codex app-server (thread/start + turn/start)", SessionKey: thread}, nil
 }
 
+type codexSandboxSpec struct {
+	Type          string   `json:"type"`
+	NetworkAccess bool     `json:"networkAccess,omitempty"`
+	WritableRoots []string `json:"writableRoots,omitempty"`
+}
+
 // sandboxPolicy: writing in the workspace WITH network access. Codex's default
 // workspace-write sandbox cuts the network, and the `odea` command reaches the
 // connector and the server over the local network: without it the agent could
 // neither read nor write in its thread. A spawn that asked to bypass
 // permissions gets no sandbox at all.
-func sandboxPolicy(folder, permission string) map[string]any {
+func sandboxPolicy(folder, permission string) codexSandboxSpec {
 	if p := strings.ToLower(permission); strings.Contains(p, "bypass") || strings.Contains(p, "full") {
-		return map[string]any{"type": "dangerFullAccess"}
+		return codexSandboxSpec{Type: "dangerFullAccess"}
 	}
-	return map[string]any{"type": "workspaceWrite", "networkAccess": true, "writableRoots": []string{folder}}
+	return codexSandboxSpec{Type: "workspaceWrite", NetworkAccess: true, WritableRoots: []string{folder}}
 }
 
 // launchError: an RPC refusal is the daemon saying no (a refusal, with its
@@ -303,7 +322,9 @@ func (c *Codex) spawnRefused(method string, err error) error {
 }
 
 func (c *Codex) archiveQuietly(d *Daemon, thread string) {
-	_, _ = d.Do(ThreadArchiveMethod, map[string]any{"threadId": thread}, requestTimeout)
+	_, _ = d.Do(ThreadArchiveMethod, struct {
+		ThreadID string `json:"threadId"`
+	}{ThreadID: thread}, requestTimeout)
 }
 
 // Terminate: contract.Terminates — archives the thread. Idempotent for a
@@ -321,7 +342,9 @@ func (c *Codex) Terminate(launched map[string]any) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, err := d.Do(ThreadArchiveMethod, map[string]any{"threadId": thread}, launchTimeout); err != nil {
+	if _, err := d.Do(ThreadArchiveMethod, struct {
+		ThreadID string `json:"threadId"`
+	}{ThreadID: thread}, launchTimeout); err != nil {
 		var rpc *RPCError
 		if errors.As(err, &rpc) {
 			msg := strings.ToLower(rpc.Message)

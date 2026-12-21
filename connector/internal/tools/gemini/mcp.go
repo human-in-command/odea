@@ -13,6 +13,7 @@ package gemini
 //     unsupported transport (`sse`), or a `stdio` server carries secret env.
 
 import (
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -52,25 +53,41 @@ func (a *Agent) checkGlobalMCP() error {
 	)
 }
 
+func marshalACPServers(servers []map[string]any) ([]json.RawMessage, error) {
+	out := make([]json.RawMessage, 0, len(servers))
+	for _, s := range servers {
+		b, err := json.Marshal(s)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, json.RawMessage(b))
+	}
+	return out, nil
+}
+
 // prepareACPMCP reads `<folder>/.mcp.json`, runs local headersHelpers, and
 // builds the ACP `mcpServers` slice for `session/new` and `session/resume`.
 // Never returns nil on success (always a non-nil slice so JSON encodes `[]`).
-func (a *Agent) prepareACPMCP(folder string) ([]map[string]any, error) {
+func (a *Agent) prepareACPMCP(folder string) ([]json.RawMessage, error) {
 	pr, err := mcpconf.ReadProjectFile(folder)
 	if err != nil {
 		return nil, err
 	}
 	if !pr.Present {
-		return []map[string]any{}, nil
+		return []json.RawMessage{}, nil
 	}
 	if len(pr.Notes) > 0 {
 		return nil, errors.New(strings.Join(pr.Notes, "; "))
 	}
 	if len(pr.Servers) == 0 {
-		return []map[string]any{}, nil
+		return []json.RawMessage{}, nil
 	}
 	resolved, failures := mcpconf.ResolveHelpers(folder, pr.Servers, a.mcpHelper)
 	acpServers, err := mcpconf.ToACP(pr.Servers, resolved, failures)
+	if err != nil {
+		return nil, err
+	}
+	out, err := marshalACPServers(acpServers)
 	if err != nil {
 		return nil, err
 	}
@@ -79,5 +96,5 @@ func (a *Agent) prepareACPMCP(folder string) ([]map[string]any, error) {
 		names[i] = s.Name
 	}
 	a.journal("mcp %s: %s", folder, strings.Join(names, ", "))
-	return acpServers, nil
+	return out, nil
 }

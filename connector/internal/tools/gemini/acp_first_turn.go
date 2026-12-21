@@ -1,6 +1,8 @@
 package gemini
 
 import (
+	"encoding/json"
+
 	"odea/connector/internal/contract"
 )
 
@@ -15,7 +17,7 @@ func (a *Agent) firstACPTurnFailed(c *conversation, cause error) {
 // followFirstACPTurn: runs the first turn of a spawn in `agy acp`, keeps the
 // engine alive for its background tasks / subagents and the following turns, then
 // wakes delivery if messages were waiting.
-func (a *Agent) followFirstACPTurn(c *conversation, bin, prompt string, args []string, extraEnv map[string]string, initialMCP []map[string]any) {
+func (a *Agent) followFirstACPTurn(c *conversation, bin, prompt string, args []string, extraEnv map[string]string, initialMCP []json.RawMessage) {
 	promptID := nextPromptID()
 	a.beginACPTurn(c, promptID, true, nil, -1)
 	evicted := false

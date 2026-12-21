@@ -24,10 +24,17 @@ import (
 	"odea/connector/internal/contract"
 )
 
+type recordedParams struct {
+	Cursor          string `json:"cursor"`
+	Model           string `json:"model"`
+	ReasoningEffort string `json:"reasoningEffort"`
+	Effort          string `json:"effort"`
+}
+
 // recordedCall: one request the recording fake daemon received.
 type recordedCall struct {
 	Method string
-	Params map[string]any
+	Params recordedParams
 }
 
 // callLog: thread-safe log of requests received by the recording fake daemon.
@@ -48,7 +55,7 @@ func (l *callLog) snapshot() []recordedCall {
 	return append([]recordedCall(nil), l.calls...)
 }
 
-func (l *callLog) find(method string) (map[string]any, bool) {
+func (l *callLog) find(method string) (recordedParams, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, c := range l.calls {
@@ -56,7 +63,7 @@ func (l *callLog) find(method string) (map[string]any, bool) {
 			return c.Params, true
 		}
 	}
-	return nil, false
+	return recordedParams{}, false
 }
 
 func (l *callLog) count(method string) int {
@@ -98,7 +105,7 @@ func recordingCompose(t *testing.T, calls *callLog, answer func(m Message) (json
 				if json.Unmarshal(raw, &m) != nil || m.ID == nil {
 					continue // a notification gets no answer
 				}
-				var params map[string]any
+				var params recordedParams
 				_ = json.Unmarshal(m.Params, &params)
 				if calls != nil {
 					calls.record(recordedCall{Method: m.Method, Params: params})
@@ -290,9 +297,9 @@ func TestCatalogFromDaemonPaginated(t *testing.T) {
 		if m.Method != ModelListMethod {
 			return json.RawMessage(`{}`), nil
 		}
-		var p map[string]any
+		var p recordedParams
 		_ = json.Unmarshal(m.Params, &p)
-		if p["cursor"] == "cur-2" {
+		if p.Cursor == "cur-2" {
 			return json.RawMessage(`{"data":[{"slug":"gpt-5.6-luna","visibility":"list","default":true}]}`), nil
 		}
 		return json.RawMessage(`{"data":[{"slug":"gpt-6-luna","visibility":"list"}],"nextCursor":"cur-2"}`), nil
@@ -429,12 +436,12 @@ func TestEffortOnEveryTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	start, ok := calls.find(ThreadStartMethod)
-	if !ok || start["model"] != "gpt-6-luna" || start["reasoningEffort"] != "high" {
-		t.Fatalf("thread/start: ok=%v params=%v", ok, start)
+	if !ok || start.Model != "gpt-6-luna" || start.ReasoningEffort != "high" {
+		t.Fatalf("thread/start: ok=%v params=%+v", ok, start)
 	}
 	turn, ok := calls.find(TurnStartMethod)
-	if !ok || turn["model"] != "gpt-6-luna" || turn["effort"] != "high" {
-		t.Fatalf("first turn/start: ok=%v params=%v", ok, turn)
+	if !ok || turn.Model != "gpt-6-luna" || turn.Effort != "high" {
+		t.Fatalf("first turn/start: ok=%v params=%+v", ok, turn)
 	}
 	r, ok := readLaunchRecord(c.mailboxes, trialThread)
 	if !ok || r.Model != "gpt-6-luna" || r.Effort != "high" {
@@ -448,8 +455,8 @@ func TestEffortOnEveryTurn(t *testing.T) {
 		t.Fatalf("deposit: lane=%q err=%v", lane, err)
 	}
 	queue, ok := calls.find(QueueAddMethod)
-	if !ok || queue["model"] != "gpt-6-luna" || queue["effort"] != "high" {
-		t.Fatalf("queued turn: ok=%v params=%v", ok, queue)
+	if !ok || queue.Model != "gpt-6-luna" || queue.Effort != "high" {
+		t.Fatalf("queued turn: ok=%v params=%+v", ok, queue)
 	}
 }
 
@@ -459,9 +466,9 @@ func TestDepositRetriesWithoutOverrides(t *testing.T) {
 	var calls callLog
 	answer := func(m Message) (json.RawMessage, *RPCError) {
 		if m.Method == QueueAddMethod {
-			var p map[string]any
+			var p recordedParams
 			_ = json.Unmarshal(m.Params, &p)
-			if _, has := p["effort"]; has {
+			if p.Effort != "" {
 				return nil, &RPCError{Code: -32600, Message: "unknown field `effort`"}
 			}
 			return json.RawMessage(`{"queuedSubmission":{}}`), nil
@@ -482,8 +489,8 @@ func TestDepositRetriesWithoutOverrides(t *testing.T) {
 		}
 		queues++
 		if queues == 2 {
-			if _, has := call.Params["effort"]; has {
-				t.Fatalf("the retry still carries the overrides: %v", call.Params)
+			if call.Params.Effort != "" {
+				t.Fatalf("the retry still carries the overrides: %+v", call.Params)
 			}
 		}
 	}

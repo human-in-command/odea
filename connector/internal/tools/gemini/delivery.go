@@ -2,11 +2,10 @@ package gemini
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
-
-	"odea/connector/internal/pyjson"
 )
 
 type entry struct {
@@ -163,15 +162,43 @@ func (a *Agent) isBusy(key string) bool {
 	return a.busyForDelivery(c)
 }
 
+func msgValue(v any) string {
+	if v == nil {
+		return ""
+	}
+	switch x := v.(type) {
+	case string:
+		return x
+	case bool:
+		if x {
+			return "true"
+		}
+		return ""
+	case int:
+		if x == 0 {
+			return ""
+		}
+		return strconv.Itoa(x)
+	case int64:
+		if x == 0 {
+			return ""
+		}
+		return strconv.FormatInt(x, 10)
+	case float64:
+		if x == 0 {
+			return ""
+		}
+		return strconv.FormatFloat(x, 'f', -1, 64)
+	default:
+		return fmt.Sprint(x)
+	}
+}
+
 func (l *agentDelivery) Deliver(text string, msg map[string]any) error {
-	id, thread := "", ""
+	var id, thread string
 	if msg != nil {
-		if v, ok := msg["id"]; ok && pyjson.Truthy(v) {
-			id = pyjson.Str(v)
-		}
-		if v, ok := msg["fil"]; ok && pyjson.Truthy(v) {
-			thread = pyjson.Str(v)
-		}
+		id = msgValue(msg["id"])
+		thread = msgValue(msg["fil"])
 	}
 	if id != "" && l.tool.alreadyAcked(l.key, id) {
 		l.markEntered([]string{id})

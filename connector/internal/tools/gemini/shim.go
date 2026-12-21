@@ -22,6 +22,7 @@ package gemini
 // Always a valid JSON object on standard output and exit code 0.
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
@@ -29,7 +30,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/grammar"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/shim"
 )
 
@@ -41,6 +41,31 @@ const shimTimeout = 3 * time.Second
 // Events: contract.Shim.
 func (*Agent) Events() []string {
 	return []string{"pre-tool", "after-invocation", "avant-outil", "apres-invocation"}
+}
+
+type geminiShimInput struct {
+	ConversationID string `json:"conversationId"`
+	ToolCall       *struct {
+		Name string `json:"name"`
+		Args struct {
+			CommandLine string `json:"CommandLine"`
+			Command     string `json:"command"`
+		} `json:"args"`
+	} `json:"toolCall"`
+}
+
+type geminiBeforeToolResponse struct {
+	Decision string `json:"decision"`
+	Reason   string `json:"reason,omitempty"`
+}
+
+type geminiInjectStep struct {
+	UserMessage string `json:"userMessage"`
+}
+
+type geminiAfterInvocationResponse struct {
+	InjectSteps         []geminiInjectStep `json:"injectSteps"`
+	TerminationBehavior string             `json:"terminationBehavior"`
 }
 
 // Run: contract.Shim.
@@ -57,34 +82,30 @@ func (a *Agent) Run(evt string, stdin []byte, environ []string, svc contract.Shi
 			code = 0
 		}
 	}()
-	data := shim.JSONInput(stdin)
+	var input geminiShimInput
+	_ = json.Unmarshal(stdin, &input)
 	switch evt {
 	case "pre-tool", "avant-outil":
-		return shimBeforeTool(data, env, svc, output)
+		return shimBeforeTool(input, env, svc, output)
 	case "after-invocation", "apres-invocation":
-		return shimAfterInvocation(data, env, svc, output)
+		return shimAfterInvocation(input, env, svc, output)
 	}
 	shim.Say(output, "{}")
 	return 0
 }
 
 // geminiToolCommand: the shell line of an agy `run_command` call.
-func geminiToolCommand(data map[string]any) string {
-	tc, _ := data["toolCall"].(map[string]any)
-	if tc == nil {
+func geminiToolCommand(input geminiShimInput) string {
+	if input.ToolCall == nil {
 		return ""
 	}
-	if name := strings.TrimSpace(shim.String(tc["name"])); name != "" && name != "run_command" {
+	if name := strings.TrimSpace(input.ToolCall.Name); name != "" && name != "run_command" {
 		return ""
 	}
-	args, _ := tc["args"].(map[string]any)
-	if args == nil {
-		return ""
+	if input.ToolCall.Args.CommandLine != "" {
+		return input.ToolCall.Args.CommandLine
 	}
-	if c := shim.String(args["CommandLine"]); c != "" {
-		return c
-	}
-	return shim.String(args["command"])
+	return input.ToolCall.Args.Command
 }
 
 // firstAgoraWrite: the first writing `odea` subcommand in `cmd`, or "" if
@@ -116,40 +137,41 @@ func defaultDecisionBeforeTool(env map[string]string) string {
 	return `{"decision":"ask"}`
 }
 
-func shimBeforeTool(data map[string]any, env map[string]string, svc contract.ShimService, output io.Writer) int {
+func shimBeforeTool(input geminiShimInput, env map[string]string, svc contract.ShimService, output io.Writer) int {
 	fallback := defaultDecisionBeforeTool(env)
 	job := strings.TrimSpace(env["ODEA_GEMINI_JOB"])
 	if job == "" || env["ODEA_OFF"] == "1" {
 		shim.Say(output, fallback)
 		return 0
 	}
-	name := firstAgoraWrite(geminiToolCommand(data))
+	name := firstAgoraWrite(geminiToolCommand(input))
 	if name == "" {
 		shim.Say(output, fallback)
 		return 0
 	}
-	conv := strings.TrimSpace(shim.String(data["conversationId"]))
+	conv := strings.TrimSpace(input.ConversationID)
 	if !ConversationRe.MatchString(conv) {
 		shim.Say(output, fallback)
 		return 0
 	}
 	resp := svc.Send(ShimSignal, contract.Signal{Tool: Tool, Key: job, Name: contract.GeminiBeforeTool, Source: conv}, shimTimeout, false)
-	if resp != nil && pyjson.Truthy(resp["subagent"]) {
+	if sub, _ := resp["subagent"].(bool); sub {
 		reason := strings.Replace(shim.SubagentReason, "%s", name, 1)
-		shim.Say(output, pyjson.Dumps(pyjson.O("decision", "deny", "reason", reason), -1))
+		b, _ := json.Marshal(geminiBeforeToolResponse{Decision: "deny", Reason: reason})
+		shim.Say(output, string(b))
 		return 0
 	}
 	shim.Say(output, fallback)
 	return 0
 }
 
-func shimAfterInvocation(data map[string]any, env map[string]string, svc contract.ShimService, output io.Writer) int {
+func shimAfterInvocation(input geminiShimInput, env map[string]string, svc contract.ShimService, output io.Writer) int {
 	job := strings.TrimSpace(env["ODEA_GEMINI_JOB"])
 	if job == "" || env["ODEA_OFF"] == "1" {
 		shim.Say(output, "{}")
 		return 0
 	}
-	conv := strings.TrimSpace(shim.String(data["conversationId"]))
+	conv := strings.TrimSpace(input.ConversationID)
 	if !ConversationRe.MatchString(conv) {
 		shim.Say(output, "{}")
 		return 0
@@ -159,15 +181,17 @@ func shimAfterInvocation(data map[string]any, env map[string]string, svc contrac
 		shim.Say(output, "{}")
 		return 0
 	}
-	msg := strings.TrimSpace(shim.String(resp["messages"]))
+	rawMsg, _ := resp["messages"].(string)
+	msg := strings.TrimSpace(rawMsg)
 	if msg == "" {
 		shim.Say(output, "{}")
 		return 0
 	}
-	shim.Say(output, pyjson.Dumps(pyjson.O(
-		"injectSteps", []any{pyjson.O("userMessage", msg)},
-		"terminationBehavior", "force_continue",
-	), -1))
+	b, _ := json.Marshal(geminiAfterInvocationResponse{
+		InjectSteps:         []geminiInjectStep{{UserMessage: msg}},
+		TerminationBehavior: "force_continue",
+	})
+	shim.Say(output, string(b))
 	return 0
 }
 

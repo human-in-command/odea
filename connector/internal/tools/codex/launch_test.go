@@ -169,13 +169,13 @@ func TestLaunchRefusals(t *testing.T) {
 
 func TestSandboxPolicyKeepsNetwork(t *testing.T) {
 	p := sandboxPolicy("/work/repo", "")
-	if p["type"] != "workspaceWrite" || p["networkAccess"] != true {
-		t.Fatalf("policy: %v", p)
+	if p.Type != "workspaceWrite" || !p.NetworkAccess {
+		t.Fatalf("policy: %+v", p)
 	}
-	if roots, _ := p["writableRoots"].([]string); len(roots) != 1 || roots[0] != "/work/repo" {
-		t.Fatalf("roots: %v", p["writableRoots"])
+	if len(p.WritableRoots) != 1 || p.WritableRoots[0] != "/work/repo" {
+		t.Fatalf("roots: %v", p.WritableRoots)
 	}
-	if sandboxPolicy("/work/repo", "bypassPermissions")["type"] != "dangerFullAccess" {
+	if sandboxPolicy("/work/repo", "bypassPermissions").Type != "dangerFullAccess" {
 		t.Fatal("bypass must drop the sandbox")
 	}
 }
