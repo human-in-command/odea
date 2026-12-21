@@ -1,6 +1,6 @@
 // Pure unit tests (mockup "grid"): the grid of a document to decide — the view kept
 // by the browser, the G key, the arrows that follow the rows (a section opens a
-// row), the preview of a text block, the "Trancher les N à voir" action of the
+// row), the preview of a text block, the "Decide the N to see" action of the
 // phone.
 //
 // COMMAND (from the repository root):

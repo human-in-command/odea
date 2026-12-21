@@ -1,6 +1,6 @@
 // Pure unit tests: a document to decide carries the choices set by the agent
-// (`choix` = [{cle, libelle, reprise}]); without them (server before v65, document
-// without choices), Retenu / À refaire / Écarté.
+// (`choices` = [{cle, libelle, reprise}]); without them (server before v65, document
+// without choices), Kept / To redo / Discarded.
 //
 // COMMAND (from the repository root):
 //   node --test tests/front/decks/deck-choices.test.mjs

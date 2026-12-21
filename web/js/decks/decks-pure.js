@@ -4,7 +4,7 @@
  * name for their importers. Every symbol moved to the module that owns its concern,
  * none rewritten; this file only re-exports them. The dependency goes one way, bottom
  * to top: choices, blocks, merge, attachments, filing, proposals, anchors, remarks,
- * readonly, review (tests/front/travail.test.mjs, depot-585.test.mjs).
+ * readonly, review (tests/front/decks/decks.test.mjs, depot-585.test.mjs).
  */
 
 export {
