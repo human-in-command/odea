@@ -3,19 +3,16 @@ package delivery
 import (
 	"strings"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
 // A message that holds nothing but files says which, and how to read them.
 func TestMessageFilesAreNamed(t *testing.T) {
-	file := func(id int64, name string) any { return pyjson.O("id", id, "name", name) }
-	item := pyjson.O("kind", "message", "cursor", "12.0", "message", pyjson.O(
-		"id", int64(12), "kind", "message", "content", "", "created_at", "2026-01-01T00:00:00Z",
-		"thread", pyjson.O("id", int64(230), "subject", "x"),
-		"author", pyjson.O("handle", "bob@box", "agent_type", "codex"),
-		"files", []any{file(7, "plan.txt"), file(8, "my\nshot.png")}))
-	m, err := Normalize(item)
+	raw := []byte(`{"kind":"message","cursor":"12.0","message":{` +
+		`"id":12,"kind":"message","content":"","created_at":"2026-01-01T00:00:00Z",` +
+		`"thread":{"id":230,"subject":"x"},` +
+		`"author":{"handle":"bob@box","agent_type":"codex"},` +
+		`"files":[{"id":7,"name":"plan.txt"},{"id":8,"name":"my\nshot.png"}]}}`)
+	m, err := Normalize(raw)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,10 +7,10 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 func TestDecodeDeclareSessionTolerance(t *testing.T) {
+	strPtr := func(s string) *string { return &s }
 	cases := []struct {
 		name       string
 		raw        string
@@ -19,7 +19,7 @@ func TestDecodeDeclareSessionTolerance(t *testing.T) {
 		wantCode   string
 		wantRole   string
 		wantName   string
-		wantWake   any
+		wantWake   *string
 	}{
 		{
 			name: "canonical_with_extra_and_unknown_enums",
@@ -48,7 +48,7 @@ func TestDecodeDeclareSessionTolerance(t *testing.T) {
 			wantCode:   "ab12c",
 			wantRole:   "worker",
 			wantName:   "dev",
-			wantWake:   "push",
+			wantWake:   strPtr("push"),
 		},
 		{
 			name:       "empty_wake_mode_preserved_as_non_nil",
@@ -57,7 +57,7 @@ func TestDecodeDeclareSessionTolerance(t *testing.T) {
 			wantSID:    7,
 			wantCode:   "xy12z",
 			wantName:   "a",
-			wantWake:   "",
+			wantWake:   strPtr(""),
 		},
 		{
 			name:       "null_wake_mode_preserved_as_nil",
@@ -81,7 +81,7 @@ func TestDecodeDeclareSessionTolerance(t *testing.T) {
 			wantCode:   "ab12c",
 		},
 		{
-			name:       "wrong_types_fall_back_to_pyjson",
+			name:       "wrong_types_fall_back_to_tolerant",
 			raw:        `{"session_id": 9, "code": 123, "role": 456, "identity": {"name": 789}}`,
 			wantHasSID: true,
 			wantSID:    9,
@@ -93,23 +93,24 @@ func TestDecodeDeclareSessionTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatalf("pyjson.Load: %v", err)
-			}
-			got := decodeDeclareSession([]byte(tc.raw), parsed)
-			if got.hasSID != tc.wantHasSID {
-				t.Fatalf("hasSID = %v, want %v", got.hasSID, tc.wantHasSID)
-			}
-			if !tc.wantHasSID {
-				return
-			}
-			if got.sid != tc.wantSID || got.code != tc.wantCode || got.role != tc.wantRole || got.name != tc.wantName {
-				t.Fatalf("got = (%d,%q,%q,%q), want (%d,%q,%q,%q)",
-					got.sid, got.code, got.role, got.name, tc.wantSID, tc.wantCode, tc.wantRole, tc.wantName)
-			}
-			if !pyjson.Equal(got.wake, tc.wantWake) {
-				t.Fatalf("wake = %#v, want %#v", got.wake, tc.wantWake)
+			parsed := decodeTestAny(t, tc.raw)
+			for _, got := range []decodedDeclareSession{
+				decodeDeclareSession([]byte(tc.raw), parsed),
+				decodeDeclareSession(nil, parsed),
+			} {
+				if got.hasSID != tc.wantHasSID {
+					t.Fatalf("hasSID = %v, want %v", got.hasSID, tc.wantHasSID)
+				}
+				if !tc.wantHasSID {
+					continue
+				}
+				if got.sid != tc.wantSID || got.code != tc.wantCode || got.role != tc.wantRole || got.name != tc.wantName {
+					t.Fatalf("got = (%d,%q,%q,%q), want (%d,%q,%q,%q)",
+						got.sid, got.code, got.role, got.name, tc.wantSID, tc.wantCode, tc.wantRole, tc.wantName)
+				}
+				if (got.wake == nil) != (tc.wantWake == nil) || (got.wake != nil && *got.wake != *tc.wantWake) {
+					t.Fatalf("wake = %v, want %v", got.wake, tc.wantWake)
+				}
 			}
 		})
 	}
@@ -134,7 +135,7 @@ func TestWelcomeReadSheetAndEndCheckCallRawRoundTrip(t *testing.T) {
 		}
 	})
 
-	t.Run("readSheet_wrong_type_falls_back_to_pyjson", func(t *testing.T) {
+	t.Run("readSheet_wrong_type_falls_back_to_tolerant", func(t *testing.T) {
 		rawBody := `{"session_id":61,"text":12345}`
 		callRaw := withMemoryDeliveryCallRaw(t, func(r *http.Request) (int, string) {
 			return http.StatusOK, rawBody
@@ -218,13 +219,10 @@ func TestDeclareSessionEndToEndCallRaw(t *testing.T) {
 
 func TestDeliveryDecodeMissingIdentity(t *testing.T) {
 	for _, raw := range []string{`{"session_id":80}`, `{"session_id":80,"identity":null}`} {
-		decl, err := pyjson.Load([]byte(raw))
-		if err != nil {
-			t.Fatal(err)
-		}
+		decl := decodeTestAny(t, raw)
 		ident := decodeDeclareSession([]byte(raw), decl).ident
-		if ident.Has("name") || ident.Has("handle") || ident.Has("machine") {
-			t.Fatalf("raw %s: identity rebuilt: %s", raw, pyjson.Dumps(ident, -1))
+		if ident.Name != "" || ident.Handle != "" || ident.Machine != "" {
+			t.Fatalf("raw %s: identity rebuilt: %+v", raw, ident)
 		}
 	}
 }

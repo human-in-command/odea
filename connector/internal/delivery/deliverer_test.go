@@ -1,16 +1,15 @@
 package delivery
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
-	"odea/connector/internal/v3fake"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 type fakeDelivery struct {
@@ -88,40 +87,54 @@ func (o *fakeTool) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (
 func (o *fakeTool) DeliverCondition(*contract.LocalSession) string { return "" }
 func (o *fakeTool) MultipleSessionsPerProcess() bool               { return o.multi }
 
-func item(id int, thread int, topic string) any {
-	return pyjson.O("kind", "message", "cursor", fmt.Sprintf("%d.0", id), "message", pyjson.O("id", id,
-		"thread", pyjson.O("id", thread, "subject", topic), "author", pyjson.O("handle", "emma"), "content", "c",
-		"created_at", "t"))
+func item(id int, thread int, topic string) json.RawMessage {
+	b, _ := encodeJSON(map[string]any{
+		"kind":   "message",
+		"cursor": fmt.Sprintf("%d.0", id),
+		"message": map[string]any{
+			"id":         id,
+			"thread":     map[string]any{"id": thread, "subject": topic},
+			"author":     map[string]any{"handle": "emma"},
+			"content":    "c",
+			"created_at": "t",
+		},
+	})
+	return b
 }
 
 func TestDelivererServeDepositAck(t *testing.T) {
 	var calls []string
+	var bodies []any
 	var pages []any
-	call := v3fake.TimedCall(t, func(m, ch string, body any, _ time.Duration, session int64) (any, error) {
-		calls = append(calls, m+" "+ch+" "+pyjson.Dumps(body, -1))
+	call := v3TimedCall(t, func(m, ch string, body any, _ time.Duration, session int64) (any, error) {
+		b, _ := encodeJSON(body)
+		calls = append(calls, m+" "+ch+" "+string(b))
+		bodies = append(bodies, body)
 		switch {
 		case strings.HasSuffix(ch, "/livreur"):
-			return pyjson.O("livreur", "connecteur"), nil
+			return map[string]any{"livreur": "connecteur"}, nil
 		case ch == "/v2/poste/attendre":
-			return pyjson.O("sessions", pages, "refusees", []any{pyjson.O("session_id", 99, "code", "terminee")}), nil
+			return map[string]any{
+				"sessions": pages,
+				"refusees": []any{map[string]any{"session_id": 99, "code": "terminee"}},
+			}, nil
 		case ch == "/v2/poste/accuses":
-			return pyjson.O("accuses", []any{pyjson.O("session_id", 61, "pris", true)}), nil
+			return map[string]any{"accuses": []any{map[string]any{"session_id": 61, "pris": true}}}, nil
 		}
-		return pyjson.New(), nil
+		return map[string]any{}, nil
 	})
 	o := &fakeTool{name: "claude-code"}
 	m := fakeMachine{parents: map[int]int{999: 4242}}
 	l := NewDeliverer(call, []contract.Tool{o}, m)
 	r := l.Serve(map[string]any{"outil": "claude-code", "session_id": int64(61), "cle": "k1", "pid": 4242, "acces": "commande"}, 999, true)
-	if r.Get("code") != 0 || r.Get("sortie") != "delivered par le connecteur de la machine, mode attesté bypass" {
-		t.Fatalf("servir : %s", pyjson.Dumps(r, -1))
+	if r.Code != 0 || r.Output != "delivered par le connecteur de la machine, mode attesté bypass" {
+		t.Fatalf("servir : %+v", r)
 	}
 	// without pid: refused (no "without pid" path)
-	if r := l.Serve(map[string]any{"outil": "claude-code", "session_id": int64(62), "cle": "k2"}, 999, true); r.Get("refus") != "outside_session" {
-		t.Errorf("sans pid : %s", pyjson.Dumps(r, -1))
+	if r := l.Serve(map[string]any{"outil": "claude-code", "session_id": int64(62), "cle": "k2"}, 999, true); r.Refusal != "outside_session" {
+		t.Errorf("sans pid : %+v", r)
 	}
-	pages = []any{pyjson.O("session_id", 61, "items", []any{item(10, 35, "S"),
-		item(12, 35, "S")})}
+	pages = []any{map[string]any{"session_id": 61, "items": []any{item(10, 35, "S"), item(12, 35, "S")}}}
 	if !l.OneTurn() {
 		t.Fatal("rien demandé")
 	}
@@ -131,11 +144,20 @@ func TestDelivererServeDepositAck(t *testing.T) {
 	}
 	// each message leaves with its number and its thread (the pointer of a
 	// message the tool would cut).
-	if len(liv.msgs) != 2 || pyjson.Str(liv.msgs[1]["id"]) != "12" || pyjson.Str(liv.msgs[1]["fil"]) != "35" {
+	if len(liv.msgs) != 2 || liv.msgs[1]["id"] != "12" || liv.msgs[1]["fil"] != "35" {
 		t.Errorf("msg : %v", liv.msgs)
 	}
 	last := calls[len(calls)-1]
-	if !strings.Contains(last, `/v2/poste/accuses {"accuses": [{"session_id": 61, "jusqua": "12.0"}]}`) {
+	lastBodyBytes, _ := encodeJSON(bodies[len(bodies)-1])
+	var ackBody struct {
+		Accuses []struct {
+			SessionID int64  `json:"session_id"`
+			Jusqua    string `json:"jusqua"`
+		} `json:"accuses"`
+	}
+	_ = json.Unmarshal(lastBodyBytes, &ackBody)
+	if !strings.HasPrefix(last, "POST /v2/poste/accuses ") || len(ackBody.Accuses) != 1 ||
+		ackBody.Accuses[0].SessionID != 61 || ackBody.Accuses[0].Jusqua != "12.0" {
 		t.Errorf("accusé : %s", last)
 	}
 	// another key of the same process replaces the session (Claude) ...
@@ -160,7 +182,7 @@ func TestDelivererServeDepositAck(t *testing.T) {
 	}
 	// The reason of the pulse leaves with the detachment (said in the
 	// threads).
-	if len(calls) > 0 && !strings.Contains(calls[0], `"reason": "processus de session 4242 mort"`) {
+	if len(calls) > 0 && !strings.Contains(calls[0], `"reason":"processus de session 4242 mort"`) {
 		t.Errorf("motif : %q", calls[0])
 	}
 }
@@ -169,16 +191,11 @@ func TestDelivererServeDepositAck(t *testing.T) {
 // race being between two concurrent detachments for the same end (one
 // through the reported action, the other through the pulse) — a "a quitté le
 // fil" that arrived before the "terminée" of the action's report.
-// `DropByKey` (internal/connector.AfterTerminate, called right after the
-// tool has returned `odea/session.terminate`) releases the session without
-// detaching it: reporting the action already does it on the server side
-// (lancement.rendre). And since fermer() is idempotent (s.fermee), a pulse
-// that would see the same end right after does not detach a second time.
 func TestDropByKeyWithoutDetaching(t *testing.T) {
 	var calls []string
-	call := v3fake.TimedCall(t, func(m, ch string, body any, _ time.Duration, session int64) (any, error) {
+	call := v3TimedCall(t, func(m, ch string, body any, _ time.Duration, session int64) (any, error) {
 		calls = append(calls, m+" "+ch)
-		return pyjson.New(), nil
+		return map[string]any{}, nil
 	})
 	o := &fakeTool{name: "zcode", multi: true}
 	m := fakeMachine{parents: map[int]int{999: 4242}}
@@ -221,9 +238,9 @@ func TestDropByKeyWithoutDetaching(t *testing.T) {
 // is detached.
 func TestPulseDecidedEndDoesNotDetach(t *testing.T) {
 	var calls []string
-	call := v3fake.TimedCall(t, func(m, ch string, body any, _ time.Duration, session int64) (any, error) {
+	call := v3TimedCall(t, func(m, ch string, body any, _ time.Duration, session int64) (any, error) {
 		calls = append(calls, m+" "+ch)
-		return pyjson.New(), nil
+		return map[string]any{}, nil
 	})
 	o := &fakeTool{name: "zcode", multi: true}
 	m := fakeMachine{parents: map[int]int{999: 4242}}
@@ -258,13 +275,11 @@ func TestPulseDecidedEndDoesNotDetach(t *testing.T) {
 // TestConnectorWakeupListenRequest: the session of a tool with
 // contract.ConnectorWakeup (ZCode: a conversation spawned by the
 // connector, restarted by it — no watch, it listens) is "ecoute": true in
-// Request, without an idle watch held (WatchUp nil here). Moved from
-// `tools/zcode` (the adapter no longer imports `delivery`): what this test
-// covered belongs to `Request` itself, not to ZCode.
+// Request, without an idle watch held (WatchUp nil here).
 func TestConnectorWakeupListenRequest(t *testing.T) {
 	o := &fakeTool{name: "zcode", multi: true, wokenKeys: map[string]bool{"sess_lancee": true}}
 	m := fakeMachine{parents: map[int]int{999: 4242}}
-	call := v3fake.TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) { return pyjson.New(), nil })
+	call := v3TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) { return map[string]any{}, nil })
 	l := NewDeliverer(call, []contract.Tool{o}, m)
 	if _, err := l.serve(contract.Signal{Tool: "zcode", SessionID: 80, Key: "sess_lancee", PID: 4242, WithPID: true}, 999, true, false); err != nil {
 		t.Fatalf("servir : %v", err)
@@ -273,17 +288,9 @@ func TestConnectorWakeupListenRequest(t *testing.T) {
 	if s == nil {
 		t.Fatal("session non servie")
 	}
-	if d := l.Request(s); d.Get("listening") != true {
-		t.Errorf("écoute attendue (ReveilDuConnecteur) : %s", pyjson.Dumps(d, -1))
+	if d := l.Request(s); !d.Listening {
+		t.Errorf("écoute attendue (ReveilDuConnecteur) : %+v", d)
 	}
-	// Another key of the same tool, without this capability held for it:
-	// WokenByConnector("sess_autre") returns false (wokenKeys does
-	// not carry it) — only the contract.ConnectorWakeup branch changes
-	// here (ecoute is already "true" by default without
-	// contract.DeliveryProperties, contract.Properties): not relevant for
-	// this session, it keeps its general capability, but nothing forces
-	// "ecoute" to true THROUGH this path for it. We only check the call:
-	// WokenByConnector only carries the declared key.
 	if o.WokenByConnector("sess_autre") {
 		t.Error("une autre clé ne devrait pas être tenue pour relancée")
 	}
@@ -304,23 +311,27 @@ func (o *refusingTool) LocalSession(r contract.SessionRef) (*contract.LocalSessi
 // conversation can be woken by the connector (dead Claude Code, the
 // connector will restart it); unknown to it, it is thrown away as before.
 func TestResumePendingStaysWakeable(t *testing.T) {
-	call := v3fake.TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) { return pyjson.New(), nil })
+	call := v3TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) { return map[string]any{}, nil })
 	o := &refusingTool{&fakeTool{name: "claude-code", wokenKeys: map[string]bool{"cse_morte": true}}}
 	l := NewDeliverer(call, []contract.Tool{o}, fakeMachine{})
 	l.File = filepath.Join(t.TempDir(), "etat.json")
 	l.mu.Lock()
-	l.toResume = []map[string]any{
-		{"tool": "claude-code", "session_id": int64(61), "key": "cse_morte"},
-		{"tool": "claude-code", "session_id": int64(62), "key": "cse_bureau"},
+	l.toResume = []persistedEntry{
+		entryFromRawObject(map[string]json.RawMessage{
+			"tool": json.RawMessage(`"claude-code"`), "session_id": json.RawMessage(`61`), "key": json.RawMessage(`"cse_morte"`),
+		}),
+		entryFromRawObject(map[string]json.RawMessage{
+			"tool": json.RawMessage(`"claude-code"`), "session_id": json.RawMessage(`62`), "key": json.RawMessage(`"cse_bureau"`),
+		}),
 	}
 	l.mu.Unlock()
 	if r := l.ResumePending(); len(r) != 0 {
 		t.Fatalf("reprises : %v", r)
 	}
 	l.mu.Lock()
-	remainingList := append([]map[string]any(nil), l.toResume...)
+	remainingList := append([]persistedEntry(nil), l.toResume...)
 	l.mu.Unlock()
-	if len(remainingList) != 1 || remainingList[0]["key"] != "cse_morte" {
+	if len(remainingList) != 1 || remainingList[0].Key != "cse_morte" {
 		t.Errorf("la ligne réveillable seule doit rester : %v", remainingList)
 	}
 }
@@ -329,9 +340,9 @@ func TestResumePendingStaysWakeable(t *testing.T) {
 // without detaching them; allowing it again serves them, a restart in between included.
 func TestExcludedToolSessionsComeBack(t *testing.T) {
 	var calls []string
-	call := v3fake.TimedCall(t, func(m, ch string, _ any, _ time.Duration, _ int64) (any, error) {
+	call := v3TimedCall(t, func(m, ch string, _ any, _ time.Duration, _ int64) (any, error) {
 		calls = append(calls, m+" "+ch)
-		return pyjson.New(), nil
+		return map[string]any{}, nil
 	})
 	file := filepath.Join(t.TempDir(), "state.json")
 	excluded := false
@@ -376,10 +387,17 @@ func TestExcludedToolSessionsComeBack(t *testing.T) {
 	}
 }
 
+type serveTestReply struct {
+	Code    int
+	Output  string
+	Served  bool
+	Refusal string
+}
+
 // Serve (trial): hands a session over to the deliverer as the welcome of a
 // hook shim does. Returns `{code, sortie, servie}` and, when refused,
 // `refus`.
-func (l *Deliverer) Serve(raw any, peerPID int, aPID bool) *pyjson.Object {
+func (l *Deliverer) Serve(raw any, peerPID int, aPID bool) serveTestReply {
 	sig, err := ReadSignal(raw)
 	line := ""
 	if err == nil {
@@ -388,11 +406,11 @@ func (l *Deliverer) Serve(raw any, peerPID int, aPID bool) *pyjson.Object {
 	var rl *DeliveryRefusal
 	if errors.As(err, &rl) {
 		l.journal(fmt.Sprintf("livraison refusée : %s (%s)", rl.Code, rl.Why))
-		return pyjson.O("code", 1, "sortie", "refus "+rl.Code+" : "+rl.Why, "servie", false, "refus", rl.Code)
+		return serveTestReply{Code: 1, Output: "refus " + rl.Code + " : " + rl.Why, Served: false, Refusal: rl.Code}
 	}
 	if err != nil {
-		return pyjson.O("code", 1, "sortie", "refus erreur_connecteur : "+fmt.Sprintf("%T", err), "servie", false,
-			"refus", "erreur_connecteur")
+		return serveTestReply{Code: 1, Output: "refus erreur_connecteur : " + fmt.Sprintf("%T", err), Served: false,
+			Refusal: "erreur_connecteur"}
 	}
-	return pyjson.O("code", 0, "sortie", line, "servie", true)
+	return serveTestReply{Code: 0, Output: line, Served: true}
 }

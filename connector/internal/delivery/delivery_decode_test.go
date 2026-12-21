@@ -10,7 +10,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 type memoryRoundTripper func(*http.Request) (*http.Response, error)
@@ -62,11 +61,8 @@ func assertWaitPagesParity(t *testing.T, label string, got, want []decodedWaitPa
 			if g.err != nil {
 				continue
 			}
-			gm, wm := g.msg, w.msg
-			gm.Request, wm.Request = nil, nil
-			gm.Files, wm.Files = nil, nil
-			if !reflect.DeepEqual(gm, wm) {
-				t.Fatalf("%s page[%d].item[%d] fields mismatch:\n got: %#v\nwant: %#v", label, i, j, gm, wm)
+			if !reflect.DeepEqual(g.msg, w.msg) {
+				t.Fatalf("%s page[%d].item[%d] fields mismatch:\n got: %#v\nwant: %#v", label, i, j, g.msg, w.msg)
 			}
 			for _, access := range []string{"commande", "api"} {
 				if gf, wf := Format(g.msg, true, true, access), Format(w.msg, true, true, access); gf != wf {
@@ -78,9 +74,12 @@ func assertWaitPagesParity(t *testing.T, label string, got, want []decodedWaitPa
 }
 
 func TestDecodeConnectorWaitTolerance(t *testing.T) {
+	boolPtr := func(b bool) *bool { return &b }
 	cases := []struct {
-		name string
-		raw  string
+		name      string
+		raw       string
+		wantRej   []decodedWaitRejection
+		wantPages []decodedWaitPage
 	}{
 		{
 			name: "canonical_breadcrumb_message_and_rejected_with_extra_fields",
@@ -155,10 +154,30 @@ func TestDecodeConnectorWaitTolerance(t *testing.T) {
 				"to_reread": false,
 				"server_time": "2026-12-20T12:02:01Z"
 			}`,
+			wantRej: []decodedWaitRejection{
+				{sessionID: 62, code: "future_rej", cause: "Future cause."},
+				{sessionID: 63, code: "invalid_cursor", cause: "Bad cursor."},
+			},
+			wantPages: []decodedWaitPage{{
+				sessionID: 61,
+				items: []normalizedItem{
+					{msg: Message{Kind: "ariane", Cursor: "0.11", ID: "ariane-11", Thread: "5", Subject: "Topic", Author: "bob@m", Content: "alive", CreatedAt: "2026-12-20T12:00:00Z", BreadcrumbKind: "life sign"}},
+					{msg: Message{Kind: "ariane", Cursor: "0.12", ID: "ariane-12", Thread: "5", Subject: "Topic", Author: "Guest", Content: "joined", CreatedAt: "2026-12-20T12:00:00Z", BreadcrumbKind: "invitation"}},
+					{msg: Message{Kind: "message", Cursor: "15.12", ID: "15", Thread: "5", Subject: "Topic", Author: "bob@m", Code: "ab12", Role: "dev", Content: "please check", CreatedAt: "2026-12-20T12:01:00Z", Request: &MessageRequest{Present: true, ForMe: true}, Files: []MessageFile{{ID: "7", Name: "note.txt"}}, AuthorType: "codex", ReplyTo: 10, AnsweredRequest: true}},
+					{msg: Message{Kind: "message", Cursor: "16.12", ID: "16", Thread: "5", Subject: "Topic", Author: "Odea", Content: "closed", CreatedAt: "2026-12-20T12:02:00Z", System: true}},
+				},
+			}},
 		},
 		{
-			name: "file_only_message_empty_content",
-			raw:  `{"sessions":[{"session_id":61,"items":[{"kind":"message","cursor":"17.0","message":{"id":17,"kind":"message","content":"","created_at":"t","thread":{"id":5,"subject":"S"},"author":{"handle":"bob@m"},"files":[{"id":8,"name":"a.txt","content_type":"text/plain","size_bytes":1,"archived":false}]}}]}],"rejected":[]}`,
+			name:    "file_only_message_empty_content",
+			raw:     `{"sessions":[{"session_id":61,"items":[{"kind":"message","cursor":"17.0","message":{"id":17,"kind":"message","content":"","created_at":"t","thread":{"id":5,"subject":"S"},"author":{"handle":"bob@m"},"files":[{"id":8,"name":"a.txt","content_type":"text/plain","size_bytes":1,"archived":false}]}}]}],"rejected":[]}`,
+			wantRej: []decodedWaitRejection{},
+			wantPages: []decodedWaitPage{{
+				sessionID: 61,
+				items: []normalizedItem{
+					{msg: Message{Kind: "message", Cursor: "17.0", ID: "17", Thread: "5", Subject: "S", Author: "bob@m", Content: "", CreatedAt: "t", Files: []MessageFile{{ID: "8", Name: "a.txt"}}}},
+				},
+			}},
 		},
 		{
 			name: "legacy_for_announcement_and_external_object",
@@ -183,6 +202,25 @@ func TestDecodeConnectorWaitTolerance(t *testing.T) {
 				}],
 				"rejected": []
 			}`,
+			wantRej: []decodedWaitRejection{},
+			wantPages: []decodedWaitPage{{
+				sessionID: 61,
+				items: []normalizedItem{
+					{msg: Message{
+						Kind:      "message",
+						Cursor:    "18.0",
+						ID:        "18",
+						Thread:    "5",
+						Subject:   "S",
+						Author:    "alice@m",
+						Content:   "who takes this?",
+						CreatedAt: "t",
+						For:       &MessagePurpose{ForMe: boolPtr(false), Handle: "bob@m"},
+						External:  &MessageExternal{Name: "Alice", Team: "Core"},
+						Request:   &MessageRequest{Present: true, Announcement: &MessageAnnouncement{TeamName: "Core", State: "open", Line: "to take"}},
+					}},
+				},
+			}},
 		},
 		{
 			name: "absent_null_zero_and_wrong_types",
@@ -201,31 +239,51 @@ func TestDecodeConnectorWaitTolerance(t *testing.T) {
 					{"session_id": "bad", "code": "unknown", "cause": "x"}
 				]
 			}`,
+			wantRej: []decodedWaitRejection{
+				{sessionID: 64, code: "None", cause: "None"},
+				{sessionID: 0, code: "unknown", cause: "x"},
+			},
+			wantPages: []decodedWaitPage{
+				{
+					sessionID: 61,
+					items: []normalizedItem{
+						{err: &ErrUnreadable{What: "content"}},
+						{msg: Message{Kind: "message", Cursor: "20.0", ID: "20", Thread: "5", Subject: "S", Author: "Odea", Content: "None", CreatedAt: "t", System: true}},
+						{msg: Message{Kind: "message", Cursor: "21.0", ID: "21", Thread: "5", Subject: "S", Author: "Odea", Content: "ok", CreatedAt: "t"}},
+						{err: &ErrUnreadable{What: "an object is expected"}},
+					},
+				},
+				{sessionID: 0, items: []normalizedItem{}},
+			},
 		},
 		{
-			name: "null_and_wrong_top_level_shapes",
-			raw:  `{"sessions":null,"rejected":null}`,
+			name:      "null_and_wrong_top_level_shapes",
+			raw:       `{"sessions":null,"rejected":null}`,
+			wantRej:   []decodedWaitRejection{},
+			wantPages: []decodedWaitPage{},
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatalf("pyjson.Load: %v", err)
-			}
-			oldRej, oldPages := decodeConnectorWait(nil, parsed)
+			parsed := decodeTestAny(t, tc.raw)
 			newRej, newPages := decodeConnectorWait([]byte(tc.raw), parsed)
-			if !reflect.DeepEqual(newRej, oldRej) {
-				t.Fatalf("rejections with parsed mismatch:\n got: %#v\nwant: %#v", newRej, oldRej)
+			if !reflect.DeepEqual(newRej, tc.wantRej) {
+				t.Fatalf("rejections with parsed mismatch:\n got: %#v\nwant: %#v", newRej, tc.wantRej)
 			}
-			assertWaitPagesParity(t, "pages with parsed", newPages, oldPages)
+			assertWaitPagesParity(t, "pages with parsed", newPages, tc.wantPages)
 
 			rawOnlyRej, rawOnlyPages := decodeConnectorWait([]byte(tc.raw), nil)
-			if !reflect.DeepEqual(rawOnlyRej, oldRej) {
-				t.Fatalf("rejections raw-only mismatch:\n got: %#v\nwant: %#v", rawOnlyRej, oldRej)
+			if !reflect.DeepEqual(rawOnlyRej, tc.wantRej) {
+				t.Fatalf("rejections raw-only mismatch:\n got: %#v\nwant: %#v", rawOnlyRej, tc.wantRej)
 			}
-			assertWaitPagesParity(t, "pages raw-only", rawOnlyPages, oldPages)
+			assertWaitPagesParity(t, "pages raw-only", rawOnlyPages, tc.wantPages)
+
+			parsedOnlyRej, parsedOnlyPages := decodeConnectorWait(nil, parsed)
+			if !reflect.DeepEqual(parsedOnlyRej, tc.wantRej) {
+				t.Fatalf("rejections parsed-only mismatch:\n got: %#v\nwant: %#v", parsedOnlyRej, tc.wantRej)
+			}
+			assertWaitPagesParity(t, "pages parsed-only", parsedOnlyPages, tc.wantPages)
 		})
 	}
 }
@@ -234,35 +292,52 @@ func TestDecodeConnectorAcksTolerance(t *testing.T) {
 	cases := []struct {
 		name string
 		raw  string
+		want []decodedAckEntry
 	}{
 		{
 			name: "canonical_taken_and_unknown_code",
 			raw:  `{"extra":1,"acks":[{"session_id":61,"taken":true,"cursor":"15.12","extra":2},{"session_id":62,"taken":false,"code":"future_code","cause":"Future cause."},{"session_id":63,"taken":false,"code":"invalid_cursor","cause":"Bad."}]}`,
+			want: []decodedAckEntry{
+				{sessionID: 61, idLabel: "61", taken: true, code: "None", cause: "None"},
+				{sessionID: 62, idLabel: "62", taken: false, code: "future_code", cause: "Future cause."},
+				{sessionID: 63, idLabel: "63", taken: false, code: "invalid_cursor", cause: "Bad."},
+			},
 		},
 		{
 			name: "absent_null_and_truthy_variants",
 			raw:  `{"acks":[{"session_id":1},{"session_id":2,"taken":null,"code":null,"cause":null},{"session_id":3,"taken":0,"code":"c3","cause":"r3"},{"session_id":4,"taken":1},{"session_id":5,"taken":"yes"}]}`,
+			want: []decodedAckEntry{
+				{sessionID: 1, idLabel: "1", taken: false, code: "None", cause: "None"},
+				{sessionID: 2, idLabel: "2", taken: false, code: "None", cause: "None"},
+				{sessionID: 3, idLabel: "3", taken: false, code: "c3", cause: "r3"},
+				{sessionID: 4, idLabel: "4", taken: true, code: "None", cause: "None"},
+				{sessionID: 5, idLabel: "5", taken: true, code: "None", cause: "None"},
+			},
 		},
 		{
 			name: "zero_and_non_integer_session_ids",
 			raw:  `{"acks":["noise",{"session_id":0,"taken":false,"code":"unknown","cause":"missing"},{"session_id":"abc","taken":true}]}`,
+			want: []decodedAckEntry{
+				{sessionID: 0, idLabel: "None", taken: false, code: "None", cause: "None"},
+				{sessionID: 0, idLabel: "0", taken: false, code: "unknown", cause: "missing"},
+				{sessionID: 0, idLabel: "abc", taken: true, code: "None", cause: "None"},
+			},
 		},
 		{
 			name: "null_acks",
 			raw:  `{"acks":null}`,
+			want: []decodedAckEntry{},
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatalf("pyjson.Load: %v", err)
+			parsed := decodeTestAny(t, tc.raw)
+			if got := decodeConnectorAcks([]byte(tc.raw), parsed); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("acks mismatch:\n got: %#v\nwant: %#v", got, tc.want)
 			}
-			oldGot := decodeConnectorAcks(nil, parsed)
-			newGot := decodeConnectorAcks([]byte(tc.raw), parsed)
-			if !reflect.DeepEqual(newGot, oldGot) {
-				t.Fatalf("acks mismatch:\n got: %#v\nwant: %#v", newGot, oldGot)
+			if got := decodeConnectorAcks(nil, parsed); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("acks parsed-only mismatch:\n got: %#v\nwant: %#v", got, tc.want)
 			}
 		})
 	}
@@ -272,49 +347,48 @@ func TestDecodeClaimAndPendingTolerance(t *testing.T) {
 	claimCases := []struct {
 		name string
 		raw  string
+		want bool
 	}{
-		{name: "connector", raw: `{"ok":true,"session_id":61,"deliverer":"connector","claimed_at":"2026-12-20T12:00:00Z","extra":1}`},
-		{name: "future_deliverer", raw: `{"ok":true,"session_id":61,"deliverer":"future_deliverer"}`},
-		{name: "null_deliverer", raw: `{"deliverer":null}`},
-		{name: "absent_deliverer", raw: `{}`},
-		{name: "wrong_type_deliverer", raw: `{"deliverer":123}`},
+		{name: "connector", raw: `{"ok":true,"session_id":61,"deliverer":"connector","claimed_at":"2026-12-20T12:00:00Z","extra":1}`, want: true},
+		{name: "future_deliverer", raw: `{"ok":true,"session_id":61,"deliverer":"future_deliverer"}`, want: false},
+		{name: "null_deliverer", raw: `{"deliverer":null}`, want: false},
+		{name: "absent_deliverer", raw: `{}`, want: false},
+		{name: "wrong_type_deliverer", raw: `{"deliverer":123}`, want: false},
 	}
 	for _, tc := range claimCases {
 		t.Run("claim_"+tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatalf("pyjson.Load: %v", err)
+			parsed := decodeTestAny(t, tc.raw)
+			if got := decodeClaimDeliverer([]byte(tc.raw), parsed); got != tc.want {
+				t.Fatalf("decodeClaimDeliverer = %v, want %v", got, tc.want)
 			}
-			oldGot := decodeClaimDeliverer(nil, parsed)
-			newGot := decodeClaimDeliverer([]byte(tc.raw), parsed)
-			if newGot != oldGot {
-				t.Fatalf("decodeClaimDeliverer = %v, want %v", newGot, oldGot)
+			if got := decodeClaimDeliverer(nil, parsed); got != tc.want {
+				t.Fatalf("decodeClaimDeliverer(parsed) = %v, want %v", got, tc.want)
 			}
 		})
 	}
 
 	pendingCases := []struct {
-		name string
-		raw  string
+		name   string
+		raw    string
+		wantID int64
+		wantOK bool
 	}{
-		{name: "positive", raw: `{"line_id":42,"extra":1}`},
-		{name: "zero", raw: `{"line_id":0}`},
-		{name: "null", raw: `{"line_id":null}`},
-		{name: "absent", raw: `{}`},
-		{name: "string", raw: `{"line_id":"42"}`},
-		{name: "bool", raw: `{"line_id":true}`},
-		{name: "float", raw: `{"line_id":42.5}`},
+		{name: "positive", raw: `{"line_id":42,"extra":1}`, wantID: 42, wantOK: true},
+		{name: "zero", raw: `{"line_id":0}`, wantID: 0, wantOK: true},
+		{name: "null", raw: `{"line_id":null}`, wantID: 0, wantOK: false},
+		{name: "absent", raw: `{}`, wantID: 0, wantOK: false},
+		{name: "string", raw: `{"line_id":"42"}`, wantID: 0, wantOK: false},
+		{name: "bool", raw: `{"line_id":true}`, wantID: 0, wantOK: false},
+		{name: "float", raw: `{"line_id":42.5}`, wantID: 0, wantOK: false},
 	}
 	for _, tc := range pendingCases {
 		t.Run("pending_"+tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatalf("pyjson.Load: %v", err)
+			parsed := decodeTestAny(t, tc.raw)
+			if id, ok := decodePendingLineID([]byte(tc.raw), parsed); id != tc.wantID || ok != tc.wantOK {
+				t.Fatalf("decodePendingLineID = (%d, %v), want (%d, %v)", id, ok, tc.wantID, tc.wantOK)
 			}
-			oldID, oldOK := decodePendingLineID(nil, parsed)
-			newID, newOK := decodePendingLineID([]byte(tc.raw), parsed)
-			if newID != oldID || newOK != oldOK {
-				t.Fatalf("decodePendingLineID = (%d, %v), want (%d, %v)", newID, newOK, oldID, oldOK)
+			if id, ok := decodePendingLineID(nil, parsed); id != tc.wantID || ok != tc.wantOK {
+				t.Fatalf("decodePendingLineID(parsed) = (%d, %v), want (%d, %v)", id, ok, tc.wantID, tc.wantOK)
 			}
 		})
 	}
