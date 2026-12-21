@@ -89,15 +89,23 @@ type DeleteTeamTxResult struct {
 	ThreadCount int64
 }
 
-// UIOrgAdminRepository provides persistence for UI organization, team, and invitation administration.
+// UIOrgAdminRepository provides persistence for UI organization rights, creation, and renaming.
 type UIOrgAdminRepository interface {
 	GetOrgRights(ctx context.Context, userID, orgID int64) (UIOrgRights, error)
 	IsUserPlatformAdmin(ctx context.Context, userID int64) (bool, error)
 	CreateOrganizationTx(ctx context.Context, p CreateOrganizationTxParams) (CreateOrganizationTxResult, error)
 	RenameOrganizationTx(ctx context.Context, p RenameOrganizationTxParams) error
+}
+
+// UIOrgInvitationsAdminRepository provides persistence for UI organization invitation administration.
+type UIOrgInvitationsAdminRepository interface {
 	TeamBelongsToOrg(ctx context.Context, teamID, orgID int64) (bool, error)
 	CreateInvitationTx(ctx context.Context, p CreateInvitationTxParams) (int64, error)
 	RevokeInvitationTx(ctx context.Context, orgID, invID, actorUserID int64, now time.Time, checkAllowed func(RevokeInvitationRow) error) error
+}
+
+// UIOrgTeamsAdminRepository provides persistence for UI team creation, lookup, and deletion.
+type UIOrgTeamsAdminRepository interface {
 	CreateTeamTx(ctx context.Context, p CreateTeamTxParams) (int64, error)
 	GetTeamSummary(ctx context.Context, teamID int64) (UITeamSummary, error)
 	DeleteTeamTx(ctx context.Context, teamID, orgID, actorUserID int64, teamName string, now time.Time) (DeleteTeamTxResult, error)

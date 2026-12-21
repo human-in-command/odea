@@ -33,7 +33,7 @@ func (s *Service) ListOverviewThreadParticipants(ctx context.Context, threadIDs 
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.OverviewThreads.ListOverviewThreadParticipants(ctx, threadIDs)
+	return s.stores.OverviewThreadMembers.ListOverviewThreadParticipants(ctx, threadIDs)
 }
 
 // ListOverviewThreadHumanMembers returns human participants for threadIDs.
@@ -41,7 +41,7 @@ func (s *Service) ListOverviewThreadHumanMembers(ctx context.Context, threadIDs 
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.OverviewThreads.ListOverviewThreadHumanMembers(ctx, threadIDs)
+	return s.stores.OverviewThreadMembers.ListOverviewThreadHumanMembers(ctx, threadIDs)
 }
 
 // ListOverviewThreadWakeups returns the next active wakeup keyed by thread ID.
@@ -49,7 +49,7 @@ func (s *Service) ListOverviewThreadWakeups(ctx context.Context, threadIDs []int
 	if len(threadIDs) == 0 {
 		return map[int64]uiports.UIOverviewThreadWakeupRow{}, nil
 	}
-	return s.stores.OverviewThreads.ListOverviewThreadWakeups(ctx, threadIDs)
+	return s.stores.OverviewThreadMembers.ListOverviewThreadWakeups(ctx, threadIDs)
 }
 
 // ListOverviewThreadGuestCounts returns active guest gateway counts keyed by thread ID.
@@ -57,7 +57,7 @@ func (s *Service) ListOverviewThreadGuestCounts(ctx context.Context, threadIDs [
 	if len(threadIDs) == 0 {
 		return map[int64]int{}, nil
 	}
-	return s.stores.OverviewThreads.ListOverviewThreadGuestCounts(ctx, threadIDs)
+	return s.stores.OverviewThreadMembers.ListOverviewThreadGuestCounts(ctx, threadIDs)
 }
 
 // ListOverviewThreadLast3 returns up to three latest non-system messages per thread ID.

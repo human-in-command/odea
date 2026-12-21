@@ -82,15 +82,22 @@ type CreateCompactActionParams struct {
 	RequestedAt     time.Time
 }
 
-// UIOperationsRepository persists operator permission reads, reconnect streams,
-// and session compaction requests for /api/v3/ui/* routes.
-type UIOperationsRepository interface {
+// UIThreadPermissionsRepository reads open permission waits and active session IDs for a thread.
+type UIThreadPermissionsRepository interface {
 	ListOpenThreadPermissions(ctx context.Context, threadID, ownerUserID int64, now time.Time) ([]ThreadPermissionRow, error)
 	ListOpenThreadSessionIDs(ctx context.Context, threadID int64) (map[int64]struct{}, error)
+}
+
+// UIReconnectStreamsRepository persists reconnect stream setup and reads for /api/v3/ui/*.
+type UIReconnectStreamsRepository interface {
 	EnsureReconnectTable(ctx context.Context) error
 	OwnedActiveMachineExists(ctx context.Context, machineID, ownerUserID int64) (bool, error)
 	CreateReconnectStream(ctx context.Context, params CreateReconnectStreamParams) error
 	GetReconnectStream(ctx context.Context, streamID string, ownerUserID int64) (ReconnectStreamView, error)
+}
+
+// UISessionCompactRepository persists session compaction lookups and action creation.
+type UISessionCompactRepository interface {
 	GetSessionForCompact(ctx context.Context, sessionID int64) (CompactSessionRow, error)
 	FindOpenCompactAction(ctx context.Context, sessionID int64) (*CompactActionRow, error)
 	CreateCompactAction(ctx context.Context, params CreateCompactActionParams) (int64, error)

@@ -103,7 +103,7 @@ func TestUIAccountAndPeople(t *testing.T) {
 			{ID: 11, Name: "Beta", MemberCount: 2, TeamCount: 1},
 		},
 	}
-	svc := NewService(Stores{Account: repo, People: repo, TeamContexts: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{Account: repo, People: repo, PeopleAdmin: repo, TeamContexts: repo}, ports.NewFakeClock(now), "test")
 	admin := domain.Actor{Kind: domain.ActorOperator, UserID: 1, PlatformAdmin: true}
 	member := domain.Actor{Kind: domain.ActorOperator, UserID: 2}
 

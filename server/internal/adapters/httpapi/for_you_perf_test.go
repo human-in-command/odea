@@ -8,6 +8,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	projectsapp "odea/server/internal/app/projects"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	projectports "odea/server/internal/ports/projects"
@@ -37,7 +38,7 @@ type stubForYouPerfUIRepo struct {
 	uiports.ViewsRepository
 	uiports.UIForYouSectionsRepository
 	uiports.UIForYouThreadsRepository
-	uiports.UIVisibilityRepository
+	uiports.UITeamVisibilityRepository
 	compactions     []uiports.UIForYouCompactionRow
 	contextSessions []uiports.UIForYouContextSessionRow
 	joinRequests    []uiports.UIForYouJoinRequestRow
@@ -117,8 +118,13 @@ func TestForYouSessionCardsDeduplicatesDeclaredModels(t *testing.T) {
 	}
 	sessRepo := &countingDeclaredModelsSessionRepo{}
 	rt := &Router{deps: Dependencies{
-		Clock:    clk,
-		UI:       newTestUIService(uiRepo, clk, "test"),
+		Clock: clk,
+		UI: uiapp.NewService(uiapp.Stores{
+			Views:          uiRepo,
+			ForYouSections: uiRepo,
+			ForYouThreads:  uiRepo,
+			TeamVisibility: uiRepo,
+		}, clk, "test"),
 		Sessions: newTestSessionService(nil, sessRepo, nil, clk, "test"),
 	}}
 
@@ -157,7 +163,12 @@ func TestForYouJoinRequestsBatchesAvailabilityByTeams(t *testing.T) {
 	}
 	rt := &Router{deps: Dependencies{
 		Clock: clk,
-		UI:    newTestUIService(uiRepo, clk, "test"),
+		UI: uiapp.NewService(uiapp.Stores{
+			Views:          uiRepo,
+			ForYouSections: uiRepo,
+			ForYouThreads:  uiRepo,
+			TeamVisibility: uiRepo,
+		}, clk, "test"),
 	}}
 
 	out := rt.ui().LoadForYouJoinRequests(context.Background(), 7, now)
@@ -205,8 +216,13 @@ func TestLoadForYouProjectAlertsFallsBackToUIAlertsOnServiceError(t *testing.T) 
 		{ID: 5, RepositoryID: 44, RepositoryKey: "git.example.test/org/repo44", RepositoryName: "Repo 44", Kind: "dispute_unanswered", CreatedAt: now},
 	}}
 	rt := &Router{deps: Dependencies{
-		Clock:    clk,
-		UI:       newTestUIService(uiRepo, clk, "test"),
+		Clock: clk,
+		UI: uiapp.NewService(uiapp.Stores{
+			Views:          uiRepo,
+			ForYouSections: uiRepo,
+			ForYouThreads:  uiRepo,
+			TeamVisibility: uiRepo,
+		}, clk, "test"),
 		Projects: projectsapp.NewService(nil, projectsapp.Stores{ViewLookups: projRepo, RepositoryLookups: projRepo}, clk),
 	}}
 

@@ -44,11 +44,11 @@ func (s *Service) ListThreadPermissionsSnapshot(ctx context.Context, actor domai
 		return nil, nil, err
 	}
 	now := s.clock.Now().UTC()
-	rows, err := s.stores.Operations.ListOpenThreadPermissions(ctx, threadID, userID, now)
+	rows, err := s.stores.ThreadPermissions.ListOpenThreadPermissions(ctx, threadID, userID, now)
 	if err != nil {
 		return nil, nil, err
 	}
-	inThread, err := s.stores.Operations.ListOpenThreadSessionIDs(ctx, threadID)
+	inThread, err := s.stores.ThreadPermissions.ListOpenThreadSessionIDs(ctx, threadID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -57,7 +57,7 @@ func (s *Service) ListThreadPermissionsSnapshot(ctx context.Context, actor domai
 
 // EnsureReconnectTable ensures the reconnect_streams table and expected columns exist.
 func (s *Service) EnsureReconnectTable(ctx context.Context) error {
-	return s.stores.Operations.EnsureReconnectTable(ctx)
+	return s.stores.ReconnectStreams.EnsureReconnectTable(ctx)
 }
 
 // StartReconnect validates machine ownership (when provided) and opens a reconnect stream.
@@ -67,11 +67,11 @@ func (s *Service) StartReconnect(ctx context.Context, actor domain.Actor, machin
 		return StartReconnectResult{}, err
 	}
 	tool = strings.TrimSpace(tool)
-	if err := s.stores.Operations.EnsureReconnectTable(ctx); err != nil {
+	if err := s.stores.ReconnectStreams.EnsureReconnectTable(ctx); err != nil {
 		return StartReconnectResult{}, err
 	}
 	if machineID != nil {
-		owned, err := s.stores.Operations.OwnedActiveMachineExists(ctx, *machineID, userID)
+		owned, err := s.stores.ReconnectStreams.OwnedActiveMachineExists(ctx, *machineID, userID)
 		if err != nil {
 			return StartReconnectResult{}, err
 		}
@@ -86,7 +86,7 @@ func (s *Service) StartReconnect(ctx context.Context, actor domain.Actor, machin
 	streamID := "rc-" + hex.EncodeToString(rnd[:])
 	now := s.clock.Now().UTC()
 	expiresAt := now.Add(15 * time.Minute)
-	if err := s.stores.Operations.CreateReconnectStream(ctx, uiports.CreateReconnectStreamParams{
+	if err := s.stores.ReconnectStreams.CreateReconnectStream(ctx, uiports.CreateReconnectStreamParams{
 		ID:          streamID,
 		OwnerUserID: userID,
 		MachineID:   machineID,
@@ -112,10 +112,10 @@ func (s *Service) GetReconnect(ctx context.Context, actor domain.Actor, streamID
 		return uiports.ReconnectStreamView{}, err
 	}
 	streamID = strings.TrimSpace(streamID)
-	if err := s.stores.Operations.EnsureReconnectTable(ctx); err != nil {
+	if err := s.stores.ReconnectStreams.EnsureReconnectTable(ctx); err != nil {
 		return uiports.ReconnectStreamView{}, err
 	}
-	view, err := s.stores.Operations.GetReconnectStream(ctx, streamID, userID)
+	view, err := s.stores.ReconnectStreams.GetReconnectStream(ctx, streamID, userID)
 	if errors.Is(err, domain.ErrNotFound) {
 		return uiports.ReconnectStreamView{}, domain.NotFound(apiv3.CodeNotFound, "Reconnect stream not found.", "Verify stream_id.")
 	}
@@ -181,7 +181,7 @@ func (s *Service) RequestSessionCompact(ctx context.Context, actor domain.Actor,
 	if sessionID <= 0 {
 		return CompactActionResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid session_id.", "Pass a numeric session ID.")
 	}
-	sess, err := s.stores.Operations.GetSessionForCompact(ctx, sessionID)
+	sess, err := s.stores.SessionCompact.GetSessionForCompact(ctx, sessionID)
 	if errors.Is(err, domain.ErrNotFound) || (err == nil && !actor.CanAdmin() && sess.OwnerUserID > 0 && sess.OwnerUserID != userID) {
 		return CompactActionResult{}, domain.NotFound(apiv3.CodeUnknownSession, fmt.Sprintf("Unknown session %d.", sessionID), "Verify the session identifier.")
 	}
@@ -191,7 +191,7 @@ func (s *Service) RequestSessionCompact(ctx context.Context, actor domain.Actor,
 	if sess.EndedAt != nil {
 		return CompactActionResult{}, domain.Conflict(apiv3.CodeSessionEnded, fmt.Sprintf("Session %d has already ended.", sessionID), "Only open sessions can be compacted.")
 	}
-	existing, err := s.stores.Operations.FindOpenCompactAction(ctx, sessionID)
+	existing, err := s.stores.SessionCompact.FindOpenCompactAction(ctx, sessionID)
 	if err != nil {
 		return CompactActionResult{}, err
 	}
@@ -227,7 +227,7 @@ func (s *Service) RequestSessionCompact(ctx context.Context, actor domain.Actor,
 	if reqHandle == "" {
 		reqHandle = "operator"
 	}
-	actID, err := s.stores.Operations.CreateCompactAction(ctx, uiports.CreateCompactActionParams{
+	actID, err := s.stores.SessionCompact.CreateCompactAction(ctx, uiports.CreateCompactActionParams{
 		ActionType:      domain.ActionTypeSessionCompact,
 		SessionID:       sessionID,
 		OriginThreadID:  threadID,

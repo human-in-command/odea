@@ -128,7 +128,7 @@ func (s *Service) buildPeopleTeams(ctx context.Context, orgID int64) ([]UIPeople
 }
 
 func (s *Service) buildPeopleOrgInvitations(ctx context.Context, orgID int64, logins map[string]struct{}, now time.Time) ([]UIPeopleInvitation, []UIPeopleFormer, []UIPeopleFormer, error) {
-	invRows, err := s.stores.People.ListOrgInvitations(ctx, orgID)
+	invRows, err := s.stores.PeopleAdmin.ListOrgInvitations(ctx, orgID)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -164,7 +164,7 @@ func (s *Service) buildPeopleOrgInvitations(ctx context.Context, orgID int64, lo
 		})
 	}
 
-	formerRows, err := s.stores.People.ListOrgFormerMembers(ctx, orgID)
+	formerRows, err := s.stores.PeopleAdmin.ListOrgFormerMembers(ctx, orgID)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -248,7 +248,7 @@ func (s *Service) ListPeopleOrganizations(ctx context.Context, actor domain.Acto
 		})
 	}
 	if isAdmin {
-		otherRows, err := s.stores.People.ListAllOrgsSummary(ctx)
+		otherRows, err := s.stores.PeopleAdmin.ListAllOrgsSummary(ctx)
 		if err != nil {
 			return nil, err
 		}

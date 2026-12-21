@@ -92,7 +92,7 @@ func (s *Service) ListOwnedHandoffIDs(ctx context.Context, viewerUserID int64, h
 	if viewerUserID <= 0 || len(handoffIDs) == 0 {
 		return map[int64]bool{}, nil
 	}
-	return s.stores.Machines.ListOwnedHandoffIDs(ctx, handoffIDs, viewerUserID)
+	return s.stores.SessionMeta.ListOwnedHandoffIDs(ctx, handoffIDs, viewerUserID)
 }
 
 // GetUIHandoffNote reads a handoff note visible to the authenticated operator.
@@ -101,7 +101,7 @@ func (s *Service) GetUIHandoffNote(ctx context.Context, actor domain.Actor, hand
 	if err != nil {
 		return uiports.UIHandoffNoteRow{}, err
 	}
-	row, err := s.stores.Machines.GetUIHandoffNote(ctx, handoffID, userID)
+	row, err := s.stores.SessionMeta.GetUIHandoffNote(ctx, handoffID, userID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return uiports.UIHandoffNoteRow{}, domain.NotFound(apiv3.CodeNotFound, "Handoff not found.", "Verify handoff_id.")
@@ -121,7 +121,7 @@ func (s *Service) SetUISessionRole(ctx context.Context, actor domain.Actor, sess
 	if role == "" || len(role) > 60 || strings.ContainsAny(role, "\r\n") {
 		return "", "", domain.InvalidInput(apiv3.CodeInvalidField, "Role must be a single line between 1 and 60 characters.", "Provide a valid role.")
 	}
-	code, err = s.stores.Machines.UpdateUISessionRole(ctx, sessionID, userID, role)
+	code, err = s.stores.SessionMeta.UpdateUISessionRole(ctx, sessionID, userID, role)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return "", "", domain.NotFound(apiv3.CodeUnknownSession, "Session not found.", "Verify session_id.")
@@ -133,5 +133,5 @@ func (s *Service) SetUISessionRole(ctx context.Context, actor domain.Actor, sess
 
 // EnsureHumanAgent returns or creates the human agent row for actor.
 func (s *Service) EnsureHumanAgent(ctx context.Context, actor domain.Actor) (int64, string, error) {
-	return s.stores.Machines.EnsureHumanAgent(ctx, actor.UserID, actor.UserLogin)
+	return s.stores.SessionMeta.EnsureHumanAgent(ctx, actor.UserID, actor.UserLogin)
 }

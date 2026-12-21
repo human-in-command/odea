@@ -12,7 +12,10 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIVisibilityRepository = (*UIRepo)(nil)
+var (
+	_ uiports.UITeamVisibilityRepository = (*UIRepo)(nil)
+	_ uiports.UIVisibilityRepository     = (*UIRepo)(nil)
+)
 
 func (r *UIRepo) ListUserTeamIDs(ctx context.Context, userID int64) ([]int64, error) {
 	rows, err := r.q(ctx).Query(ctx, `

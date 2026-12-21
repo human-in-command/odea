@@ -121,16 +121,20 @@ type UISessionThreadLink struct {
 	ThreadID  int64
 }
 
-// UIOverviewThreadsRepository reads thread batch projections for the Network overview.
+// UIOverviewThreadsRepository reads thread and message batch projections for the Network overview.
 type UIOverviewThreadsRepository interface {
 	ListOverviewThreads(ctx context.Context, userID int64, windowStart time.Time, allTime bool) ([]UIOverviewThreadRow, error)
 	ListOverviewThreadTotals(ctx context.Context, threadIDs []int64) (map[int64]int, error)
 	ListOverviewThreadMessages(ctx context.Context, threadIDs []int64, windowStart time.Time) ([]UIOverviewThreadMessageRow, error)
+	ListOverviewThreadLast3(ctx context.Context, threadIDs []int64) ([]UIOverviewLast3Row, error)
+}
+
+// UIOverviewThreadMembersRepository reads thread participant, wakeup, and guest count projections for the Network overview.
+type UIOverviewThreadMembersRepository interface {
 	ListOverviewThreadParticipants(ctx context.Context, threadIDs []int64) ([]UIOverviewThreadParticipantRow, error)
 	ListOverviewThreadHumanMembers(ctx context.Context, threadIDs []int64) ([]UIOverviewHumanMemberRow, error)
 	ListOverviewThreadWakeups(ctx context.Context, threadIDs []int64) (map[int64]UIOverviewThreadWakeupRow, error)
 	ListOverviewThreadGuestCounts(ctx context.Context, threadIDs []int64) (map[int64]int, error)
-	ListOverviewThreadLast3(ctx context.Context, threadIDs []int64) ([]UIOverviewLast3Row, error)
 }
 
 // UIOverviewSharingRepository reads team sharing and session-thread participation data for overview and pulse.

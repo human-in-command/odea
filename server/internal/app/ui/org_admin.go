@@ -157,7 +157,7 @@ func (s *Service) CreateInvitation(ctx context.Context, in UICreateInvitationInp
 		return UICreateInvitationResult{}, err
 	}
 	if in.TeamID != nil {
-		teamOK, err := s.stores.OrgAdmin.TeamBelongsToOrg(ctx, *in.TeamID, in.OrgID)
+		teamOK, err := s.stores.OrgInvitationsAdmin.TeamBelongsToOrg(ctx, *in.TeamID, in.OrgID)
 		if err != nil {
 			return UICreateInvitationResult{}, err
 		}
@@ -179,7 +179,7 @@ func (s *Service) CreateInvitation(ctx context.Context, in UICreateInvitationInp
 	now := s.clock.Now().UTC()
 	expiresAt := now.Add(orgInvitationTTL)
 
-	invID, err := s.stores.OrgAdmin.CreateInvitationTx(ctx, uiports.CreateInvitationTxParams{
+	invID, err := s.stores.OrgInvitationsAdmin.CreateInvitationTx(ctx, uiports.CreateInvitationTxParams{
 		ActorUserID: in.ActorUserID,
 		OrgID:       in.OrgID,
 		TeamID:      in.TeamID,
@@ -215,7 +215,7 @@ func (s *Service) RevokeInvitation(ctx context.Context, actorUserID, orgID, invI
 	}
 
 	now := s.clock.Now().UTC()
-	err = s.stores.OrgAdmin.RevokeInvitationTx(ctx, orgID, invID, actorUserID, now, func(row uiports.RevokeInvitationRow) error {
+	err = s.stores.OrgInvitationsAdmin.RevokeInvitationTx(ctx, orgID, invID, actorUserID, now, func(row uiports.RevokeInvitationRow) error {
 		if !canRevokeInvitation(rights, actorUserID, row.CreatedByUserID) {
 			return errNotOrgManager()
 		}
@@ -246,7 +246,7 @@ func (s *Service) CreateTeam(ctx context.Context, actorUserID, orgID int64, rawN
 	if !orgRightsIsManager(rights) {
 		return UICreateTeamResult{}, errNotOrgManager()
 	}
-	teamID, err := s.stores.OrgAdmin.CreateTeamTx(ctx, uiports.CreateTeamTxParams{
+	teamID, err := s.stores.OrgTeamsAdmin.CreateTeamTx(ctx, uiports.CreateTeamTxParams{
 		ActorUserID: actorUserID,
 		OrgID:       orgID,
 		Name:        name,
@@ -271,7 +271,7 @@ func (s *Service) CreateTeam(ctx context.Context, actorUserID, orgID int64, rawN
 
 // DeleteTeam checks rights, verifies the team has no threads, and deletes it.
 func (s *Service) DeleteTeam(ctx context.Context, actorUserID, teamID int64) (UIDeleteTeamResult, error) {
-	team, err := s.stores.OrgAdmin.GetTeamSummary(ctx, teamID)
+	team, err := s.stores.OrgTeamsAdmin.GetTeamSummary(ctx, teamID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return UIDeleteTeamResult{}, errUnknownTeam()
@@ -289,7 +289,7 @@ func (s *Service) DeleteTeam(ctx context.Context, actorUserID, teamID int64) (UI
 		return UIDeleteTeamResult{}, errNotOrgManager()
 	}
 
-	res, err := s.stores.OrgAdmin.DeleteTeamTx(ctx, teamID, team.OrganizationID, actorUserID, team.Name, s.clock.Now().UTC())
+	res, err := s.stores.OrgTeamsAdmin.DeleteTeamTx(ctx, teamID, team.OrganizationID, actorUserID, team.Name, s.clock.Now().UTC())
 	if err != nil {
 		return UIDeleteTeamResult{}, err
 	}

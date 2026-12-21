@@ -12,7 +12,11 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIOperationsRepository = (*UIRepo)(nil)
+var (
+	_ uiports.UIThreadPermissionsRepository = (*UIRepo)(nil)
+	_ uiports.UIReconnectStreamsRepository  = (*UIRepo)(nil)
+	_ uiports.UISessionCompactRepository    = (*UIRepo)(nil)
+)
 
 func (r *UIRepo) ListOpenThreadPermissions(ctx context.Context, threadID, ownerUserID int64, now time.Time) ([]uiports.ThreadPermissionRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `

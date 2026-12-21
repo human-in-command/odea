@@ -12,7 +12,11 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIAvailabilitiesWriteRepository = (*UIRepo)(nil)
+var (
+	_ uiports.UIAvailabilityLiaisonLookupRepository = (*UIRepo)(nil)
+	_ uiports.UIAvailabilitiesWriteRepository       = (*UIRepo)(nil)
+	_ uiports.UIMachineLaunchScopeRepository        = (*UIRepo)(nil)
+)
 
 func formatAvailabilityExpiryPtr(t *time.Time) any {
 	if t == nil {

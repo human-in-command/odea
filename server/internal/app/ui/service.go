@@ -19,44 +19,64 @@ const (
 
 // Stores groups the persistence ports required by the UI service.
 type Stores struct {
-	Views               uiports.ViewsRepository
-	TeamContexts        ports.TeamContextRepository
-	ToolAccountActions  uiports.ToolAccountActionsRepository
-	MachineActions      uiports.MachineActionsRepository
-	Operations          uiports.UIOperationsRepository
-	ThreadSettings      uiports.UIThreadSettingsRepository
-	Launch              uiports.UILaunchRepository
-	Erase               uiports.UIEraseRepository
-	Invitations         uiports.UIInvitationsRepository
-	OrgAdmin            uiports.UIOrgAdminRepository
-	OrgMembers          uiports.UIOrgMembersRepository
-	AvailabilitiesRead  uiports.UIAvailabilitiesReadRepository
-	AvailabilitiesWrite uiports.UIAvailabilitiesWriteRepository
-	Questions           uiports.UIQuestionsRepository
-	QuestionReminders   uiports.QuestionReminderRepository
-	ThreadAdmin         uiports.UIThreadAdminRepository
-	MessageThread       uiports.UIMessageThreadRepository
-	ForgeAliases        uiports.UIForgeAliasesRepository
-	DataMarks           uiports.UIDataMarksRepository
-	Boot                uiports.UIBootRepository
-	Actions             uiports.UIActionsRepository
-	Events              uiports.UIEventsRepository
-	Presets             uiports.UIPresetsRepository
-	Account             uiports.UIAccountRepository
-	People              uiports.UIPeopleRepository
-	Machines            uiports.UIMachinesRepository
-	AutoHandoff         uiports.UIAutoHandoffRepository
-	Quotas              uiports.UIQuotasRepository
-	Recent              uiports.UIRecentRepository
-	ForYouSections      uiports.UIForYouSectionsRepository
-	ForYouThreads       uiports.UIForYouThreadsRepository
-	OverviewSessions    uiports.UIOverviewSessionsRepository
-	OverviewThreads     uiports.UIOverviewThreadsRepository
-	OverviewSharing     uiports.UIOverviewSharingRepository
-	Browse              uiports.UIBrowseRepository
-	Visibility          uiports.UIVisibilityRepository
-	ProjectIndex        uiports.UIProjectIndexRepository
-	ThreadContext       uiports.UIThreadContextRepository
+	Views                 uiports.ViewsRepository
+	OverviewViews         uiports.UIOverviewViewsRepository
+	TeamContexts          ports.TeamContextRepository
+	ToolAccountActions    uiports.ToolAccountActionsRepository
+	ToolAccountPrefs      uiports.ToolAccountPreferencesRepository
+	MachineActions        uiports.MachineActionsRepository
+	MachineInventory      uiports.MachineInventoryRepository
+	ThreadPermissions     uiports.UIThreadPermissionsRepository
+	ReconnectStreams      uiports.UIReconnectStreamsRepository
+	SessionCompact        uiports.UISessionCompactRepository
+	ThreadSettings        uiports.UIThreadSettingsRepository
+	RepoColors            uiports.UIRepoColorsRepository
+	JoinRequestsWrite     uiports.UIJoinRequestsWriteRepository
+	Launch                uiports.UILaunchRepository
+	Erase                 uiports.UIEraseRepository
+	Invitations           uiports.UIInvitationsRepository
+	OrgAdmin              uiports.UIOrgAdminRepository
+	OrgInvitationsAdmin   uiports.UIOrgInvitationsAdminRepository
+	OrgTeamsAdmin         uiports.UIOrgTeamsAdminRepository
+	OrgMembers            uiports.UIOrgMembersRepository
+	OrgAccountState       uiports.UIOrgAccountStateRepository
+	AvailabilitiesRead    uiports.UIAvailabilitiesReadRepository
+	TeamAgents            uiports.UITeamAgentsRepository
+	AvailabilityLiaison   uiports.UIAvailabilityLiaisonLookupRepository
+	AvailabilitiesWrite   uiports.UIAvailabilitiesWriteRepository
+	MachineLaunchScope    uiports.UIMachineLaunchScopeRepository
+	Questions             uiports.UIQuestionsRepository
+	Announcements         uiports.UIAnnouncementsRepository
+	QuestionReminders     uiports.QuestionReminderRepository
+	ThreadAdmin           uiports.UIThreadAdminRepository
+	MessageThread         uiports.UIMessageThreadRepository
+	ForgeAliases          uiports.UIForgeAliasesRepository
+	DataMarks             uiports.UIDataMarksRepository
+	Boot                  uiports.UIBootRepository
+	Actions               uiports.UIActionsRepository
+	Events                uiports.UIEventsRepository
+	Presets               uiports.UIPresetsRepository
+	Account               uiports.UIAccountRepository
+	People                uiports.UIPeopleRepository
+	PeopleAdmin           uiports.UIPeopleAdminRepository
+	Machines              uiports.UIMachinesRepository
+	SessionMeta           uiports.UISessionMetaRepository
+	AutoHandoff           uiports.UIAutoHandoffRepository
+	Quotas                uiports.UIQuotasRepository
+	Recent                uiports.UIRecentRepository
+	PresenceActivity      uiports.UIPresenceActivityRepository
+	ForYouSections        uiports.UIForYouSectionsRepository
+	ForYouThreads         uiports.UIForYouThreadsRepository
+	OverviewSessions      uiports.UIOverviewSessionsRepository
+	OverviewActors        uiports.UIOverviewActorsRepository
+	OverviewThreads       uiports.UIOverviewThreadsRepository
+	OverviewThreadMembers uiports.UIOverviewThreadMembersRepository
+	OverviewSharing       uiports.UIOverviewSharingRepository
+	Browse                uiports.UIBrowseRepository
+	TeamVisibility        uiports.UITeamVisibilityRepository
+	Visibility            uiports.UIVisibilityRepository
+	ProjectIndex          uiports.UIProjectIndexRepository
+	ThreadContext         uiports.UIThreadContextRepository
 }
 
 // Service orchestrates projections and operator actions for the web interface
@@ -287,7 +307,7 @@ func (s *Service) GetOverview(ctx context.Context, actor domain.Actor, windowHou
 		)
 	}
 	now := s.clock.Now().UTC()
-	counts, err := s.stores.Views.GetOverviewCounts(ctx, userID, now.Add(-defaultMachineOnlineWindow))
+	counts, err := s.stores.OverviewViews.GetOverviewCounts(ctx, userID, now.Add(-defaultMachineOnlineWindow))
 	if err != nil {
 		return UIOverviewResult{}, err
 	}
@@ -317,7 +337,7 @@ func (s *Service) GetNetwork(ctx context.Context, actor domain.Actor, windowHour
 	if windowHours > 0 {
 		since = now.Add(-time.Duration(windowHours) * time.Hour)
 	}
-	graph, err := s.stores.Views.GetNetworkGraph(ctx, userID, since, now.Add(-defaultMachineOnlineWindow))
+	graph, err := s.stores.OverviewViews.GetNetworkGraph(ctx, userID, since, now.Add(-defaultMachineOnlineWindow))
 	if err != nil {
 		return UINetworkResult{}, err
 	}
@@ -340,7 +360,7 @@ func (s *Service) ListActivity(ctx context.Context, actor domain.Actor, filter u
 	if filter.Limit > 200 {
 		filter.Limit = 200
 	}
-	return s.stores.Views.ListActivity(ctx, userID, isAdmin, filter)
+	return s.stores.OverviewViews.ListActivity(ctx, userID, isAdmin, filter)
 }
 
 // SelfDoc returns machine-readable self-documentation of server capabilities and key routes.

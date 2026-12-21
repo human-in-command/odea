@@ -44,12 +44,16 @@ type UIRecentDeliveryRow struct {
 	At          time.Time
 }
 
-// UIRecentRepository reads silent-session candidates, recent feed entries, and human presence timestamps.
+// UIRecentRepository reads silent-session candidates and recent feed entries.
 type UIRecentRepository interface {
 	ListSilentSessionCandidates(ctx context.Context, userID int64) ([]UISilentCandidateRow, error)
 	GetLastVisibleMessageID(ctx context.Context, userID int64) (int64, error)
 	ListRecentMessages(ctx context.Context, userID int64, since *time.Time, afterID *int64) ([]UIRecentMessageRow, error)
 	ListRecentDeliveries(ctx context.Context, userID int64, since time.Time) ([]UIRecentDeliveryRow, error)
+}
+
+// UIPresenceActivityRepository reads open non-human sessions and human activity timestamps.
+type UIPresenceActivityRepository interface {
 	ListOpenNonHumanSessionIDs(ctx context.Context, userID int64) ([]int64, error)
 	ListPersistedUserActivity(ctx context.Context, userIDs []int64) (map[int64]time.Time, error)
 	ListLastHumanMessages(ctx context.Context, viewerUserID int64, userIDs []int64, threadID int64) (map[int64]time.Time, error)

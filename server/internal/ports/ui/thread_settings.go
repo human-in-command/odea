@@ -15,8 +15,7 @@ type RejectedJoinRequest struct {
 	MachineID    int64
 }
 
-// UIThreadSettingsRepository persists thread pins, access/team-visibility
-// settings, repository network colors, and join-request dismissals/rejections.
+// UIThreadSettingsRepository persists thread pins and access/team-visibility settings.
 type UIThreadSettingsRepository interface {
 	PinThread(ctx context.Context, userID, threadID int64, now time.Time) (alreadyPinned bool, err error)
 	SetThreadPinMark(ctx context.Context, userID, threadID int64, kind string, note *string, now time.Time) (pinnedAt time.Time, err error)
@@ -24,8 +23,16 @@ type UIThreadSettingsRepository interface {
 	UpdateThreadAccess(ctx context.Context, threadID int64, access string) error
 	IsAgentThreadParticipant(ctx context.Context, threadID, agentID int64) (bool, error)
 	OpenThreadToTeam(ctx context.Context, threadID int64) error
+}
+
+// UIRepoColorsRepository persists repository network color choices for an operator.
+type UIRepoColorsRepository interface {
 	SetRepoColorSlot(ctx context.Context, ownerUserID int64, repo string, slot int, setBy string, now time.Time) error
 	SetRepoCustomColor(ctx context.Context, ownerUserID int64, repo, hexColor, setBy string, now time.Time, paletteSize int) error
+}
+
+// UIJoinRequestsWriteRepository persists join-request dismissals and rejections.
+type UIJoinRequestsWriteRepository interface {
 	DismissJoinRequest(ctx context.Context, requestID, viewerUserID int64) (deleted bool, err error)
 	RejectJoinRequest(ctx context.Context, requestID, viewerUserID int64, line string) (RejectedJoinRequest, error)
 }

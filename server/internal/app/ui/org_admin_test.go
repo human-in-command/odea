@@ -32,7 +32,11 @@ type stubUIOrgAdminRepo struct {
 	deleteTeamResult uiports.DeleteTeamTxResult
 }
 
-var _ uiports.UIOrgAdminRepository = (*stubUIOrgAdminRepo)(nil)
+var (
+	_ uiports.UIOrgAdminRepository            = (*stubUIOrgAdminRepo)(nil)
+	_ uiports.UIOrgInvitationsAdminRepository = (*stubUIOrgAdminRepo)(nil)
+	_ uiports.UIOrgTeamsAdminRepository       = (*stubUIOrgAdminRepo)(nil)
+)
 
 func (s *stubUIOrgAdminRepo) GetOrgRights(context.Context, int64, int64) (uiports.UIOrgRights, error) {
 	return s.rights, nil
@@ -80,7 +84,7 @@ func TestCreateAndRenameOrganization(t *testing.T) {
 		platformAdmin:   false,
 		createOrgResult: uiports.CreateOrganizationTxResult{OrgID: 10, DefaultTeamID: 20},
 	}
-	svc := NewService(Stores{OrgAdmin: repo}, clk, "test")
+	svc := NewService(Stores{OrgAdmin: repo, OrgInvitationsAdmin: repo, OrgTeamsAdmin: repo}, clk, "test")
 
 	_, err := svc.CreateOrganization(ctx, 1, "   ")
 	assertInvitationRefusal(t, err, 422, apiv3.CodeInvalidField)
@@ -133,7 +137,7 @@ func TestCreateAndRevokeInvitation(t *testing.T) {
 		rights:      uiports.UIOrgRights{OrgExists: true, Role: "admin"},
 		createInvID: 7,
 	}
-	svc := NewService(Stores{OrgAdmin: repo}, clk, "test")
+	svc := NewService(Stores{OrgAdmin: repo, OrgInvitationsAdmin: repo, OrgTeamsAdmin: repo}, clk, "test")
 
 	_, err := svc.CreateInvitation(ctx, UICreateInvitationInput{ActorUserID: 1, OrgID: 10, Role: "superuser"})
 	assertInvitationRefusal(t, err, 422, apiv3.CodeInvalidField)
@@ -192,7 +196,7 @@ func TestCreateAndDeleteTeam(t *testing.T) {
 		createTeamID: 42,
 		teamSummary:  uiports.UITeamSummary{ID: 42, OrganizationID: 10, Name: "Core"},
 	}
-	svc := NewService(Stores{OrgAdmin: repo}, clk, "test")
+	svc := NewService(Stores{OrgAdmin: repo, OrgInvitationsAdmin: repo, OrgTeamsAdmin: repo}, clk, "test")
 
 	_, err := svc.CreateTeam(ctx, 1, 10, "Core")
 	assertInvitationRefusal(t, err, 403, apiv3.CodeNotOrganizationAdmin)

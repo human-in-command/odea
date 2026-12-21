@@ -12,7 +12,10 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIAvailabilitiesReadRepository = (*UIRepo)(nil)
+var (
+	_ uiports.UIAvailabilitiesReadRepository = (*UIRepo)(nil)
+	_ uiports.UITeamAgentsRepository         = (*UIRepo)(nil)
+)
 
 func scanUIAvailabilityRow(scanner interface{ Scan(...any) error }) (uiports.UIAvailabilityRow, error) {
 	var row uiports.UIAvailabilityRow

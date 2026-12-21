@@ -60,7 +60,7 @@ func TestUIRecentService(t *testing.T) {
 		activity:    map[int64]time.Time{7: joined},
 		lastHuman:   map[int64]time.Time{7: human},
 	}
-	svc := NewService(Stores{Recent: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{Recent: repo, PresenceActivity: repo}, ports.NewFakeClock(now), "test")
 
 	cands, err := svc.ListSilentCandidates(context.Background(), 7, now, 30)
 	if err != nil || len(cands) != 1 || cands[0].SessionID != 12 || cands[0].SilentMin != 45 {

@@ -26,7 +26,10 @@ type stubMachineActionsUIRepo struct {
 	lastIgnored    bool
 }
 
-var _ uiports.MachineActionsRepository = (*stubMachineActionsUIRepo)(nil)
+var (
+	_ uiports.MachineActionsRepository   = (*stubMachineActionsUIRepo)(nil)
+	_ uiports.MachineInventoryRepository = (*stubMachineActionsUIRepo)(nil)
+)
 
 func (s *stubMachineActionsUIRepo) GetOwnedMachine(_ context.Context, machineID, ownerUserID int64) (domain.Machine, error) {
 	m, ok := s.machines[machineID]
@@ -92,7 +95,7 @@ func TestUIServiceRevokeWithdrawMergeMachine(t *testing.T) {
 			4: {ID: 4, OwnerUserID: 7, Name: "retired", RetiredAt: &retiredAt},
 		},
 	}
-	svc := NewService(Stores{MachineActions: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{MachineActions: repo, MachineInventory: repo}, ports.NewFakeClock(now), "test")
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "alice"}
 
 	if _, err := svc.RevokeMachine(context.Background(), actor, 99, ""); err == nil {
@@ -155,7 +158,7 @@ func TestUIServiceMachineChoiceAndDismissProject(t *testing.T) {
 			10: {ID: 10, OwnerUserID: 7, Key: "acc-10"},
 		},
 	}
-	svc := NewService(Stores{MachineActions: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{MachineActions: repo, MachineInventory: repo}, ports.NewFakeClock(now), "test")
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "bob"}
 
 	if _, err := svc.SetMachineChoice(context.Background(), actor, SetMachineChoiceParams{

@@ -122,14 +122,14 @@ func (s *Service) setToolAccountBoolChoice(
 	if val == nil {
 		return false, domain.InvalidInput(apiv3.CodeInvalidField, missingMsg, missingHint)
 	}
-	exists, err := s.stores.ToolAccountActions.ToolAccountExists(ctx, accountID, userID)
+	exists, err := s.stores.ToolAccountPrefs.ToolAccountExists(ctx, accountID, userID)
 	if err != nil {
 		return false, err
 	}
 	if !exists {
 		return false, domain.NotFound(apiv3.CodeNotFound, "Tool account not found.", "Verify account_id.")
 	}
-	if err := s.stores.ToolAccountActions.SetToolAccountChoice(ctx, accountID, kind, choiceState(*val), s.clock.Now().UTC(), actorDecider(actor)); err != nil {
+	if err := s.stores.ToolAccountPrefs.SetToolAccountChoice(ctx, accountID, kind, choiceState(*val), s.clock.Now().UTC(), actorDecider(actor)); err != nil {
 		return false, err
 	}
 	return *val, nil
@@ -172,7 +172,7 @@ func (s *Service) SetToolAccountPreferredTool(ctx context.Context, actor domain.
 	if normTool != "" && len(normTool) > 40 {
 		return "", domain.InvalidInput(apiv3.CodeInvalidField, "preferred_tool must be at most 40 characters.", "Provide a valid tool name.")
 	}
-	candidate, err := s.stores.ToolAccountActions.GetToolAccountCandidate(ctx, accountID, userID)
+	candidate, err := s.stores.ToolAccountPrefs.GetToolAccountCandidate(ctx, accountID, userID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return "", domain.NotFound(apiv3.CodeNotFound, "Tool account not found.", "Verify account_id.")
@@ -180,7 +180,7 @@ func (s *Service) SetToolAccountPreferredTool(ctx context.Context, actor domain.
 		return "", err
 	}
 	if normTool != "" && !domain.SupportsParallelAccounts(normTool) {
-		existing, err := s.stores.ToolAccountActions.ListParallelToolAccounts(ctx, userID, accountID, normTool)
+		existing, err := s.stores.ToolAccountPrefs.ListParallelToolAccounts(ctx, userID, accountID, normTool)
 		if err != nil {
 			return "", err
 		}
@@ -188,7 +188,7 @@ func (s *Service) SetToolAccountPreferredTool(ctx context.Context, actor domain.
 			return "", ref
 		}
 	}
-	if err := s.stores.ToolAccountActions.UpdateToolAccountPreferredTool(ctx, accountID, userID, normTool); err != nil {
+	if err := s.stores.ToolAccountPrefs.UpdateToolAccountPreferredTool(ctx, accountID, userID, normTool); err != nil {
 		return "", err
 	}
 	return normTool, nil
@@ -200,7 +200,7 @@ func (s *Service) SetToolAccountBillingTier(ctx context.Context, actor domain.Ac
 	if err != nil {
 		return uiports.SetToolAccountBillingTierResult{}, err
 	}
-	res, err := s.stores.ToolAccountActions.SetToolAccountBillingTier(ctx, uiports.SetToolAccountBillingTierParams{
+	res, err := s.stores.ToolAccountPrefs.SetToolAccountBillingTier(ctx, uiports.SetToolAccountBillingTierParams{
 		OwnerUserID:  userID,
 		AccountID:    accountID,
 		NextOverride: nextOverride,

@@ -144,7 +144,7 @@ func (s *Service) SetOrgAccountState(ctx context.Context, actorUserID, orgID int
 	}
 
 	now := s.clock.Now().UTC()
-	err = s.stores.OrgMembers.SetOrgAccountStateTx(ctx, uiports.SetOrgAccountStateTxParams{
+	err = s.stores.OrgAccountState.SetOrgAccountStateTx(ctx, uiports.SetOrgAccountStateTxParams{
 		ActorUserID:  actorUserID,
 		OrgID:        orgID,
 		TargetUserID: target.UserID,
@@ -167,7 +167,7 @@ func (s *Service) SetOrgAccountState(ctx context.Context, actorUserID, orgID int
 }
 
 func (s *Service) requireTeamOrgManager(ctx context.Context, actorUserID, teamID int64) (uiports.UITeamSummary, error) {
-	team, err := s.stores.OrgAdmin.GetTeamSummary(ctx, teamID)
+	team, err := s.stores.OrgTeamsAdmin.GetTeamSummary(ctx, teamID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return uiports.UITeamSummary{}, errUnknownOrg()
@@ -227,7 +227,7 @@ func (s *Service) loadValidatedAccountStateTarget(
 	actorUserID, orgID int64,
 	actorRole, loginParam string,
 ) (uiports.UIOrgAccountStateRow, error) {
-	target, err := s.stores.OrgMembers.GetOrgAccountStateTarget(ctx, orgID, loginParam)
+	target, err := s.stores.OrgAccountState.GetOrgAccountStateTarget(ctx, orgID, loginParam)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return uiports.UIOrgAccountStateRow{}, errUnknownOrgAccount(loginParam)

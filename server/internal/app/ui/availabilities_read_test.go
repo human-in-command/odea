@@ -25,7 +25,10 @@ type stubUIAvailabilitiesReadRepo struct {
 	teamAgentRows  []uiports.UITeamAgentRow
 }
 
-var _ uiports.UIAvailabilitiesReadRepository = (*stubUIAvailabilitiesReadRepo)(nil)
+var (
+	_ uiports.UIAvailabilitiesReadRepository = (*stubUIAvailabilitiesReadRepo)(nil)
+	_ uiports.UITeamAgentsRepository         = (*stubUIAvailabilitiesReadRepo)(nil)
+)
 
 func (s *stubUIAvailabilitiesReadRepo) GetAvailabilityByID(context.Context, int64, int64) (uiports.UIAvailabilityRow, error) {
 	return s.byIDRow, s.byIDErr
@@ -70,7 +73,7 @@ func TestGetAndListAvailabilities(t *testing.T) {
 	ctx := context.Background()
 
 	repo := &stubUIAvailabilitiesReadRepo{byIDErr: domain.ErrNotFound}
-	svc := NewService(Stores{AvailabilitiesRead: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{AvailabilitiesRead: repo, TeamAgents: repo}, ports.NewFakeClock(now), "test")
 
 	_, err := svc.GetAvailabilityView(ctx, 1, 42, now)
 	assertAvailReadRefusal(t, err, 404, apiv3.CodeNotFound)
@@ -106,7 +109,7 @@ func TestGetAvailabilityActivity(t *testing.T) {
 	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	ctx := context.Background()
 	repo := &stubUIAvailabilitiesReadRepo{scopeErr: domain.ErrNotFound}
-	svc := NewService(Stores{AvailabilitiesRead: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{AvailabilitiesRead: repo, TeamAgents: repo}, ports.NewFakeClock(now), "test")
 
 	_, err := svc.GetAvailabilityActivity(ctx, 1, 10, nil)
 	assertAvailReadRefusal(t, err, 404, apiv3.CodeNotFound)
@@ -166,7 +169,7 @@ func TestListTeamAgents(t *testing.T) {
 	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	ctx := context.Background()
 	repo := &stubUIAvailabilitiesReadRepo{membershipErr: domain.ErrNotFound}
-	svc := NewService(Stores{AvailabilitiesRead: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{AvailabilitiesRead: repo, TeamAgents: repo}, ports.NewFakeClock(now), "test")
 
 	_, err := svc.ListTeamAgents(ctx, 1, 10, nil)
 	assertAvailReadRefusal(t, err, 404, apiv3.CodeUnknownTeam)

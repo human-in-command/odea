@@ -76,7 +76,7 @@ func TestUIMachinesAndSessions(t *testing.T) {
 		roleErr:   domain.ErrNotFound,
 		ownedErr:  domain.ErrNotFound,
 	}
-	svc := NewService(Stores{Machines: repo, MachineActions: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{Machines: repo, SessionMeta: repo, MachineActions: repo}, ports.NewFakeClock(now), "test")
 	alice := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: ""}
 
 	if id, err := svc.LookupInstallCodeMachine(context.Background(), alice, "  "); err != nil || id != nil {

@@ -14,7 +14,7 @@ import (
 )
 
 type stubUIAvailabilitiesWriteRepo struct {
-	uiports.UIAvailabilitiesReadRepository
+	uiports.UITeamAgentsRepository
 	agentRow           uiports.UIOwnedAgentRow
 	agentErr           error
 	membershipView     uiports.UITeamMembershipView
@@ -38,7 +38,11 @@ type stubUIAvailabilitiesWriteRepo struct {
 	lastMachineScopeTo bool
 }
 
-var _ uiports.UIAvailabilitiesWriteRepository = (*stubUIAvailabilitiesWriteRepo)(nil)
+var (
+	_ uiports.UIAvailabilityLiaisonLookupRepository = (*stubUIAvailabilitiesWriteRepo)(nil)
+	_ uiports.UIAvailabilitiesWriteRepository       = (*stubUIAvailabilitiesWriteRepo)(nil)
+	_ uiports.UIMachineLaunchScopeRepository        = (*stubUIAvailabilitiesWriteRepo)(nil)
+)
 
 func (s *stubUIAvailabilitiesWriteRepo) ResolveOwnedAgentByID(context.Context, int64, int64) (uiports.UIOwnedAgentRow, error) {
 	return s.agentRow, s.agentErr
@@ -106,7 +110,7 @@ func TestCreateAvailabilityValidationAndConflicts(t *testing.T) {
 		agentRow:       uiports.UIOwnedAgentRow{ID: 10, Name: "coder", MachineName: "box"},
 		membershipView: uiports.UITeamMembershipView{TeamName: "Core", OrgName: "Acme"},
 	}
-	svc := NewService(Stores{AvailabilitiesRead: repo, AvailabilitiesWrite: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{TeamAgents: repo, AvailabilityLiaison: repo, AvailabilitiesWrite: repo, MachineLaunchScope: repo}, ports.NewFakeClock(now), "test")
 
 	_, err := svc.CreateAvailability(ctx, CreateAvailabilityInput{ActorUserID: 1, AgentRef: "coder@box", TeamID: 0})
 	assertAvailWriteRefusal(t, err, 404, apiv3.CodeUnknownTeam)
@@ -168,7 +172,7 @@ func TestCreateAvailabilityHappyPaths(t *testing.T) {
 			MachineName: "box", TeamName: "Core Platform!", OrgName: "Acme", OwnerDisplayName: "Alice",
 		},
 	}
-	svc := NewService(Stores{AvailabilitiesRead: repo, AvailabilitiesWrite: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{TeamAgents: repo, AvailabilityLiaison: repo, AvailabilitiesWrite: repo, MachineLaunchScope: repo}, ports.NewFakeClock(now), "test")
 
 	res, err := svc.CreateAvailability(ctx, CreateAvailabilityInput{
 		ActorUserID: 1, AgentRef: "coder@box", TeamID: 3, Direction: "both",
@@ -199,7 +203,7 @@ func TestPatchRevokeAndMachineScope(t *testing.T) {
 	sid := int64(77)
 
 	repo := &stubUIAvailabilitiesWriteRepo{mutationErr: domain.ErrNotFound}
-	svc := NewService(Stores{AvailabilitiesRead: repo, AvailabilitiesWrite: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{TeamAgents: repo, AvailabilityLiaison: repo, AvailabilitiesWrite: repo, MachineLaunchScope: repo}, ports.NewFakeClock(now), "test")
 
 	_, err := svc.PatchAvailability(ctx, PatchAvailabilityInput{ActorUserID: 1, AvailabilityID: 12})
 	assertAvailWriteRefusal(t, err, 404, apiv3.CodeNotFound)

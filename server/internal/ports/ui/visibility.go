@@ -64,10 +64,9 @@ type UIBreadcrumbQuery struct {
 	Limit      int
 }
 
-// UIVisibilityRepository reads what a screen shows around its main object: the viewer's
-// teams and their threads, thread team names, agent availability references, text
-// reference targets, breadcrumbs and a session's thread receipt.
-type UIVisibilityRepository interface {
+// UITeamVisibilityRepository reads the viewer's teams, their threads, thread team names,
+// and agent availability references.
+type UITeamVisibilityRepository interface {
 	ListUserTeamIDs(ctx context.Context, userID int64) ([]int64, error)
 	ListTeamThreadRefs(ctx context.Context, teamIDs []int64) ([]UITeamThreadRef, error)
 	ListUserTeamAvailabilities(ctx context.Context, teamIDs []int64, userID int64) ([]UITeamAvailabilityRef, error)
@@ -78,6 +77,10 @@ type UIVisibilityRepository interface {
 	// ListAgentAvailabilityRefsByTeams returns, per team and agent, the "dispo:<id>"
 	// reference of the agent's first active availability in that team.
 	ListAgentAvailabilityRefsByTeams(ctx context.Context, teamIDs []int64, agentIDs []int64, now time.Time) map[int64]map[int64]string
+}
+
+// UIVisibilityRepository resolves text reference targets, breadcrumbs, and a session's thread receipt.
+type UIVisibilityRepository interface {
 	ResolveTextRefs(ctx context.Context, viewerUserID int64, targets UITextRefTargets) ([]UITextRefRow, error)
 	ListBreadcrumbs(ctx context.Context, q UIBreadcrumbQuery) ([]UIBreadcrumbRow, error)
 	// GetSessionThreadReceipt returns what a session received of a thread, or domain.ErrNotFound.

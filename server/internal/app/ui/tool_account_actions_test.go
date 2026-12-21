@@ -128,7 +128,7 @@ func TestUIServiceAttachAndDetachToolAccount(t *testing.T) {
 			3: {ID: 3, OwnerUserID: 7, Provider: "openai", Key: "acc-3"},
 		},
 	}
-	svc := NewService(Stores{ToolAccountActions: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo}, ports.NewFakeClock(now), "test")
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "alice"}
 
 	if _, err := svc.AttachToolAccount(context.Background(), actor, 1, 1); err == nil {
@@ -173,7 +173,7 @@ func TestUIServiceToolAccountChoicesAndPreferredTool(t *testing.T) {
 			10: {ID: 10, OwnerUserID: 7, Provider: "anthropic", Label: "work", Key: "k10"},
 		},
 	}
-	svc := NewService(Stores{ToolAccountActions: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo}, ports.NewFakeClock(now), "test")
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
 
 	if _, err := svc.SetToolAccountManualOnly(context.Background(), actor, 10, nil); err == nil {
@@ -226,7 +226,7 @@ func TestUIServiceBillingTierAndSuspended(t *testing.T) {
 			OverrideAt:    &now,
 		},
 	}
-	svc := NewService(Stores{ToolAccountActions: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo}, ports.NewFakeClock(now), "test")
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "alice"}
 
 	if _, err := svc.SetToolAccountBillingTier(context.Background(), actor, 99, domain.BillingTierFree); err == nil {
