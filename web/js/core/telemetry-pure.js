@@ -83,6 +83,27 @@ export function extractRejectionMessage(reason) {
   return sanitizeErrorText(String(reason)) || 'Unhandled promise rejection';
 }
 
+/**
+ * Formats a `<select>` change gesture for freeze/longtask attribution (bounded, pure).
+ * @param {string | null | undefined} label
+ * @param {string | null | undefined} optionText
+ * @returns {string}
+ */
+export function formatSelectAction(label, optionText) {
+  const cleanLabel = String(label || '').trim().replace(/\s+/g, ' ').slice(0, 28);
+  const cleanOpt = String(optionText || '').trim().replace(/\s+/g, ' ').slice(0, 32);
+  if (cleanLabel && cleanOpt) return `select « ${cleanLabel}: ${cleanOpt} »`;
+  if (cleanLabel) return `select « ${cleanLabel} »`;
+  if (cleanOpt) return `select « ${cleanOpt} »`;
+  return '';
+}
+
+/** @param {string} detail @returns {string} */
+function normalizeRenderDetail(detail) {
+  const clean = detail.trim();
+  return clean ? clean.slice(0, 64) : 'montage + peinture rAF';
+}
+
 /** Says whether the path is that of telemetry itself (never self-audited). */
 export function isTelemetryRoute(path) {
   const p = String(path || '').split('?')[0];
@@ -334,7 +355,7 @@ export function createFrontCollector({ nowMs = () => Date.now() } = {}) {
     return null;
   }
 
-  function recordRender(view, durationMs, ts) {
+  function recordRender(view, durationMs, ts, detail = '') {
     const name = String(view || '—');
     const d = Math.max(0, Math.round(Number(durationMs || 0) * 10) / 10);
     let st = byView.get(name);
@@ -351,7 +372,7 @@ export function createFrontCollector({ nowMs = () => Date.now() } = {}) {
         duree_ms: d,
         vue: name,
         cible: `vue:${name}`,
-        detail: 'montage + peinture rAF',
+        detail: normalizeRenderDetail(detail),
         ts: ts || new Date().toISOString(),
       };
       addNotable(ev);

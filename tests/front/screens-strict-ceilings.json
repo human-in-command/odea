@@ -30,7 +30,7 @@
   "core/context-filter.js": 15,
   "core/core-dom.js": 44,
   "core/core-ident.js": 48,
-  "core/core-pure.js": 34,
+  "core/core-pure.js": 32,
   "core/core.js": 34,
   "core/filter-bar-pure.js": 4,
   "core/filter-bar.js": 39,

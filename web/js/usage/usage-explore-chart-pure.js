@@ -197,6 +197,7 @@ function buildBarSegments(bar, metric, slots, axisTop) {
       segments.push({ key: g.key, slot, value: val, heightPct: (val / axisTop) * 100 });
     }
   }
+  segments.sort((a, b) => (b.value - a.value) || (a.slot - b.slot) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   if (otherSum > 0) {
     segments.push({ key: '__other__', slot: 0, value: otherSum, heightPct: (otherSum / axisTop) * 100 });
   }

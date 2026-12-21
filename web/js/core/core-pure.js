@@ -97,6 +97,75 @@ export function missedTick(e) {
 }
 
 /**
+ * True when an error comes from a caller-cancelled `AbortController`.
+ * @param {unknown} e
+ * @returns {boolean}
+ */
+export function isAbortError(e) {
+  return Boolean(e && typeof e === 'object' && /** @type {{ name?: unknown }} */ (e).name === 'AbortError');
+}
+
+/** @returns {Error} */
+function createAbortError() {
+  const err = new Error('The operation was aborted.');
+  err.name = 'AbortError';
+  return err;
+}
+
+/**
+ * Minimal structural shape of a caller abort signal so `core-pure.js` typechecks
+ * under DOM-free `ES2022` (`tsconfig.check.json`) as well as DOM `screens_typecheck`.
+ * @typedef {object} ReadAbortSignal
+ * @property {boolean} aborted
+ * @property {(type: 'abort', listener: () => void, options?: { once?: boolean }) => void} addEventListener
+ * @property {(type: 'abort', listener: () => void) => void} removeEventListener
+ */
+
+/**
+ * Wires an optional poll timeout (`delaiMs`) and optional caller abort signal into one
+ * fetch signal and returns a cleanup handle.
+ * @param {{ delaiMs?: number, signal?: ReadAbortSignal } | undefined} opts
+ * @returns {{
+ *   signal: { aborted: boolean } | undefined,
+ *   isTimedOut: () => boolean,
+ *   isCallerAborted: () => boolean,
+ *   cleanup: () => void,
+ * }}
+ */
+function wireReadSignals(opts) {
+  const extSignal = opts && opts.signal ? opts.signal : null;
+  const delayMs = opts && opts.delaiMs ? opts.delaiMs : 0;
+  let timedOut = false;
+  let callerAborted = Boolean(extSignal && extSignal.aborted);
+  /** @type {AbortController | null} */
+  let ctrl = null;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let timer = null;
+  /** @type {(() => void) | null} */
+  let onExtAbort = null;
+
+  if (delayMs && extSignal) {
+    ctrl = new AbortController();
+    onExtAbort = () => { callerAborted = true; if (ctrl) ctrl.abort(); };
+    extSignal.addEventListener('abort', onExtAbort, { once: true });
+    timer = setTimeout(() => { timedOut = true; if (ctrl) ctrl.abort(); }, delayMs);
+  } else if (delayMs) {
+    ctrl = new AbortController();
+    timer = setTimeout(() => { timedOut = true; if (ctrl) ctrl.abort(); }, delayMs);
+  }
+
+  return {
+    signal: ctrl ? ctrl.signal : (extSignal || undefined),
+    isTimedOut: () => timedOut,
+    isCallerAborted: () => callerAborted || Boolean(extSignal && extSignal.aborted),
+    cleanup: () => {
+      if (timer !== null) clearTimeout(timer);
+      if (extSignal && onExtAbort) extSignal.removeEventListener('abort', onExtAbort);
+    },
+  };
+}
+
+/**
  * Does a field count as "touched": the test of `busy` (app.js), which holds back the poll of
  * a view where the user is acting. The old `value !== defaultValue` took as touched fields
  * that nobody had touched: a checkbox without a `value` attribute (the DOM returns `.value`
@@ -135,6 +204,8 @@ export function createReader(tools) {
   }
 
   async function read(method, path, body, opts) {
+    const extSignal = opts && opts.signal ? opts.signal : null;
+    if (extSignal && extSignal.aborted) throw createAbortError();
     const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     const nowPerf = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0;
     const query = { method, credentials: 'same-origin', cache: 'no-store',
@@ -148,36 +219,36 @@ export function createReader(tools) {
       query.headers['Content-Type'] = 'application/json';
       query.body = JSON.stringify(body);
     }
-    let control = null;
-    let timerHandle = null;
-    if (opts && opts.delaiMs) {
-      control = new AbortController();
-      query.signal = control.signal;
-      timerHandle = setTimeout(() => control.abort(), opts.delaiMs);
-    }
+    const sig = wireReadSignals(opts);
+    if (sig.signal) query.signal = sig.signal;
     let res = null;
     let data = null;
     let serverTiming = null;
     try {
       try { res = await fetch(path, query); } catch (e) {
-        if (control && e && e.name === 'AbortError') {
+        if (sig.isCallerAborted()) {
+          throw isAbortError(e) ? e : createAbortError();
+        }
+        if (sig.isTimedOut() && isAbortError(e)) {
           if (recordCall) recordCall({ method, path, status: 0, dureeMs: nowPerf(), delaiPoll: true });
           throw new ApiError(0, { error: 'delai_poll', why: tp('net.timeout_why'),
             what_to_do: 'Le prochain battement relira.' });
         }
         res = null;
       }
+      if (sig.isCallerAborted()) throw createAbortError();
       if (res && res.headers && typeof res.headers.get === 'function') {
         serverTiming = res.headers.get('server-timing');
       }
       if (res && res.status === 304 && retained) data = retained.data;
       else if (res) { try { data = await res.json(); } catch (e) { data = null; } }
+      if (sig.isCallerAborted()) throw createAbortError();
       // The server time is read from the response, 200 as well as 304.
       if (res && recordDate && res.headers && typeof res.headers.get === 'function') {
         recordDate(res.headers.get('date'));
       }
     } finally {
-      clearTimeout(timerHandle);
+      sig.cleanup();
     }
     const status = res ? res.status : 0;
     const durationMs = nowPerf();
@@ -195,7 +266,11 @@ export function createReader(tools) {
       // view keeps its content, without an error box. An action fails, says whether it was
       // sent, and is never replayed.
       const resumption = awaitResume(status);
-      if (method === 'GET') { await resumption; return read(method, path, body, opts); }
+      if (method === 'GET') {
+        await resumption;
+        if (sig.isCallerAborted()) throw createAbortError();
+        return read(method, path, body, opts);
+      }
       throw new ApiError(status, actionFailure(status));
     }
     if (!res.ok) throw new ApiError(res.status, data);
@@ -211,11 +286,12 @@ export function createReader(tools) {
    * single one replays. The read is also conditioned on the memorized response:
    * If-None-Match, and a 304 returns the data kept in memory. The timeout is part of the
    * merge key: a poll read (with a timeout) does not merge into a GET without one, which
-   * could not receive `delai_poll`. Other methods (POST…) are never merged: an action leaves
-   * every time. `opts`: `{delaiMs}` sets a poll timeout on the read.
+   * could not receive `delai_poll`. Reads carrying a caller `signal` are not coalesced so
+   * aborting one request cancels only its own fetch. Other methods (POST…) are never merged:
+   * an action leaves every time. `opts`: `{delaiMs, signal}`.
    */
   return function call(method, path, body, opts) {
-    if (method === 'GET' && body === undefined) {
+    if (method === 'GET' && body === undefined && !(opts && opts.signal)) {
       const key = path + '\n' + ((opts && opts.delaiMs) || 0);
       const already = inFlight.get(key);
       if (already) return already;

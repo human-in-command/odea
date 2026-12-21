@@ -64,27 +64,70 @@ export function planUsageOpenRequests(filter) {
 }
 
 /**
+ * Returns true when only `metric` changed between `a` and `b`.
+ * Switching metric (`calls`/`input`/`cache_write`/`cache_read`/`output`) is resolved
+ * instantaneously client-side because every response already carries all five metrics.
+ * @param {ExploreFilterState | null | undefined} a
+ * @param {ExploreFilterState | null | undefined} b
+ * @returns {boolean}
+ */
+export function isMetricOnlyChange(a, b) {
+  if (!a || !b) return false;
+  if (a.metric === b.metric) return false;
+  return a.window === b.window
+    && (a.from || null) === (b.from || null)
+    && (a.to || null) === (b.to || null)
+    && (a.sliceFrom || null) === (b.sliceFrom || null)
+    && (a.sliceTo || null) === (b.sliceTo || null)
+    && (a.billingTier || null) === (b.billingTier || null)
+    && (a.toolAccountId || null) === (b.toolAccountId || null)
+    && (a.project || null) === (b.project || null)
+    && (a.tool || null) === (b.tool || null)
+    && (a.level || null) === (b.level || null)
+    && a.groupBy === b.groupBy;
+}
+
+/**
  * Plans the `GET /api/v3/ui/usage` request(s) for an Explorer click/gesture.
- * No-op clicks issue zero requests. When `hasTopData` is false on a changed filter:
+ * No-op clicks and metric-only switches issue zero server requests. When `hasTopData` is
+ * false on a changed filter that requires a fetch:
  * - unfiltered 24h clicks fetch once with subscriptions (serving both top and Explorer);
  * - filtered clicks fetch Explorer without subscriptions plus a separate unfiltered 24h top fetch.
  * When `hasTopData` is true, changed filters only fetch Explorer without subscriptions.
  * @param {ExploreFilterState} currentFilter
  * @param {ExploreFilterState} nextFilter
  * @param {boolean} hasTopData
- * @returns {{ shouldFetch: boolean, includeSubscriptions: boolean, fetchTopSeparately: boolean }}
+ * @returns {{ shouldFetch: boolean, metricOnly: boolean, includeSubscriptions: boolean, fetchTopSeparately: boolean }}
  */
 export function planExplorerGesture(currentFilter, nextFilter, hasTopData) {
   if (exploreFilterEquals(currentFilter, nextFilter)) {
-    return { shouldFetch: false, includeSubscriptions: false, fetchTopSeparately: false };
+    return { shouldFetch: false, metricOnly: false, includeSubscriptions: false, fetchTopSeparately: false };
+  }
+  if (isMetricOnlyChange(currentFilter, nextFilter)) {
+    return { shouldFetch: false, metricOnly: true, includeSubscriptions: false, fetchTopSeparately: false };
   }
   if (!hasTopData) {
     if (isUnfiltered24hFilter(nextFilter)) {
-      return { shouldFetch: true, includeSubscriptions: true, fetchTopSeparately: false };
+      return { shouldFetch: true, metricOnly: false, includeSubscriptions: true, fetchTopSeparately: false };
     }
-    return { shouldFetch: true, includeSubscriptions: false, fetchTopSeparately: true };
+    return { shouldFetch: true, metricOnly: false, includeSubscriptions: false, fetchTopSeparately: true };
   }
-  return { shouldFetch: true, includeSubscriptions: false, fetchTopSeparately: false };
+  return { shouldFetch: true, metricOnly: false, includeSubscriptions: false, fetchTopSeparately: false };
+}
+
+/**
+ * Returns true when a background refresh (`odea:change` stream or periodic poll,
+ * `full === false`) should fetch Explorer data. Skips refreshes while the user interacts
+ * with a control (open `<select>`, custom range popover, chart drag/hover) or while any
+ * exploration filter/range/slice is active. Explicit navigation (`full === true`) and
+ * stale context-filter returns bypass this guard.
+ * @param {ExploreFilterState | null | undefined} filter
+ * @param {boolean} interactionActive
+ * @returns {boolean}
+ */
+export function shouldBackgroundRefreshExplore(filter, interactionActive) {
+  if (interactionActive) return false;
+  return isUnfiltered24hFilter(filter);
 }
 
 /**

@@ -245,3 +245,37 @@ test('a mutation on 502: it fails and never retries on its own (rule intact)', a
     (e) => e.status === 502 && e.body.error === 'agora_indisponible');
   assert.equal(s.appels.length, 1);
 });
+
+test('caller AbortSignal cancels an in-flight GET without triggering recovery or telemetry noise', async () => {
+  let reprises = 0;
+  const recorded = [];
+  const call = N.createReader({
+    fetch: trouNoir,
+    indisponible: R.unavailable,
+    echecGeste: R.actionFailure,
+    attendreReprise: () => { reprises += 1; return Promise.resolve(); },
+    noterAppel: (info) => recorded.push(info),
+    ApiError,
+  });
+  const ac = new AbortController();
+  const pending = call('GET', '/api/v3/ui/usage?window=7d', undefined, { signal: ac.signal, delaiMs: 5000 });
+  ac.abort();
+  await assert.rejects(pending, (e) => N.isAbortError(e));
+  assert.equal(reprises, 0, 'caller abort must never trigger recovery banner');
+  assert.equal(recorded.length, 0, 'caller abort must not pollute telemetry with errors or poll delays');
+
+  // Pre-aborted signal rejects before calling fetch.
+  let fetchCount = 0;
+  const callPre = N.createReader({
+    fetch: () => { fetchCount += 1; return Promise.resolve(OK({})); },
+    indisponible: R.unavailable,
+    echecGeste: R.actionFailure,
+    attendreReprise: () => { reprises += 1; return Promise.resolve(); },
+    ApiError,
+  });
+  await assert.rejects(
+    callPre('GET', '/api/v3/ui/usage', undefined, { signal: ac.signal }),
+    (e) => N.isAbortError(e),
+  );
+  assert.equal(fetchCount, 0);
+});

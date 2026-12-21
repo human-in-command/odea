@@ -8,6 +8,7 @@ import {
   readServerTiming,
   normalizeFrontRoute,
   imageSummary,
+  formatSelectAction,
 } from '../../../web/js/core/telemetry-pure.js';
 
 test('readServerTiming and normalizeFrontRoute isolate server, SQLite, and network', () => {
@@ -103,4 +104,17 @@ test('a freeze reports the script and layout of overlapping long animation frame
   };
   assert.equal(imageSummary([image], 900, 1700), 'images 640 ms, mise en page 520 · thread.js:poster 120');
   assert.equal(imageSummary([image], 2000, 2400), 'aucune image longue');
+});
+
+test('formatSelectAction captures select filter gestures and recordRender tags interaction detail', () => {
+  assert.equal(formatSelectAction('Account', 'Claude Pro'), 'select « Account: Claude Pro »');
+  assert.equal(formatSelectAction('  Project ', ''), 'select « Project »');
+  assert.equal(formatSelectAction('', ''), '');
+
+  const c = createFrontCollector();
+  const slow = c.noterRendu('consommation', 142.3, '2026-12-21T15:00:00Z', 'usage:metric');
+  assert.ok(slow);
+  assert.equal(slow.genre, 'rendu_lent');
+  assert.equal(slow.vue, 'consommation');
+  assert.equal(slow.detail, 'usage:metric');
 });

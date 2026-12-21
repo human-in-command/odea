@@ -23,7 +23,6 @@ import {
   clearExploreSlice,
   compareRowDisplayLabel,
   defaultExploreFilter,
-  extractExploreFilterOptions,
   formatMeasureDisplay,
   hasActiveExploreFilters,
   originLabel,
@@ -31,6 +30,7 @@ import {
   sessionPrimaryTitle,
   verifyCompareSessionsInvariant,
 } from '../../../web/js/usage/usage-explore-pure.js';
+import { resolveExploreFilterOptions } from '../../../web/js/usage/usage-explore-view-pure.js';
 import {
   assignCompareColorSlots,
   buildRhythmViewModel,
@@ -547,7 +547,7 @@ test('Compare total strictly equals sum of Sessions in the slice and filter opti
   assert.equal(sessionPrimaryTitle(resp.sessions[1], 'fr'), 'Lot 3 Conso');
   assert.equal(compareRowDisplayLabel(resp.compare.rows[0], 'billing_tier', 'fr'), 'Payant');
 
-  const opts = extractExploreFilterOptions(resp, { ...defaultExploreFilter(), project: 'kept-filter' });
+  const opts = resolveExploreFilterOptions(resp, { ...defaultExploreFilter(), project: 'kept-filter' });
   assert.ok(opts.projects.includes('kept-filter'));
   assert.deepEqual(opts.accounts.map((a) => a.id), [11, 22]);
 });
