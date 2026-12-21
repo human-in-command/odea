@@ -22,30 +22,27 @@ func (r *SessionRepo) ListSessionLineage(
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	edges, err := q.Query(ctx, `
-		WITH RECURSIVE chain(id) AS (
+		WITH RECURSIVE done_handoffs AS (
+			SELECT h.session_id, h.successor_session_id, h.trigger_kind, h.requested_at, h.done_at, h.id
+			FROM handoffs h
+			WHERE h.owner_user_id = $1 AND h.state = 'done'
+			  AND h.successor_session_id IS NOT NULL AND h.trigger_kind <> 'hibernate'
+		),
+		edges(from_id, to_id) AS (
+			SELECT session_id, successor_session_id FROM done_handoffs
+			UNION ALL
+			SELECT successor_session_id, session_id FROM done_handoffs
+		),
+		chain(id) AS (
 			SELECT unnest($2::bigint[])
 			UNION
-			SELECT next.id
+			SELECT e.to_id
 			FROM chain c
-			CROSS JOIN LATERAL (
-				SELECT h.successor_session_id AS id
-				FROM handoffs h
-				WHERE h.session_id = c.id
-				  AND h.owner_user_id = $1 AND h.state = 'done'
-				  AND h.successor_session_id IS NOT NULL AND h.trigger_kind <> 'hibernate'
-				UNION ALL
-				SELECT h.session_id AS id
-				FROM handoffs h
-				WHERE h.successor_session_id = c.id
-				  AND h.owner_user_id = $1 AND h.state = 'done'
-				  AND h.successor_session_id IS NOT NULL AND h.trigger_kind <> 'hibernate'
-			) next
+			JOIN edges e ON e.from_id = c.id
 		)
 		SELECT h.session_id, h.successor_session_id, h.trigger_kind, h.requested_at, h.done_at
-		FROM handoffs h
-		WHERE h.owner_user_id = $1 AND h.state = 'done'
-		  AND h.successor_session_id IS NOT NULL AND h.trigger_kind <> 'hibernate'
-		  AND h.done_at IS NOT NULL
+		FROM done_handoffs h
+		WHERE h.done_at IS NOT NULL
 		  AND h.session_id IN (SELECT id FROM chain)
 		  AND h.successor_session_id IN (SELECT id FROM chain)
 		ORDER BY h.done_at, h.id

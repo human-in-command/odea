@@ -109,7 +109,6 @@ func (r *SessionRepo) ListSessionSpawnActions(ctx context.Context, sessionIDs []
 			FROM sessions s
 			JOIN actions a ON a.id = s.spawn_action_id
 			WHERE s.id = ANY($1::bigint[])
-			  AND s.spawn_action_id IS NOT NULL
 			  AND a.type IN ('odea/host.session.spawn', 'spawn')
 			UNION ALL
 			SELECT s.id AS session_id, a.id AS action_id, a.result, a.requester_handle, a.origin_thread_id, a.parameters
