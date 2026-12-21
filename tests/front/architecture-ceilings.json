@@ -20,9 +20,9 @@
     "documents.js": 2,
     "for-you/for-you-questions.js": 1,
     "for-you/for-you.js": 2,
-    "thread-composer.js": 1,
-    "thread-live.js": 2,
-    "thread.js": 3
+    "threads/thread-composer.js": 1,
+    "threads/thread-live.js": 2,
+    "threads/thread.js": 3
   },
   "max_function_lines": {
     "all-documents.js": 508,
@@ -80,12 +80,12 @@
     "sessions/session-actions-strips.js": 136,
     "sessions/sessions-cards.js": 180,
     "sessions/sessions-tables.js": 168,
-    "share-pure.js": 156,
     "shell/app-auth.js": 244,
     "shell/app-chrome.js": 193,
-    "thread-composer.js": 314,
-    "thread-live.js": 325,
-    "thread.js": 176,
+    "threads/share-pure.js": 156,
+    "threads/thread-composer.js": 314,
+    "threads/thread-live.js": 325,
+    "threads/thread.js": 176,
     "viewer/viewer-deck-pane.js": 220,
     "viewer/viewer.js": 379,
     "wakeups/wakeups-ui.js": 353

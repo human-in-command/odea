@@ -20,7 +20,7 @@ import { eventRendering } from '../events/events-pure.js';
 import { readableExcerpt } from '../for-you/for-you-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { participantOwnerLabel } from '../core/layout-pure.js';
-import { initials } from '../one-to-one-thread-pure.js';
+import { initials } from '../threads/one-to-one-thread-pure.js';
 import { longPress, reactButton, reactionsRow } from './reactions.js';
 import { canReact } from './reactions-pure.js';
 import { secretEl } from './secret.js';

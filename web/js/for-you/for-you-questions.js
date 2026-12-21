@@ -15,8 +15,8 @@ import { presetsPanel } from '../composer/presets-ui.js';
 import { bindMenu } from '../core/menu.js';
 import { PROGRESS_CHECK, placePresets } from '../composer/shortcuts-pure.js';
 import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, markRead, newPill, pin,
-  foldedSection } from '../thread.js';
-import { classifyThreads } from '../thread-sections-pure.js';
+  foldedSection } from '../threads/thread.js';
+import { classifyThreads } from '../threads/thread-sections-pure.js';
 import { openNewThread } from '../participants/participants.js';
 import { refNodes, rememberRefs, renderText } from '../messages/messages.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
@@ -27,7 +27,7 @@ import { threadHasWorking, threadWorkingState, threadHasBackgroundJob, threadBac
 import { workingDiamondLabel, backgroundJobLabel } from '../activity/activity-pure.js';
 import { forYouPill } from '../wakeups/wakeups-display.js';
 import { t } from '../i18n/i18n.js';
-import { stickAfterThreadResponse, pendingQuestionBelow } from '../question-bubble-pure.js';
+import { stickAfterThreadResponse, pendingQuestionBelow } from '../threads/question-bubble-pure.js';
 import {
   ptState, ptReadDraft, ptEraseDraft, ptSave, ptKey, ptRemaining, updateForYouBadge,
   forYouCorner, ageQuestion, excerptAge, authorHeader, authorSmall, doQuestionAuthor,

@@ -10,7 +10,7 @@
 import { $, navigate } from './core/core.js';
 import { getSceneCtx, graph } from './network-graph.js';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';
-import { hoverNeighborhood } from './neighborhood-pure.js';
+import { hoverNeighborhood } from './threads/neighborhood-pure.js';
 import { linkMaterial } from './network-links.js';
 import { oneProposeForOne } from './network-one-to-one.js';
 import { passes } from './network-sieve.js';

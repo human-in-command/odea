@@ -130,11 +130,11 @@ test('app.js and documents.js reference every lazy entry point via literal dynam
   const docsDyn = new Set(dynamicImports('documents.js'));
   assert.ok(docsDyn.has('documents-screen.js'), 'documents.js must lazy-load ./documents-screen.js');
   assert.equal(staticImports('documents.js').includes('documents-screen.js'), false);
-  assert.equal(staticImports('thread-list.js').includes('network.js'), false);
+  assert.equal(staticImports('threads/thread-list.js').includes('network.js'), false);
 });
 
 test('modified entry modules respect frozen size caps from architecture.test.mjs', () => {
   assert.ok(lineCount(readJs('app.js')) <= 1164, `app.js exceeded 1164 lines (${lineCount(readJs('app.js'))})`);
-  assert.ok(lineCount(readJs('thread-list.js')) <= 600, `thread-list.js exceeded 600 lines (${lineCount(readJs('thread-list.js'))})`);
+  assert.ok(lineCount(readJs('threads/thread-list.js')) <= 600, `thread-list.js exceeded 600 lines (${lineCount(readJs('threads/thread-list.js'))})`);
   assert.ok(lineCount(readJs('documents.js')) <= 839, `documents.js exceeded 839 lines (${lineCount(readJs('documents.js'))})`);
 });

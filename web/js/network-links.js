@@ -13,7 +13,7 @@ import { getNetworkLayers, threadLiveliness } from './network-view-state.js';
 import { LINK_OP, colorsHuman, colorsThread, paletteScene } from './network-palette.js';
 import { dashedIndex, g5LinkOpacity, g5LinkWidth, livelinessState, strokeTint, threadLineKind } from './network-pure.js';
 import { graph } from './network-graph.js';
-import { hasActiveSharing } from './share-pure.js';
+import { hasActiveSharing } from './threads/share-pure.js';
 import { humanThread } from './network-forces.js';
 import { linkShown } from './network-sieve.js';
 import { colorTemp, mix } from './network-render-kit.js';

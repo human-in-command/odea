@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const sharePath = fileURLToPath(new URL('../../web/js/share-pure.js', import.meta.url));
+const sharePath = fileURLToPath(new URL('../../web/js/threads/share-pure.js', import.meta.url));
 const g5Path = fileURLToPath(new URL('../../web/js/network-g5-pure.js', import.meta.url));
 const S = await import(sharePath);
 const G = await import(g5Path);

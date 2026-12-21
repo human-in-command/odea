@@ -13,7 +13,7 @@ import { FORCE_REPO, FORCE_TEAM, OFF_CENTER_REPO, repoEnvelope, repoGroups, repo
 import { graph } from './network-graph.js';
 import { radiusOf } from './network-sizes.js';
 import { rendered } from './network-renders.js';
-import { teamGroups } from './share-pure.js';
+import { teamGroups } from './threads/share-pure.js';
 import { getWindowHours } from './network-view-state.js';
 
 /**
