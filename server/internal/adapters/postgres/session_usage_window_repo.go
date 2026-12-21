@@ -174,29 +174,30 @@ func usageWindowBundleQuery() string {
 			       os.repo, os.adapter, os.tool_account_id, os.account_provider, os.account_label,
 			       os.billing_tier, os.model, os.reasoning, os.started_at, os.ended_at,
 			       os.context_used, os.context_max, os.nature,
-			       COALESCE(SUM(am.input_tokens), 0)::bigint AS in_tok,
-			       COALESCE(SUM(am.output_tokens), 0)::bigint AS out_tok,
-			       COALESCE(SUM(am.cache_read_tokens), 0)::bigint AS cr_tok,
-			       COALESCE(SUM(am.cache_write_tokens), 0)::bigint AS cw_tok,
+			       COALESCE(agg.in_tok, 0)::bigint AS in_tok,
+			       COALESCE(agg.out_tok, 0)::bigint AS out_tok,
+			       COALESCE(agg.cr_tok, 0)::bigint AS cr_tok,
+			       COALESCE(agg.cw_tok, 0)::bigint AS cw_tok,
 			       CASE WHEN os.tokens_at IS NOT NULL THEN (os.tokens_cache_write IS NOT NULL)
-			            ELSE (COUNT(am.cache_write_tokens) > 0) END AS cw_reported,
-			       COALESCE(SUM(am.requests), 0)::bigint AS req_total,
+			            ELSE (COALESCE(agg.cw_count, 0) > 0) END AS cw_reported,
+			       COALESCE(agg.req_total, 0)::bigint AS req_total,
 			       CASE WHEN os.tokens_at IS NOT NULL THEN (os.tokens_request_count IS NOT NULL)
-			            ELSE (COUNT(am.requests) > 0) END AS req_reported,
+			            ELSE (COALESCE(agg.req_count, 0) > 0) END AS req_reported,
 			       os.spawn_action_id, os.spawn_type, os.spawn_requester_handle,
 			       os.spawn_origin_thread_id, os.spawn_parameters,
 			       os.repository_id, os.repo_remote, os.repo_root, os.cwd, os.machine_id, os.agent_repo
 			FROM owner_sessions os
-			LEFT JOIN am_range am ON am.session_id = os.id AND am.minute >= $2
-			WHERE (os.ended_at IS NULL AND os.started_at < $3) OR am.session_id IS NOT NULL
-			GROUP BY os.id, os.code, os.role, os.agent_name, os.agent_type, os.machine_name,
-			         os.repo, os.adapter, os.tool_account_id, os.account_provider, os.account_label,
-			         os.billing_tier, os.model, os.reasoning, os.started_at, os.ended_at,
-			         os.context_used, os.context_max, os.nature,
-			         os.tokens_at, os.tokens_cache_write, os.tokens_request_count,
-			         os.spawn_action_id, os.spawn_type, os.spawn_requester_handle,
-			         os.spawn_origin_thread_id, os.spawn_parameters,
-			         os.repository_id, os.repo_remote, os.repo_root, os.cwd, os.machine_id, os.agent_repo
+			LEFT JOIN (
+				SELECT am.session_id,
+				       SUM(am.input_tokens) AS in_tok, SUM(am.output_tokens) AS out_tok,
+				       SUM(am.cache_read_tokens) AS cr_tok, SUM(am.cache_write_tokens) AS cw_tok,
+				       COUNT(am.cache_write_tokens) AS cw_count,
+				       SUM(am.requests) AS req_total, COUNT(am.requests) AS req_count
+				FROM am_range am
+				WHERE am.minute >= $2
+				GROUP BY am.session_id
+			) agg ON agg.session_id = os.id
+			WHERE (os.ended_at IS NULL AND os.started_at < $3) OR agg.session_id IS NOT NULL
 		)
 		SELECT 'session'::text,
 		       id, code, role, agent_name, agent_type, machine_name, repo, adapter,
