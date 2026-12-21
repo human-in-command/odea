@@ -685,6 +685,31 @@ cas('Machines screen: no opacity below 1 on text (#view-postes, .inv-, .dp-)', (
   assert.deepEqual(offenders, [], 'text keeps full opacity: use color: var(--muted) and a non-colour cue');
 });
 
+cas('every session list stacks on a phone, so no "⋯" falls outside the screen', () => {
+  const out = [];
+  const stack = [];
+  let buf = '';
+  for (const ch of readFileSync(path.join(STATIC, 'css/sessions.css'), 'utf8')) {
+    if (ch === '{') { stack.push(buf.trim()); buf = ''; }
+    else if (ch === '}') {
+      const selector = stack.pop();
+      if (selector) out.push({ selector, body: buf, context: stack.join(' ') });
+      buf = '';
+    } else buf += ch;
+  }
+  const phone = (b) => /max-width:\s*640px/.test(b.context);
+  const selectors = (b) => b.selector.split(',').map((x) => x.replace(/\s+/g, ' ').trim());
+  const blocks = out.filter((b) => b.selector.includes('.ss-l') && /grid-template-columns/.test(b.body));
+  const desktop = blocks.filter((b) => !phone(b));
+  const stacked = new Set(blocks.filter(phone).flatMap(selectors));
+  assert.ok(desktop.length >= 3, 'the desktop lists of sessions');
+  for (const b of desktop) {
+    for (const sel of selectors(b)) {
+      assert.ok(stacked.has(sel), `${sel} keeps its desktop columns on a phone`);
+    }
+  }
+});
+
 // The contrast table, for the report: node tests/front/theme.test.mjs --rapport
 if (process.argv.includes('--rapport')) {
   for (const [nom, j] of TOUTES_PALETTES) {
