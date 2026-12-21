@@ -4,15 +4,15 @@
 // CSS color hygiene, and FR/EN i18n parity.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/teams-screen-redesign.test.mjs
+//   node --test tests/front/people/teams-screen-redesign.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
-const P = await import(STATIC + 'js/people-pure.js');
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+const P = await import(STATIC + 'js/people/people-pure.js');
 const { setAppLanguage, tn, tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
 
 test('normalizePeopleTab defaults to teams and accepts members', () => {
@@ -114,7 +114,7 @@ test('availableInviteRoles includes member, admin, guest and gates owner to owne
 });
 
 test('people.js wires the loans in the team Manage drawer and the 2-tab progressive disclosure', () => {
-  const js = ['js/people.js', 'js/people-members.js', 'js/people-ui.js']
+  const js = ['js/people/people.js', 'js/people/people-members.js', 'js/people/people-ui.js']
     .map((p) => readFileSync(STATIC + p, 'utf8')).join('\n');
   // The loans: read once for the screen (never once per team), drawn in the Manage drawer,
   // which opens to whoever lent an agent to the team — the old cards stay gone.

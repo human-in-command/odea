@@ -378,7 +378,7 @@ async function start() {
 function arrival(code, connected) {
   auth.lock.hidden = true;
   appEl.hidden = true;
-  void import('./people.js').then((m) => m.openInvitation(code, connected, (r) => {
+  void import('./people/people.js').then((m) => m.openInvitation(code, connected, (r) => {
     navigate('/people');
     showApp(r.new_user ? { platform_admin: false } : null);
   }, () => { if (connected) showApp(connected); else auth.showLock(tp('lock.enter_code')); }));
