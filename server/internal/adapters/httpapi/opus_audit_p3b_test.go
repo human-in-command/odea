@@ -17,9 +17,11 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 )
 
 func TestOpusAuditP3BFixesIntegration(t *testing.T) {
@@ -46,7 +48,17 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 		t.Fatalf("secret key ring: %v", err)
 	}
 
-	authSvc := app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machineRepo,
+		SessionsLookup: sessionRepo,
+		Gateways:       gatewayRepo,
+	}, clk)
 	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
 	machineSvc := app.NewMachineService(machineRepo)
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
@@ -317,7 +329,7 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 
 	// 1. ActorMachine and ActorSession MUST NOT inherit PlatformAdmin even when owner is platform_admin.
 	t.Run("MachineAndSessionNeverInheritPlatformAdmin", func(t *testing.T) {
-		opActor, err := authSvc.ResolveActor(ctx, app.NewAuthCredentials("", "", user1UITok, true, "", "127.0.0.1", "test"))
+		opActor, err := authSvc.ResolveActor(ctx, authports.NewAuthCredentials("", "", user1UITok, true, "", "127.0.0.1", "test"))
 		if err != nil {
 			t.Fatalf("auth operator: %v", err)
 		}
@@ -325,7 +337,7 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 			t.Fatalf("expected operator with PlatformAdmin=true, got kind=%s admin=%v", opActor.Kind, opActor.PlatformAdmin)
 		}
 
-		machActor, err := authSvc.ResolveActor(ctx, app.NewAuthCredentials(mach1Tok, "", "", false, "", "127.0.0.1", "test"))
+		machActor, err := authSvc.ResolveActor(ctx, authports.NewAuthCredentials(mach1Tok, "", "", false, "", "127.0.0.1", "test"))
 		if err != nil {
 			t.Fatalf("auth machine: %v", err)
 		}
@@ -336,7 +348,7 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 			t.Fatalf("ActorMachine must have PlatformAdmin=false even for platform_admin owner")
 		}
 
-		sessActor, err := authSvc.ResolveActor(ctx, app.NewAuthCredentials(mach1Tok, "a1b2c", "", false, "", "127.0.0.1", "test"))
+		sessActor, err := authSvc.ResolveActor(ctx, authports.NewAuthCredentials(mach1Tok, "a1b2c", "", false, "", "127.0.0.1", "test"))
 		if err != nil {
 			t.Fatalf("auth session: %v", err)
 		}

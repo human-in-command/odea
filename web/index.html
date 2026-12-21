@@ -154,7 +154,7 @@
       <button class="tab" type="button" data-view="consommation"><span class="long">Consommation</span><span class="short">Conso.</span></button>
       <!-- All sessions, to end them by hand. -->
       <button class="tab" type="button" data-view="sessions">Sessions</button>
-      <!-- Subscriptions: the tool accounts and their plans (js/subscriptions.js); the credits
+      <!-- Subscriptions: the tool accounts and their plans (js/subscriptions/subscriptions.js); the credits
            ribbon above leads there. -->
       <button class="tab" type="button" data-view="abonnements">Abonnements</button>
       <!-- The platform administration console (js/admin-console.js): shown only to the
@@ -193,7 +193,7 @@
       <div class="act-pop" id="activite-pop" role="dialog" aria-label="Activité maintenant" hidden></div>
     </div>
     <!-- The automatic handoff above a context threshold: the state (on/off) and the threshold;
-         clicking opens the switch and the threshold choice. Rendered by js/auto-handoff.js
+         clicking opens the switch and the threshold choice. Rendered by js/sessions/auto-handoff.js
          (GET/PUT /api/v3/ui/settings/auto-handoff). -->
     <!-- Dynamic space filter: one pill in the relay's style showing the active space
          (All by default); clicking opens the exclusive space choices loaded from
@@ -319,13 +319,13 @@
     <!-- "Consumption" (a separate menu entry): rendered by js/usage/usage.js. -->
     <section class="view" id="view-consommation" aria-label="Consommation"></section>
 
-    <!-- "Sessions": rendered by js/sessions.js. -->
+    <!-- "Sessions": rendered by js/sessions/sessions.js. -->
     <section class="view" id="view-sessions" aria-label="Sessions"></section>
 
     <!-- "Projects": rendered by js/projects/repositories.js. -->
     <section class="view" id="view-depots" aria-label="Projets"></section>
 
-    <!-- "Subscriptions": rendered by js/subscriptions.js. -->
+    <!-- "Subscriptions": rendered by js/subscriptions/subscriptions.js. -->
     <section class="view" id="view-abonnements" aria-label="Abonnements"></section>
 
     <!-- "Administration": the cloisonned platform console (js/admin-console.js) — system

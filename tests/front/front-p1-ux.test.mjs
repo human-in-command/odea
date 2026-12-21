@@ -124,7 +124,7 @@ test('the new scroll and arbitration keys exist in both catalogs', () => {
 });
 
 test('sessions: Work first, then Idle, then To end — in the columns and in STATES', () => {
-  const src = [read('js/sessions.js'), read('js/sessions-cards.js')].join('\n');
+  const src = [read('js/sessions/sessions.js'), read('js/sessions/sessions-cards.js')].join('\n');
   assert.match(src, /const STATES = \[\['', 'ss\.all'\], \['travail', 'ss\.col_work'\], \['veille', 'ss\.col_idle'\], \['nettoyer', 'ss\.col_end'\]\];/);
   const columns = src.slice(src.indexOf('function columns(rank)'), src.indexOf('function column('));
   const at = (name) => columns.indexOf(`${name}: ()`);
@@ -133,7 +133,7 @@ test('sessions: Work first, then Idle, then To end — in the columns and in STA
 });
 
 test('sessions: Sort/View toggles ride in the top bar, state chips lead the list view only', () => {
-  const src = read('js/sessions.js');
+  const src = read('js/sessions/sessions.js');
   assert.match(src, /inOpen \? \[h\('div', \{ class: 'ss-layout' \}/);
   assert.match(src, /lead: counts && openView === 'liste' \? choiceChips\(STATES/);
   // Tabs and Sort/View toggles share one .ss-controls row (Bar 1 stays compact), and
@@ -162,7 +162,7 @@ test('ribbon: the strip is wrapped, its buttons and fade marks follow the real o
 });
 
 test('subscriptions: ribbon order everywhere, one segmented selector, the three endpoints kept', () => {
-  const src = [read('js/subscriptions.js'), read('js/subscriptions-drawer.js')].join('\n');
+  const src = [read('js/subscriptions/subscriptions.js'), read('js/subscriptions/subscriptions-drawer.js')].join('\n');
   assert.match(src, /const accounts = orderSubscriptionAccounts\(shownAccounts\(mergedAccounts\)\);/);
   assert.match(src, /levelSummaryTable\(accounts, view/);
   assert.match(src, /accountArbitrationMode\(c\)/);

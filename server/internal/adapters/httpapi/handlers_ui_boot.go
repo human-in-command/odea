@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	authhttp "odea/server/internal/adapters/httpapi/auth"
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -72,7 +73,7 @@ func (rt *Router) handleUISession(w http.ResponseWriter, r *http.Request) {
 			ShortCode:     st.ShortCode,
 		}
 	}
-	hasPasskeys := rt.passkeysAvailable(r)
+	hasPasskeys := authhttp.PasskeysAvailable(r, rt.deps.PasskeyRPID)
 	if hasPasskeys && rt.deps.UI != nil {
 		if ok, err := rt.deps.UI.HasPasskeyFactors(r.Context()); err == nil {
 			hasPasskeys = ok

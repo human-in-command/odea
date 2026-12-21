@@ -12,9 +12,9 @@ import { $, $$, sessionAddress, ago, api, appendAll, clear, errorBox, fmtHM, h, 
   humanAgent, doSessionName, statePill, span } from './core/core.js';
 import { PROGRESS_CHECK } from './composer/shortcuts-pure.js';
 import { gauge } from './participants/participants.js';
-import { ALERT_THRESHOLD } from './sessions-pure.js';
+import { ALERT_THRESHOLD } from './sessions/sessions-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
-import { handoffDate, abandonLine, handoffTitle, handoffMetaLine } from './handoff-pure.js';
+import { handoffDate, abandonLine, handoffTitle, handoffMetaLine } from './sessions/handoff-pure.js';
 import { reconnectState, reconnectPaintKey } from './for-you-pure.js';
 import { isRequest, minutesLeft, threadInstruction } from './permission-pure.js';
 import { requestActions } from './thread-permission.js';

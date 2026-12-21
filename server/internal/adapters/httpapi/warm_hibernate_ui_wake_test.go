@@ -16,6 +16,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
@@ -45,7 +46,17 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 	uiRepo := postgres.NewUIRepo(pool)
 	eph := postgres.NewEphemeralStore(pool, clk)
 
-	authSvc := app.NewAuthService(tx, authRepo, machRepo, sessRepo, gwRepo, clk)
+	authSvc := authapp.NewService(tx, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machRepo,
+		SessionsLookup: sessRepo,
+		Gateways:       gwRepo,
+	}, clk)
 	enrSvc := app.NewEnrollmentService(tx, authRepo, machRepo, clk)
 	machSvc := app.NewMachineService(machRepo)
 	sessSvc := app.NewSessionService(tx, sessRepo, eph, clk, "test-hib-ui")
@@ -303,7 +314,17 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 		t.Fatalf("secret keys: %v", err)
 	}
 
-	authSvc := app.NewAuthService(tx, authRepo, machRepo, sessRepo, gwRepo, clk)
+	authSvc := authapp.NewService(tx, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machRepo,
+		SessionsLookup: sessRepo,
+		Gateways:       gwRepo,
+	}, clk)
 	enrSvc := app.NewEnrollmentService(tx, authRepo, machRepo, clk)
 	machSvc := app.NewMachineService(machRepo)
 	sessSvc := app.NewSessionService(tx, sessRepo, eph, clk, "test-hib-file")

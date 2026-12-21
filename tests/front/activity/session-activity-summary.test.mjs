@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const js = (nom) => fileURLToPath(new URL(`../../../web/js/${nom}`, import.meta.url));
 let A; let P;
-try { A = await import(js('activity/activity-pure.js')); P = await import(js('sessions-pure.js')); } catch (e) {
+try { A = await import(js('activity/activity-pure.js')); P = await import(js('sessions/sessions-pure.js')); } catch (e) {
   console.error(`FAIL: ${e.message}`); process.exit(1);
 }
 

@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
-	"odea/shared/apiv3"
 )
 
 func (rt *Router) registerUIRoutes() {
@@ -29,8 +28,6 @@ func (rt *Router) registerUIRoutes() {
 	rt.mux.HandleFunc("GET /api/v3/ui/settings/auto-handoff", rt.handleUIAutoHandoffSettings)
 	rt.mux.HandleFunc("PUT /api/v3/ui/settings/auto-handoff", rt.handleSetUIAutoHandoffSettings)
 	rt.mux.HandleFunc("GET /api/v3/admin/enrollments", rt.handleAdminListEnrollments)
-	// Cloisonned /admin console overview (strictly sealed to the platform admin).
-	rt.mux.HandleFunc("GET /api/v3/admin/overview", rt.handleAdminConsoleOverview)
 	rt.mux.HandleFunc("GET /api/v3/admin/presets", rt.handleAdminListPresets)
 	rt.mux.HandleFunc("POST /api/v3/admin/presets", rt.handleAdminCreatePreset)
 	rt.mux.HandleFunc("PATCH /api/v3/admin/presets/{preset_id}", rt.handleAdminPatchPreset)
@@ -83,22 +80,7 @@ func (rt *Router) registerUIRoutes() {
 }
 
 func (rt *Router) requireUIOperator(r *http.Request) (domain.Actor, error) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	if !actor.IsAuthenticated() {
-		return domain.Actor{}, domain.Unauthorized(
-			apiv3.CodeMissingToken,
-			"Authentication is required for UI endpoints.",
-			"Sign in via POST /api/v3/ui/login.",
-		)
-	}
-	if actor.Kind == domain.ActorOperator && actor.UserID > 0 {
-		return actor, nil
-	}
-	return domain.Actor{}, domain.Forbidden(
-		apiv3.CodeNotOperator,
-		"Human interface authentication is required for this endpoint.",
-		"Authenticate with an interface session cookie.",
-	)
+	return httpx.RequireUIOperator(r)
 }
 
 func (rt *Router) handleSelfDoc(w http.ResponseWriter, _ *http.Request) {

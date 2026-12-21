@@ -9,7 +9,6 @@ import (
 var (
 	_ ports.SessionCapabilitiesRepository = (*welcomeMockSessionRepo)(nil)
 	_ ports.SessionCapabilitiesRepository = (*lot1aSessionRepo)(nil)
-	_ ports.SessionCapabilitiesRepository = (*sessionRefStubRepo)(nil)
 	_ ports.SessionCapabilitiesRepository = (*stubSessionRepo)(nil)
 	_ ports.SessionCapabilitiesRepository = (*turnFailureSessions)(nil)
 )
@@ -55,28 +54,6 @@ func (r *lot1aSessionRepo) ListToolAccountQuotas(context.Context, int64) ([]port
 }
 
 func (r *lot1aSessionRepo) ListSessionLaunchedActions(context.Context, int64) ([]ports.SessionLaunchedActionRow, error) {
-	return nil, nil
-}
-
-// --- *sessionRefStubRepo ---
-
-func (r *sessionRefStubRepo) GetSessionCapabilitiesRow(context.Context, int64) (ports.SessionCapabilitiesRow, error) {
-	return ports.SessionCapabilitiesRow{}, nil
-}
-
-func (r *sessionRefStubRepo) ResolveSessionToolAccount(context.Context, *int64, int64, string) (ports.SessionToolAccountSummary, bool, error) {
-	return ports.SessionToolAccountSummary{}, false, nil
-}
-
-func (r *sessionRefStubRepo) ListInstallationDeclaredModelsRaw(context.Context, int64) ([]ports.InstallationDeclaredModelsRow, error) {
-	return nil, nil
-}
-
-func (r *sessionRefStubRepo) ListToolAccountQuotas(context.Context, int64) ([]ports.SessionQuotaRow, error) {
-	return nil, nil
-}
-
-func (r *sessionRefStubRepo) ListSessionLaunchedActions(context.Context, int64) ([]ports.SessionLaunchedActionRow, error) {
 	return nil, nil
 }
 

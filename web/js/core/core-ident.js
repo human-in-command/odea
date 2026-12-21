@@ -9,7 +9,7 @@
 import { h } from './core-dom.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { createTints, LIGHT_BACKGROUNDS, DARK_BACKGROUNDS, sessionFold } from './tints-pure.js';
-import { displayName } from '../sessions-pure.js';
+import { displayName } from '../sessions/sessions-pure.js';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from '../participants/agent-name-pure.js';
 import { OUTILS as TOOLS } from './outils.js';
 

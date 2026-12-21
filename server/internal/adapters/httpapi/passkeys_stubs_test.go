@@ -5,13 +5,13 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 )
 
-var _ ports.PasskeyRepository = (*fakeAuthRepo)(nil)
+var _ authports.Passkeys = (*fakeAuthRepo)(nil)
 
-func (f *fakeAuthRepo) GetPasskeyFactorByCredentialID(context.Context, string) (ports.PasskeyLoginFactor, error) {
-	return ports.PasskeyLoginFactor{}, domain.ErrNotFound
+func (f *fakeAuthRepo) GetPasskeyFactorByCredentialID(context.Context, string) (authports.PasskeyLoginFactor, error) {
+	return authports.PasskeyLoginFactor{}, domain.ErrNotFound
 }
 
 func (f *fakeAuthRepo) UpdatePasskeyFactorUsage(context.Context, int64, []byte, time.Time) error {
@@ -42,7 +42,7 @@ func (f *fakeAuthRepo) DeletePasskeyFactor(context.Context, int64, int64) (*stri
 	return nil, domain.ErrNotFound
 }
 
-func (f *fakeAuthRepo) InsertAuthFactorAlert(context.Context, ports.AuthFactorAlertParams) error {
+func (f *fakeAuthRepo) InsertAuthFactorAlert(context.Context, authports.AuthFactorAlertParams) error {
 	return nil
 }
 

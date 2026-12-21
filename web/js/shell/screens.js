@@ -15,7 +15,7 @@ import { tn } from '../i18n/i18n-pure.js';
 import { refreshForYou } from '../for-you.js';
 import { loadThreads, refreshThreads } from '../thread-list.js';
 import { loadMachineScreen } from '../machines.js';
-import { loadSubscriptions } from '../subscriptions.js';
+import { loadSubscriptions } from '../subscriptions/subscriptions.js';
 import { measureRenderedView } from '../core/telemetry.js';
 
 const POLL_DELAY = { delaiMs: POLL_DELAY_MS };
@@ -173,7 +173,7 @@ export const SCREEN_LOADERS = {
   postes: ({ opts }) => loadMachineScreen(opts),
   abonnements: ({ opts }) => loadSubscriptions(opts),
   depots: ({ opts }) => loadProjects(opts),
-  sessions: ({ full, opts }) => import('../sessions.js').then((m) => m.loadSessions(full, opts)),
+  sessions: ({ full, opts }) => import('../sessions/sessions.js').then((m) => m.loadSessions(full, opts)),
   consommation: ({ full, opts }) => import('../usage/usage.js').then((m) => m.loadUsage(full, opts)),
   personnes: ({ opts }) => import('../people/people.js').then((m) => m.loadPeople(opts)),
   connexions: ({ opts }) => import('../admin.js').then((m) => m.loadLogins(opts)),

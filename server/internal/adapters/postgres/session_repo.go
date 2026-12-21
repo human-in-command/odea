@@ -15,6 +15,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 	"odea/shared/apiv3"
 )
 
@@ -23,7 +24,10 @@ type SessionRepo struct {
 	pool *pgxpool.Pool
 }
 
-var _ ports.SessionRepository = (*SessionRepo)(nil)
+var (
+	_ ports.SessionRepository = (*SessionRepo)(nil)
+	_ authports.SessionLookup = (*SessionRepo)(nil)
+)
 
 // NewSessionRepo creates a SessionRepo bound to pool.
 func NewSessionRepo(pool *pgxpool.Pool) *SessionRepo {

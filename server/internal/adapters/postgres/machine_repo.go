@@ -12,6 +12,7 @@ import (
 	"odea/server/internal/adapters/machinereturn"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 	"odea/shared/apiv3"
 )
 
@@ -25,6 +26,7 @@ var (
 	_ ports.MachineTokenOverlapChecker   = (*MachineRepo)(nil)
 	_ ports.EnrollmentApprovalRepository = (*MachineRepo)(nil)
 	_ ports.MachineLifecycleRepository   = (*MachineRepo)(nil)
+	_ authports.MachineTokenStore        = (*MachineRepo)(nil)
 )
 
 // NewMachineRepo creates a MachineRepo bound to pool.

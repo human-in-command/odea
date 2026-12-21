@@ -7,35 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// AuthRepository manages durable user accounts, organizations, authentication
-// factors, and web interface sessions.
-type AuthRepository interface {
-	EmailAuthRepository
-	PasskeyRepository
-	AdminTelemetryRepository
-	AdminRefusalsRepository
-	CountUsers(ctx context.Context) (int64, error)
-	CreateUser(ctx context.Context, u domain.User) (domain.User, error)
-	GetUserByID(ctx context.Context, id int64) (domain.User, error)
-	GetUserByLogin(ctx context.Context, login string) (domain.User, error)
-	GetSoleActiveUser(ctx context.Context) (domain.User, error)
-	CreateOrganization(ctx context.Context, name string) (domain.Organization, error)
-	CreateMembership(ctx context.Context, orgID, userID int64, role string) error
-	CreateTeam(ctx context.Context, orgID int64, name string, isDefault bool) (domain.Team, error)
-	AddTeamMember(ctx context.Context, teamID, userID int64) error
-	UpsertCodeAuthFactor(ctx context.Context, userID int64, data []byte) error
-	GetCodeAuthFactor(ctx context.Context, userID int64) ([]byte, error)
-	CreateUISession(ctx context.Context, sess domain.UISession) error
-	GetUISessionByTokenHash(ctx context.Context, tokenHash string) (domain.UISession, domain.User, error)
-	DeleteUISessionByTokenHash(ctx context.Context, tokenHash string) error
-	RecordUILogin(ctx context.Context, userID *int64, ok bool, ip, origin, browser, method string) error
-}
-
-// EmailAuthRepository extends AuthRepository with case-insensitive email lookup.
-type EmailAuthRepository interface {
-	GetUserByEmail(ctx context.Context, email string) (domain.User, error)
-}
-
 // MachineTokenOverlapChecker verifies whether a machine or a specific successor
 // token is still active during bearer token rotation overlap checks.
 type MachineTokenOverlapChecker interface {

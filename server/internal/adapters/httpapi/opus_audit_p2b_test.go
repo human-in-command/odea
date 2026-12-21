@@ -20,11 +20,12 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
 
-func newP2BTestEnv(t *testing.T) (*httptest.Server, *ports.FakeClock, func(string, string, any, map[string]string) (*http.Response, map[string]any), *postgres.AuthRepo, *app.AuthService, *postgres.EphemeralStore, *httpapi.Dependencies, *pgxpool.Pool) {
+func newP2BTestEnv(t *testing.T) (*httptest.Server, *ports.FakeClock, func(string, string, any, map[string]string) (*http.Response, map[string]any), *postgres.AuthRepo, *authapp.Service, *postgres.EphemeralStore, *httpapi.Dependencies, *pgxpool.Pool) {
 	t.Helper()
 	pool := startParityPG(t)
 	clk := ports.NewFakeClock(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC))
@@ -49,7 +50,17 @@ func newP2BTestEnv(t *testing.T) (*httptest.Server, *ports.FakeClock, func(strin
 		t.Fatalf("secret key ring: %v", err)
 	}
 
-	authSvc := app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machineRepo,
+		SessionsLookup: sessionRepo,
+		Gateways:       gatewayRepo,
+	}, clk)
 	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
 	machineSvc := app.NewMachineService(machineRepo)
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")

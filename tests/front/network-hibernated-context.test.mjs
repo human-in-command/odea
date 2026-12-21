@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { sceneSource } from './network-scene-source.mjs';
-import { liveContextMetrics } from '../../web/js/warm-hibernate-pure.js';
+import { liveContextMetrics } from '../../web/js/sessions/warm-hibernate-pure.js';
 
 const metrics = { percent: 92, model: 'm' };
 

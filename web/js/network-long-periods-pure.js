@@ -6,7 +6,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { isHibernatedSession } from './warm-hibernate-pure.js';
+import { isHibernatedSession } from './sessions/warm-hibernate-pure.js';
 
 // -- long periods -------------------------------------------------------------------
 //

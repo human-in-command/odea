@@ -32,7 +32,7 @@
 
 import { tp } from './i18n/i18n-pure.js';
 import { initials } from './core/formats-pure.js';
-import { displayName } from './sessions-pure.js';
+import { displayName } from './sessions/sessions-pure.js';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from './participants/agent-name-pure.js';
 export { initials };
 import { carrierSummary } from './attachments/attachments-pure.js';

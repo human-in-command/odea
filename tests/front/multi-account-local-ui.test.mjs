@@ -41,8 +41,8 @@ test('formatAgentAddress formats tool and subscription cleanly for 3D Network vi
 });
 
 test('subscriptions.js, network.js and network-scene.js wire #466 controls and agent address', () => {
-  const subs = [readFileSync(STATIC + 'js/subscriptions.js', 'utf8'),
-    readFileSync(STATIC + 'js/subscriptions-drawer.js', 'utf8')].join('\n');
+  const subs = [readFileSync(STATIC + 'js/subscriptions/subscriptions.js', 'utf8'),
+    readFileSync(STATIC + 'js/subscriptions/subscriptions-drawer.js', 'utf8')].join('\n');
   assert.match(subs, /\/api\/v3\/ui\/tool-accounts\/\$\{c\.id\}\/preferred-tool/);
   assert.match(subs, /\/api\/v3\/ui\/tool-accounts\/\$\{c\.id\}\/auto-pick/);
   assert.match(subs, /\/api\/v3\/ui\/tool-accounts'/);

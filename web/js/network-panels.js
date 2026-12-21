@@ -24,11 +24,11 @@ import { formatAgentAddress } from './participants/agent-address-pure.js';
 import {
   threadAAddStrip, handoffNoteStrip, handoffStrip, renameStrip, terminateStrip, menuButton,
   canEndEffect, endEffect, openThreads, sessionItems, readSessions, forgetSessions, endText,
-} from './session-actions.js';
+} from './sessions/session-actions.js';
 import { agentColor, fmtNum } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
-import { hibernatedBadge, showsHibernatedBadge } from './warm-hibernate-pure.js';
-import { sessionAnswerLine } from './session-answer-pure.js';
+import { hibernatedBadge, showsHibernatedBadge } from './sessions/warm-hibernate-pure.js';
+import { sessionAnswerLine } from './sessions/session-answer-pure.js';
 
 const NS_SVG = 'http://www.w3.org/2000/svg';
 
