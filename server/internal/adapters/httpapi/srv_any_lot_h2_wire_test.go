@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
+	projectshttp "odea/server/internal/adapters/httpapi/projects"
 	"odea/server/internal/domain"
 )
 
@@ -238,7 +240,7 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 	t.Run("ProjectStatus DriftKind RepositoryAlertKind PreflightIssueKind MachineKind SheetAuthorKind ThreadSheetState", func(t *testing.T) {
 		empty := ""
 		now := time.Date(2026, 12, 20, 1, 2, 3, 0, time.UTC)
-		sv := sheetVersionToJSON(domain.RepositorySheetVersion{
+		sv := projectshttp.SheetVersionToJSON(domain.RepositorySheetVersion{
 			ID: 1, RepositoryID: 2, Version: 3, Title: "t", Mission: "m", Purpose: "p",
 			WhatToAsk: []string{}, Responsibilities: "r", OutOfScope: []string{},
 			Status: "legacy_project_status", AuthorKind: "legacy_author_kind",
@@ -262,7 +264,7 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 			t.Fatalf("expected absent author_machine when nil, got %s", bSV)
 		}
 
-		drift := driftJSON{
+		drift := httpx.DriftJSON{
 			ID: 1, RepositoryID: 2, MachineID: 3, Machine: "m", Fingerprint: "fp",
 			Kind: domain.DriftKind("legacy_drift"), Subject: "s", Summary: "sum",
 			Details: json.RawMessage(`{}`), DetectedAt: "2026-12-20T00:00:00Z",
@@ -292,7 +294,7 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 
 		alert := forYouProjectAlertJSON{
 			ID: 1, RepositoryID: 2, RepositoryKey: "k", RepositoryName: "n", DisplayName: "d",
-			Kind: domain.RepositoryAlertKind("legacy_alert"), Diff: []sheetDiffEntryJSON{},
+			Kind: domain.RepositoryAlertKind("legacy_alert"), Diff: []httpx.SheetDiffEntryJSON{},
 			ActorLabel: "a", Reason: "r", CreatedAt: "2026-12-20T00:00:00Z",
 		}
 		bAlert, _ := json.Marshal(alert)
@@ -305,7 +307,7 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 			t.Fatalf("expected null base_version, got %s", bAlert)
 		}
 
-		mach := machineJSON{ID: 1, Name: "m", Kind: domain.MachineKind("legacy_mach"), Online: true}
+		mach := httpx.MachineJSON{ID: 1, Name: "m", Kind: domain.MachineKind("legacy_mach"), Online: true}
 		oldMach := struct {
 			ID     int64  `json:"id"`
 			Name   string `json:"name"`
@@ -314,7 +316,7 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 		}{ID: 1, Name: "m", Kind: "legacy_mach", Online: true}
 		assertRawParity(t, "machineJSON", mach, oldMach)
 
-		ts := threadSheetVisibilityPayload{
+		ts := httpx.ThreadSheetVisibilityPayload{
 			ThreadID: 1, RepositoryID: 2, State: domain.ThreadSheetState("legacy_ts"),
 			DecidedAt: "2026-12-20T00:00:00Z", DecidedBy: "u",
 		}

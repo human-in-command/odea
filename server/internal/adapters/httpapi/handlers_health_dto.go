@@ -10,6 +10,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	incidentshttp "odea/server/internal/adapters/httpapi/incidents"
+	projectshttp "odea/server/internal/adapters/httpapi/projects"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -184,7 +185,11 @@ func (rt *Router) registerRoutes() {
 	rt.registerMessagingRoutes()
 	rt.registerContentRoutes()
 	rt.registerOrchestrationRoutes()
-	rt.registerProjectRoutes()
+	var projectUsers projectshttp.UserDisplayNameLookup
+	if rt.deps.Sessions != nil {
+		projectUsers = rt.deps.Sessions
+	}
+	projectshttp.Register(rt.mux, rt.deps.Projects, rt.reads(), projectUsers, rt.deps.Logger)
 	rt.registerUIRoutes()
 	rt.registerUIActionRoutes()
 	rt.registerPasskeyRoutes()

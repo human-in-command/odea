@@ -11,6 +11,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	incidentsapp "odea/server/internal/app/incidents"
+	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -35,7 +36,7 @@ type Dependencies struct {
 	Messaging        *app.MessagingService
 	Content          *app.ContentService
 	Orchestration    *app.OrchestrationService
-	Projects         *app.ProjectsService
+	Projects         *projectsapp.Service
 	UI               *app.UIService
 	Incidents        *incidentsapp.Service
 	Conduct          ports.ConductRepository
@@ -410,4 +411,15 @@ func extractCredentials(r *http.Request) app.AuthCredentials {
 
 func readInterfaceCookie(r *http.Request) string {
 	return httpx.ReadInterfaceCookie(r, isPublicOrigin)
+}
+
+func (rt *Router) lookupHumanDisplayName(ctx context.Context, userID int64) string {
+	if rt.deps.Sessions == nil || userID <= 0 {
+		return ""
+	}
+	name, err := rt.deps.Sessions.GetUserDisplayName(ctx, userID)
+	if err != nil {
+		return ""
+	}
+	return name
 }

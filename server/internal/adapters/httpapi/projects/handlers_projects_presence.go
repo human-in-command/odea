@@ -1,4 +1,4 @@
-package httpapi
+package projects
 
 import (
 	"encoding/json"
@@ -9,19 +9,19 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
-func (rt *Router) handleWritePresence(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleWritePresence(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	machine := strings.TrimSpace(r.PathValue("machine"))
@@ -30,25 +30,25 @@ func (rt *Router) handleWritePresence(w http.ResponseWriter, r *http.Request) {
 		Role string `json:"role"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	view, err := rt.deps.Projects.WritePresence(r.Context(), actor, repoID, machine, body.Path, body.Role)
+	view, err := h.svc.WritePresence(r.Context(), actor, repoID, machine, body.Path, body.Role)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, h.enrichProjectItemJSON(r.Context(), view, true))
 }
 
-func (rt *Router) handleWriteMeasuredPresence(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleWriteMeasuredPresence(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	machine := strings.TrimSpace(r.PathValue("machine"))
@@ -62,7 +62,7 @@ func (rt *Router) handleWriteMeasuredPresence(w http.ResponseWriter, r *http.Req
 		MeasuredAt    string   `json:"measured_at"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	ports := make([]string, 0, len(body.Ports))
@@ -73,7 +73,7 @@ func (rt *Router) handleWriteMeasuredPresence(w http.ResponseWriter, r *http.Req
 		case float64:
 			ports = append(ports, strconv.FormatInt(int64(v), 10))
 		default:
-			httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+			httpx.WriteError(w, r, h.logger, domain.InvalidInput(
 				apiv3.CodeInvalidField,
 				fmt.Sprintf("ports[%d] must be a string or integer.", i),
 				"Provide port numbers as integers or strings.",
@@ -81,7 +81,7 @@ func (rt *Router) handleWriteMeasuredPresence(w http.ResponseWriter, r *http.Req
 			return
 		}
 	}
-	view, err := rt.deps.Projects.WriteMeasuredPresence(r.Context(), actor, repoID, machine, app.MeasuredPresenceInput{
+	view, err := h.svc.WriteMeasuredPresence(r.Context(), actor, repoID, machine, projectsapp.MeasuredPresenceInput{
 		SystemdUnits:  body.SystemdUnits,
 		Timers:        body.Timers,
 		K3sNamespaces: body.K3sNamespaces,
@@ -91,14 +91,14 @@ func (rt *Router) handleWriteMeasuredPresence(w http.ResponseWriter, r *http.Req
 		MeasuredAt:    body.MeasuredAt,
 	})
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, h.enrichProjectItemJSON(r.Context(), view, true))
 }
 
-func (rt *Router) handlePushDrifts(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handlePushDrifts(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
@@ -118,7 +118,7 @@ func (rt *Router) handlePushDrifts(w http.ResponseWriter, r *http.Request) {
 		} `json:"drifts"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	inputs := make([]domain.DriftInput, 0, len(body.Drifts))
@@ -136,7 +136,7 @@ func (rt *Router) handlePushDrifts(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(d.Details) > 0 {
 			if err := json.Unmarshal(d.Details, &input.Details); err != nil {
-				httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+				httpx.WriteError(w, r, h.logger, domain.InvalidInput(
 					apiv3.CodeInvalidField,
 					"Request body is not valid JSON.",
 					"Send a valid JSON object matching the API contract.",
@@ -146,31 +146,31 @@ func (rt *Router) handlePushDrifts(w http.ResponseWriter, r *http.Request) {
 		}
 		inputs = append(inputs, input)
 	}
-	res, err := rt.deps.Projects.PushDrifts(r.Context(), actor, app.PushDriftsInput{
+	res, err := h.svc.PushDrifts(r.Context(), actor, projectsapp.PushDriftsInput{
 		Machine: body.Machine,
 		Drifts:  inputs,
 	})
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	items := make([]pushDriftsItem, 0, len(res.Items))
+	items := make([]httpx.PushDriftsItem, 0, len(res.Items))
 	for _, it := range res.Items {
 		if it.Drift != nil {
-			items = append(items, driftPushItemJSON{
-				driftJSON:   driftToJSON(*it.Drift),
+			items = append(items, httpx.DriftPushItemJSON{
+				DriftJSON:   driftToJSON(*it.Drift),
 				DisplayName: it.DisplayName,
 				DriftID:     it.Drift.ID,
 				Status:      it.Status,
 			})
 		} else {
-			items = append(items, driftPushNoDriftJSON{
+			items = append(items, httpx.DriftPushNoDriftJSON{
 				Fingerprint: it.Fingerprint,
 				Status:      it.Status,
 			})
 		}
 	}
-	httpx.WriteJSON(w, http.StatusOK, pushDriftsPayload{
+	httpx.WriteJSON(w, http.StatusOK, httpx.PushDriftsPayload{
 		Machine:      res.Machine,
 		Created:      res.Created,
 		Deduplicated: res.Deduplicated,
@@ -180,14 +180,14 @@ func (rt *Router) handlePushDrifts(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (rt *Router) handleSetMandate(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleSetMandate(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	var body struct {
@@ -195,110 +195,38 @@ func (rt *Router) handleSetMandate(w http.ResponseWriter, r *http.Request) {
 		Exceptions string `json:"exceptions"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	view, err := rt.deps.Projects.SetMandate(r.Context(), actor, repoID, body.Scope, body.Exceptions)
+	view, err := h.svc.SetMandate(r.Context(), actor, repoID, body.Scope, body.Exceptions)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, h.enrichProjectItemJSON(r.Context(), view, true))
 }
 
-func (rt *Router) handleRevokeMandate(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleRevokeMandate(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	view, err := rt.deps.Projects.RevokeMandate(r.Context(), actor, repoID)
+	view, err := h.svc.RevokeMandate(r.Context(), actor, repoID)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, h.enrichProjectItemJSON(r.Context(), view, true))
 }
 
-type presenceJSON struct {
-	ID            int64                    `json:"id"`
-	RepositoryID  int64                    `json:"repository_id"`
-	MachineID     int64                    `json:"machine_id"`
-	Machine       string                   `json:"machine"`
-	Path          string                   `json:"path"`
-	Role          string                   `json:"role"`
-	ArchivedAt    *string                  `json:"archived_at"`
-	UpdatedAt     string                   `json:"updated_at"`
-	UpdatedBy     string                   `json:"updated_by"`
-	Measured      *domain.MeasuredPresence `json:"measured"`
-	MachineOnline bool                     `json:"machine_online"`
-}
-
-type driftJSON struct {
-	ID           int64            `json:"id"`
-	RepositoryID int64            `json:"repository_id"`
-	MachineID    int64            `json:"machine_id"`
-	Machine      string           `json:"machine"`
-	Fingerprint  string           `json:"fingerprint"`
-	Kind         domain.DriftKind `json:"kind"`
-	Subject      string           `json:"subject"`
-	Summary      string           `json:"summary"`
-	Details      json.RawMessage  `json:"details"`
-	DetectedAt   string           `json:"detected_at"`
-	ResolvedAt   *string          `json:"resolved_at"`
-	ResolvedBy   *string          `json:"resolved_by"`
-	Resolution   *string          `json:"resolution"`
-}
-
-type mandateJSON struct {
-	ID         int64   `json:"id"`
-	Scope      string  `json:"scope"`
-	Exceptions string  `json:"exceptions"`
-	GrantedAt  string  `json:"granted_at"`
-	GrantedBy  string  `json:"granted_by"`
-	RevokedAt  *string `json:"revoked_at"`
-	RevokedBy  *string `json:"revoked_by"`
-	Active     bool    `json:"active"`
-}
-
-type pushDriftsItem interface {
-	isPushDriftsItem()
-}
-
-type driftPushItemJSON struct {
-	driftJSON
-	DisplayName string `json:"display_name"`
-	DriftID     int64  `json:"drift_id"`
-	Status      string `json:"status"`
-}
-
-func (driftPushItemJSON) isPushDriftsItem() {}
-
-type driftPushNoDriftJSON struct {
-	RepositoryID *int64 `json:"repository_id"`
-	DriftID      *int64 `json:"drift_id"`
-	Fingerprint  string `json:"fingerprint"`
-	Status       string `json:"status"`
-}
-
-func (driftPushNoDriftJSON) isPushDriftsItem() {}
-
-type pushDriftsPayload struct {
-	Machine      string           `json:"machine"`
-	Created      int              `json:"created"`
-	Deduplicated int              `json:"deduplicated"`
-	Ignored      int              `json:"ignored"`
-	Recorded     int              `json:"recorded"`
-	Items        []pushDriftsItem `json:"items"`
-}
-
-func presenceToJSON(p domain.RepositoryPresence) presenceJSON {
+func presenceToJSON(p domain.RepositoryPresence) httpx.PresenceJSON {
 	measured := p.Measured
-	return presenceJSON{
+	return httpx.PresenceJSON{
 		ID:            p.ID,
 		RepositoryID:  p.RepositoryID,
 		MachineID:     p.MachineID,
@@ -313,8 +241,8 @@ func presenceToJSON(p domain.RepositoryPresence) presenceJSON {
 	}
 }
 
-func driftToJSON(d domain.RepositoryDrift) driftJSON {
-	return driftJSON{
+func driftToJSON(d domain.RepositoryDrift) httpx.DriftJSON {
+	return httpx.DriftJSON{
 		ID:           d.ID,
 		RepositoryID: d.RepositoryID,
 		MachineID:    d.MachineID,
@@ -331,8 +259,8 @@ func driftToJSON(d domain.RepositoryDrift) driftJSON {
 	}
 }
 
-func mandateToJSON(m domain.RepositoryMandate) mandateJSON {
-	return mandateJSON{
+func mandateToJSON(m domain.RepositoryMandate) httpx.MandateJSON {
+	return httpx.MandateJSON{
 		ID:         m.ID,
 		Scope:      m.Scope,
 		Exceptions: m.Exceptions,

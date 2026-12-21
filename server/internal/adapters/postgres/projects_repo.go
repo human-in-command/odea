@@ -10,17 +10,26 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	projectports "odea/server/internal/ports/projects"
 	"strings"
 	"time"
 )
 
-// ProjectsRepo implements ports.ProjectsRepository backed by PostgreSQL.
+// ProjectsRepo implements the projectports repository interfaces backed by PostgreSQL.
 type ProjectsRepo struct {
 	pool *pgxpool.Pool
 }
 
-var _ ports.ProjectsRepository = (*ProjectsRepo)(nil)
+var (
+	_ projectports.Projects     = (*ProjectsRepo)(nil)
+	_ projectports.Repositories = (*ProjectsRepo)(nil)
+	_ projectports.Sheets       = (*ProjectsRepo)(nil)
+	_ projectports.Presence     = (*ProjectsRepo)(nil)
+	_ projectports.Governance   = (*ProjectsRepo)(nil)
+	_ projectports.Services     = (*ProjectsRepo)(nil)
+	_ projectports.Spaces       = (*ProjectsRepo)(nil)
+	_ projectports.Views        = (*ProjectsRepo)(nil)
+)
 
 // NewProjectsRepo constructs a ProjectsRepo bound to pool.
 func NewProjectsRepo(pool *pgxpool.Pool) *ProjectsRepo {

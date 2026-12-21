@@ -9,7 +9,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	projectports "odea/server/internal/ports/projects"
 	"time"
 )
 
@@ -198,22 +198,22 @@ func (r *ProjectsRepo) SessionHasExternalThread(ctx context.Context, agentID, se
 	return exists, err
 }
 
-func (r *ProjectsRepo) GetThreadScope(ctx context.Context, threadID int64) (ports.ThreadScopeInfo, error) {
-	var info ports.ThreadScopeInfo
+func (r *ProjectsRepo) GetThreadScope(ctx context.Context, threadID int64) (projectports.ThreadScopeInfo, error) {
+	var info projectports.ThreadScopeInfo
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT id, scope, owner_user_id, state FROM threads WHERE id = $1`,
 		threadID,
 	).Scan(&info.ThreadID, &info.Scope, &info.OwnerUserID, &info.State)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.ThreadScopeInfo{}, domain.ErrNotFound
+			return projectports.ThreadScopeInfo{}, domain.ErrNotFound
 		}
-		return ports.ThreadScopeInfo{}, err
+		return projectports.ThreadScopeInfo{}, err
 	}
 	return info, nil
 }
 
-func (r *ProjectsRepo) ListThreadParticipantInfo(ctx context.Context, threadID int64) ([]ports.ThreadParticipantRepoInfo, error) {
+func (r *ProjectsRepo) ListThreadParticipantInfo(ctx context.Context, threadID int64) ([]projectports.ThreadParticipantRepoInfo, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT tp.agent_id, a.agent_type, a.repo, m.owner_user_id,
 		       tp.session_id, s.repository_id, COALESCE(s.cwd, ''),
@@ -234,9 +234,9 @@ func (r *ProjectsRepo) ListThreadParticipantInfo(ctx context.Context, threadID i
 		return nil, err
 	}
 	defer rows.Close()
-	var out []ports.ThreadParticipantRepoInfo
+	var out []projectports.ThreadParticipantRepoInfo
 	for rows.Next() {
-		var p ports.ThreadParticipantRepoInfo
+		var p projectports.ThreadParticipantRepoInfo
 		if err := rows.Scan(
 			&p.AgentID, &p.AgentType, &p.Repo, &p.OwnerUserID,
 			&p.SessionID, &p.SessionRepoID, &p.SessionCWD,
@@ -250,7 +250,7 @@ func (r *ProjectsRepo) ListThreadParticipantInfo(ctx context.Context, threadID i
 	return out, rows.Err()
 }
 
-func (r *ProjectsRepo) ListActiveGatewaysForThread(ctx context.Context, threadID int64, now time.Time) ([]ports.ActiveGatewayInfo, error) {
+func (r *ProjectsRepo) ListActiveGatewaysForThread(ctx context.Context, threadID int64, now time.Time) ([]projectports.ActiveGatewayInfo, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT id, created_by FROM gateways
 		WHERE thread_id = $1 AND revoked_at IS NULL AND expires_at > $2`,
@@ -260,9 +260,9 @@ func (r *ProjectsRepo) ListActiveGatewaysForThread(ctx context.Context, threadID
 		return nil, err
 	}
 	defer rows.Close()
-	var out []ports.ActiveGatewayInfo
+	var out []projectports.ActiveGatewayInfo
 	for rows.Next() {
-		var g ports.ActiveGatewayInfo
+		var g projectports.ActiveGatewayInfo
 		if err := rows.Scan(&g.ID, &g.CreatedBy); err != nil {
 			return nil, err
 		}

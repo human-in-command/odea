@@ -8,6 +8,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/dbtrace"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -155,7 +156,7 @@ func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 		($5, $8, 'human_version_modified', NULL, NULL, 'other', 'other owner should hide', $7)
 	`, owner, repo1, repo2, repoMerged, other, now.Add(-2*time.Minute), now.Add(-time.Minute), repoOther)
 
-	projSvc := app.NewProjectsService(postgres.NewTxManager(pool), postgres.NewProjectsRepo(pool), ports.NewFakeClock(now))
+	projSvc := projectsapp.NewService(postgres.NewTxManager(pool), projectsapp.Stores{Projects: postgres.NewProjectsRepo(pool), Repositories: postgres.NewProjectsRepo(pool), Sheets: postgres.NewProjectsRepo(pool), Presence: postgres.NewProjectsRepo(pool), Governance: postgres.NewProjectsRepo(pool), Services: postgres.NewProjectsRepo(pool), Spaces: postgres.NewProjectsRepo(pool), Views: postgres.NewProjectsRepo(pool)}, ports.NewFakeClock(now))
 	alertCtx, alertCounter := dbtrace.WithCounter(ctx)
 	alerts, err := projSvc.ForYouAlerts(alertCtx, owner)
 	if err != nil {

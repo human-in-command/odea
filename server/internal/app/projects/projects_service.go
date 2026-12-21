@@ -1,33 +1,47 @@
-package app
+package projects
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	"sort"
 	"strings"
 	"time"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+	projectports "odea/server/internal/ports/projects"
 )
 
-// ProjectsService implements all project directory, sheet, drift, service,
-// mandate, and thread-sheet isolation use cases.
-type ProjectsService struct {
-	tx    ports.TxManager
-	repo  ports.ProjectsRepository
-	clock ports.Clock
+// Stores groups the project domain repository ports used by Service.
+type Stores struct {
+	Projects     projectports.Projects
+	Repositories projectports.Repositories
+	Sheets       projectports.Sheets
+	Presence     projectports.Presence
+	Governance   projectports.Governance
+	Services     projectports.Services
+	Spaces       projectports.Spaces
+	Views        projectports.Views
 }
 
-// NewProjectsService constructs a ProjectsService with its required ports.
-func NewProjectsService(tx ports.TxManager, repo ports.ProjectsRepository, clk ports.Clock) *ProjectsService {
+// Service implements all project directory, sheet, drift, service,
+// mandate, and thread-sheet isolation use cases.
+type Service struct {
+	tx     ports.TxManager
+	stores Stores
+	clock  ports.Clock
+}
+
+// NewService constructs a Service with its required ports.
+func NewService(tx ports.TxManager, stores Stores, clk ports.Clock) *Service {
 	if clk == nil {
 		clk = ports.RealClock{}
 	}
-	return &ProjectsService{
-		tx:    tx,
-		repo:  repo,
-		clock: clk,
+	return &Service{
+		tx:     tx,
+		stores: stores,
+		clock:  clk,
 	}
 }
 
@@ -182,18 +196,18 @@ type MergeResult struct {
 
 // -- Internal helpers --------------------------------------------------------
 
-func (s *ProjectsService) isLiaison(ctx context.Context, actor domain.Actor) (bool, error) {
+func (s *Service) isLiaison(ctx context.Context, actor domain.Actor) (bool, error) {
 	if actor.Kind != domain.ActorSession || actor.SessionID <= 0 {
 		return false, nil
 	}
-	return s.repo.IsLiaisonSession(ctx, actor.SessionID)
+	return s.stores.Sheets.IsLiaisonSession(ctx, actor.SessionID)
 }
 
-func (s *ProjectsService) confidentialityNotice(ctx context.Context, actor domain.Actor, isLiaison bool) (string, error) {
+func (s *Service) confidentialityNotice(ctx context.Context, actor domain.Actor, isLiaison bool) (string, error) {
 	if actor.Kind != domain.ActorSession || isLiaison || actor.UserID <= 0 || actor.SessionID <= 0 || actor.AgentID <= 0 {
 		return "", nil
 	}
-	ext, err := s.repo.SessionHasExternalThread(ctx, actor.AgentID, actor.SessionID, actor.UserID, s.clock.Now().UTC())
+	ext, err := s.stores.Sheets.SessionHasExternalThread(ctx, actor.AgentID, actor.SessionID, actor.UserID, s.clock.Now().UTC())
 	if err != nil {
 		return "", fmt.Errorf("check external thread: %w", err)
 	}
@@ -203,7 +217,7 @@ func (s *ProjectsService) confidentialityNotice(ctx context.Context, actor domai
 	return "", nil
 }
 
-func (s *ProjectsService) loadOwnerRepo(ctx context.Context, actor domain.Actor, repoID int64) (domain.Repository, bool, error) {
+func (s *Service) loadOwnerRepo(ctx context.Context, actor domain.Actor, repoID int64) (domain.Repository, bool, error) {
 	liaison, err := s.isLiaison(ctx, actor)
 	if err != nil {
 		return domain.Repository{}, false, fmt.Errorf("check liaison: %w", err)
@@ -211,7 +225,7 @@ func (s *ProjectsService) loadOwnerRepo(ctx context.Context, actor domain.Actor,
 	if liaison || actor.UserID <= 0 || actor.Kind == domain.ActorGateway {
 		return domain.Repository{}, liaison, domain.NeutralProjectNotFound(repoID)
 	}
-	repo, err := s.repo.GetRepository(ctx, repoID)
+	repo, err := s.stores.Repositories.GetRepository(ctx, repoID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Repository{}, liaison, domain.NeutralProjectNotFound(repoID)
@@ -224,37 +238,19 @@ func (s *ProjectsService) loadOwnerRepo(ctx context.Context, actor domain.Actor,
 	return repo, liaison, nil
 }
 
-func (s *ProjectsService) sessionMatchesRepo(ctx context.Context, actor domain.Actor, repo domain.Repository, presences []domain.RepositoryPresence) (bool, error) {
+func (s *Service) sessionMatchesRepo(ctx context.Context, actor domain.Actor, repo domain.Repository, presences []domain.RepositoryPresence) (bool, error) {
 	if actor.Kind == domain.ActorOperator {
 		return true, nil
 	}
 	if actor.Kind != domain.ActorSession {
 		return false, nil
 	}
-	var cwds []string
-	if actor.SessionID > 0 {
-		sc, err := s.repo.GetSessionRepoContext(ctx, actor.SessionID)
-		if err != nil {
-			return false, fmt.Errorf("get session repo context: %w", err)
-		}
-		// A session already linked to this repository (directly or through a merge) matches
-		// whatever directory it runs in, including a git worktree.
-		if sc.RepositoryID != nil {
-			if *sc.RepositoryID == repo.ID {
-				return true, nil
-			}
-			if linked, err := s.repo.GetRepository(ctx, *sc.RepositoryID); err == nil {
-				if active, err := s.resolveActiveRepository(ctx, linked); err == nil && active.ID == repo.ID {
-					return true, nil
-				}
-			}
-		}
-		// The main git root comes first: a worktree directory has an ephemeral path.
-		for _, c := range []string{sc.RepoRoot, sc.CWD} {
-			if strings.TrimSpace(c) != "" {
-				cwds = append(cwds, c)
-			}
-		}
+	cwds, matched, err := s.sessionContextCWDs(ctx, actor.SessionID, repo.ID)
+	if err != nil {
+		return false, err
+	}
+	if matched {
+		return true, nil
 	}
 	paths := make([]string, 0, len(presences))
 	for _, p := range presences {
@@ -265,25 +261,55 @@ func (s *ProjectsService) sessionMatchesRepo(ctx context.Context, actor domain.A
 	return domain.AgentMatchesRepository(actor.Repo, cwds, repo.DisplayName, paths), nil
 }
 
-func (s *ProjectsService) hydrateSingle(ctx context.Context, repo domain.Repository, includeVersions bool) (ProjectView, error) {
+func (s *Service) sessionContextCWDs(ctx context.Context, sessionID, repoID int64) ([]string, bool, error) {
+	if sessionID <= 0 {
+		return nil, false, nil
+	}
+	sc, err := s.stores.Projects.GetSessionRepoContext(ctx, sessionID)
+	if err != nil {
+		return nil, false, fmt.Errorf("get session repo context: %w", err)
+	}
+	// A session already linked to this repository (directly or through a merge) matches
+	// whatever directory it runs in, including a git worktree.
+	if sc.RepositoryID != nil {
+		if *sc.RepositoryID == repoID {
+			return nil, true, nil
+		}
+		if linked, err := s.stores.Repositories.GetRepository(ctx, *sc.RepositoryID); err == nil {
+			if active, err := s.resolveActiveRepository(ctx, linked); err == nil && active.ID == repoID {
+				return nil, true, nil
+			}
+		}
+	}
+	var cwds []string
+	// The main git root comes first: a worktree directory has an ephemeral path.
+	for _, c := range []string{sc.RepoRoot, sc.CWD} {
+		if strings.TrimSpace(c) != "" {
+			cwds = append(cwds, c)
+		}
+	}
+	return cwds, false, nil
+}
+
+func (s *Service) hydrateSingle(ctx context.Context, repo domain.Repository, includeVersions bool) (ProjectView, error) {
 	now := s.clock.Now().UTC()
-	aliases, err := s.repo.ListKeyAliasesForRepo(ctx, repo.ID)
+	aliases, err := s.stores.Repositories.ListKeyAliasesForRepo(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
-	presences, err := s.repo.ListPresencesForRepo(ctx, repo.ID)
+	presences, err := s.stores.Presence.ListPresencesForRepo(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
-	alerts, err := s.repo.ListOpenAlertsForRepo(ctx, repo.ID)
+	alerts, err := s.stores.Governance.ListOpenAlertsForRepo(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
-	drifts, err := s.repo.ListOpenDriftsForRepo(ctx, repo.ID)
+	drifts, err := s.stores.Presence.ListOpenDriftsForRepo(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
-	mandate, err := s.repo.GetActiveMandateForRepo(ctx, repo.ID)
+	mandate, err := s.stores.Governance.GetActiveMandateForRepo(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -292,11 +318,11 @@ func (s *ProjectsService) hydrateSingle(ctx context.Context, repo domain.Reposit
 		return ProjectView{}, err
 	}
 	since := now.Add(-time.Duration(domain.ProjectActiveWindowDays) * 24 * time.Hour)
-	actRows, err := s.repo.ListOwnerAgentActivity(ctx, repo.OwnerUserID, since)
+	actRows, err := s.stores.Presence.ListOwnerAgentActivity(ctx, repo.OwnerUserID, since)
 	if err != nil {
 		return ProjectView{}, err
 	}
-	actThreads, err := s.repo.ListOwnerAgentThreads(ctx, repo.OwnerUserID, since)
+	actThreads, err := s.stores.Presence.ListOwnerAgentThreads(ctx, repo.OwnerUserID, since)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -305,7 +331,7 @@ func (s *ProjectsService) hydrateSingle(ctx context.Context, repo domain.Reposit
 	var currentSheet *domain.RepositorySheetVersion
 	var versions []domain.RepositorySheetVersion
 	if includeVersions {
-		versions, err = s.repo.ListSheetVersions(ctx, repo.ID)
+		versions, err = s.stores.Sheets.ListSheetVersions(ctx, repo.ID)
 		if err != nil {
 			return ProjectView{}, err
 		}
@@ -317,7 +343,7 @@ func (s *ProjectsService) hydrateSingle(ctx context.Context, repo domain.Reposit
 			}
 		}
 	} else if repo.CurrentVersion > 0 {
-		v, err := s.repo.GetSheetVersion(ctx, repo.ID, repo.CurrentVersion)
+		v, err := s.stores.Sheets.GetSheetVersion(ctx, repo.ID, repo.CurrentVersion)
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
 			return ProjectView{}, err
 		}
@@ -351,20 +377,20 @@ func (s *ProjectsService) hydrateSingle(ctx context.Context, repo domain.Reposit
 	}, nil
 }
 
-func (s *ProjectsService) preflightOptions(ctx context.Context, ownerUserID int64, ownRepo domain.Repository) (domain.PreflightOptions, error) {
-	repos, err := s.repo.ListRepositories(ctx, ownerUserID, true)
+func (s *Service) preflightOptions(ctx context.Context, ownerUserID int64, ownRepo domain.Repository) (domain.PreflightOptions, error) {
+	repos, err := s.stores.Repositories.ListRepositories(ctx, ownerUserID, true)
 	if err != nil {
 		return domain.PreflightOptions{}, err
 	}
-	machines, err := s.repo.ListOwnerMachines(ctx, ownerUserID)
+	machines, err := s.stores.Presence.ListOwnerMachines(ctx, ownerUserID)
 	if err != nil {
 		return domain.PreflightOptions{}, err
 	}
-	aliasesMap, err := s.repo.ListKeyAliasesForOwner(ctx, ownerUserID)
+	aliasesMap, err := s.stores.Repositories.ListKeyAliasesForOwner(ctx, ownerUserID)
 	if err != nil {
 		return domain.PreflightOptions{}, err
 	}
-	forgeAliases, err := s.repo.ListForgeAliases(ctx, ownerUserID)
+	forgeAliases, err := s.stores.Repositories.ListForgeAliases(ctx, ownerUserID)
 	if err != nil {
 		return domain.PreflightOptions{}, err
 	}
@@ -376,8 +402,8 @@ func (s *ProjectsService) preflightOptions(ctx context.Context, ownerUserID int6
 }
 
 // markPresencesOnline sets MachineOnline on each presence from the owner's machine liveness.
-func (s *ProjectsService) markPresencesOnline(ctx context.Context, ownerUserID int64, now time.Time, groups ...[]domain.RepositoryPresence) error {
-	live, err := s.repo.ListOwnerMachineLiveness(ctx, ownerUserID)
+func (s *Service) markPresencesOnline(ctx context.Context, ownerUserID int64, now time.Time, groups ...[]domain.RepositoryPresence) error {
+	live, err := s.stores.Presence.ListOwnerMachineLiveness(ctx, ownerUserID)
 	if err != nil {
 		return err
 	}
@@ -416,9 +442,9 @@ func repoActivity(repo domain.Repository, presences []domain.RepositoryPresence,
 	return domain.ComputeProjectActivity(matched, th, now)
 }
 
-// forgeAliasMap returns the owner's forge host aliases as alias -> canonical host.
-func (s *ProjectsService) forgeAliasMap(ctx context.Context, ownerUserID int64) (map[string]string, error) {
-	rows, err := s.repo.ListForgeAliases(ctx, ownerUserID)
+// ForgeAliasMap returns the owner's forge host aliases as alias -> canonical host.
+func (s *Service) ForgeAliasMap(ctx context.Context, ownerUserID int64) (map[string]string, error) {
+	rows, err := s.stores.Repositories.ListForgeAliases(ctx, ownerUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -430,10 +456,10 @@ func (s *ProjectsService) forgeAliasMap(ctx context.Context, ownerUserID int64) 
 }
 
 // resolveActiveRepository follows merge links (up to 5 hops) to the active repository.
-func (s *ProjectsService) resolveActiveRepository(ctx context.Context, repo domain.Repository) (domain.Repository, error) {
+func (s *Service) resolveActiveRepository(ctx context.Context, repo domain.Repository) (domain.Repository, error) {
 	seen := 0
 	for repo.MergedIntoID != nil && seen < 5 {
-		next, err := s.repo.GetRepository(ctx, *repo.MergedIntoID)
+		next, err := s.stores.Repositories.GetRepository(ctx, *repo.MergedIntoID)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				return repo, nil
@@ -448,8 +474,8 @@ func (s *ProjectsService) resolveActiveRepository(ctx context.Context, repo doma
 
 // escalateOverdueDisputes lazily raises a dispute_unanswered alert for every sheet that has
 // stayed disputed for ProjectDisputeEscalationDays or more (once per dispute timestamp).
-func (s *ProjectsService) escalateOverdueDisputes(ctx context.Context, ownerUserID int64, now time.Time) error {
-	repos, err := s.repo.ListDisputedRepositories(ctx, ownerUserID)
+func (s *Service) escalateOverdueDisputes(ctx context.Context, ownerUserID int64, now time.Time) error {
+	repos, err := s.stores.Repositories.ListDisputedRepositories(ctx, ownerUserID)
 	if err != nil {
 		return err
 	}
@@ -457,7 +483,7 @@ func (s *ProjectsService) escalateOverdueDisputes(ctx context.Context, ownerUser
 		if !domain.IsDisputeOverdue(r.Mark, r.MarkAt, now) {
 			continue
 		}
-		exists, err := s.repo.HasDisputeAlertFor(ctx, r.ID, *r.MarkAt)
+		exists, err := s.stores.Governance.HasDisputeAlertFor(ctx, r.ID, *r.MarkAt)
 		if err != nil {
 			return err
 		}
@@ -470,7 +496,7 @@ func (s *ProjectsService) escalateOverdueDisputes(ctx context.Context, ownerUser
 			base = &v
 		}
 		at := *r.MarkAt
-		if _, err := s.repo.CreateAlert(ctx, domain.RepositoryAlert{
+		if _, err := s.stores.Governance.CreateAlert(ctx, domain.RepositoryAlert{
 			OwnerUserID:  ownerUserID,
 			RepositoryID: r.ID,
 			Kind:         "dispute_unanswered",
@@ -498,7 +524,7 @@ type ForYouAlert struct {
 
 // ForYouAlerts escalates overdue disputes, then lists the owner's open sheet alerts with the
 // authors of the base and new versions.
-func (s *ProjectsService) ForYouAlerts(ctx context.Context, userID int64) ([]ForYouAlert, error) {
+func (s *Service) ForYouAlerts(ctx context.Context, userID int64) ([]ForYouAlert, error) {
 	if userID <= 0 {
 		return []ForYouAlert{}, nil
 	}
@@ -506,7 +532,7 @@ func (s *ProjectsService) ForYouAlerts(ctx context.Context, userID int64) ([]For
 	if err := s.escalateOverdueDisputes(ctx, userID, now); err != nil {
 		return nil, err
 	}
-	rows, err := s.repo.ListForYouOpenAlerts(ctx, userID)
+	rows, err := s.stores.Views.ListForYouOpenAlerts(ctx, userID)
 	if err != nil {
 		return nil, err
 	}

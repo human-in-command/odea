@@ -1,4 +1,4 @@
-package app
+package projects
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 )
 
 // UpdateKeys updates a repository's canonical key and aliases (operator only).
-func (s *ProjectsService) UpdateKeys(ctx context.Context, actor domain.Actor, repoID int64, canonicalKey string, aliases []string) (ProjectView, error) {
+func (s *Service) UpdateKeys(ctx context.Context, actor domain.Actor, repoID int64, canonicalKey string, aliases []string) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can edit repository keys.", "Use the web interface to edit keys."); ref != nil {
 		return ProjectView{}, ref
 	}
@@ -28,7 +28,7 @@ func (s *ProjectsService) UpdateKeys(ctx context.Context, actor domain.Actor, re
 		nextDisplayCandidates = domain.NextDisplayNameCandidatesForRemoteChange(repo.DisplayName, repo.CanonicalKey, cleanKey)
 	}
 	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if err := s.repo.UpdateRepositoryKeys(txCtx, repo.OwnerUserID, repo.ID, cleanKey, aliases, now); err != nil {
+		if err := s.stores.Repositories.UpdateRepositoryKeys(txCtx, repo.OwnerUserID, repo.ID, cleanKey, aliases, now); err != nil {
 			if errors.Is(err, domain.ErrConflict) {
 				return domain.Conflict(
 					apiv3.CodeRepositoryExists,
@@ -39,7 +39,7 @@ func (s *ProjectsService) UpdateKeys(ctx context.Context, actor domain.Actor, re
 			return err
 		}
 		if len(nextDisplayCandidates) > 0 {
-			if _, _, err := s.repo.UpdateRepositoryDisplayNameIfAvailable(txCtx, repo.OwnerUserID, repo.ID, nextDisplayCandidates, now); err != nil {
+			if _, _, err := s.stores.Repositories.UpdateRepositoryDisplayNameIfAvailable(txCtx, repo.OwnerUserID, repo.ID, nextDisplayCandidates, now); err != nil {
 				return err
 			}
 		}
@@ -47,7 +47,7 @@ func (s *ProjectsService) UpdateKeys(ctx context.Context, actor domain.Actor, re
 	}); err != nil {
 		return ProjectView{}, err
 	}
-	updated, err := s.repo.GetRepository(ctx, repo.ID)
+	updated, err := s.stores.Repositories.GetRepository(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -55,7 +55,7 @@ func (s *ProjectsService) UpdateKeys(ctx context.Context, actor domain.Actor, re
 }
 
 // SetRepositorySpaces replaces a repository's space memberships and all_spaces flag (operator only).
-func (s *ProjectsService) SetRepositorySpaces(ctx context.Context, actor domain.Actor, repoID int64, spaces []string, allSpaces bool) (ProjectView, error) {
+func (s *Service) SetRepositorySpaces(ctx context.Context, actor domain.Actor, repoID int64, spaces []string, allSpaces bool) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can assign spaces to a project.", "Use the web interface to set project spaces."); ref != nil {
 		return ProjectView{}, ref
 	}
@@ -73,11 +73,11 @@ func (s *ProjectsService) SetRepositorySpaces(ctx context.Context, actor domain.
 		)
 	}
 	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		return s.repo.UpdateRepositorySpaces(txCtx, repo.OwnerUserID, repo.ID, clean, allSpaces, s.clock.Now().UTC())
+		return s.stores.Projects.UpdateRepositorySpaces(txCtx, repo.OwnerUserID, repo.ID, clean, allSpaces, s.clock.Now().UTC())
 	}); err != nil {
 		return ProjectView{}, err
 	}
-	updated, err := s.repo.GetRepository(ctx, repo.ID)
+	updated, err := s.stores.Repositories.GetRepository(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -86,7 +86,7 @@ func (s *ProjectsService) SetRepositorySpaces(ctx context.Context, actor domain.
 
 // SetClientZDR says whether a project works for a client who requires zero data
 // retention (operator only).
-func (s *ProjectsService) SetClientZDR(ctx context.Context, actor domain.Actor, repoID int64, clientZDR bool) (ProjectView, error) {
+func (s *Service) SetClientZDR(ctx context.Context, actor domain.Actor, repoID int64, clientZDR bool) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can mark a project as working for a client under zero data retention.", "Ask the owner of the project to set the mark in the web interface."); ref != nil {
 		return ProjectView{}, ref
 	}
@@ -95,11 +95,11 @@ func (s *ProjectsService) SetClientZDR(ctx context.Context, actor domain.Actor, 
 		return ProjectView{}, err
 	}
 	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		return s.repo.UpdateRepositoryClientZDR(txCtx, repo.OwnerUserID, repo.ID, clientZDR, s.clock.Now().UTC())
+		return s.stores.Projects.UpdateRepositoryClientZDR(txCtx, repo.OwnerUserID, repo.ID, clientZDR, s.clock.Now().UTC())
 	}); err != nil {
 		return ProjectView{}, err
 	}
-	updated, err := s.repo.GetRepository(ctx, repo.ID)
+	updated, err := s.stores.Repositories.GetRepository(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -108,7 +108,7 @@ func (s *ProjectsService) SetClientZDR(ctx context.Context, actor domain.Actor, 
 
 // SetNoSupervised says whether a project refuses the subscriptions a company supervises
 // (operator only).
-func (s *ProjectsService) SetNoSupervised(ctx context.Context, actor domain.Actor, repoID int64, noSupervised bool) (ProjectView, error) {
+func (s *Service) SetNoSupervised(ctx context.Context, actor domain.Actor, repoID int64, noSupervised bool) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can close a project to supervised subscriptions, or open it again.", "Ask the owner of the project to change the setting in the web interface."); ref != nil {
 		return ProjectView{}, ref
 	}
@@ -117,11 +117,11 @@ func (s *ProjectsService) SetNoSupervised(ctx context.Context, actor domain.Acto
 		return ProjectView{}, err
 	}
 	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		return s.repo.UpdateRepositoryNoSupervised(txCtx, repo.OwnerUserID, repo.ID, noSupervised, s.clock.Now().UTC())
+		return s.stores.Projects.UpdateRepositoryNoSupervised(txCtx, repo.OwnerUserID, repo.ID, noSupervised, s.clock.Now().UTC())
 	}); err != nil {
 		return ProjectView{}, err
 	}
-	updated, err := s.repo.GetRepository(ctx, repo.ID)
+	updated, err := s.stores.Repositories.GetRepository(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -129,11 +129,11 @@ func (s *ProjectsService) SetNoSupervised(ctx context.Context, actor domain.Acto
 }
 
 // ResolveAlert resolves an open owner review alert (operator only).
-func (s *ProjectsService) ResolveAlert(ctx context.Context, actor domain.Actor, alertID int64, action, reason string) (domain.RepositoryAlert, error) {
+func (s *Service) ResolveAlert(ctx context.Context, actor domain.Actor, alertID int64, action, reason string) (domain.RepositoryAlert, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can resolve sheet alerts.", "Use the web interface to resolve alerts."); ref != nil {
 		return domain.RepositoryAlert{}, ref
 	}
-	alert, err := s.repo.GetAlert(ctx, alertID)
+	alert, err := s.stores.Governance.GetAlert(ctx, alertID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.RepositoryAlert{}, domain.NotFound(apiv3.CodeNotFound, "Alert not found.", "Check the alert identifier.")
@@ -172,22 +172,22 @@ func (s *ProjectsService) ResolveAlert(ctx context.Context, actor domain.Actor, 
 		if _, err := s.restoreVersion(ctx, actor, alert.RepositoryID, *alert.BaseVersion, note, false); err != nil {
 			return domain.RepositoryAlert{}, err
 		}
-		return s.repo.ResolveAlert(ctx, alert.ID, domain.ActorAuthorLabel(actor), resolution, now)
+		return s.stores.Governance.ResolveAlert(ctx, alert.ID, domain.ActorAuthorLabel(actor), resolution, now)
 	}
 	var resolved domain.RepositoryAlert
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
-		resolved, err = s.repo.ResolveAlert(txCtx, alert.ID, domain.ActorAuthorLabel(actor), resolution, now)
+		resolved, err = s.stores.Governance.ResolveAlert(txCtx, alert.ID, domain.ActorAuthorLabel(actor), resolution, now)
 		if err != nil {
 			return err
 		}
 		if alert.Kind == "dispute_unanswered" {
-			repo, err := s.repo.GetRepository(txCtx, alert.RepositoryID)
+			repo, err := s.stores.Repositories.GetRepository(txCtx, alert.RepositoryID)
 			if err != nil {
 				return err
 			}
 			if repo.Mark == "disputed" {
-				return s.repo.ClearRepositoryMark(txCtx, repo.ID, now)
+				return s.stores.Projects.ClearRepositoryMark(txCtx, repo.ID, now)
 			}
 		}
 		return nil
@@ -198,7 +198,7 @@ func (s *ProjectsService) ResolveAlert(ctx context.Context, actor domain.Actor, 
 // -- Reversible merges -------------------------------------------------------
 
 // DeclareSame merges two duplicate repositories in the owner's universe reversibly.
-func (s *ProjectsService) DeclareSame(ctx context.Context, actor domain.Actor, firstID, secondID int64) (MergeResult, error) {
+func (s *Service) DeclareSame(ctx context.Context, actor domain.Actor, firstID, secondID int64) (MergeResult, error) {
 	if firstID == secondID {
 		return MergeResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Cannot merge a repository with itself.", "Provide two distinct repository IDs.")
 	}
@@ -216,12 +216,12 @@ func (s *ProjectsService) DeclareSame(ctx context.Context, actor domain.Actor, f
 
 	var verA, verB *domain.RepositorySheetVersion
 	if repoA.CurrentVersion > 0 {
-		if v, err := s.repo.GetSheetVersion(ctx, repoA.ID, repoA.CurrentVersion); err == nil {
+		if v, err := s.stores.Sheets.GetSheetVersion(ctx, repoA.ID, repoA.CurrentVersion); err == nil {
 			verA = &v
 		}
 	}
 	if repoB.CurrentVersion > 0 {
-		if v, err := s.repo.GetSheetVersion(ctx, repoB.ID, repoB.CurrentVersion); err == nil {
+		if v, err := s.stores.Sheets.GetSheetVersion(ctx, repoB.ID, repoB.CurrentVersion); err == nil {
 			verB = &v
 		}
 	}
@@ -231,26 +231,26 @@ func (s *ProjectsService) DeclareSame(ctx context.Context, actor domain.Actor, f
 	var merge domain.RepositoryMerge
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
-		merge, err = s.repo.MergeRepositories(txCtx, actor.UserID, target.ID, source.ID, domain.ActorAuthorLabel(actor), now)
+		merge, err = s.stores.Governance.MergeRepositories(txCtx, actor.UserID, target.ID, source.ID, domain.ActorAuthorLabel(actor), now)
 		if err != nil {
 			return err
 		}
 		// The absorbed repository no longer owns review items: close them with the merge.
 		label := domain.ActorAuthorLabel(actor)
-		if _, err := s.repo.ResolveOpenAlertsForRepo(txCtx, source.ID, label, "superseded", nil, now); err != nil {
+		if _, err := s.stores.Governance.ResolveOpenAlertsForRepo(txCtx, source.ID, label, "superseded", nil, now); err != nil {
 			return err
 		}
-		_, err = s.repo.ResolveOpenDriftsForRepo(txCtx, source.ID, label, "superseded", now)
+		_, err = s.stores.Presence.ResolveOpenDriftsForRepo(txCtx, source.ID, label, "superseded", now)
 		return err
 	})
 	if err != nil {
 		return MergeResult{}, err
 	}
-	tRepo, err := s.repo.GetRepository(ctx, target.ID)
+	tRepo, err := s.stores.Repositories.GetRepository(ctx, target.ID)
 	if err != nil {
 		return MergeResult{}, err
 	}
-	sRepo, err := s.repo.GetRepository(ctx, source.ID)
+	sRepo, err := s.stores.Repositories.GetRepository(ctx, source.ID)
 	if err != nil {
 		return MergeResult{}, err
 	}
@@ -266,7 +266,7 @@ func (s *ProjectsService) DeclareSame(ctx context.Context, actor domain.Actor, f
 }
 
 // UnmergeProject reverses the latest merge of a previously merged repository.
-func (s *ProjectsService) UnmergeProject(ctx context.Context, actor domain.Actor, repoID int64) (MergeResult, error) {
+func (s *Service) UnmergeProject(ctx context.Context, actor domain.Actor, repoID int64) (MergeResult, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
 		return MergeResult{}, err
@@ -278,7 +278,7 @@ func (s *ProjectsService) UnmergeProject(ctx context.Context, actor domain.Actor
 	var merge domain.RepositoryMerge
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
-		merge, err = s.repo.UnmergeRepository(txCtx, actor.UserID, repo.ID, domain.ActorAuthorLabel(actor), now)
+		merge, err = s.stores.Governance.UnmergeRepository(txCtx, actor.UserID, repo.ID, domain.ActorAuthorLabel(actor), now)
 		return err
 	})
 	if err != nil {
@@ -294,11 +294,11 @@ func (s *ProjectsService) UnmergeProject(ctx context.Context, actor domain.Actor
 		}
 		return MergeResult{}, err
 	}
-	tRepo, err := s.repo.GetRepository(ctx, merge.TargetRepositoryID)
+	tRepo, err := s.stores.Repositories.GetRepository(ctx, merge.TargetRepositoryID)
 	if err != nil {
 		return MergeResult{}, err
 	}
-	sRepo, err := s.repo.GetRepository(ctx, merge.SourceRepositoryID)
+	sRepo, err := s.stores.Repositories.GetRepository(ctx, merge.SourceRepositoryID)
 	if err != nil {
 		return MergeResult{}, err
 	}
@@ -316,7 +316,7 @@ func (s *ProjectsService) UnmergeProject(ctx context.Context, actor domain.Actor
 // -- Repository mandates (human operator only) -------------------------------
 
 // SetMandate grants or replaces a repository mandate (human operator only).
-func (s *ProjectsService) SetMandate(ctx context.Context, actor domain.Actor, repoID int64, scope, exceptions string) (ProjectView, error) {
+func (s *Service) SetMandate(ctx context.Context, actor domain.Actor, repoID int64, scope, exceptions string) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(
 		actor,
 		apiv3.CodeInterfaceOnly,
@@ -334,7 +334,7 @@ func (s *ProjectsService) SetMandate(ctx context.Context, actor domain.Actor, re
 		return ProjectView{}, ref
 	}
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		_, err := s.repo.SetRepositoryMandate(txCtx, domain.RepositoryMandate{
+		_, err := s.stores.Governance.SetRepositoryMandate(txCtx, domain.RepositoryMandate{
 			OwnerUserID:  actor.UserID,
 			RepositoryID: repo.ID,
 			Scope:        cleanScope,
@@ -351,7 +351,7 @@ func (s *ProjectsService) SetMandate(ctx context.Context, actor domain.Actor, re
 }
 
 // RevokeMandate revokes the active repository mandate (human operator only).
-func (s *ProjectsService) RevokeMandate(ctx context.Context, actor domain.Actor, repoID int64) (ProjectView, error) {
+func (s *Service) RevokeMandate(ctx context.Context, actor domain.Actor, repoID int64) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(
 		actor,
 		apiv3.CodeInterfaceOnly,
@@ -364,7 +364,7 @@ func (s *ProjectsService) RevokeMandate(ctx context.Context, actor domain.Actor,
 	if err != nil {
 		return ProjectView{}, err
 	}
-	_, revoked, err := s.repo.RevokeRepositoryMandate(ctx, repo.ID, domain.ActorAuthorLabel(actor), s.clock.Now().UTC())
+	_, revoked, err := s.stores.Governance.RevokeRepositoryMandate(ctx, repo.ID, domain.ActorAuthorLabel(actor), s.clock.Now().UTC())
 	if err != nil {
 		return ProjectView{}, err
 	}

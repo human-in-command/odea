@@ -1,14 +1,52 @@
-package ports
+package projects
 
 import (
-	"context"
 	"time"
 
 	"odea/server/internal/domain"
 )
 
-// ProjectActiveAgentRow holds an active agent summary associated with a project repository.
-type ProjectActiveAgentRow struct {
+// ThreadScopeInfo carries minimal thread metadata for sheet visibility checks.
+type ThreadScopeInfo struct {
+	ThreadID    int64
+	Scope       string
+	OwnerUserID *int64
+	State       string
+}
+
+// ThreadParticipantRepoInfo carries participant metadata needed to resolve
+// which owner repositories are represented in a thread.
+type ThreadParticipantRepoInfo struct {
+	AgentID             int64
+	AgentType           string
+	Repo                string
+	OwnerUserID         *int64
+	SessionID           *int64
+	SessionRepoID       *int64
+	SessionCWD          string
+	MachineID           int64
+	SessionRepoRoot     string
+	SessionRepoRemote   string
+	AddedByType         string
+	ThreadCreatedByType string
+}
+
+// SessionRepoContext carries where a session works: its directory, its main git root
+// (differs from the directory inside a worktree) and the repository it resolved to.
+type SessionRepoContext struct {
+	CWD          string
+	RepoRoot     string
+	RepositoryID *int64
+}
+
+// ActiveGatewayInfo summarizes an active, non-revoked guest gateway on a thread.
+type ActiveGatewayInfo struct {
+	ID        int64
+	CreatedBy string
+}
+
+// ActiveAgentRow holds an active agent summary associated with a project repository.
+type ActiveAgentRow struct {
 	AgentID      int64
 	Name         string
 	Handle       string
@@ -71,19 +109,4 @@ type ForYouOpenAlertRow struct {
 	DisplayName   string
 	BaseAuthor    *string
 	NewAuthor     *string
-}
-
-// ProjectsViewRepository provides read queries supporting project view enrichment,
-// forge aliases, project machines, and For You project alerts.
-type ProjectsViewRepository interface {
-	IsSessionLiaison(ctx context.Context, sessionID int64) (bool, error)
-	ListProjectActiveAgents(ctx context.Context, repoDisplayName string, ownerUserID int64) ([]ProjectActiveAgentRow, error)
-	ListRepositoryMandateHistory(ctx context.Context, repositoryID, ownerUserID int64) ([]RepositoryMandateHistoryRow, error)
-	ListRepositoryMergedSources(ctx context.Context, repositoryID, ownerUserID int64) ([]RepositoryMergedSourceRow, error)
-	GetSheetVersionAuthors(ctx context.Context, versionID int64) (SheetVersionAuthorsRow, error)
-	ListForgeAliasesByOwner(ctx context.Context, ownerUserID int64) ([]ForgeAliasRow, error)
-	ListProjectMachines(ctx context.Context, platformAdmin bool, ownerUserID int64) ([]ProjectMachineRow, error)
-	ListRepositoryKeysByIDs(ctx context.Context, repositoryIDs []int64) (map[int64]string, error)
-	ListRepositoryAlertDiffs(ctx context.Context, alertIDs []int64) (map[int64][]byte, error)
-	ListForYouOpenAlerts(ctx context.Context, ownerUserID int64) ([]ForYouOpenAlertRow, error)
 }

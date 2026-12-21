@@ -54,7 +54,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	enrSvc := app.NewEnrollmentService(txMgr, authRepo, machRepo, clk)
 	machSvc := app.NewMachineService(machRepo)
 	sessSvc := app.NewSessionService(txMgr, sessRepo, ephemeral, clk, "test-gh16")
-	projSvc := app.NewProjectsService(txMgr, projRepo, clk)
+	projSvc := newTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-gh16")
 
 	router := NewRouter(Dependencies{

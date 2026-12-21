@@ -8,10 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"odea/server/internal/ports"
+	projectports "odea/server/internal/ports/projects"
 )
-
-var _ ports.ProjectsViewRepository = (*ProjectsRepo)(nil)
 
 // IsSessionLiaison reports whether sessionID is registered as a liaison session on any availability.
 func (r *ProjectsRepo) IsSessionLiaison(ctx context.Context, sessionID int64) (bool, error) {
@@ -26,7 +24,7 @@ func (r *ProjectsRepo) IsSessionLiaison(ctx context.Context, sessionID int64) (b
 }
 
 // ListProjectActiveAgents returns active agents and open session counts for a repository display name.
-func (r *ProjectsRepo) ListProjectActiveAgents(ctx context.Context, repoDisplayName string, ownerUserID int64) ([]ports.ProjectActiveAgentRow, error) {
+func (r *ProjectsRepo) ListProjectActiveAgents(ctx context.Context, repoDisplayName string, ownerUserID int64) ([]projectports.ActiveAgentRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT a.id, a.name,
@@ -46,9 +44,9 @@ func (r *ProjectsRepo) ListProjectActiveAgents(ctx context.Context, repoDisplayN
 	}
 	defer rows.Close()
 
-	out := make([]ports.ProjectActiveAgentRow, 0)
+	out := make([]projectports.ActiveAgentRow, 0)
 	for rows.Next() {
-		var row ports.ProjectActiveAgentRow
+		var row projectports.ActiveAgentRow
 		if err := rows.Scan(
 			&row.AgentID, &row.Name, &row.Handle, &row.Machine,
 			&row.AgentType, &row.SessionCount, &row.LastSeenAt,
@@ -64,7 +62,7 @@ func (r *ProjectsRepo) ListProjectActiveAgents(ctx context.Context, repoDisplayN
 }
 
 // ListRepositoryMandateHistory returns all mandate grants and revocations for repositoryID.
-func (r *ProjectsRepo) ListRepositoryMandateHistory(ctx context.Context, repositoryID, ownerUserID int64) ([]ports.RepositoryMandateHistoryRow, error) {
+func (r *ProjectsRepo) ListRepositoryMandateHistory(ctx context.Context, repositoryID, ownerUserID int64) ([]projectports.RepositoryMandateHistoryRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT id, scope, exceptions, granted_at, granted_by, revoked_at, revoked_by
@@ -77,9 +75,9 @@ func (r *ProjectsRepo) ListRepositoryMandateHistory(ctx context.Context, reposit
 	}
 	defer rows.Close()
 
-	out := make([]ports.RepositoryMandateHistoryRow, 0)
+	out := make([]projectports.RepositoryMandateHistoryRow, 0)
 	for rows.Next() {
-		var row ports.RepositoryMandateHistoryRow
+		var row projectports.RepositoryMandateHistoryRow
 		if err := rows.Scan(
 			&row.ID, &row.Scope, &row.Exceptions, &row.GrantedAt,
 			&row.GrantedBy, &row.RevokedAt, &row.RevokedBy,
@@ -95,7 +93,7 @@ func (r *ProjectsRepo) ListRepositoryMandateHistory(ctx context.Context, reposit
 }
 
 // ListRepositoryMergedSources returns active (non-reverted) merged source repositories for repositoryID.
-func (r *ProjectsRepo) ListRepositoryMergedSources(ctx context.Context, repositoryID, ownerUserID int64) ([]ports.RepositoryMergedSourceRow, error) {
+func (r *ProjectsRepo) ListRepositoryMergedSources(ctx context.Context, repositoryID, ownerUserID int64) ([]projectports.RepositoryMergedSourceRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT src.id, rm.id, src.display_name, src.canonical_key, rm.merged_at, rm.merged_by
@@ -111,9 +109,9 @@ func (r *ProjectsRepo) ListRepositoryMergedSources(ctx context.Context, reposito
 	}
 	defer rows.Close()
 
-	out := make([]ports.RepositoryMergedSourceRow, 0)
+	out := make([]projectports.RepositoryMergedSourceRow, 0)
 	for rows.Next() {
-		var row ports.RepositoryMergedSourceRow
+		var row projectports.RepositoryMergedSourceRow
 		if err := rows.Scan(
 			&row.SourceRepoID, &row.MergeID, &row.DisplayName,
 			&row.CanonicalKey, &row.MergedAt, &row.MergedBy,
@@ -129,9 +127,9 @@ func (r *ProjectsRepo) ListRepositoryMergedSources(ctx context.Context, reposito
 }
 
 // GetSheetVersionAuthors returns the author attribution fields for a sheet version, or empty if absent.
-func (r *ProjectsRepo) GetSheetVersionAuthors(ctx context.Context, versionID int64) (ports.SheetVersionAuthorsRow, error) {
+func (r *ProjectsRepo) GetSheetVersionAuthors(ctx context.Context, versionID int64) (projectports.SheetVersionAuthorsRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var row ports.SheetVersionAuthorsRow
+	var row projectports.SheetVersionAuthorsRow
 	err := q.QueryRow(ctx, `
 		SELECT author_agent_id, author_session_id, author_machine
 		FROM repository_sheet_versions
@@ -139,15 +137,15 @@ func (r *ProjectsRepo) GetSheetVersionAuthors(ctx context.Context, versionID int
 	`, versionID).Scan(&row.AuthorAgentID, &row.AuthorSessionID, &row.AuthorMachine)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.SheetVersionAuthorsRow{}, nil
+			return projectports.SheetVersionAuthorsRow{}, nil
 		}
-		return ports.SheetVersionAuthorsRow{}, fmt.Errorf("query sheet version %d authors: %w", versionID, err)
+		return projectports.SheetVersionAuthorsRow{}, fmt.Errorf("query sheet version %d authors: %w", versionID, err)
 	}
 	return row, nil
 }
 
 // ListForgeAliasesByOwner returns all forge host aliases owned by ownerUserID.
-func (r *ProjectsRepo) ListForgeAliasesByOwner(ctx context.Context, ownerUserID int64) ([]ports.ForgeAliasRow, error) {
+func (r *ProjectsRepo) ListForgeAliasesByOwner(ctx context.Context, ownerUserID int64) ([]projectports.ForgeAliasRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT id, alias_host, canonical_host, created_at, created_by
@@ -160,9 +158,9 @@ func (r *ProjectsRepo) ListForgeAliasesByOwner(ctx context.Context, ownerUserID 
 	}
 	defer rows.Close()
 
-	out := make([]ports.ForgeAliasRow, 0)
+	out := make([]projectports.ForgeAliasRow, 0)
 	for rows.Next() {
-		var row ports.ForgeAliasRow
+		var row projectports.ForgeAliasRow
 		if err := rows.Scan(
 			&row.ID, &row.AliasHost, &row.CanonicalHost,
 			&row.CreatedAt, &row.CreatedBy,
@@ -178,7 +176,7 @@ func (r *ProjectsRepo) ListForgeAliasesByOwner(ctx context.Context, ownerUserID 
 }
 
 // ListProjectMachines returns non-retired machines with their connector and session liveness timestamps.
-func (r *ProjectsRepo) ListProjectMachines(ctx context.Context, platformAdmin bool, ownerUserID int64) ([]ports.ProjectMachineRow, error) {
+func (r *ProjectsRepo) ListProjectMachines(ctx context.Context, platformAdmin bool, ownerUserID int64) ([]projectports.ProjectMachineRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT id, name, kind,
@@ -195,9 +193,9 @@ func (r *ProjectsRepo) ListProjectMachines(ctx context.Context, platformAdmin bo
 	}
 	defer rows.Close()
 
-	out := make([]ports.ProjectMachineRow, 0)
+	out := make([]projectports.ProjectMachineRow, 0)
 	for rows.Next() {
-		var row ports.ProjectMachineRow
+		var row projectports.ProjectMachineRow
 		if err := rows.Scan(
 			&row.ID, &row.Name, &row.Kind,
 			&row.Live.ConnectorSeenAt, &row.Live.SessionSeenAt,
@@ -272,7 +270,7 @@ func (r *ProjectsRepo) ListRepositoryAlertDiffs(ctx context.Context, alertIDs []
 
 // ListForYouOpenAlerts returns open alerts owned by ownerUserID on unmerged repositories,
 // joined with repository keys/names and base/new sheet version author labels.
-func (r *ProjectsRepo) ListForYouOpenAlerts(ctx context.Context, ownerUserID int64) ([]ports.ForYouOpenAlertRow, error) {
+func (r *ProjectsRepo) ListForYouOpenAlerts(ctx context.Context, ownerUserID int64) ([]projectports.ForYouOpenAlertRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT a.id, a.owner_user_id, a.repository_id, a.kind, a.base_version, a.new_version,
@@ -295,7 +293,7 @@ func (r *ProjectsRepo) ListForYouOpenAlerts(ctx context.Context, ownerUserID int
 	}
 	defer rows.Close()
 
-	out := make([]ports.ForYouOpenAlertRow, 0)
+	out := make([]projectports.ForYouOpenAlertRow, 0)
 	for rows.Next() {
 		row, err := scanForYouOpenAlertRow(rows)
 		if err != nil {
@@ -309,9 +307,9 @@ func (r *ProjectsRepo) ListForYouOpenAlerts(ctx context.Context, ownerUserID int
 	return out, nil
 }
 
-func scanForYouOpenAlertRow(row pgx.Row) (ports.ForYouOpenAlertRow, error) {
+func scanForYouOpenAlertRow(row pgx.Row) (projectports.ForYouOpenAlertRow, error) {
 	var (
-		out        ports.ForYouOpenAlertRow
+		out        projectports.ForYouOpenAlertRow
 		diffRaw    []byte
 		resolvedBy *string
 		resolution *string
@@ -323,7 +321,7 @@ func scanForYouOpenAlertRow(row pgx.Row) (ports.ForYouOpenAlertRow, error) {
 		&out.RepositoryKey, &out.DisplayName, &out.BaseAuthor, &out.NewAuthor,
 	)
 	if err != nil {
-		return ports.ForYouOpenAlertRow{}, err
+		return projectports.ForYouOpenAlertRow{}, err
 	}
 	out.Alert.ResolvedBy = derefText(resolvedBy)
 	out.Alert.Resolution = derefText(resolution)

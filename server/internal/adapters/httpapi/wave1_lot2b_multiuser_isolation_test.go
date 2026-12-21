@@ -49,7 +49,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 	enrSvc := app.NewEnrollmentService(txMgr, authRepo, machRepo, clk)
 	machSvc := app.NewMachineService(machRepo)
 	sessSvc := app.NewSessionService(txMgr, sessRepo, ephemeral, clk, "test-w1-2b")
-	projSvc := app.NewProjectsService(txMgr, projRepo, clk)
+	projSvc := newTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-w1-2b")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))

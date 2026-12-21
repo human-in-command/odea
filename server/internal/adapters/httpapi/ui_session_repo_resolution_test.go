@@ -56,7 +56,7 @@ func TestUISessionRepoResolutionPG17(t *testing.T) {
 		Messaging:     messagingSvc,
 		Content:       app.NewContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,
-		Projects:      app.NewProjectsService(txMgr, projectsRepo, clk),
+		Projects:      newTestProjectsService(txMgr, projectsRepo, clk),
 		UI:            app.NewUIService(uiRepo, clk, "test"),
 		PasskeyRPID:   "localhost",
 		PasskeyOrigin: "https://localhost",

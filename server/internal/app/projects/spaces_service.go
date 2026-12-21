@@ -1,4 +1,4 @@
-package app
+package projects
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 
 // ListSpaces returns the caller's spaces (default space first, then alphabetical),
 // ensuring the user's default space exists.
-func (s *ProjectsService) ListSpaces(ctx context.Context, actor domain.Actor) ([]domain.Space, error) {
+func (s *Service) ListSpaces(ctx context.Context, actor domain.Actor) ([]domain.Space, error) {
 	if actor.UserID <= 0 || actor.Kind == domain.ActorGateway {
 		return nil, domain.Forbidden(
 			apiv3.CodeAccessDenied,
@@ -19,14 +19,14 @@ func (s *ProjectsService) ListSpaces(ctx context.Context, actor domain.Actor) ([
 			"Authenticate as a user operator.",
 		)
 	}
-	if _, err := s.repo.EnsureDefaultSpace(ctx, actor.UserID, s.clock.Now().UTC()); err != nil {
+	if _, err := s.stores.Spaces.EnsureDefaultSpace(ctx, actor.UserID, s.clock.Now().UTC()); err != nil {
 		return nil, err
 	}
-	return s.repo.ListSpaces(ctx, actor.UserID)
+	return s.stores.Spaces.ListSpaces(ctx, actor.UserID)
 }
 
 // CreateSpace creates a new user-owned space from a human label (operator only).
-func (s *ProjectsService) CreateSpace(ctx context.Context, actor domain.Actor, label string) (domain.Space, error) {
+func (s *Service) CreateSpace(ctx context.Context, actor domain.Actor, label string) (domain.Space, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can create a space.", "Use the web interface to manage spaces."); ref != nil {
 		return domain.Space{}, ref
 	}
@@ -46,11 +46,11 @@ func (s *ProjectsService) CreateSpace(ctx context.Context, actor domain.Actor, l
 	now := s.clock.Now().UTC()
 	var created domain.Space
 	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if _, err := s.repo.EnsureDefaultSpace(txCtx, actor.UserID, now); err != nil {
+		if _, err := s.stores.Spaces.EnsureDefaultSpace(txCtx, actor.UserID, now); err != nil {
 			return err
 		}
 		var err error
-		created, err = s.repo.CreateSpace(txCtx, actor.UserID, key, cleanLabel, false, now)
+		created, err = s.stores.Spaces.CreateSpace(txCtx, actor.UserID, key, cleanLabel, false, now)
 		if errors.Is(err, domain.ErrConflict) {
 			return domain.Conflict(
 				apiv3.CodeSpaceKeyTaken,
@@ -66,7 +66,7 @@ func (s *ProjectsService) CreateSpace(ctx context.Context, actor domain.Actor, l
 }
 
 // RenameSpace updates a space's display label while keeping its key immutable (operator only).
-func (s *ProjectsService) RenameSpace(ctx context.Context, actor domain.Actor, rawKey, label string) (domain.Space, error) {
+func (s *Service) RenameSpace(ctx context.Context, actor domain.Actor, rawKey, label string) (domain.Space, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can rename a space.", "Use the web interface to manage spaces."); ref != nil {
 		return domain.Space{}, ref
 	}
@@ -86,7 +86,7 @@ func (s *ProjectsService) RenameSpace(ctx context.Context, actor domain.Actor, r
 	var updated domain.Space
 	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
-		updated, err = s.repo.RenameSpace(txCtx, actor.UserID, key, cleanLabel, s.clock.Now().UTC())
+		updated, err = s.stores.Spaces.RenameSpace(txCtx, actor.UserID, key, cleanLabel, s.clock.Now().UTC())
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.NotFound(
 				apiv3.CodeNotFound,
@@ -104,7 +104,7 @@ func (s *ProjectsService) RenameSpace(ctx context.Context, actor domain.Actor, r
 // DeleteSpace deletes a non-default space (operator only), enforcing the 409
 // space_is_default and space_in_use pre-flight guardrails and reassigning any
 // orphaned projects to the user's default space when confirm=true.
-func (s *ProjectsService) DeleteSpace(ctx context.Context, actor domain.Actor, rawKey string, confirm bool) error {
+func (s *Service) DeleteSpace(ctx context.Context, actor domain.Actor, rawKey string, confirm bool) error {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can delete a space.", "Use the web interface to manage spaces."); ref != nil {
 		return ref
 	}
@@ -119,7 +119,7 @@ func (s *ProjectsService) DeleteSpace(ctx context.Context, actor domain.Actor, r
 	}
 	now := s.clock.Now().UTC()
 	return s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		sp, err := s.repo.GetSpaceByKey(txCtx, actor.UserID, key)
+		sp, err := s.stores.Spaces.GetSpaceByKey(txCtx, actor.UserID, key)
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.NotFound(
 				apiv3.CodeNotFound,
@@ -130,25 +130,25 @@ func (s *ProjectsService) DeleteSpace(ctx context.Context, actor domain.Actor, r
 		if err != nil {
 			return err
 		}
-		affected, err := s.repo.ListSpaceProjects(txCtx, actor.UserID, sp.ID)
+		affected, err := s.stores.Spaces.ListSpaceProjects(txCtx, actor.UserID, sp.ID)
 		if err != nil {
 			return err
 		}
 		if ref := domain.CheckDeleteSpace(sp, affected, confirm); ref != nil {
 			return ref
 		}
-		defSpace, err := s.repo.EnsureDefaultSpace(txCtx, actor.UserID, now)
+		defSpace, err := s.stores.Spaces.EnsureDefaultSpace(txCtx, actor.UserID, now)
 		if err != nil {
 			return err
 		}
-		return s.repo.DeleteSpaceAndReassignOrphans(txCtx, actor.UserID, sp.ID, defSpace.ID, now)
+		return s.stores.Spaces.DeleteSpaceAndReassignOrphans(txCtx, actor.UserID, sp.ID, defSpace.ID, now)
 	})
 }
 
 // SpaceKeyExists reports whether userID owns a space with key.
-func (s *ProjectsService) SpaceKeyExists(ctx context.Context, userID int64, key string) (bool, error) {
+func (s *Service) SpaceKeyExists(ctx context.Context, userID int64, key string) (bool, error) {
 	if userID <= 0 {
 		return false, nil
 	}
-	return s.repo.SpaceKeyExists(ctx, userID, key)
+	return s.stores.Spaces.SpaceKeyExists(ctx, userID, key)
 }

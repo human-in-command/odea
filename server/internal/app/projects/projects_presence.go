@@ -1,11 +1,11 @@
-package app
+package projects
 
 import (
 	"context"
 	"errors"
 	"fmt"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	projectports "odea/server/internal/ports/projects"
 	"odea/shared/apiv3"
 	"strings"
 	"time"
@@ -14,7 +14,7 @@ import (
 // -- Presences & collector drifts --------------------------------------------
 
 // WritePresence writes declared presence for a repository on a machine.
-func (s *ProjectsService) WritePresence(ctx context.Context, actor domain.Actor, repoID int64, machineName, path, role string) (ProjectView, error) {
+func (s *Service) WritePresence(ctx context.Context, actor domain.Actor, repoID int64, machineName, path, role string) (ProjectView, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
 		return ProjectView{}, err
@@ -30,14 +30,14 @@ func (s *ProjectsService) WritePresence(ctx context.Context, actor domain.Actor,
 	if cleanPath == "" || len(cleanPath) > domain.ProjectPathMax {
 		return ProjectView{}, domain.InvalidInput(apiv3.CodeInvalidField, "path is required.", "Provide a valid filesystem path.")
 	}
-	m, err := s.repo.FindMachineByName(ctx, repo.OwnerUserID, machineName)
+	m, err := s.stores.Presence.FindMachineByName(ctx, repo.OwnerUserID, machineName)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return ProjectView{}, domain.NotFound(apiv3.CodeNoMachine, fmt.Sprintf("Unknown machine `%s`.", machineName), "Verify the machine name.")
 		}
 		return ProjectView{}, err
 	}
-	if _, err := s.repo.UpsertPresence(ctx, domain.RepositoryPresence{
+	if _, err := s.stores.Presence.UpsertPresence(ctx, domain.RepositoryPresence{
 		RepositoryID: repo.ID,
 		MachineID:    m.ID,
 		Path:         cleanPath,
@@ -51,7 +51,7 @@ func (s *ProjectsService) WritePresence(ctx context.Context, actor domain.Actor,
 }
 
 // WriteMeasuredPresence stores collector-measured host metadata for a repository presence.
-func (s *ProjectsService) WriteMeasuredPresence(ctx context.Context, actor domain.Actor, repoID int64, machineName string, in MeasuredPresenceInput) (ProjectView, error) {
+func (s *Service) WriteMeasuredPresence(ctx context.Context, actor domain.Actor, repoID int64, machineName string, in MeasuredPresenceInput) (ProjectView, error) {
 	if ref := domain.CheckCollectorOnly(actor); ref != nil {
 		return ProjectView{}, ref
 	}
@@ -66,7 +66,7 @@ func (s *ProjectsService) WriteMeasuredPresence(ctx context.Context, actor domai
 			fmt.Sprintf("Push measured presence using the token of `%s`.", machineName),
 		)
 	}
-	m, err := s.repo.FindMachineByName(ctx, repo.OwnerUserID, machineName)
+	m, err := s.stores.Presence.FindMachineByName(ctx, repo.OwnerUserID, machineName)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return ProjectView{}, domain.NotFound(apiv3.CodeNoMachine, fmt.Sprintf("Unknown machine `%s`.", machineName), "Verify the machine name.")
@@ -92,7 +92,7 @@ func (s *ProjectsService) WriteMeasuredPresence(ctx context.Context, actor domai
 			measuredAt = parsed.UTC()
 		}
 	}
-	if _, err := s.repo.UpsertMeasuredPresence(ctx, repo.ID, m.ID, in.Path, norm, measuredAt, actor.MachineName, now); err != nil {
+	if _, err := s.stores.Presence.UpsertMeasuredPresence(ctx, repo.ID, m.ID, in.Path, norm, measuredAt, actor.MachineName, now); err != nil {
 		return ProjectView{}, err
 	}
 	return s.hydrateSingle(ctx, repo, false)
@@ -100,7 +100,7 @@ func (s *ProjectsService) WriteMeasuredPresence(ctx context.Context, actor domai
 
 // pushDriftOne resolves and records one drift of a batch; found is false when
 // the drift names no known project of the owner (then it is ignored).
-func (s *ProjectsService) pushDriftOne(ctx context.Context, actor domain.Actor, m domain.Machine, forgeMap map[string]string, idx int, item domain.DriftInput, now time.Time, res *PushDriftsResult) error {
+func (s *Service) pushDriftOne(ctx context.Context, actor domain.Actor, m domain.Machine, forgeMap map[string]string, idx int, item domain.DriftInput, now time.Time, res *PushDriftsResult) error {
 	hasTarget := (item.RepositoryID != nil && *item.RepositoryID > 0) ||
 		strings.TrimSpace(item.DisplayName) != "" || strings.TrimSpace(item.CanonicalKey) != "" || strings.TrimSpace(item.Path) != ""
 	if !hasTarget {
@@ -125,7 +125,7 @@ func (s *ProjectsService) pushDriftOne(ctx context.Context, actor domain.Actor, 
 	norm.RepositoryID = repo.ID
 	norm.MachineID = m.ID
 	norm.CreatedAt = now
-	saved, isNew, err := s.repo.InsertDriftIfNew(ctx, norm)
+	saved, isNew, err := s.stores.Presence.InsertDriftIfNew(ctx, norm)
 	if err != nil {
 		return err
 	}
@@ -141,7 +141,7 @@ func (s *ProjectsService) pushDriftOne(ctx context.Context, actor domain.Actor, 
 }
 
 // PushDrifts records a batch of repository drifts reported by a collector machine.
-func (s *ProjectsService) PushDrifts(ctx context.Context, actor domain.Actor, in PushDriftsInput) (PushDriftsResult, error) {
+func (s *Service) PushDrifts(ctx context.Context, actor domain.Actor, in PushDriftsInput) (PushDriftsResult, error) {
 	if ref := domain.CheckCollectorOnly(actor); ref != nil {
 		return PushDriftsResult{}, ref
 	}
@@ -159,7 +159,7 @@ func (s *ProjectsService) PushDrifts(ctx context.Context, actor domain.Actor, in
 			"Push drifts from the machine itself.",
 		)
 	}
-	m, err := s.repo.FindMachineByName(ctx, actor.UserID, targetMachine)
+	m, err := s.stores.Presence.FindMachineByName(ctx, actor.UserID, targetMachine)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return PushDriftsResult{}, domain.NotFound(apiv3.CodeNoMachine, fmt.Sprintf("Unknown machine `%s`.", targetMachine), "Verify the machine name.")
@@ -168,7 +168,7 @@ func (s *ProjectsService) PushDrifts(ctx context.Context, actor domain.Actor, in
 	}
 
 	now := s.clock.Now().UTC()
-	forgeMap, err := s.forgeAliasMap(ctx, actor.UserID)
+	forgeMap, err := s.ForgeAliasMap(ctx, actor.UserID)
 	if err != nil {
 		return PushDriftsResult{}, err
 	}
@@ -207,13 +207,13 @@ type PushDriftItem struct {
 // resolveCollectorTarget finds the active repository a collector drift refers to.
 // An unknown target is reported as not found (never an error) so one unknown repository
 // does not abort the batch.
-func (s *ProjectsService) resolveCollectorTarget(ctx context.Context, ownerID, machineID int64, forgeMap map[string]string, item domain.DriftInput) (domain.Repository, bool, error) {
+func (s *Service) resolveCollectorTarget(ctx context.Context, ownerID, machineID int64, forgeMap map[string]string, item domain.DriftInput) (domain.Repository, bool, error) {
 	active := func(r domain.Repository) (domain.Repository, bool, error) {
 		r, err := s.resolveActiveRepository(ctx, r)
 		return r, err == nil, err
 	}
 	if item.RepositoryID != nil && *item.RepositoryID > 0 {
-		repo, err := s.repo.GetRepository(ctx, *item.RepositoryID)
+		repo, err := s.stores.Repositories.GetRepository(ctx, *item.RepositoryID)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				return domain.Repository{}, false, nil
@@ -226,7 +226,7 @@ func (s *ProjectsService) resolveCollectorTarget(ctx context.Context, ownerID, m
 		return active(repo)
 	}
 	if name := strings.TrimSpace(item.DisplayName); name != "" {
-		if repo, ok, err := s.repo.GetRepositoryByName(ctx, ownerID, name); err != nil {
+		if repo, ok, err := s.stores.Repositories.GetRepositoryByName(ctx, ownerID, name); err != nil {
 			return domain.Repository{}, false, err
 		} else if ok {
 			return repo, true, nil
@@ -237,14 +237,14 @@ func (s *ProjectsService) resolveCollectorTarget(ctx context.Context, ownerID, m
 		if key == "" {
 			key = raw
 		}
-		if repo, ok, err := s.repo.GetRepositoryByCanonicalKey(ctx, ownerID, key); err != nil {
+		if repo, ok, err := s.stores.Repositories.GetRepositoryByCanonicalKey(ctx, ownerID, key); err != nil {
 			return domain.Repository{}, false, err
 		} else if ok {
 			return active(repo)
 		}
 	}
 	if path := strings.TrimSpace(item.Path); path != "" {
-		if repo, ok, err := s.repo.GetRepositoryByPresencePath(ctx, ownerID, machineID, path); err != nil {
+		if repo, ok, err := s.stores.Repositories.GetRepositoryByPresencePath(ctx, ownerID, machineID, path); err != nil {
 			return domain.Repository{}, false, err
 		} else if ok {
 			return active(repo)
@@ -264,7 +264,7 @@ type presentSheet struct {
 
 // threadThirdPartyFlags reports whether a third party can read the thread and
 // whether an agent opened one of its gateways.
-func threadThirdPartyFlags(scope ports.ThreadScopeInfo, participants []ports.ThreadParticipantRepoInfo, activeGateways []ports.ActiveGatewayInfo) (hasThirdParty, agentOpenedGW bool) {
+func threadThirdPartyFlags(scope projectports.ThreadScopeInfo, participants []projectports.ThreadParticipantRepoInfo, activeGateways []projectports.ActiveGatewayInfo) (hasThirdParty, agentOpenedGW bool) {
 	distinctOwners := make(map[int64]struct{})
 	for _, p := range participants {
 		if p.OwnerUserID != nil {
@@ -283,7 +283,7 @@ func threadThirdPartyFlags(scope ports.ThreadScopeInfo, participants []ports.Thr
 
 // collectPresentSheets matches each agent participant of the owner to its
 // repository, keeping first-seen order and the agent-added flag.
-func (s *ProjectsService) collectPresentSheets(ctx context.Context, actor domain.Actor, participants []ports.ThreadParticipantRepoInfo, forgeMap map[string]string, ownerRepos []domain.Repository, presMap map[int64][]domain.RepositoryPresence) ([]int64, map[int64]*presentSheet, error) {
+func (s *Service) collectPresentSheets(ctx context.Context, actor domain.Actor, participants []projectports.ThreadParticipantRepoInfo, forgeMap map[string]string, ownerRepos []domain.Repository, presMap map[int64][]domain.RepositoryPresence) ([]int64, map[int64]*presentSheet, error) {
 	var order []int64
 	present := make(map[int64]*presentSheet)
 	for _, p := range participants {
@@ -293,7 +293,7 @@ func (s *ProjectsService) collectPresentSheets(ctx context.Context, actor domain
 		if domain.AgentTypeNature(p.AgentType) != domain.AgentNatureTool {
 			continue
 		}
-		matched, err := s.resolveRepoForParticipant(ctx, p, actor.UserID, forgeMap, ownerRepos, presMap)
+		matched, err := s.ResolveRepoForParticipant(ctx, p, actor.UserID, forgeMap, ownerRepos, presMap)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -316,10 +316,10 @@ func (s *ProjectsService) collectPresentSheets(ctx context.Context, actor domain
 
 // threadSheetItem builds one visible item of the thread sheet list; ok is
 // false when the state hides it from the caller.
-func (s *ProjectsService) threadSheetItem(ctx context.Context, rid int64, entry *presentSheet, visMap map[int64]domain.ThreadSheetVisibility, hasThirdParty, agentOpenedGW, isOperatorUI bool) (ThreadSheetItem, bool) {
+func (s *Service) threadSheetItem(ctx context.Context, rid int64, entry *presentSheet, visMap map[int64]domain.ThreadSheetVisibility, hasThirdParty, agentOpenedGW, isOperatorUI bool) (ThreadSheetItem, bool) {
 	var ver *domain.RepositorySheetVersion
 	if entry.repo.CurrentVersion > 0 {
-		if v, err := s.repo.GetSheetVersion(ctx, rid, entry.repo.CurrentVersion); err == nil {
+		if v, err := s.stores.Sheets.GetSheetVersion(ctx, rid, entry.repo.CurrentVersion); err == nil {
 			ver = &v
 		}
 	}
@@ -358,13 +358,13 @@ func (s *ProjectsService) threadSheetItem(ctx context.Context, rid int64, entry 
 }
 
 // ListThreadSheets lists the directory sheets visible to the caller in one thread.
-func (s *ProjectsService) ListThreadSheets(ctx context.Context, actor domain.Actor, threadID int64, isOperatorUI bool) (ThreadSheetsView, error) {
+func (s *Service) ListThreadSheets(ctx context.Context, actor domain.Actor, threadID int64, isOperatorUI bool) (ThreadSheetsView, error) {
 	// Guests and unauthenticated actors NEVER receive any directory sheet, and must not
 	// be able to probe thread existence across the instance.
 	if actor.Kind == domain.ActorGateway || actor.UserID <= 0 {
 		return ThreadSheetsView{ThreadID: threadID, Items: []ThreadSheetItem{}, Count: 0}, nil
 	}
-	scope, err := s.repo.GetThreadScope(ctx, threadID)
+	scope, err := s.stores.Sheets.GetThreadScope(ctx, threadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return ThreadSheetsView{}, domain.NotFound(apiv3.CodeNotFound, fmt.Sprintf("Thread %d was not found.", threadID), "Check the thread identifier.")
@@ -385,29 +385,29 @@ func (s *ProjectsService) ListThreadSheets(ctx context.Context, actor domain.Act
 	}
 
 	now := s.clock.Now().UTC()
-	participants, err := s.repo.ListThreadParticipantInfo(ctx, threadID)
+	participants, err := s.stores.Sheets.ListThreadParticipantInfo(ctx, threadID)
 	if err != nil {
 		return ThreadSheetsView{}, err
 	}
-	activeGateways, err := s.repo.ListActiveGatewaysForThread(ctx, threadID, now)
+	activeGateways, err := s.stores.Sheets.ListActiveGatewaysForThread(ctx, threadID, now)
 	if err != nil {
 		return ThreadSheetsView{}, err
 	}
-	visMap, err := s.repo.ListThreadSheetVisibility(ctx, threadID)
+	visMap, err := s.stores.Sheets.ListThreadSheetVisibility(ctx, threadID)
 	if err != nil {
 		return ThreadSheetsView{}, err
 	}
 	hasThirdParty, agentOpenedGW := threadThirdPartyFlags(scope, participants, activeGateways)
 
-	ownerRepos, err := s.repo.ListRepositories(ctx, actor.UserID, false)
+	ownerRepos, err := s.stores.Repositories.ListRepositories(ctx, actor.UserID, false)
 	if err != nil {
 		return ThreadSheetsView{}, err
 	}
-	presMap, err := s.repo.ListPresencesForOwner(ctx, actor.UserID)
+	presMap, err := s.stores.Presence.ListPresencesForOwner(ctx, actor.UserID)
 	if err != nil {
 		return ThreadSheetsView{}, err
 	}
-	forgeMap, err := s.forgeAliasMap(ctx, actor.UserID)
+	forgeMap, err := s.ForgeAliasMap(ctx, actor.UserID)
 	if err != nil {
 		return ThreadSheetsView{}, err
 	}
@@ -436,7 +436,7 @@ func (s *ProjectsService) ListThreadSheets(ctx context.Context, actor domain.Act
 }
 
 // SetThreadSheetVisibility lets the human operator approve or hide a sheet in a thread.
-func (s *ProjectsService) SetThreadSheetVisibility(ctx context.Context, actor domain.Actor, threadID, repoID int64, action string) (domain.ThreadSheetVisibility, error) {
+func (s *Service) SetThreadSheetVisibility(ctx context.Context, actor domain.Actor, threadID, repoID int64, action string) (domain.ThreadSheetVisibility, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can manage thread sheet visibility.", "Use the web interface to approve or hide sheets."); ref != nil {
 		return domain.ThreadSheetVisibility{}, ref
 	}
@@ -444,7 +444,7 @@ func (s *ProjectsService) SetThreadSheetVisibility(ctx context.Context, actor do
 	if ref != nil {
 		return domain.ThreadSheetVisibility{}, ref
 	}
-	scope, err := s.repo.GetThreadScope(ctx, threadID)
+	scope, err := s.stores.Sheets.GetThreadScope(ctx, threadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.ThreadSheetVisibility{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Check the thread identifier.")
@@ -458,7 +458,7 @@ func (s *ProjectsService) SetThreadSheetVisibility(ctx context.Context, actor do
 	if err != nil {
 		return domain.ThreadSheetVisibility{}, err
 	}
-	return s.repo.UpsertThreadSheetVisibility(ctx, domain.ThreadSheetVisibility{
+	return s.stores.Sheets.UpsertThreadSheetVisibility(ctx, domain.ThreadSheetVisibility{
 		ThreadID:     threadID,
 		RepositoryID: repo.ID,
 		OwnerUserID:  actor.UserID,
@@ -470,9 +470,9 @@ func (s *ProjectsService) SetThreadSheetVisibility(ctx context.Context, actor do
 
 // participantRepoBySession resolves the repository from the participant's
 // explicit session repository id or remote.
-func (s *ProjectsService) participantRepoBySession(ctx context.Context, p ports.ThreadParticipantRepoInfo, ownerID int64, forgeMap map[string]string) (*domain.Repository, error) {
+func (s *Service) participantRepoBySession(ctx context.Context, p projectports.ThreadParticipantRepoInfo, ownerID int64, forgeMap map[string]string) (*domain.Repository, error) {
 	if p.SessionRepoID != nil {
-		repo, err := s.repo.GetRepository(ctx, *p.SessionRepoID)
+		repo, err := s.stores.Repositories.GetRepository(ctx, *p.SessionRepoID)
 		if err == nil && repo.OwnerUserID == ownerID {
 			active, err := s.resolveActiveRepository(ctx, repo)
 			return &active, err
@@ -482,7 +482,7 @@ func (s *ProjectsService) participantRepoBySession(ctx context.Context, p ports.
 		}
 	}
 	if key := domain.NormalizeRemote(p.SessionRepoRemote, forgeMap); key != "" {
-		if repo, ok, err := s.repo.GetRepositoryByCanonicalKey(ctx, ownerID, key); err != nil {
+		if repo, ok, err := s.stores.Repositories.GetRepositoryByCanonicalKey(ctx, ownerID, key); err != nil {
 			return nil, err
 		} else if ok {
 			return &repo, nil
@@ -493,7 +493,7 @@ func (s *ProjectsService) participantRepoBySession(ctx context.Context, p ports.
 
 // participantRepoByPaths resolves the repository from the participant's
 // working directories, first by recorded presence path then by agent identity.
-func (s *ProjectsService) participantRepoByPaths(ctx context.Context, p ports.ThreadParticipantRepoInfo, ownerID int64, ownerRepos []domain.Repository, presMap map[int64][]domain.RepositoryPresence) (*domain.Repository, error) {
+func (s *Service) participantRepoByPaths(ctx context.Context, p projectports.ThreadParticipantRepoInfo, ownerID int64, ownerRepos []domain.Repository, presMap map[int64][]domain.RepositoryPresence) (*domain.Repository, error) {
 	var cwds []string
 	for _, c := range []string{p.SessionRepoRoot, p.SessionCWD} {
 		c = strings.TrimSpace(c)
@@ -502,7 +502,7 @@ func (s *ProjectsService) participantRepoByPaths(ctx context.Context, p ports.Th
 		}
 		cwds = append(cwds, c)
 		if p.MachineID > 0 {
-			if repo, ok, err := s.repo.GetRepositoryByPresencePath(ctx, ownerID, p.MachineID, c); err != nil {
+			if repo, ok, err := s.stores.Repositories.GetRepositoryByPresencePath(ctx, ownerID, p.MachineID, c); err != nil {
 				return nil, err
 			} else if ok {
 				return &repo, nil
@@ -524,9 +524,9 @@ func (s *ProjectsService) participantRepoByPaths(ctx context.Context, p ports.Th
 	return nil, nil
 }
 
-// resolveRepoForParticipant matches one thread participant to a repository of
+// ResolveRepoForParticipant matches one thread participant to a repository of
 // the owner, by session repository, remote, presence path, then agent identity.
-func (s *ProjectsService) resolveRepoForParticipant(ctx context.Context, p ports.ThreadParticipantRepoInfo, ownerID int64, forgeMap map[string]string, ownerRepos []domain.Repository, presMap map[int64][]domain.RepositoryPresence) (*domain.Repository, error) {
+func (s *Service) ResolveRepoForParticipant(ctx context.Context, p projectports.ThreadParticipantRepoInfo, ownerID int64, forgeMap map[string]string, ownerRepos []domain.Repository, presMap map[int64][]domain.RepositoryPresence) (*domain.Repository, error) {
 	repo, err := s.participantRepoBySession(ctx, p, ownerID, forgeMap)
 	if err != nil || repo != nil {
 		return repo, err
