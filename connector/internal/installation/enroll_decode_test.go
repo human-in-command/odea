@@ -1,7 +1,6 @@
 package installation
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -9,17 +8,7 @@ import (
 	"time"
 
 	"odea/connector/internal/api"
-	"odea/connector/internal/pyjson"
 )
-
-func unmarshalMap(t *testing.T, raw []byte) map[string]any {
-	t.Helper()
-	var m map[string]any
-	if err := json.Unmarshal(raw, &m); err != nil {
-		m = nil
-	}
-	return m
-}
 
 func TestEnrollStartDecodeTolerance(t *testing.T) {
 	cases := []struct {
@@ -73,14 +62,7 @@ func TestEnrollStartDecodeTolerance(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			raw := []byte(tc.raw)
-			rep := unmarshalMap(t, raw)
-			oldDev, oldUsr, oldIv, oldExp := decodeEnrollStart(nil, rep)
-			if oldDev != tc.wantDevice || oldUsr != tc.wantUser || oldIv != tc.wantInt || oldExp != tc.wantExpired {
-				t.Fatalf("old reader got (%q, %q, %v, %v), want (%q, %q, %v, %v)",
-					oldDev, oldUsr, oldIv, oldExp, tc.wantDevice, tc.wantUser, tc.wantInt, tc.wantExpired)
-			}
-			dev, usr, iv, exp := decodeEnrollStart(raw, rep)
+			dev, usr, iv, exp := decodeEnrollStart([]byte(tc.raw))
 			if dev != tc.wantDevice || usr != tc.wantUser || iv != tc.wantInt || exp != tc.wantExpired {
 				t.Fatalf("got (%q, %q, %v, %v), want (%q, %q, %v, %v)",
 					dev, usr, iv, exp, tc.wantDevice, tc.wantUser, tc.wantInt, tc.wantExpired)
@@ -92,7 +74,7 @@ func TestEnrollStartDecodeTolerance(t *testing.T) {
 func TestEnrollTokenAndInstallationDecodeTolerance(t *testing.T) {
 	decoders := []struct {
 		name string
-		fn   func([]byte, map[string]any) (string, string, string, error)
+		fn   func([]byte) (string, string, string, error)
 	}{
 		{"enroll/token", decodeEnrollToken},
 		{"enroll/installation", decodeInstallationEnroll},
@@ -144,18 +126,7 @@ func TestEnrollTokenAndInstallationDecodeTolerance(t *testing.T) {
 			}
 			for _, tc := range cases {
 				t.Run(tc.name, func(t *testing.T) {
-					raw := []byte(tc.raw)
-					rep := unmarshalMap(t, raw)
-					oldTok, oldM, oldPK, oldErr := d.fn(nil, rep)
-					if tc.wantErr {
-						if oldErr == nil {
-							t.Fatalf("old reader expected error, got (%q, %q, %q)", oldTok, oldM, oldPK)
-						}
-					} else if oldErr != nil || oldTok != tc.wantTok || oldM != tc.wantM || oldPK != tc.wantKey {
-						t.Fatalf("old reader got (%q, %q, %q, %v), want (%q, %q, %q, nil)",
-							oldTok, oldM, oldPK, oldErr, tc.wantTok, tc.wantM, tc.wantKey)
-					}
-					tok, m, pk, err := d.fn(raw, rep)
+					tok, m, pk, err := d.fn([]byte(tc.raw))
 					if tc.wantErr {
 						if err == nil {
 							t.Fatalf("expected error, got (%q, %q, %q)", tok, m, pk)
@@ -260,14 +231,7 @@ func TestVerificationRawDecodeTolerance(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			raw := []byte(tc.raw)
-			rep := unmarshalMap(t, raw)
-			oldV := readVerification("nomade", tc.status, rep)
-			if oldV.State != tc.wantState || oldV.Machine != tc.wantMachine || oldV.Bound != tc.wantBound || oldV.Merged != tc.wantMerged || !strings.Contains(oldV.Message, tc.wantSubstr) {
-				t.Fatalf("old reader got %+v, want state=%q machine=%q bound=%q merged=%q substr=%q",
-					oldV, tc.wantState, tc.wantMachine, tc.wantBound, tc.wantMerged, tc.wantSubstr)
-			}
-			v := readVerificationRaw("nomade", tc.status, raw, rep)
+			v := readVerification("nomade", tc.status, []byte(tc.raw))
 			if v.State != tc.wantState || v.Machine != tc.wantMachine || v.Bound != tc.wantBound || v.Merged != tc.wantMerged || !strings.Contains(v.Message, tc.wantSubstr) {
 				t.Fatalf("got %+v, want state=%q machine=%q bound=%q merged=%q substr=%q",
 					v, tc.wantState, tc.wantMachine, tc.wantBound, tc.wantMerged, tc.wantSubstr)
@@ -322,15 +286,9 @@ func TestTokenAccountDecodeTolerance(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.status == http.StatusOK {
-				v, err := pyjson.Load([]byte(tc.raw))
-				if err != nil {
-					t.Fatal(err)
-				}
-				o := pyjson.Obj(v)
-				oldGot := decodeTokenAccount(nil, o)
-				newGot := decodeTokenAccount([]byte(tc.raw), o)
-				if newGot != oldGot || newGot != tc.want {
-					t.Fatalf("decodeTokenAccount: new=%q old=%q want=%q", newGot, oldGot, tc.want)
+				got := decodeTokenAccount([]byte(tc.raw))
+				if got != tc.want {
+					t.Fatalf("decodeTokenAccount = %q, want %q", got, tc.want)
 				}
 			}
 
