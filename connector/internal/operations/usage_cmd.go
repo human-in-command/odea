@@ -39,7 +39,7 @@ func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
 		return Output{}, &OperationError{"AttributeError"}
 	}
 	if err := decodeRawJSON(raw, &payload); err != nil {
-		return Output{}, fmt.Errorf("decode usage %s response: %w", "/api/v3/usage", err)
+		return Output{}, fmt.Errorf("decode usage response: %w", err)
 	}
 	return Output{
 		Text: renderUsageText(&payload, a.b("handoffs")),
@@ -68,7 +68,7 @@ func (g *Operations) usageSessionCmd(a A, now time.Time) (Output, error) {
 		return Output{}, &OperationError{"AttributeError"}
 	}
 	if err := decodeRawJSON(raw, &payload); err != nil {
-		return Output{}, fmt.Errorf("decode usage %s response: %w", path, err)
+		return Output{}, fmt.Errorf("decode usage session minutes response: %w", err)
 	}
 	return Output{
 		Text: renderUsageSessionText(&payload, a.b("minutes")),

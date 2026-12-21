@@ -59,6 +59,31 @@ func TestEffortMetricLine(t *testing.T) {
 	}
 }
 
+func TestMetricLinePercent(t *testing.T) {
+	m := &sessionMetric{
+		Model:       laxString("claude-opus-5-5"),
+		ContextUsed: strictInt{val: 1234567, ok: true},
+		ContextMax:  strictInt{val: 2000000, ok: true},
+	}
+	inTurn := laxBool(true)
+	m.InTurn = &inTurn
+	e := &sessionEffort{Source: laxString("launch"), Level: laxString("medium")}
+	cases := []struct {
+		percent *laxFloat
+		want    string
+	}{
+		{&laxFloat{val: 62, ok: true}, "claude-opus-5-5 · effort medium (asked at spawn) · context 1,234,567 / 2,000,000 (62%) · in a turn"},
+		{&laxFloat{val: 61.7, ok: true}, "claude-opus-5-5 · effort medium (asked at spawn) · context 1,234,567 / 2,000,000 (61.7%) · in a turn"},
+		{nil, "claude-opus-5-5 · effort medium (asked at spawn) · context 1,234,567 / 2,000,000 · in a turn"},
+	}
+	for _, c := range cases {
+		m.Percent = c.percent
+		if got := metricLine(m, e, true); got != c.want {
+			t.Errorf("percent=%v : %q, veut %q", c.percent, got, c.want)
+		}
+	}
+}
+
 func TestTokensLine(t *testing.T) {
 	if tokensLine(nil) != "" {
 		t.Fatal("sans consommation : rien")
