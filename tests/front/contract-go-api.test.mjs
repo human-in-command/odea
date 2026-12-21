@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { eventRendering } from '../../web/js/events/events-pure.js';
-import { threadLineSign } from '../../web/js/documents-pure.js';
-import { handoffNoteItem } from '../../web/js/handoff-pure.js';
-import { tags as autoHandoffTags } from '../../web/js/auto-handoff-pure.js';
+import { threadLineSign } from '../../web/js/documents/documents-pure.js';
+import { handoffNoteItem } from '../../web/js/sessions/handoff-pure.js';
+import { tags as autoHandoffTags } from '../../web/js/sessions/auto-handoff-pure.js';
 
 test('Go handoff invited event renders cleanly without undefined', () => {
   const m = {

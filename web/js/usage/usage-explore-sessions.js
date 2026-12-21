@@ -9,7 +9,8 @@
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageLineageStep} Apiv3UsageLineageStep */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiUsageSessionItem} UiUsageSessionItem */
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+/** @typedef {NonNullable<Reply<'GET /api/v3/ui/usage'>['sessions']>[number]} UiUsageSessionItem */
 /** @typedef {import('./usage-explore-pure.js').UsageSessionMinuteItem} UsageSessionMinuteItem */
 /** @typedef {import('./usage-explore-pure.js').UsageSessionMinutesPayload} UsageSessionMinutesPayload */
 
@@ -19,7 +20,7 @@ import { t as tr } from '../i18n/i18n.js';
 import { ago, h } from '../core/core.js';
 import { modelPill } from '../participants/model-pure.js';
 import { toolDisplayName } from '../core/outils.js';
-import { toolIcon } from '../tool-icons.js';
+import { toolIcon } from '../machines/tool-icons.js';
 import {
   MEASURE_META,
   formatMeasureDisplay,

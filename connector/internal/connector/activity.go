@@ -8,8 +8,41 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
+
+// ActivityPermissionView carries a pending permission prompt on a waiting session.
+type ActivityPermissionView struct {
+	Tool        string `json:"tool,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
+// ActivityDetailView is the typed activity block sent in PUT /api/v3/connector/activity.
+type ActivityDetailView struct {
+	State      string                  `json:"state"`
+	Detail     string                  `json:"detail,omitempty"`
+	Since      string                  `json:"since,omitempty"`
+	Permission *ActivityPermissionView `json:"permission,omitempty"`
+}
+
+// ActivityTokensView is the typed token counters block sent in PUT /api/v3/connector/activity.
+type ActivityTokensView struct {
+	Input      int64  `json:"input"`
+	Output     int64  `json:"output"`
+	CacheRead  int64  `json:"cache_read"`
+	CacheWrite *int64 `json:"cache_write,omitempty"`
+	Requests   *int64 `json:"requests,omitempty"`
+}
+
+// SessionActivityView is the typed wire entry for a session in PUT /api/v3/connector/activity.
+type SessionActivityView struct {
+	SessionID any                 `json:"session_id"`
+	Activity  *ActivityDetailView `json:"activity,omitempty"`
+	Tokens    *ActivityTokensView `json:"tokens,omitempty"`
+}
+
+type activitySessionsBody struct {
+	Sessions []*SessionActivityView `json:"sessions"`
+}
 
 // SessionActivity: what the session is doing and has consumed. WithActivity
 // false: the capability is not held (nothing to say); held but the tool
@@ -24,41 +57,41 @@ type SessionActivity struct {
 func (a *SessionActivity) empty() bool { return a == nil || (!a.WithActivity && a.Tokens == nil) }
 
 // View: the sent form.
-func (a *SessionActivity) View() *pyjson.Object {
-	o := pyjson.O("session_id", a.SessionID)
+func (a *SessionActivity) View() *SessionActivityView {
+	out := &SessionActivityView{SessionID: a.SessionID}
 	if a.WithActivity {
-		act := pyjson.O("state", a.Activity.State)
-		if a.Activity.Detail != "" {
-			act.Set("detail", a.Activity.Detail)
-		}
-		if a.Activity.Since != "" {
-			act.Set("since", a.Activity.Since)
+		act := &ActivityDetailView{
+			State:  a.Activity.State,
+			Detail: a.Activity.Detail,
+			Since:  a.Activity.Since,
 		}
 		// what the session is asking, when it is waiting for a permission
 		// (the server turns it into the "For You" card).
 		if a.Activity.PermissionTool != "" || a.Activity.PermissionDescription != "" {
-			p := pyjson.O()
-			if a.Activity.PermissionTool != "" {
-				p.Set("tool", a.Activity.PermissionTool)
+			act.Permission = &ActivityPermissionView{
+				Tool:        a.Activity.PermissionTool,
+				Description: a.Activity.PermissionDescription,
 			}
-			if a.Activity.PermissionDescription != "" {
-				p.Set("description", a.Activity.PermissionDescription)
-			}
-			act.Set("permission", p)
 		}
-		o.Set("activity", act)
+		out.Activity = act
 	}
 	if t := a.Tokens; t != nil {
-		tk := pyjson.O("input", t.Input, "output", t.Output, "cache_read", t.CacheRead)
+		tk := &ActivityTokensView{
+			Input:     t.Input,
+			Output:    t.Output,
+			CacheRead: t.CacheRead,
+		}
 		if t.WithCacheWrite {
-			tk.Set("cache_write", t.CacheWrite)
+			cw := t.CacheWrite
+			tk.CacheWrite = &cw
 		}
 		if t.WithRequests {
-			tk.Set("requests", t.Requests)
+			rq := t.Requests
+			tk.Requests = &rq
 		}
-		o.Set("tokens", tk)
+		out.Tokens = tk
 	}
-	return o
+	return out
 }
 
 // ActivityToSend (pure): the activity is worth sending again. A change of
@@ -175,7 +208,7 @@ func (c *Connector) sendActivitiesAfter(readOnes []*SessionActivity, opened map[
 	}
 	var batch []*SessionActivity
 	for _, a := range readOnes {
-		k := pyjson.Str(a.SessionID)
+		k := anyStr(a.SessionID)
 		e, ok := c.activities[k]
 		if ok && e.seq > roundSeq {
 			// A newer reading (e.g. FlushSessionUsage) was already sent after
@@ -193,11 +226,11 @@ func (c *Connector) sendActivitiesAfter(readOnes []*SessionActivity, opened map[
 	if len(batch) == 0 {
 		return nil
 	}
-	views := make([]any, len(batch))
+	views := make([]*SessionActivityView, len(batch))
 	for i, a := range batch {
 		views[i] = a.View()
 	}
-	raw, r, err := c.callRaw("PUT", "/api/v3/connector/activity", pyjson.O("sessions", views))
+	raw, r, err := c.callRaw("PUT", "/api/v3/connector/activity", activitySessionsBody{Sessions: views})
 	if err != nil {
 		if ok, code := isAgora(err); ok && code == 404 {
 			c.silentActivity = now.Add(SilentActivityS)
@@ -210,7 +243,7 @@ func (c *Connector) sendActivitiesAfter(readOnes []*SessionActivity, opened map[
 	// A refusal is not retried at each round: at the next change, or after
 	// RepeatS, like a send.
 	for _, a := range batch {
-		k := pyjson.Str(a.SessionID)
+		k := anyStr(a.SessionID)
 		if x, ok := refusal[k]; ok {
 			c.Journal(fmt.Sprintf("activity for session %s refused: %s (%s)", k, x.code, x.reason))
 		}

@@ -8,10 +8,18 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 )
 
 // -- doc edit --
+
+type blockEditRequest struct {
+	Version    int64        `json:"version"`
+	Content    *string      `json:"content,omitempty"`
+	Caption    *string      `json:"caption,omitempty"`
+	Attachment *int64       `json:"attachment,omitempty"`
+	Choices    *[]docChoice `json:"choices,omitempty"`
+	Beside     *bool        `json:"beside,omitempty"`
+}
 
 func (g *Operations) resolveBlockForEdit(thread, deckID, blockRef string) (blockID, pos string, ver int64, replaceNotice string, err error) {
 	if g.blockCache != nil {
@@ -23,20 +31,19 @@ func (g *Operations) resolveBlockForEdit(thread, deckID, blockRef string) (block
 			return bid, p, entry.Version, "", nil
 		}
 	}
-	d, _, err := g.get("/api/v3/threads/" + thread + "/decks/" + deckID)
-	if err != nil {
+	var d deckPayload
+	if _, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+deckID, &d); err != nil {
 		return "", "", 0, "", err
 	}
-	g.cacheDeckBlocks(thread, deckID, d)
-	blocks := iterable(pyjson.Or(d.Get("blocks"), []any{}))
-	var b *pyjson.Object
+	g.cacheDeckBlocks(thread, deckID, &d)
+	var b *blockPayload
 	if blockRef == "" {
-		b, pos, err = resolveSingleBlock(blocks, deckID)
+		b, pos, err = resolveSingleBlock(d.Blocks, deckID)
 		if err != nil {
 			return "", "", 0, "", err
 		}
 	} else {
-		b, pos = matchDeckBlock(blocks, blockRef)
+		b, pos = matchDeckBlock(d.Blocks, blockRef)
 		if b == nil {
 			return "", "", 0, "", &local.LocalRefusal{
 				Code:     "not_found",
@@ -45,11 +52,15 @@ func (g *Operations) resolveBlockForEdit(thread, deckID, blockRef string) (block
 			}
 		}
 	}
-	ver, _ = pyjson.Int(b.Get("version"))
-	by := Who(pyjson.Or(b.Get("modified_by"), b.Get("owner")))
-	at := HM(b.Get("modified_at"))
+	ver, _ = b.Version.Int64()
+	who := b.ModifiedBy
+	if who == nil || who.absent {
+		who = b.Owner
+	}
+	by := formatWho(who)
+	at := HM(b.ModifiedAt.String())
 	notice := fmt.Sprintf("replacing v%d (%s, %s)", ver, by, at)
-	return s(b.Get("id")), pos, ver, notice, nil
+	return b.ID.String(), pos, ver, notice, nil
 }
 
 func firstTwoDiffLines(current, proposed string) []string {
@@ -88,9 +99,9 @@ func (g *Operations) docEdit(a A, rest []string, text *string) (Output, error) {
 	}
 	thread, deckID := req.thread, req.deckID
 
-	var uploadedAttachmentID any
+	var uploadedAttachmentID *int64
 	if req.hasFile {
-		if uploadedAttachmentID, err = g.uploadEditFile(thread, s(req.files[0])); err != nil {
+		if uploadedAttachmentID, err = g.uploadEditFile(thread, req.files[0]); err != nil {
 			return Output{}, err
 		}
 	}
@@ -103,16 +114,16 @@ func (g *Operations) docEdit(a A, rest []string, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	newVer, _ := pyjson.Int(r.Get("version"))
+	newVer, _ := r.Version.Int64()
 	if g.blockCache != nil && newVer > 0 {
-		newContent := s(pyjson.Or(r.Get("content"), ""))
+		newContent := r.Content.String()
 		if req.hasText && newContent == "" {
 			newContent = *req.text
 		}
 		g.blockCache.RememberBlock(g.sid, thread, deckID, pos, blockID, newVer, newContent)
 	}
-	out := "ok doc #" + deckID + "." + pos + " v" + s(r.Get("version"))
-	if rv, ok := pyjson.Int(r.Get("round")); ok && rv > 0 {
+	out := "ok doc #" + deckID + "." + pos + " v" + r.Version.String()
+	if rv, ok := r.Round.Int64(); ok && rv > 0 {
 		out += fmt.Sprintf(" · round %d", rv)
 	}
 	out += " · thread " + thread
@@ -127,9 +138,9 @@ type docEditRequest struct {
 	thread, deckID, blockRef string
 	text                     *string
 	hasText                  bool
-	captions, files          []any
+	captions, files          []string
 	hasCaption, hasFile      bool
-	choices                  []any
+	choices                  []docChoice
 	hasChoices               bool
 	beside, below            bool
 }
@@ -146,16 +157,16 @@ func parseDocEdit(a A, rest []string, text *string) (*docEditRequest, error) {
 		return nil, err
 	}
 	req.hasText = text != nil && *text != ""
-	req.captions = pyjson.List(a.v("caption"))
+	req.captions = stringSliceArg(a.v("caption"))
 	req.hasCaption = len(req.captions) > 0
-	req.files = pyjson.List(a.v("file"))
+	req.files = stringSliceArg(a.v("file"))
 	req.hasFile = len(req.files) > 0
 	req.choices, req.hasChoices, err = panelChoices(a)
 	if err != nil {
 		return nil, err
 	}
 	if req.choices == nil {
-		req.choices = []any{}
+		req.choices = []docChoice{}
 	}
 	req.beside, req.below = a.b("beside"), a.b("below")
 	if a.s("title") != "" {
@@ -177,7 +188,7 @@ func parseDocEdit(a A, rest []string, text *string) (*docEditRequest, error) {
 
 // uploadEditFile: deposits the file of `doc edit --file` and returns the id of the
 // attachment created.
-func (g *Operations) uploadEditFile(thread, path string) (any, error) {
+func (g *Operations) uploadEditFile(thread, path string) (*int64, error) {
 	if g.depositFile == nil {
 		return nil, &OperationError{"DepotIndisponible"}
 	}
@@ -190,43 +201,48 @@ func (g *Operations) uploadEditFile(thread, path string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	uo, err := obj(ur)
-	if err != nil {
+	var resp uploadAttachmentResp
+	if err := decodeJSONValue(ur, &resp); err != nil {
 		return nil, err
 	}
-	att := pyjson.Obj(orElse(uo.Get("attachment")))
-	id := att.Get("id")
-	if id == nil {
-		id = uo.Get("id")
+	if resp.Attachment.present() {
+		if id, ok := resp.Attachment.ID.Int64(); ok {
+			return &id, nil
+		}
 	}
-	return id, nil
+	if id, ok := resp.ID.Int64(); ok {
+		return &id, nil
+	}
+	return nil, nil
 }
 
-func (req *docEditRequest) body(v int64, attachmentID any) *pyjson.Object {
-	body := pyjson.O("version", v)
+func (req *docEditRequest) body(v int64, attachmentID *int64) blockEditRequest {
+	body := blockEditRequest{Version: v, Attachment: attachmentID}
 	if req.hasText {
-		body.Set("content", *req.text)
+		t := *req.text
+		body.Content = &t
 	}
 	if req.hasCaption {
-		body.Set("caption", s(req.captions[0]))
-	}
-	if attachmentID != nil {
-		body.Set("attachment", attachmentID)
+		c := req.captions[0]
+		body.Caption = &c
 	}
 	if req.hasChoices {
-		body.Set("choices", req.choices)
+		choices := req.choices
+		body.Choices = &choices
 	}
 	if req.beside || req.below {
-		body.Set("beside", req.beside)
+		b := req.beside
+		body.Beside = &b
 	}
 	return body
 }
 
 // patchBlock: sends the edit; on a stale version, retries once with the fresh one
 // under --force, otherwise refuses with the diff.
-func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver int64, attachmentID any) (*pyjson.Object, any, error) {
+func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver int64, attachmentID *int64) (blockPayload, any, error) {
 	path := "/api/v3/threads/" + req.thread + "/blocks/" + blockID
-	r, raw, err := g.sending("PATCH", path, req.body(ver, attachmentID))
+	var r blockPayload
+	raw, err := g.sendTyped("PATCH", path, req.body(ver, attachmentID), &r)
 	if err == nil {
 		return r, raw, nil
 	}
@@ -234,11 +250,14 @@ func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver in
 	if !errors.As(err, &ra) || ra.ErrorName != "stale_version" {
 		return r, raw, err
 	}
-	curBlock, _, getErr := g.get(path)
+	var curBlock blockPayload
+	_, getErr := g.getTyped(path, &curBlock)
 	if a.b("force") {
-		if getErr == nil && curBlock != nil {
-			if freshVer, ok := pyjson.Int(curBlock.Get("version")); ok && freshVer > 0 {
-				return g.sending("PATCH", path, req.body(freshVer, attachmentID))
+		if getErr == nil {
+			if freshVer, ok := curBlock.Version.Int64(); ok && freshVer > 0 {
+				var retried blockPayload
+				retryRaw, retryErr := g.sendTyped("PATCH", path, req.body(freshVer, attachmentID), &retried)
+				return retried, retryRaw, retryErr
 			}
 		}
 		return r, raw, err
@@ -248,12 +267,12 @@ func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver in
 		why = "block was modified since your last read"
 	}
 	why = "NOT WRITTEN — " + why
-	if getErr == nil && curBlock != nil && req.hasText {
-		if diff := firstTwoDiffLines(s(pyjson.Or(curBlock.Get("content"), "")), *req.text); len(diff) > 0 {
+	if getErr == nil && req.hasText {
+		if diff := firstTwoDiffLines(curBlock.Content.String(), *req.text); len(diff) > 0 {
 			why += "\nDiff (server vs your edit, NOT applied):\n" + strings.Join(diff, "\n")
 		}
 	}
-	return nil, nil, &local.LocalRefusal{
+	return blockPayload{}, nil, &local.LocalRefusal{
 		Code:     "stale_version",
 		Why:      why,
 		WhatToDo: "nothing was saved; re-read with odea doc " + req.thread + " " + req.deckID + ", or retry with --force",

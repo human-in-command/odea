@@ -8,16 +8,35 @@ package connector
 // signal. Reporting only: nothing is erased or rewritten.
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/stale"
 )
+
+// StaleDeclarationEntry is the exact wire shape accepted by PUT /api/v3/connector/installations.
+type StaleDeclarationEntry struct {
+	Kind       string   `json:"kind"`
+	Path       string   `json:"path"`
+	Repository *string  `json:"repository"`
+	Lines      []int    `json:"lines"`
+	Reasons    []string `json:"reasons"`
+}
+
+// StaleServiceEntry is a stale file reported by the service `tools` signal for `odea state`.
+type StaleServiceEntry struct {
+	Kind    string   `json:"kind"`
+	Path    string   `json:"path"`
+	Lines   []int    `json:"lines"`
+	Reasons []string `json:"reasons"`
+	Tools   []string `json:"tools"`
+}
 
 // detectStale: for each served tool, its skills (contract.SkillsRead) and
 // the guides of the repositories of its last discovery, perimes.Max at most;
@@ -67,31 +86,35 @@ func (c *Connector) Stale(name string) []stale.Finding {
 	return append([]stale.Finding(nil), c.perimes[name]...)
 }
 
-func anyList[T any](l []T) []any {
-	out := make([]any, len(l))
-	for i, x := range l {
-		out[i] = x
+func nonNilSlice[T any](l []T) []T {
+	if l == nil {
+		return []T{}
 	}
-	return out
+	return slices.Clone(l)
 }
 
 // staleViewOf: the declared form, `{kind, path, repository, lines, reasons}`
 // and NO other field (the server route is `extra=forbid`).
-func staleViewOf(l []stale.Finding) []any {
-	out := []any{}
+func staleViewOf(l []stale.Finding) []StaleDeclarationEntry {
+	out := make([]StaleDeclarationEntry, 0, len(l))
 	for _, p := range l {
-		out = append(out, pyjson.O("kind", p.Kind, "path", p.Path, "repository", textOrNone(p.Repository),
-			"lines", anyList(p.Lines), "reasons", anyList(p.Patterns)))
+		out = append(out, StaleDeclarationEntry{
+			Kind:       p.Kind,
+			Path:       p.Path,
+			Repository: textOrNonePtr(p.Repository),
+			Lines:      nonNilSlice(p.Lines),
+			Reasons:    nonNilSlice(p.Patterns),
+		})
 	}
 	return out
 }
 
 // StaleView: for `odea etat`, each file once, with the tools that read it,
 // sorted by path.
-func (c *Connector) StaleView() []any {
+func (c *Connector) StaleView() []StaleServiceEntry {
 	type entry struct {
 		p     stale.Finding
-		tools []any
+		tools []string
 	}
 	par := map[string]*entry{}
 	for _, name := range c.ServedTools() {
@@ -100,7 +123,7 @@ func (c *Connector) StaleView() []any {
 				e.tools = append(e.tools, name)
 				continue
 			}
-			par[p.Path] = &entry{p, []any{name}}
+			par[p.Path] = &entry{p, []string{name}}
 		}
 	}
 	paths := make([]string, 0, len(par))
@@ -108,46 +131,59 @@ func (c *Connector) StaleView() []any {
 		paths = append(paths, k)
 	}
 	sort.Strings(paths)
-	out := []any{}
+	out := make([]StaleServiceEntry, 0, len(paths))
 	for _, k := range paths {
 		e := par[k]
-		out = append(out, pyjson.O("kind", e.p.Kind, "path", e.p.Path, "lines", anyList(e.p.Lines),
-			"reasons", anyList(e.p.Patterns), "tools", e.tools))
+		out = append(out, StaleServiceEntry{
+			Kind:    e.p.Kind,
+			Path:    e.p.Path,
+			Lines:   nonNilSlice(e.p.Lines),
+			Reasons: nonNilSlice(e.p.Patterns),
+			Tools:   e.tools,
+		})
+	}
+	return out
+}
+
+// StaleFromResponse decodes the service's stale entries from a JSON-decoded socket response.
+func StaleFromResponse(v any) []StaleServiceEntry {
+	if v == nil {
+		return nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	var out []StaleServiceEntry
+	if json.Unmarshal(b, &out) != nil {
+		return nil
 	}
 	return out
 }
 
 // StaleLines: the "Périmés sur cette machine" section of `odea etat`,
 // one file per line with its lines and patterns.
-func StaleLines(view []any) []string {
+func StaleLines(view []StaleServiceEntry) []string {
 	if len(view) == 0 {
 		return []string{"stale on this machine: none"}
 	}
 	out := []string{fmt.Sprintf("Stale on this machine (%d): they describe the old Odea; the welcome sheet and odea help are authoritative", len(view))}
-	for _, x := range view {
-		o := pyjson.Obj(x)
-		l := "  " + pyjson.Str(o.Get("path"))
-		var lines []string
-		for _, n := range pyjson.List(o.Get("lines")) {
-			lines = append(lines, fmt.Sprint(n))
-		}
-		if len(lines) > 0 {
+	for _, e := range view {
+		l := "  " + e.Path
+		if len(e.Lines) > 0 {
+			lines := make([]string, len(e.Lines))
+			for i, n := range e.Lines {
+				lines[i] = fmt.Sprint(n)
+			}
 			l += " l. " + strings.Join(lines, ", ")
 		}
-		var patterns, tools []string
-		for _, m := range pyjson.List(o.Get("reasons")) {
-			patterns = append(patterns, pyjson.Str(m))
-		}
-		for _, m := range pyjson.List(o.Get("tools")) {
-			tools = append(tools, pyjson.Str(m))
-		}
 		what := "Odea skill"
-		if len(patterns) > 0 {
-			what = strings.Join(patterns, ", ")
+		if len(e.Reasons) > 0 {
+			what = strings.Join(e.Reasons, ", ")
 		}
 		l += ": " + what
-		if len(tools) > 0 {
-			l += " (" + pyjson.Str(o.Get("kind")) + ", " + strings.Join(tools, ", ") + ")"
+		if len(e.Tools) > 0 {
+			l += " (" + e.Kind + ", " + strings.Join(e.Tools, ", ") + ")"
 		}
 		out = append(out, l)
 	}

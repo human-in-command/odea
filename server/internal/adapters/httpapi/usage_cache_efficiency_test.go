@@ -13,8 +13,8 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -51,9 +51,20 @@ func TestUsageCacheEfficiencyEndpoint(t *testing.T) {
 		SessionsLookup: sessRepo,
 		Gateways:       gwRepo,
 	}, clk)
-	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machRepo, clk)
-	machSvc := app.NewMachineService(machRepo)
-	sessSvc := app.NewSessionService(txMgr, sessRepo, eph, clk, "test-usage-cache")
+	enrollSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+		Machines:      machRepo,
+		Tokens:        machRepo,
+		Lifecycle:     machRepo,
+		Enrollments:   machRepo,
+		Installations: machRepo,
+	}, clk)
+	machSvc := machinesapp.NewService(machinesapp.Stores{
+		Machines:      machRepo,
+		Overview:      machRepo,
+		RepoApprovals: machRepo,
+		AdminDetails:  machRepo,
+	})
+	sessSvc := newTestSessionService(txMgr, sessRepo, eph, clk, "test-usage-cache")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version: "test-usage-cache", Logger: logger, Clock: clk, DBReady: true, EventBus: bus,

@@ -26,6 +26,7 @@ import (
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -152,9 +153,20 @@ func TestContentAndAccessIntegration(t *testing.T) {
 		SessionsLookup: sessionRepo,
 		Gateways:       gatewayRepo,
 	}, clk)
-	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
-	machineSvc := app.NewMachineService(machineRepo)
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test-v3")
+	enrollSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+		Machines:      machineRepo,
+		Tokens:        machineRepo,
+		Lifecycle:     machineRepo,
+		Enrollments:   machineRepo,
+		Installations: machineRepo,
+	}, clk)
+	machineSvc := machinesapp.NewService(machinesapp.Stores{
+		Machines:      machineRepo,
+		Overview:      machineRepo,
+		RepoApprovals: machineRepo,
+		AdminDetails:  machineRepo,
+	})
+	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test-v3")
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, nil, clk)
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretRing)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-v3")

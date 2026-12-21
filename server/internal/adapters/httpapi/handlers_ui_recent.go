@@ -178,3 +178,32 @@ func (rt *Router) handleUISilentSessions(w http.ResponseWriter, r *http.Request)
 	threadsOut, totalSessions = filterSilentThreadsByContext(threadsOut, contextMode)
 	httpx.WriteJSON(w, http.StatusOK, silentSessionsResponse{Sessions: totalSessions, Threads: threadsOut, ThresholdMin: thresholdMin})
 }
+
+// silentSessionJSON is one silent session of a silent thread.
+type silentSessionJSON struct {
+	httpx.ForYouSpaces
+	Address       string  `json:"address"`
+	Code          string  `json:"code"`
+	Handle        string  `json:"handle"`
+	InTurn        bool    `json:"in_turn"`
+	LastMessageAt *string `json:"last_message_at"`
+	Presence      *string `json:"presence"`
+	Role          string  `json:"role"`
+	SessionID     int64   `json:"session_id"`
+	SilentMin     int     `json:"silent_min"`
+}
+
+// silentThreadJSON is a thread and its silent sessions.
+type silentThreadJSON struct {
+	httpx.ForYouSpaces
+	Sessions []silentSessionJSON `json:"sessions"`
+	Subject  string              `json:"subject"`
+	ThreadID int64               `json:"thread_id"`
+}
+
+// silentSessionsResponse is the silent sessions list.
+type silentSessionsResponse struct {
+	Sessions     int                `json:"sessions"`
+	Threads      []silentThreadJSON `json:"threads"`
+	ThresholdMin int                `json:"threshold_min"`
+}

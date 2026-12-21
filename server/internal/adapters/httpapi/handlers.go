@@ -10,11 +10,12 @@ import (
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	incidentsapp "odea/server/internal/app/incidents"
+	machinesapp "odea/server/internal/app/machines"
 	projectsapp "odea/server/internal/app/projects"
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
-	"odea/shared/apiv3"
 )
 
 // Dependencies groups all services and infrastructure hooks needed by the HTTP router.
@@ -30,9 +31,9 @@ type Dependencies struct {
 
 	DBReady          bool // a database backs the instance
 	Auth             *authapp.Service
-	Enrollment       *app.EnrollmentService
-	Machines         *app.MachineService
-	Sessions         *app.SessionService
+	Enrollment       *machinesapp.EnrollmentService
+	Machines         *machinesapp.Service
+	Sessions         *sessionapp.Service
 	Messaging        *app.MessagingService
 	Content          *app.ContentService
 	Orchestration    *app.OrchestrationService
@@ -54,13 +55,7 @@ type Dependencies struct {
 	PublicURL            string // public address handed to guests; same option as PasskeyOrigin
 }
 
-const (
-	healthWriteProbeTTL       = 60 * time.Second
-	enrollRequestIPRateLimit  = 60
-	enrollRequestIPRateWindow = time.Minute
-	enrollTokenIPRateLimit    = 60
-	enrollTokenIPRateWindow   = time.Minute
-)
+const healthWriteProbeTTL = 60 * time.Second
 
 func (rt *Router) probeDBWrite(ctx context.Context, now time.Time, force bool) (ok bool, checkedAt time.Time, errMsg string) {
 	if !rt.deps.DBReady || rt.deps.Auth == nil {
@@ -93,106 +88,25 @@ func (rt *Router) probeDBWrite(ctx context.Context, now time.Time, force bool) (
 	return true, now, ""
 }
 
-func (rt *Router) handleListAdminMachines(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	includeRetired := r.URL.Query().Get("retired") == "true" || r.URL.Query().Get("retired") == "1"
-	// kind narrows the rows: "machine" leaves out the internal entries (the web
-	// interface, the guest gateway), which no connector runs on.
-	kind := r.URL.Query().Get("kind")
-	if kind != "" && kind != "machine" && kind != "application" {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Machine kind must be 'machine' or 'application'.",
-			"Use kind=machine or kind=application, or leave it out.",
-			apiv3.FieldProblem{Name: "kind", Problem: "must be machine or application"},
-		))
-		return
-	}
-	list, err := rt.deps.Machines.ListAdminMachines(r.Context(), actor, includeRetired)
-	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-
-	machineIDs := make([]int64, 0, len(list))
-	for _, m := range list {
-		machineIDs = append(machineIDs, m.ID)
-	}
-
-	activeTokens := make(map[int64]*adminMachineTokenJSON)
-	mergedInto := make(map[int64]string)
-	identitiesByMachine := make(map[int64][]adminMachineIdentityJSON)
-	if rt.deps.Machines != nil && len(machineIDs) > 0 {
-		details := rt.deps.Machines.GetAdminMachineDetails(r.Context(), machineIDs, rt.deps.Clock.Now().UTC().Add(-90*time.Second))
-		for _, t := range details.Tokens {
-			activeTokens[t.MachineID] = &adminMachineTokenJSON{
-				IssuedAt:   t.IssuedAt.UTC().Format(time.RFC3339Nano),
-				IssuedVia:  t.IssuedVia,
-				LastUsedAt: httpx.NullableTimeStr(t.LastUsedAt),
-				UsesCount:  t.UsesCount,
-				LastIP:     t.LastIP,
-			}
-		}
-		for id, name := range details.MergedInto {
-			mergedInto[id] = name
-		}
-		for _, id := range details.Identities {
-			identitiesByMachine[id.MachineID] = append(identitiesByMachine[id.MachineID], adminMachineIdentityJSON{
-				Name:              id.Name,
-				AgentType:         id.AgentType,
-				Repo:              id.Repo,
-				SessionsOpen:      id.SessionsOpen,
-				SessionsListening: id.SessionsListening,
-				LastSeenAt:        httpx.NullableTimeStr(id.LastSeenAt),
-			})
-		}
-	}
-
-	items := assembleAdminMachines(list, activeTokens, mergedInto, identitiesByMachine, kind, actor.UserID)
-	httpx.WriteJSON(w, http.StatusOK, listAdminMachinesResponseJSON{
-		Items:      items,
-		Machines:   items,
-		Total:      len(items),
-		HasMore:    false,
-		NextCursor: nil,
-	})
+type sessionReadAdapter struct {
+	svc *sessionapp.Service
 }
 
-func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	list, err := rt.deps.Sessions.ListConnectorSessions(r.Context(), actor)
-	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	items := sessionsToJSON(list)
-	if len(list) > 0 {
-		sids := make([]int64, 0, len(list))
-		for _, s := range list {
-			sids = append(sids, s.ID)
-		}
-		type connMeta struct {
-			deliverer  *string
-			measuredAt *time.Time
-		}
-		metaByID := make(map[int64]connMeta, len(sids))
-		for _, m := range rt.deps.Sessions.ListConnectorSessionMeta(r.Context(), sids) {
-			metaByID[m.SessionID] = connMeta{deliverer: m.Deliverer, measuredAt: m.MeasuredAt}
-		}
-		for i, s := range list {
-			if cm, ok := metaByID[s.ID]; ok {
-				items[i].Deliverer = httpx.OptPtr(cm.deliverer)
-				items[i].MeasuredAt = httpx.OptPtr(httpx.NullableTimeStr(cm.measuredAt))
-			} else {
-				items[i].Deliverer = httpx.OptNull[string]()
-				items[i].MeasuredAt = httpx.OptNull[string]()
-			}
+func (a sessionReadAdapter) ListInstallationsDeclaredModels(ctx context.Context, machineIDs []int64) []httpx.DeclaredModelsRow {
+	rows := a.svc.ListInstallationsDeclaredModels(ctx, machineIDs)
+	out := make([]httpx.DeclaredModelsRow, len(rows))
+	for i, r := range rows {
+		out[i] = httpx.DeclaredModelsRow{
+			MachineID: r.MachineID,
+			Tool:      r.Tool,
+			ModelsRaw: r.ModelsRaw,
 		}
 	}
-	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorSessionsResponse{
-		Machine:  actor.MachineName,
-		Sessions: items,
-	})
+	return out
+}
+
+func (a sessionReadAdapter) ListActiveToolOutages(ctx context.Context, machineIDs []int64, now time.Time) ([]domain.ToolOutage, error) {
+	return a.svc.ListActiveToolOutages(ctx, machineIDs, now)
 }
 
 // reads wires the shared read model to the services of the instance.
@@ -203,7 +117,7 @@ func (rt *Router) reads() *httpx.ReadModel {
 		PublicAgentNames: rt.deps.PublicAgentNames,
 		Teams:            rt.deps.TeamContexts,
 		PresenceTracker:  rt.presence,
-		NameCacheFrom:    requestPublicNames,
+		NameCacheFrom:    httpx.RequestPublicNames,
 		DBReady:          rt.deps.DBReady,
 	}
 	if rt.deps.Messaging != nil {
@@ -219,7 +133,7 @@ func (rt *Router) reads() *httpx.ReadModel {
 		}
 	}
 	if rt.deps.Sessions != nil {
-		rd.Sessions = rt.deps.Sessions
+		rd.Sessions = sessionReadAdapter{svc: rt.deps.Sessions}
 	}
 	if rt.deps.Orchestration != nil {
 		rd.Orchestration = rt.deps.Orchestration

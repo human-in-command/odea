@@ -157,7 +157,7 @@
       <!-- Subscriptions: the tool accounts and their plans (js/subscriptions/subscriptions.js); the credits
            ribbon above leads there. -->
       <button class="tab" type="button" data-view="abonnements">Abonnements</button>
-      <!-- The platform administration console (js/admin-console.js): shown only to the
+      <!-- The platform administration console (js/admin/admin-console.js): shown only to the
            platform administrator, and hidden again by the "Standard user view" switch
            (js/app.js then applies the session flag and the stored view mode). -->
       <button class="tab" type="button" data-view="admin" hidden>Admin</button>
@@ -193,7 +193,7 @@
       <div class="act-pop" id="activite-pop" role="dialog" aria-label="Activité maintenant" hidden></div>
     </div>
     <!-- The automatic handoff above a context threshold: the state (on/off) and the threshold;
-         clicking opens the switch and the threshold choice. Rendered by js/auto-handoff.js
+         clicking opens the switch and the threshold choice. Rendered by js/sessions/auto-handoff.js
          (GET/PUT /api/v3/ui/settings/auto-handoff). -->
     <!-- Dynamic space filter: one pill in the relay's style showing the active space
          (All by default); clicking opens the exclusive space choices loaded from
@@ -211,7 +211,7 @@
     <div class="plans" id="forfaits" hidden></div>
     <!-- Header ⋯ menu: Appearance, then People, Connections, Lock. The
          machines themselves (tokens, identities, revoke, remove, merge) and the enrollment desk
-         live on the Machines screen (js/machines.js). The Appearance group is set by js/theme.js. -->
+         live on the Machines screen (js/machines/machines.js). The Appearance group is set by js/theme.js. -->
     <div class="menu-wrap">
       <button class="menu-btn" id="menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menu-pop" title="Plus d'options">
         <span class="menu-btn-points" aria-hidden="true">⋯</span><span class="menu-btn-name">Options</span>
@@ -219,7 +219,7 @@
       <div class="menu-pop" id="menu-pop" role="menu" hidden>
         <div class="menu-sep" role="separator"></div>
         <!-- Way back to the /admin console once the "Standard user view" switch has hidden
-             the admin chrome: visible to the platform administrator only (js/admin-console.js
+             the admin chrome: visible to the platform administrator only (js/admin/admin-console.js
              carries the label in both languages). -->
         <button class="menu-item" type="button" data-view="admin" role="menuitem" hidden>
           <span class="menu-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V7z"/></svg></span>
@@ -241,13 +241,13 @@
 
   <main>
     <!-- "For You": the main face and home screen. All the questions agents ask the user,
-         grouped by thread, plus the threads the user takes part in. Rendered by js/for-you.js
+         grouped by thread, plus the threads the user takes part in. Rendered by js/for-you/for-you.js
          (the data lives in /api/v3/ui/for-you, refreshed every 5 s). -->
     <section class="view" id="view-pourtoi" aria-label="Pour toi"></section>
 
     <!-- Documents of all threads: five exclusive chips (For me, To decide, Agent notes, Filed,
          Archived) and filters by shape / author / thread / period. Rendered by
-         js/all-documents.js (GET /api/v3/ui/documents). -->
+         js/documents/all-documents.js (GET /api/v3/ui/documents). -->
     <section class="view" id="view-documents" aria-label="Documents"></section>
 
     <section class="view" id="view-reseau" aria-label="Vue d'ensemble">
@@ -309,7 +309,7 @@
     </section>
 
     <!-- The page of a document disappeared along with its view: every document now opens in
-         the layer of its thread (/fils/<id>/doc/…, js/documents-screen.js); the old address
+         the layer of its thread (/fils/<id>/doc/…, js/documents/documents-screen.js); the old address
          /document/<thread>/<doc> redirects there (app.js). -->
 
     <!-- On a phone, the plan gauges leave the header and are read here, at the top of the
@@ -319,7 +319,7 @@
     <!-- "Consumption" (a separate menu entry): rendered by js/usage/usage.js. -->
     <section class="view" id="view-consommation" aria-label="Consommation"></section>
 
-    <!-- "Sessions": rendered by js/sessions.js. -->
+    <!-- "Sessions": rendered by js/sessions/sessions.js. -->
     <section class="view" id="view-sessions" aria-label="Sessions"></section>
 
     <!-- "Projects": rendered by js/projects/repositories.js. -->
@@ -328,7 +328,7 @@
     <!-- "Subscriptions": rendered by js/subscriptions/subscriptions.js. -->
     <section class="view" id="view-abonnements" aria-label="Abonnements"></section>
 
-    <!-- "Administration": the cloisonned platform console (js/admin-console.js) — system
+    <!-- "Administration": the cloisonned platform console (js/admin/admin-console.js) — system
          health, accounts and organizations, machines and enrollments, telemetry. Strictly
          for the platform administrator; the tab appears only for that account. -->
     <section class="view" id="view-admin" aria-label="Administration"></section>
@@ -336,7 +336,7 @@
 </div>
 
 <!-- The 3D bundle (three.js, 3d-force-graph…) is no longer loaded here: "For You" is the home
-     screen and 3D is a secondary tab. js/network-scene.js injects it the first time the Network
+     screen and 3D is a secondary tab. js/network/network-scene.js injects it the first time the Network
      view is opened (same-origin script, CSP script-src 'self', one week of server-side cache). -->
 <!-- KaTeX is no longer preloaded here: js/messages/messages.js injects it at the first message that
      carries math, so the module is no longer delayed by its download, the formula waiting as

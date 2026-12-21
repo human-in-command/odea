@@ -497,3 +497,12 @@ func LocalMachineFromAccountKey(key string) *string {
 	}
 	return &rest
 }
+
+// SessionBillingTierPtr exposes a typed billing tier, nil when unset.
+func SessionBillingTierPtr(t domain.BillingTier) *domain.BillingTier {
+	if t == "" {
+		return nil
+	}
+	v := t
+	return &v
+}

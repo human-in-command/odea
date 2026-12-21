@@ -35,6 +35,7 @@ package update
 // longer exists, to release it.
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -275,13 +276,28 @@ func FallbackReason(e State, now time.Time) string {
 	return fmt.Sprintf("not ready %d s after installation", int(now.Sub(e.Since).Seconds()))
 }
 
+type pingReply struct {
+	Version string `json:"version"`
+}
+
 // PingVersion: the version of the binary said by the response to the ping
 // (the "version" field, semver, from 0.1.40); "" if it does not say it. The
 // "connector" field ("1") is the version of the local socket: never read as
 // a version of the binary.
-func PingVersion(rep map[string]any) string {
-	if v, _ := rep["version"].(string); reVersion.MatchString(v) {
-		return v
+func PingVersion(rep any) string {
+	if rep == nil {
+		return ""
+	}
+	raw, err := json.Marshal(rep)
+	if err != nil {
+		return ""
+	}
+	var p pingReply
+	if json.Unmarshal(raw, &p) != nil {
+		return ""
+	}
+	if reVersion.MatchString(p.Version) {
+		return p.Version
 	}
 	return ""
 }

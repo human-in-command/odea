@@ -15,6 +15,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/testpg"
 )
 
@@ -122,9 +123,20 @@ func TestGoalEndpointsReturnNonBlockingHint(t *testing.T) {
 		SessionsLookup: sessRepo,
 		Gateways:       gwRepo,
 	}, clk)
-	enrSvc := app.NewEnrollmentService(txMgr, authRepo, machRepo, clk)
-	machSvc := app.NewMachineService(machRepo)
-	sessionSvc := app.NewSessionService(txMgr, sessRepo, ephemeral, clk, "test-goal-hint")
+	enrSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+		Machines:      machRepo,
+		Tokens:        machRepo,
+		Lifecycle:     machRepo,
+		Enrollments:   machRepo,
+		Installations: machRepo,
+	}, clk)
+	machSvc := machinesapp.NewService(machinesapp.Stores{
+		Machines:      machRepo,
+		Overview:      machRepo,
+		RepoApprovals: machRepo,
+		AdminDetails:  machRepo,
+	})
+	sessionSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-goal-hint")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-goal-hint")
 

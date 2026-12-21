@@ -22,6 +22,7 @@ package codex
 // never blocks Codex on an Odea error.
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -31,7 +32,6 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/shim"
 )
 
@@ -41,6 +41,30 @@ const startTimeout = 45 * time.Second
 // Events: contract.Shim.
 func (*Codex) Events() []string {
 	return []string{"start", "stop", "end", "permission", "demarrer", "fin"}
+}
+
+type codexShimInput struct {
+	SessionID      string `json:"session_id"`
+	Source         string `json:"source"`
+	Cwd            string `json:"cwd"`
+	StopHookActive bool   `json:"stop_hook_active"`
+	ToolName       string `json:"tool_name"`
+	ToolInput      *struct {
+		Command     string `json:"command"`
+		Description string `json:"description"`
+	} `json:"tool_input"`
+}
+
+type codexStartOutput struct {
+	HookSpecificOutput struct {
+		HookEventName     string `json:"hookEventName"`
+		AdditionalContext string `json:"additionalContext"`
+	} `json:"hookSpecificOutput"`
+}
+
+type codexStopOutput struct {
+	Decision string `json:"decision"`
+	Reason   string `json:"reason"`
 }
 
 // Run: contract.Shim.
@@ -55,10 +79,13 @@ func (c *Codex) Run(evt string, stdin []byte, environ []string, svc contract.Shi
 		}
 	}()
 	env := shim.EnvMap(environ)
-	data := shim.JSONInput(stdin)
+	var rawObj map[string]json.RawMessage
+	hasKeys := json.Unmarshal(stdin, &rawObj) == nil && len(rawObj) > 0
+	var data codexShimInput
+	_ = json.Unmarshal(stdin, &data)
 	switch evt {
 	case "start", "demarrer":
-		c.shimStart(data, env, svc, output)
+		c.shimStart(hasKeys, data, env, svc, output)
 	case "stop":
 		shim.Say(output, c.shimStop(data, env, svc))
 	case "end", "fin":
@@ -74,8 +101,8 @@ func (c *Codex) Run(evt string, stdin []byte, environ []string, svc contract.Shi
 }
 
 // threadOf: the input's `session_id`, if readable.
-func threadOf(data map[string]any) string {
-	f := strings.TrimSpace(shim.String(data["session_id"]))
+func threadOf(data codexShimInput) string {
+	f := strings.TrimSpace(data.SessionID)
 	if !ThreadRe.MatchString(f) {
 		return ""
 	}
@@ -88,8 +115,11 @@ func sayContext(w io.Writer, text string) {
 	if t == "" {
 		return
 	}
-	shim.Say(w, pyjson.Dumps(pyjson.O("hookSpecificOutput",
-		pyjson.O("hookEventName", "SessionStart", "additionalContext", t)), -1))
+	var out codexStartOutput
+	out.HookSpecificOutput.HookEventName = "SessionStart"
+	out.HookSpecificOutput.AdditionalContext = t
+	b, _ := json.Marshal(out)
+	shim.Say(w, string(b))
 }
 
 // pidCodex: the Codex process in the hook shim's ancestry (the daemon, or the
@@ -112,17 +142,17 @@ func pidCodex(m contract.Machine, start int) int {
 // sourceOf: the source of the SessionStart hook (startup, resume, clear,
 // compact, fork) in the welcome vocabulary: fork counts as a start (a new
 // thread).
-func sourceOf(data map[string]any) string {
-	switch s := strings.TrimSpace(shim.String(data["source"])); s {
+func sourceOf(data codexShimInput) string {
+	switch s := strings.TrimSpace(data.Source); s {
 	case "resume", "clear", "compact":
 		return s
 	}
 	return "startup"
 }
 
-func (c *Codex) shimStart(data map[string]any, env map[string]string, svc contract.ShimService, output io.Writer) {
+func (c *Codex) shimStart(hasKeys bool, data codexShimInput, env map[string]string, svc contract.ShimService, output io.Writer) {
 	ignore := func(reason string) { svc.Log("hook ignored: " + reason) }
-	if len(data) == 0 {
+	if !hasKeys {
 		ignore("Codex hook input empty or unreadable (expected JSON object with session_id)")
 		return
 	}
@@ -141,7 +171,7 @@ func (c *Codex) shimStart(data map[string]any, env map[string]string, svc contra
 		ignore("unsubscribed (odea off) for Codex session " + contract.Prefix(thread, 8) + "…")
 		return
 	}
-	cwd := strings.TrimSpace(shim.String(data["cwd"]))
+	cwd := strings.TrimSpace(data.Cwd)
 	if cwd == "" {
 		cwd, _ = os.Getwd() // Codex runs its hooks in the session directory
 	}
@@ -175,15 +205,15 @@ func (c *Codex) shimStart(data map[string]any, env map[string]string, svc contra
 		ignore("connector unreachable (" + c.machine.LogHint() + ")")
 		return
 	}
-	if r := shim.String(resp["refusal"]); r != "" {
+	if r, _ := resp["refusal"].(string); r != "" {
 		ignore("refused by machine service (" + r + ")")
 	}
 	sayContext(output, local.Response(resp).Output())
 }
 
 // shimStop: the fallback box, collected at the end of a turn.
-func (c *Codex) shimStop(data map[string]any, env map[string]string, svc contract.ShimService) string {
-	if pyjson.Truthy(data["stop_hook_active"]) {
+func (c *Codex) shimStop(data codexShimInput, env map[string]string, svc contract.ShimService) string {
+	if data.StopHookActive {
 		return "{}"
 	}
 	thread := threadOf(data)
@@ -198,22 +228,25 @@ func (c *Codex) shimStop(data map[string]any, env map[string]string, svc contrac
 	for _, x := range l {
 		t = append(t, x.Text)
 	}
-	return pyjson.Dumps(pyjson.O("decision", "block", "reason",
-		"Odea — messages received during your turn (Codex daemon was not reachable):\n\n"+
-			strings.Join(t, "\n\n")), -1)
+	b, _ := json.Marshal(codexStopOutput{
+		Decision: "block",
+		Reason: "Odea — messages received during your turn (Codex daemon was not reachable):\n\n" +
+			strings.Join(t, "\n\n"),
+	})
+	return string(b)
 }
 
 // shimPermission: notes the request (never a decision).
-func (c *Codex) shimPermission(data map[string]any) {
+func (c *Codex) shimPermission(data codexShimInput) {
 	thread := threadOf(data)
 	if thread == "" {
 		return
 	}
-	p := Permission{Tool: shim.String(data["tool_name"]), At: time.Now().UTC().Format(time.RFC3339)}
-	if in, ok := data["tool_input"].(map[string]any); ok {
-		p.Description = shim.String(in["command"])
+	p := Permission{Tool: data.ToolName, At: time.Now().UTC().Format(time.RFC3339)}
+	if data.ToolInput != nil {
+		p.Description = data.ToolInput.Command
 		if p.Description == "" {
-			p.Description = shim.String(in["description"])
+			p.Description = data.ToolInput.Description
 		}
 	}
 	p.Tool = contract.Truncate(strings.TrimSpace(p.Tool), 60)

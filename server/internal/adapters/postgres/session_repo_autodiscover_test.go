@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -43,7 +43,21 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 		SessionsLookup: sessionRepo,
 		Gateways:       gatewayRepo,
 	}, clk)
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, eph, clk, "test")
+	sessionSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
+		Lifecycle:    sessionRepo,
+		Queries:      sessionRepo,
+		News:         sessionRepo,
+		Welcome:      sessionRepo,
+		Activity:     sessionRepo,
+		Capabilities: sessionRepo,
+		Pulse:        sessionRepo,
+		Support:      sessionRepo,
+		UIList:       sessionRepo,
+		Usage:        sessionRepo,
+		UsageBatch:   sessionRepo,
+		AdminMeta:    sessionRepo,
+		ThreadZDR:    sessionRepo,
+	}, eph, clk, "test")
 
 	setupRes, err := authSvc.Setup(ctx, authapp.SetupInput{
 		Login:            "owner_auto",
@@ -75,7 +89,7 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 
 	// 1. Auto-creation on unknown repo_remote + worktree presence path + plain folder skip.
 	t.Run("auto_create_unknown_remote_and_worktree_presence", func(t *testing.T) {
-		res, err := sessionSvc.DeclareSession(ctx, actor, app.DeclareSessionInput{
+		res, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 			AgentType:  "codex",
 			Adapter:    "codex",
 			Repo:       "alpha-app",
@@ -128,7 +142,7 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 		}
 
 		// Plain folder without remote must not auto-create any repository.
-		plainRes, err := sessionSvc.DeclareSession(ctx, actor, app.DeclareSessionInput{
+		plainRes, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 			AgentType:  "codex",
 			Adapter:    "codex",
 			Repo:       "scratch-dir",
@@ -156,7 +170,7 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 			wg.Add(1)
 			go func(idx int, agentType string) {
 				defer wg.Done()
-				res, err := sessionSvc.DeclareSession(ctx, actor, app.DeclareSessionInput{
+				res, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 					AgentType:  agentType,
 					Adapter:    agentType,
 					Repo:       "concurrent-svc",
@@ -200,7 +214,7 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 			t.Fatalf("insert forge aliases: %v", err)
 		}
 
-		res1, err := sessionSvc.DeclareSession(ctx, actor, app.DeclareSessionInput{
+		res1, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 			AgentType:  "claude",
 			Adapter:    "claude-code",
 			Repo:       "billing",
@@ -224,7 +238,7 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 		}
 
 		// Second session arrives using single-label SSH alias pointing to same canonical host.
-		res2, err := sessionSvc.DeclareSession(ctx, actor, app.DeclareSessionInput{
+		res2, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 			AgentType:  "codex",
 			Adapter:    "codex",
 			Repo:       "billing",
@@ -269,7 +283,7 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 
 		later := now.Add(15 * time.Minute)
 		clk.Set(later)
-		res, err := sessionSvc.DeclareSession(ctx, actor, app.DeclareSessionInput{
+		res, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 			AgentType:  "codex",
 			Adapter:    "codex",
 			Repo:       "local-tool",
@@ -333,7 +347,7 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 			t.Fatalf("insert ignored_repositories: %v", err)
 		}
 
-		res, err := sessionSvc.DeclareSession(ctx, actor, app.DeclareSessionInput{
+		res, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 			AgentType:  "codex",
 			Adapter:    "codex",
 			Repo:       "ignored-lab",
@@ -362,7 +376,7 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 	t.Run("is_liaison_skip", func(t *testing.T) {
 		// Create a session without remote first, mark it as a liaison in availabilities,
 		// then invoke ResolveAndLinkRepository with an unknown remote.
-		baseRes, err := sessionSvc.DeclareSession(ctx, actor, app.DeclareSessionInput{
+		baseRes, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 			AgentType:  "claude",
 			Adapter:    "claude-code",
 			Repo:       "liaison-agent",
@@ -384,7 +398,7 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 		}
 
 		// Re-attaching the liaison session with a repo_remote must not touch repositories.
-		reRes, err := sessionSvc.DeclareSession(ctx, actor, app.DeclareSessionInput{
+		reRes, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 			AgentType:  "claude",
 			Adapter:    "claude-code",
 			Repo:       "liaison-agent",

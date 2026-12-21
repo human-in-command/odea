@@ -4,17 +4,17 @@ import (
 	"context"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
-var _ ports.RepoApprovalRepository = (*fakeMachineRepo)(nil)
+var _ machinesports.RepoApprovals = (*fakeMachineRepo)(nil)
 
 func (f *fakeMachineRepo) GetMachineOwnerUserID(context.Context, int64) (int64, error) {
 	return 0, domain.ErrNotFound
 }
 
-func (f *fakeMachineRepo) FindActiveMachineForApproval(context.Context, int64, string, int64) (ports.MachineOwnerTarget, error) {
-	return ports.MachineOwnerTarget{}, domain.ErrNotFound
+func (f *fakeMachineRepo) FindActiveMachineForApproval(context.Context, int64, string, int64) (machinesports.MachineOwnerTarget, error) {
+	return machinesports.MachineOwnerTarget{}, domain.ErrNotFound
 }
 
 func (f *fakeMachineRepo) GetRepositoryInventoryChoiceState(context.Context, int64, string) (string, error) {
@@ -25,26 +25,26 @@ func (f *fakeMachineRepo) ListIgnoredRepoKeysForMachine(context.Context, int64) 
 	return nil, nil
 }
 
-func (f *fakeMachineRepo) FindInstallationForRepoApproval(context.Context, int64, string) (ports.MachineInstallationCapsRow, error) {
-	return ports.MachineInstallationCapsRow{}, domain.ErrNotFound
+func (f *fakeMachineRepo) FindInstallationForRepoApproval(context.Context, int64, string) (machinesports.MachineInstallationCapsRow, error) {
+	return machinesports.MachineInstallationCapsRow{}, domain.ErrNotFound
 }
 
 func (f *fakeMachineRepo) UpdateInstallationCapabilities(context.Context, int64, []byte) error {
 	return nil
 }
 
-func (f *fakeMachineRepo) ListOwnedActiveMachineNames(context.Context, int64) ([]ports.OwnedMachineNameRow, error) {
+func (f *fakeMachineRepo) ListOwnedActiveMachineNames(context.Context, int64) ([]machinesports.OwnedMachineNameRow, error) {
 	return nil, nil
 }
 
-func (f *fakeMachineRepo) ListInventoryChoicesForMachines(context.Context, []int64) ([]ports.RepoApprovalInventoryChoiceRow, error) {
+func (f *fakeMachineRepo) ListInventoryChoicesForMachines(context.Context, []int64) ([]machinesports.RepoApprovalInventoryChoiceRow, error) {
 	return nil, nil
 }
 
-func (f *fakeMachineRepo) ListIgnoredReposForMachines(context.Context, []int64) ([]ports.MachineIgnoredRepoRow, error) {
+func (f *fakeMachineRepo) ListIgnoredReposForMachines(context.Context, []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
 	return nil, nil
 }
 
-func (f *fakeMachineRepo) ListInstallationsCapsForMachines(context.Context, []int64) ([]ports.MachineInstallationCapsRow, error) {
+func (f *fakeMachineRepo) ListInstallationsCapsForMachines(context.Context, []int64) ([]machinesports.MachineInstallationCapsRow, error) {
 	return nil, nil
 }

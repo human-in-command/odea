@@ -19,7 +19,7 @@ import {
   QUOTA_WINDOW_KEYS,
   stableSnapshot,
 } from '../plans/account-quota-pure.js';
-import { isLocalAccount, quotaUnmeasured, shownAccounts, subscriptionsSubtitle } from '../machines-pure.js';
+import { isLocalAccount, quotaUnmeasured, shownAccounts, subscriptionsSubtitle } from '../machines/machines-pure.js';
 import { accountLiveUsage, compactTokens, isUnmeasuredConnected, quotaDisplay, scopeLabel } from '../plans/plan-metering.js';
 import { handoffLines, launchLines } from '../plans/levels-panel-pure.js';
 import {
@@ -29,7 +29,7 @@ import {
   subscriptionShortName,
 } from '../plans/subscription-models-pure.js';
 import { missedTick } from '../core/core-pure.js';
-import { toolIcon } from '../tool-icons.js';
+import { toolIcon } from '../machines/tool-icons.js';
 import {
   SUBS_INACTIVE_OPEN_KEY,
   SUBS_MATRIX_OPEN_KEY,

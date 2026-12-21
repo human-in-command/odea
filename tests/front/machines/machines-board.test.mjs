@@ -1,0 +1,105 @@
+// Pure unit tests: the board of the Machines screen (GH #3) — its columns and its rows
+// (machines-board-pure.js — neither DOM nor network).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+const B = await import(STATIC + 'js/machines/machines-board-pure.js');
+
+const host = (id, machine, more = {}) => ({ id, machine, connector: { alive: true }, sessions: [], installations: [],
+  inventory: { tools: [], roots: [] }, repositories: [], ...more });
+const column = (p) => B.boardColumns([{ host: p, token: null }])[0];
+const repo = (name, more = {}) => ({ key: `/src/${name}`, path: `/src/${name}`, name, declared: true, checked: true, ignored: false, ...more });
+
+test('boardColumns: mine first as served, then each other owner\'s; a token alone has its column', () => {
+  const cols = B.boardColumns([
+    { host: host(1, 'theirs-b', { mine: false, owner: 'zoe' }), token: null },
+    { host: host(2, 'tower'), token: { id: 2 } },
+    { host: host(3, 'theirs-a', { mine: false, owner: 'camille' }), token: null },
+    { host: host(4, 'laptop', { connector: { alive: false } }), token: null },
+    { host: null, token: { id: 5, name: 'new-box' } },
+  ]);
+  assert.deepEqual(cols.map((c) => [c.name, c.mine, c.owner, c.health]), [
+    ['tower', true, null, 'live'], ['laptop', true, null, 'away'], ['new-box', true, null, 'declared_only'],
+    ['theirs-a', false, 'camille', 'live'], ['theirs-b', false, 'zoe', 'live'],
+  ]);
+  assert.deepEqual(B.boardColumns(null), []);
+});
+
+test('trustOf: one answer for the confirmed roots, null without one', () => {
+  const p = (...roots) => ({ inventory: { roots } });
+  const a = { path: '/home/x/src', state: 'confirmed', trust_new: true };
+  const b = { path: 'C:\\Work', state: 'confirmed', trust_new: false };
+  assert.equal(B.trustOf(p()), null);
+  assert.equal(B.trustOf(p({ ...a, state: 'detected' })), null);
+  assert.equal(B.trustOf(null), null);
+  assert.equal(B.trustOf(p(a)).state, 'on');
+  assert.equal(B.trustOf(p(b)).state, 'off');
+  assert.deepEqual([B.trustOf(p(a, b)).state, B.trustOf(p(a, b)).trusted], ['partial', ['/home/x/src']]);
+  assert.deepEqual(['/home/x/src/', 'C:\\Work', '/', ''].map(B.folderName), ['src', 'Work', '/', '']);
+});
+
+test('anyLaunchRight: only where there is another machine to launch on', () => {
+  const a = host(1, 'a', { launches_elsewhere: true });
+  const b = host(2, 'b', { launches_elsewhere: false });
+  assert.equal(B.anyLaunchRight([column(a)], [a]), false);
+  assert.equal(B.anyLaunchRight([column(a), column(b)], [a, b]), true);
+});
+
+test('toolRows: the most widespread first, the deprecated last, nowhere no row', () => {
+  const tools = { 1: [{ outil: 'codex', etat: 'confirmed', version: '1.2' }, { outil: 'old', etat: 'confirmed', deprecie: true }, { outil: 'gone', etat: 'absent' }],
+    2: [{ outil: 'codex', etat: 'excluded' }, { outil: 'gemini', etat: 'detected' }, { outil: 'old', etat: 'confirmed' }],
+    3: [{ outil: 'gemini', etat: 'detected' }, { outil: 'seen' }] };
+  const cols = [column(host(1, 'a')), column(host(2, 'b')), column(host(3, 'c', { mine: false }))];
+  const rows = B.toolRows(cols, (p) => tools[p.id]);
+  assert.deepEqual(rows.map((r) => r.tool), ['codex', 'gemini', 'seen', 'old']);
+  assert.deepEqual([...rows[0].cells].map(([id, x]) => [id, x.state, x.version]), [[1, 'on', '1.2'], [2, 'off', null]]);
+  assert.equal(rows[1].cells.get(2).state, 'new');
+  assert.equal(rows[1].cells.get(3).state, 'off', 'the choice on someone else\'s machine is not mine');
+  assert.deepEqual([rows[2].cells.get(3).state, rows[2].cells.get(3).fixed], ['on', true], 'seen by its sessions only');
+});
+
+test('toolRows: a cell carries the linked account of its installation', () => {
+  const cols = [column(host(1, 'a')), column(host(2, 'b'))];
+  const rows = B.toolRows(cols, (p) => (p.id === 1
+    ? [{ outil: 'claude-code', etat: 'confirmed', account: 42 }]
+    : [{ outil: 'claude-code', etat: 'confirmed' }]));
+  assert.equal(rows[0].cells.get(1).account, 42);
+  assert.equal(rows[0].cells.get(2).account, null);
+});
+
+test('nonNativeProvider: shown only when the linked account is not the native one', () => {
+  const native = { 'claude-code': 'anthropic', 'opencode': 'openrouter' };
+  const nativeOf = (t) => native[t] || null;
+  assert.equal(B.nonNativeProvider('claude-code', 'anthropic', nativeOf), null, 'native account: nothing shown');
+  assert.equal(B.nonNativeProvider('claude-code', 'openrouter', nativeOf), 'openrouter', 'another provider account: shown');
+  assert.equal(B.nonNativeProvider('opencode', 'groq', nativeOf), 'groq');
+  assert.equal(B.nonNativeProvider('claude-code', null, nativeOf), null, 'unlinked: nothing');
+  assert.equal(B.nonNativeProvider('claude-code', '', nativeOf), null, 'unknown provider: nothing');
+  assert.equal(B.nonNativeProvider('cursor-agent', 'cursor', nativeOf), 'cursor', 'no native declared: the linked provider shows');
+});
+
+test('projectRows: a name is a row, on every machine that has it; the ignored ones stay out', () => {
+  const a = host(1, 'a', { repositories: [repo('zeta'), repo('Odea'), repo('skip', { checked: false, ignored: true }), repo('wait', { checked: false })] });
+  const b = host(2, 'b', { repositories: [repo('odea', { checked: false, state: 'excluded', declared: false }), repo('odea', { key: '/two', checked: false, declared: false })] });
+  const rows = B.projectRows([column(a), column(b)]);
+  assert.deepEqual(rows.map((r) => [r.name, r.cells.size]), [['Odea', 2], ['wait', 1], ['zeta', 1]]);
+  assert.equal(rows[0].cells.get(2).state, 'off');
+  assert.equal(rows[0].cells.get(2).repos.length, 2);
+  assert.equal(rows[1].cells.get(1).state, 'new');
+  assert.deepEqual(B.ignoredRepos(a).map((d) => d.name), ['skip']);
+});
+
+
+test('toolSessions, projectSessions: what unticking does to the open sessions', () => {
+  const p = host(1, 'tower', { sessions: [
+    { agent_type: 'claude-code', repo: 'my-app' }, { agent_type: 'cursor-agent', repo: 'my-app' }, { agent_type: 'zcode', repo: 'my_app' },
+    { agent_type: 'claude-code', repo: 'other' }, { agent_type: 'claude-code', repo: null }] });
+  assert.equal(B.toolSessions(p, 'claude-code'), 3);
+  assert.equal(B.toolSessions(p, 'codex'), 0);
+  assert.deepEqual(B.projectSessions(p, 'My_App'), { n: 3, stopped: 1 });
+  assert.deepEqual(B.projectSessions(p, 'other'), { n: 1, stopped: 0 });
+  assert.deepEqual(B.projectSessions(p, 'absent'), { n: 0, stopped: 0 });
+  assert.deepEqual([B.toolSessions(null, 'codex'), B.projectSessions(null, 'a').n], [0, 0]);
+});

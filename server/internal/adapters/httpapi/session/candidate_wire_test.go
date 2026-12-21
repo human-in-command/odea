@@ -1,0 +1,62 @@
+package session
+
+import (
+	"testing"
+
+	"odea/server/internal/domain"
+)
+
+// The tests of this file prove that the typed candidates write the same JSON as
+// the maps they replaced. Each former value is the map literal the handler
+// built, copied as it was.
+
+func TestCandidateSessionItemWire(t *testing.T) {
+	t.Parallel()
+	model, role, warning := "m1", "Lead", "no_push_deliverer"
+	for name, c := range map[string]struct {
+		item candidateSessionItem
+		role any
+		mod  any
+		warn any
+	}{
+		"full": {candidateSessionItem{Model: &model, SessionRole: &role, WarningCode: &warning}, role, model, warning},
+		"bare": {candidateSessionItem{}, nil, nil, nil},
+	} {
+		c.item.Ref, c.item.Handle, c.item.Name, c.item.SessionID, c.item.SessionCode = "a@m#c", "a@m", "a", 7, "c"
+		c.item.SetSpaces(domain.SpaceSet{Keys: []string{"work"}})
+		former := map[string]any{
+			"ref": "a@m#c", "handle": "a@m", "name": "a", "machine": "", "agent_type": "", "repo": "",
+			"session_id": int64(7), "session_code": "c", "session_role": c.role,
+			"display_name": "", "address": "", "model": c.mod, "warning_code": c.warn,
+			"spaces": []string{"work"}, "all_spaces": false,
+		}
+		assertSameJSONValue(t, name, former, c.item)
+	}
+}
+
+func TestCandidateAgentItemWire(t *testing.T) {
+	t.Parallel()
+	unavailable := "no_open_or_spawn"
+	for name, u := range map[string]*string{"available": nil, "unavailable": &unavailable} {
+		item := candidateAgentItem{Ref: "a@m", Handle: "a@m", Name: "a", Machine: "m", Repo: "r", Address: "a@m", LastSeenAt: "t", UnavailableCode: u}
+		item.SetSpaces(domain.SpaceSet{AllSpaces: true})
+		var un any
+		if u != nil {
+			un = *u
+		}
+		former := map[string]any{
+			"ref": "a@m", "handle": "a@m", "name": "a", "machine": "m", "agent_type": "", "repo": "r",
+			"session_id": nil, "address": "a@m", "last_seen_at": "t", "warning_code": nil, "unavailable_code": un,
+			"spaces": []string{}, "all_spaces": true,
+		}
+		assertSameJSONValue(t, name, former, item)
+	}
+}
+
+func TestCandidatesResponseOmitsThreadWithoutOne(t *testing.T) {
+	t.Parallel()
+	empty := candidatesResponse{Agents: []candidateAgentItem{}, Sessions: []candidateSessionItem{}}
+	assertSameJSONValue(t, "no thread", map[string]any{"sessions": []map[string]any{}, "agents": []map[string]any{}}, empty)
+	empty.ThreadID = 9
+	assertSameJSONValue(t, "thread", map[string]any{"sessions": []map[string]any{}, "agents": []map[string]any{}, "thread_id": int64(9)}, empty)
+}

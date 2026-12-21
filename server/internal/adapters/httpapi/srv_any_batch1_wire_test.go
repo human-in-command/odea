@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	"odea/shared/apiv3"
 )
 
@@ -19,7 +20,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 			t.Fatalf("presets = %s, want %s", gotPresets, wantPresets)
 		}
 
-		gotEnroll, err := json.Marshal(uiEnrollmentsResponse{Items: []enrollmentJSON{}, Total: 0, HasMore: false, NextCursor: nil})
+		gotEnroll, err := json.Marshal(uiEnrollmentsResponse{Items: []machineshttp.EnrollmentJSON{}, Total: 0, HasMore: false, NextCursor: nil})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -128,7 +129,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 			t.Fatalf("got %s, want %s", gotRej, wantRej)
 		}
 
-		gotWork, err := json.Marshal(workingThreadStateJSON{
+		gotWork, err := json.Marshal(httpx.WorkingThreadStateJSON{
 			HasWorkingAgent: true, Direct: false, Via: httpx.PtrOf("sub"), WorkingAgents: []string{"a@m1"},
 			HasBackgroundJob: false, BackgroundJobAgents: []string{},
 		})

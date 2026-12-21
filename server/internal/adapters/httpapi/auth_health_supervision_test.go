@@ -16,9 +16,11 @@ import (
 	"golang.org/x/crypto/scrypt"
 
 	authhttp "odea/server/internal/adapters/httpapi/auth"
+	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
 )
@@ -62,8 +64,14 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 		Machines:       machineRepo,
 		SessionsLookup: sessionRepo,
 	}, clk)
-	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "0.2.0-test")
+	enrollSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+		Machines:      machineRepo,
+		Tokens:        machineRepo,
+		Lifecycle:     machineRepo,
+		Enrollments:   machineRepo,
+		Installations: machineRepo,
+	}, clk)
+	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "0.2.0-test")
 
 	router := NewRouter(Dependencies{
 		Version:       "0.2.0-test",
@@ -356,7 +364,7 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 	t.Run("IP rate limits on enroll token and ui setup", func(t *testing.T) {
 		enrollIP := "198.51.100.91:7000"
 		var enroll429 bool
-		for i := 0; i < enrollTokenIPRateLimit+2; i++ {
+		for i := 0; i < machineshttp.EnrollTokenIPRateLimit+2; i++ {
 			er := httptest.NewRequest(http.MethodPost, "/api/v3/enroll/token", strings.NewReader(`{"device_code":"missing"}`))
 			er.RemoteAddr = enrollIP
 			ew := httptest.NewRecorder()

@@ -1,6 +1,7 @@
 package zcode
 
 import (
+	"encoding/json"
 	"os"
 	"testing"
 )
@@ -8,15 +9,15 @@ import (
 func TestEmptyTurnDetection(t *testing.T) {
 	cases := []struct {
 		name    string
-		payload map[string]any
+		payload json.RawMessage
 		empty   bool
 	}{
-		{"no response field", map[string]any{}, false},
-		{"text produced", map[string]any{"response": "OK", "tokenCount": float64(0)}, false},
-		{"empty, tokens used", map[string]any{"response": "", "tokenCount": float64(120)}, false},
-		{"empty, zero tokens", map[string]any{"response": "", "tokenCount": float64(0)}, true},
-		{"blank, no usage field", map[string]any{"response": "  \n"}, true},
-		{"null response, zero usage", map[string]any{"response": nil, "tokenCount": 0}, true},
+		{"no response field", json.RawMessage(`{}`), false},
+		{"text produced", json.RawMessage(`{"response": "OK", "tokenCount": 0}`), false},
+		{"empty, tokens used", json.RawMessage(`{"response": "", "tokenCount": 120}`), false},
+		{"empty, zero tokens", json.RawMessage(`{"response": "", "tokenCount": 0}`), true},
+		{"blank, no usage field", json.RawMessage(`{"response": "  \n"}`), true},
+		{"null response, zero usage", json.RawMessage(`{"response": null, "tokenCount": 0}`), true},
 	}
 	for _, c := range cases {
 		if got := emptyTurn(c.payload); got != c.empty {
@@ -29,7 +30,7 @@ func TestEmptyTurnDetection(t *testing.T) {
 // messages go back to the box and are never marked as picked up.
 func TestHoldEmptyTurnIsNotSuccess(t *testing.T) {
 	fake := newFakeEngine()
-	fake.completedPayload = map[string]any{"response": "", "tokenCount": float64(0)}
+	fake.completedPayload = json.RawMessage(`{"response": "", "tokenCount": 0}`)
 	z, l, r := holdBench(t, fake)
 	j := &testJournal{}
 	z.Journal = j.write
@@ -51,7 +52,7 @@ func TestHoldEmptyTurnIsNotSuccess(t *testing.T) {
 
 func TestHoldTurnWithOutputIsSuccess(t *testing.T) {
 	fake := newFakeEngine()
-	fake.completedPayload = map[string]any{"response": "done", "tokenCount": float64(42)}
+	fake.completedPayload = json.RawMessage(`{"response": "done", "tokenCount": 42}`)
 	z, l, r := holdBench(t, fake)
 	depositMessage(t, l.unread, "hello")
 	z.handleHold(r, l)

@@ -17,7 +17,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/connector/internal/version"
 	"odea/shared/apiv3"
@@ -45,16 +44,16 @@ func Fingerprint() string {
 	return hex.EncodeToString(h.Sum(nil))[:12]
 }
 
-func (c *Connector) machineDeclaration() (*pyjson.Object, *pyjson.Object, *pyjson.Object) {
+func (c *Connector) machineDeclaration() (*OrderedMap[PresentCapability], *OrderedMap[string], *OrderedMap[string]) {
 	return ToOrderedDeclarationWithKinds(contract.CapabilitiesOf(c.Machine, contract.LevelMachine, contract.ScopeMachine, c.Rules()))
 }
 
-func decl(p, a, mk *pyjson.Object) *pyjson.Object {
-	o := pyjson.O("present", p, "missing", a)
-	if mk != nil && len(mk.Keys()) > 0 {
-		o.Set("missing_kinds", mk)
+func machineDecl(p *OrderedMap[PresentCapability], a, mk *OrderedMap[string]) MachineDeclarationPayload {
+	out := MachineDeclarationPayload{Present: p, Missing: a}
+	if mk != nil && mk.Len() > 0 {
+		out.MissingKinds = mk
 	}
-	return o
+	return out
 }
 
 // modelsView: the declared form of a catalogue — a bare string for a bare
@@ -72,17 +71,12 @@ func modelsView(l []contract.CatalogModel) []any {
 			out = append(out, m.ID)
 			continue
 		}
-		o := pyjson.O("id", m.ID)
-		if m.Label != "" {
-			o.Set("label", m.Label)
-		}
-		if m.Default {
-			o.Set("default", true)
-		}
-		if m.Window > 0 {
-			o.Set("window", m.Window)
-		}
-		out = append(out, o)
+		out = append(out, CatalogModelEntry{
+			ID:      m.ID,
+			Label:   m.Label,
+			Default: m.Default,
+			Window:  m.Window,
+		})
 	}
 	return out
 }
@@ -188,72 +182,147 @@ func mergeCatalogModels(lists [][]contract.CatalogModel) []contract.CatalogModel
 	return out
 }
 
+func applyLocalAccountStatus(entry *InstallationAccountPayload, st *contract.LocalAccountStatus) {
+	if st == nil {
+		return
+	}
+	entry.Available = ptrBool(st.Available)
+	if st.Status != "" {
+		entry.Status = st.Status
+	}
+	if st.Warm != nil {
+		w := *st.Warm
+		entry.Warm = &w
+	}
+	if st.MaxSlots != nil && *st.MaxSlots > 0 {
+		mx := *st.MaxSlots
+		entry.MaxSlots = &mx
+	}
+	if st.AvailableSlots != nil && *st.AvailableSlots >= 0 {
+		av := *st.AvailableSlots
+		entry.AvailableSlots = &av
+	}
+}
+
+func buildInstallationAccountEntry(ra resolvedToolAccount, multiCat contract.MultiAccountCatalog, hasMultiCat, singleAccount bool, fallbackModels []contract.CatalogModel) (InstallationAccountPayload, []contract.CatalogModel) {
+	prov := cmp.Or(strings.TrimSpace(ra.account.Provider), strings.TrimSpace(ra.provider.Name()))
+	accType := cmp.Or(strings.TrimSpace(ra.account.Type), "subscription")
+	entry := InstallationAccountPayload{
+		Provider:     prov,
+		AccountKey:   ra.key,
+		AccountLabel: ra.account.Label,
+		AccountType:  accType,
+		BillingTier:  strings.TrimSpace(ra.account.BillingTier),
+	}
+	var accModels []contract.CatalogModel
+	switch {
+	case len(ra.account.Models) > 0:
+		accModels = ra.account.Models
+	case hasMultiCat:
+		accModels = multiCat.CatalogModelsFor(prov)
+	case singleAccount && len(fallbackModels) > 0:
+		accModels = fallbackModels
+	}
+	if len(accModels) > 0 {
+		entry.Models = modelsView(accModels)
+	}
+	applyLocalAccountStatus(&entry, ra.account.LocalStatus)
+	return entry, accModels
+}
+
 // buildInstallationAccounts builds the `accounts[]` payload expected by
 // PUT /api/v3/connector/installations (#462), including per-account model
 // catalogs and local capacity/readiness metadata.
-func buildInstallationAccounts(tool contract.Tool, toolAccounts []resolvedToolAccount, fallbackModels []contract.CatalogModel) ([]any, [][]contract.CatalogModel) {
+func buildInstallationAccounts(tool contract.Tool, toolAccounts []resolvedToolAccount, fallbackModels []contract.CatalogModel) ([]InstallationAccountPayload, [][]contract.CatalogModel) {
 	if len(toolAccounts) == 0 {
 		return nil, nil
 	}
 	multiCat, hasMultiCat := tool.(contract.MultiAccountCatalog)
-	out := make([]any, 0, len(toolAccounts))
+	out := make([]InstallationAccountPayload, 0, len(toolAccounts))
 	perAccountModels := make([][]contract.CatalogModel, 0, len(toolAccounts))
+	single := len(toolAccounts) == 1
 	for _, ra := range toolAccounts {
-		prov := strings.TrimSpace(ra.account.Provider)
-		if prov == "" {
-			prov = strings.TrimSpace(ra.provider.Name())
-		}
-		accType := strings.TrimSpace(ra.account.Type)
-		if accType == "" {
-			accType = "subscription"
-		}
-		entry := pyjson.O(
-			"provider", prov,
-			"account_key", ra.key,
-			"account_label", ra.account.Label,
-			"account_type", accType,
-		)
-		if tier := strings.TrimSpace(ra.account.BillingTier); tier != "" {
-			entry.Set("billing_tier", tier)
-		}
-
-		var accModels []contract.CatalogModel
-		switch {
-		case len(ra.account.Models) > 0:
-			accModels = ra.account.Models
-		case hasMultiCat:
-			accModels = multiCat.CatalogModelsFor(prov)
-		case len(toolAccounts) == 1 && len(fallbackModels) > 0:
-			accModels = fallbackModels
-		}
+		entry, accModels := buildInstallationAccountEntry(ra, multiCat, hasMultiCat, single, fallbackModels)
 		if len(accModels) > 0 {
-			entry.Set("models", modelsView(accModels))
 			perAccountModels = append(perAccountModels, accModels)
-		}
-
-		if st := ra.account.LocalStatus; st != nil {
-			entry.Set("available", st.Available)
-			if st.Status != "" {
-				entry.Set("status", st.Status)
-			}
-			if st.Warm != nil {
-				entry.Set("warm", *st.Warm)
-			}
-			if st.MaxSlots != nil && *st.MaxSlots > 0 {
-				entry.Set("max_slots", *st.MaxSlots)
-			}
-			if st.AvailableSlots != nil && *st.AvailableSlots >= 0 {
-				entry.Set("available_slots", *st.AvailableSlots)
-			}
 		}
 		out = append(out, entry)
 	}
 	return out, perAccountModels
 }
 
+func (c *Connector) buildDeclarationInstallation(name string, excluded bool, subscriptions, providers map[string]string, accountsByTool map[string][]resolvedToolAccount) DeclarationInstallation {
+	c.mu.Lock()
+	i := c.installations[name]
+	currentState := c.states[name]
+	dep := c.repos[name].detail
+	c.mu.Unlock()
+	oc := c.toolConf(name)
+	var ver *string
+	if i != nil {
+		ver = textOrNonePtr(i.Version)
+	}
+	p, a, mk := ToOrderedDeclarationWithKinds(c.InstallationCapabilities(name))
+	depL := []DeclarationRepo{}
+	modelList := []any{}
+	staleList := []StaleDeclarationEntry{}
+	gapList := []DeclarationGap{}
+	var accountsList []InstallationAccountPayload
+	if !excluded {
+		for k, l := range dep {
+			if k >= 500 {
+				break
+			}
+			depL = append(depL, DeclarationRepo{Name: l.Name, Path: l.Path, Source: l.Source, ToApprove: l.ToApprove})
+		}
+		t := c.tool(name)
+		toolAccounts := accountsByTool[name]
+		var fallbackCatalog []contract.CatalogModel
+		if aware, ok := t.(contract.AccountProvider); ok {
+			aware.WireAccountProvider(providers[name])
+		}
+		if _, isMulti := t.(contract.MultiAccountCatalog); isMulti && len(toolAccounts) > 0 {
+			var perAcc [][]contract.CatalogModel
+			accountsList, perAcc = buildInstallationAccounts(t, toolAccounts, nil)
+			modelList = modelsView(mergeCatalogModels(perAcc))
+		} else {
+			if cat, ok := t.(contract.ModelCatalog); ok {
+				fallbackCatalog = cat.CatalogModels()
+				modelList = modelsView(fallbackCatalog)
+			}
+			if len(toolAccounts) > 0 {
+				accountsList, _ = buildInstallationAccounts(t, toolAccounts, fallbackCatalog)
+			}
+		}
+		staleList = staleViewOf(c.Stale(name))
+		gapList = gapsView(t)
+	}
+	entry := DeclarationInstallation{
+		Tool:         name,
+		Version:      ver,
+		State:        textOrNonePtr(currentState),
+		Present:      p,
+		Missing:      a,
+		Repositories: depL,
+		Permission:   cmp.Or(oc.Permission, "bypassPermissions"),
+		Models:       modelList,
+		Stale:        staleList,
+		Gaps:         gapList,
+		Provider:     providers[name],
+		Accounts:     accountsList,
+	}
+	if mk != nil && mk.Len() > 0 {
+		entry.MissingKinds = mk
+	}
+	if len(modelList) > 0 && len(contract.ConfModels(oc)) == 0 {
+		entry.Subscription = subscriptions[name]
+	}
+	return entry
+}
+
 // DeclarationBody follows `corps_declaration`.
-func (c *Connector) DeclarationBody() *pyjson.Object {
-	inst := []any{}
+func (c *Connector) DeclarationBody() *DeclarationBodyPayload {
+	inst := []DeclarationInstallation{}
 	c.mu.Lock()
 	var excludedList []string
 	for _, o := range c.Tools {
@@ -267,93 +336,22 @@ func (c *Connector) DeclarationBody() *pyjson.Object {
 	subscriptions, providers := c.toolSubscriptionDataFrom(allAccounts)
 	accountsByTool := c.toolAccountsMap(allAccounts)
 	for _, name := range names {
-		c.mu.Lock()
-		i := c.installations[name]
-		currentState := c.states[name]
-		dep := c.repos[name].detail
-		c.mu.Unlock()
-		oc := c.toolConf(name)
-		var v any
-		if i != nil {
-			v = textOrNone(i.Version)
-		}
-		p, a, mk := ToOrderedDeclarationWithKinds(c.InstallationCapabilities(name))
-		depL := []any{}
-		modelList := []any{}
-		staleList := []any{}
-		gapList := []any{}
-		var accountsList []any
-		if !contract.Contains(excludedList, name) {
-			for k, l := range dep {
-				if k >= 500 {
-					break
-				}
-				depL = append(depL, pyjson.O("name", l.Name, "path", l.Path,
-					"source", l.Source, "to_approve", l.ToApprove))
-			}
-			t := c.tool(name)
-			toolAccounts := accountsByTool[name]
-			var fallbackCatalog []contract.CatalogModel
-			// the tool's model catalogue, what the server validates at each
-			// choice of model at spawn.
-			if aware, ok := t.(contract.AccountProvider); ok {
-				aware.WireAccountProvider(providers[name])
-			}
-			if _, isMulti := t.(contract.MultiAccountCatalog); isMulti && len(toolAccounts) > 0 {
-				var perAcc [][]contract.CatalogModel
-				accountsList, perAcc = buildInstallationAccounts(t, toolAccounts, nil)
-				modelList = modelsView(mergeCatalogModels(perAcc))
-			} else {
-				if cat, ok := t.(contract.ModelCatalog); ok {
-					fallbackCatalog = cat.CatalogModels()
-					modelList = modelsView(fallbackCatalog)
-				}
-				if len(toolAccounts) > 0 {
-					accountsList, _ = buildInstallationAccounts(t, toolAccounts, fallbackCatalog)
-				}
-			}
-			// the files of the old Odea the tool reads, for the welcome
-			// sheet (path, lines, patterns; never the content).
-			staleList = staleViewOf(c.Stale(name))
-			// what the tool says differently from Odea, which the welcome
-			// sheet of one of its sessions shows (texts of the adapter).
-			gapList = gapsView(t)
-		}
-		perm := cmp.Or(oc.Permission, "bypassPermissions")
-		entry := pyjson.O("tool", name, "version", v, "state", textOrNone(currentState),
-			"present", p, "missing", a)
-		if mk != nil && len(mk.Keys()) > 0 {
-			entry.Set("missing_kinds", mk)
-		}
-		entry.Set("repositories", depL)
-		entry.Set("permission", perm)
-		entry.Set("models", modelList)
-		entry.Set("stale", staleList)
-		entry.Set("gaps", gapList)
-		if len(modelList) > 0 && len(contract.ConfModels(oc)) == 0 {
-			if s := subscriptions[name]; s != "" {
-				entry.Set("subscription", s)
-			}
-		}
-		if p := providers[name]; p != "" {
-			entry.Set("provider", p)
-		}
-		if len(accountsList) > 0 {
-			entry.Set("accounts", accountsList)
-		}
-		inst = append(inst, entry)
+		inst = append(inst, c.buildDeclarationInstallation(name, contract.Contains(excludedList, name), subscriptions, providers, accountsByTool))
 	}
 	mp, ma, mk := c.machineDeclaration()
-	roots := []any{}
+	roots := []string{}
 	if r := c.Rules(); r != nil {
-		for _, x := range r.Roots {
-			roots = append(roots, x)
-		}
+		roots = append(roots, r.Roots...)
 	}
-	return pyjson.O("contract", contract.CONTRACT,
-		"connector", pyjson.O("version", version.Version, "fingerprint", c.Fingerprint),
-		"machine", decl(mp, ma, mk), "roots", roots, "inventory", c.Inventory(), "installations", inst,
-		"system", machine.SystemView(c.Machine.System()))
+	return &DeclarationBodyPayload{
+		Contract:      contract.CONTRACT,
+		Connector:     DeclarationConnectorInfo{Version: version.Version, Fingerprint: c.Fingerprint},
+		Machine:       machineDecl(mp, ma, mk),
+		Roots:         roots,
+		Inventory:     c.Inventory(),
+		Installations: inst,
+		System:        machine.SystemView(c.Machine.System()),
+	}
 }
 
 func allInstallationsHaveTool(insts []apiv3.Installation) bool {
@@ -365,17 +363,34 @@ func allInstallationsHaveTool(insts []apiv3.Installation) bool {
 	return true
 }
 
-func hasLegacyDeclarationExtras(rep any) bool {
-	ro := pyjson.Obj(rep)
-	if ro == nil {
+type rawDeclaredInstallation struct {
+	Tool         json.RawMessage   `json:"tool"`
+	Version      json.RawMessage   `json:"version"`
+	State        json.RawMessage   `json:"state"`
+	Repositories []json.RawMessage `json:"repositories"`
+}
+
+type rawDeclaredInstallationsResponse struct {
+	Installations []rawDeclaredInstallation `json:"installations"`
+	Ignored       []json.RawMessage         `json:"ignored"`
+}
+
+func hasLegacyDeclarationExtras(raw []byte) bool {
+	var probe struct {
+		Ignored       json.RawMessage `json:"ignored"`
+		Installations []struct {
+			State        json.RawMessage `json:"state"`
+			Repositories json.RawMessage `json:"repositories"`
+		} `json:"installations"`
+	}
+	if json.Unmarshal(raw, &probe) != nil {
 		return false
 	}
-	if ro.Has("ignored") {
+	if len(rawTrimmed(probe.Ignored)) > 0 {
 		return true
 	}
-	for _, x := range pyjson.List(ro.Get("installations")) {
-		i := pyjson.Obj(x)
-		if i != nil && (i.Has("state") || i.Has("repositories")) {
+	for _, inst := range probe.Installations {
+		if len(rawTrimmed(inst.State)) > 0 || len(rawTrimmed(inst.Repositories)) > 0 {
 			return true
 		}
 	}
@@ -383,28 +398,31 @@ func hasLegacyDeclarationExtras(rep any) bool {
 }
 
 func decodeDeclaredInstallations(raw []byte, rep any) (lines, ignored []string) {
-	if len(raw) > 0 {
-		var resp apiv3.ConnectorInstallationsResponse
-		if json.Unmarshal(raw, &resp) == nil && allInstallationsHaveTool(resp.Installations) && !hasLegacyDeclarationExtras(rep) {
-			for _, inst := range resp.Installations {
-				ver := "None"
-				if inst.Version != nil {
-					ver = *inst.Version
-				}
-				lines = append(lines, fmt.Sprintf("%s %s (None, 0 repo(s))", inst.Tool, ver))
+	payload := marshalRawFallback(raw, rep)
+	if len(payload) == 0 {
+		return nil, nil
+	}
+	var resp apiv3.ConnectorInstallationsResponse
+	if json.Unmarshal(payload, &resp) == nil && allInstallationsHaveTool(resp.Installations) && !hasLegacyDeclarationExtras(payload) {
+		for _, inst := range resp.Installations {
+			ver := "None"
+			if inst.Version != nil {
+				ver = *inst.Version
 			}
-			return lines, nil
+			lines = append(lines, fmt.Sprintf("%s %s (None, 0 repo(s))", inst.Tool, ver))
 		}
+		return lines, nil
 	}
-	ro := pyjson.Obj(rep)
-	for _, x := range pyjson.List(ro.Get("installations")) {
-		i := pyjson.Obj(x)
-		st := pyjson.Str(i.Get("state"))
-		lines = append(lines, fmt.Sprintf("%s %s (%s, %d repo(s))", pyjson.Str(i.Get("tool")), pyjson.Str(i.Get("version")),
-			st, len(pyjson.List(i.Get("repositories")))))
+	var fallback rawDeclaredInstallationsResponse
+	if json.Unmarshal(payload, &fallback) != nil {
+		return nil, nil
 	}
-	for _, x := range pyjson.List(ro.Get("ignored")) {
-		ignored = append(ignored, pyjson.Str(x))
+	for _, inst := range fallback.Installations {
+		lines = append(lines, fmt.Sprintf("%s %s (%s, %d repo(s))",
+			rawStr(inst.Tool), rawStr(inst.Version), rawStr(inst.State), len(inst.Repositories)))
+	}
+	for _, ig := range fallback.Ignored {
+		ignored = append(ignored, rawStr(ig))
 	}
 	return lines, ignored
 }
@@ -428,44 +446,46 @@ func (c *Connector) Declare() error {
 }
 
 // sortList: the keys of a declaration, sorted (`sorted(presentes)`).
-func sortList(o *pyjson.Object) []any {
+func sortList(o *OrderedMap[PresentCapability]) []string {
 	k := o.Keys()
 	sort.Strings(k)
-	out := make([]any, len(k))
-	for i, x := range k {
-		out[i] = x
+	if k == nil {
+		return []string{}
 	}
-	return out
+	return k
 }
 
 // ToOrderedDeclaration: like contract.ToDeclaration, as ordered objects in
 // the order of the vocabulary (the order of the methods of the Python
 // interface): `{"present": {...}, "missing": {...}}`.
-func ToOrderedDeclaration(states map[string]contract.State) (present, missing *pyjson.Object) {
+func ToOrderedDeclaration(states map[string]contract.State) (present *OrderedMap[PresentCapability], missing *OrderedMap[string]) {
 	present, missing, _ = ToOrderedDeclarationWithKinds(states)
 	return present, missing
 }
 
 // ToOrderedDeclarationWithKinds returns ordered present, missing, and
 // missing_kinds objects in vocabulary order.
-func ToOrderedDeclarationWithKinds(states map[string]contract.State) (present, missing, missingKinds *pyjson.Object) {
-	present, missing, missingKinds = pyjson.New(), pyjson.New(), pyjson.New()
+func ToOrderedDeclarationWithKinds(states map[string]contract.State) (present *OrderedMap[PresentCapability], missing, missingKinds *OrderedMap[string]) {
+	present = NewOrderedMap[PresentCapability]()
+	missing = NewOrderedMap[string]()
+	missingKinds = NewOrderedMap[string]()
 	d := contract.ToDeclaration(states)
 	for _, c := range contract.Vocabulary {
 		if v, ok := d.Present[c.ID]; ok {
-			o := pyjson.O("via", v["via"], "reliability", v["reliability"])
-			if p, ok := v["precision"]; ok {
-				o.Set("precision", p)
+			via, _ := v["via"].(string)
+			rel, _ := v["reliability"].(string)
+			entry := PresentCapability{
+				Via:         via,
+				Reliability: rel,
+			}
+			if p, ok := v["precision"].(string); ok {
+				entry.Precision = p
 			}
 			// the sub-capabilities, in the entry itself.
 			if m, ok := v["modes"].([]string); ok && len(m) > 0 {
-				l := make([]any, len(m))
-				for i, x := range m {
-					l[i] = x
-				}
-				o.Set("modes", l)
+				entry.Modes = append([]string(nil), m...)
 			}
-			present.Set(c.ID, o)
+			present.Set(c.ID, entry)
 		}
 		if r, ok := d.Missing[c.ID]; ok {
 			missing.Set(c.ID, r)
@@ -478,52 +498,58 @@ func ToOrderedDeclarationWithKinds(states map[string]contract.State) (present, m
 }
 
 // launchedData follows `LaunchedSession.donnees`: the known fields only.
-func launchedData(s *contract.LaunchedSession) *pyjson.Object {
-	o := pyjson.O("job", s.Job, "name", s.Name, "via", s.Via)
-	if s.SessionKey != "" {
-		o.Set("session_key", s.SessionKey)
+func launchedData(s *contract.LaunchedSession) LaunchedData {
+	return LaunchedData{
+		Job:        s.Job,
+		Name:       s.Name,
+		Via:        s.Via,
+		SessionKey: s.SessionKey,
+		PID:        s.PID,
+		URL:        s.URL,
 	}
-	if s.PID != 0 {
-		o.Set("pid", s.PID)
-	}
-	if s.URL != "" {
-		o.Set("url", s.URL)
-	}
-	return o
 }
 
 // treeView: the JSON form of contract.Tree (Browse), empty fields omitted
 // as in the former direct formatting as pyjson.Object.
-func treeView(a *contract.Tree) *pyjson.Object {
-	entries := make([]any, 0, len(a.Entries))
+func treeView(a *contract.Tree) TreeView {
+	entries := make([]TreeEntryView, 0, len(a.Entries))
 	for _, e := range a.Entries {
-		o := pyjson.O("name", e.Name, "path", e.Path, "repository", e.Repository)
-		if e.WithToApprove {
-			o.Set("to_approve", e.ToApprove)
+		entry := TreeEntryView{
+			Name:       e.Name,
+			Path:       e.Path,
+			Repository: e.Repository,
 		}
-		entries = append(entries, o)
+		if e.WithToApprove {
+			v := e.ToApprove
+			entry.ToApprove = &v
+		}
+		entries = append(entries, entry)
 	}
-	var current, parent any
-	if a.Path != "" {
-		current = a.Path
+	out := TreeView{
+		Path:       textOrNonePtr(a.Path),
+		Parent:     textOrNonePtr(a.Parent),
+		Entries:    entries,
+		Truncated:  a.Truncate,
+		Repository: a.Repository,
 	}
-	if a.Parent != "" {
-		parent = a.Parent
-	}
-	out := pyjson.O("path", current, "parent", parent, "entries", entries, "truncated", a.Truncate, "repository", a.Repository)
 	if a.WithToApprove {
-		out.Set("to_approve", a.ToApprove)
+		v := a.ToApprove
+		out.ToApprove = &v
 	}
 	return out
 }
 
 // gapsView: the deviations the tool's adapter declares
 // (contract.ToolGaps), `[]` without them.
-func gapsView(o contract.Tool) []any {
-	out := []any{}
+func gapsView(o contract.Tool) []DeclarationGap {
+	out := []DeclarationGap{}
 	if e, ok := o.(contract.ToolGaps); ok {
 		for _, x := range e.Gaps() {
-			out = append(out, pyjson.O("instruction", x.Instruction, "reading", x.Reading, "when", x.When))
+			out = append(out, DeclarationGap{
+				Instruction: x.Instruction,
+				Reading:     x.Reading,
+				When:        x.When,
+			})
 		}
 	}
 	return out

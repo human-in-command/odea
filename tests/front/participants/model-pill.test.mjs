@@ -108,17 +108,17 @@ test('all session pill surfaces pass the resolved Odea level to modelBadge / mod
 
   assert.match(read('core/core.js'), /export function modelBadge\(model, effort, level = null\)/);
   assert.match(read('core/core.js'), /class: 'tag modele ppl-niveau'/);
-  const sessionsSrc = [read('sessions.js'), read('sessions-cards.js'), read('sessions-tables.js')].join('\n');
+  const sessionsSrc = [read('sessions/sessions.js'), read('sessions/sessions-cards.js'), read('sessions/sessions-tables.js')].join('\n');
   assert.match(sessionsSrc, /modelBadge\(s\.model, s\.effort, s\)/);
   assert.match(sessionsSrc, /modelPill\(s\.model, s\.effort, s\)/);
-  const networkSrc = [read('network.js'), read('network-panels.js')].join('\n');
+  const networkSrc = [read('network/network.js'), read('network/network-panels.js')].join('\n');
   assert.match(networkSrc, /requested_level: s\.requested_level/);
   // the session card (and its model pill) lives in network-tags.js, cut out of network-scene.js
-  assert.match(read('network-tags.js'), /modelPill\(s\.model \|\| \(m && m\.model\), s\.effort, s\)/);
+  assert.match(read('network/network-tags.js'), /modelPill\(s\.model \|\| \(m && m\.model\), s\.effort, s\)/);
   // Usage exploration sessions render the unified model/level pill via modelPill.
   assert.match(read('usage/usage-explore-sessions.js'), /modelPill\(s\.model,.*s\.level\)/);
   assert.match(read('participants/participants.js'), /tier \|\| modelBadge\(p\.model, p\.effort, p\)/);
-  assert.match(read('thread.js'), /p\.model, p\.effort, p\.level/);
+  assert.match(read('threads/thread.js'), /p\.model, p\.effort, p\.level/);
 });
 
 test('requested session level takes precedence over model-derived level and falls back when absent', () => {

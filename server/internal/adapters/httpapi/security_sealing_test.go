@@ -18,6 +18,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -143,9 +144,20 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		Gateways:       gwRepo,
 	}, clk)
 	authSvc.SetEphemeralStore(ephem)
-	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machRepo, clk)
-	machSvc := app.NewMachineService(machRepo)
-	sessSvc := app.NewSessionService(txMgr, sessRepo, ephem, clk, "test-sec-seal")
+	enrollSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+		Machines:      machRepo,
+		Tokens:        machRepo,
+		Lifecycle:     machRepo,
+		Enrollments:   machRepo,
+		Installations: machRepo,
+	}, clk)
+	machSvc := machinesapp.NewService(machinesapp.Stores{
+		Machines:      machRepo,
+		Overview:      machRepo,
+		RepoApprovals: machRepo,
+		AdminDetails:  machRepo,
+	})
+	sessSvc := newTestSessionService(txMgr, sessRepo, ephem, clk, "test-sec-seal")
 	projSvc := newTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-sec-seal")
 

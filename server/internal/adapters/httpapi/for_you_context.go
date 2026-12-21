@@ -104,13 +104,3 @@ func filterSilentThreadsByContext(threads []silentThreadJSON, mode string) ([]si
 	}
 	return kept, total
 }
-
-// keepContextItems returns the items visible under the space filter
-// (`domain.SpaceSetVisible` on each item's spaces); the list itself without a filter.
-func keepContextItems[T httpx.SpaceScoped](items []T, mode string) []T {
-	if mode == "" || mode == domain.SpaceKeyAll {
-		return items
-	}
-	kept, _ := httpx.KeepVisibleCards(items, mode)
-	return kept
-}

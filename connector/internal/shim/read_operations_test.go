@@ -38,8 +38,8 @@ func TestSubagentReadOperations(t *testing.T) {
 		{"odea fil 88", false},
 		{"odea ecrire 88 <<'FIN'\nx\nFIN", true},
 	} {
-		data := map[string]any{"agent_id": "a1", "tool_name": "Bash", "tool_input": map[string]any{"command": c.cmd}}
-		if got := SubagentRefusal(data, written) != ""; got != c.refused {
+		in := subagentInput{AgentID: "a1", ToolName: "Bash", ToolInput: subagentToolInput{Command: c.cmd}}
+		if got := subagentRefusal(in, written) != ""; got != c.refused {
 			t.Errorf("%q : refusé %v, attendu %v", c.cmd, got, c.refused)
 		}
 	}

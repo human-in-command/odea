@@ -7,7 +7,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 	"odea/shared/apiv3"
 )
 
@@ -230,21 +230,21 @@ func enrichQuotaAccountEntry(
 	accountID int64,
 	provider string,
 	capsRaw []byte,
-	usageSummary ports.OwnerAccountUsageSummary,
+	usageSummary sessionports.OwnerAccountUsageSummary,
 	now time.Time,
 ) {
 	if active := domain.ActiveAccountBackoff(capsRaw, now); active != nil {
 		retryAt := active.Until.UTC().Format(time.RFC3339Nano)
 		entry.RetryAt = &retryAt
 		entry.RetryAttempt = active.N
-		entry.RetryReason = usageStrPtr(active.Reason)
+		entry.RetryReason = httpx.NullableStrPtr(active.Reason)
 	} else {
 		entry.RetryAt = nil
 		entry.RetryAttempt = 0
 		entry.RetryReason = nil
 	}
 
-	var sum ports.AccountUsageSummary
+	var sum sessionports.AccountUsageSummary
 	if s, ok := usageSummary.ByAccount[accountID]; ok {
 		sum = s
 	} else if s, ok := usageSummary.ByProvider[strings.ToLower(strings.TrimSpace(provider))]; ok {

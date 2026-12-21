@@ -18,7 +18,7 @@ import {
   quotaLevelTier,
   QUOTA_WINDOW_KEYS,
 } from '../plans/account-quota-pure.js';
-import { action } from '../machines.js';
+import { action } from '../machines/machines.js';
 import {
   accountMarkToggles,
   isLocalAccount,
@@ -26,7 +26,7 @@ import {
   machineState,
   quotaUnmeasured,
   reliability,
-} from '../machines-pure.js';
+} from '../machines/machines-pure.js';
 import { refreshPlans } from '../plans/plans.js';
 import {
   accountLiveUsage,
@@ -44,7 +44,7 @@ import {
   restoreLevel,
   subscriptionShortName,
 } from '../plans/subscription-models-pure.js';
-import { toolIcon } from '../tool-icons.js';
+import { toolIcon } from '../machines/tool-icons.js';
 import {
   accountIconKey,
   accountPlanSubtitle,

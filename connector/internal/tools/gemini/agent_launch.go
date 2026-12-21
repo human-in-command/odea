@@ -10,7 +10,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 // -- spawn -------------------------------------------------------------------------------
@@ -205,7 +204,7 @@ func (a *Agent) Terminate(launched map[string]any) (string, error) {
 			a.retain(&conversation{Key: key, Terminated: true})
 			return "conversation " + key + ": no turn in progress, will not resume", nil
 		}
-		return "", contract.NewRefusal("spawn %s unknown to this connector", pyjson.Str(launched["job"]))
+		return "", contract.NewRefusal("spawn %s unknown to this connector", msgValue(launched["job"]))
 	}
 	name := c.Key
 	if name == "" {

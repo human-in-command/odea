@@ -8,8 +8,21 @@ import (
 )
 
 func userEvent(typ, text string) string {
-	b, _ := json.Marshal(map[string]any{"type": typ, "message": map[string]any{"role": "user",
-		"content": []map[string]string{{"type": "text", "text": text}}}})
+	type textPart struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	type msgPayload struct {
+		Role    string     `json:"role"`
+		Content []textPart `json:"content"`
+	}
+	b, _ := json.Marshal(struct {
+		Type    string     `json:"type"`
+		Message msgPayload `json:"message"`
+	}{
+		Type:    typ,
+		Message: msgPayload{Role: "user", Content: []textPart{{Type: "text", Text: text}}},
+	})
 	return string(b)
 }
 

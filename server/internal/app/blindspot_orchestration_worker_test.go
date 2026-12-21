@@ -45,7 +45,7 @@ func (b *recordingEventBus) Subscribe(_ context.Context, _ ...string) (ports.Sub
 }
 
 type stubSessionRepo struct {
-	ports.SessionRepository
+	OrchestrationSessionStore
 	sessions         map[int64]domain.SessionDetail
 	updatedReasoning map[int64]string
 }

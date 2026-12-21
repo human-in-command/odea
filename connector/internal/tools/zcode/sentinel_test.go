@@ -9,14 +9,15 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
 
 type fake struct {
-	receivedOnes map[string]map[string]any // our answers to the callbacks, by id
+	receivedOnes map[string]rpcEnvelope // our answers to the callbacks, by id
 	receivedMu   chan struct{}
-	write        func(map[string]any)
+	write        func(any)
 	keyCalls     *int
 }
 
@@ -38,11 +39,11 @@ func plugClient(t *testing.T, headers Headers) (*Client, *fake) {
 		Binary: "faux", Folder: "/tmp", Builtin: "b", Personal: "p",
 		Headers: headers, Journal: func(string) {},
 		CallTimeout: 2 * time.Second,
-	}, calls: map[string]chan map[string]any{},
+	}, calls: map[string]chan rpcEnvelope{},
 		evReveil: make(chan struct{}, 1), done: make(chan struct{})}
 	c.stdin = wClient
-	f := &fake{receivedOnes: map[string]map[string]any{}, receivedMu: make(chan struct{}, 1)}
-	f.write = func(obj map[string]any) {
+	f := &fake{receivedOnes: map[string]rpcEnvelope{}, receivedMu: make(chan struct{}, 1)}
+	f.write = func(obj any) {
 		b, _ := json.Marshal(obj)
 		wMoteur.Write(append(b, '\n'))
 	}
@@ -55,19 +56,20 @@ func plugClient(t *testing.T, headers Headers) (*Client, *fake) {
 			if err != nil {
 				return
 			}
-			var d map[string]any
+			var d rpcEnvelope
 			if json.Unmarshal([]byte(line), &d) != nil {
 				continue
 			}
-			if id, ok := d["id"].(string); ok && d["method"] != nil {
+			if d.ID != "" && d.Method != "" {
 				// a request FROM the client: the fake answers an empty list.
-				f.write(map[string]any{"id": id, "result": map[string]any{
-					"sessions": []any{}}})
+				f.write(rpcResultMsg{ID: d.ID, Result: struct {
+					Sessions []any `json:"sessions"`
+				}{Sessions: []any{}}})
 				continue
 			}
-			if id, ok := d["id"].(string); ok {
+			if d.ID != "" {
 				f.receivedMu <- struct{}{}
-				f.receivedOnes[id] = d
+				f.receivedOnes[d.ID] = d
 				<-f.receivedMu
 			}
 		}
@@ -97,8 +99,11 @@ func TestNotificationRealShape(t *testing.T) {
 	if ev.Type != "turn.completed" || ev.SessionID != "sess_x" {
 		t.Fatalf("forme réelle mal lue : %+v", ev)
 	}
-	if ev.Payload == nil || ev.Payload["response"] != "PREMIER" {
-		t.Fatalf("payload à plat mal lu : %+v", ev.Payload)
+	var payload struct {
+		Response string `json:"response"`
+	}
+	if json.Unmarshal(ev.Payload, &payload) != nil || payload.Response != "PREMIER" {
+		t.Fatalf("payload à plat mal lu : %s", ev.Payload)
 	}
 }
 
@@ -123,5 +128,59 @@ func waitEvent(t *testing.T, c *Client) Event {
 	case <-time.After(2 * time.Second):
 		t.Fatal("pas d'événement")
 		return Event{}
+	}
+}
+
+func TestClientCallToleratesNonIntErrorCodeAndStringError(t *testing.T) {
+	c, _ := plugClient(t, nil)
+	c.handle([]byte(`{"id":"req1","error":{"code":"NON_INT","message":"bad"}}`))
+	// Inject a pending call directly to verify resolve delivers non-standard errors immediately.
+	ch := make(chan rpcEnvelope, 1)
+	c.mu.Lock()
+	c.calls["req2"] = ch
+	c.calls["req3"] = make(chan rpcEnvelope, 1)
+	c.mu.Unlock()
+	c.handle([]byte(`{"id":"req2","error":{"code":"NON_INT","message":"bad"}}`))
+	c.handle([]byte(`{"id":"req3","error":"string-error"}`))
+
+	select {
+	case resp := <-ch:
+		if len(resp.Error) == 0 {
+			t.Fatalf("expected error payload, got %+v", resp)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("req2 dropped instead of reaching resolve")
+	}
+
+	// Also verify Call returns immediately when error is non-object or has string code.
+	rMoteur, wClient, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rClient, wMoteur, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2 := &Client{cfg: SentinelConfig{CallTimeout: 2 * time.Second}, calls: map[string]chan rpcEnvelope{},
+		evReveil: make(chan struct{}, 1), done: make(chan struct{})}
+	c2.stdin = wClient
+	go func() {
+		defer rMoteur.Close()
+		defer wMoteur.Close()
+		r := bufio.NewReader(rMoteur)
+		line, err := r.ReadString('\n')
+		if err != nil {
+			return
+		}
+		var req rpcEnvelope
+		if json.Unmarshal([]byte(line), &req) == nil && req.ID != "" {
+			_, _ = wMoteur.Write([]byte(`{"id":"` + req.ID + `","error":{"code":"E_STR","message":"custom error"}}` + "\n"))
+		}
+	}()
+	go c2.read(bufio.NewReader(rClient))
+
+	_, err = c2.Call(context.Background(), "session/list", nil)
+	if err == nil || !strings.Contains(err.Error(), "custom error") {
+		t.Fatalf("expected immediate custom error, got %v", err)
 	}
 }

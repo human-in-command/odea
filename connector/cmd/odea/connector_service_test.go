@@ -1,16 +1,19 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/cmdusage"
 	"odea/connector/internal/config"
 	"odea/connector/internal/connector"
 	"odea/connector/internal/contract"
+	"odea/connector/internal/incidents"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
 )
@@ -91,5 +94,60 @@ func TestAdaptSignalFuncSocketMap(t *testing.T) {
 	wantJSON := `{"code": 0, "output": "", "allowed": true, "reason": "ok", "subagent": false, "messages": "hi", "hand": "h1"}`
 	if gotJSON := pyjson.Dumps(obj, -1); gotJSON != wantJSON {
 		t.Fatalf("reply JSON = %s, want %s", gotJSON, wantJSON)
+	}
+}
+
+func TestIncidentSignalHandlerSocketMap(t *testing.T) {
+	received := make(chan incidents.Incident, 1)
+	tr := &http.Transport{}
+	tr.RegisterProtocol("memory", usageRoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		var inc incidents.Incident
+		if err := json.NewDecoder(r.Body).Decode(&inc); err != nil {
+			t.Errorf("decode incident: %v", err)
+			return &http.Response{StatusCode: http.StatusBadRequest, Body: http.NoBody}, nil
+		}
+		received <- inc
+		return &http.Response{StatusCode: http.StatusNoContent, Body: http.NoBody}, nil
+	}))
+
+	prev := incidents.Default()
+	defer incidents.SetDefault(prev)
+	rep := incidents.New("memory://odea.invalid", func() string { return "tok" }, "box-1")
+	rep.HTTP = &http.Client{Transport: tr}
+	incidents.SetDefault(rep)
+
+	handler := incidentSignalHandler()
+	raw := map[string]any{
+		"kind":         "hook_error",
+		"severity":     "warn",
+		"session_code": "abcde",
+		"agent":        "agent@box-1",
+		"tool":         "gemini",
+		"message":      "shim failed",
+		"details": map[string]any{
+			"exit_code": float64(2),
+			"phase":     "pre_tool",
+		},
+	}
+	reply, err := handler(raw, 0, false)
+	if err != nil {
+		t.Fatalf("incidentSignalHandler error: %v", err)
+	}
+	if reply == nil || reply.Get("output") != "ok" {
+		t.Fatalf("unexpected reply: %v", reply)
+	}
+
+	var got incidents.Incident
+	select {
+	case got = <-received:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for incident")
+	}
+	if got.Kind != "hook_error" || got.Severity != "warn" || got.SessionCode != "abcde" ||
+		got.Agent != "agent@box-1" || got.Tool != "gemini" || got.Message != "shim failed" {
+		t.Fatalf("unexpected incident: %+v", got)
+	}
+	if got.Details["exit_code"] != float64(2) || got.Details["phase"] != "pre_tool" {
+		t.Fatalf("unexpected details: %+v", got.Details)
 	}
 }

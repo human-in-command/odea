@@ -2,6 +2,7 @@ package connector
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -218,6 +219,11 @@ func TestReconnectDecodeTolerance(t *testing.T) {
 			wantOK: false,
 		},
 		{
+			name:   "empty_object_missing_flow",
+			raw:    `{}`,
+			wantOK: false,
+		},
+		{
 			name:     "wrong_type_falls_back_to_pyjson",
 			raw:      `{"flow":{"id":"f-3","machine_id":"bad","tool":"claude-code","step":"code","code":123456}}`,
 			wantOK:   true,
@@ -225,6 +231,15 @@ func TestReconnectDecodeTolerance(t *testing.T) {
 			wantStep: apiv3.ReconnectStepCode,
 			wantTool: "claude-code",
 			wantCode: "123456",
+		},
+		{
+			name:     "null_code_and_unknown_tool",
+			raw:      `{"flow":{"id":"f-4","machine_id":2,"tool":"codex","step":"link","code":null,"extra":"x"}}`,
+			wantOK:   true,
+			wantID:   "f-4",
+			wantStep: apiv3.ReconnectStepLink,
+			wantTool: "codex",
+			wantCode: "",
 		},
 	}
 
@@ -281,6 +296,17 @@ func TestRotationDecodeAndRoundTripTolerance(t *testing.T) {
 			raw:         `{"renewed":1,"token":"agora2-legacy"}`,
 			wantRenewed: true,
 			wantToken:   "agora2-legacy",
+		},
+		{
+			name:        "null_renewed_and_token",
+			raw:         `{"renewed":null,"token":null}`,
+			wantRenewed: false,
+		},
+		{
+			name:        "renewed_true_with_null_token",
+			raw:         `{"renewed":true,"next_at":"2026-12-27T10:00:00Z","token":null}`,
+			wantRenewed: true,
+			wantToken:   "",
 		},
 	}
 
@@ -354,12 +380,20 @@ func TestPermissionsDecodeAndHTTPRoundTripTolerance(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			state, m := decodePermissionAnswerResponse([]byte(tc.raw), parsed)
+			state, ans := decodePermissionAnswerResponse([]byte(tc.raw), parsed)
 			if state != tc.wantState {
 				t.Fatalf("state = %q, want %q", state, tc.wantState)
 			}
 			p := &Permissions{}
-			out := p.rep(m)
+			outBytes, err := json.Marshal(p.rep(ans))
+			if err != nil {
+				t.Fatal(err)
+			}
+			loadedOut, err := pyjson.Load(outBytes)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := pyjson.Obj(loadedOut)
 			dumped := pyjson.Dumps(out, -1)
 			if tc.wantSub != "" && !strings.Contains(dumped, tc.wantSub) {
 				t.Fatalf("rep = %s, want substring %s", dumped, tc.wantSub)
@@ -394,14 +428,76 @@ func TestPermissionsDecodeAndHTTPRoundTripTolerance(t *testing.T) {
 	shim, other := net.Pipe()
 	defer shim.Close()
 	defer other.Close()
-	out := p.handle(map[string]any{"signal": map[string]any{
-		"request_id": "d1",
-		"tool_name":  "Bash",
-		"options":    []any{"allow", "deny"},
-		"expires_on": time.Now().Add(time.Minute).Format(time.RFC3339Nano),
+	out := p.handle(PermissionRequest{Signal: &PermissionSignalPayload{
+		RequestID: json.RawMessage(`"d1"`),
+		ToolName:  json.RawMessage(`"Bash"`),
+		Options:   json.RawMessage(`["allow","deny"]`),
+		ExpiresOn: json.RawMessage(fmt.Sprintf("%q", time.Now().Add(time.Minute).Format(time.RFC3339Nano))),
 	}}, 10, true, shim)
-	dumped := pyjson.Dumps(out, -1)
+	outBytes, err := json.Marshal(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loadedOut, err := pyjson.Load(outBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dumped := pyjson.Dumps(loadedOut, -1)
 	if !strings.Contains(dumped, `"decision": "allow", "reason": "approved", "input_sha256": "h1", "state": "allowed"`) {
 		t.Fatalf("unexpected permission handle output: %s", dumped)
 	}
+}
+
+func TestConnectorActionResultAndPutPermissionDecodeTolerance(t *testing.T) {
+	t.Run("action_result", func(t *testing.T) {
+		resp, ok := decodeConnectorActionResultResponse([]byte(`{"action":{"id":9,"type":"odea/host.session.spawn","target_session_id":null,"target_installation_id":1,"target_tool_account_id":null,"requester_kind":"agent","requester_handle":"a@m","origin_thread_id":2,"depth":0,"state":"done","parameters":{},"result":{"status":"done"},"requested_at":"2026-12-20T10:00:00Z","finished_at":"2026-12-20T10:00:01Z","extra":1},"extra_top":true}`))
+		if !ok || resp.Action.ID != 9 || resp.Action.State != apiv3.ActionStateDone {
+			t.Fatalf("decodeConnectorActionResultResponse = (%+v, %v)", resp, ok)
+		}
+		for _, bad := range [][]byte{nil, []byte(`{}`), []byte(`{"action":{"id":0}}`), []byte(`{"action":null}`), []byte(`{bad`)} {
+			if _, ok := decodeConnectorActionResultResponse(bad); ok {
+				t.Fatalf("expected false for %q", string(bad))
+			}
+		}
+	})
+
+	t.Run("put_permission", func(t *testing.T) {
+		resp, ok := decodePutPermissionResponse([]byte(`{"ok":true,"id":42,"request_id":"req-9","state":"future_state","extra":1}`))
+		if !ok || !resp.OK || resp.ID != 42 || resp.RequestID != "req-9" || resp.State != apiv3.PermissionRequestState("future_state") {
+			t.Fatalf("decodePutPermissionResponse = (%+v, %v)", resp, ok)
+		}
+		for _, bad := range [][]byte{nil, []byte(`{}`), []byte(`{"request_id":null}`), []byte(`{"request_id":123}`), []byte(`{bad`)} {
+			if _, ok := decodePutPermissionResponse(bad); ok {
+				t.Fatalf("expected false for %q", string(bad))
+			}
+		}
+	})
+
+	t.Run("permissions_handle_signal_edge_cases", func(t *testing.T) {
+		called := false
+		p := &Permissions{
+			CallRaw: func(string, string, any, time.Duration) ([]byte, any, error) {
+				called = true
+				return nil, nil, nil
+			},
+			Identifier: func(int, bool) (int64, string, error) { return 3, "claude-code", nil },
+			Journal:    func(string) {},
+		}
+		for _, req := range []PermissionRequest{
+			{},
+			{Signal: nil},
+			{Signal: &PermissionSignalPayload{RequestID: json.RawMessage(`""`), ExpiresOn: json.RawMessage(fmt.Sprintf("%q", time.Now().Add(time.Minute).Format(time.RFC3339Nano)))}},
+			{Signal: &PermissionSignalPayload{RequestID: json.RawMessage(`"d1"`), ExpiresOn: json.RawMessage(`null`)}},
+			{Signal: &PermissionSignalPayload{RequestID: json.RawMessage(`"d1"`), ExpiresOn: json.RawMessage(`"not-a-date"`)}},
+			{Signal: &PermissionSignalPayload{RequestID: json.RawMessage(`"d1"`), Tool: json.RawMessage(`"codex"`), ExpiresOn: json.RawMessage(fmt.Sprintf("%q", time.Now().Add(time.Minute).Format(time.RFC3339Nano)))}},
+		} {
+			out := p.handle(req, 10, true, nil)
+			if out == nil || out.Decision != nil || out.State != nil {
+				t.Fatalf("expected empty reply for %+v, got %+v", req, out)
+			}
+		}
+		if called {
+			t.Fatal("expected no HTTP call for invalid/mismatched permission signals")
+		}
+	})
 }

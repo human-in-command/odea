@@ -16,6 +16,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/testpg"
@@ -55,13 +56,13 @@ func TestWave1Lot1B_ValidateSelfRevokeGuards(t *testing.T) {
 		MachineName: "workstation-1",
 	}
 
-	if err := app.ValidateSelfRevoke(machineActor, "machine", false); err != nil {
+	if err := machinesapp.ValidateSelfRevoke(machineActor, "machine", false); err != nil {
 		t.Fatalf("expected standard machine token to be allowed, got: %v", err)
 	}
-	if err := app.ValidateSelfRevoke(machineActor, "application", false); err == nil {
+	if err := machinesapp.ValidateSelfRevoke(machineActor, "application", false); err == nil {
 		t.Fatalf("expected application token to be rejected")
 	}
-	if err := app.ValidateSelfRevoke(machineActor, "machine", true); err == nil {
+	if err := machinesapp.ValidateSelfRevoke(machineActor, "machine", true); err == nil {
 		t.Fatalf("expected interface machine flag to be rejected")
 	}
 	uiActor := domain.Actor{
@@ -69,7 +70,7 @@ func TestWave1Lot1B_ValidateSelfRevokeGuards(t *testing.T) {
 		UserID:        1,
 		PlatformAdmin: true,
 	}
-	if err := app.ValidateSelfRevoke(uiActor, "machine", false); err == nil {
+	if err := machinesapp.ValidateSelfRevoke(uiActor, "machine", false); err == nil {
 		t.Fatalf("expected UI operator actor to be rejected")
 	}
 }
@@ -108,9 +109,20 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		Gateways:       gwRepo,
 	}, clk)
 	authSvc.SetEphemeralStore(ephemeral)
-	enrSvc := app.NewEnrollmentService(txMgr, authRepo, machRepo, clk)
-	machSvc := app.NewMachineService(machRepo)
-	sessSvc := app.NewSessionService(txMgr, sessRepo, ephemeral, clk, "test-w1-1b")
+	enrSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+		Machines:      machRepo,
+		Tokens:        machRepo,
+		Lifecycle:     machRepo,
+		Enrollments:   machRepo,
+		Installations: machRepo,
+	}, clk)
+	machSvc := machinesapp.NewService(machinesapp.Stores{
+		Machines:      machRepo,
+		Overview:      machRepo,
+		RepoApprovals: machRepo,
+		AdminDetails:  machRepo,
+	})
+	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-w1-1b")
 	uiSvc := app.NewUIService(uiRepo, clk, "test-w1-1b")
 
 	logBuf := &syncedLogBuffer{}

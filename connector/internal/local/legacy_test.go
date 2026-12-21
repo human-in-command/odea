@@ -10,33 +10,34 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
+
+type recordedLegacyReq struct {
+	V        int64             `json:"v"`
+	Commande string            `json:"commande"`
+	Signal   map[string]string `json:"signal"`
+}
 
 // olderService: an exchange with a service of the first protocol, French
 // envelope and signals. It records the requests of its own version.
-func olderService(t *testing.T, seen *[]map[string]any) func(map[string]any) (Response, error) {
-	return func(query map[string]any) (Response, error) {
-		raw, err := encode(query)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var req map[string]any
+func olderService(t *testing.T, seen *[]recordedLegacyReq) func([]byte) (Response, error) {
+	return func(raw []byte) (Response, error) {
+		var req recordedLegacyReq
 		if err := json.Unmarshal(raw, &req); err != nil {
 			t.Fatal(err)
 		}
 		var rep string
 		switch {
-		case req["v"] != float64(1):
+		case req.V != 1:
 			rep = `{"v":1,"code":1,"sortie":"refus version : la commande parle le protocole 2, le connecteur le 1","notes":[]}`
-		case req["commande"] == "ping":
+		case req.Commande == "ping":
 			rep = `{"v":1,"code":0,"sortie":"pong","notes":[],"connecteur":"1","version":"0.1.40","signaux":["arreter","demarrer","outils"]}`
-		case req["commande"] == "outils":
+		case req.Commande == "outils":
 			rep = `{"v":1,"code":0,"sortie":"1 outil(s)","notes":[],"outils":[{"outil":"zcode","etat":"confirme","lancer":{"oui":false,"raison":"non"}}],"perimes":[{"chemin":"/x","genre":"skill"}]}`
 		default:
 			rep = `{"v":1,"code":0,"sortie":"arrêt","notes":[]}`
 		}
-		if req["v"] == float64(1) {
+		if req.V == 1 {
 			*seen = append(*seen, req)
 		}
 		return decodeResponse([]byte(rep))
@@ -44,10 +45,10 @@ func olderService(t *testing.T, seen *[]map[string]any) func(map[string]any) (Re
 }
 
 func TestFallbackToOlderServiceForPingAndStop(t *testing.T) {
-	var seen []map[string]any
+	var seen []recordedLegacyReq
 	service := olderService(t, &seen)
 
-	rep, err := askAgain(map[string]any{"v": 2, "command": "ping"}, service)
+	rep, err := askAgainBytes([]byte(`{"v":2,"command":"ping"}`), service)
 	if err != nil || rep.Output() != "pong" || rep["connector"] != "1" || rep["version"] != "0.1.40" {
 		t.Fatalf("ping: %v %v", rep, err)
 	}
@@ -55,17 +56,16 @@ func TestFallbackToOlderServiceForPingAndStop(t *testing.T) {
 		t.Errorf("signals: %v", got)
 	}
 
-	rep, err = askAgain(map[string]any{"v": 2, "command": contract.SignalStop,
-		"signal": map[string]any{"for": "0.2.0"}}, service)
+	rep, err = askAgainBytes([]byte(`{"v":2,"command":"`+contract.SignalStop+`","signal":{"for":"0.2.0"}}`), service)
 	if err != nil || rep.Code(1) != 0 {
 		t.Fatalf("stop: %v %v", rep, err)
 	}
 	req := seen[len(seen)-1]
-	if s, _ := req["signal"].(map[string]any); req["commande"] != "arreter" || s["pour"] != "0.2.0" {
-		t.Errorf("stop as sent: %v", req)
+	if req.Commande != "arreter" || req.Signal["pour"] != "0.2.0" {
+		t.Errorf("stop as sent: %+v", req)
 	}
 
-	rep, err = askAgain(map[string]any{"v": 2, "command": contract.SignalTools, "signal": nil}, service)
+	rep, err = askAgainBytes([]byte(`{"v":2,"command":"`+contract.SignalTools+`","signal":null}`), service)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestFallbackToOlderServiceForPingAndStop(t *testing.T) {
 	}
 
 	// An agent command has no translation: the refusal is returned.
-	rep, err = askAgain(map[string]any{"v": 2, "command": "read", "args": map[string]any{}}, service)
+	rep, err = askAgainBytes([]byte(`{"v":2,"command":"read","args":{}}`), service)
 	if err != nil || rep.Code(0) != 1 {
 		t.Fatalf("command: %v %v", rep, err)
 	}
@@ -107,26 +107,59 @@ type pipeMachine struct{ contract.Machine }
 
 func (pipeMachine) Peer(net.Conn) (int, int, error) { return 0, 0, errors.New("pipe") }
 
-func trialServer(watched chan map[string]any) *Server {
+type watchSignal struct {
+	Key  string `json:"key"`
+	Tool string `json:"tool"`
+}
+
+func trialServer(watched chan watchSignal) *Server {
 	return &Server{Machine: pipeMachine{}, Protocol: 2, MaxRequest: 1 << 20,
 		places: make(chan struct{}, Concurrency),
-		Handle: func(req any, _ int, _ bool) *pyjson.Object {
-			m, _ := req.(map[string]any)
-			if !pyjson.Equal(m["v"], int64(2)) {
-				return pyjson.O("v", 2, "code", 1, "output", "refus version : x", "notes", []any{})
+		rawHandle: func(raw []byte, _ int, _ bool) []byte {
+			var hdr struct {
+				V int64 `json:"v"`
 			}
-			return pyjson.O("v", 2, "code", 0, "output", "pong", "notes", []any{}, "connector", "1",
-				"signals", []any{contract.SignalStart, contract.SignalStop})
+			_ = json.Unmarshal(raw, &hdr)
+			if hdr.V != 2 {
+				b, _ := encode(struct {
+					V      int      `json:"v"`
+					Code   int      `json:"code"`
+					Output string   `json:"output"`
+					Notes  []string `json:"notes"`
+				}{2, 1, "refus version : x", []string{}})
+				return b
+			}
+			b, _ := encode(struct {
+				V         int      `json:"v"`
+				Code      int      `json:"code"`
+				Output    string   `json:"output"`
+				Notes     []string `json:"notes"`
+				Connector string   `json:"connector"`
+				Signals   []string `json:"signals"`
+			}{2, 0, "pong", []string{}, "1", []string{contract.SignalStart, contract.SignalStop}})
+			return b
 		},
-		LongSlots: map[string]LongCommand{contract.SignalWait: func(req map[string]any, _ int, _ bool, c net.Conn) *pyjson.Object {
-			s, _ := req["signal"].(map[string]any)
-			if s["key"] == "refused" {
-				return pyjson.O("v", 2, "code", 1, "output", "refus non_servie", "notes", []any{})
-			}
-			watched <- s
-			_, _ = io.Copy(io.Discard, c)
-			return nil
-		}}}
+		rawLongSlots: map[string]func([]byte, int, bool, net.Conn) []byte{
+			contract.SignalWait: func(raw []byte, _ int, _ bool, c net.Conn) []byte {
+				var req struct {
+					Signal watchSignal `json:"signal"`
+				}
+				_ = json.Unmarshal(raw, &req)
+				if req.Signal.Key == "refused" {
+					b, _ := encode(struct {
+						V      int      `json:"v"`
+						Code   int      `json:"code"`
+						Output string   `json:"output"`
+						Notes  []string `json:"notes"`
+					}{2, 1, "refus non_servie", []string{}})
+					return b
+				}
+				watched <- req.Signal
+				_, _ = io.Copy(io.Discard, c)
+				return nil
+			},
+		},
+	}
 }
 
 // open: a connection to the server, the request already written.
@@ -141,23 +174,31 @@ func open(t *testing.T, s *Server, query string) net.Conn {
 	return client
 }
 
-func ask(t *testing.T, s *Server, query string) map[string]any {
+type trialReply struct {
+	Output     string   `json:"output"`
+	Sortie     string   `json:"sortie"`
+	Connector  string   `json:"connector"`
+	Connecteur string   `json:"connecteur"`
+	Signaux    []string `json:"signaux"`
+}
+
+func ask(t *testing.T, s *Server, query string) trialReply {
 	raw, err := readFrame(open(t, s, query), 1<<20, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var rep map[string]any
+	var rep trialReply
 	if err := json.Unmarshal(raw, &rep); err != nil {
 		t.Fatal(err)
 	}
 	return rep
 }
 
-func watch(t *testing.T, watched chan map[string]any, key string) {
+func watch(t *testing.T, watched chan watchSignal, key string) {
 	select {
 	case s := <-watched:
-		if s["key"] != key || s["tool"] != "zcode" {
-			t.Errorf("watch: %v", s)
+		if s.Key != key || s.Tool != "zcode" {
+			t.Errorf("watch: %+v", s)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the watch is not held")
@@ -165,11 +206,11 @@ func watch(t *testing.T, watched chan map[string]any, key string) {
 }
 
 func TestCurrentProtocolEndToEnd(t *testing.T) {
-	watched := make(chan map[string]any, 1)
+	watched := make(chan watchSignal, 1)
 	s := trialServer(watched)
 	rep := ask(t, s, `{"v":2,"command":"ping"}`)
-	if rep["output"] != "pong" || rep["sortie"] != nil || rep["connector"] != "1" {
-		t.Fatalf("%v", rep)
+	if rep.Output != "pong" || rep.Sortie != "" || rep.Connector != "1" {
+		t.Fatalf("%+v", rep)
 	}
 	open(t, s, `{"v":2,"command":"wait","signal":{"key":"sess_a","tool":"zcode"}}`)
 	watch(t, watched, "sess_a")
@@ -178,21 +219,20 @@ func TestCurrentProtocolEndToEnd(t *testing.T) {
 // An older process still in memory: its ping is answered in its words, and its
 // idle watch is held as before.
 func TestOlderCallerOfNewService(t *testing.T) {
-	watched := make(chan map[string]any, 1)
+	watched := make(chan watchSignal, 1)
 	s := trialServer(watched)
 	rep := ask(t, s, `{"v":1,"commande":"ping"}`)
-	signals, _ := rep["signaux"].([]any)
-	if rep["sortie"] != "pong" || rep["connecteur"] != "1" || len(signals) != 2 || signals[0] != "demarrer" {
-		t.Errorf("ping: %v", rep)
+	if rep.Sortie != "pong" || rep.Connecteur != "1" || len(rep.Signaux) != 2 || rep.Signaux[0] != "demarrer" {
+		t.Errorf("ping: %+v", rep)
 	}
 	rep = ask(t, s, `{"v":1,"commande":"attendre","signal":{"cle":"refused","outil":"zcode"}}`)
-	if rep["sortie"] != "refus non_servie" {
-		t.Errorf("refused watch: %v", rep)
+	if rep.Sortie != "refus non_servie" {
+		t.Errorf("refused watch: %+v", rep)
 	}
 	// An older agent command is refused for its version, readably.
 	rep = ask(t, s, `{"v":1,"commande":"lire","args":{}}`)
-	if rep["sortie"] != "refus version : x" {
-		t.Errorf("command: %v", rep)
+	if rep.Sortie != "refus version : x" {
+		t.Errorf("command: %+v", rep)
 	}
 	open(t, s, `{"v":1,"commande":"attendre","signal":{"cle":"sess_b","outil":"zcode"}}`)
 	watch(t, watched, "sess_b")

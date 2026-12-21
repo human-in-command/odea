@@ -17,6 +17,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
@@ -115,9 +116,20 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		SessionsLookup: sessRepo,
 		Gateways:       gwRepo,
 	}, clk)
-	enrSvc := app.NewEnrollmentService(txMgr, authRepo, machRepo, clk)
-	machSvc := app.NewMachineService(machRepo)
-	sessSvc := app.NewSessionService(txMgr, sessRepo, ephemeral, clk, "test-o5")
+	enrSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+		Machines:      machRepo,
+		Tokens:        machRepo,
+		Lifecycle:     machRepo,
+		Enrollments:   machRepo,
+		Installations: machRepo,
+	}, clk)
+	machSvc := machinesapp.NewService(machinesapp.Stores{
+		Machines:      machRepo,
+		Overview:      machRepo,
+		RepoApprovals: machRepo,
+		AdminDetails:  machRepo,
+	})
+	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-o5")
 	uiSvc := app.NewUIService(uiRepo, clk, "test-o5")
 
 	router := NewRouter(Dependencies{

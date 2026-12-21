@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/toolcompat"
 )
 
@@ -34,24 +33,28 @@ func (f *compatFakeTool) TestedRange() toolcompat.VersionRange  { return f.r }
 func TestToolLinesCompatibilityFormatting(t *testing.T) {
 	tests := []struct {
 		name         string
-		version      any
-		compat       any
+		version      *string
+		compat       *contract.Compatibility
 		wantContains []string
 		wantAbsent   []string
 	}{
 		{
 			name:    "supported version emits no warning",
-			version: "2.1.333",
-			compat: pyjson.O("status", string(toolcompat.StatusSupported),
-				"tested_range", pyjson.O("min", "2.1.224", "max", "2.9.999")),
+			version: s("2.1.333"),
+			compat: &contract.Compatibility{
+				Status:      toolcompat.StatusSupported,
+				TestedRange: contract.TestedRangePayload{Min: "2.1.224", Max: "2.9.999"},
+			},
 			wantContains: []string{"claude-code 2.1.333 (confirmed)", "spawn: yes · terminate: yes"},
 			wantAbsent:   []string{"warning:"},
 		},
 		{
 			name:    "below min emits non-blocking warning",
-			version: "2.1.100",
-			compat: pyjson.O("status", string(toolcompat.StatusBelowMin),
-				"tested_range", pyjson.O("min", "2.1.224", "max", "2.9.999")),
+			version: s("2.1.100"),
+			compat: &contract.Compatibility{
+				Status:      toolcompat.StatusBelowMin,
+				TestedRange: contract.TestedRangePayload{Min: "2.1.224", Max: "2.9.999"},
+			},
 			wantContains: []string{
 				"warning: version 2.1.100 is below tested range (2.1.224..2.9.999) — execution is not blocked",
 				"spawn: yes · terminate: yes",
@@ -59,9 +62,11 @@ func TestToolLinesCompatibilityFormatting(t *testing.T) {
 		},
 		{
 			name:    "above max emits non-blocking warning",
-			version: "3.0.0",
-			compat: pyjson.O("status", string(toolcompat.StatusAboveMax),
-				"tested_range", pyjson.O("min", "2.1.224", "max", "2.9.999")),
+			version: s("3.0.0"),
+			compat: &contract.Compatibility{
+				Status:      toolcompat.StatusAboveMax,
+				TestedRange: contract.TestedRangePayload{Min: "2.1.224", Max: "2.9.999"},
+			},
 			wantContains: []string{
 				"warning: version 3.0.0 is above tested range (2.1.224..2.9.999) — execution is not blocked",
 				"spawn: yes · terminate: yes",
@@ -69,9 +74,11 @@ func TestToolLinesCompatibilityFormatting(t *testing.T) {
 		},
 		{
 			name:    "unknown unparseable version emits warning",
-			version: "custom-dev",
-			compat: pyjson.O("status", string(toolcompat.StatusUnknown),
-				"tested_range", pyjson.O("min", "2.1.224", "max", "2.9.999")),
+			version: s("custom-dev"),
+			compat: &contract.Compatibility{
+				Status:      toolcompat.StatusUnknown,
+				TestedRange: contract.TestedRangePayload{Min: "2.1.224", Max: "2.9.999"},
+			},
 			wantContains: []string{
 				`warning: version "custom-dev" compatibility is unknown (tested 2.1.224..2.9.999)`,
 			},
@@ -79,27 +86,33 @@ func TestToolLinesCompatibilityFormatting(t *testing.T) {
 		{
 			name:    "unknown with empty version emits no warning",
 			version: nil,
-			compat: pyjson.O("status", string(toolcompat.StatusUnknown),
-				"tested_range", pyjson.O("min", "2.1.224", "max", "2.9.999")),
+			compat: &contract.Compatibility{
+				Status:      toolcompat.StatusUnknown,
+				TestedRange: contract.TestedRangePayload{Min: "2.1.224", Max: "2.9.999"},
+			},
 			wantAbsent: []string{"warning:"},
 		},
 		{
 			name:    "half-open min range",
-			version: "0.9.0",
-			compat: pyjson.O("status", string(toolcompat.StatusBelowMin),
-				"tested_range", pyjson.O("min", "1.0.0")),
+			version: s("0.9.0"),
+			compat: &contract.Compatibility{
+				Status:      toolcompat.StatusBelowMin,
+				TestedRange: contract.TestedRangePayload{Min: "1.0.0"},
+			},
 			wantContains: []string{"below tested range (>=1.0.0)"},
 		},
 		{
 			name:    "half-open max range",
-			version: "2.0.0",
-			compat: pyjson.O("status", string(toolcompat.StatusAboveMax),
-				"tested_range", pyjson.O("max", "1.9.9")),
+			version: s("2.0.0"),
+			compat: &contract.Compatibility{
+				Status:      toolcompat.StatusAboveMax,
+				TestedRange: contract.TestedRangePayload{Max: "1.9.9"},
+			},
 			wantContains: []string{"above tested range (<=1.9.9)"},
 		},
 		{
 			name:       "nil compatibility emits no warning",
-			version:    "1.0.0",
+			version:    s("1.0.0"),
 			compat:     nil,
 			wantAbsent: []string{"warning:"},
 		},
@@ -107,18 +120,17 @@ func TestToolLinesCompatibilityFormatting(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			view := []any{pyjson.O(
-				"tool", "claude-code",
-				"executable", "claude",
-				"state", "confirmed",
-				"installed", true,
-				"binary", "/usr/local/bin/claude",
-				"configured_binary", nil,
-				"version", tc.version,
-				"compatibility", tc.compat,
-				"launch", pyjson.O("yes", true),
-				"terminate", pyjson.O("yes", true),
-			)}
+			view := []ToolView{{
+				Tool:          "claude-code",
+				Executable:    s("claude"),
+				State:         "confirmed",
+				Installed:     true,
+				Binary:        s("/usr/local/bin/claude"),
+				Version:       tc.version,
+				Compatibility: tc.compat,
+				Launch:        ToolCapabilityView{Yes: true},
+				Terminate:     ToolCapabilityView{Yes: true},
+			}}
 			rendered := strings.Join(ToolLines(view, func(string) string { return "" }), "\n")
 			for _, want := range tc.wantContains {
 				if !strings.Contains(rendered, want) {

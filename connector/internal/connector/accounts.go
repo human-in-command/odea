@@ -10,9 +10,48 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
+
+// AccountQuotaWindow is a measured quota window in an AccountItem payload.
+type AccountQuotaWindow struct {
+	Scope       string  `json:"scope"`
+	Window      string  `json:"window"`
+	Utilization float64 `json:"utilization"`
+	ResetsAt    *string `json:"resets_at"`
+}
+
+// AccountMissingCodes carries normalized error codes for missing account capabilities.
+type AccountMissingCodes struct {
+	Quota string `json:"odea/account.quota.read,omitempty"`
+}
+
+// AccountItem is the typed payload for an account in PUT /api/v3/connector/tool-accounts.
+type AccountItem struct {
+	Provider      string                         `json:"provider"`
+	ProviderLabel string                         `json:"provider_label"`
+	Label         string                         `json:"label"`
+	Type          string                         `json:"type"`
+	Tools         []string                       `json:"tools"`
+	Identifier    *string                        `json:"identifier"`
+	State         string                         `json:"state"`
+	Contract      int                            `json:"contract"`
+	Present       *OrderedMap[PresentCapability] `json:"present"`
+	Missing       *OrderedMap[string]            `json:"missing"`
+	BillingTier   string                         `json:"billing_tier,omitempty"`
+	Deferred      bool                           `json:"deferred,omitempty"`
+	Request       bool                           `json:"request,omitempty"`
+	Quotas        []AccountQuotaWindow           `json:"quotas"`
+	Plan          *string                        `json:"plan"`
+	Error         *string                        `json:"error"`
+	ErrorCode     *string                        `json:"error_code"`
+	MissingCodes  *AccountMissingCodes           `json:"missing_codes,omitempty"`
+	Reliability   string                         `json:"reliability,omitempty"`
+}
+
+type putToolAccountsBody struct {
+	ToolAccounts []AccountItem `json:"tool_accounts"`
+}
 
 // AccountKey: the stable identifier of the account at its provider; "" if it
 // does not give it. No more local key `<f>:machine:<machine>` — an account
@@ -33,7 +72,7 @@ func (c *Connector) accountState(f contract.Provider, cpt contract.LocalAccount)
 
 // AccountItems follows `items_comptes`: the machine's accounts, except
 // excluded ones.
-func (c *Connector) AccountItems(read bool) []*pyjson.Object {
+func (c *Connector) AccountItems(read bool) []AccountItem {
 	items, _, _ := c.itemsAndKeys(read, false)
 	return items
 }
@@ -48,17 +87,19 @@ func (c *Connector) postpone(key string, now time.Time) bool {
 
 // noteNext: the time returned by Odea for this account; absent or
 // unreadable: nothing holds back the next reading.
-func (c *Connector) noteNext(key string, v any) {
+func (c *Connector) noteNext(key string, next *string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.nextOnes == nil {
 		c.nextOnes = map[string]time.Time{}
 	}
-	if t, err := time.Parse(time.RFC3339Nano, pyjson.Str(v)); err == nil && pyjson.Truthy(v) {
-		c.nextOnes[key] = t
-	} else {
-		delete(c.nextOnes, key)
+	if next != nil && *next != "" {
+		if t, err := time.Parse(time.RFC3339Nano, *next); err == nil {
+			c.nextOnes[key] = t
+			return
+		}
 	}
+	delete(c.nextOnes, key)
 }
 
 // accountsWait: until the nearest next allowed reading, if it falls before
@@ -81,7 +122,7 @@ func (c *Connector) accountsWait(now time.Time) time.Duration {
 // the probe, an account this machine would read (its time has passed) is
 // pushed `demande`: Odea only gives the slot to one machine at a time;
 // `demandes` counts them.
-func (c *Connector) itemsAndKeys(read, probe bool) (out []*pyjson.Object, keys []string, requests int) {
+func (c *Connector) itemsAndKeys(read, probe bool) (out []AccountItem, keys []string, requests int) {
 	for _, x := range c.accounts() {
 		currentState := c.accountState(x.f, x.c)
 		if currentState == "excluded" {
@@ -90,71 +131,99 @@ func (c *Connector) itemsAndKeys(read, probe bool) (out []*pyjson.Object, keys [
 		key := c.AccountKey(x.f, x.c)
 		states := contract.CapabilitiesOf(x.f, contract.LevelProvider, contract.ScopeAccount, x.c)
 		p, a := ToOrderedDeclaration(states)
-		toolList := []any{}
-		for _, o := range x.c.Tools {
-			toolList = append(toolList, o)
+		toolList := make([]string, len(x.c.Tools))
+		copy(toolList, x.c.Tools)
+		item := AccountItem{
+			Provider:      x.f.Name(),
+			ProviderLabel: x.f.Label(),
+			Label:         x.c.Label,
+			Type:          x.c.Type,
+			Tools:         toolList,
+			Identifier:    textOrNonePtr(x.f.Identifier(x.c)),
+			State:         currentState,
+			Contract:      contract.CONTRACT,
+			Present:       p,
+			Missing:       a,
+			BillingTier:   resolveBillingTier(x.c, ""),
+			Quotas:        []AccountQuotaWindow{},
 		}
-		item := pyjson.O("provider", x.f.Name(), "provider_label", x.f.Label(), "label", x.c.Label,
-			"type", x.c.Type, "tools", toolList, "identifier", textOrNone(x.f.Identifier(x.c)),
-			"state", currentState,
-			"contract", contract.CONTRACT, "present", p, "missing", a, "quotas", []any{}, "plan", nil, "error", nil, "error_code", nil)
-		if tier := resolveBillingTier(x.c, ""); tier != "" {
-			item.Set("billing_tier", tier)
-		}
-		q := states[CapQuota]
-		if n, ok := q.(contract.No); ok {
-			item.Set("error", contract.Truncate(n.Reason, 300))
-			code := apiv3.NormalizeQuotaReadCode(string(n.Code))
-			if code == "" {
-				code = apiv3.QuotaReadUnmeasured
-			}
-			item.Set("error_code", string(code))
-			item.Set("missing_codes", pyjson.O(CapQuota, string(code)))
-		} else if _, ok := q.(contract.Yes); !ok {
-			item.Set("error", "quotas unreadable")
-			item.Set("error_code", string(apiv3.QuotaReadUnmeasured))
-		} else if read && (probe || key != "" && c.postpone(key, time.Now())) {
-			// another machine (or this one) read it less than 15 min ago (30
-			// for Anthropic), or a 429 makes all machines wait.
-			item.Set("deferred", true)
-			if probe && key != "" && !c.postpone(key, time.Now()) {
-				item.Set("request", true)
-				requests++
-			}
-		} else if read {
-			read, err := readQuotas(x.f, x.c)
-			var e *contract.Failure
-			switch {
-			case errors.As(err, &e):
-				item.Set("error", contract.Truncate(e.Reason, 300))
-				code := apiv3.NormalizeQuotaReadCode(string(e.Code))
-				if code == "" {
-					code = apiv3.QuotaReadReadFailed
-				}
-				item.Set("error_code", string(code))
-			case err != nil:
-				item.Set("error", "unreadable ("+err.Error()+")")
-				item.Set("error_code", string(apiv3.QuotaReadReadFailed))
-			default:
-				fen := []any{}
-				for _, f := range read.Windows {
-					fen = append(fen, pyjson.O("scope", f.Scope, "window", f.Window,
-						"utilization", f.Utilization, "resets_at", textOrNone(f.ResetAt)))
-				}
-				item.Set("quotas", fen)
-				item.Set("plan", textOrNone(read.Plan))
-				if tier := resolveBillingTier(x.c, read.Plan); tier != "" {
-					item.Set("billing_tier", tier)
-				}
-				if read.Reliability != "" {
-					item.Set("reliability", read.Reliability)
-				}
-			}
-		}
+		populateAccountItemQuotas(c, x, key, states, read, probe, &item, &requests)
 		out = append(out, item)
 		keys = append(keys, key)
 	}
 	return out, keys, requests
+}
+
+func populateAccountItemQuotas(c *Connector, x machineAccount, key string, states map[string]contract.State, read, probe bool, item *AccountItem, requests *int) {
+	q := states[CapQuota]
+	if n, ok := q.(contract.No); ok {
+		errTxt := contract.Truncate(n.Reason, 300)
+		code := apiv3.NormalizeQuotaReadCode(string(n.Code))
+		if code == "" {
+			code = apiv3.QuotaReadUnmeasured
+		}
+		codeStr := string(code)
+		item.Error = &errTxt
+		item.ErrorCode = &codeStr
+		item.MissingCodes = &AccountMissingCodes{Quota: codeStr}
+		return
+	}
+	if _, ok := q.(contract.Yes); !ok {
+		errTxt := "quotas unreadable"
+		codeStr := string(apiv3.QuotaReadUnmeasured)
+		item.Error = &errTxt
+		item.ErrorCode = &codeStr
+		return
+	}
+	if read && (probe || key != "" && c.postpone(key, time.Now())) {
+		// another machine (or this one) read it less than 15 min ago (30
+		// for Anthropic), or a 429 makes all machines wait.
+		item.Deferred = true
+		if probe && key != "" && !c.postpone(key, time.Now()) {
+			item.Request = true
+			*requests++
+		}
+		return
+	}
+	if !read {
+		return
+	}
+	readRes, err := readQuotas(x.f, x.c)
+	var e *contract.Failure
+	switch {
+	case errors.As(err, &e):
+		errTxt := contract.Truncate(e.Reason, 300)
+		code := apiv3.NormalizeQuotaReadCode(string(e.Code))
+		if code == "" {
+			code = apiv3.QuotaReadReadFailed
+		}
+		codeStr := string(code)
+		item.Error = &errTxt
+		item.ErrorCode = &codeStr
+	case err != nil:
+		errTxt := "unreadable (" + err.Error() + ")"
+		codeStr := string(apiv3.QuotaReadReadFailed)
+		item.Error = &errTxt
+		item.ErrorCode = &codeStr
+	default:
+		fen := make([]AccountQuotaWindow, 0, len(readRes.Windows))
+		for _, f := range readRes.Windows {
+			fen = append(fen, AccountQuotaWindow{
+				Scope:       f.Scope,
+				Window:      f.Window,
+				Utilization: f.Utilization,
+				ResetsAt:    textOrNonePtr(f.ResetAt),
+			})
+		}
+		item.Quotas = fen
+		item.Plan = textOrNonePtr(readRes.Plan)
+		if tier := resolveBillingTier(x.c, readRes.Plan); tier != "" {
+			item.BillingTier = tier
+		}
+		if readRes.Reliability != "" {
+			item.Reliability = readRes.Reliability
+		}
+	}
 }
 
 func isFreePlan(plan string) bool {
@@ -225,28 +294,39 @@ func (c *Connector) PushAccounts() error {
 	return c.sendAccounts(items, keys, false)
 }
 
-func (c *Connector) noteNextStr(key string, next *string) {
-	if next == nil {
-		c.noteNext(key, nil)
-		return
+type rawToolAccountSaved struct {
+	Provider   json.RawMessage   `json:"provider"`
+	Quotas     []json.RawMessage `json:"quotas"`
+	NextReadAt json.RawMessage   `json:"next_read_at"`
+	Ignored    json.RawMessage   `json:"ignored"`
+	Error      json.RawMessage   `json:"error"`
+}
+
+type rawPutToolAccountsResponse struct {
+	ToolAccounts []rawToolAccountSaved `json:"tool_accounts"`
+}
+
+func hasLegacyAccountIgnored(raw []byte) bool {
+	var resp rawPutToolAccountsResponse
+	if json.Unmarshal(raw, &resp) != nil {
+		return false
 	}
-	c.noteNext(key, *next)
+	for _, acc := range resp.ToolAccounts {
+		if len(rawTrimmed(acc.Ignored)) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func decodePutToolAccounts(raw []byte, rep any) ([]apiv3.ToolAccountSaved, bool) {
-	if len(raw) == 0 {
+	payload := marshalRawFallback(raw, rep)
+	if len(payload) == 0 || hasLegacyAccountIgnored(payload) {
 		return nil, false
 	}
 	var resp apiv3.PutToolAccountsResponse
-	if json.Unmarshal(raw, &resp) != nil {
+	if json.Unmarshal(payload, &resp) != nil {
 		return nil, false
-	}
-	if ro := pyjson.Obj(rep); ro != nil {
-		for _, x := range pyjson.List(ro.Get("tool_accounts")) {
-			if o := pyjson.Obj(x); o != nil && o.Has("ignored") {
-				return nil, false
-			}
-		}
 	}
 	for _, acc := range resp.ToolAccounts {
 		if acc.Provider == "" {
@@ -266,12 +346,8 @@ func (c *Connector) logAccountsSummary(b []string) {
 
 // sendAccounts: the push and the reading of the response; a probe writes
 // nothing to the log (the push that reads follows at once).
-func (c *Connector) sendAccounts(items []*pyjson.Object, keys []string, probe bool) error {
-	l := make([]any, len(items))
-	for i, x := range items {
-		l[i] = x
-	}
-	raw, r, err := c.callRaw("PUT", "/api/v3/connector/tool-accounts", pyjson.O("tool_accounts", l))
+func (c *Connector) sendAccounts(items []AccountItem, keys []string, probe bool) error {
+	raw, r, err := c.callRaw("PUT", "/api/v3/connector/tool-accounts", putToolAccountsBody{ToolAccounts: items})
 	if err != nil {
 		return err
 	}
@@ -280,7 +356,7 @@ func (c *Connector) sendAccounts(items []*pyjson.Object, keys []string, probe bo
 			// when to read each account again (an older Odea: nothing).
 			for i, acc := range typed {
 				if keys[i] != "" {
-					c.noteNextStr(keys[i], acc.NextReadAt)
+					c.noteNext(keys[i], acc.NextReadAt)
 				}
 			}
 		}
@@ -291,7 +367,7 @@ func (c *Connector) sendAccounts(items []*pyjson.Object, keys []string, probe bo
 			var b []string
 			for i, acc := range typed {
 				switch {
-				case i < len(items) && pyjson.Truthy(items[i].Get("deferred")):
+				case i < len(items) && items[i].Deferred:
 					b = append(b, acc.Provider+" deferred (read recently, or shared backoff)")
 				case acc.Error != nil && *acc.Error != "":
 					b = append(b, accountErrorText(acc.Provider, *acc.Error, c.alreadyProbed(acc.Provider)))
@@ -304,35 +380,57 @@ func (c *Connector) sendAccounts(items []*pyjson.Object, keys []string, probe bo
 			return nil
 		}
 	}
-	rep := pyjson.List(pyjson.Obj(r).Get("tool_accounts"))
-	if len(rep) == len(keys) {
-		// when to read each account again (an older Odea: nothing).
-		for i, x := range rep {
-			if keys[i] != "" {
-				c.noteNext(keys[i], pyjson.Obj(x).Get("next_read_at"))
+	return c.handleFallbackAccountsResponse(items, keys, probe, marshalRawFallback(raw, r))
+}
+
+func (c *Connector) handleFallbackAccountsResponse(items []AccountItem, keys []string, probe bool, payload []byte) error {
+	var rawResp rawPutToolAccountsResponse
+	if len(payload) > 0 {
+		_ = json.Unmarshal(payload, &rawResp)
+	}
+	if len(rawResp.ToolAccounts) == len(keys) {
+		for i, acc := range rawResp.ToolAccounts {
+			if keys[i] == "" {
+				continue
+			}
+			if s, ok := rawString(acc.NextReadAt); ok {
+				c.noteNext(keys[i], &s)
+			} else {
+				c.noteNext(keys[i], nil)
 			}
 		}
 	}
 	if probe {
 		return nil
 	}
-	if len(rep) == 0 {
-		rep = l
-	}
 	var b []string
-	for i, x := range rep {
-		o := pyjson.Obj(x)
+	if len(rawResp.ToolAccounts) == 0 {
+		for _, it := range items {
+			switch {
+			case it.Deferred:
+				b = append(b, it.Provider+" deferred (read recently, or shared backoff)")
+			case it.Error != nil && *it.Error != "":
+				b = append(b, accountErrorText(it.Provider, *it.Error, c.alreadyProbed(it.Provider)))
+			default:
+				c.alreadyProbed(it.Provider)
+				b = append(b, fmt.Sprintf("%s %d window(s)", it.Provider, len(it.Quotas)))
+			}
+		}
+		c.logAccountsSummary(b)
+		return nil
+	}
+	for i, acc := range rawResp.ToolAccounts {
+		prov := rawStr(acc.Provider)
 		switch {
-		case i < len(items) && pyjson.Truthy(items[i].Get("deferred")):
-			b = append(b, pyjson.Str(o.Get("provider"))+" deferred (read recently, or shared backoff)")
-		case pyjson.Truthy(o.Get("ignored")):
-			b = append(b, pyjson.Str(o.Get("provider"))+" skipped ("+pyjson.Str(o.Get("ignored"))+")")
-		case pyjson.Truthy(o.Get("error")):
-			prov := pyjson.Str(o.Get("provider"))
-			b = append(b, accountErrorText(prov, pyjson.Str(o.Get("error")), c.alreadyProbed(prov)))
+		case i < len(items) && items[i].Deferred:
+			b = append(b, prov+" deferred (read recently, or shared backoff)")
+		case rawTruthy(acc.Ignored):
+			b = append(b, prov+" skipped ("+rawStr(acc.Ignored)+")")
+		case rawTruthy(acc.Error):
+			b = append(b, accountErrorText(prov, rawStr(acc.Error), c.alreadyProbed(prov)))
 		default:
-			c.alreadyProbed(pyjson.Str(o.Get("provider")))
-			b = append(b, fmt.Sprintf("%s %d window(s)", pyjson.Str(o.Get("provider")), len(pyjson.List(o.Get("quotas")))))
+			c.alreadyProbed(prov)
+			b = append(b, fmt.Sprintf("%s %d window(s)", prov, len(acc.Quotas)))
 		}
 	}
 	c.logAccountsSummary(b)
@@ -400,6 +498,13 @@ func decodeOutOfCreditResponse(raw []byte) (apiv3.OutOfCreditResponse, bool) {
 	return resp, true
 }
 
+type outOfCreditBody struct {
+	Provider  string `json:"provider"`
+	Window    string `json:"window"`
+	ResumesAt string `json:"resumes_at,omitempty"`
+	Detail    string `json:"detail,omitempty"`
+}
+
 // ReportOutOfCredit: called by an adapter (zcode, claude, gemini) as soon
 // as a 429 / exhausted plan is observed directly. Deduplicates by provider
 // (at most one call every 2 min) and warns the server (`POST
@@ -426,12 +531,12 @@ func (c *Connector) ReportOutOfCredit(provider, window string, resumed time.Time
 	c.reportedPlans[provider] = now
 	c.mu.Unlock()
 
-	body := pyjson.O("provider", provider, "window", window)
+	body := outOfCreditBody{Provider: provider, Window: window}
 	if !resumed.IsZero() {
-		body.Set("resumes_at", resumed.UTC().Format(time.RFC3339))
+		body.ResumesAt = resumed.UTC().Format(time.RFC3339)
 	}
 	if detail != "" {
-		body.Set("detail", contract.Prefix(detail, 200))
+		body.Detail = contract.Prefix(detail, 200)
 	}
 	go func() {
 		raw, _, err := c.callRaw("POST", "/api/v3/connector/out-of-credit", body)

@@ -18,6 +18,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -103,9 +104,20 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		SessionsLookup: sessRepo,
 		Gateways:       gwRepo,
 	}, clk)
-	enrSvc := app.NewEnrollmentService(tx, authRepo, machRepo, clk)
-	machSvc := app.NewMachineService(machRepo)
-	sessSvc := app.NewSessionService(tx, sessRepo, eph, clk, "test-secrets")
+	enrSvc := machinesapp.NewEnrollmentService(tx, authRepo, machinesapp.EnrollmentStores{
+		Machines:      machRepo,
+		Tokens:        machRepo,
+		Lifecycle:     machRepo,
+		Enrollments:   machRepo,
+		Installations: machRepo,
+	}, clk)
+	machSvc := machinesapp.NewService(machinesapp.Stores{
+		Machines:      machRepo,
+		Overview:      machRepo,
+		RepoApprovals: machRepo,
+		AdminDetails:  machRepo,
+	})
+	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-secrets")
 	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, spyBus, clk)
 	contentSvc := app.NewContentService(tx, contentRepo, nil, clk, secretRing)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-secrets")

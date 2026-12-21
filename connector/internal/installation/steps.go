@@ -236,21 +236,28 @@ func (in *installation) verify(retained map[string]bool, av *Progress) {
 	av.Fail(errors.New("an expected capability is missing (above): the machine is installed, but not everything it needs works yet"))
 }
 
-// toolSignal: the service's view of the tools (signal `outils`).
-func toolSignal(m contract.Machine, socket string) ([]any, error) {
+func sendLocalCommand(m contract.Machine, socket, command string, withSignal bool, timeout time.Duration) (local.Response, error) {
 	g, err := grammar.Embedded()
 	if err != nil {
 		return nil, err
 	}
-	rep, err := local.SendCompat(m, socket, map[string]any{"v": g.Protocol, "command": connector.ToolSignal, "signal": nil},
-		local.Limits{MaxReply: g.Limits.MaxReply, Timeout: 10 * time.Second})
+	req := map[string]any{"v": g.Protocol, "command": command}
+	if withSignal {
+		req["signal"] = nil
+	}
+	return local.SendCompat(m, socket, req, local.Limits{MaxReply: g.Limits.MaxReply, Timeout: timeout})
+}
+
+// toolSignal: the service's view of the tools (signal `outils`).
+func toolSignal(m contract.Machine, socket string) ([]connector.ToolView, error) {
+	rep, err := sendLocalCommand(m, socket, connector.ToolSignal, true, 10*time.Second)
 	if err != nil {
 		return nil, err
 	}
 	if _, ok := rep["tools"]; !ok {
 		return nil, fmt.Errorf("connector version does not support the tools signal")
 	}
-	return connector.ViewFromResponse(rep["tools"]), nil
+	return connector.ToolsFromResponse(rep["tools"]), nil
 }
 
 // setUpFolder: ~/.odea (0700) and its subfolders; the binary in place if
@@ -402,14 +409,9 @@ func (in *installation) setUpService(av *Progress, restart bool) error {
 
 // Ping: does the service answer "ping" on its socket, within the delay?
 func Ping(m contract.Machine, socket string, timeout time.Duration) bool {
-	g, err := grammar.Embedded()
-	if err != nil {
-		return false
-	}
 	end := time.Now().Add(timeout)
 	for {
-		rep, err := local.SendCompat(m, socket, map[string]any{"v": g.Protocol, "command": "ping"},
-			local.Limits{MaxReply: g.Limits.MaxReply, Timeout: 2 * time.Second})
+		rep, err := sendLocalCommand(m, socket, "ping", false, 2*time.Second)
 		if err == nil && rep.Output() == "pong" {
 			return true
 		}

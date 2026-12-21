@@ -13,17 +13,17 @@ import (
 func TestReadVerification(t *testing.T) {
 	cases := []struct {
 		status       int
-		rep          map[string]any
+		rep          map[string]string
 		currentState string
 		pattern      string
 	}{
-		{200, map[string]any{"machine": "nomade", "etat": "libre"}, NameFree, "available"},
-		{200, map[string]any{"machine": "p52", "etat": "existe"}, NameExists, "p52 already exists"},
-		{200, map[string]any{"machine": "p52", "etat": "liee", "liee": "p52"}, NameBound, "reinstalls p52"},
-		{400, map[string]any{"error": "code_expire", "why": "Ce code d'installation a expiré (10 min)."}, NameUnverifiable, "expiré"},
-		{400, map[string]any{"error": "code_mal_forme", "why": "Code mal formé : caractère « ~ »."}, NameUnverifiable, "« ~ »"},
-		{404, map[string]any{"error": "not_found"}, NameUnverifiable, "cannot be checked"},
-		{200, map[string]any{"etat": "bizarre"}, NameUnverifiable, "cannot be checked"},
+		{200, map[string]string{"machine": "nomade", "etat": "libre"}, NameFree, "available"},
+		{200, map[string]string{"machine": "p52", "etat": "existe"}, NameExists, "p52 already exists"},
+		{200, map[string]string{"machine": "p52", "etat": "liee", "liee": "p52"}, NameBound, "reinstalls p52"},
+		{400, map[string]string{"error": "code_expire", "why": "Ce code d'installation a expiré (10 min)."}, NameUnverifiable, "expiré"},
+		{400, map[string]string{"error": "code_mal_forme", "why": "Code mal formé : caractère « ~ »."}, NameUnverifiable, "« ~ »"},
+		{404, map[string]string{"error": "not_found"}, NameUnverifiable, "cannot be checked"},
+		{200, map[string]string{"etat": "bizarre"}, NameUnverifiable, "cannot be checked"},
 	}
 	for _, c := range cases {
 		v := readVerification("nomade", c.status, served(c.rep))
@@ -48,7 +48,7 @@ func TestListWithExistingMachine(t *testing.T) {
 // The name of a retired machine: refused, with the way to bring it back; one merged
 // into another has none.
 func TestRetiredName(t *testing.T) {
-	v := readVerification("box", 200, map[string]any{"state": "retired", "merged_into": nil})
+	v := readVerification("box", 200, []byte(`{"state":"retired","merged_into":null}`))
 	if v.State != NameRetired || !v.refused() || !strings.Contains(v.Message, "Reconnect") {
 		t.Fatalf("retired: %+v", v)
 	}
@@ -59,7 +59,7 @@ func TestRetiredName(t *testing.T) {
 	if why := d.nameTaken("box"); why != v.Message {
 		t.Fatalf("confirmation: %q", why)
 	}
-	m := readVerification("box", 200, map[string]any{"state": "retired", "merged_into": "desk"})
+	m := readVerification("box", 200, []byte(`{"state":"retired","merged_into":"desk"}`))
 	if m.State != NameRetired || m.Merged != "desk" || strings.Contains(m.Message, "Reconnect") {
 		t.Fatalf("merged: %+v", m)
 	}
@@ -137,8 +137,8 @@ func TestPostReplyErrorEnvelopeTolerant(t *testing.T) {
 
 	t.Run("non-json body keeps reponse_illisible", func(t *testing.T) {
 		rep := decodePostReply(502, []byte("passerelle"))
-		if rep.refusal == nil || rep.refusal.ErrorName != "reponse_illisible" || rep.body["error"] != "reponse_illisible" {
-			t.Fatalf("unexpected unreadable refusal: %+v %v", rep.refusal, rep.body)
+		if rep.refusal == nil || rep.refusal.ErrorName != "reponse_illisible" {
+			t.Fatalf("unexpected unreadable refusal: %+v", rep.refusal)
 		}
 	})
 }
@@ -154,7 +154,7 @@ func TestPageCheckNameUsesEnglishJSONFields(t *testing.T) {
 	p = &Page{Detection: &Detection{
 		MachineName: "box",
 		verify: func(name string) *NameCheck {
-			return readVerification(name, 200, map[string]any{"state": "retired", "merged_into": "desk"})
+			return readVerification(name, 200, []byte(`{"state":"retired","merged_into":"desk"}`))
 		},
 	}}
 	r = &response{h: http.Header{}, status: http.StatusOK}

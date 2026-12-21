@@ -148,7 +148,7 @@ func (z *ZCode) endHold(key, folder string) error {
 	if mt != nil && key != "" {
 		mt.resolve(key, "echec {\"error\":\"session closed by Odea\"}")
 		_, _ = mt.m.Call(context.Background(), "session/close",
-			map[string]any{"sessionId": key})
+			sessionIDParams{SessionID: key})
 	}
 	z.forgetInstruction(key)
 	z.closeIfUseless(folder)

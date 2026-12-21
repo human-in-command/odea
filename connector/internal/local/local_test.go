@@ -91,7 +91,9 @@ func TestCodeLikePython(t *testing.T) {
 }
 
 func TestEncodeWithoutHTMLEscaping(t *testing.T) {
-	b, err := encode(map[string]any{"texte": "<a> & é"})
+	b, err := encode(struct {
+		Text string `json:"texte"`
+	}{"<a> & é"})
 	if err != nil {
 		t.Fatal(err)
 	}

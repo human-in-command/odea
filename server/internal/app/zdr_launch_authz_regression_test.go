@@ -176,7 +176,6 @@ func (r *lot1aOrchRepo) RemoveSessionFromOpenThreads(_ context.Context, sessionI
 }
 
 type lot1aMachineRepo struct {
-	ports.MachineRepository
 	machines map[string]domain.Machine
 }
 
@@ -185,6 +184,10 @@ func (r *lot1aMachineRepo) GetMachineByOwnerAndName(_ context.Context, _ int64, 
 		return m, nil
 	}
 	return domain.Machine{}, domain.ErrNotFound
+}
+
+func (r *lot1aMachineRepo) ListMachines(_ context.Context, _ int64, _ bool) ([]domain.Machine, error) {
+	return nil, nil
 }
 
 type lot1aMsgRepo struct {
@@ -236,7 +239,7 @@ func (r *lot1aMsgRepo) CreateMessage(_ context.Context, m domain.Message) (domai
 }
 
 type lot1aSessionRepo struct {
-	ports.SessionRepository
+	OrchestrationSessionStore
 	sessions map[int64]domain.SessionDetail
 	closed   map[int64]apiv3.SessionEndReason
 }

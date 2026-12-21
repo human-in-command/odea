@@ -19,7 +19,9 @@ import (
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	incidentsapp "odea/server/internal/app/incidents"
+	machinesapp "odea/server/internal/app/machines"
 	projectsapp "odea/server/internal/app/projects"
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -172,9 +174,9 @@ func newRepositories(pool *pgxpool.Pool) repositories {
 // services groups the application services the HTTP layer and the worker use.
 type services struct {
 	auth          *authapp.Service
-	enrollment    *app.EnrollmentService
-	machines      *app.MachineService
-	sessions      *app.SessionService
+	enrollment    *machinesapp.EnrollmentService
+	machines      *machinesapp.Service
+	sessions      *sessionapp.Service
 	messaging     *app.MessagingService
 	content       *app.ContentService
 	orchestration *app.OrchestrationService
@@ -202,9 +204,34 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		SessionsLookup: repos.session,
 		Gateways:       repos.gateway,
 	}, clk)
-	enrollSvc := app.NewEnrollmentService(repos.txMgr, repos.auth, repos.machine, clk)
-	machineSvc := app.NewMachineService(repos.machine)
-	sessionSvc := app.NewSessionService(repos.txMgr, repos.session, st.ephemeral, clk, ServerVersion)
+	enrollSvc := machinesapp.NewEnrollmentService(repos.txMgr, repos.auth, machinesapp.EnrollmentStores{
+		Machines:      repos.machine,
+		Tokens:        repos.machine,
+		Lifecycle:     repos.machine,
+		Enrollments:   repos.machine,
+		Installations: repos.machine,
+	}, clk)
+	machineSvc := machinesapp.NewService(machinesapp.Stores{
+		Machines:      repos.machine,
+		Overview:      repos.machine,
+		RepoApprovals: repos.machine,
+		AdminDetails:  repos.machine,
+	})
+	sessionSvc := sessionapp.NewService(repos.txMgr, sessionapp.Stores{
+		Lifecycle:    repos.session,
+		Queries:      repos.session,
+		News:         repos.session,
+		Welcome:      repos.session,
+		Activity:     repos.session,
+		Capabilities: repos.session,
+		Pulse:        repos.session,
+		Support:      repos.session,
+		UIList:       repos.session,
+		Usage:        repos.session,
+		UsageBatch:   repos.session,
+		AdminMeta:    repos.session,
+		ThreadZDR:    repos.session,
+	}, st.ephemeral, clk, ServerVersion)
 	messagingSvc := app.NewMessagingService(repos.txMgr, repos.messaging, repos.auth, st.eventBus, clk)
 	messagingSvc.SetConductRepository(repos.conduct)
 	messagingSvc.SetLogger(logger)

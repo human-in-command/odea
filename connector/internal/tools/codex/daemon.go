@@ -235,17 +235,27 @@ func (d *Daemon) connect() (*wsConn, error) {
 
 // initialize: initialize + initialized, then the probe of the methods.
 func (d *Daemon) initialize(c *wsConn) error {
-	params := map[string]any{
-		"clientInfo":   map[string]any{"name": clientName, "title": "Odea", "version": clientVersion},
-		"capabilities": map[string]any{"experimentalApi": true},
-	}
+	params := struct {
+		ClientInfo struct {
+			Name    string `json:"name"`
+			Title   string `json:"title"`
+			Version string `json:"version"`
+		} `json:"clientInfo"`
+		Capabilities struct {
+			ExperimentalAPI bool `json:"experimentalApi"`
+		} `json:"capabilities"`
+	}{}
+	params.ClientInfo.Name = clientName
+	params.ClientInfo.Title = "Odea"
+	params.ClientInfo.Version = clientVersion
+	params.Capabilities.ExperimentalAPI = true
 	if _, err := d.callOn(c, InitializeMethod, params, requestTimeout); err != nil {
 		return fmt.Errorf("initialize : %v", err)
 	}
-	if err := d.notifyOn(c, "initialized", map[string]any{}); err != nil {
+	if err := d.notifyOn(c, "initialized", struct{}{}); err != nil {
 		return err
 	}
-	_, err := d.callOn(c, probeMethod, map[string]any{}, requestTimeout)
+	_, err := d.callOn(c, probeMethod, struct{}{}, requestTimeout)
 	var e *RPCError
 	knownOnes := map[string]bool(nil)
 	if errors.As(err, &e) {
@@ -461,7 +471,9 @@ func (d *Daemon) Status(thread string) (ThreadStatus, time.Time, error) {
 
 // ReadThread: thread/read (without the turns).
 func (d *Daemon) ReadThread(thread string) (*Thread, error) {
-	r, err := d.Do(ReadMethod, map[string]any{"threadId": thread}, requestTimeout)
+	r, err := d.Do(ReadMethod, struct {
+		ThreadID string `json:"threadId"`
+	}{ThreadID: thread}, requestTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -476,7 +488,10 @@ func (d *Daemon) ReadThread(thread string) (*Thread, error) {
 
 // currentTurn: the id of the thread's turn in progress, "" if there is none.
 func (d *Daemon) currentTurn(thread string) (string, error) {
-	r, err := d.Do(TurnsListMethod, map[string]any{"threadId": thread, "limit": 1}, requestTimeout)
+	r, err := d.Do(TurnsListMethod, struct {
+		ThreadID string `json:"threadId"`
+		Limit    int    `json:"limit"`
+	}{ThreadID: thread, Limit: 1}, requestTimeout)
 	if err != nil {
 		return "", err
 	}
@@ -527,8 +542,17 @@ func (d *Daemon) Deposit(thread, client, text, model, effort string) (string, er
 		return "", fmt.Errorf("thread %s unloaded from daemon (session closed)", thread)
 	case ActiveStatus:
 		if turn, err := d.currentTurn(thread); err == nil && turn != "" {
-			_, err := d.Do(SteerMethod, map[string]any{"threadId": thread, "expectedTurnId": turn,
-				"clientUserMessageId": client, "input": inputText(text)}, requestTimeout)
+			_, err := d.Do(SteerMethod, struct {
+				ThreadID            string  `json:"threadId"`
+				ExpectedTurnID      string  `json:"expectedTurnId"`
+				ClientUserMessageID string  `json:"clientUserMessageId"`
+				Input               []Input `json:"input"`
+			}{
+				ThreadID:            thread,
+				ExpectedTurnID:      turn,
+				ClientUserMessageID: client,
+				Input:               inputText(text),
+			}, requestTimeout)
 			if err == nil {
 				return SteerLane, nil
 			}
@@ -538,18 +562,27 @@ func (d *Daemon) Deposit(thread, client, text, model, effort string) (string, er
 			// the turn ended in the meantime: the queue
 		}
 	}
-	queue := map[string]any{"threadId": thread, "clientUserMessageId": client, "input": inputText(text)}
-	if model != "" {
-		queue["model"] = model
+	type queueAddParams struct {
+		ThreadID            string  `json:"threadId"`
+		ClientUserMessageID string  `json:"clientUserMessageId"`
+		Input               []Input `json:"input"`
+		Model               string  `json:"model,omitempty"`
+		Effort              string  `json:"effort,omitempty"`
 	}
-	if effort != "" {
-		queue["effort"] = effort
-	}
-	_, err = d.Do(QueueAddMethod, queue, requestTimeout)
+	_, err = d.Do(QueueAddMethod, queueAddParams{
+		ThreadID:            thread,
+		ClientUserMessageID: client,
+		Input:               inputText(text),
+		Model:               model,
+		Effort:              effort,
+	}, requestTimeout)
 	if err != nil && (model != "" || effort != "") && !errors.Is(err, ErrDaemonMissing) {
 		// The overrides refused: the message still goes, without them.
-		_, err = d.Do(QueueAddMethod, map[string]any{"threadId": thread, "clientUserMessageId": client,
-			"input": inputText(text)}, requestTimeout)
+		_, err = d.Do(QueueAddMethod, queueAddParams{
+			ThreadID:            thread,
+			ClientUserMessageID: client,
+			Input:               inputText(text),
+		}, requestTimeout)
 	}
 	if err != nil {
 		return "", err

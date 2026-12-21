@@ -17,6 +17,7 @@ import (
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -63,9 +64,20 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 			SessionsLookup: sessionRepo,
 			Gateways:       gatewayRepo,
 		}, clk),
-		Enrollment:    app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk),
-		Machines:      app.NewMachineService(machineRepo),
-		Sessions:      app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
+		Enrollment: machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+			Machines:      machineRepo,
+			Tokens:        machineRepo,
+			Lifecycle:     machineRepo,
+			Enrollments:   machineRepo,
+			Installations: machineRepo,
+		}, clk),
+		Machines: machinesapp.NewService(machinesapp.Stores{
+			Machines:      machineRepo,
+			Overview:      machineRepo,
+			RepoApprovals: machineRepo,
+			AdminDetails:  machineRepo,
+		}),
+		Sessions:      newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
 		Messaging:     messagingSvc,
 		Content:       app.NewContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,
@@ -267,7 +279,7 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 	if err != nil {
 		t.Fatalf("secret key ring: %v", err)
 	}
-	sessSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
@@ -288,8 +300,19 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 			SessionsLookup: sessionRepo,
 			Gateways:       gatewayRepo,
 		}, clk),
-		Enrollment:    app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk),
-		Machines:      app.NewMachineService(machineRepo),
+		Enrollment: machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+			Machines:      machineRepo,
+			Tokens:        machineRepo,
+			Lifecycle:     machineRepo,
+			Enrollments:   machineRepo,
+			Installations: machineRepo,
+		}, clk),
+		Machines: machinesapp.NewService(machinesapp.Stores{
+			Machines:      machineRepo,
+			Overview:      machineRepo,
+			RepoApprovals: machineRepo,
+			AdminDetails:  machineRepo,
+		}),
 		Sessions:      sessSvc,
 		Messaging:     messagingSvc,
 		Content:       app.NewContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),

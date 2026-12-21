@@ -137,7 +137,9 @@ func detachSessions(c state.Paths) []string {
 			continue
 		}
 		_, err := cl.Do("DELETE", fmt.Sprintf("/api/v3/sessions/%d", s.SessionID),
-			map[string]any{"reason": "machine uninstalled (odea uninstall)"}, fmt.Sprint(s.SessionID))
+			struct {
+				Reason string `json:"reason"`
+			}{Reason: "machine uninstalled (odea uninstall)"}, fmt.Sprint(s.SessionID))
 		if err != nil {
 			out = append(out, fmt.Sprintf("session %d: detach failed (%v)", s.SessionID, err))
 		} else {

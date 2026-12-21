@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
-var _ ports.SessionActivityRepository = (*SessionRepo)(nil)
+var _ sessionports.SessionActivityRepository = (*SessionRepo)(nil)
 
 // ListVisibleActivitySessions returns active non-human sessions visible to
 // viewerUserID (or all active sessions when platformAdmin is true), optionally
@@ -18,7 +18,7 @@ func (r *SessionRepo) ListVisibleActivitySessions(
 	platformAdmin bool,
 	viewerUserID int64,
 	machineFilter string,
-) ([]ports.ActivitySessionRow, error) {
+) ([]sessionports.ActivitySessionRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT m.name, COALESCE(m.owner_user_id, 0), s.id, s.code, COALESCE(s.role, ''), a.name, a.agent_type,
@@ -63,9 +63,9 @@ func (r *SessionRepo) ListVisibleActivitySessions(
 	}
 	defer rows.Close()
 
-	var out []ports.ActivitySessionRow
+	var out []sessionports.ActivitySessionRow
 	for rows.Next() {
-		var row ports.ActivitySessionRow
+		var row sessionports.ActivitySessionRow
 		if err := rows.Scan(
 			&row.MachineName, &row.OwnerUserID, &row.SessionID, &row.Code, &row.Role, &row.AgentName, &row.AgentType, &row.Repo,
 			&row.CapabilitiesRaw,
@@ -140,8 +140,8 @@ func (r *SessionRepo) SumSessionActivityMinutesSince(
 	ctx context.Context,
 	sessionIDs []int64,
 	since time.Time,
-) (map[int64]ports.ActivityHourSummary, error) {
-	out := make(map[int64]ports.ActivityHourSummary, len(sessionIDs))
+) (map[int64]sessionports.ActivityHourSummary, error) {
+	out := make(map[int64]sessionports.ActivityHourSummary, len(sessionIDs))
 	if len(sessionIDs) == 0 {
 		return out, nil
 	}
@@ -167,7 +167,7 @@ func (r *SessionRepo) SumSessionActivityMinutesSince(
 
 	for rows.Next() {
 		var sid int64
-		var hs ports.ActivityHourSummary
+		var hs sessionports.ActivityHourSummary
 		if err := rows.Scan(
 			&sid,
 			&hs.WorkingSeconds,
@@ -196,7 +196,7 @@ func (r *SessionRepo) ListActivityHistoryMinutes(
 	start, end time.Time,
 	viewerUserID int64,
 	machineFilter string,
-) ([]ports.ActivityMinuteRow, error) {
+) ([]sessionports.ActivityMinuteRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT am.session_id, am.minute,
@@ -220,9 +220,9 @@ func (r *SessionRepo) ListActivityHistoryMinutes(
 	}
 	defer rows.Close()
 
-	var out []ports.ActivityMinuteRow
+	var out []sessionports.ActivityMinuteRow
 	for rows.Next() {
-		var row ports.ActivityMinuteRow
+		var row sessionports.ActivityMinuteRow
 		if err := rows.Scan(
 			&row.SessionID, &row.Minute,
 			&row.WorkingSeconds, &row.InputTokens, &row.OutputTokens,

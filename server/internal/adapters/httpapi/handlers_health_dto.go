@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"sync"
@@ -11,7 +10,10 @@ import (
 	authhttp "odea/server/internal/adapters/httpapi/auth"
 	"odea/server/internal/adapters/httpapi/httpx"
 	incidentshttp "odea/server/internal/adapters/httpapi/incidents"
+	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
+	sessionhttp "odea/server/internal/adapters/httpapi/session"
+	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -27,11 +29,11 @@ type Router struct {
 	thumbCache        *thumbnailCache
 	presence          *httpx.UserPresenceTracker
 	ipLimiter         *httpx.IPRateLimiter
+	machinesHandler   *machineshttp.Handler
 	healthWriteMu     sync.Mutex
 	healthWriteAt     time.Time
 	healthWriteOK     bool
 	healthWriteErr    string
-	usageSpacesFn     func(context.Context, int64, []int64) map[int64]domain.SpaceSet
 }
 
 // NewRouter constructs the /api/v3/ HTTP handler with its middleware chain.
@@ -140,6 +142,13 @@ func (rt *Router) serveMuxWithJSONErrors(w http.ResponseWriter, r *http.Request)
 	rt.handleAPINotFound(w, r)
 }
 
+func (rt *Router) rateLimiter() *httpx.IPRateLimiter {
+	if rt.ipLimiter == nil {
+		rt.ipLimiter = httpx.NewIPRateLimiter(rt.deps.Ephemeral, rt.deps.Clock)
+	}
+	return rt.ipLimiter
+}
+
 func (rt *Router) registerRoutes() {
 	// Probes and observability
 	rt.mux.HandleFunc("GET /healthz", rt.handleHealthz)
@@ -147,31 +156,57 @@ func (rt *Router) registerRoutes() {
 	rt.mux.Handle("GET /metrics", rt.deps.Metrics)
 	rt.mux.HandleFunc("GET /api/v3/health", rt.handleAPIHealth)
 
-	// Machine enrollment device flow
-	rt.mux.HandleFunc("POST /api/v3/enroll", rt.handleEnroll)
-	rt.mux.HandleFunc("GET /api/v3/enroll/{code}", rt.handleGetEnrollment)
-	rt.mux.HandleFunc("POST /api/v3/enroll/token", rt.handleEnrollToken)
-	rt.mux.HandleFunc("POST /api/v3/admin/enrollments/{user_code}/approve", rt.handleApproveEnrollment)
-	rt.mux.HandleFunc("POST /api/v3/admin/enrollments/{user_code}/deny", rt.handleDenyEnrollment)
-	rt.mux.HandleFunc("POST /api/v3/ui/enroll/{user_code}/approve", rt.handleApproveEnrollment)
+	rt.machinesHandler = machineshttp.Register(rt.mux, machineshttp.Deps{
+		Clock:              rt.deps.Clock,
+		Logger:             rt.deps.Logger,
+		Ephemeral:          rt.deps.Ephemeral,
+		EventBus:           rt.deps.EventBus,
+		DBReady:            rt.deps.DBReady,
+		Machines:           rt.deps.Machines,
+		Enrollment:         rt.deps.Enrollment,
+		Reads:              rt.reads(),
+		RateLimiter:        rt.rateLimiter(),
+		PublishedPublicKey: rt.publishedPublicKey,
+		LoadAccountMarks:   rt.loadAccountMarks,
+		LoadProjectIndex:   rt.loadProjectIndex,
+		LoadSessionSpaces:  rt.loadSessionSpaces,
+		HasOrchestration:   rt.deps.Orchestration != nil,
+	})
 
-	// Machines and capabilities
-	rt.mux.HandleFunc("GET /api/v3/machines", rt.handleMachinesParity)
-	rt.mux.HandleFunc("GET /api/v3/ui/machines", rt.handleListUIMachines)
-	rt.mux.HandleFunc("GET /api/v3/admin/machines", rt.handleListAdminMachines)
-	rt.mux.HandleFunc("GET /api/v3/capabilities", rt.handleCapabilities)
-
-	// Sessions and welcome sheet
-	rt.mux.HandleFunc("POST /api/v3/sessions", rt.handleDeclareSession)
-	rt.mux.HandleFunc("GET /api/v3/sessions", rt.handleListSessions)
-	rt.mux.HandleFunc("GET /api/v3/sessions/me", rt.handleGetSessionMe)
-	rt.mux.HandleFunc("GET /api/v3/sessions/{session_id}", rt.handleGetSession)
-	rt.mux.HandleFunc("GET /api/v3/sessions/{session_id}/capabilities", rt.handleGetSessionCapabilities)
-	rt.mux.HandleFunc("PATCH /api/v3/sessions/{session_id}", rt.handlePatchSession)
-	rt.mux.HandleFunc("DELETE /api/v3/sessions/{session_id}", rt.handleDeleteSession)
-	rt.mux.HandleFunc("GET /api/v3/sessions/{session_id}/welcome", rt.handleSessionWelcome)
-	rt.mux.HandleFunc("GET /api/v3/connector/sessions", rt.handleListConnectorSessions)
-	rt.mux.HandleFunc("GET /api/v3/ui/sessions", rt.handleUIListSessionsParity)
+	var filterReadable func(ctx context.Context, actor domain.Actor, minID int64, threadIDs []int64) (map[int64]bool, error)
+	if rt.deps.Content != nil {
+		filterReadable = rt.deps.Content.FilterReadableThreadIDs
+	}
+	var listSessionProjectRows func(ctx context.Context, sessionIDs []int64) ([]ports.SessionProjectRow, error)
+	if rt.deps.UI != nil {
+		listSessionProjectRows = rt.deps.UI.ListSessionProjectRows
+	}
+	var getOwnerCreditStates func(ctx context.Context, ownerUserID int64, inputs []ports.DeliverySessionCreditInput, instProvByMachineTool map[int64]map[string]string) (map[int64]domain.DeliverySessionState, error)
+	if rt.deps.Orchestration != nil {
+		getOwnerCreditStates = rt.deps.Orchestration.GetOwnerCreditAndSuspensionStates
+	}
+	sessionhttp.Register(rt.mux, sessionhttp.Deps{
+		Clock:                             rt.deps.Clock,
+		Logger:                            rt.deps.Logger,
+		DBReady:                           rt.deps.DBReady,
+		Ephemeral:                         rt.deps.Ephemeral,
+		EventBus:                          rt.deps.EventBus,
+		HasOrchestration:                  rt.deps.Orchestration != nil,
+		Sessions:                          rt.deps.Sessions,
+		Reads:                             rt.reads(),
+		PublishSessionTeamUIEventAsync:    rt.publishSessionTeamUIEventAsync,
+		LaunchInstruction:                 rt.launchInstruction,
+		ResolveSessionPathID:              rt.resolveSessionPathID,
+		LoadProjectIndex:                  rt.loadProjectIndex,
+		LoadSessionSpaces:                 rt.loadSessionSpaces,
+		ListSessionProjectRows:            listSessionProjectRows,
+		FilterReadableThreadIDs:           filterReadable,
+		CanSpawnToolOnMachine:             rt.canSpawnToolOnMachine,
+		VisibleWorkingThreads:             rt.visibleWorkingThreadsJSON,
+		BuildAutoHandoffPayload:           rt.buildAutoHandoffPayload,
+		GetOwnerCreditAndSuspensionStates: getOwnerCreditStates,
+		PulseForeignSessionsVisible:       rt.pulseForeignSessionsVisible,
+	})
 
 	authhttp.Register(rt.mux, authhttp.Deps{
 		Version:           rt.deps.Version,
@@ -326,115 +361,19 @@ func (rt *Router) handleAPIHealth(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (rt *Router) canSpawnToolOnMachine(ctx context.Context, ownerUserID int64) func(machineID int64, agentType string) bool {
+	if rt.deps.Orchestration == nil {
+		return func(int64, string) bool { return false }
+	}
+	spawnableByMachine, sErr := rt.deps.Orchestration.SpawnableInstallationsByOwner(ctx, ownerUserID)
+	if sErr != nil && rt.deps.Logger != nil {
+		rt.deps.Logger.ErrorContext(ctx, "load spawnable installations for candidates failed", "error", sErr, "user_id", ownerUserID)
+	}
+	return func(machineID int64, agentType string) bool {
+		return app.CanSpawnToolOnMachine(agentType, spawnableByMachine[machineID])
+	}
+}
+
 func (rt *Router) handleAPINotFound(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteAPINotFound(w, r, rt.deps.Logger)
-}
-
-type enrollmentJSON struct {
-	UserCode     string                 `json:"user_code"`
-	Machine      string                 `json:"machine"`
-	Account      string                 `json:"account"`
-	Kind         domain.EnrollmentKind  `json:"kind"`
-	State        domain.EnrollmentState `json:"state"`
-	RequestedIP  *string                `json:"requested_ip"`
-	RequestedAt  string                 `json:"requested_at"`
-	ExpiresAt    string                 `json:"expires_at"`
-	ExpiresInS   int                    `json:"expires_in_s"`
-	PollsCount   int                    `json:"polls_count"`
-	DecidedAt    *string                `json:"decided_at"`
-	DecidedBy    string                 `json:"decided_by"`
-	DecisionNote string                 `json:"decision_note"`
-}
-
-func enrollmentToJSON(e domain.Enrollment, now time.Time) enrollmentJSON {
-	expiresIn := int(e.ExpiresAt.Sub(now).Seconds())
-	if expiresIn < 0 {
-		expiresIn = 0
-	}
-	return enrollmentJSON{
-		UserCode:     e.UserCode,
-		Machine:      e.MachineName,
-		Account:      e.Account,
-		Kind:         domain.EnrollmentKind(e.Kind),
-		State:        domain.EnrollmentState(e.State),
-		RequestedIP:  httpx.NullableStrPtr(e.RequestedIP),
-		RequestedAt:  e.RequestedAt.UTC().Format(time.RFC3339Nano),
-		ExpiresAt:    e.ExpiresAt.UTC().Format(time.RFC3339Nano),
-		ExpiresInS:   expiresIn,
-		PollsCount:   e.PollsCount,
-		DecidedAt:    httpx.NullableTimeStr(e.DecidedAt),
-		DecidedBy:    e.DecidedBy,
-		DecisionNote: e.DecisionNote,
-	}
-}
-
-type machineRecordJSON struct {
-	ID             int64                      `json:"id"`
-	Machine        string                     `json:"machine"`
-	Name           string                     `json:"name"`
-	Kind           domain.MachineKind         `json:"kind"`
-	IsOperator     bool                       `json:"is_operator"`
-	IsInterface    bool                       `json:"is_interface"`
-	ActiveSessions int                        `json:"active_sessions"`
-	CreatedAt      string                     `json:"created_at"`
-	Retired        bool                       `json:"retired"`
-	RetiredAt      *string                    `json:"retired_at"`
-	ActiveToken    *adminMachineTokenJSON     `json:"active_token"`
-	Identities     []adminMachineIdentityJSON `json:"identities"`
-	MergedInto     *string                    `json:"merged_into"`
-	Mine           *bool                      `json:"mine,omitempty"`
-}
-
-func machineToJSON(m domain.Machine) machineRecordJSON {
-	return machineRecordJSON{
-		ID:             m.ID,
-		Machine:        m.Name,
-		Name:           m.Name,
-		Kind:           domain.MachineKind(m.Kind),
-		IsOperator:     m.IsOperator,
-		IsInterface:    m.IsInterface,
-		ActiveSessions: m.ActiveSession,
-		CreatedAt:      m.CreatedAt.UTC().Format(time.RFC3339Nano),
-		Retired:        m.RetiredAt != nil,
-		RetiredAt:      httpx.NullableTimeStr(m.RetiredAt),
-		ActiveToken:    nil,
-		Identities:     []adminMachineIdentityJSON{},
-		MergedInto:     nil,
-	}
-}
-
-func sessionToJSON(s domain.SessionDetail) apiv3.Session {
-	out := apiv3.Session{
-		ID:            s.ID,
-		SessionID:     s.ID,
-		Code:          s.Code,
-		Handle:        s.Handle(),
-		Name:          s.AgentName,
-		AgentType:     s.AgentType,
-		Adapter:       s.Adapter,
-		SessionKey:    httpx.NullableStrPtr(s.SessionKey),
-		PID:           s.PID,
-		Machine:       s.MachineName,
-		Repo:          s.Repo,
-		Role:          s.Role,
-		WakeMode:      s.WakeMode,
-		RelaunchState: apiv3.RelaunchState(s.RelaunchState),
-		StartedAt:     s.StartedAt.UTC().Format(time.RFC3339Nano),
-		LastSeenAt:    s.LastSeenAt.UTC().Format(time.RFC3339Nano),
-	}
-	if domain.HasJSONValue(s.TaskContract) {
-		var parsed any
-		if json.Unmarshal(s.TaskContract, &parsed) == nil && parsed != nil {
-			out.TaskContract = json.RawMessage(s.TaskContract)
-		}
-	}
-	return out
-}
-
-func sessionsToJSON(list []domain.SessionDetail) []apiv3.Session {
-	out := make([]apiv3.Session, 0, len(list))
-	for _, s := range list {
-		out = append(out, sessionToJSON(s))
-	}
-	return out
 }
