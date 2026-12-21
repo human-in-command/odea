@@ -7,9 +7,9 @@
  * Imports `attachments-media.js`; never imports `attachments.js` or `attachments-cards.js`.
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { api, clear, sendFile, errorBox, h } from './core/core.js';
-import { t as tr } from './i18n/i18n.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { api, clear, sendFile, errorBox, h } from '../core/core.js';
+import { t as tr } from '../i18n/i18n.js';
 import { ACCEPT, addHelp, depositPath, fileKind, readDisplay, pasteName,
   refusalBeforeSend, readableSize } from './attachments-pure.js';
 import { icon, readDataUrl } from './attachments-media.js';

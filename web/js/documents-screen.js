@@ -30,7 +30,7 @@ import {
   stateWord, lineAccount, lineHelp as docLineHelp, fileAwayHelp, sign, signClass,
 } from './documents-pure.js';
 import { loadViewDocsThread, setAffordanceScroll } from './documents.js';
-import { pinIcon } from './attachments.js';
+import { pinIcon } from './attachments/attachments.js';
 import { divertAnswer } from './viewer.js';
 import { authorName } from './messages/messages.js';
 import { proposalsLabel, documentProposals, threadBannerState, threadReopenPath } from './decks-pure.js';

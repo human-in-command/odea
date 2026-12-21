@@ -20,12 +20,12 @@ import {
   carriesAttachmentArchive, openingRef, deletionRefusal, archiveReturn,
 } from './documents-pure.js';
 import { loadRemarks, setAffordanceScroll, composeRemark, suppression, downloadMarkdown } from './documents.js';
-import { imageFrame, icon, pinIcon, audioReader, textReader, download, zoneVideo } from './attachments.js';
+import { imageFrame, icon, pinIcon, audioReader, textReader, download, zoneVideo } from './attachments/attachments.js';
 import { detectAttachmentReader } from './readers-pure.js';
 import { inlineReaderCard } from './readers.js';
 import { divertAnswer, recordImages } from './viewer.js';
 import { authorName, eraseWindow, menuPoints, rememberRefs, renderText, renderMermaid } from './messages/messages.js';
-import { readableSize } from './attachments-pure.js';
+import { readableSize } from './attachments/attachments-pure.js';
 
 // -- a Markdown document: reading, remarks on the right --------------------------------------
 

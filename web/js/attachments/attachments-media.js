@@ -9,10 +9,10 @@
  * `attachments-composer.js`.
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { api, clear, errorBox, h, readFile, svgIcon } from './core/core.js';
-import { openImage } from './viewer.js';
-import { wireMarkdownReader, openReaderAttachment } from './readers.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { api, clear, errorBox, h, readFile, svgIcon } from '../core/core.js';
+import { openImage } from '../viewer.js';
+import { wireMarkdownReader, openReaderAttachment } from '../readers.js';
 import { previewPath, tokenPath, attachmentPath, thumbnailPath, isMarkdown,
   readableSize } from './attachments-pure.js';
 

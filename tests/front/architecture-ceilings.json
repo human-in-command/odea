@@ -26,7 +26,7 @@
   },
   "max_function_lines": {
     "all-documents.js": 508,
-    "attachments-composer.js": 131,
+    "attachments/attachments-composer.js": 131,
     "auto-handoff.js": 137,
     "composer/presets-ui.js": 138,
     "composer/sketch.js": 541,

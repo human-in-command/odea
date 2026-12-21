@@ -5,38 +5,38 @@
 // presented as an archive.
 //
 // COMMAND (from the repository root):
-//   node tests/front/pieces.test.mjs
+//   node tests/front/attachments/attachment-validation-and-rendering.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const chemin = fileURLToPath(new URL(
-  '../../web/js/attachments-pure.js', import.meta.url));
+const path = fileURLToPath(new URL(
+  '../../../web/js/attachments/attachments-pure.js', import.meta.url));
 let P;
-try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+try { P = await import(path); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
-let n = 0; let echecs = 0;
-function cas(nom, f) {
+let n = 0; let failures = 0;
+function cas(name, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { failures += 1; console.error(`FAIL: ${name}\n  ${e.message}`); }
 }
 
 const MO = 1024 * 1024;
 
-cas('images et PDF admis', () => {
+cas('images and PDF accepted', () => {
   for (const type of ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf']) {
     assert.equal(P.refusalBeforeSend({ name: 'x', type, size: 10 }), null, type);
   }
 });
 
-cas('SVG, HTML, texte, exécutable : admis aussi (le serveur en fait un générique)', () => {
+cas('SVG, HTML, text, executable: also accepted (server turns them into generic)', () => {
   for (const type of ['image/svg+xml', 'text/html', 'text/plain', 'application/x-msdownload',
     'application/msword', 'application/x-7z-compressed', 'application/gzip']) {
     assert.equal(P.refusalBeforeSend({ name: 'x', type, size: 10 }), null, type);
   }
 });
 
-cas('archives ZIP et fichiers Office admis (le serveur lit le contenu)', () => {
+cas('ZIP archives and Office files accepted (server inspects content)', () => {
   for (const type of ['application/zip', 'application/x-zip-compressed', 'application/x-zip',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -48,11 +48,11 @@ cas('archives ZIP et fichiers Office admis (le serveur lit le contenu)', () => {
   assert.equal(P.TYPES['application/zip'][0], 'zip');
 });
 
-cas('le sélecteur propose tout fichier', () => {
+cas('file picker accepts any file', () => {
   assert.equal(P.ACCEPT, '');
 });
 
-cas('genre d’un fichier en attente : image, PDF, archive (Office compris)', () => {
+cas('pending file kind: image, PDF, archive (including Office)', () => {
   assert.equal(P.fileKind({ name: 'a.png', type: 'image/png' }), 'image');
   assert.equal(P.fileKind({ name: 'r.pdf', type: 'application/pdf' }), 'pdf');
   assert.equal(P.fileKind({ name: 's.zip', type: 'application/zip' }), 'archive');
@@ -65,17 +65,17 @@ cas('genre d’un fichier en attente : image, PDF, archive (Office compris)', ()
   assert.equal(P.fileKind({ name: 'scan', type: '' }), 'fichier');
 });
 
-cas('type inconnu du navigateur : le serveur tranche', () => {
+cas('unknown browser type: server decides', () => {
   assert.equal(P.refusalBeforeSend({ name: 'scan', type: '', size: 10 }), null);
 });
 
-cas('taille : vide et au-delà de 100 Mo refusés', () => {
+cas('size: empty and above 100 MB refused', () => {
   assert.match(P.refusalBeforeSend({ name: 'x.png', type: 'image/png', size: 0 }), /vide/);
   assert.equal(P.refusalBeforeSend({ name: 'x.png', type: 'image/png', size: 100 * MO }), null);
   assert.match(P.refusalBeforeSend({ name: 'x.png', type: 'image/png', size: 100 * MO + 1 }), /100 Mo/);
 });
 
-cas('taille lisible (comme le serveur)', () => {
+cas('readable size (matching server)', () => {
   assert.equal(P.readableSize(512), '512 o');
   assert.equal(P.readableSize(240 * 1024), '240 Ko');
   assert.equal(P.readableSize(1536), '2 Ko');
@@ -83,7 +83,7 @@ cas('taille lisible (comme le serveur)', () => {
   assert.equal(P.readableSize(10 * MO), '10 Mo');
 });
 
-cas('nom d’une capture collée : horodaté à l’heure de Paris, extension du type', () => {
+cas('pasted screenshot name: timestamped in Paris time, extension from type', () => {
   const d = new Date('2026-10-08T17:31:05Z'); // 19:31 in Paris (CEST)
   assert.equal(P.pasteName({ name: 'image.png', type: 'image/png' }, d), 'capture-2026-10-08-193105.png');
   assert.equal(P.pasteName({ name: '', type: 'image/jpeg' }, d), 'capture-2026-10-08-193105.jpg');
@@ -91,7 +91,7 @@ cas('nom d’une capture collée : horodaté à l’heure de Paris, extension du
   assert.equal(P.pasteName({ name: 'schéma.webp', type: 'image/webp' }, d), 'schéma.webp');
 });
 
-cas('rendu d’une pièce : aperçu pour une image, téléchargement pour un PDF ou une archive', () => {
+cas('attachment rendering: preview for image, download for PDF or archive', () => {
   assert.equal(P.rendered({ type: 'application/zip' }), 'archive');
   assert.equal(P.rendered({ type: 'image/png' }), 'image');
   assert.equal(P.rendered({ type: 'image/webp' }), 'image');
@@ -100,13 +100,13 @@ cas('rendu d’une pièce : aperçu pour une image, téléchargement pour un PDF
   assert.equal(P.rendered(null), null);
 });
 
-cas('routes : dépôt (nom encodé) et lecture', () => {
+cas('routes: upload (encoded name) and read', () => {
   assert.equal(P.depositPath(88, 'capture écran.png'),
     '/api/v3/ui/threads/88/attachments?name=capture%20%C3%A9cran.png');
   assert.equal(P.attachmentPath(88, 12), '/api/v3/threads/88/attachments/12');
 });
 
-cas('libellé de la pièce : nom, taille, type', () => {
+cas('attachment label: name, size, type', () => {
   assert.equal(P.label({ name: 'rapport.pdf', size: 2048, type: 'application/pdf' }),
     'rapport.pdf · 2 Ko · PDF');
   assert.equal(P.label({ name: 'a.png', size: 100, type: 'image/png' }), 'a.png · 100 o · PNG');
@@ -116,5 +116,5 @@ cas('libellé de la pièce : nom, taille, type', () => {
     'rapport.docx · 2 Ko · archive ZIP');
 });
 
-console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+console.log(`${n - failures}/${n} cases`);
+process.exit(failures ? 1 : 0);
