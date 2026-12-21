@@ -10,7 +10,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	workerports "odea/server/internal/ports/worker"
+)
+
+var (
+	_ workerports.ActionRepository             = (*WorkerRepo)(nil)
+	_ workerports.CreditFailoverReadRepository = (*WorkerRepo)(nil)
+	_ workerports.CreditArbitrationRepository  = (*WorkerRepo)(nil)
+	_ workerports.CreditRescueRepository       = (*WorkerRepo)(nil)
 )
 
 // Credit anti-cascade repository: tool accounts, quotas, arbitration inputs,
@@ -288,7 +295,7 @@ func (r *WorkerRepo) CreditPauseNoticeAlreadyPosted(ctx context.Context, threadI
 	return exists, nil
 }
 
-func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int64, aliveCutoff time.Time) ([]ports.WorkerCreditSession, error) {
+func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int64, aliveCutoff time.Time) ([]workerports.CreditSession, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, listOpenCreditSessionsSQL, ownerUserID, aliveCutoff.UTC())
 	if err != nil {
@@ -296,9 +303,9 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 	}
 	defer rows.Close()
 
-	var out []ports.WorkerCreditSession
+	var out []workerports.CreditSession
 	for rows.Next() {
-		var cs ports.WorkerCreditSession
+		var cs workerports.CreditSession
 		if err := rows.Scan(
 			&cs.SessionID, &cs.AgentID, &cs.AgentName, &cs.AgentType,
 			&cs.MachineID, &cs.MachineName, &cs.OwnerUserID,
@@ -326,7 +333,7 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 
 // ListHeldMessages dates, per open session of an owner, the latest message or wake-up
 // since a date that was not delivered to it, with the threads it is in where one is held.
-func (r *WorkerRepo) ListHeldMessages(ctx context.Context, ownerUserID int64, since time.Time) (map[int64]ports.WorkerHeldMessages, error) {
+func (r *WorkerRepo) ListHeldMessages(ctx context.Context, ownerUserID int64, since time.Time) (map[int64]workerports.HeldMessages, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT s.id, MAX(msg.created_at),
@@ -359,11 +366,11 @@ func (r *WorkerRepo) ListHeldMessages(ctx context.Context, ownerUserID int64, si
 		return nil, fmt.Errorf("list held messages: %w", err)
 	}
 	defer rows.Close()
-	out := make(map[int64]ports.WorkerHeldMessages)
+	out := make(map[int64]workerports.HeldMessages)
 	for rows.Next() {
 		var (
 			id   int64
-			held ports.WorkerHeldMessages
+			held workerports.HeldMessages
 		)
 		if err := rows.Scan(&id, &held.Since, &held.ThreadIDs); err != nil {
 			return nil, fmt.Errorf("scan held messages: %w", err)

@@ -1,9 +1,6 @@
 {
   "app_ports_assertions": {
-    "server/internal/app/stuck_detector.go": 0,
-    "server/internal/app/thread_zdr.go": 0,
-    "server/internal/app/ui_service.go": 0,
-    "server/internal/app/worker_service.go": 0
+    "server/internal/app/ui_service.go": 0
   },
   "app_ports_assertions_total": 0,
   "connector_pyjson_total": 126,
@@ -168,9 +165,9 @@
     "connector/internal/v3fake/v3fake.go": 9
   },
   "connector_untyped_maps_total": 124,
-  "flat_app_files": 48,
+  "flat_app_files": 35,
   "flat_httpapi_files": 93,
-  "flat_ports_files": 37,
+  "flat_ports_files": 34,
   "forbidden_imports": {},
   "french_identifiers": {
     "connector/cmd/odea/connector_service.go": 0,
@@ -356,9 +353,7 @@
   },
   "httpapi_untyped_maps_total": 20,
   "large_files": {},
-  "legacy_parity_files": [
-    "server/internal/ports/repositories_wave3.go"
-  ],
+  "legacy_parity_files": [],
   "max_function_lines": {
     "connector/internal/connector/actions.go": 224,
     "connector/internal/delivery/served_list.go": 128,
@@ -387,10 +382,9 @@
     "server/internal/app/orchestration/config_drift.go": 122
   },
   "ports_oversized_interfaces": {
-    "UIRepository": 228,
-    "WorkerRepository": 76
+    "UIRepository": 228
   },
-  "ports_oversized_interfaces_count": 2,
+  "ports_oversized_interfaces_count": 1,
   "server_regexp_calls": {
     "server/internal/adapters/httpapi/auth/handlers_onboarding.go": 4,
     "server/internal/adapters/httpapi/content/handlers_content_attachments_media.go": 2,

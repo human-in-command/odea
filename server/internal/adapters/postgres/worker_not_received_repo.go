@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"odea/server/internal/ports"
+	workerports "odea/server/internal/ports/worker"
 )
+
+var _ workerports.StuckSessionRepository = (*WorkerRepo)(nil)
 
 // ListMessageNotReceivedCandidates returns, for each open and online session
 // participating in an open thread, the first message its thread receipts
@@ -20,7 +22,7 @@ import (
 // excluded, per the same rule used by FetchUndeliveredItems. The lag never
 // starts before the session itself: a successor launched by a handoff is not
 // late on a message written before it existed.
-func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now time.Time, maxOnlineAge time.Duration) ([]ports.MessageNotReceivedCandidate, error) {
+func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now time.Time, maxOnlineAge time.Duration) ([]workerports.MessageNotReceivedCandidate, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT s.id, s.agent_id, COALESCE(s.code, ''), a.name, m.name,
@@ -68,10 +70,10 @@ func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now t
 	}
 	defer rows.Close()
 
-	var out []ports.MessageNotReceivedCandidate
+	var out []workerports.MessageNotReceivedCandidate
 	sessionIDs := make([]int64, 0)
 	for rows.Next() {
-		var c ports.MessageNotReceivedCandidate
+		var c workerports.MessageNotReceivedCandidate
 		if err := rows.Scan(
 			&c.SessionID, &c.AgentID, &c.Code, &c.AgentName, &c.MachineName,
 			&c.Adapter, &c.AgentType, &c.LastSeenAt,
@@ -95,7 +97,7 @@ func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now t
 		if err != nil {
 			return nil, fmt.Errorf("load delivery states: %w", err)
 		}
-		filtered := make([]ports.MessageNotReceivedCandidate, 0, len(out))
+		filtered := make([]workerports.MessageNotReceivedCandidate, 0, len(out))
 		for _, c := range out {
 			st, ok := deliveryStates[c.SessionID]
 			if ok && st.DeliveryHeld() {

@@ -9,14 +9,16 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	workerports "odea/server/internal/ports/worker"
 )
+
+var _ workerports.ThreadFreshnessRepository = (*WorkerRepo)(nil)
 
 // ListThreadPresenceFacts: the sessions of non-human agents that took part in
 // a thread are those of its message authors and its participants. Participant
 // rows are deleted when a session ends, so the history of messages is what
 // shows that an agent came and when it left.
-func (r *WorkerRepo) ListThreadPresenceFacts(ctx context.Context, onlyThreadID int64) ([]ports.WorkerThreadPresence, error) {
+func (r *WorkerRepo) ListThreadPresenceFacts(ctx context.Context, onlyThreadID int64) ([]workerports.ThreadPresence, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT t.id,
@@ -59,10 +61,10 @@ func (r *WorkerRepo) ListThreadPresenceFacts(ctx context.Context, onlyThreadID i
 		return nil, fmt.Errorf("list thread presence facts: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.WorkerThreadPresence
+	var out []workerports.ThreadPresence
 	for rows.Next() {
 		var (
-			p       ports.WorkerThreadPresence
+			p       workerports.ThreadPresence
 			session []byte
 		)
 		if err := rows.Scan(&p.ThreadID, &session, &p.Facts.HumanRequestPending, &p.Facts.AnnouncementUntaken, &p.Facts.LastHumanMessageAt); err != nil {

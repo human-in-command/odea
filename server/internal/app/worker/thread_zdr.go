@@ -1,0 +1,85 @@
+package worker
+
+import (
+	"context"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+)
+
+// RunThreadZDRTick writes in each thread the lines of domain/thread_zdr.go that are due:
+// a session arrived, or the owner set a mark.
+func (s *Service) RunThreadZDRTick(ctx context.Context) (int, error) {
+	now := s.clock.Now().UTC()
+	var events []pendingThreadEvent
+	acquired, err := s.withTickLock(ctx, "thread_zdr", lockKeyThreadZDR, func(lockCtx context.Context) error {
+		owners, err := s.stores.ThreadZDR.ListClientZDROwners(lockCtx)
+		if err != nil {
+			return err
+		}
+		for _, owner := range owners {
+			posted, err := s.postThreadZDRNotices(lockCtx, owner)
+			events = append(events, posted...)
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if acquired {
+		s.publishThreadEvents(ctx, events, now)
+	}
+	return len(events), err
+}
+
+func (s *Service) postThreadZDRNotices(ctx context.Context, ownerUserID int64) ([]pendingThreadEvent, error) {
+	state, err := s.stores.ThreadZDR.LoadThreadZDR(ctx, ownerUserID, ports.ThreadZDRScope{})
+	if err != nil || state == nil {
+		return nil, err
+	}
+	notices := state.Notices()
+	if len(notices) == 0 {
+		return nil, nil
+	}
+	var threadIDs []int64
+	for _, n := range notices {
+		threadIDs = append(threadIDs, n.ThreadID)
+	}
+	written, err := s.stores.ThreadZDR.ListThreadZDRNotices(ctx, threadIDs)
+	if err != nil {
+		return nil, err
+	}
+	var events []pendingThreadEvent
+	now := s.clock.Now().UTC()
+	for _, n := range notices {
+		if n.Said(written) {
+			continue
+		}
+		var (
+			msgID    int64
+			inserted bool
+		)
+		if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+			event, evData, txErr := domain.EncodeEventFields(n.Event())
+			if txErr != nil {
+				return txErr
+			}
+			msgID, inserted, txErr = s.stores.ThreadOutputs.InsertSystemMessage(txCtx, n.ThreadID, n.Line(), event, evData, nil, nil, now)
+			return txErr
+		}); err != nil {
+			return events, err
+		}
+		if inserted {
+			events = append(events, pendingThreadEvent{
+				ThreadID:  n.ThreadID,
+				EventType: "message_created",
+				Payload: map[string]any{
+					"thread_id":  n.ThreadID,
+					"message_id": msgID,
+					"kind":       domain.MessageKindSystem,
+				},
+			})
+		}
+	}
+	return events, nil
+}

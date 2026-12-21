@@ -11,7 +11,9 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	messagingapp "odea/server/internal/app/messaging"
+	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
+	"odea/server/internal/testworker"
 	"odea/shared/apiv3"
 )
 
@@ -72,7 +74,7 @@ func seedO4UserAndAgents(t *testing.T, ctx context.Context, pool *pgxpool.Pool, 
 }
 
 func TestDefaultWorkerConfigFreshnessThresholds(t *testing.T) {
-	cfg := DefaultWorkerConfig()
+	cfg := workerapp.DefaultConfig()
 	if cfg.ColdCloseAfter != 72*time.Hour {
 		t.Fatalf("ColdCloseAfter = %v, want 72h", cfg.ColdCloseAfter)
 	}
@@ -436,11 +438,11 @@ func TestColdCloseExemptionsAndClosedThreadSystemMessageGuard(t *testing.T) {
 
 	workerRepo := postgres.NewWorkerRepo(pool)
 	tx := postgres.NewTxManager(pool)
-	ws := NewWorkerService(tx, workerRepo, &auditBus{}, nil, &auditClock{now: now}, nil, DefaultWorkerConfig())
+	ws := testworker.New(tx, workerRepo, &auditBus{}, nil, &auditClock{now: now}, nil, workerapp.DefaultConfig())
 
-	closedCount, _, err := ws.sweepThreadFreshness(ctx, now)
+	closedCount, err := ws.SweepThreadFreshness(ctx, now)
 	if err != nil {
-		t.Fatalf("sweepThreadFreshness: %v", err)
+		t.Fatalf("SweepThreadFreshness: %v", err)
 	}
 	if closedCount < 1 {
 		t.Fatalf("expected at least 1 thread closed, got %d", closedCount)

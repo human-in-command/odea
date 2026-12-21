@@ -7,6 +7,24 @@ import (
 	"odea/server/internal/domain"
 )
 
+// PermissionWaitCard is an open permission wait card with the identity of its
+// session, for the owner-facing views.
+type PermissionWaitCard struct {
+	ID          int64
+	SessionID   int64
+	Key         string // start of the blockage (RFC 3339 UTC)
+	Tool        string
+	Description string
+	Seen        bool
+	RequestedAt time.Time
+	Handle      string
+	AgentType   string
+	Repo        string
+	Machine     string
+	SessionCode string
+	SessionRole string
+}
+
 // UIActionCloseTarget holds the action type and current state needed to close or acknowledge a UI action.
 type UIActionCloseTarget struct {
 	Type  string

@@ -43,6 +43,10 @@ func TestWiringSharesSingleOrchestrationInstance(t *testing.T) {
 		t.Fatal("newServices returned nil orchestration service")
 	}
 	worker := newWorker(cfg, clk, logger, nil, repos, svcs, st)
+	workerSvc := worker.svc
+	if workerSvc == nil {
+		t.Fatal("newWorker returned nil worker service")
+	}
 	deps := newHTTPDependencies(cfg, clk, logger, context.Background(), nil, false, nil, repos, svcs, worker, st, buildInfo{version: "test", commit: "test"})
 
 	wantPtr := reflect.ValueOf(svcs.orchestration).Pointer()

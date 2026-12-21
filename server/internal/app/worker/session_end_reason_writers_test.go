@@ -1,0 +1,84 @@
+package worker
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+	"time"
+
+	"odea/server/internal/domain"
+	workerports "odea/server/internal/ports/worker"
+	"odea/shared/apiv3"
+)
+
+type endWritersWorkerRepoStub struct {
+	testAllWorkerPorts
+	created []domain.Action
+	nextID  int64
+}
+
+func (w *endWritersWorkerRepoStub) FindSpawnActionForSession(_ context.Context, _ int64, _ int64, _ string) (domain.Action, error) {
+	return domain.Action{}, domain.ErrNotFound
+}
+
+func (w *endWritersWorkerRepoStub) CreateWorkerAction(_ context.Context, a domain.Action) (domain.Action, error) {
+	w.nextID++
+	a.ID = w.nextID
+	w.created = append(w.created, a)
+	return a, nil
+}
+
+func (w *endWritersWorkerRepoStub) CompletePendingHandoffEnd(_ context.Context, _ int64, _ string, _ *int64) (bool, error) {
+	return true, nil
+}
+
+func (w *endWritersWorkerRepoStub) ClearSessionWithoutThreadWarnedAt(_ context.Context, _ int64) error {
+	return nil
+}
+
+func (w *endWritersWorkerRepoStub) InsertSystemMessage(_ context.Context, _ int64, _, _ string, _ []byte, _, _ *int64, _ time.Time) (int64, bool, error) {
+	return 1, true, nil
+}
+
+func TestWorkerTerminateCreatorsWriteClosedEndReason(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+
+	assertActionReason := func(t *testing.T, act domain.Action, want apiv3.SessionEndReason) {
+		t.Helper()
+		var p map[string]any
+		if err := json.Unmarshal(act.Parameters, &p); err != nil {
+			t.Fatalf("unmarshal parameters: %v", err)
+		}
+		if p["end_reason"] != string(want) {
+			t.Fatalf("action end_reason = %v, want %q", p["end_reason"], want)
+		}
+	}
+
+	wRepo := &endWritersWorkerRepoStub{}
+	wSvc := newTestService(stubTxManager{}, wRepo, nil, nil, &stubClock{now: now}, nil, Config{})
+
+	var act domain.Action
+	var done bool
+	if err := wSvc.launchPendingHandoffEnd(ctx, workerports.PendingHandoffEnd{
+		ID: 12, SessionID: 201, MachineID: 5, Adapter: "gemini", Code: "c201",
+	}, now, &act, &done); err != nil {
+		t.Fatalf("launchPendingHandoffEnd: %v", err)
+	}
+	assertActionReason(t, act, apiv3.SessionEndHandoff)
+
+	if _, err := wSvc.requestThreadlessTermination(ctx, workerports.ThreadlessSession{
+		SessionID: 202, MachineID: 5, Adapter: "gemini", Code: "c202",
+	}, "dev@box#c202", now); err != nil {
+		t.Fatalf("requestThreadlessTermination: %v", err)
+	}
+	assertActionReason(t, wRepo.created[len(wRepo.created)-1], apiv3.SessionEndStopRequested)
+
+	if _, err := wSvc.endDuplicateRelaunchSession(ctx, creditBlockedSession{
+		tool: "gemini",
+		sess: workerports.CreditSession{SessionID: 203, MachineID: 5, AgentName: "dev", MachineName: "box", Code: "c203"},
+	}, now); err != nil {
+		t.Fatalf("endDuplicateRelaunchSession: %v", err)
+	}
+	assertActionReason(t, wRepo.created[len(wRepo.created)-1], apiv3.SessionEndFailed)
+}
