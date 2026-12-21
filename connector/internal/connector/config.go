@@ -4,6 +4,7 @@
 package connector
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -17,6 +18,7 @@ import (
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/update"
+	"odea/shared/apiv3"
 )
 
 // Choices: the owner's choices, `{tools, roots, tool_accounts, repositories,
@@ -38,8 +40,46 @@ func ChosenState(choices Choices, kind, key string) string {
 	return "detected"
 }
 
+func choicesFromConfigResponse(resp apiv3.ConnectorConfigResponse) Choices {
+	out := Choices{}
+	sets := []struct {
+		kind string
+		m    map[string]apiv3.ChoiceState
+	}{
+		{"tools", resp.Tools},
+		{"roots", resp.Roots},
+		{"tool_accounts", resp.ToolAccounts},
+		{"repositories", resp.Repositories},
+		{"trusted_roots", resp.TrustedRoots},
+	}
+	for _, s := range sets {
+		out[s.kind] = map[string]string{}
+		for k, v := range s.m {
+			if v != apiv3.ChoiceStateConfirmed && v != apiv3.ChoiceStateExcluded {
+				continue
+			}
+			if s.kind == "repositories" {
+				if k = machine.RepositoryKey(k); k == "" {
+					continue
+				}
+			}
+			out[s.kind][k] = string(v)
+		}
+	}
+	return out
+}
+
 // ReadChoices follows `lire_choix` (pure).
 func ReadChoices(cfg any) Choices {
+	switch v := cfg.(type) {
+	case *apiv3.ConnectorConfigResponse:
+		if v != nil {
+			return choicesFromConfigResponse(*v)
+		}
+		return choicesFromConfigResponse(apiv3.ConnectorConfigResponse{})
+	case apiv3.ConnectorConfigResponse:
+		return choicesFromConfigResponse(v)
+	}
 	o := pyjson.Obj(cfg)
 	out := Choices{}
 	for _, g := range choiceKinds {
@@ -249,20 +289,36 @@ func ReadConf(path string) (*pyjson.Object, error) {
 	return config.Internal(o), nil
 }
 
-// ApplyConfig follows `appliquer_configuration`; true if
-// something changed (it must be discovered and declared again).
-func (c *Connector) ApplyConfig(cfg any) bool {
-	choices := ReadChoices(cfg)
+func decodeConnectorConfig(raw []byte, cfg any) (choices Choices, name string, version any, pubKey string) {
+	if len(raw) > 0 {
+		var resp apiv3.ConnectorConfigResponse
+		if json.Unmarshal(raw, &resp) == nil {
+			if resp.Version != "" {
+				version = resp.Version
+			} else if o := pyjson.Obj(cfg); o != nil {
+				version = o.Get("version")
+			}
+			return choicesFromConfigResponse(resp), resp.Machine, version, resp.PublicationKey
+		}
+	}
+	choices = ReadChoices(cfg)
 	o := pyjson.Obj(cfg)
-	name := ""
 	if v := o.Get("machine"); pyjson.Truthy(v) {
 		name = pyjson.Str(v)
 	}
+	version = o.Get("version")
+	if o != nil {
+		pubKey, _ = o.Get("publication_key").(string)
+	}
+	return choices, name, version, pubKey
+}
+
+func (c *Connector) applyConfigValues(choices Choices, name string, version any) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	change := !equalChoices(choices, c.choices) || name != c.machineName
 	c.choices, c.machineName = choices, name
-	c.configVersion = o.Get("version")
+	c.configVersion = version
 	states := map[string]string{}
 	for _, x := range c.Tools {
 		states[x.Name()] = ChosenState(choices, "tools", x.Name())
@@ -273,25 +329,51 @@ func (c *Connector) ApplyConfig(cfg any) bool {
 	return change
 }
 
+// ApplyConfig follows `appliquer_configuration`; true if
+// something changed (it must be discovered and declared again).
+func (c *Connector) ApplyConfig(cfg any) bool {
+	choices, name, version, _ := decodeConnectorConfig(nil, cfg)
+	switch v := cfg.(type) {
+	case *apiv3.ConnectorConfigResponse:
+		if v != nil {
+			choices = choicesFromConfigResponse(*v)
+			name = v.Machine
+			if v.Version != "" {
+				version = v.Version
+			} else {
+				version = nil
+			}
+		}
+	case apiv3.ConnectorConfigResponse:
+		choices = choicesFromConfigResponse(v)
+		name = v.Machine
+		if v.Version != "" {
+			version = v.Version
+		} else {
+			version = nil
+		}
+	}
+	return c.applyConfigValues(choices, name, version)
+}
+
 // ReadConfig follows `lire_configuration`.
 func (c *Connector) ReadConfig() (bool, error) {
-	cfg, err := c.call("GET", "/api/v3/connector/config", nil)
+	raw, cfg, err := c.callRaw("GET", "/api/v3/connector/config", nil)
 	if err != nil {
 		var r *api.Refusal
 		if !errors.As(err, &r) || r.Code != 404 {
 			return false, err
 		}
 		c.Journal("config: not served by Odea (legacy server) — everything remains pending confirmation")
-		cfg = nil
+		raw, cfg = nil, nil
 	}
-	change := c.ApplyConfig(cfg)
-	if o := pyjson.Obj(cfg); o != nil && c.ConfigFile != "" {
-		if key, _ := o.Get("publication_key").(string); strings.TrimSpace(key) != "" {
-			if pinnedOne, err := update.PinPublicationKey(c.ConfigFile, key); err != nil {
-				c.Journal(fmt.Sprintf("signing key: %v", err))
-			} else if pinnedOne {
-				c.Journal("Ed25519 signing key pinned in config.json (TOFU)")
-			}
+	choices, name, version, pubKey := decodeConnectorConfig(raw, cfg)
+	change := c.applyConfigValues(choices, name, version)
+	if c.ConfigFile != "" && strings.TrimSpace(pubKey) != "" {
+		if pinnedOne, err := update.PinPublicationKey(c.ConfigFile, pubKey); err != nil {
+			c.Journal(fmt.Sprintf("signing key: %v", err))
+		} else if pinnedOne {
+			c.Journal("Ed25519 signing key pinned in config.json (TOFU)")
 		}
 	}
 	if change {

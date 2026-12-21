@@ -8,44 +8,18 @@ import (
 	"time"
 
 	"odea/server/internal/app"
-	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
-func choiceStateMap(in map[string]string) map[string]domain.ChoiceState {
+func choiceStateMap(in map[string]string) map[string]apiv3.ChoiceState {
 	if in == nil {
 		return nil
 	}
-	out := make(map[string]domain.ChoiceState, len(in))
+	out := make(map[string]apiv3.ChoiceState, len(in))
 	for k, v := range in {
-		out[k] = domain.ChoiceState(v)
+		out[k] = apiv3.ChoiceState(v)
 	}
 	return out
-}
-
-type connectorChoicesNestedJSON struct {
-	Tools        map[string]domain.ChoiceState `json:"tools"`
-	Roots        map[string]domain.ChoiceState `json:"roots"`
-	ToolAccounts map[string]domain.ChoiceState `json:"tool_accounts"`
-	Repositories map[string]domain.ChoiceState `json:"repositories"`
-	TrustedRoots map[string]domain.ChoiceState `json:"trusted_roots"`
-}
-
-type connectorConfigResponseJSON struct {
-	Machine        string                        `json:"machine"`
-	Account        string                        `json:"account"`
-	Version        string                        `json:"version"`
-	Tools          map[string]domain.ChoiceState `json:"tools"`
-	Roots          map[string]domain.ChoiceState `json:"roots"`
-	ToolAccounts   map[string]domain.ChoiceState `json:"tool_accounts"`
-	Repositories   map[string]domain.ChoiceState `json:"repositories"`
-	TrustedRoots   map[string]domain.ChoiceState `json:"trusted_roots"`
-	Choices        connectorChoicesNestedJSON    `json:"choices"`
-	Folders        []string                      `json:"folders"`
-	Installations  []installationJSON            `json:"installations"`
-	PublicationKey string                        `json:"publication_key"`
-	ServedVersion  string                        `json:"served_version"`
-	Confirmed      bool                          `json:"confirmed"`
 }
 
 func (rt *Router) handleConnectorConfig(w http.ResponseWriter, r *http.Request) {
@@ -58,7 +32,7 @@ func (rt *Router) handleConnectorConfig(w http.ResponseWriter, r *http.Request) 
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	insts := make([]installationJSON, 0, len(cfg.Installations))
+	insts := make([]apiv3.Installation, 0, len(cfg.Installations))
 	for _, inst := range cfg.Installations {
 		insts = append(insts, installationToJSON(inst))
 	}
@@ -67,7 +41,7 @@ func (rt *Router) handleConnectorConfig(w http.ResponseWriter, r *http.Request) 
 	toolAccounts := choiceStateMap(cfg.ToolAccounts)
 	repositories := choiceStateMap(cfg.Repositories)
 	trustedRoots := choiceStateMap(cfg.TrustedRoots)
-	WriteJSON(w, http.StatusOK, connectorConfigResponseJSON{
+	WriteJSON(w, http.StatusOK, apiv3.ConnectorConfigResponse{
 		Machine:      cfg.Machine,
 		Account:      cfg.Account,
 		Version:      cfg.Version,
@@ -76,7 +50,7 @@ func (rt *Router) handleConnectorConfig(w http.ResponseWriter, r *http.Request) 
 		ToolAccounts: toolAccounts,
 		Repositories: repositories,
 		TrustedRoots: trustedRoots,
-		Choices: connectorChoicesNestedJSON{
+		Choices: apiv3.ConnectorChoices{
 			Tools:        tools,
 			Roots:        roots,
 			ToolAccounts: toolAccounts,

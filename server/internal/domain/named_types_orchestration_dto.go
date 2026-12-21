@@ -30,16 +30,9 @@ func AllChoiceKinds() []ChoiceKind {
 // Valid reports whether k is one of the closed list.
 func (k ChoiceKind) Valid() bool { return inList(k, AllChoiceKinds()) }
 
-// ChoiceState is the operator decision on a machine configuration item.
-type ChoiceState string
-
-// AllChoiceStates returns every choice state.
-func AllChoiceStates() []ChoiceState {
-	return []ChoiceState{ChoiceStateConfirmed, ChoiceStateExcluded}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s ChoiceState) Valid() bool { return inList(s, AllChoiceStates()) }
+// ChoiceState aliases apiv3.ChoiceState so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
+type ChoiceState = apiv3.ChoiceState
 
 // ConnectorAckCode aliases apiv3.ConnectorAckCode so domain, app, and httpapi
 // share the closed list defined once in shared/apiv3.
@@ -248,27 +241,16 @@ func AllSessionEndReasonCodes() []SessionEndReasonCode {
 // Valid reports whether c is one of the closed list.
 func (c SessionEndReasonCode) Valid() bool { return inList(c, AllSessionEndReasonCodes()) }
 
-// InstallationAccountStatus is the operational status of an account bound to
-// an installation (installation_accounts.status).
-type InstallationAccountStatus string
+// InstallationAccountStatus aliases apiv3.InstallationAccountStatus so domain,
+// httpapi, and connector share the closed list defined once in shared/apiv3.
+type InstallationAccountStatus = apiv3.InstallationAccountStatus
 
 // Installation account statuses.
 const (
-	InstallationAccountStatusReady   InstallationAccountStatus = "ready"
-	InstallationAccountStatusBusy    InstallationAccountStatus = "busy"
-	InstallationAccountStatusOffline InstallationAccountStatus = "offline"
+	InstallationAccountStatusReady   = apiv3.InstallationAccountStatusReady
+	InstallationAccountStatusBusy    = apiv3.InstallationAccountStatusBusy
+	InstallationAccountStatusOffline = apiv3.InstallationAccountStatusOffline
 )
-
-// AllInstallationAccountStatuses returns every installation account status.
-func AllInstallationAccountStatuses() []InstallationAccountStatus {
-	return []InstallationAccountStatus{
-		InstallationAccountStatusReady, InstallationAccountStatusBusy,
-		InstallationAccountStatusOffline,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s InstallationAccountStatus) Valid() bool { return inList(s, AllInstallationAccountStatuses()) }
 
 // DeliveryItemKind is the kind of one connector delivery item.
 type DeliveryItemKind string

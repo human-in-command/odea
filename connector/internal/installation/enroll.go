@@ -127,6 +127,17 @@ var ErrNoAccount = errors.New("short code enrollment requires a named account: "
 	"--account <your Odea handle> (who will approve the code), or an install " +
 	"code created in the web UI (--code)")
 
+func decodeTokenAccount(raw []byte, cfg *pyjson.Object) string {
+	if len(raw) > 0 {
+		var resp apiv3.ConnectorConfigResponse
+		if json.Unmarshal(raw, &resp) == nil {
+			return resp.Account
+		}
+	}
+	s, _ := cfg.Get("account").(string)
+	return s
+}
+
 // TokenAccount: the owner account of a machine token (`GET
 // /api/v3/connector/config`, field `account`); "" if the token is empty,
 // refused or if Odea is unreachable.
@@ -134,12 +145,11 @@ func TokenAccount(url, token string) string {
 	if token == "" {
 		return ""
 	}
-	cfg, err := Configuration(url, token)
+	raw, cfg, err := configurationRaw(url, token)
 	if err != nil {
 		return ""
 	}
-	s, _ := cfg.Get("account").(string)
-	return s
+	return decodeTokenAccount(raw, cfg)
 }
 
 func decodeEnrollStart(raw []byte, rep map[string]any) (device, userCode string, interval time.Duration, expired float64) {
@@ -240,21 +250,26 @@ func ReadToken(path string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// Configuration: `GET /api/v3/connector/config` with this token. Returns the
-// configuration (choices, machine name), or an *api.Refusal (401: token
-// refused), or an *api.Unreachable.
-func Configuration(url, token string) (*pyjson.Object, error) {
+func configurationRaw(url, token string) ([]byte, *pyjson.Object, error) {
 	cl := api.New(url, token)
 	cl.Ordered = true
-	v, err := cl.Do("GET", "/api/v3/connector/config", nil, "")
+	raw, v, err := cl.DoRaw("GET", "/api/v3/connector/config", nil, "")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	o := pyjson.Obj(v)
 	if o == nil {
 		o = pyjson.New()
 	}
-	return o, nil
+	return raw, o, nil
+}
+
+// Configuration: `GET /api/v3/connector/config` with this token. Returns the
+// configuration (choices, machine name), or an *api.Refusal (401: token
+// refused), or an *api.Unreachable.
+func Configuration(url, token string) (*pyjson.Object, error) {
+	_, o, err := configurationRaw(url, token)
+	return o, err
 }
 
 // TokenRefused: does the error say that the token is not (or no longer)
