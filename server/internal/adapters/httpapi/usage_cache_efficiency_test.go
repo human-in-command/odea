@@ -144,7 +144,7 @@ func TestUsageCacheEfficiencyEndpoint(t *testing.T) {
 	seedMinute(geminiSess, activeAt.Add(67*time.Minute), 70_000, 0, 0)
 
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/api/v3/ui/usage?window=24h", nil)
-	req.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookie})
+	req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
 	req.Header.Set("X-Odea-Interface", "1")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

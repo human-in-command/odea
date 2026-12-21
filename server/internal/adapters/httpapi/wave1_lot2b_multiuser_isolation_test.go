@@ -146,7 +146,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 			t.Fatalf("seed ui_session %s: %v", login, err)
 		}
 		return uid, map[string]string{
-			"Cookie":           "odea_interface=" + rawTok,
+			"Cookie":           "__Host-odea_interface=" + rawTok,
 			"X-Odea-Interface": "1",
 		}
 	}

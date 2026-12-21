@@ -242,7 +242,7 @@ func TestAuthMiddlewareSignedAttachmentDownloadRespectsExplicitHeaders(t *testin
 
 	// 1. Cookie-only signed attachment request skips cookie resolution in authMiddleware so the handler checks ?token=...
 	reqCookieOnly := httptest.NewRequest(http.MethodGet, "/api/v3/ui/threads/1/attachments/2/thumbnail?token=signed", nil)
-	reqCookieOnly.AddCookie(&http.Cookie{Name: "odea_interface", Value: "cookie-val"})
+	reqCookieOnly.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: "cookie-val"})
 	rec1 := httptest.NewRecorder()
 	wrapped.ServeHTTP(rec1, reqCookieOnly)
 	if rec1.Code != http.StatusOK || !slices.Equal(reached, []string{reqCookieOnly.URL.String()}) {

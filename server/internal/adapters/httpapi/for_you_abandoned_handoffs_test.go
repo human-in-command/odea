@@ -131,7 +131,7 @@ func TestUIForYouAbandonedHandoffsFiltering(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v3/ui/for-you", nil)
 	req.RemoteAddr = "127.0.0.1:1234"
-	req.Header.Set("Cookie", "odea_interface="+rawTok)
+	req.Header.Set("Cookie", "__Host-odea_interface="+rawTok)
 	req.Header.Set("X-Odea-Interface", "1")
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)

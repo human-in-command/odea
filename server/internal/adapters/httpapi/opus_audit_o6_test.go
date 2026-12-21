@@ -168,11 +168,11 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 		}
 	}
 	ownerHeaders := map[string]string{
-		"Cookie":           "odea_interface=" + ownerTok,
+		"Cookie":           "__Host-odea_interface=" + ownerTok,
 		"X-Odea-Interface": "1",
 	}
 	memberHeaders := map[string]string{
-		"Cookie":           "odea_interface=" + memberTok,
+		"Cookie":           "__Host-odea_interface=" + memberTok,
 		"X-Odea-Interface": "1",
 	}
 
@@ -411,15 +411,15 @@ func TestOpusAuditO6UIParityIntegration(t *testing.T) {
 		inviteeLogin := userObj["login"].(string)
 		var inviteeCookie string
 		for _, c := range resp.Cookies() {
-			if c.Name == "odea_interface" && c.Value != "" {
+			if c.Name == "__Host-odea_interface" && c.Value != "" {
 				inviteeCookie = c.Value
 			}
 		}
 		if inviteeCookie == "" {
-			t.Fatalf("expected odea_interface cookie on new user accept")
+			t.Fatalf("expected __Host-odea_interface cookie on new user accept")
 		}
 		inviteeHeaders := map[string]string{
-			"Cookie":           "odea_interface=" + inviteeCookie,
+			"Cookie":           "__Host-odea_interface=" + inviteeCookie,
 			"X-Odea-Interface": "1",
 		}
 

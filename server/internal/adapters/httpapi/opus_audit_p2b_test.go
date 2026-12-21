@@ -366,7 +366,7 @@ func TestUIGuestTeamMemberIsolation(t *testing.T) {
 		}
 		return map[string]string{
 			"X-Odea-Interface": "1",
-			"Cookie":           "odea_interface=" + rawToken,
+			"Cookie":           "__Host-odea_interface=" + rawToken,
 		}
 	}
 	ownerHeaders := insertSession(ownerID, "owner-ui-session-token")

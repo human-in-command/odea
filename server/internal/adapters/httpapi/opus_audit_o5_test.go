@@ -206,7 +206,7 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	}
 	uiHeaders := map[string]string{
 		"X-Odea-Interface": "1",
-		"Cookie":           "odea_interface=" + setupRes.CookieToken,
+		"Cookie":           "__Host-odea_interface=" + setupRes.CookieToken,
 	}
 
 	enrResp, enrBody := doJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{

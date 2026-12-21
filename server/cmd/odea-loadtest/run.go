@@ -53,7 +53,7 @@ func runLoadTest(ctx context.Context, cfg config) (report, error) {
 		runID:  runID,
 		sem:    make(chan struct{}, cfg.Concurrency),
 		opHeaders: map[string]string{
-			"Cookie":           "odea_interface=" + opCookie,
+			"Cookie":           "__Host-odea_interface=" + opCookie,
 			"X-Odea-Interface": "1",
 		},
 	}

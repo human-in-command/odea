@@ -160,9 +160,9 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 	userBID, uiTokB := createUserAndSession("member_b", "Member B")
 	userCID, uiTokC := createUserAndSession("liaison_c", "Liaison C")
 
-	hdrA := map[string]string{"Cookie": "odea_interface=" + uiTokA, "X-Odea-Interface": "1"}
-	hdrB := map[string]string{"Cookie": "odea_interface=" + uiTokB, "X-Odea-Interface": "1"}
-	hdrC := map[string]string{"Cookie": "odea_interface=" + uiTokC, "X-Odea-Interface": "1"}
+	hdrA := map[string]string{"Cookie": "__Host-odea_interface=" + uiTokA, "X-Odea-Interface": "1"}
+	hdrB := map[string]string{"Cookie": "__Host-odea_interface=" + uiTokB, "X-Odea-Interface": "1"}
+	hdrC := map[string]string{"Cookie": "__Host-odea_interface=" + uiTokC, "X-Odea-Interface": "1"}
 
 	// Create human agent for userA and an agent + session on an internal machine.
 	humanAgentA, err := contentRepo.EnsureHumanAgent(ctx, userAID, "owner_a", now)

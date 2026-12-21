@@ -150,7 +150,7 @@ func authenticate(authSvc *authapp.Service, logger *slog.Logger) func(http.Handl
 			return authSvc.ResolveActor(ctx, serviceCredentials(c))
 		}
 	}
-	return httpx.AuthMiddleware(resolve, logger, isPublicOrigin, isReservedPath)
+	return httpx.AuthMiddleware(resolve, logger, isReservedPath)
 }
 
 func serviceCredentials(c httpx.AuthCredentials) authports.AuthCredentials {
@@ -158,14 +158,12 @@ func serviceCredentials(c httpx.AuthCredentials) authports.AuthCredentials {
 		c.HasInterfaceHdr, string(c.GatewayToken), c.RemoteIP, c.UserAgent)
 }
 
-func isPublicOrigin(ip string) bool { return authapp.ClassifyOrigin(ip) == "public" }
-
 func extractCredentials(r *http.Request) authports.AuthCredentials {
-	return serviceCredentials(httpx.ExtractCredentials(r, isPublicOrigin))
+	return serviceCredentials(httpx.ExtractCredentials(r))
 }
 
 func readInterfaceCookie(r *http.Request) string {
-	return httpx.ReadInterfaceCookie(r, isPublicOrigin)
+	return httpx.ReadInterfaceCookie(r)
 }
 
 func (rt *Router) lookupHumanDisplayName(ctx context.Context, userID int64) string {

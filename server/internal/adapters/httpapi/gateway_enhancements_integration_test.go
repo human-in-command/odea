@@ -155,7 +155,7 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		t.Fatalf("insert ui session: %v", err)
 	}
 	opHeaders := map[string]string{
-		"Cookie":           "odea_interface=" + opUIToken,
+		"Cookie":           "__Host-odea_interface=" + opUIToken,
 		"X-Odea-Interface": "1",
 	}
 

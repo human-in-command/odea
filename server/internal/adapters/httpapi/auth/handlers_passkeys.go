@@ -227,7 +227,7 @@ func (h *handler) handlePasskeyLoginVerify(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	httpx.SetInterfaceCookie(w, r, res.Session.CookieToken, res.Session.ExpiresAt)
+	httpx.SetInterfaceCookie(w, res.Session.CookieToken, res.Session.ExpiresAt)
 	httpx.WriteJSON(w, http.StatusOK, passkeyLoginResultJSON{
 		Authenticated: true,
 		ExpiresInS:    int(res.Session.ExpiresAt.Sub(now).Seconds()),

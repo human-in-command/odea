@@ -79,12 +79,20 @@ func TestStaticCSPHeaders(t *testing.T) {
 }
 
 func TestReadInterfaceCookie_RejectsLANCookieFromPublicIP(t *testing.T) {
-	// LAN client with non-Secure odea_interface cookie is accepted.
+	// LAN client with non-__Host- odea_interface cookie MUST NOT be accepted.
 	lanReq := httptest.NewRequest(http.MethodGet, "/api/v3/ui/session", nil)
 	lanReq.RemoteAddr = "192.168.1.42:54321"
 	lanReq.AddCookie(&http.Cookie{Name: "odea_interface", Value: "lan-tok"})
-	if got := readInterfaceCookie(lanReq); got != "lan-tok" {
-		t.Fatalf("LAN odea_interface = %q, want lan-tok", got)
+	if got := readInterfaceCookie(lanReq); got != "" {
+		t.Fatalf("LAN accepted non-__Host- odea_interface cookie: got %q, want empty", got)
+	}
+
+	// LAN client WITH __Host-odea_interface IS accepted.
+	lanHostReq := httptest.NewRequest(http.MethodGet, "/api/v3/ui/session", nil)
+	lanHostReq.RemoteAddr = "192.168.1.42:54321"
+	lanHostReq.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: "lan-host-tok"})
+	if got := readInterfaceCookie(lanHostReq); got != "lan-host-tok" {
+		t.Fatalf("LAN __Host-odea_interface = %q, want lan-host-tok", got)
 	}
 
 	// Public client (direct or via loopback reverse proxy X-Forwarded-For) MUST NOT accept odea_interface.
@@ -93,7 +101,7 @@ func TestReadInterfaceCookie_RejectsLANCookieFromPublicIP(t *testing.T) {
 	pubReq.Header.Set("X-Forwarded-For", "203.0.113.42")
 	pubReq.AddCookie(&http.Cookie{Name: "odea_interface", Value: "stolen-lan-tok"})
 	if got := readInterfaceCookie(pubReq); got != "" {
-		t.Fatalf("public IP accepted non-Secure odea_interface cookie: got %q, want empty", got)
+		t.Fatalf("public IP accepted non-__Host- odea_interface cookie: got %q, want empty", got)
 	}
 
 	// Public client WITH __Host-odea_interface IS accepted.
@@ -225,12 +233,12 @@ func TestSecuritySealing_PG17(t *testing.T) {
 	}
 	var cookieA *http.Cookie
 	for _, c := range setupResp.Cookies() {
-		if c.Name == "odea_interface" || c.Name == "__Host-odea_interface" {
+		if c.Name == "__Host-odea_interface" {
 			cookieA = c
 		}
 	}
-	if cookieA == nil {
-		t.Fatalf("missing UI cookie for owner-a")
+	if cookieA == nil || !cookieA.Secure {
+		t.Fatalf("missing Secure __Host-odea_interface cookie for owner-a")
 	}
 
 	var orgID, userAID int64
@@ -262,7 +270,7 @@ func TestSecuritySealing_PG17(t *testing.T) {
 	`, shared.SHA256Hex(rawCookieB), userBID, now, now.Add(24*time.Hour)); err != nil {
 		t.Fatalf("insert ui_session B: %v", err)
 	}
-	cookieB := &http.Cookie{Name: "odea_interface", Value: rawCookieB}
+	cookieB := &http.Cookie{Name: "__Host-odea_interface", Value: rawCookieB}
 
 	var teamID int64
 	if err := pool.QueryRow(ctx, `
@@ -308,19 +316,27 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		}
 	})
 
-	// --- 2. P1-02: Public IP rejects non-Secure odea_interface cookie on UI endpoints ---
+	// --- 2. Only __Host-odea_interface is accepted across LAN and public origins ---
 	t.Run("P1-02_PublicIPRejectsLANCookie", func(t *testing.T) {
-		// Direct LAN request with odea_interface works.
+		plainCookieB := &http.Cookie{Name: "odea_interface", Value: rawCookieB}
+
+		// Direct LAN request with non-__Host- odea_interface MUST be unauthenticated.
+		lanPlainResp, lanPlainBody, _ := doJSON(http.MethodGet, "/api/v3/ui/session", nil, map[string]string{"X-Odea-Interface": "1"}, []*http.Cookie{plainCookieB})
+		if lanPlainResp.StatusCode != http.StatusOK || lanPlainBody["authenticated"] != false {
+			t.Fatalf("LAN /ui/session accepted odea_interface cookie: status=%d body=%v", lanPlainResp.StatusCode, lanPlainBody)
+		}
+
+		// Direct LAN request with __Host-odea_interface works.
 		lanResp, lanBody, _ := doJSON(http.MethodGet, "/api/v3/ui/session", nil, map[string]string{"X-Odea-Interface": "1"}, []*http.Cookie{cookieB})
 		if lanResp.StatusCode != http.StatusOK || lanBody["authenticated"] != true {
-			t.Fatalf("LAN /ui/session with odea_interface failed: status=%d body=%v", lanResp.StatusCode, lanBody)
+			t.Fatalf("LAN /ui/session with __Host-odea_interface failed: status=%d body=%v", lanResp.StatusCode, lanBody)
 		}
 
 		// Public IP (via X-Forwarded-For from loopback test server) with odea_interface MUST be unauthenticated.
 		pubResp, pubBody, _ := doJSON(http.MethodGet, "/api/v3/ui/session", nil, map[string]string{
 			"X-Odea-Interface": "1",
 			"X-Forwarded-For":  "203.0.113.99",
-		}, []*http.Cookie{cookieB})
+		}, []*http.Cookie{plainCookieB})
 		if pubResp.StatusCode != http.StatusOK || pubBody["authenticated"] != false {
 			t.Fatalf("public IP /ui/session accepted odea_interface cookie: status=%d body=%v", pubResp.StatusCode, pubBody)
 		}
@@ -329,17 +345,16 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		forYouPub, _, _ := doJSON(http.MethodGet, "/api/v3/ui/for-you", nil, map[string]string{
 			"X-Odea-Interface": "1",
 			"X-Forwarded-For":  "203.0.113.99",
-		}, []*http.Cookie{cookieB})
+		}, []*http.Cookie{plainCookieB})
 		if forYouPub.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("public IP /ui/for-you with odea_interface status=%d, want 401", forYouPub.StatusCode)
 		}
 
 		// Public IP with __Host-odea_interface IS accepted.
-		hostCookieB := &http.Cookie{Name: "__Host-odea_interface", Value: rawCookieB}
 		pubHostResp, pubHostBody, _ := doJSON(http.MethodGet, "/api/v3/ui/session", nil, map[string]string{
 			"X-Odea-Interface": "1",
 			"X-Forwarded-For":  "203.0.113.99",
-		}, []*http.Cookie{hostCookieB})
+		}, []*http.Cookie{cookieB})
 		if pubHostResp.StatusCode != http.StatusOK || pubHostBody["authenticated"] != true {
 			t.Fatalf("public IP /ui/session with __Host-odea_interface failed: status=%d body=%v", pubHostResp.StatusCode, pubHostBody)
 		}

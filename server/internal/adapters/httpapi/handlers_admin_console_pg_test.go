@@ -126,7 +126,7 @@ func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 	}
 	var adminCookie *http.Cookie
 	for _, c := range resp.Cookies() {
-		if c.Name == "odea_interface" || c.Name == "__Host-odea_interface" {
+		if c.Name == "__Host-odea_interface" {
 			adminCookie = c
 			break
 		}
@@ -164,7 +164,7 @@ func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 	}
 	var memberCookie *http.Cookie
 	for _, c := range accResp.Cookies() {
-		if c.Name == "odea_interface" || c.Name == "__Host-odea_interface" {
+		if c.Name == "__Host-odea_interface" {
 			memberCookie = c
 			break
 		}
