@@ -23,12 +23,19 @@
 package operations
 
 import (
+	"bytes"
+	"encoding/json"
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"odea/connector/internal/pyjson"
 )
+
+type deckOpenRequest struct {
+	Title    string  `json:"title"`
+	Audience string  `json:"audience,omitempty"`
+	Display  *string `json:"display,omitempty"`
+	Pinned   bool    `json:"pinned,omitempty"`
+}
 
 // -- review deck --
 
@@ -36,89 +43,104 @@ func (g *Operations) work(a A, _ *string) (Output, error) {
 	thread := a.s("thread")
 	switch a.s("operation") {
 	case "open":
-		if a.s("title") == "" {
-			return Output{}, usage("open requires a title", "odea deck open "+thread+" --title \"Test plan\"")
+		return g.workOpen(a, thread)
+	case "list":
+		return g.workList(a, thread)
+	default:
+		return g.workRead(a, thread)
+	}
+}
+
+func (g *Operations) workOpen(a A, thread string) (Output, error) {
+	if a.s("title") == "" {
+		return Output{}, usage("open requires a title", "odea deck open "+thread+" --title \"Test plan\"")
+	}
+	body := deckOpenRequest{Title: a.s("title")}
+	dest, err := askedAudience(a, "odea deck open")
+	if err != nil {
+		return Output{}, err
+	}
+	if ds, ok := dest.(string); ok {
+		body.Audience = ds
+	}
+	if a.v("display") != nil {
+		d := a.s("display")
+		body.Display = &d
+	}
+	if a.b("pin") {
+		body.Pinned = true
+	}
+	// pre-read the requested files at opening so as to fail before
+	// creating an empty review deck if a path is invalid.
+	files := stringSliceArg(a.v("file"))
+	type readyAttachment struct {
+		name      string
+		bytesList []byte
+	}
+	var readyOnes []readyAttachment
+	if len(files) > 0 {
+		if g.depositFile == nil {
+			return Output{}, &OperationError{"DepotIndisponible"}
 		}
-		body := pyjson.O("title", a.v("title"))
-		dest, err := askedAudience(a, "odea deck open")
-		if err != nil {
-			return Output{}, err
-		}
-		if dest != nil {
-			body.Set("audience", dest)
-		}
-		if a.v("display") != nil {
-			body.Set("display", a.v("display"))
-		}
-		if a.b("pin") {
-			body.Set("pinned", true)
-		}
-		// pre-read the requested files at opening so as to fail before
-		// creating an empty review deck if a path is invalid.
-		files := pyjson.List(a.v("file"))
-		type readyAttachment struct {
-			name      string
-			bytesList []byte
-		}
-		var readyOnes []readyAttachment
-		if len(files) > 0 {
-			if g.depositFile == nil {
-				return Output{}, &OperationError{"DepotIndisponible"}
-			}
-			for _, f := range files {
-				path := s(f)
-				bytesList, err := ReadFile(path, MaxAttachment)
-				if err != nil {
-					return Output{}, err
-				}
-				readyOnes = append(readyOnes, readyAttachment{name: filepath.Base(path), bytesList: bytesList})
-			}
-		}
-		r, raw, err := g.sending("POST", "/api/v3/threads/"+thread+"/decks"+secretOk(a), body)
-		if err != nil {
-			return Output{}, err
-		}
-		docID := s(r.Get("id"))
-		var secret any
-		if a.b("secret_ok") {
-			secret = "true"
-		}
-		for _, p := range readyOnes {
-			if _, err := g.depositFile("/api/v3/threads/"+thread+"/decks/"+docID+"/files"+
-				Q(Param{"name", p.name}, Param{"allow_secret_like", secret}), p.bytesList); err != nil {
+		for _, path := range files {
+			bytesList, err := ReadFile(path, MaxAttachment)
+			if err != nil {
 				return Output{}, err
 			}
+			readyOnes = append(readyOnes, readyAttachment{name: filepath.Base(path), bytesList: bytesList})
 		}
-		t := "ok deck #" + docID + " \"" + OneLine(r.Get("title"), 100) + "\""
-		if len(readyOnes) == 1 {
-			t += " · 1 file deposited"
-		} else if len(readyOnes) > 1 {
-			t += " · " + s(len(readyOnes)) + " files deposited"
-		}
-		return Output{Text: t + large(r.Get("display")) + pinMark(r) + " · thread " + thread + afterChoices(r), Raw: raw}, nil
-	case "list":
-		r, raw, err := g.get("/api/v3/threads/" + thread + "/decks" + Q(Param{"limit", 200}, Param{"archived", zeroArchives(a)}))
-		if err != nil {
+	}
+	var r deckPayload
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks"+secretOk(a), body, &r)
+	if err != nil {
+		return Output{}, err
+	}
+	docID := r.ID.String()
+	var secret any
+	if a.b("secret_ok") {
+		secret = "true"
+	}
+	for _, p := range readyOnes {
+		if _, err := g.depositFile("/api/v3/threads/"+thread+"/decks/"+docID+"/files"+
+			Q(Param{"name", p.name}, Param{"allow_secret_like", secret}), p.bytesList); err != nil {
 			return Output{}, err
 		}
-		var pins, others []string
-		for _, x := range iterable(pyjson.Or(r.Get("items"), []any{})) {
-			d := pyjson.Obj(x)
-			line := "#" + s(d.Get("id")) + " \"" + OneLine(d.Get("title"), 100) + "\"" + archiveMark(d) + pinMark(d) + " · " +
-				Who(d.Get("owner")) + " · " + nBlocks(d.Get("block_count")) + " · " + HM(d.Get("modified_at")) + audienceMark(d) + humanStateMark(d)
-			if !pyjson.Truthy(d.Get("archived_at")) && pyjson.Truthy(d.Get("pinned_at")) {
-				pins = append(pins, line)
-			} else {
-				others = append(others, line)
-			}
-		}
-		lines := append(pins, others...)
-		if len(lines) == 0 {
-			return Output{Text: "no decks", Raw: raw}, nil
-		}
-		return Output{Text: attached(lines), Raw: raw}, nil
 	}
-	// read
+	t := "ok deck #" + docID + " \"" + OneLine(r.Title.String(), 100) + "\""
+	if len(readyOnes) == 1 {
+		t += " · 1 file deposited"
+	} else if len(readyOnes) > 1 {
+		t += " · " + strconv.Itoa(len(readyOnes)) + " files deposited"
+	}
+	return Output{Text: t + large(r.Display.String()) + pinMarkText(r.ArchivedAt.String(), r.PinnedAt.String()) + " · thread " + thread + afterChoices(toPyJSONObject(&r)), Raw: raw}, nil
+}
+
+func (g *Operations) workList(a A, thread string) (Output, error) {
+	var r deckListResp
+	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks"+Q(Param{"limit", 200}, Param{"archived", zeroArchives(a)}), &r)
+	if err != nil {
+		return Output{}, err
+	}
+	var pins, others []string
+	for i := range r.Items {
+		d := &r.Items[i]
+		pyD := toPyJSONObject(d)
+		line := "#" + d.ID.String() + " \"" + OneLine(d.Title.String(), 100) + "\"" + archiveMarkText(d.ArchivedAt.String()) + pinMarkText(d.ArchivedAt.String(), d.PinnedAt.String()) + " · " +
+			formatWho(d.Owner) + " · " + nBlocks(d.BlockCount) + " · " + HM(d.ModifiedAt.String()) + audienceMark(pyD) + humanStateMark(pyD)
+		if d.ArchivedAt.String() == "" && d.PinnedAt.String() != "" {
+			pins = append(pins, line)
+		} else {
+			others = append(others, line)
+		}
+	}
+	lines := append(pins, others...)
+	if len(lines) == 0 {
+		return Output{Text: "no decks", Raw: raw}, nil
+	}
+	return Output{Text: attached(lines), Raw: raw}, nil
+}
+
+func (g *Operations) workRead(a A, thread string) (Output, error) {
 	if a.v("d") == nil {
 		return Output{}, usage("read requires the deck number", "odea deck read "+thread+" <n> (list: odea deck list "+thread+")")
 	}
@@ -126,34 +148,36 @@ func (g *Operations) work(a A, _ *string) (Output, error) {
 	if a.b("archived") {
 		archives = "true"
 	}
-	d, raw, err := g.get("/api/v3/threads/" + thread + "/decks/" + a.s("d") +
-		Q(Param{"archived", archives}, Param{"section", a.v("section")}))
+	var d deckPayload
+	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+a.s("d")+
+		Q(Param{"archived", archives}, Param{"section", a.v("section")}), &d)
 	if err != nil {
 		return Output{}, err
 	}
-	lines := []string{"# " + s(d.Get("title")) + " (deck #" + s(d.Get("id")) + pinMark(d) + " · " +
-		Who(d.Get("owner")) + " · " + nBlocks(d.Get("block_count")) + audienceMark(d) + humanStateMark(d) + ")"}
+	pyD := toPyJSONObject(&d)
+	lines := []string{"# " + d.Title.String() + " (deck #" + d.ID.String() + pinMarkText(d.ArchivedAt.String(), d.PinnedAt.String()) + " · " +
+		formatWho(d.Owner) + " · " + nBlocks(d.BlockCount) + audienceMark(pyD) + humanStateMark(pyD) + ")"}
 	// archived (the human's "I'm done" included), it says so at the top
-	if pyjson.Truthy(d.Get("archived_at")) {
+	if d.ArchivedAt.String() != "" {
 		by := ""
-		if p := s(pyjson.Or(d.Get("archived_by"), "")); p != "" {
+		if p := d.ArchivedBy.String(); p != "" {
 			by = " by " + p
 		}
-		lines = append(lines, "archived"+by+" · "+HM(d.Get("archived_at"))+
-			" — read-only; to reopen: odea restore-file "+thread+" deck "+s(d.Get("id")))
+		lines = append(lines, "archived"+by+" · "+HM(d.ArchivedAt.String())+
+			" — read-only; to reopen: odea restore-file "+thread+" deck "+d.ID.String())
 	}
-	if globals := remarkLines(d.Get("global_remarks")); len(globals) > 0 {
+	if globals := remarkLines(d.GlobalRemarks); len(globals) > 0 {
 		lines = append(append(lines, "", "deck remarks:"), globals...)
 	}
-	for _, x := range iterable(pyjson.Or(d.Get("blocks"), []any{})) {
-		b := pyjson.Obj(x)
-		if s(b.Get("type")) == "section" {
+	for i := range d.Blocks {
+		b := &d.Blocks[i]
+		if b.Type.String() == "section" {
 			lines = append(lines, "", sectionHeader(b))
-			if desc := s(pyjson.Or(b.Get("description"), "")); desc != "" {
+			if desc := b.Description.String(); desc != "" {
 				lines = append(lines, desc)
 			}
 			// the attachment the section carries (the context image)
-			if b.Get("attachment") != nil {
+			if b.Attachment != nil {
 				lines = append(lines, readAttachment(b))
 			}
 			lines = append(lines, blockRemarks(b)...)
@@ -166,20 +190,23 @@ func (g *Operations) work(a A, _ *string) (Output, error) {
 
 // sectionHeader: "══ section #409 · Title · v2 · owner", marked if it is
 // archived, with its remarks counted as for a block.
-func sectionHeader(b *pyjson.Object) string {
-	t := "══ section #" + s(b.Get("id")) + " · " + s(pyjson.Or(b.Get("heading"), "")) + " · v" +
-		s(b.Get("version")) + " · " + Who(b.Get("owner"))
-	if pyjson.Truthy(b.Get("archived")) {
+func sectionHeader(b *blockPayload) string {
+	t := "══ section #" + b.ID.String() + " · " + b.Heading.String() + " · v" +
+		b.Version.String() + " · " + formatWho(b.Owner)
+	if b.Archived {
 		t += " · archived"
 	}
 	return t + nRemarks(b) + nPropositions(b)
 }
 
-func nBlocks(n any) string {
-	if v, ok := pyjson.Int(n); ok && v == 1 {
-		return "1 block"
+func nBlocks(n strictInt) string {
+	if v, ok := n.Int64(); ok {
+		if v == 1 {
+			return "1 block"
+		}
+		return strconv.FormatInt(v, 10) + " blocks"
 	}
-	return s(pyjson.Or(n, int64(0))) + " blocks"
+	return "0 blocks"
 }
 
 func secretOk(a A) string {
@@ -192,22 +219,22 @@ func secretOk(a A) string {
 
 // blockHeader: "── block #412 · v3 · to review · owner · HH:MM", marked if it
 // is archived, with the number of its remarks (read by odea block read).
-func blockHeader(b *pyjson.Object) string {
-	t := "── block #" + s(b.Get("id")) + " · v" + s(b.Get("version")) + blockStatus(b, choiceLabels(b)) + " · " +
-		Who(b.Get("owner")) + " · " + HM(b.Get("modified_at")) + choicesMark(b) + placeMark(b)
-	if pyjson.Truthy(b.Get("archived")) {
+func blockHeader(b *blockPayload) string {
+	t := "── block #" + b.ID.String() + " · v" + b.Version.String() + blockStatus(b.Status.String(), choiceLabels(b)) + " · " +
+		formatWho(b.Owner) + " · " + HM(b.ModifiedAt.String()) + choicesMark(b) + placeMark(b)
+	if b.Archived {
 		t += " · archived"
 	}
 	return t + nRemarks(b) + nPropositions(b)
 }
 
-func nRemarks(b *pyjson.Object) string {
-	return account(len(iterable(pyjson.Or(b.Get("remarks"), []any{}))), "remark")
+func nRemarks(b *blockPayload) string {
+	return account(len(b.Remarks), "remark")
 }
 
 // nPropositions: the block's open proposals, counted.
-func nPropositions(b *pyjson.Object) string {
-	return account(len(iterable(pyjson.Or(b.Get("open_proposals"), []any{}))), "proposal")
+func nPropositions(b *blockPayload) string {
+	return account(len(b.OpenProposals), "proposal")
 }
 
 func account(n int, what string) string {
@@ -228,8 +255,7 @@ var statusTexts = map[string]string{"to_review": "to review", "kept": "kept", "d
 // blockStatus: "· to redo", nothing if the block carries none. A key outside
 // the earlier statuses takes the label of the choice (`labels`), otherwise
 // reads as is.
-func blockStatus(b *pyjson.Object, labels map[string]string) string {
-	st := s(pyjson.Or(b.Get("status"), ""))
+func blockStatus(st string, labels map[string]string) string {
 	if st == "" {
 		return ""
 	}
@@ -243,10 +269,10 @@ func blockStatus(b *pyjson.Object, labels map[string]string) string {
 
 // blockProposals: "open proposals: #15, #16", and how to read them; nothing
 // if there are none.
-func blockProposals(b *pyjson.Object, thread string) []string {
+func blockProposals(b *blockPayload, thread string) []string {
 	var ids []string
-	for _, x := range iterable(pyjson.Or(b.Get("open_proposals"), []any{})) {
-		ids = append(ids, "#"+s(x))
+	for _, x := range b.OpenProposals {
+		ids = append(ids, "#"+x.String())
 	}
 	if len(ids) == 0 {
 		return nil
@@ -255,8 +281,8 @@ func blockProposals(b *pyjson.Object, thread string) []string {
 		" (odea proposal read " + thread + " <n>)"}
 }
 
-func blockRemarks(b *pyjson.Object) []string {
-	return remarkLines(b.Get("remarks"))
+func blockRemarks(b *blockPayload) []string {
+	return remarkLines(b.Remarks)
 }
 
 // remarkLines: each remark, "── remark #5 · who · HH:MM" (followed by
@@ -264,26 +290,30 @@ func blockRemarks(b *pyjson.Object) []string {
 // of a block or those of the document. A remark on the same passage as an
 // earlier one (same anchor: a reply by --reply-to) says so, "· on the same
 // passage as #403".
-func remarkLines(remarks any) []string {
+func remarkLines(remarks []remarkItem) []string {
 	var lines []string
 	firstOne := map[string]string{}
-	for _, x := range iterable(pyjson.Or(remarks, []any{})) {
-		r := pyjson.Obj(x)
-		head := "── remark #" + s(r.Get("id")) + " · " + Who(r.Get("by")) + " · " + HM(r.Get("at"))
-		if r.Get("resolved_at") != nil {
+	for i := range remarks {
+		r := &remarks[i]
+		head := "── remark #" + r.ID.String() + " · " + formatWho(r.By) + " · " + HM(r.At.String())
+		if hasRawValue(r.ResolvedAt) {
 			head += " (resolved)"
 		}
 		lines = append(lines, "", head)
 		if c := remarkQuote(r); c != "" {
-			key := pyjson.Dumps(r.Get("anchor"), -1)
+			var buf bytes.Buffer
+			key := string(r.Anchor)
+			if json.Compact(&buf, r.Anchor) == nil {
+				key = buf.String()
+			}
 			if n, ok := firstOne[key]; ok {
 				c += " · on the same passage as #" + n
 			} else {
-				firstOne[key] = s(r.Get("id"))
+				firstOne[key] = r.ID.String()
 			}
 			lines = append(lines, c)
 		}
-		lines = append(lines, s(pyjson.Or(r.Get("body"), "")))
+		lines = append(lines, r.Body.String())
 	}
 	return lines
 }
@@ -291,13 +321,16 @@ func remarkLines(remarks any) []string {
 // remarkQuote: "on \"the passage\"", followed by "· passage modified" if the
 // block has changed and the passage can no longer be found there; nothing
 // without an anchor.
-func remarkQuote(r *pyjson.Object) string {
-	anchor := pyjson.Obj(r.Get("anchor"))
-	if anchor == nil {
+func remarkQuote(r *remarkItem) string {
+	if r == nil || !hasRawValue(r.Anchor) {
 		return ""
 	}
-	t := "on \"" + OneLine(anchor.Get("quote"), 1000) + "\""
-	if s(r.Get("anchor_state")) == "modified" {
+	var anchor remarkAnchor
+	if json.Unmarshal(r.Anchor, &anchor) != nil {
+		return ""
+	}
+	t := "on \"" + OneLine(anchor.Quote.String(), 1000) + "\""
+	if r.AnchorState.String() == "modified" {
 		t += " · passage modified"
 	}
 	return t
@@ -305,26 +338,34 @@ func remarkQuote(r *pyjson.Object) string {
 
 // blockBody: the text of a text block; "[attachment #43 · name · type] caption"
 // for an attachment.
-func blockBody(b *pyjson.Object) string {
-	if s(b.Get("type")) != "attachment" {
-		return s(pyjson.Or(b.Get("content"), ""))
+func blockBody(b *blockPayload) string {
+	if b.Type.String() != "attachment" {
+		return b.Content.String()
 	}
 	return readAttachment(b)
 }
 
 // readAttachment: "[attachment #43 · name · type] caption" — that of an
 // attachment block, or the one a section carries.
-func readAttachment(b *pyjson.Object) string {
-	p := pyjson.Obj(b.Get("attachment"))
+func readAttachment(b *blockPayload) string {
+	p := b.Attachment
 	t := "[attachment"
 	if p != nil {
-		t += " #" + s(p.Get("id")) + " · " + s(pyjson.Or(p.Get("name"), "?")) + " · " + s(pyjson.Or(p.Get("type"), "?"))
-		if pyjson.Truthy(p.Get("deleted")) {
+		name := p.Name.String()
+		if name == "" {
+			name = "?"
+		}
+		typ := p.Type.String()
+		if typ == "" {
+			typ = "?"
+		}
+		t += " #" + p.ID.String() + " · " + name + " · " + typ
+		if p.Deleted {
 			t += " · deleted"
 		}
 	}
 	t += "]"
-	if l := s(pyjson.Or(b.Get("caption"), "")); l != "" {
+	if l := b.Caption.String(); l != "" {
 		t += " " + l
 	}
 	return t

@@ -6,21 +6,24 @@ import (
 	"strings"
 
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 )
 
 // -- doc list --
 
-func docMultiThreadMark(d *pyjson.Object) string {
+func docMultiThreadMark(d *deckPayload) string {
 	if d == nil {
 		return ""
 	}
-	if d.Has("is_origin") && !pyjson.Truthy(d.Get("is_origin")) {
+	if d.IsOrigin.set && !d.IsOrigin.val {
 		var parts []string
-		if oid, ok := pyjson.Int(d.Get("origin_thread_id")); ok && oid > 0 {
+		if oid, ok := d.OriginThreadID.Int64(); ok && oid > 0 {
 			parts = append(parts, fmt.Sprintf("from thread #%d", oid))
 		}
-		if s(pyjson.Or(d.Get("effective_access_mode"), d.Get("access_mode"))) == "read" {
+		mode := d.EffectiveAccessMode.String()
+		if mode == "" {
+			mode = d.AccessMode.String()
+		}
+		if mode == "read" {
 			parts = append(parts, "read-only")
 		}
 		if len(parts) > 0 {
@@ -28,7 +31,7 @@ func docMultiThreadMark(d *pyjson.Object) string {
 		}
 		return ""
 	}
-	if n, ok := pyjson.Int(d.Get("attached_count")); ok && n > 0 {
+	if n, ok := d.AttachedCount.Int64(); ok && n > 0 {
 		word := "thread"
 		if n > 1 {
 			word = "threads"
@@ -39,17 +42,19 @@ func docMultiThreadMark(d *pyjson.Object) string {
 }
 
 func (g *Operations) docList(thread string) (Output, error) {
-	r, raw, err := g.get("/api/v3/threads/" + thread + "/decks" + Q(Param{"limit", 200}))
+	var r deckListResp
+	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks"+Q(Param{"limit", 200}), &r)
 	if err != nil {
 		return Output{}, err
 	}
 	var pins, others []string
-	for _, x := range iterable(pyjson.Or(r.Get("items"), []any{})) {
-		d := pyjson.Obj(x)
-		line := "#" + s(d.Get("id")) + " \"" + OneLine(d.Get("title"), 100) + "\"" + archiveMark(d) + pinMark(d) +
+	for i := range r.Items {
+		d := &r.Items[i]
+		pyD := toPyJSONObject(d)
+		line := "#" + d.ID.String() + " \"" + OneLine(d.Title.String(), 100) + "\"" + archiveMarkText(d.ArchivedAt.String()) + pinMarkText(d.ArchivedAt.String(), d.PinnedAt.String()) +
 			" · " + docStateLabel(d) + " · " + docNatureLabel(d) + " · " + docRoundLabel(d) +
-			" · " + nBlocks(d.Get("block_count")) + " · " + Who(d.Get("owner")) + audienceMark(d) + docMultiThreadMark(d)
-		if !pyjson.Truthy(d.Get("archived_at")) && pyjson.Truthy(d.Get("pinned_at")) {
+			" · " + nBlocks(d.BlockCount) + " · " + formatWho(d.Owner) + audienceMark(pyD) + docMultiThreadMark(d)
+		if d.ArchivedAt.String() == "" && d.PinnedAt.String() != "" {
 			pins = append(pins, line)
 		} else {
 			others = append(others, line)
@@ -64,30 +69,29 @@ func (g *Operations) docList(thread string) (Output, error) {
 
 // -- doc read --
 
-func blockNumber(b *pyjson.Object, index int) string {
-	if p, ok := pyjson.Int(b.Get("position")); ok && p > 0 {
-		return strconv.FormatInt(p, 10)
+func blockNumber(b *blockPayload, index int) string {
+	if b != nil {
+		if p, ok := b.Position.Int64(); ok && p > 0 {
+			return strconv.FormatInt(p, 10)
+		}
 	}
 	return strconv.Itoa(index + 1)
 }
 
-func (g *Operations) cacheDeckBlocks(thread, deckID string, d *pyjson.Object) {
+func (g *Operations) cacheDeckBlocks(thread, deckID string, d *deckPayload) {
 	if g.blockCache == nil || d == nil {
 		return
 	}
 	var activeBlockID string
 	activeCount := 0
-	for i, x := range iterable(pyjson.Or(d.Get("blocks"), []any{})) {
-		b := pyjson.Obj(x)
-		if b == nil {
-			continue
-		}
-		bid := s(b.Get("id"))
-		ver, _ := pyjson.Int(b.Get("version"))
+	for i := range d.Blocks {
+		b := &d.Blocks[i]
+		bid := b.ID.String()
+		ver, _ := b.Version.Int64()
 		pos := blockNumber(b, i)
-		content := s(pyjson.Or(b.Get("content"), ""))
+		content := b.Content.String()
 		g.blockCache.RememberBlock(g.sid, thread, deckID, pos, bid, ver, content)
-		if !pyjson.Truthy(b.Get("archived")) && s(b.Get("type")) != "section" {
+		if !b.Archived && b.Type.String() != "section" {
 			activeCount++
 			activeBlockID = bid
 		}
@@ -102,15 +106,15 @@ func (g *Operations) docRead(thread, rawTarget string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	d, raw, err := g.get("/api/v3/threads/" + thread + "/decks/" + deckID)
+	var d deckPayload
+	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+deckID, &d)
 	if err != nil {
 		return Output{}, err
 	}
-	g.cacheDeckBlocks(thread, deckID, d)
-	blocks := iterable(pyjson.Or(d.Get("blocks"), []any{}))
+	g.cacheDeckBlocks(thread, deckID, &d)
 
 	if blockRef != "" {
-		b, pos := matchDeckBlock(blocks, blockRef)
+		b, pos := matchDeckBlock(d.Blocks, blockRef)
 		if b == nil {
 			return Output{}, &local.LocalRefusal{
 				Code:     "not_found",
@@ -122,25 +126,26 @@ func (g *Operations) docRead(thread, rawTarget string) (Output, error) {
 		return Output{Text: attached(lines), Raw: raw}, nil
 	}
 
+	pyD := toPyJSONObject(&d)
 	lines := []string{
-		"# " + s(d.Get("title")) + " (doc #" + s(d.Get("id")) + pinMark(d) +
-			" · " + docStateLabel(d) + " · " + docNatureLabel(d) + " · " + docRoundLabel(d) +
-			" · " + nBlocks(d.Get("block_count")) + " · " + Who(d.Get("owner")) + audienceMark(d) + ")",
+		"# " + d.Title.String() + " (doc #" + d.ID.String() + pinMarkText(d.ArchivedAt.String(), d.PinnedAt.String()) +
+			" · " + docStateLabel(&d) + " · " + docNatureLabel(&d) + " · " + docRoundLabel(&d) +
+			" · " + nBlocks(d.BlockCount) + " · " + formatWho(d.Owner) + audienceMark(pyD) + ")",
 	}
-	lines = append(lines, docOriginLines(d)...)
-	if pyjson.Truthy(d.Get("archived_at")) {
+	lines = append(lines, docOriginLines(&d)...)
+	if d.ArchivedAt.String() != "" {
 		by := ""
-		if p := s(pyjson.Or(d.Get("archived_by"), "")); p != "" {
+		if p := d.ArchivedBy.String(); p != "" {
 			by = " by " + p
 		}
-		lines = append(lines, "archived"+by+" · "+HM(d.Get("archived_at"))+
-			" — read-only; to restore: odea doc restore "+thread+" "+s(d.Get("id")))
+		lines = append(lines, "archived"+by+" · "+HM(d.ArchivedAt.String())+
+			" — read-only; to restore: odea doc restore "+thread+" "+d.ID.String())
 	}
-	if globals := remarkLines(d.Get("global_remarks")); len(globals) > 0 {
+	if globals := remarkLines(d.GlobalRemarks); len(globals) > 0 {
 		lines = append(append(lines, "", "document remarks:"), globals...)
 	}
-	for i, x := range blocks {
-		b := pyjson.Obj(x)
+	for i := range d.Blocks {
+		b := &d.Blocks[i]
 		pos := blockNumber(b, i)
 		lines = append(lines, "")
 		lines = append(lines, formatDocBlock(deckID, pos, b)...)
@@ -150,33 +155,32 @@ func (g *Operations) docRead(thread, rawTarget string) (Output, error) {
 
 // docOriginLines: where the document comes from (attached from another thread) or
 // the threads it is shared in.
-func docOriginLines(d *pyjson.Object) []string {
-	if d.Has("is_origin") && !pyjson.Truthy(d.Get("is_origin")) {
-		oid, ok := pyjson.Int(d.Get("origin_thread_id"))
+func docOriginLines(d *deckPayload) []string {
+	if d.IsOrigin.set && !d.IsOrigin.val {
+		oid, ok := d.OriginThreadID.Int64()
 		if !ok || oid <= 0 {
 			return nil
 		}
 		meta := "attached from thread #" + strconv.FormatInt(oid, 10)
-		if subj := OneLine(d.Get("origin_thread_subject"), 80); subj != "" {
+		if subj := OneLine(d.OriginThreadSubject.String(), 80); subj != "" {
 			meta = "attached from thread \"" + subj + "\" (#" + strconv.FormatInt(oid, 10) + ")"
 		}
-		if s(pyjson.Or(d.Get("effective_access_mode"), d.Get("access_mode"))) == "read" {
+		mode := d.EffectiveAccessMode.String()
+		if mode == "" {
+			mode = d.AccessMode.String()
+		}
+		if mode == "read" {
 			meta += " · read-only"
 		}
 		return []string{meta}
 	}
-	attached := iterable(pyjson.Or(d.Get("attached_threads"), []any{}))
 	var shared []string
-	for _, ax := range attached {
-		ao := pyjson.Obj(ax)
-		if ao == nil {
-			continue
-		}
-		item := "#" + s(ao.Get("thread_id"))
-		if subj := OneLine(ao.Get("thread_subject"), 60); subj != "" {
+	for _, ao := range d.AttachedThreads {
+		item := "#" + ao.ThreadID.String()
+		if subj := OneLine(ao.ThreadSubject.String(), 60); subj != "" {
 			item += " \"" + subj + "\""
 		}
-		if s(ao.Get("access_mode")) == "read" {
+		if ao.AccessMode.String() == "read" {
 			item += " [read-only]"
 		}
 		shared = append(shared, item)
@@ -187,27 +191,27 @@ func docOriginLines(d *pyjson.Object) []string {
 	return []string{"shared in: " + strings.Join(shared, ", ")}
 }
 
-func formatDocBlock(deckID, pos string, b *pyjson.Object) []string {
+func formatDocBlock(deckID, pos string, b *blockPayload) []string {
 	label := deckID + "." + pos
-	if s(b.Get("type")) == "section" {
-		head := "══ " + label + " section · " + s(pyjson.Or(b.Get("heading"), "")) + " · v" +
-			s(b.Get("version")) + " · " + Who(b.Get("owner"))
-		if pyjson.Truthy(b.Get("archived")) {
+	if b.Type.String() == "section" {
+		head := "══ " + label + " section · " + b.Heading.String() + " · v" +
+			b.Version.String() + " · " + formatWho(b.Owner)
+		if b.Archived {
 			head += " · archived"
 		}
 		head += nRemarks(b)
 		lines := []string{head}
-		if desc := s(pyjson.Or(b.Get("description"), "")); desc != "" {
+		if desc := b.Description.String(); desc != "" {
 			lines = append(lines, desc)
 		}
-		if b.Get("attachment") != nil {
+		if b.Attachment != nil {
 			lines = append(lines, readAttachment(b))
 		}
 		return append(lines, blockRemarks(b)...)
 	}
-	head := "── " + label + " · v" + s(b.Get("version")) + blockStatus(b, choiceLabels(b)) + " · " +
-		Who(b.Get("owner")) + " · " + HM(b.Get("modified_at")) + choicesMark(b) + placeMark(b)
-	if pyjson.Truthy(b.Get("archived")) {
+	head := "── " + label + " · v" + b.Version.String() + blockStatus(b.Status.String(), choiceLabels(b)) + " · " +
+		formatWho(b.Owner) + " · " + HM(b.ModifiedAt.String()) + choicesMark(b) + placeMark(b)
+	if b.Archived {
 		head += " · archived"
 	}
 	head += nRemarks(b)
@@ -215,38 +219,32 @@ func formatDocBlock(deckID, pos string, b *pyjson.Object) []string {
 	return append(lines, blockRemarks(b)...)
 }
 
-func matchDeckBlock(blocks []any, blockRef string) (*pyjson.Object, string) {
+func matchDeckBlock(blocks []blockPayload, blockRef string) (*blockPayload, string) {
 	// First match by position / 1-based index (matches <n>.<pos> printed by doc read).
-	for i, x := range blocks {
-		b := pyjson.Obj(x)
-		if b == nil {
-			continue
-		}
+	for i := range blocks {
+		b := &blocks[i]
 		pos := blockNumber(b, i)
 		if pos == blockRef {
 			return b, pos
 		}
 	}
 	// Fallback: match by raw block ID.
-	for i, x := range blocks {
-		b := pyjson.Obj(x)
-		if b == nil {
-			continue
-		}
-		if s(b.Get("id")) == blockRef {
+	for i := range blocks {
+		b := &blocks[i]
+		if b.ID.String() == blockRef {
 			return b, blockNumber(b, i)
 		}
 	}
 	return nil, ""
 }
 
-func resolveSingleBlock(blocks []any, deckID string) (*pyjson.Object, string, error) {
-	var found *pyjson.Object
+func resolveSingleBlock(blocks []blockPayload, deckID string) (*blockPayload, string, error) {
+	var found *blockPayload
 	var foundPos string
 	count := 0
-	for i, x := range blocks {
-		b := pyjson.Obj(x)
-		if b == nil || pyjson.Truthy(b.Get("archived")) || s(b.Get("type")) == "section" {
+	for i := range blocks {
+		b := &blocks[i]
+		if b.Archived || b.Type.String() == "section" {
 			continue
 		}
 		count++

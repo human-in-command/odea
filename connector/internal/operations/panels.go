@@ -7,8 +7,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"odea/connector/internal/pyjson"
 )
 
 // panelSummaryMax bounds the summary printed after a write.
@@ -22,9 +20,9 @@ type panelDeposit struct {
 	section string
 	text    string // its title included; "" without text
 	files   []preReadFile
-	choices []any // nil without choices
-	each    bool  // one panel per file, instead of one panel for all
-	beside  bool  // one panel: beside the previous one; several: side by side
+	choices []docChoice // nil without choices
+	each    bool        // one panel per file, instead of one panel for all
+	beside  bool        // one panel: beside the previous one; several: side by side
 }
 
 func (p panelDeposit) empty() bool {
@@ -38,7 +36,7 @@ func (p panelDeposit) contents() int {
 
 // panelChoices reads --choices: given tells whether the option is there, and a
 // nil list then means that the panel has no choice ("none").
-func panelChoices(a A) (choices []any, given bool, err error) {
+func panelChoices(a A) (choices []docChoice, given bool, err error) {
 	if a.v("choices") == nil {
 		return nil, false, nil
 	}
@@ -58,7 +56,7 @@ func readPanelDeposit(a A, text *string, again string) (panelDeposit, error) {
 	if text != nil && strings.TrimSpace(*text) != "" {
 		p.text = *text
 	}
-	files := len(pyjson.List(a.v("file")))
+	files := len(stringSliceArg(a.v("file")))
 	title := OneLine(a.s("title"), 200)
 	each := a.b("each")
 	p.each = each
@@ -126,50 +124,51 @@ type depositedPanels struct {
 func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (depositedPanels, error) {
 	var d depositedPanels
 	base := "/api/v3/threads/" + thread + "/decks/" + docID
-	note := func(round any) {
-		if rv, ok := pyjson.Int(round); ok && rv > 0 {
+	note := func(round strictInt) {
+		if rv, ok := round.Int64(); ok && rv > 0 {
 			d.round = rv
 		}
 	}
-	remember := func(b *pyjson.Object, content string) string {
+	remember := func(b *blockPayload, content string) string {
 		pos := blockNumber(b, 0)
-		d.lastID = s(b.Get("id"))
+		d.lastID = b.ID.String()
 		if g.blockCache != nil {
-			ver, _ := pyjson.Int(b.Get("version"))
+			ver, _ := b.Version.Int64()
 			g.blockCache.RememberBlock(g.sid, thread, docID, pos, d.lastID, ver, content)
 		}
 		return docID + "." + pos
 	}
 	if p.section != "" {
-		br, raw, err := g.sending("POST", base+"/blocks", pyjson.O("type", "section", "content", "## "+p.section))
+		var br blockPayload
+		raw, err := g.sendTyped("POST", base+"/blocks", blockAddRequest{Type: "section", Content: "## " + p.section}, &br)
 		if err != nil {
 			return d, err
 		}
 		d.raw = raw
-		note(br.Get("round"))
+		note(br.Round)
 		d.labels = append(d.labels, "section \""+OneLine(p.section, 60)+"\"")
 	}
 	opening := "" // the block that opens the panel, once there
 	if p.text != "" {
-		body := pyjson.O("type", "text", "content", p.text)
-		if p.choices != nil {
-			body.Set("choices", p.choices)
+		body := blockAddRequest{
+			Type:    "text",
+			Content: p.text,
+			Choices: p.choices,
+			Beside:  p.beside,
 		}
-		if p.beside {
-			body.Set("beside", true)
-		}
-		br, raw, err := g.sending("POST", base+"/blocks", body)
+		var br blockPayload
+		raw, err := g.sendTyped("POST", base+"/blocks", body, &br)
 		if err != nil {
 			return d, err
 		}
 		d.raw = raw
-		note(br.Get("round"))
-		d.labels = append(d.labels, remember(br, p.text))
+		note(br.Round)
+		d.labels = append(d.labels, remember(&br, p.text))
 		opening = d.lastID
 	}
 	var choices any
 	if p.choices != nil {
-		choices = pyjson.Dumps(p.choices, -1)
+		choices = marshalChoicesWire(p.choices)
 	}
 	for i, f := range p.files {
 		var caption, beside, panel any
@@ -190,13 +189,13 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 			return d, err
 		}
 		d.raw = raw
-		o, err := obj(raw)
-		if err != nil {
+		var o blockFileResp
+		if err := decodeJSONValue(raw, &o); err != nil {
 			continue
 		}
-		note(o.Get("round"))
-		if b := pyjson.Obj(o.Get("block")); b != nil {
-			d.labels = append(d.labels, remember(b, "")+" ("+f.name+")")
+		note(o.Round)
+		if o.Block != nil {
+			d.labels = append(d.labels, remember(o.Block, "")+" ("+f.name+")")
 			if !p.each && opening == "" {
 				opening = d.lastID
 			}
@@ -218,80 +217,63 @@ func (g *Operations) rememberOnlyBlock(thread, docID string, d depositedPanels) 
 // seenByHuman appends to the line of a write what the human will see of the
 // deck. The write is already done: a failed reading only says where to look.
 func (g *Operations) seenByHuman(line, thread, docID string, full bool) string {
-	d, _, err := g.get("/api/v3/threads/" + thread + "/decks/" + docID)
-	if err != nil || d == nil || d.Get("blocks") == nil {
+	var d deckPayload
+	_, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+docID, &d)
+	if err != nil || d.Blocks == nil {
 		return line + "\nWhat the human will see: odea doc " + thread + " " + docID
 	}
 	limit := panelSummaryMax
 	if full {
 		limit = 0
 	}
-	return line + "\n" + attached(panelSummary(d, thread, limit))
+	return line + "\n" + attached(panelSummary(&d, thread, limit))
 }
 
 // panelSummary: what the human will see of a deck, panel by panel: what each
 // one holds (a "+" line for each content beyond the first), its choices and its place,
 // and how many decisions the deck asks. Beyond `limit` lines (0: no limit), the last ones.
-func panelSummary(d *pyjson.Object, thread string, limit int) []string {
-	docID := s(d.Get("id"))
+func panelSummary(d *deckPayload, thread string, limit int) []string {
+	docID := d.ID.String()
 	var lines []string
 	decisions := 0
 	previous := "" // the panel before, "" at the top of a deck or a chapter
-	for i, x := range iterable(pyjson.Or(d.Get("blocks"), []any{})) {
-		b := pyjson.Obj(x)
-		if b == nil || pyjson.Truthy(b.Get("archived")) {
+	for i := range d.Blocks {
+		b := &d.Blocks[i]
+		if b.Archived {
 			continue
 		}
-		if s(b.Get("type")) == "section" {
-			lines = append(lines, "  "+OneLine(b.Get("heading"), 80))
+		if b.Type.String() == "section" {
+			lines = append(lines, "  "+OneLine(b.Heading.String(), 80))
 			previous = ""
 			continue
 		}
-		if pyjson.Truthy(b.Get("heading_only")) {
-			lines = append(lines, "  "+OneLine(firstLine(s(b.Get("content"))), 80))
+		if b.HeadingOnly {
+			lines = append(lines, "  "+OneLine(firstLine(b.Content.String()), 80))
 			previous = ""
 			continue
 		}
 		label := docID + "." + blockNumber(b, i)
-		if b.Get("panel") != nil {
+		if hasRawValue(b.Panel) {
 			lines = append(lines, "    + "+label+"  "+panelContent(b))
 			continue
 		}
 		line := "  " + label + "  " + panelContent(b)
-		choices := iterable(pyjson.Or(b.Get("choices"), []any{}))
-		if len(choices) == 0 {
+		if len(b.Choices) == 0 {
 			line += " · no choices"
 		} else {
 			decisions++
-			line += " · choices: " + choiceList(choices)
-			if st := s(pyjson.Or(b.Get("status"), "")); st != "" && st != "to_review" {
+			line += " · choices: " + choiceList(b.Choices)
+			if st := b.Status.String(); st != "" && st != "to_review" {
 				line += " · decided: " + decidedLabel(b, st)
 			}
 		}
-		if previous != "" && pyjson.Truthy(b.Get("beside")) {
+		if previous != "" && b.Beside {
 			line += " · beside " + previous
 		}
 		previous = label
 		lines = append(lines, line)
 	}
-	head := "What the human will see"
-	if s(d.Get("audience")) == "agents" {
-		head = "For agents, not for the human"
-	}
-	head += " · \"" + OneLine(d.Get("title"), 80) + "\" · "
-	if docStateLabel(d) == "draft" {
-		head += "draft, not delivered"
-	} else {
-		head += "delivered"
-	}
-	switch decisions {
-	case 0:
-		head += " · no decision asked"
-	case 1:
-		head += " · 1 decision"
-	default:
-		head += " · " + strconv.Itoa(decisions) + " decisions"
-	}
+	head := panelSummaryHeader(d, decisions)
 	if len(lines) == 0 {
 		lines = []string{"  (no panel yet)"}
 	}
@@ -302,6 +284,27 @@ func panelSummary(d *pyjson.Object, thread string, limit int) []string {
 	return append([]string{head}, lines...)
 }
 
+func panelSummaryHeader(d *deckPayload, decisions int) string {
+	head := "What the human will see"
+	if d.Audience.String() == "agents" {
+		head = "For agents, not for the human"
+	}
+	head += " · \"" + OneLine(d.Title.String(), 80) + "\" · "
+	if docStateLabel(d) == "draft" {
+		head += "draft, not delivered"
+	} else {
+		head += "delivered"
+	}
+	switch decisions {
+	case 0:
+		return head + " · no decision asked"
+	case 1:
+		return head + " · 1 decision"
+	default:
+		return head + " · " + strconv.Itoa(decisions) + " decisions"
+	}
+}
+
 // firstLine: the first line of a text that says something, without the hashes
 // of a title.
 func firstLine(text string) string {
@@ -310,29 +313,35 @@ func firstLine(text string) string {
 }
 
 // panelContent: `text "first words…"`, `image a.png "caption"`, `file a.pdf`.
-func panelContent(b *pyjson.Object) string {
-	if s(b.Get("type")) != "attachment" {
-		return "text \"" + OneLine(firstLine(s(pyjson.Or(b.Get("content"), ""))), 60) + "\""
+func panelContent(b *blockPayload) string {
+	if b.Type.String() != "attachment" {
+		return "text \"" + OneLine(firstLine(b.Content.String()), 60) + "\""
 	}
-	p := pyjson.Obj(orElse(b.Get("attachment")))
-	name, kind := s(pyjson.Or(p.Get("name"), "?")), "file"
-	if strings.HasPrefix(s(pyjson.Or(p.Get("type"), "")), "image/") {
+	var name, attType string
+	if b.Attachment != nil {
+		name = b.Attachment.Name.String()
+		attType = b.Attachment.Type.String()
+	}
+	if name == "" {
+		name = "?"
+	}
+	kind := "file"
+	if strings.HasPrefix(attType, "image/") {
 		kind = "image"
 	}
 	out := kind + " " + filepath.Base(name)
-	if c := OneLine(b.Get("caption"), 60); c != "" {
+	if c := OneLine(b.Caption.String(), 60); c != "" {
 		out += " \"" + c + "\""
 	}
 	return out
 }
 
 // choiceList: "Keep | Redo*", as --choices takes them.
-func choiceList(choices []any) string {
+func choiceList(choices []docChoiceResp) string {
 	var l []string
-	for _, x := range choices {
-		c := pyjson.Obj(x)
-		label := s(c.Get("label"))
-		if pyjson.Truthy(c.Get("resume")) {
+	for _, c := range choices {
+		label := c.Label.String()
+		if c.Resume {
 			label += "*"
 		}
 		l = append(l, label)
@@ -340,10 +349,10 @@ func choiceList(choices []any) string {
 	return strings.Join(l, " | ")
 }
 
-func decidedLabel(b *pyjson.Object, status string) string {
-	for _, x := range iterable(pyjson.Or(b.Get("choices"), []any{})) {
-		if c := pyjson.Obj(x); s(c.Get("key")) == status {
-			return s(c.Get("label"))
+func decidedLabel(b *blockPayload, status string) string {
+	for _, c := range b.Choices {
+		if c.Key.String() == status {
+			return c.Label.String()
 		}
 	}
 	return status
@@ -351,19 +360,19 @@ func decidedLabel(b *pyjson.Object, status string) string {
 
 // choicesMark: " · choices: Keep | Redo*" on the line of a block, nothing
 // without choices.
-func choicesMark(b *pyjson.Object) string {
-	if choices := iterable(pyjson.Or(b.Get("choices"), []any{})); len(choices) > 0 {
-		return " · choices: " + choiceList(choices)
+func choicesMark(b *blockPayload) string {
+	if len(b.Choices) > 0 {
+		return " · choices: " + choiceList(b.Choices)
 	}
 	return ""
 }
 
 // placeMark: where a block stands: in the panel above it, or beside it.
-func placeMark(b *pyjson.Object) string {
-	if b.Get("panel") != nil {
+func placeMark(b *blockPayload) string {
+	if hasRawValue(b.Panel) {
 		return " · in the panel above"
 	}
-	if pyjson.Truthy(b.Get("beside")) {
+	if b.Beside {
 		return " · beside"
 	}
 	return ""
@@ -371,11 +380,10 @@ func placeMark(b *pyjson.Object) string {
 
 // choiceLabels: the key of each choice of a block to its label, in lowercase
 // like the earlier statuses ("kept").
-func choiceLabels(b *pyjson.Object) map[string]string {
+func choiceLabels(b *blockPayload) map[string]string {
 	m := map[string]string{}
-	for _, x := range iterable(pyjson.Or(b.Get("choices"), []any{})) {
-		c := pyjson.Obj(x)
-		m[s(c.Get("key"))] = strings.ToLower(s(c.Get("label")))
+	for _, c := range b.Choices {
+		m[c.Key.String()] = strings.ToLower(c.Label.String())
 	}
 	return m
 }

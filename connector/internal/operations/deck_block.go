@@ -8,8 +8,34 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/grammar"
-	"odea/connector/internal/pyjson"
 )
+
+type blockMoveRequest struct {
+	Version    int64 `json:"version"`
+	After      int64 `json:"after"`
+	WithBlocks bool  `json:"with_blocks,omitempty"`
+}
+
+type blockAddRequest struct {
+	Type       string      `json:"type"`
+	Content    string      `json:"content,omitempty"`
+	Attachment *int64      `json:"attachment,omitempty"`
+	Caption    *string     `json:"caption,omitempty"`
+	Choices    []docChoice `json:"choices,omitempty"`
+	Beside     bool        `json:"beside,omitempty"`
+	After      *int64      `json:"after,omitempty"`
+	Confirm    bool        `json:"confirm,omitempty"`
+}
+
+type blockRemarkAnchor struct {
+	Quote string `json:"quote"`
+}
+
+type blockRemarkRequest struct {
+	Body     string             `json:"body"`
+	Anchor   *blockRemarkAnchor `json:"anchor,omitempty"`
+	ReplyRef *int64             `json:"reply_ref,omitempty"`
+}
 
 // -- block --
 
@@ -30,12 +56,13 @@ func (g *Operations) block(a A, text *string) (Output, error) {
 	if action == "propose" {
 		return g.blockPropose(a, text)
 	}
-	if a.v("version") == nil {
+	ver, hasVer := int64Arg(a.v("version"))
+	if !hasVer {
 		return Output{}, usage(action+" requires the read version (--version)",
 			"odea block read "+thread+" "+n+" gives the current version; if someone writes in the meantime, Odea refuses (stale_version): re-read, carry over, resend")
 	}
 	path := "/api/v3/threads/" + thread + "/blocks/" + n
-	body := pyjson.O("version", a.v("version"))
+	var body any = versionRequest{Version: ver}
 	method := "POST"
 	switch action {
 	case "edit":
@@ -47,39 +74,42 @@ func (g *Operations) block(a A, text *string) (Output, error) {
 				"odea block edit "+thread+" "+n+" --version 3 <<'EOF' … EOF (text block); --caption \"…\" (attachment block, empty clears it)")
 		}
 		method = "PATCH"
+		editBody := blockEditRequest{Version: ver}
 		if hasText {
-			body.Set("content", *text)
+			t := *text
+			editBody.Content = &t
 		} else {
-			body.Set("caption", a.v("caption"))
+			c := a.s("caption")
+			editBody.Caption = &c
 		}
+		body = editBody
 		path += secretOk(a)
 	case "move":
-		if a.v("after") == nil {
+		after, ok := int64Arg(a.v("after"))
+		if !ok {
 			return Output{}, usage("move requires a target: --after <block>, or --after 0 for the top",
 				"odea block move "+thread+" "+n+" --after 409 --version 3")
 		}
-		body.Set("after", a.v("after"))
-		if a.b("with_blocks") {
-			body.Set("with_blocks", true)
-		}
+		body = blockMoveRequest{Version: ver, After: after, WithBlocks: a.b("with_blocks")}
 		path += "/move"
 	case "archive":
 		path += "/archive"
 	case "restore":
 		path += "/restore"
 	}
-	r, raw, err := g.sending(method, path, body)
+	var r blockPayload
+	raw, err := g.sendTyped(method, path, body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	t := "ok block #" + s(r.Get("id")) + " v" + s(r.Get("version"))
+	t := "ok block #" + r.ID.String() + " v" + r.Version.String()
 	switch action {
 	case "move":
-		t += " · position " + s(r.Get("position"))
+		t += " · position " + r.Position.String()
 	case "archive":
-		t = "ok block #" + s(r.Get("id")) + " archived (v" + s(r.Get("version")) + ")"
+		t = "ok block #" + r.ID.String() + " archived (v" + r.Version.String() + ")"
 	case "restore":
-		t = "ok block #" + s(r.Get("id")) + " restored (v" + s(r.Get("version")) + ")"
+		t = "ok block #" + r.ID.String() + " restored (v" + r.Version.String() + ")"
 	}
 	return Output{Text: t + " · thread " + thread, Raw: raw}, nil
 }
@@ -110,32 +140,33 @@ func (g *Operations) blockAdd(a A, text *string) (Output, error) {
 		return Output{}, err
 	}
 	if choices != nil {
-		body.Set("choices", choices)
+		body.Choices = choices
 	}
 	if a.b("beside") {
-		body.Set("beside", true)
+		body.Beside = true
 	}
-	if a.v("after") != nil {
-		body.Set("after", a.v("after"))
+	if after, ok := int64Arg(a.v("after")); ok {
+		body.After = &after
 	}
 	// add anyway to an already decided review deck.
 	if a.b("confirm") {
-		body.Set("confirm", true)
+		body.Confirm = true
 	}
-	r, raw, err := g.sending("POST", "/api/v3/threads/"+thread+"/decks/"+doc+"/blocks"+secretOk(a), body)
+	var r blockPayload
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks/"+doc+"/blocks"+secretOk(a), body, &r)
 	if err != nil {
 		return Output{}, err
 	}
 	what := "block"
-	if s(r.Get("type")) == "section" {
+	if r.Type.String() == "section" {
 		what = "section"
 	}
-	return Output{Text: "ok " + what + " #" + s(r.Get("id")) + " v" + s(r.Get("version")) + " · deck #" +
-		s(r.Get("document_id")) + " · position " + s(r.Get("position")) + " · thread " + thread, Raw: raw}, nil
+	return Output{Text: "ok " + what + " #" + r.ID.String() + " v" + r.Version.String() + " · deck #" +
+		r.DocumentID.String() + " · position " + r.Position.String() + " · thread " + thread, Raw: raw}, nil
 }
 
 // checkBlockAddOptions: the options a section does not take.
-func checkBlockAddOptions(a A, thread, doc string, section bool, choices []any) error {
+func checkBlockAddOptions(a A, thread, doc string, section bool, choices []docChoice) error {
 	if section && choices != nil {
 		return usage("a section asks no decision: --choices goes on a block below it",
 			"odea block add "+thread+" "+doc+" --file screenshot.png --choices \"Keep|Redo*\"")
@@ -149,7 +180,7 @@ func checkBlockAddOptions(a A, thread, doc string, section bool, choices []any) 
 
 // blockAddBody: the body of the block or section to add. A section carrying a file is
 // filed at once (fileSection): its output comes back as `early`.
-func (g *Operations) blockAddBody(a A, thread, doc string, text *string, section bool) (body *pyjson.Object, early *Output, err error) {
+func (g *Operations) blockAddBody(a A, thread, doc string, text *string, section bool) (body *blockAddRequest, early *Output, err error) {
 	hasText := text != nil && *text != ""
 	switch {
 	case section:
@@ -161,7 +192,7 @@ func (g *Operations) blockAddBody(a A, thread, doc string, text *string, section
 		if hasText {
 			contents += "\n\n" + strings.TrimSpace(*text)
 		}
-		body = pyjson.O("type", "section", "content", contents)
+		body = &blockAddRequest{Type: "section", Content: contents}
 		// the context image — the file attached to the thread, then the
 		// section that carries it (displayed next to its text, without a
 		// decision, outside the counter).
@@ -169,18 +200,21 @@ func (g *Operations) blockAddBody(a A, thread, doc string, text *string, section
 			out, err := g.fileSection(a, thread, doc, body)
 			return nil, &out, err
 		}
-		if a.v("attachment") != nil {
-			body.Set("attachment", a.v("attachment"))
+		if attID, ok := int64Arg(a.v("attachment")); ok {
+			body.Attachment = &attID
 		}
 		if a.v("caption") != nil {
-			body.Set("caption", a.v("caption"))
+			c := a.s("caption")
+			body.Caption = &c
 		}
 	case hasText && a.v("attachment") == nil:
-		body = pyjson.O("type", "text", "content", *text)
+		body = &blockAddRequest{Type: "text", Content: *text}
 	case !hasText && a.v("attachment") != nil:
-		body = pyjson.O("type", "attachment", "attachment", a.v("attachment"))
+		attID, _ := int64Arg(a.v("attachment"))
+		body = &blockAddRequest{Type: "attachment", Attachment: &attID}
 		if a.v("caption") != nil {
-			body.Set("caption", a.v("caption"))
+			c := a.s("caption")
+			body.Caption = &c
 		}
 	default:
 		return nil, nil, usage("add requires text (standard input), --file or --attachment, one of the three",
@@ -193,7 +227,7 @@ func (g *Operations) blockAddBody(a A, thread, doc string, text *string, section
 // (same route as odea attach) — then the section that carries it. A
 // refused attachment does not open the section; a refused section leaves the
 // attachment: the output says so, with its number to resume (--attachment n).
-func (g *Operations) fileSection(a A, thread, doc string, body *pyjson.Object) (Output, error) {
+func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest) (Output, error) {
 	if g.depositFile == nil {
 		return Output{}, &OperationError{"DepotIndisponible"}
 	}
@@ -211,44 +245,62 @@ func (g *Operations) fileSection(a A, thread, doc string, body *pyjson.Object) (
 	if err != nil {
 		return Output{}, err
 	}
-	po, err := obj(pr)
-	if err != nil {
+	var po uploadAttachmentResp
+	if err := decodeJSONValue(pr, &po); err != nil {
 		return Output{}, err
 	}
-	attachment := pyjson.Obj(orElse(po.Get("attachment")))
-	body.Set("attachment", attachment.Get("id"))
-	if a.v("caption") != nil {
-		body.Set("caption", a.v("caption"))
+	var attIDStr, attName string
+	if po.Attachment != nil {
+		if id, ok := po.Attachment.ID.Int64(); ok {
+			body.Attachment = &id
+		}
+		attIDStr = po.Attachment.ID.String()
+		attName = po.Attachment.Name.String()
 	}
-	if a.v("after") != nil {
-		body.Set("after", a.v("after"))
+	if a.v("caption") != nil {
+		c := a.s("caption")
+		body.Caption = &c
+	}
+	if after, ok := int64Arg(a.v("after")); ok {
+		body.After = &after
 	}
 	if a.b("confirm") {
-		body.Set("confirm", true)
+		body.Confirm = true
 	}
-	r, _, err := g.sending("POST", "/api/v3/threads/"+thread+"/decks/"+doc+"/blocks"+secretOk(a), body)
+	var r blockPayload
+	rawSection, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks/"+doc+"/blocks"+secretOk(a), body, &r)
 	if err != nil {
 		var ra *api.Refusal
 		if errors.As(err, &ra) {
-			return Output{Text: "attachment #" + s(attachment.Get("id")) + " " + s(attachment.Get("name")) + " attached to thread " + thread +
+			return Output{Text: "attachment #" + attIDStr + " " + attName + " attached to thread " + thread +
 				"; the section was not created:\n" + AgoraRefusal(ra) + Hint(ra, a) +
-				"\n— resume: odea block add " + thread + " " + doc + " --section \"…\" --attachment " + s(attachment.Get("id")),
-				Raw: pyjson.O("piece", pr), Code: grammar.REFUSAL}, nil
+				"\n— resume: odea block add " + thread + " " + doc + " --section \"…\" --attachment " + attIDStr,
+				Raw: struct {
+					Piece any `json:"piece"`
+				}{Piece: pr}, Code: grammar.REFUSAL}, nil
 		}
 		return Output{}, err
 	}
-	p := pyjson.Obj(orElse(r.Get("attachment")))
-	size, _ := pyjson.IntValue(p.Get("size"))
-	return Output{Text: "ok section #" + s(r.Get("id")) + " v" + s(r.Get("version")) + " · file #" +
-		s(p.Get("id")) + " " + s(p.Get("name")) + " · " + readableSize(size) + " · deck #" +
-		s(r.Get("document_id")) + " · position " + s(r.Get("position")) + " · thread " + thread,
-		Raw: pyjson.O("piece", pr, "section", r)}, nil
+	var pID, pName string
+	var size int
+	if r.Attachment != nil {
+		pID = r.Attachment.ID.String()
+		pName = r.Attachment.Name.String()
+		size, _ = r.Attachment.Size.Int()
+	}
+	return Output{Text: "ok section #" + r.ID.String() + " v" + r.Version.String() + " · file #" +
+		pID + " " + pName + " · " + readableSize(size) + " · deck #" +
+		r.DocumentID.String() + " · position " + r.Position.String() + " · thread " + thread,
+		Raw: struct {
+			Piece   any `json:"piece"`
+			Section any `json:"section"`
+		}{Piece: pr, Section: rawSection}}, nil
 }
 
 // blockFile: the file read by the connector, dropped directly in the
 // document (an attachment without a carrier message, and its block); the
 // thread receives a grouped line that wakes nobody.
-func (g *Operations) blockFile(a A, choices []any) (Output, error) {
+func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 	if g.depositFile == nil {
 		return Output{}, &OperationError{"DepotIndisponible"}
 	}
@@ -262,7 +314,7 @@ func (g *Operations) blockFile(a A, choices []any) (Output, error) {
 		beside = "true"
 	}
 	if choices != nil {
-		wireChoices = pyjson.Dumps(choices, -1)
+		wireChoices = marshalChoicesWire(choices)
 	}
 	if a.b("secret_ok") {
 		secret = "true"
@@ -270,30 +322,40 @@ func (g *Operations) blockFile(a A, choices []any) (Output, error) {
 	if a.b("confirm") {
 		confirm = "true"
 	}
-	r, err := g.depositFile("/api/v3/threads/"+thread+"/decks/"+doc+"/files"+Q(Param{"name", filepath.Base(path)},
+	raw, err := g.depositFile("/api/v3/threads/"+thread+"/decks/"+doc+"/files"+Q(Param{"name", filepath.Base(path)},
 		Param{"caption", a.v("caption")}, Param{"after", a.v("after")}, Param{"choices", wireChoices}, Param{"beside", beside},
 		Param{"allow_secret_like", secret}, Param{"confirm", confirm}), bytesList)
 	if err != nil {
 		return Output{}, err
 	}
-	o, err := obj(r)
-	if err != nil {
+	var o blockFileResp
+	if err := decodeJSONValue(raw, &o); err != nil {
 		return Output{}, err
 	}
-	b, l := pyjson.Obj(orElse(o.Get("block"))), pyjson.Obj(orElse(o.Get("line")))
-	p := pyjson.Obj(orElse(b.Get("attachment")))
-	size, _ := pyjson.IntValue(p.Get("size"))
-	t := "ok block #" + s(b.Get("id")) + " v" + s(b.Get("version")) + " · file #" + s(p.Get("id")) + " " +
-		s(p.Get("name")) + " · " + readableSize(size) + " · deck #" + s(b.Get("document_id")) +
-		" · position " + s(b.Get("position")) + " · thread " + thread
-	if id := l.Get("id"); id != nil {
-		t += " (thread line #" + s(id)
-		if pyjson.Truthy(l.Get("grouped")) {
+	var bID, bVer, bDocID, bPos, pID, pName string
+	var size int
+	if o.Block != nil {
+		bID = o.Block.ID.String()
+		bVer = o.Block.Version.String()
+		bDocID = o.Block.DocumentID.String()
+		bPos = o.Block.Position.String()
+		if o.Block.Attachment != nil {
+			pID = o.Block.Attachment.ID.String()
+			pName = o.Block.Attachment.Name.String()
+			size, _ = o.Block.Attachment.Size.Int()
+		}
+	}
+	t := "ok block #" + bID + " v" + bVer + " · file #" + pID + " " +
+		pName + " · " + readableSize(size) + " · deck #" + bDocID +
+		" · position " + bPos + " · thread " + thread
+	if o.Line != nil && o.Line.ID.String() != "" {
+		t += " (thread line #" + o.Line.ID.String()
+		if o.Line.Grouped {
 			t += ", grouped"
 		}
 		t += ")"
 	}
-	return Output{Text: t, Raw: r}, nil
+	return Output{Text: t, Raw: raw}, nil
 }
 
 func (g *Operations) blockRemark(a A, text *string) (Output, error) {
@@ -302,35 +364,40 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 		return Output{}, usage("remark requires text (standard input)",
 			"odea block remark "+thread+" "+n+" <<'EOF' … EOF")
 	}
-	body := pyjson.O("body", *text)
+	body := blockRemarkRequest{Body: *text}
 	if a.v("quote") != nil {
-		body.Set("anchor", pyjson.O("quote", a.v("quote")))
+		body.Anchor = &blockRemarkAnchor{Quote: a.s("quote")}
 	}
-	if a.v("reply_to") != nil {
-		body.Set("reply_ref", a.v("reply_to"))
+	if rt, ok := int64Arg(a.v("reply_to")); ok {
+		body.ReplyRef = &rt
 	}
-	r, raw, err := g.sending("POST", "/api/v3/threads/"+thread+"/blocks/"+n+"/remarks"+secretOk(a), body)
+	var r blockRemarkResp
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/blocks/"+n+"/remarks"+secretOk(a), body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	t := "ok remark #" + s(pyjson.Obj(r.Get("remark")).Get("id")) + " on block #" + s(r.Get("block_id"))
+	var remID string
+	if r.Remark != nil {
+		remID = r.Remark.ID.String()
+	}
+	t := "ok remark #" + remID + " on block #" + r.BlockID.String()
 	if a.v("quote") != nil {
 		t += " (passage quoted)"
 	}
-	if a.v("reply_to") != nil && pyjson.Truthy(r.Get("anchor_resumed")) {
-		t += " (reply to #" + s(a.v("reply_to")) + ", on its passage)"
+	if a.v("reply_to") != nil && r.AnchorResumed {
+		t += " (reply to #" + argString(a.v("reply_to")) + ", on its passage)"
 	}
-	if who := s(pyjson.Or(r.Get("woken"), "")); who != "" {
+	if who := r.Woken.String(); who != "" {
 		t += " · " + who + " notified"
 	}
 	t += " · thread " + thread
 	// the targeted remark without an anchor, then the server's neutral
 	// reminder.
-	if a.v("reply_to") != nil && !pyjson.Truthy(r.Get("anchor_resumed")) {
-		t += "\n#" + s(a.v("reply_to")) + " does not quote a passage: reply without anchor"
+	if a.v("reply_to") != nil && !r.AnchorResumed {
+		t += "\n#" + argString(a.v("reply_to")) + " does not quote a passage: reply without anchor"
 	}
-	if rp := pyjson.Obj(r.Get("reminder")); rp != nil {
-		t += "\nreminder: " + s(rp.Get("text"))
+	if r.Reminder != nil {
+		t += "\nreminder: " + r.Reminder.Text.String()
 	}
 	return Output{Text: t, Raw: raw}, nil
 }
@@ -343,7 +410,8 @@ func (g *Operations) blockResolve(a A, action string) (Output, error) {
 	if action == "reopen" {
 		route = "reopen"
 	}
-	r, raw, err := g.sending("POST", "/api/v3/threads/"+thread+"/remarks/"+n+"/"+route, nil)
+	var r blockRemarkResp
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/remarks/"+n+"/"+route, nil, &r)
 	if err != nil {
 		return Output{}, err
 	}
@@ -351,8 +419,12 @@ func (g *Operations) blockResolve(a A, action string) (Output, error) {
 	if action == "reopen" {
 		done, already = "reopened", "open"
 	}
-	t := "ok remark #" + s(pyjson.Obj(r.Get("remark")).Get("id")) + " " + done
-	if pyjson.Truthy(r.Get("already")) {
+	var remID string
+	if r.Remark != nil {
+		remID = r.Remark.ID.String()
+	}
+	t := "ok remark #" + remID + " " + done
+	if r.Already {
 		t = "remark #" + n + " already " + already + ": nothing changed"
 	}
 	return Output{Text: t + " · thread " + thread, Raw: raw}, nil
@@ -361,41 +433,54 @@ func (g *Operations) blockResolve(a A, action string) (Output, error) {
 func (g *Operations) blockRead(a A) (Output, error) {
 	path := "/api/v3/threads/" + a.s("thread") + "/blocks/" + a.s("n")
 	if !a.b("versions") {
-		b, raw, err := g.get(path)
+		var b blockPayload
+		raw, err := g.getTyped(path, &b)
 		if err != nil {
 			return Output{}, err
 		}
-		lines := append([]string{blockHead(b), blockBody(b)}, blockRemarks(b)...)
-		lines = append(lines, blockProposals(b, a.s("thread"))...)
+		lines := append([]string{blockHead(&b), blockBody(&b)}, blockRemarks(&b)...)
+		lines = append(lines, blockProposals(&b, a.s("thread"))...)
 		return Output{Text: attached(lines), Raw: raw}, nil
 	}
-	r, raw, err := g.get(path + "/versions")
+	var r blockVersionsResp
+	raw, err := g.getTyped(path+"/versions", &r)
 	if err != nil {
 		return Output{}, err
 	}
-	b := pyjson.Obj(r.Get("block"))
+	b := r.Block
 	if b == nil {
-		b = pyjson.New()
+		b = &blockPayload{}
+	}
+	versions := r.Versions
+	if len(versions) == 0 {
+		versions = r.Items
 	}
 	lines := []string{blockHead(b)}
-	for _, x := range iterable(pyjson.Or(pyjson.Or(r.Get("versions"), r.Get("items")), []any{})) {
-		v := pyjson.Obj(x)
-		t := "── v" + s(v.Get("version")) + " · " + s(v.Get("operation")) + " · " + Who(v.Get("by")) + " · " + HM(v.Get("at"))
-		if p, ok := pyjson.Int(v.Get("position")); ok {
+	for i := range versions {
+		v := &versions[i]
+		t := "── v" + v.Version.String() + " · " + v.Operation.String() + " · " + formatWho(v.By) + " · " + HM(v.At.String())
+		if p, ok := v.Position.Int64(); ok {
 			t += " · position " + strconv.FormatInt(p, 10)
 		}
-		if pyjson.Truthy(v.Get("archived")) {
+		if v.Archived {
 			t += " · archived"
 		}
-		if s(v.Get("operation")) == "status" {
-			t += blockStatus(v, nil)
+		if v.Operation.String() == "status" {
+			t += blockStatus(v.Status.String(), nil)
 		}
-		if p := v.Get("proposal"); p != nil {
-			t += " · proposal #" + s(p)
+		if p := v.Proposal.String(); p != "" {
+			t += " · proposal #" + p
 		}
-		body := s(pyjson.Or(v.Get("content"), ""))
+		body := v.Content.String()
 		if body == "" {
-			body = "[attachment #" + s(pyjson.Or(pyjson.Or(v.Get("attachment"), v.Get("piece_id")), "?")) + "] " + s(pyjson.Or(v.Get("caption"), ""))
+			att := v.Attachment.String()
+			if att == "" {
+				att = v.PieceID.String()
+			}
+			if att == "" {
+				att = "?"
+			}
+			body = "[attachment #" + att + "] " + v.Caption.String()
 		}
 		lines = append(lines, "", t, body)
 	}
@@ -404,11 +489,11 @@ func (g *Operations) blockRead(a A) (Output, error) {
 
 // blockHead: "block #412 · v3 · text · to review · deck #7 · owner · modified
 // HH:MM by …".
-func blockHead(b *pyjson.Object) string {
-	t := "block #" + s(b.Get("id")) + " · v" + s(b.Get("version")) + " · " + s(b.Get("type")) + blockStatus(b, choiceLabels(b)) + choicesMark(b) + " · deck #" +
-		s(b.Get("document_id")) + " · " + Who(b.Get("owner")) + " · modified " + HM(b.Get("modified_at")) +
-		" by " + Who(b.Get("modified_by"))
-	if pyjson.Truthy(b.Get("archived")) {
+func blockHead(b *blockPayload) string {
+	t := "block #" + b.ID.String() + " · v" + b.Version.String() + " · " + b.Type.String() + blockStatus(b.Status.String(), choiceLabels(b)) + choicesMark(b) + " · deck #" +
+		b.DocumentID.String() + " · " + formatWho(b.Owner) + " · modified " + HM(b.ModifiedAt.String()) +
+		" by " + formatWho(b.ModifiedBy)
+	if b.Archived {
 		t += " · archived"
 	}
 	return t
