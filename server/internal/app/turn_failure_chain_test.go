@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	"odea/shared/apiv3"
 )
 
@@ -20,7 +19,7 @@ type chainClose struct {
 }
 
 type chainSessions struct {
-	ports.SessionRepository
+	OrchestrationSessionStore
 	sess   *domain.SessionDetail
 	closed []chainClose
 }

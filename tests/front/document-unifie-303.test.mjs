@@ -9,9 +9,9 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const T = await import(fileURLToPath(new URL(
-  '../../web/js/decks-pure.js', import.meta.url)));
+  '../../web/js/decks/decks-pure.js', import.meta.url)));
 const D = await import(fileURLToPath(new URL(
-  '../../web/js/all-documents-pure.js', import.meta.url)));
+  '../../web/js/documents/all-documents-pure.js', import.meta.url)));
 
 const texte = (id, content, extra = {}) => ({
   id, type: 'text', content, status: 'to_review', version: 1, archived: false, remarks: [], ...extra,

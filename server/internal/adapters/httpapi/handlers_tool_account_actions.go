@@ -177,7 +177,7 @@ func (rt *Router) handleUISetToolAccountPreferredTool(w http.ResponseWriter, r *
 	}
 	httpx.WriteJSON(w, http.StatusOK, uiSetPreferredToolResponse{
 		AccountID:     accountID,
-		PreferredTool: usageStrPtr(normTool),
+		PreferredTool: httpx.NullableStrPtr(normTool),
 	})
 }
 
@@ -229,7 +229,7 @@ func (rt *Router) handleUISetToolAccountBillingTier(w http.ResponseWriter, r *ht
 		DetectedBillingTier:   res.DetectedTier,
 		BillingTierOverride:   httpx.SessionBillingTierPtr(res.Override),
 		EffectiveBillingTier:  res.EffectiveTier,
-		BillingTierOverrideAt: usageTimeStrPtr(res.OverrideAt),
+		BillingTierOverrideAt: httpx.NullableTimeStr(res.OverrideAt),
 	})
 }
 

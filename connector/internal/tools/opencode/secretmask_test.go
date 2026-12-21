@@ -166,9 +166,25 @@ func TestSendLeavesATrace(t *testing.T) {
 	}
 }
 
+type testSessionTime struct {
+	Completed int `json:"completed"`
+}
+
+type testSessionInfo struct {
+	ID       string           `json:"id"`
+	Role     string           `json:"role"`
+	ParentID string           `json:"parentID,omitempty"`
+	Time     *testSessionTime `json:"time,omitempty"`
+}
+
+type testSessionEntry struct {
+	Info  testSessionInfo `json:"info"`
+	Parts []promptPart    `json:"parts"`
+}
+
 // finishFixture: a helper whose output holds a session, with `sent` traces; the fake server
 // lists the last `limit` of `listing` and counts its calls.
-func finishFixture(t *testing.T, sent string, listing []map[string]any) (helperOptions, *int, string) {
+func finishFixture(t *testing.T, sent string, listing []testSessionEntry) (helperOptions, *int, string) {
 	t.Helper()
 	dir := t.TempDir()
 	o := helperOptions{serverFile: dir + "/t.server", out: dir + "/t.out", quiet: time.Nanosecond}
@@ -198,8 +214,8 @@ const hLow = "9-1"
 
 var idLow = messageIDFor(hLow)
 
-func longSession(n int) []map[string]any {
-	var l []map[string]any
+func longSession(n int) []testSessionEntry {
+	var l []testSessionEntry
 	for i := 0; i < n; i++ {
 		id := fmt.Sprintf("msg_%05d", i)
 		if i == 10 {
@@ -207,11 +223,15 @@ func longSession(n int) []map[string]any {
 		}
 		switch i {
 		case 10:
-			l = append(l, map[string]any{"info": map[string]any{"id": id, "role": "user"},
-				"parts": []map[string]string{{"type": "text", "text": "[odea-hand:" + hLow + " msgs:77]\n\nhello"}}})
+			l = append(l, testSessionEntry{
+				Info:  testSessionInfo{ID: id, Role: "user"},
+				Parts: []promptPart{{Type: "text", Text: "[odea-hand:" + hLow + " msgs:77]\n\nhello"}},
+			})
 		default:
-			l = append(l, map[string]any{"info": map[string]any{"id": id, "role": "assistant", "parentID": idLow,
-				"time": map[string]any{"completed": 1}}, "parts": []any{}})
+			l = append(l, testSessionEntry{
+				Info:  testSessionInfo{ID: id, Role: "assistant", ParentID: idLow, Time: &testSessionTime{Completed: 1}},
+				Parts: []promptPart{},
+			})
 		}
 	}
 	return l

@@ -12,16 +12,22 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	projectports "odea/server/internal/ports/projects"
+	sessionports "odea/server/internal/ports/session"
 )
 
 type countingDeclaredModelsSessionRepo struct {
-	ports.SessionRepository
+	sessionports.Lifecycle
+	sessionports.Queries
+	sessionports.AgentNewsRepository
+	sessionports.WelcomeRepository
+	sessionports.ConnectorSessionMetaRepository
+	sessionports.SessionUsageBatchRepository
 	calls      int
 	machineIDs []int64
-	rows       []ports.MachineDeclaredModelsRow
+	rows       []sessionports.MachineDeclaredModelsRow
 }
 
-func (r *countingDeclaredModelsSessionRepo) ListInstallationsDeclaredModels(_ context.Context, machineIDs []int64) ([]ports.MachineDeclaredModelsRow, error) {
+func (r *countingDeclaredModelsSessionRepo) ListInstallationsDeclaredModels(_ context.Context, machineIDs []int64) ([]sessionports.MachineDeclaredModelsRow, error) {
 	r.calls++
 	r.machineIDs = append([]int64(nil), machineIDs...)
 	return r.rows, nil
@@ -110,7 +116,7 @@ func TestForYouSessionCardsDeduplicatesDeclaredModels(t *testing.T) {
 	rt := &Router{deps: Dependencies{
 		Clock:    clk,
 		UI:       app.NewUIService(uiRepo, clk, "test"),
-		Sessions: app.NewSessionService(nil, sessRepo, nil, clk, "test"),
+		Sessions: newTestSessionService(nil, sessRepo, nil, clk, "test"),
 	}}
 
 	compactions, ctxSessions := rt.forYouSessionCards(context.Background(), 7, now)

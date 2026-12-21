@@ -75,17 +75,17 @@ const DEFERRED_SCREENS = [
   'network-scene.js',
   'network-g5-pure.js',
   'network-style.js',
-  'documents-screen.js',
-  'decks-screen.js',
-  'decks-screen-shared.js',
-  'decks-screen-upload.js',
-  'decks-screen-dialogs.js',
-  'decks-screen-card-passages.js',
-  'decks-screen-grid.js',
-  'decks-screen-mobile.js',
-  'decks-screen-work.js',
-  'decks-margin.js',
-  'decks-margin-cards.js',
+  'documents/documents-screen.js',
+  'decks/decks-screen.js',
+  'decks/decks-screen-shared.js',
+  'decks/decks-screen-upload.js',
+  'decks/decks-screen-dialogs.js',
+  'decks/decks-screen-card-passages.js',
+  'decks/decks-screen-grid.js',
+  'decks/decks-screen-mobile.js',
+  'decks/decks-screen-work.js',
+  'decks/decks-margin.js',
+  'decks/decks-margin-cards.js',
   'projects/repositories.js',
   'people/people.js',
   'people/people-pure.js',
@@ -98,7 +98,7 @@ const DEFERRED_SCREENS = [
   'usage/usage-explore-rhythm.js',
   'usage/usage-explore-sessions.js',
   'sessions/sessions.js',
-  'all-documents.js',
+  'documents/all-documents.js',
   'admin/admin-console.js',
   'admin/admin-console-pure.js',
 ];
@@ -116,8 +116,8 @@ test('app.js and documents.js reference every lazy entry point via literal dynam
     'network.js',
     'network-scene.js',
     'network-pure.js',
-    'documents-screen.js',
-    'all-documents.js',
+    'documents/documents-screen.js',
+    'documents/all-documents.js',
     'admin/admin.js',
     'admin/admin-console.js',
     'projects/repositories.js',
@@ -127,14 +127,14 @@ test('app.js and documents.js reference every lazy entry point via literal dynam
   ]) {
     assert.ok(appDyn.has(mod), `app.js/screens.js must lazy-load ./${mod} with a literal dynamic import()`);
   }
-  const docsDyn = new Set(dynamicImports('documents.js'));
-  assert.ok(docsDyn.has('documents-screen.js'), 'documents.js must lazy-load ./documents-screen.js');
-  assert.equal(staticImports('documents.js').includes('documents-screen.js'), false);
+  const docsDyn = new Set(dynamicImports('documents/documents.js'));
+  assert.ok(docsDyn.has('documents/documents-screen.js'), 'documents.js must lazy-load ./documents/documents-screen.js');
+  assert.equal(staticImports('documents/documents.js').includes('documents/documents-screen.js'), false);
   assert.equal(staticImports('threads/thread-list.js').includes('network.js'), false);
 });
 
 test('modified entry modules respect frozen size caps from architecture.test.mjs', () => {
   assert.ok(lineCount(readJs('app.js')) <= 1164, `app.js exceeded 1164 lines (${lineCount(readJs('app.js'))})`);
   assert.ok(lineCount(readJs('threads/thread-list.js')) <= 600, `thread-list.js exceeded 600 lines (${lineCount(readJs('threads/thread-list.js'))})`);
-  assert.ok(lineCount(readJs('documents.js')) <= 839, `documents.js exceeded 839 lines (${lineCount(readJs('documents.js'))})`);
+  assert.ok(lineCount(readJs('documents/documents.js')) <= 839, `documents.js exceeded 839 lines (${lineCount(readJs('documents/documents.js'))})`);
 });

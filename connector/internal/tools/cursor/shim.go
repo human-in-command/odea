@@ -21,16 +21,24 @@ package cursor
 // `{}`): a hook never blocks Cursor on an Odea error.
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/shim"
 )
+
+type ideHookOutput struct {
+	Continue          bool   `json:"continue,omitempty"`
+	AdditionalContext string `json:"additional_context,omitempty"`
+	FollowupMessage   string `json:"followup_message,omitempty"`
+}
 
 // startTimeout: declaration, welcome sheet and delivery take-up, service side.
 const startTimeout = 45 * time.Second
@@ -46,56 +54,59 @@ func (*IDE) Events() []string {
 
 // Run: contract.Shim.
 func (i *IDE) Run(evt string, stdin []byte, environ []string, svc contract.ShimService, output, errs io.Writer) (code int) {
-	rendered := pyjson.New()
+	var rendered ideHookOutput
 	defer func() {
 		if r := recover(); r != nil {
 			_, _ = fmt.Fprintf(errs, "odea shim %s %s : %T : %v\n", IDETool, evt, r, r)
-			rendered, code = pyjson.New(), 0
+			rendered, code = ideHookOutput{}, 0
 		}
-		shim.Say(output, pyjson.Dumps(rendered, -1))
+		b, _ := json.Marshal(rendered)
+		shim.Say(output, string(b))
 	}()
 	env := shim.EnvMap(environ)
-	data := shim.JSONInput(stdin)
+	data, ok := parseHookInput(stdin)
 	switch evt {
 	case "start", "demarrer":
-		i.shimStart(data, env, svc)
+		i.shimStart(data, ok, env, svc)
 	case "prompt", "invite":
 		if t := i.letters(data, env, svc); t != "" {
-			rendered = pyjson.O("continue", true, "additional_context", t)
+			rendered = ideHookOutput{Continue: true, AdditionalContext: t}
 		}
 	case "after-tool", "apres-outil":
 		if t := i.letters(data, env, svc); t != "" {
-			rendered = pyjson.O("additional_context", t)
+			rendered = ideHookOutput{AdditionalContext: t}
 		}
 	case "stop":
 		// An interrupted turn (status ≠ completed) or a series of restarts
 		// (loop_count): the box waits for the next turn, never a restart forced on the
 		// user.
-		if st := shim.String(data["status"]); st != "" && st != "completed" {
+		if data.Status != "" && data.Status != "completed" {
 			break
 		}
-		if n, ok := pyjson.Int(data["loop_count"]); ok && n >= maxRestarts {
-			break
+		if lc := bytes.TrimSpace(data.LoopCount); len(lc) > 0 && !bytes.ContainsAny(lc, ".eE") {
+			if n, err := strconv.Atoi(string(lc)); err == nil && n >= maxRestarts {
+				break
+			}
 		}
 		if t := i.letters(data, env, svc); t != "" {
-			rendered = pyjson.O("followup_message", t)
+			rendered = ideHookOutput{FollowupMessage: t}
 		}
 	}
 	return 0
 }
 
 // conversationOf: the input's `conversation_id`, if readable.
-func conversationOf(data map[string]any) string {
-	c := strings.TrimSpace(shim.String(data["conversation_id"]))
+func conversationOf(data hookInput) string {
+	c := strings.TrimSpace(data.ConversationID)
 	if !ConversationRe.MatchString(c) {
 		return ""
 	}
 	return c
 }
 
-func (i *IDE) shimStart(data map[string]any, env map[string]string, svc contract.ShimService) {
+func (i *IDE) shimStart(data hookInput, ok bool, env map[string]string, svc contract.ShimService) {
 	ignore := func(reason string) { svc.Log("hook ignored: " + reason) }
-	if len(data) == 0 {
+	if !ok {
 		ignore("Cursor hook input empty or unreadable (expected JSON object with conversation_id)")
 		return
 	}
@@ -104,7 +115,7 @@ func (i *IDE) shimStart(data map[string]any, env map[string]string, svc contract
 		ignore("Cursor input missing readable conversation_id: identity comes only from it, never from inherited ODEA_SESSION_*")
 		return
 	}
-	if v := shim.String(data["cursor_version"]); IsCLIVersion(v) || env["CURSOR_INVOKED_AS"] != "" {
+	if v := data.CursorVersion; IsCLIVersion(v) || env["CURSOR_INVOKED_AS"] != "" {
 		// a turn started by the connector, already declared under its job; its
 		// conversation is noted for resumes.
 		if job := strings.TrimSpace(env["ODEA_CURSOR_JOB"]); jobRe.MatchString(job) {
@@ -124,7 +135,7 @@ func (i *IDE) shimStart(data map[string]any, env map[string]string, svc contract
 			"be delivered to it; the connector declares cursor-agent sessions it spawns itself")
 		return
 	}
-	if pyjson.Truthy(data["is_background_agent"]) {
+	if data.IsBackgroundAgent {
 		ignore("Cursor background agent (" + contract.Prefix(conv, 8) + "…)")
 		return
 	}
@@ -166,7 +177,7 @@ func (i *IDE) shimStart(data map[string]any, env map[string]string, svc contract
 // letters: what the conversation's box is waiting for, collected (empty:
 // nothing, or the conversation is not on Odea). Neither network nor service: only
 // files, a turn hook must be brief.
-func (i *IDE) letters(data map[string]any, env map[string]string, svc contract.ShimService) string {
+func (i *IDE) letters(data hookInput, env map[string]string, svc contract.ShimService) string {
 	conv := conversationOf(data)
 	if conv == "" || env["ODEA_OFF"] == "1" || svc.Unsubscribed(conv) {
 		return ""

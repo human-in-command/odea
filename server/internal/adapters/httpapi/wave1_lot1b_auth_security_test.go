@@ -122,7 +122,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessSvc := app.NewSessionService(txMgr, sessRepo, ephemeral, clk, "test-w1-1b")
+	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-w1-1b")
 	uiSvc := app.NewUIService(uiRepo, clk, "test-w1-1b")
 
 	logBuf := &syncedLogBuffer{}

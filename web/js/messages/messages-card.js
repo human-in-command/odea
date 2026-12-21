@@ -15,7 +15,7 @@ import { isExternalAgent, shouldAppendOwner } from '../participants/agent-name-p
 import { attachmentEl, enlargeImage, icon as attachmentIcon, lineEl, thumbnail } from '../attachments/attachments.js';
 import { attachmentPath, displayOf, isStandaloneCarrier, lineKind, messageFiles, noCarrierText,
   readableSize, rendered as attachmentRendered, tokenPath } from '../attachments/attachments-pure.js';
-import { carriesHide } from '../documents-pure.js';
+import { carriesHide } from '../documents/documents-pure.js';
 import { eventRendering } from '../events/events-pure.js';
 import { readableExcerpt } from '../for-you/for-you-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';

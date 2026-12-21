@@ -6,7 +6,7 @@
 
 // @ts-check
 
-// Same rule as remarks on a document (decks-pure.shorten): beyond 1,000 characters, the
+// Same rule as remarks on a document (decks/decks-pure.js shorten): beyond 1,000 characters, the
 // beginning and the end.
 export const CITATION_MAX = 1000;
 export const CUT = ' […] ';

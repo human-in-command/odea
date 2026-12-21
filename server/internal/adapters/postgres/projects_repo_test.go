@@ -18,6 +18,7 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	projectsapp "odea/server/internal/app/projects"
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -69,7 +70,21 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		RepoApprovals: machineRepo,
 		AdminDetails:  machineRepo,
 	})
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, eph, clk, "test")
+	sessionSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
+		Lifecycle:    sessionRepo,
+		Queries:      sessionRepo,
+		News:         sessionRepo,
+		Welcome:      sessionRepo,
+		Activity:     sessionRepo,
+		Capabilities: sessionRepo,
+		Pulse:        sessionRepo,
+		Support:      sessionRepo,
+		UIList:       sessionRepo,
+		Usage:        sessionRepo,
+		UsageBatch:   sessionRepo,
+		AdminMeta:    sessionRepo,
+		ThreadZDR:    sessionRepo,
+	}, eph, clk, "test")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 	projSvc := projectsapp.NewService(txMgr, projectsapp.Stores{Projects: projRepo, Repositories: projRepo, Sheets: projRepo, Presence: projRepo, Governance: projRepo, Services: projRepo, Spaces: projRepo, Views: projRepo}, clk)
 

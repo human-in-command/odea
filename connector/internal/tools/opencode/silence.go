@@ -86,6 +86,21 @@ func endpointGone(lower string) bool {
 	return strings.HasSuffix(lower, ": not found") || contract.ModelGone(lower)
 }
 
+type stoppedErrorData struct {
+	Message    string `json:"message"`
+	StatusCode int    `json:"statusCode"`
+}
+
+type stoppedErrorBody struct {
+	Name string           `json:"name"`
+	Data stoppedErrorData `json:"data"`
+}
+
+type stoppedErrorEvent struct {
+	Type  string           `json:"type"`
+	Error stoppedErrorBody `json:"error"`
+}
+
 // stopEvent (pure): the error event that records why a turn was stopped.
 func stopEvent(message string) string {
 	status := 429
@@ -95,8 +110,10 @@ func stopEvent(message string) string {
 	if !strings.HasPrefix(message, stoppedByConnector) {
 		message = stoppedByConnector + message
 	}
-	data, _ := json.Marshal(map[string]any{"type": "error", "error": map[string]any{
-		"name": "StoppedByConnector", "data": map[string]any{"message": message, "statusCode": status}}})
+	data, _ := json.Marshal(stoppedErrorEvent{
+		Type:  "error",
+		Error: stoppedErrorBody{Name: "StoppedByConnector", Data: stoppedErrorData{Message: message, StatusCode: status}},
+	})
 	return string(data) + "\n"
 }
 

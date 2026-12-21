@@ -128,7 +128,7 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessSvc := app.NewSessionService(txMgr, sessRepo, ephemeral, clk, "test-o3")
+	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-o3")
 	uiSvc := app.NewUIService(uiRepo, clk, "test-o3")
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))

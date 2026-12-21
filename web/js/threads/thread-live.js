@@ -11,8 +11,8 @@
 import { $, $$, api, clear, h, HUMAN_TYPE, ifText } from '../core/core.js';
 import { createGuard, POLL_DELAY_MS } from '../core/core-pure.js';
 import { readActivity } from '../activity/activity.js';
-import { linesToReread } from '../decks-pure.js';
-import { readWorksRail, setDocuments } from '../documents.js';
+import { linesToReread } from '../decks/decks-pure.js';
+import { readWorksRail, setDocuments } from '../documents/documents.js';
 import { ptData, ptDone, ptQuestion } from '../for-you/for-you.js';
 import { goalCardSig } from './goal-pure.js';
 import { t as tr } from '../i18n/i18n.js';

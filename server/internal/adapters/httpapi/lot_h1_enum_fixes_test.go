@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
 
 func TestLotH1EnumFixes(t *testing.T) {
@@ -93,29 +92,6 @@ func TestLotH1EnumFixes(t *testing.T) {
 		}
 		if !got.State.Valid() {
 			t.Fatalf("threadDetailParticipantResponse.State %q is not Valid()", *got.State)
-		}
-	})
-
-	t.Run("pulseWakeupJSON.mode uses EffectiveWakeMode including on_message", func(t *testing.T) {
-		sctx := pulseSessionContext{
-			now:       now,
-			isOwned:   true,
-			hasOutage: false,
-		}
-		hibernated := ports.PulseOpenSessionRow{
-			SessionID:  30,
-			Code:       "s30",
-			Hibernated: true,
-			WakeMode:   domain.WakeModePush,
-			StartedAt:  now,
-			LastSeenAt: now,
-		}
-		got, _ := buildPulseSessionJSON(hibernated, sctx)
-		if got.Wakeup.Mode != domain.EffectiveWakeModeOnMessage {
-			t.Fatalf("pulseWakeupJSON.Mode = %q, want %q", got.Wakeup.Mode, domain.EffectiveWakeModeOnMessage)
-		}
-		if !got.Wakeup.Mode.Valid() {
-			t.Fatalf("pulseWakeupJSON.Mode %q is not Valid()", got.Wakeup.Mode)
 		}
 	})
 

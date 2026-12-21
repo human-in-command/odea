@@ -115,22 +115,3 @@ func (s *MessagingService) inviteThreadWarning(ctx context.Context, actor domain
 		return m.AgentID == invited.AgentID && (invited.SessionID == nil || *invited.SessionID == m.SessionID)
 	})
 }
-
-// clientZDRThreads lists the threads of a session where a client's project meets a
-// subscription that is not ZDR.
-func clientZDRThreads(ctx context.Context, sessions ports.SessionRepository, ownerUserID, sessionID int64) ([]int64, error) {
-	out := []int64{}
-	if ownerUserID <= 0 {
-		return out, nil
-	}
-	state, err := sessions.LoadThreadZDR(ctx, ownerUserID, ports.ThreadZDRScope{SessionID: sessionID})
-	if err != nil || state == nil {
-		return out, err
-	}
-	for _, n := range state.Notices() {
-		if len(out) == 0 || out[len(out)-1] != n.ThreadID {
-			out = append(out, n.ThreadID)
-		}
-	}
-	return out, nil
-}

@@ -12,6 +12,7 @@ package cursor
 // remains (version 1, empty hooks), the file goes: it did not exist before.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -212,17 +213,27 @@ func removeHooks(f hooks.ToolFile) (string, error) {
 	return l, nil
 }
 
-// installationOnly: the file only carries what installing writes into an
+// installationOnlyBytes: the file only carries what installing writes into an
 // absent hooks.json — `version` 1 and empty `hooks`, nothing else.
-func installationOnly(r *pyjson.Object) bool {
-	if r == nil || len(r.Keys()) != 2 || !r.Has("version") || !r.Has("hooks") {
+func installationOnlyBytes(b []byte) bool {
+	var top map[string]json.RawMessage
+	if !isJSONObject(b) || json.Unmarshal(b, &top) != nil || len(top) != 2 {
 		return false
 	}
-	if pyjson.Str(r.Get("version")) != "1" {
+	vRaw, hasV := top["version"]
+	hRaw, hasH := top["hooks"]
+	if !hasV || !hasH {
 		return false
 	}
-	h := pyjson.Obj(r.Get("hooks"))
-	return h != nil && len(h.Keys()) == 0
+	var ver int
+	if json.Unmarshal(vRaw, &ver) != nil || ver != 1 {
+		return false
+	}
+	var hooksMap map[string]json.RawMessage
+	if !isJSONObject(hRaw) || json.Unmarshal(hRaw, &hooksMap) != nil || hooksMap == nil || len(hooksMap) != 0 {
+		return false
+	}
+	return true
 }
 
 // removeInstallationHooks: deletes `chemin` if only the shell set at installation
@@ -236,8 +247,7 @@ func removeInstallationHooks(path string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	v, err := pyjson.Load(b)
-	if err != nil || !installationOnly(pyjson.Obj(v)) {
+	if !installationOnlyBytes(b) {
 		return false, nil
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {

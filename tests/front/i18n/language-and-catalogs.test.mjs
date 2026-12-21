@@ -231,7 +231,7 @@ test('complete EN coverage of the 5 showcase screens (zero residual FR labels)',
 });
 
 test('review deck default choice labels localize in FR and EN while preserving custom labels', async () => {
-  const D = await import(STATIC + 'js/decks-pure.js');
+  const D = await import(STATIC + 'js/decks/decks-pure.js');
   const enServerChoices = [
     { key: 'kept', label: 'Retained', resume: false },
     { key: 'to_redo', label: 'To redo', resume: true },

@@ -164,6 +164,16 @@ func ownHand(m sessionMessage) bool {
 	return len(ms) > 0 && m.ID == messageIDFor(ms[0].Hand)
 }
 
+type odeaEventPart struct {
+	Text string `json:"text"`
+}
+
+type odeaEvent struct {
+	Type      string        `json:"type"`
+	SessionID string        `json:"sessionID"`
+	Part      odeaEventPart `json:"part"`
+}
+
 // enteredLines (pure): the `odea_entered` lines written for the answered user messages
 // that carry a hand marker.
 func enteredLines(sid string, msgs []sessionMessage) []string {
@@ -172,7 +182,7 @@ func enteredLines(sid string, msgs []sessionMessage) []string {
 		if !ownHand(m) {
 			continue
 		}
-		b, _ := json.Marshal(map[string]any{"type": "odea_entered", "sessionID": sid, "part": map[string]string{"text": m.Text}})
+		b, _ := json.Marshal(odeaEvent{Type: "odea_entered", SessionID: sid, Part: odeaEventPart{Text: m.Text}})
 		lines = append(lines, string(b))
 	}
 	return lines

@@ -62,7 +62,7 @@ test('the progressive ratchet covers at least the sixty-six migrated pure module
     'web/js/core/anchor-pure.js',
     'web/js/core/change-pure.js',
     'web/js/participants/departure-pure.js',
-    'web/js/documents-screen-pure.js',
+    'web/js/documents/documents-screen-pure.js',
     'web/js/threads/download-pure.js',
     'web/js/shell/first-day-pure.js',
     'web/js/core/formats-pure.js',

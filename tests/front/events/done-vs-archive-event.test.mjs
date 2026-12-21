@@ -12,7 +12,7 @@ const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url)
 let E; let D;
 try {
   E = await import(js('events/events-pure.js'));
-  D = await import(js('documents-pure.js'));
+  D = await import(js('documents/documents-pure.js'));
 } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

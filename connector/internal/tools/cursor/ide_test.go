@@ -10,7 +10,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/hooks"
-	"odea/connector/internal/pyjson"
 )
 
 // The real inputs of the hooks, measured on a Windows machine (specification
@@ -56,17 +55,21 @@ func newTrialIDE(t *testing.T) (*IDE, *fakeMachine) {
 	return i, m
 }
 
-func execute(t *testing.T, i *IDE, evt, entry string, environ []string, svc contract.ShimService) map[string]any {
+func execute(t *testing.T, i *IDE, evt, entry string, environ []string, svc contract.ShimService) (ideHookOutput, int) {
 	t.Helper()
 	var output, errs bytes.Buffer
 	if code := i.Run(evt, []byte(entry), environ, svc, &output, &errs); code != 0 {
 		t.Fatalf("%s : code %d", evt, code)
 	}
-	var v map[string]any
-	if err := json.Unmarshal(output.Bytes(), &v); err != nil {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(output.Bytes(), &raw); err != nil {
 		t.Fatalf("%s : la sortie doit être un objet JSON, %q (%v ; erreurs %q)", evt, output.String(), err, errs.String())
 	}
-	return v
+	var v ideHookOutput
+	if err := json.Unmarshal(output.Bytes(), &v); err != nil {
+		t.Fatalf("%s : %v", evt, err)
+	}
+	return v, len(raw)
 }
 
 func TestNormalizeRoot(t *testing.T) {
@@ -134,24 +137,41 @@ func TestMainCursorPID(t *testing.T) {
 
 const windowsBin = `C:\Users\emma\.odea\bin\odea.exe`
 
-func readJSON(t *testing.T, path string) *pyjson.Object {
+type hookEntryDoc struct {
+	Command string `json:"command"`
+	Timeout int    `json:"timeout"`
+}
+
+type hooksFileDoc struct {
+	Version int                       `json:"version"`
+	Hooks   map[string][]hookEntryDoc `json:"hooks"`
+	Autre   *struct {
+		Garde bool `json:"garde"`
+	} `json:"autre"`
+	raw map[string]json.RawMessage
+}
+
+func readJSON(t *testing.T, path string) hooksFileDoc {
 	t.Helper()
 	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := pyjson.Load(b)
-	if err != nil {
+	var doc hooksFileDoc
+	if err := json.Unmarshal(b, &doc); err != nil {
 		t.Fatal(err)
 	}
-	return pyjson.Obj(v)
+	if err := json.Unmarshal(b, &doc.raw); err != nil {
+		t.Fatal(err)
+	}
+	return doc
 }
 
-func commands(t *testing.T, r *pyjson.Object, evt string) []string {
+func commands(t *testing.T, r hooksFileDoc, evt string) []string {
 	t.Helper()
 	var out []string
-	for _, x := range pyjson.List(pyjson.Obj(r.Get("hooks")).Get(evt)) {
-		out = append(out, pyjson.Str(pyjson.Obj(x).Get("command")))
+	for _, x := range r.Hooks[evt] {
+		out = append(out, x.Command)
 	}
 	return out
 }
@@ -197,8 +217,8 @@ func TestHooksJSONMergedNeverOverwritten(t *testing.T) {
 		t.Fatalf("pose : %q, %v", l, err)
 	}
 	r := readJSON(t, path)
-	if pyjson.Str(r.Get("version")) != "1" || !pyjson.Truthy(pyjson.Obj(r.Get("autre")).Get("garde")) {
-		t.Fatalf("le reste du fichier doit rester : %s", pyjson.Dumps(r, -1))
+	if r.Version != 1 || r.Autre == nil || !r.Autre.Garde {
+		t.Fatalf("le reste du fichier doit rester : %+v", r)
 	}
 	stop := commands(t, r, "stop")
 	if len(stop) != 2 || stop[0] != `C:\Users\emma\scripts\notifier.ps1` || !strings.HasSuffix(stop[1], "shim cursor-ide stop") {
@@ -236,33 +256,33 @@ func TestHooksJSONMergedNeverOverwritten(t *testing.T) {
 	if stop := commands(t, r, "stop"); len(stop) != 1 || stop[0] != `C:\Users\emma\scripts\notifier.ps1` {
 		t.Fatalf("stop après retrait : %q", stop)
 	}
-	if pyjson.Str(pyjson.Obj(pyjson.List(pyjson.Obj(r.Get("hooks")).Get("stop"))[0]).Get("timeout")) != "5" {
+	if len(r.Hooks["stop"]) == 0 || r.Hooks["stop"][0].Timeout != 5 {
 		t.Fatal("les réglages du hook de Emma doivent rester")
 	}
 	for _, evt := range []string{"sessionStart", "beforeSubmitPrompt", "postToolUse"} {
-		if pyjson.Obj(r.Get("hooks")).Has(evt) {
+		if _, has := r.Hooks[evt]; has {
 			t.Errorf("%s doit disparaître (il ne portait que le nôtre)", evt)
 		}
 	}
-	if c := commands(t, r, "afterFileEdit"); len(c) != 1 || !pyjson.Truthy(pyjson.Obj(r.Get("autre")).Get("garde")) {
-		t.Fatalf("le reste doit rester : %s", pyjson.Dumps(r, -1))
+	if c := commands(t, r, "afterFileEdit"); len(c) != 1 || r.Autre == nil || !r.Autre.Garde {
+		t.Fatalf("le reste doit rester : %+v", r)
 	}
 }
 
 func TestInstallationOnly(t *testing.T) {
-	if !installationOnly(pyjson.O("version", 1, "hooks", pyjson.New())) {
+	if !installationOnlyBytes([]byte(`{"version": 1, "hooks": {}}`)) {
 		t.Fatal("version 1 et hooks vides : la coquille de l'installation")
 	}
-	if installationOnly(pyjson.O("version", 1, "hooks", pyjson.O("stop", []any{}))) {
+	if installationOnlyBytes([]byte(`{"version": 1, "hooks": {"stop": []}}`)) {
 		t.Fatal("un événement, même vide, n'est pas la coquille")
 	}
-	if installationOnly(pyjson.O("version", 1, "hooks", pyjson.New(), "autre", true)) {
+	if installationOnlyBytes([]byte(`{"version": 1, "hooks": {}, "autre": true}`)) {
 		t.Fatal("une autre clé reste")
 	}
-	if installationOnly(pyjson.O("version", 2, "hooks", pyjson.New())) {
+	if installationOnlyBytes([]byte(`{"version": 2, "hooks": {}}`)) {
 		t.Fatal("une autre version reste")
 	}
-	if installationOnly(nil) {
+	if installationOnlyBytes(nil) {
 		t.Fatal("rien")
 	}
 }
@@ -317,8 +337,8 @@ func TestHooksJSONMissingCreated(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := readJSON(t, filepath.Join(d, "hooks.json"))
-	if k := r.Keys(); len(k) != 2 || k[0] != "version" || k[1] != "hooks" || pyjson.Str(r.Get("version")) != "1" {
-		t.Fatalf("fichier créé : %s", pyjson.Dumps(r, -1))
+	if len(r.raw) != 2 || r.Version != 1 || r.Hooks == nil {
+		t.Fatalf("fichier créé : %+v", r)
 	}
 }
 
@@ -340,8 +360,8 @@ func TestHooksJSONUnexpectedShapeNothingWritten(t *testing.T) {
 func TestShimStartDeclaresByConversationID(t *testing.T) {
 	i, _ := newTrialIDE(t)
 	svc := &fakeService{response: map[string]any{"code": 0, "output": "Odea — tu es « controlwindows-cursor-ide »\nFiche.", "session_id": 7}}
-	if v := execute(t, i, "demarrer", ideStartInput, inheritedEnv, svc); len(v) != 0 {
-		t.Fatalf("sortie de sessionStart : %v", v)
+	if v, n := execute(t, i, "demarrer", ideStartInput, inheritedEnv, svc); n != 0 {
+		t.Fatalf("sortie de sessionStart : %+v", v)
 	}
 	if len(svc.sentOnes) != 1 || svc.commands[0] != "start" {
 		t.Fatalf("une déclaration attendue : %v", svc.commands)
@@ -357,15 +377,15 @@ func TestShimStartDeclaresByConversationID(t *testing.T) {
 		t.Fatalf("rien d'hérité de la session Claude : %+v", s)
 	}
 	// The welcome sheet waits for the first turn: it goes as additional_context.
-	v := execute(t, i, "invite", idePromptInput, inheritedEnv, svc)
-	if c, _ := v["additional_context"].(string); !strings.Contains(c, "controlwindows-cursor-ide") {
-		t.Fatalf("invite : %v", v)
+	v, _ := execute(t, i, "invite", idePromptInput, inheritedEnv, svc)
+	if !strings.Contains(v.AdditionalContext, "controlwindows-cursor-ide") {
+		t.Fatalf("invite : %+v", v)
 	}
-	if v["continue"] != true {
-		t.Fatalf("invite doit laisser passer l'invite : %v", v)
+	if !v.Continue {
+		t.Fatalf("invite doit laisser passer l'invite : %+v", v)
 	}
-	if v := execute(t, i, "invite", idePromptInput, inheritedEnv, svc); len(v) != 0 {
-		t.Fatalf("la fiche ne se donne qu'une fois : %v", v)
+	if v, n := execute(t, i, "invite", idePromptInput, inheritedEnv, svc); n != 0 {
+		t.Fatalf("la fiche ne se donne qu'une fois : %+v", v)
 	}
 	if len(svc.sentOnes) != 1 {
 		t.Fatal("les hooks de tour ne parlent jamais au service")
@@ -411,8 +431,8 @@ func TestShimStartWithoutCursorInAncestry(t *testing.T) {
 func TestShimTurnWithoutMailboxReturnsEmptyObject(t *testing.T) {
 	i, _ := newTrialIDE(t)
 	for _, c := range []struct{ evt, entry string }{{"invite", idePromptInput}, {"apres-outil", idePromptInput}, {"stop", ideStopInput}} {
-		if v := execute(t, i, c.evt, c.entry, nil, &fakeService{}); len(v) != 0 {
-			t.Errorf("%s : %v", c.evt, v)
+		if v, n := execute(t, i, c.evt, c.entry, nil, &fakeService{}); n != 0 {
+			t.Errorf("%s : %+v", c.evt, v)
 		}
 	}
 }
@@ -446,8 +466,8 @@ func TestIDEDeliveryByStopAndPostToolUse(t *testing.T) {
 	}
 	// Dropped again (same id): never duplicated.
 	l.Deliver("[fil 12] emma : tu peux relire ?", map[string]any{"id": "m-81"})
-	v := execute(t, i, "stop", ideStopInput, nil, &fakeService{})
-	f, _ := v["followup_message"].(string)
+	v, _ := execute(t, i, "stop", ideStopInput, nil, &fakeService{})
+	f := v.FollowupMessage
 	if strings.Count(f, "tu peux relire") != 1 || !strings.Contains(f, "merci") ||
 		strings.Index(f, "relire") > strings.Index(f, "merci") {
 		t.Fatalf("followup_message : %q", f)
@@ -459,13 +479,13 @@ func TestIDEDeliveryByStopAndPostToolUse(t *testing.T) {
 	if e := l.Entered(); len(e) != 2 || e[0] != "m-81" || e[1] != "m-82" {
 		t.Fatalf("entrées %q", e)
 	}
-	if v := execute(t, i, "stop", ideStopInput, nil, &fakeService{}); len(v) != 0 {
-		t.Fatalf("plus rien à livrer : %v", v)
+	if v, n := execute(t, i, "stop", ideStopInput, nil, &fakeService{}); n != 0 {
+		t.Fatalf("plus rien à livrer : %+v", v)
 	}
 	l.Deliver("[fil 12] emma : encore une", map[string]any{"id": "m-83"})
-	v = execute(t, i, "apres-outil", idePromptInput, nil, &fakeService{})
-	if c, _ := v["additional_context"].(string); !strings.Contains(c, "encore une") {
-		t.Fatalf("postToolUse : %v", v)
+	v, _ = execute(t, i, "apres-outil", idePromptInput, nil, &fakeService{})
+	if !strings.Contains(v.AdditionalContext, "encore une") {
+		t.Fatalf("postToolUse : %+v", v)
 	}
 	// Polling: the Cursor window.
 	if ok, _, _ := l.Pulse(); !ok {
@@ -481,9 +501,9 @@ func TestIDEDeliveryUnsubscribedNothingGoesOut(t *testing.T) {
 	i, _ := newTrialIDE(t)
 	l := openIDEDelivery(t, i)
 	l.Deliver("x", map[string]any{"id": "m-1"})
-	v := execute(t, i, "stop", ideStopInput, nil, &fakeService{unsubscribedSet: map[string]bool{ideConv: true}})
-	if len(v) != 0 {
-		t.Fatalf("désabonnée : %v", v)
+	v, n := execute(t, i, "stop", ideStopInput, nil, &fakeService{unsubscribedSet: map[string]bool{ideConv: true}})
+	if n != 0 {
+		t.Fatalf("désabonnée : %+v", v)
 	}
 }
 
