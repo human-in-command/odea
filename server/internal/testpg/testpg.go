@@ -441,3 +441,15 @@ func LastNonEmptyLine(out string) string {
 	}
 	return last
 }
+
+// DockerLogs returns trimmed combined output of `docker logs` for diagnostics.
+func DockerLogs(containerID string) string {
+	if strings.TrimSpace(containerID) == "" {
+		return ""
+	}
+	out, err := exec.Command("docker", "logs", containerID).CombinedOutput()
+	if err != nil && len(out) == 0 {
+		return fmt.Sprintf("(docker logs error: %v)", err)
+	}
+	return strings.TrimSpace(string(out))
+}

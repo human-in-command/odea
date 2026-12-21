@@ -68,7 +68,9 @@ func startTestMinIO(t *testing.T) *s3.ObjectStore {
 	// Capture stdout and stderr separately: on cold CI runners, image-pull progress
 	// lands on stderr while the container ID is the last stdout line.
 	cmd := exec.Command(
-		"docker", "run", "--rm", "-d", "-P",
+		"docker", "run", "--rm", "-d",
+		"-p", "127.0.0.1::9000",
+		"--tmpfs", "/data:rw,mode=1777",
 		"-e", "MINIO_ROOT_USER="+rootUser,
 		"-e", "MINIO_ROOT_PASSWORD="+rootPass,
 		minioImage,
@@ -90,11 +92,11 @@ func startTestMinIO(t *testing.T) *s3.ObjectStore {
 
 	portOut, err := exec.Command("docker", "port", containerID, "9000/tcp").CombinedOutput()
 	if err != nil {
-		t.Fatalf("docker port failed: %v (%s)", err, string(portOut))
+		t.Fatalf("docker port failed: %v (%s) (logs: %s)", err, string(portOut), testpg.DockerLogs(containerID))
 	}
 	endpoint := firstMappedAddr(string(portOut))
 	if endpoint == "" {
-		t.Fatalf("could not parse docker port output: %q", string(portOut))
+		t.Fatalf("could not parse docker port output: %q (logs: %s)", string(portOut), testpg.DockerLogs(containerID))
 	}
 
 	store, err := s3.NewObjectStore(s3.Config{
@@ -122,7 +124,7 @@ func startTestMinIO(t *testing.T) *s3.ObjectStore {
 		time.Sleep(200 * time.Millisecond)
 	}
 	if !ready {
-		t.Fatalf("minio container did not become ready at %s", endpoint)
+		t.Fatalf("minio container did not become ready at %s (logs: %s)", endpoint, testpg.DockerLogs(containerID))
 	}
 	return store
 }
