@@ -45,10 +45,10 @@ func startContentTestInfra(t *testing.T) (*pgxpool.Pool, *s3.ObjectStore) {
 	pool := testpg.NewDatabase(t)
 
 	if _, err := exec.LookPath("docker"); err != nil {
-		testpg.SkipOrFatal(t, "skipping content integration test: docker not found")
+		testpg.SkipOrFatal(t, "content integration test: docker not found")
 	}
 	if err := exec.Command("docker", "info").Run(); err != nil {
-		testpg.SkipOrFatal(t, "skipping content integration test: docker daemon unavailable: %v", err)
+		testpg.SkipOrFatal(t, "content integration test: docker daemon unavailable: %v", err)
 	}
 
 	// Start MinIO container.

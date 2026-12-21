@@ -49,10 +49,10 @@ func startTestMinIO(t *testing.T) *s3.ObjectStore {
 	}
 
 	if _, err := exec.LookPath("docker"); err != nil {
-		testpg.SkipOrFatal(t, "skipping s3 integration test: ODEA_TEST_S3_ENDPOINT not set and docker not found")
+		testpg.SkipOrFatal(t, "s3 integration test: ODEA_TEST_S3_ENDPOINT not set and docker not found")
 	}
 	if err := exec.Command("docker", "info").Run(); err != nil {
-		testpg.SkipOrFatal(t, "skipping s3 integration test: docker daemon unavailable: %v", err)
+		testpg.SkipOrFatal(t, "s3 integration test: docker daemon unavailable: %v", err)
 	}
 
 	const (
@@ -78,7 +78,7 @@ func startTestMinIO(t *testing.T) *s3.ObjectStore {
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		testpg.SkipOrFatal(t, "skipping s3 integration test: failed to start minio container (%s): %v (stderr: %s)", minioImage, err, strings.TrimSpace(stderr.String()))
+		testpg.SkipOrFatal(t, "s3 integration test: failed to start minio container (%s): %v (stderr: %s)", minioImage, err, strings.TrimSpace(stderr.String()))
 	}
 	containerID := testpg.LastNonEmptyLine(stdout.String())
 	if containerID == "" {

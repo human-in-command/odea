@@ -36,10 +36,10 @@ func startTestValkey(t *testing.T) vk.Client {
 	}
 
 	if _, err := exec.LookPath("docker"); err != nil {
-		testpg.SkipOrFatal(t, "skipping valkey integration test: ODEA_TEST_VALKEY_ADDR not set and docker not found")
+		testpg.SkipOrFatal(t, "valkey integration test: ODEA_TEST_VALKEY_ADDR not set and docker not found")
 	}
 	if err := exec.Command("docker", "info").Run(); err != nil {
-		testpg.SkipOrFatal(t, "skipping valkey integration test: docker daemon unavailable: %v", err)
+		testpg.SkipOrFatal(t, "valkey integration test: docker daemon unavailable: %v", err)
 	}
 
 	// Capture stdout and stderr separately: on cold CI runners, image-pull progress
@@ -49,7 +49,7 @@ func startTestValkey(t *testing.T) vk.Client {
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		testpg.SkipOrFatal(t, "skipping valkey integration test: failed to start valkey container: %v (stderr: %s)", err, strings.TrimSpace(stderr.String()))
+		testpg.SkipOrFatal(t, "valkey integration test: failed to start valkey container: %v (stderr: %s)", err, strings.TrimSpace(stderr.String()))
 	}
 	containerID := testpg.LastNonEmptyLine(stdout.String())
 	if containerID == "" {

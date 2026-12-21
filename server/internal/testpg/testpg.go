@@ -182,11 +182,11 @@ func (s *sharedServer) initExternal(rawDSN string) {
 
 func (s *sharedServer) initDocker() {
 	if _, err := exec.LookPath("docker"); err != nil {
-		s.skipReason = "skipping PostgreSQL integration test: docker not found"
+		s.skipReason = "PostgreSQL integration test: docker not found"
 		return
 	}
 	if err := exec.Command("docker", "info").Run(); err != nil {
-		s.skipReason = fmt.Sprintf("skipping PostgreSQL integration test: docker unavailable: %v", err)
+		s.skipReason = fmt.Sprintf("PostgreSQL integration test: docker unavailable: %v", err)
 		return
 	}
 
@@ -212,7 +212,7 @@ func (s *sharedServer) initDocker() {
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		s.skipReason = fmt.Sprintf("skipping PostgreSQL integration test: failed to start %s container: %v (stderr: %s)", image, err, strings.TrimSpace(stderr.String()))
+		s.skipReason = fmt.Sprintf("PostgreSQL integration test: failed to start %s container: %v (stderr: %s)", image, err, strings.TrimSpace(stderr.String()))
 		return
 	}
 
