@@ -6,6 +6,7 @@ package connector
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -19,9 +20,39 @@ import (
 	"odea/connector/internal/v3fake"
 )
 
+func toWirePyJSON(t *testing.T, v any) any {
+	t.Helper()
+	switch v.(type) {
+	case nil, map[string]any:
+		return v
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := pyjson.Load(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return loaded
+}
+
+func toWirePlainJSON(t *testing.T, v any) any {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 func accepted(t *testing.T, method, path string, body any) any {
 	t.Helper()
-	e, err := v3fake.Back(method, path, body)
+	e, err := v3fake.Back(method, path, toWirePyJSON(t, body))
 	if err != nil {
 		t.Errorf("%v", err)
 		return nil
@@ -59,9 +90,9 @@ func TestBuiltBodiesFollowServerContract(t *testing.T) {
 	launched := launchedData(&contract.LaunchedSession{Job: "j", Name: "n", Via: "v", SessionKey: "k", PID: 2, URL: "u"})
 	tree := treeView(&contract.Tree{Path: "/a", Parent: "/", WithToApprove: true,
 		Entries: []contract.DirEntry{{Name: "n", Path: "/a/n", Repository: true, WithToApprove: true}}})
-	for _, data := range []*pyjson.Object{launched, tree} {
+	for _, data := range []any{launched, tree} {
 		res := result("done", nil)
-		res.Set("data", data)
+		res.Data = data
 		accepted(t, "POST", "/api/v3/connector/actions/7/result", res)
 	}
 }
@@ -84,7 +115,7 @@ func TestCallsFollowServerContract(t *testing.T) {
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("{}"))}, nil
 	}))
 	c := &Connector{Journal: func(string) {}, token: "t", URL: "memory://odea.invalid"}
-	if err := c.reportReconnection("f1", pyjson.O("step", "failed", "message", "m")); err != nil {
+	if err := c.reportReconnection("f1", reconnectStepBody{Step: "failed", Message: s("m")}); err != nil {
 		t.Fatal(err)
 	}
 	c.ReportOutOfCredit("anthropic", "week", time.Now(), "d")
@@ -109,7 +140,7 @@ func TestPermissionFollowsServerContract(t *testing.T) {
 	p := &Permissions{
 		Identifier: func(int, bool) (int64, string, error) { return 3, "claude-code", nil },
 		Call: func(method, path string, body any, _ time.Duration) (any, error) {
-			e, err := v3fake.Back(method, path, body)
+			e, err := v3fake.Back(method, path, toWirePlainJSON(t, body))
 			if err != nil {
 				t.Errorf("%v", err)
 				return nil, err
@@ -126,10 +157,13 @@ func TestPermissionFollowsServerContract(t *testing.T) {
 	shim, other := net.Pipe()
 	defer shim.Close()
 	defer other.Close()
-	out := p.handle(map[string]any{"signal": map[string]any{"request_id": "d1", "tool_name": "Bash",
-		"options": []any{"allow", "deny"}, "expires_on": time.Now().Add(time.Minute).Format(time.RFC3339Nano)}},
-		10, true, shim)
-	if got := pyjson.Dumps(out, -1); !strings.Contains(got,
+	out := p.handle(PermissionRequest{Signal: &PermissionSignalPayload{
+		RequestID: json.RawMessage(`"d1"`),
+		ToolName:  json.RawMessage(`"Bash"`),
+		Options:   json.RawMessage(`["allow","deny"]`),
+		ExpiresOn: json.RawMessage(fmt.Sprintf("%q", time.Now().Add(time.Minute).Format(time.RFC3339Nano))),
+	}}, 10, true, shim)
+	if got := pyjson.Dumps(toWirePyJSON(t, out), -1); !strings.Contains(got,
 		`"decision": "allow", "reason": "m", "input_sha256": "h", "state": "allowed"`) {
 		t.Errorf("local reply: %s", got)
 	}

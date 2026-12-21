@@ -13,7 +13,7 @@
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { formatInteger } from '../core/formats-pure.js';
 import { accountArbitrationMode, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.js';
-import { machineReadFailed, quotaUnmeasured } from '../machines-pure.js';
+import { machineReadFailed, quotaUnmeasured } from '../machines/machines-pure.js';
 import { groupByScope, isNoRecentRateLimit, localizeCause, quotaPercent, scopeLabel, shortCause } from '../plans/plan-metering-core-pure.js';
 import {
   accountLiveUsage,

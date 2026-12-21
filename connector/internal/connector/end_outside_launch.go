@@ -9,25 +9,30 @@ import (
 	"math"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // ModeOutsideLaunch: the mode of a termination outside spawn, as written in
 // the report (an opaque field of the result, unlike `parameters.mode`).
 const ModeOutsideLaunch = "outside_launch"
 
+type outsideLaunchResultData struct {
+	Mode       string `json:"mode"`
+	Via        string `json:"via"`
+	SessionKey string `json:"session_key,omitempty"`
+}
+
 // EndFromParameters: the action's parameters, typed (zero: absent, null or
 // malformed).
-func EndFromParameters(p *pyjson.Object) contract.EndOutsideLaunch {
+func EndFromParameters(p ActionParameters) contract.EndOutsideLaunch {
 	f := contract.EndOutsideLaunch{}
-	f.By, _ = p.Get("via").(string)
-	f.SessionKey, _ = p.Get("session_key").(string)
-	f.Cwd, _ = p.Get("cwd").(string)
-	f.Code, _ = p.Get("code").(string)
-	if n, ok := pyjson.IntValue(p.Get("pid")); ok && n > 0 && n <= math.MaxInt32 {
+	f.By, _ = rawString(p.Via)
+	f.SessionKey, _ = rawString(p.SessionKey)
+	f.Cwd, _ = rawString(p.Cwd)
+	f.Code, _ = rawString(p.Code)
+	if n, ok := rawInt(p.PID); ok && n > 0 && n <= math.MaxInt32 {
 		f.PID = n
 	}
-	if n, ok := pyjson.Int(p.Get("session_id")); ok {
+	if n, ok := rawInt64(p.SessionID); ok {
 		f.SessionID = n
 	}
 	return f
@@ -37,10 +42,10 @@ func EndFromParameters(p *pyjson.Object) contract.EndOutsideLaunch {
 // odea/session.terminate entry, already "oui") and the tool must support
 // it; then the tool checks and stops. Done: the delivery of the session is
 // dropped.
-func (c *Connector) terminateOutsideLaunch(a, p *pyjson.Object, name string, o contract.Tool, e contract.Yes) (*pyjson.Object, error) {
+func (c *Connector) terminateOutsideLaunch(idStr string, p ActionParameters, name string, o contract.Tool, e contract.Yes) (*ActionResult, error) {
 	f := EndFromParameters(p)
 	if f.By != contract.ModeKey && f.By != contract.ModePID {
-		return result("rejected", "unlaunched termination: unknown \"via\" ("+pyjson.Str(p.Get("via"))+")"), nil
+		return result("rejected", "unlaunched termination: unknown \"via\" ("+rawStr(p.Via)+")"), nil
 	}
 	t, ok := o.(contract.TerminatesOutsideLaunch)
 	if !ok || !e.HasMode(f.By) {
@@ -63,13 +68,13 @@ func (c *Connector) terminateOutsideLaunch(a, p *pyjson.Object, name string, o c
 		return nil, err
 	}
 	if c.AfterTerminate != nil && rendered.Key != "" {
-		c.AfterTerminate(name, rendered.Key, "fin rendue par l'action "+pyjson.Str(a.Get("id")))
+		c.AfterTerminate(name, rendered.Key, "fin rendue par l'action "+idStr)
 	}
 	res := result("done", rendered.Detail)
-	d := pyjson.O("mode", ModeOutsideLaunch, "via", f.By)
-	if rendered.Key != "" {
-		d.Set("session_key", rendered.Key)
+	res.Data = outsideLaunchResultData{
+		Mode:       ModeOutsideLaunch,
+		Via:        f.By,
+		SessionKey: rendered.Key,
 	}
-	res.Set("data", d)
 	return res, nil
 }

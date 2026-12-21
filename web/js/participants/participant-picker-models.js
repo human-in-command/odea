@@ -18,7 +18,7 @@ import {
   autoLaunchRole, chosenModelLabel, creationModel, currentIndex, includeAutoDraft,
   initialModel, launchSelectionFields, listText, modelCatalog, pickerKey,
   regroupModelsByBase, toolLabel,
-} from '../machines-pure.js';
+} from '../machines/machines-pure.js';
 
 let lineNumber = 0;
 let cacheQuotas = { lu: 0, comptes: [] };

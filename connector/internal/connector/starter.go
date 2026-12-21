@@ -11,7 +11,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -206,18 +205,18 @@ func (c *Connector) withoutStarter(lines []machine.Row) []machine.Row {
 // this connector declared it can prepare it), an allowed folder, or a declared repository.
 // A non-nil result is the answer to give instead of launching; path is empty when nothing
 // was found.
-func (c *Connector) launchFolder(name string, e contract.State, p *pyjson.Object) (string, *pyjson.Object, error) {
-	if pyjson.Truthy(p.Get("starter")) {
+func (c *Connector) launchFolder(name string, e contract.State, p ActionParameters) (string, *ActionResult, error) {
+	if rawTruthy(p.Starter) {
 		return c.starterLaunch(name, e, p)
 	}
-	if pyjson.Truthy(p.Get("folder")) {
+	if rawTruthy(p.Folder) {
 		return c.allowedLaunchFolder(p)
 	}
 	return c.declaredRepoPath(name, p)
 }
 
-func (c *Connector) starterLaunch(name string, e contract.State, p *pyjson.Object) (string, *pyjson.Object, error) {
-	if pyjson.Truthy(p.Get("folder")) || pyjson.Truthy(p.Get("repository")) {
+func (c *Connector) starterLaunch(name string, e contract.State, p ActionParameters) (string, *ActionResult, error) {
+	if rawTruthy(p.Folder) || rawTruthy(p.Repository) {
 		return "", result("rejected", "starter folder: a launch names either the starter folder or a project, not both"), nil
 	}
 	if y, ok := e.(contract.Yes); !ok || !y.HasMode(StarterMode) {
@@ -233,21 +232,23 @@ func (c *Connector) starterLaunch(name string, e contract.State, p *pyjson.Objec
 	return "", nil, err
 }
 
-func (c *Connector) allowedLaunchFolder(p *pyjson.Object) (string, *pyjson.Object, error) {
-	if ch, ok := c.AllowedFolder(p.Get("folder")); ok {
-		return ch, nil, nil
+func (c *Connector) allowedLaunchFolder(p ActionParameters) (string, *ActionResult, error) {
+	if d, ok := rawString(p.Folder); ok {
+		if ch, ok := c.AllowedFolder(d); ok {
+			return ch, nil, nil
+		}
+		// a vanished folder (worktree deleted before the successor)
+		// is not "outside the roots": say it as it is.
+		if filepath.IsAbs(d) && !machine.IsDir(d) {
+			return "", result("rejected", "folder "+d+" missing on this machine (deleted?)"), nil
+		}
 	}
-	// a vanished folder (worktree deleted before the successor)
-	// is not "outside the roots": say it as it is.
-	if d, _ := p.Get("folder").(string); filepath.IsAbs(d) && !machine.IsDir(d) {
-		return "", result("rejected", "folder "+d+" missing on this machine (deleted?)"), nil
-	}
-	return "", result("rejected", "folder "+pyjson.Str(p.Get("folder"))+" outside allowed roots on this machine"), nil
+	return "", result("rejected", "folder "+rawStr(p.Folder)+" outside allowed roots on this machine"), nil
 }
 
-func (c *Connector) declaredRepoPath(name string, p *pyjson.Object) (string, *pyjson.Object, error) {
-	path := c.repoPath(name, p.Get("repository"))
-	if path != "" || !pyjson.Truthy(p.Get("repository")) || c.Rules() == nil {
+func (c *Connector) declaredRepoPath(name string, p ActionParameters) (string, *ActionResult, error) {
+	path := c.repoPath(name, p.Repository)
+	if path != "" || !rawTruthy(p.Repository) || c.Rules() == nil {
 		return path, nil, nil
 	}
 	if c.Reread(true) {
@@ -255,5 +256,5 @@ func (c *Connector) declaredRepoPath(name string, p *pyjson.Object) (string, *py
 			return "", nil, err
 		}
 	}
-	return c.repoPath(name, p.Get("repository")), nil, nil
+	return c.repoPath(name, p.Repository), nil, nil
 }

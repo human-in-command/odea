@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { quotaUnmeasured, shownAccounts } from '../../web/js/machines-pure.js';
+import { quotaUnmeasured, shownAccounts } from '../../web/js/machines/machines-pure.js';
 import { bareSuspendedEntry, bareUnmeasuredEntry, orderProvidersByImportance,
   ribbonKeepsAccount } from '../../web/js/plans/plan-metering.js';
 import { DICT, translate } from '../../web/js/i18n/i18n-pure.js';
@@ -117,7 +117,7 @@ test('quotaUnmeasured: an unknown filling that nothing ever measured, nothing el
 test('the subscriptions card states "quota not measured" where a failing read warns, and never weighs it', () => {
   const src = [readFileSync(STATIC + 'js/subscriptions/subscriptions.js', 'utf8'),
     readFileSync(STATIC + 'js/subscriptions/subscriptions-drawer.js', 'utf8')].join('\n');
-  assert.match(src, /import \{[^}]*\bquotaUnmeasured\b[^}]*\} from '\.\.\/machines-pure\.js'/);
+  assert.match(src, /import \{[^}]*\bquotaUnmeasured\b[^}]*\} from '\.\.\/machines\/machines-pure\.js'/);
   assert.match(src, /const unmeasured = quotaUnmeasured\(c\);/);
   assert.match(src, /class: 'cp-unmeasured', title: tp\('machines\.quota_unmeasured_tip'\), text: tp\('machines\.quota_unmeasured'\)/);
   // automatic arbitration weighs nothing on an account of unknown filling

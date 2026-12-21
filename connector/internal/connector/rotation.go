@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -53,23 +52,31 @@ func (c *Connector) setToken(j string) {
 }
 
 func decodeRotationResponse(raw []byte, rep any) (bool, string) {
-	if len(raw) > 0 {
-		var resp apiv3.RotationResponse
-		if json.Unmarshal(raw, &resp) == nil {
-			if !resp.Renewed {
-				return false, ""
-			}
-			if resp.Token != nil {
-				return true, *resp.Token
-			}
-			return true, ""
-		}
-	}
-	o := pyjson.Obj(rep)
-	if o == nil || !pyjson.Truthy(o.Get("renewed")) {
+	payload := marshalRawFallback(raw, rep)
+	if len(payload) == 0 {
 		return false, ""
 	}
-	return true, pyjson.Str(o.Get("token"))
+	var resp apiv3.RotationResponse
+	if json.Unmarshal(payload, &resp) == nil {
+		if !resp.Renewed {
+			return false, ""
+		}
+		if resp.Token != nil {
+			return true, *resp.Token
+		}
+		return true, ""
+	}
+	var rawResp struct {
+		Renewed json.RawMessage `json:"renewed"`
+		Token   json.RawMessage `json:"token"`
+	}
+	if json.Unmarshal(payload, &rawResp) != nil || !rawTruthy(rawResp.Renewed) {
+		return false, ""
+	}
+	if rawIsNull(rawResp.Token) {
+		return true, ""
+	}
+	return true, rawStr(rawResp.Token)
 }
 
 // Renew asks for the renewal of the token; true if a new token was
@@ -79,7 +86,7 @@ func (c *Connector) Renew() (bool, error) {
 	if c.TokenPath == "" {
 		return false, fmt.Errorf("unknown token file path")
 	}
-	raw, rep, err := c.CallRaw("POST", "/api/v3/connector/rotation", pyjson.New(), 0, 0)
+	raw, rep, err := c.CallRaw("POST", "/api/v3/connector/rotation", struct{}{}, 0, 0)
 	if err != nil {
 		return false, err
 	}

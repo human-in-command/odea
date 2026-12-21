@@ -14,7 +14,6 @@ import (
 
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // FlushUsageS bounds each call of the final flush (the sessions lookup and
@@ -24,12 +23,12 @@ const FlushUsageS = 4 * time.Second
 // flushTarget (pure): the session a terminate action names, as its key and
 // its server id (nil when the action does not carry one). ok false: the
 // action names no session (a terminate by job only), nothing to flush.
-func flushTarget(p *pyjson.Object) (key string, sid any, ok bool) {
-	key, _ = p.Get("session_key").(string)
+func flushTarget(p ActionParameters) (key string, sid any, ok bool) {
+	key, _ = rawString(p.SessionKey)
 	if key == "" {
 		return "", nil, false
 	}
-	if n, found := pyjson.Int(p.Get("session_id")); found {
+	if n, found := rawInt64(p.SessionID); found {
 		sid = n
 	}
 	return key, sid, true
@@ -102,11 +101,12 @@ func (c *Connector) FlushSessionUsage(name, key string, sid any) {
 	if a == nil || a.Tokens == nil {
 		return // no tokens to say (capability absent or nothing counted)
 	}
-	k := pyjson.Str(a.SessionID)
+	k := anyStr(a.SessionID)
 	if e, ok := c.activities[k]; ok && sameSessionActivity(e.a, a) {
 		return // identical reading already sent
 	}
-	if _, err := c.Call("PUT", "/api/v3/connector/activity", pyjson.O("sessions", []any{a.View()}), FlushUsageS, 0); err != nil {
+	body := activitySessionsBody{Sessions: []*SessionActivityView{a.View()}}
+	if _, err := c.Call("PUT", "/api/v3/connector/activity", body, FlushUsageS, 0); err != nil {
 		c.Journal(fmt.Sprintf("final usage flush of %s %s: unsent: %v", name, key, err))
 		return
 	}
@@ -126,7 +126,7 @@ func servedSessions(raw []byte, r any) []ServedSession {
 // terminateAfterFlush stops a spawned session's process once its final usage
 // has been said (#675): after Terminate the conversation is ended and the
 // periodic round will not say the last turn's tokens.
-func (c *Connector) terminateAfterFlush(name string, t contract.Terminates, p *pyjson.Object, oc *config.ToolConfig) (string, error) {
+func (c *Connector) terminateAfterFlush(name string, t contract.Terminates, p ActionParameters, oc *config.ToolConfig) (string, error) {
 	if key, sid, ok := flushTarget(p); ok {
 		c.FlushSessionUsage(name, key, sid)
 	}
@@ -134,6 +134,10 @@ func (c *Connector) terminateAfterFlush(name string, t contract.Terminates, p *p
 	if oc.Binary != "" {
 		binary = oc.Binary
 	}
-	return t.Terminate(map[string]any{"job": p.Get("job"), "binaire": binary,
-		"session_key": p.Get("session_key"), "sans_session": p.Get("without_session")})
+	return t.Terminate(map[string]any{
+		"job":          rawAny(p.Job),
+		"binaire":      binary,
+		"session_key":  rawAny(p.SessionKey),
+		"sans_session": rawAny(p.WithoutSession),
+	})
 }

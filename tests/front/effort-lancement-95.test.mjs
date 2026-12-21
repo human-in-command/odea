@@ -11,7 +11,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const P = await import(fileURLToPath(new URL(
-  '../../web/js/machines-pure.js', import.meta.url)));
+  '../../web/js/machines/machines-pure.js', import.meta.url)));
 
 const CLAUDE = { tool: 'claude-code', efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
   default_effort: 'medium' };

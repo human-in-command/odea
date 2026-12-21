@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { classifyEvent, eventRendering } from '../../web/js/events/events-pure.js';
-import { accountMarkToggles } from '../../web/js/machines-pure.js';
+import { accountMarkToggles } from '../../web/js/machines/machines-pure.js';
 import { DICT, setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 const WEB_JS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'web', 'js');

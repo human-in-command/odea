@@ -18,7 +18,7 @@ import {
   repoBadges,
   sheetlessId,
 } from './repositories-pure.js';
-import { repoSlot } from '../machines-pure.js';
+import { repoSlot } from '../machines/machines-pure.js';
 import {
   badgeLabel,
   pill,

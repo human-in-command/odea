@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { sceneSource } from './network-scene-source.mjs';
 import { fileURLToPath } from 'node:url';
 
-import { isLocalAccount, shownAccounts } from '../../web/js/machines-pure.js';
+import { isLocalAccount, shownAccounts } from '../../web/js/machines/machines-pure.js';
 import { formatAgentAddress } from '../../web/js/participants/agent-address-pure.js';
 import { setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
 
