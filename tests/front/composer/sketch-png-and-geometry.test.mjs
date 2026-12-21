@@ -4,7 +4,7 @@ import {
   crc32, extractPngChunk, injectPngChunk, smoothPoints,
   sketchName, normalizeScene, touchObject,
 } from '../../../web/js/composer/sketch-pure.js';
-import { singleAttachment, carrierSummary, noCarrierText } from '../../../web/js/attachments-pure.js';
+import { singleAttachment, carrierSummary, noCarrierText } from '../../../web/js/attachments/attachments-pure.js';
 
 function pngMinimal() {
   const sig = [137, 80, 78, 71, 13, 10, 26, 10];

@@ -7,8 +7,8 @@
 
 import { clear, h, when } from './core/core.js';
 import { authorName, renderInline, renderMermaid } from './messages/messages.js';
-import { imageFrame, fileCard, videoReader, audioReader } from './attachments.js';
-import { rendered } from './attachments-pure.js';
+import { imageFrame, fileCard, videoReader, audioReader } from './attachments/attachments.js';
+import { rendered } from './attachments/attachments-pure.js';
 import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, documentImages, remarksLabel, choiceShortcut, imageRank, blockSign, cardTitle, fileOf, classifyDeckAttachment } from './decks-pure.js';
 import { tp } from './i18n/i18n-pure.js';
 import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle } from './decks-pure.js';

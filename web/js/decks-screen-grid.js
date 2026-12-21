@@ -5,8 +5,8 @@
 
 import { clear, h, when } from './core/core.js';
 import { authorName, renderMermaid } from './messages/messages.js';
-import { icon, thumbnail } from './attachments.js';
-import { rendered } from './attachments-pure.js';
+import { icon, thumbnail } from './attachments/attachments.js';
+import { rendered } from './attachments/attachments-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import {
   summary, attachmentKey, accounts, isSection, filterId, summaryLabel, accountLabel,

@@ -6,27 +6,27 @@
 // on the bytes: test_texte_146.py.
 //
 // COMMAND (from the repository root):
-//   node tests/front/texte-146.test.mjs
+//   node tests/front/attachments/text-attachment-rendering.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const chemin = fileURLToPath(new URL(
-  '../../web/js/attachments-pure.js', import.meta.url));
+const path = fileURLToPath(new URL(
+  '../../../web/js/attachments/attachments-pure.js', import.meta.url));
 let P;
-try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+try { P = await import(path); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
-let n = 0; let echecs = 0;
-function cas(nom, f) {
+let n = 0; let failures = 0;
+function cas(name, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { failures += 1; console.error(`FAIL: ${name}\n  ${e.message}`); }
 }
 
-cas('le texte a son type, sans extension ajoutée', () => {
+cas('text has its type without added extension', () => {
   assert.deepEqual(P.TYPES['text/plain'], []);
 });
 
-cas('le rendu d’une pièce texte : lue, pas d’aperçu', () => {
+cas('text attachment rendering: read inline, no preview', () => {
   assert.equal(P.rendered({ type: 'text/plain' }), 'texte');
   assert.equal(P.lineKind({ type: 'text/plain' }), 'texte');
   assert.equal(P.hasPreview({ type: 'text/plain' }), false);
@@ -34,7 +34,7 @@ cas('le rendu d’une pièce texte : lue, pas d’aperçu', () => {
   assert.equal(P.rendered({ type: P.GENERIC }), 'fichier');
 });
 
-cas('le genre d’un fichier en attente d’envoi', () => {
+cas('pending file kind', () => {
   assert.equal(P.fileKind({ name: 'notes.md', type: 'text/markdown' }), 'texte');
   assert.equal(P.fileKind({ name: 'cap.mjs', type: 'text/javascript' }), 'texte');
   assert.equal(P.fileKind({ name: 'page.html', type: 'text/html' }), 'texte');
@@ -46,7 +46,7 @@ cas('le genre d’un fichier en attente d’envoi', () => {
   assert.equal(P.fileKind({ name: 'divers.bin', type: '' }), 'fichier');
 });
 
-cas('estMarkdown : le nom choisit un rendu, jamais un type', () => {
+cas('isMarkdown: filename chooses rendering, never a type', () => {
   assert.equal(P.isMarkdown('notes.md'), true);
   assert.equal(P.isMarkdown('NOTES.MARKDOWN'), true);
   assert.equal(P.isMarkdown('cap.mjs'), false);
@@ -54,20 +54,20 @@ cas('estMarkdown : le nom choisit un rendu, jamais un type', () => {
   assert.equal(P.isMarkdown(''), false);
 });
 
-cas('le type court et le libellé', () => {
+cas('short type and label', () => {
   assert.equal(P.brief('text/plain'), 'texte');
   assert.equal(P.label({ name: 'notes.md', size: 27_232, type: 'text/plain' }),
     'notes.md · 27 Ko · texte');
 });
 
-cas('la ligne du fil dit « texte »', () => {
+cas('thread line says text', () => {
   assert.equal(P.lineHead([{ type: 'text/plain' }]), '1 texte');
   assert.equal(P.lineHead([{ type: 'text/plain' }, { type: 'text/plain' }]), '2 textes');
   assert.equal(P.lineLabel([{ name: 'a.md', type: 'text/plain' },
     { name: 'b.py', type: 'text/plain' }]), '2 textes : a.md, b.py');
 });
 
-cas('le porteur lu dit « Texte : … »', () => {
+cas('parsed carrier says "Texte : …"', () => {
   const texte = '1 pièce jointe : notes.md (27 Ko, text/plain) — `odea piece 906 209`';
   assert.equal(P.readCarrier(texte).type, 'text/plain');
   assert.equal(P.carrierSummary(texte), 'Texte : notes.md (27 Ko)');
@@ -75,12 +75,12 @@ cas('le porteur lu dit « Texte : … »', () => {
     'Image : p.png (1 Ko)');
 });
 
-cas('un texte joint se groupe comme les autres pièces', () => {
+cas('attached text groups like other attachments', () => {
   const m = (id) => ({ id, kind: 'message', attachment: { id, type: 'text/plain', name: 'n.md', size: 10 },
     thread_id: 1, created_at: '2026-11-03T20:00:00Z', author: { handle: 'a', session_id: 1 } });
   assert.equal(P.singleAttachment(m(1)), true);
   assert.equal(P.continuationOf(m(1), m(2)), true);
 });
 
-console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+console.log(`${n - failures}/${n} cases`);
+process.exit(failures ? 1 : 0);

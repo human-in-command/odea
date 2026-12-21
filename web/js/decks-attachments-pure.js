@@ -7,7 +7,7 @@
  */
 
 import { tn, tp } from './i18n/i18n-pure.js';
-import { GENERIC, SIZE_MAX, readableSize, refusalBeforeSend } from './attachments-pure.js';
+import { GENERIC, SIZE_MAX, readableSize, refusalBeforeSend } from './attachments/attachments-pure.js';
 import { HEADING, headerTitle, isSection, lines } from './decks-blocks-pure.js';
 import { isDeckLine } from './decks-merge-pure.js';
 

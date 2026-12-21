@@ -33,7 +33,7 @@ import { projectsTarget } from './repositories-pure.js';
 import { noMachine } from './shell/first-day-pure.js';
 import { setLanguageServer } from './i18n/i18n.js';
 import { tp } from './i18n/i18n-pure.js';
-import { forbidOpeningFile } from './attachments.js';
+import { forbidOpeningFile } from './attachments/attachments.js';
 import { initAuth } from './shell/app-auth.js';
 import { initChrome } from './shell/app-chrome.js';
 import { routeOfScreen, viewForPathHead } from './shell/screens-pure.js';
