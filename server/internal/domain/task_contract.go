@@ -41,22 +41,13 @@ func AllTaskDeliveryStatuses() []TaskDeliveryStatus {
 // Valid reports whether s is one of the closed list.
 func (s TaskDeliveryStatus) Valid() bool { return inList(s, AllTaskDeliveryStatuses()) }
 
-// TaskContract is the persisted JSONB contract stored on sessions.task_contract.
-type TaskContract struct {
-	OutputSchema OutputSchema `json:"output_schema"`
-}
+// TaskContract aliases apiv3.TaskContract so domain, httpapi, and shared
+// action DTOs use a single definition.
+type TaskContract = apiv3.TaskContract
 
-// OutputSchema is a lightweight JSON Schema node supporting required properties
-// and scalar, array, and object types.
-type OutputSchema struct {
-	Type                 string                   `json:"type,omitempty"`
-	Description          string                   `json:"description,omitempty"`
-	Properties           map[string]*OutputSchema `json:"properties,omitempty"`
-	Required             []string                 `json:"required,omitempty"`
-	Items                *OutputSchema            `json:"items,omitempty"`
-	AdditionalProperties *bool                    `json:"additionalProperties,omitempty"`
-	Enum                 []any                    `json:"enum,omitempty"`
-}
+// OutputSchema aliases apiv3.OutputSchema so domain, httpapi, and shared
+// action DTOs use a single definition.
+type OutputSchema = apiv3.OutputSchema
 
 // TaskDeliveryPayload is the validated result of a POST /api/v3/sessions/me/deliver request.
 type TaskDeliveryPayload struct {

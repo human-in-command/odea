@@ -294,7 +294,9 @@ func serveLocal(service *operations.Service, c *connector.Connector, g *grammar.
 	// (internal/connector/permissions.go). The session: that of the hook
 	// shim's ancestry.
 	permissions := &connector.Permissions{
-		Call: func(m, ch string, body any, d time.Duration) (any, error) { return c.Call(m, ch, body, d, 0) },
+		CallRaw: func(m, ch string, body any, d time.Duration) ([]byte, any, error) {
+			return c.CallRaw(m, ch, body, d, 0)
+		},
 		Identifier: func(pid int, aPID bool) (int64, string, error) {
 			id, err := service.Identifier(pid, aPID, nil, "")
 			if err != nil {

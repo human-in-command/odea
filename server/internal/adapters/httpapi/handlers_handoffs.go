@@ -6,12 +6,13 @@ import (
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 type handoffDepositResponseJSON struct {
-	Handoff handoffJSON `json:"handoff"`
-	Action  *actionJSON `json:"action,omitempty"`
-	Line    string      `json:"line"`
+	Handoff handoffJSON   `json:"handoff"`
+	Action  *apiv3.Action `json:"action,omitempty"`
+	Line    string        `json:"line"`
 }
 
 type handoffRequestResponseJSON struct {

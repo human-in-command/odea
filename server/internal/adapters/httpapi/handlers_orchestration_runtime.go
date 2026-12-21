@@ -7,6 +7,7 @@ import (
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleConnectorReconnect(w http.ResponseWriter, r *http.Request) {
@@ -31,16 +32,11 @@ func (rt *Router) handleConnectorReconnect(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if flow == nil {
-		WriteJSON(w, http.StatusOK, reconnectFlowResponseJSON{Flow: nil})
+		WriteJSON(w, http.StatusOK, apiv3.ReconnectFlowResponse{Flow: nil})
 		return
 	}
 	stream := reconnectStreamToJSON(*flow)
-	WriteJSON(w, http.StatusOK, reconnectFlowResponseJSON{Flow: &stream})
-}
-
-type reconnectStepResponseJSON struct {
-	OK   bool                `json:"ok"`
-	Flow reconnectStreamJSON `json:"flow"`
+	WriteJSON(w, http.StatusOK, apiv3.ReconnectFlowResponse{Flow: &stream})
 }
 
 func (rt *Router) handleConnectorReconnectStep(w http.ResponseWriter, r *http.Request) {
@@ -71,7 +67,7 @@ func (rt *Router) handleConnectorReconnectStep(w http.ResponseWriter, r *http.Re
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, reconnectStepResponseJSON{
+	WriteJSON(w, http.StatusOK, apiv3.ReconnectStepResponse{
 		OK:   true,
 		Flow: reconnectStreamToJSON(updated),
 	})

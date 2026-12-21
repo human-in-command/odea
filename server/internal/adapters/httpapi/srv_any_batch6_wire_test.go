@@ -7,15 +7,16 @@ import (
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func TestSrvAnyBatch6WireParity(t *testing.T) {
 	t.Parallel()
 
 	t.Run("permissionAnswerResponseJSON and decidePermissionResponseJSON", func(t *testing.T) {
-		gotAns, err := json.Marshal(permissionAnswerResponseJSON{
+		gotAns, err := json.Marshal(apiv3.PermissionAnswerResponse{
 			RequestID: "req-1",
-			State:     domain.PermissionRequestStateOpen,
+			State:     apiv3.PermissionRequestStateOpen,
 		})
 		if err != nil {
 			t.Fatal(err)

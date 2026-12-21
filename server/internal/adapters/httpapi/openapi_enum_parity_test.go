@@ -127,7 +127,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "billing_tier", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllBillingTiers())}},
 		{property: "closed_reason", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllThreadClosedReasons())}},
 		{property: "wake_mode", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(apiv3.AllWakeModes())}},
-		{property: "requester_kind", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(domain.AllRequesterKinds())}},
+		{property: "requester_kind", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(apiv3.AllRequesterKinds())}},
 		{property: "thread_state", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllThreadStates())}},
 		{property: "trigger", minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllHandoffTriggers())}},
 		{property: "access", minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllThreadAccesses())}},
@@ -135,8 +135,8 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		// `operation` also names the card operations of a message; only the block
 		// lists (versions, and the edit/archive subset of proposals) are bound here.
 		{property: "operation", minEnums: 2, lists: []map[string]bool{valuesOf(domain.AllBlockVersionOperations())}},
-		{property: "access_mode", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllDeckAccessModes())}},
-		{property: "effective_access_mode", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllDeckAccessModes())}},
+		{property: "access_mode", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(apiv3.AllDeckAccessModes())}},
+		{property: "effective_access_mode", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(apiv3.AllDeckAccessModes())}},
 		{property: "event", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllMessageEvents())}},
 		{property: "kind", minEnums: 2, lists: []map[string]bool{
 			valuesOf(domain.AllAuthFactorKinds()),
@@ -166,9 +166,9 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllWaitRejectedCodes()),
 		}},
 		{property: "state", minEnums: 10, closedUniverse: true, lists: []map[string]bool{
-			valuesOf(domain.AllThreadStates()), valuesOf(domain.AllActionStates()),
+			valuesOf(domain.AllThreadStates()), valuesOf(apiv3.AllActionStates()),
 			valuesOf(domain.AllHandoffStates()), valuesOf(domain.AllSessionStates()),
-			valuesOf(domain.AllPermissionRequestStates()), valuesOf(apiv3.AllEnrollRepoStates()),
+			valuesOf(apiv3.AllPermissionRequestStates()), valuesOf(apiv3.AllEnrollRepoStates()),
 			valuesOf(domain.AllForYouItemStates()), valuesOf(domain.AllToolAccountStates()),
 			valuesOf(domain.AllCapabilityAnswerStates()), valuesOf(domain.AllConnectorHealthStates()),
 			valuesOf(domain.AllEnrollmentStates()), valuesOf(domain.AllGatewayStates()),

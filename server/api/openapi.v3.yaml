@@ -1240,7 +1240,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectorActionsResponseJSON'
+                $ref: '#/components/schemas/Apiv3ConnectorActionsResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1274,7 +1274,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectorActionResultResponseJSON'
+                $ref: '#/components/schemas/Apiv3ConnectorActionResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1541,7 +1541,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PutPermissionResponseJSON'
+                $ref: '#/components/schemas/Apiv3PutPermissionResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1629,7 +1629,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PermissionAnswerResponseJSON'
+                $ref: '#/components/schemas/Apiv3PermissionAnswerResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1669,7 +1669,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReconnectFlowResponseJSON'
+                $ref: '#/components/schemas/Apiv3ReconnectFlowResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1703,7 +1703,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReconnectStepResponseJSON'
+                $ref: '#/components/schemas/Apiv3ReconnectStepResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1751,7 +1751,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RotationResponseJSON'
+                $ref: '#/components/schemas/Apiv3RotationResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8650,7 +8650,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReconnectFlowResponseJSON'
+                $ref: '#/components/schemas/Apiv3ReconnectFlowResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -20902,83 +20902,6 @@ components:
           enum:
             - human
           description: Pass "human" to atomically promote an agents-only document to audience="human" during attach.
-    ActionJSON:
-      type: object
-      required:
-        - depth
-        - finished_at
-        - id
-        - origin_thread_id
-        - parameters
-        - requested_at
-        - requester_handle
-        - requester_kind
-        - result
-        - state
-        - target_installation_id
-        - target_session_id
-        - target_tool_account_id
-        - type
-      properties:
-        attached_docs:
-          type: array
-          items:
-            $ref: '#/components/schemas/DomainAttachedDocSummary'
-        brief_message_id:
-          type: integer
-        depth:
-          type: integer
-        finished_at:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        origin_thread_id:
-          type:
-            - integer
-            - 'null'
-        parameters: {}
-        requested_at:
-          type: string
-        requester_handle:
-          type: string
-        requester_kind:
-          type: string
-          enum:
-            - agent
-            - human
-            - operator
-        result: {}
-        state:
-          type: string
-          enum:
-            - cancelled
-            - done
-            - failed
-            - in_progress
-            - rejected
-            - requested
-        target_installation_id:
-          type:
-            - integer
-            - 'null'
-        target_session_id:
-          type:
-            - integer
-            - 'null'
-        target_tool_account_id:
-          type:
-            - integer
-            - 'null'
-        task_contract:
-          $ref: '#/components/schemas/DomainTaskContract'
-        thread_id:
-          type: integer
-        tool:
-          type: string
-        type:
-          type: string
     ActiveAgentJSON:
       type: object
       required:
@@ -22004,6 +21927,83 @@ components:
           type:
             - string
             - 'null'
+    Apiv3Action:
+      type: object
+      required:
+        - depth
+        - finished_at
+        - id
+        - origin_thread_id
+        - parameters
+        - requested_at
+        - requester_handle
+        - requester_kind
+        - result
+        - state
+        - target_installation_id
+        - target_session_id
+        - target_tool_account_id
+        - type
+      properties:
+        attached_docs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3AttachedDocSummary'
+        brief_message_id:
+          type: integer
+        depth:
+          type: integer
+        finished_at:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        origin_thread_id:
+          type:
+            - integer
+            - 'null'
+        parameters: {}
+        requested_at:
+          type: string
+        requester_handle:
+          type: string
+        requester_kind:
+          type: string
+          enum:
+            - agent
+            - human
+            - operator
+        result: {}
+        state:
+          type: string
+          enum:
+            - cancelled
+            - done
+            - failed
+            - in_progress
+            - rejected
+            - requested
+        target_installation_id:
+          type:
+            - integer
+            - 'null'
+        target_session_id:
+          type:
+            - integer
+            - 'null'
+        target_tool_account_id:
+          type:
+            - integer
+            - 'null'
+        task_contract:
+          $ref: '#/components/schemas/Apiv3TaskContract'
+        thread_id:
+          type: integer
+        tool:
+          type: string
+        type:
+          type: string
     Apiv3ActivityAckEntry:
       type: object
       required:
@@ -22022,6 +22022,22 @@ components:
           type: integer
         taken:
           type: boolean
+    Apiv3AttachedDocSummary:
+      type: object
+      required:
+        - access_mode
+        - id
+        - title
+      properties:
+        access_mode:
+          type: string
+          enum:
+            - edit
+            - read
+        id:
+          type: integer
+        title:
+          type: string
     Apiv3CommandUsageAcceptedResponse:
       type: object
       required:
@@ -22029,6 +22045,38 @@ components:
       properties:
         accepted:
           type: integer
+    Apiv3ConnectorActionResultResponse:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          $ref: '#/components/schemas/Apiv3Action'
+    Apiv3ConnectorActionsResponse:
+      type: object
+      required:
+        - actions
+        - items
+        - server_time
+      properties:
+        actions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Action'
+        configuration:
+          type: string
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Action'
+        served_version:
+          type: string
+        server_time:
+          type: string
     Apiv3ConnectorActivityResponse:
       type: object
       required:
@@ -22488,6 +22536,72 @@ components:
             - 'null'
         window:
           type: string
+    Apiv3OutputSchema:
+      type: object
+      properties:
+        additionalProperties:
+          type: boolean
+        description:
+          type: string
+        enum:
+          type: array
+          items: {}
+        items:
+          $ref: '#/components/schemas/Apiv3OutputSchema'
+        properties:
+          type: object
+          additionalProperties:
+            anyOf:
+              - $ref: '#/components/schemas/Apiv3OutputSchema'
+              - type: 'null'
+        required:
+          type: array
+          items:
+            type: string
+        type:
+          type: string
+    Apiv3PermissionAnswerResponse:
+      type: object
+      required:
+        - decided_at
+        - decision
+        - input_sha256
+        - reason
+        - request_id
+        - state
+      properties:
+        decided_at:
+          type:
+            - string
+            - 'null'
+        decision:
+          type:
+            - string
+            - 'null'
+          enum:
+            - allow
+            - deny
+            - null
+        input_sha256:
+          type:
+            - string
+            - 'null'
+        reason:
+          type:
+            - string
+            - 'null'
+        request_id:
+          type: string
+        state:
+          type: string
+          enum:
+            - allowed
+            - answered_elsewhere
+            - cancelled
+            - denied
+            - expired
+            - open
+            - withdrawn
     Apiv3PulseLaunchThread:
       type: object
       required:
@@ -22559,6 +22673,30 @@ components:
             - no_session
             - unreachable
             - will_not_answer
+    Apiv3PutPermissionResponse:
+      type: object
+      required:
+        - id
+        - ok
+        - request_id
+        - state
+      properties:
+        id:
+          type: integer
+        ok:
+          type: boolean
+        request_id:
+          type: string
+        state:
+          type: string
+          enum:
+            - allowed
+            - answered_elsewhere
+            - cancelled
+            - denied
+            - expired
+            - open
+            - withdrawn
     Apiv3PutToolAccountsResponse:
       type: object
       required:
@@ -22616,6 +22754,96 @@ components:
         window:
           type: string
         window_name:
+          type: string
+    Apiv3ReconnectFlowResponse:
+      type: object
+      required:
+        - flow
+      properties:
+        flow:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3ReconnectStream'
+            - type: 'null'
+    Apiv3ReconnectStepResponse:
+      type: object
+      required:
+        - flow
+        - ok
+      properties:
+        flow:
+          $ref: '#/components/schemas/Apiv3ReconnectStream'
+        ok:
+          type: boolean
+    Apiv3ReconnectStream:
+      type: object
+      required:
+        - awaiting_code
+        - code
+        - created_at
+        - finished_at
+        - id
+        - machine_id
+        - message
+        - step
+        - tool
+        - updated_at
+        - url
+        - user_code
+      properties:
+        awaiting_code:
+          type: boolean
+        code:
+          type:
+            - string
+            - 'null'
+        created_at:
+          type: string
+        finished_at:
+          type:
+            - string
+            - 'null'
+        id:
+          type: string
+        machine_id:
+          type: integer
+        message:
+          type:
+            - string
+            - 'null'
+        step:
+          type: string
+          enum:
+            - cancelled
+            - code
+            - done
+            - expired
+            - failed
+            - link
+            - request
+            - verification
+        tool:
+          type: string
+        updated_at:
+          type: string
+        url:
+          type:
+            - string
+            - 'null'
+        user_code:
+          type:
+            - string
+            - 'null'
+    Apiv3RotationResponse:
+      type: object
+      required:
+        - next_at
+        - renewed
+      properties:
+        next_at:
+          type: string
+        renewed:
+          type: boolean
+        token:
           type: string
     Apiv3Session:
       type: object
@@ -22731,6 +22959,13 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3SessionMetricAckEntry'
+    Apiv3TaskContract:
+      type: object
+      required:
+        - output_schema
+      properties:
+        output_schema:
+          $ref: '#/components/schemas/Apiv3OutputSchema'
     Apiv3ToolAccountSaved:
       type: object
       required:
@@ -25549,38 +25784,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/ConnectorAckEntryJSON'
-    ConnectorActionResultResponseJSON:
-      type: object
-      required:
-        - action
-      properties:
-        action:
-          $ref: '#/components/schemas/ActionJSON'
-    ConnectorActionsResponseJSON:
-      type: object
-      required:
-        - actions
-        - items
-        - server_time
-      properties:
-        actions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ActionJSON'
-        configuration:
-          type: string
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ActionJSON'
-        served_version:
-          type: string
-        server_time:
-          type: string
     ConnectorChoicesResponseJSON:
       type: object
       required:
@@ -25698,7 +25901,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ActionJSON'
+            $ref: '#/components/schemas/Apiv3Action'
         rejected:
           type:
             - array
@@ -27365,7 +27568,7 @@ components:
             - blocked
             - delivered
         termination:
-          $ref: '#/components/schemas/ActionJSON'
+          $ref: '#/components/schemas/Apiv3Action'
         termination_action_id:
           type: integer
         thread_id:
@@ -27924,22 +28127,6 @@ components:
         weighted_total:
           type: number
         window:
-          type: string
-    DomainAttachedDocSummary:
-      type: object
-      required:
-        - access_mode
-        - id
-        - title
-      properties:
-        access_mode:
-          type: string
-          enum:
-            - edit
-            - read
-        id:
-          type: integer
-        title:
           type: string
     DomainBlockRemarkEvent:
       type: object
@@ -29171,30 +29358,6 @@ components:
           type: array
           items:
             type: string
-    DomainOutputSchema:
-      type: object
-      properties:
-        additionalProperties:
-          type: boolean
-        description:
-          type: string
-        enum:
-          type: array
-          items: {}
-        items:
-          $ref: '#/components/schemas/DomainOutputSchema'
-        properties:
-          type: object
-          additionalProperties:
-            anyOf:
-              - $ref: '#/components/schemas/DomainOutputSchema'
-              - type: 'null'
-        required:
-          type: array
-          items:
-            type: string
-        type:
-          type: string
     DomainPreflightIssue:
       type: object
       required:
@@ -29561,13 +29724,6 @@ components:
             - 'null'
           items:
             type: string
-    DomainTaskContract:
-      type: object
-      required:
-        - output_schema
-      properties:
-        output_schema:
-          $ref: '#/components/schemas/DomainOutputSchema'
     DomainToolCacheEfficiency:
       type: object
       required:
@@ -32475,7 +32631,7 @@ components:
         - line
       properties:
         action:
-          $ref: '#/components/schemas/ActionJSON'
+          $ref: '#/components/schemas/Apiv3Action'
         handoff:
           $ref: '#/components/schemas/HandoffJSON'
         line:
@@ -33294,13 +33450,13 @@ components:
         account_label:
           type: string
         action:
-          $ref: '#/components/schemas/ActionJSON'
+          $ref: '#/components/schemas/Apiv3Action'
         action_id:
           type: integer
         attached_docs:
           type: array
           items:
-            $ref: '#/components/schemas/DomainAttachedDocSummary'
+            $ref: '#/components/schemas/Apiv3AttachedDocSummary'
         brief_message_id:
           type: integer
         effort:
@@ -33325,7 +33481,7 @@ components:
             - rejected
             - requested
         task_contract:
-          $ref: '#/components/schemas/DomainTaskContract'
+          $ref: '#/components/schemas/Apiv3TaskContract'
         thread_id:
           type: integer
         tool:
@@ -36589,48 +36745,6 @@ components:
           type: string
         public_name_source:
           type: string
-    PermissionAnswerResponseJSON:
-      type: object
-      required:
-        - decided_at
-        - decision
-        - input_sha256
-        - reason
-        - request_id
-        - state
-      properties:
-        decided_at:
-          type:
-            - string
-            - 'null'
-        decision:
-          type:
-            - string
-            - 'null'
-          enum:
-            - allow
-            - deny
-            - null
-        input_sha256:
-          type:
-            - string
-            - 'null'
-        reason:
-          type:
-            - string
-            - 'null'
-        request_id:
-          type: string
-        state:
-          type: string
-          enum:
-            - allowed
-            - answered_elsewhere
-            - cancelled
-            - denied
-            - expired
-            - open
-            - withdrawn
     PermissionRequestCard:
       description: permissionRequestCard is an open permission request of a session.
       type: object
@@ -37850,30 +37964,6 @@ components:
           type: string
         recorded:
           type: integer
-    PutPermissionResponseJSON:
-      type: object
-      required:
-        - id
-        - ok
-        - request_id
-        - state
-      properties:
-        id:
-          type: integer
-        ok:
-          type: boolean
-        request_id:
-          type: string
-        state:
-          type: string
-          enum:
-            - allowed
-            - answered_elsewhere
-            - cancelled
-            - denied
-            - expired
-            - open
-            - withdrawn
     PutToolConnectionsResponseJSON:
       type: object
       required:
@@ -38139,15 +38229,6 @@ components:
           type: string
         tool:
           type: string
-    ReconnectFlowResponseJSON:
-      type: object
-      required:
-        - flow
-      properties:
-        flow:
-          anyOf:
-            - $ref: '#/components/schemas/ReconnectStreamJSON'
-            - type: 'null'
     ReconnectPasteJSON:
       type: object
       required:
@@ -38207,75 +38288,6 @@ components:
         step:
           type: string
         tool:
-          type: string
-        url:
-          type:
-            - string
-            - 'null'
-        user_code:
-          type:
-            - string
-            - 'null'
-    ReconnectStepResponseJSON:
-      type: object
-      required:
-        - flow
-        - ok
-      properties:
-        flow:
-          $ref: '#/components/schemas/ReconnectStreamJSON'
-        ok:
-          type: boolean
-    ReconnectStreamJSON:
-      type: object
-      required:
-        - awaiting_code
-        - code
-        - created_at
-        - finished_at
-        - id
-        - machine_id
-        - message
-        - step
-        - tool
-        - updated_at
-        - url
-        - user_code
-      properties:
-        awaiting_code:
-          type: boolean
-        code:
-          type:
-            - string
-            - 'null'
-        created_at:
-          type: string
-        finished_at:
-          type:
-            - string
-            - 'null'
-        id:
-          type: string
-        machine_id:
-          type: integer
-        message:
-          type:
-            - string
-            - 'null'
-        step:
-          type: string
-          enum:
-            - cancelled
-            - code
-            - done
-            - expired
-            - failed
-            - link
-            - request
-            - verification
-        tool:
-          type: string
-        updated_at:
           type: string
         url:
           type:
@@ -38794,18 +38806,6 @@ components:
         thread_id:
           type: integer
         value:
-          type: string
-    RotationResponseJSON:
-      type: object
-      required:
-        - next_at
-        - renewed
-      properties:
-        next_at:
-          type: string
-        renewed:
-          type: boolean
-        token:
           type: string
     SendBreadcrumbPayload:
       type: object
@@ -39934,7 +39934,7 @@ components:
         - launch
       properties:
         action:
-          $ref: '#/components/schemas/ActionJSON'
+          $ref: '#/components/schemas/Apiv3Action'
         action_id:
           type: integer
         launch:
@@ -39950,7 +39950,7 @@ components:
         - session_id
       properties:
         action:
-          $ref: '#/components/schemas/ActionJSON'
+          $ref: '#/components/schemas/Apiv3Action'
         action_id:
           type: integer
         mode:

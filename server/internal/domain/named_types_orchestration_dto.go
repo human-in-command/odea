@@ -96,22 +96,15 @@ func AllWaitRejectedCodes() []WaitRejectedCode {
 // Valid reports whether c is one of the closed list.
 func (c WaitRejectedCode) Valid() bool { return inList(c, AllWaitRejectedCodes()) }
 
-// PermissionDecision is the owner decision recorded on a permission request.
-type PermissionDecision string
+// PermissionDecision aliases apiv3.PermissionDecision so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type PermissionDecision = apiv3.PermissionDecision
 
 // Permission decisions.
 const (
-	PermissionDecisionAllow PermissionDecision = "allow"
-	PermissionDecisionDeny  PermissionDecision = "deny"
+	PermissionDecisionAllow = apiv3.PermissionDecisionAllow
+	PermissionDecisionDeny  = apiv3.PermissionDecisionDeny
 )
-
-// AllPermissionDecisions returns every permission decision.
-func AllPermissionDecisions() []PermissionDecision {
-	return []PermissionDecision{PermissionDecisionAllow, PermissionDecisionDeny}
-}
-
-// Valid reports whether d is one of the closed list.
-func (d PermissionDecision) Valid() bool { return inList(d, AllPermissionDecisions()) }
 
 // Deliverer is the connector that holds delivery of a session.
 type Deliverer string
