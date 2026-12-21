@@ -291,6 +291,8 @@ test('mounted Explorer makes 1 initial call with subscriptions and 1 call withou
     const ctrl = mountUsageExplore(/** @type {HTMLElement} */ (/** @type {unknown} */ (host)), {
       initialSearch: '',
       enableMinuteFetch: true,
+      hasTopData: () => true,
+      onNeedTop: () => {},
       onData: (_res, _filter, includeSubscriptions) => { onDataSubs.push(includeSubscriptions); },
       fetchUsage: async (url) => {
         usageCalls.push(url);

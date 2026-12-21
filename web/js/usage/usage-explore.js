@@ -45,8 +45,8 @@ export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot';
  * @property {string} [initialSearch]
  * @property {boolean} [enableMinuteFetch]
  * @property {boolean} [handleContextFilter]
- * @property {() => boolean} [hasTopData]
- * @property {() => void} [onNeedTop]
+ * @property {() => boolean} hasTopData
+ * @property {() => void} onNeedTop
  * @property {(data: UiUsageResponse, filter: ExploreFilterState, includeSubscriptions: boolean) => void} [onData]
  * @property {(err: unknown, filter: ExploreFilterState) => void} [onError]
  */
@@ -302,8 +302,7 @@ function createExploreController({ filterHost, bodyHost, options, io, initialFil
 
   /** @param {ExploreFilterState} next @param {{ reload?: boolean }} [opts] */
   function updateFilter(next, opts = {}) {
-    const hasTop = options.hasTopData ? options.hasTopData() : true;
-    const gesture = planExplorerGesture(filter, next, hasTop);
+    const gesture = planExplorerGesture(filter, next, options.hasTopData());
     rangeOpen = false;
     rangeError = '';
     if (!gesture.shouldFetch) {
@@ -318,7 +317,7 @@ function createExploreController({ filterHost, bodyHost, options, io, initialFil
     draw();
     if (opts.reload !== false) {
       void reload(undefined, { includeSubscriptions: gesture.includeSubscriptions });
-      if (gesture.fetchTopSeparately && options.onNeedTop) options.onNeedTop();
+      if (gesture.fetchTopSeparately) options.onNeedTop();
     }
   }
 
@@ -399,9 +398,9 @@ function createExploreController({ filterHost, bodyHost, options, io, initialFil
  * Mounts the Usage exploration controller into `rootEl` (e.g. `#usage-explore-slot`).
  * Returns `{ refresh, destroy, getFilter }`.
  * @param {HTMLElement} rootEl
- * @param {MountExploreOptions} [options]
+ * @param {MountExploreOptions} options
  */
-export function mountUsageExplore(rootEl, options = {}) {
+export function mountUsageExplore(rootEl, options) {
   const io = resolveExploreIO(options);
   const initialSearch = options.initialSearch != null
     ? options.initialSearch
