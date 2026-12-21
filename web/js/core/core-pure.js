@@ -113,11 +113,20 @@ function createAbortError() {
 }
 
 /**
- * Wires an optional poll timeout (`delaiMs`) and optional caller `AbortSignal` into one
+ * Minimal structural shape of a caller abort signal so `core-pure.js` typechecks
+ * under DOM-free `ES2022` (`tsconfig.check.json`) as well as DOM `screens_typecheck`.
+ * @typedef {object} ReadAbortSignal
+ * @property {boolean} aborted
+ * @property {(type: 'abort', listener: () => void, options?: { once?: boolean }) => void} addEventListener
+ * @property {(type: 'abort', listener: () => void) => void} removeEventListener
+ */
+
+/**
+ * Wires an optional poll timeout (`delaiMs`) and optional caller abort signal into one
  * fetch signal and returns a cleanup handle.
- * @param {{ delaiMs?: number, signal?: AbortSignal } | undefined} opts
+ * @param {{ delaiMs?: number, signal?: ReadAbortSignal } | undefined} opts
  * @returns {{
- *   signal: AbortSignal | undefined,
+ *   signal: { aborted: boolean } | undefined,
  *   isTimedOut: () => boolean,
  *   isCallerAborted: () => boolean,
  *   cleanup: () => void,
