@@ -27,7 +27,7 @@ import { readHumanSecretsThread, setHumanSecretsThread, stateSecretEl } from './
 import { classifyPollMessages } from './composer/shortcuts-pure.js';
 import { busy, current, threadId } from './shell/state.js';
 import { readPermissionsThread, setPermissionsThread } from './thread-permission.js';
-import { wakeupsSig } from './wakeups-pure.js';
+import { wakeupsSig } from './wakeups/wakeups-pure.js';
 import { markSeen, threadEssence, threadWithoutAgent } from './thread-prefs.js';
 import { decisionsBlock, goalCard, guestsBadge, threadFacts, updateWakeups,
   wakeupBannerOf, wakeupPillOf } from './thread-rail.js';

@@ -5,26 +5,26 @@
 // DOM or network.
 //
 // COMMAND (from the repository root):
-//   node tests/front/reveils-527.test.mjs   (or: node --test tests/front)
+//   node tests/front/wakeups/wakeup-paris-time-and-stepper.test.mjs   (or: node --test tests/front)
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
+const dossier = '../../../web/js/';
 let P;
 try {
-  P = await import(fileURLToPath(new URL(dossier + 'wakeups-pure.js', import.meta.url)));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+  P = await import(fileURLToPath(new URL(dossier + 'wakeups/wakeups-pure.js', import.meta.url)));
+} catch (e) { console.error(`FAILURE: ${e.message}`); process.exit(1); }
 
-let n = 0; let echecs = 0;
-function cas(nom, f) {
+let n = 0; let failures = 0;
+function cas(name, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { failures += 1; console.error(`FAILURE: ${name}\n  ${e.message}`); }
 }
 
 // ---- the stepper of the number of times
 
-cas('stepper : −/+ borné de 1 à FOIS_MAX, une saisie illisible compte pour 0', () => {
+cas('stepper: −/+ clamped from 1 to TIMES_MAX, unreadable input counts as 0', () => {
   assert.equal(P.stepCount(5, 1), 6);
   assert.equal(P.stepCount('5', -1), 4);
   assert.equal(P.stepCount(1, -1), 1);
@@ -37,21 +37,21 @@ cas('stepper : −/+ borné de 1 à FOIS_MAX, une saisie illisible compte pour 0
 
 // ---- Paris dates
 
-cas('le jour et l’heure de Paris, en heure d’été puis d’hiver', () => {
+cas('Paris day and time, in summer then winter time', () => {
   assert.deepEqual(P.parisOf(new Date('2026-10-08T18:00:00Z')), { date: '2026-10-08', heure: '20:00', jour: 4 });
   assert.deepEqual(P.parisOf(new Date('2026-11-02T18:00:00Z')), { date: '2026-11-02', heure: '19:00', jour: 1 });
   // 22:30 UTC = 00:30 the next day in Paris
   assert.deepEqual(P.parisOf(new Date('2026-10-08T22:30:00Z')), { date: '2026-10-09', heure: '00:30', jour: 5 });
 });
 
-cas('changement d’heure du 25/10/2026 : les deux 02:30 sont du 25, minuit n’est jamais « 24 »', () => {
+cas('clock change of 25/10/2026: both 02:30 are on the 25th, midnight is never "24"', () => {
   assert.deepEqual(P.parisOf(new Date('2026-10-25T00:30:00Z')), { date: '2026-10-25', heure: '02:30', jour: 7 }); // CEST
   assert.deepEqual(P.parisOf(new Date('2026-10-25T01:30:00Z')), { date: '2026-10-25', heure: '02:30', jour: 7 }); // CET
   assert.deepEqual(P.parisOf(new Date('2026-10-24T22:00:00Z')), { date: '2026-10-25', heure: '00:00', jour: 7 });
   assert.equal(P.parisOf(new Date('2026-10-25T23:00:00Z')).heure, '00:00');
 });
 
-cas('ajouter des jours à une date : fins de mois et d’année, sans dérive d’heure', () => {
+cas('adding days to a date: month and year ends, without time drift', () => {
   assert.equal(P.addDays('2026-10-24', 1), '2026-10-25');
   assert.equal(P.addDays('2026-10-25', 1), '2026-10-26');
   assert.equal(P.addDays('2026-10-31', 1), '2026-11-01');
@@ -60,10 +60,10 @@ cas('ajouter des jours à une date : fins de mois et d’année, sans dérive d�
   assert.equal(P.addDays('2026-10-08', 7), '2026-10-15');
 });
 
-cas('aujourd’hui de Paris, borne basse des sélecteurs de date', () => {
+cas('Paris today, lower bound of date pickers', () => {
   assert.equal(P.today(new Date('2026-10-08T22:30:00Z')), '2026-10-09');
   assert.equal(P.today(new Date('2026-10-25T01:30:00Z')), '2026-10-25');
 });
 
-console.log(`${n - echecs}/${n} cas`);
-if (echecs) process.exit(1);
+console.log(`${n - failures}/${n} cases`);
+if (failures) process.exit(1);

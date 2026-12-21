@@ -55,7 +55,7 @@ test('the progressive ratchet covers at least the sixty-six migrated pure module
     'web/js/session-actions-pure.js',
     'web/js/sessions-gauges-pure.js',
     'web/js/subscriptions-view-pure.js',
-    'web/js/wakeups-display-pure.js',
+    'web/js/wakeups/wakeups-display-pure.js',
     'web/js/access-pure.js',
     'web/js/agent-address-pure.js',
     'web/js/agent-name-pure.js',

@@ -7,20 +7,20 @@
 // wake-up (09/11 09:00), the second has three (every 30 min, in ~3 h, 15/10 09:00).
 //
 // COMMAND (from the repository root):
-//   node tests/front/reveils-affiche-648.test.mjs
+//   node tests/front/wakeups/wakeup-display-and-tooltip.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../web/js/wakeups-display-pure.js', import.meta.url));
+  '../../../web/js/wakeups/wakeups-display-pure.js', import.meta.url));
 let R;
-try { R = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+try { R = await import(chemin); } catch (e) { console.error(`FAILURE: ${e.message}`); process.exit(1); }
 
-let n = 0; let echecs = 0;
-function cas(nom, f) {
+let n = 0; let failures = 0;
+function cas(name, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { failures += 1; console.error(`FAILURE: ${name}\n  ${e.message}`); }
 }
 
 // The real data of the two threads (reveils table).
@@ -36,26 +36,26 @@ const LE_12_10 = new Date('2026-10-12T10:30:00Z');
 
 // -- the nearest wake-up --------------------------------------------------
 
-cas('aucun réveil : rien à montrer', () => {
+cas('no wake-up: nothing to show', () => {
   assert.equal(R.theNearest([]), null);
   assert.equal(R.theNearest(null), null);
   assert.equal(R.shareBanner([]), null);
   assert.equal(R.shareBanner(null), null);
 });
 
-cas('les terminés ne comptent pas (next_at absent)', () => {
+cas('finished ones do not count (next_at absent)', () => {
   assert.equal(R.theNearest([{ number: 4, etat: 'fini', next_at: null }]), null);
   assert.equal(R.theNearest([{ number: 4, etat: 'retire' }, { number: 5, etat: 'arrete' }]), null);
   assert.equal(R.shareBanner([{ number: 4, etat: 'fini', next_at: null }]), null);
 });
 
-cas('un seul réveil actif : lui, sans autres', () => {
+cas('one single active wake-up: it alone, no others', () => {
   const p = R.shareBanner(FIL_98);
   assert.equal(p.proche.number, 1);
   assert.equal(p.autres, 0);
 });
 
-cas('plusieurs actifs : le plus proche échéance gagne, même en désordre', () => {
+cas('several active ones: the nearest deadline wins, even out of order', () => {
   const p = R.shareBanner(FIL_253);
   assert.equal(p.proche.number, 2); // 12:47 Paris, before 15:17 and 15/10
   assert.equal(p.autres, 2);        // "+ 2 autres"
@@ -63,7 +63,7 @@ cas('plusieurs actifs : le plus proche échéance gagne, même en désordre', ()
   assert.equal(desordre.number, 2);
 });
 
-cas('un actif et des terminés : les terminés ne gonflent pas « + N autres »', () => {
+cas('one active and some finished: finished ones do not inflate "+ N others"', () => {
   const p = R.shareBanner([...FIL_98,
     { number: 2, body: 'ancien', etat: 'fini', next_at: null }]);
   assert.equal(p.proche.number, 1);
@@ -72,34 +72,34 @@ cas('un actif et des terminés : les terminés ne gonflent pas « + N autres »'
 
 // -- the date, in Paris time ------------------------------------------------
 
-cas('la liste : l\'heure seule le jour même, en heure de Paris', () => {
+cas('the list: time alone on the same day, in Paris time', () => {
   assert.equal(R.dateOrTime('2026-10-12T21:05:00.000000Z', LE_12_10), '23:05');
   assert.equal(R.dateOrTime('2026-10-12T10:47:39.081722Z', LE_12_10), '12:47');
 });
 
-cas('la liste : la date JJ/MM un autre jour de l\'année (09/11)', () => {
+cas('the list: DD/MM date on another day of the year (09/11)', () => {
   assert.equal(R.dateOrTime('2026-11-09T08:00:00.000000Z', LE_12_10), '09/11');
   assert.equal(R.dateOrTime('2026-10-15T07:00:00.000000Z', LE_12_10), '15/10');
 });
 
-cas('la liste : l\'année pour au-delà', () => {
+cas('the list: the year beyond that', () => {
   assert.equal(R.dateOrTime('2028-10-07T18:00:00.000000Z', LE_12_10), '07/10/2028');
 });
 
-cas('la liste : le jour de Paris fait foi, pas celui du navigateur', () => {
+cas('the list: Paris day is authoritative, not the browser day', () => {
   // 02:10 UTC on 13/10 = 04:10 in Paris on 13/10: another day for the list, even if
   // the UTC instant is still "yesterday" on a machine in another time zone.
   assert.equal(R.dateOrTime('2026-10-13T02:10:00.000000Z', LE_12_10), '13/10');
 });
 
-cas('le bandeau et la pastille : date et heure, aujourd\'hui compris', () => {
+cas('the banner and the pill: date and time, including today', () => {
   assert.equal(R.dateTime('2026-10-12T21:05:00.000000Z', LE_12_10), '12/10 23:05');
   assert.equal(R.dateTime('2026-11-09T08:00:00.000000Z', LE_12_10), '09/11 09:00');
   assert.equal(R.dateTime('2026-10-15T07:00:00.000000Z', LE_12_10), '15/10 09:00');
   assert.equal(R.dateTime('2028-10-07T18:00:00.000000Z', LE_12_10), '07/10/2028 20:00');
 });
 
-cas('une date illisible ou absente : rien à afficher', () => {
+cas('unreadable or missing date: nothing to display', () => {
   assert.equal(R.dateOrTime(null, LE_12_10), '');
   assert.equal(R.dateOrTime('pas une date', LE_12_10), '');
   assert.equal(R.dateTime(undefined, LE_12_10), '');
@@ -107,15 +107,15 @@ cas('une date illisible ou absente : rien à afficher', () => {
 });
 
 // Summary
-if (echecs) {
-  console.error(`${echecs} échec(s) sur ${n} cas.`);
+if (failures) {
+  console.error(`${failures} failure(s) out of ${n} cases.`);
   process.exit(1);
 }
-console.log(`OK — ${n} cas.`);
+console.log(`OK — ${n} cases.`);
 
 // the tooltip of the Network pictogram: when, what it writes (one short line), how often.
 {
-  const { wakeupTip, shortBody } = await import('../../web/js/wakeups-display-pure.js');
+  const { wakeupTip, shortBody } = await import('../../../web/js/wakeups/wakeups-display-pure.js');
   const nu = new Date('2026-11-09T08:00:00Z'); // 09:00 in Paris
   assert.equal(wakeupTip({ at: '2026-11-09T08:59:00Z', body: 'Run +30m telemetry check', recurring: false }, nu),
     'Réveil à 09:59 — Run +30m telemetry check (une fois)');
@@ -140,7 +140,7 @@ console.log(`OK — ${n} cas.`);
 // the scheduling line of a wake-up: no payload, often no `event` either; read back as a
 // short local line in the wake-up family.
 {
-  const { eventRendering } = await import('../../web/js/events/events-pure.js');
+  const { eventRendering } = await import('../../../web/js/events/events-pure.js');
   const content = 'Wakeup #41 scheduled for 2026-12-08T08:28:04Z.';
   for (const m of [{ kind: 'system', content }, { kind: 'system', event: 'wake', content, event_data: null }]) {
     const r = eventRendering(m);

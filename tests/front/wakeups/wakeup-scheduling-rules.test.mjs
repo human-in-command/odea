@@ -4,24 +4,24 @@
 // on request, and a concise summary. Without DOM or network.
 //
 // COMMAND (from the repository root):
-//   node tests/front/reveils-313.test.mjs
+//   node tests/front/wakeups/wakeup-scheduling-rules.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
-const P = await import(fileURLToPath(new URL(dossier + 'wakeups-pure.js', import.meta.url)));
+const dossier = '../../../web/js/';
+const P = await import(fileURLToPath(new URL(dossier + 'wakeups/wakeups-pure.js', import.meta.url)));
 
-let n = 0; let echecs = 0;
-function cas(nom, f) {
+let n = 0; let failures = 0;
+function cas(name, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { failures += 1; console.error(`FAILURE: ${name}\n  ${e.message}`); }
 }
 
 // Monday 23/11/2026 14:42 in Paris (13:42 UTC, winter time)
 const LUNDI = new Date('2026-11-23T13:42:00Z');
 
-cas('les 18 crans de durée couvrent 5 min à 1 sem. dans un ordre strictement croissant', () => {
+cas('the 18 duration notches cover 5 min to 1 week in strictly increasing order', () => {
   assert.equal(P.DURATION_NOTCHES.length, 18);
   assert.equal(P.DURATION_NOTCHES[0].code, '5m');
   assert.equal(P.DURATION_NOTCHES[P.DURATION_NOTCHES.length - 1].code, '7j');
@@ -32,7 +32,7 @@ cas('les 18 crans de durée couvrent 5 min à 1 sem. dans un ordre strictement c
   assert.equal(P.notchOfDurationCode('inconnu'), 4);
 });
 
-cas('le pourcentage de remplissage de la glissière est borné entre 0 et 100', () => {
+cas('slider fill percentage is clamped between 0 and 100', () => {
   assert.equal(P.cursorPercent(0, 0, 17), 0);
   assert.equal(P.cursorPercent(17, 0, 17), 100);
   assert.equal(P.cursorPercent(24, 0, 96), 25);
@@ -40,7 +40,7 @@ cas('le pourcentage de remplissage de la glissière est borné entre 0 et 100', 
   assert.equal(P.cursorPercent(20, 0, 10), 100);
 });
 
-cas('la glissière d’heure aux 15 min et le décalage ±15m bouclent proprement sur 24 h', () => {
+cas('15-min time slider and ±15m offset wrap cleanly over 24 h', () => {
   assert.equal(P.timeOfNotch(0), '00:00');
   assert.equal(P.timeOfNotch(36), '09:00');
   assert.equal(P.timeOfNotch(95), '23:45');
@@ -50,13 +50,13 @@ cas('la glissière d’heure aux 15 min et le décalage ±15m bouclent propremen
   assert.equal(P.shiftTime('23:50', 15), '00:05');
 });
 
-cas('l’aperçu instantané de « Dans… » donne l’heure de Paris du jour, de demain ou du jour suivant', () => {
+cas('instant preview of "In…" gives Paris time for today, tomorrow, or the next day', () => {
   assert.equal(P.dueIn(LUNDI, 90), '→ Auj. 16:12');
   assert.equal(P.dueIn(LUNDI, 1200), '→ Demain 10:42');
   assert.equal(P.dueIn(LUNDI, 2880), '→ Mer 25/11 · 14:42');
 });
 
-cas('les 5 puces rapides de jour donnent Aujourd’hui, Demain et les 3 jours suivants', () => {
+cas('the 5 quick day chips give Today, Tomorrow, and the next 3 days', () => {
   const j = P.upcomingDays(LUNDI);
   assert.deepEqual(j.map((x) => x.libelle), ['Auj.', 'Demain', 'Mer 25', 'Jeu 26', 'Ven 27']);
   assert.equal(P.chosenDateLabel('2026-11-23', LUNDI), 'Aujourd\'hui');
@@ -64,7 +64,7 @@ cas('les 5 puces rapides de jour donnent Aujourd’hui, Demain et les 3 jours su
   assert.equal(P.chosenDateLabel('2026-11-26', LUNDI), 'Jeu 26/11');
 });
 
-cas('mode Dans : ponctuel en 1 clic, ou récurrent sans fin imposée (1an)', () => {
+cas('In mode: one-off in 1 click, or recurring without forced end (1an)', () => {
   const e = P.initialStateOptionA(LUNDI);
   assert.deepEqual(P.creationBodyOptionA('Relancer build', e, LUNDI), {
     corps: { body: 'Relancer build', in: '30m' },
@@ -75,7 +75,7 @@ cas('mode Dans : ponctuel en 1 clic, ou récurrent sans fin imposée (1an)', () 
   });
 });
 
-cas('mode À / Le : date future → { le }, aujourd’hui → { a } (sans refus 422 si heure passée)', () => {
+cas('At / On mode: future date → { at }, today → { to } (no 422 refusal if time has passed)', () => {
   const e = P.initialStateOptionA(LUNDI);
   assert.deepEqual(P.scheduleBodyOptionA({ ...e, onglet: 'date', dateJour: '2026-11-24', heureDate: '09:00' }, LUNDI), {
     corps: { at: '2026-11-24 09:00' },
@@ -85,7 +85,7 @@ cas('mode À / Le : date future → { le }, aujourd’hui → { a } (sans refus 
   });
 });
 
-cas('mode Récurrent : Lun–Ven 09:00 prêt d’emblée sans borne imposée, ou borné sur demande', () => {
+cas('Recurring mode: Mon–Fri 09:00 ready out of the box without forced bound, or bounded on request', () => {
   const e = { ...P.initialStateOptionA(LUNDI), onglet: 'recurrent' };
   assert.deepEqual(P.creationBodyOptionA('Point matin', e, LUNDI), {
     corps: { body: 'Point matin', to: '09:00', every: 'lun,mar,mer,jeu,ven', until: '1an' },
@@ -99,7 +99,7 @@ cas('mode Récurrent : Lun–Ven 09:00 prêt d’emblée sans borne imposée, ou
   assert.equal(P.scheduleBodyOptionA({ ...e, joursRecurrent: [] }, LUNDI).champ, 'jours');
 });
 
-cas('le résumé Option A masque le décompte annuel quand le réveil est sans borne', () => {
+cas('Option A summary hides the annual count when the wake-up is unbounded', () => {
   const rep = {
     summary: 'chaque jour ouvré à 09:00, de 24/11 09:00 à 23/11/2027 14:42 (261 fois au plus)',
     first: '24/11 09:00',
@@ -113,7 +113,7 @@ cas('le résumé Option A masque le décompte annuel quand le réveil est sans b
 
 cas('TEXT_MAX matches OpenAPI SetBody.body.maxLength and caps creationBodyOptionA', async () => {
   const { readFileSync } = await import('node:fs');
-  const spec = readFileSync(new URL('../../server/api/openapi.v3.yaml', import.meta.url), 'utf8');
+  const spec = readFileSync(new URL('../../../server/api/openapi.v3.yaml', import.meta.url), 'utf8');
   const m = spec.match(/^\s{4}SetBody:\n[\s\S]*?^\s{8}body:\n\s{10}type: string\n\s{10}maxLength: (\d+)/m);
   assert.ok(m, 'SetBody.body.maxLength must be defined in server/api/openapi.v3.yaml');
   const contractMax = Number(m[1]);
@@ -126,5 +126,5 @@ cas('TEXT_MAX matches OpenAPI SetBody.body.maxLength and caps creationBodyOption
   assert.ok(tooLong.erreur);
 });
 
-console.log(`${n - echecs}/${n} cas`);
-if (echecs) process.exit(1);
+console.log(`${n - failures}/${n} cases`);
+if (failures) process.exit(1);
