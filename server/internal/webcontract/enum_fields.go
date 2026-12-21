@@ -108,7 +108,7 @@ func (w *enumWalker) object(st *types.Struct, doc specShape, at string) {
 			continue
 		}
 		if isPlainStringLeaf(f.typ) && w.schemaLeafHasEnum(prop, f.typ) {
-			pos := w.pkg.Fset.Position(f.pos)
+			pos := w.pkg.positionFor(f.obj, f.pos)
 			file := filepath.Base(pos.Filename)
 			locKey := fmt.Sprintf("%s:%d", file, pos.Line)
 			if !w.seenLoc[locKey] {
@@ -282,7 +282,7 @@ func (w *missingEnumWalker) object(st *types.Struct, doc specShape, at string) {
 			continue
 		}
 		if typeName, isNamed := namedDomainStringLeaf(f.typ); isNamed && !ew.schemaLeafHasEnum(prop, f.typ) {
-			pos := w.pkg.Fset.Position(f.pos)
+			pos := w.pkg.positionFor(f.obj, f.pos)
 			file := filepath.Base(pos.Filename)
 			locKey := fmt.Sprintf("%s:%d:%s", file, pos.Line, w.route)
 			if !w.seenLoc[locKey] {

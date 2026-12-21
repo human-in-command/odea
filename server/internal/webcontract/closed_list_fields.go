@@ -122,7 +122,7 @@ func (w *closedListWalker) object(st *types.Struct, at string, depth int) {
 	for _, f := range visibleFields(st) {
 		path := at + "." + f.name
 		if closedListFieldNames[f.name] && isPlainStringLeaf(f.typ) && !hasExceptionReason(w.fieldDocs[f.obj]) {
-			pos := w.pkg.Fset.Position(f.pos)
+			pos := w.pkg.positionFor(f.obj, f.pos)
 			file := filepath.Base(pos.Filename)
 			locKey := fmt.Sprintf("%s:%d", file, pos.Line)
 			if !w.seenLoc[locKey] {
@@ -142,9 +142,15 @@ func (w *closedListWalker) object(st *types.Struct, at string, depth int) {
 
 func indexFieldComments(pkg *Package) map[types.Object]string {
 	out := map[types.Object]string{}
-	indexStructFieldDocs(pkg, pkg.Files, out, func(field *ast.Field) string {
-		return strings.TrimSpace(field.Doc.Text() + "\n" + field.Comment.Text())
-	})
+	pkgs, err := pkg.subpackages()
+	if err != nil {
+		pkgs = []*Package{pkg}
+	}
+	for _, p := range pkgs {
+		indexStructFieldDocs(p, p.Files, out, func(field *ast.Field) string {
+			return strings.TrimSpace(field.Doc.Text() + "\n" + field.Comment.Text())
+		})
+	}
 	return out
 }
 

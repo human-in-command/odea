@@ -3,7 +3,6 @@ package webcontract
 import (
 	"bytes"
 	"fmt"
-	"go/token"
 	"go/types"
 	"sort"
 	"strings"
@@ -16,7 +15,7 @@ import (
 type openAPISchemaBuilder struct {
 	pkg            *Package
 	declared       func(fn *types.Func) (string, bool)
-	nullableFields map[token.Pos]bool
+	nullableFields map[types.Object]bool
 	comments       *commentIndex
 	schemas        map[string]*yaml.Node
 	owners         map[string]string
@@ -204,6 +203,7 @@ func (b *openAPISchemaBuilder) eventUnionSchema(members []*types.Named) *yaml.No
 }
 
 func (b *openAPISchemaBuilder) fromWebContractType(named *types.Named, expr string) (*yaml.Node, bool) {
+	scopePkg := named.Obj().Pkg()
 	if named.TypeArgs().Len() == 1 && strings.Contains(expr, "%s") {
 		inner, innerNull := b.typeSchema(named.TypeArgs().At(0))
 		if expr == "%s | null" {
@@ -212,9 +212,9 @@ func (b *openAPISchemaBuilder) fromWebContractType(named *types.Named, expr stri
 		if innerNull {
 			inner = applyNull(inner)
 		}
-		return b.parseTSExprWithInner(expr, inner)
+		return b.parseTSExprWithInnerForPkg(expr, inner, scopePkg)
 	}
-	return b.parseTSExpr(expr)
+	return b.parseTSExprForPkg(expr, scopePkg)
 }
 
 func (b *openAPISchemaBuilder) namedSchema(n *types.Named, nullable bool) (*yaml.Node, bool) {
@@ -311,7 +311,7 @@ func (b *openAPISchemaBuilder) fieldPropertySchema(f jsonField) (bool, *yaml.Nod
 	} else {
 		var fieldNull bool
 		prop, fieldNull = b.typeSchema(f.typ)
-		if types.IsInterface(f.typ) && b.nullableFields[f.pos] {
+		if types.IsInterface(f.typ) && b.nullableFields[f.obj] {
 			nullable = true
 		}
 		if !f.omitZero && (!f.omitEmpty || !omitsWhenEmpty(f.typ)) {

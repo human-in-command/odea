@@ -11,10 +11,14 @@ import (
 // parseTSExpr parses the small subset of TypeScript expressions used by
 // WebContractType() methods into an OpenAPI 3.1 schema node and nullability flag.
 func (b *openAPISchemaBuilder) parseTSExpr(expr string) (*yaml.Node, bool) {
-	return b.parseTSExprWithInner(expr, nil)
+	return b.parseTSExprWithInnerForPkg(expr, nil, nil)
 }
 
-func (b *openAPISchemaBuilder) parseTSExprWithInner(expr string, inner *yaml.Node) (*yaml.Node, bool) {
+func (b *openAPISchemaBuilder) parseTSExprForPkg(expr string, scopePkg *types.Package) (*yaml.Node, bool) {
+	return b.parseTSExprWithInnerForPkg(expr, nil, scopePkg)
+}
+
+func (b *openAPISchemaBuilder) parseTSExprWithInnerForPkg(expr string, inner *yaml.Node, scopePkg *types.Package) (*yaml.Node, bool) {
 	parts := splitTopLevel(expr, '|')
 	hasNull := false
 	var branches []*yaml.Node
@@ -31,7 +35,7 @@ func (b *openAPISchemaBuilder) parseTSExprWithInner(expr string, inner *yaml.Nod
 			branches = append(branches, cloneNode(inner))
 			continue
 		}
-		node := b.parseSingleTSType(part)
+		node := b.parseSingleTSTypeForPkg(part, scopePkg)
 		if node == nil {
 			return b.fail("unsupported WebContractType expression %q", expr), false
 		}
@@ -46,13 +50,13 @@ func (b *openAPISchemaBuilder) parseTSExprWithInner(expr string, inner *yaml.Nod
 	return mappingNode("oneOf", sequenceNode(branches...)), hasNull
 }
 
-func (b *openAPISchemaBuilder) parseSingleTSType(s string) *yaml.Node {
+func (b *openAPISchemaBuilder) parseSingleTSTypeForPkg(s string, scopePkg *types.Package) *yaml.Node {
 	s = strings.TrimSpace(s)
 	for strings.HasPrefix(s, "(") && strings.HasSuffix(s, ")") && balancedParens(s[1:len(s)-1]) {
 		s = strings.TrimSpace(s[1 : len(s)-1])
 	}
 	if strings.HasSuffix(s, "[]") {
-		elem, elemNull := b.parseTSExpr(strings.TrimSuffix(s, "[]"))
+		elem, elemNull := b.parseTSExprForPkg(strings.TrimSuffix(s, "[]"), scopePkg)
 		if elemNull {
 			elem = applyNull(elem)
 		}
@@ -72,7 +76,7 @@ func (b *openAPISchemaBuilder) parseSingleTSType(s string) *yaml.Node {
 		inner := s[len("Record<") : len(s)-1]
 		args := splitTopLevel(inner, ',')
 		if len(args) == 2 {
-			val, valNull := b.parseTSExpr(args[1])
+			val, valNull := b.parseTSExprForPkg(args[1], scopePkg)
 			if valNull {
 				val = applyNull(val)
 			}
@@ -86,7 +90,7 @@ func (b *openAPISchemaBuilder) parseSingleTSType(s string) *yaml.Node {
 		return b.parseTSObject(s[1 : len(s)-1])
 	}
 	if isIdentifier(s) {
-		return b.resolveNamedTypeRef(s)
+		return b.resolveNamedTypeRef(s, scopePkg)
 	}
 	return nil
 }
@@ -153,25 +157,31 @@ func (b *openAPISchemaBuilder) parseTSObject(inner string) *yaml.Node {
 	return &yaml.Node{Kind: yaml.MappingNode, Content: pairs}
 }
 
-func (b *openAPISchemaBuilder) resolveNamedTypeRef(tsName string) *yaml.Node {
-	scope := b.pkg.Types.Scope()
-	for _, name := range scope.Names() {
-		if upperFirst(name) != tsName {
+func (b *openAPISchemaBuilder) resolveNamedTypeRef(tsName string, scopePkg *types.Package) *yaml.Node {
+	candidates := []*types.Package{scopePkg, b.pkg.Types}
+	for _, pkg := range candidates {
+		if pkg == nil {
 			continue
 		}
-		tn, ok := scope.Lookup(name).(*types.TypeName)
-		if !ok || tn.IsAlias() {
-			continue
+		scope := pkg.Scope()
+		for _, name := range scope.Names() {
+			if upperFirst(name) != tsName {
+				continue
+			}
+			tn, ok := scope.Lookup(name).(*types.TypeName)
+			if !ok || tn.IsAlias() {
+				continue
+			}
+			named, ok := tn.Type().(*types.Named)
+			if !ok {
+				continue
+			}
+			node, nul := b.namedSchema(named, false)
+			if nul {
+				return applyNull(node)
+			}
+			return node
 		}
-		named, ok := tn.Type().(*types.Named)
-		if !ok {
-			continue
-		}
-		node, nul := b.namedSchema(named, false)
-		if nul {
-			return applyNull(node)
-		}
-		return node
 	}
 	return nil
 }
