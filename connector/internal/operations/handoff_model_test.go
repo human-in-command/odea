@@ -59,7 +59,7 @@ func TestHandoffReasonOption(t *testing.T) {
 
 func TestHandoffSendsBody(t *testing.T) {
 	g, seenSet := responses(pyjson.O("relais", pyjson.O("id", int64(5)), "ligne", "x"))
-	if _, err := g.handoff(A{"session": "2643", "effort": "max"}, nil); err != nil {
+	if _, err := g.handoff(A{"session": grammar.Str("2643"), "effort": grammar.Str("max")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if v := (*seenSet)[0]; v.method != "POST" || v.path != "/v2/sessions/2643/relais" {

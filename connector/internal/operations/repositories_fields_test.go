@@ -3,6 +3,7 @@ package operations
 import (
 	"encoding/json"
 	"errors"
+	"odea/connector/internal/grammar"
 	"strings"
 	"testing"
 
@@ -87,10 +88,10 @@ func TestProjectsRefusesUnknownSheetFieldWithoutWriting(t *testing.T) {
 		text *string
 		want string
 	}{
-		{"check alone", A{"operation": "check", "target": "personal/alpha"}, strptr(`{"no_such_field":1}`), "no_such_field"},
-		{"edit alone", A{"operation": "edit", "target": "personal/alpha", "title": "New"}, strptr(`{"no_such_field":1}`), "no_such_field"},
-		{"describe alone", A{"operation": "describe", "target": "personal/alpha"}, strptr(`{"no_such_field":1}`), "no_such_field"},
-		{"known elsewhere", A{"operation": "edit", "target": "personal/alpha", "title": "New"}, strptr(`{"context_tags":["work"]}`), "context_tags"},
+		{"check alone", A{"operation": grammar.Str("check"), "target": grammar.Str("personal/alpha")}, strptr(`{"no_such_field":1}`), "no_such_field"},
+		{"edit alone", A{"operation": grammar.Str("edit"), "target": grammar.Str("personal/alpha"), "title": grammar.Str("New")}, strptr(`{"no_such_field":1}`), "no_such_field"},
+		{"describe alone", A{"operation": grammar.Str("describe"), "target": grammar.Str("personal/alpha")}, strptr(`{"no_such_field":1}`), "no_such_field"},
+		{"known elsewhere", A{"operation": grammar.Str("edit"), "target": grammar.Str("personal/alpha"), "title": grammar.Str("New")}, strptr(`{"context_tags":["work"]}`), "context_tags"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -142,7 +143,7 @@ func TestProjectsDescribeRefusesUnknownFieldBeforeCreating(t *testing.T) {
 			return nil, nil
 		}
 	})
-	_, err := ops.projects(A{"operation": "describe", "target": "missing/project"}, strptr(`{"no_such_field":1}`))
+	_, err := ops.projects(A{"operation": grammar.Str("describe"), "target": grammar.Str("missing/project")}, strptr(`{"no_such_field":1}`))
 	if err == nil {
 		t.Fatal("want a refusal, got nil")
 	}
@@ -180,10 +181,9 @@ func TestProjectsDescribeCreatesThenWritesValidSheet(t *testing.T) {
 	})
 	text := `{"title":"New project","mission":"Serve users."}`
 	out, err := ops.projects(A{
-		"operation": "describe",
-		"target":    "missing/project",
-		"remote":    "https://example.test/new.git",
-	}, &text)
+		"operation": grammar.Str("describe"),
+		"target":    grammar.Str("missing/project"),
+		"remote":    grammar.Str("https://example.test/new.git")}, &text)
 	if err != nil {
 		t.Fatalf("valid describe failed: %v", err)
 	}
@@ -234,7 +234,7 @@ func TestProjectsSheetCheckAcceptsEveryKnownField(t *testing.T) {
 		t.Fatalf("marshal valid sheet: %v", err)
 	}
 	text := string(payload)
-	out, err := ops.projects(A{"operation": "check", "target": "personal/alpha"}, &text)
+	out, err := ops.projects(A{"operation": grammar.Str("check"), "target": grammar.Str("personal/alpha")}, &text)
 	if err != nil {
 		t.Fatalf("a valid sheet was refused: %v", err)
 	}

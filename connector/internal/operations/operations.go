@@ -56,16 +56,7 @@ func NewOnes(call Call, ident *local.Identification, g *grammar.Grammar) *Operat
 }
 
 // A: the arguments validated by the grammar.
-type A map[string]any
-
-func (a A) b(k string) bool { return truthyVal(a[k]) }
-func (a A) s(k string) string {
-	if a[k] == nil {
-		return ""
-	}
-	return strVal(a[k])
-}
-func (a A) v(k string) any { return a[k] }
+type A = grammar.Args
 
 // action: one method per command.
 type action func(g *Operations, a A, text *string) (Output, error)

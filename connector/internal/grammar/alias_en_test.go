@@ -165,7 +165,7 @@ func TestSpawnProjectFlagAliases(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", flag, err)
 		}
-		if req.Args["repo"] != "perso/agora" {
+		if req.Args.String("repo") != "perso/agora" {
 			t.Errorf("%s: repo %v, expected perso/agora", flag, req.Args["repo"])
 		}
 		got, _ := json.Marshal(struct {

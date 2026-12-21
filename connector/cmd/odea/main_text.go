@@ -26,14 +26,14 @@ func textWait(required bool) time.Duration {
 //
 // textFileOption reads the text from a file instead, the safe way with
 // PowerShell 5.1; the option is not sent to the connector.
-func readText(g *grammar.Grammar, cmd *grammar.Command, entry *os.File, args map[string]any) (*string, error) {
+func readText(g *grammar.Grammar, cmd *grammar.Command, entry *os.File, args grammar.Args) (*string, error) {
 	required := cmd.Text == "requis"
 	reason := fmt.Sprintf("%s expected on standard input (odea %s … <<'EOF' … EOF)", cmd.NameText, cmd.Name)
 	if flag := textFileFlag(cmd); flag != "" {
 		reason += " or in " + flag + " <path>"
 	}
-	if files, _ := args["file"].([]any); cmd.Name == "write" && len(files) > 0 {
-		reason = "nothing was sent: --file only attaches. To send the file's text: " + writeFromFile(args, files[0])
+	if files := args.List("file"); cmd.Name == "write" && len(files) > 0 {
+		reason = "nothing was sent: --file only attaches. To send the file's text: " + writeFromFile(args, files[0].String())
 	}
 	missingOne := &grammar.UsageError{Reason: reason, Command: cmd.Name}
 	nothing := func() (*string, error) {
@@ -43,12 +43,12 @@ func readText(g *grammar.Grammar, cmd *grammar.Command, entry *os.File, args map
 		return nil, nil
 	}
 	option := textFileOption(cmd)
-	path, _ := args[option].(string)
+	path := args.String(option)
 	if cmd.Name == "write" {
-		delete(args, option) // an option of this program only, even unset
+		args.Delete(option) // an option of this program only, even unset
 	}
 	if path != "" {
-		delete(args, option)
+		args.Delete(option)
 		text, err := readTextFile(path, g.Limits.MaxText, entryPages())
 		if err != nil {
 			return nil, &grammar.UsageError{Reason: err.Error(), Command: cmd.Name}
@@ -81,9 +81,9 @@ func readText(g *grammar.Grammar, cmd *grammar.Command, entry *os.File, args map
 
 // writeFromFile: the command to copy, which sends the text of the file that
 // `odea write --file` was given.
-func writeFromFile(args map[string]any, file any) string {
-	quoted := func(v any) string {
-		t, apostrophe, safe := fmt.Sprint(v), `'\''`, "/._-"
+func writeFromFile(args grammar.Args, file string) string {
+	quoted := func(t string) string {
+		apostrophe, safe := `'\''`, "/._-"
 		if runtime.GOOS == "windows" { // PowerShell
 			apostrophe, safe = "''", `\/._-:`
 		}
@@ -94,11 +94,11 @@ func writeFromFile(args map[string]any, file any) string {
 		}
 		return "'" + strings.ReplaceAll(t, "'", apostrophe) + "'"
 	}
-	line := fmt.Sprintf("odea write %v --text-file %s", args["thread"], quoted(file))
-	if v := args["reply_to"]; v != nil {
-		line += fmt.Sprintf(" --reply-to %v", v)
+	line := fmt.Sprintf("odea write %s --text-file %s", args.String("thread"), quoted(file))
+	if args.Has("reply_to") {
+		line += " --reply-to " + args.String("reply_to")
 	}
-	if v, ok := args["summary"].(string); ok && v != "" {
+	if v := args.String("summary"); v != "" {
 		line += " --summary " + quoted(v)
 	}
 	return line

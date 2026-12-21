@@ -39,7 +39,7 @@ func TestDepositAskedAudience(t *testing.T) {
 		flag, expected string
 	}{{"note", "agents"}, {"for_human", "humain"}} {
 		g, seenSet := responses(repo(c.expected, "demande", "Emma"))
-		output, err := g.deposit(A{"thread": int64(88), "title": "Brief", c.flag: true}, &text)
+		output, err := g.deposit(A{"thread": grammar.Int64(88), "title": grammar.Str("Brief"), c.flag: grammar.Bool(true)}, &text)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -55,7 +55,7 @@ func TestDepositAskedAudience(t *testing.T) {
 func TestDepositWithoutAudienceLetsServerInfer(t *testing.T) {
 	text := "le brief"
 	g, seenSet := responses(repo("humain", "humain_dans_le_fil", "Emma"))
-	output, err := g.deposit(A{"thread": int64(88), "title": "Brief"}, &text)
+	output, err := g.deposit(A{"thread": grammar.Int64(88), "title": grammar.Str("Brief")}, &text)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestDepositWithoutAudienceLetsServerInfer(t *testing.T) {
 func TestDepositWithoutHumanIsNote(t *testing.T) {
 	text := "le brief"
 	g, _ := responses(repo("agents", "sans_humain", ""))
-	output, err := g.deposit(A{"thread": int64(88), "title": "Brief"}, &text)
+	output, err := g.deposit(A{"thread": grammar.Int64(88), "title": grammar.Str("Brief")}, &text)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestDepositWithoutHumanIsNote(t *testing.T) {
 func TestDepositNoteAndForHumanConflict(t *testing.T) {
 	text := "le brief"
 	g, seenSet := responses()
-	_, err := g.deposit(A{"thread": int64(88), "title": "Brief", "note": true, "for_human": true}, &text)
+	_, err := g.deposit(A{"thread": grammar.Int64(88), "title": grammar.Str("Brief"), "note": grammar.Bool(true), "for_human": grammar.Bool(true)}, &text)
 	if err == nil || !strings.Contains(err.Error(), "contradict") {
 		t.Fatalf("erreur : %v", err)
 	}
@@ -96,8 +96,8 @@ func TestDepositNoteAndForHumanConflict(t *testing.T) {
 func TestDeckOpenAudience(t *testing.T) {
 	g, seenSet := responses(pyjson.O("id", int64(8), "title", "Plan", "nature", "lire",
 		"destinataire", "agents", "destinataire_raison", "demande"))
-	output, err := g.work(A{"operation": "open", "thread": int64(88), "title": "Plan",
-		"note": true}, nil)
+	output, err := g.work(A{"operation": grammar.Str("open"), "thread": grammar.Int64(88), "title": grammar.Str("Plan"),
+		"note": grammar.Bool(true)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestDeckOpenAudience(t *testing.T) {
 func TestDeckToDecideIsForHuman(t *testing.T) {
 	g, _ := responses(pyjson.O("id", int64(9), "title", "Choix", "nature", "trancher",
 		"destinataire", "humain", "destinataire_raison", "a_trancher"))
-	output, err := g.work(A{"operation": "open", "thread": int64(88), "title": "Choix"}, nil)
+	output, err := g.work(A{"operation": grammar.Str("open"), "thread": grammar.Int64(88), "title": grammar.Str("Choix")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func documentList() *pyjson.Object {
 
 func TestDocumentsMarkAndFilter(t *testing.T) {
 	g, _ := responses(documentList())
-	output, err := g.documents(A{"thread": int64(88)}, nil)
+	output, err := g.documents(A{"thread": grammar.Int64(88)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestDocumentsMarkAndFilter(t *testing.T) {
 	}
 	for flag, rest := range map[string]string{"notes": "Brief", "for_human": "Étude"} {
 		g, _ := responses(documentList())
-		output, err := g.documents(A{"thread": int64(88), flag: true}, nil)
+		output, err := g.documents(A{"thread": grammar.Int64(88), flag: grammar.Bool(true)}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -150,7 +150,7 @@ func TestDocumentsMarkAndFilter(t *testing.T) {
 		}
 	}
 	g, _ = responses()
-	if _, err := g.documents(A{"thread": int64(88), "notes": true, "for_human": true}, nil); err == nil {
+	if _, err := g.documents(A{"thread": grammar.Int64(88), "notes": grammar.Bool(true), "for_human": grammar.Bool(true)}, nil); err == nil {
 		t.Error("--notes et --pour-humain ensemble acceptés")
 	}
 }
@@ -183,11 +183,11 @@ func TestGrammarKnowsFlags(t *testing.T) {
 		}
 	}
 	r, err := g.Parse([]string{"deposer", "88", "--titre", "Brief", "--note"})
-	if err != nil || r.Args["note"] != true || r.Args["for_human"] != false {
+	if err != nil || !r.Args.Bool("note") || r.Args.Bool("for_human") {
 		t.Fatalf("deposer --note : %+v / %v", r, err)
 	}
 	r, err = g.Parse([]string{"documents", "88", "--notes"})
-	if err != nil || r.Args["notes"] != true {
+	if err != nil || !r.Args.Bool("notes") {
 		t.Fatalf("documents --notes : %+v / %v", r, err)
 	}
 }

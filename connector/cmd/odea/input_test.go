@@ -161,7 +161,7 @@ func TestFileInGrammar(t *testing.T) {
 	}
 	if r, err := g.Parse([]string{"write", "35", "--file", "m.txt"}); err != nil {
 		t.Errorf("parse: %+v %v", r, err)
-	} else if files, ok := r.Args["file"].([]any); !ok || len(files) != 1 || files[0] != "m.txt" {
+	} else if files := r.Args.List("file"); len(files) != 1 || files[0].String() != "m.txt" {
 		t.Errorf("parse write --file: %+v", r.Args["file"])
 	}
 	if _, err := g.Parse([]string{"threads", "--file", "m.txt"}); err == nil {
@@ -188,7 +188,7 @@ func TestBlockKeepsItsFile(t *testing.T) {
 			t.Fatalf("%q: %v", argv, err)
 		}
 		text, err := readText(g, g.Command(r.Command), nil, r.Args)
-		if err != nil || text != nil || r.Args["file"] != p {
+		if err != nil || text != nil || r.Args.String("file") != p {
 			t.Errorf("%q: file %v, text %v, err %v (the attachment must stay the file, never the text)", argv, r.Args["file"], text, err)
 		}
 	}
@@ -202,7 +202,7 @@ func TestBlockKeepsItsFile(t *testing.T) {
 	if err == nil || text != nil || !strings.Contains(err.Error(), "odea write 88 --text-file "+p) {
 		t.Errorf("write --file without text: text %v, err %v", text, err)
 	}
-	if files, ok := rWrite.Args["file"].([]any); !ok || len(files) != 1 || files[0] != p {
+	if files := rWrite.Args.List("file"); len(files) != 1 || files[0].String() != p {
 		t.Errorf("write: --file lost from sent arguments: %v", rWrite.Args)
 	}
 	if rWrite, err = g.Parse([]string{"write", "88", "--text-file", p}); err != nil {
@@ -212,7 +212,7 @@ func TestBlockKeepsItsFile(t *testing.T) {
 	if err != nil || text == nil || *text != "the attachment's content" {
 		t.Errorf("write --text-file: text %v, err %v", text, err)
 	}
-	if _, sent := rWrite.Args["text_file"]; sent {
+	if rWrite.Args.Has("text_file") {
 		t.Errorf("write: --text-file stays in the sent arguments: %v", rWrite.Args)
 	}
 	// A command that reads its text from a file (`request`): there the file is
@@ -225,7 +225,7 @@ func TestBlockKeepsItsFile(t *testing.T) {
 	if err != nil || text == nil || *text != "the attachment's content" {
 		t.Errorf("request: text %v, err %v", text, err)
 	}
-	if _, sent := r.Args["file"]; sent {
+	if r.Args.Has("file") {
 		t.Errorf("request: the file stays in the sent arguments: %v", r.Args)
 	}
 }
@@ -244,13 +244,13 @@ func TestReadTextFromFile(t *testing.T) {
 	if err != nil || text == nil || *text != alreadyUTF8 {
 		t.Fatalf("texte %v, %v", text, err)
 	}
-	if _, present := r.Args["file"]; present {
+	if r.Args.Has("file") {
 		t.Errorf("fichier reste dans les arguments envoyés : %v", r.Args)
 	}
 	// Empty file, text required: usage refusal.
 	empty := filepath.Join(t.TempDir(), "v.txt")
 	os.WriteFile(empty, nil, 0o600)
-	if _, err := readText(g, g.Command("demander"), nil, map[string]any{"file": empty}); err == nil {
+	if _, err := readText(g, g.Command("demander"), nil, grammar.Args{"file": grammar.Str(empty)}); err == nil {
 		t.Errorf("fichier vide accepté")
 	}
 }

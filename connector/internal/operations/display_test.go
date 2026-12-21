@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"odea/connector/internal/grammar"
 	"odea/connector/internal/v3fake"
 	"strings"
 	"testing"
@@ -15,7 +16,7 @@ import (
 
 func TestDepositDisplay(t *testing.T) {
 	g, seenSet := fakeOperations(pyjson.O("id", int64(41), "title", "Compte rendu", "affichage", "grand"), nil)
-	output, err := g.deposit(A{"thread": int64(88), "title": "Compte rendu", "display": "large"}, txt("# CR"))
+	output, err := g.deposit(A{"thread": grammar.Int64(88), "title": grammar.Str("Compte rendu"), "display": grammar.Str("large")}, txt("# CR"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +30,7 @@ func TestDepositDisplay(t *testing.T) {
 
 func TestDepositWithoutDisplay(t *testing.T) {
 	g, seenSet := fakeOperations(pyjson.O("id", int64(41), "title", "CR", "affichage", "ligne"), nil)
-	output, err := g.deposit(A{"thread": int64(88), "title": "CR"}, txt("x"))
+	output, err := g.deposit(A{"thread": grammar.Int64(88), "title": grammar.Str("CR")}, txt("x"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +42,7 @@ func TestDepositWithoutDisplay(t *testing.T) {
 
 func TestDeckOpenDisplay(t *testing.T) {
 	g, seenSet := fakeOperations(pyjson.O("id", int64(7), "title", "Plan", "affichage", "grand"), nil)
-	output, err := g.work(A{"operation": "open", "thread": int64(88), "title": "Plan", "display": "large"}, nil)
+	output, err := g.work(A{"operation": grammar.Str("open"), "thread": grammar.Int64(88), "title": grammar.Str("Plan"), "display": grammar.Str("large")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func TestAttachDisplay(t *testing.T) {
 		return rep, nil
 	})}
 	path := testFilePath(t, "a.png", "\x89PNG")
-	output, err := g.joinPath(A{"thread": int64(88), "path": path, "display": "large"}, nil)
+	output, err := g.joinPath(A{"thread": grammar.Int64(88), "path": grammar.Str(path), "display": grammar.Str("large")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func TestAttachDisplay(t *testing.T) {
 
 func TestDisplayRead(t *testing.T) {
 	g, seenSet := fakeOperations(pyjson.O("affichage", "ligne"), nil)
-	output, err := g.display(A{"value": nil}, nil)
+	output, err := g.display(A{"value": grammar.ArgValue{}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +87,7 @@ func TestDisplayRead(t *testing.T) {
 
 func TestDisplaySet(t *testing.T) {
 	g, seenSet := fakeOperations(pyjson.O("affichage", "grand"), nil)
-	output, err := g.display(A{"value": "large"}, nil)
+	output, err := g.display(A{"value": grammar.Str("large")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

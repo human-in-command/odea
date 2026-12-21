@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"odea/connector/internal/grammar"
 	"strings"
 	"testing"
 
@@ -14,7 +15,7 @@ import (
 func TestBlockResolve(t *testing.T) {
 	g, seenSet := fakeOperations(pyjson.O("remarque", pyjson.O("id", int64(5), "resolue_le", "2026-10-10T14:00:00Z"),
 		"deja", false), nil)
-	output, err := g.block(A{"operation": "resolve", "thread": int64(88), "n": int64(5)}, nil)
+	output, err := g.block(A{"operation": grammar.Str("resolve"), "thread": grammar.Int64(88), "n": grammar.Int64(5)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +30,7 @@ func TestBlockResolve(t *testing.T) {
 
 func TestBlockReopen(t *testing.T) {
 	g, seenSet := fakeOperations(pyjson.O("remarque", pyjson.O("id", int64(5)), "deja", false), nil)
-	output, err := g.block(A{"operation": "reopen", "thread": int64(88), "n": int64(5)}, nil)
+	output, err := g.block(A{"operation": grammar.Str("reopen"), "thread": grammar.Int64(88), "n": grammar.Int64(5)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +45,7 @@ func TestBlockResolveAlready(t *testing.T) {
 		"reopen":  "remark #5 already open: nothing changed · thread 88",
 	} {
 		g, _ := fakeOperations(pyjson.O("remarque", pyjson.O("id", int64(5)), "deja", true), nil)
-		output, err := g.block(A{"operation": action, "thread": int64(88), "n": int64(5)}, nil)
+		output, err := g.block(A{"operation": grammar.Str(action), "thread": grammar.Int64(88), "n": grammar.Int64(5)}, nil)
 		if err != nil || output.Text != expected {
 			t.Errorf("%s : %q / %v", action, output.Text, err)
 		}
@@ -60,7 +61,7 @@ func TestReadingMarksResolved(t *testing.T) {
 			"le", "2026-10-09T18:12:00Z", "resolue_le", nil),
 	})
 	g, _ := fakeOperations(b, nil)
-	output, err := g.block(A{"operation": "read", "thread": int64(88), "n": int64(412)}, nil)
+	output, err := g.block(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "n": grammar.Int64(412)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

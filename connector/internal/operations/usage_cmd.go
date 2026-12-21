@@ -17,10 +17,10 @@ const unknownMeasureLabel = "unknown"
 // shared/apiv3 contracts as the web Usage screen.
 func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
 	now := time.Now().UTC()
-	if a.v("usage_session") != nil {
+	if a.Any("usage_session") != nil {
 		return g.usageSessionCmd(a, now)
 	}
-	if a.b("minutes") {
+	if a.Bool("minutes") {
 		return Output{}, usage("--minutes requires --usage-session <id>", "odea help usage")
 	}
 
@@ -42,13 +42,13 @@ func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
 		return Output{}, fmt.Errorf("decode usage response: %w", err)
 	}
 	return Output{
-		Text: renderUsageText(&payload, a.b("handoffs")),
+		Text: renderUsageText(&payload, a.Bool("handoffs")),
 		Raw:  raw,
 	}, nil
 }
 
 func (g *Operations) usageSessionCmd(a A, now time.Time) (Output, error) {
-	sid, ok := intArg(a.v("usage_session"))
+	sid, ok := intArg(a.Any("usage_session"))
 	if !ok || sid <= 0 {
 		return Output{}, usage("--usage-session must be a positive integer", "odea help usage")
 	}
@@ -71,22 +71,22 @@ func (g *Operations) usageSessionCmd(a A, now time.Time) (Output, error) {
 		return Output{}, fmt.Errorf("decode usage session minutes response: %w", err)
 	}
 	return Output{
-		Text: renderUsageSessionText(&payload, a.b("minutes")),
+		Text: renderUsageSessionText(&payload, a.Bool("minutes")),
 		Raw:  raw,
 	}, nil
 }
 
 func buildUsageTimeRangeParams(a A, now time.Time) ([]Param, error) {
 	var params []Param
-	if w := strings.TrimSpace(a.s("window")); w != "" {
+	if w := strings.TrimSpace(a.String("window")); w != "" {
 		win := apiv3.UsageWindowName(strings.ToLower(w))
 		if !win.Valid() || win == apiv3.UsageWindowCustom {
 			return nil, usage(fmt.Sprintf("unknown window %q (use: 15m, 1h, 5h, 24h, 7d, 30d, 90d, all)", w), "odea help usage")
 		}
 		params = append(params, Param{"window", string(win)})
 	}
-	rawFrom := strings.TrimSpace(a.s("from"))
-	rawTo := strings.TrimSpace(a.s("to"))
+	rawFrom := strings.TrimSpace(a.String("from"))
+	rawTo := strings.TrimSpace(a.String("to"))
 	if (rawFrom == "") != (rawTo == "") {
 		return nil, usage("--from and --to must be used together", "odea help usage")
 	}
@@ -115,7 +115,7 @@ func buildUsageQueryParams(a A, now time.Time) ([]Param, error) {
 	if err != nil {
 		return nil, err
 	}
-	if rawSlice := strings.TrimSpace(a.s("slice")); rawSlice != "" {
+	if rawSlice := strings.TrimSpace(a.String("slice")); rawSlice != "" {
 		sf, st, err := parseUsageSliceFlag(rawSlice, now)
 		if err != nil {
 			return nil, err
@@ -125,40 +125,40 @@ func buildUsageQueryParams(a A, now time.Time) ([]Param, error) {
 			Param{"slice_to", st.UTC().Format(time.RFC3339)},
 		)
 	}
-	if rawTier := strings.TrimSpace(a.s("billing_tier")); rawTier != "" {
+	if rawTier := strings.TrimSpace(a.String("billing_tier")); rawTier != "" {
 		if _, err := apiv3.ParseUsageBillingTierFilter(rawTier); err != nil {
 			return nil, usage(err.Error(), "odea help usage")
 		}
 		params = append(params, Param{"billing_tier", strings.ToLower(rawTier)})
 	}
-	if rawAcc := strings.TrimSpace(a.s("account")); rawAcc != "" {
+	if rawAcc := strings.TrimSpace(a.String("account")); rawAcc != "" {
 		id, err := strconv.ParseInt(rawAcc, 10, 64)
 		if err != nil || id <= 0 {
 			return nil, usage("--account must be a positive integer tool account ID", "odea help usage")
 		}
 		params = append(params, Param{"tool_account_id", strconv.FormatInt(id, 10)})
 	}
-	if rawProj := strings.TrimSpace(a.s("project")); rawProj != "" {
+	if rawProj := strings.TrimSpace(a.String("project")); rawProj != "" {
 		params = append(params, Param{"project", rawProj})
 	}
-	if rawTool := strings.TrimSpace(a.s("tool")); rawTool != "" {
+	if rawTool := strings.TrimSpace(a.String("tool")); rawTool != "" {
 		params = append(params, Param{"tool", strings.ToLower(rawTool)})
 	}
-	if rawLevel := strings.TrimSpace(a.s("level")); rawLevel != "" {
+	if rawLevel := strings.TrimSpace(a.String("level")); rawLevel != "" {
 		lv := apiv3.CognitiveLevel(strings.ToLower(rawLevel))
 		if !lv.Valid() {
 			return nil, usage(fmt.Sprintf("unknown level %q (use: basic, standard, advanced, expert, max)", rawLevel), "odea help usage")
 		}
 		params = append(params, Param{"level", string(lv)})
 	}
-	if rawMetric := strings.TrimSpace(a.s("metric")); rawMetric != "" {
+	if rawMetric := strings.TrimSpace(a.String("metric")); rawMetric != "" {
 		m, err := apiv3.ParseUsageMetric(rawMetric)
 		if err != nil {
 			return nil, usage(err.Error(), "odea help usage")
 		}
 		params = append(params, Param{"metric", string(m)})
 	}
-	if rawGroupBy := strings.TrimSpace(a.s("group_by")); rawGroupBy != "" {
+	if rawGroupBy := strings.TrimSpace(a.String("group_by")); rawGroupBy != "" {
 		gb, err := apiv3.ParseUsageGroupBy(rawGroupBy)
 		if err != nil {
 			return nil, usage(err.Error(), "odea help usage")

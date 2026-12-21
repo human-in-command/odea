@@ -86,7 +86,7 @@ func TestSummaryTruncated(t *testing.T) {
 	g := testGrammar(t)
 	for _, cmd := range []string{"write", "request", "ask"} {
 		r := accepts(t, g, cmd, "35", "--summary", strings.Repeat("é", 250))
-		v, _ := r.Args["summary"].(string)
+		v := r.Args.String("summary")
 		if pyLen(v) != 200 || !strings.HasSuffix(v, "…") || !strings.HasPrefix(v, "éé") {
 			t.Errorf("%s: summary %q (%d)", cmd, v, pyLen(v))
 		}
@@ -95,7 +95,7 @@ func TestSummaryTruncated(t *testing.T) {
 			t.Errorf("%s: warnings %q", cmd, r.Warnings)
 		}
 		r = accepts(t, g, cmd, "35", "--summary", strings.Repeat("é", 200))
-		if v, _ := r.Args["summary"].(string); v != strings.Repeat("é", 200) || len(r.Warnings) != 0 {
+		if v := r.Args.String("summary"); v != strings.Repeat("é", 200) || len(r.Warnings) != 0 {
 			t.Errorf("%s: a 200-character summary touched: %q %q", cmd, v, r.Warnings)
 		}
 	}

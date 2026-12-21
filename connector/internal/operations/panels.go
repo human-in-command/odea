@@ -37,10 +37,10 @@ func (p panelDeposit) contents() int {
 // panelChoices reads --choices: given tells whether the option is there, and a
 // nil list then means that the panel has no choice ("none").
 func panelChoices(a A) (choices []docChoice, given bool, err error) {
-	if a.v("choices") == nil {
+	if a.Any("choices") == nil {
 		return nil, false, nil
 	}
-	raw := strings.TrimSpace(a.s("choices"))
+	raw := strings.TrimSpace(a.String("choices"))
 	if strings.EqualFold(raw, "none") {
 		return nil, true, nil
 	}
@@ -52,23 +52,23 @@ func panelChoices(a A) (choices []docChoice, given bool, err error) {
 // any request: a refused call leaves nothing behind. `again` is the command to
 // retry, without its options.
 func readPanelDeposit(a A, text *string, again string) (panelDeposit, error) {
-	p := panelDeposit{section: a.s("section")}
+	p := panelDeposit{section: a.String("section")}
 	if text != nil && strings.TrimSpace(*text) != "" {
 		p.text = *text
 	}
-	files := len(stringSliceArg(a.v("file")))
-	title := OneLine(a.s("title"), 200)
-	each := a.b("each")
+	files := len(stringSliceArg(a.Any("file")))
+	title := OneLine(a.String("title"), 200)
+	each := a.Bool("each")
 	p.each = each
 	choices, _, err := panelChoices(a)
 	if err != nil {
 		return panelDeposit{}, err
 	}
 	p.choices = choices
-	p.beside = a.b("beside")
+	p.beside = a.Bool("beside")
 	contents := panelContents(p.text, files)
 	switch {
-	case a.b("below"):
+	case a.Bool("below"):
 		return panelDeposit{}, usage("--below goes with doc edit: a new panel is already below the previous one",
 			"drop --below")
 	case p.beside && contents == 0:

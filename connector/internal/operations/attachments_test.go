@@ -2,6 +2,7 @@ package operations
 
 import (
 	"errors"
+	"odea/connector/internal/grammar"
 	"odea/connector/internal/v3fake"
 	"os"
 	"path/filepath"
@@ -70,7 +71,7 @@ func attachmentOperation(t *testing.T, such func(string) (*api.File, error), arg
 func TestAttachmentInTempDir(t *testing.T) {
 	tmp := t.TempDir()
 	s, err := attachmentOperation(t, fakeFilePath("capture.png", "image/png", "\x89PNG-octets"),
-		A{"thread": int64(88), "n": int64(12), "_tmp": tmp})
+		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "_tmp": grammar.Str(tmp)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +105,7 @@ func TestAttachmentInTempDir(t *testing.T) {
 func TestArchivedAttachment(t *testing.T) {
 	d := t.TempDir()
 	s, err := attachmentOperation(t, fakeFilePath("sources.zip", "application/zip", "PK\x03\x04-octets"),
-		A{"thread": int64(88), "n": int64(12), "to": d})
+		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "to": grammar.Str(d)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +122,7 @@ func TestAttachmentToFileOrFolder(t *testing.T) {
 	d := t.TempDir()
 	// An existing folder: the attachment's name is added to it.
 	s, err := attachmentOperation(t, fakeFilePath("rapport.pdf", "application/pdf", "%PDF-1.4"),
-		A{"thread": int64(88), "n": int64(12), "to": d})
+		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "to": grammar.Str(d)})
 	if err != nil {
 		t.Fatalf("%v %v", s, err)
 	}
@@ -134,12 +135,12 @@ func TestAttachmentToFileOrFolder(t *testing.T) {
 	// A file path: written as is.
 	f := filepath.Join(d, "copie.pdf")
 	if _, err := attachmentOperation(t, fakeFilePath("rapport.pdf", "application/pdf", "%PDF-1.4"),
-		A{"thread": int64(88), "n": int64(12), "to": f}); err != nil {
+		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "to": grammar.Str(f)}); err != nil {
 		t.Fatal(err)
 	}
 	// Never overwrite.
 	_, err = attachmentOperation(t, fakeFilePath("rapport.pdf", "application/pdf", "%PDF-1.4"),
-		A{"thread": int64(88), "n": int64(12), "to": f})
+		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "to": grammar.Str(f)})
 	var rl *local.LocalRefusal
 	if !errors.As(err, &rl) || rl.Code != "existe" || rl.WhatToDo == "" {
 		t.Errorf("écrasement : %v", err)
@@ -147,7 +148,7 @@ func TestAttachmentToFileOrFolder(t *testing.T) {
 	// A relative path never gets here (the command makes it absolute):
 	// refused.
 	_, err = attachmentOperation(t, fakeFilePath("rapport.pdf", "application/pdf", "%PDF-1.4"),
-		A{"thread": int64(88), "n": int64(12), "to": "relatif.pdf"})
+		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "to": grammar.Str("relatif.pdf")})
 	if !errors.As(err, &rl) || rl.Code != "usage" {
 		t.Errorf("relatif : %v", err)
 	}
@@ -156,7 +157,7 @@ func TestAttachmentToFileOrFolder(t *testing.T) {
 func TestAttachmentAgoraRefusal(t *testing.T) {
 	refusal := api.NewRefusal(404, map[string]any{"error": "inconnu", "why": "Aucune piece 12 dans le fil 88."})
 	_, err := attachmentOperation(t, func(string) (*api.File, error) { return nil, refusal },
-		A{"thread": int64(88), "n": int64(12), "_tmp": t.TempDir()})
+		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "_tmp": grammar.Str(t.TempDir())})
 	var r *api.Refusal
 	if !errors.As(err, &r) || r.ErrorName != "not_found" {
 		t.Errorf("%v", err)

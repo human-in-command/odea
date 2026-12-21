@@ -108,16 +108,16 @@ func TestPanelDepositRefusals(t *testing.T) {
 		text *string
 		why  string
 	}{
-		"text with --each":          {A{"file": []any{"a.png"}, "each": true, "choices": "Yes|No"}, &text, "the text would belong to none"},
-		"--each without a file":     {A{"each": true, "choices": "Yes|No"}, nil, "--each needs files"},
-		"choices without a content": {A{"choices": "Yes|No", "section": "S"}, nil, "needs something to decide on"},
-		"title without a content":   {A{"title": "C", "choices": "Yes|No"}, nil, "--title names a panel"},
-		"title with --each":         {A{"title": "C", "file": []any{"a.png"}, "each": true}, nil, "the title would belong to none"},
-		"beside nothing":            {A{"section": "S", "beside": true}, nil, "it needs text or --file"},
-		"beside a chapter":          {A{"section": "S", "beside": true}, &text, "the first panel of a chapter"},
-		"four files side by side":   {A{"file": []any{"a", "b", "c", "d"}, "each": true, "beside": true}, nil, "3 panels at most"},
-		"--below on a new panel":    {A{"below": true}, &text, "goes with doc edit"},
-		"a single choice":           {A{"file": []any{"a.png"}, "choices": "Yes"}, nil, "2 to 4 entries"},
+		"text with --each":          {A{"file": grammar.StrList("a.png"), "each": grammar.Bool(true), "choices": grammar.Str("Yes|No")}, &text, "the text would belong to none"},
+		"--each without a file":     {A{"each": grammar.Bool(true), "choices": grammar.Str("Yes|No")}, nil, "--each needs files"},
+		"choices without a content": {A{"choices": grammar.Str("Yes|No"), "section": grammar.Str("S")}, nil, "needs something to decide on"},
+		"title without a content":   {A{"title": grammar.Str("C"), "choices": grammar.Str("Yes|No")}, nil, "--title names a panel"},
+		"title with --each":         {A{"title": grammar.Str("C"), "file": grammar.StrList("a.png"), "each": grammar.Bool(true)}, nil, "the title would belong to none"},
+		"beside nothing":            {A{"section": grammar.Str("S"), "beside": grammar.Bool(true)}, nil, "it needs text or --file"},
+		"beside a chapter":          {A{"section": grammar.Str("S"), "beside": grammar.Bool(true)}, &text, "the first panel of a chapter"},
+		"four files side by side":   {A{"file": grammar.StrList("a", "b", "c", "d"), "each": grammar.Bool(true), "beside": grammar.Bool(true)}, nil, "3 panels at most"},
+		"--below on a new panel":    {A{"below": grammar.Bool(true)}, &text, "goes with doc edit"},
+		"a single choice":           {A{"file": grammar.StrList("a.png"), "choices": grammar.Str("Yes")}, nil, "2 to 4 entries"},
 	} {
 		if _, err := readPanelDeposit(c.a, c.text, "odea doc add 88 7"); err == nil || !strings.Contains(err.Error(), c.why) {
 			t.Errorf("%s: %v", name, err)
@@ -128,8 +128,8 @@ func TestPanelDepositRefusals(t *testing.T) {
 	if err := os.WriteFile(path, []byte("A"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, choices := range []any{nil, "none"} {
-		p, err := readPanelDeposit(A{"file": []any{path, path}, "choices": choices}, &text, "odea doc add 88 7")
+	for _, choices := range []grammar.ArgValue{{}, grammar.Str("none")} {
+		p, err := readPanelDeposit(A{"file": grammar.List(grammar.Str(path), grammar.Str(path)), "choices": choices}, &text, "odea doc add 88 7")
 		if err != nil || len(p.files) != 2 || p.text != text || p.choices != nil {
 			t.Errorf("choices %v: %+v / %v", choices, p, err)
 		}
@@ -141,7 +141,7 @@ func TestPanelDepositRefusals(t *testing.T) {
 		"title and text": {&text, "## Option C\n\nsome text"},
 		"title alone":    {nil, "## Option C"},
 	} {
-		p, err := readPanelDeposit(A{"file": []any{path}, "title": "Option C", "choices": "Yes|No"}, c.text, "odea doc add 88 7")
+		p, err := readPanelDeposit(A{"file": grammar.List(grammar.Str(path)), "title": grammar.Str("Option C"), "choices": grammar.Str("Yes|No")}, c.text, "odea doc add 88 7")
 		if err != nil || p.text != c.want || len(p.choices) != 2 {
 			t.Errorf("%s: %+v / %v", name, p, err)
 		}
@@ -294,13 +294,13 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 func TestBlockAddChoices(t *testing.T) {
 	g, seenSet := fakeOperations(block(412, 1), nil)
 	text := "Which one?"
-	if _, err := g.block(A{"operation": "add", "thread": int64(88), "n": int64(7), "choices": "Yes|No*"}, &text); err != nil {
+	if _, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "choices": grammar.Str("Yes|No*")}, &text); err != nil {
 		t.Fatal(err)
 	}
 	if got := jsonBody((*seenSet)[0].body); !strings.Contains(got, `{"key": "no", "label": "No", "resume": true}`) {
 		t.Errorf("body: %s", got)
 	}
-	if _, err := g.block(A{"operation": "add", "thread": int64(88), "n": int64(7), "section": "S", "choices": "Yes|No"}, nil); err == nil {
+	if _, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "section": grammar.Str("S"), "choices": grammar.Str("Yes|No")}, nil); err == nil {
 		t.Error("choices accepted on a section")
 	}
 }

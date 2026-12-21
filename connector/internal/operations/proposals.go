@@ -19,9 +19,9 @@ func retiredProposalRefusal(thread string) error {
 }
 
 func (g *Operations) blockPropose(a A, _ *string) (Output, error) {
-	return Output{}, retiredProposalRefusal(a.s("thread"))
+	return Output{}, retiredProposalRefusal(a.String("thread"))
 }
 
 func (g *Operations) proposal(a A, _ *string) (Output, error) {
-	return Output{}, retiredProposalRefusal(a.s("thread"))
+	return Output{}, retiredProposalRefusal(a.String("thread"))
 }

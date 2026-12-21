@@ -43,29 +43,29 @@ func TestLimitRefusedBeforeSend(t *testing.T) {
 // The command's paths are those of its current folder (the connector runs
 // elsewhere) — `--vers` of `piece`, the file of `joindre`.
 func TestCommandPaths(t *testing.T) {
-	args := map[string]any{"thread": int64(88), "path": "docs/rapport.docx"}
+	args := grammar.Args{"thread": grammar.Int64(88), "path": grammar.Str("docs/rapport.docx")}
 	commandPaths("attach", args, "/home/x/depot")
-	if args["path"] != "/home/x/depot/docs/rapport.docx" {
+	if args.String("path") != "/home/x/depot/docs/rapport.docx" {
 		t.Errorf("joindre : %v", args["path"])
 	}
-	args = map[string]any{"path": "/tmp/a.png"}
+	args = grammar.Args{"path": grammar.Str("/tmp/a.png")}
 	commandPaths("attach", args, "/home/x/depot")
-	if args["path"] != "/tmp/a.png" {
+	if args.String("path") != "/tmp/a.png" {
 		t.Errorf("absolu : %v", args["path"])
 	}
-	args = map[string]any{"file": "maquettes/a.png"}
+	args = grammar.Args{"file": grammar.Str("maquettes/a.png")}
 	commandPaths("block", args, "/home/x/depot")
-	if args["file"] != "/home/x/depot/maquettes/a.png" {
+	if args.String("file") != "/home/x/depot/maquettes/a.png" {
 		t.Errorf("bloc --fichier : %v", args["file"])
 	}
-	args = map[string]any{"to": "pieces/"}
+	args = grammar.Args{"to": grammar.Str("pieces/")}
 	commandPaths("attachment", args, "/home/x/depot")
-	if args["to"] != "/home/x/depot/pieces/" {
+	if args.String("to") != "/home/x/depot/pieces/" {
 		t.Errorf("piece : %v", args["to"])
 	}
-	args = map[string]any{"path": "a.png"}
+	args = grammar.Args{"path": grammar.Str("a.png")}
 	commandPaths("write", args, "/home/x/depot")
-	if args["path"] != "a.png" {
+	if args.String("path") != "a.png" {
 		t.Errorf("autre commande touchée : %v", args["path"])
 	}
 }
@@ -230,7 +230,7 @@ func TestPingAndCommandQueryWireFormat(t *testing.T) {
 	withTmp := commandQuery{
 		V:       2,
 		Command: "file",
-		Args:    map[string]any{"thread": int64(5), "to": "/tmp/out"},
+		Args:    grammar.Args{"thread": grammar.Int64(5), "to": grammar.Str("/tmp/out")},
 		Body:    &bodyText,
 		JSON:    true,
 		Session: &sessionName,
@@ -250,7 +250,7 @@ func TestPingAndCommandQueryWireFormat(t *testing.T) {
 	withoutTmp := commandQuery{
 		V:       2,
 		Command: "read",
-		Args:    map[string]any{"thread": int64(5)},
+		Args:    grammar.Args{"thread": grammar.Int64(5)},
 		Hints:   map[string]string{},
 	}
 	withoutTmpRaw, err := json.Marshal(withoutTmp)

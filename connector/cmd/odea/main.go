@@ -169,7 +169,7 @@ type pingQuery struct {
 type commandQuery struct {
 	V       int               `json:"v"`
 	Command string            `json:"command"`
-	Args    any               `json:"args"`
+	Args    grammar.Args      `json:"args"`
 	Body    *string           `json:"body"`
 	JSON    bool              `json:"json"`
 	Session *string           `json:"session"`
@@ -266,7 +266,7 @@ func command(m contract.Machine, argv []string, entry *os.File, output, errs io.
 		return code
 	}
 	if r.Command == "help" {
-		name, _ := r.Args["command"].(string)
+		name := r.Args.String("command")
 		text, err := g.Help(name)
 		if err != nil {
 			return usage(err, output)
@@ -288,9 +288,9 @@ func command(m contract.Machine, argv []string, entry *os.File, output, errs io.
 	// the --fichier read as text (readText removes it from the arguments),
 	// to be deleted after a successful send if it is throwaway.
 	throwaway := ""
-	skipDeliverStdin := r.Command == "deliver" && r.Args["file"] == nil && (r.Args["payload"] != nil || r.Args["blocked"] != nil)
+	skipDeliverStdin := r.Command == "deliver" && !r.Args.Has("file") && (r.Args.Has("payload") || r.Args.Has("blocked"))
 	if cmd.Text != "" && !skipDeliverStdin {
-		if ch, ok := r.Args[textFileOption(cmd)].(string); ok {
+		if ch := r.Args.String(textFileOption(cmd)); ch != "" {
 			throwaway = ch
 		}
 		text, err = readText(g, cmd, entry, r.Args)
@@ -306,7 +306,7 @@ func command(m contract.Machine, argv []string, entry *os.File, output, errs io.
 	}
 	current, cwdErr := os.Getwd()
 	if r.Command == "spawn" {
-		if rawSchema, ok := r.Args["output_schema"].(string); ok && rawSchema != "" {
+		if rawSchema := r.Args.String("output_schema"); rawSchema != "" {
 			cwd := ""
 			if cwdErr == nil {
 				cwd = current
@@ -317,7 +317,7 @@ func command(m contract.Machine, argv []string, entry *os.File, output, errs io.
 				reportUnreadable(m, g, argv)
 				return code
 			}
-			r.Args["output_schema"] = normalized
+			r.Args.SetString("output_schema", normalized)
 		}
 	}
 	if cwdErr == nil {
@@ -460,7 +460,7 @@ func textFileFlag(cmd *grammar.Command) string {
 // commandPaths: the connector runs elsewhere (its current folder, its
 // TMPDIR); a command's paths are those of its current folder, made absolute
 // before sending.
-func commandPaths(command string, args map[string]any, current string) {
+func commandPaths(command string, args grammar.Args, current string) {
 	key := map[string]string{
 		"attachment": "to",
 		"file":       "to",
@@ -474,23 +474,18 @@ func commandPaths(command string, args map[string]any, current string) {
 	if key == "" {
 		return
 	}
-	switch v := args[key].(type) {
-	case string:
-		if v != "" {
-			args[key] = operations.AbsolutePath(v, current)
-		}
-	case []any:
-		for i, item := range v {
-			if s, ok := item.(string); ok && s != "" {
-				v[i] = operations.AbsolutePath(s, current)
+	if items := args.List(key); items != nil {
+		out := make([]grammar.ArgValue, len(items))
+		for i, item := range items {
+			if s, ok := item.Str(); ok && s != "" {
+				out[i] = grammar.Str(operations.AbsolutePath(s, current))
+			} else {
+				out[i] = item
 			}
 		}
-	case []string:
-		for i, s := range v {
-			if s != "" {
-				v[i] = operations.AbsolutePath(s, current)
-			}
-		}
+		args.Set(key, grammar.List(out...))
+	} else if s, ok := args[key].Str(); ok && s != "" {
+		args.SetString(key, operations.AbsolutePath(s, current))
 	}
 }
 

@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"odea/connector/internal/grammar"
 	"strings"
 	"testing"
 
@@ -20,7 +21,7 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 			},
 			"me", pyjson.O("participant", true),
 		), nil)
-		out, err := g.thread(A{"thread": int64(42)}, nil)
+		out, err := g.thread(A{"thread": grammar.Int64(42)}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -38,7 +39,7 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 			"pending_invitation", true,
 			"participant", pyjson.O("name", "partner-bot"),
 		), nil)
-		out, err := g.invite(A{"thread": int64(42), "addresses": []any{"partner-bot"}}, nil)
+		out, err := g.invite(A{"thread": grammar.Int64(42), "addresses": grammar.StrList("partner-bot")}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -52,7 +53,7 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 			"added", false,
 			"participant", pyjson.O("name", "partner-bot"),
 		), nil)
-		out, err := g.invite(A{"thread": int64(42), "addresses": []any{"partner-bot"}}, nil)
+		out, err := g.invite(A{"thread": grammar.Int64(42), "addresses": grammar.StrList("partner-bot")}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -69,7 +70,7 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 			"added", true,
 			"participant", pyjson.O("name", "partner-bot"),
 		), nil)
-		out, err := g.invite(A{"thread": int64(42), "addresses": []any{"partner-bot"}}, nil)
+		out, err := g.invite(A{"thread": grammar.Int64(42), "addresses": grammar.StrList("partner-bot")}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -84,7 +85,7 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 			"pending_invitation", true,
 			"participant", pyjson.O("name", "partner-bot"),
 		), nil)
-		out, err := g.invite(A{"thread": int64(42), "addresses": []any{"partner-bot"}}, nil)
+		out, err := g.invite(A{"thread": grammar.Int64(42), "addresses": grammar.StrList("partner-bot")}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -103,7 +104,7 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 			"tool", "codex",
 			"action", pyjson.O("id", int64(88), "state", "pending", "parameters", pyjson.O("tool", "codex")),
 		), nil)
-		out, err := g.launch(A{"thread": int64(42), "machine": "host-a", "role": "Worker", "repo": "demo"}, nil)
+		out, err := g.launch(A{"thread": grammar.Int64(42), "machine": grammar.Str("host-a"), "role": grammar.Str("Worker"), "repo": grammar.Str("demo")}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -118,7 +119,7 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 			"tool", "claude-code",
 			"level_fallback", pyjson.O("line", "Level expert requested, advanced obtained: x (subscription saturated)."),
 		), nil)
-		out, err := g.launch(A{"thread": int64(42), "machine": "host-a", "role": "Worker", "repo": "demo", "level": "expert"}, nil)
+		out, err := g.launch(A{"thread": grammar.Int64(42), "machine": grammar.Str("host-a"), "role": grammar.Str("Worker"), "repo": grammar.Str("demo"), "level": grammar.Str("expert")}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -143,7 +144,7 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 				),
 			},
 		), nil)
-		out, err := g.pulse(A{"machine": "host-a", "agent": "worker"}, nil)
+		out, err := g.pulse(A{"machine": grammar.Str("host-a"), "agent": grammar.Str("worker")}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

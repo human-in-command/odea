@@ -1,99 +1,16 @@
 package grammar
 
 import (
+	"bytes"
 	"encoding/json"
 	"sort"
 	"strings"
 )
 
-type argKind uint8
-
-const (
-	kindNil argKind = iota
-	kindString
-	kindInt64
-	kindNumber
-	kindBool
-	kindList
-)
-
-type argValue struct {
-	kind argKind
-	str  string
-	i64  int64
-	num  json.Number
-	flag bool
-	list []argValue
-}
-
-func (v argValue) toAny() any {
-	switch v.kind {
-	case kindString:
-		return v.str
-	case kindInt64:
-		return v.i64
-	case kindNumber:
-		return v.num
-	case kindBool:
-		return v.flag
-	case kindList:
-		out := make([]any, len(v.list))
-		for i, item := range v.list {
-			out[i] = item.toAny()
-		}
-		return out
-	default:
-		return nil
-	}
-}
-
-func argFromNumber(n any) argValue {
-	switch x := n.(type) {
-	case int64:
-		return argValue{kind: kindInt64, i64: x}
-	case json.Number:
-		return argValue{kind: kindNumber, num: x}
-	}
-	return argValue{}
-}
-
-func toUntypedArgs(args map[string]argValue) map[string]any {
-	out := make(map[string]any, len(args))
-	for k, v := range args {
-		out[k] = v.toAny()
-	}
-	return out
-}
-
-func isTruthy(v any) bool {
-	switch x := v.(type) {
-	case nil:
-		return false
-	case bool:
-		return x
-	case string:
-		return x != ""
-	case json.Number:
-		f, err := x.Float64()
-		return err != nil || f != 0
-	case int64:
-		return x != 0
-	case int:
-		return x != 0
-	case float64:
-		return x != 0
-	case []any:
-		return len(x) > 0
-	case []string:
-		return len(x) > 0
-	}
-	return true
-}
-
 // Request is the result of parsing the arguments.
 type Request struct {
 	Command string
-	Args    map[string]any
+	Args    Args
 	JSON    bool
 	Session *string
 	// Warnings: what the parsing changed (a cut summary), to be said
@@ -107,15 +24,15 @@ type Request struct {
 // value converts an argument or option value (`_valeur` in Python). `french`
 // receives the French choice typed in place of the English one (nil: not
 // counted).
-func (g *Grammar) value(typ string, choices, frenchChoices []string, shows, raw string, cmd *Command, french *[]string) (argValue, error) {
+func (g *Grammar) value(typ string, choices, frenchChoices []string, shows, raw string, cmd *Command, french *[]string) (ArgValue, error) {
 	switch typ {
 	case TypeInt:
 		v, ok := pyInt(raw)
 		if !ok {
-			return argValue{}, usage(cmd.Name, "%s: an integer is expected (got %s)", shows, pyRepr(raw))
+			return ArgValue{}, usage(cmd.Name, "%s: an integer is expected (got %s)", shows, pyRepr(raw))
 		}
 		if isNegative(v) {
-			return argValue{}, usage(cmd.Name, "%s: a positive number is expected", shows)
+			return ArgValue{}, usage(cmd.Name, "%s: a positive number is expected", shows)
 		}
 		return argFromNumber(v), nil
 	case TypeChoice:
@@ -128,19 +45,19 @@ func (g *Grammar) value(typ string, choices, frenchChoices []string, shows, raw 
 				if typed != x && french != nil {
 					*french = append(*french, typed)
 				}
-				return argValue{kind: kindString, str: x}, nil
+				return ArgValue{kind: kindString, str: x}, nil
 			}
 		}
-		return argValue{}, usage(cmd.Name, "%s: %s is not one of %s", shows, pyRepr(raw), strings.Join(choices, " | "))
+		return ArgValue{}, usage(cmd.Name, "%s: %s is not one of %s", shows, pyRepr(raw), strings.Join(choices, " | "))
 	}
-	return argValue{kind: kindString, str: raw}, nil
+	return ArgValue{kind: kindString, str: raw}, nil
 }
 
-func (g *Grammar) argValue(a *Arg, raw string, cmd *Command, french *[]string) (argValue, error) {
+func (g *Grammar) argValue(a *Arg, raw string, cmd *Command, french *[]string) (ArgValue, error) {
 	return g.value(a.Type, a.Choices, a.FrenchChoices, "<"+a.Name+">", raw, cmd, french)
 }
 
-func (g *Grammar) optValue(o *Opt, raw string, cmd *Command, french *[]string) (argValue, error) {
+func (g *Grammar) optValue(o *Opt, raw string, cmd *Command, french *[]string) (ArgValue, error) {
 	return g.value(o.Type, o.Choices, o.FrenchChoices, o.last(), raw, cmd, french)
 }
 
@@ -238,7 +155,7 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 		argv = argv[n:]
 	}
 	if len(argv) == 0 || argv[0] == "-h" || argv[0] == "--help" {
-		return &Request{Command: "help", Args: toUntypedArgs(map[string]argValue{"command": {}})}, nil
+		return &Request{Command: "help", Args: Args{"command": {}}}, nil
 	}
 	var french []string
 	if c := g.byFrench[argv[0]]; c != nil && g.byName[argv[0]] == nil {
@@ -252,7 +169,7 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 	}
 	allOf, opts := g.commandOptions(cmd)
 	shown := cmd.Name
-	values := map[string]argValue{}
+	values := Args{}
 	var positionals []string
 	done := false
 	for i := 1; i < len(argv); {
@@ -269,7 +186,7 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 		if t == "-h" || t == "--help" {
 			return &Request{
 				Command: "help",
-				Args:    toUntypedArgs(map[string]argValue{"command": {kind: kindString, str: name}}),
+				Args:    Args{"command": {kind: kindString, str: name}},
 				French:  french,
 			}, nil
 		}
@@ -294,7 +211,7 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 			if equal {
 				return nil, usage(shown, "%s takes no value", key)
 			}
-			values[o.Name] = argValue{kind: kindBool, flag: true}
+			values[o.Name] = ArgValue{kind: kindBool, flag: true}
 			continue
 		}
 		if !equal {
@@ -333,22 +250,22 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 		case present:
 			args[o.Name] = v
 		case o.Multiple:
-			args[o.Name] = argValue{kind: kindList}
+			args[o.Name] = ArgValue{kind: kindList}
 		case o.Type == TypeFlag:
-			args[o.Name] = argValue{kind: kindBool, flag: false}
+			args[o.Name] = ArgValue{kind: kindBool, flag: false}
 		default:
-			args[o.Name] = argValue{}
+			args[o.Name] = ArgValue{}
 		}
 	}
 	// the help is asked about a command under any of its names.
 	if topic, ok := args["command"]; ok && topic.kind == kindString && name == "help" {
-		args["command"] = argValue{kind: kindString, str: g.Resolve(topic.str)}
+		args["command"] = ArgValue{kind: kindString, str: g.Resolve(topic.str)}
 	}
 	warn, err := clamp(cmd, args)
 	if err != nil {
 		return nil, err
 	}
-	r := &Request{Command: name, Args: toUntypedArgs(args), Warnings: warn, French: french}
+	r := &Request{Command: name, Args: args, Warnings: warn, French: french}
 	if b, ok := values["json"]; ok && b.kind == kindBool && b.flag {
 		r.JSON = true
 	}
@@ -359,8 +276,8 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 	return r, nil
 }
 
-func (g *Grammar) positionals(cmd *Command, words []string, french *[]string) (map[string]argValue, error) {
-	out := map[string]argValue{}
+func (g *Grammar) positionals(cmd *Command, words []string, french *[]string) (Args, error) {
+	out := Args{}
 	i := 0
 	for k := range cmd.Args {
 		a := &cmd.Args[k]
@@ -378,7 +295,7 @@ func (g *Grammar) positionals(cmd *Command, words []string, french *[]string) (m
 	return out, nil
 }
 
-func (g *Grammar) consumePositional(cmd *Command, a *Arg, words []string, i int, french *[]string) (argValue, int, error) {
+func (g *Grammar) consumePositional(cmd *Command, a *Arg, words []string, i int, french *[]string) (ArgValue, int, error) {
 	switch {
 	case a.Multiple:
 		v, err := g.multiplePositional(cmd, a, words[i:], french)
@@ -388,153 +305,184 @@ func (g *Grammar) consumePositional(cmd *Command, a *Arg, words []string, i int,
 		return v, len(words), err
 	case i >= len(words):
 		if a.Optional {
-			return argValue{}, i, nil
+			return ArgValue{}, i, nil
 		}
-		return argValue{}, i, usage(cmd.Name, "<%s> is missing", a.Name)
+		return ArgValue{}, i, usage(cmd.Name, "<%s> is missing", a.Name)
 	default:
 		v, err := g.argValue(a, words[i], cmd, french)
 		return v, i + 1, err
 	}
 }
 
-func (g *Grammar) multiplePositional(cmd *Command, a *Arg, rest []string, french *[]string) (argValue, error) {
+func (g *Grammar) multiplePositional(cmd *Command, a *Arg, rest []string, french *[]string) (ArgValue, error) {
 	if len(rest) == 0 && !a.Optional {
-		return argValue{}, usage(cmd.Name, "<%s> is missing (at least one)", a.Name)
+		return ArgValue{}, usage(cmd.Name, "<%s> is missing (at least one)", a.Name)
 	}
-	l := make([]argValue, 0, len(rest))
+	l := make([]ArgValue, 0, len(rest))
 	for _, m := range rest {
 		v, err := g.argValue(a, m, cmd, french)
 		if err != nil {
-			return argValue{}, err
+			return ArgValue{}, err
 		}
 		l = append(l, v)
 	}
-	return argValue{kind: kindList, list: l}, nil
+	return ArgValue{kind: kindList, list: l}, nil
 }
 
-func (g *Grammar) restPositional(cmd *Command, a *Arg, rest []string, french *[]string) (argValue, error) {
+func (g *Grammar) restPositional(cmd *Command, a *Arg, rest []string, french *[]string) (ArgValue, error) {
 	text := stripPy(strings.Join(rest, " "))
 	if text == "" {
 		if !a.Optional {
-			return argValue{}, usage(cmd.Name, "<%s> is missing", a.Name)
+			return ArgValue{}, usage(cmd.Name, "<%s> is missing", a.Name)
 		}
-		return argValue{}, nil
+		return ArgValue{}, nil
 	}
 	return g.argValue(a, text, cmd, french)
 }
 
 // Validate: on the service side, do the arguments that came through the
 // socket respect the grammar? Returns the normalized arguments (known keys
-// only). Does not trust the command that parsed them. `args` comes from a
-// JSON decoding with UseNumber.
-func (g *Grammar) Validate(name string, args any) (map[string]any, error) {
+// only). Does not trust the command that parsed them.
+func (g *Grammar) Validate(name string, raw []byte) (Args, error) {
 	cmd := g.byName[name]
 	if cmd == nil {
 		return nil, &UsageError{Reason: "unknown command \"" + name + "\""}
 	}
 	shown := cmd.Name
-	m, ok := args.(map[string]any)
-	if !ok {
+	var m map[string]json.RawMessage
+	b := bytes.TrimSpace(raw)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) || json.Unmarshal(b, &m) != nil || m == nil {
 		return nil, usage(shown, "unreadable arguments (an object is expected)")
 	}
-	out := map[string]argValue{}
+	out := Args{}
 	for k := range cmd.Args {
 		a := &cmd.Args[k]
-		v := m[a.Name]
-		shows := "<" + a.Name + ">"
-		switch {
-		case a.Multiple:
-			l, ok := v.([]any)
-			if !ok || (len(l) == 0 && !a.Optional) {
-				return nil, usage(shown, "<%s>: a list is expected", a.Name)
-			}
-			r := make([]argValue, 0, len(l))
-			for _, x := range l {
-				y, err := g.typeOn(a.Type, a.Choices, a.FrenchChoices, shows, x, cmd)
-				if err != nil {
-					return nil, err
-				}
-				r = append(r, y)
-			}
-			out[a.Name] = argValue{kind: kindList, list: r}
-		case v == nil:
-			if !a.Optional {
-				return nil, usage(shown, "<%s> is missing", a.Name)
-			}
-			out[a.Name] = argValue{}
-		default:
-			y, err := g.typeOn(a.Type, a.Choices, a.FrenchChoices, shows, v, cmd)
-			if err != nil {
-				return nil, err
-			}
-			out[a.Name] = y
+		val, err := g.validateArg(a, m[a.Name], cmd)
+		if err != nil {
+			return nil, err
 		}
+		out[a.Name] = val
 	}
 	for k := range cmd.Opts {
 		o := &cmd.Opts[k]
-		v := m[o.Name]
-		switch {
-		case o.Type == TypeFlag:
-			out[o.Name] = argValue{kind: kindBool, flag: isTruthy(v)}
-		case o.Multiple:
-			if v == nil {
-				v = []any{}
-			}
-			l, ok := v.([]any)
-			if !ok {
-				return nil, usage(shown, "%s: a list is expected", o.last())
-			}
-			r := make([]argValue, 0, len(l))
-			for _, x := range l {
-				y, err := g.typeOn(o.Type, o.Choices, o.FrenchChoices, o.last(), x, cmd)
-				if err != nil {
-					return nil, err
-				}
-				r = append(r, y)
-			}
-			out[o.Name] = argValue{kind: kindList, list: r}
-		case v == nil:
-			if o.Required {
-				return nil, usage(shown, "%s is required", o.last())
-			}
-			out[o.Name] = argValue{}
-		default:
-			y, err := g.typeOn(o.Type, o.Choices, o.FrenchChoices, o.last(), v, cmd)
-			if err != nil {
-				return nil, err
-			}
-			out[o.Name] = y
+		val, err := g.validateOpt(o, m[o.Name], cmd)
+		if err != nil {
+			return nil, err
 		}
+		out[o.Name] = val
 	}
-	return toUntypedArgs(out), nil
+	return out, nil
 }
 
-func (g *Grammar) typeOn(typ string, choices, frenchChoices []string, shows string, v any, cmd *Command) (argValue, error) {
+func (g *Grammar) validateArg(a *Arg, v json.RawMessage, cmd *Command) (ArgValue, error) {
+	shows := "<" + a.Name + ">"
+	if a.Multiple {
+		l, ok := unmarshalJSONList(v)
+		if !ok || (len(l) == 0 && !a.Optional) {
+			return ArgValue{}, usage(cmd.Name, "<%s>: a list is expected", a.Name)
+		}
+		return g.typeListRaw(a.Type, a.Choices, a.FrenchChoices, shows, l, cmd)
+	}
+	if isJSONNull(v) {
+		if !a.Optional {
+			return ArgValue{}, usage(cmd.Name, "<%s> is missing", a.Name)
+		}
+		return ArgValue{}, nil
+	}
+	return g.typeOnRaw(a.Type, a.Choices, a.FrenchChoices, shows, v, cmd)
+}
+
+func (g *Grammar) validateOpt(o *Opt, v json.RawMessage, cmd *Command) (ArgValue, error) {
+	if o.Type == TypeFlag {
+		return ArgValue{kind: kindBool, flag: isJSONTruthy(v)}, nil
+	}
+	if o.Multiple {
+		if isJSONNull(v) {
+			return ArgValue{kind: kindList}, nil
+		}
+		l, ok := unmarshalJSONList(v)
+		if !ok {
+			return ArgValue{}, usage(cmd.Name, "%s: a list is expected", o.last())
+		}
+		return g.typeListRaw(o.Type, o.Choices, o.FrenchChoices, o.last(), l, cmd)
+	}
+	if isJSONNull(v) {
+		if o.Required {
+			return ArgValue{}, usage(cmd.Name, "%s is required", o.last())
+		}
+		return ArgValue{}, nil
+	}
+	return g.typeOnRaw(o.Type, o.Choices, o.FrenchChoices, o.last(), v, cmd)
+}
+
+func unmarshalJSONList(v json.RawMessage) ([]json.RawMessage, bool) {
+	if isJSONNull(v) {
+		return nil, false
+	}
+	var l []json.RawMessage
+	if json.Unmarshal(v, &l) != nil || l == nil {
+		return nil, false
+	}
+	return l, true
+}
+
+func (g *Grammar) typeListRaw(typ string, choices, frenchChoices []string, shows string, l []json.RawMessage, cmd *Command) (ArgValue, error) {
+	r := make([]ArgValue, 0, len(l))
+	for _, x := range l {
+		y, err := g.typeOnRaw(typ, choices, frenchChoices, shows, x, cmd)
+		if err != nil {
+			return ArgValue{}, err
+		}
+		r = append(r, y)
+	}
+	return ArgValue{kind: kindList, list: r}, nil
+}
+
+func isJSONNull(raw json.RawMessage) bool {
+	b := bytes.TrimSpace(raw)
+	return len(b) == 0 || bytes.Equal(b, []byte("null"))
+}
+
+func isJSONTruthy(raw json.RawMessage) bool {
+	if isJSONNull(raw) {
+		return false
+	}
+	var v any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if dec.Decode(&v) != nil {
+		return false
+	}
+	return isTruthy(v)
+}
+
+func (g *Grammar) typeOnRaw(typ string, choices, frenchChoices []string, shows string, raw json.RawMessage, cmd *Command) (ArgValue, error) {
+	b := bytes.TrimSpace(raw)
 	if typ == TypeInt {
 		var n any
-		switch x := v.(type) {
-		case json.Number:
-			if e, ok := jsonInt(string(x)); ok {
-				n = e
+		if len(b) > 0 && b[0] != '"' {
+			var num json.Number
+			dec := json.NewDecoder(bytes.NewReader(b))
+			dec.UseNumber()
+			if dec.Decode(&num) == nil {
+				if e, ok := jsonInt(string(num)); ok {
+					n = e
+				}
 			}
-		case int64:
-			n = x
-		case int:
-			n = int64(x)
 		}
 		if n == nil || isNegative(n) {
-			return argValue{}, usage(cmd.Name, "%s: a positive integer is expected", shows)
+			return ArgValue{}, usage(cmd.Name, "%s: a positive integer is expected", shows)
 		}
 		return argFromNumber(n), nil
 	}
-	s, ok := v.(string)
-	if !ok || stripPy(s) == "" || pyLen(s) > 10_000 {
-		return argValue{}, usage(cmd.Name, "%s: a text is expected", shows)
+	var s string
+	if len(b) == 0 || b[0] != '"' || json.Unmarshal(b, &s) != nil || stripPy(s) == "" || pyLen(s) > 10_000 {
+		return ArgValue{}, usage(cmd.Name, "%s: a text is expected", shows)
 	}
 	if typ == TypeChoice {
 		return g.value(typ, choices, frenchChoices, shows, s, cmd, nil)
 	}
-	return argValue{kind: kindString, str: s}, nil
+	return ArgValue{kind: kindString, str: s}, nil
 }
 
 // jsonInt: is a JSON number an integer (Python: `int`, not `float`)?

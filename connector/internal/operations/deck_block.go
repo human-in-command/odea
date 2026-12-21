@@ -40,7 +40,7 @@ type blockRemarkRequest struct {
 // -- block --
 
 func (g *Operations) block(a A, text *string) (Output, error) {
-	thread, n, action := a.s("thread"), a.s("n"), a.s("operation")
+	thread, n, action := a.String("thread"), a.String("n"), a.String("operation")
 	if action == "add" {
 		return g.blockAdd(a, text)
 	}
@@ -56,7 +56,7 @@ func (g *Operations) block(a A, text *string) (Output, error) {
 	if action == "propose" {
 		return g.blockPropose(a, text)
 	}
-	ver, hasVer := int64Arg(a.v("version"))
+	ver, hasVer := int64Arg(a.Any("version"))
 	if !hasVer {
 		return Output{}, usage(action+" requires the read version (--version)",
 			"odea block read "+thread+" "+n+" gives the current version; if someone writes in the meantime, Odea refuses (stale_version): re-read, carry over, resend")
@@ -67,8 +67,7 @@ func (g *Operations) block(a A, text *string) (Output, error) {
 	switch action {
 	case "edit":
 		hasText := text != nil && *text != ""
-		_, hasCaption := a["caption"]
-		hasCaption = hasCaption && a.v("caption") != nil
+		hasCaption := a.Has("caption")
 		if hasText == hasCaption {
 			return Output{}, usage("edit requires the new text (standard input) or --caption, one of the two",
 				"odea block edit "+thread+" "+n+" --version 3 <<'EOF' … EOF (text block); --caption \"…\" (attachment block, empty clears it)")
@@ -79,18 +78,18 @@ func (g *Operations) block(a A, text *string) (Output, error) {
 			t := *text
 			editBody.Content = &t
 		} else {
-			c := a.s("caption")
+			c := a.String("caption")
 			editBody.Caption = &c
 		}
 		body = editBody
 		path += secretOk(a)
 	case "move":
-		after, ok := int64Arg(a.v("after"))
+		after, ok := int64Arg(a.Any("after"))
 		if !ok {
 			return Output{}, usage("move requires a target: --after <block>, or --after 0 for the top",
 				"odea block move "+thread+" "+n+" --after 409 --version 3")
 		}
-		body = blockMoveRequest{Version: ver, After: after, WithBlocks: a.b("with_blocks")}
+		body = blockMoveRequest{Version: ver, After: after, WithBlocks: a.Bool("with_blocks")}
 		path += "/move"
 	case "archive":
 		path += "/archive"
@@ -115,9 +114,9 @@ func (g *Operations) block(a A, text *string) (Output, error) {
 }
 
 func (g *Operations) blockAdd(a A, text *string) (Output, error) {
-	thread, doc := a.s("thread"), a.s("n")
+	thread, doc := a.String("thread"), a.String("n")
 	hasText := text != nil && *text != ""
-	section := a.s("section") != ""
+	section := a.String("section") != ""
 	choices, _, err := panelChoices(a)
 	if err != nil {
 		return Output{}, err
@@ -125,8 +124,8 @@ func (g *Operations) blockAdd(a A, text *string) (Output, error) {
 	if err := checkBlockAddOptions(a, thread, doc, section, choices); err != nil {
 		return Output{}, err
 	}
-	if a.s("file") != "" && !section {
-		if hasText || a.v("attachment") != nil {
+	if a.String("file") != "" && !section {
+		if hasText || a.Any("attachment") != nil {
 			return Output{}, usage("add takes a single content: --file, --attachment, --section or text (standard input)",
 				"odea block add "+thread+" "+doc+" --file screenshot.png --caption \"…\"; text goes in its own block")
 		}
@@ -142,14 +141,14 @@ func (g *Operations) blockAdd(a A, text *string) (Output, error) {
 	if choices != nil {
 		body.Choices = choices
 	}
-	if a.b("beside") {
+	if a.Bool("beside") {
 		body.Beside = true
 	}
-	if after, ok := int64Arg(a.v("after")); ok {
+	if after, ok := int64Arg(a.Any("after")); ok {
 		body.After = &after
 	}
 	// add anyway to an already decided review deck.
-	if a.b("confirm") {
+	if a.Bool("confirm") {
 		body.Confirm = true
 	}
 	var r blockPayload
@@ -171,7 +170,7 @@ func checkBlockAddOptions(a A, thread, doc string, section bool, choices []docCh
 		return usage("a section asks no decision: --choices goes on a block below it",
 			"odea block add "+thread+" "+doc+" --file screenshot.png --choices \"Keep|Redo*\"")
 	}
-	if section && a.b("beside") {
+	if section && a.Bool("beside") {
 		return usage("a section spans the width of the deck: --beside goes on a block below it",
 			"odea block add "+thread+" "+doc+" --file screenshot.png --beside")
 	}
@@ -184,11 +183,11 @@ func (g *Operations) blockAddBody(a A, thread, doc string, text *string, section
 	hasText := text != nil && *text != ""
 	switch {
 	case section:
-		if a.s("file") != "" && a.v("attachment") != nil {
+		if a.String("file") != "" && a.Any("attachment") != nil {
 			return nil, nil, usage("a section carries a single attachment: --file <path> (attached to the thread) or --attachment <n> (already attached), not both",
 				"odea block add "+thread+" "+doc+" --section \"Context\" --file before.png")
 		}
-		contents := "## " + a.s("section")
+		contents := "## " + a.String("section")
 		if hasText {
 			contents += "\n\n" + strings.TrimSpace(*text)
 		}
@@ -196,24 +195,24 @@ func (g *Operations) blockAddBody(a A, thread, doc string, text *string, section
 		// the context image — the file attached to the thread, then the
 		// section that carries it (displayed next to its text, without a
 		// decision, outside the counter).
-		if a.s("file") != "" {
+		if a.String("file") != "" {
 			out, err := g.fileSection(a, thread, doc, body)
 			return nil, &out, err
 		}
-		if attID, ok := int64Arg(a.v("attachment")); ok {
+		if attID, ok := int64Arg(a.Any("attachment")); ok {
 			body.Attachment = &attID
 		}
-		if a.v("caption") != nil {
-			c := a.s("caption")
+		if a.Any("caption") != nil {
+			c := a.String("caption")
 			body.Caption = &c
 		}
-	case hasText && a.v("attachment") == nil:
+	case hasText && a.Any("attachment") == nil:
 		body = &blockAddRequest{Type: "text", Content: *text}
-	case !hasText && a.v("attachment") != nil:
-		attID, _ := int64Arg(a.v("attachment"))
+	case !hasText && a.Any("attachment") != nil:
+		attID, _ := int64Arg(a.Any("attachment"))
 		body = &blockAddRequest{Type: "attachment", Attachment: &attID}
-		if a.v("caption") != nil {
-			c := a.s("caption")
+		if a.Any("caption") != nil {
+			c := a.String("caption")
 			body.Caption = &c
 		}
 	default:
@@ -231,13 +230,13 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 	if g.depositFile == nil {
 		return Output{}, &OperationError{"DepotIndisponible"}
 	}
-	path := a.s("file")
+	path := a.String("file")
 	bytesList, err := ReadFile(path, MaxAttachment)
 	if err != nil {
 		return Output{}, err
 	}
 	var secret any
-	if a.b("secret_ok") {
+	if a.Bool("secret_ok") {
 		secret = "true"
 	}
 	pr, err := g.depositFile("/api/v3/threads/"+thread+"/attachments"+Q(Param{"name", filepath.Base(path)},
@@ -257,14 +256,14 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 		attIDStr = po.Attachment.ID.String()
 		attName = po.Attachment.Name.String()
 	}
-	if a.v("caption") != nil {
-		c := a.s("caption")
+	if a.Any("caption") != nil {
+		c := a.String("caption")
 		body.Caption = &c
 	}
-	if after, ok := int64Arg(a.v("after")); ok {
+	if after, ok := int64Arg(a.Any("after")); ok {
 		body.After = &after
 	}
-	if a.b("confirm") {
+	if a.Bool("confirm") {
 		body.Confirm = true
 	}
 	var r blockPayload
@@ -304,26 +303,26 @@ func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 	if g.depositFile == nil {
 		return Output{}, &OperationError{"DepotIndisponible"}
 	}
-	thread, doc, path := a.s("thread"), a.s("n"), a.s("file")
+	thread, doc, path := a.String("thread"), a.String("n"), a.String("file")
 	bytesList, err := ReadFile(path, MaxAttachment)
 	if err != nil {
 		return Output{}, err
 	}
 	var secret, confirm, wireChoices, beside any
-	if a.b("beside") {
+	if a.Bool("beside") {
 		beside = "true"
 	}
 	if choices != nil {
 		wireChoices = marshalChoicesWire(choices)
 	}
-	if a.b("secret_ok") {
+	if a.Bool("secret_ok") {
 		secret = "true"
 	}
-	if a.b("confirm") {
+	if a.Bool("confirm") {
 		confirm = "true"
 	}
 	raw, err := g.depositFile("/api/v3/threads/"+thread+"/decks/"+doc+"/files"+Q(Param{"name", filepath.Base(path)},
-		Param{"caption", a.v("caption")}, Param{"after", a.v("after")}, Param{"choices", wireChoices}, Param{"beside", beside},
+		Param{"caption", a.Any("caption")}, Param{"after", a.Any("after")}, Param{"choices", wireChoices}, Param{"beside", beside},
 		Param{"allow_secret_like", secret}, Param{"confirm", confirm}), bytesList)
 	if err != nil {
 		return Output{}, err
@@ -359,16 +358,16 @@ func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 }
 
 func (g *Operations) blockRemark(a A, text *string) (Output, error) {
-	thread, n := a.s("thread"), a.s("n")
+	thread, n := a.String("thread"), a.String("n")
 	if text == nil || *text == "" {
 		return Output{}, usage("remark requires text (standard input)",
 			"odea block remark "+thread+" "+n+" <<'EOF' … EOF")
 	}
 	body := blockRemarkRequest{Body: *text}
-	if a.v("quote") != nil {
-		body.Anchor = &blockRemarkAnchor{Quote: a.s("quote")}
+	if a.Any("quote") != nil {
+		body.Anchor = &blockRemarkAnchor{Quote: a.String("quote")}
 	}
-	if rt, ok := int64Arg(a.v("reply_to")); ok {
+	if rt, ok := int64Arg(a.Any("reply_to")); ok {
 		body.ReplyRef = &rt
 	}
 	var r blockRemarkResp
@@ -381,11 +380,11 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 		remID = r.Remark.ID.String()
 	}
 	t := "ok remark #" + remID + " on block #" + r.BlockID.String()
-	if a.v("quote") != nil {
+	if a.Any("quote") != nil {
 		t += " (passage quoted)"
 	}
-	if a.v("reply_to") != nil && r.AnchorResumed {
-		t += " (reply to #" + argString(a.v("reply_to")) + ", on its passage)"
+	if a.Any("reply_to") != nil && r.AnchorResumed {
+		t += " (reply to #" + argString(a.Any("reply_to")) + ", on its passage)"
 	}
 	if who := r.Woken.String(); who != "" {
 		t += " · " + who + " notified"
@@ -393,8 +392,8 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 	t += " · thread " + thread
 	// the targeted remark without an anchor, then the server's neutral
 	// reminder.
-	if a.v("reply_to") != nil && !r.AnchorResumed {
-		t += "\n#" + argString(a.v("reply_to")) + " does not quote a passage: reply without anchor"
+	if a.Any("reply_to") != nil && !r.AnchorResumed {
+		t += "\n#" + argString(a.Any("reply_to")) + " does not quote a passage: reply without anchor"
 	}
 	if r.Reminder.present() {
 		t += "\nreminder: " + r.Reminder.Text.String()
@@ -405,7 +404,7 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 // blockResolve: resolves or reopens remark n; already in that state, Odea
 // changes nothing and the output says so.
 func (g *Operations) blockResolve(a A, action string) (Output, error) {
-	thread, n := a.s("thread"), a.s("n")
+	thread, n := a.String("thread"), a.String("n")
 	route := "resolve"
 	if action == "reopen" {
 		route = "reopen"
@@ -431,15 +430,15 @@ func (g *Operations) blockResolve(a A, action string) (Output, error) {
 }
 
 func (g *Operations) blockRead(a A) (Output, error) {
-	path := "/api/v3/threads/" + a.s("thread") + "/blocks/" + a.s("n")
-	if !a.b("versions") {
+	path := "/api/v3/threads/" + a.String("thread") + "/blocks/" + a.String("n")
+	if !a.Bool("versions") {
 		var b blockPayload
 		raw, err := g.getTyped(path, &b)
 		if err != nil {
 			return Output{}, err
 		}
 		lines := append([]string{blockHead(&b), blockBody(&b)}, blockRemarks(&b)...)
-		lines = append(lines, blockProposals(&b, a.s("thread"))...)
+		lines = append(lines, blockProposals(&b, a.String("thread"))...)
 		return Output{Text: attached(lines), Raw: raw}, nil
 	}
 	var r blockVersionsResp

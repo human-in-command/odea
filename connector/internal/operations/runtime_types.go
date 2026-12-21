@@ -186,68 +186,6 @@ func trimPySpace(s string) string {
 	})
 }
 
-func truthyVal(v any) bool {
-	switch x := v.(type) {
-	case nil:
-		return false
-	case bool:
-		return x
-	case string:
-		return x != ""
-	case int:
-		return x != 0
-	case int64:
-		return x != 0
-	case float64:
-		return x != 0
-	case json.Number:
-		if i, err := x.Int64(); err == nil {
-			return i != 0
-		}
-		if f, err := x.Float64(); err == nil {
-			return f != 0
-		}
-		return false
-	case []any:
-		return len(x) > 0
-	case []string:
-		return len(x) > 0
-	case []int64:
-		return len(x) > 0
-	default:
-		var raw json.RawMessage
-		if data, err := json.Marshal(x); err == nil {
-			raw = bytes.TrimSpace(data)
-			return len(raw) > 0 && !bytes.Equal(raw, []byte("null")) && !bytes.Equal(raw, []byte("{}")) && !bytes.Equal(raw, []byte("[]"))
-		}
-		return true
-	}
-}
-
-func strVal(v any) string {
-	switch x := v.(type) {
-	case nil:
-		return ""
-	case string:
-		return x
-	case int:
-		return strconv.Itoa(x)
-	case int64:
-		return strconv.FormatInt(x, 10)
-	case float64:
-		return formatPyFloat(x)
-	case json.Number:
-		return x.String()
-	case bool:
-		if x {
-			return "True"
-		}
-		return "False"
-	default:
-		return ""
-	}
-}
-
 func intArg(v any) (int, bool) {
 	switch x := v.(type) {
 	case int:

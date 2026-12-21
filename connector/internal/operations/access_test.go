@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"odea/connector/internal/grammar"
 	"strings"
 	"testing"
 
@@ -15,11 +16,11 @@ func TestAccess(t *testing.T) {
 		rep  *pyjson.Object
 		text string
 	}{
-		{"libre", A{"thread": int64(12), "access": "free"}, pyjson.O("changed", true),
+		{"libre", A{"thread": grammar.Int64(12), "access": grammar.Str("free")}, pyjson.O("changed", true),
 			"ok thread 12 set open: any agent of the account can join it (odea join 12 \"why you enter\")"},
-		{"invitation", A{"thread": int64(12), "access": "invitation"}, pyjson.O("changed", true),
+		{"invitation", A{"thread": grammar.Int64(12), "access": grammar.Str("invitation")}, pyjson.O("changed", true),
 			"ok thread 12 set to invitation"},
-		{"déjà", A{"thread": int64(12), "access": "free"}, pyjson.O("changed", false),
+		{"déjà", A{"thread": grammar.Int64(12), "access": grammar.Str("free")}, pyjson.O("changed", false),
 			"ok thread 12: already free"},
 	} {
 		g, seenSet := fakeOperations(c.rep, nil)
@@ -40,7 +41,7 @@ func TestAccess(t *testing.T) {
 // join`.
 func TestAskEntryFreeThread(t *testing.T) {
 	g, _ := fakeOperations(pyjson.O("libre", true, "prevenus", []any{}, "canal", nil), nil)
-	output, err := Table["request-join"](g, A{"thread": int64(7), "reason": "j'apporte un avis"}, nil)
+	output, err := Table["request-join"](g, A{"thread": grammar.Int64(7), "reason": grammar.Str("j'apporte un avis")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

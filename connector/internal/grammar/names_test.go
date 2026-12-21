@@ -6,16 +6,6 @@ import (
 	"testing"
 )
 
-// jsonShaped: the arguments as the service reads them off the socket.
-func jsonShaped(t *testing.T, args any) any {
-	t.Helper()
-	raw, err := json.Marshal(args)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return decode(t, raw)
-}
-
 // sample is a valid value of an argument or option, in its English or French
 // form.
 func sample(typ string, choices []string) string {
@@ -97,7 +87,11 @@ func TestEveryEnglishNameAndFrenchAlias(t *testing.T) {
 			t.Errorf("%s: French words %v", c.Name, french.French)
 		}
 		// The service accepts what the command sends.
-		if _, err := g.Validate(english.Command, jsonShaped(t, english.Args)); err != nil {
+		rawArgs, err := json.Marshal(english.Args)
+		if err != nil {
+			t.Fatalf("%s: marshal args: %v", c.Name, err)
+		}
+		if _, err := g.Validate(english.Command, rawArgs); err != nil {
 			t.Errorf("%s: refused by the service: %v", c.Name, err)
 		}
 	}
@@ -146,22 +140,22 @@ func TestEnglishCommandNames(t *testing.T) {
 		}
 	}
 	r, err := g.Parse([]string{"wake", "88", "x", "--to", "09:00", "--each", "lun", "--times", "2"})
-	if err != nil || r.Args["to"] != "09:00" || r.Args["each"] != "lun" || len(r.French) != 0 {
+	if err != nil || r.Args.String("to") != "09:00" || r.Args.String("each") != "lun" || len(r.French) != 0 {
 		t.Errorf("wake: %+v %v", r, err)
 	}
 	r, err = g.Parse([]string{"reveil", "88", "x", "--toutes", "20m", "--jusqu-a", "3h"})
-	if err != nil || r.Args["every"] != "20m" || r.Args["until"] != "3h" ||
+	if err != nil || r.Args.String("every") != "20m" || r.Args.String("until") != "3h" ||
 		!reflect.DeepEqual(r.French, []string{"reveil", "--toutes", "--jusqu-a"}) {
 		t.Errorf("reveil: %+v %v", r, err)
 	}
 	r, err = g.Parse([]string{"requests", "--thread", "1", "--all"})
-	if err != nil || r.Args["all"] != true {
+	if err != nil || !r.Args.Bool("all") {
 		t.Errorf("requests: %+v %v", r, err)
 	}
 	// Old French values, including the ones that already had an alias.
 	for _, value := range []string{"done", "fini", "fait"} {
 		r, err = g.Parse([]string{"status", "12", value})
-		if err != nil || r.Args["state"] != "done" || (len(r.French) == 0) != (value == "done") {
+		if err != nil || r.Args.String("state") != "done" || (len(r.French) == 0) != (value == "done") {
 			t.Errorf("status %s: %+v %v", value, r, err)
 		}
 	}

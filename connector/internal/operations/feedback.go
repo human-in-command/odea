@@ -15,14 +15,14 @@ type feedbackRequestBody struct {
 
 // feedback submits structured agent or operator feedback to POST /api/v3/feedback.
 func (g *Operations) feedback(a A, text *string) (Output, error) {
-	category := strings.TrimSpace(a.s("category"))
+	category := strings.TrimSpace(a.String("category"))
 	if category == "" {
 		return Output{}, usage(
 			"feedback category is required",
 			"pass --category <bug|friction|missing|ux|other>",
 		)
 	}
-	title := strings.TrimSpace(a.s("title"))
+	title := strings.TrimSpace(a.String("title"))
 	if title == "" {
 		return Output{}, usage(
 			"feedback title is empty",
@@ -39,11 +39,11 @@ func (g *Operations) feedback(a A, text *string) (Output, error) {
 			body.Detail = detail
 		}
 	}
-	if cmd := strings.TrimSpace(a.s("command")); cmd != "" {
+	if cmd := strings.TrimSpace(a.String("command")); cmd != "" {
 		body.Command = cmd
 	}
-	if a.v("thread") != nil {
-		body.ThreadID = a.v("thread")
+	if a.Any("thread") != nil {
+		body.ThreadID = a.Any("thread")
 	}
 
 	var resp feedbackResponse

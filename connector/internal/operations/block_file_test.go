@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"odea/connector/internal/grammar"
 	"odea/connector/internal/v3fake"
 	"strings"
 	"testing"
@@ -41,8 +42,8 @@ func fileResponse(grouped bool) *pyjson.Object {
 func TestBlockAddFile(t *testing.T) {
 	g, sends, calls := fileOperations(t, fileResponse(false))
 	path := testFilePath(t, "écran avant.png", "\x89PNG\r\n\x1a\nxx")
-	output, err := g.block(A{"operation": "add", "thread": int64(88), "n": int64(7), "file": path,
-		"caption": "L'écran avant", "after": int64(412)}, nil)
+	output, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "file": grammar.Str(path),
+		"caption": grammar.Str("L'écran avant"), "after": grammar.Int64(412)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,8 +67,8 @@ func TestBlockAddFile(t *testing.T) {
 func TestBlockAddFileGrouped(t *testing.T) {
 	g, _, _ := fileOperations(t, fileResponse(true))
 	path := testFilePath(t, "a.png", "\x89PNG")
-	output, err := g.block(A{"operation": "add", "thread": int64(88), "n": int64(7), "file": path,
-		"secret_ok": true}, nil)
+	output, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "file": grammar.Str(path),
+		"secret_ok": grammar.Bool(true)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,8 +84,8 @@ func TestBlockAddFileExclusive(t *testing.T) {
 		a    A
 		text *string
 	}{
-		{A{"operation": "add", "thread": int64(88), "n": int64(7), "file": path, "attachment": int64(43)}, nil},
-		{A{"operation": "add", "thread": int64(88), "n": int64(7), "file": path}, txt("du texte")},
+		{A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "file": grammar.Str(path), "attachment": grammar.Int64(43)}, nil},
+		{A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "file": grammar.Str(path)}, txt("du texte")},
 	} {
 		if _, err := g.block(c.a, c.text); err == nil {
 			t.Errorf("%v accepté", c.a)
@@ -97,8 +98,8 @@ func TestBlockAddFileExclusive(t *testing.T) {
 
 func TestBlockAddFileNotFound(t *testing.T) {
 	g, sends, _ := fileOperations(t, nil)
-	_, err := g.block(A{"operation": "add", "thread": int64(88), "n": int64(7),
-		"file": testFilePath(t, "a.png", "x") + ".absent"}, nil)
+	_, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7),
+		"file": grammar.Str(testFilePath(t, "a.png", "x") + ".absent")}, nil)
 	if err == nil || len(*sends) != 0 {
 		t.Errorf("fichier absent : %v, %d dépôt(s)", err, len(*sends))
 	}

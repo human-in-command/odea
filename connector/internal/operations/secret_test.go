@@ -26,7 +26,7 @@ func TestSecretEntrustDefaultTTL(t *testing.T) {
 		), nil
 	})
 	val := secretValue
-	out, err := Table["secret"](g, A{"thread": int64(35), "label": "Staging API key"}, &val)
+	out, err := Table["secret"](g, A{"thread": grammar.Int64(35), "label": grammar.Str("Staging API key")}, &val)
 	if err != nil {
 		t.Fatalf("secret operation failed: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestSecretEntrustCustomTTL(t *testing.T) {
 		), nil
 	})
 	val := secretValue
-	out, err := Table["secret"](g, A{"thread": int64(12), "label": "Temporary DB password", "ttl": int64(30)}, &val)
+	out, err := Table["secret"](g, A{"thread": grammar.Int64(12), "label": grammar.Str("Temporary DB password"), "ttl": grammar.Int64(30)}, &val)
 	if err != nil {
 		t.Fatalf("secret operation failed: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestSecretEmptyValueRefused(t *testing.T) {
 		return pyjson.O(), nil
 	})
 	empty := ""
-	if _, err := Table["secret"](g, A{"thread": int64(12), "label": "API key"}, &empty); err == nil {
+	if _, err := Table["secret"](g, A{"thread": grammar.Int64(12), "label": grammar.Str("API key")}, &empty); err == nil {
 		t.Fatal("expected usage error for empty secret value")
 	}
 	if called {
@@ -106,7 +106,9 @@ func TestSecretGrammarAcceptsStdinAndFileOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse secret: %v", err)
 	}
-	if res.Command != "secret" || res.Args["thread"] != int64(35) || res.Args["label"] != "API key" || res.Args["ttl"] != int64(20) || res.Args["file"] != "secret.txt" {
+	thread, ok1 := res.Args.Int64("thread")
+	ttl, ok2 := res.Args.Int64("ttl")
+	if res.Command != "secret" || !ok1 || thread != 35 || res.Args.String("label") != "API key" || !ok2 || ttl != 20 || res.Args.String("file") != "secret.txt" {
 		t.Fatalf("unexpected parsed args: %+v", res)
 	}
 	// Passing a secret value as an extra positional argument MUST be rejected.

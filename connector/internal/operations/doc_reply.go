@@ -96,13 +96,13 @@ func (g *Operations) docReady(a A, rest []string) (Output, error) {
 			"odea doc ready <thread> <n> [--withdraw]")
 	}
 	thread, docID := rest[0], rest[1]
-	body := docReadyRequest{Withdraw: a.b("withdraw")}
+	body := docReadyRequest{Withdraw: a.Bool("withdraw")}
 	var r docReadyResp
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks/"+docID+"/ready", body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	if a.b("withdraw") {
+	if a.Bool("withdraw") {
 		return Output{Text: "ok doc #" + docID + " back to draft · thread " + thread, Raw: raw}, nil
 	}
 	roundStr := ""

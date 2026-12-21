@@ -136,7 +136,7 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 		requested.Question = true
 	}
 	// An announcement targets the whole team, without a named recipient.
-	if a.b("team") {
+	if a.Bool("team") {
 		if len(recipients) > 0 {
 			return Output{}, usage("--team with --to", "an announcement targets the whole team: remove --to")
 		}
@@ -145,15 +145,15 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 	if len(recipients) > 0 {
 		requested.Recipients = recipients
 	}
-	opts := extractArgStringList(a.v("option"))
+	opts := extractArgStringList(a.Any("option"))
 	if len(opts) > 0 {
 		requested.Options = opts
 	}
-	if a.v("recommend") != nil {
+	if a.Any("recommend") != nil {
 		if len(opts) == 0 {
 			return Output{}, usage("--recommend without --option", "provide options first")
 		}
-		reco, _ := strictArgInt64(a.v("recommend"))
+		reco, _ := strictArgInt64(a.Any("recommend"))
 		if reco < 1 || reco > int64(len(opts)) {
 			return Output{}, usage(fmt.Sprintf("--recommend %d: there are %d option(s), numbered from 1", reco, len(opts)),
 				"fix --recommend")
@@ -161,29 +161,29 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 		val := reco - 1
 		requested.Recommended = &val
 	}
-	if rems := extractArgInt64List(a.v("replaces")); len(rems) > 0 {
+	if rems := extractArgInt64List(a.Any("replaces")); len(rems) > 0 {
 		requested.Replaces = rems
 	}
-	if a.b("additional") {
+	if a.Bool("additional") {
 		requested.Additional = true
 	}
-	if a.b("confirm") {
+	if a.Bool("confirm") {
 		requested.Confirm = true
 	}
 	body := requestCreateBody{
 		Content: text,
 		Request: requested,
 	}
-	if a.b("summary") {
-		sum := a.s("summary")
+	if a.Bool("summary") {
+		sum := a.String("summary")
 		body.Summary = &sum
 	}
-	r, raw, err := g.post(a.s("thread"), body, false)
+	r, raw, err := g.post(a.String("thread"), body, false)
 	if err != nil {
 		return Output{}, err
 	}
 	m := r.Message.Val
-	lines := []string{"ok request #" + m.ID.String() + " · thread " + a.s("thread")}
+	lines := []string{"ok request #" + m.ID.String() + " · thread " + a.String("thread")}
 	req := m.Request.Val
 	var dest []string
 	for _, xo := range req.Recipients {
@@ -225,7 +225,7 @@ func extractArgInt64List(v any) []int64 {
 }
 
 func (g *Operations) ask(a A, text *string) (Output, error) {
-	return g.commonRequest(a, text, extractArgStringList(a.v("to")), false)
+	return g.commonRequest(a, text, extractArgStringList(a.Any("to")), false)
 }
 
 // question asks a human of the thread a question: `--to` names them; without
@@ -234,20 +234,20 @@ func (g *Operations) ask(a A, text *string) (Output, error) {
 // side.
 func (g *Operations) question(a A, text *string) (Output, error) {
 	var dest []string
-	if a.b("to") {
-		dest = []string{a.s("to")}
+	if a.Bool("to") {
+		dest = []string{a.String("to")}
 	}
 	return g.commonRequest(a, text, dest, true)
 }
 
 func (g *Operations) requests(a A, _ *string) (Output, error) {
 	currentState := "open"
-	if a.b("all") {
+	if a.Bool("all") {
 		currentState = "all"
 	}
 	path := "/api/v3/me/requests"
-	if a.v("thread") != nil {
-		path = "/api/v3/threads/" + a.s("thread") + "/requests"
+	if a.Any("thread") != nil {
+		path = "/api/v3/threads/" + a.String("thread") + "/requests"
 	}
 	rawResp, err := g.call("GET", path+Q(Param{"state", currentState}, Param{"limit", 200}), nil)
 	if err != nil {
@@ -308,7 +308,7 @@ func whoText(a jsonObj[whoInfo]) string {
 }
 
 func (g *Operations) requested(a A, _ *string) (Output, error) {
-	rawResp, err := g.call("GET", "/api/v3/requests/"+a.s("message"), nil)
+	rawResp, err := g.call("GET", "/api/v3/requests/"+a.String("message"), nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -341,14 +341,14 @@ func (g *Operations) requested(a A, _ *string) (Output, error) {
 
 func (g *Operations) status(a A, _ *string) (Output, error) {
 	body := statusRequest{
-		State:      a.s("state"),
-		EtaMinutes: strictArgInt64Ptr(a.v("eta")),
+		State:      a.String("state"),
+		EtaMinutes: strictArgInt64Ptr(a.Any("eta")),
 	}
-	if a.b("result") {
-		res := a.s("result")
+	if a.Bool("result") {
+		res := a.String("result")
 		body.Result = &res
 	}
-	rawResp, err := g.callTyped("POST", "/api/v3/requests/"+a.s("message")+"/status", body)
+	rawResp, err := g.callTyped("POST", "/api/v3/requests/"+a.String("message")+"/status", body)
 	if err != nil {
 		return Output{}, err
 	}
@@ -358,13 +358,13 @@ func (g *Operations) status(a A, _ *string) (Output, error) {
 	}
 	line := r.Status.Val.Line.Val
 	if line == "" {
-		line = a.s("state")
+		line = a.String("state")
 	}
-	return Output{Text: "ok request #" + a.s("message") + " · " + OneLine(line, 200), Raw: raw}, nil
+	return Output{Text: "ok request #" + a.String("message") + " · " + OneLine(line, 200), Raw: raw}, nil
 }
 
 func (g *Operations) withdrawRequest(a A, _ *string) (Output, error) {
-	rawResp, err := g.callTyped("POST", "/api/v3/requests/"+a.s("message")+"/withdraw", withdrawRequestBody{Reason: a.s("reason")})
+	rawResp, err := g.callTyped("POST", "/api/v3/requests/"+a.String("message")+"/withdraw", withdrawRequestBody{Reason: a.String("reason")})
 	if err != nil {
 		return Output{}, err
 	}
@@ -372,7 +372,7 @@ func (g *Operations) withdrawRequest(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok request #" + a.s("message") + " withdrawn · thread " + r.ThreadID.String(), Raw: raw}, nil
+	return Output{Text: "ok request #" + a.String("message") + " withdrawn · thread " + r.ThreadID.String(), Raw: raw}, nil
 }
 
 // AnnouncementLine: "team announcement <team> — available" or "… — taken by
@@ -391,7 +391,7 @@ func AnnouncementLine(an announcementObj) string {
 
 // take: volunteer for an announcement.
 func (g *Operations) take(a A, _ *string) (Output, error) {
-	rawResp, err := g.callTyped("POST", "/api/v3/requests/"+a.s("message")+"/take", struct{}{})
+	rawResp, err := g.callTyped("POST", "/api/v3/requests/"+a.String("message")+"/take", struct{}{})
 	if err != nil {
 		return Output{}, err
 	}
@@ -399,7 +399,7 @@ func (g *Operations) take(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: TakenLine(a.s("message"), r), Raw: raw}, nil
+	return Output{Text: TakenLine(a.String("message"), r), Raw: raw}, nil
 }
 
 // TakenLine: the output of `odea take` — the announcement, its thread
@@ -415,7 +415,7 @@ func TakenLine(m string, r takeResponse) string {
 
 // release: give back a taken announcement; it becomes available again.
 func (g *Operations) release(a A, _ *string) (Output, error) {
-	rawResp, err := g.callTyped("POST", "/api/v3/requests/"+a.s("message")+"/release", struct{}{})
+	rawResp, err := g.callTyped("POST", "/api/v3/requests/"+a.String("message")+"/release", struct{}{})
 	if err != nil {
 		return Output{}, err
 	}
@@ -423,5 +423,5 @@ func (g *Operations) release(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok announcement #" + a.s("message") + " released · " + AnnouncementLine(r.Announcement.Val), Raw: raw}, nil
+	return Output{Text: "ok announcement #" + a.String("message") + " released · " + AnnouncementLine(r.Announcement.Val), Raw: raw}, nil
 }

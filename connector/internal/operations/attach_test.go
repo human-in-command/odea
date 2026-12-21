@@ -82,7 +82,8 @@ func TestAttachFollowsContract(t *testing.T) {
 	path := testFilePath(t, pyjson.Str(cmd.Get("chemin")), "PK\x03\x04-octets")
 	g, sends, calls := attachOperations(t, c, nil, nil)
 	text := pyjson.Str(cmd.Get("texte"))
-	s, err := g.joinPath(A{"thread": cmd.Get("fil"), "path": path, "secret_ok": true}, &text)
+	filID, _ := int64Arg(cmd.Get("fil"))
+	s, err := g.joinPath(A{"thread": grammar.Int64(filID), "path": grammar.Str(path), "secret_ok": grammar.Bool(true)}, &text)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +123,7 @@ func TestAttachWithoutTextOrSecret(t *testing.T) {
 	path := testFilePath(t, "capture.png", "\x89PNG")
 	g, sends, calls := attachOperations(t, c, nil, nil)
 	empty := "  \n"
-	if _, err := g.joinPath(A{"thread": int64(88), "path": path}, &empty); err != nil {
+	if _, err := g.joinPath(A{"thread": grammar.Int64(88), "path": grammar.Str(path)}, &empty); err != nil {
 		t.Fatal(err)
 	}
 	if (*sends)[0].path != "/v2/threads/88/pieces?nom=capture.png" || len(*calls) != 0 {
@@ -134,7 +135,7 @@ func TestAttachGivenName(t *testing.T) {
 	c := attachContract(t)
 	path := testFilePath(t, "x.pdf", "%PDF-")
 	g, sends, _ := attachOperations(t, c, nil, nil)
-	if _, err := g.joinPath(A{"thread": int64(88), "path": path, "name": "Compte rendu.pdf"}, nil); err != nil {
+	if _, err := g.joinPath(A{"thread": grammar.Int64(88), "path": grammar.Str(path), "name": grammar.Str("Compte rendu.pdf")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if (*sends)[0].path != "/v2/threads/88/pieces?nom=Compte+rendu.pdf" {
@@ -149,7 +150,7 @@ func TestAttachDepositRefusal(t *testing.T) {
 	refusal := api.NewRefusal(415, map[string]any{"error": "type_refuse", "why": "pas une image"})
 	g, _, calls := attachOperations(t, c, refusal, nil)
 	text := "regarde"
-	_, err := g.joinPath(A{"thread": int64(88), "path": path}, &text)
+	_, err := g.joinPath(A{"thread": grammar.Int64(88), "path": grammar.Str(path)}, &text)
 	var ra *api.Refusal
 	if !errors.As(err, &ra) || ra.ErrorName != "type_refuse" || len(*calls) != 0 {
 		t.Errorf("%v %+v", err, *calls)
@@ -164,7 +165,7 @@ func TestAttachTextRefused(t *testing.T) {
 	refusal := api.NewRefusal(409, map[string]any{"error": "non_recus", "why": "2 messages non reçus"})
 	g, _, _ := attachOperations(t, c, nil, refusal)
 	text := "voici"
-	s, err := g.joinPath(A{"thread": int64(88), "path": path}, &text)
+	s, err := g.joinPath(A{"thread": grammar.Int64(88), "path": grammar.Str(path)}, &text)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +208,7 @@ func TestReadFileLocalRefusals(t *testing.T) {
 // Without a deposit function (old service), the command says so.
 func TestAttachUnavailable(t *testing.T) {
 	g := &Operations{}
-	_, err := g.joinPath(A{"thread": int64(88), "path": "/tmp/x"}, nil)
+	_, err := g.joinPath(A{"thread": grammar.Int64(88), "path": grammar.Str("/tmp/x")}, nil)
 	var eg *OperationError
 	if !errors.As(err, &eg) {
 		t.Errorf("%v", err)

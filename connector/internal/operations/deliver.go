@@ -122,12 +122,12 @@ type deliverResponse struct {
 }
 
 func (g *Operations) deliver(a A, text *string) (Output, error) {
-	inlineRaw := strings.TrimSpace(a.s("payload"))
+	inlineRaw := strings.TrimSpace(a.String("payload"))
 	stdinRaw := ""
 	if text != nil {
 		stdinRaw = strings.TrimSpace(*text)
 	}
-	blockedRaw := strings.TrimSpace(a.s("blocked"))
+	blockedRaw := strings.TrimSpace(a.String("blocked"))
 
 	hasInline := inlineRaw != ""
 	hasStdin := stdinRaw != ""
@@ -170,10 +170,10 @@ func (g *Operations) deliver(a A, text *string) (Output, error) {
 		body.Output = json.RawMessage(data)
 	}
 
-	if a.b("thread") {
-		body.ThreadID = strictArgInt64Ptr(a.v("thread"))
+	if a.Bool("thread") {
+		body.ThreadID = strictArgInt64Ptr(a.Any("thread"))
 	}
-	if summary := strings.TrimSpace(a.s("summary")); summary != "" {
+	if summary := strings.TrimSpace(a.String("summary")); summary != "" {
 		body.Summary = summary
 	}
 

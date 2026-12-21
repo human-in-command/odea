@@ -220,7 +220,7 @@ func (g *Operations) attachment(a A, _ *string) (Output, error) {
 	if g.download == nil {
 		return Output{}, &OperationError{"TelechargementIndisponible"}
 	}
-	thread, n := a.s("thread"), a.s("n")
+	thread, n := a.String("thread"), a.String("n")
 	f, err := g.download("/api/v3/threads/" + thread + "/attachments/" + n)
 	if errors.Is(err, api.ErrTooLarge) {
 		return Output{}, &local.LocalRefusal{Code: "piece_trop_grosse", Why: err.Error(),
@@ -230,7 +230,7 @@ func (g *Operations) attachment(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	name := SafeName(f.Name, n, f.Type)
-	path, err := destination(a.s("to"), a.s(TempKey), name)
+	path, err := destination(a.String("to"), a.String(TempKey), name)
 	if err != nil {
 		return Output{}, err
 	}
@@ -238,8 +238,8 @@ func (g *Operations) attachment(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	raw := attachmentOutputRaw{
-		Thread:     a.v("thread"),
-		Attachment: a.v("n"),
+		Thread:     a.Any("thread"),
+		Attachment: a.Any("n"),
 		Name:       name,
 		Type:       f.Type,
 		Size:       len(f.Bytes),
@@ -314,21 +314,21 @@ func (g *Operations) joinPath(a A, text *string) (Output, error) {
 	if g.depositFile == nil {
 		return Output{}, &OperationError{"DepotIndisponible"}
 	}
-	thread, path := a.s("thread"), a.s("path")
+	thread, path := a.String("thread"), a.String("path")
 	bytesList, err := ReadFile(path, MaxAttachment)
 	if err != nil {
 		return Output{}, err
 	}
-	name := a.s("name")
+	name := a.String("name")
 	if name == "" {
 		name = filepath.Base(path)
 	}
 	var secret any
-	if a.b("secret_ok") {
+	if a.Bool("secret_ok") {
 		secret = "true"
 	}
 	r, err := g.depositFile("/api/v3/threads/"+thread+"/attachments"+Q(Param{"name", name}, Param{"allow_secret_like", secret},
-		Param{"display", a.v("display")}), bytesList)
+		Param{"display", a.Any("display")}), bytesList)
 	if err != nil {
 		return Output{}, err
 	}
@@ -342,7 +342,7 @@ func (g *Operations) joinPath(a A, text *string) (Output, error) {
 	if text == nil || local.StripPy(*text) == "" {
 		return Output{Text: line, Raw: r}, nil
 	}
-	rm, rawM, err := g.post(thread, writeRequest{Content: text}, a.b("secret_ok"))
+	rm, rawM, err := g.post(thread, writeRequest{Content: text}, a.Bool("secret_ok"))
 	raw := uploadMessageRaw{Upload: r, Message: rawM}
 	var ra *api.Refusal
 	if errors.As(err, &ra) {
@@ -371,10 +371,10 @@ func (g *Operations) restoreFile(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) setFileArchive(a A, action string) (Output, error) {
-	if a.s("kind") != "attachment" {
+	if a.String("kind") != "attachment" {
 		return g.setArchive(a, action)
 	}
-	rawResp, err := g.call("POST", "/api/v3/threads/"+a.s("thread")+"/attachments/"+a.s("n")+"/"+routeAction[action], nil)
+	rawResp, err := g.call("POST", "/api/v3/threads/"+a.String("thread")+"/attachments/"+a.String("n")+"/"+routeAction[action], nil)
 	if err != nil {
 		return Output{}, err
 	}

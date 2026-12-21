@@ -159,17 +159,16 @@ func TestUsageCmdFiltersAndParity(t *testing.T) {
 	g, seen := fakeDirectOperations(t, rep, nil)
 
 	out, err := g.usageCmd(A{
-		"window":       "24h",
-		"slice":        "2026-12-20T07:20:00Z..2026-12-20T09:20:00Z",
-		"billing_tier": "paid",
-		"account":      "7",
-		"project":      "odea",
-		"tool":         "gemini",
-		"level":        "standard",
-		"metric":       "calls",
-		"group_by":     "account",
-		"handoffs":     true,
-	}, nil)
+		"window":       grammar.Str("24h"),
+		"slice":        grammar.Str("2026-12-20T07:20:00Z..2026-12-20T09:20:00Z"),
+		"billing_tier": grammar.Str("paid"),
+		"account":      grammar.Str("7"),
+		"project":      grammar.Str("odea"),
+		"tool":         grammar.Str("gemini"),
+		"level":        grammar.Str("standard"),
+		"metric":       grammar.Str("calls"),
+		"group_by":     grammar.Str("account"),
+		"handoffs":     grammar.Bool(true)}, nil)
 	if err != nil {
 		t.Fatalf("usageCmd error: %v", err)
 	}
@@ -265,11 +264,10 @@ func TestUsageCmdSessionMinutes(t *testing.T) {
 	)
 	g, seen := fakeDirectOperations(t, rep, nil)
 	out, err := g.usageCmd(A{
-		"usage_session": int64(7159),
-		"minutes":       true,
-		"from":          "2026-12-20T08:50:00Z",
-		"to":            "2026-12-20T09:30:00Z",
-	}, nil)
+		"usage_session": grammar.Int64(7159),
+		"minutes":       grammar.Bool(true),
+		"from":          grammar.Str("2026-12-20T08:50:00Z"),
+		"to":            grammar.Str("2026-12-20T09:30:00Z")}, nil)
 	if err != nil {
 		t.Fatalf("usageSessionCmd error: %v", err)
 	}
@@ -287,12 +285,12 @@ func TestUsageCmdValidation(t *testing.T) {
 		name string
 		a    A
 	}{
-		{"minutes without usage-session", A{"minutes": true}},
-		{"from without to", A{"from": "08:00"}},
-		{"bad slice", A{"slice": "08:00"}},
-		{"inverted slice", A{"slice": "09:00..08:00"}},
-		{"bad account", A{"account": "abc"}},
-		{"non-positive usage-session", A{"usage_session": int64(0)}},
+		{"minutes without usage-session", A{"minutes": grammar.Bool(true)}},
+		{"from without to", A{"from": grammar.Str("08:00")}},
+		{"bad slice", A{"slice": grammar.Str("08:00")}},
+		{"inverted slice", A{"slice": grammar.Str("09:00..08:00")}},
+		{"bad account", A{"account": grammar.Str("abc")}},
+		{"non-positive usage-session", A{"usage_session": grammar.Int64(0)}},
 	} {
 		if _, err := g.usageCmd(tc.a, nil); err == nil {
 			t.Errorf("%s: expected usage error, got nil", tc.name)

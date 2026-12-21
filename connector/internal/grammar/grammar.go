@@ -348,7 +348,7 @@ func (g *Grammar) Writing(name string, argv []string) bool {
 		if err != nil || r.Command != canon {
 			return true
 		}
-		target, _ := r.Args["target"].(string)
+		target := r.Args.String("target")
 		if v, ok := pyInt(target); ok && !isNegative(v) {
 			return false
 		}
@@ -361,7 +361,7 @@ func (g *Grammar) Writing(name string, argv []string) bool {
 	if err != nil || r.Command != canon {
 		return true
 	}
-	operation, _ := r.Args["operation"].(string)
+	operation := r.Args.String("operation")
 	for _, l := range c.ReadOperations {
 		if operation == l {
 			return false

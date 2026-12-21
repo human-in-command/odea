@@ -166,8 +166,8 @@ func quotaLine(q *sessionQuota) string {
 
 func (g *Operations) capabilities(a A, _ *string) (Output, error) {
 	sid := fmt.Sprint(g.sid)
-	if a.v("session") != nil {
-		sid = a.s("session")
+	if a.Any("session") != nil {
+		sid = a.String("session")
 	}
 	var r sessionCapabilitiesResponse
 	raw, err := g.getRuntime("/api/v3/sessions/"+sid+"/capabilities", &r)
@@ -196,7 +196,7 @@ func (g *Operations) capabilities(a A, _ *string) (Output, error) {
 		v := r.Capabilities.byKey[k]
 		lines = append(lines, "no "+k+": "+OneLine(v.Reason.String(), 200))
 	}
-	if a.b("all") {
+	if a.Bool("all") {
 		for _, k := range yes {
 			x := "yes " + k
 			if via := r.Capabilities.byKey[k].Via.String(); via != "" {
@@ -218,7 +218,7 @@ func (g *Operations) effort(a A, _ *string) (Output, error) {
 	raw, err := g.sendRuntime("POST", fmt.Sprintf("/api/v3/sessions/%d/effort", g.sid),
 		struct {
 			Reasoning any `json:"reasoning"`
-		}{Reasoning: a.v("level")}, &r)
+		}{Reasoning: a.Any("level")}, &r)
 	if err != nil {
 		return Output{}, err
 	}
@@ -233,7 +233,7 @@ func (g *Operations) effort(a A, _ *string) (Output, error) {
 	if state == "" {
 		state = "requested"
 	}
-	return Output{Text: "ok switches to the effort " + a.s("level") + " at the next turn (action " +
+	return Output{Text: "ok switches to the effort " + a.String("level") + " at the next turn (action " +
 		id + ", " + state + ")", Raw: raw}, nil
 }
 

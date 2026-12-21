@@ -79,13 +79,13 @@ func (g *Operations) docAttach(a A, rest []string) (Output, error) {
 		return Output{}, usage("doc attach requires <target-thread> <doc>",
 			"odea doc attach <target-thread> <doc> [--readonly] [--confirm] [--for human]")
 	}
-	if a.b("readonly") {
+	if a.Bool("readonly") {
 		body.Readonly = true
 	}
-	if a.b("confirm") {
+	if a.Bool("confirm") {
 		body.Confirm = true
 	}
-	if audience := strings.TrimSpace(a.s("for")); audience != "" {
+	if audience := strings.TrimSpace(a.String("for")); audience != "" {
 		if audience != "human" {
 			return Output{}, usage("doc attach only supports --for human (got --for "+audience+")",
 				"odea doc attach <target-thread> <doc> [--readonly] [--confirm | --for human]")
