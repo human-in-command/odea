@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"odea/server/internal/testpg"
 )
 
 const w3Secret = "s3cr3t-value-0001"
@@ -782,7 +784,7 @@ func TestWave3Lot3A_TakeAnnouncementRefusals(t *testing.T) {
 
 	_, deleted := mk("Deleted thread", "deleted announcement")
 	if _, err := h.pool.Exec(ctx, `UPDATE messages SET deleted_at = now(), deleted_by = 'owner', deleted_reason = 'test' WHERE id = $1`, deleted); err != nil {
-		t.Skipf("cannot mark message deleted in this schema: %v", err)
+		testpg.SkipOrFatal(t, "cannot mark message deleted in this schema: %v", err)
 	}
 	assertRefused("deleted", deleted, "request_deleted")
 

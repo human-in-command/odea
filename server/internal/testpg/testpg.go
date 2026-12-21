@@ -5,6 +5,7 @@
 package testpg
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -120,7 +121,7 @@ func newDatabase(t *testing.T, migrated bool) (*pgxpool.Pool, string) {
 
 	global.ensureStarted()
 	if global.skipReason != "" {
-		t.Skip(global.skipReason)
+		SkipOrFatal(t, "%s", global.skipReason)
 	}
 	if global.initErr != nil {
 		t.Fatalf("testpg: shared PostgreSQL initialization failed: %v", global.initErr)
@@ -181,11 +182,11 @@ func (s *sharedServer) initExternal(rawDSN string) {
 
 func (s *sharedServer) initDocker() {
 	if _, err := exec.LookPath("docker"); err != nil {
-		s.skipReason = "skipping PostgreSQL integration test: docker not found"
+		s.skipReason = "PostgreSQL integration test: docker not found"
 		return
 	}
 	if err := exec.Command("docker", "info").Run(); err != nil {
-		s.skipReason = fmt.Sprintf("skipping PostgreSQL integration test: docker unavailable: %v", err)
+		s.skipReason = fmt.Sprintf("PostgreSQL integration test: docker unavailable: %v", err)
 		return
 	}
 
@@ -194,7 +195,7 @@ func (s *sharedServer) initDocker() {
 		image = defaultImage
 	}
 
-	out, err := exec.Command(
+	cmd := exec.Command(
 		"docker", "run", "--rm", "-d",
 		"-p", "127.0.0.1::5432",
 		"-e", "POSTGRES_USER="+defaultUser,
@@ -206,14 +207,20 @@ func (s *sharedServer) initDocker() {
 		"-c", "synchronous_commit=off",
 		"-c", "full_page_writes=off",
 		"-c", "max_connections=300",
-	).CombinedOutput()
-	if err != nil {
-		s.skipReason = fmt.Sprintf("skipping PostgreSQL integration test: failed to start %s container: %v (%s)", image, err, strings.TrimSpace(string(out)))
+	)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		s.skipReason = fmt.Sprintf("PostgreSQL integration test: failed to start %s container: %v (stderr: %s)", image, err, strings.TrimSpace(stderr.String()))
 		return
 	}
 
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	containerID := strings.TrimSpace(lines[len(lines)-1])
+	containerID := LastNonEmptyLine(stdout.String())
+	if containerID == "" {
+		s.initErr = fmt.Errorf("docker run produced no container ID (stdout: %q, stderr: %q)", stdout.String(), stderr.String())
+		return
+	}
 	s.containerID = containerID
 
 	portOut, err := exec.Command("docker", "port", containerID, "5432/tcp").CombinedOutput()
@@ -398,4 +405,51 @@ func firstMappedAddr(portOutput string) string {
 		return net.JoinHostPort(host, port)
 	}
 	return ""
+}
+
+type infraTB interface {
+	Helper()
+	Skipf(format string, args ...any)
+	Fatalf(format string, args ...any)
+}
+
+// SkipOrFatal fails the test with t.Fatalf when CI is set, or skips it with
+// t.Skipf during local runs when CI is unset.
+func SkipOrFatal(t testing.TB, format string, args ...any) {
+	t.Helper()
+	skipOrFatal(t, format, args...)
+}
+
+func skipOrFatal(tb infraTB, format string, args ...any) {
+	tb.Helper()
+	if strings.TrimSpace(os.Getenv("CI")) != "" {
+		tb.Fatalf(format, args...)
+		return
+	}
+	tb.Skipf(format, args...)
+}
+
+// LastNonEmptyLine returns the last trimmed non-empty line from out, or "".
+// Used to extract the container ID from docker run stdout when pull progress
+// or warnings precede it.
+func LastNonEmptyLine(out string) string {
+	last := ""
+	for _, line := range strings.Split(out, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			last = line
+		}
+	}
+	return last
+}
+
+// DockerLogs returns trimmed combined output of `docker logs` for diagnostics.
+func DockerLogs(containerID string) string {
+	if strings.TrimSpace(containerID) == "" {
+		return ""
+	}
+	out, err := exec.Command("docker", "logs", containerID).CombinedOutput()
+	if err != nil && len(out) == 0 {
+		return fmt.Sprintf("(docker logs error: %v)", err)
+	}
+	return strings.TrimSpace(string(out))
 }

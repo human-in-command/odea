@@ -17,6 +17,7 @@ import (
 
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func startTestMinIO(t *testing.T) *s3.ObjectStore {
@@ -48,39 +49,54 @@ func startTestMinIO(t *testing.T) *s3.ObjectStore {
 	}
 
 	if _, err := exec.LookPath("docker"); err != nil {
-		t.Skip("skipping s3 integration test: ODEA_TEST_S3_ENDPOINT not set and docker not found")
+		testpg.SkipOrFatal(t, "s3 integration test: ODEA_TEST_S3_ENDPOINT not set and docker not found")
 	}
 	if err := exec.Command("docker", "info").Run(); err != nil {
-		t.Skipf("skipping s3 integration test: docker daemon unavailable: %v", err)
+		testpg.SkipOrFatal(t, "s3 integration test: docker daemon unavailable: %v", err)
 	}
 
 	const (
-		rootUser = "minioadmin"
-		rootPass = "minioadmin123"
+		rootUser          = "minioadmin"
+		rootPass          = "minioadmin123"
+		defaultMinIOImage = "cgr.dev/chainguard/minio@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904"
 	)
+	minioImage := strings.TrimSpace(os.Getenv("ODEA_TEST_MINIO_IMAGE"))
+	if minioImage == "" {
+		minioImage = defaultMinIOImage
+	}
+
+	// Capture stdout and stderr separately: on cold CI runners, image-pull progress
+	// lands on stderr while the container ID is the last stdout line.
 	cmd := exec.Command(
-		"docker", "run", "--rm", "-d", "-P",
+		"docker", "run", "--rm", "-d",
+		"-p", "127.0.0.1::9000",
+		"--tmpfs", "/data:rw,mode=1777",
 		"-e", "MINIO_ROOT_USER="+rootUser,
 		"-e", "MINIO_ROOT_PASSWORD="+rootPass,
-		"quay.io/minio/minio:latest",
+		minioImage,
 		"server", "/data",
 	)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Skipf("skipping s3 integration test: failed to start minio container: %v (%s)", err, strings.TrimSpace(string(out)))
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		testpg.SkipOrFatal(t, "s3 integration test: failed to start minio container (%s): %v (stderr: %s)", minioImage, err, strings.TrimSpace(stderr.String()))
 	}
-	containerID := strings.TrimSpace(string(out))
+	containerID := testpg.LastNonEmptyLine(stdout.String())
+	if containerID == "" {
+		t.Fatalf("docker run produced no minio container ID (stdout: %q, stderr: %q)", stdout.String(), stderr.String())
+	}
 	t.Cleanup(func() {
 		_ = exec.Command("docker", "rm", "-f", containerID).Run()
 	})
 
 	portOut, err := exec.Command("docker", "port", containerID, "9000/tcp").CombinedOutput()
 	if err != nil {
-		t.Fatalf("docker port failed: %v (%s)", err, string(portOut))
+		t.Fatalf("docker port failed: %v (%s) (logs: %s)", err, string(portOut), testpg.DockerLogs(containerID))
 	}
 	endpoint := firstMappedAddr(string(portOut))
 	if endpoint == "" {
-		t.Fatalf("could not parse docker port output: %q", string(portOut))
+		t.Fatalf("could not parse docker port output: %q (logs: %s)", string(portOut), testpg.DockerLogs(containerID))
 	}
 
 	store, err := s3.NewObjectStore(s3.Config{
@@ -108,7 +124,7 @@ func startTestMinIO(t *testing.T) *s3.ObjectStore {
 		time.Sleep(200 * time.Millisecond)
 	}
 	if !ready {
-		t.Fatalf("minio container did not become ready at %s", endpoint)
+		t.Fatalf("minio container did not become ready at %s (logs: %s)", endpoint, testpg.DockerLogs(containerID))
 	}
 	return store
 }
