@@ -55,7 +55,7 @@ func TestGatewayJSONWireShape(t *testing.T) {
 		}
 	}
 	for name, gw := range gatewayFixtures() {
-		base := gatewayToJSON(gw, gatewayFixtureNow())
+		base := (&Handler{}).gatewayToJSON(gw, gatewayFixtureNow())
 		raw, err := json.Marshal(base)
 		if err != nil {
 			t.Fatalf("%s: marshal: %v", name, err)
@@ -118,11 +118,11 @@ func TestGatewayListItemLinksUsePublicURL(t *testing.T) {
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	base := publicGatewayHandler("https://odea.example.com").entryBaseURL(forgedRequest())
 
-	shown := gatewayListItem(gw, now, base, "abc123", true)
+	shown := (&Handler{}).gatewayListItem(gw, now, base, "abc123", true)
 	if textOf(shown.Link) != "https://odea.example.com/guest#abc123" || textOf(shown.DocLink) != "https://odea.example.com/gateway/doc" {
 		t.Fatalf("listed link = %q, doc link = %q, want the public address", textOf(shown.Link), textOf(shown.DocLink))
 	}
-	hidden := gatewayListItem(gw, now, base, "", false)
+	hidden := (&Handler{}).gatewayListItem(gw, now, base, "", false)
 	if hidden.Link.text != nil || hidden.Code.text != nil || textOf(hidden.DocLink) != "https://odea.example.com/gateway/doc" {
 		t.Fatalf("a reader without the secrets keeps only the guide location on the public address, got %+v", hidden)
 	}
@@ -203,7 +203,7 @@ func TestGatewayManageResponsesWireUnchanged(t *testing.T) {
 		assertSameWire(t, name, formerProposal(p), gatewayProposalToJSON(p))
 	}
 
-	gwOut := gatewayToJSON(domain.GatewayRecord{
+	gwOut := (&Handler{}).gatewayToJSON(domain.GatewayRecord{
 		ID: 6, ThreadID: 20, Name: "Reader", CreatedBy: "louis",
 		CreatedAt: now, ExpiresAt: now.Add(24 * time.Hour), Permissions: domain.GatewayPermissionReadOnly,
 	}, now)

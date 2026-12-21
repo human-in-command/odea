@@ -66,20 +66,12 @@ type gatewayResponse struct {
 }
 
 func (h *Handler) gatewayToJSON(gw domain.GatewayRecord, now time.Time) gatewayResponse {
-	return gatewayToJSONWithListening(gw, now, h.IsGuestListening(gw.ID))
-}
-
-func gatewayToJSON(gw domain.GatewayRecord, now time.Time) gatewayResponse {
-	return gatewayToJSONWithListening(gw, now, false)
-}
-
-func gatewayToJSONWithListening(gw domain.GatewayRecord, now time.Time, listening bool) gatewayResponse {
 	return gatewayResponse{
 		ID:           gw.ID,
 		ThreadID:     gw.ThreadID,
 		Name:         gw.Name,
 		State:        gw.State(now),
-		Listening:    listening,
+		Listening:    h.IsGuestListening(gw.ID),
 		HistoryScope: domain.GatewayHistoryScope(gw.HistoryScope()),
 		Permissions:  domain.GatewayPermission(gw.NormalizedPermissions()),
 		ReadUpTo:     gw.ReadUpTo,
@@ -121,14 +113,6 @@ func (g gatewayResponse) withHiddenEntryLink(baseURL string) gatewayResponse {
 // reader may see the code and it can be recomputed, else with the secrets hidden.
 func (h *Handler) gatewayListItem(gw domain.GatewayRecord, now time.Time, baseURL, code string, hasCode bool) gatewayResponse {
 	item := h.gatewayToJSON(gw, now)
-	if hasCode {
-		return item.withEntryLink(code, baseURL)
-	}
-	return item.withHiddenEntryLink(baseURL)
-}
-
-func gatewayListItem(gw domain.GatewayRecord, now time.Time, baseURL, code string, hasCode bool) gatewayResponse {
-	item := gatewayToJSON(gw, now)
 	if hasCode {
 		return item.withEntryLink(code, baseURL)
 	}
