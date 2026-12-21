@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
-var _ ports.SessionPulseRepository = (*SessionRepo)(nil)
+var _ sessionports.SessionPulseRepository = (*SessionRepo)(nil)
 
 // ListPulseAgents returns non-retired agents visible to the actor ordered by handle.
-func (r *SessionRepo) ListPulseAgents(ctx context.Context, platformAdmin bool, userID int64) ([]ports.PulseAgentRow, error) {
+func (r *SessionRepo) ListPulseAgents(ctx context.Context, platformAdmin bool, userID int64) ([]sessionports.PulseAgentRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT a.id, m.id, COALESCE(m.owner_user_id, 0),
@@ -54,9 +54,9 @@ func (r *SessionRepo) ListPulseAgents(ctx context.Context, platformAdmin bool, u
 	}
 	defer rows.Close()
 
-	var out []ports.PulseAgentRow
+	var out []sessionports.PulseAgentRow
 	for rows.Next() {
-		var row ports.PulseAgentRow
+		var row sessionports.PulseAgentRow
 		if err := rows.Scan(
 			&row.ID, &row.MachineID, &row.OwnerUserID, &row.OwnerName, &row.Name, &row.Machine,
 			&row.MachineKind, &row.AgentType, &row.Repo, &row.CreatedAt, &row.LastSeenAt, &row.Handle,
@@ -73,7 +73,7 @@ func (r *SessionRepo) ListPulseAgents(ctx context.Context, platformAdmin bool, u
 
 // ListPulseAgentThreadPairs returns distinct (agent_id, thread_id) pairs visible
 // to the actor for the given agentIDs.
-func (r *SessionRepo) ListPulseAgentThreadPairs(ctx context.Context, agentIDs []int64, platformAdmin bool, userID int64) ([]ports.PulseAgentThreadPair, error) {
+func (r *SessionRepo) ListPulseAgentThreadPairs(ctx context.Context, agentIDs []int64, platformAdmin bool, userID int64) ([]sessionports.PulseAgentThreadPair, error) {
 	if len(agentIDs) == 0 {
 		return nil, nil
 	}
@@ -102,9 +102,9 @@ func (r *SessionRepo) ListPulseAgentThreadPairs(ctx context.Context, agentIDs []
 	}
 	defer rows.Close()
 
-	var out []ports.PulseAgentThreadPair
+	var out []sessionports.PulseAgentThreadPair
 	for rows.Next() {
-		var pair ports.PulseAgentThreadPair
+		var pair sessionports.PulseAgentThreadPair
 		if err := rows.Scan(&pair.AgentID, &pair.ThreadID); err != nil {
 			return nil, fmt.Errorf("scan pulse agent thread pair: %w", err)
 		}
@@ -118,7 +118,7 @@ func (r *SessionRepo) ListPulseAgentThreadPairs(ctx context.Context, agentIDs []
 
 // ListPulseEndedSessionPairs returns ended (agent_id, session_id) pairs owned
 // by the actor (or all if platformAdmin) for the given agentIDs.
-func (r *SessionRepo) ListPulseEndedSessionPairs(ctx context.Context, agentIDs []int64, platformAdmin bool, userID int64) ([]ports.PulseAgentSessionPair, error) {
+func (r *SessionRepo) ListPulseEndedSessionPairs(ctx context.Context, agentIDs []int64, platformAdmin bool, userID int64) ([]sessionports.PulseAgentSessionPair, error) {
 	if len(agentIDs) == 0 {
 		return nil, nil
 	}
@@ -138,9 +138,9 @@ func (r *SessionRepo) ListPulseEndedSessionPairs(ctx context.Context, agentIDs [
 	}
 	defer rows.Close()
 
-	var out []ports.PulseAgentSessionPair
+	var out []sessionports.PulseAgentSessionPair
 	for rows.Next() {
-		var pair ports.PulseAgentSessionPair
+		var pair sessionports.PulseAgentSessionPair
 		if err := rows.Scan(&pair.AgentID, &pair.SessionID); err != nil {
 			return nil, fmt.Errorf("scan pulse ended session pair: %w", err)
 		}
@@ -154,7 +154,7 @@ func (r *SessionRepo) ListPulseEndedSessionPairs(ctx context.Context, agentIDs [
 
 // ListPulseOpenSessions returns open sessions with deliverer, metric, and
 // spawn-action fields visible to the actor for the given agentIDs.
-func (r *SessionRepo) ListPulseOpenSessions(ctx context.Context, agentIDs []int64, platformAdmin bool, userID int64) ([]ports.PulseOpenSessionRow, error) {
+func (r *SessionRepo) ListPulseOpenSessions(ctx context.Context, agentIDs []int64, platformAdmin bool, userID int64) ([]sessionports.PulseOpenSessionRow, error) {
 	if len(agentIDs) == 0 {
 		return nil, nil
 	}
@@ -165,9 +165,9 @@ func (r *SessionRepo) ListPulseOpenSessions(ctx context.Context, agentIDs []int6
 	}
 	defer rows.Close()
 
-	var out []ports.PulseOpenSessionRow
+	var out []sessionports.PulseOpenSessionRow
 	for rows.Next() {
-		var row ports.PulseOpenSessionRow
+		var row sessionports.PulseOpenSessionRow
 		if err := rows.Scan(
 			&row.AgentID, &row.SessionID, &row.Code, &row.Role, &row.Adapter, &row.SessionKey,
 			&row.StartedAt, &row.LastSeenAt,
@@ -193,7 +193,7 @@ func (r *SessionRepo) ListPulseOpenSessions(ctx context.Context, agentIDs []int6
 
 // ListPulseSessionAncestors returns the recursive relaunch_of lineage and
 // launch metadata for sessionIDs, restricted to sessions visible to the actor.
-func (r *SessionRepo) ListPulseSessionAncestors(ctx context.Context, sessionIDs []int64, platformAdmin bool, userID int64) ([]ports.PulseSessionAncestorRow, error) {
+func (r *SessionRepo) ListPulseSessionAncestors(ctx context.Context, sessionIDs []int64, platformAdmin bool, userID int64) ([]sessionports.PulseSessionAncestorRow, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
@@ -204,9 +204,9 @@ func (r *SessionRepo) ListPulseSessionAncestors(ctx context.Context, sessionIDs 
 	}
 	defer rows.Close()
 
-	var out []ports.PulseSessionAncestorRow
+	var out []sessionports.PulseSessionAncestorRow
 	for rows.Next() {
-		var row ports.PulseSessionAncestorRow
+		var row sessionports.PulseSessionAncestorRow
 		if err := rows.Scan(
 			&row.SessionID, &row.Code, &row.AgentID, &row.AgentName, &row.AgentType, &row.Handle,
 			&row.OwnerUserID, &row.OwnerName, &row.RelaunchOf, &row.Ended,
@@ -224,7 +224,7 @@ func (r *SessionRepo) ListPulseSessionAncestors(ctx context.Context, sessionIDs 
 }
 
 // ListPulseLaunchThreads returns thread id, subject, and goal for pre-filtered threadIDs.
-func (r *SessionRepo) ListPulseLaunchThreads(ctx context.Context, threadIDs []int64) ([]ports.PulseLaunchThreadRow, error) {
+func (r *SessionRepo) ListPulseLaunchThreads(ctx context.Context, threadIDs []int64) ([]sessionports.PulseLaunchThreadRow, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
@@ -240,9 +240,9 @@ func (r *SessionRepo) ListPulseLaunchThreads(ctx context.Context, threadIDs []in
 	}
 	defer rows.Close()
 
-	var out []ports.PulseLaunchThreadRow
+	var out []sessionports.PulseLaunchThreadRow
 	for rows.Next() {
-		var row ports.PulseLaunchThreadRow
+		var row sessionports.PulseLaunchThreadRow
 		if err := rows.Scan(&row.ThreadID, &row.Subject, &row.Goal); err != nil {
 			return nil, fmt.Errorf("scan pulse launch thread: %w", err)
 		}

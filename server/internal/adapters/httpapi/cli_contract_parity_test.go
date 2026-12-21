@@ -131,7 +131,7 @@ func TestCLIContractReactionChangeBool(t *testing.T) {
 	}
 }
 
-func TestCLIContractRequestStatusTextAndDeliveryBlocked(t *testing.T) {
+func TestCLIContractRequestStatusText(t *testing.T) {
 	eta := 15
 	res := "done cleanly"
 	line := formatRequestStatusLine("reviewer@host-a#abc", "done", &eta, &res)
@@ -139,21 +139,6 @@ func TestCLIContractRequestStatusTextAndDeliveryBlocked(t *testing.T) {
 		t.Fatalf("unexpected status line: %q", line)
 	}
 
-	if got := deliveryBlockedToJSON(nil, nil); got != nil {
-		t.Fatalf("expected nil for nil reason, got %v", got)
-	}
-	reason := "guard refused delivery"
-	since := time.Date(2026, 12, 7, 13, 0, 0, 0, time.UTC)
-	blocked := deliveryBlockedToJSON(&reason, &since)
-	if blocked == nil {
-		t.Fatalf("expected delivery_blocked, got nil")
-	}
-	if blocked.Reason != reason {
-		t.Fatalf("reason=%v, want %q", blocked.Reason, reason)
-	}
-	if blocked.Since == nil {
-		t.Fatalf("expected non-nil since timestamp")
-	}
 }
 
 func TestCLIContractCapabilitiesMetricsAgeAndMachinesModels(t *testing.T) {

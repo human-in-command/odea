@@ -2,6 +2,7 @@ package httpx
 
 import (
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // ForYouSpaces is the derived work/personal context of a For You card: the
@@ -85,6 +86,40 @@ func ApplySessionSpaces[T any, P interface {
 		p := P(&items[i])
 		p.SetSpaces(spaces[p.SpacedSessionID()])
 	}
+}
+
+// KeepContextItems returns the items visible under the space filter
+// (`domain.SpaceSetVisible` on each item's spaces); the list itself without a filter.
+func KeepContextItems[T SpaceScoped](items []T, mode string) []T {
+	if mode == "" || mode == domain.SpaceKeyAll {
+		return items
+	}
+	kept, _ := KeepVisibleCards(items, mode)
+	return kept
+}
+
+// ResolveSessionProject resolves a session's project for userID; on another
+// user's machine, only the linked repository counts.
+func ResolveSessionProject(userID int64, idx *domain.ProjectIndex, in domain.SessionProjectInput, machineOwner int64) (domain.ProjectIndexRepo, bool) {
+	if machineOwner != userID {
+		in = domain.SessionProjectInput{RepositoryID: in.RepositoryID}
+	}
+	return idx.Resolve(in)
+}
+
+// ResolveSessionSpacesFromRows resolves each session's SpaceSet using an
+// already-loaded ProjectIndex and session project rows.
+func ResolveSessionSpacesFromRows(userID int64, idx *domain.ProjectIndex, rows []ports.SessionProjectRow) map[int64]domain.SpaceSet {
+	out := make(map[int64]domain.SpaceSet, len(rows))
+	for _, row := range rows {
+		if p, ok := ResolveSessionProject(userID, idx, row.Input, row.MachineOwner); ok {
+			out[row.SessionID] = domain.SpaceSet{
+				Keys:      domain.UnionSpaceKeys([][]string{p.Spaces}),
+				AllSpaces: p.AllSpaces,
+			}
+		}
+	}
+	return out
 }
 
 func MapKeys(set map[int64]struct{}) []int64 {

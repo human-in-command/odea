@@ -12,10 +12,10 @@ import (
 	incidentsapp "odea/server/internal/app/incidents"
 	machinesapp "odea/server/internal/app/machines"
 	projectsapp "odea/server/internal/app/projects"
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
-	"odea/shared/apiv3"
 )
 
 // Dependencies groups all services and infrastructure hooks needed by the HTTP router.
@@ -33,7 +33,7 @@ type Dependencies struct {
 	Auth             *authapp.Service
 	Enrollment       *machinesapp.EnrollmentService
 	Machines         *machinesapp.Service
-	Sessions         *app.SessionService
+	Sessions         *sessionapp.Service
 	Messaging        *app.MessagingService
 	Content          *app.ContentService
 	Orchestration    *app.OrchestrationService
@@ -88,41 +88,25 @@ func (rt *Router) probeDBWrite(ctx context.Context, now time.Time, force bool) (
 	return true, now, ""
 }
 
-func (rt *Router) handleListConnectorSessions(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	list, err := rt.deps.Sessions.ListConnectorSessions(r.Context(), actor)
-	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
-		return
-	}
-	items := sessionsToJSON(list)
-	if len(list) > 0 {
-		sids := make([]int64, 0, len(list))
-		for _, s := range list {
-			sids = append(sids, s.ID)
-		}
-		type connMeta struct {
-			deliverer  *string
-			measuredAt *time.Time
-		}
-		metaByID := make(map[int64]connMeta, len(sids))
-		for _, m := range rt.deps.Sessions.ListConnectorSessionMeta(r.Context(), sids) {
-			metaByID[m.SessionID] = connMeta{deliverer: m.Deliverer, measuredAt: m.MeasuredAt}
-		}
-		for i, s := range list {
-			if cm, ok := metaByID[s.ID]; ok {
-				items[i].Deliverer = httpx.OptPtr(cm.deliverer)
-				items[i].MeasuredAt = httpx.OptPtr(httpx.NullableTimeStr(cm.measuredAt))
-			} else {
-				items[i].Deliverer = httpx.OptNull[string]()
-				items[i].MeasuredAt = httpx.OptNull[string]()
-			}
+type sessionReadAdapter struct {
+	svc *sessionapp.Service
+}
+
+func (a sessionReadAdapter) ListInstallationsDeclaredModels(ctx context.Context, machineIDs []int64) []httpx.DeclaredModelsRow {
+	rows := a.svc.ListInstallationsDeclaredModels(ctx, machineIDs)
+	out := make([]httpx.DeclaredModelsRow, len(rows))
+	for i, r := range rows {
+		out[i] = httpx.DeclaredModelsRow{
+			MachineID: r.MachineID,
+			Tool:      r.Tool,
+			ModelsRaw: r.ModelsRaw,
 		}
 	}
-	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorSessionsResponse{
-		Machine:  actor.MachineName,
-		Sessions: items,
-	})
+	return out
+}
+
+func (a sessionReadAdapter) ListActiveToolOutages(ctx context.Context, machineIDs []int64, now time.Time) ([]domain.ToolOutage, error) {
+	return a.svc.ListActiveToolOutages(ctx, machineIDs, now)
 }
 
 // reads wires the shared read model to the services of the instance.
@@ -133,7 +117,7 @@ func (rt *Router) reads() *httpx.ReadModel {
 		PublicAgentNames: rt.deps.PublicAgentNames,
 		Teams:            rt.deps.TeamContexts,
 		PresenceTracker:  rt.presence,
-		NameCacheFrom:    requestPublicNames,
+		NameCacheFrom:    httpx.RequestPublicNames,
 		DBReady:          rt.deps.DBReady,
 	}
 	if rt.deps.Messaging != nil {
@@ -149,7 +133,7 @@ func (rt *Router) reads() *httpx.ReadModel {
 		}
 	}
 	if rt.deps.Sessions != nil {
-		rd.Sessions = rt.deps.Sessions
+		rd.Sessions = sessionReadAdapter{svc: rt.deps.Sessions}
 	}
 	if rt.deps.Orchestration != nil {
 		rd.Orchestration = rt.deps.Orchestration

@@ -8,13 +8,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
-var _ ports.SessionSupportRepository = (*SessionRepo)(nil)
+var _ sessionports.SessionSupportRepository = (*SessionRepo)(nil)
 
 // ListGuestMessageMeta returns authorship and event metadata for the given message IDs.
-func (r *SessionRepo) ListGuestMessageMeta(ctx context.Context, messageIDs []int64) ([]ports.GuestMessageMetaRow, error) {
+func (r *SessionRepo) ListGuestMessageMeta(ctx context.Context, messageIDs []int64) ([]sessionports.GuestMessageMetaRow, error) {
 	if len(messageIDs) == 0 {
 		return nil, nil
 	}
@@ -33,9 +33,9 @@ func (r *SessionRepo) ListGuestMessageMeta(ctx context.Context, messageIDs []int
 	}
 	defer rows.Close()
 
-	var out []ports.GuestMessageMetaRow
+	var out []sessionports.GuestMessageMetaRow
 	for rows.Next() {
-		var row ports.GuestMessageMetaRow
+		var row sessionports.GuestMessageMetaRow
 		if err := rows.Scan(
 			&row.ID, &row.Kind, &row.ReplyTo, &row.Event, &row.EventData,
 			&row.AgentType, &row.AgentName, &row.UserDisplayName,
@@ -51,7 +51,7 @@ func (r *SessionRepo) ListGuestMessageMeta(ctx context.Context, messageIDs []int
 }
 
 // ListActiveToolOutages returns disconnected tool connection records for the given machines.
-func (r *SessionRepo) ListActiveToolOutages(ctx context.Context, machineIDs []int64) ([]ports.ActiveToolOutageRow, error) {
+func (r *SessionRepo) ListActiveToolOutages(ctx context.Context, machineIDs []int64) ([]sessionports.ActiveToolOutageRow, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
 	}
@@ -68,9 +68,9 @@ func (r *SessionRepo) ListActiveToolOutages(ctx context.Context, machineIDs []in
 	}
 	defer rows.Close()
 
-	var out []ports.ActiveToolOutageRow
+	var out []sessionports.ActiveToolOutageRow
 	for rows.Next() {
-		var row ports.ActiveToolOutageRow
+		var row sessionports.ActiveToolOutageRow
 		if err := rows.Scan(&row.MachineID, &row.Tool, &row.Since, &row.UpdatedAt, &row.MachineName); err != nil {
 			return nil, fmt.Errorf("scan active tool outage: %w", err)
 		}
@@ -83,7 +83,7 @@ func (r *SessionRepo) ListActiveToolOutages(ctx context.Context, machineIDs []in
 }
 
 // ListSessionSpawnParameters returns raw spawn action parameters for the given sessions.
-func (r *SessionRepo) ListSessionSpawnParameters(ctx context.Context, sessionIDs []int64) ([]ports.SessionLaunchParamsRow, error) {
+func (r *SessionRepo) ListSessionSpawnParameters(ctx context.Context, sessionIDs []int64) ([]sessionports.SessionLaunchParamsRow, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
@@ -100,9 +100,9 @@ func (r *SessionRepo) ListSessionSpawnParameters(ctx context.Context, sessionIDs
 	}
 	defer rows.Close()
 
-	var out []ports.SessionLaunchParamsRow
+	var out []sessionports.SessionLaunchParamsRow
 	for rows.Next() {
-		var row ports.SessionLaunchParamsRow
+		var row sessionports.SessionLaunchParamsRow
 		if err := rows.Scan(&row.SessionID, &row.Parameters); err != nil {
 			return nil, fmt.Errorf("scan session spawn parameters: %w", err)
 		}
@@ -115,7 +115,7 @@ func (r *SessionRepo) ListSessionSpawnParameters(ctx context.Context, sessionIDs
 }
 
 // ListCandidateOpenSessions returns open sessions owned by ownerUserID not yet in threadID.
-func (r *SessionRepo) ListCandidateOpenSessions(ctx context.Context, ownerUserID, threadID int64) ([]ports.CandidateOpenSessionRow, error) {
+func (r *SessionRepo) ListCandidateOpenSessions(ctx context.Context, ownerUserID, threadID int64) ([]sessionports.CandidateOpenSessionRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT s.id, s.code, COALESCE(s.role, ''), a.name, m.name, a.agent_type,
@@ -139,9 +139,9 @@ func (r *SessionRepo) ListCandidateOpenSessions(ctx context.Context, ownerUserID
 	}
 	defer rows.Close()
 
-	var out []ports.CandidateOpenSessionRow
+	var out []sessionports.CandidateOpenSessionRow
 	for rows.Next() {
-		var row ports.CandidateOpenSessionRow
+		var row sessionports.CandidateOpenSessionRow
 		if err := rows.Scan(
 			&row.ID, &row.Code, &row.Role, &row.AgentName, &row.MachineName, &row.AgentType,
 			&row.Repo, &row.Model, &row.Deliverer, &row.HeartbeatAt, &row.Hibernated,
@@ -157,7 +157,7 @@ func (r *SessionRepo) ListCandidateOpenSessions(ctx context.Context, ownerUserID
 }
 
 // ListCandidateIdleAgents returns non-human agents without open sessions owned by ownerUserID.
-func (r *SessionRepo) ListCandidateIdleAgents(ctx context.Context, ownerUserID, threadID int64) ([]ports.CandidateIdleAgentRow, error) {
+func (r *SessionRepo) ListCandidateIdleAgents(ctx context.Context, ownerUserID, threadID int64) ([]sessionports.CandidateIdleAgentRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT a.name, m.id, m.name, a.agent_type, COALESCE(NULLIF(a.repo, ''), 'aucun'), a.last_seen_at
@@ -176,9 +176,9 @@ func (r *SessionRepo) ListCandidateIdleAgents(ctx context.Context, ownerUserID, 
 	}
 	defer rows.Close()
 
-	var out []ports.CandidateIdleAgentRow
+	var out []sessionports.CandidateIdleAgentRow
 	for rows.Next() {
-		var row ports.CandidateIdleAgentRow
+		var row sessionports.CandidateIdleAgentRow
 		if err := rows.Scan(
 			&row.AgentName, &row.MachineID, &row.MachineName, &row.AgentType,
 			&row.Repo, &row.LastSeenAt,
@@ -214,9 +214,9 @@ func (r *SessionRepo) GetSessionOwnerUserID(ctx context.Context, sessionID int64
 }
 
 // GetServedWelcome returns the persisted served welcome sheet for sessionID, or domain.ErrNotFound.
-func (r *SessionRepo) GetServedWelcome(ctx context.Context, sessionID int64) (ports.ServedWelcomeRow, error) {
+func (r *SessionRepo) GetServedWelcome(ctx context.Context, sessionID int64) (sessionports.ServedWelcomeRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var row ports.ServedWelcomeRow
+	var row sessionports.ServedWelcomeRow
 	err := q.QueryRow(ctx, `
 		SELECT session_id, tool, source, body, characters, bytes, max_characters, max_bytes, is_short, served_at
 		FROM served_welcomes
@@ -228,9 +228,9 @@ func (r *SessionRepo) GetServedWelcome(ctx context.Context, sessionID int64) (po
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.ServedWelcomeRow{}, domain.ErrNotFound
+			return sessionports.ServedWelcomeRow{}, domain.ErrNotFound
 		}
-		return ports.ServedWelcomeRow{}, fmt.Errorf("query served_welcomes for session %d: %w", sessionID, err)
+		return sessionports.ServedWelcomeRow{}, fmt.Errorf("query served_welcomes for session %d: %w", sessionID, err)
 	}
 	return row, nil
 }

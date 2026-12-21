@@ -9,10 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
-var _ ports.SessionUsageBatchRepository = (*SessionRepo)(nil)
+var _ sessionports.SessionUsageBatchRepository = (*SessionRepo)(nil)
 
 // LoadUsageWindowBundle reads usage sessions, minute-bucketed samples, and
 // cache-efficiency minutes in a single scan of activity_minutes over
@@ -23,8 +23,8 @@ func (r *SessionRepo) LoadUsageWindowBundle(
 	since, until time.Time,
 	stepSeconds float64,
 	maxBar int64,
-) (ports.UsageWindowBundle, error) {
-	bundle := ports.UsageWindowBundle{
+) (sessionports.UsageWindowBundle, error) {
+	bundle := sessionports.UsageWindowBundle{
 		Samples:      make(map[int64][]domain.UsageMinuteSample),
 		CacheMinutes: make(map[int64][]domain.UsageCacheMinute),
 	}
@@ -48,7 +48,7 @@ func (r *SessionRepo) LoadUsageWindowBundle(
 	return bundle, nil
 }
 
-func scanUsageWindowBundleRow(rows pgx.Rows, bundle *ports.UsageWindowBundle) error {
+func scanUsageWindowBundleRow(rows pgx.Rows, bundle *sessionports.UsageWindowBundle) error {
 	var (
 		rowKind, code, role, agent, agType, machine, repo, adapter, accProv, accLabel, tier string
 		spawnType, spawnReqHandle, repoRemote, repoRoot, cwd, agentRepo                     string
@@ -73,7 +73,7 @@ func scanUsageWindowBundleRow(rows pgx.Rows, bundle *ports.UsageWindowBundle) er
 	}
 	switch rowKind {
 	case "session":
-		row := ports.UsageSessionRow{
+		row := sessionports.UsageSessionRow{
 			ID: sid, Code: code, Role: role, Agent: agent, AgentType: agType, Machine: machine,
 			Repo: repo, Adapter: adapter, ToolAccountID: toolAccID, AccountProvider: accProv,
 			AccountLabel: accLabel, BillingTier: domain.BillingTier(tier), Model: model,
@@ -109,7 +109,7 @@ func scanUsageWindowBundleRow(rows pgx.Rows, bundle *ports.UsageWindowBundle) er
 	return nil
 }
 
-func sortUsageWindowBundle(bundle *ports.UsageWindowBundle) {
+func sortUsageWindowBundle(bundle *sessionports.UsageWindowBundle) {
 	sort.Slice(bundle.Sessions, func(i, j int) bool {
 		return bundle.Sessions[i].ID < bundle.Sessions[j].ID
 	})
@@ -257,12 +257,12 @@ func (r *SessionRepo) LoadOwnerUsageAccountsAndSummary(
 	ctx context.Context,
 	ownerUserID int64,
 	now time.Time,
-) (ports.OwnerUsageAccountsAndSummary, error) {
-	res := ports.OwnerUsageAccountsAndSummary{
-		Accounts: make([]ports.UsageAccountRow, 0),
-		Summary: ports.OwnerAccountUsageSummary{
-			ByAccount:  make(map[int64]ports.AccountUsageSummary),
-			ByProvider: make(map[string]ports.AccountUsageSummary),
+) (sessionports.OwnerUsageAccountsAndSummary, error) {
+	res := sessionports.OwnerUsageAccountsAndSummary{
+		Accounts: make([]sessionports.UsageAccountRow, 0),
+		Summary: sessionports.OwnerAccountUsageSummary{
+			ByAccount:  make(map[int64]sessionports.AccountUsageSummary),
+			ByProvider: make(map[string]sessionports.AccountUsageSummary),
 		},
 	}
 	nowUTC := now.UTC()
@@ -298,7 +298,7 @@ func (r *SessionRepo) LoadOwnerUsageAccountsAndSummary(
 
 func scanOwnerUsageAccountOrSummaryRow(
 	rows pgx.Rows,
-	res *ports.OwnerUsageAccountsAndSummary,
+	res *sessionports.OwnerUsageAccountsAndSummary,
 	acc *accountUsageAccumulator,
 	workingSec7d map[int64]int64,
 ) error {
@@ -322,7 +322,7 @@ func scanOwnerUsageAccountOrSummaryRow(
 			t := lastActAt.UTC()
 			lastActAt = &t
 		}
-		res.Accounts = append(res.Accounts, ports.UsageAccountRow{
+		res.Accounts = append(res.Accounts, sessionports.UsageAccountRow{
 			ID: taID, Provider: accRowProv, Label: label, Type: accType,
 			BillingTier: tier, BillingTierOverride: tierOverride, LastActivityAt: lastActAt,
 		})

@@ -136,7 +136,7 @@ func TestGoalEndpointsReturnNonBlockingHint(t *testing.T) {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessionSvc := app.NewSessionService(txMgr, sessRepo, ephemeral, clk, "test-goal-hint")
+	sessionSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-goal-hint")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-goal-hint")
 

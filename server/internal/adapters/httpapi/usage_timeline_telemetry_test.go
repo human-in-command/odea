@@ -93,7 +93,7 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessSvc := app.NewSessionService(txMgr, sessRepo, eph, clk, "test")
+	sessSvc := newTestSessionService(txMgr, sessRepo, eph, clk, "test")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)

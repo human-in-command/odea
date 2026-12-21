@@ -78,7 +78,7 @@ func newWave4CEnv(t *testing.T) *wave4cEnv {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessSvc := app.NewSessionService(tx, sessRepo, eph, clk, "test-wave4c")
+	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-wave4c")
 	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)

@@ -9,6 +9,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -47,7 +48,21 @@ func TestSilentCancelHandoffOnSessionClosePG17(t *testing.T) {
 	workerRepo := postgres.NewWorkerRepo(pool)
 	uiRepo := postgres.NewUIRepo(pool)
 
-	sessSvc := app.NewSessionService(tx, sessRepo, eph, clk, "test")
+	sessSvc := sessionapp.NewService(tx, sessionapp.Stores{
+		Lifecycle:    sessRepo,
+		Queries:      sessRepo,
+		News:         sessRepo,
+		Welcome:      sessRepo,
+		Activity:     sessRepo,
+		Capabilities: sessRepo,
+		Pulse:        sessRepo,
+		Support:      sessRepo,
+		UIList:       sessRepo,
+		Usage:        sessRepo,
+		UsageBatch:   sessRepo,
+		AdminMeta:    sessRepo,
+		ThreadZDR:    sessRepo,
+	}, eph, clk, "test")
 	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)

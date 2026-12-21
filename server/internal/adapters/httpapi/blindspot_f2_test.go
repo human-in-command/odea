@@ -139,7 +139,7 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessSvc := app.NewSessionService(txMgr, sessRepo, ephemeral, clk, "test-f2")
+	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-f2")
 	uiSvc := app.NewUIService(uiRepo, clk, "test-f2")
 
 	logBuf := &syncedLogBuffer{}

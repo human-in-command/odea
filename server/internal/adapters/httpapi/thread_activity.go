@@ -190,21 +190,12 @@ func (rt *Router) computeThreadsWorkingState(ctx context.Context, viewerUserID i
 	return out
 }
 
-type workingThreadStateJSON struct {
-	HasWorkingAgent     bool     `json:"has_working_agent"`
-	Direct              bool     `json:"direct"`
-	Via                 *string  `json:"via"`
-	WorkingAgents       []string `json:"working_agents"`
-	HasBackgroundJob    bool     `json:"has_background_job"`
-	BackgroundJobAgents []string `json:"background_job_agents"`
-}
-
 // visibleWorkingThreadsJSON returns a JSON-ready map of thread_id -> working state
 // restricted to open threads visible to actor, used by GET /api/v3/activity so live
 // polling and SSE refreshes keep transitive working indicators accurate without
 // leaking private threads across users.
-func (rt *Router) visibleWorkingThreadsJSON(ctx context.Context, actor domain.Actor) map[string]workingThreadStateJSON {
-	out := make(map[string]workingThreadStateJSON)
+func (rt *Router) visibleWorkingThreadsJSON(ctx context.Context, actor domain.Actor) map[string]httpx.WorkingThreadStateJSON {
+	out := make(map[string]httpx.WorkingThreadStateJSON)
 	if rt.deps.Messaging == nil {
 		return out
 	}
@@ -222,7 +213,7 @@ func (rt *Router) visibleWorkingThreadsJSON(ctx context.Context, actor domain.Ac
 	}
 	for _, tid := range visibleIDs {
 		if st, ok := workingMap[tid]; ok && (st.HasWorkingAgent || st.HasBackgroundJob) {
-			out[strconv.FormatInt(tid, 10)] = workingThreadStateJSON{
+			out[strconv.FormatInt(tid, 10)] = httpx.WorkingThreadStateJSON{
 				HasWorkingAgent:     st.HasWorkingAgent,
 				Direct:              st.Direct,
 				Via:                 httpx.NullableStrPtr(st.Via),
