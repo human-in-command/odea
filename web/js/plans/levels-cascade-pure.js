@@ -23,7 +23,7 @@ import {
   providerBillingTier,
   retryCountdown,
 } from './plan-metering-ribbon-pure.js';
-import { accountIconKey } from '../subscriptions-view-pure.js';
+import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
 
 const LEVEL_DOT_SLOT = { 10: 4, 20: 3, 30: 2, 40: 1, 50: 5 };
 

@@ -9,27 +9,27 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, ago, api, clear, errorBox, h, parse, span, when } from './core/core.js';
-import { stamp } from './shell/state.js';
-import { currentAppLanguage, tp } from './i18n/i18n-pure.js';
-import { formatInteger } from './core/formats-pure.js';
+import { $, ago, api, clear, errorBox, h, parse, span, when } from '../core/core.js';
+import { stamp } from '../shell/state.js';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
+import { formatInteger } from '../core/formats-pure.js';
 import {
   accountArbitrationMode,
   orderSubscriptionAccounts,
   QUOTA_WINDOW_KEYS,
   stableSnapshot,
-} from './plans/account-quota-pure.js';
-import { isLocalAccount, quotaUnmeasured, shownAccounts, subscriptionsSubtitle } from './machines-pure.js';
-import { accountLiveUsage, compactTokens, isUnmeasuredConnected, quotaDisplay, scopeLabel } from './plans/plan-metering.js';
-import { handoffLines, launchLines } from './plans/levels-panel-pure.js';
+} from '../plans/account-quota-pure.js';
+import { isLocalAccount, quotaUnmeasured, shownAccounts, subscriptionsSubtitle } from '../machines-pure.js';
+import { accountLiveUsage, compactTokens, isUnmeasuredConnected, quotaDisplay, scopeLabel } from '../plans/plan-metering.js';
+import { handoffLines, launchLines } from '../plans/levels-panel-pure.js';
 import {
   levelMatrix,
   mergeAccountDetails,
   subscriptionCardId,
   subscriptionShortName,
-} from './plans/subscription-models-pure.js';
-import { missedTick } from './core/core-pure.js';
-import { toolIcon } from './tool-icons.js';
+} from '../plans/subscription-models-pure.js';
+import { missedTick } from '../core/core-pure.js';
+import { toolIcon } from '../tool-icons.js';
 import {
   SUBS_INACTIVE_OPEN_KEY,
   SUBS_MATRIX_OPEN_KEY,

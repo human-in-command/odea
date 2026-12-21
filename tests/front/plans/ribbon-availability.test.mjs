@@ -22,7 +22,7 @@ import {
   bareUnmeasuredEntry,
   ribbonGroupSummary,
 } from '../../../web/js/plans/plan-metering-ribbon-pure.js';
-import { noMeterRestLine } from '../../../web/js/subscriptions-view-pure.js';
+import { noMeterRestLine } from '../../../web/js/subscriptions/subscriptions-view-pure.js';
 import { DICT, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.js';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
@@ -295,7 +295,7 @@ test('the ribbon gives a refused provider the sober entry, and the group head th
   const plans = readFileSync(STATIC + 'js/plans/plans.js', 'utf8');
   const tiles = readFileSync(STATIC + 'js/plans/plans-tiles.js', 'utf8');
   const popover = readFileSync(STATIC + 'js/plans/plans-popover.js', 'utf8');
-  const subs = readFileSync(STATIC + 'js/subscriptions.js', 'utf8');
+  const subs = readFileSync(STATIC + 'js/subscriptions/subscriptions.js', 'utf8');
   // Only a provider with a real meter gets a measured card.
   assert.match(plans, /providerHasMeter\(cs\)\s*\n\s*\? buildProviderModel\(cs, histLast, usage, manualOnlyIds, nowMs\)/);
   // The group head says "N of M available", folded and unfolded alike; the old texts are gone.

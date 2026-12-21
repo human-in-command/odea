@@ -10,23 +10,23 @@
  * Native ES module, DOM-free pure logic, no build tool.
  */
 
-import { tn, tp } from './i18n/i18n-pure.js';
-import { formatInteger } from './core/formats-pure.js';
-import { accountArbitrationMode, isLocalAccount, quotaLevelTier } from './plans/account-quota-pure.js';
-import { machineReadFailed, quotaUnmeasured } from './machines-pure.js';
-import { groupByScope, isNoRecentRateLimit, localizeCause, quotaPercent, scopeLabel, shortCause } from './plans/plan-metering-core-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
+import { formatInteger } from '../core/formats-pure.js';
+import { accountArbitrationMode, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.js';
+import { machineReadFailed, quotaUnmeasured } from '../machines-pure.js';
+import { groupByScope, isNoRecentRateLimit, localizeCause, quotaPercent, scopeLabel, shortCause } from '../plans/plan-metering-core-pure.js';
 import {
   accountLiveUsage,
   compactTokens,
   partitionProviderQuotas,
   providerBillingTier,
-} from './plans/plan-metering-ribbon-pure.js';
-import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from './plans/subscription-availability-pure.js';
+} from '../plans/plan-metering-ribbon-pure.js';
+import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '../plans/subscription-availability-pure.js';
 // @ts-check
 
 /**
  * A subscription account row of the Subscriptions screen.
- * @typedef {import('./plans/account-quota-pure.js').SubscriptionAccount} SubscriptionAccount
+ * @typedef {import('../plans/account-quota-pure.js').SubscriptionAccount} SubscriptionAccount
  */
 
 /**
@@ -43,7 +43,7 @@ import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '
 
 /**
  * The panel view, for the filling-history fallback of the sparkline.
- * @typedef {import('./plans/levels-panel-pure.js').LevelsPanelView} LevelsPanelView
+ * @typedef {import('../plans/levels-panel-pure.js').LevelsPanelView} LevelsPanelView
  */
 
 /**
@@ -57,7 +57,7 @@ import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '
  * @property {string} tier
  */
 
-import { accountFilling } from './plans/levels-panel-pure.js';
+import { accountFilling } from '../plans/levels-panel-pure.js';
 
 export const SUBS_MATRIX_OPEN_KEY = 'odea.subs.matrix.open';
 export const SUBS_INACTIVE_OPEN_KEY = 'odea.subs.inactive.open';

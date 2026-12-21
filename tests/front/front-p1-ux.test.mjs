@@ -162,7 +162,7 @@ test('ribbon: the strip is wrapped, its buttons and fade marks follow the real o
 });
 
 test('subscriptions: ribbon order everywhere, one segmented selector, the three endpoints kept', () => {
-  const src = [read('js/subscriptions.js'), read('js/subscriptions-drawer.js')].join('\n');
+  const src = [read('js/subscriptions/subscriptions.js'), read('js/subscriptions/subscriptions-drawer.js')].join('\n');
   assert.match(src, /const accounts = orderSubscriptionAccounts\(shownAccounts\(mergedAccounts\)\);/);
   assert.match(src, /levelSummaryTable\(accounts, view/);
   assert.match(src, /accountArbitrationMode\(c\)/);

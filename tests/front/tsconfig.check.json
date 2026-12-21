@@ -195,7 +195,7 @@
     "../../web/js/shell/screens-pure.js",
     "../../web/js/shell/startup-pure.js",
     "../../web/js/shell/theme-pure.js",
-    "../../web/js/subscriptions-view-pure.js",
+    "../../web/js/subscriptions/subscriptions-view-pure.js",
     "../../web/js/thread-sections-pure.js",
     "../../web/js/tool-capabilities-pure.js",
     "../../web/js/tool-sheet-pure.js",

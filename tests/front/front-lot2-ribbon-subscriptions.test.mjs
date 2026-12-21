@@ -32,7 +32,7 @@ import {
   mergeQuotaTelemetry,
   sparklinePaths,
   usageSparklineModel,
-} from '../../web/js/subscriptions-view-pure.js';
+} from '../../web/js/subscriptions/subscriptions-view-pure.js';
 import { DICT, setAppLanguage, tn } from '../../web/js/i18n/i18n-pure.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
