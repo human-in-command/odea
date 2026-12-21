@@ -4,35 +4,62 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-
-	"odea/connector/internal/pyjson"
 )
 
 // -- doc attach|detach --
 
+type docAttachRequest struct {
+	TargetThreadID *int64 `json:"target_thread_id,omitempty"`
+	Readonly       bool   `json:"readonly,omitempty"`
+	Confirm        bool   `json:"confirm,omitempty"`
+	Audience       string `json:"audience,omitempty"`
+}
+
+type docDetachRequest struct {
+	TargetThreadID int64 `json:"target_thread_id"`
+}
+
 func parseDocIDList(raw any) ([]int64, error) {
-	items := pyjson.List(raw)
+	var items []any
+	switch xs := raw.(type) {
+	case nil:
+		return nil, nil
+	case []int64:
+		items = make([]any, len(xs))
+		for i, x := range xs {
+			items[i] = x
+		}
+	case []string:
+		items = make([]any, len(xs))
+		for i, x := range xs {
+			items[i] = x
+		}
+	case []any:
+		items = xs
+	default:
+		return nil, nil
+	}
 	if len(items) == 0 {
 		return nil, nil
 	}
 	out := make([]int64, 0, len(items))
 	for _, x := range items {
-		if n, ok := pyjson.Int(x); ok && n > 0 {
+		if n, ok := int64Arg(x); ok && n > 0 {
 			out = append(out, n)
 			continue
 		}
-		if n, err := strconv.ParseInt(strings.TrimSpace(s(x)), 10, 64); err == nil && n > 0 {
+		if n, err := strconv.ParseInt(strings.TrimSpace(argString(x)), 10, 64); err == nil && n > 0 {
 			out = append(out, n)
 			continue
 		}
-		return nil, usage("invalid document number "+s(x), "pass positive integer IDs with --doc <id>")
+		return nil, usage("invalid document number "+argString(x), "pass positive integer IDs with --doc <id>")
 	}
 	return out, nil
 }
 
 func (g *Operations) docAttach(a A, rest []string) (Output, error) {
 	var pathThread, docID, targetThread string
-	body := pyjson.O()
+	var body docAttachRequest
 	switch len(rest) {
 	case 2:
 		if !isPositiveInt(rest[0]) || !isPositiveInt(rest[1]) {
@@ -47,31 +74,38 @@ func (g *Operations) docAttach(a A, rest []string) (Output, error) {
 		}
 		pathThread, docID, targetThread = rest[0], rest[1], rest[2]
 		tid, _ := strconv.ParseInt(targetThread, 10, 64)
-		body.Set("target_thread_id", tid)
+		body.TargetThreadID = &tid
 	default:
 		return Output{}, usage("doc attach requires <target-thread> <doc>",
 			"odea doc attach <target-thread> <doc> [--readonly] [--confirm] [--for human]")
 	}
 	if a.b("readonly") {
-		body.Set("readonly", true)
+		body.Readonly = true
 	}
 	if a.b("confirm") {
-		body.Set("confirm", true)
+		body.Confirm = true
 	}
 	if audience := strings.TrimSpace(a.s("for")); audience != "" {
 		if audience != "human" {
 			return Output{}, usage("doc attach only supports --for human (got --for "+audience+")",
 				"odea doc attach <target-thread> <doc> [--readonly] [--confirm | --for human]")
 		}
-		body.Set("audience", "human")
+		body.Audience = "human"
 	}
-	r, raw, err := g.sending("POST", "/api/v3/threads/"+pathThread+"/decks/"+docID+"/attach", body)
+	var r docAttachResp
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+pathThread+"/decks/"+docID+"/attach", body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	resolvedID := s(pyjson.Or(r.Get("document_id"), pyjson.Or(r.Get("deck_id"), docID)))
-	title := OneLine(r.Get("title"), 100)
-	if pyjson.Truthy(r.Get("already")) {
+	resolvedID := r.DocumentID.String()
+	if resolvedID == "" {
+		resolvedID = r.DeckID.String()
+	}
+	if resolvedID == "" {
+		resolvedID = docID
+	}
+	title := OneLine(r.Title.String(), 100)
+	if r.Already {
 		return Output{Text: "ok doc #" + resolvedID + " already attached to thread " + targetThread, Raw: raw}, nil
 	}
 	line := "ok doc #" + resolvedID
@@ -79,18 +113,22 @@ func (g *Operations) docAttach(a A, rest []string) (Output, error) {
 		line += " \"" + title + "\""
 	}
 	line += " attached to thread " + targetThread
-	if oid, ok := pyjson.Int(r.Get("origin_thread_id")); ok && oid > 0 {
+	if oid, ok := r.OriginThreadID.Int64(); ok && oid > 0 {
 		line += fmt.Sprintf(" (origin: thread #%d)", oid)
 	}
-	if s(pyjson.Or(r.Get("effective_access_mode"), r.Get("access_mode"))) == "read" {
+	mode := r.EffectiveAccessMode.String()
+	if mode == "" {
+		mode = r.AccessMode.String()
+	}
+	if mode == "read" {
 		line += " [read-only]"
 	}
 	return Output{Text: line, Raw: raw}, nil
 }
 
-func (g *Operations) docDetach(a A, rest []string) (Output, error) {
+func (g *Operations) docDetach(_ A, rest []string) (Output, error) {
 	var pathThread, docID, targetThread string
-	var body *pyjson.Object
+	var body any
 	switch len(rest) {
 	case 2:
 		if !isPositiveInt(rest[0]) || !isPositiveInt(rest[1]) {
@@ -105,17 +143,24 @@ func (g *Operations) docDetach(a A, rest []string) (Output, error) {
 		}
 		pathThread, docID, targetThread = rest[0], rest[1], rest[2]
 		tid, _ := strconv.ParseInt(targetThread, 10, 64)
-		body = pyjson.O("target_thread_id", tid)
+		body = docDetachRequest{TargetThreadID: tid}
 	default:
 		return Output{}, usage("doc detach requires <thread> <doc>",
 			"odea doc detach <thread> <doc>")
 	}
-	r, raw, err := g.sending("POST", "/api/v3/threads/"+pathThread+"/decks/"+docID+"/detach", body)
+	var r docAttachResp
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+pathThread+"/decks/"+docID+"/detach", body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	resolvedID := s(pyjson.Or(r.Get("document_id"), pyjson.Or(r.Get("deck_id"), docID)))
-	title := OneLine(r.Get("title"), 100)
+	resolvedID := r.DocumentID.String()
+	if resolvedID == "" {
+		resolvedID = r.DeckID.String()
+	}
+	if resolvedID == "" {
+		resolvedID = docID
+	}
+	title := OneLine(r.Title.String(), 100)
 	line := "ok doc #" + resolvedID
 	if title != "" {
 		line += " \"" + title + "\""
@@ -145,21 +190,23 @@ func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 		if err != nil {
 			return Output{}, err
 		}
-		r, raw, err := g.sending("POST", "/api/v3/threads/"+thread+"/blocks/"+blockID+"/"+act, pyjson.O("version", ver))
+		var r blockPayload
+		raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/blocks/"+blockID+"/"+act, versionRequest{Version: ver}, &r)
 		if err != nil {
 			return Output{}, err
 		}
-		if newVer, ok := pyjson.Int(r.Get("version")); ok && newVer > 0 && g.blockCache != nil {
-			g.blockCache.RememberBlock(g.sid, thread, deckID, pos, blockID, newVer, s(pyjson.Or(r.Get("content"), "")))
+		if newVer, ok := r.Version.Int64(); ok && newVer > 0 && g.blockCache != nil {
+			g.blockCache.RememberBlock(g.sid, thread, deckID, pos, blockID, newVer, r.Content.String())
 		}
 		done := "archived"
 		if act == "restore" {
 			done = "restored"
 		}
-		return Output{Text: "ok doc #" + deckID + "." + pos + " " + done + " (v" + s(r.Get("version")) + ") · thread " + thread, Raw: raw}, nil
+		return Output{Text: "ok doc #" + deckID + "." + pos + " " + done + " (v" + r.Version.String() + ") · thread " + thread, Raw: raw}, nil
 	}
 
-	r, raw, err := g.sending("POST", "/api/v3/threads/"+thread+"/decks/"+deckID+"/"+act, nil)
+	var r deckPayload
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks/"+deckID+"/"+act, nil, &r)
 	if err != nil {
 		return Output{}, err
 	}
@@ -169,7 +216,7 @@ func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 		"pin":     "pinned",
 		"unpin":   "unpinned",
 	}[act]
-	title := OneLine(r.Get("title"), 100)
+	title := OneLine(r.Title.String(), 100)
 	if title != "" {
 		return Output{Text: "ok doc #" + deckID + " \"" + title + "\" " + done + " · thread " + thread, Raw: raw}, nil
 	}

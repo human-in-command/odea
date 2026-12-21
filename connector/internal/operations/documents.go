@@ -3,10 +3,28 @@ package operations
 
 import (
 	"errors"
+	"strconv"
 
 	"odea/connector/internal/api"
-	"odea/connector/internal/pyjson"
 )
+
+type documentDepositRequest struct {
+	Title    string  `json:"title"`
+	Content  *string `json:"content"`
+	Display  *string `json:"display,omitempty"`
+	Audience string  `json:"audience,omitempty"`
+	Pinned   bool    `json:"pinned,omitempty"`
+}
+
+type documentReplaceRequest struct {
+	Content *string `json:"content"`
+	Title   *string `json:"title,omitempty"`
+	Pinned  bool    `json:"pinned,omitempty"`
+}
+
+type displayRequest struct {
+	Display string `json:"display"`
+}
 
 // -- documents --
 
@@ -15,19 +33,21 @@ func (g *Operations) documents(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := g.get("/api/v3/threads/" + a.s("thread") + "/documents" + Q(Param{"limit", 200}, Param{"archived", zeroArchives(a)}))
+	var r documentListResp
+	raw, err := g.getTyped("/api/v3/threads/"+a.s("thread")+"/documents"+Q(Param{"limit", 200}, Param{"archived", zeroArchives(a)}), &r)
 	if err != nil {
 		return Output{}, err
 	}
 	var pins, others []string
-	for _, x := range iterable(pyjson.Or(r.Get("items"), []any{})) {
-		d := pyjson.Obj(x)
-		if !audienceGuard(d, filter) {
+	for i := range r.Items {
+		d := &r.Items[i]
+		pyD := toPyJSONObject(d)
+		if !audienceGuard(pyD, filter) {
 			continue
 		}
-		line := "#" + s(d.Get("id")) + " \"" + OneLine(d.Get("title"), 100) + "\"" + archiveMark(d) + pinMark(d) + " · " +
-			Who(d.Get("author")) + " · " + HM(d.Get("created_at")) + versionMark(d, 2) + audienceMark(d) + humanStateMark(d)
-		if !pyjson.Truthy(d.Get("archived_at")) && pyjson.Truthy(d.Get("pinned_at")) {
+		line := "#" + d.ID.String() + " \"" + OneLine(d.Title.String(), 100) + "\"" + archiveMarkText(d.ArchivedAt.String()) + pinMarkText(d.ArchivedAt.String(), d.PinnedAt.String()) + " · " +
+			formatWho(d.Author) + " · " + HM(d.CreatedAt.String()) + versionMarkVal(d.Version, 2) + audienceMark(pyD) + humanStateMark(pyD)
+		if d.ArchivedAt.String() == "" && d.PinnedAt.String() != "" {
 			pins = append(pins, line)
 		} else {
 			others = append(others, line)
@@ -42,21 +62,22 @@ func (g *Operations) documents(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) resolveLegacyDocumentDeck(thread, legacyDocID string) (string, error) {
-	r, _, err := g.get("/api/v3/threads/" + thread + "/decks" + Q(Param{"limit", 200}))
-	if err != nil {
+	var r deckListResp
+	if _, err := g.getTyped("/api/v3/threads/"+thread+"/decks"+Q(Param{"limit", 200}), &r); err != nil {
 		return "", err
 	}
-	for _, x := range iterable(pyjson.Or(r.Get("items"), []any{})) {
-		d := pyjson.Obj(x)
-		if d != nil && d.Get("legacy_document_id") != nil && s(d.Get("legacy_document_id")) == legacyDocID {
-			return s(d.Get("id")), nil
+	for i := range r.Items {
+		d := &r.Items[i]
+		if d.LegacyDocumentID.String() != "" && d.LegacyDocumentID.String() == legacyDocID {
+			return d.ID.String(), nil
 		}
 	}
 	return "", nil
 }
 
 func (g *Operations) document(a A, _ *string) (Output, error) {
-	d, raw, err := g.get("/api/v3/threads/" + a.s("thread") + "/documents/" + a.s("d"))
+	var d documentItem
+	raw, err := g.getTyped("/api/v3/threads/"+a.s("thread")+"/documents/"+a.s("d"), &d)
 	if err != nil {
 		var ra *api.Refusal
 		if errors.As(err, &ra) && ra.Code == 404 {
@@ -66,8 +87,9 @@ func (g *Operations) document(a A, _ *string) (Output, error) {
 		}
 		return Output{}, err
 	}
-	return Output{Text: "# " + s(d.Get("title")) + " (document #" + s(d.Get("id")) + versionMark(d, 1) + pinMark(d) + " · " + Who(d.Get("author")) + " · " +
-		HM(d.Get("created_at")) + audienceMark(d) + humanStateMark(d) + ")\n" + s(pyjson.Or(d.Get("content"), "")), Raw: raw}, nil
+	pyD := toPyJSONObject(&d)
+	return Output{Text: "# " + d.Title.String() + " (document #" + d.ID.String() + versionMarkVal(d.Version, 1) + pinMarkText(d.ArchivedAt.String(), d.PinnedAt.String()) + " · " + formatWho(d.Author) + " · " +
+		HM(d.CreatedAt.String()) + audienceMark(pyD) + humanStateMark(pyD) + ")\n" + d.Content.String(), Raw: raw}, nil
 }
 
 func (g *Operations) deposit(a A, text *string) (Output, error) {
@@ -86,22 +108,27 @@ func (g *Operations) deposit(a A, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	body := pyjson.O("title", a.v("title"), "content", textOf(text))
-	if a.v("display") != nil {
-		body.Set("display", a.v("display"))
+	body := documentDepositRequest{
+		Title:   a.s("title"),
+		Content: text,
 	}
-	if dest != nil {
-		body.Set("audience", dest)
+	if a.v("display") != nil {
+		d := a.s("display")
+		body.Display = &d
+	}
+	if ds, ok := dest.(string); ok {
+		body.Audience = ds
 	}
 	if a.b("pin") {
-		body.Set("pinned", true)
+		body.Pinned = true
 	}
-	r, raw, err := g.sending("POST", "/api/v3/threads/"+a.s("thread")+"/documents"+Q(Param{"allow_secret_like", p}), body)
+	var r documentItem
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+a.s("thread")+"/documents"+Q(Param{"allow_secret_like", p}), body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok document #" + s(r.Get("id")) + " \"" + OneLine(r.Get("title"), 100) + "\"" +
-		large(r.Get("display")) + pinMark(r) + " · thread " + a.s("thread") + afterChoices(r), Raw: raw}, nil
+	return Output{Text: "ok document #" + r.ID.String() + " \"" + OneLine(r.Title.String(), 100) + "\"" +
+		large(r.Display.String()) + pinMarkText(r.ArchivedAt.String(), r.PinnedAt.String()) + " · thread " + a.s("thread") + afterChoices(toPyJSONObject(&r)), Raw: raw}, nil
 }
 
 // replace: odea deposit --replaces <d> — a new version of document <d>,
@@ -118,14 +145,16 @@ func (g *Operations) replace(a A, text *string) (Output, error) {
 					o.flag+" is set when depositing a new document")
 		}
 	}
-	body := pyjson.O("content", textOf(text))
+	body := documentReplaceRequest{Content: text}
 	if a.v("title") != nil {
-		body.Set("title", a.v("title"))
+		t := a.s("title")
+		body.Title = &t
 	}
 	if a.b("pin") {
-		body.Set("pinned", true)
+		body.Pinned = true
 	}
-	r, raw, err := g.sending("POST", "/api/v3/threads/"+a.s("thread")+"/documents/"+a.s("replaces")+"/version", body)
+	var r documentItem
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+a.s("thread")+"/documents/"+a.s("replaces")+"/version", body, &r)
 	if err != nil {
 		var ra *api.Refusal
 		if errors.As(err, &ra) && ra.Code == 404 {
@@ -135,31 +164,28 @@ func (g *Operations) replace(a A, text *string) (Output, error) {
 		}
 		return Output{}, err
 	}
-	output := "ok document #" + s(r.Get("id")) + " v" + s(r.Get("version")) + pinMark(r) + " · thread " + a.s("thread")
-	if pyjson.Truthy(r.Get("unchanged")) {
+	output := "ok document #" + r.ID.String() + " v" + r.Version.String() + pinMarkText(r.ArchivedAt.String(), r.PinnedAt.String()) + " · thread " + a.s("thread")
+	if r.Unchanged {
 		return Output{Text: output + " · unchanged (same title, same text: nothing written)", Raw: raw}, nil
 	}
-	switch s(pyjson.Or(r.Get("audience"), "")) {
+	switch r.Audience.String() {
 	case "human":
-		output += " (" + humanName(r) + " will see it modified)"
+		output += " (" + humanName(toPyJSONObject(&r)) + " will see it modified)"
 	case "agents":
 		output += " (agent note)"
 	}
 	return Output{Text: output, Raw: raw}, nil
 }
 
-// versionMark: "· v3" when the document is at version `since` or later (a
+// versionMarkVal: "· v3" when the document is at version `since` or later (a
 // list does not say v1, reading a document does); nothing without a version
 // (an older server).
-func versionMark(d *pyjson.Object, since int) string {
-	if d == nil {
-		return ""
-	}
-	n, ok := pyjson.IntValue(d.Get("version"))
+func versionMarkVal(v strictInt, since int) string {
+	n, ok := v.Int()
 	if !ok || n < since {
 		return ""
 	}
-	return " · v" + s(n)
+	return " · v" + strconv.Itoa(n)
 }
 
 // -- display --
@@ -167,7 +193,7 @@ func versionMark(d *pyjson.Object, since int) string {
 // large: "· large" when the send is displayed large in the thread;
 // nothing for inline, the ordinary display.
 func large(v any) string {
-	if s(pyjson.Or(v, "")) == "large" {
+	if s(v) == "large" {
 		return " · large"
 	}
 	return ""
@@ -176,30 +202,32 @@ func large(v any) string {
 // display: the agent's default, read (without a value) or set.
 func (g *Operations) display(a A, _ *string) (Output, error) {
 	if a.v("value") == nil {
-		r, raw, err := g.get("/api/v3/me/display")
+		var r displayResp
+		raw, err := g.getTyped("/api/v3/me/display", &r)
 		if err != nil {
 			return Output{}, err
 		}
-		return Output{Text: "default display: " + s(r.Get("display")), Raw: raw}, nil
+		return Output{Text: "default display: " + r.Display.String(), Raw: raw}, nil
 	}
-	r, raw, err := g.sending("PUT", "/api/v3/me/display", pyjson.O("display", a.v("value")))
+	var r displayResp
+	raw, err := g.sendTyped("PUT", "/api/v3/me/display", displayRequest{Display: a.s("value")}, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok default display: " + s(r.Get("display")), Raw: raw}, nil
+	return Output{Text: "ok default display: " + r.Display.String(), Raw: raw}, nil
 }
 
-// archiveMark: "(archived)" when the list carries a date.
-func archiveMark(d *pyjson.Object) string {
-	if d != nil && pyjson.Truthy(d.Get("archived_at")) {
+// archiveMarkText: "(archived)" when the list carries a date.
+func archiveMarkText(archivedAt string) string {
+	if archivedAt != "" {
 		return " (archived)"
 	}
 	return ""
 }
 
-// pinMark: "· 📌 pinned" when the document is live and pinned.
-func pinMark(d *pyjson.Object) string {
-	if d != nil && !pyjson.Truthy(d.Get("archived_at")) && pyjson.Truthy(d.Get("pinned_at")) {
+// pinMarkText: "· 📌 pinned" when the document is live and pinned.
+func pinMarkText(archivedAt, pinnedAt string) string {
+	if archivedAt == "" && pinnedAt != "" {
 		return " · 📌 pinned"
 	}
 	return ""
@@ -228,16 +256,17 @@ func (g *Operations) restoreDoc(a A, _ *string) (Output, error) {
 
 func (g *Operations) setArchive(a A, action string) (Output, error) {
 	path := archivePath(a)
-	before, _, err := g.get(path)
+	var before documentItem
+	if _, err := g.getTyped(path, &before); err != nil {
+		return Output{}, err
+	}
+	already := before.ArchivedAt.String() != ""
+	var r documentItem
+	raw, err := g.sendTyped("POST", path+"/"+routeAction[action], nil, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	already := pyjson.Truthy(before.Get("archived_at"))
-	r, raw, err := g.sending("POST", path+"/"+routeAction[action], nil)
-	if err != nil {
-		return Output{}, err
-	}
-	title := OneLine(r.Get("title"), 100)
+	title := OneLine(r.Title.String(), 100)
 	switch {
 	case action == "archiver" && already:
 		return Output{Text: "already archived", Raw: raw}, nil
@@ -274,16 +303,17 @@ func (g *Operations) unpinDoc(a A, _ *string) (Output, error) {
 
 func (g *Operations) setPin(a A, action string) (Output, error) {
 	path := archivePath(a)
-	before, _, err := g.get(path)
+	var before documentItem
+	if _, err := g.getTyped(path, &before); err != nil {
+		return Output{}, err
+	}
+	already := before.PinnedAt.String() != ""
+	var r documentItem
+	raw, err := g.sendTyped("POST", path+"/"+routeAction[action], nil, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	already := pyjson.Truthy(before.Get("pinned_at"))
-	r, raw, err := g.sending("POST", path+"/"+routeAction[action], nil)
-	if err != nil {
-		return Output{}, err
-	}
-	title := OneLine(r.Get("title"), 100)
+	title := OneLine(r.Title.String(), 100)
 	switch {
 	case action == "epingler" && already:
 		return Output{Text: "already pinned", Raw: raw}, nil
