@@ -3,21 +3,21 @@
 // network).
 //
 // COMMAND (from the repository root):
-//   node tests/front/raccourcis.test.mjs
+//   node tests/front/composer/composer-shortcuts.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
+const dossier = '../../../web/js/composer/';
 let R;
 try {
   R = await import(fileURLToPath(new URL(dossier + 'shortcuts-pure.js', import.meta.url)));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+} catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { echecs += 1; console.error(`FAIL: ${nom}\n  ${e.message}`); }
 }
 
 const P = (id, title, content = 'corps ' + id) => ({ id, title, content });
@@ -34,20 +34,20 @@ cas('with presets: presets in received order, "+" last', () => {
   assert.deepEqual(r.filter((x) => x.type === 'preset').map((x) => x.libelle), ['Point', 'Bloqué ?', 'Merci']);
 });
 
-cas('un preset envoie son contenu, pas son titre', () => {
+cas('a preset sends its content, not its title', () => {
   const r = R.shortcutRow([P(7, 'Point', 'Fais-moi un point précis')]);
   assert.equal(r[0].contenu, 'Fais-moi un point précis');
   assert.equal(r[0].id, 7);
 });
 
-cas('entrées inutilisables ignorées (titre ou contenu vide, non-objet, items absent)', () => {
+cas('unusable entries are ignored (empty title or content, non-object, missing items)', () => {
   const r = R.shortcutRow([P(1, '  '), P(2, 'ok', '   '), null, 'x', P(3, 'bon')]);
   assert.deepEqual(r.filter((x) => x.type === 'preset').map((x) => x.id), [3]);
   assert.deepEqual(R.shortcutRow(undefined).map((x) => x.type), ['plus']);
   assert.deepEqual(R.shortcutRow(null).map((x) => x.type), ['plus']);
 });
 
-cas('le titre est rogné, le contenu part tel quel', () => {
+cas('title is trimmed, content is sent as-is', () => {
   const r = R.shortcutRow([P(1, '  Point  ', '  texte \n')]);
   assert.equal(r[0].libelle, 'Point');
   assert.equal(r[0].contenu, '  texte \n');
@@ -59,7 +59,7 @@ cas('a preset with any custom title is preserved as a user preset', () => {
   assert.equal(r[0].libelle, 'Status check');
 });
 
-cas('signature : identique si rien n’a changé, change à la création, suppression, édition', () => {
+cas('signature: unchanged if nothing changed, changes on create, delete, or edit', () => {
   const a = [P(1, 'A'), P(2, 'B')];
   const s = R.rowSignature(R.shortcutRow(a));
   assert.equal(s, R.rowSignature(R.shortcutRow([P(1, 'A'), P(2, 'B')])));
@@ -69,17 +69,17 @@ cas('signature : identique si rien n’a changé, change à la création, suppre
   assert.notEqual(s, R.rowSignature(R.shortcutRow([P(1, 'A', 'autre'), P(2, 'B')])));
 });
 
-cas('un raccourci n’efface jamais le brouillon de la zone d’écriture', () => {
+cas('a shortcut never clears the composer draft', () => {
   for (const it of R.shortcutRow([P(1, 'A')])) assert.equal(R.clearDraftAfter(it), false);
 });
 
-cas('le « Pour » choisi s’applique : valeur transmise telle quelle, vide = tous', () => {
+cas('selected "For" target applies: value passed as-is, empty = all', () => {
   assert.equal(R.shortcutFor('sess-1'), 'sess-1');
   assert.equal(R.shortcutFor(''), '');
   assert.equal(R.shortcutFor(undefined), '');
 });
 
-cas('le bus des presets : abonnés prévenus, désabonnement, un abonné qui échoue ne bloque pas', () => {
+cas('preset bus: subscribers notified, unsubscribe works, throwing subscriber does not block others', () => {
   const b = R.presetBus();
   const vus = [];
   const off = b.abonner((items) => vus.push(['a', items.length]));
@@ -92,7 +92,7 @@ cas('le bus des presets : abonnés prévenus, désabonnement, un abonné qui éc
   assert.deepEqual(vus, [['a', 1], ['c', 1], ['c', 0]]);
 });
 
-cas('lieu : chaque endroit ne montre que ses presets ; sans réglage, le fil', () => {
+cas('place: each location only shows its own presets; unset defaults to thread', () => {
   const l = [P(1, 'ancien'), { ...P(2, 'fil'), place: 'thread' }, { ...P(3, 'toi'), place: 'for_you' },
     { ...P(4, 'deux'), place: 'both' }, { ...P(5, 'inconnu'), place: 'x' }];
   assert.deepEqual(R.placePresets(l, 'thread').map((x) => x.id), [1, 2, 4, 5]);
@@ -100,5 +100,5 @@ cas('lieu : chaque endroit ne montre que ses presets ; sans réglage, le fil', (
   assert.deepEqual(R.shortcutRow(l).filter((x) => x.type === 'preset').map((x) => x.id), [1, 2, 4, 5]);
 });
 
-console.log(`${n - echecs}/${n} cas verts`);
+console.log(`${n - echecs}/${n} green cases`);
 if (echecs) process.exit(1);

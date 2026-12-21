@@ -8,7 +8,7 @@
 import { api, clear, errorBox, h, when } from './core/core.js';
 import { authorName, renderText } from './messages.js';
 import { archivedDocumentMessage } from './documents-pure.js';
-import { lengthWarning } from './composer.js';
+import { lengthWarning } from './composer/composer.js';
 import { ACK_MS, remarkPath, asksDecision, sendClears, followDraft, remarksLabel, remarkList, replaceBlock, mergeBlockRemark } from './decks-pure.js';
 import { tp } from './i18n/i18n-pure.js';
 import { quoteTooLong, messagesLabel, tooLongLabel, squeeze, remarkBody } from './decks-pure.js';

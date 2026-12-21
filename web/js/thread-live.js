@@ -24,7 +24,7 @@ import { peopleCard, readListening, updateGuestsOfThread, updateMarksListening }
 import { bubbleLabel, questionBubbles, stickAfterNewMessages } from './question-bubble-pure.js';
 import { followReactions } from './reactions.js';
 import { readHumanSecretsThread, setHumanSecretsThread, stateSecretEl } from './secret.js';
-import { classifyPollMessages } from './shortcuts-pure.js';
+import { classifyPollMessages } from './composer/shortcuts-pure.js';
 import { busy, current, threadId } from './shell/state.js';
 import { readPermissionsThread, setPermissionsThread } from './thread-permission.js';
 import { wakeupsSig } from './wakeups-pure.js';

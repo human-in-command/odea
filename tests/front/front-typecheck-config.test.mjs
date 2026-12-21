@@ -82,8 +82,8 @@ test('the progressive ratchet covers at least the sixty-six migrated pure module
     'web/js/question-bubble-pure.js',
     'web/js/network-filter-pure.js',
     'web/js/passkeys-pure.js',
-    'web/js/quote-pure.js',
-    'web/js/shortcuts-pure.js',
+    'web/js/composer/quote-pure.js',
+    'web/js/composer/shortcuts-pure.js',
     'web/js/one-to-one-thread-pure.js',
     'web/js/people-pure.js',
     'web/js/secret-pure.js',
@@ -96,7 +96,7 @@ test('the progressive ratchet covers at least the sixty-six migrated pure module
     'web/js/summary-flip-pure.js',
     'web/js/reactions-pure.js',
     'web/js/machines-view-pure.js',
-    'web/js/markdown-pure.js',
+    'web/js/composer/markdown-pure.js',
     'web/js/admin-console-pure.js',
   ];
   const filesFromRoot = config.files.map((f) => relative(ROOT, resolve(dirname(TSCONFIG), f)).replace(/\\/g, '/'));
