@@ -63,7 +63,7 @@ func TestSilentCancelHandoffOnSessionClosePG17(t *testing.T) {
 		AdminMeta:    sessRepo,
 		ThreadZDR:    sessRepo,
 	}, eph, clk, "test")
-	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
+	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)

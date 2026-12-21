@@ -3,12 +3,12 @@ package postgres
 import (
 	"context"
 
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ ports.ThreadInvitesDeliveryRepository = (*MessagingRepo)(nil)
+var _ messagingports.ThreadInvitesDeliveryRepository = (*MessagingRepo)(nil)
 
-func (r *MessagingRepo) ListPendingAgentInvites(ctx context.Context, threadID int64) ([]ports.RawAgentInvite, error) {
+func (r *MessagingRepo) ListPendingAgentInvites(ctx context.Context, threadID int64) ([]messagingports.RawAgentInvite, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT p.id, p.target_agent_id, a.name, a.agent_type, p.owner_user_id,
 			       COALESCE(NULLIF(u.display_name, ''), u.login),
@@ -25,9 +25,9 @@ func (r *MessagingRepo) ListPendingAgentInvites(ctx context.Context, threadID in
 	}
 	defer rows.Close()
 
-	var out []ports.RawAgentInvite
+	var out []messagingports.RawAgentInvite
 	for rows.Next() {
-		var row ports.RawAgentInvite
+		var row messagingports.RawAgentInvite
 		if err := rows.Scan(
 			&row.ID, &row.TargetAgentID, &row.TargetAgentName, &row.AgentType, &row.OwnerUserID,
 			&row.OwnerName, &row.ReqAgentID, &row.ReqH, &row.CreatedAt,
@@ -38,7 +38,7 @@ func (r *MessagingRepo) ListPendingAgentInvites(ctx context.Context, threadID in
 	return out, nil
 }
 
-func (r *MessagingRepo) ListPendingInvitations(ctx context.Context, threadID int64) ([]ports.RawInvitation, error) {
+func (r *MessagingRepo) ListPendingInvitations(ctx context.Context, threadID int64) ([]messagingports.RawInvitation, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT pi.id, pi.agent_id, a.name, a.agent_type, m.name, COALESCE(m.owner_user_id, 0),
 			       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
@@ -56,9 +56,9 @@ func (r *MessagingRepo) ListPendingInvitations(ctx context.Context, threadID int
 	}
 	defer rows.Close()
 
-	var out []ports.RawInvitation
+	var out []messagingports.RawInvitation
 	for rows.Next() {
-		var row ports.RawInvitation
+		var row messagingports.RawInvitation
 		if err := rows.Scan(&row.ID, &row.AgID, &row.AgName, &row.AgType, &row.MachName, &row.OwnerUID, &row.OwnerName, &row.CreatedAt, &row.ExpiresAt); err == nil {
 			out = append(out, row)
 		}
@@ -66,7 +66,7 @@ func (r *MessagingRepo) ListPendingInvitations(ctx context.Context, threadID int
 	return out, nil
 }
 
-func (r *MessagingRepo) ListRecentHumanMessages(ctx context.Context, threadID, userID int64) ([]ports.HumanMessageRef, error) {
+func (r *MessagingRepo) ListRecentHumanMessages(ctx context.Context, threadID, userID int64) ([]messagingports.HumanMessageRef, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT m.id, m.author_agent
 			FROM messages m
@@ -81,9 +81,9 @@ func (r *MessagingRepo) ListRecentHumanMessages(ctx context.Context, threadID, u
 	}
 	defer rows.Close()
 
-	var out []ports.HumanMessageRef
+	var out []messagingports.HumanMessageRef
 	for rows.Next() {
-		var row ports.HumanMessageRef
+		var row messagingports.HumanMessageRef
 		if err := rows.Scan(&row.ID, &row.AuthorAgent); err == nil {
 			out = append(out, row)
 		}
@@ -91,7 +91,7 @@ func (r *MessagingRepo) ListRecentHumanMessages(ctx context.Context, threadID, u
 	return out, nil
 }
 
-func (r *MessagingRepo) ListThreadReceipts(ctx context.Context, threadID, authorID int64) ([]ports.ReceiptRow, error) {
+func (r *MessagingRepo) ListThreadReceipts(ctx context.Context, threadID, authorID int64) ([]messagingports.ReceiptRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `SELECT r.received_upto, MIN(p.reads_from)
 					FROM thread_receipts r
 					JOIN sessions s ON s.id = r.session_id
@@ -106,9 +106,9 @@ func (r *MessagingRepo) ListThreadReceipts(ctx context.Context, threadID, author
 	}
 	defer rows.Close()
 
-	var out []ports.ReceiptRow
+	var out []messagingports.ReceiptRow
 	for rows.Next() {
-		var row ports.ReceiptRow
+		var row messagingports.ReceiptRow
 		if rows.Scan(&row.Upto, &row.ReadsFrom) == nil {
 			out = append(out, row)
 		}
@@ -116,7 +116,7 @@ func (r *MessagingRepo) ListThreadReceipts(ctx context.Context, threadID, author
 	return out, nil
 }
 
-func (r *MessagingRepo) ListRecipientBoxes(ctx context.Context, threadID, authorID int64) ([]ports.RecipientBoxRow, error) {
+func (r *MessagingRepo) ListRecipientBoxes(ctx context.Context, threadID, authorID int64) ([]messagingports.RecipientBoxRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `SELECT s.id, s.inbox_msg_cursor, MIN(p.reads_from)
 					FROM sessions s
 					JOIN agents a ON a.id = s.agent_id AND a.agent_type NOT IN ('human', 'humain')
@@ -130,9 +130,9 @@ func (r *MessagingRepo) ListRecipientBoxes(ctx context.Context, threadID, author
 	}
 	defer rows.Close()
 
-	var out []ports.RecipientBoxRow
+	var out []messagingports.RecipientBoxRow
 	for rows.Next() {
-		var row ports.RecipientBoxRow
+		var row messagingports.RecipientBoxRow
 		if rows.Scan(&row.SessionID, &row.BoxUpto, &row.ReadsFrom) == nil {
 			out = append(out, row)
 		}

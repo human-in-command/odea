@@ -57,12 +57,12 @@ type questionRemindJSON struct {
 }
 
 type requestActionJSON struct {
-	OK           bool                  `json:"ok"`
-	RequestID    int64                 `json:"request_id"`
-	ThreadID     int64                 `json:"thread_id"`
-	Taken        bool                  `json:"taken"`
-	Announcement *announcementResponse `json:"announcement"`
-	TakeID       *int64                `json:"take_id,omitempty"`
+	OK           bool                        `json:"ok"`
+	RequestID    int64                       `json:"request_id"`
+	ThreadID     int64                       `json:"thread_id"`
+	Taken        bool                        `json:"taken"`
+	Announcement *httpx.AnnouncementResponse `json:"announcement"`
+	TakeID       *int64                      `json:"take_id,omitempty"`
 }
 
 func (rt *Router) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request) {
@@ -204,8 +204,8 @@ func (rt *Router) handleUIRequestAction(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	var ann *announcementResponse
-	if a, ok := rt.buildAnnouncementMap(r.Context(), actor, []int64{reqID})[reqID]; ok {
+	var ann *httpx.AnnouncementResponse
+	if a, ok := rt.messagingHandler.BuildAnnouncementMap(r.Context(), actor, []int64{reqID})[reqID]; ok {
 		ann = &a
 	}
 	payload := requestActionJSON{

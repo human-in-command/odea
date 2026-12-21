@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	messagingapp "odea/server/internal/app/messaging"
+	messagingports "odea/server/internal/ports/messaging"
 	"slices"
 	"testing"
 
@@ -93,19 +95,22 @@ func (r *remarkMaskStubContentRepo) EnsureHumanAgent(_ context.Context, _ int64,
 }
 
 type remarkMaskStubMsgRepo struct {
-	ports.MessagingRepository
+	messagingports.ThreadReadRepository
+	messagingports.UIMessagePostRepository
+	messagingports.ThreadIdentityLookupRepository
+	ports.PublicAgentNameResolver
 }
 
-func (r *remarkMaskStubMsgRepo) LoadVisibleThread(_ context.Context, threadID, _ int64) (ports.VisibleThreadMeta, error) {
-	return ports.VisibleThreadMeta{ID: threadID, State: "open"}, nil
+func (r *remarkMaskStubMsgRepo) LoadVisibleThread(_ context.Context, threadID, _ int64) (messagingports.VisibleThreadMeta, error) {
+	return messagingports.VisibleThreadMeta{ID: threadID, State: "open"}, nil
 }
 
 func (r *remarkMaskStubMsgRepo) GetUserDisplayName(_ context.Context, _ int64) (string, error) {
 	return "Alice", nil
 }
 
-func (r *remarkMaskStubMsgRepo) ListAgentIdentityRows(_ context.Context, _ []int64) ([]ports.AgentIdentityRaw, error) {
-	return []ports.AgentIdentityRaw{
+func (r *remarkMaskStubMsgRepo) ListAgentIdentityRows(_ context.Context, _ []int64) ([]messagingports.AgentIdentityRaw, error) {
+	return []messagingports.AgentIdentityRaw{
 		{
 			AgentID:          99,
 			Name:             "secret-agent",
@@ -167,7 +172,7 @@ func TestHandleRemarkResolutionMasksForeignAuthor(t *testing.T) {
 	rt := &Router{deps: Dependencies{
 		Logger:    logger,
 		Clock:     clk,
-		Messaging: app.NewMessagingService(nil, &remarkMaskStubMsgRepo{}, nil, nil, clk),
+		Messaging: newRemarkMaskMessagingService(&remarkMaskStubMsgRepo{}, clk),
 		Content:   contentSvc,
 		UI:        app.NewUIService(&remarkMaskStubUIRepo{}, clk, "test"),
 	}}
@@ -257,4 +262,13 @@ func TestAuthMiddlewareSignedAttachmentDownloadRespectsExplicitHeaders(t *testin
 	if rec2.Code != http.StatusUnauthorized || machRepo.machineCalls == 0 {
 		t.Fatalf("explicit invalid X-Odea-Token must be rejected with 401, got code=%d machineCalls=%d", rec2.Code, machRepo.machineCalls)
 	}
+}
+
+func newRemarkMaskMessagingService(repo *remarkMaskStubMsgRepo, clk ports.Clock) *messagingapp.Service {
+	return messagingapp.NewService(nil, messagingapp.Stores{
+		ThreadRead:       repo,
+		UIMessagePost:    repo,
+		ThreadIdentities: repo,
+		PublicAgentNames: repo,
+	}, nil, nil, clk)
 }

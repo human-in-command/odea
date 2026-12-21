@@ -11,15 +11,32 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 	"time"
 )
 
-// MessagingRepo implements ports.MessagingRepository backed by PostgreSQL.
+// MessagingRepo implements the messaging domain port interfaces backed by PostgreSQL.
 type MessagingRepo struct {
 	pool *pgxpool.Pool
 }
 
-var _ ports.MessagingRepository = (*MessagingRepo)(nil)
+var (
+	_ messagingports.TeamScopeRepository         = (*MessagingRepo)(nil)
+	_ messagingports.AvailabilityRepository      = (*MessagingRepo)(nil)
+	_ messagingports.AgentLookupRepository       = (*MessagingRepo)(nil)
+	_ messagingports.InvitationRepository        = (*MessagingRepo)(nil)
+	_ messagingports.ThreadRepository            = (*MessagingRepo)(nil)
+	_ messagingports.ParticipantRepository       = (*MessagingRepo)(nil)
+	_ messagingports.MessageRepository           = (*MessagingRepo)(nil)
+	_ messagingports.RequestRepository           = (*MessagingRepo)(nil)
+	_ messagingports.AnnouncementRepository      = (*MessagingRepo)(nil)
+	_ messagingports.ReactionRepository          = (*MessagingRepo)(nil)
+	_ messagingports.WakeupRepository            = (*MessagingRepo)(nil)
+	_ messagingports.ReceiptDeliveryRepository   = (*MessagingRepo)(nil)
+	_ messagingports.GovernanceConductRepository = (*MessagingRepo)(nil)
+	_ ports.PublicAgentNameResolver              = (*MessagingRepo)(nil)
+	_ ports.ThreadZDRRepository                  = (*MessagingRepo)(nil)
+)
 
 // NewMessagingRepo creates a MessagingRepo bound to pool.
 func NewMessagingRepo(pool *pgxpool.Pool) *MessagingRepo {

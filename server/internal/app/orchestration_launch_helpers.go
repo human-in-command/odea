@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	messagingapp "odea/server/internal/app/messaging"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -274,7 +275,7 @@ func (s *OrchestrationService) launchCreateTargetThread(ctx context.Context, act
 }
 
 func (s *OrchestrationService) launchCreateThreadWithParticipants(ctx context.Context, actor domain.Actor, in LaunchSessionInput, subject string) (int64, []domain.AttachedDocSummary, error) {
-	created, err := s.messaging.CreateThread(ctx, actor, CreateThreadInput{
+	created, err := s.messaging.CreateThread(ctx, actor, messagingapp.CreateThreadInput{
 		Subject:      subject,
 		Goal:         in.NewThread.Goal,
 		Participants: in.NewThread.Participants,

@@ -3,12 +3,12 @@ package postgres
 import (
 	"context"
 
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ ports.ThreadViewRepository = (*MessagingRepo)(nil)
+var _ messagingports.ThreadViewRepository = (*MessagingRepo)(nil)
 
-func (r *MessagingRepo) ListAnnouncementsForMessages(ctx context.Context, msgIDs []int64) ([]ports.AnnouncementRow, error) {
+func (r *MessagingRepo) ListAnnouncementsForMessages(ctx context.Context, msgIDs []int64) ([]messagingports.AnnouncementRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT a.message_id, a.team_id, COALESCE(t.name, ''),
 		       at.agent_id, at.session_id, at.taken_at
@@ -21,9 +21,9 @@ func (r *MessagingRepo) ListAnnouncementsForMessages(ctx context.Context, msgIDs
 		return nil, err
 	}
 	defer rows.Close()
-	var out []ports.AnnouncementRow
+	var out []messagingports.AnnouncementRow
 	for rows.Next() {
-		var row ports.AnnouncementRow
+		var row messagingports.AnnouncementRow
 		if err := rows.Scan(&row.MsgID, &row.TeamID, &row.TeamName, &row.TakenByAgent, &row.TakenBySession, &row.TakenAt); err == nil {
 			out = append(out, row)
 		}
@@ -31,8 +31,8 @@ func (r *MessagingRepo) ListAnnouncementsForMessages(ctx context.Context, msgIDs
 	return out, nil
 }
 
-func (r *MessagingRepo) LookupThreadTeams(ctx context.Context, teamIDs []int64) (map[int64]ports.ThreadTeamMeta, error) {
-	teams := make(map[int64]ports.ThreadTeamMeta)
+func (r *MessagingRepo) LookupThreadTeams(ctx context.Context, teamIDs []int64) (map[int64]messagingports.ThreadTeamMeta, error) {
+	teams := make(map[int64]messagingports.ThreadTeamMeta)
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT t.id, t.name, t.organization_id, COALESCE(o.name, '')
 		FROM teams t
@@ -44,7 +44,7 @@ func (r *MessagingRepo) LookupThreadTeams(ctx context.Context, teamIDs []int64) 
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var m ports.ThreadTeamMeta
+		var m messagingports.ThreadTeamMeta
 		if err := rows.Scan(&m.ID, &m.Name, &m.OrgID, &m.OrgName); err == nil {
 			m.ContextTags = []string{}
 			teams[m.ID] = m
@@ -99,7 +99,7 @@ func (r *MessagingRepo) ListThreadSessionNames(ctx context.Context, threadID int
 	return names, nil
 }
 
-func (r *MessagingRepo) ListThreadWakeupsRaw(ctx context.Context, threadID int64) ([]ports.RawThreadWakeup, error) {
+func (r *MessagingRepo) ListThreadWakeupsRaw(ctx context.Context, threadID int64) ([]messagingports.RawThreadWakeup, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT w.number, w.thread_id, w.body, w.state, w.first_fire_at,
 			       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at, w.fire_count,
@@ -127,9 +127,9 @@ func (r *MessagingRepo) ListThreadWakeupsRaw(ctx context.Context, threadID int64
 		return nil, err
 	}
 	defer rows.Close()
-	var out []ports.RawThreadWakeup
+	var out []messagingports.RawThreadWakeup
 	for rows.Next() {
-		var rw ports.RawThreadWakeup
+		var rw messagingports.RawThreadWakeup
 		if err := rows.Scan(
 			&rw.Number, &rw.ThreadID, &rw.Body, &rw.State, &rw.FirstAt,
 			&rw.IntervalSec, &rw.Days, &rw.EndsAt, &rw.NextAt, &rw.FireCount,

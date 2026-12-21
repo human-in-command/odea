@@ -12,6 +12,7 @@ import (
 	"odea/server/internal/domain"
 	authports "odea/server/internal/ports/auth"
 	machinesports "odea/server/internal/ports/machines"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
 // AuthRepo implements the auth domain port interfaces backed by PostgreSQL.
@@ -20,10 +21,11 @@ type AuthRepo struct {
 }
 
 var (
-	_ authports.Users          = (*AuthRepo)(nil)
-	_ authports.Sessions       = (*AuthRepo)(nil)
-	_ authports.EmailAuth      = (*AuthRepo)(nil)
-	_ machinesports.UserLookup = (*AuthRepo)(nil)
+	_ authports.Users           = (*AuthRepo)(nil)
+	_ authports.Sessions        = (*AuthRepo)(nil)
+	_ authports.EmailAuth       = (*AuthRepo)(nil)
+	_ machinesports.UserLookup  = (*AuthRepo)(nil)
+	_ messagingports.UserLookup = (*AuthRepo)(nil)
 )
 
 // NewAuthRepo creates an AuthRepo bound to pool.

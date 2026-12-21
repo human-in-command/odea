@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +43,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 	bus := &recordingEventBus{}
 	objects := newMemObjectStore()
 
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)

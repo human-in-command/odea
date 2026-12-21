@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -98,7 +99,7 @@ type threadCardData struct {
 	wakeups  map[int64]forYouNextWakeup
 	lastVis  map[int64]lastVisibleMessage
 	excerpts map[int64][]forYouExcerpt
-	working  map[int64]threadWorkingState
+	working  map[int64]messaginghttp.ThreadWorkingState
 }
 
 func (rt *Router) loadThreadCardData(ctx context.Context, actor domain.Actor, ids []int64) threadCardData {
@@ -106,7 +107,7 @@ func (rt *Router) loadThreadCardData(ctx context.Context, actor domain.Actor, id
 		wakeups:  make(map[int64]forYouNextWakeup, len(ids)),
 		lastVis:  make(map[int64]lastVisibleMessage, len(ids)),
 		excerpts: make(map[int64][]forYouExcerpt, len(ids)),
-		working:  rt.computeThreadsWorkingState(ctx, actor.UserID, ids, false),
+		working:  rt.messagingHandler.ComputeThreadsWorkingState(ctx, actor.UserID, ids, false),
 	}
 	if len(ids) == 0 {
 		return d
@@ -142,7 +143,7 @@ func threadCardOf(row ports.UIForYouOpenThreadRow, d threadCardData) forYouThrea
 	}
 	if lv, ok := d.lastVis[row.ID]; ok {
 		card.LastVisibleMessageID = lv.id
-		card.LastMessageKind = nullableMessageKindPtr(string(lv.kind))
+		card.LastMessageKind = messaginghttp.NullableMessageKindPtr(string(lv.kind))
 		card.LastMessageAuthor = lv.author
 		card.LastMessageSilent = row.LastMessageID > 0 && lv.id > 0 && row.LastMessageID > lv.id
 	}

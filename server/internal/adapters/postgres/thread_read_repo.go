@@ -8,13 +8,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ ports.ThreadReadRepository = (*MessagingRepo)(nil)
+var _ messagingports.ThreadReadRepository = (*MessagingRepo)(nil)
 
-func (r *MessagingRepo) LoadVisibleThread(ctx context.Context, threadID, viewerUserID int64) (ports.VisibleThreadMeta, error) {
-	var m ports.VisibleThreadMeta
+func (r *MessagingRepo) LoadVisibleThread(ctx context.Context, threadID, viewerUserID int64) (messagingports.VisibleThreadMeta, error) {
+	var m messagingports.VisibleThreadMeta
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT t.id, t.subject, t.goal, t.state, t.scope, t.owner_user_id,
 		       t.team_id, t.team_visibility, t.access, t.created_by
@@ -27,9 +27,9 @@ func (r *MessagingRepo) LoadVisibleThread(ctx context.Context, threadID, viewerU
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.VisibleThreadMeta{}, domain.ErrNotFound
+			return messagingports.VisibleThreadMeta{}, domain.ErrNotFound
 		}
-		return ports.VisibleThreadMeta{}, fmt.Errorf("load thread %d: %w", threadID, err)
+		return messagingports.VisibleThreadMeta{}, fmt.Errorf("load thread %d: %w", threadID, err)
 	}
 	return m, nil
 }

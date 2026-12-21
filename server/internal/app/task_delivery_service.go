@@ -38,7 +38,7 @@ func (s *OrchestrationService) DeliverTask(ctx context.Context, actor domain.Act
 			"Provide X-Odea-Session alongside X-Odea-Token.",
 		)
 	}
-	if s.sessions == nil || s.messaging == nil || s.messaging.repo == nil {
+	if s.sessions == nil || !s.messaging.IsConfigured() {
 		return DeliverTaskResult{}, fmt.Errorf("deliver task: orchestration service dependencies not wired")
 	}
 
@@ -98,15 +98,8 @@ func (s *OrchestrationService) DeliverTask(ctx context.Context, actor domain.Act
 		}
 	}
 	if targetThreadID <= 0 {
-		if threads, _, listErr := s.messaging.repo.ListThreads(ctx, domain.ThreadFilter{
-			OwnerUserID:          actor.UserID,
-			AgentID:              actor.AgentID,
-			ParticipantSessionID: actor.SessionID,
-			ParticipantOnly:      true,
-			State:                domain.ThreadStateOpen,
-			Limit:                2,
-		}); listErr == nil && len(threads) == 1 {
-			targetThreadID = threads[0].ID
+		if tid, ok := s.messaging.ResolveSoleOpenParticipantThread(ctx, actor); ok {
+			targetThreadID = tid
 		}
 	}
 	if targetThreadID <= 0 {
@@ -117,7 +110,7 @@ func (s *OrchestrationService) DeliverTask(ctx context.Context, actor domain.Act
 		)
 	}
 
-	th, err := s.messaging.repo.GetThread(ctx, targetThreadID)
+	th, err := s.messaging.LoadThread(ctx, targetThreadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return DeliverTaskResult{}, domain.NotFound(
@@ -149,7 +142,7 @@ func (s *OrchestrationService) DeliverTask(ctx context.Context, actor domain.Act
 			"Target a thread you participate in.",
 		)
 	}
-	partsCheck, err := s.messaging.repo.ListParticipants(ctx, th.ID)
+	partsCheck, err := s.messaging.ListThreadParticipants(ctx, th.ID)
 	if err != nil {
 		return DeliverTaskResult{}, err
 	}
@@ -179,7 +172,7 @@ func (s *OrchestrationService) DeliverTask(ctx context.Context, actor domain.Act
 		notifyUsers []int64
 	)
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		msg, txErr := s.messaging.repo.CreateMessage(txCtx, domain.Message{
+		msg, mach, users, txErr := s.messaging.PostTaskDeliveryMessageInTx(txCtx, th, domain.Message{
 			ThreadID:      th.ID,
 			OwnerUserID:   th.OwnerUserID,
 			TeamID:        th.TeamID,
@@ -190,18 +183,12 @@ func (s *OrchestrationService) DeliverTask(ctx context.Context, actor domain.Act
 			Summary:       summary,
 			EventData:     eventData,
 			CreatedAt:     now,
-		})
+		}, now)
 		if txErr != nil {
 			return txErr
 		}
-		if txErr = s.messaging.repo.UpdateThreadLastActivity(txCtx, th.ID, &msg.ID, now); txErr != nil {
-			return txErr
-		}
-		parts, txErr := s.messaging.repo.ListParticipants(txCtx, th.ID)
-		if txErr != nil {
-			return txErr
-		}
-		notifyMach, notifyUsers = collectAudience(th, parts)
+		notifyMach = mach
+		notifyUsers = users
 		created = msg
 		return nil
 	})
@@ -209,7 +196,7 @@ func (s *OrchestrationService) DeliverTask(ctx context.Context, actor domain.Act
 		return DeliverTaskResult{}, err
 	}
 
-	s.messaging.publishThreadEvent(ctx, th, notifyMach, notifyUsers, "message_created", map[string]any{
+	s.messaging.PublishThreadEvent(ctx, th, notifyMach, notifyUsers, "message_created", map[string]any{
 		"thread_id":  th.ID,
 		"message_id": created.ID,
 		"kind":       created.Kind,

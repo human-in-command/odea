@@ -2,11 +2,9 @@ package httpapi
 
 import (
 	"encoding/json"
-	"testing"
-
-	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
+	"testing"
 )
 
 func TestSrvAnyLotH1WireParity(t *testing.T) {
@@ -66,22 +64,6 @@ func TestSrvAnyLotH1WireParity(t *testing.T) {
 		base.WakeMode = domain.WakeMode("legacy_wake")
 		assertFrozenWire(t, "unknown", base,
 			`{"session_id":10,"code":"s10","role":null,"name":"","presence":null,"presence_note":null,"metrics":null,"model":null,"effort":null,"level":null,"requested_level":null,"in_turn":null,"warning_code":null,"agent_handle":"","agent_name":"","owner_display_name":"","is_mine":false,"repo":"","agent_type":"","color_slot":0,"color_hex":null,"liaisons":null,"state":"legacy_state","answer":null,"hibernated":false,"hibernated_at":null,"delivery_blocked":null,"waiting":null,"started_at":"","ended_at":null,"wake_mode":"legacy_wake","last_pulse_at":null,"waiting_until":null,"last_seen_at":"","messages":0,"recent":0,"threads":null,"handed_off":0,"chain":"","handoff_codes":null,"spaces":null,"all_spaces":false}`)
-	})
-
-	t.Run("threadDetailParticipantResponse preserves state including nil, empty, and unknown", func(t *testing.T) {
-		assertFrozenWire(t, "will_not_answer", threadDetailParticipantResponse{
-			Role:  domain.ParticipantRoleMember,
-			State: httpx.PtrOf(domain.SessionState(domain.SessionStateWillNotAnswer)),
-		}, `{"activity":null,"added_by":null,"agent_type":"","answer":null,"capabilities":null,"effort":null,"handle":null,"handoff":null,"hibernated":false,"in_turn":null,"is_mine":false,"joined_at":"","launch":null,"level":null,"machine":null,"metrics":null,"model":null,"name":"","presence":null,"presence_at":null,"presence_note":null,"reads_from":0,"repo":null,"requested_level":null,"role":"member","session_code":null,"session_ended_at":null,"session_id":null,"session_role":null,"state":"will_not_answer","takeover_of":null,"warning_code":null}`)
-
-		assertFrozenWire(t, "nil", threadDetailParticipantResponse{
-			Role: domain.ParticipantRoleMember,
-		}, `{"activity":null,"added_by":null,"agent_type":"","answer":null,"capabilities":null,"effort":null,"handle":null,"handoff":null,"hibernated":false,"in_turn":null,"is_mine":false,"joined_at":"","launch":null,"level":null,"machine":null,"metrics":null,"model":null,"name":"","presence":null,"presence_at":null,"presence_note":null,"reads_from":0,"repo":null,"requested_level":null,"role":"member","session_code":null,"session_ended_at":null,"session_id":null,"session_role":null,"state":null,"takeover_of":null,"warning_code":null}`)
-
-		assertFrozenWire(t, "unknown", threadDetailParticipantResponse{
-			Role:  domain.ParticipantRoleMember,
-			State: httpx.PtrOf(domain.SessionState("legacy_state")),
-		}, `{"activity":null,"added_by":null,"agent_type":"","answer":null,"capabilities":null,"effort":null,"handle":null,"handoff":null,"hibernated":false,"in_turn":null,"is_mine":false,"joined_at":"","launch":null,"level":null,"machine":null,"metrics":null,"model":null,"name":"","presence":null,"presence_at":null,"presence_note":null,"reads_from":0,"repo":null,"requested_level":null,"role":"member","session_code":null,"session_ended_at":null,"session_id":null,"session_role":null,"state":"legacy_state","takeover_of":null,"warning_code":null}`)
 	})
 
 	t.Run("InstallationEnrollResponse and uiNetworkMachine preserve kind including empty and unknown", func(t *testing.T) {

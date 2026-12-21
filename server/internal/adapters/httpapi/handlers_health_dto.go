@@ -12,6 +12,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	incidentshttp "odea/server/internal/adapters/httpapi/incidents"
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
+	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
 	sessionhttp "odea/server/internal/adapters/httpapi/session"
 	"odea/server/internal/app"
@@ -32,6 +33,7 @@ type Router struct {
 	ipLimiter         *httpx.IPRateLimiter
 	machinesHandler   *machineshttp.Handler
 	contentHandler    *contenthttp.Handler
+	messagingHandler  *messaginghttp.Handler
 	healthWriteMu     sync.Mutex
 	healthWriteAt     time.Time
 	healthWriteOK     bool
@@ -204,7 +206,7 @@ func (rt *Router) registerRoutes() {
 		ListSessionProjectRows:            listSessionProjectRows,
 		FilterReadableThreadIDs:           filterReadable,
 		CanSpawnToolOnMachine:             rt.canSpawnToolOnMachine,
-		VisibleWorkingThreads:             rt.visibleWorkingThreadsJSON,
+		VisibleWorkingThreads:             rt.messagingHandler.VisibleWorkingThreadsJSON,
 		BuildAutoHandoffPayload:           rt.buildAutoHandoffPayload,
 		GetOwnerCreditAndSuspensionStates: getOwnerCreditStates,
 		PulseForeignSessionsVisible:       rt.pulseForeignSessionsVisible,
@@ -251,7 +253,7 @@ func (rt *Router) registerRoutes() {
 	rt.registerUIRoutes()
 	rt.registerUIActionRoutes()
 	rt.registerObjectActionRoutes()
-	rt.registerThreadEntryMandateRoutes()
+	rt.messagingHandler.RegisterThreadEntryMandateRoutes(rt.mux)
 	rt.registerUIOrgAndAvailabilityRoutes(rt.mux)
 	incidentshttp.Register(rt.mux, rt.deps.Incidents, rt.deps.Clock, rt.deps.Logger)
 	rt.registerCommandUsageRoutes()

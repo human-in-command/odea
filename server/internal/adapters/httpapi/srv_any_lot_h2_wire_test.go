@@ -2,12 +2,11 @@ package httpapi
 
 import (
 	"encoding/json"
-	"testing"
-	"time"
-
 	"odea/server/internal/adapters/httpapi/httpx"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
 	"odea/server/internal/domain"
+	"testing"
+	"time"
 )
 
 func TestSrvAnyLotH2WireParity(t *testing.T) {
@@ -58,45 +57,27 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 		}
 		assertRawParity(t, "forYouFactorChangeJSON", factor, oldFactor)
 
-		invite := invitePendingPayload{
-			Pending: true, PendingInvitation: true, Status: domain.InviteStatus("legacy_status"),
-			InviteID: 4, ThreadID: 5, Participant: pendingParticipantJSON{Name: "a", PublicNameSource: nil}, Message: "m",
-		}
-		oldInvite := struct {
-			Pending           bool                   `json:"pending"`
-			PendingInvitation bool                   `json:"pending_invitation"`
-			Status            string                 `json:"status"`
-			InviteID          int64                  `json:"invite_id"`
-			ThreadID          int64                  `json:"thread_id"`
-			Participant       pendingParticipantJSON `json:"participant"`
-			Message           string                 `json:"message"`
-		}{
-			Pending: true, PendingInvitation: true, Status: "legacy_status",
-			InviteID: 4, ThreadID: 5, Participant: pendingParticipantJSON{Name: "a", PublicNameSource: nil}, Message: "m",
-		}
-		assertRawParity(t, "invitePendingPayload", invite, oldInvite)
-
-		ann := announcementResponse{
+		ann := httpx.AnnouncementResponse{
 			Mine: false, State: domain.AnnouncementWireState("legacy_ann"),
 			TakenAt: nil, TakenBy: nil, TakenByAgent: nil, TakenBySession: nil,
-			Team: announcementTeamJSON{ID: 1, Name: "t"}, TeamID: 1,
+			Team: httpx.AnnouncementTeamJSON{ID: 1, Name: "t"}, TeamID: 1,
 		}
 		oldAnn := struct {
-			Mine           bool                 `json:"mine"`
-			State          string               `json:"state"`
-			TakenAt        *string              `json:"taken_at"`
-			TakenBy        announcementTakenBy  `json:"taken_by"`
-			TakenByAgent   *int64               `json:"taken_by_agent"`
-			TakenBySession *int64               `json:"taken_by_session"`
-			Team           announcementTeamJSON `json:"team"`
-			TeamID         int64                `json:"team_id"`
+			Mine           bool                       `json:"mine"`
+			State          string                     `json:"state"`
+			TakenAt        *string                    `json:"taken_at"`
+			TakenBy        httpx.AnnouncementTakenBy  `json:"taken_by"`
+			TakenByAgent   *int64                     `json:"taken_by_agent"`
+			TakenBySession *int64                     `json:"taken_by_session"`
+			Team           httpx.AnnouncementTeamJSON `json:"team"`
+			TeamID         int64                      `json:"team_id"`
 		}{
 			Mine: false, State: "legacy_ann", TakenAt: nil, TakenBy: nil,
-			TakenByAgent: nil, TakenBySession: nil, Team: announcementTeamJSON{ID: 1, Name: "t"}, TeamID: 1,
+			TakenByAgent: nil, TakenBySession: nil, Team: httpx.AnnouncementTeamJSON{ID: 1, Name: "t"}, TeamID: 1,
 		}
 		assertRawParity(t, "announcementResponse", ann, oldAnn)
 
-		gw := uiGatewayPresence{State: domain.GatewayPresenceState("legacy_gw"), SinceS: nil, PaceS: nil, ReadUpto: 10}
+		gw := httpx.UIGatewayPresence{State: domain.GatewayPresenceState("legacy_gw"), SinceS: nil, PaceS: nil, ReadUpto: 10}
 		oldGw := struct {
 			State    string `json:"state"`
 			SinceS   *int64 `json:"since_s"`

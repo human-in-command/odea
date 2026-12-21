@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"reflect"
 	"strings"
 	"testing"
@@ -22,7 +23,6 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/testpg"
 )
@@ -122,7 +122,7 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 	bus := &recordingEventBus{}
 	objects := newMemObjectStore()
 	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 
 	var userID, machineID, agentID, sessionID, threadID int64
 	if err := pool.QueryRow(ctx, `

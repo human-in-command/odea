@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 	"odea/shared/apiv3"
 	"strings"
 	"time"
@@ -366,7 +366,7 @@ func lostThreadTransition(ctx context.Context, q Querier, threadID int64, target
 	return domain.RefuseLostThreadTransition(current, target)
 }
 
-func (r *MessagingRepo) ApplyThreadGoal(ctx context.Context, in ports.ApplyThreadGoalInput) (int64, error) {
+func (r *MessagingRepo) ApplyThreadGoal(ctx context.Context, in messagingports.ApplyThreadGoalInput) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var reviewedByParam any
 	if rb := strings.TrimSpace(in.ReviewedBy); rb != "" {

@@ -302,7 +302,7 @@ func (s *OrchestrationService) loadAnnounceTurnSession(ctx context.Context, acto
 func (s *OrchestrationService) resolveAnnounceThread(ctx context.Context, sess domain.SessionDetail, messageIDs []int64) (domain.Thread, bool, error) {
 	var threadID int64
 	for _, mid := range messageIDs {
-		msg, err := s.messaging.repo.GetMessage(ctx, mid)
+		msg, err := s.messaging.LoadMessage(ctx, mid)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				return domain.Thread{}, false, domain.NotFound(
@@ -324,7 +324,7 @@ func (s *OrchestrationService) resolveAnnounceThread(ctx context.Context, sess d
 			)
 		}
 	}
-	th, err := s.messaging.repo.GetThread(ctx, threadID)
+	th, err := s.messaging.LoadThread(ctx, threadID)
 	if err != nil {
 		return domain.Thread{}, false, err
 	}
@@ -336,19 +336,11 @@ func (s *OrchestrationService) resolveAnnounceThread(ctx context.Context, sess d
 
 func (s *OrchestrationService) announceSessionParticipates(ctx context.Context, sess domain.SessionDetail, threadID int64) error {
 	// Verify that the session (or its agent) participates in the target thread.
-	sid := sess.ID
-	_, hasSessPart, err := s.messaging.repo.FindParticipant(ctx, threadID, sess.AgentID, &sid)
+	hasPart, err := s.messaging.HasParticipant(ctx, threadID, sess.AgentID, sess.ID)
 	if err != nil {
 		return err
 	}
-	hasAgentPart := false
-	if !hasSessPart {
-		_, hasAgentPart, err = s.messaging.repo.FindParticipant(ctx, threadID, sess.AgentID, nil)
-		if err != nil {
-			return err
-		}
-	}
-	if !hasSessPart && !hasAgentPart {
+	if !hasPart {
 		return domain.Forbidden(
 			apiv3.CodeNotParticipant,
 			fmt.Sprintf("Session %d is not a participant of thread %d.", sess.ID, threadID),
@@ -383,7 +375,7 @@ func (s *OrchestrationService) createAnnounceTurnWaitInTx(txCtx context.Context,
 		return 0, err
 	}
 	lineText := fmt.Sprintf("⏳ %s (%s) is busy with a turn — %d message(s) waiting for delivery.", sess.Handle(), sess.Code, len(messageIDs))
-	createdMsg, err := s.messaging.repo.CreateMessage(txCtx, domain.Message{
+	createdMsg, err := s.messaging.CreateMessageInTx(txCtx, domain.Message{
 		ThreadID:        th.ID,
 		OwnerUserID:     th.OwnerUserID,
 		TeamID:          th.TeamID,
@@ -452,7 +444,7 @@ func (s *OrchestrationService) MarkTurnWaitDelivered(ctx context.Context, actor 
 		}
 		if s.messaging != nil {
 			sid := sess.ID
-			_, added, err := s.messaging.repo.AddReaction(txCtx, domain.Reaction{
+			_, added, err := s.messaging.AddReactionInTx(txCtx, domain.Reaction{
 				MessageID: lineID,
 				ThreadID:  tw.ThreadID,
 				AgentID:   sess.AgentID,

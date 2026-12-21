@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"strings"
 	"sync"
 	"testing"
@@ -118,7 +119,7 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		AdminDetails:  machRepo,
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-secrets")
-	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, spyBus, clk)
+	msgSvc := testmessaging.New(tx, msgRepo, authRepo, spyBus, clk)
 	contentSvc := newTestContentService(tx, contentRepo, nil, clk, secretRing)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-secrets")
 

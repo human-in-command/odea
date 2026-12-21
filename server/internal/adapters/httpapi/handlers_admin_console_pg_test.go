@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 
@@ -64,7 +65,7 @@ func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 		AdminDetails:  machineRepo,
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test-admin-console")
-	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, bus, clk)
+	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
 	uiSvc := app.NewUIService(postgres.NewUIRepo(pool), clk, "test")
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{

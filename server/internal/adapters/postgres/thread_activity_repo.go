@@ -3,12 +3,12 @@ package postgres
 import (
 	"context"
 
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ ports.ThreadActivityRepository = (*MessagingRepo)(nil)
+var _ messagingports.ThreadActivityRepository = (*MessagingRepo)(nil)
 
-func (r *MessagingRepo) ListOpenActivitySessions(ctx context.Context, viewerUserID int64) ([]ports.OpenActivitySessionRow, error) {
+func (r *MessagingRepo) ListOpenActivitySessions(ctx context.Context, viewerUserID int64) ([]messagingports.OpenActivitySessionRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT s.id, s.agent_id, s.code, COALESCE(s.role, ''), a.name,
 		       COALESCE(NULLIF(a.repo, ''), 'aucun'),
@@ -25,9 +25,9 @@ func (r *MessagingRepo) ListOpenActivitySessions(ctx context.Context, viewerUser
 	}
 	defer rows.Close()
 
-	var out []ports.OpenActivitySessionRow
+	var out []messagingports.OpenActivitySessionRow
 	for rows.Next() {
-		var row ports.OpenActivitySessionRow
+		var row messagingports.OpenActivitySessionRow
 		if scanErr := rows.Scan(&row.ID, &row.AgentID, &row.Code, &row.Role, &row.AgentName, &row.Repo, &row.RelaunchOf); scanErr == nil {
 			out = append(out, row)
 		}
@@ -35,7 +35,7 @@ func (r *MessagingRepo) ListOpenActivitySessions(ctx context.Context, viewerUser
 	return out, nil
 }
 
-func (r *MessagingRepo) ListSpawnActionEdges(ctx context.Context, openSessionIDs []int64) ([]ports.SpawnActionEdgeRow, error) {
+func (r *MessagingRepo) ListSpawnActionEdges(ctx context.Context, openSessionIDs []int64) ([]messagingports.SpawnActionEdgeRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT requester_session_id,
 		       target_session_id,
@@ -63,9 +63,9 @@ func (r *MessagingRepo) ListSpawnActionEdges(ctx context.Context, openSessionIDs
 	}
 	defer rows.Close()
 
-	var out []ports.SpawnActionEdgeRow
+	var out []messagingports.SpawnActionEdgeRow
 	for rows.Next() {
-		var row ports.SpawnActionEdgeRow
+		var row messagingports.SpawnActionEdgeRow
 		if scanErr := rows.Scan(&row.RequesterSessionID, &row.TargetSessionID, &row.ResultSessionID, &row.OriginThreadID); scanErr == nil {
 			out = append(out, row)
 		}
@@ -73,7 +73,7 @@ func (r *MessagingRepo) ListSpawnActionEdges(ctx context.Context, openSessionIDs
 	return out, nil
 }
 
-func (r *MessagingRepo) ListRelevantThreadNodes(ctx context.Context, reqTIDs, openSessionIDs, openAgentIDs []int64) ([]ports.RelevantThreadNodeRow, error) {
+func (r *MessagingRepo) ListRelevantThreadNodes(ctx context.Context, reqTIDs, openSessionIDs, openAgentIDs []int64) ([]messagingports.RelevantThreadNodeRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		WITH RECURSIVE relevant_threads AS (
 		    SELECT t.id, t.refers_to
@@ -106,9 +106,9 @@ func (r *MessagingRepo) ListRelevantThreadNodes(ctx context.Context, reqTIDs, op
 	}
 	defer rows.Close()
 
-	var out []ports.RelevantThreadNodeRow
+	var out []messagingports.RelevantThreadNodeRow
 	for rows.Next() {
-		var row ports.RelevantThreadNodeRow
+		var row messagingports.RelevantThreadNodeRow
 		if scanErr := rows.Scan(&row.ThreadID, &row.RefersTo, &row.AgentID, &row.SessionID, &row.AgentType); scanErr != nil {
 			continue
 		}

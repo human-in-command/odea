@@ -2,9 +2,8 @@ package httpapi
 
 import (
 	"encoding/json"
-	"testing"
-
 	"odea/server/internal/adapters/httpapi/httpx"
+	"testing"
 )
 
 // TestAgentIdentityJSONWireShape pins how an agent shows to its owner, to
@@ -24,10 +23,10 @@ func TestAgentIdentityJSONWireShape(t *testing.T) {
 		"guest":       {AgentID: 15, Handle: "g@gateway", Name: "g", Machine: "gateway", AgentType: "guest", Repo: "aucun", OwnerUserID: 1},
 		"guest_for":   {AgentID: 15, Handle: "g@gateway", Name: "g", Machine: "gateway", AgentType: "guest", Repo: "aucun", OwnerUserID: 2},
 	}
-	got := map[string]*agentIdentityResponse{"bare": bareIdentity("h")}
+	got := map[string]*httpx.AgentIdentityResponse{"bare": httpx.BareIdentity("h")}
 	for n, r := range rows {
-		got[n+"_v0"] = agentIdentityToJSONForViewer(r, 0)
-		got[n+"_v1"] = agentIdentityToJSONForViewer(r, 1)
+		got[n+"_v0"] = httpx.AgentIdentityToJSONForViewer(r, 0)
+		got[n+"_v1"] = httpx.AgentIdentityToJSONForViewer(r, 1)
 	}
 	want := map[string]string{
 		"bare":           "{\"agent_type\":\"\",\"handle\":\"h\",\"machine\":\"\",\"name\":\"h\",\"repo\":\"aucun\",\"session_code\":null,\"session_id\":null,\"session_role\":null}",

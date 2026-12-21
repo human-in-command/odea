@@ -9,10 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"strings"
-	"testing"
-	"time"
-
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
@@ -20,7 +17,11 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testpg"
+	"strings"
+	"testing"
+	"time"
 )
 
 // TestGH16_HideFolderNameInPublicAgentNamesPG17 verifies owner vs. other-user
@@ -47,7 +48,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	bus := &recordingEventBus{}
 	objects := newMemObjectStore()
 
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
@@ -792,8 +793,8 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			}
 		}
 
-		// 5f. Foreign guest participant stays masked in participantToJSONWithIdentity.
-		guestJSON := participantToJSONWithIdentity(domain.ThreadParticipant{
+		// 5f. Foreign guest participant stays masked in httpx.ParticipantToJSONWithIdentity.
+		guestJSON := httpx.ParticipantToJSONWithIdentity(domain.ThreadParticipant{
 			ID:          99,
 			AgentID:     888,
 			AgentName:   "External Partner",

@@ -264,7 +264,7 @@ func TestHandoffForwardCursorsAndSpawnBriefDeliveryPostgres(t *testing.T) {
 
 	// JoinThread on an existing thread keeps reads_from = 0 for full history
 	// reading while seeding thread_receipts to max(id) to prevent push replay.
-	msgSvc := NewMessagingService(txMgr, msgRepo, nil, nil, clk)
+	msgSvc := newTestMessagingService(txMgr, msgRepo, nil, nil, clk)
 	joinerSess, err := sessRepo.CreateSession(ctx, domain.Session{
 		AgentID:    agentBID,
 		Code:       "j" + suffix[:4],

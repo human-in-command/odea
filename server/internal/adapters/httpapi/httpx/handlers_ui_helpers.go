@@ -3,6 +3,7 @@ package httpx
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -301,4 +302,46 @@ type DeckNewsJSON struct {
 	Modified int `json:"modified"`
 	Remarks  int `json:"remarks"`
 	Replies  int `json:"replies"`
+}
+
+func ParseOptionalInt(raw, field string) (int, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0, nil
+	}
+	v, err := strconv.Atoi(s)
+	if err != nil || v <= 0 {
+		return 0, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			fmt.Sprintf("Query parameter %q must be a positive integer.", field),
+			fmt.Sprintf("Provide a positive integer for %q.", field),
+			apiv3.FieldProblem{Name: field, Problem: "must be a positive integer"},
+		)
+	}
+	return v, nil
+}
+
+func ParseOptionalCursor(raw, field string) (int64, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0, nil
+	}
+	v, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || v < 0 {
+		return 0, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			fmt.Sprintf("Cursor %q must be a non-negative integer.", field),
+			fmt.Sprintf("Provide a valid cursor returned by a previous page for %q.", field),
+			apiv3.FieldProblem{Name: field, Problem: "must be a non-negative integer"},
+		)
+	}
+	return v, nil
+}
+
+func Int64Keys(set map[int64]struct{}) []int64 {
+	out := make([]int64, 0, len(set))
+	for id := range set {
+		out = append(out, id)
+	}
+	return out
 }

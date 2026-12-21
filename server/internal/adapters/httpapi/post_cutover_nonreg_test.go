@@ -15,18 +15,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
-	"strings"
-	"sync"
-	"testing"
-
 	contenthttp "odea/server/internal/adapters/httpapi/content"
-	"time"
-
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testpg"
+	"strings"
+	"sync"
+	"testing"
+	"time"
 )
 
 type mutableTestClock struct {
@@ -134,22 +133,6 @@ func TestAttachmentMIMEDetectionUnit(t *testing.T) {
 	}
 }
 
-func TestReactionAliasResolutionUnit(t *testing.T) {
-	cases := map[string]string{
-		"d-accord":  "👍",
-		"D-ACCORD":  "👍",
-		"bien-joue": "🎉",
-		"merci":     "🙏",
-		"vas-y":     "🚀",
-		"🔥":         "🔥",
-	}
-	for raw, want := range cases {
-		if got := resolveReactionAlias(raw); got != want {
-			t.Errorf("resolveReactionAlias(%q) = %q, want %q", raw, got, want)
-		}
-	}
-}
-
 func TestDeckChoiceBareStringAndMixedUnmarshal(t *testing.T) {
 	raw := `["Yes", {"label": "No", "resume": true}]`
 	var choices []domain.DeckChoice
@@ -183,7 +166,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 	bus := &recordingEventBus{}
 	objects := newMemObjectStore()
 
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)

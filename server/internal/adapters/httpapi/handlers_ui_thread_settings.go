@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
 	"strings"
 	"time"
 
@@ -299,7 +300,7 @@ func (rt *Router) handleAdminSetThreadGoal(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, threadGoalResultJSON(res, true))
+	httpx.WriteJSON(w, http.StatusOK, messaginghttp.ThreadGoalResultJSON(res, true))
 }
 
 func (rt *Router) handleAdminConfirmThreadGoal(w http.ResponseWriter, r *http.Request) {
@@ -322,7 +323,7 @@ func (rt *Router) handleAdminConfirmThreadGoal(w http.ResponseWriter, r *http.Re
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, threadGoalResultJSON(res, false))
+	httpx.WriteJSON(w, http.StatusOK, messaginghttp.ThreadGoalResultJSON(res, false))
 }
 
 func (rt *Router) handleUISetThreadAccess(w http.ResponseWriter, r *http.Request) {

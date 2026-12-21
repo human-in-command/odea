@@ -3,12 +3,12 @@ package postgres
 import (
 	"context"
 
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ ports.ThreadIdentityLookupRepository = (*MessagingRepo)(nil)
+var _ messagingports.ThreadIdentityLookupRepository = (*MessagingRepo)(nil)
 
-func (r *MessagingRepo) ListAgentIdentityRows(ctx context.Context, agentIDs []int64) ([]ports.AgentIdentityRaw, error) {
+func (r *MessagingRepo) ListAgentIdentityRows(ctx context.Context, agentIDs []int64) ([]messagingports.AgentIdentityRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT a.id,
 			       CASE
@@ -43,9 +43,9 @@ func (r *MessagingRepo) ListAgentIdentityRows(ctx context.Context, agentIDs []in
 	}
 	defer rows.Close()
 
-	var out []ports.AgentIdentityRaw
+	var out []messagingports.AgentIdentityRaw
 	for rows.Next() {
-		var row ports.AgentIdentityRaw
+		var row messagingports.AgentIdentityRaw
 		if err := rows.Scan(&row.AgentID, &row.Name, &row.DisplayName, &row.Machine, &row.AgentType, &row.Repo, &row.Handle, &row.OwnerUserID, &row.OwnerDisplayName); err == nil {
 			out = append(out, row)
 		}
@@ -53,7 +53,7 @@ func (r *MessagingRepo) ListAgentIdentityRows(ctx context.Context, agentIDs []in
 	return out, nil
 }
 
-func (r *MessagingRepo) ListSessionRuntimeRows(ctx context.Context, sessionIDs []int64) ([]ports.SessionRuntimeRaw, error) {
+func (r *MessagingRepo) ListSessionRuntimeRows(ctx context.Context, sessionIDs []int64) ([]messagingports.SessionRuntimeRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT s.id, COALESCE(s.code, ''), COALESCE(s.role, ''),
 			       a.machine_id, a.agent_type,
@@ -74,9 +74,9 @@ func (r *MessagingRepo) ListSessionRuntimeRows(ctx context.Context, sessionIDs [
 	}
 	defer rows.Close()
 
-	var out []ports.SessionRuntimeRaw
+	var out []messagingports.SessionRuntimeRaw
 	for rows.Next() {
-		var sr ports.SessionRuntimeRaw
+		var sr messagingports.SessionRuntimeRaw
 		if err := rows.Scan(
 			&sr.ID, &sr.Code, &sr.Role,
 			&sr.MachineID, &sr.AgentType,
@@ -92,7 +92,7 @@ func (r *MessagingRepo) ListSessionRuntimeRows(ctx context.Context, sessionIDs [
 	return out, nil
 }
 
-func (r *MessagingRepo) ListSessionListRows(ctx context.Context, sessionIDs []int64) ([]ports.SessionListRaw, error) {
+func (r *MessagingRepo) ListSessionListRows(ctx context.Context, sessionIDs []int64) ([]messagingports.SessionListRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT s.id, COALESCE(s.code, ''), COALESCE(s.role, ''), s.model, s.tool_account_id, COALESCE(ta.provider, ''), COALESCE(ta.label, '')
 			FROM sessions s
@@ -104,9 +104,9 @@ func (r *MessagingRepo) ListSessionListRows(ctx context.Context, sessionIDs []in
 	}
 	defer rows.Close()
 
-	var out []ports.SessionListRaw
+	var out []messagingports.SessionListRaw
 	for rows.Next() {
-		var sr ports.SessionListRaw
+		var sr messagingports.SessionListRaw
 		if err := rows.Scan(&sr.ID, &sr.Code, &sr.Role, &sr.Model, &sr.ToolAccountID, &sr.Provider, &sr.AccountLabel); err == nil {
 			out = append(out, sr)
 		}

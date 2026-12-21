@@ -12,6 +12,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	messagingapp "odea/server/internal/app/messaging"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -49,7 +50,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	orchRepo := postgres.NewOrchestrationRepo(pool).WithClock(clk)
 	workerRepo := postgres.NewWorkerRepo(pool)
 
-	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
+	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
@@ -241,7 +242,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, errs[i] = msgSvc.PostMessage(ctx, opActor, app.PostMessageInput{
+			_, errs[i] = msgSvc.PostMessage(ctx, opActor, messagingapp.PostMessageInput{
 				ThreadID: thread1ID,
 				Content:  fmt.Sprintf("Wake up burst message #%d", i+1),
 			})
@@ -351,7 +352,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	`, toolAccountID); err != nil {
 		t.Fatalf("suspend tool account: %v", err)
 	}
-	if _, err := msgSvc.PostMessage(ctx, opActor, app.PostMessageInput{
+	if _, err := msgSvc.PostMessage(ctx, opActor, messagingapp.PostMessageInput{
 		ThreadID: thread3ID,
 		Content:  "Message while tool account is suspended.",
 	}); err != nil {
@@ -446,7 +447,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	`, toolAccountID); err != nil {
 		t.Fatalf("suspend claude account for ZDR step: %v", err)
 	}
-	if _, err := msgSvc.PostMessage(ctx, opActor, app.PostMessageInput{
+	if _, err := msgSvc.PostMessage(ctx, opActor, messagingapp.PostMessageInput{
 		ThreadID: thread4ID,
 		Content:  "Message on ZDR-protected repo for non-ZDR codex.",
 	}); err != nil {
@@ -486,7 +487,7 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	`, sess5ID, agentID, ownerID, baseNow.Add(-5*time.Minute)).Scan(&h5ID); err != nil {
 		t.Fatalf("seed h5: %v", err)
 	}
-	if _, err := msgSvc.PostMessage(ctx, opActor, app.PostMessageInput{
+	if _, err := msgSvc.PostMessage(ctx, opActor, messagingapp.PostMessageInput{
 		ThreadID: thread5ID,
 		Content:  "Message on unapproved repo.",
 	}); err != nil {
@@ -532,7 +533,7 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 	orchRepo := postgres.NewOrchestrationRepo(pool).WithClock(clk)
 	workerRepo := postgres.NewWorkerRepo(pool)
 
-	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
+	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
@@ -662,7 +663,7 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 	}
 
 	// 2. Author session posts a parting message while shutting down -> must NOT self-wake.
-	if _, err := msgSvc.PostMessage(ctx, sessActor, app.PostMessageInput{
+	if _, err := msgSvc.PostMessage(ctx, sessActor, messagingapp.PostMessageInput{
 		ThreadID: threadID,
 		Content:  "Signing off into warm hibernation.",
 	}); err != nil {
@@ -748,7 +749,7 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 		UserID:    ownerID,
 		UserLogin: "hib_guard",
 	}
-	if _, err := msgSvc.PostMessage(ctx, opActor, app.PostMessageInput{
+	if _, err := msgSvc.PostMessage(ctx, opActor, messagingapp.PostMessageInput{
 		ThreadID: threadID,
 		Content:  "New work arrived — please wake up.",
 	}); err != nil {
@@ -851,7 +852,7 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 	orchRepo := postgres.NewOrchestrationRepo(pool).WithClock(clk)
 	workerRepo := postgres.NewWorkerRepo(pool)
 
-	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
+	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
@@ -1039,7 +1040,7 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 
 	// Hibernate Stage 2: waking via PostMessage posts launch_requested.
 	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: ownerID, UserLogin: "hib_batch"}
-	if _, err := msgSvc.PostMessage(ctx, opActor, app.PostMessageInput{
+	if _, err := msgSvc.PostMessage(ctx, opActor, messagingapp.PostMessageInput{
 		ThreadID: threadIDs[0], Content: "Please resume worker 1.",
 	}); err != nil {
 		t.Fatalf("PostMessage wake: %v", err)
@@ -1119,7 +1120,7 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 	orchRepo := postgres.NewOrchestrationRepo(pool).WithClock(clk)
 	workerRepo := postgres.NewWorkerRepo(pool)
 
-	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
+	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)

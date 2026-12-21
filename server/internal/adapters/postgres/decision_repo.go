@@ -9,12 +9,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ ports.DecisionRepository = (*MessagingRepo)(nil)
+var _ messagingports.DecisionRepository = (*MessagingRepo)(nil)
 
-func (r *MessagingRepo) InsertDecisionRecord(ctx context.Context, in ports.CreateDecisionRecordParams) (int64, error) {
+func (r *MessagingRepo) InsertDecisionRecord(ctx context.Context, in messagingports.CreateDecisionRecordParams) (int64, error) {
 	var decID int64
 	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		INSERT INTO decisions (
@@ -52,19 +52,19 @@ func (r *MessagingRepo) GetParticipantReadsFrom(ctx context.Context, threadID, a
 	return readsFrom, nil
 }
 
-func (r *MessagingRepo) GetThreadMandateSpeakerInfo(ctx context.Context, threadID int64) (ports.ThreadMandateSpeakerInfo, error) {
-	var info ports.ThreadMandateSpeakerInfo
+func (r *MessagingRepo) GetThreadMandateSpeakerInfo(ctx context.Context, threadID int64) (messagingports.ThreadMandateSpeakerInfo, error) {
+	var info messagingports.ThreadMandateSpeakerInfo
 	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT mandate_holder, mandate_session, owner_user_id
 		FROM threads
 		WHERE id = $1
 	`, threadID).Scan(&info.MandateHolder, &info.MandateSession, &info.OwnerUserID); err != nil {
-		return ports.ThreadMandateSpeakerInfo{}, fmt.Errorf("load thread mandate %d: %w", threadID, err)
+		return messagingports.ThreadMandateSpeakerInfo{}, fmt.Errorf("load thread mandate %d: %w", threadID, err)
 	}
 	return info, nil
 }
 
-func (r *MessagingRepo) ListParticipantsForDecision(ctx context.Context, threadID int64) ([]ports.DecisionParticipantRow, error) {
+func (r *MessagingRepo) ListParticipantsForDecision(ctx context.Context, threadID int64) ([]messagingports.DecisionParticipantRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT DISTINCT a.id, a.name, a.agent_type, COALESCE(m.name, '')
 		FROM thread_participants tp
@@ -79,9 +79,9 @@ func (r *MessagingRepo) ListParticipantsForDecision(ctx context.Context, threadI
 		return nil, fmt.Errorf("list thread participants for decision: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.DecisionParticipantRow
+	var out []messagingports.DecisionParticipantRow
 	for rows.Next() {
-		var row ports.DecisionParticipantRow
+		var row messagingports.DecisionParticipantRow
 		if err := rows.Scan(&row.AgentID, &row.AgentName, &row.AgentType, &row.MachineName); err != nil {
 			return nil, fmt.Errorf("scan participant for decision: %w", err)
 		}
@@ -90,7 +90,7 @@ func (r *MessagingRepo) ListParticipantsForDecision(ctx context.Context, threadI
 	return out, rows.Err()
 }
 
-func (r *MessagingRepo) ListOwnerHumanSpeakers(ctx context.Context, ownerUserID int64) ([]ports.DecisionHumanSpeaker, error) {
+func (r *MessagingRepo) ListOwnerHumanSpeakers(ctx context.Context, ownerUserID int64) ([]messagingports.DecisionHumanSpeaker, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT a.id, a.name
 		FROM agents a
@@ -103,12 +103,12 @@ func (r *MessagingRepo) ListOwnerHumanSpeakers(ctx context.Context, ownerUserID 
 		return nil, nil
 	}
 	defer rows.Close()
-	var out []ports.DecisionHumanSpeaker
+	var out []messagingports.DecisionHumanSpeaker
 	for rows.Next() {
 		var aid int64
 		var aName string
 		if rows.Scan(&aid, &aName) == nil {
-			out = append(out, ports.DecisionHumanSpeaker{ID: aid, Name: aName, Handle: domain.FormatHumanHandle(strings.ToLower(aName))})
+			out = append(out, messagingports.DecisionHumanSpeaker{ID: aid, Name: aName, Handle: domain.FormatHumanHandle(strings.ToLower(aName))})
 		}
 	}
 	return out, nil

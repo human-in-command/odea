@@ -226,3 +226,28 @@ func (rd *ReadModel) LoadActiveToolOutages(ctx context.Context, machineIDs []int
 	}
 	return out
 }
+
+// ApplySessionRuntimeToIdent copies session code, role, model, and subscription
+// fields from a SessionRuntimeRow onto an AgentIdentityRow when sid is present.
+func ApplySessionRuntimeToIdent(ident *AgentIdentityRow, sid *int64, sessMap map[int64]SessionRuntimeRow) {
+	if ident == nil || sid == nil {
+		return
+	}
+	ident.SessionID = sid
+	si, ok := sessMap[*sid]
+	if !ok {
+		return
+	}
+	if si.Code != "" {
+		c := si.Code
+		ident.SessionCode = &c
+	}
+	if si.Role != "" {
+		r := si.Role
+		ident.SessionRole = &r
+	}
+	ident.Model = si.Model
+	ident.ToolAccountID = si.ToolAccountID
+	ident.AccountProvider = si.Provider
+	ident.AccountLabel = si.AccountLabel
+}

@@ -3,7 +3,6 @@ package httpapi
 import (
 	"strings"
 
-	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -39,31 +38,6 @@ func buildLaunchOfferAccounts(inst domain.Installation) []launchOfferAccountJSON
 		})
 	}
 	return out
-}
-
-// applySessionRuntimeToIdent copies session code, role, model, and subscription
-// fields from a sessionRuntimeRow onto an agentIdentityRow when sid is present.
-func applySessionRuntimeToIdent(ident *httpx.AgentIdentityRow, sid *int64, sessMap map[int64]httpx.SessionRuntimeRow) {
-	if ident == nil || sid == nil {
-		return
-	}
-	ident.SessionID = sid
-	si, ok := sessMap[*sid]
-	if !ok {
-		return
-	}
-	if si.Code != "" {
-		c := si.Code
-		ident.SessionCode = &c
-	}
-	if si.Role != "" {
-		r := si.Role
-		ident.SessionRole = &r
-	}
-	ident.Model = si.Model
-	ident.ToolAccountID = si.ToolAccountID
-	ident.AccountProvider = si.Provider
-	ident.AccountLabel = si.AccountLabel
 }
 
 // copyLaunchAccountMeta copies provider and account_label from an action's

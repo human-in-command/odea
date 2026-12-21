@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"strings"
 	"sync"
 	"testing"
@@ -326,7 +327,7 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 	bus := &recordingEventBus{}
 	objects := newMemObjectStore()
 	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 
 	// Seed user, machine, agent, session, thread, and participant.
 	var userID, machineID, agentID, sessionID, threadID int64

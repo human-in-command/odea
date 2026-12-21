@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -60,7 +61,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		AdminDetails:  machRepo,
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-conduct")
-	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 

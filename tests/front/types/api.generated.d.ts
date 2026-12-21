@@ -68,7 +68,7 @@ export interface AdminThreadReopenedJSON {
   system_message_id: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.agentIdentityResponse */
+/** Go: odea/server/internal/adapters/httpapi/httpx.AgentIdentityResponse */
 export interface AgentIdentityResponse {
   account_label?: string;
   agent_type: string;
@@ -105,21 +105,13 @@ export interface AlertJSON {
   resolution: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.announcementOpenJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.AnnouncementOpenJSON */
 export interface AnnouncementOpenJSON {
   state: DomainAnnouncementState;
   team_id: number | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.announcementReleasedJSON */
-export interface AnnouncementReleasedJSON {
-  state: DomainAnnouncementState;
-  released_at: string | null;
-  team: AnnouncementTeamJSON;
-  mine: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.announcementResponse */
+/** Go: odea/server/internal/adapters/httpapi/httpx.AnnouncementResponse */
 export interface AnnouncementResponse {
   mine: boolean;
   state: DomainAnnouncementWireState;
@@ -131,25 +123,15 @@ export interface AnnouncementResponse {
   team_id: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.announcementTakenBy */
+/** Go: odea/server/internal/adapters/httpapi/httpx.AnnouncementTakenBy */
 export type AnnouncementTakenBy = AgentIdentityResponse | AnnouncementTakenBySession;
 
-/** Go: odea/server/internal/adapters/httpapi.announcementTakenBySession */
+/** Go: odea/server/internal/adapters/httpapi/httpx.AnnouncementTakenBySession */
 export interface AnnouncementTakenBySession {
   session_id: number | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.announcementTakenJSON */
-export interface AnnouncementTakenJSON {
-  state: DomainAnnouncementState;
-  taken_by: string;
-  taken_at: string;
-  team: AnnouncementTeamJSON;
-  session_id: number | null;
-  mine: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.announcementTeamJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.AnnouncementTeamJSON */
 export interface AnnouncementTeamJSON {
   id: number;
   name: string;
@@ -1925,12 +1907,6 @@ export interface CompactRequestJSON {
   result: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.conductReminderJSON */
-export interface ConductReminderJSON {
-  rule: string;
-  line: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.connectorChoicesResponseJSON */
 export interface ConnectorChoicesResponseJSON {
   ok: boolean;
@@ -3025,21 +3001,6 @@ export interface ContentRevealHumanSecretResponse {
   value: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.createRequestPayload */
-export interface CreateRequestPayload {
-  message: MessageJSON;
-  recipients_status: RecipientStatusJSON[] | null;
-  reminders: ConductReminderJSON[] | null;
-  unwoken_note?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.createWakeupPayload */
-export interface CreateWakeupPayload {
-  wakeup: WakeupJSON;
-  system_message_id: number;
-  line: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.decidePermissionResponseJSON */
 export interface DecidePermissionResponseJSON {
   id: number;
@@ -3048,33 +3009,6 @@ export interface DecidePermissionResponseJSON {
   decision: Apiv3PermissionDecision | null;
   reason: string | null;
   decided_at: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.decisionCreatedResponse */
-export interface DecisionCreatedResponse {
-  author: string;
-  created_at: string;
-  id: number;
-  kind: DomainDecisionKind;
-  message_id: number | null;
-  said_by: DecisionHumanSpeaker | null;
-  said_by_human: boolean;
-  text: string;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.decisionHumanSpeaker */
-export interface DecisionHumanSpeaker {
-  handle: string;
-  id: number;
-  name: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.decisionSaidByResponse */
-export interface DecisionSaidByResponse {
-  handle?: string;
-  machine?: string;
-  name: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.deckInboxItemJSON */
@@ -3158,14 +3092,6 @@ export interface DeclareSamePayload {
   absorbed_id: number;
   absorbed_display_name: string;
   transferred_aliases: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deleteWakeupPayload */
-export interface DeleteWakeupPayload {
-  thread_id: number;
-  number: number;
-  removed: boolean;
-  system_message_id: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.deliverTaskResponseJSON */
@@ -4443,7 +4369,7 @@ export interface EventDataContract {
   unknown: Record<string, Untyped>;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.externalMarkJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ExternalMarkJSON */
 export interface ExternalMarkJSON {
   name: string;
   team: string | null;
@@ -4883,49 +4809,6 @@ export interface InvitationRevokedJSON {
   revoked_at: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.inviteAddedPayload */
-export interface InviteAddedPayload {
-  added: boolean;
-  thread_id: number;
-  participant: ParticipantJSON;
-  thread: ThreadJSON;
-  warning?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.inviteOfflinePayload */
-export interface InviteOfflinePayload {
-  added: boolean;
-  pending_invitation: boolean;
-  status: DomainInviteStatus;
-  invitation_id: number;
-  thread_id: number;
-  expires_at: string;
-  warning: string;
-  thread: ThreadJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.invitePendingPayload */
-export interface InvitePendingPayload {
-  pending: boolean;
-  pending_invitation: boolean;
-  status: DomainInviteStatus;
-  invite_id: number;
-  thread_id: number;
-  participant: PendingParticipantJSON;
-  message: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.joinRequestCreatedJSON */
-export interface JoinRequestCreatedJSON {
-  id: number;
-  thread_id: number;
-  free: boolean;
-  channel: string;
-  warned: string[] | null;
-  reason: string;
-  created_at: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.joinRequestDismissedJSON */
 export interface JoinRequestDismissedJSON {
   ok: boolean;
@@ -4933,26 +4816,11 @@ export interface JoinRequestDismissedJSON {
   dismissed: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.joinRequestFreeJSON */
-export interface JoinRequestFreeJSON {
-  thread_id: number;
-  free: boolean;
-  warned: string[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.joinRequestRejectedJSON */
 export interface JoinRequestRejectedJSON {
   ok: boolean;
   request_id: number;
   rejected: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.joinThreadPayload */
-export interface JoinThreadPayload {
-  ok: boolean;
-  thread_id: number;
-  added: boolean;
-  participant: ParticipantJSON;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.launchActionJSON */
@@ -5041,14 +4909,6 @@ export interface LaunchUnavailableOfferJSON {
   machine?: string;
   reason?: string;
   tool?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.leaveThreadPayload */
-export interface LeaveThreadPayload {
-  thread_id: number;
-  removed: string;
-  reason: string | null;
-  system_message_id: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.levelFallbackJSON */
@@ -5199,15 +5059,6 @@ export interface LevelsPanelSessionJSON {
   requested_level: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.listThreadsPayload */
-export interface ListThreadsPayload {
-  items: ThreadListItemResponse[] | null;
-  total: number | null;
-  has_more: boolean;
-  next_cursor: string | null;
-  thresholds: ThreadThresholdsJSON;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.listUIHandoffsResponseJSON */
 export interface ListUIHandoffsResponseJSON {
   handoffs: HandoffJSON[] | null;
@@ -5226,12 +5077,6 @@ export interface ListVersionsPayload {
   versions: SheetVersionJSON[] | null;
   items: SheetVersionJSON[] | null;
   count: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.listWakeupsPayload */
-export interface ListWakeupsPayload {
-  thread_id: number;
-  items: WakeupJSON[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.machineBrowseResponse */
@@ -5675,21 +5520,10 @@ export interface MergedRepositoryJSON {
   merged_by: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.messageAttachmentResponse */
-export interface MessageAttachmentResponse {
-  archived: boolean;
-  deck_id?: number;
-  id: number;
-  in_deck: boolean;
-  name: string;
-  size: number;
-  type: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.messageAuthor */
+/** Go: odea/server/internal/adapters/httpapi/httpx.MessageAuthor */
 export type MessageAuthor = AgentIdentityResponse | MessageAuthorFallbackJSON;
 
-/** Go: odea/server/internal/adapters/httpapi.messageAuthorFallbackJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.MessageAuthorFallbackJSON */
 export interface MessageAuthorFallbackJSON {
   handle: string;
   name: string;
@@ -5702,96 +5536,7 @@ export interface MessageAuthorFallbackJSON {
   display_name?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.messageDeliveryResponse */
-export interface MessageDeliveryResponse {
-  busy: boolean;
-  lu: boolean;
-  remis: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.messageEvidenceJSON */
-export interface MessageEvidenceJSON {
-  command?: string;
-  exit_code?: number;
-  host?: string;
-  output?: string;
-  ran_at?: string;
-  truncated?: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.messageExternalResponse */
-export interface MessageExternalResponse {
-  name: string;
-  team: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.messageFileResponse */
-export interface MessageFileResponse {
-  archived: boolean;
-  content_type: string;
-  id: number;
-  name: string;
-  size_bytes: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.messageHiddenResponse */
-export interface MessageHiddenResponse {
-  already: boolean;
-  archived_at: string | null;
-  archived_by: string | null;
-  author: AgentIdentityResponse | null;
-  content: string;
-  created_at: string;
-  deleted: boolean;
-  hidden: boolean;
-  hidden_at: string | null;
-  hidden_by: string | null;
-  id: number;
-  kind: Apiv3MessageKind;
-  reply_to: number | null;
-  summary: string | null;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.messageItemResponse */
-export interface MessageItemResponse {
-  attachment?: MessageAttachmentResponse;
-  author: AgentIdentityResponse | null;
-  carrier: boolean;
-  content: string;
-  created_at: string;
-  deleted: boolean;
-  deleted_at: string | null;
-  deleted_by: string | null;
-  deleted_reason: string | null;
-  delivery?: MessageDeliveryResponse;
-  display?: DomainMessageDisplay;
-  event?: DomainMessageEvent;
-  event_data?: DomainThreadEvent;
-  evidence: MessageEvidenceJSON[] | null;
-  external?: MessageExternalResponse;
-  files: MessageFileResponse[] | null;
-  for: AgentIdentityResponse | null;
-  hidden: boolean;
-  hidden_at: string | null;
-  hidden_by: string | null;
-  id: number;
-  kind: Apiv3MessageKind;
-  options: Untyped;
-  reactions: ReactionGroupJSON[] | null;
-  recommended: number | null;
-  removed_at: string | null;
-  reply_to: number | null;
-  reply_to_defaulted: boolean;
-  request: MessageRequestResponse | null;
-  secret?: MessageSecretResponse;
-  secret_like: string[] | null;
-  summary: string | null;
-  thread_id: number;
-  withdrawn_at: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.messageJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.MessageJSON */
 export interface MessageJSON {
   id: number;
   thread_id: number;
@@ -5820,7 +5565,7 @@ export interface MessageJSON {
   request?: MessageRequestJSON;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.messageRequestJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.MessageRequestJSON */
 export interface MessageRequestJSON {
   statuses: RequestStatusJSON[] | null;
   recipients: RequestStatusJSON[] | null;
@@ -5831,8 +5576,263 @@ export interface MessageRequestJSON {
   announcement?: AnnouncementOpenJSON;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.messageRequestResponse */
-export interface MessageRequestResponse {
+/** Go: odea/server/internal/adapters/httpapi/messaging.announcementReleasedJSON */
+export interface MessagingAnnouncementReleasedJSON {
+  state: DomainAnnouncementState;
+  released_at: string | null;
+  team: AnnouncementTeamJSON;
+  mine: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.announcementTakenJSON */
+export interface MessagingAnnouncementTakenJSON {
+  state: DomainAnnouncementState;
+  taken_by: string;
+  taken_at: string;
+  team: AnnouncementTeamJSON;
+  session_id: number | null;
+  mine: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.conductReminderJSON */
+export interface MessagingConductReminderJSON {
+  rule: string;
+  line: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.createRequestPayload */
+export interface MessagingCreateRequestPayload {
+  message: MessageJSON;
+  recipients_status: MessagingRecipientStatusJSON[] | null;
+  reminders: MessagingConductReminderJSON[] | null;
+  unwoken_note?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.createWakeupPayload */
+export interface MessagingCreateWakeupPayload {
+  wakeup: MessagingWakeupJSON;
+  system_message_id: number;
+  line: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.decisionCreatedResponse */
+export interface MessagingDecisionCreatedResponse {
+  author: string;
+  created_at: string;
+  id: number;
+  kind: DomainDecisionKind;
+  message_id: number | null;
+  said_by: MessagingDecisionHumanSpeaker | null;
+  said_by_human: boolean;
+  text: string;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.decisionHumanSpeaker */
+export interface MessagingDecisionHumanSpeaker {
+  handle: string;
+  id: number;
+  name: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.decisionSaidByResponse */
+export interface MessagingDecisionSaidByResponse {
+  handle?: string;
+  machine?: string;
+  name: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.deleteWakeupPayload */
+export interface MessagingDeleteWakeupPayload {
+  thread_id: number;
+  number: number;
+  removed: boolean;
+  system_message_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.inviteAddedPayload */
+export interface MessagingInviteAddedPayload {
+  added: boolean;
+  thread_id: number;
+  participant: ParticipantJSON;
+  thread: MessagingThreadJSON;
+  warning?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.inviteOfflinePayload */
+export interface MessagingInviteOfflinePayload {
+  added: boolean;
+  pending_invitation: boolean;
+  status: DomainInviteStatus;
+  invitation_id: number;
+  thread_id: number;
+  expires_at: string;
+  warning: string;
+  thread: MessagingThreadJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.invitePendingPayload */
+export interface MessagingInvitePendingPayload {
+  pending: boolean;
+  pending_invitation: boolean;
+  status: DomainInviteStatus;
+  invite_id: number;
+  thread_id: number;
+  participant: MessagingPendingParticipantJSON;
+  message: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.joinRequestCreatedJSON */
+export interface MessagingJoinRequestCreatedJSON {
+  id: number;
+  thread_id: number;
+  free: boolean;
+  channel: string;
+  warned: string[] | null;
+  reason: string;
+  created_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.joinRequestFreeJSON */
+export interface MessagingJoinRequestFreeJSON {
+  thread_id: number;
+  free: boolean;
+  warned: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.joinThreadPayload */
+export interface MessagingJoinThreadPayload {
+  ok: boolean;
+  thread_id: number;
+  added: boolean;
+  participant: ParticipantJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.leaveThreadPayload */
+export interface MessagingLeaveThreadPayload {
+  thread_id: number;
+  removed: string;
+  reason: string | null;
+  system_message_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.listThreadsPayload */
+export interface MessagingListThreadsPayload {
+  items: MessagingThreadListItemResponse[] | null;
+  total: number | null;
+  has_more: boolean;
+  next_cursor: string | null;
+  thresholds: MessagingThreadThresholdsJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.listWakeupsPayload */
+export interface MessagingListWakeupsPayload {
+  thread_id: number;
+  items: MessagingWakeupJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.messageAttachmentResponse */
+export interface MessagingMessageAttachmentResponse {
+  archived: boolean;
+  deck_id?: number;
+  id: number;
+  in_deck: boolean;
+  name: string;
+  size: number;
+  type: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.messageDeliveryResponse */
+export interface MessagingMessageDeliveryResponse {
+  busy: boolean;
+  lu: boolean;
+  remis: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.messageEvidenceJSON */
+export interface MessagingMessageEvidenceJSON {
+  command?: string;
+  exit_code?: number;
+  host?: string;
+  output?: string;
+  ran_at?: string;
+  truncated?: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.messageExternalResponse */
+export interface MessagingMessageExternalResponse {
+  name: string;
+  team: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.messageFileResponse */
+export interface MessagingMessageFileResponse {
+  archived: boolean;
+  content_type: string;
+  id: number;
+  name: string;
+  size_bytes: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.messageHiddenResponse */
+export interface MessagingMessageHiddenResponse {
+  already: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  author: AgentIdentityResponse | null;
+  content: string;
+  created_at: string;
+  deleted: boolean;
+  hidden: boolean;
+  hidden_at: string | null;
+  hidden_by: string | null;
+  id: number;
+  kind: Apiv3MessageKind;
+  reply_to: number | null;
+  summary: string | null;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.messageItemResponse */
+export interface MessagingMessageItemResponse {
+  attachment?: MessagingMessageAttachmentResponse;
+  author: AgentIdentityResponse | null;
+  carrier: boolean;
+  content: string;
+  created_at: string;
+  deleted: boolean;
+  deleted_at: string | null;
+  deleted_by: string | null;
+  deleted_reason: string | null;
+  delivery?: MessagingMessageDeliveryResponse;
+  display?: DomainMessageDisplay;
+  event?: DomainMessageEvent;
+  event_data?: DomainThreadEvent;
+  evidence: MessagingMessageEvidenceJSON[] | null;
+  external?: MessagingMessageExternalResponse;
+  files: MessagingMessageFileResponse[] | null;
+  for: AgentIdentityResponse | null;
+  hidden: boolean;
+  hidden_at: string | null;
+  hidden_by: string | null;
+  id: number;
+  kind: Apiv3MessageKind;
+  options: Untyped;
+  reactions: ReactionGroupJSON[] | null;
+  recommended: number | null;
+  removed_at: string | null;
+  reply_to: number | null;
+  reply_to_defaulted: boolean;
+  request: MessagingMessageRequestResponse | null;
+  secret?: MessagingMessageSecretResponse;
+  secret_like: string[] | null;
+  summary: string | null;
+  thread_id: number;
+  withdrawn_at: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.messageRequestResponse */
+export interface MessagingMessageRequestResponse {
   announcement?: AnnouncementResponse;
   options?: Untyped;
   recipients: RequestStatusJSON[] | null;
@@ -5840,8 +5840,8 @@ export interface MessageRequestResponse {
   statuses: RequestStatusJSON[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.messageSecretResponse */
-export interface MessageSecretResponse {
+/** Go: odea/server/internal/adapters/httpapi/messaging.messageSecretResponse */
+export interface MessagingMessageSecretResponse {
   erased_at: string | null;
   expires_at: string;
   reason: string | null;
@@ -5850,18 +5850,707 @@ export interface MessageSecretResponse {
   state: DomainMessageSecretState;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.messagesPageResponse */
-export interface MessagesPageResponse {
-  delivery?: Record<string, MessageDeliveryResponse>;
+/** Go: odea/server/internal/adapters/httpapi/messaging.messagesPageResponse */
+export interface MessagingMessagesPageResponse {
+  delivery?: Record<string, MessagingMessageDeliveryResponse>;
   has_more: boolean;
-  items: MessageItemResponse[] | null;
+  items: MessagingMessageItemResponse[] | null;
   next_cursor: string | null;
   reactions: Record<string, ReactionGroupJSON[] | null> | null;
   reads_from: number;
   received_upto: number | null;
   refs?: TextRefsResponse;
-  secrets?: Record<string, MessageSecretResponse>;
+  secrets?: Record<string, MessagingMessageSecretResponse>;
   total: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.myRequestItemJSON */
+export interface MessagingMyRequestItemJSON {
+  id: number;
+  thread_id: number;
+  kind: Apiv3MessageKind;
+  author: MessageAuthor;
+  author_agent: number | null;
+  author_session: number | null;
+  content: string;
+  summary: string | null;
+  reply_to: number | null;
+  reply_to_defaulted: boolean;
+  options: Untyped;
+  recommended: number | null;
+  carrier: boolean;
+  files: Apiv3MessageFile[] | null;
+  created_at: string;
+  deleted: boolean;
+  deleted_at: string | null;
+  deleted_by: string | null;
+  deleted_reason: string | null;
+  hidden: boolean;
+  hidden_at: string | null;
+  hidden_by: string | null;
+  reactions: ReactionGroupJSON[] | null;
+  external?: ExternalMarkJSON;
+  thread: MessagingMyRequestThreadJSON;
+  request: MessagingMyRequestSummaryJSON;
+  mine: RequestStatusJSON | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.myRequestSummaryJSON */
+export interface MessagingMyRequestSummaryJSON {
+  statuses: RequestStatusJSON[] | null;
+  recipients: RequestStatusJSON[] | null;
+  open: number;
+  state: Apiv3WelcomeRequestState;
+  for_me: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.myRequestThreadJSON */
+export interface MessagingMyRequestThreadJSON {
+  id: number;
+  subject: string;
+  type: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.myRequestsPayload */
+export interface MessagingMyRequestsPayload {
+  items: MessagingMyRequestItemJSON[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.pendingInviteResponse */
+export interface MessagingPendingInviteResponse {
+  agent: string;
+  can_decide?: boolean;
+  created_at: string;
+  expires_at: string | null;
+  id: number;
+  owner_name?: string;
+  owner_user_id?: number;
+  public_name_source?: string;
+  requester_handle?: string;
+  state?: DomainInvitePendingState;
+  target_agent_id: number;
+  target_agent_name: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.pendingParticipantJSON */
+export interface MessagingPendingParticipantJSON {
+  name: string;
+  public_name_source?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.postMessagePayload */
+export interface MessagingPostMessagePayload {
+  message: MessageJSON;
+  recipients_status: MessagingRecipientStatusJSON[] | null;
+  reminders: MessagingConductReminderJSON[] | null;
+  pending_delivery: string[] | null;
+  pending_delivery_note?: string;
+  unwoken_note?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.reactionResultJSON */
+export interface MessagingReactionResultJSON {
+  thread_id: number;
+  message_id: number;
+  emoji: string;
+  label: string;
+  set: boolean;
+  change: boolean;
+  changed: boolean;
+  action: string;
+  notified: boolean;
+  reactions: ReactionGroupJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.recipientStatusJSON */
+export interface MessagingRecipientStatusJSON {
+  handle: string;
+  session_code: string | null;
+  state: Apiv3SessionState;
+  live: boolean;
+  line: string;
+  sessions_open: number;
+  sessions_listening: number;
+  last_seen_at: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.releaseAnnouncementPayload */
+export interface MessagingReleaseAnnouncementPayload {
+  request_id: number;
+  thread_id: number;
+  announcement: MessagingAnnouncementReleasedJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.removeParticipantPayload */
+export interface MessagingRemoveParticipantPayload {
+  thread_id: number;
+  removed: string;
+  system_message_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.requestAnswerResponse */
+export interface MessagingRequestAnswerResponse {
+  answered_at: string;
+  answered_by: MessagingRequestIdentityResponse | null;
+  body: string;
+  options: number[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.requestDetailResponse */
+export interface MessagingRequestDetailResponse {
+  answer: MessagingRequestAnswerResponse | null;
+  author: MessagingRequestIdentityResponse | null;
+  content: string;
+  created_at: string;
+  id: number;
+  options: string[] | null;
+  recommended: number | null;
+  removal: MessagingRequestRemovalResponse | null;
+  request: MessagingRequestStatusesResponse;
+  summary: string | null;
+  text: string;
+  thread: MessagingRequestThreadResponse;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.requestIdentityResponse */
+export interface MessagingRequestIdentityResponse {
+  agent_type?: string;
+  handle: string;
+  name: string;
+  session_code: string | null;
+  session_role: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.requestRemovalResponse */
+export interface MessagingRequestRemovalResponse {
+  reason: string;
+  removed_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.requestStatusResponse */
+export interface MessagingRequestStatusResponse {
+  done_at: string | null;
+  eta_minutes: number | null;
+  line: string;
+  received_at: string | null;
+  recipient: string;
+  result: string | null;
+  started_at: string | null;
+  state: Apiv3WelcomeRequestState;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.requestStatusesResponse */
+export interface MessagingRequestStatusesResponse {
+  open: number;
+  recipients: MessagingRequestStatusResponse[] | null;
+  statuses: MessagingRequestStatusResponse[] | null;
+  text: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.requestThreadResponse */
+export interface MessagingRequestThreadResponse {
+  id: number;
+  subject: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.sendBreadcrumbPayload */
+export interface MessagingSendBreadcrumbPayload {
+  id: number;
+  kind: Apiv3BreadcrumbKind;
+  line: string;
+  thread_id: number | null;
+  to: string;
+  created_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.takeAnnouncementPayload */
+export interface MessagingTakeAnnouncementPayload {
+  request_id: number;
+  thread_id: number;
+  liaison_thread_id: number | null;
+  announcement: MessagingAnnouncementTakenJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadAccessSetResponse */
+export interface MessagingThreadAccessSetResponse {
+  access: DomainThreadAccess;
+  changed: boolean;
+  id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadCallerResponse */
+export interface MessagingThreadCallerResponse {
+  participant: boolean;
+  reads_from: number | null;
+  role: DomainParticipantRole | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadDecisionListResponse */
+export interface MessagingThreadDecisionListResponse {
+  has_more: boolean;
+  items: MessagingThreadDecisionResponse[] | null;
+  next_cursor: string | null;
+  total: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadDecisionResponse */
+export interface MessagingThreadDecisionResponse {
+  author: string | null;
+  created_at: string;
+  id: number;
+  kind: DomainDecisionKind;
+  message_id: number | null;
+  said_by: MessagingDecisionSaidByResponse | null;
+  said_by_human: boolean;
+  text: string;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadDetailMandateResponse */
+export interface MessagingThreadDetailMandateResponse {
+  holder: AgentIdentityResponse | null;
+  mode: Apiv3ThreadMandateMode;
+  since: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadDetailParticipantResponse */
+export interface MessagingThreadDetailParticipantResponse {
+  account_label?: string;
+  activity: SessionActivityView | null;
+  added_by: string | null;
+  agent_type: string;
+  answer: SessionAnswerView | null;
+  capabilities: SessionCapabilitiesSummaryJSON | null;
+  display_name?: string;
+  effort: string | null;
+  external?: boolean;
+  handle: string | null;
+  handoff: MessagingThreadHandoffResponse | null;
+  hibernated: boolean;
+  in_turn: boolean | null;
+  is_mine: boolean;
+  joined_at: string;
+  last_message_at?: string;
+  last_message_since_s?: number;
+  launch: string | null;
+  level: Apiv3CognitiveLevel | null;
+  machine: string | null;
+  metrics: SessionMetricsView | null;
+  model: string | null;
+  name: string;
+  owner_display_name?: string;
+  presence: MessagingThreadDetailPresence | null;
+  presence_at: string | null;
+  presence_note: string | null;
+  provider?: string;
+  public_name_source?: string;
+  reads_from: number;
+  ref?: string;
+  repo: string | null;
+  requested_level: string | null;
+  role: DomainParticipantRole;
+  session_code: string | null;
+  session_ended_at: string | null;
+  session_id: number | null;
+  session_role: string | null;
+  state: Apiv3SessionState | null;
+  takeover_of: string | null;
+  tool_account_id?: number;
+  user_id?: number;
+  warning_code: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadDetailPresence */
+export type MessagingThreadDetailPresence = UiUserPresence | string;
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadDetailResponse */
+export interface MessagingThreadDetailResponse {
+  access: DomainThreadAccess;
+  access_editable: boolean;
+  access_reason: string | null;
+  all_spaces: boolean;
+  archived_at: string | null;
+  awaits_me: boolean;
+  closed_at: string | null;
+  closed_by: string | null;
+  closed_by_creator: boolean | null;
+  closed_reason: DomainThreadClosedReason | null;
+  conclusion: string | null;
+  context_projects: string[] | null;
+  created_at: string;
+  created_by: AgentIdentityResponse | null;
+  created_by_me: boolean;
+  decisions: MessagingThreadDecisionResponse[] | null;
+  decisions_total: number;
+  ended_wakeups: MessagingThreadWakeupResponse[] | null;
+  goal: string | null;
+  goal_date: string | null;
+  goal_messages_since: number;
+  goal_reviewed_at: string | null;
+  goal_reviewed_by: string | null;
+  goal_stale: boolean;
+  guests: MessagingThreadGuestResponse[] | null;
+  human_name: string | null;
+  human_quote: string | null;
+  id: number;
+  last_activity_at: string;
+  last_message_id: number | null;
+  mandate: MessagingThreadDetailMandateResponse;
+  me: MessagingThreadCallerResponse;
+  me_participant: boolean;
+  my_wakeup: boolean;
+  participants: MessagingThreadDetailParticipantResponse[] | null;
+  pending_invitations: MessagingPendingInviteResponse[] | null;
+  pending_invites: MessagingPendingInviteResponse[] | null;
+  refers_to: number | null;
+  reopened_at: string | null;
+  scope: string;
+  spaces: string[] | null;
+  state: DomainThreadState;
+  subject: string;
+  system_message_id?: number;
+  team: MessagingThreadTeamResponse | null;
+  team_visibility: string | null;
+  tier: DomainThreadTier;
+  tints: MessagingThreadTintsResponse;
+  type: DomainThreadType;
+  visible_to: string[] | null;
+  wakeups: MessagingThreadWakeupResponse[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadGoalResultResponse */
+export interface MessagingThreadGoalResultResponse {
+  confirmed: boolean;
+  goal: string;
+  goal_date: string;
+  goal_reviewed_at: string;
+  goal_reviewed_by: string | null;
+  goal_stale: boolean;
+  hint?: string;
+  id: number;
+  state: DomainThreadState;
+  subject: string;
+  system_message_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadGuestResponse */
+export interface MessagingThreadGuestResponse {
+  activated_at: string | null;
+  expires_on: string;
+  history: string;
+  name: string;
+  permissions: string;
+  presence: UIGatewayPresence | null;
+  seen_at: string | null;
+  state: DomainGatewayState;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadHandoffResponse */
+export interface MessagingThreadHandoffResponse {
+  has_note?: boolean;
+  id?: number;
+  state: DomainHandoffState;
+  trigger?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadJSON */
+export interface MessagingThreadJSON {
+  id: number;
+  type: DomainThreadType;
+  subject: string;
+  goal: string | null;
+  goal_stale: boolean;
+  goal_date: string | null;
+  goal_reviewed_at: string | null;
+  goal_reviewed_by: string | null;
+  goal_messages_since: number;
+  state: DomainThreadState;
+  scope: string;
+  access: DomainThreadAccess;
+  team_visibility: string;
+  created_by: string;
+  created_at: string;
+  last_message_id: number | null;
+  last_activity_at: string;
+  closed_at: string | null;
+  closed_by: string | null;
+  closed_reason: DomainThreadClosedReason | null;
+  conclusion: string | null;
+  reopened_at: string | null;
+  archived_at: string | null;
+  refers_to: number | null;
+  participants: ParticipantJSON[] | null;
+  hint?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadJoinRejectedJSON */
+export interface MessagingThreadJoinRejectedJSON {
+  ok: boolean;
+  thread_id: number;
+  rejected_id: number;
+  warned: string;
+  reason: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadListItemResponse */
+export interface MessagingThreadListItemResponse {
+  access: DomainThreadAccess;
+  all_spaces: boolean;
+  awaits_me: boolean;
+  background_job_agents: string[] | null;
+  context_projects: string[] | null;
+  created_at: string;
+  created_by: AgentIdentityResponse | null;
+  dimmed: boolean;
+  entry: DomainThreadEntry;
+  goal: string | null;
+  goal_date: string | null;
+  goal_messages_since: number;
+  goal_reviewed_at: string | null;
+  goal_reviewed_by: string | null;
+  goal_stale: boolean;
+  has_background_job: boolean;
+  has_working_agent: boolean;
+  id: number;
+  last_activity_at: string;
+  last_departure: string | null;
+  last_message_author: string | null;
+  last_message_id: number | null;
+  last_message_kind: Apiv3MessageKind | null;
+  last_message_silent: boolean;
+  last_visible_message_id: number | null;
+  mandate: MessagingThreadMandateResponse;
+  mark: MessagingThreadMarkResponse | null;
+  me_participant: boolean;
+  messages_count: number;
+  my_wakeup: boolean;
+  next_wakeup: MessagingThreadNextWakeupResponse | null;
+  open_requests: number;
+  participant: boolean;
+  participants: MessagingThreadListParticipantResponse[] | null;
+  participants_count: number;
+  pinned: boolean;
+  refers_to: number | null;
+  scope: string;
+  spaces: string[] | null;
+  state: DomainThreadState;
+  subject: string;
+  team: MessagingThreadTeamResponse | null;
+  team_visibility: string | null;
+  tier: DomainThreadTier;
+  type: DomainThreadType;
+  working_agents: string[] | null;
+  working_via: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadListParticipantResponse */
+export interface MessagingThreadListParticipantResponse {
+  account_label?: string;
+  agent_type: string;
+  display_name?: string;
+  external?: boolean;
+  handle: string | null;
+  machine: string | null;
+  messages: number;
+  model?: string;
+  name: string;
+  owner_display_name?: string;
+  presence: string | null;
+  presence_at: string | null;
+  presence_note: string | null;
+  provider?: string;
+  public_name_source?: string;
+  ref?: string;
+  repo: string | null;
+  role: string;
+  session_code: string | null;
+  session_id: number | null;
+  session_role: string | null;
+  tool_account_id?: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadMandateResponse */
+export interface MessagingThreadMandateResponse {
+  holder: string | null;
+  mode: Apiv3ThreadMandateMode;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadMarkResponse */
+export interface MessagingThreadMarkResponse {
+  kind: DomainThreadMarkKind;
+  note: string | null;
+  since: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadNextWakeupResponse */
+export interface MessagingThreadNextWakeupResponse {
+  at: string;
+  body: string;
+  recurring: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadRenameResponse */
+export interface MessagingThreadRenameResponse {
+  goal: string;
+  id: number;
+  renamed: boolean;
+  state: DomainThreadState;
+  subject: string;
+  system_message_id?: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadRequestsPayload */
+export interface MessagingThreadRequestsPayload {
+  items: MessageJSON[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadTeamResponse */
+export interface MessagingThreadTeamResponse {
+  context_tags: string[] | null;
+  id: number;
+  name: string | null;
+  org_id: number | null;
+  org_name: string | null;
+  organization: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadThresholdsJSON */
+export interface MessagingThreadThresholdsJSON {
+  thread_active_min: number;
+  thread_idle_min: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadTintsResponse */
+export interface MessagingThreadTintsResponse {
+  colors: Record<string, string> | null;
+  slots: Record<string, number> | null;
+  takeovers: Record<string, {}> | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.threadWakeupResponse */
+export interface MessagingThreadWakeupResponse {
+  body: string;
+  cadence: string;
+  days: string | null;
+  end_label: string;
+  end_reason: string | null;
+  ends_at: string;
+  finished_at: string | null;
+  finished_label: string | null;
+  fire_count: number;
+  first_at_time: string;
+  interval_seconds: number | null;
+  last_at_time: string | null;
+  last_delivered_at: string | null;
+  last_delivered_count: number | null;
+  max_fires: number;
+  max_times: number;
+  next_at: string | null;
+  next_label: string | null;
+  number: number;
+  set_by: string | null;
+  set_by_session: string | null;
+  set_on: string;
+  state: DomainWakeupState;
+  thread_id: number;
+  times: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.uiPostMessageResponse */
+export interface MessagingUiPostMessageResponse {
+  message: MessagingUiPostedMessage;
+  refs?: TextRefsResponse;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.uiPostedMessage */
+export interface MessagingUiPostedMessage {
+  id: number;
+  thread_id: number;
+  kind: Apiv3MessageKind;
+  author: MessagingUiPostedMessageAuthor;
+  content: string;
+  reply_to: number | null;
+  viewing_doc: number | null;
+  created_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.uiPostedMessageAuthor */
+export interface MessagingUiPostedMessageAuthor {
+  handle: string;
+  name: string;
+  display_name: string;
+  machine: string;
+  agent_type: string;
+  repo: string;
+  session_id: number | null;
+  session_code: string | null;
+  session_role: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.updateRequestStatusPayload */
+export interface MessagingUpdateRequestStatusPayload {
+  request_id: number;
+  thread_id: number;
+  status: RequestStatusJSON;
+  request: MessagingUpdateRequestStatusRequestJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.updateRequestStatusRequestJSON */
+export interface MessagingUpdateRequestStatusRequestJSON {
+  statuses: RequestStatusJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.wakeupJSON */
+export interface MessagingWakeupJSON {
+  id: number;
+  thread_id: number;
+  number: number;
+  body: string;
+  first_fire_at: string;
+  first_at_time: string;
+  interval_seconds: number | null;
+  days: string | null;
+  ends_at: string;
+  next_fire_at: string | null;
+  next_at: string | null;
+  next_label: string | null;
+  fire_count: number;
+  times: number;
+  max_times: number;
+  max_fires: number;
+  cadence: string;
+  end_label: string;
+  finished_label: string | null;
+  last_fired_at: string | null;
+  last_at_time: string | null;
+  set_by: string | null;
+  set_at: string;
+  set_on: string;
+  state: DomainWakeupState;
+  end_reason: string | null;
+  finished_at: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.withdrawPayload */
+export interface MessagingWithdrawPayload {
+  request_id: number;
+  thread_id: number;
+  withdrawal: MessagingWithdrawalJSON;
+  system_message_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/messaging.withdrawalJSON */
+export interface MessagingWithdrawalJSON {
+  reason: string;
+  withdrawn_at: string;
+  withdrawn_by: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.modelSelectionCandidateJSON */
@@ -5936,61 +6625,6 @@ export interface ModelSelectionViewJSON {
   choices: ModelSelectionChoiceItemJSON[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.myRequestItemJSON */
-export interface MyRequestItemJSON {
-  id: number;
-  thread_id: number;
-  kind: Apiv3MessageKind;
-  author: MessageAuthor;
-  author_agent: number | null;
-  author_session: number | null;
-  content: string;
-  summary: string | null;
-  reply_to: number | null;
-  reply_to_defaulted: boolean;
-  options: Untyped;
-  recommended: number | null;
-  carrier: boolean;
-  files: Apiv3MessageFile[] | null;
-  created_at: string;
-  deleted: boolean;
-  deleted_at: string | null;
-  deleted_by: string | null;
-  deleted_reason: string | null;
-  hidden: boolean;
-  hidden_at: string | null;
-  hidden_by: string | null;
-  reactions: ReactionGroupJSON[] | null;
-  external?: ExternalMarkJSON;
-  thread: MyRequestThreadJSON;
-  request: MyRequestSummaryJSON;
-  mine: RequestStatusJSON | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.myRequestSummaryJSON */
-export interface MyRequestSummaryJSON {
-  statuses: RequestStatusJSON[] | null;
-  recipients: RequestStatusJSON[] | null;
-  open: number;
-  state: Apiv3WelcomeRequestState;
-  for_me: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.myRequestThreadJSON */
-export interface MyRequestThreadJSON {
-  id: number;
-  subject: string;
-  type: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.myRequestsPayload */
-export interface MyRequestsPayload {
-  items: MyRequestItemJSON[] | null;
-  total: number;
-  has_more: boolean;
-  next_cursor: string | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.networkColorJSON */
 export interface NetworkColorJSON {
   repo: string;
@@ -6055,7 +6689,7 @@ export interface OwnServiceJSON {
   own: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.participantJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ParticipantJSON */
 export interface ParticipantJSON {
   id: number;
   agent_id: number;
@@ -6085,38 +6719,6 @@ export interface PendingInviteDecidedJSON {
   action: string;
   direction: string;
   participant?: ParticipantJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.pendingInviteResponse */
-export interface PendingInviteResponse {
-  agent: string;
-  can_decide?: boolean;
-  created_at: string;
-  expires_at: string | null;
-  id: number;
-  owner_name?: string;
-  owner_user_id?: number;
-  public_name_source?: string;
-  requester_handle?: string;
-  state?: DomainInvitePendingState;
-  target_agent_id: number;
-  target_agent_name: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.pendingParticipantJSON */
-export interface PendingParticipantJSON {
-  name: string;
-  public_name_source?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.postMessagePayload */
-export interface PostMessagePayload {
-  message: MessageJSON;
-  recipients_status: RecipientStatusJSON[] | null;
-  reminders: ConductReminderJSON[] | null;
-  pending_delivery: string[] | null;
-  pending_delivery_note?: string;
-  unwoken_note?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.PresenceJSON */
@@ -6288,7 +6890,7 @@ export interface QuestionWithdrawalJSON {
   withdrawn_by: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.reactionGroupJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ReactionGroupJSON */
 export interface ReactionGroupJSON {
   emoji: string;
   label: string;
@@ -6298,36 +6900,10 @@ export interface ReactionGroupJSON {
   mine: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.reactionResultJSON */
-export interface ReactionResultJSON {
-  thread_id: number;
-  message_id: number;
-  emoji: string;
-  label: string;
-  set: boolean;
-  change: boolean;
-  changed: boolean;
-  action: string;
-  notified: boolean;
-  reactions: ReactionGroupJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.reactionWhoJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ReactionWhoJSON */
 export interface ReactionWhoJSON {
   name: string;
   me: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.recipientStatusJSON */
-export interface RecipientStatusJSON {
-  handle: string;
-  session_code: string | null;
-  state: Apiv3SessionState;
-  live: boolean;
-  line: string;
-  sessions_open: number;
-  sessions_listening: number;
-  last_seen_at: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.reconnectCancelJSON */
@@ -6381,20 +6957,6 @@ export interface RefusalCount {
   count: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.releaseAnnouncementPayload */
-export interface ReleaseAnnouncementPayload {
-  request_id: number;
-  thread_id: number;
-  announcement: AnnouncementReleasedJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.removeParticipantPayload */
-export interface RemoveParticipantPayload {
-  thread_id: number;
-  removed: string;
-  system_message_id: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.requestActionJSON */
 export interface RequestActionJSON {
   ok: boolean;
@@ -6405,47 +6967,7 @@ export interface RequestActionJSON {
   take_id?: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.requestAnswerResponse */
-export interface RequestAnswerResponse {
-  answered_at: string;
-  answered_by: RequestIdentityResponse | null;
-  body: string;
-  options: number[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.requestDetailResponse */
-export interface RequestDetailResponse {
-  answer: RequestAnswerResponse | null;
-  author: RequestIdentityResponse | null;
-  content: string;
-  created_at: string;
-  id: number;
-  options: string[] | null;
-  recommended: number | null;
-  removal: RequestRemovalResponse | null;
-  request: RequestStatusesResponse;
-  summary: string | null;
-  text: string;
-  thread: RequestThreadResponse;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.requestIdentityResponse */
-export interface RequestIdentityResponse {
-  agent_type?: string;
-  handle: string;
-  name: string;
-  session_code: string | null;
-  session_role: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.requestRemovalResponse */
-export interface RequestRemovalResponse {
-  reason: string;
-  removed_at: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.requestStatusJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.RequestStatusJSON */
 export interface RequestStatusJSON {
   id: number;
   message_id: number;
@@ -6463,42 +6985,6 @@ export interface RequestStatusJSON {
   public_name_source?: string;
   owner_display_name?: string;
   external?: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.requestStatusResponse */
-export interface RequestStatusResponse {
-  done_at: string | null;
-  eta_minutes: number | null;
-  line: string;
-  received_at: string | null;
-  recipient: string;
-  result: string | null;
-  started_at: string | null;
-  state: Apiv3WelcomeRequestState;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.requestStatusesResponse */
-export interface RequestStatusesResponse {
-  open: number;
-  recipients: RequestStatusResponse[] | null;
-  statuses: RequestStatusResponse[] | null;
-  text: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.requestThreadResponse */
-export interface RequestThreadResponse {
-  id: number;
-  subject: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.sendBreadcrumbPayload */
-export interface SendBreadcrumbPayload {
-  id: number;
-  kind: Apiv3BreadcrumbKind;
-  line: string;
-  thread_id: number | null;
-  to: string;
-  created_at: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ServiceItemJSON */
@@ -7335,14 +7821,6 @@ export interface StopLiaisonJSON {
   how: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.takeAnnouncementPayload */
-export interface TakeAnnouncementPayload {
-  request_id: number;
-  thread_id: number;
-  liaison_thread_id: number | null;
-  announcement: AnnouncementTakenJSON;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.takeOutDocumentsResponseJSON */
 export interface TakeOutDocumentsResponseJSON {
   done: number[] | null;
@@ -7430,324 +7908,6 @@ export interface ThreadAccessJSON {
   changed: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.threadAccessSetResponse */
-export interface ThreadAccessSetResponse {
-  access: DomainThreadAccess;
-  changed: boolean;
-  id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadCallerResponse */
-export interface ThreadCallerResponse {
-  participant: boolean;
-  reads_from: number | null;
-  role: DomainParticipantRole | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadDecisionListResponse */
-export interface ThreadDecisionListResponse {
-  has_more: boolean;
-  items: ThreadDecisionResponse[] | null;
-  next_cursor: string | null;
-  total: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadDecisionResponse */
-export interface ThreadDecisionResponse {
-  author: string | null;
-  created_at: string;
-  id: number;
-  kind: DomainDecisionKind;
-  message_id: number | null;
-  said_by: DecisionSaidByResponse | null;
-  said_by_human: boolean;
-  text: string;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadDetailMandateResponse */
-export interface ThreadDetailMandateResponse {
-  holder: AgentIdentityResponse | null;
-  mode: Apiv3ThreadMandateMode;
-  since: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadDetailParticipantResponse */
-export interface ThreadDetailParticipantResponse {
-  account_label?: string;
-  activity: SessionActivityView | null;
-  added_by: string | null;
-  agent_type: string;
-  answer: SessionAnswerView | null;
-  capabilities: SessionCapabilitiesSummaryJSON | null;
-  display_name?: string;
-  effort: string | null;
-  external?: boolean;
-  handle: string | null;
-  handoff: ThreadHandoffResponse | null;
-  hibernated: boolean;
-  in_turn: boolean | null;
-  is_mine: boolean;
-  joined_at: string;
-  last_message_at?: string;
-  last_message_since_s?: number;
-  launch: string | null;
-  level: Apiv3CognitiveLevel | null;
-  machine: string | null;
-  metrics: SessionMetricsView | null;
-  model: string | null;
-  name: string;
-  owner_display_name?: string;
-  presence: ThreadDetailPresence | null;
-  presence_at: string | null;
-  presence_note: string | null;
-  provider?: string;
-  public_name_source?: string;
-  reads_from: number;
-  ref?: string;
-  repo: string | null;
-  requested_level: string | null;
-  role: DomainParticipantRole;
-  session_code: string | null;
-  session_ended_at: string | null;
-  session_id: number | null;
-  session_role: string | null;
-  state: Apiv3SessionState | null;
-  takeover_of: string | null;
-  tool_account_id?: number;
-  user_id?: number;
-  warning_code: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadDetailPresence */
-export type ThreadDetailPresence = UiUserPresence | string;
-
-/** Go: odea/server/internal/adapters/httpapi.threadDetailResponse */
-export interface ThreadDetailResponse {
-  access: DomainThreadAccess;
-  access_editable: boolean;
-  access_reason: string | null;
-  all_spaces: boolean;
-  archived_at: string | null;
-  awaits_me: boolean;
-  closed_at: string | null;
-  closed_by: string | null;
-  closed_by_creator: boolean | null;
-  closed_reason: DomainThreadClosedReason | null;
-  conclusion: string | null;
-  context_projects: string[] | null;
-  created_at: string;
-  created_by: AgentIdentityResponse | null;
-  created_by_me: boolean;
-  decisions: ThreadDecisionResponse[] | null;
-  decisions_total: number;
-  ended_wakeups: ThreadWakeupResponse[] | null;
-  goal: string | null;
-  goal_date: string | null;
-  goal_messages_since: number;
-  goal_reviewed_at: string | null;
-  goal_reviewed_by: string | null;
-  goal_stale: boolean;
-  guests: ThreadGuestResponse[] | null;
-  human_name: string | null;
-  human_quote: string | null;
-  id: number;
-  last_activity_at: string;
-  last_message_id: number | null;
-  mandate: ThreadDetailMandateResponse;
-  me: ThreadCallerResponse;
-  me_participant: boolean;
-  my_wakeup: boolean;
-  participants: ThreadDetailParticipantResponse[] | null;
-  pending_invitations: PendingInviteResponse[] | null;
-  pending_invites: PendingInviteResponse[] | null;
-  refers_to: number | null;
-  reopened_at: string | null;
-  scope: string;
-  spaces: string[] | null;
-  state: DomainThreadState;
-  subject: string;
-  system_message_id?: number;
-  team: ThreadTeamResponse | null;
-  team_visibility: string | null;
-  tier: DomainThreadTier;
-  tints: ThreadTintsResponse;
-  type: DomainThreadType;
-  visible_to: string[] | null;
-  wakeups: ThreadWakeupResponse[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadGoalResultResponse */
-export interface ThreadGoalResultResponse {
-  confirmed: boolean;
-  goal: string;
-  goal_date: string;
-  goal_reviewed_at: string;
-  goal_reviewed_by: string | null;
-  goal_stale: boolean;
-  hint?: string;
-  id: number;
-  state: DomainThreadState;
-  subject: string;
-  system_message_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadGuestResponse */
-export interface ThreadGuestResponse {
-  activated_at: string | null;
-  expires_on: string;
-  history: string;
-  name: string;
-  permissions: string;
-  presence: UiGatewayPresence | null;
-  seen_at: string | null;
-  state: DomainGatewayState;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadHandoffResponse */
-export interface ThreadHandoffResponse {
-  has_note?: boolean;
-  id?: number;
-  state: DomainHandoffState;
-  trigger?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadJSON */
-export interface ThreadJSON {
-  id: number;
-  type: DomainThreadType;
-  subject: string;
-  goal: string | null;
-  goal_stale: boolean;
-  goal_date: string | null;
-  goal_reviewed_at: string | null;
-  goal_reviewed_by: string | null;
-  goal_messages_since: number;
-  state: DomainThreadState;
-  scope: string;
-  access: DomainThreadAccess;
-  team_visibility: string;
-  created_by: string;
-  created_at: string;
-  last_message_id: number | null;
-  last_activity_at: string;
-  closed_at: string | null;
-  closed_by: string | null;
-  closed_reason: DomainThreadClosedReason | null;
-  conclusion: string | null;
-  reopened_at: string | null;
-  archived_at: string | null;
-  refers_to: number | null;
-  participants: ParticipantJSON[] | null;
-  hint?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadJoinRejectedJSON */
-export interface ThreadJoinRejectedJSON {
-  ok: boolean;
-  thread_id: number;
-  rejected_id: number;
-  warned: string;
-  reason: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadListItemResponse */
-export interface ThreadListItemResponse {
-  access: DomainThreadAccess;
-  all_spaces: boolean;
-  awaits_me: boolean;
-  background_job_agents: string[] | null;
-  context_projects: string[] | null;
-  created_at: string;
-  created_by: AgentIdentityResponse | null;
-  dimmed: boolean;
-  entry: DomainThreadEntry;
-  goal: string | null;
-  goal_date: string | null;
-  goal_messages_since: number;
-  goal_reviewed_at: string | null;
-  goal_reviewed_by: string | null;
-  goal_stale: boolean;
-  has_background_job: boolean;
-  has_working_agent: boolean;
-  id: number;
-  last_activity_at: string;
-  last_departure: string | null;
-  last_message_author: string | null;
-  last_message_id: number | null;
-  last_message_kind: Apiv3MessageKind | null;
-  last_message_silent: boolean;
-  last_visible_message_id: number | null;
-  mandate: ThreadMandateResponse;
-  mark: ThreadMarkResponse | null;
-  me_participant: boolean;
-  messages_count: number;
-  my_wakeup: boolean;
-  next_wakeup: ThreadNextWakeupResponse | null;
-  open_requests: number;
-  participant: boolean;
-  participants: ThreadListParticipantResponse[] | null;
-  participants_count: number;
-  pinned: boolean;
-  refers_to: number | null;
-  scope: string;
-  spaces: string[] | null;
-  state: DomainThreadState;
-  subject: string;
-  team: ThreadTeamResponse | null;
-  team_visibility: string | null;
-  tier: DomainThreadTier;
-  type: DomainThreadType;
-  working_agents: string[] | null;
-  working_via: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadListParticipantResponse */
-export interface ThreadListParticipantResponse {
-  account_label?: string;
-  agent_type: string;
-  display_name?: string;
-  external?: boolean;
-  handle: string | null;
-  machine: string | null;
-  messages: number;
-  model?: string;
-  name: string;
-  owner_display_name?: string;
-  presence: string | null;
-  presence_at: string | null;
-  presence_note: string | null;
-  provider?: string;
-  public_name_source?: string;
-  ref?: string;
-  repo: string | null;
-  role: string;
-  session_code: string | null;
-  session_id: number | null;
-  session_role: string | null;
-  tool_account_id?: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadMandateResponse */
-export interface ThreadMandateResponse {
-  holder: string | null;
-  mode: Apiv3ThreadMandateMode;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadMarkResponse */
-export interface ThreadMarkResponse {
-  kind: DomainThreadMarkKind;
-  note: string | null;
-  since: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadNextWakeupResponse */
-export interface ThreadNextWakeupResponse {
-  at: string;
-  body: string;
-  recurring: boolean;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.threadPermissionsJSON */
 export interface ThreadPermissionsJSON {
   thread_id: number;
@@ -7774,24 +7934,6 @@ export interface ThreadPinSetJSON {
   thread_id: number;
   pinned: boolean;
   mark: ThreadPinMarkJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadRenameResponse */
-export interface ThreadRenameResponse {
-  goal: string;
-  id: number;
-  renamed: boolean;
-  state: DomainThreadState;
-  subject: string;
-  system_message_id?: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadRequestsPayload */
-export interface ThreadRequestsPayload {
-  items: MessageJSON[] | null;
-  total: number;
-  has_more: boolean;
-  next_cursor: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ThreadSheetItemJSON */
@@ -7824,62 +7966,10 @@ export interface ThreadSheetsPayload {
   count: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.threadTeamResponse */
-export interface ThreadTeamResponse {
-  context_tags: string[] | null;
-  id: number;
-  name: string | null;
-  org_id: number | null;
-  org_name: string | null;
-  organization: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadThresholdsJSON */
-export interface ThreadThresholdsJSON {
-  thread_active_min: number;
-  thread_idle_min: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadTintsResponse */
-export interface ThreadTintsResponse {
-  colors: Record<string, string> | null;
-  slots: Record<string, number> | null;
-  takeovers: Record<string, {}> | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.threadUnpinnedJSON */
 export interface ThreadUnpinnedJSON {
   thread_id: number;
   pinned: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.threadWakeupResponse */
-export interface ThreadWakeupResponse {
-  body: string;
-  cadence: string;
-  days: string | null;
-  end_label: string;
-  end_reason: string | null;
-  ends_at: string;
-  finished_at: string | null;
-  finished_label: string | null;
-  fire_count: number;
-  first_at_time: string;
-  interval_seconds: number | null;
-  last_at_time: string | null;
-  last_delivered_at: string | null;
-  last_delivered_count: number | null;
-  max_fires: number;
-  max_times: number;
-  next_at: string | null;
-  next_label: string | null;
-  number: number;
-  set_by: string | null;
-  set_by_session: string | null;
-  set_on: string;
-  state: DomainWakeupState;
-  thread_id: number;
-  times: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.toolAccountMarksResponse */
@@ -7940,6 +8030,14 @@ export interface ToolConnectionSavedJSON {
   source: string | null;
   pending: number | null;
   updated_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.UIGatewayPresence */
+export interface UIGatewayPresence {
+  state: DomainGatewayPresenceState;
+  since_s: number | null;
+  pace_s: number | null;
+  read_up_to: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiActivityEntry */
@@ -8119,14 +8217,6 @@ export interface UiForgeAliasItem {
 /** Go: odea/server/internal/adapters/httpapi.uiForgeAliasesResponse */
 export interface UiForgeAliasesResponse {
   items: UiForgeAliasItem[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.uiGatewayPresence */
-export interface UiGatewayPresence {
-  state: DomainGatewayPresenceState;
-  since_s: number | null;
-  pace_s: number | null;
-  read_up_to: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiHandoffBatchResponse */
@@ -8334,7 +8424,7 @@ export interface UiOverviewGuest {
   display_name: string;
   thread_id: number;
   active: boolean;
-  presence: UiGatewayPresence | null;
+  presence: UIGatewayPresence | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiOverviewGuestThread */
@@ -8750,37 +8840,6 @@ export interface UiPeopleTeam {
   context_tags: string[] | null;
   members: string[] | null;
   created_at: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.uiPostMessageResponse */
-export interface UiPostMessageResponse {
-  message: UiPostedMessage;
-  refs?: TextRefsResponse;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.uiPostedMessage */
-export interface UiPostedMessage {
-  id: number;
-  thread_id: number;
-  kind: Apiv3MessageKind;
-  author: UiPostedMessageAuthor;
-  content: string;
-  reply_to: number | null;
-  viewing_doc: number | null;
-  created_at: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.uiPostedMessageAuthor */
-export interface UiPostedMessageAuthor {
-  handle: string;
-  name: string;
-  display_name: string;
-  machine: string;
-  agent_type: string;
-  repo: string;
-  session_id: number | null;
-  session_code: string | null;
-  session_role: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiPreset */
@@ -9205,19 +9264,6 @@ export interface UnmergePayload {
   restored: ProjectViewJSON;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.updateRequestStatusPayload */
-export interface UpdateRequestStatusPayload {
-  request_id: number;
-  thread_id: number;
-  status: RequestStatusJSON;
-  request: UpdateRequestStatusRequestJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.updateRequestStatusRequestJSON */
-export interface UpdateRequestStatusRequestJSON {
-  statuses: RequestStatusJSON[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.visitDeckResponseJSON */
 export interface VisitDeckResponseJSON {
   document_id: number;
@@ -9227,58 +9273,12 @@ export interface VisitDeckResponseJSON {
   news: DeckNewsJSON;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.wakeupJSON */
-export interface WakeupJSON {
-  id: number;
-  thread_id: number;
-  number: number;
-  body: string;
-  first_fire_at: string;
-  first_at_time: string;
-  interval_seconds: number | null;
-  days: string | null;
-  ends_at: string;
-  next_fire_at: string | null;
-  next_at: string | null;
-  next_label: string | null;
-  fire_count: number;
-  times: number;
-  max_times: number;
-  max_fires: number;
-  cadence: string;
-  end_label: string;
-  finished_label: string | null;
-  last_fired_at: string | null;
-  last_at_time: string | null;
-  set_by: string | null;
-  set_at: string;
-  set_on: string;
-  state: DomainWakeupState;
-  end_reason: string | null;
-  finished_at: string | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.wakeupPreviewJSON */
 export interface WakeupPreviewJSON {
   summary: string;
   first: string;
   end: string;
   count: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.withdrawPayload */
-export interface WithdrawPayload {
-  request_id: number;
-  thread_id: number;
-  withdrawal: WithdrawalJSON;
-  system_message_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.withdrawalJSON */
-export interface WithdrawalJSON {
-  reason: string;
-  withdrawn_at: string;
-  withdrawn_by: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.WorkingThreadStateJSON */
@@ -9295,9 +9295,9 @@ export interface WorkingThreadStateJSON {
 export interface Routes {
   'DELETE /api/v3/admin/presets/{preset_id}': UiPresetDeleteResponse;
   'DELETE /api/v3/sessions/{session_id}': SessionDeleteSessionResponseJSON;
-  'DELETE /api/v3/threads/{thread_id}/messages/{message_id}': MessageHiddenResponse;
-  'DELETE /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': ReactionResultJSON;
-  'DELETE /api/v3/threads/{thread_id}/wakeups/{number}': DeleteWakeupPayload;
+  'DELETE /api/v3/threads/{thread_id}/messages/{message_id}': MessagingMessageHiddenResponse;
+  'DELETE /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': MessagingReactionResultJSON;
+  'DELETE /api/v3/threads/{thread_id}/wakeups/{number}': MessagingDeleteWakeupPayload;
   'DELETE /api/v3/ui/availabilities/{availability_id}': AvailabilityDeletedJSON;
   'DELETE /api/v3/ui/forge-aliases/{alias_id}': UiForgeAliasDeleteResponse;
   'DELETE /api/v3/ui/organizations/{org_id}/members/{login}': OrgMemberRemovedJSON;
@@ -9307,11 +9307,11 @@ export interface Routes {
   'DELETE /api/v3/ui/teams/{team_id}/members/{login}': TeamMemberRemovedJSON;
   'DELETE /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}': ContentAttachmentArchiveResponse;
   'DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id}': ContentDocumentResponse;
-  'DELETE /api/v3/ui/threads/{thread_id}/messages/{message_id}': MessageHiddenResponse;
-  'DELETE /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': ReactionResultJSON;
+  'DELETE /api/v3/ui/threads/{thread_id}/messages/{message_id}': MessagingMessageHiddenResponse;
+  'DELETE /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': MessagingReactionResultJSON;
   'DELETE /api/v3/ui/threads/{thread_id}/pin': ThreadUnpinnedJSON;
   'DELETE /api/v3/ui/threads/{thread_id}/secrets/{secret_id}': ContentDestroyHumanSecretResponse;
-  'DELETE /api/v3/ui/threads/{thread_id}/wakeups/{number}': DeleteWakeupPayload;
+  'DELETE /api/v3/ui/threads/{thread_id}/wakeups/{number}': MessagingDeleteWakeupPayload;
   'GET /api/v3/activity': SessionActivityResponseJSON;
   'GET /api/v3/activity/history': SessionActivityHistoryResponseJSON;
   'GET /api/v3/admin/enrollments': UiEnrollmentsResponse;
@@ -9342,7 +9342,7 @@ export interface Routes {
   'GET /api/v3/machines': MachinesMachinesOverviewResponseJSON;
   'GET /api/v3/me': AuthCallerMeResponse;
   'GET /api/v3/me/display': UiDisplayResponse;
-  'GET /api/v3/me/requests': MyRequestsPayload;
+  'GET /api/v3/me/requests': MessagingMyRequestsPayload;
   'GET /api/v3/onboarding/agora/versions': Apiv3OnboardingVersions;
   'GET /api/v3/projects': ProjectListPayload;
   'GET /api/v3/projects/by-name': ProjectViewJSON;
@@ -9352,7 +9352,7 @@ export interface Routes {
   'GET /api/v3/projects/{repo_id}/versions/{version}': SheetVersionJSON;
   'GET /api/v3/projects/{repo_id}/{sub}': ListVersionsPayload | ProjectViewJSON;
   'GET /api/v3/pulse': SessionPulseResponseJSON;
-  'GET /api/v3/requests/{message_id}': RequestDetailResponse;
+  'GET /api/v3/requests/{message_id}': MessagingRequestDetailResponse;
   'GET /api/v3/selfdoc': AppUISelfDoc;
   'GET /api/v3/services': ServicesPayload;
   'GET /api/v3/services/published': ServicesPayload;
@@ -9362,15 +9362,15 @@ export interface Routes {
   'GET /api/v3/sessions/{session_id}/capabilities': SessionSessionCapabilitiesResponse;
   'GET /api/v3/sessions/{session_id}/served-welcome': SessionServedWelcomeJSON;
   'GET /api/v3/sessions/{session_id}/welcome': Apiv3SessionWelcomeResponse;
-  'GET /api/v3/threads': ListThreadsPayload;
-  'GET /api/v3/threads/{thread_id}': ThreadDetailResponse;
+  'GET /api/v3/threads': MessagingListThreadsPayload;
+  'GET /api/v3/threads/{thread_id}': MessagingThreadDetailResponse;
   'GET /api/v3/threads/{thread_id}/attachments': ContentAttachmentListResponse;
   'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/preview': ContentAttachmentPreviewFallbackResponse | ContentAttachmentPreviewImageResponse | ContentAttachmentPreviewPDFResponse | ContentAttachmentPreviewRefusalResponse | ContentAttachmentPreviewUnavailableKindResponse | ContentAttachmentPreviewVideoResponse | ContentAttachmentPreviewZipResponse;
   'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/token': ContentAttachmentTokenResponse;
   'GET /api/v3/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
   'GET /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentProposalListResponse;
   'GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions': ContentBlockVersionsResponse;
-  'GET /api/v3/threads/{thread_id}/decisions': ThreadDecisionListResponse;
+  'GET /api/v3/threads/{thread_id}/decisions': MessagingThreadDecisionListResponse;
   'GET /api/v3/threads/{thread_id}/decks': ContentDeckListResponse;
   'GET /api/v3/threads/{thread_id}/decks/{document_id}': ContentDeckDetailResponse;
   'GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks': ContentDeckRemarkListResponse;
@@ -9378,12 +9378,12 @@ export interface Routes {
   'GET /api/v3/threads/{thread_id}/documents': ContentDocumentListResponse;
   'GET /api/v3/threads/{thread_id}/documents/{document_id}': ContentDocumentDetailResponse;
   'GET /api/v3/threads/{thread_id}/gateways': ContentGatewayListResponse;
-  'GET /api/v3/threads/{thread_id}/messages': MessagesPageResponse;
+  'GET /api/v3/threads/{thread_id}/messages': MessagingMessagesPageResponse;
   'GET /api/v3/threads/{thread_id}/proposals/{proposal_id}': ContentProposalDetailResponse;
-  'GET /api/v3/threads/{thread_id}/requests': ThreadRequestsPayload;
+  'GET /api/v3/threads/{thread_id}/requests': MessagingThreadRequestsPayload;
   'GET /api/v3/threads/{thread_id}/secrets/{secret_id}': ContentClaimSecretResponse;
   'GET /api/v3/threads/{thread_id}/sheets': ThreadSheetsPayload;
-  'GET /api/v3/threads/{thread_id}/wakeups': ListWakeupsPayload;
+  'GET /api/v3/threads/{thread_id}/wakeups': MessagingListWakeupsPayload;
   'GET /api/v3/ui/activity': UiActivityListResponse;
   'GET /api/v3/ui/auth-factors': UiAuthFactorsResponse;
   'GET /api/v3/ui/availabilities': AvailabilitiesListJSON;
@@ -9417,7 +9417,7 @@ export interface Routes {
   'GET /api/v3/ui/recent': UiRecentResponse;
   'GET /api/v3/ui/reconnects': UiReconnectsResponse;
   'GET /api/v3/ui/reconnects/{stream_id}': ReconnectViewJSON;
-  'GET /api/v3/ui/requests/{message_id}': RequestDetailResponse;
+  'GET /api/v3/ui/requests/{message_id}': MessagingRequestDetailResponse;
   'GET /api/v3/ui/selfdoc': AppUISelfDoc;
   'GET /api/v3/ui/services': ServicesPayload;
   'GET /api/v3/ui/session': UiSessionResponse;
@@ -9428,15 +9428,15 @@ export interface Routes {
   'GET /api/v3/ui/spaces': SpacesListJSON;
   'GET /api/v3/ui/teams/{team_id}/agents': UiTeamAgentsJSON;
   'GET /api/v3/ui/telemetry': UiTelemetrySnapshot;
-  'GET /api/v3/ui/threads': ListThreadsPayload;
-  'GET /api/v3/ui/threads/{thread_id}': ThreadDetailResponse;
+  'GET /api/v3/ui/threads': MessagingListThreadsPayload;
+  'GET /api/v3/ui/threads/{thread_id}': MessagingThreadDetailResponse;
   'GET /api/v3/ui/threads/{thread_id}/attachments': ContentAttachmentListResponse;
   'GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/preview': ContentAttachmentPreviewFallbackResponse | ContentAttachmentPreviewImageResponse | ContentAttachmentPreviewPDFResponse | ContentAttachmentPreviewRefusalResponse | ContentAttachmentPreviewUnavailableKindResponse | ContentAttachmentPreviewVideoResponse | ContentAttachmentPreviewZipResponse;
   'GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/token': ContentAttachmentTokenResponse;
   'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
   'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions': ContentBlockVersionsResponse;
   'GET /api/v3/ui/threads/{thread_id}/candidates': SessionCandidatesResponse;
-  'GET /api/v3/ui/threads/{thread_id}/decisions': ThreadDecisionListResponse;
+  'GET /api/v3/ui/threads/{thread_id}/decisions': MessagingThreadDecisionListResponse;
   'GET /api/v3/ui/threads/{thread_id}/decks': ContentDeckListResponse;
   'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}': ContentDeckDetailResponse;
   'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks': ContentDeckRemarkListResponse;
@@ -9445,13 +9445,13 @@ export interface Routes {
   'GET /api/v3/ui/threads/{thread_id}/documents/{document_id}': ContentDocumentDetailResponse;
   'GET /api/v3/ui/threads/{thread_id}/gateways': ContentGatewayListResponse;
   'GET /api/v3/ui/threads/{thread_id}/launch': LaunchOffersResponseJSON;
-  'GET /api/v3/ui/threads/{thread_id}/messages': MessagesPageResponse;
+  'GET /api/v3/ui/threads/{thread_id}/messages': MessagingMessagesPageResponse;
   'GET /api/v3/ui/threads/{thread_id}/permissions': ThreadPermissionsJSON;
   'GET /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}': ContentProposalDetailResponse;
-  'GET /api/v3/ui/threads/{thread_id}/requests': ThreadRequestsPayload;
+  'GET /api/v3/ui/threads/{thread_id}/requests': MessagingThreadRequestsPayload;
   'GET /api/v3/ui/threads/{thread_id}/secrets': ContentHumanSecretListResponse;
   'GET /api/v3/ui/threads/{thread_id}/sheets': UiThreadSheetsPayload;
-  'GET /api/v3/ui/threads/{thread_id}/wakeups': ListWakeupsPayload;
+  'GET /api/v3/ui/threads/{thread_id}/wakeups': MessagingListWakeupsPayload;
   'GET /api/v3/ui/tool-accounts': ListUIToolAccountsResponseJSON;
   'GET /api/v3/ui/usage': SessionUiUsageResponse;
   'GET /api/v3/ui/version': UiVersionResponse;
@@ -9460,18 +9460,18 @@ export interface Routes {
   'PATCH /api/v3/admin/feedback/{id}': AuthAgentFeedbackItem;
   'PATCH /api/v3/admin/presets/{preset_id}': UiPreset;
   'PATCH /api/v3/sessions/{session_id}': Apiv3Session;
-  'PATCH /api/v3/threads/{thread_id}': ThreadRenameResponse;
+  'PATCH /api/v3/threads/{thread_id}': MessagingThreadRenameResponse;
   'PATCH /api/v3/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
   'PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': ContentDeckAccessModeResponse;
-  'PATCH /api/v3/threads/{thread_id}/goal': ThreadGoalResultResponse;
+  'PATCH /api/v3/threads/{thread_id}/goal': MessagingThreadGoalResultResponse;
   'PATCH /api/v3/ui/availabilities/{availability_id}': AvailabilityWithLaunchJSON;
   'PATCH /api/v3/ui/organizations/{org_id}': OrgRenamedJSON;
   'PATCH /api/v3/ui/passkeys/{factor_id}': AuthPasskeyIDLabelJSON;
   'PATCH /api/v3/ui/spaces/{key}': SpaceJSON;
-  'PATCH /api/v3/ui/threads/{thread_id}': ThreadRenameResponse;
+  'PATCH /api/v3/ui/threads/{thread_id}': MessagingThreadRenameResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': ContentDeckAccessModeResponse;
-  'PATCH /api/v3/ui/threads/{thread_id}/goal': ThreadGoalResultResponse;
+  'PATCH /api/v3/ui/threads/{thread_id}/goal': MessagingThreadGoalResultResponse;
   'POST /api/v3/actions/{action_id}/terminate': TerminateLaunchActionResponseJSON;
   'POST /api/v3/admin/enrollments/{user_code}/approve': MachinesEnrollmentJSON;
   'POST /api/v3/admin/enrollments/{user_code}/deny': MachinesEnrollmentJSON;
@@ -9480,11 +9480,11 @@ export interface Routes {
   'POST /api/v3/admin/machines/{id}/withdraw': MachineRetiredJSON;
   'POST /api/v3/admin/presets': UiPreset;
   'POST /api/v3/admin/threads/{thread_id}/close': AdminThreadClosedJSON;
-  'POST /api/v3/admin/threads/{thread_id}/goal': ThreadGoalResultResponse;
-  'POST /api/v3/admin/threads/{thread_id}/goal/confirm': ThreadGoalResultResponse;
+  'POST /api/v3/admin/threads/{thread_id}/goal': MessagingThreadGoalResultResponse;
+  'POST /api/v3/admin/threads/{thread_id}/goal/confirm': MessagingThreadGoalResultResponse;
   'POST /api/v3/admin/threads/{thread_id}/rename': AdminThreadRenamedJSON;
   'POST /api/v3/admin/threads/{thread_id}/reopen': AdminThreadReopenedJSON;
-  'POST /api/v3/breadcrumbs': SendBreadcrumbPayload;
+  'POST /api/v3/breadcrumbs': MessagingSendBreadcrumbPayload;
   'POST /api/v3/connector/acks': Apiv3ConnectorAcksResponse;
   'POST /api/v3/connector/actions/{action_id}/result': Apiv3ConnectorActionResultResponse;
   'POST /api/v3/connector/incidents': IncidentsAcceptedJSON;
@@ -9515,10 +9515,10 @@ export interface Routes {
   'POST /api/v3/projects/{repo_id}/sheet/check': CheckSheetPayload;
   'POST /api/v3/projects/{repo_id}/unmerge': UnmergePayload;
   'POST /api/v3/projects/{repo_id}/verify': ProjectViewJSON;
-  'POST /api/v3/requests/{message_id}/release': ReleaseAnnouncementPayload;
-  'POST /api/v3/requests/{message_id}/take': TakeAnnouncementPayload;
-  'POST /api/v3/requests/{message_id}/withdraw': WithdrawPayload;
-  'POST /api/v3/requests/{request_id}/status': UpdateRequestStatusPayload;
+  'POST /api/v3/requests/{message_id}/release': MessagingReleaseAnnouncementPayload;
+  'POST /api/v3/requests/{message_id}/take': MessagingTakeAnnouncementPayload;
+  'POST /api/v3/requests/{message_id}/withdraw': MessagingWithdrawPayload;
+  'POST /api/v3/requests/{request_id}/status': MessagingUpdateRequestStatusPayload;
   'POST /api/v3/services': ServiceItemJSON;
   'POST /api/v3/sessions': Apiv3DeclareSessionResponse;
   'POST /api/v3/sessions/launch': LaunchResultJSON;
@@ -9530,7 +9530,7 @@ export interface Routes {
   'POST /api/v3/sessions/{session_id}/handoffs': HandoffRequestResponseJSON;
   'POST /api/v3/sessions/{session_id}/repository-end-check': Apiv3RepositoryEndCheckResponse;
   'POST /api/v3/sessions/{session_id}/terminate': TerminateSessionResponseJSON;
-  'POST /api/v3/threads': ThreadJSON;
+  'POST /api/v3/threads': MessagingThreadJSON;
   'POST /api/v3/threads/{thread_id}/attachments': ContentAttachmentUploadResponse;
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/archive': ContentAttachmentArchiveResponse;
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/restore': ContentAttachmentArchiveResponse;
@@ -9541,8 +9541,8 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore': ContentBlockResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/status': ContentBlockChangedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict': ContentBlockChangedResponse;
-  'POST /api/v3/threads/{thread_id}/close': ThreadJSON;
-  'POST /api/v3/threads/{thread_id}/decisions': DecisionCreatedResponse;
+  'POST /api/v3/threads/{thread_id}/close': MessagingThreadJSON;
+  'POST /api/v3/threads/{thread_id}/decisions': MessagingDecisionCreatedResponse;
   'POST /api/v3/threads/{thread_id}/decks': ContentDeckResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/archive': ContentDeckLifecycleResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/attach': ContentDeckAttachResponse;
@@ -9564,32 +9564,32 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/gateways/{pid}/extend': ContentGatewayProposalResponse | ContentGatewayResponse;
   'POST /api/v3/threads/{thread_id}/gateways/{pid}/rearm': ContentGatewayProposalResponse | ContentGatewayResponse;
   'POST /api/v3/threads/{thread_id}/gateways/{pid}/revoke': ContentGatewayProposalResponse | ContentGatewayResponse;
-  'POST /api/v3/threads/{thread_id}/goal': ThreadGoalResultResponse;
-  'POST /api/v3/threads/{thread_id}/goal/confirm': ThreadGoalResultResponse;
-  'POST /api/v3/threads/{thread_id}/join': JoinThreadPayload;
-  'POST /api/v3/threads/{thread_id}/join-requests': JoinRequestCreatedJSON | JoinRequestFreeJSON;
+  'POST /api/v3/threads/{thread_id}/goal': MessagingThreadGoalResultResponse;
+  'POST /api/v3/threads/{thread_id}/goal/confirm': MessagingThreadGoalResultResponse;
+  'POST /api/v3/threads/{thread_id}/join': MessagingJoinThreadPayload;
+  'POST /api/v3/threads/{thread_id}/join-requests': MessagingJoinRequestCreatedJSON | MessagingJoinRequestFreeJSON;
   'POST /api/v3/threads/{thread_id}/launch': LaunchResultJSON;
-  'POST /api/v3/threads/{thread_id}/leave': LeaveThreadPayload;
-  'POST /api/v3/threads/{thread_id}/mandate': ThreadDetailResponse;
-  'POST /api/v3/threads/{thread_id}/messages': PostMessagePayload;
-  'POST /api/v3/threads/{thread_id}/messages/{message_id}/hide': MessageHiddenResponse;
-  'POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions': ReactionResultJSON;
-  'POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide': MessageHiddenResponse;
+  'POST /api/v3/threads/{thread_id}/leave': MessagingLeaveThreadPayload;
+  'POST /api/v3/threads/{thread_id}/mandate': MessagingThreadDetailResponse;
+  'POST /api/v3/threads/{thread_id}/messages': MessagingPostMessagePayload;
+  'POST /api/v3/threads/{thread_id}/messages/{message_id}/hide': MessagingMessageHiddenResponse;
+  'POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions': MessagingReactionResultJSON;
+  'POST /api/v3/threads/{thread_id}/messages/{message_id}/unhide': MessagingMessageHiddenResponse;
   'POST /api/v3/threads/{thread_id}/open-to-team': OpenThreadToTeamJSON;
-  'POST /api/v3/threads/{thread_id}/participants': InviteAddedPayload | InviteOfflinePayload | InvitePendingPayload;
-  'POST /api/v3/threads/{thread_id}/participants/removal': RemoveParticipantPayload;
+  'POST /api/v3/threads/{thread_id}/participants': MessagingInviteAddedPayload | MessagingInviteOfflinePayload | MessagingInvitePendingPayload;
+  'POST /api/v3/threads/{thread_id}/participants/removal': MessagingRemoveParticipantPayload;
   'POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept': ContentProposalAcceptResponse;
   'POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject': ContentProposalDecisionResponse;
   'POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw': ContentProposalWithdrawResponse;
-  'POST /api/v3/threads/{thread_id}/reject-join': ThreadJoinRejectedJSON;
+  'POST /api/v3/threads/{thread_id}/reject-join': MessagingThreadJoinRejectedJSON;
   'POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen': ContentRemarkResolutionResponse;
   'POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve': ContentRemarkResolutionResponse;
-  'POST /api/v3/threads/{thread_id}/reopen': ThreadJSON;
-  'POST /api/v3/threads/{thread_id}/requests': CreateRequestPayload;
+  'POST /api/v3/threads/{thread_id}/reopen': MessagingThreadJSON;
+  'POST /api/v3/threads/{thread_id}/requests': MessagingCreateRequestPayload;
   'POST /api/v3/threads/{thread_id}/secrets': ContentEntrustHumanSecretResponse | ContentEntrustSecretResponse;
   'POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim': ContentClaimSecretResponse;
   'POST /api/v3/threads/{thread_id}/sessions': LaunchResultJSON;
-  'POST /api/v3/threads/{thread_id}/wakeups': CreateWakeupPayload;
+  'POST /api/v3/threads/{thread_id}/wakeups': MessagingCreateWakeupPayload;
   'POST /api/v3/ui/actions/{action_id}/close': UiCloseActionResponse | UiCloseActionSeenResponse;
   'POST /api/v3/ui/answer': QuestionAnswerJSON;
   'POST /api/v3/ui/auth-factors/alerts/{alert_id}/seen': AuthPasskeyAlertSeenJSON;
@@ -9615,7 +9615,7 @@ export interface Routes {
   'POST /api/v3/ui/machines/browse': MachineBrowseResponse;
   'POST /api/v3/ui/machines/choices': MachineChoiceJSON;
   'POST /api/v3/ui/machines/projects/dismiss': MachineProjectDismissedJSON;
-  'POST /api/v3/ui/message': UiPostMessageResponse;
+  'POST /api/v3/ui/message': MessagingUiPostMessageResponse;
   'POST /api/v3/ui/organizations': OrgCreatedJSON;
   'POST /api/v3/ui/organizations/{org_id}/accounts/{login}/disable': OrgAccountStateJSON;
   'POST /api/v3/ui/organizations/{org_id}/accounts/{login}/enable': OrgAccountStateJSON;
@@ -9643,8 +9643,8 @@ export interface Routes {
   'POST /api/v3/ui/reconnects/{stream_id}/cancel': ReconnectCancelJSON;
   'POST /api/v3/ui/reconnects/{stream_id}/code': ReconnectPasteJSON;
   'POST /api/v3/ui/remind': QuestionRemindJSON;
-  'POST /api/v3/ui/requests/{message_id}/release': ReleaseAnnouncementPayload;
-  'POST /api/v3/ui/requests/{message_id}/take': TakeAnnouncementPayload;
+  'POST /api/v3/ui/requests/{message_id}/release': MessagingReleaseAnnouncementPayload;
+  'POST /api/v3/ui/requests/{message_id}/take': MessagingTakeAnnouncementPayload;
   'POST /api/v3/ui/requests/{request_id}/{action}': RequestActionJSON;
   'POST /api/v3/ui/services': ServiceItemJSON;
   'POST /api/v3/ui/services/{service_id}/publish': ServiceItemJSON;
@@ -9662,7 +9662,7 @@ export interface Routes {
   'POST /api/v3/ui/teams/{team_id}/members': TeamMemberAddedJSON;
   'POST /api/v3/ui/telemetry': UiTelemetryAcceptedResponse;
   'POST /api/v3/ui/telemetry/reset': UiTelemetrySnapshot;
-  'POST /api/v3/ui/threads': ThreadJSON;
+  'POST /api/v3/ui/threads': MessagingThreadJSON;
   'POST /api/v3/ui/threads/{thread_id}/attachments': ContentAttachmentUploadResponse;
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/archive': ContentAttachmentArchiveResponse;
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/erase': EraseAttachmentJSON;
@@ -9674,8 +9674,8 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': ContentBlockResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status': ContentBlockChangedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict': ContentBlockChangedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/close': ThreadJSON;
-  'POST /api/v3/ui/threads/{thread_id}/decisions': DecisionCreatedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/close': MessagingThreadJSON;
+  'POST /api/v3/ui/threads/{thread_id}/decisions': MessagingDecisionCreatedResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive': ContentDeckLifecycleResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/attach': ContentDeckAttachResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience': ContentDeckLifecycleResponse;
@@ -9698,34 +9698,34 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/extend': ContentGatewayProposalResponse | ContentGatewayResponse;
   'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/rearm': ContentGatewayProposalResponse | ContentGatewayResponse;
   'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/revoke': ContentGatewayProposalResponse | ContentGatewayResponse;
-  'POST /api/v3/ui/threads/{thread_id}/goal': ThreadGoalResultResponse;
-  'POST /api/v3/ui/threads/{thread_id}/goal/confirm': ThreadGoalResultResponse;
-  'POST /api/v3/ui/threads/{thread_id}/join': JoinThreadPayload;
-  'POST /api/v3/ui/threads/{thread_id}/join-requests': JoinRequestCreatedJSON | JoinRequestFreeJSON;
+  'POST /api/v3/ui/threads/{thread_id}/goal': MessagingThreadGoalResultResponse;
+  'POST /api/v3/ui/threads/{thread_id}/goal/confirm': MessagingThreadGoalResultResponse;
+  'POST /api/v3/ui/threads/{thread_id}/join': MessagingJoinThreadPayload;
+  'POST /api/v3/ui/threads/{thread_id}/join-requests': MessagingJoinRequestCreatedJSON | MessagingJoinRequestFreeJSON;
   'POST /api/v3/ui/threads/{thread_id}/launch': LaunchActionJSON;
-  'POST /api/v3/ui/threads/{thread_id}/leave': LeaveThreadPayload;
-  'POST /api/v3/ui/threads/{thread_id}/mandate': ThreadDetailResponse;
-  'POST /api/v3/ui/threads/{thread_id}/messages': PostMessagePayload;
+  'POST /api/v3/ui/threads/{thread_id}/leave': MessagingLeaveThreadPayload;
+  'POST /api/v3/ui/threads/{thread_id}/mandate': MessagingThreadDetailResponse;
+  'POST /api/v3/ui/threads/{thread_id}/messages': MessagingPostMessagePayload;
   'POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase': EraseMessageJSON;
-  'POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/hide': MessageHiddenResponse;
-  'POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions': ReactionResultJSON;
-  'POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/unhide': MessageHiddenResponse;
+  'POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/hide': MessagingMessageHiddenResponse;
+  'POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions': MessagingReactionResultJSON;
+  'POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/unhide': MessagingMessageHiddenResponse;
   'POST /api/v3/ui/threads/{thread_id}/open-to-team': OpenThreadToTeamJSON;
-  'POST /api/v3/ui/threads/{thread_id}/participants': InviteAddedPayload | InviteOfflinePayload | InvitePendingPayload;
-  'POST /api/v3/ui/threads/{thread_id}/participants/removal': RemoveParticipantPayload;
+  'POST /api/v3/ui/threads/{thread_id}/participants': MessagingInviteAddedPayload | MessagingInviteOfflinePayload | MessagingInvitePendingPayload;
+  'POST /api/v3/ui/threads/{thread_id}/participants/removal': MessagingRemoveParticipantPayload;
   'POST /api/v3/ui/threads/{thread_id}/pin': ThreadPinJSON;
   'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept': ContentProposalAcceptResponse;
   'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject': ContentProposalDecisionResponse;
-  'POST /api/v3/ui/threads/{thread_id}/reject-join': ThreadJoinRejectedJSON;
+  'POST /api/v3/ui/threads/{thread_id}/reject-join': MessagingThreadJoinRejectedJSON;
   'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen': ContentRemarkResolutionResponse;
   'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve': ContentRemarkResolutionResponse;
-  'POST /api/v3/ui/threads/{thread_id}/reopen': ThreadJSON;
-  'POST /api/v3/ui/threads/{thread_id}/requests': CreateRequestPayload;
+  'POST /api/v3/ui/threads/{thread_id}/reopen': MessagingThreadJSON;
+  'POST /api/v3/ui/threads/{thread_id}/requests': MessagingCreateRequestPayload;
   'POST /api/v3/ui/threads/{thread_id}/secrets': ContentEntrustHumanSecretResponse | ContentEntrustSecretResponse;
   'POST /api/v3/ui/threads/{thread_id}/secrets/{secret_id}/reveal': ContentRevealHumanSecretResponse;
   'POST /api/v3/ui/threads/{thread_id}/sessions': LaunchResultJSON;
   'POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}': ThreadSheetVisibilityPayload;
-  'POST /api/v3/ui/threads/{thread_id}/wakeups': CreateWakeupPayload;
+  'POST /api/v3/ui/threads/{thread_id}/wakeups': MessagingCreateWakeupPayload;
   'POST /api/v3/ui/threads/{thread_id}/wakeups/preview': WakeupPreviewJSON;
   'POST /api/v3/ui/tool-accounts/{account_id}/attach': UiAttachToolAccountResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/auto-pick': UiSetAutoPickResponse;
@@ -9750,9 +9750,9 @@ export interface Routes {
   'PUT /api/v3/projects/{repo_id}/presences/{machine}/measured': ProjectViewJSON;
   'PUT /api/v3/projects/{repo_id}/sheet': ProjectViewJSON;
   'PUT /api/v3/services/{service_id}/exposure': ServiceItemJSON;
-  'PUT /api/v3/threads/{thread_id}/access': ThreadAccessSetResponse;
-  'PUT /api/v3/threads/{thread_id}/goal': ThreadGoalResultResponse;
-  'PUT /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': ReactionResultJSON;
+  'PUT /api/v3/threads/{thread_id}/access': MessagingThreadAccessSetResponse;
+  'PUT /api/v3/threads/{thread_id}/goal': MessagingThreadGoalResultResponse;
+  'PUT /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': MessagingReactionResultJSON;
   'PUT /api/v3/ui/machines/{id}/launches-elsewhere': MachineLaunchesElsewhereResponse;
   'PUT /api/v3/ui/me/display': UiDisplayResponse;
   'PUT /api/v3/ui/model-selection/levels': ModelSelectionViewJSON;
@@ -9765,8 +9765,8 @@ export interface Routes {
   'PUT /api/v3/ui/projects/{repo_id}/spaces': ProjectViewJSON;
   'PUT /api/v3/ui/settings/auto-handoff': AutoHandoffSettingsResponse | null;
   'PUT /api/v3/ui/threads/{thread_id}/access': ThreadAccessJSON;
-  'PUT /api/v3/ui/threads/{thread_id}/goal': ThreadGoalResultResponse;
-  'PUT /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': ReactionResultJSON;
+  'PUT /api/v3/ui/threads/{thread_id}/goal': MessagingThreadGoalResultResponse;
+  'PUT /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': MessagingReactionResultJSON;
   'PUT /api/v3/ui/threads/{thread_id}/pin': ThreadPinSetJSON;
 }
 

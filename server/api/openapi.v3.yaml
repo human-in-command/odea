@@ -895,7 +895,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadGoalResultResponse'
+                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -923,7 +923,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadGoalResultResponse'
+                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1132,7 +1132,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SendBreadcrumbPayload'
+                $ref: '#/components/schemas/MessagingSendBreadcrumbPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2717,7 +2717,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MyRequestsPayload'
+                $ref: '#/components/schemas/MessagingMyRequestsPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3545,7 +3545,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RequestDetailResponse'
+                $ref: '#/components/schemas/MessagingRequestDetailResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3574,7 +3574,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReleaseAnnouncementPayload'
+                $ref: '#/components/schemas/MessagingReleaseAnnouncementPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3609,7 +3609,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UpdateRequestStatusPayload'
+                $ref: '#/components/schemas/MessagingUpdateRequestStatusPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3638,7 +3638,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TakeAnnouncementPayload'
+                $ref: '#/components/schemas/MessagingTakeAnnouncementPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3673,7 +3673,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WithdrawPayload'
+                $ref: '#/components/schemas/MessagingWithdrawPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4569,7 +4569,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListThreadsPayload'
+                $ref: '#/components/schemas/MessagingListThreadsPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4596,7 +4596,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadJSON'
+                $ref: '#/components/schemas/MessagingThreadJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4627,7 +4627,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadDetailResponse'
+                $ref: '#/components/schemas/MessagingThreadDetailResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4661,7 +4661,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadRenameResponse'
+                $ref: '#/components/schemas/MessagingThreadRenameResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4696,7 +4696,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadAccessSetResponse'
+                $ref: '#/components/schemas/MessagingThreadAccessSetResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -5535,7 +5535,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadJSON'
+                $ref: '#/components/schemas/MessagingThreadJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -5590,7 +5590,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadDecisionListResponse'
+                $ref: '#/components/schemas/MessagingThreadDecisionListResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -5624,7 +5624,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DecisionCreatedResponse'
+                $ref: '#/components/schemas/MessagingDecisionCreatedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -6939,7 +6939,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadGoalResultResponse'
+                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -6967,7 +6967,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadGoalResultResponse'
+                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -6995,7 +6995,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadGoalResultResponse'
+                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7024,7 +7024,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadGoalResultResponse'
+                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7062,7 +7062,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/JoinThreadPayload'
+                $ref: '#/components/schemas/MessagingJoinThreadPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7098,8 +7098,8 @@ paths:
             application/json:
               schema:
                 oneOf:
-                  - $ref: '#/components/schemas/JoinRequestCreatedJSON'
-                  - $ref: '#/components/schemas/JoinRequestFreeJSON'
+                  - $ref: '#/components/schemas/MessagingJoinRequestCreatedJSON'
+                  - $ref: '#/components/schemas/MessagingJoinRequestFreeJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7163,7 +7163,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LeaveThreadPayload'
+                $ref: '#/components/schemas/MessagingLeaveThreadPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7198,7 +7198,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadDetailResponse'
+                $ref: '#/components/schemas/MessagingThreadDetailResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7260,7 +7260,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessagesPageResponse'
+                $ref: '#/components/schemas/MessagingMessagesPageResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7304,7 +7304,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PostMessagePayload'
+                $ref: '#/components/schemas/MessagingPostMessagePayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7349,7 +7349,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessageHiddenResponse'
+                $ref: '#/components/schemas/MessagingMessageHiddenResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7386,7 +7386,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessageHiddenResponse'
+                $ref: '#/components/schemas/MessagingMessageHiddenResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7420,7 +7420,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReactionResultJSON'
+                $ref: '#/components/schemas/MessagingReactionResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7461,7 +7461,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReactionResultJSON'
+                $ref: '#/components/schemas/MessagingReactionResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7501,7 +7501,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReactionResultJSON'
+                $ref: '#/components/schemas/MessagingReactionResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7538,7 +7538,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessageHiddenResponse'
+                $ref: '#/components/schemas/MessagingMessageHiddenResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7608,21 +7608,21 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InviteAddedPayload'
+                $ref: '#/components/schemas/MessagingInviteAddedPayload'
         '201':
           description: Successful response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InviteAddedPayload'
+                $ref: '#/components/schemas/MessagingInviteAddedPayload'
         '202':
           description: Successful response
           content:
             application/json:
               schema:
                 oneOf:
-                  - $ref: '#/components/schemas/InviteOfflinePayload'
-                  - $ref: '#/components/schemas/InvitePendingPayload'
+                  - $ref: '#/components/schemas/MessagingInviteOfflinePayload'
+                  - $ref: '#/components/schemas/MessagingInvitePendingPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7657,7 +7657,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RemoveParticipantPayload'
+                $ref: '#/components/schemas/MessagingRemoveParticipantPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7861,7 +7861,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadJoinRejectedJSON'
+                $ref: '#/components/schemas/MessagingThreadJoinRejectedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7984,7 +7984,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadJSON'
+                $ref: '#/components/schemas/MessagingThreadJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8049,7 +8049,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadRequestsPayload'
+                $ref: '#/components/schemas/MessagingThreadRequestsPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8077,7 +8077,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CreateRequestPayload'
+                $ref: '#/components/schemas/MessagingCreateRequestPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8274,7 +8274,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListWakeupsPayload'
+                $ref: '#/components/schemas/MessagingListWakeupsPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8308,7 +8308,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CreateWakeupPayload'
+                $ref: '#/components/schemas/MessagingCreateWakeupPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8343,7 +8343,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeleteWakeupPayload'
+                $ref: '#/components/schemas/MessagingDeleteWakeupPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9859,7 +9859,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UiPostMessageResponse'
+                $ref: '#/components/schemas/MessagingUiPostMessageResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11391,7 +11391,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RequestDetailResponse'
+                $ref: '#/components/schemas/MessagingRequestDetailResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11420,7 +11420,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReleaseAnnouncementPayload'
+                $ref: '#/components/schemas/MessagingReleaseAnnouncementPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11449,7 +11449,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TakeAnnouncementPayload'
+                $ref: '#/components/schemas/MessagingTakeAnnouncementPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12378,7 +12378,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListThreadsPayload'
+                $ref: '#/components/schemas/MessagingListThreadsPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12406,7 +12406,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadJSON'
+                $ref: '#/components/schemas/MessagingThreadJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12432,7 +12432,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadDetailResponse'
+                $ref: '#/components/schemas/MessagingThreadDetailResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12457,7 +12457,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadRenameResponse'
+                $ref: '#/components/schemas/MessagingThreadRenameResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13288,7 +13288,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadJSON'
+                $ref: '#/components/schemas/MessagingThreadJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13314,7 +13314,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadDecisionListResponse'
+                $ref: '#/components/schemas/MessagingThreadDecisionListResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13339,7 +13339,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DecisionCreatedResponse'
+                $ref: '#/components/schemas/MessagingDecisionCreatedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14536,7 +14536,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadGoalResultResponse'
+                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14561,7 +14561,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadGoalResultResponse'
+                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14586,7 +14586,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadGoalResultResponse'
+                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14612,7 +14612,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadGoalResultResponse'
+                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14641,7 +14641,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/JoinThreadPayload'
+                $ref: '#/components/schemas/MessagingJoinThreadPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14668,8 +14668,8 @@ paths:
             application/json:
               schema:
                 oneOf:
-                  - $ref: '#/components/schemas/JoinRequestCreatedJSON'
-                  - $ref: '#/components/schemas/JoinRequestFreeJSON'
+                  - $ref: '#/components/schemas/MessagingJoinRequestCreatedJSON'
+                  - $ref: '#/components/schemas/MessagingJoinRequestFreeJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14771,7 +14771,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LeaveThreadPayload'
+                $ref: '#/components/schemas/MessagingLeaveThreadPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14797,7 +14797,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadDetailResponse'
+                $ref: '#/components/schemas/MessagingThreadDetailResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14825,7 +14825,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessagesPageResponse'
+                $ref: '#/components/schemas/MessagingMessagesPageResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14852,7 +14852,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PostMessagePayload'
+                $ref: '#/components/schemas/MessagingPostMessagePayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14885,7 +14885,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessageHiddenResponse'
+                $ref: '#/components/schemas/MessagingMessageHiddenResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14959,7 +14959,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessageHiddenResponse'
+                $ref: '#/components/schemas/MessagingMessageHiddenResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14992,7 +14992,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReactionResultJSON'
+                $ref: '#/components/schemas/MessagingReactionResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15033,7 +15033,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReactionResultJSON'
+                $ref: '#/components/schemas/MessagingReactionResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15073,7 +15073,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReactionResultJSON'
+                $ref: '#/components/schemas/MessagingReactionResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15106,7 +15106,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessageHiddenResponse'
+                $ref: '#/components/schemas/MessagingMessageHiddenResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15178,21 +15178,21 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InviteAddedPayload'
+                $ref: '#/components/schemas/MessagingInviteAddedPayload'
         '201':
           description: Successful response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InviteAddedPayload'
+                $ref: '#/components/schemas/MessagingInviteAddedPayload'
         '202':
           description: Successful response
           content:
             application/json:
               schema:
                 oneOf:
-                  - $ref: '#/components/schemas/InviteOfflinePayload'
-                  - $ref: '#/components/schemas/InvitePendingPayload'
+                  - $ref: '#/components/schemas/MessagingInviteOfflinePayload'
+                  - $ref: '#/components/schemas/MessagingInvitePendingPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15228,7 +15228,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RemoveParticipantPayload'
+                $ref: '#/components/schemas/MessagingRemoveParticipantPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15493,7 +15493,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadJoinRejectedJSON'
+                $ref: '#/components/schemas/MessagingThreadJoinRejectedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15609,7 +15609,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadJSON'
+                $ref: '#/components/schemas/MessagingThreadJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15635,7 +15635,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadRequestsPayload'
+                $ref: '#/components/schemas/MessagingThreadRequestsPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15660,7 +15660,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CreateRequestPayload'
+                $ref: '#/components/schemas/MessagingCreateRequestPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15915,7 +15915,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListWakeupsPayload'
+                $ref: '#/components/schemas/MessagingListWakeupsPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15950,7 +15950,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CreateWakeupPayload'
+                $ref: '#/components/schemas/MessagingCreateWakeupPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -16021,7 +16021,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeleteWakeupPayload'
+                $ref: '#/components/schemas/MessagingDeleteWakeupPayload'
         4XX:
           description: Domain or validation refusal
           content:
@@ -21072,7 +21072,7 @@ components:
         system_message_id:
           type: integer
     AgentIdentityResponse:
-      description: 'agentIdentityResponse is how an agent shows to a viewer: who they are, and, for their own agents, the account behind the session. Keys are in alphabetical order, the order the old map encoder wrote them in.'
+      description: 'AgentIdentityResponse is how an agent shows to a viewer: who they are, and, for their own agents, the account behind the session. Keys are in alphabetical order, the order the old map encoder wrote them in.'
       type: object
       required:
         - agent_type
@@ -21206,31 +21206,8 @@ components:
           type:
             - integer
             - 'null'
-    AnnouncementReleasedJSON:
-      type: object
-      required:
-        - mine
-        - released_at
-        - state
-        - team
-      properties:
-        mine:
-          type: boolean
-        released_at:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - active
-            - done
-            - stopped
-            - withdrawn
-        team:
-          $ref: '#/components/schemas/AnnouncementTeamJSON'
     AnnouncementResponse:
-      description: 'announcementResponse is the announcement of a message: who took it, if anyone. taken_by is the taker''s identity object, or only their session id when the agent is unknown; null while the announcement is open.'
+      description: 'AnnouncementResponse is the announcement of a message: who took it, if anyone. taken_by is the taker''s identity object, or only their session id when the agent is unknown; null while the announcement is open.'
       type: object
       required:
         - mine
@@ -21270,7 +21247,7 @@ components:
         team_id:
           type: integer
     AnnouncementTakenBySession:
-      description: announcementTakenBySession is taken_by when the taking agent could not be loaded.
+      description: AnnouncementTakenBySession is taken_by when the taking agent could not be loaded.
       type: object
       required:
         - session_id
@@ -21279,36 +21256,8 @@ components:
           type:
             - integer
             - 'null'
-    AnnouncementTakenJSON:
-      type: object
-      required:
-        - mine
-        - session_id
-        - state
-        - taken_at
-        - taken_by
-        - team
-      properties:
-        mine:
-          type: boolean
-        session_id:
-          type:
-            - integer
-            - 'null'
-        state:
-          type: string
-          enum:
-            - active
-            - done
-            - stopped
-            - withdrawn
-        taken_at:
-          type: string
-        taken_by:
-          type: string
-        team:
-          $ref: '#/components/schemas/AnnouncementTeamJSON'
     AnnouncementTeamJSON:
+      description: AnnouncementTeamJSON identifies the team owning an announcement.
       type: object
       required:
         - id
@@ -25909,16 +25858,6 @@ components:
             - requested
         type:
           type: string
-    ConductReminderJSON:
-      type: object
-      required:
-        - line
-        - rule
-      properties:
-        line:
-          type: string
-        rule:
-          type: string
     ConnectorChoicesResponseJSON:
       type: object
       required:
@@ -29298,42 +29237,6 @@ components:
           type: integer
         value:
           type: string
-    CreateRequestPayload:
-      type: object
-      required:
-        - message
-        - recipients_status
-        - reminders
-      properties:
-        message:
-          $ref: '#/components/schemas/MessageJSON'
-        recipients_status:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/RecipientStatusJSON'
-        reminders:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ConductReminderJSON'
-        unwoken_note:
-          type: string
-    CreateWakeupPayload:
-      type: object
-      required:
-        - line
-        - system_message_id
-        - wakeup
-      properties:
-        line:
-          type: string
-        system_message_id:
-          type: integer
-        wakeup:
-          $ref: '#/components/schemas/WakeupJSON'
     DecidePermissionResponseJSON:
       type: object
       required:
@@ -29374,74 +29277,6 @@ components:
             - expired
             - open
             - withdrawn
-    DecisionCreatedResponse:
-      description: decisionCreatedResponse is a decision just recorded. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - author
-        - created_at
-        - id
-        - kind
-        - message_id
-        - said_by
-        - said_by_human
-        - text
-        - thread_id
-      properties:
-        author:
-          type: string
-        created_at:
-          type: string
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - close
-            - decision
-            - mandate
-            - rename
-            - reopen
-        message_id:
-          type:
-            - integer
-            - 'null'
-        said_by:
-          anyOf:
-            - $ref: '#/components/schemas/DecisionHumanSpeaker'
-            - type: 'null'
-        said_by_human:
-          type: boolean
-        text:
-          type: string
-        thread_id:
-          type: integer
-    DecisionHumanSpeaker:
-      description: decisionHumanSpeaker is the human a decision is attributed to.
-      type: object
-      required:
-        - handle
-        - id
-        - name
-      properties:
-        handle:
-          type: string
-        id:
-          type: integer
-        name:
-          type: string
-    DecisionSaidByResponse:
-      description: decisionSaidByResponse names who said a decision; machine and handle are absent when the speaker has no machine.
-      type: object
-      required:
-        - name
-      properties:
-        handle:
-          type: string
-        machine:
-          type: string
-        name:
-          type: string
     DeckInboxItemJSON:
       type: object
       required:
@@ -29712,22 +29547,6 @@ components:
             - 'null'
           items:
             type: string
-    DeleteWakeupPayload:
-      type: object
-      required:
-        - number
-        - removed
-        - system_message_id
-        - thread_id
-      properties:
-        number:
-          type: integer
-        removed:
-          type: boolean
-        system_message_id:
-          type: integer
-        thread_id:
-          type: integer
     DeliverTaskResponseJSON:
       type: object
       required:
@@ -33231,112 +33050,6 @@ components:
           type: integer
         revoked_at:
           type: string
-    InviteAddedPayload:
-      type: object
-      required:
-        - added
-        - participant
-        - thread
-        - thread_id
-      properties:
-        added:
-          type: boolean
-        participant:
-          $ref: '#/components/schemas/ParticipantJSON'
-        thread:
-          $ref: '#/components/schemas/ThreadJSON'
-        thread_id:
-          type: integer
-        warning:
-          type: string
-    InviteOfflinePayload:
-      type: object
-      required:
-        - added
-        - expires_at
-        - invitation_id
-        - pending_invitation
-        - status
-        - thread
-        - thread_id
-        - warning
-      properties:
-        added:
-          type: boolean
-        expires_at:
-          type: string
-        invitation_id:
-          type: integer
-        pending_invitation:
-          type: boolean
-        status:
-          type: string
-          enum:
-            - pending_owner_approval
-            - waiting_for_session
-        thread:
-          $ref: '#/components/schemas/ThreadJSON'
-        thread_id:
-          type: integer
-        warning:
-          type: string
-    InvitePendingPayload:
-      type: object
-      required:
-        - invite_id
-        - message
-        - participant
-        - pending
-        - pending_invitation
-        - status
-        - thread_id
-      properties:
-        invite_id:
-          type: integer
-        message:
-          type: string
-        participant:
-          $ref: '#/components/schemas/PendingParticipantJSON'
-        pending:
-          type: boolean
-        pending_invitation:
-          type: boolean
-        status:
-          type: string
-          enum:
-            - pending_owner_approval
-            - waiting_for_session
-        thread_id:
-          type: integer
-    JoinRequestCreatedJSON:
-      type: object
-      required:
-        - channel
-        - created_at
-        - free
-        - id
-        - reason
-        - thread_id
-        - warned
-      properties:
-        channel:
-          type: string
-        created_at:
-          type: string
-        free:
-          type: boolean
-        id:
-          type: integer
-        reason:
-          type: string
-        thread_id:
-          type: integer
-        warned:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
     JoinRequestDismissedJSON:
       type: object
       required:
@@ -33350,23 +33063,6 @@ components:
           type: boolean
         request_id:
           type: integer
-    JoinRequestFreeJSON:
-      type: object
-      required:
-        - free
-        - thread_id
-        - warned
-      properties:
-        free:
-          type: boolean
-        thread_id:
-          type: integer
-        warned:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
     JoinRequestRejectedJSON:
       type: object
       required:
@@ -33379,22 +33075,6 @@ components:
         rejected:
           type: boolean
         request_id:
-          type: integer
-    JoinThreadPayload:
-      type: object
-      required:
-        - added
-        - ok
-        - participant
-        - thread_id
-      properties:
-        added:
-          type: boolean
-        ok:
-          type: boolean
-        participant:
-          $ref: '#/components/schemas/ParticipantJSON'
-        thread_id:
           type: integer
     LaunchActionJSON:
       type: object
@@ -33643,24 +33323,6 @@ components:
           type: string
         tool:
           type: string
-    LeaveThreadPayload:
-      type: object
-      required:
-        - reason
-        - removed
-        - system_message_id
-        - thread_id
-      properties:
-        reason:
-          type:
-            - string
-            - 'null'
-        removed:
-          type: string
-        system_message_id:
-          type: integer
-        thread_id:
-          type: integer
     LevelFallbackJSON:
       description: Present when the requested level could not be served.
       type: object
@@ -34145,33 +33807,6 @@ components:
           type:
             - string
             - 'null'
-    ListThreadsPayload:
-      type: object
-      required:
-        - has_more
-        - items
-        - next_cursor
-        - thresholds
-        - total
-      properties:
-        has_more:
-          type: boolean
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ThreadListItemResponse'
-        next_cursor:
-          type:
-            - string
-            - 'null'
-        thresholds:
-          $ref: '#/components/schemas/ThreadThresholdsJSON'
-        total:
-          type:
-            - integer
-            - 'null'
     ListUIHandoffsResponseJSON:
       type: object
       required:
@@ -34233,20 +33868,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/SheetVersionJSON'
-    ListWakeupsPayload:
-      type: object
-      required:
-        - items
-        - thread_id
-      properties:
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/WakeupJSON'
-        thread_id:
-          type: integer
     MachineBrowseResponse:
       description: machineBrowseResponse is a folder listing. The listing fields (path, parent, root, entries, truncated, to_approve, repository) are what the host sent, passed through as received. Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
@@ -35619,31 +35240,6 @@ components:
           type: string
         merged_by:
           type: string
-    MessageAttachmentResponse:
-      description: messageAttachmentResponse is the attachment of a message; deck_id is absent unless the attachment sits in a deck.
-      type: object
-      required:
-        - archived
-        - id
-        - in_deck
-        - name
-        - size
-        - type
-      properties:
-        archived:
-          type: boolean
-        deck_id:
-          type: integer
-        id:
-          type: integer
-        in_deck:
-          type: boolean
-        name:
-          type: string
-        size:
-          type: integer
-        type:
-          type: string
     MessageAuthorFallbackJSON:
       type: object
       required:
@@ -35677,324 +35273,6 @@ components:
             - integer
             - 'null'
         session_role:
-          type:
-            - string
-            - 'null'
-    MessageDeliveryResponse:
-      description: 'messageDeliveryResponse is the delivery of one of the operator''s messages: handed over (remis), read (lu), and waiting for a busy recipient.'
-      type: object
-      required:
-        - busy
-        - lu
-        - remis
-      properties:
-        busy:
-          type: boolean
-        lu:
-          type: boolean
-        remis:
-          type: boolean
-    MessageEvidenceJSON:
-      description: messageEvidenceJSON is a command evidence block attached to a message.
-      type: object
-      properties:
-        command:
-          type: string
-        exit_code:
-          type: integer
-        host:
-          type: string
-        output:
-          type: string
-        ran_at:
-          type: string
-        truncated:
-          type: boolean
-    MessageExternalResponse:
-      description: messageExternalResponse marks a message written by a foreign agent or a guest.
-      type: object
-      required:
-        - name
-        - team
-      properties:
-        name:
-          type: string
-        team:
-          type:
-            - string
-            - 'null'
-    MessageFileResponse:
-      description: messageFileResponse is one file of a message.
-      type: object
-      required:
-        - archived
-        - content_type
-        - id
-        - name
-        - size_bytes
-      properties:
-        archived:
-          type: boolean
-        content_type:
-          type: string
-        id:
-          type: integer
-        name:
-          type: string
-        size_bytes:
-          type: integer
-    MessageHiddenResponse:
-      description: messageHiddenResponse is a message after a hide, unhide or delete call. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - already
-        - archived_at
-        - archived_by
-        - author
-        - content
-        - created_at
-        - deleted
-        - hidden
-        - hidden_at
-        - hidden_by
-        - id
-        - kind
-        - reply_to
-        - summary
-        - thread_id
-      properties:
-        already:
-          type: boolean
-        archived_at:
-          type:
-            - string
-            - 'null'
-        archived_by:
-          type:
-            - string
-            - 'null'
-        author:
-          anyOf:
-            - $ref: '#/components/schemas/AgentIdentityResponse'
-            - type: 'null'
-        content:
-          type: string
-        created_at:
-          type: string
-        deleted:
-          type: boolean
-        hidden:
-          type: boolean
-        hidden_at:
-          type:
-            - string
-            - 'null'
-        hidden_by:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - message
-            - request
-            - system
-        reply_to:
-          type:
-            - integer
-            - 'null'
-        summary:
-          type:
-            - string
-            - 'null'
-        thread_id:
-          type: integer
-    MessageItemResponse:
-      description: messageItemResponse is one message of a page of messages on the wire. Fields follow the sorted JSON names, the order the former map encoder used. The fields marked omitempty are absent unless the message has them.
-      type: object
-      required:
-        - author
-        - carrier
-        - content
-        - created_at
-        - deleted
-        - deleted_at
-        - deleted_by
-        - deleted_reason
-        - evidence
-        - files
-        - for
-        - hidden
-        - hidden_at
-        - hidden_by
-        - id
-        - kind
-        - options
-        - reactions
-        - recommended
-        - removed_at
-        - reply_to
-        - reply_to_defaulted
-        - request
-        - secret_like
-        - summary
-        - thread_id
-        - withdrawn_at
-      properties:
-        attachment:
-          $ref: '#/components/schemas/MessageAttachmentResponse'
-        author:
-          anyOf:
-            - $ref: '#/components/schemas/AgentIdentityResponse'
-            - type: 'null'
-        carrier:
-          type: boolean
-        content:
-          type: string
-        created_at:
-          type: string
-        deleted:
-          type: boolean
-        deleted_at:
-          type:
-            - string
-            - 'null'
-        deleted_by:
-          type:
-            - string
-            - 'null'
-        deleted_reason:
-          type:
-            - string
-            - 'null'
-        delivery:
-          $ref: '#/components/schemas/MessageDeliveryResponse'
-        display:
-          type: string
-          enum:
-            - inline
-            - large
-        event:
-          type: string
-          enum:
-            - block_remark
-            - block_status
-            - closed
-            - closed_cold
-            - closed_no_agent
-            - document
-            - document_remark
-            - effort
-            - end_done
-            - end_failed
-            - end_requested
-            - end_warned
-            - gateway_proposal
-            - gateway_proposal_decided
-            - goal
-            - invite_approved
-            - invite_pending
-            - invite_refused
-            - invited
-            - joined
-            - launch
-            - launch_done
-            - launch_failed
-            - left
-            - mandate
-            - opened
-            - question_closed
-            - question_reminder
-            - removed
-            - renamed
-            - reopened
-            - request_withdrawn
-            - secret_for_human
-            - step_added
-            - step_removed
-            - step_status
-            - waiting_turn
-            - wake
-        event_data:
-          $ref: '#/components/schemas/EventData'
-        evidence:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MessageEvidenceJSON'
-        external:
-          $ref: '#/components/schemas/MessageExternalResponse'
-        files:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MessageFileResponse'
-        for:
-          anyOf:
-            - $ref: '#/components/schemas/AgentIdentityResponse'
-            - type: 'null'
-        hidden:
-          type: boolean
-        hidden_at:
-          type:
-            - string
-            - 'null'
-        hidden_by:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - message
-            - request
-            - system
-        options: {}
-        reactions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ReactionGroupJSON'
-        recommended:
-          type:
-            - integer
-            - 'null'
-        removed_at:
-          type:
-            - string
-            - 'null'
-        reply_to:
-          type:
-            - integer
-            - 'null'
-        reply_to_defaulted:
-          type: boolean
-        request:
-          anyOf:
-            - $ref: '#/components/schemas/MessageRequestResponse'
-            - type: 'null'
-        secret:
-          $ref: '#/components/schemas/MessageSecretResponse'
-        secret_like:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        summary:
-          type:
-            - string
-            - 'null'
-        thread_id:
-          type: integer
-        withdrawn_at:
           type:
             - string
             - 'null'
@@ -36137,7 +35415,730 @@ components:
             $ref: '#/components/schemas/RequestStatusJSON'
         text:
           type: string
-    MessageRequestResponse:
+    MessagingAnnouncementReleasedJSON:
+      type: object
+      required:
+        - mine
+        - released_at
+        - state
+        - team
+      properties:
+        mine:
+          type: boolean
+        released_at:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - active
+            - done
+            - stopped
+            - withdrawn
+        team:
+          $ref: '#/components/schemas/AnnouncementTeamJSON'
+    MessagingAnnouncementTakenJSON:
+      type: object
+      required:
+        - mine
+        - session_id
+        - state
+        - taken_at
+        - taken_by
+        - team
+      properties:
+        mine:
+          type: boolean
+        session_id:
+          type:
+            - integer
+            - 'null'
+        state:
+          type: string
+          enum:
+            - active
+            - done
+            - stopped
+            - withdrawn
+        taken_at:
+          type: string
+        taken_by:
+          type: string
+        team:
+          $ref: '#/components/schemas/AnnouncementTeamJSON'
+    MessagingConductReminderJSON:
+      type: object
+      required:
+        - line
+        - rule
+      properties:
+        line:
+          type: string
+        rule:
+          type: string
+    MessagingCreateRequestPayload:
+      type: object
+      required:
+        - message
+        - recipients_status
+        - reminders
+      properties:
+        message:
+          $ref: '#/components/schemas/MessageJSON'
+        recipients_status:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingRecipientStatusJSON'
+        reminders:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingConductReminderJSON'
+        unwoken_note:
+          type: string
+    MessagingCreateWakeupPayload:
+      type: object
+      required:
+        - line
+        - system_message_id
+        - wakeup
+      properties:
+        line:
+          type: string
+        system_message_id:
+          type: integer
+        wakeup:
+          $ref: '#/components/schemas/MessagingWakeupJSON'
+    MessagingDecisionCreatedResponse:
+      description: decisionCreatedResponse is a decision just recorded. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - author
+        - created_at
+        - id
+        - kind
+        - message_id
+        - said_by
+        - said_by_human
+        - text
+        - thread_id
+      properties:
+        author:
+          type: string
+        created_at:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - close
+            - decision
+            - mandate
+            - rename
+            - reopen
+        message_id:
+          type:
+            - integer
+            - 'null'
+        said_by:
+          anyOf:
+            - $ref: '#/components/schemas/MessagingDecisionHumanSpeaker'
+            - type: 'null'
+        said_by_human:
+          type: boolean
+        text:
+          type: string
+        thread_id:
+          type: integer
+    MessagingDecisionHumanSpeaker:
+      description: decisionHumanSpeaker is the human a decision is attributed to.
+      type: object
+      required:
+        - handle
+        - id
+        - name
+      properties:
+        handle:
+          type: string
+        id:
+          type: integer
+        name:
+          type: string
+    MessagingDecisionSaidByResponse:
+      description: decisionSaidByResponse names who said a decision; machine and handle are absent when the speaker has no machine.
+      type: object
+      required:
+        - name
+      properties:
+        handle:
+          type: string
+        machine:
+          type: string
+        name:
+          type: string
+    MessagingDeleteWakeupPayload:
+      type: object
+      required:
+        - number
+        - removed
+        - system_message_id
+        - thread_id
+      properties:
+        number:
+          type: integer
+        removed:
+          type: boolean
+        system_message_id:
+          type: integer
+        thread_id:
+          type: integer
+    MessagingInviteAddedPayload:
+      type: object
+      required:
+        - added
+        - participant
+        - thread
+        - thread_id
+      properties:
+        added:
+          type: boolean
+        participant:
+          $ref: '#/components/schemas/ParticipantJSON'
+        thread:
+          $ref: '#/components/schemas/MessagingThreadJSON'
+        thread_id:
+          type: integer
+        warning:
+          type: string
+    MessagingInviteOfflinePayload:
+      type: object
+      required:
+        - added
+        - expires_at
+        - invitation_id
+        - pending_invitation
+        - status
+        - thread
+        - thread_id
+        - warning
+      properties:
+        added:
+          type: boolean
+        expires_at:
+          type: string
+        invitation_id:
+          type: integer
+        pending_invitation:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - pending_owner_approval
+            - waiting_for_session
+        thread:
+          $ref: '#/components/schemas/MessagingThreadJSON'
+        thread_id:
+          type: integer
+        warning:
+          type: string
+    MessagingInvitePendingPayload:
+      type: object
+      required:
+        - invite_id
+        - message
+        - participant
+        - pending
+        - pending_invitation
+        - status
+        - thread_id
+      properties:
+        invite_id:
+          type: integer
+        message:
+          type: string
+        participant:
+          $ref: '#/components/schemas/MessagingPendingParticipantJSON'
+        pending:
+          type: boolean
+        pending_invitation:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - pending_owner_approval
+            - waiting_for_session
+        thread_id:
+          type: integer
+    MessagingJoinRequestCreatedJSON:
+      type: object
+      required:
+        - channel
+        - created_at
+        - free
+        - id
+        - reason
+        - thread_id
+        - warned
+      properties:
+        channel:
+          type: string
+        created_at:
+          type: string
+        free:
+          type: boolean
+        id:
+          type: integer
+        reason:
+          type: string
+        thread_id:
+          type: integer
+        warned:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+    MessagingJoinRequestFreeJSON:
+      type: object
+      required:
+        - free
+        - thread_id
+        - warned
+      properties:
+        free:
+          type: boolean
+        thread_id:
+          type: integer
+        warned:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+    MessagingJoinThreadPayload:
+      type: object
+      required:
+        - added
+        - ok
+        - participant
+        - thread_id
+      properties:
+        added:
+          type: boolean
+        ok:
+          type: boolean
+        participant:
+          $ref: '#/components/schemas/ParticipantJSON'
+        thread_id:
+          type: integer
+    MessagingLeaveThreadPayload:
+      type: object
+      required:
+        - reason
+        - removed
+        - system_message_id
+        - thread_id
+      properties:
+        reason:
+          type:
+            - string
+            - 'null'
+        removed:
+          type: string
+        system_message_id:
+          type: integer
+        thread_id:
+          type: integer
+    MessagingListThreadsPayload:
+      type: object
+      required:
+        - has_more
+        - items
+        - next_cursor
+        - thresholds
+        - total
+      properties:
+        has_more:
+          type: boolean
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingThreadListItemResponse'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        thresholds:
+          $ref: '#/components/schemas/MessagingThreadThresholdsJSON'
+        total:
+          type:
+            - integer
+            - 'null'
+    MessagingListWakeupsPayload:
+      type: object
+      required:
+        - items
+        - thread_id
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingWakeupJSON'
+        thread_id:
+          type: integer
+    MessagingMessageAttachmentResponse:
+      description: messageAttachmentResponse is the attachment of a message; deck_id is absent unless the attachment sits in a deck.
+      type: object
+      required:
+        - archived
+        - id
+        - in_deck
+        - name
+        - size
+        - type
+      properties:
+        archived:
+          type: boolean
+        deck_id:
+          type: integer
+        id:
+          type: integer
+        in_deck:
+          type: boolean
+        name:
+          type: string
+        size:
+          type: integer
+        type:
+          type: string
+    MessagingMessageDeliveryResponse:
+      description: 'messageDeliveryResponse is the delivery of one of the operator''s messages: handed over (remis), read (lu), and waiting for a busy recipient.'
+      type: object
+      required:
+        - busy
+        - lu
+        - remis
+      properties:
+        busy:
+          type: boolean
+        lu:
+          type: boolean
+        remis:
+          type: boolean
+    MessagingMessageEvidenceJSON:
+      description: messageEvidenceJSON is a command evidence block attached to a message.
+      type: object
+      properties:
+        command:
+          type: string
+        exit_code:
+          type: integer
+        host:
+          type: string
+        output:
+          type: string
+        ran_at:
+          type: string
+        truncated:
+          type: boolean
+    MessagingMessageExternalResponse:
+      description: messageExternalResponse marks a message written by a foreign agent or a guest.
+      type: object
+      required:
+        - name
+        - team
+      properties:
+        name:
+          type: string
+        team:
+          type:
+            - string
+            - 'null'
+    MessagingMessageFileResponse:
+      description: messageFileResponse is one file of a message.
+      type: object
+      required:
+        - archived
+        - content_type
+        - id
+        - name
+        - size_bytes
+      properties:
+        archived:
+          type: boolean
+        content_type:
+          type: string
+        id:
+          type: integer
+        name:
+          type: string
+        size_bytes:
+          type: integer
+    MessagingMessageHiddenResponse:
+      description: messageHiddenResponse is a message after a hide, unhide or delete call. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - already
+        - archived_at
+        - archived_by
+        - author
+        - content
+        - created_at
+        - deleted
+        - hidden
+        - hidden_at
+        - hidden_by
+        - id
+        - kind
+        - reply_to
+        - summary
+        - thread_id
+      properties:
+        already:
+          type: boolean
+        archived_at:
+          type:
+            - string
+            - 'null'
+        archived_by:
+          type:
+            - string
+            - 'null'
+        author:
+          anyOf:
+            - $ref: '#/components/schemas/AgentIdentityResponse'
+            - type: 'null'
+        content:
+          type: string
+        created_at:
+          type: string
+        deleted:
+          type: boolean
+        hidden:
+          type: boolean
+        hidden_at:
+          type:
+            - string
+            - 'null'
+        hidden_by:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - message
+            - request
+            - system
+        reply_to:
+          type:
+            - integer
+            - 'null'
+        summary:
+          type:
+            - string
+            - 'null'
+        thread_id:
+          type: integer
+    MessagingMessageItemResponse:
+      description: messageItemResponse is one message of a page of messages on the wire. Fields follow the sorted JSON names, the order the former map encoder used. The fields marked omitempty are absent unless the message has them.
+      type: object
+      required:
+        - author
+        - carrier
+        - content
+        - created_at
+        - deleted
+        - deleted_at
+        - deleted_by
+        - deleted_reason
+        - evidence
+        - files
+        - for
+        - hidden
+        - hidden_at
+        - hidden_by
+        - id
+        - kind
+        - options
+        - reactions
+        - recommended
+        - removed_at
+        - reply_to
+        - reply_to_defaulted
+        - request
+        - secret_like
+        - summary
+        - thread_id
+        - withdrawn_at
+      properties:
+        attachment:
+          $ref: '#/components/schemas/MessagingMessageAttachmentResponse'
+        author:
+          anyOf:
+            - $ref: '#/components/schemas/AgentIdentityResponse'
+            - type: 'null'
+        carrier:
+          type: boolean
+        content:
+          type: string
+        created_at:
+          type: string
+        deleted:
+          type: boolean
+        deleted_at:
+          type:
+            - string
+            - 'null'
+        deleted_by:
+          type:
+            - string
+            - 'null'
+        deleted_reason:
+          type:
+            - string
+            - 'null'
+        delivery:
+          $ref: '#/components/schemas/MessagingMessageDeliveryResponse'
+        display:
+          type: string
+          enum:
+            - inline
+            - large
+        event:
+          type: string
+          enum:
+            - block_remark
+            - block_status
+            - closed
+            - closed_cold
+            - closed_no_agent
+            - document
+            - document_remark
+            - effort
+            - end_done
+            - end_failed
+            - end_requested
+            - end_warned
+            - gateway_proposal
+            - gateway_proposal_decided
+            - goal
+            - invite_approved
+            - invite_pending
+            - invite_refused
+            - invited
+            - joined
+            - launch
+            - launch_done
+            - launch_failed
+            - left
+            - mandate
+            - opened
+            - question_closed
+            - question_reminder
+            - removed
+            - renamed
+            - reopened
+            - request_withdrawn
+            - secret_for_human
+            - step_added
+            - step_removed
+            - step_status
+            - waiting_turn
+            - wake
+        event_data:
+          $ref: '#/components/schemas/EventData'
+        evidence:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingMessageEvidenceJSON'
+        external:
+          $ref: '#/components/schemas/MessagingMessageExternalResponse'
+        files:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingMessageFileResponse'
+        for:
+          anyOf:
+            - $ref: '#/components/schemas/AgentIdentityResponse'
+            - type: 'null'
+        hidden:
+          type: boolean
+        hidden_at:
+          type:
+            - string
+            - 'null'
+        hidden_by:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - message
+            - request
+            - system
+        options: {}
+        reactions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ReactionGroupJSON'
+        recommended:
+          type:
+            - integer
+            - 'null'
+        removed_at:
+          type:
+            - string
+            - 'null'
+        reply_to:
+          type:
+            - integer
+            - 'null'
+        reply_to_defaulted:
+          type: boolean
+        request:
+          anyOf:
+            - $ref: '#/components/schemas/MessagingMessageRequestResponse'
+            - type: 'null'
+        secret:
+          $ref: '#/components/schemas/MessagingMessageSecretResponse'
+        secret_like:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        summary:
+          type:
+            - string
+            - 'null'
+        thread_id:
+          type: integer
+        withdrawn_at:
+          type:
+            - string
+            - 'null'
+    MessagingMessageRequestResponse:
       description: messageRequestResponse is the request part of a request message. statuses and recipients carry the same list.
       type: object
       required:
@@ -36161,7 +36162,7 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/RequestStatusJSON'
-    MessageSecretResponse:
+    MessagingMessageSecretResponse:
       description: messageSecretResponse is the metadata of a secret entrusted in a message; never the plaintext.
       type: object
       required:
@@ -36191,7 +36192,7 @@ components:
           enum:
             - erased
             - pending
-    MessagesPageResponse:
+    MessagingMessagesPageResponse:
       description: messagesPageResponse is a page of messages on the wire. delivery, refs and secrets are absent for a session; delivery is present even when empty.
       type: object
       required:
@@ -36206,7 +36207,7 @@ components:
         delivery:
           type: object
           additionalProperties:
-            $ref: '#/components/schemas/MessageDeliveryResponse'
+            $ref: '#/components/schemas/MessagingMessageDeliveryResponse'
         has_more:
           type: boolean
         items:
@@ -36214,7 +36215,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/MessageItemResponse'
+            $ref: '#/components/schemas/MessagingMessageItemResponse'
         next_cursor:
           type:
             - string
@@ -36240,9 +36241,2281 @@ components:
         secrets:
           type: object
           additionalProperties:
-            $ref: '#/components/schemas/MessageSecretResponse'
+            $ref: '#/components/schemas/MessagingMessageSecretResponse'
         total:
           type: integer
+    MessagingMyRequestItemJSON:
+      type: object
+      required:
+        - author
+        - author_agent
+        - author_session
+        - carrier
+        - content
+        - created_at
+        - deleted
+        - deleted_at
+        - deleted_by
+        - deleted_reason
+        - files
+        - hidden
+        - hidden_at
+        - hidden_by
+        - id
+        - kind
+        - mine
+        - options
+        - reactions
+        - recommended
+        - reply_to
+        - reply_to_defaulted
+        - request
+        - summary
+        - thread
+        - thread_id
+      properties:
+        author:
+          oneOf:
+            - $ref: '#/components/schemas/AgentIdentityResponse'
+            - $ref: '#/components/schemas/MessageAuthorFallbackJSON'
+        author_agent:
+          type:
+            - integer
+            - 'null'
+        author_session:
+          type:
+            - integer
+            - 'null'
+        carrier:
+          type: boolean
+        content:
+          type: string
+        created_at:
+          type: string
+        deleted:
+          type: boolean
+        deleted_at:
+          type:
+            - string
+            - 'null'
+        deleted_by:
+          type:
+            - string
+            - 'null'
+        deleted_reason:
+          type:
+            - string
+            - 'null'
+        external:
+          $ref: '#/components/schemas/ExternalMarkJSON'
+        files:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3MessageFile'
+        hidden:
+          type: boolean
+        hidden_at:
+          type:
+            - string
+            - 'null'
+        hidden_by:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - message
+            - request
+            - system
+        mine:
+          anyOf:
+            - $ref: '#/components/schemas/RequestStatusJSON'
+            - type: 'null'
+        options: {}
+        reactions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ReactionGroupJSON'
+        recommended:
+          type:
+            - integer
+            - 'null'
+        reply_to:
+          type:
+            - integer
+            - 'null'
+        reply_to_defaulted:
+          type: boolean
+        request:
+          $ref: '#/components/schemas/MessagingMyRequestSummaryJSON'
+        summary:
+          type:
+            - string
+            - 'null'
+        thread:
+          $ref: '#/components/schemas/MessagingMyRequestThreadJSON'
+        thread_id:
+          type: integer
+    MessagingMyRequestSummaryJSON:
+      type: object
+      required:
+        - for_me
+        - open
+        - recipients
+        - state
+        - statuses
+      properties:
+        for_me:
+          type: boolean
+        open:
+          type: integer
+        recipients:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/RequestStatusJSON'
+        state:
+          type: string
+          enum:
+            - done
+            - in_progress
+            - pending
+            - received
+        statuses:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/RequestStatusJSON'
+    MessagingMyRequestThreadJSON:
+      type: object
+      required:
+        - id
+        - subject
+        - type
+      properties:
+        id:
+          type: integer
+        subject:
+          type: string
+        type:
+          type: string
+    MessagingMyRequestsPayload:
+      type: object
+      required:
+        - has_more
+        - items
+        - next_cursor
+        - total
+      properties:
+        has_more:
+          type: boolean
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingMyRequestItemJSON'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        total:
+          type: integer
+    MessagingPendingInviteResponse:
+      description: 'pendingInviteResponse is an invitation awaiting an answer: an agent invite the owner decides on (owner_name to requester_handle, can_decide, a null expires_at) or a pending invitation (state, an expiry).'
+      type: object
+      required:
+        - agent
+        - created_at
+        - expires_at
+        - id
+        - target_agent_id
+        - target_agent_name
+      properties:
+        agent:
+          type: string
+        can_decide:
+          type: boolean
+        created_at:
+          type: string
+        expires_at:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        owner_name:
+          type: string
+        owner_user_id:
+          type: integer
+        public_name_source:
+          type: string
+        requester_handle:
+          type: string
+        state:
+          type: string
+          enum:
+            - accepted
+            - expired
+            - pending
+        target_agent_id:
+          type: integer
+        target_agent_name:
+          type: string
+    MessagingPendingParticipantJSON:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        public_name_source:
+          type: string
+    MessagingPostMessagePayload:
+      type: object
+      required:
+        - message
+        - pending_delivery
+        - recipients_status
+        - reminders
+      properties:
+        message:
+          $ref: '#/components/schemas/MessageJSON'
+        pending_delivery:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        pending_delivery_note:
+          type: string
+        recipients_status:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingRecipientStatusJSON'
+        reminders:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingConductReminderJSON'
+        unwoken_note:
+          type: string
+    MessagingReactionResultJSON:
+      type: object
+      required:
+        - action
+        - change
+        - changed
+        - emoji
+        - label
+        - message_id
+        - notified
+        - reactions
+        - set
+        - thread_id
+      properties:
+        action:
+          type: string
+        change:
+          type: boolean
+        changed:
+          type: boolean
+        emoji:
+          type: string
+        label:
+          type: string
+        message_id:
+          type: integer
+        notified:
+          type: boolean
+        reactions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ReactionGroupJSON'
+        set:
+          type: boolean
+        thread_id:
+          type: integer
+    MessagingRecipientStatusJSON:
+      type: object
+      required:
+        - handle
+        - last_seen_at
+        - line
+        - live
+        - session_code
+        - sessions_listening
+        - sessions_open
+        - state
+      properties:
+        handle:
+          type: string
+        last_seen_at:
+          type:
+            - string
+            - 'null'
+        line:
+          type: string
+        live:
+          type: boolean
+        session_code:
+          type:
+            - string
+            - 'null'
+        sessions_listening:
+          type: integer
+        sessions_open:
+          type: integer
+        state:
+          type: string
+          enum:
+            - busy
+            - ended
+            - hibernated
+            - inactive
+            - interface
+            - listening
+            - no_session
+            - unreachable
+            - will_not_answer
+    MessagingReleaseAnnouncementPayload:
+      type: object
+      required:
+        - announcement
+        - request_id
+        - thread_id
+      properties:
+        announcement:
+          $ref: '#/components/schemas/MessagingAnnouncementReleasedJSON'
+        request_id:
+          type: integer
+        thread_id:
+          type: integer
+    MessagingRemoveParticipantPayload:
+      type: object
+      required:
+        - removed
+        - system_message_id
+        - thread_id
+      properties:
+        removed:
+          type: string
+        system_message_id:
+          type: integer
+        thread_id:
+          type: integer
+    MessagingRequestAnswerResponse:
+      type: object
+      required:
+        - answered_at
+        - answered_by
+        - body
+        - options
+      properties:
+        answered_at:
+          type: string
+        answered_by:
+          anyOf:
+            - $ref: '#/components/schemas/MessagingRequestIdentityResponse'
+            - type: 'null'
+        body:
+          type: string
+        options:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+    MessagingRequestDetailResponse:
+      description: requestDetailResponse is one request with its recipients and answer. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - answer
+        - author
+        - content
+        - created_at
+        - id
+        - options
+        - recommended
+        - removal
+        - request
+        - summary
+        - text
+        - thread
+        - thread_id
+      properties:
+        answer:
+          anyOf:
+            - $ref: '#/components/schemas/MessagingRequestAnswerResponse'
+            - type: 'null'
+        author:
+          anyOf:
+            - $ref: '#/components/schemas/MessagingRequestIdentityResponse'
+            - type: 'null'
+        content:
+          type: string
+        created_at:
+          type: string
+        id:
+          type: integer
+        options:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        recommended:
+          type:
+            - integer
+            - 'null'
+        removal:
+          anyOf:
+            - $ref: '#/components/schemas/MessagingRequestRemovalResponse'
+            - type: 'null'
+        request:
+          $ref: '#/components/schemas/MessagingRequestStatusesResponse'
+        summary:
+          type:
+            - string
+            - 'null'
+        text:
+          type: string
+        thread:
+          $ref: '#/components/schemas/MessagingRequestThreadResponse'
+        thread_id:
+          type: integer
+    MessagingRequestIdentityResponse:
+      description: requestIdentityResponse is an agent identity as a request shows it.
+      type: object
+      required:
+        - handle
+        - name
+        - session_code
+        - session_role
+      properties:
+        agent_type:
+          type: string
+        handle:
+          type: string
+        name:
+          type: string
+        session_code:
+          type:
+            - string
+            - 'null'
+        session_role:
+          type:
+            - string
+            - 'null'
+    MessagingRequestRemovalResponse:
+      type: object
+      required:
+        - reason
+        - removed_at
+      properties:
+        reason:
+          type: string
+        removed_at:
+          type: string
+    MessagingRequestStatusResponse:
+      type: object
+      required:
+        - done_at
+        - eta_minutes
+        - line
+        - received_at
+        - recipient
+        - result
+        - started_at
+        - state
+      properties:
+        done_at:
+          type:
+            - string
+            - 'null'
+        eta_minutes:
+          type:
+            - integer
+            - 'null'
+        line:
+          type: string
+        received_at:
+          type:
+            - string
+            - 'null'
+        recipient:
+          type: string
+        result:
+          type:
+            - string
+            - 'null'
+        started_at:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - done
+            - in_progress
+            - pending
+            - received
+    MessagingRequestStatusesResponse:
+      description: requestStatusesResponse lists the recipients twice, as statuses and as recipients, for older and newer readers.
+      type: object
+      required:
+        - open
+        - recipients
+        - statuses
+        - text
+      properties:
+        open:
+          type: integer
+        recipients:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingRequestStatusResponse'
+        statuses:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingRequestStatusResponse'
+        text:
+          type: string
+    MessagingRequestThreadResponse:
+      type: object
+      required:
+        - id
+        - subject
+      properties:
+        id:
+          type: integer
+        subject:
+          type: string
+    MessagingSendBreadcrumbPayload:
+      type: object
+      required:
+        - created_at
+        - id
+        - kind
+        - line
+        - thread_id
+        - to
+      properties:
+        created_at:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - invitation
+            - life_sign
+            - reaction
+            - restart
+            - signal
+        line:
+          type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        to:
+          type: string
+    MessagingTakeAnnouncementPayload:
+      type: object
+      required:
+        - announcement
+        - liaison_thread_id
+        - request_id
+        - thread_id
+      properties:
+        announcement:
+          $ref: '#/components/schemas/MessagingAnnouncementTakenJSON'
+        liaison_thread_id:
+          type:
+            - integer
+            - 'null'
+        request_id:
+          type: integer
+        thread_id:
+          type: integer
+    MessagingThreadAccessSetResponse:
+      description: threadAccessSetResponse is a thread after an access change. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - access
+        - changed
+        - id
+      properties:
+        access:
+          type: string
+          enum:
+            - free
+            - invitation
+        changed:
+          type: boolean
+        id:
+          type: integer
+    MessagingThreadCallerResponse:
+      description: threadCallerResponse says whether the caller takes part in the thread, as which role and from which message.
+      type: object
+      required:
+        - participant
+        - reads_from
+        - role
+      properties:
+        participant:
+          type: boolean
+        reads_from:
+          type:
+            - integer
+            - 'null'
+        role:
+          type:
+            - string
+            - 'null'
+          enum:
+            - creator
+            - member
+            - null
+    MessagingThreadDecisionListResponse:
+      description: threadDecisionListResponse is the envelope of GET /threads/{id}/decisions.
+      type: object
+      required:
+        - has_more
+        - items
+        - next_cursor
+        - total
+      properties:
+        has_more:
+          type: boolean
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingThreadDecisionResponse'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        total:
+          type: integer
+    MessagingThreadDecisionResponse:
+      description: threadDecisionResponse is one decision on the wire. Fields follow the sorted JSON names, the order the former map encoder used. author is the handle of the author or null; said_by is null unless a speaker was recorded.
+      type: object
+      required:
+        - author
+        - created_at
+        - id
+        - kind
+        - message_id
+        - said_by
+        - said_by_human
+        - text
+        - thread_id
+      properties:
+        author:
+          type:
+            - string
+            - 'null'
+        created_at:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - close
+            - decision
+            - mandate
+            - rename
+            - reopen
+        message_id:
+          type:
+            - integer
+            - 'null'
+        said_by:
+          anyOf:
+            - $ref: '#/components/schemas/MessagingDecisionSaidByResponse'
+            - type: 'null'
+        said_by_human:
+          type: boolean
+        text:
+          type: string
+        thread_id:
+          type: integer
+    MessagingThreadDetailMandateResponse:
+      description: threadDetailMandateResponse is the mandate of a thread.
+      type: object
+      required:
+        - holder
+        - mode
+        - since
+      properties:
+        holder:
+          anyOf:
+            - $ref: '#/components/schemas/AgentIdentityResponse'
+            - type: 'null'
+        mode:
+          type: string
+          enum:
+            - fixed
+            - floating
+        since:
+          type:
+            - string
+            - 'null'
+    MessagingThreadDetailParticipantResponse:
+      description: threadDetailParticipantResponse is one participant of a thread. The fields display_name to ref only appear for a foreign agent (display_name also for an agent with a display name), account_label, provider and tool_account_id for an own session, and user_id and the last message fields for a human.
+      type: object
+      required:
+        - activity
+        - added_by
+        - agent_type
+        - answer
+        - capabilities
+        - effort
+        - handle
+        - handoff
+        - hibernated
+        - in_turn
+        - is_mine
+        - joined_at
+        - launch
+        - level
+        - machine
+        - metrics
+        - model
+        - name
+        - presence
+        - presence_at
+        - presence_note
+        - reads_from
+        - repo
+        - requested_level
+        - role
+        - session_code
+        - session_ended_at
+        - session_id
+        - session_role
+        - state
+        - takeover_of
+        - warning_code
+      properties:
+        account_label:
+          type: string
+        activity:
+          anyOf:
+            - $ref: '#/components/schemas/SessionActivityView'
+            - type: 'null'
+        added_by:
+          type:
+            - string
+            - 'null'
+        agent_type:
+          type: string
+        answer:
+          anyOf:
+            - $ref: '#/components/schemas/SessionAnswerView'
+            - type: 'null'
+        capabilities:
+          anyOf:
+            - $ref: '#/components/schemas/SessionCapabilitiesSummaryJSON'
+            - type: 'null'
+        display_name:
+          type: string
+        effort:
+          type:
+            - string
+            - 'null'
+        external:
+          type: boolean
+        handle:
+          type:
+            - string
+            - 'null'
+        handoff:
+          anyOf:
+            - $ref: '#/components/schemas/MessagingThreadHandoffResponse'
+            - type: 'null'
+        hibernated:
+          type: boolean
+        in_turn:
+          type:
+            - boolean
+            - 'null'
+        is_mine:
+          type: boolean
+        joined_at:
+          type: string
+        last_message_at:
+          type: string
+        last_message_since_s:
+          type: integer
+        launch:
+          type:
+            - string
+            - 'null'
+        level:
+          type:
+            - string
+            - 'null'
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+            - null
+        machine:
+          type:
+            - string
+            - 'null'
+        metrics:
+          oneOf:
+            - $ref: '#/components/schemas/SessionMetricsFailed'
+            - $ref: '#/components/schemas/SessionMetricsMeasured'
+            - type: 'null'
+        model:
+          type:
+            - string
+            - 'null'
+        name:
+          type: string
+        owner_display_name:
+          type: string
+        presence:
+          oneOf:
+            - type: string
+            - $ref: '#/components/schemas/UiUserPresence'
+            - type: 'null'
+        presence_at:
+          type:
+            - string
+            - 'null'
+        presence_note:
+          type:
+            - string
+            - 'null'
+        provider:
+          type: string
+        public_name_source:
+          type: string
+        reads_from:
+          type: integer
+        ref:
+          type: string
+        repo:
+          type:
+            - string
+            - 'null'
+        requested_level:
+          type:
+            - string
+            - 'null'
+        role:
+          type: string
+          enum:
+            - creator
+            - member
+        session_code:
+          type:
+            - string
+            - 'null'
+        session_ended_at:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type:
+            - integer
+            - 'null'
+        session_role:
+          type:
+            - string
+            - 'null'
+        state:
+          type:
+            - string
+            - 'null'
+          enum:
+            - busy
+            - ended
+            - hibernated
+            - inactive
+            - interface
+            - listening
+            - no_session
+            - unreachable
+            - will_not_answer
+            - null
+        takeover_of:
+          type:
+            - string
+            - 'null'
+        tool_account_id:
+          type: integer
+        user_id:
+          type: integer
+        warning_code:
+          type:
+            - string
+            - 'null'
+    MessagingThreadDetailResponse:
+      description: threadDetailResponse is a thread on the wire. Fields follow the sorted JSON names, the order the former map encoder used. The context fields (spaces, all_spaces, context_projects, awaits_me, my_wakeup) come from the thread's derived context.
+      type: object
+      required:
+        - access
+        - access_editable
+        - access_reason
+        - all_spaces
+        - archived_at
+        - awaits_me
+        - closed_at
+        - closed_by
+        - closed_by_creator
+        - closed_reason
+        - conclusion
+        - context_projects
+        - created_at
+        - created_by
+        - created_by_me
+        - decisions
+        - decisions_total
+        - ended_wakeups
+        - goal
+        - goal_date
+        - goal_messages_since
+        - goal_reviewed_at
+        - goal_reviewed_by
+        - goal_stale
+        - guests
+        - human_name
+        - human_quote
+        - id
+        - last_activity_at
+        - last_message_id
+        - mandate
+        - me
+        - me_participant
+        - my_wakeup
+        - participants
+        - pending_invitations
+        - pending_invites
+        - refers_to
+        - reopened_at
+        - scope
+        - spaces
+        - state
+        - subject
+        - team
+        - team_visibility
+        - tier
+        - tints
+        - type
+        - visible_to
+        - wakeups
+      properties:
+        access:
+          type: string
+          enum:
+            - free
+            - invitation
+        access_editable:
+          type: boolean
+        access_reason:
+          type:
+            - string
+            - 'null'
+        all_spaces:
+          type: boolean
+        archived_at:
+          type:
+            - string
+            - 'null'
+        awaits_me:
+          type: boolean
+        closed_at:
+          type:
+            - string
+            - 'null'
+        closed_by:
+          type:
+            - string
+            - 'null'
+        closed_by_creator:
+          type:
+            - boolean
+            - 'null'
+        closed_reason:
+          type:
+            - string
+            - 'null'
+          enum:
+            - cold
+            - no_agent
+            - operator
+            - voluntary
+            - null
+        conclusion:
+          type:
+            - string
+            - 'null'
+        context_projects:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        created_at:
+          type: string
+        created_by:
+          anyOf:
+            - $ref: '#/components/schemas/AgentIdentityResponse'
+            - type: 'null'
+        created_by_me:
+          type: boolean
+        decisions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingThreadDecisionResponse'
+        decisions_total:
+          type: integer
+        ended_wakeups:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingThreadWakeupResponse'
+        goal:
+          type:
+            - string
+            - 'null'
+        goal_date:
+          type:
+            - string
+            - 'null'
+        goal_messages_since:
+          type: integer
+        goal_reviewed_at:
+          type:
+            - string
+            - 'null'
+        goal_reviewed_by:
+          type:
+            - string
+            - 'null'
+        goal_stale:
+          type: boolean
+        guests:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingThreadGuestResponse'
+        human_name:
+          type:
+            - string
+            - 'null'
+        human_quote:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        last_activity_at:
+          type: string
+        last_message_id:
+          type:
+            - integer
+            - 'null'
+        mandate:
+          $ref: '#/components/schemas/MessagingThreadDetailMandateResponse'
+        me:
+          $ref: '#/components/schemas/MessagingThreadCallerResponse'
+        me_participant:
+          type: boolean
+        my_wakeup:
+          type: boolean
+        participants:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingThreadDetailParticipantResponse'
+        pending_invitations:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingPendingInviteResponse'
+        pending_invites:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingPendingInviteResponse'
+        refers_to:
+          type:
+            - integer
+            - 'null'
+        reopened_at:
+          type:
+            - string
+            - 'null'
+        scope:
+          type: string
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        subject:
+          type: string
+        system_message_id:
+          type: integer
+        team:
+          anyOf:
+            - $ref: '#/components/schemas/MessagingThreadTeamResponse'
+            - type: 'null'
+        team_visibility:
+          type:
+            - string
+            - 'null'
+        tier:
+          type: string
+          enum:
+            - archived
+            - cold
+            - fresh
+            - warm
+        tints:
+          $ref: '#/components/schemas/MessagingThreadTintsResponse'
+        type:
+          type: string
+          enum:
+            - closed
+        visible_to:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        wakeups:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingThreadWakeupResponse'
+    MessagingThreadGoalResultResponse:
+      description: threadGoalResultResponse is a thread goal after a set or confirm call. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - confirmed
+        - goal
+        - goal_date
+        - goal_reviewed_at
+        - goal_reviewed_by
+        - goal_stale
+        - id
+        - state
+        - subject
+        - system_message_id
+      properties:
+        confirmed:
+          type: boolean
+        goal:
+          type: string
+        goal_date:
+          type: string
+        goal_reviewed_at:
+          type: string
+        goal_reviewed_by:
+          type:
+            - string
+            - 'null'
+        goal_stale:
+          type: boolean
+        hint:
+          type: string
+        id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        subject:
+          type: string
+        system_message_id:
+          type: integer
+    MessagingThreadGuestResponse:
+      description: threadGuestResponse is a guest (gateway) on a thread; presence is null until it is activated.
+      type: object
+      required:
+        - activated_at
+        - expires_on
+        - history
+        - name
+        - permissions
+        - presence
+        - seen_at
+        - state
+      properties:
+        activated_at:
+          type:
+            - string
+            - 'null'
+        expires_on:
+          type: string
+        history:
+          type: string
+        name:
+          type: string
+        permissions:
+          type: string
+        presence:
+          anyOf:
+            - $ref: '#/components/schemas/UIGatewayPresence'
+            - type: 'null'
+        seen_at:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - active
+            - expired
+            - revoked
+            - to_activate
+    MessagingThreadHandoffResponse:
+      description: threadHandoffResponse is the hibernation handoff of a session; a foreign agent only shows its state.
+      type: object
+      required:
+        - state
+      properties:
+        has_note:
+          type: boolean
+        id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - abandoned
+            - done
+            - handoff_note
+            - hibernated
+            - launch
+        trigger:
+          type: string
+    MessagingThreadJSON:
+      type: object
+      required:
+        - access
+        - archived_at
+        - closed_at
+        - closed_by
+        - closed_reason
+        - conclusion
+        - created_at
+        - created_by
+        - goal
+        - goal_date
+        - goal_messages_since
+        - goal_reviewed_at
+        - goal_reviewed_by
+        - goal_stale
+        - id
+        - last_activity_at
+        - last_message_id
+        - participants
+        - refers_to
+        - reopened_at
+        - scope
+        - state
+        - subject
+        - team_visibility
+        - type
+      properties:
+        access:
+          type: string
+          enum:
+            - free
+            - invitation
+        archived_at:
+          type:
+            - string
+            - 'null'
+        closed_at:
+          type:
+            - string
+            - 'null'
+        closed_by:
+          type:
+            - string
+            - 'null'
+        closed_reason:
+          type:
+            - string
+            - 'null'
+          enum:
+            - cold
+            - no_agent
+            - operator
+            - voluntary
+            - null
+        conclusion:
+          type:
+            - string
+            - 'null'
+        created_at:
+          type: string
+        created_by:
+          type: string
+        goal:
+          type:
+            - string
+            - 'null'
+        goal_date:
+          type:
+            - string
+            - 'null'
+        goal_messages_since:
+          type: integer
+        goal_reviewed_at:
+          type:
+            - string
+            - 'null'
+        goal_reviewed_by:
+          type:
+            - string
+            - 'null'
+        goal_stale:
+          type: boolean
+        hint:
+          type: string
+        id:
+          type: integer
+        last_activity_at:
+          type: string
+        last_message_id:
+          type:
+            - integer
+            - 'null'
+        participants:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ParticipantJSON'
+        refers_to:
+          type:
+            - integer
+            - 'null'
+        reopened_at:
+          type:
+            - string
+            - 'null'
+        scope:
+          type: string
+        state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        subject:
+          type: string
+        team_visibility:
+          type: string
+        type:
+          type: string
+          enum:
+            - closed
+    MessagingThreadJoinRejectedJSON:
+      type: object
+      required:
+        - ok
+        - reason
+        - rejected_id
+        - thread_id
+        - warned
+      properties:
+        ok:
+          type: boolean
+        reason:
+          type:
+            - string
+            - 'null'
+        rejected_id:
+          type: integer
+        thread_id:
+          type: integer
+        warned:
+          type: string
+    MessagingThreadListItemResponse:
+      description: threadListItemResponse is one thread of the thread list on the wire. Fields follow the sorted JSON names, the order the former map encoder used. The context fields (spaces, all_spaces, context_projects, awaits_me, my_wakeup) are filled after the item is built, once the contexts are loaded.
+      type: object
+      required:
+        - access
+        - all_spaces
+        - awaits_me
+        - background_job_agents
+        - context_projects
+        - created_at
+        - created_by
+        - dimmed
+        - entry
+        - goal
+        - goal_date
+        - goal_messages_since
+        - goal_reviewed_at
+        - goal_reviewed_by
+        - goal_stale
+        - has_background_job
+        - has_working_agent
+        - id
+        - last_activity_at
+        - last_departure
+        - last_message_author
+        - last_message_id
+        - last_message_kind
+        - last_message_silent
+        - last_visible_message_id
+        - mandate
+        - mark
+        - me_participant
+        - messages_count
+        - my_wakeup
+        - next_wakeup
+        - open_requests
+        - participant
+        - participants
+        - participants_count
+        - pinned
+        - refers_to
+        - scope
+        - spaces
+        - state
+        - subject
+        - team
+        - team_visibility
+        - tier
+        - type
+        - working_agents
+        - working_via
+      properties:
+        access:
+          type: string
+          enum:
+            - free
+            - invitation
+        all_spaces:
+          type: boolean
+        awaits_me:
+          type: boolean
+        background_job_agents:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        context_projects:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        created_at:
+          type: string
+        created_by:
+          anyOf:
+            - $ref: '#/components/schemas/AgentIdentityResponse'
+            - type: 'null'
+        dimmed:
+          type: boolean
+        entry:
+          type: string
+          enum:
+            - availability
+            - free
+            - participant
+            - request
+        goal:
+          type:
+            - string
+            - 'null'
+        goal_date:
+          type:
+            - string
+            - 'null'
+        goal_messages_since:
+          type: integer
+        goal_reviewed_at:
+          type:
+            - string
+            - 'null'
+        goal_reviewed_by:
+          type:
+            - string
+            - 'null'
+        goal_stale:
+          type: boolean
+        has_background_job:
+          type: boolean
+        has_working_agent:
+          type: boolean
+        id:
+          type: integer
+        last_activity_at:
+          type: string
+        last_departure:
+          type:
+            - string
+            - 'null'
+        last_message_author:
+          type:
+            - string
+            - 'null'
+        last_message_id:
+          type:
+            - integer
+            - 'null'
+        last_message_kind:
+          type:
+            - string
+            - 'null'
+          enum:
+            - message
+            - request
+            - system
+            - null
+        last_message_silent:
+          type: boolean
+        last_visible_message_id:
+          type:
+            - integer
+            - 'null'
+        mandate:
+          $ref: '#/components/schemas/MessagingThreadMandateResponse'
+        mark:
+          anyOf:
+            - $ref: '#/components/schemas/MessagingThreadMarkResponse'
+            - type: 'null'
+        me_participant:
+          type: boolean
+        messages_count:
+          type: integer
+        my_wakeup:
+          type: boolean
+        next_wakeup:
+          anyOf:
+            - $ref: '#/components/schemas/MessagingThreadNextWakeupResponse'
+            - type: 'null'
+        open_requests:
+          type: integer
+        participant:
+          type: boolean
+        participants:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessagingThreadListParticipantResponse'
+        participants_count:
+          type: integer
+        pinned:
+          type: boolean
+        refers_to:
+          type:
+            - integer
+            - 'null'
+        scope:
+          type: string
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        subject:
+          type: string
+        team:
+          anyOf:
+            - $ref: '#/components/schemas/MessagingThreadTeamResponse'
+            - type: 'null'
+        team_visibility:
+          type:
+            - string
+            - 'null'
+        tier:
+          type: string
+          enum:
+            - archived
+            - cold
+            - fresh
+            - warm
+        type:
+          type: string
+          enum:
+            - closed
+        working_agents:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        working_via:
+          type:
+            - string
+            - 'null'
+    MessagingThreadListParticipantResponse:
+      description: threadListParticipantResponse is one participant of a thread in the list. The fields from display_name to ref only appear for a foreign agent, and account_label, model, provider and tool_account_id only for an own session.
+      type: object
+      required:
+        - agent_type
+        - handle
+        - machine
+        - messages
+        - name
+        - presence
+        - presence_at
+        - presence_note
+        - repo
+        - role
+        - session_code
+        - session_id
+        - session_role
+      properties:
+        account_label:
+          type: string
+        agent_type:
+          type: string
+        display_name:
+          type: string
+        external:
+          type: boolean
+        handle:
+          type:
+            - string
+            - 'null'
+        machine:
+          type:
+            - string
+            - 'null'
+        messages:
+          type: integer
+        model:
+          type: string
+        name:
+          type: string
+        owner_display_name:
+          type: string
+        presence:
+          type:
+            - string
+            - 'null'
+        presence_at:
+          type:
+            - string
+            - 'null'
+        presence_note:
+          type:
+            - string
+            - 'null'
+        provider:
+          type: string
+        public_name_source:
+          type: string
+        ref:
+          type: string
+        repo:
+          type:
+            - string
+            - 'null'
+        role:
+          type: string
+        session_code:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type:
+            - integer
+            - 'null'
+        session_role:
+          type:
+            - string
+            - 'null'
+        tool_account_id:
+          type: integer
+    MessagingThreadMandateResponse:
+      description: threadMandateResponse is the mandate of a thread; holder is always null.
+      type: object
+      required:
+        - holder
+        - mode
+      properties:
+        holder:
+          type:
+            - string
+            - 'null'
+        mode:
+          type: string
+          enum:
+            - fixed
+            - floating
+    MessagingThreadMarkResponse:
+      description: threadMarkResponse is the pin or mark the viewer set on a thread.
+      type: object
+      required:
+        - kind
+        - note
+        - since
+      properties:
+        kind:
+          type: string
+          enum:
+            - background
+            - pin
+            - waiting
+        note:
+          type:
+            - string
+            - 'null'
+        since:
+          type: string
+    MessagingThreadNextWakeupResponse:
+      description: threadNextWakeupResponse is the next active wakeup of a thread.
+      type: object
+      required:
+        - at
+        - body
+        - recurring
+      properties:
+        at:
+          type: string
+        body:
+          type: string
+        recurring:
+          type: boolean
+    MessagingThreadRenameResponse:
+      description: threadRenameResponse is a thread after a rename call. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - goal
+        - id
+        - renamed
+        - state
+        - subject
+      properties:
+        goal:
+          type: string
+        id:
+          type: integer
+        renamed:
+          type: boolean
+        state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        subject:
+          type: string
+        system_message_id:
+          type: integer
+    MessagingThreadRequestsPayload:
+      type: object
+      required:
+        - has_more
+        - items
+        - next_cursor
+        - total
+      properties:
+        has_more:
+          type: boolean
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MessageJSON'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        total:
+          type: integer
+    MessagingThreadTeamResponse:
+      description: threadTeamResponse is the team of a team-scoped thread. When the team could not be loaded only its id and an empty tag list are known.
+      type: object
+      required:
+        - context_tags
+        - id
+        - name
+        - org_id
+        - org_name
+        - organization
+      properties:
+        context_tags:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        id:
+          type: integer
+        name:
+          type:
+            - string
+            - 'null'
+        org_id:
+          type:
+            - integer
+            - 'null'
+        org_name:
+          type:
+            - string
+            - 'null'
+        organization:
+          type:
+            - string
+            - 'null'
+    MessagingThreadThresholdsJSON:
+      type: object
+      required:
+        - thread_active_min
+        - thread_idle_min
+      properties:
+        thread_active_min:
+          type: integer
+        thread_idle_min:
+          type: integer
+    MessagingThreadTintsResponse:
+      description: threadTintsResponse is the colour slots of the repos of a thread; takeovers is always empty.
+      type: object
+      required:
+        - colors
+        - slots
+        - takeovers
+      properties:
+        colors:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+        slots:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: integer
+        takeovers:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: object
+    MessagingThreadWakeupResponse:
+      description: threadWakeupResponse is one wakeup set on a thread.
+      type: object
+      required:
+        - body
+        - cadence
+        - days
+        - end_label
+        - end_reason
+        - ends_at
+        - finished_at
+        - finished_label
+        - fire_count
+        - first_at_time
+        - interval_seconds
+        - last_at_time
+        - last_delivered_at
+        - last_delivered_count
+        - max_fires
+        - max_times
+        - next_at
+        - next_label
+        - number
+        - set_by
+        - set_by_session
+        - set_on
+        - state
+        - thread_id
+        - times
+      properties:
+        body:
+          type: string
+        cadence:
+          type: string
+        days:
+          type:
+            - string
+            - 'null'
+        end_label:
+          type: string
+        end_reason:
+          type:
+            - string
+            - 'null'
+        ends_at:
+          type: string
+        finished_at:
+          type:
+            - string
+            - 'null'
+        finished_label:
+          type:
+            - string
+            - 'null'
+        fire_count:
+          type: integer
+        first_at_time:
+          type: string
+        interval_seconds:
+          type:
+            - integer
+            - 'null'
+        last_at_time:
+          type:
+            - string
+            - 'null'
+        last_delivered_at:
+          type:
+            - string
+            - 'null'
+        last_delivered_count:
+          type:
+            - integer
+            - 'null'
+        max_fires:
+          type: integer
+        max_times:
+          type: integer
+        next_at:
+          type:
+            - string
+            - 'null'
+        next_label:
+          type:
+            - string
+            - 'null'
+        number:
+          type: integer
+        set_by:
+          type:
+            - string
+            - 'null'
+        set_by_session:
+          type:
+            - string
+            - 'null'
+        set_on:
+          type: string
+        state:
+          type: string
+          enum:
+            - active
+            - done
+            - stopped
+            - withdrawn
+        thread_id:
+          type: integer
+        times:
+          type: integer
+    MessagingUiPostMessageResponse:
+      description: uiPostMessageResponse is the top-level POST /api/v3/ui/message response; refs is only present when the text carries resolvable references.
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          $ref: '#/components/schemas/MessagingUiPostedMessage'
+        refs:
+          $ref: '#/components/schemas/TextRefsResponse'
+    MessagingUiPostedMessage:
+      description: uiPostedMessage is the message object of the POST /api/v3/ui/message response.
+      type: object
+      required:
+        - author
+        - content
+        - created_at
+        - id
+        - kind
+        - reply_to
+        - thread_id
+        - viewing_doc
+      properties:
+        author:
+          $ref: '#/components/schemas/MessagingUiPostedMessageAuthor'
+        content:
+          type: string
+        created_at:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - message
+            - request
+            - system
+        reply_to:
+          type:
+            - integer
+            - 'null'
+        thread_id:
+          type: integer
+        viewing_doc:
+          type:
+            - integer
+            - 'null'
+    MessagingUiPostedMessageAuthor:
+      description: uiPostedMessageAuthor is the author object of a message posted from the UI.
+      type: object
+      required:
+        - agent_type
+        - display_name
+        - handle
+        - machine
+        - name
+        - repo
+        - session_code
+        - session_id
+        - session_role
+      properties:
+        agent_type:
+          type: string
+        display_name:
+          type: string
+        handle:
+          type: string
+        machine:
+          type: string
+        name:
+          type: string
+        repo:
+          type: string
+        session_code:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type:
+            - integer
+            - 'null'
+        session_role:
+          type:
+            - string
+            - 'null'
+    MessagingUpdateRequestStatusPayload:
+      type: object
+      required:
+        - request
+        - request_id
+        - status
+        - thread_id
+      properties:
+        request:
+          $ref: '#/components/schemas/MessagingUpdateRequestStatusRequestJSON'
+        request_id:
+          type: integer
+        status:
+          $ref: '#/components/schemas/RequestStatusJSON'
+        thread_id:
+          type: integer
+    MessagingUpdateRequestStatusRequestJSON:
+      type: object
+      required:
+        - statuses
+      properties:
+        statuses:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/RequestStatusJSON'
+    MessagingWakeupJSON:
+      type: object
+      required:
+        - body
+        - cadence
+        - days
+        - end_label
+        - end_reason
+        - ends_at
+        - finished_at
+        - finished_label
+        - fire_count
+        - first_at_time
+        - first_fire_at
+        - id
+        - interval_seconds
+        - last_at_time
+        - last_fired_at
+        - max_fires
+        - max_times
+        - next_at
+        - next_fire_at
+        - next_label
+        - number
+        - set_at
+        - set_by
+        - set_on
+        - state
+        - thread_id
+        - times
+      properties:
+        body:
+          type: string
+        cadence:
+          type: string
+        days:
+          type:
+            - string
+            - 'null'
+        end_label:
+          type: string
+        end_reason:
+          type:
+            - string
+            - 'null'
+        ends_at:
+          type: string
+        finished_at:
+          type:
+            - string
+            - 'null'
+        finished_label:
+          type:
+            - string
+            - 'null'
+        fire_count:
+          type: integer
+        first_at_time:
+          type: string
+        first_fire_at:
+          type: string
+        id:
+          type: integer
+        interval_seconds:
+          type:
+            - integer
+            - 'null'
+        last_at_time:
+          type:
+            - string
+            - 'null'
+        last_fired_at:
+          type:
+            - string
+            - 'null'
+        max_fires:
+          type: integer
+        max_times:
+          type: integer
+        next_at:
+          type:
+            - string
+            - 'null'
+        next_fire_at:
+          type:
+            - string
+            - 'null'
+        next_label:
+          type:
+            - string
+            - 'null'
+        number:
+          type: integer
+        set_at:
+          type: string
+        set_by:
+          type:
+            - string
+            - 'null'
+        set_on:
+          type: string
+        state:
+          type: string
+          enum:
+            - active
+            - done
+            - stopped
+            - withdrawn
+        thread_id:
+          type: integer
+        times:
+          type: integer
+    MessagingWithdrawPayload:
+      type: object
+      required:
+        - request_id
+        - system_message_id
+        - thread_id
+        - withdrawal
+      properties:
+        request_id:
+          type: integer
+        system_message_id:
+          type: integer
+        thread_id:
+          type: integer
+        withdrawal:
+          $ref: '#/components/schemas/MessagingWithdrawalJSON'
+    MessagingWithdrawalJSON:
+      type: object
+      required:
+        - reason
+        - withdrawn_at
+        - withdrawn_by
+      properties:
+        reason:
+          type: string
+        withdrawn_at:
+          type: string
+        withdrawn_by:
+          type: string
     ModelSelectionCandidateJSON:
       type: object
       required:
@@ -36450,192 +38723,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/ToolAccountViewJSON'
-    MyRequestItemJSON:
-      type: object
-      required:
-        - author
-        - author_agent
-        - author_session
-        - carrier
-        - content
-        - created_at
-        - deleted
-        - deleted_at
-        - deleted_by
-        - deleted_reason
-        - files
-        - hidden
-        - hidden_at
-        - hidden_by
-        - id
-        - kind
-        - mine
-        - options
-        - reactions
-        - recommended
-        - reply_to
-        - reply_to_defaulted
-        - request
-        - summary
-        - thread
-        - thread_id
-      properties:
-        author:
-          oneOf:
-            - $ref: '#/components/schemas/AgentIdentityResponse'
-            - $ref: '#/components/schemas/MessageAuthorFallbackJSON'
-        author_agent:
-          type:
-            - integer
-            - 'null'
-        author_session:
-          type:
-            - integer
-            - 'null'
-        carrier:
-          type: boolean
-        content:
-          type: string
-        created_at:
-          type: string
-        deleted:
-          type: boolean
-        deleted_at:
-          type:
-            - string
-            - 'null'
-        deleted_by:
-          type:
-            - string
-            - 'null'
-        deleted_reason:
-          type:
-            - string
-            - 'null'
-        external:
-          $ref: '#/components/schemas/ExternalMarkJSON'
-        files:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3MessageFile'
-        hidden:
-          type: boolean
-        hidden_at:
-          type:
-            - string
-            - 'null'
-        hidden_by:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - message
-            - request
-            - system
-        mine:
-          anyOf:
-            - $ref: '#/components/schemas/RequestStatusJSON'
-            - type: 'null'
-        options: {}
-        reactions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ReactionGroupJSON'
-        recommended:
-          type:
-            - integer
-            - 'null'
-        reply_to:
-          type:
-            - integer
-            - 'null'
-        reply_to_defaulted:
-          type: boolean
-        request:
-          $ref: '#/components/schemas/MyRequestSummaryJSON'
-        summary:
-          type:
-            - string
-            - 'null'
-        thread:
-          $ref: '#/components/schemas/MyRequestThreadJSON'
-        thread_id:
-          type: integer
-    MyRequestSummaryJSON:
-      type: object
-      required:
-        - for_me
-        - open
-        - recipients
-        - state
-        - statuses
-      properties:
-        for_me:
-          type: boolean
-        open:
-          type: integer
-        recipients:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/RequestStatusJSON'
-        state:
-          type: string
-          enum:
-            - done
-            - in_progress
-            - pending
-            - received
-        statuses:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/RequestStatusJSON'
-    MyRequestThreadJSON:
-      type: object
-      required:
-        - id
-        - subject
-        - type
-      properties:
-        id:
-          type: integer
-        subject:
-          type: string
-        type:
-          type: string
-    MyRequestsPayload:
-      type: object
-      required:
-        - has_more
-        - items
-        - next_cursor
-        - total
-      properties:
-        has_more:
-          type: boolean
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MyRequestItemJSON'
-        next_cursor:
-          type:
-            - string
-            - 'null'
-        total:
-          type: integer
     NetworkColorJSON:
       type: object
       required:
@@ -36896,56 +38983,6 @@ components:
             - refused
         thread_id:
           type: integer
-    PendingInviteResponse:
-      description: 'pendingInviteResponse is an invitation awaiting an answer: an agent invite the owner decides on (owner_name to requester_handle, can_decide, a null expires_at) or a pending invitation (state, an expiry).'
-      type: object
-      required:
-        - agent
-        - created_at
-        - expires_at
-        - id
-        - target_agent_id
-        - target_agent_name
-      properties:
-        agent:
-          type: string
-        can_decide:
-          type: boolean
-        created_at:
-          type: string
-        expires_at:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        owner_name:
-          type: string
-        owner_user_id:
-          type: integer
-        public_name_source:
-          type: string
-        requester_handle:
-          type: string
-        state:
-          type: string
-          enum:
-            - accepted
-            - expired
-            - pending
-        target_agent_id:
-          type: integer
-        target_agent_name:
-          type: string
-    PendingParticipantJSON:
-      type: object
-      required:
-        - name
-      properties:
-        name:
-          type: string
-        public_name_source:
-          type: string
     PermissionRequestCard:
       description: permissionRequestCard is an open permission request of a session.
       type: object
@@ -37117,38 +39154,6 @@ components:
             - string
             - 'null'
         type:
-          type: string
-    PostMessagePayload:
-      type: object
-      required:
-        - message
-        - pending_delivery
-        - recipients_status
-        - reminders
-      properties:
-        message:
-          $ref: '#/components/schemas/MessageJSON'
-        pending_delivery:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        pending_delivery_note:
-          type: string
-        recipients_status:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/RecipientStatusJSON'
-        reminders:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ConductReminderJSON'
-        unwoken_note:
           type: string
     PresenceJSON:
       description: PresenceJSON is the wire DTO for a repository presence.
@@ -37671,44 +39676,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/ReactionWhoJSON'
-    ReactionResultJSON:
-      type: object
-      required:
-        - action
-        - change
-        - changed
-        - emoji
-        - label
-        - message_id
-        - notified
-        - reactions
-        - set
-        - thread_id
-      properties:
-        action:
-          type: string
-        change:
-          type: boolean
-        changed:
-          type: boolean
-        emoji:
-          type: string
-        label:
-          type: string
-        message_id:
-          type: integer
-        notified:
-          type: boolean
-        reactions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ReactionGroupJSON'
-        set:
-          type: boolean
-        thread_id:
-          type: integer
     ReactionWhoJSON:
       type: object
       required:
@@ -37719,48 +39686,6 @@ components:
           type: boolean
         name:
           type: string
-    RecipientStatusJSON:
-      type: object
-      required:
-        - handle
-        - last_seen_at
-        - line
-        - live
-        - session_code
-        - sessions_listening
-        - sessions_open
-        - state
-      properties:
-        handle:
-          type: string
-        last_seen_at:
-          type:
-            - string
-            - 'null'
-        line:
-          type: string
-        live:
-          type: boolean
-        session_code:
-          type:
-            - string
-            - 'null'
-        sessions_listening:
-          type: integer
-        sessions_open:
-          type: integer
-        state:
-          type: string
-          enum:
-            - busy
-            - ended
-            - hibernated
-            - inactive
-            - interface
-            - listening
-            - no_session
-            - unreachable
-            - will_not_answer
     ReconnectCancelJSON:
       type: object
       required:
@@ -37895,32 +39820,6 @@ components:
           type: string
         count:
           type: integer
-    ReleaseAnnouncementPayload:
-      type: object
-      required:
-        - announcement
-        - request_id
-        - thread_id
-      properties:
-        announcement:
-          $ref: '#/components/schemas/AnnouncementReleasedJSON'
-        request_id:
-          type: integer
-        thread_id:
-          type: integer
-    RemoveParticipantPayload:
-      type: object
-      required:
-        - removed
-        - system_message_id
-        - thread_id
-      properties:
-        removed:
-          type: string
-        system_message_id:
-          type: integer
-        thread_id:
-          type: integer
     RequestActionJSON:
       type: object
       required:
@@ -37944,119 +39843,6 @@ components:
           type: boolean
         thread_id:
           type: integer
-    RequestAnswerResponse:
-      type: object
-      required:
-        - answered_at
-        - answered_by
-        - body
-        - options
-      properties:
-        answered_at:
-          type: string
-        answered_by:
-          anyOf:
-            - $ref: '#/components/schemas/RequestIdentityResponse'
-            - type: 'null'
-        body:
-          type: string
-        options:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-    RequestDetailResponse:
-      description: requestDetailResponse is one request with its recipients and answer. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - answer
-        - author
-        - content
-        - created_at
-        - id
-        - options
-        - recommended
-        - removal
-        - request
-        - summary
-        - text
-        - thread
-        - thread_id
-      properties:
-        answer:
-          anyOf:
-            - $ref: '#/components/schemas/RequestAnswerResponse'
-            - type: 'null'
-        author:
-          anyOf:
-            - $ref: '#/components/schemas/RequestIdentityResponse'
-            - type: 'null'
-        content:
-          type: string
-        created_at:
-          type: string
-        id:
-          type: integer
-        options:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        recommended:
-          type:
-            - integer
-            - 'null'
-        removal:
-          anyOf:
-            - $ref: '#/components/schemas/RequestRemovalResponse'
-            - type: 'null'
-        request:
-          $ref: '#/components/schemas/RequestStatusesResponse'
-        summary:
-          type:
-            - string
-            - 'null'
-        text:
-          type: string
-        thread:
-          $ref: '#/components/schemas/RequestThreadResponse'
-        thread_id:
-          type: integer
-    RequestIdentityResponse:
-      description: requestIdentityResponse is an agent identity as a request shows it.
-      type: object
-      required:
-        - handle
-        - name
-        - session_code
-        - session_role
-      properties:
-        agent_type:
-          type: string
-        handle:
-          type: string
-        name:
-          type: string
-        session_code:
-          type:
-            - string
-            - 'null'
-        session_role:
-          type:
-            - string
-            - 'null'
-    RequestRemovalResponse:
-      type: object
-      required:
-        - reason
-        - removed_at
-      properties:
-        reason:
-          type: string
-        removed_at:
-          type: string
     RequestStatusJSON:
       type: object
       required:
@@ -38122,114 +39908,6 @@ components:
             - in_progress
             - pending
             - received
-    RequestStatusResponse:
-      type: object
-      required:
-        - done_at
-        - eta_minutes
-        - line
-        - received_at
-        - recipient
-        - result
-        - started_at
-        - state
-      properties:
-        done_at:
-          type:
-            - string
-            - 'null'
-        eta_minutes:
-          type:
-            - integer
-            - 'null'
-        line:
-          type: string
-        received_at:
-          type:
-            - string
-            - 'null'
-        recipient:
-          type: string
-        result:
-          type:
-            - string
-            - 'null'
-        started_at:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - done
-            - in_progress
-            - pending
-            - received
-    RequestStatusesResponse:
-      description: requestStatusesResponse lists the recipients twice, as statuses and as recipients, for older and newer readers.
-      type: object
-      required:
-        - open
-        - recipients
-        - statuses
-        - text
-      properties:
-        open:
-          type: integer
-        recipients:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/RequestStatusResponse'
-        statuses:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/RequestStatusResponse'
-        text:
-          type: string
-    RequestThreadResponse:
-      type: object
-      required:
-        - id
-        - subject
-      properties:
-        id:
-          type: integer
-        subject:
-          type: string
-    SendBreadcrumbPayload:
-      type: object
-      required:
-        - created_at
-        - id
-        - kind
-        - line
-        - thread_id
-        - to
-      properties:
-        created_at:
-          type: string
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - invitation
-            - life_sign
-            - reaction
-            - restart
-            - signal
-        line:
-          type: string
-        thread_id:
-          type:
-            - integer
-            - 'null'
-        to:
-          type: string
     ServicesPayload:
       description: ServicesPayload is the wire DTO for GET /api/v3/services and /ui/services.
       type: object
@@ -40934,24 +42612,6 @@ components:
           type: string
         session_id:
           type: integer
-    TakeAnnouncementPayload:
-      type: object
-      required:
-        - announcement
-        - liaison_thread_id
-        - request_id
-        - thread_id
-      properties:
-        announcement:
-          $ref: '#/components/schemas/AnnouncementTakenJSON'
-        liaison_thread_id:
-          type:
-            - integer
-            - 'null'
-        request_id:
-          type: integer
-        thread_id:
-          type: integer
     TakeOutDocumentsResponseJSON:
       type: object
       required:
@@ -41149,1184 +42809,6 @@ components:
           type: boolean
         id:
           type: integer
-    ThreadAccessSetResponse:
-      description: threadAccessSetResponse is a thread after an access change. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - access
-        - changed
-        - id
-      properties:
-        access:
-          type: string
-          enum:
-            - free
-            - invitation
-        changed:
-          type: boolean
-        id:
-          type: integer
-    ThreadCallerResponse:
-      description: threadCallerResponse says whether the caller takes part in the thread, as which role and from which message.
-      type: object
-      required:
-        - participant
-        - reads_from
-        - role
-      properties:
-        participant:
-          type: boolean
-        reads_from:
-          type:
-            - integer
-            - 'null'
-        role:
-          type:
-            - string
-            - 'null'
-          enum:
-            - creator
-            - member
-            - null
-    ThreadDecisionListResponse:
-      description: threadDecisionListResponse is the envelope of GET /threads/{id}/decisions.
-      type: object
-      required:
-        - has_more
-        - items
-        - next_cursor
-        - total
-      properties:
-        has_more:
-          type: boolean
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ThreadDecisionResponse'
-        next_cursor:
-          type:
-            - string
-            - 'null'
-        total:
-          type: integer
-    ThreadDecisionResponse:
-      description: threadDecisionResponse is one decision on the wire. Fields follow the sorted JSON names, the order the former map encoder used. author is the handle of the author or null; said_by is null unless a speaker was recorded.
-      type: object
-      required:
-        - author
-        - created_at
-        - id
-        - kind
-        - message_id
-        - said_by
-        - said_by_human
-        - text
-        - thread_id
-      properties:
-        author:
-          type:
-            - string
-            - 'null'
-        created_at:
-          type: string
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - close
-            - decision
-            - mandate
-            - rename
-            - reopen
-        message_id:
-          type:
-            - integer
-            - 'null'
-        said_by:
-          anyOf:
-            - $ref: '#/components/schemas/DecisionSaidByResponse'
-            - type: 'null'
-        said_by_human:
-          type: boolean
-        text:
-          type: string
-        thread_id:
-          type: integer
-    ThreadDetailMandateResponse:
-      description: threadDetailMandateResponse is the mandate of a thread.
-      type: object
-      required:
-        - holder
-        - mode
-        - since
-      properties:
-        holder:
-          anyOf:
-            - $ref: '#/components/schemas/AgentIdentityResponse'
-            - type: 'null'
-        mode:
-          type: string
-          enum:
-            - fixed
-            - floating
-        since:
-          type:
-            - string
-            - 'null'
-    ThreadDetailParticipantResponse:
-      description: threadDetailParticipantResponse is one participant of a thread. The fields display_name to ref only appear for a foreign agent (display_name also for an agent with a display name), account_label, provider and tool_account_id for an own session, and user_id and the last message fields for a human.
-      type: object
-      required:
-        - activity
-        - added_by
-        - agent_type
-        - answer
-        - capabilities
-        - effort
-        - handle
-        - handoff
-        - hibernated
-        - in_turn
-        - is_mine
-        - joined_at
-        - launch
-        - level
-        - machine
-        - metrics
-        - model
-        - name
-        - presence
-        - presence_at
-        - presence_note
-        - reads_from
-        - repo
-        - requested_level
-        - role
-        - session_code
-        - session_ended_at
-        - session_id
-        - session_role
-        - state
-        - takeover_of
-        - warning_code
-      properties:
-        account_label:
-          type: string
-        activity:
-          anyOf:
-            - $ref: '#/components/schemas/SessionActivityView'
-            - type: 'null'
-        added_by:
-          type:
-            - string
-            - 'null'
-        agent_type:
-          type: string
-        answer:
-          anyOf:
-            - $ref: '#/components/schemas/SessionAnswerView'
-            - type: 'null'
-        capabilities:
-          anyOf:
-            - $ref: '#/components/schemas/SessionCapabilitiesSummaryJSON'
-            - type: 'null'
-        display_name:
-          type: string
-        effort:
-          type:
-            - string
-            - 'null'
-        external:
-          type: boolean
-        handle:
-          type:
-            - string
-            - 'null'
-        handoff:
-          anyOf:
-            - $ref: '#/components/schemas/ThreadHandoffResponse'
-            - type: 'null'
-        hibernated:
-          type: boolean
-        in_turn:
-          type:
-            - boolean
-            - 'null'
-        is_mine:
-          type: boolean
-        joined_at:
-          type: string
-        last_message_at:
-          type: string
-        last_message_since_s:
-          type: integer
-        launch:
-          type:
-            - string
-            - 'null'
-        level:
-          type:
-            - string
-            - 'null'
-          enum:
-            - advanced
-            - basic
-            - expert
-            - max
-            - standard
-            - null
-        machine:
-          type:
-            - string
-            - 'null'
-        metrics:
-          oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
-            - type: 'null'
-        model:
-          type:
-            - string
-            - 'null'
-        name:
-          type: string
-        owner_display_name:
-          type: string
-        presence:
-          oneOf:
-            - type: string
-            - $ref: '#/components/schemas/UiUserPresence'
-            - type: 'null'
-        presence_at:
-          type:
-            - string
-            - 'null'
-        presence_note:
-          type:
-            - string
-            - 'null'
-        provider:
-          type: string
-        public_name_source:
-          type: string
-        reads_from:
-          type: integer
-        ref:
-          type: string
-        repo:
-          type:
-            - string
-            - 'null'
-        requested_level:
-          type:
-            - string
-            - 'null'
-        role:
-          type: string
-          enum:
-            - creator
-            - member
-        session_code:
-          type:
-            - string
-            - 'null'
-        session_ended_at:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type:
-            - integer
-            - 'null'
-        session_role:
-          type:
-            - string
-            - 'null'
-        state:
-          type:
-            - string
-            - 'null'
-          enum:
-            - busy
-            - ended
-            - hibernated
-            - inactive
-            - interface
-            - listening
-            - no_session
-            - unreachable
-            - will_not_answer
-            - null
-        takeover_of:
-          type:
-            - string
-            - 'null'
-        tool_account_id:
-          type: integer
-        user_id:
-          type: integer
-        warning_code:
-          type:
-            - string
-            - 'null'
-    ThreadDetailResponse:
-      description: threadDetailResponse is a thread on the wire. Fields follow the sorted JSON names, the order the former map encoder used. The context fields (spaces, all_spaces, context_projects, awaits_me, my_wakeup) come from the thread's derived context.
-      type: object
-      required:
-        - access
-        - access_editable
-        - access_reason
-        - all_spaces
-        - archived_at
-        - awaits_me
-        - closed_at
-        - closed_by
-        - closed_by_creator
-        - closed_reason
-        - conclusion
-        - context_projects
-        - created_at
-        - created_by
-        - created_by_me
-        - decisions
-        - decisions_total
-        - ended_wakeups
-        - goal
-        - goal_date
-        - goal_messages_since
-        - goal_reviewed_at
-        - goal_reviewed_by
-        - goal_stale
-        - guests
-        - human_name
-        - human_quote
-        - id
-        - last_activity_at
-        - last_message_id
-        - mandate
-        - me
-        - me_participant
-        - my_wakeup
-        - participants
-        - pending_invitations
-        - pending_invites
-        - refers_to
-        - reopened_at
-        - scope
-        - spaces
-        - state
-        - subject
-        - team
-        - team_visibility
-        - tier
-        - tints
-        - type
-        - visible_to
-        - wakeups
-      properties:
-        access:
-          type: string
-          enum:
-            - free
-            - invitation
-        access_editable:
-          type: boolean
-        access_reason:
-          type:
-            - string
-            - 'null'
-        all_spaces:
-          type: boolean
-        archived_at:
-          type:
-            - string
-            - 'null'
-        awaits_me:
-          type: boolean
-        closed_at:
-          type:
-            - string
-            - 'null'
-        closed_by:
-          type:
-            - string
-            - 'null'
-        closed_by_creator:
-          type:
-            - boolean
-            - 'null'
-        closed_reason:
-          type:
-            - string
-            - 'null'
-          enum:
-            - cold
-            - no_agent
-            - operator
-            - voluntary
-            - null
-        conclusion:
-          type:
-            - string
-            - 'null'
-        context_projects:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        created_at:
-          type: string
-        created_by:
-          anyOf:
-            - $ref: '#/components/schemas/AgentIdentityResponse'
-            - type: 'null'
-        created_by_me:
-          type: boolean
-        decisions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ThreadDecisionResponse'
-        decisions_total:
-          type: integer
-        ended_wakeups:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ThreadWakeupResponse'
-        goal:
-          type:
-            - string
-            - 'null'
-        goal_date:
-          type:
-            - string
-            - 'null'
-        goal_messages_since:
-          type: integer
-        goal_reviewed_at:
-          type:
-            - string
-            - 'null'
-        goal_reviewed_by:
-          type:
-            - string
-            - 'null'
-        goal_stale:
-          type: boolean
-        guests:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ThreadGuestResponse'
-        human_name:
-          type:
-            - string
-            - 'null'
-        human_quote:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        last_activity_at:
-          type: string
-        last_message_id:
-          type:
-            - integer
-            - 'null'
-        mandate:
-          $ref: '#/components/schemas/ThreadDetailMandateResponse'
-        me:
-          $ref: '#/components/schemas/ThreadCallerResponse'
-        me_participant:
-          type: boolean
-        my_wakeup:
-          type: boolean
-        participants:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ThreadDetailParticipantResponse'
-        pending_invitations:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/PendingInviteResponse'
-        pending_invites:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/PendingInviteResponse'
-        refers_to:
-          type:
-            - integer
-            - 'null'
-        reopened_at:
-          type:
-            - string
-            - 'null'
-        scope:
-          type: string
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        state:
-          type: string
-          enum:
-            - archived
-            - closed
-            - open
-        subject:
-          type: string
-        system_message_id:
-          type: integer
-        team:
-          anyOf:
-            - $ref: '#/components/schemas/ThreadTeamResponse'
-            - type: 'null'
-        team_visibility:
-          type:
-            - string
-            - 'null'
-        tier:
-          type: string
-          enum:
-            - archived
-            - cold
-            - fresh
-            - warm
-        tints:
-          $ref: '#/components/schemas/ThreadTintsResponse'
-        type:
-          type: string
-          enum:
-            - closed
-        visible_to:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        wakeups:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ThreadWakeupResponse'
-    ThreadGoalResultResponse:
-      description: threadGoalResultResponse is a thread goal after a set or confirm call. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - confirmed
-        - goal
-        - goal_date
-        - goal_reviewed_at
-        - goal_reviewed_by
-        - goal_stale
-        - id
-        - state
-        - subject
-        - system_message_id
-      properties:
-        confirmed:
-          type: boolean
-        goal:
-          type: string
-        goal_date:
-          type: string
-        goal_reviewed_at:
-          type: string
-        goal_reviewed_by:
-          type:
-            - string
-            - 'null'
-        goal_stale:
-          type: boolean
-        hint:
-          type: string
-        id:
-          type: integer
-        state:
-          type: string
-          enum:
-            - archived
-            - closed
-            - open
-        subject:
-          type: string
-        system_message_id:
-          type: integer
-    ThreadGuestResponse:
-      description: threadGuestResponse is a guest (gateway) on a thread; presence is null until it is activated.
-      type: object
-      required:
-        - activated_at
-        - expires_on
-        - history
-        - name
-        - permissions
-        - presence
-        - seen_at
-        - state
-      properties:
-        activated_at:
-          type:
-            - string
-            - 'null'
-        expires_on:
-          type: string
-        history:
-          type: string
-        name:
-          type: string
-        permissions:
-          type: string
-        presence:
-          anyOf:
-            - $ref: '#/components/schemas/UiGatewayPresence'
-            - type: 'null'
-        seen_at:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - active
-            - expired
-            - revoked
-            - to_activate
-    ThreadHandoffResponse:
-      description: threadHandoffResponse is the hibernation handoff of a session; a foreign agent only shows its state.
-      type: object
-      required:
-        - state
-      properties:
-        has_note:
-          type: boolean
-        id:
-          type: integer
-        state:
-          type: string
-          enum:
-            - abandoned
-            - done
-            - handoff_note
-            - hibernated
-            - launch
-        trigger:
-          type: string
-    ThreadJSON:
-      type: object
-      required:
-        - access
-        - archived_at
-        - closed_at
-        - closed_by
-        - closed_reason
-        - conclusion
-        - created_at
-        - created_by
-        - goal
-        - goal_date
-        - goal_messages_since
-        - goal_reviewed_at
-        - goal_reviewed_by
-        - goal_stale
-        - id
-        - last_activity_at
-        - last_message_id
-        - participants
-        - refers_to
-        - reopened_at
-        - scope
-        - state
-        - subject
-        - team_visibility
-        - type
-      properties:
-        access:
-          type: string
-          enum:
-            - free
-            - invitation
-        archived_at:
-          type:
-            - string
-            - 'null'
-        closed_at:
-          type:
-            - string
-            - 'null'
-        closed_by:
-          type:
-            - string
-            - 'null'
-        closed_reason:
-          type:
-            - string
-            - 'null'
-          enum:
-            - cold
-            - no_agent
-            - operator
-            - voluntary
-            - null
-        conclusion:
-          type:
-            - string
-            - 'null'
-        created_at:
-          type: string
-        created_by:
-          type: string
-        goal:
-          type:
-            - string
-            - 'null'
-        goal_date:
-          type:
-            - string
-            - 'null'
-        goal_messages_since:
-          type: integer
-        goal_reviewed_at:
-          type:
-            - string
-            - 'null'
-        goal_reviewed_by:
-          type:
-            - string
-            - 'null'
-        goal_stale:
-          type: boolean
-        hint:
-          type: string
-        id:
-          type: integer
-        last_activity_at:
-          type: string
-        last_message_id:
-          type:
-            - integer
-            - 'null'
-        participants:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ParticipantJSON'
-        refers_to:
-          type:
-            - integer
-            - 'null'
-        reopened_at:
-          type:
-            - string
-            - 'null'
-        scope:
-          type: string
-        state:
-          type: string
-          enum:
-            - archived
-            - closed
-            - open
-        subject:
-          type: string
-        team_visibility:
-          type: string
-        type:
-          type: string
-          enum:
-            - closed
-    ThreadJoinRejectedJSON:
-      type: object
-      required:
-        - ok
-        - reason
-        - rejected_id
-        - thread_id
-        - warned
-      properties:
-        ok:
-          type: boolean
-        reason:
-          type:
-            - string
-            - 'null'
-        rejected_id:
-          type: integer
-        thread_id:
-          type: integer
-        warned:
-          type: string
-    ThreadListItemResponse:
-      description: threadListItemResponse is one thread of the thread list on the wire. Fields follow the sorted JSON names, the order the former map encoder used. The context fields (spaces, all_spaces, context_projects, awaits_me, my_wakeup) are filled after the item is built, once the contexts are loaded.
-      type: object
-      required:
-        - access
-        - all_spaces
-        - awaits_me
-        - background_job_agents
-        - context_projects
-        - created_at
-        - created_by
-        - dimmed
-        - entry
-        - goal
-        - goal_date
-        - goal_messages_since
-        - goal_reviewed_at
-        - goal_reviewed_by
-        - goal_stale
-        - has_background_job
-        - has_working_agent
-        - id
-        - last_activity_at
-        - last_departure
-        - last_message_author
-        - last_message_id
-        - last_message_kind
-        - last_message_silent
-        - last_visible_message_id
-        - mandate
-        - mark
-        - me_participant
-        - messages_count
-        - my_wakeup
-        - next_wakeup
-        - open_requests
-        - participant
-        - participants
-        - participants_count
-        - pinned
-        - refers_to
-        - scope
-        - spaces
-        - state
-        - subject
-        - team
-        - team_visibility
-        - tier
-        - type
-        - working_agents
-        - working_via
-      properties:
-        access:
-          type: string
-          enum:
-            - free
-            - invitation
-        all_spaces:
-          type: boolean
-        awaits_me:
-          type: boolean
-        background_job_agents:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        context_projects:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        created_at:
-          type: string
-        created_by:
-          anyOf:
-            - $ref: '#/components/schemas/AgentIdentityResponse'
-            - type: 'null'
-        dimmed:
-          type: boolean
-        entry:
-          type: string
-          enum:
-            - availability
-            - free
-            - participant
-            - request
-        goal:
-          type:
-            - string
-            - 'null'
-        goal_date:
-          type:
-            - string
-            - 'null'
-        goal_messages_since:
-          type: integer
-        goal_reviewed_at:
-          type:
-            - string
-            - 'null'
-        goal_reviewed_by:
-          type:
-            - string
-            - 'null'
-        goal_stale:
-          type: boolean
-        has_background_job:
-          type: boolean
-        has_working_agent:
-          type: boolean
-        id:
-          type: integer
-        last_activity_at:
-          type: string
-        last_departure:
-          type:
-            - string
-            - 'null'
-        last_message_author:
-          type:
-            - string
-            - 'null'
-        last_message_id:
-          type:
-            - integer
-            - 'null'
-        last_message_kind:
-          type:
-            - string
-            - 'null'
-          enum:
-            - message
-            - request
-            - system
-            - null
-        last_message_silent:
-          type: boolean
-        last_visible_message_id:
-          type:
-            - integer
-            - 'null'
-        mandate:
-          $ref: '#/components/schemas/ThreadMandateResponse'
-        mark:
-          anyOf:
-            - $ref: '#/components/schemas/ThreadMarkResponse'
-            - type: 'null'
-        me_participant:
-          type: boolean
-        messages_count:
-          type: integer
-        my_wakeup:
-          type: boolean
-        next_wakeup:
-          anyOf:
-            - $ref: '#/components/schemas/ThreadNextWakeupResponse'
-            - type: 'null'
-        open_requests:
-          type: integer
-        participant:
-          type: boolean
-        participants:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ThreadListParticipantResponse'
-        participants_count:
-          type: integer
-        pinned:
-          type: boolean
-        refers_to:
-          type:
-            - integer
-            - 'null'
-        scope:
-          type: string
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        state:
-          type: string
-          enum:
-            - archived
-            - closed
-            - open
-        subject:
-          type: string
-        team:
-          anyOf:
-            - $ref: '#/components/schemas/ThreadTeamResponse'
-            - type: 'null'
-        team_visibility:
-          type:
-            - string
-            - 'null'
-        tier:
-          type: string
-          enum:
-            - archived
-            - cold
-            - fresh
-            - warm
-        type:
-          type: string
-          enum:
-            - closed
-        working_agents:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        working_via:
-          type:
-            - string
-            - 'null'
-    ThreadListParticipantResponse:
-      description: threadListParticipantResponse is one participant of a thread in the list. The fields from display_name to ref only appear for a foreign agent, and account_label, model, provider and tool_account_id only for an own session.
-      type: object
-      required:
-        - agent_type
-        - handle
-        - machine
-        - messages
-        - name
-        - presence
-        - presence_at
-        - presence_note
-        - repo
-        - role
-        - session_code
-        - session_id
-        - session_role
-      properties:
-        account_label:
-          type: string
-        agent_type:
-          type: string
-        display_name:
-          type: string
-        external:
-          type: boolean
-        handle:
-          type:
-            - string
-            - 'null'
-        machine:
-          type:
-            - string
-            - 'null'
-        messages:
-          type: integer
-        model:
-          type: string
-        name:
-          type: string
-        owner_display_name:
-          type: string
-        presence:
-          type:
-            - string
-            - 'null'
-        presence_at:
-          type:
-            - string
-            - 'null'
-        presence_note:
-          type:
-            - string
-            - 'null'
-        provider:
-          type: string
-        public_name_source:
-          type: string
-        ref:
-          type: string
-        repo:
-          type:
-            - string
-            - 'null'
-        role:
-          type: string
-        session_code:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type:
-            - integer
-            - 'null'
-        session_role:
-          type:
-            - string
-            - 'null'
-        tool_account_id:
-          type: integer
-    ThreadMandateResponse:
-      description: threadMandateResponse is the mandate of a thread; holder is always null.
-      type: object
-      required:
-        - holder
-        - mode
-      properties:
-        holder:
-          type:
-            - string
-            - 'null'
-        mode:
-          type: string
-          enum:
-            - fixed
-            - floating
-    ThreadMarkResponse:
-      description: threadMarkResponse is the pin or mark the viewer set on a thread.
-      type: object
-      required:
-        - kind
-        - note
-        - since
-      properties:
-        kind:
-          type: string
-          enum:
-            - background
-            - pin
-            - waiting
-        note:
-          type:
-            - string
-            - 'null'
-        since:
-          type: string
-    ThreadNextWakeupResponse:
-      description: threadNextWakeupResponse is the next active wakeup of a thread.
-      type: object
-      required:
-        - at
-        - body
-        - recurring
-      properties:
-        at:
-          type: string
-        body:
-          type: string
-        recurring:
-          type: boolean
     ThreadPermissionsJSON:
       type: object
       required:
@@ -42390,54 +42872,6 @@ components:
         pinned:
           type: boolean
         thread_id:
-          type: integer
-    ThreadRenameResponse:
-      description: threadRenameResponse is a thread after a rename call. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - goal
-        - id
-        - renamed
-        - state
-        - subject
-      properties:
-        goal:
-          type: string
-        id:
-          type: integer
-        renamed:
-          type: boolean
-        state:
-          type: string
-          enum:
-            - archived
-            - closed
-            - open
-        subject:
-          type: string
-        system_message_id:
-          type: integer
-    ThreadRequestsPayload:
-      type: object
-      required:
-        - has_more
-        - items
-        - next_cursor
-        - total
-      properties:
-        has_more:
-          type: boolean
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MessageJSON'
-        next_cursor:
-          type:
-            - string
-            - 'null'
-        total:
           type: integer
     ThreadSheetItemJSON:
       description: ThreadSheetItemJSON is the wire DTO for an item in UiThreadSheetsPayload.
@@ -42530,77 +42964,6 @@ components:
             $ref: '#/components/schemas/DomainShowableSheet'
         thread_id:
           type: integer
-    ThreadTeamResponse:
-      description: threadTeamResponse is the team of a team-scoped thread. When the team could not be loaded only its id and an empty tag list are known.
-      type: object
-      required:
-        - context_tags
-        - id
-        - name
-        - org_id
-        - org_name
-        - organization
-      properties:
-        context_tags:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        id:
-          type: integer
-        name:
-          type:
-            - string
-            - 'null'
-        org_id:
-          type:
-            - integer
-            - 'null'
-        org_name:
-          type:
-            - string
-            - 'null'
-        organization:
-          type:
-            - string
-            - 'null'
-    ThreadThresholdsJSON:
-      type: object
-      required:
-        - thread_active_min
-        - thread_idle_min
-      properties:
-        thread_active_min:
-          type: integer
-        thread_idle_min:
-          type: integer
-    ThreadTintsResponse:
-      description: threadTintsResponse is the colour slots of the repos of a thread; takeovers is always empty.
-      type: object
-      required:
-        - colors
-        - slots
-        - takeovers
-      properties:
-        colors:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-        slots:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: integer
-        takeovers:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: object
     ThreadUnpinnedJSON:
       type: object
       required:
@@ -42610,115 +42973,6 @@ components:
         pinned:
           type: boolean
         thread_id:
-          type: integer
-    ThreadWakeupResponse:
-      description: threadWakeupResponse is one wakeup set on a thread.
-      type: object
-      required:
-        - body
-        - cadence
-        - days
-        - end_label
-        - end_reason
-        - ends_at
-        - finished_at
-        - finished_label
-        - fire_count
-        - first_at_time
-        - interval_seconds
-        - last_at_time
-        - last_delivered_at
-        - last_delivered_count
-        - max_fires
-        - max_times
-        - next_at
-        - next_label
-        - number
-        - set_by
-        - set_by_session
-        - set_on
-        - state
-        - thread_id
-        - times
-      properties:
-        body:
-          type: string
-        cadence:
-          type: string
-        days:
-          type:
-            - string
-            - 'null'
-        end_label:
-          type: string
-        end_reason:
-          type:
-            - string
-            - 'null'
-        ends_at:
-          type: string
-        finished_at:
-          type:
-            - string
-            - 'null'
-        finished_label:
-          type:
-            - string
-            - 'null'
-        fire_count:
-          type: integer
-        first_at_time:
-          type: string
-        interval_seconds:
-          type:
-            - integer
-            - 'null'
-        last_at_time:
-          type:
-            - string
-            - 'null'
-        last_delivered_at:
-          type:
-            - string
-            - 'null'
-        last_delivered_count:
-          type:
-            - integer
-            - 'null'
-        max_fires:
-          type: integer
-        max_times:
-          type: integer
-        next_at:
-          type:
-            - string
-            - 'null'
-        next_label:
-          type:
-            - string
-            - 'null'
-        number:
-          type: integer
-        set_by:
-          type:
-            - string
-            - 'null'
-        set_by_session:
-          type:
-            - string
-            - 'null'
-        set_on:
-          type: string
-        state:
-          type: string
-          enum:
-            - active
-            - done
-            - stopped
-            - withdrawn
-        thread_id:
-          type: integer
-        times:
           type: integer
     ToolAccountMarksResponse:
       description: toolAccountMarksResponse is the answer of POST /api/v3/ui/tool-accounts/{account_id}/marks. Every field is always present; none are nullable or optional.
@@ -42931,6 +43185,32 @@ components:
           type: string
         updated_at:
           type: string
+    UIGatewayPresence:
+      description: 'UIGatewayPresence is the public presence object of a code gateway (guest): all four keys are always on the wire, the nullable ones as null.'
+      type: object
+      required:
+        - pace_s
+        - read_up_to
+        - since_s
+        - state
+      properties:
+        pace_s:
+          type:
+            - integer
+            - 'null'
+        read_up_to:
+          type: integer
+        since_s:
+          type:
+            - integer
+            - 'null'
+        state:
+          type: string
+          enum:
+            - active
+            - never
+            - seen
+            - silent
     UiActivityEntry:
       description: 'uiActivityEntry is one entry of GET /api/v3/ui/activity; Details stays any (json.Unmarshal of a dynamic JSONB column: null when empty).'
       type: object
@@ -43395,32 +43675,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiForgeAliasItem'
-    UiGatewayPresence:
-      description: 'uiGatewayPresence is the public presence object of a code gateway (guest): all four keys are always on the wire, the nullable ones as null.'
-      type: object
-      required:
-        - pace_s
-        - read_up_to
-        - since_s
-        - state
-      properties:
-        pace_s:
-          type:
-            - integer
-            - 'null'
-        read_up_to:
-          type: integer
-        since_s:
-          type:
-            - integer
-            - 'null'
-        state:
-          type: string
-          enum:
-            - active
-            - never
-            - seen
-            - silent
     UiHandoffBatchResponse:
       description: uiHandoffBatchResponse is the handoffs batch response.
       type: object
@@ -43953,7 +44207,7 @@ components:
           type: string
         presence:
           anyOf:
-            - $ref: '#/components/schemas/UiGatewayPresence'
+            - $ref: '#/components/schemas/UIGatewayPresence'
             - type: 'null'
         recent:
           type: integer
@@ -45232,91 +45486,6 @@ components:
           type: string
         thread_count:
           type: integer
-    UiPostMessageResponse:
-      description: uiPostMessageResponse is the top-level POST /api/v3/ui/message response; refs is only present when the text carries resolvable references.
-      type: object
-      required:
-        - message
-      properties:
-        message:
-          $ref: '#/components/schemas/UiPostedMessage'
-        refs:
-          $ref: '#/components/schemas/TextRefsResponse'
-    UiPostedMessage:
-      description: uiPostedMessage is the message object of the POST /api/v3/ui/message response.
-      type: object
-      required:
-        - author
-        - content
-        - created_at
-        - id
-        - kind
-        - reply_to
-        - thread_id
-        - viewing_doc
-      properties:
-        author:
-          $ref: '#/components/schemas/UiPostedMessageAuthor'
-        content:
-          type: string
-        created_at:
-          type: string
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - message
-            - request
-            - system
-        reply_to:
-          type:
-            - integer
-            - 'null'
-        thread_id:
-          type: integer
-        viewing_doc:
-          type:
-            - integer
-            - 'null'
-    UiPostedMessageAuthor:
-      description: uiPostedMessageAuthor is the author object of a message posted from the UI.
-      type: object
-      required:
-        - agent_type
-        - display_name
-        - handle
-        - machine
-        - name
-        - repo
-        - session_code
-        - session_id
-        - session_role
-      properties:
-        agent_type:
-          type: string
-        display_name:
-          type: string
-        handle:
-          type: string
-        machine:
-          type: string
-        name:
-          type: string
-        repo:
-          type: string
-        session_code:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type:
-            - integer
-            - 'null'
-        session_role:
-          type:
-            - string
-            - 'null'
     UiPreset:
       description: uiPreset is one preset row, as returned by the preset endpoints.
       type: object
@@ -46542,33 +46711,6 @@ components:
           $ref: '#/components/schemas/ProjectViewJSON'
         target_repository:
           $ref: '#/components/schemas/ProjectViewJSON'
-    UpdateRequestStatusPayload:
-      type: object
-      required:
-        - request
-        - request_id
-        - status
-        - thread_id
-      properties:
-        request:
-          $ref: '#/components/schemas/UpdateRequestStatusRequestJSON'
-        request_id:
-          type: integer
-        status:
-          $ref: '#/components/schemas/RequestStatusJSON'
-        thread_id:
-          type: integer
-    UpdateRequestStatusRequestJSON:
-      type: object
-      required:
-        - statuses
-      properties:
-        statuses:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/RequestStatusJSON'
     VisitDeckResponseJSON:
       type: object
       required:
@@ -46588,118 +46730,6 @@ components:
           type: string
         thread_id:
           type: integer
-    WakeupJSON:
-      type: object
-      required:
-        - body
-        - cadence
-        - days
-        - end_label
-        - end_reason
-        - ends_at
-        - finished_at
-        - finished_label
-        - fire_count
-        - first_at_time
-        - first_fire_at
-        - id
-        - interval_seconds
-        - last_at_time
-        - last_fired_at
-        - max_fires
-        - max_times
-        - next_at
-        - next_fire_at
-        - next_label
-        - number
-        - set_at
-        - set_by
-        - set_on
-        - state
-        - thread_id
-        - times
-      properties:
-        body:
-          type: string
-        cadence:
-          type: string
-        days:
-          type:
-            - string
-            - 'null'
-        end_label:
-          type: string
-        end_reason:
-          type:
-            - string
-            - 'null'
-        ends_at:
-          type: string
-        finished_at:
-          type:
-            - string
-            - 'null'
-        finished_label:
-          type:
-            - string
-            - 'null'
-        fire_count:
-          type: integer
-        first_at_time:
-          type: string
-        first_fire_at:
-          type: string
-        id:
-          type: integer
-        interval_seconds:
-          type:
-            - integer
-            - 'null'
-        last_at_time:
-          type:
-            - string
-            - 'null'
-        last_fired_at:
-          type:
-            - string
-            - 'null'
-        max_fires:
-          type: integer
-        max_times:
-          type: integer
-        next_at:
-          type:
-            - string
-            - 'null'
-        next_fire_at:
-          type:
-            - string
-            - 'null'
-        next_label:
-          type:
-            - string
-            - 'null'
-        number:
-          type: integer
-        set_at:
-          type: string
-        set_by:
-          type:
-            - string
-            - 'null'
-        set_on:
-          type: string
-        state:
-          type: string
-          enum:
-            - active
-            - done
-            - stopped
-            - withdrawn
-        thread_id:
-          type: integer
-        times:
-          type: integer
     WakeupPreviewJSON:
       type: object
       required:
@@ -46715,35 +46745,6 @@ components:
         first:
           type: string
         summary:
-          type: string
-    WithdrawPayload:
-      type: object
-      required:
-        - request_id
-        - system_message_id
-        - thread_id
-        - withdrawal
-      properties:
-        request_id:
-          type: integer
-        system_message_id:
-          type: integer
-        thread_id:
-          type: integer
-        withdrawal:
-          $ref: '#/components/schemas/WithdrawalJSON'
-    WithdrawalJSON:
-      type: object
-      required:
-        - reason
-        - withdrawn_at
-        - withdrawn_by
-      properties:
-        reason:
-          type: string
-        withdrawn_at:
-          type: string
-        withdrawn_by:
           type: string
     WorkingThreadStateJSON:
       description: WorkingThreadStateJSON is the per-thread working indicator serialized in activity responses.
