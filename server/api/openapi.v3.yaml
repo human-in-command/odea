@@ -4926,8 +4926,8 @@ paths:
             application/json:
               schema:
                 oneOf:
-                  - $ref: '#/components/schemas/ContentAttachmentPreviewImageResponse'
                   - $ref: '#/components/schemas/ContentAttachmentPreviewFallbackResponse'
+                  - $ref: '#/components/schemas/ContentAttachmentPreviewImageResponse'
                   - $ref: '#/components/schemas/ContentAttachmentPreviewPDFResponse'
                   - $ref: '#/components/schemas/ContentAttachmentPreviewRefusalResponse'
                   - $ref: '#/components/schemas/ContentAttachmentPreviewUnavailableKindResponse'
@@ -12749,8 +12749,8 @@ paths:
             application/json:
               schema:
                 oneOf:
-                  - $ref: '#/components/schemas/ContentAttachmentPreviewImageResponse'
                   - $ref: '#/components/schemas/ContentAttachmentPreviewFallbackResponse'
+                  - $ref: '#/components/schemas/ContentAttachmentPreviewImageResponse'
                   - $ref: '#/components/schemas/ContentAttachmentPreviewPDFResponse'
                   - $ref: '#/components/schemas/ContentAttachmentPreviewRefusalResponse'
                   - $ref: '#/components/schemas/ContentAttachmentPreviewUnavailableKindResponse'

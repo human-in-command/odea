@@ -1994,7 +1994,7 @@ export interface ContentAttachmentPreviewFallbackResponse {
   name: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.AttachmentPreviewImageResponse */
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentPreviewImageResponse */
 export interface ContentAttachmentPreviewImageResponse {
   id: number;
   state: DomainAttachmentPreviewState;
@@ -2009,7 +2009,7 @@ export interface ContentAttachmentPreviewImageResponse {
   name: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.AttachmentPreviewPDF */
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentPreviewPDF */
 export interface ContentAttachmentPreviewPDF {
   pages: number;
   format_pt: [number, number] | null;
@@ -2033,7 +2033,7 @@ export interface ContentAttachmentPreviewRefusalResponse {
   reason: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.AttachmentPreviewSize */
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentPreviewSize */
 export interface ContentAttachmentPreviewSize {
   width: number;
   height: number;
@@ -2598,7 +2598,7 @@ export interface ContentDocumentDetailResponse {
   refs?: TextRefsResponse;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.DocumentHumanState */
+/** Go: odea/server/internal/adapters/httpapi/content.documentHumanState */
 export interface ContentDocumentHumanState {
   human: string | null;
   state: DomainHumanReadState;
@@ -2851,7 +2851,7 @@ export interface ContentGuestMessageDocumentJSON {
   title?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.guestMessageResponse */
+/** Go: odea/server/internal/adapters/httpapi/content.GuestMessageResponse */
 export interface ContentGuestMessageResponse {
   access: ContentGuestAccessResponse | null;
   answer_to: number | null;
@@ -9365,7 +9365,7 @@ export interface Routes {
   'GET /api/v3/threads': ListThreadsPayload;
   'GET /api/v3/threads/{thread_id}': ThreadDetailResponse;
   'GET /api/v3/threads/{thread_id}/attachments': ContentAttachmentListResponse;
-  'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/preview': ContentAttachmentPreviewImageResponse | ContentAttachmentPreviewFallbackResponse | ContentAttachmentPreviewPDFResponse | ContentAttachmentPreviewRefusalResponse | ContentAttachmentPreviewUnavailableKindResponse | ContentAttachmentPreviewVideoResponse | ContentAttachmentPreviewZipResponse;
+  'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/preview': ContentAttachmentPreviewFallbackResponse | ContentAttachmentPreviewImageResponse | ContentAttachmentPreviewPDFResponse | ContentAttachmentPreviewRefusalResponse | ContentAttachmentPreviewUnavailableKindResponse | ContentAttachmentPreviewVideoResponse | ContentAttachmentPreviewZipResponse;
   'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/token': ContentAttachmentTokenResponse;
   'GET /api/v3/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
   'GET /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentProposalListResponse;
@@ -9431,7 +9431,7 @@ export interface Routes {
   'GET /api/v3/ui/threads': ListThreadsPayload;
   'GET /api/v3/ui/threads/{thread_id}': ThreadDetailResponse;
   'GET /api/v3/ui/threads/{thread_id}/attachments': ContentAttachmentListResponse;
-  'GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/preview': ContentAttachmentPreviewImageResponse | ContentAttachmentPreviewFallbackResponse | ContentAttachmentPreviewPDFResponse | ContentAttachmentPreviewRefusalResponse | ContentAttachmentPreviewUnavailableKindResponse | ContentAttachmentPreviewVideoResponse | ContentAttachmentPreviewZipResponse;
+  'GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/preview': ContentAttachmentPreviewFallbackResponse | ContentAttachmentPreviewImageResponse | ContentAttachmentPreviewPDFResponse | ContentAttachmentPreviewRefusalResponse | ContentAttachmentPreviewUnavailableKindResponse | ContentAttachmentPreviewVideoResponse | ContentAttachmentPreviewZipResponse;
   'GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/token': ContentAttachmentTokenResponse;
   'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
   'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions': ContentBlockVersionsResponse;

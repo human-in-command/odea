@@ -52,10 +52,10 @@ type attachmentTokenResponse struct {
 
 // Preview responses are discriminated by state and kind: each variant only
 // carries the keys its reader needs, exactly as the former untyped maps did.
-type AttachmentPreviewImageResponse struct {
+type attachmentPreviewImageResponse struct {
 	ID          int64                         `json:"id"`
 	State       domain.AttachmentPreviewState `json:"state"`
-	Image       AttachmentPreviewSize         `json:"image"`
+	Image       attachmentPreviewSize         `json:"image"`
 	Kind        domain.AttachmentPreviewKind  `json:"kind"`
 	Format      string                        `json:"format"`
 	Width       int                           `json:"width"`
@@ -66,7 +66,7 @@ type AttachmentPreviewImageResponse struct {
 	Name        string                        `json:"name"`
 }
 
-type AttachmentPreviewSize struct {
+type attachmentPreviewSize struct {
 	Width    int  `json:"width"`
 	Height   int  `json:"height"`
 	Animated bool `json:"animated"`
@@ -104,14 +104,14 @@ type attachmentPreviewZipEntry struct {
 type attachmentPreviewPDFResponse struct {
 	ID          int64                         `json:"id"`
 	State       domain.AttachmentPreviewState `json:"state"`
-	PDF         AttachmentPreviewPDF          `json:"pdf"`
+	PDF         attachmentPreviewPDF          `json:"pdf"`
 	Kind        domain.AttachmentPreviewKind  `json:"kind"`
 	ContentType string                        `json:"content_type"`
 	Size        int64                         `json:"size"`
 	Name        string                        `json:"name"`
 }
 
-type AttachmentPreviewPDF struct {
+type attachmentPreviewPDF struct {
 	Pages    int     `json:"pages"`
 	FormatPt *[2]int `json:"format_pt"`
 }

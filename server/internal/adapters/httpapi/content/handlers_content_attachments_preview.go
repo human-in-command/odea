@@ -63,10 +63,10 @@ func writeAttachmentImagePreview(w http.ResponseWriter, att domain.Attachment, r
 		})
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, AttachmentPreviewImageResponse{
+	httpx.WriteJSON(w, http.StatusOK, attachmentPreviewImageResponse{
 		ID:    att.ID,
 		State: "ready",
-		Image: AttachmentPreviewSize{
+		Image: attachmentPreviewSize{
 			Width:    width,
 			Height:   height,
 			Animated: animated,
@@ -188,7 +188,7 @@ func writeAttachmentPDFPreview(ctx context.Context, w http.ResponseWriter, att d
 	httpx.WriteJSON(w, http.StatusOK, attachmentPreviewPDFResponse{
 		ID:    att.ID,
 		State: "ready",
-		PDF: AttachmentPreviewPDF{
+		PDF: attachmentPreviewPDF{
 			Pages:    meta.Pages,
 			FormatPt: fmtPt,
 		},

@@ -30,7 +30,7 @@ type DocumentResponse struct {
 
 // documentHumanState is the human read state of a document: a document carries no
 // review state of its own today, so every read reports the same default.
-type DocumentHumanState struct {
+type documentHumanState struct {
 	Human    *string               `json:"human"`
 	State    domain.HumanReadState `json:"state"`
 	Comment  *string               `json:"comment"`
@@ -42,7 +42,7 @@ type documentListItemResponse struct {
 	DocumentResponse
 	AudienceHuman        *string            `json:"audience_human"`
 	Remarks              int                `json:"remarks"`
-	HumanState           DocumentHumanState `json:"human_state"`
+	HumanState           documentHumanState `json:"human_state"`
 	PreviewAttachmentIDs []int64            `json:"preview_attachment_ids"`
 	Excerpt              string             `json:"excerpt"`
 	HasImages            bool               `json:"has_images"`
@@ -59,7 +59,7 @@ type documentListResponse struct {
 
 type documentDetailResponse struct {
 	DocumentResponse
-	HumanState DocumentHumanState      `json:"human_state"`
+	HumanState documentHumanState      `json:"human_state"`
 	Refs       *httpx.TextRefsResponse `json:"refs,omitempty"`
 }
 
@@ -97,8 +97,8 @@ func DocumentToJSON(d domain.Document, includeContent bool) DocumentResponse {
 	return out
 }
 
-func documentHumanStateJSON(humanName string) DocumentHumanState {
-	return DocumentHumanState{Human: httpx.OptionalString(humanName), State: "new"}
+func documentHumanStateJSON(humanName string) documentHumanState {
+	return documentHumanState{Human: httpx.OptionalString(humanName), State: "new"}
 }
 
 // applyDocumentPreview copies the deck preview onto a list item, keeping an empty
