@@ -16,13 +16,17 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
 // TurnWaitS: the wait of a message, during a live turn, before the ⏳
 // line.
 const TurnWaitS = 120.0
+
+type pendingLineRequest struct {
+	MessageIDs []int64 `json:"message_ids"`
+	Since      string  `json:"since"`
+}
 
 // deposited: a dropped message, not yet entered (tool that acknowledges at
 // entry).
@@ -126,22 +130,28 @@ func (l *Deliverer) AnnounceWaits() {
 }
 
 func decodePendingLineID(raw []byte, rep any) (int64, bool) {
-	if len(raw) > 0 {
-		var resp apiv3.PendingLineResponse
-		if json.Unmarshal(raw, &resp) == nil && resp.LineID > 0 {
-			return resp.LineID, true
-		}
+	if len(raw) == 0 && rep != nil {
+		raw, _ = encodeJSON(rep)
 	}
-	return pyjson.Int(pyjson.Obj(rep).Get("line_id"))
+	if len(raw) == 0 {
+		return 0, false
+	}
+	var resp apiv3.PendingLineResponse
+	if json.Unmarshal(raw, &resp) == nil && resp.LineID > 0 {
+		return resp.LineID, true
+	}
+	var probe struct {
+		LineID json.RawMessage `json:"line_id"`
+	}
+	if json.Unmarshal(raw, &probe) != nil {
+		return 0, false
+	}
+	return jsonInt(probe.LineID)
 }
 
 func (l *Deliverer) announce(s *Served, thread string, ids []int64, since time.Time) {
-	body := make([]any, len(ids))
-	for i, n := range ids {
-		body[i] = n
-	}
 	raw, r, err := l.callRaw("POST", fmt.Sprintf("/api/v3/connector/sessions/%d/pending", s.SessionID),
-		pyjson.O("message_ids", body, "since", since.UTC().Format(time.RFC3339)), 15*time.Second, 0)
+		pendingLineRequest{MessageIDs: ids, Since: since.UTC().Format(time.RFC3339)}, 15*time.Second, 0)
 	if err != nil {
 		l.journal(fmt.Sprintf("⏳ line for session %d (thread %s) refused: %s", s.SessionID, thread, err))
 		return
@@ -194,7 +204,7 @@ func (s *Served) enters(id string) int64 {
 func (l *Deliverer) redeliver(s *Served, lines []int64) {
 	for _, line := range lines {
 		_, err := l.Call("POST", fmt.Sprintf("/api/v3/connector/sessions/%d/pending/%d/delivered", s.SessionID, line),
-			pyjson.O(), 15*time.Second, 0)
+			struct{}{}, 15*time.Second, 0)
 		if err != nil {
 			l.journal(fmt.Sprintf("✅ on ⏳ line %d (session %d) refused: %s", line, s.SessionID, err))
 			continue

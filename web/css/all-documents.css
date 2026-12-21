@@ -122,7 +122,7 @@ a.docs-g-t:hover { color: var(--accent-2); }
   .docs-g-t { flex: 1 1 calc(100% - 40px); white-space: normal; }
   .docs-g-s { margin-left: 36px; }
   .docs-r { touch-action: pan-y; }
-  .docs-r-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .docs-r-title { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .docs-r-t { flex-wrap: wrap; row-gap: 3px; }
   .docs-r-m { white-space: normal; }
   .docs-r-file { justify-content: center; padding: 0; width: 38px; min-height: 38px; }

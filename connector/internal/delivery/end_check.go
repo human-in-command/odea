@@ -24,6 +24,13 @@ type sessionBaseline struct {
 	Prompted   bool
 }
 
+type endCheckRequest struct {
+	MergedOnMain  bool   `json:"merged_on_main"`
+	MainBranch    string `json:"main_branch"`
+	CommitsCount  int    `json:"commits_count"`
+	CommandAccess bool   `json:"command_access"`
+}
+
 func (a *Welcome) recordBaseline(sid int64, key, repoRoot string) {
 	if sid <= 0 || strings.TrimSpace(repoRoot) == "" || a.Head == nil {
 		return
@@ -109,24 +116,31 @@ func (a *Welcome) markBaselinePrompted(sid int64) {
 }
 
 func decodeRepositoryEndCheck(raw []byte, rep any) (bool, string) {
-	if len(raw) > 0 {
-		var resp apiv3.RepositoryEndCheckResponse
-		if json.Unmarshal(raw, &resp) == nil {
-			if !resp.Ask || resp.Question == nil {
-				return false, ""
-			}
-			question := strings.TrimSpace(*resp.Question)
-			if question == "" {
-				return false, ""
-			}
-			return true, question
-		}
+	if len(raw) == 0 && rep != nil {
+		raw, _ = encodeJSON(rep)
 	}
-	ro := pyjson.Obj(rep)
-	if ro == nil || !pyjson.Truthy(ro.Get("ask")) {
+	if len(raw) == 0 {
 		return false, ""
 	}
-	question := strings.TrimSpace(pyjson.Str(pyjson.Or(ro.Get("question"), "")))
+	var resp apiv3.RepositoryEndCheckResponse
+	if json.Unmarshal(raw, &resp) == nil {
+		if !resp.Ask || resp.Question == nil {
+			return false, ""
+		}
+		question := strings.TrimSpace(*resp.Question)
+		if question == "" {
+			return false, ""
+		}
+		return true, question
+	}
+	var probe struct {
+		Ask      json.RawMessage `json:"ask"`
+		Question json.RawMessage `json:"question"`
+	}
+	if json.Unmarshal(raw, &probe) != nil || !jsonTruthy(probe.Ask) {
+		return false, ""
+	}
+	question := strings.TrimSpace(jsonPyStrOr(probe.Question, ""))
 	if question == "" {
 		return false, ""
 	}
@@ -149,12 +163,12 @@ func (a *Welcome) EndCheckForSession(sid int64, key string) (bool, string) {
 	if !merged {
 		return false, ""
 	}
-	body := pyjson.O(
-		"merged_on_main", true,
-		"main_branch", branch,
-		"commits_count", commits,
-		"command_access", true,
-	)
+	body := endCheckRequest{
+		MergedOnMain:  true,
+		MainBranch:    branch,
+		CommitsCount:  commits,
+		CommandAccess: true,
+	}
 	raw, r, err := a.callRaw("POST", fmt.Sprintf("/api/v3/sessions/%d/repository-end-check", b.SessionID), body, 5*time.Second, b.SessionID)
 	if err != nil {
 		return false, ""
@@ -163,23 +177,29 @@ func (a *Welcome) EndCheckForSession(sid int64, key string) (bool, string) {
 	return decodeRepositoryEndCheck(raw, r)
 }
 
-// EndCheck handles the local `end_check` socket signal sent by tool Stop hooks.
-func (a *Welcome) EndCheck(raw any, _ int, _ bool) *pyjson.Object {
-	m := asMap(raw)
-	if m == nil {
-		return pyjson.O("code", 0, "ask", false)
+func (a *Welcome) endCheck(raw any) (bool, string) {
+	m, ok := rawObjectMap(raw)
+	if !ok {
+		return false, ""
 	}
 	var sid int64
-	if v, ok := pyjson.Int(m["session_id"]); ok && v > 0 {
+	if v, ok := jsonInt(m["session_id"]); ok && v > 0 {
 		sid = v
 	}
-	key, _ := m["key"].(string)
+	key, _ := jsonStringStrict(m["key"])
 	if key == "" {
-		key, _ = m["session_key"].(string)
+		key, _ = jsonStringStrict(m["session_key"])
 	}
-	ask, question := a.EndCheckForSession(sid, strings.TrimSpace(key))
-	if !ask {
-		return pyjson.O("code", 0, "ask", false)
+	return a.EndCheckForSession(sid, strings.TrimSpace(key))
+}
+
+// EndCheck handles the local `end_check` socket signal sent by tool Stop hooks.
+// Preserves the *pyjson.Object socket boundary required by cmd/odea/connector_service.go.
+func (a *Welcome) EndCheck(raw any, _ int, _ bool) *pyjson.Object {
+	ask, question := a.endCheck(raw)
+	rep := pyjson.O("code", 0, "ask", ask)
+	if ask {
+		rep.Set("question", question)
 	}
-	return pyjson.O("code", 0, "ask", true, "question", question)
+	return rep
 }

@@ -4,28 +4,22 @@ package delivery
 // (`message.external`); nothing otherwise.
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
-func externalItem(t *testing.T, external string) *pyjson.Object {
-	t.Helper()
+func externalItem(external string) json.RawMessage {
 	ext := ""
 	if external != "" {
 		ext = `, "external": ` + external
 	}
-	v, err := pyjson.Load([]byte(`{"kind": "message", "cursor": "9.0", "message": {"id": 9,
+	return []byte(`{"kind": "message", "cursor": "9.0", "message": {"id": 9,
 		"thread": {"id": 4, "subject": "Recette"}, "author": {"handle": "essai@pc"},
-		"content": "bonjour", "created_at": "2026-10-07T20:00:00Z"` + ext + `}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return pyjson.Obj(v)
+		"content": "bonjour", "created_at": "2026-10-07T20:00:00Z"` + ext + `}}`)
 }
 
-func header(t *testing.T, item *pyjson.Object) string {
+func header(t *testing.T, item json.RawMessage) string {
 	t.Helper()
 	m, err := Normalize(item)
 	if err != nil {
@@ -35,7 +29,7 @@ func header(t *testing.T, item *pyjson.Object) string {
 }
 
 func TestExternalWithTeam(t *testing.T) {
-	got := header(t, externalItem(t, `{"name": "Essai", "team": "Recette"}`))
+	got := header(t, externalItem(`{"name": "Essai", "team": "Recette"}`))
 	want := "[Odea thread 4 · msg 9] essai@pc · external (Essai, Recette)"
 	if got != want {
 		t.Errorf("\n got : %q\nwant : %q", got, want)
@@ -43,7 +37,7 @@ func TestExternalWithTeam(t *testing.T) {
 }
 
 func TestExternalWithoutTeam(t *testing.T) {
-	got := header(t, externalItem(t, `{"name": "Essai", "team": null}`))
+	got := header(t, externalItem(`{"name": "Essai", "team": null}`))
 	if !strings.HasSuffix(got, " · external (Essai)") {
 		t.Errorf("got %q", got)
 	}
@@ -51,7 +45,7 @@ func TestExternalWithoutTeam(t *testing.T) {
 
 func TestWithoutMentionNothingChanges(t *testing.T) {
 	for _, ext := range []string{"", "null"} {
-		got := header(t, externalItem(t, ext))
+		got := header(t, externalItem(ext))
 		if got != "[Odea thread 4 · msg 9] essai@pc" {
 			t.Errorf("external=%q : got %q", ext, got)
 		}

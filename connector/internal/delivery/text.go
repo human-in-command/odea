@@ -21,29 +21,60 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-
-	"odea/connector/internal/pyjson"
-	"odea/shared/apiv3"
 )
 
+// MessagePurpose holds recipient targeting metadata for a delivered message.
+type MessagePurpose struct {
+	ForMe       *bool
+	Handle      string
+	Name        string
+	SessionCode string
+	SessionName string
+}
+
+// MessageExternal holds external author attribution metadata for a delivered message.
+type MessageExternal struct {
+	Name string
+	Team string
+}
+
+// MessageAnnouncement holds team announcement metadata on a delivered request.
+type MessageAnnouncement struct {
+	TeamName string
+	State    string
+	Line     string
+}
+
+// MessageRequest holds request targeting and announcement metadata on a delivered message.
+type MessageRequest struct {
+	Present      bool
+	ForMe        bool
+	Announcement *MessageAnnouncement
+}
+
+// MessageFile describes an attachment on a delivered message.
+type MessageFile struct {
+	ID   string
+	Name string
+}
+
 // Message: a normalized mailbox element (`normaliser`). Missing fields are ""
-// (and nil for Request, Pour).
+// (and nil for Request, For, External, Files).
 type Message struct {
-	Kind      string
-	Cursor    string
-	ID        string
-	Thread    string
-	Subject   string
-	Author    string
-	Code      string
-	Role      string
-	Content   string
-	CreatedAt string
-	Request   any
-	For       any
-	External  any
-	// Files: the files of the message, as Odea serves them.
-	Files          any
+	Kind           string
+	Cursor         string
+	ID             string
+	Thread         string
+	Subject        string
+	Author         string
+	Code           string
+	Role           string
+	Content        string
+	CreatedAt      string
+	Request        *MessageRequest
+	For            *MessagePurpose
+	External       *MessageExternal
+	Files          []MessageFile
 	System         bool
 	BreadcrumbKind string
 	// AuthorType: the author's `agent_type` ("human", "guest", "humain",
@@ -58,25 +89,29 @@ type Message struct {
 }
 
 // LineFor follows `ligne_pour`: the "for" of a message.
-func LineFor(purpose any) string {
-	if !pyjson.Truthy(purpose) {
+func LineFor(purpose *MessagePurpose) string {
+	if purpose == nil {
 		return ""
 	}
-	p := pyjson.Obj(purpose)
-	if pyjson.Truthy(p.Get("for_me")) {
+	if purpose.ForMe != nil && *purpose.ForMe {
 		return " · for you"
 	}
-	handle := pyjson.Str(pyjson.Or(pyjson.Or(p.Get("handle"), p.Get("name")), "?"))
-	if code := p.Get("session_code"); pyjson.Truthy(code) {
-		handle += "#" + pyjson.Str(code)
+	handle := purpose.Handle
+	if handle == "" {
+		handle = purpose.Name
 	}
-	name := p.Get("session_name")
+	if handle == "" {
+		handle = "?"
+	}
+	if purpose.SessionCode != "" {
+		handle += "#" + purpose.SessionCode
+	}
 	who := handle
-	if pyjson.Truthy(name) {
-		who = "\"" + pyjson.Str(name) + "\" (" + handle + ")"
+	if purpose.SessionName != "" {
+		who = "\"" + purpose.SessionName + "\" (" + handle + ")"
 	}
 	end := ""
-	if b, ok := p.Get("for_me").(bool); ok && !b {
+	if purpose.ForMe != nil && !*purpose.ForMe {
 		end = ", not for you"
 	}
 	return " · for " + who + end
@@ -85,30 +120,35 @@ func LineFor(purpose any) string {
 // ExternalLine: the "external" mark of a message written by a user or by
 // another owner's agent — "· external (<name>, <team>)". Nothing when Odea
 // does not serve it.
-func ExternalLine(ext any) string {
-	if !pyjson.Truthy(ext) {
+func ExternalLine(ext *MessageExternal) string {
+	if ext == nil {
 		return ""
 	}
-	e := pyjson.Obj(ext)
-	if e == nil {
-		return ""
+	who := ext.Name
+	if who == "" {
+		who = "?"
 	}
-	who := pyjson.Str(pyjson.Or(e.Get("name"), "?"))
-	if pyjson.Truthy(e.Get("team")) {
-		who += ", " + pyjson.Str(e.Get("team"))
+	if ext.Team != "" {
+		who += ", " + ext.Team
 	}
 	return " · external (" + who + ")"
 }
 
 // AnnouncementLine: "· announcement to the whole team <team> — to take" (or
 // "— taken by <name>": the line is Odea's).
-func AnnouncementLine(an *pyjson.Object) string {
-	team := pyjson.Obj(an.Get("team"))
-	name := "?"
-	if team != nil && pyjson.Truthy(team.Get("name")) {
-		name = pyjson.Str(team.Get("name"))
+func AnnouncementLine(an *MessageAnnouncement) string {
+	if an == nil {
+		return " · announcement to the whole team ? — ?"
 	}
-	return " · announcement to the whole team " + name + " — " + pyjson.Str(pyjson.Or(an.Get("line"), "?"))
+	name := an.TeamName
+	if name == "" {
+		name = "?"
+	}
+	line := an.Line
+	if line == "" {
+		line = "?"
+	}
+	return " · announcement to the whole team " + name + " — " + line
 }
 
 // ReplyLine formats the reply marker in a delivered message header:
@@ -167,29 +207,18 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 			where + "\n" + m.Content
 	}
 	requested := ""
-	var notice *pyjson.Object
-	if req, ok := m.Request.(*apiv3.DeliveryRequest); ok && req != nil {
+	var notice *MessageAnnouncement
+	if m.Request != nil && m.Request.Present {
+		notice = m.Request.Announcement
 		switch {
-		case !req.ForMe:
+		case notice != nil:
+			requested = AnnouncementLine(notice)
+		case !m.Request.ForMe:
 			requested = " · request"
 		case access == "commande":
 			requested = " · request (odea status " + m.ID + " in_progress|done)"
 		default:
 			requested = " · request (POST /api/v3/requests/" + m.ID + "/status)"
-		}
-	} else {
-		notice = pyjson.Obj(pyjson.Obj(m.Request).Get("announcement"))
-		if pyjson.Truthy(m.Request) {
-			switch {
-			case notice != nil:
-				requested = AnnouncementLine(notice)
-			case !pyjson.Truthy(pyjson.Obj(m.Request).Get("for_me")):
-				requested = " · request"
-			case access == "commande":
-				requested = " · request (odea status " + m.ID + " in_progress|done)"
-			default:
-				requested = " · request (POST /api/v3/requests/" + m.ID + "/status)"
-			}
 		}
 	}
 	sender := m.Author
@@ -212,7 +241,7 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 		// trail's formula.
 		response = "\n" + NoReply
 	case !footer:
-	case notice != nil && pyjson.Str(notice.Get("state")) == "open":
+	case notice != nil && notice.State == "open":
 		// the listening liaison judges whether it is concerned; otherwise,
 		// it stays silent.
 		take := "POST /api/v3/requests/" + m.ID + "/take"
@@ -255,27 +284,12 @@ func formatFileLine(thread, access, id, name string) string {
 // withFiles: the text of a message, then one line per file, with how to read
 // it. A message may hold nothing but files.
 func withFiles(m Message, access string) string {
-	if typed, ok := m.Files.([]apiv3.MessageFile); ok {
-		text := ""
-		if m.Content != "" || len(typed) == 0 {
-			text = "\n" + m.Content
-		}
-		for _, f := range typed {
-			text += formatFileLine(m.Thread, access, strconv.FormatInt(f.ID, 10), f.Name)
-		}
-		return text
-	}
 	text := ""
-	files := pyjson.List(m.Files)
-	if m.Content != "" || len(files) == 0 {
+	if m.Content != "" || len(m.Files) == 0 {
 		text = "\n" + m.Content
 	}
-	for _, v := range files {
-		f := pyjson.Obj(v)
-		if f == nil {
-			continue
-		}
-		text += formatFileLine(m.Thread, access, pyjson.Str(f.Get("id")), pyjson.Str(f.Get("name")))
+	for _, f := range m.Files {
+		text += formatFileLine(m.Thread, access, f.ID, f.Name)
 	}
 	return text
 }
@@ -307,151 +321,6 @@ func questionReminder(thread, access string) string {
 		return "\nA question or a choice for them: odea ask."
 	}
 	return "\nA question or a choice for them: POST /api/v3/threads/" + thread + "/messages with request.question."
-}
-
-// ErrUnreadable: a mailbox element that cannot be normalized (KeyError,
-// TypeError of the Python).
-type ErrUnreadable struct{ What string }
-
-func (e *ErrUnreadable) Error() string { return "unreadable element: " + e.What }
-
-func key(o *pyjson.Object, k string) (any, error) {
-	if o == nil {
-		return nil, &ErrUnreadable{"an object is expected"}
-	}
-	if !o.Has(k) {
-		return nil, &ErrUnreadable{k}
-	}
-	return o.Get(k), nil
-}
-
-func textOf(v any) (string, error) {
-	switch x := v.(type) {
-	case string:
-		return x, nil
-	case nil:
-		return "", &ErrUnreadable{"a text is expected"}
-	}
-	return pyjson.Str(v), nil
-}
-
-// Normalize follows `normaliser`: a mailbox element (Odea's shape) → the
-// normalized message.
-func Normalize(item *pyjson.Object) (m Message, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = &ErrUnreadable{fmt.Sprint(r)}
-		}
-	}()
-	if item == nil {
-		return m, &ErrUnreadable{"an object is expected"}
-	}
-	kind, err := key(item, "kind")
-	if err != nil {
-		return m, err
-	}
-	cur, err := key(item, "cursor")
-	if err != nil {
-		return m, err
-	}
-	if pyjson.Equal(kind, "breadcrumb") {
-		bv, err := key(item, "breadcrumb")
-		if err != nil {
-			return m, err
-		}
-		b := pyjson.Obj(bv)
-		thv, err := key(b, "thread")
-		if err != nil {
-			return m, err
-		}
-		th := pyjson.Obj(thv)
-		tid, err := key(th, "id")
-		if err != nil {
-			return m, err
-		}
-		id, err := key(b, "id")
-		if err != nil {
-			return m, err
-		}
-		line, err := key(b, "line")
-		if err != nil {
-			return m, err
-		}
-		ak, err := key(b, "kind")
-		if err != nil {
-			return m, err
-		}
-		m = Message{Kind: "ariane", Cursor: pyjson.Str(cur), ID: "ariane-" + pyjson.Str(id),
-			Subject: pyjson.Str(pyjson.Or(th.Get("subject"), "")),
-			Author:  senderOf(pyjson.Obj(pyjson.Or(b.Get("from"), pyjson.New()))),
-			Content: pyjson.Str(line), CreatedAt: pyjson.Str(pyjson.Or(b.Get("created_at"), "")),
-			BreadcrumbKind: strings.ReplaceAll(pyjson.Str(ak), "_", " "),
-			External:       b.Get("external")}
-		if b.Has("created_at") {
-			m.CreatedAt = pyjson.Str(b.Get("created_at"))
-		}
-		if pyjson.Truthy(tid) {
-			m.Thread = pyjson.Str(tid)
-		}
-		return m, nil
-	}
-	mv, err := key(item, "message")
-	if err != nil {
-		return m, err
-	}
-	mo := pyjson.Obj(mv)
-	if mo == nil {
-		return m, &ErrUnreadable{"message"}
-	}
-	author := pyjson.Obj(pyjson.Or(mo.Get("author"), pyjson.New()))
-	id, err := key(mo, "id")
-	if err != nil {
-		return m, err
-	}
-	thv, err := key(mo, "thread")
-	if err != nil {
-		return m, err
-	}
-	th := pyjson.Obj(thv)
-	tid, err := key(th, "id")
-	if err != nil {
-		return m, err
-	}
-	content, err := key(mo, "content")
-	if err != nil {
-		return m, err
-	}
-	created, err := key(mo, "created_at")
-	if err != nil {
-		return m, err
-	}
-	c, err := textOf(content)
-	if err != nil {
-		c = pyjson.Str(content)
-	}
-	var replyTo int64
-	if n, ok := pyjson.Int(mo.Get("reply_to")); ok && n > 0 {
-		replyTo = n
-	}
-	m = Message{Kind: "message", Cursor: pyjson.Str(cur), ID: pyjson.Str(id), Thread: pyjson.Str(tid),
-		Subject: pyjson.Str(pyjson.Or(th.Get("subject"), "")),
-		Author:  senderOf(author),
-		Code:    pyjson.Str(pyjson.Or(author.Get("session_code"), "")),
-		Role:    pyjson.Str(pyjson.Or(author.Get("session_role"), "")),
-		Content: c, CreatedAt: pyjson.Str(created),
-		Request: mo.Get("request"), For: mo.Get("for"), External: mo.Get("external"), Files: mo.Get("files"),
-		System:          pyjson.Equal(mo.Get("kind"), "system") || !pyjson.Truthy(mo.Get("author")),
-		AuthorType:      pyjson.Str(pyjson.Or(author.Get("agent_type"), "")),
-		ReplyTo:         replyTo,
-		AnsweredRequest: pyjson.Truthy(mo.Get("answered_request")),
-	}
-	return m, nil
-}
-
-// senderOf: `name@machine`; another owner's agent, which Odea serves
-// without a handle, by its name; "Odea" without an author.
-func senderOf(a *pyjson.Object) string {
-	return pyjson.Str(pyjson.Or(pyjson.Or(a.Get("handle"), a.Get("name")), "Odea"))
 }
 
 var reCursor = regexp.MustCompile(`^(\d{1,18})\.(\d{1,18})$`)

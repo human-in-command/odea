@@ -12,14 +12,27 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
 // -- the stream ------------------------------------------------------------
 
+// StreamSessionRequest is one session entry in POST /api/v3/connector/wait.
+type StreamSessionRequest struct {
+	SessionID int64   `json:"session_id"`
+	After     *string `json:"after"`
+	Listening bool    `json:"listening"`
+	State     string  `json:"state"`
+	Blocked   *string `json:"blocked,omitempty"`
+}
+
+type waitRequest struct {
+	Wait     int                    `json:"wait"`
+	Sessions []StreamSessionRequest `json:"sessions"`
+}
+
 // Request follows `demande`: what the stream asks for a session.
-func (l *Deliverer) Request(s *Served) *pyjson.Object {
+func (l *Deliverer) Request(s *Served) StreamSessionRequest {
 	tool := l.Tools[s.Tool]
 	listener, _, _ := contract.Properties(tool)
 	if !listener && l.WatchUp != nil && l.WatchUp(s.Tool, s.Key) {
@@ -44,15 +57,22 @@ func (l *Deliverer) Request(s *Served) *pyjson.Object {
 			}
 		}()
 	}
-	var after any
+	var after *string
 	if s.After != "" {
-		after = s.After
+		a := s.After
+		after = &a
 	}
-	d := pyjson.O("session_id", s.SessionID, "after", after, "listening", listener, "state", currentState)
+	d := StreamSessionRequest{
+		SessionID: s.SessionID,
+		After:     after,
+		Listening: listener,
+		State:     currentState,
+	}
 	if b, ok := s.Delivery.(contract.BlockableDelivery); ok {
 		// said at each call, "" included — the block is thus lifted even
 		// after a restart of the connector or an outage.
-		d.Set("blocked", boundBlockage(b.Blockage()))
+		blk := boundBlockage(b.Blockage())
+		d.Blocked = &blk
 	}
 	return d
 }
@@ -104,12 +124,12 @@ func (l *Deliverer) OneTurn() bool {
 		clear(s.acked)
 	}
 	l.mu.Unlock()
-	requests := make([]any, len(readyList))
+	requests := make([]StreamSessionRequest, len(readyList))
 	for i, s := range readyList {
 		requests[i] = l.Request(s)
 	}
 	wait := PollWait(now, later)
-	raw, r, err := l.callRaw("POST", "/api/v3/connector/wait", pyjson.O("wait", wait, "sessions", requests),
+	raw, r, err := l.callRaw("POST", "/api/v3/connector/wait", waitRequest{Wait: wait, Sessions: requests},
 		time.Duration(wait+20)*time.Second, 0)
 	if err != nil {
 		var rf *api.Refusal
@@ -156,16 +176,14 @@ type decodedWaitPage struct {
 	items     []normalizedItem
 }
 
-func ensurePyjsonObj(raw []byte, rep any) *pyjson.Object {
-	if o := pyjson.Obj(rep); o != nil {
-		return o
-	}
-	if len(raw) > 0 {
-		if v, err := pyjson.Load(raw); err == nil {
-			return pyjson.Obj(v)
-		}
-	}
-	return nil
+type rawWaitSessionPage struct {
+	SessionID json.RawMessage   `json:"session_id"`
+	Items     []json.RawMessage `json:"items"`
+}
+
+type rawWaitEnvelope struct {
+	Sessions []json.RawMessage `json:"sessions"`
+	Rejected []json.RawMessage `json:"rejected"`
 }
 
 func decodeWaitRejectionsTyped(list []apiv3.ConnectorWaitRejected) ([]decodedWaitRejection, bool) {
@@ -183,79 +201,67 @@ func decodeWaitRejectionsTyped(list []apiv3.ConnectorWaitRejected) ([]decodedWai
 	return out, true
 }
 
-func decodeWaitRejectionsPyjson(ro *pyjson.Object) []decodedWaitRejection {
-	list := pyjson.List(ro.Get("rejected"))
-	out := make([]decodedWaitRejection, 0, len(list))
-	for _, x := range list {
-		xo := pyjson.Obj(x)
-		sid, _ := pyjson.Int(xo.Get("session_id"))
+func decodeWaitRejectionsRaw(rawList []json.RawMessage) []decodedWaitRejection {
+	out := make([]decodedWaitRejection, 0, len(rawList))
+	for _, elem := range rawList {
+		xo, _ := rawObjectMap(elem)
+		sid, _ := jsonInt(xo["session_id"])
 		out = append(out, decodedWaitRejection{
 			sessionID: sid,
-			code:      pyjson.Str(xo.Get("code")),
-			cause:     pyjson.Str(xo.Get("cause")),
+			code:      jsonPyStr(xo["code"]),
+			cause:     jsonPyStr(xo["cause"]),
 		})
 	}
 	return out
 }
 
-func hasLegacyMessageFields(item *pyjson.Object) bool {
-	if item == nil {
+func hasLegacyMessageFields(itemRaw json.RawMessage) bool {
+	item, ok := rawObjectMap(itemRaw)
+	if !ok {
 		return false
 	}
-	mo := pyjson.Obj(item.Get("message"))
-	if mo == nil {
+	mo, ok := rawObjectMap(item["message"])
+	if !ok {
 		return false
 	}
-	if mo.Has("for") {
+	if _, hasFor := mo["for"]; hasFor {
 		return true
 	}
-	req := pyjson.Obj(mo.Get("request"))
-	return req != nil && req.Has("announcement")
+	req, ok := rawObjectMap(mo["request"])
+	if !ok {
+		return false
+	}
+	_, hasAnn := req["announcement"]
+	return hasAnn
 }
 
-func lookupRawWaitItem(needPyPages func() []any, pi, ii int) (*pyjson.Object, bool) {
-	rawPages := needPyPages()
-	if pi >= len(rawPages) {
-		return nil, false
-	}
-	rawItems := pyjson.List(pyjson.Obj(rawPages[pi]).Get("items"))
-	if ii >= len(rawItems) {
-		return nil, false
-	}
-	return pyjson.Obj(rawItems[ii]), true
-}
-
-func decodeWaitPagesTyped(pages []apiv3.ConnectorWaitSessionPage, raw []byte, rep any) ([]decodedWaitPage, bool) {
-	var pyPages []any
-	var pyLoaded bool
-	needPyPages := func() []any {
-		if !pyLoaded {
-			pyLoaded = true
-			pyPages = pyjson.List(ensurePyjsonObj(raw, rep).Get("sessions"))
-		}
-		return pyPages
-	}
+func decodeWaitPagesTyped(pages []apiv3.ConnectorWaitSessionPage, raw []byte, rawPages []rawWaitSessionPage) ([]decodedWaitPage, bool) {
 	checkLegacy := bytes.Contains(raw, []byte(`"for"`)) || bytes.Contains(raw, []byte(`"announcement"`))
 	out := make([]decodedWaitPage, 0, len(pages))
 	for pi, p := range pages {
 		if p.SessionID <= 0 {
 			return nil, false
 		}
+		var rawItems []json.RawMessage
+		if pi < len(rawPages) {
+			rawItems = rawPages[pi].Items
+		}
 		items := make([]normalizedItem, 0, len(p.Items))
 		for ii, it := range p.Items {
-			if checkLegacy {
-				if rawItem, ok := lookupRawWaitItem(needPyPages, pi, ii); ok && hasLegacyMessageFields(rawItem) {
-					msg, err := Normalize(rawItem)
-					items = append(items, normalizedItem{msg: msg, err: err})
-					continue
-				}
+			var rawItem json.RawMessage
+			if ii < len(rawItems) {
+				rawItem = rawItems[ii]
+			}
+			if checkLegacy && len(rawItem) > 0 && hasLegacyMessageFields(rawItem) {
+				msg, err := Normalize(rawItem)
+				items = append(items, normalizedItem{msg: msg, err: err})
+				continue
 			}
 			if msg, ok := NormalizeDeliveryItem(it); ok {
 				items = append(items, normalizedItem{msg: msg})
 				continue
 			}
-			rawItem, ok := lookupRawWaitItem(needPyPages, pi, ii)
-			if !ok {
+			if len(rawItem) == 0 {
 				return nil, false
 			}
 			msg, err := Normalize(rawItem)
@@ -266,16 +272,18 @@ func decodeWaitPagesTyped(pages []apiv3.ConnectorWaitSessionPage, raw []byte, re
 	return out, true
 }
 
-func decodeWaitPagesPyjson(ro *pyjson.Object) []decodedWaitPage {
-	rawPages := pyjson.List(ro.Get("sessions"))
-	out := make([]decodedWaitPage, 0, len(rawPages))
-	for _, p := range rawPages {
-		page := pyjson.Obj(p)
-		sid, _ := pyjson.Int(page.Get("session_id"))
-		rawItems := pyjson.List(page.Get("items"))
+func decodeWaitPagesRaw(rawList []json.RawMessage) []decodedWaitPage {
+	out := make([]decodedWaitPage, 0, len(rawList))
+	for _, elem := range rawList {
+		po, _ := rawObjectMap(elem)
+		sid, _ := jsonInt(po["session_id"])
+		var rawItems []json.RawMessage
+		if !isJSONNullOrEmpty(po["items"]) {
+			_ = json.Unmarshal(po["items"], &rawItems)
+		}
 		items := make([]normalizedItem, len(rawItems))
 		for i, rawIt := range rawItems {
-			msg, err := Normalize(pyjson.Obj(rawIt))
+			msg, err := Normalize(rawIt)
 			items[i] = normalizedItem{msg: msg, err: err}
 		}
 		out = append(out, decodedWaitPage{sessionID: sid, items: items})
@@ -284,22 +292,31 @@ func decodeWaitPagesPyjson(ro *pyjson.Object) []decodedWaitPage {
 }
 
 func decodeConnectorWait(raw []byte, rep any) ([]decodedWaitRejection, []decodedWaitPage) {
-	if len(raw) > 0 {
-		var resp apiv3.ConnectorWaitResponse
-		if json.Unmarshal(raw, &resp) == nil {
-			rej, okRej := decodeWaitRejectionsTyped(resp.Rejected)
-			pages, okPages := decodeWaitPagesTyped(resp.Sessions, raw, rep)
-			if !okRej {
-				rej = decodeWaitRejectionsPyjson(ensurePyjsonObj(raw, rep))
-			}
-			if !okPages {
-				pages = decodeWaitPagesPyjson(ensurePyjsonObj(raw, rep))
-			}
-			return rej, pages
-		}
+	if len(raw) == 0 && rep != nil {
+		raw, _ = encodeJSON(rep)
 	}
-	ro := ensurePyjsonObj(raw, rep)
-	return decodeWaitRejectionsPyjson(ro), decodeWaitPagesPyjson(ro)
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var env rawWaitEnvelope
+	_ = json.Unmarshal(raw, &env)
+	var resp apiv3.ConnectorWaitResponse
+	if json.Unmarshal(raw, &resp) == nil {
+		rej, okRej := decodeWaitRejectionsTyped(resp.Rejected)
+		if !okRej {
+			rej = decodeWaitRejectionsRaw(env.Rejected)
+		}
+		rawPages := make([]rawWaitSessionPage, len(env.Sessions))
+		for i, rp := range env.Sessions {
+			_ = json.Unmarshal(rp, &rawPages[i])
+		}
+		pages, okPages := decodeWaitPagesTyped(resp.Sessions, raw, rawPages)
+		if !okPages {
+			pages = decodeWaitPagesRaw(env.Sessions)
+		}
+		return rej, pages
+	}
+	return decodeWaitRejectionsRaw(env.Rejected), decodeWaitPagesRaw(env.Sessions)
 }
 
 func (l *Deliverer) applyWaitRejection(rej decodedWaitRejection) {

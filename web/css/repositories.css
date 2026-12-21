@@ -181,12 +181,14 @@
   line-height: 1.45;
 }
 
-/* Activity and tag switches always share one row (the activity truncates), so the rows
-   below line up from card to card. */
+/* Activity and tag switches share one row when they fit, and wrap cleanly when controls
+   need more width (e.g. multiple space pills + compliance marks) without overflowing. */
 .rp-card-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
+  min-width: 0;
 }
 
 .rp-card-activity {
@@ -199,9 +201,29 @@
   color: var(--muted);
 }
 
-.rp-card-controls { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rp-card-meta .rp-card-controls { flex: none; margin-left: auto; }
-.rp-card-controls .rp-ctx-tags { margin-left: 0; }
+.rp-card-activity:not(:empty) {
+  flex: 1 1 6rem;
+}
+
+.rp-card-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.rp-card-meta .rp-card-controls {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+}
+.rp-card-controls .rp-ctx-tags {
+  margin-left: 0;
+  min-width: 0;
+  max-width: 100%;
+}
 
 .rp-card-footer {
   display: flex;
@@ -263,7 +285,7 @@
 
 /* Card controls: the compliance group (warn tint, mono face) sits behind a discreet
    vertical separator from the spaces group; its pills never take the accent tint. */
-.rp-policy-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; border-left: 1px solid var(--line); padding-left: 8px; }
+.rp-policy-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; border-left: 1px solid var(--line); padding-left: 8px; min-width: 0; max-width: 100%; }
 .rp-policy-pill { display: inline-flex; align-items: center; white-space: nowrap; padding: 1px 7px; border: 1px dashed rgba(var(--warn-rgb), 0.5); border-radius: 99px; background: none; font: 11px var(--mono); color: var(--warn); cursor: pointer; }
 .rp-policy-pill:hover { border-color: var(--warn); }
 .rp-policy-pill:focus-visible { outline: 2px solid var(--warn); outline-offset: 2px; }

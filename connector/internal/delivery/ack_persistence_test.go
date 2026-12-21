@@ -12,7 +12,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 type persistFakeCall struct {
@@ -34,12 +33,12 @@ func (c *persistFakeCall) call(method, path string, body any, _ time.Duration, _
 		if c.deliveryErr != nil {
 			return nil, c.deliveryErr
 		}
-		return pyjson.O("deliverer", "connector"), nil
+		return map[string]any{"deliverer": "connector"}, nil
 	case path == "/api/v3/connector/wait":
 		if c.onWait != nil {
 			c.onWait()
 		}
-		return pyjson.O("sessions", c.pages, "rejected", []any{}), nil
+		return map[string]any{"sessions": c.pages, "rejected": []any{}}, nil
 	case path == "/api/v3/connector/acks":
 		if c.onAckInFlight != nil {
 			c.onAckInFlight()
@@ -47,27 +46,26 @@ func (c *persistFakeCall) call(method, path string, body any, _ time.Duration, _
 		if c.ackErr != nil {
 			return nil, c.ackErr
 		}
+		req, _ := body.(acksRequest)
 		var out []any
-		for _, a := range pyjson.List(pyjson.Obj(body).Get("acks")) {
-			ao := pyjson.Obj(a)
-			sid, _ := pyjson.Int(ao.Get("session_id"))
+		for _, a := range req.Acks {
 			c.acks = append(c.acks, map[string]any{
-				"session_id": sid,
-				"up_to":      pyjson.Str(ao.Get("up_to")),
+				"session_id": a.SessionID,
+				"up_to":      a.UpTo,
 			})
-			if c.omitAckSids[sid] {
+			if c.omitAckSids[a.SessionID] {
 				continue
 			}
-			res := pyjson.O("session_id", sid, "taken", c.ackTaken)
+			res := map[string]any{"session_id": a.SessionID, "taken": c.ackTaken}
 			if !c.ackTaken && c.ackCode != "" {
-				res.Set("code", c.ackCode)
-				res.Set("cause", c.ackCause)
+				res["code"] = c.ackCode
+				res["cause"] = c.ackCause
 			}
 			out = append(out, res)
 		}
-		return pyjson.O("acks", out), nil
+		return map[string]any{"acks": out}, nil
 	}
-	return pyjson.New(), nil
+	return map[string]any{}, nil
 }
 
 func readStateFile(t *testing.T, path string) map[string]any {
@@ -134,7 +132,7 @@ func TestPersistedPendingAckAckOnInputSurvivesRestart(t *testing.T) {
 		t.Fatalf("serve: %v", err)
 	}
 
-	c.pages = []any{pyjson.O("session_id", 61, "items", []any{item(10, 35, "S")})}
+	c.pages = []any{map[string]any{"session_id": 61, "items": []any{item(10, 35, "S")}}}
 	l1.OneTurn()
 	if len(tool1.created[0].depositedList) != 1 {
 		t.Fatalf("expected 1 deposit before restart, got %d", len(tool1.created[0].depositedList))
@@ -206,7 +204,7 @@ func TestPersistedPendingAckNonAckToolSurvivesRestartAndGuardsWait(t *testing.T)
 		t.Fatalf("serve: %v", err)
 	}
 
-	c.pages = []any{pyjson.O("session_id", 71, "items", []any{item(10, 35, "S")})}
+	c.pages = []any{map[string]any{"session_id": 71, "items": []any{item(10, 35, "S")}}}
 	l1.OneTurn()
 	if len(tool1.created[0].depositedList) != 1 {
 		t.Fatalf("expected 1 deposit, got %d", len(tool1.created[0].depositedList))
@@ -249,9 +247,7 @@ func TestPersistedPendingAckNonAckToolSurvivesRestartAndGuardsWait(t *testing.T)
 
 func TestRefusedAckAfterRestartIsDropped(t *testing.T) {
 	stateFile := filepath.Join(t.TempDir(), "livraisons.json")
-	seed := pyjson.DumpsAscii(pyjson.O("version", 1, "sessions", []any{
-		pyjson.O("tool", "claude-code", "session_id", 61, "key", "k1", "pid", 4242, "to_ack", "10.0", "acking", []string{"10"}),
-	}))
+	seed := `{"version":1,"sessions":[{"tool":"claude-code","session_id":61,"key":"k1","pid":4242,"to_ack":"10.0","acking":["10"]}]}`
 	if err := os.WriteFile(stateFile, []byte(seed), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -275,9 +271,7 @@ func TestRefusedAckAfterRestartIsDropped(t *testing.T) {
 
 func TestIdempotentResendAfterCrashBeforePersist(t *testing.T) {
 	stateFile := filepath.Join(t.TempDir(), "livraisons.json")
-	seed := pyjson.DumpsAscii(pyjson.O("version", 1, "sessions", []any{
-		pyjson.O("tool", "claude-code", "session_id", 61, "key", "k1", "pid", 4242, "to_ack", "10.0", "acking", []string{"10"}),
-	}))
+	seed := `{"version":1,"sessions":[{"tool":"claude-code","session_id":61,"key":"k1","pid":4242,"to_ack":"10.0","acking":["10"]}]}`
 	if err := os.WriteFile(stateFile, []byte(seed), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -302,9 +296,7 @@ func TestIdempotentResendAfterCrashBeforePersist(t *testing.T) {
 func TestPendingAckPreservedAcrossToResumeDeferral(t *testing.T) {
 	t.Run("unreachable during ResumePending", func(t *testing.T) {
 		stateFile := filepath.Join(t.TempDir(), "livraisons.json")
-		seed := pyjson.DumpsAscii(pyjson.O("version", 1, "sessions", []any{
-			pyjson.O("tool", "claude-code", "session_id", 61, "key", "k1", "pid", 4242, "to_ack", "10.0", "acking", []string{"10"}),
-		}))
+		seed := `{"version":1,"sessions":[{"tool":"claude-code","session_id":61,"key":"k1","pid":4242,"to_ack":"10.0","acking":["10"]}]}`
 		if err := os.WriteFile(stateFile, []byte(seed), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -362,7 +354,7 @@ func TestPendingAckPreservedAcrossToResumeDeferral(t *testing.T) {
 		if _, err := l1.serve(contract.Signal{Tool: "zcode", SessionID: 80, WithSessionID: true, Key: "sess_a", PID: 4242, WithPID: true}, 999, true, false); err != nil {
 			t.Fatalf("serve: %v", err)
 		}
-		c.pages = []any{pyjson.O("session_id", 80, "items", []any{item(10, 35, "S")})}
+		c.pages = []any{map[string]any{"session_id": 80, "items": []any{item(10, 35, "S")}}}
 		l1.OneTurn()
 		tool1 := l1.Tools["zcode"].(*enteringAckTool)
 		tool1.created[0].entered = []string{"10"}
@@ -396,9 +388,7 @@ func TestPendingAckPreservedAcrossToResumeDeferral(t *testing.T) {
 
 	t.Run("hook shim re-declares before ResumePending", func(t *testing.T) {
 		stateFile := filepath.Join(t.TempDir(), "livraisons.json")
-		seed := pyjson.DumpsAscii(pyjson.O("version", 1, "sessions", []any{
-			pyjson.O("tool", "claude-code", "session_id", 61, "key", "k1", "pid", 4242, "to_ack", "10.0", "acking", []string{"10"}),
-		}))
+		seed := `{"version":1,"sessions":[{"tool":"claude-code","session_id":61,"key":"k1","pid":4242,"to_ack":"10.0","acking":["10"]}]}`
 		if err := os.WriteFile(stateFile, []byte(seed), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -438,7 +428,7 @@ func TestShutdownFlushesEnteredAndPersists(t *testing.T) {
 		t.Fatalf("serve: %v", err)
 	}
 	s1 := l1.ServedOf(61)
-	l1.Deposit(s1, []any{item(10, 35, "S")})
+	l1.Deposit(s1, []json.RawMessage{item(10, 35, "S")})
 	tool1.created[0].entered = []string{"10"}
 	l1.Shutdown()
 
@@ -463,9 +453,7 @@ func TestShutdownFlushesEnteredAndPersists(t *testing.T) {
 func TestOlderStateMigrationAndCorruptPendingAcks(t *testing.T) {
 	t.Run("v1 without pending ack fields", func(t *testing.T) {
 		stateFile := filepath.Join(t.TempDir(), "livraisons.json")
-		seed := pyjson.DumpsAscii(pyjson.O("version", 1, "sessions", []any{
-			pyjson.O("tool", "claude-code", "session_id", 61, "key", "k1", "pid", 4242),
-		}))
+		seed := `{"version":1,"sessions":[{"tool":"claude-code","session_id":61,"key":"k1","pid":4242}]}`
 		if err := os.WriteFile(stateFile, []byte(seed), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -484,9 +472,7 @@ func TestOlderStateMigrationAndCorruptPendingAcks(t *testing.T) {
 
 	t.Run("legacy French keys rewritten in English", func(t *testing.T) {
 		stateFile := filepath.Join(t.TempDir(), "livraisons.json")
-		seed := pyjson.DumpsAscii(pyjson.O("version", 1, "sessions", []any{
-			pyjson.O("outil", "claude-code", "session_id", 61, "cle", "k1", "pid", 4242, "acces", "commande"),
-		}))
+		seed := `{"version":1,"sessions":[{"outil":"claude-code","session_id":61,"cle":"k1","pid":4242,"acces":"commande"}]}`
 		if err := os.WriteFile(stateFile, []byte(seed), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -508,20 +494,20 @@ func TestOlderStateMigrationAndCorruptPendingAcks(t *testing.T) {
 
 	for _, tc := range []struct {
 		name  string
-		entry *pyjson.Object
+		entry string
 	}{
 		{
 			name:  "invalid to_ack clears orphan acking",
-			entry: pyjson.O("tool", "claude-code", "session_id", 61, "key", "k1", "pid", 4242, "to_ack", "bad", "acking", []string{"10"}),
+			entry: `{"tool":"claude-code","session_id":61,"key":"k1","pid":4242,"to_ack":"bad","acking":["10"]}`,
 		},
 		{
 			name:  "missing to_ack clears orphan acking",
-			entry: pyjson.O("tool", "claude-code", "session_id", 61, "key", "k1", "pid", 4242, "acking", []string{"10", ""}),
+			entry: `{"tool":"claude-code","session_id":61,"key":"k1","pid":4242,"acking":["10",""]}`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stateFile := filepath.Join(t.TempDir(), "livraisons.json")
-			seed := pyjson.DumpsAscii(pyjson.O("version", 1, "sessions", []any{tc.entry}))
+			seed := `{"version":1,"sessions":[` + tc.entry + `]}`
 			if err := os.WriteFile(stateFile, []byte(seed), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -536,7 +522,7 @@ func TestOlderStateMigrationAndCorruptPendingAcks(t *testing.T) {
 			if s.toAck != "" || len(s.acking) != 0 {
 				t.Fatalf("orphan acking not cleared: toAck=%q acking=%v", s.toAck, s.acking)
 			}
-			l.Deposit(s, []any{item(10, 35, "S")})
+			l.Deposit(s, []json.RawMessage{item(10, 35, "S")})
 			if len(tool.created[0].depositedList) != 1 {
 				t.Fatalf("msg 10 suppressed by corrupt acking: %d writes", len(tool.created[0].depositedList))
 			}
@@ -563,7 +549,7 @@ func TestSessionIDChangeClearsOldReceipts(t *testing.T) {
 		t.Fatalf("serve 61: %v", err)
 	}
 	s := l.ServedOf(61)
-	l.Deposit(s, []any{item(10, 35, "S"), item(11, 35, "S")})
+	l.Deposit(s, []json.RawMessage{item(10, 35, "S"), item(11, 35, "S")})
 	tool.created[0].entered = []string{"10"}
 	l.CollectEntries()
 	l.mu.Lock()
@@ -604,8 +590,8 @@ func TestPartialAcksResponseAndConcurrentCollectEntries(t *testing.T) {
 				t.Fatalf("serve %d: %v", sid, err)
 			}
 		}
-		l.Deposit(l.ServedOf(61), []any{item(10, 35, "S")})
-		l.Deposit(l.ServedOf(62), []any{item(20, 35, "S")})
+		l.Deposit(l.ServedOf(61), []json.RawMessage{item(10, 35, "S")})
+		l.Deposit(l.ServedOf(62), []json.RawMessage{item(20, 35, "S")})
 		tool.created[0].entered = []string{"10"}
 		tool.created[1].entered = []string{"20"}
 		l.CollectEntries()
@@ -638,7 +624,7 @@ func TestPartialAcksResponseAndConcurrentCollectEntries(t *testing.T) {
 			t.Fatalf("serve: %v", err)
 		}
 		s := l.ServedOf(61)
-		l.Deposit(s, []any{item(10, 35, "S"), item(12, 35, "S")})
+		l.Deposit(s, []json.RawMessage{item(10, 35, "S"), item(12, 35, "S")})
 		tool.created[0].entered = []string{"10"}
 		l.CollectEntries()
 
