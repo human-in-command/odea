@@ -10,7 +10,7 @@ const read = (p) => readFileSync(root + p, 'utf8');
 const thread = ['js/thread.js', 'js/thread-prefs.js', 'js/thread-rail.js', 'js/thread-panels.js', 'js/thread-composer.js', 'js/thread-live.js']
   .map(read).join('\n');
 const activity = read('js/activity.js');
-const i18n = readdirSync(root + 'js').filter((f) => f.startsWith('i18n-') && f.endsWith('-pure.js')).map((f) => read('js/' + f)).join('\n');
+const i18n = readdirSync(root + 'js/i18n').filter((f) => f.startsWith('i18n-') && f.endsWith('-pure.js')).map((f) => read('js/i18n/' + f)).join('\n');
 const css = read('css/thread-right-column.css');
 const agoraCss = read('odea.css');
 

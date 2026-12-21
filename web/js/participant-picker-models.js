@@ -10,7 +10,7 @@
  * shared context object.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { api, clear, h, toolName } from './core.js';
 import { offerModelSubscription } from './agent-address-pure.js';
 import { launchRefusalText } from './spawn-refusal-pure.js';

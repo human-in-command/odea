@@ -69,7 +69,7 @@
  * @property {UsageSessionMinuteItem[] | null} [minutes]
  */
 
-import { currentAppLanguage, translate } from './i18n-pure.js';
+import { currentAppLanguage, translate } from './i18n/i18n-pure.js';
 import { formatHourMinute, formatInteger, formatShortDayTime, formatUsage, parisParts } from './formats-pure.js';
 import { sessionLevelInfo } from './model-pure.js';
 import { toolDisplayName } from './outils.js';

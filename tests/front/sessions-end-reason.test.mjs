@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { setAppLanguage, tp } from '../../web/js/i18n-pure.js';
+import { setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
 import { END_KEYS, endLabel } from '../../web/js/sessions-pure.js';
 import { LIFECYCLE_RENDERERS } from '../../web/js/events-lifecycle-pure.js';
 

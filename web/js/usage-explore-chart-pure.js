@@ -54,7 +54,7 @@
  * @property {{ startBar: number, endBar: number, from: string, to: string } | null} slice
  */
 
-import { currentAppLanguage, translate } from './i18n-pure.js';
+import { currentAppLanguage, translate } from './i18n/i18n-pure.js';
 import { formatHourMinute, formatShortDay, parisParts } from './formats-pure.js';
 import { compareRowDisplayLabel, measureFieldValue } from './usage-explore-pure.js';
 

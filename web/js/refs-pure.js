@@ -21,7 +21,7 @@
  *    click via `/threads/N` or `/go/<kind>/N`.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 const EXPLICIT = /\[\[(thread|msg|doc|card):(\d{1,12})(?:\/(\d{1,12}))?(?:\|([^\][\n]{1,80}))?\]\]/gi;
 const EXPLICIT_SOLE = /^\[\[(thread|msg|doc|card):(\d{1,12})(?:\/(\d{1,12}))?(?:\|([^\][\n]{1,80}))?\]\]$/i;

@@ -5,7 +5,7 @@
  * the cards. Pure: no DOM, no network.
  */
 
-import { tn, tp, currentAppLanguage } from './i18n-pure.js';
+import { tn, tp, currentAppLanguage } from './i18n/i18n-pure.js';
 import { normalizePermissions, permissionLabel } from './gateway-pure.js';
 import { contextAlerts } from './sessions-pure.js';
 import { permissionSignature } from './permission-pure.js';

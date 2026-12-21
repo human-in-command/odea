@@ -13,8 +13,8 @@ import { bindMenu, positionFloatingMenu } from './menu.js';
 import { accessLabel, accessTooltip } from './access-pure.js';
 import { currentSpaces } from './context-filter.js';
 import { spaceBadgeView, spacesCatalogSig } from './context-filter-pure.js';
-import { t as tr } from './i18n.js';
-import { tn, tp } from './i18n-pure.js';
+import { t as tr } from './i18n/i18n.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { brandItems, brandOf, clickGesture, isFolded, isNew, MARKS, NOTE_MAX,
   seenAfterReading, sinceDays } from './thread-sections-pure.js';
 

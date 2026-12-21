@@ -15,7 +15,7 @@ import { canReconnect } from './machine-connect-pure.js';
 import { connectableTools, OUTILS, providerName } from './outils.js';
 import { doOpenMenu } from './session-actions.js';
 import { machineLentSummaryLine } from './layouts.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { deprecatedMark, mergeCandidates, repoSlot, trustedRoots } from './machines-pure.js';
 import { toolConnectionStatus } from './machines-tools-pure.js';
 import { machineSessionsPath } from './sessions-pure.js';

@@ -11,7 +11,7 @@ import { anchorStep } from './anchor-pure.js';
 import { canMergeCarrierIntoText, continuationOf, groupHumanCarriers, isDeckCarrierBubble,
   isStandaloneCarrier, messageFiles } from './attachments-pure.js';
 import { answeredQuestion, isDraftFilePill, mergeEvents, pageWithdrawals } from './events-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { EVERYTHING, slice, SLICE } from './mounting-pure.js';
 import { chronological, topAfterAppend } from './one-to-one-thread-pure.js';
 

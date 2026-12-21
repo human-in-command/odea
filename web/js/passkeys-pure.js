@@ -14,7 +14,7 @@
 
 // @ts-check
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 /**
  * @typedef {object} PasskeyOptionsJson

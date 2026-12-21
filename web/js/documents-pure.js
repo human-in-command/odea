@@ -35,7 +35,7 @@ export function readKind(x) {
  * The two names and their articles; both masculine in French, so agreements ("archivé",
  * "tranché", "lu") do not change.
  */
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 
 export const WORDS = {
   document: {

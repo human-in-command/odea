@@ -12,7 +12,7 @@ import { graph } from './network-graph.js';
 import { h } from './core.js';
 import { paletteScene } from './network-palette.js';
 import { quarterPlate } from './network-plates.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 /** @typedef {{ V: any, P: Record<string, any>, b2Grp: any, basic: (o: Record<string, any>) => any, neutral: (o: any) => any, goldCol: string, alaCol: string, orgCol: string }} PerimeterCtx */
 

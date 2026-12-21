@@ -6,7 +6,7 @@
  * buttons send. Pure: no DOM, no network. Unit tests: tests/front/newcomer-guide.test.mjs.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { launchRefusalText } from './spawn-refusal-pure.js';
 
 /**

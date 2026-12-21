@@ -2,7 +2,7 @@
 // COMMAND: node --test tests/front/quota-forecast.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setAppLanguage } from '../../web/js/i18n-pure.js';
+import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 import { byPressure, forecastOf, forecastSentence, moment, periodBurn } from '../../web/js/quota-forecast-pure.js';
 
 setAppLanguage('fr');

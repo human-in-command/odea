@@ -8,7 +8,7 @@
  */
 
 import { $, api, h, timeDateWhen, when } from './core.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { threadId } from './state.js';
 import {
   attachmentsLabel, cardSignature, classifyCard, countersPath, dateRange as filedDate,

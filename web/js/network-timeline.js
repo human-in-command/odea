@@ -7,10 +7,10 @@
  * `network-*.js` modules.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { formatShortDay, formatShortDayTime } from './formats-pure.js';
 import { ageS, appendAll, clear, fmtHM, h, now, parse } from './core.js';
-import { t as tr } from './i18n.js';
+import { t as tr } from './i18n/i18n.js';
 import {
   cutBound, cutOfPoint, sliceStart, sinceWindow, sinceRecent, barLevel, readingStep,
   replayByStroke, timelineSeries, tokensTitle, tokensBySlice, heatAt, liveHeat,

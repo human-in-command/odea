@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { quotaUnmeasured, shownAccounts } from '../../web/js/machines-pure.js';
 import { bareSuspendedEntry, bareUnmeasuredEntry, orderProvidersByImportance,
   ribbonKeepsAccount } from '../../web/js/plan-metering.js';
-import { DICT, translate } from '../../web/js/i18n-pure.js';
+import { DICT, translate } from '../../web/js/i18n/i18n-pure.js';
 
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
 

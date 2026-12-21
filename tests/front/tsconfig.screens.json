@@ -73,7 +73,7 @@
     "../../web/js/for-you-shared.js",
     "../../web/js/for-you-stack.js",
     "../../web/js/for-you.js",
-    "../../web/js/i18n.js",
+    "../../web/js/i18n/i18n.js",
     "../../web/js/layouts.js",
     "../../web/js/levels-panel.js",
     "../../web/js/machine-connect.js",

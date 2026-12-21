@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { COGNITIVE_TIERS, cognitiveTierRank, cognitiveTierOfRank, cognitiveTierForSession } from '../../web/js/model-selection-pure.js';
-import { DICT, setAppLanguage, translate } from '../../web/js/i18n-pure.js';
+import { DICT, setAppLanguage, translate } from '../../web/js/i18n/i18n-pure.js';
 
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
 

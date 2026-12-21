@@ -1,0 +1,240 @@
+{
+  "schema_version": 1,
+  "canonical_prefixes": [
+    "claude-",
+    "gemini-",
+    "gpt-",
+    "glm-",
+    "grok-",
+    "mistral-",
+    "composer-"
+  ],
+  "families": [
+    {
+      "id": "claude-opus-5",
+      "prefix": "claude-opus-5",
+      "provider": "anthropic",
+      "quota_scopes": {
+        "anthropic": "opus",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      }
+    },
+    {
+      "id": "claude-sonnet-5",
+      "prefix": "claude-sonnet-5",
+      "provider": "anthropic",
+      "quota_scopes": {
+        "anthropic": "sonnet",
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      }
+    },
+    {
+      "id": "claude-fable-5",
+      "prefix": "claude-fable-5",
+      "provider": "anthropic",
+      "quota_scopes": {
+        "anthropic": "fable"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      }
+    },
+    {
+      "id": "claude-haiku-5",
+      "prefix": "claude-haiku-5",
+      "provider": "anthropic",
+      "quota_scopes": {
+        "google": "claude-gpt"
+      },
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "official",
+        "source": "Anthropic API documentation (Current Models)"
+      }
+    },
+    {
+      "id": "claude-opus",
+      "prefix": "claude-opus",
+      "provider": "anthropic",
+      "quota_scopes": {
+        "anthropic": "opus",
+        "google": "claude-gpt"
+      }
+    },
+    {
+      "id": "claude-sonnet",
+      "prefix": "claude-sonnet",
+      "provider": "anthropic",
+      "quota_scopes": {
+        "anthropic": "sonnet",
+        "google": "claude-gpt"
+      }
+    },
+    {
+      "id": "claude-fable",
+      "prefix": "claude-fable",
+      "provider": "anthropic",
+      "quota_scopes": {
+        "anthropic": "fable"
+      }
+    },
+    {
+      "id": "claude-haiku",
+      "prefix": "claude-haiku",
+      "provider": "anthropic",
+      "quota_scopes": {
+        "google": "claude-gpt"
+      }
+    },
+    {
+      "id": "claude-other",
+      "prefix": "claude-",
+      "provider": "anthropic",
+      "quota_scopes": {
+        "google": "claude-gpt"
+      }
+    },
+    {
+      "id": "gpt-other",
+      "prefix": "gpt-",
+      "provider": "openai",
+      "quota_scopes": {
+        "google": "claude-gpt"
+      }
+    },
+    {
+      "id": "glm-5",
+      "prefix": "glm-5",
+      "provider": "zai",
+      "context_window": {
+        "tokens": 1000000,
+        "reliability": "observed",
+        "source": "ZCode builtin provider configuration"
+      }
+    },
+    {
+      "id": "gemini-4",
+      "prefix": "gemini-4-",
+      "provider": "google",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "Gemini 1M context window family"
+      }
+    },
+    {
+      "id": "gemini-3",
+      "prefix": "gemini-3",
+      "provider": "google",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "Gemini 1M context window family"
+      }
+    },
+    {
+      "id": "gemini-2.5",
+      "prefix": "gemini-2.5",
+      "provider": "google",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "Gemini 1M context window family"
+      }
+    },
+    {
+      "id": "gemini-pro-orchestrator",
+      "prefix": "gemini-pro-orchestrator",
+      "provider": "google",
+      "quota_scopes": {
+        "google": "gemini"
+      },
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "observed",
+        "source": "Gemini 1M context window family"
+      }
+    },
+    {
+      "id": "mistral-large-4",
+      "prefix": "mistral-large-4",
+      "provider": "mistral",
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "official",
+        "source": "Mistral Large 4 documentation"
+      }
+    },
+    {
+      "id": "mistral-5",
+      "prefix": "mistral-5-",
+      "provider": "mistral",
+      "context_window": {
+        "tokens": 1048576,
+        "reliability": "official",
+        "source": "Mistral 5 documentation"
+      }
+    },
+    {
+      "id": "mistral-medium-3",
+      "prefix": "mistral-medium-3",
+      "provider": "mistral",
+      "context_window": {
+        "tokens": 262144,
+        "reliability": "official",
+        "source": "Mistral Medium 3.5 documentation"
+      }
+    },
+    {
+      "id": "grok-4.7",
+      "prefix": "grok-4.7",
+      "provider": "xai",
+      "context_window": {
+        "tokens": 500000,
+        "reliability": "observed",
+        "source": "Grok Build documentation"
+      }
+    },
+    {
+      "id": "grok-4.6",
+      "prefix": "grok-4.6",
+      "provider": "xai",
+      "context_window": {
+        "tokens": 256000,
+        "reliability": "observed",
+        "source": "Grok Build documentation"
+      }
+    },
+    {
+      "id": "grok-4.5",
+      "prefix": "grok-4.5",
+      "provider": "xai",
+      "context_window": {
+        "tokens": 256000,
+        "reliability": "observed",
+        "source": "Grok Build documentation"
+      }
+    }
+  ]
+}

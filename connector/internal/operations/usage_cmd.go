@@ -14,49 +14,6 @@ import (
 
 const unknownMeasureLabel = "unknown"
 
-// usageSessionItem mirrors apiv3.UsageSessionItem fields returned by GET /api/v3/usage.
-type usageSessionItem struct {
-	ID            int64                    `json:"id"`
-	Code          *string                  `json:"code"`
-	Role          *string                  `json:"role"`
-	Agent         string                   `json:"agent"`
-	Tool          string                   `json:"tool"`
-	Machine       string                   `json:"machine"`
-	Repository    string                   `json:"repository"`
-	Model         *string                  `json:"model"`
-	Reasoning     *string                  `json:"reasoning"`
-	Level         *apiv3.CognitiveLevel    `json:"level"`
-	ToolAccountID *int64                   `json:"tool_account_id"`
-	Provider      string                   `json:"provider"`
-	AccountLabel  *string                  `json:"account_label"`
-	BillingTier   *apiv3.BillingTier       `json:"billing_tier"`
-	Launcher      *string                  `json:"launcher"`
-	ThreadID      *int64                   `json:"thread_id"`
-	ThreadSubject *string                  `json:"thread_subject"`
-	ContextUsed   *int                     `json:"context_used"`
-	ContextMax    *int                     `json:"context_max"`
-	ContextNature *string                  `json:"context_nature"`
-	Open          bool                     `json:"open"`
-	StartedAt     string                   `json:"started_at"`
-	EndedAt       *string                  `json:"ended_at"`
-	Measures      apiv3.UsageMeasureTotals `json:"measures"`
-	Lineage       []apiv3.UsageLineageStep `json:"lineage,omitempty"`
-	LineageCount  *int                     `json:"lineage_count,omitempty"`
-}
-
-// usageResponsePayload mirrors the GET /api/v3/usage contract composed of shared/apiv3 types.
-type usageResponsePayload struct {
-	Now           string                           `json:"now"`
-	Filter        apiv3.UsageFilterState           `json:"filter"`
-	Headline      *apiv3.UsageHeadline             `json:"headline,omitempty"`
-	Subscriptions *apiv3.UsageSubscriptionsSummary `json:"subscriptions,omitempty"`
-	Handoffs      *apiv3.UsageHandoffsSummary      `json:"handoffs,omitempty"`
-	ContextCost   *apiv3.UsageContextCostSummary   `json:"context_cost,omitempty"`
-	Rhythm        apiv3.UsageRhythm                `json:"rhythm"`
-	Compare       apiv3.UsageCompare               `json:"compare"`
-	Sessions      []usageSessionItem               `json:"sessions"`
-}
-
 // usageCmd implements `odea usage`, consuming the same server endpoints and
 // shared/apiv3 contracts as the web Usage screen.
 func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
@@ -76,7 +33,7 @@ func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	var payload usageResponsePayload
+	var payload apiv3.UsageResponse
 	if err := decodePyJSON(raw, &payload); err != nil {
 		return Output{}, fmt.Errorf("decode usage response: %w", err)
 	}
@@ -240,7 +197,7 @@ func decodePyJSON(raw any, dst any) error {
 	return json.Unmarshal([]byte(encoded), dst)
 }
 
-func renderUsageText(p *usageResponsePayload, showHandoffs bool) string {
+func renderUsageText(p *apiv3.UsageResponse, showHandoffs bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Window: %s (%s -> %s) · %d active sessions\n",
 		p.Filter.Window, p.Filter.From, p.Filter.To, p.Compare.Sessions)
@@ -379,7 +336,7 @@ func appendCompareTable(b *strings.Builder, cmp apiv3.UsageCompare) {
 	}
 }
 
-func appendNotableSessions(b *strings.Builder, sessions []usageSessionItem) {
+func appendNotableSessions(b *strings.Builder, sessions []apiv3.UsageSessionItem) {
 	if len(sessions) == 0 {
 		return
 	}

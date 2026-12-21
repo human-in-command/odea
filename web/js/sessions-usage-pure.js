@@ -19,7 +19,7 @@
  * @typedef {import('../../tests/front/types/api.js').BillingTier} BillingTier
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { API_PRICES } from './api-prices.js';
 
 /** The provider/account a session runs on: its account label first, else its provider. */

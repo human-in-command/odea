@@ -73,7 +73,7 @@
  * @property {string|null} [code]
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 
 const ACTIVE_ONES = ['handoff_note', 'launch'];
 

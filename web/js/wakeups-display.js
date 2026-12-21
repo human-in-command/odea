@@ -11,7 +11,7 @@
  * build tool; entry point and loading rules: app.js.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { h } from './core.js';
 import { dateTime, dateOrTime, shareBanner, wakeupTip } from './wakeups-display-pure.js';
 

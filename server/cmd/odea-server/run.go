@@ -46,9 +46,11 @@ func logInstanceModels(logger *slog.Logger, modelsDir string) {
 		return
 	}
 	// A file that cannot be used must not keep the server from starting.
-	tools, problems := domain.LoadInstanceModels(os.DirFS(modelsDir))
+	dir := os.DirFS(modelsDir)
+	catProblems := domain.LoadInstanceCatalog(dir)
+	tools, problems := domain.LoadInstanceModels(dir)
 	logger.Info("instance model files loaded", slog.Any("tools", tools))
-	for _, problem := range problems {
+	for _, problem := range append(catProblems, problems...) {
 		logger.Warn("instance model file ignored", slog.String("error", problem.Error()))
 	}
 }

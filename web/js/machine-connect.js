@@ -17,7 +17,7 @@
 
 import { api, errorBox, h } from './core.js';
 import { answering, browserSystem, canReconnect, canReturn, newcomer, reconnectSystem, windowsFile } from './machine-connect-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 
 // How often the open panel looks for the machine, and how long an answer may take. It stops
 // with the code (10 min): the beat of the screen then takes over.

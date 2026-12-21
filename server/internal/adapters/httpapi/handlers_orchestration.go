@@ -230,11 +230,6 @@ func (rt *Router) resolveSessionPathID(ctx context.Context, actor domain.Actor, 
 	)
 }
 
-type connectorInstallationsResponseJSON struct {
-	Installations []installationJSON `json:"installations"`
-	Items         []installationJSON `json:"items"`
-}
-
 type rawInstallationAccount struct {
 	Provider       string            `json:"provider"`
 	AccountKey     string            `json:"account_key"`
@@ -397,11 +392,11 @@ func (rt *Router) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		}
 		_ = rt.deps.Orchestration.UpdateMachineDeclaration(r.Context(), actor.MachineID, capsBytes, sysBytes)
 	}
-	out := make([]installationJSON, 0, len(saved))
+	out := make([]apiv3.Installation, 0, len(saved))
 	for _, inst := range saved {
 		out = append(out, installationToJSON(inst))
 	}
-	WriteJSON(w, http.StatusOK, connectorInstallationsResponseJSON{Installations: out, Items: out})
+	WriteJSON(w, http.StatusOK, apiv3.ConnectorInstallationsResponse{Installations: out, Items: out})
 }
 
 func applyConnectorActionRepoFolderExclusion(params map[string]json.RawMessage) {

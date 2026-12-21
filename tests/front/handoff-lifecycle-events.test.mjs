@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { classifyEvent, eventRendering } from '../../web/js/events-pure.js';
-import { setAppLanguage } from '../../web/js/i18n-pure.js';
+import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 function handoffMsg(data) {
   return { kind: 'system', event: 'invited', event_data: { cause: 'handoff', handoff: { handoff_id: 42, ...data } } };

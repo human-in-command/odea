@@ -10,7 +10,7 @@
  * Pure logic (neither DOM nor network).
  */
 
-import { currentAppLanguage, tp } from './i18n-pure.js';
+import { currentAppLanguage, tp } from './i18n/i18n-pure.js';
 import { formatDateTime } from './formats-pure.js';
 
 export function formatSpawnRefusalHeadline(d) {

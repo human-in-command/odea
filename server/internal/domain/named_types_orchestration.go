@@ -1,5 +1,7 @@
 package domain
 
+import "odea/shared/apiv3"
+
 // ActionState is the state of a connector action (actions.state).
 type ActionState string
 
@@ -101,39 +103,16 @@ func AllPulseStates() []PulseState {
 // Valid reports whether s is one of the closed list.
 func (s PulseState) Valid() bool { return inList(s, AllPulseStates()) }
 
-// CompatStatus is the compatibility status of an observed tool version.
-type CompatStatus string
+// CompatStatus aliases apiv3.CompatStatus so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
+type CompatStatus = apiv3.CompatStatus
 
-// AllCompatStatuses returns every installation compatibility status.
-func AllCompatStatuses() []CompatStatus {
-	return []CompatStatus{
-		CompatStatusSupported,
-		CompatStatusUntestedNewer,
-		CompatStatusUnsupportedOlder,
-		CompatStatusUnknown,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s CompatStatus) Valid() bool { return inList(s, AllCompatStatuses()) }
-
-// QuotaReliability is the reliability level of a quota window reading.
-type QuotaReliability string
+// QuotaReliability aliases apiv3.QuotaReliability so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type QuotaReliability = apiv3.QuotaReliability
 
 // Assumed reliability value (official and observed live in free_backoff.go).
 const QuotaReliabilityAssumed = "assumed"
-
-// AllQuotaReliabilities returns every quota reliability level.
-func AllQuotaReliabilities() []QuotaReliability {
-	return []QuotaReliability{
-		QuotaReliabilityOfficial,
-		QuotaReliabilityObserved,
-		QuotaReliabilityAssumed,
-	}
-}
-
-// Valid reports whether r is one of the closed list.
-func (r QuotaReliability) Valid() bool { return inList(r, AllQuotaReliabilities()) }
 
 // ReconnectStep is the step of an interactive tool reconnection flow.
 type ReconnectStep string

@@ -3,7 +3,7 @@
  * bar that carries it, above the scene on a computer, above the monitor on a phone.
  */
 import { h } from './core.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { activitySession } from './activity.js';
 import { isBackgroundJobDetail, knownState, sessionActivityState } from './activity-pure.js';
 import { pressFilter } from './network-filter-pure.js';

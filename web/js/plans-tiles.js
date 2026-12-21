@@ -11,7 +11,7 @@
 
 import { h, when } from './core.js';
 import { normalizeScope, scopeLabel, quotaDisplay } from './plan-metering.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { chevronHorizSvg, compactDue, dueDate, entryKey, windowName } from './plans-shared.js';
 import { ribbonCardModel } from './ribbon-card-pure.js';
 

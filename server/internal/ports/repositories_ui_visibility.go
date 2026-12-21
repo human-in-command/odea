@@ -75,6 +75,9 @@ type UIVisibilityRepository interface {
 	// ListAgentAvailabilityRefs returns, per agent, the "dispo:<id>" reference of its first
 	// active availability in the team.
 	ListAgentAvailabilityRefs(ctx context.Context, teamID int64, agentIDs []int64, now time.Time) map[int64]string
+	// ListAgentAvailabilityRefsByTeams returns, per team and agent, the "dispo:<id>"
+	// reference of the agent's first active availability in that team.
+	ListAgentAvailabilityRefsByTeams(ctx context.Context, teamIDs []int64, agentIDs []int64, now time.Time) map[int64]map[int64]string
 	ResolveTextRefs(ctx context.Context, viewerUserID int64, targets UITextRefTargets) ([]UITextRefRow, error)
 	ListBreadcrumbs(ctx context.Context, q UIBreadcrumbQuery) ([]UIBreadcrumbRow, error)
 	// GetSessionThreadReceipt returns what a session received of a thread, or domain.ErrNotFound.

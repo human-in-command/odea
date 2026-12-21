@@ -21,7 +21,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { $, api, clear, errorBox, h, HUMAN_TYPE, navigate, when, timeDateWhen } from './core.js';
 import { layerPath, threadPath, validRef } from './documents-screen-pure.js';
 import {

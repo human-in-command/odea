@@ -13,7 +13,7 @@
 
 import { h, sessionStyle } from './core.js';
 import { openDialog } from './dialog.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { excerpt, passageOf } from './quote-pure.js';
 
 const NS_SVG = 'http://www.w3.org/2000/svg';

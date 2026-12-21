@@ -83,6 +83,16 @@ func (rt *Router) lookupAgentAvailabilityRefs(ctx context.Context, teamID int64,
 	return rt.deps.UI.ListAgentAvailabilityRefs(ctx, teamID, agentIDs, rt.deps.Clock.Now().UTC())
 }
 
+// lookupAgentAvailabilityRefsByTeams returns active "dispo:<id>" references keyed
+// by teamID then agentID.
+func (rt *Router) lookupAgentAvailabilityRefsByTeams(ctx context.Context, teamIDs []int64, agentIDs []int64) map[int64]map[int64]string {
+	out := make(map[int64]map[int64]string)
+	if rt.deps.UI == nil || len(teamIDs) == 0 || len(agentIDs) == 0 {
+		return out
+	}
+	return rt.deps.UI.ListAgentAvailabilityRefsByTeams(ctx, teamIDs, agentIDs, rt.deps.Clock.Now().UTC())
+}
+
 // publicAgentRef returns "dispo:<n>" when the agent has an active team
 // availability in the context, otherwise the opaque thread-scoped "agent:<id>".
 func publicAgentRef(teamAvailRefs map[int64]string, agentID int64) string {

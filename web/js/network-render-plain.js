@@ -18,7 +18,7 @@ import { graph } from './network-graph.js';
 import { mat, mix, sessionEnded } from './network-render-kit.js';
 import { paintColumn } from './network-column.js';
 import { sessionBands } from './network-bands.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 // The "Plain" rendering, carried over from the mockup artifact: the same data, cards,
 // sheets, strip, filters and hovers; drawing and layout change: a session is a wireframe

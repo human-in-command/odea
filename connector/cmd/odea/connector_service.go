@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
@@ -26,6 +27,7 @@ import (
 	"odea/connector/internal/state"
 	"odea/connector/internal/update"
 	"odea/connector/internal/version"
+	"odea/shared/apiv3"
 )
 
 // startConnectorService: the local socket, the reception of the hook
@@ -91,6 +93,17 @@ func startConnectorService(c *connector.Connector, conf *pyjson.Object, locks []
 	return grammar.OK
 }
 
+func decodeCommandUsageAccepted(raw []byte) (apiv3.CommandUsageAcceptedResponse, bool) {
+	if len(raw) == 0 {
+		return apiv3.CommandUsageAcceptedResponse{}, false
+	}
+	var resp apiv3.CommandUsageAcceptedResponse
+	if json.Unmarshal(raw, &resp) != nil {
+		return apiv3.CommandUsageAcceptedResponse{}, false
+	}
+	return resp, true
+}
+
 // newUsageCollector: counts the commands run on this machine and sends the totals to Odea.
 func newUsageCollector(c *connector.Connector) *cmdusage.Collector {
 	return &cmdusage.Collector{Send: func(totals []cmdusage.Total) error {
@@ -99,8 +112,12 @@ func newUsageCollector(c *connector.Connector) *cmdusage.Collector {
 			list[i] = pyjson.O("session_id", t.Session, "command", t.Command, "outcome", t.Outcome,
 				"error", t.Error, "le_ms", t.LeMS, "uses", t.Uses)
 		}
-		_, err := c.Call("POST", "/api/v3/connector/usage", pyjson.O("totals", list), 10*time.Second, 0)
-		return err
+		raw, _, err := c.CallRaw("POST", "/api/v3/connector/usage", pyjson.O("totals", list), 10*time.Second, 0)
+		if err != nil {
+			return err
+		}
+		_, _ = decodeCommandUsageAccepted(raw)
+		return nil
 	}}
 }
 

@@ -18,7 +18,7 @@
  * tests/front/activite-661.test.mjs.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { decimalMark } from './formats-pure.js';
 import { OUTILS as TOOLS } from './outils.js';
 

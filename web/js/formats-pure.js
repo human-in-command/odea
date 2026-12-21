@@ -29,7 +29,7 @@
  * @property {Set<string>} [stopWords]
  */
 
-import { currentAppLanguage, normalizeLanguage, translate } from './i18n-pure.js';
+import { currentAppLanguage, normalizeLanguage, translate } from './i18n/i18n-pure.js';
 
 const PARIS_TZ = 'Europe/Paris';
 

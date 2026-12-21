@@ -415,8 +415,19 @@ export interface Apiv3ActivityAckEntry {
 /** Go: odea/shared/apiv3.BillingTier */
 export type Apiv3BillingTier = 'free' | 'local' | 'paid';
 
+/** Go: odea/shared/apiv3.ChoiceState */
+export type Apiv3ChoiceState = 'confirmed' | 'excluded';
+
 /** Go: odea/shared/apiv3.CognitiveLevel */
 export type Apiv3CognitiveLevel = 'advanced' | 'basic' | 'expert' | 'max' | 'standard';
+
+/** Go: odea/shared/apiv3.CommandUsageAcceptedResponse */
+export interface Apiv3CommandUsageAcceptedResponse {
+  accepted: number;
+}
+
+/** Go: odea/shared/apiv3.CompatStatus */
+export type Apiv3CompatStatus = 'supported' | 'unknown' | 'unsupported_older' | 'untested_newer';
 
 /** Go: odea/shared/apiv3.ConnectorAckCode */
 export type Apiv3ConnectorAckCode = 'foreign_machine' | 'session_ended' | 'unknown';
@@ -426,10 +437,43 @@ export interface Apiv3ConnectorActivityResponse {
   sessions: Apiv3ActivityAckEntry[] | null;
 }
 
+/** Go: odea/shared/apiv3.ConnectorChoices */
+export interface Apiv3ConnectorChoices {
+  tools: Record<string, Apiv3ChoiceState> | null;
+  roots: Record<string, Apiv3ChoiceState> | null;
+  tool_accounts: Record<string, Apiv3ChoiceState> | null;
+  repositories: Record<string, Apiv3ChoiceState> | null;
+  trusted_roots: Record<string, Apiv3ChoiceState> | null;
+}
+
+/** Go: odea/shared/apiv3.ConnectorConfigResponse */
+export interface Apiv3ConnectorConfigResponse {
+  machine: string;
+  account: string;
+  version: string;
+  tools: Record<string, Apiv3ChoiceState> | null;
+  roots: Record<string, Apiv3ChoiceState> | null;
+  tool_accounts: Record<string, Apiv3ChoiceState> | null;
+  repositories: Record<string, Apiv3ChoiceState> | null;
+  trusted_roots: Record<string, Apiv3ChoiceState> | null;
+  choices: Apiv3ConnectorChoices;
+  folders: string[] | null;
+  installations: Apiv3Installation[] | null;
+  publication_key: string;
+  served_version: string;
+  confirmed: boolean;
+}
+
 /** Go: odea/shared/apiv3.ConnectorFoldersResponse */
 export interface Apiv3ConnectorFoldersResponse {
   machine: string;
   folders: string[] | null;
+}
+
+/** Go: odea/shared/apiv3.ConnectorInstallationsResponse */
+export interface Apiv3ConnectorInstallationsResponse {
+  installations: Apiv3Installation[] | null;
+  items: Apiv3Installation[] | null;
 }
 
 /** Go: odea/shared/apiv3.ConnectorSessionsResponse */
@@ -463,6 +507,37 @@ export interface Apiv3EnrollTokenResponse {
 
 /** Go: odea/shared/apiv3.EnrollmentKind */
 export type Apiv3EnrollmentKind = 'application' | 'machine';
+
+/** Go: odea/shared/apiv3.Installation */
+export interface Apiv3Installation {
+  id: number;
+  machine_id: number;
+  machine: string;
+  tool: string;
+  version: string | null;
+  tool_account_id: number | null;
+  capabilities: Untyped;
+  measured_at: string | null;
+  tested_min_version: string | null;
+  tested_max_version: string | null;
+  compat_status: Apiv3CompatStatus;
+  accounts?: Apiv3InstallationAccount[];
+}
+
+/** Go: odea/shared/apiv3.InstallationAccount */
+export interface Apiv3InstallationAccount {
+  tool_account_id: number;
+  models: Untyped;
+  max_slots: number | null;
+  available_slots: number | null;
+  available: boolean | null;
+  status: Apiv3InstallationAccountStatus | null;
+  warm: boolean | null;
+  measured_at: string | null;
+}
+
+/** Go: odea/shared/apiv3.InstallationAccountStatus */
+export type Apiv3InstallationAccountStatus = 'busy' | 'offline' | 'ready';
 
 /** Go: odea/shared/apiv3.InstallationEnrollResponse */
 export interface Apiv3InstallationEnrollResponse {
@@ -502,6 +577,17 @@ export interface Apiv3OnboardingVersions {
   targets: Record<string, Apiv3OnboardingTarget> | null;
 }
 
+/** Go: odea/shared/apiv3.OutOfCreditResponse */
+export interface Apiv3OutOfCreditResponse {
+  recorded: boolean;
+  provider: string;
+  scope: string;
+  window: string;
+  session_id: number | null;
+  auto_switch_on_unavailable: boolean;
+  failover_eligible: boolean;
+}
+
 /** Go: odea/shared/apiv3.PresenceState */
 export type Apiv3PresenceState = 'available' | 'away' | 'busy';
 
@@ -537,11 +623,34 @@ export interface Apiv3PulseTreeNode {
   children?: Apiv3PulseTreeNode[];
 }
 
+/** Go: odea/shared/apiv3.PutToolAccountsResponse */
+export interface Apiv3PutToolAccountsResponse {
+  tool_accounts: Apiv3ToolAccountSaved[] | null;
+}
+
 /** Go: odea/shared/apiv3.QuotaForecastVerdict */
 export type Apiv3QuotaForecastVerdict = 'full' | 'holds' | 'likely_holds' | 'likely_runs_out' | 'runs_out' | 'unknown';
 
 /** Go: odea/shared/apiv3.QuotaReadCode */
 export type Apiv3QuotaReadCode = 'auth_failed' | 'no_endpoint' | 'no_machine' | 'no_recent_rate_limit' | 'rate_limited' | 'read_failed' | 'unmeasured';
+
+/** Go: odea/shared/apiv3.QuotaReliability */
+export type Apiv3QuotaReliability = 'assumed' | 'observed' | 'official';
+
+/** Go: odea/shared/apiv3.QuotaWindow */
+export interface Apiv3QuotaWindow {
+  id: number;
+  tool_account_id: number;
+  scope: string;
+  window: string;
+  window_name: string;
+  utilization: number | null;
+  resets_at: string | null;
+  measured_at: string;
+  source: string;
+  reliability: Apiv3QuotaReliability;
+  machine: string | null;
+}
 
 /** Go: odea/shared/apiv3.RelaunchState */
 export type Apiv3RelaunchState = 'none' | 'parallel' | 'question' | 'restarted';
@@ -591,6 +700,27 @@ export type Apiv3SessionState = 'busy' | 'ended' | 'hibernated' | 'inactive' | '
 /** Go: odea/shared/apiv3.SessionsMetricsResponse */
 export interface Apiv3SessionsMetricsResponse {
   sessions: Apiv3SessionMetricAckEntry[] | null;
+}
+
+/** Go: odea/shared/apiv3.ToolAccountSaved */
+export interface Apiv3ToolAccountSaved {
+  id: number;
+  provider: string;
+  label: string;
+  quotas: Apiv3QuotaWindow[] | null;
+  next_read_at: string | null;
+  error: string | null;
+}
+
+/** Go: odea/shared/apiv3.TurnFailureResponse */
+export interface Apiv3TurnFailureResponse {
+  said: boolean;
+  wait: boolean;
+}
+
+/** Go: odea/shared/apiv3.TurnSuccessResponse */
+export interface Apiv3TurnSuccessResponse {
+  ok: boolean;
 }
 
 /** Go: odea/shared/apiv3.UsageAccountActivity */
@@ -1468,7 +1598,7 @@ export interface CapabilityEntryJSON {
   reason_code: string | null;
   level: DomainCapabilityLevel;
   via?: string;
-  reliability?: DomainQuotaReliability;
+  reliability?: Apiv3QuotaReliability;
   precision?: string;
   modes?: Untyped;
 }
@@ -1493,11 +1623,6 @@ export interface ClaimSecretResponse {
   id: number;
   note: string | null;
   secret: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.commandUsageAcceptedJSON */
-export interface CommandUsageAcceptedJSON {
-  accepted: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.compactRequestJSON */
@@ -1549,15 +1674,6 @@ export interface ConnectorActionsResponseJSON {
   served_version?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.connectorChoicesNestedJSON */
-export interface ConnectorChoicesNestedJSON {
-  tools: Record<string, DomainChoiceState> | null;
-  roots: Record<string, DomainChoiceState> | null;
-  tool_accounts: Record<string, DomainChoiceState> | null;
-  repositories: Record<string, DomainChoiceState> | null;
-  trusted_roots: Record<string, DomainChoiceState> | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.connectorChoicesResponseJSON */
 export interface ConnectorChoicesResponseJSON {
   ok: boolean;
@@ -1569,34 +1685,10 @@ export interface ConnectorChoicesResponseJSON {
   trusted_roots: Record<string, string> | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.connectorConfigResponseJSON */
-export interface ConnectorConfigResponseJSON {
-  machine: string;
-  account: string;
-  version: string;
-  tools: Record<string, DomainChoiceState> | null;
-  roots: Record<string, DomainChoiceState> | null;
-  tool_accounts: Record<string, DomainChoiceState> | null;
-  repositories: Record<string, DomainChoiceState> | null;
-  trusted_roots: Record<string, DomainChoiceState> | null;
-  choices: ConnectorChoicesNestedJSON;
-  folders: string[] | null;
-  installations: InstallationJSON[] | null;
-  publication_key: string;
-  served_version: string;
-  confirmed: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.connectorInstallationsResponseJSON */
-export interface ConnectorInstallationsResponseJSON {
-  installations: InstallationJSON[] | null;
-  items: InstallationJSON[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.connectorQuotasResponseJSON */
 export interface ConnectorQuotasResponseJSON {
-  quotas: QuotaWindowJSON[] | null;
-  items: QuotaWindowJSON[] | null;
+  quotas: Apiv3QuotaWindow[] | null;
+  items: Apiv3QuotaWindow[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.connectorRevokeResponseJSON */
@@ -2460,9 +2552,6 @@ export interface DomainChainRefusal {
 /** Go: odea/server/internal/domain.ChoiceKind */
 export type DomainChoiceKind = 'repository' | 'repository_zdr' | 'root' | 'tool' | 'tool_account' | 'trusted_root';
 
-/** Go: odea/server/internal/domain.ChoiceState */
-export type DomainChoiceState = 'confirmed' | 'excluded';
-
 /** Go: odea/server/internal/domain.ClosedColdEvent */
 export interface DomainClosedColdEvent {
   days: number;
@@ -2535,9 +2624,6 @@ export interface DomainCommandUsageWindow {
   by_command: DomainCommandStats[] | null;
   by_agent: DomainCommandAgentStats[] | null;
 }
-
-/** Go: odea/server/internal/domain.CompatStatus */
-export type DomainCompatStatus = 'supported' | 'unknown' | 'unsupported_older' | 'untested_newer';
 
 /** Go: odea/server/internal/domain.ConductAgentStats */
 export interface DomainConductAgentStats {
@@ -2922,9 +3008,6 @@ export type DomainHumanSecretState = 'available' | 'consumed' | 'destroyed' | 'e
 /** Go: odea/server/internal/domain.IncidentKind */
 export type DomainIncidentKind = 'auto_handoff_suspended' | 'config_drift' | 'empty_turn' | 'health_alert' | 'hook_failure' | 'other' | 'session_stuck' | 'shim_error' | 'wake_failure';
 
-/** Go: odea/server/internal/domain.InstallationAccountStatus */
-export type DomainInstallationAccountStatus = 'busy' | 'offline' | 'ready';
-
 /** Go: odea/server/internal/domain.InviteApprovalAction */
 export type DomainInviteApprovalAction = 'lend_team' | 'thread_only';
 
@@ -3238,9 +3321,6 @@ export interface DomainQuestionReminderEvent {
   remind_at?: string;
   request_id?: number;
 }
-
-/** Go: odea/server/internal/domain.QuotaReliability */
-export type DomainQuotaReliability = 'assumed' | 'observed' | 'official';
 
 /** Go: odea/server/internal/domain.QuotaUnit */
 export type DomainQuotaUnit = 'amount' | 'percent';
@@ -4590,34 +4670,6 @@ export interface IncidentsListJSON {
   incidents: DomainConnectorIncident[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.installationAccountJSON */
-export interface InstallationAccountJSON {
-  tool_account_id: number;
-  models: Untyped;
-  max_slots: number | null;
-  available_slots: number | null;
-  available: boolean | null;
-  status: DomainInstallationAccountStatus | null;
-  warm: boolean | null;
-  measured_at: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.installationJSON */
-export interface InstallationJSON {
-  id: number;
-  machine_id: number;
-  machine: string;
-  tool: string;
-  version: string | null;
-  tool_account_id: number | null;
-  capabilities: Untyped;
-  measured_at: string | null;
-  tested_min_version: string | null;
-  tested_max_version: string | null;
-  compat_status: DomainCompatStatus;
-  accounts?: InstallationAccountJSON[];
-}
-
 /** Go: odea/server/internal/adapters/httpapi.inventoryAccountJSON */
 export interface InventoryAccountJSON {
   provider: string;
@@ -5088,7 +5140,7 @@ export interface MachineChoiceItem {
   key: string;
   kind: DomainChoiceKind;
   machine: string;
-  state: DomainChoiceState;
+  state: Apiv3ChoiceState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.machineChoiceJSON */
@@ -5096,7 +5148,7 @@ export interface MachineChoiceJSON {
   machine: string;
   kind: DomainChoiceKind;
   key: string;
-  state: DomainChoiceState;
+  state: Apiv3ChoiceState;
   decided_at: string;
 }
 
@@ -5708,17 +5760,6 @@ export interface OrgRenamedJSON {
   name: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.outOfCreditResponseJSON */
-export interface OutOfCreditResponseJSON {
-  recorded: boolean;
-  provider: string;
-  scope: string;
-  window: string;
-  session_id: number | null;
-  auto_switch_on_unavailable: boolean;
-  failover_eligible: boolean;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.overviewAliasJSON */
 export interface OverviewAliasJSON {
   machine: string;
@@ -6300,11 +6341,6 @@ export interface PutPermissionResponseJSON {
   state: DomainPermissionRequestState;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.putToolAccountsResponseJSON */
-export interface PutToolAccountsResponseJSON {
-  tool_accounts: ToolAccountSavedJSON[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.putToolConnectionsResponseJSON */
 export interface PutToolConnectionsResponseJSON {
   ok: boolean;
@@ -6359,21 +6395,6 @@ export interface QuestionWithdrawalJSON {
   reason: string;
   withdrawn_at: string;
   withdrawn_by: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.quotaWindowJSON */
-export interface QuotaWindowJSON {
-  id: number;
-  tool_account_id: number;
-  scope: string;
-  window: string;
-  window_name: string;
-  utilization: number | null;
-  resets_at: string | null;
-  measured_at: string;
-  source: string;
-  reliability: DomainQuotaReliability;
-  machine: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.reactionGroupJSON */
@@ -7564,16 +7585,6 @@ export interface ToolAccountMarksResponse {
   zdr: DomainZDRMark;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.toolAccountSavedJSON */
-export interface ToolAccountSavedJSON {
-  id: number;
-  provider: string;
-  label: string;
-  quotas: QuotaWindowJSON[] | null;
-  next_read_at: string | null;
-  error: string | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.toolAccountScopeJSON */
 export interface ToolAccountScopeJSON {
   filling: number | null;
@@ -7602,9 +7613,9 @@ export interface ToolAccountViewJSON {
   idle_sessions: number;
   scopes: Record<string, ToolAccountScopeJSON> | null;
   state: DomainAccountCreditState;
-  windows: QuotaWindowJSON[] | null;
-  quotas: QuotaWindowJSON[] | null;
-  installations: InstallationJSON[] | null;
+  windows: Apiv3QuotaWindow[] | null;
+  quotas: Apiv3QuotaWindow[] | null;
+  installations: Apiv3Installation[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.toolAccountWeightResponse */
@@ -7625,17 +7636,6 @@ export interface ToolConnectionSavedJSON {
   source: string | null;
   pending: number | null;
   updated_at: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.turnFailureResponseJSON */
-export interface TurnFailureResponseJSON {
-  said: boolean;
-  wait: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.turnSuccessResponseJSON */
-export interface TurnSuccessResponseJSON {
-  ok: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiActivityEntry */
@@ -8630,7 +8630,7 @@ export interface UiQuotaWindowItem {
   resets_at: string | null;
   measured_at: string;
   source: string;
-  reliability: DomainQuotaReliability;
+  reliability: Apiv3QuotaReliability;
   machine: string;
 }
 
@@ -9331,7 +9331,7 @@ export interface Routes {
   'GET /api/v3/breadcrumbs': BreadcrumbsPageResponse;
   'GET /api/v3/capabilities': AppServerCapabilities;
   'GET /api/v3/connector/actions': ConnectorActionsResponseJSON;
-  'GET /api/v3/connector/config': ConnectorConfigResponseJSON;
+  'GET /api/v3/connector/config': Apiv3ConnectorConfigResponse;
   'GET /api/v3/connector/folders': Apiv3ConnectorFoldersResponse;
   'GET /api/v3/connector/incidents': IncidentsListJSON;
   'GET /api/v3/connector/permissions/{id}/answer': PermissionAnswerResponseJSON;
@@ -9494,16 +9494,16 @@ export interface Routes {
   'POST /api/v3/connector/acks': ConnectorAcksResponseJSON;
   'POST /api/v3/connector/actions/{action_id}/result': ConnectorActionResultResponseJSON;
   'POST /api/v3/connector/incidents': IncidentsAcceptedJSON;
-  'POST /api/v3/connector/out-of-credit': OutOfCreditResponseJSON;
+  'POST /api/v3/connector/out-of-credit': Apiv3OutOfCreditResponse;
   'POST /api/v3/connector/reconnect/{id}': ReconnectStepResponseJSON;
   'POST /api/v3/connector/revoke': ConnectorRevokeResponseJSON;
   'POST /api/v3/connector/rotation': RotationResponseJSON;
   'POST /api/v3/connector/sessions/{session_id}/delivery': ClaimDeliveryResponseJSON;
   'POST /api/v3/connector/sessions/{session_id}/pending': PendingLineResponseJSON;
   'POST /api/v3/connector/sessions/{session_id}/pending/{line_id}/delivered': PendingDeliveredResponseJSON;
-  'POST /api/v3/connector/turn-failures': TurnFailureResponseJSON;
-  'POST /api/v3/connector/turn-success': TurnSuccessResponseJSON;
-  'POST /api/v3/connector/usage': CommandUsageAcceptedJSON;
+  'POST /api/v3/connector/turn-failures': Apiv3TurnFailureResponse;
+  'POST /api/v3/connector/turn-success': Apiv3TurnSuccessResponse;
+  'POST /api/v3/connector/usage': Apiv3CommandUsageAcceptedResponse;
   'POST /api/v3/connector/wait': ConnectorWaitResponseJSON;
   'POST /api/v3/enroll': Apiv3EnrollResponse;
   'POST /api/v3/enroll/installation': Apiv3InstallationEnrollResponse;
@@ -9744,12 +9744,12 @@ export interface Routes {
   'POST /api/v3/ui/tool-accounts/{account_id}/weight': ToolAccountWeightResponse;
   'PUT /api/v3/connector/activity': Apiv3ConnectorActivityResponse;
   'PUT /api/v3/connector/choices': ConnectorChoicesResponseJSON;
-  'PUT /api/v3/connector/installations': ConnectorInstallationsResponseJSON;
+  'PUT /api/v3/connector/installations': Apiv3ConnectorInstallationsResponse;
   'PUT /api/v3/connector/permissions': PutPermissionResponseJSON;
   'PUT /api/v3/connector/quotas': ConnectorQuotasResponseJSON;
   'PUT /api/v3/connector/sessions/metrics': Apiv3SessionsMetricsResponse;
   'PUT /api/v3/connector/sessions/{session_id}/welcome': ServedWelcomeResponseJSON;
-  'PUT /api/v3/connector/tool-accounts': PutToolAccountsResponseJSON;
+  'PUT /api/v3/connector/tool-accounts': Apiv3PutToolAccountsResponse;
   'PUT /api/v3/connector/tool-connections': PutToolConnectionsResponseJSON;
   'PUT /api/v3/me/display': UiDisplayResponse;
   'PUT /api/v3/projects/{repo_id}/presences/{machine}': ProjectViewJSON;

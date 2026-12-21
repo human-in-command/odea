@@ -10,7 +10,7 @@
  * shared context object.
  */
 
-import { noticeText, tp } from './i18n-pure.js';
+import { noticeText, tp } from './i18n/i18n-pure.js';
 import { api, clear, h, hasRepo, HUMAN_TYPE, doSessionName, toolName } from './core.js';
 import { formatAgentAddress } from './agent-address-pure.js';
 import { working } from './activity.js';

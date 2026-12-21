@@ -7,7 +7,7 @@ import {
   DEFAULT_DURATION, DEFAULT_PERMISSION, DURATIONS, PERMISSIONS,
   actionsList, stateLabel, datesLine, validName, normalizePermissions, permissionLabel,
 } from '../../web/js/gateway-pure.js';
-import { setAppLanguage } from '../../web/js/i18n-pure.js';
+import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 const f = (iso) => iso.slice(0, 10);
 

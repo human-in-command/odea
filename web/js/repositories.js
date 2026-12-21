@@ -15,7 +15,7 @@
  */
 
 import { $, api, clear, errorBox, h } from './core.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { spacePills, nextProjectSpaces, contextLabels, projectSpaceLabel, unfilteredPath } from './context-filter-pure.js';
 import { refreshSpaces } from './context-filter.js';
 import {

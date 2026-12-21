@@ -5,7 +5,7 @@
  */
 
 /** @template {keyof import('../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../tests/front/types/api.generated.js').Reply<R>} Reply */
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { api, clear, h } from './core.js';
 import { machineForRepo } from './machines-pure.js';
 

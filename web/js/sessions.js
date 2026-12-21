@@ -18,7 +18,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { $, api, afterAction, appendAll, modelLabel, clear, errorBox, h, navigate, doSessionName,
   toolName } from './core.js';
 import { choiceChips, createFilterBar } from './filter-bar.js';

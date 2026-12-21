@@ -11,7 +11,7 @@ import { pageCategory, archivePath, audiencePath, pinPath, detachPath, listPath,
 import { recordPinDocument, recordStateDocument } from './documents.js';
 import { layerPath } from './documents-screen-pure.js';
 import { doneForm } from './decks-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { documentFeedbackPath, pastLabel } from './decks-pure.js';
 import { IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
 

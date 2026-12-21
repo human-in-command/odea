@@ -6,7 +6,7 @@
  * ...}`, or null to leave the line to the neutral rendering (the server's text). Pure.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { actorName, readableName } from './events-shared-pure.js';
 
 /**

@@ -41,7 +41,7 @@
  */
 
 import { mentionText as autoHandoffMention } from './auto-handoff-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 /** @param {HandoffEventData} d @param {(name: string) => string} readableName @returns {string} */
 function handoffReasonSuffix(d, readableName) {

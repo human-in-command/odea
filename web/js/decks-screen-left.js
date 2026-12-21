@@ -7,7 +7,7 @@
 
 import { clear, h } from './core.js';
 import { summary, blockChoices, statusClass, depositMove, isHeader, isSection, isLiveSection, filterId, accountLabel, remarksLabel, blockSign } from './decks-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { proposalsLabel, openOnesOf } from './decks-pure.js';
 import { ic, shortName } from './decks-screen-shared.js';
 

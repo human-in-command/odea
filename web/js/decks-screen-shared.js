@@ -4,7 +4,7 @@
  */
 
 import { authorName } from './messages.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { drafts, isSection, isLiveSection, headerTitle, readingTitle, cardTitle } from './decks-pure.js';
 
 export const REREAD_MS = 8000;

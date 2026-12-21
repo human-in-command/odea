@@ -1,0 +1,52 @@
+package main
+
+import (
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+
+	"odea/connector/internal/api"
+	"odea/connector/internal/cmdusage"
+	"odea/connector/internal/connector"
+	"odea/connector/internal/machine"
+	"odea/connector/internal/pyjson"
+)
+
+type usageRoundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f usageRoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestCommandUsageAcceptedDecodeTolerance(t *testing.T) {
+	resp, ok := decodeCommandUsageAccepted([]byte(`{"accepted":3,"extra":true}`))
+	if !ok || resp.Accepted != 3 {
+		t.Fatalf("decodeCommandUsageAccepted = (%+v, %v)", resp, ok)
+	}
+	if _, ok := decodeCommandUsageAccepted(nil); ok {
+		t.Fatal("expected false on empty payload")
+	}
+	if _, ok := decodeCommandUsageAccepted([]byte(`{"accepted":"bad"}`)); ok {
+		t.Fatal("expected false on invalid type")
+	}
+
+	before := api.Transport
+	tr := &http.Transport{}
+	tr.RegisterProtocol("memory", usageRoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v3/connector/usage" {
+			t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": []string{"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(`{"accepted":1}`)),
+		}, nil
+	}))
+	api.Transport = tr
+	defer func() { api.Transport = before }()
+
+	c := connector.New(pyjson.O("url", "memory://odea.invalid"), "tok", machine.LocalePath(), func(string) {})
+	col := newUsageCollector(c)
+	if err := col.Send([]cmdusage.Total{{Session: 1, Command: "threads", Outcome: "ok", Uses: 1}}); err != nil {
+		t.Fatalf("newUsageCollector Send: %v", err)
+	}
+}

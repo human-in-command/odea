@@ -66,6 +66,9 @@ type stubUIRepo struct {
 func (s *stubUIRepo) GetForYou(context.Context, int64, bool, time.Time) (ports.UIForYouData, error) {
 	return s.forYou, nil
 }
+func (s *stubUIRepo) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (ports.UIForYouData, error) {
+	return s.forYou, nil
+}
 
 func TestAdminListEnrollmentsHidesExpired(t *testing.T) {
 	t.Parallel()

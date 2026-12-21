@@ -83,6 +83,9 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 		if out.Text != want {
 			t.Errorf("pulse tree output:\ngot:\n%s\n\nwant:\n%s", out.Text, want)
 		}
+		if out.Raw != payload {
+			t.Errorf("expected raw payload to be preserved for --json")
+		}
 	})
 
 	t.Run("empty trees returns nobody", func(t *testing.T) {

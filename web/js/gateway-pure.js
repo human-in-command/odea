@@ -18,7 +18,7 @@
  * @typedef {(iso: string|null|undefined) => string} GatewayDateFmt
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 export const DURATIONS = [
   { h: 1, get libelle() { return tp('pass.dur_1h'); } },
   { h: 4, get libelle() { return tp('pass.dur_4h'); } },

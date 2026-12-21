@@ -2,9 +2,14 @@ package installation
 
 import (
 	"encoding/json"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
+
+	"odea/connector/internal/api"
+	"odea/connector/internal/pyjson"
 )
 
 func unmarshalMap(t *testing.T, raw []byte) map[string]any {
@@ -266,6 +271,86 @@ func TestVerificationRawDecodeTolerance(t *testing.T) {
 			if v.State != tc.wantState || v.Machine != tc.wantMachine || v.Bound != tc.wantBound || v.Merged != tc.wantMerged || !strings.Contains(v.Message, tc.wantSubstr) {
 				t.Fatalf("got %+v, want state=%q machine=%q bound=%q merged=%q substr=%q",
 					v, tc.wantState, tc.wantMachine, tc.wantBound, tc.wantMerged, tc.wantSubstr)
+			}
+		})
+	}
+}
+
+type configRoundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f configRoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestTokenAccountDecodeTolerance(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		raw    string
+		want   string
+	}{
+		{
+			name:   "canonical_with_extra_fields",
+			status: http.StatusOK,
+			raw:    `{"machine":"sentinel","account":"alice","version":"3","extra":true}`,
+			want:   "alice",
+		},
+		{
+			name:   "absent_account",
+			status: http.StatusOK,
+			raw:    `{"machine":"sentinel"}`,
+			want:   "",
+		},
+		{
+			name:   "null_account",
+			status: http.StatusOK,
+			raw:    `{"machine":"sentinel","account":null}`,
+			want:   "",
+		},
+		{
+			name:   "wrong_type_account_falls_back",
+			status: http.StatusOK,
+			raw:    `{"machine":"sentinel","account":123}`,
+			want:   "",
+		},
+		{
+			name:   "http_error_returns_empty",
+			status: http.StatusUnauthorized,
+			raw:    `{"error":"unauthorized","why":"bad token","what_to_do":"re-enroll"}`,
+			want:   "",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.status == http.StatusOK {
+				v, err := pyjson.Load([]byte(tc.raw))
+				if err != nil {
+					t.Fatal(err)
+				}
+				o := pyjson.Obj(v)
+				oldGot := decodeTokenAccount(nil, o)
+				newGot := decodeTokenAccount([]byte(tc.raw), o)
+				if newGot != oldGot || newGot != tc.want {
+					t.Fatalf("decodeTokenAccount: new=%q old=%q want=%q", newGot, oldGot, tc.want)
+				}
+			}
+
+			before := api.Transport
+			tr := &http.Transport{}
+			tr.RegisterProtocol("memory", configRoundTripFunc(func(r *http.Request) (*http.Response, error) {
+				if r.Method != http.MethodGet || r.URL.Path != "/api/v3/connector/config" {
+					t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+				}
+				return &http.Response{
+					StatusCode: tc.status,
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+					Body:       io.NopCloser(strings.NewReader(tc.raw)),
+				}, nil
+			}))
+			api.Transport = tr
+			got := TokenAccount("memory://odea.invalid", "tok")
+			api.Transport = before
+			if got != tc.want {
+				t.Fatalf("TokenAccount = %q, want %q", got, tc.want)
 			}
 		})
 	}

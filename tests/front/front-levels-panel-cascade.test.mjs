@@ -14,7 +14,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { buildLevelsCascade, groupCandidatesByProvider } from '../../web/js/levels-cascade-pure.js';
-import { DICT, setAppLanguage } from '../../web/js/i18n-pure.js';
+import { DICT, setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');

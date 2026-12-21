@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { eventRendering } from '../../web/js/events-pure.js';
-import { setAppLanguage } from '../../web/js/i18n-pure.js';
+import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 const cases = JSON.parse(readFileSync(new URL('./fixtures/typed-rows.json', import.meta.url), 'utf8'));
 const expected = JSON.parse(readFileSync(new URL('./fixtures/typed-rows-expected.json', import.meta.url), 'utf8'));

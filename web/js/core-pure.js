@@ -21,7 +21,7 @@
  * as a missed tick: the next one starts again, instead of trailing behind a connection that
  * no longer answers.
  */
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { formatDateTime } from './formats-pure.js';
 import { pollZoneOf } from './screens-pure.js';
 

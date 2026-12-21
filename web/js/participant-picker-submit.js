@@ -10,7 +10,7 @@
  * shared context object.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { formatApiError } from './core-pure.js';
 import { api, clear, errorBox, h } from './core.js';
 import { approvalRequested, creationModel, missingRefusal } from './machines-pure.js';

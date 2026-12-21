@@ -87,11 +87,14 @@ func (s *ContentService) ListDeckToReviewCounts(ctx context.Context, deckIDs []i
 }
 
 func collectAddedDeckBlocks(
-	refs []ports.DeckBlockAuthorRef,
+	refs []ports.DeckNewsRef,
 	selfIDs map[int64]struct{},
 ) map[int64]map[int64]struct{} {
 	addedByDeck := make(map[int64]map[int64]struct{})
 	for _, ref := range refs {
+		if ref.Kind != ports.DeckNewsAdd {
+			continue
+		}
 		if _, isSelf := selfIDs[ref.ActorAgentID]; isSelf {
 			continue
 		}
@@ -106,12 +109,15 @@ func collectAddedDeckBlocks(
 }
 
 func collectModifiedDeckBlocks(
-	refs []ports.DeckBlockAuthorRef,
+	refs []ports.DeckNewsRef,
 	selfIDs map[int64]struct{},
 	addedByDeck map[int64]map[int64]struct{},
 ) map[int64]map[int64]struct{} {
 	modifiedByDeck := make(map[int64]map[int64]struct{})
 	for _, ref := range refs {
+		if ref.Kind != ports.DeckNewsMod {
+			continue
+		}
 		if _, isSelf := selfIDs[ref.ActorAgentID]; isSelf {
 			continue
 		}
@@ -132,11 +138,14 @@ func collectModifiedDeckBlocks(
 
 func accumulateDeckRemarkNews(
 	out map[int64]UIDeckNews,
-	refs []ports.DeckRemarkNewsRef,
+	refs []ports.DeckNewsRef,
 	selfIDs map[int64]struct{},
 ) {
 	for _, ref := range refs {
-		if _, isSelf := selfIDs[ref.ByAgent]; isSelf {
+		if ref.Kind != ports.DeckNewsRemark {
+			continue
+		}
+		if _, isSelf := selfIDs[ref.ActorAgentID]; isSelf {
 			continue
 		}
 		n := out[ref.DeckID]
@@ -160,17 +169,12 @@ func (s *ContentService) LoadDeckNewsBulk(
 	if len(deckIDs) == 0 {
 		return out, nil
 	}
-	addedRefs, err := s.repo.ListAddedDeckBlockRefs(ctx, userID, deckIDs)
+	refs, err := s.repo.ListDeckNewsRefs(ctx, userID, deckIDs)
 	if err != nil {
 		return nil, err
 	}
-	addedByDeck := collectAddedDeckBlocks(addedRefs, selfIDs)
-
-	modifiedRefs, err := s.repo.ListModifiedDeckVersionRefs(ctx, userID, deckIDs)
-	if err != nil {
-		return nil, err
-	}
-	modifiedByDeck := collectModifiedDeckBlocks(modifiedRefs, selfIDs, addedByDeck)
+	addedByDeck := collectAddedDeckBlocks(refs, selfIDs)
+	modifiedByDeck := collectModifiedDeckBlocks(refs, selfIDs, addedByDeck)
 
 	for deckID, set := range addedByDeck {
 		n := out[deckID]
@@ -183,11 +187,7 @@ func (s *ContentService) LoadDeckNewsBulk(
 		out[deckID] = n
 	}
 
-	remarkRefs, err := s.repo.ListNewDeckRemarkRefs(ctx, userID, deckIDs)
-	if err != nil {
-		return nil, err
-	}
-	accumulateDeckRemarkNews(out, remarkRefs, selfIDs)
+	accumulateDeckRemarkNews(out, refs, selfIDs)
 	return out, nil
 }
 

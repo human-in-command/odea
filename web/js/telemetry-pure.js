@@ -7,7 +7,7 @@
  * 100% pure (zero DOM, zero network), tested by tests/front/telemetrie-345.test.mjs.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 export const LONGTASK_THRESHOLD_MS = 60;
 const LOOP_FREEZE_THRESHOLD_MS = 120;

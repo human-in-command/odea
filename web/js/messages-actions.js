@@ -13,7 +13,7 @@ import { bindMenu, fillMenuItems } from './menu.js';
 import { noCarrierText } from './attachments-pure.js';
 import { CAUSE_MAX, eraseBody, erasePath, eraseRefusal, eraseText, erasureCause, hiddenLabel,
   hidePath, hiderName } from './documents-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { textToCopy } from './markdown-pure.js';
 import { canQuickReply } from './quote-pure.js';
 import { openPalette } from './reactions.js';

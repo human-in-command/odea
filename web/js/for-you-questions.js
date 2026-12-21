@@ -19,14 +19,14 @@ import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, mark
 import { classifyThreads } from './thread-sections-pure.js';
 import { openNewThread } from './participants.js';
 import { refNodes, rememberRefs, renderText } from './messages.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { compareKeys, threadSignature, RESTARTS, questionAuthor as questionCardAuthor,
   readableExcerpt, forYouThreadWorking, forYouThreadBackgroundJob,
   forYouThreadTakesPart } from './for-you-pure.js';
 import { threadHasWorking, threadWorkingState, threadHasBackgroundJob, threadBackgroundJobState } from './activity.js';
 import { workingDiamondLabel, backgroundJobLabel } from './activity-pure.js';
 import { forYouPill } from './wakeups-display.js';
-import { t } from './i18n.js';
+import { t } from './i18n/i18n.js';
 import { stickAfterThreadResponse, pendingQuestionBelow } from './question-bubble-pure.js';
 import {
   ptState, ptReadDraft, ptEraseDraft, ptSave, ptKey, ptRemaining, updateForYouBadge,

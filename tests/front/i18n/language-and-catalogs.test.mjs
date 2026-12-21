@@ -5,10 +5,10 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
-const I = await import(STATIC + 'js/i18n-pure.js');
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+const I = await import(STATIC + 'js/i18n/i18n-pure.js');
 
-test('normaliserLangue reconnaît fr/en et variantes régionales', () => {
+test('normalizeLanguage recognizes fr/en and regional variants', () => {
   assert.equal(I.normalizeLanguage('fr'), 'fr');
   assert.equal(I.normalizeLanguage('fr-FR'), 'fr');
   assert.equal(I.normalizeLanguage('EN_US'), 'en');
@@ -16,7 +16,7 @@ test('normaliserLangue reconnaît fr/en et variantes régionales', () => {
   assert.equal(I.normalizeLanguage(null), null);
 });
 
-test('langueEffective respecte la priorité : choix local > serveur fr > navigateur > serveur/en', () => {
+test('effectiveLanguage respects priority: local choice > server fr > browser > server/en', () => {
   assert.equal(I.effectiveLanguage('en', 'fr-FR', 'fr'), 'en');
   assert.equal(I.effectiveLanguage('fr', 'en-US', 'en'), 'fr');
   // Original instance (serverLang=fr) stays FR by default
@@ -28,7 +28,7 @@ test('langueEffective respecte la priorité : choix local > serveur fr > navigat
   assert.equal(I.effectiveLanguage(null, 'de-DE', null), 'en');
 });
 
-test('parité stricte des clés entre DICT.fr et DICT.en', () => {
+test('strict key parity between DICT.fr and DICT.en', () => {
   const fr = Object.keys(I.DICT.fr).sort();
   const en = Object.keys(I.DICT.en).sort();
   assert.deepEqual(en, fr);
@@ -41,7 +41,7 @@ test('parité stricte des clés entre DICT.fr et DICT.en', () => {
   for (const k of fr) assert.equal(vars(I.DICT.en[k]), vars(I.DICT.fr[k]), `variables différentes : ${k}`);
 });
 
-test('toute clé littérale passée à t, tr, tp, tn existe dans les deux catalogues', async () => {
+test('every literal key passed to t, tr, tp, tn exists in both catalogs', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
   const walkJs = (dir, prefix = '') => {
     const out = [];
@@ -173,14 +173,14 @@ test('quota ribbon technical cause labels exist in French and English', () => {
   }
 });
 
-test('traduire interpole les variables et retombe proprement', () => {
+test('translate interpolates variables and falls back cleanly', () => {
   assert.equal(I.translate('en', 'nav.pourtoi'), 'For you');
   assert.equal(I.translate('fr', 'nav.pourtoi'), 'Pour toi');
   assert.equal(I.translate('en', 'lock.try_again', { temps: '4:30' }), 'Too many attempts: retry in 4:30.');
   assert.equal(I.translate('en', 'cle.inconnue'), 'cle.inconnue');
 });
 
-test('lireLangue / ecrireLangue ne jettent jamais sur un stockage absent', () => {
+test('readLanguage / writeLanguage never throw on missing storage', () => {
   assert.equal(I.readLanguage(null), null);
   assert.equal(I.writeLanguage(null, 'en'), false);
   const map = new Map();
@@ -191,7 +191,7 @@ test('lireLangue / ecrireLangue ne jettent jamais sur un stockage absent', () =>
   assert.equal(I.readLanguage(store), null);
 });
 
-test('couverture EN complète des 5 écrans vitrine (zéro libellé FR résiduel)', async () => {
+test('complete EN coverage of the 5 showcase screens (zero residual FR labels)', async () => {
   const { readFileSync } = await import('node:fs');
   // 1. All the critical keys of the 5 views are translated into English (distinct from FR)
   const clesCritiques = [
@@ -323,7 +323,7 @@ test('noticeText writes every server notice code in French and in English, and f
 });
 
 test('the notice codes are exactly the closed list of the server domain', () => {
-  const go = readFileSync(fileURLToPath(new URL('../../server/internal/domain/notice_codes.go', import.meta.url)), 'utf8');
+  const go = readFileSync(fileURLToPath(new URL('../../../server/internal/domain/notice_codes.go', import.meta.url)), 'utf8');
   const declared = [...go.matchAll(/NoticeCode = "([a-z_]+)"/g)].map((m) => m[1]);
   assert.deepEqual([...I.NOTICE_CODES].sort(), declared.sort());
   assert.deepEqual([...I.NOTICE_CODES].sort(), Object.keys(NOTICE_SENTENCES).sort());
@@ -331,7 +331,7 @@ test('the notice codes are exactly the closed list of the server domain', () => 
 
 test('the tables recognizing server sentences are gone', () => {
   assert.equal(I.localizeServerText, undefined);
-  const source = readFileSync(fileURLToPath(new URL('../../web/js/i18n-pure.js', import.meta.url)), 'utf8');
+  const source = readFileSync(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)), 'utf8');
   assert.equal(source.includes('SERVER_TEXT_KEYS'), false);
   assert.equal(source.includes('SERVER_TEXT_PATTERNS'), false);
 });
@@ -436,7 +436,7 @@ test('formatApiError localizes 409 session_ended in FR and EN without leaking CL
   }
 });
 
-test('un compteur à zéro ne dit jamais « 1 » (écrans qui disent vrai, #1039)', () => {
+test('a zero counter never says "1" (truthful screens, #1039)', () => {
   const prev = I.currentAppLanguage();
   try {
     I.setAppLanguage('fr');

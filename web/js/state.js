@@ -6,7 +6,7 @@
 
 import { touchedField } from './core-pure.js';
 import { formatHourMinute } from './formats-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 export const POLL_MS = 20000;
 

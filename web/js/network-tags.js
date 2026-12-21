@@ -24,7 +24,7 @@ import { modelPill } from './model-pure.js';
 import { paletteScene } from './network-palette.js';
 import { passes } from './network-sieve.js';
 import { repoG5 } from './network-g5-facts.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { withSomeoneElse } from './network-g5-pure.js';
 
 /**

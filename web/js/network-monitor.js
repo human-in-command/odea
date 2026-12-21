@@ -8,12 +8,12 @@
  * `network-scene.js` or `network-panels.js`.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import {
   $, sessionAddress, ageS, ago, agoView, appendAll, clear, SESSION_STATE, sessionState,
   fmtHM, h, lifeAgeS, now, doSessionName, parse, textPresence,
 } from './core.js';
-import { t as tr } from './i18n.js';
+import { t as tr } from './i18n/i18n.js';
 import { formatAgentAddress } from './agent-address-pure.js';
 import { networkWakeupPictogram } from './wakeups-display.js';
 import { dateOrTime } from './wakeups-display-pure.js';

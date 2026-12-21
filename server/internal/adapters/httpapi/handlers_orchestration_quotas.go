@@ -8,11 +8,12 @@ import (
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 type connectorQuotasResponseJSON struct {
-	Quotas []quotaWindowJSON `json:"quotas"`
-	Items  []quotaWindowJSON `json:"items"`
+	Quotas []apiv3.QuotaWindow `json:"quotas"`
+	Items  []apiv3.QuotaWindow `json:"items"`
 }
 
 func (rt *Router) handlePutConnectorQuotas(w http.ResponseWriter, r *http.Request) {
@@ -70,21 +71,11 @@ func (rt *Router) handlePutConnectorQuotas(w http.ResponseWriter, r *http.Reques
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	out := make([]quotaWindowJSON, 0, len(saved))
+	out := make([]apiv3.QuotaWindow, 0, len(saved))
 	for _, qw := range saved {
 		out = append(out, quotaWindowToJSON(qw))
 	}
 	WriteJSON(w, http.StatusOK, connectorQuotasResponseJSON{Quotas: out, Items: out})
-}
-
-type outOfCreditResponseJSON struct {
-	Recorded         bool   `json:"recorded"`
-	Provider         string `json:"provider"`
-	Scope            string `json:"scope"`
-	Window           string `json:"window"`
-	SessionID        *int64 `json:"session_id"`
-	AutoSwitch       bool   `json:"auto_switch_on_unavailable"`
-	FailoverEligible bool   `json:"failover_eligible"`
 }
 
 func (rt *Router) handlePostConnectorOutOfCredit(w http.ResponseWriter, r *http.Request) {
@@ -125,7 +116,7 @@ func (rt *Router) handlePostConnectorOutOfCredit(w http.ResponseWriter, r *http.
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, outOfCreditResponseJSON{
+	WriteJSON(w, http.StatusOK, apiv3.OutOfCreditResponse{
 		Recorded:         res.Recorded,
 		Provider:         res.Provider,
 		Scope:            res.Scope,
@@ -134,17 +125,6 @@ func (rt *Router) handlePostConnectorOutOfCredit(w http.ResponseWriter, r *http.
 		AutoSwitch:       res.AutoSwitchEnabled,
 		FailoverEligible: res.FailoverEligible,
 	})
-}
-
-type turnFailureResponseJSON struct {
-	// Whether a line was written in a thread
-	Said bool `json:"said"`
-	// The session had worked, report again if its wake-ups fail too
-	Wait bool `json:"wait"`
-}
-
-type turnSuccessResponseJSON struct {
-	OK bool `json:"ok"`
 }
 
 func (rt *Router) handlePostConnectorTurnFailure(w http.ResponseWriter, r *http.Request) {
@@ -168,7 +148,7 @@ func (rt *Router) handlePostConnectorTurnFailure(w http.ResponseWriter, r *http.
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, turnFailureResponseJSON{Said: res.Said, Wait: res.Wait})
+	WriteJSON(w, http.StatusOK, apiv3.TurnFailureResponse{Said: res.Said, Wait: res.Wait})
 }
 
 // handlePostConnectorTurnSuccess: a turn really succeeded — the only report
@@ -186,7 +166,7 @@ func (rt *Router) handlePostConnectorTurnSuccess(w http.ResponseWriter, r *http.
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, turnSuccessResponseJSON{OK: true})
+	WriteJSON(w, http.StatusOK, apiv3.TurnSuccessResponse{OK: true})
 }
 
 type modelSelectionCandidateJSON struct {
@@ -424,19 +404,6 @@ func (rt *Router) handleListUIToolAccounts(w http.ResponseWriter, r *http.Reques
 	timer.mark("write_json")
 }
 
-type toolAccountSavedJSON struct {
-	ID         int64             `json:"id"`
-	Provider   string            `json:"provider"`
-	Label      string            `json:"label"`
-	Quotas     []quotaWindowJSON `json:"quotas"`
-	NextReadAt *string           `json:"next_read_at"`
-	Error      *string           `json:"error"`
-}
-
-type putToolAccountsResponseJSON struct {
-	ToolAccounts []toolAccountSavedJSON `json:"tool_accounts"`
-}
-
 func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Request) {
 	actor, ok := rt.requireConnectorMachine(w, r)
 	if !ok {
@@ -535,13 +502,13 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	resp := make([]toolAccountSavedJSON, 0, len(saved))
+	resp := make([]apiv3.ToolAccountSaved, 0, len(saved))
 	for _, s := range saved {
-		qs := make([]quotaWindowJSON, 0, len(s.Quotas))
+		qs := make([]apiv3.QuotaWindow, 0, len(s.Quotas))
 		for _, qw := range s.Quotas {
 			qs = append(qs, quotaWindowToJSON(qw))
 		}
-		resp = append(resp, toolAccountSavedJSON{
+		resp = append(resp, apiv3.ToolAccountSaved{
 			ID:         s.ID,
 			Provider:   s.Provider,
 			Label:      s.Label,
@@ -550,5 +517,5 @@ func (rt *Router) handleConnectorToolAccounts(w http.ResponseWriter, r *http.Req
 			Error:      nullableStrPtr(s.Error),
 		})
 	}
-	WriteJSON(w, http.StatusOK, putToolAccountsResponseJSON{ToolAccounts: resp})
+	WriteJSON(w, http.StatusOK, apiv3.PutToolAccountsResponse{ToolAccounts: resp})
 }

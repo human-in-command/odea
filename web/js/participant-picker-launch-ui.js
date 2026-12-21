@@ -6,7 +6,7 @@
  */
 
 /** @typedef {ReturnType<typeof modelSelectionRoleCards>[number] & { effort?: string, explication?: string }} LevelCard */
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { appendAll, clear, h } from './core.js';
 import {
   chosenModelLabel, connectedMachines, effortField, extractModelEffort, initialModel, modelCatalog,

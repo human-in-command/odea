@@ -4,12 +4,14 @@ package connector
 // turn fails, and, once per series, that a session can no longer be woken.
 
 import (
+	"encoding/json"
 	"fmt"
 	"sync"
 	"time"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 const (
@@ -128,6 +130,27 @@ func (t *turnTroubles) wait(id string) {
 	}
 }
 
+func decodeTurnSuccessResponse(raw []byte) (apiv3.TurnSuccessResponse, bool) {
+	if len(raw) == 0 {
+		return apiv3.TurnSuccessResponse{}, false
+	}
+	var resp apiv3.TurnSuccessResponse
+	if json.Unmarshal(raw, &resp) != nil {
+		return apiv3.TurnSuccessResponse{}, false
+	}
+	return resp, true
+}
+
+func decodeTurnFailureWait(raw []byte, rep any) bool {
+	if len(raw) > 0 {
+		var resp apiv3.TurnFailureResponse
+		if json.Unmarshal(raw, &resp) == nil {
+			return resp.Wait
+		}
+	}
+	return pyjson.Truthy(pyjson.Obj(rep).Get("wait"))
+}
+
 // NoteTurn: contract.ReportsTurns, for the tool `tool`.
 func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 	id := tool + "|" + r.Key
@@ -141,7 +164,7 @@ func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 		}
 		seqSent := c.turns.beginSuccess(id)
 		go func() {
-			_, err := c.Call("POST", "/api/v3/connector/turn-success",
+			raw, _, err := c.CallRaw("POST", "/api/v3/connector/turn-success",
 				pyjson.O("session_key", r.Key), 5*time.Second, 0)
 			if err != nil {
 				// not marked: the next success reports again
@@ -149,6 +172,7 @@ func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 				c.Journal(fmt.Sprintf("%s: successful turn not reported to Odea (%v)", tool, err))
 				return
 			}
+			_, _ = decodeTurnSuccessResponse(raw)
 			c.turns.endSuccess(id, seqSent, true)
 		}()
 		return
@@ -160,13 +184,13 @@ func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 		body := pyjson.O("session_key", r.Key, "cause", contract.PublicCause(r.Cause),
 			"kind", string(contract.ClassifyFailure(r.Cause)),
 			"sign_in", contract.SignInNeeded(r.Cause), "first_turn", r.First, "gave_up", r.GaveUp)
-		answer, err := c.Call("POST", "/api/v3/connector/turn-failures", body, 5*time.Second, 0)
+		raw, answer, err := c.CallRaw("POST", "/api/v3/connector/turn-failures", body, 5*time.Second, 0)
 		if err != nil {
 			c.turns.unsent(id)
 			c.Journal(fmt.Sprintf("%s: failed turn not reported to Odea (%v)", tool, err))
 			return
 		}
-		if pyjson.Truthy(pyjson.Obj(answer).Get("wait")) {
+		if decodeTurnFailureWait(raw, answer) {
 			c.turns.wait(id)
 		}
 	}
