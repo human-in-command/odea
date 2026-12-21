@@ -329,10 +329,10 @@ func (c *Codex) archiveQuietly(d *Daemon, thread string) {
 
 // Terminate: contract.Terminates — archives the thread. Idempotent for a
 // thread the daemon no longer knows.
-func (c *Codex) Terminate(launched map[string]any) (string, error) {
-	thread, _ := launched["session_key"].(string)
+func (c *Codex) Terminate(target contract.TerminateTarget) (string, error) {
+	thread := target.SessionKey
 	if thread == "" {
-		thread, _ = launched["job"].(string)
+		thread = target.Job
 	}
 	thread = strings.TrimSpace(thread)
 	if !ThreadRe.MatchString(thread) {

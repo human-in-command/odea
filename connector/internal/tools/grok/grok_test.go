@@ -567,7 +567,7 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 	}
 
 	// Terminate blocks further delivery and marks session ended.
-	if _, err := a.Terminate(map[string]any{"job": launched.Job, "session_key": launched.SessionKey}); err != nil {
+	if _, err := a.Terminate(contract.TerminateTarget{Job: launched.Job, SessionKey: launched.SessionKey}); err != nil {
 		t.Fatal(err)
 	}
 	if _, no := a.LocalSession(contract.SessionRef{SessionKey: launched.SessionKey}); no == nil {

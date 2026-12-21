@@ -34,3 +34,26 @@ func TestUnmarshalReadsFormerKeys(t *testing.T) {
 		t.Error("an unreadable file must stay an error")
 	}
 }
+
+func TestUnmarshalPreservesUnknownKeysAndNestedEnv(t *testing.T) {
+	input := `{"cle":"k1","custom_unknown":"keep-me","env":{"cle":"user-cle","binaire":"user-bin"},"nested":{"binaire":"/bin/tool","unknown_nested":42}}`
+	var dst struct {
+		Key    string            `json:"key"`
+		Env    map[string]string `json:"env"`
+		Nested struct {
+			Binary string `json:"binary"`
+		} `json:"nested"`
+	}
+	if err := Unmarshal([]byte(input), &dst); err != nil {
+		t.Fatal(err)
+	}
+	if dst.Key != "k1" {
+		t.Fatalf("key = %q, want k1", dst.Key)
+	}
+	if dst.Env["cle"] != "user-cle" || dst.Env["binaire"] != "user-bin" {
+		t.Fatalf("env keys were renamed: %+v", dst.Env)
+	}
+	if dst.Nested.Binary != "/bin/tool" {
+		t.Fatalf("nested binary = %q, want /bin/tool", dst.Nested.Binary)
+	}
+}

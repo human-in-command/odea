@@ -32,34 +32,48 @@ var userMaps = map[string]bool{"env": true}
 
 // Unmarshal is json.Unmarshal for a state file, former keys included.
 func Unmarshal(data []byte, v any) error {
-	d := json.NewDecoder(bytes.NewReader(data))
-	d.UseNumber()
-	var raw any
-	if err := d.Decode(&raw); err != nil || d.More() {
-		return json.Unmarshal(data, v) // the error of the plain reading
-	}
-	b, err := json.Marshal(current(raw))
-	if err != nil {
+	var raw json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
-	return json.Unmarshal(b, v)
+	return json.Unmarshal(current(raw), v)
 }
 
-func current(v any) any {
-	switch x := v.(type) {
-	case []any:
-		for i := range x {
-			x[i] = current(x[i])
+func current(raw json.RawMessage) json.RawMessage {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return raw
+	}
+	switch trimmed[0] {
+	case '[':
+		var arr []json.RawMessage
+		if err := json.Unmarshal(trimmed, &arr); err != nil {
+			return raw
 		}
-		return x
-	case map[string]any:
-		out := contract.Renamed(x, legacyKeys)
+		for i := range arr {
+			arr[i] = current(arr[i])
+		}
+		b, err := json.Marshal(arr)
+		if err != nil {
+			return raw
+		}
+		return b
+	case '{':
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal(trimmed, &obj); err != nil {
+			return raw
+		}
+		out := contract.RenamedRaw(obj, legacyKeys)
 		for k, y := range out {
 			if !userMaps[k] {
 				out[k] = current(y)
 			}
 		}
-		return out
+		b, err := json.Marshal(out)
+		if err != nil {
+			return raw
+		}
+		return b
 	}
-	return v
+	return raw
 }

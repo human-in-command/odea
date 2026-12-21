@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"odea/connector/internal/contract"
 )
 
 // The end arrives while the job is being removed (between piloter's check and
@@ -26,7 +28,7 @@ func TestRaceEndDuringJobRemoval(t *testing.T) {
 		c := withoutScope(cmd)
 		if len(c) == 3 && c[1] == "rm" && end == "" {
 			// Odea's end action, served during the `claude rm`
-			r, err := b.c.Terminate(map[string]any{"job": bgJob, "binaire": "/x/claude"})
+			r, err := b.c.Terminate(contract.TerminateTarget{Job: bgJob, Binary: "/x/claude"})
 			if err != nil {
 				t.Errorf("Terminer : %v", err)
 			}
@@ -77,7 +79,7 @@ func TestRaceEndDuringLaunch(t *testing.T) {
 	cli.response = func(cmd []string) (int, string) {
 		c := withoutScope(cmd)
 		if len(c) > 2 && c[1] == "--bg" && end == "" {
-			r, err := b.c.Terminate(map[string]any{"job": bgJob, "binaire": "/x/claude"})
+			r, err := b.c.Terminate(contract.TerminateTarget{Job: bgJob, Binary: "/x/claude"})
 			if err != nil {
 				t.Errorf("Terminer : %v", err)
 			}
@@ -119,7 +121,7 @@ func TestTerminateMarksBeforeStop(t *testing.T) {
 		}
 		return 0, ""
 	}
-	if _, err := b.c.Terminate(map[string]any{"job": bgJob, "binaire": "/x/claude"}); err != nil {
+	if _, err := b.c.Terminate(contract.TerminateTarget{Job: bgJob, Binary: "/x/claude"}); err != nil {
 		t.Fatal(err)
 	}
 	if !during {
@@ -132,7 +134,7 @@ func TestTerminateMarksBeforeStop(t *testing.T) {
 		t.Errorf("journal « plus de réveil » : %d fois", n)
 	}
 	// a second end (requested again) does not log again
-	if _, err := b.c.Terminate(map[string]any{"job": bgJob, "binaire": "/x/claude"}); err != nil {
+	if _, err := b.c.Terminate(contract.TerminateTarget{Job: bgJob, Binary: "/x/claude"}); err != nil {
 		t.Fatal(err)
 	}
 	if n := countJournal(b, "ended: no more wake-ups"); n != 1 {

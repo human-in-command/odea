@@ -384,8 +384,8 @@ func launchChoice(t Turn) string {
 }
 
 // Terminate: contract.Terminates — the shared base, under the cursor name.
-func (a *Agent) Terminate(launched map[string]any) (string, error) {
-	return turnspine.Terminate(&a.Core, launched)
+func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
+	return turnspine.Terminate(&a.Core, target)
 }
 
 // attach: Cursor's session_id of the conversation, persisted.

@@ -89,9 +89,9 @@ func (z *ZCode) TerminateCondition(i *contract.Installation) string {
 // Terminate: contract.Terminates (odea/session.terminate). `lancee`: `job`,
 // `session_key`. The session is closed in its engine if it is still alive, the engine
 // cut if it no longer serves ("zero orphan" criterion).
-func (z *ZCode) Terminate(launched map[string]any) (string, error) {
-	job, _ := launched["job"].(string)
-	key, _ := launched["session_key"].(string)
+func (z *ZCode) Terminate(target contract.TerminateTarget) (string, error) {
+	job := target.Job
+	key := target.SessionKey
 	z.lmu.Lock()
 	r := z.launchedList[job]
 	if r == nil {

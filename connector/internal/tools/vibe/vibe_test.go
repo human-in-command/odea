@@ -484,7 +484,7 @@ func TestLaunchResumeContextAndRateLimitLifecycle(t *testing.T) {
 	}
 
 	// Terminate cleanly.
-	msg, err := a.Terminate(map[string]any{"job": launched.Job, "session_key": launched.SessionKey})
+	msg, err := a.Terminate(contract.TerminateTarget{Job: launched.Job, SessionKey: launched.SessionKey})
 	if err != nil || !strings.Contains(msg, "will not resume") {
 		t.Fatalf("terminate: %q %v", msg, err)
 	}

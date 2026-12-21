@@ -12,6 +12,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"odea/connector/internal/contract"
 )
 
 func TestResumePossible(t *testing.T) {
@@ -180,13 +182,13 @@ func TestCloseIfUselessKeepsSiblingInRetryPause(t *testing.T) {
 	rA.nextTry = time.Now().Add(time.Minute)
 	z.lmu.Unlock()
 
-	if _, err := z.Terminate(map[string]any{"job": rB.Job, "session_key": rB.Key}); err != nil {
+	if _, err := z.Terminate(contract.TerminateTarget{Job: rB.Job, SessionKey: rB.Key}); err != nil {
 		t.Fatalf("Terminer(rB) : %v", err)
 	}
 	if fake.closed {
 		t.Fatal("le moteur partagé ne doit pas être coupé tant que rA attend son réessai")
 	}
-	if _, err := z.Terminate(map[string]any{"job": rA.Job, "session_key": rA.Key}); err != nil {
+	if _, err := z.Terminate(contract.TerminateTarget{Job: rA.Job, SessionKey: rA.Key}); err != nil {
 		t.Fatalf("Terminer(rA) : %v", err)
 	}
 	if !fake.closed {

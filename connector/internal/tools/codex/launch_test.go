@@ -156,7 +156,7 @@ func TestLaunchRefusals(t *testing.T) {
 		}
 	}
 	var r *contract.Refusal
-	if _, err := c.Terminate(map[string]any{"session_key": "../x"}); !errors.As(err, &r) {
+	if _, err := c.Terminate(contract.TerminateTarget{SessionKey: "../x"}); !errors.As(err, &r) {
 		t.Fatalf("bad key: %v", err)
 	}
 	if got := c.LaunchCondition(nil); got == "" {

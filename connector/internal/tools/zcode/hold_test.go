@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"odea/connector/internal/config"
+	"odea/connector/internal/contract"
 )
 
 // fakeEngine: answers everything, emits the end of turn on send, counts everything.
@@ -416,7 +417,7 @@ func TestHoldTerminateCutsEngine(t *testing.T) {
 		t.Fatalf("tenir : %s %v", orElse, err)
 	}
 	r.Terminated = true
-	if _, err := z.Terminate(map[string]any{"session_key": r.Key}); err != nil {
+	if _, err := z.Terminate(contract.TerminateTarget{SessionKey: r.Key}); err != nil {
 		t.Fatalf("terminer : %v", err)
 	}
 	if !fake.a("session/close") {

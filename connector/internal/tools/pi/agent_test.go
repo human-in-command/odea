@@ -261,7 +261,7 @@ func TestLaunchTurnAndReadings(t *testing.T) {
 		t.Fatal("turn state must be known")
 	}
 	// terminate: no more turns
-	msg, err := a.Terminate(map[string]any{"job": launched.Job, "session_key": launched.SessionKey})
+	msg, err := a.Terminate(contract.TerminateTarget{Job: launched.Job, SessionKey: launched.SessionKey})
 	if err != nil {
 		t.Fatal(err)
 	}

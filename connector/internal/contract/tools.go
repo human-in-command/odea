@@ -149,9 +149,17 @@ type Launches interface {
 	LaunchCondition(inst *Installation) string
 }
 
-// Terminates: odea/session.terminate. `lancee`: `job`, `binaire`.
+// TerminateTarget identifies a spawned session to terminate.
+type TerminateTarget struct {
+	Job            string
+	Binary         string
+	SessionKey     string
+	WithoutSession bool
+}
+
+// Terminates: odea/session.terminate.
 type Terminates interface {
-	Terminate(launched map[string]any) (string, error)
+	Terminate(target TerminateTarget) (string, error)
 	TerminateCondition(inst *Installation) string
 }
 
