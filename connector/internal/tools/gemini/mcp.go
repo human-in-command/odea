@@ -53,7 +53,7 @@ func (a *Agent) checkGlobalMCP() error {
 	)
 }
 
-func marshalACPServers(servers []map[string]any) ([]json.RawMessage, error) {
+func marshalACPServers(servers []mcpconf.ACPEntry) ([]json.RawMessage, error) {
 	out := make([]json.RawMessage, 0, len(servers))
 	for _, s := range servers {
 		b, err := json.Marshal(s)

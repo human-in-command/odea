@@ -80,20 +80,26 @@ func IsSymlink(path string) bool {
 	return err == nil && fi.Mode()&os.ModeSymlink != 0
 }
 
-// ReadObject reads a JSON object from path, bounded by MaxFileSize.
-func ReadObject(path string) (map[string]any, error) {
+// ReadCursorDoc reads a `.cursor/mcp.json` document from path, bounded by MaxFileSize.
+func ReadCursorDoc(path string) (CursorDoc, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return CursorDoc{}, err
 	}
 	if len(b) > MaxFileSize {
-		return nil, errors.New("too large")
+		return CursorDoc{}, errors.New("too large")
 	}
-	var m map[string]any
-	if json.Unmarshal(b, &m) != nil || m == nil {
-		return nil, errors.New("unreadable")
+	var top map[string]json.RawMessage
+	if json.Unmarshal(b, &top) != nil || top == nil {
+		return CursorDoc{}, errors.New("unreadable")
 	}
-	return m, nil
+	var doc CursorDoc
+	doc.Mark, _ = jsonString(top[CursorMarkKey])
+	doc.LegacyMark, _ = jsonString(top["agoraMcp"])
+	if raw, ok := top["mcpServers"]; ok && !isJSONNull(raw) {
+		_ = json.Unmarshal(raw, &doc.Servers)
+	}
+	return doc, nil
 }
 
 // WriteObject atomically writes v as indented JSON with mode 0600.
