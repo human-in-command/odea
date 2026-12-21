@@ -54,8 +54,9 @@ function ensureMounted(el) {
   exploreCtrl = mountUsageExplore(exploreEl, {
     enableMinuteFetch: true,
     handleContextFilter: false,
+    hasTopData: () => usage !== null,
     onData: (res, filter, includeSubscriptions) => {
-      if (shouldUpdateUsageTop(filter, includeSubscriptions)) {
+      if (shouldUpdateUsageTop(filter, includeSubscriptions, usage !== null)) {
         usage = res;
         renderUsageTop(topSlotEl, usage);
       }

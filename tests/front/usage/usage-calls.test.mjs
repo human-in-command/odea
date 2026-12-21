@@ -251,6 +251,10 @@ test('planExplorerGesture skips no-op clicks and disables subscriptions on chang
     shouldFetch: true,
     includeSubscriptions: false,
   });
+  assert.deepEqual(planExplorerGesture(def, { ...def, window: '7d' }, false), {
+    shouldFetch: true,
+    includeSubscriptions: true,
+  });
   assert.match(buildExploreApiUrl(def, { includeSubscriptions: false }), /include_subscriptions=false/);
   assert.doesNotMatch(buildExploreApiUrl(def), /include_subscriptions=/);
 
@@ -261,6 +265,7 @@ test('planExplorerGesture skips no-op clicks and disables subscriptions on chang
   assert.equal(shouldUpdateUsageTop(def, false), false);
   assert.equal(shouldUpdateUsageTop({ ...def, metric: 'input' }, false), false);
   assert.equal(shouldUpdateUsageTop({ ...def, window: '7d' }, true), false);
+  assert.equal(shouldUpdateUsageTop({ ...def, window: '7d' }, true, false), true);
 });
 
 test('mounted Explorer makes 1 initial call with subscriptions and 1 call without subscriptions per changed gesture', async () => {
@@ -334,6 +339,63 @@ test('mounted Explorer makes 1 initial call with subscriptions and 1 call withou
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(usageCalls.length, 2);
     assert.equal(minuteCalls.length, 1);
+
+    ctrl.destroy();
+  });
+});
+
+test('click before open response resolves keeps subscriptions and fills top summary', async () => {
+  await withMockDom(async () => {
+    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
+    /** @type {string[]} */
+    const usageCalls = [];
+    /** @type {Array<(val: any) => void>} */
+    const resolvers = [];
+    /** @type {any} */
+    let topData = null;
+
+    const host = makeMockElement('div');
+    const ctrl = mountUsageExplore(/** @type {HTMLElement} */ (/** @type {unknown} */ (host)), {
+      initialSearch: '',
+      hasTopData: () => topData !== null,
+      onData: (res, filter, includeSubscriptions) => {
+        if (shouldUpdateUsageTop(filter, includeSubscriptions, topData !== null)) {
+          topData = res;
+        }
+      },
+      fetchUsage: (url) => {
+        usageCalls.push(url);
+        return new Promise((resolve) => { resolvers.push(resolve); });
+      },
+    });
+
+    // Initial open call is still pending; user clicks 7d before it resolves.
+    assert.equal(usageCalls.length, 1);
+    const btn7d = findNodes(host, (n) => n.tagName === 'BUTTON' && (n.textContent === '7 j' || n.textContent === '7 d'))[0];
+    assert.ok(btn7d);
+    btn7d.dispatch('click');
+    assert.equal(usageCalls.length, 2);
+    assert.doesNotMatch(usageCalls[1], /include_subscriptions=false/);
+
+    // Late initial response is ignored; 7d response arrives with subscriptions and fills topData.
+    const withSubs = { ...sampleResponse(), subscriptions: { paid: [] } };
+    resolvers[0]({ ...sampleResponse(), subscriptions: null });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(topData, null);
+
+    resolvers[1](withSubs);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(topData, withSubs);
+
+    // Next click now sees topData populated and skips subscriptions without clearing topData.
+    const btn24h = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === '24 h')[0];
+    assert.ok(btn24h);
+    btn24h.dispatch('click');
+    assert.equal(usageCalls.length, 3);
+    assert.match(usageCalls[2], /include_subscriptions=false/);
+    resolvers[2]({ ...sampleResponse(), subscriptions: null });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(topData, withSubs);
 
     ctrl.destroy();
   });

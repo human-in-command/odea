@@ -45,6 +45,7 @@ export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot';
  * @property {string} [initialSearch]
  * @property {boolean} [enableMinuteFetch]
  * @property {boolean} [handleContextFilter]
+ * @property {() => boolean} [hasTopData]
  * @property {(data: UiUsageResponse, filter: ExploreFilterState, includeSubscriptions: boolean) => void} [onData]
  * @property {(err: unknown, filter: ExploreFilterState) => void} [onError]
  */
@@ -300,7 +301,8 @@ function createExploreController({ filterHost, bodyHost, options, io, initialFil
 
   /** @param {ExploreFilterState} next @param {{ reload?: boolean }} [opts] */
   function updateFilter(next, opts = {}) {
-    const gesture = planExplorerGesture(filter, next);
+    const hasTop = options.hasTopData ? options.hasTopData() : true;
+    const gesture = planExplorerGesture(filter, next, hasTop);
     rangeOpen = false;
     rangeError = '';
     if (!gesture.shouldFetch) {
