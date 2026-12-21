@@ -29,11 +29,11 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/shim"
 )
 
@@ -178,7 +178,7 @@ func (z *ZCode) Wait(argv []string, output io.Writer) int {
 		}
 		seenSet = nv
 		if ready {
-			var taken []map[string]any
+			var taken []*watchEnvelope
 			for _, n := range names {
 				src := filepath.Join(unread, n)
 				d := readEnvelope(src)
@@ -192,8 +192,7 @@ func (z *ZCode) Wait(argv []string, output io.Writer) int {
 			if len(taken) > 0 {
 				_, _ = fmt.Fprintf(output, "Odea — %d message(s) received while the session was idle:\n\n", len(taken))
 				for _, d := range taken {
-					c, _ := d["content"].(string)
-					fmt.Fprintln(output, strings.TrimRightFunc(c, pyjson.PySpace))
+					_, _ = fmt.Fprintln(output, strings.TrimRightFunc(d.Content, isPySpace))
 					fmt.Fprintln(output)
 				}
 				fmt.Fprintf(output, "Reply in the relevant thread, then RESTART this watch in the background "+
@@ -221,27 +220,50 @@ func jsonOf(d string) []string {
 	return out
 }
 
-func readEnvelope(p string) map[string]any {
+type watchEnvelope struct {
+	Content string `json:"content"`
+}
+
+func isPySpace(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f) }
+
+func readEnvelope(p string) *watchEnvelope {
 	b, err := os.ReadFile(p)
 	if err != nil {
 		return nil
 	}
-	var d map[string]any
+	var d watchEnvelope
 	if json.Unmarshal(b, &d) != nil {
 		return nil
 	}
-	return d
+	return &d
+}
+
+type signalWaitSignal struct {
+	Key       string `json:"key"`
+	Tool      string `json:"tool"`
+	SessionID int64  `json:"session_id,omitempty"`
+}
+
+type signalWaitRequest struct {
+	V       int              `json:"v"`
+	Command string           `json:"command"`
+	Signal  signalWaitSignal `json:"signal"`
 }
 
 // plug: hold the connection to the service ("listening"), and reconnect if it
 // restarts. Silent: the output of the watch is all the session will see, at its end.
 func plug(m contract.Machine, o watchOptions) {
-	sig := map[string]any{"key": o.session, "tool": "zcode"}
-	if o.sid != 0 {
-		sig["session_id"] = o.sid
+	req := signalWaitRequest{
+		V:       shim.Protocol(),
+		Command: contract.SignalWait,
+		Signal: signalWaitSignal{
+			Key:       o.session,
+			Tool:      "zcode",
+			SessionID: o.sid,
+		},
 	}
 	for {
-		conn, err := local.Hold(m, shim.LocalAddress(m), map[string]any{"v": shim.Protocol(), "command": contract.SignalWait, "signal": sig})
+		conn, err := local.Hold(m, shim.LocalAddress(m), req)
 		if err != nil {
 			time.Sleep(5 * time.Second)
 			continue

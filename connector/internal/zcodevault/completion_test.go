@@ -229,3 +229,24 @@ func TestEncryptFreshRoundTrip(t *testing.T) {
 		t.Fatal("l'IV doit être frais à chaque écriture")
 	}
 }
+
+func TestCompleteIdentityToleratesWrongTypedOtherFields(t *testing.T) {
+	const secret = "secret-de-test"
+	t.Setenv("ZCODE_CREDENTIAL_SECRET", secret)
+	path := filepath.Join(t.TempDir(), "credentials.json")
+	b, _ := json.Marshal(map[string]string{
+		ZaiAccessTokenEntry: EncryptVault("jeton", secret),
+		ZaiUserInfoEntry:    EncryptVault(`{"user_id":"u-valid","id":12,"user":"non-object"}`, secret),
+	})
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	names, err := CompleteIdentity(path, catalogPID)
+	if err != nil || len(names) != 2 {
+		t.Fatalf("expected completion to succeed despite non-string id and non-object user: %v, %v", names, err)
+	}
+	id, err := OAuthIdentity(path, catalogPID)
+	if err != nil || id != "u-valid" {
+		t.Fatalf("identity = %q, %v", id, err)
+	}
+}

@@ -8,22 +8,7 @@
     "network/network-style-3d.js": 1,
     "network/network-style.js": 1
   },
-  "import_cycle_edges": {
-    "decks/decks-screen-actions.js": 1,
-    "decks/decks-screen-draw.js": 1,
-    "decks/decks-screen-keys.js": 1,
-    "decks/decks-screen-read.js": 1,
-    "decks/decks-screen.js": 4,
-    "documents/documents-remarks.js": 1,
-    "documents/documents-screen-views.js": 1,
-    "documents/documents-screen.js": 3,
-    "documents/documents.js": 2,
-    "for-you/for-you-questions.js": 1,
-    "for-you/for-you.js": 2,
-    "threads/thread-composer.js": 1,
-    "threads/thread-live.js": 2,
-    "threads/thread.js": 3
-  },
+  "import_cycle_edges": {},
   "max_function_lines": {
     "attachments/attachments-composer.js": 131,
     "composer/presets-ui.js": 138,

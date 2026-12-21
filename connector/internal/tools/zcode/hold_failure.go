@@ -15,12 +15,15 @@ import (
 // lives there) and what the engine's standard error gained during the turn (the
 // plan's 429).
 type errTurn struct {
-	payload map[string]any
+	payload json.RawMessage
 	stderr  string
 }
 
 func (e *errTurn) Error() string {
-	b, _ := json.Marshal(e.payload)
+	b := []byte("{}")
+	if len(e.payload) > 0 {
+		b = e.payload
+	}
 	return fmt.Sprintf("turn failed: %s %s", b, e.stderr)
 }
 
@@ -37,15 +40,20 @@ var noResumeWords = []string{
 // retryableIn: the engine's "retryable", searched in the payload of turn.failed —
 // at the first level or nested (under "error" and others; the exact form varies with
 // the failure). Returns the value and whether it found it.
-func retryableIn(payload map[string]any) (value, found bool) {
-	if v, ok := payload["retryable"].(bool); ok {
-		return v, true
+func retryableIn(raw json.RawMessage) (value, found bool) {
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(raw, &obj) != nil {
+		return false, false
 	}
-	for _, v := range payload {
-		if sub, ok := v.(map[string]any); ok {
-			if r, ok := retryableIn(sub); ok {
-				return r, true
-			}
+	if r, ok := obj["retryable"]; ok {
+		var b *bool
+		if json.Unmarshal(r, &b) == nil && b != nil {
+			return *b, true
+		}
+	}
+	for _, v := range obj {
+		if r, ok := retryableIn(v); ok {
+			return r, true
 		}
 	}
 	return false, false
@@ -179,7 +187,7 @@ func (z *ZCode) abandonHold(r *launchedConversation, what string, why error) {
 	}
 	if mt != nil && key != "" && mt.m.Alive() {
 		_, _ = mt.m.Call(context.Background(), "session/close",
-			map[string]any{"sessionId": key})
+			sessionIDParams{SessionID: key})
 	}
 	z.lmu.Lock()
 	r.Hold, r.Terminated = false, true

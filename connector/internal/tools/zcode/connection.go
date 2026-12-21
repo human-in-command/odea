@@ -114,7 +114,7 @@ func vaultState(path string) contract.ConnectionState {
 		e.State = contract.Unknown
 		return e
 	}
-	if tokenFingerprint(textOf(access)) == fp {
+	if tokenFingerprint(strings.TrimSpace(access)) == fp {
 		e.State, e.Since, e.Reason = contract.Disconnected, since, pattern
 	}
 	return e

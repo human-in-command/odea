@@ -8,7 +8,7 @@
 import { api, clear, errorBox, h, navigate } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
 import { pageCategory, archivePath, audiencePath, pinPath, detachPath, listPath, archivedDocumentMessage, nextInList } from '../documents/documents-pure.js';
-import { recordPinDocument, recordStateDocument } from '../documents/documents.js';
+import { recordPinDocument, recordStateDocument } from '../documents/documents-rail-store.js';
 import { layerPath } from '../documents/documents-screen-pure.js';
 import { doneForm } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';

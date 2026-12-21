@@ -6,6 +6,8 @@ package zcode
 // like Claude Code.
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -15,7 +17,6 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/shim"
 )
 
@@ -35,6 +36,24 @@ func unavailable(m contract.Machine) string {
 // Events: contract.Shim.
 func (*ZCode) Events() []string { return []string{"start", "prompt", "stop", "demarrer", "invite"} }
 
+type zcodeHookInput struct {
+	SessionID           flexString `json:"session_id"`
+	SessionIDCamel      flexString `json:"sessionId"`
+	Cwd                 flexString `json:"cwd"`
+	Source              string     `json:"source"`
+	StopHookActive      bool       `json:"stop_hook_active"`
+	StopHookActiveCamel bool       `json:"stopHookActive"`
+}
+
+func parseHookInput(b []byte) zcodeHookInput {
+	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
+	var in zcodeHookInput
+	if strings.TrimSpace(string(b)) != "" {
+		_ = json.Unmarshal(b, &in)
+	}
+	return in
+}
+
 // Run: contract.Shim.
 func (z *ZCode) Run(evt string, stdin []byte, environ []string, svc contract.ShimService, output, errs io.Writer) (code int) {
 	defer func() {
@@ -44,7 +63,7 @@ func (z *ZCode) Run(evt string, stdin []byte, environ []string, svc contract.Shi
 		}
 	}()
 	env := shim.EnvMap(environ)
-	data := shim.JSONInput(stdin)
+	data := parseHookInput(stdin)
 	switch evt {
 	case "start", "demarrer":
 		return welcomeShim(data, env, false, svc, output, errs, z.machine)
@@ -54,6 +73,23 @@ func (z *ZCode) Run(evt string, stdin []byte, environ []string, svc contract.Shi
 		return shimStop(data, env, svc, output)
 	}
 	return 0
+}
+
+type additionalContextOutput struct {
+	AdditionalContext string `json:"additionalContext"`
+}
+
+type blockDecisionOutput struct {
+	Decision string `json:"decision"`
+	Reason   string `json:"reason"`
+}
+
+func marshalCompact(v any) string {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(v)
+	return strings.TrimSuffix(buf.String(), "\n")
 }
 
 func chain(v any) string { return shim.String(v) }
@@ -76,25 +112,25 @@ func sayContext(w io.Writer, lines []string) {
 // boundedContext: the additionalContext JSON of `t`, in at most `max` bytes with its
 // final newline.
 func boundedContext(t string, max int) string {
-	j := pyjson.Dumps(pyjson.O("additionalContext", t), -1)
+	j := marshalCompact(additionalContextOutput{AdditionalContext: t})
 	if len(j)+1 <= max {
 		return j
 	}
 	l := strings.Split(t, "\n")
 	for len(l) > 0 {
 		l = l[:len(l)-1]
-		j = pyjson.Dumps(pyjson.O("additionalContext", strings.Join(append(l[:len(l):len(l)], CutLine), "\n")), -1)
+		j = marshalCompact(additionalContextOutput{AdditionalContext: strings.Join(append(l[:len(l):len(l)], CutLine), "\n")})
 		if len(j)+1 <= max {
 			return j
 		}
 	}
-	return pyjson.Dumps(pyjson.O("additionalContext", CutLine), -1)
+	return marshalCompact(additionalContextOutput{AdditionalContext: CutLine})
 }
 
-func sessionZCode(data map[string]any, env map[string]string, withClaude bool) string {
-	for _, v := range []any{data["session_id"], data["sessionId"]} {
-		if s := chain(v); s != "" {
-			return strings.TrimSpace(s)
+func sessionZCode(data zcodeHookInput, env map[string]string, withClaude bool) string {
+	for _, s := range []string{string(data.SessionID), string(data.SessionIDCamel)} {
+		if s = strings.TrimSpace(s); s != "" {
+			return s
 		}
 	}
 	if s := env["ZCODE_SESSION_ID"]; s != "" {
@@ -196,7 +232,7 @@ func pidZCode(m contract.Machine) int {
 
 // welcomeShim follows `accueil` of the ZCode hook: the filters here, the
 // declaration, welcome sheet and delivery through the service.
-func welcomeShim(data map[string]any, env map[string]string, liveWatch bool, svc contract.ShimService, output, errs io.Writer, m contract.Machine) int {
+func welcomeShim(data zcodeHookInput, env map[string]string, liveWatch bool, svc contract.ShimService, output, errs io.Writer, m contract.Machine) int {
 	// Each exit without a declaration leaves its line in the machine log, even when
 	// silent for the session.
 	ignore := func(reason string) int {
@@ -220,7 +256,7 @@ func welcomeShim(data map[string]any, env map[string]string, liveWatch bool, svc
 	if svc.Unsubscribed(sess) {
 		return ignore("unsubscribed (odea off) for session " + contract.Prefix(sess, 20))
 	}
-	cwd := chain(data["cwd"])
+	cwd := string(data.Cwd)
 	for _, k := range []string{"ZCODE_PROJECT_DIR", "CLAUDE_PROJECT_DIR"} {
 		if cwd == "" {
 			cwd = env[k]
@@ -229,7 +265,7 @@ func welcomeShim(data map[string]any, env map[string]string, liveWatch bool, svc
 	if cwd == "" {
 		cwd, _ = os.Getwd()
 	}
-	source := strings.TrimSpace(chain(data["source"]))
+	source := strings.TrimSpace(data.Source)
 	if source == "" {
 		source = "startup"
 	}
@@ -274,7 +310,7 @@ func readWatch(sess string) string {
 
 // promptShim follows `reprise_invite`: short path first (files and locks, neither
 // network nor git).
-func promptShim(data map[string]any, env map[string]string, svc contract.ShimService, output, errs io.Writer, m contract.Machine) int {
+func promptShim(data zcodeHookInput, env map[string]string, svc contract.ShimService, output, errs io.Writer, m contract.Machine) int {
 	sess := sessionZCode(data, env, false)
 	if sess == "" || strings.HasPrefix(sess, "sess_subagent") || env["ODEA_OFF"] == "1" || svc.Unsubscribed(sess) {
 		return 0
@@ -285,12 +321,8 @@ func promptShim(data map[string]any, env map[string]string, svc contract.ShimSer
 	case cmd == "":
 		return 0
 	case !machine.LockHeld(ZCodeDelivererLock(sess)):
-		d := map[string]any{}
-		for k, v := range data {
-			d[k] = v
-		}
-		d["source"] = PromptSource
-		return welcomeShim(d, env, watch, svc, output, errs, m)
+		data.Source = PromptSource
+		return welcomeShim(data, env, watch, svc, output, errs, m)
 	case !watch:
 		sayContext(output, []string{"Odea — your idle watch is not running: you are unreachable between turns. " +
 			"Start it first in the background (Bash tool, run_in_background: true), " +
@@ -299,12 +331,28 @@ func promptShim(data map[string]any, env map[string]string, svc contract.ShimSer
 	return 0
 }
 
+func boolField(v any) bool {
+	switch x := v.(type) {
+	case bool:
+		return x
+	case string:
+		return x != ""
+	case float64:
+		return x != 0
+	case int:
+		return x != 0
+	case int64:
+		return x != 0
+	}
+	return false
+}
+
 // shimStop follows `garde_fin_de_tour`: a session on Odea whose watch is not
 // running has its turn end blocked once; when the watch is healthy (or absent),
 // checks whether work was merged into the repository's main branch to ask the
 // at-most-once repository question.
-func shimStop(data map[string]any, env map[string]string, svc contract.ShimService, output io.Writer) int {
-	if pyjson.Truthy(data["stop_hook_active"]) || pyjson.Truthy(data["stopHookActive"]) {
+func shimStop(data zcodeHookInput, env map[string]string, svc contract.ShimService, output io.Writer) int {
+	if data.StopHookActive || data.StopHookActiveCamel {
 		return 0
 	}
 	sess := sessionZCode(data, env, false)
@@ -313,16 +361,21 @@ func shimStop(data map[string]any, env map[string]string, svc contract.ShimServi
 	}
 	cmd := readWatch(sess)
 	if cmd != "" && !machine.LockHeld(ZCodeWatchLock(sess)) {
-		shim.Say(output, pyjson.Dumps(pyjson.O("decision", "block", "reason",
-			"Odea: your idle watch is not running, you are unreachable while idle. Restart it in the "+
-				"background (Bash tool, run_in_background: true), then finish your turn:\n  "+cmd), -1))
+		shim.Say(output, marshalCompact(blockDecisionOutput{
+			Decision: "block",
+			Reason: "Odea: your idle watch is not running, you are unreachable while idle. Restart it in the " +
+				"background (Bash tool, run_in_background: true), then finish your turn:\n  " + cmd,
+		}))
 		return 0
 	}
 	if svc != nil && !svc.Unsubscribed(sess) {
 		resp := svc.Send(contract.SignalEndCheck, contract.Signal{Tool: "zcode", Key: sess}, 5*time.Second, false)
-		if resp != nil && pyjson.Truthy(resp["ask"]) {
+		if resp != nil && boolField(resp["ask"]) {
 			if question := strings.TrimSpace(chain(resp["question"])); question != "" {
-				shim.Say(output, pyjson.Dumps(pyjson.O("decision", "block", "reason", question), -1))
+				shim.Say(output, marshalCompact(blockDecisionOutput{
+					Decision: "block",
+					Reason:   question,
+				}))
 			}
 		}
 	}
