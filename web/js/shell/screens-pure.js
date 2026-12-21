@@ -112,7 +112,7 @@ export const SCREENS = [
     id: 'personnes',
     route: 'people',
     formerRoutes: ['personnes', 'teams', 'equipes'],
-    module: '../people.js',
+    module: '../people/people.js',
     titleKey: 'nav.personnes',
     ariaKey: 'nav.personnes',
     nav: true,
