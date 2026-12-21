@@ -2,9 +2,11 @@
 package operations
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"odea/shared/apiv3"
@@ -12,8 +14,43 @@ import (
 
 // -- machines --
 
+func rawJSONObjects(arr json.RawMessage) []json.RawMessage {
+	elems := rawArrayElements(arr)
+	out := make([]json.RawMessage, 0, len(elems))
+	for _, el := range elems {
+		tr := bytes.TrimSpace(el)
+		if len(tr) > 0 && tr[0] == '{' {
+			out = append(out, tr)
+		}
+	}
+	return out
+}
+
+func rawNonNullCount(arr json.RawMessage) int {
+	n := 0
+	for _, el := range rawArrayElements(arr) {
+		tr := bytes.TrimSpace(el)
+		if len(tr) > 0 && !bytes.Equal(tr, []byte("null")) {
+			n++
+		}
+	}
+	return n
+}
+
+func decodeMachineSystem(raw json.RawMessage) *apiv3.MachineSystem {
+	tr := bytes.TrimSpace(raw)
+	if len(tr) == 0 || tr[0] != '{' {
+		return nil
+	}
+	var sy apiv3.MachineSystem
+	if decodeRuntimeJSON(tr, &sy) != nil {
+		return nil
+	}
+	return &sy
+}
+
 func (g *Operations) machines(a A, _ *string) (Output, error) {
-	var resp machinesResponse
+	var resp apiv3.MachinesOverviewResponse
 	raw, err := g.getRuntime("/api/v3/machines", &resp)
 	if err != nil {
 		return Output{}, err
@@ -27,18 +64,24 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 	var served *apiv3.OnboardingVersions
 	servedOnRequest := false
 	items := resp.Machines
+	rawListField, _ := rawObjectField(raw, "machines")
 	if len(items) == 0 {
-		items = resp.Items
-	}
-	var lines []string
-	for _, p := range items {
-		sy := p.System
-		if sy != nil && sy.absent {
-			sy = nil
+		if legacyItems, ok := rawObjectField(raw, "items"); ok {
+			_ = decodeRuntimeJSON(legacyItems, &items)
+			rawListField = legacyItems
 		}
+	}
+	rawMachines := rawJSONObjects(rawListField)
+	var lines []string
+	for mIdx, p := range items {
+		var rawMachine json.RawMessage
+		if mIdx < len(rawMachines) {
+			rawMachine = rawMachines[mIdx]
+		}
+		sy := decodeMachineSystem(p.System)
 		var currentState string
-		if co := p.Connector; co != nil && !co.absent {
-			currentState = "connector v" + co.Version.String() + " "
+		if co := p.Connector; co != nil {
+			currentState = "connector v" + co.Version + " "
 			if co.Alive {
 				currentState += "alive"
 			} else {
@@ -55,34 +98,46 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 			}
 			servedOnRequest = true
 		}
-		if note := Late(served, TargetOf(sy), p.Machine.String()); note != "" {
+		if note := Late(served, TargetOf(sy), p.Machine); note != "" {
 			currentState += " · behind: " + note
 		}
+		rawInstField, _ := rawObjectField(rawMachine, "installations")
+		rawInsts := rawJSONObjects(rawInstField)
 		var tools, models []string
 		for idx := range p.Installations {
 			inst := &p.Installations[idx]
-			o := trimPySpace(inst.Tool.String() + " " + inst.Version.String())
-			if st := inst.State.String(); st != "" && st != "confirmed" {
+			o := trimPySpace(inst.Tool + " " + derefStr(inst.Version))
+			if st := string(inst.State); st != "" && st != "confirmed" {
 				o += " (" + st + ")"
 			}
 			tools = append(tools, o)
 			if m := ModelLine(inst); m != "" {
-				models = append(models, "  "+inst.Tool.String()+" · "+m)
+				models = append(models, "  "+inst.Tool+" · "+m)
 				if withModels {
-					models = append(models, ModelCatalogLines(inst)...)
+					var rawDescs json.RawMessage
+					if idx < len(rawInsts) {
+						rawDescs, _ = rawObjectField(rawInsts[idx], "model_descriptions")
+					}
+					models = append(models, ModelCatalogLines(inst, rawDescs)...)
 				}
 			}
 		}
-		l := p.Machine.String()
-		if sy != nil && sy.OS.String() != "" {
-			l += strings.TrimRight(" ("+sy.OS.String()+" "+sy.Version.String(), " )") + ")"
+		l := p.Machine
+		if sy != nil && sy.OS != "" {
+			l += strings.TrimRight(" ("+sy.OS+" "+sy.Version, " )") + ")"
 		}
 		ol := strings.Join(tools, ", ")
 		if ol == "" {
 			ol = "none"
 		}
+		sessCount := len(p.Sessions)
+		if sessCount == 0 {
+			if rawSess, ok := rawObjectField(rawMachine, "sessions"); ok {
+				sessCount = rawNonNullCount(rawSess)
+			}
+		}
 		l += " · " + currentState + " · tools: " + ol
-		l += fmt.Sprintf(" · %d session(s)", len(p.Sessions))
+		l += fmt.Sprintf(" · %d session(s)", sessCount)
 		lines = append(lines, l)
 		lines = append(lines, models...)
 	}
@@ -112,12 +167,12 @@ func (g *Operations) launch(a A, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	var resp spawnResponse
+	var resp apiv3.LaunchResult
 	raw, err := g.sendRuntime("POST", path, body, &resp)
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: formatSpawnOutput(a, &resp, fresh, hasOutputSchema), Raw: raw}, nil
+	return Output{Text: formatSpawnOutput(a, &resp, raw, fresh, hasOutputSchema), Raw: raw}, nil
 }
 
 func applyLaunchDocsAndSchema(body *launchRequestBody, a A, fresh bool) (string, bool, error) {
@@ -211,42 +266,42 @@ func buildLaunchRequest(a A, text *string, fresh bool) (launchRequestBody, strin
 	return body, path, hasOutputSchema, err
 }
 
-func resolveSpawnTool(requested string, r *spawnResponse, actTool string, params *spawnParameters, paramsFr *spawnParamsFr) string {
+func resolveSpawnTool(requested string, r *apiv3.LaunchResult, actTool string, params json.RawMessage, raw any) string {
 	if requested != "" && !strings.EqualFold(requested, "auto") {
 		return requested
 	}
 	switch {
-	case r.Tool.String() != "":
-		return r.Tool.String()
+	case r.Tool != "":
+		return r.Tool
 	case actTool != "":
 		return actTool
-	case params != nil && !params.absent && params.Tool.String() != "":
-		return params.Tool.String()
-	case paramsFr != nil && !paramsFr.absent && paramsFr.Tool.String() != "":
-		return paramsFr.Tool.String()
+	case rawStringField(params, "tool") != "":
+		return rawStringField(params, "tool")
+	case rawStringField(raw, "action", "parametres", "outil") != "":
+		return rawStringField(raw, "action", "parametres", "outil")
 	default:
 		return "auto"
 	}
 }
 
-func formatSpawnQuadExtra(r *spawnResponse, params *spawnParameters) []string {
+func formatSpawnQuadExtra(r *apiv3.LaunchResult, params json.RawMessage) []string {
 	var quadExtra []string
-	accVal := r.AccountLabel.String()
+	accVal := derefStr(r.AccountLabel)
 	if accVal == "" {
-		accVal = r.Provider.String()
+		accVal = derefStr(r.Provider)
 	}
-	if accVal == "" && params != nil && !params.absent {
-		accVal = params.AccountLabel.String()
+	if accVal == "" {
+		accVal = rawStringField(params, "account_label")
 		if accVal == "" {
-			accVal = params.Provider.String()
+			accVal = rawStringField(params, "provider")
 		}
 	}
 	if acc := strings.TrimSpace(accVal); acc != "" {
 		quadExtra = append(quadExtra, acc)
 	}
-	modVal := r.Model.String()
-	if modVal == "" && params != nil && !params.absent {
-		modVal = params.Model.String()
+	modVal := r.Model
+	if modVal == "" {
+		modVal = rawStringField(params, "model")
 	}
 	if mod := strings.TrimSpace(modVal); mod != "" {
 		quadExtra = append(quadExtra, mod)
@@ -254,26 +309,41 @@ func formatSpawnQuadExtra(r *spawnResponse, params *spawnParameters) []string {
 	return quadExtra
 }
 
-func formatSpawnOutput(a A, r *spawnResponse, fresh, hasOutputSchema bool) string {
-	idStr, state := actionIDAndState(r)
-	threadID := r.ThreadID.String()
-	briefMsgID := r.BriefMsgID.String()
-	actTool := r.Tool.String()
-	var params *spawnParameters
-	var paramsFr *spawnParamsFr
-	if r.Action != nil && !r.Action.absent {
-		if tid := r.Action.ThreadID.String(); tid != "" {
-			threadID = tid
+func spawnActionMeta(r *apiv3.LaunchResult, raw any) (threadID, briefMsgID, actTool string) {
+	if r.ThreadID != nil {
+		threadID = strconv.FormatInt(*r.ThreadID, 10)
+	}
+	if r.BriefMessageID != nil {
+		briefMsgID = strconv.FormatInt(*r.BriefMessageID, 10)
+	}
+	actTool = r.Tool
+	if rawAct, ok := rawObjectField(raw, "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
+		if r.Action.ThreadID != nil {
+			threadID = strconv.FormatInt(*r.Action.ThreadID, 10)
 		}
-		if bmid := r.Action.BriefMsgID.String(); bmid != "" {
-			briefMsgID = bmid
+		if r.Action.BriefMessageID != nil {
+			briefMsgID = strconv.FormatInt(*r.Action.BriefMessageID, 10)
 		}
-		if t := r.Action.Tool.String(); t != "" {
+		if t := derefStr(r.Action.Tool); t != "" {
 			actTool = t
 		}
-		params = r.Action.Parameters
-		paramsFr = r.Action.ParamsFr
 	}
+	return threadID, briefMsgID, actTool
+}
+
+func spawnAttachedDocCount(r *apiv3.LaunchResult, raw any) int {
+	if len(r.AttachedDocs) > 0 {
+		return len(r.AttachedDocs)
+	}
+	if rawDocs, ok := rawObjectField(raw, "attached_docs"); ok {
+		return rawNonNullCount(rawDocs)
+	}
+	return 0
+}
+
+func formatSpawnOutput(a A, r *apiv3.LaunchResult, raw any, fresh, hasOutputSchema bool) string {
+	idStr, state := launchIDAndState(r, raw)
+	threadID, briefMsgID, actTool := spawnActionMeta(r, raw)
 	thread := a.String("thread")
 	if fresh && threadID != "" {
 		thread = threadID
@@ -285,12 +355,12 @@ func formatSpawnOutput(a A, r *spawnResponse, fresh, hasOutputSchema bool) strin
 	if briefMsgID != "" && briefMsgID != "0" {
 		tail += "; brief posted at msg " + briefMsgID
 	}
-	if len(r.AttachedDocs) > 0 {
+	if docCount := spawnAttachedDocCount(r, raw); docCount > 0 {
 		word := "doc"
-		if len(r.AttachedDocs) > 1 {
+		if docCount > 1 {
 			word = "docs"
 		}
-		tail += fmt.Sprintf("; %d %s attached", len(r.AttachedDocs), word)
+		tail += fmt.Sprintf("; %d %s attached", docCount, word)
 	}
 	n := idStr
 	if n == "?" {
@@ -301,27 +371,61 @@ func formatSpawnOutput(a A, r *spawnResponse, fresh, hasOutputSchema bool) strin
 	if hasOutputSchema {
 		end = "next: ephemeral task worker — once done, it will deliver structured JSON via odea deliver and terminate automatically"
 	}
-	displayedTool := resolveSpawnTool(a.String("tool"), r, actTool, params, paramsFr)
-	if r.LevelFallback != nil && !r.LevelFallback.absent && r.LevelFallback.Line.String() != "" {
-		tail += "\n" + r.LevelFallback.Line.String()
+	displayedTool := resolveSpawnTool(a.String("tool"), r, actTool, r.Action.Parameters, raw)
+	if r.LevelFallback != nil && r.LevelFallback.Line != "" {
+		tail += "\n" + r.LevelFallback.Line
 	}
-	if r.Warning.String() != "" {
-		tail += "\n" + r.Warning.String()
+	if w := derefStr(r.Warning); w != "" {
+		tail += "\n" + w
 	}
 	targetDesc := displayedTool + " on " + a.String("machine")
-	if quadExtra := formatSpawnQuadExtra(r, params); len(quadExtra) > 0 {
+	if quadExtra := formatSpawnQuadExtra(r, r.Action.Parameters); len(quadExtra) > 0 {
 		targetDesc += " (" + strings.Join(quadExtra, " · ") + ")"
 	}
 	return "ok spawn requested (action " + idStr + ", " + state + "): " +
 		targetDesc + ", role \"" + a.String("role") + "\"; " + tail + "\n" + end
 }
 
-func actionIDAndState(r *spawnResponse) (string, string) {
-	idStr := r.ID.String()
-	state := r.State.String()
-	if r.Action != nil && !r.Action.absent {
-		idStr = r.Action.ID.String()
-		state = r.Action.State.String()
+func launchIDAndState(r *apiv3.LaunchResult, raw any) (string, string) {
+	var idStr, state string
+	if rawAct, ok := rawObjectField(raw, "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
+		if r.Action.ID != 0 {
+			idStr = strconv.FormatInt(r.Action.ID, 10)
+		} else if id, ok := rawIntField(rawAct, "id"); ok {
+			idStr = strconv.FormatInt(id, 10)
+		}
+		state = string(r.Action.State)
+	} else {
+		if r.ID != 0 {
+			idStr = strconv.FormatInt(r.ID, 10)
+		} else if id, ok := rawIntField(raw, "id"); ok {
+			idStr = strconv.FormatInt(id, 10)
+		}
+		state = string(r.State)
+	}
+	if idStr == "" {
+		idStr = "?"
+	}
+	if state == "" {
+		state = "requested"
+	}
+	return idStr, state
+}
+
+func terminateIDAndState(act apiv3.Action, raw any) (string, string) {
+	var idStr, state string
+	if rawAct, ok := rawObjectField(raw, "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
+		if act.ID != 0 {
+			idStr = strconv.FormatInt(act.ID, 10)
+		} else if id, ok := rawIntField(rawAct, "id"); ok {
+			idStr = strconv.FormatInt(id, 10)
+		}
+		state = string(act.State)
+	} else {
+		if id, ok := rawIntField(raw, "id"); ok {
+			idStr = strconv.FormatInt(id, 10)
+		}
+		state = rawStringField(raw, "state")
 	}
 	if idStr == "" {
 		idStr = "?"
@@ -338,24 +442,24 @@ func (g *Operations) finish(a A, _ *string) (Output, error) {
 		return Output{}, usage("a session or --action (one of the two)", "a declared session: odea terminate <session>; a never-declared spawn: odea terminate --action <spawn action #>")
 	}
 	if a.Bool("action") {
-		var resp spawnResponse
+		var resp apiv3.TerminateLaunchActionResponse
 		raw, err := g.sendRuntime("POST", "/api/v3/actions/"+a.String("action")+"/terminate", nil, &resp)
 		if err != nil {
 			return Output{}, err
 		}
-		id, state := actionIDAndState(&resp)
+		id, state := terminateIDAndState(resp.Action, raw)
 		return Output{Text: "ok stop of spawn action " + a.String("action") + " requested (action " + id + ", " +
 			state + ")", Raw: raw}, nil
 	}
 	// `session` can be a role (spaces, accents) — a path segment, not a
 	// query string: `url.PathEscape`, not `QueryEscape` (`Q`, format.go),
 	// which would encode the space as `+`.
-	var resp spawnResponse
+	var resp apiv3.TerminateSessionResponse
 	raw, err := g.sendRuntime("POST", "/api/v3/sessions/"+url.PathEscape(a.String("session"))+"/terminate", nil, &resp)
 	if err != nil {
 		return Output{}, err
 	}
-	id, state := actionIDAndState(&resp)
+	id, state := terminateIDAndState(resp.Action, raw)
 	return Output{Text: "ok termination of session " + a.String("session") + " requested (action " + id + ", " +
 		state + ")", Raw: raw}, nil
 }
@@ -364,14 +468,14 @@ func (g *Operations) finish(a A, _ *string) (Output, error) {
 
 // HandoffLine: the output of `odea handoff` — the number of the handoff and
 // the server's sentence (who must write the handoff note, before what time).
-func HandoffLine(r *handoffResponse) string {
+func HandoffLine(r *apiv3.HandoffRequestResponse) string {
 	var id string
-	if r != nil && r.Handoff != nil && !r.Handoff.absent {
-		id = r.Handoff.ID.String()
+	if r != nil && r.Handoff.ID != 0 {
+		id = strconv.FormatInt(r.Handoff.ID, 10)
 	}
 	line := "requested"
-	if r != nil && r.Line.String() != "" {
-		line = r.Line.String()
+	if r != nil && r.Line != "" {
+		line = r.Line
 	}
 	return "ok handoff #" + id + " · " + line
 }
@@ -418,7 +522,7 @@ func (g *Operations) handoff(a A, _ *string) (Output, error) {
 	if c := HandoffBody(a); c != nil {
 		body = c
 	}
-	var resp handoffResponse
+	var resp apiv3.HandoffRequestResponse
 	raw, err := g.sendRuntime("POST", "/api/v3/sessions/"+url.PathEscape(a.String("session"))+"/handoffs", body, &resp)
 	if err != nil {
 		return Output{}, err

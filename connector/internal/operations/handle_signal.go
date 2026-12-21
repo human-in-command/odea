@@ -12,6 +12,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
+	"odea/shared/apiv3"
 )
 
 type handleReply struct {
@@ -284,7 +285,7 @@ func sortedList(m map[string]Signal) []string {
 // adapter directly (`contract.ReadsContext`) to serve its share of context
 // right away if it already exists, or to say that it is only waiting for the
 // first step (`canMeasure = true`).
-func (sv *Service) localMetricOf(ident *local.Identification) (bool, *sessionMetric) {
+func (sv *Service) localMetricOf(ident *local.Identification) (bool, apiv3.SessionMetricsView) {
 	if ident == nil || ident.AgentType == "" {
 		return false, nil
 	}
@@ -312,13 +313,15 @@ func (sv *Service) localMetricOf(ident *local.Identification) (bool, *sessionMet
 	}
 	cx, err := lc.ReadContext(sl)
 	if err != nil {
-		return true, &sessionMetric{State: contract.FailureState, Reason: laxString(err.Error())}
+		reason := err.Error()
+		return true, apiv3.SessionMetricsFailed{State: contract.FailureState, Reason: &reason}
 	}
 	if cx == nil {
 		return true, nil
 	}
 	if cx.State == contract.FailureState {
-		return true, &sessionMetric{State: contract.FailureState, Reason: laxString(cx.Reason)}
+		reason := cx.Reason
+		return true, apiv3.SessionMetricsFailed{State: contract.FailureState, Reason: &reason}
 	}
 	if cx.Used <= 0 {
 		return true, nil
@@ -373,37 +376,53 @@ func localSessionOf(tool contract.Tool, ident *local.Identification, line *local
 }
 
 // contextMetric: the context reading served for a session whose context fill is known.
-func contextMetric(tool contract.Tool, cx *contract.Context, sl *contract.LocalSession) *sessionMetric {
-	out := &sessionMetric{
-		ContextUsed: strictInt{val: cx.Used, ok: true},
+func contextMetric(tool contract.Tool, cx *contract.Context, sl *contract.LocalSession) apiv3.SessionMetricsView {
+	return contextMetricWithLimit(tool, cx, sl, math.MaxInt)
+}
+
+func contextMetricWithLimit(tool contract.Tool, cx *contract.Context, sl *contract.LocalSession, maxInt int64) apiv3.SessionMetricsView {
+	out := apiv3.SessionMetricsMeasured{
+		Nature: cx.Nature,
 	}
-	if cx.Nature != "" {
-		out.Nature = laxString(cx.Nature)
+	if cx.Used >= 0 && cx.Used <= math.MaxInt && cx.Used <= maxInt {
+		used := int(cx.Used)
+		out.ContextUsed = &used
 	}
 	var model string
 	if lm, ok := tool.(contract.ReadsModel); ok && lm.ReadModelCondition(sl) == "" {
 		model, _ = lm.ReadModel(sl)
 		if model != "" {
-			out.Model = laxString(model)
+			m := model
+			out.Model = &m
 		}
 	}
-	window := cx.Max
-	if window <= 0 && model != "" {
-		if cm, ok := tool.(contract.ModelCatalog); ok {
-			for _, mc := range cm.CatalogModels() {
-				if mc.ID == model && mc.Window > 0 {
-					window = int64(mc.Window)
-					break
-				}
+	window := contextWindowOf(tool, model, cx.Max)
+	if window > 0 && window <= math.MaxInt && window <= maxInt {
+		maxW := int(window)
+		out.ContextMax = &maxW
+		if out.ContextUsed != nil && cx.Nature != contract.NatureCumulative {
+			rounded := math.Round(float64(cx.Used) * 100.0 / float64(window))
+			if rounded >= 0 && rounded < float64(math.MaxInt) && rounded <= float64(maxInt) {
+				pct := int(rounded)
+				out.Percent = &pct
 			}
 		}
 	}
-	if window > 0 {
-		out.ContextMax = strictInt{val: window, ok: true}
-		if cx.Nature != contract.NatureCumulative {
-			pct := math.Round(float64(cx.Used) * 100.0 / float64(window))
-			out.Percent = &laxFloat{val: pct, ok: true}
+	return out
+}
+
+func contextWindowOf(tool contract.Tool, model string, window int64) int64 {
+	if window > 0 || model == "" {
+		return window
+	}
+	cm, ok := tool.(contract.ModelCatalog)
+	if !ok {
+		return window
+	}
+	for _, mc := range cm.CatalogModels() {
+		if mc.ID == model && mc.Window > 0 {
+			return int64(mc.Window)
 		}
 	}
-	return out
+	return window
 }

@@ -1,15 +1,17 @@
 package operations
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 func (g *Operations) context(_ A, _ *string) (Output, error) {
-	var r sessionCapabilitiesResponse
+	var r apiv3.SessionCapabilitiesResponse
 	raw, err := g.getRuntime(fmt.Sprintf("/api/v3/sessions/%d/capabilities", g.sid), &r)
 	if err != nil {
 		return Output{}, err
@@ -17,16 +19,11 @@ func (g *Operations) context(_ A, _ *string) (Output, error) {
 	// under the measurement, what the session knows about itself besides —
 	// its tokens and its account's quota. An older server does not serve
 	// `effort`: nothing is said about it.
-	var effort *sessionEffort
-	hasEffort := len(bytes.TrimSpace(r.Effort)) > 0
-	if hasEffort && !bytes.Equal(bytes.TrimSpace(r.Effort), []byte("null")) {
-		var ef sessionEffort
-		if json.Unmarshal(r.Effort, &ef) == nil && !ef.absent {
-			effort = &ef
-		}
-	}
-	lines := []string{metricLine(r.Metrics, effort, hasEffort)}
-	for _, l := range []string{tokensLine(r.Usage), quotaLine(r.Quota)} {
+	_, hasEffort := rawObjectField(raw, "effort")
+	rawPct, hasRawPct := rawFloatField(raw, "metrics", "percent")
+	rawUsage, _ := rawObjectField(raw, "usage")
+	lines := []string{metricLineWithPercent(r.Metrics, r.Effort, hasEffort, rawPct, hasRawPct)}
+	for _, l := range []string{tokensLineWithRaw(r.Usage, rawUsage), quotaLine(r.Quota)} {
 		if l != "" {
 			lines = append(lines, l)
 		}
@@ -36,55 +33,62 @@ func (g *Operations) context(_ A, _ *string) (Output, error) {
 
 // effortLine: the level served or requested at spawn; without it, the
 // tool's default (which Odea does not know).
-func effortLine(e *sessionEffort) string {
-	if e == nil || e.absent {
+func effortLine(e *apiv3.SessionEffortSummary) string {
+	if e == nil {
 		return "effort: the tool's default"
 	}
-	if e.Source.String() == "launch" {
-		return "effort " + e.Level.String() + " (asked at spawn)"
+	if e.Source == "launch" {
+		return "effort " + e.Level + " (asked at spawn)"
 	}
-	return "effort " + e.Level.String()
+	return "effort " + e.Level
 }
 
 // metricLine: model, effort, context, turn, age of the measurement.
-func metricLine(m *sessionMetric, effort *sessionEffort, said bool) string {
+func metricLine(m apiv3.SessionMetricsView, effort *apiv3.SessionEffortSummary, said bool) string {
+	return metricLineWithPercent(m, effort, said, 0, false)
+}
+
+func metricLineWithPercent(m apiv3.SessionMetricsView, effort *apiv3.SessionEffortSummary, said bool, rawPct float64, hasRawPct bool) string {
 	e := ""
 	if said {
 		e = effortLine(effort)
 	}
-	if m == nil || m.absent {
+	_, _, _, model, used, maxWin, pct, age, inTurn, stale, ok := metricFieldsOf(m)
+	if !ok {
 		l := "no measurement for this session (the connector has not measured it yet)"
 		if e != "" {
 			l += " · " + e
 		}
 		return l
 	}
-	model := m.Model.String()
 	if model == "" {
 		model = "unknown model"
 	}
 	bits := []string{model, e}
-	if u, ok := m.ContextUsed.Int64(); ok {
-		c := "context " + formatThousands(u)
-		if mx, ok := m.ContextMax.Int64(); ok && mx != 0 {
-			c += " / " + formatThousands(mx)
+	if used != nil {
+		c := "context " + formatThousands(int64(*used))
+		if maxWin != nil && *maxWin != 0 {
+			c += " / " + formatThousands(int64(*maxWin))
 		}
-		if m.Percent != nil {
-			c += percentText(m.Percent)
+		switch {
+		case pct != nil:
+			c += fmt.Sprintf(" (%d%%)", *pct)
+		case hasRawPct:
+			c += formatPercentFloat(rawPct)
 		}
 		bits = append(bits, c)
 	}
-	if m.InTurn != nil {
-		if *m.InTurn {
+	if inTurn != nil {
+		if *inTurn {
 			bits = append(bits, "in a turn")
 		} else {
 			bits = append(bits, "at rest")
 		}
 	}
-	if age, ok := m.AgeS.Int64(); ok {
-		bits = append(bits, "measured "+fmt.Sprintf("%d", age)+" s ago")
+	if age != nil {
+		bits = append(bits, "measured "+strconv.Itoa(*age)+" s ago")
 	}
-	if m.Stale {
+	if stale {
 		bits = append(bits, "stale")
 	}
 	var guard []string
@@ -96,13 +100,9 @@ func metricLine(m *sessionMetric, effort *sessionEffort, said bool) string {
 	return strings.Join(guard, " · ")
 }
 
-// percentText: the percentage suffix for the context line, printed as an
-// integer when whole, with its decimal otherwise (the old pyjson s(…) behavior).
-func percentText(p *laxFloat) string {
-	v, ok := p.Float64()
-	if !ok {
-		return ""
-	}
+// formatPercentFloat formats a percentage as an integer when whole, or with its
+// decimal otherwise (for legacy servers that emitted non-integer percentages).
+func formatPercentFloat(v float64) string {
 	if v == float64(int64(v)) {
 		return fmt.Sprintf(" (%d%%)", int64(v))
 	}
@@ -110,58 +110,90 @@ func percentText(p *laxFloat) string {
 }
 
 // tokensLine: the session's tokens since its start.
-func tokensLine(c *sessionUsage) string {
-	if c == nil || c.absent {
+func tokensLine(c *apiv3.SessionUsageSummary) string {
+	return tokensLineWithRaw(c, nil)
+}
+
+func tokensLineWithRaw(c *apiv3.SessionUsageSummary, rawUsage json.RawMessage) string {
+	if c == nil {
 		return ""
 	}
-	fields := []struct {
-		val   strictInt
-		label string
-	}{
-		{c.Input, "input"},
-		{c.Output, "output"},
-		{c.CacheRead, "cache read"},
-		{c.CacheWrite, "cache write"},
-		{c.Requests, "requests"},
+	hasRaw := len(rawUsage) > 0 && rawUsage[0] == '{'
+	hasField := func(key string) bool {
+		if !hasRaw {
+			return true
+		}
+		_, ok := rawIntField(rawUsage, key)
+		return ok
 	}
 	var bits []string
-	for _, f := range fields {
-		if v, ok := f.val.Int64(); ok {
-			bits = append(bits, formatThousands(v)+" "+f.label)
-		}
+	if hasField("input") {
+		bits = append(bits, formatThousands(c.Input)+" input")
+	}
+	if hasField("output") {
+		bits = append(bits, formatThousands(c.Output)+" output")
+	}
+	if hasField("cache_read") {
+		bits = append(bits, formatThousands(c.CacheRead)+" cache read")
+	}
+	if c.CacheWrite != nil {
+		bits = append(bits, formatThousands(*c.CacheWrite)+" cache write")
+	}
+	if c.Requests != nil {
+		bits = append(bits, formatThousands(int64(*c.Requests))+" requests")
 	}
 	if len(bits) == 0 {
 		return ""
 	}
-	return "tokens since the start: " + strings.Join(bits, " · ") + " (read at " + HM(c.At.String()) + ")"
+	return "tokens since the start: " + strings.Join(bits, " · ") + " (read at " + HM(derefStr(c.At)) + ")"
 }
 
 // quotaLine: the windows of the account that serves the session.
-func quotaLine(q *sessionQuota) string {
-	if q == nil || q.absent {
+func quotaLine(q *apiv3.SessionQuotaSummary) string {
+	if q == nil {
 		return ""
 	}
 	var bits []string
 	for _, o := range q.Windows {
-		b := o.Window.String() + " "
-		n, ok := o.Utilization.Float64()
+		b := o.Window + " "
 		switch {
-		case !ok:
+		case o.Utilization == nil:
 			b += "?"
-		case o.Unit.String() == "amount":
-			b += formatPyFloat(n)
+		case o.Unit == apiv3.QuotaUnitAmount:
+			b += formatPyFloat(*o.Utilization)
 		default:
-			b += fmt.Sprintf("%.0f%%", n)
+			b += fmt.Sprintf("%.0f%%", *o.Utilization)
 		}
-		if o.ResetsAt.String() != "" {
-			b += " (reset " + HM(o.ResetsAt.String()) + ")"
+		if resets := derefStr(o.ResetsAt); resets != "" {
+			b += " (reset " + HM(resets) + ")"
 		}
 		bits = append(bits, b)
 	}
 	if len(bits) == 0 {
-		return "quota " + q.ToolAccount.String() + ": no measurement"
+		return "quota " + q.ToolAccount + ": no measurement"
 	}
-	return "quota " + q.ToolAccount.String() + ": " + strings.Join(bits, " · ")
+	return "quota " + q.ToolAccount + ": " + strings.Join(bits, " · ")
+}
+
+func orderedCapabilityKeys(caps map[string]apiv3.CapabilityEntry, rawCaps json.RawMessage) []string {
+	rawKeys := rawObjectKeys(rawCaps)
+	if len(rawKeys) > 0 {
+		keys := make([]string, 0, len(caps))
+		seen := make(map[string]bool, len(caps))
+		for _, k := range rawKeys {
+			if _, ok := caps[k]; ok && !seen[k] {
+				seen[k] = true
+				keys = append(keys, k)
+			}
+		}
+		return keys
+	}
+	keys := make([]string, 0, len(caps))
+	for k := range caps {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 func (g *Operations) capabilities(a A, _ *string) (Output, error) {
@@ -169,37 +201,34 @@ func (g *Operations) capabilities(a A, _ *string) (Output, error) {
 	if a.Any("session") != nil {
 		sid = a.String("session")
 	}
-	var r sessionCapabilitiesResponse
+	var r apiv3.SessionCapabilitiesResponse
 	raw, err := g.getRuntime("/api/v3/sessions/"+sid+"/capabilities", &r)
 	if err != nil {
 		return Output{}, err
 	}
+	rawCaps, _ := rawObjectField(raw, "capabilities")
 	var yes, no []string
-	if r.Capabilities != nil {
-		for _, kv := range r.Capabilities.entries {
-			if kv.Val == nil || kv.Val.absent {
-				continue
-			}
-			if kv.Val.State.String() == "yes" {
-				yes = append(yes, kv.Key)
-			} else {
-				no = append(no, kv.Key)
-			}
+	for _, k := range orderedCapabilityKeys(r.Capabilities, rawCaps) {
+		v := r.Capabilities[k]
+		if v.State == apiv3.CapabilityAnswerYes {
+			yes = append(yes, k)
+		} else {
+			no = append(no, k)
 		}
 	}
 	l := fmt.Sprintf("session %s: %d yes, %d no", sid, len(yes), len(no))
-	if r.Source.String() == "" {
+	if r.Source == nil || *r.Source == "" {
 		l += " (nothing declared by a connector)"
 	}
 	lines := []string{l}
 	for _, k := range no {
-		v := r.Capabilities.byKey[k]
-		lines = append(lines, "no "+k+": "+OneLine(v.Reason.String(), 200))
+		v := r.Capabilities[k]
+		lines = append(lines, "no "+k+": "+OneLine(v.ReasonText(), 200))
 	}
 	if a.Bool("all") {
 		for _, k := range yes {
 			x := "yes " + k
-			if via := r.Capabilities.byKey[k].Via.String(); via != "" {
+			if via := derefStr(r.Capabilities[k].Via); via != "" {
 				x += " : " + OneLine(via, 120)
 			}
 			lines = append(lines, x)
@@ -214,7 +243,7 @@ func (g *Operations) capabilities(a A, _ *string) (Output, error) {
 // (claude-code sets it at spawn, cursor ties it to the model) comes back as
 // is: the api.Refusal is made readable by AgoraRefusal.
 func (g *Operations) effort(a A, _ *string) (Output, error) {
-	var r effortResponse
+	var r apiv3.SetSessionEffortResponse
 	raw, err := g.sendRuntime("POST", fmt.Sprintf("/api/v3/sessions/%d/effort", g.sid),
 		struct {
 			Reasoning any `json:"reasoning"`
@@ -223,13 +252,12 @@ func (g *Operations) effort(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	id := "?"
-	if len(bytes.TrimSpace(r.ID)) > 0 {
-		var idStr laxString
-		if json.Unmarshal(r.ID, &idStr) == nil {
-			id = idStr.String()
-		}
+	if r.ID != 0 {
+		id = strconv.FormatInt(r.ID, 10)
+	} else if s := rawStringField(raw, "id"); s != "" {
+		id = s
 	}
-	state := r.State.String()
+	state := string(r.State)
 	if state == "" {
 		state = "requested"
 	}
@@ -240,14 +268,16 @@ func (g *Operations) effort(a A, _ *string) (Output, error) {
 // HandoffNoteLine: the output of `odea handoff-note` — the successor spawned,
 // or the abandonment of the handoff (the handoff note is kept, the session
 // stays in place).
-func HandoffNoteLine(r *handoffResponse) string {
+func HandoffNoteLine(r *apiv3.HandoffDepositResponse) string {
 	var id, state, reason string
-	if r != nil && r.Handoff != nil && !r.Handoff.absent {
-		id = r.Handoff.ID.String()
-		state = r.Handoff.State.String()
-		reason = r.Handoff.Reason.String()
+	if r != nil && (r.Handoff.ID != 0 || r.Handoff.State != "") {
+		if r.Handoff.ID != 0 {
+			id = strconv.FormatInt(r.Handoff.ID, 10)
+		}
+		state = string(r.Handoff.State)
+		reason = derefStr(r.Handoff.Reason)
 	}
-	if state == "abandoned" {
+	if state == string(apiv3.HandoffStateAbandoned) {
 		if reason == "" {
 			reason = "?"
 		}
@@ -256,13 +286,13 @@ func HandoffNoteLine(r *handoffResponse) string {
 	}
 	line := ""
 	if r != nil {
-		line = r.Line.String()
+		line = r.Line
 	}
 	return "ok handoff note deposited (relay #" + id + ") · " + line
 }
 
 func (g *Operations) handoffNote(_ A, text *string) (Output, error) {
-	var r handoffResponse
+	var r apiv3.HandoffDepositResponse
 	raw, err := g.sendRuntime("POST", fmt.Sprintf("/api/v3/sessions/%d/handoff-note", g.sid),
 		struct {
 			Note any `json:"note"`

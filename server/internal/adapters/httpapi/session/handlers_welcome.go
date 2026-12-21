@@ -100,18 +100,7 @@ func (h *Handler) handleSessionWelcome(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-type servedWelcomeJSON struct {
-	SessionID     int64  `json:"session_id"`
-	Tool          string `json:"tool"`
-	Source        string `json:"source"`
-	Body          string `json:"body"`
-	Characters    int    `json:"characters"`
-	Bytes         int    `json:"bytes"`
-	MaxCharacters int    `json:"max_characters"`
-	MaxBytes      int    `json:"max_bytes"`
-	Short         bool   `json:"short"`
-	ServedAt      string `json:"served_at"`
-}
+type servedWelcomeJSON = apiv3.SessionServedWelcomeResponse
 
 func (h *Handler) handleGetServedWelcome(w http.ResponseWriter, r *http.Request) {
 	if !h.requireSessionService(w, r) {

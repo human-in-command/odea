@@ -33,15 +33,15 @@ var stateLabels = map[string]string{
 
 // answerClause: why a session will not answer for now, in one clause. The
 // server decided and said why; this only puts it in words.
-func answerClause(a *pulseAnswer) string {
-	if a == nil || a.absent {
+func answerClause(a *apiv3.PulseAnswer) string {
+	if a == nil {
 		return ""
 	}
-	switch a.Reason.String() {
+	switch a.Reason {
 	case "subscription_suspended":
 		return "its subscription is suspended by its owner"
 	case "subscription_paused":
-		if until := a.Until.String(); until != "" {
+		if until := derefStr(a.Until); until != "" {
 			return "its subscription is out of credit or paused, until " + clockOf(until)
 		}
 		return "its subscription is out of credit or paused"
@@ -85,20 +85,20 @@ func cutEnd(d string) string {
 // sessionQuadruplet formats the coherent machine · tool · subscription · model
 // address suffix for a pulse session line when subscription or model metadata
 // is present on the session payload.
-func sessionQuadruplet(ag *pulseAgent, se *pulseSession) string {
-	account := strings.TrimSpace(se.AccountLabel.String())
+func sessionQuadruplet(ag *apiv3.PulseAgentItem, se *apiv3.PulseSession) string {
+	account := strings.TrimSpace(derefStr(se.AccountLabel))
 	if account == "" {
-		account = strings.TrimSpace(se.Provider.String())
+		account = strings.TrimSpace(derefStr(se.Provider))
 	}
-	model := strings.TrimSpace(se.Model.String())
+	model := strings.TrimSpace(derefStr(se.Model))
 	if account == "" && model == "" {
 		return ""
 	}
 	var parts []string
-	if m := strings.TrimSpace(ag.Machine.String()); m != "" {
+	if m := strings.TrimSpace(ag.Machine); m != "" {
 		parts = append(parts, m)
 	}
-	if tool := strings.TrimSpace(ag.AgentType.String()); tool != "" {
+	if tool := strings.TrimSpace(ag.AgentType); tool != "" {
 		parts = append(parts, tool)
 	}
 	if account != "" {
@@ -110,6 +110,22 @@ func sessionQuadruplet(ag *pulseAgent, se *pulseSession) string {
 	return strings.Join(parts, " · ")
 }
 
+func formatPulseLegacyEnd(rawEnd json.RawMessage) string {
+	tr := bytes.TrimSpace(rawEnd)
+	if len(tr) == 0 || tr[0] != '{' {
+		return ""
+	}
+	action := rawStringField(tr, "action")
+	if rawStringField(tr, "state") == "failed" {
+		l := "end failed (action " + action + ")"
+		if d := rawStringField(tr, "reason"); d != "" {
+			l += " : " + cutEnd(d)
+		}
+		return l
+	}
+	return "end requested (action " + action + ")"
+}
+
 func (g *Operations) pulse(a A, _ *string) (Output, error) {
 	params := []Param{{"machine", a.Any("machine")}, {"agent", a.Any("agent")}, {"limit", 200}}
 	if p := strings.TrimSpace(a.String("project")); p != "" {
@@ -118,15 +134,15 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 	if a.Bool("all") {
 		params = append(params, Param{"all", "true"})
 	}
-	var resp pulseResponse
+	var resp apiv3.PulseResponse
 	raw, err := g.getRuntime("/api/v3/pulse"+Q(params...), &resp)
 	if err != nil {
 		return Output{}, err
 	}
-	if len(bytes.TrimSpace(resp.Trees)) > 0 {
+	if rawTrees, hasTrees := rawObjectField(raw, "trees"); hasTrees {
 		var trees []apiv3.PulsePersonTree
-		if !bytes.Equal(bytes.TrimSpace(resp.Trees), []byte("null")) {
-			if err := json.Unmarshal(resp.Trees, &trees); err != nil {
+		if !bytes.Equal(rawTrees, []byte("null")) {
+			if err := json.Unmarshal(rawTrees, &trees); err != nil {
 				return Output{}, fmt.Errorf("decode pulse trees: %w", err)
 			}
 		}
@@ -136,6 +152,8 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 		}
 		return Output{Text: t, Raw: raw}, nil
 	}
+	rawItemsField, _ := rawObjectField(raw, "items")
+	rawAgents := rawJSONObjects(rawItemsField)
 	var lines []string
 	without := 0
 	for idx := range resp.Items {
@@ -144,66 +162,19 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 			without++
 			continue
 		}
+		var rawSessions []json.RawMessage
+		if idx < len(rawAgents) {
+			if rs, ok := rawObjectField(rawAgents[idx], "sessions"); ok {
+				rawSessions = rawJSONObjects(rs)
+			}
+		}
 		for sIdx := range ag.Sessions {
 			se := &ag.Sessions[sIdx]
-			t := ag.Handle.String()
-			code := se.Code.String()
-			hasCode := code != ""
-			if hasCode {
-				t += "#" + code
+			var rawSess json.RawMessage
+			if sIdx < len(rawSessions) {
+				rawSess = rawSessions[sIdx]
 			}
-			if role := se.Role.String(); role != "" {
-				t += " \"" + role + "\""
-			}
-			if !hasCode {
-				sid := se.SessionID.String()
-				if sid == "" {
-					sid = se.ID.String()
-				}
-				t += " #" + sid
-			}
-			rawState := se.State.String()
-			if rawState == "" {
-				rawState = "?"
-			}
-			state := stateLabel(rawState)
-			if c := answerClause(se.Answer); c != "" {
-				state += " : " + c
-			}
-			bits := []string{t, state}
-			if quad := sessionQuadruplet(ag, se); quad != "" {
-				bits = append(bits, quad)
-			}
-			// the tool is disconnected on the session's machine.
-			if d := se.Disconnection; d != nil && !d.absent && d.Body.String() != "" {
-				bits[1] += " : " + d.Body.String()
-			}
-			// a guard of its connector refuses to deliver to it.
-			if lb := se.DeliveryBlocked; lb != nil && !lb.absent && lb.Reason.String() != "" {
-				bits[1] += " : delivery blocked: " + lb.Reason.String()
-			}
-			if pres := se.Presence.String(); pres != "" {
-				p := pres
-				if note := se.PresenceNote.String(); note != "" {
-					p += " (" + note + ")"
-				}
-				bits = append(bits, p)
-			}
-			// the requested termination of the session (or its recent
-			// failure, which a termination without thread asks again) reads
-			// in the pulse.
-			if end := se.End; end != nil && !end.absent {
-				if end.State.String() == "failed" {
-					l := "end failed (action " + end.Action.String() + ")"
-					if d := end.Reason.String(); d != "" {
-						l += " : " + cutEnd(d)
-					}
-					bits = append(bits, l)
-				} else {
-					bits = append(bits, "end requested (action "+end.Action.String()+")")
-				}
-			}
-			lines = append(lines, strings.Join(bits, " · "))
+			lines = append(lines, formatPulseSessionLine(ag, se, rawSess))
 		}
 	}
 	if without > 0 {
@@ -214,6 +185,66 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 		t = "nobody"
 	}
 	return Output{Text: t, Raw: raw}, nil
+}
+
+func formatPulseSessionLine(ag *apiv3.PulseAgentItem, se *apiv3.PulseSession, rawSess json.RawMessage) string {
+	t := ag.Handle
+	hasCode := se.Code != ""
+	if hasCode {
+		t += "#" + se.Code
+	}
+	if role := derefStr(se.Role); role != "" {
+		t += " \"" + role + "\""
+	}
+	if !hasCode {
+		sid := ""
+		if se.SessionID != 0 {
+			sid = strconv.FormatInt(se.SessionID, 10)
+		} else if id, ok := rawIntField(rawSess, "id"); ok {
+			sid = strconv.FormatInt(id, 10)
+		}
+		t += " #" + sid
+	}
+	rawState := string(se.State)
+	if rawState == "" {
+		rawState = "?"
+	}
+	state := stateLabel(rawState)
+	if c := answerClause(se.Answer); c != "" {
+		state += " : " + c
+	}
+	bits := []string{t, state}
+	if quad := sessionQuadruplet(ag, se); quad != "" {
+		bits = append(bits, quad)
+	}
+	// the tool is disconnected on the session's machine.
+	if d := se.Disconnection; d != nil {
+		msg := d.Text
+		if msg == "" {
+			msg = rawStringField(rawSess, "disconnection", "body")
+		}
+		if msg != "" {
+			bits[1] += " : " + msg
+		}
+	}
+	// a guard of its connector refuses to deliver to it.
+	if lb := se.DeliveryBlocked; lb != nil && lb.Reason != "" {
+		bits[1] += " : delivery blocked: " + lb.Reason
+	}
+	if se.Presence != nil && *se.Presence != "" {
+		p := string(*se.Presence)
+		if note := derefStr(se.PresenceNote); note != "" {
+			p += " (" + note + ")"
+		}
+		bits = append(bits, p)
+	}
+	// legacy end object on older servers (canonical v3 carries *string).
+	if rawEnd, ok := rawObjectField(rawSess, "end"); ok {
+		if endBit := formatPulseLegacyEnd(rawEnd); endBit != "" {
+			bits = append(bits, endBit)
+		}
+	}
+	return strings.Join(bits, " · ")
 }
 
 func formatPulseTrees(trees []apiv3.PulsePersonTree) string {
@@ -291,9 +322,7 @@ func formatPulseLaunchThread(lt *apiv3.PulseLaunchThread) string {
 }
 
 func (g *Operations) sign(a A, _ *string) (Output, error) {
-	var r struct {
-		To laxString `json:"to"`
-	}
+	var r apiv3.SendBreadcrumbResponse
 	raw, err := g.sendRuntime("POST", "/api/v3/breadcrumbs", struct {
 		To       any `json:"to"`
 		ThreadID any `json:"thread_id"`
@@ -302,70 +331,72 @@ func (g *Operations) sign(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	to := r.To.String()
+	to := r.To
 	if to == "" {
 		to = a.String("address")
 	}
 	return Output{Text: "ok signaled " + to + " · thread " + a.String("thread"), Raw: raw}, nil
 }
 
+func nextBreadcrumbCursor(r *apiv3.BreadcrumbsPageResponse, raw any) string {
+	if r.NextCursor != nil {
+		return strconv.FormatInt(*r.NextCursor, 10)
+	}
+	return rawStringField(raw, "next_cursor")
+}
+
 func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
-	var items []breadcrumbItem
+	var items []apiv3.BreadcrumbItem
 	var rawItems []json.RawMessage
 	more := 0
 	var tail string
 	if a.Any("since") != nil {
-		var r struct {
-			Items      laxSlice[json.RawMessage] `json:"items"`
-			HasMore    laxBool                   `json:"has_more"`
-			NextCursor laxString                 `json:"next_cursor"`
-		}
-		if _, err := g.getRuntime("/api/v3/breadcrumbs"+Q(Param{"after", a.Any("since")}, Param{"limit", 50}), &r); err != nil {
+		var r apiv3.BreadcrumbsPageResponse
+		rawPage, err := g.getRuntime("/api/v3/breadcrumbs"+Q(Param{"after", a.Any("since")}, Param{"limit", 50}), &r)
+		if err != nil {
 			return Output{}, err
 		}
-		for _, rawIt := range r.Items {
-			var it breadcrumbItem
-			if json.Unmarshal(rawIt, &it) == nil && !it.absent {
-				items = append(items, it)
-				rawItems = append(rawItems, rawIt)
-			}
+		items = append(items, r.Items...)
+		if rawList, ok := rawObjectField(rawPage, "items"); ok {
+			rawItems = append(rawItems, rawJSONObjects(rawList)...)
 		}
 		if r.HasMore {
-			tail = r.NextCursor.String()
+			tail = nextBreadcrumbCursor(&r, rawPage)
 		}
 	} else {
 		var cursorMark any
 		for i := 0; i < BreadcrumbPages; i++ {
-			var r struct {
-				Items      laxSlice[json.RawMessage] `json:"items"`
-				HasMore    laxBool                   `json:"has_more"`
-				NextCursor laxString                 `json:"next_cursor"`
-			}
-			if _, err := g.getRuntime("/api/v3/breadcrumbs"+Q(Param{"after", cursorMark}, Param{"limit", 200}), &r); err != nil {
+			var r apiv3.BreadcrumbsPageResponse
+			rawPage, err := g.getRuntime("/api/v3/breadcrumbs"+Q(Param{"after", cursorMark}, Param{"limit", 200}), &r)
+			if err != nil {
 				return Output{}, err
 			}
-			for _, rawIt := range r.Items {
-				var it breadcrumbItem
-				if json.Unmarshal(rawIt, &it) == nil && !it.absent {
-					items = append(items, it)
-					rawItems = append(rawItems, rawIt)
-				}
+			items = append(items, r.Items...)
+			if rawList, ok := rawObjectField(rawPage, "items"); ok {
+				rawItems = append(rawItems, rawJSONObjects(rawList)...)
 			}
-			if !r.HasMore || r.NextCursor.String() == "" {
+			nextCur := nextBreadcrumbCursor(&r, rawPage)
+			if !r.HasMore || nextCur == "" {
 				break
 			}
-			cursorMark = r.NextCursor.String()
+			cursorMark = nextCur
 		}
 		more = max(0, len(items)-BreadcrumbsShown)
 		items = items[more:]
-		rawItems = rawItems[more:]
+		if more <= len(rawItems) {
+			rawItems = rawItems[more:]
+		}
 	}
 	var lines []string
 	if more > 0 {
 		lines = append(lines, fmt.Sprintf("(+%d older)", more))
 	}
 	for _, e := range items {
-		lines = append(lines, "#"+e.ID.String()+" "+HM(e.CreatedAt.String())+" "+OneLine(e.Line.String(), 300))
+		idStr := ""
+		if e.ID != 0 {
+			idStr = strconv.FormatInt(e.ID, 10)
+		}
+		lines = append(lines, "#"+idStr+" "+HM(e.CreatedAt)+" "+OneLine(e.Line, 300))
 	}
 	if tail != "" {
 		lines = append(lines, "(more: odea breadcrumbs --since "+tail+")")

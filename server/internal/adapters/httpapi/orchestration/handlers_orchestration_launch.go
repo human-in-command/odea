@@ -61,13 +61,7 @@ func (h *Handler) handleRepositoryEndCheck(w http.ResponseWriter, r *http.Reques
 	})
 }
 
-type setSessionEffortResponseJSON struct {
-	ID        int64              `json:"id"`
-	ActionID  int64              `json:"action_id"`
-	State     domain.ActionState `json:"state"`
-	SessionID int64              `json:"session_id"`
-	Reasoning string             `json:"reasoning"`
-}
+type setSessionEffortResponseJSON = apiv3.SetSessionEffortResponse
 
 func (h *Handler) handleSetSessionEffort(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
@@ -97,12 +91,7 @@ func (h *Handler) handleSetSessionEffort(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-type terminateLaunchActionResponseJSON struct {
-	Action    apiv3.Action `json:"action"`
-	ActionID  int64        `json:"action_id"`
-	Launch    int64        `json:"launch"`
-	SessionID *int64       `json:"session_id,omitempty"`
-}
+type terminateLaunchActionResponseJSON = apiv3.TerminateLaunchActionResponse
 
 func (h *Handler) handleTerminateLaunchAction(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
@@ -399,12 +388,7 @@ func (h *Handler) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
-type terminateSessionResponseJSON struct {
-	Action    apiv3.Action         `json:"action"`
-	ActionID  int64                `json:"action_id"`
-	SessionID int64                `json:"session_id"`
-	Mode      domain.TerminateMode `json:"mode"`
-}
+type terminateSessionResponseJSON = apiv3.TerminateSessionResponse
 
 func (h *Handler) handleTerminateSession(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())

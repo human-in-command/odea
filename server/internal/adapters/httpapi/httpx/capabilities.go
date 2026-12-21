@@ -8,30 +8,13 @@ import (
 	"odea/shared/apiv3"
 )
 
-// CapabilityEntryJSON describes one resolved capability entry for a machine,
-// installation, or session.
-type CapabilityEntryJSON struct {
-	State domain.CapabilityAnswerState `json:"state"`
-	Kind  domain.CapabilityEntryKind   `json:"kind"`
-	// The connector's free text; null when the server decided (see reason_code).
-	Reason *string `json:"reason"`
-	// The notice code the server decided (no_active_connector, not_declared, no_connector_host, session_ended, no_account_attached, tool_to_confirm, tool_excluded); null otherwise.
-	ReasonCode  *string                  `json:"reason_code"`
-	Level       domain.CapabilityLevel   `json:"level"`
-	Via         *string                  `json:"via,omitempty"`
-	Reliability *domain.QuotaReliability `json:"reliability,omitempty"`
-	Precision   *string                  `json:"precision,omitempty"`
-	Modes       json.RawMessage          `json:"modes,omitempty"`
-}
+// CapabilityEntryJSON aliases apiv3.CapabilityEntry so server and connector
+// share the exact wire shape.
+type CapabilityEntryJSON = apiv3.CapabilityEntry
 
-// CapabilityDeclarationJSON is the connector declaration metadata on a session.
-// contract, declared_at, tool and version are null when unset.
-type CapabilityDeclarationJSON struct {
-	Contract   json.RawMessage `json:"contract"`
-	DeclaredAt *string         `json:"declared_at"`
-	Tool       *string         `json:"tool"`
-	Version    *string         `json:"version"`
-}
+// CapabilityDeclarationJSON aliases apiv3.CapabilityDeclaration so server and
+// connector share the exact wire shape.
+type CapabilityDeclarationJSON = apiv3.CapabilityDeclaration
 
 // EffectiveCapabilitiesInput carries the scoped capability declarations for
 // resolving a session's effective capabilities.
@@ -59,14 +42,6 @@ func AbsentCapabilityEntry(kind, reason, level string) CapabilityEntryJSON {
 // alone and reason is null.
 func CodedAbsentCapabilityEntry(kind apiv3.CapabilityAbsenceKind, level string, code domain.NoticeCode) CapabilityEntryJSON {
 	return CapabilityEntryJSON{State: domain.CapabilityAnswerNo, Kind: domain.CapabilityEntryKind(kind), ReasonCode: PtrOf(string(code)), Level: domain.CapabilityLevel(level)}
-}
-
-// ReasonText is the reason as text; "" when it is null or not a string.
-func (e CapabilityEntryJSON) ReasonText() string {
-	if e.Reason == nil {
-		return ""
-	}
-	return *e.Reason
 }
 
 // BuildPresentCapabilityEntryFromRaw parses a present capability entry from raw declaration JSON.

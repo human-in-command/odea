@@ -369,10 +369,10 @@ func TestTargetOf(t *testing.T) {
 		{nil, ""},
 	}
 	for _, c := range cases {
-		var sy *machineSystem
+		var sy *apiv3.MachineSystem
 		if c.sy != nil {
-			var decoded machineSystem
-			if err := decodeRawJSON(c.sy, &decoded); err == nil && !decoded.absent {
+			var decoded apiv3.MachineSystem
+			if err := decodeRuntimeJSON(c.sy, &decoded); err == nil {
 				sy = &decoded
 			}
 		}

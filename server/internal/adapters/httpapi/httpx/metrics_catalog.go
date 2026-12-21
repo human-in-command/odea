@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 const (
@@ -280,54 +282,14 @@ func derefString(p *string) string {
 	return *p
 }
 
-// SessionMetricsView is the `metrics` object of a session line. The measured
-// shape carries all seventeen keys; the failed shape only the eight shared
-// ones, so the two wire shapes are two structs behind one interface. A nil
-// interface encodes to null, exactly like the former nil map value.
-type SessionMetricsView interface {
-	isSessionMetricsView()
-	MetricsPercent() *int
-}
+// SessionMetricsView aliases apiv3.SessionMetricsView so server and connector
+// share the exact polymorphic metrics wire contract.
+type SessionMetricsView = apiv3.SessionMetricsView
 
-// SessionMetricsMeasured is the measured shape: every key is always present,
-// the nullable ones as null.
-type SessionMetricsMeasured struct {
-	Model                 *string `json:"model"`
-	Nature                string  `json:"nature"`
-	State                 string  `json:"state"`
-	Reason                *string `json:"reason"`
-	ContextUsed           *int    `json:"context_used"`
-	ContextMax            *int    `json:"context_max"`
-	ContextMaxSource      *string `json:"context_max_source"`
-	ContextMaxReliability *string `json:"context_max_reliability"`
-	ContextMaxNote        *string `json:"context_max_note"`
-	Percent               *int    `json:"percent"`
-	InTurnMeasured        *bool   `json:"in_turn_measured"`
-	InTurn                *bool   `json:"in_turn"`
-	MeasuredAt            *string `json:"measured_at"`
-	MeasuredFor           *string `json:"measured_for"`
-	AgeS                  *int    `json:"age_s"`
-	Stale                 bool    `json:"stale"`
-	ValueStale            bool    `json:"value_stale"`
-}
+// SessionMetricsMeasured aliases apiv3.SessionMetricsMeasured.
+type SessionMetricsMeasured = apiv3.SessionMetricsMeasured
 
-func (SessionMetricsMeasured) isSessionMetricsView()  {}
-func (m SessionMetricsMeasured) MetricsPercent() *int { return m.Percent }
-
-// sessionMetricsFailed is the failed shape: only the eight shared keys appear.
-type sessionMetricsFailed struct {
-	Model       *string `json:"model"`
-	Nature      string  `json:"nature"`
-	State       string  `json:"state"`
-	Reason      *string `json:"reason"`
-	MeasuredAt  *string `json:"measured_at"`
-	ContextUsed *int    `json:"context_used"`
-	ContextMax  *int    `json:"context_max"`
-	Percent     *int    `json:"percent"`
-}
-
-func (sessionMetricsFailed) isSessionMetricsView()  {}
-func (m sessionMetricsFailed) MetricsPercent() *int { return m.Percent }
+type sessionMetricsFailed = apiv3.SessionMetricsFailed
 
 // BuildSessionMetricsView returns the enriched metrics JSON object matching the UI contract,
 // or nil when no measurement or failure has been recorded.

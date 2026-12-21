@@ -16,32 +16,9 @@ type LaunchResultJSON = httpx.LaunchResultJSON
 // LevelFallbackJSON is present when the requested level could not be served.
 type LevelFallbackJSON = httpx.LevelFallbackJSON
 
-type handoffFeedbackJSON struct {
-	State      domain.HandoffReturnState `json:"state"`
-	ReturnedAt *string                   `json:"returned_at,omitempty"`
-	Deadline   *string                   `json:"deadline,omitempty"`
-}
+type handoffFeedbackJSON = apiv3.HandoffFeedback
 
-type HandoffJSON struct {
-	ID                 int64                 `json:"id"`
-	SessionID          int64                 `json:"session_id"`
-	AgentID            int64                 `json:"agent_id"`
-	State              domain.HandoffState   `json:"state"`
-	RequesterKind      domain.RequesterKind  `json:"requester_kind"`
-	RequesterHandle    string                `json:"requester_handle"`
-	Reason             *string               `json:"reason"`
-	HandoffNote        *string               `json:"handoff_note"`
-	ActionID           *int64                `json:"action_id"`
-	SuccessorSessionID *int64                `json:"successor_session_id"`
-	TriggerKind        domain.HandoffTrigger `json:"trigger_kind"`
-	RequestedAt        string                `json:"requested_at"`
-	DueAt              *string               `json:"due_at"`
-	DepositedAt        *string               `json:"deposited_at"`
-	DoneAt             *string               `json:"done_at"`
-	AbandonedAt        *string               `json:"abandoned_at"`
-	SeenAt             *string               `json:"seen_at"`
-	Feedback           *handoffFeedbackJSON  `json:"feedback,omitempty"`
-}
+type HandoffJSON = apiv3.Handoff
 
 // installationAccountStatusPtr converts an installation account status string to a typed pointer,
 // returning nil for empty values.

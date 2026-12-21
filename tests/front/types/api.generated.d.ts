@@ -154,6 +154,26 @@ export interface Apiv3ActorIdentity {
 /** Go: odea/shared/apiv3.ActorKind */
 export type Apiv3ActorKind = 'anonymous' | 'gateway' | 'machine' | 'operator' | 'session';
 
+/** Go: odea/shared/apiv3.AgentFeedback */
+export interface Apiv3AgentFeedback {
+  id: number;
+  owner_user_id?: number;
+  session_id?: number;
+  actor_handle: string;
+  category: string;
+  title: string;
+  detail: string;
+  command: string;
+  thread_id?: number;
+  status: Apiv3AgentFeedbackStatus;
+  triage_note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Go: odea/shared/apiv3.AgentFeedbackStatus */
+export type Apiv3AgentFeedbackStatus = 'open' | 'resolved' | 'triaged' | 'wontfix';
+
 /** Go: odea/shared/apiv3.AttachedDocSummary */
 export interface Apiv3AttachedDocSummary {
   id: number;
@@ -164,8 +184,25 @@ export interface Apiv3AttachedDocSummary {
 /** Go: odea/shared/apiv3.BillingTier */
 export type Apiv3BillingTier = 'free' | 'local' | 'paid';
 
+/** Go: odea/shared/apiv3.BreadcrumbItem */
+export interface Apiv3BreadcrumbItem {
+  created_at: string;
+  from: string | null;
+  id: number;
+  kind: Apiv3BreadcrumbKind;
+  line: string;
+  thread_id: number | null;
+}
+
 /** Go: odea/shared/apiv3.BreadcrumbKind */
 export type Apiv3BreadcrumbKind = 'invitation' | 'life_sign' | 'reaction' | 'restart' | 'signal';
+
+/** Go: odea/shared/apiv3.BreadcrumbsPageResponse */
+export interface Apiv3BreadcrumbsPageResponse {
+  has_more: boolean;
+  items: Apiv3BreadcrumbItem[] | null;
+  next_cursor: number | null;
+}
 
 /** Go: odea/shared/apiv3.CallerMeResponse */
 export interface Apiv3CallerMeResponse {
@@ -180,6 +217,39 @@ export interface Apiv3CallerMeResponse {
   session_id: number;
   user_id: number;
 }
+
+/** Go: odea/shared/apiv3.CapabilitiesSource */
+export type Apiv3CapabilitiesSource = 'connector';
+
+/** Go: odea/shared/apiv3.CapabilityAnswerState */
+export type Apiv3CapabilityAnswerState = 'no' | 'yes';
+
+/** Go: odea/shared/apiv3.CapabilityDeclaration */
+export interface Apiv3CapabilityDeclaration {
+  contract: Untyped;
+  declared_at: string | null;
+  tool: string | null;
+  version: string | null;
+}
+
+/** Go: odea/shared/apiv3.CapabilityEntry */
+export interface Apiv3CapabilityEntry {
+  state: Apiv3CapabilityAnswerState;
+  kind: Apiv3CapabilityEntryKind;
+  reason: string | null;
+  reason_code: string | null;
+  level: Apiv3CapabilityLevel;
+  via?: string;
+  reliability?: Apiv3QuotaReliability;
+  precision?: string;
+  modes?: Untyped;
+}
+
+/** Go: odea/shared/apiv3.CapabilityEntryKind */
+export type Apiv3CapabilityEntryKind = 'not_applicable' | 'unavailable' | 'unsupported' | 'yes';
+
+/** Go: odea/shared/apiv3.CapabilityLevel */
+export type Apiv3CapabilityLevel = 'installation' | 'machine' | 'provider' | 'session' | 'tool' | 'tool_account';
 
 /** Go: odea/shared/apiv3.CapabilityStaleKind */
 export type Apiv3CapabilityStaleKind = 'guide' | 'skill';
@@ -451,6 +521,9 @@ export interface Apiv3Drift {
 /** Go: odea/shared/apiv3.DriftKind */
 export type Apiv3DriftKind = 'domain' | 'k3s_namespace' | 'other' | 'port' | 'systemd_unit' | 'timer';
 
+/** Go: odea/shared/apiv3.EffectiveWakeMode */
+export type Apiv3EffectiveWakeMode = 'on_message' | 'poll' | 'push';
+
 /** Go: odea/shared/apiv3.EnrollRepoState */
 export type Apiv3EnrollRepoState = 'exists' | 'free' | 'linked' | 'retired';
 
@@ -485,6 +558,59 @@ export interface Apiv3ForgeAlias {
   created_at: string;
   created_by: string;
 }
+
+/** Go: odea/shared/apiv3.Handoff */
+export interface Apiv3Handoff {
+  id: number;
+  session_id: number;
+  agent_id: number;
+  state: Apiv3HandoffState;
+  requester_kind: Apiv3RequesterKind;
+  requester_handle: string;
+  reason: string | null;
+  handoff_note: string | null;
+  action_id: number | null;
+  successor_session_id: number | null;
+  trigger_kind: Apiv3HandoffTrigger;
+  requested_at: string;
+  due_at: string | null;
+  deposited_at: string | null;
+  done_at: string | null;
+  abandoned_at: string | null;
+  seen_at: string | null;
+  feedback?: Apiv3HandoffFeedback;
+}
+
+/** Go: odea/shared/apiv3.HandoffDepositResponse */
+export interface Apiv3HandoffDepositResponse {
+  handoff: Apiv3Handoff;
+  action?: Apiv3Action;
+  line: string;
+}
+
+/** Go: odea/shared/apiv3.HandoffFeedback */
+export interface Apiv3HandoffFeedback {
+  state: Apiv3HandoffReturnState;
+  returned_at?: string;
+  deadline?: string;
+}
+
+/** Go: odea/shared/apiv3.HandoffRequestResponse */
+export interface Apiv3HandoffRequestResponse {
+  handoff: Apiv3Handoff;
+  id: number;
+  line: string;
+  level_fallback?: Apiv3LevelFallbackDetail;
+}
+
+/** Go: odea/shared/apiv3.HandoffReturnState */
+export type Apiv3HandoffReturnState = 'expected' | 'returned' | 'silent';
+
+/** Go: odea/shared/apiv3.HandoffState */
+export type Apiv3HandoffState = 'abandoned' | 'done' | 'handoff_note' | 'hibernated' | 'launch';
+
+/** Go: odea/shared/apiv3.HandoffTrigger */
+export type Apiv3HandoffTrigger = 'auto' | 'hibernate' | 'manual';
 
 /** Go: odea/shared/apiv3.Installation */
 export interface Apiv3Installation {
@@ -533,8 +659,55 @@ export interface Apiv3InstallationVerifyResponse {
   merged_into?: string;
 }
 
+/** Go: odea/shared/apiv3.InventoryAccount */
+export interface Apiv3InventoryAccount {
+  provider: string;
+  label: string | null;
+  state: Apiv3ToolAccountState;
+  stable_identifier: string | null;
+}
+
+/** Go: odea/shared/apiv3.InventoryRoot */
+export interface Apiv3InventoryRoot {
+  path: string;
+  state: Apiv3ToolAccountState;
+  trust_new: boolean;
+}
+
+/** Go: odea/shared/apiv3.InventoryTool */
+export interface Apiv3InventoryTool {
+  tool: string;
+  state: Apiv3ToolAccountState;
+  installed: boolean;
+  version: string | null;
+  source_version: string | null;
+  family: string;
+  level: number;
+  deprecated: boolean;
+}
+
 /** Go: odea/shared/apiv3.LaunchModelSource */
 export type Apiv3LaunchModelSource = 'arbitration' | 'odea' | 'requested' | 'tool';
+
+/** Go: odea/shared/apiv3.LaunchResult */
+export interface Apiv3LaunchResult {
+  id: number;
+  state: Apiv3ActionState;
+  action: Apiv3Action;
+  action_id: number;
+  tool: string;
+  model: string;
+  rank: number;
+  thread_id?: number;
+  brief_message_id?: number;
+  attached_docs?: Apiv3AttachedDocSummary[];
+  effort?: string;
+  level_fallback?: Apiv3LevelFallbackDetail;
+  provider?: string;
+  account_label?: string;
+  task_contract?: Apiv3TaskContract;
+  warning?: string;
+}
 
 /** Go: odea/shared/apiv3.LevelFallback */
 export interface Apiv3LevelFallback {
@@ -543,8 +716,143 @@ export interface Apiv3LevelFallback {
   reason: string;
 }
 
+/** Go: odea/shared/apiv3.LevelFallbackDetail */
+export interface Apiv3LevelFallbackDetail {
+  requested: string;
+  obtained: string;
+  reason: string;
+  line: string;
+}
+
+/** Go: odea/shared/apiv3.MachineConnector */
+export interface Apiv3MachineConnector {
+  version: string;
+  fingerprint: string;
+  contract: Untyped;
+  declared_at: string | null;
+  seen_at: string | null;
+  alive: boolean;
+}
+
+/** Go: odea/shared/apiv3.MachineInstallation */
+export interface Apiv3MachineInstallation {
+  id: number;
+  tool: string;
+  version: string | null;
+  state: Apiv3ToolAccountState;
+  tool_account_id: number | null;
+  credential_missing?: boolean;
+  capabilities: Record<string, Apiv3CapabilityEntry> | null;
+  declaration: Record<string, Untyped> | null;
+  agora_model: string | null;
+  model_descriptions: Record<string, Apiv3ModelDescription> | null;
+  measured_at: string | null;
+  tested_min_version: string | null;
+  tested_max_version: string | null;
+  compat_status: string;
+  family: string;
+  level: number;
+  deprecated: boolean;
+}
+
+/** Go: odea/shared/apiv3.MachineInventory */
+export interface Apiv3MachineInventory {
+  tools: Apiv3InventoryTool[] | null;
+  roots: Apiv3InventoryRoot[] | null;
+  tool_accounts: Apiv3InventoryAccount[] | null;
+}
+
 /** Go: odea/shared/apiv3.MachineKind */
 export type Apiv3MachineKind = 'application' | 'machine';
+
+/** Go: odea/shared/apiv3.MachineOverview */
+export interface Apiv3MachineOverview {
+  id: number;
+  machine: string;
+  mine: boolean;
+  kind: Apiv3MachineKind;
+  system: Untyped;
+  connector: Apiv3MachineConnector | null;
+  access_cut: boolean;
+  capabilities: Record<string, Apiv3CapabilityEntry> | null;
+  roots: string[] | null;
+  inventory: Apiv3MachineInventory | null;
+  installations: Apiv3MachineInstallation[] | null;
+  sessions: Apiv3MachineSessionItem[] | null;
+  repositories: Apiv3MachineRepository[] | null;
+  missing_repositories: number;
+  repositories_to_check: number;
+  to_confirm: number;
+  tool_accounts: number[] | null;
+  owner?: string;
+  launches_elsewhere?: boolean;
+}
+
+/** Go: odea/shared/apiv3.MachineRepository */
+export interface Apiv3MachineRepository {
+  key: string;
+  path: string;
+  name: string;
+  tools: string[] | null;
+  state: Apiv3ToolAccountState;
+  checked: boolean;
+  under_root: string | null;
+  declared: boolean;
+  ignored: boolean;
+  missing: boolean;
+}
+
+/** Go: odea/shared/apiv3.MachineSessionItem */
+export interface Apiv3MachineSessionItem {
+  session_id: number;
+  code: string;
+  handle: string;
+  agent_type: string;
+  wake_mode: Apiv3WakeMode;
+  wakeup: Apiv3MachineWakeup;
+  waiting: string | null;
+  vocabulary_version: number;
+  declaration: Apiv3CapabilityDeclaration | null;
+  source: string | null;
+  capabilities: Record<string, Untyped> | null;
+  metrics: Apiv3SessionMetricsView;
+  role: string | null;
+  repo: string;
+  adapter: string;
+  color_slot: number;
+  color_hex: string | null;
+  name: string;
+  machine: string;
+  state: Apiv3SessionState;
+  presence: string | null;
+  presence_note: string | null;
+  presence_at: string | null;
+  started_at: string;
+  last_seen_at: string;
+  tool_account_id: number | null;
+  provider: string | null;
+  account_label: string | null;
+  model: string | null;
+  shell: string | null;
+  spaces?: string[];
+  all_spaces?: boolean;
+}
+
+/** Go: odea/shared/apiv3.MachineWakeup */
+export interface Apiv3MachineWakeup {
+  mode: Apiv3WakeMode;
+  source: string;
+  yes: boolean;
+  reason: string;
+}
+
+/** Go: odea/shared/apiv3.MachinesOverviewResponse */
+export interface Apiv3MachinesOverviewResponse {
+  vocabulary_version: number;
+  now: string;
+  machines: Apiv3MachineOverview[] | null;
+  tool_accounts: Apiv3OverviewToolAccount[] | null;
+}
 
 /** Go: odea/shared/apiv3.Mandate */
 export interface Apiv3Mandate {
@@ -607,6 +915,11 @@ export interface Apiv3MessageFile {
 /** Go: odea/shared/apiv3.MessageKind */
 export type Apiv3MessageKind = 'message' | 'request' | 'system';
 
+/** Go: odea/shared/apiv3.ModelDescription */
+export interface Apiv3ModelDescription {
+  rank: number;
+}
+
 /** Go: odea/shared/apiv3.OnboardingTarget */
 export interface Apiv3OnboardingTarget {
   url: string;
@@ -646,6 +959,58 @@ export interface Apiv3OutputSchema {
   items?: Apiv3OutputSchema;
   additionalProperties?: boolean;
   enum?: Untyped[];
+}
+
+/** Go: odea/shared/apiv3.OverviewAlias */
+export interface Apiv3OverviewAlias {
+  machine: string;
+  set_at: string;
+  set_by: string;
+}
+
+/** Go: odea/shared/apiv3.OverviewQuota */
+export interface Apiv3OverviewQuota {
+  scope: string;
+  window: string;
+  utilization: number | null;
+  unit: string;
+  resets_at: string | null;
+  measured_at: string;
+  source: string;
+  reliability: string;
+  official: boolean;
+  machine: string;
+}
+
+/** Go: odea/shared/apiv3.OverviewToolAccount */
+export interface Apiv3OverviewToolAccount {
+  id: number;
+  provider: string;
+  provider_label: string;
+  label: string;
+  type: Apiv3ToolAccountType;
+  billing_tier: Apiv3BillingTier;
+  detected_billing_tier: Apiv3BillingTier;
+  billing_tier_override: Apiv3BillingTier | null;
+  effective_billing_tier: Apiv3BillingTier;
+  billing_tier_override_at: string | null;
+  preferred_tool: string | null;
+  created_at: string;
+  plan: string | null;
+  manual_only: boolean;
+  suspended: boolean;
+  auto_pick: boolean;
+  filling_known: boolean;
+  zdr: string;
+  supervised: boolean;
+  stable_identifier: boolean;
+  local_to: string | null;
+  main: string | null;
+  quota_readable: Apiv3QuotaReadable;
+  machines: Apiv3ToolAccountMachineEntry[] | null;
+  attached: Apiv3OverviewAlias[] | null;
+  quotas: Apiv3OverviewQuota[] | null;
+  declaration: Record<string, Untyped> | null;
 }
 
 /** Go: odea/shared/apiv3.PendingDeliveredResponse */
@@ -796,11 +1161,59 @@ export interface Apiv3ProposeRepositoryResponse {
   requested_at: string | null;
 }
 
+/** Go: odea/shared/apiv3.PulseAgentItem */
+export interface Apiv3PulseAgentItem {
+  handle: string;
+  name: string;
+  machine: string;
+  agent_type: string;
+  repo: string;
+  created_at: string;
+  last_seen_at: string;
+  state: Apiv3SessionState;
+  threads_listened: number;
+  sessions: Apiv3PulseSession[] | null;
+  sessions_ended: number;
+}
+
+/** Go: odea/shared/apiv3.PulseAnswer */
+export interface Apiv3PulseAnswer {
+  reason: string;
+  until: string | null;
+}
+
+/** Go: odea/shared/apiv3.PulseDeliveryBlocked */
+export interface Apiv3PulseDeliveryBlocked {
+  reason: string;
+  since: string | null;
+}
+
+/** Go: odea/shared/apiv3.PulseDisconnection */
+export interface Apiv3PulseDisconnection {
+  text: string;
+  since: string | null;
+  tool: string;
+  machine: string;
+}
+
+/** Go: odea/shared/apiv3.PulseHandoffState */
+export interface Apiv3PulseHandoffState {
+  state: Apiv3HandoffState;
+}
+
 /** Go: odea/shared/apiv3.PulseLaunchThread */
 export interface Apiv3PulseLaunchThread {
   thread_id: number;
   subject: string;
   goal?: string;
+}
+
+/** Go: odea/shared/apiv3.PulseMachine */
+export interface Apiv3PulseMachine {
+  machine: string;
+  kind: Apiv3MachineKind;
+  agents: string[] | null;
+  listening: number;
 }
 
 /** Go: odea/shared/apiv3.PulsePersonTree */
@@ -810,8 +1223,74 @@ export interface Apiv3PulsePersonTree {
   roots: Apiv3PulseTreeNode[] | null;
 }
 
+/** Go: odea/shared/apiv3.PulseResponse */
+export interface Apiv3PulseResponse {
+  items: Apiv3PulseAgentItem[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+  machines: Apiv3PulseMachine[] | null;
+  trees: Apiv3PulsePersonTree[] | null;
+  scope?: Apiv3PulseScope;
+  window_s: number;
+  expire_after_h: number;
+  sessions_by_type: Apiv3PulseSessionsByType;
+}
+
 /** Go: odea/shared/apiv3.PulseScope */
 export type Apiv3PulseScope = 'all' | 'default' | 'project';
+
+/** Go: odea/shared/apiv3.PulseSession */
+export interface Apiv3PulseSession {
+  session_id: number;
+  code: string;
+  role: string | null;
+  state: Apiv3SessionState;
+  in_turn: boolean | null;
+  wake_mode: Apiv3WakeMode;
+  effective_mode: Apiv3EffectiveWakeMode;
+  wakeup: Apiv3PulseWakeup;
+  adapter: string;
+  session_key: string;
+  started_at: string;
+  last_seen_at: string;
+  last_pulse_at: string | null;
+  pulse_state: Apiv3PulseState | null;
+  waiting_until: string | null;
+  deliverer: string | null;
+  last_read_at: string | null;
+  threads_listened: number;
+  relaunch_of: number | null;
+  relaunch_state: Apiv3RelaunchState;
+  relaunch_of_code: string | null;
+  pid: number | null;
+  cwd: string | null;
+  presence: Apiv3PresenceState | null;
+  presence_note: string | null;
+  presence_at: string | null;
+  metrics: Apiv3SessionMetricsView | null;
+  end: string | null;
+  disconnection: Apiv3PulseDisconnection | null;
+  delivery_blocked: Apiv3PulseDeliveryBlocked | null;
+  answer: Apiv3PulseAnswer | null;
+  spaces: string[] | null;
+  all_spaces: boolean;
+  hibernated?: boolean;
+  handoff?: Apiv3PulseHandoffState;
+  machine?: string;
+  tool_account_id?: number;
+  provider?: string;
+  account_label?: string;
+  model?: string;
+}
+
+/** Go: odea/shared/apiv3.PulseSessionsByType */
+export interface Apiv3PulseSessionsByType {
+  zcode: Apiv3PulseZCodeSessionLimits;
+}
+
+/** Go: odea/shared/apiv3.PulseState */
+export type Apiv3PulseState = 'alive_busy' | 'alive_idle';
 
 /** Go: odea/shared/apiv3.PulseTreeNode */
 export interface Apiv3PulseTreeNode {
@@ -826,6 +1305,20 @@ export interface Apiv3PulseTreeNode {
   launcher_human?: boolean;
   launch_thread?: Apiv3PulseLaunchThread;
   children?: Apiv3PulseTreeNode[];
+}
+
+/** Go: odea/shared/apiv3.PulseWakeup */
+export interface Apiv3PulseWakeup {
+  mode: Apiv3EffectiveWakeMode;
+  source: string;
+  yes: boolean;
+  reason: string;
+}
+
+/** Go: odea/shared/apiv3.PulseZCodeSessionLimits */
+export interface Apiv3PulseZCodeSessionLimits {
+  inactive_after_min: number;
+  expire_after_h: number;
 }
 
 /** Go: odea/shared/apiv3.PutPermissionResponse */
@@ -847,8 +1340,18 @@ export type Apiv3QuotaForecastVerdict = 'full' | 'holds' | 'likely_holds' | 'lik
 /** Go: odea/shared/apiv3.QuotaReadCode */
 export type Apiv3QuotaReadCode = 'auth_failed' | 'no_endpoint' | 'no_machine' | 'no_recent_rate_limit' | 'rate_limited' | 'read_failed' | 'unmeasured';
 
+/** Go: odea/shared/apiv3.QuotaReadable */
+export interface Apiv3QuotaReadable {
+  state: Apiv3CapabilityAnswerState;
+  code: Apiv3QuotaReadCode | null;
+  reason: string | null;
+}
+
 /** Go: odea/shared/apiv3.QuotaReliability */
 export type Apiv3QuotaReliability = 'assumed' | 'observed' | 'official';
+
+/** Go: odea/shared/apiv3.QuotaUnit */
+export type Apiv3QuotaUnit = 'amount' | 'percent';
 
 /** Go: odea/shared/apiv3.QuotaWindow */
 export interface Apiv3QuotaWindow {
@@ -948,6 +1451,16 @@ export interface Apiv3RotationResponse {
   token?: string;
 }
 
+/** Go: odea/shared/apiv3.SendBreadcrumbResponse */
+export interface Apiv3SendBreadcrumbResponse {
+  id: number;
+  kind: Apiv3BreadcrumbKind;
+  line: string;
+  thread_id: number | null;
+  to: string;
+  created_at: string;
+}
+
 /** Go: odea/shared/apiv3.ServedWelcomeResponse */
 export interface Apiv3ServedWelcomeResponse {
   session_id: number;
@@ -987,6 +1500,32 @@ export interface Apiv3Session {
   presence_at?: string | null;
 }
 
+/** Go: odea/shared/apiv3.SessionCapabilitiesResponse */
+export interface Apiv3SessionCapabilitiesResponse {
+  agent_type: string;
+  capabilities: Record<string, Apiv3CapabilityEntry> | null;
+  code: string;
+  declaration: Apiv3CapabilityDeclaration | null;
+  effort: Apiv3SessionEffortSummary | null;
+  handle: string;
+  launched: Apiv3SessionLaunchedItem[] | null;
+  metrics: Apiv3SessionMetricsView;
+  quota: Apiv3SessionQuotaSummary | null;
+  session_id: number;
+  source: Apiv3CapabilitiesSource | null;
+  usage: Apiv3SessionUsageSummary | null;
+  vocabulary_version: number;
+  waiting: string | null;
+  wake_mode: Apiv3WakeMode;
+  wakeup: Apiv3SessionWakeupSummary;
+}
+
+/** Go: odea/shared/apiv3.SessionEffortSummary */
+export interface Apiv3SessionEffortSummary {
+  level: string;
+  source: string;
+}
+
 /** Go: odea/shared/apiv3.SessionEndReason */
 export type Apiv3SessionEndReason = 'detached' | 'expired' | 'failed' | 'handoff' | 'hibernated' | 'restarted' | 'session_left' | 'stop_requested' | 'token_revoked';
 
@@ -999,6 +1538,24 @@ export interface Apiv3SessionIgnoredField {
   why: string;
 }
 
+/** Go: odea/shared/apiv3.SessionLaunchedItem */
+export interface Apiv3SessionLaunchedItem {
+  action_id: number;
+  code: string | null;
+  declared: boolean;
+  last_activity: string;
+  role: string | null;
+  session_id: number | null;
+  since: string;
+  thread: Apiv3SessionLaunchedThread | null;
+}
+
+/** Go: odea/shared/apiv3.SessionLaunchedThread */
+export interface Apiv3SessionLaunchedThread {
+  id: number;
+  subject: string;
+}
+
 /** Go: odea/shared/apiv3.SessionMetricAckEntry */
 export interface Apiv3SessionMetricAckEntry {
   session_id: number;
@@ -1009,11 +1566,98 @@ export interface Apiv3SessionMetricAckEntry {
   observed_compactions?: number[];
 }
 
+/** Go: odea/shared/apiv3.SessionMetricsFailed */
+export interface Apiv3SessionMetricsFailed {
+  model: string | null;
+  nature: string;
+  state: string;
+  reason: string | null;
+  measured_at: string | null;
+  context_used: number | null;
+  context_max: number | null;
+  percent: number | null;
+}
+
+/** Go: odea/shared/apiv3.SessionMetricsMeasured */
+export interface Apiv3SessionMetricsMeasured {
+  model: string | null;
+  nature: string;
+  state: string;
+  reason: string | null;
+  context_used: number | null;
+  context_max: number | null;
+  context_max_source: string | null;
+  context_max_reliability: string | null;
+  context_max_note: string | null;
+  percent: number | null;
+  in_turn_measured: boolean | null;
+  in_turn: boolean | null;
+  measured_at: string | null;
+  measured_for: string | null;
+  age_s: number | null;
+  stale: boolean;
+  value_stale: boolean;
+}
+
+/** Go: odea/shared/apiv3.SessionMetricsView */
+export type Apiv3SessionMetricsView = Apiv3SessionMetricsFailed | Apiv3SessionMetricsMeasured;
+
+/** Go: odea/shared/apiv3.SessionQuotaSummary */
+export interface Apiv3SessionQuotaSummary {
+  provider: string;
+  tool_account: string;
+  windows: Apiv3SessionQuotaWindow[] | null;
+}
+
+/** Go: odea/shared/apiv3.SessionQuotaWindow */
+export interface Apiv3SessionQuotaWindow {
+  measured_at: string;
+  resets_at: string | null;
+  scope: string;
+  unit: Apiv3QuotaUnit;
+  utilization: number | null;
+  window: string;
+}
+
+/** Go: odea/shared/apiv3.SessionServedWelcomeResponse */
+export interface Apiv3SessionServedWelcomeResponse {
+  session_id: number;
+  tool: string;
+  source: string;
+  body: string;
+  characters: number;
+  bytes: number;
+  max_characters: number;
+  max_bytes: number;
+  short: boolean;
+  served_at: string;
+}
+
 /** Go: odea/shared/apiv3.SessionStartOutcome */
 export type Apiv3SessionStartOutcome = 'attached' | 'created' | 'resumed';
 
 /** Go: odea/shared/apiv3.SessionState */
 export type Apiv3SessionState = 'busy' | 'ended' | 'hibernated' | 'inactive' | 'interface' | 'listening' | 'no_session' | 'unreachable' | 'will_not_answer';
+
+/** Go: odea/shared/apiv3.SessionUsageSummary */
+export interface Apiv3SessionUsageSummary {
+  at: string | null;
+  cache_read: number;
+  cache_write: number | null;
+  cache_write_measure: Apiv3MeasureState;
+  input: number;
+  output: number;
+  requests: number | null;
+  requests_measure: Apiv3MeasureState;
+}
+
+/** Go: odea/shared/apiv3.SessionWakeupSummary */
+export interface Apiv3SessionWakeupSummary {
+  mode: Apiv3WakeMode;
+  reason: string;
+  source: Apiv3WakeupSource;
+  yes: boolean;
+}
 
 /** Go: odea/shared/apiv3.SessionWelcomeResponse */
 export interface Apiv3SessionWelcomeResponse {
@@ -1055,6 +1699,15 @@ export interface Apiv3SessionsMetricsResponse {
   sessions: Apiv3SessionMetricAckEntry[] | null;
 }
 
+/** Go: odea/shared/apiv3.SetSessionEffortResponse */
+export interface Apiv3SetSessionEffortResponse {
+  id: number;
+  action_id: number;
+  state: Apiv3ActionState;
+  session_id: number;
+  reasoning: string;
+}
+
 /** Go: odea/shared/apiv3.SheetAuthorKind */
 export type Apiv3SheetAuthorKind = 'agent' | 'human' | 'import';
 
@@ -1089,8 +1742,38 @@ export interface Apiv3TaskContract {
   output_schema: Apiv3OutputSchema;
 }
 
+/** Go: odea/shared/apiv3.TerminateLaunchActionResponse */
+export interface Apiv3TerminateLaunchActionResponse {
+  action: Apiv3Action;
+  action_id: number;
+  launch: number;
+  session_id?: number;
+}
+
+/** Go: odea/shared/apiv3.TerminateMode */
+export type Apiv3TerminateMode = 'agora_seul' | 'none' | 'process';
+
+/** Go: odea/shared/apiv3.TerminateSessionResponse */
+export interface Apiv3TerminateSessionResponse {
+  action: Apiv3Action;
+  action_id: number;
+  session_id: number;
+  mode: Apiv3TerminateMode;
+}
+
 /** Go: odea/shared/apiv3.ThreadMandateMode */
 export type Apiv3ThreadMandateMode = 'fixed' | 'floating';
+
+/** Go: odea/shared/apiv3.ToolAccountMachineEntry */
+export interface Apiv3ToolAccountMachineEntry {
+  machine: string;
+  tools: string[] | null;
+  seen_at: string | null;
+  error: string | null;
+  error_code: Apiv3QuotaReadCode | null;
+  state: Apiv3ToolAccountState;
+  attached: boolean;
+}
 
 /** Go: odea/shared/apiv3.ToolAccountSaved */
 export interface Apiv3ToolAccountSaved {
@@ -1101,6 +1784,12 @@ export interface Apiv3ToolAccountSaved {
   next_read_at: string | null;
   error: string | null;
 }
+
+/** Go: odea/shared/apiv3.ToolAccountState */
+export type Apiv3ToolAccountState = 'absent' | 'confirmed' | 'detected' | 'excluded';
+
+/** Go: odea/shared/apiv3.ToolAccountType */
+export type Apiv3ToolAccountType = 'api' | 'local' | 'subscription';
 
 /** Go: odea/shared/apiv3.TurnFailureResponse */
 export interface Apiv3TurnFailureResponse {
@@ -1476,6 +2165,9 @@ export type Apiv3WaitRejectedCode = 'invalid_cursor' | 'not_claimed' | 'session_
 /** Go: odea/shared/apiv3.WakeMode */
 export type Apiv3WakeMode = 'poll' | 'push';
 
+/** Go: odea/shared/apiv3.WakeupSource */
+export type Apiv3WakeupSource = 'connector' | 'declaration' | 'ended';
+
 /** Go: odea/shared/apiv3.WelcomeAccess */
 export type Apiv3WelcomeAccess = 'api' | 'command';
 
@@ -1768,7 +2460,7 @@ export interface AuthAdminConsoleUserJSON {
 
 /** Go: odea/server/internal/adapters/httpapi/auth.adminFeedbackListJSON */
 export interface AuthAdminFeedbackListJSON {
-  items: AuthAgentFeedbackItem[] | null;
+  items: Apiv3AgentFeedback[] | null;
   count: number;
 }
 
@@ -1798,23 +2490,6 @@ export interface AuthAdminWriteRefusalsResponseJSON {
   total: number;
   has_more: boolean;
   next_cursor: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/auth.agentFeedbackItem */
-export interface AuthAgentFeedbackItem {
-  id: number;
-  owner_user_id?: number;
-  session_id?: number;
-  actor_handle: string;
-  category: string;
-  title: string;
-  detail: string;
-  command: string;
-  thread_id?: number;
-  status: DomainAgentFeedbackStatus;
-  triage_note: string;
-  created_at: string;
-  updated_at: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/auth.arbitrationKindCountJSON */
@@ -1870,7 +2545,7 @@ export interface AuthAuthRefusalEntryJSON {
 export interface AuthFeedbackTelemetryJSON {
   open_count: number;
   total_count: number;
-  recent: AuthAgentFeedbackItem[] | null;
+  recent: Apiv3AgentFeedback[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/auth.handoffRecentJSON */
@@ -1878,7 +2553,7 @@ export interface AuthHandoffRecentJSON {
   id: number;
   session_id: number;
   agent_id: number;
-  state: DomainHandoffState;
+  state: Apiv3HandoffState;
   requester_kind: Apiv3RequesterKind;
   requester_handle: string;
   end_mode: string;
@@ -2112,27 +2787,6 @@ export interface BlockResponse {
   title: string | null;
   type: DomainBlockType;
   version: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/httpx.CapabilityDeclarationJSON */
-export interface CapabilityDeclarationJSON {
-  contract: Untyped;
-  declared_at: string | null;
-  tool: string | null;
-  version: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/httpx.CapabilityEntryJSON */
-export interface CapabilityEntryJSON {
-  state: DomainCapabilityAnswerState;
-  kind: DomainCapabilityEntryKind;
-  reason: string | null;
-  reason_code: string | null;
-  level: DomainCapabilityLevel;
-  via?: string;
-  reliability?: Apiv3QuotaReliability;
-  precision?: string;
-  modes?: Untyped;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.approveGatewayProposalResponse */
@@ -3155,9 +3809,6 @@ export interface DomainAccountQuotaDelta {
 /** Go: odea/server/internal/domain.ActivityState */
 export type DomainActivityState = 'idle' | 'unknown' | 'waiting' | 'working';
 
-/** Go: odea/server/internal/domain.AgentFeedbackStatus */
-export type DomainAgentFeedbackStatus = 'open' | 'resolved' | 'triaged' | 'wontfix';
-
 /** Go: odea/server/internal/domain.AnnouncementState */
 export type DomainAnnouncementState = 'active' | 'done' | 'stopped' | 'withdrawn';
 
@@ -3230,18 +3881,6 @@ export interface DomainCancelledWakeupItem {
   number: number;
   start: string;
 }
-
-/** Go: odea/server/internal/domain.CapabilitiesSource */
-export type DomainCapabilitiesSource = 'connector';
-
-/** Go: odea/server/internal/domain.CapabilityAnswerState */
-export type DomainCapabilityAnswerState = 'no' | 'yes';
-
-/** Go: odea/server/internal/domain.CapabilityEntryKind */
-export type DomainCapabilityEntryKind = 'not_applicable' | 'unavailable' | 'unsupported' | 'yes';
-
-/** Go: odea/server/internal/domain.CapabilityLevel */
-export type DomainCapabilityLevel = 'installation' | 'machine' | 'provider' | 'session' | 'tool' | 'tool_account';
 
 /** Go: odea/server/internal/domain.CapabilityScope */
 export type DomainCapabilityScope = 'account' | 'installation' | 'machine' | 'session';
@@ -3489,9 +4128,6 @@ export interface DomainDocumentRemarkEvent {
   title: string;
 }
 
-/** Go: odea/server/internal/domain.EffectiveWakeMode */
-export type DomainEffectiveWakeMode = 'on_message' | 'poll' | 'push';
-
 /** Go: odea/server/internal/domain.EffortLevel */
 export type DomainEffortLevel = 'high' | 'low' | 'max' | 'medium' | 'xhigh';
 
@@ -3672,15 +4308,6 @@ export interface DomainHandoffDetail {
   tool?: string;
   trigger?: string;
 }
-
-/** Go: odea/server/internal/domain.HandoffReturnState */
-export type DomainHandoffReturnState = 'expected' | 'returned' | 'silent';
-
-/** Go: odea/server/internal/domain.HandoffState */
-export type DomainHandoffState = 'abandoned' | 'done' | 'handoff_note' | 'hibernated' | 'launch';
-
-/** Go: odea/server/internal/domain.HandoffTrigger */
-export type DomainHandoffTrigger = 'auto' | 'hibernate' | 'manual';
 
 /** Go: odea/server/internal/domain.HealthStatus */
 export type DomainHealthStatus = 'degraded' | 'ok';
@@ -3926,9 +4553,6 @@ export type DomainProposalOperation = 'archive' | 'edit';
 /** Go: odea/server/internal/domain.ProposalState */
 export type DomainProposalState = 'accepted' | 'open' | 'rejected' | 'withdrawn';
 
-/** Go: odea/server/internal/domain.PulseState */
-export type DomainPulseState = 'alive_busy' | 'alive_idle';
-
 /** Go: odea/server/internal/domain.QuestionClosedEvent */
 export interface DomainQuestionClosedEvent {
   actor: DomainEventActor;
@@ -3940,9 +4564,6 @@ export interface DomainQuestionReminderEvent {
   remind_at?: string;
   request_id?: number;
 }
-
-/** Go: odea/server/internal/domain.QuotaUnit */
-export type DomainQuotaUnit = 'amount' | 'percent';
 
 /** Go: odea/server/internal/domain.RemarkAnchorState */
 export type DomainRemarkAnchorState = 'found' | 'intact' | 'modified';
@@ -4062,9 +4683,6 @@ export interface DomainShowableSheet {
 /** Go: odea/server/internal/domain.TaskDeliveryStatus */
 export type DomainTaskDeliveryStatus = 'blocked' | 'delivered';
 
-/** Go: odea/server/internal/domain.TerminateMode */
-export type DomainTerminateMode = 'agora_seul' | 'none' | 'process';
-
 /** Go: odea/server/internal/domain.ThreadAccess */
 export type DomainThreadAccess = 'free' | 'invitation';
 
@@ -4094,12 +4712,6 @@ export type DomainThreadType = 'closed';
 
 /** Go: odea/server/internal/domain.ToolAccountMode */
 export type DomainToolAccountMode = 'active' | 'manual_only' | 'suspended';
-
-/** Go: odea/server/internal/domain.ToolAccountState */
-export type DomainToolAccountState = 'absent' | 'confirmed' | 'detected' | 'excluded';
-
-/** Go: odea/server/internal/domain.ToolAccountType */
-export type DomainToolAccountType = 'api' | 'local' | 'subscription';
 
 /** Go: odea/server/internal/domain.ToolCacheEfficiency */
 export interface DomainToolCacheEfficiency {
@@ -4179,9 +4791,6 @@ export interface DomainWakeFailDetail {
 
 /** Go: odea/server/internal/domain.WakeWhat */
 export type DomainWakeWhat = 'occurrence' | 'set' | 'stop';
-
-/** Go: odea/server/internal/domain.WakeupSource */
-export type DomainWakeupSource = 'connector' | 'declaration' | 'ended';
 
 /** Go: odea/server/internal/domain.WakeupState */
 export type DomainWakeupState = 'active' | 'done' | 'stopped' | 'withdrawn';
@@ -4367,34 +4976,6 @@ export interface IncidentsListJSON {
   incidents: DomainConnectorIncident[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/httpx.LaunchResultJSON */
-export interface LaunchResultJSON {
-  id: number;
-  state: Apiv3ActionState;
-  action: Apiv3Action;
-  action_id: number;
-  tool: string;
-  model: string;
-  rank: number;
-  thread_id?: number;
-  brief_message_id?: number;
-  attached_docs?: Apiv3AttachedDocSummary[];
-  effort?: string;
-  level_fallback?: LevelFallbackJSON;
-  provider?: string;
-  account_label?: string;
-  task_contract?: Apiv3TaskContract;
-  warning?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/httpx.LevelFallbackJSON */
-export interface LevelFallbackJSON {
-  requested: string;
-  obtained: string;
-  reason: string;
-  line: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/httpx.ListVersionsPayload */
 export interface ListVersionsPayload {
   repository_id: number;
@@ -4431,33 +5012,6 @@ export interface MachinesConnectorRevokeResponseJSON {
   sessions_ended: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/machines.inventoryAccountJSON */
-export interface MachinesInventoryAccountJSON {
-  provider: string;
-  label: string | null;
-  state: DomainToolAccountState;
-  stable_identifier: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.inventoryRootJSON */
-export interface MachinesInventoryRootJSON {
-  path: string;
-  state: DomainToolAccountState;
-  trust_new: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.inventoryToolJSON */
-export interface MachinesInventoryToolJSON {
-  tool: string;
-  state: DomainToolAccountState;
-  installed: boolean;
-  version: string | null;
-  source_version: string | null;
-  family: string;
-  level: number;
-  deprecated: boolean;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/machines.ListAdminMachinesResponseJSON */
 export interface MachinesListAdminMachinesResponseJSON {
   items: MachinesMachineRecordJSON[] | null;
@@ -4471,67 +5025,6 @@ export interface MachinesListAdminMachinesResponseJSON {
 export interface MachinesListUIMachinesResponseJSON {
   machines: MachinesMachineRecordJSON[] | null;
   items: MachinesMachineRecordJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.machineConnectorJSON */
-export interface MachinesMachineConnectorJSON {
-  version: string;
-  fingerprint: string;
-  contract: Untyped;
-  declared_at: string | null;
-  seen_at: string | null;
-  alive: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.machineInstallationJSON */
-export interface MachinesMachineInstallationJSON {
-  id: number;
-  tool: string;
-  version: string | null;
-  state: DomainToolAccountState;
-  tool_account_id: number | null;
-  credential_missing?: boolean;
-  capabilities: Record<string, CapabilityEntryJSON> | null;
-  declaration: Record<string, Untyped> | null;
-  agora_model: string | null;
-  model_descriptions: Record<string, MachinesModelDescriptionJSON> | null;
-  measured_at: string | null;
-  tested_min_version: string | null;
-  tested_max_version: string | null;
-  compat_status: string;
-  family: string;
-  level: number;
-  deprecated: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.machineInventoryJSON */
-export interface MachinesMachineInventoryJSON {
-  tools: MachinesInventoryToolJSON[] | null;
-  roots: MachinesInventoryRootJSON[] | null;
-  tool_accounts: MachinesInventoryAccountJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.machineOverviewJSON */
-export interface MachinesMachineOverviewJSON {
-  id: number;
-  machine: string;
-  mine: boolean;
-  kind: Apiv3MachineKind;
-  system: Untyped;
-  connector: MachinesMachineConnectorJSON | null;
-  access_cut: boolean;
-  capabilities: Record<string, CapabilityEntryJSON> | null;
-  roots: string[] | null;
-  inventory: MachinesMachineInventoryJSON | null;
-  installations: MachinesMachineInstallationJSON[] | null;
-  sessions: MachinesMachineSessionItemJSON[] | null;
-  repositories: MachinesMachineRepositoryJSON[] | null;
-  missing_repositories: number;
-  repositories_to_check: number;
-  to_confirm: number;
-  tool_accounts: number[] | null;
-  owner?: string;
-  launches_elsewhere?: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/machines.MachineRecordJSON */
@@ -4550,140 +5043,6 @@ export interface MachinesMachineRecordJSON {
   identities: MachinesAdminMachineIdentityJSON[] | null;
   merged_into: string | null;
   mine?: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.machineRepositoryJSON */
-export interface MachinesMachineRepositoryJSON {
-  key: string;
-  path: string;
-  name: string;
-  tools: string[] | null;
-  state: DomainToolAccountState;
-  checked: boolean;
-  under_root: string | null;
-  declared: boolean;
-  ignored: boolean;
-  missing: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.machineSessionItemJSON */
-export interface MachinesMachineSessionItemJSON {
-  session_id: number;
-  code: string;
-  handle: string;
-  agent_type: string;
-  wake_mode: Apiv3WakeMode;
-  wakeup: MachinesMachineWakeupJSON;
-  waiting: string | null;
-  vocabulary_version: number;
-  declaration: CapabilityDeclarationJSON | null;
-  source: string | null;
-  capabilities: Record<string, Untyped> | null;
-  metrics: SessionMetricsView;
-  role: string | null;
-  repo: string;
-  adapter: string;
-  color_slot: number;
-  color_hex: string | null;
-  name: string;
-  machine: string;
-  state: Apiv3SessionState;
-  presence: string | null;
-  presence_note: string | null;
-  presence_at: string | null;
-  started_at: string;
-  last_seen_at: string;
-  tool_account_id: number | null;
-  provider: string | null;
-  account_label: string | null;
-  model: string | null;
-  shell: string | null;
-  spaces?: string[];
-  all_spaces?: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.machineWakeupJSON */
-export interface MachinesMachineWakeupJSON {
-  mode: Apiv3WakeMode;
-  source: string;
-  yes: boolean;
-  reason: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.machinesOverviewResponseJSON */
-export interface MachinesMachinesOverviewResponseJSON {
-  vocabulary_version: number;
-  now: string;
-  machines: MachinesMachineOverviewJSON[] | null;
-  tool_accounts: MachinesOverviewToolAccountJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.modelDescriptionJSON */
-export interface MachinesModelDescriptionJSON {
-  rank: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.overviewAliasJSON */
-export interface MachinesOverviewAliasJSON {
-  machine: string;
-  set_at: string;
-  set_by: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.overviewQuotaJSON */
-export interface MachinesOverviewQuotaJSON {
-  scope: string;
-  window: string;
-  utilization: number | null;
-  unit: string;
-  resets_at: string | null;
-  measured_at: string;
-  source: string;
-  reliability: string;
-  official: boolean;
-  machine: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.overviewToolAccountJSON */
-export interface MachinesOverviewToolAccountJSON {
-  id: number;
-  provider: string;
-  provider_label: string;
-  label: string;
-  type: DomainToolAccountType;
-  billing_tier: Apiv3BillingTier;
-  detected_billing_tier: Apiv3BillingTier;
-  billing_tier_override: Apiv3BillingTier | null;
-  effective_billing_tier: Apiv3BillingTier;
-  billing_tier_override_at: string | null;
-  preferred_tool: string | null;
-  created_at: string;
-  plan: string | null;
-  manual_only: boolean;
-  suspended: boolean;
-  auto_pick: boolean;
-  filling_known: boolean;
-  zdr: string;
-  supervised: boolean;
-  stable_identifier: boolean;
-  local_to: string | null;
-  main: string | null;
-  quota_readable: UiQuotaReadable;
-  machines: MachinesToolAccountMachineEntryJSON[] | null;
-  attached: MachinesOverviewAliasJSON[] | null;
-  quotas: MachinesOverviewQuotaJSON[] | null;
-  declaration: Record<string, Untyped> | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.toolAccountMachineEntryJSON */
-export interface MachinesToolAccountMachineEntryJSON {
-  machine: string;
-  tools: string[] | null;
-  seen_at: string | null;
-  error: string | null;
-  error_code: Apiv3QuotaReadCode | null;
-  state: DomainToolAccountState;
-  attached: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.MessageAuthor */
@@ -5223,16 +5582,6 @@ export interface MessagingRequestThreadResponse {
   subject: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/messaging.sendBreadcrumbPayload */
-export interface MessagingSendBreadcrumbPayload {
-  id: number;
-  kind: Apiv3BreadcrumbKind;
-  line: string;
-  thread_id: number | null;
-  to: string;
-  created_at: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/messaging.takeAnnouncementPayload */
 export interface MessagingTakeAnnouncementPayload {
   request_id: number;
@@ -5305,7 +5654,7 @@ export interface MessagingThreadDetailParticipantResponse {
   launch: string | null;
   level: Apiv3CognitiveLevel | null;
   machine: string | null;
-  metrics: SessionMetricsView | null;
+  metrics: Apiv3SessionMetricsView | null;
   model: string | null;
   name: string;
   owner_display_name?: string;
@@ -5404,7 +5753,7 @@ export interface MessagingThreadGuestResponse {
 export interface MessagingThreadHandoffResponse {
   has_note?: boolean;
   id?: number;
-  state: DomainHandoffState;
+  state: Apiv3HandoffState;
   trigger?: string;
 }
 
@@ -5752,50 +6101,6 @@ export interface OrchestrationDeliverTaskResponseJSON {
   termination_action_id?: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/orchestration.handoffDepositResponseJSON */
-export interface OrchestrationHandoffDepositResponseJSON {
-  handoff: OrchestrationHandoffJSON;
-  action?: Apiv3Action;
-  line: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.handoffFeedbackJSON */
-export interface OrchestrationHandoffFeedbackJSON {
-  state: DomainHandoffReturnState;
-  returned_at?: string;
-  deadline?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.HandoffJSON */
-export interface OrchestrationHandoffJSON {
-  id: number;
-  session_id: number;
-  agent_id: number;
-  state: DomainHandoffState;
-  requester_kind: Apiv3RequesterKind;
-  requester_handle: string;
-  reason: string | null;
-  handoff_note: string | null;
-  action_id: number | null;
-  successor_session_id: number | null;
-  trigger_kind: DomainHandoffTrigger;
-  requested_at: string;
-  due_at: string | null;
-  deposited_at: string | null;
-  done_at: string | null;
-  abandoned_at: string | null;
-  seen_at: string | null;
-  feedback?: OrchestrationHandoffFeedbackJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.handoffRequestResponseJSON */
-export interface OrchestrationHandoffRequestResponseJSON {
-  handoff: OrchestrationHandoffJSON;
-  id: number;
-  line: string;
-  level_fallback?: LevelFallbackJSON;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelAccountJSON */
 export interface OrchestrationLevelsPanelAccountJSON {
   id: number;
@@ -5857,7 +6162,7 @@ export interface OrchestrationLevelsPanelHandoffJSON {
   id: number;
   at: string;
   name: string;
-  trigger: DomainHandoffTrigger;
+  trigger: Apiv3HandoffTrigger;
   from: OrchestrationLevelsPanelModelEffortJSON;
   to: OrchestrationLevelsPanelModelEffortJSON;
   thread_id: number | null;
@@ -5938,8 +6243,8 @@ export interface OrchestrationLevelsPanelSessionJSON {
 
 /** Go: odea/server/internal/adapters/httpapi/orchestration.listUIHandoffsResponseJSON */
 export interface OrchestrationListUIHandoffsResponseJSON {
-  handoffs: OrchestrationHandoffJSON[] | null;
-  items: OrchestrationHandoffJSON[] | null;
+  handoffs: Apiv3Handoff[] | null;
+  items: Apiv3Handoff[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/orchestration.listUIToolAccountsResponseJSON */
@@ -5950,7 +6255,7 @@ export interface OrchestrationListUIToolAccountsResponseJSON {
 
 /** Go: odea/server/internal/adapters/httpapi/orchestration.markHandoffSeenResponseJSON */
 export interface OrchestrationMarkHandoffSeenResponseJSON {
-  handoff: OrchestrationHandoffJSON;
+  handoff: Apiv3Handoff;
   seen: boolean;
 }
 
@@ -6030,31 +6335,6 @@ export interface OrchestrationModelSelectionViewJSON {
 export interface OrchestrationPutToolConnectionsResponseJSON {
   ok: boolean;
   tool_connections: OrchestrationToolConnectionSavedJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.setSessionEffortResponseJSON */
-export interface OrchestrationSetSessionEffortResponseJSON {
-  id: number;
-  action_id: number;
-  state: Apiv3ActionState;
-  session_id: number;
-  reasoning: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.terminateLaunchActionResponseJSON */
-export interface OrchestrationTerminateLaunchActionResponseJSON {
-  action: Apiv3Action;
-  action_id: number;
-  launch: number;
-  session_id?: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.terminateSessionResponseJSON */
-export interface OrchestrationTerminateSessionResponseJSON {
-  action: Apiv3Action;
-  action_id: number;
-  session_id: number;
-  mode: DomainTerminateMode;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/orchestration.toolAccountScopeJSON */
@@ -6421,7 +6701,7 @@ export interface SessionCapabilitiesSummaryJSON {
 export interface SessionCapabilityDefinition {
   id: string;
   label: string;
-  level: DomainCapabilityLevel;
+  level: Apiv3CapabilityLevel;
   scope: DomainCapabilityScope;
   method: string;
 }
@@ -6437,181 +6717,6 @@ export interface SessionDeleteSessionResponseJSON {
 /** Go: odea/server/internal/adapters/httpapi/session.listSessionsResponseJSON */
 export interface SessionListSessionsResponseJSON {
   sessions: Apiv3Session[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/httpx.sessionMetricsFailed */
-export interface SessionMetricsFailed {
-  model: string | null;
-  nature: string;
-  state: string;
-  reason: string | null;
-  measured_at: string | null;
-  context_used: number | null;
-  context_max: number | null;
-  percent: number | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/httpx.SessionMetricsMeasured */
-export interface SessionMetricsMeasured {
-  model: string | null;
-  nature: string;
-  state: string;
-  reason: string | null;
-  context_used: number | null;
-  context_max: number | null;
-  context_max_source: string | null;
-  context_max_reliability: string | null;
-  context_max_note: string | null;
-  percent: number | null;
-  in_turn_measured: boolean | null;
-  in_turn: boolean | null;
-  measured_at: string | null;
-  measured_for: string | null;
-  age_s: number | null;
-  stale: boolean;
-  value_stale: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/httpx.SessionMetricsView */
-export type SessionMetricsView = SessionMetricsFailed | SessionMetricsMeasured;
-
-/** Go: odea/server/internal/adapters/httpapi/session.pulseAgentItemJSON */
-export interface SessionPulseAgentItemJSON {
-  handle: string;
-  name: string;
-  machine: string;
-  agent_type: string;
-  repo: string;
-  created_at: string;
-  last_seen_at: string;
-  state: Apiv3SessionState;
-  threads_listened: number;
-  sessions: SessionPulseSessionJSON[] | null;
-  sessions_ended: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.pulseAnswerJSON */
-export interface SessionPulseAnswerJSON {
-  reason: string;
-  until: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.pulseDeliveryBlockedJSON */
-export interface SessionPulseDeliveryBlockedJSON {
-  reason: string;
-  since: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.pulseDisconnectionJSON */
-export interface SessionPulseDisconnectionJSON {
-  text: string;
-  since: string | null;
-  tool: string;
-  machine: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.pulseHandoffStateJSON */
-export interface SessionPulseHandoffStateJSON {
-  state: DomainHandoffState;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.pulseMachineJSON */
-export interface SessionPulseMachineJSON {
-  machine: string;
-  kind: Apiv3MachineKind;
-  agents: string[] | null;
-  listening: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.pulseResponseJSON */
-export interface SessionPulseResponseJSON {
-  items: SessionPulseAgentItemJSON[] | null;
-  total: number;
-  has_more: boolean;
-  next_cursor: string | null;
-  machines: SessionPulseMachineJSON[] | null;
-  trees: Apiv3PulsePersonTree[] | null;
-  scope?: Apiv3PulseScope;
-  window_s: number;
-  expire_after_h: number;
-  sessions_by_type: SessionPulseSessionsByTypeJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.pulseSessionJSON */
-export interface SessionPulseSessionJSON {
-  session_id: number;
-  code: string;
-  role: string | null;
-  state: Apiv3SessionState;
-  in_turn: boolean | null;
-  wake_mode: Apiv3WakeMode;
-  effective_mode: DomainEffectiveWakeMode;
-  wakeup: SessionPulseWakeupJSON;
-  adapter: string;
-  session_key: string;
-  started_at: string;
-  last_seen_at: string;
-  last_pulse_at: string | null;
-  pulse_state: DomainPulseState | null;
-  waiting_until: string | null;
-  deliverer: string | null;
-  last_read_at: string | null;
-  threads_listened: number;
-  relaunch_of: number | null;
-  relaunch_state: Apiv3RelaunchState;
-  relaunch_of_code: string | null;
-  pid: number | null;
-  cwd: string | null;
-  presence: Apiv3PresenceState | null;
-  presence_note: string | null;
-  presence_at: string | null;
-  metrics: SessionMetricsView | null;
-  end: string | null;
-  disconnection: SessionPulseDisconnectionJSON | null;
-  delivery_blocked: SessionPulseDeliveryBlockedJSON | null;
-  answer: SessionPulseAnswerJSON | null;
-  spaces: string[] | null;
-  all_spaces: boolean;
-  hibernated?: boolean;
-  handoff?: SessionPulseHandoffStateJSON;
-  machine?: string;
-  tool_account_id?: number;
-  provider?: string;
-  account_label?: string;
-  model?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.pulseSessionsByTypeJSON */
-export interface SessionPulseSessionsByTypeJSON {
-  zcode: SessionPulseZCodeSessionLimitsJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.pulseWakeupJSON */
-export interface SessionPulseWakeupJSON {
-  mode: DomainEffectiveWakeMode;
-  source: string;
-  yes: boolean;
-  reason: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.pulseZCodeSessionLimitsJSON */
-export interface SessionPulseZCodeSessionLimitsJSON {
-  inactive_after_min: number;
-  expire_after_h: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.servedWelcomeJSON */
-export interface SessionServedWelcomeJSON {
-  session_id: number;
-  tool: string;
-  source: string;
-  body: string;
-  characters: number;
-  bytes: number;
-  max_characters: number;
-  max_bytes: number;
-  short: boolean;
-  served_at: string;
 }
 
 /** Go: odea/server/internal/app/session.ServerCapabilities */
@@ -6632,87 +6737,6 @@ export interface SessionServerCapabilitiesFeatures {
   metrics: boolean;
   sessions: boolean;
   welcome: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.sessionCapabilitiesResponse */
-export interface SessionSessionCapabilitiesResponse {
-  agent_type: string;
-  capabilities: Record<string, CapabilityEntryJSON> | null;
-  code: string;
-  declaration: CapabilityDeclarationJSON | null;
-  effort: SessionSessionEffortSummaryJSON | null;
-  handle: string;
-  launched: SessionSessionLaunchedItemJSON[] | null;
-  metrics: SessionMetricsView;
-  quota: SessionSessionQuotaSummaryJSON | null;
-  session_id: number;
-  source: DomainCapabilitiesSource | null;
-  usage: SessionSessionUsageSummaryJSON | null;
-  vocabulary_version: number;
-  waiting: string | null;
-  wake_mode: Apiv3WakeMode;
-  wakeup: SessionSessionWakeupSummaryJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.sessionEffortSummaryJSON */
-export interface SessionSessionEffortSummaryJSON {
-  level: string;
-  source: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.sessionLaunchedItemJSON */
-export interface SessionSessionLaunchedItemJSON {
-  action_id: number;
-  code: string | null;
-  declared: boolean;
-  last_activity: string;
-  role: string | null;
-  session_id: number | null;
-  since: string;
-  thread: SessionSessionLaunchedThreadJSON | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.sessionLaunchedThreadJSON */
-export interface SessionSessionLaunchedThreadJSON {
-  id: number;
-  subject: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.sessionQuotaSummaryJSON */
-export interface SessionSessionQuotaSummaryJSON {
-  provider: string;
-  tool_account: string;
-  windows: SessionSessionQuotaWindowJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.sessionQuotaWindowJSON */
-export interface SessionSessionQuotaWindowJSON {
-  measured_at: string;
-  resets_at: string | null;
-  scope: string;
-  unit: DomainQuotaUnit;
-  utilization: number | null;
-  window: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.sessionUsageSummaryJSON */
-export interface SessionSessionUsageSummaryJSON {
-  at: string | null;
-  cache_read: number;
-  cache_write: number | null;
-  cache_write_measure: Apiv3MeasureState;
-  input: number;
-  output: number;
-  requests: number | null;
-  requests_measure: Apiv3MeasureState;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/session.sessionWakeupSummaryJSON */
-export interface SessionSessionWakeupSummaryJSON {
-  mode: Apiv3WakeMode;
-  reason: string;
-  source: DomainWakeupSource;
-  yes: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/session.uiSessionActionRef */
@@ -6745,9 +6769,9 @@ export interface SessionUiSessionEndPolicy {
 /** Go: odea/server/internal/adapters/httpapi/session.uiSessionHandoff */
 export interface SessionUiSessionHandoff {
   id: number;
-  state: DomainHandoffState;
+  state: Apiv3HandoffState;
   has_note: boolean;
-  trigger?: DomainHandoffTrigger;
+  trigger?: Apiv3HandoffTrigger;
   reason?: string;
 }
 
@@ -6794,7 +6818,7 @@ export interface SessionUiSessionItem {
   end: SessionUiSessionEndPolicy;
   requested_end: SessionUiSessionActionRef | null;
   resume: SessionUiSessionResume | null;
-  metrics: SessionMetricsView | null;
+  metrics: Apiv3SessionMetricsView | null;
   compaction_requested: SessionUiSessionActionRef | null;
   presence: Apiv3PresenceState | null;
   presence_note: string | null;
@@ -7260,24 +7284,7 @@ export interface UiAvailabilityTeamJSON {
 /** Go: odea/server/internal/adapters/httpapi/ui.AvailabilityWithLaunchJSON */
 export interface UiAvailabilityWithLaunchJSON {
   availability: UiAvailabilityItemJSON;
-  launch: LaunchResultJSON | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/ui.breadcrumbResponse */
-export interface UiBreadcrumbResponse {
-  created_at: string;
-  from: string | null;
-  id: number;
-  kind: Apiv3BreadcrumbKind;
-  line: string;
-  thread_id: number | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/ui.breadcrumbsPageResponse */
-export interface UiBreadcrumbsPageResponse {
-  has_more: boolean;
-  items: UiBreadcrumbResponse[] | null;
-  next_cursor: number | null;
+  launch: Apiv3LaunchResult | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.CloseActionResponse */
@@ -7498,7 +7505,7 @@ export interface UiForYouCompactionJSON {
   handle: string;
   human_line: string | null;
   id: number;
-  metrics: SessionMetricsView;
+  metrics: Apiv3SessionMetricsView;
   requested_on: string;
   requester: string | null;
   session_code: string;
@@ -7516,7 +7523,7 @@ export interface UiForYouContextSessionJSON {
   code: string;
   compaction_requested: number | null;
   handle: string;
-  metrics: SessionMetricsView;
+  metrics: Apiv3SessionMetricsView;
   repo: string | null;
   role: string | null;
   session_id: number;
@@ -7594,9 +7601,9 @@ export interface UiForYouHandoffJSON {
   requester: string;
   session_code: string;
   session_id: number;
-  state: DomainHandoffState;
+  state: Apiv3HandoffState;
   successor: UiForYouSessionRef | null;
-  trigger_kind: DomainHandoffTrigger;
+  trigger_kind: Apiv3HandoffTrigger;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouJoinRequestJSON */
@@ -7769,14 +7776,14 @@ export interface UiHandoffBatchResult {
   status?: number;
   reason?: string;
   handoff_id?: number;
-  state?: DomainHandoffState;
+  state?: Apiv3HandoffState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.HandoffNoteResponse */
 export interface UiHandoffNoteResponse {
   id: number;
   session_id: number;
-  state: DomainHandoffState;
+  state: Apiv3HandoffState;
   body: string;
   handoff_note: string;
   deposited_at: string | null;
@@ -8330,7 +8337,7 @@ export interface UiOverviewSession {
   name: string;
   presence: string | null;
   presence_note: string | null;
-  metrics: SessionMetricsView;
+  metrics: Apiv3SessionMetricsView;
   model: string | null;
   effort: string | null;
   level: Apiv3CognitiveLevel | null;
@@ -8721,7 +8728,7 @@ export interface UiQuotaAccountItem {
   provider: string;
   provider_label: string;
   label: string;
-  type: DomainToolAccountType;
+  type: Apiv3ToolAccountType;
   billing_tier: Apiv3BillingTier;
   detected_billing_tier: Apiv3BillingTier;
   billing_tier_override: Apiv3BillingTier | null;
@@ -8738,7 +8745,7 @@ export interface UiQuotaAccountItem {
   windows: UiQuotaWindowItem[] | null;
   zdr: DomainZDRMark;
   supervised: boolean;
-  quota_readable: UiQuotaReadable;
+  quota_readable: Apiv3QuotaReadable;
   retry_at: string | null;
   retry_attempt: number;
   retry_reason: string | null;
@@ -8782,15 +8789,8 @@ export interface UiQuotaMachineItem {
   seen_at: Untyped;
   error: Untyped;
   error_code: Apiv3QuotaReadCode | null;
-  state: DomainToolAccountState;
+  state: Apiv3ToolAccountState;
   attached: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/httpx.UiQuotaReadable */
-export interface UiQuotaReadable {
-  state: DomainCapabilityAnswerState;
-  code: Apiv3QuotaReadCode | null;
-  reason: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaUsage7d */
@@ -8825,7 +8825,7 @@ export interface UiQuotaWindowItem {
   scope: string;
   window: string;
   utilization: number | null;
-  unit: DomainQuotaUnit;
+  unit: Apiv3QuotaUnit;
   official: boolean;
   resets_at: string | null;
   measured_at: string;
@@ -9354,7 +9354,7 @@ export interface Routes {
   'GET /api/v3/admin/refusals': AuthAdminRefusalsResponseJSON;
   'GET /api/v3/admin/telemetry/functional': AuthAdminTelemetryJSON;
   'GET /api/v3/admin/write-refusals': AuthAdminWriteRefusalsResponseJSON;
-  'GET /api/v3/breadcrumbs': UiBreadcrumbsPageResponse;
+  'GET /api/v3/breadcrumbs': Apiv3BreadcrumbsPageResponse;
   'GET /api/v3/capabilities': SessionServerCapabilities;
   'GET /api/v3/connector/actions': Apiv3ConnectorActionsResponse;
   'GET /api/v3/connector/config': Apiv3ConnectorConfigResponse;
@@ -9371,7 +9371,7 @@ export interface Routes {
   'GET /api/v3/gateway/thread': ContentGuestViewResponse;
   'GET /api/v3/gateway/wait': ContentGuestViewResponse;
   'GET /api/v3/health': ApiHealthResponseJSON;
-  'GET /api/v3/machines': MachinesMachinesOverviewResponseJSON;
+  'GET /api/v3/machines': Apiv3MachinesOverviewResponse;
   'GET /api/v3/me': Apiv3CallerMeResponse;
   'GET /api/v3/me/display': Apiv3DisplayPreferenceResponse;
   'GET /api/v3/me/requests': MessagingMyRequestsPayload;
@@ -9383,7 +9383,7 @@ export interface Routes {
   'GET /api/v3/projects/{repo_id}': Apiv3ProjectView;
   'GET /api/v3/projects/{repo_id}/versions/{version}': Apiv3SheetVersion;
   'GET /api/v3/projects/{repo_id}/{sub}': ListVersionsPayload | Apiv3ProjectView;
-  'GET /api/v3/pulse': SessionPulseResponseJSON;
+  'GET /api/v3/pulse': Apiv3PulseResponse;
   'GET /api/v3/requests/{message_id}': MessagingRequestDetailResponse;
   'GET /api/v3/selfdoc': UiUISelfDoc;
   'GET /api/v3/services': ServicesPayload;
@@ -9391,8 +9391,8 @@ export interface Routes {
   'GET /api/v3/sessions': SessionListSessionsResponseJSON;
   'GET /api/v3/sessions/me': Apiv3Session;
   'GET /api/v3/sessions/{session_id}': Apiv3Session;
-  'GET /api/v3/sessions/{session_id}/capabilities': SessionSessionCapabilitiesResponse;
-  'GET /api/v3/sessions/{session_id}/served-welcome': SessionServedWelcomeJSON;
+  'GET /api/v3/sessions/{session_id}/capabilities': Apiv3SessionCapabilitiesResponse;
+  'GET /api/v3/sessions/{session_id}/served-welcome': Apiv3SessionServedWelcomeResponse;
   'GET /api/v3/sessions/{session_id}/welcome': Apiv3SessionWelcomeResponse;
   'GET /api/v3/threads': MessagingListThreadsPayload;
   'GET /api/v3/threads/{thread_id}': MessagingThreadDetailResponse;
@@ -9489,7 +9489,7 @@ export interface Routes {
   'GET /api/v3/ui/version': UiVersionResponse;
   'GET /api/v3/usage': Apiv3UsageResponse;
   'GET /api/v3/usage/sessions/{id}/minutes': Apiv3UsageSessionMinutesResponse;
-  'PATCH /api/v3/admin/feedback/{id}': AuthAgentFeedbackItem;
+  'PATCH /api/v3/admin/feedback/{id}': Apiv3AgentFeedback;
   'PATCH /api/v3/admin/presets/{preset_id}': UiPreset;
   'PATCH /api/v3/sessions/{session_id}': Apiv3Session;
   'PATCH /api/v3/threads/{thread_id}': MessagingThreadRenameResponse;
@@ -9504,7 +9504,7 @@ export interface Routes {
   'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': BlockResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': ContentDeckAccessModeResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/goal': ThreadGoalResultResponse;
-  'POST /api/v3/actions/{action_id}/terminate': OrchestrationTerminateLaunchActionResponseJSON;
+  'POST /api/v3/actions/{action_id}/terminate': Apiv3TerminateLaunchActionResponse;
   'POST /api/v3/admin/enrollments/{user_code}/approve': EnrollmentJSON;
   'POST /api/v3/admin/enrollments/{user_code}/deny': EnrollmentJSON;
   'POST /api/v3/admin/machines/{id}/merge': UiMachineMergedJSON;
@@ -9516,7 +9516,7 @@ export interface Routes {
   'POST /api/v3/admin/threads/{thread_id}/goal/confirm': ThreadGoalResultResponse;
   'POST /api/v3/admin/threads/{thread_id}/rename': UiAdminThreadRenamedJSON;
   'POST /api/v3/admin/threads/{thread_id}/reopen': UiAdminThreadReopenedJSON;
-  'POST /api/v3/breadcrumbs': MessagingSendBreadcrumbPayload;
+  'POST /api/v3/breadcrumbs': Apiv3SendBreadcrumbResponse;
   'POST /api/v3/connector/acks': Apiv3ConnectorAcksResponse;
   'POST /api/v3/connector/actions/{action_id}/result': Apiv3ConnectorActionResultResponse;
   'POST /api/v3/connector/incidents': IncidentsAcceptedJSON;
@@ -9535,7 +9535,7 @@ export interface Routes {
   'POST /api/v3/enroll/installation': Apiv3InstallationEnrollResponse;
   'POST /api/v3/enroll/installation/verify': Apiv3InstallationVerifyResponse;
   'POST /api/v3/enroll/token': Apiv3EnrollTokenResponse;
-  'POST /api/v3/feedback': AuthAgentFeedbackItem;
+  'POST /api/v3/feedback': Apiv3AgentFeedback;
   'POST /api/v3/gateway/activate': ContentGuestViewResponse;
   'POST /api/v3/gateway/ask': ContentGatewayAskResponseJSON;
   'POST /api/v3/gateway/documents': ContentGatewayDocumentDepositedJSON;
@@ -9554,15 +9554,15 @@ export interface Routes {
   'POST /api/v3/requests/{request_id}/status': MessagingUpdateRequestStatusPayload;
   'POST /api/v3/services': ServiceItemJSON;
   'POST /api/v3/sessions': Apiv3DeclareSessionResponse;
-  'POST /api/v3/sessions/launch': LaunchResultJSON;
+  'POST /api/v3/sessions/launch': Apiv3LaunchResult;
   'POST /api/v3/sessions/me/deliver': OrchestrationDeliverTaskResponseJSON;
-  'POST /api/v3/sessions/spawn': LaunchResultJSON;
-  'POST /api/v3/sessions/{session_id}/effort': OrchestrationSetSessionEffortResponseJSON;
-  'POST /api/v3/sessions/{session_id}/handoff': OrchestrationHandoffRequestResponseJSON;
-  'POST /api/v3/sessions/{session_id}/handoff-note': OrchestrationHandoffDepositResponseJSON;
-  'POST /api/v3/sessions/{session_id}/handoffs': OrchestrationHandoffRequestResponseJSON;
+  'POST /api/v3/sessions/spawn': Apiv3LaunchResult;
+  'POST /api/v3/sessions/{session_id}/effort': Apiv3SetSessionEffortResponse;
+  'POST /api/v3/sessions/{session_id}/handoff': Apiv3HandoffRequestResponse;
+  'POST /api/v3/sessions/{session_id}/handoff-note': Apiv3HandoffDepositResponse;
+  'POST /api/v3/sessions/{session_id}/handoffs': Apiv3HandoffRequestResponse;
   'POST /api/v3/sessions/{session_id}/repository-end-check': Apiv3RepositoryEndCheckResponse;
-  'POST /api/v3/sessions/{session_id}/terminate': OrchestrationTerminateSessionResponseJSON;
+  'POST /api/v3/sessions/{session_id}/terminate': Apiv3TerminateSessionResponse;
   'POST /api/v3/threads': MessagingThreadJSON;
   'POST /api/v3/threads/{thread_id}/attachments': ContentAttachmentUploadResponse;
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/archive': ContentAttachmentArchiveResponse;
@@ -9601,7 +9601,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/goal/confirm': ThreadGoalResultResponse;
   'POST /api/v3/threads/{thread_id}/join': MessagingJoinThreadPayload;
   'POST /api/v3/threads/{thread_id}/join-requests': MessagingJoinRequestCreatedJSON | MessagingJoinRequestFreeJSON;
-  'POST /api/v3/threads/{thread_id}/launch': LaunchResultJSON;
+  'POST /api/v3/threads/{thread_id}/launch': Apiv3LaunchResult;
   'POST /api/v3/threads/{thread_id}/leave': MessagingLeaveThreadPayload;
   'POST /api/v3/threads/{thread_id}/mandate': MessagingThreadDetailResponse;
   'POST /api/v3/threads/{thread_id}/messages': MessagingPostMessagePayload;
@@ -9621,7 +9621,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/requests': MessagingCreateRequestPayload;
   'POST /api/v3/threads/{thread_id}/secrets': ContentEntrustHumanSecretResponse | ContentEntrustSecretResponse;
   'POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim': ContentClaimSecretResponse;
-  'POST /api/v3/threads/{thread_id}/sessions': LaunchResultJSON;
+  'POST /api/v3/threads/{thread_id}/sessions': Apiv3LaunchResult;
   'POST /api/v3/threads/{thread_id}/wakeups': MessagingCreateWakeupPayload;
   'POST /api/v3/ui/actions/{action_id}/close': UiCloseActionResponse | UiCloseActionSeenResponse;
   'POST /api/v3/ui/answer': UiQuestionAnswerJSON;
@@ -9682,14 +9682,14 @@ export interface Routes {
   'POST /api/v3/ui/services': ServiceItemJSON;
   'POST /api/v3/ui/services/{service_id}/publish': ServiceItemJSON;
   'POST /api/v3/ui/sessions/handoffs': UiHandoffBatchResponse;
-  'POST /api/v3/ui/sessions/launch': LaunchResultJSON;
-  'POST /api/v3/ui/sessions/spawn': LaunchResultJSON;
+  'POST /api/v3/ui/sessions/launch': Apiv3LaunchResult;
+  'POST /api/v3/ui/sessions/spawn': Apiv3LaunchResult;
   'POST /api/v3/ui/sessions/terminate': UiTerminateBatchResponse;
   'POST /api/v3/ui/sessions/{session_id}/compact': UiCompactRequestJSON;
   'POST /api/v3/ui/sessions/{session_id}/effort': UiSetSessionEffortResponse;
-  'POST /api/v3/ui/sessions/{session_id}/handoffs': OrchestrationHandoffRequestResponseJSON;
+  'POST /api/v3/ui/sessions/{session_id}/handoffs': Apiv3HandoffRequestResponse;
   'POST /api/v3/ui/sessions/{session_id}/role': UiSetSessionRoleResponse;
-  'POST /api/v3/ui/sessions/{session_id}/terminate': OrchestrationTerminateSessionResponseJSON;
+  'POST /api/v3/ui/sessions/{session_id}/terminate': Apiv3TerminateSessionResponse;
   'POST /api/v3/ui/setup': AuthUiSetupResponseJSON;
   'POST /api/v3/ui/spaces': SpaceJSON;
   'POST /api/v3/ui/teams/{team_id}/members': UiTeamMemberAddedJSON;
@@ -9756,7 +9756,7 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/requests': MessagingCreateRequestPayload;
   'POST /api/v3/ui/threads/{thread_id}/secrets': ContentEntrustHumanSecretResponse | ContentEntrustSecretResponse;
   'POST /api/v3/ui/threads/{thread_id}/secrets/{secret_id}/reveal': ContentRevealHumanSecretResponse;
-  'POST /api/v3/ui/threads/{thread_id}/sessions': LaunchResultJSON;
+  'POST /api/v3/ui/threads/{thread_id}/sessions': Apiv3LaunchResult;
   'POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}': ThreadSheetVisibilityPayload;
   'POST /api/v3/ui/threads/{thread_id}/wakeups': MessagingCreateWakeupPayload;
   'POST /api/v3/ui/threads/{thread_id}/wakeups/preview': UiWakeupPreviewJSON;
