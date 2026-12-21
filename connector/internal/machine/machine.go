@@ -17,12 +17,28 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"testing"
 
 	"odea/connector/internal/contract"
 )
 
+// testMachine wraps the real machine under `go test` so tests never
+// touch the host's service or PATH pointer.
+type testMachine struct {
+	contract.Machine
+}
+
+func (testMachine) Service() contract.Service     { return nil }
+func (testMachine) PointerPath() contract.Pointer { return nil }
+
 // LocalePath: the machine the binary runs on.
-func LocalePath() contract.Machine { return localePath() }
+func LocalePath() contract.Machine {
+	m := localePath()
+	if testing.Testing() {
+		return testMachine{Machine: m}
+	}
+	return m
+}
 
 // BuildTarget: `linux-amd64`, `darwin-arm64`, `windows-amd64`… the Go target
 // of the compiled binary (`version.Target`, key of the publication manifest)

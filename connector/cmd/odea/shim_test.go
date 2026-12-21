@@ -21,6 +21,21 @@ func (f shimRoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { 
 // A hook runner reads exit code 2 as "block the tool". An event or a shape this
 // binary does not know must warn on the error output and exit 0.
 func TestRunShimUnknownEventNeverBlocks(t *testing.T) {
+	prev := incidents.Default()
+	defer incidents.SetDefault(prev)
+
+	rep := incidents.New("https://odea.example.test", func() string { return "tok" }, "box-1")
+	rep.HTTP = &http.Client{
+		Transport: shimRoundTripFunc(func(*http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusCreated,
+				Body:       io.NopCloser(strings.NewReader(`{"accepted":1}`)),
+				Header:     make(http.Header),
+			}, nil
+		}),
+	}
+	incidents.SetDefault(rep)
+
 	cases := [][]string{
 		{"claude", "no-such-event"},
 		{"no-such-tool", "pre-tool"},

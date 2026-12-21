@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -95,5 +96,57 @@ func TestLegacyDirFallback(t *testing.T) {
 		both.Journal != filepath.Join(base, "logs", "odea.log") ||
 		both.Backups != filepath.Join(base, "backups") {
 		t.Fatalf("canonical precedence paths = %+v", both)
+	}
+}
+
+func TestHereGuardUnderTesting(t *testing.T) {
+	// Default (non-temp) HOME must be redirected to a process-private temp dir.
+	t.Setenv("HOME", "/nonexistent-real-home")
+	t.Setenv("USERPROFILE", "/nonexistent-real-home")
+	got, err := Here()
+	if err != nil {
+		t.Fatalf("Here() error: %v", err)
+	}
+	if strings.HasPrefix(got.Folder, "/nonexistent-real-home") {
+		t.Fatalf("Here() returned real home %q under testing", got.Folder)
+	}
+	if !underTempDir(got.Folder) {
+		t.Fatalf("Here().Folder = %q, want under temp dir %q", got.Folder, os.TempDir())
+	}
+
+	// Explicit temporary HOME set by a test must be respected.
+	tmpHome := t.TempDir()
+	t.Setenv("HOME", tmpHome)
+	t.Setenv("USERPROFILE", tmpHome)
+	gotTmp, err := Here()
+	if err != nil {
+		t.Fatalf("Here() with temp HOME error: %v", err)
+	}
+	want := filepath.Join(tmpHome, ".odea")
+	if gotTmp.Folder != want {
+		t.Fatalf("Here().Folder = %q, want %q", gotTmp.Folder, want)
+	}
+}
+
+func TestHereGuardFailsClosedOnMkdirTempError(t *testing.T) {
+	prevDir, prevErr := testHomeDir, testHomeErr
+	testHomeOnce = sync.Once{}
+	testHomeDir = ""
+	testHomeErr = nil
+	t.Cleanup(func() {
+		testHomeOnce = sync.Once{}
+		testHomeDir = prevDir
+		testHomeErr = prevErr
+	})
+
+	badTmp := filepath.Join(t.TempDir(), "missing", "nested")
+	t.Setenv("TMPDIR", badTmp)
+	t.Setenv("TMP", badTmp)
+	t.Setenv("TEMP", badTmp)
+	t.Setenv("HOME", "/nonexistent-real-home")
+	t.Setenv("USERPROFILE", "/nonexistent-real-home")
+
+	if _, err := Here(); err == nil {
+		t.Fatal("Here() succeeded when MkdirTemp failed, want error")
 	}
 }

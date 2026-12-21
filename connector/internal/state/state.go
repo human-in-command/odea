@@ -9,6 +9,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strings"
+	"sync"
+	"testing"
 
 	"odea/connector/internal/machine"
 )
@@ -97,13 +100,34 @@ func forDir(home, goos, folderName, binBase string) Paths {
 	}
 }
 
+var (
+	testHomeOnce sync.Once
+	testHomeDir  string
+	testHomeErr  error
+)
+
 // Here: the paths of the current user.
 func Here() (Paths, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return Paths{}, err
 	}
+	if testing.Testing() && !underTempDir(home) {
+		testHomeOnce.Do(func() {
+			testHomeDir, testHomeErr = os.MkdirTemp("", "odea-test-state-*")
+		})
+		if testHomeErr != nil {
+			return Paths{}, testHomeErr
+		}
+		return For(testHomeDir, runtime.GOOS), nil
+	}
 	return For(home, runtime.GOOS), nil
+}
+
+func underTempDir(p string) bool {
+	tmp := filepath.Clean(os.TempDir())
+	clean := filepath.Clean(p)
+	return clean == tmp || strings.HasPrefix(clean, tmp+string(filepath.Separator))
 }
 
 // ErrSocketTooLong: the socket path exceeds the system limit.
