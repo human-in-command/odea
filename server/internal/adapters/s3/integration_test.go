@@ -17,6 +17,7 @@ import (
 
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/domain"
+	"odea/server/internal/testpg"
 )
 
 func startTestMinIO(t *testing.T) *s3.ObjectStore {
@@ -48,28 +49,41 @@ func startTestMinIO(t *testing.T) *s3.ObjectStore {
 	}
 
 	if _, err := exec.LookPath("docker"); err != nil {
-		t.Skip("skipping s3 integration test: ODEA_TEST_S3_ENDPOINT not set and docker not found")
+		testpg.SkipOrFatal(t, "skipping s3 integration test: ODEA_TEST_S3_ENDPOINT not set and docker not found")
 	}
 	if err := exec.Command("docker", "info").Run(); err != nil {
-		t.Skipf("skipping s3 integration test: docker daemon unavailable: %v", err)
+		testpg.SkipOrFatal(t, "skipping s3 integration test: docker daemon unavailable: %v", err)
 	}
 
 	const (
-		rootUser = "minioadmin"
-		rootPass = "minioadmin123"
+		rootUser          = "minioadmin"
+		rootPass          = "minioadmin123"
+		defaultMinIOImage = "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z"
 	)
+	minioImage := strings.TrimSpace(os.Getenv("ODEA_TEST_MINIO_IMAGE"))
+	if minioImage == "" {
+		minioImage = defaultMinIOImage
+	}
+
+	// Capture stdout and stderr separately: on cold CI runners, image-pull progress
+	// lands on stderr while the container ID is the last stdout line.
 	cmd := exec.Command(
 		"docker", "run", "--rm", "-d", "-P",
 		"-e", "MINIO_ROOT_USER="+rootUser,
 		"-e", "MINIO_ROOT_PASSWORD="+rootPass,
-		"quay.io/minio/minio:latest",
+		minioImage,
 		"server", "/data",
 	)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Skipf("skipping s3 integration test: failed to start minio container: %v (%s)", err, strings.TrimSpace(string(out)))
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		testpg.SkipOrFatal(t, "skipping s3 integration test: failed to start minio container (%s): %v (stderr: %s)", minioImage, err, strings.TrimSpace(stderr.String()))
 	}
-	containerID := strings.TrimSpace(string(out))
+	containerID := testpg.LastNonEmptyLine(stdout.String())
+	if containerID == "" {
+		t.Fatalf("docker run produced no minio container ID (stdout: %q, stderr: %q)", stdout.String(), stderr.String())
+	}
 	t.Cleanup(func() {
 		_ = exec.Command("docker", "rm", "-f", containerID).Run()
 	})

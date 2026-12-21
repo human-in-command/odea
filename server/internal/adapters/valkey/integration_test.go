@@ -14,6 +14,7 @@ import (
 
 	"odea/server/internal/adapters/valkey"
 	"odea/server/internal/ports"
+	"odea/server/internal/testpg"
 )
 
 func startTestValkey(t *testing.T) vk.Client {
@@ -35,10 +36,10 @@ func startTestValkey(t *testing.T) vk.Client {
 	}
 
 	if _, err := exec.LookPath("docker"); err != nil {
-		t.Skip("skipping valkey integration test: ODEA_TEST_VALKEY_ADDR not set and docker not found")
+		testpg.SkipOrFatal(t, "skipping valkey integration test: ODEA_TEST_VALKEY_ADDR not set and docker not found")
 	}
 	if err := exec.Command("docker", "info").Run(); err != nil {
-		t.Skipf("skipping valkey integration test: docker daemon unavailable: %v", err)
+		testpg.SkipOrFatal(t, "skipping valkey integration test: docker daemon unavailable: %v", err)
 	}
 
 	// Capture stdout and stderr separately: on cold CI runners, image-pull progress
@@ -48,9 +49,9 @@ func startTestValkey(t *testing.T) vk.Client {
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		t.Skipf("skipping valkey integration test: failed to start valkey container: %v (stderr: %s)", err, strings.TrimSpace(stderr.String()))
+		testpg.SkipOrFatal(t, "skipping valkey integration test: failed to start valkey container: %v (stderr: %s)", err, strings.TrimSpace(stderr.String()))
 	}
-	containerID := lastNonEmptyLine(stdout.String())
+	containerID := testpg.LastNonEmptyLine(stdout.String())
 	if containerID == "" {
 		t.Fatalf("docker run produced no container ID (stdout: %q, stderr: %q)", stdout.String(), stderr.String())
 	}
@@ -108,16 +109,6 @@ const delayedRefreshMax = time.Second
 // package at random.
 func waitForDelayedRefresh() {
 	time.Sleep(delayedRefreshMax + 100*time.Millisecond)
-}
-
-func lastNonEmptyLine(out string) string {
-	last := ""
-	for _, line := range strings.Split(out, "\n") {
-		if line = strings.TrimSpace(line); line != "" {
-			last = line
-		}
-	}
-	return last
 }
 
 func firstMappedAddr(portOutput string) string {
