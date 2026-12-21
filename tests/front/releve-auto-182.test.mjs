@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
-const P = await import(js('auto-handoff-pure.js'));
+const P = await import(js('sessions/auto-handoff-pure.js'));
 const E = await import(js('events/events-pure.js'));
 
 const REGLAGE = { active: true, threshold: 300000, default: 300000, min: 150000, max: 900000,

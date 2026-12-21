@@ -12,9 +12,9 @@
  */
 // @ts-check
 
-/** @typedef {import('../../tests/front/types/api.js').WarmHibernateSettings} WarmHibernateSettings */
+/** @typedef {import('../../../tests/front/types/api.js').WarmHibernateSettings} WarmHibernateSettings */
 
-import { tp } from './i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 
 export const WARM_HIBERNATE_BOUNDS = Object.freeze({
   idleMinutes: Object.freeze({ min: 10, max: 240, default: 45 }),

@@ -3,12 +3,12 @@
 // in the tested modules, neither DOM nor network.
 //
 // COMMAND (from the repository root):
-//   node tests/front/sessions-539.test.mjs
+//   node tests/front/sessions/batch-handoff.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
+const dossier = '../../../web/js/sessions/';
 let R;
 try {
   R = await import(fileURLToPath(new URL(dossier + 'handoff-pure.js', import.meta.url)));
@@ -27,9 +27,9 @@ const ids = (l) => l.map((x) => x.id);
 
 // -- batch handoff ----------------------------------------------------------------------
 
-cas('lot : la limite est 10', () => { assert.equal(R.HANDOFF_BATCH_MAX, 10); });
+cas('batch: the limit is 10', () => { assert.equal(R.HANDOFF_BATCH_MAX, 10); });
 
-cas('lot : seules les sessions relayables partent ; les autres exclues avec leur raison', () => {
+cas('batch: only handoffable sessions leave; the others excluded with their reason', () => {
   const l = [ses(1, 80), ses(2, 60, { handoff: { id: 4, state: 'handoff_note' } }),
     ses(3, 70, { ended_at: '2026-10-09T10:00:00Z' }), ses(4, 50, { handoff: { id: 5, state: 'done', successor: { name: 'x' } } })];
   const r = R.handoffBatch(l);
@@ -39,7 +39,7 @@ cas('lot : seules les sessions relayables partent ; les autres exclues avec leur
   assert.equal(r.libelle, 'Passer le relais à la sélection…');
 });
 
-cas('lot : au-delà de 10 relayables, le bouton le dit et se désactive', () => {
+cas('batch: above 10 handoffable, the button says so and disables itself', () => {
   const l = Array.from({ length: 11 }, (_, i) => ses(i + 1, 80));
   const r = R.handoffBatch(l);
   assert.equal(r.trop, true);
@@ -50,26 +50,26 @@ cas('lot : au-delà de 10 relayables, le bouton le dit et se désactive', () => 
   assert.equal(dix.desactive, false);
 });
 
-cas('lot : rien de relayable → désactivé, et le titre dit pourquoi', () => {
+cas('batch: nothing handoffable -> disabled, and the title says why', () => {
   const r = R.handoffBatch([ses(1, 80, { handoff: { id: 4, state: 'launch' } })]);
   assert.equal(r.desactive, true);
   assert.equal(r.titre, 'Aucune session sélectionnée ne peut passer le relais');
 });
 
-cas('lot : l’effet dit avant d’envoyer (une, plusieurs)', () => {
+cas('batch: the effect shown before sending (one, several)', () => {
   assert.equal(R.batchHandoffEffect(1), '1 relève lancée ; l’ancienne terminée une fois sa passation écrite.');
   assert.equal(R.batchHandoffEffect(3),
     '3 relèves lancées l’une après l’autre ; les anciennes terminées une fois leur passation écrite.');
 });
 
-cas('lot : l’effet par session vient de `fin` (terminée, fermée, marquée)', () => {
+cas('batch: the effect per session comes from `end` (ended, closed, marked)', () => {
   assert.equal(R.shortHandoffEffect(ses(1, 1)), 'relève lancée, puis terminée par sa machine');
   assert.equal(R.shortHandoffEffect(ses(1, 1, { end: { mode: 'odea_only' } })), 'relève lancée, puis fermée dans Odea');
   assert.equal(R.shortHandoffEffect(ses(1, 1, { end: { mode: 'none', code: 'pas_lancee' } })),
     'relève lancée ; tenue hors d’Odea, marquée « relayée » : à fermer toi-même');
 });
 
-cas('lot : le compte rendu par session (la ligne du serveur, ou le refus et sa raison)', () => {
+cas('batch: the report per session (the server line, or the refusal and its reason)', () => {
   assert.equal(R.handoffResult({ session_id: 1, ok: true, line: 'Relais demandé à s1.' }), 'Relais demandé à s1.');
   assert.equal(R.handoffResult({ session_id: 1, ok: true }), 'relais demandé');
   assert.equal(R.handoffResult({ session_id: 2, ok: false, code: 'relais_en_cours', reason: 'Un relais est déjà en cours.' }),

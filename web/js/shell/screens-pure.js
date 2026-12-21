@@ -144,7 +144,7 @@ export const SCREENS = [
     id: 'sessions',
     route: 'sessions',
     formerRoutes: [],
-    module: '../sessions.js',
+    module: '../sessions/sessions.js',
     titleKey: 'nav.sessions',
     ariaKey: 'nav.sessions',
     nav: true,

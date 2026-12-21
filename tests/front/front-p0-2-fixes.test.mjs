@@ -28,14 +28,14 @@ test('Options stays in the header without responsive DOM relocation', () => {
 });
 
 test('header widgets redraw on language changes', () => {
-  assert.match(read('web/js/auto-handoff.js'), /addEventListener\('odea:lang',[\s\S]{0,100}render\(true\)/);
+  assert.match(read('web/js/sessions/auto-handoff.js'), /addEventListener\('odea:lang',[\s\S]{0,100}render\(true\)/);
   const activity = read('web/js/activity/activity.js');
   assert.match(activity, /addEventListener\('odea:lang',[\s\S]{0,100}if \(lastTop\) renderTop\(\)/);
   assert.match(activity, /if \(!pop\.hidden\) fillPop\(pop/);
 });
 
 test('sessions prune tab filters, preserve action-strip focus and paginate ended rows', () => {
-  const sessions = ['web/js/sessions.js', 'web/js/sessions-cards.js', 'web/js/sessions-tables.js']
+  const sessions = ['web/js/sessions/sessions.js', 'web/js/sessions/sessions-cards.js', 'web/js/sessions/sessions-tables.js']
     .map(read).join('\n');
   assert.match(sessions, /tab === 'hibernees' \? dimensions\.filter\(\(d\) => d\.key !== 'context' && d\.key !== 'end'\)/);
   assert.match(sessions, /pruneTabFilters\(v === 'hibernees' \? groups\.hibernated : v === 'terminees' \? groups\.ended : groups\.open\)/);

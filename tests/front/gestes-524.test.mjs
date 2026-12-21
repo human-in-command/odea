@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const P = await import(fileURLToPath(new URL(
-  '../../web/js/session-actions-pure.js', import.meta.url)));
+  '../../web/js/sessions/session-actions-pure.js', import.meta.url)));
 
 const f = () => {};
 const session = (x) => ({ id: 10, code: 'bobaj', handle: 'nexus-claude@host', ended_at: null,

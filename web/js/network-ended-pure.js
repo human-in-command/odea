@@ -6,7 +6,7 @@
  */
 
 import { MIN_MS, moment, sinceWindow } from './network-strip-pure.js';
-import { isHibernatedSession } from './warm-hibernate-pure.js';
+import { isHibernatedSession } from './sessions/warm-hibernate-pure.js';
 
 // -- ended sessions -----------------------------------------------------------------
 //

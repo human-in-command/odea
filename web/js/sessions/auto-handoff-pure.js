@@ -13,15 +13,15 @@
 
 /**
  * The auto-handoff setting of GET /api/v3/ui/settings/auto-handoff, generated from the Go types.
- * @typedef {import('../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/settings/auto-handoff'>} AutoHandoffSettings
+ * @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/settings/auto-handoff'>} AutoHandoffSettings
  */
 
 /**
  * A session row of the Sessions view, for its ⋯ menu and tags.
- * @typedef {import('../../tests/front/types/api.js').UISessionRow} UISessionRow
+ * @typedef {import('../../../tests/front/types/api.js').UISessionRow} UISessionRow
  */
 
-import { tn, tp } from './i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 
 /** "300 k": a number of tokens in thousands. */
 /** @param {number|null|undefined} n @returns {string} */

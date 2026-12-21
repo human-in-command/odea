@@ -24,10 +24,10 @@
     "server/internal/app/worker_service.go": 0
   },
   "app_ports_assertions_total": 0,
-  "connector_pyjson_total": 1844,
+  "connector_pyjson_total": 1842,
   "connector_pyjson_uses": {
     "connector/cmd/odea/connector.go": 3,
-    "connector/cmd/odea/connector_service.go": 23,
+    "connector/cmd/odea/connector_service.go": 21,
     "connector/cmd/odea/connector_update.go": 7,
     "connector/cmd/odea/installation.go": 3,
     "connector/cmd/odea/off.go": 2,
@@ -167,7 +167,7 @@
     "connector/internal/v3fake/v3fake.go": 9
   },
   "connector_untyped_maps": {
-    "connector/cmd/odea/connector_service.go": 2,
+    "connector/cmd/odea/connector_service.go": 1,
     "connector/cmd/odea/connector_update.go": 5,
     "connector/cmd/odea/installation.go": 2,
     "connector/cmd/odea/main.go": 5,
@@ -286,7 +286,7 @@
     "connector/internal/v3fake/v3fake.go": 9,
     "connector/internal/zcodevault/completion.go": 3
   },
-  "connector_untyped_maps_total": 442,
+  "connector_untyped_maps_total": 441,
   "flat_app_files": 169,
   "flat_httpapi_files": 216,
   "flat_ports_files": 80,

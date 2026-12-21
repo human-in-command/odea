@@ -18,21 +18,21 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { tn, tp } from './i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import { $, api, afterAction, appendAll, modelLabel, clear, errorBox, h, navigate, doSessionName,
-  toolName } from './core/core.js';
-import { choiceChips, createFilterBar } from './core/filter-bar.js';
-import { applyFilters, hasFilters, pruneFilters, withValues } from './core/filter-bar-pure.js';
-import { baseModel } from './participants/model-pure.js';
+  toolName } from '../core/core.js';
+import { choiceChips, createFilterBar } from '../core/filter-bar.js';
+import { applyFilters, hasFilters, pruneFilters, withValues } from '../core/filter-bar-pure.js';
+import { baseModel } from '../participants/model-pure.js';
 import { threadAAddStrip, handoffNoteStrip, handoffStrip, batchHandoffStrip, renameStrip, terminateStrip,
   endEffect, sessionItems, readSessions, readScreenSessions, menuIsOpen, forgetSessions, openThreadWith } from './session-actions.js';
 import { noHandoffCause, handoffBatch } from './handoff-pure.js';
 import { counter as autoCounter } from './auto-handoff-pure.js';
 import { isHibernatedSession, splitSessionTabs } from './warm-hibernate-pure.js';
-import { sessionsSilent } from './for-you.js';
-import { openNewThread } from './participants/participants.js';
-import { missedTick } from './core/core-pure.js';
-import { knownStates, readActivity, workingOnes } from './activity/activity.js';
+import { sessionsSilent } from '../for-you.js';
+import { openNewThread } from '../participants/participants.js';
+import { missedTick } from '../core/core-pure.js';
+import { knownStates, readActivity, workingOnes } from '../activity/activity.js';
 import { withFold, repoSlots, repoColors, searchSessions, filedCounts, countMachines,
   selectionEffect, sessionDims, machineFilter, machineFromPath, writtenFolds, readFolds,
   arrangeSessions, openSummary, sortSessions } from './sessions-pure.js';
