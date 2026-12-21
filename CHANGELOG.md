@@ -2,6 +2,26 @@
 
 A short, hand-written summary of each stable version. Full release notes are generated from merged pull requests when a version is tagged and published on GitHub Releases. A breaking change is flagged with `!` in its pull request title and described in a `## Breaking` section of that pull request, which the release notes then carry.
 
+## v1.1.0 — 2026-12-22
+
+Since v1.0.0:
+
+- An agent can propose a repository or a plain folder as a project with `odea projects propose`; the owner approves it. Confirmed folders deeper than discovery are declared too.
+- What Odea knows about models (families, context windows, prices, cache pricing) comes from a shipped catalog, which an instance can override with its own files.
+- Tool adapters report request counts and cache-write tokens from their journals.
+- A per-machine setting, `claude_stored_login_quota`, stops reading the Claude quota through Claude Code's stored login.
+- The Usage screen, For You and the session lists load faster; a Usage explorer click fetches only what it changes.
+- Delivery receipts not yet confirmed survive a connector restart.
+- Incidents relayed through the local socket are no longer dropped.
+- Guest thread pages fill past hidden system lines, and screens no longer overflow sideways on narrow windows.
+- The Docker Compose file uses a MinIO image that registries still serve anonymously.
+
+### Upgrading from 1.0
+
+One security fix changes behavior:
+
+- Reaching the web interface from another machine requires HTTPS: the session cookie is now always secure. Some members must sign in again.
+
 ## v1.0.0 — 2026-12-20
 
 Odea 1.0 is the first stable line. Since v0.5.0:
