@@ -20,11 +20,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
@@ -82,13 +82,43 @@ func (c *Codex) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (con
 	return c.deliveries.Keep(s.Key, l), nil
 }
 
+func msgIDString(v any) string {
+	if v == nil {
+		return ""
+	}
+	switch x := v.(type) {
+	case string:
+		return x
+	case bool:
+		if x {
+			return "true"
+		}
+		return ""
+	case int:
+		if x == 0 {
+			return ""
+		}
+		return strconv.Itoa(x)
+	case int64:
+		if x == 0 {
+			return ""
+		}
+		return strconv.FormatInt(x, 10)
+	case float64:
+		if x == 0 {
+			return ""
+		}
+		return strconv.FormatFloat(x, 'f', -1, 64)
+	default:
+		return fmt.Sprint(x)
+	}
+}
+
 // clientIdent: the client identifier of a message (`agora-<number>`), or, for a
 // connector notice (without a number), by the hash of its text.
-func clientIdent(text string, msg map[string]any) string {
-	if msg != nil {
-		if v, ok := msg["id"]; ok && pyjson.Truthy(v) {
-			return "agora-" + state.Safe(pyjson.Str(v))
-		}
+func clientIdent(text string, rawID any) string {
+	if id := msgIDString(rawID); id != "" {
+		return "agora-" + state.Safe(id)
 	}
 	h := sha1.Sum([]byte(text))
 	return fmt.Sprintf("agora-avis-%s-%d", hex.EncodeToString(h[:])[:12], time.Now().UnixMilli())
@@ -96,7 +126,11 @@ func clientIdent(text string, msg map[string]any) string {
 
 // Deliver: contract.Delivery.
 func (l *codexDelivery) Deliver(text string, msg map[string]any) error {
-	client := clientIdent(text, msg)
+	var rawID any
+	if msg != nil {
+		rawID = msg["id"]
+	}
+	client := clientIdent(text, rawID)
 	l.mu.Lock()
 	if l.handed[client] {
 		l.mu.Unlock()

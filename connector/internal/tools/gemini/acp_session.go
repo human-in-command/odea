@@ -2,6 +2,7 @@ package gemini
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -41,7 +42,32 @@ func (a *Agent) acpLock(key string) *sync.Mutex {
 // re-checked and resolved fresh before starting `agy acp`.
 // Held under the ACP lock of the key: never two concurrent starts for the same
 // session.
-func (a *Agent) ensureACPEngine(c *conversation, bin, folder, role string, args []string, extraEnv map[string]string, initialMCP []map[string]any) (acpEngine, string, error) {
+type acpSetModelParams struct {
+	SessionID string `json:"sessionId"`
+	ModelID   string `json:"modelId"`
+}
+
+type acpInitializeParams struct {
+	ProtocolVersion    int      `json:"protocolVersion"`
+	ClientCapabilities struct{} `json:"clientCapabilities"`
+}
+
+type acpSessionResumeParams struct {
+	SessionID  string            `json:"sessionId"`
+	Cwd        string            `json:"cwd"`
+	MCPServers []json.RawMessage `json:"mcpServers"`
+}
+
+type acpSessionNewParams struct {
+	Cwd        string            `json:"cwd"`
+	MCPServers []json.RawMessage `json:"mcpServers"`
+}
+
+type acpSessionResult struct {
+	SessionID string `json:"sessionId"`
+}
+
+func (a *Agent) ensureACPEngine(c *conversation, bin, folder, role string, args []string, extraEnv map[string]string, initialMCP []json.RawMessage) (acpEngine, string, error) {
 	mu := a.acpLock(c.Key)
 	mu.Lock()
 	defer mu.Unlock()
@@ -95,7 +121,7 @@ func (a *Agent) reuseACPEngine(c *conversation, existing acpEngine, conv, model 
 		return existing, conv, nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), acpCallTimeout)
-	_, err := existing.Call(ctx, "session/set_model", map[string]any{"sessionId": conv, "modelId": model})
+	_, err := existing.Call(ctx, "session/set_model", acpSetModelParams{SessionID: conv, ModelID: model})
 	cancel()
 	if err != nil {
 		existing.Close()
@@ -113,7 +139,7 @@ func (a *Agent) reuseACPEngine(c *conversation, existing acpEngine, conv, model 
 
 // acpMCPServers: the MCP servers handed to the session; resolved fresh when the
 // caller gave none.
-func (a *Agent) acpMCPServers(folder string, initialMCP []map[string]any) ([]map[string]any, error) {
+func (a *Agent) acpMCPServers(folder string, initialMCP []json.RawMessage) ([]json.RawMessage, error) {
 	mcpServers := initialMCP
 	if mcpServers == nil {
 		if err := a.checkGlobalMCP(); err != nil {
@@ -126,7 +152,7 @@ func (a *Agent) acpMCPServers(folder string, initialMCP []map[string]any) ([]map
 		}
 	}
 	if mcpServers == nil {
-		mcpServers = []map[string]any{}
+		mcpServers = []json.RawMessage{}
 	}
 	return mcpServers, nil
 }
@@ -156,7 +182,7 @@ func (a *Agent) startACPEngine(c *conversation, bin, folder, role string, args [
 }
 
 // callACP: one JSON-RPC call under the standard timeout.
-func callACP(m acpEngine, method string, params map[string]any) (map[string]any, error) {
+func callACP(m acpEngine, method string, params any) (json.RawMessage, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), acpCallTimeout)
 	defer cancel()
 	return m.Call(ctx, method, params)
@@ -164,8 +190,8 @@ func callACP(m acpEngine, method string, params map[string]any) (map[string]any,
 
 // openACPSession: initializes the server, then resumes the recorded session (or
 // opens a new one) and sets the conversation's model. Returns the active sessionId.
-func (a *Agent) openACPSession(c *conversation, m acpEngine, conv, folder string, mcpServers []map[string]any, model string) (string, error) {
-	if _, err := callACP(m, "initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}}); err != nil {
+func (a *Agent) openACPSession(c *conversation, m acpEngine, conv, folder string, mcpServers []json.RawMessage, model string) (string, error) {
+	if _, err := callACP(m, "initialize", acpInitializeParams{ProtocolVersion: 1}); err != nil {
 		return "", fmt.Errorf("initialize acp : %w", err)
 	}
 
@@ -181,23 +207,25 @@ func (a *Agent) openACPSession(c *conversation, m acpEngine, conv, folder string
 	}
 
 	if model != "" {
-		if _, err := callACP(m, "session/set_model", map[string]any{"sessionId": sessionID, "modelId": model}); err != nil {
+		if _, err := callACP(m, "session/set_model", acpSetModelParams{SessionID: sessionID, ModelID: model}); err != nil {
 			return "", fmt.Errorf("session/set_model %s : %w", model, err)
 		}
 	}
 	return sessionID, nil
 }
 
-func (a *Agent) resumeACPSession(c *conversation, m acpEngine, sessionID, folder string, mcpServers []map[string]any) (string, error) {
-	resp, errR := callACP(m, "session/resume", map[string]any{
-		"sessionId": sessionID, "cwd": folder, "mcpServers": mcpServers,
+func (a *Agent) resumeACPSession(c *conversation, m acpEngine, sessionID, folder string, mcpServers []json.RawMessage) (string, error) {
+	rawR, errR := callACP(m, "session/resume", acpSessionResumeParams{
+		SessionID: sessionID, Cwd: folder, MCPServers: mcpServers,
 	})
 	if errR == nil {
-		if s, _ := resp["sessionId"].(string); ConversationRe.MatchString(s) {
-			if s != sessionID {
-				a.linkAfterResume(c, sessionID, s)
+		var resp acpSessionResult
+		_ = json.Unmarshal(rawR, &resp)
+		if ConversationRe.MatchString(resp.SessionID) {
+			if resp.SessionID != sessionID {
+				a.linkAfterResume(c, sessionID, resp.SessionID)
 			}
-			sessionID = s
+			sessionID = resp.SessionID
 		}
 		return sessionID, nil
 	}
@@ -206,29 +234,31 @@ func (a *Agent) resumeACPSession(c *conversation, m acpEngine, sessionID, folder
 	}
 	// As under agy -p: if agy's local database no longer knows the conversation,
 	// open a new session and log it.
-	repN, errN := callACP(m, "session/new", map[string]any{"cwd": folder, "mcpServers": mcpServers})
+	rawN, errN := callACP(m, "session/new", acpSessionNewParams{Cwd: folder, MCPServers: mcpServers})
 	if errN != nil {
 		return "", fmt.Errorf("session/new after missing resume: %w", errN)
 	}
-	fresh, _ := repN["sessionId"].(string)
-	if !ConversationRe.MatchString(fresh) {
+	var repN acpSessionResult
+	_ = json.Unmarshal(rawN, &repN)
+	if !ConversationRe.MatchString(repN.SessionID) {
 		return "", errors.New("acp session/new without readable sessionId")
 	}
-	a.linkAfterResume(c, sessionID, fresh)
-	return fresh, nil
+	a.linkAfterResume(c, sessionID, repN.SessionID)
+	return repN.SessionID, nil
 }
 
-func (a *Agent) newACPSession(c *conversation, m acpEngine, folder string, mcpServers []map[string]any) (string, error) {
-	resp, errN := callACP(m, "session/new", map[string]any{"cwd": folder, "mcpServers": mcpServers})
+func (a *Agent) newACPSession(c *conversation, m acpEngine, folder string, mcpServers []json.RawMessage) (string, error) {
+	rawN, errN := callACP(m, "session/new", acpSessionNewParams{Cwd: folder, MCPServers: mcpServers})
 	if errN != nil {
 		return "", fmt.Errorf("session/new acp : %w", errN)
 	}
-	s, _ := resp["sessionId"].(string)
-	if !ConversationRe.MatchString(s) {
+	var resp acpSessionResult
+	_ = json.Unmarshal(rawN, &resp)
+	if !ConversationRe.MatchString(resp.SessionID) {
 		return "", errors.New("acp session/new without readable sessionId")
 	}
-	a.attach(c, s, "session/new acp")
-	return s, nil
+	a.attach(c, resp.SessionID, "session/new acp")
+	return resp.SessionID, nil
 }
 
 // registerACPEngine: records the started server (and its relay, with the turn in

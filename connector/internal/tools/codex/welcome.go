@@ -18,7 +18,6 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -57,33 +56,91 @@ func refusalText(rf *api.Refusal) string {
 	return strings.TrimSpace(rf.ErrorName + ": " + strings.TrimSpace(rf.Why()) + " " + strings.TrimSpace(rf.WhatToDo()))
 }
 
-// textField reads a text of a loosely typed response: empty when absent.
-func textField(o *pyjson.Object, key string) string {
-	return pyjson.Str(pyjson.Or(o.Get(key), ""))
+type flexibleString string
+
+func (f *flexibleString) UnmarshalJSON(data []byte) error {
+	var s string
+	if json.Unmarshal(data, &s) == nil {
+		*f = flexibleString(s)
+		return nil
+	}
+	var n json.Number
+	if json.Unmarshal(data, &n) == nil {
+		*f = flexibleString(n.String())
+		return nil
+	}
+	return nil
 }
 
-func decodeDeclareSession(r any) (sid int64, ok bool, code, role, name string, ident *pyjson.Object) {
-	ro := pyjson.Obj(r)
-	identObj := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
-	if r != nil {
-		var resp apiv3.DeclareSessionResponse
-		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil && resp.SessionID > 0 {
-			return resp.SessionID, true, resp.Code, resp.Role, resp.Identity.Name, identObj
+func marshalRaw(r any) []byte {
+	if r == nil {
+		return nil
+	}
+	if raw, ok := r.(json.RawMessage); ok {
+		return raw
+	}
+	b, err := json.Marshal(r)
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
+func decodeDeclareSession(r any) (sid int64, ok bool, code, role string, ident contract.WelcomeIdentity) {
+	b := marshalRaw(r)
+	if len(b) == 0 {
+		return 0, false, "", "", contract.WelcomeIdentity{}
+	}
+	var resp apiv3.DeclareSessionResponse
+	if json.Unmarshal(b, &resp) == nil && resp.SessionID > 0 {
+		return resp.SessionID, true, resp.Code, resp.Role, contract.WelcomeIdentity{
+			Machine:   resp.Identity.Machine,
+			Repo:      resp.Identity.Repo,
+			AgentType: resp.Identity.AgentType,
+			Handle:    resp.Identity.Handle,
+			Name:      resp.Identity.Name,
 		}
 	}
-	sidVal, sidOK := pyjson.Int(ro.Get("session_id"))
-	_, isBool := ro.Get("session_id").(bool)
-	return sidVal, sidOK && !isBool && sidVal > 0, textField(ro, "code"), textField(ro, "role"), textField(identObj, "name"), identObj
+	var tolerant struct {
+		SessionID int64          `json:"session_id"`
+		Code      flexibleString `json:"code"`
+		Role      flexibleString `json:"role"`
+		Identity  struct {
+			Machine   flexibleString `json:"machine"`
+			Repo      flexibleString `json:"repo"`
+			AgentType flexibleString `json:"agent_type"`
+			Handle    flexibleString `json:"handle"`
+			Name      flexibleString `json:"name"`
+		} `json:"identity"`
+	}
+	if json.Unmarshal(b, &tolerant) != nil {
+		return 0, false, "", "", contract.WelcomeIdentity{}
+	}
+	return tolerant.SessionID, tolerant.SessionID > 0, string(tolerant.Code), string(tolerant.Role), contract.WelcomeIdentity{
+		Machine:   string(tolerant.Identity.Machine),
+		Repo:      string(tolerant.Identity.Repo),
+		AgentType: string(tolerant.Identity.AgentType),
+		Handle:    string(tolerant.Identity.Handle),
+		Name:      string(tolerant.Identity.Name),
+	}
 }
 
 func decodeWelcomeText(r any) string {
-	if r != nil {
-		var resp apiv3.SessionWelcomeResponse
-		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil {
-			return strings.TrimRight(resp.Text, "\n")
-		}
+	b := marshalRaw(r)
+	if len(b) == 0 {
+		return ""
 	}
-	return strings.TrimRight(textField(pyjson.Obj(r), "text"), "\n")
+	var resp apiv3.SessionWelcomeResponse
+	if json.Unmarshal(b, &resp) == nil {
+		return strings.TrimRight(resp.Text, "\n")
+	}
+	var tolerant struct {
+		Text flexibleString `json:"text"`
+	}
+	if json.Unmarshal(b, &tolerant) == nil {
+		return strings.TrimRight(string(tolerant.Text), "\n")
+	}
+	return ""
 }
 
 // StartWelcome: contract.CustomWelcome.
@@ -100,14 +157,12 @@ func (c *Codex) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 		}
 		return quietTime(fmt.Sprintf("unreachable (%s: %s).", a.AgoraAddress(), err))
 	}
-	sid, ok, code, role, name, ident := decodeDeclareSession(r)
+	sid, ok, code, role, ident := decodeDeclareSession(r)
 	if !ok {
 		return quietTime(fmt.Sprintf("unexpected response from %s on declaration.", a.AgoraAddress()))
 	}
-	identStr := func(k string) string { v, _ := ident.Get(k).(string); return v }
-	identity := a.IdentityLine(contract.WelcomeIdentity{
-		Machine: identStr("machine"), Repo: identStr("repo"), AgentType: identStr("agent_type"), Handle: identStr("handle"), Name: name,
-	}, sid, code, role)
+	name := ident.Name
+	identity := a.IdentityLine(ident, sid, code, role)
 
 	var sheet string
 	received := false

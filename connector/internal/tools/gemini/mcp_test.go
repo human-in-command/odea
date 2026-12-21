@@ -88,18 +88,17 @@ func TestLaunchAndResumePassProjectMCPServersToACP(t *testing.T) {
 	if len(srv.newMCPServers) != 1 || len(srv.newMCPServers[0]) != 2 {
 		t.Fatalf("session/new mcpServers = %+v", srv.newMCPServers)
 	}
-	s0 := srv.newMCPServers[0][0].(map[string]any)
-	s1 := srv.newMCPServers[0][1].(map[string]any)
+	s0 := srv.newMCPServers[0][0]
+	s1 := srv.newMCPServers[0][1]
 	srv.mu.Unlock()
-	if s0["name"] != "echo" || s0["command"] != "echo" {
+	if s0.Name != "echo" || s0.Command != "echo" {
 		t.Fatalf("stdio server = %+v", s0)
 	}
-	if s1["name"] != "tracker" || s1["type"] != "http" || s1["url"] != "https://api.plan.example.com/mcp" {
+	if s1.Name != "tracker" || s1.Type != "http" || s1.URL != "https://api.plan.example.com/mcp" {
 		t.Fatalf("http server = %+v", s1)
 	}
-	hdrs := s1["headers"].([]any)
-	if len(hdrs) != 1 || hdrs[0].(map[string]any)["name"] != "x-api-key" || hdrs[0].(map[string]any)["value"] != testMCPKey {
-		t.Fatalf("http headers = %+v", hdrs)
+	if len(s1.Headers) != 1 || s1.Headers[0].Name != "x-api-key" || s1.Headers[0].Value != testMCPKey {
+		t.Fatalf("http headers = %+v", s1.Headers)
 	}
 
 	// Secret must never appear in journal or persisted state.
@@ -139,10 +138,10 @@ func TestLaunchAndResumePassProjectMCPServersToACP(t *testing.T) {
 	if len(srv.resumedMCPs) != 1 || len(srv.resumedMCPs[0]) != 2 {
 		t.Fatalf("session/resume mcpServers = %+v", srv.resumedMCPs)
 	}
-	resTracker := srv.resumedMCPs[0][1].(map[string]any)
-	resHdr := resTracker["headers"].([]any)[0].(map[string]any)
+	resTracker := srv.resumedMCPs[0][1]
+	resHdr := resTracker.Headers[0]
 	srv.mu.Unlock()
-	if resHdr["value"] != "rotated-synthetic-key" {
+	if resHdr.Value != "rotated-synthetic-key" {
 		t.Fatalf("expected rotated header on resume, got %+v", resHdr)
 	}
 }
