@@ -243,29 +243,37 @@ test('planUsageOpenRequests shares a single call when unfiltered 24h', () => {
 test('planExplorerGesture skips no-op clicks and disables subscriptions on changed filters', () => {
   const def = defaultExploreFilter();
   assert.equal(exploreFilterEquals(def, { ...def }), true);
-  assert.deepEqual(planExplorerGesture(def, { ...def }), {
+  assert.deepEqual(planExplorerGesture(def, { ...def }, true), {
     shouldFetch: false,
     includeSubscriptions: false,
+    fetchTopSeparately: false,
   });
-  assert.deepEqual(planExplorerGesture(def, { ...def, window: '7d' }), {
+  assert.deepEqual(planExplorerGesture(def, { ...def, window: '7d' }, true), {
     shouldFetch: true,
     includeSubscriptions: false,
+    fetchTopSeparately: false,
   });
   assert.deepEqual(planExplorerGesture(def, { ...def, window: '7d' }, false), {
     shouldFetch: true,
+    includeSubscriptions: false,
+    fetchTopSeparately: true,
+  });
+  assert.deepEqual(planExplorerGesture(def, { ...def, metric: 'input' }, false), {
+    shouldFetch: true,
     includeSubscriptions: true,
+    fetchTopSeparately: false,
   });
   assert.match(buildExploreApiUrl(def, { includeSubscriptions: false }), /include_subscriptions=false/);
   assert.doesNotMatch(buildExploreApiUrl(def), /include_subscriptions=/);
 
-  // Even on unfiltered 24h (e.g. after changing metric/groupBy or clearing a filter),
-  // a response fetched with includeSubscriptions=false must never overwrite the top summary.
+  // Only an unfiltered 24h response with subscriptions updates the top summary;
+  // filtered or subscription-less responses never touch it.
   assert.equal(shouldUpdateUsageTop(def, true), true);
   assert.equal(shouldUpdateUsageTop({ ...def, metric: 'input', groupBy: 'tool' }, true), true);
   assert.equal(shouldUpdateUsageTop(def, false), false);
   assert.equal(shouldUpdateUsageTop({ ...def, metric: 'input' }, false), false);
   assert.equal(shouldUpdateUsageTop({ ...def, window: '7d' }, true), false);
-  assert.equal(shouldUpdateUsageTop({ ...def, window: '7d' }, true, false), true);
+  assert.equal(shouldUpdateUsageTop({ ...def, project: 'odea' }, true), false);
 });
 
 test('mounted Explorer makes 1 initial call with subscriptions and 1 call without subscriptions per changed gesture', async () => {
@@ -344,7 +352,7 @@ test('mounted Explorer makes 1 initial call with subscriptions and 1 call withou
   });
 });
 
-test('click before open response resolves keeps subscriptions and fills top summary', async () => {
+test('filtered click before open response resolves fetches Explorer without subscriptions plus 24h top', async () => {
   await withMockDom(async () => {
     const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
     /** @type {string[]} */
@@ -353,13 +361,19 @@ test('click before open response resolves keeps subscriptions and fills top summ
     const resolvers = [];
     /** @type {any} */
     let topData = null;
+    let needTopCount = 0;
 
     const host = makeMockElement('div');
     const ctrl = mountUsageExplore(/** @type {HTMLElement} */ (/** @type {unknown} */ (host)), {
       initialSearch: '',
       hasTopData: () => topData !== null,
+      onNeedTop: () => {
+        needTopCount += 1;
+        usageCalls.push('/api/v3/ui/usage?window=24h');
+        topData = { ...sampleResponse(), subscriptions: { paid: [] } };
+      },
       onData: (res, filter, includeSubscriptions) => {
-        if (shouldUpdateUsageTop(filter, includeSubscriptions, topData !== null)) {
+        if (shouldUpdateUsageTop(filter, includeSubscriptions)) {
           topData = res;
         }
       },
@@ -374,26 +388,66 @@ test('click before open response resolves keeps subscriptions and fills top summ
     const btn7d = findNodes(host, (n) => n.tagName === 'BUTTON' && (n.textContent === '7 j' || n.textContent === '7 d'))[0];
     assert.ok(btn7d);
     btn7d.dispatch('click');
+    // Two requests triggered for the filtered early click: Explorer (no subs) + unfiltered 24h top (with subs).
+    assert.equal(usageCalls.length, 3);
+    assert.equal(needTopCount, 1);
+    assert.match(usageCalls[1], /window=7d/);
+    assert.match(usageCalls[1], /include_subscriptions=false/);
+    assert.equal(usageCalls[2], '/api/v3/ui/usage?window=24h');
+
+    // Filtered response never overwrites topData even if it were marked with subscriptions.
+    const filteredResp = { ...sampleResponse(), window: '7d', subscriptions: { paid: ['filtered'] } };
+    resolvers[1](filteredResp);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(topData.subscriptions, { paid: [] });
+
+    ctrl.destroy();
+  });
+});
+
+test('unfiltered 24h click (metric) before open response resolves makes 1 call with subscriptions and fills top', async () => {
+  await withMockDom(async () => {
+    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
+    /** @type {string[]} */
+    const usageCalls = [];
+    /** @type {Array<(val: any) => void>} */
+    const resolvers = [];
+    /** @type {any} */
+    let topData = null;
+    let needTopCount = 0;
+
+    const host = makeMockElement('div');
+    const ctrl = mountUsageExplore(/** @type {HTMLElement} */ (/** @type {unknown} */ (host)), {
+      initialSearch: '',
+      hasTopData: () => topData !== null,
+      onNeedTop: () => { needTopCount += 1; },
+      onData: (res, filter, includeSubscriptions) => {
+        if (shouldUpdateUsageTop(filter, includeSubscriptions)) {
+          topData = res;
+        }
+      },
+      fetchUsage: (url) => {
+        usageCalls.push(url);
+        return new Promise((resolve) => { resolvers.push(resolve); });
+      },
+    });
+
+    assert.equal(usageCalls.length, 1);
+    const btnInput = findNodes(host, (n) => n.tagName === 'BUTTON' && (n.textContent === 'Entrée' || n.textContent === 'Input'))[0];
+    assert.ok(btnInput);
+    btnInput.dispatch('click');
     assert.equal(usageCalls.length, 2);
+    assert.equal(needTopCount, 0);
+    assert.match(usageCalls[1], /metric=input/);
     assert.doesNotMatch(usageCalls[1], /include_subscriptions=false/);
 
-    // Late initial response is ignored; 7d response arrives with subscriptions and fills topData.
-    const withSubs = { ...sampleResponse(), subscriptions: { paid: [] } };
+    // Late initial response is ignored; metric=input response fills topData.
     resolvers[0]({ ...sampleResponse(), subscriptions: null });
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(topData, null);
 
+    const withSubs = { ...sampleResponse(), subscriptions: { paid: [] } };
     resolvers[1](withSubs);
-    await new Promise((r) => setTimeout(r, 10));
-    assert.deepEqual(topData, withSubs);
-
-    // Next click now sees topData populated and skips subscriptions without clearing topData.
-    const btn24h = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === '24 h')[0];
-    assert.ok(btn24h);
-    btn24h.dispatch('click');
-    assert.equal(usageCalls.length, 3);
-    assert.match(usageCalls[2], /include_subscriptions=false/);
-    resolvers[2]({ ...sampleResponse(), subscriptions: null });
     await new Promise((r) => setTimeout(r, 10));
     assert.deepEqual(topData, withSubs);
 

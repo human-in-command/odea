@@ -46,6 +46,7 @@ export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot';
  * @property {boolean} [enableMinuteFetch]
  * @property {boolean} [handleContextFilter]
  * @property {() => boolean} [hasTopData]
+ * @property {() => void} [onNeedTop]
  * @property {(data: UiUsageResponse, filter: ExploreFilterState, includeSubscriptions: boolean) => void} [onData]
  * @property {(err: unknown, filter: ExploreFilterState) => void} [onError]
  */
@@ -315,7 +316,10 @@ function createExploreController({ filterHost, bodyHost, options, io, initialFil
     const hash = typeof location !== 'undefined' ? location.hash : '';
     io.syncUrl(buildExploreUrlPath(path, filter, hash));
     draw();
-    if (opts.reload !== false) void reload(undefined, { includeSubscriptions: gesture.includeSubscriptions });
+    if (opts.reload !== false) {
+      void reload(undefined, { includeSubscriptions: gesture.includeSubscriptions });
+      if (gesture.fetchTopSeparately && options.onNeedTop) options.onNeedTop();
+    }
   }
 
   /** @param {number} sessionId */

@@ -33,6 +33,22 @@ function view() {
   return $('#view-consommation');
 }
 
+/** @param {unknown} [opts] */
+async function fetchUsageTop(opts) {
+  const seq = ++reqSeq;
+  try {
+    const u = /** @type {Reply<'GET /api/v3/ui/usage'>} */ (
+      await api('GET', '/api/v3/ui/usage?window=24h', undefined, opts)
+    );
+    if (seq !== reqSeq) return;
+    usage = u;
+    renderUsageTop(topSlotEl, usage);
+  } catch (e) {
+    if (/** @type {{ status?: number } | null} */ (e)?.status === 401) return;
+    if (!usage) renderUsageTop(topSlotEl, null);
+  }
+}
+
 /** @param {HTMLElement} el */
 function ensureMounted(el) {
   if (exploreSlotEl && el.contains(exploreSlotEl) && topSlotEl && el.contains(topSlotEl)) return;
@@ -55,8 +71,9 @@ function ensureMounted(el) {
     enableMinuteFetch: true,
     handleContextFilter: false,
     hasTopData: () => usage !== null,
+    onNeedTop: () => { void fetchUsageTop(); },
     onData: (res, filter, includeSubscriptions) => {
-      if (shouldUpdateUsageTop(filter, includeSubscriptions, usage !== null)) {
+      if (shouldUpdateUsageTop(filter, includeSubscriptions)) {
         usage = res;
         renderUsageTop(topSlotEl, usage);
       }
@@ -89,18 +106,7 @@ export async function loadUsage(full, opts) {
   }
   if (!plan.fetchTopSeparately) return;
 
-  const seq = ++reqSeq;
-  try {
-    const u = /** @type {Reply<'GET /api/v3/ui/usage'>} */ (
-      await api('GET', '/api/v3/ui/usage?window=24h', undefined, opts)
-    );
-    if (seq !== reqSeq) return;
-    usage = u;
-    renderUsageTop(topSlotEl, usage);
-  } catch (e) {
-    if (/** @type {{ status?: number } | null} */ (e)?.status === 401) return;
-    if (!usage) renderUsageTop(topSlotEl, null);
-  }
+  await fetchUsageTop(opts);
 }
 
 afterAction('consommation', () => { void loadUsage(true); });

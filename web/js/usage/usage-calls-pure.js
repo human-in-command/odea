@@ -64,33 +64,36 @@ export function planUsageOpenRequests(filter) {
 }
 
 /**
- * Plans the `GET /api/v3/ui/usage` request for an Explorer click/gesture.
- * No-op clicks issue zero requests. Changed filters skip subscriptions only once
- * the top summary already holds data (`hasTopData === true`); otherwise the click
- * keeps subscriptions enabled so a superseded or failed open call never leaves the
- * top summary empty.
+ * Plans the `GET /api/v3/ui/usage` request(s) for an Explorer click/gesture.
+ * No-op clicks issue zero requests. When `hasTopData` is false on a changed filter:
+ * - unfiltered 24h clicks fetch once with subscriptions (serving both top and Explorer);
+ * - filtered clicks fetch Explorer without subscriptions plus a separate unfiltered 24h top fetch.
+ * When `hasTopData` is true, changed filters only fetch Explorer without subscriptions.
  * @param {ExploreFilterState} currentFilter
  * @param {ExploreFilterState} nextFilter
- * @param {boolean} [hasTopData]
- * @returns {{ shouldFetch: boolean, includeSubscriptions: boolean }}
+ * @param {boolean} hasTopData
+ * @returns {{ shouldFetch: boolean, includeSubscriptions: boolean, fetchTopSeparately: boolean }}
  */
-export function planExplorerGesture(currentFilter, nextFilter, hasTopData = true) {
+export function planExplorerGesture(currentFilter, nextFilter, hasTopData) {
   if (exploreFilterEquals(currentFilter, nextFilter)) {
-    return { shouldFetch: false, includeSubscriptions: false };
+    return { shouldFetch: false, includeSubscriptions: false, fetchTopSeparately: false };
   }
-  return { shouldFetch: true, includeSubscriptions: !hasTopData };
+  if (!hasTopData) {
+    if (isUnfiltered24hFilter(nextFilter)) {
+      return { shouldFetch: true, includeSubscriptions: true, fetchTopSeparately: false };
+    }
+    return { shouldFetch: true, includeSubscriptions: false, fetchTopSeparately: true };
+  }
+  return { shouldFetch: true, includeSubscriptions: false, fetchTopSeparately: false };
 }
 
 /**
- * Returns true when an Explorer response should also refresh the unfiltered 24h top summary.
- * Responses fetched with `includeSubscriptions === false` omit subscriptions and headline forecasts.
- * When `hasTopData` is false and `includeSubscriptions` is true, any response fills the empty top slot.
+ * Returns true only for an unfiltered 24h response with subscriptions.
+ * A filtered response never updates the top summary.
  * @param {ExploreFilterState | null | undefined} filter
  * @param {boolean} includeSubscriptions
- * @param {boolean} [hasTopData]
  * @returns {boolean}
  */
-export function shouldUpdateUsageTop(filter, includeSubscriptions, hasTopData = true) {
-  if (!includeSubscriptions) return false;
-  return isUnfiltered24hFilter(filter) || !hasTopData;
+export function shouldUpdateUsageTop(filter, includeSubscriptions) {
+  return includeSubscriptions === true && isUnfiltered24hFilter(filter);
 }
