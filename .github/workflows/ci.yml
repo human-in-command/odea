@@ -665,12 +665,16 @@ jobs:
           ODEA_IMAGE=odea:ci docker compose -f docker-compose.yml up -d --no-build
           wait_ready
           check_minio_healthy
+          docker compose -f docker-compose.yml exec -T minio /bin/sh -eu -c '
+            mc alias set smoke http://127.0.0.1:9000 "${MINIO_ROOT_USER:-agora}" "$(tr -d "\r\n" < /secrets/minio_password)" >/dev/null
+            printf "odea-compose-smoke-ok" | mc pipe smoke/agora-attachments/smoke-canary.txt >/dev/null
+          '
           docker run --rm -v agora_agora-minio:/minio-data:ro alpine:3.21 sh -eu -c '
             test -d /minio-data/agora-attachments
             owner="$(stat -c "%u:%g" /minio-data/agora-attachments)"
             test "$owner" = "65532:65532"
           '
-          echo "Fresh volume Compose startup + /readyz + 65532:65532 OK"
+          echo "Fresh volume Compose startup + /readyz + mc pipe + 65532:65532 OK"
 
           # 2. Resume an existing root:root MinIO volume (e.g. upgraded 1.0.0 volume)
           docker compose -f docker-compose.yml down
@@ -678,12 +682,17 @@ jobs:
           ODEA_IMAGE=odea:ci docker compose -f docker-compose.yml up -d --no-build
           wait_ready
           check_minio_healthy
+          docker compose -f docker-compose.yml exec -T minio /bin/sh -eu -c '
+            mc alias set smoke http://127.0.0.1:9000 "${MINIO_ROOT_USER:-agora}" "$(tr -d "\r\n" < /secrets/minio_password)" >/dev/null
+            got="$(mc cat smoke/agora-attachments/smoke-canary.txt)"
+            test "$got" = "odea-compose-smoke-ok"
+          '
           docker run --rm -v agora_agora-minio:/minio-data:ro alpine:3.21 sh -eu -c '
             test -d /minio-data/agora-attachments
             owner="$(stat -c "%u:%g" /minio-data/agora-attachments)"
             test "$owner" = "65532:65532"
           '
-          echo "Resumed root:root volume Compose startup + /readyz + agora-attachments 65532:65532 OK"
+          echo "Resumed root:root volume Compose startup + /readyz + mc cat + 65532:65532 OK"
 
       - name: Print Compose logs on failure
         if: failure()
