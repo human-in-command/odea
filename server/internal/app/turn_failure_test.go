@@ -7,11 +7,10 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
 
 type turnFailureSessions struct {
-	ports.SessionRepository
+	OrchestrationSessionStore
 	sess *domain.SessionDetail
 }
 

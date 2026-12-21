@@ -14,18 +14,19 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
+	sessionports "odea/server/internal/ports/session"
 	"odea/shared/apiv3"
 )
 
-// SessionRepo implements ports.SessionRepository backed by PostgreSQL.
+// SessionRepo implements sessionports.Lifecycle, sessionports.Queries, and related session ports backed by PostgreSQL.
 type SessionRepo struct {
 	pool *pgxpool.Pool
 }
 
 var (
-	_ ports.SessionRepository = (*SessionRepo)(nil)
+	_ sessionports.Lifecycle  = (*SessionRepo)(nil)
+	_ sessionports.Queries    = (*SessionRepo)(nil)
 	_ authports.SessionLookup = (*SessionRepo)(nil)
 )
 

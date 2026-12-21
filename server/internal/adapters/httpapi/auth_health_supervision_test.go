@@ -71,7 +71,7 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 		Enrollments:   machineRepo,
 		Installations: machineRepo,
 	}, clk)
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "0.2.0-test")
+	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "0.2.0-test")
 
 	router := NewRouter(Dependencies{
 		Version:       "0.2.0-test",

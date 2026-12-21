@@ -30,17 +30,7 @@ func (rt *Router) loadSessionSpaces(ctx context.Context, userID int64, sessionID
 // resolveSessionSpacesFromRows resolves each session's SpaceSet using an
 // already-loaded ProjectIndex and session project rows.
 func resolveSessionSpacesFromRows(userID int64, idx *domain.ProjectIndex, rows []ports.SessionProjectRow) map[int64]domain.SpaceSet {
-	out := make(map[int64]domain.SpaceSet, len(rows))
-	for _, row := range rows {
-		sp := sessionProjectRow{in: row.Input, machineOwner: row.MachineOwner}
-		if p, ok := sp.resolve(userID, idx); ok {
-			out[row.SessionID] = domain.SpaceSet{
-				Keys:      domain.UnionSpaceKeys([][]string{p.Spaces}),
-				AllSpaces: p.AllSpaces,
-			}
-		}
-	}
-	return out
+	return httpx.ResolveSessionSpacesFromRows(userID, idx, rows)
 }
 
 func threadContextsFromApp(in map[int64]app.ThreadContext) map[int64]httpx.ThreadContext {

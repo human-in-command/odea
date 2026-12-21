@@ -63,7 +63,7 @@ func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 		RepoApprovals: machineRepo,
 		AdminDetails:  machineRepo,
 	})
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test-admin-console")
+	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test-admin-console")
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, bus, clk)
 	uiSvc := app.NewUIService(postgres.NewUIRepo(pool), clk, "test")
 

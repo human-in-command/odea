@@ -93,7 +93,7 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		RepoApprovals: machineRepo,
 		AdminDetails:  machineRepo,
 	})
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, nil, clk)
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)

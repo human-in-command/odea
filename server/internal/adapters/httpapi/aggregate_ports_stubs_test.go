@@ -6,6 +6,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
 // Compile-time checks for newly embedded aggregate sub-ports on httpapi test stubs.
@@ -550,15 +551,15 @@ func (r *f1StubSessionRepo) ClaimAgentNews(context.Context, int64, int) (int, bo
 	return 0, false, nil
 }
 
-func (r *f1StubSessionRepo) GetWelcomeSessionExtras(context.Context, int64) (ports.WelcomeSessionExtras, error) {
-	return ports.WelcomeSessionExtras{}, nil
+func (r *f1StubSessionRepo) GetWelcomeSessionExtras(context.Context, int64) (sessionports.WelcomeSessionExtras, error) {
+	return sessionports.WelcomeSessionExtras{}, nil
 }
 
 func (r *f1StubSessionRepo) GetInstallationCapabilities(context.Context, int64, string) ([]byte, error) {
 	return nil, nil
 }
 
-func (r *f1StubSessionRepo) GetAttachedLaunchAction(context.Context, int64, int64) (*ports.WelcomeLaunchAction, error) {
+func (r *f1StubSessionRepo) GetAttachedLaunchAction(context.Context, int64, int64) (*sessionports.WelcomeLaunchAction, error) {
 	return nil, nil
 }
 
@@ -566,7 +567,7 @@ func (r *f1StubSessionRepo) ListAcceptedInvitations(context.Context, int64) ([]d
 	return nil, nil
 }
 
-func (r *f1StubSessionRepo) ListWelcomeOpenThreads(context.Context, int64, int64, int, map[int64]int64) ([]ports.WelcomeOpenThreadRow, error) {
+func (r *f1StubSessionRepo) ListWelcomeOpenThreads(context.Context, int64, int64, int, map[int64]int64) ([]sessionports.WelcomeOpenThreadRow, error) {
 	return nil, nil
 }
 

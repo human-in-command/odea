@@ -4,12 +4,12 @@ import (
 	"context"
 	"time"
 
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
-var _ ports.SessionActivityRepository = (*f1StubSessionRepo)(nil)
+var _ sessionports.SessionActivityRepository = (*f1StubSessionRepo)(nil)
 
-func (r *f1StubSessionRepo) ListVisibleActivitySessions(context.Context, bool, int64, string) ([]ports.ActivitySessionRow, error) {
+func (r *f1StubSessionRepo) ListVisibleActivitySessions(context.Context, bool, int64, string) ([]sessionports.ActivitySessionRow, error) {
 	return nil, nil
 }
 
@@ -17,10 +17,10 @@ func (r *f1StubSessionRepo) ListSessionLastMessages(context.Context, []int64, bo
 	return nil, nil
 }
 
-func (r *f1StubSessionRepo) SumSessionActivityMinutesSince(context.Context, []int64, time.Time) (map[int64]ports.ActivityHourSummary, error) {
+func (r *f1StubSessionRepo) SumSessionActivityMinutesSince(context.Context, []int64, time.Time) (map[int64]sessionports.ActivityHourSummary, error) {
 	return nil, nil
 }
 
-func (r *f1StubSessionRepo) ListActivityHistoryMinutes(context.Context, time.Time, time.Time, int64, string) ([]ports.ActivityMinuteRow, error) {
+func (r *f1StubSessionRepo) ListActivityHistoryMinutes(context.Context, time.Time, time.Time, int64, string) ([]sessionports.ActivityMinuteRow, error) {
 	return nil, nil
 }

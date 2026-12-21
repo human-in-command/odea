@@ -7,8 +7,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-
-	"odea/server/internal/ports"
 )
 
 const (
@@ -469,16 +467,6 @@ func (rd *ReadModel) LoadInstallationDeclaredModels(ctx context.Context, machine
 	}
 	for _, row := range rd.Sessions.ListInstallationsDeclaredModels(ctx, machineIDs) {
 		if parsed := ParseDeclaredModelsJSON(row.ModelsRaw); len(parsed) > 0 {
-			out[MachineToolKey{MachineID: row.MachineID, Tool: row.Tool}] = parsed
-		}
-	}
-	return out
-}
-
-func DeclaredModelsFromInstallations(rows []ports.UIInstallationRow) map[MachineToolKey][]DeclaredModelWindow {
-	out := make(map[MachineToolKey][]DeclaredModelWindow)
-	for _, row := range rows {
-		if parsed := ParseInstallationModelsFromCaps(row.Capabilities); len(parsed) > 0 {
 			out[MachineToolKey{MachineID: row.MachineID, Tool: row.Tool}] = parsed
 		}
 	}

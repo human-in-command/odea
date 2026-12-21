@@ -47,22 +47,6 @@ func TestSrvAnyLotH1WireParity(t *testing.T) {
 		}, `{"ok":true,"invite_id":42,"thread_id":7,"state":"legacy_state","action":"","direction":""}`)
 	})
 
-	t.Run("pulseWakeupJSON preserves mode including on_message, empty, and unknown", func(t *testing.T) {
-		assertFrozenWire(t, "on_message", pulseWakeupJSON{
-			Mode:   domain.EffectiveWakeModeOnMessage,
-			Source: "handoff",
-			Yes:    true,
-			Reason: "hibernated",
-		}, `{"mode":"on_message","source":"handoff","yes":true,"reason":"hibernated"}`)
-
-		assertFrozenWire(t, "empty", pulseWakeupJSON{},
-			`{"mode":"","source":"","yes":false,"reason":""}`)
-
-		assertFrozenWire(t, "unknown", pulseWakeupJSON{
-			Mode: domain.EffectiveWakeMode("legacy_mode"),
-		}, `{"mode":"legacy_mode","source":"","yes":false,"reason":""}`)
-	})
-
 	t.Run("uiOverviewSession preserves state and wake_mode including empty and unknown", func(t *testing.T) {
 		base := uiOverviewSession{
 			SessionID: 10,

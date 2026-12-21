@@ -80,7 +80,7 @@ func (rt *Router) handleUIQuotasForecast(w http.ResponseWriter, r *http.Request)
 				ToolAccountID: k.accountID,
 				Scope:         k.scope,
 				Window:        k.window,
-				StartsAt:      usageTimeStrPtr(start),
+				StartsAt:      httpx.NullableTimeStr(start),
 				Readings:      quotaReadingsJSON(quotaReadingsSince(readings, drawn)),
 				Gaps:          quotaGapsJSON(gaps, drawn),
 				Forecast:      quotaForecastJSON(forecast),
@@ -149,9 +149,9 @@ func quotaForecastJSON(f *domain.QuotaForecast) *uiQuotaForecast {
 	}
 	return &uiQuotaForecast{
 		Verdict:      domain.QuotaForecastVerdict(f.Verdict),
-		FullAt:       usageTimeStrPtr(f.FullAt),
-		FullEarliest: usageTimeStrPtr(f.FullEarliest),
-		FullLatest:   usageTimeStrPtr(f.FullLatest),
+		FullAt:       httpx.NullableTimeStr(f.FullAt),
+		FullEarliest: httpx.NullableTimeStr(f.FullEarliest),
+		FullLatest:   httpx.NullableTimeStr(f.FullLatest),
 		RecentPace:   round(f.RecentPace),
 		UsualPace:    round(f.UsualPace),
 		Points:       points,

@@ -196,7 +196,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ActivityResponseJSON'
+                $ref: '#/components/schemas/SessionActivityResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -248,7 +248,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ActivityHistoryResponseJSON'
+                $ref: '#/components/schemas/SessionActivityHistoryResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1153,7 +1153,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AppServerCapabilities'
+                $ref: '#/components/schemas/SessionServerCapabilities'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3514,7 +3514,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PulseResponseJSON'
+                $ref: '#/components/schemas/SessionPulseResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3848,7 +3848,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListSessionsResponseJSON'
+                $ref: '#/components/schemas/SessionListSessionsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4152,7 +4152,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeleteSessionResponseJSON'
+                $ref: '#/components/schemas/SessionDeleteSessionResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4183,7 +4183,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionCapabilitiesResponse'
+                $ref: '#/components/schemas/SessionSessionCapabilitiesResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4343,7 +4343,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ServedWelcomeJSON'
+                $ref: '#/components/schemas/SessionServedWelcomeJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8896,7 +8896,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CandidatesResponse'
+                $ref: '#/components/schemas/SessionCandidatesResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11653,7 +11653,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UiSessionsListResponse'
+                $ref: '#/components/schemas/SessionUiSessionsListResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13262,7 +13262,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CandidatesResponse'
+                $ref: '#/components/schemas/SessionCandidatesResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -16582,7 +16582,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UiUsageResponse'
+                $ref: '#/components/schemas/SessionUiUsageResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -20926,266 +20926,6 @@ components:
           type: string
         session_count:
           type: integer
-    ActivityHistoryResponseJSON:
-      type: object
-      required:
-        - now
-        - sessions
-        - start
-        - step_min
-      properties:
-        now:
-          type: string
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ActivityHistorySessionJSON'
-        start:
-          type: string
-        step_min:
-          type: integer
-    ActivityHistorySessionJSON:
-      type: object
-      required:
-        - agent
-        - code
-        - ended
-        - id
-        - machine
-        - role
-        - slices
-        - tool
-      properties:
-        agent:
-          type: string
-        code:
-          type: string
-        ended:
-          type: boolean
-        id:
-          type: integer
-        machine:
-          type: string
-        role:
-          type:
-            - string
-            - 'null'
-        slices:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ActivityHistorySliceJSON'
-        tool:
-          type: string
-    ActivityHistorySliceJSON:
-      type: object
-      required:
-        - cache_read
-        - cache_write
-        - cache_write_measure
-        - input
-        - output
-        - requests
-        - requests_measure
-        - start
-        - working_seconds
-      properties:
-        cache_read:
-          type: integer
-        cache_write:
-          type: integer
-        cache_write_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        input:
-          type: integer
-        output:
-          type: integer
-        requests:
-          type: integer
-        requests_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        start:
-          type: string
-        working_seconds:
-          type: integer
-    ActivityLastHourJSON:
-      type: object
-      required:
-        - cache_read
-        - cache_write
-        - cache_write_measure
-        - input
-        - output
-        - requests
-        - requests_measure
-        - working_s
-        - working_seconds
-      properties:
-        cache_read:
-          type: integer
-        cache_write:
-          type: integer
-        cache_write_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        input:
-          type: integer
-        output:
-          type: integer
-        requests:
-          type:
-            - integer
-            - 'null'
-        requests_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        working_s:
-          type: integer
-        working_seconds:
-          type: integer
-    ActivityMachineJSON:
-      type: object
-      required:
-        - machine
-        - sessions
-      properties:
-        machine:
-          type: string
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ActivitySessionJSON'
-    ActivityResponseJSON:
-      type: object
-      required:
-        - machines
-        - now
-        - working_threads
-      properties:
-        machines:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ActivityMachineJSON'
-        now:
-          type: string
-        working_threads:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            $ref: '#/components/schemas/WorkingThreadStateJSON'
-    ActivitySessionJSON:
-      type: object
-      required:
-        - activity
-        - agent
-        - all_spaces
-        - code
-        - id
-        - in_turn
-        - last_hour
-        - last_message_at
-        - repo
-        - role
-        - spaces
-        - tokens
-        - tool
-      properties:
-        activity:
-          anyOf:
-            - $ref: '#/components/schemas/SessionActivityView'
-            - type: 'null'
-        agent:
-          type: string
-        all_spaces:
-          type: boolean
-        code:
-          type: string
-        id:
-          type: integer
-        in_turn:
-          type: boolean
-        last_hour:
-          anyOf:
-            - $ref: '#/components/schemas/ActivityLastHourJSON'
-            - type: 'null'
-        last_message_at:
-          type:
-            - string
-            - 'null'
-        repo:
-          type: string
-        role:
-          type:
-            - string
-            - 'null'
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        tokens:
-          anyOf:
-            - $ref: '#/components/schemas/ActivityTokensJSON'
-            - type: 'null'
-        tool:
-          type: string
-        why_not:
-          $ref: '#/components/schemas/ActivityWhyNotJSON'
-    ActivityTokensJSON:
-      type: object
-      required:
-        - at
-        - cache_read
-        - cache_write
-        - input
-        - output
-      properties:
-        at:
-          type: string
-        cache_read:
-          type:
-            - integer
-            - 'null'
-        cache_write:
-          type:
-            - integer
-            - 'null'
-        input:
-          type:
-            - integer
-            - 'null'
-        output:
-          type:
-            - integer
-            - 'null'
-        requests:
-          type: integer
-    ActivityWhyNotJSON:
-      type: object
-      properties:
-        activity:
-          type: string
-        tokens:
-          type: string
     ActorIdentityResponse:
       description: 'actorIdentityResponse is the actor identity wire shape. Fields follow the sorted JSON names, the order the former map encoder used. An external actor shows its public name only: handle, machine, repo and session code are null, and the owner and reference keys appear only when set. An internal actor never carries the external keys.'
       type: object
@@ -24947,89 +24687,6 @@ components:
           type: integer
         unread_threads:
           type: integer
-    AppCapabilityDefinition:
-      type: object
-      required:
-        - id
-        - label
-        - level
-        - method
-        - scope
-      properties:
-        id:
-          type: string
-        label:
-          type: string
-        level:
-          type: string
-          enum:
-            - installation
-            - machine
-            - provider
-            - session
-            - tool
-            - tool_account
-        method:
-          type: string
-        scope:
-          type: string
-          enum:
-            - account
-            - installation
-            - machine
-            - session
-    AppServerCapabilities:
-      type: object
-      required:
-        - api_version
-        - auth
-        - capabilities
-        - contract
-        - features
-        - server_version
-        - version
-      properties:
-        api_version:
-          type: string
-        auth:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        capabilities:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/AppCapabilityDefinition'
-        contract:
-          type: integer
-        features:
-          $ref: '#/components/schemas/AppServerCapabilitiesFeatures'
-        server_version:
-          type: string
-        version:
-          type: integer
-    AppServerCapabilitiesFeatures:
-      type: object
-      required:
-        - enrollment
-        - machines
-        - metrics
-        - sessions
-        - welcome
-      properties:
-        enrollment:
-          type: boolean
-        machines:
-          type: boolean
-        metrics:
-          type: boolean
-        sessions:
-          type: boolean
-        welcome:
-          type: boolean
     AppUISelfDoc:
       type: object
       required:
@@ -26331,7 +25988,7 @@ components:
             - string
             - 'null'
     AutoHandoffSettingsResponse:
-      description: autoHandoffSettingsResponse is the payload of GET/PUT /api/v3/ui/settings/auto-handoff. Every key is always present, exactly as the former map[string]any did; the two warm_hibernate_fallback_* fields are pointers without omitempty, so an unset value still renders as null (never absent).
+      description: AutoHandoffSettingsResponse is the payload of GET/PUT /api/v3/ui/settings/auto-handoff. Every key is always present, exactly as the former map[string]any did; the two warm_hibernate_fallback_* fields are pointers without omitempty, so an unset value still renders as null (never absent).
       type: object
       required:
         - active
@@ -26919,141 +26576,6 @@ components:
           type:
             - integer
             - 'null'
-    CandidateAgentItem:
-      description: 'candidateAgentItem is an agent with no open session that can join a thread. session_id and warning are null: it has neither.'
-      type: object
-      required:
-        - address
-        - agent_type
-        - all_spaces
-        - handle
-        - last_seen_at
-        - machine
-        - name
-        - ref
-        - repo
-        - session_id
-        - spaces
-        - unavailable_code
-        - warning_code
-      properties:
-        address:
-          type: string
-        agent_type:
-          type: string
-        all_spaces:
-          type: boolean
-        handle:
-          type: string
-        last_seen_at:
-          type: string
-        machine:
-          type: string
-        name:
-          type: string
-        ref:
-          type: string
-        repo:
-          type: string
-        session_id:
-          type:
-            - integer
-            - 'null'
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        unavailable_code:
-          type:
-            - string
-            - 'null'
-        warning_code:
-          type:
-            - string
-            - 'null'
-    CandidateSessionItem:
-      description: candidateSessionItem is an open session that can join a thread.
-      type: object
-      required:
-        - address
-        - agent_type
-        - all_spaces
-        - display_name
-        - handle
-        - machine
-        - model
-        - name
-        - ref
-        - repo
-        - session_code
-        - session_id
-        - session_role
-        - spaces
-        - warning_code
-      properties:
-        address:
-          type: string
-        agent_type:
-          type: string
-        all_spaces:
-          type: boolean
-        display_name:
-          type: string
-        handle:
-          type: string
-        machine:
-          type: string
-        model:
-          type:
-            - string
-            - 'null'
-        name:
-          type: string
-        ref:
-          type: string
-        repo:
-          type: string
-        session_code:
-          type: string
-        session_id:
-          type: integer
-        session_role:
-          type:
-            - string
-            - 'null'
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        warning_code:
-          type:
-            - string
-            - 'null'
-    CandidatesResponse:
-      description: candidatesResponse is the thread candidates; thread_id is present only for a given thread.
-      type: object
-      required:
-        - agents
-        - sessions
-      properties:
-        agents:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/CandidateAgentItem'
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/CandidateSessionItem'
-        thread_id:
-          type: integer
     CapabilityDeclarationJSON:
       description: CapabilityDeclarationJSON is the connector declaration metadata on a session. contract, declared_at, tool and version are null when unset.
       type: object
@@ -28815,39 +28337,6 @@ components:
             - 'null'
           items:
             type: string
-    DeleteSessionResponseJSON:
-      type: object
-      required:
-        - end_reason
-        - ended_at
-        - reason
-        - session_id
-      properties:
-        end_reason:
-          type:
-            - string
-            - 'null'
-          enum:
-            - detached
-            - expired
-            - failed
-            - handoff
-            - hibernated
-            - restarted
-            - session_left
-            - stop_requested
-            - token_revoked
-            - null
-        ended_at:
-          type:
-            - string
-            - 'null'
-        reason:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type: integer
     DeleteWakeupPayload:
       type: object
       required:
@@ -34292,17 +33781,6 @@ components:
           type:
             - string
             - 'null'
-    ListSessionsResponseJSON:
-      type: object
-      required:
-        - sessions
-      properties:
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3Session'
     ListThreadsPayload:
       type: object
       required:
@@ -37892,415 +37370,6 @@ components:
       properties:
         proposal:
           $ref: '#/components/schemas/ProposalDetailResponse'
-    PulseAgentItemJSON:
-      type: object
-      required:
-        - agent_type
-        - created_at
-        - handle
-        - last_seen_at
-        - machine
-        - name
-        - repo
-        - sessions
-        - sessions_ended
-        - state
-        - threads_listened
-      properties:
-        agent_type:
-          type: string
-        created_at:
-          type: string
-        handle:
-          type: string
-        last_seen_at:
-          type: string
-        machine:
-          type: string
-        name:
-          type: string
-        repo:
-          type: string
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/PulseSessionJSON'
-        sessions_ended:
-          type: integer
-        state:
-          type: string
-          enum:
-            - busy
-            - ended
-            - hibernated
-            - inactive
-            - interface
-            - listening
-            - no_session
-            - unreachable
-            - will_not_answer
-        threads_listened:
-          type: integer
-    PulseAnswerJSON:
-      description: 'pulseAnswerJSON: why a session will not answer for now (#895) — one state, one reason, and the end of it or its start when the readings carry one.'
-      type: object
-      required:
-        - reason
-        - until
-      properties:
-        reason:
-          type: string
-        until:
-          type:
-            - string
-            - 'null'
-    PulseDeliveryBlockedJSON:
-      type: object
-      required:
-        - reason
-        - since
-      properties:
-        reason:
-          type: string
-        since:
-          type:
-            - string
-            - 'null'
-    PulseDisconnectionJSON:
-      type: object
-      required:
-        - machine
-        - since
-        - text
-        - tool
-      properties:
-        machine:
-          type: string
-        since:
-          type:
-            - string
-            - 'null'
-        text:
-          type: string
-        tool:
-          type: string
-    PulseHandoffStateJSON:
-      type: object
-      required:
-        - state
-      properties:
-        state:
-          type: string
-          enum:
-            - abandoned
-            - done
-            - handoff_note
-            - hibernated
-            - launch
-    PulseMachineJSON:
-      type: object
-      required:
-        - agents
-        - kind
-        - listening
-        - machine
-      properties:
-        agents:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        kind:
-          type: string
-          enum:
-            - application
-            - machine
-        listening:
-          type: integer
-        machine:
-          type: string
-    PulseResponseJSON:
-      type: object
-      required:
-        - expire_after_h
-        - has_more
-        - items
-        - machines
-        - next_cursor
-        - sessions_by_type
-        - total
-        - trees
-        - window_s
-      properties:
-        expire_after_h:
-          type: integer
-        has_more:
-          type: boolean
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/PulseAgentItemJSON'
-        machines:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/PulseMachineJSON'
-        next_cursor:
-          type:
-            - string
-            - 'null'
-        scope:
-          type: string
-          enum:
-            - all
-            - default
-            - project
-        sessions_by_type:
-          $ref: '#/components/schemas/PulseSessionsByTypeJSON'
-        total:
-          type: integer
-        trees:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3PulsePersonTree'
-        window_s:
-          type: integer
-    PulseSessionJSON:
-      type: object
-      required:
-        - adapter
-        - all_spaces
-        - answer
-        - code
-        - cwd
-        - deliverer
-        - delivery_blocked
-        - disconnection
-        - effective_mode
-        - end
-        - in_turn
-        - last_pulse_at
-        - last_read_at
-        - last_seen_at
-        - metrics
-        - pid
-        - presence
-        - presence_at
-        - presence_note
-        - pulse_state
-        - relaunch_of
-        - relaunch_of_code
-        - relaunch_state
-        - role
-        - session_id
-        - session_key
-        - spaces
-        - started_at
-        - state
-        - threads_listened
-        - waiting_until
-        - wake_mode
-        - wakeup
-      properties:
-        account_label:
-          type: string
-        adapter:
-          type: string
-        all_spaces:
-          type: boolean
-        answer:
-          anyOf:
-            - $ref: '#/components/schemas/PulseAnswerJSON'
-            - type: 'null'
-        code:
-          type: string
-        cwd:
-          type:
-            - string
-            - 'null'
-        deliverer:
-          type:
-            - string
-            - 'null'
-        delivery_blocked:
-          anyOf:
-            - $ref: '#/components/schemas/PulseDeliveryBlockedJSON'
-            - type: 'null'
-        disconnection:
-          anyOf:
-            - $ref: '#/components/schemas/PulseDisconnectionJSON'
-            - type: 'null'
-        effective_mode:
-          type: string
-          enum:
-            - on_message
-            - poll
-            - push
-        end:
-          type:
-            - string
-            - 'null'
-        handoff:
-          $ref: '#/components/schemas/PulseHandoffStateJSON'
-        hibernated:
-          type: boolean
-        in_turn:
-          type:
-            - boolean
-            - 'null'
-        last_pulse_at:
-          type:
-            - string
-            - 'null'
-        last_read_at:
-          type:
-            - string
-            - 'null'
-        last_seen_at:
-          type: string
-        machine:
-          type: string
-        metrics:
-          oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
-            - type: 'null'
-        model:
-          type: string
-        pid:
-          type:
-            - integer
-            - 'null'
-        presence:
-          type:
-            - string
-            - 'null'
-          enum:
-            - available
-            - away
-            - busy
-            - null
-        presence_at:
-          type:
-            - string
-            - 'null'
-        presence_note:
-          type:
-            - string
-            - 'null'
-        provider:
-          type: string
-        pulse_state:
-          type:
-            - string
-            - 'null'
-          enum:
-            - alive_busy
-            - alive_idle
-            - null
-        relaunch_of:
-          type:
-            - integer
-            - 'null'
-        relaunch_of_code:
-          type:
-            - string
-            - 'null'
-        relaunch_state:
-          type: string
-          enum:
-            - none
-            - parallel
-            - question
-            - restarted
-        role:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type: integer
-        session_key:
-          type: string
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        started_at:
-          type: string
-        state:
-          type: string
-          enum:
-            - busy
-            - ended
-            - hibernated
-            - inactive
-            - interface
-            - listening
-            - no_session
-            - unreachable
-            - will_not_answer
-        threads_listened:
-          type: integer
-        tool_account_id:
-          type: integer
-        waiting_until:
-          type:
-            - string
-            - 'null'
-        wake_mode:
-          type: string
-          enum:
-            - poll
-            - push
-        wakeup:
-          $ref: '#/components/schemas/PulseWakeupJSON'
-    PulseSessionsByTypeJSON:
-      type: object
-      required:
-        - zcode
-      properties:
-        zcode:
-          $ref: '#/components/schemas/PulseZCodeSessionLimitsJSON'
-    PulseWakeupJSON:
-      type: object
-      required:
-        - mode
-        - reason
-        - source
-        - yes
-      properties:
-        mode:
-          type: string
-          enum:
-            - on_message
-            - poll
-            - push
-        reason:
-          type: string
-        source:
-          type: string
-        yes:
-          type: boolean
-    PulseZCodeSessionLimitsJSON:
-      type: object
-      required:
-        - expire_after_h
-        - inactive_after_min
-      properties:
-        expire_after_h:
-          type: number
-        inactive_after_min:
-          type: number
     PushDriftsPayload:
       description: PushDriftsPayload is the wire DTO for POST /api/v3/projects/drifts.
       type: object
@@ -39160,40 +38229,6 @@ components:
             - 'null'
         to:
           type: string
-    ServedWelcomeJSON:
-      type: object
-      required:
-        - body
-        - bytes
-        - characters
-        - max_bytes
-        - max_characters
-        - served_at
-        - session_id
-        - short
-        - source
-        - tool
-      properties:
-        body:
-          type: string
-        bytes:
-          type: integer
-        characters:
-          type: integer
-        max_bytes:
-          type: integer
-        max_characters:
-          type: integer
-        served_at:
-          type: string
-        session_id:
-          type: integer
-        short:
-          type: boolean
-        source:
-          type: string
-        tool:
-          type: string
     ServicesPayload:
       description: ServicesPayload is the wire DTO for GET /api/v3/services and /ui/services.
       type: object
@@ -39211,6 +38246,259 @@ components:
             oneOf:
               - $ref: '#/components/schemas/ExternalServiceJSON'
               - $ref: '#/components/schemas/OwnServiceJSON'
+    SessionActivityHistoryResponseJSON:
+      type: object
+      required:
+        - now
+        - sessions
+        - start
+        - step_min
+      properties:
+        now:
+          type: string
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionActivityHistorySessionJSON'
+        start:
+          type: string
+        step_min:
+          type: integer
+    SessionActivityHistorySessionJSON:
+      type: object
+      required:
+        - agent
+        - code
+        - ended
+        - id
+        - machine
+        - role
+        - slices
+        - tool
+      properties:
+        agent:
+          type: string
+        code:
+          type: string
+        ended:
+          type: boolean
+        id:
+          type: integer
+        machine:
+          type: string
+        role:
+          type:
+            - string
+            - 'null'
+        slices:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionActivityHistorySliceJSON'
+        tool:
+          type: string
+    SessionActivityHistorySliceJSON:
+      type: object
+      required:
+        - cache_read
+        - cache_write
+        - cache_write_measure
+        - input
+        - output
+        - requests
+        - requests_measure
+        - start
+        - working_seconds
+      properties:
+        cache_read:
+          type: integer
+        cache_write:
+          type: integer
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        input:
+          type: integer
+        output:
+          type: integer
+        requests:
+          type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        start:
+          type: string
+        working_seconds:
+          type: integer
+    SessionActivityLastHourJSON:
+      type: object
+      required:
+        - cache_read
+        - cache_write
+        - cache_write_measure
+        - input
+        - output
+        - requests
+        - requests_measure
+        - working_s
+        - working_seconds
+      properties:
+        cache_read:
+          type: integer
+        cache_write:
+          type: integer
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        input:
+          type: integer
+        output:
+          type: integer
+        requests:
+          type:
+            - integer
+            - 'null'
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        working_s:
+          type: integer
+        working_seconds:
+          type: integer
+    SessionActivityMachineJSON:
+      type: object
+      required:
+        - machine
+        - sessions
+      properties:
+        machine:
+          type: string
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionActivitySessionJSON'
+    SessionActivityResponseJSON:
+      type: object
+      required:
+        - machines
+        - now
+        - working_threads
+      properties:
+        machines:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionActivityMachineJSON'
+        now:
+          type: string
+        working_threads:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/WorkingThreadStateJSON'
+    SessionActivitySessionJSON:
+      type: object
+      required:
+        - activity
+        - agent
+        - all_spaces
+        - code
+        - id
+        - in_turn
+        - last_hour
+        - last_message_at
+        - repo
+        - role
+        - spaces
+        - tokens
+        - tool
+      properties:
+        activity:
+          anyOf:
+            - $ref: '#/components/schemas/SessionActivityView'
+            - type: 'null'
+        agent:
+          type: string
+        all_spaces:
+          type: boolean
+        code:
+          type: string
+        id:
+          type: integer
+        in_turn:
+          type: boolean
+        last_hour:
+          anyOf:
+            - $ref: '#/components/schemas/SessionActivityLastHourJSON'
+            - type: 'null'
+        last_message_at:
+          type:
+            - string
+            - 'null'
+        repo:
+          type: string
+        role:
+          type:
+            - string
+            - 'null'
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        tokens:
+          anyOf:
+            - $ref: '#/components/schemas/SessionActivityTokensJSON'
+            - type: 'null'
+        tool:
+          type: string
+        why_not:
+          $ref: '#/components/schemas/SessionActivityWhyNotJSON'
+    SessionActivityTokensJSON:
+      type: object
+      required:
+        - at
+        - cache_read
+        - cache_write
+        - input
+        - output
+      properties:
+        at:
+          type: string
+        cache_read:
+          type:
+            - integer
+            - 'null'
+        cache_write:
+          type:
+            - integer
+            - 'null'
+        input:
+          type:
+            - integer
+            - 'null'
+        output:
+          type:
+            - integer
+            - 'null'
+        requests:
+          type: integer
     SessionActivityView:
       description: SessionActivityView is the measured activity state of a session. age_s, detail, reliability and since are null when unset.
       type: object
@@ -39247,6 +38535,13 @@ components:
             - unknown
             - waiting
             - working
+    SessionActivityWhyNotJSON:
+      type: object
+      properties:
+        activity:
+          type: string
+        tokens:
+          type: string
     SessionAnswerView:
       description: 'SessionAnswerView is why a session will not answer for now (#895): one state, one reason, and the end of it or its start when the readings carry one. until is null when no pause end time was recorded.'
       type: object
@@ -39261,89 +38556,143 @@ components:
           type:
             - string
             - 'null'
-    SessionCapabilitiesResponse:
-      description: sessionCapabilitiesResponse is GET /api/v3/sessions/{session_id}/capabilities. declaration, effort, quota, source, usage and waiting are null when unset; launched is always [] (never null).
+    SessionCandidateAgentItem:
+      description: 'candidateAgentItem is an agent with no open session that can join a thread. session_id and warning are null: it has neither.'
       type: object
       required:
+        - address
         - agent_type
-        - capabilities
-        - code
-        - declaration
-        - effort
+        - all_spaces
         - handle
-        - launched
-        - metrics
-        - quota
+        - last_seen_at
+        - machine
+        - name
+        - ref
+        - repo
         - session_id
-        - source
-        - usage
-        - vocabulary_version
-        - waiting
-        - wake_mode
-        - wakeup
+        - spaces
+        - unavailable_code
+        - warning_code
       properties:
+        address:
+          type: string
         agent_type:
           type: string
-        capabilities:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            $ref: '#/components/schemas/CapabilityEntryJSON'
-        code:
-          type: string
-        declaration:
-          anyOf:
-            - $ref: '#/components/schemas/CapabilityDeclarationJSON'
-            - type: 'null'
-        effort:
-          anyOf:
-            - $ref: '#/components/schemas/SessionEffortSummaryJSON'
-            - type: 'null'
+        all_spaces:
+          type: boolean
         handle:
           type: string
-        launched:
+        last_seen_at:
+          type: string
+        machine:
+          type: string
+        name:
+          type: string
+        ref:
+          type: string
+        repo:
+          type: string
+        session_id:
+          type:
+            - integer
+            - 'null'
+        spaces:
           type:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/SessionLaunchedItemJSON'
-        metrics:
-          oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
-        quota:
-          anyOf:
-            - $ref: '#/components/schemas/SessionQuotaSummaryJSON'
-            - type: 'null'
+            type: string
+        unavailable_code:
+          type:
+            - string
+            - 'null'
+        warning_code:
+          type:
+            - string
+            - 'null'
+    SessionCandidateSessionItem:
+      description: candidateSessionItem is an open session that can join a thread.
+      type: object
+      required:
+        - address
+        - agent_type
+        - all_spaces
+        - display_name
+        - handle
+        - machine
+        - model
+        - name
+        - ref
+        - repo
+        - session_code
+        - session_id
+        - session_role
+        - spaces
+        - warning_code
+      properties:
+        address:
+          type: string
+        agent_type:
+          type: string
+        all_spaces:
+          type: boolean
+        display_name:
+          type: string
+        handle:
+          type: string
+        machine:
+          type: string
+        model:
+          type:
+            - string
+            - 'null'
+        name:
+          type: string
+        ref:
+          type: string
+        repo:
+          type: string
+        session_code:
+          type: string
         session_id:
           type: integer
-        source:
+        session_role:
           type:
             - string
             - 'null'
-          enum:
-            - connector
-            - null
-        usage:
-          anyOf:
-            - $ref: '#/components/schemas/SessionUsageSummaryJSON'
-            - type: 'null'
-        vocabulary_version:
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        warning_code:
+          type:
+            - string
+            - 'null'
+    SessionCandidatesResponse:
+      description: candidatesResponse is the thread candidates; thread_id is present only for a given thread.
+      type: object
+      required:
+        - agents
+        - sessions
+      properties:
+        agents:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionCandidateAgentItem'
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionCandidateSessionItem'
+        thread_id:
           type: integer
-        waiting:
-          type:
-            - string
-            - 'null'
-        wake_mode:
-          type: string
-          enum:
-            - poll
-            - push
-        wakeup:
-          $ref: '#/components/schemas/SessionWakeupSummaryJSON'
     SessionCapabilitiesSummaryJSON:
-      description: 'sessionCapabilitiesSummaryJSON is the capability summary of a participant: the declared keys, and the reason of each absent one. Both are always present, never null.'
+      description: 'SessionCapabilitiesSummaryJSON is the capability summary of a participant: the declared keys, and the reason of each absent one. Both are always present, never null.'
       type: object
       required:
         - no
@@ -39361,65 +38710,81 @@ components:
             - 'null'
           items:
             type: string
-    SessionEffortSummaryJSON:
-      description: 'sessionEffortSummaryJSON is the measured reasoning effort of a session. Level is the reasoning effort slug the tool/connector declared (for example "low", "xhigh", "refused-level"): the connector owns this free text, it is not a closed server list, so it stays a plain string.'
+    SessionCapabilityDefinition:
       type: object
       required:
+        - id
+        - label
         - level
-        - source
+        - method
+        - scope
       properties:
+        id:
+          type: string
+        label:
+          type: string
         level:
           type: string
-        source:
+          enum:
+            - installation
+            - machine
+            - provider
+            - session
+            - tool
+            - tool_account
+        method:
           type: string
-    SessionLaunchedItemJSON:
-      description: sessionLaunchedItemJSON is one spawn/launch action initiated by a session. code, role, session_id and thread are null when unset.
+        scope:
+          type: string
+          enum:
+            - account
+            - installation
+            - machine
+            - session
+    SessionDeleteSessionResponseJSON:
       type: object
       required:
-        - action_id
-        - code
-        - declared
-        - last_activity
-        - role
+        - end_reason
+        - ended_at
+        - reason
         - session_id
-        - since
-        - thread
       properties:
-        action_id:
-          type: integer
-        code:
+        end_reason:
           type:
             - string
             - 'null'
-        declared:
-          type: boolean
-        last_activity:
-          type: string
-        role:
+          enum:
+            - detached
+            - expired
+            - failed
+            - handoff
+            - hibernated
+            - restarted
+            - session_left
+            - stop_requested
+            - token_revoked
+            - null
+        ended_at:
+          type:
+            - string
+            - 'null'
+        reason:
           type:
             - string
             - 'null'
         session_id:
-          type:
-            - integer
-            - 'null'
-        since:
-          type: string
-        thread:
-          anyOf:
-            - $ref: '#/components/schemas/SessionLaunchedThreadJSON'
-            - type: 'null'
-    SessionLaunchedThreadJSON:
-      description: sessionLaunchedThreadJSON is the thread linked to a launched session action.
+          type: integer
+    SessionListSessionsResponseJSON:
       type: object
       required:
-        - id
-        - subject
+        - sessions
       properties:
-        id:
-          type: integer
-        subject:
-          type: string
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Session'
     SessionMetricsFailed:
       description: 'sessionMetricsFailed is the failed shape: only the eight shared keys appear.'
       type: object
@@ -39543,7 +38908,642 @@ components:
           type: string
         value_stale:
           type: boolean
-    SessionQuotaSummaryJSON:
+    SessionPulseAgentItemJSON:
+      type: object
+      required:
+        - agent_type
+        - created_at
+        - handle
+        - last_seen_at
+        - machine
+        - name
+        - repo
+        - sessions
+        - sessions_ended
+        - state
+        - threads_listened
+      properties:
+        agent_type:
+          type: string
+        created_at:
+          type: string
+        handle:
+          type: string
+        last_seen_at:
+          type: string
+        machine:
+          type: string
+        name:
+          type: string
+        repo:
+          type: string
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionPulseSessionJSON'
+        sessions_ended:
+          type: integer
+        state:
+          type: string
+          enum:
+            - busy
+            - ended
+            - hibernated
+            - inactive
+            - interface
+            - listening
+            - no_session
+            - unreachable
+            - will_not_answer
+        threads_listened:
+          type: integer
+    SessionPulseAnswerJSON:
+      description: 'pulseAnswerJSON: why a session will not answer for now (#895) — one state, one reason, and the end of it or its start when the readings carry one.'
+      type: object
+      required:
+        - reason
+        - until
+      properties:
+        reason:
+          type: string
+        until:
+          type:
+            - string
+            - 'null'
+    SessionPulseDeliveryBlockedJSON:
+      type: object
+      required:
+        - reason
+        - since
+      properties:
+        reason:
+          type: string
+        since:
+          type:
+            - string
+            - 'null'
+    SessionPulseDisconnectionJSON:
+      type: object
+      required:
+        - machine
+        - since
+        - text
+        - tool
+      properties:
+        machine:
+          type: string
+        since:
+          type:
+            - string
+            - 'null'
+        text:
+          type: string
+        tool:
+          type: string
+    SessionPulseHandoffStateJSON:
+      type: object
+      required:
+        - state
+      properties:
+        state:
+          type: string
+          enum:
+            - abandoned
+            - done
+            - handoff_note
+            - hibernated
+            - launch
+    SessionPulseMachineJSON:
+      type: object
+      required:
+        - agents
+        - kind
+        - listening
+        - machine
+      properties:
+        agents:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        kind:
+          type: string
+          enum:
+            - application
+            - machine
+        listening:
+          type: integer
+        machine:
+          type: string
+    SessionPulseResponseJSON:
+      type: object
+      required:
+        - expire_after_h
+        - has_more
+        - items
+        - machines
+        - next_cursor
+        - sessions_by_type
+        - total
+        - trees
+        - window_s
+      properties:
+        expire_after_h:
+          type: integer
+        has_more:
+          type: boolean
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionPulseAgentItemJSON'
+        machines:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionPulseMachineJSON'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        scope:
+          type: string
+          enum:
+            - all
+            - default
+            - project
+        sessions_by_type:
+          $ref: '#/components/schemas/SessionPulseSessionsByTypeJSON'
+        total:
+          type: integer
+        trees:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3PulsePersonTree'
+        window_s:
+          type: integer
+    SessionPulseSessionJSON:
+      type: object
+      required:
+        - adapter
+        - all_spaces
+        - answer
+        - code
+        - cwd
+        - deliverer
+        - delivery_blocked
+        - disconnection
+        - effective_mode
+        - end
+        - in_turn
+        - last_pulse_at
+        - last_read_at
+        - last_seen_at
+        - metrics
+        - pid
+        - presence
+        - presence_at
+        - presence_note
+        - pulse_state
+        - relaunch_of
+        - relaunch_of_code
+        - relaunch_state
+        - role
+        - session_id
+        - session_key
+        - spaces
+        - started_at
+        - state
+        - threads_listened
+        - waiting_until
+        - wake_mode
+        - wakeup
+      properties:
+        account_label:
+          type: string
+        adapter:
+          type: string
+        all_spaces:
+          type: boolean
+        answer:
+          anyOf:
+            - $ref: '#/components/schemas/SessionPulseAnswerJSON'
+            - type: 'null'
+        code:
+          type: string
+        cwd:
+          type:
+            - string
+            - 'null'
+        deliverer:
+          type:
+            - string
+            - 'null'
+        delivery_blocked:
+          anyOf:
+            - $ref: '#/components/schemas/SessionPulseDeliveryBlockedJSON'
+            - type: 'null'
+        disconnection:
+          anyOf:
+            - $ref: '#/components/schemas/SessionPulseDisconnectionJSON'
+            - type: 'null'
+        effective_mode:
+          type: string
+          enum:
+            - on_message
+            - poll
+            - push
+        end:
+          type:
+            - string
+            - 'null'
+        handoff:
+          $ref: '#/components/schemas/SessionPulseHandoffStateJSON'
+        hibernated:
+          type: boolean
+        in_turn:
+          type:
+            - boolean
+            - 'null'
+        last_pulse_at:
+          type:
+            - string
+            - 'null'
+        last_read_at:
+          type:
+            - string
+            - 'null'
+        last_seen_at:
+          type: string
+        machine:
+          type: string
+        metrics:
+          oneOf:
+            - $ref: '#/components/schemas/SessionMetricsFailed'
+            - $ref: '#/components/schemas/SessionMetricsMeasured'
+            - type: 'null'
+        model:
+          type: string
+        pid:
+          type:
+            - integer
+            - 'null'
+        presence:
+          type:
+            - string
+            - 'null'
+          enum:
+            - available
+            - away
+            - busy
+            - null
+        presence_at:
+          type:
+            - string
+            - 'null'
+        presence_note:
+          type:
+            - string
+            - 'null'
+        provider:
+          type: string
+        pulse_state:
+          type:
+            - string
+            - 'null'
+          enum:
+            - alive_busy
+            - alive_idle
+            - null
+        relaunch_of:
+          type:
+            - integer
+            - 'null'
+        relaunch_of_code:
+          type:
+            - string
+            - 'null'
+        relaunch_state:
+          type: string
+          enum:
+            - none
+            - parallel
+            - question
+            - restarted
+        role:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type: integer
+        session_key:
+          type: string
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        started_at:
+          type: string
+        state:
+          type: string
+          enum:
+            - busy
+            - ended
+            - hibernated
+            - inactive
+            - interface
+            - listening
+            - no_session
+            - unreachable
+            - will_not_answer
+        threads_listened:
+          type: integer
+        tool_account_id:
+          type: integer
+        waiting_until:
+          type:
+            - string
+            - 'null'
+        wake_mode:
+          type: string
+          enum:
+            - poll
+            - push
+        wakeup:
+          $ref: '#/components/schemas/SessionPulseWakeupJSON'
+    SessionPulseSessionsByTypeJSON:
+      type: object
+      required:
+        - zcode
+      properties:
+        zcode:
+          $ref: '#/components/schemas/SessionPulseZCodeSessionLimitsJSON'
+    SessionPulseWakeupJSON:
+      type: object
+      required:
+        - mode
+        - reason
+        - source
+        - yes
+      properties:
+        mode:
+          type: string
+          enum:
+            - on_message
+            - poll
+            - push
+        reason:
+          type: string
+        source:
+          type: string
+        yes:
+          type: boolean
+    SessionPulseZCodeSessionLimitsJSON:
+      type: object
+      required:
+        - expire_after_h
+        - inactive_after_min
+      properties:
+        expire_after_h:
+          type: number
+        inactive_after_min:
+          type: number
+    SessionServedWelcomeJSON:
+      type: object
+      required:
+        - body
+        - bytes
+        - characters
+        - max_bytes
+        - max_characters
+        - served_at
+        - session_id
+        - short
+        - source
+        - tool
+      properties:
+        body:
+          type: string
+        bytes:
+          type: integer
+        characters:
+          type: integer
+        max_bytes:
+          type: integer
+        max_characters:
+          type: integer
+        served_at:
+          type: string
+        session_id:
+          type: integer
+        short:
+          type: boolean
+        source:
+          type: string
+        tool:
+          type: string
+    SessionServerCapabilities:
+      type: object
+      required:
+        - api_version
+        - auth
+        - capabilities
+        - contract
+        - features
+        - server_version
+        - version
+      properties:
+        api_version:
+          type: string
+        auth:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        capabilities:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionCapabilityDefinition'
+        contract:
+          type: integer
+        features:
+          $ref: '#/components/schemas/SessionServerCapabilitiesFeatures'
+        server_version:
+          type: string
+        version:
+          type: integer
+    SessionServerCapabilitiesFeatures:
+      type: object
+      required:
+        - enrollment
+        - machines
+        - metrics
+        - sessions
+        - welcome
+      properties:
+        enrollment:
+          type: boolean
+        machines:
+          type: boolean
+        metrics:
+          type: boolean
+        sessions:
+          type: boolean
+        welcome:
+          type: boolean
+    SessionSessionCapabilitiesResponse:
+      description: sessionCapabilitiesResponse is GET /api/v3/sessions/{session_id}/capabilities. declaration, effort, quota, source, usage and waiting are null when unset; launched is always [] (never null).
+      type: object
+      required:
+        - agent_type
+        - capabilities
+        - code
+        - declaration
+        - effort
+        - handle
+        - launched
+        - metrics
+        - quota
+        - session_id
+        - source
+        - usage
+        - vocabulary_version
+        - waiting
+        - wake_mode
+        - wakeup
+      properties:
+        agent_type:
+          type: string
+        capabilities:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/CapabilityEntryJSON'
+        code:
+          type: string
+        declaration:
+          anyOf:
+            - $ref: '#/components/schemas/CapabilityDeclarationJSON'
+            - type: 'null'
+        effort:
+          anyOf:
+            - $ref: '#/components/schemas/SessionSessionEffortSummaryJSON'
+            - type: 'null'
+        handle:
+          type: string
+        launched:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionSessionLaunchedItemJSON'
+        metrics:
+          oneOf:
+            - $ref: '#/components/schemas/SessionMetricsFailed'
+            - $ref: '#/components/schemas/SessionMetricsMeasured'
+        quota:
+          anyOf:
+            - $ref: '#/components/schemas/SessionSessionQuotaSummaryJSON'
+            - type: 'null'
+        session_id:
+          type: integer
+        source:
+          type:
+            - string
+            - 'null'
+          enum:
+            - connector
+            - null
+        usage:
+          anyOf:
+            - $ref: '#/components/schemas/SessionSessionUsageSummaryJSON'
+            - type: 'null'
+        vocabulary_version:
+          type: integer
+        waiting:
+          type:
+            - string
+            - 'null'
+        wake_mode:
+          type: string
+          enum:
+            - poll
+            - push
+        wakeup:
+          $ref: '#/components/schemas/SessionSessionWakeupSummaryJSON'
+    SessionSessionEffortSummaryJSON:
+      description: 'sessionEffortSummaryJSON is the measured reasoning effort of a session. Level is the reasoning effort slug the tool/connector declared (for example "low", "xhigh", "refused-level"): the connector owns this free text, it is not a closed server list, so it stays a plain string.'
+      type: object
+      required:
+        - level
+        - source
+      properties:
+        level:
+          type: string
+        source:
+          type: string
+    SessionSessionLaunchedItemJSON:
+      description: sessionLaunchedItemJSON is one spawn/launch action initiated by a session. code, role, session_id and thread are null when unset.
+      type: object
+      required:
+        - action_id
+        - code
+        - declared
+        - last_activity
+        - role
+        - session_id
+        - since
+        - thread
+      properties:
+        action_id:
+          type: integer
+        code:
+          type:
+            - string
+            - 'null'
+        declared:
+          type: boolean
+        last_activity:
+          type: string
+        role:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type:
+            - integer
+            - 'null'
+        since:
+          type: string
+        thread:
+          anyOf:
+            - $ref: '#/components/schemas/SessionSessionLaunchedThreadJSON'
+            - type: 'null'
+    SessionSessionLaunchedThreadJSON:
+      description: sessionLaunchedThreadJSON is the thread linked to a launched session action.
+      type: object
+      required:
+        - id
+        - subject
+      properties:
+        id:
+          type: integer
+        subject:
+          type: string
+    SessionSessionQuotaSummaryJSON:
       description: sessionQuotaSummaryJSON is the quota summary of a session's tool account. windows is always [] (never null).
       type: object
       required:
@@ -39560,8 +39560,8 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/SessionQuotaWindowJSON'
-    SessionQuotaWindowJSON:
+            $ref: '#/components/schemas/SessionSessionQuotaWindowJSON'
+    SessionSessionQuotaWindowJSON:
       description: sessionQuotaWindowJSON is one quota window measurement for a session's attached tool account. resets_at and utilization are null when unset.
       type: object
       required:
@@ -39591,7 +39591,7 @@ components:
             - 'null'
         window:
           type: string
-    SessionUsageSummaryJSON:
+    SessionSessionUsageSummaryJSON:
       description: sessionUsageSummaryJSON is the token usage summary of a session. at is null when no token measurement timestamp was recorded; cache_write and requests are null when unreported.
       type: object
       required:
@@ -39632,7 +39632,7 @@ components:
           enum:
             - measured
             - not_reported
-    SessionWakeupSummaryJSON:
+    SessionSessionWakeupSummaryJSON:
       description: sessionWakeupSummaryJSON is the push wakeup status of a session. All fields are always present.
       type: object
       required:
@@ -39656,6 +39656,967 @@ components:
             - ended
         yes:
           type: boolean
+    SessionUiSessionActionRef:
+      description: uiSessionActionRef references a pending action targeting the session.
+      type: object
+      required:
+        - id
+        - requested_at
+        - state
+      properties:
+        id:
+          type: integer
+        level:
+          type: string
+          enum:
+            - high
+            - low
+            - max
+            - medium
+            - xhigh
+        requested_at:
+          type: string
+        state:
+          type: string
+          enum:
+            - cancelled
+            - done
+            - failed
+            - in_progress
+            - rejected
+            - requested
+    SessionUiSessionAnswer:
+      description: why a session will not answer for now (#895) — one state, one reason
+      type: object
+      required:
+        - reason
+        - until
+      properties:
+        reason:
+          type: string
+          enum:
+            - subscription_paused
+            - subscription_suspended
+        until:
+          description: end of the pause that stops the subscription, when a reading carries one
+          type:
+            - string
+            - 'null'
+    SessionUiSessionEffort:
+      description: 'uiSessionEffort is the "effort" object of a session row. Level is the reasoning-effort slug the connector reported: the connector owns this free text (it echoes the session''s reasoning), it is not a closed server list, so it stays a plain string.'
+      type: object
+      required:
+        - level
+        - source
+      properties:
+        level:
+          type: string
+        source:
+          type: string
+    SessionUiSessionEndPolicy:
+      description: 'uiSessionEndPolicy is the "end" object describing how the session may end. ReasonCode is a code from a closed list, never prose: the screen writes the sentence, in the language of the reader.'
+      type: object
+      required:
+        - mode
+      properties:
+        mode:
+          type: string
+          enum:
+            - none
+            - odea_only
+            - process
+        reason_code:
+          type: string
+        via:
+          type: string
+    SessionUiSessionHandoff:
+      description: uiSessionHandoff summarizes the session's pending handoff, when any.
+      type: object
+      required:
+        - has_note
+        - id
+        - state
+      properties:
+        has_note:
+          type: boolean
+        id:
+          type: integer
+        reason:
+          type: string
+        state:
+          type: string
+          enum:
+            - abandoned
+            - done
+            - handoff_note
+            - hibernated
+            - launch
+        trigger:
+          type: string
+          enum:
+            - auto
+            - hibernate
+            - manual
+    SessionUiSessionItem:
+      description: uiSessionItem is one row of the "sessions" list (keys and order preserved).
+      type: object
+      required:
+        - account_label
+        - agent
+        - agent_type
+        - all_spaces
+        - answer
+        - billing_tier
+        - code
+        - compaction_requested
+        - delivery_blocked
+        - display_name
+        - effort
+        - end
+        - end_reason
+        - ended_at
+        - handle
+        - handoff
+        - has_folder
+        - hot_effort
+        - id
+        - last_activity
+        - last_pulse_at
+        - last_seen_at
+        - level
+        - machine
+        - metrics
+        - model
+        - no_open_thread
+        - origin
+        - presence
+        - presence_at
+        - presence_note
+        - provider
+        - repo
+        - requested_effort
+        - requested_end
+        - requested_level
+        - resume
+        - role
+        - spaces
+        - started_at
+        - state
+        - takeover_of
+        - threads
+        - tool
+        - tool_account_id
+        - usage
+        - waiting
+        - waiting_until
+      properties:
+        account_label:
+          type:
+            - string
+            - 'null'
+        agent:
+          type: string
+        agent_type:
+          type: string
+        all_spaces:
+          type: boolean
+        answer:
+          anyOf:
+            - $ref: '#/components/schemas/SessionUiSessionAnswer'
+            - type: 'null'
+        billing_tier:
+          description: Effective billing tier of the session's tool account, null without one
+          type:
+            - string
+            - 'null'
+          enum:
+            - free
+            - local
+            - paid
+            - null
+        code:
+          type: string
+        compaction_requested:
+          anyOf:
+            - $ref: '#/components/schemas/SessionUiSessionActionRef'
+            - type: 'null'
+        delivery_blocked:
+          type:
+            - string
+            - 'null'
+        display_name:
+          type: string
+        effort:
+          anyOf:
+            - $ref: '#/components/schemas/SessionUiSessionEffort'
+            - type: 'null'
+        end:
+          $ref: '#/components/schemas/SessionUiSessionEndPolicy'
+        end_reason:
+          type:
+            - string
+            - 'null'
+          enum:
+            - detached
+            - expired
+            - failed
+            - handoff
+            - hibernated
+            - restarted
+            - session_left
+            - stop_requested
+            - token_revoked
+            - null
+        ended_at:
+          type:
+            - string
+            - 'null'
+        handle:
+          type: string
+        handoff:
+          anyOf:
+            - $ref: '#/components/schemas/SessionUiSessionHandoff'
+            - type: 'null'
+        has_folder:
+          type: boolean
+        hot_effort:
+          type: boolean
+        id:
+          type: integer
+        last_activity:
+          $ref: '#/components/schemas/SessionUiSessionLastActivity'
+        last_pulse_at:
+          type:
+            - string
+            - 'null'
+        last_seen_at:
+          type: string
+        level:
+          type:
+            - string
+            - 'null'
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+            - null
+        machine:
+          type: string
+        metrics:
+          oneOf:
+            - $ref: '#/components/schemas/SessionMetricsFailed'
+            - $ref: '#/components/schemas/SessionMetricsMeasured'
+            - type: 'null'
+        model:
+          type:
+            - string
+            - 'null'
+        no_open_thread:
+          type: boolean
+        origin:
+          $ref: '#/components/schemas/SessionUiSessionOrigin'
+        presence:
+          type:
+            - string
+            - 'null'
+          enum:
+            - available
+            - away
+            - busy
+            - null
+        presence_at:
+          type:
+            - string
+            - 'null'
+        presence_note:
+          type:
+            - string
+            - 'null'
+        provider:
+          type:
+            - string
+            - 'null'
+        repo:
+          type: string
+        requested_effort:
+          anyOf:
+            - $ref: '#/components/schemas/SessionUiSessionActionRef'
+            - type: 'null'
+        requested_end:
+          anyOf:
+            - $ref: '#/components/schemas/SessionUiSessionActionRef'
+            - type: 'null'
+        requested_level:
+          description: Cognitive level explicitly requested when this session was spawned; absent or null when no level was requested.
+          type:
+            - string
+            - 'null'
+        resume:
+          anyOf:
+            - $ref: '#/components/schemas/SessionUiSessionResume'
+            - type: 'null'
+        role:
+          type:
+            - string
+            - 'null'
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        started_at:
+          type: string
+        state:
+          type: string
+          enum:
+            - busy
+            - ended
+            - hibernated
+            - inactive
+            - interface
+            - listening
+            - no_session
+            - unreachable
+            - will_not_answer
+        takeover_of:
+          anyOf:
+            - $ref: '#/components/schemas/SessionUiSessionTakeoverOf'
+            - type: 'null'
+        threads:
+          $ref: '#/components/schemas/SessionUiSessionThreads'
+        tool:
+          type: string
+        tool_account_id:
+          type:
+            - integer
+            - 'null'
+        usage:
+          anyOf:
+            - $ref: '#/components/schemas/SessionUiSessionUsage'
+            - type: 'null'
+        waiting:
+          type:
+            - boolean
+            - 'null'
+        waiting_until:
+          type:
+            - string
+            - 'null'
+    SessionUiSessionLastActivity:
+      description: uiSessionLastActivity is the "last_activity" object of a session row.
+      type: object
+      required:
+        - at
+        - source
+      properties:
+        at:
+          type: string
+        source:
+          type: string
+    SessionUiSessionOrigin:
+      description: uiSessionOrigin reports whether the session was spawned by Odea.
+      type: object
+      required:
+        - agora
+      properties:
+        agora:
+          type: boolean
+    SessionUiSessionResume:
+      description: uiSessionResume describes how a stopped session can be resumed.
+      type: object
+      properties:
+        key:
+          type: string
+        tool:
+          type: string
+    SessionUiSessionTakeoverOf:
+      description: uiSessionTakeoverOf identifies the session this one took over.
+      type: object
+      required:
+        - code
+        - id
+        - name
+      properties:
+        code:
+          type: string
+        id:
+          type: integer
+        name:
+          type: string
+    SessionUiSessionThreadRef:
+      description: uiSessionThreadRef is one thread participation of a session row; closed threads additionally carry their state.
+      type: object
+      required:
+        - by_session
+        - id
+        - participating
+        - subject
+      properties:
+        by_session:
+          type: boolean
+        id:
+          type: integer
+        participating:
+          type: boolean
+        state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        subject:
+          type: string
+    SessionUiSessionThreads:
+      description: uiSessionThreads groups the open and closed thread participations.
+      type: object
+      required:
+        - closed
+        - open
+      properties:
+        closed:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionUiSessionThreadRef'
+        open:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionUiSessionThreadRef'
+    SessionUiSessionUsage:
+      description: uiSessionUsage is the typed view of a session's cumulative token counters. "tokens" sums the four counters; absent counters stay null. A nil value means nothing is measured, so the context gauge ("metrics") keeps its own, separate meaning.
+      type: object
+      required:
+        - cache_read
+        - cache_write
+        - cache_write_measure
+        - input
+        - output
+        - requests
+        - requests_measure
+        - tokens
+      properties:
+        cache_read:
+          type:
+            - integer
+            - 'null'
+        cache_write:
+          type:
+            - integer
+            - 'null'
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        input:
+          type:
+            - integer
+            - 'null'
+        output:
+          type:
+            - integer
+            - 'null'
+        requests:
+          type:
+            - integer
+            - 'null'
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        tokens:
+          type: integer
+    SessionUiSessionsListResponse:
+      description: uiSessionsListResponse is the top-level GET /api/v3/ui/sessions payload.
+      type: object
+      required:
+        - active
+        - auto_handoff
+        - ended
+        - ended_since_days
+        - open
+        - sessions
+      properties:
+        active:
+          type: boolean
+        auto_handoff:
+          anyOf:
+            - $ref: '#/components/schemas/AutoHandoffSettingsResponse'
+            - type: 'null'
+        ended:
+          type: integer
+        ended_since_days:
+          type: integer
+        open:
+          type: integer
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionUiSessionItem'
+    SessionUiUsageModelGroup:
+      description: uiUsageModelGroup is one "models" entry.
+      type: object
+      required:
+        - color
+        - name
+        - reasoning
+        - requests
+        - requests_measure
+        - sessions
+        - tokens
+      properties:
+        color:
+          type:
+            - integer
+            - 'null'
+        name:
+          type: string
+        reasoning:
+          type:
+            - string
+            - 'null'
+        requests:
+          type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        sessions:
+          type: integer
+        tokens:
+          type: integer
+    SessionUiUsageNamedGroup:
+      description: uiUsageNamedGroup is one "repositories" or "launchers" entry.
+      type: object
+      required:
+        - color
+        - name
+        - requests
+        - requests_measure
+        - sessions
+        - tokens
+      properties:
+        color:
+          type:
+            - integer
+            - 'null'
+        name:
+          type: string
+        requests:
+          type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        sessions:
+          type: integer
+        tokens:
+          type: integer
+    SessionUiUsageResponse:
+      description: uiUsageResponse is the top-level GET /api/v3/ui/usage payload (16 keys).
+      type: object
+      required:
+        - bar_count
+        - cache_efficiency
+        - custom_range
+        - launchers
+        - measured_since
+        - models
+        - now
+        - quota_deltas
+        - repositories
+        - sessions
+        - since
+        - step_s
+        - threads
+        - totals
+        - until
+        - window
+      properties:
+        bar_count:
+          type: integer
+        cache_efficiency:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/DomainToolCacheEfficiency'
+        compare:
+          $ref: '#/components/schemas/Apiv3UsageCompare'
+        context_cost:
+          $ref: '#/components/schemas/Apiv3UsageContextCostSummary'
+        custom_range:
+          type: boolean
+        filter:
+          $ref: '#/components/schemas/Apiv3UsageFilterState'
+        handoffs:
+          $ref: '#/components/schemas/Apiv3UsageHandoffsSummary'
+        headline:
+          $ref: '#/components/schemas/Apiv3UsageHeadline'
+        launchers:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionUiUsageNamedGroup'
+        measured_since:
+          type:
+            - string
+            - 'null'
+        models:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionUiUsageModelGroup'
+        now:
+          type: string
+        quota_deltas:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/DomainAccountQuotaDelta'
+        repositories:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionUiUsageNamedGroup'
+        rhythm:
+          $ref: '#/components/schemas/Apiv3UsageRhythm'
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionUiUsageSessionItem'
+        since:
+          type: string
+        step_s:
+          type: integer
+        subscriptions:
+          $ref: '#/components/schemas/Apiv3UsageSubscriptionsSummary'
+        threads:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/SessionUiUsageThreadGroup'
+        totals:
+          $ref: '#/components/schemas/SessionUiUsageTotals'
+        until:
+          type: string
+        window:
+          type: string
+          enum:
+            - 15m
+            - 1h
+            - 24h
+            - 30d
+            - 5h
+            - 7d
+            - 90d
+            - all
+            - custom
+    SessionUiUsageSessionItem:
+      description: uiUsageSessionItem is one row of the "sessions" list (41 keys, key order preserved).
+      type: object
+      required:
+        - account_label
+        - agent
+        - agent_type
+        - all_spaces
+        - bars
+        - billing_tier
+        - by_reasoning
+        - cache_efficiency
+        - cache_read
+        - cache_write
+        - cache_write_measure
+        - code
+        - context_max
+        - context_nature
+        - context_used
+        - ended_at
+        - engine
+        - id
+        - input
+        - launcher
+        - level
+        - machine
+        - messages
+        - messages_total
+        - model
+        - open
+        - output
+        - provider
+        - quota_share_pct
+        - reasoning
+        - repository
+        - requests
+        - requests_measure
+        - role
+        - spaces
+        - started_at
+        - thread_id
+        - thread_subject
+        - tokens
+        - tool
+        - tool_account_id
+      properties:
+        account_label:
+          type:
+            - string
+            - 'null'
+        agent:
+          type: string
+        agent_type:
+          type: string
+        all_spaces:
+          type: boolean
+        bars:
+          description: '[bar, input, output, cache read, cache write], the empty bars left out'
+          type:
+            - array
+            - 'null'
+          items:
+            type: array
+            items:
+              type: integer
+        billing_tier:
+          description: Effective billing tier of the session's tool account, null without one
+          type:
+            - string
+            - 'null'
+          enum:
+            - free
+            - local
+            - paid
+            - null
+        by_reasoning:
+          description: Per-reasoning breakdown of the session usage in the window
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/DomainUsageReasoningSlice'
+        cache_efficiency:
+          anyOf:
+            - $ref: '#/components/schemas/DomainSessionCacheEfficiency'
+            - type: 'null'
+        cache_read:
+          type: integer
+        cache_write:
+          type: integer
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        code:
+          type:
+            - string
+            - 'null'
+        context_max:
+          description: Maximum context window size of the session from session_metrics, when known
+          type:
+            - integer
+            - 'null'
+        context_nature:
+          type:
+            - string
+            - 'null'
+        context_used:
+          description: Current context window usage of the session from session_metrics, when known
+          type:
+            - integer
+            - 'null'
+        ended_at:
+          type:
+            - string
+            - 'null'
+        engine:
+          type: string
+        id:
+          type: integer
+        input:
+          type: integer
+        launcher:
+          type:
+            - string
+            - 'null'
+        level:
+          description: Launch intelligence level (basic, standard, advanced, expert, max), falling back to the resolved session level
+          type:
+            - string
+            - 'null'
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+            - null
+        lineage:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3UsageLineageStep'
+        lineage_count:
+          type: integer
+        machine:
+          type: string
+        measures:
+          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
+        messages:
+          type: integer
+        messages_total:
+          type: integer
+        model:
+          type:
+            - string
+            - 'null'
+        open:
+          type: boolean
+        output:
+          type: integer
+        provider:
+          type: string
+        quota_share_pct:
+          type:
+            - number
+            - 'null'
+        reasoning:
+          type:
+            - string
+            - 'null'
+        repository:
+          type: string
+        requests:
+          type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        role:
+          type:
+            - string
+            - 'null'
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        started_at:
+          type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        thread_subject:
+          type:
+            - string
+            - 'null'
+        tokens:
+          type: integer
+        tool:
+          type: string
+        tool_account_id:
+          type:
+            - integer
+            - 'null'
+    SessionUiUsageThreadGroup:
+      description: uiUsageThreadGroup is one "threads" entry.
+      type: object
+      required:
+        - color
+        - id
+        - requests
+        - requests_measure
+        - sessions
+        - subject
+        - tokens
+      properties:
+        color:
+          type:
+            - integer
+            - 'null'
+        id:
+          type: integer
+        requests:
+          type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        sessions:
+          type: integer
+        subject:
+          type: string
+        tokens:
+          type: integer
+    SessionUiUsageTotals:
+      description: uiUsageTotals is the "totals" object of the usage response.
+      type: object
+      required:
+        - cache_read
+        - cache_write
+        - cache_write_measure
+        - engines
+        - input
+        - open
+        - output
+        - requests
+        - requests_measure
+        - sessions
+        - tokens
+      properties:
+        cache_read:
+          type: integer
+        cache_write:
+          type: integer
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        engines:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: integer
+        input:
+          type: integer
+        open:
+          type: integer
+        output:
+          type: integer
+        requests:
+          type: integer
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        sessions:
+          type: integer
+        tokens:
+          type: integer
     SetSessionEffortResponseJSON:
       type: object
       required:
@@ -45075,374 +46036,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiReconnectItem'
-    UiSessionActionRef:
-      description: uiSessionActionRef references a pending action targeting the session.
-      type: object
-      required:
-        - id
-        - requested_at
-        - state
-      properties:
-        id:
-          type: integer
-        level:
-          type: string
-          enum:
-            - high
-            - low
-            - max
-            - medium
-            - xhigh
-        requested_at:
-          type: string
-        state:
-          type: string
-          enum:
-            - cancelled
-            - done
-            - failed
-            - in_progress
-            - rejected
-            - requested
-    UiSessionAnswer:
-      description: why a session will not answer for now (#895) — one state, one reason
-      type: object
-      required:
-        - reason
-        - until
-      properties:
-        reason:
-          type: string
-          enum:
-            - subscription_paused
-            - subscription_suspended
-        until:
-          description: end of the pause that stops the subscription, when a reading carries one
-          type:
-            - string
-            - 'null'
-    UiSessionEffort:
-      description: 'uiSessionEffort is the "effort" object of a session row. Level is the reasoning-effort slug the connector reported: the connector owns this free text (it echoes the session''s reasoning), it is not a closed server list, so it stays a plain string.'
-      type: object
-      required:
-        - level
-        - source
-      properties:
-        level:
-          type: string
-        source:
-          type: string
-    UiSessionEndPolicy:
-      description: 'uiSessionEndPolicy is the "end" object describing how the session may end. ReasonCode is a code from a closed list, never prose: the screen writes the sentence, in the language of the reader.'
-      type: object
-      required:
-        - mode
-      properties:
-        mode:
-          type: string
-          enum:
-            - none
-            - odea_only
-            - process
-        reason_code:
-          type: string
-        via:
-          type: string
-    UiSessionHandoff:
-      description: uiSessionHandoff summarizes the session's pending handoff, when any.
-      type: object
-      required:
-        - has_note
-        - id
-        - state
-      properties:
-        has_note:
-          type: boolean
-        id:
-          type: integer
-        reason:
-          type: string
-        state:
-          type: string
-          enum:
-            - abandoned
-            - done
-            - handoff_note
-            - hibernated
-            - launch
-        trigger:
-          type: string
-          enum:
-            - auto
-            - hibernate
-            - manual
-    UiSessionItem:
-      description: uiSessionItem is one row of the "sessions" list (keys and order preserved).
-      type: object
-      required:
-        - account_label
-        - agent
-        - agent_type
-        - all_spaces
-        - answer
-        - billing_tier
-        - code
-        - compaction_requested
-        - delivery_blocked
-        - display_name
-        - effort
-        - end
-        - end_reason
-        - ended_at
-        - handle
-        - handoff
-        - has_folder
-        - hot_effort
-        - id
-        - last_activity
-        - last_pulse_at
-        - last_seen_at
-        - level
-        - machine
-        - metrics
-        - model
-        - no_open_thread
-        - origin
-        - presence
-        - presence_at
-        - presence_note
-        - provider
-        - repo
-        - requested_effort
-        - requested_end
-        - requested_level
-        - resume
-        - role
-        - spaces
-        - started_at
-        - state
-        - takeover_of
-        - threads
-        - tool
-        - tool_account_id
-        - usage
-        - waiting
-        - waiting_until
-      properties:
-        account_label:
-          type:
-            - string
-            - 'null'
-        agent:
-          type: string
-        agent_type:
-          type: string
-        all_spaces:
-          type: boolean
-        answer:
-          anyOf:
-            - $ref: '#/components/schemas/UiSessionAnswer'
-            - type: 'null'
-        billing_tier:
-          description: Effective billing tier of the session's tool account, null without one
-          type:
-            - string
-            - 'null'
-          enum:
-            - free
-            - local
-            - paid
-            - null
-        code:
-          type: string
-        compaction_requested:
-          anyOf:
-            - $ref: '#/components/schemas/UiSessionActionRef'
-            - type: 'null'
-        delivery_blocked:
-          type:
-            - string
-            - 'null'
-        display_name:
-          type: string
-        effort:
-          anyOf:
-            - $ref: '#/components/schemas/UiSessionEffort'
-            - type: 'null'
-        end:
-          $ref: '#/components/schemas/UiSessionEndPolicy'
-        end_reason:
-          type:
-            - string
-            - 'null'
-          enum:
-            - detached
-            - expired
-            - failed
-            - handoff
-            - hibernated
-            - restarted
-            - session_left
-            - stop_requested
-            - token_revoked
-            - null
-        ended_at:
-          type:
-            - string
-            - 'null'
-        handle:
-          type: string
-        handoff:
-          anyOf:
-            - $ref: '#/components/schemas/UiSessionHandoff'
-            - type: 'null'
-        has_folder:
-          type: boolean
-        hot_effort:
-          type: boolean
-        id:
-          type: integer
-        last_activity:
-          $ref: '#/components/schemas/UiSessionLastActivity'
-        last_pulse_at:
-          type:
-            - string
-            - 'null'
-        last_seen_at:
-          type: string
-        level:
-          type:
-            - string
-            - 'null'
-          enum:
-            - advanced
-            - basic
-            - expert
-            - max
-            - standard
-            - null
-        machine:
-          type: string
-        metrics:
-          oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
-            - type: 'null'
-        model:
-          type:
-            - string
-            - 'null'
-        no_open_thread:
-          type: boolean
-        origin:
-          $ref: '#/components/schemas/UiSessionOrigin'
-        presence:
-          type:
-            - string
-            - 'null'
-          enum:
-            - available
-            - away
-            - busy
-            - null
-        presence_at:
-          type:
-            - string
-            - 'null'
-        presence_note:
-          type:
-            - string
-            - 'null'
-        provider:
-          type:
-            - string
-            - 'null'
-        repo:
-          type: string
-        requested_effort:
-          anyOf:
-            - $ref: '#/components/schemas/UiSessionActionRef'
-            - type: 'null'
-        requested_end:
-          anyOf:
-            - $ref: '#/components/schemas/UiSessionActionRef'
-            - type: 'null'
-        requested_level:
-          description: Cognitive level explicitly requested when this session was spawned; absent or null when no level was requested.
-          type:
-            - string
-            - 'null'
-        resume:
-          anyOf:
-            - $ref: '#/components/schemas/UiSessionResume'
-            - type: 'null'
-        role:
-          type:
-            - string
-            - 'null'
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        started_at:
-          type: string
-        state:
-          type: string
-          enum:
-            - busy
-            - ended
-            - hibernated
-            - inactive
-            - interface
-            - listening
-            - no_session
-            - unreachable
-            - will_not_answer
-        takeover_of:
-          anyOf:
-            - $ref: '#/components/schemas/UiSessionTakeoverOf'
-            - type: 'null'
-        threads:
-          $ref: '#/components/schemas/UiSessionThreads'
-        tool:
-          type: string
-        tool_account_id:
-          type:
-            - integer
-            - 'null'
-        usage:
-          anyOf:
-            - $ref: '#/components/schemas/UiSessionUsage'
-            - type: 'null'
-        waiting:
-          type:
-            - boolean
-            - 'null'
-        waiting_until:
-          type:
-            - string
-            - 'null'
-    UiSessionLastActivity:
-      description: uiSessionLastActivity is the "last_activity" object of a session row.
-      type: object
-      required:
-        - at
-        - source
-      properties:
-        at:
-          type: string
-        source:
-          type: string
-    UiSessionOrigin:
-      description: uiSessionOrigin reports whether the session was spawned by Odea.
-      type: object
-      required:
-        - agora
-      properties:
-        agora:
-          type: boolean
     UiSessionResponse:
       description: Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
@@ -45474,115 +46067,6 @@ components:
           anyOf:
             - $ref: '#/components/schemas/UiSessionUser'
             - type: 'null'
-    UiSessionResume:
-      description: uiSessionResume describes how a stopped session can be resumed.
-      type: object
-      properties:
-        key:
-          type: string
-        tool:
-          type: string
-    UiSessionTakeoverOf:
-      description: uiSessionTakeoverOf identifies the session this one took over.
-      type: object
-      required:
-        - code
-        - id
-        - name
-      properties:
-        code:
-          type: string
-        id:
-          type: integer
-        name:
-          type: string
-    UiSessionThreadRef:
-      description: uiSessionThreadRef is one thread participation of a session row; closed threads additionally carry their state.
-      type: object
-      required:
-        - by_session
-        - id
-        - participating
-        - subject
-      properties:
-        by_session:
-          type: boolean
-        id:
-          type: integer
-        participating:
-          type: boolean
-        state:
-          type: string
-          enum:
-            - archived
-            - closed
-            - open
-        subject:
-          type: string
-    UiSessionThreads:
-      description: uiSessionThreads groups the open and closed thread participations.
-      type: object
-      required:
-        - closed
-        - open
-      properties:
-        closed:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/UiSessionThreadRef'
-        open:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/UiSessionThreadRef'
-    UiSessionUsage:
-      description: uiSessionUsage is the typed view of a session's cumulative token counters. "tokens" sums the four counters; absent counters stay null. A nil value means nothing is measured, so the context gauge ("metrics") keeps its own, separate meaning.
-      type: object
-      required:
-        - cache_read
-        - cache_write
-        - cache_write_measure
-        - input
-        - output
-        - requests
-        - requests_measure
-        - tokens
-      properties:
-        cache_read:
-          type:
-            - integer
-            - 'null'
-        cache_write:
-          type:
-            - integer
-            - 'null'
-        cache_write_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        input:
-          type:
-            - integer
-            - 'null'
-        output:
-          type:
-            - integer
-            - 'null'
-        requests:
-          type:
-            - integer
-            - 'null'
-        requests_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        tokens:
-          type: integer
     UiSessionUser:
       description: Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
@@ -45603,35 +46087,6 @@ components:
           type: boolean
         short_code:
           type: boolean
-    UiSessionsListResponse:
-      description: uiSessionsListResponse is the top-level GET /api/v3/ui/sessions payload.
-      type: object
-      required:
-        - active
-        - auto_handoff
-        - ended
-        - ended_since_days
-        - open
-        - sessions
-      properties:
-        active:
-          type: boolean
-        auto_handoff:
-          anyOf:
-            - $ref: '#/components/schemas/AutoHandoffSettingsResponse'
-            - type: 'null'
-        ended:
-          type: integer
-        ended_since_days:
-          type: integer
-        open:
-          type: integer
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/UiSessionItem'
     UiSetAutoPickResponse:
       description: uiSetAutoPickResponse is the auto-pick response.
       type: object
@@ -46016,461 +46471,6 @@ components:
             $ref: '#/components/schemas/ThreadSheetItemJSON'
         thread_id:
           type: integer
-    UiUsageModelGroup:
-      description: uiUsageModelGroup is one "models" entry.
-      type: object
-      required:
-        - color
-        - name
-        - reasoning
-        - requests
-        - requests_measure
-        - sessions
-        - tokens
-      properties:
-        color:
-          type:
-            - integer
-            - 'null'
-        name:
-          type: string
-        reasoning:
-          type:
-            - string
-            - 'null'
-        requests:
-          type: integer
-        requests_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        sessions:
-          type: integer
-        tokens:
-          type: integer
-    UiUsageNamedGroup:
-      description: uiUsageNamedGroup is one "repositories" or "launchers" entry.
-      type: object
-      required:
-        - color
-        - name
-        - requests
-        - requests_measure
-        - sessions
-        - tokens
-      properties:
-        color:
-          type:
-            - integer
-            - 'null'
-        name:
-          type: string
-        requests:
-          type: integer
-        requests_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        sessions:
-          type: integer
-        tokens:
-          type: integer
-    UiUsageResponse:
-      description: uiUsageResponse is the top-level GET /api/v3/ui/usage payload (16 keys).
-      type: object
-      required:
-        - bar_count
-        - cache_efficiency
-        - custom_range
-        - launchers
-        - measured_since
-        - models
-        - now
-        - quota_deltas
-        - repositories
-        - sessions
-        - since
-        - step_s
-        - threads
-        - totals
-        - until
-        - window
-      properties:
-        bar_count:
-          type: integer
-        cache_efficiency:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainToolCacheEfficiency'
-        compare:
-          $ref: '#/components/schemas/Apiv3UsageCompare'
-        context_cost:
-          $ref: '#/components/schemas/Apiv3UsageContextCostSummary'
-        custom_range:
-          type: boolean
-        filter:
-          $ref: '#/components/schemas/Apiv3UsageFilterState'
-        handoffs:
-          $ref: '#/components/schemas/Apiv3UsageHandoffsSummary'
-        headline:
-          $ref: '#/components/schemas/Apiv3UsageHeadline'
-        launchers:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/UiUsageNamedGroup'
-        measured_since:
-          type:
-            - string
-            - 'null'
-        models:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/UiUsageModelGroup'
-        now:
-          type: string
-        quota_deltas:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            $ref: '#/components/schemas/DomainAccountQuotaDelta'
-        repositories:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/UiUsageNamedGroup'
-        rhythm:
-          $ref: '#/components/schemas/Apiv3UsageRhythm'
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/UiUsageSessionItem'
-        since:
-          type: string
-        step_s:
-          type: integer
-        subscriptions:
-          $ref: '#/components/schemas/Apiv3UsageSubscriptionsSummary'
-        threads:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/UiUsageThreadGroup'
-        totals:
-          $ref: '#/components/schemas/UiUsageTotals'
-        until:
-          type: string
-        window:
-          type: string
-          enum:
-            - 15m
-            - 1h
-            - 24h
-            - 30d
-            - 5h
-            - 7d
-            - 90d
-            - all
-            - custom
-    UiUsageSessionItem:
-      description: uiUsageSessionItem is one row of the "sessions" list (41 keys, key order preserved).
-      type: object
-      required:
-        - account_label
-        - agent
-        - agent_type
-        - all_spaces
-        - bars
-        - billing_tier
-        - by_reasoning
-        - cache_efficiency
-        - cache_read
-        - cache_write
-        - cache_write_measure
-        - code
-        - context_max
-        - context_nature
-        - context_used
-        - ended_at
-        - engine
-        - id
-        - input
-        - launcher
-        - level
-        - machine
-        - messages
-        - messages_total
-        - model
-        - open
-        - output
-        - provider
-        - quota_share_pct
-        - reasoning
-        - repository
-        - requests
-        - requests_measure
-        - role
-        - spaces
-        - started_at
-        - thread_id
-        - thread_subject
-        - tokens
-        - tool
-        - tool_account_id
-      properties:
-        account_label:
-          type:
-            - string
-            - 'null'
-        agent:
-          type: string
-        agent_type:
-          type: string
-        all_spaces:
-          type: boolean
-        bars:
-          description: '[bar, input, output, cache read, cache write], the empty bars left out'
-          type:
-            - array
-            - 'null'
-          items:
-            type: array
-            items:
-              type: integer
-        billing_tier:
-          description: Effective billing tier of the session's tool account, null without one
-          type:
-            - string
-            - 'null'
-          enum:
-            - free
-            - local
-            - paid
-            - null
-        by_reasoning:
-          description: Per-reasoning breakdown of the session usage in the window
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainUsageReasoningSlice'
-        cache_efficiency:
-          anyOf:
-            - $ref: '#/components/schemas/DomainSessionCacheEfficiency'
-            - type: 'null'
-        cache_read:
-          type: integer
-        cache_write:
-          type: integer
-        cache_write_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        code:
-          type:
-            - string
-            - 'null'
-        context_max:
-          description: Maximum context window size of the session from session_metrics, when known
-          type:
-            - integer
-            - 'null'
-        context_nature:
-          type:
-            - string
-            - 'null'
-        context_used:
-          description: Current context window usage of the session from session_metrics, when known
-          type:
-            - integer
-            - 'null'
-        ended_at:
-          type:
-            - string
-            - 'null'
-        engine:
-          type: string
-        id:
-          type: integer
-        input:
-          type: integer
-        launcher:
-          type:
-            - string
-            - 'null'
-        level:
-          description: Launch intelligence level (basic, standard, advanced, expert, max), falling back to the resolved session level
-          type:
-            - string
-            - 'null'
-          enum:
-            - advanced
-            - basic
-            - expert
-            - max
-            - standard
-            - null
-        lineage:
-          type: array
-          items:
-            $ref: '#/components/schemas/Apiv3UsageLineageStep'
-        lineage_count:
-          type: integer
-        machine:
-          type: string
-        measures:
-          $ref: '#/components/schemas/Apiv3UsageMeasureTotals'
-        messages:
-          type: integer
-        messages_total:
-          type: integer
-        model:
-          type:
-            - string
-            - 'null'
-        open:
-          type: boolean
-        output:
-          type: integer
-        provider:
-          type: string
-        quota_share_pct:
-          type:
-            - number
-            - 'null'
-        reasoning:
-          type:
-            - string
-            - 'null'
-        repository:
-          type: string
-        requests:
-          type: integer
-        requests_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        role:
-          type:
-            - string
-            - 'null'
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        started_at:
-          type: string
-        thread_id:
-          type:
-            - integer
-            - 'null'
-        thread_subject:
-          type:
-            - string
-            - 'null'
-        tokens:
-          type: integer
-        tool:
-          type: string
-        tool_account_id:
-          type:
-            - integer
-            - 'null'
-    UiUsageThreadGroup:
-      description: uiUsageThreadGroup is one "threads" entry.
-      type: object
-      required:
-        - color
-        - id
-        - requests
-        - requests_measure
-        - sessions
-        - subject
-        - tokens
-      properties:
-        color:
-          type:
-            - integer
-            - 'null'
-        id:
-          type: integer
-        requests:
-          type: integer
-        requests_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        sessions:
-          type: integer
-        subject:
-          type: string
-        tokens:
-          type: integer
-    UiUsageTotals:
-      description: uiUsageTotals is the "totals" object of the usage response.
-      type: object
-      required:
-        - cache_read
-        - cache_write
-        - cache_write_measure
-        - engines
-        - input
-        - open
-        - output
-        - requests
-        - requests_measure
-        - sessions
-        - tokens
-      properties:
-        cache_read:
-          type: integer
-        cache_write:
-          type: integer
-        cache_write_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        engines:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: integer
-        input:
-          type: integer
-        open:
-          type: integer
-        output:
-          type: integer
-        requests:
-          type: integer
-        requests_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        sessions:
-          type: integer
-        tokens:
-          type: integer
     UiUserPresence:
       description: 'UiUserPresence is the public presence object of a human user: all four keys are always on the wire, the nullable ones as null.'
       type: object
@@ -46745,6 +46745,7 @@ components:
         withdrawn_by:
           type: string
     WorkingThreadStateJSON:
+      description: WorkingThreadStateJSON is the per-thread working indicator serialized in activity responses.
       type: object
       required:
         - background_job_agents

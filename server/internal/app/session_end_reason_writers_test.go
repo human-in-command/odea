@@ -6,18 +6,31 @@ import (
 	"testing"
 	"time"
 
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 	"odea/shared/apiv3"
 )
 
 type endWritersSessionStub struct {
-	ports.SessionRepository
+	OrchestrationSessionStore
+	sessionports.Lifecycle
+	sessionports.Queries
 	detail         domain.SessionDetail
 	openTerminate  *domain.Action
 	findOpenErr    error
 	closedReasons  []apiv3.SessionEndReason
 	replacedReason []apiv3.SessionEndReason
+}
+
+// FindActiveSessionByKey and PatchSession belong to both embedded interfaces.
+func (s *endWritersSessionStub) FindActiveSessionByKey(context.Context, int64, string) (domain.SessionDetail, error) {
+	return domain.SessionDetail{}, domain.ErrNotFound
+}
+
+func (s *endWritersSessionStub) PatchSession(context.Context, int64, *string, bool, time.Time) (domain.SessionDetail, error) {
+	return s.detail, nil
 }
 
 func (s *endWritersSessionStub) GetSessionByID(_ context.Context, id int64) (domain.SessionDetail, error) {
@@ -181,7 +194,7 @@ func TestCloseSessionObservedEndRule(t *testing.T) {
 					Parameters: rawParams,
 				},
 			}
-			svc := NewSessionService(stubTxManager{}, sessStub, nil, &stubClock{now: now}, "test")
+			svc := sessionapp.NewService(stubTxManager{}, sessionapp.Stores{Lifecycle: sessStub, Queries: sessStub}, nil, &stubClock{now: now}, "test")
 			closed, err := svc.CloseSession(ctx, actor, 55, "detached")
 			if err != nil {
 				t.Fatalf("CloseSession: %v", err)
@@ -201,7 +214,7 @@ func TestCloseSessionObservedEndRule(t *testing.T) {
 					OwnerUserID: 1,
 				},
 			}
-			svc := NewSessionService(stubTxManager{}, sessStub, nil, &stubClock{now: now}, "test")
+			svc := sessionapp.NewService(stubTxManager{}, sessionapp.Stores{Lifecycle: sessStub, Queries: sessStub}, nil, &stubClock{now: now}, "test")
 			closed, err := svc.CloseSession(ctx, actor, 56, rawNote)
 			if err != nil {
 				t.Fatalf("CloseSession(%q): %v", rawNote, err)
@@ -227,7 +240,7 @@ func TestCloseSessionObservedEndRule(t *testing.T) {
 					Parameters: json.RawMessage(params),
 				},
 			}
-			svc := NewSessionService(stubTxManager{}, sessStub, nil, &stubClock{now: now}, "test")
+			svc := sessionapp.NewService(stubTxManager{}, sessionapp.Stores{Lifecycle: sessStub, Queries: sessStub}, nil, &stubClock{now: now}, "test")
 			if _, err := svc.CloseSession(ctx, actor, 57, ""); err == nil {
 				t.Fatalf("CloseSession with params %s succeeded, want error", params)
 			}

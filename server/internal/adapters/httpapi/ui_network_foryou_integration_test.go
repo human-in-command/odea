@@ -77,7 +77,7 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 			RepoApprovals: machineRepo,
 			AdminDetails:  machineRepo,
 		}),
-		Sessions:      app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
+		Sessions:      newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
 		Messaging:     messagingSvc,
 		Content:       app.NewContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,
@@ -279,7 +279,7 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 	if err != nil {
 		t.Fatalf("secret key ring: %v", err)
 	}
-	sessSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
