@@ -5,7 +5,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { parisParts } from './formats-pure.js';
+import { parisParts } from './core/formats-pure.js';
 import { MIN_MS, sinceWindow } from './network-strip-pure.js';
 
 // Live heat (C4). Over 3 h (5 min slices), the usual formula: each slice counts at its

@@ -78,7 +78,7 @@
  * @property {OfferAccount[]} [accounts]
  */
 
-import { OUTILS, providerName, toolDisplayName } from './outils.js';
+import { OUTILS, providerName, toolDisplayName } from './core/outils.js';
 import { briefLabel } from './model-pure.js';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from './agent-name-pure.js';
 

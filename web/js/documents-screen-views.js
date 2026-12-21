@@ -8,10 +8,10 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { $, api, clear, errorBox, h, navigate, doSessionName, when } from './core.js';
-import { bindMenu, fillMenuItems } from './menu.js';
-import { registerPoll } from './poll.js';
-import { POLL_DELAY_MS } from './core-pure.js';
+import { $, api, clear, errorBox, h, navigate, doSessionName, when } from './core/core.js';
+import { bindMenu, fillMenuItems } from './core/menu.js';
+import { registerPoll } from './core/poll.js';
+import { POLL_DELAY_MS } from './core/core-pure.js';
 import { layerPath, threadPath } from './documents-screen-pure.js';
 import {
   doneHelp, archivePath, attachmentArchivePath, erasePath, pinPath,
@@ -138,7 +138,7 @@ export async function mountMarkdown(ctx, id) {
     const menu = h('div', { class: 'trv-menu', hidden: true });
     const b = h('button', { class: 'docv-b trv-menu-b', type: 'button', text: '…',
       'aria-label': tp('de.more_options'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: tp('de.more_options') });
-    /** @type {Array<import('./menu-pure.js').MenuItemSpec | '-'>} */
+    /** @type {Array<import('./core/menu-pure.js').MenuItemSpec | '-'>} */
     const items = [];
     if (archivable) {
       items.push({ label: finishedLabel(), title: doneHelp(), className: 'chip trv-arch doc-finished-m',

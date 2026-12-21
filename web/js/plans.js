@@ -19,10 +19,10 @@
  * module load.
  */
 
-import { $, api, clear, h } from './core.js';
-import { bindDialog } from './dialog.js';
-import { registerPoll } from './poll.js';
-import { unfilteredPath } from './context-filter-pure.js';
+import { $, api, clear, h } from './core/core.js';
+import { bindDialog } from './core/dialog.js';
+import { registerPoll } from './core/poll.js';
+import { unfilteredPath } from './core/context-filter-pure.js';
 import { REQUEST_HIST_MIN, SINCE_HIST_MIN, WEEK_MIN, SLICES_WEEK,
          weekCreditBurn, scopeCreditCurves, windowBurn, blockState, shownWindows, shortWindow,
          tokensByProvider, windowSerie, prevails, mainScope, normalizeScope,

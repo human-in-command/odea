@@ -5,8 +5,8 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
-import { api, clear, errorBox, h, when } from './core.js';
-import { bindMenu, fillMenuItems } from './menu.js';
+import { api, clear, errorBox, h, when } from './core/core.js';
+import { bindMenu, fillMenuItems } from './core/menu.js';
 import { authorName, renderInline, renderMermaid } from './messages.js';
 import { imageFrame, fileCard, thumbnail } from './attachments.js';
 import { blockChoices, statusClass, headerBody, isHeader, isSection, isLiveSection, documentImages, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, imageRank, headerTitle, keyStroke, fileOf, classifyDeckAttachment } from './decks-pure.js';

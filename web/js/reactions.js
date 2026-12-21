@@ -10,8 +10,8 @@
  * Pure logic: reactions-pure.js. Native ES module, no build tool.
  */
 
-import { api, copyNotice, clear, copyText, errorBox, h } from './core.js';
-import { bindMenu } from './menu.js';
+import { api, copyNotice, clear, copyText, errorBox, h } from './core/core.js';
+import { bindMenu } from './core/menu.js';
 import { toRedraw, bubble, reactionPath, tagLabel, filterEmojis, action, QUICK_SET,
   emojiLabel, canReact, setOnes, fingerprint, computePalettePosition } from './reactions-pure.js';
 import { awaitingDelivery } from './events-pure.js';

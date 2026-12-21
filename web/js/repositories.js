@@ -14,10 +14,10 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, api, clear, errorBox, h } from './core.js';
+import { $, api, clear, errorBox, h } from './core/core.js';
 import { tn, tp } from './i18n/i18n-pure.js';
-import { spacePills, nextProjectSpaces, contextLabels, projectSpaceLabel, unfilteredPath } from './context-filter-pure.js';
-import { refreshSpaces } from './context-filter.js';
+import { spacePills, nextProjectSpaces, contextLabels, projectSpaceLabel, unfilteredPath } from './core/context-filter-pure.js';
+import { refreshSpaces } from './core/context-filter.js';
 import {
   cardHeading,
   cardMachines,

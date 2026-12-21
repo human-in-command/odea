@@ -51,7 +51,7 @@ test('a burst of 30 events in a minute starts at most 13 reads', () => {
   assert.ok(reads >= 8, `the view still follows: ${reads}`);
 });
 
-const C = await import(fileURLToPath(new URL('../../web/js/change-pure.js', import.meta.url)));
+const C = await import(fileURLToPath(new URL('../../web/js/core/change-pure.js', import.meta.url)));
 
 test('merged signals stay "stream" only when every one of them comes from the stream', () => {
   const stream = { fils: true, pourtoi: false, sessions: false, reseau: true, fil: null, stream: true };
@@ -65,7 +65,7 @@ test('merged signals stay "stream" only when every one of them comes from the st
 
 // -- agora#94: the same gate feeds "For You", the thread list and the activity bar --------
 
-const CP = await import(fileURLToPath(new URL('../../web/js/change-pure.js', import.meta.url)));
+const CP = await import(fileURLToPath(new URL('../../web/js/core/change-pure.js', import.meta.url)));
 
 function fakeGate() {
   const st = { now: 0, timers: [], runs: 0, release: null };

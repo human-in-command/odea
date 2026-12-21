@@ -8,13 +8,13 @@
  * Native ES module, no build tool; imported by machines.js.
  */
 
-import { ago, api, clear, errorBox, h, navigate, sessionState, toolName, when } from './core.js';
+import { ago, api, clear, errorBox, h, navigate, sessionState, toolName, when } from './core/core.js';
 import { enrollCard, machineAdmin } from './admin.js';
 import { toggleReconnect } from './machine-connect.js';
 import { canReconnect } from './machine-connect-pure.js';
-import { connectableTools, OUTILS, providerName } from './outils.js';
+import { connectableTools, OUTILS, providerName } from './core/outils.js';
 import { doOpenMenu } from './session-actions.js';
-import { machineLentSummaryLine } from './layouts.js';
+import { machineLentSummaryLine } from './core/layouts.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { deprecatedMark, mergeCandidates, repoSlot, trustedRoots } from './machines-pure.js';
 import { toolConnectionStatus } from './machines-tools-pure.js';

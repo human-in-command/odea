@@ -14,7 +14,7 @@
  * emoji is one character on both sides (a UTF-16 `.length` would count it twice).
  */
 
-import { formatInteger } from './formats-pure.js';
+import { formatInteger } from './core/formats-pure.js';
 import { tp } from './i18n/i18n-pure.js';
 
 /** The cap of a human message: `apiv3.MessageMaxLen` (`shared/apiv3/bounds.go`). */

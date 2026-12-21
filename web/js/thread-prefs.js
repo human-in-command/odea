@@ -8,11 +8,11 @@
  * Native ES module, no build tool; leaf module imported by thread*.js.
  */
 
-import { $, $$, ago, api, h, HUMAN_TYPE, tag, THREAD_STATE, when } from './core.js';
-import { bindMenu, positionFloatingMenu } from './menu.js';
+import { $, $$, ago, api, h, HUMAN_TYPE, tag, THREAD_STATE, when } from './core/core.js';
+import { bindMenu, positionFloatingMenu } from './core/menu.js';
 import { accessLabel, accessTooltip } from './access-pure.js';
-import { currentSpaces } from './context-filter.js';
-import { spaceBadgeView, spacesCatalogSig } from './context-filter-pure.js';
+import { currentSpaces } from './core/context-filter.js';
+import { spaceBadgeView, spacesCatalogSig } from './core/context-filter-pure.js';
 import { t as tr } from './i18n/i18n.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { brandItems, brandOf, clickGesture, isFolded, isNew, MARKS, NOTE_MAX,

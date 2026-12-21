@@ -6,9 +6,9 @@
  * Native ES module, no build tool; re-exported by `session-actions.js`.
  */
 
-import { $, all, api, clear, errorBox, h, navigate, doSessionName, toolName } from './core.js';
+import { $, all, api, clear, errorBox, h, navigate, doSessionName, toolName } from './core/core.js';
 import { formatLaunchAddress, offerModelSubscription } from './agent-address-pure.js';
-import { unfilteredPath } from './context-filter-pure.js';
+import { unfilteredPath } from './core/context-filter-pure.js';
 import { openNewThread } from './participant-picker.js';
 import { EFFORT_MAX, sortThreadsByRepo, modelCatalog, effortField } from './machines-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';

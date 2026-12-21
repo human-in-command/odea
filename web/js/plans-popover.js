@@ -9,13 +9,13 @@
  * Imports `plans-shared.js`; never imports `plans.js` or `plans-tiles.js`.
  */
 
-import { ago, h, parse, when } from './core.js';
+import { ago, h, parse, when } from './core/core.js';
 import { AGG_WEEK, DAYS_WEEK, SLICES_WEEK, creditCurveSummary, stackedScopeCurves,
          weekMarkers, scopeLabel, quotaDisplay, dayCurveHeading, levelTier,
          windowLengthRank } from './plan-metering.js';
 import { shortDueDate } from './model-selection-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
-import { formatDecimal, formatTokensShort, formatPercent } from './formats-pure.js';
+import { formatDecimal, formatTokensShort, formatPercent } from './core/formats-pure.js';
 import { SVG_NS, compactDue, dueDate, reliabilityLabel, tagLabel } from './plans-shared.js';
 import { ribbonCardModel, volumeLine } from './ribbon-card-pure.js';
 

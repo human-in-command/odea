@@ -7,7 +7,7 @@
  * Native ES module, no build tool; imports thread-prefs.js only.
  */
 
-import { $, $$, clear, h, HUMAN_TYPE } from './core.js';
+import { $, $$, clear, h, HUMAN_TYPE } from './core/core.js';
 import { attachmentsZone, wireRepo } from './attachments.js';
 import { pendingAttachments, readableSize, SIZE_MAX } from './attachments-pure.js';
 import { forAgents, forPicker, forTargets, forValue, lengthWarning, loadPresets,

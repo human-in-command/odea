@@ -18,7 +18,7 @@ import {
 } from '../../web/js/agent-name-pure.js';
 import { readableName } from '../../web/js/events-pure.js';
 import { who } from '../../web/js/share-pure.js';
-import { teamAgentOptions } from '../../web/js/layout-pure.js';
+import { teamAgentOptions } from '../../web/js/core/layout-pure.js';
 import { cardAuthor, questionAuthor, requestAuthor } from '../../web/js/for-you-pure.js';
 
 test('neutralAgentLabel localizes in French and English', () => {

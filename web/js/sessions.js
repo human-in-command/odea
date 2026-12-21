@@ -20,9 +20,9 @@
 
 import { tn, tp } from './i18n/i18n-pure.js';
 import { $, api, afterAction, appendAll, modelLabel, clear, errorBox, h, navigate, doSessionName,
-  toolName } from './core.js';
-import { choiceChips, createFilterBar } from './filter-bar.js';
-import { applyFilters, hasFilters, pruneFilters, withValues } from './filter-bar-pure.js';
+  toolName } from './core/core.js';
+import { choiceChips, createFilterBar } from './core/filter-bar.js';
+import { applyFilters, hasFilters, pruneFilters, withValues } from './core/filter-bar-pure.js';
 import { baseModel } from './model-pure.js';
 import { threadAAddStrip, handoffNoteStrip, handoffStrip, batchHandoffStrip, renameStrip, terminateStrip,
   endEffect, sessionItems, readSessions, readScreenSessions, menuIsOpen, forgetSessions, openThreadWith } from './session-actions.js';
@@ -31,7 +31,7 @@ import { counter as autoCounter } from './auto-handoff-pure.js';
 import { isHibernatedSession, splitSessionTabs } from './warm-hibernate-pure.js';
 import { sessionsSilent } from './for-you.js';
 import { openNewThread } from './participants.js';
-import { missedTick } from './core-pure.js';
+import { missedTick } from './core/core-pure.js';
 import { knownStates, readActivity, workingOnes } from './activity.js';
 import { withFold, repoSlots, repoColors, searchSessions, filedCounts, countMachines,
   selectionEffect, sessionDims, machineFilter, machineFromPath, writtenFolds, readFolds,

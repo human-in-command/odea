@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { now } from './core.js';
+import { now } from './core/core.js';
 import { tp } from './i18n/i18n-pure.js';
 import { DEFAULT_NETWORK_LAYERS } from './share-pure.js';
 import { knownState } from './activity-pure.js';

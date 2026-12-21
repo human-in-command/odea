@@ -8,7 +8,7 @@
 
 /** @template {keyof import('../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../tests/front/types/api.generated.js').Reply<R>} Reply */
 
-import { $, afterAction, api, clear, h } from './core.js';
+import { $, afterAction, api, clear, h } from './core/core.js';
 import { t as tr } from './i18n/i18n.js';
 import { renderUsageTop } from './usage-top.js';
 import { mountUsageExplore } from './usage-explore.js';

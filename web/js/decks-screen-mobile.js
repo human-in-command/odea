@@ -4,8 +4,8 @@
  * decks-screen.js.
  */
 
-import { clear, h } from './core.js';
-import { bindDialog } from './dialog.js';
+import { clear, h } from './core/core.js';
+import { bindDialog } from './core/dialog.js';
 import { renderText } from './messages.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import {

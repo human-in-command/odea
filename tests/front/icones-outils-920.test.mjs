@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
-const { OUTILS, ICONES } = await import(STATIC + 'js/outils.js');
+const { OUTILS, ICONES } = await import(STATIC + 'js/core/outils.js');
 const { DRAWN_ICONS } = await import(STATIC + 'js/network-icons.js');
 const { toolOf } = await import(STATIC + 'js/network-pure.js');
 

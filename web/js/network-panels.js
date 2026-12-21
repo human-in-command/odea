@@ -12,11 +12,11 @@ import {
   $, sessionAddress, ageS, ago, agoView, all, appendAll, modelBadge, clear, errorBox,
   ORDER_STATE, SESSION_STATE, sessionState, h, lifeAgeS, now, navigate, identText,
   doSessionName, statePill, statePoint, textPresence, THREAD_STATE, toolName, when,
-} from './core.js';
+} from './core/core.js';
 import { measuresText } from './participants.js';
 import { networkWakeupPictogram } from './wakeups-display.js';
 import { wakeupTip } from './wakeups-display-pure.js';
-import { blockedText } from './core-pure.js';
+import { blockedText } from './core/core-pure.js';
 import { hasActiveSharing, sharedThreadsList, teamLabel, who } from './share-pure.js';
 import { cockpitHandleSummary, selectCockpitTab, toggleCockpit, writeCockpitTab } from './network-cockpit-pure.js';
 import { livelinessState, listedSessions, replaySlice } from './network-pure.js';

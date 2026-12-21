@@ -9,8 +9,8 @@
  * modules.
  */
 
-import { formatInteger } from './formats-pure.js';
-import { freeColor, SLOT_COLORS, sceneTint } from './tints-pure.js';
+import { formatInteger } from './core/formats-pure.js';
+import { freeColor, SLOT_COLORS, sceneTint } from './core/tints-pure.js';
 import { waveDrawing } from './network-waves-pure.js';
 
 export { SLOT_COLORS };

@@ -16,7 +16,7 @@ const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
 let P; let T; let R;
 try {
   P = await import(STATIC + 'js/theme-pure.js');
-  T = await import(STATIC + 'js/tints-pure.js');
+  T = await import(STATIC + 'js/core/tints-pure.js');
   R = await import(STATIC + 'js/network-style.js');
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 

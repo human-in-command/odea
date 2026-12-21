@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
-const L = await import(STATIC + 'js/layout-pure.js');
+const L = await import(STATIC + 'js/core/layout-pure.js');
 const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
 
 test('machineLentSummary returns null when no active shared agents, else counts and deduplicates teams', () => {

@@ -8,11 +8,11 @@
  */
 
 import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessionName,
-  now } from './core.js';
+  now } from './core/core.js';
 import { lengthWarning, forPicker, presetsBus, loadPresets } from './composer.js';
 import { MESSAGE_MAX, messageLimitErrorText, messageTooLong } from './message-length-pure.js';
 import { presetsPanel } from './presets-ui.js';
-import { bindMenu } from './menu.js';
+import { bindMenu } from './core/menu.js';
 import { PROGRESS_CHECK, placePresets } from './shortcuts-pure.js';
 import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, markRead, newPill, pin,
   foldedSection } from './thread.js';

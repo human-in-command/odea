@@ -7,7 +7,7 @@
  */
 
 import { tn, tp } from './i18n/i18n-pure.js';
-import { formatSize, parisParts } from './formats-pure.js';
+import { formatSize, parisParts } from './core/formats-pure.js';
 
 import { GENERIC, rendered } from './attachments-types-pure.js';
 

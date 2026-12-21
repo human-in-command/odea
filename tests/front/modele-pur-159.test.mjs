@@ -46,7 +46,7 @@ test('sans modèle : rien', () => {
 test('libelleModele (puces, camemberts « Par modèle ») dit comme la pastille', async () => {
   // core.js pulls the DOM: the delegation is checked in its source.
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../../web/js/core.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../../web/js/core/core.js', import.meta.url), 'utf8');
   assert.match(src, /export function modelLabel\(m\) \{ return briefLabel\(m\); \}/);
   const { baseModel } = await import('../../web/js/model-pure.js');
   assert.equal(baseModel('claude-sonnet-5-5-medium'), 'claude-sonnet-5-5');
@@ -106,8 +106,8 @@ test('all session pill surfaces pass the resolved Odea level to modelBadge / mod
   const { readFileSync } = await import('node:fs');
   const read = (rel) => readFileSync(new URL(`../../web/js/${rel}`, import.meta.url), 'utf8');
 
-  assert.match(read('core.js'), /export function modelBadge\(model, effort, level = null\)/);
-  assert.match(read('core.js'), /class: 'tag modele ppl-niveau'/);
+  assert.match(read('core/core.js'), /export function modelBadge\(model, effort, level = null\)/);
+  assert.match(read('core/core.js'), /class: 'tag modele ppl-niveau'/);
   const sessionsSrc = [read('sessions.js'), read('sessions-cards.js'), read('sessions-tables.js')].join('\n');
   assert.match(sessionsSrc, /modelBadge\(s\.model, s\.effort, s\)/);
   assert.match(sessionsSrc, /modelPill\(s\.model, s\.effort, s\)/);

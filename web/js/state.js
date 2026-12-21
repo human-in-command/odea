@@ -4,8 +4,8 @@
  * can read navigation state without importing the entry point (no circular imports).
  */
 
-import { touchedField } from './core-pure.js';
-import { formatHourMinute } from './formats-pure.js';
+import { touchedField } from './core/core-pure.js';
+import { formatHourMinute } from './core/formats-pure.js';
 import { tp } from './i18n/i18n-pure.js';
 
 export const POLL_MS = 20000;

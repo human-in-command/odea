@@ -5,7 +5,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { ICONES as ICONS, OUTILS as TOOLS } from './outils.js';
+import { ICONES as ICONS, OUTILS as TOOLS } from './core/outils.js';
 
 // -- the identity of a session in the scene ---------------------------------------
 //

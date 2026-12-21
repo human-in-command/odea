@@ -8,8 +8,8 @@
  * Native ES module, no build tool; leaf module re-exported by documents.js.
  */
 
-import { $, $$, afterAction, api, clear, errorBox, h } from './core.js';
-import { missedTick } from './core-pure.js';
+import { $, $$, afterAction, api, clear, errorBox, h } from './core/core.js';
+import { missedTick } from './core/core-pure.js';
 import { forPicker, lengthWarning } from './composer.js';
 import { deletable, deleteLabel, deletionPath, deletionQuestion, deletionRefusal } from './documents-pure.js';
 import { markdownFileName } from './download-pure.js';

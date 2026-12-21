@@ -1,0 +1,78 @@
+// Pure unit tests: during a restart of Odea, the interface displays a banner, probes
+// the service and resumes on its own. The rule (reconnect-pure.js — no import,
+// neither DOM nor network): which response means "Odea unavailable", the pace of the
+// probes, the text of the banner, and what is said of an action that did not succeed.
+//
+// COMMAND (from the repository root):
+//   node tests/front/core/reconnect-backoff.test.mjs
+
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const chemin = fileURLToPath(new URL(
+  '../../../web/js/core/reconnect-pure.js', import.meta.url));
+let P;
+try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+
+let n = 0; let echecs = 0;
+function cas(nom, f) {
+  n += 1;
+  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+}
+
+cas('no response (connection refused, network): unavailable', () => {
+  assert.equal(P.unavailable(0, null), true);
+});
+
+cas('proxy without Odea behind it (502, 503, 504 with empty body): unavailable', () => {
+  for (const s of [502, 503, 504]) assert.equal(P.unavailable(s, null), true, String(s));
+  assert.equal(P.unavailable(502, {}), true);
+});
+
+cas('an error from Odea itself is not treated as unavailability', () => {
+  // 503 from Odea: invalid manifest, database down — it did answer.
+  assert.equal(P.unavailable(503, { error: 'manifeste_invalide', why: '…' }), false);
+  assert.equal(P.unavailable(504, { error: 'poste_lent' }), false);
+});
+
+cas('ordinary responses: available', () => {
+  for (const s of [200, 204, 400, 401, 403, 404, 409, 410, 422, 500]) {
+    assert.equal(P.unavailable(s, null), false, String(s));
+  }
+});
+
+cas('probes: increasingly spaced, capped at 5 s', () => {
+  const d = [0, 1, 2, 3, 4, 5, 20, 1000].map(P.probeDelay);
+  assert.equal(d[0], 1000);
+  for (let i = 1; i < d.length; i++) assert.ok(d[i] >= d[i - 1], `croissant en ${i}`);
+  assert.equal(d[d.length - 1], 5000);
+  assert.ok(d.every((x) => x <= 5000));
+});
+
+cas('banner: restarting behind the proxy, unreachable otherwise', () => {
+  assert.equal(P.bannerText(502), 'Odea redémarre, reconnexion…');
+  assert.equal(P.bannerText(503), 'Odea redémarre, reconnexion…');
+  assert.match(P.bannerText(0), /reconnexion…$/);
+  assert.notEqual(P.bannerText(0), P.bannerText(502));
+});
+
+cas('action on 502/503: not sent, retry after the banner', () => {
+  for (const s of [502, 503]) {
+    const b = P.actionFailure(s);
+    assert.equal(b.error, 'agora_indisponible');
+    assert.match(b.why, /n’est pas parti/);
+    assert.match(b.what_to_do, /bandeau/);
+  }
+});
+
+cas('action with no response or 504: may have been received, check before resending', () => {
+  for (const s of [0, 504]) {
+    const b = P.actionFailure(s);
+    assert.equal(b.error, 'agora_indisponible');
+    assert.match(b.why, /peut-être/);
+    assert.match(b.what_to_do, /vérifier/i);
+  }
+});
+
+console.log(`${n - echecs}/${n} cas`);
+process.exit(echecs ? 1 : 0);

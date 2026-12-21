@@ -20,7 +20,7 @@ const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
 let R; let T;
 try {
   R = await import(STATIC + 'js/network-pure.js');
-  T = await import(STATIC + 'js/tints-pure.js');
+  T = await import(STATIC + 'js/core/tints-pure.js');
 } catch (e) { console.error(`FAILURE: ${e.message}`); process.exit(1); }
 
 const SCENE = sceneSource();   // the scene and the modules cut out of it

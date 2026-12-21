@@ -5,8 +5,8 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
-import { clear, h } from './core.js';
-import { openDialog } from './dialog.js';
+import { clear, h } from './core/core.js';
+import { openDialog } from './core/dialog.js';
 import { leaveQuestion } from './decks-pure.js';
 import { tp } from './i18n/i18n-pure.js';
 

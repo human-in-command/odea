@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $ } from './core.js';
+import { $ } from './core/core.js';
 import { DA, vault } from './network-style.js';
 import { getNetworkLayers, threadLiveliness } from './network-view-state.js';
 import { LINK_OP, colorsHuman, colorsThread, paletteScene } from './network-palette.js';

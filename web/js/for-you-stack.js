@@ -7,7 +7,7 @@
  * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` modules.
  */
 
-import { $, $$, api, sessionAddress, clear, h, navigate, sessionStyle } from './core.js';
+import { $, $$, api, sessionAddress, clear, h, navigate, sessionStyle } from './core/core.js';
 import { refNodes, refPlainText, renderText } from './messages.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import {

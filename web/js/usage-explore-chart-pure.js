@@ -55,7 +55,7 @@
  */
 
 import { currentAppLanguage, translate } from './i18n/i18n-pure.js';
-import { formatHourMinute, formatShortDay, parisParts } from './formats-pure.js';
+import { formatHourMinute, formatShortDay, parisParts } from './core/formats-pure.js';
 import { compareRowDisplayLabel, measureFieldValue } from './usage-explore-pure.js';
 
 const EXPLORE_CHART_SLOTS = 6;

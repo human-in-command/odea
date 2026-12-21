@@ -8,17 +8,17 @@
  * Native ES module, no build tool; served as a closed list by `web/pwa/sw.js`.
  */
 
-import { $, $$, api, call, h, inResumption, navigate, reopenApi } from './core.js';
+import { $, $$, api, call, h, inResumption, navigate, reopenApi } from './core/core.js';
 import { appEl, busy, current, docRef, isPlatformAdmin, POLL_MS, setBadge,
   setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './state.js';
-import { registerPoll, unregisterPoll } from './poll.js';
-import { viewNeedsFastBeat } from './poll-pure.js';
-import { startSse, stopSse } from './sse.js';
-import { createGuard, POLL_DELAY_MS, pollZone, set } from './core-pure.js';
+import { registerPoll, unregisterPoll } from './core/poll.js';
+import { viewNeedsFastBeat } from './core/poll-pure.js';
+import { startSse, stopSse } from './core/sse.js';
+import { createGuard, POLL_DELAY_MS, pollZone, set } from './core/core-pure.js';
 import { startUp } from './startup-pure.js';
-import { canonicalPath, innerPath, pathFromHash, pathParts } from './paths-pure.js';
-import { isSameThreadPath } from './anchor-pure.js';
-import { parseGoPath, resolvedPath, resolvePath } from './refs-pure.js';
+import { canonicalPath, innerPath, pathFromHash, pathParts } from './core/paths-pure.js';
+import { isSameThreadPath } from './core/anchor-pure.js';
+import { parseGoPath, resolvedPath, resolvePath } from './core/refs-pure.js';
 import { armNotification, refreshForYou } from './for-you.js';
 import { openThread } from './thread-list.js';
 import { followThread, setHuman } from './thread.js';
@@ -26,8 +26,8 @@ import { refFromPath } from './documents-screen-pure.js';
 import { startPlans } from './plans.js';
 import { followRevisionActivity, startActivity } from './activity.js';
 import { startSuccessorAuto } from './auto-handoff.js';
-import { startContextFilter, syncContextFilterView } from './context-filter.js';
-import { startTelemetry } from './telemetry.js';
+import { startContextFilter, syncContextFilterView } from './core/context-filter.js';
+import { startTelemetry } from './core/telemetry.js';
 import { askMachines } from './machines.js';
 import { projectsTarget } from './repositories-pure.js';
 import { noMachine } from './first-day-pure.js';
