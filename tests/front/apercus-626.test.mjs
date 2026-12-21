@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const P = await import(fileURLToPath(new URL('../../web/js/attachments-pure.js', import.meta.url)));
+const P = await import(fileURLToPath(new URL('../../web/js/attachments/attachments-pure.js', import.meta.url)));
 const T = await import(fileURLToPath(new URL('../../web/js/decks-pure.js', import.meta.url)));
 
 test('les routes : l’aperçu, la vignette s/m/l, la page d’un PDF (en /api/v3, jamais /v2)', () => {

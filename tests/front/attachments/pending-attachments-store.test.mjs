@@ -4,15 +4,15 @@
 // (attachments.js) mutates that list; what is tested here is what it relies on.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/pieces-attente.test.mjs
+//   node --test tests/front/attachments/pending-attachments-store.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const P = await import(fileURLToPath(new URL('../../web/js/attachments-pure.js', import.meta.url)));
+const P = await import(fileURLToPath(new URL('../../../web/js/attachments/attachments-pure.js', import.meta.url)));
 
-test('un composer rebâti retrouve la même liste, dans l’ordre', () => {
+test('rebuilt composer finds the same list in order', () => {
   const store = P.pendingAttachments();
   const premier = store.of(418);
   premier.push({ fichier: { name: 'capture.png' }, nom: 'capture.png' });
@@ -22,7 +22,7 @@ test('un composer rebâti retrouve la même liste, dans l’ordre', () => {
   assert.deepEqual(rebâti.map((x) => x.nom), ['capture.png', 'notes.pdf']);
 });
 
-test('chaque fil attend de son côté', () => {
+test('each thread keeps its own pending list', () => {
   const store = P.pendingAttachments();
   store.of(1).push({ nom: 'a.png' });
   store.of(2).push({ nom: 'b.png' });
@@ -30,7 +30,7 @@ test('chaque fil attend de son côté', () => {
   assert.deepEqual(store.of(2).map((x) => x.nom), ['b.png']);
 });
 
-test('ce qui est retiré ou envoyé n’attend plus', () => {
+test('removed or sent entries are no longer pending', () => {
   const store = P.pendingAttachments();
   const enAttente = store.of(7);
   enAttente.push({ nom: 'a.png' }, { nom: 'b.png' }, { nom: 'c.png' });
@@ -39,7 +39,7 @@ test('ce qui est retiré ou envoyé n’attend plus', () => {
   assert.deepEqual(store.of(7).map((x) => x.nom), ['c.png']);
 });
 
-test('les entrées sont celles données, fichiers compris', () => {
+test('entries preserve the given objects including files', () => {
   const store = P.pendingAttachments();
   const fichier = { name: 'capture.png', type: 'image/png', size: 2048 };
   const entry = { fichier, nom: 'capture.png' };

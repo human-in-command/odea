@@ -8,7 +8,7 @@
 import { api, clear, errorBox, h, when } from './core/core.js';
 import { bindMenu, fillMenuItems } from './core/menu.js';
 import { authorName, renderInline, renderMermaid } from './messages/messages.js';
-import { imageFrame, fileCard, thumbnail } from './attachments.js';
+import { imageFrame, fileCard, thumbnail } from './attachments/attachments.js';
 import { blockChoices, statusClass, headerBody, isHeader, isSection, isLiveSection, documentImages, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, imageRank, headerTitle, keyStroke, fileOf, classifyDeckAttachment } from './decks-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions } from './decks-pure.js';

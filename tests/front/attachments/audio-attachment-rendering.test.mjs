@@ -6,23 +6,23 @@
 // test_audio_146.py.
 //
 // COMMAND (from the repository root):
-//   node tests/front/audio-146.test.mjs
+//   node tests/front/attachments/audio-attachment-rendering.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const chemin = fileURLToPath(new URL(
-  '../../web/js/attachments-pure.js', import.meta.url));
+const path = fileURLToPath(new URL(
+  '../../../web/js/attachments/attachments-pure.js', import.meta.url));
 let P;
-try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+try { P = await import(path); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
-let n = 0; let echecs = 0;
-function cas(nom, f) {
+let n = 0; let failures = 0;
+function cas(name, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { failures += 1; console.error(`FAIL: ${name}\n  ${e.message}`); }
 }
 
-cas('l’audio a ses types et ses extensions', () => {
+cas('audio has its types and extensions', () => {
   assert.deepEqual(P.TYPES['audio/mpeg'], ['mp3']);
   assert.deepEqual(P.TYPES['audio/wav'], ['wav']);
   assert.deepEqual(P.TYPES['audio/mp4'], ['m4a', 'm4b']);
@@ -30,7 +30,7 @@ cas('l’audio a ses types et ses extensions', () => {
   assert.deepEqual(P.TYPES['audio/flac'], ['flac']);
 });
 
-cas('le rendu d’une pièce audio : un lecteur, pas d’aperçu', () => {
+cas('audio attachment rendering: player, no preview requested', () => {
   for (const type of ['audio/mpeg', 'audio/wav', 'audio/mp4', 'audio/ogg', 'audio/flac']) {
     assert.equal(P.rendered({ type }), 'audio', type);
     assert.equal(P.lineKind({ type }), 'audio', type);
@@ -40,7 +40,7 @@ cas('le rendu d’une pièce audio : un lecteur, pas d’aperçu', () => {
   assert.equal(P.rendered({ type: P.GENERIC }), 'fichier');
 });
 
-cas('le genre d’un fichier en attente d’envoi', () => {
+cas('pending file kind', () => {
   assert.equal(P.fileKind({ name: 'voix.mp3', type: 'audio/mpeg' }), 'audio');
   assert.equal(P.fileKind({ name: 'voix.mp3', type: '' }), 'audio');
   assert.equal(P.fileKind({ name: 'enregistrement.m4a', type: 'audio/mp4' }), 'audio');
@@ -53,7 +53,7 @@ cas('le genre d’un fichier en attente d’envoi', () => {
   assert.equal(P.fileKind({ name: 'note.txt', type: '' }), 'texte');
 });
 
-cas('le type court d’un audio', () => {
+cas('short type label for audio', () => {
   assert.equal(P.brief('audio/mpeg'), 'audio MP3');
   assert.equal(P.brief('audio/mp4'), 'audio M4A');
   assert.equal(P.brief('audio/ogg'), 'audio OGG');
@@ -61,19 +61,19 @@ cas('le type court d’un audio', () => {
   assert.equal(P.brief('audio/x-aac'), 'audio/x-aac');
 });
 
-cas('le libellé d’une pièce audio', () => {
+cas('audio attachment label', () => {
   assert.equal(P.label({ name: 'voix.mp3', size: 503_085, type: 'audio/mpeg' }),
     'voix.mp3 · 491 Ko · audio MP3');
 });
 
-cas('la ligne du fil dit « audio »', () => {
+cas('thread line says audio', () => {
   assert.equal(P.lineHead([{ type: 'audio/mpeg' }]), '1 audio');
   assert.equal(P.lineHead([{ type: 'audio/mpeg' }, { type: 'audio/ogg' }]), '2 audios');
   assert.equal(P.lineLabel([{ name: 'a.mp3', type: 'audio/mpeg' },
     { name: 'b.opus', type: 'audio/ogg' }]), '2 audios : a.mp3, b.opus');
 });
 
-cas('le porteur lu dit « Audio : … »', () => {
+cas('parsed carrier says "Audio : …"', () => {
   const texte = '1 pièce jointe : voix.mp3 (491 Ko, audio/mpeg) — `odea piece 906 834`';
   assert.equal(P.readCarrier(texte).type, 'audio/mpeg');
   assert.equal(P.carrierSummary(texte), 'Audio : voix.mp3 (491 Ko)');
@@ -83,17 +83,17 @@ cas('le porteur lu dit « Audio : … »', () => {
     'Vidéo : clip.mp4 (3,2 Mo)');
 });
 
-cas('la route du jeton de lecture est la même que la vidéo', () => {
+cas('playback token route matches video', () => {
   assert.equal(P.tokenPath(906, 834), '/api/v3/threads/906/attachments/834/token');
   assert.equal(P.attachmentPath(906, 834), '/api/v3/threads/906/attachments/834');
 });
 
-cas('un audio joint se groupe comme les autres pièces', () => {
+cas('attached audio groups like other attachments', () => {
   const m = (id, type) => ({ id, kind: 'message', attachment: { id, type, name: 'v.mp3', size: 10 },
     thread_id: 1, created_at: '2026-11-03T18:00:00Z', author: { handle: 'a', session_id: 1 } });
   assert.equal(P.singleAttachment(m(1, 'audio/mpeg')), true);
   assert.equal(P.continuationOf(m(1, 'audio/mpeg'), m(2, 'audio/ogg')), true);
 });
 
-console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+console.log(`${n - failures}/${n} cases`);
+process.exit(failures ? 1 : 0);
