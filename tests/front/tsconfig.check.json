@@ -179,7 +179,7 @@
     "../../web/js/plan-metering-ribbon-pure.js",
     "../../web/js/question-bubble-pure.js",
     "../../web/js/quota-forecast-pure.js",
-    "../../web/js/readers-pure.js",
+    "../../web/js/readers/readers-pure.js",
     "../../web/js/repositories-pure.js",
     "../../web/js/ribbon-card-pure.js",
     "../../web/js/session-actions-pure.js",

@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const staticDir = new URL('../../web/js/', import.meta.url);
-const readersPure = await import(fileURLToPath(new URL('readers-pure.js', staticDir)));
-const readersSrc = fs.readFileSync(new URL('readers.js', staticDir), 'utf8');
+const readersPure = await import(fileURLToPath(new URL('readers/readers-pure.js', staticDir)));
+const readersSrc = fs.readFileSync(new URL('readers/readers.js', staticDir), 'utf8');
 const decksScreenSrc = deckScreenSource()   // the screen and the factories cut out of it;
 const decksMarginSrc = fs.readFileSync(new URL('decks-margin.js', staticDir), 'utf8');
 
