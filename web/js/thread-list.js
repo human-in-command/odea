@@ -18,7 +18,7 @@ import { isHidden, fileUnderAnnouncement } from './one-to-one-thread-pure.js';
 import { classifyThreads, brandOf } from './thread-sections-pure.js';
 import { missedTick } from './core/core-pure.js';
 import { t as tr } from './i18n/i18n.js';
-import { listClock } from './wakeups-display.js';
+import { listClock } from './wakeups/wakeups-display.js';
 import { threadHasWorking, threadHasBackgroundJob, threadBackgroundJobState, setKnownThreads } from './activity/activity.js';
 import { backgroundJobLabel, threadBackgroundJobInfo } from './activity/activity-pure.js';
 import { currentSpaces } from './core/context-filter.js';

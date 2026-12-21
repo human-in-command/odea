@@ -14,8 +14,8 @@ import {
   doSessionName, statePill, statePoint, textPresence, THREAD_STATE, toolName, when,
 } from './core/core.js';
 import { measuresText } from './participants.js';
-import { networkWakeupPictogram } from './wakeups-display.js';
-import { wakeupTip } from './wakeups-display-pure.js';
+import { networkWakeupPictogram } from './wakeups/wakeups-display.js';
+import { wakeupTip } from './wakeups/wakeups-display-pure.js';
 import { blockedText } from './core/core-pure.js';
 import { hasActiveSharing, sharedThreadsList, teamLabel, who } from './share-pure.js';
 import { cockpitHandleSummary, selectCockpitTab, toggleCockpit, writeCockpitTab } from './network-cockpit-pure.js';

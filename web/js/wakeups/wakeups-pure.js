@@ -6,12 +6,12 @@
  * thread.
  *
  * Pure logic (neither DOM nor network; imports only the translation, `tp` / `tn` of
- * i18n-pure.js): unit tests in tests/front/reveils.test.mjs. Times arrive already readable
+ * i18n-pure.js): unit tests in tests/front/wakeups/wakeup-delivery-and-card.test.mjs. Times arrive already readable
  * from the server (`prochain`, `cadence`: Paris time).
  */
 
-import { tn, tp } from './i18n/i18n-pure.js';
-import { parisParts } from './core/formats-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
+import { parisParts } from '../core/formats-pure.js';
 
 /**
  * "delivered to 2 sessions · received by 1" / "nobody listening": whom an occurrence was
