@@ -88,6 +88,6 @@
     "tool-sheet.js": 134,
     "viewer/viewer-deck-pane.js": 220,
     "viewer/viewer.js": 379,
-    "wakeups-ui.js": 353
+    "wakeups/wakeups-ui.js": 353
   }
 }

@@ -4,43 +4,43 @@
 // sheet re-reads the thread (odea:change).
 //
 // COMMAND (from the repository root):
-//   node tests/front/reveils.test.mjs
+//   node tests/front/wakeups/wakeup-delivery-and-card.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
+const dossier = '../../../web/js/';
 let P; let C;
 try {
-  P = await import(fileURLToPath(new URL(dossier + 'wakeups-pure.js', import.meta.url)));
+  P = await import(fileURLToPath(new URL(dossier + 'wakeups/wakeups-pure.js', import.meta.url)));
   C = await import(fileURLToPath(new URL(dossier + 'core/change-pure.js', import.meta.url)));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+} catch (e) { console.error(`FAILURE: ${e.message}`); process.exit(1); }
 
-let n = 0; let echecs = 0;
-function cas(nom, f) {
+let n = 0; let failures = 0;
+function cas(name, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { failures += 1; console.error(`FAILURE: ${name}\n  ${e.message}`); }
 }
 
 const occ = (livre, recu) => ({ kind: 'system', event: 'wake', wakeup: { livre_a: livre, recu_par: recu } });
 
-cas('une occurrence dit à combien de sessions elle a été livrée, et reçue', () => {
+cas('an occurrence states how many sessions it was delivered to, and received by', () => {
   assert.equal(P.delivery(occ(2, 1)), 'livré à 2 sessions · reçu par 1');
   assert.equal(P.delivery(occ(1, 1)), 'livré à 1 session · reçu par 1');
   assert.equal(P.delivery(occ(2, null)), 'livré à 2 sessions');
 });
 
-cas('une occurrence qui n’a réveillé personne le dit', () => {
+cas('an occurrence that woke nobody says so', () => {
   assert.equal(P.delivery(occ(0, 0)), "personne à l'écoute");
 });
 
-cas('pas une occurrence : rien', () => {
+cas('not an occurrence: nothing', () => {
   assert.equal(P.delivery({ kind: 'system', event: 'wake' }), null);
   assert.equal(P.delivery({ kind: 'message' }), null);
   assert.equal(P.delivery(null), null);
 });
 
-cas('la ligne du fil ajoute « reçu par K » quand elle a été livrée', () => {
+cas('the thread line adds "received by K" when it was delivered', () => {
   assert.equal(P.receivedBy(occ(2, 1)), 'reçu par 1');
   assert.equal(P.receivedBy(occ(2, 0)), 'reçu par 0');
   assert.equal(P.receivedBy(occ(0, 0)), null);
@@ -52,31 +52,31 @@ const r = { number: 1, body: 'regarder le run', next_label: '20:40',
   cadence: 'toutes les 20 min, de 20:20 à 23:00 (9 occurrences au plus)', times: 2,
   set_by: 'forge@host', set_by_session: 'k3' };
 
-cas('la ligne d’un réveil actif : prochaine échéance, cadence, fois', () => {
+cas('the line of an active wake-up: next deadline, cadence, times', () => {
   assert.equal(P.wakeupLine(r),
     'prochain 20:40 · toutes les 20 min, de 20:20 à 23:00 (9 occurrences au plus) · 2 fois');
   assert.equal(P.wakeupLine({ ...r, times: 0 }),
     'prochain 20:40 · toutes les 20 min, de 20:20 à 23:00 (9 occurrences au plus)');
 });
 
-cas('qui l’a posé', () => {
+cas('who set it', () => {
   assert.equal(P.setBy(r), 'posé par forge@host #k3');
   assert.equal(P.setBy({ ...r, set_by_session: null }), 'posé par forge@host');
   assert.equal(P.setBy({ ...r, set_by: null }), '');
 });
 
-cas('l’empreinte change avec ce qui s’affiche, pas sans', () => {
+cas('the signature changes with what is displayed, not without it', () => {
   assert.equal(P.wakeupsSig([r]), P.wakeupsSig([{ ...r, fin_a: 'autre' }]));
   assert.notEqual(P.wakeupsSig([r]), P.wakeupsSig([{ ...r, next_label: '21:00' }]));
   assert.notEqual(P.wakeupsSig([r]), P.wakeupsSig([]));
   assert.equal(P.wakeupsSig(undefined), P.wakeupsSig([]));
 });
 
-cas('retirer un réveil depuis la fiche : ce fil et la colonne des fils se relisent', () => {
+cas('removing a wake-up from the sheet: this thread and the thread list re-read', () => {
   const x = C.actionScope('DELETE', '/api/v3/ui/threads/88/wakeups/3');
   assert.ok(x);
   assert.deepEqual([x.fils, x.fil, x.pourtoi, x.sessions], [true, 88, false, false]);
 });
 
-console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+console.log(`${n - failures}/${n} cases`);
+process.exit(failures ? 1 : 0);

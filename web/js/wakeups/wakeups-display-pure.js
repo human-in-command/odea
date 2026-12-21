@@ -42,7 +42,7 @@
  */
 
 import { parisOf } from './wakeups-pure.js';
-import { tp } from './i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 
 /**
  * The instant of a server date (ISO UTC), in ms; Infinity if missing or unreadable.
