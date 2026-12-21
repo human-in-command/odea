@@ -1,9 +1,10 @@
 // Package internal_test contains the Go architecture gate: a ratchet over
 // hexagonal import boundaries, direct SQL calls in httpapi handlers, ports
 // type assertions in app services, untyped map[string]any occurrences in
-// httpapi handlers, regexp compilation calls in server/internal, production
-// file sizes, function lengths, French identifiers, and legacy parity
-// filenames, checked against architecture_baseline.json.
+// httpapi handlers and connector code, pyjson usages in connector code,
+// regexp compilation calls in server/internal, production file sizes,
+// function lengths, French identifiers, and legacy parity filenames,
+// checked against architecture_baseline.json.
 package internal_test
 
 import (
@@ -60,6 +61,10 @@ type baseline struct {
 	HTTPAPISQLTotal               int                       `json:"httpapi_sql_total"`
 	HTTPAPIUntypedMaps            map[string]int            `json:"httpapi_untyped_maps"`
 	HTTPAPIUntypedMapsTotal       int                       `json:"httpapi_untyped_maps_total"`
+	ConnectorPyjsonUses           map[string]int            `json:"connector_pyjson_uses"`
+	ConnectorPyjsonTotal          int                       `json:"connector_pyjson_total"`
+	ConnectorUntypedMaps          map[string]int            `json:"connector_untyped_maps"`
+	ConnectorUntypedMapsTotal     int                       `json:"connector_untyped_maps_total"`
 	ServerRegexpCalls             map[string]int            `json:"server_regexp_calls"`
 	ServerRegexpTotal             int                       `json:"server_regexp_total"`
 	AppPortsAssertions            map[string]int            `json:"app_ports_assertions"`
@@ -373,6 +378,27 @@ func countUntypedMaps(file *ast.File) int {
 	return count
 }
 
+// countPyjsonUses counts selector expressions referencing the
+// odea/connector/internal/pyjson package, honouring import aliases.
+func countPyjsonUses(file *ast.File) int {
+	pyjsonNames := localNamesFor(file, "odea/connector/internal/pyjson")
+	if len(pyjsonNames) == 0 {
+		return 0
+	}
+	count := 0
+	ast.Inspect(file, func(node ast.Node) bool {
+		expr, ok := node.(ast.Expr)
+		if !ok {
+			return true
+		}
+		if ident, _, ok := selectorIdent(expr); ok && pyjsonNames[ident.Name] {
+			count++
+		}
+		return true
+	})
+	return count
+}
+
 // countRegexpCompiles counts regexp compilation calls (Compile, MustCompile,
 // CompilePOSIX, MustCompilePOSIX) on the regexp package, honouring import
 // aliases. Comments and string literals never reach the AST and are ignored;
@@ -441,6 +467,8 @@ func checkArchitecture(root string, base baseline) []string {
 	}
 	httpapiTotal := 0
 	httpapiUntypedMapsTotal := 0
+	connectorPyjsonTotal := 0
+	connectorUntypedMapsTotal := 0
 	serverRegexpTotal := 0
 	appTotal := 0
 	frenchTotal := 0
@@ -573,6 +601,26 @@ func checkArchitecture(root string, base baseline) []string {
 				"define a typed Go struct for the JSON payload or response",
 				"AGENT_GUIDES/axioms.md#the-code and AGENT_GUIDES/api-contract.md")...)
 		}
+		if strings.HasPrefix(relative, "connector/") {
+			if !strings.HasPrefix(relative, "connector/internal/pyjson/") {
+				pyjsonUses := countPyjsonUses(file)
+				connectorPyjsonTotal += pyjsonUses
+				pyjsonAllowed, pyjsonKnown := base.ConnectorPyjsonUses[relative]
+				failures = append(failures, checkRatchetCount(relative, pyjsonUses, pyjsonAllowed, pyjsonKnown,
+					"new connector file", "pyjson reference(s)",
+					"connector/ must use typed Go structs instead of pyjson",
+					"replace pyjson usage with typed Go structs",
+					"AGENT_GUIDES/axioms.md#the-code")...)
+			}
+			untypedMaps := countUntypedMaps(file)
+			connectorUntypedMapsTotal += untypedMaps
+			mapAllowed, mapKnown := base.ConnectorUntypedMaps[relative]
+			failures = append(failures, checkRatchetCount(relative, untypedMaps, mapAllowed, mapKnown,
+				"new connector file", "untyped map[string]any",
+				"connector/ must use typed Go structs instead of map[string]any",
+				"define a typed Go struct or json.RawMessage for genuinely free-form JSON",
+				"AGENT_GUIDES/axioms.md#the-code")...)
+		}
 		if strings.HasPrefix(relative, "server/internal/") {
 			current := countRegexpCompiles(file)
 			serverRegexpTotal += current
@@ -605,6 +653,22 @@ func checkArchitecture(root string, base baseline) []string {
 			fmt.Sprintf("server/internal/adapters/httpapi/: %d untyped map[string]any exceeds baseline total %d", httpapiUntypedMapsTotal, base.HTTPAPIUntypedMapsTotal),
 			"adapters/httpapi/ untyped maps must not exceed the frozen total",
 			"replace map[string]any with typed Go structs",
+			"AGENT_GUIDES/axioms.md#the-code",
+		))
+	}
+	if connectorPyjsonTotal > base.ConnectorPyjsonTotal {
+		failures = append(failures, formatArchFailure(
+			fmt.Sprintf("connector/: %d pyjson reference(s) exceeds baseline total %d", connectorPyjsonTotal, base.ConnectorPyjsonTotal),
+			"connector/ pyjson references must not exceed the frozen total",
+			"replace pyjson usage with typed Go structs",
+			"AGENT_GUIDES/axioms.md#the-code",
+		))
+	}
+	if connectorUntypedMapsTotal > base.ConnectorUntypedMapsTotal {
+		failures = append(failures, formatArchFailure(
+			fmt.Sprintf("connector/: %d untyped map[string]any exceeds baseline total %d", connectorUntypedMapsTotal, base.ConnectorUntypedMapsTotal),
+			"connector/ untyped maps must not exceed the frozen total",
+			"replace map[string]any with typed Go structs or json.RawMessage",
 			"AGENT_GUIDES/axioms.md#the-code",
 		))
 	}
@@ -754,6 +818,69 @@ func TestServerRegexpRatchet(t *testing.T) {
 				"server/internal/ must not compile new regular expressions",
 				"replace regexp matching with structured parsing or a closed enum",
 				"AGENT_GUIDES/axioms.md#the-model")
+			if test.wantFail && len(failures) == 0 {
+				t.Fatalf("checkRatchetCount() passed, want failure")
+			}
+			if !test.wantFail && len(failures) > 0 {
+				t.Fatalf("checkRatchetCount() = %v, want pass", failures)
+			}
+		})
+	}
+}
+
+func TestCountPyjsonUses(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		src  string
+		want int
+	}{
+		{"type and call", "package p\n\nimport \"odea/connector/internal/pyjson\"\n\nfunc f(o *pyjson.Object) *pyjson.Object { return pyjson.New() }\n", 3},
+		{"import alias", "package p\n\nimport pj \"odea/connector/internal/pyjson\"\n\nvar o = pj.New()\n", 1},
+		{"chained selector", "package p\n\nimport \"odea/connector/internal/pyjson\"\n\nvar v = pyjson.New().Get(\"k\")\n", 1},
+		{"other package named pyjson", "package p\n\nimport \"example.com/other/pyjson\"\n\nvar v = pyjson.New()\n", 0},
+		{"local var named pyjson", "package p\n\ntype s struct{ New func() }\n\nfunc f(pyjson s) { pyjson.New() }\n", 0},
+		{"comment only", "package p\n\n// var o *pyjson.Object\n", 0},
+		{"string literal only", "package p\n\nvar s = \"pyjson.New()\"\n", 0},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			if got := countPyjsonUses(parseSnippet(t, test.src)); got != test.want {
+				t.Fatalf("countPyjsonUses() = %d, want %d", got, test.want)
+			}
+		})
+	}
+}
+
+func TestConnectorPyjsonRatchet(t *testing.T) {
+	t.Parallel()
+	const src = "package p\n\nimport \"odea/connector/internal/pyjson\"\n\nvar o = pyjson.New()\n"
+	const none = "package p\n\nvar a = 1\n"
+	relative := "connector/internal/connector/config.go"
+
+	failureCases := []struct {
+		name     string
+		base     baseline
+		src      string
+		wantFail bool
+	}{
+		{"decrease with lowered ceiling passes", baseline{ConnectorPyjsonUses: map[string]int{relative: 1}}, src, false},
+		{"decrease without lowering ceiling fails", baseline{ConnectorPyjsonUses: map[string]int{relative: 5}}, src, true},
+		{"increase fails", baseline{ConnectorPyjsonUses: map[string]int{relative: 0}}, src, true},
+		{"new file with one pyjson use fails", baseline{}, src, true},
+		{"new file at zero passes", baseline{}, none, false},
+	}
+	for _, test := range failureCases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			current := countPyjsonUses(parseSnippet(t, test.src))
+			allowed, known := test.base.ConnectorPyjsonUses[relative]
+			failures := checkRatchetCount(relative, current, allowed, known,
+				"new connector file", "pyjson reference(s)",
+				"connector/ must use typed Go structs instead of pyjson",
+				"replace pyjson usage with typed Go structs",
+				"AGENT_GUIDES/axioms.md#the-code")
 			if test.wantFail && len(failures) == 0 {
 				t.Fatalf("checkRatchetCount() passed, want failure")
 			}
