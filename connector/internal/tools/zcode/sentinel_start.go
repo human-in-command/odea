@@ -26,7 +26,7 @@ func Start(cfg SentinelConfig) (*Client, error) {
 		cfg.Journal = func(string) {}
 	}
 	c := &Client{cfg: cfg, calls: map[string]chan rpcEnvelope{},
-		evReveil: make(chan struct{}, 1), done: make(chan struct{})}
+		evWake: make(chan struct{}, 1), done: make(chan struct{})}
 	// the embedded app (ZCode.exe, /opt/ZCode/zcode) takes its CLI script as first
 	// argument — cliLine.
 	argv := cliLine(cfg.Binary, scriptCLI(cfg.Binary), runtime.GOOS)
@@ -142,7 +142,7 @@ func Plug(cfg SentinelConfig, address string, cut func()) (*Client, relayBanner,
 		cfg.Journal = func(string) {}
 	}
 	c := &Client{cfg: cfg, stdin: conn, calls: map[string]chan rpcEnvelope{},
-		evReveil: make(chan struct{}, 1), done: make(chan struct{}),
+		evWake: make(chan struct{}, 1), done: make(chan struct{}),
 		relay: true, kill: cut, errFile: cfg.ErrorsFile, pid: b.Engine.PID}
 	endOutput, endError := make(chan struct{}), make(chan struct{})
 	go func() { c.read(l); close(endOutput) }()

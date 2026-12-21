@@ -106,6 +106,19 @@ func reportShimIncident(m contract.Machine, inc incidents.Incident) {
 	_ = shim.SendSignal(m, "incident", sig, 500*time.Millisecond, false)
 }
 
+type shimArgcDetails struct {
+	Argc int `json:"argc"`
+}
+
+type shimEventDetails struct {
+	Event string `json:"event"`
+}
+
+type shimExitCodeDetails struct {
+	Event    string `json:"event"`
+	ExitCode int    `json:"exit_code"`
+}
+
 func runShim(m contract.Machine, argv []string, entry io.Reader, output, errs io.Writer) (code int) {
 	defer func() {
 		if r := recover(); r != nil { // never block: neither the session nor the tool
@@ -138,7 +151,7 @@ func runShim(m contract.Machine, argv []string, entry io.Reader, output, errs io
 			Kind:     incidents.KindShimError,
 			Severity: incidents.SeverityWarning,
 			Message:  fmt.Sprintf("invalid shim invocation arguments: %v", argv),
-			Details:  map[string]any{"argc": len(argv)},
+			Details:  incidents.MarshalDetails(shimArgcDetails{Argc: len(argv)}),
 		})
 		return grammar.OK
 	}
@@ -153,7 +166,7 @@ func runShim(m contract.Machine, argv []string, entry io.Reader, output, errs io
 			Severity: incidents.SeverityWarning,
 			Tool:     argv[0],
 			Message:  fmt.Sprintf("unknown shim event %q for tool %q", argv[1], argv[0]),
-			Details:  map[string]any{"event": argv[1]},
+			Details:  incidents.MarshalDetails(shimEventDetails{Event: argv[1]}),
 		})
 		return grammar.OK
 	}
@@ -165,7 +178,7 @@ func runShim(m contract.Machine, argv []string, entry io.Reader, output, errs io
 			Severity: incidents.SeverityError,
 			Tool:     argv[0],
 			Message:  fmt.Sprintf("shim %s %s attempted exit code 2 (clamped to 0)", argv[0], argv[1]),
-			Details:  map[string]any{"event": argv[1], "exit_code": code},
+			Details:  incidents.MarshalDetails(shimExitCodeDetails{Event: argv[1], ExitCode: code}),
 		})
 		return grammar.OK
 	}
@@ -175,7 +188,7 @@ func runShim(m contract.Machine, argv []string, entry io.Reader, output, errs io
 			Severity: incidents.SeverityError,
 			Tool:     argv[0],
 			Message:  fmt.Sprintf("shim %s %s returned exit code %d", argv[0], argv[1], code),
-			Details:  map[string]any{"event": argv[1], "exit_code": code},
+			Details:  incidents.MarshalDetails(shimExitCodeDetails{Event: argv[1], ExitCode: code}),
 		})
 	}
 	return code

@@ -29,8 +29,8 @@ import (
 // becomes `/C:/…` (rendered `file:///C:/…`), a UNC `\\host\share` puts the host as
 // authority (`file://host/share/…`); other OSes: unchanged. Pure: tested on a table
 // of paths from Linux.
-func baseURI(osNom, base string) string {
-	if osNom != "windows" {
+func baseURI(osName, base string) string {
+	if osName != "windows" {
 		return (&url.URL{Scheme: "file", Path: base}).String()
 	}
 	base = strings.ReplaceAll(base, `\`, "/")

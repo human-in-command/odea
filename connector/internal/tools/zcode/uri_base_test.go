@@ -14,10 +14,10 @@ import (
 
 func TestBaseURI(t *testing.T) {
 	cases := []struct {
-		name  string
-		osNom string
-		path  string
-		want  string
+		name   string
+		osName string
+		path   string
+		want   string
 	}{
 		{"lecteur Windows", "windows", `C:\Users\emma\.zcode\cli\db\db.sqlite`,
 			"file:///C:/Users/emma/.zcode/cli/db/db.sqlite"},
@@ -33,7 +33,7 @@ func TestBaseURI(t *testing.T) {
 			"file:///Users/emma/.zcode/cli/db/db.sqlite"},
 	}
 	for _, c := range cases {
-		if seen := baseURI(c.osNom, c.path); seen != c.want {
+		if seen := baseURI(c.osName, c.path); seen != c.want {
 			t.Errorf("%s : %q, veut %q", c.name, seen, c.want)
 		}
 	}

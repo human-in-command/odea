@@ -37,15 +37,28 @@ const (
 
 // Incident describes a single connector or hook incident to report to Odea.
 type Incident struct {
-	Kind        string         `json:"kind"`
-	Severity    string         `json:"severity,omitempty"`
-	SessionCode string         `json:"session_code,omitempty"`
-	Agent       string         `json:"agent,omitempty"`
-	Machine     string         `json:"machine,omitempty"`
-	Tool        string         `json:"tool,omitempty"`
-	Message     string         `json:"message"`
-	Details     map[string]any `json:"details,omitempty"`
-	OccurredAt  string         `json:"occurred_at,omitempty"`
+	Kind        string          `json:"kind"`
+	Severity    string          `json:"severity,omitempty"`
+	SessionCode string          `json:"session_code,omitempty"`
+	Agent       string          `json:"agent,omitempty"`
+	Machine     string          `json:"machine,omitempty"`
+	Tool        string          `json:"tool,omitempty"`
+	Message     string          `json:"message"`
+	Details     json.RawMessage `json:"details,omitempty"`
+	OccurredAt  string          `json:"occurred_at,omitempty"`
+}
+
+// MarshalDetails encodes a typed incident details struct to JSON for Incident.Details.
+// Returns nil when v is nil or marshaling fails so best-effort reporting never fails.
+func MarshalDetails(v any) json.RawMessage {
+	if v == nil {
+		return nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	return b
 }
 
 // Reporter sends best-effort incident reports to the Odea server.

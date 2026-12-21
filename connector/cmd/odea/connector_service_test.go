@@ -147,8 +147,15 @@ func TestIncidentSignalHandlerSocketMap(t *testing.T) {
 		got.Agent != "agent@box-1" || got.Tool != "gemini" || got.Message != "shim failed" {
 		t.Fatalf("unexpected incident: %+v", got)
 	}
-	if got.Details["exit_code"] != float64(2) || got.Details["phase"] != "pre_tool" {
-		t.Fatalf("unexpected details: %+v", got.Details)
+	var gotDetails struct {
+		ExitCode float64 `json:"exit_code"`
+		Phase    string  `json:"phase"`
+	}
+	if err := json.Unmarshal(got.Details, &gotDetails); err != nil {
+		t.Fatalf("unmarshal details: %v", err)
+	}
+	if gotDetails.ExitCode != 2 || gotDetails.Phase != "pre_tool" {
+		t.Fatalf("unexpected details: %s", string(got.Details))
 	}
 }
 

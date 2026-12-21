@@ -410,10 +410,10 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 			Agent:    requested.Name,
 			Tool:     name,
 			Message:  fmt.Sprintf("spawn failed for %s: %v", name, err),
-			Details: map[string]any{
-				"action_id":  requested.Action,
-				"repository": requested.Repository,
-			},
+			Details: incidents.MarshalDetails(wakeFailureDetails{
+				ActionID:   requested.Action,
+				Repository: requested.Repository,
+			}),
 		})
 		if res, ok := errorStatus(err); ok {
 			return res, nil
@@ -430,6 +430,11 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 	res := result("done", detail)
 	res.Data = launchedData(launched)
 	return res, nil
+}
+
+type wakeFailureDetails struct {
+	ActionID   int64  `json:"action_id"`
+	Repository string `json:"repository"`
 }
 
 func runEffortAction(name string, o contract.Tool, p ActionParameters) (*ActionResult, error) {

@@ -238,7 +238,7 @@ func entitleProvider(keys map[string]bool, pid string) bool {
 // `auth-source` means OAuth; `manual` goes through the former form, already covered
 // above). A test of NAMES, never of values.
 func entitleOAuth(keys map[string]bool, pid string) bool {
-	if !keys[familyOf(pid).entreeAccessToken()] {
+	if !keys[familyOf(pid).accessTokenEntry()] {
 		return false
 	}
 	for _, shape := range zcodevault.IdentityShapes(pid) {

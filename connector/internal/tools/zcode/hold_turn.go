@@ -30,6 +30,10 @@ type emptyTurnErrorPayload struct {
 	} `json:"error"`
 }
 
+type emptyTurnDetails struct {
+	Event string `json:"event"`
+}
+
 // follow: route the turn ends to their senders.
 func (mt *heldEngine) follow() {
 	for ev := range mt.m.Events() {
@@ -57,7 +61,7 @@ func (mt *heldEngine) follow() {
 				SessionCode: ev.SessionID,
 				Tool:        "zcode",
 				Message:     msg,
-				Details:     map[string]any{"event": ev.Type},
+				Details:     incidents.MarshalDetails(emptyTurnDetails{Event: ev.Type}),
 			})
 			var p emptyTurnErrorPayload
 			p.Error.Message = msg
