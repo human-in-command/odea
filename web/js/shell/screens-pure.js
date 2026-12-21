@@ -67,7 +67,7 @@ export const SCREENS = [
     id: 'depots',
     route: 'projects',
     formerRoutes: ['depots', 'repositories'],
-    module: '../repositories.js',
+    module: '../projects/repositories.js',
     titleKey: 'nav.depots',
     ariaKey: 'nav.depots',
     nav: true,

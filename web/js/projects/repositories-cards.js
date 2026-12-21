@@ -6,8 +6,8 @@
  * Native ES module, no build tool; imported by repositories.js.
  */
 
-import { api, h } from './core/core.js';
-import { tn, tp } from './i18n/i18n-pure.js';
+import { api, h } from '../core/core.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import {
   formatMarkReason,
   formatPreflightIssue,
@@ -15,8 +15,8 @@ import {
   projectMachines,
   sheetlessId,
 } from './repositories-pure.js';
-import { repoLine, sectionIgnores, tagConnector } from './machines.js';
-import { trustedRoots } from './machines-pure.js';
+import { repoLine, sectionIgnores, tagConnector } from '../machines.js';
+import { trustedRoots } from '../machines-pure.js';
 import { formatDateShort, pill, renderHostChip } from './repositories-shared.js';
 
 /**

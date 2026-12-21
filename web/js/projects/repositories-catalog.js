@@ -6,8 +6,8 @@
  * Native ES module, no build tool; imported by repositories.js.
  */
 
-import { $, api, clear, h } from './core/core.js';
-import { tn, tp } from './i18n/i18n-pure.js';
+import { $, api, clear, h } from '../core/core.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import {
   FILTERS,
   cardHeading,
@@ -18,7 +18,7 @@ import {
   repoBadges,
   sheetlessId,
 } from './repositories-pure.js';
-import { repoSlot } from './machines-pure.js';
+import { repoSlot } from '../machines-pure.js';
 import {
   badgeLabel,
   pill,

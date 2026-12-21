@@ -29,7 +29,7 @@ import { startSuccessorAuto } from './auto-handoff.js';
 import { startContextFilter, syncContextFilterView } from './core/context-filter.js';
 import { startTelemetry } from './core/telemetry.js';
 import { askMachines } from './machines.js';
-import { projectsTarget } from './repositories-pure.js';
+import { projectsTarget } from './projects/repositories-pure.js';
 import { noMachine } from './shell/first-day-pure.js';
 import { setLanguageServer } from './i18n/i18n.js';
 import { tp } from './i18n/i18n-pure.js';

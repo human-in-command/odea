@@ -17,8 +17,8 @@ import {
 } from '../../web/js/core/context-filter-pure.js';
 
 const REPOS_JS = [
-  readFileSync(new URL('../../web/js/repositories.js', import.meta.url), 'utf8'),
-  readFileSync(new URL('../../web/js/repositories-catalog.js', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../web/js/projects/repositories.js', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../web/js/projects/repositories-catalog.js', import.meta.url), 'utf8'),
 ].join('\n');
 const FILTER_JS = readFileSync(new URL('../../web/js/core/context-filter.js', import.meta.url), 'utf8');
 const MACHINES_JS = [
@@ -91,7 +91,7 @@ test('Projects screen wires inline spaces manager, 409 space_in_use confirmation
 });
 
 test('Projects manager awaits the selector refresh before reloading, so a deleted active space never reaches the API', () => {
-  assert.match(REPOS_JS, /import \{ refreshSpaces \} from '\.\/core\/context-filter\.js';/);
+  assert.match(REPOS_JS, /import \{ refreshSpaces \} from '\.\.\/core\/context-filter\.js';/);
   assert.match(REPOS_JS, /const reloadAfterSpacesChange = async \(\) => \{\s*await refreshSpaces\(\);\s*await loadRepositories\(\);\s*\};/);
   // One refresh per mutation: the selector is the only subscriber to odea:spaces-changed.
   assert.doesNotMatch(REPOS_JS, /odea:spaces-changed/);

@@ -152,7 +152,7 @@ function loadDocuments(full, opts) {
 }
 
 function loadProjects(opts) {
-  return import('../repositories.js').then((m) => {
+  return import('../projects/repositories.js').then((m) => {
     const target = pendingProjectTarget;
     pendingProjectTarget = undefined;
     if (target !== undefined) m.askProject(target);

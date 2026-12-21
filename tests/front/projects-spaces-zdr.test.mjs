@@ -11,7 +11,7 @@ import {
   nextProjectSpaces,
 } from '../../web/js/core/context-filter-pure.js';
 
-const REPOS_JS = readFileSync(new URL('../../web/js/repositories.js', import.meta.url), 'utf8');
+const REPOS_JS = readFileSync(new URL('../../web/js/projects/repositories.js', import.meta.url), 'utf8');
 const REPOS_CSS = readFileSync(new URL('../../web/css/repositories.css', import.meta.url), 'utf8');
 const PURE_JS = readFileSync(new URL('../../web/js/core/context-filter-pure.js', import.meta.url), 'utf8');
 

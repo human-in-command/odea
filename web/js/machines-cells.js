@@ -19,7 +19,7 @@ import { tn, tp } from './i18n/i18n-pure.js';
 import { deprecatedMark, mergeCandidates, repoSlot, trustedRoots } from './machines-pure.js';
 import { toolConnectionStatus } from './machines-tools-pure.js';
 import { machineSessionsPath } from './sessions-pure.js';
-import { projectPath, sheetlessPath } from './repositories-pure.js';
+import { projectPath, sheetlessPath } from './projects/repositories-pure.js';
 import { filterItems, filterVisible, focusAfter, launchesElsewhere } from './machines-view-pure.js';
 import { bulkApprovePayload, focusAfterGroupBulk, PENDING_GROUPS_VISIBLE, pendingKindCounts,
   slicePendingGroups, summarizeBulkResult } from './machines-pending-pure.js';
