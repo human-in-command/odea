@@ -15,7 +15,6 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
@@ -32,9 +31,9 @@ const (
 // APICall: Odea's API with the machine's token; `session`: 0 for none.
 type APICall func(method, path string, body any, session int64) (any, error)
 
-// Signal: a hook shim signal (`start`, `off`…), (signal, peer pid) →
-// the response.
-type Signal func(signal any, pid int, aPID bool) (*pyjson.Object, error)
+// Signal: a hook shim signal (`start`, `off`…), (raw JSON signal, peer pid) →
+// the raw JSON response.
+type Signal func(signal json.RawMessage, pid int, aPID bool) ([]byte, error)
 
 // Service: what the handling of a command needs (formerly the fields of
 // `ServeurLocal`).
@@ -214,14 +213,6 @@ func (sv *Service) Identifier(pid int, aPID bool, hints map[string]string, expli
 		return local.Pick(asc, proc, sessions, sv.Tools, hints, explicit)
 	}
 	return id, err
-}
-
-func (sv *Service) rep(code int, output string, notes []string) *pyjson.Object {
-	n := make([]any, len(notes))
-	for i, x := range notes {
-		n[i] = x
-	}
-	return pyjson.O("v", sv.Grammar.Protocol, "code", code, "output", output, "notes", n)
 }
 
 // Hint follows `_indice`: what Odea says in routes, said again as a
@@ -417,16 +408,7 @@ func (sv *Service) handle(raw []byte, pid int, aPID bool, u *use) ([]byte, int) 
 		return sv.handlePing(), grammar.OK
 	}
 	if f, ok := sv.Signals[name]; ok && name != "" {
-		out := sv.signal(name, f, decodeHandleNumberOrString(r.Signal), pid, aPID)
-		b, err := encodeHandleJSON(out)
-		if err != nil {
-			return sv.repBytes(grammar.REFUSAL, "refusal connector_error: "+typeLabel(err)+" in the signal \""+name+"\"", nil), grammar.REFUSAL
-		}
-		var probe struct {
-			Code int `json:"code"`
-		}
-		_ = json.Unmarshal(b, &probe)
-		return b, probe.Code
+		return sv.signal(name, f, r.Signal, pid, aPID)
 	}
 	if g.Resolve(name) == "help" {
 		c, out := sv.handleHelp(r.Args)

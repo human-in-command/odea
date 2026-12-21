@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -17,7 +18,6 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/operations"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools"
 	"odea/connector/internal/update"
@@ -58,12 +58,9 @@ type stopSignalPayload struct {
 
 // stopPurpose: the version the "stop" signal is asked for ("" if absent):
 // the "for" key, otherwise the older "pour" one.
-func stopPurpose(sig any) string {
-	if sig == nil {
-		return ""
-	}
-	b, err := json.Marshal(sig)
-	if err != nil {
+func stopPurpose(sig json.RawMessage) string {
+	b := bytes.TrimSpace(sig)
+	if len(b) == 0 || b[0] != '{' {
 		return ""
 	}
 	var p stopSignalPayload
@@ -77,11 +74,11 @@ func stopPurpose(sig any) string {
 // shutdownSignal: the "stop" signal (its shape: {"for": "<version>"}; the
 // older "pour" key is still read, see stopPayload).
 func shutdownSignal(c *connector.Connector, log func(string)) operations.Signal {
-	return func(sig any, _ int, _ bool) (*pyjson.Object, error) {
+	return func(sig json.RawMessage, _ int, _ bool) ([]byte, error) {
 		purpose := stopPurpose(sig)
 		ok, reason := update.AcceptShutdown(version.Version, purpose)
 		if !ok {
-			return pyjson.O("code", grammar.REFUSAL, "output", "stop refused: "+reason), nil
+			return encodeSignalJSON(signalMessageReply{Code: grammar.REFUSAL, Output: "stop refused: " + reason})
 		}
 		log("shutdown requested via socket: " + reason)
 		go func() {
@@ -90,7 +87,7 @@ func shutdownSignal(c *connector.Connector, log func(string)) operations.Signal 
 				c.Stop()
 			}
 		}()
-		return pyjson.O("code", grammar.OK, "output", reason), nil
+		return encodeSignalJSON(signalMessageReply{Code: grammar.OK, Output: reason})
 	}
 }
 
@@ -174,12 +171,9 @@ type drainSignalPayload struct {
 // version, "hints": {…}} (the command's identification variables, as the
 // agent's commands send them). Outside a drain (bare signal, or a version
 // from before the payload): empty version, no clue.
-func drainSignal(sig any) (version string, hints map[string]string) {
-	if sig == nil {
-		return "", nil
-	}
-	b, err := json.Marshal(sig)
-	if err != nil {
+func drainSignal(sig json.RawMessage) (version string, hints map[string]string) {
+	b := bytes.TrimSpace(sig)
+	if len(b) == 0 || b[0] != '{' {
 		return "", nil
 	}
 	var p drainSignalPayload

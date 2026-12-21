@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -79,5 +80,33 @@ func TestHandleCountsCommandsAndNothingTyped(t *testing.T) {
 	}
 	if len(got) != 3 || got["projects-show"] != "error/unknown_session" || got[cmdusage.Unknown] != "error/usage" || got["whoami"] != "error/unknown_session" {
 		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestCountUnreadableRawJSON(t *testing.T) {
+	g, err := grammar.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent []cmdusage.Total
+	sv := &Service{
+		Machine: fakeMachine{},
+		Grammar: g,
+		API:     func(string, string, any, int64) (any, error) { return pyjson.O("sessions", []any{}), nil },
+		Usage: &cmdusage.Collector{Send: func(l []cmdusage.Total) error {
+			sent = append(sent, l...)
+			return nil
+		}},
+	}
+	rep, err := sv.CountUnreadable(json.RawMessage(`{"command":"unknown-cmd","hints":{"ODEA_SESSION_ID":"999"}}`), 0, false)
+	if err != nil {
+		t.Fatalf("CountUnreadable error: %v", err)
+	}
+	if string(rep) != `{"code":0,"output":"ok"}` {
+		t.Fatalf("CountUnreadable = %s, want {\"code\":0,\"output\":\"ok\"}", string(rep))
+	}
+	sv.Usage.Flush()
+	if len(sent) != 1 || sent[0].Command != cmdusage.Unknown || sent[0].Error != "usage" {
+		t.Fatalf("recorded usage = %+v", sent)
 	}
 }

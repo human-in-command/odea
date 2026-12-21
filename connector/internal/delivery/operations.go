@@ -2,6 +2,7 @@
 package delivery
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,7 +12,6 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -242,24 +242,38 @@ func (a *Welcome) startTyped(raw any, peerPID int, aPID bool) startReply {
 	}
 }
 
-// Start follows `Welcome.demarrer`: declares (or attaches) the session,
-// reads the welcome sheet, hands it over to the deliverer. Preserves the
-// *pyjson.Object socket boundary required by cmd/odea/connector_service.go.
-func (a *Welcome) Start(raw any, peerPID int, aPID bool) *pyjson.Object {
-	r := a.startTyped(raw, peerPID, aPID)
-	out := pyjson.O()
-	for _, f := range r.fields {
+type startEnv struct {
+	SessionID   string `json:"ODEA_SESSION_ID"`
+	SessionCode string `json:"ODEA_SESSION_CODE,omitempty"`
+}
+
+func encodeStartFields(fields []startField, envSessionID, envSessionCode string) json.RawMessage {
+	var buf bytes.Buffer
+	buf.WriteByte('{')
+	for i, f := range fields {
+		if i > 0 {
+			buf.WriteByte(',')
+		}
+		k, _ := encodeJSON(f.key)
+		buf.Write(k)
+		buf.WriteByte(':')
 		if f.key == "env" {
-			env := pyjson.O("ODEA_SESSION_ID", r.envSessionID)
-			if r.envSessionCode != "" {
-				env.Set("ODEA_SESSION_CODE", r.envSessionCode)
-			}
-			out.Set("env", env)
+			v, _ := encodeJSON(startEnv{SessionID: envSessionID, SessionCode: envSessionCode})
+			buf.Write(v)
 			continue
 		}
-		out.Set(f.key, f.val)
+		v, _ := encodeJSON(f.val)
+		buf.Write(v)
 	}
-	return out
+	buf.WriteByte('}')
+	return buf.Bytes()
+}
+
+// Start follows `Welcome.demarrer`: declares (or attaches) the session,
+// reads the welcome sheet, hands it over to the deliverer.
+func (a *Welcome) Start(raw any, peerPID int, aPID bool) json.RawMessage {
+	r := a.startTyped(raw, peerPID, aPID)
+	return encodeStartFields(r.fields, r.envSessionID, r.envSessionCode)
 }
 
 // Declare: `POST /api/v3/sessions` with the machine's token.

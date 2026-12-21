@@ -6,12 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 )
 
 type handleReply struct {
@@ -90,39 +90,166 @@ func formatHandleVersion(raw json.RawMessage) string {
 	return string(b)
 }
 
-func (sv *Service) signal(name string, f Signal, sig any, pid int, aPID bool) (out *pyjson.Object) {
+type signalExtraField struct {
+	key string
+	val json.RawMessage
+}
+
+type signalBaseReply struct {
+	V      int             `json:"v"`
+	Code   int             `json:"code"`
+	Output string          `json:"output"`
+	Notes  json.RawMessage `json:"notes"`
+}
+
+func (sv *Service) signal(name string, f Signal, sig json.RawMessage, pid int, aPID bool) (out []byte, code int) {
 	defer func() {
 		if r := recover(); r != nil {
 			sv.journal(fmt.Sprintf("signal %s: error %T", name, r))
-			out = sv.rep(grammar.REFUSAL, fmt.Sprintf("refusal connector_error: %T in the signal \"%s\"", r, name), nil)
+			out = sv.repBytes(grammar.REFUSAL, fmt.Sprintf("refusal connector_error: %T in the signal \"%s\"", r, name), nil)
+			code = grammar.REFUSAL
 		}
 	}()
-	r, err := f(sig, pid, aPID)
+	raw, err := f(sig, pid, aPID)
 	if err != nil {
 		sv.journal(fmt.Sprintf("signal %s: error %s", name, typeLabel(err)))
-		return sv.rep(grammar.REFUSAL, "refusal connector_error: "+typeLabel(err)+" in the signal \""+name+"\"", nil)
+		return sv.repBytes(grammar.REFUSAL, "refusal connector_error: "+typeLabel(err)+" in the signal \""+name+"\"", nil), grammar.REFUSAL
 	}
-	if r == nil {
-		r = pyjson.New()
-	}
-	code := grammar.REFUSAL
-	if n, ok := pyjson.IntValue(r.Get("code")); ok && !isBool(r.Get("code")) {
-		code = n
-	}
-	output := ""
-	if r.Has("output") {
-		output = pyjson.Str(r.Get("output"))
-	}
-	out = sv.rep(code, output, nil)
-	for _, k := range r.Keys() {
-		if k != "code" && k != "output" {
-			out.Set(k, r.Get(k))
-		}
-	}
-	return out
+	return sv.mergeSignalReply(raw)
 }
 
-func isBool(v any) bool { _, ok := v.(bool); return ok }
+type parsedSignalReply struct {
+	code   int
+	output string
+	notes  json.RawMessage
+	extras []signalExtraField
+}
+
+func (sv *Service) mergeSignalReply(raw []byte) ([]byte, int) {
+	parsed, ok := parseSignalReplyObject(raw)
+	if !ok {
+		return sv.repBytes(grammar.REFUSAL, "", nil), grammar.REFUSAL
+	}
+	base, err := sv.encodeSignalBase(parsed.code, parsed.output, parsed.notes)
+	if err != nil {
+		return sv.repBytes(grammar.REFUSAL, "refusal connector_error: "+typeLabel(err), nil), grammar.REFUSAL
+	}
+	if len(parsed.extras) == 0 || len(base) < 2 {
+		return base, parsed.code
+	}
+	return appendExtraSignalFields(base, parsed.extras), parsed.code
+}
+
+func parseSignalReplyObject(raw []byte) (parsedSignalReply, bool) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return parsedSignalReply{}, false
+	}
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		return parsedSignalReply{}, false
+	}
+	out := parsedSignalReply{code: grammar.REFUSAL}
+	extraIdx := map[string]int{}
+	for dec.More() {
+		ktok, err := dec.Token()
+		key, ok := ktok.(string)
+		if err != nil || !ok {
+			return parsedSignalReply{}, false
+		}
+		var val json.RawMessage
+		if err := dec.Decode(&val); err != nil {
+			return parsedSignalReply{}, false
+		}
+		out.applyField(key, val, extraIdx)
+	}
+	return out, true
+}
+
+func (p *parsedSignalReply) applyField(key string, val json.RawMessage, extraIdx map[string]int) {
+	switch key {
+	case "code":
+		p.code = grammar.REFUSAL
+		if n, ok := signalCodeInt(val); ok {
+			p.code = n
+		}
+	case "output":
+		p.output = formatSignalOutput(val)
+	case "notes":
+		p.notes = val
+	default:
+		if idx, seen := extraIdx[key]; seen {
+			p.extras[idx].val = val
+			return
+		}
+		extraIdx[key] = len(p.extras)
+		p.extras = append(p.extras, signalExtraField{key: key, val: val})
+	}
+}
+
+func (sv *Service) encodeSignalBase(code int, output string, notesRaw json.RawMessage) ([]byte, error) {
+	if len(notesRaw) == 0 {
+		return sv.repBytes(code, output, nil), nil
+	}
+	var notesBuf bytes.Buffer
+	if json.Compact(&notesBuf, notesRaw) != nil {
+		notesBuf.Write(bytes.TrimSpace(notesRaw))
+	}
+	return encodeHandleJSON(signalBaseReply{
+		V:      sv.Grammar.Protocol,
+		Code:   code,
+		Output: output,
+		Notes:  notesBuf.Bytes(),
+	})
+}
+
+func appendExtraSignalFields(base []byte, extras []signalExtraField) []byte {
+	var buf bytes.Buffer
+	buf.Write(base[:len(base)-1])
+	for _, field := range extras {
+		k, err := encodeHandleJSON(field.key)
+		if err != nil {
+			continue
+		}
+		buf.WriteByte(',')
+		buf.Write(k)
+		buf.WriteByte(':')
+		if json.Compact(&buf, field.val) != nil {
+			buf.Write(bytes.TrimSpace(field.val))
+		}
+	}
+	buf.WriteByte('}')
+	return buf.Bytes()
+}
+
+func signalCodeInt(raw json.RawMessage) (int, bool) {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" || s == "true" || s == "false" || s[0] == '"' || s[0] == '{' || s[0] == '[' || strings.ContainsAny(s, ".eE") {
+		return 0, false
+	}
+	n, err := strconv.Atoi(s)
+	return n, err == nil
+}
+
+func formatSignalOutput(raw json.RawMessage) string {
+	b := bytes.TrimSpace(raw)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
+		return "None"
+	}
+	if bytes.Equal(b, []byte("true")) {
+		return "True"
+	}
+	if bytes.Equal(b, []byte("false")) {
+		return "False"
+	}
+	if b[0] == '"' {
+		var s string
+		if json.Unmarshal(b, &s) == nil {
+			return s
+		}
+	}
+	return string(b)
+}
 
 func pidText(pid int, aPID bool) string {
 	if !aPID {

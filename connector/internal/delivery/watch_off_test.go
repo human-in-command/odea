@@ -9,7 +9,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 )
 
 func TestWatchesWaitRawLongCommand(t *testing.T) {
@@ -101,28 +100,56 @@ func TestUnsubscriptionOffWithSessionEntries(t *testing.T) {
 		},
 	}
 
-	rep, err := unsub.Off(map[string]any{"session_id": int64(11)}, 0, false)
-	if err != nil {
-		t.Fatal(err)
+	type offTestReply struct {
+		Code       int     `json:"code"`
+		Output     string  `json:"output"`
+		Delivery   *string `json:"delivery"`
+		Detachment *string `json:"detachment"`
+		SessionKey *string `json:"session_key"`
 	}
-	if pyjson.Str(rep.Get("session_key")) != "k-11" {
-		t.Fatalf("session_id lookup key = %q, want k-11", pyjson.Str(rep.Get("session_key")))
+	decodeOff := func(raw []byte) offTestReply {
+		t.Helper()
+		var out offTestReply
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatalf("unmarshal off reply: %v (raw=%s)", err, string(raw))
+		}
+		return out
 	}
 
-	rep, err = unsub.Off(map[string]any{"session_key": "k-22"}, 0, false)
+	rawRep, err := unsub.Off(json.RawMessage(`{"session_id":11}`), 0, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(pyjson.Str(rep.Get("detachment")), "session 22 detached") {
-		t.Fatalf("session_key detachment = %q", pyjson.Str(rep.Get("detachment")))
+	rep := decodeOff(rawRep)
+	if rep.SessionKey == nil || *rep.SessionKey != "k-11" {
+		t.Fatalf("session_id lookup key = %v, want k-11", rep.SessionKey)
 	}
 
-	rep, err = unsub.Off(map[string]any{}, 100, true)
+	rawRep, err = unsub.Off(json.RawMessage(`{"session_key":"k-22"}`), 0, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pyjson.Str(rep.Get("session_key")) != "k-22" {
-		t.Fatalf("ancestry lookup key = %q, want k-22", pyjson.Str(rep.Get("session_key")))
+	rep = decodeOff(rawRep)
+	if rep.Detachment == nil || !strings.Contains(*rep.Detachment, "session 22 detached") {
+		t.Fatalf("session_key detachment = %v", rep.Detachment)
+	}
+
+	rawRep, err = unsub.Off(json.RawMessage(`{}`), 100, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep = decodeOff(rawRep)
+	if rep.SessionKey == nil || *rep.SessionKey != "k-22" {
+		t.Fatalf("ancestry lookup key = %v, want k-22", rep.SessionKey)
+	}
+
+	badRaw, err := unsub.Off(json.RawMessage(`{"session_id":"not-an-int"}`), 0, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := decodeOff(badRaw)
+	if bad.Code != 2 || bad.Delivery != nil || bad.Detachment != nil || bad.SessionKey != nil {
+		t.Fatalf("simple refusal must omit delivery/detachment/session_key: %+v", bad)
 	}
 
 	want := `["DELETE /api/v3/sessions/11","DELETE /api/v3/sessions/22","DELETE /api/v3/sessions/22"]`

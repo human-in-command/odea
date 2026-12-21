@@ -14,7 +14,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 )
 
 // Unsubscription: what `off` needs.
@@ -181,21 +180,35 @@ func (d *Unsubscription) detachOffSession(sid int64, rep *offReply) {
 	}
 }
 
+type offSimpleReply struct {
+	Code   int    `json:"code"`
+	Output string `json:"output"`
+}
+
+type offFullReply struct {
+	Code               int    `json:"code"`
+	Output             string `json:"output"`
+	Delivery           string `json:"delivery"`
+	Detachment         string `json:"detachment"`
+	SessionKey         string `json:"session_key"`
+	RepositoryQuestion string `json:"repository_question,omitempty"`
+}
+
 // Off: the `off` signal, `{session_id?, session_key?, hints?}`. Returns
-// `{code, output, delivery, detachment, session_key}` (preserving the
-// *pyjson.Object signature required by operations.Signal in cmd/odea).
-func (d *Unsubscription) Off(raw any, pid int, aPID bool) (*pyjson.Object, error) {
+// `{code, output, delivery, detachment, session_key}` as raw JSON bytes.
+func (d *Unsubscription) Off(raw json.RawMessage, pid int, aPID bool) ([]byte, error) {
 	r := d.offTyped(raw, pid, aPID)
-	out := pyjson.O("code", r.code, "output", r.output)
-	if !r.simple {
-		out.Set("delivery", r.delivery)
-		out.Set("detachment", r.detachment)
-		out.Set("session_key", r.sessionKey)
-		if r.repositoryQuestion != "" {
-			out.Set("repository_question", r.repositoryQuestion)
-		}
+	if r.simple {
+		return encodeJSON(offSimpleReply{Code: r.code, Output: r.output})
 	}
-	return out, nil
+	return encodeJSON(offFullReply{
+		Code:               r.code,
+		Output:             r.output,
+		Delivery:           r.delivery,
+		Detachment:         r.detachment,
+		SessionKey:         r.sessionKey,
+		RepositoryQuestion: r.repositoryQuestion,
+	})
 }
 
 // forget: a pending declaration of this key is no longer to be made.

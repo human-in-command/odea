@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -23,7 +24,6 @@ import (
 	"odea/connector/internal/incidents"
 	"odea/connector/internal/local"
 	"odea/connector/internal/operations"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/connector/internal/update"
 	"odea/connector/internal/version"
@@ -234,7 +234,7 @@ func registerDrainSignals(service *operations.Service, c *connector.Connector, d
 	// transitions of the drain are said in the log: the next incident reads
 	// at a glance.
 	drain := &drainSet{}
-	service.Signals[turnsInFlightSignal] = func(sig any, pid int, aPID bool) (*pyjson.Object, error) {
+	service.Signals[turnsInFlightSignal] = func(sig json.RawMessage, pid int, aPID bool) ([]byte, error) {
 		version, hints := drainSignal(sig)
 		turns := turnsInFlight(c.Tools)
 		excluded := false
@@ -246,33 +246,32 @@ func registerDrainSignals(service *operations.Service, c *connector.Connector, d
 		if excluded {
 			l += " (that of the command excluded)"
 		}
-		list := []any{}
-		for _, t := range turns {
-			list = append(list, t)
+		if turns == nil {
+			turns = []string{}
 		}
-		return pyjson.O("code", grammar.OK, "output", l, "turns", list), nil
+		return encodeSignalJSON(turnsInFlightReply{Code: grammar.OK, Output: l, Turns: turns})
 	}
 	// The drain of a redeployment — suspend then lift delivery at the
 	// request of `odea update` (another process), around the wait
 	// for the turns in flight: no new turn starts. The reason passed by the
 	// command says who sets the suspension; the suspension carries a
 	// deadline, the explicit lift remains.
-	service.Signals[suspendDeliverySignal] = func(sig any, _ int, _ bool) (*pyjson.Object, error) {
+	service.Signals[suspendDeliverySignal] = func(sig json.RawMessage, _ int, _ bool) ([]byte, error) {
 		if deliverer == nil {
-			return pyjson.O("code", grammar.OK, "output", "no delivery on this service"), nil
+			return encodeSignalJSON(signalMessageReply{Code: grammar.OK, Output: "no delivery on this service"})
 		}
 		reason := "update asked at the socket"
 		if r := decodeSignalFields(sig).Reason; r != "" {
 			reason = r
 		}
 		deliverer.Suspend(reason)
-		return pyjson.O("code", grammar.OK, "output", "delivery suspended"), nil
+		return encodeSignalJSON(signalMessageReply{Code: grammar.OK, Output: "delivery suspended"})
 	}
-	service.Signals[liftDeliverySignal] = func(any, int, bool) (*pyjson.Object, error) {
+	service.Signals[liftDeliverySignal] = func(json.RawMessage, int, bool) ([]byte, error) {
 		if deliverer != nil {
 			deliverer.Lift()
 		}
-		return pyjson.O("code", grammar.OK, "output", "delivery resumed"), nil
+		return encodeSignalJSON(signalMessageReply{Code: grammar.OK, Output: "delivery resumed"})
 	}
 }
 
@@ -282,10 +281,18 @@ func registerToolSignals(service *operations.Service, c *connector.Connector, lo
 	// capabilities), for `odea state` and the final check of `agora
 	// install`. And the files of the old Odea from its last detection
 	// (`odea state`, without doing a new one).
-	service.Signals[connector.ToolSignal] = func(any, int, bool) (*pyjson.Object, error) {
+	service.Signals[connector.ToolSignal] = func(json.RawMessage, int, bool) ([]byte, error) {
 		view := c.ToolsView()
-		return pyjson.O("code", grammar.OK, "output", fmt.Sprintf("%d tool(s)", len(view)), "tools", view,
-			"stale", c.StaleView()), nil
+		stale := c.StaleView()
+		if stale == nil {
+			stale = []connector.StaleServiceEntry{}
+		}
+		return encodeSignalJSON(toolsSignalReply{
+			Code:   grammar.OK,
+			Output: fmt.Sprintf("%d tool(s)", len(view)),
+			Tools:  view,
+			Stale:  stale,
+		})
 	}
 	// Extra signals specific to a tool (ZCode: "zcode_depot"): generic
 	// iteration, no tool name here.
@@ -373,6 +380,48 @@ func startServiceLoops(c *connector.Connector, ch state.Paths, shut func(), log 
 	}
 }
 
+type turnsInFlightReply struct {
+	Code   int      `json:"code"`
+	Output string   `json:"output"`
+	Turns  []string `json:"turns"`
+}
+
+type signalMessageReply struct {
+	Code   int    `json:"code"`
+	Output string `json:"output"`
+}
+
+type codeOnlySignalReply struct {
+	Code int `json:"code"`
+}
+
+type toolsSignalReply struct {
+	Code   int                           `json:"code"`
+	Output string                        `json:"output"`
+	Tools  []connector.ToolView          `json:"tools"`
+	Stale  []connector.StaleServiceEntry `json:"stale"`
+}
+
+type adaptedSignalReply struct {
+	Code     int             `json:"code"`
+	Output   string          `json:"output"`
+	Allowed  json.RawMessage `json:"allowed,omitempty"`
+	Reason   string          `json:"reason,omitempty"`
+	Subagent *bool           `json:"subagent,omitempty"`
+	Messages *string         `json:"messages,omitempty"`
+	Hand     *string         `json:"hand,omitempty"`
+}
+
+func encodeSignalJSON(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
 type socketSignalFields struct {
 	Reason     string `json:"reason"`
 	Key        string `json:"key"`
@@ -382,12 +431,9 @@ type socketSignalFields struct {
 	Cwd        string `json:"cwd"`
 }
 
-func decodeSignalFields(raw any) socketSignalFields {
-	if raw == nil {
-		return socketSignalFields{}
-	}
-	b, err := json.Marshal(raw)
-	if err != nil {
+func decodeSignalFields(raw json.RawMessage) socketSignalFields {
+	b := bytes.TrimSpace(raw)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) || b[0] != '{' {
 		return socketSignalFields{}
 	}
 	var out socketSignalFields
@@ -396,75 +442,76 @@ func decodeSignalFields(raw any) socketSignalFields {
 }
 
 func adaptSignalFunc(f contract.SignalFunc) operations.Signal {
-	return func(raw any, pid int, hasPID bool) (*pyjson.Object, error) {
-		var sig contract.Signal
-		if s, ok := raw.(contract.Signal); ok {
-			sig = s
-		} else {
-			fields := decodeSignalFields(raw)
-			sig = contract.Signal{
-				Key:        fields.Key,
-				Name:       fields.Name,
-				Source:     fields.Source,
-				Repository: fields.Repository,
-				Cwd:        fields.Cwd,
-			}
+	return func(raw json.RawMessage, pid int, hasPID bool) ([]byte, error) {
+		fields := decodeSignalFields(raw)
+		sig := contract.Signal{
+			Key:        fields.Key,
+			Name:       fields.Name,
+			Source:     fields.Source,
+			Repository: fields.Repository,
+			Cwd:        fields.Cwd,
 		}
 		reply, err := f(contract.SignalRequest{Signal: sig, PeerPID: pid, HasPID: hasPID})
 		if err != nil {
 			return nil, err
 		}
-		out := pyjson.O("code", reply.Code, "output", reply.Output)
+		out := adaptedSignalReply{
+			Code:     reply.Code,
+			Output:   reply.Output,
+			Reason:   reply.Reason,
+			Subagent: reply.Subagent,
+		}
 		if reply.IncludeAllowed {
 			if reply.Allowed != nil {
-				out.Set("allowed", *reply.Allowed)
+				if *reply.Allowed {
+					out.Allowed = json.RawMessage("true")
+				} else {
+					out.Allowed = json.RawMessage("false")
+				}
 			} else {
-				out.Set("allowed", nil)
+				out.Allowed = json.RawMessage("null")
 			}
 		}
-		if reply.Reason != "" {
-			out.Set("reason", reply.Reason)
-		}
-		if reply.Subagent != nil {
-			out.Set("subagent", *reply.Subagent)
-		}
 		if reply.WithMessages {
-			out.Set("messages", reply.Messages)
+			m := reply.Messages
+			out.Messages = &m
 		}
 		if reply.WithHand {
-			out.Set("hand", reply.Hand)
+			h := reply.Hand
+			out.Hand = &h
 		}
-		return out, nil
+		return encodeSignalJSON(out)
 	}
 }
 
 // signalOf: a hook shim signal (`welcome.Start`), in the
 // format of the operations.
-func signalOf(f func(any, int, bool) *pyjson.Object) operations.Signal {
-	return func(sig any, pid int, aPID bool) (*pyjson.Object, error) { return f(sig, pid, aPID), nil }
+func signalOf(f func(any, int, bool) json.RawMessage) operations.Signal {
+	return func(sig json.RawMessage, pid int, aPID bool) ([]byte, error) { return []byte(f(sig, pid, aPID)), nil }
 }
 
 func recordRateLimitsHandler(c *connector.Connector) operations.Signal {
-	return func(sig any, _ int, _ bool) (*pyjson.Object, error) {
+	return func(sig json.RawMessage, _ int, _ bool) ([]byte, error) {
 		now := time.Now()
 		for _, o := range c.Tools {
 			if r, ok := o.(contract.RateLimitsRecorder); ok {
 				r.RecordRateLimits(sig, now)
 			}
 		}
-		return pyjson.O("code", grammar.OK), nil
+		return encodeSignalJSON(codeOnlySignalReply{Code: grammar.OK})
 	}
 }
 
 func incidentSignalHandler() operations.Signal {
-	return func(sig any, _ int, _ bool) (*pyjson.Object, error) {
-		if raw, err := json.Marshal(sig); err == nil {
+	return func(sig json.RawMessage, _ int, _ bool) ([]byte, error) {
+		b := bytes.TrimSpace(sig)
+		if len(b) > 0 && b[0] == '{' {
 			var inc incidents.Incident
-			if json.Unmarshal(raw, &inc) == nil && (inc.Kind != "" || inc.Message != "" || inc.SessionCode != "" || inc.Agent != "" || inc.Tool != "" || inc.Severity != "" || inc.Details != nil) {
+			if json.Unmarshal(b, &inc) == nil && (inc.Kind != "" || inc.Message != "" || inc.SessionCode != "" || inc.Agent != "" || inc.Tool != "" || inc.Severity != "" || inc.Details != nil) {
 				incidents.Report(inc)
 			}
 		}
-		return pyjson.O("code", grammar.OK, "output", "ok"), nil
+		return encodeSignalJSON(signalMessageReply{Code: grammar.OK, Output: "ok"})
 	}
 }
 
