@@ -24,7 +24,7 @@ import { zoneSecret } from './messages/secret.js';
 import { clearDraftAfter, createLocalMessage, rowSignature, shortcutFor,
   shortcutRow } from './composer/shortcuts-pure.js';
 import { sketchZone } from './composer/sketch.js';
-import { onAnswer } from './viewer.js';
+import { onAnswer } from './viewer/viewer.js';
 import { getHumanHandle, ic, keepThread, threadDraft } from './thread-prefs.js';
 
 const composerWaiting = pendingAttachments();
