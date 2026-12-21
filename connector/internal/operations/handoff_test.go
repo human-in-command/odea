@@ -48,6 +48,9 @@ func TestHandoffNoteLineAbandoned(t *testing.T) {
 }
 
 // note: a handoff response as the server sends it.
-func note(r *pyjson.Object) *pyjson.Object {
-	return pyjson.Obj(v3fake.Fixture("POST /api/v3/sessions/61/handoff-note", r))
+func note(r *pyjson.Object) *handoffResponse {
+	raw := v3fake.Fixture("POST /api/v3/sessions/61/handoff-note", r)
+	var resp handoffResponse
+	_ = decodeRawJSON(raw, &resp)
+	return &resp
 }

@@ -66,12 +66,11 @@ func (u *use) outcome(code int) (outcome, slug string) {
 
 // count adds the command served to the usage totals; a failure here changes
 // nothing to its answer.
-func (sv *Service) count(u *use, rep *pyjson.Object, d time.Duration) {
+func (sv *Service) count(u *use, code int, d time.Duration) {
 	defer func() { _ = recover() }()
-	if sv.Usage == nil || u.command == "" || rep == nil {
+	if sv.Usage == nil || u.command == "" {
 		return
 	}
-	code, _ := pyjson.IntValue(rep.Get("code"))
 	outcome, slug := u.outcome(code)
 	sv.Usage.Record(u.session, u.command, outcome, slug, d)
 }
@@ -80,22 +79,25 @@ func (sv *Service) count(u *use, rep *pyjson.Object, d time.Duration) {
 // command it could not read: those never reach Handle.
 const UsageSignal = "command_usage"
 
+type usageSignalInput struct {
+	Command laxString            `json:"command"`
+	Hints   map[string]laxString `json:"hints"`
+}
+
 // CountUnreadable serves UsageSignal.
 func (sv *Service) CountUnreadable(sig any, pid int, aPID bool) (*pyjson.Object, error) {
-	m, _ := sig.(map[string]any)
-	name, _ := m["command"].(string)
+	var in usageSignalInput
+	_ = decodeRawJSON(sig, &in)
 	hints := map[string]string{}
-	if raw, ok := m["hints"].(map[string]any); ok {
-		for _, k := range sv.Grammar.Hints {
-			if v, ok := raw[k].(string); ok && v != "" {
-				hints[k] = v
-			}
+	for _, k := range sv.Grammar.Hints {
+		if v := in.Hints[k].String(); v != "" {
+			hints[k] = v
 		}
 	}
 	var session int64
 	if id, err := sv.Identifier(pid, aPID, hints, ""); err == nil && id != nil {
 		session = id.SessionID
 	}
-	sv.Usage.Record(session, commandName(sv.Grammar, name), cmdusage.Error, "usage", 0)
+	sv.Usage.Record(session, commandName(sv.Grammar, in.Command.String()), cmdusage.Error, "usage", 0)
 	return pyjson.O("code", grammar.OK, "output", "ok"), nil
 }

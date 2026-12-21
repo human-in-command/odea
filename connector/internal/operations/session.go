@@ -3,22 +3,58 @@
 package operations
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
 // -- my session --
 
-func optText(v string) any {
+func optStrPtr(v string) *string {
 	if v == "" {
 		return nil
 	}
-	return v
+	return &v
+}
+
+type selfRawOutput struct {
+	SessionID int64           `json:"session_id"`
+	Code      *string         `json:"code"`
+	AgentType *string         `json:"agent_type"`
+	Source    string          `json:"source"`
+	Detail    string          `json:"detail"`
+	Metrics   any             `json:"mesures"`
+	Launched  json.RawMessage `json:"lancees,omitempty"`
+}
+
+func metricToRaw(m *sessionMetric) any {
+	if m == nil || m.absent {
+		return nil
+	}
+	out := sessionMetricRaw{
+		State:  m.State.String(),
+		Reason: m.Reason.String(),
+		Nature: m.Nature.String(),
+		Model:  m.Model.String(),
+	}
+	if u, ok := m.ContextUsed.Int64(); ok {
+		out.ContextUsed = &u
+	}
+	if mx, ok := m.ContextMax.Int64(); ok {
+		out.ContextMax = &mx
+	}
+	if m.Percent != nil {
+		if p, ok := m.Percent.Float64(); ok {
+			v := int64(p)
+			out.Percent = &v
+		}
+	}
+	return out
 }
 
 func (g *Operations) self(_ A, _ *string) (Output, error) {
@@ -44,9 +80,16 @@ func (g *Operations) self(_ A, _ *string) (Output, error) {
 	// the share of context of the calling session, read at Odea's — the
 	// identity never waits for it (timingMeasure bounds the call). The same
 	// response carries its spawned sessions that are still alive.
-	self, err := g.selfOf()
-	m := pyjson.Obj(self.Get("metrics"))
+	self, rawMetrics, err := g.selfOf()
+	var m *sessionMetric
+	if self != nil {
+		m = self.Metrics
+		if m != nil && m.absent {
+			m = nil
+		}
+	}
 	canMeasure := sessionCanMeasureContext(self)
+	var mesuresRaw any = rawMetrics
 	if err == nil && !contextMetricPresent(m) && g.localMetric != nil {
 		localAllowed, mLocal := g.localMetric()
 		if localAllowed {
@@ -54,14 +97,23 @@ func (g *Operations) self(_ A, _ *string) (Output, error) {
 		}
 		if mLocal != nil {
 			m = mLocal
+			mesuresRaw = metricToRaw(mLocal)
 		}
 	}
-	launchedList := pyjson.List(self.Get("launched"))
-	raw := pyjson.O("session_id", i.SessionID, "code", optText(i.Code),
-		"agent_type", optText(i.AgentType), "source", i.Source, "detail", i.Detail)
-	raw.Set("mesures", m)
-	if self.Has("launched") { // an older server does not give it
-		raw.Set("lancees", self.Get("launched"))
+	var launchedList laxSlice[launchedSessionInfo]
+	if self != nil && len(bytes.TrimSpace(self.Launched)) > 0 {
+		_ = json.Unmarshal(self.Launched, &launchedList)
+	}
+	raw := selfRawOutput{
+		SessionID: i.SessionID,
+		Code:      optStrPtr(i.Code),
+		AgentType: optStrPtr(i.AgentType),
+		Source:    i.Source,
+		Detail:    i.Detail,
+		Metrics:   mesuresRaw,
+	}
+	if self != nil && len(bytes.TrimSpace(self.Launched)) > 0 {
+		raw.Launched = self.Launched
 	}
 	return Output{Text: l + "\n" + contextLineFor(m, err, canMeasure) + launchedLines(launchedList), Raw: raw}, nil
 }
@@ -75,61 +127,56 @@ func sourceWord(source string) string {
 	return source
 }
 
-func contextMetricPresent(m *pyjson.Object) bool {
-	if m == nil {
+func contextMetricPresent(m *sessionMetric) bool {
+	if m == nil || m.absent {
 		return false
 	}
-	if pyjson.Equal(m.Get("state"), "failed") {
+	if m.State.String() == "failed" {
 		return true
 	}
-	_, ok := pyjson.Int(m.Get("context_used"))
+	_, ok := m.ContextUsed.Int64()
 	return ok
 }
 
-func sessionCanMeasureContext(self *pyjson.Object) bool {
-	if self == nil {
+func sessionCanMeasureContext(self *sessionCapabilitiesResponse) bool {
+	if self == nil || self.Capabilities == nil {
 		return false
 	}
-	caps := pyjson.Obj(self.Get("capabilities"))
-	if caps == nil {
-		return false
-	}
-	c := pyjson.Obj(caps.Get("odea/session.context.read"))
-	return c != nil && pyjson.Equal(c.Get("state"), "yes")
+	c := self.Capabilities.byKey["odea/session.context.read"]
+	return c != nil && !c.absent && c.State.String() == "yes"
 }
 
 // launchedLines: the sessions this one (or the lineage it succeeds) spawned
 // and that are still alive — action number, role, code, thread, since when,
 // last activity; the command to terminate them. Nothing when there are none:
 // `odea moi` stays short.
-func launchedLines(launchedList []any) string {
+func launchedLines(launchedList []launchedSessionInfo) string {
 	if len(launchedList) == 0 {
 		return ""
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "\nsessions spawned, still alive (%d) — to terminate when their lot is delivered"+
 		": odea terminate --action <n>", len(launchedList))
-	for _, v := range launchedList {
-		o := pyjson.Obj(v)
-		if o == nil {
-			continue
+	for _, o := range launchedList {
+		l := "\n  #" + o.ActionID.String()
+		if hasRawValue(o.Role) {
+			var rStr laxString
+			if json.Unmarshal(o.Role, &rStr) == nil {
+				l += " \"" + OneLine(rStr.String(), 60) + "\""
+			}
 		}
-		l := "\n  #" + s(o.Get("action_id"))
-		if r := o.Get("role"); r != nil {
-			l += " \"" + OneLine(r, 60) + "\""
+		if c := o.Code.String(); c != "" {
+			l += " (#" + c + ")"
 		}
-		if c := o.Get("code"); pyjson.Truthy(c) {
-			l += " (#" + s(c) + ")"
+		if o.Thread != nil && !o.Thread.absent {
+			l += " · thread " + o.Thread.ID.String()
 		}
-		if f := pyjson.Obj(o.Get("thread")); f != nil {
-			l += " · thread " + s(f.Get("id"))
-		}
-		if d, ok := pyjson.Int(o.Get("depuis_s")); ok {
+		if d, ok := o.SinceS.Int64(); ok {
 			l += " · spawned " + ago(d)
 		}
-		if !pyjson.Truthy(o.Get("declared")) {
+		if !o.Declared {
 			l += " · not declared yet"
-		} else if a, ok := pyjson.Int(o.Get("activite_s")); ok {
+		} else if a, ok := o.ActivityS.Int64(); ok {
 			l += " · active " + ago(a)
 		}
 		b.WriteString(l)
@@ -162,25 +209,31 @@ var errMeasureTimeout = errors.New("measurement not received in time")
 // the route of `odea contexte`) — its `mesures` view, its `lancees` —
 // without ever waiting more than timingMeasure. A nil object: Odea did not
 // answer (err), or nothing to read.
-func (g *Operations) selfOf() (*pyjson.Object, error) {
+func (g *Operations) selfOf() (*sessionCapabilitiesResponse, json.RawMessage, error) {
 	type rep struct {
-		m   *pyjson.Object
+		m   *sessionCapabilitiesResponse
+		raw json.RawMessage
 		err error
 	}
 	c := make(chan rep, 1)
 	go func() {
-		r, _, err := g.get(fmt.Sprintf("/api/v3/sessions/%d/capabilities", g.sid))
+		var resp sessionCapabilitiesResponse
+		raw, err := g.getRuntime(fmt.Sprintf("/api/v3/sessions/%d/capabilities", g.sid), &resp)
 		if err != nil {
 			c <- rep{err: err}
 			return
 		}
-		c <- rep{m: r}
+		var wrapper struct {
+			Metrics json.RawMessage `json:"metrics"`
+		}
+		_ = decodeRawJSON(raw, &wrapper)
+		c <- rep{m: &resp, raw: wrapper.Metrics}
 	}()
 	select {
 	case r := <-c:
-		return r.m, r.err
+		return r.m, r.raw, r.err
 	case <-time.After(timingMeasure):
-		return nil, errMeasureTimeout
+		return nil, nil, errMeasureTimeout
 	}
 }
 
@@ -190,11 +243,11 @@ func (g *Operations) selfOf() (*pyjson.Object, error) {
 // give it)". The contract held: a cumulative total is never compared to a
 // window, a failure says its reason. `err`: Odea did not answer (or not in
 // time) — said, never silent.
-func contextLine(m *pyjson.Object, err error) string {
+func contextLine(m *sessionMetric, err error) string {
 	return contextLineFor(m, err, false)
 }
 
-func contextLineFor(m *pyjson.Object, err error, canMeasure bool) string {
+func contextLineFor(m *sessionMetric, err error, canMeasure bool) string {
 	if err != nil {
 		return "context: unknown (Odea did not answer)"
 	}
@@ -202,24 +255,32 @@ func contextLineFor(m *pyjson.Object, err error, canMeasure bool) string {
 	if canMeasure {
 		withoutMetric = "context: not measured yet (first reading pending)"
 	}
-	if m == nil {
+	if m == nil || m.absent {
 		return withoutMetric
 	}
-	if pyjson.Equal(m.Get("state"), "failed") {
+	if m.State.String() == "failed" {
+		reason := m.Reason.String()
+		if reason == "" {
+			reason = "unknown reason"
+		}
 		return "context: measurement failed (" +
-			OneLine(pyjson.Or(m.Get("reason"), "unknown reason"), 80) + ")" + metricAge(m)
+			OneLine(reason, 80) + ")" + metricAge(m)
 	}
-	u, ok := pyjson.Int(m.Get("context_used"))
+	u, ok := m.ContextUsed.Int64()
 	if !ok {
 		return withoutMetric
 	}
 	var l string
-	mx, mxOk := pyjson.Int(m.Get("context_max"))
+	mx, mxOk := m.ContextMax.Int64()
 	switch {
-	case pyjson.Equal(m.Get("nature"), "cumulative"):
+	case m.Nature.String() == "cumulative":
 		l = "context: " + CompactSize(u) + " (cumulative)"
-	case m.Get("percent") != nil:
-		l = "context: " + percent(m.Get("percent")) + "%"
+	case m.Percent != nil:
+		if p, ok := m.Percent.Float64(); ok {
+			l = "context: " + fmt.Sprintf("%.0f", p) + "%"
+		} else {
+			l = "context: %"
+		}
 		if mxOk {
 			l += " (" + CompactSize(u) + " / " + CompactSize(mx) + ")"
 		}
@@ -233,43 +294,41 @@ func contextLineFor(m *pyjson.Object, err error, canMeasure bool) string {
 
 // metricAge: the age of the value when it is more than a few minutes old —
 // "· measured 12 min ago"; a fresh value does not say it.
-func metricAge(m *pyjson.Object) string {
-	a, ok := pyjson.Int(m.Get("age_s"))
+func metricAge(m *sessionMetric) string {
+	a, ok := m.AgeS.Int64()
 	if !ok || a < 300 {
 		return ""
 	}
 	return " · measured " + HumanDuration(a) + " ago"
 }
 
-// percent: a served percentage, rounded (61.7 → 62; the server already
-// rounds, this does not mislead on an old server).
-func percent(v any) string {
-	if n, ok := pyjson.Number(v); ok {
-		return fmt.Sprintf("%.0f", n)
-	}
-	return s(v)
-}
-
-func (g *Operations) settle(body *pyjson.Object) (*pyjson.Object, any, error) {
-	return g.sending("PATCH", fmt.Sprintf("/api/v3/sessions/%d", g.sid), body)
+func (g *Operations) settle(body any, dst any) (any, error) {
+	return g.sendRuntime("PATCH", fmt.Sprintf("/api/v3/sessions/%d", g.sid), body, dst)
 }
 
 func (g *Operations) role(a A, _ *string) (Output, error) {
 	if a.b("clear") == a.b("role") {
 		return Output{}, usage("give a role, or --clear", `odea role "<role>"`)
 	}
-	var v any = a.v("role")
+	body := struct {
+		Role any `json:"role"`
+	}{Role: a.v("role")}
 	if a.b("clear") {
-		v = nil
+		body.Role = nil
 	}
-	r, raw, err := g.settle(pyjson.O("role", v))
+	var resp sessionPatchResponse
+	raw, err := g.settle(body, &resp)
 	if err != nil {
 		return Output{}, err
 	}
 	if a.b("clear") {
 		return Output{Text: "ok role cleared", Raw: raw}, nil
 	}
-	return Output{Text: "ok role \"" + s(pyjson.Or(r.Get("role"), a.v("role"))) + "\"", Raw: raw}, nil
+	roleName := resp.Role.String()
+	if roleName == "" {
+		roleName = a.s("role")
+	}
+	return Output{Text: "ok role \"" + roleName + "\"", Raw: raw}, nil
 }
 
 func (g *Operations) presence(a A, _ *string) (Output, error) {
@@ -277,21 +336,26 @@ func (g *Operations) presence(a A, _ *string) (Output, error) {
 		if a.b("note") {
 			return Output{}, usage("--note with clear", "odea presence clear")
 		}
-		_, raw, err := g.settle(pyjson.O("presence", nil))
+		raw, err := g.settle(struct {
+			Presence any `json:"presence"`
+		}{Presence: nil}, nil)
 		if err != nil {
 			return Output{}, err
 		}
 		return Output{Text: "ok presence cleared", Raw: raw}, nil
 	}
-	body := pyjson.O("presence", a.v("state"))
+	body := struct {
+		Presence     any `json:"presence"`
+		PresenceNote any `json:"presence_note,omitempty"`
+	}{Presence: a.v("state")}
 	if a.b("note") {
-		body.Set("presence_note", a.v("note"))
+		body.PresenceNote = a.v("note")
 	}
-	_, raw, err := g.settle(body)
+	raw, err := g.settle(body, nil)
 	if err != nil {
 		return Output{}, err
 	}
-	t := "ok presence: " + s(a.v("state"))
+	t := "ok presence: " + a.s("state")
 	if a.b("note") {
 		t += " (" + a.s("note") + ")"
 	}
@@ -310,17 +374,20 @@ func (g *Operations) sheet(a A, _ *string) (Output, error) {
 	if a.b("full") {
 		short = nil
 	}
-	r, raw, err := g.get(fmt.Sprintf("/api/v3/sessions/%d/welcome", g.sid) +
-		Q(Param{"format", "json"}, Param{"access", "command"}, Param{"short", short}))
+	var resp apiv3.SessionWelcomeResponse
+	raw, err := g.getRuntime(fmt.Sprintf("/api/v3/sessions/%d/welcome", g.sid)+
+		Q(Param{"format", "json"}, Param{"access", "command"}, Param{"short", short}), &resp)
 	if err != nil {
 		return Output{}, err
 	}
-	var text string
-	var resp apiv3.SessionWelcomeResponse
-	if decodePyJSON(raw, &resp) == nil {
-		text = strings.TrimRight(resp.Text, "\n")
-	} else {
-		text = strings.TrimRight(s(pyjson.Or(r.Get("text"), "")), "\n")
+	text := strings.TrimRight(resp.Text, "\n")
+	if text == "" {
+		var fb struct {
+			Text laxString `json:"text"`
+		}
+		if decodeRawJSON(raw, &fb) == nil && fb.Text.String() != "" {
+			text = strings.TrimRight(fb.Text.String(), "\n")
+		}
 	}
 	// the wake-up line comes from the connector, which knows whether it
 	// delivers to the session (the server no longer says it) — added like
@@ -337,227 +404,19 @@ func (g *Operations) sheet(a A, _ *string) (Output, error) {
 // text the connector served and pushed to Odea), then a line: when, by
 // which tool, its size against the tool's cap.
 func (g *Operations) servedSheet() (Output, error) {
-	r, raw, err := g.get(fmt.Sprintf("/api/v3/sessions/%d/served-welcome", g.sid))
+	var r servedWelcomeResponse
+	raw, err := g.getRuntime(fmt.Sprintf("/api/v3/sessions/%d/served-welcome", g.sid), &r)
 	if err != nil {
 		return Output{}, err
 	}
 	ceiling := "cap unknown"
-	if p, ok := pyjson.Int(r.Get("max_characters")); ok && p > 0 {
+	if p, ok := r.MaxCharacters.Int64(); ok && p > 0 {
 		ceiling = fmt.Sprintf("cap %d", p)
 	}
-	line := fmt.Sprintf("served at %s by %s: %s char. / %s", HM(r.Get("served_at")), s(r.Get("tool")),
-		s(r.Get("characters")), ceiling)
-	if pyjson.Truthy(r.Get("short")) {
+	line := fmt.Sprintf("served at %s by %s: %s char. / %s", HM(r.ServedAt.String()), r.Tool.String(),
+		r.Characters.String(), ceiling)
+	if r.Short {
 		line += " — short sheet, for lack of room (odea welcome --full)"
 	}
-	return Output{Text: s(pyjson.Or(r.Get("body"), "")) + "\n" + line, Raw: raw}, nil
-}
-
-func (g *Operations) context(_ A, _ *string) (Output, error) {
-	r, raw, err := g.get(fmt.Sprintf("/api/v3/sessions/%d/capabilities", g.sid))
-	if err != nil {
-		return Output{}, err
-	}
-	// under the measurement, what the session knows about itself besides —
-	// its tokens and its account's quota. An older server does not serve
-	// `effort`: nothing is said about it.
-	lines := []string{metricLine(pyjson.Obj(r.Get("metrics")), pyjson.Obj(r.Get("effort")),
-		r.Has("effort"))}
-	for _, l := range []string{tokensLine(pyjson.Obj(r.Get("usage"))),
-		quotaLine(pyjson.Obj(r.Get("quota")))} {
-		if l != "" {
-			lines = append(lines, l)
-		}
-	}
-	return Output{Text: strings.Join(lines, "\n"), Raw: raw}, nil
-}
-
-// effortLine: the level served or requested at spawn; without it, the
-// tool's default (which Odea does not know).
-func effortLine(e *pyjson.Object) string {
-	if e == nil {
-		return "effort: the tool's default"
-	}
-	if e.Get("source") == "launch" {
-		return "effort " + s(e.Get("level")) + " (asked at spawn)"
-	}
-	return "effort " + s(e.Get("level"))
-}
-
-// metricLine: model, effort, context, turn, age of the measurement.
-func metricLine(m, effort *pyjson.Object, said bool) string {
-	e := ""
-	if said {
-		e = effortLine(effort)
-	}
-	if m == nil {
-		l := "no measurement for this session (the connector has not measured it yet)"
-		if e != "" {
-			l += " · " + e
-		}
-		return l
-	}
-	bits := []string{s(pyjson.Or(m.Get("model"), "unknown model")), e}
-	if m.Get("context_used") != nil {
-		c := "context " + pyjson.Thousands(m.Get("context_used"))
-		if pyjson.Truthy(m.Get("context_max")) {
-			c += " / " + pyjson.Thousands(m.Get("context_max"))
-		}
-		if m.Get("percent") != nil {
-			c += " (" + s(m.Get("percent")) + "%)"
-		}
-		bits = append(bits, c)
-	}
-	if m.Get("in_turn") != nil {
-		if pyjson.Truthy(m.Get("in_turn")) {
-			bits = append(bits, "in a turn")
-		} else {
-			bits = append(bits, "at rest")
-		}
-	}
-	if age := m.Get("age_s"); age != nil {
-		bits = append(bits, "measured "+s(age)+" s ago")
-	}
-	if pyjson.Truthy(m.Get("stale")) {
-		bits = append(bits, "stale")
-	}
-	var guard []string
-	for _, b := range bits {
-		if b != "" {
-			guard = append(guard, b)
-		}
-	}
-	return strings.Join(guard, " · ")
-}
-
-// tokensLine: the session's tokens since its start.
-func tokensLine(c *pyjson.Object) string {
-	if c == nil {
-		return ""
-	}
-	var bits []string
-	for _, k := range [][2]string{{"input", "input"}, {"output", "output"},
-		{"cache_read", "cache read"}, {"cache_write", "cache write"}, {"requests", "requests"}} {
-		if c.Get(k[0]) != nil {
-			bits = append(bits, pyjson.Thousands(c.Get(k[0]))+" "+k[1])
-		}
-	}
-	if len(bits) == 0 {
-		return ""
-	}
-	return "tokens since the start: " + strings.Join(bits, " · ") + " (read at " + HM(c.Get("at")) + ")"
-}
-
-// quotaLine: the windows of the account that serves the session.
-func quotaLine(q *pyjson.Object) string {
-	if q == nil {
-		return ""
-	}
-	var bits []string
-	for _, f := range pyjson.List(q.Get("windows")) {
-		o := pyjson.Obj(f)
-		if o == nil {
-			continue
-		}
-		b := s(o.Get("window")) + " "
-		n, ok := pyjson.Number(o.Get("utilization"))
-		switch {
-		case !ok:
-			b += "?"
-		case o.Get("unit") == "amount":
-			b += pyjson.Float(n)
-		default:
-			b += fmt.Sprintf("%.0f%%", n)
-		}
-		if pyjson.Truthy(o.Get("resets_at")) {
-			b += " (reset " + HM(o.Get("resets_at")) + ")"
-		}
-		bits = append(bits, b)
-	}
-	if len(bits) == 0 {
-		return "quota " + s(q.Get("tool_account")) + ": no measurement"
-	}
-	return "quota " + s(q.Get("tool_account")) + ": " + strings.Join(bits, " · ")
-}
-
-func (g *Operations) capabilities(a A, _ *string) (Output, error) {
-	sid := fmt.Sprint(g.sid)
-	if a.v("session") != nil {
-		sid = a.s("session")
-	}
-	r, raw, err := g.get("/api/v3/sessions/" + sid + "/capabilities")
-	if err != nil {
-		return Output{}, err
-	}
-	caps := pyjson.Obj(orElse(r.Get("capabilities")))
-	var yes, no []string
-	for _, k := range caps.Keys() {
-		v := pyjson.Obj(caps.Get(k))
-		if v == nil {
-			continue
-		}
-		if pyjson.Equal(v.Get("state"), "yes") {
-			yes = append(yes, k)
-		} else {
-			no = append(no, k)
-		}
-	}
-	l := fmt.Sprintf("session %s: %d yes, %d no", sid, len(yes), len(no))
-	if !pyjson.Truthy(r.Get("source")) {
-		l += " (nothing declared by a connector)"
-	}
-	lines := []string{l}
-	for _, k := range no {
-		lines = append(lines, "no "+k+": "+OneLine(pyjson.Obj(caps.Get(k)).Get("reason"), 200))
-	}
-	if a.b("all") {
-		for _, k := range yes {
-			x := "yes " + k
-			if via := pyjson.Obj(caps.Get(k)).Get("via"); pyjson.Truthy(via) {
-				x += " : " + OneLine(via, 120)
-			}
-			lines = append(lines, x)
-		}
-	}
-	return Output{Text: attached(lines), Raw: raw}, nil
-}
-
-// effort: `odea effort <level>` changes the reasoning effort of ITS
-// session, taken at the next turn (on the server side: an action goes to the
-// machine, the thread line says the change). The server's family refusal
-// (claude-code sets it at spawn, cursor ties it to the model) comes back as
-// is: the api.Refusal is made readable by AgoraRefusal.
-func (g *Operations) effort(a A, _ *string) (Output, error) {
-	r, raw, err := g.sending("POST", fmt.Sprintf("/api/v3/sessions/%d/effort", g.sid),
-		pyjson.O("reasoning", a.v("level")))
-	if err != nil {
-		return Output{}, err
-	}
-	id := r.Get("id")
-	if !r.Has("id") {
-		id = "?"
-	}
-	return Output{Text: "ok switches to the effort " + a.s("level") + " at the next turn (action " +
-		s(id) + ", " + s(pyjson.Or(r.Get("state"), "requested")) + ")", Raw: raw}, nil
-}
-
-// HandoffNoteLine: the output of `odea handoff-note` — the successor spawned,
-// or the abandonment of the handoff (the handoff note is kept, the session
-// stays in place).
-func HandoffNoteLine(r *pyjson.Object) string {
-	rl := pyjson.Obj(orElse(r.Get("handoff")))
-	if pyjson.Equal(rl.Get("state"), "abandoned") {
-		return "handoff note kept, but relay #" + s(rl.Get("id")) + " abandoned: " +
-			s(pyjson.Or(rl.Get("reason"), "?")) + " — you stay in place, go on with your work"
-	}
-	return "ok handoff note deposited (relay #" + s(rl.Get("id")) + ") · " + s(pyjson.Or(r.Get("line"), ""))
-}
-
-func (g *Operations) handoffNote(_ A, text *string) (Output, error) {
-	r, raw, err := g.sending("POST", fmt.Sprintf("/api/v3/sessions/%d/handoff-note", g.sid),
-		pyjson.O("note", textOf(text)))
-	if err != nil {
-		return Output{}, err
-	}
-	return Output{Text: HandoffNoteLine(r), Raw: raw}, nil
+	return Output{Text: r.Body.String() + "\n" + line, Raw: raw}, nil
 }

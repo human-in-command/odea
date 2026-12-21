@@ -5,9 +5,16 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-
-	"odea/connector/internal/pyjson"
 )
+
+type createProjectBody struct {
+	DisplayName string `json:"display_name"`
+	Remote      string `json:"remote,omitempty"`
+	Path        string `json:"path,omitempty"`
+	Role        string `json:"role,omitempty"`
+	Machine     string `json:"machine,omitempty"`
+	Status      string `json:"status,omitempty"`
+}
 
 func (g *Operations) reposDescribe(target string, a A, text *string) (Output, error) {
 	repo, _, err := g.resolveRepo(target)
@@ -18,27 +25,20 @@ func (g *Operations) reposDescribe(target string, a A, text *string) (Output, er
 		if err != nil {
 			return Output{}, err
 		}
-		createBody := pyjson.O("display_name", target)
-		if v := a.s("remote"); v != "" {
-			createBody.Set("remote", v)
+		createBody := createProjectBody{
+			DisplayName: target,
+			Remote:      a.s("remote"),
+			Path:        a.s("path"),
+			Role:        a.s("role"),
+			Machine:     a.s("machine"),
+			Status:      normalizeStatusFlag(a.s("status")),
 		}
-		if v := a.s("path"); v != "" {
-			createBody.Set("path", v)
-		}
-		if v := a.s("role"); v != "" {
-			createBody.Set("role", v)
-		}
-		if v := a.s("machine"); v != "" {
-			createBody.Set("machine", v)
-		}
-		if st := normalizeStatusFlag(a.s("status")); st != "" {
-			createBody.Set("status", st)
-		}
-		repo, _, err = g.sending("POST", "/api/v3/projects", createBody)
+		var created projectItem
+		_, err = g.sendRuntime("POST", "/api/v3/projects", createBody, &created)
 		if err != nil {
 			return Output{}, err
 		}
-		return g.putSheet(repo, body)
+		return g.putSheet(&created, body)
 	}
 	body, err := sheetWriteBodyForDescribe(a, text, repo, "")
 	if err != nil {
@@ -49,31 +49,32 @@ func (g *Operations) reposDescribe(target string, a A, text *string) (Output, er
 
 // sheetWriteBodyForDescribe builds the sheet body of a describe, adding the
 // remote, the display name and base_version 0 when they are not set.
-func sheetWriteBodyForDescribe(a A, text *string, existing *pyjson.Object, displayName string) (*pyjson.Object, error) {
+func sheetWriteBodyForDescribe(a A, text *string, existing *projectItem, displayName string) (*orderedSheetBody, error) {
 	body, err := buildSheetBody(a, text, existing)
 	if err != nil {
 		return nil, err
 	}
 	if v := strings.TrimSpace(a.s("remote")); v != "" {
-		body.Set("remote", v)
+		body.set("remote", v)
 	}
 	if displayName != "" {
-		body.Set("display_name", displayName)
+		body.set("display_name", displayName)
 	}
-	if !body.Has("base_version") {
-		body.Set("base_version", int64(0))
+	if !body.has("base_version") {
+		body.set("base_version", int64(0))
 	}
 	return body, nil
 }
 
 // putSheet writes a sheet and returns the standard success line.
-func (g *Operations) putSheet(repo *pyjson.Object, body *pyjson.Object) (Output, error) {
-	r, raw, err := g.sending("PUT", "/api/v3/projects/"+s(repo.Get("id"))+"/sheet", body)
+func (g *Operations) putSheet(repo *projectItem, body *orderedSheetBody) (Output, error) {
+	var r projectItem
+	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+repo.ID.String()+"/sheet", body, &r)
 	if err != nil {
 		return Output{}, err
 	}
 	return Output{
-		Text: fmt.Sprintf("ok project #%s %s · v%s", s(r.Get("id")), s(r.Get("display_name")), s(r.Get("current_version"))),
+		Text: fmt.Sprintf("ok project #%s %s · v%s", r.ID.String(), r.DisplayName.String(), r.CurrentVersion.String()),
 		Raw:  raw,
 	}, nil
 }
@@ -88,14 +89,15 @@ func (g *Operations) reposEdit(target string, a A, text *string) (Output, error)
 		return Output{}, err
 	}
 	if v := strings.TrimSpace(a.s("name")); v != "" {
-		body.Set("display_name", v)
+		body.set("display_name", v)
 	}
-	r, raw, err := g.sending("PUT", "/api/v3/projects/"+s(repo.Get("id"))+"/sheet", body)
+	var r projectItem
+	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+repo.ID.String()+"/sheet", body, &r)
 	if err != nil {
 		return Output{}, err
 	}
 	return Output{
-		Text: fmt.Sprintf("ok project #%s %s · v%s", s(r.Get("id")), s(r.Get("display_name")), s(r.Get("current_version"))),
+		Text: fmt.Sprintf("ok project #%s %s · v%s", r.ID.String(), r.DisplayName.String(), r.CurrentVersion.String()),
 		Raw:  raw,
 	}, nil
 }
@@ -109,20 +111,17 @@ func (g *Operations) reposCheck(target string, a A, text *string) (Output, error
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := g.sending("POST", "/api/v3/projects/"+s(repo.Get("id"))+"/sheet/check", body)
+	var r sheetCheckResponse
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+repo.ID.String()+"/sheet/check", body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	if pyjson.Truthy(r.Get("ok")) {
+	if r.OK {
 		return Output{Text: "ok pre-flight passed (0 issues)", Raw: raw}, nil
 	}
 	lines := []string{"pre-flight refused:"}
-	for _, x := range iterable(r.Get("issues")) {
-		it := pyjson.Obj(x)
-		if it == nil {
-			continue
-		}
-		lines = append(lines, "  - "+s(it.Get("field"))+": "+s(it.Get("message"))+" -> "+s(it.Get("suggestion")))
+	for _, it := range r.Issues {
+		lines = append(lines, "  - "+it.Field.String()+": "+it.Message.String()+" -> "+it.Suggestion.String())
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
@@ -132,12 +131,13 @@ func (g *Operations) reposVerify(target string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := g.sending("POST", "/api/v3/projects/"+s(repo.Get("id"))+"/verify", pyjson.New())
+	var r projectItem
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+repo.ID.String()+"/verify", struct{}{}, &r)
 	if err != nil {
 		return Output{}, err
 	}
 	return Output{
-		Text: fmt.Sprintf("ok verified %s (v%s)", s(r.Get("display_name")), s(r.Get("current_version"))),
+		Text: fmt.Sprintf("ok verified %s (v%s)", r.DisplayName.String(), r.CurrentVersion.String()),
 		Raw:  raw,
 	}, nil
 }
@@ -155,12 +155,15 @@ func (g *Operations) reposDispute(target string, a A, text *string) (Output, err
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := g.sending("POST", "/api/v3/projects/"+s(repo.Get("id"))+"/dispute", pyjson.O("reason", reason))
+	var r projectItem
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+repo.ID.String()+"/dispute", struct {
+		Reason string `json:"reason"`
+	}{Reason: reason}, &r)
 	if err != nil {
 		return Output{}, err
 	}
 	return Output{
-		Text: fmt.Sprintf("ok disputed #%s %s: %s", s(r.Get("id")), s(r.Get("display_name")), reason),
+		Text: fmt.Sprintf("ok disputed #%s %s: %s", r.ID.String(), r.DisplayName.String(), reason),
 		Raw:  raw,
 	}, nil
 }
@@ -179,20 +182,25 @@ func (g *Operations) reposSame(target string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	body := pyjson.O("first_repository_id", first.Get("id"), "second_repository_id", second.Get("id"))
-	r, raw, err := g.sending("POST", "/api/v3/projects/same", body)
+	firstID, _ := first.ID.Int64()
+	secondID, _ := second.ID.Int64()
+	body := struct {
+		FirstRepositoryID  int64 `json:"first_repository_id"`
+		SecondRepositoryID int64 `json:"second_repository_id"`
+	}{FirstRepositoryID: firstID, SecondRepositoryID: secondID}
+	var r projectSameResponse
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/same", body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	kept := pyjson.Obj(r.Get("kept"))
 	keptID, keptName := "", ""
-	if kept != nil {
-		keptID = s(kept.Get("id"))
-		keptName = s(kept.Get("display_name"))
+	if r.Kept != nil && !r.Kept.absent {
+		keptID = r.Kept.ID.String()
+		keptName = r.Kept.DisplayName.String()
 	}
 	return Output{
 		Text: fmt.Sprintf("ok merged #%s %s into #%s %s (reversible: odea projects unmerge %s)",
-			s(r.Get("absorbed_id")), s(r.Get("absorbed_display_name")), keptID, keptName, s(r.Get("absorbed_id"))),
+			r.AbsorbedID.String(), r.AbsorbedDisplayName.String(), keptID, keptName, r.AbsorbedID.String()),
 		Raw: raw,
 	}, nil
 }
@@ -203,14 +211,14 @@ func (g *Operations) reposUnmerge(target string) (Output, error) {
 		return Output{}, usage("unmerge requires the numeric id of the absorbed project",
 			"odea projects unmerge <id>")
 	}
-	r, raw, err := g.sending("POST", "/api/v3/projects/"+id+"/unmerge", pyjson.New())
+	var r projectUnmergeResponse
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+id+"/unmerge", struct{}{}, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	restored := pyjson.Obj(r.Get("restored"))
 	name := ""
-	if restored != nil {
-		name = s(restored.Get("display_name"))
+	if r.Restored != nil && !r.Restored.absent {
+		name = r.Restored.DisplayName.String()
 	}
 	return Output{
 		Text: fmt.Sprintf("ok unmerged #%s %s", id, name),
@@ -230,21 +238,25 @@ func (g *Operations) reposPresence(target string, a A) (Output, error) {
 	}
 	machineName := strings.TrimSpace(a.s("machine"))
 	if machineName == "" {
-		if me, _, err := g.get("/api/v3/me"); err == nil && me != nil {
-			machineName = s(me.Get("machine"))
+		var me meResponse
+		if _, err := g.getRuntime("/api/v3/me", &me); err == nil {
+			machineName = me.Machine.String()
 		}
 	}
 	if machineName == "" {
 		return Output{}, usage("--machine is required when current machine is unknown",
 			"odea projects presence <name> --machine <machine> --path <path>")
 	}
-	body := pyjson.O("path", pathVal, "role", strings.TrimSpace(a.s("role")))
-	_, raw, err := g.sending("PUT", "/api/v3/projects/"+s(repo.Get("id"))+"/presences/"+url.PathEscape(machineName), body)
+	body := struct {
+		Path string `json:"path"`
+		Role string `json:"role"`
+	}{Path: pathVal, Role: strings.TrimSpace(a.s("role"))}
+	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+repo.ID.String()+"/presences/"+url.PathEscape(machineName), body, nil)
 	if err != nil {
 		return Output{}, err
 	}
 	return Output{
-		Text: fmt.Sprintf("ok presence %s on %s: %s", s(repo.Get("display_name")), machineName, pathVal),
+		Text: fmt.Sprintf("ok presence %s on %s: %s", repo.DisplayName.String(), machineName, pathVal),
 		Raw:  raw,
 	}, nil
 }
@@ -254,27 +266,24 @@ func (g *Operations) whoHandles(a A, _ *string) (Output, error) {
 	if topic == "" {
 		return Output{}, usage("topic is missing", "odea who-handles <topic>")
 	}
-	r, raw, err := g.get("/api/v3/projects/who-handles?topic=" + url.QueryEscape(topic))
+	var r whoHandlesResponse
+	raw, err := g.getRuntime("/api/v3/projects/who-handles?topic="+url.QueryEscape(topic), &r)
 	if err != nil {
 		return Output{}, err
 	}
 	var lines []string
-	for _, x := range iterable(pyjson.Or(r.Get("results"), []any{})) {
-		hit := pyjson.Obj(x)
-		if hit == nil {
-			continue
-		}
-		line := "[" + optStr(hit.Get("match_kind")) + "] " + optStr(hit.Get("display_name"))
-		line += formatMachinePresences(hit.Get("machines"), "online")
-		if mission := OneLine(pyjson.Or(hit.Get("mission"), ""), 100); mission != "" {
+	for _, hit := range r.Results {
+		line := "[" + hit.MatchKind.String() + "] " + hit.DisplayName.String()
+		line += formatMachinePresences(hit.Machines, true)
+		if mission := OneLine(hit.Mission.String(), 100); mission != "" {
 			line += " — " + mission
 		}
 		lines = append(lines, line)
 	}
-	notice := optStr(r.Get("confidentiality_notice"))
+	notice := r.ConfidentialityNotice.String()
 	if len(lines) == 0 {
 		t := "no matching project"
-		if hint := optStr(r.Get("hint")); hint != "" {
+		if hint := r.Hint.String(); hint != "" {
 			t = "no matching project (" + hint + ")"
 		}
 		return Output{Text: prependConfidentialityNotice(t, notice), Raw: raw}, nil

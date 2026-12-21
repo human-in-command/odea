@@ -332,9 +332,13 @@ func TestLate(t *testing.T) {
 		{"cible inconnue", served, "", "demo", ""},
 	}
 	for _, c := range cases {
-		var offered *pyjson.Object
+		var offered *servedVersionsResponse
 		if c.served != nil {
-			offered = pyjson.Obj(v3fake.Fixture("GET /api/v3/onboarding/agora/versions", c.served))
+			rawOffered := v3fake.Fixture("GET /api/v3/onboarding/agora/versions", c.served)
+			var sv servedVersionsResponse
+			if err := decodeRawJSON(rawOffered, &sv); err == nil {
+				offered = &sv
+			}
 		}
 		if seen := Late(offered, c.target, c.machine); seen != c.want {
 			t.Errorf("%s : %q, veut %q", c.name, seen, c.want)
@@ -362,7 +366,14 @@ func TestTargetOf(t *testing.T) {
 		{nil, ""},
 	}
 	for _, c := range cases {
-		if seen := TargetOf(c.sy); seen != c.want {
+		var sy *machineSystem
+		if c.sy != nil {
+			var decoded machineSystem
+			if err := decodeRawJSON(c.sy, &decoded); err == nil && !decoded.absent {
+				sy = &decoded
+			}
+		}
+		if seen := TargetOf(sy); seen != c.want {
 			t.Errorf("CibleDe : %q, veut %q", seen, c.want)
 		}
 	}

@@ -41,7 +41,14 @@ func TestContextLine(t *testing.T) {
 			"context: measurement failed (base locale muette)"},
 	}
 	for _, c := range cases {
-		m := pyjson.Obj(v3fake.Fixture(sheet, pyjson.O("mesures", object(t, c.metric))).(*pyjson.Object).Get("metrics"))
+		rawMetric := pyjson.Obj(v3fake.Fixture(sheet, pyjson.O("mesures", object(t, c.metric))).(*pyjson.Object).Get("metrics"))
+		var m *sessionMetric
+		if rawMetric != nil {
+			var decoded sessionMetric
+			if err := decodeRawJSON(rawMetric, &decoded); err == nil && !decoded.absent {
+				m = &decoded
+			}
+		}
 		if got := contextLine(m, nil); got != c.want {
 			t.Errorf("%s : %q, veut %q", c.name, got, c.want)
 		}
@@ -120,11 +127,11 @@ func TestTimingMeasure(t *testing.T) {
 		return object(t, `{"mesures": null}`), nil
 	})
 	g := NewOnes(blocked, &local.Identification{SessionID: 61}, nil)
-	m, err := g.selfOf()
+	m, _, err := g.selfOf()
 	if err != errMeasureTimeout || m != nil {
 		t.Fatalf("soiDe : (%v, %v), veut (nil, errMesureDelai)", m, err)
 	}
-	if got := contextLine(m, err); got != "context: unknown (Odea did not answer)" {
+	if got := contextLine(nil, err); got != "context: unknown (Odea did not answer)" {
 		t.Errorf("ligne : %q", got)
 	}
 }
