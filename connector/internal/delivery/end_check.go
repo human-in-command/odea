@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -193,13 +192,22 @@ func (a *Welcome) endCheck(raw any) (bool, string) {
 	return a.EndCheckForSession(sid, strings.TrimSpace(key))
 }
 
+type endCheckReply struct {
+	Code     int    `json:"code"`
+	Ask      bool   `json:"ask"`
+	Question string `json:"question,omitempty"`
+}
+
 // EndCheck handles the local `end_check` socket signal sent by tool Stop hooks.
-// Preserves the *pyjson.Object socket boundary required by cmd/odea/connector_service.go.
-func (a *Welcome) EndCheck(raw any, _ int, _ bool) *pyjson.Object {
+func (a *Welcome) EndCheck(raw any, _ int, _ bool) json.RawMessage {
 	ask, question := a.endCheck(raw)
-	rep := pyjson.O("code", 0, "ask", ask)
+	rep := endCheckReply{Code: 0, Ask: ask}
 	if ask {
-		rep.Set("question", question)
+		rep.Question = question
 	}
-	return rep
+	b, err := encodeJSON(rep)
+	if err != nil {
+		return json.RawMessage(`{"code":0,"ask":false}`)
+	}
+	return b
 }

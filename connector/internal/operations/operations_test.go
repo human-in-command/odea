@@ -280,8 +280,12 @@ func TestServiceHandleRawBytes(t *testing.T) {
 		Machine: fakeMachine{},
 		Grammar: g,
 		Signals: map[string]Signal{
-			"trial": func(sig any, pid int, aPID bool) (*pyjson.Object, error) {
-				return pyjson.O("code", grammar.OK, "output", "sig-ok", "extra", pid), nil
+			"trial": func(sig json.RawMessage, pid int, aPID bool) ([]byte, error) {
+				return encodeHandleJSON(struct {
+					Code   int    `json:"code"`
+					Output string `json:"output"`
+					Extra  int    `json:"extra"`
+				}{Code: grammar.OK, Output: "sig-ok", Extra: pid})
 			},
 		},
 	}
@@ -319,5 +323,53 @@ func TestServiceHandleRawBytes(t *testing.T) {
 	}
 	if parsed.V != g.Protocol || parsed.Code != grammar.OK || parsed.Output != "sig-ok" || parsed.Extra != 77 {
 		t.Fatalf("unexpected signal reply: %+v", parsed)
+	}
+}
+
+func TestServiceSignalRawReplyOrderingAndFallbacks(t *testing.T) {
+	g, err := grammar.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sv := &Service{
+		Machine: fakeMachine{},
+		Grammar: g,
+		Signals: map[string]Signal{
+			"ordered": func(sig json.RawMessage, _ int, _ bool) ([]byte, error) {
+				return []byte(`{"code":0,"output":"ok","zeta":1,"alpha":true,"html":"a<b>c"}`), nil
+			},
+			"boolcode": func(json.RawMessage, int, bool) ([]byte, error) {
+				return []byte(`{"code":true,"output":null}`), nil
+			},
+			"empty": func(json.RawMessage, int, bool) ([]byte, error) {
+				return nil, nil
+			},
+			"boom": func(json.RawMessage, int, bool) ([]byte, error) {
+				panic("kaboom")
+			},
+		},
+	}
+
+	raw := sv.Handle([]byte(`{"v":`+json.Number(string(rune('0'+g.Protocol))).String()+`,"command":"ordered"}`), 0, false)
+	want := `{"v":` + json.Number(string(rune('0'+g.Protocol))).String() + `,"code":0,"output":"ok","notes":[],"zeta":1,"alpha":true,"html":"a<b>c"}`
+	if string(raw) != want {
+		t.Fatalf("ordered = %s, want %s", string(raw), want)
+	}
+
+	boolOut := sv.Handle([]byte(`{"v":`+json.Number(string(rune('0'+g.Protocol))).String()+`,"command":"boolcode"}`), 0, false)
+	wantBool := `{"v":` + json.Number(string(rune('0'+g.Protocol))).String() + `,"code":1,"output":"None","notes":[]}`
+	if string(boolOut) != wantBool {
+		t.Fatalf("boolcode = %s, want %s", string(boolOut), wantBool)
+	}
+
+	emptyOut := sv.Handle([]byte(`{"v":`+json.Number(string(rune('0'+g.Protocol))).String()+`,"command":"empty"}`), 0, false)
+	wantEmpty := `{"v":` + json.Number(string(rune('0'+g.Protocol))).String() + `,"code":1,"output":"","notes":[]}`
+	if string(emptyOut) != wantEmpty {
+		t.Fatalf("empty = %s, want %s", string(emptyOut), wantEmpty)
+	}
+
+	boomOut := sv.Handle([]byte(`{"v":`+json.Number(string(rune('0'+g.Protocol))).String()+`,"command":"boom"}`), 0, false)
+	if !bytes.Contains(boomOut, []byte(`"code":1`)) || !bytes.Contains(boomOut, []byte(`connector_error`)) {
+		t.Fatalf("boom = %s", string(boomOut))
 	}
 }

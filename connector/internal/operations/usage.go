@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -9,7 +10,6 @@ import (
 	"odea/connector/internal/cmdusage"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 )
 
 // use is what Handle learns of a command while serving it, for the usage
@@ -84,8 +84,13 @@ type usageSignalInput struct {
 	Hints   map[string]laxString `json:"hints"`
 }
 
+type usageSignalReply struct {
+	Code   int    `json:"code"`
+	Output string `json:"output"`
+}
+
 // CountUnreadable serves UsageSignal.
-func (sv *Service) CountUnreadable(sig any, pid int, aPID bool) (*pyjson.Object, error) {
+func (sv *Service) CountUnreadable(sig json.RawMessage, pid int, aPID bool) ([]byte, error) {
 	var in usageSignalInput
 	_ = decodeRawJSON(sig, &in)
 	hints := map[string]string{}
@@ -99,5 +104,5 @@ func (sv *Service) CountUnreadable(sig any, pid int, aPID bool) (*pyjson.Object,
 		session = id.SessionID
 	}
 	sv.Usage.Record(session, commandName(sv.Grammar, in.Command.String()), cmdusage.Error, "usage", 0)
-	return pyjson.O("code", grammar.OK, "output", "ok"), nil
+	return encodeHandleJSON(usageSignalReply{Code: grammar.OK, Output: "ok"})
 }

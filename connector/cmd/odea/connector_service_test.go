@@ -15,7 +15,6 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/incidents"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 type usageRoundTripFunc func(*http.Request) (*http.Response, error)
@@ -75,14 +74,8 @@ func TestAdaptSignalFuncSocketMap(t *testing.T) {
 			WithHand:       true,
 		}, nil
 	})
-	raw := map[string]any{
-		"key":        "k1",
-		"name":       "n1",
-		"source":     "conv-1",
-		"repository": "/repo",
-		"cwd":        "/repo/sub",
-	}
-	obj, err := adapted(raw, 4242, true)
+	raw := json.RawMessage(`{"key":"k1","name":"n1","source":"conv-1","repository":"/repo","cwd":"/repo/sub"}`)
+	gotBytes, err := adapted(raw, 4242, true)
 	if err != nil {
 		t.Fatalf("adapted error: %v", err)
 	}
@@ -91,9 +84,20 @@ func TestAdaptSignalFuncSocketMap(t *testing.T) {
 		got.PeerPID != 4242 || !got.HasPID {
 		t.Fatalf("unexpected SignalRequest: %+v", got)
 	}
-	wantJSON := `{"code": 0, "output": "", "allowed": true, "reason": "ok", "subagent": false, "messages": "hi", "hand": "h1"}`
-	if gotJSON := pyjson.Dumps(obj, -1); gotJSON != wantJSON {
-		t.Fatalf("reply JSON = %s, want %s", gotJSON, wantJSON)
+	wantJSON := `{"code":0,"output":"","allowed":true,"reason":"ok","subagent":false,"messages":"hi","hand":"h1"}`
+	if string(gotBytes) != wantJSON {
+		t.Fatalf("reply JSON = %s, want %s", string(gotBytes), wantJSON)
+	}
+
+	nullAllowed := adaptSignalFunc(func(contract.SignalRequest) (contract.SignalReply, error) {
+		return contract.SignalReply{Code: 0, Output: "", IncludeAllowed: true, Allowed: nil, WithMessages: true, Messages: ""}, nil
+	})
+	nullBytes, err := nullAllowed(nil, 0, false)
+	if err != nil {
+		t.Fatalf("nullAllowed error: %v", err)
+	}
+	if string(nullBytes) != `{"code":0,"output":"","allowed":null,"messages":""}` {
+		t.Fatalf("nullAllowed JSON = %s", string(nullBytes))
 	}
 }
 
@@ -117,24 +121,13 @@ func TestIncidentSignalHandlerSocketMap(t *testing.T) {
 	incidents.SetDefault(rep)
 
 	handler := incidentSignalHandler()
-	raw := map[string]any{
-		"kind":         "hook_error",
-		"severity":     "warn",
-		"session_code": "abcde",
-		"agent":        "agent@box-1",
-		"tool":         "gemini",
-		"message":      "shim failed",
-		"details": map[string]any{
-			"exit_code": float64(2),
-			"phase":     "pre_tool",
-		},
-	}
+	raw := json.RawMessage(`{"kind":"hook_error","severity":"warn","session_code":"abcde","agent":"agent@box-1","tool":"gemini","message":"shim failed","details":{"exit_code":2,"phase":"pre_tool"}}`)
 	reply, err := handler(raw, 0, false)
 	if err != nil {
 		t.Fatalf("incidentSignalHandler error: %v", err)
 	}
-	if reply == nil || reply.Get("output") != "ok" {
-		t.Fatalf("unexpected reply: %v", reply)
+	if string(reply) != `{"code":0,"output":"ok"}` {
+		t.Fatalf("unexpected reply: %s", string(reply))
 	}
 
 	var got incidents.Incident
@@ -206,24 +199,10 @@ func TestDecodeSignalFieldsWireCompatibility(t *testing.T) {
 	if got := decodeSignalFields(nil); got != (socketSignalFields{}) {
 		t.Fatalf("nil = %+v, want zero", got)
 	}
-	fromMap := decodeSignalFields(map[string]any{
-		"reason":     "update 0.2.0",
-		"key":        "k1",
-		"name":       "n1",
-		"source":     "src",
-		"repository": "/repo",
-		"cwd":        "/repo/sub",
-		"unknown":    123,
-	})
-	fromPy := decodeSignalFields(pyjson.O(
-		"reason", "update 0.2.0",
-		"key", "k1",
-		"name", "n1",
-		"source", "src",
-		"repository", "/repo",
-		"cwd", "/repo/sub",
-		"unknown", true,
-	))
+	if got := decodeSignalFields(json.RawMessage(`null`)); got != (socketSignalFields{}) {
+		t.Fatalf("null = %+v, want zero", got)
+	}
+	fromRaw := decodeSignalFields(json.RawMessage(`{"reason":"update 0.2.0","key":"k1","name":"n1","source":"src","repository":"/repo","cwd":"/repo/sub","unknown":123}`))
 	want := socketSignalFields{
 		Reason:     "update 0.2.0",
 		Key:        "k1",
@@ -232,10 +211,10 @@ func TestDecodeSignalFieldsWireCompatibility(t *testing.T) {
 		Repository: "/repo",
 		Cwd:        "/repo/sub",
 	}
-	if fromMap != want || fromPy != want {
-		t.Fatalf("map=%+v py=%+v want=%+v", fromMap, fromPy, want)
+	if fromRaw != want {
+		t.Fatalf("raw=%+v want=%+v", fromRaw, want)
 	}
-	partial := decodeSignalFields(map[string]any{"reason": 999, "key": "k2"})
+	partial := decodeSignalFields(json.RawMessage(`{"reason":999,"key":"k2"}`))
 	if partial.Reason != "" || partial.Key != "k2" {
 		t.Fatalf("partial non-string = %+v", partial)
 	}
@@ -244,11 +223,11 @@ func TestDecodeSignalFieldsWireCompatibility(t *testing.T) {
 		gotReq = req
 		return contract.SignalReply{Code: 0, Output: "ok"}, nil
 	})
-	if _, err := adapted(pyjson.O("key", "k3", "name", "n3", "source", "s3", "repository", "/r", "cwd", "/c"), 9, true); err != nil {
-		t.Fatalf("adaptSignalFunc pyjson: %v", err)
+	if _, err := adapted(json.RawMessage(`{"key":"k3","name":"n3","source":"s3","repository":"/r","cwd":"/c"}`), 9, true); err != nil {
+		t.Fatalf("adaptSignalFunc raw: %v", err)
 	}
 	if gotReq.Signal.Key != "k3" || gotReq.Signal.Name != "n3" || gotReq.Signal.Source != "s3" ||
 		gotReq.Signal.Repository != "/r" || gotReq.Signal.Cwd != "/c" || gotReq.PeerPID != 9 || !gotReq.HasPID {
-		t.Fatalf("unexpected SignalRequest from pyjson: %+v", gotReq)
+		t.Fatalf("unexpected SignalRequest from raw JSON: %+v", gotReq)
 	}
 }
