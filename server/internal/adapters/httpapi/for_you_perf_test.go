@@ -6,9 +6,12 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	projectports "odea/server/internal/ports/projects"
 )
 
 type countingDeclaredModelsSessionRepo struct {
@@ -55,8 +58,9 @@ func (r *stubForYouPerfUIRepo) ListAgentAvailabilityRefsByTeams(_ context.Contex
 }
 
 type stubForYouPerfProjectsRepo struct {
-	ports.ProjectsRepository
-	alerts     []ports.ForYouOpenAlertRow
+	projectports.Views
+	projectports.Repositories
+	alerts     []projectports.ForYouOpenAlertRow
 	alertsErr  error
 	keysCalled bool
 }
@@ -64,7 +68,7 @@ type stubForYouPerfProjectsRepo struct {
 func (r *stubForYouPerfProjectsRepo) ListDisputedRepositories(context.Context, int64) ([]domain.Repository, error) {
 	return nil, nil
 }
-func (r *stubForYouPerfProjectsRepo) ListForYouOpenAlerts(context.Context, int64) ([]ports.ForYouOpenAlertRow, error) {
+func (r *stubForYouPerfProjectsRepo) ListForYouOpenAlerts(context.Context, int64) ([]projectports.ForYouOpenAlertRow, error) {
 	if r.alertsErr != nil {
 		return nil, r.alertsErr
 	}
@@ -161,7 +165,7 @@ func TestLoadForYouProjectAlertsUsesServiceRepositoryKey(t *testing.T) {
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
 	projRepo := &stubForYouPerfProjectsRepo{
-		alerts: []ports.ForYouOpenAlertRow{
+		alerts: []projectports.ForYouOpenAlertRow{
 			{
 				Alert:         domain.RepositoryAlert{ID: 5, RepositoryID: 44, Kind: "dispute_unanswered", CreatedAt: now},
 				RepositoryKey: "git.example.test/org/repo44",
@@ -171,7 +175,7 @@ func TestLoadForYouProjectAlertsUsesServiceRepositoryKey(t *testing.T) {
 	}
 	rt := &Router{deps: Dependencies{
 		Clock:    clk,
-		Projects: app.NewProjectsService(nil, projRepo, clk),
+		Projects: projectsapp.NewService(nil, projectsapp.Stores{Views: projRepo, Repositories: projRepo}, clk),
 	}}
 
 	got := rt.loadForYouProjectAlerts(context.Background(), domain.Actor{UserID: 7}, ports.UIForYouData{}, now)
@@ -194,7 +198,7 @@ func TestLoadForYouProjectAlertsFallsBackToUIAlertsOnServiceError(t *testing.T) 
 	rt := &Router{deps: Dependencies{
 		Clock:    clk,
 		UI:       app.NewUIService(uiRepo, clk, "test"),
-		Projects: app.NewProjectsService(nil, projRepo, clk),
+		Projects: projectsapp.NewService(nil, projectsapp.Stores{Views: projRepo, Repositories: projRepo}, clk),
 	}}
 
 	// The dashboard data was loaded without alerts (GetForYouWithoutAlerts).
@@ -206,4 +210,17 @@ func TestLoadForYouProjectAlertsFallsBackToUIAlertsOnServiceError(t *testing.T) 
 
 func (r *stubForYouPerfProjectsRepo) ListRepositoryAlertDiffs(context.Context, []int64) (map[int64][]byte, error) {
 	return map[int64][]byte{}, nil
+}
+
+func newTestProjectsService(tx ports.TxManager, repo *postgres.ProjectsRepo, clk ports.Clock) *projectsapp.Service {
+	return projectsapp.NewService(tx, projectsapp.Stores{
+		Projects:     repo,
+		Repositories: repo,
+		Sheets:       repo,
+		Presence:     repo,
+		Governance:   repo,
+		Services:     repo,
+		Spaces:       repo,
+		Views:        repo,
+	}, clk)
 }

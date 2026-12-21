@@ -74,7 +74,7 @@ func newWave4aEnv(t *testing.T) *wave4aEnv {
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	projectsSvc := app.NewProjectsService(txMgr, projectsRepo, clk)
+	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,

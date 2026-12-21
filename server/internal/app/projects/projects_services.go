@@ -1,4 +1,4 @@
-package app
+package projects
 
 import (
 	"context"
@@ -14,12 +14,12 @@ import (
 
 // liaisonPublishedServices lists the published services visible to one liaison
 // session through its team and link audiences.
-func (s *ProjectsService) liaisonPublishedServices(ctx context.Context, sessionID int64, now time.Time) ([]domain.PublishedService, error) {
-	teamTargets, linkTargets, err := s.repo.ListLiaisonAudiences(ctx, sessionID, now)
+func (s *Service) liaisonPublishedServices(ctx context.Context, sessionID int64, now time.Time) ([]domain.PublishedService, error) {
+	teamTargets, linkTargets, err := s.stores.Services.ListLiaisonAudiences(ctx, sessionID, now)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.repo.ListPublishedServicesForAudiences(ctx, teamTargets, linkTargets, 0)
+	rows, err := s.stores.Services.ListPublishedServicesForAudiences(ctx, teamTargets, linkTargets, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -31,8 +31,8 @@ func (s *ProjectsService) liaisonPublishedServices(ctx context.Context, sessionI
 }
 
 // teamAudienceTargets lists the id and name audience targets of the owner's teams.
-func (s *ProjectsService) teamAudienceTargets(ctx context.Context, ownerUserID int64) ([]string, error) {
-	teams, err := s.repo.ListUserTeams(ctx, ownerUserID)
+func (s *Service) teamAudienceTargets(ctx context.Context, ownerUserID int64) ([]string, error) {
+	teams, err := s.stores.Services.ListUserTeams(ctx, ownerUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +47,7 @@ func (s *ProjectsService) teamAudienceTargets(ctx context.Context, ownerUserID i
 }
 
 // ListServices lists the owner's services (draft, published, withdrawn).
-func (s *ProjectsService) ListServices(ctx context.Context, actor domain.Actor, repoID *int64, state string) ([]domain.PublishedService, error) {
+func (s *Service) ListServices(ctx context.Context, actor domain.Actor, repoID *int64, state string) ([]domain.PublishedService, error) {
 	state = strings.ToLower(strings.TrimSpace(state))
 	if state != "" && !domain.ValidServiceStates[state] {
 		return nil, domain.InvalidInput(
@@ -74,7 +74,7 @@ func (s *ProjectsService) ListServices(ctx context.Context, actor domain.Actor, 
 	if actor.UserID <= 0 {
 		return []domain.PublishedService{}, nil
 	}
-	own, err := s.repo.ListPublishedServices(ctx, actor.UserID, repoID, state)
+	own, err := s.stores.Services.ListPublishedServices(ctx, actor.UserID, repoID, state)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +84,7 @@ func (s *ProjectsService) ListServices(ctx context.Context, actor domain.Actor, 
 		if err != nil {
 			return nil, err
 		}
-		ext, err := s.repo.ListPublishedServicesForAudiences(ctx, targets, nil, actor.UserID)
+		ext, err := s.stores.Services.ListPublishedServicesForAudiences(ctx, targets, nil, actor.UserID)
 		if err != nil {
 			return nil, err
 		}
@@ -96,7 +96,7 @@ func (s *ProjectsService) ListServices(ctx context.Context, actor domain.Actor, 
 }
 
 // CreateServiceDraft creates a new service in draft state.
-func (s *ProjectsService) CreateServiceDraft(ctx context.Context, actor domain.Actor, in CreateServiceInput) (domain.PublishedService, error) {
+func (s *Service) CreateServiceDraft(ctx context.Context, actor domain.Actor, in CreateServiceInput) (domain.PublishedService, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, in.RepositoryID)
 	if err != nil {
 		return domain.PublishedService{}, err
@@ -105,7 +105,7 @@ func (s *ProjectsService) CreateServiceDraft(ctx context.Context, actor domain.A
 	if ref != nil {
 		return domain.PublishedService{}, ref
 	}
-	return s.repo.CreatePublishedService(ctx, domain.PublishedService{
+	return s.stores.Services.CreatePublishedService(ctx, domain.PublishedService{
 		OwnerUserID:    actor.UserID,
 		RepositoryID:   repo.ID,
 		PublicName:     name,
@@ -119,7 +119,7 @@ func (s *ProjectsService) CreateServiceDraft(ctx context.Context, actor domain.A
 }
 
 // PublishService lets only the human operator publish, withdraw, or update audience of a service.
-func (s *ProjectsService) PublishService(ctx context.Context, actor domain.Actor, serviceID int64, in PublishServiceInput) (domain.PublishedService, error) {
+func (s *Service) PublishService(ctx context.Context, actor domain.Actor, serviceID int64, in PublishServiceInput) (domain.PublishedService, error) {
 	if ref := domain.CheckHumanOperatorOnly(
 		actor,
 		apiv3.CodeNotOperator,
@@ -132,7 +132,7 @@ func (s *ProjectsService) PublishService(ctx context.Context, actor domain.Actor
 	if ref != nil {
 		return domain.PublishedService{}, ref
 	}
-	svc, err := s.repo.GetPublishedService(ctx, serviceID)
+	svc, err := s.stores.Services.GetPublishedService(ctx, serviceID)
 	if err != nil || svc.OwnerUserID != actor.UserID {
 		if err == nil || errors.Is(err, domain.ErrNotFound) {
 			return domain.PublishedService{}, domain.NotFound(apiv3.CodeNotFound, "Service not found.", "Check the service identifier.")
@@ -180,26 +180,26 @@ func (s *ProjectsService) PublishService(ctx context.Context, actor domain.Actor
 		svc.WithdrawnBy = domain.ActorAuthorLabel(actor)
 	}
 	svc.ExposureAudit = domain.AuditServiceExposure(svc.Exposure, svc.AudienceKind, svc.AudienceTarget)
-	return s.repo.UpdatePublishedServiceState(ctx, svc)
+	return s.stores.Services.UpdatePublishedServiceState(ctx, svc)
 }
 
 // ListPublishedServicesForCollector returns published services for the machine exposure collector.
-func (s *ProjectsService) ListPublishedServicesForCollector(ctx context.Context, actor domain.Actor) ([]domain.PublishedService, error) {
+func (s *Service) ListPublishedServicesForCollector(ctx context.Context, actor domain.Actor) ([]domain.PublishedService, error) {
 	if ref := domain.CheckCollectorOnly(actor); ref != nil {
 		return nil, ref
 	}
 	if actor.UserID <= 0 {
 		return []domain.PublishedService{}, nil
 	}
-	return s.repo.ListPublishedServices(ctx, actor.UserID, nil, "published")
+	return s.stores.Services.ListPublishedServices(ctx, actor.UserID, nil, "published")
 }
 
 // WriteServiceExposure records collector-measured exposure and updates the exposure audit.
-func (s *ProjectsService) WriteServiceExposure(ctx context.Context, actor domain.Actor, serviceID int64, in ServiceExposureInput) (domain.PublishedService, error) {
+func (s *Service) WriteServiceExposure(ctx context.Context, actor domain.Actor, serviceID int64, in ServiceExposureInput) (domain.PublishedService, error) {
 	if ref := domain.CheckCollectorOnly(actor); ref != nil {
 		return domain.PublishedService{}, ref
 	}
-	svc, err := s.repo.GetPublishedService(ctx, serviceID)
+	svc, err := s.stores.Services.GetPublishedService(ctx, serviceID)
 	if err != nil || svc.OwnerUserID != actor.UserID {
 		if err == nil || errors.Is(err, domain.ErrNotFound) {
 			return domain.PublishedService{}, domain.NotFound(apiv3.CodeNotFound, "Service not found.", "Check the service identifier.")
@@ -226,5 +226,5 @@ func (s *ProjectsService) WriteServiceExposure(ctx context.Context, actor domain
 		}
 	}
 	audit := domain.AuditServiceExposure(&exp, svc.AudienceKind, svc.AudienceTarget)
-	return s.repo.UpdatePublishedServiceExposure(ctx, svc.ID, exp, measuredAt, actor.MachineName, audit, now)
+	return s.stores.Services.UpdatePublishedServiceExposure(ctx, svc.ID, exp, measuredAt, actor.MachineName, audit, now)
 }

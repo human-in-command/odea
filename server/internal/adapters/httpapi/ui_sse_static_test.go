@@ -461,8 +461,8 @@ func (f *fakeUIRepo) GetOpenSessionCode(context.Context, int64) (string, bool, e
 func (f *fakeUIRepo) SetMachineLaunchesElsewhereTx(context.Context, int64, int64, bool, time.Time) (bool, error) {
 	return false, nil
 }
-func (f *fakeUIRepo) ListUIForgeAliases(context.Context, int64) ([]ports.ForgeAliasRow, error) {
-	return []ports.ForgeAliasRow{}, nil
+func (f *fakeUIRepo) ListUIForgeAliases(context.Context, int64) ([]domain.ForgeAliasRow, error) {
+	return []domain.ForgeAliasRow{}, nil
 }
 func (f *fakeUIRepo) UpsertUIForgeAlias(context.Context, int64, string, string, string) (int64, time.Time, error) {
 	return 0, time.Time{}, nil

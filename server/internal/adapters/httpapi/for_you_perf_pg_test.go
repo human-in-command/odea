@@ -58,7 +58,7 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 		Messaging:     msgSvc,
 		Content:       app.NewContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,
-		Projects:      app.NewProjectsService(txMgr, projectsRepo, clk),
+		Projects:      newTestProjectsService(txMgr, projectsRepo, clk),
 		UI:            app.NewUIService(uiRepo, clk, "test"),
 	})
 

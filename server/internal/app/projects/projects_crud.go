@@ -1,4 +1,4 @@
-package app
+package projects
 
 import (
 	"context"
@@ -28,38 +28,38 @@ type projectListState struct {
 }
 
 // loadProjectListState runs the owner-scoped reads of the project list in one pass.
-func (s *ProjectsService) loadProjectListState(ctx context.Context, ownerUserID int64, now time.Time) (projectListState, error) {
+func (s *Service) loadProjectListState(ctx context.Context, ownerUserID int64, now time.Time) (projectListState, error) {
 	st := projectListState{now: now}
 	var err error
-	if st.repos, err = s.repo.ListRepositories(ctx, ownerUserID, false); err != nil {
+	if st.repos, err = s.stores.Repositories.ListRepositories(ctx, ownerUserID, false); err != nil {
 		return st, err
 	}
-	if st.versions, err = s.repo.ListLatestSheetVersionsForOwner(ctx, ownerUserID); err != nil {
+	if st.versions, err = s.stores.Sheets.ListLatestSheetVersionsForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.presences, err = s.repo.ListPresencesForOwner(ctx, ownerUserID); err != nil {
+	if st.presences, err = s.stores.Presence.ListPresencesForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.aliases, err = s.repo.ListKeyAliasesForOwner(ctx, ownerUserID); err != nil {
+	if st.aliases, err = s.stores.Repositories.ListKeyAliasesForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.alerts, err = s.repo.ListOpenAlertsForOwner(ctx, ownerUserID); err != nil {
+	if st.alerts, err = s.stores.Governance.ListOpenAlertsForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.drifts, err = s.repo.ListOpenDriftsForOwner(ctx, ownerUserID); err != nil {
+	if st.drifts, err = s.stores.Presence.ListOpenDriftsForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.mandates, err = s.repo.ListActiveMandatesForOwner(ctx, ownerUserID); err != nil {
+	if st.mandates, err = s.stores.Governance.ListActiveMandatesForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
 	since := now.Add(-time.Duration(domain.ProjectActiveWindowDays) * 24 * time.Hour)
-	if st.activity, err = s.repo.ListOwnerAgentActivity(ctx, ownerUserID, since); err != nil {
+	if st.activity, err = s.stores.Presence.ListOwnerAgentActivity(ctx, ownerUserID, since); err != nil {
 		return st, err
 	}
-	if st.threads, err = s.repo.ListOwnerAgentThreads(ctx, ownerUserID, since); err != nil {
+	if st.threads, err = s.stores.Presence.ListOwnerAgentThreads(ctx, ownerUserID, since); err != nil {
 		return st, err
 	}
-	if st.liveness, err = s.repo.ListOwnerMachineLiveness(ctx, ownerUserID); err != nil {
+	if st.liveness, err = s.stores.Presence.ListOwnerMachineLiveness(ctx, ownerUserID); err != nil {
 		return st, err
 	}
 	return st, nil
@@ -74,7 +74,7 @@ type scoredProject struct {
 
 // scoreProjectItem builds the view of one repository for the list, applying
 // the status filter and the optional query score; ok is false when filtered out.
-func (s *ProjectsService) scoreProjectItem(st projectListState, r domain.Repository, query, filterStatus string) (scoredProject, bool) {
+func (s *Service) scoreProjectItem(st projectListState, r domain.Repository, query, filterStatus string) (scoredProject, bool) {
 	if filterStatus != "" && filterStatus != "all" && r.Status != filterStatus {
 		return scoredProject{}, false
 	}
@@ -167,7 +167,7 @@ func lessScoredProject(hasQuery bool, a, b scoredProject) bool {
 }
 
 // ListProjects lists the owner's repositories, filtered by optional query and status.
-func (s *ProjectsService) ListProjects(ctx context.Context, actor domain.Actor, query, status string) (ProjectListView, error) {
+func (s *Service) ListProjects(ctx context.Context, actor domain.Actor, query, status string) (ProjectListView, error) {
 	liaison, err := s.isLiaison(ctx, actor)
 	if err != nil {
 		return ProjectListView{}, err
@@ -259,10 +259,10 @@ func canonicalProjectKey(in CreateProjectInput, machineName string, displayName 
 
 // createProjectInTx creates the repository row and its spaces and optional
 // machine presence inside one transaction.
-func (s *ProjectsService) createProjectInTx(ctx context.Context, actor domain.Actor, in CreateProjectInput, displayName, status, machineName, canonicalKey string, cleanSpaces []string, now time.Time) (domain.Repository, error) {
+func (s *Service) createProjectInTx(ctx context.Context, actor domain.Actor, in CreateProjectInput, displayName, status, machineName, canonicalKey string, cleanSpaces []string, now time.Time) (domain.Repository, error) {
 	var created domain.Repository
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if _, exists, err := s.repo.GetRepositoryByCanonicalKey(txCtx, actor.UserID, canonicalKey); err != nil {
+		if _, exists, err := s.stores.Repositories.GetRepositoryByCanonicalKey(txCtx, actor.UserID, canonicalKey); err != nil {
 			return err
 		} else if exists {
 			return domain.Conflict(
@@ -271,7 +271,7 @@ func (s *ProjectsService) createProjectInTx(ctx context.Context, actor domain.Ac
 				"Use the existing project or merge duplicates via POST /api/v3/projects/same.",
 			)
 		}
-		if _, exists, err := s.repo.GetRepositoryByName(txCtx, actor.UserID, displayName); err != nil {
+		if _, exists, err := s.stores.Repositories.GetRepositoryByName(txCtx, actor.UserID, displayName); err != nil {
 			return err
 		} else if exists {
 			return domain.Conflict(
@@ -281,7 +281,7 @@ func (s *ProjectsService) createProjectInTx(ctx context.Context, actor domain.Ac
 			)
 		}
 		var err error
-		created, err = s.repo.CreateRepository(txCtx, domain.Repository{
+		created, err = s.stores.Repositories.CreateRepository(txCtx, domain.Repository{
 			OwnerUserID:  actor.UserID,
 			CanonicalKey: canonicalKey,
 			DisplayName:  displayName,
@@ -297,8 +297,8 @@ func (s *ProjectsService) createProjectInTx(ctx context.Context, actor domain.Ac
 			return err
 		}
 		if strings.TrimSpace(in.Path) != "" && machineName != "" {
-			if m, err := s.repo.FindMachineByName(txCtx, actor.UserID, machineName); err == nil {
-				_, err = s.repo.UpsertPresence(txCtx, domain.RepositoryPresence{
+			if m, err := s.stores.Presence.FindMachineByName(txCtx, actor.UserID, machineName); err == nil {
+				_, err = s.stores.Presence.UpsertPresence(txCtx, domain.RepositoryPresence{
 					RepositoryID: created.ID,
 					MachineID:    m.ID,
 					Path:         strings.TrimSpace(in.Path),
@@ -318,17 +318,17 @@ func (s *ProjectsService) createProjectInTx(ctx context.Context, actor domain.Ac
 
 // applyCreateProjectSpaces assigns the requested spaces, defaulting to the
 // owner's default space when none was given.
-func (s *ProjectsService) applyCreateProjectSpaces(ctx context.Context, ownerUserID, repoID int64, allSpaces bool, cleanSpaces []string, now time.Time, created *domain.Repository) error {
+func (s *Service) applyCreateProjectSpaces(ctx context.Context, ownerUserID, repoID int64, allSpaces bool, cleanSpaces []string, now time.Time, created *domain.Repository) error {
 	var defKey string
 	if len(cleanSpaces) == 0 && !allSpaces {
-		defSpace, err := s.repo.EnsureDefaultSpace(ctx, ownerUserID, now)
+		defSpace, err := s.stores.Spaces.EnsureDefaultSpace(ctx, ownerUserID, now)
 		if err != nil {
 			return err
 		}
 		defKey = defSpace.Key
 	}
 	resolved := domain.ResolveNewProjectSpaces(cleanSpaces, allSpaces, defKey)
-	if err := s.repo.UpdateRepositorySpaces(ctx, ownerUserID, repoID, resolved.Keys, resolved.AllSpaces, now); err != nil {
+	if err := s.stores.Projects.UpdateRepositorySpaces(ctx, ownerUserID, repoID, resolved.Keys, resolved.AllSpaces, now); err != nil {
 		return err
 	}
 	created.Spaces = resolved.Keys
@@ -337,7 +337,7 @@ func (s *ProjectsService) applyCreateProjectSpaces(ctx context.Context, ownerUse
 }
 
 // CreateProject creates a new repository in the owner's directory (and optional machine presence).
-func (s *ProjectsService) CreateProject(ctx context.Context, actor domain.Actor, in CreateProjectInput) (ProjectView, error) {
+func (s *Service) CreateProject(ctx context.Context, actor domain.Actor, in CreateProjectInput) (ProjectView, error) {
 	liaison, err := s.isLiaison(ctx, actor)
 	if err != nil {
 		return ProjectView{}, err
@@ -358,7 +358,7 @@ func (s *ProjectsService) CreateProject(ctx context.Context, actor domain.Actor,
 	if machineName == "" {
 		machineName = actor.MachineName
 	}
-	forgeMap, err := s.forgeAliasMap(ctx, actor.UserID)
+	forgeMap, err := s.ForgeAliasMap(ctx, actor.UserID)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -383,7 +383,7 @@ func (s *ProjectsService) CreateProject(ctx context.Context, actor domain.Actor,
 }
 
 // GetProject returns a single project view in the owner's universe.
-func (s *ProjectsService) GetProject(ctx context.Context, actor domain.Actor, repoID int64) (ProjectView, error) {
+func (s *Service) GetProject(ctx context.Context, actor domain.Actor, repoID int64) (ProjectView, error) {
 	repo, liaison, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
 		return ProjectView{}, err
@@ -400,7 +400,7 @@ func (s *ProjectsService) GetProject(ctx context.Context, actor domain.Actor, re
 }
 
 // GetProjectByName looks up an owner's project by display_name.
-func (s *ProjectsService) GetProjectByName(ctx context.Context, actor domain.Actor, name string) (ProjectView, error) {
+func (s *Service) GetProjectByName(ctx context.Context, actor domain.Actor, name string) (ProjectView, error) {
 	liaison, err := s.isLiaison(ctx, actor)
 	if err != nil {
 		return ProjectView{}, err
@@ -408,7 +408,7 @@ func (s *ProjectsService) GetProjectByName(ctx context.Context, actor domain.Act
 	if liaison || actor.UserID <= 0 || actor.Kind == domain.ActorGateway {
 		return ProjectView{}, domain.NeutralProjectNotFound(name)
 	}
-	repo, found, err := s.repo.GetRepositoryByName(ctx, actor.UserID, name)
+	repo, found, err := s.stores.Repositories.GetRepositoryByName(ctx, actor.UserID, name)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -427,7 +427,7 @@ func (s *ProjectsService) GetProjectByName(ctx context.Context, actor domain.Act
 }
 
 // WhoHandles ranks active projects in the owner's universe for a topic.
-func (s *ProjectsService) WhoHandles(ctx context.Context, actor domain.Actor, topic string) (domain.WhoHandlesResponse, error) {
+func (s *Service) WhoHandles(ctx context.Context, actor domain.Actor, topic string) (domain.WhoHandlesResponse, error) {
 	listed, err := s.ListProjects(ctx, actor, "", "")
 	if err != nil {
 		return domain.WhoHandlesResponse{}, err

@@ -1,4 +1,4 @@
-package app
+package projects
 
 import (
 	"context"
@@ -8,25 +8,25 @@ import (
 )
 
 // loadSummaryState runs the owner-scoped reads of the summary in one pass.
-func (s *ProjectsService) loadSummaryState(ctx context.Context, ownerUserID int64, now time.Time) (summaryState, error) {
+func (s *Service) loadSummaryState(ctx context.Context, ownerUserID int64, now time.Time) (summaryState, error) {
 	st := summaryState{now: now}
 	var err error
-	if st.repos, err = s.repo.ListRepositories(ctx, ownerUserID, false); err != nil {
+	if st.repos, err = s.stores.Repositories.ListRepositories(ctx, ownerUserID, false); err != nil {
 		return st, err
 	}
-	if st.versions, err = s.repo.ListLatestSheetVersionsForOwner(ctx, ownerUserID); err != nil {
+	if st.versions, err = s.stores.Sheets.ListLatestSheetVersionsForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.presences, err = s.repo.ListPresencesForOwner(ctx, ownerUserID); err != nil {
+	if st.presences, err = s.stores.Presence.ListPresencesForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.aliases, err = s.repo.ListKeyAliasesForOwner(ctx, ownerUserID); err != nil {
+	if st.aliases, err = s.stores.Repositories.ListKeyAliasesForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.drifts, err = s.repo.ListOpenDriftsForOwner(ctx, ownerUserID); err != nil {
+	if st.drifts, err = s.stores.Presence.ListOpenDriftsForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.liveness, err = s.repo.ListOwnerMachineLiveness(ctx, ownerUserID); err != nil {
+	if st.liveness, err = s.stores.Presence.ListOwnerMachineLiveness(ctx, ownerUserID); err != nil {
 		return st, err
 	}
 	return st, nil
@@ -93,7 +93,7 @@ func summaryItem(st summaryState, r domain.Repository, filterStatus, filterMachi
 }
 
 // ProjectsSummary lists the owner's projects with sheet, drift and presence highlights.
-func (s *ProjectsService) ProjectsSummary(ctx context.Context, actor domain.Actor, status, machine string) ([]ProjectSummaryItem, error) {
+func (s *Service) ProjectsSummary(ctx context.Context, actor domain.Actor, status, machine string) ([]ProjectSummaryItem, error) {
 	if ref := domain.CheckCollectorOnly(actor); ref != nil {
 		return nil, ref
 	}

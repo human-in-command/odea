@@ -1,4 +1,4 @@
-package httpapi
+package projects
 
 import (
 	"encoding/json"
@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -27,8 +27,8 @@ type sheetWriteBody struct {
 	DisplayName      string                  `json:"display_name"`
 }
 
-func (b sheetWriteBody) toInput() app.SheetWriteInput {
-	return app.SheetWriteInput{
+func (b sheetWriteBody) toInput() projectsapp.SheetWriteInput {
+	return projectsapp.SheetWriteInput{
 		BaseVersion:      b.BaseVersion,
 		Title:            b.Title,
 		Mission:          b.Mission,
@@ -79,100 +79,100 @@ func decodeSheetWriteBody(w http.ResponseWriter, r *http.Request) (sheetWriteBod
 	return body, nil
 }
 
-func (rt *Router) handleWriteSheet(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleWriteSheet(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	body, err := decodeSheetWriteBody(w, r)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	view, err := rt.deps.Projects.WriteSheet(r.Context(), actor, repoID, body.toInput())
+	view, err := h.svc.WriteSheet(r.Context(), actor, repoID, body.toInput())
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, h.enrichProjectItemJSON(r.Context(), view, true))
 }
 
-func (rt *Router) handleCheckSheet(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleCheckSheet(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	body, err := decodeSheetWriteBody(w, r)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	issues, err := rt.deps.Projects.CheckSheet(r.Context(), actor, repoID, body.toInput())
+	issues, err := h.svc.CheckSheet(r.Context(), actor, repoID, body.toInput())
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, checkSheetPayload{
+	httpx.WriteJSON(w, http.StatusOK, httpx.CheckSheetPayload{
 		OK:     len(issues) == 0,
 		Issues: issues,
 	})
 }
 
-func (rt *Router) handleVerifySheet(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleVerifySheet(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	view, err := rt.deps.Projects.VerifySheet(r.Context(), actor, repoID)
+	view, err := h.svc.VerifySheet(r.Context(), actor, repoID)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, h.enrichProjectItemJSON(r.Context(), view, true))
 }
 
-func (rt *Router) handleDisputeSheet(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleDisputeSheet(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	var body struct {
 		Reason string `json:"reason"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	view, err := rt.deps.Projects.DisputeSheet(r.Context(), actor, repoID, body.Reason)
+	view, err := h.svc.DisputeSheet(r.Context(), actor, repoID, body.Reason)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, h.enrichProjectItemJSON(r.Context(), view, true))
 }
 
-func (rt *Router) handleDeclareSame(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleDeclareSame(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
@@ -181,21 +181,21 @@ func (rt *Router) handleDeclareSame(w http.ResponseWriter, r *http.Request) {
 		SecondRepositoryID int64 `json:"second_repository_id"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	if body.FirstRepositoryID <= 0 || body.SecondRepositoryID <= 0 {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "first_repository_id and second_repository_id must be positive integers.", "Provide two valid repository IDs."))
+		httpx.WriteError(w, r, h.logger, domain.InvalidInput(apiv3.CodeInvalidField, "first_repository_id and second_repository_id must be positive integers.", "Provide two valid repository IDs."))
 		return
 	}
-	res, err := rt.deps.Projects.DeclareSame(r.Context(), actor, body.FirstRepositoryID, body.SecondRepositoryID)
+	res, err := h.svc.DeclareSame(r.Context(), actor, body.FirstRepositoryID, body.SecondRepositoryID)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	targetJSON := projectViewToJSON(res.Target)
 	sourceJSON := projectViewToJSON(res.Source)
-	httpx.WriteJSON(w, http.StatusOK, declareSamePayload{
+	httpx.WriteJSON(w, http.StatusOK, httpx.DeclareSamePayload{
 		MergeID:             res.Merge.ID,
 		TargetRepository:    targetJSON,
 		SourceRepository:    sourceJSON,
@@ -206,24 +206,24 @@ func (rt *Router) handleDeclareSame(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (rt *Router) handleUnmergeProject(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleUnmergeProject(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	res, err := rt.deps.Projects.UnmergeProject(r.Context(), actor, repoID)
+	res, err := h.svc.UnmergeProject(r.Context(), actor, repoID)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	targetJSON := projectViewToJSON(res.Target)
 	sourceJSON := projectViewToJSON(res.Source)
-	httpx.WriteJSON(w, http.StatusOK, unmergePayload{
+	httpx.WriteJSON(w, http.StatusOK, httpx.UnmergePayload{
 		MergeID:          res.Merge.ID,
 		Reverted:         true,
 		TargetRepository: targetJSON,
@@ -232,26 +232,26 @@ func (rt *Router) handleUnmergeProject(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (rt *Router) handleListVersions(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleListVersions(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	versions, err := rt.deps.Projects.ListVersions(r.Context(), actor, repoID)
+	versions, err := h.svc.ListVersions(r.Context(), actor, repoID)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	items := make([]sheetVersionJSON, 0, len(versions))
+	items := make([]httpx.SheetVersionJSON, 0, len(versions))
 	for _, v := range versions {
-		items = append(items, sheetVersionToJSON(v))
+		items = append(items, SheetVersionToJSON(v))
 	}
-	httpx.WriteJSON(w, http.StatusOK, listVersionsPayload{
+	httpx.WriteJSON(w, http.StatusOK, httpx.ListVersionsPayload{
 		RepositoryID: repoID,
 		Versions:     items,
 		Items:        items,
@@ -259,67 +259,67 @@ func (rt *Router) handleListVersions(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (rt *Router) handleGetVersion(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleGetVersion(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	verID, err := httpx.ParsePositiveInt(r.PathValue("version"), "version")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	v, err := rt.deps.Projects.GetVersion(r.Context(), actor, repoID, verID)
+	v, err := h.svc.GetVersion(r.Context(), actor, repoID, verID)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, sheetVersionToJSON(v))
+	httpx.WriteJSON(w, http.StatusOK, SheetVersionToJSON(v))
 }
 
-func (rt *Router) handleRestoreVersion(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleRestoreVersion(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	verID, err := httpx.ParsePositiveInt(r.PathValue("version"), "version")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	var body struct {
 		Reason string `json:"reason"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	view, err := rt.deps.Projects.RestoreVersion(r.Context(), actor, repoID, verID, body.Reason)
+	view, err := h.svc.RestoreVersion(r.Context(), actor, repoID, verID, body.Reason)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, rt.enrichProjectItemJSON(r.Context(), view, true))
+	httpx.WriteJSON(w, http.StatusOK, h.enrichProjectItemJSON(r.Context(), view, true))
 }
 
-func (rt *Router) handleResolveAlert(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleResolveAlert(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	alertID, err := httpx.ParsePositiveID(r.PathValue("alert_id"), "alert_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	var body struct {
@@ -327,12 +327,12 @@ func (rt *Router) handleResolveAlert(w http.ResponseWriter, r *http.Request) {
 		Reason string `json:"reason"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	alert, err := rt.deps.Projects.ResolveAlert(r.Context(), actor, alertID, body.Action, body.Reason)
+	alert, err := h.svc.ResolveAlert(r.Context(), actor, alertID, body.Action, body.Reason)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, alertToJSON(alert))
@@ -340,26 +340,26 @@ func (rt *Router) handleResolveAlert(w http.ResponseWriter, r *http.Request) {
 
 // -- Thread sheet handlers ---------------------------------------------------
 
-func (rt *Router) handleListThreadSheets(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleListThreadSheets(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	res, err := rt.deps.Projects.ListThreadSheets(r.Context(), actor, threadID, false)
+	res, err := h.svc.ListThreadSheets(r.Context(), actor, threadID, false)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	items := make([]domain.ShowableSheet, 0, len(res.Items))
 	for _, it := range res.Items {
 		items = append(items, it.Sheet)
 	}
-	httpx.WriteJSON(w, http.StatusOK, threadSheetsPayload{
+	httpx.WriteJSON(w, http.StatusOK, httpx.ThreadSheetsPayload{
 		ThreadID: res.ThreadID,
 		Items:    items,
 		Sheets:   items,
@@ -367,28 +367,28 @@ func (rt *Router) handleListThreadSheets(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-func (rt *Router) handleUIListThreadSheets(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleUIListThreadSheets(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Operator authentication is required.", "Sign in via the web interface."); ref != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, ref)
+		httpx.WriteError(w, r, h.logger, ref)
 		return
 	}
 	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	res, err := rt.deps.Projects.ListThreadSheets(r.Context(), actor, threadID, true)
+	res, err := h.svc.ListThreadSheets(r.Context(), actor, threadID, true)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	items := make([]threadSheetItemJSON, 0, len(res.Items))
+	items := make([]httpx.ThreadSheetItemJSON, 0, len(res.Items))
 	for _, it := range res.Items {
-		items = append(items, threadSheetItemJSON{
+		items = append(items, httpx.ThreadSheetItemJSON{
 			RepositoryID:       it.RepositoryID,
 			DisplayName:        it.DisplayName,
 			State:              domain.ThreadSheetState(it.State),
@@ -400,7 +400,7 @@ func (rt *Router) handleUIListThreadSheets(w http.ResponseWriter, r *http.Reques
 			Sheet:              it.Sheet,
 		})
 	}
-	payload := uiThreadSheetsPayload{
+	payload := httpx.UiThreadSheetsPayload{
 		ThreadID: res.ThreadID,
 		Items:    items,
 		Sheets:   items,
@@ -412,34 +412,34 @@ func (rt *Router) handleUIListThreadSheets(w http.ResponseWriter, r *http.Reques
 	httpx.WriteJSON(w, http.StatusOK, payload)
 }
 
-func (rt *Router) handleUISetThreadSheetVisibility(w http.ResponseWriter, r *http.Request) {
-	if !rt.requireProjectsService(w, r) {
+func (h *handler) handleUISetThreadSheetVisibility(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
 		return
 	}
 	actor, _ := httpx.ActorFromContext(r.Context())
 	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
 	var body struct {
 		Action string `json:"action"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	vis, err := rt.deps.Projects.SetThreadSheetVisibility(r.Context(), actor, threadID, repoID, body.Action)
+	vis, err := h.svc.SetThreadSheetVisibility(r.Context(), actor, threadID, repoID, body.Action)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, threadSheetVisibilityPayload{
+	httpx.WriteJSON(w, http.StatusOK, httpx.ThreadSheetVisibilityPayload{
 		ThreadID:     vis.ThreadID,
 		RepositoryID: vis.RepositoryID,
 		State:        domain.ThreadSheetState(vis.State),
@@ -448,88 +448,9 @@ func (rt *Router) handleUISetThreadSheetVisibility(w http.ResponseWriter, r *htt
 	})
 }
 
-type alertJSON struct {
-	ID           int64                      `json:"id"`
-	RepositoryID int64                      `json:"repository_id"`
-	Kind         domain.RepositoryAlertKind `json:"kind"`
-	BaseVersion  *int                       `json:"base_version"`
-	NewVersion   *int                       `json:"new_version"`
-	ActorLabel   string                     `json:"actor_label"`
-	Reason       string                     `json:"reason"`
-	Diff         []sheetDiffEntryJSON       `json:"diff"`
-	CreatedAt    string                     `json:"created_at"`
-	ResolvedAt   *string                    `json:"resolved_at"`
-	ResolvedBy   *string                    `json:"resolved_by"`
-	Resolution   *string                    `json:"resolution"`
-}
-
-type checkSheetPayload struct {
-	OK     bool                    `json:"ok"`
-	Issues []domain.PreflightIssue `json:"issues"`
-}
-
-type declareSamePayload struct {
-	MergeID             int64           `json:"merge_id"`
-	TargetRepository    projectViewJSON `json:"target_repository"`
-	SourceRepository    projectViewJSON `json:"source_repository"`
-	Kept                projectViewJSON `json:"kept"`
-	AbsorbedID          int64           `json:"absorbed_id"`
-	AbsorbedDisplayName string          `json:"absorbed_display_name"`
-	TransferredAliases  []string        `json:"transferred_aliases"`
-}
-
-type unmergePayload struct {
-	MergeID          int64           `json:"merge_id"`
-	Reverted         bool            `json:"reverted"`
-	TargetRepository projectViewJSON `json:"target_repository"`
-	SourceRepository projectViewJSON `json:"source_repository"`
-	Restored         projectViewJSON `json:"restored"`
-}
-
-type listVersionsPayload struct {
-	RepositoryID int64              `json:"repository_id"`
-	Versions     []sheetVersionJSON `json:"versions"`
-	Items        []sheetVersionJSON `json:"items"`
-	Count        int                `json:"count"`
-}
-
-type threadSheetsPayload struct {
-	ThreadID int64                  `json:"thread_id"`
-	Items    []domain.ShowableSheet `json:"items"`
-	Sheets   []domain.ShowableSheet `json:"sheets"`
-	Count    int                    `json:"count"`
-}
-
-type threadSheetItemJSON struct {
-	RepositoryID       int64                   `json:"repository_id"`
-	DisplayName        string                  `json:"display_name"`
-	State              domain.ThreadSheetState `json:"state"`
-	CanManage          bool                    `json:"can_manage"`
-	ShowableOutside    bool                    `json:"showable_outside"`
-	NeedsHumanApproval bool                    `json:"needs_human_approval"`
-	DecidedAt          *string                 `json:"decided_at"`
-	DecidedBy          *string                 `json:"decided_by"`
-	Sheet              domain.ShowableSheet    `json:"sheet"`
-}
-
-type uiThreadSheetsPayload struct {
-	ThreadID             int64                 `json:"thread_id"`
-	Items                []threadSheetItemJSON `json:"items"`
-	Sheets               []threadSheetItemJSON `json:"sheets"`
-	Count                int                   `json:"count"`
-	SharedWithThirdParty *bool                 `json:"shared_with_third_party,omitempty"`
-}
-
-type threadSheetVisibilityPayload struct {
-	ThreadID     int64                   `json:"thread_id"`
-	RepositoryID int64                   `json:"repository_id"`
-	State        domain.ThreadSheetState `json:"state"`
-	DecidedAt    string                  `json:"decided_at"`
-	DecidedBy    string                  `json:"decided_by"`
-}
-
-func sheetVersionToJSON(v domain.RepositorySheetVersion) sheetVersionJSON {
-	return sheetVersionJSON{
+// SheetVersionToJSON converts a domain.RepositorySheetVersion to its wire DTO.
+func SheetVersionToJSON(v domain.RepositorySheetVersion) httpx.SheetVersionJSON {
+	return httpx.SheetVersionJSON{
 		ID:               v.ID,
 		RepositoryID:     v.RepositoryID,
 		Version:          v.Version,
@@ -552,8 +473,8 @@ func sheetVersionToJSON(v domain.RepositorySheetVersion) sheetVersionJSON {
 	}
 }
 
-func alertToJSON(a domain.RepositoryAlert) alertJSON {
-	return alertJSON{
+func alertToJSON(a domain.RepositoryAlert) httpx.AlertJSON {
+	return httpx.AlertJSON{
 		ID:           a.ID,
 		RepositoryID: a.RepositoryID,
 		Kind:         domain.RepositoryAlertKind(a.Kind),
@@ -561,7 +482,7 @@ func alertToJSON(a domain.RepositoryAlert) alertJSON {
 		NewVersion:   a.NewVersion,
 		ActorLabel:   a.ActorLabel,
 		Reason:       a.Reason,
-		Diff:         sheetDiffEntriesJSON(a.Diff),
+		Diff:         httpx.SheetDiffEntriesJSON(a.Diff),
 		CreatedAt:    a.CreatedAt.UTC().Format(time.RFC3339Nano),
 		ResolvedAt:   httpx.NullableTimeStr(a.ResolvedAt),
 		ResolvedBy:   httpx.NullableStrPtr(a.ResolvedBy),

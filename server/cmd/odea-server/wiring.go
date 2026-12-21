@@ -18,6 +18,7 @@ import (
 	"odea/server/internal/adapters/valkey"
 	"odea/server/internal/app"
 	incidentsapp "odea/server/internal/app/incidents"
+	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -176,7 +177,7 @@ type services struct {
 	messaging     *app.MessagingService
 	content       *app.ContentService
 	orchestration *app.OrchestrationService
-	projects      *app.ProjectsService
+	projects      *projectsapp.Service
 	ui            *app.UIService
 }
 
@@ -219,8 +220,17 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		messaging:     messagingSvc,
 		content:       contentSvc,
 		orchestration: orchestrationSvc,
-		projects:      app.NewProjectsService(repos.txMgr, repos.projects, clk),
-		ui:            uiSvc,
+		projects: projectsapp.NewService(repos.txMgr, projectsapp.Stores{
+			Projects:     repos.projects,
+			Repositories: repos.projects,
+			Sheets:       repos.projects,
+			Presence:     repos.projects,
+			Governance:   repos.projects,
+			Services:     repos.projects,
+			Spaces:       repos.projects,
+			Views:        repos.projects,
+		}, clk),
+		ui: uiSvc,
 	}
 }
 

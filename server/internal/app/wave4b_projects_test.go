@@ -9,8 +9,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/adapters/postgres"
+	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	projectports "odea/server/internal/ports/projects"
 )
 
 // wave4bEnv bundles a real PostgreSQL schema with the services under test and one owner universe.
@@ -18,7 +19,8 @@ type wave4bEnv struct {
 	t        *testing.T
 	pool     *pgxpool.Pool
 	clk      *auditClock
-	projects *ProjectsService
+	projects *projectsapp.Service
+	projRepo *postgres.ProjectsRepo
 	orch     *OrchestrationService
 	suf      string
 
@@ -36,7 +38,9 @@ func newWave4bEnv(t *testing.T) *wave4bEnv {
 		suf:  randomAuditSuffix(t),
 	}
 	tx := postgres.NewTxManager(pool)
-	e.projects = NewProjectsService(tx, postgres.NewProjectsRepo(pool), e.clk)
+	repo := postgres.NewProjectsRepo(pool)
+	e.projRepo = repo
+	e.projects = projectsapp.NewService(tx, projectsapp.Stores{Projects: repo, Repositories: repo, Sheets: repo, Presence: repo, Governance: repo, Services: repo, Spaces: repo, Views: repo}, e.clk)
 	e.orch = NewOrchestrationService(tx, postgres.NewOrchestrationRepo(pool), nil, nil, nil, &auditBus{}, e.clk)
 	e.userID = e.insertUser("owner")
 	e.machineName = "box-" + e.suf
@@ -98,9 +102,9 @@ func (e *wave4bEnv) sessionActor(sessionID int64) domain.Actor {
 	}
 }
 
-func (e *wave4bEnv) createProject(name, remote, path string) ProjectView {
+func (e *wave4bEnv) createProject(name, remote, path string) projectsapp.ProjectView {
 	e.t.Helper()
-	v, err := e.projects.CreateProject(context.Background(), e.operator(e.userID), CreateProjectInput{
+	v, err := e.projects.CreateProject(context.Background(), e.operator(e.userID), projectsapp.CreateProjectInput{
 		DisplayName: name, Remote: remote, Path: path, Machine: e.machineName,
 	})
 	if err != nil {
@@ -109,9 +113,9 @@ func (e *wave4bEnv) createProject(name, remote, path string) ProjectView {
 	return v
 }
 
-func (e *wave4bEnv) writeSheet(actor domain.Actor, repoID int64, title, purpose string, base int) (ProjectView, error) {
+func (e *wave4bEnv) writeSheet(actor domain.Actor, repoID int64, title, purpose string, base int) (projectsapp.ProjectView, error) {
 	b := base
-	return e.projects.WriteSheet(context.Background(), actor, repoID, SheetWriteInput{
+	return e.projects.WriteSheet(context.Background(), actor, repoID, projectsapp.SheetWriteInput{
 		BaseVersion: &b, Title: title, Mission: "Does things", Purpose: purpose,
 		WhatToAsk: []string{"ask me"}, Responsibilities: "stuff",
 	})
@@ -221,7 +225,7 @@ func TestWave4BPublishedServicesVisibilityPostgres(t *testing.T) {
 
 	proj := e.createProject("tools/billing", "", "/srv/billing")
 	owner := e.operator(e.userID)
-	draft, err := e.projects.CreateServiceDraft(ctx, owner, CreateServiceInput{
+	draft, err := e.projects.CreateServiceDraft(ctx, owner, projectsapp.CreateServiceInput{
 		RepositoryID: proj.Repository.ID, PublicName: "Billing API", Description: "Invoices", AudienceKind: "team", AudienceTarget: "core",
 	})
 	if err != nil {
@@ -231,7 +235,7 @@ func TestWave4BPublishedServicesVisibilityPostgres(t *testing.T) {
 	if items, err := e.projects.ListServices(ctx, e.operator(mate), nil, ""); err != nil || len(items) != 0 {
 		t.Fatalf("draft leaked to teammate: %v %+v", err, items)
 	}
-	if _, err := e.projects.PublishService(ctx, owner, draft.ID, PublishServiceInput{Action: "publish"}); err != nil {
+	if _, err := e.projects.PublishService(ctx, owner, draft.ID, projectsapp.PublishServiceInput{Action: "publish"}); err != nil {
 		t.Fatalf("PublishService: %v", err)
 	}
 
@@ -338,7 +342,7 @@ func TestWave4BDriftsNeverReopenPostgres(t *testing.T) {
 		return d
 	}
 	id := proj.Repository.ID
-	res, err := e.projects.PushDrifts(ctx, e.machineActor(), PushDriftsInput{Machine: e.machineName, Drifts: []domain.DriftInput{
+	res, err := e.projects.PushDrifts(ctx, e.machineActor(), projectsapp.PushDriftsInput{Machine: e.machineName, Drifts: []domain.DriftInput{
 		drift(func(d *domain.DriftInput) { d.RepositoryID = &id }),
 		drift(func(d *domain.DriftInput) { d.DisplayName = "unknown/project"; d.Subject = "tcp:1" }),
 		drift(func(d *domain.DriftInput) { d.Path = "/srv/agora/sub/dir"; d.Subject = "tcp:2" }),
@@ -367,7 +371,7 @@ func TestWave4BDriftsNeverReopenPostgres(t *testing.T) {
 	}
 
 	// The same novelty is deduplicated for good: a resolved drift is not reopened.
-	res, err = e.projects.PushDrifts(ctx, e.machineActor(), PushDriftsInput{Machine: e.machineName, Drifts: []domain.DriftInput{
+	res, err = e.projects.PushDrifts(ctx, e.machineActor(), projectsapp.PushDriftsInput{Machine: e.machineName, Drifts: []domain.DriftInput{
 		drift(func(d *domain.DriftInput) { d.RepositoryID = &id }),
 	}})
 	if err != nil || res.Created != 0 || res.Deduplicated != 1 {
@@ -385,7 +389,7 @@ func TestWave4BDriftsNeverReopenPostgres(t *testing.T) {
 	if err := e.pool.QueryRow(ctx, `SELECT id FROM repositories WHERE owner_user_id = $1 AND merged_into_id IS NOT NULL`, e.userID).Scan(&absorbed); err != nil {
 		t.Fatal(err)
 	}
-	res, err = e.projects.PushDrifts(ctx, e.machineActor(), PushDriftsInput{Machine: e.machineName, Drifts: []domain.DriftInput{
+	res, err = e.projects.PushDrifts(ctx, e.machineActor(), projectsapp.PushDriftsInput{Machine: e.machineName, Drifts: []domain.DriftInput{
 		drift(func(d *domain.DriftInput) { d.RepositoryID = &absorbed; d.Subject = "tcp:99" }),
 	}})
 	if err != nil || res.Created != 1 {
@@ -543,21 +547,21 @@ func TestWave4BThreadParticipantResolutionPostgres(t *testing.T) {
 	e.exec(`INSERT INTO forge_aliases (owner_user_id, alias_host, canonical_host, created_by) VALUES ($1, 'git.alias.example', 'forge.example', 'test')`, e.userID)
 	proj := e.createProject("acme/app", "https://forge.example/acme/app", "/srv/app")
 	other := e.createProject("acme/other", "", "/srv/other")
-	repos, err := e.projects.repo.ListRepositories(ctx, e.userID, false)
+	repos, err := e.projRepo.ListRepositories(ctx, e.userID, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pres, err := e.projects.repo.ListPresencesForOwner(ctx, e.userID)
+	pres, err := e.projRepo.ListPresencesForOwner(ctx, e.userID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	forge, err := e.projects.forgeAliasMap(ctx, e.userID)
+	forge, err := e.projects.ForgeAliasMap(ctx, e.userID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolve := func(p ports.ThreadParticipantRepoInfo) *domain.Repository {
+	resolve := func(p projectports.ThreadParticipantRepoInfo) *domain.Repository {
 		t.Helper()
-		r, err := e.projects.resolveRepoForParticipant(ctx, p, e.userID, forge, repos, pres)
+		r, err := e.projects.ResolveRepoForParticipant(ctx, p, e.userID, forge, repos, pres)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -565,13 +569,13 @@ func TestWave4BThreadParticipantResolutionPostgres(t *testing.T) {
 	}
 	cases := []struct {
 		name string
-		p    ports.ThreadParticipantRepoInfo
+		p    projectports.ThreadParticipantRepoInfo
 		want int64
 	}{
-		{"remote through forge alias", ports.ThreadParticipantRepoInfo{SessionRepoRemote: "git@git.alias.example:acme/app.git"}, proj.Repository.ID},
-		{"git root of a worktree", ports.ThreadParticipantRepoInfo{MachineID: e.machineID, SessionRepoRoot: "/srv/other", SessionCWD: "/tmp/wt-1"}, other.Repository.ID},
-		{"linked repository", ports.ThreadParticipantRepoInfo{SessionRepoID: &proj.Repository.ID}, proj.Repository.ID},
-		{"unknown", ports.ThreadParticipantRepoInfo{Repo: "nothing", SessionCWD: "/tmp/zzz"}, 0},
+		{"remote through forge alias", projectports.ThreadParticipantRepoInfo{SessionRepoRemote: "git@git.alias.example:acme/app.git"}, proj.Repository.ID},
+		{"git root of a worktree", projectports.ThreadParticipantRepoInfo{MachineID: e.machineID, SessionRepoRoot: "/srv/other", SessionCWD: "/tmp/wt-1"}, other.Repository.ID},
+		{"linked repository", projectports.ThreadParticipantRepoInfo{SessionRepoID: &proj.Repository.ID}, proj.Repository.ID},
+		{"unknown", projectports.ThreadParticipantRepoInfo{Repo: "nothing", SessionCWD: "/tmp/zzz"}, 0},
 	}
 	for _, tc := range cases {
 		got := resolve(tc.p)
@@ -608,7 +612,7 @@ func TestWave4BMergedNamePreflightAndRemoteDisplayNamePostgres(t *testing.T) {
 	// 1. Writing a sheet whose title names the absorbed project AND changing the primary remote
 	// to the absorbed project's remote must pass preflight and update display_name.
 	v := 1
-	updated, err := e.projects.WriteSheet(ctx, owner, orig.Repository.ID, SheetWriteInput{
+	updated, err := e.projects.WriteSheet(ctx, owner, orig.Repository.ID, projectsapp.SheetWriteInput{
 		BaseVersion: &v,
 		Title:       "ProductName",
 		Mission:     "Unified product sheet after rename",
@@ -639,7 +643,7 @@ func TestWave4BMergedNamePreflightAndRemoteDisplayNamePostgres(t *testing.T) {
 	// 3. A custom display_name chosen by the owner is preserved when the primary remote changes.
 	custom := e.createProject("My Custom Portal", "https://forge.example/org/portal-old.git", "/srv/portal")
 	v0 := 0
-	customUpdated, err := e.projects.WriteSheet(ctx, owner, custom.Repository.ID, SheetWriteInput{
+	customUpdated, err := e.projects.WriteSheet(ctx, owner, custom.Repository.ID, projectsapp.SheetWriteInput{
 		BaseVersion: &v0,
 		Title:       "Customer Portal",
 		Mission:     "Portal mission",
@@ -662,8 +666,8 @@ func TestWave4BRenameProjectPostgres(t *testing.T) {
 	alpha := e.createProject("tools/alpha", "https://forge.example/org/alpha.git", "/srv/alpha")
 	beta := e.createProject("tools/beta", "https://forge.example/org/beta.git", "/srv/beta")
 	inAlpha := e.sessionActor(e.insertSession(e.agentID, "r1"+e.suf[:3], "/srv/alpha", "/srv/alpha"))
-	rename := func(actor domain.Actor, p ProjectView, name string, base int) (ProjectView, error) {
-		return e.projects.WriteSheet(ctx, actor, p.Repository.ID, SheetWriteInput{
+	rename := func(actor domain.Actor, p projectsapp.ProjectView, name string, base int) (projectsapp.ProjectView, error) {
+		return e.projects.WriteSheet(ctx, actor, p.Repository.ID, projectsapp.SheetWriteInput{
 			BaseVersion: &base, Title: "Alpha", Mission: "Does things", DisplayName: name,
 		})
 	}
@@ -675,7 +679,7 @@ func TestWave4BRenameProjectPostgres(t *testing.T) {
 		}
 	}
 	base := 0
-	if _, err := e.projects.WriteSheet(ctx, e.operator(e.userID), beta.Repository.ID, SheetWriteInput{
+	if _, err := e.projects.WriteSheet(ctx, e.operator(e.userID), beta.Repository.ID, projectsapp.SheetWriteInput{
 		BaseVersion: &base, Title: "Beta", Mission: "Does other things",
 		References: []domain.ReferenceEntry{
 			{Topic: "first", TargetDisplayName: "Tools/Alpha", Note: "kept"},
@@ -733,7 +737,7 @@ func TestWave4BUnmergeAfterReleasedKeyAndNamePostgres(t *testing.T) {
 
 	// Target takes over the absorbed repository's remote and display name.
 	v := 1
-	if _, err := e.projects.WriteSheet(ctx, owner, orig.Repository.ID, SheetWriteInput{
+	if _, err := e.projects.WriteSheet(ctx, owner, orig.Repository.ID, projectsapp.SheetWriteInput{
 		BaseVersion: &v,
 		Title:       "ProductName",
 		Mission:     "Unified product sheet",
@@ -752,7 +756,7 @@ func TestWave4BUnmergeAfterReleasedKeyAndNamePostgres(t *testing.T) {
 	if !errors.As(err, &ref) || ref.Status != 409 || ref.Why == "" || ref.WhatToDo == "" {
 		t.Fatalf("expected 409 refusal with why/what_to_do, got: %v", err)
 	}
-	stillMerged, err := e.projects.repo.GetRepository(ctx, renamed.Repository.ID)
+	stillMerged, err := e.projRepo.GetRepository(ctx, renamed.Repository.ID)
 	if err != nil {
 		t.Fatalf("GetRepository after refused unmerge: %v", err)
 	}
