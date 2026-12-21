@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"odea/connector/internal/incidents"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // maxReportS: the bound of the replay of reportAction — beyond it, the
@@ -193,12 +195,54 @@ func (c *Connector) rereadAfterNotApproved(id string) bool {
 	return true
 }
 
-// Run follows `executer`: an Odea action → its result.
-func (c *Connector) Run(a *pyjson.Object) (out *pyjson.Object, err error) {
-	p := pyjson.Obj(a.Get("parameters"))
-	if p == nil {
-		p = pyjson.New()
+type decodedAction struct {
+	action *apiv3.Action
+	rawObj *pyjson.Object
+}
+
+func (d decodedAction) fields() (idStr string, idNum int64, hasID bool, typ string, params *pyjson.Object) {
+	if d.action != nil {
+		idStr = strconv.FormatInt(d.action.ID, 10)
+		idNum = d.action.ID
+		hasID = d.action.ID > 0
+		typ = d.action.Type
+		if len(d.action.Parameters) > 0 {
+			if loaded, err := pyjson.Load(d.action.Parameters); err == nil {
+				params = pyjson.Obj(loaded)
+			}
+		}
+		if params == nil {
+			params = pyjson.New()
+		}
+		return idStr, idNum, hasID, typ, params
 	}
+	idStr = pyjson.Str(d.rawObj.Get("id"))
+	idNum, hasID = pyjson.Int(d.rawObj.Get("id"))
+	typ = pyjson.Str(d.rawObj.Get("type"))
+	params = pyjson.Obj(d.rawObj.Get("parameters"))
+	if params == nil {
+		params = pyjson.New()
+	}
+	return idStr, idNum, hasID, typ, params
+}
+
+func (d decodedAction) pyObject() *pyjson.Object {
+	if d.rawObj != nil {
+		return d.rawObj
+	}
+	if d.action != nil {
+		return pyjson.O("id", d.action.ID)
+	}
+	return nil
+}
+
+// Run follows `executer`: an Odea action → its result.
+func (c *Connector) Run(a *pyjson.Object) (*pyjson.Object, error) {
+	return c.runDecodedAction(decodedAction{rawObj: a})
+}
+
+func (c *Connector) runDecodedAction(d decodedAction) (*pyjson.Object, error) {
+	idStr, idNum, hasID, typ, p := d.fields()
 	name, _ := p.Get("tool").(string)
 	o := c.tool(name)
 	if o == nil || !contract.Contains(c.ServedTools(), name) {
@@ -207,45 +251,8 @@ func (c *Connector) Run(a *pyjson.Object) (out *pyjson.Object, err error) {
 		}
 		return result("rejected", "tool "+pyjson.Str(p.Get("tool"))+" not served by this machine"), nil
 	}
-	oc := c.toolConf(name)
-	typ := pyjson.Str(a.Get("type"))
 	if typ == CapBrowse {
-		r := c.Rules()
-		e := contract.CapabilitiesOf(c.Machine, contract.LevelMachine, contract.ScopeMachine, r)[CapBrowse]
-		if _, ok := e.(contract.Yes); !ok {
-			return result("unsupported", reasonOf(e)), nil
-		}
-		if pyjson.Truthy(p.Get("reread")) && c.Reread(true) {
-			if err := c.Declare(); err != nil {
-				return nil, err
-			}
-			r = c.Rules()
-		}
-		var judge func(string) bool
-		if j, ok := o.(contract.ApprovalJudge); ok {
-			judge = j.ApprovalJudge()
-		}
-		// a folder takes the value of the declared repository that contains
-		// it (the deepest), like the server's `depot_a_approuver`. The
-		// tool's judge only knows the path it is given.
-		if judge != nil {
-			declared := c.declaredRepoPaths(name)
-			base := judge
-			judge = func(path string) bool {
-				return machine.BrowserApproved(path, declared, base)
-			}
-		}
-		path, _ := p.Get("path").(string)
-		tree, err := c.Machine.(contract.Browses).Browse(path, r, judge)
-		if err != nil {
-			if res, ok := errorStatus(err); ok && res.Get("status") == "rejected" {
-				return res, nil
-			}
-			return nil, err
-		}
-		res := result("done", nil)
-		res.Set("data", treeView(tree))
-		return res, nil
+		return c.runBrowseAction(o, name, p)
 	}
 	e, known := c.InstallationCapabilities(name)[typ]
 	if !known {
@@ -254,153 +261,219 @@ func (c *Connector) Run(a *pyjson.Object) (out *pyjson.Object, err error) {
 	if n, ok := e.(contract.No); ok {
 		return result("rejected", n.Reason), nil
 	}
-	if typ == CapLaunch {
-		path, refusal, err := c.launchFolder(name, e, p)
-		if refusal != nil || err != nil {
-			return refusal, err
-		}
-		if path == "" {
-			return result("rejected", "repository "+pyjson.Str(p.Get("repository"))+" not allowed on this machine"), nil
-		}
-		env := map[string]string{}
-		eo := pyjson.Obj(oc.Get("env"))
-		for _, k := range eo.Keys() {
-			env[k] = pyjson.Str(eo.Get(k))
-		}
-		var args []string
-		for _, x := range pyjson.List(oc.Get("args")) {
-			s, ok := x.(string)
-			if !ok {
-				return result("rejected", "args: expected a list of strings"), nil
-			}
-			args = append(args, s)
-		}
-		// Remote Control is a choice of the machine (`remote_control` true
-		// in its configuration), no longer a default: it notifies the user's
-		// phone, and the wake-up does not need it.
-		rc := false
-		if oc.Has("remote_control") {
-			rc = pyjson.Truthy(oc.Get("remote_control"))
-		}
-		bin := ""
-		if v := oc.Get("binaire"); v != nil {
-			bin = pyjson.Str(v)
-		}
-		// the requested model (absent or null: the tool's default — do not
-		// read it as an omission), checked again against the catalogue of
-		// the moment: Odea validated it at the request, the catalogue may
-		// have changed since (like the roots: at both ends).
-		provider := strings.TrimSpace(strOr(p.Get("provider")))
-		accountKey := strings.TrimSpace(strOr(p.Get("account_key")))
-		accountType := strings.TrimSpace(strOr(p.Get("account_type")))
-		model := strings.TrimSpace(strOr(p.Get("model")))
-		if model != "" {
-			if _, ok := o.(contract.ModelCatalog); !ok {
-				return result("rejected", "model "+model+" not in "+name+" catalog on this machine"), nil
-			}
-			if !catalogModelFor(o, provider, model) {
-				// Odea knows it from another machine of the same subscription, or this
-				// list is old: it is read again, then the tool has the last word.
-				if r, ok := o.(contract.ModelsRefresher); ok {
-					r.RefreshModels()
-				}
-				if !catalogModelFor(o, provider, model) {
-					c.Journal(fmt.Sprintf("action %s: model %s not in the %s list read on this machine, the tool decides",
-						pyjson.Str(a.Get("id")), model, name))
-				}
-			}
-		}
-		// no more spawn mode; that of an old server is ignored (the session
-		// starts as a full agent), and said in the log.
-		if m := ignoredMode(p); m != "" {
-			c.Journal(fmt.Sprintf("action %s: mode %s ignored (launch modes have been removed: "+
-				"session starts as full agent)", pyjson.Str(a.Get("id")), m))
-		}
-		requested := contract.Launch{
-			Folder: path, Name: strOr(p.Get("name")), Instruction: strOr(p.Get("instruction")), Role: strOr(p.Get("role")),
-			Repository: strings.TrimSpace(strOr(p.Get("repository"))),
-			Permission: c.LaunchPermission(name), RemoteControl: rc,
-			Env: env, Args: args, Binary: bin, Model: model,
-			Reasoning:       requestedReasoning(p),
-			Isolation:       requestedIsolation(p),
-			Thread:          positiveInt(p.Get("thread_id")),
-			BriefMsg:        positiveInt(p.Get("brief_message_id")),
-			Provider:        provider,
-			AccountKey:      accountKey,
-			AccountType:     accountType,
-			ColdStartMargin: c.coldStartMarginFor(accountKey, provider, accountType),
-		}
-		// the action number, which the session carries at its declaration.
-		if id, ok := pyjson.Int(a.Get("id")); ok && id > 0 {
-			requested.Action = id
-		}
-		if requested.Isolation == "worktree" {
-			if pr, perr := machine.ResolveProject(path, c.ProjectRules()); perr == nil && pr.Kind == machine.ProjectFolder {
-				return result("rejected", "isolation worktree needs a project with versions: "+pr.Root+
-					" is a plain folder, so the session would work in the folder itself; launch without --isolation"), nil
-			}
-		}
-		launched, err := o.(contract.Launches).Launch(requested)
-		if notApproved(err) && c.rereadAfterNotApproved(pyjson.Str(a.Get("id"))) {
-			launched, err = o.(contract.Launches).Launch(requested)
-		}
-		if err != nil {
-			incidents.Report(incidents.Incident{
-				Kind:     incidents.KindWakeFailure,
-				Severity: incidents.SeverityError,
-				Agent:    requested.Name,
-				Tool:     name,
-				Message:  fmt.Sprintf("spawn failed for %s: %v", name, err),
-				Details: map[string]any{
-					"action_id":  requested.Action,
-					"repository": requested.Repository,
-				},
-			})
-			if res, ok := errorStatus(err); ok {
-				return res, nil
-			}
+	oc := c.toolConf(name)
+	switch typ {
+	case CapLaunch:
+		return c.runLaunchAction(idStr, idNum, hasID, name, e, oc, o, p)
+	case CapEffort:
+		return runEffortAction(name, o, p)
+	default:
+		return c.runTerminateAction(d, idStr, name, e, oc, o, p)
+	}
+}
+
+func (c *Connector) runBrowseAction(o contract.Tool, name string, p *pyjson.Object) (*pyjson.Object, error) {
+	r := c.Rules()
+	e := contract.CapabilitiesOf(c.Machine, contract.LevelMachine, contract.ScopeMachine, r)[CapBrowse]
+	if _, ok := e.(contract.Yes); !ok {
+		return result("unsupported", reasonOf(e)), nil
+	}
+	if pyjson.Truthy(p.Get("reread")) && c.Reread(true) {
+		if err := c.Declare(); err != nil {
 			return nil, err
 		}
-		detail := "job " + launched.Job
-		if launched.SessionKey == "" {
-			detail += " (session key not read: session will not join automatically)"
-		}
-		if launched.Approval != "" {
-			detail += " ; " + launched.Approval
-		}
-		res := result("done", detail)
-		res.Set("data", launchedData(launched))
-		return res, nil
+		r = c.Rules()
 	}
-	if typ == CapEffort {
-		// change on the fly the reasoning level of a living session — the
-		// tool key designates the target, like the terminate outside spawn.
-		// The capability being "oui" (checked above), the tool implements
-		// the operation; its *Refusal/*Fail (conversation not held, turn in
-		// flight, level refused by the engine) come up as refuse/echoue.
-		key, _ := p.Get("session_key").(string)
-		if key == "" {
-			return result("rejected", "missing session_key: action does not specify target session"), nil
-		}
-		level := requestedReasoning(p)
-		if level == "" {
-			return result("rejected", "reasoning effort missing or malformed (one word: low, high, max…)"), nil
-		}
-		s, no := o.LocalSession(contract.SessionRef{SessionKey: key, AgentType: name})
-		if no != nil {
-			return result("rejected", no.Reason), nil
-		}
-		if err := o.(contract.SetsReasoning).SetReasoning(s, level); err != nil {
-			if res, ok := errorStatus(err); ok {
-				return res, nil
-			}
-			return nil, err
-		}
-		return result("done", "effort "+level+" set on "+key+" (effective on next turn)"), nil
+	var judge func(string) bool
+	if j, ok := o.(contract.ApprovalJudge); ok {
+		judge = j.ApprovalJudge()
 	}
-	if typ == CapTerminate && pyjson.Str(p.Get("mode")) == ModeOutsideLaunch {
+	// a folder takes the value of the declared repository that contains
+	// it (the deepest), like the server's `depot_a_approuver`. The
+	// tool's judge only knows the path it is given.
+	if judge != nil {
+		declared := c.declaredRepoPaths(name)
+		base := judge
+		judge = func(path string) bool {
+			return machine.BrowserApproved(path, declared, base)
+		}
+	}
+	path, _ := p.Get("path").(string)
+	tree, err := c.Machine.(contract.Browses).Browse(path, r, judge)
+	if err != nil {
+		if res, ok := errorStatus(err); ok && res.Get("status") == "rejected" {
+			return res, nil
+		}
+		return nil, err
+	}
+	res := result("done", nil)
+	res.Set("data", treeView(tree))
+	return res, nil
+}
+
+func launchOptionsFromConf(oc *pyjson.Object) (env map[string]string, args []string, rc bool, bin string, errRes *pyjson.Object) {
+	env = map[string]string{}
+	eo := pyjson.Obj(oc.Get("env"))
+	for _, k := range eo.Keys() {
+		env[k] = pyjson.Str(eo.Get(k))
+	}
+	for _, x := range pyjson.List(oc.Get("args")) {
+		s, ok := x.(string)
+		if !ok {
+			return nil, nil, false, "", result("rejected", "args: expected a list of strings")
+		}
+		args = append(args, s)
+	}
+	// Remote Control is a choice of the machine (`remote_control` true
+	// in its configuration), no longer a default: it notifies the user's
+	// phone, and the wake-up does not need it.
+	if oc.Has("remote_control") {
+		rc = pyjson.Truthy(oc.Get("remote_control"))
+	}
+	if v := oc.Get("binaire"); v != nil {
+		bin = pyjson.Str(v)
+	}
+	return env, args, rc, bin, nil
+}
+
+func (c *Connector) validateLaunchModel(idStr, name, provider, model string, o contract.Tool) *pyjson.Object {
+	if model == "" {
+		return nil
+	}
+	if _, ok := o.(contract.ModelCatalog); !ok {
+		return result("rejected", "model "+model+" not in "+name+" catalog on this machine")
+	}
+	if !catalogModelFor(o, provider, model) {
+		// Odea knows it from another machine of the same subscription, or this
+		// list is old: it is read again, then the tool has the last word.
+		if r, ok := o.(contract.ModelsRefresher); ok {
+			r.RefreshModels()
+		}
+		if !catalogModelFor(o, provider, model) {
+			c.Journal(fmt.Sprintf("action %s: model %s not in the %s list read on this machine, the tool decides",
+				idStr, model, name))
+		}
+	}
+	return nil
+}
+
+func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name string, e contract.State, oc *pyjson.Object, o contract.Tool, p *pyjson.Object) (*pyjson.Object, error) {
+	path, refusal, err := c.launchFolder(name, e, p)
+	if refusal != nil || err != nil {
+		return refusal, err
+	}
+	if path == "" {
+		return result("rejected", "repository "+pyjson.Str(p.Get("repository"))+" not allowed on this machine"), nil
+	}
+	env, args, rc, bin, errRes := launchOptionsFromConf(oc)
+	if errRes != nil {
+		return errRes, nil
+	}
+	// the requested model (absent or null: the tool's default — do not
+	// read it as an omission), checked again against the catalogue of
+	// the moment: Odea validated it at the request, the catalogue may
+	// have changed since (like the roots: at both ends).
+	provider := strings.TrimSpace(strOr(p.Get("provider")))
+	accountKey := strings.TrimSpace(strOr(p.Get("account_key")))
+	accountType := strings.TrimSpace(strOr(p.Get("account_type")))
+	model := strings.TrimSpace(strOr(p.Get("model")))
+	if errRes := c.validateLaunchModel(idStr, name, provider, model, o); errRes != nil {
+		return errRes, nil
+	}
+	// no more spawn mode; that of an old server is ignored (the session
+	// starts as a full agent), and said in the log.
+	if m := ignoredMode(p); m != "" {
+		c.Journal(fmt.Sprintf("action %s: mode %s ignored (launch modes have been removed: "+
+			"session starts as full agent)", idStr, m))
+	}
+	requested := contract.Launch{
+		Folder: path, Name: strOr(p.Get("name")), Instruction: strOr(p.Get("instruction")), Role: strOr(p.Get("role")),
+		Repository: strings.TrimSpace(strOr(p.Get("repository"))),
+		Permission: c.LaunchPermission(name), RemoteControl: rc,
+		Env: env, Args: args, Binary: bin, Model: model,
+		Reasoning:       requestedReasoning(p),
+		Isolation:       requestedIsolation(p),
+		Thread:          positiveInt(p.Get("thread_id")),
+		BriefMsg:        positiveInt(p.Get("brief_message_id")),
+		Provider:        provider,
+		AccountKey:      accountKey,
+		AccountType:     accountType,
+		ColdStartMargin: c.coldStartMarginFor(accountKey, provider, accountType),
+	}
+	// the action number, which the session carries at its declaration.
+	if hasID && idNum > 0 {
+		requested.Action = idNum
+	}
+	if requested.Isolation == "worktree" {
+		if pr, perr := machine.ResolveProject(path, c.ProjectRules()); perr == nil && pr.Kind == machine.ProjectFolder {
+			return result("rejected", "isolation worktree needs a project with versions: "+pr.Root+
+				" is a plain folder, so the session would work in the folder itself; launch without --isolation"), nil
+		}
+	}
+	launched, err := o.(contract.Launches).Launch(requested)
+	if notApproved(err) && c.rereadAfterNotApproved(idStr) {
+		launched, err = o.(contract.Launches).Launch(requested)
+	}
+	if err != nil {
+		incidents.Report(incidents.Incident{
+			Kind:     incidents.KindWakeFailure,
+			Severity: incidents.SeverityError,
+			Agent:    requested.Name,
+			Tool:     name,
+			Message:  fmt.Sprintf("spawn failed for %s: %v", name, err),
+			Details: map[string]any{
+				"action_id":  requested.Action,
+				"repository": requested.Repository,
+			},
+		})
+		if res, ok := errorStatus(err); ok {
+			return res, nil
+		}
+		return nil, err
+	}
+	detail := "job " + launched.Job
+	if launched.SessionKey == "" {
+		detail += " (session key not read: session will not join automatically)"
+	}
+	if launched.Approval != "" {
+		detail += " ; " + launched.Approval
+	}
+	res := result("done", detail)
+	res.Set("data", launchedData(launched))
+	return res, nil
+}
+
+func runEffortAction(name string, o contract.Tool, p *pyjson.Object) (*pyjson.Object, error) {
+	// change on the fly the reasoning level of a living session — the
+	// tool key designates the target, like the terminate outside spawn.
+	// The capability being "oui" (checked above), the tool implements
+	// the operation; its *Refusal/*Fail (conversation not held, turn in
+	// flight, level refused by the engine) come up as refuse/echoue.
+	key, _ := p.Get("session_key").(string)
+	if key == "" {
+		return result("rejected", "missing session_key: action does not specify target session"), nil
+	}
+	level := requestedReasoning(p)
+	if level == "" {
+		return result("rejected", "reasoning effort missing or malformed (one word: low, high, max…)"), nil
+	}
+	s, no := o.LocalSession(contract.SessionRef{SessionKey: key, AgentType: name})
+	if no != nil {
+		return result("rejected", no.Reason), nil
+	}
+	if err := o.(contract.SetsReasoning).SetReasoning(s, level); err != nil {
+		if res, ok := errorStatus(err); ok {
+			return res, nil
+		}
+		return nil, err
+	}
+	return result("done", "effort "+level+" set on "+key+" (effective on next turn)"), nil
+}
+
+func (c *Connector) runTerminateAction(d decodedAction, idStr, name string, e contract.State, oc *pyjson.Object, o contract.Tool, p *pyjson.Object) (*pyjson.Object, error) {
+	if pyjson.Str(p.Get("mode")) == ModeOutsideLaunch {
 		yes, _ := e.(contract.Yes)
-		return c.terminateOutsideLaunch(a, p, name, o, yes)
+		return c.terminateOutsideLaunch(d.pyObject(), p, name, o, yes)
 	}
 	detail, err := c.terminateAfterFlush(name, o.(contract.Terminates), p, oc)
 	if err != nil {
@@ -411,7 +484,7 @@ func (c *Connector) Run(a *pyjson.Object) (out *pyjson.Object, err error) {
 	}
 	if c.AfterTerminate != nil {
 		if key, ok := p.Get("session_key").(string); ok && key != "" {
-			c.AfterTerminate(name, key, "fin rendue par l'action "+pyjson.Str(a.Get("id")))
+			c.AfterTerminate(name, key, "fin rendue par l'action "+idStr)
 		}
 	}
 	res := result("done", detail)

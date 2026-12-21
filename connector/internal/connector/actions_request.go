@@ -1,6 +1,7 @@
 package connector
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // reLevel: a reasoning level ("max", "high", "xhigh"…).
@@ -133,13 +135,70 @@ func catalogModel(o contract.Tool, model string) bool {
 	return false
 }
 
-func runOn(c *Connector, a *pyjson.Object) (res *pyjson.Object) {
+func decodeTypedConnectorActions(raw []byte) (cfgVersion any, hasCfgVersion bool, servedVersion string, actions []decodedAction, ok bool) {
+	if len(raw) == 0 {
+		return nil, false, "", nil, false
+	}
+	var resp apiv3.ConnectorActionsResponse
+	if json.Unmarshal(raw, &resp) != nil {
+		return nil, false, "", nil, false
+	}
+	for _, a := range resp.Actions {
+		if a.ID <= 0 {
+			return nil, false, "", nil, false
+		}
+	}
+	if resp.Configuration != nil && *resp.Configuration != "" {
+		cfgVersion = *resp.Configuration
+		hasCfgVersion = true
+	}
+	if resp.ServedVersion != nil {
+		servedVersion = *resp.ServedVersion
+	}
+	actions = make([]decodedAction, len(resp.Actions))
+	for i := range resp.Actions {
+		act := resp.Actions[i]
+		actions[i] = decodedAction{action: &act}
+	}
+	return cfgVersion, hasCfgVersion, servedVersion, actions, true
+}
+
+func decodeConnectorActionsResponse(raw []byte, rep any) (cfgVersion any, hasCfgVersion bool, servedVersion string, actions []decodedAction) {
+	if cfg, hasCfg, served, acts, ok := decodeTypedConnectorActions(raw); ok {
+		return cfg, hasCfg, served, acts
+	}
+	ro := pyjson.Obj(rep)
+	if v := ro.Get("configuration"); pyjson.Truthy(v) {
+		cfgVersion = v
+		hasCfgVersion = true
+	}
+	if v := ro.Get("served_version"); v != nil {
+		servedVersion = pyjson.Str(v)
+	}
+	for _, x := range pyjson.List(ro.Get("actions")) {
+		actions = append(actions, decodedAction{rawObj: pyjson.Obj(x)})
+	}
+	return cfgVersion, hasCfgVersion, servedVersion, actions
+}
+
+func decodeConnectorActionResultResponse(raw []byte) (apiv3.ConnectorActionResultResponse, bool) {
+	if len(raw) == 0 {
+		return apiv3.ConnectorActionResultResponse{}, false
+	}
+	var resp apiv3.ConnectorActionResultResponse
+	if json.Unmarshal(raw, &resp) != nil || resp.Action.ID <= 0 {
+		return apiv3.ConnectorActionResultResponse{}, false
+	}
+	return resp, true
+}
+
+func runOnDecoded(c *Connector, d decodedAction) (res *pyjson.Object) {
 	defer func() {
 		if r := recover(); r != nil {
 			res = result("failed", fmt.Sprintf("%T", r))
 		}
 	}()
-	r, err := c.Run(a)
+	r, err := c.runDecodedAction(d)
 	if err != nil {
 		return result("failed", fmt.Sprintf("%T", err))
 	}
@@ -150,7 +209,7 @@ func runOn(c *Connector, a *pyjson.Object) (res *pyjson.Object) {
 // report, ALWAYS (once the action is taken by this connector, only it can
 // report it — abandoning it on the way would leave it `en_cours` until the
 // server sweeper, for no reason if Odea becomes reachable again).
-// runOn already recovers a panic during the execution of the tool;
+// runOnDecoded already recovers a panic during the execution of the tool;
 // here, besides:
 //   - an unexpected panic during the handling around it (log, access to the result) is recovered too, and reported as "échoué" rather than silencing the connector without a response;
 //   - the POST of the result is replayed (reportAction) as long as a passing Odea breakdown prevents it (not on a permanent refusal: see reportAction).
@@ -158,16 +217,16 @@ func runOn(c *Connector, a *pyjson.Object) (res *pyjson.Object) {
 // It does not cover one measured cause (connector never warned: the old
 // connector stopped, the server's long poll took the action for an already
 // dead connection; cause and fix on the server side).
-func (c *Connector) handleAction(a *pyjson.Object) {
-	id := pyjson.Str(a.Get("id"))
+func (c *Connector) handleDecodedAction(d decodedAction) {
+	id, _, _, typ, _ := d.fields()
 	defer func() {
 		if r := recover(); r != nil {
 			c.Journal(fmt.Sprintf("action %s: recovered panic (%T)", id, r))
 			c.reportAction(id, result("failed", fmt.Sprintf("connector panic (%T)", r)))
 		}
 	}()
-	c.Journal(fmt.Sprintf("action %s %s", id, pyjson.Str(a.Get("type"))))
-	res := runOn(c, a)
+	c.Journal(fmt.Sprintf("action %s %s", id, typ))
+	res := runOnDecoded(c, d)
 	c.Journal(fmt.Sprintf("action %s : %s %s", id, pyjson.Str(res.Get("status")), journalDetail(res)))
 	c.reportAction(id, res)
 	c.WakeSessions(true)
@@ -191,8 +250,9 @@ func (c *Connector) reportAction(id string, res *pyjson.Object) {
 	pause := time.Second
 	start := time.Now()
 	for {
-		_, err := c.call("POST", "/api/v3/connector/actions/"+id+"/result", res)
+		raw, _, err := c.callRaw("POST", "/api/v3/connector/actions/"+id+"/result", res)
 		if err == nil {
+			_, _ = decodeConnectorActionResultResponse(raw)
 			return
 		}
 		// A 4xx refusal from Odea is permanent (for example the action has

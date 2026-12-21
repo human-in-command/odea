@@ -9,6 +9,7 @@ import (
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 type repositoryEndCheckNoAskJSON struct {
@@ -112,10 +113,10 @@ func (rt *Router) handleSetSessionEffort(w http.ResponseWriter, r *http.Request)
 }
 
 type terminateLaunchActionResponseJSON struct {
-	Action    actionJSON `json:"action"`
-	ActionID  int64      `json:"action_id"`
-	Launch    int64      `json:"launch"`
-	SessionID *int64     `json:"session_id,omitempty"`
+	Action    apiv3.Action `json:"action"`
+	ActionID  int64        `json:"action_id"`
+	Launch    int64        `json:"launch"`
+	SessionID *int64       `json:"session_id,omitempty"`
 }
 
 func (rt *Router) handleTerminateLaunchAction(w http.ResponseWriter, r *http.Request) {
@@ -150,31 +151,12 @@ func (rt *Router) handleTerminateLaunchAction(w http.ResponseWriter, r *http.Req
 	WriteJSON(w, http.StatusAccepted, resp)
 }
 
-type reconnectStreamJSON struct {
-	ID           string               `json:"id"`
-	MachineID    int64                `json:"machine_id"`
-	Tool         string               `json:"tool"`
-	Step         domain.ReconnectStep `json:"step"`
-	URL          *string              `json:"url"`
-	UserCode     *string              `json:"user_code"`
-	AwaitingCode bool                 `json:"awaiting_code"`
-	Code         *string              `json:"code"`
-	Message      *string              `json:"message"`
-	CreatedAt    string               `json:"created_at"`
-	UpdatedAt    string               `json:"updated_at"`
-	FinishedAt   *string              `json:"finished_at"`
-}
-
-type reconnectFlowResponseJSON struct {
-	Flow *reconnectStreamJSON `json:"flow"`
-}
-
-func reconnectStreamToJSON(rs domain.ReconnectStream) reconnectStreamJSON {
-	return reconnectStreamJSON{
+func reconnectStreamToJSON(rs domain.ReconnectStream) apiv3.ReconnectStream {
+	return apiv3.ReconnectStream{
 		ID:           rs.ID,
 		MachineID:    rs.MachineID,
 		Tool:         rs.Tool,
-		Step:         domain.ReconnectStep(rs.Step),
+		Step:         apiv3.ReconnectStep(rs.Step),
 		URL:          nullableStrPtr(rs.URL),
 		UserCode:     nullableStrPtr(rs.UserCode),
 		AwaitingCode: rs.AwaitingCode,
@@ -418,7 +400,7 @@ type deliverTaskResponseJSON struct {
 	ThreadID            int64                     `json:"thread_id"`
 	MessageID           int64                     `json:"message_id"`
 	Message             messageJSON               `json:"message"`
-	Termination         *actionJSON               `json:"termination,omitempty"`
+	Termination         *apiv3.Action             `json:"termination,omitempty"`
 	TerminationActionID *int64                    `json:"termination_action_id,omitempty"`
 }
 
@@ -460,7 +442,7 @@ func (rt *Router) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
 }
 
 type terminateSessionResponseJSON struct {
-	Action    actionJSON           `json:"action"`
+	Action    apiv3.Action         `json:"action"`
 	ActionID  int64                `json:"action_id"`
 	SessionID int64                `json:"session_id"`
 	Mode      domain.TerminateMode `json:"mode"`

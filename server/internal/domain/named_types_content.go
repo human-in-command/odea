@@ -1,5 +1,7 @@
 package domain
 
+import "odea/shared/apiv3"
+
 // Closed lists of the document objects: blocks and their remarks. Same rules as
 // the messaging lists: untyped constants, X(s) for a stored value, Valid for input.
 
@@ -208,16 +210,9 @@ func AllForYouItemStates() []ForYouItemState {
 // Valid reports whether s is one of the closed list.
 func (s ForYouItemState) Valid() bool { return inList(s, AllForYouItemStates()) }
 
-// DeckAccessMode is the attachment access mode of a deck on a thread.
-type DeckAccessMode string
-
-// AllDeckAccessModes returns every deck attachment access mode.
-func AllDeckAccessModes() []DeckAccessMode {
-	return []DeckAccessMode{DeckAccessModeEdit, DeckAccessModeRead}
-}
-
-// Valid reports whether m is one of the closed list.
-func (m DeckAccessMode) Valid() bool { return inList(m, AllDeckAccessModes()) }
+// DeckAccessMode aliases apiv3.DeckAccessMode so domain, httpapi, and
+// shared action DTOs use the closed list defined once in shared/apiv3.
+type DeckAccessMode = apiv3.DeckAccessMode
 
 // BlockType is the kind of a deck block.
 type BlockType string
