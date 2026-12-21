@@ -29,7 +29,7 @@
     "server/internal/app/worker_service.go": 0
   },
   "app_ports_assertions_total": 0,
-  "connector_pyjson_total": 1970,
+  "connector_pyjson_total": 1944,
   "connector_pyjson_uses": {
     "connector/cmd/odea/connector.go": 3,
     "connector/cmd/odea/connector_service.go": 27,
@@ -67,7 +67,7 @@
     "connector/internal/delivery/end_check.go": 10,
     "connector/internal/delivery/loop.go": 7,
     "connector/internal/delivery/off.go": 14,
-    "connector/internal/delivery/operations.go": 41,
+    "connector/internal/delivery/operations.go": 28,
     "connector/internal/delivery/persistence.go": 13,
     "connector/internal/delivery/pure.go": 11,
     "connector/internal/delivery/served.go": 6,
@@ -147,12 +147,12 @@
     "connector/internal/tools/codex/delivery.go": 2,
     "connector/internal/tools/codex/hooks.go": 4,
     "connector/internal/tools/codex/shim.go": 6,
-    "connector/internal/tools/codex/welcome.go": 17,
+    "connector/internal/tools/codex/welcome.go": 12,
     "connector/internal/tools/cursor/account.go": 6,
     "connector/internal/tools/cursor/agent_shim.go": 7,
     "connector/internal/tools/cursor/connection.go": 5,
     "connector/internal/tools/cursor/hooks.go": 15,
-    "connector/internal/tools/cursor/ide.go": 24,
+    "connector/internal/tools/cursor/ide.go": 20,
     "connector/internal/tools/cursor/shim.go": 8,
     "connector/internal/tools/gemini/agent_launch.go": 1,
     "connector/internal/tools/gemini/delivery.go": 4,
@@ -168,7 +168,7 @@
     "connector/internal/tools/zcode/sqlite.go": 3,
     "connector/internal/tools/zcode/turns.go": 4,
     "connector/internal/tools/zcode/watch.go": 1,
-    "connector/internal/tools/zcode/welcome.go": 25,
+    "connector/internal/tools/zcode/welcome.go": 21,
     "connector/internal/v3fake/v3fake.go": 9
   },
   "connector_untyped_maps": {

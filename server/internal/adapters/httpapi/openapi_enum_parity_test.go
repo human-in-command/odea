@@ -130,7 +130,10 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "requester_kind", exact: true, minEnums: 3, lists: []map[string]bool{valuesOf(apiv3.AllRequesterKinds())}},
 		{property: "thread_state", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllThreadStates())}},
 		{property: "trigger", minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllHandoffTriggers())}},
-		{property: "access", minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllThreadAccesses())}},
+		{property: "access", minEnums: 1, lists: []map[string]bool{
+			valuesOf(domain.AllThreadAccesses()),
+			valuesOf(apiv3.AllWelcomeAccesses()),
+		}},
 		{property: "anchor_state", exact: true, minEnums: 2, lists: []map[string]bool{valuesOf(domain.AllRemarkAnchorStates())}},
 		// `operation` also names the card operations of a message; only the block
 		// lists (versions, and the edit/archive subset of proposals) are bound here.
@@ -175,7 +178,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllHandoffReturnStates()), valuesOf(domain.AllStarterStates()),
 			valuesOf(domain.AllTeamRequestStates()), valuesOf(domain.AllAnnouncementStates()),
 			valuesOf(domain.AllToolAccountModes()), valuesOf(domain.AllPulseStates()),
-			valuesOf(domain.AllWelcomeRequestStates()),
+			valuesOf(apiv3.AllWelcomeRequestStates()),
 			valuesOf(domain.AllHumanReadStates()),
 			valuesOf(domain.AllAvailabilityActivityStates()),
 			valuesOf(domain.AllOrgAccountStates()),

@@ -16,6 +16,7 @@ package zcode
 // welcome sheet carries the rules.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -28,6 +29,7 @@ import (
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // PromptSource: the welcome redone by the prompt hook shim, specific to ZCode
@@ -128,20 +130,17 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 		}
 		return quietTime(fmt.Sprintf("unreachable (%s: %s).", a.AgoraAddress(), err))
 	}
-	ro := pyjson.Obj(r)
-	sid, ok := pyjson.Int(ro.Get("session_id"))
-	if !ok {
+	dec := decodeDeclareSession(r)
+	if !dec.ok {
 		return quietTime(fmt.Sprintf("unexpected response from %s on declaration.", a.AgoraAddress()))
 	}
-	ident := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
-	code, role := pyjson.Str(pyjson.Or(ro.Get("code"), "")), pyjson.Str(pyjson.Or(ro.Get("role"), ""))
-	name := pyjson.Str(pyjson.Or(ident.Get("name"), ""))
+	sid, code, role, name, ident := dec.sid, dec.code, dec.role, dec.name, dec.ident
 	// the welcome in three parts — what precedes the welcome sheet, the welcome sheet
 	// (or the resume text), what follows it — so that BoundWelcome replaces the
 	// welcome sheet alone if the whole exceeds ZCode's ceiling. The connector's
 	// identity line only precedes what is not a welcome sheet (refusal, resume); the
 	// welcome sheet carries the server's.
-	before := unsetRoles(a, ro, sid)
+	before := unsetRoles(a, dec.ignored, dec.raw, sid)
 	var sheet string
 	received := false
 	switch source {
@@ -150,7 +149,7 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 		var rf *api.Refusal
 		switch {
 		case err == nil:
-			sheet = strings.TrimRight(pyjson.Str(pyjson.Or(pyjson.Obj(pyjson.Or(r, pyjson.New())).Get("text"), "")), "\n")
+			sheet = decodeWelcomeText(r)
 			received = sheet != ""
 		case errors.As(err, &rf):
 			sheet = fmt.Sprintf("welcome sheet refused (%s): GET /api/v3/sessions/%d/welcome.", refusalText(rf.Code, rf), sid)
@@ -221,6 +220,61 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 	return contract.RenderedWelcome{Code: 0, Output: output, SessionID: sid, WithSessionID: true, Served: served, Short: short}
 }
 
+type decodedZCodeDeclare struct {
+	sid     int64
+	ok      bool
+	code    string
+	role    string
+	name    string
+	ident   *pyjson.Object
+	ignored *[]apiv3.SessionIgnoredField
+	raw     *pyjson.Object
+}
+
+// textField reads a text of a loosely typed response: empty when absent.
+func textField(o *pyjson.Object, key string) string {
+	return pyjson.Str(pyjson.Or(o.Get(key), ""))
+}
+
+func decodeDeclareSession(r any) decodedZCodeDeclare {
+	ro := pyjson.Obj(r)
+	ident := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
+	if r != nil {
+		var resp apiv3.DeclareSessionResponse
+		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil && resp.SessionID > 0 {
+			return decodedZCodeDeclare{
+				sid:     resp.SessionID,
+				ok:      true,
+				code:    resp.Code,
+				role:    resp.Role,
+				name:    resp.Identity.Name,
+				ident:   ident,
+				ignored: resp.Ignored,
+			}
+		}
+	}
+	sid, ok := pyjson.Int(ro.Get("session_id"))
+	return decodedZCodeDeclare{
+		sid:   sid,
+		ok:    ok,
+		code:  textField(ro, "code"),
+		role:  textField(ro, "role"),
+		name:  textField(ident, "name"),
+		ident: ident,
+		raw:   ro,
+	}
+}
+
+func decodeWelcomeText(r any) string {
+	if r != nil {
+		var resp apiv3.SessionWelcomeResponse
+		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil {
+			return strings.TrimRight(resp.Text, "\n")
+		}
+	}
+	return strings.TrimRight(textField(pyjson.Obj(r), "text"), "\n")
+}
+
 // unsetRoles: the roles announced at declaration that the server did not set
 // (the `ignored` block of the response: a role already carried by an open session
 // of the same agent is not applied, and the declaration does not fail for all
@@ -229,33 +283,53 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 // the session was born without a role and NOTHING said so, neither in the log nor
 // in the welcome sheet. Each role not set: one line in the service log, one line in
 // the welcome sheet (who carries it, what frees it).
-func unsetRoles(a contract.WelcomeContext, ro *pyjson.Object, sid int64) []string {
+func formatUnsetRoleLine(a contract.WelcomeContext, sid int64, notice, holderRole string, holderSID int64, hasHolder bool) string {
+	if notice == "" {
+		notice = "empty"
+	}
+	who := "another open session"
+	if hasHolder {
+		who = fmt.Sprintf("session %d \"%s\"", holderSID, holderRole)
+		a.Record(fmt.Sprintf("session %d: role %q not set at declaration "+
+			"(already held by session %d %q)", sid, notice, holderSID, holderRole))
+	} else {
+		a.Record(fmt.Sprintf("session %d: role %q not set at declaration (already taken)", sid, notice))
+	}
+	return "Role \"" + notice + "\" not set on declaration: already held by " + who +
+		". It transfers on handoff of that session; otherwise pick another once it " +
+		fmt.Sprintf("becomes free: PATCH /api/v3/sessions/%d with {\"role\": \"…\"}.", sid)
+}
+
+func unsetRoles(a contract.WelcomeContext, ignored *[]apiv3.SessionIgnoredField, ro *pyjson.Object, sid int64) []string {
 	var lines []string
+	if ignored != nil {
+		for _, ig := range *ignored {
+			if ig.Field != "role" {
+				continue
+			}
+			var holderSID int64
+			var holderRole string
+			hasHolder := ig.HeldBy != nil && ig.HeldBy.SessionID > 0
+			if hasHolder {
+				holderSID = ig.HeldBy.SessionID
+				holderRole = ig.HeldBy.Role
+			}
+			lines = append(lines, formatUnsetRoleLine(a, sid, ig.Announced, holderRole, holderSID, hasHolder))
+		}
+		return lines
+	}
 	for _, x := range pyjson.List(ro.Get("ignored")) {
 		o := pyjson.Obj(x)
 		if o == nil || pyjson.Str(o.Get("field")) != "role" {
 			continue
 		}
-		notice := pyjson.Str(o.Get("announced"))
-		if notice == "" {
-			notice = "empty"
-		}
 		h := pyjson.Obj(o.Get("held_by"))
-		who, logged := "another open session", false
+		var holderSID int64
+		hasHolder := false
 		if h != nil {
-			if hs, ok := pyjson.Int(h.Get("session_id")); ok {
-				who = fmt.Sprintf("session %d \"%s\"", hs, pyjson.Str(h.Get("role")))
-				a.Record(fmt.Sprintf("session %d: role %q not set at declaration "+
-					"(already held by session %d %q)", sid, notice, hs, pyjson.Str(h.Get("role"))))
-				logged = true
-			}
+			holderSID, hasHolder = pyjson.Int(h.Get("session_id"))
 		}
-		if !logged {
-			a.Record(fmt.Sprintf("session %d: role %q not set at declaration (already taken)", sid, notice))
-		}
-		lines = append(lines, "Role \""+notice+"\" not set on declaration: already held by "+who+
-			". It transfers on handoff of that session; otherwise pick another once it "+
-			fmt.Sprintf("becomes free: PATCH /api/v3/sessions/%d with {\"role\": \"…\"}.", sid))
+		lines = append(lines, formatUnsetRoleLine(a, sid, pyjson.Str(o.Get("announced")), pyjson.Str(h.Get("role")), holderSID, hasHolder))
 	}
 	return lines
 }

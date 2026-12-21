@@ -428,6 +428,9 @@ export type Apiv3BillingTier = 'free' | 'local' | 'paid';
 /** Go: odea/shared/apiv3.BreadcrumbKind */
 export type Apiv3BreadcrumbKind = 'invitation' | 'life_sign' | 'reaction' | 'restart' | 'signal';
 
+/** Go: odea/shared/apiv3.CapabilityStaleKind */
+export type Apiv3CapabilityStaleKind = 'guide' | 'skill';
+
 /** Go: odea/shared/apiv3.ChoiceState */
 export type Apiv3ChoiceState = 'confirmed' | 'excluded';
 
@@ -547,6 +550,31 @@ export interface Apiv3ConnectorWaitSessionPage {
 
 /** Go: odea/shared/apiv3.DeckAccessMode */
 export type Apiv3DeckAccessMode = 'edit' | 'read';
+
+/** Go: odea/shared/apiv3.DeclareSessionIdentity */
+export interface Apiv3DeclareSessionIdentity {
+  handle: string;
+  name: string;
+  machine: string;
+  agent_type: string;
+  repo: string;
+}
+
+/** Go: odea/shared/apiv3.DeclareSessionResponse */
+export interface Apiv3DeclareSessionResponse {
+  session_id: number;
+  code: string;
+  outcome: Apiv3SessionStartOutcome;
+  adapter: string;
+  wake_mode: Apiv3WakeMode;
+  role: string;
+  relaunch_state: Apiv3RelaunchState;
+  relaunch_of: number | null;
+  relaunch_of_code: string | null;
+  repository_id: number | null;
+  identity: Apiv3DeclareSessionIdentity;
+  ignored?: Apiv3SessionIgnoredField[];
+}
 
 /** Go: odea/shared/apiv3.Deliverer */
 export type Apiv3Deliverer = 'connector';
@@ -701,6 +729,16 @@ export interface Apiv3InstallationVerifyResponse {
   merged_into?: string;
 }
 
+/** Go: odea/shared/apiv3.LaunchModelSource */
+export type Apiv3LaunchModelSource = 'arbitration' | 'odea' | 'requested' | 'tool';
+
+/** Go: odea/shared/apiv3.LevelFallback */
+export interface Apiv3LevelFallback {
+  requested: string;
+  obtained: string;
+  reason: string;
+}
+
 /** Go: odea/shared/apiv3.MeasureState */
 export type Apiv3MeasureState = 'measured' | 'not_reported';
 
@@ -786,6 +824,9 @@ export type Apiv3PermissionRequestState = 'allowed' | 'answered_elsewhere' | 'ca
 
 /** Go: odea/shared/apiv3.PresenceState */
 export type Apiv3PresenceState = 'available' | 'away' | 'busy';
+
+/** Go: odea/shared/apiv3.ProjectStatus */
+export type Apiv3ProjectStatus = 'active' | 'archived';
 
 /** Go: odea/shared/apiv3.PulseLaunchThread */
 export interface Apiv3PulseLaunchThread {
@@ -889,8 +930,28 @@ export interface Apiv3ReconnectStream {
 /** Go: odea/shared/apiv3.RelaunchState */
 export type Apiv3RelaunchState = 'none' | 'parallel' | 'question' | 'restarted';
 
+/** Go: odea/shared/apiv3.RepositoryEndCheckResponse */
+export interface Apiv3RepositoryEndCheckResponse {
+  ask: boolean;
+  reason?: string;
+  question: string | null;
+  repository_id?: number;
+  display_name?: string;
+  current_version?: number;
+  describe?: string;
+  edit?: string;
+  verify?: string;
+}
+
 /** Go: odea/shared/apiv3.RequesterKind */
 export type Apiv3RequesterKind = 'agent' | 'human' | 'operator';
+
+/** Go: odea/shared/apiv3.RoleHolderSummary */
+export interface Apiv3RoleHolderSummary {
+  code: string;
+  role: string;
+  session_id: number;
+}
 
 /** Go: odea/shared/apiv3.RotationResponse */
 export interface Apiv3RotationResponse {
@@ -941,6 +1002,15 @@ export interface Apiv3Session {
 /** Go: odea/shared/apiv3.SessionEndReason */
 export type Apiv3SessionEndReason = 'detached' | 'expired' | 'failed' | 'handoff' | 'hibernated' | 'restarted' | 'session_left' | 'stop_requested' | 'token_revoked';
 
+/** Go: odea/shared/apiv3.SessionIgnoredField */
+export interface Apiv3SessionIgnoredField {
+  field: string;
+  announced?: string;
+  applied?: string;
+  held_by?: Apiv3RoleHolderSummary;
+  why: string;
+}
+
 /** Go: odea/shared/apiv3.SessionMetricAckEntry */
 export interface Apiv3SessionMetricAckEntry {
   session_id: number;
@@ -951,8 +1021,46 @@ export interface Apiv3SessionMetricAckEntry {
   observed_compactions?: number[];
 }
 
+/** Go: odea/shared/apiv3.SessionStartOutcome */
+export type Apiv3SessionStartOutcome = 'attached' | 'created' | 'resumed';
+
 /** Go: odea/shared/apiv3.SessionState */
 export type Apiv3SessionState = 'busy' | 'ended' | 'hibernated' | 'inactive' | 'interface' | 'listening' | 'no_session' | 'unreachable' | 'will_not_answer';
+
+/** Go: odea/shared/apiv3.SessionWelcomeResponse */
+export interface Apiv3SessionWelcomeResponse {
+  session_id: number;
+  code: string;
+  handle: string;
+  machine: string;
+  repo: string;
+  role: string;
+  text: string;
+  welcome: string;
+  lang: string;
+  identity: Apiv3WelcomeIdentity;
+  session: Apiv3WelcomeSessionInfo;
+  birth: Apiv3WelcomeBirth;
+  invitations: Apiv3WelcomeInvitation[] | null;
+  threads: Apiv3WelcomeThreads;
+  requests: Apiv3WelcomeRequests;
+  breadcrumbs: Apiv3WelcomeBreadcrumbs;
+  stale: Apiv3WelcomeStaleItem[] | null;
+  gaps: Apiv3WelcomeGaps;
+  repository: Apiv3WelcomeRepository | null;
+  shared_external_threads: number[] | null;
+  client_zdr_threads: number[] | null;
+  rules: string[] | null;
+  base_rules: string[] | null;
+  commands: string;
+  short: boolean;
+  access: Apiv3WelcomeAccess;
+  base_url: string;
+  inbox_pending: number;
+  waiting: Apiv3WelcomeWaiting;
+  question_human: Apiv3WelcomeAskHuman;
+  news: string[] | null;
+}
 
 /** Go: odea/shared/apiv3.SessionsMetricsResponse */
 export interface Apiv3SessionsMetricsResponse {
@@ -963,6 +1071,9 @@ export interface Apiv3SessionsMetricsResponse {
 export interface Apiv3TaskContract {
   output_schema: Apiv3OutputSchema;
 }
+
+/** Go: odea/shared/apiv3.ThreadMandateMode */
+export type Apiv3ThreadMandateMode = 'fixed' | 'floating';
 
 /** Go: odea/shared/apiv3.ToolAccountSaved */
 export interface Apiv3ToolAccountSaved {
@@ -1325,6 +1436,224 @@ export type Apiv3WaitRejectedCode = 'invalid_cursor' | 'not_claimed' | 'session_
 
 /** Go: odea/shared/apiv3.WakeMode */
 export type Apiv3WakeMode = 'poll' | 'push';
+
+/** Go: odea/shared/apiv3.WelcomeAccess */
+export type Apiv3WelcomeAccess = 'api' | 'command';
+
+/** Go: odea/shared/apiv3.WelcomeAskHuman */
+export interface Apiv3WelcomeAskHuman {
+  handle: string | null;
+  name: string | null;
+}
+
+/** Go: odea/shared/apiv3.WelcomeBirth */
+export interface Apiv3WelcomeBirth {
+  kind: Apiv3WelcomeBirthKind;
+  action?: number;
+  signer?: string;
+  thread?: Apiv3WelcomeBirthThread;
+  brief_message_id?: number;
+  model?: string;
+  model_source?: Apiv3LaunchModelSource;
+  level_fallback?: Apiv3LevelFallback;
+  previous?: string;
+  first_thread?: number;
+  relaunch_of?: number;
+  name?: string;
+}
+
+/** Go: odea/shared/apiv3.WelcomeBirthKind */
+export type Apiv3WelcomeBirthKind = 'launched' | 'manual' | 'resumed' | 'successor';
+
+/** Go: odea/shared/apiv3.WelcomeBirthThread */
+export interface Apiv3WelcomeBirthThread {
+  id: number;
+  subject: string;
+  participant: boolean;
+}
+
+/** Go: odea/shared/apiv3.WelcomeBreadcrumbItem */
+export interface Apiv3WelcomeBreadcrumbItem {
+  id: number;
+  kind: Apiv3BreadcrumbKind;
+  thread_id: number | null;
+  line: string;
+  created_at: string;
+}
+
+/** Go: odea/shared/apiv3.WelcomeBreadcrumbs */
+export interface Apiv3WelcomeBreadcrumbs {
+  items: Apiv3WelcomeBreadcrumbItem[] | null;
+  total: number;
+  more: boolean;
+}
+
+/** Go: odea/shared/apiv3.WelcomeCompactThread */
+export interface Apiv3WelcomeCompactThread {
+  id: number;
+  subject: string;
+  unreceived: number;
+}
+
+/** Go: odea/shared/apiv3.WelcomeFreshThread */
+export interface Apiv3WelcomeFreshThread {
+  id: number;
+  subject: string;
+  type: string;
+  last_activity_at: string;
+  unreceived: number;
+  goal: string | null;
+  goal_stale: boolean;
+  goal_date: string | null;
+  mandate: Apiv3WelcomeMandate | null;
+}
+
+/** Go: odea/shared/apiv3.WelcomeGapItem */
+export interface Apiv3WelcomeGapItem {
+  instruction: string;
+  reading: string;
+  when: string;
+}
+
+/** Go: odea/shared/apiv3.WelcomeGaps */
+export interface Apiv3WelcomeGaps {
+  tool: string;
+  items: Apiv3WelcomeGapItem[] | null;
+}
+
+/** Go: odea/shared/apiv3.WelcomeIdentity */
+export interface Apiv3WelcomeIdentity {
+  handle: string;
+  name: string;
+  machine: string;
+  agent_type: string;
+  repo: string;
+  session_id: number;
+  session_code: string;
+  session_role: string | null;
+}
+
+/** Go: odea/shared/apiv3.WelcomeInvitation */
+export interface Apiv3WelcomeInvitation {
+  thread_id: number;
+  subject: string;
+  since: string;
+  invited_by: string;
+}
+
+/** Go: odea/shared/apiv3.WelcomeMandate */
+export interface Apiv3WelcomeMandate {
+  holder: string;
+  mode: Apiv3ThreadMandateMode;
+}
+
+/** Go: odea/shared/apiv3.WelcomeRepoQuestion */
+export interface Apiv3WelcomeRepoQuestion {
+  kind: Apiv3WelcomeRepoQuestionKind;
+  text: string;
+}
+
+/** Go: odea/shared/apiv3.WelcomeRepoQuestionKind */
+export type Apiv3WelcomeRepoQuestionKind = 'disputed' | 'machine_drift' | 'missing_sheet' | 'stale' | 'to_review';
+
+/** Go: odea/shared/apiv3.WelcomeRepository */
+export interface Apiv3WelcomeRepository {
+  repository_id: number;
+  display_name: string;
+  title: string;
+  mission: string;
+  status: Apiv3ProjectStatus;
+  current_version: number;
+  modified_at: string | null;
+  modified_date: string | null;
+  verified_at: string | null;
+  verified_date: string | null;
+  mark: string | null;
+  mark_reason: string | null;
+  mark_at: string | null;
+  mark_by: string | null;
+  stale: boolean;
+  question: Apiv3WelcomeRepoQuestion | null;
+}
+
+/** Go: odea/shared/apiv3.WelcomeRequestItem */
+export interface Apiv3WelcomeRequestItem {
+  id: number;
+  thread: Apiv3WelcomeRequestThread;
+  from: string;
+  external?: boolean;
+  created_at: string;
+  ago: string;
+  state: Apiv3WelcomeRequestState;
+  eta_minutes: number | null;
+  received_at: string | null;
+  received_mode: Apiv3WakeMode | null;
+}
+
+/** Go: odea/shared/apiv3.WelcomeRequestState */
+export type Apiv3WelcomeRequestState = 'done' | 'in_progress' | 'pending' | 'received';
+
+/** Go: odea/shared/apiv3.WelcomeRequestThread */
+export interface Apiv3WelcomeRequestThread {
+  id: number;
+  subject: string;
+}
+
+/** Go: odea/shared/apiv3.WelcomeRequests */
+export interface Apiv3WelcomeRequests {
+  items: Apiv3WelcomeRequestItem[] | null;
+  total: number;
+  more: boolean;
+}
+
+/** Go: odea/shared/apiv3.WelcomeSessionInfo */
+export interface Apiv3WelcomeSessionInfo {
+  id: number;
+  code: string;
+  role: string | null;
+  wake_mode: Apiv3WakeMode;
+  effective_mode: Apiv3WakeMode;
+  adapter: string;
+  os: string | null;
+  shell: string | null;
+  started_at: string;
+  relaunch_of: number | null;
+  relaunch_of_code: string | null;
+  relaunch_state: Apiv3RelaunchState;
+  presence: Apiv3PresenceState | null;
+  presence_note: string | null;
+  presence_at: string | null;
+}
+
+/** Go: odea/shared/apiv3.WelcomeStaleItem */
+export interface Apiv3WelcomeStaleItem {
+  kind: Apiv3CapabilityStaleKind;
+  path: string;
+  repository?: string;
+  lines: number[] | null;
+  reasons: string[] | null;
+}
+
+/** Go: odea/shared/apiv3.WelcomeThreads */
+export interface Apiv3WelcomeThreads {
+  items: Apiv3WelcomeFreshThread[] | null;
+  total: number;
+  others: Apiv3WelcomeCompactThread[] | null;
+  others_total: number;
+  hidden: number;
+  more: boolean;
+  unread: Apiv3WelcomeCompactThread[] | null;
+  unread_messages: number;
+  unread_threads: number;
+}
+
+/** Go: odea/shared/apiv3.WelcomeWaiting */
+export interface Apiv3WelcomeWaiting {
+  requests: number;
+  inbox: number;
+  unread_messages: number;
+  unread_threads: number;
+}
 
 /** Go: odea/server/internal/app.CapabilityDefinition */
 export interface AppCapabilityDefinition {
@@ -2391,31 +2720,6 @@ export interface DeclareSamePayload {
   transferred_aliases: string[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.declareSessionIdentityJSON */
-export interface DeclareSessionIdentityJSON {
-  handle: string;
-  name: string;
-  machine: string;
-  agent_type: string;
-  repo: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.declareSessionResponseJSON */
-export interface DeclareSessionResponseJSON {
-  session_id: number;
-  code: string;
-  outcome: DomainSessionStartOutcome;
-  adapter: string;
-  wake_mode: Apiv3WakeMode;
-  role: string;
-  relaunch_state: Apiv3RelaunchState;
-  relaunch_of: number | null;
-  relaunch_of_code: string | null;
-  repository_id: number | null;
-  identity: DeclareSessionIdentityJSON;
-  ignored?: DomainSessionIgnoredField[];
-}
-
 /** Go: odea/server/internal/adapters/httpapi.deleteSessionResponseJSON */
 export interface DeleteSessionResponseJSON {
   session_id: number;
@@ -2669,9 +2973,6 @@ export type DomainCapabilityLevel = 'installation' | 'machine' | 'provider' | 's
 
 /** Go: odea/server/internal/domain.CapabilityScope */
 export type DomainCapabilityScope = 'account' | 'installation' | 'machine' | 'session';
-
-/** Go: odea/server/internal/domain.CapabilityStaleKind */
-export type DomainCapabilityStaleKind = 'guide' | 'skill';
 
 /** Go: odea/server/internal/domain.ChainRefusal */
 export interface DomainChainRefusal {
@@ -3274,9 +3575,6 @@ export interface DomainLaunchFailedEvent {
 /** Go: odea/server/internal/domain.LaunchFailureState */
 export type DomainLaunchFailureState = 'failed' | 'rejected';
 
-/** Go: odea/server/internal/domain.LaunchModelSource */
-export type DomainLaunchModelSource = 'arbitration' | 'odea' | 'requested' | 'tool';
-
 /** Go: odea/server/internal/domain.LaunchWeight */
 export type DomainLaunchWeight = 'less' | 'more' | 'normal';
 
@@ -3304,13 +3602,6 @@ export interface DomainLeftWhoDetail {
   name?: string;
   repo?: string;
   role?: string;
-}
-
-/** Go: odea/server/internal/domain.LevelFallback */
-export interface DomainLevelFallback {
-  requested: string;
-  obtained: string;
-  reason: string;
 }
 
 /** Go: odea/server/internal/domain.MachineKind */
@@ -3396,9 +3687,6 @@ export interface DomainProjectActivity {
   recent_threads: number;
   last_activity_at: string | null;
 }
-
-/** Go: odea/server/internal/domain.ProjectStatus */
-export type DomainProjectStatus = 'active' | 'archived';
 
 /** Go: odea/server/internal/domain.ProposalOperation */
 export type DomainProposalOperation = 'archive' | 'edit';
@@ -3493,13 +3781,6 @@ export interface DomainRequestWithdrawnEvent {
   request_id?: number;
 }
 
-/** Go: odea/server/internal/domain.RoleHolderSummary */
-export interface DomainRoleHolderSummary {
-  code: string;
-  role: string;
-  session_id: number;
-}
-
 /** Go: odea/server/internal/domain.SecretForHumanEvent */
 export interface DomainSecretForHumanEvent {
   actor: DomainEventActor;
@@ -3549,18 +3830,6 @@ export interface DomainSessionCacheEfficiency {
 /** Go: odea/server/internal/domain.SessionEndMode */
 export type DomainSessionEndMode = 'none' | 'odea_only' | 'process';
 
-/** Go: odea/server/internal/domain.SessionIgnoredField */
-export interface DomainSessionIgnoredField {
-  field: string;
-  announced?: string;
-  applied?: string;
-  held_by?: DomainRoleHolderSummary;
-  why: string;
-}
-
-/** Go: odea/server/internal/domain.SessionStartOutcome */
-export type DomainSessionStartOutcome = 'attached' | 'created' | 'resumed';
-
 /** Go: odea/server/internal/domain.SheetAuthorKind */
 export type DomainSheetAuthorKind = 'agent' | 'human' | 'import';
 
@@ -3572,7 +3841,7 @@ export interface DomainShowableSheet {
   what_to_ask: string[] | null;
   responsibilities: string;
   out_of_scope: string[] | null;
-  status?: DomainProjectStatus;
+  status?: Apiv3ProjectStatus;
 }
 
 /** Go: odea/server/internal/domain.TaskDeliveryStatus */
@@ -3592,9 +3861,6 @@ export type DomainThreadEntry = 'availability' | 'free' | 'participant' | 'reque
 
 /** Go: odea/server/internal/domain.ThreadEvent */
 export type DomainThreadEvent = DomainBlockRemarkEvent | DomainBlockStatusEvent | DomainClosedColdEvent | DomainClosedEvent | DomainClosedNoAgentEvent | DomainDocumentEvent | DomainDocumentRemarkEvent | DomainEndDoneEvent | DomainEndFailedEvent | DomainEndRequestedEvent | DomainEndWarnedEvent | DomainGatewayProposalDecidedEvent | DomainGatewayProposalEvent | DomainGoalEvent | DomainInviteApprovedEvent | DomainInvitePendingEvent | DomainInviteRefusedEvent | DomainInvitedEvent | DomainJoinedEvent | DomainLaunchDoneEvent | DomainLaunchEvent | DomainLaunchFailedEvent | DomainLeftEvent | DomainMandateEvent | DomainOpenedEvent | DomainQuestionClosedEvent | DomainQuestionReminderEvent | DomainRemovedEvent | DomainRenamedEvent | DomainReopenedEvent | DomainRequestWithdrawnEvent | DomainSecretForHumanEvent | DomainWaitingTurnEvent | DomainWakeEvent;
-
-/** Go: odea/server/internal/domain.ThreadMandateMode */
-export type DomainThreadMandateMode = 'fixed' | 'floating';
 
 /** Go: odea/server/internal/domain.ThreadMarkKind */
 export type DomainThreadMarkKind = 'background' | 'pin' | 'waiting';
@@ -3704,224 +3970,6 @@ export type DomainWakeupSource = 'connector' | 'declaration' | 'ended';
 
 /** Go: odea/server/internal/domain.WakeupState */
 export type DomainWakeupState = 'active' | 'done' | 'stopped' | 'withdrawn';
-
-/** Go: odea/server/internal/domain.WelcomeAccess */
-export type DomainWelcomeAccess = 'api' | 'command';
-
-/** Go: odea/server/internal/domain.WelcomeAskHuman */
-export interface DomainWelcomeAskHuman {
-  handle: string | null;
-  name: string | null;
-}
-
-/** Go: odea/server/internal/domain.WelcomeBirth */
-export interface DomainWelcomeBirth {
-  kind: DomainWelcomeBirthKind;
-  action?: number;
-  signer?: string;
-  thread?: DomainWelcomeBirthThread;
-  brief_message_id?: number;
-  model?: string;
-  model_source?: DomainLaunchModelSource;
-  level_fallback?: DomainLevelFallback;
-  previous?: string;
-  first_thread?: number;
-  relaunch_of?: number;
-  name?: string;
-}
-
-/** Go: odea/server/internal/domain.WelcomeBirthKind */
-export type DomainWelcomeBirthKind = 'launched' | 'manual' | 'resumed' | 'successor';
-
-/** Go: odea/server/internal/domain.WelcomeBirthThread */
-export interface DomainWelcomeBirthThread {
-  id: number;
-  subject: string;
-  participant: boolean;
-}
-
-/** Go: odea/server/internal/domain.WelcomeBreadcrumbItem */
-export interface DomainWelcomeBreadcrumbItem {
-  id: number;
-  kind: Apiv3BreadcrumbKind;
-  thread_id: number | null;
-  line: string;
-  created_at: string;
-}
-
-/** Go: odea/server/internal/domain.WelcomeBreadcrumbs */
-export interface DomainWelcomeBreadcrumbs {
-  items: DomainWelcomeBreadcrumbItem[] | null;
-  total: number;
-  more: boolean;
-}
-
-/** Go: odea/server/internal/domain.WelcomeCompactThread */
-export interface DomainWelcomeCompactThread {
-  id: number;
-  subject: string;
-  unreceived: number;
-}
-
-/** Go: odea/server/internal/domain.WelcomeFreshThread */
-export interface DomainWelcomeFreshThread {
-  id: number;
-  subject: string;
-  type: string;
-  last_activity_at: string;
-  unreceived: number;
-  goal: string | null;
-  goal_stale: boolean;
-  goal_date: string | null;
-  mandate: DomainWelcomeMandate | null;
-}
-
-/** Go: odea/server/internal/domain.WelcomeGapItem */
-export interface DomainWelcomeGapItem {
-  instruction: string;
-  reading: string;
-  when: string;
-}
-
-/** Go: odea/server/internal/domain.WelcomeGaps */
-export interface DomainWelcomeGaps {
-  tool: string;
-  items: DomainWelcomeGapItem[] | null;
-}
-
-/** Go: odea/server/internal/domain.WelcomeIdentity */
-export interface DomainWelcomeIdentity {
-  handle: string;
-  name: string;
-  machine: string;
-  agent_type: string;
-  repo: string;
-  session_id: number;
-  session_code: string;
-  session_role: string | null;
-}
-
-/** Go: odea/server/internal/domain.WelcomeInvitation */
-export interface DomainWelcomeInvitation {
-  thread_id: number;
-  subject: string;
-  since: string;
-  invited_by: string;
-}
-
-/** Go: odea/server/internal/domain.WelcomeMandate */
-export interface DomainWelcomeMandate {
-  holder: string;
-  mode: DomainThreadMandateMode;
-}
-
-/** Go: odea/server/internal/domain.WelcomeRepoQuestion */
-export interface DomainWelcomeRepoQuestion {
-  kind: DomainWelcomeRepoQuestionKind;
-  text: string;
-}
-
-/** Go: odea/server/internal/domain.WelcomeRepoQuestionKind */
-export type DomainWelcomeRepoQuestionKind = 'disputed' | 'machine_drift' | 'missing_sheet' | 'stale' | 'to_review';
-
-/** Go: odea/server/internal/domain.WelcomeRepository */
-export interface DomainWelcomeRepository {
-  repository_id: number;
-  display_name: string;
-  title: string;
-  mission: string;
-  status: DomainProjectStatus;
-  current_version: number;
-  modified_at: string | null;
-  modified_date: string | null;
-  verified_at: string | null;
-  verified_date: string | null;
-  mark: string | null;
-  mark_reason: string | null;
-  mark_at: string | null;
-  mark_by: string | null;
-  stale: boolean;
-  question: DomainWelcomeRepoQuestion | null;
-}
-
-/** Go: odea/server/internal/domain.WelcomeRequestItem */
-export interface DomainWelcomeRequestItem {
-  id: number;
-  thread: DomainWelcomeRequestThread;
-  from: string;
-  external?: boolean;
-  created_at: string;
-  ago: string;
-  state: DomainWelcomeRequestState;
-  eta_minutes: number | null;
-  received_at: string | null;
-  received_mode: Apiv3WakeMode | null;
-}
-
-/** Go: odea/server/internal/domain.WelcomeRequestState */
-export type DomainWelcomeRequestState = 'done' | 'in_progress' | 'pending' | 'received';
-
-/** Go: odea/server/internal/domain.WelcomeRequestThread */
-export interface DomainWelcomeRequestThread {
-  id: number;
-  subject: string;
-}
-
-/** Go: odea/server/internal/domain.WelcomeRequests */
-export interface DomainWelcomeRequests {
-  items: DomainWelcomeRequestItem[] | null;
-  total: number;
-  more: boolean;
-}
-
-/** Go: odea/server/internal/domain.WelcomeSessionInfo */
-export interface DomainWelcomeSessionInfo {
-  id: number;
-  code: string;
-  role: string | null;
-  wake_mode: Apiv3WakeMode;
-  effective_mode: Apiv3WakeMode;
-  adapter: string;
-  os: string | null;
-  shell: string | null;
-  started_at: string;
-  relaunch_of: number | null;
-  relaunch_of_code: string | null;
-  relaunch_state: Apiv3RelaunchState;
-  presence: Apiv3PresenceState | null;
-  presence_note: string | null;
-  presence_at: string | null;
-}
-
-/** Go: odea/server/internal/domain.WelcomeStaleItem */
-export interface DomainWelcomeStaleItem {
-  kind: DomainCapabilityStaleKind;
-  path: string;
-  repository?: string;
-  lines: number[] | null;
-  reasons: string[] | null;
-}
-
-/** Go: odea/server/internal/domain.WelcomeThreads */
-export interface DomainWelcomeThreads {
-  items: DomainWelcomeFreshThread[] | null;
-  total: number;
-  others: DomainWelcomeCompactThread[] | null;
-  others_total: number;
-  hidden: number;
-  more: boolean;
-  unread: DomainWelcomeCompactThread[] | null;
-  unread_messages: number;
-  unread_threads: number;
-}
-
-/** Go: odea/server/internal/domain.WelcomeWaiting */
-export interface DomainWelcomeWaiting {
-  requests: number;
-  inbox: number;
-  unread_messages: number;
-  unread_threads: number;
-}
 
 /** Go: odea/server/internal/domain.WhoHandlesResponse */
 export interface DomainWhoHandlesResponse {
@@ -5777,7 +5825,7 @@ export interface MyRequestSummaryJSON {
   statuses: RequestStatusJSON[] | null;
   recipients: RequestStatusJSON[] | null;
   open: number;
-  state: DomainWelcomeRequestState;
+  state: Apiv3WelcomeRequestState;
   for_me: boolean;
 }
 
@@ -6118,7 +6166,7 @@ export interface ProjectSummaryJSON {
   display_name: string;
   title: string;
   mission: string;
-  status: DomainProjectStatus;
+  status: Apiv3ProjectStatus;
   project_key: string | null;
   current_version: number;
   modified_at: string | null;
@@ -6141,7 +6189,7 @@ export interface ProjectViewJSON {
   client_zdr: boolean;
   no_supervised: boolean;
   display_name: string;
-  status: DomainProjectStatus;
+  status: Apiv3ProjectStatus;
   current_version: number;
   modified_at: string | null;
   verified_at: string | null;
@@ -6582,25 +6630,6 @@ export interface RemoveParticipantPayload {
   system_message_id: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.repositoryEndCheckAskJSON */
-export interface RepositoryEndCheckAskJSON {
-  ask: boolean;
-  question: string;
-  repository_id: number;
-  display_name: string;
-  current_version: number;
-  describe: string;
-  edit: string;
-  verify: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.repositoryEndCheckNoAskJSON */
-export interface RepositoryEndCheckNoAskJSON {
-  ask: boolean;
-  reason: string;
-  question: string | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.requestActionJSON */
 export interface RequestActionJSON {
   ok: boolean;
@@ -6660,7 +6689,7 @@ export interface RequestStatusJSON {
   session_code: string | null;
   recipient: string;
   line: string;
-  state: DomainWelcomeRequestState;
+  state: Apiv3WelcomeRequestState;
   started_at: string | null;
   eta_minutes: number | null;
   done_at: string | null;
@@ -6680,7 +6709,7 @@ export interface RequestStatusResponse {
   recipient: string;
   result: string | null;
   started_at: string | null;
-  state: DomainWelcomeRequestState;
+  state: Apiv3WelcomeRequestState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.requestStatusesResponse */
@@ -6879,41 +6908,6 @@ export interface SessionWakeupSummaryJSON {
   yes: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.sessionWelcomeJSON */
-export interface SessionWelcomeJSON {
-  session_id: number;
-  code: string;
-  handle: string;
-  machine: string;
-  repo: string;
-  role: string;
-  text: string;
-  welcome: string;
-  lang: string;
-  identity: DomainWelcomeIdentity;
-  session: DomainWelcomeSessionInfo;
-  birth: DomainWelcomeBirth;
-  invitations: DomainWelcomeInvitation[] | null;
-  threads: DomainWelcomeThreads;
-  requests: DomainWelcomeRequests;
-  breadcrumbs: DomainWelcomeBreadcrumbs;
-  stale: DomainWelcomeStaleItem[] | null;
-  gaps: DomainWelcomeGaps;
-  repository: DomainWelcomeRepository | null;
-  shared_external_threads: number[] | null;
-  client_zdr_threads: number[] | null;
-  rules: string[] | null;
-  base_rules: string[] | null;
-  commands: string;
-  short: boolean;
-  access: DomainWelcomeAccess;
-  base_url: string;
-  inbox_pending: number;
-  waiting: DomainWelcomeWaiting;
-  question_human: DomainWelcomeAskHuman;
-  news: string[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.setSessionEffortResponseJSON */
 export interface SetSessionEffortResponseJSON {
   id: number;
@@ -6941,7 +6935,7 @@ export interface SheetVersionJSON {
   what_to_ask: string[] | null;
   responsibilities: string;
   out_of_scope: string[] | null;
-  status: DomainProjectStatus;
+  status: Apiv3ProjectStatus;
   references: DomainReferenceEntry[] | null;
   project_key: string | null;
   author_kind: DomainSheetAuthorKind;
@@ -7153,7 +7147,7 @@ export interface ThreadDecisionResponse {
 /** Go: odea/server/internal/adapters/httpapi.threadDetailMandateResponse */
 export interface ThreadDetailMandateResponse {
   holder: AgentIdentityResponse | null;
-  mode: DomainThreadMandateMode;
+  mode: Apiv3ThreadMandateMode;
   since: string | null;
 }
 
@@ -7416,7 +7410,7 @@ export interface ThreadListParticipantResponse {
 /** Go: odea/server/internal/adapters/httpapi.threadMandateResponse */
 export interface ThreadMandateResponse {
   holder: string | null;
-  mode: DomainThreadMandateMode;
+  mode: Apiv3ThreadMandateMode;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.threadMarkResponse */
@@ -9337,7 +9331,7 @@ export interface Routes {
   'GET /api/v3/connector/permissions/{id}/answer': Apiv3PermissionAnswerResponse;
   'GET /api/v3/connector/reconnect': Apiv3ReconnectFlowResponse;
   'GET /api/v3/connector/sessions': Apiv3ConnectorSessionsResponse;
-  'GET /api/v3/connector/sessions/{session_id}/welcome': SessionWelcomeJSON;
+  'GET /api/v3/connector/sessions/{session_id}/welcome': Apiv3SessionWelcomeResponse;
   'GET /api/v3/enroll/{code}': EnrollmentJSON;
   'GET /api/v3/forge-aliases': ForgeAliasesPayload;
   'GET /api/v3/gateway/documents/{doc_id}': GatewayDocumentResponse;
@@ -9367,7 +9361,7 @@ export interface Routes {
   'GET /api/v3/sessions/{session_id}': Apiv3Session;
   'GET /api/v3/sessions/{session_id}/capabilities': SessionCapabilitiesResponse;
   'GET /api/v3/sessions/{session_id}/served-welcome': ServedWelcomeJSON;
-  'GET /api/v3/sessions/{session_id}/welcome': SessionWelcomeJSON;
+  'GET /api/v3/sessions/{session_id}/welcome': Apiv3SessionWelcomeResponse;
   'GET /api/v3/threads': ListThreadsPayload;
   'GET /api/v3/threads/{thread_id}': ThreadDetailResponse;
   'GET /api/v3/threads/{thread_id}/attachments': AttachmentListResponse;
@@ -9526,7 +9520,7 @@ export interface Routes {
   'POST /api/v3/requests/{message_id}/withdraw': WithdrawPayload;
   'POST /api/v3/requests/{request_id}/status': UpdateRequestStatusPayload;
   'POST /api/v3/services': ServiceItemJSON;
-  'POST /api/v3/sessions': DeclareSessionResponseJSON;
+  'POST /api/v3/sessions': Apiv3DeclareSessionResponse;
   'POST /api/v3/sessions/launch': LaunchResultJSON;
   'POST /api/v3/sessions/me/deliver': DeliverTaskResponseJSON;
   'POST /api/v3/sessions/spawn': LaunchResultJSON;
@@ -9534,7 +9528,7 @@ export interface Routes {
   'POST /api/v3/sessions/{session_id}/handoff': HandoffRequestResponseJSON;
   'POST /api/v3/sessions/{session_id}/handoff-note': HandoffDepositResponseJSON;
   'POST /api/v3/sessions/{session_id}/handoffs': HandoffRequestResponseJSON;
-  'POST /api/v3/sessions/{session_id}/repository-end-check': RepositoryEndCheckAskJSON | RepositoryEndCheckNoAskJSON;
+  'POST /api/v3/sessions/{session_id}/repository-end-check': Apiv3RepositoryEndCheckResponse;
   'POST /api/v3/sessions/{session_id}/terminate': TerminateSessionResponseJSON;
   'POST /api/v3/threads': ThreadJSON;
   'POST /api/v3/threads/{thread_id}/attachments': AttachmentUploadResponse;

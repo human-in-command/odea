@@ -7,41 +7,8 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
-
-type sessionWelcomeJSON struct {
-	SessionID             int64                      `json:"session_id"`
-	Code                  string                     `json:"code"`
-	Handle                string                     `json:"handle"`
-	Machine               string                     `json:"machine"`
-	Repo                  string                     `json:"repo"`
-	Role                  string                     `json:"role"`
-	Text                  string                     `json:"text"`
-	Welcome               string                     `json:"welcome"`
-	Lang                  string                     `json:"lang"`
-	Identity              domain.WelcomeIdentity     `json:"identity"`
-	Session               domain.WelcomeSessionInfo  `json:"session"`
-	Birth                 domain.WelcomeBirth        `json:"birth"`
-	Invitations           []domain.WelcomeInvitation `json:"invitations"`
-	Threads               domain.WelcomeThreads      `json:"threads"`
-	Requests              domain.WelcomeRequests     `json:"requests"`
-	Breadcrumbs           domain.WelcomeBreadcrumbs  `json:"breadcrumbs"`
-	Stale                 []domain.WelcomeStaleItem  `json:"stale"`
-	Gaps                  domain.WelcomeGaps         `json:"gaps"`
-	Repository            *domain.WelcomeRepository  `json:"repository"`
-	SharedExternalThreads []int64                    `json:"shared_external_threads"`
-	ClientZDRThreads      []int64                    `json:"client_zdr_threads"`
-	Rules                 []string                   `json:"rules"`
-	BaseRules             []string                   `json:"base_rules"`
-	Commands              string                     `json:"commands"`
-	Short                 bool                       `json:"short"`
-	Access                domain.WelcomeAccess       `json:"access"`
-	BaseURL               string                     `json:"base_url"`
-	InboxPending          int                        `json:"inbox_pending"`
-	Waiting               domain.WelcomeWaiting      `json:"waiting"`
-	QuestionHuman         domain.WelcomeAskHuman     `json:"question_human"`
-	News                  []string                   `json:"news"`
-}
 
 func (rt *Router) handleSessionWelcome(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
@@ -97,7 +64,7 @@ func (rt *Router) handleSessionWelcome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, sessionWelcomeJSON{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.SessionWelcomeResponse{
 		SessionID:             sheet.Session.ID,
 		Code:                  sheet.Session.Code,
 		Handle:                sheet.Session.Handle(),
@@ -123,7 +90,7 @@ func (rt *Router) handleSessionWelcome(w http.ResponseWriter, r *http.Request) {
 		BaseRules:             sheet.Data.BaseRules,
 		Commands:              sheet.Data.Commands,
 		Short:                 sheet.Data.Short,
-		Access:                domain.WelcomeAccess(sheet.Data.Access),
+		Access:                apiv3.WelcomeAccess(sheet.Data.Access),
 		BaseURL:               sheet.Data.BaseURL,
 		InboxPending:          sheet.Data.InboxPending,
 		Waiting:               sheet.Data.Waiting,

@@ -7,6 +7,7 @@ import (
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func TestSrvAnyBatch5WireParity(t *testing.T) {
@@ -94,7 +95,7 @@ func TestSrvAnyBatch5WireParity(t *testing.T) {
 		if rs.URL != nil || rs.UserCode != nil || rs.Code != nil || rs.Message != nil || rs.FinishedAt != nil {
 			t.Fatalf("expected nil optional reconnect fields: %+v", rs)
 		}
-		got, err := json.Marshal(repositoryEndCheckNoAskJSON{Ask: false, Reason: "clean", Question: nil})
+		got, err := json.Marshal(apiv3.RepositoryEndCheckResponse{Ask: false, Reason: "clean", Question: nil})
 		if err != nil {
 			t.Fatal(err)
 		}

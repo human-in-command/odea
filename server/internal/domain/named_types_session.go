@@ -246,22 +246,15 @@ func AllUsageWindowNames() []UsageWindowName {
 	return apiv3.AllUsageWindowNames()
 }
 
-// WelcomeAccess is how the caller can access the welcome sheet.
-type WelcomeAccess string
+// WelcomeAccess aliases apiv3.WelcomeAccess so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type WelcomeAccess = apiv3.WelcomeAccess
 
 // Welcome access modes.
 const (
-	WelcomeAccessAPI     WelcomeAccess = "api"
-	WelcomeAccessCommand WelcomeAccess = "command"
+	WelcomeAccessAPI     = apiv3.WelcomeAccessAPI
+	WelcomeAccessCommand = apiv3.WelcomeAccessCommand
 )
-
-// AllWelcomeAccesses returns every welcome access mode.
-func AllWelcomeAccesses() []WelcomeAccess {
-	return []WelcomeAccess{WelcomeAccessAPI, WelcomeAccessCommand}
-}
-
-// Valid reports whether a is one of the closed list.
-func (a WelcomeAccess) Valid() bool { return inList(a, AllWelcomeAccesses()) }
 
 // WakeupSource is where a session's wakeup status comes from.
 type WakeupSource string
@@ -360,61 +353,38 @@ func AllToolAccountTypes() []ToolAccountType {
 // Valid reports whether t is one of the closed list.
 func (t ToolAccountType) Valid() bool { return inList(t, AllToolAccountTypes()) }
 
-// WelcomeBirthKind describes how a session originated in the welcome sheet.
-type WelcomeBirthKind string
+// WelcomeBirthKind aliases apiv3.WelcomeBirthKind so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type WelcomeBirthKind = apiv3.WelcomeBirthKind
 
 // Welcome birth kinds.
 const (
-	WelcomeBirthLaunched  WelcomeBirthKind = "launched"
-	WelcomeBirthManual    WelcomeBirthKind = "manual"
-	WelcomeBirthResumed   WelcomeBirthKind = "resumed"
-	WelcomeBirthSuccessor WelcomeBirthKind = "successor"
+	WelcomeBirthLaunched  = apiv3.WelcomeBirthLaunched
+	WelcomeBirthManual    = apiv3.WelcomeBirthManual
+	WelcomeBirthResumed   = apiv3.WelcomeBirthResumed
+	WelcomeBirthSuccessor = apiv3.WelcomeBirthSuccessor
 )
 
-// AllWelcomeBirthKinds returns every welcome birth kind.
-func AllWelcomeBirthKinds() []WelcomeBirthKind {
-	return []WelcomeBirthKind{
-		WelcomeBirthLaunched, WelcomeBirthManual, WelcomeBirthResumed, WelcomeBirthSuccessor,
-	}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k WelcomeBirthKind) Valid() bool { return inList(k, AllWelcomeBirthKinds()) }
-
-// CapabilityStaleKind is the kind of an outdated instruction file reported by the connector.
-type CapabilityStaleKind string
+// CapabilityStaleKind aliases apiv3.CapabilityStaleKind so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type CapabilityStaleKind = apiv3.CapabilityStaleKind
 
 // Stale item kinds.
 const (
-	CapabilityStaleSkill CapabilityStaleKind = "skill"
-	CapabilityStaleGuide CapabilityStaleKind = "guide"
+	CapabilityStaleSkill = apiv3.CapabilityStaleSkill
+	CapabilityStaleGuide = apiv3.CapabilityStaleGuide
 )
 
-// AllCapabilityStaleKinds returns every stale item kind.
-func AllCapabilityStaleKinds() []CapabilityStaleKind {
-	return []CapabilityStaleKind{CapabilityStaleSkill, CapabilityStaleGuide}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k CapabilityStaleKind) Valid() bool { return inList(k, AllCapabilityStaleKinds()) }
-
-// SessionStartOutcome is the outcome of a POST /api/v3/sessions declaration.
-type SessionStartOutcome string
+// SessionStartOutcome aliases apiv3.SessionStartOutcome so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type SessionStartOutcome = apiv3.SessionStartOutcome
 
 // Session start outcomes.
 const (
-	SessionOutcomeAttached SessionStartOutcome = "attached"
-	SessionOutcomeCreated  SessionStartOutcome = "created"
-	SessionOutcomeResumed  SessionStartOutcome = "resumed"
+	SessionOutcomeAttached = apiv3.SessionOutcomeAttached
+	SessionOutcomeCreated  = apiv3.SessionOutcomeCreated
+	SessionOutcomeResumed  = apiv3.SessionOutcomeResumed
 )
-
-// AllSessionStartOutcomes returns every session start outcome.
-func AllSessionStartOutcomes() []SessionStartOutcome {
-	return []SessionStartOutcome{SessionOutcomeAttached, SessionOutcomeCreated, SessionOutcomeResumed}
-}
-
-// Valid reports whether o is one of the closed list.
-func (o SessionStartOutcome) Valid() bool { return inList(o, AllSessionStartOutcomes()) }
 
 // AvailabilityDirection is the direction of an agent's team availability.
 type AvailabilityDirection string

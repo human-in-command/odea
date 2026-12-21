@@ -72,29 +72,6 @@ func (rt *Router) handleCapabilities(w http.ResponseWriter, _ *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, rt.deps.Sessions.Capabilities())
 }
 
-type declareSessionIdentityJSON struct {
-	Handle    string `json:"handle"`
-	Name      string `json:"name"`
-	Machine   string `json:"machine"`
-	AgentType string `json:"agent_type"`
-	Repo      string `json:"repo"`
-}
-
-type declareSessionResponseJSON struct {
-	SessionID      int64                         `json:"session_id"`
-	Code           string                        `json:"code"`
-	Outcome        domain.SessionStartOutcome    `json:"outcome"`
-	Adapter        string                        `json:"adapter"`
-	WakeMode       domain.WakeMode               `json:"wake_mode"`
-	Role           string                        `json:"role"`
-	RelaunchState  domain.RelaunchState          `json:"relaunch_state"`
-	RelaunchOf     *int64                        `json:"relaunch_of"`
-	RelaunchOfCode *string                       `json:"relaunch_of_code"`
-	RepositoryID   *int64                        `json:"repository_id"`
-	Identity       declareSessionIdentityJSON    `json:"identity"`
-	Ignored        *[]domain.SessionIgnoredField `json:"ignored,omitempty"`
-}
-
 func (rt *Router) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
@@ -143,18 +120,18 @@ func (rt *Router) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	resp := declareSessionResponseJSON{
+	resp := apiv3.DeclareSessionResponse{
 		SessionID:      res.Session.ID,
 		Code:           res.Session.Code,
-		Outcome:        domain.SessionStartOutcome(res.Outcome),
+		Outcome:        apiv3.SessionStartOutcome(res.Outcome),
 		Adapter:        res.Session.Adapter,
 		WakeMode:       res.Session.WakeMode,
 		Role:           res.Session.Role,
-		RelaunchState:  domain.RelaunchState(res.Session.RelaunchState),
+		RelaunchState:  apiv3.RelaunchState(res.Session.RelaunchState),
 		RelaunchOf:     res.RelaunchOf,
 		RelaunchOfCode: httpx.NullableStrPtr(res.RelaunchOfCode),
 		RepositoryID:   res.RepositoryID,
-		Identity: declareSessionIdentityJSON{
+		Identity: apiv3.DeclareSessionIdentity{
 			Handle:    res.Session.Handle(),
 			Name:      res.Session.AgentName,
 			Machine:   res.Session.MachineName,
