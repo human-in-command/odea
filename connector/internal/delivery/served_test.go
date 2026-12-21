@@ -6,14 +6,12 @@ package delivery
 
 import (
 	"fmt"
-	"odea/connector/internal/v3fake"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // fakeCapTool: a tool with a welcome cap (Claude Code: 10,000).
@@ -31,19 +29,28 @@ func servedWelcome(t *testing.T, complete, short int, put func(path string, body
 	t.Helper()
 	var mu sync.Mutex
 	var journal []string
-	a := NewWelcome(v3fake.TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
+	a := NewWelcome(v3TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
 		switch {
 		case m == "POST" && ch == "/v2/sessions":
-			return pyjson.O("session_id", 61, "code", "dalor", "identity", pyjson.O("machine", "host",
-				"repo", "agora", "agent_type", "claude-code", "handle", "agora-claude", "name", "agora-claude"),
-				"wake_mode", "poussee"), nil
+			return map[string]any{
+				"session_id": 61,
+				"code":       "dalor",
+				"identity": map[string]any{
+					"machine":    "host",
+					"repo":       "agora",
+					"agent_type": "claude-code",
+					"handle":     "agora-claude",
+					"name":       "agora-claude",
+				},
+				"wake_mode": "poussee",
+			}, nil
 		case m == "GET" && strings.Contains(ch, "court=true"):
-			return pyjson.O("text", "COURTE"+strings.Repeat("c", short-6)+"\n"), nil
+			return map[string]any{"text": "COURTE" + strings.Repeat("c", short-6) + "\n"}, nil
 		case m == "GET":
-			return pyjson.O("text", "COMPLETE"+strings.Repeat("x", complete-8)+"\n"), nil
+			return map[string]any{"text": "COMPLETE" + strings.Repeat("x", complete-8) + "\n"}, nil
 		case m == "PUT" && put != nil:
 			put(ch, body)
-			return pyjson.New(), nil
+			return map[string]any{}, nil
 		}
 		t.Errorf("appel inattendu %s %s", m, ch)
 		return nil, nil
@@ -56,8 +63,9 @@ func servedWelcome(t *testing.T, complete, short int, put func(path string, body
 
 func TestTooLongSheetShortOneServed(t *testing.T) {
 	a, j := servedWelcome(t, 12000, 3000, nil)
-	r := a.Start(startSignal(), 999, true)
-	output := pyjson.Str(r.Get("output"))
+	var rep testStartReply
+	decodeTestJSON(t, a.Start(startSignal(), 999, true), &rep)
+	output := rep.Output
 	if !strings.Contains(output, "COURTE") || strings.Contains(output, "COMPLETE") {
 		t.Fatalf("la courte doit être servie : %.120q", output)
 	}
@@ -77,7 +85,9 @@ func TestTooLongSheetShortOneServed(t *testing.T) {
 
 func TestEvenShortOneExceedsOneLine(t *testing.T) {
 	a, j := servedWelcome(t, 12000, 11000, nil)
-	output := pyjson.Str(a.Start(startSignal(), 999, true).Get("output"))
+	var rep testStartReply
+	decodeTestJSON(t, a.Start(startSignal(), 999, true), &rep)
+	output := rep.Output
 	if strings.Contains(output, "COURTE") || strings.Contains(output, "COMPLETE") {
 		t.Fatalf("ni l'une ni l'autre : %.120q", output)
 	}
@@ -95,32 +105,50 @@ func TestEvenShortOneExceedsOneLine(t *testing.T) {
 
 func TestUnderCapNothingMoves(t *testing.T) {
 	a, j := servedWelcome(t, 5000, 3000, nil)
-	output := pyjson.Str(a.Start(startSignal(), 999, true).Get("output"))
+	var rep testStartReply
+	decodeTestJSON(t, a.Start(startSignal(), 999, true), &rep)
+	output := rep.Output
 	if !strings.Contains(output, "COMPLETE") || len(*j) != 0 {
 		t.Errorf("sortie %.80q, journal %v", output, *j)
 	}
 }
 
+type pushedWelcomeBody struct {
+	Texte             string `json:"texte"`
+	Courte            bool   `json:"courte"`
+	Caracteres        int    `json:"caracteres"`
+	Octets            int    `json:"octets"`
+	PlafondCaracteres int    `json:"plafond_caracteres"`
+	Outil             string `json:"outil"`
+	Source            string `json:"source"`
+}
+
 func TestUnexpectedPush(t *testing.T) {
 	released := make(chan struct{})
-	received := make(chan *pyjson.Object, 1)
+	received := make(chan pushedWelcomeBody, 1)
 	var path string
 	a, _ := servedWelcome(t, 12000, 3000, func(ch string, body any) {
 		<-released // slow Odea: the hook shim must not wait for it
 		path = ch
-		received <- pyjson.Obj(body)
+		var decoded pushedWelcomeBody
+		decodeTestJSON(t, body, &decoded)
+		received <- decoded
 	})
 	a.PushServed = true
-	done := make(chan *pyjson.Object, 1)
-	go func() { done <- a.Start(startSignal(), 999, true) }()
-	var r *pyjson.Object
+	done := make(chan testStartReply, 1)
+	go func() {
+		var rep testStartReply
+		decodeTestJSON(t, a.Start(startSignal(), 999, true), &rep)
+		done <- rep
+	}()
+	var r testStartReply
 	select {
 	case r = <-done:
 	case <-time.After(3 * time.Second):
 		t.Fatal("Demarrer attend la poussée de l'accueil servi")
 	}
 	close(released)
-	var c *pyjson.Object
+	var c pushedWelcomeBody
 	select {
 	case c = <-received:
 	case <-time.After(3 * time.Second):
@@ -129,12 +157,10 @@ func TestUnexpectedPush(t *testing.T) {
 	if path != "/v2/poste/sessions/61/accueil" {
 		t.Errorf("chemin %q", path)
 	}
-	car, oct := contract.MeasureWelcome(pyjson.Str(r.Get("output")))
-	if pyjson.Str(c.Get("texte")) != pyjson.Str(r.Get("output")) || !pyjson.Truthy(c.Get("courte")) ||
-		!pyjson.Equal(c.Get("caracteres"), car) || !pyjson.Equal(c.Get("octets"), oct) ||
-		!pyjson.Equal(c.Get("plafond_caracteres"), 10000) || pyjson.Str(c.Get("outil")) != "claude-code" ||
-		pyjson.Str(c.Get("source")) != "startup" {
-		t.Errorf("corps poussé : %.300s", pyjson.Dumps(c, -1))
+	car, oct := contract.MeasureWelcome(r.Output)
+	if c.Texte != r.Output || !c.Courte || c.Caracteres != car || c.Octets != oct ||
+		c.PlafondCaracteres != 10000 || c.Outil != "claude-code" || c.Source != "startup" {
+		t.Errorf("corps poussé : %+v", c)
 	}
 }
 

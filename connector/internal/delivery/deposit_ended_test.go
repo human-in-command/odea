@@ -5,16 +5,15 @@ package delivery
 // failing state, hence no wake_failure incident; the message stays to deliver.
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
-	"odea/connector/internal/v3fake"
 )
 
 func TestDepositCrossingSessionEndIsNotAFailure(t *testing.T) {
-	call := v3fake.TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) { return pyjson.New(), nil })
+	call := v3TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) { return map[string]any{}, nil })
 	for _, c := range []struct {
 		name    string
 		err     error
@@ -27,7 +26,7 @@ func TestDepositCrossingSessionEndIsNotAFailure(t *testing.T) {
 		f := &fakeDelivery{alive: true, err: c.err}
 		s := &Served{SessionID: 62, Tool: "claude-code", Key: "k", Signal: contract.Signal{Access: "commande"},
 			Delivery: f, seenThreads: map[string]bool{}, entries: map[string]string{}, backoff: 1}
-		l.Deposit(s, []any{item(2690, 483, "lot 5")})
+		l.Deposit(s, []json.RawMessage{item(2690, 483, "lot 5")})
 		if s.failingNow != c.failing {
 			t.Errorf("%s: failing state %v, want %v", c.name, s.failingNow, c.failing)
 		}

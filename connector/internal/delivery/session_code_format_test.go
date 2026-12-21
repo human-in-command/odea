@@ -3,27 +3,24 @@ package delivery
 import (
 	"strings"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
 func TestNormalizeAndFormatForSessionCode(t *testing.T) {
-	item := pyjson.O(
-		"kind", "message",
-		"cursor", "10.0",
-		"message", pyjson.O(
-			"id", int64(42),
-			"thread", pyjson.O("id", int64(7), "subject", "Sync"),
-			"author", pyjson.O(
-				"handle", "agent@machine",
-				"session_code", "fw2u2",
-				"session_role", "Architect",
-			),
-			"content", "hello",
-			"created_at", "2026-10-01T10:00:00Z",
-		),
-	)
-	m, err := Normalize(item)
+	m, err := Normalize([]byte(`{
+		"kind": "message",
+		"cursor": "10.0",
+		"message": {
+			"id": 42,
+			"thread": {"id": 7, "subject": "Sync"},
+			"author": {
+				"handle": "agent@machine",
+				"session_code": "fw2u2",
+				"session_role": "Architect"
+			},
+			"content": "hello",
+			"created_at": "2026-10-01T10:00:00Z"
+		}
+	}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,41 +51,46 @@ func TestNormalizeAndFormatForSessionCode(t *testing.T) {
 }
 
 func TestLineForSessionCode(t *testing.T) {
+	boolPtr := func(b bool) *bool { return &b }
 	cases := []struct {
 		name    string
-		purpose *pyjson.Object
+		purpose *MessagePurpose
 		want    string
 	}{
 		{
 			name: "handle with session_code and session_name",
-			purpose: pyjson.O(
-				"handle", "agent@machine",
-				"session_code", "fw2u2",
-				"session_name", "Architect",
-				"for_me", false,
-			),
+			purpose: &MessagePurpose{
+				Handle:      "agent@machine",
+				SessionCode: "fw2u2",
+				SessionName: "Architect",
+				ForMe:       boolPtr(false),
+			},
 			want: ` · for "Architect" (agent@machine#fw2u2), not for you`,
 		},
 		{
 			name: "handle with session_code only",
-			purpose: pyjson.O(
-				"handle", "agent@machine",
-				"session_code", "fw2u2",
-			),
+			purpose: &MessagePurpose{
+				Handle:      "agent@machine",
+				SessionCode: "fw2u2",
+			},
 			want: " · for agent@machine#fw2u2",
 		},
 		{
 			name: "handle without session_code",
-			purpose: pyjson.O(
-				"handle", "agent@machine",
-				"session_name", "Architect",
-			),
+			purpose: &MessagePurpose{
+				Handle:      "agent@machine",
+				SessionName: "Architect",
+			},
 			want: ` · for "Architect" (agent@machine)`,
 		},
 		{
-			name:    "for_me true",
-			purpose: pyjson.O("for_me", true, "handle", "agent@machine", "session_code", "fw2u2"),
-			want:    " · for you",
+			name: "for_me true",
+			purpose: &MessagePurpose{
+				ForMe:       boolPtr(true),
+				Handle:      "agent@machine",
+				SessionCode: "fw2u2",
+			},
+			want: " · for you",
 		},
 	}
 	for _, tc := range cases {

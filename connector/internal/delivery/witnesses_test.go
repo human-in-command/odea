@@ -12,9 +12,9 @@ package delivery
 // witnesses updated, the rest as the Python returned it.
 
 import (
+	"encoding/json"
 	"errors"
 	"net"
-	"odea/connector/internal/v3fake"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,43 +23,96 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
-func witnesses(t *testing.T) *pyjson.Object {
+type formatWitness struct {
+	Item      json.RawMessage `json:"item"`
+	Sujet     bool            `json:"sujet"`
+	Pied      bool            `json:"pied"`
+	Acces     string          `json:"acces"`
+	Normalise json.RawMessage `json:"normalise,omitempty"`
+	Texte     *string         `json:"texte"`
+}
+
+type outageWitness struct {
+	Kind   string  `json:"kind"`
+	Detail string  `json:"detail"`
+	Duree  float64 `json:"duree"`
+	Texte  string  `json:"texte"`
+}
+
+type cursorWitness struct {
+	A *string `json:"a"`
+	B *string `json:"b"`
+	R *string `json:"r"`
+}
+
+type callWitness struct {
+	Methode string          `json:"methode"`
+	Chemin  string          `json:"chemin"`
+	Corps   json.RawMessage `json:"corps"`
+	Session *int64          `json:"session"`
+}
+
+type welcomeWitness struct {
+	Scenario string          `json:"scenario"`
+	Geste    string          `json:"geste"`
+	Signal   json.RawMessage `json:"signal"`
+	Reponse  json.RawMessage `json:"reponse"`
+	Appels   []callWitness   `json:"appels"`
+}
+
+type witnessesData struct {
+	Formats  []formatWitness  `json:"formats"`
+	Pannes   []outageWitness  `json:"pannes"`
+	Curseurs []cursorWitness  `json:"curseurs"`
+	Accueils []welcomeWitness `json:"accueils"`
+}
+
+func witnesses(t *testing.T) witnessesData {
 	t.Helper()
 	b, err := os.ReadFile("testdata/temoins_python.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := pyjson.Load(b)
+	var out witnessesData
+	if err := json.Unmarshal(b, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func writeWitnesses(t *testing.T, tm witnessesData) {
+	t.Helper()
+	b, err := json.MarshalIndent(tm, "", " ")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return pyjson.Obj(v)
+	if err := os.WriteFile("testdata/temoins_python.json", b, 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestFormatWitnesses(t *testing.T) {
 	tm := witnesses(t)
 	rewriting := os.Getenv("ODEA_WRITE_WITNESSES") == "1"
 	n := 0
-	for _, x := range pyjson.List(tm.Get("formats")) {
-		c := pyjson.Obj(x)
-		m, err := Normalize(wireItem(pyjson.Obj(c.Get("item"))))
+	for i := range tm.Formats {
+		c := &tm.Formats[i]
+		m, err := Normalize(wireItem(c.Item))
 		if err != nil {
-			t.Fatalf("normaliser %s : %v", pyjson.Dumps(c.Get("item"), -1), err)
+			t.Fatalf("normaliser %s : %v", string(c.Item), err)
 		}
-		expected := c.Get("texte")
-		if expected == nil {
-			t.Errorf("témoin sans texte : %s", pyjson.Dumps(c.Get("item"), -1))
+		if c.Texte == nil {
+			t.Errorf("témoin sans texte : %s", string(c.Item))
 			continue
 		}
-		got := Format(m, pyjson.Truthy(c.Get("sujet")), pyjson.Truthy(c.Get("pied")), pyjson.Str(c.Get("acces")))
+		got := Format(m, c.Sujet, c.Pied, c.Acces)
 		if rewriting {
-			c.Set("texte", got)
-		} else if got != expected {
-			t.Errorf("format %s (subject %v, footer %v, %s)\n go: %q\n py: %q", pyjson.Dumps(c.Get("item"), -1),
-				c.Get("sujet"), c.Get("pied"), c.Get("acces"), got, expected)
+			c.Texte = &got
+		} else if got != *c.Texte {
+			t.Errorf("format %s (subject %v, footer %v, %s)\n go: %q\n py: %q", string(c.Item),
+				c.Sujet, c.Pied, c.Acces, got, *c.Texte)
 		}
 		n++
 	}
@@ -67,40 +120,34 @@ func TestFormatWitnesses(t *testing.T) {
 		t.Errorf("only %d witnesses", n)
 	}
 	if rewriting {
-		if err := os.WriteFile("testdata/temoins_python.json", []byte(pyjson.Dumps(tm, 1)), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		writeWitnesses(t, tm)
 	}
 }
 
 func TestOutageAndCursorWitnesses(t *testing.T) {
 	tm := witnesses(t)
 	rewriting := os.Getenv("ODEA_WRITE_WITNESSES") == "1"
-	for _, x := range pyjson.List(tm.Get("pannes")) {
-		c := pyjson.Obj(x)
-		d, _ := pyjson.Number(c.Get("duree"))
-		got := AnnounceOutage(pyjson.Str(c.Get("kind")), pyjson.Str(c.Get("detail")), d)
+	for i := range tm.Pannes {
+		c := &tm.Pannes[i]
+		got := AnnounceOutage(c.Kind, c.Detail, c.Duree)
 		if rewriting {
-			c.Set("texte", got)
-		} else if got != c.Get("texte") {
-			t.Errorf("outage %v: %q", d, got)
+			c.Texte = got
+		} else if got != c.Texte {
+			t.Errorf("outage %v: %q", c.Duree, got)
 		}
 	}
 	if rewriting {
-		if err := os.WriteFile("testdata/temoins_python.json", []byte(pyjson.Dumps(tm, 1)), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		writeWitnesses(t, tm)
 	}
-	for _, x := range pyjson.List(tm.Get("curseurs")) {
-		c := pyjson.Obj(x)
-		s := func(v any) string {
-			if v == nil {
-				return ""
-			}
-			return pyjson.Str(v)
+	strOr := func(p *string) string {
+		if p == nil {
+			return ""
 		}
-		if got := Further(s(c.Get("a")), s(c.Get("b"))); got != s(c.Get("r")) {
-			t.Errorf("plus_loin(%v, %v) = %q, py %v", c.Get("a"), c.Get("b"), got, c.Get("r"))
+		return *p
+	}
+	for _, c := range tm.Curseurs {
+		if got := Further(strOr(c.A), strOr(c.B)); got != strOr(c.R) {
+			t.Errorf("plus_loin(%v, %v) = %q, py %v", c.A, c.B, got, c.R)
 		}
 	}
 }
@@ -132,7 +179,7 @@ type recordedCall struct {
 	session      int64
 }
 
-func fakeCall(scenario string, journal *[]recordedCall) Call {
+func fakeCall(scenario string, journal *[]recordedCall) func(string, string, any, time.Duration, int64) (any, error) {
 	return func(m, ch string, body any, _ time.Duration, session int64) (any, error) {
 		*journal = append(*journal, recordedCall{m, ch, body, session})
 		switch {
@@ -147,11 +194,20 @@ func fakeCall(scenario string, journal *[]recordedCall) Call {
 			if scenario == "sans_code" {
 				role = nil
 			}
-			r := pyjson.O("session_id", 61, "code", "dalor", "role", role, "identity", pyjson.O("machine", "host",
-				"repo", "demo-ops", "agent_type", "claude-code", "handle", "demo-ops-claude",
-				"name", "demo-ops-claude"), "wake_mode", "poussee")
-			if scenario == "sans_code" {
-				r.Del("code")
+			r := map[string]any{
+				"session_id": 61,
+				"role":       role,
+				"identity": map[string]any{
+					"machine":    "host",
+					"repo":       "demo-ops",
+					"agent_type": "claude-code",
+					"handle":     "demo-ops-claude",
+					"name":       "demo-ops-claude",
+				},
+				"wake_mode": "poussee",
+			}
+			if scenario != "sans_code" {
+				r["code"] = "dalor"
 			}
 			return r, nil
 		case m == "GET":
@@ -161,22 +217,10 @@ func fakeCall(scenario string, journal *[]recordedCall) Call {
 			case "fiche_injoignable":
 				return nil, &api.Unreachable{Reason: "TimeoutError : timed out"}
 			}
-			return pyjson.O("text", "FICHE complète\nligne 2\n"), nil
+			return map[string]any{"text": "FICHE complète\nligne 2\n"}, nil
 		}
 		return nil, errors.New("appel inattendu " + ch)
 	}
-}
-
-func toGo(v any) any {
-	o := pyjson.Obj(v)
-	if o == nil {
-		return v
-	}
-	m := map[string]any{}
-	for _, k := range o.Keys() {
-		m[k] = o.Get(k)
-	}
-	return m
 }
 
 // addClaudeFields reproduces `tools/claude.(*Claude).AddFields`
@@ -204,9 +248,9 @@ func addClaudeFields(sig contract.Signal) contract.ToolFields {
 func TestWelcomeWitnesses(t *testing.T) {
 	tm := witnesses(t)
 	rewriting := os.Getenv("ODEA_WRITE_WITNESSES") == "1"
-	for _, x := range pyjson.List(tm.Get("accueils")) {
-		c := pyjson.Obj(x)
-		scenario := pyjson.Str(c.Get("scenario"))
+	for i := range tm.Accueils {
+		c := &tm.Accueils[i]
+		scenario := c.Scenario
 		if scenario == "sans_depot" {
 			// the Python declared such a session as "aucun"; a folder outside any
 			// project is no longer declared (TestWelcomeOutsideProjectIsNotDeclared).
@@ -217,7 +261,7 @@ func TestWelcomeWitnesses(t *testing.T) {
 			parents = map[int]int{999: 1}
 		}
 		var journal []recordedCall
-		a := NewWelcome(v3fake.TimedCall(t, fakeCall(scenario, &journal)), fakeMachine{parents: parents}, nil)
+		a := NewWelcome(v3TimedCall(t, fakeCall(scenario, &journal)), fakeMachine{parents: parents}, nil)
 		a.Tools = []contract.Tool{&fakeTool{name: "claude-code", label: "Claude Code", fields: addClaudeFields}}
 		a.Root = func(cwd string) string {
 			if cwd == "/tmp/nulle-part" {
@@ -228,41 +272,49 @@ func TestWelcomeWitnesses(t *testing.T) {
 		if scenario == "exclu" {
 			a.ToolState = func(string) string { return "excluded" }
 		}
-		sig := toGo(c.Get("signal"))
-		r := a.Start(sig, 999, true)
-		py := pyjson.Dumps(c.Get("reponse"), -1)
-		if rewriting {
-			// the tree of the answer, in the order it is written
-			loaded, err := pyjson.Load([]byte(pyjson.Dumps(r, -1)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			c.Set("reponse", loaded)
-		} else if got := pyjson.Dumps(r, -1); got != py {
-			t.Errorf("%s %s:\n go: %s\n py: %s", scenario, c.Get("geste"), got, py)
+		sig, err := decodeGenericJSON(c.Signal)
+		if err != nil {
+			t.Fatal(err)
 		}
-		calls := pyjson.List(c.Get("appels"))
-		if len(calls) != len(journal) {
-			t.Errorf("%s %s : %d appels, py %d", scenario, c.Get("geste"), len(journal), len(calls))
+		r := a.Start(sig, 999, true)
+		gotBytes, err := encodeJSON(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rewriting {
+			c.Reponse = gotBytes
+		} else {
+			gotVal, _ := decodeGenericJSON(gotBytes)
+			wantVal, _ := decodeGenericJSON(c.Reponse)
+			if !jsonNumberSafeEqual(gotVal, wantVal) {
+				t.Errorf("%s %s:\n go: %s\n py: %s", scenario, c.Geste, string(gotBytes), string(c.Reponse))
+			}
+		}
+		if len(c.Appels) != len(journal) {
+			t.Errorf("%s %s : %d appels, py %d", scenario, c.Geste, len(journal), len(c.Appels))
 			continue
 		}
-		for i, ap := range calls {
-			p := pyjson.Obj(ap)
-			g := journal[i]
-			var sess any
-			if g.session != 0 {
-				sess = g.session
+		for idx, p := range c.Appels {
+			g := journal[idx]
+			var wantSess int64
+			if p.Session != nil {
+				wantSess = *p.Session
 			}
-			got := pyjson.Dumps(pyjson.O("methode", g.method, "chemin", g.path, "corps", g.body, "session", sess), -1)
-			if py := pyjson.Dumps(p, -1); got != py {
-				t.Errorf("%s %s call %d:\n go: %s\n py: %s", scenario, c.Get("geste"), i, got, py)
+			if g.method != p.Methode || g.path != p.Chemin || g.session != wantSess {
+				t.Errorf("%s %s call %d meta: go=(%s %s %d) py=(%s %s %d)",
+					scenario, c.Geste, idx, g.method, g.path, g.session, p.Methode, p.Chemin, wantSess)
+				continue
+			}
+			gotBodyBytes, _ := encodeJSON(g.body)
+			gotBody, _ := decodeGenericJSON(gotBodyBytes)
+			wantBody, _ := decodeGenericJSON(p.Corps)
+			if !jsonNumberSafeEqual(gotBody, wantBody) {
+				t.Errorf("%s %s call %d body:\n go: %s\n py: %s", scenario, c.Geste, idx, string(gotBodyBytes), string(p.Corps))
 			}
 		}
 	}
 	if rewriting {
-		if err := os.WriteFile("testdata/temoins_python.json", []byte(pyjson.Dumps(tm, 1)), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		writeWitnesses(t, tm)
 	}
 }
 
@@ -270,15 +322,15 @@ func TestWelcomeWitnesses(t *testing.T) {
 // the session is refused with a reason and the connector makes no call to Odea.
 func TestWelcomeOutsideProjectIsNotDeclared(t *testing.T) {
 	var journal []recordedCall
-	a := NewWelcome(v3fake.TimedCall(t, fakeCall("sans_depot", &journal)), fakeMachine{parents: map[int]int{999: 4242}}, nil)
+	a := NewWelcome(v3TimedCall(t, fakeCall("sans_depot", &journal)), fakeMachine{parents: map[int]int{999: 4242}}, nil)
 	a.Tools = []contract.Tool{&fakeTool{name: "claude-code", label: "Claude Code", fields: addClaudeFields}}
 	a.Root = func(string) string { return "" }
 	sig := map[string]any{"outil": "claude-code", "cle": "8b0c-1", "pid": 4242, "cwd": "/tmp/nulle-part",
 		"mode": "bypassPermissions", "source": "startup", "socket": "/tmp/s.sock", "jeton": "j", "shell": "/bin/bash"}
-	r := a.Start(sig, 999, true)
-	o := pyjson.Obj(r)
-	if o == nil || o.Get("served") != false || pyjson.Str(o.Get("refusal")) != "outside_project" {
-		t.Fatalf("got %s", pyjson.Dumps(r, -1))
+	var rep testStartReply
+	decodeTestJSON(t, a.Start(sig, 999, true), &rep)
+	if rep.Served || rep.Refusal != "outside_project" {
+		t.Fatalf("got %+v", rep)
 	}
 	if len(journal) != 0 {
 		t.Fatalf("no call expected, got %d", len(journal))

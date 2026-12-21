@@ -6,13 +6,12 @@ package delivery
 // known.
 
 import (
-	"odea/connector/internal/v3fake"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/claude"
 )
 
@@ -34,15 +33,13 @@ func TestClaudeCarriesFooter(t *testing.T) {
 	}
 	// The deliverer's real drop-off: an agent message pushed to a Claude
 	// Code session carries the footer, a system line does not.
-	call := v3fake.TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) { return pyjson.New(), nil })
+	call := v3TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) { return map[string]any{}, nil })
 	l := NewDeliverer(call, []contract.Tool{c}, fakeMachine{})
 	f := &fakeDelivery{alive: true}
 	s := &Served{SessionID: 61, Tool: "claude-code", Key: "k", Signal: contract.Signal{Access: "commande"},
 		Delivery: f, seenThreads: map[string]bool{}, entries: map[string]string{}, backoff: 1}
-	system := pyjson.O("kind", "message", "cursor", "27.0", "message", pyjson.O("id", 27,
-		"thread", pyjson.O("id", 482, "subject", "lot 4"), "author", nil, "kind", "systeme",
-		"content", "agora-claude@host « Accueil lot 4 » est entrée", "created_at", "t"))
-	l.Deposit(s, []any{item(26, 482, "lot 4"), system})
+	system := json.RawMessage(`{"kind":"message","cursor":"27.0","message":{"id":27,"thread":{"id":482,"subject":"lot 4"},"author":null,"kind":"systeme","content":"agora-claude@host « Accueil lot 4 » est entrée","created_at":"t"}}`)
+	l.Deposit(s, []json.RawMessage{item(26, 482, "lot 4"), system})
 	if len(f.depositedList) != 2 {
 		t.Fatalf("déposés : %q", f.depositedList)
 	}
@@ -156,7 +153,7 @@ func TestWelcomeSheetWakeup(t *testing.T) {
 	if got := a.WakeupOf(61); len(got) != 1 || !strings.HasPrefix(got[0], "Wake-up: no — delivery disabled") {
 		t.Errorf("sans livreur : %q", got)
 	}
-	call := v3fake.TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) { return pyjson.New(), nil })
+	call := v3TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) { return map[string]any{}, nil })
 	o := &fakeTool{name: "claude-code"}
 	l := NewDeliverer(call, []contract.Tool{o}, fakeMachine{})
 	a = NewWelcome(nil, fakeMachine{}, l)

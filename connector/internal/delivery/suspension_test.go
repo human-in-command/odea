@@ -6,25 +6,24 @@ package delivery
 // nothing is lost (the cursor only advances by dropping off).
 
 import (
-	"odea/connector/internal/v3fake"
+	"encoding/json"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // TestSuspensionStopsStream: suspended, delivery asks Odea for nothing any
 // more; lifted, it asks again.
 func TestSuspensionStopsStream(t *testing.T) {
 	calls := 0
-	call := v3fake.TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
+	call := v3TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
 		if ch == "/v2/poste/attendre" {
 			calls++
 		}
-		return pyjson.New(), nil
+		return map[string]any{}, nil
 	})
 	o := &fakeTool{name: "claude-code"}
 	l := NewDeliverer(call, []contract.Tool{o}, fakeMachine{parents: map[int]int{999: 4242}})
@@ -47,18 +46,18 @@ func TestSuspensionStopsStream(t *testing.T) {
 // the returned page is not dropped off (no new turn starts) and nothing is
 // lost: the cursor does not advance, the page comes back at resumption.
 func TestSuspensionDuringTurn(t *testing.T) {
-	pages := []any{pyjson.O("session_id", 61, "items", []any{item(10, 35, "S")})}
+	pages := []any{map[string]any{"session_id": 61, "items": []any{json.RawMessage(item(10, 35, "S"))}}}
 	var l *Deliverer
 	first := true
-	call := v3fake.TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
+	call := v3TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
 		if ch == "/v2/poste/attendre" {
 			if first { // the suspension falls in the middle of a long poll, once
 				first = false
 				l.Suspend("mise à jour pendant le long-poll")
 			}
-			return pyjson.O("sessions", pages), nil
+			return map[string]any{"sessions": pages}, nil
 		}
-		return pyjson.New(), nil
+		return map[string]any{}, nil
 	})
 	o := &fakeTool{name: "claude-code"}
 	l = NewDeliverer(call, []contract.Tool{o}, fakeMachine{parents: map[int]int{999: 4242}})
@@ -94,8 +93,8 @@ func TestSuspensionDuringTurn(t *testing.T) {
 func TestSuspensionLogAndIdempotence(t *testing.T) {
 	var mu sync.Mutex
 	var lines []string
-	call := v3fake.TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) {
-		return pyjson.New(), nil
+	call := v3TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) {
+		return map[string]any{}, nil
 	})
 	l := NewDeliverer(call, nil, fakeMachine{})
 	l.Journal = func(s string) {

@@ -5,8 +5,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
-	"odea/connector/internal/v3fake"
 )
 
 // trialWelcome: a welcome with its tool and the call recorded; returns the
@@ -14,15 +12,24 @@ import (
 func trialWelcome(t *testing.T, tool contract.Tool) (*Welcome, *[][]any) {
 	t.Helper()
 	var journal [][]any
-	a := NewWelcome(v3fake.TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
+	a := NewWelcome(v3TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
 		if m == "POST" && ch == "/v2/sessions" {
 			journal = append(journal, []any{m, ch, body})
-			return pyjson.O("session_id", 61, "code", "dalor", "identity", pyjson.O("machine", "host",
-				"repo", "demo-ops", "agent_type", "claude-code", "handle", "demo-ops-claude",
-				"name", "demo-ops-claude"), "wake_mode", "poussee"), nil
+			return map[string]any{
+				"session_id": 61,
+				"code":       "dalor",
+				"identity": map[string]any{
+					"machine":    "host",
+					"repo":       "demo-ops",
+					"agent_type": "claude-code",
+					"handle":     "demo-ops-claude",
+					"name":       "demo-ops-claude",
+				},
+				"wake_mode": "poussee",
+			}, nil
 		}
 		if m == "GET" {
-			return pyjson.O("text", "FICHE\n"), nil
+			return map[string]any{"text": "FICHE\n"}, nil
 		}
 		t.Fatalf("appel inattendu %s %s", m, ch)
 		return nil, nil

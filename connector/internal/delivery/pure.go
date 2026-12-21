@@ -10,7 +10,6 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 func dans(l []string, s string) bool {
@@ -28,26 +27,26 @@ func dans(l []string, s string) bool {
 // is a `sess_…`, and the PID that of the hook shim's ZCode process.
 func (a *Welcome) ReadWelcome(raw any) (contract.Signal, error) {
 	var zero contract.Signal
-	m := contract.Renamed(asMap(raw), contract.LegacySignalKeys)
-	if m == nil {
+	obj, ok := rawObjectMap(raw)
+	if !ok {
 		return zero, refusal("unreadable_signal", "a JSON object is expected")
 	}
-	tool, _ := m["tool"].(string)
+	m := renameRawKeys(obj, contract.LegacySignalKeys)
+	tool, _ := jsonStringStrict(m["tool"])
 	o := a.tool(tool)
 	if o == nil {
 		return zero, refusal("unknown_tool", "only the shims of Claude Code and ZCode send this signal")
 	}
-	key, ok := m["key"].(string)
+	key, ok := jsonStringStrict(m["key"])
 	if !ok || !reKey.MatchString(key) {
 		return zero, refusal("unreadable_signal", "session key missing or unreadable")
 	}
-	_, isBool := m["pid"].(bool)
-	p, ok := pyjson.IntValue(m["pid"])
-	if !ok || isBool || p <= 1 {
+	p, ok := jsonIntValue(m["pid"])
+	if !ok || p <= 1 {
 		return zero, refusal("outside_session", "the signal does not carry the session's "+
 			"process (pid): it can only come from its shim")
 	}
-	cwd, ok := m["cwd"].(string)
+	cwd, ok := jsonStringStrict(m["cwd"])
 	if !ok || cwd == "" {
 		return zero, refusal("unreadable_signal", "session folder (cwd) missing")
 	}
@@ -55,26 +54,24 @@ func (a *Welcome) ReadWelcome(raw any) (contract.Signal, error) {
 	texts := map[string]*string{"mode": &s.Mode, "source": &s.Source, "socket": &s.Socket,
 		"token": &s.Token, "repository": &s.Repository, "role": &s.Role, "shell": &s.Shell}
 	for _, k := range []string{"mode", "source", "socket", "token", "repository", "role", "shell"} {
-		if v, ok := m[k]; ok && v != nil {
-			sv, ok := v.(string)
+		if v, present := m[k]; present && !isJSONNullOrEmpty(v) {
+			sv, ok := jsonStringStrict(v)
 			if !ok {
 				return zero, refusal("unreadable_signal", k+": a text is expected")
 			}
 			*texts[k] = sv
 		}
 	}
-	if b, ok := m["mailbox"]; ok {
-		if bb, ok := b.(bool); ok {
-			s.Inbox, s.WithInbox = bb, true
-		} // otherwise ignored: same effect as the former delete of the key
+	if b, ok := jsonBoolStrict(m["mailbox"]); ok {
+		s.Inbox, s.WithInbox = b, true
 	}
-	if bv, ok := m["live_watch"].(bool); ok {
+	if bv, ok := jsonBoolStrict(m["live_watch"]); ok {
 		s.LiveWatch = bv
 	}
 	// the spawn the session is born from, and the Claude Code job from which
 	// the hook shim draws it (the adapter reads it, FixSignal).
-	s.Action = actionOf(m["action"])
-	if j, ok := m["job"].(string); ok {
+	s.Action = actionOfRaw(m["action"])
+	if j, ok := jsonStringStrict(m["job"]); ok {
 		s.Job = j
 	}
 	if !dans(permissionModes, s.Mode) {
@@ -109,10 +106,34 @@ func ModeClass(mode string) string {
 	return "prompting"
 }
 
-// GitRoot, RepositoryOf: moved to `machine` (machine.GitRoot,
-// machine.EffectiveRepository) — pure functions without a dependency on the core,
-// which the ZCode adapter needs too; `machine` is the leaf package both
-// already import.
+// DeclarationSystem is the typed system sub-object sent in POST /api/v3/sessions.
+type DeclarationSystem struct {
+	OS      string `json:"os,omitempty"`
+	Kernel  string `json:"kernel,omitempty"`
+	Arch    string `json:"arch,omitempty"`
+	WSL     *bool  `json:"wsl,omitempty"`
+	Version string `json:"version,omitempty"`
+	Shell   string `json:"shell,omitempty"`
+}
+
+func (s DeclarationSystem) empty() bool {
+	return s.OS == "" && s.Kernel == "" && s.Arch == "" && s.WSL == nil && s.Version == "" && s.Shell == ""
+}
+
+// DeclarationPayload is the typed request body sent to POST /api/v3/sessions.
+type DeclarationPayload struct {
+	AgentType  string             `json:"agent_type"`
+	Repo       string             `json:"repo"`
+	Adapter    string             `json:"adapter"`
+	Cwd        string             `json:"cwd"`
+	SessionKey string             `json:"session_key"`
+	PID        int                `json:"pid,omitempty"`
+	System     *DeclarationSystem `json:"system,omitempty"`
+	Role       string             `json:"role,omitempty"`
+	Action     int64              `json:"action,omitempty"`
+	Remote     string             `json:"remote,omitempty"`
+	RepoRoot   string             `json:"repo_root,omitempty"`
+}
 
 // DeclarationBody follows `corps_declaration`: the body of `POST
 // /api/v3/sessions` for a hook shim session. `o`: the tool's adapter (its
@@ -120,61 +141,49 @@ func ModeClass(mode string) string {
 // contract.AdapterName and contract.DeclarationFields — ZCode: the
 // `zcode-boite` adapter, and never a pid, one ZCode process carries several
 // sessions: it does not designate its own, as the ZCode hook declared it).
-func DeclarationBody(sig contract.Signal, repo string, system contract.System, o contract.Tool) *pyjson.Object {
+func DeclarationBody(sig contract.Signal, repo string, system contract.System, o contract.Tool) DeclarationPayload {
 	tool := sig.Tool
 	adapter := tool
 	if na, ok := o.(contract.AdapterName); ok {
 		adapter = na.Adapter()
 	}
-	body := pyjson.O("agent_type", tool, "repo", repo, "adapter", adapter, "cwd", sig.Cwd,
-		"session_key", sig.Key)
+	body := DeclarationPayload{
+		AgentType:  tool,
+		Repo:       repo,
+		Adapter:    adapter,
+		Cwd:        sig.Cwd,
+		SessionKey: sig.Key,
+		Role:       sig.Role,
+	}
 	if cd, ok := o.(contract.DeclarationFields); ok {
 		ch := cd.AddFields(sig)
 		if ch.PID > 0 {
-			body.Set("pid", ch.PID)
+			body.PID = ch.PID
 		}
-		sy := machine.SystemView(system)
-		if ch.Shell != "" {
-			sy.Set("shell", ch.Shell)
+		sy := DeclarationSystem{
+			OS:      system.OS,
+			Kernel:  system.Kernel,
+			Arch:    system.Arch,
+			WSL:     system.WSL,
+			Version: system.Version,
+			Shell:   ch.Shell,
 		}
-		if sy.Len() > 0 {
-			body.Set("system", sy)
+		if !sy.empty() {
+			body.System = &sy
 		}
-	}
-	if r := sig.Role; r != "" {
-		body.Set("role", r)
 	}
 	// the spawn the session is born from — Odea attaches it as soon as it
 	// is declared, its welcome sheet says its birth.
 	if sig.Action > 0 {
-		body.Set("action", sig.Action)
+		body.Action = sig.Action
 	}
 	if rem := machine.NormalizeRemote(sig.Remote); rem != "" {
-		body.Set("remote", rem)
+		body.Remote = rem
 	}
 	if root := strings.TrimSpace(sig.RepoRoot); root != "" && filepath.Clean(root) != filepath.Clean(sig.Cwd) {
-		body.Set("repo_root", root)
+		body.RepoRoot = root
 	}
 	return body
-}
-
-// welcomeIdentityFromObject extracts typed WelcomeIdentity fields from an
-// untyped *pyjson.Object declaration payload.
-func welcomeIdentityFromObject(ident *pyjson.Object) contract.WelcomeIdentity {
-	if ident == nil {
-		return contract.WelcomeIdentity{}
-	}
-	str := func(k string) string {
-		s, _ := ident.Get(k).(string)
-		return s
-	}
-	return contract.WelcomeIdentity{
-		Machine:   str("machine"),
-		Repo:      str("repo"),
-		AgentType: str("agent_type"),
-		Handle:    str("handle"),
-		Name:      str("name"),
-	}
 }
 
 // IdentityLine follows `ligne_identite`. The displayed label of the tool

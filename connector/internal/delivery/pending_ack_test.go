@@ -8,12 +8,13 @@ package delivery
 // long poll is asked again at its retry, not at the end of the poll.
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // ackTool: a tool that acknowledges on actual entry (contract.DeliveryProperties).
@@ -39,7 +40,7 @@ func (e *enteringDelivery) Entered() []string {
 // records the `wait` of each long poll and the acknowledgements sent.
 type v3Call struct {
 	pages    []any
-	waits    []int64
+	waits    []int
 	acks     []string
 	ackTaken bool
 	// onWait: runs while the long poll is in flight (the entries loop).
@@ -49,21 +50,23 @@ type v3Call struct {
 func (c *v3Call) call(method, path string, body any, _ time.Duration, _ int64) (any, error) {
 	switch path {
 	case "/api/v3/connector/wait":
-		w, _ := pyjson.Int(pyjson.Obj(body).Get("wait"))
-		c.waits = append(c.waits, w)
+		req, _ := body.(waitRequest)
+		c.waits = append(c.waits, req.Wait)
 		if c.onWait != nil {
 			c.onWait()
 		}
-		return pyjson.O("sessions", c.pages, "rejected", []any{}), nil
+		return map[string]any{"sessions": c.pages, "rejected": []any{}}, nil
 	case "/api/v3/connector/acks":
-		c.acks = append(c.acks, pyjson.Dumps(body, -1))
+		b, _ := encodeJSON(body)
+		c.acks = append(c.acks, string(b))
+		req, _ := body.(acksRequest)
 		var out []any
-		for _, a := range pyjson.List(pyjson.Obj(body).Get("acks")) {
-			out = append(out, pyjson.O("session_id", pyjson.Obj(a).Get("session_id"), "taken", c.ackTaken))
+		for _, a := range req.Acks {
+			out = append(out, map[string]any{"session_id": a.SessionID, "taken": c.ackTaken})
 		}
-		return pyjson.O("acks", out), nil
+		return map[string]any{"acks": out}, nil
 	}
-	return pyjson.New(), nil
+	return map[string]any{}, nil
 }
 
 func serveDirect(l *Deliverer, s *Served) {
@@ -88,7 +91,7 @@ func TestPendingAckMessageIsNeverWrittenAgain(t *testing.T) {
 			f := &enteringDelivery{fakeDelivery: fakeDelivery{alive: true}}
 			s := newServed(61, name, f)
 			serveDirect(l, s)
-			page := []any{pyjson.O("session_id", 61, "items", []any{item(10, 35, "S")})}
+			page := []any{map[string]any{"session_id": 61, "items": []any{item(10, 35, "S")}}}
 
 			// Dropped off once.
 			c.pages = page
@@ -114,8 +117,8 @@ func TestPendingAckMessageIsNeverWrittenAgain(t *testing.T) {
 			if !s.acking["10"] || s.toAck != "10.0" {
 				t.Fatalf("after entry: acking %v, toAck %q", s.acking, s.toAck)
 			}
-			l.Deposit(s, []any{item(10, 35, "S"), item(12, 35, "S")})
-			if len(f.depositedList) != 2 || pyjson.Str(f.msgs[1]["id"]) != "12" {
+			l.Deposit(s, []json.RawMessage{item(10, 35, "S"), item(12, 35, "S")})
+			if len(f.depositedList) != 2 || f.msgs[1]["id"] != "12" {
 				t.Fatalf("read, not acknowledged: writes %v", f.msgs)
 			}
 			// Acknowledged: nothing left kept aside.
@@ -137,7 +140,7 @@ func TestRefusedAcknowledgementLetsTheMessageGoAgain(t *testing.T) {
 	f := &enteringDelivery{fakeDelivery: fakeDelivery{alive: true}}
 	s := newServed(61, "claude-code", f)
 	serveDirect(l, s)
-	l.Deposit(s, []any{item(10, 35, "S")})
+	l.Deposit(s, []json.RawMessage{item(10, 35, "S")})
 	f.entered = []string{"10"}
 	l.CollectEntries()
 	l.SendAcks() // refused by Odea: it will serve the message again
@@ -159,7 +162,7 @@ func TestRealFailureRetryIsNotDelayedByTheLongPoll(t *testing.T) {
 	serveDirect(l, sb)
 	serveDirect(l, sg)
 
-	c.pages = []any{pyjson.O("session_id", 61, "items", []any{item(10, 35, "S")})}
+	c.pages = []any{map[string]any{"session_id": 61, "items": []any{item(10, 35, "S")}}}
 	l.OneTurn()
 	if !sb.failingNow || sb.nextTry != now+1 {
 		t.Fatalf("real failure: failing %v, next try %v", sb.failingNow, sb.nextTry)
@@ -174,12 +177,12 @@ func TestRealFailureRetryIsNotDelayedByTheLongPoll(t *testing.T) {
 	// At its retry the session is asked again, and its next message goes.
 	now += 1
 	bad.err = nil
-	c.pages = []any{pyjson.O("session_id", 61, "items", []any{item(10, 35, "S"), item(11, 35, "S")})}
+	c.pages = []any{map[string]any{"session_id": 61, "items": []any{item(10, 35, "S"), item(11, 35, "S")}}}
 	l.OneTurn()
 	var ids []string
 	for _, m := range bad.msgs {
 		if m != nil {
-			ids = append(ids, pyjson.Str(m["id"]))
+			ids = append(ids, fmt.Sprint(m["id"]))
 		}
 	}
 	if strings.Join(ids, ",") != "10,11" || sb.failingNow {
@@ -211,9 +214,7 @@ func TestPollWait(t *testing.T) {
 
 // The entries loop acknowledges the message while the stream's next poll is
 // in flight; Odea answered that poll before the receipt existed, so its page
-// still carries the message: it is not written again (seen on the field
-// after #33: the same message queued twice, 1 s apart, around its
-// acknowledgement).
+// still carries the message: it is not written again.
 func TestPageOfAPollOlderThanTheAcknowledgementIsNotWrittenAgain(t *testing.T) {
 	c := &v3Call{ackTaken: true}
 	l := NewDeliverer(c.call, []contract.Tool{&ackTool{fakeTool{name: "claude-code"}}}, fakeMachine{})
@@ -223,7 +224,7 @@ func TestPageOfAPollOlderThanTheAcknowledgementIsNotWrittenAgain(t *testing.T) {
 	s := newServed(61, "claude-code", f)
 	serveDirect(l, s)
 
-	c.pages = []any{pyjson.O("session_id", 61, "items", []any{item(10, 35, "S")})}
+	c.pages = []any{map[string]any{"session_id": 61, "items": []any{item(10, 35, "S")}}}
 	l.OneTurn()
 	if len(f.depositedList) != 1 {
 		t.Fatalf("first drop-off: %d writes", len(f.depositedList))
