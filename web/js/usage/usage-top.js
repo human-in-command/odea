@@ -6,10 +6,10 @@
  */
 // @ts-check
 
-/** @typedef {import('../../tests/front/types/api.generated.js').UiUsageResponse} UiUsageResponse */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageSubscriptionsSummary} Apiv3UsageSubscriptionsSummary */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiUsageResponse} UiUsageResponse */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageSubscriptionsSummary} Apiv3UsageSubscriptionsSummary */
 
-import { clear, h } from './core/core.js';
+import { clear, h } from '../core/core.js';
 import { buildContextCostModel, buildHandoffsModel, buildHeadlineModel,
   buildSubscriptionsModel, hasUsageTopData } from './usage-top-pure.js';
 

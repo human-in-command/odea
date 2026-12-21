@@ -5,11 +5,11 @@
  * and click/drag/touch slice selection math. Zero DOM, zero browser globals.
  */
 
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageCompare} Apiv3UsageCompare */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageRhythm} Apiv3UsageRhythm */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageRhythmBar} Apiv3UsageRhythmBar */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare} Apiv3UsageCompare */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageRhythm} Apiv3UsageRhythm */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageRhythmBar} Apiv3UsageRhythmBar */
 
 /**
  * @typedef {object} RhythmBarSegment
@@ -54,8 +54,8 @@
  * @property {{ startBar: number, endBar: number, from: string, to: string } | null} slice
  */
 
-import { currentAppLanguage, translate } from './i18n/i18n-pure.js';
-import { formatHourMinute, formatShortDay, parisParts } from './core/formats-pure.js';
+import { currentAppLanguage, translate } from '../i18n/i18n-pure.js';
+import { formatHourMinute, formatShortDay, parisParts } from '../core/formats-pure.js';
 import { compareRowDisplayLabel, measureFieldValue } from './usage-explore-pure.js';
 
 const EXPLORE_CHART_SLOTS = 6;

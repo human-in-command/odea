@@ -2,25 +2,25 @@
  * Odea — usage-top-pure.js: pure view-model builders and formatters for the top half
  * of the Usage screen (lot 2 of #1336 / #1380): headline status, paid/free/local
  * quota windows, handoffs & standby counts, and average call cost by context size.
- * Zero DOM, zero browser globals; tested by `tests/front/usage-top.test.mjs`.
+ * Zero DOM, zero browser globals; tested by `tests/front/usage/usage-top.test.mjs`.
  */
 // @ts-check
 
 /**
- * @typedef {import('../../tests/front/types/api.generated.js').UiUsageResponse} UiUsageResponse
- * @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageHeadline} Apiv3UsageHeadline
- * @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageSubscriptionsSummary} Apiv3UsageSubscriptionsSummary
- * @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaWindow} Apiv3UsagePaidQuotaWindow
- * @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageAccountActivity} Apiv3UsageAccountActivity
- * @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageHandoffsSummary} Apiv3UsageHandoffsSummary
- * @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageContextCostSummary} Apiv3UsageContextCostSummary
- * @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageContextBucket} Apiv3UsageContextBucket
+ * @typedef {import('../../../tests/front/types/api.generated.js').UiUsageResponse} UiUsageResponse
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageHeadline} Apiv3UsageHeadline
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageSubscriptionsSummary} Apiv3UsageSubscriptionsSummary
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaWindow} Apiv3UsagePaidQuotaWindow
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageAccountActivity} Apiv3UsageAccountActivity
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageHandoffsSummary} Apiv3UsageHandoffsSummary
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageContextCostSummary} Apiv3UsageContextCostSummary
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageContextBucket} Apiv3UsageContextBucket
  */
 
-import { currentAppLanguage, normalizeLanguage, translate } from './i18n/i18n-pure.js';
+import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.js';
 import { formatDateTime, formatDecimal, formatInteger, formatPercent, formatShortDayDateTime,
-  formatShortDayTime, formatTokensShort, formatUsd } from './core/formats-pure.js';
-import { moment } from './plans/quota-forecast-pure.js';
+  formatShortDayTime, formatTokensShort, formatUsd } from '../core/formats-pure.js';
+import { moment } from '../plans/quota-forecast-pure.js';
 
 const IMMINENT_MS = 2 * 3600e3;
 

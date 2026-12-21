@@ -12,7 +12,7 @@ import {
   formatAvgCallCost,
   formatDurationSeconds,
   hasUsageTopData,
-} from '../../web/js/usage-top-pure.js';
+} from '../../../web/js/usage/usage-top-pure.js';
 
 const NOW_MS = Date.parse('2026-12-20T12:50:00Z');
 const SINCE = '2026-12-19T12:50:00Z';
@@ -441,21 +441,21 @@ test('buildHandoffsModel and buildContextCostModel format numbers and unknown va
 });
 
 test('usage.js exports USAGE_EXPLORE_SLOT_ID and reserves #usage-explore-slot', () => {
-  const src = readFileSync(new URL('../../web/js/usage.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../../../web/js/usage/usage.js', import.meta.url), 'utf8');
   assert.match(src, /export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot'/);
   assert.match(src, /'data-usage-slot': 'explore'/);
   assert.match(src, /renderUsageTop\(topSlotEl, usage\)/);
 });
 
 test('headline card keeps neutral border and renders 8px status dot with theme tokens', () => {
-  const css = readFileSync(new URL('../../web/css/usage-top.css', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../../../web/css/usage-top.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /\.ut-headline\.is-(bad|warn)\s*\{\s*border-color:/);
   assert.match(css, /\.ut-headline-dot\s*\{[^}]*width:\s*8px;[^}]*height:\s*8px;/s);
   assert.match(css, /\.ut-headline-dot\.is-bad\s*\{\s*background:\s*var\(--bad\);/);
   assert.match(css, /\.ut-headline-dot\.is-warn\s*\{\s*background:\s*var\(--warn\);/);
   assert.match(css, /\.ut-headline-dot\.is-calm\s*\{\s*background:\s*var\(--live\);/);
 
-  const js = readFileSync(new URL('../../web/js/usage-top.js', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../../../web/js/usage/usage-top.js', import.meta.url), 'utf8');
   assert.match(js, /ut-headline-dot is-\$\{model\.tone\}/);
 });
 
