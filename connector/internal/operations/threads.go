@@ -120,7 +120,7 @@ func (g *Operations) invite(a A, _ *string) (Output, error) {
 		// typed when the response carries no name (a pending invitation does not).
 		name := address
 		if r.Participant.Set && r.Participant.Val.nonEmpty() {
-			if got := formatWho(r.Participant.Val); got != "?" {
+			if got := formatWhoInfo(r.Participant.Val); got != "?" {
 				name = got
 			}
 		}

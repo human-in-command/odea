@@ -114,7 +114,7 @@ func (w whoInfo) nonEmpty() bool {
 	return w.Handle.Set || w.Name.Set || w.SessionCode.Set || w.SessionRole.Set
 }
 
-func formatWho(w whoInfo) string {
+func formatWhoInfo(w whoInfo) string {
 	h := w.Handle.Val
 	if h == "" {
 		h = w.Name.Val
@@ -140,12 +140,12 @@ func Who(ident any) string {
 	}
 	switch w := ident.(type) {
 	case whoInfo:
-		return formatWho(w)
+		return formatWhoInfo(w)
 	case *whoInfo:
 		if w == nil {
 			return "Odea"
 		}
-		return formatWho(*w)
+		return formatWhoInfo(*w)
 	}
 	b, err := json.Marshal(ident)
 	if err != nil {
@@ -159,7 +159,7 @@ func Who(ident any) string {
 	if err := json.Unmarshal(b, &w); err != nil {
 		return "Odea"
 	}
-	return formatWho(w)
+	return formatWhoInfo(w)
 }
 
 // threadRef names a thread the way a human reads it — `"Release checklist"
@@ -228,7 +228,7 @@ func messageAuthorText(a jsonObj[whoInfo]) string {
 	if !a.Set {
 		return "Odea"
 	}
-	return formatWho(a.Val)
+	return formatWhoInfo(a.Val)
 }
 
 // Message follows `message`: `[#2750 10:42] author « role »`, then the text.
@@ -259,7 +259,7 @@ func Message(m messageItem) string {
 		if m.For.Val.ForMe.Val {
 			extra = append(extra, "for you")
 		} else {
-			extra = append(extra, "for "+formatWho(whoInfo{
+			extra = append(extra, "for "+formatWhoInfo(whoInfo{
 				Handle:      m.For.Val.Handle,
 				Name:        m.For.Val.Name,
 				SessionCode: m.For.Val.SessionCode,

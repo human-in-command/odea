@@ -187,7 +187,7 @@ func (g *Operations) directory(currentState any, all bool) (Output, error) {
 		}
 		bits = append(bits, fmt.Sprintf("%d part.", len(t.Participants)))
 		if t.CreatedBy.Set && t.CreatedBy.Val.nonEmpty() {
-			bits = append(bits, "created by "+formatWho(t.CreatedBy.Val))
+			bits = append(bits, "created by "+formatWhoInfo(t.CreatedBy.Val))
 		}
 		switch t.Entry.Val {
 		case "participant":
@@ -241,11 +241,11 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	}
 	createdBy := "Odea"
 	if t.CreatedBy.Set {
-		createdBy = formatWho(t.CreatedBy.Val)
+		createdBy = formatWhoInfo(t.CreatedBy.Val)
 	}
 	head += ", opened by " + createdBy + " on " + HM(t.CreatedAt.Val)
 	if t.Mandate.Set && t.Mandate.Val.Holder.Set && t.Mandate.Val.Holder.Val.nonEmpty() {
-		head += " ; mandate: " + formatWho(t.Mandate.Val.Holder.Val) + " (" + t.Mandate.Val.Mode.Val + ")"
+		head += " ; mandate: " + formatWhoInfo(t.Mandate.Val.Holder.Val) + " (" + t.Mandate.Val.Mode.Val + ")"
 	}
 	lines := []string{head}
 	if t.Conclusion.Val != "" {
@@ -273,7 +273,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	}
 	names := make([]string, 0, len(t.Participants))
 	for _, p := range t.Participants {
-		n := formatWho(whoInfo{
+		n := formatWhoInfo(whoInfo{
 			Handle:      p.Handle,
 			Name:        p.Name,
 			SessionCode: p.SessionCode,

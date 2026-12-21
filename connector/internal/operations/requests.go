@@ -304,7 +304,7 @@ func whoText(a jsonObj[whoInfo]) string {
 	if !a.Set {
 		return "Odea"
 	}
-	return formatWho(a.Val)
+	return formatWhoInfo(a.Val)
 }
 
 func (g *Operations) requested(a A, _ *string) (Output, error) {

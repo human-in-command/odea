@@ -50,7 +50,7 @@ type attachmentOutputRaw struct {
 	Path       string `json:"chemin"`
 }
 
-type attachmentInfo struct {
+type uploadedAttachmentInfo struct {
 	ID   jsonID  `json:"id"`
 	Name jsonStr `json:"name"`
 	Type jsonStr `json:"type"`
@@ -63,9 +63,9 @@ type attachmentCarrierMsg struct {
 }
 
 type attachmentUploadResponse struct {
-	Attachment jsonObj[attachmentInfo]       `json:"attachment"`
-	ID         jsonID                        `json:"id"`
-	Message    jsonObj[attachmentCarrierMsg] `json:"message"`
+	Attachment jsonObj[uploadedAttachmentInfo] `json:"attachment"`
+	ID         jsonID                          `json:"id"`
+	Message    jsonObj[attachmentCarrierMsg]   `json:"message"`
 }
 
 type uploadMessageRaw struct {
