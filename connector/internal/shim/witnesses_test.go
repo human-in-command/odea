@@ -1,12 +1,13 @@
 package shim
 
 import (
+	"encoding/json"
 	"os"
+	"reflect"
 	"testing"
 
 	"odea/connector"
 	"odea/connector/internal/grammar"
-	"odea/connector/internal/pyjson"
 )
 
 // The witnesses produced once by `agora-hook` (Python): the analysis of the
@@ -16,37 +17,41 @@ func TestWitnessesBeforeTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := pyjson.Load(b)
+	var doc struct {
+		Cases []struct {
+			Command     string     `json:"commande"`
+			Invocations [][]string `json:"invocations"`
+			NoAgent     bool       `json:"sans_agent"`
+			Refusal     string     `json:"refus"`
+		} `json:"cas"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
 	g, err := grammar.Load(poste.Grammaire)
 	if err != nil {
 		t.Fatal(err)
 	}
 	written := func(argv []string, n string) bool { return g.Writing(n, argv) }
-	for _, x := range pyjson.List(pyjson.Obj(v).Get("cas")) {
-		c := pyjson.Obj(x)
-		cmd := pyjson.Str(c.Get("commande"))
-		inv := AgoraInvocations(cmd, 0)
-		l := []any{}
-		for _, a := range inv {
-			m := []any{}
-			for _, s := range a {
-				m = append(m, s)
+	for _, c := range doc.Cases {
+		inv := AgoraInvocations(c.Command, 0)
+		if inv == nil {
+			inv = [][]string{}
+		}
+		for i := range inv {
+			if inv[i] == nil {
+				inv[i] = []string{}
 			}
-			l = append(l, m)
 		}
-		if got, py := pyjson.Dumps(l, -1), pyjson.Dumps(c.Get("invocations"), -1); got != py {
-			t.Errorf("invocations %q\n go : %s\n py : %s", cmd, got, py)
+		if !reflect.DeepEqual(inv, c.Invocations) {
+			t.Errorf("invocations %q\n go : %#v\n py : %#v", c.Command, inv, c.Invocations)
 		}
-		data := map[string]any{"agent_id": "a1", "tool_name": "Bash", "tool_input": map[string]any{"command": cmd}}
-		if pyjson.Truthy(c.Get("sans_agent")) {
-			delete(data, "agent_id")
+		in := subagentInput{AgentID: "a1", ToolName: "Bash", ToolInput: subagentToolInput{Command: c.Command}}
+		if c.NoAgent {
+			in.AgentID = nil
 		}
-		expected := ""
-		if c.Get("refus") != nil {
-			expected = pyjson.Str(c.Get("refus"))
-		}
-		if got := SubagentRefusal(data, written); got != expected {
-			t.Errorf("refus %q\n go : %q\n py : %q", cmd, got, expected)
+		if got := subagentRefusal(in, written); got != c.Refusal {
+			t.Errorf("refus %q\n go : %q\n py : %q", c.Command, got, c.Refusal)
 		}
 	}
 }

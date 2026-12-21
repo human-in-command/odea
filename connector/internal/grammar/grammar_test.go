@@ -8,8 +8,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
 // The witnesses were produced once by the Python (`agora_commandes.py`): argv
@@ -98,7 +96,12 @@ func TestParseLikePython(t *testing.T) {
 			t.Errorf("%q : erreur inattendue %v", c.Argv, err)
 			continue
 		}
-		view := map[string]any{"commande": r.Command, "args": r.Args, "json": r.JSON, "session": r.Session}
+		view := struct {
+			Command string  `json:"commande"`
+			Args    any     `json:"args"`
+			JSON    bool    `json:"json"`
+			Session *string `json:"session"`
+		}{r.Command, r.Args, r.JSON, r.Session}
 		if !sameJSON(t, view, c.Request) {
 			b, _ := json.Marshal(view)
 			t.Errorf("%q :\n attendu %s\n obtenu  %s", c.Argv, c.Request, b)
@@ -141,12 +144,26 @@ func TestRewriteWitnesses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := pyjson.Load(raw)
-	if err != nil {
+	type parseWitnessRewrite struct {
+		Argv    []string        `json:"argv"`
+		Request json.RawMessage `json:"requete"`
+		Usage   *string         `json:"usage"`
+	}
+	type validateWitnessRewrite struct {
+		Name   string          `json:"nom"`
+		Args   json.RawMessage `json:"args"`
+		Output json.RawMessage `json:"rendu"`
+		Usage  *string         `json:"usage"`
+	}
+	var root struct {
+		Parse    []parseWitnessRewrite    `json:"analyser"`
+		Help     map[string]string        `json:"aide"`
+		Validate []validateWitnessRewrite `json:"valider"`
+	}
+	if err := json.Unmarshal(raw, &root); err != nil {
 		t.Fatal(err)
 	}
-	root := pyjson.Obj(loaded)
-	usageOf := func(err error) any {
+	usageOf := func(err error) *string {
 		if err == nil {
 			return nil
 		}
@@ -155,30 +172,31 @@ func TestRewriteWitnesses(t *testing.T) {
 			t.Fatalf("not a usage error: %v", err)
 		}
 		line := had.Line()
-		return line
+		return &line
 	}
-	for _, x := range pyjson.List(root.Get("analyser")) {
-		var argv []string
-		for _, a := range pyjson.List(pyjson.Obj(x).Get("argv")) {
-			argv = append(argv, pyjson.Str(a))
-		}
-		_, err := g.Parse(argv)
-		pyjson.Obj(x).Set("usage", usageOf(err))
+	for i := range root.Parse {
+		_, err := g.Parse(root.Parse[i].Argv)
+		root.Parse[i].Usage = usageOf(err)
 	}
-	help := pyjson.Obj(root.Get("aide"))
-	for _, name := range help.Keys() {
+	for name := range root.Help {
 		text, err := g.Help(name)
 		if err != nil {
 			t.Fatalf("help %q: %v", name, err)
 		}
-		help.Set(name, text)
+		root.Help[name] = text
 	}
-	for _, x := range pyjson.List(root.Get("valider")) {
-		o := pyjson.Obj(x)
-		_, err := g.Validate(pyjson.Str(o.Get("nom")), decode(t, []byte(pyjson.Dumps(o.Get("args"), -1))))
-		o.Set("usage", usageOf(err))
+	for i := range root.Validate {
+		_, err := g.Validate(root.Validate[i].Name, decode(t, root.Validate[i].Args))
+		root.Validate[i].Usage = usageOf(err)
 	}
-	if err := os.WriteFile(path, []byte(pyjson.Dumps(root, 1)+"\n"), 0o644); err != nil {
+	var out bytes.Buffer
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", " ")
+	if err := enc.Encode(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, out.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -10,8 +10,10 @@ package shim
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,7 +22,6 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/journal"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
@@ -48,15 +49,26 @@ func Protocol() int {
 	return 2
 }
 
+type pingRequest struct {
+	V       int    `json:"v"`
+	Command string `json:"command"`
+}
+
+type signalRequest struct {
+	V       int    `json:"v"`
+	Command string `json:"command"`
+	Signal  any    `json:"signal"`
+}
+
 // send sends a signal or a ping to the service, in its own words if it still
 // speaks an older protocol.
-func send(m contract.Machine, req map[string]any, lim local.Limits) (local.Response, error) {
+func send(m contract.Machine, req any, lim local.Limits) (local.Response, error) {
 	return local.SendCompat(m, LocalAddress(m), req, lim)
 }
 
 // Ping: nil if the service does not answer "pong".
 func Ping(m contract.Machine, d time.Duration) local.Response {
-	rep, err := send(m, map[string]any{"v": Protocol(), "command": "ping"}, bounds(d))
+	rep, err := send(m, pingRequest{V: Protocol(), Command: "ping"}, bounds(d))
 	if err != nil || rep.Code(1) != 0 || rep.Output() != "pong" {
 		return nil
 	}
@@ -101,11 +113,11 @@ func unknown(rep local.Response) bool {
 // (hook shim ↔ service) — a contrat.Signal goes through Signal.View()
 // (EnvoyerContrat), an ad hoc signal (for example `odea off`) directly.
 func SendSignal(m contract.Machine, name string, signal map[string]any, timeout time.Duration, relaunch bool) map[string]any {
-	req := map[string]any{"v": Protocol(), "command": name, "signal": signal}
+	req := signalRequest{V: Protocol(), Command: name, Signal: signal}
 	for attempt := 1; attempt <= 2; attempt++ {
 		rep, err := send(m, req, bounds(timeout))
 		if err == nil && !unknown(rep) {
-			return map[string]any(rep)
+			return rep
 		}
 		if attempt == 2 || !relaunch {
 			return nil
@@ -193,20 +205,15 @@ func Ancestors(m contract.Machine, start int, f func(argv []string) (string, boo
 // an input replayed by hand on a Windows machine).
 func JSONInput(b []byte) map[string]any {
 	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
-	if strings.TrimSpace(string(b)) == "" {
-		return map[string]any{}
+	if strings.TrimSpace(string(b)) != "" {
+		d := json.NewDecoder(bytes.NewReader(b))
+		d.UseNumber()
+		var m map[string]any
+		if d.Decode(&m) == nil && m != nil {
+			return m
+		}
 	}
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.UseNumber()
-	var v any
-	if d.Decode(&v) != nil {
-		return map[string]any{}
-	}
-	m, _ := v.(map[string]any)
-	if m == nil {
-		return map[string]any{}
-	}
-	return m
+	return map[string]any{}
 }
 
 func Say(w io.Writer, row string) { io.WriteString(w, row+"\n") }
@@ -217,8 +224,21 @@ func String(v any) string {
 		return ""
 	case string:
 		return x
+	case bool:
+		if x {
+			return "True"
+		}
+		return "False"
+	case json.Number:
+		return x.String()
+	case int64:
+		return strconv.FormatInt(x, 10)
+	case int:
+		return strconv.Itoa(x)
+	case float64:
+		return strconv.FormatFloat(x, 'g', -1, 64)
 	}
-	return pyjson.Str(v)
+	return fmt.Sprint(v)
 }
 
 // IsASCIIDigits: only ASCII digits, non-empty.

@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 // reShim: the hook shim of the Go binary, whatever its path (PATH link
@@ -27,30 +26,34 @@ func IsOldAgora(cmd string) bool {
 	return strings.Contains(strings.ToLower(cmd), "agora") && !reShim.MatchString(cmd) && !IsOurs(cmd)
 }
 
-// RemoveIf: removes from `ev` (the events object, modified in place) the
-// entries whose command satisfies `pred`; an emptied group disappears, an
+// removeIfTyped: removes from `ev` (the events object, modified in place) the
+// entries whose command satisfies `match`; an emptied group disappears, an
 // emptied event too (like `Merge`). Returns the removed commands, in
 // file order.
-func RemoveIf(ev *pyjson.Object, match func(string) bool) []string {
+func removeIfTyped(ev *orderedObj, match func(string) bool) []string {
 	var removedOnes []string
-	for _, evt := range ev.Keys() {
-		groups, ok := ev.Get(evt).([]any)
+	for _, evt := range ev.keys() {
+		evNode, _ := ev.get(evt)
+		groups, ok := evNode.asArray()
 		if !ok {
 			continue // not a list: not ours, left as is
 		}
-		var guard []any
+		var guard []*jsonNode
 		touched := false
 		for _, gv := range groups {
-			g := pyjson.Obj(gv)
-			if g == nil || pyjson.List(g.Get("hooks")) == nil {
+			g := gv.asObj()
+			hooksNode, _ := g.get("hooks")
+			hooksArr, hasHooks := hooksNode.asArray()
+			if g == nil || !hasHooks {
 				guard = append(guard, gv)
 				continue
 			}
-			var remaining []any
+			var remaining []*jsonNode
 			removed := false
-			for _, hv := range pyjson.List(g.Get("hooks")) {
-				h := pyjson.Obj(hv)
-				cmd, _ := h.Get("command").(string)
+			for _, hv := range hooksArr {
+				h := hv.asObj()
+				cmdNode, _ := h.get("command")
+				cmd, _ := cmdNode.asString()
 				if h != nil && match(cmd) {
 					removedOnes = append(removedOnes, cmd)
 					removed = true
@@ -66,17 +69,17 @@ func RemoveIf(ev *pyjson.Object, match func(string) bool) []string {
 			if len(remaining) == 0 {
 				continue
 			}
-			g.Set("hooks", remaining)
-			guard = append(guard, g)
+			g.set("hooks", arrayNode(remaining))
+			guard = append(guard, gv)
 		}
 		if !touched {
 			continue
 		}
 		if len(guard) == 0 {
-			ev.Del(evt)
+			ev.del(evt)
 			continue
 		}
-		ev.Set(evt, guard)
+		ev.set(evt, arrayNode(guard))
 	}
 	return removedOnes
 }
@@ -84,7 +87,11 @@ func RemoveIf(ev *pyjson.Object, match func(string) bool) []string {
 // Old: the commands of the hooks that satisfy `pred` (read only; missing
 // file: none).
 func (f ToolFile) Old(match func(string) bool) ([]string, error) {
-	r, exists, err := readSettings(f.Path)
+	return f.asTyped().old(match)
+}
+
+func (f toolFileTyped) old(match func(string) bool) ([]string, error) {
+	r, exists, err := readSettingsTyped(f.Path)
 	if err != nil || !exists {
 		return nil, err
 	}
@@ -92,14 +99,18 @@ func (f ToolFile) Old(match func(string) bool) ([]string, error) {
 	if err != nil || ev == nil {
 		return nil, err
 	}
-	return RemoveIf(ev, match), nil // on the copy that was read: nothing is written
+	return removeIfTyped(ev, match), nil // on the copy that was read: nothing is written
 }
 
 // RemoveOld: removes from the file the hooks that satisfy `pred`, a
 // backup before writing (file mode kept), nothing written if there is
 // nothing to remove. Returns what was done (one line).
 func (f ToolFile) RemoveOld(match func(string) bool, backups string) (string, error) {
-	r, exists, err := readSettings(f.Path)
+	return f.asTyped().removeOld(match, backups)
+}
+
+func (f toolFileTyped) removeOld(match func(string) bool, backups string) (string, error) {
+	r, exists, err := readSettingsTyped(f.Path)
 	if err != nil {
 		return "", err
 	}
@@ -112,7 +123,7 @@ func (f ToolFile) RemoveOld(match func(string) bool, backups string) (string, er
 	}
 	var removedOnes []string
 	if ev != nil {
-		removedOnes = RemoveIf(ev, match)
+		removedOnes = removeIfTyped(ev, match)
 	}
 	if len(removedOnes) == 0 {
 		return fmt.Sprintf("hooks %s: nothing to remove (%s)", f.Name, f.Path), nil
@@ -125,7 +136,7 @@ func (f ToolFile) RemoveOld(match func(string) bool, backups string) (string, er
 	if st, err := os.Stat(f.Path); err == nil {
 		mode = st.Mode().Perm()
 	}
-	if err := machine.WriteAtomic(f.Path, []byte(pyjson.Dumps(r, 2)+"\n"), mode); err != nil {
+	if err := machine.WriteAtomic(f.Path, []byte(r.dumps(2)+"\n"), mode); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("hooks %s: %d entry(ies) from previous installation removed from %s, backup %s",

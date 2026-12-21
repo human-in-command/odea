@@ -9,11 +9,14 @@ package local
 //     service, an idle watch) reaches a newer service.
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
+	"io"
+	"strconv"
 	"strings"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 const legacyVersion = 1
@@ -80,99 +83,178 @@ func inverse(m map[string]string) map[string]string {
 	return out
 }
 
-// translated: the word for v, v itself if the table does not list it.
-func translated(v any, table map[string]string) any {
-	if s, ok := v.(string); ok {
-		if w, ok := table[s]; ok {
-			return w
-		}
+func translatedWord(s string, table map[string]string) string {
+	if w, ok := table[s]; ok {
+		return w
 	}
-	return v
+	return s
 }
 
-func translatedList(v any, table map[string]string) any {
-	l, ok := v.([]any)
-	if !ok {
-		return v
+func translatedJSONString(raw json.RawMessage, table map[string]string) json.RawMessage {
+	var s string
+	if json.Unmarshal(raw, &s) != nil {
+		return raw
 	}
-	out := make([]any, len(l))
-	for i, x := range l {
-		out[i] = translated(x, table)
+	b, err := json.Marshal(translatedWord(s, table))
+	if err != nil {
+		return raw
+	}
+	return b
+}
+
+func translatedJSONList(raw json.RawMessage, table map[string]string) json.RawMessage {
+	var list []json.RawMessage
+	if json.Unmarshal(raw, &list) != nil || list == nil {
+		return raw
+	}
+	out := make([]json.RawMessage, len(list))
+	for i, item := range list {
+		out[i] = translatedJSONString(item, table)
+	}
+	b, err := encode(out)
+	if err != nil {
+		return raw
+	}
+	return b
+}
+
+func renameRawMap(m map[string]json.RawMessage, table map[string]string) map[string]json.RawMessage {
+	out := make(map[string]json.RawMessage, len(m))
+	for k, v := range m {
+		out[translatedWord(k, table)] = v
 	}
 	return out
 }
 
-// olderRequest: a ping or a signal in the words of the first version. false:
-// an agent's command, which has no translation (its arguments changed).
-func olderRequest(req map[string]any, version int64) (map[string]any, bool) {
-	name, _ := req["command"].(string)
-	signal, present := req["signal"]
+func decodeRawObject(raw []byte) (map[string]json.RawMessage, bool) {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil || m == nil {
+		return nil, false
+	}
+	return m, true
+}
+
+func isJSONNull(raw json.RawMessage) bool {
+	t := bytes.TrimSpace(raw)
+	return len(t) == 0 || bytes.Equal(t, []byte("null"))
+}
+
+// olderRequestBytes translates a ping or signal JSON request into the words of
+// protocol v1. false: an agent's command, which has no translation.
+func olderRequestBytes(raw []byte, version int64) ([]byte, bool) {
+	req, ok := decodeRawObject(raw)
+	if !ok {
+		return nil, false
+	}
+	var name string
+	if json.Unmarshal(req["command"], &name) != nil {
+		name = ""
+	}
+	signalRaw, present := req["signal"]
 	if name != "ping" && !present {
 		return nil, false
 	}
-	name = translated(name, inverse(legacySignals)).(string)
-	out := map[string]any{"v": version, "commande": name}
+	name = translatedWord(name, inverse(legacySignals))
+	vRaw, _ := encode(version)
+	cmdRaw, _ := encode(name)
+	out := map[string]json.RawMessage{"v": vRaw, "commande": cmdRaw}
 	if present {
-		out["signal"] = signal
-		if m, ok := signal.(map[string]any); ok && m != nil {
-			s := contract.Renamed(m, inverse(legacyPayload))
-			if a, ok := s["acces"].(string); ok {
-				s["acces"] = contract.AccessFromWire(a)
+		out["signal"] = signalRaw
+		if !isJSONNull(signalRaw) {
+			if m, ok := decodeRawObject(signalRaw); ok {
+				s := renameRawMap(m, inverse(legacyPayload))
+				if aRaw, ok := s["acces"]; ok {
+					var a string
+					if json.Unmarshal(aRaw, &a) == nil {
+						if b, err := encode(contract.AccessFromWire(a)); err == nil {
+							s["acces"] = b
+						}
+					}
+				}
+				if name == "gemini_cale" {
+					if nRaw, ok := s["nom"]; ok {
+						s["nom"] = translatedJSONString(nRaw, inverse(legacyMoments))
+					}
+				}
+				if b, err := encode(s); err == nil {
+					out["signal"] = b
+				}
 			}
-			if name == "gemini_cale" {
-				s["nom"] = translated(s["nom"], inverse(legacyMoments))
-			}
-			out["signal"] = s
 		}
 	}
-	return out, true
+	b, err := encode(out)
+	return b, err == nil
 }
 
-// fromOlderResponse translates the response of an older service; a response
-// already in the words of now is returned as it is.
-func fromOlderResponse(r map[string]any) map[string]any {
+// fromOlderResponseBytes translates the JSON response of an older service;
+// a response already in the words of now is returned as it is.
+func fromOlderResponseBytes(raw []byte) ([]byte, error) {
+	r, ok := decodeRawObject(raw)
+	if !ok {
+		return raw, nil
+	}
 	if _, ok := r["output"]; ok {
-		return r
+		return raw, nil
 	}
 	if _, ok := r["sortie"]; !ok {
-		return r
+		return raw, nil
 	}
-	out := contract.Renamed(r, legacyResponse)
+	out := renameRawMap(r, legacyResponse)
 	for _, k := range []string{"tools", "stale"} {
 		if v, ok := out[k]; ok {
-			out[k] = renameView(v)
+			out[k] = renameViewBytes(v)
 		}
 	}
 	for k, values := range legacyValues {
 		if v, ok := out[k]; ok {
-			out[k] = translated(v, values)
+			out[k] = translatedJSONString(v, values)
 		}
 	}
 	if v, ok := out["signals"]; ok {
-		out["signals"] = translatedList(v, legacySignals)
+		out["signals"] = translatedJSONList(v, legacySignals)
 	}
-	return out
+	return encode(out)
 }
 
-func renameView(v any) any {
-	switch x := v.(type) {
-	case []any:
-		out := make([]any, len(x))
-		for i, y := range x {
-			out[i] = renameView(y)
+func renameViewBytes(raw json.RawMessage) json.RawMessage {
+	t := bytes.TrimSpace(raw)
+	if len(t) == 0 {
+		return raw
+	}
+	switch t[0] {
+	case '[':
+		var list []json.RawMessage
+		if json.Unmarshal(t, &list) != nil {
+			return raw
 		}
-		return out
-	case map[string]any:
-		out := contract.Renamed(x, legacyViews)
+		out := make([]json.RawMessage, len(list))
+		for i, y := range list {
+			out[i] = renameViewBytes(y)
+		}
+		b, err := encode(out)
+		if err != nil {
+			return raw
+		}
+		return b
+	case '{':
+		m, ok := decodeRawObject(t)
+		if !ok {
+			return raw
+		}
+		out := renameRawMap(m, legacyViews)
 		for k, y := range out {
-			out[k] = renameView(y)
+			out[k] = renameViewBytes(y)
 		}
 		if s, ok := out["state"]; ok {
-			out["state"] = translated(s, legacyValues["state"])
+			out["state"] = translatedJSONString(s, legacyValues["state"])
 		}
-		return out
+		b, err := encode(out)
+		if err != nil {
+			return raw
+		}
+		return b
 	}
-	return v
+	return raw
 }
 
 // olderVersion: is the response the version refusal of a service speaking an
@@ -188,55 +270,156 @@ func olderVersion(rep Response, current int64) (int64, bool) {
 
 // SendCompat is Send for a ping or a signal: a service speaking an older
 // protocol is asked again in its own words.
-func SendCompat(m contract.Machine, address string, req map[string]any, lim Limits) (Response, error) {
-	return askAgain(req, func(query map[string]any) (Response, error) { return Send(m, address, query, lim) })
+func SendCompat(m contract.Machine, address string, req any, lim Limits) (Response, error) {
+	raw, err := encode(req)
+	if err != nil {
+		return nil, &Unreachable{"exchange interrupted (TypeError)"}
+	}
+	return askAgainBytes(raw, func(query []byte) (Response, error) {
+		return Send(m, address, json.RawMessage(query), lim)
+	})
 }
 
-// askAgain: SendCompat over any exchange.
-func askAgain(req map[string]any, exchange func(map[string]any) (Response, error)) (Response, error) {
-	rep, err := exchange(req)
+func jsonInt64Value(raw json.RawMessage) (int64, bool) {
+	var n json.Number
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if dec.Decode(&n) != nil {
+		return 0, false
+	}
+	s := n.String()
+	if strings.ContainsAny(s, ".eE") {
+		return 0, false
+	}
+	v, err := strconv.ParseInt(s, 10, 64)
+	return v, err == nil
+}
+
+// askAgainBytes: SendCompat over any byte-level exchange.
+func askAgainBytes(raw []byte, exchange func([]byte) (Response, error)) (Response, error) {
+	rep, err := exchange(raw)
 	if err != nil {
 		return rep, err
 	}
-	current, _ := pyjson.Int(req["v"])
+	var current int64
+	if reqObj, ok := decodeRawObject(raw); ok {
+		current, _ = jsonInt64Value(reqObj["v"])
+	}
 	if v, ok := olderVersion(rep, current); ok {
-		if older, ok := olderRequest(req, v); ok {
+		if older, ok := olderRequestBytes(raw, v); ok {
 			return exchange(older)
 		}
 	}
 	return rep, nil
 }
 
-// newerRequest: a request of an older caller, as the service reads it. Only
-// the ping and the idle watch are served (accepted as the current version);
-// anything else keeps its version and is refused for it. false: not an older
-// request, returned as it is.
-func newerRequest(req map[string]any, current int) (map[string]any, bool) {
-	name, ok := req["commande"].(string)
-	if _, now := req["command"]; now || !ok {
-		return req, false
+// newerRequestBytes translates a request of an older caller into current
+// protocol words. Only ping and idle watch are upgraded to `current`.
+func newerRequestBytes(raw []byte, current int) ([]byte, bool) {
+	req, ok := decodeRawObject(raw)
+	if !ok {
+		return raw, false
 	}
-	name = translated(name, legacySignals).(string)
-	out := map[string]any{"v": req["v"], "command": name}
-	if s, ok := req["signal"].(map[string]any); ok {
-		out["signal"] = contract.Renamed(s, legacyPayload)
+	if _, hasCmd := req["command"]; hasCmd {
+		return raw, false
 	}
-	if pyjson.Equal(req["v"], int64(legacyVersion)) && (name == "ping" || name == contract.SignalWait) {
-		out["v"] = json.Number(pyjson.Str(current))
+	var name string
+	if json.Unmarshal(req["commande"], &name) != nil {
+		return raw, false
 	}
-	return out, true
+	name = translatedWord(name, legacySignals)
+	cmdRaw, _ := encode(name)
+	out := map[string]json.RawMessage{"v": req["v"], "command": cmdRaw}
+	if sRaw, ok := req["signal"]; ok && !isJSONNull(sRaw) {
+		if s, ok := decodeRawObject(sRaw); ok {
+			if b, err := encode(renameRawMap(s, legacyPayload)); err == nil {
+				out["signal"] = b
+			}
+		}
+	}
+	if v, ok := jsonInt64Value(req["v"]); ok && v == int64(legacyVersion) && (name == "ping" || name == contract.SignalWait) {
+		if vRaw, err := encode(current); err == nil {
+			out["v"] = vRaw
+		}
+	}
+	b, err := encode(out)
+	if err != nil {
+		return raw, false
+	}
+	return b, true
 }
 
-// toOlderResponse: the response to an older caller, in its words.
-func toOlderResponse(rep *pyjson.Object) *pyjson.Object {
-	back := map[string]string{"output": "sortie", "connector": "connecteur", "signals": "signaux"}
-	out := pyjson.New()
-	for _, k := range rep.Keys() {
-		v := rep.Get(k)
-		if k == "signals" {
-			v = translatedList(v, inverse(legacySignals))
+type jsonField struct {
+	Key string
+	Val json.RawMessage
+}
+
+func decodeOrderedObject(raw []byte) ([]jsonField, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	tok, err := dec.Token()
+	if err != nil {
+		return nil, err
+	}
+	if d, ok := tok.(json.Delim); !ok || d != '{' {
+		return nil, fmt.Errorf("expected object")
+	}
+	var fields []jsonField
+	for dec.More() {
+		ktok, err := dec.Token()
+		if err != nil {
+			return nil, err
 		}
-		out.Set(translated(k, back).(string), v)
+		k, ok := ktok.(string)
+		if !ok {
+			return nil, fmt.Errorf("expected key")
+		}
+		var val json.RawMessage
+		if err := dec.Decode(&val); err != nil && err != io.EOF {
+			return nil, err
+		}
+		fields = append(fields, jsonField{Key: k, Val: val})
+	}
+	_, _ = dec.Token()
+	return fields, nil
+}
+
+func encodeOrderedObject(fields []jsonField) ([]byte, error) {
+	var b bytes.Buffer
+	b.WriteByte('{')
+	for i, f := range fields {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		kb, err := encode(f.Key)
+		if err != nil {
+			return nil, err
+		}
+		b.Write(kb)
+		b.WriteByte(':')
+		b.Write(bytes.TrimSpace(f.Val))
+	}
+	b.WriteByte('}')
+	return b.Bytes(), nil
+}
+
+// toOlderResponseBytes translates a JSON object response to an older caller's
+// French keys, preserving key order.
+func toOlderResponseBytes(raw []byte) []byte {
+	fields, err := decodeOrderedObject(raw)
+	if err != nil {
+		return raw
+	}
+	back := map[string]string{"output": "sortie", "connector": "connecteur", "signals": "signaux"}
+	invSig := inverse(legacySignals)
+	for i := range fields {
+		if fields[i].Key == "signals" {
+			fields[i].Val = translatedJSONList(fields[i].Val, invSig)
+		}
+		fields[i].Key = translatedWord(fields[i].Key, back)
+	}
+	out, err := encodeOrderedObject(fields)
+	if err != nil {
+		return raw
 	}
 	return out
 }

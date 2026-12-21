@@ -6,6 +6,7 @@
 package mcpconf
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -124,11 +125,11 @@ func ReadProjectFile(folder string) (ProjectRead, error) {
 	if len(b) > MaxFileSize {
 		return ProjectRead{Path: path, Present: true}, fmt.Errorf("%s exceeds %d bytes", path, MaxFileSize)
 	}
-	var doc map[string]any
-	if json.Unmarshal(b, &doc) != nil || doc == nil {
+	var doc projectFileJSON
+	if json.Unmarshal(b, &doc) != nil || !doc.present {
 		return ProjectRead{Path: path, Present: true}, fmt.Errorf("%s is not valid JSON", path)
 	}
-	servers, notes := Parse(doc)
+	servers, notes := parseProjectDoc(doc)
 	return ProjectRead{
 		Path:      path,
 		Present:   true,
@@ -138,19 +139,76 @@ func ReadProjectFile(folder string) (ProjectRead, error) {
 	}, nil
 }
 
-// activeEntryNames returns the sorted names of all entries in doc["mcpServers"]
+type projectFileJSON struct {
+	MCPServers map[string]json.RawMessage `json:"mcpServers"`
+	present    bool
+}
+
+func (p *projectFileJSON) UnmarshalJSON(b []byte) error {
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(b, &top); err != nil {
+		return err
+	}
+	if top == nil {
+		return nil
+	}
+	p.present = true
+	if raw, ok := top["mcpServers"]; ok && !isJSONNull(raw) {
+		_ = json.Unmarshal(raw, &p.MCPServers)
+	}
+	return nil
+}
+
+type rawServerJSON struct {
+	Disabled      json.RawMessage `json:"disabled"`
+	Type          json.RawMessage `json:"type"`
+	URL           json.RawMessage `json:"url"`
+	ServerURL     json.RawMessage `json:"serverUrl"`
+	Command       json.RawMessage `json:"command"`
+	HeadersHelper json.RawMessage `json:"headersHelper"`
+	Headers       json.RawMessage `json:"headers"`
+	Cwd           json.RawMessage `json:"cwd"`
+	Args          json.RawMessage `json:"args"`
+	Env           json.RawMessage `json:"env"`
+}
+
+func jsonString(raw json.RawMessage) (string, bool) {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return "", false
+	}
+	var s string
+	if json.Unmarshal(raw, &s) != nil {
+		return "", false
+	}
+	return s, true
+}
+
+func jsonBoolTrue(raw json.RawMessage) bool {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return false
+	}
+	var b bool
+	return json.Unmarshal(raw, &b) == nil && b
+}
+
+func isEntryDisabled(raw json.RawMessage) bool {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil {
+		return false
+	}
+	return jsonBoolTrue(m["disabled"])
+}
+
+// activeEntryNames returns the sorted names of all entries in doc.MCPServers
 // that are not explicitly disabled (`"disabled": true`).
-func activeEntryNames(doc map[string]any) []string {
-	raw, ok := doc["mcpServers"].(map[string]any)
-	if !ok || len(raw) == 0 {
+func activeEntryNames(doc projectFileJSON) []string {
+	if len(doc.MCPServers) == 0 {
 		return nil
 	}
 	var names []string
-	for name, val := range raw {
-		if m, ok := val.(map[string]any); ok {
-			if disabled, ok := m["disabled"].(bool); ok && disabled {
-				continue
-			}
+	for name, val := range doc.MCPServers {
+		if isEntryDisabled(val) {
+			continue
 		}
 		names = append(names, name)
 	}
@@ -160,26 +218,38 @@ func activeEntryNames(doc map[string]any) []string {
 
 // Parse extracts active MCP server definitions from a Claude Code `.mcp.json`
 // document. Entries with `"disabled": true` are skipped silently; malformed or
-// unsupported entries are reported in notes. Pure.
+// unsupported entries are reported in notes. Pure boundary adapter.
 func Parse(doc map[string]any) ([]Server, []string) {
-	raw, ok := doc["mcpServers"].(map[string]any)
-	if !ok || len(raw) == 0 {
+	if doc == nil {
 		return nil, nil
 	}
-	names := make([]string, 0, len(raw))
-	for n := range raw {
+	b, err := json.Marshal(doc)
+	if err != nil {
+		return nil, nil
+	}
+	var parsed projectFileJSON
+	if json.Unmarshal(b, &parsed) != nil || !parsed.present {
+		return nil, nil
+	}
+	return parseProjectDoc(parsed)
+}
+
+func parseProjectDoc(doc projectFileJSON) ([]Server, []string) {
+	if len(doc.MCPServers) == 0 {
+		return nil, nil
+	}
+	names := make([]string, 0, len(doc.MCPServers))
+	for n := range doc.MCPServers {
 		names = append(names, n)
 	}
 	slices.Sort(names)
 	var out []Server
 	var notes []string
 	for _, name := range names {
-		if m, ok := raw[name].(map[string]any); ok {
-			if disabled, ok := m["disabled"].(bool); ok && disabled {
-				continue
-			}
+		if isEntryDisabled(doc.MCPServers[name]) {
+			continue
 		}
-		s, note := parseOneServer(name, raw[name])
+		s, note := parseOneServer(name, doc.MCPServers[name])
 		if note != "" {
 			notes = append(notes, note)
 		}
@@ -190,20 +260,25 @@ func Parse(doc map[string]any) ([]Server, []string) {
 	return out, notes
 }
 
-func parseOneServer(name string, v any) (Server, string) {
-	m, ok := v.(map[string]any)
-	if !ok {
+func parseOneServer(name string, raw json.RawMessage) (Server, string) {
+	var m rawServerJSON
+	if json.Unmarshal(raw, &m) != nil || isJSONNull(raw) {
 		return Server{}, name + " ignored: malformed definition"
 	}
-	kind, _ := m["type"].(string)
+	// Verify top-level value is actually a JSON object.
+	var objCheck map[string]json.RawMessage
+	if json.Unmarshal(raw, &objCheck) != nil || objCheck == nil {
+		return Server{}, name + " ignored: malformed definition"
+	}
+	kind, _ := jsonString(m.Type)
 	if kind == "remote" {
 		kind = "http"
 	}
-	url, _ := m["url"].(string)
+	url, _ := jsonString(m.URL)
 	if url == "" {
-		url, _ = m["serverUrl"].(string)
+		url, _ = jsonString(m.ServerURL)
 	}
-	command, _ := m["command"].(string)
+	command, _ := jsonString(m.Command)
 	if kind == "" {
 		switch {
 		case url != "":
@@ -216,46 +291,66 @@ func parseOneServer(name string, v any) (Server, string) {
 	}
 	switch kind {
 	case "http", "sse":
-		if url == "" {
-			return Server{}, name + " ignored: " + kind + " server missing url"
+		return parseHTTPServer(name, kind, url, m)
+	case "stdio":
+		if url != "" {
+			// A url takes precedence: treat as http rather than stdio.
+			return parseHTTPServer(name, "http", url, m)
 		}
-		s := Server{Name: name, Kind: kind, URL: url}
-		if h, ok := m["headersHelper"].(string); ok && strings.TrimSpace(h) != "" {
-			s.Helper = h
-			return s, ""
+		return parseStdioServer(name, command, m)
+	default:
+		if url != "" {
+			return parseHTTPServer(name, "http", url, m)
 		}
-		if raw, ok := m["headers"].(map[string]any); ok {
+		return Server{}, fmt.Sprintf("%s ignored: type %q has no equivalent", name, kind)
+	}
+}
+
+func parseHTTPServer(name, kind, url string, m rawServerJSON) (Server, string) {
+	if url == "" {
+		return Server{}, name + " ignored: " + kind + " server missing url"
+	}
+	s := Server{Name: name, Kind: kind, URL: url}
+	if h, ok := jsonString(m.HeadersHelper); ok && strings.TrimSpace(h) != "" {
+		s.Helper = h
+		return s, ""
+	}
+	if !isJSONNull(m.Headers) {
+		var raw map[string]json.RawMessage
+		if json.Unmarshal(m.Headers, &raw) == nil && raw != nil {
 			h, note := literalHeaders(name, raw)
 			if note != "" {
 				return Server{}, note
 			}
 			s.Headers = h
 		}
-		return s, ""
-	case "stdio":
-		if url != "" {
-			// A url takes precedence: treat as http rather than stdio.
-			return parseOneServer(name, map[string]any{
-				"type": "http", "url": url, "headers": m["headers"], "headersHelper": m["headersHelper"],
-			})
-		}
-		if command == "" {
-			return Server{}, name + " ignored: stdio server missing command"
-		}
-		s := Server{Name: name, Kind: "stdio", Command: command}
-		if cwd, ok := m["cwd"].(string); ok {
-			s.Cwd = cwd
-		}
-		if args, ok := m["args"].([]any); ok {
+	}
+	return s, ""
+}
+
+func parseStdioServer(name, command string, m rawServerJSON) (Server, string) {
+	if command == "" {
+		return Server{}, name + " ignored: stdio server missing command"
+	}
+	s := Server{Name: name, Kind: "stdio", Command: command}
+	if cwd, ok := jsonString(m.Cwd); ok {
+		s.Cwd = cwd
+	}
+	if !isJSONNull(m.Args) {
+		var args []json.RawMessage
+		if json.Unmarshal(m.Args, &args) == nil && args != nil {
 			for _, a := range args {
-				as, ok := a.(string)
+				as, ok := jsonString(a)
 				if !ok {
 					return Server{}, name + " ignored: non-string args"
 				}
 				s.Args = append(s.Args, as)
 			}
 		}
-		if env, ok := m["env"].(map[string]any); ok {
+	}
+	if !isJSONNull(m.Env) {
+		var env map[string]json.RawMessage
+		if json.Unmarshal(m.Env, &env) == nil && env != nil {
 			s.Env = map[string]string{}
 			keys := make([]string, 0, len(env))
 			for k := range env {
@@ -263,28 +358,21 @@ func parseOneServer(name string, v any) (Server, string) {
 			}
 			slices.Sort(keys)
 			for _, k := range keys {
-				vs, ok := env[k].(string)
+				vs, ok := jsonString(env[k])
 				if !ok {
 					return Server{}, name + " ignored: non-string env"
 				}
 				s.Env[k] = vs
 			}
 		}
-		return s, ""
-	default:
-		if url != "" {
-			return parseOneServer(name, map[string]any{
-				"type": "http", "url": url, "headers": m["headers"], "headersHelper": m["headersHelper"],
-			})
-		}
-		return Server{}, fmt.Sprintf("%s ignored: type %q has no equivalent", name, kind)
 	}
+	return s, ""
 }
 
-func literalHeaders(name string, raw map[string]any) (map[string]string, string) {
+func literalHeaders(name string, raw map[string]json.RawMessage) (map[string]string, string) {
 	out := map[string]string{}
 	for k, v := range raw {
-		s, ok := v.(string)
+		s, ok := jsonString(v)
 		if !ok {
 			return nil, name + " ignored: non-string header"
 		}
