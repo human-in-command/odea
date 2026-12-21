@@ -178,12 +178,149 @@ test('filterVisible: from 8, and it does not vanish under the user\'s hands', ()
 // -- the beat is not stopped by a list filter (retouch after the demo captures)
 
 test('a list filter is poll-free: busy() ignores it, the Machines view bounds its own wait', async () => {
-  const { readFileSync } = await import('node:fs');
-  const state = readFileSync(STATIC + 'js/shell/state.js', 'utf8');
-  const machines = readFileSync(STATIC + 'js/machines/machines.js', 'utf8');
-  const busyFn = state.slice(state.indexOf('export function busy('), state.indexOf('\n}\n', state.indexOf('export function busy(')));
-  assert.match(busyFn, /data-poll-free/, 'busy() skips poll-free fields');
-  assert.match(machines, /class: 'mb-filter'[\s\S]{0,300}pollFree: ''/, 'the filter of a list is poll-free');
+  const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+  setAppLanguage('en');
+
+  class FakeNode {
+    constructor() {
+      this.children = [];
+      this.parentNode = null;
+      this._text = '';
+    }
+    get textContent() {
+      return this.nodeType === 3 ? this._text : this._text + this.children.map((c) => c.textContent).join('');
+    }
+    set textContent(v) {
+      this._text = String(v);
+      this.children = [];
+    }
+    appendChild(c) {
+      c.parentNode = this;
+      this.children.push(c);
+      return c;
+    }
+    append(...nodes) {
+      for (const n of nodes) if (n != null) this.appendChild(typeof n === 'string' ? makeText(n) : n);
+    }
+    replaceChildren(...nodes) {
+      this.children = [];
+      this.append(...nodes);
+    }
+    contains(target) {
+      if (target === this) return true;
+      return this.children.some((c) => c.contains && c.contains(target));
+    }
+  }
+  const makeText = (t) => Object.assign(new FakeNode(), { nodeType: 3, _text: String(t) });
+  const matchesSelector = (el, sel) => {
+    if (sel.startsWith('#')) return el.id === sel.slice(1);
+    if (sel.startsWith('.')) {
+      const cls = sel.slice(1).split(':')[0];
+      return el.className.split(/\s+/).includes(cls) && (!sel.includes(':not([hidden])') || !el.hidden);
+    }
+    if (sel === 'input') return el.tagName === 'INPUT';
+    if (sel === '[data-key], [id]') return Boolean(el.dataset.key || el.id);
+    return false;
+  };
+  const walk = (node, pred, out = []) => {
+    if (!node || node.nodeType !== 1) return out;
+    if (pred(node)) out.push(node);
+    for (const ch of node.children) walk(ch, pred, out);
+    return out;
+  };
+  const makeEl = (tag) => {
+    const el = new FakeNode();
+    el.nodeType = 1;
+    el.tagName = tag.toUpperCase();
+    el.attrs = {};
+    el.className = '';
+    el.id = '';
+    el.hidden = false;
+    el.value = '';
+    el.dataset = new Proxy({}, {
+      set(t, k, v) {
+        t[k] = String(v);
+        el.attrs[`data-${String(k).replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`] = String(v);
+        return true;
+      },
+    });
+    el.setAttribute = (k, v) => { el.attrs[k] = String(v); if (k === 'id') el.id = String(v); };
+    el.getAttribute = (k) => (k in el.attrs ? el.attrs[k] : null);
+    el.hasAttribute = (k) => k in el.attrs;
+    el.addEventListener = () => {};
+    el.focus = () => {};
+    el.querySelector = (sel) => walk(el, (n) => matchesSelector(n, sel))[0] || null;
+    el.querySelectorAll = (sel) => walk(el, (n) => matchesSelector(n, sel));
+    el.classList = {
+      add: (...c) => { el.className = [el.className, ...c].filter(Boolean).join(' '); },
+      contains: (c) => el.className.split(/\s+/).includes(c),
+    };
+    return el;
+  };
+
+  const viewEl = makeEl('div');
+  viewEl.id = 'view-postes';
+  viewEl.className = 'on';
+
+  const saved = {
+    document: globalThis.document,
+    window: globalThis.window,
+    Node: globalThis.Node,
+    localStorage: globalThis.localStorage,
+    fetch: globalThis.fetch,
+    addEventListener: globalThis.addEventListener,
+    dispatchEvent: globalThis.dispatchEvent,
+  };
+  const doc = {
+    activeElement: null,
+    createElement: (t) => makeEl(t),
+    createTextNode: makeText,
+    querySelector: (sel) => (sel === '#view-postes' ? viewEl : null),
+    querySelectorAll: () => [],
+    body: makeEl('body'),
+  };
+  globalThis.document = doc;
+  globalThis.window = {
+    addEventListener: () => {},
+    dispatchEvent: () => {},
+    matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+  };
+  globalThis.addEventListener = () => {};
+  globalThis.dispatchEvent = () => {};
+  globalThis.Node = FakeNode;
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.fetch = async (url) => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => 'application/json' },
+    json: async () => (String(url).includes('/api/v3/machines')
+      ? { machines: [host('alpha', { id: 1 }), host('beta', { id: 2 })], tool_accounts: [] }
+      : { items: [] }),
+  });
+
+  try {
+    const { busy } = await import(STATIC + 'js/shell/state.js');
+    const { loadMachineScreen } = await import(STATIC + 'js/machines/machines.js');
+    await loadMachineScreen();
+
+    const filterInput = viewEl.querySelector('.mb-filter');
+    assert.ok(filterInput, 'Machines view renders .mb-filter when >= 2 machines exist');
+    assert.equal(filterInput.hasAttribute('data-poll-free'), true, 'filter input is marked data-poll-free');
+
+    filterInput.value = 'alpha';
+    doc.activeElement = filterInput;
+    assert.equal(busy(viewEl), false, 'busy() ignores focused/filled poll-free filter');
+
+    const regularInput = makeEl('input');
+    viewEl.appendChild(regularInput);
+    doc.activeElement = regularInput;
+    assert.equal(busy(viewEl), true, 'busy() still blocks on focused regular input');
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  }
 });
 
 test('launchesElsewhere: a box on my machines as soon as I have two', () => {

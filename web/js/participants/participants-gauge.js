@@ -99,7 +99,7 @@ export function gauge(m, short, opts) {
 
 // -- the icon of an agent's tool -----------------------------------------------------------
 
-const TOOL_STROKES = {
+export const TOOL_STROKES = {
   claude: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z',
     'M6.4 6.4l11.2 11.2M17.6 6.4 6.4 17.6M12 3.8v16.4M3.8 12h16.4'],
   cursor: ['M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9Z', 'M12 12V3M12 12l7.8 4.5M12 12l-7.8 4.5'],

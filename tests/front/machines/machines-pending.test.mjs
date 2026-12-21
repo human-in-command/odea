@@ -5,12 +5,94 @@
 // COMMAND: node --test tests/front/machines/machines-pending.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const P = await import(fileURLToPath(new URL('../../../web/js/machines/machines-pending-pure.js', import.meta.url)));
 const V = await import(fileURLToPath(new URL('../../../web/js/machines/machines-view-pure.js', import.meta.url)));
-const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+
+function makeFakeDom() {
+  class FakeNode {
+    constructor() {
+      this.children = [];
+      this.parentNode = null;
+      this._text = '';
+    }
+    get textContent() {
+      return this.nodeType === 3 ? this._text : this._text + this.children.map((c) => c.textContent).join('');
+    }
+    set textContent(v) {
+      this._text = String(v);
+      this.children = [];
+    }
+    appendChild(c) {
+      c.parentNode = this;
+      this.children.push(c);
+      return c;
+    }
+    replaceChildren(...nodes) {
+      this.children = [];
+      for (const n of nodes) if (n) this.appendChild(typeof n === 'string' ? makeText(n) : n);
+    }
+  }
+  const makeText = (t) => Object.assign(new FakeNode(), { nodeType: 3, _text: String(t) });
+  const makeEl = (tag) => {
+    const el = new FakeNode();
+    el.nodeType = 1;
+    el.tagName = tag.toUpperCase();
+    el.attrs = {};
+    el.className = '';
+    el.dataset = new Proxy({}, {
+      set(t, k, v) {
+        t[k] = String(v);
+        el.attrs[`data-${String(k).replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`] = String(v);
+        return true;
+      },
+    });
+    el.setAttribute = (k, v) => { el.attrs[k] = String(v); };
+    el.getAttribute = (k) => (k in el.attrs ? el.attrs[k] : null);
+    el.hasAttribute = (k) => k in el.attrs;
+    el.addEventListener = () => {};
+    el.classList = {
+      add: (...c) => { el.className = [el.className, ...c].filter(Boolean).join(' '); },
+      contains: (c) => el.className.split(/\s+/).includes(c),
+    };
+    return el;
+  };
+  return {
+    FakeNode,
+    document: {
+      createElement: (t) => makeEl(t),
+      createTextNode: makeText,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      body: makeEl('body'),
+    },
+    window: { addEventListener: () => {}, dispatchEvent: () => {} },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  };
+}
+
+async function withFakeDom(fn) {
+  const dom = makeFakeDom();
+  const saved = {
+    document: globalThis.document,
+    window: globalThis.window,
+    Node: globalThis.Node,
+    localStorage: globalThis.localStorage,
+  };
+  globalThis.document = dom.document;
+  globalThis.window = dom.window;
+  globalThis.Node = dom.FakeNode;
+  globalThis.localStorage = dom.localStorage;
+  try {
+    return await fn();
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  }
+}
 
 const makeItem = (kind, machineId, machine, key, extra = {}) => ({
   id: `${kind}|${machine}|${key}`,
@@ -201,12 +283,35 @@ test('summarizeBulkResult and focusAfterGroupBulk handle full success and partia
   assert.equal(P.focusAfterGroupBulk(groups.slice(0, 1), '1'), 'title');
 });
 
-test('tool accounts never appear in PENDING_KINDS and accountsLines never offers Confirm', () => {
+test('tool accounts never appear in PENDING_KINDS and accountsLines never offers Confirm', async () => {
   assert.equal(V.PENDING_KINDS.includes('tool_account'), false);
-  const invJs = readFileSync(STATIC + 'js/machines/machines-inventory.js', 'utf8');
-  const fnStart = invJs.indexOf('export function accountsLines(');
-  const fnEnd = invJs.indexOf('\n}\n', fnStart);
-  const fnBody = invJs.slice(fnStart, fnEnd + 3);
-  assert.doesNotMatch(fnBody, /'detected'/, 'accountsLines must never fall back to detected (no Confirm button)');
-  assert.match(fnBody, /state === 'excluded'/, 'accountsLines preserves excluded state for Restore');
+  const { setAppLanguage } = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)));
+  setAppLanguage('en');
+
+  const collectButtons = (node, out = []) => {
+    if (!node || node.nodeType !== 1) return out;
+    if (node.tagName === 'BUTTON') out.push(node);
+    for (const ch of node.children) collectButtons(ch, out);
+    return out;
+  };
+
+  await withFakeDom(async () => {
+    const { accountsLines } = await import(fileURLToPath(new URL('../../../web/js/machines/machines-inventory.js', import.meta.url)));
+    const machine = { id: 1, machine: 'alpha', mine: true, connector: { alive: true } };
+    const lines = accountsLines(machine, [
+      { id: 7, provider_label: 'Anthropic', label: 'pro', stable_identifier: true, machines: [{ machine: 'alpha', state: 'detected' }] },
+      { id: 8, provider_label: 'OpenAI', label: 'team', stable_identifier: true, machines: [{ machine: 'alpha', state: 'excluded' }] },
+    ]);
+    assert.equal(lines.length, 2);
+
+    // Active (auto-confirmed even if machine view says detected): only Exclude, never Confirm.
+    const activeButtons = collectButtons(lines[0]);
+    assert.deepEqual(activeButtons.map((b) => b.dataset.etat), ['excluded']);
+    assert.equal(activeButtons.some((b) => /confirm/i.test(b.textContent)), false);
+
+    // Excluded: Restore button only.
+    const excludedButtons = collectButtons(lines[1]);
+    assert.deepEqual(excludedButtons.map((b) => b.dataset.etat), ['confirmed']);
+    assert.match(excludedButtons[0].textContent, /restore/i);
+  });
 });

@@ -23,7 +23,7 @@ const FOLD = `M0 0L${corner[0]}M0 0L${corner[2]}M0 0L${corner[4]}`;
 
 // [class, path, line width]
 const RING = [['l', 'M46 0A46 46 0 1 1 -46 0A46 46 0 1 1 46 0z', 11]];
-const DRAWINGS = {
+export const DRAWINGS = {
   'claude-code': [['l', ray, 11]],
   'claude-desktop': [['l', ray, 11]],
   cursor: [['f', HEXAGON], ['c', FOLD, 7]],
