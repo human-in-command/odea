@@ -6,7 +6,7 @@
  * server's rotating log (`POST /api/v3/ui/telemetry`).
  */
 
-import { current, threadId } from '../state.js';
+import { current, threadId } from '../shell/state.js';
 import {
   LOOP_STEP_MS,
   LONGTASK_THRESHOLD_MS,

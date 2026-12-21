@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 test('index.html: the Admin tab is the last one before #plus-btn in the top nav', () => {
   const html = readFileSync(`${ROOT}web/index.html`, 'utf8');

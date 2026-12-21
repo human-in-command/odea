@@ -15,7 +15,7 @@
 
 import { $, $$, ago, all, api, afterAction, clear, errorBox, fmtHM, h, navigate, doSessionName,
   now } from './core/core.js';
-import { appEl, current, getCurrentUser } from './state.js';
+import { appEl, current, getCurrentUser } from './shell/state.js';
 import { welcomeName } from './newcomer-guide-pure.js';
 import { createRereadGate } from './core/change-pure.js';
 import { tracked } from './thread.js';

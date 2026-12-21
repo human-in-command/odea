@@ -10,12 +10,12 @@
 
 import { $, $$, api, call, h, inResumption, navigate, reopenApi } from './core/core.js';
 import { appEl, busy, current, docRef, isPlatformAdmin, POLL_MS, setBadge,
-  setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './state.js';
+  setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './shell/state.js';
 import { registerPoll, unregisterPoll } from './core/poll.js';
 import { viewNeedsFastBeat } from './core/poll-pure.js';
 import { startSse, stopSse } from './core/sse.js';
 import { createGuard, POLL_DELAY_MS, pollZone, set } from './core/core-pure.js';
-import { startUp } from './startup-pure.js';
+import { startUp } from './shell/startup-pure.js';
 import { canonicalPath, innerPath, pathFromHash, pathParts } from './core/paths-pure.js';
 import { isSameThreadPath } from './core/anchor-pure.js';
 import { parseGoPath, resolvedPath, resolvePath } from './core/refs-pure.js';
@@ -30,15 +30,15 @@ import { startContextFilter, syncContextFilterView } from './core/context-filter
 import { startTelemetry } from './core/telemetry.js';
 import { askMachines } from './machines.js';
 import { projectsTarget } from './repositories-pure.js';
-import { noMachine } from './first-day-pure.js';
+import { noMachine } from './shell/first-day-pure.js';
 import { setLanguageServer } from './i18n/i18n.js';
 import { tp } from './i18n/i18n-pure.js';
 import { forbidOpeningFile } from './attachments.js';
-import { initAuth } from './app-auth.js';
-import { initChrome } from './app-chrome.js';
-import { routeOfScreen, viewForPathHead } from './screens-pure.js';
+import { initAuth } from './shell/app-auth.js';
+import { initChrome } from './shell/app-chrome.js';
+import { routeOfScreen, viewForPathHead } from './shell/screens-pure.js';
 import { followNetworkActivity, hasNetworkGraph, loadScreen, refreshBadgeDocuments,
-  setProjectsTarget, syncAdminRole, syncNetworkScene, syncThreadsDocsLayer } from './screens.js';
+  setProjectsTarget, syncAdminRole, syncNetworkScene, syncThreadsDocsLayer } from './shell/screens.js';
 import './composer.js';
 import './participants.js';
 import './messages.js';
@@ -332,7 +332,7 @@ function invitationCode() {
 }
 
 /**
- * @typedef {import('./startup-pure.js').SessionAnswer & {user?: any, lang?: string,
+ * @typedef {import('./shell/startup-pure.js').SessionAnswer & {user?: any, lang?: string,
  *   passkeys?: any, login_required?: boolean, setup_required?: boolean,
  *   code_defined?: boolean, locked_for_s?: number}} StartAnswer
  */

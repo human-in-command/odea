@@ -12,7 +12,7 @@
 
 // @ts-check
 
-import { fastBeatViewIds } from '../screens-pure.js';
+import { fastBeatViewIds } from '../shell/screens-pure.js';
 
 /**
  * @typedef {object} PollEntry

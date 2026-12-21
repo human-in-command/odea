@@ -14,7 +14,7 @@ import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadLi
 import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
   isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from './events-pure.js';
 import { tp } from './i18n/i18n-pure.js';
-import { getCurrentUser } from './state.js';
+import { getCurrentUser } from './shell/state.js';
 import { delivery, receivedBy } from './wakeups-pure.js';
 
 export const NS_SVG = 'http://www.w3.org/2000/svg';

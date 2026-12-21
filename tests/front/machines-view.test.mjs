@@ -179,7 +179,7 @@ test('filterVisible: from 8, and it does not vanish under the user\'s hands', ()
 
 test('a list filter is poll-free: busy() ignores it, the Machines view bounds its own wait', async () => {
   const { readFileSync } = await import('node:fs');
-  const state = readFileSync(STATIC + 'js/state.js', 'utf8');
+  const state = readFileSync(STATIC + 'js/shell/state.js', 'utf8');
   const machines = readFileSync(STATIC + 'js/machines.js', 'utf8');
   const busyFn = state.slice(state.indexOf('export function busy('), state.indexOf('\n}\n', state.indexOf('export function busy(')));
   assert.match(busyFn, /data-poll-free/, 'busy() skips poll-free fields');

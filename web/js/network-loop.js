@@ -16,7 +16,7 @@ import { backgroundJob, sessionSceneState, sessionSceneWorks } from './network-s
 import { clearBeams, updateBeams } from './network-beams.js';
 import { createSceneLoop, fogDensity } from './network-pure.js';
 import { createWaves } from './network-waves.js';
-import { current } from './state.js';
+import { current } from './shell/state.js';
 import { drawElectrons } from './network-electrons.js';
 import { extrasScale, setWaves } from './network-viz.js';
 import { followIslands } from './network-follow.js';

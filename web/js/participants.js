@@ -15,7 +15,7 @@ import { presenceLine, guestsSig, isGatewayParticipant } from './guest-presence-
 import { humanPresenceLine, humanLastMessageText } from './human-presence-pure.js';
 import { hibernatedBadge, showsHibernatedBadge } from './warm-hibernate-pure.js';
 import { sessionAnswerLine } from './session-answer-pure.js';
-import { getCurrentUser } from './state.js';
+import { getCurrentUser } from './shell/state.js';
 import { authorName } from './messages.js';
 import { cognitiveTierForSession } from './model-selection-pure.js';
 import { effortLevel } from './model-pure.js';

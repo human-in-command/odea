@@ -7,16 +7,16 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, api, clear, h } from './core/core.js';
-import { POLL_DELAY_MS } from './core/core-pure.js';
+import { $, api, clear, h } from '../core/core.js';
+import { POLL_DELAY_MS } from '../core/core-pure.js';
 import { current } from './state.js';
-import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from './all-documents-pure.js';
-import { tn } from './i18n/i18n-pure.js';
-import { refreshForYou } from './for-you.js';
-import { loadThreads, refreshThreads } from './thread-list.js';
-import { loadMachineScreen } from './machines.js';
-import { loadSubscriptions } from './subscriptions.js';
-import { measureRenderedView } from './core/telemetry.js';
+import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from '../all-documents-pure.js';
+import { tn } from '../i18n/i18n-pure.js';
+import { refreshForYou } from '../for-you.js';
+import { loadThreads, refreshThreads } from '../thread-list.js';
+import { loadMachineScreen } from '../machines.js';
+import { loadSubscriptions } from '../subscriptions.js';
+import { measureRenderedView } from '../core/telemetry.js';
 
 const POLL_DELAY = { delaiMs: POLL_DELAY_MS };
 
@@ -39,7 +39,7 @@ export function setProjectsTarget(target) {
 
 /** Lazy-loads the 3D network scene and its pure activity reader. */
 function loadSceneMod() {
-  return sceneP || (sceneP = Promise.all([import('./network-scene.js'), import('./network-pure.js')]).then(
+  return sceneP || (sceneP = Promise.all([import('../network-scene.js'), import('../network-pure.js')]).then(
     ([s, p]) => {
       netPureMod = p;
       networkReading = networkReading || p.createReading();
@@ -51,7 +51,7 @@ function loadSceneMod() {
 
 /** Lazy-loads the thread document layer module. */
 function loadDocsMod() {
-  return docsP || (docsP = import('./documents-screen.js').then(
+  return docsP || (docsP = import('../documents-screen.js').then(
     (m) => (docsMod = m),
     (e) => { docsP = null; throw e; },
   ));
@@ -59,7 +59,7 @@ function loadDocsMod() {
 
 /** Lazy-loads the cloisonned platform administration console module. */
 function loadAdminMod() {
-  return adminP || (adminP = import('./admin-console.js').then(
+  return adminP || (adminP = import('../admin-console.js').then(
     (m) => (adminMod = m),
     (e) => { adminP = null; throw e; },
   ));
@@ -137,7 +137,7 @@ function loadDocuments(full, opts) {
   if (!el) return;
   if (!documentsView) {
     if (!documentsP) {
-      documentsP = import('./all-documents.js').then((m) => {
+      documentsP = import('../all-documents.js').then((m) => {
         clear(el);
         documentsView = m.mount(el, {
           lire: (filePath, options) => api('GET', filePath, undefined, options),
@@ -152,7 +152,7 @@ function loadDocuments(full, opts) {
 }
 
 function loadProjects(opts) {
-  return import('./repositories.js').then((m) => {
+  return import('../repositories.js').then((m) => {
     const target = pendingProjectTarget;
     pendingProjectTarget = undefined;
     if (target !== undefined) m.askProject(target);
@@ -167,16 +167,16 @@ function loadProjects(opts) {
 export const SCREEN_LOADERS = {
   pourtoi: ({ full, opts, ready }) => refreshForYou(full, opts, ready),
   documents: ({ full, opts }) => loadDocuments(full, opts),
-  reseau: ({ opts }) => import('./network.js').then((m) => m.loadNetwork(opts)),
+  reseau: ({ opts }) => import('../network.js').then((m) => m.loadNetwork(opts)),
   threads: ({ full, opts }) => (full ? loadThreads() : refreshThreads(opts)),
   admin: ({ opts }) => loadAdminMod().then((m) => m.loadAdminConsole(opts)),
   postes: ({ opts }) => loadMachineScreen(opts),
   abonnements: ({ opts }) => loadSubscriptions(opts),
   depots: ({ opts }) => loadProjects(opts),
-  sessions: ({ full, opts }) => import('./sessions.js').then((m) => m.loadSessions(full, opts)),
-  consommation: ({ full, opts }) => import('./usage.js').then((m) => m.loadUsage(full, opts)),
-  personnes: ({ opts }) => import('./people.js').then((m) => m.loadPeople(opts)),
-  connexions: ({ opts }) => import('./admin.js').then((m) => m.loadLogins(opts)),
+  sessions: ({ full, opts }) => import('../sessions.js').then((m) => m.loadSessions(full, opts)),
+  consommation: ({ full, opts }) => import('../usage.js').then((m) => m.loadUsage(full, opts)),
+  personnes: ({ opts }) => import('../people.js').then((m) => m.loadPeople(opts)),
+  connexions: ({ opts }) => import('../admin.js').then((m) => m.loadLogins(opts)),
 };
 
 /**

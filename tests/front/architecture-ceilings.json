@@ -26,8 +26,6 @@
   },
   "max_function_lines": {
     "all-documents.js": 508,
-    "app-auth.js": 244,
-    "app-chrome.js": 193,
     "attachments-composer.js": 131,
     "auto-handoff.js": 137,
     "core/filter-bar.js": 169,
@@ -80,6 +78,8 @@
     "sessions-cards.js": 180,
     "sessions-tables.js": 168,
     "share-pure.js": 156,
+    "shell/app-auth.js": 244,
+    "shell/app-chrome.js": 193,
     "sketch.js": 541,
     "summary-focus-sheet.js": 190,
     "thread-composer.js": 314,

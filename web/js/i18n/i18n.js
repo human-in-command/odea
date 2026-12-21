@@ -6,7 +6,7 @@
 
 import { $, $$, h } from '../core/core.js';
 import { KEY, writeLanguage, LANGUAGES, effectiveLanguage, LABELS, readLanguage, normalizeLanguage, setAppLanguage, translate } from './i18n-pure.js';
-import { SCREENS } from '../screens-pure.js';
+import { SCREENS } from '../shell/screens-pure.js';
 
 function storage() {
   try { return window.localStorage; } catch (e) { return null; }

@@ -25,7 +25,7 @@ import { bubbleLabel, questionBubbles, stickAfterNewMessages } from './question-
 import { followReactions } from './reactions.js';
 import { readHumanSecretsThread, setHumanSecretsThread, stateSecretEl } from './secret.js';
 import { classifyPollMessages } from './shortcuts-pure.js';
-import { busy, current, threadId } from './state.js';
+import { busy, current, threadId } from './shell/state.js';
 import { readPermissionsThread, setPermissionsThread } from './thread-permission.js';
 import { wakeupsSig } from './wakeups-pure.js';
 import { markSeen, threadEssence, threadWithoutAgent } from './thread-prefs.js';

@@ -20,7 +20,7 @@ import { clearMsgsById, loadMessages, msgsById, recordParticipation, renderMerma
 import { atBottom, isHidden, newOnesLabel, visibilityLine, whoLabel } from './one-to-one-thread-pure.js';
 import { peopleCard, readListening } from './participants.js';
 import { readHumanSecretsThread, setHumanSecretsThread, threadSecretsZone } from './secret.js';
-import { threadId } from './state.js';
+import { threadId } from './shell/state.js';
 import { panelGateway } from './thread-gateway.js';
 import { readPermissionsThread, setPermissionsThread, threadPermissionsZone } from './thread-permission.js';
 import { compose, prepareAnswerImage } from './thread-composer.js';

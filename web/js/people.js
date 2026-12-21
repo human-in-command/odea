@@ -18,7 +18,7 @@
 /** @template {keyof import('../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {import('../../tests/front/types/api.generated.js').UiPeopleOrg} UiPeopleOrg */
 import { $, api, clear, errorBox, h, navigate, tag } from './core/core.js';
-import { stamp } from './state.js';
+import { stamp } from './shell/state.js';
 import { isFiltering, unfilteredPath } from './core/context-filter-pure.js';
 import { currentContextFilter } from './core/context-filter.js';
 import { openNewThread } from './participant-picker.js';

@@ -1,8 +1,8 @@
-// Pure unit tests and registry consistency checks for web/js/screens-pure.js and
-// web/js/screens.js (zero DOM, zero browser globals).
+// Pure unit tests and registry consistency checks for web/js/shell/screens-pure.js and
+// web/js/shell/screens.js (zero DOM, zero browser globals).
 //
 // COMMAND (from repository root):
-//   node --test tests/front/screens.test.mjs
+//   node --test tests/front/shell/screens.test.mjs
 
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -22,11 +22,11 @@ import {
   screenById,
   screenByRoute,
   viewForPathHead,
-} from '../../web/js/screens-pure.js';
-import { DICT } from '../../web/js/i18n/i18n-pure.js';
+} from '../../../web/js/shell/screens-pure.js';
+import { DICT } from '../../../web/js/i18n/i18n-pure.js';
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(TEST_DIR, '..', '..');
+const REPO_ROOT = path.resolve(TEST_DIR, '..', '..', '..');
 const JS_DIR = path.join(REPO_ROOT, 'web', 'js');
 const SW_PATH = path.join(REPO_ROOT, 'web', 'pwa', 'sw.js');
 const STATIC_GO_PATH = path.join(REPO_ROOT, 'server', 'internal', 'adapters', 'httpapi', 'static.go');
@@ -88,16 +88,16 @@ test('every registered screen module exists, is cached by sw.js, and has a loade
   const m = swText.match(/const MODULES\s*=\s*\[(.*?)\];/s);
   assert.ok(m, 'web/pwa/sw.js must declare const MODULES = [...]');
   const swModules = new Set([...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]));
-  assert.ok(swModules.has('screens-pure.js'), 'screens-pure.js must be in sw.js MODULES');
-  assert.ok(swModules.has('screens.js'), 'screens.js must be in sw.js MODULES');
+  assert.ok(swModules.has('shell/screens-pure.js'), 'shell/screens-pure.js must be in sw.js MODULES');
+  assert.ok(swModules.has('shell/screens.js'), 'shell/screens.js must be in sw.js MODULES');
 
-  const screensJs = readFileSync(path.join(JS_DIR, 'screens.js'), 'utf8');
+  const screensJs = readFileSync(path.join(JS_DIR, 'shell', 'screens.js'), 'utf8');
   const loadersBlock = screensJs.match(/export const SCREEN_LOADERS\s*=\s*\{([\s\S]*?)\n\};/);
   assert.ok(loadersBlock, 'screens.js must export SCREEN_LOADERS');
 
   for (const s of SCREENS) {
-    assert.ok(s.module.startsWith('./') && s.module.endsWith('.js'), `invalid module path: ${s.module}`);
-    const file = s.module.slice(2);
+    assert.ok((s.module.startsWith('./') || s.module.startsWith('../')) && s.module.endsWith('.js'), `invalid module path: ${s.module}`);
+    const file = path.posix.normalize(path.posix.join('shell', s.module));
     assert.ok(existsSync(path.join(JS_DIR, file)), `missing module on disk: ${file}`);
     assert.ok(swModules.has(file), `screen module missing from sw.js MODULES: ${file}`);
     assert.match(

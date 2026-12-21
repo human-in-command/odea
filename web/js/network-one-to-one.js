@@ -9,7 +9,7 @@
 
 import { $, HUMAN_TYPE, all, api, clear, doSessionName, errorBox, h, navigate, sessionAddress } from './core/core.js';
 import { openDialog } from './core/dialog.js';
-import { current } from './state.js';
+import { current } from './shell/state.js';
 import { graph } from './network-graph.js';
 import { hideTip } from './network-tips.js';
 import { humLabel } from './network-names.js';

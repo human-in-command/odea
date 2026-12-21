@@ -16,7 +16,7 @@
  */
 
 import { $, api, clear, errorBox, h, toolName } from './core/core.js';
-import { isPlatformAdmin, setBadge } from './state.js';
+import { isPlatformAdmin, setBadge } from './shell/state.js';
 import { freshAnnouncement, readAdminMachines, readEnrollments,
   removedBlock } from './admin.js';
 import { connectButton, connectPanel, reconnectButton, reconnectPanel } from './machine-connect.js';

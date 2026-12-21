@@ -9,7 +9,7 @@
  */
 
 import { bundle3d, noWebglMessage, webglOk, whenBundle3d } from './network-bundle.js';
-import { current } from './state.js';
+import { current } from './shell/state.js';
 import { replayCut } from './network-timeline.js';
 import { redress } from './network-viz.js';
 import { frameView } from './network-frame.js';
