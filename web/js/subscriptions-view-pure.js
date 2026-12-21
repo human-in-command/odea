@@ -26,7 +26,7 @@ import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '
 
 /**
  * A subscription account row of the Subscriptions screen.
- * @typedef {import('./account-quota-pure.js').SubscriptionAccount} SubscriptionAccount
+ * @typedef {import('./plans/account-quota-pure.js').SubscriptionAccount} SubscriptionAccount
  */
 
 /**
@@ -43,7 +43,7 @@ import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '
 
 /**
  * The panel view, for the filling-history fallback of the sparkline.
- * @typedef {import('./levels-panel-pure.js').LevelsPanelView} LevelsPanelView
+ * @typedef {import('./plans/levels-panel-pure.js').LevelsPanelView} LevelsPanelView
  */
 
 /**
