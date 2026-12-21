@@ -78,7 +78,7 @@ func sortedList(m map[string]Signal) []string {
 // adapter directly (`contract.ReadsContext`) to serve its share of context
 // right away if it already exists, or to say that it is only waiting for the
 // first step (`canMeasure = true`).
-func (sv *Service) localMetricOf(ident *local.Identification) (bool, *pyjson.Object) {
+func (sv *Service) localMetricOf(ident *local.Identification) (bool, *sessionMetric) {
 	if ident == nil || ident.AgentType == "" {
 		return false, nil
 	}
@@ -94,10 +94,7 @@ func (sv *Service) localMetricOf(ident *local.Identification) (bool, *pyjson.Obj
 		return false, nil
 	}
 	line, err := sv.sessionLine(ident.SessionID)
-	if err != nil {
-		return true, nil
-	}
-	if line == nil {
+	if err != nil || line == nil {
 		return true, nil
 	}
 	sl := localSessionOf(tool, ident, line)
@@ -109,13 +106,13 @@ func (sv *Service) localMetricOf(ident *local.Identification) (bool, *pyjson.Obj
 	}
 	cx, err := lc.ReadContext(sl)
 	if err != nil {
-		return true, pyjson.O("state", contract.FailureState, "reason", err.Error())
+		return true, &sessionMetric{State: contract.FailureState, Reason: laxString(err.Error())}
 	}
 	if cx == nil {
 		return true, nil
 	}
 	if cx.State == contract.FailureState {
-		return true, pyjson.O("state", contract.FailureState, "reason", cx.Reason)
+		return true, &sessionMetric{State: contract.FailureState, Reason: laxString(cx.Reason)}
 	}
 	if cx.Used <= 0 {
 		return true, nil
@@ -123,9 +120,15 @@ func (sv *Service) localMetricOf(ident *local.Identification) (bool, *pyjson.Obj
 	return true, contextMetric(tool, cx, sl)
 }
 
+type sessionLineInfo struct {
+	SessionID  strictInt `json:"session_id"`
+	SessionKey laxString `json:"session_key"`
+	PID        strictInt `json:"pid"`
+}
+
 // sessionLine: the line of the session in the list served to this machine, re-read
 // once if it is not in the cached list. Nil when the session is unknown.
-func (sv *Service) sessionLine(sessionID int64) (*pyjson.Object, error) {
+func (sv *Service) sessionLine(sessionID int64) (*sessionLineInfo, error) {
 	sessions, err := sv.Sessions(FreshSessionsS)
 	if err != nil {
 		return nil, err
@@ -139,21 +142,24 @@ func (sv *Service) sessionLine(sessionID int64) (*pyjson.Object, error) {
 	return nil, nil
 }
 
-func lineOfSession(sessions []*pyjson.Object, sessionID int64) *pyjson.Object {
+func lineOfSession(sessions []*pyjson.Object, sessionID int64) *sessionLineInfo {
 	for _, s := range sessions {
-		if n, ok := pyjson.Int(s.Get("session_id")); ok && n == sessionID {
-			return s
+		var info sessionLineInfo
+		if decodeRawJSON(s, &info) != nil {
+			continue
+		}
+		if id, ok := info.SessionID.Int64(); ok && id == sessionID {
+			return &info
 		}
 	}
 	return nil
 }
 
 // localSessionOf: the tool's local session for the line; nil when it knows none.
-func localSessionOf(tool contract.Tool, ident *local.Identification, line *pyjson.Object) *contract.LocalSession {
-	key, _ := line.Get("session_key").(string)
+func localSessionOf(tool contract.Tool, ident *local.Identification, line *sessionLineInfo) *contract.LocalSession {
 	sid := ident.SessionID
-	ref := contract.SessionRef{SessionKey: key, AgentType: ident.AgentType, SessionID: &sid}
-	if n, ok := pyjson.IntValue(line.Get("pid")); ok {
+	ref := contract.SessionRef{SessionKey: line.SessionKey.String(), AgentType: ident.AgentType, SessionID: &sid}
+	if n, ok := line.PID.Int(); ok {
 		p := n
 		ref.PID = &p
 	}
@@ -171,16 +177,18 @@ func localSessionOf(tool contract.Tool, ident *local.Identification, line *pyjso
 }
 
 // contextMetric: the context reading served for a session whose context fill is known.
-func contextMetric(tool contract.Tool, cx *contract.Context, sl *contract.LocalSession) *pyjson.Object {
-	out := pyjson.O("context_used", cx.Used)
+func contextMetric(tool contract.Tool, cx *contract.Context, sl *contract.LocalSession) *sessionMetric {
+	out := &sessionMetric{
+		ContextUsed: strictInt{val: cx.Used, ok: true},
+	}
 	if cx.Nature != "" {
-		out.Set("nature", string(cx.Nature))
+		out.Nature = laxString(cx.Nature)
 	}
 	var model string
 	if lm, ok := tool.(contract.ReadsModel); ok && lm.ReadModelCondition(sl) == "" {
 		model, _ = lm.ReadModel(sl)
 		if model != "" {
-			out.Set("model", model)
+			out.Model = laxString(model)
 		}
 	}
 	window := cx.Max
@@ -195,10 +203,10 @@ func contextMetric(tool contract.Tool, cx *contract.Context, sl *contract.LocalS
 		}
 	}
 	if window > 0 {
-		out.Set("context_max", window)
+		out.ContextMax = strictInt{val: window, ok: true}
 		if cx.Nature != contract.NatureCumulative {
-			pct := int64(math.Round(float64(cx.Used) * 100.0 / float64(window)))
-			out.Set("percent", pct)
+			pct := math.Round(float64(cx.Used) * 100.0 / float64(window))
+			out.Percent = &laxFloat{val: pct, ok: true}
 		}
 	}
 	return out

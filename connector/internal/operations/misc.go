@@ -2,12 +2,13 @@
 package operations
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -32,15 +33,15 @@ var stateLabels = map[string]string{
 
 // answerClause: why a session will not answer for now, in one clause. The
 // server decided and said why; this only puts it in words.
-func answerClause(a *pyjson.Object) string {
-	if a == nil {
+func answerClause(a *pulseAnswer) string {
+	if a == nil || a.absent {
 		return ""
 	}
-	switch s(a.Get("reason")) {
+	switch a.Reason.String() {
 	case "subscription_suspended":
 		return "its subscription is suspended by its owner"
 	case "subscription_paused":
-		if until := s(a.Get("until")); until != "" {
+		if until := a.Until.String(); until != "" {
 			return "its subscription is out of credit or paused, until " + clockOf(until)
 		}
 		return "its subscription is out of credit or paused"
@@ -84,17 +85,20 @@ func cutEnd(d string) string {
 // sessionQuadruplet formats the coherent machine · tool · subscription · model
 // address suffix for a pulse session line when subscription or model metadata
 // is present on the session payload.
-func sessionQuadruplet(ag, se *pyjson.Object) string {
-	account := strings.TrimSpace(s(pyjson.Or(pyjson.Or(se.Get("account_label"), se.Get("provider")), "")))
-	model := strings.TrimSpace(s(pyjson.Or(se.Get("model"), "")))
+func sessionQuadruplet(ag *pulseAgent, se *pulseSession) string {
+	account := strings.TrimSpace(se.AccountLabel.String())
+	if account == "" {
+		account = strings.TrimSpace(se.Provider.String())
+	}
+	model := strings.TrimSpace(se.Model.String())
 	if account == "" && model == "" {
 		return ""
 	}
 	var parts []string
-	if m := strings.TrimSpace(s(pyjson.Or(ag.Get("machine"), ""))); m != "" {
+	if m := strings.TrimSpace(ag.Machine.String()); m != "" {
 		parts = append(parts, m)
 	}
-	if tool := strings.TrimSpace(s(pyjson.Or(ag.Get("agent_type"), ""))); tool != "" {
+	if tool := strings.TrimSpace(ag.AgentType.String()); tool != "" {
 		parts = append(parts, tool)
 	}
 	if account != "" {
@@ -114,18 +118,19 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 	if a.b("all") {
 		params = append(params, Param{"all", "true"})
 	}
-	r, raw, err := g.get("/api/v3/pulse" + Q(params...))
+	var resp pulseResponse
+	raw, err := g.getRuntime("/api/v3/pulse"+Q(params...), &resp)
 	if err != nil {
 		return Output{}, err
 	}
-	if r.Has("trees") {
-		var payload struct {
-			Trees []apiv3.PulsePersonTree `json:"trees"`
+	if len(bytes.TrimSpace(resp.Trees)) > 0 {
+		var trees []apiv3.PulsePersonTree
+		if !bytes.Equal(bytes.TrimSpace(resp.Trees), []byte("null")) {
+			if err := json.Unmarshal(resp.Trees, &trees); err != nil {
+				return Output{}, fmt.Errorf("decode pulse trees: %w", err)
+			}
 		}
-		if err := decodePyJSON(raw, &payload); err != nil {
-			return Output{}, fmt.Errorf("decode pulse trees: %w", err)
-		}
-		t := formatPulseTrees(payload.Trees)
+		t := formatPulseTrees(trees)
 		if t == "" {
 			t = "nobody"
 		}
@@ -133,28 +138,36 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 	}
 	var lines []string
 	without := 0
-	for _, x := range iterable(pyjson.Or(r.Get("items"), []any{})) {
-		ag := pyjson.Obj(x)
-		sessions := iterable(pyjson.Or(ag.Get("sessions"), []any{}))
-		if len(sessions) == 0 {
+	for idx := range resp.Items {
+		ag := &resp.Items[idx]
+		if len(ag.Sessions) == 0 {
 			without++
 			continue
 		}
-		for _, y := range sessions {
-			se := pyjson.Obj(y)
-			t := s(ag.Get("handle"))
-			hasCode := pyjson.Truthy(se.Get("code"))
+		for sIdx := range ag.Sessions {
+			se := &ag.Sessions[sIdx]
+			t := ag.Handle.String()
+			code := se.Code.String()
+			hasCode := code != ""
 			if hasCode {
-				t += "#" + s(se.Get("code"))
+				t += "#" + code
 			}
-			if role := se.Get("role"); pyjson.Truthy(role) {
-				t += " \"" + s(role) + "\""
+			if role := se.Role.String(); role != "" {
+				t += " \"" + role + "\""
 			}
 			if !hasCode {
-				t += " #" + s(pyjson.Or(se.Get("session_id"), se.Get("id")))
+				sid := se.SessionID.String()
+				if sid == "" {
+					sid = se.ID.String()
+				}
+				t += " #" + sid
 			}
-			state := stateLabel(s(pyjson.Or(se.Get("state"), "?")))
-			if c := answerClause(pyjson.Obj(se.Get("answer"))); c != "" {
+			rawState := se.State.String()
+			if rawState == "" {
+				rawState = "?"
+			}
+			state := stateLabel(rawState)
+			if c := answerClause(se.Answer); c != "" {
 				state += " : " + c
 			}
 			bits := []string{t, state}
@@ -162,32 +175,32 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 				bits = append(bits, quad)
 			}
 			// the tool is disconnected on the session's machine.
-			if d := pyjson.Obj(se.Get("disconnection")); d != nil && pyjson.Truthy(d.Get("body")) {
-				bits[1] += " : " + s(d.Get("body"))
+			if d := se.Disconnection; d != nil && !d.absent && d.Body.String() != "" {
+				bits[1] += " : " + d.Body.String()
 			}
 			// a guard of its connector refuses to deliver to it.
-			if lb := pyjson.Obj(se.Get("delivery_blocked")); lb != nil && pyjson.Truthy(lb.Get("reason")) {
-				bits[1] += " : delivery blocked: " + s(lb.Get("reason"))
+			if lb := se.DeliveryBlocked; lb != nil && !lb.absent && lb.Reason.String() != "" {
+				bits[1] += " : delivery blocked: " + lb.Reason.String()
 			}
-			if pyjson.Truthy(se.Get("presence")) {
-				p := s(se.Get("presence"))
-				if pyjson.Truthy(se.Get("presence_note")) {
-					p += " (" + s(se.Get("presence_note")) + ")"
+			if pres := se.Presence.String(); pres != "" {
+				p := pres
+				if note := se.PresenceNote.String(); note != "" {
+					p += " (" + note + ")"
 				}
 				bits = append(bits, p)
 			}
 			// the requested termination of the session (or its recent
 			// failure, which a termination without thread asks again) reads
 			// in the pulse.
-			if end := pyjson.Obj(se.Get("end")); end != nil {
-				if s(end.Get("state")) == "failed" {
-					l := "end failed (action " + s(end.Get("action")) + ")"
-					if d := s(end.Get("reason")); d != "" {
+			if end := se.End; end != nil && !end.absent {
+				if end.State.String() == "failed" {
+					l := "end failed (action " + end.Action.String() + ")"
+					if d := end.Reason.String(); d != "" {
 						l += " : " + cutEnd(d)
 					}
 					bits = append(bits, l)
 				} else {
-					bits = append(bits, "end requested (action "+s(end.Get("action"))+")")
+					bits = append(bits, "end requested (action "+end.Action.String()+")")
 				}
 			}
 			lines = append(lines, strings.Join(bits, " · "))
@@ -278,59 +291,93 @@ func formatPulseLaunchThread(lt *apiv3.PulseLaunchThread) string {
 }
 
 func (g *Operations) sign(a A, _ *string) (Output, error) {
-	r, raw, err := g.sending("POST", "/api/v3/breadcrumbs", pyjson.O("to", a.v("address"), "thread_id", a.v("thread"), "line", a.v("line")))
+	var r struct {
+		To laxString `json:"to"`
+	}
+	raw, err := g.sendRuntime("POST", "/api/v3/breadcrumbs", struct {
+		To       any `json:"to"`
+		ThreadID any `json:"thread_id"`
+		Line     any `json:"line"`
+	}{To: a.v("address"), ThreadID: a.v("thread"), Line: a.v("line")}, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok signaled " + s(pyjson.Or(r.Get("to"), a.v("address"))) + " · thread " + a.s("thread"), Raw: raw}, nil
+	to := r.To.String()
+	if to == "" {
+		to = a.s("address")
+	}
+	return Output{Text: "ok signaled " + to + " · thread " + a.s("thread"), Raw: raw}, nil
 }
 
 func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
-	var items []any
+	var items []breadcrumbItem
+	var rawItems []json.RawMessage
 	more := 0
-	var tail any
+	var tail string
 	if a.v("since") != nil {
-		r, _, err := g.get("/api/v3/breadcrumbs" + Q(Param{"after", a.v("since")}, Param{"limit", 50}))
-		if err != nil {
+		var r struct {
+			Items      laxSlice[json.RawMessage] `json:"items"`
+			HasMore    laxBool                   `json:"has_more"`
+			NextCursor laxString                 `json:"next_cursor"`
+		}
+		if _, err := g.getRuntime("/api/v3/breadcrumbs"+Q(Param{"after", a.v("since")}, Param{"limit", 50}), &r); err != nil {
 			return Output{}, err
 		}
-		items = iterable(pyjson.Or(r.Get("items"), []any{}))
-		if pyjson.Truthy(r.Get("has_more")) {
-			tail = r.Get("next_cursor")
+		for _, rawIt := range r.Items {
+			var it breadcrumbItem
+			if json.Unmarshal(rawIt, &it) == nil && !it.absent {
+				items = append(items, it)
+				rawItems = append(rawItems, rawIt)
+			}
+		}
+		if r.HasMore {
+			tail = r.NextCursor.String()
 		}
 	} else {
 		var cursorMark any
 		for i := 0; i < BreadcrumbPages; i++ {
-			r, _, err := g.get("/api/v3/breadcrumbs" + Q(Param{"after", cursorMark}, Param{"limit", 200}))
-			if err != nil {
+			var r struct {
+				Items      laxSlice[json.RawMessage] `json:"items"`
+				HasMore    laxBool                   `json:"has_more"`
+				NextCursor laxString                 `json:"next_cursor"`
+			}
+			if _, err := g.getRuntime("/api/v3/breadcrumbs"+Q(Param{"after", cursorMark}, Param{"limit", 200}), &r); err != nil {
 				return Output{}, err
 			}
-			items = append(items, iterable(pyjson.Or(r.Get("items"), []any{}))...)
-			if !pyjson.Truthy(r.Get("has_more")) || !pyjson.Truthy(r.Get("next_cursor")) {
+			for _, rawIt := range r.Items {
+				var it breadcrumbItem
+				if json.Unmarshal(rawIt, &it) == nil && !it.absent {
+					items = append(items, it)
+					rawItems = append(rawItems, rawIt)
+				}
+			}
+			if !r.HasMore || r.NextCursor.String() == "" {
 				break
 			}
-			cursorMark = r.Get("next_cursor")
+			cursorMark = r.NextCursor.String()
 		}
 		more = max(0, len(items)-BreadcrumbsShown)
 		items = items[more:]
+		rawItems = rawItems[more:]
 	}
 	var lines []string
 	if more > 0 {
 		lines = append(lines, fmt.Sprintf("(+%d older)", more))
 	}
-	for _, x := range items {
-		e := pyjson.Obj(x)
-		lines = append(lines, "#"+s(e.Get("id"))+" "+HM(e.Get("created_at"))+" "+OneLine(e.Get("line"), 300))
+	for _, e := range items {
+		lines = append(lines, "#"+e.ID.String()+" "+HM(e.CreatedAt.String())+" "+OneLine(e.Line.String(), 300))
 	}
-	if pyjson.Truthy(tail) {
-		lines = append(lines, "(more: odea breadcrumbs --since "+s(tail)+")")
+	if tail != "" {
+		lines = append(lines, "(more: odea breadcrumbs --since "+tail+")")
 	}
 	t := attached(lines)
 	if t == "" {
 		t = "nothing"
 	}
-	if items == nil {
-		items = []any{}
+	if rawItems == nil {
+		rawItems = []json.RawMessage{}
 	}
-	return Output{Text: t, Raw: pyjson.O("items", items)}, nil
+	return Output{Text: t, Raw: struct {
+		Items []json.RawMessage `json:"items"`
+	}{Items: rawItems}}, nil
 }

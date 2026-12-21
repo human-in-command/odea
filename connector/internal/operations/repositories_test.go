@@ -498,9 +498,11 @@ func TestProjectsDescribePassesRemoteOnExistingProject(t *testing.T) {
 				"sheet", pyjson.O("title", "Legacy", "mission", "Old mission"),
 			), nil
 		case method == "PUT" && path == "/api/v3/projects/7/sheet":
-			if obj := pyjson.Obj(body); obj != nil {
-				sentRemote = optStr(obj.Get("remote"))
+			var sent struct {
+				Remote laxString `json:"remote"`
 			}
+			_ = decodeRawJSON(body, &sent)
+			sentRemote = sent.Remote.String()
 			return pyjson.O("id", int64(7), "display_name", "product-name", "current_version", int64(2)), nil
 		default:
 			t.Fatalf("unexpected call: %s %s", method, path)

@@ -3,9 +3,15 @@ package operations
 import (
 	"fmt"
 	"strings"
-
-	"odea/connector/internal/pyjson"
 )
+
+type feedbackRequestBody struct {
+	Category string `json:"category"`
+	Title    string `json:"title"`
+	Detail   string `json:"detail,omitempty"`
+	Command  string `json:"command,omitempty"`
+	ThreadID any    `json:"thread_id,omitempty"`
+}
 
 // feedback submits structured agent or operator feedback to POST /api/v3/feedback.
 func (g *Operations) feedback(a A, text *string) (Output, error) {
@@ -24,32 +30,33 @@ func (g *Operations) feedback(a A, text *string) (Output, error) {
 		)
 	}
 
-	body := pyjson.O(
-		"category", category,
-		"title", title,
-	)
+	body := feedbackRequestBody{
+		Category: category,
+		Title:    title,
+	}
 	if text != nil {
 		if detail := strings.TrimSpace(*text); detail != "" {
-			body.Set("detail", detail)
+			body.Detail = detail
 		}
 	}
 	if cmd := strings.TrimSpace(a.s("command")); cmd != "" {
-		body.Set("command", cmd)
+		body.Command = cmd
 	}
 	if a.v("thread") != nil {
-		body.Set("thread_id", a.v("thread"))
+		body.ThreadID = a.v("thread")
 	}
 
-	r, raw, err := g.sending("POST", "/api/v3/feedback", body)
+	var resp feedbackResponse
+	raw, err := g.sendRuntime("POST", "/api/v3/feedback", body, &resp)
 	if err != nil {
 		return Output{}, err
 	}
-	id := s(r.Get("id"))
-	cat := s(r.Get("category"))
+	id := resp.ID.String()
+	cat := resp.Category.String()
 	if cat == "" {
 		cat = category
 	}
-	t := s(r.Get("title"))
+	t := resp.Title.String()
 	if t == "" {
 		t = title
 	}

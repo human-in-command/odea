@@ -153,18 +153,25 @@ func TestProjectsDescribeRefusesUnknownFieldBeforeCreating(t *testing.T) {
 
 func TestProjectsDescribeCreatesThenWritesValidSheet(t *testing.T) {
 	var creates, puts int
-	var createBody, putBody *pyjson.Object
+	var createBody struct {
+		DisplayName laxString `json:"display_name"`
+	}
+	var putBody struct {
+		Remote      laxString `json:"remote"`
+		BaseVersion strictInt `json:"base_version"`
+		DisplayName laxString `json:"display_name"`
+	}
 	ops := testOps(t, func(method, path string, body any) (any, error) {
 		switch {
 		case method == "GET" && strings.HasPrefix(path, "/api/v3/projects/by-name"):
 			return nil, errors.New("not found")
 		case method == "POST" && path == "/api/v3/projects":
 			creates++
-			createBody = pyjson.Obj(body)
+			_ = decodeRawJSON(body, &createBody)
 			return pyjson.O("id", int64(9), "display_name", "missing/project"), nil
 		case method == "PUT" && strings.HasPrefix(path, "/api/v3/projects/") && strings.HasSuffix(path, "/sheet"):
 			puts++
-			putBody = pyjson.Obj(body)
+			_ = decodeRawJSON(body, &putBody)
 			return pyjson.O("id", int64(9), "display_name", "missing/project", "current_version", int64(1)), nil
 		default:
 			t.Fatalf("unexpected call: %s %s", method, path)
@@ -183,19 +190,16 @@ func TestProjectsDescribeCreatesThenWritesValidSheet(t *testing.T) {
 	if creates != 1 || puts != 1 {
 		t.Fatalf("creates=%d puts=%d, want 1 and 1", creates, puts)
 	}
-	if createBody == nil || putBody == nil {
-		t.Fatal("missing creation or sheet write")
-	}
-	if got := optStr(createBody.Get("display_name")); got != "missing/project" {
+	if got := createBody.DisplayName.String(); got != "missing/project" {
 		t.Errorf("create display_name = %q, want %q", got, "missing/project")
 	}
-	if got := optStr(putBody.Get("remote")); got != "https://example.test/new.git" {
+	if got := putBody.Remote.String(); got != "https://example.test/new.git" {
 		t.Errorf("PUT remote = %q, want %q", got, "https://example.test/new.git")
 	}
-	if got := putBody.Get("base_version"); got != int64(0) {
-		t.Errorf("PUT base_version = %#v, want 0", got)
+	if got, ok := putBody.BaseVersion.Int64(); !ok || got != 0 {
+		t.Errorf("PUT base_version = %d (ok=%v), want 0", got, ok)
 	}
-	if got := optStr(putBody.Get("display_name")); got != "missing/project" {
+	if got := putBody.DisplayName.String(); got != "missing/project" {
 		t.Errorf("PUT display_name = %q, want %q", got, "missing/project")
 	}
 	if want := "ok project #9 missing/project · v1"; out.Text != want {
