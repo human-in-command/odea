@@ -9,12 +9,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
-func (r *ContentRepo) GetAttachmentArchiveTarget(ctx context.Context, threadID, attID int64) (ports.AttachmentArchiveTarget, error) {
+func (r *ContentRepo) GetAttachmentArchiveTarget(ctx context.Context, threadID, attID int64) (contentports.AttachmentArchiveTarget, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var t ports.AttachmentArchiveTarget
+	var t contentports.AttachmentArchiveTarget
 	err := q.QueryRow(ctx, `
 		SELECT name, created_by, archived_at, archived_by
 		FROM attachments

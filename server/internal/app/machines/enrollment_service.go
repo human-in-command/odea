@@ -191,11 +191,6 @@ type ApproveEnrollmentOptions struct {
 	Replace bool
 }
 
-// ApproveEnrollment marks a pending enrollment as approved by an operator.
-func (s *EnrollmentService) ApproveEnrollment(ctx context.Context, actor domain.Actor, rawCode string) (domain.Enrollment, error) {
-	return s.ApproveEnrollmentWithOptions(ctx, actor, rawCode, ApproveEnrollmentOptions{})
-}
-
 // ApproveEnrollmentWithOptions validates ownership, machine kind, and active-token
 // replacement rules before approving a pending enrollment.
 func (s *EnrollmentService) ApproveEnrollmentWithOptions(ctx context.Context, actor domain.Actor, rawCode string, opts ApproveEnrollmentOptions) (domain.Enrollment, error) {

@@ -9,13 +9,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
-func (r *ContentRepo) GetProposalDetail(ctx context.Context, threadID, proposalID int64) (ports.ProposalDetailRecord, error) {
+func (r *ContentRepo) GetProposalDetail(ctx context.Context, threadID, proposalID int64) (contentports.ProposalDetailRecord, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
-		rec        ports.ProposalDetailRecord
+		rec        contentports.ProposalDetailRecord
 		authorName string
 		authorType string
 	)
@@ -50,13 +50,13 @@ func (r *ContentRepo) GetProposalDetail(ctx context.Context, threadID, proposalI
 	return rec, nil
 }
 
-func (r *ContentRepo) GetProposalForReject(ctx context.Context, threadID, proposalID int64) (ports.ProposalDecisionTarget, error) {
+func (r *ContentRepo) GetProposalForReject(ctx context.Context, threadID, proposalID int64) (contentports.ProposalDecisionTarget, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
 		state      string
 		blkOwner   int64
 		propThread int64
-		deck       ports.LockedBlockDeck
+		deck       contentports.LockedBlockDeck
 	)
 	err := q.QueryRow(ctx, `
 		SELECT p.state, b.owner_agent, p.thread_id,
@@ -72,11 +72,11 @@ func (r *ContentRepo) GetProposalForReject(ctx context.Context, threadID, propos
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.ProposalDecisionTarget{}, domain.ErrNotFound
+			return contentports.ProposalDecisionTarget{}, domain.ErrNotFound
 		}
-		return ports.ProposalDecisionTarget{}, fmt.Errorf("load proposal for reject: %w", err)
+		return contentports.ProposalDecisionTarget{}, fmt.Errorf("load proposal for reject: %w", err)
 	}
-	return ports.ProposalDecisionTarget{
+	return contentports.ProposalDecisionTarget{
 		State:      domain.ProposalState(state),
 		OwnerAgent: blkOwner,
 		ThreadID:   propThread,
@@ -96,7 +96,7 @@ func (r *ContentRepo) RejectBlockProposal(ctx context.Context, proposalID, agent
 	return nil
 }
 
-func (r *ContentRepo) GetProposalForWithdraw(ctx context.Context, threadID, proposalID int64) (ports.ProposalDecisionTarget, error) {
+func (r *ContentRepo) GetProposalForWithdraw(ctx context.Context, threadID, proposalID int64) (contentports.ProposalDecisionTarget, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
 		state   string
@@ -110,11 +110,11 @@ func (r *ContentRepo) GetProposalForWithdraw(ctx context.Context, threadID, prop
 	`, proposalID, threadID).Scan(&state, &byAgent)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.ProposalDecisionTarget{}, domain.ErrNotFound
+			return contentports.ProposalDecisionTarget{}, domain.ErrNotFound
 		}
-		return ports.ProposalDecisionTarget{}, fmt.Errorf("load proposal for withdraw: %w", err)
+		return contentports.ProposalDecisionTarget{}, fmt.Errorf("load proposal for withdraw: %w", err)
 	}
-	return ports.ProposalDecisionTarget{State: domain.ProposalState(state), ByAgent: byAgent}, nil
+	return contentports.ProposalDecisionTarget{State: domain.ProposalState(state), ByAgent: byAgent}, nil
 }
 
 func (r *ContentRepo) WithdrawBlockProposal(ctx context.Context, proposalID, agentID int64, sessionID *int64, now time.Time) error {

@@ -352,7 +352,7 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-hib-file")
 	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
-	contentSvc := app.NewContentService(tx, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys)
+	contentSvc := newTestContentService(tx, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-hib-file")

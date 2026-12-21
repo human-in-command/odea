@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -88,11 +90,11 @@ func TestAttachmentMIMEDetectionUnit(t *testing.T) {
 
 	now := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
 	for _, tc := range cases {
-		if got := resolveAttachmentContentType(tc.name, tc.raw, nil); got != tc.want {
-			t.Errorf("resolveAttachmentContentType(%q, %q) = %q, want %q", tc.name, tc.raw, got, tc.want)
+		if got := contenthttp.ResolveAttachmentContentType(tc.name, tc.raw, nil); got != tc.want {
+			t.Errorf("contenthttp.ResolveAttachmentContentType(%q, %q) = %q, want %q", tc.name, tc.raw, got, tc.want)
 		}
 
-		attJSON := attachmentToJSON(domain.Attachment{
+		attJSON := contenthttp.AttachmentToJSON(domain.Attachment{
 			ID:          1,
 			ThreadID:    2,
 			Name:        tc.name,
@@ -101,12 +103,12 @@ func TestAttachmentMIMEDetectionUnit(t *testing.T) {
 			CreatedAt:   now,
 		})
 		if attJSON.ContentType != tc.want || attJSON.Type != tc.want {
-			t.Errorf("attachmentToJSON(%q, %q) = (content_type=%v, type=%v), want %q",
+			t.Errorf("contenthttp.AttachmentToJSON(%q, %q) = (content_type=%v, type=%v), want %q",
 				tc.name, tc.raw, attJSON.ContentType, attJSON.Type, tc.want)
 		}
 
 		attID := int64(1)
-		blkJSON := blockToJSON(domain.Block{
+		blkJSON := contenthttp.BlockToJSON(domain.Block{
 			ID:           10,
 			DeckID:       5,
 			ThreadID:     2,
@@ -124,10 +126,10 @@ func TestAttachmentMIMEDetectionUnit(t *testing.T) {
 		})
 		attObj := blkJSON.Attachment
 		if attObj == nil {
-			t.Fatalf("blockToJSON(%q): expected attachment object, got nil", tc.name)
+			t.Fatalf("contenthttp.BlockToJSON(%q): expected attachment object, got nil", tc.name)
 		}
 		if attObj.Type != tc.want {
-			t.Errorf("blockToJSON(%q, %q) attachment.type = %v, want %q", tc.name, tc.raw, attObj.Type, tc.want)
+			t.Errorf("contenthttp.BlockToJSON(%q, %q) attachment.type = %v, want %q", tc.name, tc.raw, attObj.Type, tc.want)
 		}
 	}
 }
@@ -182,7 +184,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 	objects := newMemObjectStore()
 
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
-	contentSvc := app.NewContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 
@@ -266,7 +268,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 		mux: http.NewServeMux(),
 	}
 	rt.registerMessagingRoutes()
-	rt.registerContentRoutes()
+	rt.registerTestContentRoutes()
 	rt.registerOrchestrationRoutes()
 	t.Cleanup(func() {
 		if t.Failed() && logBuf.Len() > 0 {
@@ -373,7 +375,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			}
 		}
 
-		// Verify attachmentToJSON via list endpoint.
+		// Verify contenthttp.AttachmentToJSON via list endpoint.
 		listCode, listOut := doJSON(opActor, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/attachments", threadID), nil)
 		if listCode != http.StatusOK {
 			t.Fatalf("list attachments: status=%d body=%v", listCode, listOut)
@@ -385,11 +387,11 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 		}
 		for _, s := range samples {
 			if got := listedByName[s.filename]; got != s.wantMIME {
-				t.Fatalf("list attachmentToJSON(%s): content_type=%q, want %q", s.filename, got, s.wantMIME)
+				t.Fatalf("list contenthttp.AttachmentToJSON(%s): content_type=%q, want %q", s.filename, got, s.wantMIME)
 			}
 		}
 
-		// Verify blockToJSON via deck + attachment block.
+		// Verify contenthttp.BlockToJSON via deck + attachment block.
 		dkCode, dkOut := doJSON(agentActor, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadID), map[string]any{
 			"title":  "MIME Block Check",
 			"nature": "read",
@@ -408,7 +410,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 		blkObj := blkOut["block"].(map[string]any)
 		blkAtt := blkObj["attachment"].(map[string]any)
 		if blkAtt["type"] != "image/png" {
-			t.Fatalf("blockToJSON attachment.type = %v, want image/png", blkAtt["type"])
+			t.Fatalf("contenthttp.BlockToJSON attachment.type = %v, want image/png", blkAtt["type"])
 		}
 
 		// Verify downloadAttachmentForRequest, HTTP download, preview, and thumbnail.
@@ -416,7 +418,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			attID := uploadedIDs[s.filename]
 			req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/attachments/%d", threadID, attID), nil)
 			req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, opActor))
-			att, rc, err := rt.downloadAttachmentForRequest(req, opActor, threadID, attID)
+			att, rc, err := rt.contentHandler.DownloadAttachmentForRequest(req, opActor, threadID, attID)
 			if err != nil {
 				t.Fatalf("downloadAttachmentForRequest(%s): %v", s.filename, err)
 			}

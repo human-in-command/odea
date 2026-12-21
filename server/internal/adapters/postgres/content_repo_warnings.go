@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
 func (r *ContentRepo) GetBlockDeckAudience(ctx context.Context, threadID, blockID int64) (string, error) {
@@ -30,9 +30,9 @@ func (r *ContentRepo) GetBlockDeckAudience(ctx context.Context, threadID, blockI
 	return audience, nil
 }
 
-func (r *ContentRepo) GetProposalProposer(ctx context.Context, threadID, proposalID int64) (ports.ProposalProposer, error) {
+func (r *ContentRepo) GetProposalProposer(ctx context.Context, threadID, proposalID int64) (contentports.ProposalProposer, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out ports.ProposalProposer
+	var out contentports.ProposalProposer
 	err := q.QueryRow(ctx, `
 		SELECT p.by_agent, p.by_session, p.block_id
 		FROM block_proposals p
@@ -40,10 +40,10 @@ func (r *ContentRepo) GetProposalProposer(ctx context.Context, threadID, proposa
 		WHERE p.id = $1
 	`, proposalID, threadID).Scan(&out.ByAgent, &out.BySession, &out.BlockID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ports.ProposalProposer{}, domain.ErrNotFound
+		return contentports.ProposalProposer{}, domain.ErrNotFound
 	}
 	if err != nil {
-		return ports.ProposalProposer{}, fmt.Errorf("load proposal %d proposer: %w", proposalID, err)
+		return contentports.ProposalProposer{}, fmt.Errorf("load proposal %d proposer: %w", proposalID, err)
 	}
 	return out, nil
 }

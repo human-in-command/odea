@@ -25,6 +25,7 @@ import (
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	contentapp "odea/server/internal/app/content"
 	machinesapp "odea/server/internal/app/machines"
 	projectsapp "odea/server/internal/app/projects"
 	sessionapp "odea/server/internal/app/session"
@@ -842,7 +843,37 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		ThreadZDR:    sessionRepo,
 	}, ephemeral, clk, "test-migrate")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
-	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, ring)
+	contentSvc := contentapp.NewService(txMgr, contentapp.Stores{
+		Threads:           contentRepo,
+		Documents:         contentRepo,
+		Attachments:       contentRepo,
+		AttachmentArchive: contentRepo,
+		Decks:             contentRepo,
+		DeckReads:         contentRepo,
+		Blocks:            contentRepo,
+		BlockReads:        contentRepo,
+		BlockMoves:        contentRepo,
+		BlockPanels:       contentRepo,
+		BlockArchives:     contentRepo,
+		BlockCorrections:  contentRepo,
+		ProposalAccepts:   contentRepo,
+		BlockEdits:        contentRepo,
+		DeckFileMessages:  contentRepo,
+		DeckInserts:       contentRepo,
+		DeckReviews:       contentRepo,
+		DeckThreads:       contentRepo,
+		Breadcrumbs:       contentRepo,
+		Gateways:          contentRepo,
+		GatewayProposals:  contentRepo,
+		Proposals:         contentRepo,
+		Remarks:           contentRepo,
+		RemarkResolves:    contentRepo,
+		Secrets:           contentRepo,
+		Support:           contentRepo,
+		Warnings:          contentRepo,
+		UIDocActions:      contentRepo,
+		UIDocReads:        contentRepo,
+	}, objStore, clk, ring)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
 	projSvc := projectsapp.NewService(txMgr, projectsapp.Stores{
 		Projects:     projRepo,

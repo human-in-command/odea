@@ -3,6 +3,8 @@ package httpapi
 import (
 	"encoding/json"
 	"testing"
+
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"time"
 
 	"odea/server/internal/app"
@@ -152,7 +154,7 @@ func TestSrvAnyBatch4DocumentsWireParity(t *testing.T) {
 		}
 	})
 
-	t.Run("proposalToJSON and proposalDetailToJSON secret_like and enums", func(t *testing.T) {
+	t.Run("contenthttp.ProposalToJSON and contenthttp.ProposalDetailToJSON secret_like and enums", func(t *testing.T) {
 		ts := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
 		p := domain.BlockProposal{
 			ID:          1,
@@ -165,21 +167,21 @@ func TestSrvAnyBatch4DocumentsWireParity(t *testing.T) {
 			Author:      domain.ActorIdentity{Name: "alice", Machine: "m1"},
 			At:          ts,
 		}
-		gotResp, err := json.Marshal(proposalToJSON(p).SecretLike)
+		gotResp, err := json.Marshal(contenthttp.ProposalToJSON(p).SecretLike)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if string(gotResp) != "[]" {
 			t.Fatalf("proposal secret_like = %s, want []", gotResp)
 		}
-		gotDetail, err := json.Marshal(proposalDetailToJSON(p, 1, nil, nil).SecretLike)
+		gotDetail, err := json.Marshal(contenthttp.ProposalDetailToJSON(p, 1, nil, nil).SecretLike)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if string(gotDetail) != "[]" {
 			t.Fatalf("proposal detail secret_like = %s, want []", gotDetail)
 		}
-		nonEmpty := proposalResponse{SecretLike: []string{"clef-a", "clef b"}}
+		nonEmpty := contenthttp.ProposalResponse{SecretLike: []string{"clef-a", "clef b"}}
 		gotNonEmpty, err := json.Marshal(nonEmpty.SecretLike)
 		if err != nil {
 			t.Fatal(err)

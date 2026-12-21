@@ -8,30 +8,30 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
 // ContentRepo decks: the human reading state and the aggregates a deck row shows.
 
-func (r *ContentRepo) GetDeckReadState(ctx context.Context, userID, deckID int64) (ports.DeckReadState, bool, error) {
+func (r *ContentRepo) GetDeckReadState(ctx context.Context, userID, deckID int64) (contentports.DeckReadState, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var state ports.DeckReadState
+	var state contentports.DeckReadState
 	err := q.QueryRow(ctx, `
 		SELECT opened_at, filed_at, filed_comment
 		FROM deck_reads
 		WHERE user_id = $1 AND deck_id = $2
 	`, userID, deckID).Scan(&state.OpenedAt, &state.FiledAt, &state.Comment)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ports.DeckReadState{}, false, nil
+		return contentports.DeckReadState{}, false, nil
 	}
 	if err != nil {
-		return ports.DeckReadState{}, false, fmt.Errorf("read deck %d state: %w", deckID, err)
+		return contentports.DeckReadState{}, false, fmt.Errorf("read deck %d state: %w", deckID, err)
 	}
 	return state, true, nil
 }
 
-func (r *ContentRepo) ListDeckReadStates(ctx context.Context, userID int64, deckIDs []int64) (map[int64]ports.DeckReadState, error) {
-	out := make(map[int64]ports.DeckReadState, len(deckIDs))
+func (r *ContentRepo) ListDeckReadStates(ctx context.Context, userID int64, deckIDs []int64) (map[int64]contentports.DeckReadState, error) {
+	out := make(map[int64]contentports.DeckReadState, len(deckIDs))
 	if len(deckIDs) == 0 {
 		return out, nil
 	}
@@ -48,7 +48,7 @@ func (r *ContentRepo) ListDeckReadStates(ctx context.Context, userID int64, deck
 	for rows.Next() {
 		var (
 			deckID int64
-			state  ports.DeckReadState
+			state  contentports.DeckReadState
 		)
 		if err := rows.Scan(&deckID, &state.OpenedAt, &state.FiledAt, &state.Comment); err != nil {
 			return nil, fmt.Errorf("scan deck human state: %w", err)
@@ -84,8 +84,8 @@ func (r *ContentRepo) RecordDeckVisit(ctx context.Context, userID, deckID, threa
 	return true, nil
 }
 
-func (r *ContentRepo) LoadDeckBlockStats(ctx context.Context, deckIDs []int64) (map[int64]ports.DeckBlockStats, error) {
-	out := make(map[int64]ports.DeckBlockStats, len(deckIDs))
+func (r *ContentRepo) LoadDeckBlockStats(ctx context.Context, deckIDs []int64) (map[int64]contentports.DeckBlockStats, error) {
+	out := make(map[int64]contentports.DeckBlockStats, len(deckIDs))
 	if len(deckIDs) == 0 {
 		return out, nil
 	}
@@ -107,7 +107,7 @@ func (r *ContentRepo) LoadDeckBlockStats(ctx context.Context, deckIDs []int64) (
 	for rows.Next() {
 		var (
 			deckID int64
-			st     ports.DeckBlockStats
+			st     contentports.DeckBlockStats
 		)
 		if err := rows.Scan(&deckID, &st.BlockCount, &st.VersionMax, &st.MaxUpdated); err != nil {
 			return nil, fmt.Errorf("scan deck block stats: %w", err)

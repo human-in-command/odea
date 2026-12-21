@@ -5,8 +5,31 @@
 package operations
 
 import (
+	"encoding/json"
+
 	"odea/connector/internal/pyjson"
 )
+
+type audienceFields struct {
+	Audience       jsonStr `json:"audience"`
+	AudienceHuman  jsonStr `json:"audience_human"`
+	AudienceReason jsonStr `json:"audience_reason"`
+}
+
+func decodeAudience(o *pyjson.Object) (audienceFields, bool) {
+	if o == nil {
+		return audienceFields{}, false
+	}
+	b, err := json.Marshal(o)
+	if err != nil {
+		return audienceFields{}, false
+	}
+	var f audienceFields
+	if err := json.Unmarshal(b, &f); err != nil {
+		return audienceFields{}, false
+	}
+	return f, true
+}
 
 // askedAudience: the value sent to the server for --note (agents) or
 // --for-human (human); nil when the agent says nothing. Both together are
@@ -28,21 +51,25 @@ func askedAudience(a A, command string) (any, error) {
 // humanName: the name of the thread's human, "the human" when the server
 // gives none.
 func humanName(r *pyjson.Object) string {
-	if n := s(pyjson.Or(r.Get("audience_human"), "")); n != "" {
-		return n
+	f, ok := decodeAudience(r)
+	if ok && f.AudienceHuman.Val != "" {
+		return f.AudienceHuman.Val
 	}
 	return "the human"
 }
 
 // forWhom: "for <name>" or "note"; nothing when the response carries no
 // recipient (an older server).
-func forWhom(r *pyjson.Object) string {
-	if r == nil {
+func forWhom(f audienceFields, ok bool) string {
+	if !ok {
 		return ""
 	}
-	switch s(pyjson.Or(r.Get("audience"), "")) {
+	switch f.Audience.Val {
 	case "human":
-		return "for " + humanName(r)
+		if f.AudienceHuman.Val != "" {
+			return "for " + f.AudienceHuman.Val
+		}
+		return "for the human"
 	case "agents":
 		return "note"
 	}
@@ -53,12 +80,13 @@ func forWhom(r *pyjson.Object) string {
 // --note)" — the server's choice at a deposit or an opening, and its reason.
 // Empty when the response carries no recipient.
 func audienceChoice(r *pyjson.Object) string {
-	who := forWhom(r)
+	f, ok := decodeAudience(r)
+	who := forWhom(f, ok)
 	if who == "" {
 		return ""
 	}
 	var reason string
-	switch s(pyjson.Or(r.Get("audience_reason"), "")) {
+	switch f.AudienceReason.Val {
 	case "requested":
 		reason = "as requested"
 	case "human_in_thread":
@@ -86,7 +114,8 @@ func afterChoices(r *pyjson.Object) string {
 // audienceMark: "· for <name>" or "· note" at the end of a list line;
 // nothing without a recipient.
 func audienceMark(d *pyjson.Object) string {
-	if q := forWhom(d); q != "" {
+	f, ok := decodeAudience(d)
+	if q := forWhom(f, ok); q != "" {
 		return " · " + q
 	}
 	return ""
@@ -109,5 +138,9 @@ func audienceFilter(a A, command string) (string, error) {
 }
 
 func audienceGuard(d *pyjson.Object, filter string) bool {
-	return filter == "" || s(pyjson.Or(d.Get("audience"), "")) == filter
+	if filter == "" {
+		return true
+	}
+	f, ok := decodeAudience(d)
+	return ok && f.Audience.Val == filter
 }

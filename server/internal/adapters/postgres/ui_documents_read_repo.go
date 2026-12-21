@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"strings"
 
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
-var _ ports.UIDocumentsReadRepository = (*ContentRepo)(nil)
+var _ contentports.UIDocumentsReadRepository = (*ContentRepo)(nil)
 
 func deckInboxCandidateOrderSQL(userParam string) string {
 	return `(t.state = 'open') DESC, EXISTS (
@@ -41,7 +41,7 @@ func (r *ContentRepo) ListHumanSelfAgentIDs(ctx context.Context, userID int64) (
 	return out, rows.Err()
 }
 
-func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threadID *int64, onlyIDs []int64) ([]ports.DeckInboxQueryRow, error) {
+func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threadID *int64, onlyIDs []int64) ([]contentports.DeckInboxQueryRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	args := []any{userID}
 	whereParts := []string{
@@ -108,9 +108,9 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 	}
 	defer rows.Close()
 
-	out := make([]ports.DeckInboxQueryRow, 0)
+	out := make([]contentports.DeckInboxQueryRow, 0)
 	for rows.Next() {
-		var row ports.DeckInboxQueryRow
+		var row contentports.DeckInboxQueryRow
 		if err := rows.Scan(
 			&row.ID, &row.ThreadID, &row.ThreadSubject, &row.OriginThreadID, &row.OriginThreadSubject, &row.IsOrigin, &row.AccessMode,
 			&row.Title, &row.Nature, &row.Audience,
@@ -133,7 +133,7 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 	return out, nil
 }
 
-func (r *ContentRepo) ListDeckToReviewBlocks(ctx context.Context, deckIDs []int64) ([]ports.DeckToReviewBlockRow, error) {
+func (r *ContentRepo) ListDeckToReviewBlocks(ctx context.Context, deckIDs []int64) ([]contentports.DeckToReviewBlockRow, error) {
 	if len(deckIDs) == 0 {
 		return nil, nil
 	}
@@ -171,9 +171,9 @@ func (r *ContentRepo) ListDeckToReviewBlocks(ctx context.Context, deckIDs []int6
 	}
 	defer rows.Close()
 
-	out := make([]ports.DeckToReviewBlockRow, 0)
+	out := make([]contentports.DeckToReviewBlockRow, 0)
 	for rows.Next() {
-		var row ports.DeckToReviewBlockRow
+		var row contentports.DeckToReviewBlockRow
 		if err := rows.Scan(&row.DeckID, &row.BlockType, &row.Status, &row.ChoicesJSON, &row.DeckNature, &row.DeckChoicesJSON, &row.Content); err != nil {
 			return nil, fmt.Errorf("scan block to review: %w", err)
 		}
@@ -185,7 +185,7 @@ func (r *ContentRepo) ListDeckToReviewBlocks(ctx context.Context, deckIDs []int6
 	return out, nil
 }
 
-func (r *ContentRepo) ListDeckNewsRefs(ctx context.Context, userID int64, deckIDs []int64) ([]ports.DeckNewsRef, error) {
+func (r *ContentRepo) ListDeckNewsRefs(ctx context.Context, userID int64, deckIDs []int64) ([]contentports.DeckNewsRef, error) {
 	if len(deckIDs) == 0 {
 		return nil, nil
 	}
@@ -211,15 +211,15 @@ func (r *ContentRepo) ListDeckNewsRefs(ctx context.Context, userID int64, deckID
 		LEFT JOIN deck_reads dr ON dr.deck_id = r.deck_id AND dr.user_id = $1
 		WHERE r.deck_id = ANY($2::bigint[])
 		  AND r.id > COALESCE(dr.max_remark_id, 0)
-	`, userID, deckIDs, string(ports.DeckNewsAdd), string(ports.DeckNewsMod), string(ports.DeckNewsRemark))
+	`, userID, deckIDs, string(contentports.DeckNewsAdd), string(contentports.DeckNewsMod), string(contentports.DeckNewsRemark))
 	if err != nil {
 		return nil, fmt.Errorf("query deck news refs: %w", err)
 	}
 	defer rows.Close()
 
-	out := make([]ports.DeckNewsRef, 0)
+	out := make([]contentports.DeckNewsRef, 0)
 	for rows.Next() {
-		var ref ports.DeckNewsRef
+		var ref contentports.DeckNewsRef
 		if err := rows.Scan(&ref.Kind, &ref.BlockID, &ref.DeckID, &ref.ActorAgentID, &ref.IsHuman); err != nil {
 			return nil, fmt.Errorf("scan deck news ref: %w", err)
 		}
@@ -231,7 +231,7 @@ func (r *ContentRepo) ListDeckNewsRefs(ctx context.Context, userID int64, deckID
 	return out, nil
 }
 
-func (r *ContentRepo) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64) ([]ports.DeckPreviewBlockRow, error) {
+func (r *ContentRepo) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64) ([]contentports.DeckPreviewBlockRow, error) {
 	if len(deckIDs) == 0 {
 		return nil, nil
 	}
@@ -251,9 +251,9 @@ func (r *ContentRepo) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64
 	}
 	defer rows.Close()
 
-	out := make([]ports.DeckPreviewBlockRow, 0)
+	out := make([]contentports.DeckPreviewBlockRow, 0)
 	for rows.Next() {
-		var row ports.DeckPreviewBlockRow
+		var row contentports.DeckPreviewBlockRow
 		if err := rows.Scan(&row.DeckID, &row.BlockType, &row.Content, &row.AttachmentID, &row.AttachmentName, &row.AttachmentContentType); err != nil {
 			return nil, fmt.Errorf("scan deck preview block: %w", err)
 		}
@@ -265,8 +265,8 @@ func (r *ContentRepo) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64
 	return out, nil
 }
 
-func (r *ContentRepo) ListAttachmentParentDecks(ctx context.Context, attachmentIDs []int64) (map[int64]ports.AttachmentDeckInfo, error) {
-	out := make(map[int64]ports.AttachmentDeckInfo, len(attachmentIDs))
+func (r *ContentRepo) ListAttachmentParentDecks(ctx context.Context, attachmentIDs []int64) (map[int64]contentports.AttachmentDeckInfo, error) {
+	out := make(map[int64]contentports.AttachmentDeckInfo, len(attachmentIDs))
 	if len(attachmentIDs) == 0 {
 		return out, nil
 	}
@@ -288,7 +288,7 @@ func (r *ContentRepo) ListAttachmentParentDecks(ctx context.Context, attachmentI
 	for rows.Next() {
 		var (
 			attID int64
-			info  ports.AttachmentDeckInfo
+			info  contentports.AttachmentDeckInfo
 		)
 		if err := rows.Scan(&attID, &info.DeckID, &info.DocumentTitle); err != nil {
 			return nil, fmt.Errorf("scan attachment parent deck: %w", err)

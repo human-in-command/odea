@@ -119,7 +119,7 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-secrets")
 	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, spyBus, clk)
-	contentSvc := app.NewContentService(tx, contentRepo, nil, clk, secretRing)
+	contentSvc := newTestContentService(tx, contentRepo, nil, clk, secretRing)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-secrets")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))

@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 	"odea/shared/apiv3"
 	"time"
 )
@@ -200,7 +200,7 @@ func (r *ContentRepo) RearmGateway(ctx context.Context, threadID, gwID int64, ne
 	return r.GetGatewayByID(ctx, gwID)
 }
 
-func (r *ContentRepo) ListGatewayMessages(ctx context.Context, threadID int64, sinceMsgID *int64, afterID int64, limit int) ([]ports.GatewayMessageRow, error) {
+func (r *ContentRepo) ListGatewayMessages(ctx context.Context, threadID int64, sinceMsgID *int64, afterID int64, limit int) ([]contentports.GatewayMessageRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	if limit <= 0 {
 		limit = apiv3.PageLimitDefault
@@ -254,13 +254,13 @@ func (r *ContentRepo) ListGatewayMessages(ctx context.Context, threadID int64, s
 	}
 
 	var (
-		out      []ports.GatewayMessageRow
+		out      []contentports.GatewayMessageRow
 		sysIdxs  []int
 		sysBatch []systemMessageToSanitize
 	)
 	for rows.Next() {
 		var (
-			row           ports.GatewayMessageRow
+			row           contentports.GatewayMessageRow
 			agentType     string
 			sessRole      string
 			evtRaw        []byte

@@ -15,6 +15,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"time"
 	"unicode/utf8"
 
@@ -28,7 +30,7 @@ import (
 func TestBuildDeckExcerpt(t *testing.T) {
 	t.Run("strips leading markdown headings and collapses whitespace", func(t *testing.T) {
 		raw := "  ##   Executive Summary\r\n\r\nFirst   paragraph\twith\nmultiple   lines.\n### Details\n#tag stays"
-		got := buildDeckExcerpt(raw)
+		got := contenthttp.BuildDeckExcerpt(raw)
 		want := "Executive Summary First paragraph with multiple lines. Details #tag stays"
 		if got != want {
 			t.Fatalf("got %q, want %q", got, want)
@@ -37,9 +39,9 @@ func TestBuildDeckExcerpt(t *testing.T) {
 
 	t.Run("caps at 160 runes on multibyte text with ellipsis", func(t *testing.T) {
 		raw := "# En-tête\n\n" + strings.Repeat("Résumé détaillé ", 20)
-		got := buildDeckExcerpt(raw)
-		if n := utf8.RuneCountInString(got); n > deckPreviewMaxRunes {
-			t.Fatalf("expected <= %d runes, got %d (%q)", deckPreviewMaxRunes, n, got)
+		got := contenthttp.BuildDeckExcerpt(raw)
+		if n := utf8.RuneCountInString(got); n > contenthttp.DeckPreviewMaxRunes {
+			t.Fatalf("expected <= %d runes, got %d (%q)", contenthttp.DeckPreviewMaxRunes, n, got)
 		}
 		if !strings.HasSuffix(got, "…") {
 			t.Fatalf("expected ellipsis suffix, got %q", got)
@@ -50,13 +52,13 @@ func TestBuildDeckExcerpt(t *testing.T) {
 	})
 
 	t.Run("empty or heading-only hashes", func(t *testing.T) {
-		if got := buildDeckExcerpt("   \n\t  "); got != "" {
+		if got := contenthttp.BuildDeckExcerpt("   \n\t  "); got != "" {
 			t.Fatalf("expected empty excerpt for whitespace, got %q", got)
 		}
-		if got := buildDeckExcerpt("###"); got != "" {
+		if got := contenthttp.BuildDeckExcerpt("###"); got != "" {
 			t.Fatalf("expected empty excerpt for bare hashes, got %q", got)
 		}
-		if got := buildDeckExcerpt("| --- | --- |\n---"); got != "" {
+		if got := contenthttp.BuildDeckExcerpt("| --- | --- |\n---"); got != "" {
 			t.Fatalf("expected empty excerpt for table separator and rule, got %q", got)
 		}
 	})
@@ -67,7 +69,7 @@ func TestBuildDeckExcerpt(t *testing.T) {
 			"| Vendor | Annual Spend | Status |\n" +
 			"| :--- | ---: | :---: |\n" +
 			"| **Acme Cloud** | `$42,000` | [Renew](https://example.com/renew) |\n"
-		got := buildDeckExcerpt(raw)
+		got := contenthttp.BuildDeckExcerpt(raw)
 		for _, forbidden := range []string{"*", "|", "`", "](", ">"} {
 			if strings.Contains(got, forbidden) {
 				t.Fatalf("excerpt still contains %q: %q", forbidden, got)
@@ -89,7 +91,7 @@ func TestBuildDeckExcerpt(t *testing.T) {
 
 	t.Run("table cells and inline pipe stripped cleanly", func(t *testing.T) {
 		raw := "*Prepared from export* | Vendor | Annual Spend |\n|---|---|\n| CloudCo | $12k |"
-		got := buildDeckExcerpt(raw)
+		got := contenthttp.BuildDeckExcerpt(raw)
 		want := "Prepared from export · Vendor · Annual Spend CloudCo · $12k"
 		if got != want {
 			t.Fatalf("got %q, want %q", got, want)
@@ -119,7 +121,7 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 	authRepo := postgres.NewAuthRepo(pool)
 	bus := &recordingEventBus{}
 	objects := newMemObjectStore()
-	contentSvc := app.NewContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 
 	var userID, machineID, agentID, sessionID, threadID int64
@@ -180,7 +182,7 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 		},
 		mux: http.NewServeMux(),
 	}
-	rt.registerContentRoutes()
+	rt.registerTestContentRoutes()
 	rt.mux.HandleFunc("GET /api/v3/ui/documents", rt.handleUIListDocumentsParity)
 	t.Cleanup(func() {
 		if t.Failed() && logBuf.Len() > 0 {
@@ -289,7 +291,7 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 	}); rec.Code != http.StatusCreated {
 		t.Fatalf("add live text block: status=%d body=%s", rec.Code, rec.Body.String())
 	}
-	wantExcerptA := buildDeckExcerpt(longBody)
+	wantExcerptA := contenthttp.BuildDeckExcerpt(longBody)
 
 	// Deposit 1 archived image block; must be excluded from preview_attachment_ids and attachment deck_id.
 	archImgBlockID, archImgAttID := depositDeckFile(deckA, "archived.png", "image/png", pngBytes)

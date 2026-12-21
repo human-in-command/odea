@@ -168,7 +168,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test-v3")
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, nil, clk)
-	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretRing)
+	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretRing)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-v3")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{

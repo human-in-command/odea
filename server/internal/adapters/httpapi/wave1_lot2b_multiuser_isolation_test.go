@@ -43,7 +43,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 	objects := newMemObjectStore()
 
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
-	contentSvc := app.NewContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{

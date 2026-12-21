@@ -9,12 +9,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
-func (r *ContentRepo) LockDeckAttachmentForSection(ctx context.Context, deckID, threadID int64) (ports.LockedBlockDeck, error) {
+func (r *ContentRepo) LockDeckAttachmentForSection(ctx context.Context, deckID, threadID int64) (contentports.LockedBlockDeck, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	out := ports.LockedBlockDeck{DeckID: deckID}
+	out := contentports.LockedBlockDeck{DeckID: deckID}
 	err := q.QueryRow(ctx, `
 		SELECT d.thread_id, dt.is_origin, dt.access_mode, d.owner_agent
 		FROM decks d
@@ -92,9 +92,9 @@ func (r *ContentRepo) InsertSectionBlockVersion(ctx context.Context, blockID int
 	return nil
 }
 
-func (r *ContentRepo) LockDeckAttachmentForFile(ctx context.Context, deckID, threadID int64) (ports.LockedBlockDeck, error) {
+func (r *ContentRepo) LockDeckAttachmentForFile(ctx context.Context, deckID, threadID int64) (contentports.LockedBlockDeck, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	out := ports.LockedBlockDeck{DeckID: deckID}
+	out := contentports.LockedBlockDeck{DeckID: deckID}
 	// Lock deck_threads first (canonical lock order: deck_threads -> decks).
 	err := q.QueryRow(ctx, `
 		SELECT d.thread_id, dt.is_origin, dt.access_mode, d.owner_agent
@@ -149,7 +149,7 @@ func (r *ContentRepo) ShiftDeckBlocksForFile(ctx context.Context, deckID int64, 
 	return nil
 }
 
-func (r *ContentRepo) InsertAttachmentBlock(ctx context.Context, in ports.InsertAttachmentBlockParams) (int64, error) {
+func (r *ContentRepo) InsertAttachmentBlock(ctx context.Context, in contentports.InsertAttachmentBlockParams) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var blockID int64
 	if err := q.QueryRow(ctx, `
@@ -165,7 +165,7 @@ func (r *ContentRepo) InsertAttachmentBlock(ctx context.Context, in ports.Insert
 	return blockID, nil
 }
 
-func (r *ContentRepo) InsertAttachmentBlockVersion(ctx context.Context, in ports.InsertAttachmentBlockVersionParams) error {
+func (r *ContentRepo) InsertAttachmentBlockVersion(ctx context.Context, in contentports.InsertAttachmentBlockVersionParams) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
 		INSERT INTO block_versions (block_id, version, round, operation, attachment_id, caption, position, archived, status, by_agent, by_session, at)

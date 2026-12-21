@@ -8,6 +8,7 @@ import (
 	"time"
 
 	authhttp "odea/server/internal/adapters/httpapi/auth"
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	incidentshttp "odea/server/internal/adapters/httpapi/incidents"
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
@@ -26,10 +27,11 @@ type Router struct {
 	passkeys          *authhttp.PasskeyCeremonyStore
 	telemetry         *httpx.UiTelemetryCollector
 	functionalMetrics *httpx.FunctionalMetricsTracker
-	thumbCache        *thumbnailCache
+	thumbCache        *httpx.ThumbnailCache
 	presence          *httpx.UserPresenceTracker
 	ipLimiter         *httpx.IPRateLimiter
 	machinesHandler   *machineshttp.Handler
+	contentHandler    *contenthttp.Handler
 	healthWriteMu     sync.Mutex
 	healthWriteAt     time.Time
 	healthWriteOK     bool
@@ -83,7 +85,7 @@ func NewRouter(deps Dependencies) http.Handler {
 		passkeys:          authhttp.NewPasskeyCeremonyStore(deps.Ephemeral),
 		telemetry:         httpx.NewUITelemetryCollector(deps.Clock.Now().UTC()),
 		functionalMetrics: httpx.NewFunctionalMetricsTracker(),
-		thumbCache:        newThumbnailCache(defaultThumbCacheMaxBytes, defaultThumbCacheMaxEntries),
+		thumbCache:        httpx.NewThumbnailCache(httpx.DefaultThumbCacheMaxBytes, httpx.DefaultThumbCacheMaxEntries),
 		presence:          httpx.NewUserPresenceTracker(),
 		ipLimiter:         httpx.NewIPRateLimiter(deps.Ephemeral, deps.Clock),
 	}
@@ -227,7 +229,23 @@ func (rt *Router) registerRoutes() {
 		QueryCommandUsage: rt.queryCommandUsage,
 	})
 	rt.registerMessagingRoutes()
-	rt.registerContentRoutes()
+	rt.contentHandler = contenthttp.Register(rt.mux, contenthttp.Deps{
+		Clock:                      rt.deps.Clock,
+		Logger:                     rt.deps.Logger,
+		DBReady:                    rt.deps.DBReady,
+		Ephemeral:                  rt.deps.Ephemeral,
+		EventBus:                   rt.deps.EventBus,
+		PublicURL:                  rt.deps.PublicURL,
+		ThumbCache:                 rt.thumbCache,
+		Content:                    rt.deps.Content,
+		Reads:                      rt.reads(),
+		LoadVisibleThread:          rt.loadVisibleThreadForContent,
+		EnsureHumanAgent:           rt.ensureHumanAgent,
+		LookupHumanDisplayName:     rt.lookupHumanDisplayName,
+		PublishThreadMessageWakeup: rt.publishThreadMessageWakeup,
+		WakeHibernatedThread:       rt.wakeHibernatedThread,
+		ListGuestMessageMeta:       rt.listGuestMessageMeta,
+	})
 	rt.registerOrchestrationRoutes()
 	projectshttp.Register(rt.mux, rt.deps.Projects, rt.reads(), rt.deps.Logger)
 	rt.registerUIRoutes()
@@ -235,7 +253,6 @@ func (rt *Router) registerRoutes() {
 	rt.registerObjectActionRoutes()
 	rt.registerThreadEntryMandateRoutes()
 	rt.registerUIOrgAndAvailabilityRoutes(rt.mux)
-	rt.registerGatewayDocRoutes()
 	incidentshttp.Register(rt.mux, rt.deps.Incidents, rt.deps.Clock, rt.deps.Logger)
 	rt.registerCommandUsageRoutes()
 	rt.registerStaticRoutes()
@@ -372,6 +389,44 @@ func (rt *Router) canSpawnToolOnMachine(ctx context.Context, ownerUserID int64) 
 	return func(machineID int64, agentType string) bool {
 		return app.CanSpawnToolOnMachine(agentType, spawnableByMachine[machineID])
 	}
+}
+
+func (rt *Router) loadVisibleThreadForContent(ctx context.Context, userID, threadID int64) (domain.ThreadSummary, error) {
+	t, err := rt.loadVisibleThread(ctx, userID, threadID)
+	if err != nil {
+		return domain.ThreadSummary{}, err
+	}
+	return domain.ThreadSummary{
+		ID:          t.ID,
+		OwnerUserID: t.OwnerUserID,
+		TeamID:      t.TeamID,
+		Subject:     t.Subject,
+		State:       t.State,
+	}, nil
+}
+
+func (rt *Router) listGuestMessageMeta(ctx context.Context, messageIDs []int64) ([]contenthttp.GuestMessageMetaRow, error) {
+	if rt.deps.Sessions == nil {
+		return nil, nil
+	}
+	rows, err := rt.deps.Sessions.ListGuestMessageMeta(ctx, messageIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]contenthttp.GuestMessageMetaRow, len(rows))
+	for i, r := range rows {
+		out[i] = contenthttp.GuestMessageMetaRow{
+			ID:              r.ID,
+			Kind:            r.Kind,
+			ReplyTo:         r.ReplyTo,
+			Event:           r.Event,
+			EventData:       r.EventData,
+			AgentType:       r.AgentType,
+			AgentName:       r.AgentName,
+			UserDisplayName: r.UserDisplayName,
+		}
+	}
+	return out, nil
 }
 
 func (rt *Router) handleAPINotFound(w http.ResponseWriter, r *http.Request) {

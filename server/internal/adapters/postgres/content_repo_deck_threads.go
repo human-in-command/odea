@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 	"time"
 )
 
@@ -99,9 +99,9 @@ func (r *ContentRepo) GetThreadDeckPolicy(ctx context.Context, threadID int64, n
 	return p, nil
 }
 
-func (r *ContentRepo) GetDeckPolicyInfo(ctx context.Context, deckID int64, now time.Time) (ports.DeckPolicyInfo, error) {
+func (r *ContentRepo) GetDeckPolicyInfo(ctx context.Context, deckID int64, now time.Time) (contentports.DeckPolicyInfo, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var info ports.DeckPolicyInfo
+	var info contentports.DeckPolicyInfo
 	err := q.QueryRow(ctx, `
 		SELECT
 			dk.id, dk.title, COALESCE(NULLIF(dk.audience, ''), 'human'), dk.archived_at, dk.owner_agent,
@@ -125,25 +125,25 @@ func (r *ContentRepo) GetDeckPolicyInfo(ctx context.Context, deckID int64, now t
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.DeckPolicyInfo{}, domain.ErrNotFound
+			return contentports.DeckPolicyInfo{}, domain.ErrNotFound
 		}
-		return ports.DeckPolicyInfo{}, fmt.Errorf("get deck policy info %d: %w", deckID, err)
+		return contentports.DeckPolicyInfo{}, fmt.Errorf("get deck policy info %d: %w", deckID, err)
 	}
 
 	rows, err := q.Query(ctx, `SELECT thread_id FROM deck_threads WHERE deck_id = $1 ORDER BY is_origin DESC, attached_at ASC`, deckID)
 	if err != nil {
-		return ports.DeckPolicyInfo{}, fmt.Errorf("list deck %d attached thread ids: %w", deckID, err)
+		return contentports.DeckPolicyInfo{}, fmt.Errorf("list deck %d attached thread ids: %w", deckID, err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var tid int64
 		if err := rows.Scan(&tid); err != nil {
-			return ports.DeckPolicyInfo{}, fmt.Errorf("scan attached thread id: %w", err)
+			return contentports.DeckPolicyInfo{}, fmt.Errorf("scan attached thread id: %w", err)
 		}
 		info.AttachedThreadIDs = append(info.AttachedThreadIDs, tid)
 	}
 	if err := rows.Err(); err != nil {
-		return ports.DeckPolicyInfo{}, err
+		return contentports.DeckPolicyInfo{}, err
 	}
 	return info, nil
 }

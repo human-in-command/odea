@@ -144,11 +144,3 @@ func (s *Service) DeleteSpace(ctx context.Context, actor domain.Actor, rawKey st
 		return s.stores.Spaces.DeleteSpaceAndReassignOrphans(txCtx, actor.UserID, sp.ID, defSpace.ID, now)
 	})
 }
-
-// SpaceKeyExists reports whether userID owns a space with key.
-func (s *Service) SpaceKeyExists(ctx context.Context, userID int64, key string) (bool, error) {
-	if userID <= 0 {
-		return false, nil
-	}
-	return s.stores.Spaces.SpaceKeyExists(ctx, userID, key)
-}
