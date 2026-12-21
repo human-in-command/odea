@@ -3,37 +3,37 @@
 // that changed, and the login alert without "(undefined)".
 //
 // COMMAND (from the repository root):
-//   node tests/front/pourtoi-628.test.mjs
+//   node tests/front/for-you/for-you-parts-and-alerts.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
+const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 let P, C;
 try {
-  P = await import(js('for-you-pure.js'));
+  P = await import(js('for-you/for-you-pure.js'));
   C = await import(js('admin/logins-pure.js'));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+} catch (e) { console.error(`FAILED: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { echecs += 1; console.error(`FAILED: ${nom}\n  ${e.message}`); }
 }
 
 // -- the body of a question ------------------------------------------------------
 
-cas('au bureau, la question est entière, même longue ou dépliée', () => {
+cas('on desktop, the question is shown in full, even when long or unfolded', () => {
   assert.equal(P.bodyMode(false, false, true), 'entier');
   assert.equal(P.bodyMode(false, true, true), 'entier');
 });
 
-cas('au téléphone, un corps qui déborde se replie ; sinon entier', () => {
+cas('on a phone, an overflowing body folds; otherwise it stays in full', () => {
   assert.equal(P.bodyMode(true, false, true), 'replie');
   assert.equal(P.bodyMode(true, false, false), 'entier');
 });
 
-cas('au téléphone, un dépli ouvert le reste, qu’il déborde ou non', () => {
+cas('on a phone, an unfolded body stays open whether it overflows or not', () => {
   assert.equal(P.bodyMode(true, true, true), 'deplie');
   assert.equal(P.bodyMode(true, true, false), 'deplie');
 });
@@ -46,7 +46,7 @@ const fil = (id, quand, extrait) => ({ thread_id: id, subject: `fil ${id}`, last
 const base = () => ({ questions: [q(1, 10), q(2, 4)], threads: [fil(7, '2026-10-10T10:00:00Z', 'bonjour')],
   documents: [], compactions: [], context_sessions: [] });
 
-cas('un fil qui bouge ne change que la part des fils', () => {
+cas('a thread that moves only changes the threads part', () => {
   const a = P.forYouParts(base(), new Set());
   const d = base();
   d.threads = [fil(7, '2026-10-10T10:05:00Z', 'nouveau message')];
@@ -55,7 +55,7 @@ cas('un fil qui bouge ne change que la part des fils', () => {
   assert.notEqual(b.fils, a.fils);
 });
 
-cas('les âges qui passent ne changent rien', () => {
+cas('passing ages change nothing', () => {
   const a = P.forYouParts(base(), new Set());
   const d = base();
   d.questions = [q(1, 11), q(2, 5)];
@@ -63,14 +63,14 @@ cas('les âges qui passent ne changent rien', () => {
   assert.deepEqual(P.forYouParts(d, new Set()), a);
 });
 
-cas('un bloc d\'assemblage tranché change la part du haut', () => {
+cas('a resolved deck block changes the top part', () => {
   const avec = (n) => ({ ...base(), decks: [{ id: 5, thread_id: 7, to_review: n, activity_at: '2026-10-20T08:00:00Z' }] });
   const a = P.forYouParts(avec(3), new Set());
   assert.notEqual(P.forYouParts(avec(2), new Set()).haut, a.haut);
   assert.equal(P.forYouParts(avec(3), new Set()).haut, a.haut);
 });
 
-cas('une question nouvelle change la part du haut, pas celle des fils', () => {
+cas('a new question changes the top part, not the threads part', () => {
   const a = P.forYouParts(base(), new Set());
   const d = base();
   d.questions.push(q(3, 0));
@@ -79,13 +79,13 @@ cas('une question nouvelle change la part du haut, pas celle des fils', () => {
   assert.equal(b.fils, a.fils);
 });
 
-cas('une question répondue ici ne compte plus', () => {
+cas('a question answered here no longer counts', () => {
   const d = base();
   const seule = { ...d, questions: [q(2, 4)] };
   assert.equal(P.forYouParts(d, new Set([1])).haut, P.forYouParts(seule, new Set()).haut);
 });
 
-cas('une jauge sous le seuil ne change rien ; au-delà, le haut change', () => {
+cas('a gauge below the threshold changes nothing; above it, the top part changes', () => {
   const a = P.forYouParts(base(), new Set());
   const sous = { ...base(), context_sessions: [{ session_id: 5, metrics: { percent: 40 } }] };
   assert.equal(P.forYouParts(sous, new Set()).haut, a.haut);
@@ -93,7 +93,7 @@ cas('une jauge sous le seuil ne change rien ; au-delà, le haut change', () => {
   assert.notEqual(P.forYouParts(sur, new Set()).haut, a.haut);
 });
 
-cas('des données absentes rendent deux parts vides, sans erreur', () => {
+cas('missing data yields two empty parts without error', () => {
   const v = P.forYouParts(null, null);
   assert.equal(typeof v.haut, 'string');
   assert.equal(v.fils, '[]');
@@ -101,7 +101,7 @@ cas('des données absentes rendent deux parts vides, sans erreur', () => {
 
 // -- the rest, on the phone ------------------------------------------------------
 
-cas('« Le reste » sans les fils est vide : « Tes fils » est juste dessous', () => {
+cas('The rest without threads is empty: Your threads is right below', () => {
   assert.equal(P.remainderSummary({ acces: 0, demandes: 0, sessions: 0, documents: 0 }), '');
   assert.equal(P.remainderSummary({ acces: 1, demandes: 0, sessions: 0, documents: 2 }),
     '1 alerte d’accès · 2 documents modifiés');
@@ -109,28 +109,28 @@ cas('« Le reste » sans les fils est vide : « Tes fils » est juste dessous', 
 
 // -- the login alert -------------------------------------------------------------------
 
-cas('alerte : origine absente, ni « (undefined) » ni parenthèses vides', () => {
+cas('alert: missing origin, neither "(undefined)" nor empty parentheses', () => {
   const t = C.alertText({ ip: '82.64.10.1', browser: 'curl/8.5.0' });
   assert.equal(t, 'Connexion depuis une adresse jamais vue : 82.64.10.1, curl/8.5.0.');
 });
 
-cas('alerte : origine nulle, navigateur absent', () => {
+cas('alert: null origin, missing browser', () => {
   assert.equal(C.alertText({ ip: '10.0.0.4', origin: null, browser: null }),
     'Connexion depuis une adresse jamais vue : 10.0.0.4.');
 });
 
-cas('alerte : adresse absente, origine connue', () => {
+cas('alert: missing address, known origin', () => {
   assert.equal(C.alertText({ origin: 'lan' }),
     'Connexion depuis une adresse jamais vue : adresse inconnue (réseau local).');
 });
 
-cas('alerte : rien du tout, jamais « undefined » ni « null »', () => {
+cas('alert: nothing at all, never "undefined" or "null"', () => {
   for (const l of [{}, null, undefined, { ip: null, origin: undefined, browser: '' }]) {
     assert.doesNotMatch(C.alertText(l), /undefined|null/);
   }
 });
 
-cas('alerte complète : inchangée', () => {
+cas('complete alert: unchanged', () => {
   assert.equal(C.alertText({ ip: '82.64.10.1', origin: 'public', browser: 'curl/8.5.0' }),
     'Connexion depuis une adresse jamais vue : 82.64.10.1 (Internet), curl/8.5.0.');
 });

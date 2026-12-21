@@ -8,26 +8,26 @@
  */
 
 import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessionName,
-  now } from './core/core.js';
-import { lengthWarning, forPicker, presetsBus, loadPresets } from './composer/composer.js';
-import { MESSAGE_MAX, messageLimitErrorText, messageTooLong } from './composer/message-length-pure.js';
-import { presetsPanel } from './composer/presets-ui.js';
-import { bindMenu } from './core/menu.js';
-import { PROGRESS_CHECK, placePresets } from './composer/shortcuts-pure.js';
+  now } from '../core/core.js';
+import { lengthWarning, forPicker, presetsBus, loadPresets } from '../composer/composer.js';
+import { MESSAGE_MAX, messageLimitErrorText, messageTooLong } from '../composer/message-length-pure.js';
+import { presetsPanel } from '../composer/presets-ui.js';
+import { bindMenu } from '../core/menu.js';
+import { PROGRESS_CHECK, placePresets } from '../composer/shortcuts-pure.js';
 import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, markRead, newPill, pin,
-  foldedSection } from './thread.js';
-import { classifyThreads } from './thread-sections-pure.js';
-import { openNewThread } from './participants/participants.js';
-import { refNodes, rememberRefs, renderText } from './messages/messages.js';
-import { tn, tp } from './i18n/i18n-pure.js';
+  foldedSection } from '../thread.js';
+import { classifyThreads } from '../thread-sections-pure.js';
+import { openNewThread } from '../participants/participants.js';
+import { refNodes, rememberRefs, renderText } from '../messages/messages.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import { compareKeys, threadSignature, RESTARTS, questionAuthor as questionCardAuthor,
   readableExcerpt, forYouThreadWorking, forYouThreadBackgroundJob,
   forYouThreadTakesPart } from './for-you-pure.js';
-import { threadHasWorking, threadWorkingState, threadHasBackgroundJob, threadBackgroundJobState } from './activity/activity.js';
-import { workingDiamondLabel, backgroundJobLabel } from './activity/activity-pure.js';
-import { forYouPill } from './wakeups/wakeups-display.js';
-import { t } from './i18n/i18n.js';
-import { stickAfterThreadResponse, pendingQuestionBelow } from './question-bubble-pure.js';
+import { threadHasWorking, threadWorkingState, threadHasBackgroundJob, threadBackgroundJobState } from '../activity/activity.js';
+import { workingDiamondLabel, backgroundJobLabel } from '../activity/activity-pure.js';
+import { forYouPill } from '../wakeups/wakeups-display.js';
+import { t } from '../i18n/i18n.js';
+import { stickAfterThreadResponse, pendingQuestionBelow } from '../question-bubble-pure.js';
 import {
   ptState, ptReadDraft, ptEraseDraft, ptSave, ptKey, ptRemaining, updateForYouBadge,
   forYouCorner, ageQuestion, excerptAge, authorHeader, authorSmall, doQuestionAuthor,

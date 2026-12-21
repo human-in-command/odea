@@ -12,7 +12,7 @@ import { POLL_DELAY_MS } from '../core/core-pure.js';
 import { current } from './state.js';
 import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from '../all-documents-pure.js';
 import { tn } from '../i18n/i18n-pure.js';
-import { refreshForYou } from '../for-you.js';
+import { refreshForYou } from '../for-you/for-you.js';
 import { loadThreads, refreshThreads } from '../thread-list.js';
 import { loadMachineScreen } from '../machines/machines.js';
 import { loadSubscriptions } from '../subscriptions/subscriptions.js';

@@ -168,7 +168,10 @@ func TestSpawnProjectFlagAliases(t *testing.T) {
 		if req.Args["repo"] != "perso/agora" {
 			t.Errorf("%s: repo %v, expected perso/agora", flag, req.Args["repo"])
 		}
-		got, _ := json.Marshal(map[string]any{"commande": req.Command, "args": req.Args})
+		got, _ := json.Marshal(struct {
+			Command string `json:"commande"`
+			Args    any    `json:"args"`
+		}{req.Command, req.Args})
 		if want == nil {
 			want = got
 		} else if !bytes.Equal(got, want) {

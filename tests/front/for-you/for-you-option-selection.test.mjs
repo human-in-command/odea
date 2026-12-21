@@ -4,14 +4,14 @@
 // (unless reduced motion is asked), and the resting recommendation stays a quiet
 // hint that never wears the colors of a selection — in every palette.
 //
-// COMMAND (from the repository root): node --test tests/front/for-you-option-selection.test.mjs
+// COMMAND (from the repository root): node --test tests/front/for-you/for-you-option-selection.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const staticPath = (rel) => fileURLToPath(new URL(`../../web/${rel}`, import.meta.url));
-const forYouSrc = ['js/for-you.js', 'js/for-you-stack.js']
+const staticPath = (rel) => fileURLToPath(new URL(`../../../web/${rel}`, import.meta.url));
+const forYouSrc = ['js/for-you/for-you.js', 'js/for-you/for-you-stack.js']
   .map((rel) => fs.readFileSync(staticPath(rel), 'utf8')).join('\n');
 const cssSrc = ['css/for-you.css', 'css/palette-editorial.css', 'odea.css']
   .map((rel) => fs.readFileSync(staticPath(rel), 'utf8')).join('\n');

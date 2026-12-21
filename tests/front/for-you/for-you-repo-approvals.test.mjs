@@ -7,7 +7,7 @@ import {
   unapprovedRepositoryView,
   unapprovedRepositoriesTitle,
   unapprovedRepositoriesHero,
-} from '../../web/js/for-you-pure.js';
+} from '../../../web/js/for-you/for-you-pure.js';
 
 describe('For You unapproved repository approval cards', () => {
   it('includes unapproved_repositories in badge count when server badge is missing or behind', () => {

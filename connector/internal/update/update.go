@@ -26,7 +26,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/config"
-	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/state"
 	"odea/connector/internal/version"
@@ -223,11 +222,66 @@ type State struct {
 	Startups []time.Time `json:"startups,omitempty"`
 }
 
-// formerStateKeys maps legacy French keys in maj.json to canonical English
-// keys so existing state files written by older binaries remain readable.
-var formerStateKeys = map[string]string{
-	"essai": "trial", "precedente": "previous", "depuis": "since", "prete": "ready",
-	"chutes": "crashes", "refusees": "refused", "demarrages": "startups",
+type stateDisk struct {
+	Trial       *string     `json:"trial"`
+	Previous    *string     `json:"previous"`
+	Since       *time.Time  `json:"since"`
+	Ready       *bool       `json:"ready"`
+	Crashes     []time.Time `json:"crashes"`
+	RefusedList []string    `json:"refused"`
+	Startups    []time.Time `json:"startups"`
+
+	LegacyTrial    *string     `json:"essai"`
+	LegacyPrevious *string     `json:"precedente"`
+	LegacySince    *time.Time  `json:"depuis"`
+	LegacyReady    *bool       `json:"prete"`
+	LegacyCrashes  []time.Time `json:"chutes"`
+	LegacyRefused  []string    `json:"refusees"`
+	LegacyStartups []time.Time `json:"demarrages"`
+}
+
+func firstString(a, b *string) string {
+	if a != nil {
+		return *a
+	}
+	if b != nil {
+		return *b
+	}
+	return ""
+}
+
+func firstTime(a, b *time.Time) time.Time {
+	if a != nil {
+		return *a
+	}
+	if b != nil {
+		return *b
+	}
+	return time.Time{}
+}
+
+func firstBool(a, b *bool) bool {
+	if a != nil {
+		return *a
+	}
+	if b != nil {
+		return *b
+	}
+	return false
+}
+
+func firstTimes(a, b []time.Time) []time.Time {
+	if a != nil {
+		return a
+	}
+	return b
+}
+
+func firstStrings(a, b []string) []string {
+	if a != nil {
+		return a
+	}
+	return b
 }
 
 // Read: the state (empty if missing or badly read).
@@ -237,14 +291,19 @@ func Read(path string) State {
 	if err != nil {
 		return e
 	}
-	var raw map[string]any
-	if json.Unmarshal(b, &raw) != nil {
+	var d stateDisk
+	if json.Unmarshal(b, &d) != nil {
 		return e
 	}
-	if b, err = json.Marshal(contract.Renamed(raw, formerStateKeys)); err == nil {
-		_ = json.Unmarshal(b, &e)
+	return State{
+		Trial:       firstString(d.Trial, d.LegacyTrial),
+		Previous:    firstString(d.Previous, d.LegacyPrevious),
+		Since:       firstTime(d.Since, d.LegacySince),
+		Ready:       firstBool(d.Ready, d.LegacyReady),
+		Crashes:     firstTimes(d.Crashes, d.LegacyCrashes),
+		RefusedList: firstStrings(d.RefusedList, d.LegacyRefused),
+		Startups:    firstTimes(d.Startups, d.LegacyStartups),
 	}
-	return e
 }
 
 // encodeState marshals the update state using canonical English keys only.
