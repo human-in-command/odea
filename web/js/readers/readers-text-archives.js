@@ -8,9 +8,9 @@
  * `readers.js` or `readers-office.js`.
  */
 
-import { tn, tp } from './i18n/i18n-pure.js';
-import { appendAll, clear, h } from './core/core.js';
-import { readableSize } from './attachments/attachments-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
+import { appendAll, clear, h } from '../core/core.js';
+import { readableSize } from '../attachments/attachments-pure.js';
 import {
   parseDiff, nameExtension, extractOdfModel, readXmlPure, resolveZipPath,
 } from './readers-pure.js';

@@ -71,7 +71,7 @@
     "people.js": 143,
     "plans-popover.js": 173,
     "plans.js": 146,
-    "readers-office.js": 183,
+    "readers/readers-office.js": 183,
     "repositories-cards.js": 308,
     "repositories-catalog.js": 392,
     "repositories-forms.js": 369,

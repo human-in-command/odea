@@ -8,9 +8,9 @@
  * Leaf module: never imports `readers.js`, `readers-office.js` or `readers-text-archives.js`.
  */
 
-import { innerPath } from './core/paths-pure.js';
-import { tp } from './i18n/i18n-pure.js';
-import { h } from './core/core.js';
+import { innerPath } from '../core/paths-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { h } from '../core/core.js';
 import { nameExtension } from './readers-pure.js';
 
 const VENDOR_BASE = '/static/vendor/lecteurs/';
