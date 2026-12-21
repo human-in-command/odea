@@ -8,7 +8,8 @@ import (
 )
 
 func act(currentState string, tk *contract.Tokens) *SessionActivity {
-	return &SessionActivity{SessionID: int64(7), WithActivity: true, Activity: contract.Activity{State: currentState}, Tokens: tk}
+	sid := int64(7)
+	return &SessionActivity{SessionID: &sid, WithActivity: true, Activity: contract.Activity{State: currentState}, Tokens: tk}
 }
 
 func TestActivityTokensCadenceIs15Seconds(t *testing.T) {
@@ -54,7 +55,8 @@ func TestActivityView(t *testing.T) {
 		}
 		return string(b)
 	}
-	a := &SessionActivity{SessionID: int64(7), WithActivity: true,
+	sid := int64(7)
+	a := &SessionActivity{SessionID: &sid, WithActivity: true,
 		Activity: contract.Activity{State: "travaille", Detail: "tour", Since: "2026-10-12T15:00:00.000000Z"},
 		Tokens:   &contract.Tokens{Input: 1, Output: 2, CacheRead: 3, CacheWrite: 4, Requests: 5, WithCacheWrite: true, WithRequests: true}}
 	got := mustJSON(a.View())
@@ -63,17 +65,24 @@ func TestActivityView(t *testing.T) {
 	if got != want {
 		t.Fatalf("%s\nattendu %s", got, want)
 	}
-	without := &SessionActivity{SessionID: int64(7), Tokens: &contract.Tokens{Input: 1}}
+	without := &SessionActivity{SessionID: &sid, Tokens: &contract.Tokens{Input: 1}}
 	if got := mustJSON(without.View()); got != `{"session_id":7,"tokens":{"input":1,"output":0,"cache_read":0}}` {
 		t.Fatalf("without requests or cache write: %s", got)
 	}
-	zeroMeasured := &SessionActivity{SessionID: int64(7), Tokens: &contract.Tokens{Input: 1, WithCacheWrite: true, WithRequests: true}}
+	zeroMeasured := &SessionActivity{SessionID: &sid, Tokens: &contract.Tokens{Input: 1, WithCacheWrite: true, WithRequests: true}}
 	if got := mustJSON(zeroMeasured.View()); got != `{"session_id":7,"tokens":{"input":1,"output":0,"cache_read":0,"cache_write":0,"requests":0}}` {
 		t.Fatalf("zero measured: %s", got)
 	}
-	nonZeroWithoutFlag := &SessionActivity{SessionID: int64(7), Tokens: &contract.Tokens{Input: 1, CacheWrite: 7}}
+	nonZeroWithoutFlag := &SessionActivity{SessionID: &sid, Tokens: &contract.Tokens{Input: 1, CacheWrite: 7}}
 	if got := mustJSON(nonZeroWithoutFlag.View()); got != `{"session_id":7,"tokens":{"input":1,"output":0,"cache_read":0}}` {
 		t.Fatalf("non-zero cache_write without WithCacheWrite must be omitted: %s", got)
+	}
+	zeroID := int64(0)
+	if got := mustJSON((&SessionActivity{SessionID: &zeroID}).View()); got != `{"session_id":0}` {
+		t.Fatalf("zero session_id must be preserved: %s", got)
+	}
+	if got := mustJSON((&SessionActivity{SessionID: nil}).View()); got != `{"session_id":null}` {
+		t.Fatalf("nil session_id must serialize as null: %s", got)
 	}
 }
 

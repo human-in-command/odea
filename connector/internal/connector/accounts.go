@@ -477,7 +477,7 @@ func (c *Connector) DetectedAccounts(machineName string) []DetectedAccount {
 	for _, x := range c.accounts() {
 		id := x.f.Identifier(x.c)
 		key := id
-		mask, _ := Hide(id).(string)
+		mask := derefString(Hide(id))
 		if mask == "" {
 			mask = "local to this machine"
 		}

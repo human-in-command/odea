@@ -110,54 +110,54 @@ func TestSendMetricsTolerance(t *testing.T) {
 	now := time.Unix(1700000000, 0).UTC()
 	cases := []struct {
 		name        string
-		ids         []any
+		ids         []*int64
 		raw         string
 		wantKept    []string
 		wantJournal []string
 	}{
 		{
 			name:     "taken_true_with_observed_compactions_empty_and_populated_and_extra",
-			ids:      []any{int64(1), int64(2)},
+			ids:      []*int64{int64Ptr(1), int64Ptr(2)},
 			raw:      `{"extra_top":1,"sessions":[{"session_id":1,"taken":true,"auto_handoff_triggered":true,"observed_compactions":[],"extra":2},{"session_id":2,"taken":true,"observed_compactions":[1,3]}]}`,
 			wantKept: []string{"1", "2"},
 		},
 		{
 			name:     "taken_true_with_observed_compactions_absent_null_or_wrong_type",
-			ids:      []any{int64(1), int64(2), int64(3)},
+			ids:      []*int64{int64Ptr(1), int64Ptr(2), int64Ptr(3)},
 			raw:      `{"sessions":[{"session_id":1,"taken":true},{"session_id":2,"taken":true,"observed_compactions":null,"auto_handoff_triggered":null},{"session_id":3,"taken":true,"observed_compactions":"bad"}]}`,
 			wantKept: []string{"1", "2", "3"},
 		},
 		{
 			name:        "unknown_code_read_as_is_and_known_codes",
-			ids:         []any{int64(1), int64(2)},
+			ids:         []*int64{int64Ptr(1), int64Ptr(2)},
 			raw:         `{"sessions":[{"session_id":1,"taken":false,"code":"future_code","reason":"Future cause."},{"session_id":2,"taken":false,"code":"foreign_machine","reason":"Foreign."}]}`,
 			wantKept:    nil,
 			wantJournal: []string{"session 1 refused: future_code (Future cause.)", "session 2 refused: foreign_machine (Foreign.)"},
 		},
 		{
 			name:        "absent_and_null_code_and_reason",
-			ids:         []any{int64(1), int64(2)},
+			ids:         []*int64{int64Ptr(1), int64Ptr(2)},
 			raw:         `{"sessions":[{"session_id":1,"taken":false},{"session_id":2,"taken":false,"code":null,"reason":null}]}`,
 			wantKept:    nil,
 			wantJournal: []string{"session 1 refused: None (None)", "session 2 refused: None (None)"},
 		},
 		{
 			name:        "taken_absent_null_and_wrong_types_match_pyjson_truthiness",
-			ids:         []any{int64(1), int64(2), int64(3), int64(4), int64(5)},
+			ids:         []*int64{int64Ptr(1), int64Ptr(2), int64Ptr(3), int64Ptr(4), int64Ptr(5)},
 			raw:         `{"sessions":[{"session_id":1,"code":"c1","reason":"r1"},{"session_id":2,"taken":null,"code":"c2","reason":"r2"},{"session_id":3,"taken":0,"code":"c3","reason":"r3"},{"session_id":4,"taken":1},{"session_id":5,"taken":"yes"}]}`,
 			wantKept:    []string{"4", "5"},
 			wantJournal: []string{"session 1 refused: c1 (r1)", "session 2 refused: c2 (r2)", "session 3 refused: c3 (r3)"},
 		},
 		{
 			name:        "zero_session_id_and_list_isolation",
-			ids:         []any{int64(0), int64(10)},
+			ids:         []*int64{int64Ptr(0), int64Ptr(10)},
 			raw:         `{"sessions":["noise",123,{"taken":false},{"session_id":0,"taken":false,"code":"unknown","reason":"missing"},{"session_id":10,"taken":true,"observed_compactions":[]}]}`,
 			wantKept:    []string{"10"},
 			wantJournal: []string{"session 0 refused: unknown (missing)"},
 		},
 		{
 			name:     "null_sessions_keeps_batch",
-			ids:      []any{int64(7)},
+			ids:      []*int64{int64Ptr(7)},
 			raw:      `{"sessions":null}`,
 			wantKept: []string{"7"},
 		},
@@ -204,31 +204,31 @@ func TestSendActivityTolerance(t *testing.T) {
 	now := time.Unix(1700000000, 0).UTC()
 	cases := []struct {
 		name        string
-		ids         []any
+		ids         []*int64
 		raw         string
 		wantJournal []string
 	}{
 		{
 			name:        "canonical_mixed_taken_and_unknown_code_and_extra",
-			ids:         []any{int64(1), int64(2), int64(3)},
+			ids:         []*int64{int64Ptr(1), int64Ptr(2), int64Ptr(3)},
 			raw:         `{"extra":true,"sessions":[{"session_id":1,"taken":true,"rebased":true},{"session_id":2,"taken":false,"code":"session_ended","reason":"Ended."},{"session_id":3,"taken":false,"code":"future_code","reason":"Future."}]}`,
 			wantJournal: []string{"activity for session 2 refused: session_ended (Ended.)", "activity for session 3 refused: future_code (Future.)"},
 		},
 		{
 			name:        "absent_and_null_code_reason_and_taken",
-			ids:         []any{int64(1), int64(2), int64(3), int64(4)},
+			ids:         []*int64{int64Ptr(1), int64Ptr(2), int64Ptr(3), int64Ptr(4)},
 			raw:         `{"sessions":[{"session_id":1},{"session_id":2,"taken":null,"code":null,"reason":null},{"session_id":3,"taken":0,"code":"c3","reason":"r3"},{"session_id":4,"taken":"yes"}]}`,
 			wantJournal: []string{"activity for session 1 refused: None (None)", "activity for session 2 refused: None (None)", "activity for session 3 refused: c3 (r3)"},
 		},
 		{
 			name:        "zero_session_id_and_list_isolation",
-			ids:         []any{int64(0), int64(5)},
+			ids:         []*int64{int64Ptr(0), int64Ptr(5)},
 			raw:         `{"sessions":["noise",{"taken":false},{"session_id":0,"taken":false,"code":"foreign_machine","reason":"Foreign."},{"session_id":5,"taken":true}]}`,
 			wantJournal: []string{"activity for session 0 refused: foreign_machine (Foreign.)"},
 		},
 		{
 			name: "null_sessions",
-			ids:  []any{int64(8)},
+			ids:  []*int64{int64Ptr(8)},
 			raw:  `{"sessions":null}`,
 		},
 	}
@@ -248,7 +248,7 @@ func TestSendActivityTolerance(t *testing.T) {
 				var batch []*SessionActivity
 				opened := map[string]bool{}
 				for _, id := range tc.ids {
-					opened[pyjson.Str(id)] = true
+					opened[sessionIDKey(id)] = true
 					batch = append(batch, &SessionActivity{SessionID: id, WithActivity: true, Activity: contract.Activity{State: "working"}})
 				}
 				if err := c.sendActivities(batch, opened, now); err != nil {

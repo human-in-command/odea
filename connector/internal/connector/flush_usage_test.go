@@ -17,16 +17,17 @@ import (
 // TestFlushTarget: the session a terminate action names, read from its
 // parameters (key required, server id carried when present).
 func TestFlushTarget(t *testing.T) {
+	int64Ptr := func(v int64) *int64 { return &v }
 	cases := []struct {
 		name    string
 		raw     string
 		wantKey string
-		wantSID any
+		wantSID *int64
 		wantOK  bool
 	}{
-		{"spawn terminate: key and id", `{"session_key":"k1","session_id":7,"job":"j"}`, "k1", int64(7), true},
+		{"spawn terminate: key and id", `{"session_key":"k1","session_id":7,"job":"j"}`, "k1", int64Ptr(7), true},
 		{"spawn terminate: key only", `{"session_key":"k2","job":"j"}`, "k2", nil, true},
-		{"outside launch: key, id and pid", `{"session_key":"k3","session_id":9,"pid":4242,"via":"pid"}`, "k3", int64(9), true},
+		{"outside launch: key, id and pid", `{"session_key":"k3","session_id":9,"pid":4242,"via":"pid"}`, "k3", int64Ptr(9), true},
 		{"terminate by job only: nothing to flush", `{"job":"j"}`, "", nil, false},
 		{"empty key: nothing to flush", `{"session_key":"","session_id":3}`, "", nil, false},
 		{"malformed id: key alone", `{"session_key":"k4","session_id":"sept"}`, "k4", nil, true},
@@ -35,7 +36,7 @@ func TestFlushTarget(t *testing.T) {
 		{"null id: key alone", `{"session_key":"k5","session_id":null}`, "k5", nil, true},
 		{"bool id: key alone", `{"session_key":"k6","session_id":true}`, "k6", nil, true},
 		{"float id: key alone", `{"session_key":"k7","session_id":7.5}`, "k7", nil, true},
-		{"unknown extra fields ignored", `{"session_key":"k8","session_id":8,"extra":"x"}`, "k8", int64(8), true},
+		{"unknown extra fields ignored", `{"session_key":"k8","session_id":8,"extra":"x"}`, "k8", int64Ptr(8), true},
 	}
 	for _, c := range cases {
 		var params ActionParameters
@@ -43,7 +44,8 @@ func TestFlushTarget(t *testing.T) {
 			t.Fatal(err)
 		}
 		key, sid, ok := flushTarget(params)
-		if ok != c.wantOK || key != c.wantKey || sid != c.wantSID {
+		sidEqual := (sid == nil) == (c.wantSID == nil) && (sid == nil || *sid == *c.wantSID)
+		if ok != c.wantOK || key != c.wantKey || !sidEqual {
 			t.Errorf("%s: (%q, %v, %v), want (%q, %v, %v)", c.name, key, sid, ok, c.wantKey, c.wantSID, c.wantOK)
 		}
 	}
@@ -186,7 +188,8 @@ func TestFlushSessionUsageInterleavedWithSessionsRound(t *testing.T) {
 		tool.tokens.Input = 120
 		tool.tokens.Requests = 2
 		tool.mu.Unlock()
-		c.FlushSessionUsage(tool.Name(), "k1", int64(7))
+		sid := int64(7)
+		c.FlushSessionUsage(tool.Name(), "k1", &sid)
 	}
 	tool.mu.Unlock()
 
@@ -214,7 +217,8 @@ func TestFlushSessionUsageInterleavedWithSessionsRound(t *testing.T) {
 	}
 
 	// Flushing again with the exact same reading skips the duplicate send.
-	c.FlushSessionUsage(tool.Name(), "k1", int64(7))
+	sid := int64(7)
+	c.FlushSessionUsage(tool.Name(), "k1", &sid)
 	putMu.Lock()
 	gotCount = len(putBodies)
 	putMu.Unlock()
@@ -227,7 +231,7 @@ func TestFlushSessionUsageInterleavedWithSessionsRound(t *testing.T) {
 	tool.tokens.Input = 150
 	tool.tokens.Requests = 3
 	tool.mu.Unlock()
-	c.FlushSessionUsage(tool.Name(), "k1", int64(7))
+	c.FlushSessionUsage(tool.Name(), "k1", &sid)
 	putMu.Lock()
 	gotCount = len(putBodies)
 	var secondBody string
