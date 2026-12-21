@@ -210,13 +210,13 @@ func runState(m contract.Machine, output io.Writer) int {
 	// the tools as the service sees them, and the gap with this terminal
 	// (its PATH is not the service's).
 	if r := shim.SendSignal(m, connector.ToolSignal, nil, 10*time.Second, false); r != nil {
-		for _, l := range connector.ToolLines(connector.ViewFromResponse(r["tools"]), terminalPath) {
+		for _, l := range connector.ToolLines(connector.ToolsFromResponse(r["tools"]), terminalPath) {
 			fmt.Fprintln(output, l)
 		}
 		// the files of the old Odea, as the connector found them (an older
 		// connector does not say them: nothing).
 		if v, ok := r["stale"]; ok {
-			for _, l := range connector.StaleLines(connector.ViewFromResponse(v)) {
+			for _, l := range connector.StaleLines(connector.StaleFromResponse(v)) {
 				fmt.Fprintln(output, l)
 			}
 		}

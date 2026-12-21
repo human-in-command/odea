@@ -86,7 +86,15 @@ func bodyInstallations(t *testing.T, c *Connector) []any {
 	// translated back to the old dialect, which the golden file (also read by
 	// the server's tests) is written in; fails on anything the contract does
 	// not understand.
-	e, err := v3fake.Back("PUT", "/api/v3/connector/installations", c.DeclarationBody())
+	raw, err := json.Marshal(c.DeclarationBody())
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := pyjson.Load(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := v3fake.Back("PUT", "/api/v3/connector/installations", loaded)
 	if err != nil {
 		t.Fatal(err)
 	}

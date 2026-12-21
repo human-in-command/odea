@@ -77,7 +77,7 @@ func TestDeclarationCarriesStale(t *testing.T) {
 		t.Errorf("zcode : %s", pyjson.Dumps(z, 0))
 	}
 	// `odea etat`: the service's view, one file per line.
-	lines := StaleLines(ViewFromResponse(c.StaleView()))
+	lines := StaleLines(StaleFromResponse(c.StaleView()))
 	text := strings.Join(lines, "\n")
 	if len(lines) != 3 || !strings.HasPrefix(lines[0], "Stale on this machine (2)") ||
 		!strings.Contains(text, rules+" l. 2: AGORA_AUTHOR (guide, claude-code)") ||
@@ -86,5 +86,19 @@ func TestDeclarationCarriesStale(t *testing.T) {
 	}
 	if got := StaleLines(nil); len(got) != 1 || !strings.Contains(got[0], "none") {
 		t.Errorf("%v", got)
+	}
+	emptyFields := StaleFromResponse([]any{
+		map[string]any{
+			"kind":    "skill",
+			"path":    "/tmp/old/SKILL.md",
+			"lines":   nil,
+			"reasons": nil,
+			"tools":   nil,
+			"extra":   1,
+		},
+	})
+	emptyText := strings.Join(StaleLines(emptyFields), "\n")
+	if !strings.Contains(emptyText, "/tmp/old/SKILL.md: Odea skill") {
+		t.Fatalf("unexpected StaleLines with null optional slices:\n%s", emptyText)
 	}
 }

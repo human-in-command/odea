@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -35,6 +34,19 @@ type turnTrouble struct {
 	reported bool // the current series was reported
 	triedAt  time.Time
 	well     bool // the ONE fact: does the server know this session is fine?
+}
+
+type turnSuccessBody struct {
+	SessionKey string `json:"session_key"`
+}
+
+type turnFailureBody struct {
+	SessionKey string `json:"session_key"`
+	Cause      string `json:"cause"`
+	Kind       string `json:"kind"`
+	SignIn     bool   `json:"sign_in"`
+	FirstTurn  bool   `json:"first_turn"`
+	GaveUp     bool   `json:"gave_up"`
 }
 
 // due: records how a turn ended; true when Odea must hear of the failure now.
@@ -142,13 +154,21 @@ func decodeTurnSuccessResponse(raw []byte) (apiv3.TurnSuccessResponse, bool) {
 }
 
 func decodeTurnFailureWait(raw []byte, rep any) bool {
-	if len(raw) > 0 {
-		var resp apiv3.TurnFailureResponse
-		if json.Unmarshal(raw, &resp) == nil {
-			return resp.Wait
-		}
+	payload := marshalRawFallback(raw, rep)
+	if len(payload) == 0 {
+		return false
 	}
-	return pyjson.Truthy(pyjson.Obj(rep).Get("wait"))
+	var resp apiv3.TurnFailureResponse
+	if json.Unmarshal(payload, &resp) == nil {
+		return resp.Wait
+	}
+	var rawResp struct {
+		Wait json.RawMessage `json:"wait"`
+	}
+	if json.Unmarshal(payload, &rawResp) != nil {
+		return false
+	}
+	return rawTruthy(rawResp.Wait)
 }
 
 // NoteTurn: contract.ReportsTurns, for the tool `tool`.
@@ -165,7 +185,7 @@ func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 		seqSent := c.turns.beginSuccess(id)
 		go func() {
 			raw, _, err := c.CallRaw("POST", "/api/v3/connector/turn-success",
-				pyjson.O("session_key", r.Key), 5*time.Second, 0)
+				turnSuccessBody{SessionKey: r.Key}, 5*time.Second, 0)
 			if err != nil {
 				// not marked: the next success reports again
 				c.turns.endSuccess(id, seqSent, false)
@@ -181,9 +201,14 @@ func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 		return
 	}
 	send := func() {
-		body := pyjson.O("session_key", r.Key, "cause", contract.PublicCause(r.Cause),
-			"kind", string(contract.ClassifyFailure(r.Cause)),
-			"sign_in", contract.SignInNeeded(r.Cause), "first_turn", r.First, "gave_up", r.GaveUp)
+		body := turnFailureBody{
+			SessionKey: r.Key,
+			Cause:      contract.PublicCause(r.Cause),
+			Kind:       string(contract.ClassifyFailure(r.Cause)),
+			SignIn:     contract.SignInNeeded(r.Cause),
+			FirstTurn:  r.First,
+			GaveUp:     r.GaveUp,
+		}
 		raw, answer, err := c.CallRaw("POST", "/api/v3/connector/turn-failures", body, 5*time.Second, 0)
 		if err != nil {
 			c.turns.unsent(id)

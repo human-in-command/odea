@@ -21,7 +21,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -32,6 +31,14 @@ type loginRunning struct {
 	id    string
 	tool  string
 	login contract.Login
+}
+
+type reconnectStepBody struct {
+	Step         string  `json:"step"`
+	URL          string  `json:"url,omitempty"`
+	AwaitingCode *bool   `json:"awaiting_code,omitempty"`
+	UserCode     string  `json:"user_code,omitempty"`
+	Message      *string `json:"message,omitempty"`
 }
 
 func (c *Connector) reconnectableTool(name string) contract.Reconnection {
@@ -48,7 +55,7 @@ func (c *Connector) reconnectableTool(name string) contract.Reconnection {
 
 // reportReconnection: a step reported to Odea; a 4xx error says the flow is
 // no longer current (cancelled, expired, Odea restarted).
-func (c *Connector) reportReconnection(id string, body *pyjson.Object) error {
+func (c *Connector) reportReconnection(id string, body reconnectStepBody) error {
 	raw, _, err := c.CallRaw("POST", "/api/v3/connector/reconnect/"+url.PathEscape(id), body, 30*time.Second, 0)
 	if err != nil {
 		return err
@@ -58,28 +65,37 @@ func (c *Connector) reportReconnection(id string, body *pyjson.Object) error {
 }
 
 func decodeReconnectFlowResponse(raw []byte, rep any) (apiv3.ReconnectStream, bool) {
-	if len(raw) > 0 {
-		var resp apiv3.ReconnectFlowResponse
-		if json.Unmarshal(raw, &resp) == nil {
-			if resp.Flow == nil {
-				return apiv3.ReconnectStream{}, false
-			}
-			if resp.Flow.ID != "" && resp.Flow.Step != "" {
-				return *resp.Flow, true
-			}
+	payload := marshalRawFallback(raw, rep)
+	if len(payload) == 0 {
+		return apiv3.ReconnectStream{}, false
+	}
+	var resp apiv3.ReconnectFlowResponse
+	if json.Unmarshal(payload, &resp) == nil {
+		if resp.Flow == nil {
+			return apiv3.ReconnectStream{}, false
+		}
+		if resp.Flow.ID != "" && resp.Flow.Step != "" {
+			return *resp.Flow, true
 		}
 	}
-	f := pyjson.Obj(pyjson.Obj(rep).Get("flow"))
-	if f == nil {
+	var rawResp struct {
+		Flow *struct {
+			ID   json.RawMessage `json:"id"`
+			Step json.RawMessage `json:"step"`
+			Tool json.RawMessage `json:"tool"`
+			Code json.RawMessage `json:"code"`
+		} `json:"flow"`
+	}
+	if json.Unmarshal(payload, &rawResp) != nil || rawResp.Flow == nil {
 		return apiv3.ReconnectStream{}, false
 	}
 	out := apiv3.ReconnectStream{
-		ID:   pyjson.Str(f.Get("id")),
-		Step: apiv3.ReconnectStep(pyjson.Str(f.Get("step"))),
-		Tool: pyjson.Str(f.Get("tool")),
+		ID:   rawStr(rawResp.Flow.ID),
+		Step: apiv3.ReconnectStep(rawStr(rawResp.Flow.Step)),
+		Tool: rawStr(rawResp.Flow.Tool),
 	}
-	if v := f.Get("code"); v != nil {
-		s := pyjson.Str(v)
+	if !rawIsNull(rawResp.Flow.Code) {
+		s := rawStr(rawResp.Flow.Code)
 		out.Code = &s
 	}
 	return out, true
@@ -167,19 +183,19 @@ func (c *Connector) ReconnectionLoop() {
 			if en == nil {
 				// The login of this flow is no longer there (connector
 				// restarted).
-				_ = c.reportReconnection(id, pyjson.O("step", string(apiv3.ReconnectStepFailed),
-					"message", "login is no longer running on this machine: restart reconnection"))
+				msg := "login is no longer running on this machine: restart reconnection"
+				_ = c.reportReconnection(id, reconnectStepBody{Step: string(apiv3.ReconnectStepFailed), Message: &msg})
 				continue
 			}
 			if err := en.login.Paste(code); err != nil {
-				_ = c.reportReconnection(id, pyjson.O("step", string(apiv3.ReconnectStepFailed),
-					"message", "failed to send code to login ("+err.Error()+")"))
+				msg := "failed to send code to login (" + err.Error() + ")"
+				_ = c.reportReconnection(id, reconnectStepBody{Step: string(apiv3.ReconnectStepFailed), Message: &msg})
 				abandon("code not sent")
 			}
 		case apiv3.ReconnectStepLink, apiv3.ReconnectStepVerification:
 			if en == nil {
-				_ = c.reportReconnection(id, pyjson.O("step", string(apiv3.ReconnectStepFailed),
-					"message", "login is no longer running on this machine: restart reconnection"))
+				msg := "login is no longer running on this machine: restart reconnection"
+				_ = c.reportReconnection(id, reconnectStepBody{Step: string(apiv3.ReconnectStepFailed), Message: &msg})
 			}
 		case apiv3.ReconnectStepDone, apiv3.ReconnectStepFailed:
 			// The outcome is reported (by us): the login is over.
@@ -201,20 +217,23 @@ func (c *Connector) ReconnectionLoop() {
 func (c *Connector) startReconnection(id, tool string) *loginRunning {
 	rc := c.reconnectableTool(tool)
 	if rc == nil {
-		_ = c.reportReconnection(id, pyjson.O("step", string(apiv3.ReconnectStepFailed),
-			"message", "connector does not know how to reconnect this tool"))
+		msg := "connector does not know how to reconnect this tool"
+		_ = c.reportReconnection(id, reconnectStepBody{Step: string(apiv3.ReconnectStepFailed), Message: &msg})
 		return nil
 	}
 	c.Journal("reconnect " + tool + ": login started at owner's request")
 	login, err := rc.Reconnect()
 	if err != nil {
 		c.Journal("reconnect " + tool + ": " + err.Error())
-		_ = c.reportReconnection(id, pyjson.O("step", string(apiv3.ReconnectStepFailed), "message", err.Error()))
+		msg := err.Error()
+		_ = c.reportReconnection(id, reconnectStepBody{Step: string(apiv3.ReconnectStepFailed), Message: &msg})
 		return nil
 	}
-	body := pyjson.O("step", string(apiv3.ReconnectStepLink), "url", login.Link(), "awaiting_code", login.AwaitsCode())
-	if cu := login.UserCode(); cu != "" {
-		body.Set("user_code", cu)
+	body := reconnectStepBody{
+		Step:         string(apiv3.ReconnectStepLink),
+		URL:          login.Link(),
+		AwaitingCode: ptrBool(login.AwaitsCode()),
+		UserCode:     login.UserCode(),
 	}
 	if err := c.reportReconnection(id, body); err != nil {
 		login.Abandon()
@@ -232,9 +251,11 @@ func (c *Connector) startReconnection(id, tool string) *loginRunning {
 		}
 		// A flow cancelled or expired in the meantime: the refusal is
 		// expected.
-		if err := c.reportReconnection(id, pyjson.O("step", string(step), "message", outcome.Message)); err != nil && !finalRefusal(err) {
+		msg := outcome.Message
+		stepBody := reconnectStepBody{Step: string(step), Message: &msg}
+		if err := c.reportReconnection(id, stepBody); err != nil && !finalRefusal(err) {
 			time.Sleep(2 * time.Second)
-			_ = c.reportReconnection(id, pyjson.O("step", string(step), "message", outcome.Message))
+			_ = c.reportReconnection(id, stepBody)
 		}
 	}()
 	return &loginRunning{id: id, tool: tool, login: login}

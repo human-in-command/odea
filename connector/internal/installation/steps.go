@@ -237,7 +237,7 @@ func (in *installation) verify(retained map[string]bool, av *Progress) {
 }
 
 // toolSignal: the service's view of the tools (signal `outils`).
-func toolSignal(m contract.Machine, socket string) ([]any, error) {
+func toolSignal(m contract.Machine, socket string) ([]connector.ToolView, error) {
 	g, err := grammar.Embedded()
 	if err != nil {
 		return nil, err
@@ -250,7 +250,7 @@ func toolSignal(m contract.Machine, socket string) ([]any, error) {
 	if _, ok := rep["tools"]; !ok {
 		return nil, fmt.Errorf("connector version does not support the tools signal")
 	}
-	return connector.ViewFromResponse(rep["tools"]), nil
+	return connector.ToolsFromResponse(rep["tools"]), nil
 }
 
 // setUpFolder: ~/.odea (0700) and its subfolders; the binary in place if
