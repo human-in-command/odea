@@ -21,10 +21,12 @@ type OverviewMachineRow struct {
 
 // MachineInventoryChoiceRow is one inventory_choices decision for a machine.
 type MachineInventoryChoiceRow struct {
-	MachineID int64
-	Kind      string
-	Key       string
-	State     string
+	MachineID     int64
+	Kind          string
+	Key           string
+	State         string
+	RequestedAt   *time.Time
+	RequestedName *string
 }
 
 // MachineIgnoredRepoRow is one ignored repository key for a machine.

@@ -158,6 +158,7 @@ func (r *UIRepo) ListUIMachineChoices(ctx context.Context, ownerUserID int64) ([
 		FROM inventory_choices ic
 		JOIN machines m ON m.id = ic.machine_id
 		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
+		  AND ic.state IN ('confirmed', 'excluded')
 		ORDER BY m.name ASC, ic.kind ASC, ic.key ASC
 	`, ownerUserID)
 	if err != nil {

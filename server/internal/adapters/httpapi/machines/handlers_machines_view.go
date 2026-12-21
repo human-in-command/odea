@@ -162,14 +162,21 @@ func buildMachineInstallationsAndRepos(
 	}
 	// Include repositories present in inventory_choices even if not currently declared.
 	if mc := idx.choicesByMachine[machineID]; mc != nil {
-		for key := range mc["repository"] {
-			if _, exists := res.reposByKey[key]; !exists {
+		for key, st := range mc["repository"] {
+			reqName := idx.repoRequestedName(machineID, key)
+			if acc, exists := res.reposByKey[key]; !exists {
+				name := httpx.RepoBaseName(key)
+				if reqName != "" {
+					name = reqName
+				}
 				res.reposByKey[key] = &overviewRepoAccum{
 					key:   key,
 					path:  key,
-					name:  httpx.RepoBaseName(key),
+					name:  name,
 					tools: make(map[string]bool),
 				}
+			} else if st == "detected" && reqName != "" {
+				acc.name = reqName
 			}
 		}
 	}
@@ -284,12 +291,13 @@ func (h *Handler) buildMachineRepositories(
 		}
 		tList := sortedMapKeys(acc.tools)
 		st := idx.chosenState(machineID, "repository", key)
+		hasExplicitDetected := idx.hasExplicitDetectedRepoChoice(machineID, key)
 		underRoot := findTrustedRootForRepo(key, trustedRootsMap)
-		checked := st == "confirmed" || (st != "excluded" && underRoot != nil)
+		checked := st == "confirmed" || (!hasExplicitDetected && st != "excluded" && underRoot != nil)
 		declared := len(tList) > 0
 		ignored := idx.ignoredByMachine[machineID][key]
 		missing := st == "confirmed" && !declared
-		if declared && !checked && !ignored {
+		if (declared || hasExplicitDetected) && !checked && !ignored {
 			reposToCheck++
 		}
 		if missing {

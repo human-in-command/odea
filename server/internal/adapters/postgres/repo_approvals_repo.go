@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -194,7 +195,7 @@ func (r *MachineRepo) ListInventoryChoicesForMachines(ctx context.Context, machi
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT machine_id, kind, key, state, decided_at
+		SELECT machine_id, kind, key, state, decided_at, requested_at, requested_name
 		FROM inventory_choices
 		WHERE machine_id = ANY($1::bigint[])
 		ORDER BY decided_at, id
@@ -207,7 +208,7 @@ func (r *MachineRepo) ListInventoryChoicesForMachines(ctx context.Context, machi
 	var out []machinesports.RepoApprovalInventoryChoiceRow
 	for rows.Next() {
 		var row machinesports.RepoApprovalInventoryChoiceRow
-		if err := rows.Scan(&row.MachineID, &row.Kind, &row.Key, &row.State, &row.DecidedAt); err != nil {
+		if err := rows.Scan(&row.MachineID, &row.Kind, &row.Key, &row.State, &row.DecidedAt, &row.RequestedAt, &row.RequestedName); err != nil {
 			return nil, fmt.Errorf("scan inventory choice for approval: %w", err)
 		}
 		out = append(out, row)
@@ -277,4 +278,96 @@ func (r *MachineRepo) ListInstallationsCapsForMachines(ctx context.Context, mach
 		return nil, fmt.Errorf("iterate installation caps for approval: %w", err)
 	}
 	return out, nil
+}
+
+// IsLiaisonSession reports whether sessionID is bound to an availability as a liaison session.
+func (r *MachineRepo) IsLiaisonSession(ctx context.Context, sessionID int64) (bool, error) {
+	if sessionID <= 0 {
+		return false, nil
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	var exists bool
+	if err := q.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM availabilities WHERE liaison_session_id = $1
+		)
+	`, sessionID).Scan(&exists); err != nil {
+		return false, fmt.Errorf("check liaison session %d: %w", sessionID, err)
+	}
+	return exists, nil
+}
+
+// FindMachineByOwnerAndNameForProposal loads an owned machine (including retired_at) by name.
+func (r *MachineRepo) FindMachineByOwnerAndNameForProposal(ctx context.Context, ownerUserID int64, machineName string) (machinesports.ProposalMachineTarget, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	var target machinesports.ProposalMachineTarget
+	err := q.QueryRow(ctx, `
+		SELECT id, name, owner_user_id, kind, is_operator, is_interface, retired_at
+		FROM machines
+		WHERE owner_user_id = $1 AND name = $2
+	`, ownerUserID, machineName).Scan(
+		&target.MachineID, &target.MachineName, &target.OwnerUserID,
+		&target.Kind, &target.IsOperator, &target.IsInterface, &target.RetiredAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return machinesports.ProposalMachineTarget{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return machinesports.ProposalMachineTarget{}, fmt.Errorf("find machine for proposal: %w", err)
+	}
+	return target, nil
+}
+
+// UpsertProposedRepositoryChoice records a pending repository proposal ('detected')
+// without overwriting an existing 'confirmed' or 'excluded' choice, and clears
+// any matching ignored_repositories row in the same transaction.
+func (r *MachineRepo) UpsertProposedRepositoryChoice(
+	ctx context.Context,
+	machineID int64,
+	canonicalKey string,
+	requestedName *string,
+	now time.Time,
+	decidedBy string,
+) (machinesports.ProposedRepoUpsertResult, error) {
+	var res machinesports.ProposedRepoUpsertResult
+	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		var reqNameParam any
+		if requestedName != nil && *requestedName != "" {
+			reqNameParam = *requestedName
+		}
+		err := q.QueryRow(txCtx, `
+			INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by, requested_at, requested_name)
+			VALUES ($1, 'repository', $2, 'detected', $3, $4, $3, $5)
+			ON CONFLICT (machine_id, kind, key) DO UPDATE
+			SET state = 'detected',
+			    decided_at = EXCLUDED.decided_at,
+			    decided_by = EXCLUDED.decided_by,
+			    requested_at = EXCLUDED.requested_at,
+			    requested_name = COALESCE(EXCLUDED.requested_name, inventory_choices.requested_name)
+			WHERE inventory_choices.state = 'detected'
+			RETURNING state, requested_at, requested_name
+		`, machineID, canonicalKey, now, decidedBy, reqNameParam).Scan(&res.State, &res.RequestedAt, &res.RequestedName)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = q.QueryRow(txCtx, `
+				SELECT state, requested_at, requested_name
+				FROM inventory_choices
+				WHERE machine_id = $1 AND kind = 'repository' AND key = $2
+			`, machineID, canonicalKey).Scan(&res.State, &res.RequestedAt, &res.RequestedName)
+			if err != nil {
+				return fmt.Errorf("reload conflicted repository choice: %w", err)
+			}
+			res.Updated = false
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("upsert proposed repository choice: %w", err)
+		}
+		res.Updated = true
+		return deleteIgnoredRepositorySpellings(txCtx, q, machineID, canonicalKey)
+	})
+	if err != nil {
+		return machinesports.ProposedRepoUpsertResult{}, err
+	}
+	return res, nil
 }

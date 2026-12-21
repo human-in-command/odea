@@ -15,9 +15,15 @@ import (
 	machinesports "odea/server/internal/ports/machines"
 )
 
+type repoOverviewChoiceMeta struct {
+	explicitDetected bool
+	requestedName    string
+}
+
 type machinesOverviewIndexes struct {
 	machineIDByName           map[string]int64
 	choicesByMachine          map[int64]map[string]map[string]string
+	repoMetaByMachine         map[int64]map[string]repoOverviewChoiceMeta
 	ignoredByMachine          map[int64]map[string]bool
 	accountIDsByMachine       map[string][]int64
 	detectedAccountsByMachine map[string]int
@@ -33,6 +39,20 @@ func (idx *machinesOverviewIndexes) chosenState(machineID int64, kind, key strin
 		}
 	}
 	return "detected"
+}
+
+func (idx *machinesOverviewIndexes) hasExplicitDetectedRepoChoice(machineID int64, key string) bool {
+	if rm := idx.repoMetaByMachine[machineID]; rm != nil {
+		return rm[httpx.ChoiceIndexKey("repository", key)].explicitDetected
+	}
+	return false
+}
+
+func (idx *machinesOverviewIndexes) repoRequestedName(machineID int64, key string) string {
+	if rm := idx.repoMetaByMachine[machineID]; rm != nil {
+		return rm[httpx.ChoiceIndexKey("repository", key)].requestedName
+	}
+	return ""
 }
 
 func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
@@ -88,6 +108,7 @@ func buildOverviewMachineIndexes(snap machinesapp.MachinesOverviewSnapshot) *mac
 	idx := &machinesOverviewIndexes{
 		machineIDByName:           make(map[string]int64, len(snap.Machines)),
 		choicesByMachine:          make(map[int64]map[string]map[string]string),
+		repoMetaByMachine:         make(map[int64]map[string]repoOverviewChoiceMeta),
 		ignoredByMachine:          make(map[int64]map[string]bool),
 		accountIDsByMachine:       make(map[string][]int64),
 		detectedAccountsByMachine: make(map[string]int),
@@ -107,7 +128,21 @@ func buildOverviewMachineIndexes(snap machinesapp.MachinesOverviewSnapshot) *mac
 		}
 		// Path kinds are indexed by their RepoPathKey: two spellings of one
 		// Windows folder are one row, the latest decision wins (ORDER BY).
-		idx.choicesByMachine[c.MachineID][nk][httpx.ChoiceIndexKey(nk, c.Key)] = ns
+		ck := httpx.ChoiceIndexKey(nk, c.Key)
+		idx.choicesByMachine[c.MachineID][nk][ck] = ns
+		if nk == "repository" {
+			if idx.repoMetaByMachine[c.MachineID] == nil {
+				idx.repoMetaByMachine[c.MachineID] = make(map[string]repoOverviewChoiceMeta)
+			}
+			var reqName string
+			if c.RequestedName != nil {
+				reqName = strings.TrimSpace(*c.RequestedName)
+			}
+			idx.repoMetaByMachine[c.MachineID][ck] = repoOverviewChoiceMeta{
+				explicitDetected: ns == "detected",
+				requestedName:    reqName,
+			}
+		}
 	}
 	for _, ig := range snap.IgnoredRepos {
 		if idx.ignoredByMachine[ig.MachineID] == nil {

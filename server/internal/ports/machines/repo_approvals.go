@@ -27,17 +27,39 @@ type OwnedMachineNameRow struct {
 	Name string
 }
 
-// RepoApprovalInventoryChoiceRow is an inventory_choices row including its decision timestamp.
+// RepoApprovalInventoryChoiceRow is an inventory_choices row including its decision and request metadata.
 type RepoApprovalInventoryChoiceRow struct {
-	MachineID int64
-	Kind      string
-	Key       string
-	State     string
-	DecidedAt time.Time
+	MachineID     int64
+	Kind          string
+	Key           string
+	State         string
+	DecidedAt     time.Time
+	RequestedAt   *time.Time
+	RequestedName *string
+}
+
+// ProposalMachineTarget holds a machine lookup result for repository proposal validation.
+type ProposalMachineTarget struct {
+	MachineID   int64
+	MachineName string
+	OwnerUserID int64
+	Kind        string
+	IsOperator  bool
+	IsInterface bool
+	RetiredAt   *time.Time
+}
+
+// ProposedRepoUpsertResult describes the persisted state after proposing a repository.
+type ProposedRepoUpsertResult struct {
+	Updated       bool
+	State         string
+	RequestedAt   *time.Time
+	RequestedName *string
 }
 
 // RepoApprovals manages machine, installation, and inventory queries
-// required to record repository approval refusals and list unapproved repositories.
+// required to record repository approval refusals, handle repository proposals,
+// and list unapproved repositories.
 type RepoApprovals interface {
 	GetMachineOwnerUserID(ctx context.Context, machineID int64) (int64, error)
 	FindActiveMachineForApproval(ctx context.Context, ownerUserID int64, machineName string, fallbackMachineID int64) (MachineOwnerTarget, error)
@@ -49,4 +71,7 @@ type RepoApprovals interface {
 	ListInventoryChoicesForMachines(ctx context.Context, machineIDs []int64) ([]RepoApprovalInventoryChoiceRow, error)
 	ListIgnoredReposForMachines(ctx context.Context, machineIDs []int64) ([]MachineIgnoredRepoRow, error)
 	ListInstallationsCapsForMachines(ctx context.Context, machineIDs []int64) ([]MachineInstallationCapsRow, error)
+	IsLiaisonSession(ctx context.Context, sessionID int64) (bool, error)
+	FindMachineByOwnerAndNameForProposal(ctx context.Context, ownerUserID int64, machineName string) (ProposalMachineTarget, error)
+	UpsertProposedRepositoryChoice(ctx context.Context, machineID int64, canonicalKey string, requestedName *string, now time.Time, decidedBy string) (ProposedRepoUpsertResult, error)
 }

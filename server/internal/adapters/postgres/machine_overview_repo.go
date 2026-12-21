@@ -46,7 +46,7 @@ func (r *MachineRepo) ListMachineInventoryChoices(ctx context.Context, machineID
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT machine_id, kind, key, state
+		SELECT machine_id, kind, key, state, requested_at, requested_name
 		FROM inventory_choices
 		WHERE machine_id = ANY($1::bigint[])
 		ORDER BY decided_at, id
@@ -59,7 +59,7 @@ func (r *MachineRepo) ListMachineInventoryChoices(ctx context.Context, machineID
 	var out []machinesports.MachineInventoryChoiceRow
 	for rows.Next() {
 		var row machinesports.MachineInventoryChoiceRow
-		if err := rows.Scan(&row.MachineID, &row.Kind, &row.Key, &row.State); err != nil {
+		if err := rows.Scan(&row.MachineID, &row.Kind, &row.Key, &row.State, &row.RequestedAt, &row.RequestedName); err != nil {
 			return nil, fmt.Errorf("scan machine inventory choice: %w", err)
 		}
 		out = append(out, row)

@@ -155,13 +155,13 @@ func (r *UIRepo) SetIgnoredRepository(ctx context.Context, machineID int64, key 
 		}
 		return nil
 	}
-	return r.deleteIgnoredRepositorySpellings(ctx, machineID, key)
+	return deleteIgnoredRepositorySpellings(ctx, r.q(ctx), machineID, key)
 }
 
 // deleteIgnoredRepositorySpellings removes every spelling of the same folder
 // (rows written before keys were canonical, e.g. `C:/Users/x` next to `c:\users\x`).
-func (r *UIRepo) deleteIgnoredRepositorySpellings(ctx context.Context, machineID int64, key string) error {
-	rows, err := r.q(ctx).Query(ctx, `SELECT key FROM ignored_repositories WHERE machine_id = $1`, machineID)
+func deleteIgnoredRepositorySpellings(ctx context.Context, q Querier, machineID int64, key string) error {
+	rows, err := q.Query(ctx, `SELECT key FROM ignored_repositories WHERE machine_id = $1`, machineID)
 	if err != nil {
 		return fmt.Errorf("list ignored repositories for machine %d: %w", machineID, err)
 	}
@@ -182,7 +182,7 @@ func (r *UIRepo) deleteIgnoredRepositorySpellings(ctx context.Context, machineID
 	if len(victims) == 0 {
 		return nil
 	}
-	if _, err := r.q(ctx).Exec(ctx, `DELETE FROM ignored_repositories WHERE machine_id = $1 AND key = ANY($2::text[])`, machineID, victims); err != nil {
+	if _, err := q.Exec(ctx, `DELETE FROM ignored_repositories WHERE machine_id = $1 AND key = ANY($2::text[])`, machineID, victims); err != nil {
 		return fmt.Errorf("delete ignored repositories for machine %d: %w", machineID, err)
 	}
 	return nil

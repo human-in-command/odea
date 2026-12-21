@@ -63,10 +63,11 @@ func Register(mux *http.ServeMux, deps Deps) *Handler {
 	mux.HandleFunc("POST /api/v3/enroll/installation/verify", h.handleVerifyEnrollInstallation)
 	mux.HandleFunc("POST /api/v3/connector/revoke", h.handleConnectorRevoke)
 
-	// Machines views
+	// Machines views and repository proposals
 	mux.HandleFunc("GET /api/v3/machines", h.handleMachinesParity)
 	mux.HandleFunc("GET /api/v3/ui/machines", h.handleListUIMachines)
 	mux.HandleFunc("GET /api/v3/admin/machines", h.handleListAdminMachines)
+	mux.HandleFunc("POST /api/v3/projects/propose", h.handleProposeRepository)
 
 	return h
 }

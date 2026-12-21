@@ -3968,6 +3968,12 @@ export interface DomainRepoMachineSummary {
   online: boolean;
 }
 
+/** Go: odea/server/internal/domain.RepoProposalState */
+export type DomainRepoProposalState = 'confirmed' | 'detected';
+
+/** Go: odea/server/internal/domain.RepoProposalStatus */
+export type DomainRepoProposalStatus = 'already_confirmed' | 'pending';
+
 /** Go: odea/server/internal/domain.RepositoryAlertKind */
 export type DomainRepositoryAlertKind = 'conflicting_edits' | 'dispute_unanswered' | 'human_version_modified';
 
@@ -5199,6 +5205,18 @@ export interface MachinesOverviewToolAccountJSON {
   attached: MachinesOverviewAliasJSON[] | null;
   quotas: MachinesOverviewQuotaJSON[] | null;
   declaration: Record<string, Untyped> | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/machines.proposeRepositoryResponseJSON */
+export interface MachinesProposeRepositoryResponseJSON {
+  status: DomainRepoProposalStatus;
+  machine_id: number;
+  machine: string;
+  key: string;
+  path: string;
+  name: string;
+  state: DomainRepoProposalState;
+  requested_at: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/machines.toolAccountMachineEntryJSON */
@@ -9524,6 +9542,7 @@ export interface Routes {
   'POST /api/v3/gateway/messages': ContentGatewayMessagePostedJSON;
   'POST /api/v3/projects': ProjectViewJSON;
   'POST /api/v3/projects/drifts': PushDriftsPayload;
+  'POST /api/v3/projects/propose': MachinesProposeRepositoryResponseJSON;
   'POST /api/v3/projects/same': DeclareSamePayload;
   'POST /api/v3/projects/{repo_id}/dispute': ProjectViewJSON;
   'POST /api/v3/projects/{repo_id}/sheet/check': CheckSheetPayload;

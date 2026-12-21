@@ -225,12 +225,16 @@ func (s *Service) ListUnapprovedRepositories(
 	candidates := make(map[StaleRefusedRepoKey]*repoCandidateAcc)
 	mergeInstallationRepoCandidates(candidates, machineNames, inv.toolState, installs)
 	for _, dc := range inv.detectedChoices {
-		ts := dc.decidedAt
-		upsertRepoCandidate(candidates, machineNames, dc.machineID, dc.key, dc.key, repoApprovalBaseName(dc.key), "", &ts)
+		overrideName := dc.requestedName != ""
+		name := dc.requestedName
+		if name == "" {
+			name = repoApprovalBaseName(dc.key)
+		}
+		upsertRepoCandidate(candidates, machineNames, dc.machineID, dc.key, dc.key, name, "", dc.requestedAt, overrideName)
 	}
 	for _, rec := range inMemoryRefused {
 		ts := rec.RequestedAt
-		upsertRepoCandidate(candidates, machineNames, rec.MachineID, rec.Key, rec.Path, rec.Name, rec.Tool, &ts)
+		upsertRepoCandidate(candidates, machineNames, rec.MachineID, rec.Key, rec.Path, rec.Name, rec.Tool, &ts, false)
 	}
 
 	filtered, stale := filterUnapprovedRepoCandidates(candidates, inv.repoState, inv.trustedRoots, ignoredRepos)
@@ -244,9 +248,10 @@ func (s *Service) ListUnapprovedRepositories(
 }
 
 type detectedRepoChoice struct {
-	machineID int64
-	key       string
-	decidedAt time.Time
+	machineID     int64
+	key           string
+	requestedAt   *time.Time
+	requestedName string
 }
 
 type classifiedInventoryChoices struct {
@@ -281,10 +286,15 @@ func classifyMachineInventoryChoices(rows []machinesports.RepoApprovalInventoryC
 			}
 			out.repoState[r.MachineID][ck] = st
 			if st == "detected" {
+				var reqName string
+				if r.RequestedName != nil {
+					reqName = strings.TrimSpace(*r.RequestedName)
+				}
 				out.detectedChoices = append(out.detectedChoices, detectedRepoChoice{
-					machineID: r.MachineID,
-					key:       ck,
-					decidedAt: r.DecidedAt.UTC(),
+					machineID:     r.MachineID,
+					key:           ck,
+					requestedAt:   r.RequestedAt,
+					requestedName: reqName,
 				})
 			}
 		case "trusted_root":
@@ -326,6 +336,7 @@ func upsertRepoCandidate(
 	mid int64,
 	key, rawPath, name, tool string,
 	reqAt *time.Time,
+	overrideName bool,
 ) {
 	mName := machineNames[mid]
 	if key == "" || mName == "" {
@@ -352,8 +363,8 @@ func upsertRepoCandidate(
 		}
 		candidates[k] = c
 	} else {
-		if c.name == "" && strings.TrimSpace(name) != "" {
-			c.name = strings.TrimSpace(name)
+		if trimmed := strings.TrimSpace(name); trimmed != "" && (overrideName || c.name == "") {
+			c.name = trimmed
 		}
 		if c.path == "" && strings.TrimSpace(rawPath) != "" {
 			c.path = strings.TrimSpace(rawPath)
@@ -394,7 +405,7 @@ func mergeInstallationRepoCandidates(
 				t := ts
 				reqAt = &t
 			}
-			upsertRepoCandidate(candidates, machineNames, inst.MachineID, ck, repo.Path, repo.Name, inst.Tool, reqAt)
+			upsertRepoCandidate(candidates, machineNames, inst.MachineID, ck, repo.Path, repo.Name, inst.Tool, reqAt, false)
 		}
 	}
 }
@@ -476,6 +487,10 @@ func filterUnapprovedRepoCandidates(
 	return filtered, stale
 }
 
+func isRepoIgnored(c *repoCandidateAcc, ignoredRepos map[int64]map[string]bool) bool {
+	return ignoredRepos[c.machineID] != nil && (ignoredRepos[c.machineID][c.key] || ignoredRepos[c.machineID][c.path])
+}
+
 func isRepoExcludedOrCovered(
 	c *repoCandidateAcc,
 	repoState map[int64]map[string]string,
@@ -487,16 +502,16 @@ func isRepoExcludedOrCovered(
 		if st == "confirmed" || st == "excluded" {
 			return true
 		}
+		if st == "detected" && c.requestedAt != nil && !c.requestedAt.IsZero() {
+			return isRepoIgnored(c, ignoredRepos)
+		}
 	}
 	for _, root := range trustedRoots[c.machineID] {
 		if domain.PathUnderRoot(c.key, root) {
 			return true
 		}
 	}
-	if ignoredRepos[c.machineID] != nil && (ignoredRepos[c.machineID][c.key] || ignoredRepos[c.machineID][c.path]) {
-		return true
-	}
-	return false
+	return isRepoIgnored(c, ignoredRepos)
 }
 
 func sortUnapprovedRepoCandidates(filtered []*repoCandidateAcc) {
