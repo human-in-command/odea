@@ -14,6 +14,7 @@ import (
 
 var (
 	_ uiports.UIQuestionsRepository      = (*UIRepo)(nil)
+	_ uiports.UIAnnouncementsRepository  = (*UIRepo)(nil)
 	_ uiports.QuestionReminderRepository = (*UIRepo)(nil)
 )
 

@@ -12,7 +12,11 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIOrgAdminRepository = (*UIRepo)(nil)
+var (
+	_ uiports.UIOrgAdminRepository            = (*UIRepo)(nil)
+	_ uiports.UIOrgInvitationsAdminRepository = (*UIRepo)(nil)
+	_ uiports.UIOrgTeamsAdminRepository       = (*UIRepo)(nil)
+)
 
 // GetOrgRights loads organization existence/metadata and the user's platform admin and org role flags.
 func (r *UIRepo) GetOrgRights(ctx context.Context, userID, orgID int64) (uiports.UIOrgRights, error) {

@@ -26,7 +26,11 @@ type stubUIThreadSettingsRepo struct {
 	rejectLine    string
 }
 
-var _ uiports.UIThreadSettingsRepository = (*stubUIThreadSettingsRepo)(nil)
+var (
+	_ uiports.UIThreadSettingsRepository    = (*stubUIThreadSettingsRepo)(nil)
+	_ uiports.UIRepoColorsRepository        = (*stubUIThreadSettingsRepo)(nil)
+	_ uiports.UIJoinRequestsWriteRepository = (*stubUIThreadSettingsRepo)(nil)
+)
 
 func (s *stubUIThreadSettingsRepo) PinThread(context.Context, int64, int64, time.Time) (bool, error) {
 	return false, nil
@@ -73,7 +77,7 @@ func TestSetThreadPinMarkValidation(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 14, 6, 0, 0, 0, time.UTC)
 	repo := &stubUIThreadSettingsRepo{}
-	svc := NewService(Stores{ThreadSettings: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ThreadSettings: repo, RepoColors: repo, JoinRequestsWrite: repo}, ports.NewFakeClock(now), "test")
 	alice := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "alice"}
 
 	note := "waiting   for   review"
@@ -100,7 +104,7 @@ func TestSetThreadAccessAndOpenToTeam(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 14, 6, 0, 0, 0, time.UTC)
 	repo := &stubUIThreadSettingsRepo{}
-	svc := NewService(Stores{ThreadSettings: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ThreadSettings: repo, RepoColors: repo, JoinRequestsWrite: repo}, ports.NewFakeClock(now), "test")
 	alice := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "alice"}
 
 	_, err := svc.SetThreadAccess(context.Background(), alice, 10, "open", "personal", "invitation", "invalid")
@@ -140,7 +144,7 @@ func TestSetNetworkColorAndJoinRequests(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 14, 6, 0, 0, 0, time.UTC)
 	repo := &stubUIThreadSettingsRepo{}
-	svc := NewService(Stores{ThreadSettings: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ThreadSettings: repo, RepoColors: repo, JoinRequestsWrite: repo}, ports.NewFakeClock(now), "test")
 	alice := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 
 	_, err := svc.SetNetworkColor(context.Background(), alice, " ", intPtr(1), nil)

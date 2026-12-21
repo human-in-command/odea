@@ -13,7 +13,11 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIThreadSettingsRepository = (*UIRepo)(nil)
+var (
+	_ uiports.UIThreadSettingsRepository    = (*UIRepo)(nil)
+	_ uiports.UIRepoColorsRepository        = (*UIRepo)(nil)
+	_ uiports.UIJoinRequestsWriteRepository = (*UIRepo)(nil)
+)
 
 func (r *UIRepo) PinThread(ctx context.Context, userID, threadID int64, now time.Time) (bool, error) {
 	var existed bool

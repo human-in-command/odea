@@ -73,13 +73,16 @@ type UIPeopleOtherOrgRow struct {
 	TeamCount   int64
 }
 
-// UIPeopleRepository loads organizations, members, teams, invitations, and
-// former accounts for GET /api/v3/ui/people.
+// UIPeopleRepository loads organizations, members, and teams for GET /api/v3/ui/people.
 type UIPeopleRepository interface {
 	ListMyPeopleOrgs(ctx context.Context, userID int64) ([]UIPeopleOrgSummary, error)
 	ListOrgMembers(ctx context.Context, orgID int64) ([]UIPeopleMemberRow, error)
 	ListOrgTeams(ctx context.Context, orgID int64) ([]UIPeopleTeamRow, error)
 	ListOrgTeamMembers(ctx context.Context, orgID int64) ([]UIPeopleTeamMemberRow, error)
+}
+
+// UIPeopleAdminRepository loads manager-only invitations, former accounts, and admin org summaries.
+type UIPeopleAdminRepository interface {
 	ListOrgInvitations(ctx context.Context, orgID int64) ([]UIPeopleInvitationRow, error)
 	ListOrgFormerMembers(ctx context.Context, orgID int64) ([]UIPeopleFormerRow, error)
 	ListAllOrgsSummary(ctx context.Context) ([]UIPeopleOtherOrgRow, error)

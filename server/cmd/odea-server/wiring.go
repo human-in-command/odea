@@ -196,49 +196,6 @@ type stores struct {
 	secretKeys domain.SecretKeyRing
 }
 
-func newUIService(clk ports.Clock, repos repositories) *uiapp.Service {
-	return uiapp.NewService(uiapp.Stores{
-		Views:               repos.ui,
-		TeamContexts:        repos.ui,
-		ToolAccountActions:  repos.ui,
-		MachineActions:      repos.ui,
-		Operations:          repos.ui,
-		ThreadSettings:      repos.ui,
-		Launch:              repos.ui,
-		Erase:               repos.ui,
-		Invitations:         repos.ui,
-		OrgAdmin:            repos.ui,
-		OrgMembers:          repos.ui,
-		AvailabilitiesRead:  repos.ui,
-		AvailabilitiesWrite: repos.ui,
-		Questions:           repos.ui,
-		QuestionReminders:   repos.ui,
-		ThreadAdmin:         repos.ui,
-		MessageThread:       repos.ui,
-		ForgeAliases:        repos.ui,
-		DataMarks:           repos.ui,
-		Boot:                repos.ui,
-		Actions:             repos.ui,
-		Events:              repos.ui,
-		Presets:             repos.ui,
-		Account:             repos.ui,
-		People:              repos.ui,
-		Machines:            repos.ui,
-		AutoHandoff:         repos.ui,
-		Quotas:              repos.ui,
-		Recent:              repos.ui,
-		ForYouSections:      repos.ui,
-		ForYouThreads:       repos.ui,
-		OverviewSessions:    repos.ui,
-		OverviewThreads:     repos.ui,
-		OverviewSharing:     repos.ui,
-		Browse:              repos.ui,
-		Visibility:          repos.ui,
-		ProjectIndex:        repos.ui,
-		ThreadContext:       repos.ui,
-	}, clk, ServerVersion)
-}
-
 func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos repositories, st stores) services {
 	authSvc := authapp.NewService(repos.txMgr, authapp.Stores{
 		Users:          repos.auth,

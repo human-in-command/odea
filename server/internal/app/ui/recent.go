@@ -80,7 +80,7 @@ func (s *Service) ListRecentDeliveries(ctx context.Context, userID int64, since 
 
 // ListOpenNonHumanSessionIDs returns open non-human session IDs owned by userID in ascending ID order.
 func (s *Service) ListOpenNonHumanSessionIDs(ctx context.Context, userID int64) ([]int64, error) {
-	return s.stores.Recent.ListOpenNonHumanSessionIDs(ctx, userID)
+	return s.stores.PresenceActivity.ListOpenNonHumanSessionIDs(ctx, userID)
 }
 
 // ListPersistedUserActivity returns the latest persisted login or human message timestamp per user ID.
@@ -88,7 +88,7 @@ func (s *Service) ListPersistedUserActivity(ctx context.Context, userIDs []int64
 	if len(userIDs) == 0 {
 		return map[int64]time.Time{}, nil
 	}
-	return s.stores.Recent.ListPersistedUserActivity(ctx, userIDs)
+	return s.stores.PresenceActivity.ListPersistedUserActivity(ctx, userIDs)
 }
 
 // ListLastHumanMessages returns the latest non-system human message timestamp per user ID,
@@ -97,5 +97,5 @@ func (s *Service) ListLastHumanMessages(ctx context.Context, viewerUserID int64,
 	if len(userIDs) == 0 {
 		return map[int64]time.Time{}, nil
 	}
-	return s.stores.Recent.ListLastHumanMessages(ctx, viewerUserID, userIDs, threadID)
+	return s.stores.PresenceActivity.ListLastHumanMessages(ctx, viewerUserID, userIDs, threadID)
 }

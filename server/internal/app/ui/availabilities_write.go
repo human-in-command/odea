@@ -86,7 +86,7 @@ func (s *Service) CreateAvailability(ctx context.Context, in CreateAvailabilityI
 	if err != nil {
 		return CreateAvailabilityResult{}, err
 	}
-	membership, err := s.stores.AvailabilitiesRead.GetTeamMembershipForAgents(ctx, in.TeamID, in.ActorUserID)
+	membership, err := s.stores.TeamAgents.GetTeamMembershipForAgents(ctx, in.TeamID, in.ActorUserID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return CreateAvailabilityResult{}, domain.NotFound(apiv3.CodeUnknownTeam, "Team not found or not accessible.", "You must be a member of the team.")
@@ -181,7 +181,7 @@ func (s *Service) RevokeAvailability(ctx context.Context, actorUserID, availabil
 // SetMachineLaunchesElsewhere updates whether agents of machineID may launch sessions on other owned machines.
 func (s *Service) SetMachineLaunchesElsewhere(ctx context.Context, actorUserID, machineID int64, allow bool) error {
 	now := s.clock.Now().UTC()
-	updated, err := s.stores.AvailabilitiesWrite.SetMachineLaunchesElsewhereTx(ctx, actorUserID, machineID, allow, now)
+	updated, err := s.stores.MachineLaunchScope.SetMachineLaunchesElsewhereTx(ctx, actorUserID, machineID, allow, now)
 	if err != nil {
 		return err
 	}
@@ -316,13 +316,13 @@ func (s *Service) resolveOwnedAgentForAvailability(ctx context.Context, userID i
 		err error
 	)
 	if id, parseErr := strconv.ParseInt(ref, 10, 64); parseErr == nil && id > 0 {
-		row, err = s.stores.AvailabilitiesWrite.ResolveOwnedAgentByID(ctx, userID, id)
+		row, err = s.stores.AvailabilityLiaison.ResolveOwnedAgentByID(ctx, userID, id)
 	} else {
 		name, mach, ok := strings.Cut(ref, "@")
 		if !ok || strings.TrimSpace(name) == "" || strings.TrimSpace(mach) == "" {
 			return uiports.UIOwnedAgentRow{}, domain.NotFound(apiv3.CodeUnknownAgent, fmt.Sprintf("Unknown agent %q.", ref), "Use one of your own agents as name@machine or by ID.")
 		}
-		row, err = s.stores.AvailabilitiesWrite.ResolveOwnedAgentByHandle(ctx, userID, strings.TrimSpace(name), strings.TrimSpace(mach))
+		row, err = s.stores.AvailabilityLiaison.ResolveOwnedAgentByHandle(ctx, userID, strings.TrimSpace(name), strings.TrimSpace(mach))
 	}
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -338,7 +338,7 @@ func (s *Service) resolveDesignatedLiaisonSession(ctx context.Context, agentID i
 	if ref == "" {
 		return 0, domain.NotFound(apiv3.CodeUnknownSession, "Session reference is required when designating a liaison.", "Provide an open session ID, code, or role.")
 	}
-	sessions, err := s.stores.AvailabilitiesWrite.ListOpenSessionsForAgent(ctx, agentID)
+	sessions, err := s.stores.AvailabilityLiaison.ListOpenSessionsForAgent(ctx, agentID)
 	if err != nil {
 		return 0, err
 	}
@@ -354,7 +354,7 @@ func (s *Service) resolveDesignatedLiaisonSession(ctx context.Context, agentID i
 	if matchedID == 0 {
 		return 0, domain.NotFound(apiv3.CodeUnknownSession, fmt.Sprintf("No open session matching %q was found for this agent.", ref), "Choose an open session of the agent or launch a new liaison.")
 	}
-	conflict, err := s.stores.AvailabilitiesWrite.IsLiaisonSessionConflicting(ctx, matchedID, exceptAvailabilityID)
+	conflict, err := s.stores.AvailabilityLiaison.IsLiaisonSessionConflicting(ctx, matchedID, exceptAvailabilityID)
 	if err != nil {
 		return 0, err
 	}
@@ -368,7 +368,7 @@ func (s *Service) prepareAvailabilityLiaisonLaunch(ctx context.Context, userID, 
 	if !orchestrationEnabled {
 		return nil, domain.Conflict(apiv3.CodeActionsDisabled, "Session launching is not enabled on this server.", "Designate an open session of the agent instead.")
 	}
-	lctx, err := s.stores.AvailabilitiesWrite.GetLiaisonLaunchContext(ctx, userID, agentID, teamID)
+	lctx, err := s.stores.AvailabilityLiaison.GetLiaisonLaunchContext(ctx, userID, agentID, teamID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return nil, domain.NotFound(apiv3.CodeNotFound, "Agent not found.", "Verify the agent identifier.")

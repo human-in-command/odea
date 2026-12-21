@@ -14,7 +14,10 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.ToolAccountActionsRepository = (*UIRepo)(nil)
+var (
+	_ uiports.ToolAccountActionsRepository     = (*UIRepo)(nil)
+	_ uiports.ToolAccountPreferencesRepository = (*UIRepo)(nil)
+)
 
 func (r *UIRepo) GetToolAccountKeyAndProvider(ctx context.Context, accountID, ownerUserID int64) (string, string, error) {
 	var key, provider string

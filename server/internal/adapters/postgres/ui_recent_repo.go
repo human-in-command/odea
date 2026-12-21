@@ -9,7 +9,10 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIRecentRepository = (*UIRepo)(nil)
+var (
+	_ uiports.UIRecentRepository           = (*UIRepo)(nil)
+	_ uiports.UIPresenceActivityRepository = (*UIRepo)(nil)
+)
 
 // ListSilentSessionCandidates returns open non-human session rows owned by userID in open non-archived threads.
 func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) ([]uiports.UISilentCandidateRow, error) {

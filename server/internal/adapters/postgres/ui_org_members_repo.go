@@ -13,7 +13,10 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIOrgMembersRepository = (*UIRepo)(nil)
+var (
+	_ uiports.UIOrgMembersRepository      = (*UIRepo)(nil)
+	_ uiports.UIOrgAccountStateRepository = (*UIRepo)(nil)
+)
 
 type uiWithdrawnParticipation struct {
 	threadID int64

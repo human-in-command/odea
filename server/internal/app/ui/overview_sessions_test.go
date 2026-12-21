@@ -75,7 +75,7 @@ func TestUIOverviewSessionsService(t *testing.T) {
 		humanParts:   []uiports.UIHumanThreadParticipation{{AgentID: 30, ThreadID: 20}},
 		guestVolumes: []uiports.UIOverviewAgentThreadCountRow{{AgentID: 40, ThreadID: 20, Count: 5, Recent: 2}},
 	}
-	svc := NewService(Stores{OverviewSessions: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{OverviewSessions: repo, OverviewActors: repo}, ports.NewFakeClock(now), "test")
 
 	if got, err := svc.GetOverviewFirstMessageAt(context.Background(), 1); err != nil || got == nil || !got.Equal(first) {
 		t.Fatalf("firstMsgAt = (%v, %v)", got, err)

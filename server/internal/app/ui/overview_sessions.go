@@ -48,7 +48,7 @@ func (s *Service) ListOverviewSessionThreadCounts(ctx context.Context, userID in
 
 // ListOverviewHumans returns human agents owned by userID.
 func (s *Service) ListOverviewHumans(ctx context.Context, userID int64) ([]uiports.UIOverviewHumanRow, error) {
-	return s.stores.OverviewSessions.ListOverviewHumans(ctx, userID)
+	return s.stores.OverviewActors.ListOverviewHumans(ctx, userID)
 }
 
 // ListOverviewHumanThreadCounts returns per-thread message counts for human agents in the window.
@@ -56,12 +56,12 @@ func (s *Service) ListOverviewHumanThreadCounts(ctx context.Context, agentIDs []
 	if len(agentIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.OverviewSessions.ListOverviewHumanThreadCounts(ctx, agentIDs, windowStart, recentCutoff)
+	return s.stores.OverviewActors.ListOverviewHumanThreadCounts(ctx, agentIDs, windowStart, recentCutoff)
 }
 
 // ListOverviewActiveGuests returns active guest gateway rows in threads visible to userID.
 func (s *Service) ListOverviewActiveGuests(ctx context.Context, userID int64) ([]uiports.UIOverviewGuestRow, error) {
-	return s.stores.OverviewSessions.ListOverviewActiveGuests(ctx, userID)
+	return s.stores.OverviewActors.ListOverviewActiveGuests(ctx, userID)
 }
 
 // ListHumanThreadParticipations returns current thread_participants pairs for human agentIDs.
@@ -69,7 +69,7 @@ func (s *Service) ListHumanThreadParticipations(ctx context.Context, agentIDs []
 	if len(agentIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.OverviewSessions.ListHumanThreadParticipations(ctx, agentIDs)
+	return s.stores.OverviewActors.ListHumanThreadParticipations(ctx, agentIDs)
 }
 
 // ListOverviewGuestVolumes returns message counts for (agent_id, thread_id) guest pairs in the window.
@@ -77,5 +77,5 @@ func (s *Service) ListOverviewGuestVolumes(ctx context.Context, agentIDs, thread
 	if len(agentIDs) == 0 || len(agentIDs) != len(threadIDs) {
 		return nil, nil
 	}
-	return s.stores.OverviewSessions.ListOverviewGuestVolumes(ctx, agentIDs, threadIDs, windowStart, recentCutoff)
+	return s.stores.OverviewActors.ListOverviewGuestVolumes(ctx, agentIDs, threadIDs, windowStart, recentCutoff)
 }

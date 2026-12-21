@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	uiports "odea/server/internal/ports/ui"
@@ -26,7 +27,7 @@ func (r *threadContextUIRepo) UserSpaceExists(context.Context, int64, string) (b
 
 func TestContextModeParamChecksSpaceExistence(t *testing.T) {
 	repo := &threadContextUIRepo{spaceExists: true}
-	rt := &Router{deps: Dependencies{UI: newTestUIService(repo, ports.NewFakeClock(time.Unix(0, 0)), "test")}}
+	rt := &Router{deps: Dependencies{UI: uiapp.NewService(uiapp.Stores{ThreadContext: repo}, ports.NewFakeClock(time.Unix(0, 0)), "test")}}
 
 	makeReq := func(raw string) *http.Request {
 		req := httptest.NewRequest(http.MethodGet, "/api/v3/threads"+raw, nil)

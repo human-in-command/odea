@@ -352,7 +352,7 @@ func (s *Service) ListTeamAgents(
 	userID, teamID int64,
 	resolveNames PublicAgentNameBatchResolver,
 ) (UITeamAgentsResult, error) {
-	membership, err := s.stores.AvailabilitiesRead.GetTeamMembershipForAgents(ctx, teamID, userID)
+	membership, err := s.stores.TeamAgents.GetTeamMembershipForAgents(ctx, teamID, userID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return UITeamAgentsResult{}, domain.NotFound(
@@ -365,7 +365,7 @@ func (s *Service) ListTeamAgents(
 	}
 
 	now := s.clock.Now().UTC()
-	rows, err := s.stores.AvailabilitiesRead.ListActiveTeamAgents(ctx, teamID, now)
+	rows, err := s.stores.TeamAgents.ListActiveTeamAgents(ctx, teamID, now)
 	if err != nil {
 		return UITeamAgentsResult{}, err
 	}

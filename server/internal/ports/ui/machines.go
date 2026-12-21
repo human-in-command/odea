@@ -38,14 +38,18 @@ type UIHandoffNoteRow struct {
 }
 
 // UIMachinesRepository provides persistence for UI installation codes, owned
-// machine wakeups, launch weights, reconnect streams, handoff visibility/notes,
-// session role edits, and human agent provisioning.
+// machine wakeups, launch weights, and reconnect stream listings.
 type UIMachinesRepository interface {
 	LookupMachineForInstallCode(ctx context.Context, ownerUserID int64, machineName string) (UIInstallMachineLookup, error)
 	CreateInstallationCode(ctx context.Context, ownerUserID int64, codeHash string, machineID *int64, now time.Time, createdBy string, expiresAt time.Time) error
 	ListActiveOwnedMachineIDs(ctx context.Context, ownerUserID int64) ([]int64, error)
 	SetToolAccountLaunchWeight(ctx context.Context, accountID, ownerUserID int64, weight domain.LaunchWeight, now time.Time) (string, error)
 	ListUIReconnects(ctx context.Context, ownerUserID int64) ([]UIReconnectRow, error)
+}
+
+// UISessionMetaRepository provides persistence for handoff visibility/notes,
+// session role edits, and human agent provisioning.
+type UISessionMetaRepository interface {
 	ListOwnedHandoffIDs(ctx context.Context, handoffIDs []int64, viewerUserID int64) (map[int64]bool, error)
 	GetUIHandoffNote(ctx context.Context, handoffID, viewerUserID int64) (UIHandoffNoteRow, error)
 	UpdateUISessionRole(ctx context.Context, sessionID, ownerUserID int64, role string) (string, error)

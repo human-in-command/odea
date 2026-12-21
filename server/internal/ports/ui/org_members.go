@@ -60,13 +60,17 @@ type SetOrgAccountStateTxParams struct {
 	Now          time.Time
 }
 
-// UIOrgMembersRepository handles team membership, organization departure, and account state persistence.
+// UIOrgMembersRepository handles team membership and organization departure persistence.
 type UIOrgMembersRepository interface {
 	GetOrgMemberByLogin(ctx context.Context, orgID int64, normLogin string) (UIOrgMemberRow, error)
 	GetUserLoginByID(ctx context.Context, userID int64) (string, error)
 	AddTeamMemberTx(ctx context.Context, actorUserID, teamID, targetUserID int64, exactLogin string, now time.Time) error
 	RemoveTeamMemberTx(ctx context.Context, p RemoveTeamMemberTxParams) ([]int64, error)
 	OrgDepartureTx(ctx context.Context, p OrgDepartureTxParams) ([]int64, error)
+}
+
+// UIOrgAccountStateRepository handles organization-scoped account state mutations.
+type UIOrgAccountStateRepository interface {
 	GetOrgAccountStateTarget(ctx context.Context, orgID int64, normLogin string) (UIOrgAccountStateRow, error)
 	SetOrgAccountStateTx(ctx context.Context, p SetOrgAccountStateTxParams) error
 }

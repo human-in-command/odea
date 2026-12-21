@@ -23,7 +23,11 @@ type stubUIOperationsRepo struct {
 	lastCompact   uiports.CreateCompactActionParams
 }
 
-var _ uiports.UIOperationsRepository = (*stubUIOperationsRepo)(nil)
+var (
+	_ uiports.UIThreadPermissionsRepository = (*stubUIOperationsRepo)(nil)
+	_ uiports.UIReconnectStreamsRepository  = (*stubUIOperationsRepo)(nil)
+	_ uiports.UISessionCompactRepository    = (*stubUIOperationsRepo)(nil)
+)
 
 func (s *stubUIOperationsRepo) ListOpenThreadPermissions(context.Context, int64, int64, time.Time) ([]uiports.ThreadPermissionRow, error) {
 	return nil, nil
@@ -92,7 +96,7 @@ func TestStartAndGetReconnect(t *testing.T) {
 	repo := &stubUIOperationsRepo{
 		ownedMachines: map[int64]int64{10: 1, 20: 2},
 	}
-	svc := NewService(Stores{Operations: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ReconnectStreams: repo, SessionCompact: repo}, ports.NewFakeClock(now), "test")
 	alice := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "alice"}
 
 	_, err := svc.StartReconnect(context.Background(), alice, int64Ptr(20), 5, "codex")
@@ -144,7 +148,7 @@ func TestRequestSessionCompact(t *testing.T) {
 		},
 		nextActionID: 100,
 	}
-	svc := NewService(Stores{Operations: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ReconnectStreams: repo, SessionCompact: repo}, ports.NewFakeClock(now), "test")
 	alice := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "alice"}
 	bob := domain.Actor{Kind: domain.ActorOperator, UserID: 2, UserLogin: "bob"}
 

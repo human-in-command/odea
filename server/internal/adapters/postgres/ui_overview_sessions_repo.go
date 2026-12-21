@@ -12,7 +12,10 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIOverviewSessionsRepository = (*UIRepo)(nil)
+var (
+	_ uiports.UIOverviewSessionsRepository = (*UIRepo)(nil)
+	_ uiports.UIOverviewActorsRepository   = (*UIRepo)(nil)
+)
 
 // GetOverviewFirstMessageAt returns the timestamp of the earliest non-system message visible to userID.
 func (r *UIRepo) GetOverviewFirstMessageAt(ctx context.Context, userID int64) (*time.Time, error) {

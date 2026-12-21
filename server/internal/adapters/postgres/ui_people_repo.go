@@ -6,7 +6,10 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIPeopleRepository = (*UIRepo)(nil)
+var (
+	_ uiports.UIPeopleRepository      = (*UIRepo)(nil)
+	_ uiports.UIPeopleAdminRepository = (*UIRepo)(nil)
+)
 
 func (r *UIRepo) ListMyPeopleOrgs(ctx context.Context, userID int64) ([]uiports.UIPeopleOrgSummary, error) {
 	var mine []uiports.UIPeopleOrgSummary

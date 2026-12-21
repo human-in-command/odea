@@ -13,6 +13,7 @@ import (
 
 type stubUIOrgMembersRepo struct {
 	uiports.UIOrgAdminRepository
+	uiports.UIOrgTeamsAdminRepository
 	rights            uiports.UIOrgRights
 	teamSummary       uiports.UITeamSummary
 	teamSummaryErr    error
@@ -31,7 +32,10 @@ type stubUIOrgMembersRepo struct {
 	lastAccountState  uiports.SetOrgAccountStateTxParams
 }
 
-var _ uiports.UIOrgMembersRepository = (*stubUIOrgMembersRepo)(nil)
+var (
+	_ uiports.UIOrgMembersRepository      = (*stubUIOrgMembersRepo)(nil)
+	_ uiports.UIOrgAccountStateRepository = (*stubUIOrgMembersRepo)(nil)
+)
 
 func (s *stubUIOrgMembersRepo) GetOrgRights(context.Context, int64, int64) (uiports.UIOrgRights, error) {
 	return s.rights, nil
@@ -76,7 +80,7 @@ func TestAddAndRemoveTeamMember(t *testing.T) {
 		memberRow:         uiports.UIOrgMemberRow{UserID: 42, Login: "alice", Role: "member"},
 		removeThreadsLeft: []int64{2, 9},
 	}
-	svc := NewService(Stores{OrgAdmin: repo, OrgMembers: repo}, clk, "test")
+	svc := NewService(Stores{OrgAdmin: repo, OrgTeamsAdmin: repo, OrgMembers: repo, OrgAccountState: repo}, clk, "test")
 
 	repo.teamSummaryErr = domain.ErrNotFound
 	_, err := svc.AddTeamMember(ctx, 1, 10, "alice")
@@ -115,7 +119,7 @@ func TestLeaveAndRemoveOrgMember(t *testing.T) {
 		departureThreads: []int64{4},
 		departureErr:     uiports.ErrLastOrgOwner,
 	}
-	svc := NewService(Stores{OrgAdmin: repo, OrgMembers: repo}, clk, "test")
+	svc := NewService(Stores{OrgAdmin: repo, OrgTeamsAdmin: repo, OrgMembers: repo, OrgAccountState: repo}, clk, "test")
 
 	_, err := svc.LeaveOrganization(ctx, 1, 10)
 	assertInvitationRefusal(t, err, 409, apiv3.CodeLastOwner)
@@ -148,7 +152,7 @@ func TestSetOrgAccountState(t *testing.T) {
 	repo := &stubUIOrgMembersRepo{
 		rights: uiports.UIOrgRights{OrgExists: true, Role: "admin"},
 	}
-	svc := NewService(Stores{OrgAdmin: repo, OrgMembers: repo}, clk, "test")
+	svc := NewService(Stores{OrgAdmin: repo, OrgTeamsAdmin: repo, OrgMembers: repo, OrgAccountState: repo}, clk, "test")
 
 	repo.accountTarget = uiports.UIOrgAccountStateRow{UserID: 1, Login: "self", Role: &adminRole}
 	_, err := svc.SetOrgAccountState(ctx, 1, 10, "self", "suspended")

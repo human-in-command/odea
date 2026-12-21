@@ -112,7 +112,7 @@ type UIHumanThreadParticipation struct {
 	ThreadID int64
 }
 
-// UIOverviewSessionsRepository reads overview window, sessions, humans, and guests projections.
+// UIOverviewSessionsRepository reads overview window, color slots, and session projections.
 type UIOverviewSessionsRepository interface {
 	GetOverviewFirstMessageAt(ctx context.Context, userID int64) (*time.Time, error)
 	ListOverviewWindowSeriesBuckets(ctx context.Context, userID int64, windowStart time.Time, buckets, bucketMin int) ([]UIOverviewSeriesBucket, error)
@@ -120,6 +120,10 @@ type UIOverviewSessionsRepository interface {
 	ListOverviewSessions(ctx context.Context, userID int64, now, presenceCut, windowStart time.Time, allTime bool) ([]UIOverviewSessionRow, error)
 	ListOverviewSessionAncestors(ctx context.Context, sessionIDs []int64) ([]UIOverviewSessionAncestor, error)
 	ListOverviewSessionThreadCounts(ctx context.Context, userID int64, sessionIDs []int64, windowStart, recentCutoff time.Time, allTime bool) ([]UIOverviewSessionThreadCountRow, error)
+}
+
+// UIOverviewActorsRepository reads overview human and guest actor projections.
+type UIOverviewActorsRepository interface {
 	ListOverviewHumans(ctx context.Context, userID int64) ([]UIOverviewHumanRow, error)
 	ListOverviewHumanThreadCounts(ctx context.Context, agentIDs []int64, windowStart, recentCutoff time.Time) ([]UIOverviewAgentThreadCountRow, error)
 	ListOverviewActiveGuests(ctx context.Context, userID int64) ([]UIOverviewGuestRow, error)

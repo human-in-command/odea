@@ -81,13 +81,17 @@ type UITeamAgentRow struct {
 	LiaisonEnded     *time.Time
 }
 
-// UIAvailabilitiesReadRepository provides read-only queries for UI availabilities, activity, and team agents.
+// UIAvailabilitiesReadRepository provides read-only queries for UI availabilities and activity.
 type UIAvailabilitiesReadRepository interface {
 	GetAvailabilityByID(ctx context.Context, userID, availabilityID int64) (UIAvailabilityRow, error)
 	ListAvailabilitiesByUser(ctx context.Context, userID int64) ([]UIAvailabilityRow, error)
 	GetAvailabilityActivityScope(ctx context.Context, userID, availabilityID int64) (UIAvailabilityScopeRow, error)
 	ListTeamAnnouncementTakes(ctx context.Context, teamID int64) ([]UIAnnouncementTakeRow, error)
 	ListTeamAnnouncements(ctx context.Context, teamID int64) ([]UIAnnouncementRow, error)
+}
+
+// UITeamAgentsRepository reads team membership and active team agent availabilities.
+type UITeamAgentsRepository interface {
 	GetTeamMembershipForAgents(ctx context.Context, teamID, userID int64) (UITeamMembershipView, error)
 	ListActiveTeamAgents(ctx context.Context, teamID int64, now time.Time) ([]UITeamAgentRow, error)
 }

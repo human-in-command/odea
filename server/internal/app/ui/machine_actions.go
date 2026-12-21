@@ -223,7 +223,7 @@ func (s *Service) SetMachineChoice(ctx context.Context, actor domain.Actor, para
 		return SetMachineChoiceResult{}, err
 	}
 	if resolveToolAccountKey {
-		key, err = s.stores.MachineActions.GetOwnedToolAccountKey(ctx, *params.ToolAccountID, userID)
+		key, err = s.stores.MachineInventory.GetOwnedToolAccountKey(ctx, *params.ToolAccountID, userID)
 		if errors.Is(err, domain.ErrNotFound) {
 			return SetMachineChoiceResult{}, domain.NotFound(apiv3.CodeNotFound, "Tool account was not found.", "Verify the tool_account_id.")
 		}
@@ -232,7 +232,7 @@ func (s *Service) SetMachineChoice(ctx context.Context, actor domain.Actor, para
 		}
 	}
 	now := s.clock.Now().UTC()
-	if err := s.stores.MachineActions.UpsertInventoryChoice(ctx, m.ID, kind, key, state, now, actorDecider(actor)); err != nil {
+	if err := s.stores.MachineInventory.UpsertInventoryChoice(ctx, m.ID, kind, key, state, now, actorDecider(actor)); err != nil {
 		return SetMachineChoiceResult{}, err
 	}
 	return SetMachineChoiceResult{
@@ -268,7 +268,7 @@ func (s *Service) DismissMachineProject(ctx context.Context, actor domain.Actor,
 	if err != nil {
 		return DismissMachineProjectResult{}, err
 	}
-	if err := s.stores.MachineActions.SetIgnoredRepository(ctx, m.ID, key, ignored, s.clock.Now().UTC(), actorDecider(actor)); err != nil {
+	if err := s.stores.MachineInventory.SetIgnoredRepository(ctx, m.ID, key, ignored, s.clock.Now().UTC(), actorDecider(actor)); err != nil {
 		return DismissMachineProjectResult{}, fmt.Errorf("update ignored repository: %w", err)
 	}
 	return DismissMachineProjectResult{

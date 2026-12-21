@@ -228,9 +228,9 @@ func (s *Service) SetNetworkColor(ctx context.Context, actor domain.Actor, rawRe
 	}
 	now := s.clock.Now().UTC()
 	if slot != nil {
-		err = s.stores.ThreadSettings.SetRepoColorSlot(ctx, userID, repo, *slot, setBy, now)
+		err = s.stores.RepoColors.SetRepoColorSlot(ctx, userID, repo, *slot, setBy, now)
 	} else {
-		err = s.stores.ThreadSettings.SetRepoCustomColor(ctx, userID, repo, *normalizedColor, setBy, now, networkColorPaletteSize)
+		err = s.stores.RepoColors.SetRepoCustomColor(ctx, userID, repo, *normalizedColor, setBy, now, networkColorPaletteSize)
 	}
 	if err != nil {
 		return SetNetworkColorResult{}, err
@@ -248,7 +248,7 @@ func (s *Service) DismissJoinRequest(ctx context.Context, actor domain.Actor, re
 	if err != nil {
 		return err
 	}
-	deleted, err := s.stores.ThreadSettings.DismissJoinRequest(ctx, requestID, userID)
+	deleted, err := s.stores.JoinRequestsWrite.DismissJoinRequest(ctx, requestID, userID)
 	if err != nil {
 		return err
 	}
@@ -265,7 +265,7 @@ func (s *Service) RejectJoinRequest(ctx context.Context, actor domain.Actor, req
 		return uiports.RejectedJoinRequest{}, err
 	}
 	trimmed := domain.TruncateRunes(strings.TrimSpace(reason), 200)
-	res, err := s.stores.ThreadSettings.RejectJoinRequest(ctx, requestID, userID, trimmed)
+	res, err := s.stores.JoinRequestsWrite.RejectJoinRequest(ctx, requestID, userID, trimmed)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return uiports.RejectedJoinRequest{}, domain.NotFound(apiv3.CodeNotFound, "Join request not found.", "Verify request_id.")

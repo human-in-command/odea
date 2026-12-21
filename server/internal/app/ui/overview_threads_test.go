@@ -84,7 +84,7 @@ func TestUIOverviewThreadsAndSharingService(t *testing.T) {
 		orgCounts:    []uiports.UIOverviewOrgCountRow{{ID: 3, MemberCount: 2, TeamCount: 1}},
 		threadLinks:  []uiports.UISessionThreadLink{{SessionID: 10, ThreadID: 11}},
 	}
-	svc := NewService(Stores{OverviewThreads: repo, OverviewSharing: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{OverviewThreads: repo, OverviewThreadMembers: repo, OverviewSharing: repo}, ports.NewFakeClock(now), "test")
 
 	if got, err := svc.ListOverviewThreads(context.Background(), 1, now.Add(-time.Hour), false); err != nil || len(got) != 1 {
 		t.Fatalf("threads = (%+v, %v)", got, err)

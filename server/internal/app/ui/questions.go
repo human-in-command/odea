@@ -198,7 +198,7 @@ func (s *Service) ActOnUIAnnouncement(ctx context.Context, actor domain.Actor, r
 		return UIAnnouncementActionResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Unsupported request action.", "Use 'take' or 'release'.")
 	}
 
-	target, err := s.stores.Questions.GetUIAnnouncementActionTarget(ctx, requestID)
+	target, err := s.stores.Announcements.GetUIAnnouncementActionTarget(ctx, requestID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return UIAnnouncementActionResult{}, domain.NotFound(apiv3.CodeNotFound, "Announcement request not found.", "Verify request_id.")
@@ -207,7 +207,7 @@ func (s *Service) ActOnUIAnnouncement(ctx context.Context, actor domain.Actor, r
 	}
 
 	if !actor.PlatformAdmin && (target.OwnerUserID == nil || *target.OwnerUserID != actor.UserID) {
-		isMember, err := s.stores.Questions.IsUIAnnouncementTeamMember(ctx, target.TeamID, actor.UserID)
+		isMember, err := s.stores.Announcements.IsUIAnnouncementTeamMember(ctx, target.TeamID, actor.UserID)
 		if err != nil {
 			return UIAnnouncementActionResult{}, fmt.Errorf("check team membership: %w", err)
 		}
@@ -218,7 +218,7 @@ func (s *Service) ActOnUIAnnouncement(ctx context.Context, actor domain.Actor, r
 
 	now := s.clock.Now().UTC()
 	if action == "take" {
-		takeID, alreadyTaken, err := s.stores.Questions.TakeUIAnnouncement(ctx, requestID, humanAgentID, now)
+		takeID, alreadyTaken, err := s.stores.Announcements.TakeUIAnnouncement(ctx, requestID, humanAgentID, now)
 		if err != nil {
 			return UIAnnouncementActionResult{}, err
 		}
@@ -233,7 +233,7 @@ func (s *Service) ActOnUIAnnouncement(ctx context.Context, actor domain.Actor, r
 		}, nil
 	}
 
-	released, err := s.stores.Questions.ReleaseUIAnnouncement(ctx, requestID, humanAgentID, now)
+	released, err := s.stores.Announcements.ReleaseUIAnnouncement(ctx, requestID, humanAgentID, now)
 	if err != nil {
 		return UIAnnouncementActionResult{}, err
 	}

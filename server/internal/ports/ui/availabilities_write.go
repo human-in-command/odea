@@ -74,18 +74,26 @@ type RevokeAvailabilityTxParams struct {
 	Now            time.Time
 }
 
-// UIAvailabilitiesWriteRepository provides persistence operations for UI availability mutations and machine launch scope.
-type UIAvailabilitiesWriteRepository interface {
+// UIAvailabilityLiaisonLookupRepository resolves owned agents, open sessions, and liaison launch context.
+type UIAvailabilityLiaisonLookupRepository interface {
 	ResolveOwnedAgentByID(ctx context.Context, userID, agentID int64) (UIOwnedAgentRow, error)
 	ResolveOwnedAgentByHandle(ctx context.Context, userID int64, agentName, machineName string) (UIOwnedAgentRow, error)
 	ListOpenSessionsForAgent(ctx context.Context, agentID int64) ([]UIOpenAgentSessionRow, error)
 	IsLiaisonSessionConflicting(ctx context.Context, sessionID, exceptAvailabilityID int64) (bool, error)
+	GetLiaisonLaunchContext(ctx context.Context, userID, agentID, teamID int64) (UILiaisonLaunchContextRow, error)
+}
+
+// UIAvailabilitiesWriteRepository provides persistence operations for UI availability mutations.
+type UIAvailabilitiesWriteRepository interface {
 	HasActiveAvailability(ctx context.Context, agentID, teamID int64) (bool, error)
 	GetAvailabilityForMutation(ctx context.Context, userID, availabilityID int64) (UIAvailabilityMutationRow, error)
-	GetLiaisonLaunchContext(ctx context.Context, userID, agentID, teamID int64) (UILiaisonLaunchContextRow, error)
 	CreateAvailabilityTx(ctx context.Context, p CreateAvailabilityTxParams) (int64, error)
 	UpdateAvailabilityTx(ctx context.Context, p UpdateAvailabilityTxParams) error
 	RevokeAvailabilityTx(ctx context.Context, p RevokeAvailabilityTxParams) ([]int64, error)
 	GetOpenSessionCode(ctx context.Context, sessionID int64) (string, bool, error)
+}
+
+// UIMachineLaunchScopeRepository updates whether agents on a machine may launch sessions elsewhere.
+type UIMachineLaunchScopeRepository interface {
 	SetMachineLaunchesElsewhereTx(ctx context.Context, actorUserID, machineID int64, allow bool, now time.Time) (bool, error)
 }

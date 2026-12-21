@@ -13,7 +13,10 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIMachinesRepository = (*UIRepo)(nil)
+var (
+	_ uiports.UIMachinesRepository    = (*UIRepo)(nil)
+	_ uiports.UISessionMetaRepository = (*UIRepo)(nil)
+)
 
 func (r *UIRepo) LookupMachineForInstallCode(ctx context.Context, ownerUserID int64, machineName string) (uiports.UIInstallMachineLookup, error) {
 	out := uiports.UIInstallMachineLookup{

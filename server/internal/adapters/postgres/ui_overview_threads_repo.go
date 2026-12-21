@@ -9,7 +9,10 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-var _ uiports.UIOverviewThreadsRepository = (*UIRepo)(nil)
+var (
+	_ uiports.UIOverviewThreadsRepository       = (*UIRepo)(nil)
+	_ uiports.UIOverviewThreadMembersRepository = (*UIRepo)(nil)
+)
 
 // ListOverviewThreads returns visible open threads plus non-archived closed threads active in the window.
 func (r *UIRepo) ListOverviewThreads(ctx context.Context, userID int64, windowStart time.Time, allTime bool) ([]uiports.UIOverviewThreadRow, error) {

@@ -11,8 +11,7 @@ import (
 
 // Compile-time checks for newly embedded aggregate sub-ports on httpapi test stubs.
 var (
-	_ ports.ThreadZDRRepository   = (*f1StubSessionRepo)(nil)
-	_ ports.TeamContextRepository = (*stubUIRepo)(nil)
+	_ ports.ThreadZDRRepository = (*f1StubSessionRepo)(nil)
 )
 
 // --- *f1StubSessionRepo ---
@@ -66,11 +65,5 @@ func (r *f1StubSessionRepo) ListSharedExternalThreads(context.Context, int64, in
 }
 
 func (r *f1StubSessionRepo) LoadThreadZDR(context.Context, int64, ports.ThreadZDRScope) (*domain.ThreadZDR, error) {
-	return nil, nil
-}
-
-// --- *stubUIRepo ---
-
-func (s *stubUIRepo) TeamContextTagsByIDs(context.Context, []int64) (map[int64][]string, error) {
 	return nil, nil
 }
